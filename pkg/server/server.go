@@ -1,0 +1,161 @@
+// Package server 是 HTTP server 启停的 Facade 入口 (单一对外 API)。
+//
+// 跟 Go 标准库 database/sql 一样, 采用 Facade + Registry (driver 模式):
+//
+//	调用方:
+//	  import (
+//	      "github.com/bukahou/geass-go/pkg/server"
+//	      _ "github.com/bukahou/geass-go/pkg/server/nethttp"   // 必需: 注册默认实现
+//	      _ "github.com/bukahou/geass-go/pkg/server/echo"      // 可选: 想用 echo 加这行
+//	  )
+//
+//	  // 用默认实现 (nethttp):
+//	  server.Run(ctx, server.Config{Addr: ":9002"}, mux)
+//
+//	  // env 字符串选实现 (跟 sql.Open("mysql", dsn) 一致):
+//	  server.Run(ctx, cfg, mux, server.WithKind("echo"))
+//
+//	  // 直接传具体实现 (绕过 Registry):
+//	  server.Run(ctx, cfg, mux, server.WithImpl(echosrv.New()))
+//
+// 设计哲学 (Facade + Registry + Interface 三层):
+//   - 顶层 Facade (Run): 单一入口
+//   - 中层 Registry (Register/New/WithKind): driver 注册表, 跟 database/sql 一致
+//   - 底层 Interface (types.Server): 强制实现签名一致
+//
+// pkg/server 包**不 import 任何实现子包**, 各实现通过 init() 自注册。
+// 这跟 database/sql 完全一致, 是 Go 圈的"driver 模式"标准做法。
+package server
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"sync"
+
+	"github.com/bukahou/geass-go/pkg/server/types"
+)
+
+// Server 是 types.Server 的别名 (调用方用 server.Server 即可)。
+type Server = types.Server
+
+// Config 是 types.Config 的别名。
+type Config = types.Config
+
+// Kind 是 types.Kind 的别名 (server 实现的字符串标识)。
+type Kind = types.Kind
+
+// DefaultKind 是 server.Run() 不传 WithKind 时使用的默认实现。
+// 前提: 调用方必须 _ import 对应实现子包让它注册到 registry。
+const DefaultKind Kind = "nethttp"
+
+// ============ Registry (driver 注册表) ============
+
+var (
+	registryMu sync.RWMutex
+	registry   = map[Kind]func() Server{}
+)
+
+// Register 让实现包通过 init() 把自己注册到 registry。
+//
+// 重复注册 / 注册 nil 会 panic (开发期 fail fast)。
+// 跟 database/sql.Register 模式完全一致。
+//
+// 实现包用法:
+//
+//	package echo
+//	func init() {
+//	    server.Register("echo", New)
+//	}
+func Register(kind Kind, factory func() Server) {
+	registryMu.Lock()
+	defer registryMu.Unlock()
+	if factory == nil {
+		panic("server: Register factory is nil")
+	}
+	if _, dup := registry[kind]; dup {
+		panic("server: Register 已存在 kind " + string(kind))
+	}
+	registry[kind] = factory
+}
+
+// New 根据 kind 字符串从 registry 构造对应的 Server 实现。
+// 没注册返回 error (提示用户漏了 _ import)。
+func New(kind Kind) (Server, error) {
+	registryMu.RLock()
+	factory, ok := registry[kind]
+	registryMu.RUnlock()
+	if !ok {
+		return nil, fmt.Errorf("server: 实现 %q 未注册 (是否漏了 _ import 对应实现子包?)", kind)
+	}
+	return factory(), nil
+}
+
+// Kinds 返回当前已注册的所有 kind, 用于调试 / 列表。
+func Kinds() []Kind {
+	registryMu.RLock()
+	defer registryMu.RUnlock()
+	kinds := make([]Kind, 0, len(registry))
+	for k := range registry {
+		kinds = append(kinds, k)
+	}
+	return kinds
+}
+
+// ============ Facade ============
+
+// Run 是 pkg/server 的 Facade 入口 (单一对外 API)。
+//
+// 工作流:
+//  1. 用 DefaultKind ("nethttp") 从 registry 找默认实现 (前提: 已 _ import nethttp)
+//  2. 遍历 opts 应用 Option (可被 WithKind / WithImpl 覆盖)
+//  3. 若最终 server 为 nil (调用方既没 _ import 默认实现, 也没传 WithImpl) 返回错误
+//  4. 调用 server.Run 启动
+func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) error {
+	var srv Server
+
+	// 尝试用默认 kind (即使失败也不要紧, 调用方可能用 WithImpl 覆盖)
+	if impl, err := New(DefaultKind); err == nil {
+		srv = impl
+	}
+
+	// Option 链应用
+	for _, opt := range opts {
+		opt(&srv)
+	}
+
+	if srv == nil {
+		return fmt.Errorf("server: 未找到可用实现 (检查 _ import 实现子包, 已注册: %v)", Kinds())
+	}
+
+	return srv.Run(ctx, cfg, handler)
+}
+
+// Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。
+type Option func(*Server)
+
+// WithKind 通过 kind 字符串从 Registry 选实现 (跟 database/sql.Open 一致)。
+//
+// 例:
+//
+//	import _ "github.com/.../pkg/server/echo"   // 触发 init 注册
+//	server.Run(ctx, cfg, mux, server.WithKind("echo"))
+//
+// 如果 kind 未注册, 不覆盖 server (Run 函数末尾会检查 nil 报错)。
+func WithKind(kind Kind) Option {
+	return func(target *Server) {
+		if impl, err := New(kind); err == nil {
+			*target = impl
+		}
+	}
+}
+
+// WithImpl 直接传具体 Server 实现 (绕过 Registry)。
+//
+// 适合"不想用 _ import 但想显式选实现"的场景:
+//
+//	import echosrv "github.com/.../pkg/server/echo"
+//	server.Run(ctx, cfg, mux, server.WithImpl(echosrv.New()))
+func WithImpl(impl Server) Option {
+	return func(target *Server) { *target = impl }
+}

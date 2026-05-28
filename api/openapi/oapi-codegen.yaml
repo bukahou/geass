@@ -1,0 +1,22 @@
+# oapi-codegen 配置: 从 gateway.yaml 生成 gateway 对外契约的 Go 代码。
+#
+# 跟 Buf (proto → gen/) 对称: 这里 OpenAPI → gen/openapi/。
+# 二者都是 Spec-first, 契约源头生成代码, 编译期强绑定。
+#
+# 生成命令: oapi-codegen -config api/openapi/oapi-codegen.yaml api/openapi/gateway.yaml
+#
+# 生成内容:
+#   - models:          DTO struct (Anime / AnimeDetail / AnimePage / EpisodeView / Error)
+#   - std-http-server: net/http ServeMux 注册 (Go 1.22+ 标准库, 不引入 chi/echo/gin)
+#   - strict-server:   强类型 handler interface (输入输出 typed, 自动绑 query/path + JSON 编解码)
+package: gatewayapi
+output: gen/openapi/gateway.gen.go
+
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+
+output-options:
+  # 生成代码里带 OpenAPI operation 注释, 便于追溯
+  skip-prune: false

@@ -1,0 +1,266 @@
+package uraanime
+
+import (
+	"context"
+
+	"github.com/bukahou/geass-go/internal/media/shared"
+)
+
+// UraAnimeDetail 是详情视图: 主体 + 单集 URL + tag IDs。
+// 跟 av.AVDetail 同结构 (单集型, URL 是单字段)。
+type UraAnimeDetail struct {
+	*UraAnime
+	URL    string
+	TagIDs []int64
+}
+
+type Page struct {
+	Items    []*UraAnime
+	Total    int64
+	Page     int
+	PageSize int
+}
+
+// Service 是 ura_anime 资源的业务层接口 (13 个方法)。
+type Service interface {
+	GetByID(ctx context.Context, id int64) (*UraAnimeDetail, error)
+	ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error)
+
+	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
+	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
+	ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error)
+	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
+
+	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
+	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
+
+	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
+
+	GetURL(ctx context.Context, id int64) (string, error)
+	GetTagIDs(ctx context.Context, uraAnimeID int64) ([]int64, error)
+
+	IncrementViewCount(ctx context.Context, id int64) error
+	IncrementFavoriteCount(ctx context.Context, id int64) error
+	DecrementFavoriteCount(ctx context.Context, id int64) error
+}
+
+type service struct {
+	repo       Repository
+	urlBuilder *shared.URLBuilder
+}
+
+func NewService(repo Repository, urlBuilder *shared.URLBuilder) Service {
+	return &service{
+		repo:       repo,
+		urlBuilder: urlBuilder,
+	}
+}
+
+// ============ 单条 / 批量 ============
+
+func (s *service) GetByID(ctx context.Context, id int64) (*UraAnimeDetail, error) {
+	u, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, nil
+	}
+	s.enrichCoverURL(u)
+
+	tagIDs, err := s.repo.ListTagIDsByUraAnimeID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	detail := &UraAnimeDetail{
+		UraAnime: u,
+		URL:      s.buildURL(u),
+		TagIDs:   tagIDs,
+	}
+	return detail, nil
+}
+
+func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error) {
+	items, err := s.repo.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, u := range items {
+		s.enrichCoverURL(u)
+	}
+	return items, nil
+}
+
+// ============ 分页列表 ============
+
+func (s *service) ListAll(ctx context.Context, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListAll(ctx, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *service) ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListBySeries(ctx, series, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *service) ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListByStudio(ctx, studio, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *service) ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListByYear(ctx, year, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.SearchByKeyword(ctx, keyword, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListOrderBy(ctx, orderBy, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// ============ Tag 筛选 ============
+
+func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error) {
+	if len(tagIDs) == 0 {
+		return s.ListAll(ctx, page, pageSize)
+	}
+
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListByTagIDs(ctx, tagIDs, offset, limit)
+	}
+
+	result, err := s.paginate(ctx, page, pageSize, fetchFn)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// ============ URL / Tag ID ============
+
+func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
+	u, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if u == nil {
+		return "", nil
+	}
+
+	url := s.buildURL(u)
+	return url, nil
+}
+
+func (s *service) GetTagIDs(ctx context.Context, uraAnimeID int64) ([]int64, error) {
+	return s.repo.ListTagIDsByUraAnimeID(ctx, uraAnimeID)
+}
+
+// ============ 统计变更 (直接透传 repo) ============
+
+func (s *service) IncrementViewCount(ctx context.Context, id int64) error {
+	return s.repo.IncrementViewCount(ctx, id)
+}
+
+func (s *service) IncrementFavoriteCount(ctx context.Context, id int64) error {
+	return s.repo.IncrementFavoriteCount(ctx, id)
+}
+
+func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
+	return s.repo.DecrementFavoriteCount(ctx, id)
+}
+
+// ============ 内部辅助 ============
+
+type listFn func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error)
+
+func (s *service) paginate(ctx context.Context, page, pageSize int, fn listFn) (*Page, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+
+	offset := (page - 1) * pageSize
+
+	items, total, err := fn(ctx, offset, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, u := range items {
+		s.enrichCoverURL(u)
+	}
+
+	result := &Page{
+		Items:    items,
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+	}
+	return result, nil
+}
+
+func (s *service) enrichCoverURL(u *UraAnime) {
+	if u == nil {
+		return
+	}
+	u.CoverURL = s.urlBuilder.BuildCoverURL(u.CoverURL)
+}
+
+// buildURL: 单集型, 用 BuildSingleEpisodeURL。
+func (s *service) buildURL(u *UraAnime) string {
+	if u == nil {
+		return ""
+	}
+	return s.urlBuilder.BuildSingleEpisodeURL(u.MediaFolder, u.MediaFormat)
+}

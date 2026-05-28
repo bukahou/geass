@@ -1,0 +1,58 @@
+/**
+ * ========================================
+ * Tag API (geass-go BFF)
+ * ========================================
+ * 底层调生成的 listTags (GET /api/tags?type=)。
+ *
+ * 兼容映射: 新 BFF Tag 是 {id, name, tagType} (DB 真实结构, 单一 name, 无多语言/颜色),
+ * 这里映射回旧 @/types/media Tag {id, nameCn, nameJp?, nameEn?, tagType, color?} ——
+ * 使 anime/av/ura-anime 页面 + TagFilter 组件零改动 (它们读 nameCn=name, color=undefined 无样式)。
+ * 待这些资源页面各自迁移时, 可改为直接用生成 Tag 类型, 去掉本映射。
+ *
+ * tag_type 即资源分组: anime / drama / av / lifan(里番=ura-anime)。
+ */
+import { listTags } from "@/api/generated/tag/tag";
+import type { Tag as BffTag } from "@/api/generated/model";
+import type { Tag, TagListResponse } from "@/types/media";
+
+// 新 BFF Tag → 旧 Tag 形状 (兼容现有页面/组件)
+function toLegacyTag(t: BffTag): Tag {
+  return {
+    id: t.id,
+    nameCn: t.name,
+    nameJp: undefined,
+    nameEn: undefined,
+    tagType: t.tagType,
+    color: undefined,
+  };
+}
+
+async function fetchTags(type?: string): Promise<TagListResponse> {
+  const tags = await listTags(type ? { type } : undefined);
+  return (tags ?? []).map(toLegacyTag);
+}
+
+/** 全部标签 */
+export async function getTagList(): Promise<TagListResponse> {
+  return fetchTags();
+}
+
+/** 按资源类型取标签 (anime/drama/av/lifan) */
+export async function getTagsByType(params: { tagType: string }): Promise<TagListResponse> {
+  return fetchTags(params.tagType);
+}
+
+/** anime 用到的标签 */
+export async function getAnimeTags(): Promise<TagListResponse> {
+  return fetchTags("anime");
+}
+
+/** AV 用到的标签 */
+export async function getAvTags(): Promise<TagListResponse> {
+  return fetchTags("av");
+}
+
+/** 里番 (ura-anime) 用到的标签 — DB tag_type = "lifan" */
+export async function getUraAnimeTags(): Promise<TagListResponse> {
+  return fetchTags("lifan");
+}

@@ -1,0 +1,72 @@
+// AuthService 是 JWT Token 签发 + 验证服务。
+//
+// 业务定位 (按 CLAUDE.md L0 横切 capability):
+//   - 纯 JWT Factory, 无状态, 无 DB, 不调任何下游
+//   - 持有的唯一状态: JWT_SECRET (env 加载到内存)
+//   - "不知道用户是谁" — 调用方传什么 claims 就签什么
+//
+// v1 范围严格限定 2 RPC (跟 CLAUDE.md 一致):
+//   - Sign: 签发 token
+//   - Verify: 验证 token
+//   - 不做: Refresh (由 user.v1.AuthService 用 user_sessions 表管理)
+//   - 不做: JWKS (HS256 用对称密钥, 无公钥分发)
+//   - 不做: 黑名单 (吊销由 user 改 user_sessions.is_valid = 0 实现)
+//
+// 算法选择: HS256 (HMAC-SHA256, 对称密钥)
+//   - 跟 Java 旧版一致
+//   - v1 简单 (单密钥, env 注入)
+//   - 未来需要分布式验签时再考虑 RS256 + JWKS
+syntax = "proto3";
+
+package auth.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// ============ Service ============
+
+service AuthService {
+  // Sign 签发 JWT。claims 由调用方提供 (通常含 userId / username / role 等)。
+  // ttl_seconds = 0 时使用 service 默认 TTL (config.DefaultTTL)。
+  rpc Sign(SignRequest) returns (SignResponse);
+
+  // Verify 验证 JWT。
+  //   - 签名错误 / 格式错误 → connect.CodeUnauthenticated (401)
+  //   - 过期 → connect.CodeUnauthenticated (401, message="token expired")
+  //   - 通过 → 返回 claims + iat/exp
+  //
+  // 注: 过期 token 不返 claims (跟 Mode B 设计一致, refresh 走 user.AuthService.Refresh
+  // 用 refresh_token + user_sessions, 不依赖过期 access token 解 claims)。
+  rpc Verify(VerifyRequest) returns (VerifyResponse);
+}
+
+// ============ Sign ============
+
+message SignRequest {
+  // 用户自定义 claims (跟 JWT 标准 claims 合并签发)。
+  // 注: iss / iat / exp / nbf 是保留 claim, 由 service 自动设置, 即使传了也会被覆盖。
+  google.protobuf.Struct claims = 1;
+
+  // TTL (秒)。0 = 用 service 默认 TTL (env GEASS_AUTH_DEFAULT_TTL, 默认 3600s)。
+  int64 ttl_seconds = 2;
+}
+
+message SignResponse {
+  string token = 1;
+  google.protobuf.Timestamp issued_at = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  // 返回最终签发的 claims (含 iss/iat/exp, 给调用方完整视图)。
+  google.protobuf.Struct claims = 4;
+}
+
+// ============ Verify ============
+
+message VerifyRequest {
+  string token = 1;
+}
+
+message VerifyResponse {
+  google.protobuf.Struct claims = 1;
+  google.protobuf.Timestamp issued_at = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}

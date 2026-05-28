@@ -1,0 +1,53 @@
+// Package history 实现用户播放历史的三层架构。
+//
+// 跟其他服务的核心差异:
+//   - 跨服务调用 (调 media 4 个 subservice 拼装 mediaInfo)
+//   - user_id 从 gRPC metadata 取, 不在请求体
+//   - mediaType 白名单 (剔除 album + threed)
+//   - 单文件 service (Layer 派), 跟 anime 同款
+package history
+
+import "time"
+
+// History 对应 DB 表 geass_v2.history。
+//
+// 字段废弃: progress / duration (老字段, GORM 不映射, INSERT 走 DB default 0)。
+type History struct {
+	ID              int64     `gorm:"column:id;primaryKey"`
+	UserID          int64     `gorm:"column:user_id"`
+	MediaType       string    `gorm:"column:media_type"`
+	MediaID         int64     `gorm:"column:media_id"`
+	Episode         int32     `gorm:"column:episode"`
+	WatchDuration   int32     `gorm:"column:watch_duration"`
+	TotalDuration   int32     `gorm:"column:total_duration"`
+	ProgressPercent float64   `gorm:"column:progress_percent"`
+	IsCompleted     bool      `gorm:"column:is_completed"`
+	PlayedAt        time.Time `gorm:"column:played_at;autoCreateTime"`
+}
+
+// TableName 显式指定 DB 表名 (跟 Java 表名一致, 单数 history)。
+func (History) TableName() string { return "history" }
+
+// MediaType 白名单 (业务约定, 剔除 album + threed)。
+const (
+	MediaTypeAnime    = "anime"
+	MediaTypeAV       = "av"
+	MediaTypeUraAnime = "ura_anime"
+	MediaTypeDrama    = "drama"
+)
+
+// validMediaTypes 用于 service 层校验。
+var validMediaTypes = map[string]bool{
+	MediaTypeAnime:    true,
+	MediaTypeAV:       true,
+	MediaTypeUraAnime: true,
+	MediaTypeDrama:    true,
+}
+
+// IsValidMediaType 检查 mediaType 是否在白名单 (空字符串视为无效, 单独走 List 全部分支)。
+func IsValidMediaType(mt string) bool {
+	return validMediaTypes[mt]
+}
+
+// IsCompletedThreshold 进度阈值 (>=90% 视为完成播放)。
+const IsCompletedThreshold = 90.0

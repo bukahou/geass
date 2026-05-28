@@ -1,0 +1,288 @@
+package history
+
+import (
+	"context"
+	"sync"
+
+	"github.com/bukahou/geass-go/internal/history/client"
+)
+
+// HistoryView 是带 enrich (mediaInfo) 的对外视图。
+type HistoryView struct {
+	*History
+	MediaInfo *client.MediaInfo
+}
+
+// Page 是分页列表的统一返回结构。
+type Page struct {
+	Items    []*HistoryView
+	Total    int64
+	Page     int
+	PageSize int
+}
+
+// ProgressResult 是 UpdateProgress 的计算结果。
+type ProgressResult struct {
+	ProgressPercent float64
+	IsCompleted     bool
+}
+
+// Service 是 history 资源的业务层接口。
+type Service interface {
+	// 查询
+	List(ctx context.Context, userID int64, mediaType string, page, pageSize int) (*Page, error)
+	GetProgress(ctx context.Context, userID int64, mediaType string, mediaID int64) (*HistoryView, error)
+	GetAnimeEpisodeProgress(ctx context.Context, userID int64, animeID int64, episode int32) (*HistoryView, error)
+
+	// 写入
+	RecordPlay(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32) error
+	UpdateProgress(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32,
+		watchDuration, totalDuration int32) (*ProgressResult, error)
+
+	// 注: Delete / Clear 暂不开放, 后续视需求恢复
+}
+
+type service struct {
+	repo        Repository
+	mediaClient client.MediaClient
+}
+
+// NewService 工厂构造。repo + mediaClient 由 register.go 注入。
+func NewService(repo Repository, mediaClient client.MediaClient) Service {
+	return &service{
+		repo:        repo,
+		mediaClient: mediaClient,
+	}
+}
+
+// ============ 查询 ============
+
+func (s *service) List(ctx context.Context, userID int64, mediaType string, page, pageSize int) (*Page, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	var items []*History
+	var total int64
+	var err error
+
+	if mediaType == "" {
+		items, total, err = s.repo.ListByUserID(ctx, userID, offset, pageSize)
+	} else {
+		items, total, err = s.repo.ListByUserIDAndType(ctx, userID, mediaType, offset, pageSize)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	views, err := s.enrichWithMediaInfo(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+
+	result := &Page{
+		Items:    views,
+		Total:    total,
+		Page:     page,
+		PageSize: pageSize,
+	}
+	return result, nil
+}
+
+func (s *service) GetProgress(ctx context.Context, userID int64, mediaType string, mediaID int64) (*HistoryView, error) {
+	h, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	if err != nil {
+		return nil, err
+	}
+	if h == nil {
+		return nil, nil
+	}
+
+	view, err := s.enrichSingle(ctx, h)
+	if err != nil {
+		return nil, err
+	}
+	return view, nil
+}
+
+func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID int64, animeID int64, episode int32) (*HistoryView, error) {
+	h, err := s.repo.GetByUserAndAnimeEpisode(ctx, userID, animeID, episode)
+	if err != nil {
+		return nil, err
+	}
+	if h == nil {
+		return nil, nil
+	}
+
+	view, err := s.enrichSingle(ctx, h)
+	if err != nil {
+		return nil, err
+	}
+	return view, nil
+}
+
+// ============ 写入 ============
+
+func (s *service) RecordPlay(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32) error {
+	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	if err != nil {
+		return err
+	}
+
+	if existing != nil {
+		// 已存在 → 仅更新 played_at, 不动进度
+		return s.repo.UpdatePlayedAt(ctx, userID, mediaType, mediaID)
+	}
+
+	// 不存在 → insert (跟 Java RecordPlay 一致, episode 默认 1)
+	if episode < 1 {
+		episode = 1
+	}
+	h := &History{
+		UserID:    userID,
+		MediaType: mediaType,
+		MediaID:   mediaID,
+		Episode:   episode,
+		// watchDuration / totalDuration / progress 都用 zero value (0)
+	}
+	return s.repo.Insert(ctx, h)
+}
+
+func (s *service) UpdateProgress(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32,
+	watchDuration, totalDuration int32) (*ProgressResult, error) {
+
+	progressPercent := 0.0
+	isCompleted := false
+	if totalDuration > 0 {
+		progressPercent = float64(watchDuration) / float64(totalDuration) * 100
+		isCompleted = progressPercent >= IsCompletedThreshold
+	}
+
+	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	if err != nil {
+		return nil, err
+	}
+
+	if existing != nil {
+		err := s.repo.UpdateProgress(ctx, userID, mediaType, mediaID, episode,
+			watchDuration, totalDuration, progressPercent, isCompleted)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		if episode < 1 {
+			episode = 1
+		}
+		h := &History{
+			UserID:          userID,
+			MediaType:       mediaType,
+			MediaID:         mediaID,
+			Episode:         episode,
+			WatchDuration:   watchDuration,
+			TotalDuration:   totalDuration,
+			ProgressPercent: progressPercent,
+			IsCompleted:     isCompleted,
+		}
+		if err := s.repo.Insert(ctx, h); err != nil {
+			return nil, err
+		}
+	}
+
+	result := &ProgressResult{
+		ProgressPercent: progressPercent,
+		IsCompleted:     isCompleted,
+	}
+	return result, nil
+}
+
+// ============ enrich 调 media 服务 ============
+
+// enrichWithMediaInfo 并发调 4 个 media subservice 拼 mediaInfo。
+//
+// 设计:
+//   - 按 mediaType 分组 ids, 减少 RPC 调用次数 (N → 最多 4)
+//   - 各类型并发 goroutine, 总 RT = max(各类型 RT)
+//   - 任一类型 RPC 失败时记日志, 该类型 items 的 mediaInfo 留 nil (降级不阻塞)
+func (s *service) enrichWithMediaInfo(ctx context.Context, items []*History) ([]*HistoryView, error) {
+	if len(items) == 0 {
+		return []*HistoryView{}, nil
+	}
+
+	// 按 mediaType 分组 ids (去重)
+	groupedIDs := make(map[string]map[int64]struct{})
+	for _, h := range items {
+		if groupedIDs[h.MediaType] == nil {
+			groupedIDs[h.MediaType] = make(map[int64]struct{})
+		}
+		groupedIDs[h.MediaType][h.MediaID] = struct{}{}
+	}
+
+	// 并发取 mediaInfo
+	type result struct {
+		mediaType string
+		infos     map[int64]*client.MediaInfo
+		err       error
+	}
+
+	resultCh := make(chan result, len(groupedIDs))
+	var wg sync.WaitGroup
+
+	for mt, idSet := range groupedIDs {
+		ids := make([]int64, 0, len(idSet))
+		for id := range idSet {
+			ids = append(ids, id)
+		}
+
+		wg.Add(1)
+		go func(mt string, ids []int64) {
+			defer wg.Done()
+			infos, err := s.mediaClient.BatchGetByType(ctx, mt, ids)
+			resultCh <- result{mediaType: mt, infos: infos, err: err}
+		}(mt, ids)
+	}
+
+	wg.Wait()
+	close(resultCh)
+
+	// 合并结果到 mediaType → id → MediaInfo
+	mediaInfoMap := make(map[string]map[int64]*client.MediaInfo)
+	for r := range resultCh {
+		if r.err != nil {
+			// 降级: 该 mediaType 的 enrich 失败, items.MediaInfo 留 nil
+			continue
+		}
+		mediaInfoMap[r.mediaType] = r.infos
+	}
+
+	// 拼装 HistoryView
+	views := make([]*HistoryView, len(items))
+	for i, h := range items {
+		var info *client.MediaInfo
+		if typeMap := mediaInfoMap[h.MediaType]; typeMap != nil {
+			info = typeMap[h.MediaID]
+		}
+		views[i] = &HistoryView{
+			History:   h,
+			MediaInfo: info,
+		}
+	}
+
+	return views, nil
+}
+
+// enrichSingle 给单条 history 拼 mediaInfo (GetProgress 等场景用)。
+func (s *service) enrichSingle(ctx context.Context, h *History) (*HistoryView, error) {
+	infos, err := s.mediaClient.BatchGetByType(ctx, h.MediaType, []int64{h.MediaID})
+	if err != nil {
+		// 降级: enrich 失败仍返回历史记录, 仅 mediaInfo 为 nil
+		return &HistoryView{History: h, MediaInfo: nil}, nil
+	}
+	return &HistoryView{
+		History:   h,
+		MediaInfo: infos[h.MediaID],
+	}, nil
+}

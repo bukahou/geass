@@ -1,0 +1,132 @@
+// HistoryService 提供用户播放历史的查询与变更能力。
+//
+// 业务定位:
+//   - 每个用户对每个 media (媒体) 有一条历史记录, 记录播放进度
+//   - anime 资源按集 (episode) 独立, 其他资源 episode 默认 1
+//   - 进度 >= 90% 算"完成"
+//
+// 跨服务依赖:
+//   - 调 media 服务 (4 个 subservice: anime/drama/av/uraanime) 批量取 mediaInfo
+//   - **不调** user 服务 (user_id 来自 gateway metadata, 表里只存 ID)
+//   - **不调** auth 服务 (gateway 已验签)
+//
+// user_id 来源:
+//   - 不在请求体, 从 gRPC metadata 取 (header `x-user-id`)
+//   - gateway middleware 解析 JWT 后注入, history 服务 trust
+//
+// mediaType 白名单 (业务约定, 跟 Java 旧版差异):
+//   - 允许: anime / av / ura_anime / drama (4 种)
+//   - 剔除: album (收藏/历史不含音乐) / threed (Java 历史值无业务)
+syntax = "proto3";
+
+package history.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity ============
+
+// HistoryItem 是单条历史记录的对外视图。
+// mediaInfo 字段由 service 层 enrich 注入 (调 media 服务批量取得)。
+message HistoryItem {
+  int64 id = 1;
+  int64 user_id = 2;
+  string media_type = 3;
+  int64 media_id = 4;
+  int32 episode = 5;
+  int32 watch_duration = 6;
+  int32 total_duration = 7;
+  double progress_percent = 8;
+  bool is_completed = 9;
+  google.protobuf.Timestamp played_at = 10;
+
+  // mediaInfo 由 service 层 enrich, 调 media 服务失败时为 null (降级)
+  MediaInfo media_info = 11;
+}
+
+// MediaInfo 是 media 资源的轻量视图 (仅 enrich 用, 不重复 media 资源的完整字段)。
+message MediaInfo {
+  int64 id = 1;
+  string title = 2;
+  string cover_url = 3;
+  string media_type = 4;
+}
+
+message Page {
+  repeated HistoryItem items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// ============ Service ============
+
+service HistoryService {
+  // List 分页取历史, mediaType 留空 = 全部类型
+  rpc List(ListRequest) returns (ListResponse);
+
+  // GetProgress 取某 media 的最新进度
+  rpc GetProgress(GetProgressRequest) returns (GetProgressResponse);
+
+  // GetAnimeEpisodeProgress 取 anime 某一集的独立进度
+  rpc GetAnimeEpisodeProgress(GetAnimeEpisodeProgressRequest) returns (GetAnimeEpisodeProgressResponse);
+
+  // RecordPlay 记录播放: 已存在 → 仅更新 played_at; 不存在 → insert
+  rpc RecordPlay(RecordPlayRequest) returns (RecordPlayResponse);
+
+  // UpdateProgress 更新进度, 内部计算 progress_percent + is_completed
+  rpc UpdateProgress(UpdateProgressRequest) returns (UpdateProgressResponse);
+
+  // 注: Delete / Clear 暂不提供 (业务先不开放, 后续视需求恢复)
+}
+
+// ============ Request / Response ============
+
+message ListRequest {
+  // mediaType 留空 = 全部类型; 否则限定 anime / av / ura_anime / drama
+  string media_type = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ListResponse {
+  Page page = 1;
+}
+
+message GetProgressRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+}
+
+message GetProgressResponse {
+  HistoryItem item = 1;
+}
+
+message GetAnimeEpisodeProgressRequest {
+  int64 anime_id = 1;
+  int32 episode = 2;
+}
+
+message GetAnimeEpisodeProgressResponse {
+  HistoryItem item = 1;
+}
+
+message RecordPlayRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+  int32 episode = 3;
+}
+
+message RecordPlayResponse {}
+
+message UpdateProgressRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+  int32 episode = 3;
+  int32 watch_duration = 4;
+  int32 total_duration = 5;
+}
+
+message UpdateProgressResponse {
+  double progress_percent = 1;
+  bool is_completed = 2;
+}

@@ -1,0 +1,311 @@
+"use client";
+
+import { useState, useCallback, useEffect, useRef, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { ArrowLeft, List, Heart } from "lucide-react";
+import { VideoPlayer, type VideoPlayerRef } from "@/components/player";
+import { EpisodeSelector } from "@/components/media";
+import { useAuthStore } from "@/store/authStore";
+import { useFavoriteStore, useIsFavorited } from "@/store/favoriteStore";
+import { useHistoryStore } from "@/store/historyStore";
+import { usePlayerStore } from "@/store/playerStore";
+import { buildEpisodeUrl } from "@/utils/mediaUrlBuilder";
+import type { MediaType } from "@/api/favorites";
+
+// 进度保存间隔 (毫秒)
+const PROGRESS_SAVE_INTERVAL = 10000;
+
+function PlayerContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const t = useTranslations("player");
+  const { isAuthenticated } = useAuthStore();
+
+  // 从 URL 参数获取播放信息
+  const videoUrl = searchParams.get("url") || "";
+  const title = searchParams.get("title") || "";
+  const subtitle = searchParams.get("subtitle") || "";
+  const folderUrl = searchParams.get("folder") || "";
+  const totalEpisodes = parseInt(searchParams.get("episodes") || "1", 10);
+  const initialEpisode = parseInt(searchParams.get("ep") || "1", 10);
+  const format = searchParams.get("format") as "hls" | "mp4" | "mkv" | null;
+  const mediaType = (searchParams.get("type") || "anime") as MediaType;
+  const mediaId = searchParams.get("id") || "";
+  const startTime = parseFloat(searchParams.get("startTime") || "0");
+
+  // 播放器 ref
+  const playerRef = useRef<VideoPlayerRef>(null);
+  const progressSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hasRecordedStartRef = useRef(false);
+
+  const [currentEpisode, setCurrentEpisode] = useState(initialEpisode);
+  const [currentVideoUrl, setCurrentVideoUrl] = useState(videoUrl);
+  const [showEpisodes, setShowEpisodes] = useState(false);
+
+  // 收藏状态 - 使用 store
+  const { toggle: toggleFavorite } = useFavoriteStore();
+  const isFavorited = useIsFavorited(mediaType, mediaId ? parseInt(mediaId, 10) : 0);
+
+  // 历史记录 store
+  const { recordPlayStart, saveProgress } = useHistoryStore();
+
+  // 初始化视频 URL
+  useEffect(() => {
+    if (videoUrl) {
+      setCurrentVideoUrl(videoUrl);
+    } else if (folderUrl) {
+      const url = buildEpisodeUrl(folderUrl, currentEpisode, format || undefined);
+      setCurrentVideoUrl(url);
+    }
+  }, [videoUrl, folderUrl, currentEpisode, format]);
+
+  // 记录播放开始
+  useEffect(() => {
+    if (isAuthenticated && mediaId && !hasRecordedStartRef.current) {
+      hasRecordedStartRef.current = true;
+      recordPlayStart(mediaType, parseInt(mediaId, 10), currentEpisode);
+    }
+  }, [isAuthenticated, mediaId, mediaType, currentEpisode, recordPlayStart]);
+
+  // 保存播放进度
+  const saveCurrentProgress = useCallback(() => {
+    if (!isAuthenticated || !mediaId || !playerRef.current) return;
+
+    const currentTime = playerRef.current.getCurrentTime();
+    const duration = playerRef.current.getDuration();
+
+    if (duration > 0 && currentTime > 0) {
+      saveProgress(
+        mediaType,
+        parseInt(mediaId, 10),
+        currentTime,
+        duration,
+        currentEpisode
+      );
+    }
+  }, [isAuthenticated, mediaId, mediaType, currentEpisode, saveProgress]);
+
+  // 设置进度保存定时器
+  useEffect(() => {
+    if (isAuthenticated && mediaId) {
+      progressSaveTimerRef.current = setInterval(
+        saveCurrentProgress,
+        PROGRESS_SAVE_INTERVAL
+      );
+    }
+
+    return () => {
+      // 清理定时器
+      if (progressSaveTimerRef.current) {
+        clearInterval(progressSaveTimerRef.current);
+        progressSaveTimerRef.current = null;
+      }
+      // 离开时保存一次进度
+      saveCurrentProgress();
+    };
+  }, [isAuthenticated, mediaId, saveCurrentProgress]);
+
+  // 视频加载完成后跳转到上次播放位置
+  const handleVideoLoaded = useCallback(() => {
+    if (startTime > 0 && playerRef.current) {
+      playerRef.current.seek(startTime);
+    }
+  }, [startTime]);
+
+  // 切换集数
+  const handleEpisodeChange = useCallback(
+    (episode: number) => {
+      // 切换集数前保存当前进度
+      saveCurrentProgress();
+
+      setCurrentEpisode(episode);
+      // 新 BFF 资源: 每集完整 URL 来自 playerStore; 旧资源回退 folder+format 拼接
+      const storeUrl = usePlayerStore.getState().getEpisodeUrl(episode);
+      if (storeUrl) {
+        setCurrentVideoUrl(storeUrl);
+      } else if (folderUrl) {
+        const url = buildEpisodeUrl(folderUrl, episode, format || undefined);
+        setCurrentVideoUrl(url);
+      }
+      setShowEpisodes(false);
+
+      // 重置记录标记，以便记录新集数的播放开始
+      hasRecordedStartRef.current = false;
+
+      // 更新 URL 参数 (移除 startTime，新集数从头开始)
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("ep", episode.toString());
+      params.delete("startTime");
+      if (storeUrl) params.set("url", storeUrl);
+      router.replace(`/player?${params.toString()}`, { scroll: false });
+    },
+    [folderUrl, format, router, searchParams, saveCurrentProgress]
+  );
+
+  // 播放结束自动下一集
+  const handleVideoEnded = useCallback(() => {
+    if (currentEpisode < totalEpisodes) {
+      handleEpisodeChange(currentEpisode + 1);
+    }
+  }, [currentEpisode, totalEpisodes, handleEpisodeChange]);
+
+  // 收藏
+  const handleFavorite = useCallback(async () => {
+    if (!isAuthenticated) {
+      // TODO: 弹出登录框
+      return;
+    }
+    if (!mediaId) return;
+
+    try {
+      await toggleFavorite(mediaType, parseInt(mediaId, 10));
+    } catch (error) {
+      console.error("Toggle favorite failed:", error);
+    }
+  }, [isAuthenticated, mediaId, mediaType, toggleFavorite]);
+
+  if (!currentVideoUrl && !folderUrl) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-center text-white">
+          <p className="text-xl mb-4">{t("noVideo")}</p>
+          <Link
+            href="/"
+            className="text-purple-400 hover:text-purple-300 underline"
+          >
+            {t("backHome")}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-screen bg-black flex flex-col">
+      {/* 顶部栏 */}
+      <div className="flex items-center justify-between px-4 py-3 bg-black/80 backdrop-blur-sm">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => router.back()}
+            className="p-2 rounded-full hover:bg-white/10 transition-colors"
+            title={t("back")}
+          >
+            <ArrowLeft className="w-5 h-5 text-white" />
+          </button>
+          <div>
+            <h1 className="text-white font-medium line-clamp-1">{title}</h1>
+            {subtitle && (
+              <p className="text-sm text-gray-400 line-clamp-1">{subtitle}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* 收藏按钮 */}
+          <button
+            onClick={handleFavorite}
+            className={`p-2 rounded-full transition-colors ${
+              isFavorited
+                ? "text-red-500 hover:bg-red-500/20"
+                : "text-white hover:bg-white/10"
+            }`}
+            title={isFavorited ? t("favorited") : t("favorite")}
+          >
+            <Heart className={`w-5 h-5 ${isFavorited ? "fill-current" : ""}`} />
+          </button>
+
+          {/* 剧集列表按钮 */}
+          {totalEpisodes > 1 && (
+            <button
+              onClick={() => setShowEpisodes(!showEpisodes)}
+              className="p-2 rounded-full hover:bg-white/10 transition-colors text-white"
+              title={t("episodes")}
+            >
+              <List className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 主要内容区 */}
+      <div className="flex-1 flex min-h-0">
+        {/* 播放器 */}
+        <div className="flex-1 relative min-w-0">
+          <VideoPlayer
+            ref={playerRef}
+            src={currentVideoUrl}
+            title={
+              totalEpisodes > 1
+                ? `${title} - ${t("episode", { num: currentEpisode })}`
+                : title
+            }
+            autoPlay
+            onEnded={handleVideoEnded}
+            onLoadedData={handleVideoLoaded}
+            className="w-full h-full"
+          />
+        </div>
+
+        {/* 剧集侧边栏 */}
+        {showEpisodes && totalEpisodes > 1 && (
+          <div className="w-64 bg-gray-900 border-l border-gray-800 p-4 overflow-y-auto">
+            <h3 className="text-white font-medium mb-4">{t("selectEpisode")}</h3>
+            <div className="space-y-2">
+              {Array.from({ length: totalEpisodes }, (_, i) => i + 1).map(
+                (ep) => (
+                  <button
+                    key={ep}
+                    onClick={() => handleEpisodeChange(ep)}
+                    className={`
+                      w-full px-4 py-3 rounded-lg text-left transition-colors
+                      ${
+                        ep === currentEpisode
+                          ? "bg-gradient-to-r from-purple-500 to-red-500 text-white"
+                          : "bg-gray-800 text-gray-300 hover:bg-gray-700"
+                      }
+                    `}
+                  >
+                    {t("episode", { num: ep })}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 移动端剧集选择 (底部) */}
+      {showEpisodes && totalEpisodes > 1 && (
+        <div className="md:hidden fixed inset-0 z-50 bg-black/80" onClick={() => setShowEpisodes(false)}>
+          <div
+            className="absolute bottom-0 left-0 right-0 bg-gray-900 rounded-t-2xl p-4 max-h-[60vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-white font-medium mb-4">{t("selectEpisode")}</h3>
+            <EpisodeSelector
+              totalEpisodes={totalEpisodes}
+              selectedEpisode={currentEpisode}
+              onSelect={handleEpisodeChange}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function PlayerPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-black flex items-center justify-center">
+          <div className="w-12 h-12 border-4 border-white/30 border-t-white rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <PlayerContent />
+    </Suspense>
+  );
+}

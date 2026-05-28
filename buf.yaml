@@ -1,0 +1,17 @@
+# Buf 工作区配置 (v2 格式)。
+#
+# 单 module 拓扑: 所有 .proto 文件都在 api/proto/ 下统一管理。
+# 每个资源独立 package: e.g. media.anime.v1, media.drama.v1 (跟 Buf 推荐对齐)。
+# 未来若需要 BSR 推送, 加 name: buf.build/<owner>/<repo>。
+version: v2
+
+modules:
+  - path: api/proto
+
+lint:
+  use:
+    - STANDARD          # Buf 推荐的 lint 集合 (字段命名 / package 路径 / file layout 等)
+
+breaking:
+  use:
+    - FILE              # 按文件粒度检查 breaking change (新加 RPC 不算 breaking)

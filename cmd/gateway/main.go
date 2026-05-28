@@ -1,0 +1,98 @@
+// Command gateway 启动 gateway 服务 — 唯一公网入口。
+//
+// 路由分流 (新旧并存):
+//
+//	HTTP 请求
+//	    │
+//	    ├─ /api/*  →  CORS → BFF (Connect client 调下游 → mapper 转 REST DTO)   [新]
+//	    │
+//	    └─ 其余    →  CORS → Auth (验签注入 header) → ReverseProxy 透传到下游    [旧, 逐步退役]
+//
+// anime BFF 是 /api/* 的首个样板; 旧 Connect 透传保持原样, 迁移期两条路并存。
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+
+	"github.com/bukahou/geass-go/internal/gateway"
+	"github.com/bukahou/geass-go/internal/gateway/client"
+	"github.com/bukahou/geass-go/internal/gateway/config"
+	"github.com/bukahou/geass-go/internal/gateway/middleware"
+	"github.com/bukahou/geass-go/pkg/server"
+
+	_ "github.com/bukahou/geass-go/pkg/server/nethttp"
+)
+
+func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		slog.Error("加载配置失败", "err", err)
+		os.Exit(1)
+	}
+	slog.Info("gateway 服务启动中",
+		"http_port", cfg.HTTPPort,
+		"server_kind", cfg.ServerKind,
+		"auth_url", cfg.AuthURL,
+		"cors_origins", cfg.CORSOrigins(),
+		"public_prefixes", cfg.PublicPrefixList(),
+	)
+
+	// ---- 客户端 ----
+	authClient := client.NewAuthClient(cfg.AuthURL)      // 调 auth.Verify (验签中间件用)
+	mediaClients := client.NewMediaClients(cfg.MediaURL) // 调 media 下游 (BFF 用)
+	userClients := client.NewUserClients(cfg.UserURL)    // 调 user 下游 (登录/注册等 BFF 用)
+	favoriteClient := client.NewFavoriteClient(cfg.FavoriteURL) // 调 favorite 下游
+	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
+
+	// ---- Path 分类器 (公开 vs 私有) ----
+	classifier := middleware.NewPathClassifier(cfg.PublicPrefixList(), cfg.PublicSuffixList())
+
+	// ---- 旧路: Connect 反向代理透传 ----
+	router := gateway.NewHandler(gateway.Routes{
+		AuthURL:     cfg.AuthURL,
+		UserURL:     cfg.UserURL,
+		MediaURL:    cfg.MediaURL,
+		HistoryURL:  cfg.HistoryURL,
+		FavoriteURL: cfg.FavoriteURL,
+	})
+
+	// ---- 新路: 对外 REST BFF ----
+	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, slog.Default())
+
+	// ---- 中间件 ----
+	authMW := middleware.NewAuth(authClient, classifier, slog.Default())
+	corsMW := middleware.NewCORS(cfg.CORSOrigins())
+	// REST (/api/*) 验签 + 角色: 公开前缀放行, 需角色前缀 role>=N, 其余需登录
+	restAuthMW := middleware.NewRESTAuth(
+		authClient,
+		cfg.RESTPublicPrefixList(),
+		cfg.RESTRolePrefixList(),
+		cfg.RESTMinRole,
+		slog.Default(),
+	)
+
+	// ---- 顶层 mux: /api/* 走 BFF, 其余走旧透传 (最长前缀匹配, /api/ 优先于 /) ----
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff))) // 新 BFF: CORS → REST 验签/角色 → BFF
+	mux.Handle("/", corsMW(authMW.Handler(router)))      // 旧 Connect 透传: 保留验签
+
+	// ---- 启动 + 优雅关停 ----
+	if err := server.Run(
+		context.Background(),
+		server.Config{Addr: cfg.HTTPPort},
+		mux,
+		server.WithKind(server.Kind(cfg.ServerKind)),
+	); err != nil {
+		slog.Error("服务运行失败", "err", err)
+		os.Exit(1)
+	}
+}

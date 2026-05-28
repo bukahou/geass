@@ -1,0 +1,281 @@
+package drama
+
+import (
+	"context"
+	"errors"
+
+	"gorm.io/gorm"
+)
+
+// Repository 封装 drama 资源的所有数据访问 (主表 + 关联表)。
+//
+// 跟 anime.Repository 的差异:
+//   - 删除 episode 相关方法 (drama 无 drama_episodes 子表)
+//   - 删除 ListByStudio / ListBySeason (drama 表无对应字段)
+//   - 新增 ListByCountry (drama 独有 country 字段)
+//   - ListByYear 用 release_date 年份, 不是 anime 的 season 前缀匹配
+//   - SearchByKeyword 跨 title_cn / title_original 两列 (anime 是三列)
+//
+// 设计约定 (跟 anime 一致):
+//   - 找不到记录返回 (nil, nil), 不算错误
+//   - 列表方法返回 (items, total, err), 一次查询拿到分页 + 总数
+//   - Tag 关联只返回 ID 列表
+type Repository interface {
+	// 单条
+	GetByID(ctx context.Context, id int64) (*Drama, error)
+	ListByIDs(ctx context.Context, ids []int64) ([]*Drama, error)
+
+	// 分页列表
+	ListAll(ctx context.Context, offset, limit int) ([]*Drama, int64, error)
+	ListByType(ctx context.Context, dramaType string, offset, limit int) ([]*Drama, int64, error)
+	ListByCountry(ctx context.Context, country string, offset, limit int) ([]*Drama, int64, error)
+	ListByYear(ctx context.Context, year string, offset, limit int) ([]*Drama, int64, error)
+
+	// 搜索 & 排序
+	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Drama, int64, error)
+	ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Drama, int64, error)
+
+	// 标签筛选 (AND 语义, 跟 anime 子查询模式一致)
+	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
+	ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
+
+	// Tag 关联
+	ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]int64, error)
+
+	// 统计变更 (原子自增/自减)
+	IncrementViewCount(ctx context.Context, id int64) error
+	IncrementFavoriteCount(ctx context.Context, id int64) error
+	DecrementFavoriteCount(ctx context.Context, id int64) error
+}
+
+type repository struct {
+	db *gorm.DB
+}
+
+// NewRepository 工厂构造, db 由 cmd/media/main.go 注入。
+func NewRepository(db *gorm.DB) Repository {
+	return &repository{db: db}
+}
+
+// ============ 单条查询 ============
+
+func (r *repository) GetByID(ctx context.Context, id int64) (*Drama, error) {
+	var d Drama
+
+	query := r.db.WithContext(ctx).Where("id = ?", id)
+	err := query.Take(&d).Error
+
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Drama, error) {
+	if len(ids) == 0 {
+		return []*Drama{}, nil
+	}
+
+	var items []*Drama
+
+	query := r.db.WithContext(ctx).Where("id IN ?", ids)
+	err := query.Find(&items).Error
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// ============ 分页列表 ============
+
+func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Drama{})
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListByType(ctx context.Context, dramaType string, offset, limit int) ([]*Drama, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("drama_type = ?", dramaType)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListByCountry(ctx context.Context, country string, offset, limit int) ([]*Drama, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("country = ?", country)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// ListByYear 用 YEAR(release_date) 函数, 跟 anime 的 season LIKE 模式不同。
+func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*Drama, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("YEAR(release_date) = ?", year)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Drama, int64, error) {
+	pattern := "%" + keyword + "%"
+
+	base := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("title_cn LIKE ? OR title_original LIKE ?", pattern, pattern)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Drama, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Drama{})
+
+	items, total, err := r.listAndCount(base, offset, limit, string(orderBy)+" DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// ============ Tag 关联筛选 ============
+
+func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Drama, int64, error) {
+	if len(tagIDs) == 0 {
+		return r.ListAll(ctx, offset, limit)
+	}
+
+	// 子查询: 找出"同时拥有所有指定 tag" 的 drama_id (AND 语义靠 HAVING COUNT = N 实现)。
+	subQuery := r.db.Table("drama_tags").
+		Select("drama_id").
+		Where("tag_id IN ?", tagIDs).
+		Group("drama_id").
+		Having("COUNT(DISTINCT tag_id) = ?", len(tagIDs))
+
+	base := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("id IN (?)", subQuery)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error) {
+	if len(tagIDs) == 0 {
+		return r.ListByCountry(ctx, country, offset, limit)
+	}
+
+	subQuery := r.db.Table("drama_tags").
+		Select("drama_id").
+		Where("tag_id IN ?", tagIDs).
+		Group("drama_id").
+		Having("COUNT(DISTINCT tag_id) = ?", len(tagIDs))
+
+	base := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("country = ?", country).
+		Where("id IN (?)", subQuery)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// ============ 关联查询 (Tag ID) ============
+
+func (r *repository) ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]int64, error) {
+	var ids []int64
+
+	query := r.db.WithContext(ctx).
+		Table("drama_tags").
+		Where("drama_id = ?", dramaID)
+	err := query.Pluck("tag_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// ============ 统计变更 (原子自增/自减) ============
+
+func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
+	query := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("id = ?", id)
+
+	return query.UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+}
+
+func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
+	query := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("id = ?", id)
+
+	return query.UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+}
+
+func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
+	// GREATEST(... - 1, 0) 防止已经为 0 时减到负数。
+	query := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Where("id = ?", id)
+
+	return query.UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+}
+
+// ============ 内部辅助 (跨方法复用的分页模板) ============
+
+// listAndCount 是分页列表 + 总数的通用模板。
+//
+// Session({}) 让 base 在 Count 后不被污染, 之后还能调用 Find。
+func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*Drama, int64, error) {
+	var items []*Drama
+	var total int64
+
+	// 第 1 次 SQL: 总数 (复用 base 的 WHERE 条件)
+	countErr := base.Session(&gorm.Session{}).Count(&total).Error
+	if countErr != nil {
+		return nil, 0, countErr
+	}
+
+	// 第 2 次 SQL: 当前页 (复用 base + Order/Offset/Limit)
+	findErr := base.Session(&gorm.Session{}).
+		Order(order).
+		Offset(offset).
+		Limit(limit).
+		Find(&items).Error
+	if findErr != nil {
+		return nil, 0, findErr
+	}
+
+	return items, total, nil
+}

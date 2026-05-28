@@ -1,0 +1,91 @@
+// media_client.go 是 gateway BFF 调 media 服务的 Connect client (anime 资源)。
+//
+// 设计:
+//   - gateway BFF 不再用 httputil.ReverseProxy 透传, 而是用 Connect client 调下游,
+//     拿到 proto 响应后由各 feature 的 mapper 转成对外 DTO。
+//   - 暴露原始 Connect client (animev1connect.AnimeServiceClient), handler 直接用,
+//     不再包一层 Facade interface: 下游 RPC 已是契约, 二次封装是冗余。
+//   - metadata 注入: gateway middleware 把 X-User-Id 放在 HTTP header,
+//     这里提供 helper 把它写进 Connect outgoing request header (下游收为 metadata)。
+package client
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/bukahou/geass-go/gen/media/album/v1/albumv1connect"
+	"github.com/bukahou/geass-go/gen/media/anime/v1/animev1connect"
+	"github.com/bukahou/geass-go/gen/media/av/v1/avv1connect"
+	"github.com/bukahou/geass-go/gen/media/drama/v1/dramav1connect"
+	"github.com/bukahou/geass-go/gen/media/tag/v1/tagv1connect"
+	"github.com/bukahou/geass-go/gen/media/uraanime/v1/uraanimev1connect"
+)
+
+// MediaClients 聚合 media 服务下所有资源的 Connect client。
+//
+// media 进程内含 anime/drama/av/uraanime/album/tag 6 个 service,
+// 共用一个 baseURL (media:9002)。v1 先接 anime, 其余随样板复制时补。
+type MediaClients struct {
+	Anime animev1connect.AnimeServiceClient
+	Drama dramav1connect.DramaServiceClient
+	Tag   tagv1connect.TagServiceClient
+	Album    albumv1connect.AlbumServiceClient
+	Av       avv1connect.AVServiceClient
+	UraAnime uraanimev1connect.UraAnimeServiceClient
+}
+
+// NewMediaClients 构造 media 下游 client (共用 baseURL)。
+func NewMediaClients(baseURL string) *MediaClients {
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	return &MediaClients{
+		Anime: animev1connect.NewAnimeServiceClient(httpClient, baseURL),
+		Drama: dramav1connect.NewDramaServiceClient(httpClient, baseURL),
+		Tag:   tagv1connect.NewTagServiceClient(httpClient, baseURL),
+		Album:    albumv1connect.NewAlbumServiceClient(httpClient, baseURL),
+		Av:       avv1connect.NewAVServiceClient(httpClient, baseURL),
+		UraAnime: uraanimev1connect.NewUraAnimeServiceClient(httpClient, baseURL),
+	}
+}
+
+// forwardedHeaders 是 gateway 验签后注入、需透传给下游的 header。
+// 跟 middleware.MetadataKey* 常量对应 (避免循环 import, 这里直接写字面量)。
+var forwardedHeaders = []string{"X-User-Id", "X-User-Role", "X-User-Name"}
+
+// userIDHeader 是携带 X-User-Id 的 context key 透传载体。
+// gateway handler 从 *http.Request.Header 取出, 经此 helper 注入 Connect 请求。
+type forwardKey struct{}
+
+// WithForwardedMetadata 把 HTTP 请求里 gateway 注入的用户 header 存进 context,
+// 供后续 NewMediaRequest 透传给下游。
+//
+// 用法 (handler 里):
+//
+//	ctx = client.WithForwardedMetadata(ctx, r.Header)
+//	resp, err := mc.Anime.GetByID(ctx, client.NewMediaRequest(ctx, &animev1.GetByIDRequest{Id: 1}))
+func WithForwardedMetadata(ctx context.Context, h http.Header) context.Context {
+	md := map[string]string{}
+	for _, k := range forwardedHeaders {
+		if v := h.Get(k); v != "" {
+			md[k] = v
+		}
+	}
+	if len(md) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, forwardKey{}, md)
+}
+
+// NewMediaRequest 包装一个 Connect 请求, 并把 context 里暂存的用户 metadata
+// 写进 outgoing header (下游 Connect 服务收为 req.Header().Get("x-user-id"))。
+func NewMediaRequest[T any](ctx context.Context, msg *T) *connect.Request[T] {
+	req := connect.NewRequest(msg)
+	if md, ok := ctx.Value(forwardKey{}).(map[string]string); ok {
+		for k, v := range md {
+			req.Header().Set(k, v)
+		}
+	}
+	return req
+}

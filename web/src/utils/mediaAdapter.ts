@@ -1,0 +1,428 @@
+/**
+ * ========================================
+ * Media Adapter - 媒体类型转换器
+ * ========================================
+ *
+ * 将各种媒体类型转换为统一的 MediaItemBase 格式
+ * 用于 MediaDetailModal 组件统一显示
+ */
+
+import type {
+  Anime,
+  Av,
+  UraAnime,
+  Threed,
+  Album,
+  Drama,
+  AnimeInfo,
+  VideoInfo,
+  UraAnimeInfo,
+  ThreeDInfo,
+  AlbumInfo,
+} from "@/types/media";
+import type { AnimeDetail } from "@/api/anime";
+import type { DramaDetail } from "@/api/drama";
+import type { AvDetail } from "@/api/av";
+import type { UraAnimeDetail } from "@/api/ura-anime";
+
+/**
+ * 媒体项类型
+ */
+export type MediaItemType = "anime" | "av" | "ura_anime" | "threed" | "album" | "drama";
+
+/**
+ * 集数/曲目信息
+ */
+export interface EpisodeInfo {
+  id: number;
+  num: number;
+  title?: string;
+  description?: string;
+  duration?: number;
+  thumbnail?: string;
+  videoPath?: string;
+  airDate?: string;
+  viewCount?: number;
+}
+
+/**
+ * 通用媒体项接口 - 所有媒体类型的统一抽象
+ */
+export interface MediaItemBase {
+  id: number;
+  itemType: MediaItemType;
+
+  // 显示信息
+  title: string; // 主标题 (中文优先)
+  subtitle?: string; // 副标题 (日文/主演)
+  description?: string; // 简介
+  imageURL: string; // 封面图
+
+  // 播放相关
+  folderURL: string; // 视频/音频文件夹路径
+  mediaFormat?: "hls" | "mp4" | "mkv";
+  totalEpisodes: number; // 总集数/曲目数
+  episodes?: EpisodeInfo[]; // 集数详情列表
+
+  // 统计
+  viewCount: number;
+  favoriteCount: number;
+
+  // 其他
+  releaseDate?: string;
+  category?: string; // 类型/分类
+  tags?: string[]; // 标签
+}
+
+// ========================================
+// 新类型转换器 (geass_v2)
+// ========================================
+
+/**
+ * 将 Anime 转换为通用媒体格式
+ */
+export function animeToMediaItem(anime: Anime): MediaItemBase {
+  return {
+    id: anime.id,
+    itemType: "anime",
+    title: anime.titleCn,
+    subtitle: anime.titleJp,
+    description: anime.description,
+    imageURL: anime.coverUrl,
+    folderURL: anime.mediaFolder,
+    mediaFormat: anime.mediaFormat,
+    totalEpisodes: anime.totalEpisodes,
+    episodes: anime.episodes?.map((ep) => ({
+      id: ep.id,
+      num: ep.episodeNum,
+      title: ep.title,
+      description: ep.description,
+      duration: ep.duration,
+      thumbnail: ep.thumbnail,
+      videoPath: ep.videoPath,
+      airDate: ep.airDate,
+      viewCount: ep.viewCount,
+    })),
+    viewCount: anime.viewCount,
+    favoriteCount: anime.favoriteCount,
+    releaseDate: anime.releaseDate,
+    category: anime.animeType,
+    tags: anime.tags?.map((t) => t.nameCn),
+  };
+}
+
+/**
+ * 将新 BFF 的 AnimeDetail 转换为通用媒体格式 (geass-go)。
+ *
+ * 与旧 animeToMediaItem 的差异:
+ *   - 输入是新契约的 AnimeDetail (anime + episodes[].url + tagIds), 非旧 Anime
+ *   - folderURL/mediaFormat 留空: 新模型每集 URL 由服务端拼好, 播放走 playerStore
+ *   - tags 由调用方传入名称 (tagIds → 名称需 tag 字典, 在页面层解析)
+ *
+ * @param detail   getAnimeById 返回的详情
+ * @param tagNames 调用方按 tagIds 解析好的标签名 (可选)
+ */
+export function animeDetailToMediaItem(detail: AnimeDetail, tagNames?: string[]): MediaItemBase {
+  const a = detail.anime;
+  return {
+    id: a.id,
+    itemType: "anime",
+    title: a.titleCn,
+    subtitle: a.titleJp,
+    description: a.description,
+    imageURL: a.coverUrl,
+    folderURL: "", // 新模型无 folder; 播放 URL 由 playerStore (每集完整 URL) 提供
+    totalEpisodes: a.totalEpisodes ?? detail.episodes.length,
+    episodes: detail.episodes.map((e) => ({
+      id: e.id,
+      num: e.episodeNum,
+      title: e.title,
+    })),
+    viewCount: a.viewCount ?? 0,
+    favoriteCount: a.favoriteCount ?? 0,
+    releaseDate: a.releaseDate ?? undefined,
+    category: a.animeType,
+    tags: tagNames,
+  };
+}
+
+/**
+ * 将新 BFF 的 DramaDetail 转换为通用媒体格式 (geass-go)。
+ * 同 animeDetailToMediaItem: folderURL 留空 (播放走 playerStore), tags 由调用方传名称。
+ * drama 集 (DramaEpisode) 只有 episodeNum + url, 无独立 id/title。
+ */
+export function dramaDetailToMediaItem(detail: DramaDetail, tagNames?: string[]): MediaItemBase {
+  const d = detail.drama;
+  return {
+    id: d.id,
+    itemType: "drama",
+    title: d.titleCn,
+    subtitle: d.titleOriginal,
+    description: d.description,
+    imageURL: d.coverUrl,
+    folderURL: "",
+    totalEpisodes: d.totalEpisodes ?? detail.episodes.length,
+    episodes: detail.episodes.map((e) => ({ id: e.episodeNum, num: e.episodeNum })),
+    viewCount: d.viewCount ?? 0,
+    favoriteCount: d.favoriteCount ?? 0,
+    releaseDate: d.releaseDate ?? undefined,
+    category: d.country,
+    tags: tagNames,
+  };
+}
+
+/**
+ * 将新 BFF 的 AvDetail 转换为通用媒体格式 (geass-go)。
+ * av 单视频: totalEpisodes=1, 唯一播放 URL (detail.url) 由调用方存入 playerStore。
+ */
+export function avDetailToMediaItem(detail: AvDetail, tagNames?: string[]): MediaItemBase {
+  const a = detail.av;
+  return {
+    id: a.id,
+    itemType: "av",
+    title: a.title || a.code,
+    subtitle: a.actress,
+    imageURL: a.coverUrl,
+    folderURL: "",
+    totalEpisodes: 1,
+    episodes: [{ id: a.id, num: 1, title: a.title }],
+    viewCount: a.viewCount ?? 0,
+    favoriteCount: a.favoriteCount ?? 0,
+    releaseDate: a.releaseDate ?? undefined,
+    category: a.maker,
+    tags: tagNames,
+  };
+}
+
+/**
+ * 将 Av 转换为通用媒体格式
+ */
+export function avToMediaItem(av: Av): MediaItemBase {
+  return {
+    id: av.id,
+    itemType: "av",
+    title: av.title || av.code,
+    subtitle: av.actress,
+    imageURL: av.coverUrl,
+    folderURL: av.mediaFolder,
+    mediaFormat: av.mediaFormat,
+    totalEpisodes: 1, // AV 默认1集
+    viewCount: av.viewCount,
+    favoriteCount: av.favoriteCount,
+    releaseDate: av.releaseDate,
+    category: av.maker,
+    tags: av.tags?.map((t) => t.nameCn),
+  };
+}
+
+/**
+ * 将新 BFF 的 UraAnimeDetail 转换为通用媒体格式 (geass-go)。
+ * 里番单视频: totalEpisodes=1, 唯一 URL (detail.url) 由调用方存入 playerStore。
+ */
+export function uraAnimeDetailToMediaItem(detail: UraAnimeDetail, tagNames?: string[]): MediaItemBase {
+  const u = detail.uraAnime;
+  return {
+    id: u.id,
+    itemType: "ura_anime",
+    title: u.titleJp,
+    subtitle: u.series,
+    description: u.description,
+    imageURL: u.coverUrl,
+    folderURL: "",
+    totalEpisodes: 1,
+    episodes: [{ id: u.id, num: 1, title: u.titleJp }],
+    viewCount: u.viewCount ?? 0,
+    favoriteCount: u.favoriteCount ?? 0,
+    releaseDate: u.releaseDate ?? undefined,
+    category: u.studio,
+    tags: tagNames,
+  };
+}
+
+/**
+ * 将 UraAnime 转换为通用媒体格式
+ */
+export function uraAnimeToMediaItem(ura: UraAnime): MediaItemBase {
+  return {
+    id: ura.id,
+    itemType: "ura_anime",
+    title: ura.titleCn || ura.titleJp,
+    subtitle: ura.titleJp,
+    description: ura.description,
+    imageURL: ura.coverUrl,
+    folderURL: ura.mediaFolder,
+    mediaFormat: ura.mediaFormat,
+    totalEpisodes: ura.episodes,
+    viewCount: ura.viewCount,
+    favoriteCount: ura.favoriteCount,
+    releaseDate: ura.releaseDate,
+    category: ura.genre,
+    tags: ura.tags?.map((t) => t.nameCn),
+  };
+}
+
+/**
+ * 将 Threed 转换为通用媒体格式
+ */
+export function threedToMediaItem(threed: Threed): MediaItemBase {
+  return {
+    id: threed.id,
+    itemType: "threed",
+    title: threed.titleCn,
+    subtitle: threed.titleJp,
+    description: threed.description,
+    imageURL: threed.coverUrl,
+    folderURL: threed.videoUrl, // 3D 直接使用 videoUrl
+    mediaFormat: threed.mediaFormat,
+    totalEpisodes: 1, // 3D 默认1集
+    viewCount: threed.viewCount,
+    favoriteCount: threed.favoriteCount,
+    releaseDate: threed.releaseDate,
+    category: threed.category,
+  };
+}
+
+/**
+ * 将 Album 转换为通用媒体格式
+ */
+export function albumToMediaItem(album: Album): MediaItemBase {
+  return {
+    id: album.id,
+    itemType: "album",
+    title: album.title,
+    subtitle: album.artist,
+    description: album.description,
+    imageURL: album.coverUrl || "",
+    folderURL: album.folderPath || "",
+    totalEpisodes: album.totalTracks,
+    viewCount: album.playCount,
+    favoriteCount: album.favoriteCount,
+    releaseDate: album.releaseDate,
+    category: album.category,
+  };
+}
+
+/**
+ * 将 Drama 转换为通用媒体格式
+ */
+export function dramaToMediaItem(drama: Drama): MediaItemBase {
+  return {
+    id: drama.id,
+    itemType: "drama",
+    title: drama.titleCn,
+    subtitle: drama.titleOriginal || drama.actors,
+    description: drama.description,
+    imageURL: drama.coverUrl,
+    folderURL: drama.mediaFolder,
+    mediaFormat: drama.mediaFormat,
+    totalEpisodes: drama.totalEpisodes,
+    viewCount: drama.viewCount,
+    favoriteCount: drama.favoriteCount,
+    releaseDate: drama.releaseDate,
+    category: drama.country,
+    tags: drama.tags?.map((t) => t.nameCn),
+  };
+}
+
+// ========================================
+// 旧类型转换器 (兼容)
+// ========================================
+
+/**
+ * 将旧 AnimeInfo 转换为通用媒体格式
+ * @deprecated 使用 animeToMediaItem 替代
+ */
+export function animeInfoToMediaItem(anime: AnimeInfo): MediaItemBase {
+  return {
+    id: anime.animeID,
+    itemType: "anime",
+    title: anime.cnName,
+    subtitle: anime.jpName,
+    description: anime.description,
+    imageURL: anime.imageURL,
+    folderURL: anime.folderURL,
+    totalEpisodes: anime.episodes,
+    viewCount: anime.viewCount,
+    favoriteCount: anime.favoriteCount,
+    releaseDate: anime.releaseDate,
+    category: anime.animeType,
+  };
+}
+
+/**
+ * 将旧 VideoInfo 转换为通用媒体格式
+ * @deprecated 使用 avToMediaItem 替代
+ */
+export function videoInfoToMediaItem(video: VideoInfo): MediaItemBase {
+  return {
+    id: video.videoID,
+    itemType: "av",
+    title: video.videoName,
+    subtitle: video.leadingActors,
+    imageURL: video.imageURL,
+    folderURL: video.folderURL,
+    totalEpisodes: 1,
+    viewCount: video.viewCount,
+    favoriteCount: video.favoriteCount,
+    category: video.videoType,
+  };
+}
+
+/**
+ * 将旧 UraAnimeInfo 转换为通用媒体格式
+ * @deprecated 使用 uraAnimeToMediaItem 替代
+ */
+export function uraAnimeInfoToMediaItem(ura: UraAnimeInfo): MediaItemBase {
+  return {
+    id: ura.uraAnimeID,
+    itemType: "ura_anime",
+    title: ura.title,
+    subtitle: ura.remarks,
+    imageURL: ura.imageURL,
+    folderURL: ura.videoURL,
+    totalEpisodes: 1,
+    viewCount: ura.views,
+    favoriteCount: ura.favoriteCount,
+    releaseDate: ura.releaseDate,
+  };
+}
+
+/**
+ * 将旧 ThreeDInfo 转换为通用媒体格式
+ * @deprecated 使用 threedToMediaItem 替代
+ */
+export function threeDInfoToMediaItem(threed: ThreeDInfo): MediaItemBase {
+  return {
+    id: threed.threeDID,
+    itemType: "threed",
+    title: threed.cnTitle,
+    subtitle: threed.jpTitle,
+    imageURL: threed.imageURL,
+    folderURL: threed.videoURL,
+    totalEpisodes: 1,
+    viewCount: threed.views,
+    favoriteCount: threed.favoriteCount,
+    releaseDate: threed.releaseDate,
+  };
+}
+
+/**
+ * 将旧 AlbumInfo 转换为通用媒体格式
+ * @deprecated 使用 albumToMediaItem 替代
+ */
+export function albumInfoToMediaItem(album: AlbumInfo): MediaItemBase {
+  return {
+    id: album.albumId,
+    itemType: "album",
+    title: album.title,
+    subtitle: album.artist,
+    description: album.description,
+    imageURL: album.coverPath,
+    folderURL: album.folderPath,
+    totalEpisodes: album.totalTracks,
+    viewCount: album.playCount,
+    favoriteCount: album.favoriteCount,
+    releaseDate: album.releaseDate,
+    category: album.category,
+  };
+}

@@ -1,0 +1,1588 @@
+openapi: 3.0.3
+
+# ============================================================================
+# Gateway BFF 对外契约 (REST / JSON)
+#
+# 这是 gateway 对前端的"对外契约"层 (Facade), 跟内部 proto (Connect-RPC) 解耦:
+#   - 对外: 标准 REST + 扁平 JSON + int64 为 number + time 为 ISO string
+#   - 对内: gateway 用 Connect client 调下游, 内部 proto 怎么变, 这里不变 (防腐)
+#
+# Spec-first: 本文件是源头, oapi-codegen 生成 gen/openapi/gateway.gen.go
+# (DTO types + StrictServerInterface), gateway handler 实现该 interface。
+#
+# 响应风格: 不包 {code,message,data} envelope。
+#   - 成功: HTTP 2xx + 直接资源体 (列表 = Page, 详情 = Detail)
+#   - 失败: HTTP 4xx/5xx + Error{code,message}
+#
+# v1 范围: 先做 anime 一个资源作样板, 验证整套设计 (URL/DTO/mapper/codegen)
+# 跑通后批量复制到 drama/av/uraanime/album/tag。
+# ============================================================================
+
+info:
+  title: Geass Gateway API
+  version: 1.0.0
+  description: |
+    Geass V2 媒体平台对外 REST API。唯一公网入口 (gateway:8080)。
+    内部由 5 个 Connect-RPC 微服务 (auth/user/media/history/favorite) 支撑。
+
+servers:
+  - url: http://localhost:8080
+    description: 本地开发
+  - url: https://geass-api.bukahou.com
+    description: 生产
+
+tags:
+  - name: anime
+    description: 动漫资源 (多集 TV/OVA/ONA)
+  - name: drama
+    description: 影视剧资源 (电视剧/电影, 按国家分类)
+  - name: tag
+    description: 标签字典 (按资源类型分组, 供各资源页面的标签过滤)
+  - name: album
+    description: "音乐专辑 + 音轨 (双实体: album 列表/详情, track 搜索/随机/详情)"
+  - name: av
+    description: AV 资源 (番号 code, 单视频, 按 actress/tag 过滤)
+  - name: uraanime
+    description: 里番资源 (title_jp, 单视频, 按 year/tag 过滤)
+  - name: auth
+    description: 认证 (登录/注册/刷新/登出, 公开端点; 底层 user 服务)
+  - name: user
+    description: 当前用户资料 (需登录; user_id 由 gateway 从 JWT 注入)
+  - name: favorite
+    description: 收藏 (需登录; user×media 关系, 列表含 media 详情)
+  - name: history
+    description: 观看历史 (需登录; 含播放进度 + media 详情)
+
+paths:
+  # ==========================================================================
+  # anime 资源: 内部 17 个 RPC → 对外收敛成 7 个 REST 端点 (纯 REST 合并风格)
+  # ==========================================================================
+
+  /api/anime/{id}:
+    get:
+      operationId: getAnimeById
+      tags: [anime]
+      summary: 取动漫详情 (含 episodes + tagIds)
+      description: 按 ID 返回完整详情。一次拿全, 前端不需再发第二个请求。
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 动漫详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimeDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/anime:
+    get:
+      operationId: listAnime
+      tags: [anime]
+      summary: 动漫列表 (按 query 过滤)
+      description: |
+        统一列表端点, 按 query 参数分发到不同下游 RPC:
+          - 无过滤        → ListAll
+          - type          → ListByType
+          - studio        → ListByStudio
+          - season        → ListBySeason
+          - year          → ListByYear
+          - tag           → ListByTags (多个 tag 为 AND)
+          - tag + season  → ListByFilter
+        过滤参数互斥优先级 (高→低): tag(+season) > season > type > studio > year > 全部。
+      parameters:
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+        - name: type
+          in: query
+          description: 动漫类型 (TV/Movie/OVA/ONA/Special)
+          schema: { type: string }
+        - name: studio
+          in: query
+          description: 制作公司
+          schema: { type: string }
+        - name: season
+          in: query
+          description: 季度, 格式 "{年}{季度}" 如 "2024冬"
+          schema: { type: string }
+        - name: year
+          in: query
+          description: 年份, 如 "2024"
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: 标签 ID, 多个逗号分隔 (AND 语义), 如 "1,2"
+          schema: { type: string }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimePage'
+
+  /api/anime/search:
+    get:
+      operationId: searchAnime
+      tags: [anime]
+      summary: 关键词搜索动漫
+      description: 跨 title_cn/title_jp/title_en/description 多字段模糊匹配。
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: 搜索关键词
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimePage'
+
+  /api/anime/ranking:
+    get:
+      operationId: rankAnime
+      tags: [anime]
+      summary: 动漫排行榜
+      description: 按统计字段排序。
+      parameters:
+        - name: by
+          in: query
+          required: true
+          description: 排序维度
+          schema:
+            type: string
+            enum: [view, favorite, release, rating]
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 排行榜 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnimePage'
+
+  /api/anime/{id}/episodes:
+    get:
+      operationId: listAnimeEpisodes
+      tags: [anime]
+      summary: 取动漫所有集 (含可播放 URL)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 集列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EpisodeView'
+
+  /api/anime/{id}/episodes/{num}:
+    get:
+      operationId: getAnimeEpisode
+      tags: [anime]
+      summary: 取动漫指定集 (含可播放 URL)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+        - name: num
+          in: path
+          required: true
+          description: 集号 (从 1 开始)
+          schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: 单集
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeView'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/anime/{id}/view:
+    post:
+      operationId: incrementAnimeView
+      tags: [anime]
+      summary: 观看数 +1
+      description: 用户点开播放时调用 (有副作用, 用 POST)。
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '204':
+          description: 已记录 (无响应体)
+
+  # ==========================================================================
+  # drama 资源: 内部 16 个 RPC → 对外收敛成 7 个 REST 端点
+  # 跟 anime 平行, 差异: country 替代 studio+season, 无 rating, episode 只有 num+url
+  # ==========================================================================
+
+  /api/drama/{id}:
+    get:
+      operationId: getDramaById
+      tags: [drama]
+      summary: 取影视剧详情 (含 episodes + tagIds)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 影视剧详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DramaDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/drama:
+    get:
+      operationId: listDrama
+      tags: [drama]
+      summary: 影视剧列表 (按 query 过滤)
+      description: |
+        统一列表端点, 按 query 参数分发到不同下游 RPC:
+          - 无过滤          → ListAll
+          - type            → ListByType
+          - country         → ListByCountry
+          - year            → ListByYear
+          - tag             → ListByTags (多个 tag 为 AND)
+          - tag + country   → ListByFilter
+        过滤参数互斥优先级 (高→低): tag(+country) > country > type > year > 全部。
+      parameters:
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+        - name: type
+          in: query
+          description: 影视剧类型 (电视剧/电影/...)
+          schema: { type: string }
+        - name: country
+          in: query
+          description: 国家/地区 (CN/JP/KR/US/...)
+          schema: { type: string }
+        - name: year
+          in: query
+          description: 年份, 如 "2024"
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: 标签 ID, 多个逗号分隔 (AND 语义), 如 "1,2"
+          schema: { type: string }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DramaPage'
+
+  /api/drama/search:
+    get:
+      operationId: searchDrama
+      tags: [drama]
+      summary: 关键词搜索影视剧
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: 搜索关键词
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DramaPage'
+
+  /api/drama/ranking:
+    get:
+      operationId: rankDrama
+      tags: [drama]
+      summary: 影视剧排行榜
+      parameters:
+        - name: by
+          in: query
+          required: true
+          description: 排序维度
+          schema:
+            type: string
+            enum: [view, favorite, release]
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 排行榜 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DramaPage'
+
+  /api/drama/{id}/episodes:
+    get:
+      operationId: listDramaEpisodes
+      tags: [drama]
+      summary: 取影视剧所有集 (含可播放 URL)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 集列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DramaEpisode'
+
+  /api/drama/{id}/episodes/{num}:
+    get:
+      operationId: getDramaEpisode
+      tags: [drama]
+      summary: 取影视剧指定集 (含可播放 URL)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+        - name: num
+          in: path
+          required: true
+          description: 集号 (从 1 开始)
+          schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: 单集
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DramaEpisode'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/drama/{id}/view:
+    post:
+      operationId: incrementDramaView
+      tags: [drama]
+      summary: 观看数 +1
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '204':
+          description: 已记录 (无响应体)
+
+  # ==========================================================================
+  # tag 资源: 标签字典。tag_type 即资源分组 (anime/drama/av/lifan)
+  # ==========================================================================
+
+  /api/tags:
+    get:
+      operationId: listTags
+      tags: [tag]
+      summary: 标签列表 (可按资源类型过滤)
+      description: |
+        无 type → 全部标签 (ListAll); 有 type → 该资源的标签 (ListByType)。
+        type 取值: anime / drama / av / lifan (里番)。
+      parameters:
+        - name: type
+          in: query
+          description: 资源类型 (anime/drama/av/lifan), 省略则返回全部
+          schema: { type: string }
+      responses:
+        '200':
+          description: 标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
+  # ==========================================================================
+  # album 资源: 音乐专辑 + 音轨 (双实体)。/api/albums/* 与 /api/tracks/* 两组。
+  # ==========================================================================
+
+  /api/albums:
+    get:
+      operationId: listAlbums
+      tags: [album]
+      summary: 专辑列表 (按 category 或 order)
+      description: "category 优先; 否则按 order 排序 (play/favorite, 默认 play)。"
+      parameters:
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+        - name: category
+          in: query
+          description: 分类
+          schema: { type: string }
+        - name: order
+          in: query
+          description: 排序维度 (默认 play)
+          schema: { type: string, enum: [play, favorite] }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPage'
+
+  /api/albums/search:
+    get:
+      operationId: searchAlbums
+      tags: [album]
+      summary: 搜索专辑 (按标题或艺术家)
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema: { type: string }
+        - name: by
+          in: query
+          description: 搜索维度 (默认 title)
+          schema: { type: string, enum: [title, artist] }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPage'
+
+  /api/albums/random:
+    get:
+      operationId: randomAlbums
+      tags: [album]
+      summary: 随机专辑
+      parameters:
+        - name: limit
+          in: query
+          description: 数量 (默认 12)
+          schema: { type: integer, format: int32, default: 12 }
+      responses:
+        '200':
+          description: 随机专辑列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Album'
+
+  /api/albums/{id}:
+    get:
+      operationId: getAlbumById
+      tags: [album]
+      summary: 专辑详情 (含 tracks)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 专辑详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tracks/search:
+    get:
+      operationId: searchTracks
+      tags: [album]
+      summary: 搜索音轨 (按标题)
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackPage'
+
+  /api/tracks/random:
+    get:
+      operationId: randomTracks
+      tags: [album]
+      summary: 随机音轨
+      parameters:
+        - name: limit
+          in: query
+          description: 数量 (默认 12)
+          schema: { type: integer, format: int32, default: 12 }
+      responses:
+        '200':
+          description: 随机音轨列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Track'
+
+  /api/tracks/{id}:
+    get:
+      operationId: getTrackById
+      tags: [album]
+      summary: 音轨详情 (含所属专辑)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 音轨详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==========================================================================
+  # av 资源: 番号 code, 单视频 (AvDetail 含单 url 无 episodes)。
+  # ==========================================================================
+
+  /api/av:
+    get:
+      operationId: listAv
+      tags: [av]
+      summary: AV 列表 (按 query 过滤)
+      description: "优先级 (高→低): tag > actress > year > order(默认 release)。"
+      parameters:
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+        - name: order
+          in: query
+          description: 排序维度 (默认 release)
+          schema: { type: string, enum: [view, favorite, release] }
+        - name: actress
+          in: query
+          description: 出演者
+          schema: { type: string }
+        - name: year
+          in: query
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: 标签 ID, 逗号分隔
+          schema: { type: string }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvPage'
+
+  /api/av/search:
+    get:
+      operationId: searchAv
+      tags: [av]
+      summary: 关键词搜索 AV
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvPage'
+
+  /api/av/{id}:
+    get:
+      operationId: getAvById
+      tags: [av]
+      summary: AV 详情 (含播放 url + tagIds)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: AV 详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/av/{id}/view:
+    post:
+      operationId: incrementAvView
+      tags: [av]
+      summary: 观看数 +1
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '204':
+          description: 已记录 (无响应体)
+
+  # ==========================================================================
+  # uraanime 资源: 里番 (title_jp, 单视频 UraAnimeDetail 含单 url)。
+  # ==========================================================================
+
+  /api/uraanime:
+    get:
+      operationId: listUraAnime
+      tags: [uraanime]
+      summary: 里番列表 (按 query 过滤)
+      description: "优先级 (高→低): tag > year > order(默认 release)。"
+      parameters:
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+        - name: order
+          in: query
+          schema: { type: string, enum: [view, favorite, release] }
+        - name: year
+          in: query
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: 标签 ID, 逗号分隔
+          schema: { type: string }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UraAnimePage'
+
+  /api/uraanime/search:
+    get:
+      operationId: searchUraAnime
+      tags: [uraanime]
+      summary: 关键词搜索里番
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UraAnimePage'
+
+  /api/uraanime/{id}:
+    get:
+      operationId: getUraAnimeById
+      tags: [uraanime]
+      summary: 里番详情 (含播放 url + tagIds)
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '200':
+          description: 里番详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UraAnimeDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/uraanime/{id}/view:
+    post:
+      operationId: incrementUraAnimeView
+      tags: [uraanime]
+      summary: 观看数 +1
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '204':
+          description: 已记录 (无响应体)
+
+  # ==========================================================================
+  # auth 资源: 登录/注册/刷新/登出 (公开)。底层 user 服务的 AuthService。
+  # 双 token: accessToken (短期, 放 Authorization) + refreshToken (长期, 换 access)。
+  # ==========================================================================
+
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: 登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: 登录成功 (含双 token + 用户)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+        '401':
+          $ref: '#/components/responses/NotFound'
+
+  /api/auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: 注册
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '200':
+          description: 注册成功 (返回用户)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+
+  /api/auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [auth]
+      summary: 刷新 access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '200':
+          description: 新 access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResult'
+
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: 登出 (吊销 refresh token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '204':
+          description: 已登出 (无响应体)
+
+  # ==========================================================================
+  # user 资源: 当前用户资料 (需登录, user_id 从 x-user-id metadata)。
+  # ==========================================================================
+
+  /api/user/info:
+    get:
+      operationId: getCurrentUser
+      tags: [user]
+      summary: 取当前登录用户信息
+      responses:
+        '200':
+          description: 当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+
+  /api/user:
+    put:
+      operationId: updateCurrentUser
+      tags: [user]
+      summary: 更新当前用户资料 (昵称/邮箱)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserInput'
+      responses:
+        '200':
+          description: 更新后的用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+
+  /api/user/password:
+    post:
+      operationId: updatePassword
+      tags: [user]
+      summary: 修改密码
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordInput'
+      responses:
+        '204':
+          description: 已修改 (无响应体)
+
+  # ==========================================================================
+  # favorite 资源: 收藏 (需登录, user×media)。列表项含 mediaInfo (服务端拼装)。
+  # ==========================================================================
+
+  /api/favorite:
+    get:
+      operationId: listFavorites
+      tags: [favorite]
+      summary: 当前用户的收藏列表 (含 media 详情)
+      parameters:
+        - name: mediaType
+          in: query
+          description: 留空=全部; anime/drama/av/ura_anime
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 收藏分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoritePage'
+
+  /api/favorite/toggle:
+    post:
+      operationId: toggleFavorite
+      tags: [favorite]
+      summary: 切换收藏 (有则取消, 无则添加)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FavoriteTarget' }
+      responses:
+        '200':
+          description: 切换后状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteStatus' }
+
+  /api/favorite/add:
+    post:
+      operationId: addFavorite
+      tags: [favorite]
+      summary: 添加收藏
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FavoriteTarget' }
+      responses:
+        '200':
+          description: 状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteStatus' }
+
+  /api/favorite/remove:
+    post:
+      operationId: removeFavorite
+      tags: [favorite]
+      summary: 取消收藏
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FavoriteTarget' }
+      responses:
+        '200':
+          description: 状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteStatus' }
+
+  /api/favorite/check:
+    get:
+      operationId: checkFavorite
+      tags: [favorite]
+      summary: 查询单个是否已收藏
+      parameters:
+        - name: mediaType
+          in: query
+          required: true
+          schema: { type: string }
+        - name: mediaId
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: 状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteStatus' }
+
+  /api/favorite/batch-check:
+    post:
+      operationId: batchCheckFavorites
+      tags: [favorite]
+      summary: 批量查询已收藏 ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchCheckInput' }
+      responses:
+        '200':
+          description: 已收藏的 ID 子集
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchCheckResult' }
+
+  # ==========================================================================
+  # history 资源: 观看历史 (需登录, user×media + 播放进度)。
+  # ==========================================================================
+
+  /api/history:
+    get:
+      operationId: listHistory
+      tags: [history]
+      summary: 当前用户观看历史 (含进度 + media 详情)
+      parameters:
+        - name: mediaType
+          in: query
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 历史分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+
+  /api/history/play:
+    post:
+      operationId: recordPlay
+      tags: [history]
+      summary: 记录开始播放
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecordPlayInput' }
+      responses:
+        '204':
+          description: 已记录
+
+  /api/history/progress:
+    get:
+      operationId: getProgress
+      tags: [history]
+      summary: 取某 media 的播放进度
+      parameters:
+        - name: mediaType
+          in: query
+          required: true
+          schema: { type: string }
+        - name: mediaId
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: 进度记录 (无则为零值)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryItem' }
+    post:
+      operationId: updateProgress
+      tags: [history]
+      summary: 更新播放进度
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProgressInput' }
+      responses:
+        '200':
+          description: 更新后进度
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgressResult' }
+
+  /api/history/anime-progress:
+    get:
+      operationId: getAnimeEpisodeProgress
+      tags: [history]
+      summary: 取某 anime 指定集的进度
+      parameters:
+        - name: animeId
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: episode
+          in: query
+          required: true
+          schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: 进度记录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryItem' }
+
+# ============================================================================
+components:
+
+  parameters:
+    PathID:
+      name: id
+      in: path
+      required: true
+      description: 资源 ID
+      schema: { type: integer, format: int64 }
+    QueryPage:
+      name: page
+      in: query
+      description: 页码 (从 1 开始, 默认 1)
+      schema: { type: integer, format: int32, default: 1 }
+    QueryPageSize:
+      name: pageSize
+      in: query
+      description: 每页条数 (默认 20)
+      schema: { type: integer, format: int32, default: 20 }
+
+  responses:
+    NotFound:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      description: 统一错误响应 (非 2xx 时)
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: 业务错误码 (not_found / invalid_argument / unauthenticated ...)
+          example: not_found
+        message:
+          type: string
+          description: 中文错误描述 (前端可直接展示)
+          example: anime 未找到
+
+    Anime:
+      type: object
+      description: 动漫元数据 (列表项)。int64 字段为 number, 时间为 ISO8601 string。
+      required: [id, titleCn, coverUrl]
+      properties:
+        id:           { type: integer, format: int64, example: 1 }
+        titleCn:      { type: string }
+        titleJp:      { type: string }
+        titleEn:      { type: string }
+        description:  { type: string }
+        coverUrl:     { type: string, description: 完整 CDN URL (后端已拼接) }
+        animeType:    { type: string, description: TV/Movie/OVA/ONA/Special }
+        totalEpisodes: { type: integer, format: int32 }
+        isCompleted:  { type: boolean }
+        studio:       { type: string }
+        director:     { type: string }
+        releaseDate:  { type: string, format: date-time, nullable: true }
+        season:       { type: string, description: '"{年}{季度}" 如 2024冬' }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        rating:        { type: number, format: double }
+        createdAt:    { type: string, format: date-time, nullable: true }
+        updatedAt:    { type: string, format: date-time, nullable: true }
+
+    EpisodeView:
+      type: object
+      description: 单集 (含后端拼好的完整可播放 URL)
+      required: [id, episodeNum, url]
+      properties:
+        id:         { type: integer, format: int64 }
+        animeId:    { type: integer, format: int64 }
+        episodeNum: { type: integer, format: int32 }
+        title:      { type: string }
+        url:        { type: string, description: 完整 HLS/视频 URL (后端已拼接) }
+
+    AnimeDetail:
+      type: object
+      description: 动漫详情 = 主体 + 所有集 + tagIds
+      required: [anime, episodes, tagIds]
+      properties:
+        anime:
+          $ref: '#/components/schemas/Anime'
+        episodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeView'
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    AnimePage:
+      type: object
+      description: 分页列表 (扁平结构, 替代内部 proto 的 {page:{items}} 嵌套)
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Anime'
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32, description: ceil(total/pageSize) }
+
+    Album:
+      type: object
+      description: 音乐专辑元数据
+      required: [id, title, artist, totalTracks, playCount, favoriteCount]
+      properties:
+        id:            { type: integer, format: int64 }
+        title:         { type: string }
+        artist:        { type: string }
+        category:      { type: string }
+        coverUrl:      { type: string, description: 完整 CDN URL }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        totalTracks:   { type: integer, format: int32 }
+        description:   { type: string }
+        playCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    Track:
+      type: object
+      description: 音轨 (含后端拼好的完整可播放音频 URL)
+      required: [id, albumId, title, url, playCount, favoriteCount]
+      properties:
+        id:            { type: integer, format: int64 }
+        albumId:       { type: integer, format: int64 }
+        title:         { type: string }
+        url:           { type: string, description: 完整音频 URL (后端已拼接) }
+        duration:      { type: integer, format: int32, description: 秒 }
+        trackNum:      { type: integer, format: int32 }
+        lyrics:        { type: string }
+        playCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+
+    AlbumDetail:
+      type: object
+      description: 专辑详情 = 专辑 + 所有音轨
+      required: [album, tracks]
+      properties:
+        album:
+          $ref: '#/components/schemas/Album'
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Track'
+
+    TrackDetail:
+      type: object
+      description: 音轨详情 = 音轨 + 所属专辑
+      required: [track]
+      properties:
+        track:
+          $ref: '#/components/schemas/Track'
+        album:
+          $ref: '#/components/schemas/Album'
+
+    AlbumPage:
+      type: object
+      description: 专辑分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Album'
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    TrackPage:
+      type: object
+      description: 音轨分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Track'
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    Av:
+      type: object
+      description: AV 元数据 (番号 code 唯一)
+      required: [id, code, title, coverUrl]
+      properties:
+        id:            { type: integer, format: int64 }
+        code:          { type: string, description: 番号 }
+        title:         { type: string }
+        actress:       { type: string, description: 出演者 (逗号分隔) }
+        maker:         { type: string }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        duration:      { type: integer, format: int32, description: 分钟 }
+        coverUrl:      { type: string, description: 完整 CDN URL }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    AvDetail:
+      type: object
+      description: AV 详情 = 主体 + 单播放 url + tagIds (单视频, 无 episodes)
+      required: [av, url, tagIds]
+      properties:
+        av:
+          $ref: '#/components/schemas/Av'
+        url:
+          type: string
+          description: 完整可播放 URL (后端已拼接)
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    AvPage:
+      type: object
+      description: AV 分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Av'
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    AuthUser:
+      type: object
+      description: 用户信息 (登录/注册返回)
+      required: [id, username, role]
+      properties:
+        id:            { type: integer, format: int64 }
+        username:      { type: string }
+        name:          { type: string }
+        email:         { type: string }
+        avatarUrl:     { type: string }
+        status:        { type: string, description: active/inactive/banned }
+        emailVerified: { type: boolean }
+        role:          { type: integer, format: int32, description: 1=普通 >=9=admin }
+        createdAt:     { type: string, format: date-time, nullable: true }
+
+    HistoryItem:
+      type: object
+      required: [id, mediaType, mediaId, progressPercent, isCompleted]
+      properties:
+        id:              { type: integer, format: int64 }
+        mediaType:       { type: string }
+        mediaId:         { type: integer, format: int64 }
+        episode:         { type: integer, format: int32 }
+        watchDuration:   { type: integer, format: int32, description: 已观看秒数 }
+        totalDuration:   { type: integer, format: int32 }
+        progressPercent: { type: number, format: double }
+        isCompleted:     { type: boolean }
+        playedAt:        { type: string, format: date-time, nullable: true }
+        mediaInfo:
+          $ref: '#/components/schemas/MediaInfo'
+
+    HistoryPage:
+      type: object
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryItem' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    ProgressResult:
+      type: object
+      required: [progressPercent, isCompleted]
+      properties:
+        progressPercent: { type: number, format: double }
+        isCompleted:     { type: boolean }
+
+    RecordPlayInput:
+      type: object
+      required: [mediaType, mediaId]
+      properties:
+        mediaType: { type: string }
+        mediaId:   { type: integer, format: int64 }
+        episode:   { type: integer, format: int32 }
+
+    UpdateProgressInput:
+      type: object
+      required: [mediaType, mediaId, watchDuration, totalDuration]
+      properties:
+        mediaType:     { type: string }
+        mediaId:       { type: integer, format: int64 }
+        episode:       { type: integer, format: int32 }
+        watchDuration: { type: integer, format: int32 }
+        totalDuration: { type: integer, format: int32 }
+
+    MediaInfo:
+      type: object
+      description: 收藏项的 media 详情 (服务端拼装, 失败时缺省)
+      required: [id, mediaType]
+      properties:
+        id:        { type: integer, format: int64 }
+        title:     { type: string }
+        coverUrl:  { type: string, description: 完整 CDN URL }
+        mediaType: { type: string }
+
+    FavoriteItem:
+      type: object
+      required: [id, mediaType, mediaId]
+      properties:
+        id:        { type: integer, format: int64 }
+        mediaType: { type: string }
+        mediaId:   { type: integer, format: int64 }
+        createdAt: { type: string, format: date-time, nullable: true }
+        mediaInfo:
+          $ref: '#/components/schemas/MediaInfo'
+
+    FavoriteStatus:
+      type: object
+      required: [isFavorited]
+      properties:
+        status:      { type: string, description: added/removed (Check 不返) }
+        isFavorited: { type: boolean }
+
+    FavoritePage:
+      type: object
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/FavoriteItem' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    FavoriteTarget:
+      type: object
+      required: [mediaType, mediaId]
+      properties:
+        mediaType: { type: string }
+        mediaId:   { type: integer, format: int64 }
+
+    BatchCheckInput:
+      type: object
+      required: [mediaType, mediaIds]
+      properties:
+        mediaType: { type: string }
+        mediaIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    BatchCheckResult:
+      type: object
+      required: [favoritedIds]
+      properties:
+        favoritedIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    UpdateUserInput:
+      type: object
+      required: [name, email]
+      properties:
+        name:  { type: string }
+        email: { type: string }
+
+    PasswordInput:
+      type: object
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword: { type: string }
+        newPassword: { type: string }
+
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+
+    RegisterInput:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+        nickname: { type: string }
+        email:    { type: string }
+
+    RefreshInput:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+
+    AuthResult:
+      type: object
+      description: 登录结果 (双 token + 用户)
+      required: [accessToken, refreshToken, user]
+      properties:
+        accessToken:      { type: string }
+        refreshToken:     { type: string }
+        accessExpiresAt:  { type: string, format: date-time, nullable: true }
+        refreshExpiresAt: { type: string, format: date-time, nullable: true }
+        user:
+          $ref: '#/components/schemas/AuthUser'
+
+    RefreshResult:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken:     { type: string }
+        accessExpiresAt: { type: string, format: date-time, nullable: true }
+
+    UraAnime:
+      type: object
+      description: 里番元数据
+      required: [id, titleJp, coverUrl]
+      properties:
+        id:            { type: integer, format: int64 }
+        titleJp:       { type: string }
+        description:   { type: string }
+        coverUrl:      { type: string, description: 完整 CDN URL }
+        series:        { type: string }
+        studio:        { type: string }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        episodes:      { type: integer, format: int32, description: 集数 }
+        duration:      { type: integer, format: int32 }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    UraAnimeDetail:
+      type: object
+      description: 里番详情 = 主体 + 单播放 url + tagIds
+      required: [uraAnime, url, tagIds]
+      properties:
+        uraAnime:
+          $ref: '#/components/schemas/UraAnime'
+        url:
+          type: string
+          description: 完整可播放 URL (后端已拼接)
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    UraAnimePage:
+      type: object
+      description: 里番分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/UraAnime'
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    Tag:
+      type: object
+      description: "标签 (DB 真实结构: 单一 name, 无多语言/颜色)"
+      required: [id, name, tagType]
+      properties:
+        id:      { type: integer, format: int64 }
+        name:    { type: string, description: 标签名 (中文) }
+        tagType: { type: string, description: 所属资源 anime/drama/av/lifan }
+
+    Drama:
+      type: object
+      description: 影视剧元数据 (列表项)。int64 字段为 number, 时间为 ISO8601 string。
+      required: [id, titleCn, coverUrl]
+      properties:
+        id:            { type: integer, format: int64, example: 1 }
+        titleCn:       { type: string }
+        titleOriginal: { type: string, description: 原始语言标题 }
+        description:   { type: string }
+        coverUrl:      { type: string, description: 完整 CDN URL (后端已拼接) }
+        dramaType:     { type: string, description: 电视剧/电影/... }
+        country:       { type: string, description: 国家/地区 CN/JP/KR/US }
+        totalEpisodes: { type: integer, format: int32 }
+        isCompleted:   { type: boolean }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    DramaEpisode:
+      type: object
+      description: 单集 (含后端拼好的完整可播放 URL)。drama 集只有集号 + URL。
+      required: [episodeNum, url]
+      properties:
+        episodeNum: { type: integer, format: int32 }
+        url:        { type: string, description: 完整 HLS/视频 URL (后端已拼接) }
+
+    DramaDetail:
+      type: object
+      description: 影视剧详情 = 主体 + 所有集 + tagIds
+      required: [drama, episodes, tagIds]
+      properties:
+        drama:
+          $ref: '#/components/schemas/Drama'
+        episodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DramaEpisode'
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    DramaPage:
+      type: object
+      description: 分页列表 (扁平结构)
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items:
+            $ref: '#/components/schemas/Drama'
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32, description: ceil(total/pageSize) }

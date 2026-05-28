@@ -1,0 +1,26 @@
+package anime
+
+import (
+	"net/http"
+
+	"gorm.io/gorm"
+
+	"github.com/bukahou/geass-go/gen/media/anime/v1/animev1connect"
+	"github.com/bukahou/geass-go/internal/media/shared"
+)
+
+// Register 装配 anime 三层 (repo → service → API handler) 并注册到 mux。
+//
+// 入参为散参数 (而非 Deps struct), 因为当前 anime 装配只需 2 个外部依赖,
+// 直接散开比 struct 简洁。未来共享依赖 ≥4 个时再引入 Deps struct (YAGNI)。
+//
+// 注: 即使加新资源依赖 (如 cache), 也优先在本函数加参数而不是定义 struct,
+// 直到参数确实增到难读时再统一升级。
+func Register(mux *http.ServeMux, db *gorm.DB, urlBuilder *shared.URLBuilder) {
+	repo := NewRepository(db)
+	svc := NewService(repo, urlBuilder)
+	api := NewAPI(svc)
+
+	path, handler := animev1connect.NewAnimeServiceHandler(api)
+	mux.Handle(path, handler)
+}

@@ -1,0 +1,106 @@
+// handler.go: account BFF 的 api 层 (登录/注册/刷新/登出)。
+package account
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"connectrpc.com/connect"
+
+	api "github.com/bukahou/geass-go/gen/openapi"
+	"github.com/bukahou/geass-go/internal/gateway/client"
+)
+
+type Handler struct {
+	svc    *Service
+	logger *slog.Logger
+}
+
+func NewHandler(user *client.UserClients, logger *slog.Logger) *Handler {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Handler{svc: NewService(user, logger), logger: logger}
+}
+
+func (h *Handler) Login(ctx context.Context, request api.LoginRequestObject) (api.LoginResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	resp, err := h.svc.Login(ctx, request.Body.Username, request.Body.Password)
+	if err != nil {
+		return nil, err
+	}
+	return api.Login200JSONResponse(toAuthResultDTO(resp)), nil
+}
+
+func (h *Handler) Register(ctx context.Context, request api.RegisterRequestObject) (api.RegisterResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	nickname, email := "", ""
+	if request.Body.Nickname != nil {
+		nickname = *request.Body.Nickname
+	}
+	if request.Body.Email != nil {
+		email = *request.Body.Email
+	}
+	user, err := h.svc.Register(ctx, request.Body.Username, request.Body.Password, nickname, email)
+	if err != nil {
+		return nil, err
+	}
+	return api.Register200JSONResponse(toAuthUserDTO(user)), nil
+}
+
+func (h *Handler) RefreshToken(ctx context.Context, request api.RefreshTokenRequestObject) (api.RefreshTokenResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	resp, err := h.svc.Refresh(ctx, request.Body.RefreshToken)
+	if err != nil {
+		return nil, err
+	}
+	return api.RefreshToken200JSONResponse(toRefreshResultDTO(resp)), nil
+}
+
+func (h *Handler) Logout(ctx context.Context, request api.LogoutRequestObject) (api.LogoutResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	if err := h.svc.Logout(ctx, request.Body.RefreshToken); err != nil {
+		return nil, err
+	}
+	return api.Logout204Response{}, nil
+}
+
+// ===== 当前用户资料 (需登录) =====
+
+func (h *Handler) GetCurrentUser(ctx context.Context, _ api.GetCurrentUserRequestObject) (api.GetCurrentUserResponseObject, error) {
+	user, err := h.svc.GetCurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCurrentUser200JSONResponse(toAuthUserDTO(user)), nil
+}
+
+func (h *Handler) UpdateCurrentUser(ctx context.Context, request api.UpdateCurrentUserRequestObject) (api.UpdateCurrentUserResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	user, err := h.svc.UpdateCurrentUser(ctx, request.Body.Name, request.Body.Email)
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateCurrentUser200JSONResponse(toAuthUserDTO(user)), nil
+}
+
+func (h *Handler) UpdatePassword(ctx context.Context, request api.UpdatePasswordRequestObject) (api.UpdatePasswordResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	if err := h.svc.UpdatePassword(ctx, request.Body.OldPassword, request.Body.NewPassword); err != nil {
+		return nil, err
+	}
+	return api.UpdatePassword204Response{}, nil
+}

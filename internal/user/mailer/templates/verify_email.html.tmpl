@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>邮箱验证</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 600px; margin: 40px auto; padding: 24px; color: #333; line-height: 1.6;">
+
+  <h2 style="color: #2c3e50;">欢迎加入 Geass V2 🎉</h2>
+
+  <p>你好 <strong>{{.Username}}</strong>,</p>
+
+  <p>请点击下方按钮完成邮箱验证 (链接 <strong>24 小时</strong> 内有效):</p>
+
+  <p style="margin: 32px 0;">
+    <a href="{{.Link}}"
+       style="background: #2c3e50; color: #fff; padding: 12px 32px; text-decoration: none; border-radius: 4px; display: inline-block;">
+      验证邮箱
+    </a>
+  </p>
+
+  <p style="font-size: 12px; color: #666;">
+    或复制以下链接到浏览器打开:<br>
+    <span style="word-break: break-all;">{{.Link}}</span>
+  </p>
+
+  <hr style="border: none; border-top: 1px solid #eee; margin: 32px 0;">
+
+  <p style="font-size: 12px; color: #999;">
+    如果你没有注册 Geass V2 账号, 请忽略此邮件。<br>
+    本邮件由系统自动发送, 请勿回复。
+  </p>
+
+</body>
+</html>

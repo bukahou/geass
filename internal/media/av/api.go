@@ -1,0 +1,171 @@
+package av
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	avv1 "github.com/bukahou/geass-go/gen/media/av/v1"
+	"github.com/bukahou/geass-go/gen/media/av/v1/avv1connect"
+)
+
+// API 是 AVService 的 gRPC handler 层 (实现 avv1connect.AVServiceHandler)。
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+// 编译期断言: 确保实现了 AVServiceHandler 全部 15 个方法。
+var _ avv1connect.AVServiceHandler = (*API)(nil)
+
+// ============ 单条 ============
+
+func (a *API) GetByID(ctx context.Context, req *connect.Request[avv1.GetByIDRequest]) (*connect.Response[avv1.GetByIDResponse], error) {
+	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if d == nil {
+		return nil, notFound("av")
+	}
+	return connect.NewResponse(&avv1.GetByIDResponse{Detail: avDetailToProto(d)}), nil
+}
+
+func (a *API) GetByCode(ctx context.Context, req *connect.Request[avv1.GetByCodeRequest]) (*connect.Response[avv1.GetByCodeResponse], error) {
+	d, err := a.svc.GetByCode(ctx, req.Msg.GetCode())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if d == nil {
+		return nil, notFound("av")
+	}
+	return connect.NewResponse(&avv1.GetByCodeResponse{Detail: avDetailToProto(d)}), nil
+}
+
+func (a *API) ListByIDs(ctx context.Context, req *connect.Request[avv1.ListByIDsRequest]) (*connect.Response[avv1.ListByIDsResponse], error) {
+	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByIDsResponse{Items: avsToProto(items)}), nil
+}
+
+// ============ 分页列表 ============
+
+func (a *API) ListAll(ctx context.Context, req *connect.Request[avv1.ListAllRequest]) (*connect.Response[avv1.ListAllResponse], error) {
+	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListAllResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByActress(ctx context.Context, req *connect.Request[avv1.ListByActressRequest]) (*connect.Response[avv1.ListByActressResponse], error) {
+	p, err := a.svc.ListByActress(ctx, req.Msg.GetActress(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByActressResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByMaker(ctx context.Context, req *connect.Request[avv1.ListByMakerRequest]) (*connect.Response[avv1.ListByMakerResponse], error) {
+	p, err := a.svc.ListByMaker(ctx, req.Msg.GetMaker(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByMakerResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByYear(ctx context.Context, req *connect.Request[avv1.ListByYearRequest]) (*connect.Response[avv1.ListByYearResponse], error) {
+	p, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByYearResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 搜索 / 排序 ============
+
+func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[avv1.SearchByKeywordRequest]) (*connect.Response[avv1.SearchByKeywordResponse], error) {
+	p, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByOrder(ctx context.Context, req *connect.Request[avv1.ListByOrderRequest]) (*connect.Response[avv1.ListByOrderResponse], error) {
+	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByOrderResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 标签 ============
+
+func (a *API) ListByTags(ctx context.Context, req *connect.Request[avv1.ListByTagsRequest]) (*connect.Response[avv1.ListByTagsResponse], error) {
+	p, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByTagsResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ URL / TagID ============
+
+func (a *API) GetURL(ctx context.Context, req *connect.Request[avv1.GetURLRequest]) (*connect.Response[avv1.GetURLResponse], error) {
+	url, err := a.svc.GetURL(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if url == "" {
+		return nil, notFound("av")
+	}
+	return connect.NewResponse(&avv1.GetURLResponse{Url: url}), nil
+}
+
+func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[avv1.GetTagIDsRequest]) (*connect.Response[avv1.GetTagIDsResponse], error) {
+	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetAvId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 统计 ============
+
+func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[avv1.IncrementViewCountRequest]) (*connect.Response[avv1.IncrementViewCountResponse], error) {
+	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.IncrementViewCountResponse{}), nil
+}
+
+func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[avv1.IncrementFavoriteCountRequest]) (*connect.Response[avv1.IncrementFavoriteCountResponse], error) {
+	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.IncrementFavoriteCountResponse{}), nil
+}
+
+func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[avv1.DecrementFavoriteCountRequest]) (*connect.Response[avv1.DecrementFavoriteCountResponse], error) {
+	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.DecrementFavoriteCountResponse{}), nil
+}
+
+// ============ 错误辅助 ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func notFound(resource string) error {
+	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
+}

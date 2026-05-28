@@ -1,0 +1,97 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	authv1 "github.com/bukahou/geass-go/gen/auth/v1"
+	"github.com/bukahou/geass-go/gen/auth/v1/authv1connect"
+	"github.com/bukahou/geass-go/internal/auth/jwt"
+)
+
+// API 是 AuthService 的 gRPC handler 层。
+//
+// 错误映射:
+//   - jwt.ErrInvalidToken → CodeUnauthenticated (401)
+//   - jwt.ErrExpiredToken → CodeUnauthenticated (401, message="token 已过期")
+//   - claims 转 proto.Struct 失败 → CodeInvalidArgument (400)
+//   - 其他 → CodeInternal (500)
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+// 编译期断言。
+var _ authv1connect.AuthServiceHandler = (*API)(nil)
+
+func (a *API) Sign(ctx context.Context, req *connect.Request[authv1.SignRequest]) (*connect.Response[authv1.SignResponse], error) {
+	claims := claimsFromProto(req.Msg.GetClaims())
+	ttl := time.Duration(req.Msg.GetTtlSeconds()) * time.Second
+
+	result, err := a.svc.Sign(ctx, claims, ttl)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+
+	claimsProto, err := claimsToProto(result.Claims)
+	if err != nil {
+		return nil, invalidArg(err)
+	}
+
+	resp := connect.NewResponse(&authv1.SignResponse{
+		Token:     result.Token,
+		IssuedAt:  timestamppb.New(result.IssuedAt),
+		ExpiresAt: timestamppb.New(result.ExpiresAt),
+		Claims:    claimsProto,
+	})
+	return resp, nil
+}
+
+func (a *API) Verify(ctx context.Context, req *connect.Request[authv1.VerifyRequest]) (*connect.Response[authv1.VerifyResponse], error) {
+	result, err := a.svc.Verify(ctx, req.Msg.GetToken())
+	if errors.Is(err, jwt.ErrExpiredToken) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	if errors.Is(err, jwt.ErrInvalidToken) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	if err != nil {
+		return nil, internalErr(err)
+	}
+
+	claimsProto, err := claimsToProto(result.Claims)
+	if err != nil {
+		return nil, invalidArg(err)
+	}
+
+	resp := connect.NewResponse(&authv1.VerifyResponse{
+		Claims:    claimsProto,
+		IssuedAt:  timestampOrNil(result.IssuedAt),
+		ExpiresAt: timestampOrNil(result.ExpiresAt),
+	})
+	return resp, nil
+}
+
+// ============ 错误辅助 ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func invalidArg(err error) error {
+	return connect.NewError(connect.CodeInvalidArgument, err)
+}
+
+func timestampOrNil(t time.Time) *timestamppb.Timestamp {
+	if t.IsZero() {
+		return nil
+	}
+	return timestamppb.New(t)
+}

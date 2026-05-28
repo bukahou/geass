@@ -1,0 +1,229 @@
+package uraanime
+
+import (
+	"context"
+	"errors"
+
+	"gorm.io/gorm"
+)
+
+// Repository 封装 ura_anime 资源的数据访问。12 个方法。
+type Repository interface {
+	GetByID(ctx context.Context, id int64) (*UraAnime, error)
+	ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error)
+
+	ListAll(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error)
+	ListBySeries(ctx context.Context, series string, offset, limit int) ([]*UraAnime, int64, error)
+	ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*UraAnime, int64, error)
+	ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error)
+
+	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error)
+	ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*UraAnime, int64, error)
+
+	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
+	ListTagIDsByUraAnimeID(ctx context.Context, uraAnimeID int64) ([]int64, error)
+
+	IncrementViewCount(ctx context.Context, id int64) error
+	IncrementFavoriteCount(ctx context.Context, id int64) error
+	DecrementFavoriteCount(ctx context.Context, id int64) error
+}
+
+type repository struct {
+	db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) Repository {
+	return &repository{db: db}
+}
+
+// ============ 单条查询 ============
+
+func (r *repository) GetByID(ctx context.Context, id int64) (*UraAnime, error) {
+	var u UraAnime
+
+	query := r.db.WithContext(ctx).Where("id = ?", id)
+	err := query.Take(&u).Error
+
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error) {
+	if len(ids) == 0 {
+		return []*UraAnime{}, nil
+	}
+
+	var items []*UraAnime
+
+	query := r.db.WithContext(ctx).Where("id IN ?", ids)
+	err := query.Find(&items).Error
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// ============ 分页列表 ============
+
+func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).Model(&UraAnime{})
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListBySeries(ctx context.Context, series string, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("series LIKE ?", "%"+series+"%")
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("studio LIKE ?", "%"+studio+"%")
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("YEAR(release_date) = ?", year)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("title_jp LIKE ?", "%"+keyword+"%")
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).Model(&UraAnime{})
+
+	items, total, err := r.listAndCount(base, offset, limit, string(orderBy)+" DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// ============ Tag 关联筛选 ============
+
+func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
+	if len(tagIDs) == 0 {
+		return r.ListAll(ctx, offset, limit)
+	}
+
+	subQuery := r.db.Table("ura_anime_tags").
+		Select("ura_anime_id").
+		Where("tag_id IN ?", tagIDs).
+		Group("ura_anime_id").
+		Having("COUNT(DISTINCT tag_id) = ?", len(tagIDs))
+
+	base := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("id IN (?)", subQuery)
+
+	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// ============ 关联查询 (Tag ID) ============
+
+func (r *repository) ListTagIDsByUraAnimeID(ctx context.Context, uraAnimeID int64) ([]int64, error) {
+	var ids []int64
+
+	query := r.db.WithContext(ctx).
+		Table("ura_anime_tags").
+		Where("ura_anime_id = ?", uraAnimeID)
+	err := query.Pluck("tag_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// ============ 统计变更 (原子自增/自减) ============
+
+func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
+	query := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("id = ?", id)
+
+	return query.UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+}
+
+func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
+	query := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("id = ?", id)
+
+	return query.UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+}
+
+func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
+	query := r.db.WithContext(ctx).
+		Model(&UraAnime{}).
+		Where("id = ?", id)
+
+	return query.UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+}
+
+// ============ 内部辅助 (跨方法复用的分页模板) ============
+
+func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*UraAnime, int64, error) {
+	var items []*UraAnime
+	var total int64
+
+	// 第 1 次 SQL: 总数 (复用 base 的 WHERE 条件)
+	countErr := base.Session(&gorm.Session{}).Count(&total).Error
+	if countErr != nil {
+		return nil, 0, countErr
+	}
+
+	// 第 2 次 SQL: 当前页 (复用 base + Order/Offset/Limit)
+	findErr := base.Session(&gorm.Session{}).
+		Order(order).
+		Offset(offset).
+		Limit(limit).
+		Find(&items).Error
+	if findErr != nil {
+		return nil, 0, findErr
+	}
+
+	return items, total, nil
+}

@@ -1,0 +1,77 @@
+package favorite
+
+import (
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	favoritev1 "github.com/bukahou/geass-go/gen/favorite/v1"
+	"github.com/bukahou/geass-go/internal/favorite/client"
+)
+
+// ============ Favorite / View → Proto ============
+
+func favoriteViewToProto(v *FavoriteView) *favoritev1.FavoriteItem {
+	if v == nil || v.Favorite == nil {
+		return nil
+	}
+
+	return &favoritev1.FavoriteItem{
+		Id:        v.ID,
+		UserId:    v.UserID,
+		MediaType: v.MediaType,
+		MediaId:   v.MediaID,
+		CreatedAt: timestampOrNil(v.CreatedAt),
+		MediaInfo: mediaInfoToProto(v.MediaInfo),
+	}
+}
+
+func favoriteViewsToProto(views []*FavoriteView) []*favoritev1.FavoriteItem {
+	result := make([]*favoritev1.FavoriteItem, len(views))
+	for i, v := range views {
+		result[i] = favoriteViewToProto(v)
+	}
+	return result
+}
+
+func pageToProto(p *Page) *favoritev1.Page {
+	if p == nil {
+		return nil
+	}
+	return &favoritev1.Page{
+		Items:    favoriteViewsToProto(p.Items),
+		Total:    p.Total,
+		Page:     int32(p.Page),
+		PageSize: int32(p.PageSize),
+	}
+}
+
+func mediaInfoToProto(info *client.MediaInfo) *favoritev1.MediaInfo {
+	if info == nil {
+		return nil
+	}
+	return &favoritev1.MediaInfo{
+		Id:        info.ID,
+		Title:     info.Title,
+		CoverUrl:  info.CoverURL,
+		MediaType: info.MediaType,
+	}
+}
+
+func statusToProto(s *StatusResult) *favoritev1.FavoriteStatus {
+	if s == nil {
+		return nil
+	}
+	return &favoritev1.FavoriteStatus{
+		Status:      s.Status,
+		IsFavorited: s.IsFavorited,
+	}
+}
+
+// timestampOrNil 零值 time.Time 转 nil。
+func timestampOrNil(t time.Time) *timestamppb.Timestamp {
+	if t.IsZero() {
+		return nil
+	}
+	return timestamppb.New(t)
+}

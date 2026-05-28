@@ -1,0 +1,185 @@
+package drama
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	dramav1 "github.com/bukahou/geass-go/gen/media/drama/v1"
+	"github.com/bukahou/geass-go/gen/media/drama/v1/dramav1connect"
+)
+
+// API 是 DramaService 的 gRPC handler 层 (实现 dramav1connect.DramaServiceHandler)。
+//
+// 职责: 解 request → 调 service → mapper 转 proto → 包 Response。
+// 错误处理统一约定 (跟 anime/api.go 一致):
+//   - service 返回 nil (找不到记录)        → connect.CodeNotFound
+//   - service 返回 error (DB / 其他失败)   → connect.CodeInternal (包原 err 透出)
+type API struct {
+	svc Service
+}
+
+// NewAPI 工厂构造。由 register.go 用 service 实例注入。
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+// 编译期断言: 确保 API 实现了 dramav1connect.DramaServiceHandler 全部方法。
+var _ dramav1connect.DramaServiceHandler = (*API)(nil)
+
+// ============ 单条 ============
+
+func (a *API) GetByID(ctx context.Context, req *connect.Request[dramav1.GetByIDRequest]) (*connect.Response[dramav1.GetByIDResponse], error) {
+	detail, err := a.svc.GetByID(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if detail == nil {
+		return nil, notFound("drama")
+	}
+	return connect.NewResponse(&dramav1.GetByIDResponse{Detail: dramaDetailToProto(detail)}), nil
+}
+
+func (a *API) ListByIDs(ctx context.Context, req *connect.Request[dramav1.ListByIDsRequest]) (*connect.Response[dramav1.ListByIDsResponse], error) {
+	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByIDsResponse{Items: dramasToProto(items)}), nil
+}
+
+// ============ 分页列表 ============
+
+func (a *API) ListAll(ctx context.Context, req *connect.Request[dramav1.ListAllRequest]) (*connect.Response[dramav1.ListAllResponse], error) {
+	page, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListAllResponse{Page: pageToProto(page)}), nil
+}
+
+func (a *API) ListByType(ctx context.Context, req *connect.Request[dramav1.ListByTypeRequest]) (*connect.Response[dramav1.ListByTypeResponse], error) {
+	page, err := a.svc.ListByType(ctx, req.Msg.GetDramaType(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByTypeResponse{Page: pageToProto(page)}), nil
+}
+
+func (a *API) ListByCountry(ctx context.Context, req *connect.Request[dramav1.ListByCountryRequest]) (*connect.Response[dramav1.ListByCountryResponse], error) {
+	page, err := a.svc.ListByCountry(ctx, req.Msg.GetCountry(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByCountryResponse{Page: pageToProto(page)}), nil
+}
+
+func (a *API) ListByYear(ctx context.Context, req *connect.Request[dramav1.ListByYearRequest]) (*connect.Response[dramav1.ListByYearResponse], error) {
+	page, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByYearResponse{Page: pageToProto(page)}), nil
+}
+
+// ============ 搜索 & 排序 ============
+
+func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[dramav1.SearchByKeywordRequest]) (*connect.Response[dramav1.SearchByKeywordResponse], error) {
+	page, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.SearchByKeywordResponse{Page: pageToProto(page)}), nil
+}
+
+func (a *API) ListByOrder(ctx context.Context, req *connect.Request[dramav1.ListByOrderRequest]) (*connect.Response[dramav1.ListByOrderResponse], error) {
+	page, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByOrderResponse{Page: pageToProto(page)}), nil
+}
+
+// ============ 标签筛选 ============
+
+func (a *API) ListByTags(ctx context.Context, req *connect.Request[dramav1.ListByTagsRequest]) (*connect.Response[dramav1.ListByTagsResponse], error) {
+	page, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByTagsResponse{Page: pageToProto(page)}), nil
+}
+
+func (a *API) ListByFilter(ctx context.Context, req *connect.Request[dramav1.ListByFilterRequest]) (*connect.Response[dramav1.ListByFilterResponse], error) {
+	page, err := a.svc.ListByFilter(ctx, req.Msg.GetCountry(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListByFilterResponse{Page: pageToProto(page)}), nil
+}
+
+// ============ 集数 URL (动态生成, 无子表) ============
+
+func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.ListEpisodeURLsRequest]) (*connect.Response[dramav1.ListEpisodeURLsResponse], error) {
+	urls, err := a.svc.ListEpisodeURLs(ctx, req.Msg.GetDramaId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if urls == nil {
+		return nil, notFound("drama")
+	}
+	return connect.NewResponse(&dramav1.ListEpisodeURLsResponse{Episodes: episodeURLsToProto(urls)}), nil
+}
+
+func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.GetEpisodeURLRequest]) (*connect.Response[dramav1.GetEpisodeURLResponse], error) {
+	url, err := a.svc.GetEpisodeURL(ctx, req.Msg.GetDramaId(), req.Msg.GetEpisodeNum())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if url == nil {
+		return nil, notFound("episode")
+	}
+	return connect.NewResponse(&dramav1.GetEpisodeURLResponse{Episode: episodeURLToProto(url)}), nil
+}
+
+func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[dramav1.GetTagIDsRequest]) (*connect.Response[dramav1.GetTagIDsResponse], error) {
+	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetDramaId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 统计变更 ============
+
+func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[dramav1.IncrementViewCountRequest]) (*connect.Response[dramav1.IncrementViewCountResponse], error) {
+	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.IncrementViewCountResponse{}), nil
+}
+
+func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[dramav1.IncrementFavoriteCountRequest]) (*connect.Response[dramav1.IncrementFavoriteCountResponse], error) {
+	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.IncrementFavoriteCountResponse{}), nil
+}
+
+func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[dramav1.DecrementFavoriteCountRequest]) (*connect.Response[dramav1.DecrementFavoriteCountResponse], error) {
+	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.DecrementFavoriteCountResponse{}), nil
+}
+
+// ============ 错误辅助 ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func notFound(resource string) error {
+	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
+}

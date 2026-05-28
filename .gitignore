@@ -1,0 +1,36 @@
+# === Go ===
+bin/
+*.exe
+*.test
+*.out
+*.prof
+
+# === IDE / OS ===
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.pem
+
+# === 环境变量 ===
+.env
+.env.local
+.env.*.local
+
+# === Node / Next.js (web/) ===
+node_modules/
+coverage/
+web/.next/
+web/out/
+web/build/
+web/.vercel/
+web/next-env.d.ts
+web/*.tsbuildinfo
+
+# === Logs ===
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# === Python ===
+web/scripts/venv/

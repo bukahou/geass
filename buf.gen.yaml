@@ -1,0 +1,27 @@
+# Buf 代码生成配置 (v2 格式)。
+#
+# 生成两类代码:
+#   protoc-gen-go         → message struct + 序列化 (.pb.go)
+#   protoc-gen-connect-go → service handler interface + client stub (.connect.go)
+#
+# managed.go_package_prefix 自动给所有 proto 加 go_package option,
+# 不用在每个 .proto 文件里手写。
+version: v2
+
+# 每次 generate 前清空 gen/ 目录, 避免遗留过期文件。
+clean: true
+
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/bukahou/geass-go/gen
+
+plugins:
+  - local: protoc-gen-go
+    out: gen
+    opt: paths=source_relative
+
+  - local: protoc-gen-connect-go
+    out: gen
+    opt: paths=source_relative

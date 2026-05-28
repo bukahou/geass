@@ -1,0 +1,120 @@
+// Package shared 提供 media 服务内部所有资源 (anime / drama / uraanime / av / album)
+// 共用的横切关注点。
+//
+// 仅放跨资源的纯工具型代码 (URL 拼接 / 分页 helper 等), **不放业务逻辑**。
+// 资源特定的业务规则保留在各自 internal/media/<resource>/ 下。
+package shared
+
+import (
+	"fmt"
+	"strings"
+)
+
+// URLBuilder 负责把 DB 中存储的相对路径拼接成完整可访问 URL。
+//
+// 设计动机:
+//   - DB 只存相对路径 (如 "anime_hls/Mugen_Gacha"), 跟 CDN 域名解耦, 方便切换 CDN。
+//   - 不同资源 (anime/drama 多集 vs uraanime/av 单集) 有不同 URL 规则,
+//     通过 BuildMultiEpisodeURL / BuildSingleEpisodeURL 两个方法区分。
+//   - 注入方式: 由 cmd/media/main.go 用 cdnBaseURL 构造, 各 service 持有同一实例。
+type URLBuilder struct {
+	cdnBaseURL string
+}
+
+// NewURLBuilder 构造 URLBuilder。
+// cdnBaseURL 末尾的 "/" 会被去掉, 调用方传 "https://s3-static.bukahou.com" 或
+// "https://s3-static.bukahou.com/" 等价。
+func NewURLBuilder(cdnBaseURL string) *URLBuilder {
+	return &URLBuilder{cdnBaseURL: strings.TrimRight(cdnBaseURL, "/")}
+}
+
+// BuildCoverURL 拼接封面图的完整 URL。所有 media 资源通用。
+//
+// 三种 coverPath 输入:
+//   - 空字符串            → 返回 ""
+//   - 已是 http(s):// 开头 → 原样返回 (允许外部 CDN 接入)
+//   - 相对路径            → 前缀拼 cdnBaseURL, 末尾自动加 "/"
+func (b *URLBuilder) BuildCoverURL(coverPath string) string {
+	if coverPath == "" {
+		return ""
+	}
+	if strings.HasPrefix(coverPath, "http://") || strings.HasPrefix(coverPath, "https://") {
+		return coverPath
+	}
+	return b.cdnBaseURL + ensureLeadingSlash(coverPath)
+}
+
+// BuildMultiEpisodeURL 拼接"多集"型资源 (anime / drama) 的某集播放 URL。
+//
+// "多集"型: 每集占独立子文件夹 (e.g. anime_hls/Mugen_Gacha/01/index.m3u8)。
+//
+// 输出规则:
+//   - hls 格式:   <cdn>/<folder>/<NN>/index.m3u8
+//   - mkv 格式:   <cdn>/<folder>/<NN>.mkv
+//   - 默认 mp4:   <cdn>/<folder>/<NN>.mp4
+//
+// 注: folder 含 "_hls/" 子字符串时也按 HLS 处理 (覆盖 DB 里 format 字段缺失的情况)。
+func (b *URLBuilder) BuildMultiEpisodeURL(folder, format string, episodeNum int32) string {
+	if folder == "" {
+		return ""
+	}
+	f := normalizePath(folder)
+	ep := fmt.Sprintf("%02d", episodeNum)
+
+	if strings.EqualFold(format, "hls") || strings.Contains(f, "_hls/") {
+		return b.cdnBaseURL + f + ep + "/index.m3u8"
+	}
+	if strings.EqualFold(format, "mkv") {
+		return b.cdnBaseURL + f + ep + ".mkv"
+	}
+	return b.cdnBaseURL + f + ep + ".mp4"
+}
+
+// BuildSingleEpisodeURL 拼接"单集"型资源 (uraanime / av) 的播放 URL。
+//
+// "单集"型: 整部作品就一个文件, 文件夹下直接是 index 文件。
+//
+// 输出规则:
+//   - hls 格式:   <cdn>/<folder>/index.m3u8
+//   - mkv 格式:   <cdn>/<folder>/01.mkv
+//   - 默认 mp4:   <cdn>/<folder>/01.mp4
+func (b *URLBuilder) BuildSingleEpisodeURL(folder, format string) string {
+	if folder == "" {
+		return ""
+	}
+	f := normalizePath(folder)
+
+	if strings.EqualFold(format, "hls") || strings.Contains(f, "_hls/") {
+		return b.cdnBaseURL + f + "index.m3u8"
+	}
+	if strings.EqualFold(format, "mkv") {
+		return b.cdnBaseURL + f + "01.mkv"
+	}
+	return b.cdnBaseURL + f + "01.mp4"
+}
+
+// normalizePath 规范化路径: 确保以 "/" 开头 + 以 "/" 结尾, 便于拼接。
+//   "anime_hls/X"   → "/anime_hls/X/"
+//   "/anime_hls/X/" → "/anime_hls/X/"
+//   ""              → "/"
+func normalizePath(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return "/"
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	if !strings.HasSuffix(p, "/") {
+		p = p + "/"
+	}
+	return p
+}
+
+// ensureLeadingSlash 仅保证前导 "/", 不动后缀 (用于 cover 路径, 后缀是 .jpg 不该加 /)。
+func ensureLeadingSlash(p string) string {
+	if strings.HasPrefix(p, "/") {
+		return p
+	}
+	return "/" + p
+}

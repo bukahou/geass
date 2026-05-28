@@ -1,0 +1,241 @@
+# Geass V2 (Go) — 项目级配置
+
+> 全局通用配置见 `~/.claude/CLAUDE.md`（中文回复、命名规则、设计原则、技术栈偏好、决策教练模式、AWS/CF/K8s 等）。
+> 本文件**只写项目特有**信息，不重复全局。
+
+## 项目目标
+
+Geass V2 业务从 Java/Spring 迁移到 Go 的新仓。**不只是 Go 重写，更是肌肉记忆 + 架构能力的训练场。**
+
+- **旧仓 (Java)**: `~/work/github/geass`（聚合仓 + submodules，7 个微服务）
+- **新仓 (Go)**: `~/work/github/geass-go`（本仓，单 monorepo）
+
+### 动机（按重要性排序）
+
+1. **训练 ⭐**：通过完整重构锻炼"业务复杂度建模 + 微服务架构设计"肌肉记忆。geass 业务已经成熟（1+ 年 4-5 次迭代），重点**不是"实现业务"而是"用 Go + 现代设计哲学重新表达"**。每个设计决策（三层架构 / gRPC 边界 / 集中验签等）都是有意识的训练选择，**不接受"简单照搬"作为理由**
+2. **释放 K8s 资源**：Java 进程内存占用高 → Go 显著降低
+3. **简化可观测性栈**：去 cert-manager + OTel Operator，OTel SDK 直接进程内
+4. **技术栈对齐 atlhyper**：跨项目共享设计经验
+5. **dogfooding**：geass 是 atlhyper 的最大业务消费者，重构后两侧 OTel/SLO 数据一致
+
+## 仓库拓扑（已定型）
+
+**单 go.mod monorepo + 6 个独立服务**，按 capability 分层（不是按资源切分）：
+
+```
+L0 横切 capability  ─  auth           (纯 JWT 工厂，无 DB，不知道"用户是谁")
+                       │
+L1 主体实体  ───────  user / media    (独立业务主体)
+                       │
+L2 关系数据  ───────  history / favorite  (user × media 的关系/行为)
+                       │
+L3 出口  ─────────  gateway          (BFF，唯一公网入口，纯流量，无业务)
+```
+
+服务清单：
+
+| 服务 | 职责 | Java 对应 | gRPC 端口 |
+|---|---|---|---|
+| `auth` | JWT 签发 / 验证 (无状态, 无 DB) | geass-auth | 9000 |
+| `user` | 用户主体 + 登录注册 | geass-user | 9001 |
+| `media` | 视频资源元数据 (anime/uraanime/drama/av/album) | geass-media | 9002 |
+| `history` | 观看历史 (含进度) | geass-history | 9003 |
+| `favorite` | 收藏关系 (单数, 旧 Java 是 `favorites`) | geass-favorites | 9004 |
+| `gateway` | 唯一公网入口 (HTTP 8080 / gRPC 9005) | geass-gateway | 8080+9005 |
+
+前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-go/web`。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
+
+### 服务间调用关系（v1 拓扑，DAG 无环）
+
+```
+前端 Web
+   │ HTTPS / HTTP+JSON
+   ▼
+gateway  ─────────────── 唯一公网入口
+   │ gRPC (集群内 Istio mTLS)
+   ├──→ auth     (验 JWT, middleware)
+   ├──→ user
+   ├──→ media
+   ├──→ history  ──→ media  (拼装 media 详情)
+   └──→ favorite ──→ media  (拼装 media 详情)
+
+         user    ──→ auth    (登录时签 token)
+```
+
+**热点服务**: `media` (入度 3: gateway + history + favorite)，未来加 cache / read replica 优先它。
+
+## 目录约定（最终）
+
+```
+geass-go/
+├── go.mod                              ← module github.com/bukahou/geass-go (单 module)
+├── buf.yaml / buf.gen.yaml             ← Buf 工具链 (proto lint + 生成)
+│
+├── api/                                ← 契约源头, Spec-first
+│   ├── proto/
+│   │   ├── auth/v1/auth.proto
+│   │   ├── user/v1/user.proto
+│   │   ├── media/v1/{anime,uraanime,drama,av,album,tag}.proto   ← 按资源切多份
+│   │   ├── history/v1/history.proto
+│   │   ├── favorite/v1/favorite.proto
+│   │   └── common/v1/{pagination,error}.proto
+│   └── openapi/gateway.yaml            ← 前端契约 (仅 gateway 对外 HTTP)
+│
+├── gen/                                ← 生成代码 (顶层共享, 所有服务可 import)
+│   └── <svc>/v1/...                    ← .pb.go + connect 代码
+│
+├── cmd/                                ← 6 服务入口
+│   └── <svc>/main.go
+│
+├── internal/                           ← 业务私有 (Go internal 强制)
+│   ├── auth/                           ← Layer 派 (极简版, 无 DB)
+│   ├── user/                           ← Layer 派 (双 service: User + Account)
+│   ├── media/                          ← Feature 派 ⭐ (按资源切 anime/drama/...)
+│   ├── history/                        ← Layer 派 (含 client/media_client.go)
+│   ├── favorite/                       ← Layer 派 (含 client/media_client.go)
+│   └── gateway/                        ← Feature 派 (api + service + client + middleware)
+│
+├── pkg/                                ← 横切关注点 (所有服务可 import, 不放业务)
+│   ├── logger/      ← slog 封装
+│   ├── otel/        ← OTel SDK 初始化 (tracing/metrics)
+│   ├── config/      ← env 加载机制 (具体 Config struct 放各 internal/<svc>/)
+│   ├── middleware/  ← Connect interceptors (logging/recovery/otel/user_context)
+│   ├── jwt/         ← JWT 签名工具 (auth 和 user 共用)
+│   ├── grpcerr/     ← gRPC status ↔ HTTP code 映射
+│   └── dbx/         ← GORM/MySQL 连接池
+│
+└── deploy/                             ← Dockerfile (K8s 清单在 Config 仓)
+    └── docker/<svc>.Dockerfile
+```
+
+### 目录红线
+
+- ❌ `cmd/auth` 不可 import `internal/user`（Go `internal/` 编译期强制）
+- ❌ `pkg/` 里写业务逻辑（只放横切关注点）
+- ❌ `pkg/common` / `pkg/util` / `pkg/helpers` 等万能桶包名
+- ❌ 跨服务通信走 Go import（即使能绕开 internal/）：必须经过 gRPC + proto 契约
+- ❌ **gateway 包含业务逻辑**（仅做路由 + JWT 验签 + 中间件 + 透传）
+- ❌ 下游 service 自己验 JWT（trust gateway 注入的 metadata，但必须做 resource ownership）
+
+## 设计原则（项目特化，叠加全局）
+
+1. **L1 独立**：业务模块互不 import，靠 Go `internal/` 在**语言层强制**保证
+2. **Spec-first**：API 契约源头是 `api/proto/<svc>/v1/*.proto`（gRPC）+ `api/openapi/gateway.yaml`（前端契约）。Go 代码从 spec 生成到 `gen/`
+3. **三层架构 (Three-Tier) ⭐**：全仓 6 个服务统一 `api / service / 底层` 三层 + middleware 横切
+   - **api 层**: gRPC handler（gateway 是 HTTP handler）
+   - **service 层**: 业务逻辑。无业务时也保留壳（预留扩展位）
+   - **底层**: `repository` (访问 DB) 或 `client` (调下游 service gRPC)
+   - **middleware**: 横切，不属三层，独立目录
+4. **服务间通信走契约**：gRPC + proto，**禁止** import 别人 `internal/` 类型
+5. **依赖统一**：单 go.mod，所有服务共享同一份依赖版本
+6. **解耦组合 > 一站式整合**：grpc-go 散件 + 各 contrib，**拒** kratos / kitex / go-zero / Spring Cloud 全家桶
+7. **复制 3 次必抽象**：横切关注点出现 ≥3 服务则上提 `pkg/`
+8. **认证边界**：JWT 验签集中在 gateway middleware（Mode A: 调 `auth.Verify` RPC）。下游 service 默认 trust gateway 注入的 metadata（`x-user-id` / `x-user-roles`），但**必须在 service 层做资源级 ownership 检查**
+9. **日志 & 错误统一中文**: slog 的 `msg` 字段中文 + `key` 字段英文 (JSON 习惯, 跟 OTel/Datadog 对齐)。业务错误文本 (`errors.New` / `fmt.Errorf` / `connect.NewError`) 全中文 (给前端/运维读)
+10. **Facade + Interface 双层设计 ⭐**: 详见全局 CLAUDE.md「软件设计原则 #6/#7」。本项目应用:
+    - `pkg/server/` 当前是**多入口** (`nethttp.New()` / `echo.New()` / ...) — 训练目的, 看各框架实现差异
+    - 未来稳定后可升级为 **Facade 风格** (`server.Run(ctx, cfg, mux)` 默认 nethttp, 想换走 option pattern)
+    - 用户说"接口"时优先理解为 **Facade**, Go interface 用"契约"明确
+
+## 设计决策清单
+
+### ✅ 已决策（v1 实施基线）
+
+**架构**
+- **服务拆分**: 6 服务按 capability 分层（沿用 Java 旧版边界）
+- **服务间通信**: gRPC（集群内） + Connect-RPC（gateway 对前端 HTTP/JSON 出口）
+- **允许 service → service gRPC**（不再走 "shared DB" 过渡方案）
+- **代码组织**: media + gateway = Feature 派；auth + user + history + favorite = Layer 派
+- **三层统一**: `api / service / repository|client` + middleware 横切
+
+**契约 & 代码生成**
+- **proto 切分**: media 按资源切多份（anime/uraanime/drama/av/album/tag）；其他服务各 1 份
+- **proto 位置**: `api/proto/<svc>/v1/`
+- **生成代码位置**: 顶层 `gen/<svc>/v1/`（所有服务共享 import）
+- **proto 工具链**: Buf (`buf generate` + lint)
+- **Connect-RPC**: gateway 同时支持 HTTP/JSON + gRPC-Web + gRPC 三协议
+
+**数据**
+- **ORM**: media 用 GORM（资源多 CRUD 重复多）；其他服务到时再选
+- **Schema 管理**: 不用 Atlas / migration 工具。TiDB 已有 schema（Java 旧版定型），GORM struct 手动对齐（`gorm:"column:..."` 显式标注）。改 schema：TiDB 手动 SQL → 同步 struct → commit
+- **AutoMigrate 永远不调用**
+
+**认证 & 授权**
+- **认证 (Mode A 集中验签)**: gateway middleware 调 `auth.Verify` RPC，验签后注入 `x-user-id` / `x-user-roles` metadata 给下游
+- **endpoint 级 ACL**: gateway middleware（配置驱动）
+- **资源级 ownership**: 下游 service 业务层（如 `UpdateUser(req.user_id)` 必须 `metadata.user_id == req.user_id` 或 admin）
+- **auth 服务 v1 范围**: 仅 `Sign` + `Verify` 两个 RPC（refresh / JWKS / 黑名单 / RBAC 等延后）
+- **JWT 共享工具**: `pkg/jwt/` 给 auth 服务签发 + 给 user 服务调 auth 签发 token
+
+**business interface**
+- **media batch**: 每资源各暴露 `ListByIds(ids[])`（按 type 切，符合 Feature 派）。history/favorite 并发调多个（goroutine + WaitGroup）
+
+**日志 & 可观测性**
+- **logger 库**: 标准库 `log/slog` + `JSONHandler` (跟 atlhyper OTel 对齐)
+- **msg 中文 / key 英文**: `slog.Info("服务监听中", "addr", ":9002")` — msg 给人读, key 给机器解析 (JSON field)
+- **错误文本中文**: `errors.New("anime 未找到")` / `fmt.Errorf("解析配置失败: %w", err)` (前端/运维场景都要读)
+- **GORM Logger 配置**: `IgnoreRecordNotFoundError: true` (业务正常场景不该 warn) + `Colorful: false` (JSON 日志环境无 ANSI 色码) + 保留 `Warn` 级别 (slow query / 真实 DB error 仍打)
+- **error 是 sentinel + 透出**: repository 返回 `gorm.ErrRecordNotFound` → service 透传 → api 层映射 `connect.CodeNotFound`
+
+**工具链 & 框架**
+- **配置加载**: `caarlos0/env/v11` (struct tag 驱动, 替代手写 getenv)
+- **HTTP framework**: Connect-RPC 自带 (`net/http` + `h2c`, Go 1.24+ 标准库, **不引入** chi/echo/gin)
+- **HTTP/2 cleartext**: 标准库 `http.Protocols.SetUnencryptedHTTP2(true)` (替代 deprecated 的 `golang.org/x/net/http2/h2c`)
+- **server lifecycle**: `pkg/server.Run(ctx, cfg, mux)` (跨 6 服务通用启停 helper)
+- **装配模式**: 各 domain 自治 `register.go` (高内聚) + `internal/<svc>/server.go` 协调器, `cmd/<svc>/main.go` 仅装配蓝图
+
+**部署**
+- **容器化**: 6 个独立镜像
+- **集群目标**: ZGMF-X10A（Istio Gateway + Istio Mesh，mTLS 集群内默认开）
+
+### 🟡 待决策
+
+- [ ] **CI 设计**: GitHub Actions path filter + matrix
+- [ ] **CD 接入**: 等 atlhyper Deployer 恢复 vs 半自动 `kubectl apply`
+
+## 旧 Java geass 迁移策略
+
+逐服务迁移、流量逐步切换。**不接受**「Java/Go 双跑同 endpoint」长期共存。
+
+**迁移顺序**（按依赖图，从叶子节点开始）：
+1. `auth` (无依赖)
+2. `media` (无依赖, 业务最大块)
+3. `user` (调 auth)
+4. `history` (调 media)
+5. `favorite` (调 media)
+6. `gateway` (调 all)
+
+每服务迁移完成 = ① Go 版本通过本地集成测试 ② proto 与 Java 行为对齐 ③ K8s 替换 Deployment ④ 1 周观察期无回归后删 Java submodule
+
+## 部署 / 数据库
+
+- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/<cluster>/apps/geass-v2/`
+- **CD 状态**：atlhyper Deployer **暂停中**（详见 memory `project_atlhyper_cd_paused.md`），当前半自动 `kubectl apply`
+- **目标集群**：ZGMF-X10A（主，VIP `192.168.0.250`，Istio Gateway + Istio Mesh）
+- **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
+- **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
+
+## 命名规则（项目特化，叠加全局）
+
+- **服务名一律单数**：`favorite` 不是 `favorites`（Java 旧仓教训）
+- **`internal/<svc>/` 子包名 = 业务概念**：`internal/auth/jwt`、`internal/media/anime`，不是 `internal/auth/util`
+- **`pkg/` 包名 = 单一横切职责**：`pkg/logger`、`pkg/otel`，不是 `pkg/infra` / `pkg/shared`
+- **生成代码统一**: `gen/<svc>/v1/`（顶层共享，跨服务可 import）
+- **三层目录命名**: `api/` (handler) / `service/` (业务) / `repository/` (DB) 或 `client/` (调下游)
+- **gateway 例外**: `api/ service/ client/ middleware/`（多一个 middleware 子目录）
+
+## 禁止操作
+
+- ❌ 业务模块互相 import（语言强制，仍写明）
+- ❌ `pkg/` 出现业务逻辑
+- ❌ 引入 kratos / kitex / go-zero / Spring Cloud 风格 SDK 全家桶
+- ❌ 复制粘贴超过 3 次相似代码不抽 `pkg/`
+- ❌ 在没有 proto 契约的情况下先写 handler 代码（违反 Spec-first）
+- ❌ gateway 中含业务逻辑（仅路由 + 验签 + 中间件 + 透传）
+- ❌ 下游 service 自己验 JWT（trust gateway metadata）
+- ❌ 调用 GORM `AutoMigrate()`
+- ❌ 任何 `pkg/common` / `pkg/util` / `pkg/helpers` 万能桶包名
+- ❌ 日志 / 错误文本写英文 (slog msg / errors.New / fmt.Errorf 必须中文, 仅 key 字段英文)
+- ❌ 用 `fmt.Println` / `log.Println` 等非结构化打印 (统一 slog)
+- ❌ 引入 `zap` / `logrus` / `zerolog` (slog 已够用, "标准 > 私有")
+- ❌ 引入 chi / echo / gin (Connect-RPC + net/http 已够用)

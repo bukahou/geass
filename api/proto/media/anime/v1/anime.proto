@@ -1,0 +1,221 @@
+// AnimeService 提供动漫 (anime) 资源的查询与统计能力。
+//
+// 资源特性: 多集动画 (TV/OVA/ONA 等), 每集 HLS 转码后独立子文件夹。
+// 主表 anime, 子表 anime_episodes, 通过 anime_tags 与 tag 资源关联。
+//
+// 设计原则:
+//   - RPC 跟 Go service.Service interface 1:1 映射
+//   - 不暴露 create/update RPC: anime 数据由 process-anime.sh 脚本写入
+//     (转码脚本是唯一数据源, 业务层只读)
+syntax = "proto3";
+
+package media.anime.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+// Anime 是动漫作品的元数据。CoverURL 由 service 层 enrich 为含 CDN 的完整 URL。
+message Anime {
+  int64 id = 1;
+  string title_cn = 2;
+  string title_jp = 3;
+  string title_en = 4;
+  string description = 5;
+  string cover_url = 6;
+
+  // 7, 8 reserved: 原 media_folder / media_format。
+  // 这两个是后端 URL 拼接的实现细节, service 内部用, 不暴露给外部。
+  // 前端要播放地址走 EpisodeView.url 字段 (已拼好完整 URL)。
+  reserved 7, 8;
+  reserved "media_folder", "media_format";
+
+  // anime_type 取值: "TV" / "Movie" / "OVA" / "ONA" / "Special"
+  string anime_type = 9;
+
+  int32 total_episodes = 10;
+  bool is_completed = 11;
+  string studio = 12;
+  string director = 13;
+  google.protobuf.Timestamp release_date = 14;
+
+  // season 格式: "{年}{季度}" 如 "2024冬" / "2025春"
+  string season = 15;
+
+  int64 view_count = 16;
+  int64 favorite_count = 17;
+  double rating = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+}
+
+// Episode 是动漫的单集元数据。
+message Episode {
+  int64 id = 1;
+  int64 anime_id = 2;
+  int32 episode_num = 3;
+  string title = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// EpisodeView 是带可播放 URL 的单集视图 (前端可直接使用)。
+message EpisodeView {
+  Episode episode = 1;
+  string url = 2;
+}
+
+// AnimeDetail 是详情视图: 主体 + 所有集 + tag ID 列表。详情页用。
+message AnimeDetail {
+  Anime anime = 1;
+  repeated EpisodeView episodes = 2;
+  repeated int64 tag_ids = 3;
+}
+
+// Page 是分页列表的统一返回结构。
+message Page {
+  repeated Anime items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// OrderField 是列表排序字段枚举, 用于 ListByOrder RPC。
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  ORDER_FIELD_FAVORITE_COUNT = 1;  // 收藏数榜
+  ORDER_FIELD_VIEW_COUNT = 2;      // 观看数榜
+  ORDER_FIELD_RELEASE_DATE = 3;    // 最新发布
+  ORDER_FIELD_RATING = 4;          // 评分榜
+}
+
+// ============ Request / Response Messages ============
+
+// GetByID 直接返回详情 (含 episodes + tagIds)。
+// 业务约定: 按 ID 查询 = 详情场景 = 一次拿完整数据, 客户端不需要再发第二个 RPC。
+// 列表批量取主体 (无 episodes/tags) 走 ListByIDs。
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { AnimeDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated Anime items = 1; }
+
+message ListAllRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAllResponse { Page page = 1; }
+
+message ListByTypeRequest {
+  string anime_type = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTypeResponse { Page page = 1; }
+
+message ListByStudioRequest {
+  string studio = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByStudioResponse { Page page = 1; }
+
+message ListBySeasonRequest {
+  string season = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListBySeasonResponse { Page page = 1; }
+
+message ListByYearRequest {
+  string year = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByYearResponse { Page page = 1; }
+
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+// ListByTagsRequest: tag_ids 多个时为 AND 语义 (必须同时拥有所有指定 tag)。
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+// ListByFilterRequest: season + tag_ids 组合, 任一可空, 4 种边界 service 内分发。
+message ListByFilterRequest {
+  string season = 1;
+  repeated int64 tag_ids = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message ListByFilterResponse { Page page = 1; }
+
+message ListEpisodesRequest { int64 anime_id = 1; }
+message ListEpisodesResponse { repeated EpisodeView episodes = 1; }
+
+message GetEpisodeByNumRequest {
+  int64 anime_id = 1;
+  int32 episode_num = 2;
+}
+message GetEpisodeByNumResponse { EpisodeView episode = 1; }
+
+message GetTagIDsRequest { int64 anime_id = 1; }
+message GetTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// 自增/自减统计字段的 RPC: request 仅 id, response 为空 (无业务返回)。
+message IncrementViewCountRequest { int64 id = 1; }
+message IncrementViewCountResponse {}
+
+message IncrementFavoriteCountRequest { int64 id = 1; }
+message IncrementFavoriteCountResponse {}
+
+message DecrementFavoriteCountRequest { int64 id = 1; }
+message DecrementFavoriteCountResponse {}
+
+// ============ Service ============
+
+// AnimeService 是 anime 资源的 gRPC 服务定义, 跟 Go internal/media/anime.Service 1:1 映射。
+service AnimeService {
+  // 单条 (含详情) 与批量主体
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+
+  // 分页列表
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+  rpc ListByType(ListByTypeRequest) returns (ListByTypeResponse);
+  rpc ListByStudio(ListByStudioRequest) returns (ListByStudioResponse);
+  rpc ListBySeason(ListBySeasonRequest) returns (ListBySeasonResponse);
+  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
+
+  // 搜索 & 排序
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+
+  // 标签筛选
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
+
+  // 子表查询
+  rpc ListEpisodes(ListEpisodesRequest) returns (ListEpisodesResponse);
+  rpc GetEpisodeByNum(GetEpisodeByNumRequest) returns (GetEpisodeByNumResponse);
+  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
+
+  // 统计字段变更 (原子自增/自减)
+  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
+  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
+  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
+}

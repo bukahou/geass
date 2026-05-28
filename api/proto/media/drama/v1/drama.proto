@@ -1,0 +1,220 @@
+// DramaService 提供电视剧 (drama) 资源的查询与统计能力。
+//
+// 资源特性: 国际电视剧 (CN/JP/KR/US 等), drama_type = TV / Web / Movie。
+// 跟 anime 一样是"多集型" (HLS 路径 <folder>/<NN>/index.m3u8), 即使 total_episodes=1 也用 Multi 模式。
+//
+// 跟 anime.proto 的核心差异:
+//   - 标题: title_cn + title_original (跨语言, 无 jp/en 三语)
+//   - 无 studio / director / season / rating 字段
+//   - 有 country 字段 (CN/JP/KR/US 等)
+//   - 无 Episode 子表 → 集数 URL 按 total_episodes 动态生成 (`ListEpisodeURLs`)
+syntax = "proto3";
+
+package media.drama.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+// Drama 是电视剧元数据。
+//
+// 跟 anime.Anime 比, 少 studio/director/season/rating, 多 country。
+message Drama {
+  int64 id = 1;
+  string title_cn = 2;
+
+  // 原名 (跨语言, 不限定日文/英文)。anime 是 title_jp + title_en 两个独立字段。
+  string title_original = 3;
+
+  string description = 4;
+  string cover_url = 5;
+
+  // 6, 7 reserved: 原 media_folder / media_format。
+  // 内部 URL 拼接的实现细节, 不暴露给外部 (跟 anime.proto 一致)。
+  // 前端要播放地址走 episode_urls 字段 (已拼好完整 URL)。
+  reserved 6, 7;
+  reserved "media_folder", "media_format";
+
+  // drama_type 取值: "TV" / "Web" / "Movie"
+  string drama_type = 8;
+
+  // country 取值: "CN" / "JP" / "KR" / "US" / "UK" / "TW" / "HK" / 等
+  string country = 9;
+
+  int32 total_episodes = 10;
+  bool is_completed = 11;
+
+  google.protobuf.Timestamp release_date = 12;
+
+  // 注意: DB 里是 INT 不是 BIGINT (跟 anime 不同), proto 仍用 int64 兼容性更好
+  int64 view_count = 13;
+  int64 favorite_count = 14;
+
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp updated_at = 16;
+}
+
+// EpisodeURL 是 drama 单集的播放 URL (无 Episode struct, 因为无 episodes 子表)。
+// 跟 anime.EpisodeView 差别: anime 有集标题, drama 没有。
+message EpisodeURL {
+  int32 episode_num = 1;  // 集数 (1-based)
+  string url = 2;         // 完整可播放 m3u8 URL
+}
+
+// DramaDetail 是详情视图: 主体 + 所有集 URL + tag ID 列表。
+//
+// 跟 anime.AnimeDetail 比, episodes 字段是 EpisodeURL[] (不是 EpisodeView[]),
+// 因为 drama 没有"集详情子表", 只能动态拼 URL。
+message DramaDetail {
+  Drama drama = 1;
+  repeated EpisodeURL episodes = 2;
+  repeated int64 tag_ids = 3;
+}
+
+// Page 是分页列表的统一返回结构 (跟 anime.Page 同结构, 不同 message 类型)。
+message Page {
+  repeated Drama items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// OrderField 是列表排序字段枚举。
+// 跟 anime.OrderField 比, **无 RATING** (drama 表无 rating 字段)。
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  ORDER_FIELD_FAVORITE_COUNT = 1;  // 收藏数榜
+  ORDER_FIELD_VIEW_COUNT = 2;      // 观看数榜
+  ORDER_FIELD_RELEASE_DATE = 3;    // 最新发布
+}
+
+// ============ Request / Response Messages ============
+
+// GetByID 直接返回详情 (含 episode_urls + tag_ids)。
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { DramaDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated Drama items = 1; }
+
+message ListAllRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAllResponse { Page page = 1; }
+
+message ListByTypeRequest {
+  string drama_type = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTypeResponse { Page page = 1; }
+
+// drama 独有 (anime 无对应 RPC)。
+message ListByCountryRequest {
+  string country = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByCountryResponse { Page page = 1; }
+
+// 按发行年份 (drama 用 YEAR(release_date), anime 用 season LIKE 前缀)。
+message ListByYearRequest {
+  string year = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByYearResponse { Page page = 1; }
+
+// SearchByKeyword 跨 title_cn / title_original **两列** OR 模糊 (anime 是三列)。
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+// ListByTagsRequest: tag_ids 多个为 AND 语义 (同时拥有所有指定 tag)。
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+// ListByFilterRequest: country + tag_ids 组合 (替代 anime 的 season + tag_ids)。
+message ListByFilterRequest {
+  string country = 1;
+  repeated int64 tag_ids = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+message ListByFilterResponse { Page page = 1; }
+
+// ListEpisodeURLs 按 total_episodes 动态生成所有集 URL (drama 无 episodes 子表)。
+message ListEpisodeURLsRequest { int64 drama_id = 1; }
+message ListEpisodeURLsResponse { repeated EpisodeURL episodes = 1; }
+
+// GetEpisodeURL 拼指定集的播放 URL (单集)。
+message GetEpisodeURLRequest {
+  int64 drama_id = 1;
+  int32 episode_num = 2;
+}
+message GetEpisodeURLResponse { EpisodeURL episode = 1; }
+
+message GetTagIDsRequest { int64 drama_id = 1; }
+message GetTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// 统计变更 (3 个, 同 anime)
+message IncrementViewCountRequest { int64 id = 1; }
+message IncrementViewCountResponse {}
+
+message IncrementFavoriteCountRequest { int64 id = 1; }
+message IncrementFavoriteCountResponse {}
+
+message DecrementFavoriteCountRequest { int64 id = 1; }
+message DecrementFavoriteCountResponse {}
+
+// ============ Service ============
+
+// DramaService 是 drama 资源的 gRPC 服务定义, 跟 Go internal/media/drama.Service 1:1 映射。
+//
+// 16 个 RPC (anime 的 17 减 ListByStudio/ListBySeason, 加 ListByCountry, Episode 相关从 EpisodeView 改 EpisodeURL):
+service DramaService {
+  // 单条 (含详情) 与批量主体
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+
+  // 分页列表
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+  rpc ListByType(ListByTypeRequest) returns (ListByTypeResponse);
+  rpc ListByCountry(ListByCountryRequest) returns (ListByCountryResponse);
+  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
+
+  // 搜索 & 排序
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+
+  // 标签筛选
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
+
+  // 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
+  rpc ListEpisodeURLs(ListEpisodeURLsRequest) returns (ListEpisodeURLsResponse);
+  rpc GetEpisodeURL(GetEpisodeURLRequest) returns (GetEpisodeURLResponse);
+
+  // 标签 ID
+  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
+
+  // 统计字段变更
+  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
+  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
+  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
+}

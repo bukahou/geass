@@ -1,0 +1,72 @@
+// TagService 提供 5 大资源 (anime / drama / av / uraanime) 共享的标签字典。
+//
+// 业务定位:
+//   - 前端启动时调 ListAll 拉全量字典 (~99 条, 几乎不变, 浏览器缓存友好)
+//   - 各资源 detail 接口返回 tagIds 数组, 前端用字典 lookup 翻译成可读名称
+//   - 跨服务调用 (gateway 拼装 detail) 用 ListByIDs 批量翻译
+//
+// 跟其他 5 资源的关系:
+//   - tags 是字典表, 各资源通过 xxx_tags 关联表建立 M:N
+//   - album 不参与 tag 系统 (Java 旧版决策, Go 继承)
+//   - tag 自己不持有资源引用, 只暴露元数据 (id / name / type)
+//
+// 跟 Java 对齐:
+//   - Java TagController 6 endpoint (list / type + 4 个快捷封装)
+//   - Go 合并为 ListByType 一个 RPC + type 字符串参数
+//   - Go 新增 ListByIDs (跨服务批量翻译)
+syntax = "proto3";
+
+package media.tag.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity ============
+
+// Tag 是单条标签元数据。
+//
+// tag_type 取值: "anime" / "drama" / "av" / "lifan"
+// (lifan 是 uraanime 的历史命名, 跟 Java 对齐保持不动)
+message Tag {
+  int64 id = 1;
+  string name = 2;
+  string tag_type = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// ============ Service ============
+
+service TagService {
+  // ListAll 全量取标签字典 (~99 条), 前端启动时缓存用。
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+
+  // ListByType 按 tag_type 筛选 (anime / drama / av / lifan)。
+  rpc ListByType(ListByTypeRequest) returns (ListByTypeResponse);
+
+  // ListByIDs 批量取, 跨服务调用 (gateway 拼装资源 detail 时一次翻译多个 tag)。
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+}
+
+// ============ Messages ============
+
+message ListAllRequest {}
+
+message ListAllResponse {
+  repeated Tag items = 1;
+}
+
+message ListByTypeRequest {
+  // tag_type 取值: "anime" / "drama" / "av" / "lifan"
+  string tag_type = 1;
+}
+
+message ListByTypeResponse {
+  repeated Tag items = 1;
+}
+
+message ListByIDsRequest {
+  repeated int64 ids = 1;
+}
+
+message ListByIDsResponse {
+  repeated Tag items = 1;
+}

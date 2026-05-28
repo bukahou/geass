@@ -1,0 +1,157 @@
+// UraAnimeService 提供里番 (ura_anime / lifan) 资源的查询与统计能力。
+//
+// 资源特性: 单集型 (process-lifan.sh 用 encode_single, URL 无 NN 子目录),
+// 跟 av 同模式但有 series / studio 字段。
+syntax = "proto3";
+
+package media.uraanime.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+message UraAnime {
+  int64 id = 1;
+  string title_jp = 2;
+  string description = 3;
+  string cover_url = 4;
+
+  // 5, 6 reserved: media_folder / media_format (内部实现细节)。
+  reserved 5, 6;
+  reserved "media_folder", "media_format";
+
+  string series = 7;
+  string studio = 8;
+  google.protobuf.Timestamp release_date = 9;
+  int32 episodes = 10;
+  int32 duration = 11;
+  int64 view_count = 12;
+  int64 favorite_count = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message UraAnimeDetail {
+  UraAnime ura_anime = 1;
+  string url = 2;
+  repeated int64 tag_ids = 3;
+}
+
+message Page {
+  repeated UraAnime items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  ORDER_FIELD_FAVORITE_COUNT = 1;
+  ORDER_FIELD_VIEW_COUNT = 2;
+  ORDER_FIELD_RELEASE_DATE = 3;
+}
+
+// ============ Request / Response ============
+
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { UraAnimeDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated UraAnime items = 1; }
+
+message ListAllRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAllResponse { Page page = 1; }
+
+message ListBySeriesRequest {
+  string series = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListBySeriesResponse { Page page = 1; }
+
+message ListByStudioRequest {
+  string studio = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByStudioResponse { Page page = 1; }
+
+message ListByYearRequest {
+  string year = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByYearResponse { Page page = 1; }
+
+// SearchByKeyword: 仅 title_jp 单列 LIKE (跟 anime/av 多列搜索不同)。
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+message GetURLRequest { int64 id = 1; }
+message GetURLResponse { string url = 1; }
+
+message GetTagIDsRequest { int64 ura_anime_id = 1; }
+message GetTagIDsResponse { repeated int64 tag_ids = 1; }
+
+message IncrementViewCountRequest { int64 id = 1; }
+message IncrementViewCountResponse {}
+
+message IncrementFavoriteCountRequest { int64 id = 1; }
+message IncrementFavoriteCountResponse {}
+
+message DecrementFavoriteCountRequest { int64 id = 1; }
+message DecrementFavoriteCountResponse {}
+
+// ============ Service ============
+
+// UraAnimeService 13 个 RPC (跟 Go internal/media/uraanime.Service 1:1 映射)。
+service UraAnimeService {
+  // 单条
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+
+  // 分页列表
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+  rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
+  rpc ListByStudio(ListByStudioRequest) returns (ListByStudioResponse);
+  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
+
+  // 搜索 & 排序
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+
+  // 标签筛选
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+
+  // 单集 URL
+  rpc GetURL(GetURLRequest) returns (GetURLResponse);
+
+  // Tag ID
+  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
+
+  // 统计变更
+  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
+  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
+  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
+}
