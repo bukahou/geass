@@ -142,8 +142,58 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
+      # ============================================================
+      # GitOps: 同步 Config 仓库 (atlhyper Deployer 监听用)
+      # ============================================================
+      # 每个 matrix service 独立改自己的 kustomization image tag + source-<svc>.json,
+      # 6 个并发 push 用 5 次 retry 避免冲突 (跟 V2 deploy.yml 同模式).
+      - name: Setup kustomize CLI
+        run: |
+          curl -sL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz \
+            | tar xz -C /tmp
+          sudo mv /tmp/kustomize /usr/local/bin/kustomize
+          kustomize version
+
+      - name: Update Config repo (kustomize edit + source.json)
+        env:
+          GH_TOKEN:        ${{ secrets.CONFIG_REPO_TOKEN }}
+          SHA7:            ${{ steps.sha.outputs.sha7 }}
+          SVC:             ${{ matrix.service }}
+          VERSION:         ${{ env.VERSION }}
+          IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+        run: |
+          # Clone Config 仓库 (注意大写 Config)
+          git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/Config.git /tmp/config
+          cd /tmp/config/clusters/requiem/apps/geass-v3
+
+          # 1) 改本 service 的 image tag (matrix 6 并行, 各自只改自己一条)
+          kustomize edit set image \
+            ${IMAGE_NAMESPACE}/geass-v3-${SVC}=${IMAGE_NAMESPACE}/geass-v3-${SVC}:${VERSION}-${SHA7}
+
+          # 2) 写 source-<svc>.json (Deployer 用来串源码 commit/PR/作者 审计信息)
+          #    V3 monorepo: 6 个 service 的 repo+sha 字面值相同 (跟 V2 multi-repo 不同),
+          #    但仍要每服务一份独立文件 (Deployer readSourceJSON 按文件名识别)
+          cat > "source-${SVC}.json" <<EOF
+          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"main"}
+          EOF
+
+          # 3) Commit + push 回 Config 仓 (并发 retry, 抄 V2 模式)
+          cd /tmp/config
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
+          git commit -m "deploy(geass-v3/${SVC}): ${VERSION}-${SHA7}"
+          for i in 1 2 3 4 5; do
+            git push && break
+            echo "push 第 $i 次失败, 5s 后 pull --rebase 重试"
+            git pull --rebase || true
+            sleep $((i * 2))
+          done
+
       - name: Summary
         run: |
-          echo "## ✅ ${{ matrix.service }} pushed" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest\`" >> $GITHUB_STEP_SUMMARY
+          echo "## ✅ ${{ matrix.service }} pushed + Config 仓同步" >> $GITHUB_STEP_SUMMARY
+          echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- 镜像 (latest): \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Config 仓: \`clusters/requiem/apps/geass-v3/source-${{ matrix.service }}.json\` 已更新" >> $GITHUB_STEP_SUMMARY
