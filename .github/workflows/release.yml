@@ -86,18 +86,12 @@ jobs:
 
       - name: Build services array
         id: set-services
+        env:
+          FILTER_OUTPUTS: ${{ toJSON(steps.filter.outputs) }}
         run: |
-          services=()
-          for svc in auth user media history favorite gateway; do
-            if [ "${{ steps.filter.outputs[svc] }}" = "true" ]; then
-              services+=("\"$svc\"")
-            fi
-          done
-          # 注: 由于 step.outputs 在 bash 中不能直接展开, 用 changes 单独判
-          changed='${{ toJSON(steps.filter.outputs) }}'
-          echo "filter outputs: $changed"
-          # 用 jq 把所有 true 的 key 收集出来
-          arr=$(echo "$changed" | jq -c '[to_entries[] | select(.value=="true") | .key] | map(select(. != "shared"))')
+          echo "原始 filter outputs: $FILTER_OUTPUTS"
+          # 从 outputs 里挑 value="true" 的 key, 排除 shared (它是 anchor 而非服务名)
+          arr=$(echo "$FILTER_OUTPUTS" | jq -c '[to_entries[] | select(.value=="true") | .key] | map(select(. != "shared"))')
           echo "services=$arr" >> "$GITHUB_OUTPUT"
           echo "改动的服务: $arr"
 
