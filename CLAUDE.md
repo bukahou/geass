@@ -223,13 +223,37 @@ geass-go/
 - **`main`**: 已验证可发布的稳定状态。**禁止直接 push**，只接受来自 dev 的 PR 合并
 - **PR 流程**: `dev → main` PR 触发 test → 通过后 GitHub auto-merge（squash 模式）自动合并 → merge commit 触发 release workflow 推 DockerHub
 
-### main 分支保护规则（GitHub 端配置）
+### main 分支保护（纪律 + Claude 约束）
 
-- ✅ Require pull request（禁直推 main）
-- ✅ Require status checks to pass：test workflow 必须绿
-- ✅ Block deletions（禁删分支）
-- ✅ Squash and merge（PR 合并方式，main 历史 = 一次发布一个 commit）
-- Reviewers: 0（个人仓库，CI 通过即可 auto-merge）
+⚠️ **GitHub Free 私人仓库不支持 branch protection rules + auto-merge**（升级 Pro 或仓库变 public 才能开）。本仓维持 Free + private，沿用 V2 的成熟模式：**靠纪律保护 main，不靠服务端兜底**。
+
+仓库级已配置（这部分 Free 也能用）：
+- ✅ `allow_squash_merge: true`
+- ❌ `allow_merge_commit: false`
+- ❌ `allow_rebase_merge: false`
+- → main 上每个 commit = 一次发布
+
+强制约束（写在 CLAUDE.md，Claude / 用户共同遵守）：
+- ❌ 不直接 `git push origin main`（任何时候）
+- ❌ 不在 main 上 commit / amend / rebase
+- ❌ 不删除 main 分支
+- ✅ 只通过 `dev → main` PR 合并，且必须 squash
+- ✅ Merge 前**人眼确认** PR 上的 "build & vet" check 是绿的（没有服务端 required check 强制，靠操作者）
+
+未来升级 Pro 或仓库变 public 时，可一键启用服务端规则（命令已写好）：
+
+```bash
+gh api -X PUT /repos/bukahou/geass-v3/branches/main/protection --input - <<'EOF'
+{
+  "required_status_checks": {"strict": false, "checks": [{"context": "build & vet"}]},
+  "enforce_admins": false,
+  "required_pull_request_reviews": {"required_approving_review_count": 0},
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+EOF
+```
 
 ### Claude 行为约束
 
