@@ -215,6 +215,85 @@ geass-go/
 - **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
 - **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
 
+## 开发规范（CI/CD 边界，强制）
+
+### 分支策略
+
+- **`dev`**: 默认分支 / 日常开发。允许半成品 / 实验代码。每次 push 仅触发 test (build + vet)，**不推镜像**
+- **`main`**: 已验证可发布的稳定状态。**禁止直接 push**，只接受来自 dev 的 PR 合并
+- **PR 流程**: `dev → main` PR 触发 test → 通过后 GitHub auto-merge（squash 模式）自动合并 → merge commit 触发 release workflow 推 DockerHub
+
+### main 分支保护（纪律 + Claude 约束）
+
+⚠️ **GitHub Free 私人仓库不支持 branch protection rules + auto-merge**（升级 Pro 或仓库变 public 才能开）。本仓维持 Free + private，沿用 V2 的成熟模式：**靠纪律保护 main，不靠服务端兜底**。
+
+仓库级已配置（这部分 Free 也能用）：
+- ✅ `allow_squash_merge: true`
+- ❌ `allow_merge_commit: false`
+- ❌ `allow_rebase_merge: false`
+- → main 上每个 commit = 一次发布
+
+强制约束（写在 CLAUDE.md，Claude / 用户共同遵守）：
+- ❌ 不直接 `git push origin main`（任何时候）
+- ❌ 不在 main 上 commit / amend / rebase
+- ❌ 不删除 main 分支
+- ✅ 只通过 `dev → main` PR 合并，且必须 squash
+- ✅ Merge 前**人眼确认** PR 上的 "build & vet" check 是绿的（没有服务端 required check 强制，靠操作者）
+
+未来升级 Pro 或仓库变 public 时，可一键启用服务端规则（命令已写好）：
+
+```bash
+gh api -X PUT /repos/bukahou/geass-v3/branches/main/protection --input - <<'EOF'
+{
+  "required_status_checks": {"strict": false, "checks": [{"context": "build & vet"}]},
+  "enforce_admins": false,
+  "required_pull_request_reviews": {"required_approving_review_count": 0},
+  "restrictions": null,
+  "allow_force_pushes": false,
+  "allow_deletions": false
+}
+EOF
+```
+
+### Claude 行为约束
+
+- ✅ commit / push 前先 `git branch` 确认在 dev
+- ✅ 用户说"发布 / 上线 / 推一版"时，创建 dev → main PR：`gh pr create --base main --head dev`
+- ✅ PR 创建后立即打 auto-merge：`gh pr merge --auto --squash`
+- ❌ **任何情况不直接 push main**，即使用户没显式说分支
+- ❌ **不在 main 直接 commit**
+
+### DockerHub 镜像命名（强制）
+
+每模块一个独立仓库，名字带 `v3` 标识（与 V2 共存）：
+
+| 服务 | DockerHub 仓库 |
+|---|---|
+| auth | `bukahou/geass-v3-auth` |
+| user | `bukahou/geass-v3-user` |
+| media | `bukahou/geass-v3-media` |
+| history | `bukahou/geass-v3-history` |
+| favorite | `bukahou/geass-v3-favorite` |
+| gateway | `bukahou/geass-v3-gateway` |
+
+Tag 规则：`v1.0.0-<sha7>`（不可变，可追溯到 commit） + `latest`（滚动指针）
+Multi-arch：`linux/amd64,linux/arm64`（X10A amd64 + raspi arm64 兼容）
+
+### CI/CD workflow 文件清单
+
+```
+.github/workflows/
+├── test.yml      ← push to dev + PR (dev→main) 触发, 仅 go build + go vet
+└── release.yml   ← push to main 触发 (PR squash 后), build + push DockerHub
+deploy/docker/
+├── Dockerfile        ← 参数化 (ARG SERVICE), 6 服务共用
+└── .dockerignore
+```
+
+### `cmd/devstack/` 例外
+
+`cmd/devstack/` 是本地多进程启动器（`go run cmd/devstack`），**不是部署服务**，CI matrix 必须排除。可部署服务清单：`auth / user / media / history / favorite / gateway` 共 6 个。
+
 ## 命名规则（项目特化，叠加全局）
 
 - **服务名一律单数**：`favorite` 不是 `favorites`（Java 旧仓教训）
@@ -239,3 +318,7 @@ geass-go/
 - ❌ 用 `fmt.Println` / `log.Println` 等非结构化打印 (统一 slog)
 - ❌ 引入 `zap` / `logrus` / `zerolog` (slog 已够用, "标准 > 私有")
 - ❌ 引入 chi / echo / gin (Connect-RPC + net/http 已够用)
+- ❌ **直接 push main**（必须经 dev → main PR + auto-merge）
+- ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
+- ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）
+- ❌ CI matrix 包含 `cmd/devstack/`（仅本地开发用，不上 DockerHub）

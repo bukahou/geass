@@ -1,0 +1,149 @@
+## ============================================================
+## release.yml — Geass V3 CI 发布
+## ============================================================
+## 触发:
+##   - push to main (PR squash merge 后自动触发)
+##   - workflow_dispatch (手动调试)
+## 行为:
+##   - 检测改动的服务 (path filter)
+##   - matrix per changed service:
+##       buildx build → push DockerHub bukahou/geass-v3-<svc>
+##       tag: v1.0.0-<sha7> (不可变) + latest
+##       platforms: linux/amd64,linux/arm64
+## cmd/devstack 不在 matrix (本地开发用, 不上 DockerHub)
+## ============================================================
+
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # release 不取消, 让每次合并都完整跑完
+
+env:
+  VERSION: v1.0.0
+  REGISTRY: docker.io
+  IMAGE_NAMESPACE: bukahou
+
+jobs:
+  # ---------------------------------------------------------
+  # Job 1: 检测改动 (输出 services JSON 数组给 matrix)
+  # ---------------------------------------------------------
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.set-services.outputs.services }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Path filter
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            shared: &shared
+              - 'pkg/**'
+              - 'gen/openapi/**'
+              - 'go.mod'
+              - 'go.sum'
+              - 'deploy/docker/**'
+              - '.github/workflows/release.yml'
+            auth:
+              - *shared
+              - 'cmd/auth/**'
+              - 'internal/auth/**'
+              - 'gen/auth/**'
+            user:
+              - *shared
+              - 'cmd/user/**'
+              - 'internal/user/**'
+              - 'gen/user/**'
+            media:
+              - *shared
+              - 'cmd/media/**'
+              - 'internal/media/**'
+              - 'gen/media/**'
+            history:
+              - *shared
+              - 'cmd/history/**'
+              - 'internal/history/**'
+              - 'gen/history/**'
+            favorite:
+              - *shared
+              - 'cmd/favorite/**'
+              - 'internal/favorite/**'
+              - 'gen/favorite/**'
+            gateway:
+              - *shared
+              - 'cmd/gateway/**'
+              - 'internal/gateway/**'
+
+      - name: Build services array
+        id: set-services
+        env:
+          FILTER_OUTPUTS: ${{ toJSON(steps.filter.outputs) }}
+        run: |
+          echo "原始 filter outputs: $FILTER_OUTPUTS"
+          # 从 outputs 里挑 value="true" 的 key, 排除 shared (它是 anchor 而非服务名)
+          arr=$(echo "$FILTER_OUTPUTS" | jq -c '[to_entries[] | select(.value=="true") | .key] | map(select(. != "shared"))')
+          echo "services=$arr" >> "$GITHUB_OUTPUT"
+          echo "改动的服务: $arr"
+
+  # ---------------------------------------------------------
+  # Job 2: build & push (matrix per changed service)
+  # ---------------------------------------------------------
+  build:
+    name: build ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.services != '[]' && needs.changes.outputs.services != ''
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Short SHA
+        id: sha
+        run: echo "sha7=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup QEMU (multi-arch)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          build-args: |
+            SERVICE=${{ matrix.service }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      - name: Summary
+        run: |
+          echo "## ✅ ${{ matrix.service }} pushed" >> $GITHUB_STEP_SUMMARY
+          echo "- \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest\`" >> $GITHUB_STEP_SUMMARY
