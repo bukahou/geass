@@ -295,7 +295,7 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\vAuthService\x123\n" +
 	"\x04Sign\x12\x14.auth.v1.SignRequest\x1a\x15.auth.v1.SignResponse\x129\n" +
 	"\x06Verify\x12\x16.auth.v1.VerifyRequest\x1a\x17.auth.v1.VerifyResponseB\x85\x01\n" +
-	"\vcom.auth.v1B\tAuthProtoP\x01Z.github.com/bukahou/geass-go/gen/auth/v1;authv1\xa2\x02\x03AXX\xaa\x02\aAuth.V1\xca\x02\aAuth\\V1\xe2\x02\x13Auth\\V1\\GPBMetadata\xea\x02\bAuth::V1b\x06proto3"
+	"\vcom.auth.v1B\tAuthProtoP\x01Z.github.com/bukahou/geass-v3/gen/auth/v1;authv1\xa2\x02\x03AXX\xaa\x02\aAuth.V1\xca\x02\aAuth\\V1\xe2\x02\x13Auth\\V1\\GPBMetadata\xea\x02\bAuth::V1b\x06proto3"
 
 var (
 	file_auth_v1_auth_proto_rawDescOnce sync.Once

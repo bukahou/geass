@@ -22,19 +22,19 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass-go/gen/favorite/v1/favoritev1connect"
-	"github.com/bukahou/geass-go/gen/history/v1/historyv1connect"
-	gatewayapi "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/album"
-	"github.com/bukahou/geass-go/internal/gateway/anime"
-	"github.com/bukahou/geass-go/internal/gateway/av"
-	"github.com/bukahou/geass-go/internal/gateway/client"
-	"github.com/bukahou/geass-go/internal/gateway/account"
-	"github.com/bukahou/geass-go/internal/gateway/drama"
-	"github.com/bukahou/geass-go/internal/gateway/favorite"
-	"github.com/bukahou/geass-go/internal/gateway/history"
-	"github.com/bukahou/geass-go/internal/gateway/tag"
-	"github.com/bukahou/geass-go/internal/gateway/uraanime"
+	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
+	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
+	gatewayapi "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/album"
+	"github.com/bukahou/geass-v3/internal/gateway/anime"
+	"github.com/bukahou/geass-v3/internal/gateway/av"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/account"
+	"github.com/bukahou/geass-v3/internal/gateway/drama"
+	"github.com/bukahou/geass-v3/internal/gateway/favorite"
+	"github.com/bukahou/geass-v3/internal/gateway/history"
+	"github.com/bukahou/geass-v3/internal/gateway/tag"
+	"github.com/bukahou/geass-v3/internal/gateway/uraanime"
 )
 
 // 各 feature 的 handler 类型都叫 Handler, 直接嵌入会因字段同名冲突。

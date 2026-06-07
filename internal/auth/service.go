@@ -10,7 +10,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/bukahou/geass-go/internal/auth/jwt"
+	"github.com/bukahou/geass-v3/internal/auth/jwt"
 )
 
 // SignResult Sign 业务层返回结构。

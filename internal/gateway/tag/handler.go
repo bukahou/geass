@@ -5,8 +5,8 @@ import (
 	"context"
 	"log/slog"
 
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Handler struct {

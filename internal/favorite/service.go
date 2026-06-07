@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/bukahou/geass-go/internal/favorite/client"
+	"github.com/bukahou/geass-v3/internal/favorite/client"
 )
 
 // FavoriteView 是带 enrich (mediaInfo) 的对外视图。

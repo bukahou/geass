@@ -8,7 +8,7 @@
 Geass V2 业务从 Java/Spring 迁移到 Go 的新仓。**不只是 Go 重写，更是肌肉记忆 + 架构能力的训练场。**
 
 - **旧仓 (Java)**: `~/work/github/geass`（聚合仓 + submodules，7 个微服务）
-- **新仓 (Go)**: `~/work/github/geass-go`（本仓，单 monorepo）
+- **新仓 (Go)**: `~/work/github/geass-v3`（本仓，单 monorepo）
 
 ### 动机（按重要性排序）
 
@@ -43,7 +43,7 @@ L3 出口  ─────────  gateway          (BFF，唯一公网入�
 | `favorite` | 收藏关系 (单数, 旧 Java 是 `favorites`) | geass-favorites | 9004 |
 | `gateway` | 唯一公网入口 (HTTP 8080 / gRPC 9005) | geass-gateway | 8080+9005 |
 
-前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-go/web`。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
+前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
 
 ### 服务间调用关系（v1 拓扑，DAG 无环）
 
@@ -67,8 +67,8 @@ gateway  ─────────────── 唯一公网入口
 ## 目录约定（最终）
 
 ```
-geass-go/
-├── go.mod                              ← module github.com/bukahou/geass-go (单 module)
+geass-v3/
+├── go.mod                              ← module github.com/bukahou/geass-v3 (单 module)
 ├── buf.yaml / buf.gen.yaml             ← Buf 工具链 (proto lint + 生成)
 │
 ├── api/                                ← 契约源头, Spec-first

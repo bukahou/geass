@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	dramav1 "github.com/bukahou/geass-go/gen/media/drama/v1"
+	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
 )
 
 // mapper.go: GORM model ↔ proto message 双向转换。

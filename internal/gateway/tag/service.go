@@ -5,8 +5,8 @@ import (
 	"context"
 	"log/slog"
 
-	tagv1 "github.com/bukahou/geass-go/gen/media/tag/v1"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {

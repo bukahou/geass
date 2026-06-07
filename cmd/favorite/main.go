@@ -11,14 +11,14 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass-go/internal/favorite"
-	"github.com/bukahou/geass-go/internal/favorite/client"
-	"github.com/bukahou/geass-go/internal/favorite/config"
-	"github.com/bukahou/geass-go/pkg/gormdb"
-	"github.com/bukahou/geass-go/pkg/server"
+	"github.com/bukahou/geass-v3/internal/favorite"
+	"github.com/bukahou/geass-v3/internal/favorite/client"
+	"github.com/bukahou/geass-v3/internal/favorite/config"
+	"github.com/bukahou/geass-v3/pkg/gormdb"
+	"github.com/bukahou/geass-v3/pkg/server"
 
 	// _ import 触发 nethttp 实现注册到 Registry。
-	_ "github.com/bukahou/geass-go/pkg/server/nethttp"
+	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
 )
 
 func main() {

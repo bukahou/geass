@@ -980,7 +980,7 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\x05Check\x12\x19.favorite.v1.CheckRequest\x1a\x1a.favorite.v1.CheckResponse\x12M\n" +
 	"\n" +
 	"BatchCheck\x12\x1e.favorite.v1.BatchCheckRequest\x1a\x1f.favorite.v1.BatchCheckResponseB\xa5\x01\n" +
-	"\x0fcom.favorite.v1B\rFavoriteProtoP\x01Z6github.com/bukahou/geass-go/gen/favorite/v1;favoritev1\xa2\x02\x03FXX\xaa\x02\vFavorite.V1\xca\x02\vFavorite\\V1\xe2\x02\x17Favorite\\V1\\GPBMetadata\xea\x02\fFavorite::V1b\x06proto3"
+	"\x0fcom.favorite.v1B\rFavoriteProtoP\x01Z6github.com/bukahou/geass-v3/gen/favorite/v1;favoritev1\xa2\x02\x03FXX\xaa\x02\vFavorite.V1\xca\x02\vFavorite\\V1\xe2\x02\x17Favorite\\V1\\GPBMetadata\xea\x02\fFavorite::V1b\x06proto3"
 
 var (
 	file_favorite_v1_favorite_proto_rawDescOnce sync.Once

@@ -2104,7 +2104,7 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\x16IncrementFavoriteCount\x12-.media.drama.v1.IncrementFavoriteCountRequest\x1a..media.drama.v1.IncrementFavoriteCountResponse\x12w\n" +
 	"\x16DecrementFavoriteCount\x12-.media.drama.v1.DecrementFavoriteCountRequest\x1a..media.drama.v1.DecrementFavoriteCountResponseB\xb2\x01\n" +
 	"\x12com.media.drama.v1B\n" +
-	"DramaProtoP\x01Z6github.com/bukahou/geass-go/gen/media/drama/v1;dramav1\xa2\x02\x03MDX\xaa\x02\x0eMedia.Drama.V1\xca\x02\x0eMedia\\Drama\\V1\xe2\x02\x1aMedia\\Drama\\V1\\GPBMetadata\xea\x02\x10Media::Drama::V1b\x06proto3"
+	"DramaProtoP\x01Z6github.com/bukahou/geass-v3/gen/media/drama/v1;dramav1\xa2\x02\x03MDX\xaa\x02\x0eMedia.Drama.V1\xca\x02\x0eMedia\\Drama\\V1\xe2\x02\x1aMedia\\Drama\\V1\\GPBMetadata\xea\x02\x10Media::Drama::V1b\x06proto3"
 
 var (
 	file_media_drama_v1_drama_proto_rawDescOnce sync.Once

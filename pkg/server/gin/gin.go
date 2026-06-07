@@ -18,8 +18,8 @@ import (
 
 	framework "github.com/gin-gonic/gin"
 
-	"github.com/bukahou/geass-go/pkg/server"
-	"github.com/bukahou/geass-go/pkg/server/types"
+	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/geass-v3/pkg/server/types"
 )
 
 // Kind 是本实现的 registry 标识符。

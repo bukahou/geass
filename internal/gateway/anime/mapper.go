@@ -12,8 +12,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	animev1 "github.com/bukahou/geass-go/gen/media/anime/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
+	animev1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
 )
 
 // ptr 把任意值包成指针 (DTO 的可选字段统一用指针, 让 JSON 形状稳定)。

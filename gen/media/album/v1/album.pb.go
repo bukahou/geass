@@ -2351,7 +2351,7 @@ const file_media_album_v1_album_proto_rawDesc = "" +
 	"\x1bIncrementTrackFavoriteCount\x122.media.album.v1.IncrementTrackFavoriteCountRequest\x1a3.media.album.v1.IncrementTrackFavoriteCountResponse\x12\x86\x01\n" +
 	"\x1bDecrementTrackFavoriteCount\x122.media.album.v1.DecrementTrackFavoriteCountRequest\x1a3.media.album.v1.DecrementTrackFavoriteCountResponseB\xb2\x01\n" +
 	"\x12com.media.album.v1B\n" +
-	"AlbumProtoP\x01Z6github.com/bukahou/geass-go/gen/media/album/v1;albumv1\xa2\x02\x03MAX\xaa\x02\x0eMedia.Album.V1\xca\x02\x0eMedia\\Album\\V1\xe2\x02\x1aMedia\\Album\\V1\\GPBMetadata\xea\x02\x10Media::Album::V1b\x06proto3"
+	"AlbumProtoP\x01Z6github.com/bukahou/geass-v3/gen/media/album/v1;albumv1\xa2\x02\x03MAX\xaa\x02\x0eMedia.Album.V1\xca\x02\x0eMedia\\Album\\V1\xe2\x02\x1aMedia\\Album\\V1\\GPBMetadata\xea\x02\x10Media::Album::V1b\x06proto3"
 
 var (
 	file_media_album_v1_album_proto_rawDescOnce sync.Once

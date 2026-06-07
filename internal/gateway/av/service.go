@@ -10,9 +10,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	avv1 "github.com/bukahou/geass-go/gen/media/av/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	avv1 "github.com/bukahou/geass-v3/gen/media/av/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {

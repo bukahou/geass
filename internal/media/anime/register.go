@@ -5,8 +5,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-go/gen/media/anime/v1/animev1connect"
-	"github.com/bukahou/geass-go/internal/media/shared"
+	"github.com/bukahou/geass-v3/gen/media/anime/v1/animev1connect"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 )
 
 // Register 装配 anime 三层 (repo → service → API handler) 并注册到 mux。

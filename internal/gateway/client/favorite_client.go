@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bukahou/geass-go/gen/favorite/v1/favoritev1connect"
+	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
 )
 
 // NewFavoriteClient 构造 favorite 下游 client。

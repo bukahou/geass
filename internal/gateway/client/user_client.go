@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bukahou/geass-go/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
 )
 
 // UserClients 聚合 user 服务的 Connect client。

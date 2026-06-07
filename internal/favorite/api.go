@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	favoritev1 "github.com/bukahou/geass-go/gen/favorite/v1"
-	"github.com/bukahou/geass-go/gen/favorite/v1/favoritev1connect"
+	favoritev1 "github.com/bukahou/geass-v3/gen/favorite/v1"
+	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名。

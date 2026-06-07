@@ -17,13 +17,13 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass-go/internal/gateway"
-	"github.com/bukahou/geass-go/internal/gateway/client"
-	"github.com/bukahou/geass-go/internal/gateway/config"
-	"github.com/bukahou/geass-go/internal/gateway/middleware"
-	"github.com/bukahou/geass-go/pkg/server"
+	"github.com/bukahou/geass-v3/internal/gateway"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/config"
+	"github.com/bukahou/geass-v3/internal/gateway/middleware"
+	"github.com/bukahou/geass-v3/pkg/server"
 
-	_ "github.com/bukahou/geass-go/pkg/server/nethttp"
+	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
 )
 
 func main() {
@@ -43,9 +43,9 @@ func main() {
 	)
 
 	// ---- 客户端 ----
-	authClient := client.NewAuthClient(cfg.AuthURL)      // 调 auth.Verify (验签中间件用)
-	mediaClients := client.NewMediaClients(cfg.MediaURL) // 调 media 下游 (BFF 用)
-	userClients := client.NewUserClients(cfg.UserURL)    // 调 user 下游 (登录/注册等 BFF 用)
+	authClient := client.NewAuthClient(cfg.AuthURL)             // 调 auth.Verify (验签中间件用)
+	mediaClients := client.NewMediaClients(cfg.MediaURL)        // 调 media 下游 (BFF 用)
+	userClients := client.NewUserClients(cfg.UserURL)           // 调 user 下游 (登录/注册等 BFF 用)
 	favoriteClient := client.NewFavoriteClient(cfg.FavoriteURL) // 调 favorite 下游
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
 

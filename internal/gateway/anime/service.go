@@ -19,9 +19,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	animev1 "github.com/bukahou/geass-go/gen/media/anime/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	animev1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 // Service 编排 anime BFF 对下游 media 的调用。

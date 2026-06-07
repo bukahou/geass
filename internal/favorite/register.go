@@ -5,8 +5,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-go/gen/favorite/v1/favoritev1connect"
-	"github.com/bukahou/geass-go/internal/favorite/client"
+	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
+	"github.com/bukahou/geass-v3/internal/favorite/client"
 )
 
 // Register 装配 favorite 三层 (repo → service → API handler) 并注册到 mux。

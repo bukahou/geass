@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bukahou/geass-go/gen/history/v1/historyv1connect"
+	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 )
 
 // NewHistoryClient 构造 history 下游 client。

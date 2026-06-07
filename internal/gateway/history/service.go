@@ -5,9 +5,9 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/bukahou/geass-go/gen/history/v1/historyv1connect"
-	historyv1 "github.com/bukahou/geass-go/gen/history/v1"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
+	historyv1 "github.com/bukahou/geass-v3/gen/history/v1"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {

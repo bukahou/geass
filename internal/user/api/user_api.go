@@ -6,10 +6,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	userv1 "github.com/bukahou/geass-go/gen/user/v1"
-	"github.com/bukahou/geass-go/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass-go/internal/user/password"
-	"github.com/bukahou/geass-go/internal/user/service"
+	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
+	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass-v3/internal/user/password"
+	"github.com/bukahou/geass-v3/internal/user/service"
 )
 
 // UserAPI 实现 user.v1.UserServiceHandler (17 RPC)。

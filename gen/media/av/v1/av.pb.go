@@ -1874,7 +1874,7 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\x12IncrementViewCount\x12&.media.av.v1.IncrementViewCountRequest\x1a'.media.av.v1.IncrementViewCountResponse\x12q\n" +
 	"\x16IncrementFavoriteCount\x12*.media.av.v1.IncrementFavoriteCountRequest\x1a+.media.av.v1.IncrementFavoriteCountResponse\x12q\n" +
 	"\x16DecrementFavoriteCount\x12*.media.av.v1.DecrementFavoriteCountRequest\x1a+.media.av.v1.DecrementFavoriteCountResponseB\x9a\x01\n" +
-	"\x0fcom.media.av.v1B\aAvProtoP\x01Z0github.com/bukahou/geass-go/gen/media/av/v1;avv1\xa2\x02\x03MAX\xaa\x02\vMedia.Av.V1\xca\x02\vMedia\\Av\\V1\xe2\x02\x17Media\\Av\\V1\\GPBMetadata\xea\x02\rMedia::Av::V1b\x06proto3"
+	"\x0fcom.media.av.v1B\aAvProtoP\x01Z0github.com/bukahou/geass-v3/gen/media/av/v1;avv1\xa2\x02\x03MAX\xaa\x02\vMedia.Av.V1\xca\x02\vMedia\\Av\\V1\xe2\x02\x17Media\\Av\\V1\\GPBMetadata\xea\x02\rMedia::Av::V1b\x06proto3"
 
 var (
 	file_media_av_v1_av_proto_rawDescOnce sync.Once

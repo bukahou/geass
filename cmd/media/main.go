@@ -17,18 +17,18 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass-go/internal/media"
-	"github.com/bukahou/geass-go/internal/media/config"
-	"github.com/bukahou/geass-go/internal/media/shared"
-	"github.com/bukahou/geass-go/pkg/gormdb"
-	"github.com/bukahou/geass-go/pkg/server"
+	"github.com/bukahou/geass-v3/internal/media"
+	"github.com/bukahou/geass-v3/internal/media/config"
+	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass-v3/pkg/gormdb"
+	"github.com/bukahou/geass-v3/pkg/server"
 
 	// _ import 触发各 server 实现包的 init() 注册到 Registry。
 	// 当前 media 用 nethttp, 想换其他实现取消对应行的注释 (一般 prod 也只用 nethttp)。
-	_ "github.com/bukahou/geass-go/pkg/server/nethttp"
-	// _ "github.com/bukahou/geass-go/pkg/server/echo"
-	// _ "github.com/bukahou/geass-go/pkg/server/chi"
-	// _ "github.com/bukahou/geass-go/pkg/server/gin"
+	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
+	// _ "github.com/bukahou/geass-v3/pkg/server/echo"
+	// _ "github.com/bukahou/geass-v3/pkg/server/chi"
+	// _ "github.com/bukahou/geass-v3/pkg/server/gin"
 )
 
 func main() {

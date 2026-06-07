@@ -3,7 +3,7 @@ package drama
 import (
 	"context"
 
-	"github.com/bukahou/geass-go/internal/media/shared"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 )
 
 // EpisodeURL 是单集播放 URL 的视图 (无 Episode struct, 因为 drama 无 drama_episodes 子表)。

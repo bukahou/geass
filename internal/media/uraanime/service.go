@@ -3,7 +3,7 @@ package uraanime
 import (
 	"context"
 
-	"github.com/bukahou/geass-go/internal/media/shared"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 )
 
 // UraAnimeDetail 是详情视图: 主体 + 单集 URL + tag IDs。

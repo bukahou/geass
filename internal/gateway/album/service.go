@@ -5,9 +5,9 @@ import (
 	"context"
 	"log/slog"
 
-	albumv1 "github.com/bukahou/geass-go/gen/media/album/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	albumv1 "github.com/bukahou/geass-v3/gen/media/album/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {

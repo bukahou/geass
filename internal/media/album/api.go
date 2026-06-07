@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	albumv1 "github.com/bukahou/geass-go/gen/media/album/v1"
-	"github.com/bukahou/geass-go/gen/media/album/v1/albumv1connect"
+	albumv1 "github.com/bukahou/geass-v3/gen/media/album/v1"
+	"github.com/bukahou/geass-v3/gen/media/album/v1/albumv1connect"
 )
 
 // API 是 AlbumService 的 gRPC handler 层 (实现 albumv1connect.AlbumServiceHandler)。

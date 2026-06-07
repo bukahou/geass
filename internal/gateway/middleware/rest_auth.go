@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 // RESTAuthMiddleware 是 /api/* (对外 REST BFF) 的验签 + 角色中间件。

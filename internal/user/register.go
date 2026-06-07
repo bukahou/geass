@@ -6,13 +6,13 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-go/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass-go/internal/user/api"
-	"github.com/bukahou/geass-go/internal/user/client"
-	"github.com/bukahou/geass-go/internal/user/mailer"
-	"github.com/bukahou/geass-go/internal/user/repository"
-	"github.com/bukahou/geass-go/internal/user/service"
-	"github.com/bukahou/geass-go/internal/user/verification"
+	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass-v3/internal/user/api"
+	"github.com/bukahou/geass-v3/internal/user/client"
+	"github.com/bukahou/geass-v3/internal/user/mailer"
+	"github.com/bukahou/geass-v3/internal/user/repository"
+	"github.com/bukahou/geass-v3/internal/user/service"
+	"github.com/bukahou/geass-v3/internal/user/verification"
 )
 
 // Deps 是 Register 的依赖集合 (依赖较多, 用 struct 封装清晰)。

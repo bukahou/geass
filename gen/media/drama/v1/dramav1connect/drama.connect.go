@@ -16,12 +16,13 @@
 package dramav1connect
 
 import (
-	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/bukahou/geass-go/gen/media/drama/v1"
 	http "net/http"
 	strings "strings"
+
+	connect "connectrpc.com/connect"
+	v1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are

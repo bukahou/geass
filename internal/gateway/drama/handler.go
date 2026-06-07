@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 // Handler 实现 StrictServerInterface 的 drama 子集。
