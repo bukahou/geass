@@ -809,6 +809,24 @@ paths:
         '204':
           description: 已记录 (无响应体)
 
+  /api/uraanime/used-tags:
+    get:
+      operationId: listUraAnimeUsedTags
+      tags: [uraanime]
+      summary: lifan 在用题材标签 (去重)
+      description: |
+        仅返回【被至少一部 uraanime 关联过】的题材标签, 区别于 /api/tags?type=lifan
+        (全量字典, 含未使用的预留标签)。网关编排: uraanime.ListUsedTagIDs → tag.ListByIDs。
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
   # ==========================================================================
   # auth 资源: 登录/注册/刷新/登出 (公开)。底层 user 服务的 AuthService。
   # 双 token: accessToken (短期, 放 Authorization) + refreshToken (长期, 换 access)。

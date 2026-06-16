@@ -57,6 +57,15 @@ func (h *Handler) IncrementUraAnimeView(ctx context.Context, request api.Increme
 	return api.IncrementUraAnimeView204Response{}, nil
 }
 
+// ListUraAnimeUsedTags GET /api/uraanime/used-tags — lifan 在用题材标签 (编排 uraanime+tag)。
+func (h *Handler) ListUraAnimeUsedTags(ctx context.Context, request api.ListUraAnimeUsedTagsRequestObject) (api.ListUraAnimeUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListUraAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
+}
+
 func notFound(msg string) api.NotFoundJSONResponse {
 	return api.NotFoundJSONResponse{Code: "not_found", Message: msg}
 }

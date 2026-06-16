@@ -1048,6 +1048,9 @@ type ServerInterface interface {
 	// 关键词搜索里番
 	// (GET /api/uraanime/search)
 	SearchUraAnime(w http.ResponseWriter, r *http.Request, params SearchUraAnimeParams)
+	// lifan 在用题材标签 (去重)
+	// (GET /api/uraanime/used-tags)
+	ListUraAnimeUsedTags(w http.ResponseWriter, r *http.Request)
 	// 里番详情 (含播放 url + tagIds)
 	// (GET /api/uraanime/{id})
 	GetUraAnimeById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -2918,6 +2921,20 @@ func (siw *ServerInterfaceWrapper) SearchUraAnime(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListUraAnimeUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListUraAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUraAnimeUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUraAnimeById operation middleware
 func (siw *ServerInterfaceWrapper) GetUraAnimeById(w http.ResponseWriter, r *http.Request) {
 
@@ -3180,6 +3197,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/{id}", wrapper.GetTrackById)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime", wrapper.ListUraAnime)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime/search", wrapper.SearchUraAnime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime/used-tags", wrapper.ListUraAnimeUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime/{id}", wrapper.GetUraAnimeById)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/{id}/view", wrapper.IncrementUraAnimeView)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/user", wrapper.UpdateCurrentUser)
@@ -4326,6 +4344,27 @@ func (response SearchUraAnime200JSONResponse) VisitSearchUraAnimeResponse(w http
 	return err
 }
 
+type ListUraAnimeUsedTagsRequestObject struct {
+}
+
+type ListUraAnimeUsedTagsResponseObject interface {
+	VisitListUraAnimeUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListUraAnimeUsedTags200JSONResponse []Tag
+
+func (response ListUraAnimeUsedTags200JSONResponse) VisitListUraAnimeUsedTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUraAnimeByIdRequestObject struct {
 	Id PathID `json:"id"`
 }
@@ -4583,6 +4622,9 @@ type StrictServerInterface interface {
 	// 关键词搜索里番
 	// (GET /api/uraanime/search)
 	SearchUraAnime(ctx context.Context, request SearchUraAnimeRequestObject) (SearchUraAnimeResponseObject, error)
+	// lifan 在用题材标签 (去重)
+	// (GET /api/uraanime/used-tags)
+	ListUraAnimeUsedTags(ctx context.Context, request ListUraAnimeUsedTagsRequestObject) (ListUraAnimeUsedTagsResponseObject, error)
 	// 里番详情 (含播放 url + tagIds)
 	// (GET /api/uraanime/{id})
 	GetUraAnimeById(ctx context.Context, request GetUraAnimeByIdRequestObject) (GetUraAnimeByIdResponseObject, error)
@@ -5912,6 +5954,30 @@ func (sh *strictHandler) SearchUraAnime(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchUraAnimeResponseObject); ok {
 		if err := validResponse.VisitSearchUraAnimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUraAnimeUsedTags operation middleware
+func (sh *strictHandler) ListUraAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListUraAnimeUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListUraAnimeUsedTags(ctx, request.(ListUraAnimeUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUraAnimeUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUraAnimeUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListUraAnimeUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
