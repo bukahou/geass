@@ -7,8 +7,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Handler struct {
@@ -55,6 +55,15 @@ func (h *Handler) IncrementUraAnimeView(ctx context.Context, request api.Increme
 		return nil, err
 	}
 	return api.IncrementUraAnimeView204Response{}, nil
+}
+
+// ListUraAnimeUsedTags GET /api/uraanime/used-tags — lifan 在用题材标签 (编排 uraanime+tag)。
+func (h *Handler) ListUraAnimeUsedTags(ctx context.Context, request api.ListUraAnimeUsedTagsRequestObject) (api.ListUraAnimeUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListUraAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
 }
 
 func notFound(msg string) api.NotFoundJSONResponse {

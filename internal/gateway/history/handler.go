@@ -8,8 +8,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass-go/gen/history/v1/historyv1connect"
-	api "github.com/bukahou/geass-go/gen/openapi"
+	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
+	api "github.com/bukahou/geass-v3/gen/openapi"
 )
 
 type Handler struct {

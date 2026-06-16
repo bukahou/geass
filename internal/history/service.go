@@ -4,7 +4,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/bukahou/geass-go/internal/history/client"
+	"github.com/bukahou/geass-v3/internal/history/client"
 )
 
 // HistoryView 是带 enrich (mediaInfo) 的对外视图。

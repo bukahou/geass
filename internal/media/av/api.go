@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	avv1 "github.com/bukahou/geass-go/gen/media/av/v1"
-	"github.com/bukahou/geass-go/gen/media/av/v1/avv1connect"
+	avv1 "github.com/bukahou/geass-v3/gen/media/av/v1"
+	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
 )
 
 // API 是 AVService 的 gRPC handler 层 (实现 avv1connect.AVServiceHandler)。
@@ -135,6 +135,24 @@ func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[avv1.GetTagIDs
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&avv1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[avv1.ListUsedTagIDsRequest]) (*connect.Response[avv1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListActresses 取 av 演员列表 (去重), 给演员筛选器用 (无入参)。
+func (a *API) ListActresses(ctx context.Context, req *connect.Request[avv1.ListActressesRequest]) (*connect.Response[avv1.ListActressesResponse], error) {
+	actresses, err := a.svc.ListActresses(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListActressesResponse{Actresses: actresses}), nil
 }
 
 // ============ 统计 ============

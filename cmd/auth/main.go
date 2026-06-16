@@ -13,12 +13,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/bukahou/geass-go/internal/auth"
-	"github.com/bukahou/geass-go/internal/auth/config"
-	"github.com/bukahou/geass-go/internal/auth/jwt"
-	"github.com/bukahou/geass-go/pkg/server"
+	"github.com/bukahou/geass-v3/internal/auth"
+	"github.com/bukahou/geass-v3/internal/auth/config"
+	"github.com/bukahou/geass-v3/internal/auth/jwt"
+	"github.com/bukahou/geass-v3/pkg/server"
 
-	_ "github.com/bukahou/geass-go/pkg/server/nethttp"
+	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
 )
 
 func main() {

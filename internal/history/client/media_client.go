@@ -14,14 +14,14 @@ import (
 
 	"connectrpc.com/connect"
 
-	animev1 "github.com/bukahou/geass-go/gen/media/anime/v1"
-	"github.com/bukahou/geass-go/gen/media/anime/v1/animev1connect"
-	avv1 "github.com/bukahou/geass-go/gen/media/av/v1"
-	"github.com/bukahou/geass-go/gen/media/av/v1/avv1connect"
-	dramav1 "github.com/bukahou/geass-go/gen/media/drama/v1"
-	"github.com/bukahou/geass-go/gen/media/drama/v1/dramav1connect"
-	uraanimev1 "github.com/bukahou/geass-go/gen/media/uraanime/v1"
-	"github.com/bukahou/geass-go/gen/media/uraanime/v1/uraanimev1connect"
+	animev1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
+	"github.com/bukahou/geass-v3/gen/media/anime/v1/animev1connect"
+	avv1 "github.com/bukahou/geass-v3/gen/media/av/v1"
+	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
+	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
+	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
+	uraanimev1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
+	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
 )
 
 // MediaInfo 是 history 视图用的轻量 media 元数据。

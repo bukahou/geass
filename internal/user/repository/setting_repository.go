@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/bukahou/geass-go/internal/user/model"
+	"github.com/bukahou/geass-v3/internal/user/model"
 )
 
 // SettingRepository 封装 user_settings 表的数据访问。

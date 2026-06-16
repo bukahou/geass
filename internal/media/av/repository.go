@@ -24,6 +24,11 @@ type Repository interface {
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
 	ListTagIDsByAVID(ctx context.Context, avID int64) ([]int64, error)
 
+	// ListUsedTagIDs 取所有被【至少一部 av 关联】过的 tag_id (去重)。题材筛选器用。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+	// ListActresses 取所有 av 的演员名 (去重)。演员筛选器用。
+	ListActresses(ctx context.Context) ([]string, error)
+
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
 	DecrementFavoriteCount(ctx context.Context, id int64) error
@@ -194,6 +199,35 @@ func (r *repository) ListTagIDsByAVID(ctx context.Context, avID int64) ([]int64,
 		return nil, err
 	}
 	return ids, nil
+}
+
+// ListUsedTagIDs 返回所有【至少被一部 av 关联】的 tag_id (去重)。
+// 只扫 av_tags 关联表 (覆盖索引), 不碰 av 主表 / tags 字典表 (守模块边界)。
+func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).
+		Table("av_tags").
+		Distinct("tag_id").
+		Pluck("tag_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// ListActresses 返回所有 av 的演员名 (去重)。
+// 走 av 主表 actress 列 (有索引), 替代前端空 stub。实际数据无逗号分隔多演员,
+// DISTINCT 直接得演员; 若将来出现逗号分隔, 需在 service 层 split。
+func (r *repository) ListActresses(ctx context.Context) ([]string, error) {
+	var actresses []string
+	err := r.db.WithContext(ctx).
+		Model(&AV{}).
+		Distinct("actress").
+		Pluck("actress", &actresses).Error
+	if err != nil {
+		return nil, err
+	}
+	return actresses, nil
 }
 
 // ============ 统计变更 (原子自增/自减) ============

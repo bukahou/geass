@@ -13,7 +13,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/bukahou/geass-go/gen/media/uraanime/v1"
+	v1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
 	http "net/http"
 	strings "strings"
 )
@@ -63,6 +63,9 @@ const (
 	// UraAnimeServiceListByTagsProcedure is the fully-qualified name of the UraAnimeService's
 	// ListByTags RPC.
 	UraAnimeServiceListByTagsProcedure = "/media.uraanime.v1.UraAnimeService/ListByTags"
+	// UraAnimeServiceListUsedTagIDsProcedure is the fully-qualified name of the UraAnimeService's
+	// ListUsedTagIDs RPC.
+	UraAnimeServiceListUsedTagIDsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedTagIDs"
 	// UraAnimeServiceGetURLProcedure is the fully-qualified name of the UraAnimeService's GetURL RPC.
 	UraAnimeServiceGetURLProcedure = "/media.uraanime.v1.UraAnimeService/GetURL"
 	// UraAnimeServiceGetTagIDsProcedure is the fully-qualified name of the UraAnimeService's GetTagIDs
@@ -94,6 +97,7 @@ type UraAnimeServiceClient interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
+	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	// 单集 URL
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// Tag ID
@@ -169,6 +173,12 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByTags")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
+			httpClient,
+			baseURL+UraAnimeServiceListUsedTagIDsProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagIDs")),
+			connect.WithClientOptions(opts...),
+		),
 		getURL: connect.NewClient[v1.GetURLRequest, v1.GetURLResponse](
 			httpClient,
 			baseURL+UraAnimeServiceGetURLProcedure,
@@ -213,6 +223,7 @@ type uraAnimeServiceClient struct {
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
+	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
 	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
@@ -265,6 +276,11 @@ func (c *uraAnimeServiceClient) ListByTags(ctx context.Context, req *connect.Req
 	return c.listByTags.CallUnary(ctx, req)
 }
 
+// ListUsedTagIDs calls media.uraanime.v1.UraAnimeService.ListUsedTagIDs.
+func (c *uraAnimeServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
+	return c.listUsedTagIDs.CallUnary(ctx, req)
+}
+
 // GetURL calls media.uraanime.v1.UraAnimeService.GetURL.
 func (c *uraAnimeServiceClient) GetURL(ctx context.Context, req *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
 	return c.getURL.CallUnary(ctx, req)
@@ -305,6 +321,7 @@ type UraAnimeServiceHandler interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
+	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	// 单集 URL
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// Tag ID
@@ -376,6 +393,12 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByTags")),
 		connect.WithHandlerOptions(opts...),
 	)
+	uraAnimeServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
+		UraAnimeServiceListUsedTagIDsProcedure,
+		svc.ListUsedTagIDs,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagIDs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	uraAnimeServiceGetURLHandler := connect.NewUnaryHandler(
 		UraAnimeServiceGetURLProcedure,
 		svc.GetURL,
@@ -426,6 +449,8 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceListByOrderHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByTagsProcedure:
 			uraAnimeServiceListByTagsHandler.ServeHTTP(w, r)
+		case UraAnimeServiceListUsedTagIDsProcedure:
+			uraAnimeServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceGetURLProcedure:
 			uraAnimeServiceGetURLHandler.ServeHTTP(w, r)
 		case UraAnimeServiceGetTagIDsProcedure:
@@ -479,6 +504,10 @@ func (UnimplementedUraAnimeServiceHandler) ListByOrder(context.Context, *connect
 
 func (UnimplementedUraAnimeServiceHandler) ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByTags is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedTagIDs is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {

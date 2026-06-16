@@ -7,8 +7,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Handler struct {
@@ -55,6 +55,24 @@ func (h *Handler) IncrementAvView(ctx context.Context, request api.IncrementAvVi
 		return nil, err
 	}
 	return api.IncrementAvView204Response{}, nil
+}
+
+// ListAvUsedTags GET /api/av/used-tags — av 在用题材标签 (编排 av+tag)。
+func (h *Handler) ListAvUsedTags(ctx context.Context, request api.ListAvUsedTagsRequestObject) (api.ListAvUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAvUsedTags200JSONResponse(toTagDTOs(tags)), nil
+}
+
+// ListAvActresses GET /api/av/actresses — av 演员列表 (单视频, 无需换名)。
+func (h *Handler) ListAvActresses(ctx context.Context, request api.ListAvActressesRequestObject) (api.ListAvActressesResponseObject, error) {
+	actresses, err := h.svc.ListActresses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAvActresses200JSONResponse(actresses), nil
 }
 
 func notFound(msg string) api.NotFoundJSONResponse {

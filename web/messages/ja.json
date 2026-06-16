@@ -264,5 +264,33 @@
     "passwordTooShort": "パスワードは6文字以上必要です",
     "passwordSuccess": "パスワードを変更しました",
     "passwordFailed": "パスワードの変更に失敗しました"
+  },
+  "userManagement": {
+    "title": "ユーザー管理",
+    "subtitle": "全ユーザーの権限とステータスを管理",
+    "backToProfile": "プロフィールに戻る",
+    "total": "ユーザー数: {count}",
+    "colUser": "ユーザー",
+    "colEmail": "メール",
+    "colRole": "権限",
+    "colStatus": "ステータス",
+    "colLastLogin": "最終ログイン",
+    "colAction": "操作",
+    "roleUser": "一般ユーザー",
+    "roleVip": "VIPユーザー",
+    "roleAdmin": "管理者",
+    "statusActive": "正常",
+    "statusInactive": "未認証",
+    "statusBanned": "凍結中",
+    "ban": "凍結",
+    "unban": "解除",
+    "self": "(本人)",
+    "selfRoleLocked": "自分の権限は変更できません",
+    "roleUpdateSuccess": "権限を更新しました",
+    "statusUpdateSuccess": "ステータスを更新しました",
+    "updateFailed": "操作に失敗しました",
+    "loadFailed": "ユーザー一覧の取得に失敗しました",
+    "prev": "前へ",
+    "next": "次へ"
   }
 }

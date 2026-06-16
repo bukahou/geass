@@ -18,7 +18,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/bukahou/geass-go/gen/media/anime/v1"
+	v1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
 	http "net/http"
 	strings "strings"
 )
@@ -70,6 +70,9 @@ const (
 	// AnimeServiceListByFilterProcedure is the fully-qualified name of the AnimeService's ListByFilter
 	// RPC.
 	AnimeServiceListByFilterProcedure = "/media.anime.v1.AnimeService/ListByFilter"
+	// AnimeServiceListUsedTagIDsProcedure is the fully-qualified name of the AnimeService's
+	// ListUsedTagIDs RPC.
+	AnimeServiceListUsedTagIDsProcedure = "/media.anime.v1.AnimeService/ListUsedTagIDs"
 	// AnimeServiceListEpisodesProcedure is the fully-qualified name of the AnimeService's ListEpisodes
 	// RPC.
 	AnimeServiceListEpisodesProcedure = "/media.anime.v1.AnimeService/ListEpisodes"
@@ -106,6 +109,7 @@ type AnimeServiceClient interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	// 子表查询
 	ListEpisodes(context.Context, *connect.Request[v1.ListEpisodesRequest]) (*connect.Response[v1.ListEpisodesResponse], error)
 	GetEpisodeByNum(context.Context, *connect.Request[v1.GetEpisodeByNumRequest]) (*connect.Response[v1.GetEpisodeByNumResponse], error)
@@ -193,6 +197,12 @@ func NewAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(animeServiceMethods.ByName("ListByFilter")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
+			httpClient,
+			baseURL+AnimeServiceListUsedTagIDsProcedure,
+			connect.WithSchema(animeServiceMethods.ByName("ListUsedTagIDs")),
+			connect.WithClientOptions(opts...),
+		),
 		listEpisodes: connect.NewClient[v1.ListEpisodesRequest, v1.ListEpisodesResponse](
 			httpClient,
 			baseURL+AnimeServiceListEpisodesProcedure,
@@ -245,6 +255,7 @@ type animeServiceClient struct {
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	listEpisodes           *connect.Client[v1.ListEpisodesRequest, v1.ListEpisodesResponse]
 	getEpisodeByNum        *connect.Client[v1.GetEpisodeByNumRequest, v1.GetEpisodeByNumResponse]
 	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
@@ -308,6 +319,11 @@ func (c *animeServiceClient) ListByFilter(ctx context.Context, req *connect.Requ
 	return c.listByFilter.CallUnary(ctx, req)
 }
 
+// ListUsedTagIDs calls media.anime.v1.AnimeService.ListUsedTagIDs.
+func (c *animeServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
+	return c.listUsedTagIDs.CallUnary(ctx, req)
+}
+
 // ListEpisodes calls media.anime.v1.AnimeService.ListEpisodes.
 func (c *animeServiceClient) ListEpisodes(ctx context.Context, req *connect.Request[v1.ListEpisodesRequest]) (*connect.Response[v1.ListEpisodesResponse], error) {
 	return c.listEpisodes.CallUnary(ctx, req)
@@ -355,6 +371,7 @@ type AnimeServiceHandler interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	// 子表查询
 	ListEpisodes(context.Context, *connect.Request[v1.ListEpisodesRequest]) (*connect.Response[v1.ListEpisodesResponse], error)
 	GetEpisodeByNum(context.Context, *connect.Request[v1.GetEpisodeByNumRequest]) (*connect.Response[v1.GetEpisodeByNumResponse], error)
@@ -438,6 +455,12 @@ func NewAnimeServiceHandler(svc AnimeServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(animeServiceMethods.ByName("ListByFilter")),
 		connect.WithHandlerOptions(opts...),
 	)
+	animeServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
+		AnimeServiceListUsedTagIDsProcedure,
+		svc.ListUsedTagIDs,
+		connect.WithSchema(animeServiceMethods.ByName("ListUsedTagIDs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	animeServiceListEpisodesHandler := connect.NewUnaryHandler(
 		AnimeServiceListEpisodesProcedure,
 		svc.ListEpisodes,
@@ -498,6 +521,8 @@ func NewAnimeServiceHandler(svc AnimeServiceHandler, opts ...connect.HandlerOpti
 			animeServiceListByTagsHandler.ServeHTTP(w, r)
 		case AnimeServiceListByFilterProcedure:
 			animeServiceListByFilterHandler.ServeHTTP(w, r)
+		case AnimeServiceListUsedTagIDsProcedure:
+			animeServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case AnimeServiceListEpisodesProcedure:
 			animeServiceListEpisodesHandler.ServeHTTP(w, r)
 		case AnimeServiceGetEpisodeByNumProcedure:
@@ -561,6 +586,10 @@ func (UnimplementedAnimeServiceHandler) ListByTags(context.Context, *connect.Req
 
 func (UnimplementedAnimeServiceHandler) ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.ListByFilter is not implemented"))
+}
+
+func (UnimplementedAnimeServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.ListUsedTagIDs is not implemented"))
 }
 
 func (UnimplementedAnimeServiceHandler) ListEpisodes(context.Context, *connect.Request[v1.ListEpisodesRequest]) (*connect.Response[v1.ListEpisodesResponse], error) {

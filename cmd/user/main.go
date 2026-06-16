@@ -1,8 +1,9 @@
 // Command user 启动 user 服务进程。
 //
 // 比其他服务多 2 个步骤:
-//  3.1 按 env 选 verification.Store 实现 (memory / redis)
-//  3.2 按 env 选 mailer.Mailer 实现 (noop / smtp)
+//
+//	3.1 按 env 选 verification.Store 实现 (memory / redis)
+//	3.2 按 env 选 mailer.Mailer 实现 (noop / smtp)
 package main
 
 import (
@@ -12,16 +13,16 @@ import (
 	"os"
 	"time"
 
-	"github.com/bukahou/geass-go/internal/user"
-	"github.com/bukahou/geass-go/internal/user/client"
-	"github.com/bukahou/geass-go/internal/user/config"
-	"github.com/bukahou/geass-go/internal/user/mailer"
-	"github.com/bukahou/geass-go/internal/user/service"
-	"github.com/bukahou/geass-go/internal/user/verification"
-	"github.com/bukahou/geass-go/pkg/gormdb"
-	"github.com/bukahou/geass-go/pkg/server"
+	"github.com/bukahou/geass-v3/internal/user"
+	"github.com/bukahou/geass-v3/internal/user/client"
+	"github.com/bukahou/geass-v3/internal/user/config"
+	"github.com/bukahou/geass-v3/internal/user/mailer"
+	"github.com/bukahou/geass-v3/internal/user/service"
+	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/gormdb"
+	"github.com/bukahou/geass-v3/pkg/server"
 
-	_ "github.com/bukahou/geass-go/pkg/server/nethttp"
+	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
 )
 
 func main() {

@@ -140,6 +140,36 @@ func (e ListUraAnimeParamsOrder) Valid() bool {
 	}
 }
 
+// AdminUser 用户完整信息 (admin 后台视图, 不含 password)
+type AdminUser struct {
+	Avatar        *string    `json:"avatar,omitempty"`
+	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
+	CreatedAt     *time.Time `json:"createdAt,omitempty"`
+	Email         *string    `json:"email,omitempty"`
+	EmailVerified *bool      `json:"emailVerified,omitempty"`
+	Id            int64      `json:"id"`
+	LastLoginAt   *time.Time `json:"lastLoginAt,omitempty"`
+	LoginCount    *int32     `json:"loginCount,omitempty"`
+	Name          *string    `json:"name,omitempty"`
+
+	// Role 1=普通 2=VIP 3=管理员
+	Role int32 `json:"role"`
+
+	// Status active/inactive/banned
+	Status    string     `json:"status"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Username  string     `json:"username"`
+}
+
+// AdminUserPage 用户分页列表 (admin 后台)
+type AdminUserPage struct {
+	List       []AdminUser `json:"list"`
+	Page       int32       `json:"page"`
+	PageSize   int32       `json:"pageSize"`
+	Total      int64       `json:"total"`
+	TotalPages int32       `json:"totalPages"`
+}
+
 // Album 音乐专辑元数据
 type Album struct {
 	Artist   string  `json:"artist"`
@@ -240,7 +270,7 @@ type AuthUser struct {
 	Id            int64      `json:"id"`
 	Name          *string    `json:"name,omitempty"`
 
-	// Role 1=普通 >=9=admin
+	// Role 1=普通 2=VIP 3=管理员
 	Role int32 `json:"role"`
 
 	// Status active/inactive/banned
@@ -543,6 +573,18 @@ type UpdateProgressInput struct {
 	WatchDuration int32  `json:"watchDuration"`
 }
 
+// UpdateRoleInput defines model for UpdateRoleInput.
+type UpdateRoleInput struct {
+	// Role 1=普通 2=VIP 3=管理员
+	Role int32 `json:"role"`
+}
+
+// UpdateStatusInput defines model for UpdateStatusInput.
+type UpdateStatusInput struct {
+	// Status active/inactive/banned
+	Status string `json:"status"`
+}
+
 // UpdateUserInput defines model for UpdateUserInput.
 type UpdateUserInput struct {
 	Email string `json:"email"`
@@ -600,6 +642,18 @@ type QueryPageSize = int32
 
 // NotFound 统一错误响应 (非 2xx 时)
 type NotFound = Error
+
+// ListUsersParams defines parameters for ListUsers.
+type ListUsersParams struct {
+	// Status 留空=全部; active/inactive/banned
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+
+	// Page 页码 (从 1 开始, 默认 1)
+	Page *QueryPage `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize 每页条数 (默认 20)
+	PageSize *QueryPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
 
 // ListAlbumsParams defines parameters for ListAlbums.
 type ListAlbumsParams struct {
@@ -866,6 +920,12 @@ type SearchUraAnimeParams struct {
 	PageSize *QueryPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// UpdateUserRoleJSONRequestBody defines body for UpdateUserRole for application/json ContentType.
+type UpdateUserRoleJSONRequestBody = UpdateRoleInput
+
+// UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
+type UpdateUserStatusJSONRequestBody = UpdateStatusInput
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginInput
 
@@ -904,6 +964,15 @@ type UpdatePasswordJSONRequestBody = PasswordInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 列出所有用户 (分页, 无密码) — admin only
+	// (GET /api/admin/users)
+	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
+	// 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
+	// (PUT /api/admin/users/{id}/role)
+	UpdateUserRole(w http.ResponseWriter, r *http.Request, id PathID)
+	// 封禁 / 开启用户 (active/inactive/banned) — admin only
+	// (PUT /api/admin/users/{id}/status)
+	UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathID)
 	// 专辑列表 (按 category 或 order)
 	// (GET /api/albums)
 	ListAlbums(w http.ResponseWriter, r *http.Request, params ListAlbumsParams)
@@ -925,6 +994,9 @@ type ServerInterface interface {
 	// 关键词搜索动漫
 	// (GET /api/anime/search)
 	SearchAnime(w http.ResponseWriter, r *http.Request, params SearchAnimeParams)
+	// anime 在用标签 (去重)
+	// (GET /api/anime/used-tags)
+	ListAnimeUsedTags(w http.ResponseWriter, r *http.Request)
 	// 取动漫详情 (含 episodes + tagIds)
 	// (GET /api/anime/{id})
 	GetAnimeById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -952,9 +1024,15 @@ type ServerInterface interface {
 	// AV 列表 (按 query 过滤)
 	// (GET /api/av)
 	ListAv(w http.ResponseWriter, r *http.Request, params ListAvParams)
+	// av 演员列表 (去重)
+	// (GET /api/av/actresses)
+	ListAvActresses(w http.ResponseWriter, r *http.Request)
 	// 关键词搜索 AV
 	// (GET /api/av/search)
 	SearchAv(w http.ResponseWriter, r *http.Request, params SearchAvParams)
+	// av 在用题材标签 (去重)
+	// (GET /api/av/used-tags)
+	ListAvUsedTags(w http.ResponseWriter, r *http.Request)
 	// AV 详情 (含播放 url + tagIds)
 	// (GET /api/av/{id})
 	GetAvById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -970,6 +1048,12 @@ type ServerInterface interface {
 	// 关键词搜索影视剧
 	// (GET /api/drama/search)
 	SearchDrama(w http.ResponseWriter, r *http.Request, params SearchDramaParams)
+	// drama 在用地区 (去重 country code)
+	// (GET /api/drama/used-countries)
+	ListDramaUsedCountries(w http.ResponseWriter, r *http.Request)
+	// drama 在用题材标签 (去重)
+	// (GET /api/drama/used-tags)
+	ListDramaUsedTags(w http.ResponseWriter, r *http.Request)
 	// 取影视剧详情 (含 episodes + tagIds)
 	// (GET /api/drama/{id})
 	GetDramaById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -1033,6 +1117,9 @@ type ServerInterface interface {
 	// 关键词搜索里番
 	// (GET /api/uraanime/search)
 	SearchUraAnime(w http.ResponseWriter, r *http.Request, params SearchUraAnimeParams)
+	// lifan 在用题材标签 (去重)
+	// (GET /api/uraanime/used-tags)
+	ListUraAnimeUsedTags(w http.ResponseWriter, r *http.Request)
 	// 里番详情 (含播放 url + tagIds)
 	// (GET /api/uraanime/{id})
 	GetUraAnimeById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -1058,6 +1145,117 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUsersParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateUserRole operation middleware
+func (siw *ServerInterfaceWrapper) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PathID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateUserRole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateUserStatus operation middleware
+func (siw *ServerInterfaceWrapper) UpdateUserStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PathID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateUserStatus(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAlbums operation middleware
 func (siw *ServerInterfaceWrapper) ListAlbums(w http.ResponseWriter, r *http.Request) {
@@ -1491,6 +1689,20 @@ func (siw *ServerInterfaceWrapper) SearchAnime(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListAnimeUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAnimeUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAnimeById operation middleware
 func (siw *ServerInterfaceWrapper) GetAnimeById(w http.ResponseWriter, r *http.Request) {
 
@@ -1758,6 +1970,20 @@ func (siw *ServerInterfaceWrapper) ListAv(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// ListAvActresses operation middleware
+func (siw *ServerInterfaceWrapper) ListAvActresses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvActresses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchAv operation middleware
 func (siw *ServerInterfaceWrapper) SearchAv(w http.ResponseWriter, r *http.Request) {
 
@@ -1808,6 +2034,20 @@ func (siw *ServerInterfaceWrapper) SearchAv(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchAv(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAvUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListAvUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvUsedTags(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2076,6 +2316,34 @@ func (siw *ServerInterfaceWrapper) SearchDrama(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchDrama(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDramaUsedCountries operation middleware
+func (siw *ServerInterfaceWrapper) ListDramaUsedCountries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDramaUsedCountries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDramaUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListDramaUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDramaUsedTags(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2833,6 +3101,20 @@ func (siw *ServerInterfaceWrapper) SearchUraAnime(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListUraAnimeUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListUraAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUraAnimeUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUraAnimeById operation middleware
 func (siw *ServerInterfaceWrapper) GetUraAnimeById(w http.ResponseWriter, r *http.Request) {
 
@@ -3047,6 +3329,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/users", wrapper.ListUsers)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/role", wrapper.UpdateUserRole)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/status", wrapper.UpdateUserStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/albums", wrapper.ListAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/albums/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/albums/search", wrapper.SearchAlbums)
@@ -3054,6 +3339,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime", wrapper.ListAnime)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/ranking", wrapper.RankAnime)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/search", wrapper.SearchAnime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/used-tags", wrapper.ListAnimeUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}", wrapper.GetAnimeById)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}/episodes", wrapper.ListAnimeEpisodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}/episodes/{num}", wrapper.GetAnimeEpisode)
@@ -3063,12 +3349,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/refresh", wrapper.RefreshToken)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register", wrapper.Register)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av", wrapper.ListAv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/actresses", wrapper.ListAvActresses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/search", wrapper.SearchAv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/used-tags", wrapper.ListAvUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/{id}", wrapper.GetAvById)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/av/{id}/view", wrapper.IncrementAvView)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama", wrapper.ListDrama)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/ranking", wrapper.RankDrama)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/search", wrapper.SearchDrama)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/used-countries", wrapper.ListDramaUsedCountries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/used-tags", wrapper.ListDramaUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/{id}", wrapper.GetDramaById)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/{id}/episodes", wrapper.ListDramaEpisodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/{id}/episodes/{num}", wrapper.GetDramaEpisode)
@@ -3090,6 +3380,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/{id}", wrapper.GetTrackById)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime", wrapper.ListUraAnime)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime/search", wrapper.SearchUraAnime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime/used-tags", wrapper.ListUraAnimeUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/uraanime/{id}", wrapper.GetUraAnimeById)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/{id}/view", wrapper.IncrementUraAnimeView)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/user", wrapper.UpdateCurrentUser)
@@ -3100,6 +3391,62 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 }
 
 type NotFoundJSONResponse Error
+
+type ListUsersRequestObject struct {
+	Params ListUsersParams
+}
+
+type ListUsersResponseObject interface {
+	VisitListUsersResponse(w http.ResponseWriter) error
+}
+
+type ListUsers200JSONResponse AdminUserPage
+
+func (response ListUsers200JSONResponse) VisitListUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserRoleRequestObject struct {
+	Id   PathID `json:"id"`
+	Body *UpdateUserRoleJSONRequestBody
+}
+
+type UpdateUserRoleResponseObject interface {
+	VisitUpdateUserRoleResponse(w http.ResponseWriter) error
+}
+
+type UpdateUserRole204Response struct {
+}
+
+func (response UpdateUserRole204Response) VisitUpdateUserRoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateUserStatusRequestObject struct {
+	Id   PathID `json:"id"`
+	Body *UpdateUserStatusJSONRequestBody
+}
+
+type UpdateUserStatusResponseObject interface {
+	VisitUpdateUserStatusResponse(w http.ResponseWriter) error
+}
+
+type UpdateUserStatus204Response struct {
+}
+
+func (response UpdateUserStatus204Response) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
 
 type ListAlbumsRequestObject struct {
 	Params ListAlbumsParams
@@ -3258,6 +3605,27 @@ type SearchAnimeResponseObject interface {
 type SearchAnime200JSONResponse AnimePage
 
 func (response SearchAnime200JSONResponse) VisitSearchAnimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnimeUsedTagsRequestObject struct {
+}
+
+type ListAnimeUsedTagsResponseObject interface {
+	VisitListAnimeUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListAnimeUsedTags200JSONResponse []Tag
+
+func (response ListAnimeUsedTags200JSONResponse) VisitListAnimeUsedTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3498,6 +3866,27 @@ func (response ListAv200JSONResponse) VisitListAvResponse(w http.ResponseWriter)
 	return err
 }
 
+type ListAvActressesRequestObject struct {
+}
+
+type ListAvActressesResponseObject interface {
+	VisitListAvActressesResponse(w http.ResponseWriter) error
+}
+
+type ListAvActresses200JSONResponse []string
+
+func (response ListAvActresses200JSONResponse) VisitListAvActressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchAvRequestObject struct {
 	Params SearchAvParams
 }
@@ -3509,6 +3898,27 @@ type SearchAvResponseObject interface {
 type SearchAv200JSONResponse AvPage
 
 func (response SearchAv200JSONResponse) VisitSearchAvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAvUsedTagsRequestObject struct {
+}
+
+type ListAvUsedTagsResponseObject interface {
+	VisitListAvUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListAvUsedTags200JSONResponse []Tag
+
+func (response ListAvUsedTags200JSONResponse) VisitListAvUsedTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3627,6 +4037,48 @@ type SearchDramaResponseObject interface {
 type SearchDrama200JSONResponse DramaPage
 
 func (response SearchDrama200JSONResponse) VisitSearchDramaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDramaUsedCountriesRequestObject struct {
+}
+
+type ListDramaUsedCountriesResponseObject interface {
+	VisitListDramaUsedCountriesResponse(w http.ResponseWriter) error
+}
+
+type ListDramaUsedCountries200JSONResponse []string
+
+func (response ListDramaUsedCountries200JSONResponse) VisitListDramaUsedCountriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDramaUsedTagsRequestObject struct {
+}
+
+type ListDramaUsedTagsResponseObject interface {
+	VisitListDramaUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListDramaUsedTags200JSONResponse []Tag
+
+func (response ListDramaUsedTags200JSONResponse) VisitListDramaUsedTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4131,6 +4583,27 @@ func (response SearchUraAnime200JSONResponse) VisitSearchUraAnimeResponse(w http
 	return err
 }
 
+type ListUraAnimeUsedTagsRequestObject struct {
+}
+
+type ListUraAnimeUsedTagsResponseObject interface {
+	VisitListUraAnimeUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListUraAnimeUsedTags200JSONResponse []Tag
+
+func (response ListUraAnimeUsedTags200JSONResponse) VisitListUraAnimeUsedTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUraAnimeByIdRequestObject struct {
 	Id PathID `json:"id"`
 }
@@ -4244,6 +4717,15 @@ func (response UpdatePassword204Response) VisitUpdatePasswordResponse(w http.Res
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 列出所有用户 (分页, 无密码) — admin only
+	// (GET /api/admin/users)
+	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
+	// 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
+	// (PUT /api/admin/users/{id}/role)
+	UpdateUserRole(ctx context.Context, request UpdateUserRoleRequestObject) (UpdateUserRoleResponseObject, error)
+	// 封禁 / 开启用户 (active/inactive/banned) — admin only
+	// (PUT /api/admin/users/{id}/status)
+	UpdateUserStatus(ctx context.Context, request UpdateUserStatusRequestObject) (UpdateUserStatusResponseObject, error)
 	// 专辑列表 (按 category 或 order)
 	// (GET /api/albums)
 	ListAlbums(ctx context.Context, request ListAlbumsRequestObject) (ListAlbumsResponseObject, error)
@@ -4265,6 +4747,9 @@ type StrictServerInterface interface {
 	// 关键词搜索动漫
 	// (GET /api/anime/search)
 	SearchAnime(ctx context.Context, request SearchAnimeRequestObject) (SearchAnimeResponseObject, error)
+	// anime 在用标签 (去重)
+	// (GET /api/anime/used-tags)
+	ListAnimeUsedTags(ctx context.Context, request ListAnimeUsedTagsRequestObject) (ListAnimeUsedTagsResponseObject, error)
 	// 取动漫详情 (含 episodes + tagIds)
 	// (GET /api/anime/{id})
 	GetAnimeById(ctx context.Context, request GetAnimeByIdRequestObject) (GetAnimeByIdResponseObject, error)
@@ -4292,9 +4777,15 @@ type StrictServerInterface interface {
 	// AV 列表 (按 query 过滤)
 	// (GET /api/av)
 	ListAv(ctx context.Context, request ListAvRequestObject) (ListAvResponseObject, error)
+	// av 演员列表 (去重)
+	// (GET /api/av/actresses)
+	ListAvActresses(ctx context.Context, request ListAvActressesRequestObject) (ListAvActressesResponseObject, error)
 	// 关键词搜索 AV
 	// (GET /api/av/search)
 	SearchAv(ctx context.Context, request SearchAvRequestObject) (SearchAvResponseObject, error)
+	// av 在用题材标签 (去重)
+	// (GET /api/av/used-tags)
+	ListAvUsedTags(ctx context.Context, request ListAvUsedTagsRequestObject) (ListAvUsedTagsResponseObject, error)
 	// AV 详情 (含播放 url + tagIds)
 	// (GET /api/av/{id})
 	GetAvById(ctx context.Context, request GetAvByIdRequestObject) (GetAvByIdResponseObject, error)
@@ -4310,6 +4801,12 @@ type StrictServerInterface interface {
 	// 关键词搜索影视剧
 	// (GET /api/drama/search)
 	SearchDrama(ctx context.Context, request SearchDramaRequestObject) (SearchDramaResponseObject, error)
+	// drama 在用地区 (去重 country code)
+	// (GET /api/drama/used-countries)
+	ListDramaUsedCountries(ctx context.Context, request ListDramaUsedCountriesRequestObject) (ListDramaUsedCountriesResponseObject, error)
+	// drama 在用题材标签 (去重)
+	// (GET /api/drama/used-tags)
+	ListDramaUsedTags(ctx context.Context, request ListDramaUsedTagsRequestObject) (ListDramaUsedTagsResponseObject, error)
 	// 取影视剧详情 (含 episodes + tagIds)
 	// (GET /api/drama/{id})
 	GetDramaById(ctx context.Context, request GetDramaByIdRequestObject) (GetDramaByIdResponseObject, error)
@@ -4373,6 +4870,9 @@ type StrictServerInterface interface {
 	// 关键词搜索里番
 	// (GET /api/uraanime/search)
 	SearchUraAnime(ctx context.Context, request SearchUraAnimeRequestObject) (SearchUraAnimeResponseObject, error)
+	// lifan 在用题材标签 (去重)
+	// (GET /api/uraanime/used-tags)
+	ListUraAnimeUsedTags(ctx context.Context, request ListUraAnimeUsedTagsRequestObject) (ListUraAnimeUsedTagsResponseObject, error)
 	// 里番详情 (含播放 url + tagIds)
 	// (GET /api/uraanime/{id})
 	GetUraAnimeById(ctx context.Context, request GetUraAnimeByIdRequestObject) (GetUraAnimeByIdResponseObject, error)
@@ -4417,6 +4917,98 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListUsers operation middleware
+func (sh *strictHandler) ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams) {
+	var request ListUsersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListUsers(ctx, request.(ListUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUsersResponseObject); ok {
+		if err := validResponse.VisitListUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateUserRole operation middleware
+func (sh *strictHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request, id PathID) {
+	var request UpdateUserRoleRequestObject
+
+	request.Id = id
+
+	var body UpdateUserRoleJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateUserRole(ctx, request.(UpdateUserRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateUserRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateUserRoleResponseObject); ok {
+		if err := validResponse.VisitUpdateUserRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateUserStatus operation middleware
+func (sh *strictHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathID) {
+	var request UpdateUserStatusRequestObject
+
+	request.Id = id
+
+	var body UpdateUserStatusJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateUserStatus(ctx, request.(UpdateUserStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateUserStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateUserStatusResponseObject); ok {
+		if err := validResponse.VisitUpdateUserStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListAlbums operation middleware
@@ -4594,6 +5186,30 @@ func (sh *strictHandler) SearchAnime(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchAnimeResponseObject); ok {
 		if err := validResponse.VisitSearchAnimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAnimeUsedTags operation middleware
+func (sh *strictHandler) ListAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListAnimeUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAnimeUsedTags(ctx, request.(ListAnimeUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAnimeUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAnimeUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListAnimeUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4856,6 +5472,30 @@ func (sh *strictHandler) ListAv(w http.ResponseWriter, r *http.Request, params L
 	}
 }
 
+// ListAvActresses operation middleware
+func (sh *strictHandler) ListAvActresses(w http.ResponseWriter, r *http.Request) {
+	var request ListAvActressesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAvActresses(ctx, request.(ListAvActressesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAvActresses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAvActressesResponseObject); ok {
+		if err := validResponse.VisitListAvActressesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SearchAv operation middleware
 func (sh *strictHandler) SearchAv(w http.ResponseWriter, r *http.Request, params SearchAvParams) {
 	var request SearchAvRequestObject
@@ -4875,6 +5515,30 @@ func (sh *strictHandler) SearchAv(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchAvResponseObject); ok {
 		if err := validResponse.VisitSearchAvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAvUsedTags operation middleware
+func (sh *strictHandler) ListAvUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListAvUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAvUsedTags(ctx, request.(ListAvUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAvUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAvUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListAvUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5005,6 +5669,54 @@ func (sh *strictHandler) SearchDrama(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchDramaResponseObject); ok {
 		if err := validResponse.VisitSearchDramaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDramaUsedCountries operation middleware
+func (sh *strictHandler) ListDramaUsedCountries(w http.ResponseWriter, r *http.Request) {
+	var request ListDramaUsedCountriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDramaUsedCountries(ctx, request.(ListDramaUsedCountriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDramaUsedCountries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDramaUsedCountriesResponseObject); ok {
+		if err := validResponse.VisitListDramaUsedCountriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDramaUsedTags operation middleware
+func (sh *strictHandler) ListDramaUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListDramaUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDramaUsedTags(ctx, request.(ListDramaUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDramaUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDramaUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListDramaUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5582,6 +6294,30 @@ func (sh *strictHandler) SearchUraAnime(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchUraAnimeResponseObject); ok {
 		if err := validResponse.VisitSearchUraAnimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUraAnimeUsedTags operation middleware
+func (sh *strictHandler) ListUraAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListUraAnimeUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListUraAnimeUsedTags(ctx, request.(ListUraAnimeUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUraAnimeUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUraAnimeUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListUraAnimeUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

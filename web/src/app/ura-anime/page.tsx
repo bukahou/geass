@@ -11,10 +11,9 @@ import {
   searchUraAnime,
   getUraAnimeById,
   incrementUraAnimeView,
-  getUraAnimeReleaseYears,
   type UraAnime,
 } from "@/api/ura-anime";
-import { getUraAnimeTags } from "@/api/tag";
+import { getUraAnimeUsedTags } from "@/api/tag";
 import { uraAnimeDetailToMediaItem, type MediaItemBase } from "@/utils/mediaAdapter";
 import { buildCoverUrl } from "@/utils/media-url";
 import { usePlayerStore } from "@/store/playerStore";
@@ -28,6 +27,12 @@ const sortOptions: { key: SortType; icon: typeof Clock }[] = [
   { key: "view", icon: TrendingUp },
   { key: "favorite", icon: Heart },
 ];
+
+// 年份选项: 硬编码近 13 年 (覆盖在用最早 2014, 跟随当前年滚动)。筛选走 listUraAnime({year})。
+function generateYearOptions(): string[] {
+  const cur = new Date().getFullYear();
+  return Array.from({ length: 13 }, (_, i) => String(cur - i));
+}
 
 // 将 UraAnime 转换为 BaseMediaInfo 用于 MediaCard
 function uraAnimeToBaseMedia(ura: UraAnime): BaseMediaInfo {
@@ -67,8 +72,8 @@ export default function UraAnimePage() {
   const [selectedTagId, setSelectedTagId] = useState<number | null>(null);
   const [tagMode, setTagMode] = useState(false);
 
-  // 发售年份状态
-  const [yearList, setYearList] = useState<string[]>([]);
+  // 发售年份状态 (硬编码近 13 年, 不查后端)
+  const [yearList] = useState<string[]>(() => generateYearOptions());
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
   const [yearMode, setYearMode] = useState(false);
 
@@ -86,17 +91,10 @@ export default function UraAnimePage() {
   useEffect(() => {
     if (authLoading || !isAuthenticated || !hasAccess) return;
 
-    getUraAnimeTags()
+    getUraAnimeUsedTags()
       .then((res: any) => {
         const tagsData = res?.data || res || [];
         setTags(Array.isArray(tagsData) ? tagsData : []);
-      })
-      .catch(console.error);
-
-    getUraAnimeReleaseYears()
-      .then((res: any) => {
-        const yearsData = res?.data || res || [];
-        setYearList(Array.isArray(yearsData) ? yearsData : []);
       })
       .catch(console.error);
   }, [authLoading, isAuthenticated, hasAccess]);

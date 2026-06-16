@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bukahou/geass-go/internal/user/mailer"
-	"github.com/bukahou/geass-go/internal/user/model"
-	"github.com/bukahou/geass-go/internal/user/password"
-	"github.com/bukahou/geass-go/internal/user/repository"
-	"github.com/bukahou/geass-go/internal/user/verification"
+	"github.com/bukahou/geass-v3/internal/user/mailer"
+	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass-v3/internal/user/password"
+	"github.com/bukahou/geass-v3/internal/user/repository"
+	"github.com/bukahou/geass-v3/internal/user/verification"
 )
 
 // 业务错误。
@@ -19,6 +19,8 @@ var (
 	ErrUserNotFound = errors.New("用户不存在")
 	// ErrInvalidStatus admin 改 status 时值不在白名单。
 	ErrInvalidStatus = errors.New("status 必须是 active / inactive / banned")
+	// ErrInvalidRole admin 改 role 时档位非法。
+	ErrInvalidRole = errors.New("role 必须是 1 (普通) / 2 (VIP) / 3 (管理员)")
 	// ErrNotAdmin 非 admin 调 admin only RPC。
 	ErrNotAdmin = errors.New("权限不足 (需要 admin)")
 	// ErrEmailNotSet user 没设 email, 无法发邮件。
@@ -181,6 +183,10 @@ func (s *userService) UpdatePassword(ctx context.Context, userID int64, oldPwd, 
 func (s *userService) UpdateRole(ctx context.Context, callerUserID, targetUserID int64, role int32) error {
 	if err := s.requireAdmin(ctx, callerUserID); err != nil {
 		return err
+	}
+
+	if !model.IsValidRole(role) {
+		return ErrInvalidRole
 	}
 
 	target, err := s.userRepo.GetByID(ctx, targetUserID)

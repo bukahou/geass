@@ -19,7 +19,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/bukahou/geass-go/gen/media/drama/v1"
+	v1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
 	http "net/http"
 	strings "strings"
 )
@@ -68,6 +68,12 @@ const (
 	// DramaServiceListByFilterProcedure is the fully-qualified name of the DramaService's ListByFilter
 	// RPC.
 	DramaServiceListByFilterProcedure = "/media.drama.v1.DramaService/ListByFilter"
+	// DramaServiceListUsedTagIDsProcedure is the fully-qualified name of the DramaService's
+	// ListUsedTagIDs RPC.
+	DramaServiceListUsedTagIDsProcedure = "/media.drama.v1.DramaService/ListUsedTagIDs"
+	// DramaServiceListUsedCountriesProcedure is the fully-qualified name of the DramaService's
+	// ListUsedCountries RPC.
+	DramaServiceListUsedCountriesProcedure = "/media.drama.v1.DramaService/ListUsedCountries"
 	// DramaServiceListEpisodeURLsProcedure is the fully-qualified name of the DramaService's
 	// ListEpisodeURLs RPC.
 	DramaServiceListEpisodeURLsProcedure = "/media.drama.v1.DramaService/ListEpisodeURLs"
@@ -103,6 +109,9 @@ type DramaServiceClient interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	// 筛选器选项 (供前端侧栏: 在用题材 / 在用地区, 数据驱动去硬编码)
+	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
 	// 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
 	ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error)
 	GetEpisodeURL(context.Context, *connect.Request[v1.GetEpisodeURLRequest]) (*connect.Response[v1.GetEpisodeURLResponse], error)
@@ -185,6 +194,18 @@ func NewDramaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(dramaServiceMethods.ByName("ListByFilter")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
+			httpClient,
+			baseURL+DramaServiceListUsedTagIDsProcedure,
+			connect.WithSchema(dramaServiceMethods.ByName("ListUsedTagIDs")),
+			connect.WithClientOptions(opts...),
+		),
+		listUsedCountries: connect.NewClient[v1.ListUsedCountriesRequest, v1.ListUsedCountriesResponse](
+			httpClient,
+			baseURL+DramaServiceListUsedCountriesProcedure,
+			connect.WithSchema(dramaServiceMethods.ByName("ListUsedCountries")),
+			connect.WithClientOptions(opts...),
+		),
 		listEpisodeURLs: connect.NewClient[v1.ListEpisodeURLsRequest, v1.ListEpisodeURLsResponse](
 			httpClient,
 			baseURL+DramaServiceListEpisodeURLsProcedure,
@@ -236,6 +257,8 @@ type dramaServiceClient struct {
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
+	listUsedCountries      *connect.Client[v1.ListUsedCountriesRequest, v1.ListUsedCountriesResponse]
 	listEpisodeURLs        *connect.Client[v1.ListEpisodeURLsRequest, v1.ListEpisodeURLsResponse]
 	getEpisodeURL          *connect.Client[v1.GetEpisodeURLRequest, v1.GetEpisodeURLResponse]
 	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
@@ -294,6 +317,16 @@ func (c *dramaServiceClient) ListByFilter(ctx context.Context, req *connect.Requ
 	return c.listByFilter.CallUnary(ctx, req)
 }
 
+// ListUsedTagIDs calls media.drama.v1.DramaService.ListUsedTagIDs.
+func (c *dramaServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
+	return c.listUsedTagIDs.CallUnary(ctx, req)
+}
+
+// ListUsedCountries calls media.drama.v1.DramaService.ListUsedCountries.
+func (c *dramaServiceClient) ListUsedCountries(ctx context.Context, req *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error) {
+	return c.listUsedCountries.CallUnary(ctx, req)
+}
+
 // ListEpisodeURLs calls media.drama.v1.DramaService.ListEpisodeURLs.
 func (c *dramaServiceClient) ListEpisodeURLs(ctx context.Context, req *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error) {
 	return c.listEpisodeURLs.CallUnary(ctx, req)
@@ -340,6 +373,9 @@ type DramaServiceHandler interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	// 筛选器选项 (供前端侧栏: 在用题材 / 在用地区, 数据驱动去硬编码)
+	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
 	// 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
 	ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error)
 	GetEpisodeURL(context.Context, *connect.Request[v1.GetEpisodeURLRequest]) (*connect.Response[v1.GetEpisodeURLResponse], error)
@@ -418,6 +454,18 @@ func NewDramaServiceHandler(svc DramaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(dramaServiceMethods.ByName("ListByFilter")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dramaServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
+		DramaServiceListUsedTagIDsProcedure,
+		svc.ListUsedTagIDs,
+		connect.WithSchema(dramaServiceMethods.ByName("ListUsedTagIDs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	dramaServiceListUsedCountriesHandler := connect.NewUnaryHandler(
+		DramaServiceListUsedCountriesProcedure,
+		svc.ListUsedCountries,
+		connect.WithSchema(dramaServiceMethods.ByName("ListUsedCountries")),
+		connect.WithHandlerOptions(opts...),
+	)
 	dramaServiceListEpisodeURLsHandler := connect.NewUnaryHandler(
 		DramaServiceListEpisodeURLsProcedure,
 		svc.ListEpisodeURLs,
@@ -476,6 +524,10 @@ func NewDramaServiceHandler(svc DramaServiceHandler, opts ...connect.HandlerOpti
 			dramaServiceListByTagsHandler.ServeHTTP(w, r)
 		case DramaServiceListByFilterProcedure:
 			dramaServiceListByFilterHandler.ServeHTTP(w, r)
+		case DramaServiceListUsedTagIDsProcedure:
+			dramaServiceListUsedTagIDsHandler.ServeHTTP(w, r)
+		case DramaServiceListUsedCountriesProcedure:
+			dramaServiceListUsedCountriesHandler.ServeHTTP(w, r)
 		case DramaServiceListEpisodeURLsProcedure:
 			dramaServiceListEpisodeURLsHandler.ServeHTTP(w, r)
 		case DramaServiceGetEpisodeURLProcedure:
@@ -535,6 +587,14 @@ func (UnimplementedDramaServiceHandler) ListByTags(context.Context, *connect.Req
 
 func (UnimplementedDramaServiceHandler) ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListByFilter is not implemented"))
+}
+
+func (UnimplementedDramaServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListUsedTagIDs is not implemented"))
+}
+
+func (UnimplementedDramaServiceHandler) ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListUsedCountries is not implemented"))
 }
 
 func (UnimplementedDramaServiceHandler) ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error) {

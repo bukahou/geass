@@ -13,9 +13,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	dramav1 "github.com/bukahou/geass-go/gen/media/drama/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
+	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 // Service 编排 drama BFF 对下游 media 的调用。
@@ -39,6 +40,33 @@ func (s *Service) GetDetail(ctx context.Context, id int64) (*dramav1.DramaDetail
 		return nil, err
 	}
 	return resp.Msg.Detail, nil
+}
+
+// ListUsedTags 取 drama 在用题材标签 (去重, 带名字)。
+// 编排两次下游 (串行): drama.ListUsedTagIDs → tag.ListByIDs 换名字。
+func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
+	idsResp, err := s.media.Drama.ListUsedTagIDs(ctx, client.NewMediaRequest(ctx, &dramav1.ListUsedTagIDsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	ids := idsResp.Msg.TagIds
+	if len(ids) == 0 {
+		return []*tagv1.Tag{}, nil
+	}
+	tagsResp, err := s.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
+	if err != nil {
+		return nil, err
+	}
+	return tagsResp.Msg.Items, nil
+}
+
+// ListUsedCountries 取 drama 在用地区 (去重 country code)。单次下游, 直接返回。
+func (s *Service) ListUsedCountries(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Drama.ListUsedCountries(ctx, client.NewMediaRequest(ctx, &dramav1.ListUsedCountriesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Countries, nil
 }
 
 // ListEpisodes 取某剧所有集 (含可播放 URL)。

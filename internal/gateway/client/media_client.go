@@ -16,12 +16,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass-go/gen/media/album/v1/albumv1connect"
-	"github.com/bukahou/geass-go/gen/media/anime/v1/animev1connect"
-	"github.com/bukahou/geass-go/gen/media/av/v1/avv1connect"
-	"github.com/bukahou/geass-go/gen/media/drama/v1/dramav1connect"
-	"github.com/bukahou/geass-go/gen/media/tag/v1/tagv1connect"
-	"github.com/bukahou/geass-go/gen/media/uraanime/v1/uraanimev1connect"
+	"github.com/bukahou/geass-v3/gen/media/album/v1/albumv1connect"
+	"github.com/bukahou/geass-v3/gen/media/anime/v1/animev1connect"
+	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
+	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
+	"github.com/bukahou/geass-v3/gen/media/tag/v1/tagv1connect"
+	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
 )
 
 // MediaClients 聚合 media 服务下所有资源的 Connect client。

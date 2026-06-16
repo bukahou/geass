@@ -3,7 +3,7 @@ package anime
 import (
 	"context"
 
-	"github.com/bukahou/geass-go/internal/media/shared"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 )
 
 // AnimeDetail 是 anime 的"详情视图", 含主体 + 子表 episodes + 关联 tag IDs。
@@ -70,6 +70,9 @@ type Service interface {
 	GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum int32) (*EpisodeView, error)
 
 	GetTagIDs(ctx context.Context, animeID int64) ([]int64, error)
+
+	// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 用于"在用标签"筛选器。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -317,6 +320,11 @@ func (s *service) GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum
 
 func (s *service) GetTagIDs(ctx context.Context, animeID int64) ([]int64, error) {
 	return s.repo.ListTagIDsByAnimeID(ctx, animeID)
+}
+
+// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重)。无业务处理, 透传 repo。
+func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	return s.repo.ListUsedTagIDs(ctx)
 }
 
 // ============ 统计变更 (直接透传 repo) ============

@@ -23,6 +23,9 @@ type Repository interface {
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
 	ListTagIDsByUraAnimeID(ctx context.Context, uraAnimeID int64) ([]int64, error)
 
+	// ListUsedTagIDs 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。题材筛选器用。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
 	DecrementFavoriteCount(ctx context.Context, id int64) error
@@ -171,6 +174,20 @@ func (r *repository) ListTagIDsByUraAnimeID(ctx context.Context, uraAnimeID int6
 		Table("ura_anime_tags").
 		Where("ura_anime_id = ?", uraAnimeID)
 	err := query.Pluck("tag_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// ListUsedTagIDs 返回所有【至少被一部 uraanime 关联】的 tag_id (去重)。
+// 只扫 ura_anime_tags 关联表 (覆盖索引), 不碰主表 / tags 字典表 (守模块边界)。
+func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).
+		Table("ura_anime_tags").
+		Distinct("tag_id").
+		Pluck("tag_id", &ids).Error
 	if err != nil {
 		return nil, err
 	}

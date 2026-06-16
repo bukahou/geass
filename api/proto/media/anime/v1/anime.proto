@@ -176,6 +176,12 @@ message GetEpisodeByNumResponse { EpisodeView episode = 1; }
 message GetTagIDsRequest { int64 anime_id = 1; }
 message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 
+// ListUsedTagIDs: 取所有被【至少一部 anime 关联】过的 tag_id (去重)。
+// 用途: "在用标签" — 区别于 tag 服务按 tag_type 取的全量字典 (全量含未被任何 anime 使用的预留标签)。
+// 无入参 (anime_tags 全表聚合); 出参仅 tag_id, 名字由网关经 tag 服务 ListByIDs 解析 (守模块边界)。
+message ListUsedTagIDsRequest {}
+message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
 // 自增/自减统计字段的 RPC: request 仅 id, response 为空 (无业务返回)。
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -208,6 +214,7 @@ service AnimeService {
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
+  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重 tag_id)
 
   // 子表查询
   rpc ListEpisodes(ListEpisodesRequest) returns (ListEpisodesResponse);

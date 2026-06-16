@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	albumv1 "github.com/bukahou/geass-go/gen/media/album/v1"
+	albumv1 "github.com/bukahou/geass-v3/gen/media/album/v1"
 )
 
 // ============ Album → Proto ============

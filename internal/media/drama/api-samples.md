@@ -1,7 +1,7 @@
 # drama — RPC 响应实测数据
 
 > Service: `media.drama.v1.DramaService`
-> RPC 数: 16
+> RPC 数: 18
 > 数据源: 本地 MySQL `geass_v2`
 
 ---
@@ -739,6 +739,53 @@
 **Response**:
 ```json
 {}
+```
+
+---
+
+## 17. `ListUsedTagIDs` ✅
+
+**说明**: 取所有被【至少一部 drama 关联】过的 tag_id (去重)。题材筛选器用, 区别于按 tag_type 取的全量字典 (含未被任何 drama 使用的预留标签)。无入参 — `drama_tags` 全表聚合。
+
+**Request**:
+```json
+{}
+```
+
+**Response**:
+```json
+{
+  "tagIds": [
+    "33",
+    "34",
+    "35",
+    "43",
+    "97",
+    "98",
+    "48",
+    "99"
+  ]
+}
+```
+
+---
+
+## 18. `ListUsedCountries` ✅
+
+**说明**: 取所有【至少有一部 drama】的 country code (去重)。地区筛选器用, 替代前端硬编码国家列表。无入参 — `drama` 主表 country 列 (idx_country 松散索引扫描)。
+
+**Request**:
+```json
+{}
+```
+
+**Response**:
+```json
+{
+  "countries": [
+    "CN"
+  ]
+}
 ```
 
 ---

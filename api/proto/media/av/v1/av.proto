@@ -123,6 +123,16 @@ message GetURLResponse { string url = 1; }
 message GetTagIDsRequest { int64 av_id = 1; }
 message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 
+// ListUsedTagIDs: 取所有被【至少一部 av 关联】过的 tag_id (去重)。
+// 用途: av 题材筛选器 — 区别于按 tag_type 取的全量字典 (含死标签)。
+message ListUsedTagIDsRequest {}
+message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// ListActresses: 取所有 av 的演员名 (去重)。av 独有。
+// 用途: 演员筛选器下拉 — 从 av 主表 actress 列聚合 (走索引)。
+message ListActressesRequest {}
+message ListActressesResponse { repeated string actresses = 1; }
+
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
 
@@ -134,7 +144,7 @@ message DecrementFavoriteCountResponse {}
 
 // ============ Service ============
 
-// AVService 15 个 RPC (跟 Go internal/media/av.Service 1:1 映射)。
+// AVService 17 个 RPC (跟 Go internal/media/av.Service 1:1 映射)。
 service AVService {
   // 单条
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
@@ -153,6 +163,10 @@ service AVService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+
+  // 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
+  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
+  rpc ListActresses(ListActressesRequest) returns (ListActressesResponse);  // av 独有
 
   // 单集 URL (单集型, 无 episode_num)
   rpc GetURL(GetURLRequest) returns (GetURLResponse);

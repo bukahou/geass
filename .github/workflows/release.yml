@@ -156,14 +156,14 @@ jobs:
 
       - name: Update Config repo (kustomize edit + source.json)
         env:
-          GH_TOKEN:        ${{ secrets.CONFIG_REPO_TOKEN }}
-          SHA7:            ${{ steps.sha.outputs.sha7 }}
-          SVC:             ${{ matrix.service }}
-          VERSION:         ${{ env.VERSION }}
+          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          SHA7: ${{ steps.sha.outputs.sha7 }}
+          SVC: ${{ matrix.service }}
+          VERSION: ${{ env.VERSION }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
         run: |
-          # Clone Config 仓库 (注意大写 Config)
-          git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/Config.git /tmp/config
+          # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect, 见 CLAUDE.md)
+          git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd /tmp/config/clusters/requiem/apps/geass-v3
 
           # 1) 改本 service 的 image tag (matrix 6 并行, 各自只改自己一条)

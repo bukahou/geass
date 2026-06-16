@@ -5,7 +5,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-go/internal/user/model"
+	"github.com/bukahou/geass-v3/internal/user/model"
 )
 
 // LoginRepository 封装 user_logins 表 (登录日志)。

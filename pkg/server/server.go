@@ -4,9 +4,9 @@
 //
 //	调用方:
 //	  import (
-//	      "github.com/bukahou/geass-go/pkg/server"
-//	      _ "github.com/bukahou/geass-go/pkg/server/nethttp"   // 必需: 注册默认实现
-//	      _ "github.com/bukahou/geass-go/pkg/server/echo"      // 可选: 想用 echo 加这行
+//	      "github.com/bukahou/geass-v3/pkg/server"
+//	      _ "github.com/bukahou/geass-v3/pkg/server/nethttp"   // 必需: 注册默认实现
+//	      _ "github.com/bukahou/geass-v3/pkg/server/echo"      // 可选: 想用 echo 加这行
 //	  )
 //
 //	  // 用默认实现 (nethttp):
@@ -33,7 +33,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/bukahou/geass-go/pkg/server/types"
+	"github.com/bukahou/geass-v3/pkg/server/types"
 )
 
 // Server 是 types.Server 的别名 (调用方用 server.Server 即可)。

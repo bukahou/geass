@@ -219,6 +219,26 @@ paths:
         '204':
           description: 已记录 (无响应体)
 
+  /api/anime/used-tags:
+    get:
+      operationId: listAnimeUsedTags
+      tags: [anime]
+      summary: anime 在用标签 (去重)
+      description: |
+        仅返回【被至少一部 anime 关联过】的标签, 区别于 /api/tags?type=anime
+        (全量字典, 含未被任何 anime 使用的预留标签)。
+        网关编排: anime.ListUsedTagIDs 取在用 tag_id → tag.ListByIDs 换名字。
+        响应结构同 /api/tags (Tag 数组), 前端切换数据源即可 (渲染零改)。
+      responses:
+        '200':
+          description: 在用标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
   # ==========================================================================
   # drama 资源: 内部 16 个 RPC → 对外收敛成 7 个 REST 端点
   # 跟 anime 平行, 差异: country 替代 studio+season, 无 rating, episode 只有 num+url
@@ -375,6 +395,44 @@ paths:
       responses:
         '204':
           description: 已记录 (无响应体)
+
+  /api/drama/used-tags:
+    get:
+      operationId: listDramaUsedTags
+      tags: [drama]
+      summary: drama 在用题材标签 (去重)
+      description: |
+        仅返回【被至少一部 drama 关联过】的题材标签, 区别于 /api/tags?type=drama
+        (全量字典, 含未被任何 drama 使用的预留标签)。
+        网关编排: drama.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
+  /api/drama/used-countries:
+    get:
+      operationId: listDramaUsedCountries
+      tags: [drama]
+      summary: drama 在用地区 (去重 country code)
+      description: |
+        仅返回【至少有一部 drama】的国家代码 (CN/JP/KR/US...), 替代前端硬编码国家列表。
+        显示名 (中国/日本...) 由前端 i18n 映射。
+      responses:
+        '200':
+          description: 在用国家代码列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  description: 国家代码 (如 CN/JP/KR/US)
 
   # ==========================================================================
   # tag 资源: 标签字典。tag_type 即资源分组 (anime/drama/av/lifan)
@@ -634,6 +692,44 @@ paths:
         '204':
           description: 已记录 (无响应体)
 
+  /api/av/used-tags:
+    get:
+      operationId: listAvUsedTags
+      tags: [av]
+      summary: av 在用题材标签 (去重)
+      description: |
+        仅返回【被至少一部 av 关联过】的题材标签, 区别于 /api/tags?type=av
+        (全量字典, 含未被任何 av 使用的预留标签)。
+        网关编排: av.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
+  /api/av/actresses:
+    get:
+      operationId: listAvActresses
+      tags: [av]
+      summary: av 演员列表 (去重)
+      description: |
+        从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
+        av 独有 (其他资源无演员维度)。
+      responses:
+        '200':
+          description: 演员名列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  description: 演员名
+
   # ==========================================================================
   # uraanime 资源: 里番 (title_jp, 单视频 UraAnimeDetail 含单 url)。
   # ==========================================================================
@@ -712,6 +808,24 @@ paths:
       responses:
         '204':
           description: 已记录 (无响应体)
+
+  /api/uraanime/used-tags:
+    get:
+      operationId: listUraAnimeUsedTags
+      tags: [uraanime]
+      summary: lifan 在用题材标签 (去重)
+      description: |
+        仅返回【被至少一部 uraanime 关联过】的题材标签, 区别于 /api/tags?type=lifan
+        (全量字典, 含未使用的预留标签)。网关编排: uraanime.ListUsedTagIDs → tag.ListByIDs。
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
 
   # ==========================================================================
   # auth 资源: 登录/注册/刷新/登出 (公开)。底层 user 服务的 AuthService。
@@ -842,6 +956,65 @@ paths:
       responses:
         '204':
           description: 已修改 (无响应体)
+
+  # ==========================================================================
+  # admin 人员管理: 仅 admin (role>=3) 可访问。网关门禁 RESTAdminPrefixes,
+  # 下游 user.UserService 再做 requireAdmin 兜底 (防御纵深)。
+  # ==========================================================================
+
+  /api/admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      summary: 列出所有用户 (分页, 无密码) — admin only
+      parameters:
+        - name: status
+          in: query
+          description: 留空=全部; active/inactive/banned
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 用户分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPage'
+
+  /api/admin/users/{id}/role:
+    put:
+      operationId: updateUserRole
+      tags: [admin]
+      summary: 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleInput'
+      responses:
+        '204':
+          description: 已调整 (无响应体)
+
+  /api/admin/users/{id}/status:
+    put:
+      operationId: updateUserStatus
+      tags: [admin]
+      summary: 封禁 / 开启用户 (active/inactive/banned) — admin only
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStatusInput'
+      responses:
+        '204':
+          description: 已更新 (无响应体)
 
   # ==========================================================================
   # favorite 资源: 收藏 (需登录, user×media)。列表项含 mediaInfo (服务端拼装)。
@@ -1299,8 +1472,40 @@ components:
         avatarUrl:     { type: string }
         status:        { type: string, description: active/inactive/banned }
         emailVerified: { type: boolean }
-        role:          { type: integer, format: int32, description: 1=普通 >=9=admin }
+        role:          { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
         createdAt:     { type: string, format: date-time, nullable: true }
+
+    AdminUser:
+      type: object
+      description: 用户完整信息 (admin 后台视图, 不含 password)
+      required: [id, username, role, status]
+      properties:
+        id:            { type: integer, format: int64 }
+        username:      { type: string }
+        name:          { type: string }
+        email:         { type: string }
+        avatarUrl:     { type: string }
+        avatar:        { type: string }
+        status:        { type: string, description: active/inactive/banned }
+        lastLoginAt:   { type: string, format: date-time, nullable: true }
+        loginCount:    { type: integer, format: int32 }
+        emailVerified: { type: boolean }
+        role:          { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    AdminUserPage:
+      type: object
+      description: 用户分页列表 (admin 后台)
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUser' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
 
     HistoryItem:
       type: object
@@ -1432,6 +1637,18 @@ components:
       properties:
         oldPassword: { type: string }
         newPassword: { type: string }
+
+    UpdateRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
+
+    UpdateStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, description: active/inactive/banned }
 
     LoginInput:
       type: object

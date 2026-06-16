@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bukahou/geass-go/internal/user/client"
-	"github.com/bukahou/geass-go/internal/user/model"
-	"github.com/bukahou/geass-go/internal/user/password"
-	"github.com/bukahou/geass-go/internal/user/repository"
-	"github.com/bukahou/geass-go/internal/user/verification"
+	"github.com/bukahou/geass-v3/internal/user/client"
+	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass-v3/internal/user/password"
+	"github.com/bukahou/geass-v3/internal/user/repository"
+	"github.com/bukahou/geass-v3/internal/user/verification"
 )
 
 // LoginInput Login 请求参数 (跟 proto 解耦, service 层用 Go 类型)。

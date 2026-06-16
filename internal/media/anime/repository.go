@@ -62,6 +62,10 @@ type Repository interface {
 	// ListTagIDsByAnimeID 取关联的 tag ID 列表 (不含 Tag struct 详情)。
 	ListTagIDsByAnimeID(ctx context.Context, animeID int64) ([]int64, error)
 
+	// ListUsedTagIDs 取所有被【至少一部 anime 关联】过的 tag_id (去重)。
+	// 只扫 anime_tags 关联表, 不碰 anime 主表 / tags 字典表 (守模块边界)。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
 	// IncrementViewCount 原子自增 view_count。播放事件触发 (每次点开 +1)。
 	IncrementViewCount(ctx context.Context, id int64) error
 
@@ -285,6 +289,21 @@ func (r *repository) ListTagIDsByAnimeID(ctx context.Context, animeID int64) ([]
 		Table("anime_tags").
 		Where("anime_id = ?", animeID)
 	err := query.Pluck("tag_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// ListUsedTagIDs 返回所有【至少被一部 anime 关联】的 tag_id (去重)。
+// 只扫 anime_tags 关联表 (tag_id 在联合主键内, 覆盖索引扫描), 不碰 anime 主表 /
+// tags 字典表 —— 守模块边界: tag 名字交由 tag 模块 ListByIDs 解析。
+func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).
+		Table("anime_tags").
+		Distinct("tag_id").
+		Pluck("tag_id", &ids).Error
 	if err != nil {
 		return nil, err
 	}

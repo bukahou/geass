@@ -900,7 +900,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\n" +
 	"RecordPlay\x12\x1d.history.v1.RecordPlayRequest\x1a\x1e.history.v1.RecordPlayResponse\x12W\n" +
 	"\x0eUpdateProgress\x12!.history.v1.UpdateProgressRequest\x1a\".history.v1.UpdateProgressResponseB\x9d\x01\n" +
-	"\x0ecom.history.v1B\fHistoryProtoP\x01Z4github.com/bukahou/geass-go/gen/history/v1;historyv1\xa2\x02\x03HXX\xaa\x02\n" +
+	"\x0ecom.history.v1B\fHistoryProtoP\x01Z4github.com/bukahou/geass-v3/gen/history/v1;historyv1\xa2\x02\x03HXX\xaa\x02\n" +
 	"History.V1\xca\x02\n" +
 	"History\\V1\xe2\x02\x16History\\V1\\GPBMetadata\xea\x02\vHistory::V1b\x06proto3"
 

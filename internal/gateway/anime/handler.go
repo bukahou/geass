@@ -17,8 +17,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 // Handler 实现 StrictServerInterface 的 anime 子集。
@@ -105,6 +105,16 @@ func (h *Handler) IncrementAnimeView(ctx context.Context, request api.IncrementA
 		return nil, err
 	}
 	return api.IncrementAnimeView204Response{}, nil
+}
+
+// ListAnimeUsedTags GET /api/anime/used-tags — anime 在用标签 (去重)。
+// 网关编排: service 调 anime.ListUsedTagIDs 取在用 id → tag.ListByIDs 换名字。
+func (h *Handler) ListAnimeUsedTags(ctx context.Context, request api.ListAnimeUsedTagsRequestObject) (api.ListAnimeUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
 }
 
 // notFound 构造 404 响应体 (code=not_found + 中文 message)。

@@ -12,8 +12,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	authv1 "github.com/bukahou/geass-go/gen/auth/v1"
-	"github.com/bukahou/geass-go/gen/auth/v1/authv1connect"
+	authv1 "github.com/bukahou/geass-v3/gen/auth/v1"
+	"github.com/bukahou/geass-v3/gen/auth/v1/authv1connect"
 )
 
 // SignResult auth.Sign 的封装返回 (隐藏 proto 类型, service 层友好)。

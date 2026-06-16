@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	dramav1 "github.com/bukahou/geass-go/gen/media/drama/v1"
-	"github.com/bukahou/geass-go/gen/media/drama/v1/dramav1connect"
+	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
+	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
 )
 
 // API 是 DramaService 的 gRPC handler 层 (实现 dramav1connect.DramaServiceHandler)。
@@ -149,6 +149,24 @@ func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[dramav1.GetTag
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&dramav1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[dramav1.ListUsedTagIDsRequest]) (*connect.Response[dramav1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListUsedCountries 取 drama 在用地区 (去重 country code), 给地区筛选器用 (无入参)。
+func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[dramav1.ListUsedCountriesRequest]) (*connect.Response[dramav1.ListUsedCountriesResponse], error) {
+	countries, err := a.svc.ListUsedCountries(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListUsedCountriesResponse{Countries: countries}), nil
 }
 
 // ============ 统计变更 ============

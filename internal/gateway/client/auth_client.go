@@ -12,8 +12,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	authv1 "github.com/bukahou/geass-go/gen/auth/v1"
-	"github.com/bukahou/geass-go/gen/auth/v1/authv1connect"
+	authv1 "github.com/bukahou/geass-v3/gen/auth/v1"
+	"github.com/bukahou/geass-v3/gen/auth/v1/authv1connect"
 )
 
 // 业务错误。

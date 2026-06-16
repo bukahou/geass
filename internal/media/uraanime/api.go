@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	uraanimev1 "github.com/bukahou/geass-go/gen/media/uraanime/v1"
-	"github.com/bukahou/geass-go/gen/media/uraanime/v1/uraanimev1connect"
+	uraanimev1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
+	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
 )
 
 // API 是 UraAnimeService 的 gRPC handler 层。
@@ -124,6 +124,15 @@ func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[uraanimev1.Get
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&uraanimev1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListUsedTagIDs 取 uraanime 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[uraanimev1.ListUsedTagIDsRequest]) (*connect.Response[uraanimev1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.ListUsedTagIDsResponse{TagIds: ids}), nil
 }
 
 // ============ 统计 ============

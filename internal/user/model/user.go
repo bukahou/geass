@@ -39,10 +39,23 @@ func IsValidStatus(s string) bool {
 	}
 }
 
+// User 角色档位 (1=普通 / 2=VIP成人解锁 / 3=管理员)。
+// 跟网关 RESTMinRole=2 (成人内容门禁) 对齐: role>=2 解锁 av/里番, role>=3 是 admin。
+const (
+	RoleNormal int32 = 1 // 普通用户
+	RoleVIP    int32 = 2 // VIP, 解锁成人内容 (av / 里番)
+	RoleAdmin  int32 = 3 // 管理员
+)
+
 // AdminRoleThreshold role >= 该值视为 admin。
-const AdminRoleThreshold int32 = 9
+const AdminRoleThreshold int32 = RoleAdmin
 
 // IsAdmin 判断 role 是否为 admin。
 func IsAdmin(role int32) bool {
 	return role >= AdminRoleThreshold
+}
+
+// IsValidRole 检查 role 是否在合法档位 1~3 内 (用于 UpdateRole admin 接口校验, 防脏数据)。
+func IsValidRole(role int32) bool {
+	return role >= RoleNormal && role <= RoleAdmin
 }

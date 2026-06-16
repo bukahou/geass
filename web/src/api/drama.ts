@@ -7,7 +7,8 @@
  *
  * 端点: listDrama / searchDrama / rankDrama(by: view/favorite/release, 无 rating) /
  *       getDramaById(一次带回 episodes+tagIds) / listDramaEpisodes / getDramaEpisode /
- *       incrementDramaView。过滤维度用 country (无 season/tag)。
+ *       incrementDramaView / listDramaUsedCountries。
+ *       过滤维度: country(地区) + year(年份) + tag(题材), 均经 listDrama query 分发。
  */
 export {
   listDrama,
@@ -17,6 +18,7 @@ export {
   listDramaEpisodes,
   getDramaEpisode,
   incrementDramaView,
+  listDramaUsedCountries,
 } from "@/api/generated/drama/drama";
 
 export { RankDramaBy } from "@/api/generated/model";

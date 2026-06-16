@@ -3,7 +3,7 @@ package av
 import (
 	"context"
 
-	"github.com/bukahou/geass-go/internal/media/shared"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 )
 
 // AVDetail 是详情视图: 主体 + 单集 URL + tag IDs。
@@ -39,6 +39,11 @@ type Service interface {
 
 	GetURL(ctx context.Context, id int64) (string, error)
 	GetTagIDs(ctx context.Context, avID int64) ([]int64, error)
+
+	// ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id)。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+	// ListActresses 取 av 演员列表 (去重)。
+	ListActresses(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -213,6 +218,16 @@ func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
 
 func (s *service) GetTagIDs(ctx context.Context, avID int64) ([]int64, error) {
 	return s.repo.ListTagIDsByAVID(ctx, avID)
+}
+
+// ListUsedTagIDs 取 av 在用题材标签 (去重)。透传 repo。
+func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	return s.repo.ListUsedTagIDs(ctx)
+}
+
+// ListActresses 取 av 演员列表 (去重)。透传 repo。
+func (s *service) ListActresses(ctx context.Context) ([]string, error) {
+	return s.repo.ListActresses(ctx)
 }
 
 // ============ 统计变更 (直接透传 repo) ============

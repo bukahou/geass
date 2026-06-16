@@ -1,4 +1,4 @@
-# geass-go API 文档
+# geass-v3 API 文档
 
 > 6 个微服务, 总 RPC 数 **117**, 全部走 Connect-RPC (HTTP POST + JSON)。
 

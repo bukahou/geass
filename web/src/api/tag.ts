@@ -11,6 +11,10 @@
  *
  * tag_type 即资源分组: anime / drama / av / lifan(里番=ura-anime)。
  */
+import { listAnimeUsedTags } from "@/api/generated/anime/anime";
+import { listDramaUsedTags } from "@/api/generated/drama/drama";
+import { listAvUsedTags } from "@/api/generated/av/av";
+import { listUraAnimeUsedTags } from "@/api/generated/uraanime/uraanime";
 import { listTags } from "@/api/generated/tag/tag";
 import type { Tag as BffTag } from "@/api/generated/model";
 import type { Tag, TagListResponse } from "@/types/media";
@@ -42,17 +46,48 @@ export async function getTagsByType(params: { tagType: string }): Promise<TagLis
   return fetchTags(params.tagType);
 }
 
-/** anime 用到的标签 */
+/** anime 用到的标签 (全量字典, 含未被任何 anime 使用的预留标签) */
 export async function getAnimeTags(): Promise<TagListResponse> {
   return fetchTags("anime");
 }
 
-/** AV 用到的标签 */
+/**
+ * anime 在用标签 (仅被至少一部 anime 关联过的, 无死标签)。
+ * 走网关 /api/anime/used-tags (编排 anime.ListUsedTagIDs + tag.ListByIDs),
+ * 复用 toLegacyTag → 跟 getAnimeTags 同结构, 页面渲染零改。
+ */
+export async function getAnimeUsedTags(): Promise<TagListResponse> {
+  const tags = await listAnimeUsedTags();
+  return (tags ?? []).map(toLegacyTag);
+}
+
+/**
+ * drama 在用题材标签 (仅被至少一部 drama 关联过的, 无死标签)。
+ * 走网关 /api/drama/used-tags, 复用 toLegacyTag → 跟全量标签同结构。
+ */
+export async function getDramaUsedTags(): Promise<TagListResponse> {
+  const tags = await listDramaUsedTags();
+  return (tags ?? []).map(toLegacyTag);
+}
+
+/** av 在用题材标签 (仅被至少一部 av 关联过的, 无死标签)。走网关 /api/av/used-tags。 */
+export async function getAvUsedTags(): Promise<TagListResponse> {
+  const tags = await listAvUsedTags();
+  return (tags ?? []).map(toLegacyTag);
+}
+
+/** AV 用到的标签 (全量字典, 含未使用的预留标签) */
 export async function getAvTags(): Promise<TagListResponse> {
   return fetchTags("av");
 }
 
-/** 里番 (ura-anime) 用到的标签 — DB tag_type = "lifan" */
+/** 里番 (ura-anime) 用到的标签 — DB tag_type = "lifan" (全量字典) */
 export async function getUraAnimeTags(): Promise<TagListResponse> {
   return fetchTags("lifan");
+}
+
+/** 里番在用题材标签 (无死标签)。走网关 /api/uraanime/used-tags。 */
+export async function getUraAnimeUsedTags(): Promise<TagListResponse> {
+  const tags = await listUraAnimeUsedTags();
+  return (tags ?? []).map(toLegacyTag);
 }

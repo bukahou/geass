@@ -19,9 +19,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	animev1 "github.com/bukahou/geass-go/gen/media/anime/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	animev1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
+	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 // Service 编排 anime BFF 对下游 media 的调用。
@@ -192,6 +193,26 @@ func (s *Service) List(ctx context.Context, params api.ListAnimeParams) (*animev
 		}
 		return resp.Msg.Page, nil
 	}
+}
+
+// ListUsedTags 取 anime 在用标签 (去重, 带名字)。
+// 编排两次下游 (串行, 第二次依赖第一次的 id):
+//   ① anime.ListUsedTagIDs → 在用 tag_id (去重)
+//   ② tag.ListByIDs(ids)   → 换成 {id, name, tagType}
+func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
+	idsResp, err := s.media.Anime.ListUsedTagIDs(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedTagIDsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	ids := idsResp.Msg.TagIds
+	if len(ids) == 0 {
+		return []*tagv1.Tag{}, nil
+	}
+	tagsResp, err := s.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
+	if err != nil {
+		return nil, err
+	}
+	return tagsResp.Msg.Items, nil
 }
 
 // ===== 内部工具 =====

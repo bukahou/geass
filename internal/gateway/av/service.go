@@ -10,9 +10,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	avv1 "github.com/bukahou/geass-go/gen/media/av/v1"
-	api "github.com/bukahou/geass-go/gen/openapi"
-	"github.com/bukahou/geass-go/internal/gateway/client"
+	avv1 "github.com/bukahou/geass-v3/gen/media/av/v1"
+	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
+	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {
@@ -25,6 +26,32 @@ func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
 		logger = slog.Default()
 	}
 	return &Service{media: media, logger: logger}
+}
+
+// ListUsedTags 取 av 在用题材标签 (去重, 带名字)。编排 av.ListUsedTagIDs → tag.ListByIDs。
+func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
+	idsResp, err := s.media.Av.ListUsedTagIDs(ctx, client.NewMediaRequest(ctx, &avv1.ListUsedTagIDsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	ids := idsResp.Msg.TagIds
+	if len(ids) == 0 {
+		return []*tagv1.Tag{}, nil
+	}
+	tagsResp, err := s.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
+	if err != nil {
+		return nil, err
+	}
+	return tagsResp.Msg.Items, nil
+}
+
+// ListActresses 取 av 演员列表 (去重)。单次下游, 直接返回。
+func (s *Service) ListActresses(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Av.ListActresses(ctx, client.NewMediaRequest(ctx, &avv1.ListActressesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Actresses, nil
 }
 
 func (s *Service) ListAv(ctx context.Context, params api.ListAvParams) (*avv1.Page, error) {

@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	animev1 "github.com/bukahou/geass-go/gen/media/anime/v1"
-	"github.com/bukahou/geass-go/gen/media/anime/v1/animev1connect"
+	animev1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
+	"github.com/bukahou/geass-v3/gen/media/anime/v1/animev1connect"
 )
 
 // API 是 AnimeService 的 gRPC handler 层 (实现 animev1connect.AnimeServiceHandler)。
@@ -126,6 +126,15 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[animev1.Lis
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&animev1.ListByFilterResponse{Page: pageToProto(page)}), nil
+}
+
+// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 给"在用标签"筛选器用 (无入参)。
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[animev1.ListUsedTagIDsRequest]) (*connect.Response[animev1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&animev1.ListUsedTagIDsResponse{TagIds: ids}), nil
 }
 
 // ============ 子表查询 ============
