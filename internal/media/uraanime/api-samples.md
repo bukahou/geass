@@ -1,7 +1,7 @@
 # uraanime — RPC 响应实测数据
 
 > Service: `media.uraanime.v1.UraAnimeService`
-> RPC 数: 14
+> RPC 数: 15
 > 数据源: 本地 MySQL `geass_v2`
 
 ---
@@ -542,6 +542,40 @@
 **Response**:
 ```json
 {}
+```
+
+---
+
+## 15. `ListUsedTagIDs` ✅
+
+**说明**: 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。题材筛选器用, 区别于按 tag_type 取的全量字典 (含死标签)。无入参 — `ura_anime_tags` 全表聚合。
+
+**Request**:
+```json
+{}
+```
+
+**Response**:
+```json
+{
+  "tagIds": [
+    "78",
+    "79",
+    "92",
+    "83",
+    "96",
+    "93",
+    "77",
+    "95",
+    "94",
+    "90",
+    "89",
+    "80",
+    "88",
+    "91",
+    "84"
+  ]
+}
 ```
 
 ---
