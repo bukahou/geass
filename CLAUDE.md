@@ -29,7 +29,7 @@ L1 主体实体  ───────  user / media    (独立业务主体)
                        │
 L2 关系数据  ───────  history / favorite  (user × media 的关系/行为)
                        │
-L3 出口  ─────────  gateway          (BFF，唯一公网入口，纯流量，无业务)
+L3 出口  ─────────  gateway          (BFF，唯一公网入口，流量编排，无领域业务)
 ```
 
 服务清单：
@@ -114,7 +114,7 @@ geass-v3/
 - ❌ `pkg/` 里写业务逻辑（只放横切关注点）
 - ❌ `pkg/common` / `pkg/util` / `pkg/helpers` 等万能桶包名
 - ❌ 跨服务通信走 Go import（即使能绕开 internal/）：必须经过 gRPC + proto 契约
-- ❌ **gateway 包含业务逻辑**（仅做路由 + JWT 验签 + 中间件 + 透传）
+- ❌ **gateway 含领域业务规则**（gateway 只做流量编排：路由 / JWT 验签 / 中间件 / 分发聚合 / DTO 映射；领域业务在底层模块）
 - ❌ 下游 service 自己验 JWT（trust gateway 注入的 metadata，但必须做 resource ownership）
 
 ## 设计原则（项目特化，叠加全局）
@@ -136,6 +136,12 @@ geass-v3/
     - `pkg/server/` 当前是**多入口** (`nethttp.New()` / `echo.New()` / ...) — 训练目的, 看各框架实现差异
     - 未来稳定后可升级为 **Facade 风格** (`server.Run(ctx, cfg, mux)` 默认 nethttp, 想换走 option pattern)
     - 用户说"接口"时优先理解为 **Facade**, Go interface 用"契约"明确
+11. **架构分层与职责（小前端大后端）⭐**：全栈三层各司其职，逻辑尽量下沉后端，前端只渲染。
+    - **前端 (`web/`)**: 只渲染 + 收集用户输入，**不含业务逻辑** —— 拿到什么显示什么，不在浏览器里算 / 拼 / 转。
+    - **网关 (`gateway`, BFF)**: **流量编排** —— 把"对外一个 REST 端点"翻译成"对内一个或多个下游 gRPC"，做分发 / 聚合 / 拼装 / DTO 映射。**不含领域业务规则**（什么是合法 anime、怎么算热度），那些在底层。
+    - **底层模块 (`auth`/`user`/`media`/...)**: 领域业务规则 + 数据访问。**只对网关负责**，不知道前端存在。
+    - 判定边界:"分发 / 聚合 / 协议转换" = 网关的活;"领域规则 / 数据一致性" = 底层的活;两者都**不是**前端的活。
+    - 例（标签筛选器需"名字显示 + id 筛选"）: 底层 anime 出 in-use `tag_id`、tag 出 `{id,name}` → **网关聚合成 `{id,name}` 喂前端** → 前端直接显示, 不自己解析 id→name。
 
 ## 设计决策清单
 
@@ -153,6 +159,8 @@ geass-v3/
 - **proto 位置**: `api/proto/<svc>/v1/`
 - **生成代码位置**: 顶层 `gen/<svc>/v1/`（所有服务共享 import）
 - **proto 工具链**: Buf (`buf generate` + lint)
+- **openapi 工具链**: `oapi-codegen v2`（配置 `api/openapi/oapi-codegen.yaml`）→ `gen/openapi/gateway.gen.go`（gateway 对前端契约的 Go 代码）
+- **⚠️ codegen 两步连跑（顺序固定）**: `buf.gen.yaml` 的 `clean: true` 清空整个 `gen/`，会**连坐删掉 oapi-codegen 产的 `gen/openapi/`**。所以改 proto 后两步都要跑：`buf generate && oapi-codegen -config api/openapi/oapi-codegen.yaml api/openapi/gateway.yaml`。只跑 `buf generate` 会让 gateway 编译炸（缺 `gen/openapi` import）
 - **Connect-RPC**: gateway 同时支持 HTTP/JSON + gRPC-Web + gRPC 三协议
 
 **数据**
@@ -314,7 +322,7 @@ deploy/docker/
 - ❌ 引入 kratos / kitex / go-zero / Spring Cloud 风格 SDK 全家桶
 - ❌ 复制粘贴超过 3 次相似代码不抽 `pkg/`
 - ❌ 在没有 proto 契约的情况下先写 handler 代码（违反 Spec-first）
-- ❌ gateway 中含业务逻辑（仅路由 + 验签 + 中间件 + 透传）
+- ❌ gateway 中含领域业务规则（gateway 仅流量编排：路由 / 验签 / 中间件 / 分发聚合 / DTO 映射）
 - ❌ 下游 service 自己验 JWT（trust gateway metadata）
 - ❌ 调用 GORM `AutoMigrate()`
 - ❌ 任何 `pkg/common` / `pkg/util` / `pkg/helpers` 万能桶包名
