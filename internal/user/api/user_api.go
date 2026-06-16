@@ -92,6 +92,9 @@ func (a *UserAPI) UpdateRole(ctx context.Context, req *connect.Request[userv1.Up
 	if errors.Is(err, service.ErrNotAdmin) {
 		return nil, permissionDenied(err)
 	}
+	if errors.Is(err, service.ErrInvalidRole) {
+		return nil, invalidArg(err)
+	}
 	if errors.Is(err, service.ErrUserNotFound) {
 		return nil, notFound(err)
 	}
