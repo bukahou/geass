@@ -15,7 +15,7 @@ import {
   RankAnimeBy,
   type Anime,
 } from "@/api/anime";
-import { getAnimeTags } from "@/api/tag";
+import { getAnimeUsedTags } from "@/api/tag";
 import { animeDetailToMediaItem, type MediaItemBase } from "@/utils/mediaAdapter";
 import { buildCoverUrl } from "@/utils/media-url";
 import { usePlayerStore } from "@/store/playerStore";
@@ -115,7 +115,7 @@ export default function AnimePage() {
   useEffect(() => {
     async function fetchTags() {
       try {
-        const response = await getAnimeTags() as any;
+        const response = await getAnimeUsedTags() as any;
         // API 返回 { code, message, data: [...] } 结构
         const tagsData = response?.data || response || [];
         setTags(Array.isArray(tagsData) ? tagsData : []);

@@ -11,6 +11,7 @@
  *
  * tag_type 即资源分组: anime / drama / av / lifan(里番=ura-anime)。
  */
+import { listAnimeUsedTags } from "@/api/generated/anime/anime";
 import { listTags } from "@/api/generated/tag/tag";
 import type { Tag as BffTag } from "@/api/generated/model";
 import type { Tag, TagListResponse } from "@/types/media";
@@ -42,9 +43,19 @@ export async function getTagsByType(params: { tagType: string }): Promise<TagLis
   return fetchTags(params.tagType);
 }
 
-/** anime 用到的标签 */
+/** anime 用到的标签 (全量字典, 含未被任何 anime 使用的预留标签) */
 export async function getAnimeTags(): Promise<TagListResponse> {
   return fetchTags("anime");
+}
+
+/**
+ * anime 在用标签 (仅被至少一部 anime 关联过的, 无死标签)。
+ * 走网关 /api/anime/used-tags (编排 anime.ListUsedTagIDs + tag.ListByIDs),
+ * 复用 toLegacyTag → 跟 getAnimeTags 同结构, 页面渲染零改。
+ */
+export async function getAnimeUsedTags(): Promise<TagListResponse> {
+  const tags = await listAnimeUsedTags();
+  return (tags ?? []).map(toLegacyTag);
 }
 
 /** AV 用到的标签 */

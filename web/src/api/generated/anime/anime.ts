@@ -13,7 +13,8 @@ import type {
   EpisodeView,
   ListAnimeParams,
   RankAnimeParams,
-  SearchAnimeParams
+  SearchAnimeParams,
+  Tag
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -115,6 +116,22 @@ export const incrementAnimeView = (
     },
       );
     }
+  /**
+ * 仅返回【被至少一部 anime 关联过】的标签, 区别于 /api/tags?type=anime
+ * (全量字典, 含未被任何 anime 使用的预留标签)。
+ * 网关编排: anime.ListUsedTagIDs 取在用 tag_id → tag.ListByIDs 换名字。
+ * 响应结构同 /api/tags (Tag 数组), 前端切换数据源即可 (渲染零改)。
+ *
+ * @summary anime 在用标签 (去重)
+ */
+export const listAnimeUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/anime/used-tags`, method: 'GET'
+    },
+      );
+    }
   export type GetAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getAnimeById>>>
 export type ListAnimeResult = NonNullable<Awaited<ReturnType<typeof listAnime>>>
 export type SearchAnimeResult = NonNullable<Awaited<ReturnType<typeof searchAnime>>>
@@ -122,3 +139,4 @@ export type RankAnimeResult = NonNullable<Awaited<ReturnType<typeof rankAnime>>>
 export type ListAnimeEpisodesResult = NonNullable<Awaited<ReturnType<typeof listAnimeEpisodes>>>
 export type GetAnimeEpisodeResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisode>>>
 export type IncrementAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementAnimeView>>>
+export type ListAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAnimeUsedTags>>>
