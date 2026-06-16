@@ -973,6 +973,12 @@ type ServerInterface interface {
 	// 关键词搜索影视剧
 	// (GET /api/drama/search)
 	SearchDrama(w http.ResponseWriter, r *http.Request, params SearchDramaParams)
+	// drama 在用地区 (去重 country code)
+	// (GET /api/drama/used-countries)
+	ListDramaUsedCountries(w http.ResponseWriter, r *http.Request)
+	// drama 在用题材标签 (去重)
+	// (GET /api/drama/used-tags)
+	ListDramaUsedTags(w http.ResponseWriter, r *http.Request)
 	// 取影视剧详情 (含 episodes + tagIds)
 	// (GET /api/drama/{id})
 	GetDramaById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -2102,6 +2108,34 @@ func (siw *ServerInterfaceWrapper) SearchDrama(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListDramaUsedCountries operation middleware
+func (siw *ServerInterfaceWrapper) ListDramaUsedCountries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDramaUsedCountries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDramaUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListDramaUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDramaUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDramaById operation middleware
 func (siw *ServerInterfaceWrapper) GetDramaById(w http.ResponseWriter, r *http.Request) {
 
@@ -3087,6 +3121,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama", wrapper.ListDrama)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/ranking", wrapper.RankDrama)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/search", wrapper.SearchDrama)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/used-countries", wrapper.ListDramaUsedCountries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/used-tags", wrapper.ListDramaUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/{id}", wrapper.GetDramaById)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/{id}/episodes", wrapper.ListDramaEpisodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/{id}/episodes/{num}", wrapper.GetDramaEpisode)
@@ -3666,6 +3702,48 @@ type SearchDramaResponseObject interface {
 type SearchDrama200JSONResponse DramaPage
 
 func (response SearchDrama200JSONResponse) VisitSearchDramaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDramaUsedCountriesRequestObject struct {
+}
+
+type ListDramaUsedCountriesResponseObject interface {
+	VisitListDramaUsedCountriesResponse(w http.ResponseWriter) error
+}
+
+type ListDramaUsedCountries200JSONResponse []string
+
+func (response ListDramaUsedCountries200JSONResponse) VisitListDramaUsedCountriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDramaUsedTagsRequestObject struct {
+}
+
+type ListDramaUsedTagsResponseObject interface {
+	VisitListDramaUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListDramaUsedTags200JSONResponse []Tag
+
+func (response ListDramaUsedTags200JSONResponse) VisitListDramaUsedTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4352,6 +4430,12 @@ type StrictServerInterface interface {
 	// 关键词搜索影视剧
 	// (GET /api/drama/search)
 	SearchDrama(ctx context.Context, request SearchDramaRequestObject) (SearchDramaResponseObject, error)
+	// drama 在用地区 (去重 country code)
+	// (GET /api/drama/used-countries)
+	ListDramaUsedCountries(ctx context.Context, request ListDramaUsedCountriesRequestObject) (ListDramaUsedCountriesResponseObject, error)
+	// drama 在用题材标签 (去重)
+	// (GET /api/drama/used-tags)
+	ListDramaUsedTags(ctx context.Context, request ListDramaUsedTagsRequestObject) (ListDramaUsedTagsResponseObject, error)
 	// 取影视剧详情 (含 episodes + tagIds)
 	// (GET /api/drama/{id})
 	GetDramaById(ctx context.Context, request GetDramaByIdRequestObject) (GetDramaByIdResponseObject, error)
@@ -5071,6 +5155,54 @@ func (sh *strictHandler) SearchDrama(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchDramaResponseObject); ok {
 		if err := validResponse.VisitSearchDramaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDramaUsedCountries operation middleware
+func (sh *strictHandler) ListDramaUsedCountries(w http.ResponseWriter, r *http.Request) {
+	var request ListDramaUsedCountriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDramaUsedCountries(ctx, request.(ListDramaUsedCountriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDramaUsedCountries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDramaUsedCountriesResponseObject); ok {
+		if err := validResponse.VisitListDramaUsedCountriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDramaUsedTags operation middleware
+func (sh *strictHandler) ListDramaUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListDramaUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDramaUsedTags(ctx, request.(ListDramaUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDramaUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDramaUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListDramaUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -98,6 +98,24 @@ func (h *Handler) IncrementDramaView(ctx context.Context, request api.IncrementD
 	return api.IncrementDramaView204Response{}, nil
 }
 
+// ListDramaUsedTags GET /api/drama/used-tags — drama 在用题材标签 (编排 drama+tag)。
+func (h *Handler) ListDramaUsedTags(ctx context.Context, request api.ListDramaUsedTagsRequestObject) (api.ListDramaUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListDramaUsedTags200JSONResponse(toTagDTOs(tags)), nil
+}
+
+// ListDramaUsedCountries GET /api/drama/used-countries — drama 在用地区 code。
+func (h *Handler) ListDramaUsedCountries(ctx context.Context, request api.ListDramaUsedCountriesRequestObject) (api.ListDramaUsedCountriesResponseObject, error) {
+	countries, err := h.svc.ListUsedCountries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListDramaUsedCountries200JSONResponse(countries), nil
+}
+
 // notFound 构造 404 响应体 (code=not_found + 中文 message)。
 func notFound(msg string) api.NotFoundJSONResponse {
 	return api.NotFoundJSONResponse{Code: "not_found", Message: msg}

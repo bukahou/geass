@@ -396,6 +396,44 @@ paths:
         '204':
           description: 已记录 (无响应体)
 
+  /api/drama/used-tags:
+    get:
+      operationId: listDramaUsedTags
+      tags: [drama]
+      summary: drama 在用题材标签 (去重)
+      description: |
+        仅返回【被至少一部 drama 关联过】的题材标签, 区别于 /api/tags?type=drama
+        (全量字典, 含未被任何 drama 使用的预留标签)。
+        网关编排: drama.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
+  /api/drama/used-countries:
+    get:
+      operationId: listDramaUsedCountries
+      tags: [drama]
+      summary: drama 在用地区 (去重 country code)
+      description: |
+        仅返回【至少有一部 drama】的国家代码 (CN/JP/KR/US...), 替代前端硬编码国家列表。
+        显示名 (中国/日本...) 由前端 i18n 映射。
+      responses:
+        '200':
+          description: 在用国家代码列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  description: 国家代码 (如 CN/JP/KR/US)
+
   # ==========================================================================
   # tag 资源: 标签字典。tag_type 即资源分组 (anime/drama/av/lifan)
   # ==========================================================================
