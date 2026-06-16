@@ -692,6 +692,44 @@ paths:
         '204':
           description: 已记录 (无响应体)
 
+  /api/av/used-tags:
+    get:
+      operationId: listAvUsedTags
+      tags: [av]
+      summary: av 在用题材标签 (去重)
+      description: |
+        仅返回【被至少一部 av 关联过】的题材标签, 区别于 /api/tags?type=av
+        (全量字典, 含未被任何 av 使用的预留标签)。
+        网关编排: av.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
+  /api/av/actresses:
+    get:
+      operationId: listAvActresses
+      tags: [av]
+      summary: av 演员列表 (去重)
+      description: |
+        从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
+        av 独有 (其他资源无演员维度)。
+      responses:
+        '200':
+          description: 演员名列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  description: 演员名
+
   # ==========================================================================
   # uraanime 资源: 里番 (title_jp, 单视频 UraAnimeDetail 含单 url)。
   # ==========================================================================

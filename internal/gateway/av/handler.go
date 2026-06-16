@@ -57,6 +57,24 @@ func (h *Handler) IncrementAvView(ctx context.Context, request api.IncrementAvVi
 	return api.IncrementAvView204Response{}, nil
 }
 
+// ListAvUsedTags GET /api/av/used-tags — av 在用题材标签 (编排 av+tag)。
+func (h *Handler) ListAvUsedTags(ctx context.Context, request api.ListAvUsedTagsRequestObject) (api.ListAvUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAvUsedTags200JSONResponse(toTagDTOs(tags)), nil
+}
+
+// ListAvActresses GET /api/av/actresses — av 演员列表 (单视频, 无需换名)。
+func (h *Handler) ListAvActresses(ctx context.Context, request api.ListAvActressesRequestObject) (api.ListAvActressesResponseObject, error) {
+	actresses, err := h.svc.ListActresses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListAvActresses200JSONResponse(actresses), nil
+}
+
 func notFound(msg string) api.NotFoundJSONResponse {
 	return api.NotFoundJSONResponse{Code: "not_found", Message: msg}
 }

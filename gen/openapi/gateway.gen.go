@@ -955,9 +955,15 @@ type ServerInterface interface {
 	// AV 列表 (按 query 过滤)
 	// (GET /api/av)
 	ListAv(w http.ResponseWriter, r *http.Request, params ListAvParams)
+	// av 演员列表 (去重)
+	// (GET /api/av/actresses)
+	ListAvActresses(w http.ResponseWriter, r *http.Request)
 	// 关键词搜索 AV
 	// (GET /api/av/search)
 	SearchAv(w http.ResponseWriter, r *http.Request, params SearchAvParams)
+	// av 在用题材标签 (去重)
+	// (GET /api/av/used-tags)
+	ListAvUsedTags(w http.ResponseWriter, r *http.Request)
 	// AV 详情 (含播放 url + tagIds)
 	// (GET /api/av/{id})
 	GetAvById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -1781,6 +1787,20 @@ func (siw *ServerInterfaceWrapper) ListAv(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// ListAvActresses operation middleware
+func (siw *ServerInterfaceWrapper) ListAvActresses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvActresses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchAv operation middleware
 func (siw *ServerInterfaceWrapper) SearchAv(w http.ResponseWriter, r *http.Request) {
 
@@ -1831,6 +1851,20 @@ func (siw *ServerInterfaceWrapper) SearchAv(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchAv(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAvUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListAvUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvUsedTags(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3115,7 +3149,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/refresh", wrapper.RefreshToken)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register", wrapper.Register)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av", wrapper.ListAv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/actresses", wrapper.ListAvActresses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/search", wrapper.SearchAv)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/used-tags", wrapper.ListAvUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/{id}", wrapper.GetAvById)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/av/{id}/view", wrapper.IncrementAvView)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama", wrapper.ListDrama)
@@ -3573,6 +3609,27 @@ func (response ListAv200JSONResponse) VisitListAvResponse(w http.ResponseWriter)
 	return err
 }
 
+type ListAvActressesRequestObject struct {
+}
+
+type ListAvActressesResponseObject interface {
+	VisitListAvActressesResponse(w http.ResponseWriter) error
+}
+
+type ListAvActresses200JSONResponse []string
+
+func (response ListAvActresses200JSONResponse) VisitListAvActressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchAvRequestObject struct {
 	Params SearchAvParams
 }
@@ -3584,6 +3641,27 @@ type SearchAvResponseObject interface {
 type SearchAv200JSONResponse AvPage
 
 func (response SearchAv200JSONResponse) VisitSearchAvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAvUsedTagsRequestObject struct {
+}
+
+type ListAvUsedTagsResponseObject interface {
+	VisitListAvUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListAvUsedTags200JSONResponse []Tag
+
+func (response ListAvUsedTags200JSONResponse) VisitListAvUsedTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4412,9 +4490,15 @@ type StrictServerInterface interface {
 	// AV 列表 (按 query 过滤)
 	// (GET /api/av)
 	ListAv(ctx context.Context, request ListAvRequestObject) (ListAvResponseObject, error)
+	// av 演员列表 (去重)
+	// (GET /api/av/actresses)
+	ListAvActresses(ctx context.Context, request ListAvActressesRequestObject) (ListAvActressesResponseObject, error)
 	// 关键词搜索 AV
 	// (GET /api/av/search)
 	SearchAv(ctx context.Context, request SearchAvRequestObject) (SearchAvResponseObject, error)
+	// av 在用题材标签 (去重)
+	// (GET /api/av/used-tags)
+	ListAvUsedTags(ctx context.Context, request ListAvUsedTagsRequestObject) (ListAvUsedTagsResponseObject, error)
 	// AV 详情 (含播放 url + tagIds)
 	// (GET /api/av/{id})
 	GetAvById(ctx context.Context, request GetAvByIdRequestObject) (GetAvByIdResponseObject, error)
@@ -5006,6 +5090,30 @@ func (sh *strictHandler) ListAv(w http.ResponseWriter, r *http.Request, params L
 	}
 }
 
+// ListAvActresses operation middleware
+func (sh *strictHandler) ListAvActresses(w http.ResponseWriter, r *http.Request) {
+	var request ListAvActressesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAvActresses(ctx, request.(ListAvActressesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAvActresses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAvActressesResponseObject); ok {
+		if err := validResponse.VisitListAvActressesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SearchAv operation middleware
 func (sh *strictHandler) SearchAv(w http.ResponseWriter, r *http.Request, params SearchAvParams) {
 	var request SearchAvRequestObject
@@ -5025,6 +5133,30 @@ func (sh *strictHandler) SearchAv(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchAvResponseObject); ok {
 		if err := validResponse.VisitSearchAvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAvUsedTags operation middleware
+func (sh *strictHandler) ListAvUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListAvUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAvUsedTags(ctx, request.(ListAvUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAvUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAvUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListAvUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
