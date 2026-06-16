@@ -13,7 +13,8 @@ import type {
   DramaPage,
   ListDramaParams,
   RankDramaParams,
-  SearchDramaParams
+  SearchDramaParams,
+  Tag
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -110,6 +111,35 @@ export const incrementDramaView = (
     },
       );
     }
+  /**
+ * 仅返回【被至少一部 drama 关联过】的题材标签, 区别于 /api/tags?type=drama
+ * (全量字典, 含未被任何 drama 使用的预留标签)。
+ * 网关编排: drama.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
+ *
+ * @summary drama 在用题材标签 (去重)
+ */
+export const listDramaUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/drama/used-tags`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * 仅返回【至少有一部 drama】的国家代码 (CN/JP/KR/US...), 替代前端硬编码国家列表。
+ * 显示名 (中国/日本...) 由前端 i18n 映射。
+ *
+ * @summary drama 在用地区 (去重 country code)
+ */
+export const listDramaUsedCountries = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/drama/used-countries`, method: 'GET'
+    },
+      );
+    }
   export type GetDramaByIdResult = NonNullable<Awaited<ReturnType<typeof getDramaById>>>
 export type ListDramaResult = NonNullable<Awaited<ReturnType<typeof listDrama>>>
 export type SearchDramaResult = NonNullable<Awaited<ReturnType<typeof searchDrama>>>
@@ -117,3 +147,5 @@ export type RankDramaResult = NonNullable<Awaited<ReturnType<typeof rankDrama>>>
 export type ListDramaEpisodesResult = NonNullable<Awaited<ReturnType<typeof listDramaEpisodes>>>
 export type GetDramaEpisodeResult = NonNullable<Awaited<ReturnType<typeof getDramaEpisode>>>
 export type IncrementDramaViewResult = NonNullable<Awaited<ReturnType<typeof incrementDramaView>>>
+export type ListDramaUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listDramaUsedTags>>>
+export type ListDramaUsedCountriesResult = NonNullable<Awaited<ReturnType<typeof listDramaUsedCountries>>>
