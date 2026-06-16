@@ -264,5 +264,33 @@
     "passwordTooShort": "密码至少需要6个字符",
     "passwordSuccess": "密码修改成功",
     "passwordFailed": "密码修改失败"
+  },
+  "userManagement": {
+    "title": "人员管理",
+    "subtitle": "管理所有用户的权限与状态",
+    "backToProfile": "返回个人中心",
+    "total": "共 {count} 名用户",
+    "colUser": "用户",
+    "colEmail": "邮箱",
+    "colRole": "权限",
+    "colStatus": "状态",
+    "colLastLogin": "最后登录",
+    "colAction": "操作",
+    "roleUser": "普通用户",
+    "roleVip": "VIP用户",
+    "roleAdmin": "管理员",
+    "statusActive": "正常",
+    "statusInactive": "未激活",
+    "statusBanned": "已封禁",
+    "ban": "封禁",
+    "unban": "解封",
+    "self": "(本人)",
+    "selfRoleLocked": "不能修改自己的权限",
+    "roleUpdateSuccess": "权限已更新",
+    "statusUpdateSuccess": "状态已更新",
+    "updateFailed": "操作失败",
+    "loadFailed": "加载用户列表失败",
+    "prev": "上一页",
+    "next": "下一页"
   }
 }

@@ -2,11 +2,14 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { User, Mail, Calendar, Shield, Edit2, Lock, Save, X } from "lucide-react";
+import { User, Mail, Calendar, Shield, Edit2, Lock, Save, X, Users, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
 import { updateUserInfo, updatePassword, getUserInfo } from "@/api/auth";
 import { LoadingSpinner } from "@/components/ui";
+
+const ADMIN_ROLE = 3;
 
 type EditMode = "none" | "profile" | "password";
 
@@ -14,6 +17,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const t = useTranslations("profile");
   const tCommon = useTranslations("common");
+  const tAdmin = useTranslations("userManagement");
 
   const { user, isAuthenticated, isLoading: authLoading, updateUser } = useAuthStore();
 
@@ -399,6 +403,27 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {/* 人员管理入口 (仅 admin role>=3 可见) */}
+      {user.role >= ADMIN_ROLE && (
+        <Link
+          href="/profile/users"
+          className="mt-6 flex items-center gap-4 p-5 bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-shadow group"
+        >
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shrink-0">
+            <Users className="w-6 h-6 text-white" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+              {tAdmin("title")}
+            </h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {tAdmin("subtitle")}
+            </p>
+          </div>
+          <ChevronRight className="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform" />
+        </Link>
+      )}
     </div>
   );
 }

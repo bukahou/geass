@@ -20,7 +20,7 @@ export interface AuthUser {
   /** active/inactive/banned */
   status?: string;
   emailVerified?: boolean;
-  /** 1=普通 >=9=admin */
+  /** 1=普通 2=VIP 3=管理员 */
   role: number;
   /** @nullable */
   createdAt?: string | null;

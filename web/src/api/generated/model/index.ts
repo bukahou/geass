@@ -8,6 +8,8 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './adminUser';
+export * from './adminUserPage';
 export * from './album';
 export * from './albumDetail';
 export * from './albumPage';
@@ -47,6 +49,7 @@ export * from './listHistoryParams';
 export * from './listTagsParams';
 export * from './listUraAnimeOrder';
 export * from './listUraAnimeParams';
+export * from './listUsersParams';
 export * from './loginInput';
 export * from './mediaInfo';
 export * from './notFoundResponse';
@@ -76,6 +79,8 @@ export * from './track';
 export * from './trackDetail';
 export * from './trackPage';
 export * from './updateProgressInput';
+export * from './updateRoleInput';
+export * from './updateStatusInput';
 export * from './updateUserInput';
 export * from './uraAnime';
 export * from './uraAnimeDetail';
