@@ -7,6 +7,8 @@
  * 端点: listAv({order|actress|year|tag}) / searchAv({keyword}) / getAvById(id) / incrementAvView(id)。
  * av 为单视频 (AvDetail 含单 url 无 episodes)。
  */
+import { listAvActresses } from "@/api/generated/av/av";
+
 export {
   listAv,
   searchAv,
@@ -16,10 +18,7 @@ export {
 
 export type { Av, AvDetail, AvPage } from "@/api/generated/model";
 
-/**
- * 演员下拉列表 — 后端 av 服务暂无 ListActresses RPC, 先 stub 空。
- * 需要演员筛选下拉时, 给 av 服务加一个 ListActresses RPC + BFF 端点。
- */
+/** 演员下拉列表 — 走网关 /api/av/actresses (av 主表 DISTINCT actress, 去重)。 */
 export async function getAvActresses(): Promise<string[]> {
-  return [];
+  return (await listAvActresses()) ?? [];
 }

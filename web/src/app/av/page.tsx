@@ -15,7 +15,7 @@ import {
   getAvActresses,
   type Av,
 } from "@/api/av";
-import { getAvTags } from "@/api/tag";
+import { getAvUsedTags } from "@/api/tag";
 import { avDetailToMediaItem, type MediaItemBase } from "@/utils/mediaAdapter";
 import { buildCoverUrl } from "@/utils/media-url";
 import { usePlayerStore } from "@/store/playerStore";
@@ -187,7 +187,7 @@ export default function AvPage() {
 
     async function fetchTags() {
       try {
-        const response = await getAvTags();
+        const response = await getAvUsedTags();
         const tagList = (response as any)?.data || response;
         setTags(Array.isArray(tagList) ? tagList : []);
       } catch (error) {

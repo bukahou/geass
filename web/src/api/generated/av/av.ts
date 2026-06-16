@@ -11,7 +11,8 @@ import type {
   AvDetail,
   AvPage,
   ListAvParams,
-  SearchAvParams
+  SearchAvParams,
+  Tag
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -65,7 +66,38 @@ export const incrementAvView = (
     },
       );
     }
+  /**
+ * 仅返回【被至少一部 av 关联过】的题材标签, 区别于 /api/tags?type=av
+ * (全量字典, 含未被任何 av 使用的预留标签)。
+ * 网关编排: av.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
+ *
+ * @summary av 在用题材标签 (去重)
+ */
+export const listAvUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/av/used-tags`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * 从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
+ * av 独有 (其他资源无演员维度)。
+ *
+ * @summary av 演员列表 (去重)
+ */
+export const listAvActresses = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/av/actresses`, method: 'GET'
+    },
+      );
+    }
   export type ListAvResult = NonNullable<Awaited<ReturnType<typeof listAv>>>
 export type SearchAvResult = NonNullable<Awaited<ReturnType<typeof searchAv>>>
 export type GetAvByIdResult = NonNullable<Awaited<ReturnType<typeof getAvById>>>
 export type IncrementAvViewResult = NonNullable<Awaited<ReturnType<typeof incrementAvView>>>
+export type ListAvUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAvUsedTags>>>
+export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>

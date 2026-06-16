@@ -13,6 +13,7 @@
  */
 import { listAnimeUsedTags } from "@/api/generated/anime/anime";
 import { listDramaUsedTags } from "@/api/generated/drama/drama";
+import { listAvUsedTags } from "@/api/generated/av/av";
 import { listTags } from "@/api/generated/tag/tag";
 import type { Tag as BffTag } from "@/api/generated/model";
 import type { Tag, TagListResponse } from "@/types/media";
@@ -68,7 +69,13 @@ export async function getDramaUsedTags(): Promise<TagListResponse> {
   return (tags ?? []).map(toLegacyTag);
 }
 
-/** AV 用到的标签 */
+/** av 在用题材标签 (仅被至少一部 av 关联过的, 无死标签)。走网关 /api/av/used-tags。 */
+export async function getAvUsedTags(): Promise<TagListResponse> {
+  const tags = await listAvUsedTags();
+  return (tags ?? []).map(toLegacyTag);
+}
+
+/** AV 用到的标签 (全量字典, 含未使用的预留标签) */
 export async function getAvTags(): Promise<TagListResponse> {
   return fetchTags("av");
 }
