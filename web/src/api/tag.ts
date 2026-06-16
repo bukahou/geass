@@ -14,6 +14,7 @@
 import { listAnimeUsedTags } from "@/api/generated/anime/anime";
 import { listDramaUsedTags } from "@/api/generated/drama/drama";
 import { listAvUsedTags } from "@/api/generated/av/av";
+import { listUraAnimeUsedTags } from "@/api/generated/uraanime/uraanime";
 import { listTags } from "@/api/generated/tag/tag";
 import type { Tag as BffTag } from "@/api/generated/model";
 import type { Tag, TagListResponse } from "@/types/media";
@@ -80,7 +81,13 @@ export async function getAvTags(): Promise<TagListResponse> {
   return fetchTags("av");
 }
 
-/** 里番 (ura-anime) 用到的标签 — DB tag_type = "lifan" */
+/** 里番 (ura-anime) 用到的标签 — DB tag_type = "lifan" (全量字典) */
 export async function getUraAnimeTags(): Promise<TagListResponse> {
   return fetchTags("lifan");
+}
+
+/** 里番在用题材标签 (无死标签)。走网关 /api/uraanime/used-tags。 */
+export async function getUraAnimeUsedTags(): Promise<TagListResponse> {
+  const tags = await listUraAnimeUsedTags();
+  return (tags ?? []).map(toLegacyTag);
 }

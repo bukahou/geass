@@ -10,6 +10,7 @@
 import type {
   ListUraAnimeParams,
   SearchUraAnimeParams,
+  Tag,
   UraAnimeDetail,
   UraAnimePage
 } from '../model';
@@ -65,7 +66,22 @@ export const incrementUraAnimeView = (
     },
       );
     }
+  /**
+ * 仅返回【被至少一部 uraanime 关联过】的题材标签, 区别于 /api/tags?type=lifan
+ * (全量字典, 含未使用的预留标签)。网关编排: uraanime.ListUsedTagIDs → tag.ListByIDs。
+ *
+ * @summary lifan 在用题材标签 (去重)
+ */
+export const listUraAnimeUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/uraanime/used-tags`, method: 'GET'
+    },
+      );
+    }
   export type ListUraAnimeResult = NonNullable<Awaited<ReturnType<typeof listUraAnime>>>
 export type SearchUraAnimeResult = NonNullable<Awaited<ReturnType<typeof searchUraAnime>>>
 export type GetUraAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getUraAnimeById>>>
 export type IncrementUraAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementUraAnimeView>>>
+export type ListUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listUraAnimeUsedTags>>>
