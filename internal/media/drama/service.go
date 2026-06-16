@@ -56,6 +56,11 @@ type Service interface {
 
 	GetTagIDs(ctx context.Context, dramaID int64) ([]int64, error)
 
+	// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id)。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+	// ListUsedCountries 取 drama 在用地区 (去重 country code)。
+	ListUsedCountries(ctx context.Context) ([]string, error)
+
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
 	DecrementFavoriteCount(ctx context.Context, id int64) error
@@ -273,6 +278,16 @@ func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum i
 
 func (s *service) GetTagIDs(ctx context.Context, dramaID int64) ([]int64, error) {
 	return s.repo.ListTagIDsByDramaID(ctx, dramaID)
+}
+
+// ListUsedTagIDs 取 drama 在用题材标签 (去重)。透传 repo。
+func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	return s.repo.ListUsedTagIDs(ctx)
+}
+
+// ListUsedCountries 取 drama 在用地区 (去重 country code)。透传 repo。
+func (s *service) ListUsedCountries(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedCountries(ctx)
 }
 
 // ============ 统计变更 (直接透传 repo) ============

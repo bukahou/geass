@@ -42,6 +42,11 @@ type Repository interface {
 	// Tag 关联
 	ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]int64, error)
 
+	// ListUsedTagIDs 取所有被【至少一部 drama 关联】过的 tag_id (去重)。题材筛选器用。
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+	// ListUsedCountries 取所有【至少有一部 drama】的 country code (去重)。地区筛选器用。
+	ListUsedCountries(ctx context.Context) ([]string, error)
+
 	// 统计变更 (原子自增/自减)
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -223,6 +228,34 @@ func (r *repository) ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]
 		return nil, err
 	}
 	return ids, nil
+}
+
+// ListUsedTagIDs 返回所有【至少被一部 drama 关联】的 tag_id (去重)。
+// 只扫 drama_tags 关联表 (覆盖索引), 不碰 drama 主表 / tags 字典表 (守模块边界)。
+func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).
+		Table("drama_tags").
+		Distinct("tag_id").
+		Pluck("tag_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
+}
+
+// ListUsedCountries 返回所有【至少有一部 drama】的 country code (去重)。
+// 走 drama 主表 country 列 (idx_country 松散索引扫描), 替代前端硬编码国家列表。
+func (r *repository) ListUsedCountries(ctx context.Context) ([]string, error) {
+	var countries []string
+	err := r.db.WithContext(ctx).
+		Model(&Drama{}).
+		Distinct("country").
+		Pluck("country", &countries).Error
+	if err != nil {
+		return nil, err
+	}
+	return countries, nil
 }
 
 // ============ 统计变更 (原子自增/自减) ============
