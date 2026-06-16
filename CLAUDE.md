@@ -1,11 +1,11 @@
-# Geass V2 (Go) — 项目级配置
+# Geass V3 (Go) — 项目级配置
 
 > 全局通用配置见 `~/.claude/CLAUDE.md`（中文回复、命名规则、设计原则、技术栈偏好、决策教练模式、AWS/CF/K8s 等）。
 > 本文件**只写项目特有**信息，不重复全局。
 
 ## 项目目标
 
-Geass V2 业务从 Java/Spring 迁移到 Go 的新仓。**不只是 Go 重写，更是肌肉记忆 + 架构能力的训练场。**
+Geass V3 业务从 Java/Spring 迁移到 Go 的新仓。**不只是 Go 重写，更是肌肉记忆 + 架构能力的训练场。**
 
 - **旧仓 (Java)**: `~/work/github/geass`（聚合仓 + submodules，7 个微服务）
 - **新仓 (Go)**: `~/work/github/geass-v3`（本仓，单 monorepo）
@@ -52,7 +52,7 @@ L3 出口  ─────────  gateway          (BFF，唯一公网入�
    │ HTTPS / HTTP+JSON
    ▼
 gateway  ─────────────── 唯一公网入口
-   │ gRPC (集群内 Istio mTLS)
+   │ gRPC (集群内 Cilium 网络, 无 mTLS)
    ├──→ auth     (验 JWT, middleware)
    ├──→ user
    ├──→ media
@@ -186,12 +186,12 @@ geass-v3/
 
 **部署**
 - **容器化**: 6 个独立镜像
-- **集群目标**: ZGMF-X10A（Istio Gateway + Istio Mesh，mTLS 集群内默认开）
+- **集群目标**: `zgmf`（家庭集群，k0s 7 节点 + Cilium Gateway API；集群内无 mTLS）
 
 ### 🟡 待决策
 
-- [ ] **CI 设计**: GitHub Actions path filter + matrix
-- [ ] **CD 接入**: 等 atlhyper Deployer 恢复 vs 半自动 `kubectl apply`
+- [x] **CI 设计**: GitHub Actions path filter + matrix（已落地 `test.yml` + `release.yml`）
+- [ ] **CD 自动化程度 / 引擎取舍**: 当前 = Argo CD manual sync（半自动基线，见「部署 / 数据库」段）。后续取舍 = 升 Argo CD `automated`（全自动 selfHeal/prune）vs 接 atlhyper Deployer（轮询式），按 atlhyper 开发进度单独议
 
 ## 旧 Java geass 迁移策略
 
@@ -209,9 +209,13 @@ geass-v3/
 
 ## 部署 / 数据库
 
-- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/<cluster>/apps/geass-v2/`
-- **CD 状态**：atlhyper Deployer **暂停中**（详见 memory `project_atlhyper_cd_paused.md`），当前半自动 `kubectl apply`
-- **目标集群**：ZGMF-X10A（主，VIP `192.168.0.250`，Istio Gateway + Istio Mesh）
+- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/requiem/apps/geass-v3/`（`release.yml` CD job 实际操作此路径）
+- **CD 链路（GitOps 半自动，两层）**：
+  - **① 真理源更新（自动）**：CI（`release.yml`）build → push DockerHub → 自动 `kustomize edit` 改 Config 仓 image tag → push `config` 仓 main。GitOps 真理源即刻更新。
+  - **② apply 到集群（半自动，引擎 = Argo CD）**：当前 CD 引擎是 **Argo CD**（Application 清单 `clusters/local_init/k0s/addons/argocd/applications/geass-v3.yaml`）。**manual sync 模式**——监听 `config` 仓 main，有 diff 标 `OutOfSync`，需在 Argo CD UI（`argocd.bukahou.com`，GitHub SSO 登录）**人工点 SYNC** 才落到集群。刻意不写 `automated` 块（常态半自动基线）。
+  - **可插拔自动化**：Argo CD 升阶段 2/3（`automated.selfHeal` / `prune`）→ 全自动；或接 atlhyper Deployer（轮询式）。两套引擎取舍按 atlhyper 开发进度后续单独议（见 memory `project_atlhyper_cd_paused.md`）。
+  - **⚠️ GitOps 纪律**：业务清单（含 HTTPRoute 等 CRD）必须**显式声明 CRD 默认字段**（`group`/`kind`/`weight` 等），否则 API server 回填默认值 → Argo CD 永久 `OutOfSync`。
+- **目标集群**：`zgmf`（家庭集群，k0s 7 节点，VIP `192.168.0.250`；Cilium Gateway API 入口，集群内无 mTLS）
 - **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
 - **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
 
