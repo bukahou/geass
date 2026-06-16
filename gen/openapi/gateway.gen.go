@@ -925,6 +925,9 @@ type ServerInterface interface {
 	// 关键词搜索动漫
 	// (GET /api/anime/search)
 	SearchAnime(w http.ResponseWriter, r *http.Request, params SearchAnimeParams)
+	// anime 在用标签 (去重)
+	// (GET /api/anime/used-tags)
+	ListAnimeUsedTags(w http.ResponseWriter, r *http.Request)
 	// 取动漫详情 (含 episodes + tagIds)
 	// (GET /api/anime/{id})
 	GetAnimeById(w http.ResponseWriter, r *http.Request, id PathID)
@@ -1482,6 +1485,20 @@ func (siw *ServerInterfaceWrapper) SearchAnime(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SearchAnime(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAnimeUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAnimeUsedTags(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3054,6 +3071,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime", wrapper.ListAnime)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/ranking", wrapper.RankAnime)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/search", wrapper.SearchAnime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/used-tags", wrapper.ListAnimeUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}", wrapper.GetAnimeById)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}/episodes", wrapper.ListAnimeEpisodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}/episodes/{num}", wrapper.GetAnimeEpisode)
@@ -3258,6 +3276,27 @@ type SearchAnimeResponseObject interface {
 type SearchAnime200JSONResponse AnimePage
 
 func (response SearchAnime200JSONResponse) VisitSearchAnimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnimeUsedTagsRequestObject struct {
+}
+
+type ListAnimeUsedTagsResponseObject interface {
+	VisitListAnimeUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListAnimeUsedTags200JSONResponse []Tag
+
+func (response ListAnimeUsedTags200JSONResponse) VisitListAnimeUsedTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4265,6 +4304,9 @@ type StrictServerInterface interface {
 	// 关键词搜索动漫
 	// (GET /api/anime/search)
 	SearchAnime(ctx context.Context, request SearchAnimeRequestObject) (SearchAnimeResponseObject, error)
+	// anime 在用标签 (去重)
+	// (GET /api/anime/used-tags)
+	ListAnimeUsedTags(ctx context.Context, request ListAnimeUsedTagsRequestObject) (ListAnimeUsedTagsResponseObject, error)
 	// 取动漫详情 (含 episodes + tagIds)
 	// (GET /api/anime/{id})
 	GetAnimeById(ctx context.Context, request GetAnimeByIdRequestObject) (GetAnimeByIdResponseObject, error)
@@ -4594,6 +4636,30 @@ func (sh *strictHandler) SearchAnime(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchAnimeResponseObject); ok {
 		if err := validResponse.VisitSearchAnimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAnimeUsedTags operation middleware
+func (sh *strictHandler) ListAnimeUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListAnimeUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAnimeUsedTags(ctx, request.(ListAnimeUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAnimeUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAnimeUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListAnimeUsedTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

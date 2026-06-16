@@ -219,6 +219,26 @@ paths:
         '204':
           description: 已记录 (无响应体)
 
+  /api/anime/used-tags:
+    get:
+      operationId: listAnimeUsedTags
+      tags: [anime]
+      summary: anime 在用标签 (去重)
+      description: |
+        仅返回【被至少一部 anime 关联过】的标签, 区别于 /api/tags?type=anime
+        (全量字典, 含未被任何 anime 使用的预留标签)。
+        网关编排: anime.ListUsedTagIDs 取在用 tag_id → tag.ListByIDs 换名字。
+        响应结构同 /api/tags (Tag 数组), 前端切换数据源即可 (渲染零改)。
+      responses:
+        '200':
+          description: 在用标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+
   # ==========================================================================
   # drama 资源: 内部 16 个 RPC → 对外收敛成 7 个 REST 端点
   # 跟 anime 平行, 差异: country 替代 studio+season, 无 rating, episode 只有 num+url
