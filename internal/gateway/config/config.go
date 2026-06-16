@@ -53,6 +53,9 @@ type Config struct {
 	// 成人内容: 需登录 + role>=RESTMinRole
 	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime"`
 	RESTMinRole      int    `env:"GEASS_GATEWAY_REST_MIN_ROLE" envDefault:"2"`
+	// admin 后台 (人员管理): 需登录 + role>=RESTAdminMinRole。下游 user.UserService 再 requireAdmin 兜底。
+	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
+	RESTAdminMinRole  int    `env:"GEASS_GATEWAY_REST_ADMIN_MIN_ROLE" envDefault:"3"`
 }
 
 // LoadConfig 从环境变量解析 Config。
@@ -97,6 +100,11 @@ func (c Config) RESTPublicPrefixList() []string {
 // RESTRolePrefixList 解析 REST 需角色前缀 (登录 + role>=RESTMinRole)。
 func (c Config) RESTRolePrefixList() []string {
 	return splitCommaList(c.RESTRolePrefixes)
+}
+
+// RESTAdminPrefixList 解析 REST admin 前缀 (登录 + role>=RESTAdminMinRole)。
+func (c Config) RESTAdminPrefixList() []string {
+	return splitCommaList(c.RESTAdminPrefixes)
 }
 
 func splitCommaList(s string) []string {

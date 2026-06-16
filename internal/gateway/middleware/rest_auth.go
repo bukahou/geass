@@ -15,6 +15,7 @@ import (
 // 跟旧的 AuthMiddleware (Connect path) 平行, 但按 REST 路径前缀分类:
 //   - 公开前缀 (publicPrefixes): 直接放行 (media 浏览 / auth 登录注册)
 //   - 需角色前缀 (rolePrefixes): 登录 + role >= minRole (成人内容)
+//   - admin 前缀 (adminPrefixes): 登录 + role >= adminMinRole (人员管理后台)
 //   - 其余: 默认需登录 (安全默认; profile / history / favorite 等)
 //
 // 验签通过后把 X-User-Id / X-User-Role / X-User-Name 注入 r.Header,
@@ -24,11 +25,13 @@ type RESTAuthMiddleware struct {
 	publicPrefixes []string
 	rolePrefixes   []string
 	minRole        int
+	adminPrefixes  []string
+	adminMinRole   int
 	logger         *slog.Logger
 }
 
 // NewRESTAuth 构造 REST 验签中间件。
-func NewRESTAuth(authClient client.AuthClient, publicPrefixes, rolePrefixes []string, minRole int, logger *slog.Logger) *RESTAuthMiddleware {
+func NewRESTAuth(authClient client.AuthClient, publicPrefixes, rolePrefixes []string, minRole int, adminPrefixes []string, adminMinRole int, logger *slog.Logger) *RESTAuthMiddleware {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -37,6 +40,8 @@ func NewRESTAuth(authClient client.AuthClient, publicPrefixes, rolePrefixes []st
 		publicPrefixes: publicPrefixes,
 		rolePrefixes:   rolePrefixes,
 		minRole:        minRole,
+		adminPrefixes:  adminPrefixes,
+		adminMinRole:   adminMinRole,
 		logger:         logger,
 	}
 }
@@ -96,6 +101,15 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 			role, _ := strconv.Atoi(roleStr)
 			if role < m.minRole {
 				m.deny(w, http.StatusForbidden, "permission_denied", "权限不足", false)
+				return
+			}
+		}
+
+		// 5. admin 前缀 → 额外校验 role >= adminMinRole (人员管理后台)
+		if hasAnyPrefix(path, m.adminPrefixes) {
+			role, _ := strconv.Atoi(roleStr)
+			if role < m.adminMinRole {
+				m.deny(w, http.StatusForbidden, "permission_denied", "需要管理员权限", false)
 				return
 			}
 		}

@@ -958,6 +958,65 @@ paths:
           description: 已修改 (无响应体)
 
   # ==========================================================================
+  # admin 人员管理: 仅 admin (role>=3) 可访问。网关门禁 RESTAdminPrefixes,
+  # 下游 user.UserService 再做 requireAdmin 兜底 (防御纵深)。
+  # ==========================================================================
+
+  /api/admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      summary: 列出所有用户 (分页, 无密码) — admin only
+      parameters:
+        - name: status
+          in: query
+          description: 留空=全部; active/inactive/banned
+          schema: { type: string }
+        - $ref: '#/components/parameters/QueryPage'
+        - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 用户分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPage'
+
+  /api/admin/users/{id}/role:
+    put:
+      operationId: updateUserRole
+      tags: [admin]
+      summary: 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoleInput'
+      responses:
+        '204':
+          description: 已调整 (无响应体)
+
+  /api/admin/users/{id}/status:
+    put:
+      operationId: updateUserStatus
+      tags: [admin]
+      summary: 封禁 / 开启用户 (active/inactive/banned) — admin only
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStatusInput'
+      responses:
+        '204':
+          description: 已更新 (无响应体)
+
+  # ==========================================================================
   # favorite 资源: 收藏 (需登录, user×media)。列表项含 mediaInfo (服务端拼装)。
   # ==========================================================================
 
@@ -1413,8 +1472,40 @@ components:
         avatarUrl:     { type: string }
         status:        { type: string, description: active/inactive/banned }
         emailVerified: { type: boolean }
-        role:          { type: integer, format: int32, description: 1=普通 >=9=admin }
+        role:          { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
         createdAt:     { type: string, format: date-time, nullable: true }
+
+    AdminUser:
+      type: object
+      description: 用户完整信息 (admin 后台视图, 不含 password)
+      required: [id, username, role, status]
+      properties:
+        id:            { type: integer, format: int64 }
+        username:      { type: string }
+        name:          { type: string }
+        email:         { type: string }
+        avatarUrl:     { type: string }
+        avatar:        { type: string }
+        status:        { type: string, description: active/inactive/banned }
+        lastLoginAt:   { type: string, format: date-time, nullable: true }
+        loginCount:    { type: integer, format: int32 }
+        emailVerified: { type: boolean }
+        role:          { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    AdminUserPage:
+      type: object
+      description: 用户分页列表 (admin 后台)
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUser' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
 
     HistoryItem:
       type: object
@@ -1546,6 +1637,18 @@ components:
       properties:
         oldPassword: { type: string }
         newPassword: { type: string }
+
+    UpdateRoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
+
+    UpdateStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, description: active/inactive/banned }
 
     LoginInput:
       type: object

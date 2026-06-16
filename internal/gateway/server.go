@@ -25,11 +25,12 @@ import (
 	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
 	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 	gatewayapi "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/account"
+	"github.com/bukahou/geass-v3/internal/gateway/admin"
 	"github.com/bukahou/geass-v3/internal/gateway/album"
 	"github.com/bukahou/geass-v3/internal/gateway/anime"
 	"github.com/bukahou/geass-v3/internal/gateway/av"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/account"
 	"github.com/bukahou/geass-v3/internal/gateway/drama"
 	"github.com/bukahou/geass-v3/internal/gateway/favorite"
 	"github.com/bukahou/geass-v3/internal/gateway/history"
@@ -47,6 +48,7 @@ type (
 	avAPI       = av.Handler
 	uraanimeAPI = uraanime.Handler
 	accountAPI  = account.Handler
+	adminAPI    = admin.Handler
 	favoriteAPI = favorite.Handler
 	historyAPI  = history.Handler
 )
@@ -61,6 +63,7 @@ type bffServer struct {
 	*avAPI
 	*uraanimeAPI
 	*accountAPI
+	*adminAPI
 	*favoriteAPI
 	*historyAPI
 }
@@ -79,6 +82,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		avAPI:       av.NewHandler(media, logger),
 		uraanimeAPI: uraanime.NewHandler(media, logger),
 		accountAPI:  account.NewHandler(user, logger),
+		adminAPI:    admin.NewHandler(user, logger),
 		favoriteAPI: favorite.NewHandler(fav, logger),
 		historyAPI:  history.NewHandler(hist, logger),
 	}
