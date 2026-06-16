@@ -137,6 +137,24 @@ func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[avv1.GetTagIDs
 	return connect.NewResponse(&avv1.GetTagIDsResponse{TagIds: ids}), nil
 }
 
+// ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[avv1.ListUsedTagIDsRequest]) (*connect.Response[avv1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListActresses 取 av 演员列表 (去重), 给演员筛选器用 (无入参)。
+func (a *API) ListActresses(ctx context.Context, req *connect.Request[avv1.ListActressesRequest]) (*connect.Response[avv1.ListActressesResponse], error) {
+	actresses, err := a.svc.ListActresses(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListActressesResponse{Actresses: actresses}), nil
+}
+
 // ============ 统计 ============
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[avv1.IncrementViewCountRequest]) (*connect.Response[avv1.IncrementViewCountResponse], error) {
