@@ -6,10 +6,29 @@ import (
 	"html/template"
 )
 
-// TemplateData 是邮件模板的渲染数据 (verify + reset 共用同结构)。
+// TemplateData 是邮件模板的渲染数据 (verify + reset + register 共用同结构)。
 type TemplateData struct {
 	Username string
-	Link     string // 含 token 的完整 URL
+	Link     string // 含 token 的完整 URL (verify / reset 用)
+	Code     string // 6 位数字验证码 (register 用)
+}
+
+// RenderRegisterCode 渲染注册验证码模板。
+func RenderRegisterCode(data TemplateData) (subject, htmlBody string, err error) {
+	htmlBody, err = renderTemplate("register_code.html.tmpl", data)
+	if err != nil {
+		return "", "", err
+	}
+	return "【Geass V2】注册验证码", htmlBody, nil
+}
+
+// RenderResetCode 渲染重置密码验证码模板。
+func RenderResetCode(data TemplateData) (subject, htmlBody string, err error) {
+	htmlBody, err = renderTemplate("reset_code.html.tmpl", data)
+	if err != nil {
+		return "", "", err
+	}
+	return "【Geass V2】重置密码验证码", htmlBody, nil
 }
 
 // RenderVerifyEmail 渲染邮箱验证模板。

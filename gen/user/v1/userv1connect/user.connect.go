@@ -27,13 +27,12 @@
 package userv1connect
 
 import (
+	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
+	v1 "github.com/bukahou/geass-v3/gen/user/v1"
 	http "net/http"
 	strings "strings"
-
-	connect "connectrpc.com/connect"
-	v1 "github.com/bukahou/geass-v3/gen/user/v1"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -60,6 +59,9 @@ const (
 const (
 	// AuthServiceLoginProcedure is the fully-qualified name of the AuthService's Login RPC.
 	AuthServiceLoginProcedure = "/user.v1.AuthService/Login"
+	// AuthServiceSendRegisterCodeProcedure is the fully-qualified name of the AuthService's
+	// SendRegisterCode RPC.
+	AuthServiceSendRegisterCodeProcedure = "/user.v1.AuthService/SendRegisterCode"
 	// AuthServiceRegisterProcedure is the fully-qualified name of the AuthService's Register RPC.
 	AuthServiceRegisterProcedure = "/user.v1.AuthService/Register"
 	// AuthServiceLogoutProcedure is the fully-qualified name of the AuthService's Logout RPC.
@@ -116,7 +118,10 @@ type AuthServiceClient interface {
 	// Login 登录: 验密码 + 调 auth.Sign + 写 user_logins + 创建 user_sessions。
 	// user_id 从请求体推断 (此时未登录)。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
-	// Register 注册: 查重 + BCrypt 哈希 + insert users。
+	// SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
+	// 用户还未创建 (无登录态), 走公开端点。
+	SendRegisterCode(context.Context, *connect.Request[v1.SendRegisterCodeRequest]) (*connect.Response[v1.SendRegisterCodeResponse], error)
+	// Register 注册: 再查重 + 校验验证码 + BCrypt 哈希 + insert users (email_verified=true)。
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
 	// Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
@@ -139,6 +144,12 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+AuthServiceLoginProcedure,
 			connect.WithSchema(authServiceMethods.ByName("Login")),
+			connect.WithClientOptions(opts...),
+		),
+		sendRegisterCode: connect.NewClient[v1.SendRegisterCodeRequest, v1.SendRegisterCodeResponse](
+			httpClient,
+			baseURL+AuthServiceSendRegisterCodeProcedure,
+			connect.WithSchema(authServiceMethods.ByName("SendRegisterCode")),
 			connect.WithClientOptions(opts...),
 		),
 		register: connect.NewClient[v1.RegisterRequest, v1.RegisterResponse](
@@ -164,15 +175,21 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // authServiceClient implements AuthServiceClient.
 type authServiceClient struct {
-	login    *connect.Client[v1.LoginRequest, v1.LoginResponse]
-	register *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
-	logout   *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
-	refresh  *connect.Client[v1.RefreshRequest, v1.RefreshResponse]
+	login            *connect.Client[v1.LoginRequest, v1.LoginResponse]
+	sendRegisterCode *connect.Client[v1.SendRegisterCodeRequest, v1.SendRegisterCodeResponse]
+	register         *connect.Client[v1.RegisterRequest, v1.RegisterResponse]
+	logout           *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
+	refresh          *connect.Client[v1.RefreshRequest, v1.RefreshResponse]
 }
 
 // Login calls user.v1.AuthService.Login.
 func (c *authServiceClient) Login(ctx context.Context, req *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
 	return c.login.CallUnary(ctx, req)
+}
+
+// SendRegisterCode calls user.v1.AuthService.SendRegisterCode.
+func (c *authServiceClient) SendRegisterCode(ctx context.Context, req *connect.Request[v1.SendRegisterCodeRequest]) (*connect.Response[v1.SendRegisterCodeResponse], error) {
+	return c.sendRegisterCode.CallUnary(ctx, req)
 }
 
 // Register calls user.v1.AuthService.Register.
@@ -195,7 +212,10 @@ type AuthServiceHandler interface {
 	// Login 登录: 验密码 + 调 auth.Sign + 写 user_logins + 创建 user_sessions。
 	// user_id 从请求体推断 (此时未登录)。
 	Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error)
-	// Register 注册: 查重 + BCrypt 哈希 + insert users。
+	// SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
+	// 用户还未创建 (无登录态), 走公开端点。
+	SendRegisterCode(context.Context, *connect.Request[v1.SendRegisterCodeRequest]) (*connect.Response[v1.SendRegisterCodeResponse], error)
+	// Register 注册: 再查重 + 校验验证码 + BCrypt 哈希 + insert users (email_verified=true)。
 	Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error)
 	// Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
 	Logout(context.Context, *connect.Request[v1.LogoutRequest]) (*connect.Response[v1.LogoutResponse], error)
@@ -214,6 +234,12 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		AuthServiceLoginProcedure,
 		svc.Login,
 		connect.WithSchema(authServiceMethods.ByName("Login")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceSendRegisterCodeHandler := connect.NewUnaryHandler(
+		AuthServiceSendRegisterCodeProcedure,
+		svc.SendRegisterCode,
+		connect.WithSchema(authServiceMethods.ByName("SendRegisterCode")),
 		connect.WithHandlerOptions(opts...),
 	)
 	authServiceRegisterHandler := connect.NewUnaryHandler(
@@ -238,6 +264,8 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case AuthServiceLoginProcedure:
 			authServiceLoginHandler.ServeHTTP(w, r)
+		case AuthServiceSendRegisterCodeProcedure:
+			authServiceSendRegisterCodeHandler.ServeHTTP(w, r)
 		case AuthServiceRegisterProcedure:
 			authServiceRegisterHandler.ServeHTTP(w, r)
 		case AuthServiceLogoutProcedure:
@@ -255,6 +283,10 @@ type UnimplementedAuthServiceHandler struct{}
 
 func (UnimplementedAuthServiceHandler) Login(context.Context, *connect.Request[v1.LoginRequest]) (*connect.Response[v1.LoginResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.AuthService.Login is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) SendRegisterCode(context.Context, *connect.Request[v1.SendRegisterCodeRequest]) (*connect.Response[v1.SendRegisterCodeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.AuthService.SendRegisterCode is not implemented"))
 }
 
 func (UnimplementedAuthServiceHandler) Register(context.Context, *connect.Request[v1.RegisterRequest]) (*connect.Response[v1.RegisterResponse], error) {

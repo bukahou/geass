@@ -35,7 +35,7 @@ func Register(mux *http.ServeMux, d Deps) {
 	loginRepo := repository.NewLoginRepository(d.DB)
 
 	// Service 层
-	authSvc := service.NewAuthService(d.AuthSvcCfg, userRepo, sessionRepo, loginRepo, d.AuthClient)
+	authSvc := service.NewAuthService(d.AuthSvcCfg, userRepo, sessionRepo, loginRepo, d.AuthClient, d.VerifStore, d.Mailer)
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo,

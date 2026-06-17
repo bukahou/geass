@@ -54,6 +54,22 @@ func (a *AuthAPI) Login(ctx context.Context, req *connect.Request[userv1.LoginRe
 	return resp, nil
 }
 
+// ============ SendRegisterCode ============
+
+func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[userv1.SendRegisterCodeRequest]) (*connect.Response[userv1.SendRegisterCodeResponse], error) {
+	err := a.svc.SendRegisterCode(ctx, service.SendRegisterCodeInput{
+		Username: req.Msg.GetUsername(),
+		Email:    req.Msg.GetEmail(),
+	})
+	if errors.Is(err, service.ErrUsernameTaken) || errors.Is(err, service.ErrEmailTaken) {
+		return nil, alreadyExists(err)
+	}
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&userv1.SendRegisterCodeResponse{}), nil
+}
+
 // ============ Register ============
 
 func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.RegisterRequest]) (*connect.Response[userv1.RegisterResponse], error) {
@@ -62,9 +78,13 @@ func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.Regi
 		Password: req.Msg.GetPassword(),
 		Nickname: req.Msg.GetNickname(),
 		Email:    req.Msg.GetEmail(),
+		Code:     req.Msg.GetCode(),
 	})
-	if errors.Is(err, service.ErrUsernameTaken) {
+	if errors.Is(err, service.ErrUsernameTaken) || errors.Is(err, service.ErrEmailTaken) {
 		return nil, alreadyExists(err)
+	}
+	if errors.Is(err, service.ErrInvalidCode) {
+		return nil, invalidArg(err)
 	}
 	if errors.Is(err, password.ErrTooShort) {
 		return nil, invalidArg(err)

@@ -39,7 +39,7 @@ type Config struct {
 
 	// ========== 邮件 ==========
 	// Mailer: "noop" (默认, console 输出) / "smtp" (真发邮件)
-	Mailer string `env:"GEASS_USER_MAILER" envDefault:"noop"`
+	Mailer string `env:"GEASS_USER_MAILER" envDefault:"smtp"`
 
 	// SMTP* 仅 Mailer=smtp 时必填
 	SMTPHost     string `env:"GEASS_SMTP_HOST"     envDefault:"smtp.gmail.com"`

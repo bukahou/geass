@@ -271,8 +271,8 @@ func (a *UserAPI) ForgotPassword(ctx context.Context, req *connect.Request[userv
 
 func (a *UserAPI) ResetPassword(ctx context.Context, req *connect.Request[userv1.ResetPasswordRequest]) (*connect.Response[userv1.ResetPasswordResponse], error) {
 	// 未登录, 不需 metadata
-	err := a.svc.ResetPassword(ctx, req.Msg.GetToken(), req.Msg.GetNewPassword())
-	if errors.Is(err, service.ErrInvalidToken) {
+	err := a.svc.ResetPassword(ctx, req.Msg.GetEmail(), req.Msg.GetCode(), req.Msg.GetNewPassword())
+	if errors.Is(err, service.ErrInvalidCode) {
 		return nil, invalidArg(err)
 	}
 	if errors.Is(err, password.ErrTooShort) {

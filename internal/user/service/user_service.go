@@ -70,9 +70,9 @@ type UserService interface {
 	SendVerifyEmail(ctx context.Context, userID int64) error
 	VerifyEmail(ctx context.Context, token string) error
 
-	// 找回密码
+	// 找回密码 (验证码式: ForgotPassword 发码, ResetPassword 验码 + 改密)
 	ForgotPassword(ctx context.Context, email string) error
-	ResetPassword(ctx context.Context, token, newPwd string) error
+	ResetPassword(ctx context.Context, email, code, newPwd string) error
 
 	// admin
 	ListUsers(ctx context.Context, callerUserID int64, page, pageSize int, statusFilter string) (*UserPage, error)
@@ -347,17 +347,18 @@ func (s *userService) VerifyEmail(ctx context.Context, token string) error {
 
 // ============ 找回密码 ============
 
+// ForgotPassword 发重置密码验证码 (6 位数字, key=email, 10min)。
+// 防枚举: 即使 email 不存在也返成功 (只是不发码)。
 func (s *userService) ForgotPassword(ctx context.Context, email string) error {
 	user, err := s.userRepo.GetByEmail(ctx, email)
 	if err != nil {
 		return err
 	}
-	// 安全: 即使 email 不存在也返成功 (防止用户枚举)
 	if user == nil {
-		return nil
+		return nil // 防枚举: 邮箱不存在也返成功, 不发码
 	}
 
-	token, err := verification.GenerateToken()
+	code, err := verification.GenerateCode()
 	if err != nil {
 		return err
 	}
@@ -365,17 +366,17 @@ func (s *userService) ForgotPassword(ctx context.Context, email string) error {
 	data := verification.Data{
 		UserID:   user.ID,
 		Email:    user.Email,
+		Code:     code,
 		Purpose:  verification.PurposeResetPassword,
 		IssuedAt: time.Now(),
 	}
-	if err := s.verifStore.Set(ctx, token, data, s.cfg.ResetPasswordTTL); err != nil {
+	if err := s.verifStore.Set(ctx, user.Email, data, s.cfg.ResetPasswordTTL); err != nil {
 		return err
 	}
 
-	link := fmt.Sprintf("%s/reset-password?token=%s", s.cfg.FrontendURL, token)
-	subject, body, err := mailer.RenderResetPassword(mailer.TemplateData{
+	subject, body, err := mailer.RenderResetCode(mailer.TemplateData{
 		Username: user.Username,
-		Link:     link,
+		Code:     code,
 	})
 	if err != nil {
 		return err
@@ -384,16 +385,17 @@ func (s *userService) ForgotPassword(ctx context.Context, email string) error {
 	return s.mailer.Send(ctx, user.Email, subject, body)
 }
 
-func (s *userService) ResetPassword(ctx context.Context, token, newPwd string) error {
-	data, err := s.verifStore.Get(ctx, token)
+// ResetPassword 验证码式重置: 比对 email→code → 改密 → 删码 → 踢所有 session。
+func (s *userService) ResetPassword(ctx context.Context, email, code, newPwd string) error {
+	data, err := s.verifStore.Get(ctx, email)
 	if errors.Is(err, verification.ErrNotFound) {
-		return ErrInvalidToken
+		return ErrInvalidCode
 	}
 	if err != nil {
 		return err
 	}
-	if data.Purpose != verification.PurposeResetPassword {
-		return ErrInvalidToken
+	if data.Purpose != verification.PurposeResetPassword || data.Code != code {
+		return ErrInvalidCode
 	}
 
 	hashed, err := password.Hash(newPwd)
@@ -405,8 +407,8 @@ func (s *userService) ResetPassword(ctx context.Context, token, newPwd string) e
 		return err
 	}
 
-	// 消费后删除 token (防重放)
-	_ = s.verifStore.Delete(ctx, token)
+	// 验证码用完即删 (防重放)
+	_ = s.verifStore.Delete(ctx, email)
 
 	// 安全: 改密码后 revoke 所有 session (强制重新登录)
 	_ = s.sessionRepo.RevokeAllByUserID(ctx, data.UserID)

@@ -24,7 +24,7 @@ func NewNoopMailer(logger *slog.Logger) *NoopMailer {
 
 func (m *NoopMailer) Send(_ context.Context, to, subject, htmlBody string) error {
 	preview := htmlBody
-	const maxPreview = 500
+	const maxPreview = 2000 // 够显示完整短邮件 (验证码/链接都在其中), dev 读日志取码用
 	if len(preview) > maxPreview {
 		preview = preview[:maxPreview] + "...(truncated)"
 	}
