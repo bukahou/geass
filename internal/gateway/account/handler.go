@@ -35,22 +35,50 @@ func (h *Handler) Login(ctx context.Context, request api.LoginRequestObject) (ap
 	return api.Login200JSONResponse(toAuthResultDTO(resp)), nil
 }
 
+func (h *Handler) SendRegisterCode(ctx context.Context, request api.SendRegisterCodeRequestObject) (api.SendRegisterCodeResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	if err := h.svc.SendRegisterCode(ctx, request.Body.Username, request.Body.Email); err != nil {
+		return nil, err
+	}
+	return api.SendRegisterCode204Response{}, nil
+}
+
 func (h *Handler) Register(ctx context.Context, request api.RegisterRequestObject) (api.RegisterResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
 	}
-	nickname, email := "", ""
+	nickname := ""
 	if request.Body.Nickname != nil {
 		nickname = *request.Body.Nickname
 	}
-	if request.Body.Email != nil {
-		email = *request.Body.Email
-	}
-	user, err := h.svc.Register(ctx, request.Body.Username, request.Body.Password, nickname, email)
+	user, err := h.svc.Register(ctx, request.Body.Username, request.Body.Password, nickname, request.Body.Email, request.Body.Code)
 	if err != nil {
 		return nil, err
 	}
 	return api.Register200JSONResponse(toAuthUserDTO(user)), nil
+}
+
+func (h *Handler) ForgotPassword(ctx context.Context, request api.ForgotPasswordRequestObject) (api.ForgotPasswordResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	// 防枚举: 即使邮箱不存在也返 204 (底层不报错)
+	if err := h.svc.ForgotPassword(ctx, request.Body.Email); err != nil {
+		return nil, err
+	}
+	return api.ForgotPassword204Response{}, nil
+}
+
+func (h *Handler) ResetPassword(ctx context.Context, request api.ResetPasswordRequestObject) (api.ResetPasswordResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	if err := h.svc.ResetPassword(ctx, request.Body.Email, request.Body.Code, request.Body.NewPassword); err != nil {
+		return nil, err
+	}
+	return api.ResetPassword204Response{}, nil
 }
 
 func (h *Handler) RefreshToken(ctx context.Context, request api.RefreshTokenRequestObject) (api.RefreshTokenResponseObject, error) {

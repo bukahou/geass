@@ -853,11 +853,26 @@ paths:
         '401':
           $ref: '#/components/responses/NotFound'
 
+  /api/auth/register/send-code:
+    post:
+      operationId: sendRegisterCode
+      tags: [auth]
+      summary: 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendRegisterCodeInput'
+      responses:
+        '204':
+          description: 已发送 (无响应体)
+
   /api/auth/register:
     post:
       operationId: register
       tags: [auth]
-      summary: 注册
+      summary: 注册 (校验邮箱验证码)
       requestBody:
         required: true
         content:
@@ -871,6 +886,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthUser'
+
+  /api/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags: [auth]
+      summary: 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordInput'
+      responses:
+        '204':
+          description: 已处理 (无响应体; 不暴露邮箱是否存在)
+
+  /api/auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: 凭验证码重置密码 (成功后踢所有 session)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordInput'
+      responses:
+        '204':
+          description: 已重置 (无响应体)
 
   /api/auth/refresh:
     post:
@@ -1657,14 +1702,36 @@ components:
         username: { type: string }
         password: { type: string }
 
+    SendRegisterCodeInput:
+      type: object
+      required: [username, email]
+      properties:
+        username: { type: string }
+        email:    { type: string }
+
     RegisterInput:
       type: object
-      required: [username, password]
+      required: [username, password, email, code]
       properties:
         username: { type: string }
         password: { type: string }
         nickname: { type: string }
         email:    { type: string }
+        code:     { type: string, description: 6 位邮箱验证码 }
+
+    ForgotPasswordInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+
+    ResetPasswordInput:
+      type: object
+      required: [email, code, newPassword]
+      properties:
+        email:       { type: string }
+        code:        { type: string, description: 6 位邮箱验证码 }
+        newPassword: { type: string }
 
     RefreshInput:
       type: object
