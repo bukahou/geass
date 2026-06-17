@@ -12,5 +12,7 @@ export interface RegisterInput {
   username: string;
   password: string;
   nickname?: string;
-  email?: string;
+  email: string;
+  /** 6 位邮箱验证码 */
+  code: string;
 }

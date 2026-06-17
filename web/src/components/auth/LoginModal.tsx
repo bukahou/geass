@@ -5,6 +5,9 @@ import { X, User, Lock, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import { login as loginApi } from "@/api/auth";
+import { ForgotPasswordForm } from "./ForgotPasswordForm";
+
+type LoginView = "login" | "forgot";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -23,12 +26,16 @@ export function LoginModal({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [view, setView] = useState<LoginView>("login");
+  const [notice, setNotice] = useState(""); // 重置成功后的提示
 
   // 重置表单
   const resetForm = useCallback(() => {
     setUsername("");
     setPassword("");
     setError("");
+    setView("login");
+    setNotice("");
   }, []);
 
   // ESC 关闭
@@ -110,6 +117,16 @@ export function LoginModal({
 
         {/* 内容 */}
         <div className="p-8">
+          {view === "forgot" ? (
+            <ForgotPasswordForm
+              onBack={() => setView("login")}
+              onSuccess={() => {
+                setView("login");
+                setNotice(t("resetSuccess"));
+              }}
+            />
+          ) : (
+          <>
           {/* 标题 */}
           <h2 className="text-2xl font-bold text-center mb-2
                          text-gray-800 dark:text-gray-100">
@@ -118,6 +135,14 @@ export function LoginModal({
           <p className="text-sm text-center text-gray-500 dark:text-gray-400 mb-6">
             {t("welcomeBack")}
           </p>
+
+          {/* 重置成功提示 */}
+          {notice && (
+            <div className="mb-4 p-3 rounded-lg bg-green-50 dark:bg-green-900/20
+                            text-green-600 dark:text-green-400 text-sm text-center">
+              {notice}
+            </div>
+          )}
 
           {/* 表单 */}
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -193,9 +218,23 @@ export function LoginModal({
             </button>
           </form>
 
+          {/* 忘记密码 */}
+          <div className="mt-4 text-center">
+            <button
+              onClick={() => {
+                setError("");
+                setNotice("");
+                setView("forgot");
+              }}
+              className="text-sm text-gray-500 dark:text-gray-400 hover:text-purple-500"
+            >
+              {t("forgotPassword")}
+            </button>
+          </div>
+
           {/* 注册链接 */}
           {onSwitchToRegister && (
-            <div className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
+            <div className="mt-3 text-center text-sm text-gray-500 dark:text-gray-400">
               {t("noAccount")}{" "}
               <button
                 onClick={onSwitchToRegister}
@@ -204,6 +243,8 @@ export function LoginModal({
                 {t("register")}
               </button>
             </div>
+          )}
+          </>
           )}
         </div>
       </div>

@@ -10,10 +10,13 @@
 import type {
   AuthResult,
   AuthUser,
+  ForgotPasswordInput,
   LoginInput,
   RefreshInput,
   RefreshResult,
-  RegisterInput
+  RegisterInput,
+  ResetPasswordInput,
+  SendRegisterCodeInput
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -34,7 +37,20 @@ export const login = (
       );
     }
   /**
- * @summary 注册
+ * @summary 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+ */
+export const sendRegisterCode = (
+    sendRegisterCodeInput: SendRegisterCodeInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/auth/register/send-code`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: sendRegisterCodeInput
+    },
+      );
+    }
+  /**
+ * @summary 注册 (校验邮箱验证码)
  */
 export const register = (
     registerInput: RegisterInput,
@@ -43,6 +59,32 @@ export const register = (
       {url: `/api/auth/register`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerInput
+    },
+      );
+    }
+  /**
+ * @summary 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
+ */
+export const forgotPassword = (
+    forgotPasswordInput: ForgotPasswordInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/auth/forgot-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: forgotPasswordInput
+    },
+      );
+    }
+  /**
+ * @summary 凭验证码重置密码 (成功后踢所有 session)
+ */
+export const resetPassword = (
+    resetPasswordInput: ResetPasswordInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/auth/reset-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: resetPasswordInput
     },
       );
     }
@@ -73,6 +115,9 @@ export const logout = (
       );
     }
   export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>
+export type SendRegisterCodeResult = NonNullable<Awaited<ReturnType<typeof sendRegisterCode>>>
 export type RegisterResult = NonNullable<Awaited<ReturnType<typeof register>>>
+export type ForgotPasswordResult = NonNullable<Awaited<ReturnType<typeof forgotPassword>>>
+export type ResetPasswordResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
 export type RefreshTokenResult = NonNullable<Awaited<ReturnType<typeof refreshToken>>>
 export type LogoutResult = NonNullable<Awaited<ReturnType<typeof logout>>>
