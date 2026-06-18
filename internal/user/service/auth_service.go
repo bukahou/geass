@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/client"
+	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/repository"
@@ -24,11 +25,11 @@ type LoginInput struct {
 
 // LoginResult Login 返回。
 type LoginResult struct {
-	AccessToken       string
-	RefreshToken      string
-	AccessExpiresAt   time.Time
-	RefreshExpiresAt  time.Time
-	User              *model.User
+	AccessToken      string
+	RefreshToken     string
+	AccessExpiresAt  time.Time
+	RefreshExpiresAt time.Time
+	User             *model.User
 }
 
 // RegisterInput Register 请求参数。
@@ -36,6 +37,13 @@ type RegisterInput struct {
 	Username string
 	Password string
 	Nickname string // 可选, 不填用 username
+	Email    string
+	Code     string // 邮箱验证码 (6 位数字, SendRegisterCode 发到邮箱)
+}
+
+// SendRegisterCodeInput 发注册验证码请求参数。
+type SendRegisterCodeInput struct {
+	Username string
 	Email    string
 }
 
@@ -53,6 +61,10 @@ var (
 	ErrUserBanned = errors.New("账号已被封禁")
 	// ErrUsernameTaken 注册时用户名已存在。
 	ErrUsernameTaken = errors.New("用户名已存在")
+	// ErrEmailTaken 注册时邮箱已被占用。
+	ErrEmailTaken = errors.New("邮箱已被注册")
+	// ErrInvalidCode 注册验证码错误或已过期。
+	ErrInvalidCode = errors.New("验证码错误或已过期")
 	// ErrInvalidRefreshToken refresh_token 无效或过期。
 	ErrInvalidRefreshToken = errors.New("refresh_token 无效或已过期")
 )
@@ -60,6 +72,7 @@ var (
 // AuthService 是登录注册 / Token 生命周期管理的业务层。
 type AuthService interface {
 	Login(ctx context.Context, input LoginInput) (*LoginResult, error)
+	SendRegisterCode(ctx context.Context, input SendRegisterCodeInput) error
 	Register(ctx context.Context, input RegisterInput) (*model.User, error)
 	Logout(ctx context.Context, refreshToken string) error
 	Refresh(ctx context.Context, refreshToken string) (*RefreshResult, error)
@@ -69,6 +82,7 @@ type AuthService interface {
 type AuthServiceConfig struct {
 	AccessTokenTTL  time.Duration // 短 token, 默认 1h
 	RefreshTokenTTL time.Duration // 长 token, 默认 30d
+	RegisterCodeTTL time.Duration // 注册验证码 TTL, 默认 10min
 }
 
 type authService struct {
@@ -77,6 +91,8 @@ type authService struct {
 	sessionRepo repository.SessionRepository
 	loginRepo   repository.LoginRepository
 	authClient  client.AuthClient
+	verifStore  verification.Store
+	mailer      mailer.Mailer
 }
 
 // NewAuthService 工厂构造。
@@ -86,6 +102,8 @@ func NewAuthService(
 	sessionRepo repository.SessionRepository,
 	loginRepo repository.LoginRepository,
 	authClient client.AuthClient,
+	verifStore verification.Store,
+	mailerSvc mailer.Mailer,
 ) AuthService {
 	if cfg.AccessTokenTTL <= 0 {
 		cfg.AccessTokenTTL = time.Hour
@@ -93,12 +111,17 @@ func NewAuthService(
 	if cfg.RefreshTokenTTL <= 0 {
 		cfg.RefreshTokenTTL = 30 * 24 * time.Hour
 	}
+	if cfg.RegisterCodeTTL <= 0 {
+		cfg.RegisterCodeTTL = 10 * time.Minute
+	}
 	return &authService{
 		cfg:         cfg,
 		userRepo:    userRepo,
 		sessionRepo: sessionRepo,
 		loginRepo:   loginRepo,
 		authClient:  authClient,
+		verifStore:  verifStore,
+		mailer:      mailerSvc,
 	}
 }
 
@@ -195,31 +218,91 @@ func (s *authService) recordLoginAttempt(ctx context.Context, userID int64, inpu
 	_ = s.loginRepo.Insert(ctx, rec) // 失败仅丢日志, 不影响主流程
 }
 
+// ============ SendRegisterCode ============
+
+// SendRegisterCode 发注册验证码: fail-fast 查 username + email 重复 → 生成 6 位码
+// → 存内存 (key=email, 10min) → 发邮件。用户还不存在, 故 UserID=0。
+func (s *authService) SendRegisterCode(ctx context.Context, input SendRegisterCodeInput) error {
+	// 1. fail-fast 查重 (用户名 + 邮箱都过才发码, 避免用户收码填完才发现被占)
+	if exists, err := s.userRepo.ExistsByUsername(ctx, input.Username); err != nil {
+		return err
+	} else if exists {
+		return ErrUsernameTaken
+	}
+	if exists, err := s.userRepo.ExistsByEmail(ctx, input.Email); err != nil {
+		return err
+	} else if exists {
+		return ErrEmailTaken
+	}
+
+	// 2. 生成 6 位数字验证码
+	code, err := verification.GenerateCode()
+	if err != nil {
+		return err
+	}
+
+	// 3. 存内存 (key=email, 一邮箱一活跃码, 重发覆盖)
+	data := verification.Data{
+		Email:    input.Email,
+		Code:     code,
+		Purpose:  verification.PurposeRegister,
+		IssuedAt: time.Now(),
+	}
+	if err := s.verifStore.Set(ctx, input.Email, data, s.cfg.RegisterCodeTTL); err != nil {
+		return err
+	}
+
+	// 4. 发邮件 (noop mailer 会打印到控制台)
+	subject, body, err := mailer.RenderRegisterCode(mailer.TemplateData{
+		Username: input.Username,
+		Code:     code,
+	})
+	if err != nil {
+		return err
+	}
+	return s.mailer.Send(ctx, input.Email, subject, body)
+}
+
 // ============ Register ============
 
 func (s *authService) Register(ctx context.Context, input RegisterInput) (*model.User, error) {
-	// 1. 查重
-	exists, err := s.userRepo.ExistsByUsername(ctx, input.Username)
+	// 1. 查重 (再查一遍, 防两步之间被抢注的竞态)
+	if exists, err := s.userRepo.ExistsByUsername(ctx, input.Username); err != nil {
+		return nil, err
+	} else if exists {
+		return nil, ErrUsernameTaken
+	}
+	if exists, err := s.userRepo.ExistsByEmail(ctx, input.Email); err != nil {
+		return nil, err
+	} else if exists {
+		return nil, ErrEmailTaken
+	}
+
+	// 2. 校验验证码 (key=email, 比对 Code, 确认是注册用途)
+	stored, err := s.verifStore.Get(ctx, input.Email)
+	if errors.Is(err, verification.ErrNotFound) {
+		return nil, ErrInvalidCode
+	}
 	if err != nil {
 		return nil, err
 	}
-	if exists {
-		return nil, ErrUsernameTaken
+	if stored.Purpose != verification.PurposeRegister || stored.Code != input.Code {
+		return nil, ErrInvalidCode
 	}
 
-	// 2. BCrypt 哈希
+	// 3. BCrypt 哈希
 	hashed, err := password.Hash(input.Password)
 	if err != nil {
 		return nil, err
 	}
 
-	// 3. 默认 nickname = username
+	// 4. 默认 nickname = username
 	name := input.Nickname
 	if name == "" {
 		name = input.Username
 	}
 
-	// 4. Insert
+	// 5. Insert (验证码已证明邮箱归属 → email_verified=true)
 	user := &model.User{
 		Username:      input.Username,
 		Password:      hashed,
@@ -227,11 +310,14 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*model
 		Email:         input.Email,
 		Role:          1, // 普通用户
 		Status:        model.StatusActive,
-		EmailVerified: false,
+		EmailVerified: true,
 	}
 	if err := s.userRepo.Insert(ctx, user); err != nil {
 		return nil, err
 	}
+
+	// 6. 验证码用完即删 (防重放)
+	_ = s.verifStore.Delete(ctx, input.Email)
 	return user, nil
 }
 

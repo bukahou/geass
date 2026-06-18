@@ -38,17 +38,40 @@ func (s *Service) Login(ctx context.Context, username, password string) (*userv1
 	return resp.Msg, nil
 }
 
-func (s *Service) Register(ctx context.Context, username, password, nickname, email string) (*userv1.User, error) {
+func (s *Service) SendRegisterCode(ctx context.Context, username, email string) error {
+	_, err := s.user.Auth.SendRegisterCode(ctx, connect.NewRequest(&userv1.SendRegisterCodeRequest{
+		Username: username,
+		Email:    email,
+	}))
+	return err
+}
+
+func (s *Service) Register(ctx context.Context, username, password, nickname, email, code string) (*userv1.User, error) {
 	resp, err := s.user.Auth.Register(ctx, connect.NewRequest(&userv1.RegisterRequest{
 		Username: username,
 		Password: password,
 		Nickname: nickname,
 		Email:    email,
+		Code:     code,
 	}))
 	if err != nil {
 		return nil, err
 	}
 	return resp.Msg.User, nil
+}
+
+func (s *Service) ForgotPassword(ctx context.Context, email string) error {
+	_, err := s.user.User.ForgotPassword(ctx, connect.NewRequest(&userv1.ForgotPasswordRequest{Email: email}))
+	return err
+}
+
+func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword string) error {
+	_, err := s.user.User.ResetPassword(ctx, connect.NewRequest(&userv1.ResetPasswordRequest{
+		Email:       email,
+		Code:        code,
+		NewPassword: newPassword,
+	}))
+	return err
 }
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (*userv1.RefreshResponse, error) {

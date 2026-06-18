@@ -437,6 +437,11 @@ type FavoriteTarget struct {
 	MediaType string `json:"mediaType"`
 }
 
+// ForgotPasswordInput defines model for ForgotPasswordInput.
+type ForgotPasswordInput struct {
+	Email string `json:"email"`
+}
+
 // HistoryItem defines model for HistoryItem.
 type HistoryItem struct {
 	Episode     *int32 `json:"episode,omitempty"`
@@ -511,10 +516,26 @@ type RefreshResult struct {
 
 // RegisterInput defines model for RegisterInput.
 type RegisterInput struct {
-	Email    *string `json:"email,omitempty"`
+	// Code 6 位邮箱验证码
+	Code     string  `json:"code"`
+	Email    string  `json:"email"`
 	Nickname *string `json:"nickname,omitempty"`
 	Password string  `json:"password"`
 	Username string  `json:"username"`
+}
+
+// ResetPasswordInput defines model for ResetPasswordInput.
+type ResetPasswordInput struct {
+	// Code 6 位邮箱验证码
+	Code        string `json:"code"`
+	Email       string `json:"email"`
+	NewPassword string `json:"newPassword"`
+}
+
+// SendRegisterCodeInput defines model for SendRegisterCodeInput.
+type SendRegisterCodeInput struct {
+	Email    string `json:"email"`
+	Username string `json:"username"`
 }
 
 // Tag 标签 (DB 真实结构: 单一 name, 无多语言/颜色)
@@ -926,6 +947,9 @@ type UpdateUserRoleJSONRequestBody = UpdateRoleInput
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody = UpdateStatusInput
 
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody = ForgotPasswordInput
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginInput
 
@@ -937,6 +961,12 @@ type RefreshTokenJSONRequestBody = RefreshInput
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterInput
+
+// SendRegisterCodeJSONRequestBody defines body for SendRegisterCode for application/json ContentType.
+type SendRegisterCodeJSONRequestBody = SendRegisterCodeInput
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody = ResetPasswordInput
 
 // AddFavoriteJSONRequestBody defines body for AddFavorite for application/json ContentType.
 type AddFavoriteJSONRequestBody = FavoriteTarget
@@ -1009,6 +1039,9 @@ type ServerInterface interface {
 	// 观看数 +1
 	// (POST /api/anime/{id}/view)
 	IncrementAnimeView(w http.ResponseWriter, r *http.Request, id PathID)
+	// 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
+	// (POST /api/auth/forgot-password)
+	ForgotPassword(w http.ResponseWriter, r *http.Request)
 	// 登录
 	// (POST /api/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -1018,9 +1051,15 @@ type ServerInterface interface {
 	// 刷新 access token
 	// (POST /api/auth/refresh)
 	RefreshToken(w http.ResponseWriter, r *http.Request)
-	// 注册
+	// 注册 (校验邮箱验证码)
 	// (POST /api/auth/register)
 	Register(w http.ResponseWriter, r *http.Request)
+	// 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+	// (POST /api/auth/register/send-code)
+	SendRegisterCode(w http.ResponseWriter, r *http.Request)
+	// 凭验证码重置密码 (成功后踢所有 session)
+	// (POST /api/auth/reset-password)
+	ResetPassword(w http.ResponseWriter, r *http.Request)
 	// AV 列表 (按 query 过滤)
 	// (GET /api/av)
 	ListAv(w http.ResponseWriter, r *http.Request, params ListAvParams)
@@ -1816,6 +1855,20 @@ func (siw *ServerInterfaceWrapper) IncrementAnimeView(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ForgotPassword operation middleware
+func (siw *ServerInterfaceWrapper) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgotPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
@@ -1863,6 +1916,34 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Register(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendRegisterCode operation middleware
+func (siw *ServerInterfaceWrapper) SendRegisterCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendRegisterCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetPassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3344,10 +3425,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}/episodes", wrapper.ListAnimeEpisodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/anime/{id}/episodes/{num}", wrapper.GetAnimeEpisode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/anime/{id}/view", wrapper.IncrementAnimeView)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/forgot-password", wrapper.ForgotPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/refresh", wrapper.RefreshToken)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register", wrapper.Register)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/register/send-code", wrapper.SendRegisterCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/auth/reset-password", wrapper.ResetPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av", wrapper.ListAv)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/actresses", wrapper.ListAvActresses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/search", wrapper.SearchAv)
@@ -3748,6 +3832,22 @@ func (response IncrementAnimeView204Response) VisitIncrementAnimeViewResponse(w 
 	return nil
 }
 
+type ForgotPasswordRequestObject struct {
+	Body *ForgotPasswordJSONRequestBody
+}
+
+type ForgotPasswordResponseObject interface {
+	VisitForgotPasswordResponse(w http.ResponseWriter) error
+}
+
+type ForgotPassword204Response struct {
+}
+
+func (response ForgotPassword204Response) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
 }
@@ -3842,6 +3942,38 @@ func (response Register200JSONResponse) VisitRegisterResponse(w http.ResponseWri
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type SendRegisterCodeRequestObject struct {
+	Body *SendRegisterCodeJSONRequestBody
+}
+
+type SendRegisterCodeResponseObject interface {
+	VisitSendRegisterCodeResponse(w http.ResponseWriter) error
+}
+
+type SendRegisterCode204Response struct {
+}
+
+func (response SendRegisterCode204Response) VisitSendRegisterCodeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetPasswordRequestObject struct {
+	Body *ResetPasswordJSONRequestBody
+}
+
+type ResetPasswordResponseObject interface {
+	VisitResetPasswordResponse(w http.ResponseWriter) error
+}
+
+type ResetPassword204Response struct {
+}
+
+func (response ResetPassword204Response) VisitResetPasswordResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
 }
 
 type ListAvRequestObject struct {
@@ -4762,6 +4894,9 @@ type StrictServerInterface interface {
 	// 观看数 +1
 	// (POST /api/anime/{id}/view)
 	IncrementAnimeView(ctx context.Context, request IncrementAnimeViewRequestObject) (IncrementAnimeViewResponseObject, error)
+	// 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
+	// (POST /api/auth/forgot-password)
+	ForgotPassword(ctx context.Context, request ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error)
 	// 登录
 	// (POST /api/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -4771,9 +4906,15 @@ type StrictServerInterface interface {
 	// 刷新 access token
 	// (POST /api/auth/refresh)
 	RefreshToken(ctx context.Context, request RefreshTokenRequestObject) (RefreshTokenResponseObject, error)
-	// 注册
+	// 注册 (校验邮箱验证码)
 	// (POST /api/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+	// (POST /api/auth/register/send-code)
+	SendRegisterCode(ctx context.Context, request SendRegisterCodeRequestObject) (SendRegisterCodeResponseObject, error)
+	// 凭验证码重置密码 (成功后踢所有 session)
+	// (POST /api/auth/reset-password)
+	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
 	// AV 列表 (按 query 过滤)
 	// (GET /api/av)
 	ListAv(ctx context.Context, request ListAvRequestObject) (ListAvResponseObject, error)
@@ -5322,6 +5463,37 @@ func (sh *strictHandler) IncrementAnimeView(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ForgotPassword operation middleware
+func (sh *strictHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var request ForgotPasswordRequestObject
+
+	var body ForgotPasswordJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ForgotPassword(ctx, request.(ForgotPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgotPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgotPasswordResponseObject); ok {
+		if err := validResponse.VisitForgotPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Login operation middleware
 func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var request LoginRequestObject
@@ -5439,6 +5611,68 @@ func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RegisterResponseObject); ok {
 		if err := validResponse.VisitRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendRegisterCode operation middleware
+func (sh *strictHandler) SendRegisterCode(w http.ResponseWriter, r *http.Request) {
+	var request SendRegisterCodeRequestObject
+
+	var body SendRegisterCodeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SendRegisterCode(ctx, request.(SendRegisterCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendRegisterCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendRegisterCodeResponseObject); ok {
+		if err := validResponse.VisitSendRegisterCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetPassword operation middleware
+func (sh *strictHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var request ResetPasswordRequestObject
+
+	var body ResetPasswordJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetPassword(ctx, request.(ResetPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetPasswordResponseObject); ok {
+		if err := validResponse.VisitResetPasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

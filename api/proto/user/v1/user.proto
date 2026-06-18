@@ -123,7 +123,11 @@ service AuthService {
   // user_id 从请求体推断 (此时未登录)。
   rpc Login(LoginRequest) returns (LoginResponse);
 
-  // Register 注册: 查重 + BCrypt 哈希 + insert users。
+  // SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
+  // 用户还未创建 (无登录态), 走公开端点。
+  rpc SendRegisterCode(SendRegisterCodeRequest) returns (SendRegisterCodeResponse);
+
+  // Register 注册: 再查重 + 校验验证码 + BCrypt 哈希 + insert users (email_verified=true)。
   rpc Register(RegisterRequest) returns (RegisterResponse);
 
   // Logout 登出: 标记 user_sessions.is_valid=0 (不删行, 保留审计)。
@@ -149,11 +153,19 @@ message LoginResponse {
   User user = 5;
 }
 
+message SendRegisterCodeRequest {
+  string username = 1;        // ≥3 字符 (fail-fast 查重)
+  string email = 2;           // 收验证码的邮箱 (查重 + 发码)
+}
+
+message SendRegisterCodeResponse {}
+
 message RegisterRequest {
   string username = 1;        // ≥3 字符
   string password = 2;        // ≥6 字符
   string nickname = 3;        // 可选, 不填用 username
-  string email = 4;           // 可选, 用于发邮件验证
+  string email = 4;           // 必填, 验证码绑定的邮箱
+  string code = 5;            // 6 位邮箱验证码
 }
 
 message RegisterResponse {
@@ -280,14 +292,16 @@ message VerifyEmailRequest {
 message VerifyEmailResponse {}
 
 // 找回密码 (此时未登录, 用 email 找回, 不走 metadata)
+// 验证码式: ForgotPassword 发 6 位码到邮箱, ResetPassword 验码 + 改密。
 message ForgotPasswordRequest {
   string email = 1;
 }
 message ForgotPasswordResponse {}
 
 message ResetPasswordRequest {
-  string token = 1;
-  string new_password = 2;
+  string email = 1;        // 重置目标邮箱 (验证码绑定的邮箱)
+  string code = 2;         // 6 位邮箱验证码
+  string new_password = 3; // 新密码 (≥6 字符)
 }
 message ResetPasswordResponse {}
 

@@ -12,6 +12,9 @@
 import {
   login as loginApi,
   register as registerApi,
+  sendRegisterCode as sendRegisterCodeApi,
+  forgotPassword as forgotPasswordApi,
+  resetPassword as resetPasswordApi,
   refreshToken as refreshApi,
   logout as logoutApi,
 } from "@/api/generated/auth/auth";
@@ -52,18 +55,38 @@ export async function login(params: { username: string; password: string }): Pro
   return { user: toUser(r.user), accessToken: r.accessToken, refreshToken: r.refreshToken };
 }
 
-/** 注册 (返回用户; 不自动登录) */
+/** 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱; 失败抛错) */
+export async function sendRegisterCode(params: { username: string; email: string }): Promise<void> {
+  await sendRegisterCodeApi(params);
+}
+
+/** 注册 (校验邮箱验证码; 返回用户; 不自动登录) */
 export async function register(params: {
   username: string;
   password: string;
+  email: string;
+  code: string;
   nickname?: string;
-  email?: string;
 }): Promise<User> {
   const u = (await registerApi(params)) as any;
   if (!u?.id) {
     throw new Error(u?.message || "注册失败");
   }
   return toUser(u);
+}
+
+/** 发重置密码验证码 (防枚举: 邮箱不存在也成功返回, 不抛错) */
+export async function forgotPassword(params: { email: string }): Promise<void> {
+  await forgotPasswordApi(params);
+}
+
+/** 凭验证码重置密码 (成功后所有 session 失效; 失败抛错) */
+export async function resetPassword(params: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<void> {
+  await resetPasswordApi(params);
 }
 
 /** 刷新 access token (用 refreshToken 换新 accessToken) */
