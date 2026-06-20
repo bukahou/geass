@@ -257,6 +257,7 @@ export function MediaDetailModal({
                     ura_anime: "bg-rose-100/80 dark:bg-rose-900/20 text-rose-700 dark:text-rose-300",
                     album: "bg-teal-100/80 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300",
                     threed: "bg-gray-100/80 dark:bg-gray-900/20 text-gray-700 dark:text-gray-300",
+                    clip: "bg-pink-100/80 dark:bg-pink-900/20 text-pink-700 dark:text-pink-300",
                     drama: "bg-amber-100/80 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300",
                   }[item.itemType] || "bg-violet-100/80 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300";
 

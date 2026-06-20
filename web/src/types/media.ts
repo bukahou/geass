@@ -249,7 +249,7 @@ export interface Drama {
 // 媒体类型枚举
 // ========================================
 
-export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "album" | "drama";
+export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama";
 
 export interface MediaTypeInfo {
   type: MediaType;

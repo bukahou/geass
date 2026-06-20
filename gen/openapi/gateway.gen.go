@@ -17,6 +17,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ClipRankingInputOrder.
+const (
+	ClipRankingInputOrderFavorite ClipRankingInputOrder = "favorite"
+	ClipRankingInputOrderRelease  ClipRankingInputOrder = "release"
+	ClipRankingInputOrderView     ClipRankingInputOrder = "view"
+)
+
+// Valid indicates whether the value is a known member of the ClipRankingInputOrder enum.
+func (e ClipRankingInputOrder) Valid() bool {
+	switch e {
+	case ClipRankingInputOrderFavorite:
+		return true
+	case ClipRankingInputOrderRelease:
+		return true
+	case ClipRankingInputOrderView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ThreedRankingInputOrder.
 const (
 	ThreedRankingInputOrderFavorite ThreedRankingInputOrder = "favorite"
@@ -142,19 +163,19 @@ func (e RankDramaParamsBy) Valid() bool {
 
 // Defines values for ListUraAnimeParamsOrder.
 const (
-	ListUraAnimeParamsOrderFavorite ListUraAnimeParamsOrder = "favorite"
-	ListUraAnimeParamsOrderRelease  ListUraAnimeParamsOrder = "release"
-	ListUraAnimeParamsOrderView     ListUraAnimeParamsOrder = "view"
+	Favorite ListUraAnimeParamsOrder = "favorite"
+	Release  ListUraAnimeParamsOrder = "release"
+	View     ListUraAnimeParamsOrder = "view"
 )
 
 // Valid indicates whether the value is a known member of the ListUraAnimeParamsOrder enum.
 func (e ListUraAnimeParamsOrder) Valid() bool {
 	switch e {
-	case ListUraAnimeParamsOrderFavorite:
+	case Favorite:
 		return true
-	case ListUraAnimeParamsOrderRelease:
+	case Release:
 		return true
-	case ListUraAnimeParamsOrderView:
+	case View:
 		return true
 	default:
 		return false
@@ -350,6 +371,106 @@ type BatchCheckInput struct {
 // BatchCheckResult defines model for BatchCheckResult.
 type BatchCheckResult struct {
 	FavoritedIds []int64 `json:"favoritedIds"`
+}
+
+// Clip 网络成人短剧元数据 (元数据全可选, isAmateur 后端派生)
+type Clip struct {
+	// Actors 演员 (逗号分隔多演员
+	Actors *string `json:"actors,omitempty"`
+
+	// CoverUrl 完整 CDN URL
+	CoverUrl      *string    `json:"coverUrl,omitempty"`
+	CreatedAt     *time.Time `json:"createdAt,omitempty"`
+	Description   *string    `json:"description,omitempty"`
+	FavoriteCount *int64     `json:"favoriteCount,omitempty"`
+	Id            int64      `json:"id"`
+
+	// IsAmateur maker 空=网友自制 (后端派生, 前端别自己判)
+	IsAmateur bool `json:"isAmateur"`
+
+	// Maker 厂牌 (麻豆/蜜桃/天美); 空=网友自制
+	Maker       *string    `json:"maker,omitempty"`
+	ReleaseDate *time.Time `json:"releaseDate,omitempty"`
+	Title       string     `json:"title"`
+
+	// TotalEpisodes 0=未知 1=单集 >1=多集
+	TotalEpisodes int32      `json:"totalEpisodes"`
+	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
+	ViewCount     *int64     `json:"viewCount,omitempty"`
+}
+
+// ClipByActorInput defines model for ClipByActorInput.
+type ClipByActorInput struct {
+	// Actor 单个演员名 (从 used-actors 选
+	Actor    string `json:"actor"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// ClipByTagsInput defines model for ClipByTagsInput.
+type ClipByTagsInput struct {
+	Page     *int32  `json:"page,omitempty"`
+	PageSize *int32  `json:"pageSize,omitempty"`
+	TagIds   []int64 `json:"tagIds"`
+}
+
+// ClipDetail clip 详情 = 主体 + 分集 URL 列表 + tagIds (永远多集嵌套, 前端纯消费)
+type ClipDetail struct {
+	// Clip 网络成人短剧元数据 (元数据全可选, isAmateur 后端派生)
+	Clip     Clip          `json:"clip"`
+	Episodes []ClipEpisode `json:"episodes"`
+	TagIds   []int64       `json:"tagIds"`
+}
+
+// ClipDetailInput defines model for ClipDetailInput.
+type ClipDetailInput struct {
+	Id int64 `json:"id"`
+}
+
+// ClipEpisode 一集播放信息 (后端拼好的完整 URL)
+type ClipEpisode struct {
+	// Num 集号 (1-based)
+	Num int32 `json:"num"`
+
+	// Url 完整可播放 URL
+	Url string `json:"url"`
+}
+
+// ClipListInput defines model for ClipListInput.
+type ClipListInput struct {
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// ClipPage clip 分页列表
+type ClipPage struct {
+	List       []Clip `json:"list"`
+	Page       int32  `json:"page"`
+	PageSize   int32  `json:"pageSize"`
+	Total      int64  `json:"total"`
+	TotalPages int32  `json:"totalPages"`
+}
+
+// ClipRankingInput defines model for ClipRankingInput.
+type ClipRankingInput struct {
+	Order    *ClipRankingInputOrder `json:"order,omitempty"`
+	Page     *int32                 `json:"page,omitempty"`
+	PageSize *int32                 `json:"pageSize,omitempty"`
+}
+
+// ClipRankingInputOrder defines model for ClipRankingInput.Order.
+type ClipRankingInputOrder string
+
+// ClipSearchInput defines model for ClipSearchInput.
+type ClipSearchInput struct {
+	Keyword  string `json:"keyword"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// ClipViewInput defines model for ClipViewInput.
+type ClipViewInput struct {
+	Id int64 `json:"id"`
 }
 
 // Drama 影视剧元数据 (列表项)。int64 字段为 number, 时间为 ISO8601 string。
@@ -1079,6 +1200,27 @@ type SendRegisterCodeJSONRequestBody = SendRegisterCodeInput
 // ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
 type ResetPasswordJSONRequestBody = ResetPasswordInput
 
+// ListClipByActorJSONRequestBody defines body for ListClipByActor for application/json ContentType.
+type ListClipByActorJSONRequestBody = ClipByActorInput
+
+// ListClipByTagsJSONRequestBody defines body for ListClipByTags for application/json ContentType.
+type ListClipByTagsJSONRequestBody = ClipByTagsInput
+
+// GetClipDetailJSONRequestBody defines body for GetClipDetail for application/json ContentType.
+type GetClipDetailJSONRequestBody = ClipDetailInput
+
+// ListClipJSONRequestBody defines body for ListClip for application/json ContentType.
+type ListClipJSONRequestBody = ClipListInput
+
+// RankClipJSONRequestBody defines body for RankClip for application/json ContentType.
+type RankClipJSONRequestBody = ClipRankingInput
+
+// SearchClipJSONRequestBody defines body for SearchClip for application/json ContentType.
+type SearchClipJSONRequestBody = ClipSearchInput
+
+// IncrementClipViewJSONRequestBody defines body for IncrementClipView for application/json ContentType.
+type IncrementClipViewJSONRequestBody = ClipViewInput
+
 // AddFavoriteJSONRequestBody defines body for AddFavorite for application/json ContentType.
 type AddFavoriteJSONRequestBody = FavoriteTarget
 
@@ -1207,6 +1349,33 @@ type ServerInterface interface {
 	// 观看数 +1
 	// (POST /api/av/{id}/view)
 	IncrementAvView(w http.ResponseWriter, r *http.Request, id PathID)
+	// clip 演员筛选 (单演员精确, FIND_IN_SET)
+	// (POST /api/clip/by-actor)
+	ListClipByActor(w http.ResponseWriter, r *http.Request)
+	// clip 标签筛选 (AND - 同时含全部 tagIds)
+	// (POST /api/clip/by-tags)
+	ListClipByTags(w http.ResponseWriter, r *http.Request)
+	// clip 详情 (含分集 URL 列表 + tagIds)
+	// (POST /api/clip/detail)
+	GetClipDetail(w http.ResponseWriter, r *http.Request)
+	// clip 列表 (分页浏览)
+	// (POST /api/clip/list)
+	ListClip(w http.ResponseWriter, r *http.Request)
+	// clip 排序列表 (view/favorite/release)
+	// (POST /api/clip/ranking)
+	RankClip(w http.ResponseWriter, r *http.Request)
+	// clip 名字检索 (title + actors 两列模糊)
+	// (POST /api/clip/search)
+	SearchClip(w http.ResponseWriter, r *http.Request)
+	// clip 在用演员列表 (去重单名, 后端 split)
+	// (POST /api/clip/used-actors)
+	ListClipUsedActors(w http.ResponseWriter, r *http.Request)
+	// clip 在用题材标签 (去重, 去死标签)
+	// (POST /api/clip/used-tags)
+	ListClipUsedTags(w http.ResponseWriter, r *http.Request)
+	// clip 观看数 +1
+	// (POST /api/clip/view)
+	IncrementClipView(w http.ResponseWriter, r *http.Request)
 	// 影视剧列表 (按 query 过滤)
 	// (GET /api/drama)
 	ListDrama(w http.ResponseWriter, r *http.Request, params ListDramaParams)
@@ -2331,6 +2500,132 @@ func (siw *ServerInterfaceWrapper) IncrementAvView(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.IncrementAvView(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListClipByActor operation middleware
+func (siw *ServerInterfaceWrapper) ListClipByActor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClipByActor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListClipByTags operation middleware
+func (siw *ServerInterfaceWrapper) ListClipByTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClipByTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClipDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetClipDetail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClipDetail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListClip operation middleware
+func (siw *ServerInterfaceWrapper) ListClip(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClip(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RankClip operation middleware
+func (siw *ServerInterfaceWrapper) RankClip(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RankClip(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchClip operation middleware
+func (siw *ServerInterfaceWrapper) SearchClip(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchClip(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListClipUsedActors operation middleware
+func (siw *ServerInterfaceWrapper) ListClipUsedActors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClipUsedActors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListClipUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListClipUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListClipUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IncrementClipView operation middleware
+func (siw *ServerInterfaceWrapper) IncrementClipView(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IncrementClipView(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3686,6 +3981,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/used-tags", wrapper.ListAvUsedTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/av/{id}", wrapper.GetAvById)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/av/{id}/view", wrapper.IncrementAvView)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/by-actor", wrapper.ListClipByActor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/by-tags", wrapper.ListClipByTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/detail", wrapper.GetClipDetail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/list", wrapper.ListClip)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/ranking", wrapper.RankClip)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/search", wrapper.SearchClip)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/used-actors", wrapper.ListClipUsedActors)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/used-tags", wrapper.ListClipUsedTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/clip/view", wrapper.IncrementClipView)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama", wrapper.ListDrama)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/ranking", wrapper.RankDrama)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/drama/search", wrapper.SearchDrama)
@@ -4365,6 +4669,210 @@ type IncrementAvView204Response struct {
 }
 
 func (response IncrementAvView204Response) VisitIncrementAvViewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ListClipByActorRequestObject struct {
+	Body *ListClipByActorJSONRequestBody
+}
+
+type ListClipByActorResponseObject interface {
+	VisitListClipByActorResponse(w http.ResponseWriter) error
+}
+
+type ListClipByActor200JSONResponse ClipPage
+
+func (response ListClipByActor200JSONResponse) VisitListClipByActorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListClipByTagsRequestObject struct {
+	Body *ListClipByTagsJSONRequestBody
+}
+
+type ListClipByTagsResponseObject interface {
+	VisitListClipByTagsResponse(w http.ResponseWriter) error
+}
+
+type ListClipByTags200JSONResponse ClipPage
+
+func (response ListClipByTags200JSONResponse) VisitListClipByTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClipDetailRequestObject struct {
+	Body *GetClipDetailJSONRequestBody
+}
+
+type GetClipDetailResponseObject interface {
+	VisitGetClipDetailResponse(w http.ResponseWriter) error
+}
+
+type GetClipDetail200JSONResponse ClipDetail
+
+func (response GetClipDetail200JSONResponse) VisitGetClipDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClipDetail404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetClipDetail404JSONResponse) VisitGetClipDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListClipRequestObject struct {
+	Body *ListClipJSONRequestBody
+}
+
+type ListClipResponseObject interface {
+	VisitListClipResponse(w http.ResponseWriter) error
+}
+
+type ListClip200JSONResponse ClipPage
+
+func (response ListClip200JSONResponse) VisitListClipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RankClipRequestObject struct {
+	Body *RankClipJSONRequestBody
+}
+
+type RankClipResponseObject interface {
+	VisitRankClipResponse(w http.ResponseWriter) error
+}
+
+type RankClip200JSONResponse ClipPage
+
+func (response RankClip200JSONResponse) VisitRankClipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchClipRequestObject struct {
+	Body *SearchClipJSONRequestBody
+}
+
+type SearchClipResponseObject interface {
+	VisitSearchClipResponse(w http.ResponseWriter) error
+}
+
+type SearchClip200JSONResponse ClipPage
+
+func (response SearchClip200JSONResponse) VisitSearchClipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListClipUsedActorsRequestObject struct {
+}
+
+type ListClipUsedActorsResponseObject interface {
+	VisitListClipUsedActorsResponse(w http.ResponseWriter) error
+}
+
+type ListClipUsedActors200JSONResponse []string
+
+func (response ListClipUsedActors200JSONResponse) VisitListClipUsedActorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListClipUsedTagsRequestObject struct {
+}
+
+type ListClipUsedTagsResponseObject interface {
+	VisitListClipUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListClipUsedTags200JSONResponse []Tag
+
+func (response ListClipUsedTags200JSONResponse) VisitListClipUsedTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IncrementClipViewRequestObject struct {
+	Body *IncrementClipViewJSONRequestBody
+}
+
+type IncrementClipViewResponseObject interface {
+	VisitIncrementClipViewResponse(w http.ResponseWriter) error
+}
+
+type IncrementClipView204Response struct {
+}
+
+func (response IncrementClipView204Response) VisitIncrementClipViewResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
@@ -5349,6 +5857,33 @@ type StrictServerInterface interface {
 	// 观看数 +1
 	// (POST /api/av/{id}/view)
 	IncrementAvView(ctx context.Context, request IncrementAvViewRequestObject) (IncrementAvViewResponseObject, error)
+	// clip 演员筛选 (单演员精确, FIND_IN_SET)
+	// (POST /api/clip/by-actor)
+	ListClipByActor(ctx context.Context, request ListClipByActorRequestObject) (ListClipByActorResponseObject, error)
+	// clip 标签筛选 (AND - 同时含全部 tagIds)
+	// (POST /api/clip/by-tags)
+	ListClipByTags(ctx context.Context, request ListClipByTagsRequestObject) (ListClipByTagsResponseObject, error)
+	// clip 详情 (含分集 URL 列表 + tagIds)
+	// (POST /api/clip/detail)
+	GetClipDetail(ctx context.Context, request GetClipDetailRequestObject) (GetClipDetailResponseObject, error)
+	// clip 列表 (分页浏览)
+	// (POST /api/clip/list)
+	ListClip(ctx context.Context, request ListClipRequestObject) (ListClipResponseObject, error)
+	// clip 排序列表 (view/favorite/release)
+	// (POST /api/clip/ranking)
+	RankClip(ctx context.Context, request RankClipRequestObject) (RankClipResponseObject, error)
+	// clip 名字检索 (title + actors 两列模糊)
+	// (POST /api/clip/search)
+	SearchClip(ctx context.Context, request SearchClipRequestObject) (SearchClipResponseObject, error)
+	// clip 在用演员列表 (去重单名, 后端 split)
+	// (POST /api/clip/used-actors)
+	ListClipUsedActors(ctx context.Context, request ListClipUsedActorsRequestObject) (ListClipUsedActorsResponseObject, error)
+	// clip 在用题材标签 (去重, 去死标签)
+	// (POST /api/clip/used-tags)
+	ListClipUsedTags(ctx context.Context, request ListClipUsedTagsRequestObject) (ListClipUsedTagsResponseObject, error)
+	// clip 观看数 +1
+	// (POST /api/clip/view)
+	IncrementClipView(ctx context.Context, request IncrementClipViewRequestObject) (IncrementClipViewResponseObject, error)
 	// 影视剧列表 (按 query 过滤)
 	// (GET /api/drama)
 	ListDrama(ctx context.Context, request ListDramaRequestObject) (ListDramaResponseObject, error)
@@ -6262,6 +6797,271 @@ func (sh *strictHandler) IncrementAvView(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(IncrementAvViewResponseObject); ok {
 		if err := validResponse.VisitIncrementAvViewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListClipByActor operation middleware
+func (sh *strictHandler) ListClipByActor(w http.ResponseWriter, r *http.Request) {
+	var request ListClipByActorRequestObject
+
+	var body ListClipByActorJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListClipByActor(ctx, request.(ListClipByActorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListClipByActor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListClipByActorResponseObject); ok {
+		if err := validResponse.VisitListClipByActorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListClipByTags operation middleware
+func (sh *strictHandler) ListClipByTags(w http.ResponseWriter, r *http.Request) {
+	var request ListClipByTagsRequestObject
+
+	var body ListClipByTagsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListClipByTags(ctx, request.(ListClipByTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListClipByTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListClipByTagsResponseObject); ok {
+		if err := validResponse.VisitListClipByTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetClipDetail operation middleware
+func (sh *strictHandler) GetClipDetail(w http.ResponseWriter, r *http.Request) {
+	var request GetClipDetailRequestObject
+
+	var body GetClipDetailJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetClipDetail(ctx, request.(GetClipDetailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetClipDetail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetClipDetailResponseObject); ok {
+		if err := validResponse.VisitGetClipDetailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListClip operation middleware
+func (sh *strictHandler) ListClip(w http.ResponseWriter, r *http.Request) {
+	var request ListClipRequestObject
+
+	var body ListClipJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListClip(ctx, request.(ListClipRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListClip")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListClipResponseObject); ok {
+		if err := validResponse.VisitListClipResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RankClip operation middleware
+func (sh *strictHandler) RankClip(w http.ResponseWriter, r *http.Request) {
+	var request RankClipRequestObject
+
+	var body RankClipJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RankClip(ctx, request.(RankClipRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RankClip")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RankClipResponseObject); ok {
+		if err := validResponse.VisitRankClipResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchClip operation middleware
+func (sh *strictHandler) SearchClip(w http.ResponseWriter, r *http.Request) {
+	var request SearchClipRequestObject
+
+	var body SearchClipJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchClip(ctx, request.(SearchClipRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchClip")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchClipResponseObject); ok {
+		if err := validResponse.VisitSearchClipResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListClipUsedActors operation middleware
+func (sh *strictHandler) ListClipUsedActors(w http.ResponseWriter, r *http.Request) {
+	var request ListClipUsedActorsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListClipUsedActors(ctx, request.(ListClipUsedActorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListClipUsedActors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListClipUsedActorsResponseObject); ok {
+		if err := validResponse.VisitListClipUsedActorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListClipUsedTags operation middleware
+func (sh *strictHandler) ListClipUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListClipUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListClipUsedTags(ctx, request.(ListClipUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListClipUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListClipUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListClipUsedTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IncrementClipView operation middleware
+func (sh *strictHandler) IncrementClipView(w http.ResponseWriter, r *http.Request) {
+	var request IncrementClipViewRequestObject
+
+	var body IncrementClipViewJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.IncrementClipView(ctx, request.(IncrementClipViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IncrementClipView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IncrementClipViewResponseObject); ok {
+		if err := validResponse.VisitIncrementClipViewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

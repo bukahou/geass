@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, Film, Video, Music, PlayCircle, Tv } from "lucide-react";
+import { Heart, Film, Video, Music, PlayCircle, Tv, Box, Clapperboard } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import { useFavoriteStore } from "@/store/favoriteStore";
@@ -21,6 +21,8 @@ const mediaTypeOptions: { key: MediaType; icon: typeof Film }[] = [
   { key: "drama", icon: Tv },
   { key: "av", icon: Video },
   { key: "ura_anime", icon: PlayCircle },
+  { key: "threed", icon: Box },
+  { key: "clip", icon: Clapperboard },
   { key: "album", icon: Music },
 ];
 
@@ -191,6 +193,7 @@ export default function FavoritesPage() {
       av: tNav("video"),
       ura_anime: tNav("uraAnime"),
       threed: tNav("threed"),
+      clip: tNav("clip"),
       album: tNav("music"),
     };
     return labels[type];

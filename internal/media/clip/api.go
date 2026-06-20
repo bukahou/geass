@@ -1,0 +1,151 @@
+package clip
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	clipv1 "github.com/bukahou/geass-v3/gen/media/clip/v1"
+	"github.com/bukahou/geass-v3/gen/media/clip/v1/clipv1connect"
+)
+
+// API 是 ClipService 的 gRPC handler 层。
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+// 编译期断言: 确保实现了 ClipServiceHandler 全部方法。
+var _ clipv1connect.ClipServiceHandler = (*API)(nil)
+
+// ============ 单条 / 批量 ============
+
+func (a *API) GetByID(ctx context.Context, req *connect.Request[clipv1.GetByIDRequest]) (*connect.Response[clipv1.GetByIDResponse], error) {
+	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if d == nil {
+		return nil, notFound("clip")
+	}
+	return connect.NewResponse(&clipv1.GetByIDResponse{Detail: clipDetailToProto(d)}), nil
+}
+
+func (a *API) ListByIDs(ctx context.Context, req *connect.Request[clipv1.ListByIDsRequest]) (*connect.Response[clipv1.ListByIDsResponse], error) {
+	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListByIDsResponse{Items: clipsToProto(items)}), nil
+}
+
+// ============ 分页列表 ============
+
+func (a *API) ListAll(ctx context.Context, req *connect.Request[clipv1.ListAllRequest]) (*connect.Response[clipv1.ListAllResponse], error) {
+	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListAllResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByOrder(ctx context.Context, req *connect.Request[clipv1.ListByOrderRequest]) (*connect.Response[clipv1.ListByOrderResponse], error) {
+	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListByOrderResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 搜索 ============
+
+func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[clipv1.SearchByKeywordRequest]) (*connect.Response[clipv1.SearchByKeywordResponse], error) {
+	p, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 标签筛选 ============
+
+func (a *API) ListByTags(ctx context.Context, req *connect.Request[clipv1.ListByTagsRequest]) (*connect.Response[clipv1.ListByTagsResponse], error) {
+	p, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListByTagsResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[clipv1.ListUsedTagIDsRequest]) (*connect.Response[clipv1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 演员筛选 (clip 独有) ============
+
+func (a *API) ListByActor(ctx context.Context, req *connect.Request[clipv1.ListByActorRequest]) (*connect.Response[clipv1.ListByActorResponse], error) {
+	p, err := a.svc.ListByActor(ctx, req.Msg.GetActor(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListByActorResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedActors(ctx context.Context, req *connect.Request[clipv1.ListUsedActorsRequest]) (*connect.Response[clipv1.ListUsedActorsResponse], error) {
+	actors, err := a.svc.ListUsedActors(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.ListUsedActorsResponse{Actors: actors}), nil
+}
+
+// ============ Tag ID ============
+
+func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[clipv1.GetTagIDsRequest]) (*connect.Response[clipv1.GetTagIDsResponse], error) {
+	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetClipId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 统计变更 ============
+
+func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[clipv1.IncrementViewCountRequest]) (*connect.Response[clipv1.IncrementViewCountResponse], error) {
+	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.IncrementViewCountResponse{}), nil
+}
+
+func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[clipv1.IncrementFavoriteCountRequest]) (*connect.Response[clipv1.IncrementFavoriteCountResponse], error) {
+	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.IncrementFavoriteCountResponse{}), nil
+}
+
+func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[clipv1.DecrementFavoriteCountRequest]) (*connect.Response[clipv1.DecrementFavoriteCountResponse], error) {
+	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&clipv1.DecrementFavoriteCountResponse{}), nil
+}
+
+// ============ helpers ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func notFound(resource string) error {
+	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
+}

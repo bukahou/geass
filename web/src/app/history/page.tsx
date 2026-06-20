@@ -13,6 +13,8 @@ import {
   Play,
   AlertCircle,
   Tv,
+  Box,
+  Clapperboard,
 } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
@@ -30,6 +32,8 @@ const mediaTypeOptions: { key: MediaType; icon: typeof Film }[] = [
   { key: "drama", icon: Tv },
   { key: "av", icon: Video },
   { key: "ura_anime", icon: PlayCircle },
+  { key: "threed", icon: Box },
+  { key: "clip", icon: Clapperboard },
   { key: "album", icon: Music },
 ];
 
@@ -87,6 +91,22 @@ function extractMediaInfo(mediaType: string, mediaInfo: any): HistoryWithMedia["
         coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
         folderUrl: mediaInfo.mediaFolder || mediaInfo.videoURL || "",
         totalEpisodes: mediaInfo.episodes || 1,
+      };
+    case "threed":
+      return {
+        title: mediaInfo.title || "",
+        subtitle: mediaInfo.studio || "",
+        coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
+        folderUrl: mediaInfo.mediaFolder || "",
+        totalEpisodes: mediaInfo.totalEpisodes || 1,
+      };
+    case "clip":
+      return {
+        title: mediaInfo.title || "",
+        subtitle: mediaInfo.actors || mediaInfo.maker || "",
+        coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
+        folderUrl: mediaInfo.mediaFolder || "",
+        totalEpisodes: mediaInfo.totalEpisodes || 1,
       };
     default:
       return undefined;
@@ -304,6 +324,7 @@ export default function HistoryPage() {
       av: tNav("video"),
       ura_anime: tNav("uraAnime"),
       threed: tNav("threed"),
+      clip: tNav("clip"),
       album: tNav("music"),
     };
     return labels[type];

@@ -51,7 +51,7 @@ type Config struct {
 	// 安全默认: 不在公开列表的 /api/* 一律需登录, 新加认证端点自动受保护。
 	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/album,/api/tracks,/api/tags,/api/auth"`
 	// 成人内容: 需登录 + role>=RESTMinRole
-	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed"`
+	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip"`
 	RESTMinRole      int    `env:"GEASS_GATEWAY_REST_MIN_ROLE" envDefault:"2"`
 	// admin 后台 (人员管理): 需登录 + role>=RESTAdminMinRole。下游 user.UserService 再 requireAdmin 兜底。
 	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
