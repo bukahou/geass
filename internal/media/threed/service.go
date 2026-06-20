@@ -13,7 +13,9 @@ type Episode struct {
 }
 
 // ThreedDetail 详情视图: 主体 + 分集 URL 列表 + tag IDs。
-// Episodes: total_episodes <=1 → 1 条 (单集), >1 → N 条 (多集)。
+// Episodes: N 条多集嵌套 URL (process-threed.sh 永远嵌 <NN>/, 跟 anime 同模式, 不论几集)。
+//   total_episodes=1 → 1 条 (<folder>/01/index.m3u8)
+//   total_episodes>1 → N 条 (<folder>/<NN>/index.m3u8)
 type ThreedDetail struct {
 	*Threed
 	Episodes []Episode
@@ -175,21 +177,25 @@ func (s *service) enrichCoverURL(t *Threed) {
 	t.CoverURL = s.urlBuilder.BuildCoverURL(t.CoverURL)
 }
 
-// buildEpisodes 单/多集自适应拼分集 URL (后端拼, 前端纯消费 — 见 CLAUDE.md #11)。
-//   - total_episodes <=1 (含 0=未知): 1 条单集 URL (<folder>/index.m3u8)
-//   - total_episodes >1: N 条多集 URL (<folder>/<NN>/index.m3u8)
+// buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费 — 见 CLAUDE.md #11)。
+//
+// threed 转码脚本 process-threed.sh 永远把每集嵌入 <NN>/ 子目录 (跟 anime 同模式),
+// 不论 total_episodes 是 1 还是多少, S3 路径都是 <folder>/<NN>/index.m3u8。
+// 所以这里**永远走 BuildMultiEpisodeURL**, 不再按集数切换 Single/Multi
+// (BuildSingleEpisodeURL 是给 lifan/av 那种 <folder>/index.m3u8 扁平结构用的)。
+//
+//   - total_episodes <=0 (DB NULL=未知): 当 1 集处理, 输出 1 条 <folder>/01/index.m3u8
+//   - total_episodes >=1: N 条 <folder>/<NN>/index.m3u8
 func (s *service) buildEpisodes(t *Threed) []Episode {
 	if t == nil {
 		return nil
 	}
-	if t.TotalEpisodes <= 1 {
-		return []Episode{{
-			Num: 1,
-			URL: s.urlBuilder.BuildSingleEpisodeURL(t.MediaFolder, t.MediaFormat),
-		}}
+	episodeCount := t.TotalEpisodes
+	if episodeCount <= 0 {
+		episodeCount = 1
 	}
-	eps := make([]Episode, 0, t.TotalEpisodes)
-	for i := int32(1); i <= t.TotalEpisodes; i++ {
+	eps := make([]Episode, 0, episodeCount)
+	for i := int32(1); i <= episodeCount; i++ {
 		eps = append(eps, Episode{
 			Num: i,
 			URL: s.urlBuilder.BuildMultiEpisodeURL(t.MediaFolder, t.MediaFormat, i),
