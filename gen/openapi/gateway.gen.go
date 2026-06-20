@@ -17,6 +17,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ThreedRankingInputOrder.
+const (
+	ThreedRankingInputOrderFavorite ThreedRankingInputOrder = "favorite"
+	ThreedRankingInputOrderRelease  ThreedRankingInputOrder = "release"
+	ThreedRankingInputOrderView     ThreedRankingInputOrder = "view"
+)
+
+// Valid indicates whether the value is a known member of the ThreedRankingInputOrder enum.
+func (e ThreedRankingInputOrder) Valid() bool {
+	switch e {
+	case ThreedRankingInputOrderFavorite:
+		return true
+	case ThreedRankingInputOrderRelease:
+		return true
+	case ThreedRankingInputOrderView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAlbumsParamsOrder.
 const (
 	ListAlbumsParamsOrderFavorite ListAlbumsParamsOrder = "favorite"
@@ -121,19 +142,19 @@ func (e RankDramaParamsBy) Valid() bool {
 
 // Defines values for ListUraAnimeParamsOrder.
 const (
-	Favorite ListUraAnimeParamsOrder = "favorite"
-	Release  ListUraAnimeParamsOrder = "release"
-	View     ListUraAnimeParamsOrder = "view"
+	ListUraAnimeParamsOrderFavorite ListUraAnimeParamsOrder = "favorite"
+	ListUraAnimeParamsOrderRelease  ListUraAnimeParamsOrder = "release"
+	ListUraAnimeParamsOrderView     ListUraAnimeParamsOrder = "view"
 )
 
 // Valid indicates whether the value is a known member of the ListUraAnimeParamsOrder enum.
 func (e ListUraAnimeParamsOrder) Valid() bool {
 	switch e {
-	case Favorite:
+	case ListUraAnimeParamsOrderFavorite:
 		return true
-	case Release:
+	case ListUraAnimeParamsOrderRelease:
 		return true
-	case View:
+	case ListUraAnimeParamsOrderView:
 		return true
 	default:
 		return false
@@ -547,6 +568,96 @@ type Tag struct {
 
 	// TagType 所属资源 anime/drama/av/lifan
 	TagType string `json:"tagType"`
+}
+
+// Threed 3D CG 视频元数据 (元数据全可选, isAmateur 后端派生)
+type Threed struct {
+	// CoverUrl 完整 CDN URL
+	CoverUrl      *string    `json:"coverUrl,omitempty"`
+	CreatedAt     *time.Time `json:"createdAt,omitempty"`
+	Description   *string    `json:"description,omitempty"`
+	FavoriteCount *int64     `json:"favoriteCount,omitempty"`
+	Id            int64      `json:"id"`
+
+	// IsAmateur studio 空=网友自制 (后端派生, 前端别自己判)
+	IsAmateur   bool       `json:"isAmateur"`
+	ReleaseDate *time.Time `json:"releaseDate,omitempty"`
+
+	// Studio 制作方; 空=网友自制
+	Studio *string `json:"studio,omitempty"`
+	Title  string  `json:"title"`
+
+	// TotalEpisodes 0=未知 1=单集 >1=多集
+	TotalEpisodes int32      `json:"totalEpisodes"`
+	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
+	ViewCount     *int64     `json:"viewCount,omitempty"`
+}
+
+// ThreedByTagsInput defines model for ThreedByTagsInput.
+type ThreedByTagsInput struct {
+	Page     *int32  `json:"page,omitempty"`
+	PageSize *int32  `json:"pageSize,omitempty"`
+	TagIds   []int64 `json:"tagIds"`
+}
+
+// ThreedDetail 3D 详情 = 主体 + 分集 URL 列表 + tagIds (单/多集自适应, 前端纯消费)
+type ThreedDetail struct {
+	Episodes []ThreedEpisode `json:"episodes"`
+	TagIds   []int64         `json:"tagIds"`
+
+	// Threed 3D CG 视频元数据 (元数据全可选, isAmateur 后端派生)
+	Threed Threed `json:"threed"`
+}
+
+// ThreedDetailInput defines model for ThreedDetailInput.
+type ThreedDetailInput struct {
+	Id int64 `json:"id"`
+}
+
+// ThreedEpisode 一集播放信息 (后端拼好的完整 URL)
+type ThreedEpisode struct {
+	// Num 集号 (1-based)
+	Num int32 `json:"num"`
+
+	// Url 完整可播放 URL
+	Url string `json:"url"`
+}
+
+// ThreedListInput defines model for ThreedListInput.
+type ThreedListInput struct {
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// ThreedPage 3D 分页列表
+type ThreedPage struct {
+	List       []Threed `json:"list"`
+	Page       int32    `json:"page"`
+	PageSize   int32    `json:"pageSize"`
+	Total      int64    `json:"total"`
+	TotalPages int32    `json:"totalPages"`
+}
+
+// ThreedRankingInput defines model for ThreedRankingInput.
+type ThreedRankingInput struct {
+	Order    *ThreedRankingInputOrder `json:"order,omitempty"`
+	Page     *int32                   `json:"page,omitempty"`
+	PageSize *int32                   `json:"pageSize,omitempty"`
+}
+
+// ThreedRankingInputOrder defines model for ThreedRankingInput.Order.
+type ThreedRankingInputOrder string
+
+// ThreedSearchInput defines model for ThreedSearchInput.
+type ThreedSearchInput struct {
+	Keyword  string `json:"keyword"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// ThreedViewInput defines model for ThreedViewInput.
+type ThreedViewInput struct {
+	Id int64 `json:"id"`
 }
 
 // Track 音轨 (含后端拼好的完整可播放音频 URL)
@@ -986,6 +1097,24 @@ type RecordPlayJSONRequestBody = RecordPlayInput
 // UpdateProgressJSONRequestBody defines body for UpdateProgress for application/json ContentType.
 type UpdateProgressJSONRequestBody = UpdateProgressInput
 
+// ListThreedByTagsJSONRequestBody defines body for ListThreedByTags for application/json ContentType.
+type ListThreedByTagsJSONRequestBody = ThreedByTagsInput
+
+// GetThreedDetailJSONRequestBody defines body for GetThreedDetail for application/json ContentType.
+type GetThreedDetailJSONRequestBody = ThreedDetailInput
+
+// ListThreedJSONRequestBody defines body for ListThreed for application/json ContentType.
+type ListThreedJSONRequestBody = ThreedListInput
+
+// RankThreedJSONRequestBody defines body for RankThreed for application/json ContentType.
+type RankThreedJSONRequestBody = ThreedRankingInput
+
+// SearchThreedJSONRequestBody defines body for SearchThreed for application/json ContentType.
+type SearchThreedJSONRequestBody = ThreedSearchInput
+
+// IncrementThreedViewJSONRequestBody defines body for IncrementThreedView for application/json ContentType.
+type IncrementThreedViewJSONRequestBody = ThreedViewInput
+
 // UpdateCurrentUserJSONRequestBody defines body for UpdateCurrentUser for application/json ContentType.
 type UpdateCurrentUserJSONRequestBody = UpdateUserInput
 
@@ -1141,6 +1270,27 @@ type ServerInterface interface {
 	// 标签列表 (可按资源类型过滤)
 	// (GET /api/tags)
 	ListTags(w http.ResponseWriter, r *http.Request, params ListTagsParams)
+	// 3D 标签筛选 (AND - 同时含全部 tagIds)
+	// (POST /api/threed/by-tags)
+	ListThreedByTags(w http.ResponseWriter, r *http.Request)
+	// 3D 详情 (含分集 URL 列表 + tagIds)
+	// (POST /api/threed/detail)
+	GetThreedDetail(w http.ResponseWriter, r *http.Request)
+	// 3D 列表 (分页浏览)
+	// (POST /api/threed/list)
+	ListThreed(w http.ResponseWriter, r *http.Request)
+	// 3D 排序列表 (view/favorite/release)
+	// (POST /api/threed/ranking)
+	RankThreed(w http.ResponseWriter, r *http.Request)
+	// 3D 名字检索
+	// (POST /api/threed/search)
+	SearchThreed(w http.ResponseWriter, r *http.Request)
+	// 3D 在用题材标签 (去重, 去死标签)
+	// (POST /api/threed/used-tags)
+	ListThreedUsedTags(w http.ResponseWriter, r *http.Request)
+	// 3D 观看数 +1
+	// (POST /api/threed/view)
+	IncrementThreedView(w http.ResponseWriter, r *http.Request)
 	// 随机音轨
 	// (GET /api/tracks/random)
 	RandomTracks(w http.ResponseWriter, r *http.Request, params RandomTracksParams)
@@ -2920,6 +3070,104 @@ func (siw *ServerInterfaceWrapper) ListTags(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListThreedByTags operation middleware
+func (siw *ServerInterfaceWrapper) ListThreedByTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListThreedByTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThreedDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetThreedDetail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThreedDetail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListThreed operation middleware
+func (siw *ServerInterfaceWrapper) ListThreed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListThreed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RankThreed operation middleware
+func (siw *ServerInterfaceWrapper) RankThreed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RankThreed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchThreed operation middleware
+func (siw *ServerInterfaceWrapper) SearchThreed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchThreed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListThreedUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListThreedUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListThreedUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IncrementThreedView operation middleware
+func (siw *ServerInterfaceWrapper) IncrementThreedView(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IncrementThreedView(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RandomTracks operation middleware
 func (siw *ServerInterfaceWrapper) RandomTracks(w http.ResponseWriter, r *http.Request) {
 
@@ -3459,6 +3707,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/history/progress", wrapper.GetProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/history/progress", wrapper.UpdateProgress)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tags", wrapper.ListTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/by-tags", wrapper.ListThreedByTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/detail", wrapper.GetThreedDetail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/list", wrapper.ListThreed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/ranking", wrapper.RankThreed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/search", wrapper.SearchThreed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/used-tags", wrapper.ListThreedUsedTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/view", wrapper.IncrementThreedView)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/random", wrapper.RandomTracks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/search", wrapper.SearchTracks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/{id}", wrapper.GetTrackById)
@@ -4591,6 +4846,167 @@ func (response ListTags200JSONResponse) VisitListTagsResponse(w http.ResponseWri
 	return err
 }
 
+type ListThreedByTagsRequestObject struct {
+	Body *ListThreedByTagsJSONRequestBody
+}
+
+type ListThreedByTagsResponseObject interface {
+	VisitListThreedByTagsResponse(w http.ResponseWriter) error
+}
+
+type ListThreedByTags200JSONResponse ThreedPage
+
+func (response ListThreedByTags200JSONResponse) VisitListThreedByTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreedDetailRequestObject struct {
+	Body *GetThreedDetailJSONRequestBody
+}
+
+type GetThreedDetailResponseObject interface {
+	VisitGetThreedDetailResponse(w http.ResponseWriter) error
+}
+
+type GetThreedDetail200JSONResponse ThreedDetail
+
+func (response GetThreedDetail200JSONResponse) VisitGetThreedDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThreedDetail404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetThreedDetail404JSONResponse) VisitGetThreedDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListThreedRequestObject struct {
+	Body *ListThreedJSONRequestBody
+}
+
+type ListThreedResponseObject interface {
+	VisitListThreedResponse(w http.ResponseWriter) error
+}
+
+type ListThreed200JSONResponse ThreedPage
+
+func (response ListThreed200JSONResponse) VisitListThreedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RankThreedRequestObject struct {
+	Body *RankThreedJSONRequestBody
+}
+
+type RankThreedResponseObject interface {
+	VisitRankThreedResponse(w http.ResponseWriter) error
+}
+
+type RankThreed200JSONResponse ThreedPage
+
+func (response RankThreed200JSONResponse) VisitRankThreedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchThreedRequestObject struct {
+	Body *SearchThreedJSONRequestBody
+}
+
+type SearchThreedResponseObject interface {
+	VisitSearchThreedResponse(w http.ResponseWriter) error
+}
+
+type SearchThreed200JSONResponse ThreedPage
+
+func (response SearchThreed200JSONResponse) VisitSearchThreedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListThreedUsedTagsRequestObject struct {
+}
+
+type ListThreedUsedTagsResponseObject interface {
+	VisitListThreedUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListThreedUsedTags200JSONResponse []Tag
+
+func (response ListThreedUsedTags200JSONResponse) VisitListThreedUsedTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IncrementThreedViewRequestObject struct {
+	Body *IncrementThreedViewJSONRequestBody
+}
+
+type IncrementThreedViewResponseObject interface {
+	VisitIncrementThreedViewResponse(w http.ResponseWriter) error
+}
+
+type IncrementThreedView204Response struct {
+}
+
+func (response IncrementThreedView204Response) VisitIncrementThreedViewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type RandomTracksRequestObject struct {
 	Params RandomTracksParams
 }
@@ -4996,6 +5412,27 @@ type StrictServerInterface interface {
 	// 标签列表 (可按资源类型过滤)
 	// (GET /api/tags)
 	ListTags(ctx context.Context, request ListTagsRequestObject) (ListTagsResponseObject, error)
+	// 3D 标签筛选 (AND - 同时含全部 tagIds)
+	// (POST /api/threed/by-tags)
+	ListThreedByTags(ctx context.Context, request ListThreedByTagsRequestObject) (ListThreedByTagsResponseObject, error)
+	// 3D 详情 (含分集 URL 列表 + tagIds)
+	// (POST /api/threed/detail)
+	GetThreedDetail(ctx context.Context, request GetThreedDetailRequestObject) (GetThreedDetailResponseObject, error)
+	// 3D 列表 (分页浏览)
+	// (POST /api/threed/list)
+	ListThreed(ctx context.Context, request ListThreedRequestObject) (ListThreedResponseObject, error)
+	// 3D 排序列表 (view/favorite/release)
+	// (POST /api/threed/ranking)
+	RankThreed(ctx context.Context, request RankThreedRequestObject) (RankThreedResponseObject, error)
+	// 3D 名字检索
+	// (POST /api/threed/search)
+	SearchThreed(ctx context.Context, request SearchThreedRequestObject) (SearchThreedResponseObject, error)
+	// 3D 在用题材标签 (去重, 去死标签)
+	// (POST /api/threed/used-tags)
+	ListThreedUsedTags(ctx context.Context, request ListThreedUsedTagsRequestObject) (ListThreedUsedTagsResponseObject, error)
+	// 3D 观看数 +1
+	// (POST /api/threed/view)
+	IncrementThreedView(ctx context.Context, request IncrementThreedViewRequestObject) (IncrementThreedViewResponseObject, error)
 	// 随机音轨
 	// (GET /api/tracks/random)
 	RandomTracks(ctx context.Context, request RandomTracksRequestObject) (RandomTracksResponseObject, error)
@@ -6398,6 +6835,216 @@ func (sh *strictHandler) ListTags(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListTagsResponseObject); ok {
 		if err := validResponse.VisitListTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListThreedByTags operation middleware
+func (sh *strictHandler) ListThreedByTags(w http.ResponseWriter, r *http.Request) {
+	var request ListThreedByTagsRequestObject
+
+	var body ListThreedByTagsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListThreedByTags(ctx, request.(ListThreedByTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListThreedByTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListThreedByTagsResponseObject); ok {
+		if err := validResponse.VisitListThreedByTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThreedDetail operation middleware
+func (sh *strictHandler) GetThreedDetail(w http.ResponseWriter, r *http.Request) {
+	var request GetThreedDetailRequestObject
+
+	var body GetThreedDetailJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetThreedDetail(ctx, request.(GetThreedDetailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThreedDetail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThreedDetailResponseObject); ok {
+		if err := validResponse.VisitGetThreedDetailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListThreed operation middleware
+func (sh *strictHandler) ListThreed(w http.ResponseWriter, r *http.Request) {
+	var request ListThreedRequestObject
+
+	var body ListThreedJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListThreed(ctx, request.(ListThreedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListThreed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListThreedResponseObject); ok {
+		if err := validResponse.VisitListThreedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RankThreed operation middleware
+func (sh *strictHandler) RankThreed(w http.ResponseWriter, r *http.Request) {
+	var request RankThreedRequestObject
+
+	var body RankThreedJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RankThreed(ctx, request.(RankThreedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RankThreed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RankThreedResponseObject); ok {
+		if err := validResponse.VisitRankThreedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchThreed operation middleware
+func (sh *strictHandler) SearchThreed(w http.ResponseWriter, r *http.Request) {
+	var request SearchThreedRequestObject
+
+	var body SearchThreedJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchThreed(ctx, request.(SearchThreedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchThreed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchThreedResponseObject); ok {
+		if err := validResponse.VisitSearchThreedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListThreedUsedTags operation middleware
+func (sh *strictHandler) ListThreedUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListThreedUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListThreedUsedTags(ctx, request.(ListThreedUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListThreedUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListThreedUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListThreedUsedTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IncrementThreedView operation middleware
+func (sh *strictHandler) IncrementThreedView(w http.ResponseWriter, r *http.Request) {
+	var request IncrementThreedViewRequestObject
+
+	var body IncrementThreedViewJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.IncrementThreedView(ctx, request.(IncrementThreedViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IncrementThreedView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IncrementThreedViewResponseObject); ok {
+		if err := validResponse.VisitIncrementThreedViewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

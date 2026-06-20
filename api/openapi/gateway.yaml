@@ -828,6 +828,126 @@ paths:
                   $ref: '#/components/schemas/Tag'
 
   # ==========================================================================
+  # threed 资源: 3D CG 视频 (成人内容, 需 role>=2)。每端点一职责, 全 POST + JSON body。
+  # 详情含后端拼好的分集 URL 列表 (单/多集自适应, 前端纯消费)。
+  # ==========================================================================
+
+  /api/threed/list:
+    post:
+      operationId: listThreed
+      tags: [threed]
+      summary: 3D 列表 (分页浏览)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreedListInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreedPage' }
+
+  /api/threed/ranking:
+    post:
+      operationId: rankThreed
+      tags: [threed]
+      summary: 3D 排序列表 (view/favorite/release)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreedRankingInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreedPage' }
+
+  /api/threed/by-tags:
+    post:
+      operationId: listThreedByTags
+      tags: [threed]
+      summary: 3D 标签筛选 (AND - 同时含全部 tagIds)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreedByTagsInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreedPage' }
+
+  /api/threed/search:
+    post:
+      operationId: searchThreed
+      tags: [threed]
+      summary: 3D 名字检索
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreedSearchInput' }
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreedPage' }
+
+  /api/threed/used-tags:
+    post:
+      operationId: listThreedUsedTags
+      tags: [threed]
+      summary: 3D 在用题材标签 (去重, 去死标签)
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
+  /api/threed/detail:
+    post:
+      operationId: getThreedDetail
+      tags: [threed]
+      summary: 3D 详情 (含分集 URL 列表 + tagIds)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreedDetailInput' }
+      responses:
+        '200':
+          description: 详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ThreedDetail' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/threed/view:
+    post:
+      operationId: incrementThreedView
+      tags: [threed]
+      summary: 3D 观看数 +1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ThreedViewInput' }
+      responses:
+        '204':
+          description: 已记录 (无响应体)
+
+  # ==========================================================================
   # auth 资源: 登录/注册/刷新/登出 (公开)。底层 user 服务的 AuthService。
   # 双 token: accessToken (短期, 放 Authorization) + refreshToken (长期, 换 access)。
   # ==========================================================================
@@ -1804,6 +1924,103 @@ components:
         page:       { type: integer, format: int32 }
         pageSize:   { type: integer, format: int32 }
         totalPages: { type: integer, format: int32 }
+
+    # ===== threed (3D CG) =====
+    Threed:
+      type: object
+      description: 3D CG 视频元数据 (元数据全可选, isAmateur 后端派生)
+      required: [id, title, totalEpisodes, isAmateur]
+      properties:
+        id:            { type: integer, format: int64 }
+        title:         { type: string }
+        description:   { type: string }
+        coverUrl:      { type: string, description: 完整 CDN URL }
+        studio:        { type: string, description: 制作方; 空=网友自制 }
+        totalEpisodes: { type: integer, format: int32, description: 0=未知 1=单集 >1=多集 }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        isAmateur:     { type: boolean, description: "studio 空=网友自制 (后端派生, 前端别自己判)" }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    ThreedEpisode:
+      type: object
+      description: 一集播放信息 (后端拼好的完整 URL)
+      required: [num, url]
+      properties:
+        num: { type: integer, format: int32, description: 集号 (1-based) }
+        url: { type: string, description: 完整可播放 URL }
+
+    ThreedDetail:
+      type: object
+      description: 3D 详情 = 主体 + 分集 URL 列表 + tagIds (单/多集自适应, 前端纯消费)
+      required: [threed, episodes, tagIds]
+      properties:
+        threed:
+          $ref: '#/components/schemas/Threed'
+        episodes:
+          type: array
+          items: { $ref: '#/components/schemas/ThreedEpisode' }
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    ThreedPage:
+      type: object
+      description: 3D 分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/Threed' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    ThreedListInput:
+      type: object
+      properties:
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ThreedRankingInput:
+      type: object
+      properties:
+        order:    { type: string, enum: [view, favorite, release] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ThreedByTagsInput:
+      type: object
+      required: [tagIds]
+      properties:
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ThreedSearchInput:
+      type: object
+      required: [keyword]
+      properties:
+        keyword:  { type: string }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ThreedDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    ThreedViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
 
     Tag:
       type: object

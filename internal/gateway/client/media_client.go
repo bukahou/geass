@@ -21,6 +21,7 @@ import (
 	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
 	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
 	"github.com/bukahou/geass-v3/gen/media/tag/v1/tagv1connect"
+	"github.com/bukahou/geass-v3/gen/media/threed/v1/threedv1connect"
 	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
 )
 
@@ -35,6 +36,7 @@ type MediaClients struct {
 	Album    albumv1connect.AlbumServiceClient
 	Av       avv1connect.AVServiceClient
 	UraAnime uraanimev1connect.UraAnimeServiceClient
+	Threed   threedv1connect.ThreedServiceClient
 }
 
 // NewMediaClients 构造 media 下游 client (共用 baseURL)。
@@ -47,6 +49,7 @@ func NewMediaClients(baseURL string) *MediaClients {
 		Album:    albumv1connect.NewAlbumServiceClient(httpClient, baseURL),
 		Av:       avv1connect.NewAVServiceClient(httpClient, baseURL),
 		UraAnime: uraanimev1connect.NewUraAnimeServiceClient(httpClient, baseURL),
+		Threed:   threedv1connect.NewThreedServiceClient(httpClient, baseURL),
 	}
 }
 
