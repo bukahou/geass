@@ -23,6 +23,8 @@ import (
 	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
 	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
 	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
+	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
+	"github.com/bukahou/geass-v3/gen/media/threed/v1/threedv1connect"
 	uraanimev1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
 	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
 )
@@ -48,6 +50,7 @@ type mediaClient struct {
 	drama    dramav1connect.DramaServiceClient
 	av       avv1connect.AVServiceClient
 	uraAnime uraanimev1connect.UraAnimeServiceClient
+	threed   threedv1connect.ThreedServiceClient
 }
 
 // NewMediaClient 工厂构造。baseURL 是 media 服务 HTTP/2 地址 (本地 http://localhost:9002)。
@@ -61,6 +64,7 @@ func NewMediaClient(baseURL string) MediaClient {
 		drama:    dramav1connect.NewDramaServiceClient(httpClient, baseURL),
 		av:       avv1connect.NewAVServiceClient(httpClient, baseURL),
 		uraAnime: uraanimev1connect.NewUraAnimeServiceClient(httpClient, baseURL),
+		threed:   threedv1connect.NewThreedServiceClient(httpClient, baseURL),
 	}
 }
 
@@ -78,6 +82,8 @@ func (c *mediaClient) BatchGetByType(ctx context.Context, mediaType string, ids 
 		return c.batchGetAV(ctx, ids)
 	case "ura_anime":
 		return c.batchGetUraAnime(ctx, ids)
+	case "threed":
+		return c.batchGetThreed(ctx, ids)
 	default:
 		return nil, fmt.Errorf("不支持的 mediaType: %s", mediaType)
 	}
@@ -145,6 +151,21 @@ func (c *mediaClient) batchGetUraAnime(ctx context.Context, ids []int64) (map[in
 	return result, nil
 }
 
+func (c *mediaClient) batchGetThreed(ctx context.Context, ids []int64) (map[int64]*MediaInfo, error) {
+	req := connect.NewRequest(&threedv1.ListByIDsRequest{Ids: ids})
+
+	resp, err := c.threed.ListByIDs(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("调 threed.ListByIDs 失败: %w", err)
+	}
+
+	result := make(map[int64]*MediaInfo, len(resp.Msg.Items))
+	for _, t := range resp.Msg.Items {
+		result[t.GetId()] = threedToInfo(t)
+	}
+	return result, nil
+}
+
 // ============ proto → MediaInfo 转换 ============
 //
 // 每个资源主标题不同 (业务约定):
@@ -202,5 +223,17 @@ func uraAnimeToInfo(u *uraanimev1.UraAnime) *MediaInfo {
 		Title:     u.GetTitleJp(),
 		CoverURL:  u.GetCoverUrl(),
 		MediaType: "ura_anime",
+	}
+}
+
+func threedToInfo(t *threedv1.Threed) *MediaInfo {
+	if t == nil {
+		return nil
+	}
+	return &MediaInfo{
+		ID:        t.GetId(),
+		Title:     t.GetTitle(),
+		CoverURL:  t.GetCoverUrl(),
+		MediaType: "threed",
 	}
 }

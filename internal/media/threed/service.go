@@ -1,0 +1,199 @@
+package threed
+
+import (
+	"context"
+
+	"github.com/bukahou/geass-v3/internal/media/shared"
+)
+
+// Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
+type Episode struct {
+	Num int32
+	URL string
+}
+
+// ThreedDetail 详情视图: 主体 + 分集 URL 列表 + tag IDs。
+// Episodes: total_episodes <=1 → 1 条 (单集), >1 → N 条 (多集)。
+type ThreedDetail struct {
+	*Threed
+	Episodes []Episode
+	TagIDs   []int64
+}
+
+type Page struct {
+	Items    []*Threed
+	Total    int64
+	Page     int
+	PageSize int
+}
+
+// Service 是 threed 资源的业务层接口。
+type Service interface {
+	GetByID(ctx context.Context, id int64) (*ThreedDetail, error)
+	ListByIDs(ctx context.Context, ids []int64) ([]*Threed, error)
+
+	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
+	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
+	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
+
+	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
+
+	GetTagIDs(ctx context.Context, threedID int64) ([]int64, error)
+	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
+	IncrementViewCount(ctx context.Context, id int64) error
+	IncrementFavoriteCount(ctx context.Context, id int64) error
+	DecrementFavoriteCount(ctx context.Context, id int64) error
+}
+
+type service struct {
+	repo       Repository
+	urlBuilder *shared.URLBuilder
+}
+
+func NewService(repo Repository, urlBuilder *shared.URLBuilder) Service {
+	return &service{repo: repo, urlBuilder: urlBuilder}
+}
+
+// ============ 单条 / 批量 ============
+
+func (s *service) GetByID(ctx context.Context, id int64) (*ThreedDetail, error) {
+	t, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if t == nil {
+		return nil, nil
+	}
+	s.enrichCoverURL(t)
+
+	tagIDs, err := s.repo.ListTagIDsByThreedID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ThreedDetail{
+		Threed:   t,
+		Episodes: s.buildEpisodes(t),
+		TagIDs:   tagIDs,
+	}, nil
+}
+
+func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*Threed, error) {
+	items, err := s.repo.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range items {
+		s.enrichCoverURL(t)
+	}
+	return items, nil
+}
+
+// ============ 分页列表 ============
+
+func (s *service) ListAll(ctx context.Context, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
+		return s.repo.ListAll(ctx, offset, limit)
+	})
+}
+
+func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
+		return s.repo.ListOrderBy(ctx, orderBy, offset, limit)
+	})
+}
+
+func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
+		return s.repo.SearchByKeyword(ctx, keyword, offset, limit)
+	})
+}
+
+// ============ Tag 筛选 ============
+
+func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error) {
+	if len(tagIDs) == 0 {
+		return s.ListAll(ctx, page, pageSize)
+	}
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
+		return s.repo.ListByTagIDs(ctx, tagIDs, offset, limit)
+	})
+}
+
+// ============ Tag ID ============
+
+func (s *service) GetTagIDs(ctx context.Context, threedID int64) ([]int64, error) {
+	return s.repo.ListTagIDsByThreedID(ctx, threedID)
+}
+
+func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
+	return s.repo.ListUsedTagIDs(ctx)
+}
+
+// ============ 统计变更 (透传) ============
+
+func (s *service) IncrementViewCount(ctx context.Context, id int64) error {
+	return s.repo.IncrementViewCount(ctx, id)
+}
+
+func (s *service) IncrementFavoriteCount(ctx context.Context, id int64) error {
+	return s.repo.IncrementFavoriteCount(ctx, id)
+}
+
+func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
+	return s.repo.DecrementFavoriteCount(ctx, id)
+}
+
+// ============ 内部辅助 ============
+
+type listFn func(ctx context.Context, offset, limit int) ([]*Threed, int64, error)
+
+func (s *service) paginate(ctx context.Context, page, pageSize int, fn listFn) (*Page, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	offset := (page - 1) * pageSize
+
+	items, total, err := fn(ctx, offset, pageSize)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range items {
+		s.enrichCoverURL(t)
+	}
+	return &Page{Items: items, Total: total, Page: page, PageSize: pageSize}, nil
+}
+
+func (s *service) enrichCoverURL(t *Threed) {
+	if t == nil {
+		return
+	}
+	t.CoverURL = s.urlBuilder.BuildCoverURL(t.CoverURL)
+}
+
+// buildEpisodes 单/多集自适应拼分集 URL (后端拼, 前端纯消费 — 见 CLAUDE.md #11)。
+//   - total_episodes <=1 (含 0=未知): 1 条单集 URL (<folder>/index.m3u8)
+//   - total_episodes >1: N 条多集 URL (<folder>/<NN>/index.m3u8)
+func (s *service) buildEpisodes(t *Threed) []Episode {
+	if t == nil {
+		return nil
+	}
+	if t.TotalEpisodes <= 1 {
+		return []Episode{{
+			Num: 1,
+			URL: s.urlBuilder.BuildSingleEpisodeURL(t.MediaFolder, t.MediaFormat),
+		}}
+	}
+	eps := make([]Episode, 0, t.TotalEpisodes)
+	for i := int32(1); i <= t.TotalEpisodes; i++ {
+		eps = append(eps, Episode{
+			Num: i,
+			URL: s.urlBuilder.BuildMultiEpisodeURL(t.MediaFolder, t.MediaFormat, i),
+		})
+	}
+	return eps
+}

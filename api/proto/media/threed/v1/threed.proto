@@ -1,0 +1,144 @@
+// ThreedService 提供 3D CG 视频 (threed) 资源的查询与统计能力。
+//
+// 资源特性 (混血):
+//   - 多集型: 走 BuildMultiEpisodeURL, 详情返回分集 URL 列表 (不像 lifan 单集就一个 url)
+//   - 元数据全可选: 只 title + media_folder 必填 (studio/description/release_date 可空)
+//   - 单/多集自适应: total_episodes NULL/1 → 单集 URL, >1 → 多集 URL (后端兜, 前端只拿 url 列表)
+//   - studio IS NULL → is_amateur=true (网友自制)
+syntax = "proto3";
+
+package media.threed.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+message Threed {
+  int64 id = 1;
+  string title = 2;
+  string description = 3;
+  string cover_url = 4;
+
+  // 5, 6 reserved: media_folder / media_format (内部实现细节, 不出 API)。
+  reserved 5, 6;
+  reserved "media_folder", "media_format";
+
+  string studio = 7;                         // 制作方; 空 = 网友自制
+  int32 total_episodes = 8;                  // 集数 (0=未知, 1=单集, >1=多集)
+  google.protobuf.Timestamp release_date = 9;
+  int64 view_count = 10;
+  int64 favorite_count = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  bool is_amateur = 14;                       // 派生: studio IS NULL → true (前端别自己判)
+}
+
+// Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
+message Episode {
+  int32 num = 1;        // 集号 (1-based)
+  string url = 2;       // 完整播放 URL (https://s3-static.bukahou.com/...)
+}
+
+// ThreedDetail: 详情 = 主体 + 分集 URL 列表 + tag_ids。
+// episodes: total_episodes NULL/1 → 1 条 (单集), >1 → N 条 (多集)。前端只渲染不拼。
+message ThreedDetail {
+  Threed threed = 1;
+  repeated Episode episodes = 2;
+  repeated int64 tag_ids = 3;
+}
+
+message Page {
+  repeated Threed items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  ORDER_FIELD_FAVORITE_COUNT = 1;
+  ORDER_FIELD_VIEW_COUNT = 2;
+  ORDER_FIELD_RELEASE_DATE = 3;
+}
+
+// ============ Request / Response ============
+
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { ThreedDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated Threed items = 1; }
+
+message ListAllRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAllResponse { Page page = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+// ListByTags: AND 语义 — 返回【同时含全部 tag_ids】的 threed。
+// 单标签是退化情况 (前端先用单标签, 升级多标签后端不改)。
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+// ListUsedTagIDs: 取所有被【至少一部 threed 关联】过的 tag_id (去重, 去死标签)。
+message ListUsedTagIDsRequest {}
+message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// SearchByKeyword: title 单列 LIKE。
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+message GetTagIDsRequest { int64 threed_id = 1; }
+message GetTagIDsResponse { repeated int64 tag_ids = 1; }
+
+message IncrementViewCountRequest { int64 id = 1; }
+message IncrementViewCountResponse {}
+
+message IncrementFavoriteCountRequest { int64 id = 1; }
+message IncrementFavoriteCountResponse {}
+
+message DecrementFavoriteCountRequest { int64 id = 1; }
+message DecrementFavoriteCountResponse {}
+
+// ============ Service ============
+
+// ThreedService 11 个 RPC (跟 Go internal/media/threed.Service 1:1)。
+service ThreedService {
+  // 单条
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+
+  // 分页列表
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+
+  // 搜索
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+
+  // 标签筛选
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);            // AND 语义
+  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重)
+
+  // Tag ID
+  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
+
+  // 统计变更
+  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
+  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
+  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
+}

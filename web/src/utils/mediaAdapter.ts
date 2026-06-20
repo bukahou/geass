@@ -24,6 +24,7 @@ import type { AnimeDetail } from "@/api/anime";
 import type { DramaDetail } from "@/api/drama";
 import type { AvDetail } from "@/api/av";
 import type { UraAnimeDetail } from "@/api/ura-anime";
+import type { ThreedDetail } from "@/api/threed";
 
 /**
  * 媒体项类型
@@ -235,6 +236,32 @@ export function uraAnimeDetailToMediaItem(detail: UraAnimeDetail, tagNames?: str
     favoriteCount: u.favoriteCount ?? 0,
     releaseDate: u.releaseDate ?? undefined,
     category: u.studio,
+    tags: tagNames,
+  };
+}
+
+/**
+ * Threed 详情 → MediaItemBase (多集型, episodes 来自后端拼好的分集列表)。
+ * URL 不在 MediaItemBase 里, 由页面 episodeUrlsRef (num→url) 暂存喂 player。
+ */
+export function threedDetailToMediaItem(detail: ThreedDetail, tagNames?: string[]): MediaItemBase {
+  const t = detail.threed;
+  const eps = detail.episodes ?? [];
+  return {
+    id: t.id,
+    itemType: "threed",
+    title: t.title,
+    subtitle: t.studio,
+    description: t.description,
+    imageURL: t.coverUrl ?? "",
+    folderURL: "",
+    totalEpisodes: eps.length > 0 ? eps.length : t.totalEpisodes,
+    // 无 episodes 表, 用 num 当唯一 id (同一作品内唯一, EpisodeList key 用; play 用 num)
+    episodes: eps.map((e) => ({ id: e.num, num: e.num, title: String(e.num) })),
+    viewCount: t.viewCount ?? 0,
+    favoriteCount: t.favoriteCount ?? 0,
+    releaseDate: t.releaseDate ?? undefined,
+    category: t.studio,
     tags: tagNames,
   };
 }

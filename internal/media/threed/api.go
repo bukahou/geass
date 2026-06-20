@@ -1,0 +1,133 @@
+package threed
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
+	"github.com/bukahou/geass-v3/gen/media/threed/v1/threedv1connect"
+)
+
+// API 是 ThreedService 的 gRPC handler 层。
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+// 编译期断言: 确保实现了 ThreedServiceHandler 全部方法。
+var _ threedv1connect.ThreedServiceHandler = (*API)(nil)
+
+// ============ 单条 / 批量 ============
+
+func (a *API) GetByID(ctx context.Context, req *connect.Request[threedv1.GetByIDRequest]) (*connect.Response[threedv1.GetByIDResponse], error) {
+	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if d == nil {
+		return nil, notFound("threed")
+	}
+	return connect.NewResponse(&threedv1.GetByIDResponse{Detail: threedDetailToProto(d)}), nil
+}
+
+func (a *API) ListByIDs(ctx context.Context, req *connect.Request[threedv1.ListByIDsRequest]) (*connect.Response[threedv1.ListByIDsResponse], error) {
+	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListByIDsResponse{Items: threedsToProto(items)}), nil
+}
+
+// ============ 分页列表 ============
+
+func (a *API) ListAll(ctx context.Context, req *connect.Request[threedv1.ListAllRequest]) (*connect.Response[threedv1.ListAllResponse], error) {
+	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListAllResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByOrder(ctx context.Context, req *connect.Request[threedv1.ListByOrderRequest]) (*connect.Response[threedv1.ListByOrderResponse], error) {
+	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListByOrderResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 搜索 ============
+
+func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[threedv1.SearchByKeywordRequest]) (*connect.Response[threedv1.SearchByKeywordResponse], error) {
+	p, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 标签筛选 ============
+
+func (a *API) ListByTags(ctx context.Context, req *connect.Request[threedv1.ListByTagsRequest]) (*connect.Response[threedv1.ListByTagsResponse], error) {
+	p, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListByTagsResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[threedv1.ListUsedTagIDsRequest]) (*connect.Response[threedv1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ Tag ID ============
+
+func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[threedv1.GetTagIDsRequest]) (*connect.Response[threedv1.GetTagIDsResponse], error) {
+	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetThreedId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 统计变更 ============
+
+func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[threedv1.IncrementViewCountRequest]) (*connect.Response[threedv1.IncrementViewCountResponse], error) {
+	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.IncrementViewCountResponse{}), nil
+}
+
+func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[threedv1.IncrementFavoriteCountRequest]) (*connect.Response[threedv1.IncrementFavoriteCountResponse], error) {
+	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.IncrementFavoriteCountResponse{}), nil
+}
+
+func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[threedv1.DecrementFavoriteCountRequest]) (*connect.Response[threedv1.DecrementFavoriteCountResponse], error) {
+	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.DecrementFavoriteCountResponse{}), nil
+}
+
+// ============ helpers ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func notFound(resource string) error {
+	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
+}

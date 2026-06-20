@@ -21,12 +21,13 @@ import (
 	"github.com/bukahou/geass-v3/internal/media/drama"
 	"github.com/bukahou/geass-v3/internal/media/shared"
 	"github.com/bukahou/geass-v3/internal/media/tag"
+	"github.com/bukahou/geass-v3/internal/media/threed"
 	"github.com/bukahou/geass-v3/internal/media/uraanime"
 )
 
 // RegisterAllHandlers 装配 media 服务所有资源到 mux。
 //
-// 已注册资源 (6): anime / drama / av / uraanime / album / tag
+// 已注册资源 (7): anime / drama / av / uraanime / threed / album / tag
 //
 // 注: tag 无 URL 拼接需求, Register 签名不含 urlBuilder
 // (ISP 原则自然体现, 不假装所有 domain 依赖统一)。
@@ -35,6 +36,7 @@ func RegisterAllHandlers(mux *http.ServeMux, db *gorm.DB, urlBuilder *shared.URL
 	drama.Register(mux, db, urlBuilder)
 	av.Register(mux, db, urlBuilder)
 	uraanime.Register(mux, db, urlBuilder)
+	threed.Register(mux, db, urlBuilder)
 	album.Register(mux, db, urlBuilder)
 	tag.Register(mux, db)
 }
