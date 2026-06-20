@@ -1,0 +1,163 @@
+// ClipService 提供网络成人短剧 (clip) 资源的查询与统计能力。
+//
+// 资源特性 (threed 骨架 + actors 维度):
+//   - 多集型: 永远走 BuildMultiEpisodeURL (process-clip.sh 永远嵌 <NN>/, 1 集也是 01/index.m3u8)
+//   - 元数据全可选: 只 title + media_folder 必填 (maker/actors/description/release_date 可空)
+//   - maker IS NULL → is_amateur=true (网友自制, 跟 threed 的 studio 同构)
+//   - actors 逗号分隔多演员: 检索走 FIND_IN_SET 精确, used-actors 后端 split 去重
+syntax = "proto3";
+
+package media.clip.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+message Clip {
+  int64 id = 1;
+  string title = 2;
+  string description = 3;
+  string cover_url = 4;
+
+  // 5, 6 reserved: media_folder / media_format (内部实现细节, 不出 API)。
+  reserved 5, 6;
+  reserved "media_folder", "media_format";
+
+  string maker = 7;                          // 厂牌 (麻豆/蜜桃/天美); 空 = 网友自制
+  string actors = 8;                         // 演员 (逗号分隔多演员, 可空)
+  int32 total_episodes = 9;                  // 集数 (0=未知, 1=单集, >1=多集)
+  google.protobuf.Timestamp release_date = 10;
+  int64 view_count = 11;
+  int64 favorite_count = 12;
+  google.protobuf.Timestamp created_at = 13;
+  google.protobuf.Timestamp updated_at = 14;
+  bool is_amateur = 15;                      // 派生: maker IS NULL → true (前端别自己判)
+}
+
+// Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
+message Episode {
+  int32 num = 1;        // 集号 (1-based)
+  string url = 2;       // 完整播放 URL (https://s3-static.bukahou.com/...)
+}
+
+// ClipDetail: 详情 = 主体 + 分集 URL 列表 + tag_ids。
+// episodes: 永远多集嵌套 (<folder>/<NN>/index.m3u8), 1 集也是 01。前端只渲染不拼。
+message ClipDetail {
+  Clip clip = 1;
+  repeated Episode episodes = 2;
+  repeated int64 tag_ids = 3;
+}
+
+message Page {
+  repeated Clip items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  ORDER_FIELD_FAVORITE_COUNT = 1;
+  ORDER_FIELD_VIEW_COUNT = 2;
+  ORDER_FIELD_RELEASE_DATE = 3;
+}
+
+// ============ Request / Response ============
+
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { ClipDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated Clip items = 1; }
+
+message ListAllRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAllResponse { Page page = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+// ListByTags: AND 语义 — 返回【同时含全部 tag_ids】的 clip。
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+// ListUsedTagIDs: 取所有被【至少一部 clip 关联】过的 tag_id (去重, 去死标签)。
+message ListUsedTagIDsRequest {}
+message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// ListByActor: 单演员精确筛 — FIND_IN_SET(actor, actors) 逗号 token 匹配。
+// 前端从 used-actors 下拉选确切名字, 不会 Nana 误匹配 Banana。
+message ListByActorRequest {
+  string actor = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByActorResponse { Page page = 1; }
+
+// ListUsedActors: 取所有在用演员名 (单个, 去重)。
+// 后端 SELECT DISTINCT actors → Go 按逗号 split + 去重 + 排序 (大后端小前端)。
+message ListUsedActorsRequest {}
+message ListUsedActorsResponse { repeated string actors = 1; }
+
+// SearchByKeyword: title + actors 两列 OR LIKE 模糊。
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+message GetTagIDsRequest { int64 clip_id = 1; }
+message GetTagIDsResponse { repeated int64 tag_ids = 1; }
+
+message IncrementViewCountRequest { int64 id = 1; }
+message IncrementViewCountResponse {}
+
+message IncrementFavoriteCountRequest { int64 id = 1; }
+message IncrementFavoriteCountResponse {}
+
+message DecrementFavoriteCountRequest { int64 id = 1; }
+message DecrementFavoriteCountResponse {}
+
+// ============ Service ============
+
+// ClipService 13 个 RPC (跟 Go internal/media/clip.Service 1:1)。
+// = threed 11 个 + ListByActor + ListUsedActors。
+service ClipService {
+  // 单条
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+
+  // 分页列表
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+
+  // 搜索
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+
+  // 标签筛选
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);            // AND 语义
+  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重)
+
+  // 演员筛选 (clip 独有)
+  rpc ListByActor(ListByActorRequest) returns (ListByActorResponse);          // FIND_IN_SET 精确
+  rpc ListUsedActors(ListUsedActorsRequest) returns (ListUsedActorsResponse); // 在用演员 (去重单名)
+
+  // Tag ID
+  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
+
+  // 统计变更
+  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
+  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
+  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
+}

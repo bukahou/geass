@@ -7,7 +7,7 @@
 //
 // 跟 history 共享:
 //   - user_id 走 metadata
-//   - mediaType 白名单 (anime / av / ura_anime / drama / threed)
+//   - mediaType 白名单 (anime / av / ura_anime / drama / threed / clip)
 //   - Service-side enrich (调 media 各 subservice)
 //   - Layer 派目录布局
 package favorite
@@ -33,6 +33,7 @@ const (
 	MediaTypeUraAnime = "ura_anime"
 	MediaTypeDrama    = "drama"
 	MediaTypeThreed   = "threed"
+	MediaTypeClip     = "clip"
 )
 
 var validMediaTypes = map[string]bool{
@@ -41,6 +42,7 @@ var validMediaTypes = map[string]bool{
 	MediaTypeUraAnime: true,
 	MediaTypeDrama:    true,
 	MediaTypeThreed:   true,
+	MediaTypeClip:     true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单。

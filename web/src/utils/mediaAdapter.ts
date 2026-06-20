@@ -25,11 +25,12 @@ import type { DramaDetail } from "@/api/drama";
 import type { AvDetail } from "@/api/av";
 import type { UraAnimeDetail } from "@/api/ura-anime";
 import type { ThreedDetail } from "@/api/threed";
+import type { ClipDetail } from "@/api/clip";
 
 /**
  * 媒体项类型
  */
-export type MediaItemType = "anime" | "av" | "ura_anime" | "threed" | "album" | "drama";
+export type MediaItemType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama";
 
 /**
  * 集数/曲目信息
@@ -262,6 +263,33 @@ export function threedDetailToMediaItem(detail: ThreedDetail, tagNames?: string[
     favoriteCount: t.favoriteCount ?? 0,
     releaseDate: t.releaseDate ?? undefined,
     category: t.studio,
+    tags: tagNames,
+  };
+}
+
+/**
+ * Clip 详情 → MediaItemBase (多集型, episodes 来自后端拼好的分集列表)。
+ * URL 不在 MediaItemBase 里, 由页面 episodeUrlsRef (num→url) 暂存喂 player。
+ * subtitle/category 用 actors (演员是 clip 最有意义的副信息)。
+ */
+export function clipDetailToMediaItem(detail: ClipDetail, tagNames?: string[]): MediaItemBase {
+  const c = detail.clip;
+  const eps = detail.episodes ?? [];
+  return {
+    id: c.id,
+    itemType: "clip",
+    title: c.title,
+    subtitle: c.actors,
+    description: c.description,
+    imageURL: c.coverUrl ?? "",
+    folderURL: "",
+    totalEpisodes: eps.length > 0 ? eps.length : c.totalEpisodes,
+    // 无 episodes 表, 用 num 当唯一 id (同一作品内唯一, EpisodeList key 用; play 用 num)
+    episodes: eps.map((e) => ({ id: e.num, num: e.num, title: String(e.num) })),
+    viewCount: c.viewCount ?? 0,
+    favoriteCount: c.favoriteCount ?? 0,
+    releaseDate: c.releaseDate ?? undefined,
+    category: c.maker,
     tags: tagNames,
   };
 }

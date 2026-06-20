@@ -16,6 +16,7 @@ import {
   PlayCircle,
   Tv,
   Box,
+  Clapperboard,
 } from "lucide-react";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
@@ -39,6 +40,7 @@ const adultNavItems = [
   { href: "/av", icon: Video, key: "av" as const },
   { href: "/ura-anime", icon: PlayCircle, key: "uraAnime" as const },
   { href: "/3d", icon: Box, key: "threed" as const },
+  { href: "/clip", icon: Clapperboard, key: "clip" as const },
 ];
 
 export function Navbar() {

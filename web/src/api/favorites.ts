@@ -7,8 +7,8 @@
  * 6 端点: listFavorites / toggleFavorite / addFavorite / removeFavorite / checkFavorite / batchCheckFavorites。
  */
 
-// MediaType 是前端概念 (含 threed/album); 后端按 string 处理。
-export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "album" | "drama";
+// MediaType 是前端概念 (含 threed/clip/album); 后端按 string 处理。
+export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama";
 
 export {
   listFavorites,

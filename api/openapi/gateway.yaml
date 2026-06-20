@@ -948,6 +948,161 @@ paths:
           description: 已记录 (无响应体)
 
   # ==========================================================================
+  # clip 资源: 网络成人短剧 (含麻豆系列 + 网友自制, 需 role>=2)。
+  # threed 骨架 + actors 维度。每端点一职责, 全 POST + JSON body。
+  # 筛选三维各自独立端点: by-tags(标签) / by-actor(演员) / search(名字)。
+  # 详情含后端拼好的分集 URL 列表 (永远多集嵌套, 前端纯消费)。
+  # ==========================================================================
+
+  /api/clip/list:
+    post:
+      operationId: listClip
+      tags: [clip]
+      summary: clip 列表 (分页浏览)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipListInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipPage' }
+
+  /api/clip/ranking:
+    post:
+      operationId: rankClip
+      tags: [clip]
+      summary: clip 排序列表 (view/favorite/release)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipRankingInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipPage' }
+
+  /api/clip/by-tags:
+    post:
+      operationId: listClipByTags
+      tags: [clip]
+      summary: clip 标签筛选 (AND - 同时含全部 tagIds)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipByTagsInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipPage' }
+
+  /api/clip/by-actor:
+    post:
+      operationId: listClipByActor
+      tags: [clip]
+      summary: clip 演员筛选 (单演员精确, FIND_IN_SET)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipByActorInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipPage' }
+
+  /api/clip/search:
+    post:
+      operationId: searchClip
+      tags: [clip]
+      summary: clip 名字检索 (title + actors 两列模糊)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipSearchInput' }
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipPage' }
+
+  /api/clip/used-tags:
+    post:
+      operationId: listClipUsedTags
+      tags: [clip]
+      summary: clip 在用题材标签 (去重, 去死标签)
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
+  /api/clip/used-actors:
+    post:
+      operationId: listClipUsedActors
+      tags: [clip]
+      summary: clip 在用演员列表 (去重单名, 后端 split)
+      responses:
+        '200':
+          description: 在用演员名列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                  description: 演员名
+
+  /api/clip/detail:
+    post:
+      operationId: getClipDetail
+      tags: [clip]
+      summary: clip 详情 (含分集 URL 列表 + tagIds)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipDetailInput' }
+      responses:
+        '200':
+          description: 详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipDetail' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/clip/view:
+    post:
+      operationId: incrementClipView
+      tags: [clip]
+      summary: clip 观看数 +1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipViewInput' }
+      responses:
+        '204':
+          description: 已记录 (无响应体)
+
+  # ==========================================================================
   # auth 资源: 登录/注册/刷新/登出 (公开)。底层 user 服务的 AuthService。
   # 双 token: accessToken (短期, 放 Authorization) + refreshToken (长期, 换 access)。
   # ==========================================================================
@@ -2017,6 +2172,112 @@ components:
         id: { type: integer, format: int64 }
 
     ThreedViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    # ===== clip (网络成人短剧) =====
+    Clip:
+      type: object
+      description: 网络成人短剧元数据 (元数据全可选, isAmateur 后端派生)
+      required: [id, title, totalEpisodes, isAmateur]
+      properties:
+        id:            { type: integer, format: int64 }
+        title:         { type: string }
+        description:   { type: string }
+        coverUrl:      { type: string, description: 完整 CDN URL }
+        maker:         { type: string, description: "厂牌 (麻豆/蜜桃/天美); 空=网友自制" }
+        actors:        { type: string, description: "演员 (逗号分隔多演员, 可空)" }
+        totalEpisodes: { type: integer, format: int32, description: 0=未知 1=单集 >1=多集 }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        isAmateur:     { type: boolean, description: "maker 空=网友自制 (后端派生, 前端别自己判)" }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    ClipEpisode:
+      type: object
+      description: 一集播放信息 (后端拼好的完整 URL)
+      required: [num, url]
+      properties:
+        num: { type: integer, format: int32, description: 集号 (1-based) }
+        url: { type: string, description: 完整可播放 URL }
+
+    ClipDetail:
+      type: object
+      description: clip 详情 = 主体 + 分集 URL 列表 + tagIds (永远多集嵌套, 前端纯消费)
+      required: [clip, episodes, tagIds]
+      properties:
+        clip:
+          $ref: '#/components/schemas/Clip'
+        episodes:
+          type: array
+          items: { $ref: '#/components/schemas/ClipEpisode' }
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    ClipPage:
+      type: object
+      description: clip 分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/Clip' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    ClipListInput:
+      type: object
+      properties:
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ClipRankingInput:
+      type: object
+      properties:
+        order:    { type: string, enum: [view, favorite, release] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ClipByTagsInput:
+      type: object
+      required: [tagIds]
+      properties:
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ClipByActorInput:
+      type: object
+      required: [actor]
+      properties:
+        actor:    { type: string, description: "单个演员名 (从 used-actors 选, FIND_IN_SET 精确)" }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ClipSearchInput:
+      type: object
+      required: [keyword]
+      properties:
+        keyword:  { type: string }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    ClipDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    ClipViewInput:
       type: object
       required: [id]
       properties:
