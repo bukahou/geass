@@ -3,7 +3,7 @@
 // 资源特性 (混血):
 //   - 多集型 URL (像 anime, BuildMultiEpisodeURL), 详情返回分集 URL 列表
 //   - 元数据全可选 (像 lifan): 只 title + media_folder 必填
-//   - 单/多集自适应: total_episodes <=1 → 单集 URL, >1 → 多集 URL
+//   - 永远多集嵌套结构 (跟 anime 同模式): 转码脚本永远嵌 <NN>/, 1 集也是 01/index.m3u8
 //   - studio 空 → is_amateur (网友自制)
 package threed
 
