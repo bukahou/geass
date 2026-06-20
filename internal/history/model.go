@@ -3,7 +3,7 @@
 // 跟其他服务的核心差异:
 //   - 跨服务调用 (调 media 4 个 subservice 拼装 mediaInfo)
 //   - user_id 从 gRPC metadata 取, 不在请求体
-//   - mediaType 白名单 (剔除 album + threed)
+//   - mediaType 白名单 (剔除 album)
 //   - 单文件 service (Layer 派), 跟 anime 同款
 package history
 
@@ -28,12 +28,13 @@ type History struct {
 // TableName 显式指定 DB 表名 (跟 Java 表名一致, 单数 history)。
 func (History) TableName() string { return "history" }
 
-// MediaType 白名单 (业务约定, 剔除 album + threed)。
+// MediaType 白名单 (业务约定, 剔除 album)。
 const (
 	MediaTypeAnime    = "anime"
 	MediaTypeAV       = "av"
 	MediaTypeUraAnime = "ura_anime"
 	MediaTypeDrama    = "drama"
+	MediaTypeThreed   = "threed"
 )
 
 // validMediaTypes 用于 service 层校验。
@@ -42,6 +43,7 @@ var validMediaTypes = map[string]bool{
 	MediaTypeAV:       true,
 	MediaTypeUraAnime: true,
 	MediaTypeDrama:    true,
+	MediaTypeThreed:   true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单 (空字符串视为无效, 单独走 List 全部分支)。
