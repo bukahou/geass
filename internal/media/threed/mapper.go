@@ -1,0 +1,91 @@
+package threed
+
+import (
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
+)
+
+// mapper.go: GORM model ↔ proto message 转换。
+
+func threedToProto(t *Threed) *threedv1.Threed {
+	if t == nil {
+		return nil
+	}
+	return &threedv1.Threed{
+		Id:          t.ID,
+		Title:       t.Title,
+		Description: t.Description,
+		CoverUrl:    t.CoverURL,
+		// mediaFolder / mediaFormat 故意不传 (proto reserved 5, 6)。
+		Studio:        t.Studio,
+		TotalEpisodes: t.TotalEpisodes,
+		ReleaseDate:   timestampOrNil(t.ReleaseDate),
+		ViewCount:     t.ViewCount,
+		FavoriteCount: t.FavoriteCount,
+		CreatedAt:     timestampOrNil(t.CreatedAt),
+		UpdatedAt:     timestampOrNil(t.UpdatedAt),
+		IsAmateur:     t.Studio == "", // 派生: studio 空 = 网友自制
+	}
+}
+
+func threedsToProto(items []*Threed) []*threedv1.Threed {
+	result := make([]*threedv1.Threed, len(items))
+	for i, t := range items {
+		result[i] = threedToProto(t)
+	}
+	return result
+}
+
+func episodesToProto(eps []Episode) []*threedv1.Episode {
+	out := make([]*threedv1.Episode, len(eps))
+	for i, e := range eps {
+		out[i] = &threedv1.Episode{Num: e.Num, Url: e.URL}
+	}
+	return out
+}
+
+func threedDetailToProto(d *ThreedDetail) *threedv1.ThreedDetail {
+	if d == nil {
+		return nil
+	}
+	return &threedv1.ThreedDetail{
+		Threed:   threedToProto(d.Threed),
+		Episodes: episodesToProto(d.Episodes),
+		TagIds:   d.TagIDs,
+	}
+}
+
+func pageToProto(p *Page) *threedv1.Page {
+	if p == nil {
+		return nil
+	}
+	return &threedv1.Page{
+		Items:    threedsToProto(p.Items),
+		Total:    p.Total,
+		Page:     int32(p.Page),
+		PageSize: int32(p.PageSize),
+	}
+}
+
+func orderFieldFromProto(o threedv1.OrderField) OrderField {
+	switch o {
+	case threedv1.OrderField_ORDER_FIELD_FAVORITE_COUNT:
+		return OrderByFavoriteCount
+	case threedv1.OrderField_ORDER_FIELD_VIEW_COUNT:
+		return OrderByViewCount
+	case threedv1.OrderField_ORDER_FIELD_RELEASE_DATE:
+		fallthrough
+	default:
+		return OrderByReleaseDate
+	}
+}
+
+func timestampOrNil(t time.Time) *timestamppb.Timestamp {
+	if t.IsZero() {
+		return nil
+	}
+	return timestamppb.New(t)
+}
