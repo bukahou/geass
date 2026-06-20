@@ -142,6 +142,12 @@ geass-v3/
     - **底层模块 (`auth`/`user`/`media`/...)**: 领域业务规则 + 数据访问。**只对网关负责**，不知道前端存在。
     - 判定边界:"分发 / 聚合 / 协议转换" = 网关的活;"领域规则 / 数据一致性" = 底层的活;两者都**不是**前端的活。
     - 例（标签筛选器需"名字显示 + id 筛选"）: 底层 anime 出 in-use `tag_id`、tag 出 `{id,name}` → **网关聚合成 `{id,name}` 喂前端** → 前端直接显示, 不自己解析 id→name。
+    - **媒体 URL 一律后端拼接（#11 的具体落地，单一来源）⭐**：封面 / 播放 / 分集 URL 的拼接**唯一来源 = 后端 `internal/media/shared/url.go` 的 `URLBuilder`**（`BuildCoverURL` / `BuildMultiEpisodeURL` / `BuildSingleEpisodeURL`，`cmd/media/main.go` 注入一份给所有资源共用）。
+      - 后端把成品完整 URL（`https://s3-static.bukahou.com/...`）拼好放进 API 响应；**前端只消费，禁止自己拼 CDN 路径 / 集号 / m3u8 后缀**。
+      - 单/多集自适应在后端兜：`total_episodes` NULL 或 1 → `BuildSingleEpisodeURL`、>1 → `BuildMultiEpisodeURL`；前端永远拿「一个 url 列表」，不判断单多集。
+      - 新媒体资源（threed / clip…）一律遵守：后端 `detail` 返回拼好的分集 URL 列表，前端直接渲染。
+      - ⚠️ `web/src/utils/mediaUrlBuilder.ts` 是**历史遗留兜底**（base 用 `/media`，与后端 CDN 已偏差），正常播放路径不走它（player 优先用后端返回的 `url`，取不到才 fallback）。**新资源禁止使用 / 扩展它**，存量待专门一轮迁移后删除。
+      - 理由：拼 URL 是业务规则（路径格式 / 补零 / 单多集 / 未来防盗链签名）。前后端各写一套 = 必然漂移（已发生）。集中后端一处，改 CDN / 路径 / 加签名前端零感知。
 
 ## 设计决策清单
 
