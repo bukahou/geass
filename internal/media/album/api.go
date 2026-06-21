@@ -64,6 +64,32 @@ func (a *API) ListByCategory(ctx context.Context, req *connect.Request[albumv1.L
 	return connect.NewResponse(&albumv1.ListByCategoryResponse{Page: albumPageToProto(page)}), nil
 }
 
+// ListUsedCategories 取在用分类 (去重), 喂前端筛选下拉 (无入参)。
+func (a *API) ListUsedCategories(ctx context.Context, req *connect.Request[albumv1.ListUsedCategoriesRequest]) (*connect.Response[albumv1.ListUsedCategoriesResponse], error) {
+	out, err := a.svc.ListUsedCategories(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&albumv1.ListUsedCategoriesResponse{Categories: out}), nil
+}
+
+// Query 可组合筛选 (重构统一入口): proto → QueryFilter → service。
+func (a *API) Query(ctx context.Context, req *connect.Request[albumv1.QueryRequest]) (*connect.Response[albumv1.QueryResponse], error) {
+	m := req.Msg
+	f := QueryFilter{
+		Category: m.GetCategory(),
+		Keyword:  m.GetKeyword(),
+	}
+	if m.GetOrderBy() != albumv1.OrderField_ORDER_FIELD_UNSPECIFIED {
+		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
+	}
+	page, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&albumv1.QueryResponse{Page: albumPageToProto(page)}), nil
+}
+
 func (a *API) SearchByArtist(ctx context.Context, req *connect.Request[albumv1.SearchByArtistRequest]) (*connect.Response[albumv1.SearchByArtistResponse], error) {
 	page, err := a.svc.SearchByArtist(ctx, req.Msg.GetArtist(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {

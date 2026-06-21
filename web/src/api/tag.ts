@@ -11,13 +11,13 @@
  *
  * tag_type 即资源分组: anime / drama / av / lifan(里番=ura-anime)。
  */
-import { listAnimeUsedTags } from "@/api/generated/anime/anime";
-import { listDramaUsedTags } from "@/api/generated/drama/drama";
-import { listAvUsedTags } from "@/api/generated/av/av";
-import { listUraAnimeUsedTags } from "@/api/generated/uraanime/uraanime";
+import { queryAnimeUsedTags } from "@/api/generated/anime/anime";
+import { queryDramaUsedTags } from "@/api/generated/drama/drama";
+import { queryAvUsedTags } from "@/api/generated/av/av";
+import { queryUraAnimeUsedTags } from "@/api/generated/uraanime/uraanime";
 import { listThreedUsedTags } from "@/api/generated/threed/threed";
 import { listClipUsedTags } from "@/api/generated/clip/clip";
-import { listTags } from "@/api/generated/tag/tag";
+import { queryTags } from "@/api/generated/tag/tag";
 import type { Tag as BffTag } from "@/api/generated/model";
 import type { Tag, TagListResponse } from "@/types/media";
 
@@ -34,7 +34,7 @@ function toLegacyTag(t: BffTag): Tag {
 }
 
 async function fetchTags(type?: string): Promise<TagListResponse> {
-  const tags = await listTags(type ? { type } : undefined);
+  const tags = await queryTags(type ? { type } : undefined);
   return (tags ?? []).map(toLegacyTag);
 }
 
@@ -59,7 +59,7 @@ export async function getAnimeTags(): Promise<TagListResponse> {
  * 复用 toLegacyTag → 跟 getAnimeTags 同结构, 页面渲染零改。
  */
 export async function getAnimeUsedTags(): Promise<TagListResponse> {
-  const tags = await listAnimeUsedTags();
+  const tags = await queryAnimeUsedTags();
   return (tags ?? []).map(toLegacyTag);
 }
 
@@ -68,13 +68,13 @@ export async function getAnimeUsedTags(): Promise<TagListResponse> {
  * 走网关 /api/drama/used-tags, 复用 toLegacyTag → 跟全量标签同结构。
  */
 export async function getDramaUsedTags(): Promise<TagListResponse> {
-  const tags = await listDramaUsedTags();
+  const tags = await queryDramaUsedTags();
   return (tags ?? []).map(toLegacyTag);
 }
 
 /** av 在用题材标签 (仅被至少一部 av 关联过的, 无死标签)。走网关 /api/av/used-tags。 */
 export async function getAvUsedTags(): Promise<TagListResponse> {
-  const tags = await listAvUsedTags();
+  const tags = await queryAvUsedTags();
   return (tags ?? []).map(toLegacyTag);
 }
 
@@ -90,7 +90,7 @@ export async function getUraAnimeTags(): Promise<TagListResponse> {
 
 /** 里番在用题材标签 (无死标签)。走网关 /api/uraanime/used-tags。 */
 export async function getUraAnimeUsedTags(): Promise<TagListResponse> {
-  const tags = await listUraAnimeUsedTags();
+  const tags = await queryUraAnimeUsedTags();
   return (tags ?? []).map(toLegacyTag);
 }
 

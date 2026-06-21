@@ -9,8 +9,11 @@
  */
 import type {
   DramaDetail,
+  DramaDetailInput,
   DramaEpisode,
   DramaPage,
+  DramaQueryInput,
+  DramaViewInput,
   ListDramaParams,
   RankDramaParams,
   SearchDramaParams,
@@ -127,6 +130,17 @@ export const listDramaUsedTags = (
       );
     }
   /**
+ * @summary drama 在用题材标签 (去重, POST 版)
+ */
+export const queryDramaUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/drama/used-tags`, method: 'POST'
+    },
+      );
+    }
+  /**
  * 仅返回【至少有一部 drama】的国家代码 (CN/JP/KR/US...), 替代前端硬编码国家列表。
  * 显示名 (中国/日本...) 由前端 i18n 映射。
  *
@@ -140,6 +154,78 @@ export const listDramaUsedCountries = (
     },
       );
     }
+  /**
+ * @summary drama 在用地区 (去重, POST 版)
+ */
+export const queryDramaUsedCountries = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/drama/used-countries`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary drama 可组合筛选 (统一入口)
+ */
+export const queryDrama = (
+    dramaQueryInput: DramaQueryInput,
+ ) => {
+      return orvalMutator<DramaPage>(
+      {url: `/api/drama/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: dramaQueryInput
+    },
+      );
+    }
+  /**
+ * @summary drama 在用类型 (去重)
+ */
+export const queryDramaUsedTypes = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/drama/used-types`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary drama 在用年份 (去重)
+ */
+export const queryDramaUsedYears = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/drama/used-years`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary drama 详情 (POST body 版)
+ */
+export const getDramaDetailPost = (
+    dramaDetailInput: DramaDetailInput,
+ ) => {
+      return orvalMutator<DramaDetail>(
+      {url: `/api/drama/detail`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: dramaDetailInput
+    },
+      );
+    }
+  /**
+ * @summary drama 观看数 +1 (POST body 版)
+ */
+export const viewDramaPost = (
+    dramaViewInput: DramaViewInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/drama/view`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: dramaViewInput
+    },
+      );
+    }
   export type GetDramaByIdResult = NonNullable<Awaited<ReturnType<typeof getDramaById>>>
 export type ListDramaResult = NonNullable<Awaited<ReturnType<typeof listDrama>>>
 export type SearchDramaResult = NonNullable<Awaited<ReturnType<typeof searchDrama>>>
@@ -148,4 +234,11 @@ export type ListDramaEpisodesResult = NonNullable<Awaited<ReturnType<typeof list
 export type GetDramaEpisodeResult = NonNullable<Awaited<ReturnType<typeof getDramaEpisode>>>
 export type IncrementDramaViewResult = NonNullable<Awaited<ReturnType<typeof incrementDramaView>>>
 export type ListDramaUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listDramaUsedTags>>>
+export type QueryDramaUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedTags>>>
 export type ListDramaUsedCountriesResult = NonNullable<Awaited<ReturnType<typeof listDramaUsedCountries>>>
+export type QueryDramaUsedCountriesResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedCountries>>>
+export type QueryDramaResult = NonNullable<Awaited<ReturnType<typeof queryDrama>>>
+export type QueryDramaUsedTypesResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedTypes>>>
+export type QueryDramaUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedYears>>>
+export type GetDramaDetailPostResult = NonNullable<Awaited<ReturnType<typeof getDramaDetailPost>>>
+export type ViewDramaPostResult = NonNullable<Awaited<ReturnType<typeof viewDramaPost>>>

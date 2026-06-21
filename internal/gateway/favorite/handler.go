@@ -78,6 +78,36 @@ func (h *Handler) CheckFavorite(ctx context.Context, request api.CheckFavoriteRe
 	return api.CheckFavorite200JSONResponse(toStatusDTO(st)), nil
 }
 
+// QueryFavorites POST /api/favorite/list — 收藏列表 (POST body 版)。
+func (h *Handler) QueryFavorites(ctx context.Context, request api.QueryFavoritesRequestObject) (api.QueryFavoritesResponseObject, error) {
+	mediaType := ""
+	var pPtr, psPtr *int32
+	if request.Body != nil {
+		if request.Body.MediaType != nil {
+			mediaType = *request.Body.MediaType
+		}
+		pPtr, psPtr = request.Body.Page, request.Body.PageSize
+	}
+	p, ps := resolvePage(pPtr, psPtr)
+	page, err := h.svc.List(ctx, mediaType, p, ps)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryFavorites200JSONResponse(toPageDTO(page)), nil
+}
+
+// CheckFavoritePost POST /api/favorite/check — 单个是否已收藏 (POST body 版)。
+func (h *Handler) CheckFavoritePost(ctx context.Context, request api.CheckFavoritePostRequestObject) (api.CheckFavoritePostResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	st, err := h.svc.Check(ctx, request.Body.MediaType, request.Body.MediaId)
+	if err != nil {
+		return nil, err
+	}
+	return api.CheckFavoritePost200JSONResponse(toStatusDTO(st)), nil
+}
+
 func (h *Handler) BatchCheckFavorites(ctx context.Context, request api.BatchCheckFavoritesRequestObject) (api.BatchCheckFavoritesResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))

@@ -164,6 +164,22 @@ message ListByFilterRequest {
 }
 message ListByFilterResponse { Page page = 1; }
 
+// QueryRequest: 全维度可组合筛选 (重构后统一入口, AND 语义)。
+// 所有筛选字段可选, 传哪个就叠加哪个 WHERE 条件; 全空 = 列表全部。
+// 吃掉旧的 list/ranking/by-tags/by-type/by-studio/by-season/by-year/search。
+message QueryRequest {
+  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
+  string type = 2;              // anime_type 精确
+  string studio = 3;            // studio 模糊
+  string season = 4;            // season 精确 (如 "2025秋")
+  string year = 5;              // 年份 (season 前缀, 如 "2025")
+  string keyword = 6;           // title_cn/jp/en 多列模糊
+  OrderField order_by = 7;      // 排序维度 (默认 release_date)
+  int32 page = 8;
+  int32 page_size = 9;
+}
+message QueryResponse { Page page = 1; }
+
 message ListEpisodesRequest { int64 anime_id = 1; }
 message ListEpisodesResponse { repeated EpisodeView episodes = 1; }
 
@@ -181,6 +197,21 @@ message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 // 无入参 (anime_tags 全表聚合); 出参仅 tag_id, 名字由网关经 tag 服务 ListByIDs 解析 (守模块边界)。
 message ListUsedTagIDsRequest {}
 message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// ListUsedX: 取主表某筛选维度的在用值 (去重, 喂前端筛选下拉)。
+// 跟 ListUsedTagIDs 同语义, 但针对主表单值列 (anime_type/studio/season/year)。
+message ListUsedTypesRequest {}
+message ListUsedTypesResponse { repeated string types = 1; }
+
+message ListUsedStudiosRequest {}
+message ListUsedStudiosResponse { repeated string studios = 1; }
+
+message ListUsedSeasonsRequest {}
+message ListUsedSeasonsResponse { repeated string seasons = 1; }
+
+// 年份: 从 season 前 4 位派生 (season 格式 "2025秋" → "2025")。
+message ListUsedYearsRequest {}
+message ListUsedYearsResponse { repeated string years = 1; }
 
 // 自增/自减统计字段的 RPC: request 仅 id, response 为空 (无业务返回)。
 message IncrementViewCountRequest { int64 id = 1; }
@@ -214,7 +245,12 @@ service AnimeService {
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
+  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重 tag_id)
+  rpc ListUsedTypes(ListUsedTypesRequest) returns (ListUsedTypesResponse);    // 在用类型 (去重)
+  rpc ListUsedStudios(ListUsedStudiosRequest) returns (ListUsedStudiosResponse); // 在用制作公司 (去重)
+  rpc ListUsedSeasons(ListUsedSeasonsRequest) returns (ListUsedSeasonsResponse); // 在用季度 (去重)
+  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (season 前4位去重)
 
   // 子表查询
   rpc ListEpisodes(ListEpisodesRequest) returns (ListEpisodesResponse);

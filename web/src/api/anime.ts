@@ -2,32 +2,29 @@
  * ========================================
  * Anime API (geass-go BFF)
  * ========================================
- * 对外稳定入口 (@/api/anime), 底层调 orval 从契约生成的函数 (src/api/generated/anime)。
+ * 对外稳定入口 (@/api/anime)。页面只依赖本文件的函数名/签名。
  *
- * 设计 (薄业务封装层): 页面/组件只依赖本文件, 不直接 import generated/ ——
- * 隔离 codegen 改名/路径波及。契约源头: api/openapi/gateway.yaml → `npm run gen:api`。
- *
- * 端点 (全 GET, 写操作 POST):
- *   listAnime(params)        GET  /api/anime              按 query 分发 (type/season/year/tag)
- *   searchAnime(params)      GET  /api/anime/search       关键词搜索
- *   rankAnime(params)        GET  /api/anime/ranking      排行 (by: view/favorite/release/rating)
- *   getAnimeById(id)         GET  /api/anime/{id}         详情 (一次带回 episodes + tagIds)
- *   listAnimeEpisodes(id)    GET  /api/anime/{id}/episodes
- *   getAnimeEpisode(id, num) GET  /api/anime/{id}/episodes/{num}
- *   incrementAnimeView(id)   POST /api/anime/{id}/view    观看 +1
+ * 重构 (P3): 底层已切到全 POST + body 的新端点 (/api/anime/query 等)。
+ * 本文件保持旧函数名/签名不变 (listAnime/searchAnime/rankAnime/getAnimeById/...),
+ * 内部改调新 queryAnime/getAnimeDetailPost/viewAnimePost —— 页面零改动。
+ * 单维度筛选时 body 只传一个字段; 组合筛选 UI 以后再加 (后端已支持任意组合 AND)。
  */
-export {
-  listAnime,
-  searchAnime,
-  rankAnime,
-  getAnimeById,
+import {
+  queryAnime,
+  getAnimeDetailPost,
+  viewAnimePost,
   listAnimeEpisodes,
   getAnimeEpisode,
-  incrementAnimeView,
 } from "@/api/generated/anime/anime";
+import type {
+  AnimeDetail,
+  AnimePage,
+  ListAnimeParams,
+  RankAnimeParams,
+  SearchAnimeParams,
+} from "@/api/generated/model";
 
 export { RankAnimeBy } from "@/api/generated/model";
-
 export type {
   Anime,
   AnimeDetail,
@@ -37,3 +34,36 @@ export type {
   RankAnimeParams,
   SearchAnimeParams,
 } from "@/api/generated/model";
+
+// listAnime: 旧"按 query 分发"→ 新 /query (单维度时 body 只传一个字段)。
+export function listAnime(params?: ListAnimeParams): Promise<AnimePage> {
+  return queryAnime({
+    page: params?.page,
+    pageSize: params?.pageSize,
+    type: params?.type,
+    studio: params?.studio,
+    season: params?.season,
+    year: params?.year,
+    // 旧 tag 是逗号串 "1,2", 新契约要 tagIds 数组
+    tagIds: params?.tag ? params.tag.split(",").map((s) => Number(s.trim())).filter((n) => !Number.isNaN(n)) : undefined,
+  });
+}
+
+export function searchAnime(params: SearchAnimeParams): Promise<AnimePage> {
+  return queryAnime({ keyword: params.keyword, page: params.page, pageSize: params.pageSize });
+}
+
+export function rankAnime(params: RankAnimeParams): Promise<AnimePage> {
+  return queryAnime({ order: params.by as any, page: params.page, pageSize: params.pageSize });
+}
+
+export function getAnimeById(id: number): Promise<AnimeDetail> {
+  return getAnimeDetailPost({ id });
+}
+
+export function incrementAnimeView(id: number) {
+  return viewAnimePost({ id });
+}
+
+// 集相关暂保留 (详情已含 episodes; 这两个旧接口仍可用)。
+export { listAnimeEpisodes, getAnimeEpisode };

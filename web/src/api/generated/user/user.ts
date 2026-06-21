@@ -29,6 +29,17 @@ export const getCurrentUser = (
       );
     }
   /**
+ * @summary 取当前登录用户信息 (POST 版, 空 body)
+ */
+export const getCurrentUserPost = (
+
+ ) => {
+      return orvalMutator<AuthUser>(
+      {url: `/api/user/info`, method: 'POST'
+    },
+      );
+    }
+  /**
  * @summary 更新当前用户资料 (昵称/邮箱)
  */
 export const updateCurrentUser = (
@@ -55,5 +66,6 @@ export const updatePassword = (
       );
     }
   export type GetCurrentUserResult = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>
+export type GetCurrentUserPostResult = NonNullable<Awaited<ReturnType<typeof getCurrentUserPost>>>
 export type UpdateCurrentUserResult = NonNullable<Awaited<ReturnType<typeof updateCurrentUser>>>
 export type UpdatePasswordResult = NonNullable<Awaited<ReturnType<typeof updatePassword>>>

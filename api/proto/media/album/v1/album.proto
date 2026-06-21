@@ -101,6 +101,20 @@ message ListByCategoryRequest {
 }
 message ListByCategoryResponse { AlbumPage page = 1; }
 
+// ListUsedCategories: 取主表在用分类 (去重, 喂前端筛选下拉)。
+message ListUsedCategoriesRequest {}
+message ListUsedCategoriesResponse { repeated string categories = 1; }
+
+// QueryRequest: 可组合筛选 (重构统一入口, AND 语义, 全字段可选)。album 无 tag 维度。
+message QueryRequest {
+  string category = 1;          // category 精确
+  string keyword = 2;           // artist/title 多列模糊
+  OrderField order_by = 3;      // 排序 (默认 created_at)
+  int32 page = 4;
+  int32 page_size = 5;
+}
+message QueryResponse { AlbumPage page = 1; }
+
 message SearchByArtistRequest {
   string artist = 1;
   int32 page = 2;
@@ -170,6 +184,8 @@ service AlbumService {
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
   rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListByCategory(ListByCategoryRequest) returns (ListByCategoryResponse);
+  rpc ListUsedCategories(ListUsedCategoriesRequest) returns (ListUsedCategoriesResponse); // 在用分类 (去重)
+  rpc Query(QueryRequest) returns (QueryResponse);                                        // 可组合筛选 (重构统一入口)
   rpc SearchByArtist(SearchByArtistRequest) returns (SearchByArtistResponse);
   rpc SearchByTitle(SearchByTitleRequest) returns (SearchByTitleResponse);
   rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);

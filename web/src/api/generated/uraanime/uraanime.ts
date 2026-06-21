@@ -12,7 +12,10 @@ import type {
   SearchUraAnimeParams,
   Tag,
   UraAnimeDetail,
-  UraAnimePage
+  UraAnimeDetailInput,
+  UraAnimePage,
+  UraAnimeQueryInput,
+  UraAnimeViewInput
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -80,8 +83,98 @@ export const listUraAnimeUsedTags = (
     },
       );
     }
+  /**
+ * @summary lifan 在用题材标签 (去重, POST 版)
+ */
+export const queryUraAnimeUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/uraanime/used-tags`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary lifan 可组合筛选 (统一入口)
+ */
+export const queryUraAnime = (
+    uraAnimeQueryInput: UraAnimeQueryInput,
+ ) => {
+      return orvalMutator<UraAnimePage>(
+      {url: `/api/uraanime/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uraAnimeQueryInput
+    },
+      );
+    }
+  /**
+ * @summary lifan 在用系列 (去重)
+ */
+export const queryUraAnimeUsedSeries = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/uraanime/used-series`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary lifan 在用制作方 (去重)
+ */
+export const queryUraAnimeUsedStudios = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/uraanime/used-studios`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary lifan 在用年份 (去重)
+ */
+export const queryUraAnimeUsedYears = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/uraanime/used-years`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary lifan 详情 (POST body 版)
+ */
+export const getUraAnimeDetailPost = (
+    uraAnimeDetailInput: UraAnimeDetailInput,
+ ) => {
+      return orvalMutator<UraAnimeDetail>(
+      {url: `/api/uraanime/detail`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uraAnimeDetailInput
+    },
+      );
+    }
+  /**
+ * @summary lifan 观看数 +1 (POST body 版)
+ */
+export const viewUraAnimePost = (
+    uraAnimeViewInput: UraAnimeViewInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/uraanime/view`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: uraAnimeViewInput
+    },
+      );
+    }
   export type ListUraAnimeResult = NonNullable<Awaited<ReturnType<typeof listUraAnime>>>
 export type SearchUraAnimeResult = NonNullable<Awaited<ReturnType<typeof searchUraAnime>>>
 export type GetUraAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getUraAnimeById>>>
 export type IncrementUraAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementUraAnimeView>>>
 export type ListUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listUraAnimeUsedTags>>>
+export type QueryUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedTags>>>
+export type QueryUraAnimeResult = NonNullable<Awaited<ReturnType<typeof queryUraAnime>>>
+export type QueryUraAnimeUsedSeriesResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedSeries>>>
+export type QueryUraAnimeUsedStudiosResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedStudios>>>
+export type QueryUraAnimeUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedYears>>>
+export type GetUraAnimeDetailPostResult = NonNullable<Awaited<ReturnType<typeof getUraAnimeDetailPost>>>
+export type ViewUraAnimePostResult = NonNullable<Awaited<ReturnType<typeof viewUraAnimePost>>>

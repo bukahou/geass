@@ -37,6 +37,9 @@ type Service interface {
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
+	// Query 全维度可组合筛选 (重构统一入口)。
+	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
+
 	GetURL(ctx context.Context, id int64) (string, error)
 	GetTagIDs(ctx context.Context, avID int64) ([]int64, error)
 
@@ -44,6 +47,9 @@ type Service interface {
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 	// ListActresses 取 av 演员列表 (去重)。
 	ListActresses(ctx context.Context) ([]string, error)
+	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
+	ListUsedMakers(ctx context.Context) ([]string, error)
+	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -201,6 +207,14 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 	return result, nil
 }
 
+// Query 全维度可组合筛选: 透传 filter 给 repo 动态拼 WHERE, 走统一分页。
+func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
+		return s.repo.Query(ctx, f, offset, limit)
+	}
+	return s.paginate(ctx, page, pageSize, fetchFn)
+}
+
 // ============ URL / Tag ID ============
 
 func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
@@ -228,6 +242,15 @@ func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 // ListActresses 取 av 演员列表 (去重)。透传 repo。
 func (s *service) ListActresses(ctx context.Context) ([]string, error) {
 	return s.repo.ListActresses(ctx)
+}
+
+// ListUsedX 透传 repo, 取主表筛选维度在用值。
+func (s *service) ListUsedMakers(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedMakers(ctx)
+}
+
+func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedYears(ctx)
 }
 
 // ============ 统计变更 (直接透传 repo) ============

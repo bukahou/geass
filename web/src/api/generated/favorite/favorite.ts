@@ -11,6 +11,7 @@ import type {
   BatchCheckInput,
   BatchCheckResult,
   CheckFavoriteParams,
+  FavoriteListInput,
   FavoritePage,
   FavoriteStatus,
   FavoriteTarget,
@@ -30,6 +31,19 @@ export const listFavorites = (
       return orvalMutator<FavoritePage>(
       {url: `/api/favorite`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * @summary 当前用户收藏列表 (POST 版, body 传 mediaType/分页)
+ */
+export const queryFavorites = (
+    favoriteListInput?: FavoriteListInput,
+ ) => {
+      return orvalMutator<FavoritePage>(
+      {url: `/api/favorite/list`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: favoriteListInput
     },
       );
     }
@@ -85,6 +99,19 @@ export const checkFavorite = (
       );
     }
   /**
+ * @summary 查询单个是否已收藏 (POST 版, body 传 mediaType/mediaId)
+ */
+export const checkFavoritePost = (
+    favoriteTarget: FavoriteTarget,
+ ) => {
+      return orvalMutator<FavoriteStatus>(
+      {url: `/api/favorite/check`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: favoriteTarget
+    },
+      );
+    }
+  /**
  * @summary 批量查询已收藏 ID
  */
 export const batchCheckFavorites = (
@@ -98,8 +125,10 @@ export const batchCheckFavorites = (
       );
     }
   export type ListFavoritesResult = NonNullable<Awaited<ReturnType<typeof listFavorites>>>
+export type QueryFavoritesResult = NonNullable<Awaited<ReturnType<typeof queryFavorites>>>
 export type ToggleFavoriteResult = NonNullable<Awaited<ReturnType<typeof toggleFavorite>>>
 export type AddFavoriteResult = NonNullable<Awaited<ReturnType<typeof addFavorite>>>
 export type RemoveFavoriteResult = NonNullable<Awaited<ReturnType<typeof removeFavorite>>>
 export type CheckFavoriteResult = NonNullable<Awaited<ReturnType<typeof checkFavorite>>>
+export type CheckFavoritePostResult = NonNullable<Awaited<ReturnType<typeof checkFavoritePost>>>
 export type BatchCheckFavoritesResult = NonNullable<Awaited<ReturnType<typeof batchCheckFavorites>>>

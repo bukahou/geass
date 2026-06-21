@@ -95,6 +95,74 @@ func (s *Service) IncrementView(ctx context.Context, id int64) error {
 	return err
 }
 
+// Query 重构后统一筛选入口: 可组合 body 1:1 转下游 uraanime.Query。
+func (s *Service) Query(ctx context.Context, in *api.UraAnimeQueryInput) (*uraanimev1.Page, error) {
+	if in == nil {
+		in = &api.UraAnimeQueryInput{}
+	}
+	p, ps := resolvePage(in.Page, in.PageSize)
+	req := &uraanimev1.QueryRequest{Page: p, PageSize: ps}
+	if in.TagIds != nil {
+		req.TagIds = *in.TagIds
+	}
+	if in.Series != nil {
+		req.Series = *in.Series
+	}
+	if in.Studio != nil {
+		req.Studio = *in.Studio
+	}
+	if in.Year != nil {
+		req.Year = *in.Year
+	}
+	if in.Keyword != nil {
+		req.Keyword = *in.Keyword
+	}
+	if in.Order != nil {
+		req.OrderBy = uraOrderFromStr(string(*in.Order))
+	}
+	resp, err := s.media.UraAnime.Query(ctx, client.NewMediaRequest(ctx, req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Page, nil
+}
+
+func (s *Service) ListUsedSeries(ctx context.Context) ([]string, error) {
+	resp, err := s.media.UraAnime.ListUsedSeries(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListUsedSeriesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Series, nil
+}
+
+func (s *Service) ListUsedStudios(ctx context.Context) ([]string, error) {
+	resp, err := s.media.UraAnime.ListUsedStudios(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListUsedStudiosRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Studios, nil
+}
+
+func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
+	resp, err := s.media.UraAnime.ListUsedYears(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListUsedYearsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Years, nil
+}
+
+// uraOrderFromStr 字符串 → 下游 OrderField (默认 release)。
+func uraOrderFromStr(s string) uraanimev1.OrderField {
+	switch s {
+	case "view":
+		return uraanimev1.OrderField_ORDER_FIELD_VIEW_COUNT
+	case "favorite":
+		return uraanimev1.OrderField_ORDER_FIELD_FAVORITE_COUNT
+	default:
+		return uraanimev1.OrderField_ORDER_FIELD_RELEASE_DATE
+	}
+}
+
 // orderFieldOf 比较 enum 字符串值, 默认 release。
 func orderFieldOf(order *api.ListUraAnimeParamsOrder) uraanimev1.OrderField {
 	o := "release"

@@ -108,6 +108,19 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
+// QueryRequest: 全维度可组合筛选 (重构统一入口, AND 语义, 全字段可选)。
+message QueryRequest {
+  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
+  string series = 2;            // series 模糊
+  string studio = 3;            // studio 模糊
+  string year = 4;              // YEAR(release_date) 精确
+  string keyword = 5;           // title_jp 模糊
+  OrderField order_by = 6;      // 排序 (默认 release_date)
+  int32 page = 7;
+  int32 page_size = 8;
+}
+message QueryResponse { Page page = 1; }
+
 message GetURLRequest { int64 id = 1; }
 message GetURLResponse { string url = 1; }
 
@@ -118,6 +131,17 @@ message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 // 用途: lifan 题材筛选器 — 区别于按 tag_type 取的全量字典 (含死标签)。
 message ListUsedTagIDsRequest {}
 message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
+message ListUsedSeriesRequest {}
+message ListUsedSeriesResponse { repeated string series = 1; }
+
+message ListUsedStudiosRequest {}
+message ListUsedStudiosResponse { repeated string studios = 1; }
+
+// 年份: 从 release_date 取 YEAR() (去重降序)。
+message ListUsedYearsRequest {}
+message ListUsedYearsResponse { repeated string years = 1; }
 
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -148,7 +172,11 @@ service UraAnimeService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用题材 (去重 tag_id)
+  rpc ListUsedSeries(ListUsedSeriesRequest) returns (ListUsedSeriesResponse);   // 在用系列 (去重)
+  rpc ListUsedStudios(ListUsedStudiosRequest) returns (ListUsedStudiosResponse); // 在用制作方 (去重)
+  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);     // 在用年份 (去重)
 
   // 单集 URL
   rpc GetURL(GetURLRequest) returns (GetURLResponse);

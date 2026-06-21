@@ -29,3 +29,16 @@ func (h *Handler) ListTags(ctx context.Context, request api.ListTagsRequestObjec
 	}
 	return api.ListTags200JSONResponse(toTagDTOs(tags)), nil
 }
+
+// QueryTags POST /api/tags — 标签列表 (POST body 版)。
+func (h *Handler) QueryTags(ctx context.Context, request api.QueryTagsRequestObject) (api.QueryTagsResponseObject, error) {
+	var typ *string
+	if request.Body != nil {
+		typ = request.Body.Type
+	}
+	tags, err := h.svc.List(ctx, typ)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryTags200JSONResponse(toTagDTOs(tags)), nil
+}

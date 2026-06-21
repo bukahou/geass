@@ -69,6 +69,54 @@ func (s *Service) ListUsedCountries(ctx context.Context) ([]string, error) {
 	return resp.Msg.Countries, nil
 }
 
+// Query 重构后统一筛选入口: 可组合 body 1:1 转下游 drama.Query。
+func (s *Service) Query(ctx context.Context, in *api.DramaQueryInput) (*dramav1.Page, error) {
+	if in == nil {
+		in = &api.DramaQueryInput{}
+	}
+	p, ps := resolvePage(in.Page, in.PageSize)
+	req := &dramav1.QueryRequest{Page: p, PageSize: ps}
+	if in.TagIds != nil {
+		req.TagIds = *in.TagIds
+	}
+	if in.Type != nil {
+		req.Type = *in.Type
+	}
+	if in.Country != nil {
+		req.Country = *in.Country
+	}
+	if in.Year != nil {
+		req.Year = *in.Year
+	}
+	if in.Keyword != nil {
+		req.Keyword = *in.Keyword
+	}
+	if in.Order != nil {
+		req.OrderBy = orderFieldOf(api.RankDramaParamsBy(*in.Order))
+	}
+	resp, err := s.media.Drama.Query(ctx, client.NewMediaRequest(ctx, req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Page, nil
+}
+
+func (s *Service) ListUsedTypes(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Drama.ListUsedTypes(ctx, client.NewMediaRequest(ctx, &dramav1.ListUsedTypesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Types, nil
+}
+
+func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Drama.ListUsedYears(ctx, client.NewMediaRequest(ctx, &dramav1.ListUsedYearsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Years, nil
+}
+
 // ListEpisodes 取某剧所有集 (含可播放 URL)。
 func (s *Service) ListEpisodes(ctx context.Context, dramaID int64) ([]*dramav1.EpisodeURL, error) {
 	resp, err := s.media.Drama.ListEpisodeURLs(ctx, client.NewMediaRequest(ctx, &dramav1.ListEpisodeURLsRequest{DramaId: dramaID}))

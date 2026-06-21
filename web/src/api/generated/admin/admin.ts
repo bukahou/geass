@@ -9,6 +9,7 @@
  */
 import type {
   AdminUserPage,
+  AdminUsersQueryInput,
   ListUsersParams,
   UpdateRoleInput,
   UpdateStatusInput
@@ -27,6 +28,19 @@ export const listUsers = (
       return orvalMutator<AdminUserPage>(
       {url: `/api/admin/users`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * @summary 列出所有用户 (POST 版, body 传 status/分页) — admin only
+ */
+export const queryUsers = (
+    adminUsersQueryInput?: AdminUsersQueryInput,
+ ) => {
+      return orvalMutator<AdminUserPage>(
+      {url: `/api/admin/users`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adminUsersQueryInput
     },
       );
     }
@@ -59,5 +73,6 @@ export const updateUserStatus = (
       );
     }
   export type ListUsersResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
+export type QueryUsersResult = NonNullable<Awaited<ReturnType<typeof queryUsers>>>
 export type UpdateUserRoleResult = NonNullable<Awaited<ReturnType<typeof updateUserRole>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>

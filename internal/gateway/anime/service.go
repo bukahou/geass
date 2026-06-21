@@ -195,6 +195,74 @@ func (s *Service) List(ctx context.Context, params api.ListAnimeParams) (*animev
 	}
 }
 
+// Query 是重构后的统一筛选入口: 把可组合 body 1:1 转成下游 anime.Query, 无优先级路由。
+func (s *Service) Query(ctx context.Context, in *api.AnimeQueryInput) (*animev1.Page, error) {
+	if in == nil {
+		in = &api.AnimeQueryInput{}
+	}
+	p, ps := resolvePage(in.Page, in.PageSize)
+	req := &animev1.QueryRequest{Page: p, PageSize: ps}
+	if in.TagIds != nil {
+		req.TagIds = *in.TagIds
+	}
+	if in.Type != nil {
+		req.Type = *in.Type
+	}
+	if in.Studio != nil {
+		req.Studio = *in.Studio
+	}
+	if in.Season != nil {
+		req.Season = *in.Season
+	}
+	if in.Year != nil {
+		req.Year = *in.Year
+	}
+	if in.Keyword != nil {
+		req.Keyword = *in.Keyword
+	}
+	if in.Order != nil {
+		req.OrderBy = orderFieldOf(api.RankAnimeParamsBy(*in.Order))
+	}
+	resp, err := s.media.Anime.Query(ctx, client.NewMediaRequest(ctx, req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Page, nil
+}
+
+// ListUsedTypes / Studios / Seasons / Years: 取主表筛选维度在用值 (去重), 喂前端下拉。
+func (s *Service) ListUsedTypes(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Anime.ListUsedTypes(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedTypesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Types, nil
+}
+
+func (s *Service) ListUsedStudios(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Anime.ListUsedStudios(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedStudiosRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Studios, nil
+}
+
+func (s *Service) ListUsedSeasons(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Anime.ListUsedSeasons(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedSeasonsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Seasons, nil
+}
+
+func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Anime.ListUsedYears(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedYearsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Years, nil
+}
+
 // ListUsedTags 取 anime 在用标签 (去重, 带名字)。
 // 编排两次下游 (串行, 第二次依赖第一次的 id):
 //   ① anime.ListUsedTagIDs → 在用 tag_id (去重)

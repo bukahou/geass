@@ -111,6 +111,26 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[dramav1.ListB
 	return connect.NewResponse(&dramav1.ListByTagsResponse{Page: pageToProto(page)}), nil
 }
 
+// Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
+func (a *API) Query(ctx context.Context, req *connect.Request[dramav1.QueryRequest]) (*connect.Response[dramav1.QueryResponse], error) {
+	m := req.Msg
+	f := QueryFilter{
+		TagIDs:  m.GetTagIds(),
+		Type:    m.GetType(),
+		Country: m.GetCountry(),
+		Year:    m.GetYear(),
+		Keyword: m.GetKeyword(),
+	}
+	if m.GetOrderBy() != dramav1.OrderField_ORDER_FIELD_UNSPECIFIED {
+		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
+	}
+	page, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.QueryResponse{Page: pageToProto(page)}), nil
+}
+
 func (a *API) ListByFilter(ctx context.Context, req *connect.Request[dramav1.ListByFilterRequest]) (*connect.Response[dramav1.ListByFilterResponse], error) {
 	page, err := a.svc.ListByFilter(ctx, req.Msg.GetCountry(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -167,6 +187,24 @@ func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[dramav
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&dramav1.ListUsedCountriesResponse{Countries: countries}), nil
+}
+
+// ListUsedTypes / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
+
+func (a *API) ListUsedTypes(ctx context.Context, req *connect.Request[dramav1.ListUsedTypesRequest]) (*connect.Response[dramav1.ListUsedTypesResponse], error) {
+	out, err := a.svc.ListUsedTypes(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListUsedTypesResponse{Types: out}), nil
+}
+
+func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[dramav1.ListUsedYearsRequest]) (*connect.Response[dramav1.ListUsedYearsResponse], error) {
+	out, err := a.svc.ListUsedYears(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.ListUsedYearsResponse{Years: out}), nil
 }
 
 // ============ 统计变更 ============

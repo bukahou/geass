@@ -81,3 +81,47 @@ func (h *Handler) GetAnimeEpisodeProgress(ctx context.Context, request api.GetAn
 	}
 	return api.GetAnimeEpisodeProgress200JSONResponse(toItemDTO(item)), nil
 }
+
+// ===== 重构端点 (GET→POST body) =====
+
+// QueryHistory POST /api/history/list — 观看历史 (POST body 版)。
+func (h *Handler) QueryHistory(ctx context.Context, request api.QueryHistoryRequestObject) (api.QueryHistoryResponseObject, error) {
+	mediaType := ""
+	var pPtr, psPtr *int32
+	if request.Body != nil {
+		if request.Body.MediaType != nil {
+			mediaType = *request.Body.MediaType
+		}
+		pPtr, psPtr = request.Body.Page, request.Body.PageSize
+	}
+	p, ps := resolvePage(pPtr, psPtr)
+	page, err := h.svc.List(ctx, mediaType, p, ps)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryHistory200JSONResponse(toPageDTO(page)), nil
+}
+
+// GetProgressPost POST /api/history/get-progress — 取播放进度 (POST body 版)。
+func (h *Handler) GetProgressPost(ctx context.Context, request api.GetProgressPostRequestObject) (api.GetProgressPostResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	item, err := h.svc.GetProgress(ctx, request.Body.MediaType, request.Body.MediaId)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetProgressPost200JSONResponse(toItemDTO(item)), nil
+}
+
+// GetAnimeEpisodeProgressPost POST /api/history/anime-progress — 取 anime 集进度 (POST body 版)。
+func (h *Handler) GetAnimeEpisodeProgressPost(ctx context.Context, request api.GetAnimeEpisodeProgressPostRequestObject) (api.GetAnimeEpisodeProgressPostResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	item, err := h.svc.GetAnimeEpisodeProgress(ctx, request.Body.AnimeId, request.Body.Episode)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAnimeEpisodeProgressPost200JSONResponse(toItemDTO(item)), nil
+}

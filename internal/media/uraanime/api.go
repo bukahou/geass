@@ -105,6 +105,26 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[uraanimev1.Li
 	return connect.NewResponse(&uraanimev1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
 
+// Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
+func (a *API) Query(ctx context.Context, req *connect.Request[uraanimev1.QueryRequest]) (*connect.Response[uraanimev1.QueryResponse], error) {
+	m := req.Msg
+	f := QueryFilter{
+		TagIDs:  m.GetTagIds(),
+		Series:  m.GetSeries(),
+		Studio:  m.GetStudio(),
+		Year:    m.GetYear(),
+		Keyword: m.GetKeyword(),
+	}
+	if m.GetOrderBy() != uraanimev1.OrderField_ORDER_FIELD_UNSPECIFIED {
+		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
+	}
+	p, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.QueryResponse{Page: pageToProto(p)}), nil
+}
+
 // ============ URL / TagID ============
 
 func (a *API) GetURL(ctx context.Context, req *connect.Request[uraanimev1.GetURLRequest]) (*connect.Response[uraanimev1.GetURLResponse], error) {
@@ -133,6 +153,32 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[uraanimev
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&uraanimev1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ListUsedSeries / Studios / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
+
+func (a *API) ListUsedSeries(ctx context.Context, req *connect.Request[uraanimev1.ListUsedSeriesRequest]) (*connect.Response[uraanimev1.ListUsedSeriesResponse], error) {
+	out, err := a.svc.ListUsedSeries(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.ListUsedSeriesResponse{Series: out}), nil
+}
+
+func (a *API) ListUsedStudios(ctx context.Context, req *connect.Request[uraanimev1.ListUsedStudiosRequest]) (*connect.Response[uraanimev1.ListUsedStudiosResponse], error) {
+	out, err := a.svc.ListUsedStudios(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.ListUsedStudiosResponse{Studios: out}), nil
+}
+
+func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[uraanimev1.ListUsedYearsRequest]) (*connect.Response[uraanimev1.ListUsedYearsResponse], error) {
+	out, err := a.svc.ListUsedYears(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.ListUsedYearsResponse{Years: out}), nil
 }
 
 // ============ 统计 ============
