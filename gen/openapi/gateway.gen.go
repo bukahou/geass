@@ -962,7 +962,7 @@ type Tag struct {
 
 // TagsQueryInput defines model for TagsQueryInput.
 type TagsQueryInput struct {
-	// Type 资源类型 (anime/drama/av/lifan)
+	// Type 资源类型 (anime/drama/av/lifan), 省略=全部
 	Type *string `json:"type,omitempty"`
 }
 
