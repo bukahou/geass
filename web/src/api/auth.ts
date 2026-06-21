@@ -19,7 +19,7 @@ import {
   logout as logoutApi,
 } from "@/api/generated/auth/auth";
 import {
-  getCurrentUser as getCurrentUserApi,
+  getCurrentUserPost as getCurrentUserApi,
   updateCurrentUser as updateCurrentUserApi,
   updatePassword as updatePasswordApi,
 } from "@/api/generated/user/user";

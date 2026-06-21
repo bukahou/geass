@@ -149,6 +149,19 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
+// QueryRequest: 全维度可组合筛选 (重构统一入口, AND 语义, 全字段可选)。
+message QueryRequest {
+  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
+  string type = 2;              // drama_type 精确
+  string country = 3;           // country 精确
+  string year = 4;              // YEAR(release_date) 精确
+  string keyword = 5;           // title_cn/title_original 多列模糊
+  OrderField order_by = 6;      // 排序 (默认 release_date)
+  int32 page = 7;
+  int32 page_size = 8;
+}
+message QueryResponse { Page page = 1; }
+
 // ListByFilterRequest: country + tag_ids 组合 (替代 anime 的 season + tag_ids)。
 message ListByFilterRequest {
   string country = 1;
@@ -184,6 +197,14 @@ message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
 message ListUsedCountriesRequest {}
 message ListUsedCountriesResponse { repeated string countries = 1; }
 
+// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
+message ListUsedTypesRequest {}
+message ListUsedTypesResponse { repeated string types = 1; }
+
+// 年份: 从 release_date 取 YEAR() (去重降序)。
+message ListUsedYearsRequest {}
+message ListUsedYearsResponse { repeated string years = 1; }
+
 // 统计变更 (3 个, 同 anime)
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -216,11 +237,14 @@ service DramaService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
   rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
 
   // 筛选器选项 (供前端侧栏: 在用题材 / 在用地区, 数据驱动去硬编码)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
   rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
+  rpc ListUsedTypes(ListUsedTypesRequest) returns (ListUsedTypesResponse);   // 在用类型 (去重)
+  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);   // 在用年份 (去重)
 
   // 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
   rpc ListEpisodeURLs(ListEpisodeURLsRequest) returns (ListEpisodeURLsResponse);

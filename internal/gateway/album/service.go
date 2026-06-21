@@ -95,6 +95,49 @@ func (s *Service) GetAlbum(ctx context.Context, id int64) (*albumv1.AlbumDetail,
 	return resp.Msg.Detail, nil
 }
 
+// Query 重构后统一筛选入口: 可组合 body 1:1 转下游 album.Query (album 无 tag)。
+func (s *Service) Query(ctx context.Context, in *api.AlbumQueryInput) (*albumv1.AlbumPage, error) {
+	if in == nil {
+		in = &api.AlbumQueryInput{}
+	}
+	p, ps := resolvePage(in.Page, in.PageSize)
+	req := &albumv1.QueryRequest{Page: p, PageSize: ps}
+	if in.Category != nil {
+		req.Category = *in.Category
+	}
+	if in.Keyword != nil {
+		req.Keyword = *in.Keyword
+	}
+	if in.Order != nil {
+		req.OrderBy = albumOrderFromStr(string(*in.Order))
+	}
+	resp, err := s.media.Album.Query(ctx, client.NewMediaRequest(ctx, req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Page, nil
+}
+
+func (s *Service) ListUsedCategories(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Album.ListUsedCategories(ctx, client.NewMediaRequest(ctx, &albumv1.ListUsedCategoriesRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Categories, nil
+}
+
+// albumOrderFromStr 字符串 → 下游 OrderField (默认 play_count)。
+func albumOrderFromStr(s string) albumv1.OrderField {
+	switch s {
+	case "favorite":
+		return albumv1.OrderField_ORDER_FIELD_FAVORITE_COUNT
+	case "release":
+		return albumv1.OrderField_ORDER_FIELD_RELEASE_DATE
+	default:
+		return albumv1.OrderField_ORDER_FIELD_PLAY_COUNT
+	}
+}
+
 // ===== Track 级 =====
 
 func (s *Service) SearchTracks(ctx context.Context, keyword string, page, pageSize *int32) (*albumv1.TrackPage, error) {

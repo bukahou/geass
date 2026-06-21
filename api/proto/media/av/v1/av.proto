@@ -116,6 +116,19 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
+// QueryRequest: 全维度可组合筛选 (重构统一入口, AND 语义, 全字段可选)。
+message QueryRequest {
+  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
+  string actress = 2;           // actress 模糊
+  string maker = 3;             // maker 模糊
+  string year = 4;              // YEAR(release_date) 精确
+  string keyword = 5;           // code/title/actress 多列模糊
+  OrderField order_by = 6;      // 排序 (默认 release_date)
+  int32 page = 7;
+  int32 page_size = 8;
+}
+message QueryResponse { Page page = 1; }
+
 // GetURL: 单集型, 只需 id (无 episode_num)。
 message GetURLRequest { int64 id = 1; }
 message GetURLResponse { string url = 1; }
@@ -132,6 +145,14 @@ message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
 // 用途: 演员筛选器下拉 — 从 av 主表 actress 列聚合 (走索引)。
 message ListActressesRequest {}
 message ListActressesResponse { repeated string actresses = 1; }
+
+// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
+message ListUsedMakersRequest {}
+message ListUsedMakersResponse { repeated string makers = 1; }
+
+// 年份: 从 release_date 取 YEAR() (去重降序)。
+message ListUsedYearsRequest {}
+message ListUsedYearsResponse { repeated string years = 1; }
 
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -163,10 +184,13 @@ service AVService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
 
   // 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
   rpc ListActresses(ListActressesRequest) returns (ListActressesResponse);  // av 独有
+  rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用厂牌 (去重)
+  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (去重)
 
   // 单集 URL (单集型, 无 episode_num)
   rpc GetURL(GetURLRequest) returns (GetURLResponse);

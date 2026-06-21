@@ -38,6 +38,8 @@ type Repository interface {
 	// 标签筛选 (AND 语义, 跟 anime 子查询模式一致)
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
 	ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
+	// Query 全维度可组合筛选 (重构统一入口): 按非空字段动态叠加 AND 条件。
+	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Drama, int64, error)
 
 	// Tag 关联
 	ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]int64, error)
@@ -46,6 +48,9 @@ type Repository interface {
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 	// ListUsedCountries 取所有【至少有一部 drama】的 country code (去重)。地区筛选器用。
 	ListUsedCountries(ctx context.Context) ([]string, error)
+	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
+	ListUsedTypes(ctx context.Context) ([]string, error)
+	ListUsedYears(ctx context.Context) ([]string, error)
 
 	// 统计变更 (原子自增/自减)
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -192,6 +197,49 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 	return items, total, nil
 }
 
+// QueryFilter 是 Query 的可组合筛选条件 (所有字段可选, 零值=不加该条件)。
+type QueryFilter struct {
+	TagIDs  []int64    // AND: 同时含全部 tag
+	Type    string     // drama_type 精确
+	Country string     // country 精确
+	Year    string     // YEAR(release_date) 精确
+	Keyword string     // title_cn/title_original 模糊
+	OrderBy OrderField // 排序 (空=release_date)
+}
+
+// Query 按 QueryFilter 非空字段动态拼 WHERE (AND 组合)。
+func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Drama, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Drama{})
+
+	if f.Type != "" {
+		base = base.Where("drama_type = ?", f.Type)
+	}
+	if f.Country != "" {
+		base = base.Where("country = ?", f.Country)
+	}
+	if f.Year != "" {
+		base = base.Where("YEAR(release_date) = ?", f.Year)
+	}
+	if f.Keyword != "" {
+		p := "%" + f.Keyword + "%"
+		base = base.Where("title_cn LIKE ? OR title_original LIKE ?", p, p)
+	}
+	if len(f.TagIDs) > 0 {
+		subQuery := r.db.Table("drama_tags").
+			Select("drama_id").
+			Where("tag_id IN ?", f.TagIDs).
+			Group("drama_id").
+			Having("COUNT(DISTINCT tag_id) = ?", len(f.TagIDs))
+		base = base.Where("id IN (?)", subQuery)
+	}
+
+	order := "release_date DESC"
+	if f.OrderBy != "" {
+		order = string(f.OrderBy) + " DESC"
+	}
+	return r.listAndCount(base, offset, limit, order)
+}
+
 func (r *repository) ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error) {
 	if len(tagIDs) == 0 {
 		return r.ListByCountry(ctx, country, offset, limit)
@@ -256,6 +304,28 @@ func (r *repository) ListUsedCountries(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return countries, nil
+}
+
+// ListUsedTypes 取 drama 在用类型 (去重排序)。
+func (r *repository) ListUsedTypes(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Drama{}).
+		Where("drama_type IS NOT NULL AND drama_type <> ''").
+		Distinct("drama_type").
+		Order("drama_type").
+		Pluck("drama_type", &out).Error
+	return out, err
+}
+
+// ListUsedYears 取 drama 在用年份 (YEAR(release_date) 去重降序)。
+func (r *repository) ListUsedYears(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Drama{}).
+		Where("release_date IS NOT NULL").
+		Distinct("YEAR(release_date)").
+		Order("YEAR(release_date) DESC").
+		Pluck("YEAR(release_date)", &out).Error
+	return out, err
 }
 
 // ============ 统计变更 (原子自增/自减) ============

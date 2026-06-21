@@ -110,6 +110,66 @@ func (s *Service) IncrementView(ctx context.Context, id int64) error {
 	return err
 }
 
+// Query 重构后统一筛选入口: 可组合 body 1:1 转下游 av.Query, 无优先级路由。
+func (s *Service) Query(ctx context.Context, in *api.AvQueryInput) (*avv1.Page, error) {
+	if in == nil {
+		in = &api.AvQueryInput{}
+	}
+	p, ps := resolvePage(in.Page, in.PageSize)
+	req := &avv1.QueryRequest{Page: p, PageSize: ps}
+	if in.TagIds != nil {
+		req.TagIds = *in.TagIds
+	}
+	if in.Actress != nil {
+		req.Actress = *in.Actress
+	}
+	if in.Maker != nil {
+		req.Maker = *in.Maker
+	}
+	if in.Year != nil {
+		req.Year = *in.Year
+	}
+	if in.Keyword != nil {
+		req.Keyword = *in.Keyword
+	}
+	if in.Order != nil {
+		req.OrderBy = avOrderFromStr(string(*in.Order))
+	}
+	resp, err := s.media.Av.Query(ctx, client.NewMediaRequest(ctx, req))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Page, nil
+}
+
+func (s *Service) ListUsedMakers(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Av.ListUsedMakers(ctx, client.NewMediaRequest(ctx, &avv1.ListUsedMakersRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Makers, nil
+}
+
+func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
+	resp, err := s.media.Av.ListUsedYears(ctx, client.NewMediaRequest(ctx, &avv1.ListUsedYearsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Years, nil
+}
+
+// avOrderFromStr 字符串 → 下游 OrderField (默认 release)。
+func avOrderFromStr(s string) avv1.OrderField {
+	switch s {
+	case "view":
+		return avv1.OrderField_ORDER_FIELD_VIEW_COUNT
+	case "favorite":
+		return avv1.OrderField_ORDER_FIELD_FAVORITE_COUNT
+	default:
+		return avv1.OrderField_ORDER_FIELD_RELEASE_DATE
+	}
+}
+
 // orderFieldOf 比较 enum 字符串值 (生成常量名会随重生成 flip-flop), 默认 release。
 func orderFieldOf(order *api.ListAvParamsOrder) avv1.OrderField {
 	o := "release"

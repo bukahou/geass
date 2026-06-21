@@ -9,7 +9,8 @@
  */
 import type {
   ListTagsParams,
-  Tag
+  Tag,
+  TagsQueryInput
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -31,4 +32,18 @@ export const listTags = (
     },
       );
     }
+  /**
+ * @summary 标签列表 (POST 版, body 传 type)
+ */
+export const queryTags = (
+    tagsQueryInput?: TagsQueryInput,
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/tags`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: tagsQueryInput
+    },
+      );
+    }
   export type ListTagsResult = NonNullable<Awaited<ReturnType<typeof listTags>>>
+export type QueryTagsResult = NonNullable<Awaited<ReturnType<typeof queryTags>>>

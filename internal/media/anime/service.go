@@ -66,6 +66,9 @@ type Service interface {
 	// ListByFilter 组合筛选 (season + tags), 4 种边界情况内部 switch 分发。
 	ListByFilter(ctx context.Context, season string, tagIDs []int64, page, pageSize int) (*Page, error)
 
+	// Query 全维度可组合筛选 (重构统一入口): 透传 QueryFilter 给 repo 动态拼 WHERE。
+	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
+
 	GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeView, error)
 	GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum int32) (*EpisodeView, error)
 
@@ -73,6 +76,12 @@ type Service interface {
 
 	// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 用于"在用标签"筛选器。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
+	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
+	ListUsedTypes(ctx context.Context) ([]string, error)
+	ListUsedStudios(ctx context.Context) ([]string, error)
+	ListUsedSeasons(ctx context.Context) ([]string, error)
+	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -271,6 +280,14 @@ func (s *service) ListByFilter(ctx context.Context, season string, tagIDs []int6
 	return result, nil
 }
 
+// Query 全维度可组合筛选: 透传 filter 给 repo 动态拼 WHERE, 走统一分页。
+func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
+		return s.repo.Query(ctx, f, offset, limit)
+	}
+	return s.paginate(ctx, page, pageSize, fetchFn)
+}
+
 // ============ 子表查询 (Episode) ============
 
 func (s *service) GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeView, error) {
@@ -325,6 +342,23 @@ func (s *service) GetTagIDs(ctx context.Context, animeID int64) ([]int64, error)
 // ListUsedTagIDs 取所有 anime 在用的 tag_id (去重)。无业务处理, 透传 repo。
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
+}
+
+// ListUsedX 透传 repo (无业务处理), 取主表筛选维度在用值。
+func (s *service) ListUsedTypes(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedTypes(ctx)
+}
+
+func (s *service) ListUsedStudios(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedStudios(ctx)
+}
+
+func (s *service) ListUsedSeasons(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedSeasons(ctx)
+}
+
+func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedYears(ctx)
 }
 
 // ============ 统计变更 (直接透传 repo) ============

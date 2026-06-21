@@ -9,7 +9,10 @@
  */
 import type {
   AnimeDetail,
+  AnimeDetailInput,
   AnimePage,
+  AnimeQueryInput,
+  AnimeViewInput,
   EpisodeView,
   ListAnimeParams,
   RankAnimeParams,
@@ -132,6 +135,100 @@ export const listAnimeUsedTags = (
     },
       );
     }
+  /**
+ * @summary anime 在用标签 (去重, POST 版, 重构后 web 用这个)
+ */
+export const queryAnimeUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/anime/used-tags`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary anime 可组合筛选 (统一入口, 吃掉 list/ranking/search/by-*)
+ */
+export const queryAnime = (
+    animeQueryInput: AnimeQueryInput,
+ ) => {
+      return orvalMutator<AnimePage>(
+      {url: `/api/anime/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: animeQueryInput
+    },
+      );
+    }
+  /**
+ * @summary anime 在用类型 (去重)
+ */
+export const queryAnimeUsedTypes = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/anime/used-types`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary anime 在用制作公司 (去重)
+ */
+export const queryAnimeUsedStudios = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/anime/used-studios`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary anime 在用季度 (去重)
+ */
+export const queryAnimeUsedSeasons = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/anime/used-seasons`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary anime 在用年份 (去重)
+ */
+export const queryAnimeUsedYears = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/anime/used-years`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary anime 详情 (含 episodes + tagIds, POST 版)
+ */
+export const getAnimeDetailPost = (
+    animeDetailInput: AnimeDetailInput,
+ ) => {
+      return orvalMutator<AnimeDetail>(
+      {url: `/api/anime/detail`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: animeDetailInput
+    },
+      );
+    }
+  /**
+ * @summary anime 观看数 +1 (POST body 版)
+ */
+export const viewAnimePost = (
+    animeViewInput: AnimeViewInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/anime/view`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: animeViewInput
+    },
+      );
+    }
   export type GetAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getAnimeById>>>
 export type ListAnimeResult = NonNullable<Awaited<ReturnType<typeof listAnime>>>
 export type SearchAnimeResult = NonNullable<Awaited<ReturnType<typeof searchAnime>>>
@@ -140,3 +237,11 @@ export type ListAnimeEpisodesResult = NonNullable<Awaited<ReturnType<typeof list
 export type GetAnimeEpisodeResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisode>>>
 export type IncrementAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementAnimeView>>>
 export type ListAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAnimeUsedTags>>>
+export type QueryAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTags>>>
+export type QueryAnimeResult = NonNullable<Awaited<ReturnType<typeof queryAnime>>>
+export type QueryAnimeUsedTypesResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTypes>>>
+export type QueryAnimeUsedStudiosResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedStudios>>>
+export type QueryAnimeUsedSeasonsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedSeasons>>>
+export type QueryAnimeUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedYears>>>
+export type GetAnimeDetailPostResult = NonNullable<Awaited<ReturnType<typeof getAnimeDetailPost>>>
+export type ViewAnimePostResult = NonNullable<Awaited<ReturnType<typeof viewAnimePost>>>

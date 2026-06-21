@@ -50,6 +50,9 @@ type Repository interface {
 	//   GROUP BY anime_id HAVING COUNT(DISTINCT tag_id) = ?。
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Anime, int64, error)
 
+	// Query 全维度可组合筛选 (重构统一入口): 按 QueryFilter 非空字段动态叠加 AND 条件。
+	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Anime, int64, error)
+
 	// ListBySeasonAndTags 是 ListBySeason 和 ListByTagIDs 的组合 (AND)。
 	ListBySeasonAndTags(ctx context.Context, season string, tagIDs []int64, offset, limit int) ([]*Anime, int64, error)
 
@@ -65,6 +68,12 @@ type Repository interface {
 	// ListUsedTagIDs 取所有被【至少一部 anime 关联】过的 tag_id (去重)。
 	// 只扫 anime_tags 关联表, 不碰 anime 主表 / tags 字典表 (守模块边界)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
+	// ListUsedX 取主表某筛选维度的在用值 (去重排序, 喂前端筛选下拉)。
+	ListUsedTypes(ctx context.Context) ([]string, error)
+	ListUsedStudios(ctx context.Context) ([]string, error)
+	ListUsedSeasons(ctx context.Context) ([]string, error)
+	ListUsedYears(ctx context.Context) ([]string, error)
 
 	// IncrementViewCount 原子自增 view_count。播放事件触发 (每次点开 +1)。
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -226,6 +235,55 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 	return items, total, nil
 }
 
+// QueryFilter 是 Query 的可组合筛选条件 (所有字段可选, 零值=不加该条件)。
+type QueryFilter struct {
+	TagIDs  []int64    // AND: 同时含全部 tag
+	Type    string     // anime_type 精确
+	Studio  string     // studio 模糊
+	Season  string     // season 精确
+	Year    string     // 年份 (season 前缀)
+	Keyword string     // title 多列模糊
+	OrderBy OrderField // 排序 (空=release_date)
+}
+
+// Query 按 QueryFilter 非空字段动态拼 WHERE (AND 组合)。
+// 每个筛选维度跟对应的 ListByX 用同一套列/匹配方式 (type 精确 / studio 模糊 /
+// season 精确 / year 前缀 / keyword 三列 OR / tag AND 子查询), 保证行为一致。
+func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Anime, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Anime{})
+
+	if f.Type != "" {
+		base = base.Where("anime_type = ?", f.Type)
+	}
+	if f.Studio != "" {
+		base = base.Where("studio LIKE ?", "%"+f.Studio+"%")
+	}
+	if f.Season != "" {
+		base = base.Where("season = ?", f.Season)
+	}
+	if f.Year != "" {
+		base = base.Where("season LIKE ?", f.Year+"%")
+	}
+	if f.Keyword != "" {
+		p := "%" + f.Keyword + "%"
+		base = base.Where("title_cn LIKE ? OR title_jp LIKE ? OR title_en LIKE ?", p, p, p)
+	}
+	if len(f.TagIDs) > 0 {
+		subQuery := r.db.Table("anime_tags").
+			Select("anime_id").
+			Where("tag_id IN ?", f.TagIDs).
+			Group("anime_id").
+			Having("COUNT(DISTINCT tag_id) = ?", len(f.TagIDs))
+		base = base.Where("id IN (?)", subQuery)
+	}
+
+	order := "release_date DESC"
+	if f.OrderBy != "" {
+		order = string(f.OrderBy) + " DESC"
+	}
+	return r.listAndCount(base, offset, limit, order)
+}
+
 func (r *repository) ListBySeasonAndTags(ctx context.Context, season string, tagIDs []int64, offset, limit int) ([]*Anime, int64, error) {
 	if len(tagIDs) == 0 {
 		return r.ListBySeason(ctx, season, offset, limit)
@@ -308,6 +366,50 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 		return nil, err
 	}
 	return ids, nil
+}
+
+// ListUsedTypes / Studios / Seasons / Years 取主表单值列的在用值 (去重排序)。
+// 守"大后端小前端": 前端拿到干净的去重列表直接渲染下拉, 不自己聚合。
+
+func (r *repository) ListUsedTypes(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Anime{}).
+		Where("anime_type IS NOT NULL AND anime_type <> ''").
+		Distinct("anime_type").
+		Order("anime_type").
+		Pluck("anime_type", &out).Error
+	return out, err
+}
+
+func (r *repository) ListUsedStudios(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Anime{}).
+		Where("studio IS NOT NULL AND studio <> ''").
+		Distinct("studio").
+		Order("studio").
+		Pluck("studio", &out).Error
+	return out, err
+}
+
+func (r *repository) ListUsedSeasons(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Anime{}).
+		Where("season IS NOT NULL AND season <> ''").
+		Distinct("season").
+		Order("season DESC").
+		Pluck("season", &out).Error
+	return out, err
+}
+
+// ListUsedYears 从 season 前 4 位派生年份 ("2025秋" → "2025"), 去重降序。
+func (r *repository) ListUsedYears(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Anime{}).
+		Where("season IS NOT NULL AND season <> ''").
+		Distinct("LEFT(season, 4)").
+		Order("LEFT(season, 4) DESC").
+		Pluck("LEFT(season, 4)", &out).Error
+	return out, err
 }
 
 // ============ 统计变更 (原子自增/自减) ============

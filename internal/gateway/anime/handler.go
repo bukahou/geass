@@ -13,6 +13,7 @@ package anime
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"connectrpc.com/connect"
@@ -20,6 +21,9 @@ import (
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
+
+// errMissingBody: POST 端点缺请求体 (映射 400)。
+var errMissingBody = errors.New("缺少请求体")
 
 // Handler 实现 StrictServerInterface 的 anime 子集。
 // 通过 Go struct embedding 组合进 gateway 的总 Server (见 server.go)。
@@ -117,7 +121,94 @@ func (h *Handler) ListAnimeUsedTags(ctx context.Context, request api.ListAnimeUs
 	return api.ListAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
 }
 
+// ===== 重构端点 (全 POST + body, 单一职责) =====
+
+// QueryAnime POST /api/anime/query — 可组合筛选统一入口。
+func (h *Handler) QueryAnime(ctx context.Context, request api.QueryAnimeRequestObject) (api.QueryAnimeResponseObject, error) {
+	page, err := h.svc.Query(ctx, request.Body)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryAnime200JSONResponse(toAnimePageDTO(page)), nil
+}
+
+// QueryAnimeUsedTags POST /api/anime/used-tags — 在用标签 (POST 版)。
+func (h *Handler) QueryAnimeUsedTags(ctx context.Context, request api.QueryAnimeUsedTagsRequestObject) (api.QueryAnimeUsedTagsResponseObject, error) {
+	tags, err := h.svc.ListUsedTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
+}
+
+// QueryAnimeUsedTypes / Studios / Seasons / Years POST /api/anime/used-X — 筛选下拉源。
+func (h *Handler) QueryAnimeUsedTypes(ctx context.Context, request api.QueryAnimeUsedTypesRequestObject) (api.QueryAnimeUsedTypesResponseObject, error) {
+	out, err := h.svc.ListUsedTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryAnimeUsedTypes200JSONResponse(nonNilStrs(out)), nil
+}
+
+func (h *Handler) QueryAnimeUsedStudios(ctx context.Context, request api.QueryAnimeUsedStudiosRequestObject) (api.QueryAnimeUsedStudiosResponseObject, error) {
+	out, err := h.svc.ListUsedStudios(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryAnimeUsedStudios200JSONResponse(nonNilStrs(out)), nil
+}
+
+func (h *Handler) QueryAnimeUsedSeasons(ctx context.Context, request api.QueryAnimeUsedSeasonsRequestObject) (api.QueryAnimeUsedSeasonsResponseObject, error) {
+	out, err := h.svc.ListUsedSeasons(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryAnimeUsedSeasons200JSONResponse(nonNilStrs(out)), nil
+}
+
+func (h *Handler) QueryAnimeUsedYears(ctx context.Context, request api.QueryAnimeUsedYearsRequestObject) (api.QueryAnimeUsedYearsResponseObject, error) {
+	out, err := h.svc.ListUsedYears(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryAnimeUsedYears200JSONResponse(nonNilStrs(out)), nil
+}
+
+// GetAnimeDetailPost POST /api/anime/detail — 详情 (POST body 版)。
+func (h *Handler) GetAnimeDetailPost(ctx context.Context, request api.GetAnimeDetailPostRequestObject) (api.GetAnimeDetailPostResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errMissingBody)
+	}
+	detail, err := h.svc.GetDetail(ctx, request.Body.Id)
+	if err != nil {
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			return api.GetAnimeDetailPost404JSONResponse{NotFoundJSONResponse: notFound("anime 未找到")}, nil
+		}
+		return nil, err
+	}
+	return api.GetAnimeDetailPost200JSONResponse(toAnimeDetailDTO(detail)), nil
+}
+
+// ViewAnimePost POST /api/anime/view — 观看数 +1 (POST body 版)。
+func (h *Handler) ViewAnimePost(ctx context.Context, request api.ViewAnimePostRequestObject) (api.ViewAnimePostResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errMissingBody)
+	}
+	if err := h.svc.IncrementView(ctx, request.Body.Id); err != nil {
+		return nil, err
+	}
+	return api.ViewAnimePost204Response{}, nil
+}
+
 // notFound 构造 404 响应体 (code=not_found + 中文 message)。
 func notFound(msg string) api.NotFoundJSONResponse {
 	return api.NotFoundJSONResponse{Code: "not_found", Message: msg}
+}
+
+// nonNilStrs 保证返回非 nil slice (JSON 出 [] 而非 null)。
+func nonNilStrs(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

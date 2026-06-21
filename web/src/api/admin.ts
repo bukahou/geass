@@ -8,7 +8,7 @@
  * AdminUser DTO 已是干净结构 (不含 password), 无需像 tag.ts 那样做兼容映射, 直接透出。
  */
 import {
-  listUsers,
+  queryUsers,
   updateUserRole as genUpdateUserRole,
   updateUserStatus as genUpdateUserStatus,
 } from "@/api/generated/admin/admin";
@@ -33,7 +33,8 @@ export type UserStatusValue = (typeof UserStatus)[keyof typeof UserStatus];
 
 /** 分页列出所有用户 (无密码)。statusFilter 留空=全部。 */
 export async function getAdminUsers(params?: ListUsersParams): Promise<AdminUserPage> {
-  return listUsers(params);
+  // GET→POST: 旧 ListUsersParams {status?,page?,pageSize?} 跟新 body 同形, 直接透传。
+  return queryUsers(params);
 }
 
 /** 调整用户权限档位 (1=普通 / 2=VIP / 3=管理员)。 */

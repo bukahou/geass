@@ -13,13 +13,12 @@
 package albumv1connect
 
 import (
+	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
+	v1 "github.com/bukahou/geass-v3/gen/media/album/v1"
 	http "net/http"
 	strings "strings"
-
-	connect "connectrpc.com/connect"
-	v1 "github.com/bukahou/geass-v3/gen/media/album/v1"
 )
 
 // This is a compile-time assertion to ensure that this generated file and the connect package are
@@ -51,6 +50,11 @@ const (
 	// AlbumServiceListByCategoryProcedure is the fully-qualified name of the AlbumService's
 	// ListByCategory RPC.
 	AlbumServiceListByCategoryProcedure = "/media.album.v1.AlbumService/ListByCategory"
+	// AlbumServiceListUsedCategoriesProcedure is the fully-qualified name of the AlbumService's
+	// ListUsedCategories RPC.
+	AlbumServiceListUsedCategoriesProcedure = "/media.album.v1.AlbumService/ListUsedCategories"
+	// AlbumServiceQueryProcedure is the fully-qualified name of the AlbumService's Query RPC.
+	AlbumServiceQueryProcedure = "/media.album.v1.AlbumService/Query"
 	// AlbumServiceSearchByArtistProcedure is the fully-qualified name of the AlbumService's
 	// SearchByArtist RPC.
 	AlbumServiceSearchByArtistProcedure = "/media.album.v1.AlbumService/SearchByArtist"
@@ -102,6 +106,8 @@ type AlbumServiceClient interface {
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
 	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByCategory(context.Context, *connect.Request[v1.ListByCategoryRequest]) (*connect.Response[v1.ListByCategoryResponse], error)
+	ListUsedCategories(context.Context, *connect.Request[v1.ListUsedCategoriesRequest]) (*connect.Response[v1.ListUsedCategoriesResponse], error)
+	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	SearchByArtist(context.Context, *connect.Request[v1.SearchByArtistRequest]) (*connect.Response[v1.SearchByArtistResponse], error)
 	SearchByTitle(context.Context, *connect.Request[v1.SearchByTitleRequest]) (*connect.Response[v1.SearchByTitleResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
@@ -154,6 +160,18 @@ func NewAlbumServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+AlbumServiceListByCategoryProcedure,
 			connect.WithSchema(albumServiceMethods.ByName("ListByCategory")),
+			connect.WithClientOptions(opts...),
+		),
+		listUsedCategories: connect.NewClient[v1.ListUsedCategoriesRequest, v1.ListUsedCategoriesResponse](
+			httpClient,
+			baseURL+AlbumServiceListUsedCategoriesProcedure,
+			connect.WithSchema(albumServiceMethods.ByName("ListUsedCategories")),
+			connect.WithClientOptions(opts...),
+		),
+		query: connect.NewClient[v1.QueryRequest, v1.QueryResponse](
+			httpClient,
+			baseURL+AlbumServiceQueryProcedure,
+			connect.WithSchema(albumServiceMethods.ByName("Query")),
 			connect.WithClientOptions(opts...),
 		),
 		searchByArtist: connect.NewClient[v1.SearchByArtistRequest, v1.SearchByArtistResponse](
@@ -249,6 +267,8 @@ type albumServiceClient struct {
 	listByIDs                   *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
 	listAll                     *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
 	listByCategory              *connect.Client[v1.ListByCategoryRequest, v1.ListByCategoryResponse]
+	listUsedCategories          *connect.Client[v1.ListUsedCategoriesRequest, v1.ListUsedCategoriesResponse]
+	query                       *connect.Client[v1.QueryRequest, v1.QueryResponse]
 	searchByArtist              *connect.Client[v1.SearchByArtistRequest, v1.SearchByArtistResponse]
 	searchByTitle               *connect.Client[v1.SearchByTitleRequest, v1.SearchByTitleResponse]
 	listByOrder                 *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
@@ -283,6 +303,16 @@ func (c *albumServiceClient) ListAll(ctx context.Context, req *connect.Request[v
 // ListByCategory calls media.album.v1.AlbumService.ListByCategory.
 func (c *albumServiceClient) ListByCategory(ctx context.Context, req *connect.Request[v1.ListByCategoryRequest]) (*connect.Response[v1.ListByCategoryResponse], error) {
 	return c.listByCategory.CallUnary(ctx, req)
+}
+
+// ListUsedCategories calls media.album.v1.AlbumService.ListUsedCategories.
+func (c *albumServiceClient) ListUsedCategories(ctx context.Context, req *connect.Request[v1.ListUsedCategoriesRequest]) (*connect.Response[v1.ListUsedCategoriesResponse], error) {
+	return c.listUsedCategories.CallUnary(ctx, req)
+}
+
+// Query calls media.album.v1.AlbumService.Query.
+func (c *albumServiceClient) Query(ctx context.Context, req *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
+	return c.query.CallUnary(ctx, req)
 }
 
 // SearchByArtist calls media.album.v1.AlbumService.SearchByArtist.
@@ -362,6 +392,8 @@ type AlbumServiceHandler interface {
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
 	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByCategory(context.Context, *connect.Request[v1.ListByCategoryRequest]) (*connect.Response[v1.ListByCategoryResponse], error)
+	ListUsedCategories(context.Context, *connect.Request[v1.ListUsedCategoriesRequest]) (*connect.Response[v1.ListUsedCategoriesResponse], error)
+	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	SearchByArtist(context.Context, *connect.Request[v1.SearchByArtistRequest]) (*connect.Response[v1.SearchByArtistResponse], error)
 	SearchByTitle(context.Context, *connect.Request[v1.SearchByTitleRequest]) (*connect.Response[v1.SearchByTitleResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
@@ -410,6 +442,18 @@ func NewAlbumServiceHandler(svc AlbumServiceHandler, opts ...connect.HandlerOpti
 		AlbumServiceListByCategoryProcedure,
 		svc.ListByCategory,
 		connect.WithSchema(albumServiceMethods.ByName("ListByCategory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	albumServiceListUsedCategoriesHandler := connect.NewUnaryHandler(
+		AlbumServiceListUsedCategoriesProcedure,
+		svc.ListUsedCategories,
+		connect.WithSchema(albumServiceMethods.ByName("ListUsedCategories")),
+		connect.WithHandlerOptions(opts...),
+	)
+	albumServiceQueryHandler := connect.NewUnaryHandler(
+		AlbumServiceQueryProcedure,
+		svc.Query,
+		connect.WithSchema(albumServiceMethods.ByName("Query")),
 		connect.WithHandlerOptions(opts...),
 	)
 	albumServiceSearchByArtistHandler := connect.NewUnaryHandler(
@@ -506,6 +550,10 @@ func NewAlbumServiceHandler(svc AlbumServiceHandler, opts ...connect.HandlerOpti
 			albumServiceListAllHandler.ServeHTTP(w, r)
 		case AlbumServiceListByCategoryProcedure:
 			albumServiceListByCategoryHandler.ServeHTTP(w, r)
+		case AlbumServiceListUsedCategoriesProcedure:
+			albumServiceListUsedCategoriesHandler.ServeHTTP(w, r)
+		case AlbumServiceQueryProcedure:
+			albumServiceQueryHandler.ServeHTTP(w, r)
 		case AlbumServiceSearchByArtistProcedure:
 			albumServiceSearchByArtistHandler.ServeHTTP(w, r)
 		case AlbumServiceSearchByTitleProcedure:
@@ -557,6 +605,14 @@ func (UnimplementedAlbumServiceHandler) ListAll(context.Context, *connect.Reques
 
 func (UnimplementedAlbumServiceHandler) ListByCategory(context.Context, *connect.Request[v1.ListByCategoryRequest]) (*connect.Response[v1.ListByCategoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.ListByCategory is not implemented"))
+}
+
+func (UnimplementedAlbumServiceHandler) ListUsedCategories(context.Context, *connect.Request[v1.ListUsedCategoriesRequest]) (*connect.Response[v1.ListUsedCategoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.ListUsedCategories is not implemented"))
+}
+
+func (UnimplementedAlbumServiceHandler) Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.Query is not implemented"))
 }
 
 func (UnimplementedAlbumServiceHandler) SearchByArtist(context.Context, *connect.Request[v1.SearchByArtistRequest]) (*connect.Response[v1.SearchByArtistResponse], error) {

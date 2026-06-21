@@ -112,6 +112,15 @@ func (h *Handler) GetCurrentUser(ctx context.Context, _ api.GetCurrentUserReques
 	return api.GetCurrentUser200JSONResponse(toAuthUserDTO(user)), nil
 }
 
+// GetCurrentUserPost POST /api/user/info — 当前用户信息 (POST 版, 空 body)。
+func (h *Handler) GetCurrentUserPost(ctx context.Context, _ api.GetCurrentUserPostRequestObject) (api.GetCurrentUserPostResponseObject, error) {
+	user, err := h.svc.GetCurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetCurrentUserPost200JSONResponse(toAuthUserDTO(user)), nil
+}
+
 func (h *Handler) UpdateCurrentUser(ctx context.Context, request api.UpdateCurrentUserRequestObject) (api.UpdateCurrentUserResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))

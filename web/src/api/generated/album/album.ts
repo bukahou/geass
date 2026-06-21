@@ -10,7 +10,9 @@
 import type {
   Album,
   AlbumDetail,
+  AlbumDetailInput,
   AlbumPage,
+  AlbumQueryInput,
   ListAlbumsParams,
   RandomAlbumsParams,
   RandomTracksParams,
@@ -74,6 +76,43 @@ export const getAlbumById = (
       );
     }
   /**
+ * @summary 专辑可组合筛选 (统一入口)
+ */
+export const queryAlbums = (
+    albumQueryInput: AlbumQueryInput,
+ ) => {
+      return orvalMutator<AlbumPage>(
+      {url: `/api/albums/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: albumQueryInput
+    },
+      );
+    }
+  /**
+ * @summary 专辑在用分类 (去重)
+ */
+export const queryAlbumsUsedCategories = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/albums/used-categories`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary 专辑详情 (POST body 版)
+ */
+export const getAlbumDetailPost = (
+    albumDetailInput: AlbumDetailInput,
+ ) => {
+      return orvalMutator<AlbumDetail>(
+      {url: `/api/albums/detail`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: albumDetailInput
+    },
+      );
+    }
+  /**
  * @summary 搜索音轨 (按标题)
  */
 export const searchTracks = (
@@ -112,6 +151,9 @@ export const getTrackById = (
 export type SearchAlbumsResult = NonNullable<Awaited<ReturnType<typeof searchAlbums>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type GetAlbumByIdResult = NonNullable<Awaited<ReturnType<typeof getAlbumById>>>
+export type QueryAlbumsResult = NonNullable<Awaited<ReturnType<typeof queryAlbums>>>
+export type QueryAlbumsUsedCategoriesResult = NonNullable<Awaited<ReturnType<typeof queryAlbumsUsedCategories>>>
+export type GetAlbumDetailPostResult = NonNullable<Awaited<ReturnType<typeof getAlbumDetailPost>>>
 export type SearchTracksResult = NonNullable<Awaited<ReturnType<typeof searchTracks>>>
 export type RandomTracksResult = NonNullable<Awaited<ReturnType<typeof randomTracks>>>
 export type GetTrackByIdResult = NonNullable<Awaited<ReturnType<typeof getTrackById>>>

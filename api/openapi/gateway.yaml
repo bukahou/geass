@@ -238,6 +238,121 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Tag'
+    post:
+      operationId: queryAnimeUsedTags
+      tags: [anime]
+      summary: anime 在用标签 (去重, POST 版, 重构后 web 用这个)
+      responses:
+        '200':
+          description: 在用标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
+  # ==========================================================================
+  # anime 重构端点 (全 POST + body, 单一职责)。与上方旧 GET 并存, web 迁移后删旧。
+  # /query 可组合筛选 (AND): tagIds/type/studio/season/year/keyword 任意组合 + order。
+  # ==========================================================================
+
+  /api/anime/query:
+    post:
+      operationId: queryAnime
+      tags: [anime]
+      summary: anime 可组合筛选 (统一入口, 吃掉 list/ranking/search/by-*)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnimeQueryInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnimePage' }
+
+  /api/anime/used-types:
+    post:
+      operationId: queryAnimeUsedTypes
+      tags: [anime]
+      summary: anime 在用类型 (去重)
+      responses:
+        '200':
+          description: 在用类型列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/anime/used-studios:
+    post:
+      operationId: queryAnimeUsedStudios
+      tags: [anime]
+      summary: anime 在用制作公司 (去重)
+      responses:
+        '200':
+          description: 在用制作公司列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/anime/used-seasons:
+    post:
+      operationId: queryAnimeUsedSeasons
+      tags: [anime]
+      summary: anime 在用季度 (去重)
+      responses:
+        '200':
+          description: 在用季度列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/anime/used-years:
+    post:
+      operationId: queryAnimeUsedYears
+      tags: [anime]
+      summary: anime 在用年份 (去重)
+      responses:
+        '200':
+          description: 在用年份列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/anime/detail:
+    post:
+      operationId: getAnimeDetailPost
+      tags: [anime]
+      summary: anime 详情 (含 episodes + tagIds, POST 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnimeDetailInput' }
+      responses:
+        '200':
+          description: 详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnimeDetail' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/anime/view:
+    post:
+      operationId: viewAnimePost
+      tags: [anime]
+      summary: anime 观看数 +1 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnimeViewInput' }
+      responses:
+        '204':
+          description: 已记录 (无响应体)
 
   # ==========================================================================
   # drama 资源: 内部 16 个 RPC → 对外收敛成 7 个 REST 端点
@@ -414,6 +529,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Tag'
+    post:
+      operationId: queryDramaUsedTags
+      tags: [drama]
+      summary: drama 在用题材标签 (去重, POST 版)
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
 
   /api/drama/used-countries:
     get:
@@ -433,6 +558,94 @@ paths:
                 items:
                   type: string
                   description: 国家代码 (如 CN/JP/KR/US)
+    post:
+      operationId: queryDramaUsedCountries
+      tags: [drama]
+      summary: drama 在用地区 (去重, POST 版)
+      responses:
+        '200':
+          description: 在用国家代码列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  # ==========================================================================
+  # drama 重构端点 (全 POST + body)。/query 可组合: tagIds/type/country/year/keyword。
+  # ==========================================================================
+
+  /api/drama/query:
+    post:
+      operationId: queryDrama
+      tags: [drama]
+      summary: drama 可组合筛选 (统一入口)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DramaQueryInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DramaPage' }
+
+  /api/drama/used-types:
+    post:
+      operationId: queryDramaUsedTypes
+      tags: [drama]
+      summary: drama 在用类型 (去重)
+      responses:
+        '200':
+          description: 在用类型列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/drama/used-years:
+    post:
+      operationId: queryDramaUsedYears
+      tags: [drama]
+      summary: drama 在用年份 (去重)
+      responses:
+        '200':
+          description: 在用年份列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/drama/detail:
+    post:
+      operationId: getDramaDetailPost
+      tags: [drama]
+      summary: drama 详情 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DramaDetailInput' }
+      responses:
+        '200':
+          description: 详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DramaDetail' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/drama/view:
+    post:
+      operationId: viewDramaPost
+      tags: [drama]
+      summary: drama 观看数 +1 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DramaViewInput' }
+      responses:
+        '204':
+          description: 已记录 (无响应体)
 
   # ==========================================================================
   # tag 资源: 标签字典。tag_type 即资源分组 (anime/drama/av/lifan)
@@ -460,6 +673,21 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Tag'
+    post:
+      operationId: queryTags
+      tags: [tag]
+      summary: 标签列表 (POST 版, body 传 type)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TagsQueryInput' }
+      responses:
+        '200':
+          description: 标签列表
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
 
   # ==========================================================================
   # album 资源: 音乐专辑 + 音轨 (双实体)。/api/albums/* 与 /api/tracks/* 两组。
@@ -548,6 +776,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AlbumDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==========================================================================
+  # album 重构端点 (全 POST + body)。/query 可组合: category/keyword (album 无 tag)。
+  # ==========================================================================
+
+  /api/albums/query:
+    post:
+      operationId: queryAlbums
+      tags: [album]
+      summary: 专辑可组合筛选 (统一入口)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlbumQueryInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlbumPage' }
+
+  /api/albums/used-categories:
+    post:
+      operationId: queryAlbumsUsedCategories
+      tags: [album]
+      summary: 专辑在用分类 (去重)
+      responses:
+        '200':
+          description: 在用分类列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/albums/detail:
+    post:
+      operationId: getAlbumDetailPost
+      tags: [album]
+      summary: 专辑详情 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AlbumDetailInput' }
+      responses:
+        '200':
+          description: 专辑详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AlbumDetail' }
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -710,6 +990,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Tag'
+    post:
+      operationId: queryAvUsedTags
+      tags: [av]
+      summary: av 在用题材标签 (去重, POST 版)
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
 
   /api/av/actresses:
     get:
@@ -729,6 +1019,94 @@ paths:
                 items:
                   type: string
                   description: 演员名
+    post:
+      operationId: queryAvUsedActresses
+      tags: [av]
+      summary: av 演员列表 (去重, POST 版)
+      responses:
+        '200':
+          description: 演员名列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  # ==========================================================================
+  # av 重构端点 (全 POST + body, 单一职责)。/query 可组合: tagIds/actress/maker/year/keyword。
+  # ==========================================================================
+
+  /api/av/query:
+    post:
+      operationId: queryAv
+      tags: [av]
+      summary: av 可组合筛选 (统一入口)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvQueryInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvPage' }
+
+  /api/av/used-makers:
+    post:
+      operationId: queryAvUsedMakers
+      tags: [av]
+      summary: av 在用厂牌 (去重)
+      responses:
+        '200':
+          description: 在用厂牌列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/av/used-years:
+    post:
+      operationId: queryAvUsedYears
+      tags: [av]
+      summary: av 在用年份 (去重)
+      responses:
+        '200':
+          description: 在用年份列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/av/detail:
+    post:
+      operationId: getAvDetailPost
+      tags: [av]
+      summary: av 详情 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvDetailInput' }
+      responses:
+        '200':
+          description: 详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AvDetail' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/av/view:
+    post:
+      operationId: viewAvPost
+      tags: [av]
+      summary: av 观看数 +1 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvViewInput' }
+      responses:
+        '204':
+          description: 已记录 (无响应体)
 
   # ==========================================================================
   # uraanime 资源: 里番 (title_jp, 单视频 UraAnimeDetail 含单 url)。
@@ -826,6 +1204,106 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Tag'
+    post:
+      operationId: queryUraAnimeUsedTags
+      tags: [uraanime]
+      summary: lifan 在用题材标签 (去重, POST 版)
+      responses:
+        '200':
+          description: 在用题材标签列表
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
+
+  # ==========================================================================
+  # uraanime 重构端点 (全 POST + body)。/query 可组合: tagIds/series/studio/year/keyword。
+  # ==========================================================================
+
+  /api/uraanime/query:
+    post:
+      operationId: queryUraAnime
+      tags: [uraanime]
+      summary: lifan 可组合筛选 (统一入口)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UraAnimeQueryInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UraAnimePage' }
+
+  /api/uraanime/used-series:
+    post:
+      operationId: queryUraAnimeUsedSeries
+      tags: [uraanime]
+      summary: lifan 在用系列 (去重)
+      responses:
+        '200':
+          description: 在用系列列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/uraanime/used-studios:
+    post:
+      operationId: queryUraAnimeUsedStudios
+      tags: [uraanime]
+      summary: lifan 在用制作方 (去重)
+      responses:
+        '200':
+          description: 在用制作方列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/uraanime/used-years:
+    post:
+      operationId: queryUraAnimeUsedYears
+      tags: [uraanime]
+      summary: lifan 在用年份 (去重)
+      responses:
+        '200':
+          description: 在用年份列表
+          content:
+            application/json:
+              schema: { type: array, items: { type: string } }
+
+  /api/uraanime/detail:
+    post:
+      operationId: getUraAnimeDetailPost
+      tags: [uraanime]
+      summary: lifan 详情 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UraAnimeDetailInput' }
+      responses:
+        '200':
+          description: 详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UraAnimeDetail' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/uraanime/view:
+    post:
+      operationId: viewUraAnimePost
+      tags: [uraanime]
+      summary: lifan 观看数 +1 (POST body 版)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UraAnimeViewInput' }
+      responses:
+        '204':
+          description: 已记录 (无响应体)
 
   # ==========================================================================
   # threed 资源: 3D CG 视频 (成人内容, 需 role>=2)。每端点一职责, 全 POST + JSON body。
@@ -1242,6 +1720,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthUser'
+    post:
+      operationId: getCurrentUserPost
+      tags: [user]
+      summary: 取当前登录用户信息 (POST 版, 空 body)
+      responses:
+        '200':
+          description: 当前用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
 
   /api/user:
     put:
@@ -1294,6 +1783,22 @@ paths:
           schema: { type: string }
         - $ref: '#/components/parameters/QueryPage'
         - $ref: '#/components/parameters/QueryPageSize'
+      responses:
+        '200':
+          description: 用户分页列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPage'
+    post:
+      operationId: queryUsers
+      tags: [admin]
+      summary: 列出所有用户 (POST 版, body 传 status/分页) — admin only
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUsersQueryInput' }
       responses:
         '200':
           description: 用户分页列表
@@ -1359,6 +1864,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FavoritePage'
+
+  /api/favorite/list:
+    post:
+      operationId: queryFavorites
+      tags: [favorite]
+      summary: 当前用户收藏列表 (POST 版, body 传 mediaType/分页)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FavoriteListInput' }
+      responses:
+        '200':
+          description: 收藏分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoritePage' }
 
   /api/favorite/toggle:
     post:
@@ -1431,6 +1953,21 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FavoriteStatus' }
+    post:
+      operationId: checkFavoritePost
+      tags: [favorite]
+      summary: 查询单个是否已收藏 (POST 版, body 传 mediaType/mediaId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FavoriteTarget' }
+      responses:
+        '200':
+          description: 状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FavoriteStatus' }
 
   /api/favorite/batch-check:
     post:
@@ -1471,6 +2008,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/HistoryPage' }
 
+  /api/history/list:
+    post:
+      operationId: queryHistory
+      tags: [history]
+      summary: 观看历史 (POST 版, body 传 mediaType/分页)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HistoryListInput' }
+      responses:
+        '200':
+          description: 历史分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+
   /api/history/play:
     post:
       operationId: recordPlay
@@ -1484,6 +2038,23 @@ paths:
       responses:
         '204':
           description: 已记录
+
+  /api/history/get-progress:
+    post:
+      operationId: getProgressPost
+      tags: [history]
+      summary: 取某 media 播放进度 (POST 版, body 传 mediaType/mediaId)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProgressQueryInput' }
+      responses:
+        '200':
+          description: 进度记录 (无则为零值)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryItem' }
 
   /api/history/progress:
     get:
@@ -1535,6 +2106,21 @@ paths:
           in: query
           required: true
           schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: 进度记录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryItem' }
+    post:
+      operationId: getAnimeEpisodeProgressPost
+      tags: [history]
+      summary: 取某 anime 指定集进度 (POST 版, body 传 animeId/episode)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnimeProgressQueryInput' }
       responses:
         '200':
           description: 进度记录
@@ -1650,6 +2236,33 @@ components:
         pageSize:   { type: integer, format: int32 }
         totalPages: { type: integer, format: int32, description: ceil(total/pageSize) }
 
+    # ===== anime 重构 Input (可组合 query body) =====
+    AnimeQueryInput:
+      type: object
+      description: "anime 可组合筛选 (全字段可选, 传哪个 AND 哪个)"
+      properties:
+        tagIds:   { type: array, items: { type: integer, format: int64 }, description: "AND: 同时含全部 tag" }
+        type:     { type: string, description: 动漫类型 (TV/Movie/OVA) 精确 }
+        studio:   { type: string, description: 制作公司 模糊 }
+        season:   { type: string, description: "季度 精确 (如 2025秋)" }
+        year:     { type: string, description: "年份 (season 前缀, 如 2025)" }
+        keyword:  { type: string, description: title 多列模糊 }
+        order:    { type: string, enum: [view, favorite, release, rating], description: 排序维度 }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    AnimeDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    AnimeViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
     Album:
       type: object
       description: 音乐专辑元数据
@@ -1720,6 +2333,23 @@ components:
         pageSize:   { type: integer, format: int32 }
         totalPages: { type: integer, format: int32 }
 
+    # ===== album 重构 Input =====
+    AlbumQueryInput:
+      type: object
+      description: "专辑可组合筛选 (全字段可选, album 无 tag)"
+      properties:
+        category: { type: string, description: 分类 精确 }
+        keyword:  { type: string, description: artist/title 多列模糊 }
+        order:    { type: string, enum: [play, favorite, release] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    AlbumDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
     TrackPage:
       type: object
       description: 音轨分页列表
@@ -1779,6 +2409,32 @@ components:
         page:       { type: integer, format: int32 }
         pageSize:   { type: integer, format: int32 }
         totalPages: { type: integer, format: int32 }
+
+    # ===== av 重构 Input =====
+    AvQueryInput:
+      type: object
+      description: "av 可组合筛选 (全字段可选)"
+      properties:
+        tagIds:   { type: array, items: { type: integer, format: int64 } }
+        actress:  { type: string, description: 演员 模糊 }
+        maker:    { type: string, description: 厂牌 模糊 }
+        year:     { type: string, description: 年份 精确 }
+        keyword:  { type: string, description: code/title/actress 多列模糊 }
+        order:    { type: string, enum: [view, favorite, release] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    AvDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    AvViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
 
     AuthUser:
       type: object
@@ -1926,6 +2582,47 @@ components:
       properties:
         mediaType: { type: string }
         mediaId:   { type: integer, format: int64 }
+
+    # ===== 非媒体重构 Input (GET→POST) =====
+    TagsQueryInput:
+      type: object
+      properties:
+        type: { type: string, description: "资源类型 (anime/drama/av/lifan), 省略=全部" }
+
+    AdminUsersQueryInput:
+      type: object
+      properties:
+        status:   { type: string, description: 留空=全部; active/inactive/banned }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    FavoriteListInput:
+      type: object
+      properties:
+        mediaType: { type: string, description: 留空=全部 }
+        page:      { type: integer, format: int32 }
+        pageSize:  { type: integer, format: int32 }
+
+    HistoryListInput:
+      type: object
+      properties:
+        mediaType: { type: string, description: 留空=全部 }
+        page:      { type: integer, format: int32 }
+        pageSize:  { type: integer, format: int32 }
+
+    ProgressQueryInput:
+      type: object
+      required: [mediaType, mediaId]
+      properties:
+        mediaType: { type: string }
+        mediaId:   { type: integer, format: int64 }
+
+    AnimeProgressQueryInput:
+      type: object
+      required: [animeId, episode]
+      properties:
+        animeId: { type: integer, format: int64 }
+        episode: { type: integer, format: int32 }
 
     BatchCheckInput:
       type: object
@@ -2079,6 +2776,32 @@ components:
         page:       { type: integer, format: int32 }
         pageSize:   { type: integer, format: int32 }
         totalPages: { type: integer, format: int32 }
+
+    # ===== uraanime 重构 Input =====
+    UraAnimeQueryInput:
+      type: object
+      description: "lifan 可组合筛选 (全字段可选)"
+      properties:
+        tagIds:   { type: array, items: { type: integer, format: int64 } }
+        series:   { type: string, description: 系列 模糊 }
+        studio:   { type: string, description: 制作方 模糊 }
+        year:     { type: string, description: 年份 精确 }
+        keyword:  { type: string, description: title_jp 模糊 }
+        order:    { type: string, enum: [view, favorite, release] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    UraAnimeDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    UraAnimeViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
 
     # ===== threed (3D CG) =====
     Threed:
@@ -2348,3 +3071,29 @@ components:
         page:       { type: integer, format: int32 }
         pageSize:   { type: integer, format: int32 }
         totalPages: { type: integer, format: int32, description: ceil(total/pageSize) }
+
+    # ===== drama 重构 Input =====
+    DramaQueryInput:
+      type: object
+      description: "drama 可组合筛选 (全字段可选)"
+      properties:
+        tagIds:   { type: array, items: { type: integer, format: int64 } }
+        type:     { type: string, description: 类型 精确 }
+        country:  { type: string, description: 国家代码 精确 }
+        year:     { type: string, description: 年份 精确 }
+        keyword:  { type: string, description: title 多列模糊 }
+        order:    { type: string, enum: [view, favorite, release] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    DramaDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    DramaViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }

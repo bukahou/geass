@@ -10,13 +10,15 @@
  */
 export type { MediaType } from "./favorites";
 
+// 读操作从 GET 切到 POST (queryHistory/getProgressPost/getAnimeEpisodeProgressPost);
+// recordPlay/updateProgress 本就是 POST。别名导出保持页面调用名不变。
 export {
-  listHistory,
-  listHistory as getHistoryList,
+  queryHistory as listHistory,
+  queryHistory as getHistoryList,
   recordPlay,
   updateProgress,
-  getProgress,
-  getAnimeEpisodeProgress,
+  getProgressPost as getProgress,
+  getAnimeEpisodeProgressPost as getAnimeEpisodeProgress,
 } from "@/api/generated/history/history";
 
 export type { HistoryItem, HistoryPage, ProgressResult } from "@/api/generated/model";

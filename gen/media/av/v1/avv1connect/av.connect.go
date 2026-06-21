@@ -59,11 +59,18 @@ const (
 	AVServiceListByOrderProcedure = "/media.av.v1.AVService/ListByOrder"
 	// AVServiceListByTagsProcedure is the fully-qualified name of the AVService's ListByTags RPC.
 	AVServiceListByTagsProcedure = "/media.av.v1.AVService/ListByTags"
+	// AVServiceQueryProcedure is the fully-qualified name of the AVService's Query RPC.
+	AVServiceQueryProcedure = "/media.av.v1.AVService/Query"
 	// AVServiceListUsedTagIDsProcedure is the fully-qualified name of the AVService's ListUsedTagIDs
 	// RPC.
 	AVServiceListUsedTagIDsProcedure = "/media.av.v1.AVService/ListUsedTagIDs"
 	// AVServiceListActressesProcedure is the fully-qualified name of the AVService's ListActresses RPC.
 	AVServiceListActressesProcedure = "/media.av.v1.AVService/ListActresses"
+	// AVServiceListUsedMakersProcedure is the fully-qualified name of the AVService's ListUsedMakers
+	// RPC.
+	AVServiceListUsedMakersProcedure = "/media.av.v1.AVService/ListUsedMakers"
+	// AVServiceListUsedYearsProcedure is the fully-qualified name of the AVService's ListUsedYears RPC.
+	AVServiceListUsedYearsProcedure = "/media.av.v1.AVService/ListUsedYears"
 	// AVServiceGetURLProcedure is the fully-qualified name of the AVService's GetURL RPC.
 	AVServiceGetURLProcedure = "/media.av.v1.AVService/GetURL"
 	// AVServiceGetTagIDsProcedure is the fully-qualified name of the AVService's GetTagIDs RPC.
@@ -95,9 +102,12 @@ type AVServiceClient interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
+	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error)
+	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
+	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// Tag ID
@@ -179,6 +189,12 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("ListByTags")),
 			connect.WithClientOptions(opts...),
 		),
+		query: connect.NewClient[v1.QueryRequest, v1.QueryResponse](
+			httpClient,
+			baseURL+AVServiceQueryProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("Query")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
 			httpClient,
 			baseURL+AVServiceListUsedTagIDsProcedure,
@@ -189,6 +205,18 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AVServiceListActressesProcedure,
 			connect.WithSchema(aVServiceMethods.ByName("ListActresses")),
+			connect.WithClientOptions(opts...),
+		),
+		listUsedMakers: connect.NewClient[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse](
+			httpClient,
+			baseURL+AVServiceListUsedMakersProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListUsedMakers")),
+			connect.WithClientOptions(opts...),
+		),
+		listUsedYears: connect.NewClient[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse](
+			httpClient,
+			baseURL+AVServiceListUsedYearsProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
 		getURL: connect.NewClient[v1.GetURLRequest, v1.GetURLResponse](
@@ -236,8 +264,11 @@ type aVServiceClient struct {
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
+	query                  *connect.Client[v1.QueryRequest, v1.QueryResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	listActresses          *connect.Client[v1.ListActressesRequest, v1.ListActressesResponse]
+	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
+	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
 	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
@@ -295,6 +326,11 @@ func (c *aVServiceClient) ListByTags(ctx context.Context, req *connect.Request[v
 	return c.listByTags.CallUnary(ctx, req)
 }
 
+// Query calls media.av.v1.AVService.Query.
+func (c *aVServiceClient) Query(ctx context.Context, req *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
+	return c.query.CallUnary(ctx, req)
+}
+
 // ListUsedTagIDs calls media.av.v1.AVService.ListUsedTagIDs.
 func (c *aVServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return c.listUsedTagIDs.CallUnary(ctx, req)
@@ -303,6 +339,16 @@ func (c *aVServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Reque
 // ListActresses calls media.av.v1.AVService.ListActresses.
 func (c *aVServiceClient) ListActresses(ctx context.Context, req *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error) {
 	return c.listActresses.CallUnary(ctx, req)
+}
+
+// ListUsedMakers calls media.av.v1.AVService.ListUsedMakers.
+func (c *aVServiceClient) ListUsedMakers(ctx context.Context, req *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
+	return c.listUsedMakers.CallUnary(ctx, req)
+}
+
+// ListUsedYears calls media.av.v1.AVService.ListUsedYears.
+func (c *aVServiceClient) ListUsedYears(ctx context.Context, req *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
+	return c.listUsedYears.CallUnary(ctx, req)
 }
 
 // GetURL calls media.av.v1.AVService.GetURL.
@@ -346,9 +392,12 @@ type AVServiceHandler interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
+	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	// 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error)
+	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
+	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// Tag ID
@@ -426,6 +475,12 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("ListByTags")),
 		connect.WithHandlerOptions(opts...),
 	)
+	aVServiceQueryHandler := connect.NewUnaryHandler(
+		AVServiceQueryProcedure,
+		svc.Query,
+		connect.WithSchema(aVServiceMethods.ByName("Query")),
+		connect.WithHandlerOptions(opts...),
+	)
 	aVServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
 		AVServiceListUsedTagIDsProcedure,
 		svc.ListUsedTagIDs,
@@ -436,6 +491,18 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		AVServiceListActressesProcedure,
 		svc.ListActresses,
 		connect.WithSchema(aVServiceMethods.ByName("ListActresses")),
+		connect.WithHandlerOptions(opts...),
+	)
+	aVServiceListUsedMakersHandler := connect.NewUnaryHandler(
+		AVServiceListUsedMakersProcedure,
+		svc.ListUsedMakers,
+		connect.WithSchema(aVServiceMethods.ByName("ListUsedMakers")),
+		connect.WithHandlerOptions(opts...),
+	)
+	aVServiceListUsedYearsHandler := connect.NewUnaryHandler(
+		AVServiceListUsedYearsProcedure,
+		svc.ListUsedYears,
+		connect.WithSchema(aVServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
 	aVServiceGetURLHandler := connect.NewUnaryHandler(
@@ -490,10 +557,16 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListByOrderHandler.ServeHTTP(w, r)
 		case AVServiceListByTagsProcedure:
 			aVServiceListByTagsHandler.ServeHTTP(w, r)
+		case AVServiceQueryProcedure:
+			aVServiceQueryHandler.ServeHTTP(w, r)
 		case AVServiceListUsedTagIDsProcedure:
 			aVServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case AVServiceListActressesProcedure:
 			aVServiceListActressesHandler.ServeHTTP(w, r)
+		case AVServiceListUsedMakersProcedure:
+			aVServiceListUsedMakersHandler.ServeHTTP(w, r)
+		case AVServiceListUsedYearsProcedure:
+			aVServiceListUsedYearsHandler.ServeHTTP(w, r)
 		case AVServiceGetURLProcedure:
 			aVServiceGetURLHandler.ServeHTTP(w, r)
 		case AVServiceGetTagIDsProcedure:
@@ -553,12 +626,24 @@ func (UnimplementedAVServiceHandler) ListByTags(context.Context, *connect.Reques
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByTags is not implemented"))
 }
 
+func (UnimplementedAVServiceHandler) Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.Query is not implemented"))
+}
+
 func (UnimplementedAVServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedTagIDs is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListActresses is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedMakers is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedYears is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {

@@ -45,6 +45,10 @@ type Service interface {
 	ListByIDs(ctx context.Context, ids []int64) ([]*Album, error)
 	ListAll(ctx context.Context, page, pageSize int) (*AlbumPage, error)
 	ListByCategory(ctx context.Context, category string, page, pageSize int) (*AlbumPage, error)
+	// ListUsedCategories 取在用分类 (去重), 喂前端筛选下拉。
+	ListUsedCategories(ctx context.Context) ([]string, error)
+	// Query 可组合筛选 (重构统一入口)。
+	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*AlbumPage, error)
 	SearchByArtist(ctx context.Context, artist string, page, pageSize int) (*AlbumPage, error)
 	SearchByTitle(ctx context.Context, title string, page, pageSize int) (*AlbumPage, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*AlbumPage, error)
@@ -139,6 +143,19 @@ func (s *service) ListByCategory(ctx context.Context, category string, page, pag
 		return nil, err
 	}
 	return result, nil
+}
+
+// ListUsedCategories 取在用分类 (去重)。透传 repo。
+func (s *service) ListUsedCategories(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedCategories(ctx)
+}
+
+// Query 可组合筛选: 透传 filter 给 repo 动态拼 WHERE, 走统一分页。
+func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) (*AlbumPage, error) {
+	fetchFn := func(ctx context.Context, offset, limit int) ([]*Album, int64, error) {
+		return s.repo.Query(ctx, f, offset, limit)
+	}
+	return s.paginateAlbums(ctx, page, pageSize, fetchFn)
 }
 
 func (s *service) SearchByArtist(ctx context.Context, artist string, page, pageSize int) (*AlbumPage, error) {

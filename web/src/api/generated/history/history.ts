@@ -8,11 +8,14 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  AnimeProgressQueryInput,
   GetAnimeEpisodeProgressParams,
   GetProgressParams,
   HistoryItem,
+  HistoryListInput,
   HistoryPage,
   ListHistoryParams,
+  ProgressQueryInput,
   ProgressResult,
   RecordPlayInput,
   UpdateProgressInput
@@ -35,6 +38,19 @@ export const listHistory = (
       );
     }
   /**
+ * @summary 观看历史 (POST 版, body 传 mediaType/分页)
+ */
+export const queryHistory = (
+    historyListInput?: HistoryListInput,
+ ) => {
+      return orvalMutator<HistoryPage>(
+      {url: `/api/history/list`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: historyListInput
+    },
+      );
+    }
+  /**
  * @summary 记录开始播放
  */
 export const recordPlay = (
@@ -44,6 +60,19 @@ export const recordPlay = (
       {url: `/api/history/play`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: recordPlayInput
+    },
+      );
+    }
+  /**
+ * @summary 取某 media 播放进度 (POST 版, body 传 mediaType/mediaId)
+ */
+export const getProgressPost = (
+    progressQueryInput: ProgressQueryInput,
+ ) => {
+      return orvalMutator<HistoryItem>(
+      {url: `/api/history/get-progress`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: progressQueryInput
     },
       );
     }
@@ -84,8 +113,24 @@ export const getAnimeEpisodeProgress = (
     },
       );
     }
+  /**
+ * @summary 取某 anime 指定集进度 (POST 版, body 传 animeId/episode)
+ */
+export const getAnimeEpisodeProgressPost = (
+    animeProgressQueryInput: AnimeProgressQueryInput,
+ ) => {
+      return orvalMutator<HistoryItem>(
+      {url: `/api/history/anime-progress`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: animeProgressQueryInput
+    },
+      );
+    }
   export type ListHistoryResult = NonNullable<Awaited<ReturnType<typeof listHistory>>>
+export type QueryHistoryResult = NonNullable<Awaited<ReturnType<typeof queryHistory>>>
 export type RecordPlayResult = NonNullable<Awaited<ReturnType<typeof recordPlay>>>
+export type GetProgressPostResult = NonNullable<Awaited<ReturnType<typeof getProgressPost>>>
 export type GetProgressResult = NonNullable<Awaited<ReturnType<typeof getProgress>>>
 export type UpdateProgressResult = NonNullable<Awaited<ReturnType<typeof updateProgress>>>
 export type GetAnimeEpisodeProgressResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisodeProgress>>>
+export type GetAnimeEpisodeProgressPostResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisodeProgressPost>>>

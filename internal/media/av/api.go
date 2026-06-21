@@ -116,6 +116,26 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[avv1.ListByTa
 	return connect.NewResponse(&avv1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
 
+// Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
+func (a *API) Query(ctx context.Context, req *connect.Request[avv1.QueryRequest]) (*connect.Response[avv1.QueryResponse], error) {
+	m := req.Msg
+	f := QueryFilter{
+		TagIDs:  m.GetTagIds(),
+		Actress: m.GetActress(),
+		Maker:   m.GetMaker(),
+		Year:    m.GetYear(),
+		Keyword: m.GetKeyword(),
+	}
+	if m.GetOrderBy() != avv1.OrderField_ORDER_FIELD_UNSPECIFIED {
+		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
+	}
+	p, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.QueryResponse{Page: pageToProto(p)}), nil
+}
+
 // ============ URL / TagID ============
 
 func (a *API) GetURL(ctx context.Context, req *connect.Request[avv1.GetURLRequest]) (*connect.Response[avv1.GetURLResponse], error) {
@@ -153,6 +173,24 @@ func (a *API) ListActresses(ctx context.Context, req *connect.Request[avv1.ListA
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&avv1.ListActressesResponse{Actresses: actresses}), nil
+}
+
+// ListUsedMakers / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
+
+func (a *API) ListUsedMakers(ctx context.Context, req *connect.Request[avv1.ListUsedMakersRequest]) (*connect.Response[avv1.ListUsedMakersResponse], error) {
+	out, err := a.svc.ListUsedMakers(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListUsedMakersResponse{Makers: out}), nil
+}
+
+func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[avv1.ListUsedYearsRequest]) (*connect.Response[avv1.ListUsedYearsResponse], error) {
+	out, err := a.svc.ListUsedYears(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListUsedYearsResponse{Years: out}), nil
 }
 
 // ============ 统计 ============

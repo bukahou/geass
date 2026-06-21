@@ -21,10 +21,16 @@ type Repository interface {
 	ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*UraAnime, int64, error)
 
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
+	// Query 全维度可组合筛选 (重构统一入口): 按非空字段动态叠加 AND 条件。
+	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*UraAnime, int64, error)
 	ListTagIDsByUraAnimeID(ctx context.Context, uraAnimeID int64) ([]int64, error)
 
 	// ListUsedTagIDs 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。题材筛选器用。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
+	ListUsedSeries(ctx context.Context) ([]string, error)
+	ListUsedStudios(ctx context.Context) ([]string, error)
+	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -165,6 +171,48 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 	return items, total, nil
 }
 
+// QueryFilter 是 Query 的可组合筛选条件 (所有字段可选, 零值=不加该条件)。
+type QueryFilter struct {
+	TagIDs  []int64    // AND: 同时含全部 tag
+	Series  string     // series 模糊
+	Studio  string     // studio 模糊
+	Year    string     // YEAR(release_date) 精确
+	Keyword string     // title_jp 模糊
+	OrderBy OrderField // 排序 (空=release_date)
+}
+
+// Query 按 QueryFilter 非空字段动态拼 WHERE (AND 组合)。
+func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*UraAnime, int64, error) {
+	base := r.db.WithContext(ctx).Model(&UraAnime{})
+
+	if f.Series != "" {
+		base = base.Where("series LIKE ?", "%"+f.Series+"%")
+	}
+	if f.Studio != "" {
+		base = base.Where("studio LIKE ?", "%"+f.Studio+"%")
+	}
+	if f.Year != "" {
+		base = base.Where("YEAR(release_date) = ?", f.Year)
+	}
+	if f.Keyword != "" {
+		base = base.Where("title_jp LIKE ?", "%"+f.Keyword+"%")
+	}
+	if len(f.TagIDs) > 0 {
+		subQuery := r.db.Table("ura_anime_tags").
+			Select("ura_anime_id").
+			Where("tag_id IN ?", f.TagIDs).
+			Group("ura_anime_id").
+			Having("COUNT(DISTINCT tag_id) = ?", len(f.TagIDs))
+		base = base.Where("id IN (?)", subQuery)
+	}
+
+	order := "release_date DESC"
+	if f.OrderBy != "" {
+		order = string(f.OrderBy) + " DESC"
+	}
+	return r.listAndCount(base, offset, limit, order)
+}
+
 // ============ 关联查询 (Tag ID) ============
 
 func (r *repository) ListTagIDsByUraAnimeID(ctx context.Context, uraAnimeID int64) ([]int64, error) {
@@ -192,6 +240,39 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 		return nil, err
 	}
 	return ids, nil
+}
+
+// ListUsedSeries 取 uraanime 在用系列 (去重排序)。
+func (r *repository) ListUsedSeries(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&UraAnime{}).
+		Where("series IS NOT NULL AND series <> ''").
+		Distinct("series").
+		Order("series").
+		Pluck("series", &out).Error
+	return out, err
+}
+
+// ListUsedStudios 取 uraanime 在用制作方 (去重排序)。
+func (r *repository) ListUsedStudios(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&UraAnime{}).
+		Where("studio IS NOT NULL AND studio <> ''").
+		Distinct("studio").
+		Order("studio").
+		Pluck("studio", &out).Error
+	return out, err
+}
+
+// ListUsedYears 取 uraanime 在用年份 (YEAR(release_date) 去重降序)。
+func (r *repository) ListUsedYears(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&UraAnime{}).
+		Where("release_date IS NOT NULL").
+		Distinct("YEAR(release_date)").
+		Order("YEAR(release_date) DESC").
+		Pluck("YEAR(release_date)", &out).Error
+	return out, err
 }
 
 // ============ 统计变更 (原子自增/自减) ============

@@ -16,6 +16,10 @@ type Repository interface {
 	ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*Album, error)
 	ListAlbums(ctx context.Context, offset, limit int) ([]*Album, int64, error)
 	ListAlbumsByCategory(ctx context.Context, category string, offset, limit int) ([]*Album, int64, error)
+	// ListUsedCategories 取主表在用分类 (去重排序), 喂前端筛选下拉。
+	ListUsedCategories(ctx context.Context) ([]string, error)
+	// Query 可组合筛选 (重构统一入口): 按非空字段动态叠加 AND 条件 (album 无 tag)。
+	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Album, int64, error)
 	SearchAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*Album, int64, error)
 	SearchAlbumsByTitle(ctx context.Context, title string, offset, limit int) ([]*Album, int64, error)
 	ListAlbumsByOrder(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Album, int64, error)
@@ -100,6 +104,43 @@ func (r *repository) ListAlbumsByCategory(ctx context.Context, category string, 
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// ListUsedCategories 取 albums 在用分类 (去重排序)。
+func (r *repository) ListUsedCategories(ctx context.Context) ([]string, error) {
+	var out []string
+	err := r.db.WithContext(ctx).Model(&Album{}).
+		Where("category IS NOT NULL AND category <> ''").
+		Distinct("category").
+		Order("category").
+		Pluck("category", &out).Error
+	return out, err
+}
+
+// QueryFilter 是 Query 的可组合筛选条件 (所有字段可选, 零值=不加该条件)。album 无 tag。
+type QueryFilter struct {
+	Category string     // category 精确
+	Keyword  string     // artist/title 模糊
+	OrderBy  OrderField // 排序 (空=created_at)
+}
+
+// Query 按 QueryFilter 非空字段动态拼 WHERE (AND 组合)。
+func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Album, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Album{})
+
+	if f.Category != "" {
+		base = base.Where("category = ?", f.Category)
+	}
+	if f.Keyword != "" {
+		p := "%" + f.Keyword + "%"
+		base = base.Where("artist LIKE ? OR title LIKE ?", p, p)
+	}
+
+	order := "created_at DESC"
+	if f.OrderBy != "" {
+		order = string(f.OrderBy) + " DESC"
+	}
+	return r.listAlbumsAndCount(base, offset, limit, order)
 }
 
 func (r *repository) SearchAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*Album, int64, error) {

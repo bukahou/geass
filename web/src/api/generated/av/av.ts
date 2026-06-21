@@ -9,7 +9,10 @@
  */
 import type {
   AvDetail,
+  AvDetailInput,
   AvPage,
+  AvQueryInput,
+  AvViewInput,
   ListAvParams,
   SearchAvParams,
   Tag
@@ -82,6 +85,17 @@ export const listAvUsedTags = (
       );
     }
   /**
+ * @summary av 在用题材标签 (去重, POST 版)
+ */
+export const queryAvUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/av/used-tags`, method: 'POST'
+    },
+      );
+    }
+  /**
  * 从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
  * av 独有 (其他资源无演员维度)。
  *
@@ -95,9 +109,88 @@ export const listAvActresses = (
     },
       );
     }
+  /**
+ * @summary av 演员列表 (去重, POST 版)
+ */
+export const queryAvUsedActresses = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/av/actresses`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary av 可组合筛选 (统一入口)
+ */
+export const queryAv = (
+    avQueryInput: AvQueryInput,
+ ) => {
+      return orvalMutator<AvPage>(
+      {url: `/api/av/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: avQueryInput
+    },
+      );
+    }
+  /**
+ * @summary av 在用厂牌 (去重)
+ */
+export const queryAvUsedMakers = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/av/used-makers`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary av 在用年份 (去重)
+ */
+export const queryAvUsedYears = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api/av/used-years`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary av 详情 (POST body 版)
+ */
+export const getAvDetailPost = (
+    avDetailInput: AvDetailInput,
+ ) => {
+      return orvalMutator<AvDetail>(
+      {url: `/api/av/detail`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: avDetailInput
+    },
+      );
+    }
+  /**
+ * @summary av 观看数 +1 (POST body 版)
+ */
+export const viewAvPost = (
+    avViewInput: AvViewInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/av/view`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: avViewInput
+    },
+      );
+    }
   export type ListAvResult = NonNullable<Awaited<ReturnType<typeof listAv>>>
 export type SearchAvResult = NonNullable<Awaited<ReturnType<typeof searchAv>>>
 export type GetAvByIdResult = NonNullable<Awaited<ReturnType<typeof getAvById>>>
 export type IncrementAvViewResult = NonNullable<Awaited<ReturnType<typeof incrementAvView>>>
 export type ListAvUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAvUsedTags>>>
+export type QueryAvUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedTags>>>
 export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>
+export type QueryAvUsedActressesResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedActresses>>>
+export type QueryAvResult = NonNullable<Awaited<ReturnType<typeof queryAv>>>
+export type QueryAvUsedMakersResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedMakers>>>
+export type QueryAvUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedYears>>>
+export type GetAvDetailPostResult = NonNullable<Awaited<ReturnType<typeof getAvDetailPost>>>
+export type ViewAvPostResult = NonNullable<Awaited<ReturnType<typeof viewAvPost>>>

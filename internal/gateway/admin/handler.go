@@ -38,6 +38,24 @@ func (h *Handler) ListUsers(ctx context.Context, request api.ListUsersRequestObj
 	return api.ListUsers200JSONResponse(toAdminUserPageDTO(pageData)), nil
 }
 
+// QueryUsers POST /api/admin/users — 用户列表 (POST body 版)。
+func (h *Handler) QueryUsers(ctx context.Context, request api.QueryUsersRequestObject) (api.QueryUsersResponseObject, error) {
+	statusFilter := ""
+	var pPtr, psPtr *int32
+	if request.Body != nil {
+		if request.Body.Status != nil {
+			statusFilter = *request.Body.Status
+		}
+		pPtr, psPtr = request.Body.Page, request.Body.PageSize
+	}
+	page, pageSize := resolvePage(pPtr, psPtr)
+	pageData, err := h.svc.ListUsers(ctx, page, pageSize, statusFilter)
+	if err != nil {
+		return nil, err
+	}
+	return api.QueryUsers200JSONResponse(toAdminUserPageDTO(pageData)), nil
+}
+
 func (h *Handler) UpdateUserRole(ctx context.Context, request api.UpdateUserRoleRequestObject) (api.UpdateUserRoleResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
