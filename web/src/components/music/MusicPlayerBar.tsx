@@ -95,8 +95,8 @@ export function MusicPlayerBar() {
             {/* Play mode button */}
             <button
               onClick={player.togglePlayMode}
-              className={`text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition ${
-                player.playMode !== "sequential" ? "text-green-600 dark:text-green-400" : ""
+              className={`text-gray-600 dark:text-gray-300 hover:text-violet-600 dark:hover:text-violet-400 transition ${
+                player.playMode !== "sequential" ? "text-violet-600 dark:text-violet-400" : ""
               }`}
               title={getPlayModeLabel(player.playMode)}
             >
@@ -105,14 +105,14 @@ export function MusicPlayerBar() {
 
             <button
               onClick={player.prevTrack}
-              className="text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition"
+              className="text-gray-600 dark:text-gray-300 hover:text-violet-600 dark:hover:text-violet-400 transition"
             >
               <SkipBack className="w-5 h-5" />
             </button>
 
             <button
               onClick={player.togglePlay}
-              className="bg-gradient-to-r from-green-500 to-emerald-500 p-2 sm:p-3 rounded-full hover:from-green-600 hover:to-emerald-600 transition transform hover:scale-105 shadow-lg"
+              className="bg-gradient-to-r from-violet-500 to-emerald-500 p-2 sm:p-3 rounded-full hover:from-violet-600 hover:to-emerald-600 transition transform hover:scale-105 shadow-lg"
             >
               {player.isPlaying ? (
                 <Pause className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
@@ -123,7 +123,7 @@ export function MusicPlayerBar() {
 
             <button
               onClick={player.nextTrack}
-              className="text-gray-600 dark:text-gray-300 hover:text-green-600 dark:hover:text-green-400 transition"
+              className="text-gray-600 dark:text-gray-300 hover:text-violet-600 dark:hover:text-violet-400 transition"
             >
               <SkipForward className="w-5 h-5" />
             </button>
@@ -141,7 +141,7 @@ export function MusicPlayerBar() {
               step="0.1"
               value={player.currentTime}
               onChange={(e) => player.seek(parseFloat(e.target.value))}
-              className="flex-1 h-1.5 accent-green-500 cursor-pointer rounded-full bg-gray-200 dark:bg-gray-700"
+              className="flex-1 h-1.5 accent-violet-500 cursor-pointer rounded-full bg-gray-200 dark:bg-gray-700"
             />
             <span className="w-10 text-left">
               {formatTime(player.duration)}
@@ -177,7 +177,7 @@ export function MusicPlayerBar() {
                 <button
                   onClick={player.togglePlayMode}
                   className={`p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition ${
-                    player.playMode !== "sequential" ? "text-green-600 dark:text-green-400" : "text-gray-600 dark:text-gray-400"
+                    player.playMode !== "sequential" ? "text-violet-600 dark:text-violet-400" : "text-gray-600 dark:text-gray-400"
                   }`}
                   title={getPlayModeLabel(player.playMode)}
                 >
@@ -229,7 +229,7 @@ export function MusicPlayerBar() {
                       <span
                         className={`text-sm font-medium truncate ${
                           player.currentIndex === index
-                            ? "text-green-600 dark:text-green-400"
+                            ? "text-violet-600 dark:text-violet-400"
                             : "text-gray-800 dark:text-gray-200"
                         }`}
                       >
@@ -240,7 +240,7 @@ export function MusicPlayerBar() {
                       </span>
                     </div>
                     {player.currentIndex === index && player.isPlaying && (
-                      <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                      <div className="w-2 h-2 rounded-full bg-violet-500 animate-pulse" />
                     )}
                   </div>
                 ))

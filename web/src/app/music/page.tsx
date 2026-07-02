@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Music, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { LoadingSpinner } from "@/components/ui";
 import {
@@ -277,29 +277,14 @@ function MusicPageContent() {
   const displayAlbums = keyword ? searchResults : albumList;
 
   return (
-    <div className="relative bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+    <div className="relative bg-neutral-950 text-gray-100">
       <HeroBanner
         images={["/banners/search-music.webp"]}
         title={locale === "zh" ? "音乐" : "音楽"}
         height="compact"
       />
-      {/* Main content */}
+      {/* Main content (标题已在 banner, 不再重复 header) */}
       <div className="px-4 sm:px-6 pt-6 pb-[100px] max-w-7xl mx-auto w-full">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-400/90 to-emerald-400/90 flex items-center justify-center">
-            <Music className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-200">
-              {t("title")}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {t("subtitle")}
-            </p>
-          </div>
-        </div>
-
         {/* Two-column layout */}
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-10">
           {/* Left: Albums */}
@@ -314,7 +299,7 @@ function MusicPageContent() {
                   <button
                     onClick={() => loadDailyRecommend(true)}
                     disabled={isLoadingAlbums}
-                    className="flex items-center gap-1.5 text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition disabled:opacity-50"
+                    className="flex items-center gap-1.5 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`w-4 h-4 ${
@@ -354,7 +339,7 @@ function MusicPageContent() {
                   </h2>
                   <button
                     onClick={backToRecommend}
-                    className="text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition"
+                    className="text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition"
                   >
                     {t("backToRecommend")}
                   </button>
@@ -396,7 +381,7 @@ function MusicPageContent() {
                 <button
                   onClick={loadRandomTracks}
                   disabled={isLoadingTracks}
-                  className="flex items-center gap-1.5 text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`w-4 h-4 ${

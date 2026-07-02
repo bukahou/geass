@@ -33,13 +33,13 @@ export function MusicSearchBar({ onSearch }: MusicSearchBarProps) {
 
   return (
     <form onSubmit={handleSubmit} className="w-full">
-      <div className="flex items-center rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80 shadow-sm focus-within:ring-2 focus-within:ring-emerald-400/30 focus-within:border-emerald-400/50 transition-all">
+      <div className="flex items-center rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800/80 shadow-sm focus-within:ring-2 focus-within:ring-fuchsia-400/30 focus-within:border-fuchsia-400/50 transition-all">
         {/* Type Dropdown */}
         <div className="relative">
           <select
             value={searchType}
             onChange={(e) => setSearchType(e.target.value as SearchType)}
-            className="appearance-none h-full px-3 py-2.5 pr-8 bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-sm font-medium cursor-pointer focus:outline-none"
+            className="appearance-none h-full px-3 py-2.5 pr-8 bg-gradient-to-r from-fuchsia-400 to-violet-500 text-white text-sm font-medium cursor-pointer focus:outline-none"
           >
             <option value="track">{typeLabels.track}</option>
             <option value="artist">{typeLabels.artist}</option>
@@ -66,7 +66,7 @@ export function MusicSearchBar({ onSearch }: MusicSearchBarProps) {
         {/* Search Button */}
         <button
           type="submit"
-          className="px-4 py-2.5 bg-gradient-to-r from-teal-500 to-emerald-400 hover:from-teal-400 hover:to-emerald-300 text-white text-sm font-medium transition-all"
+          className="px-4 py-2.5 bg-gradient-to-r from-violet-500 to-fuchsia-400 hover:from-violet-400 hover:to-fuchsia-300 text-white text-sm font-medium transition-all"
         >
           {t("search")}
         </button>

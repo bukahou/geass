@@ -187,7 +187,7 @@ export function MusicFullscreenPlayer({ isOpen, onClose }: MusicFullscreenPlayer
               step="0.1"
               value={player.currentTime}
               onChange={(e) => player.seek(parseFloat(e.target.value))}
-              className="w-full h-2 accent-green-500 cursor-pointer rounded-full bg-white/20"
+              className="w-full h-2 accent-violet-500 cursor-pointer rounded-full bg-white/20"
             />
             <div className="flex justify-between text-sm text-white/60">
               <span>{formatTime(player.currentTime)}</span>
@@ -202,7 +202,7 @@ export function MusicFullscreenPlayer({ isOpen, onClose }: MusicFullscreenPlayer
               onClick={player.togglePlayMode}
               className={`p-3 rounded-full transition-colors ${
                 player.playMode !== "sequential"
-                  ? "text-green-400 bg-white/10"
+                  ? "text-violet-400 bg-white/10"
                   : "text-white/60 hover:text-white hover:bg-white/10"
               }`}
               title={getPlayModeLabel(player.playMode)}
@@ -221,7 +221,7 @@ export function MusicFullscreenPlayer({ isOpen, onClose }: MusicFullscreenPlayer
             {/* Play/Pause */}
             <button
               onClick={player.togglePlay}
-              className="p-5 rounded-full bg-green-500 hover:bg-green-400 text-white transition-colors shadow-lg"
+              className="p-5 rounded-full bg-violet-500 hover:bg-violet-400 text-white transition-colors shadow-lg"
             >
               {player.isPlaying ? (
                 <Pause className="w-8 h-8" />
