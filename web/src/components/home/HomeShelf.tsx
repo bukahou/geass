@@ -13,7 +13,7 @@ interface HomeShelfProps {
   title: string;
   moreHref: string;
   moreLabel: string;
-  layout?: "poster" | "landscape";
+  layout?: "poster" | "landscape" | "square";
   items: BaseMediaInfo[];
   onItemClick: (item: BaseMediaInfo) => void;
 }
