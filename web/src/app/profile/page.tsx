@@ -6,6 +6,7 @@ import { User, Mail, Calendar, Shield, Edit2, Lock, Save, X, Users, ChevronRight
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useAuthStore } from "@/store/authStore";
+import { ProfileStatsRow } from "@/components/home/ProfileStatsRow";
 import { updateUserInfo, updatePassword, getUserInfo } from "@/api/auth";
 import { LoadingSpinner } from "@/components/ui";
 
@@ -190,10 +191,14 @@ export default function ProfilePage() {
 
       {/* Profile card */}
       <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden">
-        {/* Avatar section */}
-        <div className="bg-gradient-to-r from-blue-500 to-purple-500 p-6">
-          <div className="flex items-center gap-4">
-            <div className="w-20 h-20 rounded-full bg-white/20 flex items-center justify-center text-white text-3xl font-bold">
+        {/* Avatar section (iOS profile-banner 素材做背景) */}
+        <div
+          className="relative p-6 bg-cover bg-center"
+          style={{ backgroundImage: "url(/banners/profile-banner.webp)" }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-black/20" />
+          <div className="relative flex items-center gap-4">
+            <div className="w-20 h-20 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-3xl font-bold">
               {user.name?.charAt(0).toUpperCase() || user.username?.charAt(0).toUpperCase() || "U"}
             </div>
             <div className="text-white">
@@ -205,6 +210,9 @@ export default function ProfilePage() {
 
         {/* Info section */}
         <div className="p-6 space-y-6">
+          {/* 统计: 收藏 / 历史 总数 */}
+          <ProfileStatsRow />
+
           {/* Basic info */}
           <div>
             <div className="flex items-center justify-between mb-4">

@@ -39,7 +39,7 @@ export function FavoriteButton({
 }: FavoriteButtonProps) {
   const t = useTranslations("favorites");
   const { isAuthenticated } = useAuthStore();
-  const { toggle, isLoading } = useFavoriteStore();
+  const { toggle } = useFavoriteStore();
   const isFavorited = useIsFavorited(mediaType, mediaId);
 
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -84,23 +84,21 @@ export function FavoriteButton({
     <>
       <button
         onClick={handleClick}
-        disabled={isLoading}
         className={`
           inline-flex items-center justify-center gap-2 rounded-full
-          transition-all duration-200
+          transition-all duration-200 active:scale-90
           ${sizeClasses[size]}
           ${
             isFavorited
               ? "text-red-500 hover:text-red-600 bg-red-50 dark:bg-red-900/20 hover:bg-red-100 dark:hover:bg-red-900/30"
               : "text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700"
           }
-          ${isLoading ? "opacity-50 cursor-not-allowed" : ""}
           ${className}
         `}
         title={isFavorited ? t("remove") : t("add")}
       >
         <Heart
-          className={`${iconSizes[size]} ${isFavorited ? "fill-current" : ""} ${isLoading ? "animate-pulse" : ""}`}
+          className={`${iconSizes[size]} transition-transform duration-200 ${isFavorited ? "fill-current scale-110" : ""}`}
         />
         {showLabel && (
           <span className="text-sm font-medium">

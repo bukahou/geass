@@ -2,24 +2,33 @@
 
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Search, Film, Video, PlayCircle, AlertCircle } from "lucide-react";
+import { Search, Film, Video, PlayCircle, AlertCircle, Tv, Box, Clapperboard } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { useHasRole } from "@/store/authStore";
 import { searchAll, type UnifiedSearchResponse } from "@/api/search";
 import { SearchBox } from "@/components/search";
 import { MediaCard, LoadingSpinner } from "@/components/ui";
 import type { BaseMediaInfo } from "@/types/media";
-import type { UraAnime } from "@/api/ura-anime"; // 已迁新 BFF
-import type { Anime } from "@/api/anime"; // anime 已迁新 BFF, 用生成类型
-import type { Av } from "@/api/av"; // av 已迁新 BFF
+import type { UraAnime } from "@/api/ura-anime";
+import type { Anime } from "@/api/anime";
+import type { Av } from "@/api/av";
+import type { Drama } from "@/api/drama";
+import type { Threed } from "@/api/threed";
+import type { Clip } from "@/api/clip";
 import { buildCoverUrl } from "@/utils/media-url";
+import { mediaResources } from "@/config/mediaResources";
+import { useMediaDetailPlayback } from "@/hooks/useMediaDetailPlayback";
+import { MediaDetailModal } from "@/components/media";
 
 // 媒体类型选项
 const mediaTypeOptions = [
   { key: "all", icon: Search },
   { key: "anime", icon: Film },
+  { key: "drama", icon: Tv },
   { key: "av", icon: Video },
   { key: "uraAnime", icon: PlayCircle },
+  { key: "threed", icon: Box },
+  { key: "clip", icon: Clapperboard },
 ] as const;
 
 type MediaTypeKey = (typeof mediaTypeOptions)[number]["key"];
@@ -44,6 +53,39 @@ function avToBaseMedia(av: Av): BaseMediaInfo {
     imageURL: buildCoverUrl(av.coverUrl, "av"),
     viewCount: av.viewCount || 0,
     favoriteCount: av.favoriteCount || 0,
+  };
+}
+
+function dramaToBaseMedia(d: Drama): BaseMediaInfo {
+  return {
+    id: d.id,
+    cnName: d.titleCn || "",
+    jpName: d.titleOriginal || d.titleCn || "",
+    imageURL: buildCoverUrl(d.coverUrl, "drama"),
+    viewCount: d.viewCount || 0,
+    favoriteCount: d.favoriteCount || 0,
+  };
+}
+
+function threedToBaseMedia(t: Threed): BaseMediaInfo {
+  return {
+    id: t.id,
+    cnName: t.title,
+    jpName: t.title,
+    imageURL: buildCoverUrl(t.coverUrl, "threed"),
+    viewCount: t.viewCount || 0,
+    favoriteCount: t.favoriteCount || 0,
+  };
+}
+
+function clipToBaseMedia(c: Clip): BaseMediaInfo {
+  return {
+    id: c.id,
+    cnName: c.title,
+    jpName: c.actors || c.title,
+    imageURL: buildCoverUrl(c.coverUrl, "clip"),
+    viewCount: c.viewCount || 0,
+    favoriteCount: c.favoriteCount || 0,
   };
 }
 
@@ -128,8 +170,11 @@ function SearchContent() {
     if (type === "all") return t("all");
     const labels: Record<string, string> = {
       anime: tNav("anime"),
+      drama: tNav("drama"),
       av: tNav("video"),
       uraAnime: tNav("uraAnime"),
+      threed: tNav("threed"),
+      clip: tNav("clip"),
     };
     return labels[type] || type;
   };
@@ -152,6 +197,15 @@ function SearchContent() {
       }
     }
 
+    if (activeType === "all" || activeType === "drama") {
+      if (searchResults.results.drama.length > 0) {
+        results.push({
+          type: "drama",
+          items: searchResults.results.drama.map(dramaToBaseMedia),
+        });
+      }
+    }
+
     if (hasAdultAccess && (activeType === "all" || activeType === "av")) {
       if (searchResults.results.av.length > 0) {
         results.push({
@@ -170,20 +224,36 @@ function SearchContent() {
       }
     }
 
+    if (hasAdultAccess && (activeType === "all" || activeType === "threed")) {
+      if (searchResults.results.threed.length > 0) {
+        results.push({
+          type: "threed",
+          items: searchResults.results.threed.map(threedToBaseMedia),
+        });
+      }
+    }
+
+    if (hasAdultAccess && (activeType === "all" || activeType === "clip")) {
+      if (searchResults.results.clip.length > 0) {
+        results.push({
+          type: "clip",
+          items: searchResults.results.clip.map(clipToBaseMedia),
+        });
+      }
+    }
+
     return results;
   }, [searchResults, activeType, hasAdultAccess]);
 
-  // 点击卡片
+  // 点击卡片 → 详情弹窗 (与列表页/首页同语义, 播放自动续播)
+  const detail = useMediaDetailPlayback();
   const handleCardClick = useCallback(
     (type: string, id: number) => {
-      const routes: Record<string, string> = {
-        anime: `/anime?id=${id}`,
-        av: `/video?id=${id}`,
-        uraAnime: `/ura-anime?id=${id}`,
-      };
-      router.push(routes[type] || "/");
+      const configKey = (type === "uraAnime" ? "uraAnime" : type) as keyof typeof mediaResources;
+      const config = mediaResources[configKey];
+      if (config) void detail.openDetail(config, id);
     },
-    [router]
+    [detail]
   );
 
   const displayResults = getCurrentResults();
@@ -311,6 +381,13 @@ function SearchContent() {
           ))}
         </div>
       )}
+
+      <MediaDetailModal
+        item={detail.selectedItem}
+        isOpen={detail.isDetailOpen}
+        onClose={detail.closeDetail}
+        onPlay={detail.handlePlay}
+      />
     </div>
   );
 }

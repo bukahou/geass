@@ -15,7 +15,7 @@ import { EpisodeSelector } from "./EpisodeSelector";
 import { EpisodeList } from "./EpisodeList";
 import { useAuthStore } from "@/store/authStore";
 import { useFavoriteStore } from "@/store/favoriteStore";
-import { checkFavorite, type MediaType } from "@/api/favorites";
+import type { MediaType } from "@/api/favorites";
 import { LoginModal, RegisterModal } from "@/components/auth";
 import type { MediaItemBase } from "@/utils/mediaAdapter";
 import { buildImageUrl, buildEpisodeUrl } from "@/utils/mediaUrlBuilder";
@@ -38,7 +38,7 @@ export function MediaDetailModal({
   const tAuth = useTranslations("auth");
 
   const { isAuthenticated } = useAuthStore();
-  const { toggle, isFavorited, setFavorited, isLoading: isFavoriteLoading } = useFavoriteStore();
+  const { toggle, isFavorited, displayCount, batchCheck } = useFavoriteStore();
 
   const [selectedEpisode, setSelectedEpisode] = useState(1);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -54,18 +54,12 @@ export function MediaDetailModal({
     }
   }, [isOpen, item]);
 
-  // 打开弹窗时检查收藏状态
+  // 打开弹窗时检查收藏状态 (batchCheck 不覆盖用户本地已操作的乐观态)
   useEffect(() => {
     if (isOpen && item && isAuthenticated) {
-      const mediaType = item.itemType as MediaType;
-      checkFavorite({ mediaType, mediaId: item.id })
-        .then((status) => {
-          // 新 BFF 返回裸 FavoriteStatus {isFavorited}
-          setFavorited(mediaType, item.id, status.isFavorited);
-        })
-        .catch((err) => console.error("Check favorite failed:", err));
+      void batchCheck(item.itemType as MediaType, [item.id]);
     }
-  }, [isOpen, item, isAuthenticated, setFavorited]);
+  }, [isOpen, item, isAuthenticated, batchCheck]);
 
   // ESC 关闭
   useEffect(() => {
@@ -242,7 +236,12 @@ export function MediaDetailModal({
               </span>
               <span className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
                 <Heart className="w-4 h-4" />
-                {t("favorites", { count: formatNumber(item.favoriteCount) })}
+                {/* 收藏数 = 服务端基准 + 我的操作增量 (乐观实时变化) */}
+                {t("favorites", {
+                  count: formatNumber(
+                    displayCount(item.itemType as MediaType, item.id, item.favoriteCount)
+                  ),
+                })}
               </span>
             </div>
 
@@ -323,20 +322,18 @@ export function MediaDetailModal({
           {/* 收藏按钮 */}
           <button
             onClick={handleFavoriteClick}
-            disabled={isFavoriteLoading}
             className={`
               flex-1 flex items-center justify-center gap-2 py-3 rounded-xl
-              font-medium transition-all duration-200
+              font-medium transition-all duration-200 active:scale-95
               ${
                 currentFavorited
                   ? "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
               }
-              ${isFavoriteLoading ? "opacity-50 cursor-not-allowed" : ""}
             `}
           >
             <Heart
-              className={`w-5 h-5 ${currentFavorited ? "fill-current" : ""} ${isFavoriteLoading ? "animate-pulse" : ""}`}
+              className={`w-5 h-5 transition-transform duration-200 ${currentFavorited ? "fill-current scale-110" : ""}`}
             />
             {currentFavorited ? t("favorited") : t("favorite")}
           </button>

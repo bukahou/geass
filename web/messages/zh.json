@@ -208,7 +208,9 @@
     "nextEpisode": "下一集",
     "prevEpisode": "上一集",
     "loading": "加载中...",
-    "error": "播放错误"
+    "error": "播放错误",
+    "playFailed": "播放失败",
+    "retry": "重试"
   },
   "favorites": {
     "title": "我的收藏",

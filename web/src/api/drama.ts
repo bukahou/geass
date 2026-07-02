@@ -65,3 +65,8 @@ export async function listDramaUsedCountries(): Promise<string[]> {
 }
 
 export { listDramaEpisodes, getDramaEpisode };
+
+// 可组合查询直通 (config 层组合筛选用)
+export { queryDrama } from "@/api/generated/drama/drama";
+export type { DramaQueryInput } from "@/api/generated/model";
+export { queryDramaUsedYears } from "@/api/generated/drama/drama";

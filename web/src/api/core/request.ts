@@ -91,8 +91,47 @@ axiosInstance.interceptors.request.use(
 /**
  * Response interceptor - Auto unwrap response data
  */
-let isRefreshing = false;
 let isHandlingAuthError = false;
+
+/**
+ * 单飞刷新 (single-flight): 并发 401 共享同一次刷新请求。
+ *
+ * 修复旧实现的漏洞: 旧版用 isRefreshing 布尔量, 刷新期间到达的其他 401
+ * 直接落到 handleTokenExpired → 并发请求时误登出 + 硬跳首页。
+ * 新语义 (对齐 iOS SessionAuthority):
+ *   1. 已被别的请求刷新过 (存储里 token != 我用的旧 token) → 直接复用
+ *   2. 已有刷新在飞 → await 同一个 Promise, 拿同一结果
+ *   3. 都没有 → 自己发起, 成功写回存储, 失败返回 null (由调用侧登出)
+ */
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(oldToken: string | null): Promise<string | null> {
+  const current = getStoredToken();
+  if (current && oldToken && current !== oldToken) {
+    return current; // 别的请求已刷新过, 复用
+  }
+  if (refreshPromise) {
+    return refreshPromise; // 等在飞的那次
+  }
+  refreshPromise = (async () => {
+    try {
+      const storedRefresh = getStoredRefreshToken();
+      if (!storedRefresh) return null;
+      const res = await axios.post(`${apiConfig.baseURL}/api/auth/refresh`, {
+        refreshToken: storedRefresh,
+      });
+      const newToken = res.data?.accessToken;
+      if (!newToken) return null;
+      updateStoredToken(newToken);
+      return newToken as string;
+    } catch {
+      return null;
+    }
+  })();
+  const result = await refreshPromise;
+  refreshPromise = null;
+  return result;
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 axiosInstance.interceptors.response.use(
@@ -108,38 +147,24 @@ axiosInstance.interceptors.response.use(
       return error.response.data ?? Promise.reject(error);
     }
 
-    if (error.response?.status === 401) {
-      const tokenExpired = error.response.headers?.["x-token-expired"];
-
-      // Token 过期且有 X-Token-Expired 头 → 用 refreshToken 换新 accessToken
-      if (tokenExpired && !originalRequest._retry && !isRefreshing) {
-        originalRequest._retry = true;
-        isRefreshing = true;
-
-        try {
-          const storedRefresh = getStoredRefreshToken();
-          if (storedRefresh) {
-            const res = await axios.post(
-              `${apiConfig.baseURL}/api/auth/refresh`,
-              { refreshToken: storedRefresh }
-            );
-
-            const newToken = res.data?.accessToken;
-            if (newToken) {
-              updateStoredToken(newToken);
-              originalRequest.headers.Authorization = `Bearer ${newToken}`;
-              isRefreshing = false;
-              return axiosInstance(originalRequest);
-            }
-          }
-        } catch {
-          // 刷新失败，走正常过期流程
-        }
-
-        isRefreshing = false;
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+      originalRequest._retry = true;
+      const oldToken =
+        typeof originalRequest.headers?.Authorization === "string"
+          ? originalRequest.headers.Authorization.replace("Bearer ", "")
+          : null;
+      const newToken = await refreshAccessToken(oldToken);
+      if (newToken) {
+        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        return axiosInstance(originalRequest);
       }
+      // 刷新失败 (refresh token 也过期/无效) → 清除登录状态
+      handleTokenExpired("Session expired, please login again");
+      throw new Error("Session expired");
+    }
 
-      // 刷新失败或无法刷新 → 清除登录状态
+    if (error.response?.status === 401) {
+      // 重试后仍 401 (权限不足等) → 过期流程
       handleTokenExpired("Session expired, please login again");
       throw new Error("Session expired");
     }

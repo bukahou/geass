@@ -1,6 +1,7 @@
 export type Theme = "light" | "dark" | "system";
 
-export const defaultTheme: Theme = "system";
+// 深色为默认 (影音消费产品基调, 对齐 iOS dark-only 风格); 用户可经 ThemeSwitcher 切换
+export const defaultTheme: Theme = "dark";
 
 export const themeNames: Record<Theme, { zh: string; ja: string }> = {
   light: {
