@@ -21,7 +21,7 @@ import {
 } from "@/api/album";
 import { buildCoverUrl, buildAudioUrl } from "@/utils/media-url";
 import type { Album, Track } from "@/types/media";
-import { HeroBanner } from "@/components/media/HeroBanner";
+import Image from "next/image";
 
 type SearchType = "album" | "artist" | "track";
 
@@ -116,7 +116,7 @@ function MusicPageContent() {
 
     setIsLoadingAlbums(true);
     try {
-      const albums = await randomAlbums({ limit: 15 }); // 新 BFF 返回裸 Album[]
+      const albums = await randomAlbums({ limit: 10 }); // 2 行 x5, 主体一屏内完整展示
       const list = albums ?? [];
       if (list.length > 0) {
         const mappedAlbums = list.map(mapApiAlbum);
@@ -277,14 +277,22 @@ function MusicPageContent() {
   const displayAlbums = keyword ? searchResults : albumList;
 
   return (
-    <div className="relative bg-neutral-950 text-gray-100">
-      <HeroBanner
-        images={["/banners/search-music.webp"]}
-        title={locale === "zh" ? "音乐" : "音楽"}
-        height="compact"
-      />
-      {/* Main content (标题已在 banner, 不再重复 header) */}
-      <div className="px-4 sm:px-6 pt-6 pb-[100px] max-w-7xl mx-auto w-full">
+    <div className="relative bg-neutral-950 text-gray-100 min-h-[calc(100vh-4rem)]">
+      {/* 全页氛围背景: search-music 大图 固定 + 模糊 + 压暗 (不占高度, 背景不再纯黑) */}
+      <div className="fixed inset-0 pointer-events-none" aria-hidden>
+        <Image
+          src="/banners/search-music.webp"
+          alt=""
+          fill
+          priority
+          className="object-cover opacity-25 blur-[2px] scale-105"
+          sizes="100vw"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/70 via-neutral-950/55 to-neutral-950" />
+      </div>
+
+      {/* Main content (浮于氛围背景上; 无 banner 占高, 主体一屏可见) */}
+      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full">
         {/* Two-column layout */}
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-10">
           {/* Left: Albums */}
