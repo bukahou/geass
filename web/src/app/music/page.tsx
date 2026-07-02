@@ -21,6 +21,7 @@ import {
 } from "@/api/album";
 import { buildCoverUrl, buildAudioUrl } from "@/utils/media-url";
 import type { Album, Track } from "@/types/media";
+import { HeroBanner } from "@/components/media/HeroBanner";
 
 type SearchType = "album" | "artist" | "track";
 
@@ -277,6 +278,11 @@ function MusicPageContent() {
 
   return (
     <div className="relative bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
+      <HeroBanner
+        images={["/banners/search-music.webp"]}
+        title={locale === "zh" ? "音乐" : "音楽"}
+        height="compact"
+      />
       {/* Main content */}
       <div className="px-4 sm:px-6 pt-6 pb-[100px] max-w-7xl mx-auto w-full">
         {/* Header */}

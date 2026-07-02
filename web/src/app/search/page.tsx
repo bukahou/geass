@@ -19,6 +19,7 @@ import { buildCoverUrl } from "@/utils/media-url";
 import { mediaResources } from "@/config/mediaResources";
 import { useMediaDetailPlayback } from "@/hooks/useMediaDetailPlayback";
 import { MediaDetailModal } from "@/components/media";
+import { HeroBanner } from "@/components/media/HeroBanner";
 
 // 媒体类型选项
 const mediaTypeOptions = [
@@ -260,6 +261,8 @@ function SearchContent() {
   const totalResults = searchResults?.counts.total || 0;
 
   return (
+    <>
+      <HeroBanner images={["/banners/search-banner.webp"]} title={locale === "zh" ? "检索" : "検索"} height="compact" />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* 搜索头部 */}
       <div className="mb-8">
@@ -389,6 +392,7 @@ function SearchContent() {
         onPlay={detail.handlePlay}
       />
     </div>
+    </>
   );
 }
 

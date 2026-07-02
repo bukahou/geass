@@ -13,11 +13,13 @@ interface HeroBannerProps {
   images: string[];
   /** 叠加在 banner 左下的标题 */
   title?: string;
+  /** compact = 功能页矮版 (音乐/检索/收藏/历史); default = 资源页高版 */
+  height?: "default" | "compact";
 }
 
 const ROTATE_INTERVAL_MS = 5000;
 
-export function HeroBanner({ images, title }: HeroBannerProps) {
+export function HeroBanner({ images, title, height = "default" }: HeroBannerProps) {
   const [index, setIndex] = useState(0);
 
   // 随机起始 (跟 iOS 一致, 每次进页面不同首图)
@@ -40,7 +42,13 @@ export function HeroBanner({ images, title }: HeroBannerProps) {
 
   return (
     <FullBleed>
-    <div className="relative w-full h-[45vh] min-h-[320px] sm:h-[52vh] lg:h-[62vh] lg:min-h-[520px] overflow-hidden">
+    <div
+      className={`relative w-full overflow-hidden ${
+        height === "compact"
+          ? "h-[30vh] min-h-[220px] lg:h-[36vh] lg:min-h-[280px]"
+          : "h-[45vh] min-h-[320px] sm:h-[52vh] lg:h-[62vh] lg:min-h-[520px]"
+      }`}
+    >
       {/* 双层淡入淡出: 全部图片渲染, 只显示当前 */}
       {images.map((src, i) => (
         <Image

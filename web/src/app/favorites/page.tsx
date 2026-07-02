@@ -14,6 +14,7 @@ import type { MediaItemBase } from "@/utils/mediaAdapter";
 import { loadPlayableMedia } from "@/utils/playableMedia";
 import { usePlayerStore } from "@/store/playerStore";
 import type { BaseMediaInfo } from "@/types/media";
+import { HeroBanner } from "@/components/media/HeroBanner";
 
 // 媒体类型选项
 const mediaTypeOptions: { key: MediaType; icon: typeof Film }[] = [
@@ -212,6 +213,8 @@ export default function FavoritesPage() {
   }
 
   return (
+    <>
+      <HeroBanner images={["/banners/search-background.webp"]} title={locale === "zh" ? "我的收藏" : "お気に入り"} height="compact" />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* 页面标题 */}
       <div className="flex items-center gap-3 mb-6">
@@ -314,5 +317,6 @@ export default function FavoritesPage() {
         onPlay={handlePlay}
       />
     </div>
+    </>
   );
 }
