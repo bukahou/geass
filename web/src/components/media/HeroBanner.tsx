@@ -7,6 +7,7 @@
  */
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { FullBleed } from "@/components/layout/FullBleed";
 
 interface HeroBannerProps {
   images: string[];
@@ -38,7 +39,8 @@ export function HeroBanner({ images, title }: HeroBannerProps) {
   if (images.length === 0) return null;
 
   return (
-    <div className="relative w-full h-56 sm:h-72 lg:h-96 overflow-hidden lg:-ml-44 lg:w-[calc(100%+11rem)]">
+    <FullBleed>
+    <div className="relative w-full h-56 sm:h-72 lg:h-96 overflow-hidden">
       {/* 双层淡入淡出: 全部图片渲染, 只显示当前 */}
       {images.map((src, i) => (
         <Image
@@ -78,5 +80,6 @@ export function HeroBanner({ images, title }: HeroBannerProps) {
         </div>
       )}
     </div>
+    </FullBleed>
   );
 }

@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Play } from "lucide-react";
+import { FullBleed } from "@/components/layout/FullBleed";
 
 export interface HeroSlide {
   image: string;
@@ -40,7 +41,8 @@ export function HeroShowcase({ slides }: { slides: HeroSlide[] }) {
   const current = slides[index];
 
   return (
-    <div className="relative w-full h-[68vh] min-h-[440px] overflow-hidden lg:-ml-44 lg:w-[calc(100%+11rem)]">
+    <FullBleed>
+    <div className="relative w-full h-[68vh] min-h-[440px] overflow-hidden">
       {/* 背景大图 (全部渲染, 淡入淡出) */}
       {slides.map((s, i) => (
         <Image
@@ -91,5 +93,6 @@ export function HeroShowcase({ slides }: { slides: HeroSlide[] }) {
         ))}
       </div>
     </div>
+    </FullBleed>
   );
 }
