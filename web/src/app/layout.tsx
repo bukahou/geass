@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { ThemeProvider } from "@/theme/context";
 import { LocaleClientProvider } from "@/i18n/LocaleClientProvider";
 import { Layout } from "@/components/layout";
 import { defaultLocale } from "@/i18n/config";
@@ -19,14 +18,13 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // 主题定死深色 (影音基调, 已放弃 light/system 切换)
   return (
-    <html lang={defaultLocale} suppressHydrationWarning>
+    <html lang={defaultLocale} className="dark">
       <body>
-        <ThemeProvider>
-          <LocaleClientProvider>
-            <Layout>{children}</Layout>
-          </LocaleClientProvider>
-        </ThemeProvider>
+        <LocaleClientProvider>
+          <Layout>{children}</Layout>
+        </LocaleClientProvider>
       </body>
     </html>
   );

@@ -1,3 +1,3 @@
-export { Navbar } from "./Navbar";
 export { LanguageSwitcher } from "./LanguageSwitcher";
-export { ThemeSwitcher } from "./ThemeSwitcher";
+export { TopBar } from "./TopBar";
+export { SideNav, NavItemList } from "./SideNav";

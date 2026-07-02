@@ -11,7 +11,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Play, Search, Menu, X, LogOut, User, Users, Heart, Clock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { ThemeSwitcher } from "./ThemeSwitcher";
 import { NavItemList } from "./SideNav";
 import { LoginModal, RegisterModal } from "@/components/auth";
 import { useAuthStore } from "@/store/authStore";
@@ -102,7 +101,6 @@ export function TopBar() {
           <IconLink href="/favorites" label={zh ? "收藏" : "お気に入り"} icon={<Heart className="w-5 h-5" />} />
           <IconLink href="/history" label={zh ? "历史" : "履歴"} icon={<Clock className="w-5 h-5" />} />
           <LanguageSwitcher />
-          <ThemeSwitcher />
           {isAuthenticated && user ? (
             <div className="relative" ref={userMenuRef}>
               <button

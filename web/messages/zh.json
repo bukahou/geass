@@ -105,11 +105,6 @@
     "noTags": "暂无标签",
     "search": "搜索"
   },
-  "theme": {
-    "light": "浅色",
-    "dark": "深色",
-    "system": "跟随系统"
-  },
   "home": {
     "tagline": "您的个人媒体库，随时随地享受高品质内容",
     "explore": "探索内容",
