@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Play, Search, Menu, X, LogOut, User, Users } from "lucide-react";
+import { Play, Search, Menu, X, LogOut, User, Users, Heart, Clock } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
@@ -97,8 +97,10 @@ export function TopBar() {
           </div>
         </div>
 
-        {/* 右侧: 语言/主题/用户 */}
+        {/* 右侧: 收藏/历史/语言/主题/用户 (收藏历史按腾讯式放顶栏图标区) */}
         <div className="flex items-center gap-2 shrink-0">
+          <IconLink href="/favorites" label={zh ? "收藏" : "お気に入り"} icon={<Heart className="w-5 h-5" />} />
+          <IconLink href="/history" label={zh ? "历史" : "履歴"} icon={<Clock className="w-5 h-5" />} />
           <LanguageSwitcher />
           <ThemeSwitcher />
           {isAuthenticated && user ? (
@@ -112,6 +114,8 @@ export function TopBar() {
               {userMenuOpen && (
                 <div className="absolute right-0 mt-2 w-44 py-1 rounded-xl bg-neutral-900 border border-white/10 shadow-xl">
                   <MenuLink href="/profile" icon={<User className="w-4 h-4" />} label={zh ? "个人中心" : "プロフィール"} onClick={() => setUserMenuOpen(false)} />
+                  <MenuLink href="/favorites" icon={<Heart className="w-4 h-4" />} label={zh ? "我的收藏" : "お気に入り"} onClick={() => setUserMenuOpen(false)} />
+                  <MenuLink href="/history" icon={<Clock className="w-4 h-4" />} label={zh ? "观看历史" : "視聴履歴"} onClick={() => setUserMenuOpen(false)} />
                   {(user.role ?? 0) >= 3 && (
                     <MenuLink href="/profile/users" icon={<Users className="w-4 h-4" />} label={zh ? "人员管理" : "ユーザー管理"} onClick={() => setUserMenuOpen(false)} />
                   )}
@@ -180,6 +184,19 @@ function MenuLink({
     >
       {icon}
       {label}
+    </Link>
+  );
+}
+
+/** 顶栏图标链接 (收藏/历史; 移动端隐藏, 入口在用户下拉) */
+function IconLink({ href, label, icon }: { href: string; label: string; icon: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      title={label}
+      className="hidden sm:flex w-9 h-9 items-center justify-center rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+    >
+      {icon}
     </Link>
   );
 }

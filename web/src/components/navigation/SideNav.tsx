@@ -8,8 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Home, Film, Tv, Music, Video, PlayCircle, Box, Clapperboard,
-  Search, Heart, Clock,
+  Home, Film, Tv, Music, Video, PlayCircle, Box, Clapperboard, Search,
 } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useHasRole } from "@/store/authStore";
@@ -33,8 +32,6 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/3d", icon: Box, labelZh: "3D", labelJa: "3D", adult: true },
   { href: "/clip", icon: Clapperboard, labelZh: "短剧", labelJa: "ショート", adult: true },
   { href: "/search", icon: Search, labelZh: "检索", labelJa: "検索" },
-  { href: "/favorites", icon: Heart, labelZh: "收藏", labelJa: "お気に入り" },
-  { href: "/history", icon: Clock, labelZh: "历史", labelJa: "履歴" },
 ];
 
 /** 导航项列表 (SideNav 桌面 + TopBar 移动抽屉共用) */
