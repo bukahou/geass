@@ -55,12 +55,12 @@ export function MusicTrackCard({
         </button>
         <button
           onClick={() => onPlay?.(track)}
-          className="p-2 rounded-full bg-green-500/10 hover:bg-green-500 dark:bg-white/10 dark:hover:bg-green-600 transition"
+          className="p-2 rounded-full bg-violet-500/10 hover:bg-violet-500 dark:bg-white/10 dark:hover:bg-violet-600 transition"
         >
           {isPlaying ? (
-            <Pause className="w-4 h-4 text-green-600 dark:text-white" />
+            <Pause className="w-4 h-4 text-violet-600 dark:text-white" />
           ) : (
-            <Play className="w-4 h-4 text-green-600 dark:text-white" />
+            <Play className="w-4 h-4 text-violet-600 dark:text-white" />
           )}
         </button>
       </div>

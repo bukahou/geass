@@ -47,3 +47,7 @@ export async function getUraAnimeReleaseYears(): Promise<string[]> {
 export async function getUraAnimeSeries(): Promise<string[]> {
   return (await queryUraAnimeUsedSeries()) ?? [];
 }
+
+// 可组合查询直通 (config 层组合筛选用)
+export { queryUraAnime } from "@/api/generated/uraanime/uraanime";
+export type { UraAnimeQueryInput } from "@/api/generated/model";

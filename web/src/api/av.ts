@@ -43,3 +43,7 @@ export function incrementAvView(id: number) {
 export async function getAvActresses(): Promise<string[]> {
   return (await queryAvUsedActresses()) ?? [];
 }
+
+// 可组合查询直通 (config 层组合筛选用)
+export { queryAv } from "@/api/generated/av/av";
+export type { AvQueryInput } from "@/api/generated/model";

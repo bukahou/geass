@@ -184,7 +184,7 @@ export function MusicAlbumDetailModal({
               {normalizedTracks.length > 0 && (
                 <button
                   onClick={() => onPlayAlbum?.(normalizedTracks, 0)}
-                  className="mt-2 px-4 py-2 rounded-lg bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white text-sm transition flex items-center gap-2"
+                  className="mt-2 px-4 py-2 rounded-lg bg-gradient-to-r from-violet-500 to-emerald-500 hover:from-violet-600 hover:to-emerald-600 text-white text-sm transition flex items-center gap-2"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>{t("playAll")}</span>
@@ -219,10 +219,10 @@ export function MusicAlbumDetailModal({
                         e.stopPropagation();
                         onPlayAlbum?.(normalizedTracks, index);
                       }}
-                      className="p-2 rounded-full hover:bg-green-500/20 dark:hover:bg-green-600/20 transition opacity-0 group-hover:opacity-100"
+                      className="p-2 rounded-full hover:bg-violet-500/20 dark:hover:bg-violet-600/20 transition opacity-0 group-hover:opacity-100"
                       title={t("playFromHere")}
                     >
-                      <Play className="w-4 h-4 text-green-600 dark:text-green-400" />
+                      <Play className="w-4 h-4 text-violet-600 dark:text-violet-400" />
                     </button>
                   </div>
                 ))}

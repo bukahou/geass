@@ -1,30 +1,35 @@
 /**
  * ========================================
- * Search API (geass_v2)
+ * Search API — 跨资源统一搜索
  * ========================================
- * Unified search across multiple media types
+ * 公开: anime + drama; 成人 (role>=2): av + uraAnime + threed + clip。
+ * 各资源并发 Promise.allSettled, 单资源失败不影响其他。
  */
-import { searchAnime } from "./anime";
-import { searchAv } from "./av";
-import { searchUraAnime } from "./ura-anime";
-import type { SearchRequest } from "@/types/common";
-// anime 已迁到新 BFF, 用生成类型; av/ura 未迁, 仍用旧类型 (节奏1 逐资源隔离)
-import type { Anime } from "@/api/anime";
-import type { Av } from "@/api/av"; // 已迁新 BFF
-import type { UraAnime } from "@/api/ura-anime"; // 已迁新 BFF
+import { searchAnime, type Anime } from "./anime";
+import { searchDrama, type Drama } from "./drama";
+import { searchAv, type Av } from "./av";
+import { searchUraAnime, type UraAnime } from "./ura-anime";
+import { searchThreed, type Threed } from "./threed";
+import { searchClip, type Clip } from "./clip";
 
 // ========== Types ==========
 
 export interface SearchResults {
   anime: Anime[];
+  drama: Drama[];
   av: Av[];
   uraAnime: UraAnime[];
+  threed: Threed[];
+  clip: Clip[];
 }
 
 export interface SearchResultCounts {
   anime: number;
+  drama: number;
   av: number;
   uraAnime: number;
+  threed: number;
+  clip: number;
   total: number;
 }
 
@@ -34,115 +39,82 @@ export interface UnifiedSearchResponse {
   keyword: string;
 }
 
+// ========== 内部工具 ==========
+
+interface PageLike<T> {
+  list?: T[];
+  total?: number;
+}
+
+function unwrap<T>(res: PromiseSettledResult<PageLike<T>>): { list: T[]; total: number } {
+  if (res.status === "fulfilled" && res.value?.list) {
+    return { list: res.value.list, total: res.value.total ?? 0 };
+  }
+  return { list: [], total: 0 };
+}
+
 // ========== API Functions ==========
 
-/**
- * Search public content (anime only)
- * No authentication required
- */
-export async function searchPublic(
-  keyword: string,
-  page = 1,
-  pageSize = 10
-): Promise<{ anime: Anime[]; counts: { anime: number } }> {
-  const [animeRes] = await Promise.allSettled([
+/** 公开资源搜索 (anime + drama), 无需登录 */
+export async function searchPublic(keyword: string, page = 1, pageSize = 10) {
+  const [animeRes, dramaRes] = await Promise.allSettled([
     searchAnime({ keyword, page, pageSize }),
+    searchDrama({ keyword, page, pageSize }),
   ]);
+  return { anime: unwrap(animeRes), drama: unwrap(dramaRes) };
+}
 
-  // PageResponse returns list directly, not wrapped in BaseResponse
-  const anime =
-    animeRes.status === "fulfilled" && animeRes.value?.list
-      ? animeRes.value.list
-      : [];
-
+/** 成人资源搜索 (av + uraAnime + threed + clip), 需 role>=2 */
+export async function searchAdult(keyword: string, page = 1, pageSize = 10) {
+  const [avRes, uraRes, threedRes, clipRes] = await Promise.allSettled([
+    searchAv({ keyword, page, pageSize }),
+    searchUraAnime({ keyword, page, pageSize }),
+    searchThreed({ keyword, page, pageSize }),
+    searchClip({ keyword, page, pageSize }),
+  ]);
   return {
-    anime,
-    counts: {
-      anime: animeRes.status === "fulfilled" ? animeRes.value?.total || 0 : 0,
-    },
+    av: unwrap(avRes),
+    uraAnime: unwrap(uraRes),
+    threed: unwrap(threedRes),
+    clip: unwrap(clipRes),
   };
 }
 
-/**
- * Search adult content (av + ura-anime)
- * Requires authentication (role >= 2)
- */
-export async function searchAdult(
-  keyword: string,
-  page = 1,
-  pageSize = 10
-): Promise<{ av: Av[]; uraAnime: UraAnime[]; counts: { av: number; uraAnime: number } }> {
-  const searchParams: SearchRequest = {
-    page,
-    pageSize,
-    query: { keyword },
-  };
-
-  const [avRes, uraAnimeRes] = await Promise.allSettled([
-    searchAv({ keyword, page, pageSize }), // 新 BFF 签名
-    searchUraAnime({ keyword, page, pageSize }), // 新 BFF 签名
-  ]);
-
-  // PageResponse returns list directly, not wrapped in BaseResponse
-  const av =
-    avRes.status === "fulfilled" && avRes.value?.list
-      ? avRes.value.list
-      : [];
-
-  const uraAnime =
-    uraAnimeRes.status === "fulfilled" && uraAnimeRes.value?.list
-      ? uraAnimeRes.value.list
-      : [];
-
-  return {
-    av,
-    uraAnime,
-    counts: {
-      av: avRes.status === "fulfilled" ? avRes.value?.total || 0 : 0,
-      uraAnime: uraAnimeRes.status === "fulfilled" ? uraAnimeRes.value?.total || 0 : 0,
-    },
-  };
-}
-
-/**
- * Unified search across all media types
- * Automatically includes adult content if user has access (role >= 2)
- */
+/** 全站统一搜索: 公开必搜, 成人按权限附加 */
 export async function searchAll(
   keyword: string,
   hasAdultAccess: boolean,
   page = 1,
   pageSize = 10
 ): Promise<UnifiedSearchResponse> {
-  // Always search public content (anime only)
-  const publicResults = await searchPublic(keyword, page, pageSize);
-
-  // Search adult content if user has access (role >= 2)
-  let adultResults = { av: [] as Av[], uraAnime: [] as UraAnime[], counts: { av: 0, uraAnime: 0 } };
-  if (hasAdultAccess) {
-    try {
-      adultResults = await searchAdult(keyword, page, pageSize);
-    } catch (error) {
-      // User might not have permission, ignore error
-      console.warn("Adult search failed:", error);
-    }
-  }
+  const empty = { list: [], total: 0 };
+  const [pub, adult] = await Promise.all([
+    searchPublic(keyword, page, pageSize),
+    hasAdultAccess
+      ? searchAdult(keyword, page, pageSize)
+      : Promise.resolve({ av: empty, uraAnime: empty, threed: empty, clip: empty }),
+  ]);
 
   const counts: SearchResultCounts = {
-    anime: publicResults.counts.anime,
-    av: adultResults.counts.av,
-    uraAnime: adultResults.counts.uraAnime,
+    anime: pub.anime.total,
+    drama: pub.drama.total,
+    av: adult.av.total,
+    uraAnime: adult.uraAnime.total,
+    threed: adult.threed.total,
+    clip: adult.clip.total,
     total:
-      publicResults.counts.anime +
-      adultResults.counts.av +
-      adultResults.counts.uraAnime,
+      pub.anime.total + pub.drama.total + adult.av.total +
+      adult.uraAnime.total + adult.threed.total + adult.clip.total,
   };
 
   return {
     results: {
-      anime: publicResults.anime,
-      av: adultResults.av,
-      uraAnime: adultResults.uraAnime,
+      anime: pub.anime.list as Anime[],
+      drama: pub.drama.list as Drama[],
+      av: adult.av.list as Av[],
+      uraAnime: adult.uraAnime.list as UraAnime[],
+      threed: adult.threed.list as Threed[],
+      clip: adult.clip.list as Clip[],
     },
     counts,
     keyword,

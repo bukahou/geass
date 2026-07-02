@@ -8,9 +8,11 @@ import type { BaseMediaInfo } from "@/types/media";
 interface MediaCardProps {
   item: BaseMediaInfo;
   onClick?: () => void;
+  /** 卡片布局: poster 竖版 3:4 (默认) / landscape 横版 16:9 (3D/短剧) */
+  layout?: "poster" | "landscape" | "square";
 }
 
-export function MediaCard({ item, onClick }: MediaCardProps) {
+export function MediaCard({ item, onClick, layout = "poster" }: MediaCardProps) {
   const locale = useLocale();
 
   const formatNumber = (num: number) => {
@@ -26,7 +28,7 @@ export function MediaCard({ item, onClick }: MediaCardProps) {
       onClick={onClick}
     >
       {/* Image container */}
-      <div className="relative aspect-[3/4] overflow-hidden">
+      <div className={`relative overflow-hidden ${layout === "landscape" ? "aspect-video" : layout === "square" ? "aspect-square" : "aspect-[3/4]"}`}>
         <Image
           src={item.imageURL || "/placeholder.png"}
           alt={locale === "zh" ? item.cnName : item.jpName}

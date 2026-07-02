@@ -48,7 +48,7 @@ export function MusicAlbumCard({ album, onClick }: MusicAlbumCardProps) {
 
       {/* Category tag */}
       {album.category && (
-        <span className="absolute top-2 left-2 bg-green-600/80 text-white text-[11px] font-semibold px-2 py-[2px] rounded">
+        <span className="absolute top-2 left-2 bg-violet-600/80 text-white text-[11px] font-semibold px-2 py-[2px] rounded">
           {album.category}
         </span>
       )}

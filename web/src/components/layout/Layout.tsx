@@ -1,8 +1,15 @@
 "use client";
 
+/**
+ * 全局布局 (腾讯视频式): 透明顶栏 + 左侧透明导航浮层 + 全宽内容。
+ * - TopBar: fixed 透明 (滚动切实底); SideNav: lg+ fixed 左侧 (w-44 渐变浮层)
+ * - 所有页面统一 pt-16 (让出顶栏) + lg:pl-44 (让出侧栏), 无路由白名单
+ * - 沉浸式 Hero 是组件级全局能力: 用 <FullBleed> 包裹即顶穿顶栏+破出侧栏 (见 FullBleed.tsx)
+ */
 import { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { Navbar } from "@/components/navigation";
+import { TopBar } from "@/components/navigation/TopBar";
+import { SideNav } from "@/components/navigation/SideNav";
 import { MusicPlayerProvider } from "@/context/MusicPlayerContext";
 import { MusicFloatingPlayer } from "@/components/music";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -14,25 +21,22 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const pathname = usePathname();
 
-  // Hide footer on music page (has fixed player bar at bottom)
-  const hideFooter = pathname === "/music";
   const isPlayerPage = pathname.startsWith("/player");
   const isMusicPage = pathname === "/music";
-
-  // Show floating player on pages other than /music and /player
   const showFloatingPlayer = !isMusicPage && !isPlayerPage;
 
   return (
     <MusicPlayerProvider>
-      <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
-        {!isPlayerPage && <Navbar />}
-        <main className={`flex-1 ${isPlayerPage ? '' : 'pt-16'}`}>
+      <div className="min-h-screen flex flex-col bg-neutral-950">
+        {!isPlayerPage && <TopBar />}
+        {!isPlayerPage && <SideNav />}
+        <main className={`flex-1 ${isPlayerPage ? "" : "pt-16 lg:pl-44"}`}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>
         {showFloatingPlayer && <MusicFloatingPlayer />}
-        {!hideFooter && !isPlayerPage && (
-          <footer className="py-6 text-center text-sm text-gray-500 dark:text-gray-400 border-t border-gray-200 dark:border-gray-800">
-            <p>&copy; {new Date().getFullYear()} Geass Media Platform v1.4.6</p>
+        {!isMusicPage && !isPlayerPage && (
+          <footer className="py-6 text-center text-sm text-neutral-600 border-t border-white/5 lg:pl-44">
+            <p>&copy; {new Date().getFullYear()} Geass Media Platform v1.5.0</p>
           </footer>
         )}
       </div>

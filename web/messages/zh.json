@@ -105,11 +105,6 @@
     "noTags": "暂无标签",
     "search": "搜索"
   },
-  "theme": {
-    "light": "浅色",
-    "dark": "深色",
-    "system": "跟随系统"
-  },
   "home": {
     "tagline": "您的个人媒体库，随时随地享受高品质内容",
     "explore": "探索内容",
@@ -208,7 +203,9 @@
     "nextEpisode": "下一集",
     "prevEpisode": "上一集",
     "loading": "加载中...",
-    "error": "播放错误"
+    "error": "播放错误",
+    "playFailed": "播放失败",
+    "retry": "重试"
   },
   "favorites": {
     "title": "我的收藏",

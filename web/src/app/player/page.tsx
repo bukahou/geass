@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, List, Heart } from "lucide-react";
+import { ArrowLeft, List, Heart, AlertTriangle } from "lucide-react";
 import { VideoPlayer, type VideoPlayerRef } from "@/components/player";
 import { EpisodeSelector } from "@/components/media";
 import { useAuthStore } from "@/store/authStore";
@@ -37,6 +37,8 @@ function PlayerContent() {
 
   // 播放器 ref
   const playerRef = useRef<VideoPlayerRef>(null);
+  // 播放失败态 (hls/网络错误浮出明确 UI, 换源/换集自动清除)
+  const [playError, setPlayError] = useState<string | null>(null);
   const progressSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hasRecordedStartRef = useRef(false);
 
@@ -106,6 +108,11 @@ function PlayerContent() {
       saveCurrentProgress();
     };
   }, [isAuthenticated, mediaId, saveCurrentProgress]);
+
+  // 换源自动清除失败态
+  useEffect(() => {
+    setPlayError(null);
+  }, [currentVideoUrl]);
 
   // 视频加载完成后跳转到上次播放位置
   const handleVideoLoaded = useCallback(() => {
@@ -244,8 +251,27 @@ function PlayerContent() {
             autoPlay
             onEnded={handleVideoEnded}
             onLoadedData={handleVideoLoaded}
+            onError={(e) => setPlayError(e.message || "unknown")}
             className="w-full h-full"
           />
+
+          {/* 播放失败浮层 (≈ iOS FullScreenPlayerView 失败态) */}
+          {playError && (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/80">
+              <AlertTriangle className="w-10 h-10 text-yellow-400" />
+              <p className="text-white font-medium">{t("playFailed")}</p>
+              <p className="text-white/60 text-xs max-w-sm text-center px-6">{playError}</p>
+              <button
+                onClick={() => {
+                  setPlayError(null);
+                  playerRef.current?.play?.();
+                }}
+                className="mt-2 px-5 py-2 rounded-full bg-violet-600 hover:bg-violet-500 text-white text-sm transition-colors"
+              >
+                {t("retry")}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* 剧集侧边栏 */}

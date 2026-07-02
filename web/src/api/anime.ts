@@ -67,3 +67,8 @@ export function incrementAnimeView(id: number) {
 
 // 集相关暂保留 (详情已含 episodes; 这两个旧接口仍可用)。
 export { listAnimeEpisodes, getAnimeEpisode };
+
+// 可组合查询直通 (config 层组合筛选用: keyword+tagIds+year+order 任意 AND)
+export { queryAnime } from "@/api/generated/anime/anime";
+export type { AnimeQueryInput } from "@/api/generated/model";
+export { queryAnimeUsedYears } from "@/api/generated/anime/anime";

@@ -1,0 +1,230 @@
+/**
+ * ========================================
+ * 6 个视频资源的差异点配置 (≈ iOS VideoResources.swift)
+ * ========================================
+ * 共性逻辑 (banner/筛选/网格/分页/详情弹窗/播放) 在 MediaListPage,
+ * 这里只写各资源的取数与映射。页面文件缩为 3 行包装。
+ *
+ * 可组合资源 (anime/drama/av/ura): 一个 query* 调用, keyword+tag+extra 全维度 AND。
+ * 独立端点资源 (threed/clip): fetchPage 内部裁决互斥 (keyword > tag > actor > 排行)。
+ */
+import { queryAnime, getAnimeById, incrementAnimeView, queryAnimeUsedYears, type AnimeQueryInput } from "@/api/anime";
+import { queryDrama, getDramaById, incrementDramaView, listDramaUsedCountries, queryDramaUsedYears, type DramaQueryInput } from "@/api/drama";
+import { queryAv, getAvById, incrementAvView, getAvActresses, type AvQueryInput } from "@/api/av";
+import { queryUraAnime, getUraAnimeById, incrementUraAnimeView, getUraAnimeReleaseYears, type UraAnimeQueryInput } from "@/api/ura-anime";
+import { rankThreed, searchThreed, listThreedByTags, getThreedDetail, incrementThreedView } from "@/api/threed";
+import { rankClip, searchClip, listClipByTags, listClipByActor, getClipDetail, incrementClipView, getClipUsedActors } from "@/api/clip";
+import {
+  getAnimeUsedTags, getDramaUsedTags, getAvUsedTags,
+  getUraAnimeUsedTags, getThreedUsedTags, getClipUsedTags,
+} from "@/api/tag";
+import {
+  animeDetailToMediaItem, dramaDetailToMediaItem, avDetailToMediaItem,
+  uraAnimeDetailToMediaItem, threedDetailToMediaItem, clipDetailToMediaItem,
+} from "@/utils/mediaAdapter";
+import { buildCoverUrl } from "@/utils/media-url";
+import type { MediaType } from "@/types/media";
+import type { BaseMediaInfo } from "@/types/media";
+import type { MediaResourceConfig, MediaListQuery } from "./mediaResourceTypes";
+
+// ========== 共享 ==========
+
+const SORT_OPTIONS = [
+  { key: "release", labelZh: "最新", labelJa: "最新" },
+  { key: "view", labelZh: "最多观看", labelJa: "再生数" },
+  { key: "favorite", labelZh: "最多收藏", labelJa: "お気に入り" },
+];
+
+const banners = (prefix: string, count: number) =>
+  Array.from({ length: count }, (_, i) => `/banners/${prefix}-0${i + 1}.webp`);
+
+function card(
+  id: number, cn: string, jp: string | undefined,
+  cover: string | undefined, mediaType: MediaType,
+  view?: number | null, fav?: number | null
+): BaseMediaInfo {
+  return {
+    id, cnName: cn, jpName: jp || cn,
+    imageURL: buildCoverUrl(cover, mediaType),
+    viewCount: view ?? 0, favoriteCount: fav ?? 0,
+  };
+}
+
+const orDefined = (s: string | null | undefined) => (s ? s : undefined);
+
+// ========== anime ==========
+
+const animeResource: MediaResourceConfig = {
+  key: "anime", titleZh: "动漫", titleJa: "アニメ",
+  minRole: 0, cardLayout: "poster", bannerImages: banners("anime", 5),
+  sortOptions: SORT_OPTIONS,
+  extraFilters: [
+    { key: "year", labelZh: "年份", labelJa: "年", loadOptions: async () => (await queryAnimeUsedYears()) ?? [] },
+  ],
+  fetchPage: async (q: MediaListQuery, page, pageSize) => {
+    const p = await queryAnime({
+      keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
+      year: orDefined(q.extra.year), order: q.sort as AnimeQueryInput["order"], page, pageSize,
+    });
+    return (p.list ?? []).map((a) => card(a.id, a.titleCn, a.titleJp, a.coverUrl, "anime", a.viewCount, a.favoriteCount));
+  },
+  fetchUsedTags: getAnimeUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getAnimeById(id);
+    return {
+      item: animeDetailToMediaItem(d, tagNames(d.tagIds ?? [])),
+      episodeUrls: new Map((d.episodes ?? []).map((e) => [e.episodeNum, e.url])),
+    };
+  },
+  incrementView: incrementAnimeView,
+};
+
+// ========== drama ==========
+
+const dramaResource: MediaResourceConfig = {
+  key: "drama", titleZh: "影视剧", titleJa: "ドラマ",
+  minRole: 0, cardLayout: "poster", bannerImages: banners("drama", 4),
+  sortOptions: SORT_OPTIONS,
+  extraFilters: [
+    { key: "country", labelZh: "地区", labelJa: "地域", loadOptions: listDramaUsedCountries },
+    { key: "year", labelZh: "年份", labelJa: "年", loadOptions: async () => (await queryDramaUsedYears()) ?? [] },
+  ],
+  fetchPage: async (q, page, pageSize) => {
+    const p = await queryDrama({
+      keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
+      country: orDefined(q.extra.country), year: orDefined(q.extra.year),
+      order: q.sort as DramaQueryInput["order"], page, pageSize,
+    });
+    return (p.list ?? []).map((d) => card(d.id, d.titleCn, d.titleOriginal, d.coverUrl, "drama", d.viewCount, d.favoriteCount));
+  },
+  fetchUsedTags: getDramaUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getDramaById(id);
+    return {
+      item: dramaDetailToMediaItem(d, tagNames(d.tagIds ?? [])),
+      episodeUrls: new Map((d.episodes ?? []).map((e) => [e.episodeNum, e.url])),
+    };
+  },
+  incrementView: incrementDramaView,
+};
+
+// ========== av (成人, role>=2) ==========
+
+const avResource: MediaResourceConfig = {
+  key: "av", titleZh: "AV", titleJa: "AV",
+  minRole: 2, cardLayout: "poster", bannerImages: banners("av", 5),
+  sortOptions: SORT_OPTIONS,
+  extraFilters: [
+    { key: "actress", labelZh: "主演", labelJa: "出演", loadOptions: getAvActresses },
+  ],
+  fetchPage: async (q, page, pageSize) => {
+    const p = await queryAv({
+      keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
+      actress: orDefined(q.extra.actress), order: q.sort as AvQueryInput["order"], page, pageSize,
+    });
+    return (p.list ?? []).map((a) => card(a.id, a.title ?? a.code ?? String(a.id), a.code, a.coverUrl, "av", a.viewCount, a.favoriteCount));
+  },
+  fetchUsedTags: getAvUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getAvById(id);
+    return {
+      item: avDetailToMediaItem(d, tagNames(d.tagIds ?? [])),
+      episodeUrls: new Map([[1, d.url]]),
+    };
+  },
+  incrementView: incrementAvView,
+};
+
+// ========== ura_anime 里番 (成人, role>=2) ==========
+
+const uraAnimeResource: MediaResourceConfig = {
+  key: "ura_anime", titleZh: "里番", titleJa: "裏アニメ",
+  minRole: 2, cardLayout: "poster", bannerImages: banners("lifan", 5),
+  sortOptions: SORT_OPTIONS,
+  extraFilters: [
+    { key: "year", labelZh: "年份", labelJa: "年", loadOptions: getUraAnimeReleaseYears },
+  ],
+  fetchPage: async (q, page, pageSize) => {
+    const p = await queryUraAnime({
+      keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
+      year: orDefined(q.extra.year), order: q.sort as UraAnimeQueryInput["order"], page, pageSize,
+    });
+    return (p.list ?? []).map((u) => card(u.id, u.titleJp, u.series, u.coverUrl, "ura_anime", u.viewCount, u.favoriteCount));
+  },
+  fetchUsedTags: getUraAnimeUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getUraAnimeById(id);
+    return {
+      item: uraAnimeDetailToMediaItem(d, tagNames(d.tagIds ?? [])),
+      episodeUrls: new Map([[1, d.url]]),
+    };
+  },
+  incrementView: incrementUraAnimeView,
+};
+
+// ========== threed 3D (成人, role>=2; 独立端点, 维度互斥) ==========
+
+const threedResource: MediaResourceConfig = {
+  key: "threed", titleZh: "3D", titleJa: "3D",
+  minRole: 2, cardLayout: "landscape", bannerImages: banners("threed", 5),
+  sortOptions: SORT_OPTIONS,
+  extraFilters: [],
+  fetchPage: async (q, page, pageSize) => {
+    // 互斥裁决: keyword > tag > 排行 (threed 端点不可组合)
+    const p = q.keyword
+      ? await searchThreed({ keyword: q.keyword, page, pageSize })
+      : q.tagId
+        ? await listThreedByTags({ tagIds: [q.tagId], page, pageSize })
+        : await rankThreed({ order: q.sort as never, page, pageSize });
+    return (p.list ?? []).map((t) => card(t.id, t.title, t.title, t.coverUrl, "threed", t.viewCount, t.favoriteCount));
+  },
+  fetchUsedTags: getThreedUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getThreedDetail({ id });
+    const item = threedDetailToMediaItem(d, tagNames(d.tagIds ?? []));
+    item.imageURL = buildCoverUrl(d.threed.coverUrl, "threed");
+    return { item, episodeUrls: new Map((d.episodes ?? []).map((e) => [e.num, e.url])) };
+  },
+  incrementView: (id) => incrementThreedView({ id }),
+};
+
+// ========== clip 短剧 (成人, role>=2; 独立端点, 维度互斥) ==========
+
+const clipResource: MediaResourceConfig = {
+  key: "clip", titleZh: "短剧", titleJa: "ショート",
+  minRole: 2, cardLayout: "landscape", bannerImages: banners("clip", 5),
+  sortOptions: SORT_OPTIONS,
+  extraFilters: [
+    { key: "actor", labelZh: "演员", labelJa: "出演", loadOptions: getClipUsedActors },
+  ],
+  fetchPage: async (q, page, pageSize) => {
+    // 互斥裁决: keyword > tag > actor > 排行
+    const p = q.keyword
+      ? await searchClip({ keyword: q.keyword, page, pageSize })
+      : q.tagId
+        ? await listClipByTags({ tagIds: [q.tagId], page, pageSize })
+        : q.extra.actor
+          ? await listClipByActor({ actor: q.extra.actor, page, pageSize })
+          : await rankClip({ order: q.sort as never, page, pageSize });
+    return (p.list ?? []).map((c) => card(c.id, c.title, c.actors, c.coverUrl, "clip", c.viewCount, c.favoriteCount));
+  },
+  fetchUsedTags: getClipUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getClipDetail({ id });
+    const item = clipDetailToMediaItem(d, tagNames(d.tagIds ?? []));
+    item.imageURL = buildCoverUrl(d.clip.coverUrl, "clip");
+    return { item, episodeUrls: new Map((d.episodes ?? []).map((e) => [e.num, e.url])) };
+  },
+  incrementView: (id) => incrementClipView({ id }),
+};
+
+// ========== 导出 ==========
+
+export const mediaResources = {
+  anime: animeResource,
+  drama: dramaResource,
+  av: avResource,
+  uraAnime: uraAnimeResource,
+  threed: threedResource,
+  clip: clipResource,
+} as const;

@@ -105,11 +105,6 @@
     "noTags": "タグがありません",
     "search": "検索"
   },
-  "theme": {
-    "light": "ライト",
-    "dark": "ダーク",
-    "system": "システム"
-  },
   "home": {
     "tagline": "あなたのパーソナルメディアライブラリ",
     "explore": "コンテンツを探索",
@@ -208,7 +203,9 @@
     "nextEpisode": "次のエピソード",
     "prevEpisode": "前のエピソード",
     "loading": "読み込み中...",
-    "error": "再生エラー"
+    "error": "再生エラー",
+    "playFailed": "再生に失敗しました",
+    "retry": "再試行"
   },
   "favorites": {
     "title": "お気に入り",

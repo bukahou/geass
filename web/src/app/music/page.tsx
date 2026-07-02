@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Music, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
 import { LoadingSpinner } from "@/components/ui";
 import {
@@ -21,6 +21,7 @@ import {
 } from "@/api/album";
 import { buildCoverUrl, buildAudioUrl } from "@/utils/media-url";
 import type { Album, Track } from "@/types/media";
+import Image from "next/image";
 
 type SearchType = "album" | "artist" | "track";
 
@@ -115,7 +116,7 @@ function MusicPageContent() {
 
     setIsLoadingAlbums(true);
     try {
-      const albums = await randomAlbums({ limit: 15 }); // 新 BFF 返回裸 Album[]
+      const albums = await randomAlbums({ limit: 10 }); // 2 行 x5, 主体一屏内完整展示
       const list = albums ?? [];
       if (list.length > 0) {
         const mappedAlbums = list.map(mapApiAlbum);
@@ -276,24 +277,22 @@ function MusicPageContent() {
   const displayAlbums = keyword ? searchResults : albumList;
 
   return (
-    <div className="relative bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100">
-      {/* Main content */}
-      <div className="px-4 sm:px-6 pt-6 pb-[100px] max-w-7xl mx-auto w-full">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-400/90 to-emerald-400/90 flex items-center justify-center">
-            <Music className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-200">
-              {t("title")}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {t("subtitle")}
-            </p>
-          </div>
-        </div>
+    <div className="relative bg-neutral-950 text-gray-100 min-h-[calc(100vh-4rem)]">
+      {/* 全页氛围背景: search-music 大图 固定 + 模糊 + 压暗 (不占高度, 背景不再纯黑) */}
+      <div className="fixed inset-0 pointer-events-none" aria-hidden>
+        <Image
+          src="/banners/search-music.webp"
+          alt=""
+          fill
+          priority
+          className="object-cover opacity-25 blur-[2px] scale-105"
+          sizes="100vw"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/70 via-neutral-950/55 to-neutral-950" />
+      </div>
 
+      {/* Main content (浮于氛围背景上; 无 banner 占高, 主体一屏可见) */}
+      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full">
         {/* Two-column layout */}
         <div className="flex flex-col lg:flex-row gap-6 lg:gap-10">
           {/* Left: Albums */}
@@ -308,7 +307,7 @@ function MusicPageContent() {
                   <button
                     onClick={() => loadDailyRecommend(true)}
                     disabled={isLoadingAlbums}
-                    className="flex items-center gap-1.5 text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition disabled:opacity-50"
+                    className="flex items-center gap-1.5 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`w-4 h-4 ${
@@ -348,7 +347,7 @@ function MusicPageContent() {
                   </h2>
                   <button
                     onClick={backToRecommend}
-                    className="text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition"
+                    className="text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition"
                   >
                     {t("backToRecommend")}
                   </button>
@@ -390,7 +389,7 @@ function MusicPageContent() {
                 <button
                   onClick={loadRandomTracks}
                   disabled={isLoadingTracks}
-                  className="flex items-center gap-1.5 text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`w-4 h-4 ${

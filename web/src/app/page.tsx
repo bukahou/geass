@@ -1,204 +1,136 @@
 "use client";
 
-import Link from "next/link";
-import { Film, Video, Music, ArrowRight, PlayCircle, Tv } from "lucide-react";
-import { useTranslations, useLocale } from "next-intl";
+/**
+ * 首页 — 内容聚合页 (对齐 iOS 内容型首页, 替代旧"静态分类链接卡")。
+ * Hero 轮播 + 继续观看 + 各分类"最新"横滑架 (成人架仅 role>=2 可见)。
+ */
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
+import { HeroShowcase, type HeroSlide } from "@/components/home/HeroShowcase";
+import { HomeShelf } from "@/components/home/HomeShelf";
+import { ContinueWatchingShelf } from "@/components/home/ContinueWatchingShelf";
+import { MediaDetailModal } from "@/components/media";
+import { mediaResources } from "@/config/mediaResources";
+import { listAlbums, type Album } from "@/api/album";
+import { buildCoverUrl } from "@/utils/media-url";
+import { useMediaDetailPlayback } from "@/hooks/useMediaDetailPlayback";
 import { useHasRole } from "@/store/authStore";
+import type { MediaResourceConfig, MediaListQuery } from "@/config/mediaResourceTypes";
+import type { BaseMediaInfo } from "@/types/media";
 
-// 基础分类
-const baseCategories = [
-  {
-    href: "/anime",
-    icon: Film,
-    key: "anime" as const,
-    color: "from-violet-400/90 to-fuchsia-400/90",
-  },
-  {
-    href: "/drama",
-    icon: Tv,
-    key: "drama" as const,
-    color: "from-orange-400/90 to-red-400/90",
-  },
-  {
-    href: "/music",
-    icon: Music,
-    key: "music" as const,
-    color: "from-teal-400/90 to-emerald-400/90",
-  },
+const SHELF_SIZE = 12;
+const latestQuery: MediaListQuery = { sort: "release", keyword: "", tagId: null, extra: {} };
+
+/** 首页 Hero slides: 每分类一张 (去重; 音乐用 iOS 检索页 search-music 素材) */
+const heroSlidesZh: HeroSlide[] = [
+  { image: "/banners/anime-01.webp", title: "动漫", subtitle: "最新番剧, 持续更新", href: "/anime", ctaLabel: "开始探索" },
+  { image: "/banners/drama-02.webp", title: "影视剧", subtitle: "精选电视剧与电影", href: "/drama", ctaLabel: "开始探索" },
+  { image: "/banners/search-music.webp", title: "音乐", subtitle: "海量专辑随心畅听", href: "/music", ctaLabel: "去听歌" },
+];
+const heroSlidesJa: HeroSlide[] = [
+  { image: "/banners/anime-01.webp", title: "アニメ", subtitle: "最新アニメを続々更新", href: "/anime", ctaLabel: "探索する" },
+  { image: "/banners/drama-02.webp", title: "ドラマ", subtitle: "厳選ドラマと映画", href: "/drama", ctaLabel: "探索する" },
+  { image: "/banners/search-music.webp", title: "音楽", subtitle: "豊富なアルバムを楽しむ", href: "/music", ctaLabel: "聴きに行く" },
 ];
 
-// 成人内容分类 (需要 role >= 2)
-const adultCategories = [
-  {
-    href: "/av",
-    icon: Video,
-    key: "av" as const,
-    color: "from-sky-400/90 to-indigo-400/90",
-  },
-  {
-    href: "/ura-anime",
-    icon: PlayCircle,
-    key: "uraAnime" as const,
-    color: "from-rose-400/90 to-amber-400/90",
-  },
+interface ShelfDef {
+  config: MediaResourceConfig;
+  route: string;
+  adult: boolean;
+}
+
+const SHELVES: ShelfDef[] = [
+  { config: mediaResources.anime, route: "/anime", adult: false },
+  { config: mediaResources.drama, route: "/drama", adult: false },
+  { config: mediaResources.av, route: "/av", adult: true },
+  { config: mediaResources.threed, route: "/3d", adult: true },
+  { config: mediaResources.clip, route: "/clip", adult: true },
 ];
 
 export default function HomePage() {
+  const router = useRouter();
   const locale = useLocale();
-  const tNav = useTranslations("nav");
-  const tCommon = useTranslations("common");
-  const tHome = useTranslations("home");
+  const zh = locale === "zh";
   const hasAdultAccess = useHasRole(2);
 
-  // 根据权限构建分类列表
-  const categories = hasAdultAccess
-    ? [...baseCategories, ...adultCategories]
-    : baseCategories;
+  const [shelfItems, setShelfItems] = useState<Record<string, BaseMediaInfo[]>>({});
+  const [albums, setAlbums] = useState<BaseMediaInfo[]>([]);
+  const detail = useMediaDetailPlayback();
 
-  // Category descriptions
-  const categoryDescriptions: Record<string, Record<string, string>> = {
-    anime: {
-      zh: "观看最新的动漫作品",
-      ja: "最新のアニメを視聴",
-    },
-    drama: {
-      zh: "热门电视剧在线观看",
-      ja: "人気ドラマをオンライン視聴",
-    },
-    av: {
-      zh: "探索精彩视频内容",
-      ja: "素晴らしい動画を探索",
-    },
-    music: {
-      zh: "畅听海量音乐专辑",
-      ja: "豊富な音楽を楽しむ",
-    },
-    uraAnime: {
-      zh: "成人向动画内容",
-      ja: "成人向けアニメ",
-    },
-  };
+  const visibleShelves = SHELVES.filter((s) => !s.adult || hasAdultAccess);
+
+  // 各架并发取"最新"一页
+  useEffect(() => {
+    let cancelled = false;
+    for (const shelf of SHELVES) {
+      if (shelf.adult && !hasAdultAccess) continue;
+      shelf.config
+        .fetchPage(latestQuery, 1, SHELF_SIZE)
+        .then((items) => {
+          if (!cancelled) {
+            setShelfItems((prev) => ({ ...prev, [shelf.config.key]: items }));
+          }
+        })
+        .catch(console.error);
+    }
+    // 音乐架: 最新专辑 (album 不在 mediaResources, 单独取)
+    listAlbums({ order: "release" as never, page: 1, pageSize: SHELF_SIZE })
+      .then((p) => {
+        if (cancelled) return;
+        setAlbums(
+          (p.list ?? []).map((a: Album) => ({
+            id: a.id,
+            cnName: a.title,
+            jpName: a.artist ?? a.title,
+            imageURL: buildCoverUrl(a.coverUrl, "album"),
+            viewCount: a.playCount ?? 0,
+            favoriteCount: a.favoriteCount ?? 0,
+          }))
+        );
+      })
+      .catch(console.error);
+    return () => {
+      cancelled = true;
+    };
+  }, [hasAdultAccess]);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)]">
-      {/* Hero Section */}
-      <section className="relative py-20 px-4 overflow-hidden">
-        {/* Background decoration */}
-        <div className="absolute inset-0 -z-10">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-violet-400/15 rounded-full blur-3xl" />
-          <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-fuchsia-400/15 rounded-full blur-3xl" />
-        </div>
+    <div className="min-h-screen bg-neutral-950 text-white">
+      <HeroShowcase slides={zh ? heroSlidesZh : heroSlidesJa} />
 
-        <div className="max-w-4xl mx-auto text-center">
-          {/* Logo */}
-          <div className="inline-flex items-center justify-center mb-8">
-            <img
-              src="/logo-512.png"
-              alt="Geass"
-              className="w-24 h-24 drop-shadow-lg"
-            />
-          </div>
+      <div className="max-w-7xl mx-auto px-4 pb-16 pt-6 space-y-10">
+        <ContinueWatchingShelf />
 
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold mb-6">
-            <span className="gradient-text">Geass</span>
-            <span className="text-gray-800 dark:text-gray-200">
-              {" "}Media Platform
-            </span>
-          </h1>
+        {/* 音乐架 (点击进音乐页) */}
+        <HomeShelf
+          title={zh ? "最新 · 音乐" : "最新 · 音楽"}
+          moreHref="/music"
+          moreLabel={zh ? "更多" : "もっと見る"}
+          layout="square"
+          items={albums}
+          onItemClick={() => router.push("/music")}
+        />
 
-          <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 mb-10 max-w-2xl mx-auto">
-            {tHome("tagline")}
-          </p>
+        {visibleShelves.map((shelf) => (
+          <HomeShelf
+            key={shelf.config.key}
+            title={`${zh ? "最新" : "最新"} · ${zh ? shelf.config.titleZh : shelf.config.titleJa}`}
+            moreHref={shelf.route}
+            moreLabel={zh ? "更多" : "もっと見る"}
+            layout={shelf.config.cardLayout}
+            items={shelfItems[shelf.config.key] ?? []}
+            onItemClick={(item) => detail.openDetail(shelf.config, item.id)}
+          />
+        ))}
+      </div>
 
-          <Link
-            href="/anime"
-            className="inline-flex items-center gap-2 btn-primary text-lg px-8 py-3"
-          >
-            {tCommon("viewMore")}
-            <ArrowRight className="w-5 h-5" />
-          </Link>
-        </div>
-      </section>
-
-      {/* Categories Section */}
-      <section className="py-16 px-4">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-12 text-gray-800 dark:text-gray-200">
-            {tHome("explore")}
-          </h2>
-
-          <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${hasAdultAccess ? 'xl:grid-cols-5' : ''} gap-6`}>
-            {categories.map((category) => {
-              const Icon = category.icon;
-              return (
-                <Link
-                  key={category.href}
-                  href={category.href}
-                  className="group media-card p-6 flex flex-col items-center text-center"
-                >
-                  <div className={`w-16 h-16 rounded-xl bg-gradient-to-br ${category.color}
-                                  flex items-center justify-center mb-4
-                                  group-hover:scale-110 transition-transform duration-300`}>
-                    <Icon className="w-8 h-8 text-white" />
-                  </div>
-                  <h3 className="text-lg font-semibold mb-2 text-gray-800 dark:text-gray-200">
-                    {tNav(category.key)}
-                  </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">
-                    {categoryDescriptions[category.key][locale]}
-                  </p>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-16 px-4 bg-gray-50 dark:bg-gray-900/50">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="text-center p-6">
-              <div className="w-12 h-12 rounded-full bg-violet-100/80 dark:bg-violet-900/20
-                              flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">🌍</span>
-              </div>
-              <h3 className="text-lg font-semibold mb-2 text-gray-800 dark:text-gray-200">
-                {tHome("features.multilingual")}
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {tHome("features.multilingualDesc")}
-              </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-12 h-12 rounded-full bg-fuchsia-100/80 dark:bg-fuchsia-900/20
-                              flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">🎨</span>
-              </div>
-              <h3 className="text-lg font-semibold mb-2 text-gray-800 dark:text-gray-200">
-                {tHome("features.theming")}
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {tHome("features.themingDesc")}
-              </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-12 h-12 rounded-full bg-sky-100/80 dark:bg-sky-900/20
-                              flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">📱</span>
-              </div>
-              <h3 className="text-lg font-semibold mb-2 text-gray-800 dark:text-gray-200">
-                {tHome("features.responsive")}
-              </h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {tHome("features.responsiveDesc")}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <MediaDetailModal
+        item={detail.selectedItem}
+        isOpen={detail.isDetailOpen}
+        onClose={detail.closeDetail}
+        onPlay={detail.handlePlay}
+      />
     </div>
   );
 }

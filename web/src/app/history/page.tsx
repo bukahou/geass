@@ -25,6 +25,7 @@ import type { MediaType } from "@/api/favorites";
 import { buildCoverUrl } from "@/utils/media-url";
 import { loadPlayableMedia } from "@/utils/playableMedia";
 import { usePlayerStore } from "@/store/playerStore";
+import { HeroBanner } from "@/components/media/HeroBanner";
 
 // 媒体类型选项
 const mediaTypeOptions: { key: MediaType; icon: typeof Film }[] = [
@@ -343,6 +344,8 @@ export default function HistoryPage() {
   }
 
   return (
+    <>
+      <HeroBanner images={["/banners/search-background.webp"]} title={locale === "zh" ? "观看历史" : "視聴履歴"} height="compact" />
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* 页面标题 */}
       <div className="flex items-center justify-between mb-6">
@@ -533,5 +536,6 @@ export default function HistoryPage() {
         </div>
       )}
     </div>
+    </>
   );
 }
