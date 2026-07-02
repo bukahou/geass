@@ -40,12 +40,16 @@ export function ContinueWatchingShelf() {
     }
     getHistoryList({ page: 1, pageSize: 12 })
       .then((page) => {
-        // 只保留未看完且有可续进度的
-        setItems(
-          (page.list ?? []).filter(
-            (h) => !h.isCompleted && (h.watchDuration ?? 0) > 5 && RESOURCE_KEY[h.mediaType]
-          )
-        );
+        // 只保留未看完且有可续进度的; 同一媒体多条历史只留最新一条 (列表已按最近排序)
+        const seen = new Set<string>();
+        const filtered = (page.list ?? []).filter((h) => {
+          if (h.isCompleted || (h.watchDuration ?? 0) <= 5 || !RESOURCE_KEY[h.mediaType]) return false;
+          const mediaKey = `${h.mediaType}-${h.mediaId}-${h.episode ?? 0}`;
+          if (seen.has(mediaKey)) return false;
+          seen.add(mediaKey);
+          return true;
+        });
+        setItems(filtered);
       })
       .catch(console.error);
   }, [isAuthenticated]);
@@ -87,7 +91,7 @@ export function ContinueWatchingShelf() {
           const percent = Math.min(100, Math.max(0, h.progressPercent ?? 0));
           return (
             <button
-              key={`${h.mediaType}-${h.mediaId}-${h.episode ?? 0}`}
+              key={h.id}
               onClick={() => resume(h)}
               className="group shrink-0 w-56 text-left"
             >
