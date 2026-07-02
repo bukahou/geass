@@ -38,7 +38,7 @@ export function HeroBanner({ images, title }: HeroBannerProps) {
   if (images.length === 0) return null;
 
   return (
-    <div className="relative w-full h-52 sm:h-64 lg:h-80 overflow-hidden">
+    <div className="relative w-full h-56 sm:h-72 lg:h-96 overflow-hidden lg:-ml-44 lg:w-[calc(100%+11rem)]">
       {/* 双层淡入淡出: 全部图片渲染, 只显示当前 */}
       {images.map((src, i) => (
         <Image
@@ -57,7 +57,7 @@ export function HeroBanner({ images, title }: HeroBannerProps) {
 
       {/* 标题 */}
       {title && (
-        <h1 className="absolute bottom-8 left-6 text-3xl font-bold text-white drop-shadow-lg">
+        <h1 className="absolute bottom-8 left-6 lg:left-52 text-3xl font-bold text-white drop-shadow-lg">
           {title}
         </h1>
       )}

@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { useLocale } from "next-intl";
-import { HeroBanner } from "@/components/media/HeroBanner";
+import { HeroShowcase, type HeroSlide } from "@/components/home/HeroShowcase";
 import { HomeShelf } from "@/components/home/HomeShelf";
 import { ContinueWatchingShelf } from "@/components/home/ContinueWatchingShelf";
 import { MediaDetailModal } from "@/components/media";
@@ -19,13 +19,20 @@ import type { BaseMediaInfo } from "@/types/media";
 const SHELF_SIZE = 12;
 const latestQuery: MediaListQuery = { sort: "release", keyword: "", tagId: null, extra: {} };
 
-/** 首页 hero 混合公开分类的 banner */
-const heroImages = [
-  "/banners/anime-01.webp",
-  "/banners/drama-02.webp",
-  "/banners/anime-03.webp",
-  "/banners/drama-04.webp",
-  "/banners/anime-05.webp",
+/** 首页 Hero slides: 每张对应一个分类 (腾讯式缩略图切换, CTA 跳分类页) */
+const heroSlidesZh: HeroSlide[] = [
+  { image: "/banners/anime-01.webp", title: "动漫", subtitle: "最新番剧, 持续更新", href: "/anime", ctaLabel: "开始探索" },
+  { image: "/banners/drama-02.webp", title: "影视剧", subtitle: "精选电视剧与电影", href: "/drama", ctaLabel: "开始探索" },
+  { image: "/banners/anime-03.webp", title: "追番日历", subtitle: "本季新番一网打尽", href: "/anime", ctaLabel: "去追番" },
+  { image: "/banners/drama-04.webp", title: "热播剧场", subtitle: "口碑佳作即点即看", href: "/drama", ctaLabel: "立即观看" },
+  { image: "/banners/anime-05.webp", title: "音乐", subtitle: "海量专辑随心畅听", href: "/music", ctaLabel: "去听歌" },
+];
+const heroSlidesJa: HeroSlide[] = [
+  { image: "/banners/anime-01.webp", title: "アニメ", subtitle: "最新アニメを続々更新", href: "/anime", ctaLabel: "探索する" },
+  { image: "/banners/drama-02.webp", title: "ドラマ", subtitle: "厳選ドラマと映画", href: "/drama", ctaLabel: "探索する" },
+  { image: "/banners/anime-03.webp", title: "新番カレンダー", subtitle: "今期の新作をチェック", href: "/anime", ctaLabel: "見に行く" },
+  { image: "/banners/drama-04.webp", title: "ヒット劇場", subtitle: "話題作をすぐ再生", href: "/drama", ctaLabel: "今すぐ見る" },
+  { image: "/banners/anime-05.webp", title: "音楽", subtitle: "豊富なアルバムを楽しむ", href: "/music", ctaLabel: "聴きに行く" },
 ];
 
 interface ShelfDef {
@@ -73,7 +80,7 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white">
-      <HeroBanner images={heroImages} title="Geass" />
+      <HeroShowcase slides={zh ? heroSlidesZh : heroSlidesJa} />
 
       <div className="max-w-7xl mx-auto px-4 pb-16 pt-6 space-y-10">
         <ContinueWatchingShelf />
