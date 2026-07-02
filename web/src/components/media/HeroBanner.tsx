@@ -40,7 +40,7 @@ export function HeroBanner({ images, title }: HeroBannerProps) {
 
   return (
     <FullBleed>
-    <div className="relative w-full h-56 sm:h-72 lg:h-96 overflow-hidden">
+    <div className="relative w-full h-[38vh] min-h-[260px] sm:h-[44vh] lg:h-[52vh] lg:min-h-[420px] overflow-hidden">
       {/* 双层淡入淡出: 全部图片渲染, 只显示当前 */}
       {images.map((src, i) => (
         <Image
