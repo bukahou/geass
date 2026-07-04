@@ -169,6 +169,14 @@ function MusicPageContent() {
     }
   }, []);
 
+  // 桌面客户端式: 本页锁死 body 滚动 (页面级滚动条彻底消失), 离开恢复
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
   // Initial load
   useEffect(() => {
     loadDailyRecommend();
