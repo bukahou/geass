@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { useMusicPlayerContext } from "@/context/MusicPlayerContext";
 import { buildCoverUrl } from "@/utils/media-url";
 import type { PlayMode } from "@/hooks/useMusicPlayer";
+import { LyricsPanel } from "./LyricsPanel";
 
 interface MusicFullscreenPlayerProps {
   isOpen: boolean;
@@ -248,16 +249,12 @@ export function MusicFullscreenPlayer({ isOpen, onClose }: MusicFullscreenPlayer
           <h3 className="text-lg font-semibold text-white/80 mb-4 text-center lg:text-left">
             歌词
           </h3>
-          <div className="flex-1 rounded-xl bg-white/5 backdrop-blur-md p-6 lg:p-8 overflow-y-auto border border-white/10">
-            {track?.lyrics ? (
-              <div className="text-white/80 whitespace-pre-line leading-relaxed text-center lg:text-left text-lg">
-                {track.lyrics}
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-full text-white/40 text-xl">
-                未收录
-              </div>
-            )}
+          <div className="flex-1 rounded-xl bg-white/5 backdrop-blur-md p-6 lg:p-8 overflow-hidden border border-white/10">
+            <LyricsPanel
+              lyrics={track?.lyrics}
+              currentTime={player.currentTime}
+              onSeek={player.seek}
+            />
           </div>
         </div>
       </div>
