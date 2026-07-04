@@ -19,7 +19,8 @@ interface LayoutProps {
 }
 
 export function Layout({ children }: LayoutProps) {
-  const pathname = usePathname();
+  // trailingSlash 模式下生产 pathname 带尾斜杠 ("/music/") — 统一归一化再比较
+  const pathname = (usePathname().replace(/\/$/, "") || "/");
 
   const isPlayerPage = pathname.startsWith("/player");
   const isMusicPage = pathname === "/music";
