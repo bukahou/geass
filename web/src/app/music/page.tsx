@@ -290,7 +290,7 @@ function MusicPageContent() {
   const displayAlbums = keyword ? searchResults : albumList;
 
   return (
-    <div className="relative bg-neutral-950 text-gray-100 min-h-[calc(100vh-4rem)]">
+    <div className="relative bg-neutral-950 text-gray-100 h-[calc(100vh-4rem)] overflow-hidden">
       {/* 全页氛围背景: search-music 大图 固定 + 模糊 + 压暗 (不占高度, 背景不再纯黑) */}
       <div className="fixed inset-0 pointer-events-none" aria-hidden>
         <Image
@@ -304,12 +304,12 @@ function MusicPageContent() {
         <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/70 via-neutral-950/55 to-neutral-950" />
       </div>
 
-      {/* Main content (浮于氛围背景上; 无 banner 占高, 主体一屏可见) */}
-      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full">
+      {/* Main content: 页面锁一屏无滚动条, 两栏各自内滚 (桌面客户端式) */}
+      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full h-full">
         {/* Two-column layout */}
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10">
-          {/* Left: Albums */}
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 h-full">
+          {/* Left: Albums (内部滚动, 滚动条隐藏) */}
+          <div className="flex-1 min-w-0 overflow-y-auto scrollbar-none">
             {!keyword ? (
               // Daily recommend
               <div className="space-y-4">
@@ -390,7 +390,7 @@ function MusicPageContent() {
           </div>
 
           {/* Right: Search + Random tracks */}
-          <div className="w-full lg:w-[360px] shrink-0">
+          <div className="w-full lg:w-[360px] shrink-0 overflow-y-auto scrollbar-none">
             <div className="space-y-4 lg:sticky lg:top-6">
               {/* Search bar */}
               <MusicSearchBar onSearch={handleSearch} />
