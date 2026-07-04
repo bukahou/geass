@@ -217,3 +217,9 @@ body {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* 输入光标统一主题紫 (深色底上默认白色 caret 突兀) */
+input,
+textarea {
+  caret-color: #a78bfa; /* violet-400 */
+}
