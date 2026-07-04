@@ -18,6 +18,7 @@ import {
   searchAlbums,
   searchTracks,
   getAlbumById,
+  getTrackById,
 } from "@/api/album";
 import { buildCoverUrl, buildAudioUrl } from "@/utils/media-url";
 import type { Album, Track } from "@/types/media";
@@ -116,7 +117,7 @@ function MusicPageContent() {
 
     setIsLoadingAlbums(true);
     try {
-      const albums = await randomAlbums({ limit: 10 }); // 2 行 x5, 主体一屏内完整展示
+      const albums = await randomAlbums({ limit: 15 }); // 3 行 x5
       const list = albums ?? [];
       if (list.length > 0) {
         const mappedAlbums = list.map(mapApiAlbum);
@@ -147,7 +148,19 @@ function MusicPageContent() {
     try {
       const tracks = await fetchRandomTracks({ limit: 7 }); // 新 BFF 返回裸 Track[]
       if ((tracks ?? []).length > 0) {
-        setRandomTracks((tracks ?? []).map(mapApiTrack));
+        // tracks/random 不带封面/歌手 — 照 iOS AlbumService: 并发 getTrackById
+        // 用 TrackDetail.album 补全所属专辑 (封面 + artist), 单曲失败不影响其他
+        const withAlbum = await Promise.all(
+          (tracks ?? []).map(async (t) => {
+            try {
+              const detail = await getTrackById(t.id);
+              return { ...t, album: detail.album };
+            } catch {
+              return t;
+            }
+          })
+        );
+        setRandomTracks(withAlbum.map(mapApiTrack));
       }
     } catch (error) {
       console.error("Load random tracks failed:", error);
