@@ -57,23 +57,20 @@ export function LyricsPanel({ lyrics, currentTime, onSeek }: LyricsPanelProps) {
     );
   }
 
-  // LRC 同步滚动
+  // LRC 同步滚动 (Apple Music 式: 距当前行越远越透明+轻微模糊, 当前行放大加粗)
   return (
     <div ref={containerRef} className="h-full overflow-y-auto scrollbar-none py-[40%]">
-      <div className="space-y-1 text-center lg:text-left">
+      <div className="space-y-2 text-center lg:text-left">
         {parsed.lines.map((l, i) => {
-          const isActive = i === activeIndex;
+          const distance = activeIndex < 0 ? 99 : Math.abs(i - activeIndex);
           return (
             <p
               key={`${l.time}-${i}`}
               data-lyric-index={i}
               onClick={() => onSeek?.(l.time)}
-              className={`cursor-pointer transition-all duration-300 leading-relaxed py-1.5
-                ${
-                  isActive
-                    ? "text-white text-xl font-semibold scale-[1.02] origin-left"
-                    : "text-white/40 text-lg hover:text-white/70"
-                }`}
+              className={`cursor-pointer transition-all duration-500 leading-relaxed py-1 origin-left
+                hover:!text-white/80 hover:!blur-none
+                ${lyricLineClass(distance)}`}
             >
               {l.text}
             </p>
@@ -82,4 +79,14 @@ export function LyricsPanel({ lyrics, currentTime, onSeek }: LyricsPanelProps) {
       </div>
     </div>
   );
+}
+
+/** 按与当前行的距离分级: 当前行突出, 越远越透明并轻微模糊 (Apple Music 式) */
+function lyricLineClass(distance: number): string {
+  if (distance === 0) {
+    return "text-white text-2xl font-bold scale-[1.03] drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]";
+  }
+  if (distance === 1) return "text-white/45 text-lg";
+  if (distance === 2) return "text-white/30 text-lg blur-[0.6px]";
+  return "text-white/[0.18] text-lg blur-[1px]";
 }
