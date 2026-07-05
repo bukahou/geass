@@ -18,6 +18,7 @@ import {
   searchAlbums,
   searchTracks,
   getAlbumById,
+  getTrackById,
 } from "@/api/album";
 import { buildCoverUrl, buildAudioUrl } from "@/utils/media-url";
 import type { Album, Track } from "@/types/media";
@@ -116,7 +117,7 @@ function MusicPageContent() {
 
     setIsLoadingAlbums(true);
     try {
-      const albums = await randomAlbums({ limit: 10 }); // 2 行 x5, 主体一屏内完整展示
+      const albums = await randomAlbums({ limit: 15 }); // 3 行 x5
       const list = albums ?? [];
       if (list.length > 0) {
         const mappedAlbums = list.map(mapApiAlbum);
@@ -147,13 +148,33 @@ function MusicPageContent() {
     try {
       const tracks = await fetchRandomTracks({ limit: 7 }); // 新 BFF 返回裸 Track[]
       if ((tracks ?? []).length > 0) {
-        setRandomTracks((tracks ?? []).map(mapApiTrack));
+        // tracks/random 不带封面/歌手 — 照 iOS AlbumService: 并发 getTrackById
+        // 用 TrackDetail.album 补全所属专辑 (封面 + artist), 单曲失败不影响其他
+        const withAlbum = await Promise.all(
+          (tracks ?? []).map(async (t) => {
+            try {
+              const detail = await getTrackById(t.id);
+              return { ...t, album: detail.album };
+            } catch {
+              return t;
+            }
+          })
+        );
+        setRandomTracks(withAlbum.map(mapApiTrack));
       }
     } catch (error) {
       console.error("Load random tracks failed:", error);
     } finally {
       setIsLoadingTracks(false);
     }
+  }, []);
+
+  // 桌面客户端式: 本页锁死 body 滚动 (页面级滚动条彻底消失), 离开恢复
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, []);
 
   // Initial load
@@ -277,7 +298,7 @@ function MusicPageContent() {
   const displayAlbums = keyword ? searchResults : albumList;
 
   return (
-    <div className="relative bg-neutral-950 text-gray-100 min-h-[calc(100vh-4rem)]">
+    <div className="relative bg-neutral-950 text-gray-100 h-[calc(100vh-4rem)] overflow-hidden">
       {/* 全页氛围背景: search-music 大图 固定 + 模糊 + 压暗 (不占高度, 背景不再纯黑) */}
       <div className="fixed inset-0 pointer-events-none" aria-hidden>
         <Image
@@ -291,12 +312,12 @@ function MusicPageContent() {
         <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/70 via-neutral-950/55 to-neutral-950" />
       </div>
 
-      {/* Main content (浮于氛围背景上; 无 banner 占高, 主体一屏可见) */}
-      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full">
+      {/* Main content: 页面锁一屏无滚动条, 两栏各自内滚 (桌面客户端式) */}
+      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full h-full">
         {/* Two-column layout */}
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10">
-          {/* Left: Albums */}
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 h-full">
+          {/* Left: Albums (内部滚动, 滚动条隐藏) */}
+          <div className="flex-1 min-w-0 overflow-y-auto scrollbar-none">
             {!keyword ? (
               // Daily recommend
               <div className="space-y-4">
@@ -377,7 +398,7 @@ function MusicPageContent() {
           </div>
 
           {/* Right: Search + Random tracks */}
-          <div className="w-full lg:w-[360px] shrink-0">
+          <div className="w-full lg:w-[360px] shrink-0 overflow-y-auto scrollbar-none">
             <div className="space-y-4 lg:sticky lg:top-6">
               {/* Search bar */}
               <MusicSearchBar onSearch={handleSearch} />

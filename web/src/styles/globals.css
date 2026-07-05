@@ -179,10 +179,18 @@ body {
   }
 }
 
-/* Focus styles */
+/* Focus styles (键盘导航焦点指示 — 按钮/链接等) */
 *:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* 表单控件豁免全局 outline: 各自已有 focus 设计 (容器 ring / 边框变色 / caret),
+   全局 outline 在 overflow-hidden 布局中会被裁成残缺线条 (音乐搜索栏竖线 bug) */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
 }
 
 /* Gradient text */
@@ -216,4 +224,10 @@ body {
 }
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* 输入光标统一主题紫 (深色底上默认白色 caret 突兀) */
+input,
+textarea {
+  caret-color: #a78bfa; /* violet-400 */
 }
