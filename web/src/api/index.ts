@@ -20,6 +20,3 @@ export * from "./auth";
 // User APIs (requires authentication)
 export * from "./favorites";
 export * from "./history";
-
-// Search API
-export * from "./search";

@@ -201,6 +201,9 @@ func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error
 // ============ 内部辅助 (分页模板, 复用 base 的 WHERE) ============
 
 func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*Clip, int64, error) {
+	// 追加唯一 tiebreaker: 排序列同值密集时 (批量导入同一时刻入库), 无 id 兜底会导致 OFFSET 翻页重复+跳行
+	order += ", id DESC"
+
 	var items []*Clip
 	var total int64
 

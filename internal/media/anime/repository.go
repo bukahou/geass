@@ -447,6 +447,9 @@ func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error
 // (清空 ORDER BY / OFFSET / LIMIT 等), Session({}) 创建独立 session 让 base 不被污染,
 // 之后还能干净地调用 Find。这是 GORM v2 复用查询条件的标准模式。
 func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*Anime, int64, error) {
+	// 追加唯一 tiebreaker: 排序列同值密集时 (同季度新番同日发布), 无 id 兜底会导致 OFFSET 翻页重复+跳行
+	order += ", id DESC"
+
 	var items []*Anime
 	var total int64
 
