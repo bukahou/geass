@@ -313,6 +313,9 @@ func (r *repository) DecrementTrackFavoriteCount(ctx context.Context, id int64) 
 
 // listAlbumsAndCount 分页 + 总数模板, Album 专用 (返回类型 []*Album)。
 func (r *repository) listAlbumsAndCount(base *gorm.DB, offset, limit int, order string) ([]*Album, int64, error) {
+	// 追加唯一 tiebreaker: 排序列同值密集时 (created_at 同批导入 / play_count 大量为 0), 无 id 兜底会导致 OFFSET 翻页重复+跳行
+	order += ", id DESC"
+
 	var items []*Album
 	var total int64
 
@@ -337,6 +340,9 @@ func (r *repository) listAlbumsAndCount(base *gorm.DB, offset, limit int, order 
 
 // listTracksAndCount 分页 + 总数模板, Track 专用 (Go 泛型 1.18+ 可重构但当前用类型直拷)。
 func (r *repository) listTracksAndCount(base *gorm.DB, offset, limit int, order string) ([]*Track, int64, error) {
+	// 追加唯一 tiebreaker: play_count 大量为 0 (同值密集), 无 id 兜底会导致 OFFSET 翻页重复+跳行
+	order += ", id DESC"
+
 	var items []*Track
 	var total int64
 
