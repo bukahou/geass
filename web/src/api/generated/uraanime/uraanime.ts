@@ -30,7 +30,7 @@ export const listUraAnime = (
     params?: ListUraAnimeParams,
  ) => {
       return orvalMutator<UraAnimePage>(
-      {url: `/api/uraanime`, method: 'GET',
+      {url: `/api-old/uraanime`, method: 'GET',
         params
     },
       );
@@ -42,7 +42,7 @@ export const searchUraAnime = (
     params: SearchUraAnimeParams,
  ) => {
       return orvalMutator<UraAnimePage>(
-      {url: `/api/uraanime/search`, method: 'GET',
+      {url: `/api-old/uraanime/search`, method: 'GET',
         params
     },
       );
@@ -54,7 +54,7 @@ export const getUraAnimeById = (
     id: number,
  ) => {
       return orvalMutator<UraAnimeDetail>(
-      {url: `/api/uraanime/${id}`, method: 'GET'
+      {url: `/api-old/uraanime/${id}`, method: 'GET'
     },
       );
     }
@@ -65,7 +65,18 @@ export const incrementUraAnimeView = (
     id: number,
  ) => {
       return orvalMutator<void>(
-      {url: `/api/uraanime/${id}/view`, method: 'POST'
+      {url: `/api-old/uraanime/${id}/view`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary lifan 在用题材标签 (去重, POST 版)
+ */
+export const queryUraAnimeUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/uraanime/used-tags`, method: 'POST'
     },
       );
     }
@@ -79,18 +90,7 @@ export const listUraAnimeUsedTags = (
 
  ) => {
       return orvalMutator<Tag[]>(
-      {url: `/api/uraanime/used-tags`, method: 'GET'
-    },
-      );
-    }
-  /**
- * @summary lifan 在用题材标签 (去重, POST 版)
- */
-export const queryUraAnimeUsedTags = (
-
- ) => {
-      return orvalMutator<Tag[]>(
-      {url: `/api/uraanime/used-tags`, method: 'POST'
+      {url: `/api-old/uraanime/used-tags`, method: 'GET'
     },
       );
     }
@@ -114,7 +114,7 @@ export const queryUraAnimeUsedSeries = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/uraanime/used-series`, method: 'POST'
+      {url: `/api-old/uraanime/used-series`, method: 'POST'
     },
       );
     }
@@ -125,7 +125,7 @@ export const queryUraAnimeUsedStudios = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/uraanime/used-studios`, method: 'POST'
+      {url: `/api-old/uraanime/used-studios`, method: 'POST'
     },
       );
     }
@@ -170,8 +170,8 @@ export const viewUraAnimePost = (
 export type SearchUraAnimeResult = NonNullable<Awaited<ReturnType<typeof searchUraAnime>>>
 export type GetUraAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getUraAnimeById>>>
 export type IncrementUraAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementUraAnimeView>>>
-export type ListUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listUraAnimeUsedTags>>>
 export type QueryUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedTags>>>
+export type ListUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listUraAnimeUsedTags>>>
 export type QueryUraAnimeResult = NonNullable<Awaited<ReturnType<typeof queryUraAnime>>>
 export type QueryUraAnimeUsedSeriesResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedSeries>>>
 export type QueryUraAnimeUsedStudiosResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedStudios>>>

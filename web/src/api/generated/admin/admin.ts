@@ -20,18 +20,6 @@ import { orvalMutator } from '../../core/request';
 
 
   /**
- * @summary 列出所有用户 (分页, 无密码) — admin only
- */
-export const listUsers = (
-    params?: ListUsersParams,
- ) => {
-      return orvalMutator<AdminUserPage>(
-      {url: `/api/admin/users`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
  * @summary 列出所有用户 (POST 版, body 传 status/分页) — admin only
  */
 export const queryUsers = (
@@ -41,6 +29,18 @@ export const queryUsers = (
       {url: `/api/admin/users`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: adminUsersQueryInput
+    },
+      );
+    }
+  /**
+ * @summary 列出所有用户 (分页, 无密码) — admin only
+ */
+export const listUsers = (
+    params?: ListUsersParams,
+ ) => {
+      return orvalMutator<AdminUserPage>(
+      {url: `/api-old/admin/users`, method: 'GET',
+        params
     },
       );
     }
@@ -72,7 +72,7 @@ export const updateUserStatus = (
     },
       );
     }
-  export type ListUsersResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
-export type QueryUsersResult = NonNullable<Awaited<ReturnType<typeof queryUsers>>>
+  export type QueryUsersResult = NonNullable<Awaited<ReturnType<typeof queryUsers>>>
+export type ListUsersResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
 export type UpdateUserRoleResult = NonNullable<Awaited<ReturnType<typeof updateUserRole>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>

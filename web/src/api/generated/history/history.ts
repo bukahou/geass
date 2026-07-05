@@ -32,7 +32,7 @@ export const listHistory = (
     params?: ListHistoryParams,
  ) => {
       return orvalMutator<HistoryPage>(
-      {url: `/api/history`, method: 'GET',
+      {url: `/api-old/history`, method: 'GET',
         params
     },
       );
@@ -77,18 +77,6 @@ export const getProgressPost = (
       );
     }
   /**
- * @summary 取某 media 的播放进度
- */
-export const getProgress = (
-    params: GetProgressParams,
- ) => {
-      return orvalMutator<HistoryItem>(
-      {url: `/api/history/progress`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
  * @summary 更新播放进度
  */
 export const updateProgress = (
@@ -102,13 +90,13 @@ export const updateProgress = (
       );
     }
   /**
- * @summary 取某 anime 指定集的进度
+ * @summary 取某 media 的播放进度
  */
-export const getAnimeEpisodeProgress = (
-    params: GetAnimeEpisodeProgressParams,
+export const getProgress = (
+    params: GetProgressParams,
  ) => {
       return orvalMutator<HistoryItem>(
-      {url: `/api/history/anime-progress`, method: 'GET',
+      {url: `/api-old/history/progress`, method: 'GET',
         params
     },
       );
@@ -126,11 +114,23 @@ export const getAnimeEpisodeProgressPost = (
     },
       );
     }
+  /**
+ * @summary 取某 anime 指定集的进度
+ */
+export const getAnimeEpisodeProgress = (
+    params: GetAnimeEpisodeProgressParams,
+ ) => {
+      return orvalMutator<HistoryItem>(
+      {url: `/api-old/history/anime-progress`, method: 'GET',
+        params
+    },
+      );
+    }
   export type ListHistoryResult = NonNullable<Awaited<ReturnType<typeof listHistory>>>
 export type QueryHistoryResult = NonNullable<Awaited<ReturnType<typeof queryHistory>>>
 export type RecordPlayResult = NonNullable<Awaited<ReturnType<typeof recordPlay>>>
 export type GetProgressPostResult = NonNullable<Awaited<ReturnType<typeof getProgressPost>>>
-export type GetProgressResult = NonNullable<Awaited<ReturnType<typeof getProgress>>>
 export type UpdateProgressResult = NonNullable<Awaited<ReturnType<typeof updateProgress>>>
-export type GetAnimeEpisodeProgressResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisodeProgress>>>
+export type GetProgressResult = NonNullable<Awaited<ReturnType<typeof getProgress>>>
 export type GetAnimeEpisodeProgressPostResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisodeProgressPost>>>
+export type GetAnimeEpisodeProgressResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisodeProgress>>>

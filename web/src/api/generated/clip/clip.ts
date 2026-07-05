@@ -31,7 +31,7 @@ export const listClip = (
     clipListInput: ClipListInput,
  ) => {
       return orvalMutator<ClipPage>(
-      {url: `/api/clip/list`, method: 'POST',
+      {url: `/api-old/clip/list`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: clipListInput
     },

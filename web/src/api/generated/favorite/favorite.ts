@@ -29,7 +29,7 @@ export const listFavorites = (
     params?: ListFavoritesParams,
  ) => {
       return orvalMutator<FavoritePage>(
-      {url: `/api/favorite`, method: 'GET',
+      {url: `/api-old/favorite`, method: 'GET',
         params
     },
       );

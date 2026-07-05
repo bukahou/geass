@@ -30,7 +30,7 @@ export const listAv = (
     params?: ListAvParams,
  ) => {
       return orvalMutator<AvPage>(
-      {url: `/api/av`, method: 'GET',
+      {url: `/api-old/av`, method: 'GET',
         params
     },
       );
@@ -42,7 +42,7 @@ export const searchAv = (
     params: SearchAvParams,
  ) => {
       return orvalMutator<AvPage>(
-      {url: `/api/av/search`, method: 'GET',
+      {url: `/api-old/av/search`, method: 'GET',
         params
     },
       );
@@ -54,7 +54,7 @@ export const getAvById = (
     id: number,
  ) => {
       return orvalMutator<AvDetail>(
-      {url: `/api/av/${id}`, method: 'GET'
+      {url: `/api-old/av/${id}`, method: 'GET'
     },
       );
     }
@@ -65,22 +65,7 @@ export const incrementAvView = (
     id: number,
  ) => {
       return orvalMutator<void>(
-      {url: `/api/av/${id}/view`, method: 'POST'
-    },
-      );
-    }
-  /**
- * 仅返回【被至少一部 av 关联过】的题材标签, 区别于 /api/tags?type=av
- * (全量字典, 含未被任何 av 使用的预留标签)。
- * 网关编排: av.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
- *
- * @summary av 在用题材标签 (去重)
- */
-export const listAvUsedTags = (
-
- ) => {
-      return orvalMutator<Tag[]>(
-      {url: `/api/av/used-tags`, method: 'GET'
+      {url: `/api-old/av/${id}/view`, method: 'POST'
     },
       );
     }
@@ -96,16 +81,17 @@ export const queryAvUsedTags = (
       );
     }
   /**
- * 从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
- * av 独有 (其他资源无演员维度)。
+ * 仅返回【被至少一部 av 关联过】的题材标签, 区别于 /api/tags?type=av
+ * (全量字典, 含未被任何 av 使用的预留标签)。
+ * 网关编排: av.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
  *
- * @summary av 演员列表 (去重)
+ * @summary av 在用题材标签 (去重)
  */
-export const listAvActresses = (
+export const listAvUsedTags = (
 
  ) => {
-      return orvalMutator<string[]>(
-      {url: `/api/av/actresses`, method: 'GET'
+      return orvalMutator<Tag[]>(
+      {url: `/api-old/av/used-tags`, method: 'GET'
     },
       );
     }
@@ -117,6 +103,20 @@ export const queryAvUsedActresses = (
  ) => {
       return orvalMutator<string[]>(
       {url: `/api/av/actresses`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * 从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
+ * av 独有 (其他资源无演员维度)。
+ *
+ * @summary av 演员列表 (去重)
+ */
+export const listAvActresses = (
+
+ ) => {
+      return orvalMutator<string[]>(
+      {url: `/api-old/av/actresses`, method: 'GET'
     },
       );
     }
@@ -140,7 +140,7 @@ export const queryAvUsedMakers = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/av/used-makers`, method: 'POST'
+      {url: `/api-old/av/used-makers`, method: 'POST'
     },
       );
     }
@@ -151,7 +151,7 @@ export const queryAvUsedYears = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/av/used-years`, method: 'POST'
+      {url: `/api-old/av/used-years`, method: 'POST'
     },
       );
     }
@@ -185,10 +185,10 @@ export const viewAvPost = (
 export type SearchAvResult = NonNullable<Awaited<ReturnType<typeof searchAv>>>
 export type GetAvByIdResult = NonNullable<Awaited<ReturnType<typeof getAvById>>>
 export type IncrementAvViewResult = NonNullable<Awaited<ReturnType<typeof incrementAvView>>>
-export type ListAvUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAvUsedTags>>>
 export type QueryAvUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedTags>>>
-export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>
+export type ListAvUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAvUsedTags>>>
 export type QueryAvUsedActressesResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedActresses>>>
+export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>
 export type QueryAvResult = NonNullable<Awaited<ReturnType<typeof queryAv>>>
 export type QueryAvUsedMakersResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedMakers>>>
 export type QueryAvUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryAvUsedYears>>>

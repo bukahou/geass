@@ -32,7 +32,7 @@ export const getAnimeById = (
     id: number,
  ) => {
       return orvalMutator<AnimeDetail>(
-      {url: `/api/anime/${id}`, method: 'GET'
+      {url: `/api-old/anime/${id}`, method: 'GET'
     },
       );
     }
@@ -53,7 +53,7 @@ export const listAnime = (
     params?: ListAnimeParams,
  ) => {
       return orvalMutator<AnimePage>(
-      {url: `/api/anime`, method: 'GET',
+      {url: `/api-old/anime`, method: 'GET',
         params
     },
       );
@@ -66,7 +66,7 @@ export const searchAnime = (
     params: SearchAnimeParams,
  ) => {
       return orvalMutator<AnimePage>(
-      {url: `/api/anime/search`, method: 'GET',
+      {url: `/api-old/anime/search`, method: 'GET',
         params
     },
       );
@@ -79,7 +79,7 @@ export const rankAnime = (
     params: RankAnimeParams,
  ) => {
       return orvalMutator<AnimePage>(
-      {url: `/api/anime/ranking`, method: 'GET',
+      {url: `/api-old/anime/ranking`, method: 'GET',
         params
     },
       );
@@ -91,7 +91,7 @@ export const listAnimeEpisodes = (
     id: number,
  ) => {
       return orvalMutator<EpisodeView[]>(
-      {url: `/api/anime/${id}/episodes`, method: 'GET'
+      {url: `/api-old/anime/${id}/episodes`, method: 'GET'
     },
       );
     }
@@ -103,7 +103,7 @@ export const getAnimeEpisode = (
     num: number,
  ) => {
       return orvalMutator<EpisodeView>(
-      {url: `/api/anime/${id}/episodes/${num}`, method: 'GET'
+      {url: `/api-old/anime/${id}/episodes/${num}`, method: 'GET'
     },
       );
     }
@@ -115,7 +115,18 @@ export const incrementAnimeView = (
     id: number,
  ) => {
       return orvalMutator<void>(
-      {url: `/api/anime/${id}/view`, method: 'POST'
+      {url: `/api-old/anime/${id}/view`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * @summary anime 在用标签 (去重, POST 版, 重构后 web 用这个)
+ */
+export const queryAnimeUsedTags = (
+
+ ) => {
+      return orvalMutator<Tag[]>(
+      {url: `/api/anime/used-tags`, method: 'POST'
     },
       );
     }
@@ -131,18 +142,7 @@ export const listAnimeUsedTags = (
 
  ) => {
       return orvalMutator<Tag[]>(
-      {url: `/api/anime/used-tags`, method: 'GET'
-    },
-      );
-    }
-  /**
- * @summary anime 在用标签 (去重, POST 版, 重构后 web 用这个)
- */
-export const queryAnimeUsedTags = (
-
- ) => {
-      return orvalMutator<Tag[]>(
-      {url: `/api/anime/used-tags`, method: 'POST'
+      {url: `/api-old/anime/used-tags`, method: 'GET'
     },
       );
     }
@@ -166,7 +166,7 @@ export const queryAnimeUsedTypes = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/anime/used-types`, method: 'POST'
+      {url: `/api-old/anime/used-types`, method: 'POST'
     },
       );
     }
@@ -177,7 +177,7 @@ export const queryAnimeUsedStudios = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/anime/used-studios`, method: 'POST'
+      {url: `/api-old/anime/used-studios`, method: 'POST'
     },
       );
     }
@@ -188,7 +188,7 @@ export const queryAnimeUsedSeasons = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/anime/used-seasons`, method: 'POST'
+      {url: `/api-old/anime/used-seasons`, method: 'POST'
     },
       );
     }
@@ -236,8 +236,8 @@ export type RankAnimeResult = NonNullable<Awaited<ReturnType<typeof rankAnime>>>
 export type ListAnimeEpisodesResult = NonNullable<Awaited<ReturnType<typeof listAnimeEpisodes>>>
 export type GetAnimeEpisodeResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisode>>>
 export type IncrementAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementAnimeView>>>
-export type ListAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAnimeUsedTags>>>
 export type QueryAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTags>>>
+export type ListAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAnimeUsedTags>>>
 export type QueryAnimeResult = NonNullable<Awaited<ReturnType<typeof queryAnime>>>
 export type QueryAnimeUsedTypesResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTypes>>>
 export type QueryAnimeUsedStudiosResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedStudios>>>

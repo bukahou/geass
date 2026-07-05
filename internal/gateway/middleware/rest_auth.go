@@ -49,7 +49,13 @@ func NewRESTAuth(authClient client.AuthClient, publicPrefixes, rolePrefixes []st
 // Handler 包装 next (net/http middleware)。
 func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// /api-old/* 是废弃端点的观察期路径 (契约里 /api → /api-old 迁移),
+		// 前缀匹配前归一化回 /api/, 让 public/role/admin 三类门禁与迁移前完全一致
+		// (否则 /api-old/av 不命中 role 前缀 = 成人门禁被绕过)。删除 /api-old 时此行一并删。
 		path := r.URL.Path
+		if strings.HasPrefix(path, "/api-old/") {
+			path = "/api/" + strings.TrimPrefix(path, "/api-old/")
+		}
 
 		// 1. 公开前缀 → 直接放行
 		if hasAnyPrefix(path, m.publicPrefixes) {
