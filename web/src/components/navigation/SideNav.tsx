@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Home, Film, Tv, Music, Video, PlayCircle, Box, Clapperboard, Search,
+  Home, Film, Tv, Music, Video, PlayCircle, Box, Clapperboard,
 } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useHasRole } from "@/store/authStore";
@@ -31,7 +31,6 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/ura-anime", icon: PlayCircle, labelZh: "里番", labelJa: "裏アニメ", adult: true },
   { href: "/3d", icon: Box, labelZh: "3D", labelJa: "3D", adult: true },
   { href: "/clip", icon: Clapperboard, labelZh: "短剧", labelJa: "ショート", adult: true },
-  { href: "/search", icon: Search, labelZh: "检索", labelJa: "検索" },
 ];
 
 /** 导航项列表 (SideNav 桌面 + TopBar 移动抽屉共用) */
