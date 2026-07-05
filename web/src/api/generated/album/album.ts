@@ -35,7 +35,7 @@ export const listAlbums = (
     params?: ListAlbumsParams,
  ) => {
       return orvalMutator<AlbumPage>(
-      {url: `/api/albums`, method: 'GET',
+      {url: `/api-old/albums`, method: 'GET',
         params
     },
       );
@@ -47,7 +47,7 @@ export const searchAlbums = (
     params: SearchAlbumsParams,
  ) => {
       return orvalMutator<AlbumPage>(
-      {url: `/api/albums/search`, method: 'GET',
+      {url: `/api-old/albums/search`, method: 'GET',
         params
     },
       );
@@ -71,7 +71,7 @@ export const getAlbumById = (
     id: number,
  ) => {
       return orvalMutator<AlbumDetail>(
-      {url: `/api/albums/${id}`, method: 'GET'
+      {url: `/api-old/albums/${id}`, method: 'GET'
     },
       );
     }
@@ -95,7 +95,7 @@ export const queryAlbumsUsedCategories = (
 
  ) => {
       return orvalMutator<string[]>(
-      {url: `/api/albums/used-categories`, method: 'POST'
+      {url: `/api-old/albums/used-categories`, method: 'POST'
     },
       );
     }

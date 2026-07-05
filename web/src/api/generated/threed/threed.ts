@@ -30,7 +30,7 @@ export const listThreed = (
     threedListInput: ThreedListInput,
  ) => {
       return orvalMutator<ThreedPage>(
-      {url: `/api/threed/list`, method: 'POST',
+      {url: `/api-old/threed/list`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: threedListInput
     },

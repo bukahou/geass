@@ -84,7 +84,8 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
-	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff))) // 新 BFF: CORS → REST 验签/角色 → BFF
+	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))     // 新 BFF: CORS → REST 验签/角色 → BFF
+	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff))) // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
 	mux.Handle("/", corsMW(authMW.Handler(router)))      // 旧 Connect 透传: 保留验签
 
 	// ---- 启动 + 优雅关停 ----

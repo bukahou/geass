@@ -27,7 +27,7 @@ export const listTags = (
     params?: ListTagsParams,
  ) => {
       return orvalMutator<Tag[]>(
-      {url: `/api/tags`, method: 'GET',
+      {url: `/api-old/tags`, method: 'GET',
         params
     },
       );
@@ -39,7 +39,7 @@ export const queryTags = (
     tagsQueryInput?: TagsQueryInput,
  ) => {
       return orvalMutator<Tag[]>(
-      {url: `/api/tags`, method: 'POST',
+      {url: `/api-old/tags`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: tagsQueryInput
     },
