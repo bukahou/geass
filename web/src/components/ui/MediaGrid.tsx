@@ -11,7 +11,8 @@ interface MediaGridProps {
 export function MediaGrid({ children, layout = "poster" }: MediaGridProps) {
   const cols =
     layout === "landscape"
-      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      ? "grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
-  return <div className={`grid ${cols} gap-4`}>{children}</div>;
+  // 横版手机也排 2 列 (1 列一屏只见 3 张内容太少), 间距随档位收紧
+  return <div className={`grid ${cols} gap-3 lg:gap-4`}>{children}</div>;
 }
