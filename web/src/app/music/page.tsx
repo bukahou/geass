@@ -169,10 +169,16 @@ function MusicPageContent() {
     }
   }, []);
 
-  // 桌面客户端式: 本页锁死 body 滚动 (页面级滚动条彻底消失), 离开恢复
+  // 桌面客户端式锁一屏仅 lg+: 移动端是单栏自然滚动 (锁死会让堆叠内容不可达), 跟随窗口尺寸切换
   useEffect(() => {
-    document.body.style.overflow = "hidden";
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const apply = () => {
+      document.body.style.overflow = mq.matches ? "hidden" : "";
+    };
+    apply();
+    mq.addEventListener("change", apply);
     return () => {
+      mq.removeEventListener("change", apply);
       document.body.style.overflow = "";
     };
   }, []);
@@ -298,7 +304,7 @@ function MusicPageContent() {
   const displayAlbums = keyword ? searchResults : albumList;
 
   return (
-    <div className="relative bg-neutral-950 text-gray-100 h-[calc(100vh-4rem)] overflow-hidden">
+    <div className="relative bg-neutral-950 text-gray-100 lg:h-[calc(100vh-4rem)] lg:overflow-hidden">
       {/* 全页氛围背景: search-music 大图 固定 + 模糊 + 压暗 (不占高度, 背景不再纯黑) */}
       <div className="fixed inset-0 pointer-events-none" aria-hidden>
         <Image
@@ -312,12 +318,12 @@ function MusicPageContent() {
         <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/70 via-neutral-950/55 to-neutral-950" />
       </div>
 
-      {/* Main content: 页面锁一屏无滚动条, 两栏各自内滚 (桌面客户端式) */}
-      <div className="relative px-4 sm:px-6 pt-4 pb-[100px] max-w-7xl mx-auto w-full h-full">
-        {/* Two-column layout */}
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 h-full">
-          {/* Left: Albums (内部滚动, 滚动条隐藏) */}
-          <div className="flex-1 min-w-0 overflow-y-auto scrollbar-none">
+      {/* Main content: lg+ 锁一屏两栏内滚 (桌面客户端式); 移动 = 单栏自然滚动 (iOS AlbumListView 式) */}
+      <div className="relative px-4 sm:px-6 pt-4 pb-[calc(100px+3.5rem)] lg:pb-[100px] max-w-7xl mx-auto w-full lg:h-full">
+        {/* 移动单栏 (搜索/随机单曲在前) ⇄ 桌面双栏 */}
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 lg:h-full">
+          {/* Left: Albums (lg+ 内部滚动; 移动排在随机单曲之后) */}
+          <div className="flex-1 min-w-0 order-2 lg:order-none lg:overflow-y-auto scrollbar-none">
             {!keyword ? (
               // Daily recommend
               <div className="space-y-4">
@@ -397,8 +403,8 @@ function MusicPageContent() {
             )}
           </div>
 
-          {/* Right: Search + Random tracks */}
-          <div className="w-full lg:w-[360px] shrink-0 overflow-y-auto scrollbar-none">
+          {/* Right: Search + Random tracks (移动置顶, 随机单曲横滚架) */}
+          <div className="w-full lg:w-[360px] shrink-0 order-1 lg:order-none lg:overflow-y-auto scrollbar-none">
             <div className="space-y-4 lg:sticky lg:top-6">
               {/* Search bar */}
               <MusicSearchBar onSearch={handleSearch} />
@@ -430,16 +436,17 @@ function MusicPageContent() {
                   {t("noData")}
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
+                <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-x-visible scrollbar-none -mx-4 px-4 lg:mx-0 lg:px-0">
                   {randomTracks.map((track, index) => (
-                    <MusicTrackCard
-                      key={track.id ?? `track-${index}`}
-                      track={track}
-                      isPlaying={
-                        player.currentTrack?.id === track.id && player.isPlaying
-                      }
-                      onPlay={handlePlayTrack}
-                    />
+                    <div key={track.id ?? `track-${index}`} className="shrink-0 w-64 lg:w-auto">
+                      <MusicTrackCard
+                        track={track}
+                        isPlaying={
+                          player.currentTrack?.id === track.id && player.isPlaying
+                        }
+                        onPlay={handlePlayTrack}
+                      />
+                    </div>
                   ))}
                 </div>
               )}

@@ -14,6 +14,7 @@ import { LanguageSwitcher } from "./LanguageSwitcher";
 import { NavItemList } from "./SideNav";
 import { LoginModal, RegisterModal } from "@/components/auth";
 import { useAuthStore } from "@/store/authStore";
+import { useSearchOverlayStore } from "@/store/searchOverlayStore";
 
 export function TopBar() {
   const router = useRouter();
@@ -49,10 +50,15 @@ export function TopBar() {
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
+  // 独立 /search 页已下线: 搜索统一走全局覆盖层 (回车带关键词打开, 并清空顶栏输入)
+  const openSearch = useSearchOverlayStore((s) => s.openSearch);
   const submitSearch = useCallback(() => {
     const q = keyword.trim();
-    if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
-  }, [keyword, router]);
+    if (q) {
+      openSearch(q);
+      setKeyword("");
+    }
+  }, [keyword, openSearch]);
 
   const handleLogout = useCallback(() => {
     logout();

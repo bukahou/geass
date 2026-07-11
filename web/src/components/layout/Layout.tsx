@@ -10,6 +10,8 @@ import { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { TopBar } from "@/components/navigation/TopBar";
 import { SideNav } from "@/components/navigation/SideNav";
+import { MobileTabBar } from "@/components/navigation/MobileTabBar";
+import { GlobalSearchOverlay } from "@/components/search";
 import { MusicPlayerProvider } from "@/context/MusicPlayerContext";
 import { MusicFloatingPlayer } from "@/components/music";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -31,15 +33,18 @@ export function Layout({ children }: LayoutProps) {
       <div className="min-h-screen flex flex-col bg-neutral-950">
         {!isPlayerPage && <TopBar />}
         {!isPlayerPage && <SideNav />}
-        <main className={`flex-1 ${isPlayerPage ? "" : "pt-16 lg:pl-44"}`}>
+        {/* 移动端: 底部让出 tab 栏高度 (h-14 + safe-area); 播放页无 chrome 全屏 */}
+        <main className={`flex-1 ${isPlayerPage ? "" : "pt-16 lg:pl-44 pb-14 lg:pb-0"}`}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </main>
         {showFloatingPlayer && <MusicFloatingPlayer />}
         {!isMusicPage && !isPlayerPage && (
-          <footer className="py-6 text-center text-sm text-neutral-600 border-t border-white/5 lg:pl-44">
+          <footer className="py-6 text-center text-sm text-neutral-600 border-t border-white/5 lg:pl-44 pb-20 lg:pb-6">
             <p>&copy; {new Date().getFullYear()} Geass Media Platform v1.5.0</p>
           </footer>
         )}
+        {!isPlayerPage && <MobileTabBar />}
+        <GlobalSearchOverlay />
       </div>
     </MusicPlayerProvider>
   );
