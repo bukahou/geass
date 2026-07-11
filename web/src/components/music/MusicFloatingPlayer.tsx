@@ -24,12 +24,13 @@ export function MusicFloatingPlayer() {
   const containerRef = useRef<HTMLDivElement>(null);
   const hasDragged = useRef(false);
 
-  // Initialize default position (bottom-right)
+  // Initialize default position (bottom-right; <lg 抬高让出底部 tab 栏, 窄屏收紧右缘)
   useEffect(() => {
     if (position.x === -1 && position.y === -1) {
+      const isMobile = window.innerWidth < 1024;
       setPosition({
-        x: window.innerWidth - 320,
-        y: window.innerHeight - 100,
+        x: Math.max(8, window.innerWidth - 320),
+        y: window.innerHeight - (isMobile ? 160 : 100),
       });
     }
   }, [position.x, position.y]);

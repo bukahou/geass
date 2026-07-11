@@ -45,8 +45,9 @@ export function HeroBanner({ images, title, height = "default" }: HeroBannerProp
     <div
       className={`relative w-full overflow-hidden ${
         height === "compact"
-          ? "h-[30vh] min-h-[220px] lg:h-[36vh] lg:min-h-[280px]"
-          : "h-[45vh] min-h-[320px] sm:h-[52vh] lg:h-[62vh] lg:min-h-[520px]"
+          ? "h-[200px] sm:h-[30vh] lg:h-[36vh] lg:min-h-[280px]"
+          : // 手机固定像素高 (iOS iPhone 285pt 同款): vh 相对高在竖屏会把横版图裁到只剩中间一半
+            "h-[280px] sm:h-[52vh] lg:h-[62vh] lg:min-h-[520px]"
       }`}
     >
       {/* 双层淡入淡出: 全部图片渲染, 只显示当前 */}
@@ -64,6 +65,10 @@ export function HeroBanner({ images, title, height = "default" }: HeroBannerProp
 
       {/* 底部渐变融入页面背景 (深色) */}
       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 to-transparent" />
+
+      {/* 左右边缘渐隐 (iOS 同款 30px): 宽图在窄屏被裁时软化切边 */}
+      <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-neutral-950/80 to-transparent lg:hidden" />
+      <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-neutral-950/80 to-transparent lg:hidden" />
 
       {/* 标题 */}
       {title && (

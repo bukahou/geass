@@ -47,7 +47,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
   return (
     <button
       onClick={onClick}
-      className={`shrink-0 px-3.5 h-8 rounded-full text-sm transition-all duration-200 border
+      className={`shrink-0 px-3.5 h-9 lg:h-8 rounded-full text-sm transition-all duration-200 border
         ${
           active
             ? "bg-violet-600/35 border-violet-500 text-white"

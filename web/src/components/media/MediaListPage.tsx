@@ -194,7 +194,7 @@ export function MediaListPage({ config }: { config: MediaResourceConfig }) {
               <button
                 key={opt.key}
                 onClick={() => setQuery((q) => ({ ...q, sort: opt.key }))}
-                className={`px-3.5 h-8 rounded-full text-sm border transition-all ${
+                className={`px-3.5 h-9 lg:h-8 rounded-full text-sm border transition-all ${
                   query.sort === opt.key
                     ? "bg-violet-600/35 border-violet-500 text-white"
                     : "border-white/20 text-white/75 hover:border-violet-400/60"

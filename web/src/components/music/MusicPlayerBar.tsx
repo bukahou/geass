@@ -56,7 +56,7 @@ export function MusicPlayerBar() {
     <>
       {/* Bottom Player Bar */}
       <div
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 z-40
+        className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-0 left-1/2 -translate-x-1/2 z-40
                    w-[min(95%,1280px)] h-[80px]
                    flex items-center justify-between gap-4 sm:gap-6 px-4 sm:px-8 py-3
                    rounded-t-xl sm:rounded-xl
@@ -167,7 +167,7 @@ export function MusicPlayerBar() {
             className="fixed inset-0 z-50 bg-black/40"
             onClick={() => setDrawerOpen(false)}
           />
-          <div className="fixed right-0 top-0 bottom-0 z-50 w-80 bg-white dark:bg-gray-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+          <div className="fixed right-0 top-0 bottom-0 z-50 w-[85vw] max-w-80 bg-white dark:bg-gray-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 pb-[env(safe-area-inset-bottom)]">
             <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
               <h3 className="font-semibold text-gray-800 dark:text-gray-100">
                 Playlist ({player.playlist.length})

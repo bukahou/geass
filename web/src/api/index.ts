@@ -20,3 +20,6 @@ export * from "./auth";
 // User APIs (requires authentication)
 export * from "./favorites";
 export * from "./history";
+
+// 跨资源统一搜索 (全局搜索覆盖层用)
+export * from "./search";
