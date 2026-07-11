@@ -57,7 +57,7 @@ export function HeroShowcase({ slides }: { slides: HeroSlide[] }) {
   return (
     <FullBleed>
     <div
-      className="relative w-full h-[52vh] min-h-[340px] lg:h-[68vh] lg:min-h-[440px] overflow-hidden"
+      className="relative w-full h-[340px] sm:h-[52vh] lg:h-[68vh] lg:min-h-[440px] overflow-hidden"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
@@ -77,6 +77,9 @@ export function HeroShowcase({ slides }: { slides: HeroSlide[] }) {
       {/* 左侧 + 底部渐变 (保证侧栏/文字可读, 融入页面) */}
       <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-transparent to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/25 to-transparent" />
+      {/* 左右边缘渐隐 (iOS 同款): 宽图在窄屏被裁时软化切边 */}
+      <div className="absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-neutral-950/80 to-transparent lg:hidden" />
+      <div className="absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-neutral-950/80 to-transparent lg:hidden" />
 
       {/* 左下: 标题 + CTA */}
       <div className="absolute left-5 lg:left-56 bottom-16 lg:bottom-24 max-w-lg space-y-2 lg:space-y-3">
