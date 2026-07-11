@@ -356,11 +356,10 @@ function MusicPageContent() {
                 ) : (
                   <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-x-3 gap-y-4">
                     {albumList.map((album, index) => (
-                      <MusicAlbumCard
-                        key={album.id ?? `album-${index}`}
-                        album={album}
-                        onClick={handleAlbumClick}
-                      />
+                      // 移动只显示前 6 张 (2列×3行, 15 张滚不完); lg+ 全量
+                      <div key={album.id ?? `album-${index}`} className={index >= 6 ? "hidden lg:block" : ""}>
+                        <MusicAlbumCard album={album} onClick={handleAlbumClick} />
+                      </div>
                     ))}
                   </div>
                 )}
@@ -436,19 +435,39 @@ function MusicPageContent() {
                   {t("noData")}
                 </div>
               ) : (
-                <div className="flex lg:flex-col gap-3 overflow-x-auto lg:overflow-x-visible scrollbar-none -mx-4 px-4 lg:mx-0 lg:px-0">
-                  {randomTracks.map((track, index) => (
-                    <div key={track.id ?? `track-${index}`} className="shrink-0 w-64 lg:w-auto">
+                <>
+                  {/* 移动: 3首/页横向翻页组卡 (iOS randomTrackSection 同款, snap 对齐) */}
+                  <div className="lg:hidden flex gap-3 overflow-x-auto scrollbar-none snap-x snap-mandatory -mx-4 px-4">
+                    {Array.from({ length: Math.ceil(randomTracks.length / 3) }, (_, p) =>
+                      randomTracks.slice(p * 3, p * 3 + 3)
+                    ).map((page, p) => (
+                      <div
+                        key={page[0]?.id ?? `page-${p}`}
+                        className="shrink-0 snap-start w-[85vw] max-w-sm flex flex-col gap-2"
+                      >
+                        {page.map((track, index) => (
+                          <MusicTrackCard
+                            key={track.id ?? `track-${p}-${index}`}
+                            track={track}
+                            isPlaying={player.currentTrack?.id === track.id && player.isPlaying}
+                            onPlay={handlePlayTrack}
+                          />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                  {/* 桌面: 右栏纵列 (原样) */}
+                  <div className="hidden lg:flex flex-col gap-3">
+                    {randomTracks.map((track, index) => (
                       <MusicTrackCard
+                        key={track.id ?? `track-${index}`}
                         track={track}
-                        isPlaying={
-                          player.currentTrack?.id === track.id && player.isPlaying
-                        }
+                        isPlaying={player.currentTrack?.id === track.id && player.isPlaying}
                         onPlay={handlePlayTrack}
                       />
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           </div>
