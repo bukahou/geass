@@ -6,11 +6,13 @@ package account
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
@@ -38,26 +40,89 @@ func (c OIDCConfig) Enabled() bool {
 	return c.Issuer != "" && c.ClientID != "" && c.ClientSecret != "" && c.CookieSecret != ""
 }
 
+// initRetryInterval 初始化失败后的最小重试间隔。
+//
+// akasha 不可达时每个请求都去拉一次 discovery, 会在它恢复前把重试打成一场
+// 小型压测。几秒的滞后换来的是"它一起来就自动可用", 不需要重启 geass。
+const initRetryInterval = 15 * time.Second
+
 // OIDCHandler 挂载 /api/auth/oidc/{start,callback}。
+//
+// # flow 是【懒初始化】的
+//
+// 构造时会试着拉一次 akasha 的 discovery, 但【拉不到不算失败】——
+// 那只说明 akasha 此刻不可用, 而 geass 必须能独立运行:
+// akasha 在这个系统里是"登录页上的一个额外按钮", 不是 geass 的依赖。
+//
+// 让 geass 因为 akasha 没起就退出, 等于把一个可选增强变成了硬依赖 ——
+// 那时受影响的不是"第三方登录不能用", 而是整个站点起不来。
 type OIDCHandler struct {
-	flow     *oidcrp.Flow
+	mu   sync.Mutex
+	flow *oidcrp.Flow
+	// lastAttempt 上次尝试初始化的时刻, 用于限流重试。
+	lastAttempt time.Time
+
+	cfg      OIDCConfig
+	user     *client.UserClients
 	svc      *OIDCService
 	frontend string
 	logger   *slog.Logger
 }
 
-// NewOIDCHandler 构造。会拉取 akasha 的 discovery 文档 —— 配置错或对方不可达
-// 时在这里就失败, 而不是等第一个用户来点登录。
-func NewOIDCHandler(ctx context.Context, cfg OIDCConfig, user *client.UserClients, logger *slog.Logger) (*OIDCHandler, error) {
+// NewOIDCHandler 构造。
+//
+// 会【尝试】拉取 akasha 的 discovery 文档, 但拉不到只记一条 WARN 并继续 ——
+// 之后每次请求会重试 (有最小间隔), akasha 一起来就自动可用, 不需要重启 geass。
+//
+// 这个函数因此【不返回 error】: 没有任何理由让 geass 起不来。
+func NewOIDCHandler(ctx context.Context, cfg OIDCConfig, user *client.UserClients, logger *slog.Logger) *OIDCHandler {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	h := &OIDCHandler{
+		cfg:      cfg,
+		user:     user,
 		svc:      NewOIDCService(user, logger),
 		frontend: strings.TrimRight(cfg.FrontendBaseURL, "/"),
 		logger:   logger,
 	}
+	// 启动时先试一次 —— 配置写错 (issuer 打错字、client_id 不存在) 应当在
+	// 启动日志里立刻可见, 而不是等第一个用户来点登录。只是它【不阻断启动】。
+	if err := h.ensureFlow(ctx); err != nil {
+		logger.Warn("akasha 第三方登录暂不可用, 将在请求时重试",
+			"issuer", cfg.Issuer, "err", err)
+	} else {
+		logger.Info("akasha 第三方登录已就绪", "issuer", cfg.Issuer)
+	}
+	return h
+}
 
+// ensureFlow 确保 flow 已初始化; 已就绪则直接返回。
+//
+// 失败时按 initRetryInterval 限流, 免得 akasha 不可用期间每个请求都去拉一次
+// discovery —— 那会在它恢复前把重试打成一场小型压测。
+func (h *OIDCHandler) ensureFlow(ctx context.Context) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.flow != nil {
+		return nil
+	}
+	if time.Since(h.lastAttempt) < initRetryInterval {
+		return errors.New("akasha 暂不可用, 稍后重试")
+	}
+	h.lastAttempt = time.Now()
+
+	flow, err := h.newFlow(ctx)
+	if err != nil {
+		return err
+	}
+	h.flow = flow
+	h.logger.Info("akasha 第三方登录已就绪", "issuer", h.cfg.Issuer)
+	return nil
+}
+
+func (h *OIDCHandler) newFlow(ctx context.Context) (*oidcrp.Flow, error) {
+	cfg := h.cfg
 	flow, err := oidcrp.New(ctx, oidcrp.Config{
 		IssuerURL:    cfg.Issuer,
 		ClientID:     cfg.ClientID,
@@ -70,7 +135,7 @@ func NewOIDCHandler(ctx context.Context, cfg OIDCConfig, user *client.UserClient
 		CookiePrefix: "geass_oidc_",
 		CookiePath:   "/api/auth/oidc/",
 		CookieSecure: cfg.CookieSecure,
-		Logger:       logger,
+		Logger:       h.logger,
 
 		OnAuthenticated: h.onAuthenticated,
 		OnError:         h.onError,
@@ -78,8 +143,7 @@ func NewOIDCHandler(ctx context.Context, cfg OIDCConfig, user *client.UserClient
 	if err != nil {
 		return nil, fmt.Errorf("初始化 akasha 登录流程失败: %w", err)
 	}
-	h.flow = flow
-	return h, nil
+	return flow, nil
 }
 
 // Register 挂载到 mux。
@@ -88,8 +152,27 @@ func NewOIDCHandler(ctx context.Context, cfg OIDCConfig, user *client.UserClient
 // 而 oapi-codegen 的类型化 handler 是为 JSON 设计的。规格里仍然登记了它们
 // (见 gateway.yaml), 只是实现绕开生成层。
 func (h *OIDCHandler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/auth/oidc/start", h.flow.Start)
-	mux.HandleFunc("GET /api/auth/oidc/callback", h.flow.Callback)
+	// 包一层懒初始化 —— 端点【总是】注册, 即使 akasha 此刻不可达。
+	// 否则 akasha 起晚一步, geass 就得重启才能认出它。
+	mux.HandleFunc("GET /api/auth/oidc/start", h.withFlow(func(f *oidcrp.Flow) http.HandlerFunc { return f.Start }))
+	mux.HandleFunc("GET /api/auth/oidc/callback", h.withFlow(func(f *oidcrp.Flow) http.HandlerFunc { return f.Callback }))
+}
+
+// withFlow 请求到来时确保 flow 可用; 不可用则回一个明确的失败页而非 500。
+func (h *OIDCHandler) withFlow(pick func(*oidcrp.Flow) http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := h.ensureFlow(r.Context()); err != nil {
+			h.logger.Warn("akasha 第三方登录不可用", "err", err)
+			// 送回前端并给出原因码 —— 用户看到"第三方登录暂不可用",
+			// 而不是一个白页或 500。密码登录不受任何影响。
+			h.onError(w, r, oidcrp.ReasonUpstream)
+			return
+		}
+		h.mu.Lock()
+		f := h.flow
+		h.mu.Unlock()
+		pick(f)(w, r)
+	}
 }
 
 // onAuthenticated akasha 那边验完了, 换成 geass 自己的 token 并送回前端。

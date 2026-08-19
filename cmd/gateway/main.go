@@ -77,13 +77,15 @@ func main() {
 		FrontendBaseURL: cfg.FrontendBaseURL,
 	}
 	if oidcCfg.Enabled() {
-		h, err := account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default())
-		if err != nil {
-			slog.Error("初始化 akasha 第三方登录失败", "err", err)
-			os.Exit(1)
-		}
-		oidcHandler = h
-		slog.Info("akasha 第三方登录已启用", "issuer", cfg.AkashaIssuer)
+		// ⚠️ 【不因 akasha 不可用而退出】。
+		//
+		// akasha 在这个系统里是"登录页上的一个额外按钮", 不是 geass 的依赖 ——
+		// 各应用保留自己完整的本地密码登录, 不接 akasha 也能独立运行。
+		// 让 geass 因为它没起就退出, 等于把可选增强变成了硬依赖:
+		// 那时受影响的不是"第三方登录不能用", 而是整个站点起不来。
+		//
+		// 构造函数内部会试一次并记日志; 拉不到就懒初始化, akasha 一起来就自动可用。
+		oidcHandler = account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default())
 	} else {
 		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
 	}
