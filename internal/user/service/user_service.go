@@ -81,20 +81,20 @@ type UserService interface {
 
 // UserServiceConfig 是 UserService 的配置 (邮件相关)。
 type UserServiceConfig struct {
-	FrontendURL     string        // 拼邮件链接用, e.g. "https://geass.bukahou.com"
-	VerifyEmailTTL  time.Duration // 邮箱验证 token TTL, 默认 24h
+	FrontendURL      string        // 拼邮件链接用, e.g. "https://geass.bukahou.com"
+	VerifyEmailTTL   time.Duration // 邮箱验证 token TTL, 默认 24h
 	ResetPasswordTTL time.Duration // 密码重置 token TTL, 默认 1h
 }
 
 type userService struct {
-	cfg          UserServiceConfig
-	userRepo     repository.UserRepository
-	sessionRepo  repository.SessionRepository
-	settingRepo  repository.SettingRepository
-	statsRepo    repository.StatsRepository
-	loginRepo    repository.LoginRepository
-	verifStore   verification.Store
-	mailer       mailer.Mailer
+	cfg         UserServiceConfig
+	userRepo    repository.UserRepository
+	sessionRepo repository.SessionRepository
+	settingRepo repository.SettingRepository
+	statsRepo   repository.StatsRepository
+	loginRepo   repository.LoginRepository
+	verifStore  verification.Store
+	mailer      mailer.Mailer
 }
 
 // NewUserService 工厂构造。
