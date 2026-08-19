@@ -72,6 +72,10 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 	if errors.Is(err, service.ErrInvalidCredentials) {
 		return nil, unauthenticated(err)
 	}
+	// 第三方账号没有密码 —— 这是"请求本身无意义"而非"凭证不对", 用 400 而非 401
+	if errors.Is(err, service.ErrPasswordOpOnFederated) {
+		return nil, invalidArg(err)
+	}
 	if errors.Is(err, password.ErrTooShort) {
 		return nil, invalidArg(err)
 	}
@@ -273,6 +277,9 @@ func (a *UserAPI) ResetPassword(ctx context.Context, req *connect.Request[userv1
 	// 未登录, 不需 metadata
 	err := a.svc.ResetPassword(ctx, req.Msg.GetEmail(), req.Msg.GetCode(), req.Msg.GetNewPassword())
 	if errors.Is(err, service.ErrInvalidCode) {
+		return nil, invalidArg(err)
+	}
+	if errors.Is(err, service.ErrPasswordOpOnFederated) {
 		return nil, invalidArg(err)
 	}
 	if errors.Is(err, password.ErrTooShort) {
