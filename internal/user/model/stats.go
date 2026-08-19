@@ -10,22 +10,22 @@ import "time"
 //   - 实际更新由 history / favorite 服务在播放/收藏时反向更新 (跨服务异步, 暂未实现)
 //   - 当前 GetStats 找不到时返回默认零值 (lazy create)
 type Stats struct {
-	ID                int64     `gorm:"column:id;primaryKey"`
-	UserID            int64     `gorm:"column:user_id"`
-	TotalWatchTime    int32     `gorm:"column:total_watch_time"` // 秒
-	TotalPlays        int32     `gorm:"column:total_plays"`
-	AnimeCount        int32     `gorm:"column:anime_count"`
-	AVCount           int32     `gorm:"column:av_count"`
-	UraAnimeCount     int32     `gorm:"column:ura_anime_count"`
-	ThreedCount       int32     `gorm:"column:threed_count"`
-	MusicCount        int32     `gorm:"column:music_count"`
-	FavoriteCount     int32     `gorm:"column:favorite_count"`
-	LastWatchDate     *time.Time `gorm:"column:last_watch_date"`    // DATE, nullable
-	MostWatchedGenre  string    `gorm:"column:most_watched_genre"`
-	StreakDays        int32     `gorm:"column:streak_days"`
-	LongestStreak     int32     `gorm:"column:longest_streak"`
-	CreatedAt         time.Time `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt         time.Time `gorm:"column:updated_at;autoUpdateTime"`
+	ID               int64      `gorm:"column:id;primaryKey"`
+	UserID           int64      `gorm:"column:user_id"`
+	TotalWatchTime   int32      `gorm:"column:total_watch_time"` // 秒
+	TotalPlays       int32      `gorm:"column:total_plays"`
+	AnimeCount       int32      `gorm:"column:anime_count"`
+	AVCount          int32      `gorm:"column:av_count"`
+	UraAnimeCount    int32      `gorm:"column:ura_anime_count"`
+	ThreedCount      int32      `gorm:"column:threed_count"`
+	MusicCount       int32      `gorm:"column:music_count"`
+	FavoriteCount    int32      `gorm:"column:favorite_count"`
+	LastWatchDate    *time.Time `gorm:"column:last_watch_date"` // DATE, nullable
+	MostWatchedGenre string     `gorm:"column:most_watched_genre"`
+	StreakDays       int32      `gorm:"column:streak_days"`
+	LongestStreak    int32      `gorm:"column:longest_streak"`
+	CreatedAt        time.Time  `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt        time.Time  `gorm:"column:updated_at;autoUpdateTime"`
 }
 
 func (Stats) TableName() string { return "user_stats" }

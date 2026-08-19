@@ -22,6 +22,30 @@ type Config struct {
 	HistoryURL  string `env:"GEASS_HISTORY_GRPC_URL"  envDefault:"http://localhost:9003"`
 	FavoriteURL string `env:"GEASS_FAVORITE_GRPC_URL" envDefault:"http://localhost:9004"`
 
+	// ========== 第三方登录 (akasha) ==========
+	//
+	// 全部留空时不注册 /api/auth/oidc/* 端点 —— 让"没配置"与"配置错了"
+	// 在启动时就区分开, 而不是等用户点了按钮才 500。
+	//
+	// AkashaIssuer 中枢的 issuer, 例如 https://akasha.bukahou.com。
+	// 启动时会拉它的 discovery 文档, 拉不到即启动失败。
+	AkashaIssuer string `env:"GEASS_AKASHA_ISSUER"`
+	// AkashaClientID / AkashaClientSecret 在 akasha 处注册得到。
+	// geass 是 confidential client: 换票在服务端完成, secret 不经过浏览器。
+	AkashaClientID     string `env:"GEASS_AKASHA_CLIENT_ID"`
+	AkashaClientSecret string `env:"GEASS_AKASHA_CLIENT_SECRET"`
+	// AkashaRedirectURL 必须与 akasha 那边登记的回调【逐字一致】——
+	// 差一个字符就会被它的白名单拒绝 (那道白名单正是防开放重定向的关键)。
+	AkashaRedirectURL string `env:"GEASS_AKASHA_REDIRECT_URL" envDefault:"http://localhost:8080/api/auth/oidc/callback"`
+	// AkashaCookieSecret 登录流程状态 cookie 的签名密钥 (会经 HKDF 派生)。
+	// 建议 32 字节以上随机串; 与 akasha 那边的 salt 无关, 各自独立。
+	AkashaCookieSecret string `env:"GEASS_AKASHA_COOKIE_SECRET"`
+	// AkashaCookieSecure 生产必须 true。
+	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE" envDefault:"false"`
+	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geassv3.bukahou.com。
+	// token 以 URL fragment 形式带过去 —— fragment 永远不发给服务器。
+	FrontendBaseURL string `env:"GEASS_FRONTEND_BASE_URL" envDefault:"http://localhost:3000"`
+
 	// ========== CORS ==========
 	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,http://localhost:3000"
 	CORSAllowedOrigins string `env:"GEASS_GATEWAY_CORS_ORIGINS" envDefault:"*"`

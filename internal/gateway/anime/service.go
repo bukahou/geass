@@ -265,8 +265,9 @@ func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
 
 // ListUsedTags 取 anime 在用标签 (去重, 带名字)。
 // 编排两次下游 (串行, 第二次依赖第一次的 id):
-//   ① anime.ListUsedTagIDs → 在用 tag_id (去重)
-//   ② tag.ListByIDs(ids)   → 换成 {id, name, tagType}
+//
+//	① anime.ListUsedTagIDs → 在用 tag_id (去重)
+//	② tag.ListByIDs(ids)   → 换成 {id, name, tagType}
 func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
 	idsResp, err := s.media.Anime.ListUsedTagIDs(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedTagIDsRequest{}))
 	if err != nil {

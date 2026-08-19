@@ -33,16 +33,19 @@ func toAdminUserDTO(u *userv1.User) api.AdminUser {
 		return api.AdminUser{}
 	}
 	return api.AdminUser{
-		Id:            u.Id,
-		Username:      u.Username,
-		Role:          u.Role,
-		Status:        u.Status,
-		Name:          ptr(u.Name),
-		Email:         ptr(u.Email),
-		AvatarUrl:     ptr(u.AvatarUrl),
-		Avatar:        ptr(u.Avatar),
-		LastLoginAt:   timePtr(u.LastLoginAt),
-		LoginCount:    ptr(u.LoginCount),
+		Id:          u.Id,
+		Username:    u.Username,
+		Role:        u.Role,
+		Status:      u.Status,
+		Name:        ptr(u.Name),
+		Email:       ptr(u.Email),
+		AvatarUrl:   ptr(u.AvatarUrl),
+		Avatar:      ptr(u.Avatar),
+		LastLoginAt: timePtr(u.LastLoginAt),
+		LoginCount:  ptr(u.LoginCount),
+		// 区分本地密码账号与第三方账号 —— 管理端据此决定要不要显示密码相关操作
+		AuthType:      adminAuthType(u.AuthType),
+		UpstreamEmail: ptr(u.UpstreamEmail),
 		EmailVerified: ptr(u.EmailVerified),
 		CreatedAt:     timePtr(u.CreatedAt),
 		UpdatedAt:     timePtr(u.UpdatedAt),
@@ -68,4 +71,17 @@ func toAdminUserPageDTO(p *userv1.UserPage) api.AdminUserPage {
 		PageSize:   p.PageSize,
 		TotalPages: totalPages(p.Total, p.PageSize),
 	}
+}
+
+// adminAuthType 把 proto 的裸字符串转成 DTO 的枚举类型。
+//
+// 空值当作 password: 存量用户是在 auth_type 列存在之前建的, DB 的 DEFAULT
+// 已经把它们填成 password, 但历史数据或直接写库的行可能是空 ——
+// 那时"本地密码账号"是唯一安全的假设 (它不会让管理端误以为某个账号没有密码)。
+func adminAuthType(v string) *api.AdminUserAuthType {
+	t := api.AdminUserAuthType(v)
+	if v == "" {
+		t = api.Password
+	}
+	return &t
 }

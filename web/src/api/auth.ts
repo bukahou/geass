@@ -25,6 +25,7 @@ import {
 } from "@/api/generated/user/user";
 import type { AuthUser } from "@/api/generated/model";
 import type { User } from "@/types/auth";
+import { apiConfig } from "@/api/core/config";
 
 // 新 BFF AuthUser → 前端 User (字段名对齐: id→userID, avatarUrl→avatar, createdAt→registrationDate)
 function toUser(a: AuthUser): User {
@@ -38,6 +39,32 @@ function toUser(a: AuthUser): User {
     role: a.role,
     registrationDate: a.createdAt as string | undefined,
   };
+}
+
+/**
+ * 用【显式传入的 token】取用户信息。
+ *
+ * 与 getUserInfo() 的区别: 后者依赖 axios 拦截器从 localStorage 里读 token,
+ * 而拦截器读的是 zustand persist 写进去的值 —— 那个写入不保证同步。
+ *
+ * 第三方登录的回调页正好卡在这个时序上: 它刚从 URL fragment 拿到 token,
+ * 还没写进 store。先写 store 再请求会踩两个坑:
+ *
+ *   ① persist 尚未落盘 → 拦截器读不到 token → 401
+ *   ② 为了让请求带上 token 而提前置 isAuthenticated=true, 但此时 user 还是空 →
+ *      依赖 user 的组件 (TopBar 等) 立刻渲染并崩掉
+ *
+ * 所以这里绕开拦截器: 显式带头、拿到用户之后再【一次性】写 store。
+ */
+export async function getUserInfoWithToken(accessToken: string): Promise<User> {
+  const res = await fetch(`${apiConfig.baseURL}/api/user/info`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    throw new Error(`获取用户信息失败 (HTTP ${res.status})`);
+  }
+  return toUser((await res.json()) as AuthUser);
 }
 
 export interface LoginResult {

@@ -16,6 +16,22 @@ openapi: 3.0.3
 #
 # v1 范围: 先做 anime 一个资源作样板, 验证整套设计 (URL/DTO/mapper/codegen)
 # 跑通后批量复制到 drama/av/uraanime/album/tag。
+#
+# ----------------------------------------------------------------------------
+# ⚠️ 本文件【不包含】的两个端点 (2026-08-19 定)
+#
+#   GET /api/auth/oidc/start      发起 akasha (身份中枢) 第三方登录
+#   GET /api/auth/oidc/callback   akasha 回调落点
+#
+# 它们是【浏览器导航】而不是 JSON API: 用户点击 → 302 去 akasha → 转一圈回来
+# → 302 去前端。前端永远不会用生成的 client 调它们, 而是 window.location 过去。
+#
+# 之所以不写进 paths, 是因为 strict-server 表达不了它们:
+# StrictServerInterface 的方法签名是 (ctx, RequestObject), 拿不到 *http.Request,
+# 因此【读不了 cookie】—— 而 OIDC 回调必须读 cookie (state 就在里面)。
+#
+# 写进 paths 只会得到一条"所有工具都得特殊对待"的条目, 比不写更容易误导。
+# 实现见 internal/gateway/account/oidc_handler.go, 手工挂载在 BaseRouter 上。
 # ============================================================================
 
 info:
@@ -2528,6 +2544,19 @@ components:
         role:          { type: integer, format: int32, description: 1=普通 2=VIP 3=管理员 }
         createdAt:     { type: string, format: date-time, nullable: true }
         updatedAt:     { type: string, format: date-time, nullable: true }
+        authType:
+          type: string
+          enum: [password, federated]
+          description: >-
+            账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。
+            第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作
+            (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。
+        upstreamEmail:
+          type: string
+          description: >-
+            上游 IdP 声称的邮箱, 仅第三方账号有值。
+            ⚠️ 与 email 是两回事: email 是用户向 geass 证明过的联系方式 (注册时验过码),
+            这个只是上游的说法。可以展示, 但不得用于任何认证或账号匹配。
 
     AdminUserPage:
       type: object

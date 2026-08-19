@@ -36,13 +36,22 @@ func NewGormDB(dsn string) (*gorm.DB, error) {
 		logger.Config{
 			SlowThreshold:             time.Second,
 			LogLevel:                  logger.Warn,
-			IgnoreRecordNotFoundError: true, // GetByID 找不到是业务正常, 不打 warn
+			IgnoreRecordNotFoundError: true,  // GetByID 找不到是业务正常, 不打 warn
 			Colorful:                  false, // JSON 日志环境不输出 ANSI 色码
 		},
 	)
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger: gormLogger,
+		// TranslateError 把驱动特定的错误翻译成 GORM 的哨兵错误
+		// (1062 → gorm.ErrDuplicatedKey 等), 让业务层能用 errors.Is 判断。
+		//
+		// 不开的话只有两条路: 要么 import go-sql-driver 去匹配错误码 (业务层
+		// 就此绑死驱动), 要么解析错误字符串 (随 MySQL/TiDB 版本漂移)。
+		//
+		// 对现有代码零影响 —— 它只是【多】翻译几种错误, 已在用的
+		// gorm.ErrRecordNotFound 行为完全不变。
+		TranslateError: true,
 	})
 	if err != nil {
 		return nil, err
