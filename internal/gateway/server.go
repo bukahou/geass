@@ -5,8 +5,9 @@
 //   - router.go: 其余 Connect path → httputil.ReverseProxy 透传 (旧, 逐步退役)
 //
 // 装配机制 (Go struct embedding):
-//   生成的 StrictServerInterface 当前只有 anime 7 个方法, bffServer 嵌入 *anime.Handler 即满足。
-//   未来加 drama/av..., 各自一个 feature 包 + 嵌入一个 Handler, 自动补齐对应方法 (方法名不冲突)。
+//
+//	生成的 StrictServerInterface 当前只有 anime 7 个方法, bffServer 嵌入 *anime.Handler 即满足。
+//	未来加 drama/av..., 各自一个 feature 包 + 嵌入一个 Handler, 自动补齐对应方法 (方法名不冲突)。
 //
 // 错误映射 (两层钩子统一成 Error{code,message} JSON):
 //   - 参数绑定失败 (如 id 非数字)       → 400 invalid_argument
@@ -30,8 +31,8 @@ import (
 	"github.com/bukahou/geass-v3/internal/gateway/album"
 	"github.com/bukahou/geass-v3/internal/gateway/anime"
 	"github.com/bukahou/geass-v3/internal/gateway/av"
-	"github.com/bukahou/geass-v3/internal/gateway/clip"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/clip"
 	"github.com/bukahou/geass-v3/internal/gateway/drama"
 	"github.com/bukahou/geass-v3/internal/gateway/favorite"
 	"github.com/bukahou/geass-v3/internal/gateway/history"
@@ -43,9 +44,9 @@ import (
 // 各 feature 的 handler 类型都叫 Handler, 直接嵌入会因字段同名冲突。
 // 用类型别名给每个起不同的嵌入字段名 (别名嵌入时字段名取别名, 方法集照常提升)。
 type (
-	animeAPI = anime.Handler
-	dramaAPI = drama.Handler
-	tagAPI   = tag.Handler
+	animeAPI    = anime.Handler
+	dramaAPI    = drama.Handler
+	tagAPI      = tag.Handler
 	albumAPI    = album.Handler
 	avAPI       = av.Handler
 	uraanimeAPI = uraanime.Handler
@@ -75,15 +76,17 @@ type bffServer struct {
 }
 
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
-func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, logger *slog.Logger) http.Handler {
+// oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
+// 与"配置错了但端点还在"相比, 这个失败更直白。
+func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, oidc *account.OIDCHandler, logger *slog.Logger) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
 
 	srv := &bffServer{
-		animeAPI: anime.NewHandler(media, logger),
-		dramaAPI: drama.NewHandler(media, logger),
-		tagAPI:   tag.NewHandler(media, logger),
+		animeAPI:    anime.NewHandler(media, logger),
+		dramaAPI:    drama.NewHandler(media, logger),
+		tagAPI:      tag.NewHandler(media, logger),
 		albumAPI:    album.NewHandler(media, logger),
 		avAPI:       av.NewHandler(media, logger),
 		uraanimeAPI: uraanime.NewHandler(media, logger),
@@ -117,8 +120,17 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		},
 	)
 
+	// 第三方登录的两个端点手工挂在 BaseRouter 上, 不走 oapi-codegen ——
+	// 它们是浏览器导航 (302 + Set-Cookie + 读 cookie), 而 StrictServerInterface
+	// 的签名是 (ctx, RequestObject), 拿不到 *http.Request 也就读不了 cookie。
+	// 规格里为此专门写了说明 (见 api/openapi/gateway.yaml 顶部)。
+	mux := http.NewServeMux()
+	if oidc != nil {
+		oidc.Register(mux)
+	}
+
 	return gatewayapi.HandlerWithOptions(strictSI, gatewayapi.StdHTTPServerOptions{
-		BaseRouter:       http.NewServeMux(),
+		BaseRouter:       mux,
 		ErrorHandlerFunc: bindErr,
 	})
 }

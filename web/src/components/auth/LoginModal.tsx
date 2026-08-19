@@ -5,6 +5,7 @@ import { X, User, Lock, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import { login as loginApi } from "@/api/auth";
+import { apiConfig } from "@/api/core/config";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 
 type LoginView = "login" | "forgot";
@@ -13,6 +14,21 @@ interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSwitchToRegister?: () => void;
+}
+
+/**
+ * 发起第三方登录。
+ *
+ * 用 <a href> 而不是 fetch —— 这是一次【浏览器导航】: 网关会 302 去 akasha,
+ * akasha 再 302 去 Google, 转一圈才回来。XHR 跟不了这个链条, 而且中途要种
+ * cookie、要显示 Google 的账号选择器, 都必须是真实的页面跳转。
+ *
+ * next 带上当前页面路径, 登录完成后回到用户原本在看的地方。
+ */
+function akashaLoginURL(): string {
+  const next =
+    typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
+  return `${apiConfig.baseURL}/api/auth/oidc/start?next=${encodeURIComponent(next)}`;
 }
 
 export function LoginModal({
@@ -217,6 +233,21 @@ export function LoginModal({
               )}
             </button>
           </form>
+
+          {/* 第三方登录 (akasha 身份中枢) */}
+          <div className="mt-5">
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
+              <span className="text-xs text-gray-400 dark:text-gray-500">或</span>
+              <span className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
+            </div>
+            <a
+              href={akashaLoginURL()}
+              className="mt-4 flex h-11 w-full items-center justify-center rounded-lg border border-gray-200 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-white/15 dark:text-gray-200 dark:hover:bg-white/5"
+            >
+              使用 Akasha 账号登录
+            </a>
+          </div>
 
           {/* 忘记密码 */}
           <div className="mt-4 text-center">

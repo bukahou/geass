@@ -15,12 +15,14 @@ import (
 // 这是本包与应用之间【唯一】的接缝: 上游身份是通用的, "这个身份对应我系统里
 // 的谁、要不要建号、发什么 token"则完全是应用自己的事。
 //
-// w 传进来是为了让调用方能种自己的 cookie (例如把本应用的 token 写进去)。
+// 签名与 http.Handler 同形 (w, r) 是有意的: 调用方几乎一定需要请求里的东西 ——
+// 种 cookie 要 w, 取 X-Forwarded-For / User-Agent 要 r, ctx 也从 r 里拿。
+//
 // 返回的 redirectTo 是最终要把浏览器送去的地方 —— 调用方【不要】自己调
 // http.Redirect, 由本包统一处理, 免得出现"跳了两次"。
 //
 // 返回 error 时本包会渲染失败页, 且【不会】泄漏 error 的内容给用户。
-type OnAuthenticated func(ctx context.Context, w http.ResponseWriter, res Result) (redirectTo string, err error)
+type OnAuthenticated func(w http.ResponseWriter, r *http.Request, res Result) (redirectTo string, err error)
 
 // OnError 登录失败时的展示方式。可选 —— 不设则回一个极简的纯文本页。
 //
@@ -198,7 +200,7 @@ func (f *Flow) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 到这里身份已经可信。接下来是应用自己的事。
-	redirectTo, err := f.cfg.OnAuthenticated(r.Context(), w, Result{Identity: identity, Next: fs.Next})
+	redirectTo, err := f.cfg.OnAuthenticated(w, r, Result{Identity: identity, Next: fs.Next})
 	if err != nil {
 		f.log.Error("应用侧处理登录身份失败", "err", err)
 		f.fail(w, r, ReasonApplication)

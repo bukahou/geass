@@ -18,6 +18,7 @@ import (
 	"os"
 
 	"github.com/bukahou/geass-v3/internal/gateway"
+	"github.com/bukahou/geass-v3/internal/gateway/account"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 	"github.com/bukahou/geass-v3/internal/gateway/config"
 	"github.com/bukahou/geass-v3/internal/gateway/middleware"
@@ -61,8 +62,34 @@ func main() {
 		FavoriteURL: cfg.FavoriteURL,
 	})
 
+	// ---- 第三方登录 (akasha) ----
+	// 配置不全时【不启用】而非报错: 开发环境常常只跑后端不接 akasha,
+	// 那时缺配置是正常状态, 不该让整个网关起不来。
+	// 但配置【全了却连不上】必须启动失败 —— 那是配错了, 拖到用户点登录才暴露更糟。
+	var oidcHandler *account.OIDCHandler
+	oidcCfg := account.OIDCConfig{
+		Issuer:          cfg.AkashaIssuer,
+		ClientID:        cfg.AkashaClientID,
+		ClientSecret:    cfg.AkashaClientSecret,
+		RedirectURL:     cfg.AkashaRedirectURL,
+		CookieSecret:    cfg.AkashaCookieSecret,
+		CookieSecure:    cfg.AkashaCookieSecure,
+		FrontendBaseURL: cfg.FrontendBaseURL,
+	}
+	if oidcCfg.Enabled() {
+		h, err := account.NewOIDCHandler(context.Background(), oidcCfg, userClients, slog.Default())
+		if err != nil {
+			slog.Error("初始化 akasha 第三方登录失败", "err", err)
+			os.Exit(1)
+		}
+		oidcHandler = h
+		slog.Info("akasha 第三方登录已启用", "issuer", cfg.AkashaIssuer)
+	} else {
+		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
+	}
+
 	// ---- 新路: 对外 REST BFF ----
-	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, slog.Default())
+	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
 	authMW := middleware.NewAuth(authClient, classifier, slog.Default())
@@ -86,7 +113,7 @@ func main() {
 	})
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))     // 新 BFF: CORS → REST 验签/角色 → BFF
 	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff))) // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
-	mux.Handle("/", corsMW(authMW.Handler(router)))      // 旧 Connect 透传: 保留验签
+	mux.Handle("/", corsMW(authMW.Handler(router)))          // 旧 Connect 透传: 保留验签
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

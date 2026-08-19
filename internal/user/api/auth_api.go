@@ -56,6 +56,47 @@ func (a *AuthAPI) Login(ctx context.Context, req *connect.Request[userv1.LoginRe
 
 // ============ SendRegisterCode ============
 
+// LoginWithIdentity 第三方身份登录。
+//
+// ⚠️ 本端点【不做任何密码学验证】—— 调用方 (gateway) 已经完成 id_token 验签、
+// nonce 比对、aud/iss/exp 校验。能调到这里就等于已经证明了身份。
+//
+// 推论: 它【绝不可】暴露到公网。user 服务只监听内网, gateway 是唯一入口 ——
+// 这一点与其他"公开端点"(Login / Register) 有本质区别, 后者自带认证。
+func (a *AuthAPI) LoginWithIdentity(ctx context.Context, req *connect.Request[userv1.LoginWithIdentityRequest]) (*connect.Response[userv1.LoginResponse], error) {
+	if req.Msg.GetProvider() == "" || req.Msg.GetSubject() == "" {
+		// 缺这两个就无从认账 —— 建号会建出一条谁也对应不上的记录
+		return nil, invalidArg(errors.New("provider 与 subject 不能为空"))
+	}
+
+	result, err := a.svc.LoginWithIdentity(ctx, service.FederatedLoginInput{
+		Provider:          req.Msg.GetProvider(),
+		Subject:           req.Msg.GetSubject(),
+		Email:             req.Msg.GetEmail(),
+		Name:              req.Msg.GetName(),
+		PreferredUsername: req.Msg.GetPreferredUsername(),
+		AvatarURL:         req.Msg.GetAvatarUrl(),
+		ClientIP:          req.Msg.GetClientIp(),
+		DeviceInfo:        req.Msg.GetDeviceInfo(),
+		UserAgent:         req.Msg.GetUserAgent(),
+	})
+	if errors.Is(err, service.ErrUserBanned) {
+		return nil, permissionDenied(err)
+	}
+	if err != nil {
+		return nil, internalErr(err)
+	}
+
+	// 与密码登录返回同一个 LoginResponse —— 出口只有一个, 上层不必分辨来路
+	return connect.NewResponse(&userv1.LoginResponse{
+		AccessToken:      result.AccessToken,
+		RefreshToken:     result.RefreshToken,
+		AccessExpiresAt:  timestamppb.New(result.AccessExpiresAt),
+		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
+		User:             userToProto(result.User),
+	}), nil
+}
+
 func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[userv1.SendRegisterCodeRequest]) (*connect.Response[userv1.SendRegisterCodeResponse], error) {
 	err := a.svc.SendRegisterCode(ctx, service.SendRegisterCodeInput{
 		Username: req.Msg.GetUsername(),

@@ -31,9 +31,9 @@ import (
 // media 进程内含 anime/drama/av/uraanime/album/tag 6 个 service,
 // 共用一个 baseURL (media:9002)。v1 先接 anime, 其余随样板复制时补。
 type MediaClients struct {
-	Anime animev1connect.AnimeServiceClient
-	Drama dramav1connect.DramaServiceClient
-	Tag   tagv1connect.TagServiceClient
+	Anime    animev1connect.AnimeServiceClient
+	Drama    dramav1connect.DramaServiceClient
+	Tag      tagv1connect.TagServiceClient
 	Album    albumv1connect.AlbumServiceClient
 	Av       avv1connect.AVServiceClient
 	UraAnime uraanimev1connect.UraAnimeServiceClient
@@ -45,9 +45,9 @@ type MediaClients struct {
 func NewMediaClients(baseURL string) *MediaClients {
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 	return &MediaClients{
-		Anime: animev1connect.NewAnimeServiceClient(httpClient, baseURL),
-		Drama: dramav1connect.NewDramaServiceClient(httpClient, baseURL),
-		Tag:   tagv1connect.NewTagServiceClient(httpClient, baseURL),
+		Anime:    animev1connect.NewAnimeServiceClient(httpClient, baseURL),
+		Drama:    dramav1connect.NewDramaServiceClient(httpClient, baseURL),
+		Tag:      tagv1connect.NewTagServiceClient(httpClient, baseURL),
 		Album:    albumv1connect.NewAlbumServiceClient(httpClient, baseURL),
 		Av:       avv1connect.NewAVServiceClient(httpClient, baseURL),
 		UraAnime: uraanimev1connect.NewUraAnimeServiceClient(httpClient, baseURL),

@@ -123,6 +123,16 @@ service AuthService {
   // user_id 从请求体推断 (此时未登录)。
   rpc Login(LoginRequest) returns (LoginResponse);
 
+  // LoginWithIdentity 第三方身份登录 (akasha 中枢)。
+  //
+  // 与 Login 【并列】而非嵌套: 它们是两条平等的认证路径, 共用同一个出口 ——
+  // 不管从哪条路进来, 拿到的都是 geass 自己签的同一种 token。
+  //
+  // ⚠️ 调用方 (gateway) 必须【已经完成】id_token 验签、nonce 比对、
+  // aud/iss/exp 校验。本 RPC 不做任何密码学验证, 它只回答"这个 subject 是谁"。
+  // 换言之: 能调到这个端点就等于已经证明了身份 —— 它【绝不可】暴露到公网。
+  rpc LoginWithIdentity(LoginWithIdentityRequest) returns (LoginResponse);
+
   // SendRegisterCode 发注册验证码: fail-fast 查 username+email 重复 → 6 位码存内存(10min) → 发邮件。
   // 用户还未创建 (无登录态), 走公开端点。
   rpc SendRegisterCode(SendRegisterCodeRequest) returns (SendRegisterCodeResponse);
@@ -151,6 +161,28 @@ message LoginResponse {
   google.protobuf.Timestamp access_expires_at = 3;
   google.protobuf.Timestamp refresh_expires_at = 4;
   User user = 5;
+}
+
+message LoginWithIdentityRequest {
+  // provider 上游名, 目前固定 "akasha"。
+  // 它参与 identities 的唯一索引 —— 改它等于把所有已建立的关联作废。
+  string provider = 1;
+  // subject ⭐ 上游给的身份键 (akasha 的 pairwise sub)。唯一的认账依据。
+  //
+  // ⚠️ pairwise 意味着它【只对 geass 有效】—— 同一个人在 atlhyper / atlantis
+  // 拿到的是完全不同的值。不可外传, 不可跨应用比对。
+  string subject = 2;
+
+  // 以下是建号素材, 全部【只是上游的说法】, 不构成任何认证依据。
+  string email = 3;               // 写进 users.upstream_email, 仅展示与发信
+  string name = 4;
+  string preferred_username = 5;  // 用户名素材; 冲突时由 user 服务自行加后缀
+  string avatar_url = 6;
+
+  // 以下三项同 LoginRequest, 供登录历史与 session 使用。
+  string client_ip = 7;
+  string device_info = 8;
+  string user_agent = 9;
 }
 
 message SendRegisterCodeRequest {

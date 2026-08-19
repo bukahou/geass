@@ -5,8 +5,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 	historyv1 "github.com/bukahou/geass-v3/gen/history/v1"
+	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 

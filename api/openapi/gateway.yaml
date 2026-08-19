@@ -16,6 +16,22 @@ openapi: 3.0.3
 #
 # v1 范围: 先做 anime 一个资源作样板, 验证整套设计 (URL/DTO/mapper/codegen)
 # 跑通后批量复制到 drama/av/uraanime/album/tag。
+#
+# ----------------------------------------------------------------------------
+# ⚠️ 本文件【不包含】的两个端点 (2026-08-19 定)
+#
+#   GET /api/auth/oidc/start      发起 akasha (身份中枢) 第三方登录
+#   GET /api/auth/oidc/callback   akasha 回调落点
+#
+# 它们是【浏览器导航】而不是 JSON API: 用户点击 → 302 去 akasha → 转一圈回来
+# → 302 去前端。前端永远不会用生成的 client 调它们, 而是 window.location 过去。
+#
+# 之所以不写进 paths, 是因为 strict-server 表达不了它们:
+# StrictServerInterface 的方法签名是 (ctx, RequestObject), 拿不到 *http.Request,
+# 因此【读不了 cookie】—— 而 OIDC 回调必须读 cookie (state 就在里面)。
+#
+# 写进 paths 只会得到一条"所有工具都得特殊对待"的条目, 比不写更容易误导。
+# 实现见 internal/gateway/account/oidc_handler.go, 手工挂载在 BaseRouter 上。
 # ============================================================================
 
 info:
