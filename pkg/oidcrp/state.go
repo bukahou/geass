@@ -191,6 +191,36 @@ func (k *stateKeeper) finish(w http.ResponseWriter, r *http.Request, state strin
 	return &fs, nil
 }
 
+// peek 只读取流程状态, 【不】清除 cookie、【不】校验是否过期。
+//
+// 存在的唯一理由: 用户在上游点取消时, 我们需要知道"他原本要回哪去"才能把他
+// 送回原处 (原生客户端尤其需要 —— 送错地方就等于让 App 的登录会话悬在那里)。
+// 而那条路径的设计是【不消费 state】, 让用户能直接再试一次。
+//
+// 仍然验签: 它决定一次重定向的目标, 不验就是开放重定向。
+// 不判过期: 拿它只为知道回跳目标, 一个过期流程的目标依然是那个目标。
+func (k *stateKeeper) peek(r *http.Request, state string) (*flowState, error) {
+	if state == "" {
+		return nil, errStateMissing
+	}
+	c, err := r.Cookie(k.cookieName(state))
+	if err != nil || c.Value == "" {
+		return nil, errStateMissing
+	}
+	payload, err := k.verify(c.Value)
+	if err != nil {
+		return nil, err
+	}
+	var fs flowState
+	if err := json.Unmarshal(payload, &fs); err != nil {
+		return nil, errStateBadSig
+	}
+	if subtle.ConstantTimeCompare([]byte(fs.State), []byte(state)) != 1 {
+		return nil, errStateMismatch
+	}
+	return &fs, nil
+}
+
 // clear 让浏览器立即丢弃该流程的 cookie。
 // 属性必须与写入时一致 (Path/Secure/SameSite), 否则浏览器会认作另一个 cookie 而删不掉。
 func (k *stateKeeper) clear(w http.ResponseWriter, state string) {
