@@ -31,12 +31,12 @@ func TestDefaultSafeNext(t *testing.T) {
 	}
 
 	for _, s := range allow {
-		if !defaultSafeNext(s) {
+		if !DefaultSafeNext(s) {
 			t.Errorf("%q 被拒了, 它是合法的本站路径", s)
 		}
 	}
 	for _, s := range deny {
-		if defaultSafeNext(s) {
+		if DefaultSafeNext(s) {
 			t.Errorf("⚠️ %q 被放行 —— 开放重定向", s)
 		}
 	}

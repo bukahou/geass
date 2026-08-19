@@ -29,7 +29,11 @@ type OnAuthenticated func(w http.ResponseWriter, r *http.Request, res Result) (r
 // reason 是稳定的原因码 (见 Reason* 常量), 不是给人看的文案 ——
 // 直接把它显示给用户等于让攻击者能构造 /callback?...&error=<任意文案>
 // 借可信域名伪造提示。文案由调用方按白名单映射。
-type OnError func(w http.ResponseWriter, r *http.Request, reason string)
+// next 是本次流程的回跳目标 (已过 SafeNext 校验); 上下文丢失时为空串。
+//
+// 带上它, 调用方才能把【失败】也送回原生客户端。否则原生登录一旦失败,
+// 系统认证会话会停在一个网页上等用户手动关 —— App 侧收不到任何回调。
+type OnError func(w http.ResponseWriter, r *http.Request, reason, next string)
 
 // 失败原因码。
 const (
@@ -130,7 +134,7 @@ func applyDefaults(cfg *Config) {
 		cfg.FlowTTL = 10 * time.Minute
 	}
 	if cfg.SafeNext == nil {
-		cfg.SafeNext = defaultSafeNext
+		cfg.SafeNext = DefaultSafeNext
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -157,7 +161,7 @@ func (f *Flow) Start(w http.ResponseWriter, r *http.Request) {
 	fs, err := f.keeper.begin(w, next)
 	if err != nil {
 		f.log.Error("生成登录流程状态失败", "err", err)
-		f.fail(w, r, ReasonUpstream)
+		f.fail(w, r, ReasonUpstream, next)
 		return
 	}
 	http.Redirect(w, r, f.provider.authCodeURL(fs), http.StatusFound)
@@ -172,7 +176,15 @@ func (f *Flow) Callback(w http.ResponseWriter, r *http.Request) {
 		f.log.Info("用户在上游取消或被拒绝", "reason", e)
 		// 这条路径【不消费 state】—— 状态 cookie 留着自然过期即可。
 		// 用户很可能只是想换个方式再试一次, 没必要现在就把上下文清掉。
-		f.fail(w, r, ReasonCancelled)
+		//
+		// 但仍要把回跳目标读出来 (peek 只验签不清除): 取消也是一种结局,
+		// 得把用户送回他来的地方 —— 原生客户端尤其如此, 送错地方就等于
+		// 让 App 的登录会话悬在那儿。读不出来就退化成空串。
+		var next string
+		if fs, err := f.keeper.peek(r, q.Get("state")); err == nil {
+			next = fs.Next
+		}
+		f.fail(w, r, ReasonCancelled, next)
 		return
 	}
 
@@ -181,21 +193,23 @@ func (f *Flow) Callback(w http.ResponseWriter, r *http.Request) {
 	fs, err := f.keeper.finish(w, r, q.Get("state"))
 	if err != nil {
 		f.log.Warn("登录状态校验失败", "err", err)
-		f.fail(w, r, ReasonState)
+		// 这里【拿不到】next —— 它本来就存在那个校验失败的 cookie 里。
+		// 调用方只能落回默认目标; 原生客户端因此收不到回调 (已知降级)。
+		f.fail(w, r, ReasonState, "")
 		return
 	}
 
 	code := q.Get("code")
 	if code == "" {
 		f.log.Warn("provider 未返回授权码")
-		f.fail(w, r, ReasonUpstream)
+		f.fail(w, r, ReasonUpstream, fs.Next)
 		return
 	}
 
 	identity, err := f.provider.exchange(r.Context(), code, fs)
 	if err != nil {
 		f.log.Error("换取上游身份失败", "err", err)
-		f.fail(w, r, ReasonUpstream)
+		f.fail(w, r, ReasonUpstream, fs.Next)
 		return
 	}
 
@@ -203,7 +217,7 @@ func (f *Flow) Callback(w http.ResponseWriter, r *http.Request) {
 	redirectTo, err := f.cfg.OnAuthenticated(w, r, Result{Identity: identity, Next: fs.Next})
 	if err != nil {
 		f.log.Error("应用侧处理登录身份失败", "err", err)
-		f.fail(w, r, ReasonApplication)
+		f.fail(w, r, ReasonApplication, fs.Next)
 		return
 	}
 	if redirectTo == "" {
@@ -212,9 +226,9 @@ func (f *Flow) Callback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectTo, http.StatusFound)
 }
 
-func (f *Flow) fail(w http.ResponseWriter, r *http.Request, reason string) {
+func (f *Flow) fail(w http.ResponseWriter, r *http.Request, reason, next string) {
 	if f.cfg.OnError != nil {
-		f.cfg.OnError(w, r, reason)
+		f.cfg.OnError(w, r, reason, next)
 		return
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -222,12 +236,16 @@ func (f *Flow) fail(w http.ResponseWriter, r *http.Request, reason string) {
 	fmt.Fprintf(w, "登录未完成 (%s)", reason)
 }
 
-// defaultSafeNext 只放行本站绝对路径。
+// DefaultSafeNext 只放行本站绝对路径, 是 Config.SafeNext 留空时的策略。
+//
+// 【导出】它是为了让调用方能在其之上扩展而不是重写 —— 例如原生客户端需要额外
+// 放行一个自定义 scheme 回调。把下面这几条开放重定向的判定复制一份出去,
+// 两份迟早会有一份忘了跟进, 而那种失效不会有任何外部症状。
 //
 // ⚠️ "//evil.com" 必须拦掉: 它以 / 开头, 看着像本站路径, 但浏览器会把它当作
 // 【协议相对 URL】解析成 https://evil.com —— 这是开放重定向最经典的绕过手法。
 // 同理 "/\evil.com" 在部分浏览器上等价于 "//evil.com"。
-func defaultSafeNext(next string) bool {
+func DefaultSafeNext(next string) bool {
 	if next == "" {
 		return false
 	}

@@ -46,6 +46,35 @@ func (c OIDCConfig) Enabled() bool {
 // 小型压测。几秒的滞后换来的是"它一起来就自动可用", 不需要重启 geass。
 const initRetryInterval = 15 * time.Second
 
+// nativeCallback 原生 App (iOS) 的回调地址。
+//
+// ⚠️ 这是【精确常量】, 不是前缀白名单。放行任意 "geass://" 开头的地址,
+// 等于把开放重定向的口子原样搬到自定义 scheme 上 —— 攻击者能让 geass
+// 把 token 甩到他控制的路径。
+//
+// ⚠️ 自定义 scheme 在 iOS 上任何 App 都能注册 (RFC 8252 §8.1)。挡住抢注的
+// 不是这个常量, 而是客户端必须用 ASWebAuthenticationSession —— 那个 API 由
+// 系统把回调直接交回发起会话的 App, 不走全局分发。换成别的打开方式,
+// 这条防线就没了, 且不会有任何报错。
+const nativeCallback = "geass://auth/callback"
+
+// isNative 判断这个回跳目标是不是原生客户端。
+//
+// 允许带 query (?then=/anime/123): 应用内目标由 App 自己挂在上面 ——
+// 对原生客户端来说 next 本身就是终点, 没有第二个位置放"登录后去哪"。
+func isNative(next string) bool {
+	return next == nativeCallback || strings.HasPrefix(next, nativeCallback+"?")
+}
+
+// safeNext 在 oidcrp 默认策略之上, 额外放行原生回调。
+//
+// 默认策略只认本站绝对路径 —— 那是给浏览器用的。原生 App 收不到 web 回调页,
+// 必须让它把自己的 URL 报上来。除此之外的判定 (//evil.com 之类) 一概复用
+// 上游实现, 不在这里重写。
+func safeNext(next string) bool {
+	return isNative(next) || oidcrp.DefaultSafeNext(next)
+}
+
 // OIDCHandler 挂载 /api/auth/oidc/{start,callback}。
 //
 // # flow 是【懒初始化】的
@@ -139,6 +168,7 @@ func (h *OIDCHandler) newFlow(ctx context.Context) (*oidcrp.Flow, error) {
 
 		OnAuthenticated: h.onAuthenticated,
 		OnError:         h.onError,
+		SafeNext:        safeNext,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("初始化 akasha 登录流程失败: %w", err)
@@ -163,9 +193,17 @@ func (h *OIDCHandler) withFlow(pick func(*oidcrp.Flow) http.HandlerFunc) http.Ha
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := h.ensureFlow(r.Context()); err != nil {
 			h.logger.Warn("akasha 第三方登录不可用", "err", err)
-			// 送回前端并给出原因码 —— 用户看到"第三方登录暂不可用",
+			// 送回发起方并给出原因码 —— 用户看到"第三方登录暂不可用",
 			// 而不是一个白页或 500。密码登录不受任何影响。
-			h.onError(w, r, oidcrp.ReasonUpstream)
+			//
+			// ⚠️ 这条路径上 flow 还没建起来, next 只能从 query 现取 ——
+			// 那是【攻击者可控】的原始输入, 必须先过 safeNext 才能当作
+			// 重定向目标。oidcrp 内部的调用点已经校验过, 这里没有。
+			next := r.URL.Query().Get("next")
+			if !safeNext(next) {
+				next = ""
+			}
+			h.onError(w, r, oidcrp.ReasonUpstream, next)
 			return
 		}
 		h.mu.Lock()
@@ -211,6 +249,11 @@ func (h *OIDCHandler) frontendCallbackURL(login *userv1.LoginResponse, next stri
 		// 给前端算 tokenExpiry 用; 秒数而非绝对时间, 免受客户端时钟偏差影响
 		frag.Set("expires_in", fmt.Sprintf("%d", int64(time.Until(exp.AsTime()).Seconds())))
 	}
+	// 原生客户端: next 本身【就是】终点, 不再往 web 前端拼路径。
+	// 系统认证会话看到这个 scheme 就结束并把 URL 交回 App。
+	if isNative(next) {
+		return next + "#" + frag.Encode()
+	}
 	if next != "" {
 		// next 已在 Start 那一刻过了 SafeNext 白名单, 这里原样带回给前端
 		frag.Set("next", next)
@@ -222,9 +265,15 @@ func (h *OIDCHandler) frontendCallbackURL(login *userv1.LoginResponse, next stri
 //
 // 不传文案: 直接回显会让攻击者能构造一个带任意提示的链接
 // (例如"账号异常, 请致电 XXX 解锁") 借可信域名行骗。文案由前端按白名单映射。
-func (h *OIDCHandler) onError(w http.ResponseWriter, r *http.Request, reason string) {
+func (h *OIDCHandler) onError(w http.ResponseWriter, r *http.Request, reason, next string) {
 	q := url.Values{}
 	q.Set("oidc_error", reason)
+	// 失败同样要回到发起方。原生客户端收不到 web 回调页 —— 送错地方,
+	// 用户就得手动关掉那个系统弹窗, App 侧只能等到一个"用户取消"。
+	if isNative(next) {
+		http.Redirect(w, r, nativeCallback+"?"+q.Encode(), http.StatusFound)
+		return
+	}
 	// 落在同一个回调页而不是 /login —— 前端的登录是一个 modal, 没有独立路由。
 	// 同一个页面处理成功与失败两条路, 也省得再发明一个只显示错误的页面。
 	http.Redirect(w, r, h.frontend+"/auth/callback?"+q.Encode(), http.StatusFound)
