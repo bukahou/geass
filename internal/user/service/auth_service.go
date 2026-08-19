@@ -72,6 +72,9 @@ var (
 // AuthService 是登录注册 / Token 生命周期管理的业务层。
 type AuthService interface {
 	Login(ctx context.Context, input LoginInput) (*LoginResult, error)
+	// LoginWithIdentity 第三方身份登录 (见 federated_service.go)。
+	// 与 Login 并列而非嵌套: 它们是两条平等的认证路径, 共用同一个出口。
+	LoginWithIdentity(ctx context.Context, input FederatedLoginInput) (*LoginResult, error)
 	SendRegisterCode(ctx context.Context, input SendRegisterCodeInput) error
 	Register(ctx context.Context, input RegisterInput) (*model.User, error)
 	Logout(ctx context.Context, refreshToken string) error
@@ -86,19 +89,21 @@ type AuthServiceConfig struct {
 }
 
 type authService struct {
-	cfg         AuthServiceConfig
-	userRepo    repository.UserRepository
-	sessionRepo repository.SessionRepository
-	loginRepo   repository.LoginRepository
-	authClient  client.AuthClient
-	verifStore  verification.Store
-	mailer      mailer.Mailer
+	cfg          AuthServiceConfig
+	userRepo     repository.UserRepository
+	identityRepo repository.IdentityRepository
+	sessionRepo  repository.SessionRepository
+	loginRepo    repository.LoginRepository
+	authClient   client.AuthClient
+	verifStore   verification.Store
+	mailer       mailer.Mailer
 }
 
 // NewAuthService 工厂构造。
 func NewAuthService(
 	cfg AuthServiceConfig,
 	userRepo repository.UserRepository,
+	identityRepo repository.IdentityRepository,
 	sessionRepo repository.SessionRepository,
 	loginRepo repository.LoginRepository,
 	authClient client.AuthClient,
@@ -115,13 +120,14 @@ func NewAuthService(
 		cfg.RegisterCodeTTL = 10 * time.Minute
 	}
 	return &authService{
-		cfg:         cfg,
-		userRepo:    userRepo,
-		sessionRepo: sessionRepo,
-		loginRepo:   loginRepo,
-		authClient:  authClient,
-		verifStore:  verifStore,
-		mailer:      mailerSvc,
+		cfg:          cfg,
+		userRepo:     userRepo,
+		identityRepo: identityRepo,
+		sessionRepo:  sessionRepo,
+		loginRepo:    loginRepo,
+		authClient:   authClient,
+		verifStore:   verifStore,
+		mailer:       mailerSvc,
 	}
 }
 
@@ -153,7 +159,23 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 		return nil, ErrUserBanned
 	}
 
-	// 4. 调 auth.Sign 签 access_token
+	// 4~6. 签票 + 建 session + 记日志 —— 与第三方登录【共用同一段】
+	return s.issueSession(ctx, user, input)
+}
+
+// issueSession 认证已通过之后的收尾: 签 access_token → 建 session → 记日志。
+//
+// # 为什么抽出来
+//
+// geass 有两条认证路径 —— 本地密码 与 akasha 第三方 —— 但它们只应该有
+// 【一个出口】: 不管从哪条路进来, 用户拿到的都是 geass 自己签的同一种 token,
+// 网关也只认这一种格式。这正是"换票式"接入的核心。
+//
+// 抽成共用函数不只是省代码: 它让"出口只有一个"成为【结构上的事实】而非
+// 约定。将来给登录加东西 (比如风控、设备指纹) 时, 两条路径不可能漏掉一条。
+//
+// 调用前必须已经确认: 用户存在、状态正常、身份可信。本函数不做任何认证判断。
+func (s *authService) issueSession(ctx context.Context, user *model.User, input LoginInput) (*LoginResult, error) {
 	claims := map[string]any{
 		"userId":   user.ID,
 		"username": user.Username,
@@ -164,7 +186,6 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
 
-	// 5. 生成 refresh_token (UUID) + 创建 session
 	refreshToken, err := verification.GenerateToken()
 	if err != nil {
 		return nil, fmt.Errorf("生成 refresh_token 失败: %w", err)
@@ -185,7 +206,6 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 		return nil, fmt.Errorf("创建 session 失败: %w", err)
 	}
 
-	// 6. 写登录日志 + 更新 last_login_at / login_count
 	s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusSuccess, "")
 	if err := s.userRepo.UpdateLastLogin(ctx, user.ID); err != nil {
 		// 非关键路径, 失败仅记日志不阻塞

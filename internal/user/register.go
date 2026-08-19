@@ -17,12 +17,12 @@ import (
 
 // Deps 是 Register 的依赖集合 (依赖较多, 用 struct 封装清晰)。
 type Deps struct {
-	DB           *gorm.DB
-	AuthClient   client.AuthClient
-	VerifStore   verification.Store
-	Mailer       mailer.Mailer
-	AuthSvcCfg   service.AuthServiceConfig
-	UserSvcCfg   service.UserServiceConfig
+	DB         *gorm.DB
+	AuthClient client.AuthClient
+	VerifStore verification.Store
+	Mailer     mailer.Mailer
+	AuthSvcCfg service.AuthServiceConfig
+	UserSvcCfg service.UserServiceConfig
 }
 
 // Register 装配 user 服务 (2 个 Connect handler) 并注册到 mux。
@@ -33,9 +33,10 @@ func Register(mux *http.ServeMux, d Deps) {
 	settingRepo := repository.NewSettingRepository(d.DB)
 	statsRepo := repository.NewStatsRepository(d.DB)
 	loginRepo := repository.NewLoginRepository(d.DB)
+	identityRepo := repository.NewIdentityRepository(d.DB)
 
 	// Service 层
-	authSvc := service.NewAuthService(d.AuthSvcCfg, userRepo, sessionRepo, loginRepo, d.AuthClient, d.VerifStore, d.Mailer)
+	authSvc := service.NewAuthService(d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo, d.AuthClient, d.VerifStore, d.Mailer)
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo,
