@@ -9,6 +9,7 @@
  */
 
 export * from './adminUser';
+export * from './adminUserAuthType';
 export * from './adminUserPage';
 export * from './adminUsersQueryInput';
 export * from './album';

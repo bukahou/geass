@@ -29,6 +29,8 @@ func userToProto(u *model.User) *userv1.User {
 		Role:          u.Role,
 		CreatedAt:     timestampOrNil(u.CreatedAt),
 		UpdatedAt:     timestampOrNil(u.UpdatedAt),
+		AuthType:      u.AuthType,
+		UpstreamEmail: u.UpstreamEmail,
 	}
 }
 

@@ -20,7 +20,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { getUserInfo } from "@/api/auth";
+import { getUserInfoWithToken } from "@/api/auth";
 import { useAuthStore } from "@/store/authStore";
 
 /** 失败原因码 → 给人看的文案。 */
@@ -92,13 +92,19 @@ export default function OIDCCallbackPage() {
 
     (async () => {
       try {
-        // 先把 token 放进 store，getUserInfo 才带得上 Authorization
-        login({} as never, accessToken, refreshToken, expiresInMs);
-        const user = await getUserInfo();
+        // ⚠️ 拿到用户【之前】绝不碰 store。
+        //
+        // 曾经先塞一个空对象占位以便请求带上 token，结果 isAuthenticated 立刻
+        // 变 true 而 user 还是空 —— TopBar 拿 user.name 去 charAt 直接崩。
+        // 而且 zustand persist 的写入不保证同步，拦截器未必读得到那个 token。
+        //
+        // 现在显式把 token 传给请求，成功之后【一次性】写 store：
+        // 任何一个中间状态都不会被组件看到。
+        const user = await getUserInfoWithToken(accessToken);
         login(user, accessToken, refreshToken, expiresInMs);
         router.replace(next);
-      } catch {
-        setError("登录成功但获取用户信息失败，请刷新重试");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "登录成功但获取用户信息失败，请刷新重试");
       }
     })();
   }, [login, router]);

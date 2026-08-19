@@ -61,6 +61,18 @@ type User struct {
 	Role          int32                  `protobuf:"varint,11,opt,name=role,proto3" json:"role,omitempty"` // 1=普通, >=9=admin
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// auth_type 账号类型: "password" 本地密码账号 / "federated" 第三方账号。
+	//
+	// 显式一列而非靠 password 是否为空推断 —— 后者是用字段的副作用表达另一个语义。
+	// 管理端靠它区分两类账号: 第三方账号【不能做任何密码操作】(改密码/重置/改邮箱),
+	// 管理界面据此隐藏或禁用那些按钮。
+	AuthType string `protobuf:"bytes,14,opt,name=auth_type,json=authType,proto3" json:"auth_type,omitempty"`
+	// upstream_email 上游 IdP 声称的邮箱 (仅第三方账号有值)。
+	//
+	// ⚠️ 它与 email 是两回事: email 是【用户向 geass 证明过】的联系方式
+	// (注册时验过码), 是找回密码的依据; 这个只是上游的说法。
+	// 管理端可以显示它, 但【不得】拿它做任何认证或账号匹配。
+	UpstreamEmail string `protobuf:"bytes,15,opt,name=upstream_email,json=upstreamEmail,proto3" json:"upstream_email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -184,6 +196,20 @@ func (x *User) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *User) GetAuthType() string {
+	if x != nil {
+		return x.AuthType
+	}
+	return ""
+}
+
+func (x *User) GetUpstreamEmail() string {
+	if x != nil {
+		return x.UpstreamEmail
+	}
+	return ""
 }
 
 // Session 是用户登录会话 (user_sessions 表的对外视图)。
@@ -2903,7 +2929,7 @@ var File_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_user_v1_user_proto_rawDesc = "" +
 	"\n" +
-	"\x12user/v1/user.proto\x12\auser.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbd\x03\n" +
+	"\x12user/v1/user.proto\x12\auser.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x81\x04\n" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
@@ -2922,7 +2948,9 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe4\x02\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1b\n" +
+	"\tauth_type\x18\x0e \x01(\tR\bauthType\x12%\n" +
+	"\x0eupstream_email\x18\x0f \x01(\tR\rupstreamEmail\"\xe4\x02\n" +
 	"\aSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x1f\n" +

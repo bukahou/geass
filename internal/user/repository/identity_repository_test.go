@@ -42,7 +42,14 @@ func fixture(t *testing.T, db *gorm.DB) (username, subject string) {
 	t.Helper()
 	tag := fmt.Sprintf("fedtest%d", time.Now().UnixNano())
 	t.Cleanup(func() {
-		db.Exec("DELETE i FROM identities i JOIN users u ON i.user_id=u.id WHERE u.username LIKE ?", tag+"%")
+		// ⚠️ 按 subject 前缀删, 【不要】JOIN users 去删。
+		//
+		// 2026-08-19 踩过: 清理原本写成 JOIN users ON i.user_id = u.id,
+		// 而变异测试制造出 user_id=0 的行 —— JOIN 匹配不到, 5 条垃圾留在了开发库里。
+		//
+		// 教训: 清理逻辑若依赖"数据是正确的", 就会在测试【真的发现问题】时失效 ——
+		// 而那正是最需要它工作的时候。判据只能用测试自己造的、必然存在的标记。
+		db.Exec("DELETE FROM identities WHERE subject LIKE ?", "sub-"+tag+"%")
 		db.Exec("DELETE FROM users WHERE username LIKE ?", tag+"%")
 	})
 	return tag, "sub-" + tag

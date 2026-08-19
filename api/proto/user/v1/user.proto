@@ -43,6 +43,19 @@ message User {
   int32 role = 11;             // 1=普通, >=9=admin
   google.protobuf.Timestamp created_at = 12;
   google.protobuf.Timestamp updated_at = 13;
+
+  // auth_type 账号类型: "password" 本地密码账号 / "federated" 第三方账号。
+  //
+  // 显式一列而非靠 password 是否为空推断 —— 后者是用字段的副作用表达另一个语义。
+  // 管理端靠它区分两类账号: 第三方账号【不能做任何密码操作】(改密码/重置/改邮箱),
+  // 管理界面据此隐藏或禁用那些按钮。
+  string auth_type = 14;
+  // upstream_email 上游 IdP 声称的邮箱 (仅第三方账号有值)。
+  //
+  // ⚠️ 它与 email 是两回事: email 是【用户向 geass 证明过】的联系方式
+  // (注册时验过码), 是找回密码的依据; 这个只是上游的说法。
+  // 管理端可以显示它, 但【不得】拿它做任何认证或账号匹配。
+  string upstream_email = 15;
 }
 
 // Session 是用户登录会话 (user_sessions 表的对外视图)。

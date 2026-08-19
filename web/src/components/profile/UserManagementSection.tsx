@@ -104,6 +104,14 @@ export function UserManagementSection() {
     [t]
   );
 
+  /**
+   * 是否为第三方账号。
+   *
+   * 空值当作密码账号：存量用户是在 auth_type 列存在之前建的。
+   * 这个方向的误判是安全的 —— 把密码账号错标成第三方，会让管理员以为它没有密码。
+   */
+  const isFederated = (u: AdminUser): boolean => u.authType === "federated";
+
   const statusLabel = (status: string): string => {
     switch (status) {
       case UserStatus.Active:
@@ -207,13 +215,38 @@ export function UserManagementSection() {
                                 </span>
                               )}
                             </p>
-                            <p className="text-xs text-gray-400 truncate">@{u.username}</p>
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-xs text-gray-400 truncate">@{u.username}</p>
+                              {isFederated(u) && (
+                                <span
+                                  className="shrink-0 rounded px-1.5 py-px text-[10px] font-medium text-violet-600 ring-1 ring-violet-300 dark:text-violet-300 dark:ring-violet-500/40"
+                                  title="第三方账号（Akasha 登录），没有密码"
+                                >
+                                  Akasha
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </td>
                       {/* 邮箱 */}
                       <td className="py-3 px-2 text-gray-600 dark:text-gray-300">
-                        {u.email || "-"}
+                        {/*
+                          两列邮箱语义不同，不能混为一谈：
+                            email          用户向 geass 证明过的（注册时验过码）—— 找回密码的依据
+                            upstreamEmail  上游 IdP 声称的 —— 仅供参考，不可用于任何认证决策
+                          所以后者显示时明确标注来源，避免管理员误以为它同样可信。
+                        */}
+                        {u.email ? (
+                          u.email
+                        ) : u.upstreamEmail ? (
+                          <span className="text-gray-500 dark:text-gray-400">
+                            {u.upstreamEmail}
+                            <span className="ml-1 text-[10px] text-gray-400">（上游）</span>
+                          </span>
+                        ) : (
+                          "-"
+                        )}
                       </td>
                       {/* 权限下拉 */}
                       <td className="py-3 px-2">

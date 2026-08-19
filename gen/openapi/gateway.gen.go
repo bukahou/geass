@@ -18,6 +18,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AdminUserAuthType.
+const (
+	Federated AdminUserAuthType = "federated"
+	Password  AdminUserAuthType = "password"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserAuthType enum.
+func (e AdminUserAuthType) Valid() bool {
+	switch e {
+	case Federated:
+		return true
+	case Password:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlbumQueryInputOrder.
 const (
 	AlbumQueryInputOrderFavorite AlbumQueryInputOrder = "favorite"
@@ -293,15 +311,17 @@ func (e ListUraAnimeParamsOrder) Valid() bool {
 
 // AdminUser 用户完整信息 (admin 后台视图, 不含 password)
 type AdminUser struct {
-	Avatar        *string    `json:"avatar,omitempty"`
-	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
-	CreatedAt     *time.Time `json:"createdAt,omitempty"`
-	Email         *string    `json:"email,omitempty"`
-	EmailVerified *bool      `json:"emailVerified,omitempty"`
-	Id            int64      `json:"id"`
-	LastLoginAt   *time.Time `json:"lastLoginAt,omitempty"`
-	LoginCount    *int32     `json:"loginCount,omitempty"`
-	Name          *string    `json:"name,omitempty"`
+	// AuthType 账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。 第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作 (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。
+	AuthType      *AdminUserAuthType `json:"authType,omitempty"`
+	Avatar        *string            `json:"avatar,omitempty"`
+	AvatarUrl     *string            `json:"avatarUrl,omitempty"`
+	CreatedAt     *time.Time         `json:"createdAt,omitempty"`
+	Email         *string            `json:"email,omitempty"`
+	EmailVerified *bool              `json:"emailVerified,omitempty"`
+	Id            int64              `json:"id"`
+	LastLoginAt   *time.Time         `json:"lastLoginAt,omitempty"`
+	LoginCount    *int32             `json:"loginCount,omitempty"`
+	Name          *string            `json:"name,omitempty"`
 
 	// Role 1=普通 2=VIP 3=管理员
 	Role int32 `json:"role"`
@@ -309,8 +329,14 @@ type AdminUser struct {
 	// Status active/inactive/banned
 	Status    string     `json:"status"`
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	Username  string     `json:"username"`
+
+	// UpstreamEmail 上游 IdP 声称的邮箱, 仅第三方账号有值。 ⚠️ 与 email 是两回事: email 是用户向 geass 证明过的联系方式 (注册时验过码), 这个只是上游的说法。可以展示, 但不得用于任何认证或账号匹配。
+	UpstreamEmail *string `json:"upstreamEmail,omitempty"`
+	Username      string  `json:"username"`
 }
+
+// AdminUserAuthType 账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。 第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作 (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。
+type AdminUserAuthType string
 
 // AdminUserPage 用户分页列表 (admin 后台)
 type AdminUserPage struct {

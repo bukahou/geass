@@ -7,6 +7,7 @@
  *
  * OpenAPI spec version: 1.0.0
  */
+import type { AdminUserAuthType } from './adminUserAuthType';
 
 /**
  * 用户完整信息 (admin 后台视图, 不含 password)
@@ -30,4 +31,8 @@ export interface AdminUser {
   createdAt?: string | null;
   /** @nullable */
   updatedAt?: string | null;
+  /** 账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。 第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作 (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。 */
+  authType?: AdminUserAuthType;
+  /** 上游 IdP 声称的邮箱, 仅第三方账号有值。 ⚠️ 与 email 是两回事: email 是用户向 geass 证明过的联系方式 (注册时验过码), 这个只是上游的说法。可以展示, 但不得用于任何认证或账号匹配。 */
+  upstreamEmail?: string;
 }
