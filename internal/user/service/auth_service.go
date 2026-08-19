@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/bukahou/geass-v3/internal/user/client"
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
@@ -333,7 +335,7 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*model
 		EmailVerified: true,
 	}
 	if err := s.userRepo.Insert(ctx, user); err != nil {
-		return nil, err
+		return nil, s.translateRegisterConflict(ctx, input, err)
 	}
 
 	// 6. 验证码用完即删 (防重放)
@@ -342,6 +344,43 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*model
 }
 
 // ============ Logout ============
+
+// translateRegisterConflict 把"撞唯一索引"翻译成正确的业务错误。
+//
+// # 为什么需要它
+//
+// 注册是"先查重, 后插入", 两步之间存在窗口: 两个请求同时注册同一个用户名或
+// 邮箱时, 都会查到"不存在", 然后一起插。数据库的唯一索引会拒绝后到的那个 ——
+// 这是对的, 它保证了不产生脏数据。
+//
+// 但如果把这个错误原样上抛, api 层认不出它, 用户会收到【500 服务器错误】。
+// 而事实是"这个邮箱刚被人抢注了", 那应该是 400。一次正常的并发撞车被报成
+// 服务故障, 既误导用户也误导排查的人。
+//
+// # 为什么靠重查而不是解析错误
+//
+// 唯一索引冲突只告诉我们"撞了", 不告诉我们撞的是 username 还是 email。
+// 可以去解析错误信息里的索引名, 但那是字符串匹配, 随 MySQL/TiDB 版本与索引
+// 改名漂移。重查是问数据库"现在事实如何" —— 事实比错误码可靠。
+//
+// 重查【必然能查到】而不是碰运气: 撞唯一索引的一方会被数据库阻塞到先来者
+// 提交或回滚为止, 所以拿到冲突错误的那一刻, 赢家的行已经提交完毕。
+//
+// 非唯一索引冲突的错误原样返回 —— 那才是真的服务端故障。
+func (s *authService) translateRegisterConflict(ctx context.Context, input RegisterInput, err error) error {
+	if !errors.Is(err, gorm.ErrDuplicatedKey) {
+		return err
+	}
+	if taken, qerr := s.userRepo.ExistsByUsername(ctx, input.Username); qerr == nil && taken {
+		return ErrUsernameTaken
+	}
+	if taken, qerr := s.userRepo.ExistsByEmail(ctx, input.Email); qerr == nil && taken {
+		return ErrEmailTaken
+	}
+	// 撞了唯一索引却查不出是哪个 —— 说明有第三个我们不知道的唯一约束,
+	// 或者赢家在这两次查询之间被删了。原样上抛比编一个错误答案好。
+	return err
+}
 
 func (s *authService) Logout(ctx context.Context, refreshToken string) error {
 	_, err := s.sessionRepo.RevokeByRefreshToken(ctx, refreshToken)

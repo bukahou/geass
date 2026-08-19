@@ -8,11 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass-v3/pkg/gormdb"
 )
 
 // 建号的正确性没法用纯函数验证 —— 它的判据是"数据库里最后剩下什么"。
@@ -22,13 +21,17 @@ import (
 //
 // 单独用一个环境变量而非复用 GEASS_USER_DB_DSN, 是为了让"跑这组测试"必须是
 // 一个有意识的动作 —— 它会往库里写数据。
+// ⚠️ 必须走 pkg/gormdb 而不是自己 gorm.Open ——
+// 否则测试用的是一套【与生产不同】的 GORM 配置, 验出来的行为不作数。
+// 这不是假设: TranslateError 就配在那里, 自己开连接会让唯一索引冲突
+// 退化成驱动裸错误, 而测试却显示"一切正常"。
 func testDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dsn := os.Getenv("GEASS_TEST_DB_DSN")
 	if dsn == "" {
 		t.Skip("未设置 GEASS_TEST_DB_DSN, 跳过需要数据库的测试")
 	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gormdb.NewGormDB(dsn)
 	if err != nil {
 		t.Fatalf("连接测试数据库失败: %v", err)
 	}
