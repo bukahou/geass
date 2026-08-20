@@ -33,7 +33,18 @@ interface AuthState {
 // ========== Constants ==========
 
 const STORAGE_KEY = "geass-auth";
-const DEFAULT_TOKEN_EXPIRY = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
+
+/**
+ * 会话窗口 —— 超过它就认定这次登录彻底作废, 需要重新登录。
+ *
+ * ⚠️ 这【不是】access token 的有效期。access 只活 1 小时, 过期由 request.ts 的
+ * 401 单飞刷新透明续上, 用户无感; 真正决定"还能不能续"的是 refresh token
+ * (服务端 30 天)。
+ *
+ * 取 7 天而非 30 天是刻意的保守: 宁可让用户早一点重新登录, 也不要在凭证其实
+ * 已经失效时还显示成登录态。误差方向是安全的。
+ */
+const DEFAULT_TOKEN_EXPIRY = 7 * 24 * 60 * 60 * 1000;
 
 // ========== Store ==========
 
@@ -67,6 +78,9 @@ export const useAuthStore = create<AuthState>()(
       },
 
       // 登录
+      // expiresIn = 【会话窗口】毫秒数, 不是 access token 的有效期。
+      // 两条登录路径 (密码 / akasha OIDC) 都不传, 统一用默认值 —— 传了 access
+      // 的 1 小时进来, 用户就会在一小时后刷新页面时被 checkTokenExpiry 登出。
       login: (user, token, refreshToken, expiresIn = DEFAULT_TOKEN_EXPIRY) => {
         const tokenExpiry = Date.now() + expiresIn;
         set({
@@ -92,6 +106,8 @@ export const useAuthStore = create<AuthState>()(
       },
 
       // 检查 Token 是否过期
+      // 页面加载 (onRehydrateStorage) 时调用: 只判定【会话窗口】是否走完。
+      // access token 早就过期是常态 —— 那由 401 拦截器续, 不该在这里登出。
       checkTokenExpiry: () => {
         const { tokenExpiry, token } = get();
 

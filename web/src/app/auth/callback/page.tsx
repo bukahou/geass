@@ -79,11 +79,15 @@ export default function OIDCCallbackPage() {
       return;
     }
 
-    // expires_in 服务端给的是【秒】(OAuth 惯例)，而 store 里存的是毫秒
-    const expiresInSec = Number(frag.get("expires_in"));
-    const expiresInMs =
-      Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec * 1000 : undefined;
-
+    // ⚠️ 【故意不读 expires_in】
+    //
+    // fragment 里的 expires_in 是 access token 的有效期 (1 小时), 而 store 的
+    // login() 第 4 参表示的是【会话何时终结】—— 两者语义不同。
+    // 曾经把它传进去, 结果 OIDC 用户 1 小时后刷新页面就被 checkTokenExpiry 登出,
+    // 而此时 refresh token 还有 30 天有效, 连触发续期的机会都没有。
+    //
+    // 现在与密码登录一致: 不传, 走 store 的默认会话窗口。
+    // access token 过期由 request.ts 的 401 单飞刷新透明续上。
     const next = safeNext(frag.get("next"));
 
     // 存好就立刻清掉 hash，缩短它留在地址栏与历史里的时间。
@@ -101,7 +105,7 @@ export default function OIDCCallbackPage() {
         // 现在显式把 token 传给请求，成功之后【一次性】写 store：
         // 任何一个中间状态都不会被组件看到。
         const user = await getUserInfoWithToken(accessToken);
-        login(user, accessToken, refreshToken, expiresInMs);
+        login(user, accessToken, refreshToken);
         router.replace(next);
       } catch (e) {
         setError(e instanceof Error ? e.message : "登录成功但获取用户信息失败，请刷新重试");
