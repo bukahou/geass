@@ -37,6 +37,15 @@ export function MediaCard({ item, onClick, layout = "poster" }: MediaCardProps) 
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         />
 
+        {/* 评分角标 (目前仅电影有; 其他资源 rating 为空即不渲染) */}
+        {item.rating != null && item.rating > 0 && (
+          <span className="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-md
+                           bg-black/65 backdrop-blur-sm text-amber-400 text-xs font-bold
+                           tabular-nums">
+            {item.rating.toFixed(1)}
+          </span>
+        )}
+
         {/* Overlay on hover */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent
                         opacity-0 group-hover:opacity-100 transition-opacity duration-300">

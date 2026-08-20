@@ -22,6 +22,8 @@ import (
 	"github.com/bukahou/geass-v3/gen/media/clip/v1/clipv1connect"
 	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
 	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
+	moviev1 "github.com/bukahou/geass-v3/gen/media/movie/v1"
+	"github.com/bukahou/geass-v3/gen/media/movie/v1/moviev1connect"
 	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
 	"github.com/bukahou/geass-v3/gen/media/threed/v1/threedv1connect"
 	uraanimev1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
@@ -51,6 +53,7 @@ type mediaClient struct {
 	uraAnime uraanimev1connect.UraAnimeServiceClient
 	threed   threedv1connect.ThreedServiceClient
 	clip     clipv1connect.ClipServiceClient
+	movie    moviev1connect.MovieServiceClient
 }
 
 // NewMediaClient 工厂构造。baseURL 是 media 服务 HTTP/2 地址 (本地 http://localhost:9002)。
@@ -66,6 +69,7 @@ func NewMediaClient(baseURL string) MediaClient {
 		uraAnime: uraanimev1connect.NewUraAnimeServiceClient(httpClient, baseURL),
 		threed:   threedv1connect.NewThreedServiceClient(httpClient, baseURL),
 		clip:     clipv1connect.NewClipServiceClient(httpClient, baseURL),
+		movie:    moviev1connect.NewMovieServiceClient(httpClient, baseURL),
 	}
 }
 
@@ -85,6 +89,8 @@ func (c *mediaClient) BatchGetByType(ctx context.Context, mediaType string, ids 
 		return c.batchGetUraAnime(ctx, ids)
 	case "threed":
 		return c.batchGetThreed(ctx, ids)
+	case "movie":
+		return c.batchGetMovie(ctx, ids)
 	case "clip":
 		return c.batchGetClip(ctx, ids)
 	default:
@@ -265,5 +271,33 @@ func clipToInfo(c *clipv1.Clip) *MediaInfo {
 		Title:     c.GetTitle(),
 		CoverURL:  c.GetCoverUrl(),
 		MediaType: "clip",
+	}
+}
+
+func (c *mediaClient) batchGetMovie(ctx context.Context, ids []int64) (map[int64]*MediaInfo, error) {
+	req := connect.NewRequest(&moviev1.ListByIDsRequest{Ids: ids})
+
+	resp, err := c.movie.ListByIDs(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("调 movie.ListByIDs 失败: %w", err)
+	}
+
+	result := make(map[int64]*MediaInfo, len(resp.Msg.Items))
+	for _, m := range resp.Msg.Items {
+		result[m.GetId()] = movieToInfo(m)
+	}
+	return result, nil
+}
+
+// movieToInfo 电影主标题取 title_cn (中文名; 原名在详情页才展示)。
+func movieToInfo(m *moviev1.Movie) *MediaInfo {
+	if m == nil {
+		return nil
+	}
+	return &MediaInfo{
+		ID:        m.GetId(),
+		Title:     m.GetTitleCn(),
+		CoverURL:  m.GetCoverUrl(),
+		MediaType: "movie",
 	}
 }

@@ -26,11 +26,12 @@ import type { AvDetail } from "@/api/av";
 import type { UraAnimeDetail } from "@/api/ura-anime";
 import type { ThreedDetail } from "@/api/threed";
 import type { ClipDetail } from "@/api/clip";
+import type { MovieDetail } from "@/api/movie";
 
 /**
  * 媒体项类型
  */
-export type MediaItemType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama";
+export type MediaItemType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama" | "movie";
 
 /**
  * 集数/曲目信息
@@ -74,6 +75,17 @@ export interface MediaItemBase {
   releaseDate?: string;
   category?: string; // 类型/分类
   tags?: string[]; // 标签
+
+  // 富元数据 (目前仅电影填充; 其余资源留空 → 详情弹窗自动不渲染对应区块)。
+  // 放在通用结构而非 movie 专属类型: 让 drama/anime 将来补齐元数据后能直接受益,
+  // 避免维护两套详情组件导致样式漂移。
+  backdropURL?: string; // 横版剧照 16:9 — 详情页顶部大图
+  titleOriginal?: string; // 原名 (外语片)
+  tagline?: string; // 一句话标语
+  rating?: number; // 评分 0-10 (0/undefined = 无评分)
+  runtime?: number; // 片长(分钟)
+  director?: string; // 导演 (逗号分隔)
+  country?: string; // 制片地区 (逗号分隔)
 }
 
 // ========================================
@@ -291,6 +303,41 @@ export function clipDetailToMediaItem(detail: ClipDetail, tagNames?: string[]): 
     releaseDate: c.releaseDate ?? undefined,
     category: c.maker,
     tags: tagNames,
+  };
+}
+
+/**
+ * 电影详情 → 通用媒体格式。
+ *
+ * 电影恒单集: episodes 恒 1 条 (后端拼好的扁平 URL), 与其他资源同形状,
+ * 播放路径无需为电影特判。富元数据 (剧照/评分/片长/导演...) 一并带出,
+ * 供详情弹窗渲染更完整的电影信息。
+ */
+export function movieDetailToMediaItem(detail: MovieDetail, tagNames?: string[]): MediaItemBase {
+  const m = detail.movie;
+  const eps = detail.episodes ?? [];
+  return {
+    id: m.id,
+    itemType: "movie",
+    title: m.titleCn,
+    subtitle: m.titleOriginal || m.actors,
+    description: m.description,
+    imageURL: m.coverUrl ?? "",
+    folderURL: "",
+    totalEpisodes: 1,
+    episodes: eps.map((e) => ({ id: e.num, num: e.num, title: String(e.num) })),
+    viewCount: m.viewCount ?? 0,
+    favoriteCount: m.favoriteCount ?? 0,
+    releaseDate: m.releaseDate ?? undefined,
+    tags: tagNames,
+    // 富元数据
+    backdropURL: m.backdropUrl || undefined,
+    titleOriginal: m.titleOriginal || undefined,
+    tagline: m.tagline || undefined,
+    rating: m.rating || undefined,
+    runtime: m.runtime || undefined,
+    director: m.director || undefined,
+    country: m.country || undefined,
   };
 }
 

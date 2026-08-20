@@ -1,0 +1,201 @@
+package movie
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	moviev1 "github.com/bukahou/geass-v3/gen/media/movie/v1"
+	"github.com/bukahou/geass-v3/gen/media/movie/v1/moviev1connect"
+)
+
+// API 是 MovieService 的 gRPC handler 层 (瘦转发: 解包 → 调 service → 包响应)。
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+// 编译期断言: 确保实现了 MovieServiceHandler 全部方法。
+var _ moviev1connect.MovieServiceHandler = (*API)(nil)
+
+// ============ 单条 / 批量 ============
+
+func (a *API) GetByID(ctx context.Context, req *connect.Request[moviev1.GetByIDRequest]) (*connect.Response[moviev1.GetByIDResponse], error) {
+	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if d == nil {
+		return nil, notFound("电影")
+	}
+	return connect.NewResponse(&moviev1.GetByIDResponse{Detail: movieDetailToProto(d)}), nil
+}
+
+func (a *API) ListByIDs(ctx context.Context, req *connect.Request[moviev1.ListByIDsRequest]) (*connect.Response[moviev1.ListByIDsResponse], error) {
+	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByIDsResponse{Items: moviesToProto(items)}), nil
+}
+
+// ============ 分页列表 ============
+
+func (a *API) ListAll(ctx context.Context, req *connect.Request[moviev1.ListAllRequest]) (*connect.Response[moviev1.ListAllResponse], error) {
+	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListAllResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByOrder(ctx context.Context, req *connect.Request[moviev1.ListByOrderRequest]) (*connect.Response[moviev1.ListByOrderResponse], error) {
+	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByOrderResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 搜索 ============
+
+func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[moviev1.SearchByKeywordRequest]) (*connect.Response[moviev1.SearchByKeywordResponse], error) {
+	p, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 标签筛选 ============
+
+func (a *API) ListByTags(ctx context.Context, req *connect.Request[moviev1.ListByTagsRequest]) (*connect.Response[moviev1.ListByTagsResponse], error) {
+	p, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByTagsResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[moviev1.ListUsedTagIDsRequest]) (*connect.Response[moviev1.ListUsedTagIDsResponse], error) {
+	ids, err := a.svc.ListUsedTagIDs(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListUsedTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 主创筛选 (导演 / 主演) ============
+
+func (a *API) ListByDirector(ctx context.Context, req *connect.Request[moviev1.ListByDirectorRequest]) (*connect.Response[moviev1.ListByDirectorResponse], error) {
+	p, err := a.svc.ListByDirector(ctx, req.Msg.GetDirector(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByDirectorResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedDirectors(ctx context.Context, req *connect.Request[moviev1.ListUsedDirectorsRequest]) (*connect.Response[moviev1.ListUsedDirectorsResponse], error) {
+	directors, err := a.svc.ListUsedDirectors(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListUsedDirectorsResponse{Directors: directors}), nil
+}
+
+func (a *API) ListByActor(ctx context.Context, req *connect.Request[moviev1.ListByActorRequest]) (*connect.Response[moviev1.ListByActorResponse], error) {
+	p, err := a.svc.ListByActor(ctx, req.Msg.GetActor(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByActorResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedActors(ctx context.Context, req *connect.Request[moviev1.ListUsedActorsRequest]) (*connect.Response[moviev1.ListUsedActorsResponse], error) {
+	actors, err := a.svc.ListUsedActors(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListUsedActorsResponse{Actors: actors}), nil
+}
+
+// ============ 地区 / 年份筛选 ============
+
+func (a *API) ListByCountry(ctx context.Context, req *connect.Request[moviev1.ListByCountryRequest]) (*connect.Response[moviev1.ListByCountryResponse], error) {
+	p, err := a.svc.ListByCountry(ctx, req.Msg.GetCountry(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByCountryResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[moviev1.ListUsedCountriesRequest]) (*connect.Response[moviev1.ListUsedCountriesResponse], error) {
+	countries, err := a.svc.ListUsedCountries(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListUsedCountriesResponse{Countries: countries}), nil
+}
+
+func (a *API) ListByYear(ctx context.Context, req *connect.Request[moviev1.ListByYearRequest]) (*connect.Response[moviev1.ListByYearResponse], error) {
+	p, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListByYearResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[moviev1.ListUsedYearsRequest]) (*connect.Response[moviev1.ListUsedYearsResponse], error) {
+	years, err := a.svc.ListUsedYears(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.ListUsedYearsResponse{Years: years}), nil
+}
+
+// ============ Tag ID ============
+
+func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[moviev1.GetTagIDsRequest]) (*connect.Response[moviev1.GetTagIDsResponse], error) {
+	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetMovieId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.GetTagIDsResponse{TagIds: ids}), nil
+}
+
+// ============ 统计变更 ============
+
+func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[moviev1.IncrementViewCountRequest]) (*connect.Response[moviev1.IncrementViewCountResponse], error) {
+	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.IncrementViewCountResponse{}), nil
+}
+
+func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[moviev1.IncrementFavoriteCountRequest]) (*connect.Response[moviev1.IncrementFavoriteCountResponse], error) {
+	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.IncrementFavoriteCountResponse{}), nil
+}
+
+func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[moviev1.DecrementFavoriteCountRequest]) (*connect.Response[moviev1.DecrementFavoriteCountResponse], error) {
+	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&moviev1.DecrementFavoriteCountResponse{}), nil
+}
+
+// ============ helpers ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func notFound(resource string) error {
+	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
+}

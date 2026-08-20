@@ -8,7 +8,7 @@
  */
 
 // MediaType 是前端概念 (含 threed/clip/album); 后端按 string 处理。
-export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama";
+export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama" | "movie";
 
 // 写操作仍是 POST (未变); 列表/查询从 GET 切到 POST (queryFavorites/checkFavoritePost),
 // 用别名导出保持页面调用名不变 (listFavorites/checkFavorite)。

@@ -20,6 +20,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/media/av"
 	"github.com/bukahou/geass-v3/internal/media/clip"
 	"github.com/bukahou/geass-v3/internal/media/drama"
+	"github.com/bukahou/geass-v3/internal/media/movie"
 	"github.com/bukahou/geass-v3/internal/media/shared"
 	"github.com/bukahou/geass-v3/internal/media/tag"
 	"github.com/bukahou/geass-v3/internal/media/threed"
@@ -39,6 +40,7 @@ func RegisterAllHandlers(mux *http.ServeMux, db *gorm.DB, urlBuilder *shared.URL
 	uraanime.Register(mux, db, urlBuilder)
 	threed.Register(mux, db, urlBuilder)
 	clip.Register(mux, db, urlBuilder)
+	movie.Register(mux, db, urlBuilder)
 	album.Register(mux, db, urlBuilder)
 	tag.Register(mux, db)
 }
