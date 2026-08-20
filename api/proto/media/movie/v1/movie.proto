@@ -1,0 +1,224 @@
+// MovieService 提供电影 (movie) 资源的查询与统计能力。
+//
+// 资源特性 (threed/clip 骨架 + 电影特有的完整元数据):
+//   - 【恒单集】: 播放 URL 走扁平结构 BuildSingleEpisodeURL (<folder>/index.m3u8),
+//     不像 threed/clip 那样嵌 <NN>/ 子目录。上下部影片录成两条记录。
+//     但 detail 仍返回【长度为 1 的 episodes 列表】而非裸 url —— 让前端对所有媒体资源
+//     保持同一套消费方式 (CLAUDE.md #11: 前端永远拿一个 url 列表, 不判断单多集)。
+//   - 【元数据完整】: 电影是标准化程度最高的媒介, 由 TMDb 一次性补全
+//     导演/编剧/主演/片长/评分/原名/标语/剧照。手工只填片名与 tmdb_id。
+//   - 【多维筛选】: 标签 / 地区 / 年份 / 导演 / 主演, 排序额外支持评分。
+//   - director / writers / actors 逗号分隔: 检索走 FIND_IN_SET 精确 token 匹配,
+//     used-* 系列由后端 split 去重 (大后端小前端)。
+syntax = "proto3";
+
+package media.movie.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+message Movie {
+  int64 id = 1;
+
+  // 身份
+  string title_cn = 2;                        // 中文名 (主标题)
+  string title_original = 3;                  // 原名 (外语片), 可空
+  google.protobuf.Timestamp release_date = 4;
+  int32 runtime = 5;                          // 片长(分钟), 0=未知
+
+  // 出品
+  string country = 6;                         // 制片国家/地区, 逗号分隔 (合拍片)
+  string language = 7;                        // 原始语言 en/zh/ja/ko
+
+  // 主创 (逗号分隔)
+  string director = 8;
+  string writers = 9;
+  string actors = 10;
+
+  // 呈现
+  string tagline = 11;                        // 一句话标语
+  string description = 12;                    // 剧情简介
+  string cover_url = 13;                      // 竖版海报 2:3 (成品 URL)
+  string backdrop_url = 14;                   // 横版剧照 16:9 (成品 URL), 详情页大图
+
+  // 评价与溯源
+  double rating = 15;                         // 0.0-10.0, 0=无评分
+  int32 tmdb_id = 16;
+  string imdb_id = 17;                        // tt0816692, 前端可据此外链
+
+  // 18, 19 reserved: media_folder / media_format (内部实现细节, 不出 API)。
+  reserved 18, 19;
+  reserved "media_folder", "media_format";
+
+  string resolution = 20;                     // 源画质 1080p/2160p
+  int64 view_count = 21;
+  int64 favorite_count = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}
+
+// Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
+message Episode {
+  int32 num = 1;        // 集号 (电影恒为 1)
+  string url = 2;       // 完整播放 URL (https://s3-static.bukahou.com/...)
+}
+
+// MovieDetail: 详情 = 主体 + 播放 URL + tag_ids。
+// episodes 恒 1 条 (<folder>/index.m3u8) —— 保持与其他媒体资源相同的消费形状。
+message MovieDetail {
+  Movie movie = 1;
+  repeated Episode episodes = 2;
+  repeated int64 tag_ids = 3;
+}
+
+message Page {
+  repeated Movie items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  ORDER_FIELD_FAVORITE_COUNT = 1;
+  ORDER_FIELD_VIEW_COUNT = 2;
+  ORDER_FIELD_RELEASE_DATE = 3;
+  ORDER_FIELD_RATING = 4;                     // 电影特有: 评分最高
+}
+
+// ============ Request / Response ============
+
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { MovieDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated Movie items = 1; }
+
+message ListAllRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAllResponse { Page page = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+// SearchByKeyword: title_cn / title_original / director / actors 四列 OR LIKE 模糊。
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+// ListByTags: AND 语义 — 返回【同时含全部 tag_ids】的电影。
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+// ListUsedTagIDs: 取所有被【至少一部电影关联】过的 tag_id (去重, 去死标签)。
+message ListUsedTagIDsRequest {}
+message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
+
+// ListByDirector / ListByActor: FIND_IN_SET 逗号 token 精确匹配。
+message ListByDirectorRequest {
+  string director = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByDirectorResponse { Page page = 1; }
+
+message ListUsedDirectorsRequest {}
+message ListUsedDirectorsResponse { repeated string directors = 1; }
+
+message ListByActorRequest {
+  string actor = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByActorResponse { Page page = 1; }
+
+message ListUsedActorsRequest {}
+message ListUsedActorsResponse { repeated string actors = 1; }
+
+// 地区 / 年份筛选 (国际影片的两个天然维度)。
+message ListByCountryRequest {
+  string country = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByCountryResponse { Page page = 1; }
+
+message ListUsedCountriesRequest {}
+message ListUsedCountriesResponse { repeated string countries = 1; }
+
+message ListByYearRequest {
+  string year = 1;                            // "2014"
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByYearResponse { Page page = 1; }
+
+message ListUsedYearsRequest {}
+message ListUsedYearsResponse { repeated string years = 1; }
+
+message GetTagIDsRequest { int64 movie_id = 1; }
+message GetTagIDsResponse { repeated int64 tag_ids = 1; }
+
+message IncrementViewCountRequest { int64 id = 1; }
+message IncrementViewCountResponse {}
+
+message IncrementFavoriteCountRequest { int64 id = 1; }
+message IncrementFavoriteCountResponse {}
+
+message DecrementFavoriteCountRequest { int64 id = 1; }
+message DecrementFavoriteCountResponse {}
+
+// ============ Service ============
+
+// MovieService 19 个 RPC (跟 Go internal/media/movie.Service 1:1)。
+// = clip 13 个 + 导演/地区/年份三组筛选维度。
+service MovieService {
+  // 单条
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+
+  // 分页列表
+  rpc ListAll(ListAllRequest) returns (ListAllResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+
+  // 搜索
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+
+  // 标签筛选
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
+
+  // 主创筛选
+  rpc ListByDirector(ListByDirectorRequest) returns (ListByDirectorResponse);
+  rpc ListUsedDirectors(ListUsedDirectorsRequest) returns (ListUsedDirectorsResponse);
+  rpc ListByActor(ListByActorRequest) returns (ListByActorResponse);
+  rpc ListUsedActors(ListUsedActorsRequest) returns (ListUsedActorsResponse);
+
+  // 地区 / 年份筛选
+  rpc ListByCountry(ListByCountryRequest) returns (ListByCountryResponse);
+  rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
+  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
+  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);
+
+  // Tag ID
+  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
+
+  // 统计变更
+  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
+  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
+  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
+}

@@ -20,6 +20,8 @@ export interface BaseMediaInfo {
   imageURL: string;
   viewCount: number;
   favoriteCount: number;
+  /** 评分 0-10 (目前仅电影有; 其余资源不传 → 卡片不渲染角标) */
+  rating?: number;
 }
 
 /**
@@ -249,7 +251,7 @@ export interface Drama {
 // 媒体类型枚举
 // ========================================
 
-export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama";
+export type MediaType = "anime" | "av" | "ura_anime" | "threed" | "clip" | "album" | "drama" | "movie";
 
 export interface MediaTypeInfo {
   type: MediaType;

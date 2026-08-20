@@ -16,6 +16,7 @@ import { queryDramaUsedTags } from "@/api/generated/drama/drama";
 import { queryAvUsedTags } from "@/api/generated/av/av";
 import { queryUraAnimeUsedTags } from "@/api/generated/uraanime/uraanime";
 import { listThreedUsedTags } from "@/api/generated/threed/threed";
+import { listMovieUsedTags } from "@/api/generated/movie/movie";
 import { listClipUsedTags } from "@/api/generated/clip/clip";
 import { queryTags } from "@/api/generated/tag/tag";
 import type { Tag as BffTag } from "@/api/generated/model";
@@ -103,5 +104,11 @@ export async function getThreedUsedTags(): Promise<TagListResponse> {
 /** clip 在用题材标签 (无死标签)。走网关 /api/clip/used-tags (POST)。 */
 export async function getClipUsedTags(): Promise<TagListResponse> {
   const tags = await listClipUsedTags();
+  return (tags ?? []).map(toLegacyTag);
+}
+
+/** 电影在用类型标签 (无死标签)。走网关 /api/movie/used-tags (POST)。 */
+export async function getMovieUsedTags(): Promise<TagListResponse> {
+  const tags = await listMovieUsedTags();
   return (tags ?? []).map(toLegacyTag);
 }

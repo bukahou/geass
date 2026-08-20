@@ -144,6 +144,30 @@ func (e DramaQueryInputOrder) Valid() bool {
 	}
 }
 
+// Defines values for MovieRankingInputOrder.
+const (
+	MovieRankingInputOrderFavorite MovieRankingInputOrder = "favorite"
+	MovieRankingInputOrderRating   MovieRankingInputOrder = "rating"
+	MovieRankingInputOrderRelease  MovieRankingInputOrder = "release"
+	MovieRankingInputOrderView     MovieRankingInputOrder = "view"
+)
+
+// Valid indicates whether the value is a known member of the MovieRankingInputOrder enum.
+func (e MovieRankingInputOrder) Valid() bool {
+	switch e {
+	case MovieRankingInputOrderFavorite:
+		return true
+	case MovieRankingInputOrderRating:
+		return true
+	case MovieRankingInputOrderRelease:
+		return true
+	case MovieRankingInputOrderView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ThreedRankingInputOrder.
 const (
 	ThreedRankingInputOrderFavorite ThreedRankingInputOrder = "favorite"
@@ -290,19 +314,19 @@ func (e RankDramaParamsBy) Valid() bool {
 
 // Defines values for ListUraAnimeParamsOrder.
 const (
-	ListUraAnimeParamsOrderFavorite ListUraAnimeParamsOrder = "favorite"
-	ListUraAnimeParamsOrderRelease  ListUraAnimeParamsOrder = "release"
-	ListUraAnimeParamsOrderView     ListUraAnimeParamsOrder = "view"
+	Favorite ListUraAnimeParamsOrder = "favorite"
+	Release  ListUraAnimeParamsOrder = "release"
+	View     ListUraAnimeParamsOrder = "view"
 )
 
 // Valid indicates whether the value is a known member of the ListUraAnimeParamsOrder enum.
 func (e ListUraAnimeParamsOrder) Valid() bool {
 	switch e {
-	case ListUraAnimeParamsOrderFavorite:
+	case Favorite:
 		return true
-	case ListUraAnimeParamsOrderRelease:
+	case Release:
 		return true
-	case ListUraAnimeParamsOrderView:
+	case View:
 		return true
 	default:
 		return false
@@ -913,6 +937,155 @@ type MediaInfo struct {
 	Id        int64   `json:"id"`
 	MediaType string  `json:"mediaType"`
 	Title     *string `json:"title,omitempty"`
+}
+
+// Movie 电影元数据完整体 (TMDb 补全; 恒单集)
+type Movie struct {
+	// Actors 主演 (逗号分隔多人)
+	Actors *string `json:"actors,omitempty"`
+
+	// BackdropUrl 横版剧照 16:9 (完整 CDN URL), 详情页大图
+	BackdropUrl *string `json:"backdropUrl,omitempty"`
+
+	// Country 制片国家/地区, 逗号分隔 (合拍片)
+	Country *string `json:"country,omitempty"`
+
+	// CoverUrl 竖版海报 2:3 (完整 CDN URL)
+	CoverUrl  *string    `json:"coverUrl,omitempty"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// Description 剧情简介
+	Description *string `json:"description,omitempty"`
+
+	// Director 导演 (逗号分隔多人)
+	Director      *string `json:"director,omitempty"`
+	FavoriteCount *int64  `json:"favoriteCount,omitempty"`
+	Id            int64   `json:"id"`
+
+	// ImdbId tt0816692, 可据此外链 IMDb
+	ImdbId *string `json:"imdbId,omitempty"`
+
+	// Language 原始语言 en/zh/ja/ko
+	Language *string `json:"language,omitempty"`
+
+	// Rating 0.0-10.0, 0=无评分
+	Rating      *float64   `json:"rating,omitempty"`
+	ReleaseDate *time.Time `json:"releaseDate,omitempty"`
+
+	// Resolution 源画质 1080p/2160p
+	Resolution *string `json:"resolution,omitempty"`
+
+	// Runtime 片长(分钟), 0=未知
+	Runtime *int32 `json:"runtime,omitempty"`
+
+	// Tagline 一句话标语
+	Tagline *string `json:"tagline,omitempty"`
+
+	// TitleCn 中文名 (主标题)
+	TitleCn string `json:"titleCn"`
+
+	// TitleOriginal 原名 (外语片), 可空
+	TitleOriginal *string    `json:"titleOriginal,omitempty"`
+	TmdbId        *int32     `json:"tmdbId,omitempty"`
+	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
+	ViewCount     *int64     `json:"viewCount,omitempty"`
+
+	// Writers 编剧 (逗号分隔多人)
+	Writers *string `json:"writers,omitempty"`
+}
+
+// MovieByActorInput defines model for MovieByActorInput.
+type MovieByActorInput struct {
+	// Actor 单个演员名 (从 used-actors 选, FIND_IN_SET 精确)
+	Actor    string `json:"actor"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// MovieByCountryInput defines model for MovieByCountryInput.
+type MovieByCountryInput struct {
+	// Country 单个地区码 (从 used-countries 选, FIND_IN_SET 精确)
+	Country  string `json:"country"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// MovieByDirectorInput defines model for MovieByDirectorInput.
+type MovieByDirectorInput struct {
+	// Director 单个导演名 (从 used-directors 选, FIND_IN_SET 精确)
+	Director string `json:"director"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// MovieByTagsInput defines model for MovieByTagsInput.
+type MovieByTagsInput struct {
+	Page     *int32  `json:"page,omitempty"`
+	PageSize *int32  `json:"pageSize,omitempty"`
+	TagIds   []int64 `json:"tagIds"`
+}
+
+// MovieByYearInput defines model for MovieByYearInput.
+type MovieByYearInput struct {
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+
+	// Year 上映年 "2014"
+	Year string `json:"year"`
+}
+
+// MovieDetail 电影详情 = 主体 + 播放 URL + tagIds。episodes 恒 1 条 (与其他媒体资源同形状)
+type MovieDetail struct {
+	Episodes []MovieEpisode `json:"episodes"`
+
+	// Movie 电影元数据完整体 (TMDb 补全; 恒单集)
+	Movie  Movie   `json:"movie"`
+	TagIds []int64 `json:"tagIds"`
+}
+
+// MovieDetailInput defines model for MovieDetailInput.
+type MovieDetailInput struct {
+	Id int64 `json:"id"`
+}
+
+// MovieEpisode 播放信息 (后端拼好的完整 URL)
+type MovieEpisode struct {
+	// Num 集号 (电影恒为 1)
+	Num int32 `json:"num"`
+
+	// Url 完整可播放 URL
+	Url string `json:"url"`
+}
+
+// MoviePage 电影分页列表
+type MoviePage struct {
+	List       []Movie `json:"list"`
+	Page       int32   `json:"page"`
+	PageSize   int32   `json:"pageSize"`
+	Total      int64   `json:"total"`
+	TotalPages int32   `json:"totalPages"`
+}
+
+// MovieRankingInput defines model for MovieRankingInput.
+type MovieRankingInput struct {
+	Order    *MovieRankingInputOrder `json:"order,omitempty"`
+	Page     *int32                  `json:"page,omitempty"`
+	PageSize *int32                  `json:"pageSize,omitempty"`
+}
+
+// MovieRankingInputOrder defines model for MovieRankingInput.Order.
+type MovieRankingInputOrder string
+
+// MovieSearchInput defines model for MovieSearchInput.
+type MovieSearchInput struct {
+	Keyword  string `json:"keyword"`
+	Page     *int32 `json:"page,omitempty"`
+	PageSize *int32 `json:"pageSize,omitempty"`
+}
+
+// MovieViewInput defines model for MovieViewInput.
+type MovieViewInput struct {
+	Id int64 `json:"id"`
 }
 
 // PasswordInput defines model for PasswordInput.
@@ -1629,6 +1802,33 @@ type RecordPlayJSONRequestBody = RecordPlayInput
 // UpdateProgressJSONRequestBody defines body for UpdateProgress for application/json ContentType.
 type UpdateProgressJSONRequestBody = UpdateProgressInput
 
+// ListMovieByActorJSONRequestBody defines body for ListMovieByActor for application/json ContentType.
+type ListMovieByActorJSONRequestBody = MovieByActorInput
+
+// ListMovieByCountryJSONRequestBody defines body for ListMovieByCountry for application/json ContentType.
+type ListMovieByCountryJSONRequestBody = MovieByCountryInput
+
+// ListMovieByDirectorJSONRequestBody defines body for ListMovieByDirector for application/json ContentType.
+type ListMovieByDirectorJSONRequestBody = MovieByDirectorInput
+
+// ListMovieByTagsJSONRequestBody defines body for ListMovieByTags for application/json ContentType.
+type ListMovieByTagsJSONRequestBody = MovieByTagsInput
+
+// ListMovieByYearJSONRequestBody defines body for ListMovieByYear for application/json ContentType.
+type ListMovieByYearJSONRequestBody = MovieByYearInput
+
+// GetMovieDetailJSONRequestBody defines body for GetMovieDetail for application/json ContentType.
+type GetMovieDetailJSONRequestBody = MovieDetailInput
+
+// RankMovieJSONRequestBody defines body for RankMovie for application/json ContentType.
+type RankMovieJSONRequestBody = MovieRankingInput
+
+// SearchMovieJSONRequestBody defines body for SearchMovie for application/json ContentType.
+type SearchMovieJSONRequestBody = MovieSearchInput
+
+// IncrementMovieViewJSONRequestBody defines body for IncrementMovieView for application/json ContentType.
+type IncrementMovieViewJSONRequestBody = MovieViewInput
+
 // ListThreedByTagsJSONRequestBody defines body for ListThreedByTags for application/json ContentType.
 type ListThreedByTagsJSONRequestBody = ThreedByTagsInput
 
@@ -1958,6 +2158,48 @@ type ServerInterface interface {
 	// 更新播放进度
 	// (POST /api/history/progress)
 	UpdateProgress(w http.ResponseWriter, r *http.Request)
+	// 电影主演筛选 (单演员精确, FIND_IN_SET)
+	// (POST /api/movie/by-actor)
+	ListMovieByActor(w http.ResponseWriter, r *http.Request)
+	// 电影地区筛选 (合拍片多值, FIND_IN_SET 精确)
+	// (POST /api/movie/by-country)
+	ListMovieByCountry(w http.ResponseWriter, r *http.Request)
+	// 电影导演筛选 (单导演精确, FIND_IN_SET)
+	// (POST /api/movie/by-director)
+	ListMovieByDirector(w http.ResponseWriter, r *http.Request)
+	// 电影标签筛选 (AND - 同时含全部 tagIds)
+	// (POST /api/movie/by-tags)
+	ListMovieByTags(w http.ResponseWriter, r *http.Request)
+	// 电影年份筛选 (按上映年)
+	// (POST /api/movie/by-year)
+	ListMovieByYear(w http.ResponseWriter, r *http.Request)
+	// 电影详情 (含播放 URL + tagIds)
+	// (POST /api/movie/detail)
+	GetMovieDetail(w http.ResponseWriter, r *http.Request)
+	// 电影列表/排序 (release/view/favorite/rating)
+	// (POST /api/movie/ranking)
+	RankMovie(w http.ResponseWriter, r *http.Request)
+	// 电影检索 (中文名/原名/导演/主演 四列模糊)
+	// (POST /api/movie/search)
+	SearchMovie(w http.ResponseWriter, r *http.Request)
+	// 电影在用主演列表 (去重单名, 后端 split)
+	// (POST /api/movie/used-actors)
+	ListMovieUsedActors(w http.ResponseWriter, r *http.Request)
+	// 电影在用地区列表 (合拍片已 split 去重)
+	// (POST /api/movie/used-countries)
+	ListMovieUsedCountries(w http.ResponseWriter, r *http.Request)
+	// 电影在用导演列表 (去重单名, 后端 split)
+	// (POST /api/movie/used-directors)
+	ListMovieUsedDirectors(w http.ResponseWriter, r *http.Request)
+	// 电影在用类型标签 (去重, 去死标签)
+	// (POST /api/movie/used-tags)
+	ListMovieUsedTags(w http.ResponseWriter, r *http.Request)
+	// 电影在用上映年份 (倒序)
+	// (POST /api/movie/used-years)
+	ListMovieUsedYears(w http.ResponseWriter, r *http.Request)
+	// 电影播放量 +1
+	// (POST /api/movie/view)
+	IncrementMovieView(w http.ResponseWriter, r *http.Request)
 	// 3D 标签筛选 (AND - 同时含全部 tagIds)
 	// (POST /api/threed/by-tags)
 	ListThreedByTags(w http.ResponseWriter, r *http.Request)
@@ -4595,6 +4837,202 @@ func (siw *ServerInterfaceWrapper) UpdateProgress(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListMovieByActor operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieByActor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieByActor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieByCountry operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieByCountry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieByCountry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieByDirector operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieByDirector(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieByDirector(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieByTags operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieByTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieByTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieByYear operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieByYear(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieByYear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMovieDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetMovieDetail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMovieDetail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RankMovie operation middleware
+func (siw *ServerInterfaceWrapper) RankMovie(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RankMovie(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchMovie operation middleware
+func (siw *ServerInterfaceWrapper) SearchMovie(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchMovie(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieUsedActors operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieUsedActors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieUsedActors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieUsedCountries operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieUsedCountries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieUsedCountries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieUsedDirectors operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieUsedDirectors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieUsedDirectors(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieUsedTags operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieUsedTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieUsedTags(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMovieUsedYears operation middleware
+func (siw *ServerInterfaceWrapper) ListMovieUsedYears(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMovieUsedYears(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IncrementMovieView operation middleware
+func (siw *ServerInterfaceWrapper) IncrementMovieView(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IncrementMovieView(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListThreedByTags operation middleware
 func (siw *ServerInterfaceWrapper) ListThreedByTags(w http.ResponseWriter, r *http.Request) {
 
@@ -5128,6 +5566,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/history/list", wrapper.QueryHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/history/play", wrapper.RecordPlay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/history/progress", wrapper.UpdateProgress)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/by-actor", wrapper.ListMovieByActor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/by-country", wrapper.ListMovieByCountry)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/by-director", wrapper.ListMovieByDirector)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/by-tags", wrapper.ListMovieByTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/by-year", wrapper.ListMovieByYear)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/detail", wrapper.GetMovieDetail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/ranking", wrapper.RankMovie)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/search", wrapper.SearchMovie)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/used-actors", wrapper.ListMovieUsedActors)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/used-countries", wrapper.ListMovieUsedCountries)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/used-directors", wrapper.ListMovieUsedDirectors)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/used-tags", wrapper.ListMovieUsedTags)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/used-years", wrapper.ListMovieUsedYears)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/movie/view", wrapper.IncrementMovieView)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/by-tags", wrapper.ListThreedByTags)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/detail", wrapper.GetThreedDetail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/ranking", wrapper.RankThreed)
@@ -7400,6 +7852,303 @@ func (response UpdateProgress200JSONResponse) VisitUpdateProgressResponse(w http
 	return err
 }
 
+type ListMovieByActorRequestObject struct {
+	Body *ListMovieByActorJSONRequestBody
+}
+
+type ListMovieByActorResponseObject interface {
+	VisitListMovieByActorResponse(w http.ResponseWriter) error
+}
+
+type ListMovieByActor200JSONResponse MoviePage
+
+func (response ListMovieByActor200JSONResponse) VisitListMovieByActorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieByCountryRequestObject struct {
+	Body *ListMovieByCountryJSONRequestBody
+}
+
+type ListMovieByCountryResponseObject interface {
+	VisitListMovieByCountryResponse(w http.ResponseWriter) error
+}
+
+type ListMovieByCountry200JSONResponse MoviePage
+
+func (response ListMovieByCountry200JSONResponse) VisitListMovieByCountryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieByDirectorRequestObject struct {
+	Body *ListMovieByDirectorJSONRequestBody
+}
+
+type ListMovieByDirectorResponseObject interface {
+	VisitListMovieByDirectorResponse(w http.ResponseWriter) error
+}
+
+type ListMovieByDirector200JSONResponse MoviePage
+
+func (response ListMovieByDirector200JSONResponse) VisitListMovieByDirectorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieByTagsRequestObject struct {
+	Body *ListMovieByTagsJSONRequestBody
+}
+
+type ListMovieByTagsResponseObject interface {
+	VisitListMovieByTagsResponse(w http.ResponseWriter) error
+}
+
+type ListMovieByTags200JSONResponse MoviePage
+
+func (response ListMovieByTags200JSONResponse) VisitListMovieByTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieByYearRequestObject struct {
+	Body *ListMovieByYearJSONRequestBody
+}
+
+type ListMovieByYearResponseObject interface {
+	VisitListMovieByYearResponse(w http.ResponseWriter) error
+}
+
+type ListMovieByYear200JSONResponse MoviePage
+
+func (response ListMovieByYear200JSONResponse) VisitListMovieByYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMovieDetailRequestObject struct {
+	Body *GetMovieDetailJSONRequestBody
+}
+
+type GetMovieDetailResponseObject interface {
+	VisitGetMovieDetailResponse(w http.ResponseWriter) error
+}
+
+type GetMovieDetail200JSONResponse MovieDetail
+
+func (response GetMovieDetail200JSONResponse) VisitGetMovieDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RankMovieRequestObject struct {
+	Body *RankMovieJSONRequestBody
+}
+
+type RankMovieResponseObject interface {
+	VisitRankMovieResponse(w http.ResponseWriter) error
+}
+
+type RankMovie200JSONResponse MoviePage
+
+func (response RankMovie200JSONResponse) VisitRankMovieResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchMovieRequestObject struct {
+	Body *SearchMovieJSONRequestBody
+}
+
+type SearchMovieResponseObject interface {
+	VisitSearchMovieResponse(w http.ResponseWriter) error
+}
+
+type SearchMovie200JSONResponse MoviePage
+
+func (response SearchMovie200JSONResponse) VisitSearchMovieResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieUsedActorsRequestObject struct {
+}
+
+type ListMovieUsedActorsResponseObject interface {
+	VisitListMovieUsedActorsResponse(w http.ResponseWriter) error
+}
+
+type ListMovieUsedActors200JSONResponse []string
+
+func (response ListMovieUsedActors200JSONResponse) VisitListMovieUsedActorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieUsedCountriesRequestObject struct {
+}
+
+type ListMovieUsedCountriesResponseObject interface {
+	VisitListMovieUsedCountriesResponse(w http.ResponseWriter) error
+}
+
+type ListMovieUsedCountries200JSONResponse []string
+
+func (response ListMovieUsedCountries200JSONResponse) VisitListMovieUsedCountriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieUsedDirectorsRequestObject struct {
+}
+
+type ListMovieUsedDirectorsResponseObject interface {
+	VisitListMovieUsedDirectorsResponse(w http.ResponseWriter) error
+}
+
+type ListMovieUsedDirectors200JSONResponse []string
+
+func (response ListMovieUsedDirectors200JSONResponse) VisitListMovieUsedDirectorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieUsedTagsRequestObject struct {
+}
+
+type ListMovieUsedTagsResponseObject interface {
+	VisitListMovieUsedTagsResponse(w http.ResponseWriter) error
+}
+
+type ListMovieUsedTags200JSONResponse []Tag
+
+func (response ListMovieUsedTags200JSONResponse) VisitListMovieUsedTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMovieUsedYearsRequestObject struct {
+}
+
+type ListMovieUsedYearsResponseObject interface {
+	VisitListMovieUsedYearsResponse(w http.ResponseWriter) error
+}
+
+type ListMovieUsedYears200JSONResponse []string
+
+func (response ListMovieUsedYears200JSONResponse) VisitListMovieUsedYearsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IncrementMovieViewRequestObject struct {
+	Body *IncrementMovieViewJSONRequestBody
+}
+
+type IncrementMovieViewResponseObject interface {
+	VisitIncrementMovieViewResponse(w http.ResponseWriter) error
+}
+
+type IncrementMovieView204Response struct {
+}
+
+func (response IncrementMovieView204Response) VisitIncrementMovieViewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
 type ListThreedByTagsRequestObject struct {
 	Body *ListThreedByTagsJSONRequestBody
 }
@@ -8093,6 +8842,48 @@ type StrictServerInterface interface {
 	// 更新播放进度
 	// (POST /api/history/progress)
 	UpdateProgress(ctx context.Context, request UpdateProgressRequestObject) (UpdateProgressResponseObject, error)
+	// 电影主演筛选 (单演员精确, FIND_IN_SET)
+	// (POST /api/movie/by-actor)
+	ListMovieByActor(ctx context.Context, request ListMovieByActorRequestObject) (ListMovieByActorResponseObject, error)
+	// 电影地区筛选 (合拍片多值, FIND_IN_SET 精确)
+	// (POST /api/movie/by-country)
+	ListMovieByCountry(ctx context.Context, request ListMovieByCountryRequestObject) (ListMovieByCountryResponseObject, error)
+	// 电影导演筛选 (单导演精确, FIND_IN_SET)
+	// (POST /api/movie/by-director)
+	ListMovieByDirector(ctx context.Context, request ListMovieByDirectorRequestObject) (ListMovieByDirectorResponseObject, error)
+	// 电影标签筛选 (AND - 同时含全部 tagIds)
+	// (POST /api/movie/by-tags)
+	ListMovieByTags(ctx context.Context, request ListMovieByTagsRequestObject) (ListMovieByTagsResponseObject, error)
+	// 电影年份筛选 (按上映年)
+	// (POST /api/movie/by-year)
+	ListMovieByYear(ctx context.Context, request ListMovieByYearRequestObject) (ListMovieByYearResponseObject, error)
+	// 电影详情 (含播放 URL + tagIds)
+	// (POST /api/movie/detail)
+	GetMovieDetail(ctx context.Context, request GetMovieDetailRequestObject) (GetMovieDetailResponseObject, error)
+	// 电影列表/排序 (release/view/favorite/rating)
+	// (POST /api/movie/ranking)
+	RankMovie(ctx context.Context, request RankMovieRequestObject) (RankMovieResponseObject, error)
+	// 电影检索 (中文名/原名/导演/主演 四列模糊)
+	// (POST /api/movie/search)
+	SearchMovie(ctx context.Context, request SearchMovieRequestObject) (SearchMovieResponseObject, error)
+	// 电影在用主演列表 (去重单名, 后端 split)
+	// (POST /api/movie/used-actors)
+	ListMovieUsedActors(ctx context.Context, request ListMovieUsedActorsRequestObject) (ListMovieUsedActorsResponseObject, error)
+	// 电影在用地区列表 (合拍片已 split 去重)
+	// (POST /api/movie/used-countries)
+	ListMovieUsedCountries(ctx context.Context, request ListMovieUsedCountriesRequestObject) (ListMovieUsedCountriesResponseObject, error)
+	// 电影在用导演列表 (去重单名, 后端 split)
+	// (POST /api/movie/used-directors)
+	ListMovieUsedDirectors(ctx context.Context, request ListMovieUsedDirectorsRequestObject) (ListMovieUsedDirectorsResponseObject, error)
+	// 电影在用类型标签 (去重, 去死标签)
+	// (POST /api/movie/used-tags)
+	ListMovieUsedTags(ctx context.Context, request ListMovieUsedTagsRequestObject) (ListMovieUsedTagsResponseObject, error)
+	// 电影在用上映年份 (倒序)
+	// (POST /api/movie/used-years)
+	ListMovieUsedYears(ctx context.Context, request ListMovieUsedYearsRequestObject) (ListMovieUsedYearsResponseObject, error)
+	// 电影播放量 +1
+	// (POST /api/movie/view)
+	IncrementMovieView(ctx context.Context, request IncrementMovieViewRequestObject) (IncrementMovieViewResponseObject, error)
 	// 3D 标签筛选 (AND - 同时含全部 tagIds)
 	// (POST /api/threed/by-tags)
 	ListThreedByTags(ctx context.Context, request ListThreedByTagsRequestObject) (ListThreedByTagsResponseObject, error)
@@ -10915,6 +11706,405 @@ func (sh *strictHandler) UpdateProgress(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateProgressResponseObject); ok {
 		if err := validResponse.VisitUpdateProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieByActor operation middleware
+func (sh *strictHandler) ListMovieByActor(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieByActorRequestObject
+
+	var body ListMovieByActorJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieByActor(ctx, request.(ListMovieByActorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieByActor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieByActorResponseObject); ok {
+		if err := validResponse.VisitListMovieByActorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieByCountry operation middleware
+func (sh *strictHandler) ListMovieByCountry(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieByCountryRequestObject
+
+	var body ListMovieByCountryJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieByCountry(ctx, request.(ListMovieByCountryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieByCountry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieByCountryResponseObject); ok {
+		if err := validResponse.VisitListMovieByCountryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieByDirector operation middleware
+func (sh *strictHandler) ListMovieByDirector(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieByDirectorRequestObject
+
+	var body ListMovieByDirectorJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieByDirector(ctx, request.(ListMovieByDirectorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieByDirector")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieByDirectorResponseObject); ok {
+		if err := validResponse.VisitListMovieByDirectorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieByTags operation middleware
+func (sh *strictHandler) ListMovieByTags(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieByTagsRequestObject
+
+	var body ListMovieByTagsJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieByTags(ctx, request.(ListMovieByTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieByTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieByTagsResponseObject); ok {
+		if err := validResponse.VisitListMovieByTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieByYear operation middleware
+func (sh *strictHandler) ListMovieByYear(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieByYearRequestObject
+
+	var body ListMovieByYearJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieByYear(ctx, request.(ListMovieByYearRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieByYear")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieByYearResponseObject); ok {
+		if err := validResponse.VisitListMovieByYearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMovieDetail operation middleware
+func (sh *strictHandler) GetMovieDetail(w http.ResponseWriter, r *http.Request) {
+	var request GetMovieDetailRequestObject
+
+	var body GetMovieDetailJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMovieDetail(ctx, request.(GetMovieDetailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMovieDetail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMovieDetailResponseObject); ok {
+		if err := validResponse.VisitGetMovieDetailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RankMovie operation middleware
+func (sh *strictHandler) RankMovie(w http.ResponseWriter, r *http.Request) {
+	var request RankMovieRequestObject
+
+	var body RankMovieJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RankMovie(ctx, request.(RankMovieRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RankMovie")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RankMovieResponseObject); ok {
+		if err := validResponse.VisitRankMovieResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchMovie operation middleware
+func (sh *strictHandler) SearchMovie(w http.ResponseWriter, r *http.Request) {
+	var request SearchMovieRequestObject
+
+	var body SearchMovieJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchMovie(ctx, request.(SearchMovieRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchMovie")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchMovieResponseObject); ok {
+		if err := validResponse.VisitSearchMovieResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieUsedActors operation middleware
+func (sh *strictHandler) ListMovieUsedActors(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieUsedActorsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieUsedActors(ctx, request.(ListMovieUsedActorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieUsedActors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieUsedActorsResponseObject); ok {
+		if err := validResponse.VisitListMovieUsedActorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieUsedCountries operation middleware
+func (sh *strictHandler) ListMovieUsedCountries(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieUsedCountriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieUsedCountries(ctx, request.(ListMovieUsedCountriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieUsedCountries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieUsedCountriesResponseObject); ok {
+		if err := validResponse.VisitListMovieUsedCountriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieUsedDirectors operation middleware
+func (sh *strictHandler) ListMovieUsedDirectors(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieUsedDirectorsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieUsedDirectors(ctx, request.(ListMovieUsedDirectorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieUsedDirectors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieUsedDirectorsResponseObject); ok {
+		if err := validResponse.VisitListMovieUsedDirectorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieUsedTags operation middleware
+func (sh *strictHandler) ListMovieUsedTags(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieUsedTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieUsedTags(ctx, request.(ListMovieUsedTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieUsedTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieUsedTagsResponseObject); ok {
+		if err := validResponse.VisitListMovieUsedTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMovieUsedYears operation middleware
+func (sh *strictHandler) ListMovieUsedYears(w http.ResponseWriter, r *http.Request) {
+	var request ListMovieUsedYearsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMovieUsedYears(ctx, request.(ListMovieUsedYearsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMovieUsedYears")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMovieUsedYearsResponseObject); ok {
+		if err := validResponse.VisitListMovieUsedYearsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IncrementMovieView operation middleware
+func (sh *strictHandler) IncrementMovieView(w http.ResponseWriter, r *http.Request) {
+	var request IncrementMovieViewRequestObject
+
+	var body IncrementMovieViewJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.IncrementMovieView(ctx, request.(IncrementMovieViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IncrementMovieView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IncrementMovieViewResponseObject); ok {
+		if err := validResponse.VisitIncrementMovieViewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

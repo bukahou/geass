@@ -15,12 +15,17 @@ import { queryUraAnime, getUraAnimeById, incrementUraAnimeView, getUraAnimeRelea
 import { rankThreed, searchThreed, listThreedByTags, getThreedDetail, incrementThreedView } from "@/api/threed";
 import { rankClip, searchClip, listClipByTags, listClipByActor, getClipDetail, incrementClipView, getClipUsedActors } from "@/api/clip";
 import {
+  rankMovie, searchMovie, listMovieByTags, listMovieByDirector, listMovieByActor,
+  listMovieByCountry, listMovieByYear, getMovieDetail, incrementMovieView,
+  getMovieUsedDirectors, getMovieUsedActors, getMovieUsedCountries, getMovieUsedYears,
+} from "@/api/movie";
+import {
   getAnimeUsedTags, getDramaUsedTags, getAvUsedTags,
-  getUraAnimeUsedTags, getThreedUsedTags, getClipUsedTags,
+  getUraAnimeUsedTags, getThreedUsedTags, getClipUsedTags, getMovieUsedTags,
 } from "@/api/tag";
 import {
   animeDetailToMediaItem, dramaDetailToMediaItem, avDetailToMediaItem,
-  uraAnimeDetailToMediaItem, threedDetailToMediaItem, clipDetailToMediaItem,
+  uraAnimeDetailToMediaItem, threedDetailToMediaItem, clipDetailToMediaItem, movieDetailToMediaItem,
 } from "@/utils/mediaAdapter";
 import { buildCoverUrl } from "@/utils/media-url";
 import type { MediaType } from "@/types/media";
@@ -41,12 +46,15 @@ const banners = (prefix: string, count: number) =>
 function card(
   id: number, cn: string, jp: string | undefined,
   cover: string | undefined, mediaType: MediaType,
-  view?: number | null, fav?: number | null
+  view?: number | null, fav?: number | null,
+  rating?: number | null
 ): BaseMediaInfo {
   return {
     id, cnName: cn, jpName: jp || cn,
     imageURL: buildCoverUrl(cover, mediaType),
     viewCount: view ?? 0, favoriteCount: fav ?? 0,
+    // 0 与 null 同义 (无评分), 一律转 undefined 让卡片不渲染角标
+    rating: rating || undefined,
   };
 }
 
@@ -218,6 +226,48 @@ const clipResource: MediaResourceConfig = {
   incrementView: (id) => incrementClipView({ id }),
 };
 
+// ========== movie 电影 (公开; 元数据最完整的资源) ==========
+//
+// 与其他资源的两处差异:
+//   1. 排序多一档 rating (评分最高) —— 电影独有的排序语义
+//   2. 四个筛选维度 (导演/主演/地区/年份), 端点各自独立故 fetchPage 内部裁决互斥优先级
+const movieResource: MediaResourceConfig = {
+  key: "movie", titleZh: "电影", titleJa: "映画",
+  minRole: 0, cardLayout: "poster", bannerImages: banners("drama", 5),
+  sortOptions: [...SORT_OPTIONS, { key: "rating", labelZh: "评分最高", labelJa: "高評価" }],
+  extraFilters: [
+    { key: "director", labelZh: "导演", labelJa: "監督", loadOptions: getMovieUsedDirectors },
+    { key: "actor", labelZh: "主演", labelJa: "出演", loadOptions: getMovieUsedActors },
+    { key: "country", labelZh: "地区", labelJa: "地域", loadOptions: getMovieUsedCountries },
+    { key: "year", labelZh: "年份", labelJa: "年", loadOptions: getMovieUsedYears },
+  ],
+  fetchPage: async (q, page, pageSize) => {
+    // 互斥裁决: keyword > tag > director > actor > country > year > 排行
+    const p = q.keyword
+      ? await searchMovie({ keyword: q.keyword, page, pageSize })
+      : q.tagId
+        ? await listMovieByTags({ tagIds: [q.tagId], page, pageSize })
+        : q.extra.director
+          ? await listMovieByDirector({ director: q.extra.director, page, pageSize })
+          : q.extra.actor
+            ? await listMovieByActor({ actor: q.extra.actor, page, pageSize })
+            : q.extra.country
+              ? await listMovieByCountry({ country: q.extra.country, page, pageSize })
+              : q.extra.year
+                ? await listMovieByYear({ year: q.extra.year, page, pageSize })
+                : await rankMovie({ order: q.sort as never, page, pageSize });
+    return (p.list ?? []).map((m) =>
+      card(m.id, m.titleCn, m.titleOriginal, m.coverUrl, "movie", m.viewCount, m.favoriteCount, m.rating));
+  },
+  fetchUsedTags: getMovieUsedTags,
+  fetchDetail: async (id, tagNames) => {
+    const d = await getMovieDetail({ id });
+    const item = movieDetailToMediaItem(d, tagNames(d.tagIds ?? []));
+    return { item, episodeUrls: new Map((d.episodes ?? []).map((e) => [e.num, e.url])) };
+  },
+  incrementView: (id) => incrementMovieView({ id }),
+};
+
 // ========== 导出 ==========
 
 export const mediaResources = {
@@ -227,4 +277,5 @@ export const mediaResources = {
   uraAnime: uraAnimeResource,
   threed: threedResource,
   clip: clipResource,
+  movie: movieResource,
 } as const;

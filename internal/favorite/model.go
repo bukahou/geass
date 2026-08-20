@@ -34,6 +34,7 @@ const (
 	MediaTypeDrama    = "drama"
 	MediaTypeThreed   = "threed"
 	MediaTypeClip     = "clip"
+	MediaTypeMovie    = "movie"
 )
 
 var validMediaTypes = map[string]bool{
@@ -43,6 +44,7 @@ var validMediaTypes = map[string]bool{
 	MediaTypeDrama:    true,
 	MediaTypeThreed:   true,
 	MediaTypeClip:     true,
+	MediaTypeMovie:    true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单。

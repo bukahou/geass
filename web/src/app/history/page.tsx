@@ -322,6 +322,7 @@ export default function HistoryPage() {
     const labels: Record<MediaType, string> = {
       anime: tNav("anime"),
       drama: tNav("drama"),
+      movie: tNav("movie"),
       av: tNav("video"),
       ura_anime: tNav("uraAnime"),
       threed: tNav("threed"),

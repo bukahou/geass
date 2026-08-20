@@ -36,6 +36,7 @@ const (
 	MediaTypeDrama    = "drama"
 	MediaTypeThreed   = "threed"
 	MediaTypeClip     = "clip"
+	MediaTypeMovie    = "movie"
 )
 
 // validMediaTypes 用于 service 层校验。
@@ -46,6 +47,7 @@ var validMediaTypes = map[string]bool{
 	MediaTypeDrama:    true,
 	MediaTypeThreed:   true,
 	MediaTypeClip:     true,
+	MediaTypeMovie:    true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单 (空字符串视为无效, 单独走 List 全部分支)。

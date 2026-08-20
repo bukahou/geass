@@ -26,6 +26,7 @@ const NAV_ENTRIES: NavEntry[] = [
   { href: "/", icon: Home, labelZh: "首页", labelJa: "ホーム" },
   { href: "/anime", icon: Film, labelZh: "动漫", labelJa: "アニメ" },
   { href: "/drama", icon: Tv, labelZh: "影视剧", labelJa: "ドラマ" },
+  { href: "/movie", icon: Clapperboard, labelZh: "电影", labelJa: "映画" },
   { href: "/music", icon: Music, labelZh: "音乐", labelJa: "音楽" },
   { href: "/av", icon: Video, labelZh: "AV", labelJa: "AV", adult: true },
   { href: "/ura-anime", icon: PlayCircle, labelZh: "里番", labelJa: "裏アニメ", adult: true },

@@ -1650,6 +1650,230 @@ paths:
   # 双 token: accessToken (短期, 放 Authorization) + refreshToken (长期, 换 access)。
   # ==========================================================================
 
+  # ============ movie (电影) ============
+  # 无 /api/movie/list —— 列表默认走 ranking (前端 sort 恒有值), 避免像 clip 那样
+  # 从第一天起就多一个无人调用的端点。
+
+  /api/movie/ranking:
+    post:
+      operationId: rankMovie
+      tags: [movie]
+      summary: 电影列表/排序 (release/view/favorite/rating)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieRankingInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/by-tags:
+    post:
+      operationId: listMovieByTags
+      tags: [movie]
+      summary: 电影标签筛选 (AND - 同时含全部 tagIds)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieByTagsInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/by-director:
+    post:
+      operationId: listMovieByDirector
+      tags: [movie]
+      summary: 电影导演筛选 (单导演精确, FIND_IN_SET)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieByDirectorInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/by-actor:
+    post:
+      operationId: listMovieByActor
+      tags: [movie]
+      summary: 电影主演筛选 (单演员精确, FIND_IN_SET)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieByActorInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/by-country:
+    post:
+      operationId: listMovieByCountry
+      tags: [movie]
+      summary: 电影地区筛选 (合拍片多值, FIND_IN_SET 精确)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieByCountryInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/by-year:
+    post:
+      operationId: listMovieByYear
+      tags: [movie]
+      summary: 电影年份筛选 (按上映年)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieByYearInput' }
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/search:
+    post:
+      operationId: searchMovie
+      tags: [movie]
+      summary: 电影检索 (中文名/原名/导演/主演 四列模糊)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieSearchInput' }
+      responses:
+        '200':
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoviePage' }
+
+  /api/movie/used-tags:
+    post:
+      operationId: listMovieUsedTags
+      tags: [movie]
+      summary: 电影在用类型标签 (去重, 去死标签)
+      responses:
+        '200':
+          description: 在用类型标签列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tag' }
+
+  /api/movie/used-directors:
+    post:
+      operationId: listMovieUsedDirectors
+      tags: [movie]
+      summary: 电影在用导演列表 (去重单名, 后端 split)
+      responses:
+        '200':
+          description: 在用导演名列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, description: 导演名 }
+
+  /api/movie/used-actors:
+    post:
+      operationId: listMovieUsedActors
+      tags: [movie]
+      summary: 电影在用主演列表 (去重单名, 后端 split)
+      responses:
+        '200':
+          description: 在用主演名列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, description: 演员名 }
+
+  /api/movie/used-countries:
+    post:
+      operationId: listMovieUsedCountries
+      tags: [movie]
+      summary: 电影在用地区列表 (合拍片已 split 去重)
+      responses:
+        '200':
+          description: 在用地区列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, description: 地区码 CN/US/JP }
+
+  /api/movie/used-years:
+    post:
+      operationId: listMovieUsedYears
+      tags: [movie]
+      summary: 电影在用上映年份 (倒序)
+      responses:
+        '200':
+          description: 在用年份列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, description: 年份 "2014" }
+
+  /api/movie/detail:
+    post:
+      operationId: getMovieDetail
+      tags: [movie]
+      summary: 电影详情 (含播放 URL + tagIds)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieDetailInput' }
+      responses:
+        '200':
+          description: 电影详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MovieDetail' }
+
+  /api/movie/view:
+    post:
+      operationId: incrementMovieView
+      tags: [movie]
+      summary: 电影播放量 +1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieViewInput' }
+      responses:
+        '204':
+          description: 已记录
+
   /api/auth/login:
     post:
       operationId: login
@@ -3089,6 +3313,138 @@ components:
         id: { type: integer, format: int64 }
 
     ClipViewInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    Movie:
+      type: object
+      description: 电影元数据完整体 (TMDb 补全; 恒单集)
+      required: [id, titleCn]
+      properties:
+        id:            { type: integer, format: int64 }
+        titleCn:       { type: string, description: 中文名 (主标题) }
+        titleOriginal: { type: string, description: "原名 (外语片), 可空" }
+        releaseDate:   { type: string, format: date-time, nullable: true }
+        runtime:       { type: integer, format: int32, description: "片长(分钟), 0=未知" }
+        country:       { type: string, description: "制片国家/地区, 逗号分隔 (合拍片)" }
+        language:      { type: string, description: 原始语言 en/zh/ja/ko }
+        director:      { type: string, description: "导演 (逗号分隔多人)" }
+        writers:       { type: string, description: "编剧 (逗号分隔多人)" }
+        actors:        { type: string, description: "主演 (逗号分隔多人)" }
+        tagline:       { type: string, description: 一句话标语 }
+        description:   { type: string, description: 剧情简介 }
+        coverUrl:      { type: string, description: "竖版海报 2:3 (完整 CDN URL)" }
+        backdropUrl:   { type: string, description: "横版剧照 16:9 (完整 CDN URL), 详情页大图" }
+        rating:        { type: number, format: double, description: "0.0-10.0, 0=无评分" }
+        tmdbId:        { type: integer, format: int32 }
+        imdbId:        { type: string, description: "tt0816692, 可据此外链 IMDb" }
+        resolution:    { type: string, description: 源画质 1080p/2160p }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        createdAt:     { type: string, format: date-time, nullable: true }
+        updatedAt:     { type: string, format: date-time, nullable: true }
+
+    MovieEpisode:
+      type: object
+      description: 播放信息 (后端拼好的完整 URL)
+      required: [num, url]
+      properties:
+        num: { type: integer, format: int32, description: "集号 (电影恒为 1)" }
+        url: { type: string, description: 完整可播放 URL }
+
+    MovieDetail:
+      type: object
+      description: "电影详情 = 主体 + 播放 URL + tagIds。episodes 恒 1 条 (与其他媒体资源同形状)"
+      required: [movie, episodes, tagIds]
+      properties:
+        movie:
+          $ref: '#/components/schemas/Movie'
+        episodes:
+          type: array
+          items: { $ref: '#/components/schemas/MovieEpisode' }
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+
+    MoviePage:
+      type: object
+      description: 电影分页列表
+      required: [list, total, page, pageSize, totalPages]
+      properties:
+        list:
+          type: array
+          items: { $ref: '#/components/schemas/Movie' }
+        total:      { type: integer, format: int64 }
+        page:       { type: integer, format: int32 }
+        pageSize:   { type: integer, format: int32 }
+        totalPages: { type: integer, format: int32 }
+
+    MovieRankingInput:
+      type: object
+      properties:
+        order:    { type: string, enum: [release, view, favorite, rating] }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieByTagsInput:
+      type: object
+      required: [tagIds]
+      properties:
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieByDirectorInput:
+      type: object
+      required: [director]
+      properties:
+        director: { type: string, description: "单个导演名 (从 used-directors 选, FIND_IN_SET 精确)" }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieByActorInput:
+      type: object
+      required: [actor]
+      properties:
+        actor:    { type: string, description: "单个演员名 (从 used-actors 选, FIND_IN_SET 精确)" }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieByCountryInput:
+      type: object
+      required: [country]
+      properties:
+        country:  { type: string, description: "单个地区码 (从 used-countries 选, FIND_IN_SET 精确)" }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieByYearInput:
+      type: object
+      required: [year]
+      properties:
+        year:     { type: string, description: '上映年 "2014"' }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieSearchInput:
+      type: object
+      required: [keyword]
+      properties:
+        keyword:  { type: string }
+        page:     { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+
+    MovieDetailInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer, format: int64 }
+
+    MovieViewInput:
       type: object
       required: [id]
       properties:

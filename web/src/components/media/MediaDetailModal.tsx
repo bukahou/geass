@@ -10,6 +10,10 @@ import {
   Calendar,
   Eye,
   Tag,
+  Clock,
+  Globe,
+  Star,
+  User,
 } from "lucide-react";
 import { EpisodeSelector } from "./EpisodeSelector";
 import { EpisodeList } from "./EpisodeList";
@@ -153,6 +157,7 @@ export function MediaDetailModal({
   if (!isOpen || !item) return null;
 
   const imageUrl = buildImageUrl(item.imageURL);
+  const zh = locale === "zh";
   const displayTitle = locale === "zh" ? item.title : item.subtitle || item.title;
   const displaySubtitle = locale === "zh" ? item.subtitle : item.title;
 
@@ -185,8 +190,23 @@ export function MediaDetailModal({
           <X className="w-5 h-5" />
         </button>
 
+        {/* 顶部剧照大图 (目前仅电影提供 backdropURL; 其余资源无此字段即整块不渲染)。
+            渐变压暗保证下方标题可读, 视觉上与卡片区无缝衔接。 */}
+        {item.backdropURL && (
+          <div className="relative w-full aspect-video max-h-52 overflow-hidden rounded-t-2xl">
+            <Image
+              src={item.backdropURL}
+              alt=""
+              fill
+              className="object-cover"
+              sizes="(max-width: 640px) 100vw, 576px"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-gray-800 via-transparent to-transparent" />
+          </div>
+        )}
+
         {/* 头部区域 */}
-        <div className="flex flex-col sm:flex-row gap-4 p-6 pb-4">
+        <div className={`flex flex-col sm:flex-row gap-4 p-6 pb-4 ${item.backdropURL ? "-mt-10 relative" : ""}`}>
           {/* 封面图 */}
           <div className="relative w-full sm:w-40 aspect-[3/4] sm:aspect-auto sm:h-56 flex-shrink-0 rounded-xl overflow-hidden shadow-lg">
             <Image
@@ -226,7 +246,36 @@ export function MediaDetailModal({
                   {item.category}
                 </span>
               )}
+              {/* 以下三项目前仅电影填充 */}
+              {item.runtime != null && item.runtime > 0 && (
+                <span className="flex items-center gap-1">
+                  <Clock className="w-4 h-4" />
+                  {item.runtime} {zh ? "分钟" : "分"}
+                </span>
+              )}
+              {item.country && (
+                <span className="flex items-center gap-1">
+                  <Globe className="w-4 h-4" />
+                  {item.country.split(",").join(" / ")}
+                </span>
+              )}
+              {item.rating != null && item.rating > 0 && (
+                <span className="flex items-center gap-1 text-amber-500 font-semibold tabular-nums">
+                  <Star className="w-4 h-4 fill-current" />
+                  {item.rating.toFixed(1)}
+                </span>
+              )}
             </div>
+
+            {/* 导演 (仅电影) */}
+            {item.director && (
+              <div className="flex items-start gap-1.5 text-sm text-gray-600 dark:text-gray-400 mb-3">
+                <User className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <span className="line-clamp-1">
+                  {zh ? "导演" : "監督"}: {item.director.split(",").join(" / ")}
+                </span>
+              </div>
+            )}
 
             {/* 统计数据 */}
             <div className="flex items-center gap-4 text-sm">
@@ -258,6 +307,7 @@ export function MediaDetailModal({
                     threed: "bg-gray-100/80 dark:bg-gray-900/20 text-gray-700 dark:text-gray-300",
                     clip: "bg-pink-100/80 dark:bg-pink-900/20 text-pink-700 dark:text-pink-300",
                     drama: "bg-amber-100/80 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300",
+                    movie: "bg-indigo-100/80 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300",
                   }[item.itemType] || "bg-violet-100/80 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300";
 
                   return (

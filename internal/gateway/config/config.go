@@ -73,7 +73,7 @@ type Config struct {
 	// ========== REST (/api/*) 鉴权分类 ==========
 	// 三类: 公开前缀 (放行) / 需角色前缀 (登录 + role>=RESTMinRole) / 其余默认需登录。
 	// 安全默认: 不在公开列表的 /api/* 一律需登录, 新加认证端点自动受保护。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/album,/api/tracks,/api/tags,/api/auth"`
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/album,/api/tracks,/api/tags,/api/auth"`
 	// 成人内容: 需登录 + role>=RESTMinRole
 	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip"`
 	RESTMinRole      int    `env:"GEASS_GATEWAY_REST_MIN_ROLE" envDefault:"2"`

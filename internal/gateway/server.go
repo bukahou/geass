@@ -36,6 +36,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/gateway/drama"
 	"github.com/bukahou/geass-v3/internal/gateway/favorite"
 	"github.com/bukahou/geass-v3/internal/gateway/history"
+	"github.com/bukahou/geass-v3/internal/gateway/movie"
 	"github.com/bukahou/geass-v3/internal/gateway/tag"
 	"github.com/bukahou/geass-v3/internal/gateway/threed"
 	"github.com/bukahou/geass-v3/internal/gateway/uraanime"
@@ -52,6 +53,7 @@ type (
 	uraanimeAPI = uraanime.Handler
 	threedAPI   = threed.Handler
 	clipAPI     = clip.Handler
+	movieAPI    = movie.Handler
 	accountAPI  = account.Handler
 	adminAPI    = admin.Handler
 	favoriteAPI = favorite.Handler
@@ -69,6 +71,7 @@ type bffServer struct {
 	*uraanimeAPI
 	*threedAPI
 	*clipAPI
+	*movieAPI
 	*accountAPI
 	*adminAPI
 	*favoriteAPI
@@ -92,6 +95,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		uraanimeAPI: uraanime.NewHandler(media, logger),
 		threedAPI:   threed.NewHandler(media, logger),
 		clipAPI:     clip.NewHandler(media, logger),
+		movieAPI:    movie.NewHandler(media, logger),
 		accountAPI:  account.NewHandler(user, logger),
 		adminAPI:    admin.NewHandler(user, logger),
 		favoriteAPI: favorite.NewHandler(fav, logger),
