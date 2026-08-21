@@ -233,7 +233,7 @@ const clipResource: MediaResourceConfig = {
 //   2. 四个筛选维度 (导演/主演/地区/年份), 端点各自独立故 fetchPage 内部裁决互斥优先级
 const movieResource: MediaResourceConfig = {
   key: "movie", titleZh: "电影", titleJa: "映画",
-  minRole: 0, cardLayout: "poster", bannerImages: banners("drama", 5),
+  minRole: 0, cardLayout: "poster", bannerImages: banners("movie", 5),
   sortOptions: [...SORT_OPTIONS, { key: "rating", labelZh: "评分最高", labelJa: "高評価" }],
   extraFilters: [
     { key: "director", labelZh: "导演", labelJa: "監督", loadOptions: getMovieUsedDirectors },
