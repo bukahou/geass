@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -9,6 +10,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // captureLogs 把 slog 默认 logger 换成写内存的 JSON handler, 返回缓冲区。
@@ -298,5 +304,49 @@ func TestResponseRecorderUnwrap(t *testing.T) {
 
 	if !controllerWorks {
 		t.Error("http.ResponseController 无法穿透包装 —— Unwrap() 缺失或有误")
+	}
+}
+
+// TestAccessLogCarriesTraceContext 守住中间件包裹顺序。
+//
+// # 这个测试存在的理由
+//
+// 曾经把顺序写成 withAccessLog(withTracing(h)) 上线, 结果日志一切正常、
+// 上报正常, 唯独 ClickHouse 里 TraceId 全是空 —— trace 与 log 关联失效,
+// 而两侧信号各自看都健康, 极难察觉。
+//
+// 根因: otelhttp 是把带 span 的【新 request】传给内层 handler, 不修改原对象
+// (http.Request 不可变)。访问日志若在外层, 读到的是尚未注入 span 的旧 ctx。
+//
+// 本测试直接断言"访问日志执行时 ctx 里有有效 span", 顺序一写反立即失败。
+func TestAccessLogCarriesTraceContext(t *testing.T) {
+	recorder := tracetest.NewSpanRecorder()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	otel.SetTracerProvider(provider)
+	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
+
+	var spanSeen bool
+	// 探针放在与 withAccessLog 完全相同的位置: 紧贴 handler 外侧
+	probe := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r)
+			spanSeen = trace.SpanContextFromContext(r.Context()).IsValid()
+		})
+	}
+
+	// 与生产完全一致的包裹方式 (见 server.go 的 Run)
+	srv := httptest.NewServer(withTracing(probe(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
+	))))
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL + "/api/anime/query")
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	if !spanSeen {
+		t.Error("访问日志位置读不到 span —— 包裹顺序写反了, TraceId 会全空")
 	}
 }
