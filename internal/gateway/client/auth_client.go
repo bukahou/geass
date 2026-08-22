@@ -7,8 +7,9 @@ package client
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
+
+	otelx "github.com/bukahou/geass-v3/pkg/otel"
 
 	"connectrpc.com/connect"
 
@@ -39,9 +40,7 @@ type authClient struct {
 }
 
 func NewAuthClient(baseURL string) AuthClient {
-	httpClient := &http.Client{
-		Timeout: 5 * time.Second,
-	}
+	httpClient := otelx.NewHTTPClient(5 * time.Second)
 	return &authClient{
 		client: authv1connect.NewAuthServiceClient(httpClient, baseURL),
 	}

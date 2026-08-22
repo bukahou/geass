@@ -33,8 +33,43 @@ import (
 	"net/http"
 	"sync"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
 	"github.com/bukahou/geass-v3/pkg/server/types"
 )
+
+// healthPath 是各服务的健康检查路径, 追踪时跳过。
+//
+// kubelet 的 liveness/readiness 探针按秒级频率打这个端点, 若不过滤, 它产生的
+// span 会淹没真实业务链路 —— 且这类 span 毫无诊断价值。
+// 在【源头】不产生比在 Collector 侧过滤更好: 省网络、省存储, 且让本仓库的
+// 追踪行为自洽, 不依赖另一个仓库的 Collector 配置才能正确工作。
+const healthPath = "/health"
+
+// withTracing 给 handler 套上 OTel HTTP instrumentation。
+//
+// 这是【服务端埋点的唯一注入点】: 因为 6 个服务的入站流量全部经由 Run(),
+// 而 Run() 又是 4 个 driver (nethttp/gin/echo/chi) 的共同入口, 所以这一处
+// 包装即覆盖"所有服务 × 所有 driver", 且以后新增服务自动获得追踪。
+//
+// 未初始化 TracerProvider 时 (pkg/otel.Init 未调用或未配 endpoint),
+// otelhttp 读到的是全局 no-op provider, 此处等价于透明转发。
+func withTracing(handler http.Handler) http.Handler {
+	return otelhttp.NewHandler(handler, "",
+		// span name 必须由 formatter 生成 —— otelhttp 的第二个参数是固定字符串,
+		// 直接用会导致【所有 span 同名】, 在 APM 里完全无法区分接口。
+		//
+		// Connect 的 URL 路径天然是 /geass.media.anime.v1.AnimeService/GetByID,
+		// 所以 "Method + Path" 得到的 span name 本身就带完整的服务与方法语义,
+		// 无需额外的 RPC instrumentation 就已可读。
+		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
+			return r.Method + " " + r.URL.Path
+		}),
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			return r.URL.Path != healthPath
+		}),
+	)
+}
 
 // Server 是 types.Server 的别名 (调用方用 server.Server 即可)。
 type Server = types.Server
@@ -128,7 +163,9 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 		return fmt.Errorf("server: 未找到可用实现 (检查 _ import 实现子包, 已注册: %v)", Kinds())
 	}
 
-	return srv.Run(ctx, cfg, handler)
+	// 追踪包装放在最外层 —— 保证覆盖 handler 树上的所有路由,
+	// 且先于任何业务中间件执行, 这样 span 的耗时包含完整的请求处理时间。
+	return srv.Run(ctx, cfg, withTracing(handler))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。

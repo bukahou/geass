@@ -5,6 +5,17 @@ bin/
 *.out
 *.prof
 
+# 根目录下的编译产物: `go build ./cmd/<svc>` 不带 -o 时会把二进制生成在这里。
+# (devstack 曾因此被误提交进首个 commit, 见 7b59644)
+# 前缀 / 限定只匹配仓库根, 不影响 cmd/<svc>/ 与 internal/<svc>/ 目录。
+/auth
+/user
+/media
+/history
+/favorite
+/gateway
+/devstack
+
 # === IDE / OS ===
 .vscode/
 .idea/

@@ -14,6 +14,8 @@ import (
 	"net/http"
 	"time"
 
+	otelx "github.com/bukahou/geass-v3/pkg/otel"
+
 	"connectrpc.com/connect"
 
 	"github.com/bukahou/geass-v3/gen/media/album/v1/albumv1connect"
@@ -45,7 +47,7 @@ type MediaClients struct {
 
 // NewMediaClients 构造 media 下游 client (共用 baseURL)。
 func NewMediaClients(baseURL string) *MediaClients {
-	httpClient := &http.Client{Timeout: 10 * time.Second}
+	httpClient := otelx.NewHTTPClient(10 * time.Second)
 	return &MediaClients{
 		Anime:    animev1connect.NewAnimeServiceClient(httpClient, baseURL),
 		Drama:    dramav1connect.NewDramaServiceClient(httpClient, baseURL),
