@@ -11,6 +11,7 @@ import type { Clip } from "@/api/clip";
 import type { UnifiedSearchResponse } from "@/api/search";
 import type { BaseMediaInfo } from "@/types/media";
 import { buildCoverUrl } from "@/utils/media-url";
+import { episodeBadge, multiEpisodeBadge, runtimeBadge } from "@/utils/mediaBadge";
 
 function animeToBaseMedia(a: Anime): BaseMediaInfo {
   return {
@@ -20,6 +21,8 @@ function animeToBaseMedia(a: Anime): BaseMediaInfo {
     imageURL: buildCoverUrl(a.coverUrl, "anime"),
     viewCount: a.viewCount || 0,
     favoriteCount: a.favoriteCount || 0,
+    rating: a.rating || undefined,
+    badge: episodeBadge(a.totalEpisodes, a.isCompleted, "话"),
   };
 }
 
@@ -31,6 +34,7 @@ function dramaToBaseMedia(d: Drama): BaseMediaInfo {
     imageURL: buildCoverUrl(d.coverUrl, "drama"),
     viewCount: d.viewCount || 0,
     favoriteCount: d.favoriteCount || 0,
+    badge: episodeBadge(d.totalEpisodes, d.isCompleted, "集"),
   };
 }
 
@@ -42,6 +46,7 @@ function avToBaseMedia(av: Av): BaseMediaInfo {
     imageURL: buildCoverUrl(av.coverUrl, "av"),
     viewCount: av.viewCount || 0,
     favoriteCount: av.favoriteCount || 0,
+    badge: runtimeBadge(av.duration),
   };
 }
 
@@ -53,6 +58,7 @@ function uraAnimeToBaseMedia(u: UraAnime): BaseMediaInfo {
     imageURL: buildCoverUrl(u.coverUrl, "ura_anime"),
     viewCount: u.viewCount || 0,
     favoriteCount: u.favoriteCount || 0,
+    badge: episodeBadge(u.episodes, undefined, "话"),
   };
 }
 
@@ -64,6 +70,7 @@ function threedToBaseMedia(t: Threed): BaseMediaInfo {
     imageURL: t.coverUrl || "",
     viewCount: t.viewCount || 0,
     favoriteCount: t.favoriteCount || 0,
+    badge: multiEpisodeBadge(t.totalEpisodes, "话"),
   };
 }
 
@@ -75,6 +82,7 @@ function clipToBaseMedia(c: Clip): BaseMediaInfo {
     imageURL: c.coverUrl || "",
     viewCount: c.viewCount || 0,
     favoriteCount: c.favoriteCount || 0,
+    badge: multiEpisodeBadge(c.totalEpisodes, "集"),
   };
 }
 
