@@ -109,8 +109,25 @@ function extractMediaInfo(mediaType: string, mediaInfo: any): HistoryWithMedia["
         folderUrl: mediaInfo.mediaFolder || "",
         totalEpisodes: mediaInfo.totalEpisodes || 1,
       };
+    case "movie":
+      // 电影恒单集; 后端 mediaInfo 主标题即 title_cn
+      return {
+        title: mediaInfo.title || "",
+        subtitle: mediaInfo.titleOriginal || "",
+        coverUrl: mediaInfo.coverUrl || "",
+        folderUrl: mediaInfo.mediaFolder || "",
+        totalEpisodes: 1,
+      };
     default:
-      return undefined;
+      // 兜底: 历史接口的 mediaInfo 本就是类型无关的 {title, coverUrl},
+      // 新媒体类型上线时即使这里没来得及加 case, 也别降级成 "ID: xxx" + 空封面
+      // (movie 曾在此栽过 —— 后端/移动端都正常, 仅 web 因漏 case 显示绿块)
+      return {
+        title: mediaInfo.title || "",
+        coverUrl: mediaInfo.coverUrl || "",
+        folderUrl: "",
+        totalEpisodes: 1,
+      };
   }
 }
 
