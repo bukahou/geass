@@ -20,6 +20,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/service"
 	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/gormdb"
+	otelx "github.com/bukahou/geass-v3/pkg/otel"
 	"github.com/bukahou/geass-v3/pkg/server"
 
 	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
@@ -27,6 +28,20 @@ import (
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
+	// OTel 分布式追踪: 必须在业务启动前初始化, 且 shutdown 必须 defer ——
+	// 不 flush 的话, BatchSpanProcessor 缓冲区里的 span 会随进程退出丢失。
+	// 未配置 OTEL_EXPORTER_OTLP_ENDPOINT 时 Init 返回 no-op, 不影响本地运行。
+	otelShutdown, err := otelx.Init(context.Background())
+	if err != nil {
+		slog.Error("OTel 初始化失败", "err", err)
+		os.Exit(1)
+	}
+	defer func() {
+		if err := otelShutdown(context.Background()); err != nil {
+			slog.Warn("OTel 关停异常", "err", err)
+		}
+	}()
 
 	cfg, err := config.LoadConfig()
 	if err != nil {

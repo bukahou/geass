@@ -12,8 +12,9 @@ package client
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
+
+	otelx "github.com/bukahou/geass-v3/pkg/otel"
 
 	"connectrpc.com/connect"
 
@@ -61,9 +62,7 @@ type mediaClient struct {
 
 // NewMediaClient 工厂构造。baseURL 是 media 服务 HTTP/2 地址 (本地 http://localhost:9002)。
 func NewMediaClient(baseURL string) MediaClient {
-	httpClient := &http.Client{
-		Timeout: 10 * time.Second,
-	}
+	httpClient := otelx.NewHTTPClient(10 * time.Second)
 
 	return &mediaClient{
 		anime:    animev1connect.NewAnimeServiceClient(httpClient, baseURL),

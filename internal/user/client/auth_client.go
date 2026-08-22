@@ -6,8 +6,9 @@ package client
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"time"
+
+	otelx "github.com/bukahou/geass-v3/pkg/otel"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -39,9 +40,7 @@ type authClient struct {
 
 // NewAuthClient 构造 Connect client。baseURL 形如 "http://localhost:9000"。
 func NewAuthClient(baseURL string) AuthClient {
-	httpClient := &http.Client{
-		Timeout: 10 * time.Second,
-	}
+	httpClient := otelx.NewHTTPClient(10 * time.Second)
 	return &authClient{
 		client: authv1connect.NewAuthServiceClient(httpClient, baseURL),
 	}

@@ -5,8 +5,9 @@
 package client
 
 import (
-	"net/http"
 	"time"
+
+	otelx "github.com/bukahou/geass-v3/pkg/otel"
 
 	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
 )
@@ -19,7 +20,7 @@ type UserClients struct {
 
 // NewUserClients 构造 user 下游 client。
 func NewUserClients(baseURL string) *UserClients {
-	httpClient := &http.Client{Timeout: 10 * time.Second}
+	httpClient := otelx.NewHTTPClient(10 * time.Second)
 	return &UserClients{
 		Auth: userv1connect.NewAuthServiceClient(httpClient, baseURL),
 		User: userv1connect.NewUserServiceClient(httpClient, baseURL),
