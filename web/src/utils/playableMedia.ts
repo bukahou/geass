@@ -14,6 +14,7 @@ import { getAvById } from "@/api/av";
 import { getUraAnimeById } from "@/api/ura-anime";
 import { getThreedDetail } from "@/api/threed";
 import { getClipDetail } from "@/api/clip";
+import { getMovieDetail } from "@/api/movie";
 import {
   animeDetailToMediaItem,
   dramaDetailToMediaItem,
@@ -21,6 +22,7 @@ import {
   uraAnimeDetailToMediaItem,
   threedDetailToMediaItem,
   clipDetailToMediaItem,
+  movieDetailToMediaItem,
   type MediaItemBase,
 } from "@/utils/mediaAdapter";
 
@@ -31,7 +33,7 @@ export interface PlayableMedia {
 
 /**
  * 按 mediaType + mediaId 取可播放详情。
- * 支持 anime / drama / av / ura_anime / threed / clip (收藏/历史的可播放类型)。其余返回 null。
+ * 支持 anime / drama / av / ura_anime / threed / clip / movie (收藏/历史的可播放类型)。其余返回 null。
  */
 export async function loadPlayableMedia(
   mediaType: string,
@@ -79,6 +81,14 @@ export async function loadPlayableMedia(
       return {
         item: clipDetailToMediaItem(d),
         // 多集型: episodes 含后端拼好的分集 URL (num→url)
+        episodeUrls: new Map((d.episodes ?? []).map((e) => [e.num, e.url])),
+      };
+    }
+    case "movie": {
+      const d = await getMovieDetail({ id: mediaId });
+      return {
+        item: movieDetailToMediaItem(d),
+        // 电影恒单集, 但契约同样走 episodes 列表 (后端拼好 URL), 消费方式与多集型一致
         episodeUrls: new Map((d.episodes ?? []).map((e) => [e.num, e.url])),
       };
     }

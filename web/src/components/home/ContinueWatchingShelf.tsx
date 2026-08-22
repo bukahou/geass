@@ -24,6 +24,7 @@ const RESOURCE_KEY: Record<string, keyof typeof mediaResources> = {
   ura_anime: "uraAnime",
   threed: "threed",
   clip: "clip",
+  movie: "movie",
 };
 
 export function ContinueWatchingShelf() {
