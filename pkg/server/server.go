@@ -38,8 +38,24 @@ import (
 	"github.com/bukahou/geass-v3/pkg/server/types"
 )
 
-// healthPath 是各服务的健康检查路径 (追踪时跳过, 见 withTracing)。
+// healthPath 是各服务的健康检查路径。
 const healthPath = "/health"
+
+// shouldObserve 判定一个请求是否值得观测 (产生 span 与访问日志)。
+//
+// 追踪与访问日志【共用同一判断】—— 两处各写一份必然漂移, 结果是某类流量
+// 在 trace 里被过滤了却仍在日志里刷屏 (或反之)。
+//
+// 排除的两类都是无诊断价值的高频噪声:
+//
+//	/health  —— kubelet 秒级探针
+//	OPTIONS  —— CORS 预检, 曾占 trace 列表近一半
+//
+// 在【源头】不产生优于在 Collector 侧过滤: 省网络、省存储, 且让本仓库的
+// 观测行为自洽, 不依赖另一个仓库的配置才能正确工作。
+func shouldObserve(r *http.Request) bool {
+	return r.URL.Path != healthPath && r.Method != http.MethodOptions
+}
 
 // withTracing 给 handler 套上 OTel HTTP instrumentation。
 //
@@ -60,14 +76,8 @@ func withTracing(handler http.Handler) http.Handler {
 		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
 			return r.Method + " " + r.URL.Path
 		}),
-		// 两类无诊断价值的流量在【源头】就不产生 span:
-		//   /health  —— kubelet 秒级探针, 不过滤会淹没真实业务链路
-		//   OPTIONS  —— CORS 预检, 曾占 trace 列表近一半
-		// 在源头过滤优于在 Collector 侧过滤: 省网络、省存储, 且让本仓库的
-		// 追踪行为自洽, 不依赖另一个仓库的配置才能正确工作。
-		otelhttp.WithFilter(func(r *http.Request) bool {
-			return r.URL.Path != healthPath && r.Method != http.MethodOptions
-		}),
+		// 与访问日志共用同一判断, 见 shouldObserve
+		otelhttp.WithFilter(shouldObserve),
 	)
 }
 
@@ -163,9 +173,12 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 		return fmt.Errorf("server: 未找到可用实现 (检查 _ import 实现子包, 已注册: %v)", Kinds())
 	}
 
-	// 追踪包装放在最外层 —— 保证覆盖 handler 树上的所有路由,
-	// 且先于任何业务中间件执行, 这样 span 的耗时包含完整的请求处理时间。
-	return srv.Run(ctx, cfg, withTracing(handler))
+	// 观测包装放在最外层 —— 保证覆盖 handler 树上的所有路由, 且先于任何
+	// 业务中间件执行, 这样 span 与访问日志的耗时都包含完整的请求处理时间。
+	//
+	// 顺序刻意如此: withTracing 在【内层】, 于是访问日志执行时 ctx 里已有 span,
+	// otelslog 能自动把 TraceId / SpanId 填进日志 —— 无需手写关联字段。
+	return srv.Run(ctx, cfg, withAccessLog(withTracing(handler)))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
@@ -13,12 +14,37 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
+// logLevelEnv 控制应用日志级别。
+//
+// 不复用 OTEL_LOG_LEVEL: 那个变量在 OTel 规范里指 SDK 【自身】的诊断日志级别,
+// 跟应用日志是两回事, 混用会让"调低 SDK 噪声"和"打开业务 DEBUG"互相干扰。
+const logLevelEnv = "GEASS_LOG_LEVEL"
+
 // logLevel 是两条输出通路【共同】的级别门槛。
 //
 // 为什么两侧必须一致: fanoutHandler.Enabled 取子 handler 的 OR, 若 stdout 卡在
 // INFO 而 OTLP 放行 DEBUG, DEBUG 日志就会"只进 ClickHouse 不进 kubectl logs" ——
 // 一个查问题时极难想到的隐藏通道。统一门槛让两处所见永远相同。
-var logLevel = slog.LevelInfo
+//
+// 默认 INFO; 排障时把 GEASS_LOG_LEVEL 设成 debug 即可放开 (无需改代码重新发版)。
+var logLevel = resolveLogLevel(os.Getenv(logLevelEnv))
+
+// resolveLogLevel 解析级别名, 无法识别时退回 INFO。
+//
+// 刻意不报错: 日志级别配错不该让服务起不来 —— 与 pkg/otel 整体"可观测性
+// 降级不影响业务"的原则一致。
+func resolveLogLevel(raw string) slog.Level {
+	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	case "DEBUG":
+		return slog.LevelDebug
+	case "WARN", "WARNING":
+		return slog.LevelWarn
+	case "ERROR":
+		return slog.LevelError
+	default:
+		return slog.LevelInfo
+	}
+}
 
 // newStdoutHandler 构造写 stdout 的 JSON handler (保留 kubectl logs 能力)。
 //

@@ -1,0 +1,302 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// captureLogs 把 slog 默认 logger 换成写内存的 JSON handler, 返回缓冲区。
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	restore := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	t.Cleanup(func() { slog.SetDefault(restore) })
+	return &buf
+}
+
+// lastEntry 解析缓冲区里最后一条日志。
+func lastEntry(t *testing.T, buf *bytes.Buffer) map[string]any {
+	t.Helper()
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) == 0 || lines[0] == "" {
+		t.Fatal("没有产生任何日志")
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &m); err != nil {
+		t.Fatalf("日志不是合法 JSON: %v, 内容: %q", err, lines[len(lines)-1])
+	}
+	return m
+}
+
+// TestAccessLogFields 验证访问日志记录了约定的字段。
+func TestAccessLogFields(t *testing.T) {
+	buf := captureLogs(t)
+
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte("hello"))
+		},
+	)))
+	t.Cleanup(srv.Close)
+
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/anime/detail", nil)
+	req.Header.Set(headerUserID, "270054")
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	entry := lastEntry(t, buf)
+	for k, want := range map[string]any{
+		"msg":     "请求完成",
+		"method":  "POST",
+		"path":    "/api/anime/detail",
+		"status":  float64(http.StatusCreated),
+		"bytes":   float64(5),
+		"user_id": "270054",
+	} {
+		if entry[k] != want {
+			t.Errorf("字段 %s = %v, 期望 %v", k, entry[k], want)
+		}
+	}
+	if _, ok := entry["duration_ms"]; !ok {
+		t.Error("缺少 duration_ms 字段")
+	}
+}
+
+// TestAccessLogOmitsUserIDWhenAbsent 未登录请求不应带空的 user_id 字段。
+func TestAccessLogOmitsUserIDWhenAbsent(t *testing.T) {
+	buf := captureLogs(t)
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL + "/api/anime/query")
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	if _, ok := lastEntry(t, buf)["user_id"]; ok {
+		t.Error("未登录请求不应出现 user_id 字段")
+	}
+}
+
+// TestAccessLogLevelByStatus 验证级别映射。
+//
+// 4xx 刻意记 INFO 而非 WARN: geass 是媒体站, Connect 的 not_found 会映射成
+// 404, "查不到某个资源"是高频正常事件, 记成 WARN 会淹没真正值得看的告警。
+func TestAccessLogLevelByStatus(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   string
+	}{
+		{http.StatusOK, "INFO"},
+		{http.StatusNotFound, "INFO"},     // Connect not_found → 404, 业务正常流程
+		{http.StatusUnauthorized, "INFO"}, // 未登录, 也是正常流程
+		{http.StatusInternalServerError, "ERROR"},
+		{http.StatusBadGateway, "ERROR"},
+	} {
+		buf := captureLogs(t)
+		srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+			func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(tc.status) },
+		)))
+		resp, err := srv.Client().Get(srv.URL + "/api/x")
+		if err != nil {
+			t.Fatalf("请求失败: %v", err)
+		}
+		_ = resp.Body.Close()
+		srv.Close()
+
+		if got := lastEntry(t, buf)["level"]; got != tc.want {
+			t.Errorf("status %d → level %v, 期望 %v", tc.status, got, tc.want)
+		}
+	}
+}
+
+// TestAccessLogSkipsNoiseTraffic 验证与 withTracing 共用的过滤生效。
+func TestAccessLogSkipsNoiseTraffic(t *testing.T) {
+	buf := captureLogs(t)
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
+	)))
+	t.Cleanup(srv.Close)
+
+	// 健康检查
+	resp, _ := srv.Client().Get(srv.URL + healthPath)
+	_ = resp.Body.Close()
+	// CORS 预检
+	req, _ := http.NewRequest(http.MethodOptions, srv.URL+"/api/anime/query", nil)
+	resp2, _ := srv.Client().Do(req)
+	_ = resp2.Body.Close()
+
+	if s := strings.TrimSpace(buf.String()); s != "" {
+		t.Errorf("噪声流量不应产生访问日志, 实际: %q", s)
+	}
+
+	// 对照: 正常请求必须有日志
+	resp3, _ := srv.Client().Get(srv.URL + "/api/anime/query")
+	_ = resp3.Body.Close()
+	if strings.TrimSpace(buf.String()) == "" {
+		t.Error("正常请求应产生访问日志")
+	}
+}
+
+// TestAccessLogDefaultStatus 处理器不显式 WriteHeader 时应记 200。
+//
+// 这是 net/http 的隐式行为: 直接 Write 会自动补 200 而不调 WriteHeader,
+// 若包装器初始值不设 200, 这类响应会被记成 0。
+func TestAccessLogDefaultStatus(t *testing.T) {
+	buf := captureLogs(t)
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) },
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, _ := srv.Client().Get(srv.URL + "/api/x")
+	_ = resp.Body.Close()
+
+	if got := lastEntry(t, buf)["status"]; got != float64(http.StatusOK) {
+		t.Errorf("未显式 WriteHeader 时 status = %v, 期望 200", got)
+	}
+}
+
+// ============ ResponseWriter 接口透传 ============
+//
+// 这是本中间件唯一的真风险: 包装器若吞掉 Flusher/Hijacker/ReaderFrom,
+// 流式响应、连接接管、sendfile 都会坏 —— 且不会在编译期暴露, 只会在生产上
+// 表现为"某个接口莫名不工作"。本仓 4 个 driver 全部启用 h2c, 所以必须守住。
+
+// TestResponseRecorderFlusher 验证流式刷新可透传。
+func TestResponseRecorderFlusher(t *testing.T) {
+	var flushed bool
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) {
+			f, ok := w.(http.Flusher)
+			if !ok {
+				t.Error("包装后丢失 http.Flusher —— 流式响应会坏")
+				return
+			}
+			_, _ = w.Write([]byte("chunk"))
+			f.Flush()
+			flushed = true
+		},
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL + "/api/stream")
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+
+	if !flushed {
+		t.Error("Flush 未被执行")
+	}
+}
+
+// TestResponseRecorderHijacker 验证连接接管可透传。
+func TestResponseRecorderHijacker(t *testing.T) {
+	var hijackable bool
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) {
+			_, hijackable = w.(http.Hijacker)
+			w.WriteHeader(http.StatusOK)
+		},
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, _ := srv.Client().Get(srv.URL + "/api/ws")
+	_ = resp.Body.Close()
+
+	if !hijackable {
+		t.Error("包装后丢失 http.Hijacker —— WebSocket 等连接接管会坏")
+	}
+}
+
+// plainReader 是只实现 io.Reader 的包装, 不带 WriteTo。
+//
+// 为什么需要它: io.Copy 的快路径优先级是"源的 WriterTo" > "目标的 ReaderFrom"。
+// strings.Reader 实现了 WriterTo, 所以 io.Copy(w, strings.NewReader(...)) 会走
+// src.WriteTo(w) → 落到 w.Write, 【根本不经过 ReadFrom】。
+// 用它剥掉 WriterTo, 才能真正逼 io.Copy 去调目标的 ReadFrom。
+type plainReader struct{ r io.Reader }
+
+func (p plainReader) Read(b []byte) (int, error) { return p.r.Read(b) }
+
+// TestResponseRecorderReadFrom 验证 ReadFrom 路径也正确计数。
+//
+// 若 ReadFrom 直接返回 rf.ReadFrom(src) 而不累加 written, 字节数会绕过本包装
+// 而丢失 —— 日志里 bytes 恒为 0。已反向验证: 去掉计数后本测试报 bytes=0。
+func TestResponseRecorderReadFrom(t *testing.T) {
+	buf := captureLogs(t)
+	body := strings.Repeat("x", 1024)
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.Copy(w, plainReader{strings.NewReader(body)})
+		},
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, _ := srv.Client().Get(srv.URL + "/api/file")
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+
+	if got := lastEntry(t, buf)["bytes"]; got != float64(len(body)) {
+		t.Errorf("bytes = %v, 期望 %d —— ReadFrom 路径未正确计数", got, len(body))
+	}
+}
+
+// TestResponseRecorderWritePathCounts 覆盖另一条路径 (源带 WriteTo → 走 Write)。
+func TestResponseRecorderWritePathCounts(t *testing.T) {
+	buf := captureLogs(t)
+	body := strings.Repeat("y", 512)
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.Copy(w, strings.NewReader(body)) // strings.Reader 带 WriteTo
+		},
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, _ := srv.Client().Get(srv.URL + "/api/file")
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+
+	if got := lastEntry(t, buf)["bytes"]; got != float64(len(body)) {
+		t.Errorf("bytes = %v, 期望 %d", got, len(body))
+	}
+}
+
+// TestResponseRecorderUnwrap 验证 http.ResponseController 能穿透包装。
+//
+// Go 1.20+ 起标准库与第三方 (如 Connect) 越来越多改用 ResponseController
+// 而非直接类型断言, 它依赖 Unwrap() 找到底层实现。
+func TestResponseRecorderUnwrap(t *testing.T) {
+	var controllerWorks bool
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+		func(w http.ResponseWriter, _ *http.Request) {
+			// Flush 通过 ResponseController 调用 —— 它会沿 Unwrap 链找 Flusher
+			controllerWorks = http.NewResponseController(w).Flush() == nil
+			w.WriteHeader(http.StatusOK)
+		},
+	)))
+	t.Cleanup(srv.Close)
+
+	resp, _ := srv.Client().Get(srv.URL + "/api/x")
+	_ = resp.Body.Close()
+
+	if !controllerWorks {
+		t.Error("http.ResponseController 无法穿透包装 —— Unwrap() 缺失或有误")
+	}
+}
