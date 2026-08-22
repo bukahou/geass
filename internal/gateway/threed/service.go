@@ -3,7 +3,6 @@ package threed
 
 import (
 	"context"
-	"log/slog"
 
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
 	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
@@ -11,15 +10,11 @@ import (
 )
 
 type Service struct {
-	media  *client.MediaClients
-	logger *slog.Logger
+	media *client.MediaClients
 }
 
-func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{media: media, logger: logger}
+func NewService(media *client.MediaClients) *Service {
+	return &Service{media: media}
 }
 
 func (s *Service) List(ctx context.Context, page, pageSize *int32) (*threedv1.Page, error) {

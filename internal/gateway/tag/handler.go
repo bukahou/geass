@@ -3,22 +3,17 @@ package tag
 
 import (
 	"context"
-	"log/slog"
 
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
-func NewHandler(media *client.MediaClients, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Handler{svc: NewService(media, logger), logger: logger}
+func NewHandler(media *client.MediaClients) *Handler {
+	return &Handler{svc: NewService(media)}
 }
 
 // ListTags GET /api/tags — 标签列表 (可按资源类型过滤)。

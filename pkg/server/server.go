@@ -176,9 +176,14 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 	// 观测包装放在最外层 —— 保证覆盖 handler 树上的所有路由, 且先于任何
 	// 业务中间件执行, 这样 span 与访问日志的耗时都包含完整的请求处理时间。
 	//
-	// 顺序刻意如此: withTracing 在【内层】, 于是访问日志执行时 ctx 里已有 span,
-	// otelslog 能自动把 TraceId / SpanId 填进日志 —— 无需手写关联字段。
-	return srv.Run(ctx, cfg, withAccessLog(withTracing(handler)))
+	// ⚠️ 顺序不可颠倒: withTracing 必须在【外层】。
+	//
+	// otelhttp 是把带 span 的【新 request】传给内层 handler, 而不是修改原来那个
+	// (http.Request 不可变)。所以只有跑在它内层的中间件才拿得到 span ——
+	// 若写成 withAccessLog(withTracing(h)), 访问日志位于外层, 读到的是尚未
+	// 注入 span 的旧 ctx, TraceId 恒为空。
+	// 这个错误上线过一次: 日志正常上报但 ClickHouse 里 with_trace 全是 0。
+	return srv.Run(ctx, cfg, withTracing(withAccessLog(handler)))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。

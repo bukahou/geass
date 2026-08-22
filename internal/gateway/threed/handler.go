@@ -4,7 +4,6 @@ package threed
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -13,15 +12,11 @@ import (
 )
 
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
-func NewHandler(media *client.MediaClients, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Handler{svc: NewService(media, logger), logger: logger}
+func NewHandler(media *client.MediaClients) *Handler {
+	return &Handler{svc: NewService(media)}
 }
 
 func (h *Handler) ListThreed(ctx context.Context, request api.ListThreedRequestObject) (api.ListThreedResponseObject, error) {

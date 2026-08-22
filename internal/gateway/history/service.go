@@ -3,7 +3,6 @@ package history
 
 import (
 	"context"
-	"log/slog"
 
 	historyv1 "github.com/bukahou/geass-v3/gen/history/v1"
 	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
@@ -11,15 +10,11 @@ import (
 )
 
 type Service struct {
-	hist   historyv1connect.HistoryServiceClient
-	logger *slog.Logger
+	hist historyv1connect.HistoryServiceClient
 }
 
-func NewService(hist historyv1connect.HistoryServiceClient, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{hist: hist, logger: logger}
+func NewService(hist historyv1connect.HistoryServiceClient) *Service {
+	return &Service{hist: hist}
 }
 
 func (s *Service) List(ctx context.Context, mediaType string, page, pageSize int32) (*historyv1.Page, error) {

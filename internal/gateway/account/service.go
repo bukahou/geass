@@ -7,7 +7,6 @@ package account
 
 import (
 	"context"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -16,15 +15,11 @@ import (
 )
 
 type Service struct {
-	user   *client.UserClients
-	logger *slog.Logger
+	user *client.UserClients
 }
 
-func NewService(user *client.UserClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{user: user, logger: logger}
+func NewService(user *client.UserClients) *Service {
+	return &Service{user: user}
 }
 
 func (s *Service) Login(ctx context.Context, username, password string) (*userv1.LoginResponse, error) {

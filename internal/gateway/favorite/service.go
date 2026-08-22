@@ -3,7 +3,6 @@ package favorite
 
 import (
 	"context"
-	"log/slog"
 
 	favoritev1 "github.com/bukahou/geass-v3/gen/favorite/v1"
 	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
@@ -11,15 +10,11 @@ import (
 )
 
 type Service struct {
-	fav    favoritev1connect.FavoriteServiceClient
-	logger *slog.Logger
+	fav favoritev1connect.FavoriteServiceClient
 }
 
-func NewService(fav favoritev1connect.FavoriteServiceClient, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{fav: fav, logger: logger}
+func NewService(fav favoritev1connect.FavoriteServiceClient) *Service {
+	return &Service{fav: fav}
 }
 
 func (s *Service) List(ctx context.Context, mediaType string, page, pageSize int32) (*favoritev1.Page, error) {

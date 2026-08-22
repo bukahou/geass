@@ -4,7 +4,6 @@ package favorite
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -13,15 +12,11 @@ import (
 )
 
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
-func NewHandler(fav favoritev1connect.FavoriteServiceClient, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Handler{svc: NewService(fav, logger), logger: logger}
+func NewHandler(fav favoritev1connect.FavoriteServiceClient) *Handler {
+	return &Handler{svc: NewService(fav)}
 }
 
 func (h *Handler) ListFavorites(ctx context.Context, request api.ListFavoritesRequestObject) (api.ListFavoritesResponseObject, error) {

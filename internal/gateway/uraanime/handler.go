@@ -4,7 +4,6 @@ package uraanime
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -15,15 +14,11 @@ import (
 var errMissingBody = errors.New("缺少请求体")
 
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
-func NewHandler(media *client.MediaClients, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Handler{svc: NewService(media, logger), logger: logger}
+func NewHandler(media *client.MediaClients) *Handler {
+	return &Handler{svc: NewService(media)}
 }
 
 func (h *Handler) ListUraAnime(ctx context.Context, request api.ListUraAnimeRequestObject) (api.ListUraAnimeResponseObject, error) {

@@ -3,7 +3,6 @@ package album
 
 import (
 	"context"
-	"log/slog"
 
 	albumv1 "github.com/bukahou/geass-v3/gen/media/album/v1"
 	api "github.com/bukahou/geass-v3/gen/openapi"
@@ -11,15 +10,11 @@ import (
 )
 
 type Service struct {
-	media  *client.MediaClients
-	logger *slog.Logger
+	media *client.MediaClients
 }
 
-func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{media: media, logger: logger}
+func NewService(media *client.MediaClients) *Service {
+	return &Service{media: media}
 }
 
 // ===== Album 级 =====
