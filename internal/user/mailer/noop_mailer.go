@@ -22,14 +22,15 @@ func NewNoopMailer(logger *slog.Logger) *NoopMailer {
 	return &NoopMailer{Logger: logger}
 }
 
-func (m *NoopMailer) Send(_ context.Context, to, subject, htmlBody string) error {
+func (m *NoopMailer) Send(ctx context.Context, to, subject, htmlBody string) error {
 	preview := htmlBody
 	const maxPreview = 2000 // 够显示完整短邮件 (验证码/链接都在其中), dev 读日志取码用
 	if len(preview) > maxPreview {
 		preview = preview[:maxPreview] + "...(truncated)"
 	}
 
-	m.Logger.Info("📧 邮件 (NoopMailer, 未真发送)",
+	// 带 ctx: 开发期从这条日志能跳到触发它的完整调用链 (注册 / 找回密码等)
+	m.Logger.InfoContext(ctx, "📧 邮件 (NoopMailer, 未真发送)",
 		"to", to,
 		"subject", subject,
 		"body_preview", preview,
