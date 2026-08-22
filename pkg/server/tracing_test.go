@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,11 +115,24 @@ func TestHealthCheckFiltered(t *testing.T) {
 		}
 		_ = resp.Body.Close()
 	}
+	// CORS 预检同样不该产生 span —— 它曾占 trace 列表近一半
+	req, err := http.NewRequest(http.MethodOptions, srv.URL+"/api/anime/detail", nil)
+	if err != nil {
+		t.Fatalf("构造 OPTIONS 请求失败: %v", err)
+	}
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("OPTIONS 请求失败: %v", err)
+	}
+	_ = resp.Body.Close()
 	provider.ForceFlush(context.Background())
 
 	for _, s := range recorder.Ended() {
 		if s.Name() == "GET "+healthPath {
 			t.Errorf("%s 不应产生 span, 实际产生了: %s", healthPath, s.Name())
+		}
+		if strings.HasPrefix(s.Name(), http.MethodOptions+" ") {
+			t.Errorf("CORS 预检不应产生 span, 实际产生了: %s", s.Name())
 		}
 	}
 	if len(recorder.Ended()) != 1 {

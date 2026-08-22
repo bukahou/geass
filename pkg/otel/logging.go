@@ -1,0 +1,123 @@
+package otel
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+
+	"go.opentelemetry.io/contrib/bridges/otelslog"
+	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
+	sdklog "go.opentelemetry.io/otel/sdk/log"
+	"go.opentelemetry.io/otel/sdk/resource"
+)
+
+// logLevel 是两条输出通路【共同】的级别门槛。
+//
+// 为什么两侧必须一致: fanoutHandler.Enabled 取子 handler 的 OR, 若 stdout 卡在
+// INFO 而 OTLP 放行 DEBUG, DEBUG 日志就会"只进 ClickHouse 不进 kubectl logs" ——
+// 一个查问题时极难想到的隐藏通道。统一门槛让两处所见永远相同。
+var logLevel = slog.LevelInfo
+
+// newStdoutHandler 构造写 stdout 的 JSON handler (保留 kubectl logs 能力)。
+//
+// 不自定义 ReplaceAttr: time 保持 slog 默认的 RFC3339Nano, level 保持大写
+// INFO/WARN/ERROR/DEBUG —— 后者正是平台侧契约要求的 SeverityText 取值,
+// 改写会被平台自检当作格式漂移报 ERROR。
+func newStdoutHandler() slog.Handler {
+	return slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: logLevel})
+}
+
+// newOTLPHandler 构造把日志送往 OTLP 的 slog handler。
+//
+// scope 决定 ClickHouse 的 ScopeName 列 (平台侧按它做 facet)。
+func newOTLPHandler(scope string, provider *sdklog.LoggerProvider) slog.Handler {
+	return otelslog.NewHandler(scope,
+		otelslog.WithLoggerProvider(provider),
+		otelslog.WithSource(false), // 源码位置对本项目诊断价值低, 且会显著增大日志体积
+	)
+}
+
+// newLoggerProvider 装配 LoggerProvider (OTLP gRPC + 批量导出)。
+//
+// 与 TracerProvider 共用调用方传入的 resource —— service.name 一致是
+// 平台侧做 trace ↔ log 关联的前提。
+//
+// 注意本 provider 【不设为全局】: 日志的出口是 slog 默认 logger, 由 Init 装配;
+// 设全局 LoggerProvider 会给"还有另一条日志通路"的错觉。
+func newLoggerProvider(ctx context.Context, res *resource.Resource) (*sdklog.LoggerProvider, error) {
+	exporter, err := otlploggrpc.New(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("创建 OTLP log exporter 失败: %w", err)
+	}
+
+	return sdklog.NewLoggerProvider(
+		sdklog.WithProcessor(sdklog.NewBatchProcessor(exporter)),
+		sdklog.WithResource(res),
+	), nil
+}
+
+// ============ fan-out handler ============
+
+// fanoutHandler 把每条日志同时投递给多个 slog.Handler。
+//
+// 存在理由: 标准库没有"一条日志写两处"的 handler, 而本项目需要
+// stdout (kubectl logs, 排障第一现场) 与 OTLP (平台聚合查询) 两条通路并存。
+// 40 行的事, 不值得引第三方 multi-handler 库。
+type fanoutHandler struct {
+	handlers []slog.Handler
+}
+
+func newFanoutHandler(handlers ...slog.Handler) slog.Handler {
+	return &fanoutHandler{handlers: handlers}
+}
+
+// Enabled 只要有一个子 handler 接收就返回 true (否则该级别日志会被整体丢弃)。
+func (h *fanoutHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	for _, sub := range h.handlers {
+		if sub.Enabled(ctx, level) {
+			return true
+		}
+	}
+	return false
+}
+
+// Handle 逐个转发。单个子 handler 失败不影响其余 —— 例如 OTLP 侧出错时,
+// stdout 那条仍要写出去 (排障时它比上报更重要)。
+func (h *fanoutHandler) Handle(ctx context.Context, record slog.Record) error {
+	var errs []error
+	for _, sub := range h.handlers {
+		if !sub.Enabled(ctx, record.Level) {
+			continue
+		}
+		// 传副本: slog.Record 含内部状态, 多个 handler 共享同一份会相互干扰
+		if err := sub.Handle(ctx, record.Clone()); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// WithAttrs 必须对【每个】子 handler 各调一次再组回新的 fanout。
+//
+// ⚠️ 这是本类型最容易写错的地方: 只对其中一个调用 (或调用后不重新组装),
+// 会导致 logger.With(...) 挂上的属性只出现在一条通路里 —— 而两条通路平时
+// 看起来都正常, 只有在比对 stdout 与 ClickHouse 时才会发现字段对不上。
+// 见 logging_test.go 的 TestFanoutWithAttrs。
+func (h *fanoutHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	next := make([]slog.Handler, len(h.handlers))
+	for i, sub := range h.handlers {
+		next[i] = sub.WithAttrs(attrs)
+	}
+	return &fanoutHandler{handlers: next}
+}
+
+// WithGroup 同 WithAttrs, 必须逐个转发。
+func (h *fanoutHandler) WithGroup(name string) slog.Handler {
+	next := make([]slog.Handler, len(h.handlers))
+	for i, sub := range h.handlers {
+		next[i] = sub.WithGroup(name)
+	}
+	return &fanoutHandler{handlers: next}
+}
