@@ -106,7 +106,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 		// 撞唯一索引的一方会被数据库阻塞到先来者提交为止, 所以拿到错误的那一刻,
 		// 赢家的事务 (含 identities 行) 已经提交完毕, 重查必然命中。
 		if existing, qerr := s.identityRepo.GetByProviderSubject(ctx, input.Provider, input.Subject); qerr == nil && existing != nil {
-			slog.Info("并发首登, 复用另一请求建好的账号", "provider", input.Provider, "user_id", existing.UserID)
+			slog.InfoContext(ctx, "并发首登, 复用另一请求建好的账号", "provider", input.Provider, "user_id", existing.UserID)
 			u, lerr := s.loadActiveUser(ctx, existing.UserID)
 			if lerr != nil {
 				return nil, lerr
@@ -116,7 +116,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 		}
 		return nil, fmt.Errorf("创建第三方账号失败: %w", err)
 	}
-	slog.Info("第三方建号", "provider", input.Provider, "user_id", user.ID, "username", username)
+	slog.InfoContext(ctx, "第三方建号", "provider", input.Provider, "user_id", user.ID, "username", username)
 
 	logInput.Username = username
 	return s.issueSession(ctx, user, logInput)

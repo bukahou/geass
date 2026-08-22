@@ -146,7 +146,7 @@ func (h *OIDCHandler) ensureFlow(ctx context.Context) error {
 		return err
 	}
 	h.flow = flow
-	h.logger.Info("akasha 第三方登录已就绪", "issuer", h.cfg.Issuer)
+	h.logger.InfoContext(ctx, "akasha 第三方登录已就绪", "issuer", h.cfg.Issuer)
 	return nil
 }
 
@@ -192,7 +192,7 @@ func (h *OIDCHandler) Register(mux *http.ServeMux) {
 func (h *OIDCHandler) withFlow(pick func(*oidcrp.Flow) http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := h.ensureFlow(r.Context()); err != nil {
-			h.logger.Warn("akasha 第三方登录不可用", "err", err)
+			h.logger.WarnContext(r.Context(), "akasha 第三方登录不可用", "err", err)
 			// 送回发起方并给出原因码 —— 用户看到"第三方登录暂不可用",
 			// 而不是一个白页或 500。密码登录不受任何影响。
 			//

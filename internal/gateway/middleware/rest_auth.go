@@ -85,7 +85,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 				m.deny(w, http.StatusUnauthorized, "unauthenticated", "token 无效", false)
 				return
 			}
-			m.logger.Warn("REST 验签调用失败", "err", err)
+			m.logger.WarnContext(r.Context(), "REST 验签调用失败", "err", err)
 			m.deny(w, http.StatusUnauthorized, "unauthenticated", "验签失败", false)
 			return
 		}

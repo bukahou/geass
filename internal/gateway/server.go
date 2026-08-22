@@ -106,7 +106,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 	respErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		status, code := mapConnectCode(connect.CodeOf(err))
 		if status >= http.StatusInternalServerError {
-			logger.Error("BFF 下游调用失败", "path", r.URL.Path, "code", code, "err", err)
+			logger.ErrorContext(r.Context(), "BFF 下游调用失败", "path", r.URL.Path, "code", code, "err", err)
 		}
 		writeErrorJSON(w, status, code, errMessage(err))
 	}

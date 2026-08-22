@@ -61,14 +61,14 @@ func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// 0. 未知 path → 跳过验签让 router 返 404 (区分 "no route" vs "unauthorized")
 		if !m.classifier.IsKnown(r.URL.Path) {
-			m.logger.Debug("未知 path, 跳过验签", "path", r.URL.Path)
+			m.logger.DebugContext(r.Context(), "未知 path, 跳过验签", "path", r.URL.Path)
 			next.ServeHTTP(w, r)
 			return
 		}
 
 		// 1. 公开 path 直接放行
 		if m.classifier.IsPublic(r.URL.Path) {
-			m.logger.Debug("公开 path, 跳过验签", "path", r.URL.Path)
+			m.logger.DebugContext(r.Context(), "公开 path, 跳过验签", "path", r.URL.Path)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -96,7 +96,7 @@ func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 				m.respond401(w, "token 无效", false)
 				return
 			}
-			m.logger.Warn("auth.Verify 调用失败", "err", err)
+			m.logger.WarnContext(r.Context(), "auth.Verify 调用失败", "err", err)
 			m.respond401(w, "验签失败: "+err.Error(), false)
 			return
 		}
@@ -112,7 +112,7 @@ func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 			r.Header.Set(MetadataKeyUsername, username)
 		}
 
-		m.logger.Debug("验签通过", "path", r.URL.Path, "user_id", r.Header.Get(MetadataKeyUserID))
+		m.logger.DebugContext(r.Context(), "验签通过", "path", r.URL.Path, "user_id", r.Header.Get(MetadataKeyUserID))
 
 		// 5. 放行
 		next.ServeHTTP(w, r)
