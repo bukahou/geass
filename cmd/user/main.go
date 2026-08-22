@@ -27,11 +27,13 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
-
-	// OTel 分布式追踪: 必须在业务启动前初始化, 且 shutdown 必须 defer ——
-	// 不 flush 的话, BatchSpanProcessor 缓冲区里的 span 会随进程退出丢失。
-	// 未配置 OTEL_EXPORTER_OTLP_ENDPOINT 时 Init 返回 no-op, 不影响本地运行。
+	// OTel 追踪 + 日志: 必须在任何业务代码之前初始化 ——
+	// 它同时负责设置 slog 默认 logger (stdout JSON + OTLP fan-out),
+	// 所以在它返回之前打的日志会走 slog 内置的 text handler, 格式不一致。
+	//
+	// shutdown 必须 defer: 不 flush 的话, 两个 BatchProcessor 缓冲区里的
+	// span 与日志会随进程退出丢失 —— 而退出前最后几条往往正是错误现场。
+	// 未配置 OTEL_EXPORTER_OTLP_ENDPOINT 时 Init 走 no-op (仅 stdout), 不影响本地运行。
 	otelShutdown, err := otelx.Init(context.Background())
 	if err != nil {
 		slog.Error("OTel 初始化失败", "err", err)

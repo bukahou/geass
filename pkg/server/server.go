@@ -38,12 +38,7 @@ import (
 	"github.com/bukahou/geass-v3/pkg/server/types"
 )
 
-// healthPath 是各服务的健康检查路径, 追踪时跳过。
-//
-// kubelet 的 liveness/readiness 探针按秒级频率打这个端点, 若不过滤, 它产生的
-// span 会淹没真实业务链路 —— 且这类 span 毫无诊断价值。
-// 在【源头】不产生比在 Collector 侧过滤更好: 省网络、省存储, 且让本仓库的
-// 追踪行为自洽, 不依赖另一个仓库的 Collector 配置才能正确工作。
+// healthPath 是各服务的健康检查路径 (追踪时跳过, 见 withTracing)。
 const healthPath = "/health"
 
 // withTracing 给 handler 套上 OTel HTTP instrumentation。
@@ -65,8 +60,13 @@ func withTracing(handler http.Handler) http.Handler {
 		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
 			return r.Method + " " + r.URL.Path
 		}),
+		// 两类无诊断价值的流量在【源头】就不产生 span:
+		//   /health  —— kubelet 秒级探针, 不过滤会淹没真实业务链路
+		//   OPTIONS  —— CORS 预检, 曾占 trace 列表近一半
+		// 在源头过滤优于在 Collector 侧过滤: 省网络、省存储, 且让本仓库的
+		// 追踪行为自洽, 不依赖另一个仓库的配置才能正确工作。
 		otelhttp.WithFilter(func(r *http.Request) bool {
-			return r.URL.Path != healthPath
+			return r.URL.Path != healthPath && r.Method != http.MethodOptions
 		}),
 	)
 }
