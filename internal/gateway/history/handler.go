@@ -4,7 +4,6 @@ package history
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -13,15 +12,11 @@ import (
 )
 
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
-func NewHandler(hist historyv1connect.HistoryServiceClient, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Handler{svc: NewService(hist, logger), logger: logger}
+func NewHandler(hist historyv1connect.HistoryServiceClient) *Handler {
+	return &Handler{svc: NewService(hist)}
 }
 
 func (h *Handler) ListHistory(ctx context.Context, request api.ListHistoryRequestObject) (api.ListHistoryResponseObject, error) {

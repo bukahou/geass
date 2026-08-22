@@ -13,7 +13,6 @@ package anime
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strconv"
 	"strings"
 
@@ -27,16 +26,12 @@ import (
 
 // Service 编排 anime BFF 对下游 media 的调用。
 type Service struct {
-	media  *client.MediaClients
-	logger *slog.Logger
+	media *client.MediaClients
 }
 
 // NewService 构造 anime 编排层。
-func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{media: media, logger: logger}
+func NewService(media *client.MediaClients) *Service {
+	return &Service{media: media}
 }
 
 // GetDetail 取详情 (主体 + 集 + tagIds), 一次拿全。

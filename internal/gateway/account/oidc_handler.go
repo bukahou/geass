@@ -111,7 +111,7 @@ func NewOIDCHandler(ctx context.Context, cfg OIDCConfig, user *client.UserClient
 	h := &OIDCHandler{
 		cfg:      cfg,
 		user:     user,
-		svc:      NewOIDCService(user, logger),
+		svc:      NewOIDCService(user),
 		frontend: strings.TrimRight(cfg.FrontendBaseURL, "/"),
 		logger:   logger,
 	}

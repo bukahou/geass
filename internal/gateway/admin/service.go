@@ -7,22 +7,17 @@ package admin
 
 import (
 	"context"
-	"log/slog"
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {
-	user   *client.UserClients
-	logger *slog.Logger
+	user *client.UserClients
 }
 
-func NewService(user *client.UserClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{user: user, logger: logger}
+func NewService(user *client.UserClients) *Service {
+	return &Service{user: user}
 }
 
 // ListUsers 分页列出所有用户 (无密码)。statusFilter 留空=全部。

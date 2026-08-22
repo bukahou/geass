@@ -4,7 +4,6 @@ package uraanime
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"strconv"
 	"strings"
 
@@ -17,15 +16,11 @@ import (
 )
 
 type Service struct {
-	media  *client.MediaClients
-	logger *slog.Logger
+	media *client.MediaClients
 }
 
-func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{media: media, logger: logger}
+func NewService(media *client.MediaClients) *Service {
+	return &Service{media: media}
 }
 
 // ListUsedTags 取 uraanime 在用题材标签 (去重, 带名字)。编排 uraanime.ListUsedTagIDs → tag.ListByIDs。

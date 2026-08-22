@@ -8,7 +8,6 @@ package account
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -28,15 +27,11 @@ const providerAkasha = "akasha"
 
 // OIDCService 第三方登录的编排。
 type OIDCService struct {
-	user   *client.UserClients
-	logger *slog.Logger
+	user *client.UserClients
 }
 
-func NewOIDCService(user *client.UserClients, logger *slog.Logger) *OIDCService {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &OIDCService{user: user, logger: logger}
+func NewOIDCService(user *client.UserClients) *OIDCService {
+	return &OIDCService{user: user}
 }
 
 // Exchange 用已验证的上游身份换取 geass 自己的 token。

@@ -3,22 +3,17 @@ package tag
 
 import (
 	"context"
-	"log/slog"
 
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 )
 
 type Service struct {
-	media  *client.MediaClients
-	logger *slog.Logger
+	media *client.MediaClients
 }
 
-func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{media: media, logger: logger}
+func NewService(media *client.MediaClients) *Service {
+	return &Service{media: media}
 }
 
 // List 取标签: 给定 tagType 则按资源过滤 (ListByType), 否则全部 (ListAll)。

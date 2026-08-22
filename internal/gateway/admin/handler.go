@@ -4,7 +4,6 @@ package admin
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -13,15 +12,11 @@ import (
 )
 
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
-func NewHandler(user *client.UserClients, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Handler{svc: NewService(user, logger), logger: logger}
+func NewHandler(user *client.UserClients) *Handler {
+	return &Handler{svc: NewService(user)}
 }
 
 func (h *Handler) ListUsers(ctx context.Context, request api.ListUsersRequestObject) (api.ListUsersResponseObject, error) {

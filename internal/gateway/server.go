@@ -87,19 +87,19 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 	}
 
 	srv := &bffServer{
-		animeAPI:    anime.NewHandler(media, logger),
-		dramaAPI:    drama.NewHandler(media, logger),
-		tagAPI:      tag.NewHandler(media, logger),
-		albumAPI:    album.NewHandler(media, logger),
-		avAPI:       av.NewHandler(media, logger),
-		uraanimeAPI: uraanime.NewHandler(media, logger),
-		threedAPI:   threed.NewHandler(media, logger),
-		clipAPI:     clip.NewHandler(media, logger),
-		movieAPI:    movie.NewHandler(media, logger),
-		accountAPI:  account.NewHandler(user, logger),
-		adminAPI:    admin.NewHandler(user, logger),
-		favoriteAPI: favorite.NewHandler(fav, logger),
-		historyAPI:  history.NewHandler(hist, logger),
+		animeAPI:    anime.NewHandler(media),
+		dramaAPI:    drama.NewHandler(media),
+		tagAPI:      tag.NewHandler(media),
+		albumAPI:    album.NewHandler(media),
+		avAPI:       av.NewHandler(media),
+		uraanimeAPI: uraanime.NewHandler(media),
+		threedAPI:   threed.NewHandler(media),
+		clipAPI:     clip.NewHandler(media),
+		movieAPI:    movie.NewHandler(media),
+		accountAPI:  account.NewHandler(user),
+		adminAPI:    admin.NewHandler(user),
+		favoriteAPI: favorite.NewHandler(fav),
+		historyAPI:  history.NewHandler(hist),
 	}
 
 	// handler 返回的错误 (主要是下游 connect error): 按 code 映射 HTTP status。

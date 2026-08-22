@@ -5,7 +5,6 @@ package drama
 import (
 	"context"
 	"errors"
-	"log/slog"
 
 	"connectrpc.com/connect"
 
@@ -18,18 +17,13 @@ var errMissingBody = errors.New("缺少请求体")
 // Handler 实现 StrictServerInterface 的 drama 子集。
 // 通过 Go struct embedding 组合进 gateway 的总 Server (见 server.go)。
 type Handler struct {
-	svc    *Service
-	logger *slog.Logger
+	svc *Service
 }
 
 // NewHandler 构造 drama BFF handler。
-func NewHandler(media *client.MediaClients, logger *slog.Logger) *Handler {
-	if logger == nil {
-		logger = slog.Default()
-	}
+func NewHandler(media *client.MediaClients) *Handler {
 	return &Handler{
-		svc:    NewService(media, logger),
-		logger: logger,
+		svc: NewService(media),
 	}
 }
 

@@ -3,7 +3,6 @@ package movie
 
 import (
 	"context"
-	"log/slog"
 
 	moviev1 "github.com/bukahou/geass-v3/gen/media/movie/v1"
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
@@ -11,15 +10,11 @@ import (
 )
 
 type Service struct {
-	media  *client.MediaClients
-	logger *slog.Logger
+	media *client.MediaClients
 }
 
-func NewService(media *client.MediaClients, logger *slog.Logger) *Service {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &Service{media: media, logger: logger}
+func NewService(media *client.MediaClients) *Service {
+	return &Service{media: media}
 }
 
 // Ranking 既是排序也是默认列表 (前端 sort 恒有值, 故不单设 list 端点)。
