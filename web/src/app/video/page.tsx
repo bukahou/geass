@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/authStore";
 import { listAv, getAvById, incrementAvView, type Av } from "@/api/av";
 import { avDetailToMediaItem, type MediaItemBase } from "@/utils/mediaAdapter";
 import { buildCoverUrl } from "@/utils/media-url";
+import { runtimeBadge } from "@/utils/mediaBadge";
 import { usePlayerStore } from "@/store/playerStore";
 import type { BaseMediaInfo } from "@/types/media";
 
@@ -31,6 +32,7 @@ function avToBaseMedia(av: Av): BaseMediaInfo {
     imageURL: buildCoverUrl(av.coverUrl, "av"),
     viewCount: av.viewCount ?? 0,
     favoriteCount: av.favoriteCount ?? 0,
+    badge: runtimeBadge(av.duration),
   };
 }
 

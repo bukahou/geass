@@ -28,6 +28,7 @@ import {
   uraAnimeDetailToMediaItem, threedDetailToMediaItem, clipDetailToMediaItem, movieDetailToMediaItem,
 } from "@/utils/mediaAdapter";
 import { buildCoverUrl } from "@/utils/media-url";
+import { episodeBadge, multiEpisodeBadge, runtimeBadge } from "@/utils/mediaBadge";
 import type { MediaType } from "@/types/media";
 import type { BaseMediaInfo } from "@/types/media";
 import type { MediaResourceConfig, MediaListQuery } from "./mediaResourceTypes";
@@ -40,21 +41,39 @@ const SORT_OPTIONS = [
   { key: "favorite", labelZh: "最多收藏", labelJa: "お気に入り" },
 ];
 
+/** 评分档: 仅全量有评分且 API 支持 rating 排序的资源 (anime / movie) 追加 */
+const RATING_SORT = { key: "rating", labelZh: "评分最高", labelJa: "高評価" };
+
 const banners = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => `/banners/${prefix}-0${i + 1}.webp`);
+
+/**
+ * 卡片展示的富字段 (各资源按需 opt-in, 缺省即不渲染)。
+ *
+ * 收进对象而非继续加位置参数: 二者互相独立, 有 badge 无 rating 的资源
+ * (drama/av/ura/threed/clip) 若用位置参数就得写 `card(..., undefined, badge)`,
+ * 占位符既难读又容易错位。
+ */
+interface CardExtras {
+  /** 评分 0-10。0 与 null 同义 (无评分)。 */
+  rating?: number | null;
+  /** 封面右下角角标, 由 utils/mediaBadge.ts 构造。 */
+  badge?: string;
+}
 
 function card(
   id: number, cn: string, jp: string | undefined,
   cover: string | undefined, mediaType: MediaType,
   view?: number | null, fav?: number | null,
-  rating?: number | null
+  extras?: CardExtras
 ): BaseMediaInfo {
   return {
     id, cnName: cn, jpName: jp || cn,
     imageURL: buildCoverUrl(cover, mediaType),
     viewCount: view ?? 0, favoriteCount: fav ?? 0,
     // 0 与 null 同义 (无评分), 一律转 undefined 让卡片不渲染角标
-    rating: rating || undefined,
+    rating: extras?.rating || undefined,
+    badge: extras?.badge,
   };
 }
 
@@ -65,7 +84,7 @@ const orDefined = (s: string | null | undefined) => (s ? s : undefined);
 const animeResource: MediaResourceConfig = {
   key: "anime", titleZh: "动漫", titleJa: "アニメ",
   minRole: 0, cardLayout: "poster", bannerImages: banners("anime", 5),
-  sortOptions: SORT_OPTIONS,
+  sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "year", labelZh: "年份", labelJa: "年", loadOptions: async () => (await queryAnimeUsedYears()) ?? [] },
   ],
@@ -74,7 +93,8 @@ const animeResource: MediaResourceConfig = {
       keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
       year: orDefined(q.extra.year), order: q.sort as AnimeQueryInput["order"], page, pageSize,
     });
-    return (p.list ?? []).map((a) => card(a.id, a.titleCn, a.titleJp, a.coverUrl, "anime", a.viewCount, a.favoriteCount));
+    return (p.list ?? []).map((a) => card(a.id, a.titleCn, a.titleJp, a.coverUrl, "anime", a.viewCount, a.favoriteCount,
+      { rating: a.rating, badge: episodeBadge(a.totalEpisodes, a.isCompleted, "话") }));
   },
   fetchUsedTags: getAnimeUsedTags,
   fetchDetail: async (id, tagNames) => {
@@ -103,7 +123,8 @@ const dramaResource: MediaResourceConfig = {
       country: orDefined(q.extra.country), year: orDefined(q.extra.year),
       order: q.sort as DramaQueryInput["order"], page, pageSize,
     });
-    return (p.list ?? []).map((d) => card(d.id, d.titleCn, d.titleOriginal, d.coverUrl, "drama", d.viewCount, d.favoriteCount));
+    return (p.list ?? []).map((d) => card(d.id, d.titleCn, d.titleOriginal, d.coverUrl, "drama", d.viewCount, d.favoriteCount,
+      { badge: episodeBadge(d.totalEpisodes, d.isCompleted, "集") }));
   },
   fetchUsedTags: getDramaUsedTags,
   fetchDetail: async (id, tagNames) => {
@@ -130,7 +151,8 @@ const avResource: MediaResourceConfig = {
       keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
       actress: orDefined(q.extra.actress), order: q.sort as AvQueryInput["order"], page, pageSize,
     });
-    return (p.list ?? []).map((a) => card(a.id, a.title ?? a.code ?? String(a.id), a.code, a.coverUrl, "av", a.viewCount, a.favoriteCount));
+    return (p.list ?? []).map((a) => card(a.id, a.title ?? a.code ?? String(a.id), a.code, a.coverUrl, "av", a.viewCount, a.favoriteCount,
+      { badge: runtimeBadge(a.duration) }));
   },
   fetchUsedTags: getAvUsedTags,
   fetchDetail: async (id, tagNames) => {
@@ -157,7 +179,9 @@ const uraAnimeResource: MediaResourceConfig = {
       keyword: orDefined(q.keyword), tagIds: q.tagId ? [q.tagId] : undefined,
       year: orDefined(q.extra.year), order: q.sort as UraAnimeQueryInput["order"], page, pageSize,
     });
-    return (p.list ?? []).map((u) => card(u.id, u.titleJp, u.series, u.coverUrl, "ura_anime", u.viewCount, u.favoriteCount));
+    return (p.list ?? []).map((u) => card(u.id, u.titleJp, u.series, u.coverUrl, "ura_anime", u.viewCount, u.favoriteCount,
+      // 里番 186 部 episodes 全为 1 (单话 OVA 为主), 仅多话才出角标, 否则每张卡都挂 "1话" 是噪声
+      { badge: multiEpisodeBadge(u.episodes ?? 0, "话") }));
   },
   fetchUsedTags: getUraAnimeUsedTags,
   fetchDetail: async (id, tagNames) => {
@@ -184,7 +208,8 @@ const threedResource: MediaResourceConfig = {
       : q.tagId
         ? await listThreedByTags({ tagIds: [q.tagId], page, pageSize })
         : await rankThreed({ order: q.sort as never, page, pageSize });
-    return (p.list ?? []).map((t) => card(t.id, t.title, t.title, t.coverUrl, "threed", t.viewCount, t.favoriteCount));
+    return (p.list ?? []).map((t) => card(t.id, t.title, t.title, t.coverUrl, "threed", t.viewCount, t.favoriteCount,
+      { badge: multiEpisodeBadge(t.totalEpisodes, "话") }));
   },
   fetchUsedTags: getThreedUsedTags,
   fetchDetail: async (id, tagNames) => {
@@ -214,7 +239,8 @@ const clipResource: MediaResourceConfig = {
         : q.extra.actor
           ? await listClipByActor({ actor: q.extra.actor, page, pageSize })
           : await rankClip({ order: q.sort as never, page, pageSize });
-    return (p.list ?? []).map((c) => card(c.id, c.title, c.actors, c.coverUrl, "clip", c.viewCount, c.favoriteCount));
+    return (p.list ?? []).map((c) => card(c.id, c.title, c.actors, c.coverUrl, "clip", c.viewCount, c.favoriteCount,
+      { badge: multiEpisodeBadge(c.totalEpisodes, "集") }));
   },
   fetchUsedTags: getClipUsedTags,
   fetchDetail: async (id, tagNames) => {
@@ -229,12 +255,12 @@ const clipResource: MediaResourceConfig = {
 // ========== movie 电影 (公开; 元数据最完整的资源) ==========
 //
 // 与其他资源的两处差异:
-//   1. 排序多一档 rating (评分最高) —— 电影独有的排序语义
+//   1. 排序多一档 rating (评分最高) —— 与 anime 同为全量有评分的资源
 //   2. 四个筛选维度 (导演/主演/地区/年份), 端点各自独立故 fetchPage 内部裁决互斥优先级
 const movieResource: MediaResourceConfig = {
   key: "movie", titleZh: "电影", titleJa: "映画",
   minRole: 0, cardLayout: "poster", bannerImages: banners("movie", 5),
-  sortOptions: [...SORT_OPTIONS, { key: "rating", labelZh: "评分最高", labelJa: "高評価" }],
+  sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "director", labelZh: "导演", labelJa: "監督", loadOptions: getMovieUsedDirectors },
     { key: "actor", labelZh: "主演", labelJa: "出演", loadOptions: getMovieUsedActors },
@@ -257,7 +283,8 @@ const movieResource: MediaResourceConfig = {
                 ? await listMovieByYear({ year: q.extra.year, page, pageSize })
                 : await rankMovie({ order: q.sort as never, page, pageSize });
     return (p.list ?? []).map((m) =>
-      card(m.id, m.titleCn, m.titleOriginal, m.coverUrl, "movie", m.viewCount, m.favoriteCount, m.rating));
+      card(m.id, m.titleCn, m.titleOriginal, m.coverUrl, "movie", m.viewCount, m.favoriteCount,
+        { rating: m.rating, badge: runtimeBadge(m.runtime) }));
   },
   fetchUsedTags: getMovieUsedTags,
   fetchDetail: async (id, tagNames) => {

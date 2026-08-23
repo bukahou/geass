@@ -96,13 +96,10 @@ geass-v3/
 │   └── gateway/                        ← Feature 派 (api + service + client + middleware)
 │
 ├── pkg/                                ← 横切关注点 (所有服务可 import, 不放业务)
-│   ├── logger/      ← slog 封装
-│   ├── otel/        ← OTel SDK 初始化 (tracing/metrics)
-│   ├── config/      ← env 加载机制 (具体 Config struct 放各 internal/<svc>/)
-│   ├── middleware/  ← Connect interceptors (logging/recovery/otel/user_context)
-│   ├── jwt/         ← JWT 签名工具 (auth 和 user 共用)
-│   ├── grpcerr/     ← gRPC status ↔ HTTP code 映射
-│   └── dbx/         ← GORM/MySQL 连接池
+│   ├── otel/        ← OTel 初始化 (tracing + logs) + slog 默认 logger 装配
+│   ├── server/      ← HTTP server 启停 Facade + Registry (4 driver) + 追踪/访问日志注入
+│   ├── gormdb/      ← GORM MySQL/TiDB 连接池
+│   └── oidcrp/      ← 通用 OIDC Relying Party (akasha 接入)
 │
 └── deploy/                             ← Dockerfile (K8s 清单在 Config 仓)
     └── docker/<svc>.Dockerfile
@@ -186,10 +183,41 @@ geass-v3/
 
 **日志 & 可观测性**
 - **logger 库**: 标准库 `log/slog` + `JSONHandler` (跟 atlhyper OTel 对齐)
+- **日志装配唯一入口 = `pkg/otel.Init()`**: 它内部 `slog.SetDefault(fanout)`, 一条日志同时写 stdout (kubectl logs) 与 OTLP (→ Collector → ClickHouse)。
+  **各 `cmd/*/main.go` 不得自己 `slog.SetDefault`** —— 默认 logger 是否 fan-out 取决于 Init 内部才知道的 LoggerProvider 是否装配成功, 两处各设一次必然漂移。
+  未配 `OTEL_EXPORTER_OTLP_ENDPOINT` 时自动降级为纯 stdout, 本地开发无需 Collector。
+- **日志级别**: 由 `GEASS_LOG_LEVEL` 控制 (debug/info/warn/error), 默认 info。stdout 与 OTLP **共用同一门槛** —— 两侧不一致会让 DEBUG "只进 ClickHouse 不进 kubectl logs"
 - **msg 中文 / key 英文**: `slog.Info("服务监听中", "addr", ":9002")` — msg 给人读, key 给机器解析 (JSON field)
 - **错误文本中文**: `errors.New("anime 未找到")` / `fmt.Errorf("解析配置失败: %w", err)` (前端/运维场景都要读)
 - **GORM Logger 配置**: `IgnoreRecordNotFoundError: true` (业务正常场景不该 warn) + `Colorful: false` (JSON 日志环境无 ANSI 色码) + 保留 `Warn` 级别 (slow query / 真实 DB error 仍打)
 - **error 是 sentinel + 透出**: repository 返回 `gorm.ErrRecordNotFound` → service 透传 → api 层映射 `connect.CodeNotFound`
+
+**什么时候该打日志 (有 trace 之后, 日志要瘦身)** ⭐
+
+链路/耗时/调用关系由 span 承担, 日志**只记 span 装不下的信息**。四类场景:
+
+| 类别 | 例子 | 级别 |
+|---|---|---|
+| ① 访问日志 | 每请求一条 (已由 `pkg/server` 自动记, **业务代码不必重复**) | INFO |
+| ② 决策分支 | "命中缓存" / "降级到备用源" / "并发首登复用账号" / "因 X 拒绝" | INFO / WARN |
+| ③ 异常 | 外部依赖失败、数据不一致、预期外状态 | WARN / ERROR |
+| ④ span 装不下的细节 | 上游返回的原始错误报文、大对象摘要 | DEBUG |
+
+**不该打**: 正常的层间流转、方法进入/退出、"查询成功" —— span 已经记了。
+BFF 层 (`internal/gateway/<资源>/`) 只做转发编排, 无决策可记, 因此**不注入 logger**。
+
+**级别语义 (统一, 否则告警无法配置)**:
+
+| 级别 | 语义 | 告警 |
+|---|---|---|
+| ERROR | 需要人介入, 业务受损 | 是 |
+| WARN | 可自愈或已降级, 但值得关注 | 聚合超阈值 |
+| INFO | 正常业务事件, 用于审计回溯 | 否 |
+| DEBUG | 排障用, 生产默认关闭 | 否 |
+
+最常见的错误是把"用户输入错误"打成 ERROR —— 那是业务正常流程 (400)。
+ERROR 的数量应该少到**每一条都值得看**。
+注: Connect 的 `not_found` 会映射成 HTTP 404, 在媒体站属高频正常事件, 访问日志刻意记 INFO 而非 WARN。
 
 **工具链 & 框架**
 - **配置加载**: `caarlos0/env/v11` (struct tag 驱动, 替代手写 getenv)
@@ -316,7 +344,7 @@ deploy/docker/
 
 - **服务名一律单数**：`favorite` 不是 `favorites`（Java 旧仓教训）
 - **`internal/<svc>/` 子包名 = 业务概念**：`internal/auth/jwt`、`internal/media/anime`，不是 `internal/auth/util`
-- **`pkg/` 包名 = 单一横切职责**：`pkg/logger`、`pkg/otel`，不是 `pkg/infra` / `pkg/shared`
+- **`pkg/` 包名 = 单一横切职责**：`pkg/otel`、`pkg/server`、`pkg/gormdb`，不是 `pkg/infra` / `pkg/shared`
 - **生成代码统一**: `gen/<svc>/v1/`（顶层共享，跨服务可 import）
 - **三层目录命名**: `api/` (handler) / `service/` (业务) / `repository/` (DB) 或 `client/` (调下游)
 - **gateway 例外**: `api/ service/ client/ middleware/`（多一个 middleware 子目录）
@@ -332,6 +360,11 @@ deploy/docker/
 - ❌ 下游 service 自己验 JWT（trust gateway metadata）
 - ❌ 调用 GORM `AutoMigrate()`
 - ❌ 任何 `pkg/common` / `pkg/util` / `pkg/helpers` 万能桶包名
+- ❌ **请求路径上用不带 Context 的 slog** (`slog.Info` / `logger.Warn` …) —— 必须 `XxxContext(ctx, …)`。
+  otelslog 只从 ctx 取当前 span, 不带 ctx 的日志 TraceId 为空, APM 里无法跳转到对应调用链。
+  判据是「**手边有没有 ctx**」而非目录: handler / service / middleware 的方法签名都带 ctx 或 `*http.Request`, 一律要带;
+  构造函数 (如 `NewOIDCHandler`) 与 `cmd/*/main.go` 的启动日志本就没有请求上下文, 豁免
+- ❌ **各服务自己 `slog.SetDefault`** (统一由 `pkg/otel.Init()` 装配, 见「日志 & 可观测性」)
 - ❌ 日志 / 错误文本写英文 (slog msg / errors.New / fmt.Errorf 必须中文, 仅 key 字段英文)
 - ❌ 用 `fmt.Println` / `log.Println` 等非结构化打印 (统一 slog)
 - ❌ 引入 `zap` / `logrus` / `zerolog` (slog 已够用, "标准 > 私有")

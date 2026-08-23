@@ -20,8 +20,16 @@ export interface BaseMediaInfo {
   imageURL: string;
   viewCount: number;
   favoriteCount: number;
-  /** 评分 0-10 (目前仅电影有; 其余资源不传 → 卡片不渲染角标) */
+  /** 评分 0-10 (仅 anime / movie 有此数据; 其余资源不传 → 卡片不渲染角标) */
   rating?: number;
+  /**
+   * 封面右下角胶囊角标 (对齐 iOS MediaDisplayable.displayEpisodeText)。
+   *
+   * 同一个槽位按资源特性装不同内容: 有集数概念的填集数 ("全12话" / "40集"),
+   * 单体作品填片长 ("137分钟")。不传即不渲染 —— 数据缺失时静默省略,
+   * 不占位也不显示 "0话"。构造见 utils/mediaBadge.ts。
+   */
+  badge?: string;
 }
 
 /**

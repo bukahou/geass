@@ -6,6 +6,9 @@
  * 保持旧函数名/签名, 页面零改动。tracks/random 仍走原 GET (不在聚合重构范围)。
  */
 import { queryAlbums, getAlbumDetailPost } from "@/api/generated/album/album";
+
+// queryAlbums 直接导出: 新调用方请用它 (order 枚举完整含 release), listAlbums 是旧签名兼容壳。
+export { queryAlbums };
 import type { AlbumDetail, AlbumPage, ListAlbumsParams } from "@/api/generated/model";
 
 export {

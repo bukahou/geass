@@ -39,7 +39,9 @@ export function ContinueWatchingShelf() {
       setItems([]);
       return;
     }
-    getHistoryList({ page: 1, pageSize: 12 })
+    // 窗口取 40 条而非一屏的 12: 过滤在前端做 (后端 list 无 "未看完" 筛选),
+    // 若只取 12 条而最近 12 条恰好都看完了, 架子会整个消失 —— 即使第 13 条是看了一半的。
+    getHistoryList({ page: 1, pageSize: 40 })
       .then((page) => {
         // 只保留未看完且有可续进度的; 同一媒体多条历史只留最新一条 (列表已按最近排序)
         const seen = new Set<string>();
@@ -50,7 +52,7 @@ export function ContinueWatchingShelf() {
           seen.add(mediaKey);
           return true;
         });
-        setItems(filtered);
+        setItems(filtered.slice(0, 12));
       })
       .catch(console.error);
   }, [isAuthenticated]);

@@ -37,12 +37,21 @@ export function MediaCard({ item, onClick, layout = "poster" }: MediaCardProps) 
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         />
 
-        {/* 评分角标 (目前仅电影有; 其他资源 rating 为空即不渲染) */}
+        {/* 评分角标 (仅 anime / movie 有此数据; 其他资源 rating 为空即不渲染) */}
         {item.rating != null && item.rating > 0 && (
           <span className="absolute top-2 right-2 z-10 px-1.5 py-0.5 rounded-md
                            bg-black/65 backdrop-blur-sm text-amber-400 text-xs font-bold
                            tabular-nums">
             {item.rating.toFixed(1)}
+          </span>
+        )}
+
+        {/* 集数/片长角标 (对齐 iOS MediaCard 右下角胶囊; 无数据即不渲染) */}
+        {item.badge && (
+          <span className="absolute bottom-2 right-2 z-10 px-1.5 py-0.5 rounded-full
+                           bg-black/60 backdrop-blur-sm text-white/90 text-[10px] font-semibold
+                           tabular-nums">
+            {item.badge}
           </span>
         )}
 
