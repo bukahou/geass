@@ -181,7 +181,14 @@
     "noDescription": "説明なし",
     "close": "閉じる",
     "collapse": "折りたたむ",
-    "showAll": "すべて表示 ({count}話)"
+    "showAll": "すべて表示 ({count}話)",
+    "code": "品番",
+    "label": "レーベル",
+    "series": "シリーズ",
+    "director": "監督",
+    "actors": "出演",
+    "stills": "スチール",
+    "stillsLightbox": "スチール {current} / {total}"
   },
   "player": {
     "back": "戻る",

@@ -10,6 +10,7 @@ import { MediaCard, MediaGrid, LoadingSpinner } from "@/components/ui";
 import { MediaDetailModal } from "@/components/media";
 import { listFavorites, type MediaType, type FavoriteItem } from "@/api/favorites";
 import { buildCoverUrl } from "@/utils/media-url";
+import { cardLayoutForMediaType } from "@/config/mediaResources";
 import type { MediaItemBase } from "@/utils/mediaAdapter";
 import { loadPlayableMedia } from "@/utils/playableMedia";
 import { usePlayerStore } from "@/store/playerStore";
@@ -290,6 +291,7 @@ export default function FavoritesPage() {
                 <MediaCard
                   key={favorite.id}
                   item={favItemToBaseMedia(favorite)}
+                  layout={cardLayoutForMediaType(favorite.mediaType)}
                   onClick={() => handleCardClick(favorite)}
                 />
               );

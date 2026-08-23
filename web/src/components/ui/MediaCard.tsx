@@ -5,11 +5,23 @@ import { Play, Heart } from "lucide-react";
 import { useLocale } from "next-intl";
 import type { BaseMediaInfo } from "@/types/media";
 
+export type CardLayout = "poster" | "landscape" | "wide" | "square";
+
+/** 布局 → 封面容器宽高比 class (MediaCard 与历史页的自绘卡片共用, 避免两处各写一套三元) */
+export function cardAspectClass(layout: CardLayout): string {
+  switch (layout) {
+    case "landscape": return "aspect-video";   // 16:9 (3D / 短剧)
+    case "wide":      return "aspect-[3/2]";   // 3:2  (av, DMM 封套 800×538)
+    case "square":    return "aspect-square";  // 1:1  (专辑)
+    default:          return "aspect-[3/4]";   // 竖版海报
+  }
+}
+
 interface MediaCardProps {
   item: BaseMediaInfo;
   onClick?: () => void;
-  /** 卡片布局: poster 竖版 3:4 (默认) / landscape 横版 16:9 (3D/短剧) */
-  layout?: "poster" | "landscape" | "square";
+  /** 卡片布局: poster 竖版 3:4 (默认) / landscape 16:9 / wide 3:2 / square 1:1 */
+  layout?: CardLayout;
 }
 
 export function MediaCard({ item, onClick, layout = "poster" }: MediaCardProps) {
@@ -28,7 +40,7 @@ export function MediaCard({ item, onClick, layout = "poster" }: MediaCardProps) 
       onClick={onClick}
     >
       {/* Image container */}
-      <div className={`relative overflow-hidden ${layout === "landscape" ? "aspect-video" : layout === "square" ? "aspect-square" : "aspect-[3/4]"}`}>
+      <div className={`relative overflow-hidden ${cardAspectClass(layout)}`}>
         <Image
           src={item.imageURL || "/placeholder.png"}
           alt={locale === "zh" ? item.cnName : item.jpName}

@@ -94,6 +94,13 @@ type AV struct {
 	FavoriteCount int64                  `protobuf:"varint,12,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// 2026-08-23 DB 扩列后新增 (JavBus / r18.dev 元数据)。
+	// dmm_cid / stills_count 是内部实现细节 (图片 URL 构造参数), 故意不出契约:
+	// 剧照以拼好的完整 URL 列表出现在 AVDetail.still_urls。
+	TitleEn       string `protobuf:"bytes,15,opt,name=title_en,json=titleEn,proto3" json:"title_en,omitempty"` // 英文标题 (r18.dev)
+	Label         string `protobuf:"bytes,16,opt,name=label,proto3" json:"label,omitempty"`                    // レーベル (与 maker 是两个维度: 1 maker 多 label)
+	Series        string `protobuf:"bytes,17,opt,name=series,proto3" json:"series,omitempty"`                  // シリーズ
+	Director      string `protobuf:"bytes,18,opt,name=director,proto3" json:"director,omitempty"`              // 監督
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -212,13 +219,43 @@ func (x *AV) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-// AVDetail 是详情视图: 主体 + 单集 URL + tag_ids。
+func (x *AV) GetTitleEn() string {
+	if x != nil {
+		return x.TitleEn
+	}
+	return ""
+}
+
+func (x *AV) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *AV) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
+}
+
+func (x *AV) GetDirector() string {
+	if x != nil {
+		return x.Director
+	}
+	return ""
+}
+
+// AVDetail 是详情视图: 主体 + 单集 URL + tag_ids + 剧照 URL 列表。
 // 跟 anime/drama 的 Detail 区别: 单字段 url 而非数组。
 type AVDetail struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Av            *AV                    `protobuf:"bytes,1,opt,name=av,proto3" json:"av,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"` // 单集播放 URL (无 episodes 数组)
-	TagIds        []int64                `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Av     *AV                    `protobuf:"bytes,1,opt,name=av,proto3" json:"av,omitempty"`
+	Url    string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"` // 单集播放 URL (无 episodes 数组)
+	TagIds []int64                `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	// 剧照完整 URL (后端按 stills_count 拼好, 顺序 = jp-1..N)。无剧照时为空列表。
+	StillUrls     []string `protobuf:"bytes,4,rep,name=still_urls,json=stillUrls,proto3" json:"still_urls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -270,6 +307,13 @@ func (x *AVDetail) GetUrl() string {
 func (x *AVDetail) GetTagIds() []int64 {
 	if x != nil {
 		return x.TagIds
+	}
+	return nil
+}
+
+func (x *AVDetail) GetStillUrls() []string {
+	if x != nil {
+		return x.StillUrls
 	}
 	return nil
 }
@@ -2222,7 +2266,7 @@ var File_media_av_v1_av_proto protoreflect.FileDescriptor
 
 const file_media_av_v1_av_proto_rawDesc = "" +
 	"\n" +
-	"\x14media/av/v1/av.proto\x12\vmedia.av.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xca\x03\n" +
+	"\x14media/av/v1/av.proto\x12\vmedia.av.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x04\n" +
 	"\x02AV\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
@@ -2238,13 +2282,19 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtJ\x04\b\t\x10\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x19\n" +
+	"\btitle_en\x18\x0f \x01(\tR\atitleEn\x12\x14\n" +
+	"\x05label\x18\x10 \x01(\tR\x05label\x12\x16\n" +
+	"\x06series\x18\x11 \x01(\tR\x06series\x12\x1a\n" +
+	"\bdirector\x18\x12 \x01(\tR\bdirectorJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
-	"\x10\vR\fmedia_folderR\fmedia_format\"V\n" +
+	"\x10\vR\fmedia_folderR\fmedia_format\"u\n" +
 	"\bAVDetail\x12\x1f\n" +
 	"\x02av\x18\x01 \x01(\v2\x0f.media.av.v1.AVR\x02av\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x17\n" +
-	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\"t\n" +
+	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\x12\x1d\n" +
+	"\n" +
+	"still_urls\x18\x04 \x03(\tR\tstillUrls\"t\n" +
 	"\x04Page\x12%\n" +
 	"\x05items\x18\x01 \x03(\v2\x0f.media.av.v1.AVR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +

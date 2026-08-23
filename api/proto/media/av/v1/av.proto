@@ -29,14 +29,24 @@ message AV {
   int64 favorite_count = 12;
   google.protobuf.Timestamp created_at = 13;
   google.protobuf.Timestamp updated_at = 14;
+
+  // 2026-08-23 DB 扩列后新增 (JavBus / r18.dev 元数据)。
+  // dmm_cid / stills_count 是内部实现细节 (图片 URL 构造参数), 故意不出契约:
+  // 剧照以拼好的完整 URL 列表出现在 AVDetail.still_urls。
+  string title_en = 15;  // 英文标题 (r18.dev)
+  string label = 16;     // レーベル (与 maker 是两个维度: 1 maker 多 label)
+  string series = 17;    // シリーズ
+  string director = 18;  // 監督
 }
 
-// AVDetail 是详情视图: 主体 + 单集 URL + tag_ids。
+// AVDetail 是详情视图: 主体 + 单集 URL + tag_ids + 剧照 URL 列表。
 // 跟 anime/drama 的 Detail 区别: 单字段 url 而非数组。
 message AVDetail {
   AV av = 1;
   string url = 2;        // 单集播放 URL (无 episodes 数组)
   repeated int64 tag_ids = 3;
+  // 剧照完整 URL (后端按 stills_count 拼好, 顺序 = jp-1..N)。无剧照时为空列表。
+  repeated string still_urls = 4;
 }
 
 message Page {

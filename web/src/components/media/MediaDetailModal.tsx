@@ -14,9 +14,12 @@ import {
   Globe,
   Star,
   User,
+  Bookmark,
+  Layers,
 } from "lucide-react";
 import { EpisodeSelector } from "./EpisodeSelector";
 import { EpisodeList } from "./EpisodeList";
+import { StillsGallery } from "./StillsGallery";
 import { useAuthStore } from "@/store/authStore";
 import { useFavoriteStore } from "@/store/favoriteStore";
 import type { MediaType } from "@/api/favorites";
@@ -190,10 +193,12 @@ export function MediaDetailModal({
           <X className="w-5 h-5" />
         </button>
 
-        {/* 顶部剧照大图 (目前仅电影提供 backdropURL; 其余资源无此字段即整块不渲染)。
-            渐变压暗保证下方标题可读, 视觉上与卡片区无缝衔接。 */}
+        {/* 顶部大图: 电影 = 16:9 剧照 (限高); av = 3:2 横版封套本身 (不限高, 封套上的文字带裁了就看不清)。
+            无 backdropURL 的资源整块不渲染。渐变压暗保证下方标题可读, 视觉上与卡片区无缝衔接。 */}
         {item.backdropURL && (
-          <div className="relative w-full aspect-video max-h-52 overflow-hidden rounded-t-2xl">
+          <div className={`relative w-full overflow-hidden rounded-t-2xl ${
+            item.coverLayout === "wide" ? "aspect-[3/2]" : "aspect-video max-h-52"
+          }`}>
             <Image
               src={item.backdropURL}
               alt=""
@@ -207,16 +212,18 @@ export function MediaDetailModal({
 
         {/* 头部区域 */}
         <div className={`flex flex-col sm:flex-row gap-4 p-6 pb-4 ${item.backdropURL ? "-mt-10 relative" : ""}`}>
-          {/* 封面图 */}
-          <div className="relative w-full sm:w-40 aspect-[3/4] sm:aspect-auto sm:h-56 flex-shrink-0 rounded-xl overflow-hidden shadow-lg">
-            <Image
-              src={imageUrl}
-              alt={displayTitle}
-              fill
-              className="object-cover"
-              sizes="(max-width: 640px) 100vw, 160px"
-            />
-          </div>
+          {/* 封面图 (wide 形态的封面已作为顶部 hero 铺满, 不再重复渲染; 横图塞进 3:4 竖框会压成细条) */}
+          {item.coverLayout !== "wide" && (
+            <div className="relative w-full sm:w-40 aspect-[3/4] sm:aspect-auto sm:h-56 flex-shrink-0 rounded-xl overflow-hidden shadow-lg">
+              <Image
+                src={imageUrl}
+                alt={displayTitle}
+                fill
+                className="object-cover"
+                sizes="(max-width: 640px) 100vw, 160px"
+              />
+            </div>
+          )}
 
           {/* 元信息 */}
           <div className="flex-1 min-w-0">
@@ -224,6 +231,20 @@ export function MediaDetailModal({
             <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-1 line-clamp-2">
               {displayTitle}
             </h2>
+
+            {/* 番号 (av): 标题正下方独立一行, 对齐 iOS AvDetailView */}
+            {item.code && (
+              <p className="font-mono text-sm tracking-wide text-gray-500 dark:text-gray-400 mb-1">
+                {item.code}
+              </p>
+            )}
+
+            {/* 英文标题 (av, r18.dev) */}
+            {item.titleEn && (
+              <p className="text-xs text-gray-400 dark:text-gray-500 mb-2 line-clamp-2">
+                {item.titleEn}
+              </p>
+            )}
 
             {/* 副标题 */}
             {displaySubtitle && displaySubtitle !== displayTitle && (
@@ -246,7 +267,14 @@ export function MediaDetailModal({
                   {item.category}
                 </span>
               )}
-              {/* 以下三项目前仅电影填充 */}
+              {/* レーベル (av): 与 category(maker) 是两个维度, 相同时不重复显示 */}
+              {item.label && item.label !== item.category && (
+                <span className="flex items-center gap-1">
+                  <Bookmark className="w-4 h-4" />
+                  {item.label}
+                </span>
+              )}
+              {/* 以下三项: 电影 / av 按各自有的填充 */}
               {item.runtime != null && item.runtime > 0 && (
                 <span className="flex items-center gap-1">
                   <Clock className="w-4 h-4" />
@@ -267,13 +295,33 @@ export function MediaDetailModal({
               )}
             </div>
 
-            {/* 导演 (仅电影) */}
-            {item.director && (
-              <div className="flex items-start gap-1.5 text-sm text-gray-600 dark:text-gray-400 mb-3">
-                <User className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <span className="line-clamp-1">
-                  {zh ? "导演" : "監督"}: {item.director.split(",").join(" / ")}
-                </span>
+            {/* 人物 / 系列 (电影 / av 按各自有的填充, 缺省不渲染) */}
+            {(item.actors || item.director || item.series) && (
+              <div className="space-y-1 text-sm text-gray-600 dark:text-gray-400 mb-3">
+                {item.actors && (
+                  <div className="flex items-start gap-1.5">
+                    <User className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span className="line-clamp-1">
+                      {t("actors")}: {item.actors.split(",").join(" / ")}
+                    </span>
+                  </div>
+                )}
+                {item.director && (
+                  <div className="flex items-start gap-1.5">
+                    <User className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span className="line-clamp-1">
+                      {t("director")}: {item.director.split(",").join(" / ")}
+                    </span>
+                  </div>
+                )}
+                {item.series && (
+                  <div className="flex items-start gap-1.5">
+                    <Layers className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span className="line-clamp-1">
+                      {t("series")}: {item.series}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -336,6 +384,20 @@ export function MediaDetailModal({
             {item.description || t("noDescription")}
           </p>
         </div>
+
+        {/* 剧照 (av; 后端按张数拼好的完整 URL, 无剧照即不渲染) */}
+        {item.stillURLs && item.stillURLs.length > 0 && (
+          <>
+            <div className="h-px bg-gray-200 dark:bg-gray-700 mx-6" />
+            <div className="p-6 pt-4 pb-4">
+              <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                {t("stills")}
+                <span className="ml-1.5 text-gray-400 dark:text-gray-500 tabular-nums">{item.stillURLs.length}</span>
+              </h4>
+              <StillsGallery urls={item.stillURLs} title={item.title} />
+            </div>
+          </>
+        )}
 
         {/* 分隔线 */}
         {item.totalEpisodes > 1 && (

@@ -19,11 +19,19 @@ export interface Av {
   /** 出演者 (逗号分隔) */
   actress?: string;
   maker?: string;
+  /** レーベル (与 maker 是两个维度) */
+  label?: string;
+  /** シリーズ */
+  series?: string;
+  /** 監督 */
+  director?: string;
+  /** 英文标题 (r18.dev) */
+  titleEn?: string;
   /** @nullable */
   releaseDate?: string | null;
   /** 分钟 */
   duration?: number;
-  /** 完整 CDN URL */
+  /** 完整 CDN URL (2026-08-23 起为 DMM 封套横版 800×538) */
   coverUrl: string;
   viewCount?: number;
   favoriteCount?: number;

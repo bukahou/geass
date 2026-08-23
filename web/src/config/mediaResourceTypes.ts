@@ -52,8 +52,8 @@ export interface MediaResourceConfig {
   titleJa: string;
   /** 访问所需最低角色 (0 = 公开, 2 = 成人内容) */
   minRole: number;
-  /** 卡片布局: poster 竖版 3:4 / landscape 横版 16:9 */
-  cardLayout: "poster" | "landscape";
+  /** 卡片布局: poster 竖版 3:4 / landscape 横版 16:9 (3D/短剧) / wide 横版 3:2 (av, DMM 封套 800×538) */
+  cardLayout: "poster" | "landscape" | "wide";
   /** Hero 轮播图 (public/banners/ 下, 与 iOS 同一套素材) */
   bannerImages: string[];
 

@@ -2673,9 +2673,13 @@ components:
         title:         { type: string }
         actress:       { type: string, description: 出演者 (逗号分隔) }
         maker:         { type: string }
+        label:         { type: string, description: "レーベル (与 maker 是两个维度)" }
+        series:        { type: string, description: シリーズ }
+        director:      { type: string, description: 監督 }
+        titleEn:       { type: string, description: "英文标题 (r18.dev)" }
         releaseDate:   { type: string, format: date-time, nullable: true }
         duration:      { type: integer, format: int32, description: 分钟 }
-        coverUrl:      { type: string, description: 完整 CDN URL }
+        coverUrl:      { type: string, description: "完整 CDN URL (2026-08-23 起为 DMM 封套横版 800×538)" }
         viewCount:     { type: integer, format: int64 }
         favoriteCount: { type: integer, format: int64 }
         createdAt:     { type: string, format: date-time, nullable: true }
@@ -2683,8 +2687,8 @@ components:
 
     AvDetail:
       type: object
-      description: AV 详情 = 主体 + 单播放 url + tagIds (单视频, 无 episodes)
-      required: [av, url, tagIds]
+      description: AV 详情 = 主体 + 单播放 url + tagIds + 剧照 URL 列表 (单视频, 无 episodes)
+      required: [av, url, tagIds, stillUrls]
       properties:
         av:
           $ref: '#/components/schemas/Av'
@@ -2694,6 +2698,10 @@ components:
         tagIds:
           type: array
           items: { type: integer, format: int64 }
+        stillUrls:
+          type: array
+          description: "剧照完整 URL (后端按张数拼好, 顺序 jp-1..N); 无剧照为 []"
+          items: { type: string }
 
     AvPage:
       type: object

@@ -181,7 +181,14 @@
     "noDescription": "暂无简介",
     "close": "关闭",
     "collapse": "收起",
-    "showAll": "显示全部 {count} 集"
+    "showAll": "显示全部 {count} 集",
+    "code": "番号",
+    "label": "厂牌",
+    "series": "系列",
+    "director": "导演",
+    "actors": "出演",
+    "stills": "剧照",
+    "stillsLightbox": "剧照 {current} / {total}"
   },
   "player": {
     "back": "返回",
