@@ -19,8 +19,7 @@ export type EpisodeUnit = "话" | "集";
 /**
  * 剧集类角标: 已完结显示「全12话」, 连载中显示「12话」。
  *
- * completed 传 undefined 时不加「全」前缀 —— 适用于本身没有完结概念的资源
- * (如里番只有 episodes 字段, 无 isCompleted)。
+ * completed 传 undefined 时不加「全」前缀 —— 适用于本身没有完结概念的资源。
  */
 export function episodeBadge(
   total: number | null | undefined,
@@ -32,10 +31,10 @@ export function episodeBadge(
 }
 
 /**
- * 多集才显示的角标 (threed / clip 专用)。
+ * 多集才显示的角标 (threed / clip / ura_anime)。
  *
- * 这两类资源的 totalEpisodes 语义与别处不同: 0=未知 1=单集 >1=多集。
- * 单集作品显示「1话」没有信息量, 故只在 >1 时出角标。
+ * 这几类资源以单集作品为主 (threed/clip 的 totalEpisodes: 0=未知 1=单集 >1=多集;
+ * 里番 186 部 episodes 全为 1)。单集显示「1话」没有信息量, 故只在 >1 时出角标。
  */
 export function multiEpisodeBadge(total: number, unit: EpisodeUnit): string | undefined {
   return total > 1 ? `${total}${unit}` : undefined;

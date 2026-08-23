@@ -177,7 +177,8 @@ const uraAnimeResource: MediaResourceConfig = {
       year: orDefined(q.extra.year), order: q.sort as UraAnimeQueryInput["order"], page, pageSize,
     });
     return (p.list ?? []).map((u) => card(u.id, u.titleJp, u.series, u.coverUrl, "ura_anime", u.viewCount, u.favoriteCount,
-      { badge: episodeBadge(u.episodes, undefined, "话") }));
+      // 里番 186 部 episodes 全为 1 (单话 OVA 为主), 仅多话才出角标, 否则每张卡都挂 "1话" 是噪声
+      { badge: multiEpisodeBadge(u.episodes ?? 0, "话") }));
   },
   fetchUsedTags: getUraAnimeUsedTags,
   fetchDetail: async (id, tagNames) => {

@@ -4,35 +4,13 @@
  * 左侧透明导航栏 (腾讯视频式)。
  * 桌面 lg+ 固定左侧浮层: 无实底, 左缘竖向渐变保证浮在 Hero 大图上可读;
  * 移动端由 TopBar 的抽屉复用 <NavItemList /> 渲染同一份导航项。
+ * 导航项清单在 config/siteNav.ts (与首页横滑架共用同一来源)。
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Home, Film, Tv, Music, Video, PlayCircle, Box, Clapperboard,
-} from "lucide-react";
 import { useLocale } from "next-intl";
 import { useHasRole } from "@/store/authStore";
-
-interface NavEntry {
-  href: string;
-  icon: typeof Home;
-  labelZh: string;
-  labelJa: string;
-  /** 需要 role>=2 才显示 */
-  adult?: boolean;
-}
-
-const NAV_ENTRIES: NavEntry[] = [
-  { href: "/", icon: Home, labelZh: "首页", labelJa: "ホーム" },
-  { href: "/anime", icon: Film, labelZh: "动漫", labelJa: "アニメ" },
-  { href: "/drama", icon: Tv, labelZh: "影视剧", labelJa: "ドラマ" },
-  { href: "/movie", icon: Clapperboard, labelZh: "电影", labelJa: "映画" },
-  { href: "/music", icon: Music, labelZh: "音乐", labelJa: "音楽" },
-  { href: "/av", icon: Video, labelZh: "AV", labelJa: "AV", adult: true },
-  { href: "/ura-anime", icon: PlayCircle, labelZh: "里番", labelJa: "裏アニメ", adult: true },
-  { href: "/3d", icon: Box, labelZh: "3D", labelJa: "3D", adult: true },
-  { href: "/clip", icon: Clapperboard, labelZh: "短剧", labelJa: "ショート", adult: true },
-];
+import { visibleNavEntries } from "@/config/siteNav";
 
 /** 导航项列表 (SideNav 桌面 + TopBar 移动抽屉共用) */
 export function NavItemList({ onNavigate }: { onNavigate?: () => void }) {
@@ -43,7 +21,7 @@ export function NavItemList({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <nav className="flex flex-col gap-1">
-      {NAV_ENTRIES.filter((e) => !e.adult || hasAdultAccess).map((entry) => {
+      {visibleNavEntries(hasAdultAccess).map((entry) => {
         const Icon = entry.icon;
         const isActive = pathname === entry.href;
         return (

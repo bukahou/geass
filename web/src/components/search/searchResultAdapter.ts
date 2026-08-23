@@ -58,7 +58,7 @@ function uraAnimeToBaseMedia(u: UraAnime): BaseMediaInfo {
     imageURL: buildCoverUrl(u.coverUrl, "ura_anime"),
     viewCount: u.viewCount || 0,
     favoriteCount: u.favoriteCount || 0,
-    badge: episodeBadge(u.episodes, undefined, "话"),
+    badge: multiEpisodeBadge(u.episodes ?? 0, "话"), // 里番几乎全单话, 仅多话才出角标
   };
 }
 
