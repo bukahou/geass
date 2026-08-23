@@ -31,6 +31,7 @@ import { HeroBanner } from "@/components/media/HeroBanner";
 const mediaTypeOptions: { key: MediaType; icon: typeof Film }[] = [
   { key: "anime", icon: Film },
   { key: "drama", icon: Tv },
+  { key: "movie", icon: Clapperboard },
   { key: "av", icon: Video },
   { key: "ura_anime", icon: PlayCircle },
   { key: "threed", icon: Box },

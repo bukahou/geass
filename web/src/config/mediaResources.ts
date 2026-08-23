@@ -41,6 +41,9 @@ const SORT_OPTIONS = [
   { key: "favorite", labelZh: "最多收藏", labelJa: "お気に入り" },
 ];
 
+/** 评分档: 仅全量有评分且 API 支持 rating 排序的资源 (anime / movie) 追加 */
+const RATING_SORT = { key: "rating", labelZh: "评分最高", labelJa: "高評価" };
+
 const banners = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, i) => `/banners/${prefix}-0${i + 1}.webp`);
 
@@ -81,7 +84,7 @@ const orDefined = (s: string | null | undefined) => (s ? s : undefined);
 const animeResource: MediaResourceConfig = {
   key: "anime", titleZh: "动漫", titleJa: "アニメ",
   minRole: 0, cardLayout: "poster", bannerImages: banners("anime", 5),
-  sortOptions: SORT_OPTIONS,
+  sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "year", labelZh: "年份", labelJa: "年", loadOptions: async () => (await queryAnimeUsedYears()) ?? [] },
   ],
@@ -252,12 +255,12 @@ const clipResource: MediaResourceConfig = {
 // ========== movie 电影 (公开; 元数据最完整的资源) ==========
 //
 // 与其他资源的两处差异:
-//   1. 排序多一档 rating (评分最高) —— 电影独有的排序语义
+//   1. 排序多一档 rating (评分最高) —— 与 anime 同为全量有评分的资源
 //   2. 四个筛选维度 (导演/主演/地区/年份), 端点各自独立故 fetchPage 内部裁决互斥优先级
 const movieResource: MediaResourceConfig = {
   key: "movie", titleZh: "电影", titleJa: "映画",
   minRole: 0, cardLayout: "poster", bannerImages: banners("movie", 5),
-  sortOptions: [...SORT_OPTIONS, { key: "rating", labelZh: "评分最高", labelJa: "高評価" }],
+  sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "director", labelZh: "导演", labelJa: "監督", loadOptions: getMovieUsedDirectors },
     { key: "actor", labelZh: "主演", labelJa: "出演", loadOptions: getMovieUsedActors },
