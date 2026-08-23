@@ -86,6 +86,19 @@ export interface MediaItemBase {
   runtime?: number; // 片长(分钟)
   director?: string; // 导演 (逗号分隔)
   country?: string; // 制片地区 (逗号分隔)
+
+  // av 补充 (2026-08-23 DB 扩列后; 其余资源留空即不渲染)
+  code?: string; // 番号 (标题下独立一行, 对齐 iOS AvDetailView)
+  titleEn?: string; // 英文标题
+  actors?: string; // 出演者 (逗号分隔; 与 subtitle 分离, 避免 ja locale 把出演者当标题显示)
+  label?: string; // レーベル (与 maker 是两个维度)
+  series?: string; // シリーズ
+  stillURLs?: string[]; // 剧照完整 URL (后端已拼接, 顺序 jp-1..N)
+  /**
+   * 封面形态: poster 竖版 (默认) / wide 横版 (av)。
+   * wide 时详情弹窗把封面当顶部 hero 铺满, 不再渲染左侧竖框 (横图塞竖框会压成细条)。
+   */
+  coverLayout?: "poster" | "wide";
 }
 
 // ========================================
@@ -195,7 +208,7 @@ export function avDetailToMediaItem(detail: AvDetail, tagNames?: string[]): Medi
     id: a.id,
     itemType: "av",
     title: a.title || a.code,
-    subtitle: a.actress,
+    // subtitle 留空: 此前放 actress, 但弹窗在 ja locale 把 subtitle 当主标题显示 → 出演者变标题
     imageURL: a.coverUrl,
     folderURL: "",
     totalEpisodes: 1,
@@ -205,27 +218,18 @@ export function avDetailToMediaItem(detail: AvDetail, tagNames?: string[]): Medi
     releaseDate: a.releaseDate ?? undefined,
     category: a.maker,
     tags: tagNames,
-  };
-}
-
-/**
- * 将 Av 转换为通用媒体格式
- */
-export function avToMediaItem(av: Av): MediaItemBase {
-  return {
-    id: av.id,
-    itemType: "av",
-    title: av.title || av.code,
-    subtitle: av.actress,
-    imageURL: av.coverUrl,
-    folderURL: av.mediaFolder,
-    mediaFormat: av.mediaFormat,
-    totalEpisodes: 1, // AV 默认1集
-    viewCount: av.viewCount,
-    favoriteCount: av.favoriteCount,
-    releaseDate: av.releaseDate,
-    category: av.maker,
-    tags: av.tags?.map((t) => t.nameCn),
+    // 富元数据
+    code: a.code,
+    titleEn: a.titleEn || undefined,
+    actors: a.actress || undefined,
+    label: a.label || undefined,
+    series: a.series || undefined,
+    director: a.director || undefined,
+    runtime: a.duration || undefined,
+    stillURLs: detail.stillUrls?.length ? detail.stillUrls : undefined,
+    // 封面是 DMM 封套横版 (800×538): 作为顶部 hero 展示
+    backdropURL: a.coverUrl,
+    coverLayout: "wide",
   };
 }
 

@@ -141,7 +141,8 @@ const dramaResource: MediaResourceConfig = {
 
 const avResource: MediaResourceConfig = {
   key: "av", titleZh: "AV", titleJa: "AV",
-  minRole: 2, cardLayout: "poster", bannerImages: banners("av", 5),
+  // 2026-08-23 起封面为 DMM 封套横版 800×538 (≈3:2), 用 wide 档零裁切
+  minRole: 2, cardLayout: "wide", bannerImages: banners("av", 5),
   sortOptions: SORT_OPTIONS,
   extraFilters: [
     { key: "actress", labelZh: "主演", labelJa: "出演", loadOptions: getAvActresses },
@@ -306,3 +307,23 @@ export const mediaResources = {
   clip: clipResource,
   movie: movieResource,
 } as const;
+
+/** 后端 mediaType 字符串 → 资源配置 key (ura_anime 命名差异在此吸收; album 不在本体系) */
+const RESOURCE_BY_MEDIA_TYPE: Partial<Record<MediaType, keyof typeof mediaResources>> = {
+  anime: "anime", drama: "drama", av: "av", ura_anime: "uraAnime",
+  threed: "threed", clip: "clip", movie: "movie",
+};
+
+export type CardLayout = MediaResourceConfig["cardLayout"] | "square";
+
+/**
+ * 按后端 mediaType 取卡片布局。
+ *
+ * 给收藏 / 历史 / 全局搜索这类「一个列表混多种资源」的页面用 —— 它们拿不到单一
+ * 资源配置, 此前一律写死 poster, av 封面改横版后在这些页面会被裁成竖条。
+ */
+export function cardLayoutForMediaType(mediaType: string): CardLayout {
+  if (mediaType === "album") return "square";
+  const key = RESOURCE_BY_MEDIA_TYPE[mediaType as MediaType];
+  return key ? mediaResources[key].cardLayout : "poster";
+}

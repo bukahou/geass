@@ -12,22 +12,38 @@ import "time"
 // 跟 anime/drama 的关键差异:
 //   - 业务唯一键 = code (UNIQUE 索引, 主要查询入口)
 //   - 单集型 (URL 用 BuildSingleEpisodeURL, 无 episode_num)
-//   - 独有字段: code / actress / maker / duration
-//   - 无 director / studio / season / country / rating 字段
-//   - 无子表
+//   - 独有字段: code / dmm_cid / actress / maker / label / series / duration / stills_count
+//   - 无 studio / season / country / rating 字段 (director 自 2026-08-23 起有)
+//   - 无子表 (剧照不建表: 只记 stills_count, 路径按约定推导)
 type AV struct {
 	ID int64 `gorm:"column:id;primaryKey"`
 
 	// 番号 (UNIQUE 业务唯一键, 如 "SSIS-936" / "FSDSS-001")。
 	Code string `gorm:"column:code"`
 
+	// DmmCID 是 DMM Content ID (如 "ebwh00052"), UNIQUE 外部稳定键。
+	// 仅作图片 URL 构造参数与入库去重辅助, 不出 proto 契约。
+	DmmCID string `gorm:"column:dmm_cid"`
+
 	Title string `gorm:"column:title"`
+
+	// TitleEN 是 r18.dev 的英文标题, 可空。
+	TitleEN string `gorm:"column:title_en"`
 
 	// Actress 多人出演时逗号分隔 (业务层不预先 split, 让前端处理或 LIKE 模糊查)。
 	Actress string `gorm:"column:actress"`
 
 	// Maker 是制造商 / メーカー (例: S1 / IDEA POCKET / FALENO)。
 	Maker string `gorm:"column:maker"`
+
+	// Label 是レーベル, 与 Maker 是两个维度 (1 maker 多 label), 可空。
+	Label string `gorm:"column:label"`
+
+	// Series 是シリーズ, 可空。
+	Series string `gorm:"column:series"`
+
+	// Director 是監督, 可空。
+	Director string `gorm:"column:director"`
 
 	ReleaseDate time.Time `gorm:"column:release_date"`
 
@@ -43,6 +59,10 @@ type AV struct {
 
 	// MediaFormat 取值: "hls" / "mp4" / "mkv". DB 默认 "hls"。
 	MediaFormat string `gorm:"column:media_format"`
+
+	// StillsCount 是剧照张数。剧照不建表, 路径按约定 <MediaFolder>stills/jp-{1..N}.jpg 推导,
+	// 这条约定只存在于转码脚本 (写) 与 service.stillURLs (读) 两处, 前端永远拿完整 URL。
+	StillsCount int32 `gorm:"column:stills_count"`
 
 	// 统计字段 (DB 是 bigint, 跟 drama 的 int 不同, 跟 anime 一致)。
 	ViewCount     int64 `gorm:"column:view_count"`

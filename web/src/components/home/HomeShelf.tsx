@@ -6,14 +6,14 @@
  */
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { MediaCard } from "@/components/ui";
+import { MediaCard, type CardLayout } from "@/components/ui";
 import type { BaseMediaInfo } from "@/types/media";
 
 interface HomeShelfProps {
   title: string;
   moreHref: string;
   moreLabel: string;
-  layout?: "poster" | "landscape" | "square";
+  layout?: CardLayout;
   items: BaseMediaInfo[];
   onItemClick: (item: BaseMediaInfo) => void;
 }
@@ -36,7 +36,7 @@ export function HomeShelf({ title, moreHref, moreLabel, layout = "poster", items
 
       <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-none">
         {items.map((item) => (
-          <div key={item.id} className={`shrink-0 ${layout === "landscape" ? "w-64" : "w-36 sm:w-40"}`}>
+          <div key={item.id} className={`shrink-0 ${layout === "landscape" || layout === "wide" ? "w-64" : "w-36 sm:w-40"}`}>
             <MediaCard item={item} layout={layout} onClick={() => onItemClick(item)} />
           </div>
         ))}

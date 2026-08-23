@@ -10,11 +10,13 @@
 import type { Av } from './av';
 
 /**
- * AV 详情 = 主体 + 单播放 url + tagIds (单视频, 无 episodes)
+ * AV 详情 = 主体 + 单播放 url + tagIds + 剧照 URL 列表 (单视频, 无 episodes)
  */
 export interface AvDetail {
   av: Av;
   /** 完整可播放 URL (后端已拼接) */
   url: string;
   tagIds: number[];
+  /** 剧照完整 URL (后端按张数拼好, 顺序 jp-1..N); 无剧照为 [] */
+  stillUrls: string[];
 }

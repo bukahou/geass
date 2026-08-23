@@ -23,6 +23,8 @@ import { LoadingSpinner } from "@/components/ui";
 import { getHistoryList, type History } from "@/api/history";
 import type { MediaType } from "@/api/favorites";
 import { buildCoverUrl } from "@/utils/media-url";
+import { cardLayoutForMediaType } from "@/config/mediaResources";
+import { cardAspectClass } from "@/components/ui";
 import { loadPlayableMedia } from "@/utils/playableMedia";
 import { usePlayerStore } from "@/store/playerStore";
 import { HeroBanner } from "@/components/media/HeroBanner";
@@ -454,7 +456,7 @@ export default function HistoryPage() {
                     >
                       {/* 封面 */}
                       <div
-                        className="relative aspect-[3/4] cursor-pointer"
+                        className={`relative ${cardAspectClass(cardLayoutForMediaType(history.mediaType))} cursor-pointer`}
                         onClick={() => handleContinuePlay(history)}
                       >
                         <Image

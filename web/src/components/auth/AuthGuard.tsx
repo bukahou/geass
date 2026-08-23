@@ -21,7 +21,7 @@ interface AuthGuardProps {
  * @example
  * // 隐藏私有导航 (未登录不显示)
  * <AuthGuard fallback="hide">
- *   <NavLink href="/video">视频</NavLink>
+ *   <NavLink href="/av">AV</NavLink>
  * </AuthGuard>
  *
  * @example

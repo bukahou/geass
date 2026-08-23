@@ -66,6 +66,10 @@ func toAvDTO(p *avv1.AV) api.Av {
 		FavoriteCount: ptr(p.FavoriteCount),
 		CreatedAt:     timePtr(p.CreatedAt),
 		UpdatedAt:     timePtr(p.UpdatedAt),
+		TitleEn:       ptr(p.TitleEn),
+		Label:         ptr(p.Label),
+		Series:        ptr(p.Series),
+		Director:      ptr(p.Director),
 	}
 }
 
@@ -79,16 +83,21 @@ func toAvDTOs(ps []*avv1.AV) []api.Av {
 
 func toAvDetailDTO(p *avv1.AVDetail) api.AvDetail {
 	if p == nil {
-		return api.AvDetail{TagIds: []int64{}}
+		return api.AvDetail{TagIds: []int64{}, StillUrls: []string{}}
 	}
 	tagIDs := p.TagIds
 	if tagIDs == nil {
 		tagIDs = []int64{}
 	}
+	stillURLs := p.StillUrls
+	if stillURLs == nil {
+		stillURLs = []string{}
+	}
 	return api.AvDetail{
-		Av:     toAvDTO(p.Av),
-		Url:    p.Url,
-		TagIds: tagIDs,
+		Av:        toAvDTO(p.Av),
+		Url:       p.Url,
+		TagIds:    tagIDs,
+		StillUrls: stillURLs,
 	}
 }
 

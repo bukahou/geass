@@ -93,6 +93,20 @@ func (b *URLBuilder) BuildSingleEpisodeURL(folder, format string) string {
 	return b.cdnBaseURL + f + "01.mp4"
 }
 
+// BuildFolderFileURL 拼接"资源文件夹下某个文件"的完整 URL (封面以外的附属资源, 如剧照)。
+//
+// 与 BuildCoverURL 的区别: cover 在 DB 里存的是完整相对路径 (含文件名);
+// 而附属资源 DB 只存文件夹 + 数量, 文件名由调用方按各资源自己的约定生成。
+//
+//	BuildFolderFileURL("/videos/video_hls/X/season01/", "stills/jp-3.jpg")
+//	→ <cdn>/videos/video_hls/X/season01/stills/jp-3.jpg
+func (b *URLBuilder) BuildFolderFileURL(folder, file string) string {
+	if folder == "" || file == "" {
+		return ""
+	}
+	return b.cdnBaseURL + normalizePath(folder) + strings.TrimLeft(file, "/")
+}
+
 // normalizePath 规范化路径: 确保以 "/" 开头 + 以 "/" 结尾, 便于拼接。
 //   "anime_hls/X"   → "/anime_hls/X/"
 //   "/anime_hls/X/" → "/anime_hls/X/"

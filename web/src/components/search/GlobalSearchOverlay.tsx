@@ -173,6 +173,7 @@ export function GlobalSearchOverlay() {
                       <MediaCard
                         key={`${section.type}-${item.id}`}
                         item={item}
+                        layout={mediaResources[section.type].cardLayout}
                         onClick={() => handleCardClick(section.type, item.id)}
                       />
                     ))}

@@ -26,11 +26,16 @@ func avToProto(a *AV) *avv1.AV {
 		ReleaseDate:   timestampOrNil(a.ReleaseDate),
 		Duration:      a.Duration,
 		CoverUrl:      a.CoverURL,
-		// mediaFolder / mediaFormat 故意不传 (proto reserved 9, 10)。
+		// mediaFolder / mediaFormat 故意不传 (proto reserved 9, 10);
+		// dmmCID / stillsCount 同理是内部细节, 不出契约。
 		ViewCount:     a.ViewCount,
 		FavoriteCount: a.FavoriteCount,
 		CreatedAt:     timestampOrNil(a.CreatedAt),
 		UpdatedAt:     timestampOrNil(a.UpdatedAt),
+		TitleEn:       a.TitleEN,
+		Label:         a.Label,
+		Series:        a.Series,
+		Director:      a.Director,
 	}
 }
 
@@ -47,9 +52,10 @@ func avDetailToProto(d *AVDetail) *avv1.AVDetail {
 		return nil
 	}
 	return &avv1.AVDetail{
-		Av:     avToProto(d.AV),
-		Url:    d.URL,
-		TagIds: d.TagIDs,
+		Av:        avToProto(d.AV),
+		Url:       d.URL,
+		TagIds:    d.TagIDs,
+		StillUrls: d.StillURLs,
 	}
 }
 

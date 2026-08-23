@@ -561,26 +561,41 @@ type Av struct {
 	// Code 番号
 	Code string `json:"code"`
 
-	// CoverUrl 完整 CDN URL
+	// CoverUrl 完整 CDN URL (2026-08-23 起为 DMM 封套横版 800×538)
 	CoverUrl  string     `json:"coverUrl"`
 	CreatedAt *time.Time `json:"createdAt,omitempty"`
 
+	// Director 監督
+	Director *string `json:"director,omitempty"`
+
 	// Duration 分钟
-	Duration      *int32     `json:"duration,omitempty"`
-	FavoriteCount *int64     `json:"favoriteCount,omitempty"`
-	Id            int64      `json:"id"`
-	Maker         *string    `json:"maker,omitempty"`
-	ReleaseDate   *time.Time `json:"releaseDate,omitempty"`
-	Title         string     `json:"title"`
-	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
-	ViewCount     *int64     `json:"viewCount,omitempty"`
+	Duration      *int32 `json:"duration,omitempty"`
+	FavoriteCount *int64 `json:"favoriteCount,omitempty"`
+	Id            int64  `json:"id"`
+
+	// Label レーベル (与 maker 是两个维度)
+	Label       *string    `json:"label,omitempty"`
+	Maker       *string    `json:"maker,omitempty"`
+	ReleaseDate *time.Time `json:"releaseDate,omitempty"`
+
+	// Series シリーズ
+	Series *string `json:"series,omitempty"`
+	Title  string  `json:"title"`
+
+	// TitleEn 英文标题 (r18.dev)
+	TitleEn   *string    `json:"titleEn,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	ViewCount *int64     `json:"viewCount,omitempty"`
 }
 
-// AvDetail AV 详情 = 主体 + 单播放 url + tagIds (单视频, 无 episodes)
+// AvDetail AV 详情 = 主体 + 单播放 url + tagIds + 剧照 URL 列表 (单视频, 无 episodes)
 type AvDetail struct {
 	// Av AV 元数据 (番号 code 唯一)
-	Av     Av      `json:"av"`
-	TagIds []int64 `json:"tagIds"`
+	Av Av `json:"av"`
+
+	// StillUrls 剧照完整 URL (后端按张数拼好, 顺序 jp-1..N); 无剧照为 []
+	StillUrls []string `json:"stillUrls"`
+	TagIds    []int64  `json:"tagIds"`
 
 	// Url 完整可播放 URL (后端已拼接)
 	Url string `json:"url"`
