@@ -85,7 +85,7 @@ schema.sql    ← DDL 参考
 | `mapper.go` + `av.proto` | `AV` + title_en/label/series/director (15-18); `AVDetail` + `still_urls` (4) |
 | `api/openapi/gateway.yaml` | `Av` + 4 字段; `AvDetail` + `stillUrls` (required, 无剧照为 `[]`) |
 | 前端 | av 卡片切 `wide` 3:2; 详情弹窗封面作顶部 hero + 番号行 + 厂牌/系列/导演/出演 + 剧照画廊 |
-| `process-video.sh` | 读 5 个扩展字段 + cp `stills/` + INSERT 加 6 列 (用户侧脚本) |
+| ~~`process-video.sh`~~ | ✅ 2026-08-23 已改 (用户侧脚本): 读 5 个扩展字段 (空→NULL) + cp `stills/` + `stills_count` + INSERT 15 列 + ffprobe 实测 duration |
 
 剧照路径约定只存在于 **脚本 (写) 与 service.stillURLs (读)** 两处, 前端永远拿完整 URL。
 

@@ -26,6 +26,7 @@ import type { MediaType } from "@/api/favorites";
 import { LoginModal, RegisterModal } from "@/components/auth";
 import type { MediaItemBase } from "@/utils/mediaAdapter";
 import { buildImageUrl, buildEpisodeUrl } from "@/utils/mediaUrlBuilder";
+import { formatReleaseDate } from "@/utils/dateFormat";
 
 interface MediaDetailModalProps {
   item: MediaItemBase | null;
@@ -258,7 +259,7 @@ export function MediaDetailModal({
               {item.releaseDate && (
                 <span className="flex items-center gap-1">
                   <Calendar className="w-4 h-4" />
-                  {item.releaseDate}
+                  {formatReleaseDate(item.releaseDate)}
                 </span>
               )}
               {item.category && (
