@@ -2,9 +2,10 @@
  * 展示用日期格式化。
  *
  * 后端 DB 里的 release_date 是 DATE (无时区, 语义为 JST 日期), 经 Go 的
- * time.Time (loc=Asia/Tokyo) 序列化后变成 "2026-04-11T15:00:00Z" —— 即 JST 4/11 00:00。
- * 若直接 new Date(iso).toLocaleDateString() 在非 JST 浏览器会漂移一天 (UTC 下显示 4/11 15:00 没问题,
- * 但 JST 浏览器会显示 4/12)。因此必须显式按 Asia/Tokyo 取日期部分, 还原 DB 原值。
+ * time.Time (loc=Asia/Tokyo) 序列化后变成 UTC 表示: DB "2026-04-12" → "2026-04-11T15:00:00Z"。
+ * 直接 new Date(iso).toLocaleDateString() 会按浏览器时区取日期: JST 浏览器得 04-12 (对),
+ * 但 UTC / 美洲浏览器得 04-11 (错一天)。因此显式按 Asia/Tokyo 取日期部分, 任何时区都还原 DB 原值。
+ * (实测: DB 2026-04-12 / API 2026-04-11T15:00:00Z / 本函数 → 2026-04-12)
  */
 const JST_DATE = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Tokyo",
