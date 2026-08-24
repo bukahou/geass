@@ -29,7 +29,7 @@ export {
   incrementMovieView,
 } from "@/api/generated/movie/movie";
 
-export type { Movie, MovieDetail, MovieEpisode, MoviePage } from "@/api/generated/model";
+export type {Movie, MovieDetail, MovieEpisode, MoviePage} from "@/api/generated/model";
 
 import {
   listMovieUsedDirectors,

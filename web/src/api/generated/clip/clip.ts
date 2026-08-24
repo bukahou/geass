@@ -12,7 +12,6 @@ import type {
   ClipByTagsInput,
   ClipDetail,
   ClipDetailInput,
-  ClipListInput,
   ClipPage,
   ClipRankingInput,
   ClipSearchInput,
@@ -24,19 +23,6 @@ import { orvalMutator } from '../../core/request';
 
 
 
-  /**
- * @summary clip 列表 (分页浏览)
- */
-export const listClip = (
-    clipListInput: ClipListInput,
- ) => {
-      return orvalMutator<ClipPage>(
-      {url: `/api-old/clip/list`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: clipListInput
-    },
-      );
-    }
   /**
  * @summary clip 排序列表 (view/favorite/release)
  */
@@ -137,8 +123,7 @@ export const incrementClipView = (
     },
       );
     }
-  export type ListClipResult = NonNullable<Awaited<ReturnType<typeof listClip>>>
-export type RankClipResult = NonNullable<Awaited<ReturnType<typeof rankClip>>>
+  export type RankClipResult = NonNullable<Awaited<ReturnType<typeof rankClip>>>
 export type ListClipByTagsResult = NonNullable<Awaited<ReturnType<typeof listClipByTags>>>
 export type ListClipByActorResult = NonNullable<Awaited<ReturnType<typeof listClipByActor>>>
 export type SearchClipResult = NonNullable<Awaited<ReturnType<typeof searchClip>>>

@@ -20,19 +20,6 @@ func NewHandler(fav favoritev1connect.FavoriteServiceClient) *Handler {
 	return &Handler{svc: NewService(fav)}
 }
 
-func (h *Handler) ListFavorites(ctx context.Context, request api.ListFavoritesRequestObject) (api.ListFavoritesResponseObject, error) {
-	mediaType := ""
-	if request.Params.MediaType != nil {
-		mediaType = *request.Params.MediaType
-	}
-	p, ps := shared.ResolvePage(request.Params.Page, request.Params.PageSize)
-	page, err := h.svc.List(ctx, mediaType, p, ps)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListFavorites200JSONResponse(toPageDTO(page)), nil
-}
-
 func (h *Handler) ToggleFavorite(ctx context.Context, request api.ToggleFavoriteRequestObject) (api.ToggleFavoriteResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))

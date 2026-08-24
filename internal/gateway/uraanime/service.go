@@ -41,43 +41,6 @@ func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
 	return tagsResp.Msg.Items, nil
 }
 
-func (s *Service) List(ctx context.Context, params api.ListUraAnimeParams) (*uraanimev1.Page, error) {
-	p, ps := shared.ResolvePage(params.Page, params.PageSize)
-	switch {
-	case nonEmpty(params.Tag):
-		tagIDs, err := parseTagIDs(*params.Tag)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := s.media.UraAnime.ListByTags(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByTagsRequest{TagIds: tagIDs, Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	case nonEmpty(params.Year):
-		resp, err := s.media.UraAnime.ListByYear(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByYearRequest{Year: *params.Year, Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	default:
-		resp, err := s.media.UraAnime.ListByOrder(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByOrderRequest{OrderBy: orderFieldOf(params.Order), Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	}
-}
-
-func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*uraanimev1.Page, error) {
-	p, ps := shared.ResolvePage(page, pageSize)
-	resp, err := s.media.UraAnime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &uraanimev1.SearchByKeywordRequest{Keyword: keyword, Page: p, PageSize: ps}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Page, nil
-}
-
 func (s *Service) GetDetail(ctx context.Context, id int64) (*uraanimev1.UraAnimeDetail, error) {
 	resp, err := s.media.UraAnime.GetByID(ctx, client.NewMediaRequest(ctx, &uraanimev1.GetByIDRequest{Id: id}))
 	if err != nil {
@@ -123,22 +86,6 @@ func (s *Service) Query(ctx context.Context, in *api.UraAnimeQueryInput) (*uraan
 	return resp.Msg.Page, nil
 }
 
-func (s *Service) ListUsedSeries(ctx context.Context) ([]string, error) {
-	resp, err := s.media.UraAnime.ListUsedSeries(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListUsedSeriesRequest{}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Series, nil
-}
-
-func (s *Service) ListUsedStudios(ctx context.Context) ([]string, error) {
-	resp, err := s.media.UraAnime.ListUsedStudios(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListUsedStudiosRequest{}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Studios, nil
-}
-
 func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
 	resp, err := s.media.UraAnime.ListUsedYears(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListUsedYearsRequest{}))
 	if err != nil {
@@ -160,7 +107,7 @@ func uraOrderFromStr(s string) uraanimev1.OrderField {
 }
 
 // orderFieldOf 比较 enum 字符串值, 默认 release。
-func orderFieldOf(order *api.ListUraAnimeParamsOrder) uraanimev1.OrderField {
+func orderFieldOf(order *string) uraanimev1.OrderField {
 	o := "release"
 	if order != nil && *order != "" {
 		o = string(*order)

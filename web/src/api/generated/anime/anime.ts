@@ -13,10 +13,6 @@ import type {
   AnimePage,
   AnimeQueryInput,
   AnimeViewInput,
-  EpisodeView,
-  ListAnimeParams,
-  RankAnimeParams,
-  SearchAnimeParams,
   Tag
 } from '../model';
 
@@ -25,101 +21,6 @@ import { orvalMutator } from '../../core/request';
 
 
   /**
- * 按 ID 返回完整详情。一次拿全, 前端不需再发第二个请求。
- * @summary 取动漫详情 (含 episodes + tagIds)
- */
-export const getAnimeById = (
-    id: number,
- ) => {
-      return orvalMutator<AnimeDetail>(
-      {url: `/api-old/anime/${id}`, method: 'GET'
-    },
-      );
-    }
-  /**
- * 统一列表端点, 按 query 参数分发到不同下游 RPC:
- *   - 无过滤        → ListAll
- *   - type          → ListByType
- *   - studio        → ListByStudio
- *   - season        → ListBySeason
- *   - year          → ListByYear
- *   - tag           → ListByTags (多个 tag 为 AND)
- *   - tag + season  → ListByFilter
- * 过滤参数互斥优先级 (高→低): tag(+season) > season > type > studio > year > 全部。
- *
- * @summary 动漫列表 (按 query 过滤)
- */
-export const listAnime = (
-    params?: ListAnimeParams,
- ) => {
-      return orvalMutator<AnimePage>(
-      {url: `/api-old/anime`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * 跨 title_cn/title_jp/title_en/description 多字段模糊匹配。
- * @summary 关键词搜索动漫
- */
-export const searchAnime = (
-    params: SearchAnimeParams,
- ) => {
-      return orvalMutator<AnimePage>(
-      {url: `/api-old/anime/search`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * 按统计字段排序。
- * @summary 动漫排行榜
- */
-export const rankAnime = (
-    params: RankAnimeParams,
- ) => {
-      return orvalMutator<AnimePage>(
-      {url: `/api-old/anime/ranking`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 取动漫所有集 (含可播放 URL)
- */
-export const listAnimeEpisodes = (
-    id: number,
- ) => {
-      return orvalMutator<EpisodeView[]>(
-      {url: `/api-old/anime/${id}/episodes`, method: 'GET'
-    },
-      );
-    }
-  /**
- * @summary 取动漫指定集 (含可播放 URL)
- */
-export const getAnimeEpisode = (
-    id: number,
-    num: number,
- ) => {
-      return orvalMutator<EpisodeView>(
-      {url: `/api-old/anime/${id}/episodes/${num}`, method: 'GET'
-    },
-      );
-    }
-  /**
- * 用户点开播放时调用 (有副作用, 用 POST)。
- * @summary 观看数 +1
- */
-export const incrementAnimeView = (
-    id: number,
- ) => {
-      return orvalMutator<void>(
-      {url: `/api-old/anime/${id}/view`, method: 'POST'
-    },
-      );
-    }
-  /**
  * @summary anime 在用标签 (去重, POST 版, 重构后 web 用这个)
  */
 export const queryAnimeUsedTags = (
@@ -127,22 +28,6 @@ export const queryAnimeUsedTags = (
  ) => {
       return orvalMutator<Tag[]>(
       {url: `/api/anime/used-tags`, method: 'POST'
-    },
-      );
-    }
-  /**
- * 仅返回【被至少一部 anime 关联过】的标签, 区别于 /api/tags?type=anime
- * (全量字典, 含未被任何 anime 使用的预留标签)。
- * 网关编排: anime.ListUsedTagIDs 取在用 tag_id → tag.ListByIDs 换名字。
- * 响应结构同 /api/tags (Tag 数组), 前端切换数据源即可 (渲染零改)。
- *
- * @summary anime 在用标签 (去重)
- */
-export const listAnimeUsedTags = (
-
- ) => {
-      return orvalMutator<Tag[]>(
-      {url: `/api-old/anime/used-tags`, method: 'GET'
     },
       );
     }
@@ -156,39 +41,6 @@ export const queryAnime = (
       {url: `/api/anime/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: animeQueryInput
-    },
-      );
-    }
-  /**
- * @summary anime 在用类型 (去重)
- */
-export const queryAnimeUsedTypes = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/anime/used-types`, method: 'POST'
-    },
-      );
-    }
-  /**
- * @summary anime 在用制作公司 (去重)
- */
-export const queryAnimeUsedStudios = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/anime/used-studios`, method: 'POST'
-    },
-      );
-    }
-  /**
- * @summary anime 在用季度 (去重)
- */
-export const queryAnimeUsedSeasons = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/anime/used-seasons`, method: 'POST'
     },
       );
     }
@@ -229,19 +81,8 @@ export const viewAnimePost = (
     },
       );
     }
-  export type GetAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getAnimeById>>>
-export type ListAnimeResult = NonNullable<Awaited<ReturnType<typeof listAnime>>>
-export type SearchAnimeResult = NonNullable<Awaited<ReturnType<typeof searchAnime>>>
-export type RankAnimeResult = NonNullable<Awaited<ReturnType<typeof rankAnime>>>
-export type ListAnimeEpisodesResult = NonNullable<Awaited<ReturnType<typeof listAnimeEpisodes>>>
-export type GetAnimeEpisodeResult = NonNullable<Awaited<ReturnType<typeof getAnimeEpisode>>>
-export type IncrementAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementAnimeView>>>
-export type QueryAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTags>>>
-export type ListAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listAnimeUsedTags>>>
+  export type QueryAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTags>>>
 export type QueryAnimeResult = NonNullable<Awaited<ReturnType<typeof queryAnime>>>
-export type QueryAnimeUsedTypesResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedTypes>>>
-export type QueryAnimeUsedStudiosResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedStudios>>>
-export type QueryAnimeUsedSeasonsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedSeasons>>>
 export type QueryAnimeUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryAnimeUsedYears>>>
 export type GetAnimeDetailPostResult = NonNullable<Awaited<ReturnType<typeof getAnimeDetailPost>>>
 export type ViewAnimePostResult = NonNullable<Awaited<ReturnType<typeof viewAnimePost>>>

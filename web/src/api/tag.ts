@@ -19,7 +19,7 @@ import { queryUraAnimeUsedTags } from "@/api/generated/uraanime/uraanime";
 import { listThreedUsedTags } from "@/api/generated/threed/threed";
 import { listMovieUsedTags } from "@/api/generated/movie/movie";
 import { listClipUsedTags } from "@/api/generated/clip/clip";
-import type { Tag as BffTag } from "@/api/generated/model";
+import type {Tag as BffTag} from "@/api/generated/model";
 import type { Tag, TagListResponse } from "@/types/media";
 
 // 新 BFF Tag → 旧 Tag 形状 (兼容现有页面/组件)

@@ -66,11 +66,11 @@ func TestRESTAuth_RolePrefixes_AdultGate(t *testing.T) {
 		path, token string
 		want        int
 	}{
-		{"/api/av/query", "", http.StatusUnauthorized},        // 未登录
-		{"/api/av/query", "bad", http.StatusUnauthorized},     // 验签失败
-		{"/api/av/query", "role1", http.StatusForbidden},      // 普通用户
-		{"/api/av/query", "role2", http.StatusOK},             // VIP
-		{"/api/av/query", "role3", http.StatusOK},             // admin 更高
+		{"/api/av/query", "", http.StatusUnauthorized},    // 未登录
+		{"/api/av/query", "bad", http.StatusUnauthorized}, // 验签失败
+		{"/api/av/query", "role1", http.StatusForbidden},  // 普通用户
+		{"/api/av/query", "role2", http.StatusOK},         // VIP
+		{"/api/av/query", "role3", http.StatusOK},         // admin 更高
 		{"/api/uraanime/query", "role1", http.StatusForbidden},
 		{"/api/threed/rank", "role1", http.StatusForbidden},
 		{"/api/clip/rank", "role1", http.StatusForbidden},
@@ -109,24 +109,6 @@ func TestRESTAuth_UnclassifiedDefaultsToDeny(t *testing.T) {
 		if got := serve(t, p, "role1"); got != http.StatusOK {
 			t.Errorf("%s 未分类路径登录后应放行, got %d", p, got)
 		}
-	}
-}
-
-// /api-old/* 是废弃端点的观察期路径, 前缀匹配前要归一化回 /api/。
-// 少了这一步, /api-old/av 不命中 role 前缀 = 成人门禁被整体绕过。
-// 这条锁住的是 rest_auth.go 里那段归一化, 删 /api-old 时才可以一并删。
-func TestRESTAuth_ApiOldNormalization(t *testing.T) {
-	if got := serve(t, "/api-old/av/list", "role1"); got != http.StatusForbidden {
-		t.Fatalf("/api-old/av 普通用户应 403 (门禁不可绕过), got %d", got)
-	}
-	if got := serve(t, "/api-old/av/list", "role2"); got != http.StatusOK {
-		t.Errorf("/api-old/av VIP 应放行, got %d", got)
-	}
-	if got := serve(t, "/api-old/anime", ""); got != http.StatusOK {
-		t.Errorf("/api-old/anime 公开前缀应放行, got %d", got)
-	}
-	if got := serve(t, "/api-old/admin/users", "role2"); got != http.StatusForbidden {
-		t.Errorf("/api-old/admin VIP 应 403, got %d", got)
 	}
 }
 

@@ -20,20 +20,6 @@ func NewHandler(user *client.UserClients) *Handler {
 	return &Handler{svc: NewService(user)}
 }
 
-func (h *Handler) ListUsers(ctx context.Context, request api.ListUsersRequestObject) (api.ListUsersResponseObject, error) {
-	statusFilter := ""
-	if request.Params.Status != nil {
-		statusFilter = *request.Params.Status
-	}
-	page, pageSize := shared.ResolvePage(request.Params.Page, request.Params.PageSize)
-
-	pageData, err := h.svc.ListUsers(ctx, page, pageSize, statusFilter)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListUsers200JSONResponse(toAdminUserPageDTO(pageData)), nil
-}
-
 // QueryUsers POST /api/admin/users — 用户列表 (POST body 版)。
 func (h *Handler) QueryUsers(ctx context.Context, request api.QueryUsersRequestObject) (api.QueryUsersResponseObject, error) {
 	statusFilter := ""

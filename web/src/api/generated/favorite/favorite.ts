@@ -14,26 +14,13 @@ import type {
   FavoriteListInput,
   FavoritePage,
   FavoriteStatus,
-  FavoriteTarget,
-  ListFavoritesParams
+  FavoriteTarget
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
 
 
 
-  /**
- * @summary 当前用户的收藏列表 (含 media 详情)
- */
-export const listFavorites = (
-    params?: ListFavoritesParams,
- ) => {
-      return orvalMutator<FavoritePage>(
-      {url: `/api-old/favorite`, method: 'GET',
-        params
-    },
-      );
-    }
   /**
  * @summary 当前用户收藏列表 (POST 版, body 传 mediaType/分页)
  */
@@ -124,8 +111,7 @@ export const batchCheckFavorites = (
     },
       );
     }
-  export type ListFavoritesResult = NonNullable<Awaited<ReturnType<typeof listFavorites>>>
-export type QueryFavoritesResult = NonNullable<Awaited<ReturnType<typeof queryFavorites>>>
+  export type QueryFavoritesResult = NonNullable<Awaited<ReturnType<typeof queryFavorites>>>
 export type ToggleFavoriteResult = NonNullable<Awaited<ReturnType<typeof toggleFavorite>>>
 export type AddFavoriteResult = NonNullable<Awaited<ReturnType<typeof addFavorite>>>
 export type RemoveFavoriteResult = NonNullable<Awaited<ReturnType<typeof removeFavorite>>>

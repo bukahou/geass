@@ -37,84 +37,6 @@ func NewHandler(media *client.MediaClients) *Handler {
 	}
 }
 
-// GetAnimeById GET /api/anime/{id} — 详情 (含 episodes + tagIds)。
-func (h *Handler) GetAnimeById(ctx context.Context, request api.GetAnimeByIdRequestObject) (api.GetAnimeByIdResponseObject, error) {
-	detail, err := h.svc.GetDetail(ctx, request.Id)
-	if err != nil {
-		if connect.CodeOf(err) == connect.CodeNotFound {
-			return api.GetAnimeById404JSONResponse{NotFoundJSONResponse: notFound("anime 未找到")}, nil
-		}
-		return nil, err
-	}
-	return api.GetAnimeById200JSONResponse(toAnimeDetailDTO(detail)), nil
-}
-
-// ListAnime GET /api/anime — 按 query 分发的统一列表。
-func (h *Handler) ListAnime(ctx context.Context, request api.ListAnimeRequestObject) (api.ListAnimeResponseObject, error) {
-	page, err := h.svc.List(ctx, request.Params)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListAnime200JSONResponse(toAnimePageDTO(page)), nil
-}
-
-// SearchAnime GET /api/anime/search — 关键词搜索。
-func (h *Handler) SearchAnime(ctx context.Context, request api.SearchAnimeRequestObject) (api.SearchAnimeResponseObject, error) {
-	page, err := h.svc.Search(ctx, request.Params.Keyword, request.Params.Page, request.Params.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	return api.SearchAnime200JSONResponse(toAnimePageDTO(page)), nil
-}
-
-// RankAnime GET /api/anime/ranking — 排行榜。
-func (h *Handler) RankAnime(ctx context.Context, request api.RankAnimeRequestObject) (api.RankAnimeResponseObject, error) {
-	page, err := h.svc.Rank(ctx, request.Params.By, request.Params.Page, request.Params.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	return api.RankAnime200JSONResponse(toAnimePageDTO(page)), nil
-}
-
-// ListAnimeEpisodes GET /api/anime/{id}/episodes — 所有集。
-func (h *Handler) ListAnimeEpisodes(ctx context.Context, request api.ListAnimeEpisodesRequestObject) (api.ListAnimeEpisodesResponseObject, error) {
-	episodes, err := h.svc.ListEpisodes(ctx, request.Id)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListAnimeEpisodes200JSONResponse(toEpisodeDTOs(episodes)), nil
-}
-
-// GetAnimeEpisode GET /api/anime/{id}/episodes/{num} — 指定集。
-func (h *Handler) GetAnimeEpisode(ctx context.Context, request api.GetAnimeEpisodeRequestObject) (api.GetAnimeEpisodeResponseObject, error) {
-	episode, err := h.svc.GetEpisode(ctx, request.Id, request.Num)
-	if err != nil {
-		if connect.CodeOf(err) == connect.CodeNotFound {
-			return api.GetAnimeEpisode404JSONResponse{NotFoundJSONResponse: notFound("anime 集未找到")}, nil
-		}
-		return nil, err
-	}
-	return api.GetAnimeEpisode200JSONResponse(toEpisodeDTO(episode)), nil
-}
-
-// IncrementAnimeView POST /api/anime/{id}/view — 观看数 +1。
-func (h *Handler) IncrementAnimeView(ctx context.Context, request api.IncrementAnimeViewRequestObject) (api.IncrementAnimeViewResponseObject, error) {
-	if err := h.svc.IncrementView(ctx, request.Id); err != nil {
-		return nil, err
-	}
-	return api.IncrementAnimeView204Response{}, nil
-}
-
-// ListAnimeUsedTags GET /api/anime/used-tags — anime 在用标签 (去重)。
-// 网关编排: service 调 anime.ListUsedTagIDs 取在用 id → tag.ListByIDs 换名字。
-func (h *Handler) ListAnimeUsedTags(ctx context.Context, request api.ListAnimeUsedTagsRequestObject) (api.ListAnimeUsedTagsResponseObject, error) {
-	tags, err := h.svc.ListUsedTags(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
-}
-
 // ===== 重构端点 (全 POST + body, 单一职责) =====
 
 // QueryAnime POST /api/anime/query — 可组合筛选统一入口。
@@ -133,31 +55,6 @@ func (h *Handler) QueryAnimeUsedTags(ctx context.Context, request api.QueryAnime
 		return nil, err
 	}
 	return api.QueryAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
-}
-
-// QueryAnimeUsedTypes / Studios / Seasons / Years POST /api/anime/used-X — 筛选下拉源。
-func (h *Handler) QueryAnimeUsedTypes(ctx context.Context, request api.QueryAnimeUsedTypesRequestObject) (api.QueryAnimeUsedTypesResponseObject, error) {
-	out, err := h.svc.ListUsedTypes(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.QueryAnimeUsedTypes200JSONResponse(nonNilStrs(out)), nil
-}
-
-func (h *Handler) QueryAnimeUsedStudios(ctx context.Context, request api.QueryAnimeUsedStudiosRequestObject) (api.QueryAnimeUsedStudiosResponseObject, error) {
-	out, err := h.svc.ListUsedStudios(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.QueryAnimeUsedStudios200JSONResponse(nonNilStrs(out)), nil
-}
-
-func (h *Handler) QueryAnimeUsedSeasons(ctx context.Context, request api.QueryAnimeUsedSeasonsRequestObject) (api.QueryAnimeUsedSeasonsResponseObject, error) {
-	out, err := h.svc.ListUsedSeasons(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.QueryAnimeUsedSeasons200JSONResponse(nonNilStrs(out)), nil
 }
 
 func (h *Handler) QueryAnimeUsedYears(ctx context.Context, request api.QueryAnimeUsedYearsRequestObject) (api.QueryAnimeUsedYearsResponseObject, error) {

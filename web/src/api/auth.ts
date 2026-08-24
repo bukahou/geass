@@ -23,7 +23,7 @@ import {
   updateCurrentUser as updateCurrentUserApi,
   updatePassword as updatePasswordApi,
 } from "@/api/generated/user/user";
-import type { AuthUser } from "@/api/generated/model";
+import type {AuthUser} from "@/api/generated/model";
 import type { User } from "@/types/auth";
 import { apiConfig } from "@/api/core/config";
 

@@ -12,7 +12,7 @@ import {
   updateUserRole as genUpdateUserRole,
   updateUserStatus as genUpdateUserStatus,
 } from "@/api/generated/admin/admin";
-import type { AdminUser, AdminUserPage, ListUsersParams } from "@/api/generated/model";
+import type {AdminUser, AdminUserPage} from "@/api/generated/model";
 
 export type { AdminUser, AdminUserPage };
 
@@ -32,8 +32,14 @@ export const UserStatus = {
 export type UserStatusValue = (typeof UserStatus)[keyof typeof UserStatus];
 
 /** 分页列出所有用户 (无密码)。statusFilter 留空=全部。 */
-export async function getAdminUsers(params?: ListUsersParams): Promise<AdminUserPage> {
-  // GET→POST: 旧 ListUsersParams {status?,page?,pageSize?} 跟新 body 同形, 直接透传。
+/** 旧 ListUsersParams 随 /api-old 删除而消失, 形状与新 body 相同 */
+export interface AdminUsersQuery {
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export async function getAdminUsers(params?: AdminUsersQuery): Promise<AdminUserPage> {
   return queryUsers(params);
 }
 
