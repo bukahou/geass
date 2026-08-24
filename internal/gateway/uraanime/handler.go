@@ -21,49 +21,6 @@ func NewHandler(media *client.MediaClients) *Handler {
 	return &Handler{svc: NewService(media)}
 }
 
-func (h *Handler) ListUraAnime(ctx context.Context, request api.ListUraAnimeRequestObject) (api.ListUraAnimeResponseObject, error) {
-	page, err := h.svc.List(ctx, request.Params)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListUraAnime200JSONResponse(toUraAnimePageDTO(page)), nil
-}
-
-func (h *Handler) SearchUraAnime(ctx context.Context, request api.SearchUraAnimeRequestObject) (api.SearchUraAnimeResponseObject, error) {
-	page, err := h.svc.Search(ctx, request.Params.Keyword, request.Params.Page, request.Params.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	return api.SearchUraAnime200JSONResponse(toUraAnimePageDTO(page)), nil
-}
-
-func (h *Handler) GetUraAnimeById(ctx context.Context, request api.GetUraAnimeByIdRequestObject) (api.GetUraAnimeByIdResponseObject, error) {
-	detail, err := h.svc.GetDetail(ctx, request.Id)
-	if err != nil {
-		if connect.CodeOf(err) == connect.CodeNotFound {
-			return api.GetUraAnimeById404JSONResponse{NotFoundJSONResponse: notFound("里番未找到")}, nil
-		}
-		return nil, err
-	}
-	return api.GetUraAnimeById200JSONResponse(toUraAnimeDetailDTO(detail)), nil
-}
-
-func (h *Handler) IncrementUraAnimeView(ctx context.Context, request api.IncrementUraAnimeViewRequestObject) (api.IncrementUraAnimeViewResponseObject, error) {
-	if err := h.svc.IncrementView(ctx, request.Id); err != nil {
-		return nil, err
-	}
-	return api.IncrementUraAnimeView204Response{}, nil
-}
-
-// ListUraAnimeUsedTags GET /api/uraanime/used-tags — lifan 在用题材标签 (编排 uraanime+tag)。
-func (h *Handler) ListUraAnimeUsedTags(ctx context.Context, request api.ListUraAnimeUsedTagsRequestObject) (api.ListUraAnimeUsedTagsResponseObject, error) {
-	tags, err := h.svc.ListUsedTags(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListUraAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
-}
-
 // ===== 重构端点 (全 POST + body) =====
 
 func (h *Handler) QueryUraAnime(ctx context.Context, request api.QueryUraAnimeRequestObject) (api.QueryUraAnimeResponseObject, error) {
@@ -80,22 +37,6 @@ func (h *Handler) QueryUraAnimeUsedTags(ctx context.Context, request api.QueryUr
 		return nil, err
 	}
 	return api.QueryUraAnimeUsedTags200JSONResponse(toTagDTOs(tags)), nil
-}
-
-func (h *Handler) QueryUraAnimeUsedSeries(ctx context.Context, request api.QueryUraAnimeUsedSeriesRequestObject) (api.QueryUraAnimeUsedSeriesResponseObject, error) {
-	out, err := h.svc.ListUsedSeries(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.QueryUraAnimeUsedSeries200JSONResponse(nonNilStrs(out)), nil
-}
-
-func (h *Handler) QueryUraAnimeUsedStudios(ctx context.Context, request api.QueryUraAnimeUsedStudiosRequestObject) (api.QueryUraAnimeUsedStudiosResponseObject, error) {
-	out, err := h.svc.ListUsedStudios(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.QueryUraAnimeUsedStudios200JSONResponse(nonNilStrs(out)), nil
 }
 
 func (h *Handler) QueryUraAnimeUsedYears(ctx context.Context, request api.QueryUraAnimeUsedYearsRequestObject) (api.QueryUraAnimeUsedYearsResponseObject, error) {

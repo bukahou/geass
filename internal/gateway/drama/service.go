@@ -16,6 +16,7 @@ import (
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 // Service 编排 drama BFF 对下游 media 的调用。
@@ -69,7 +70,7 @@ func (s *Service) Query(ctx context.Context, in *api.DramaQueryInput) (*dramav1.
 	if in == nil {
 		in = &api.DramaQueryInput{}
 	}
-	p, ps := resolvePage(in.Page, in.PageSize)
+	p, ps := shared.ResolvePage(in.Page, in.PageSize)
 	req := &dramav1.QueryRequest{Page: p, PageSize: ps}
 	if in.TagIds != nil {
 		req.TagIds = *in.TagIds
@@ -87,21 +88,13 @@ func (s *Service) Query(ctx context.Context, in *api.DramaQueryInput) (*dramav1.
 		req.Keyword = *in.Keyword
 	}
 	if in.Order != nil {
-		req.OrderBy = orderFieldOf(api.RankDramaParamsBy(*in.Order))
+		req.OrderBy = orderFieldOf(string(*in.Order))
 	}
 	resp, err := s.media.Drama.Query(ctx, client.NewMediaRequest(ctx, req))
 	if err != nil {
 		return nil, err
 	}
 	return resp.Msg.Page, nil
-}
-
-func (s *Service) ListUsedTypes(ctx context.Context) ([]string, error) {
-	resp, err := s.media.Drama.ListUsedTypes(ctx, client.NewMediaRequest(ctx, &dramav1.ListUsedTypesRequest{}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Types, nil
 }
 
 func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
@@ -112,139 +105,10 @@ func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
 	return resp.Msg.Years, nil
 }
 
-// ListEpisodes 取某剧所有集 (含可播放 URL)。
-func (s *Service) ListEpisodes(ctx context.Context, dramaID int64) ([]*dramav1.EpisodeView, error) {
-	resp, err := s.media.Drama.ListEpisodeURLs(ctx, client.NewMediaRequest(ctx, &dramav1.ListEpisodeURLsRequest{DramaId: dramaID}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Episodes, nil
-}
-
-// GetEpisode 取某剧指定集。
-func (s *Service) GetEpisode(ctx context.Context, dramaID int64, num int32) (*dramav1.EpisodeView, error) {
-	resp, err := s.media.Drama.GetEpisodeURL(ctx, client.NewMediaRequest(ctx, &dramav1.GetEpisodeURLRequest{
-		DramaId:    dramaID,
-		EpisodeNum: num,
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Episode, nil
-}
-
 // IncrementView 观看数 +1。
 func (s *Service) IncrementView(ctx context.Context, id int64) error {
 	_, err := s.media.Drama.IncrementViewCount(ctx, client.NewMediaRequest(ctx, &dramav1.IncrementViewCountRequest{Id: id}))
 	return err
-}
-
-// Search 关键词搜索。
-func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*dramav1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
-	resp, err := s.media.Drama.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &dramav1.SearchByKeywordRequest{
-		Keyword:  keyword,
-		Page:     p,
-		PageSize: ps,
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Page, nil
-}
-
-// Rank 排行榜, 按 by 维度映射下游 OrderField。
-func (s *Service) Rank(ctx context.Context, by api.RankDramaParamsBy, page, pageSize *int32) (*dramav1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
-	resp, err := s.media.Drama.ListByOrder(ctx, client.NewMediaRequest(ctx, &dramav1.ListByOrderRequest{
-		OrderBy:  orderFieldOf(by),
-		Page:     p,
-		PageSize: ps,
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Page, nil
-}
-
-// List 统一列表端点的核心编排: 按 query 分发到不同下游 RPC。
-//
-// 互斥优先级 (高→低): tag(+country) > country > type > year > 全部。
-func (s *Service) List(ctx context.Context, params api.ListDramaParams) (*dramav1.Page, error) {
-	p, ps := resolvePage(params.Page, params.PageSize)
-
-	switch {
-	case nonEmpty(params.Tag):
-		tagIDs, err := parseTagIDs(*params.Tag)
-		if err != nil {
-			return nil, err
-		}
-		// tag + country → ListByFilter; 仅 tag → ListByTags
-		if nonEmpty(params.Country) {
-			resp, err := s.media.Drama.ListByFilter(ctx, client.NewMediaRequest(ctx, &dramav1.ListByFilterRequest{
-				Country:  *params.Country,
-				TagIds:   tagIDs,
-				Page:     p,
-				PageSize: ps,
-			}))
-			if err != nil {
-				return nil, err
-			}
-			return resp.Msg.Page, nil
-		}
-		resp, err := s.media.Drama.ListByTags(ctx, client.NewMediaRequest(ctx, &dramav1.ListByTagsRequest{
-			TagIds:   tagIDs,
-			Page:     p,
-			PageSize: ps,
-		}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-
-	case nonEmpty(params.Country):
-		resp, err := s.media.Drama.ListByCountry(ctx, client.NewMediaRequest(ctx, &dramav1.ListByCountryRequest{
-			Country:  *params.Country,
-			Page:     p,
-			PageSize: ps,
-		}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-
-	case nonEmpty(params.Type):
-		resp, err := s.media.Drama.ListByType(ctx, client.NewMediaRequest(ctx, &dramav1.ListByTypeRequest{
-			DramaType: *params.Type,
-			Page:      p,
-			PageSize:  ps,
-		}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-
-	case nonEmpty(params.Year):
-		resp, err := s.media.Drama.ListByYear(ctx, client.NewMediaRequest(ctx, &dramav1.ListByYearRequest{
-			Year:     *params.Year,
-			Page:     p,
-			PageSize: ps,
-		}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-
-	default:
-		resp, err := s.media.Drama.ListAll(ctx, client.NewMediaRequest(ctx, &dramav1.ListAllRequest{
-			Page:     p,
-			PageSize: ps,
-		}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	}
 }
 
 // ===== 内部工具 =====
@@ -252,7 +116,8 @@ func (s *Service) List(ctx context.Context, params api.ListDramaParams) (*dramav
 // orderFieldOf 把对外排序维度映射成下游 OrderField (drama 无 RATING)。
 // 比较 enum 字符串值 (而非生成的常量名): 常量名会随每次 oapi-codegen 重生成的
 // 全局冲突消解而 flip-flop (裸名 <-> 带前缀), 字符串值由 OpenAPI 契约固定, 稳定。
-func orderFieldOf(by api.RankDramaParamsBy) dramav1.OrderField {
+// by 用 string: 理由同 anime —— 排序维度是跨端点共用的稳定字面量。
+func orderFieldOf(by string) dramav1.OrderField {
 	switch by {
 	case "view":
 		return dramav1.OrderField_ORDER_FIELD_VIEW_COUNT
@@ -265,19 +130,6 @@ func orderFieldOf(by api.RankDramaParamsBy) dramav1.OrderField {
 	default:
 		return dramav1.OrderField_ORDER_FIELD_UNSPECIFIED
 	}
-}
-
-// resolvePage 解析分页参数, 应用默认值 (page=1, pageSize=20)。
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
 }
 
 // nonEmpty 判断指针字符串非 nil 且非空。

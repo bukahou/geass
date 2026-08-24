@@ -74,174 +74,6 @@ paths:
   # anime 资源: 内部 17 个 RPC → 对外收敛成 7 个 REST 端点 (纯 REST 合并风格)
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/{id}:
-    get:
-      operationId: getAnimeById
-      tags: [anime]
-      summary: 取动漫详情 (含 episodes + tagIds)
-      description: 按 ID 返回完整详情。一次拿全, 前端不需再发第二个请求。
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: 动漫详情
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnimeDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime:
-    get:
-      operationId: listAnime
-      tags: [anime]
-      summary: 动漫列表 (按 query 过滤)
-      description: |
-        统一列表端点, 按 query 参数分发到不同下游 RPC:
-          - 无过滤        → ListAll
-          - type          → ListByType
-          - studio        → ListByStudio
-          - season        → ListBySeason
-          - year          → ListByYear
-          - tag           → ListByTags (多个 tag 为 AND)
-          - tag + season  → ListByFilter
-        过滤参数互斥优先级 (高→低): tag(+season) > season > type > studio > year > 全部。
-      parameters:
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-        - name: type
-          in: query
-          description: 动漫类型 (TV/Movie/OVA/ONA/Special)
-          schema: { type: string }
-        - name: studio
-          in: query
-          description: 制作公司
-          schema: { type: string }
-        - name: season
-          in: query
-          description: 季度, 格式 "{年}{季度}" 如 "2024冬"
-          schema: { type: string }
-        - name: year
-          in: query
-          description: 年份, 如 "2024"
-          schema: { type: string }
-        - name: tag
-          in: query
-          description: 标签 ID, 多个逗号分隔 (AND 语义), 如 "1,2"
-          schema: { type: string }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnimePage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/search:
-    get:
-      operationId: searchAnime
-      tags: [anime]
-      summary: 关键词搜索动漫
-      description: 跨 title_cn/title_jp/title_en/description 多字段模糊匹配。
-      parameters:
-        - name: keyword
-          in: query
-          required: true
-          description: 搜索关键词
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 搜索结果 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnimePage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/ranking:
-    get:
-      operationId: rankAnime
-      tags: [anime]
-      summary: 动漫排行榜
-      description: 按统计字段排序。
-      parameters:
-        - name: by
-          in: query
-          required: true
-          description: 排序维度
-          schema:
-            type: string
-            enum: [view, favorite, release, rating]
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 排行榜 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AnimePage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/{id}/episodes:
-    get:
-      operationId: listAnimeEpisodes
-      tags: [anime]
-      summary: 取动漫所有集 (含可播放 URL)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: 集列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/EpisodeView'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/{id}/episodes/{num}:
-    get:
-      operationId: getAnimeEpisode
-      tags: [anime]
-      summary: 取动漫指定集 (含可播放 URL)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-        - name: num
-          in: path
-          required: true
-          description: 集号 (从 1 开始)
-          schema: { type: integer, format: int32 }
-      responses:
-        '200':
-          description: 单集
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EpisodeView'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/{id}/view:
-    post:
-      operationId: incrementAnimeView
-      tags: [anime]
-      summary: 观看数 +1
-      description: 用户点开播放时调用 (有副作用, 用 POST)。
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '204':
-          description: 已记录 (无响应体)
-
   /api/anime/used-tags:
     post:
       operationId: queryAnimeUsedTags
@@ -261,26 +93,6 @@ paths:
   # /query 可组合筛选 (AND): tagIds/type/studio/season/year/keyword 任意组合 + order。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/used-tags:
-    get:
-      operationId: listAnimeUsedTags
-      tags: [anime]
-      summary: anime 在用标签 (去重)
-      description: |
-        仅返回【被至少一部 anime 关联过】的标签, 区别于 /api/tags?type=anime
-        (全量字典, 含未被任何 anime 使用的预留标签)。
-        网关编排: anime.ListUsedTagIDs 取在用 tag_id → tag.ListByIDs 换名字。
-        响应结构同 /api/tags (Tag 数组), 前端切换数据源即可 (渲染零改)。
-      responses:
-        '200':
-          description: 在用标签列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Tag'
   /api/anime/query:
     post:
       operationId: queryAnime
@@ -297,45 +109,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnimePage' }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/used-types:
-    post:
-      operationId: queryAnimeUsedTypes
-      tags: [anime]
-      summary: anime 在用类型 (去重)
-      responses:
-        '200':
-          description: 在用类型列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/used-studios:
-    post:
-      operationId: queryAnimeUsedStudios
-      tags: [anime]
-      summary: anime 在用制作公司 (去重)
-      responses:
-        '200':
-          description: 在用制作公司列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/anime/used-seasons:
-    post:
-      operationId: queryAnimeUsedSeasons
-      tags: [anime]
-      summary: anime 在用季度 (去重)
-      responses:
-        '200':
-          description: 在用季度列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
 
   /api/anime/used-years:
     post:
@@ -387,165 +160,6 @@ paths:
   # 跟 anime 平行, 差异: country 替代 studio+season, 无 rating, episode 只有 num+url
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/{id}:
-    get:
-      operationId: getDramaById
-      tags: [drama]
-      summary: 取影视剧详情 (含 episodes + tagIds)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: 影视剧详情
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DramaDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama:
-    get:
-      operationId: listDrama
-      tags: [drama]
-      summary: 影视剧列表 (按 query 过滤)
-      description: |
-        统一列表端点, 按 query 参数分发到不同下游 RPC:
-          - 无过滤          → ListAll
-          - type            → ListByType
-          - country         → ListByCountry
-          - year            → ListByYear
-          - tag             → ListByTags (多个 tag 为 AND)
-          - tag + country   → ListByFilter
-        过滤参数互斥优先级 (高→低): tag(+country) > country > type > year > 全部。
-      parameters:
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-        - name: type
-          in: query
-          description: 影视剧类型 (电视剧/电影/...)
-          schema: { type: string }
-        - name: country
-          in: query
-          description: 国家/地区 (CN/JP/KR/US/...)
-          schema: { type: string }
-        - name: year
-          in: query
-          description: 年份, 如 "2024"
-          schema: { type: string }
-        - name: tag
-          in: query
-          description: 标签 ID, 多个逗号分隔 (AND 语义), 如 "1,2"
-          schema: { type: string }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DramaPage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/search:
-    get:
-      operationId: searchDrama
-      tags: [drama]
-      summary: 关键词搜索影视剧
-      parameters:
-        - name: keyword
-          in: query
-          required: true
-          description: 搜索关键词
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 搜索结果 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DramaPage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/ranking:
-    get:
-      operationId: rankDrama
-      tags: [drama]
-      summary: 影视剧排行榜
-      parameters:
-        - name: by
-          in: query
-          required: true
-          description: 排序维度
-          schema:
-            type: string
-            enum: [view, favorite, release]
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 排行榜 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DramaPage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/{id}/episodes:
-    get:
-      operationId: listDramaEpisodes
-      tags: [drama]
-      summary: 取影视剧所有集 (含可播放 URL)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: 集列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DramaEpisode'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/{id}/episodes/{num}:
-    get:
-      operationId: getDramaEpisode
-      tags: [drama]
-      summary: 取影视剧指定集 (含可播放 URL)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-        - name: num
-          in: path
-          required: true
-          description: 集号 (从 1 开始)
-          schema: { type: integer, format: int32 }
-      responses:
-        '200':
-          description: 单集
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DramaEpisode'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/{id}/view:
-    post:
-      operationId: incrementDramaView
-      tags: [drama]
-      summary: 观看数 +1
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '204':
-          description: 已记录 (无响应体)
-
   /api/drama/used-tags:
     post:
       operationId: queryDramaUsedTags
@@ -558,25 +172,6 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/used-tags:
-    get:
-      operationId: listDramaUsedTags
-      tags: [drama]
-      summary: drama 在用题材标签 (去重)
-      description: |
-        仅返回【被至少一部 drama 关联过】的题材标签, 区别于 /api/tags?type=drama
-        (全量字典, 含未被任何 drama 使用的预留标签)。
-        网关编排: drama.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
-      responses:
-        '200':
-          description: 在用题材标签列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Tag'
   /api/drama/used-countries:
     post:
       operationId: queryDramaUsedCountries
@@ -593,25 +188,6 @@ paths:
   # drama 重构端点 (全 POST + body)。/query 可组合: tagIds/type/country/year/keyword。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/used-countries:
-    get:
-      operationId: listDramaUsedCountries
-      tags: [drama]
-      summary: drama 在用地区 (去重 country code)
-      description: |
-        仅返回【至少有一部 drama】的国家代码 (CN/JP/KR/US...), 替代前端硬编码国家列表。
-        显示名 (中国/日本...) 由前端 i18n 映射。
-      responses:
-        '200':
-          description: 在用国家代码列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: string
-                  description: 国家代码 (如 CN/JP/KR/US)
   /api/drama/query:
     post:
       operationId: queryDrama
@@ -628,19 +204,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DramaPage' }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/drama/used-types:
-    post:
-      operationId: queryDramaUsedTypes
-      tags: [drama]
-      summary: drama 在用类型 (去重)
-      responses:
-        '200':
-          description: 在用类型列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
 
   /api/drama/used-years:
     post:
@@ -691,100 +254,6 @@ paths:
   # tag 资源: 标签字典。tag_type 即资源分组 (anime/drama/av/lifan)
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/tags:
-    get:
-      operationId: listTags
-      tags: [tag]
-      summary: 标签列表 (可按资源类型过滤)
-      description: |
-        无 type → 全部标签 (ListAll); 有 type → 该资源的标签 (ListByType)。
-        type 取值: anime / drama / av / lifan (里番)。
-      parameters:
-        - name: type
-          in: query
-          description: 资源类型 (anime/drama/av/lifan), 省略则返回全部
-          schema: { type: string }
-      responses:
-        '200':
-          description: 标签列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Tag'
-    post:
-      operationId: queryTags
-      tags: [tag]
-      summary: 标签列表 (POST 版, body 传 type)
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/TagsQueryInput' }
-      responses:
-        '200':
-          description: 标签列表
-          content:
-            application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
-
-  # ==========================================================================
-  # album 资源: 音乐专辑 + 音轨 (双实体)。/api/albums/* 与 /api/tracks/* 两组。
-  # ==========================================================================
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/albums:
-    get:
-      operationId: listAlbums
-      tags: [album]
-      summary: 专辑列表 (按 category 或 order)
-      description: "category 优先; 否则按 order 排序 (play/favorite, 默认 play)。"
-      parameters:
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-        - name: category
-          in: query
-          description: 分类
-          schema: { type: string }
-        - name: order
-          in: query
-          description: 排序维度 (默认 play)
-          schema: { type: string, enum: [play, favorite] }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AlbumPage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/albums/search:
-    get:
-      operationId: searchAlbums
-      tags: [album]
-      summary: 搜索专辑 (按标题或艺术家)
-      parameters:
-        - name: keyword
-          in: query
-          required: true
-          schema: { type: string }
-        - name: by
-          in: query
-          description: 搜索维度 (默认 title)
-          schema: { type: string, enum: [title, artist] }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 搜索结果 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AlbumPage'
-
   /api/albums/random:
     get:
       operationId: randomAlbums
@@ -805,28 +274,6 @@ paths:
                 items:
                   $ref: '#/components/schemas/Album'
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/albums/{id}:
-    get:
-      operationId: getAlbumById
-      tags: [album]
-      summary: 专辑详情 (含 tracks)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: 专辑详情
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AlbumDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ==========================================================================
-  # album 重构端点 (全 POST + body)。/query 可组合: category/keyword (album 无 tag)。
-  # ==========================================================================
-
   /api/albums/query:
     post:
       operationId: queryAlbums
@@ -843,19 +290,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AlbumPage' }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/albums/used-categories:
-    post:
-      operationId: queryAlbumsUsedCategories
-      tags: [album]
-      summary: 专辑在用分类 (去重)
-      responses:
-        '200':
-          description: 在用分类列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
 
   /api/albums/detail:
     post:
@@ -937,90 +371,6 @@ paths:
   # av 资源: 番号 code, 单视频 (AvDetail 含单 url 无 episodes)。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av:
-    get:
-      operationId: listAv
-      tags: [av]
-      summary: AV 列表 (按 query 过滤)
-      description: "优先级 (高→低): tag > actress > year > order(默认 release)。"
-      parameters:
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-        - name: order
-          in: query
-          description: 排序维度 (默认 release)
-          schema: { type: string, enum: [view, favorite, release] }
-        - name: actress
-          in: query
-          description: 出演者
-          schema: { type: string }
-        - name: year
-          in: query
-          schema: { type: string }
-        - name: tag
-          in: query
-          description: 标签 ID, 逗号分隔
-          schema: { type: string }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AvPage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/search:
-    get:
-      operationId: searchAv
-      tags: [av]
-      summary: 关键词搜索 AV
-      parameters:
-        - name: keyword
-          in: query
-          required: true
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 搜索结果 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AvPage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/{id}:
-    get:
-      operationId: getAvById
-      tags: [av]
-      summary: AV 详情 (含播放 url + tagIds)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: AV 详情
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AvDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/{id}/view:
-    post:
-      operationId: incrementAvView
-      tags: [av]
-      summary: 观看数 +1
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '204':
-          description: 已记录 (无响应体)
-
   /api/av/used-tags:
     post:
       operationId: queryAvUsedTags
@@ -1033,25 +383,6 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Tag' } }
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/used-tags:
-    get:
-      operationId: listAvUsedTags
-      tags: [av]
-      summary: av 在用题材标签 (去重)
-      description: |
-        仅返回【被至少一部 av 关联过】的题材标签, 区别于 /api/tags?type=av
-        (全量字典, 含未被任何 av 使用的预留标签)。
-        网关编排: av.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
-      responses:
-        '200':
-          description: 在用题材标签列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Tag'
   /api/av/actresses:
     post:
       operationId: queryAvUsedActresses
@@ -1068,25 +399,6 @@ paths:
   # av 重构端点 (全 POST + body, 单一职责)。/query 可组合: tagIds/actress/maker/year/keyword。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/actresses:
-    get:
-      operationId: listAvActresses
-      tags: [av]
-      summary: av 演员列表 (去重)
-      description: |
-        从 av 主表 actress 列聚合的演员名列表 (去重), 供演员筛选下拉。
-        av 独有 (其他资源无演员维度)。
-      responses:
-        '200':
-          description: 演员名列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: string
-                  description: 演员名
   /api/av/query:
     post:
       operationId: queryAv
@@ -1103,32 +415,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AvPage' }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/used-makers:
-    post:
-      operationId: queryAvUsedMakers
-      tags: [av]
-      summary: av 在用厂牌 (去重)
-      responses:
-        '200':
-          description: 在用厂牌列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/av/used-years:
-    post:
-      operationId: queryAvUsedYears
-      tags: [av]
-      summary: av 在用年份 (去重)
-      responses:
-        '200':
-          description: 在用年份列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
 
   /api/av/detail:
     post:
@@ -1167,85 +453,6 @@ paths:
   # uraanime 资源: 里番 (title_jp, 单视频 UraAnimeDetail 含单 url)。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime:
-    get:
-      operationId: listUraAnime
-      tags: [uraanime]
-      summary: 里番列表 (按 query 过滤)
-      description: "优先级 (高→低): tag > year > order(默认 release)。"
-      parameters:
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-        - name: order
-          in: query
-          schema: { type: string, enum: [view, favorite, release] }
-        - name: year
-          in: query
-          schema: { type: string }
-        - name: tag
-          in: query
-          description: 标签 ID, 逗号分隔
-          schema: { type: string }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UraAnimePage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime/search:
-    get:
-      operationId: searchUraAnime
-      tags: [uraanime]
-      summary: 关键词搜索里番
-      parameters:
-        - name: keyword
-          in: query
-          required: true
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 搜索结果 (分页)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UraAnimePage'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime/{id}:
-    get:
-      operationId: getUraAnimeById
-      tags: [uraanime]
-      summary: 里番详情 (含播放 url + tagIds)
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '200':
-          description: 里番详情
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UraAnimeDetail'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime/{id}/view:
-    post:
-      operationId: incrementUraAnimeView
-      tags: [uraanime]
-      summary: 观看数 +1
-      parameters:
-        - $ref: '#/components/parameters/PathID'
-      responses:
-        '204':
-          description: 已记录 (无响应体)
-
   /api/uraanime/used-tags:
     post:
       operationId: queryUraAnimeUsedTags
@@ -1262,24 +469,6 @@ paths:
   # uraanime 重构端点 (全 POST + body)。/query 可组合: tagIds/series/studio/year/keyword。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime/used-tags:
-    get:
-      operationId: listUraAnimeUsedTags
-      tags: [uraanime]
-      summary: lifan 在用题材标签 (去重)
-      description: |
-        仅返回【被至少一部 uraanime 关联过】的题材标签, 区别于 /api/tags?type=lifan
-        (全量字典, 含未使用的预留标签)。网关编排: uraanime.ListUsedTagIDs → tag.ListByIDs。
-      responses:
-        '200':
-          description: 在用题材标签列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Tag'
   /api/uraanime/query:
     post:
       operationId: queryUraAnime
@@ -1296,32 +485,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UraAnimePage' }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime/used-series:
-    post:
-      operationId: queryUraAnimeUsedSeries
-      tags: [uraanime]
-      summary: lifan 在用系列 (去重)
-      responses:
-        '200':
-          description: 在用系列列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/uraanime/used-studios:
-    post:
-      operationId: queryUraAnimeUsedStudios
-      tags: [uraanime]
-      summary: lifan 在用制作方 (去重)
-      responses:
-        '200':
-          description: 在用制作方列表
-          content:
-            application/json:
-              schema: { type: array, items: { type: string } }
 
   /api/uraanime/used-years:
     post:
@@ -1372,24 +535,6 @@ paths:
   # threed 资源: 3D CG 视频 (成人内容, 需 role>=2)。每端点一职责, 全 POST + JSON body。
   # 详情含后端拼好的分集 URL 列表 (单/多集自适应, 前端纯消费)。
   # ==========================================================================
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/threed/list:
-    post:
-      operationId: listThreed
-      tags: [threed]
-      summary: 3D 列表 (分页浏览)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ThreedListInput' }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ThreedPage' }
 
   /api/threed/ranking:
     post:
@@ -1495,24 +640,6 @@ paths:
   # 筛选三维各自独立端点: by-tags(标签) / by-actor(演员) / search(名字)。
   # 详情含后端拼好的分集 URL 列表 (永远多集嵌套, 前端纯消费)。
   # ==========================================================================
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/clip/list:
-    post:
-      operationId: listClip
-      tags: [clip]
-      summary: clip 列表 (分页浏览)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ClipListInput' }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ClipPage' }
 
   /api/clip/ranking:
     post:
@@ -2010,19 +1137,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthUser'
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/user/info:
-    get:
-      operationId: getCurrentUser
-      tags: [user]
-      summary: 取当前登录用户信息
-      responses:
-        '200':
-          description: 当前用户
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthUser'
   /api/user:
     put:
       operationId: updateCurrentUser
@@ -2080,26 +1194,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdminUserPage'
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/admin/users:
-    get:
-      operationId: listUsers
-      tags: [admin]
-      summary: 列出所有用户 (分页, 无密码) — admin only
-      parameters:
-        - name: status
-          in: query
-          description: 留空=全部; active/inactive/banned
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 用户分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminUserPage'
   /api/admin/users/{id}/role:
     put:
       operationId: updateUserRole
@@ -2137,27 +1231,6 @@ paths:
   # ==========================================================================
   # favorite 资源: 收藏 (需登录, user×media)。列表项含 mediaInfo (服务端拼装)。
   # ==========================================================================
-
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/favorite:
-    get:
-      operationId: listFavorites
-      tags: [favorite]
-      summary: 当前用户的收藏列表 (含 media 详情)
-      parameters:
-        - name: mediaType
-          in: query
-          description: 留空=全部; anime/drama/av/ura_anime
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 收藏分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FavoritePage'
 
   /api/favorite/list:
     post:
@@ -2284,25 +1357,6 @@ paths:
   # history 资源: 观看历史 (需登录, user×media + 播放进度)。
   # ==========================================================================
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/history:
-    get:
-      operationId: listHistory
-      tags: [history]
-      summary: 当前用户观看历史 (含进度 + media 详情)
-      parameters:
-        - name: mediaType
-          in: query
-          schema: { type: string }
-        - $ref: '#/components/parameters/QueryPage'
-        - $ref: '#/components/parameters/QueryPageSize'
-      responses:
-        '200':
-          description: 历史分页列表
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/HistoryPage' }
-
   /api/history/list:
     post:
       operationId: queryHistory
@@ -2368,27 +1422,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProgressResult' }
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/history/progress:
-    get:
-      operationId: getProgress
-      tags: [history]
-      summary: 取某 media 的播放进度
-      parameters:
-        - name: mediaType
-          in: query
-          required: true
-          schema: { type: string }
-        - name: mediaId
-          in: query
-          required: true
-          schema: { type: integer, format: int64 }
-      responses:
-        '200':
-          description: 进度记录 (无则为零值)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/HistoryItem' }
   /api/history/anime-progress:
     post:
       operationId: getAnimeEpisodeProgressPost
@@ -2406,28 +1439,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/HistoryItem' }
 
-  # ⚠️ 已废弃 (web/iOS 均无引用, /api-old 观察期后整块删除)
-  /api-old/history/anime-progress:
-    get:
-      operationId: getAnimeEpisodeProgress
-      tags: [history]
-      summary: 取某 anime 指定集的进度
-      parameters:
-        - name: animeId
-          in: query
-          required: true
-          schema: { type: integer, format: int64 }
-        - name: episode
-          in: query
-          required: true
-          schema: { type: integer, format: int32 }
-      responses:
-        '200':
-          description: 进度记录
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/HistoryItem' }
-# ============================================================================
 components:
 
   parameters:

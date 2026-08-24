@@ -21,10 +21,10 @@ export {
   getAnimeEpisodeProgressPost as getAnimeEpisodeProgress,
 } from "@/api/generated/history/history";
 
-export type { HistoryItem, HistoryPage, ProgressResult } from "@/api/generated/model";
+export type {HistoryItem, HistoryPage, ProgressResult} from "@/api/generated/model";
 
 // 兼容旧名 History = HistoryItem
-import type { HistoryItem } from "@/api/generated/model";
+import type {HistoryItem} from "@/api/generated/model";
 export type History = HistoryItem;
 
 // delete/clear: 后端无 RPC, stub (degraded; 需要时补 history 服务 RPC + BFF 端点)

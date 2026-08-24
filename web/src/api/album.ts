@@ -9,7 +9,7 @@ import { queryAlbums, getAlbumDetailPost } from "@/api/generated/album/album";
 
 // queryAlbums 直接导出: 新调用方请用它 (order 枚举完整含 release), listAlbums 是旧签名兼容壳。
 export { queryAlbums };
-import type { AlbumDetail, AlbumPage, ListAlbumsParams } from "@/api/generated/model";
+import type {AlbumDetail, AlbumPage} from "@/api/generated/model";
 
 export {
   randomAlbums,
@@ -27,15 +27,6 @@ export type {
   TrackPage,
 } from "@/api/generated/model";
 
-// listAlbums: 旧 {category|order} → 新 /query。
-export function listAlbums(params?: ListAlbumsParams): Promise<AlbumPage> {
-  return queryAlbums({
-    page: params?.page,
-    pageSize: params?.pageSize,
-    category: params?.category,
-    order: params?.order as any,
-  });
-}
 
 // searchAlbums: 旧 {keyword, by:title|artist} → 新 /query (后端搜 artist+title 两列, by 不再需要)。
 export function searchAlbums(params: { keyword: string; by?: string; page?: number; pageSize?: number }): Promise<AlbumPage> {

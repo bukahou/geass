@@ -143,7 +143,7 @@ geass-v3/
       - 后端把成品完整 URL（`https://s3-static.bukahou.com/...`）拼好放进 API 响应；**前端只消费，禁止自己拼 CDN 路径 / 集号 / m3u8 后缀**。
       - 单/多集自适应在后端兜：`total_episodes` NULL 或 1 → `BuildSingleEpisodeURL`、>1 → `BuildMultiEpisodeURL`；前端永远拿「一个 url 列表」，不判断单多集。
       - 新媒体资源（threed / clip…）一律遵守：后端 `detail` 返回拼好的分集 URL 列表，前端直接渲染。
-      - ⚠️ `web/src/utils/mediaUrlBuilder.ts` 是**历史遗留兜底**（base 用 `/media`，与后端 CDN 已偏差），正常播放路径不走它（player 优先用后端返回的 `url`，取不到才 fallback）。**新资源禁止使用 / 扩展它**，存量待专门一轮迁移后删除。
+      - ✅ 前端**已无第二套 URL 拼接**：`web/src/utils/mediaUrlBuilder.ts` 于 2026-08-24 删除（它 base 用相对路径 `/media`，CF Pages 静态部署下会解析到站点自身而非 CDN）。播放 URL 取不到时前端**显式报错**，不再回退到本地拼接——给一个 404 地址比直接失败更难排查。剩下的 `utils/media-url.ts` 只保留 `buildCoverUrl` / `buildAudioUrl` 两个函数。
       - 理由：拼 URL 是业务规则（路径格式 / 补零 / 单多集 / 未来防盗链签名）。前后端各写一套 = 必然漂移（已发生）。集中后端一处，改 CDN / 路径 / 加签名前端零感知。
 
 ## 设计决策清单
@@ -367,8 +367,12 @@ deploy/docker/
 - ❌ **各服务自己 `slog.SetDefault`** (统一由 `pkg/otel.Init()` 装配, 见「日志 & 可观测性」)
 - ❌ 日志 / 错误文本写英文 (slog msg / errors.New / fmt.Errorf 必须中文, 仅 key 字段英文)
 - ❌ 用 `fmt.Println` / `log.Println` 等非结构化打印 (统一 slog)
+  - **例外**: `cmd/devstack/` 是本地多进程启动器 (CLI), 彩色终端输出用结构化日志反而是错的
 - ❌ 引入 `zap` / `logrus` / `zerolog` (slog 已够用, "标准 > 私有")
-- ❌ 引入 chi / echo / gin (Connect-RPC + net/http 已够用)
+- ❌ **业务代码**直接依赖 web 框架 (chi / echo / gin) —— 业务侧 Connect-RPC + net/http 已够用
+  - **例外**: `pkg/server/{nethttp,chi,echo,gin}/` 是 types.Server 接口的多份实现, 属训练资产
+    (见「设计原则 #10」), 由 `cmd/*/main.go` 的 `_` import 择一启用, 默认 nethttp。
+    这三个框架因此出现在 go.mod, 是有意为之而非疏漏
 - ❌ **直接 push main**（必须经 dev → main PR + auto-merge）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）

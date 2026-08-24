@@ -40,6 +40,9 @@ type authClient struct {
 }
 
 func NewAuthClient(baseURL string) AuthClient {
+	// 5s 而非其余 client 的 10s: 验签在**每个**请求的关键路径上, 且 auth 是无 DB 的
+	// 纯计算服务 (仅 HMAC 校验), 正常 RTT 在毫秒级 —— 超过 5s 基本等于 auth 已不可用,
+	// 此时快速失败 (401) 好过让整条请求链路陪着等。
 	httpClient := otelx.NewHTTPClient(5 * time.Second)
 	return &authClient{
 		client: authv1connect.NewAuthServiceClient(httpClient, baseURL),

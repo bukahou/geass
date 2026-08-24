@@ -10,13 +10,9 @@
 import type {
   DramaDetail,
   DramaDetailInput,
-  DramaEpisode,
   DramaPage,
   DramaQueryInput,
   DramaViewInput,
-  ListDramaParams,
-  RankDramaParams,
-  SearchDramaParams,
   Tag
 } from '../model';
 
@@ -25,96 +21,6 @@ import { orvalMutator } from '../../core/request';
 
 
   /**
- * @summary 取影视剧详情 (含 episodes + tagIds)
- */
-export const getDramaById = (
-    id: number,
- ) => {
-      return orvalMutator<DramaDetail>(
-      {url: `/api-old/drama/${id}`, method: 'GET'
-    },
-      );
-    }
-  /**
- * 统一列表端点, 按 query 参数分发到不同下游 RPC:
- *   - 无过滤          → ListAll
- *   - type            → ListByType
- *   - country         → ListByCountry
- *   - year            → ListByYear
- *   - tag             → ListByTags (多个 tag 为 AND)
- *   - tag + country   → ListByFilter
- * 过滤参数互斥优先级 (高→低): tag(+country) > country > type > year > 全部。
- *
- * @summary 影视剧列表 (按 query 过滤)
- */
-export const listDrama = (
-    params?: ListDramaParams,
- ) => {
-      return orvalMutator<DramaPage>(
-      {url: `/api-old/drama`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 关键词搜索影视剧
- */
-export const searchDrama = (
-    params: SearchDramaParams,
- ) => {
-      return orvalMutator<DramaPage>(
-      {url: `/api-old/drama/search`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 影视剧排行榜
- */
-export const rankDrama = (
-    params: RankDramaParams,
- ) => {
-      return orvalMutator<DramaPage>(
-      {url: `/api-old/drama/ranking`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 取影视剧所有集 (含可播放 URL)
- */
-export const listDramaEpisodes = (
-    id: number,
- ) => {
-      return orvalMutator<DramaEpisode[]>(
-      {url: `/api-old/drama/${id}/episodes`, method: 'GET'
-    },
-      );
-    }
-  /**
- * @summary 取影视剧指定集 (含可播放 URL)
- */
-export const getDramaEpisode = (
-    id: number,
-    num: number,
- ) => {
-      return orvalMutator<DramaEpisode>(
-      {url: `/api-old/drama/${id}/episodes/${num}`, method: 'GET'
-    },
-      );
-    }
-  /**
- * @summary 观看数 +1
- */
-export const incrementDramaView = (
-    id: number,
- ) => {
-      return orvalMutator<void>(
-      {url: `/api-old/drama/${id}/view`, method: 'POST'
-    },
-      );
-    }
-  /**
  * @summary drama 在用题材标签 (去重, POST 版)
  */
 export const queryDramaUsedTags = (
@@ -122,21 +28,6 @@ export const queryDramaUsedTags = (
  ) => {
       return orvalMutator<Tag[]>(
       {url: `/api/drama/used-tags`, method: 'POST'
-    },
-      );
-    }
-  /**
- * 仅返回【被至少一部 drama 关联过】的题材标签, 区别于 /api/tags?type=drama
- * (全量字典, 含未被任何 drama 使用的预留标签)。
- * 网关编排: drama.ListUsedTagIDs → tag.ListByIDs 换名字。响应结构同 /api/tags。
- *
- * @summary drama 在用题材标签 (去重)
- */
-export const listDramaUsedTags = (
-
- ) => {
-      return orvalMutator<Tag[]>(
-      {url: `/api-old/drama/used-tags`, method: 'GET'
     },
       );
     }
@@ -152,20 +43,6 @@ export const queryDramaUsedCountries = (
       );
     }
   /**
- * 仅返回【至少有一部 drama】的国家代码 (CN/JP/KR/US...), 替代前端硬编码国家列表。
- * 显示名 (中国/日本...) 由前端 i18n 映射。
- *
- * @summary drama 在用地区 (去重 country code)
- */
-export const listDramaUsedCountries = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/drama/used-countries`, method: 'GET'
-    },
-      );
-    }
-  /**
  * @summary drama 可组合筛选 (统一入口)
  */
 export const queryDrama = (
@@ -175,17 +52,6 @@ export const queryDrama = (
       {url: `/api/drama/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: dramaQueryInput
-    },
-      );
-    }
-  /**
- * @summary drama 在用类型 (去重)
- */
-export const queryDramaUsedTypes = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/drama/used-types`, method: 'POST'
     },
       );
     }
@@ -226,19 +92,9 @@ export const viewDramaPost = (
     },
       );
     }
-  export type GetDramaByIdResult = NonNullable<Awaited<ReturnType<typeof getDramaById>>>
-export type ListDramaResult = NonNullable<Awaited<ReturnType<typeof listDrama>>>
-export type SearchDramaResult = NonNullable<Awaited<ReturnType<typeof searchDrama>>>
-export type RankDramaResult = NonNullable<Awaited<ReturnType<typeof rankDrama>>>
-export type ListDramaEpisodesResult = NonNullable<Awaited<ReturnType<typeof listDramaEpisodes>>>
-export type GetDramaEpisodeResult = NonNullable<Awaited<ReturnType<typeof getDramaEpisode>>>
-export type IncrementDramaViewResult = NonNullable<Awaited<ReturnType<typeof incrementDramaView>>>
-export type QueryDramaUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedTags>>>
-export type ListDramaUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listDramaUsedTags>>>
+  export type QueryDramaUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedTags>>>
 export type QueryDramaUsedCountriesResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedCountries>>>
-export type ListDramaUsedCountriesResult = NonNullable<Awaited<ReturnType<typeof listDramaUsedCountries>>>
 export type QueryDramaResult = NonNullable<Awaited<ReturnType<typeof queryDrama>>>
-export type QueryDramaUsedTypesResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedTypes>>>
 export type QueryDramaUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryDramaUsedYears>>>
 export type GetDramaDetailPostResult = NonNullable<Awaited<ReturnType<typeof getDramaDetailPost>>>
 export type ViewDramaPostResult = NonNullable<Awaited<ReturnType<typeof viewDramaPost>>>

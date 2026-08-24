@@ -19,18 +19,6 @@ func NewHandler(media *client.MediaClients) *Handler {
 	return &Handler{svc: NewService(media)}
 }
 
-func (h *Handler) ListClip(ctx context.Context, request api.ListClipRequestObject) (api.ListClipResponseObject, error) {
-	var page, pageSize *int32
-	if request.Body != nil {
-		page, pageSize = request.Body.Page, request.Body.PageSize
-	}
-	p, err := h.svc.List(ctx, page, pageSize)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListClip200JSONResponse(toClipPageDTO(p)), nil
-}
-
 func (h *Handler) RankClip(ctx context.Context, request api.RankClipRequestObject) (api.RankClipResponseObject, error) {
 	var order *string
 	var page, pageSize *int32

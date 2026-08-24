@@ -9,6 +9,7 @@ import (
 
 	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Handler struct {
@@ -17,19 +18,6 @@ type Handler struct {
 
 func NewHandler(hist historyv1connect.HistoryServiceClient) *Handler {
 	return &Handler{svc: NewService(hist)}
-}
-
-func (h *Handler) ListHistory(ctx context.Context, request api.ListHistoryRequestObject) (api.ListHistoryResponseObject, error) {
-	mediaType := ""
-	if request.Params.MediaType != nil {
-		mediaType = *request.Params.MediaType
-	}
-	p, ps := resolvePage(request.Params.Page, request.Params.PageSize)
-	page, err := h.svc.List(ctx, mediaType, p, ps)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListHistory200JSONResponse(toPageDTO(page)), nil
 }
 
 func (h *Handler) RecordPlay(ctx context.Context, request api.RecordPlayRequestObject) (api.RecordPlayResponseObject, error) {
@@ -61,22 +49,6 @@ func (h *Handler) UpdateProgress(ctx context.Context, request api.UpdateProgress
 	return api.UpdateProgress200JSONResponse(toProgressResultDTO(res)), nil
 }
 
-func (h *Handler) GetProgress(ctx context.Context, request api.GetProgressRequestObject) (api.GetProgressResponseObject, error) {
-	item, err := h.svc.GetProgress(ctx, request.Params.MediaType, request.Params.MediaId)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetProgress200JSONResponse(toItemDTO(item)), nil
-}
-
-func (h *Handler) GetAnimeEpisodeProgress(ctx context.Context, request api.GetAnimeEpisodeProgressRequestObject) (api.GetAnimeEpisodeProgressResponseObject, error) {
-	item, err := h.svc.GetAnimeEpisodeProgress(ctx, request.Params.AnimeId, request.Params.Episode)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetAnimeEpisodeProgress200JSONResponse(toItemDTO(item)), nil
-}
-
 // ===== 重构端点 (GET→POST body) =====
 
 // QueryHistory POST /api/history/list — 观看历史 (POST body 版)。
@@ -89,7 +61,7 @@ func (h *Handler) QueryHistory(ctx context.Context, request api.QueryHistoryRequ
 		}
 		pPtr, psPtr = request.Body.Page, request.Body.PageSize
 	}
-	p, ps := resolvePage(pPtr, psPtr)
+	p, ps := shared.ResolvePage(pPtr, psPtr)
 	page, err := h.svc.List(ctx, mediaType, p, ps)
 	if err != nil {
 		return nil, err

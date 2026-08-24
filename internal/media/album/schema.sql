@@ -26,6 +26,8 @@ CREATE TABLE `albums` (
   `description` text COMMENT '专辑简介',
   `play_count` bigint DEFAULT '0' COMMENT '播放次数 (跟视频 view_count 不同名)',
   `favorite_count` bigint DEFAULT '0',
+  `external_id` bigint DEFAULT NULL COMMENT '外部元数据ID (itunes collectionId / deezer albumId)',
+  `metadata_source` varchar(16) DEFAULT NULL COMMENT '元数据来源: itunes / deezer',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

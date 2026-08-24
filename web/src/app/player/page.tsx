@@ -11,7 +11,6 @@ import { useAuthStore } from "@/store/authStore";
 import { useFavoriteStore, useIsFavorited } from "@/store/favoriteStore";
 import { useHistoryStore } from "@/store/historyStore";
 import { usePlayerStore } from "@/store/playerStore";
-import { buildEpisodeUrl } from "@/utils/mediaUrlBuilder";
 import type { MediaType } from "@/api/favorites";
 
 // 进度保存间隔 (毫秒)
@@ -57,11 +56,12 @@ function PlayerContent() {
   useEffect(() => {
     if (videoUrl) {
       setCurrentVideoUrl(videoUrl);
-    } else if (folderUrl) {
-      const url = buildEpisodeUrl(folderUrl, currentEpisode, format || undefined);
-      setCurrentVideoUrl(url);
+    } else {
+      // 不再回退到前端拼接: 那条路径的 base 是相对的 "/media", 在 CF Pages 静态部署下
+      // 会解析成 geassv3.bukahou.com/media/... = 404 而不是 CDN —— 给个坏地址比直接失败更难排查。
+      console.error("[player] 缺少后端提供的播放 URL", { mediaType, mediaId, episode: currentEpisode });
     }
-  }, [videoUrl, folderUrl, currentEpisode, format]);
+  }, [videoUrl, currentEpisode, mediaType, mediaId]);
 
   // 记录播放开始
   useEffect(() => {
@@ -132,9 +132,10 @@ function PlayerContent() {
       const storeUrl = usePlayerStore.getState().getEpisodeUrl(episode);
       if (storeUrl) {
         setCurrentVideoUrl(storeUrl);
-      } else if (folderUrl) {
-        const url = buildEpisodeUrl(folderUrl, episode, format || undefined);
-        setCurrentVideoUrl(url);
+      } else {
+        // 每集完整 URL 由 playerStore 提供 (来自后端 detail)。取不到就是真出问题了,
+        // 前端拼接兜底已移除 —— 理由同上方 useEffect。
+        console.error("[player] playerStore 中缺少该集的播放 URL", { mediaType, mediaId, episode });
       }
       setShowEpisodes(false);
 

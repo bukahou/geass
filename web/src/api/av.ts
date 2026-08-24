@@ -11,21 +11,10 @@ import {
   viewAvPost,
   queryAvUsedActresses,
 } from "@/api/generated/av/av";
-import type { AvDetail, AvPage, ListAvParams } from "@/api/generated/model";
+import type {AvDetail, AvPage} from "@/api/generated/model";
 
-export type { Av, AvDetail, AvPage } from "@/api/generated/model";
+export type {Av, AvDetail, AvPage} from "@/api/generated/model";
 
-// listAv: 旧 {order|actress|year|tag} 分发 → 新 /query。
-export function listAv(params?: ListAvParams): Promise<AvPage> {
-  return queryAv({
-    page: params?.page,
-    pageSize: params?.pageSize,
-    actress: params?.actress,
-    year: params?.year,
-    order: params?.order as any,
-    tagIds: params?.tag ? params.tag.split(",").map((s) => Number(s.trim())).filter((n) => !Number.isNaN(n)) : undefined,
-  });
-}
 
 export function searchAv(params: { keyword: string; page?: number; pageSize?: number }): Promise<AvPage> {
   return queryAv({ keyword: params.keyword, page: params.page, pageSize: params.pageSize });
@@ -46,4 +35,4 @@ export async function getAvActresses(): Promise<string[]> {
 
 // 可组合查询直通 (config 层组合筛选用)
 export { queryAv } from "@/api/generated/av/av";
-export type { AvQueryInput } from "@/api/generated/model";
+export type {AvQueryInput} from "@/api/generated/model";

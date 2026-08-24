@@ -13,10 +13,8 @@ import type {
   AlbumDetailInput,
   AlbumPage,
   AlbumQueryInput,
-  ListAlbumsParams,
   RandomAlbumsParams,
   RandomTracksParams,
-  SearchAlbumsParams,
   SearchTracksParams,
   Track,
   TrackDetail,
@@ -27,31 +25,6 @@ import { orvalMutator } from '../../core/request';
 
 
 
-  /**
- * category 优先; 否则按 order 排序 (play/favorite, 默认 play)。
- * @summary 专辑列表 (按 category 或 order)
- */
-export const listAlbums = (
-    params?: ListAlbumsParams,
- ) => {
-      return orvalMutator<AlbumPage>(
-      {url: `/api-old/albums`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 搜索专辑 (按标题或艺术家)
- */
-export const searchAlbums = (
-    params: SearchAlbumsParams,
- ) => {
-      return orvalMutator<AlbumPage>(
-      {url: `/api-old/albums/search`, method: 'GET',
-        params
-    },
-      );
-    }
   /**
  * @summary 随机专辑
  */
@@ -65,17 +38,6 @@ export const randomAlbums = (
       );
     }
   /**
- * @summary 专辑详情 (含 tracks)
- */
-export const getAlbumById = (
-    id: number,
- ) => {
-      return orvalMutator<AlbumDetail>(
-      {url: `/api-old/albums/${id}`, method: 'GET'
-    },
-      );
-    }
-  /**
  * @summary 专辑可组合筛选 (统一入口)
  */
 export const queryAlbums = (
@@ -85,17 +47,6 @@ export const queryAlbums = (
       {url: `/api/albums/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: albumQueryInput
-    },
-      );
-    }
-  /**
- * @summary 专辑在用分类 (去重)
- */
-export const queryAlbumsUsedCategories = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/albums/used-categories`, method: 'POST'
     },
       );
     }
@@ -147,12 +98,8 @@ export const getTrackById = (
     },
       );
     }
-  export type ListAlbumsResult = NonNullable<Awaited<ReturnType<typeof listAlbums>>>
-export type SearchAlbumsResult = NonNullable<Awaited<ReturnType<typeof searchAlbums>>>
-export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
-export type GetAlbumByIdResult = NonNullable<Awaited<ReturnType<typeof getAlbumById>>>
+  export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type QueryAlbumsResult = NonNullable<Awaited<ReturnType<typeof queryAlbums>>>
-export type QueryAlbumsUsedCategoriesResult = NonNullable<Awaited<ReturnType<typeof queryAlbumsUsedCategories>>>
 export type GetAlbumDetailPostResult = NonNullable<Awaited<ReturnType<typeof getAlbumDetailPost>>>
 export type SearchTracksResult = NonNullable<Awaited<ReturnType<typeof searchTracks>>>
 export type RandomTracksResult = NonNullable<Awaited<ReturnType<typeof randomTracks>>>

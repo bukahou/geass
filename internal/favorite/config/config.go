@@ -13,7 +13,7 @@ type Config struct {
 	GRPCPort string `env:"GEASS_FAVORITE_GRPC_PORT" envDefault:":9004"`
 
 	// MySQL/TiDB DSN
-	DBDSN string `env:"GEASS_FAVORITE_DB_DSN" envDefault:"bukahou:bukahou123@tcp(localhost:3306)/geass_v2?charset=utf8mb4&parseTime=True&loc=Local"`
+	DBDSN string `env:"GEASS_FAVORITE_DB_DSN,required"`
 
 	// media 服务 HTTP/2 地址 (用于 enrich 调 media)
 	MediaGRPCURL string `env:"GEASS_MEDIA_GRPC_URL" envDefault:"http://localhost:9002"`

@@ -15,7 +15,6 @@
  * 成人内容: 需 role>=2 (网关门禁)。
  */
 export {
-  listClip,
   rankClip,
   listClipByTags,
   listClipByActor,
@@ -24,7 +23,7 @@ export {
   incrementClipView,
 } from "@/api/generated/clip/clip";
 
-export type { Clip, ClipDetail, ClipEpisode, ClipPage } from "@/api/generated/model";
+export type {Clip, ClipDetail, ClipEpisode, ClipPage} from "@/api/generated/model";
 
 import { listClipUsedActors } from "@/api/generated/clip/clip";
 

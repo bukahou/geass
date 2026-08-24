@@ -9,6 +9,7 @@ import (
 
 	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
 	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Handler struct {
@@ -17,19 +18,6 @@ type Handler struct {
 
 func NewHandler(fav favoritev1connect.FavoriteServiceClient) *Handler {
 	return &Handler{svc: NewService(fav)}
-}
-
-func (h *Handler) ListFavorites(ctx context.Context, request api.ListFavoritesRequestObject) (api.ListFavoritesResponseObject, error) {
-	mediaType := ""
-	if request.Params.MediaType != nil {
-		mediaType = *request.Params.MediaType
-	}
-	p, ps := resolvePage(request.Params.Page, request.Params.PageSize)
-	page, err := h.svc.List(ctx, mediaType, p, ps)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListFavorites200JSONResponse(toPageDTO(page)), nil
 }
 
 func (h *Handler) ToggleFavorite(ctx context.Context, request api.ToggleFavoriteRequestObject) (api.ToggleFavoriteResponseObject, error) {
@@ -83,7 +71,7 @@ func (h *Handler) QueryFavorites(ctx context.Context, request api.QueryFavorites
 		}
 		pPtr, psPtr = request.Body.Page, request.Body.PageSize
 	}
-	p, ps := resolvePage(pPtr, psPtr)
+	p, ps := shared.ResolvePage(pPtr, psPtr)
 	page, err := h.svc.List(ctx, mediaType, p, ps)
 	if err != nil {
 		return nil, err

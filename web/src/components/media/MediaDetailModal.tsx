@@ -25,7 +25,6 @@ import { useFavoriteStore } from "@/store/favoriteStore";
 import type { MediaType } from "@/api/favorites";
 import { LoginModal, RegisterModal } from "@/components/auth";
 import type { MediaItemBase } from "@/utils/mediaAdapter";
-import { buildImageUrl, buildEpisodeUrl } from "@/utils/mediaUrlBuilder";
 import { formatReleaseDate } from "@/utils/dateFormat";
 
 interface MediaDetailModalProps {
@@ -125,13 +124,14 @@ export function MediaDetailModal({
     if (onPlay) {
       onPlay(item, episodeNum);
     } else {
-      // 默认行为：在新窗口打开视频
-      const videoUrl = buildEpisodeUrl(
-        item.folderURL,
-        episodeNum,
-        item.mediaFormat
-      );
-      window.open(videoUrl, "_blank");
+      // 没有 onPlay 时不再自行拼 URL。此前这里走 buildEpisodeUrl(item.folderURL, ...),
+      // 但 folderURL 早已恒为空 —— proto 把 media_folder 设为 reserved 后 API 就不返回它了,
+      // 那条兜底只会打开一个 404 地址。播放 URL 的唯一来源是后端 (CLAUDE.md #11)。
+      console.error("[MediaDetailModal] 缺少 onPlay 处理器, 无法播放", {
+        itemType: item.itemType,
+        id: item.id,
+        episode: episodeNum,
+      });
     }
 
     onClose();
@@ -160,7 +160,8 @@ export function MediaDetailModal({
 
   if (!isOpen || !item) return null;
 
-  const imageUrl = buildImageUrl(item.imageURL);
+  // 后端已拼好完整 CDN URL (CLAUDE.md #11), 前端只在缺图时兜一张占位
+  const imageUrl = item.imageURL || "/placeholder.png";
   const zh = locale === "zh";
   const displayTitle = locale === "zh" ? item.title : item.subtitle || item.title;
   const displaySubtitle = locale === "zh" ? item.subtitle : item.title;

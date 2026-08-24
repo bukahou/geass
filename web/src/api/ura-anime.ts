@@ -10,21 +10,11 @@ import {
   getUraAnimeDetailPost,
   viewUraAnimePost,
   queryUraAnimeUsedYears,
-  queryUraAnimeUsedSeries,
 } from "@/api/generated/uraanime/uraanime";
-import type { UraAnimeDetail, UraAnimePage, ListUraAnimeParams } from "@/api/generated/model";
+import type {UraAnimeDetail, UraAnimePage} from "@/api/generated/model";
 
-export type { UraAnime, UraAnimeDetail, UraAnimePage } from "@/api/generated/model";
+export type {UraAnime, UraAnimeDetail, UraAnimePage} from "@/api/generated/model";
 
-export function listUraAnime(params?: ListUraAnimeParams): Promise<UraAnimePage> {
-  return queryUraAnime({
-    page: params?.page,
-    pageSize: params?.pageSize,
-    year: params?.year,
-    order: params?.order as any,
-    tagIds: params?.tag ? params.tag.split(",").map((s) => Number(s.trim())).filter((n) => !Number.isNaN(n)) : undefined,
-  });
-}
 
 export function searchUraAnime(params: { keyword: string; page?: number; pageSize?: number }): Promise<UraAnimePage> {
   return queryUraAnime({ keyword: params.keyword, page: params.page, pageSize: params.pageSize });
@@ -43,11 +33,6 @@ export async function getUraAnimeReleaseYears(): Promise<string[]> {
   return (await queryUraAnimeUsedYears()) ?? [];
 }
 
-/** 系列下拉 (在用, 去重) — 重构后接上后端 POST /api/uraanime/used-series。 */
-export async function getUraAnimeSeries(): Promise<string[]> {
-  return (await queryUraAnimeUsedSeries()) ?? [];
-}
-
 // 可组合查询直通 (config 层组合筛选用)
 export { queryUraAnime } from "@/api/generated/uraanime/uraanime";
-export type { UraAnimeQueryInput } from "@/api/generated/model";
+export type {UraAnimeQueryInput} from "@/api/generated/model";

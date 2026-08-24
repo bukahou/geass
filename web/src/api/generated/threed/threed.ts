@@ -12,7 +12,6 @@ import type {
   ThreedByTagsInput,
   ThreedDetail,
   ThreedDetailInput,
-  ThreedListInput,
   ThreedPage,
   ThreedRankingInput,
   ThreedSearchInput,
@@ -23,19 +22,6 @@ import { orvalMutator } from '../../core/request';
 
 
 
-  /**
- * @summary 3D 列表 (分页浏览)
- */
-export const listThreed = (
-    threedListInput: ThreedListInput,
- ) => {
-      return orvalMutator<ThreedPage>(
-      {url: `/api-old/threed/list`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: threedListInput
-    },
-      );
-    }
   /**
  * @summary 3D 排序列表 (view/favorite/release)
  */
@@ -112,8 +98,7 @@ export const incrementThreedView = (
     },
       );
     }
-  export type ListThreedResult = NonNullable<Awaited<ReturnType<typeof listThreed>>>
-export type RankThreedResult = NonNullable<Awaited<ReturnType<typeof rankThreed>>>
+  export type RankThreedResult = NonNullable<Awaited<ReturnType<typeof rankThreed>>>
 export type ListThreedByTagsResult = NonNullable<Awaited<ReturnType<typeof listThreedByTags>>>
 export type SearchThreedResult = NonNullable<Awaited<ReturnType<typeof searchThreed>>>
 export type ListThreedUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listThreedUsedTags>>>

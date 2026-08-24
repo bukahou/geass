@@ -12,7 +12,6 @@
  * 成人内容: 需 role>=2 (网关门禁)。
  */
 export {
-  listThreed,
   rankThreed,
   listThreedByTags,
   searchThreed,
@@ -20,4 +19,4 @@ export {
   incrementThreedView,
 } from "@/api/generated/threed/threed";
 
-export type { Threed, ThreedDetail, ThreedEpisode, ThreedPage } from "@/api/generated/model";
+export type {Threed, ThreedDetail, ThreedEpisode, ThreedPage} from "@/api/generated/model";

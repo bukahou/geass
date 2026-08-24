@@ -99,14 +99,6 @@ func (h *Handler) Logout(ctx context.Context, request api.LogoutRequestObject) (
 
 // ===== 当前用户资料 (需登录) =====
 
-func (h *Handler) GetCurrentUser(ctx context.Context, _ api.GetCurrentUserRequestObject) (api.GetCurrentUserResponseObject, error) {
-	user, err := h.svc.GetCurrentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return api.GetCurrentUser200JSONResponse(toAuthUserDTO(user)), nil
-}
-
 // GetCurrentUserPost POST /api/user/info — 当前用户信息 (POST 版, 空 body)。
 func (h *Handler) GetCurrentUserPost(ctx context.Context, _ api.GetCurrentUserPostRequestObject) (api.GetCurrentUserPostResponseObject, error) {
 	user, err := h.svc.GetCurrentUser(ctx)

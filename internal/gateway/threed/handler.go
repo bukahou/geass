@@ -19,18 +19,6 @@ func NewHandler(media *client.MediaClients) *Handler {
 	return &Handler{svc: NewService(media)}
 }
 
-func (h *Handler) ListThreed(ctx context.Context, request api.ListThreedRequestObject) (api.ListThreedResponseObject, error) {
-	var page, pageSize *int32
-	if request.Body != nil {
-		page, pageSize = request.Body.Page, request.Body.PageSize
-	}
-	p, err := h.svc.List(ctx, page, pageSize)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListThreed200JSONResponse(toThreedPageDTO(p)), nil
-}
-
 func (h *Handler) RankThreed(ctx context.Context, request api.RankThreedRequestObject) (api.RankThreedResponseObject, error) {
 	var order *string
 	var page, pageSize *int32

@@ -8,8 +8,6 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
-  ListUraAnimeParams,
-  SearchUraAnimeParams,
   Tag,
   UraAnimeDetail,
   UraAnimeDetailInput,
@@ -23,53 +21,6 @@ import { orvalMutator } from '../../core/request';
 
 
   /**
- * 优先级 (高→低): tag > year > order(默认 release)。
- * @summary 里番列表 (按 query 过滤)
- */
-export const listUraAnime = (
-    params?: ListUraAnimeParams,
- ) => {
-      return orvalMutator<UraAnimePage>(
-      {url: `/api-old/uraanime`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 关键词搜索里番
- */
-export const searchUraAnime = (
-    params: SearchUraAnimeParams,
- ) => {
-      return orvalMutator<UraAnimePage>(
-      {url: `/api-old/uraanime/search`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
- * @summary 里番详情 (含播放 url + tagIds)
- */
-export const getUraAnimeById = (
-    id: number,
- ) => {
-      return orvalMutator<UraAnimeDetail>(
-      {url: `/api-old/uraanime/${id}`, method: 'GET'
-    },
-      );
-    }
-  /**
- * @summary 观看数 +1
- */
-export const incrementUraAnimeView = (
-    id: number,
- ) => {
-      return orvalMutator<void>(
-      {url: `/api-old/uraanime/${id}/view`, method: 'POST'
-    },
-      );
-    }
-  /**
  * @summary lifan 在用题材标签 (去重, POST 版)
  */
 export const queryUraAnimeUsedTags = (
@@ -77,20 +28,6 @@ export const queryUraAnimeUsedTags = (
  ) => {
       return orvalMutator<Tag[]>(
       {url: `/api/uraanime/used-tags`, method: 'POST'
-    },
-      );
-    }
-  /**
- * 仅返回【被至少一部 uraanime 关联过】的题材标签, 区别于 /api/tags?type=lifan
- * (全量字典, 含未使用的预留标签)。网关编排: uraanime.ListUsedTagIDs → tag.ListByIDs。
- *
- * @summary lifan 在用题材标签 (去重)
- */
-export const listUraAnimeUsedTags = (
-
- ) => {
-      return orvalMutator<Tag[]>(
-      {url: `/api-old/uraanime/used-tags`, method: 'GET'
     },
       );
     }
@@ -104,28 +41,6 @@ export const queryUraAnime = (
       {url: `/api/uraanime/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: uraAnimeQueryInput
-    },
-      );
-    }
-  /**
- * @summary lifan 在用系列 (去重)
- */
-export const queryUraAnimeUsedSeries = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/uraanime/used-series`, method: 'POST'
-    },
-      );
-    }
-  /**
- * @summary lifan 在用制作方 (去重)
- */
-export const queryUraAnimeUsedStudios = (
-
- ) => {
-      return orvalMutator<string[]>(
-      {url: `/api-old/uraanime/used-studios`, method: 'POST'
     },
       );
     }
@@ -166,15 +81,8 @@ export const viewUraAnimePost = (
     },
       );
     }
-  export type ListUraAnimeResult = NonNullable<Awaited<ReturnType<typeof listUraAnime>>>
-export type SearchUraAnimeResult = NonNullable<Awaited<ReturnType<typeof searchUraAnime>>>
-export type GetUraAnimeByIdResult = NonNullable<Awaited<ReturnType<typeof getUraAnimeById>>>
-export type IncrementUraAnimeViewResult = NonNullable<Awaited<ReturnType<typeof incrementUraAnimeView>>>
-export type QueryUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedTags>>>
-export type ListUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof listUraAnimeUsedTags>>>
+  export type QueryUraAnimeUsedTagsResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedTags>>>
 export type QueryUraAnimeResult = NonNullable<Awaited<ReturnType<typeof queryUraAnime>>>
-export type QueryUraAnimeUsedSeriesResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedSeries>>>
-export type QueryUraAnimeUsedStudiosResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedStudios>>>
 export type QueryUraAnimeUsedYearsResult = NonNullable<Awaited<ReturnType<typeof queryUraAnimeUsedYears>>>
 export type GetUraAnimeDetailPostResult = NonNullable<Awaited<ReturnType<typeof getUraAnimeDetailPost>>>
 export type ViewUraAnimePostResult = NonNullable<Awaited<ReturnType<typeof viewUraAnimePost>>>

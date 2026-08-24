@@ -41,16 +41,18 @@ const mediaTypeOptions: { key: MediaType; icon: typeof Film }[] = [
   { key: "album", icon: Music },
 ];
 
-// 扩展历史项包含媒体详情
+// 扩展历史项包含媒体详情。
+//
+// media 的形状**就是后端 MediaInfo DTO 的形状** —— 服务端只出 {id, mediaType, title, coverUrl}
+// 四个字段 (见 internal/gateway/history/mapper.go)。此处此前有一个按 mediaType 分发的
+// extractMediaInfo, 读的是 titleCn / titleJp / mediaFolder / totalEpisodes 等**根本不存在**
+// 的字段, 所有 || 链都落到空值 —— 70 行分发的产出与它自己的 default 分支完全相同。
+// mediaInfo 曾被声明为 any, 这是它能编译通过、且长期无人察觉的原因。
 interface HistoryWithMedia extends History {
   media?: {
     title: string;
-    subtitle?: string;
     coverUrl: string;
-    folderUrl?: string;
-    totalEpisodes?: number;
   };
-  mediaInfo?: any;
 }
 
 // 按日期分组的历史
@@ -58,80 +60,6 @@ interface GroupedHistory {
   dateKey: string;
   dateLabel: string;
   items: HistoryWithMedia[];
-}
-
-// 从 mediaInfo 提取媒体信息
-function extractMediaInfo(mediaType: string, mediaInfo: any): HistoryWithMedia["media"] | undefined {
-  if (!mediaInfo) return undefined;
-
-  switch (mediaType) {
-    case "anime":
-      return {
-        title: mediaInfo.title || mediaInfo.titleCn || mediaInfo.titleJp || mediaInfo.cnName || mediaInfo.jpName || "",
-        subtitle: mediaInfo.titleJp || mediaInfo.jpName || "",
-        coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
-        folderUrl: mediaInfo.mediaFolder || mediaInfo.videoURL || "",
-        totalEpisodes: mediaInfo.totalEpisodes || mediaInfo.episodes || 1,
-      };
-    case "drama":
-      return {
-        title: mediaInfo.titleCn || mediaInfo.titleOriginal || "",
-        subtitle: mediaInfo.titleOriginal || mediaInfo.actors || "",
-        coverUrl: mediaInfo.coverUrl || "",
-        folderUrl: mediaInfo.mediaFolder || "",
-        totalEpisodes: mediaInfo.totalEpisodes || 1,
-      };
-    case "av":
-      return {
-        title: mediaInfo.title || "",
-        subtitle: mediaInfo.code || "",
-        coverUrl: mediaInfo.coverUrl || "",
-        folderUrl: mediaInfo.mediaFolder || "",
-        totalEpisodes: 1,
-      };
-    case "ura_anime":
-      return {
-        title: mediaInfo.titleJp || mediaInfo.title || "",
-        coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
-        folderUrl: mediaInfo.mediaFolder || mediaInfo.videoURL || "",
-        totalEpisodes: mediaInfo.episodes || 1,
-      };
-    case "threed":
-      return {
-        title: mediaInfo.title || "",
-        subtitle: mediaInfo.studio || "",
-        coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
-        folderUrl: mediaInfo.mediaFolder || "",
-        totalEpisodes: mediaInfo.totalEpisodes || 1,
-      };
-    case "clip":
-      return {
-        title: mediaInfo.title || "",
-        subtitle: mediaInfo.actors || mediaInfo.maker || "",
-        coverUrl: mediaInfo.coverUrl || mediaInfo.imageURL || "",
-        folderUrl: mediaInfo.mediaFolder || "",
-        totalEpisodes: mediaInfo.totalEpisodes || 1,
-      };
-    case "movie":
-      // 电影恒单集; 后端 mediaInfo 主标题即 title_cn
-      return {
-        title: mediaInfo.title || "",
-        subtitle: mediaInfo.titleOriginal || "",
-        coverUrl: mediaInfo.coverUrl || "",
-        folderUrl: mediaInfo.mediaFolder || "",
-        totalEpisodes: 1,
-      };
-    default:
-      // 兜底: 历史接口的 mediaInfo 本就是类型无关的 {title, coverUrl},
-      // 新媒体类型上线时即使这里没来得及加 case, 也别降级成 "ID: xxx" + 空封面
-      // (movie 曾在此栽过 —— 后端/移动端都正常, 仅 web 因漏 case 显示绿块)
-      return {
-        title: mediaInfo.title || "",
-        coverUrl: mediaInfo.coverUrl || "",
-        folderUrl: "",
-        totalEpisodes: 1,
-      };
-  }
 }
 
 // 获取日期key (YYYY-MM-DD)
@@ -448,7 +376,7 @@ export default function HistoryPage() {
               {/* 横向卡片列表 - 最多6个一行 */}
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                 {group.items.map((history) => {
-                  const media = history.media || extractMediaInfo(history.mediaType, history.mediaInfo);
+                  const media = history.media ?? history.mediaInfo;
                   return (
                     <div
                       key={history.id}

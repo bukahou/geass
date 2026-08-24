@@ -5,8 +5,11 @@
 ##   - push to dev (日常开发)
 ##   - pull_request to main (dev → main PR 验证)
 ## 行为:
-##   - go build ./... + go vet ./... (整 module 一次, 不分服务)
+##   - go build ./... + go vet ./... + go test ./... (整 module 一次, 不分服务)
 ##   - 不推镜像, 不发包
+##
+## ⚠️ go test 是 2026-08-24 才加的 —— 此前这个 workflow 名叫 test 却只做 build+vet,
+##    仓里全部测试包在 CI 中一次都没执行过 (ACL 门禁、schema 一致性等护栏形同虚设)。
 ## main branch protection 配 "test" 为 required status check, 失败则 PR 不能 merge
 ## ============================================================
 
@@ -45,3 +48,8 @@ jobs:
 
       - name: Vet all
         run: go vet ./...
+
+      # 护栏在这里生效: gateway ACL 门禁、schema↔model 一致性、URL 拼接约定等。
+      # 不加 -race: 现有测试均为纯函数与 httptest, 无并发场景, 加了只是拖慢 CI。
+      - name: Test all
+        run: go test ./...

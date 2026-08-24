@@ -26,6 +26,12 @@ type Album struct {
 	FavoriteCount int64     `gorm:"column:favorite_count"`
 	CreatedAt     time.Time `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt     time.Time `gorm:"column:updated_at;autoUpdateTime"`
+
+	// ExternalID / MetadataSource 是外部元数据来源的溯源信息 (74 张专辑中 51 张有值),
+	// 由音乐元数据补全流程写入。跟 av.dmm_cid / drama.tmdb_id 同性质:
+	// **外部稳定键, 仅入库去重与回填用, 不出 proto / OpenAPI** —— 前端无使用场景。
+	ExternalID     int64  `gorm:"column:external_id"`     // itunes collectionId / deezer albumId
+	MetadataSource string `gorm:"column:metadata_source"` // "itunes" / "deezer"
 }
 
 // TableName 显式指定 (DB 表名 albums 复数, Go 包名 album 单数)。

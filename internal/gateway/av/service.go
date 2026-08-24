@@ -13,6 +13,7 @@ import (
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Service struct {
@@ -49,49 +50,6 @@ func (s *Service) ListActresses(ctx context.Context) ([]string, error) {
 	return resp.Msg.Actresses, nil
 }
 
-func (s *Service) ListAv(ctx context.Context, params api.ListAvParams) (*avv1.Page, error) {
-	p, ps := resolvePage(params.Page, params.PageSize)
-	switch {
-	case nonEmpty(params.Tag):
-		tagIDs, err := parseTagIDs(*params.Tag)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := s.media.Av.ListByTags(ctx, client.NewMediaRequest(ctx, &avv1.ListByTagsRequest{TagIds: tagIDs, Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	case nonEmpty(params.Actress):
-		resp, err := s.media.Av.ListByActress(ctx, client.NewMediaRequest(ctx, &avv1.ListByActressRequest{Actress: *params.Actress, Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	case nonEmpty(params.Year):
-		resp, err := s.media.Av.ListByYear(ctx, client.NewMediaRequest(ctx, &avv1.ListByYearRequest{Year: *params.Year, Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	default:
-		resp, err := s.media.Av.ListByOrder(ctx, client.NewMediaRequest(ctx, &avv1.ListByOrderRequest{OrderBy: orderFieldOf(params.Order), Page: p, PageSize: ps}))
-		if err != nil {
-			return nil, err
-		}
-		return resp.Msg.Page, nil
-	}
-}
-
-func (s *Service) SearchAv(ctx context.Context, keyword string, page, pageSize *int32) (*avv1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
-	resp, err := s.media.Av.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &avv1.SearchByKeywordRequest{Keyword: keyword, Page: p, PageSize: ps}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Page, nil
-}
-
 func (s *Service) GetAv(ctx context.Context, id int64) (*avv1.AVDetail, error) {
 	resp, err := s.media.Av.GetByID(ctx, client.NewMediaRequest(ctx, &avv1.GetByIDRequest{Id: id}))
 	if err != nil {
@@ -110,7 +68,7 @@ func (s *Service) Query(ctx context.Context, in *api.AvQueryInput) (*avv1.Page, 
 	if in == nil {
 		in = &api.AvQueryInput{}
 	}
-	p, ps := resolvePage(in.Page, in.PageSize)
+	p, ps := shared.ResolvePage(in.Page, in.PageSize)
 	req := &avv1.QueryRequest{Page: p, PageSize: ps}
 	if in.TagIds != nil {
 		req.TagIds = *in.TagIds
@@ -137,22 +95,6 @@ func (s *Service) Query(ctx context.Context, in *api.AvQueryInput) (*avv1.Page, 
 	return resp.Msg.Page, nil
 }
 
-func (s *Service) ListUsedMakers(ctx context.Context) ([]string, error) {
-	resp, err := s.media.Av.ListUsedMakers(ctx, client.NewMediaRequest(ctx, &avv1.ListUsedMakersRequest{}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Makers, nil
-}
-
-func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
-	resp, err := s.media.Av.ListUsedYears(ctx, client.NewMediaRequest(ctx, &avv1.ListUsedYearsRequest{}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Years, nil
-}
-
 // avOrderFromStr 字符串 → 下游 OrderField (默认 release)。
 func avOrderFromStr(s string) avv1.OrderField {
 	switch s {
@@ -166,7 +108,7 @@ func avOrderFromStr(s string) avv1.OrderField {
 }
 
 // orderFieldOf 比较 enum 字符串值 (生成常量名会随重生成 flip-flop), 默认 release。
-func orderFieldOf(order *api.ListAvParamsOrder) avv1.OrderField {
+func orderFieldOf(order *string) avv1.OrderField {
 	o := "release"
 	if order != nil && *order != "" {
 		o = string(*order)
@@ -179,18 +121,6 @@ func orderFieldOf(order *api.ListAvParamsOrder) avv1.OrderField {
 	default:
 		return avv1.OrderField_ORDER_FIELD_RELEASE_DATE
 	}
-}
-
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
 }
 
 func nonEmpty(s *string) bool { return s != nil && *s != "" }
