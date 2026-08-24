@@ -15,4 +15,5 @@ export const DramaQueryInputOrder = {
   view: 'view',
   favorite: 'favorite',
   release: 'release',
+  rating: 'rating',
 } as const;

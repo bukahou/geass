@@ -149,7 +149,7 @@ func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.
 	if urls == nil {
 		return nil, notFound("drama")
 	}
-	return connect.NewResponse(&dramav1.ListEpisodeURLsResponse{Episodes: episodeURLsToProto(urls)}), nil
+	return connect.NewResponse(&dramav1.ListEpisodeURLsResponse{Episodes: episodeViewsToProto(urls)}), nil
 }
 
 func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.GetEpisodeURLRequest]) (*connect.Response[dramav1.GetEpisodeURLResponse], error) {
@@ -160,7 +160,7 @@ func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.Ge
 	if url == nil {
 		return nil, notFound("episode")
 	}
-	return connect.NewResponse(&dramav1.GetEpisodeURLResponse{Episode: episodeURLToProto(url)}), nil
+	return connect.NewResponse(&dramav1.GetEpisodeURLResponse{Episode: episodeViewToProto(url)}), nil
 }
 
 func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[dramav1.GetTagIDsRequest]) (*connect.Response[dramav1.GetTagIDsResponse], error) {

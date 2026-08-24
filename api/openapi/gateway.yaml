@@ -3486,19 +3486,27 @@ components:
         favoriteCount: { type: integer, format: int64 }
         createdAt:     { type: string, format: date-time, nullable: true }
         updatedAt:     { type: string, format: date-time, nullable: true }
+        seasonNumber:   { type: integer, format: int32, description: "TMDb 季号 (同剧不同季是独立条目)" }
+        director:       { type: string, description: "导演 (逗号分隔)" }
+        actors:         { type: string, description: "主演前 5 位 (逗号分隔)" }
+        rating:         { type: number, format: double, description: "TMDb 评分 0.0-10.0, 0=无评分" }
+        backdropUrl:    { type: string, description: "横版剧照 16:9 (完整 CDN URL), 详情页大图" }
+        episodeRuntime: { type: integer, format: int32, description: "单集时长(分钟), 0=未知" }
+        endDate:        { type: string, format: date-time, nullable: true, description: "完结日期 (填充率低, 判断完结请用 isCompleted)" }
 
     DramaEpisode:
       type: object
-      description: 单集 (含后端拼好的完整可播放 URL)。drama 集只有集号 + URL。
+      description: 单集 (含后端拼好的完整可播放 URL)
       required: [episodeNum, url]
       properties:
         episodeNum: { type: integer, format: int32 }
         url:        { type: string, description: 完整 HLS/视频 URL (后端已拼接) }
+        title:      { type: string, description: "集标题 (drama_episodes 子表; 无子表数据时缺省)" }
 
     DramaDetail:
       type: object
-      description: 影视剧详情 = 主体 + 所有集 + tagIds
-      required: [drama, episodes, tagIds]
+      description: 影视剧详情 = 主体 + 所有集 + tagIds + 剧照 URL 列表
+      required: [drama, episodes, tagIds, stillUrls]
       properties:
         drama:
           $ref: '#/components/schemas/Drama'
@@ -3509,6 +3517,10 @@ components:
         tagIds:
           type: array
           items: { type: integer, format: int64 }
+        stillUrls:
+          type: array
+          description: "剧照完整 URL (后端按张数拼好, 顺序 1..N); 无剧照为 []"
+          items: { type: string }
 
     DramaPage:
       type: object
@@ -3534,7 +3546,7 @@ components:
         country:  { type: string, description: 国家代码 精确 }
         year:     { type: string, description: 年份 精确 }
         keyword:  { type: string, description: title 多列模糊 }
-        order:    { type: string, enum: [view, favorite, release] }
+        order:    { type: string, enum: [view, favorite, release, rating] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 

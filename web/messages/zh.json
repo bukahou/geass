@@ -188,7 +188,9 @@
     "director": "导演",
     "actors": "出演",
     "stills": "剧照",
-    "stillsLightbox": "剧照 {current} / {total}"
+    "stillsLightbox": "剧照 {current} / {total}",
+    "season": "第 {num} 季",
+    "episodeRuntime": "{num} 分钟/集"
   },
   "player": {
     "back": "返回",

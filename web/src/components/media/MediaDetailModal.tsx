@@ -240,6 +240,13 @@ export function MediaDetailModal({
               </p>
             )}
 
+            {/* 季号 (drama): 同一部剧的不同季是独立条目, 标题上未必看得出来 */}
+            {item.seasonNumber != null && item.seasonNumber > 0 && (
+              <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">
+                {t("season", { num: item.seasonNumber })}
+              </p>
+            )}
+
             {/* 英文标题 (av, r18.dev) */}
             {item.titleEn && (
               <p className="text-xs text-gray-400 dark:text-gray-500 mb-2 line-clamp-2">
@@ -280,6 +287,13 @@ export function MediaDetailModal({
                 <span className="flex items-center gap-1">
                   <Clock className="w-4 h-4" />
                   {item.runtime} {zh ? "分钟" : "分"}
+                </span>
+              )}
+              {/* 单集时长 (drama): 语义是"每集约 N 分", 与 runtime 的"全片 N 分钟"不同 */}
+              {item.episodeRuntime != null && item.episodeRuntime > 0 && (
+                <span className="flex items-center gap-1">
+                  <Clock className="w-4 h-4" />
+                  {t("episodeRuntime", { num: item.episodeRuntime })}
                 </span>
               )}
               {item.country && (

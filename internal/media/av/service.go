@@ -2,7 +2,6 @@ package av
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/bukahou/geass-v3/internal/media/shared"
 )
@@ -315,26 +314,15 @@ func (s *service) toDetail(ctx context.Context, a *AV) (*AVDetail, error) {
 		AV:        a,
 		URL:       s.buildURL(a),
 		TagIDs:    tagIDs,
-		StillURLs: stillURLs(s.urlBuilder, a.MediaFolder, a.StillsCount),
+		StillURLs: s.urlBuilder.BuildStillURLs(a.MediaFolder, stillPattern, a.StillsCount),
 	}
 	return detail, nil
 }
 
-// stillURLs 按剧照张数展开成完整 URL 列表。
-//
-// 路径约定 <folder>stills/jp-{1..N}.jpg 只在这里 (读) 与转码脚本 (写) 两处出现;
-// 前端只消费成品 URL, 不知道也不该知道这条约定 (CLAUDE.md #11: 媒体 URL 一律后端拼接)。
-// count <= 0 或 folder 为空时返回空切片而非 nil, 让 mapper 稳定输出 [] 而不是 null。
-func stillURLs(b *shared.URLBuilder, folder string, count int32) []string {
-	if count <= 0 || folder == "" {
-		return []string{}
-	}
-	urls := make([]string, 0, count)
-	for i := int32(1); i <= count; i++ {
-		urls = append(urls, b.BuildFolderFileURL(folder, fmt.Sprintf("stills/jp-%d.jpg", i)))
-	}
-	return urls
-}
+// stillPattern 是 av 剧照的文件名模板 (转码脚本按此命名写入 S3)。
+// 这条约定只在这里 (读) 与转码脚本 (写) 两处出现; 前端只消费成品 URL
+// (CLAUDE.md #11: 媒体 URL 一律后端拼接)。drama 用的是不带 jp- 前缀的模板。
+const stillPattern = "stills/jp-%d.jpg"
 
 func (s *service) enrichCoverURL(a *AV) {
 	if a == nil {

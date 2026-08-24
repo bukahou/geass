@@ -113,7 +113,7 @@ func (s *Service) ListUsedYears(ctx context.Context) ([]string, error) {
 }
 
 // ListEpisodes 取某剧所有集 (含可播放 URL)。
-func (s *Service) ListEpisodes(ctx context.Context, dramaID int64) ([]*dramav1.EpisodeURL, error) {
+func (s *Service) ListEpisodes(ctx context.Context, dramaID int64) ([]*dramav1.EpisodeView, error) {
 	resp, err := s.media.Drama.ListEpisodeURLs(ctx, client.NewMediaRequest(ctx, &dramav1.ListEpisodeURLsRequest{DramaId: dramaID}))
 	if err != nil {
 		return nil, err
@@ -122,7 +122,7 @@ func (s *Service) ListEpisodes(ctx context.Context, dramaID int64) ([]*dramav1.E
 }
 
 // GetEpisode 取某剧指定集。
-func (s *Service) GetEpisode(ctx context.Context, dramaID int64, num int32) (*dramav1.EpisodeURL, error) {
+func (s *Service) GetEpisode(ctx context.Context, dramaID int64, num int32) (*dramav1.EpisodeView, error) {
 	resp, err := s.media.Drama.GetEpisodeURL(ctx, client.NewMediaRequest(ctx, &dramav1.GetEpisodeURLRequest{
 		DramaId:    dramaID,
 		EpisodeNum: num,
@@ -260,6 +260,8 @@ func orderFieldOf(by api.RankDramaParamsBy) dramav1.OrderField {
 		return dramav1.OrderField_ORDER_FIELD_FAVORITE_COUNT
 	case "release":
 		return dramav1.OrderField_ORDER_FIELD_RELEASE_DATE
+	case "rating":
+		return dramav1.OrderField_ORDER_FIELD_RATING
 	default:
 		return dramav1.OrderField_ORDER_FIELD_UNSPECIFIED
 	}

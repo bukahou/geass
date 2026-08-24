@@ -41,7 +41,7 @@ const SORT_OPTIONS = [
   { key: "favorite", labelZh: "最多收藏", labelJa: "お気に入り" },
 ];
 
-/** 评分档: 仅全量有评分且 API 支持 rating 排序的资源 (anime / movie) 追加 */
+/** 评分档: 仅全量有评分且 API 支持 rating 排序的资源 (anime / drama / movie) 追加 */
 const RATING_SORT = { key: "rating", labelZh: "评分最高", labelJa: "高評価" };
 
 const banners = (prefix: string, count: number) =>
@@ -112,7 +112,7 @@ const animeResource: MediaResourceConfig = {
 const dramaResource: MediaResourceConfig = {
   key: "drama", titleZh: "影视剧", titleJa: "ドラマ",
   minRole: 0, cardLayout: "poster", bannerImages: banners("drama", 4),
-  sortOptions: SORT_OPTIONS,
+  sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "country", labelZh: "地区", labelJa: "地域", loadOptions: listDramaUsedCountries },
     { key: "year", labelZh: "年份", labelJa: "年", loadOptions: async () => (await queryDramaUsedYears()) ?? [] },
@@ -124,7 +124,7 @@ const dramaResource: MediaResourceConfig = {
       order: q.sort as DramaQueryInput["order"], page, pageSize,
     });
     return (p.list ?? []).map((d) => card(d.id, d.titleCn, d.titleOriginal, d.coverUrl, "drama", d.viewCount, d.favoriteCount,
-      { badge: episodeBadge(d.totalEpisodes, d.isCompleted, "集") }));
+      { rating: d.rating, badge: episodeBadge(d.totalEpisodes, d.isCompleted, "集") }));
   },
   fetchUsedTags: getDramaUsedTags,
   fetchDetail: async (id, tagNames) => {

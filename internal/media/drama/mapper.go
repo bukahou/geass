@@ -36,6 +36,14 @@ func dramaToProto(d *Drama) *dramav1.Drama {
 		FavoriteCount: d.FavoriteCount,
 		CreatedAt:     timestampOrNil(d.CreatedAt),
 		UpdatedAt:     timestampOrNil(d.UpdatedAt),
+		// TMDb 扩列 (tmdb_id / stills_count 不出契约: 前者是外部键, 后者以 still_urls 形式出)。
+		SeasonNumber:   d.SeasonNumber,
+		Director:       d.Director,
+		Actors:         d.Actors,
+		Rating:         d.Rating,
+		BackdropUrl:    d.BackdropURL,
+		EpisodeRuntime: d.EpisodeRuntime,
+		EndDate:        timestampOrNil(d.EndDate),
 	}
 }
 
@@ -47,20 +55,21 @@ func dramasToProto(items []*Drama) []*dramav1.Drama {
 	return result
 }
 
-func episodeURLToProto(e *EpisodeURL) *dramav1.EpisodeURL {
+func episodeViewToProto(e *EpisodeView) *dramav1.EpisodeView {
 	if e == nil {
 		return nil
 	}
-	return &dramav1.EpisodeURL{
+	return &dramav1.EpisodeView{
 		EpisodeNum: e.EpisodeNum,
 		Url:        e.URL,
+		Title:      e.Title,
 	}
 }
 
-func episodeURLsToProto(items []*EpisodeURL) []*dramav1.EpisodeURL {
-	result := make([]*dramav1.EpisodeURL, len(items))
+func episodeViewsToProto(items []*EpisodeView) []*dramav1.EpisodeView {
+	result := make([]*dramav1.EpisodeView, len(items))
 	for i, e := range items {
-		result[i] = episodeURLToProto(e)
+		result[i] = episodeViewToProto(e)
 	}
 	return result
 }
@@ -70,9 +79,10 @@ func dramaDetailToProto(d *DramaDetail) *dramav1.DramaDetail {
 		return nil
 	}
 	return &dramav1.DramaDetail{
-		Drama:    dramaToProto(d.Drama),
-		Episodes: episodeURLsToProto(d.Episodes),
-		TagIds:   d.TagIDs,
+		Drama:     dramaToProto(d.Drama),
+		Episodes:  episodeViewsToProto(d.Episodes),
+		TagIds:    d.TagIDs,
+		StillUrls: d.StillURLs,
 	}
 }
 
@@ -98,6 +108,8 @@ func orderFieldFromProto(o dramav1.OrderField) OrderField {
 		return OrderByFavoriteCount
 	case dramav1.OrderField_ORDER_FIELD_VIEW_COUNT:
 		return OrderByViewCount
+	case dramav1.OrderField_ORDER_FIELD_RATING:
+		return OrderByRating
 	case dramav1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

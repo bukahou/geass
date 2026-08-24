@@ -126,6 +126,7 @@ func (e ClipRankingInputOrder) Valid() bool {
 // Defines values for DramaQueryInputOrder.
 const (
 	DramaQueryInputOrderFavorite DramaQueryInputOrder = "favorite"
+	DramaQueryInputOrderRating   DramaQueryInputOrder = "rating"
 	DramaQueryInputOrderRelease  DramaQueryInputOrder = "release"
 	DramaQueryInputOrderView     DramaQueryInputOrder = "view"
 )
@@ -134,6 +135,8 @@ const (
 func (e DramaQueryInputOrder) Valid() bool {
 	switch e {
 	case DramaQueryInputOrderFavorite:
+		return true
+	case DramaQueryInputOrderRating:
 		return true
 	case DramaQueryInputOrderRelease:
 		return true
@@ -755,6 +758,12 @@ type ClipViewInput struct {
 
 // Drama 影视剧元数据 (列表项)。int64 字段为 number, 时间为 ISO8601 string。
 type Drama struct {
+	// Actors 主演前 5 位 (逗号分隔)
+	Actors *string `json:"actors,omitempty"`
+
+	// BackdropUrl 横版剧照 16:9 (完整 CDN URL), 详情页大图
+	BackdropUrl *string `json:"backdropUrl,omitempty"`
+
 	// Country 国家/地区 CN/JP/KR/US
 	Country *string `json:"country,omitempty"`
 
@@ -763,13 +772,28 @@ type Drama struct {
 	CreatedAt   *time.Time `json:"createdAt,omitempty"`
 	Description *string    `json:"description,omitempty"`
 
+	// Director 导演 (逗号分隔)
+	Director *string `json:"director,omitempty"`
+
 	// DramaType 电视剧/电影/...
-	DramaType     *string    `json:"dramaType,omitempty"`
-	FavoriteCount *int64     `json:"favoriteCount,omitempty"`
-	Id            int64      `json:"id"`
-	IsCompleted   *bool      `json:"isCompleted,omitempty"`
-	ReleaseDate   *time.Time `json:"releaseDate,omitempty"`
-	TitleCn       string     `json:"titleCn"`
+	DramaType *string `json:"dramaType,omitempty"`
+
+	// EndDate 完结日期 (填充率低, 判断完结请用 isCompleted)
+	EndDate *time.Time `json:"endDate,omitempty"`
+
+	// EpisodeRuntime 单集时长(分钟), 0=未知
+	EpisodeRuntime *int32 `json:"episodeRuntime,omitempty"`
+	FavoriteCount  *int64 `json:"favoriteCount,omitempty"`
+	Id             int64  `json:"id"`
+	IsCompleted    *bool  `json:"isCompleted,omitempty"`
+
+	// Rating TMDb 评分 0.0-10.0, 0=无评分
+	Rating      *float64   `json:"rating,omitempty"`
+	ReleaseDate *time.Time `json:"releaseDate,omitempty"`
+
+	// SeasonNumber TMDb 季号 (同剧不同季是独立条目)
+	SeasonNumber *int32 `json:"seasonNumber,omitempty"`
+	TitleCn      string `json:"titleCn"`
 
 	// TitleOriginal 原始语言标题
 	TitleOriginal *string    `json:"titleOriginal,omitempty"`
@@ -778,12 +802,15 @@ type Drama struct {
 	ViewCount     *int64     `json:"viewCount,omitempty"`
 }
 
-// DramaDetail 影视剧详情 = 主体 + 所有集 + tagIds
+// DramaDetail 影视剧详情 = 主体 + 所有集 + tagIds + 剧照 URL 列表
 type DramaDetail struct {
 	// Drama 影视剧元数据 (列表项)。int64 字段为 number, 时间为 ISO8601 string。
 	Drama    Drama          `json:"drama"`
 	Episodes []DramaEpisode `json:"episodes"`
-	TagIds   []int64        `json:"tagIds"`
+
+	// StillUrls 剧照完整 URL (后端按张数拼好, 顺序 1..N); 无剧照为 []
+	StillUrls []string `json:"stillUrls"`
+	TagIds    []int64  `json:"tagIds"`
 }
 
 // DramaDetailInput defines model for DramaDetailInput.
@@ -791,9 +818,12 @@ type DramaDetailInput struct {
 	Id int64 `json:"id"`
 }
 
-// DramaEpisode 单集 (含后端拼好的完整可播放 URL)。drama 集只有集号 + URL。
+// DramaEpisode 单集 (含后端拼好的完整可播放 URL)
 type DramaEpisode struct {
 	EpisodeNum int32 `json:"episodeNum"`
+
+	// Title 集标题 (drama_episodes 子表; 无子表数据时缺省)
+	Title *string `json:"title,omitempty"`
 
 	// Url 完整 HLS/视频 URL (后端已拼接)
 	Url string `json:"url"`

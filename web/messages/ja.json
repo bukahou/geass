@@ -188,7 +188,9 @@
     "director": "監督",
     "actors": "出演",
     "stills": "スチール",
-    "stillsLightbox": "スチール {current} / {total}"
+    "stillsLightbox": "スチール {current} / {total}",
+    "season": "シーズン {num}",
+    "episodeRuntime": "{num}分/話"
   },
   "player": {
     "back": "戻る",
