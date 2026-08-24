@@ -10,8 +10,6 @@ import {
   getDramaDetailPost,
   viewDramaPost,
   queryDramaUsedCountries,
-  listDramaEpisodes,
-  getDramaEpisode,
 } from "@/api/generated/drama/drama";
 import type {
   DramaDetail,
@@ -64,7 +62,7 @@ export async function listDramaUsedCountries(): Promise<string[]> {
   return (await queryDramaUsedCountries()) ?? [];
 }
 
-export { listDramaEpisodes, getDramaEpisode };
+// 同 anime: 分集随 /api/drama/detail 一并返回, 无需单独端点。
 
 // 可组合查询直通 (config 层组合筛选用)
 export { queryDrama } from "@/api/generated/drama/drama";

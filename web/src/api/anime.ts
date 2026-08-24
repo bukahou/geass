@@ -13,8 +13,6 @@ import {
   queryAnime,
   getAnimeDetailPost,
   viewAnimePost,
-  listAnimeEpisodes,
-  getAnimeEpisode,
 } from "@/api/generated/anime/anime";
 import type {
   AnimeDetail,
@@ -66,7 +64,8 @@ export function incrementAnimeView(id: number) {
 }
 
 // 集相关暂保留 (详情已含 episodes; 这两个旧接口仍可用)。
-export { listAnimeEpisodes, getAnimeEpisode };
+// 分集列表/单集不再单独暴露: 详情端点 (/api/anime/detail) 已随 AnimeDetail 返回全部集,
+// 原先那两个 re-export 走的是 /api-old, 且无任何应用层调用者。
 
 // 可组合查询直通 (config 层组合筛选用: keyword+tagIds+year+order 任意 AND)
 export { queryAnime } from "@/api/generated/anime/anime";

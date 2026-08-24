@@ -10,7 +10,6 @@ import {
   getUraAnimeDetailPost,
   viewUraAnimePost,
   queryUraAnimeUsedYears,
-  queryUraAnimeUsedSeries,
 } from "@/api/generated/uraanime/uraanime";
 import type { UraAnimeDetail, UraAnimePage, ListUraAnimeParams } from "@/api/generated/model";
 
@@ -41,11 +40,6 @@ export function incrementUraAnimeView(id: number) {
 /** 年份下拉 (在用, 去重) — 重构后接上后端 POST /api/uraanime/used-years。 */
 export async function getUraAnimeReleaseYears(): Promise<string[]> {
   return (await queryUraAnimeUsedYears()) ?? [];
-}
-
-/** 系列下拉 (在用, 去重) — 重构后接上后端 POST /api/uraanime/used-series。 */
-export async function getUraAnimeSeries(): Promise<string[]> {
-  return (await queryUraAnimeUsedSeries()) ?? [];
 }
 
 // 可组合查询直通 (config 层组合筛选用)
