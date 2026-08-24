@@ -143,7 +143,7 @@ geass-v3/
       - 后端把成品完整 URL（`https://s3-static.bukahou.com/...`）拼好放进 API 响应；**前端只消费，禁止自己拼 CDN 路径 / 集号 / m3u8 后缀**。
       - 单/多集自适应在后端兜：`total_episodes` NULL 或 1 → `BuildSingleEpisodeURL`、>1 → `BuildMultiEpisodeURL`；前端永远拿「一个 url 列表」，不判断单多集。
       - 新媒体资源（threed / clip…）一律遵守：后端 `detail` 返回拼好的分集 URL 列表，前端直接渲染。
-      - ⚠️ `web/src/utils/mediaUrlBuilder.ts` 是**历史遗留兜底**（base 用 `/media`，与后端 CDN 已偏差），正常播放路径不走它（player 优先用后端返回的 `url`，取不到才 fallback）。**新资源禁止使用 / 扩展它**，存量待专门一轮迁移后删除。
+      - ✅ 前端**已无第二套 URL 拼接**：`web/src/utils/mediaUrlBuilder.ts` 于 2026-08-24 删除（它 base 用相对路径 `/media`，CF Pages 静态部署下会解析到站点自身而非 CDN）。播放 URL 取不到时前端**显式报错**，不再回退到本地拼接——给一个 404 地址比直接失败更难排查。剩下的 `utils/media-url.ts` 只保留 `buildCoverUrl` / `buildAudioUrl` 两个函数。
       - 理由：拼 URL 是业务规则（路径格式 / 补零 / 单多集 / 未来防盗链签名）。前后端各写一套 = 必然漂移（已发生）。集中后端一处，改 CDN / 路径 / 加签名前端零感知。
 
 ## 设计决策清单
