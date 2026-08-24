@@ -24,7 +24,7 @@ type Config struct {
 	GRPCPort string `env:"GEASS_MEDIA_GRPC_PORT" envDefault:":9002"`
 
 	// MySQL/TiDB DSN: "user:pwd@tcp(host:port)/db?charset=utf8mb4&parseTime=True&loc=Local"
-	DBDSN string `env:"GEASS_MEDIA_DB_DSN" envDefault:"bukahou:bukahou123@tcp(localhost:3306)/geass_v2?charset=utf8mb4&parseTime=True&loc=Local"`
+	DBDSN string `env:"GEASS_MEDIA_DB_DSN,required"`
 
 	// 静态资源 CDN base URL
 	CDNBaseURL string `env:"GEASS_MEDIA_CDN_BASE_URL" envDefault:"https://s3-static.bukahou.com"`

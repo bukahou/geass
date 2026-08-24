@@ -10,9 +10,9 @@ import (
 // 稳定为 [] 而非 null, 否则前端 detail.stillUrls.length 直接炸。
 func TestToAvDetailDTO_EmptyListsAreNeverNil(t *testing.T) {
 	cases := map[string]*avv1.AVDetail{
-		"下游返回 nil":        nil,
-		"字段全空":           {Av: &avv1.AV{Id: 1}},
-		"显式空切片":          {Av: &avv1.AV{Id: 1}, TagIds: []int64{}, StillUrls: []string{}},
+		"下游返回 nil": nil,
+		"字段全空":     {Av: &avv1.AV{Id: 1}},
+		"显式空切片":    {Av: &avv1.AV{Id: 1}, TagIds: []int64{}, StillUrls: []string{}},
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {

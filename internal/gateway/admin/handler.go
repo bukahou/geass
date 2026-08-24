@@ -9,6 +9,7 @@ import (
 
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Handler struct {
@@ -24,7 +25,7 @@ func (h *Handler) ListUsers(ctx context.Context, request api.ListUsersRequestObj
 	if request.Params.Status != nil {
 		statusFilter = *request.Params.Status
 	}
-	page, pageSize := resolvePage(request.Params.Page, request.Params.PageSize)
+	page, pageSize := shared.ResolvePage(request.Params.Page, request.Params.PageSize)
 
 	pageData, err := h.svc.ListUsers(ctx, page, pageSize, statusFilter)
 	if err != nil {
@@ -43,7 +44,7 @@ func (h *Handler) QueryUsers(ctx context.Context, request api.QueryUsersRequestO
 		}
 		pPtr, psPtr = request.Body.Page, request.Body.PageSize
 	}
-	page, pageSize := resolvePage(pPtr, psPtr)
+	page, pageSize := shared.ResolvePage(pPtr, psPtr)
 	pageData, err := h.svc.ListUsers(ctx, page, pageSize, statusFilter)
 	if err != nil {
 		return nil, err
@@ -69,17 +70,4 @@ func (h *Handler) UpdateUserStatus(ctx context.Context, request api.UpdateUserSt
 		return nil, err
 	}
 	return api.UpdateUserStatus204Response{}, nil
-}
-
-// resolvePage 解析分页参数 (缺省 page=1 / pageSize=20)。
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
 }

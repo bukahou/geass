@@ -7,6 +7,7 @@ import (
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
 	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Service struct {
@@ -18,7 +19,7 @@ func NewService(media *client.MediaClients) *Service {
 }
 
 func (s *Service) List(ctx context.Context, page, pageSize *int32) (*threedv1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Threed.ListAll(ctx, client.NewMediaRequest(ctx, &threedv1.ListAllRequest{Page: p, PageSize: ps}))
 	if err != nil {
 		return nil, err
@@ -27,7 +28,7 @@ func (s *Service) List(ctx context.Context, page, pageSize *int32) (*threedv1.Pa
 }
 
 func (s *Service) Ranking(ctx context.Context, order *string, page, pageSize *int32) (*threedv1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Threed.ListByOrder(ctx, client.NewMediaRequest(ctx, &threedv1.ListByOrderRequest{
 		OrderBy: orderFieldOf(order), Page: p, PageSize: ps,
 	}))
@@ -38,7 +39,7 @@ func (s *Service) Ranking(ctx context.Context, order *string, page, pageSize *in
 }
 
 func (s *Service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize *int32) (*threedv1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Threed.ListByTags(ctx, client.NewMediaRequest(ctx, &threedv1.ListByTagsRequest{
 		TagIds: tagIDs, Page: p, PageSize: ps,
 	}))
@@ -49,7 +50,7 @@ func (s *Service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 }
 
 func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*threedv1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Threed.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &threedv1.SearchByKeywordRequest{
 		Keyword: keyword, Page: p, PageSize: ps,
 	}))
@@ -103,16 +104,4 @@ func orderFieldOf(order *string) threedv1.OrderField {
 	default:
 		return threedv1.OrderField_ORDER_FIELD_RELEASE_DATE
 	}
-}
-
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
 }

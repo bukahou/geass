@@ -367,8 +367,12 @@ deploy/docker/
 - ❌ **各服务自己 `slog.SetDefault`** (统一由 `pkg/otel.Init()` 装配, 见「日志 & 可观测性」)
 - ❌ 日志 / 错误文本写英文 (slog msg / errors.New / fmt.Errorf 必须中文, 仅 key 字段英文)
 - ❌ 用 `fmt.Println` / `log.Println` 等非结构化打印 (统一 slog)
+  - **例外**: `cmd/devstack/` 是本地多进程启动器 (CLI), 彩色终端输出用结构化日志反而是错的
 - ❌ 引入 `zap` / `logrus` / `zerolog` (slog 已够用, "标准 > 私有")
-- ❌ 引入 chi / echo / gin (Connect-RPC + net/http 已够用)
+- ❌ **业务代码**直接依赖 web 框架 (chi / echo / gin) —— 业务侧 Connect-RPC + net/http 已够用
+  - **例外**: `pkg/server/{nethttp,chi,echo,gin}/` 是 types.Server 接口的多份实现, 属训练资产
+    (见「设计原则 #10」), 由 `cmd/*/main.go` 的 `_` import 择一启用, 默认 nethttp。
+    这三个框架因此出现在 go.mod, 是有意为之而非疏漏
 - ❌ **直接 push main**（必须经 dev → main PR + auto-merge）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）

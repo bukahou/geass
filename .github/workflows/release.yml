@@ -47,42 +47,62 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
+            # shared = 真正被所有服务编译进去的东西。
+            # 两条刻意的排除:
+            #   - 文档 (**/*.md): 改 internal/media/av/README.md 曾让 media 无谓重建一次
+            #   - gen/openapi/**: 只有 gateway 消费 (oapi-codegen 产的 REST DTO), 放全局
+            #     会让每次改 OpenAPI 都重建 6 个镜像 —— 已实测发生过一次
             shared: &shared
               - 'pkg/**'
-              - 'gen/openapi/**'
               - 'go.mod'
               - 'go.sum'
               - 'deploy/docker/**'
               - '.github/workflows/release.yml'
+              - '!**/*.md'
             auth:
               - *shared
               - 'cmd/auth/**'
               - 'internal/auth/**'
               - 'gen/auth/**'
+              - '!**/*.md'
             user:
               - *shared
               - 'cmd/user/**'
               - 'internal/user/**'
               - 'gen/user/**'
+              - '!**/*.md'
             media:
               - *shared
               - 'cmd/media/**'
               - 'internal/media/**'
               - 'gen/media/**'
+              - '!**/*.md'
             history:
               - *shared
               - 'cmd/history/**'
               - 'internal/history/**'
               - 'gen/history/**'
+              - '!**/*.md'
             favorite:
               - *shared
               - 'cmd/favorite/**'
               - 'internal/favorite/**'
               - 'gen/favorite/**'
+              - '!**/*.md'
+            # gateway 是 BFF, 编译期依赖**全部下游**的 gen 包 + 自己的 gen/openapi。
+            # 此前只经 shared 拿到 gen/openapi, 下游 proto 单独变更时 gateway 不会重建 ——
+            # 字段重命名一类的不兼容改动会让线上 gateway 与新下游对不上。
             gateway:
               - *shared
               - 'cmd/gateway/**'
               - 'internal/gateway/**'
+              - 'gen/openapi/**'
+              - 'gen/auth/**'
+              - 'gen/user/**'
+              - 'gen/media/**'
+              - 'gen/history/**'
+              - 'gen/favorite/**'
+              - '!**/*.md'
 
       - name: Build services array
         id: set-services

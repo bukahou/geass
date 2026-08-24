@@ -17,7 +17,7 @@ import (
 type Config struct {
 	// ========== 基础 ==========
 	GRPCPort   string `env:"GEASS_USER_GRPC_PORT"   envDefault:":9001"`
-	DBDSN      string `env:"GEASS_USER_DB_DSN"      envDefault:"bukahou:bukahou123@tcp(localhost:3306)/geass_v2?charset=utf8mb4&parseTime=True&loc=Local"`
+	DBDSN      string `env:"GEASS_USER_DB_DSN,required"`
 	ServerKind string `env:"GEASS_USER_SERVER_KIND" envDefault:"nethttp"`
 
 	// ========== auth 服务 (Mode B 必需) ==========

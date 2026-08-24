@@ -15,7 +15,7 @@ type Config struct {
 
 	// JWT 签名密钥 (生产必须从 K8s Secret 注入, 长度 >= 32 字节)。
 	// 注: 开发默认值仅供本地, 切勿用于生产。
-	JWTSecret string `env:"GEASS_JWT_SECRET" envDefault:"dev-only-unsafe-key-do-not-use-in-production"`
+	JWTSecret string `env:"GEASS_JWT_SECRET,required"`
 
 	// JWT issuer (iss claim), 默认 "geass-auth"。
 	Issuer string `env:"GEASS_JWT_ISSUER" envDefault:"geass-auth"`

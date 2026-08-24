@@ -13,6 +13,7 @@ import (
 	uraanimev1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Service struct {
@@ -41,7 +42,7 @@ func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
 }
 
 func (s *Service) List(ctx context.Context, params api.ListUraAnimeParams) (*uraanimev1.Page, error) {
-	p, ps := resolvePage(params.Page, params.PageSize)
+	p, ps := shared.ResolvePage(params.Page, params.PageSize)
 	switch {
 	case nonEmpty(params.Tag):
 		tagIDs, err := parseTagIDs(*params.Tag)
@@ -69,7 +70,7 @@ func (s *Service) List(ctx context.Context, params api.ListUraAnimeParams) (*ura
 }
 
 func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*uraanimev1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.UraAnime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &uraanimev1.SearchByKeywordRequest{Keyword: keyword, Page: p, PageSize: ps}))
 	if err != nil {
 		return nil, err
@@ -95,7 +96,7 @@ func (s *Service) Query(ctx context.Context, in *api.UraAnimeQueryInput) (*uraan
 	if in == nil {
 		in = &api.UraAnimeQueryInput{}
 	}
-	p, ps := resolvePage(in.Page, in.PageSize)
+	p, ps := shared.ResolvePage(in.Page, in.PageSize)
 	req := &uraanimev1.QueryRequest{Page: p, PageSize: ps}
 	if in.TagIds != nil {
 		req.TagIds = *in.TagIds
@@ -172,18 +173,6 @@ func orderFieldOf(order *api.ListUraAnimeParamsOrder) uraanimev1.OrderField {
 	default:
 		return uraanimev1.OrderField_ORDER_FIELD_RELEASE_DATE
 	}
-}
-
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
 }
 
 func nonEmpty(s *string) bool { return s != nil && *s != "" }

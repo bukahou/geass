@@ -9,6 +9,7 @@ import (
 
 	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 	api "github.com/bukahou/geass-v3/gen/openapi"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Handler struct {
@@ -24,7 +25,7 @@ func (h *Handler) ListHistory(ctx context.Context, request api.ListHistoryReques
 	if request.Params.MediaType != nil {
 		mediaType = *request.Params.MediaType
 	}
-	p, ps := resolvePage(request.Params.Page, request.Params.PageSize)
+	p, ps := shared.ResolvePage(request.Params.Page, request.Params.PageSize)
 	page, err := h.svc.List(ctx, mediaType, p, ps)
 	if err != nil {
 		return nil, err
@@ -89,7 +90,7 @@ func (h *Handler) QueryHistory(ctx context.Context, request api.QueryHistoryRequ
 		}
 		pPtr, psPtr = request.Body.Page, request.Body.PageSize
 	}
-	p, ps := resolvePage(pPtr, psPtr)
+	p, ps := shared.ResolvePage(pPtr, psPtr)
 	page, err := h.svc.List(ctx, mediaType, p, ps)
 	if err != nil {
 		return nil, err

@@ -59,15 +59,3 @@ func (s *Service) GetAnimeEpisodeProgress(ctx context.Context, animeID int64, ep
 	}
 	return resp.Msg.Item, nil
 }
-
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
-}

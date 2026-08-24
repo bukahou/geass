@@ -22,6 +22,7 @@ import (
 	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 // Service 编排 anime BFF 对下游 media 的调用。
@@ -72,7 +73,7 @@ func (s *Service) IncrementView(ctx context.Context, id int64) error {
 
 // Search 关键词搜索。
 func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*animev1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Anime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &animev1.SearchByKeywordRequest{
 		Keyword:  keyword,
 		Page:     p,
@@ -86,7 +87,7 @@ func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *in
 
 // Rank 排行榜, 按 by 维度映射下游 OrderField。
 func (s *Service) Rank(ctx context.Context, by api.RankAnimeParamsBy, page, pageSize *int32) (*animev1.Page, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
 		OrderBy:  orderFieldOf(by),
 		Page:     p,
@@ -103,7 +104,7 @@ func (s *Service) Rank(ctx context.Context, by api.RankAnimeParamsBy, page, page
 // 互斥优先级 (高→低): tag(+season) > season > type > studio > year > 全部。
 // (优先级定义见 api/openapi/gateway.yaml listAnime 描述)
 func (s *Service) List(ctx context.Context, params api.ListAnimeParams) (*animev1.Page, error) {
-	p, ps := resolvePage(params.Page, params.PageSize)
+	p, ps := shared.ResolvePage(params.Page, params.PageSize)
 
 	switch {
 	case nonEmpty(params.Tag):
@@ -195,7 +196,7 @@ func (s *Service) Query(ctx context.Context, in *api.AnimeQueryInput) (*animev1.
 	if in == nil {
 		in = &api.AnimeQueryInput{}
 	}
-	p, ps := resolvePage(in.Page, in.PageSize)
+	p, ps := shared.ResolvePage(in.Page, in.PageSize)
 	req := &animev1.QueryRequest{Page: p, PageSize: ps}
 	if in.TagIds != nil {
 		req.TagIds = *in.TagIds
@@ -296,19 +297,6 @@ func orderFieldOf(by api.RankAnimeParamsBy) animev1.OrderField {
 	default:
 		return animev1.OrderField_ORDER_FIELD_UNSPECIFIED
 	}
-}
-
-// resolvePage 解析分页参数, 应用默认值 (page=1, pageSize=20)。
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
 }
 
 // nonEmpty 判断指针字符串非 nil 且非空。

@@ -7,6 +7,7 @@ import (
 	albumv1 "github.com/bukahou/geass-v3/gen/media/album/v1"
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Service struct {
@@ -21,7 +22,7 @@ func NewService(media *client.MediaClients) *Service {
 
 // ListAlbums: category 优先, 否则按 order (默认 play)。
 func (s *Service) ListAlbums(ctx context.Context, params api.ListAlbumsParams) (*albumv1.AlbumPage, error) {
-	p, ps := resolvePage(params.Page, params.PageSize)
+	p, ps := shared.ResolvePage(params.Page, params.PageSize)
 	if params.Category != nil && *params.Category != "" {
 		resp, err := s.media.Album.ListByCategory(ctx, client.NewMediaRequest(ctx, &albumv1.ListByCategoryRequest{
 			Category: *params.Category,
@@ -51,7 +52,7 @@ func (s *Service) ListAlbums(ctx context.Context, params api.ListAlbumsParams) (
 
 // SearchAlbums: by=artist → SearchByArtist, 否则 SearchByTitle。
 func (s *Service) SearchAlbums(ctx context.Context, keyword string, by *api.SearchAlbumsParamsBy, page, pageSize *int32) (*albumv1.AlbumPage, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	if by != nil && *by == "artist" {
 		resp, err := s.media.Album.SearchByArtist(ctx, client.NewMediaRequest(ctx, &albumv1.SearchByArtistRequest{
 			Artist:   keyword,
@@ -95,7 +96,7 @@ func (s *Service) Query(ctx context.Context, in *api.AlbumQueryInput) (*albumv1.
 	if in == nil {
 		in = &api.AlbumQueryInput{}
 	}
-	p, ps := resolvePage(in.Page, in.PageSize)
+	p, ps := shared.ResolvePage(in.Page, in.PageSize)
 	req := &albumv1.QueryRequest{Page: p, PageSize: ps}
 	if in.Category != nil {
 		req.Category = *in.Category
@@ -136,7 +137,7 @@ func albumOrderFromStr(s string) albumv1.OrderField {
 // ===== Track 级 =====
 
 func (s *Service) SearchTracks(ctx context.Context, keyword string, page, pageSize *int32) (*albumv1.TrackPage, error) {
-	p, ps := resolvePage(page, pageSize)
+	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Album.SearchTracksByTitle(ctx, client.NewMediaRequest(ctx, &albumv1.SearchTracksByTitleRequest{
 		Title:    keyword,
 		Page:     p,
@@ -165,18 +166,6 @@ func (s *Service) GetTrack(ctx context.Context, id int64) (*albumv1.TrackDetail,
 }
 
 // ===== 工具 =====
-
-func resolvePage(page, pageSize *int32) (int32, int32) {
-	p := int32(1)
-	if page != nil && *page > 0 {
-		p = *page
-	}
-	ps := int32(20)
-	if pageSize != nil && *pageSize > 0 {
-		ps = *pageSize
-	}
-	return p, ps
-}
 
 func resolveLimit(limit *int32) int32 {
 	if limit != nil && *limit > 0 {
