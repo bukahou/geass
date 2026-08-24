@@ -33,4 +33,21 @@ export interface Drama {
   createdAt?: string | null;
   /** @nullable */
   updatedAt?: string | null;
+  /** TMDb 季号 (同剧不同季是独立条目) */
+  seasonNumber?: number;
+  /** 导演 (逗号分隔) */
+  director?: string;
+  /** 主演前 5 位 (逗号分隔) */
+  actors?: string;
+  /** TMDb 评分 0.0-10.0, 0=无评分 */
+  rating?: number;
+  /** 横版剧照 16:9 (完整 CDN URL), 详情页大图 */
+  backdropUrl?: string;
+  /** 单集时长(分钟), 0=未知 */
+  episodeRuntime?: number;
+  /**
+     * 完结日期 (填充率低, 判断完结请用 isCompleted)
+     * @nullable
+     */
+  endDate?: string | null;
 }

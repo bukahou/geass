@@ -107,6 +107,25 @@ func (b *URLBuilder) BuildFolderFileURL(folder, file string) string {
 	return b.cdnBaseURL + normalizePath(folder) + strings.TrimLeft(file, "/")
 }
 
+// BuildStillURLs 按张数把剧照展开成完整 URL 列表 (顺序 = 1..count)。
+//
+// 各资源的剧照文件名模板不同 (av 是 "stills/jp-%d.jpg", drama 是 "stills/%d.jpg"),
+// 故由调用方传入 pattern —— 唯一的变化点就是这一个参数, 拼接与边界处理共用。
+// pattern 必须含且仅含一个 %d 占位符 (1-based 序号)。
+//
+// count <= 0 / folder 为空 / pattern 为空 → 返回**空切片而非 nil**:
+// 契约层 (proto repeated → JSON array) 要稳定输出 [], 不能是 null。
+func (b *URLBuilder) BuildStillURLs(folder, pattern string, count int32) []string {
+	if count <= 0 || folder == "" || pattern == "" {
+		return []string{}
+	}
+	urls := make([]string, 0, count)
+	for i := int32(1); i <= count; i++ {
+		urls = append(urls, b.BuildFolderFileURL(folder, fmt.Sprintf(pattern, i)))
+	}
+	return urls
+}
+
 // normalizePath 规范化路径: 确保以 "/" 开头 + 以 "/" 结尾, 便于拼接。
 //   "anime_hls/X"   → "/anime_hls/X/"
 //   "/anime_hls/X/" → "/anime_hls/X/"

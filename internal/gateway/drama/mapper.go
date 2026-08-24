@@ -35,36 +35,44 @@ func toDramaDTO(p *dramav1.Drama) api.Drama {
 		return api.Drama{}
 	}
 	return api.Drama{
-		Id:            p.Id,
-		TitleCn:       p.TitleCn,
-		TitleOriginal: ptr(p.TitleOriginal),
-		Description:   ptr(p.Description),
-		CoverUrl:      p.CoverUrl,
-		DramaType:     ptr(p.DramaType),
-		Country:       ptr(p.Country),
-		TotalEpisodes: ptr(p.TotalEpisodes),
-		IsCompleted:   ptr(p.IsCompleted),
-		ReleaseDate:   timePtr(p.ReleaseDate),
-		ViewCount:     ptr(p.ViewCount),
-		FavoriteCount: ptr(p.FavoriteCount),
-		CreatedAt:     timePtr(p.CreatedAt),
-		UpdatedAt:     timePtr(p.UpdatedAt),
+		Id:             p.Id,
+		TitleCn:        p.TitleCn,
+		TitleOriginal:  ptr(p.TitleOriginal),
+		Description:    ptr(p.Description),
+		CoverUrl:       p.CoverUrl,
+		DramaType:      ptr(p.DramaType),
+		Country:        ptr(p.Country),
+		TotalEpisodes:  ptr(p.TotalEpisodes),
+		IsCompleted:    ptr(p.IsCompleted),
+		ReleaseDate:    timePtr(p.ReleaseDate),
+		ViewCount:      ptr(p.ViewCount),
+		FavoriteCount:  ptr(p.FavoriteCount),
+		CreatedAt:      timePtr(p.CreatedAt),
+		UpdatedAt:      timePtr(p.UpdatedAt),
+		SeasonNumber:   ptr(p.SeasonNumber),
+		Director:       ptr(p.Director),
+		Actors:         ptr(p.Actors),
+		Rating:         ptr(p.Rating),
+		BackdropUrl:    ptr(p.BackdropUrl),
+		EpisodeRuntime: ptr(p.EpisodeRuntime),
+		EndDate:        timePtr(p.EndDate),
 	}
 }
 
 // toDramaEpisodeDTO 把 proto EpisodeURL → 对外 DTO DramaEpisode (只 num + url)。
-func toDramaEpisodeDTO(p *dramav1.EpisodeURL) api.DramaEpisode {
+func toDramaEpisodeDTO(p *dramav1.EpisodeView) api.DramaEpisode {
 	if p == nil {
 		return api.DramaEpisode{}
 	}
 	return api.DramaEpisode{
 		EpisodeNum: p.EpisodeNum,
 		Url:        p.Url,
+		Title:      ptr(p.Title),
 	}
 }
 
 // toDramaEpisodeDTOs 批量转换集列表 (保证非 nil)。
-func toDramaEpisodeDTOs(ps []*dramav1.EpisodeURL) []api.DramaEpisode {
+func toDramaEpisodeDTOs(ps []*dramav1.EpisodeView) []api.DramaEpisode {
 	out := make([]api.DramaEpisode, 0, len(ps))
 	for _, p := range ps {
 		out = append(out, toDramaEpisodeDTO(p))
@@ -75,16 +83,22 @@ func toDramaEpisodeDTOs(ps []*dramav1.EpisodeURL) []api.DramaEpisode {
 // toDramaDetailDTO 把 proto DramaDetail → 对外 DTO DramaDetail。
 func toDramaDetailDTO(p *dramav1.DramaDetail) api.DramaDetail {
 	if p == nil {
-		return api.DramaDetail{Episodes: []api.DramaEpisode{}, TagIds: []int64{}}
+		return api.DramaDetail{Episodes: []api.DramaEpisode{}, TagIds: []int64{}, StillUrls: []string{}}
 	}
 	tagIDs := p.TagIds
 	if tagIDs == nil {
 		tagIDs = []int64{}
 	}
+	// protojson 会把空 repeated 省略成 nil, 但对外 required 字段不能是 null。
+	stillURLs := p.StillUrls
+	if stillURLs == nil {
+		stillURLs = []string{}
+	}
 	return api.DramaDetail{
-		Drama:    toDramaDTO(p.Drama),
-		Episodes: toDramaEpisodeDTOs(p.Episodes),
-		TagIds:   tagIDs,
+		Drama:     toDramaDTO(p.Drama),
+		Episodes:  toDramaEpisodeDTOs(p.Episodes),
+		TagIds:    tagIDs,
+		StillUrls: stillURLs,
 	}
 }
 

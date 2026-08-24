@@ -10,7 +10,6 @@ import (
 // Repository 封装 drama 资源的所有数据访问 (主表 + 关联表)。
 //
 // 跟 anime.Repository 的差异:
-//   - 删除 episode 相关方法 (drama 无 drama_episodes 子表)
 //   - 删除 ListByStudio / ListBySeason (drama 表无对应字段)
 //   - 新增 ListByCountry (drama 独有 country 字段)
 //   - ListByYear 用 release_date 年份, 不是 anime 的 season 前缀匹配
@@ -40,6 +39,9 @@ type Repository interface {
 	ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
 	// Query 全维度可组合筛选 (重构统一入口): 按非空字段动态叠加 AND 条件。
 	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Drama, int64, error)
+
+	// 子表 (2026-08-23 起启用 drama_episodes, 此前集数靠 total_episodes 硬生成)
+	ListEpisodesByDramaID(ctx context.Context, dramaID int64) ([]*Episode, error)
 
 	// Tag 关联
 	ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]int64, error)
@@ -264,6 +266,21 @@ func (r *repository) ListByCountryAndTags(ctx context.Context, country string, t
 }
 
 // ============ 关联查询 (Tag ID) ============
+
+// ListEpisodesByDramaID 取一部剧的全部集, 按集号升序 (跟 anime 同模式)。
+// 没有集记录时返回空切片, 由 service 决定如何降级。
+func (r *repository) ListEpisodesByDramaID(ctx context.Context, dramaID int64) ([]*Episode, error) {
+	var items []*Episode
+
+	err := r.db.WithContext(ctx).
+		Where("drama_id = ?", dramaID).
+		Order("episode_num ASC").
+		Find(&items).Error
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 func (r *repository) ListTagIDsByDramaID(ctx context.Context, dramaID int64) ([]int64, error) {
 	var ids []int64

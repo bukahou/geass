@@ -6,19 +6,23 @@ import (
 	"github.com/bukahou/geass-v3/internal/media/shared"
 )
 
-// EpisodeURL 是单集播放 URL 的视图 (无 Episode struct, 因为 drama 无 drama_episodes 子表)。
-// 跟 anime.EpisodeView 比, 没有集标题 (drama 不存每集详情)。
-type EpisodeURL struct {
+// EpisodeView 是单集视图: 集号 + 标题 + 拼好的播放 URL。
+//
+// 刻意用扁平结构而非 anime.EpisodeView 的嵌套 (*Episode + URL) ——
+// 后者把 DB 主键 / 外键 / created_at 一并带到契约层, 前端用不上。
+type EpisodeView struct {
 	EpisodeNum int32
+	Title      string
 	URL        string
 }
 
-// DramaDetail 是详情视图: 主体 + 所有集 URL + tag ID 列表。
-// 跟 anime.AnimeDetail 比, episodes 字段是 EpisodeURL[] (不是 EpisodeView[])。
+// DramaDetail 是详情视图: 主体 + 所有集 + tag ID 列表 + 剧照 URL。
 type DramaDetail struct {
 	*Drama
-	Episodes []*EpisodeURL
+	Episodes []*EpisodeView
 	TagIDs   []int64
+	// StillURLs 是剧照完整 URL, 顺序 1..N; 无剧照为空切片 (非 nil, 契约层稳定输出 [])。
+	StillURLs []string
 }
 
 // Page 是分页列表的统一返回结构。
@@ -32,8 +36,8 @@ type Page struct {
 // Service 是 drama 资源的业务层接口 (16 个方法, 跟 anime.Service 1:1 对照少 2 多 1)。
 //
 // 关键差异 (跟 anime.Service):
-//   - 删 GetEpisodes / GetEpisodeByNum (drama 无 episode 子表)
-//   - 加 ListEpisodeURLs / GetEpisodeURL (按 total_episodes 动态生成)
+//   - 集数方法名为 ListEpisodeURLs / GetEpisodeURL (历史沿用; 2026-08-23 起
+//     改为读 drama_episodes 子表, 返回含标题的完整视图)
 //   - 删 ListByStudio / ListBySeason / ListByFilter (season+tags)
 //   - 加 ListByCountry / ListByCountryAndTags / ListByFilter (country+tags)
 type Service interface {
@@ -53,8 +57,8 @@ type Service interface {
 	// Query 全维度可组合筛选 (重构统一入口)。
 	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
 
-	ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeURL, error)
-	GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeURL, error)
+	ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeView, error)
+	GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeView, error)
 
 	GetTagIDs(ctx context.Context, dramaID int64) ([]int64, error)
 
@@ -94,10 +98,12 @@ func (s *service) GetByID(ctx context.Context, id int64) (*DramaDetail, error) {
 	if d == nil {
 		return nil, nil
 	}
-	s.enrichCoverURL(d)
+	s.enrichImageURLs(d)
 
-	// drama 无 episodes 子表, 按 total_episodes 动态生成 URL 列表
-	episodes := s.generateEpisodeURLs(d)
+	episodes, err := s.buildEpisodeViews(ctx, d)
+	if err != nil {
+		return nil, err
+	}
 
 	tagIDs, err := s.repo.ListTagIDsByDramaID(ctx, id)
 	if err != nil {
@@ -105,9 +111,10 @@ func (s *service) GetByID(ctx context.Context, id int64) (*DramaDetail, error) {
 	}
 
 	detail := &DramaDetail{
-		Drama:    d,
-		Episodes: episodes,
-		TagIDs:   tagIDs,
+		Drama:     d,
+		Episodes:  episodes,
+		TagIDs:    tagIDs,
+		StillURLs: s.urlBuilder.BuildStillURLs(d.MediaFolder, stillPattern, d.StillsCount),
 	}
 	return detail, nil
 }
@@ -119,7 +126,7 @@ func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*Drama, error) 
 	}
 
 	for _, d := range items {
-		s.enrichCoverURL(d)
+		s.enrichImageURLs(d)
 	}
 	return items, nil
 }
@@ -255,7 +262,7 @@ func (s *service) ListByFilter(ctx context.Context, country string, tagIDs []int
 
 // ============ 集数 URL ============
 
-func (s *service) ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeURL, error) {
+func (s *service) ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeView, error) {
 	d, err := s.repo.GetByID(ctx, dramaID)
 	if err != nil {
 		return nil, err
@@ -263,28 +270,20 @@ func (s *service) ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*Episod
 	if d == nil {
 		return nil, nil
 	}
-
-	urls := s.generateEpisodeURLs(d)
-	return urls, nil
+	return s.buildEpisodeViews(ctx, d)
 }
 
-func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeURL, error) {
-	d, err := s.repo.GetByID(ctx, dramaID)
-	if err != nil {
+func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeView, error) {
+	views, err := s.ListEpisodeURLs(ctx, dramaID)
+	if err != nil || views == nil {
 		return nil, err
 	}
-	if d == nil {
-		return nil, nil
+	for _, v := range views {
+		if v.EpisodeNum == episodeNum {
+			return v, nil
+		}
 	}
-	if episodeNum < 1 || episodeNum > d.TotalEpisodes {
-		return nil, nil // 集数越界, 按"找不到"处理
-	}
-
-	url := &EpisodeURL{
-		EpisodeNum: episodeNum,
-		URL:        s.urlBuilder.BuildMultiEpisodeURL(d.MediaFolder, d.MediaFormat, episodeNum),
-	}
-	return url, nil
+	return nil, nil // 集数越界, 按"找不到"处理
 }
 
 // ============ 关联查询 (Tag ID) ============
@@ -348,7 +347,7 @@ func (s *service) paginate(ctx context.Context, page, pageSize int, fn listFn) (
 	}
 
 	for _, d := range items {
-		s.enrichCoverURL(d)
+		s.enrichImageURLs(d)
 	}
 
 	result := &Page{
@@ -363,25 +362,55 @@ func (s *service) paginate(ctx context.Context, page, pageSize int, fn listFn) (
 // generateEpisodeURLs 按 total_episodes 数值动态生成集数 URL 列表。
 // drama 无 drama_episodes 子表, 跟 anime 的 toEpisodeViews (查表) 路径不同。
 // 性能优势: 零 DB 调用, 纯 CPU 计算。
-func (s *service) generateEpisodeURLs(d *Drama) []*EpisodeURL {
-	if d == nil || d.TotalEpisodes < 1 {
-		return nil
+// buildEpisodeViews 组装分集视图: 标题取自 drama_episodes 子表, URL 现拼。
+//
+// 子表无记录时**降级**为按 total_episodes 生成无标题的集列表 —— 存量剧在
+// 2026-08-23 之前入库时没有子表数据, 新剧也可能先入主表后补分集,
+// 这两种情况下播放能力不该受影响, 只是选集处少了标题。
+func (s *service) buildEpisodeViews(ctx context.Context, d *Drama) ([]*EpisodeView, error) {
+	if d == nil {
+		return nil, nil
 	}
 
-	urls := make([]*EpisodeURL, d.TotalEpisodes)
+	episodes, err := s.repo.ListEpisodesByDramaID(ctx, d.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(episodes) > 0 {
+		views := make([]*EpisodeView, 0, len(episodes))
+		for _, e := range episodes {
+			views = append(views, &EpisodeView{
+				EpisodeNum: e.EpisodeNum,
+				Title:      e.Title,
+				URL:        s.urlBuilder.BuildMultiEpisodeURL(d.MediaFolder, d.MediaFormat, e.EpisodeNum),
+			})
+		}
+		return views, nil
+	}
+
+	if d.TotalEpisodes < 1 {
+		return nil, nil
+	}
+	views := make([]*EpisodeView, d.TotalEpisodes)
 	for i := int32(1); i <= d.TotalEpisodes; i++ {
-		urls[i-1] = &EpisodeURL{
+		views[i-1] = &EpisodeView{
 			EpisodeNum: i,
 			URL:        s.urlBuilder.BuildMultiEpisodeURL(d.MediaFolder, d.MediaFormat, i),
 		}
 	}
-	return urls
+	return views, nil
 }
 
-// enrichCoverURL 就地替换 d.CoverURL 为含 CDN 域名的完整 URL。
-func (s *service) enrichCoverURL(d *Drama) {
+// stillPattern 是 drama 剧照的文件名模板 (转码脚本按此命名写入 S3)。
+// 与 av 的 "stills/jp-%d.jpg" 不同 —— 各资源的模板差异只由这一个常量体现。
+const stillPattern = "stills/%d.jpg"
+
+// enrichImageURLs 就地把封面与横版剧照替换为含 CDN 域名的完整 URL。
+func (s *service) enrichImageURLs(d *Drama) {
 	if d == nil {
 		return
 	}
 	d.CoverURL = s.urlBuilder.BuildCoverURL(d.CoverURL)
+	d.BackdropURL = s.urlBuilder.BuildCoverURL(d.BackdropURL)
 }

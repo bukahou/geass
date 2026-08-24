@@ -9,10 +9,12 @@
  */
 
 /**
- * 单集 (含后端拼好的完整可播放 URL)。drama 集只有集号 + URL。
+ * 单集 (含后端拼好的完整可播放 URL)
  */
 export interface DramaEpisode {
   episodeNum: number;
   /** 完整 HLS/视频 URL (后端已拼接) */
   url: string;
+  /** 集标题 (drama_episodes 子表; 无子表数据时缺省) */
+  title?: string;
 }

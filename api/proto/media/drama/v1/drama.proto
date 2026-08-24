@@ -5,9 +5,9 @@
 //
 // 跟 anime.proto 的核心差异:
 //   - 标题: title_cn + title_original (跨语言, 无 jp/en 三语)
-//   - 无 studio / director / season / rating 字段
-//   - 有 country 字段 (CN/JP/KR/US 等)
-//   - 无 Episode 子表 → 集数 URL 按 total_episodes 动态生成 (`ListEpisodeURLs`)
+//   - 无 studio / season 字段; 有 country / season_number / episode_runtime / end_date
+//   - 2026-08-23 起 drama 接入 TMDb 元数据 (director / actors / rating / backdrop / 剧照),
+//     并启用 drama_episodes 子表 → 集数带真实标题, 不再按 total_episodes 硬生成
 syntax = "proto3";
 
 package media.drama.v1;
@@ -16,9 +16,10 @@ import "google/protobuf/timestamp.proto";
 
 // ============ Entity Messages ============
 
-// Drama 是电视剧元数据。
+// Drama 是电视剧元数据 (2026-08-23 接入 TMDb 后扩至 21 字段)。
 //
-// 跟 anime.Anime 比, 少 studio/director/season/rating, 多 country。
+// tmdb_id 是外部稳定键 (仅入库去重 / 回填元数据用), **故意不出契约** ——
+// 跟 av.dmm_cid 同理, 前端没有使用场景。season_number 反之要出 (详情页展示"第 N 季")。
 message Drama {
   int64 id = 1;
   string title_cn = 2;
@@ -52,23 +53,36 @@ message Drama {
 
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp updated_at = 16;
+
+  // 2026-08-23 TMDb 元数据扩列 (tmdb_id 不出契约, 见 message 注释)。
+  int32 season_number = 17;   // TMDb 季号 (同一剧集的不同季是独立行)
+  string director = 18;       // 导演 (逗号分隔)
+  string actors = 19;         // 主演前 5 位 (逗号分隔)
+  double rating = 20;         // TMDb 评分 0-10, 0 = 无评分
+  string backdrop_url = 21;   // 横版剧照 16:9 (完整 CDN URL, 详情页顶部大图)
+  int32 episode_runtime = 22; // 单集时长 (分钟), 0 = 未知
+  google.protobuf.Timestamp end_date = 23; // 完结日期 (填充率低, 不可据此判断完结)
 }
 
-// EpisodeURL 是 drama 单集的播放 URL (无 Episode struct, 因为无 episodes 子表)。
-// 跟 anime.EpisodeView 差别: anime 有集标题, drama 没有。
-message EpisodeURL {
+// EpisodeView 是 drama 单集视图: 集号 + 标题 + 拼好的播放 URL。
+//
+// 刻意用**扁平**结构而非 anime.EpisodeView 的嵌套 (Episode + url) ——
+// 后者会把 DB 主键 / 外键 / created_at 一并暴露给前端, 而这些前端用不上。
+message EpisodeView {
   int32 episode_num = 1;  // 集数 (1-based)
   string url = 2;         // 完整可播放 m3u8 URL
+  string title = 3;       // 集标题 (drama_episodes 子表; 2026-08-23 起有数据, 可空)
 }
 
 // DramaDetail 是详情视图: 主体 + 所有集 URL + tag ID 列表。
 //
-// 跟 anime.AnimeDetail 比, episodes 字段是 EpisodeURL[] (不是 EpisodeView[]),
-// 因为 drama 没有"集详情子表", 只能动态拼 URL。
+// episodes 来自 drama_episodes 子表 (2026-08-23 起启用), 带真实集标题。
 message DramaDetail {
   Drama drama = 1;
-  repeated EpisodeURL episodes = 2;
+  repeated EpisodeView episodes = 2;
   repeated int64 tag_ids = 3;
+  // 剧照完整 URL (后端按 stills_count 拼好, 顺序 1..N)。无剧照时为空列表。
+  repeated string still_urls = 4;
 }
 
 // Page 是分页列表的统一返回结构 (跟 anime.Page 同结构, 不同 message 类型)。
@@ -79,13 +93,13 @@ message Page {
   int32 page_size = 4;
 }
 
-// OrderField 是列表排序字段枚举。
-// 跟 anime.OrderField 比, **无 RATING** (drama 表无 rating 字段)。
+// OrderField 是列表排序字段枚举 (与 anime 一致, 含 RATING)。
 enum OrderField {
   ORDER_FIELD_UNSPECIFIED = 0;
   ORDER_FIELD_FAVORITE_COUNT = 1;  // 收藏数榜
   ORDER_FIELD_VIEW_COUNT = 2;      // 观看数榜
   ORDER_FIELD_RELEASE_DATE = 3;    // 最新发布
+  ORDER_FIELD_RATING = 4;          // 评分榜 (2026-08-23 起 drama 有 rating)
 }
 
 // ============ Request / Response Messages ============
@@ -171,16 +185,17 @@ message ListByFilterRequest {
 }
 message ListByFilterResponse { Page page = 1; }
 
-// ListEpisodeURLs 按 total_episodes 动态生成所有集 URL (drama 无 episodes 子表)。
+// ListEpisodeURLs 取全部集 (子表标题 + 拼好的 URL)。
+// RPC 名保留 URLs 后缀是历史沿用, 现在返回的是含标题的完整视图。
 message ListEpisodeURLsRequest { int64 drama_id = 1; }
-message ListEpisodeURLsResponse { repeated EpisodeURL episodes = 1; }
+message ListEpisodeURLsResponse { repeated EpisodeView episodes = 1; }
 
 // GetEpisodeURL 拼指定集的播放 URL (单集)。
 message GetEpisodeURLRequest {
   int64 drama_id = 1;
   int32 episode_num = 2;
 }
-message GetEpisodeURLResponse { EpisodeURL episode = 1; }
+message GetEpisodeURLResponse { EpisodeView episode = 1; }
 
 message GetTagIDsRequest { int64 drama_id = 1; }
 message GetTagIDsResponse { repeated int64 tag_ids = 1; }
@@ -219,7 +234,7 @@ message DecrementFavoriteCountResponse {}
 
 // DramaService 是 drama 资源的 gRPC 服务定义, 跟 Go internal/media/drama.Service 1:1 映射。
 //
-// 16 个 RPC (anime 的 17 减 ListByStudio/ListBySeason, 加 ListByCountry, Episode 相关从 EpisodeView 改 EpisodeURL):
+// 16 个 RPC (anime 的 17 减 ListByStudio/ListBySeason, 加 ListByCountry):
 service DramaService {
   // 单条 (含详情) 与批量主体
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);

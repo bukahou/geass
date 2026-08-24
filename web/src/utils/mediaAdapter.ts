@@ -87,6 +87,10 @@ export interface MediaItemBase {
   director?: string; // 导演 (逗号分隔)
   country?: string; // 制片地区 (逗号分隔)
 
+  // drama 补充 (2026-08-23 接入 TMDb)
+  seasonNumber?: number; // 季号 — 同一部剧的不同季是独立条目, 标题上看不出来
+  episodeRuntime?: number; // 单集时长(分钟), 与 runtime(全片时长) 语义不同, 故分开
+
   // av 补充 (2026-08-23 DB 扩列后; 其余资源留空即不渲染)
   code?: string; // 番号 (标题下独立一行, 对齐 iOS AvDetailView)
   titleEn?: string; // 英文标题
@@ -189,12 +193,23 @@ export function dramaDetailToMediaItem(detail: DramaDetail, tagNames?: string[])
     imageURL: d.coverUrl,
     folderURL: "",
     totalEpisodes: d.totalEpisodes ?? detail.episodes.length,
-    episodes: detail.episodes.map((e) => ({ id: e.episodeNum, num: e.episodeNum })),
+    // title 来自 drama_episodes 子表 (2026-08-23 起有数据); 缺省时选集网格自动退化为纯编号
+    episodes: detail.episodes.map((e) => ({ id: e.episodeNum, num: e.episodeNum, title: e.title })),
     viewCount: d.viewCount ?? 0,
     favoriteCount: d.favoriteCount ?? 0,
     releaseDate: d.releaseDate ?? undefined,
     category: d.country,
     tags: tagNames,
+    // 富元数据 (TMDb)
+    backdropURL: d.backdropUrl || undefined,
+    titleOriginal: d.titleOriginal || undefined,
+    rating: d.rating || undefined,
+    director: d.director || undefined,
+    actors: d.actors || undefined,
+    country: d.country || undefined,
+    seasonNumber: d.seasonNumber || undefined,
+    episodeRuntime: d.episodeRuntime || undefined,
+    stillURLs: detail.stillUrls?.length ? detail.stillUrls : undefined,
   };
 }
 

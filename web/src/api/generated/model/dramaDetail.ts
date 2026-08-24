@@ -11,10 +11,12 @@ import type { Drama } from './drama';
 import type { DramaEpisode } from './dramaEpisode';
 
 /**
- * 影视剧详情 = 主体 + 所有集 + tagIds
+ * 影视剧详情 = 主体 + 所有集 + tagIds + 剧照 URL 列表
  */
 export interface DramaDetail {
   drama: Drama;
   episodes: DramaEpisode[];
   tagIds: number[];
+  /** 剧照完整 URL (后端按张数拼好, 顺序 1..N); 无剧照为 [] */
+  stillUrls: string[];
 }
