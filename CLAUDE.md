@@ -43,7 +43,7 @@ L3 出口  ─────────  gateway          (BFF，唯一公网入�
 | `favorite` | 收藏关系 (单数, 旧 Java 是 `favorites`) | geass-favorites | 9004 |
 | `gateway` | 唯一公网入口 (HTTP 8080 / gRPC 9005) | geass-gateway | 8080+9005 |
 
-前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
+前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。**双构建目标**：`npm run build` 出 SSR（K8s，开发基准）/ `npm run build:static` 出静态（CF Pages，附带产物），见「设计原则 #12」。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
 
 ### 服务间调用关系（v1 拓扑，DAG 无环）
 
@@ -145,6 +145,15 @@ geass-v3/
       - 新媒体资源（threed / clip…）一律遵守：后端 `detail` 返回拼好的分集 URL 列表，前端直接渲染。
       - ✅ 前端**已无第二套 URL 拼接**：`web/src/utils/mediaUrlBuilder.ts` 于 2026-08-24 删除（它 base 用相对路径 `/media`，CF Pages 静态部署下会解析到站点自身而非 CDN）。播放 URL 取不到时前端**显式报错**，不再回退到本地拼接——给一个 404 地址比直接失败更难排查。剩下的 `utils/media-url.ts` 只保留 `buildCoverUrl` / `buildAudioUrl` 两个函数。
       - 理由：拼 URL 是业务规则（路径格式 / 补零 / 单多集 / 未来防盗链签名）。前后端各写一套 = 必然漂移（已发生）。集中后端一处，改 CDN / 路径 / 加签名前端零感知。
+12. **前端以 SSR 为准，静态导出是附带产物 ⭐**
+    - **开发基准 = SSR**（`npm run build` → `output: "standalone"` → Docker 镜像 → K8s）。所有新功能按 SSR 形态设计与验证。
+    - **CF Pages 的静态导出（`npm run build:static` → `output: "export"`）是附带产物**，目的是**降低前端故障率**——集群挂了它还在。
+    - **红线：静态导出不得反向约束 SSR**。某功能两种模式只能二选一时，**保 SSR**；静态版可以降级（少一个功能）但不能倒逼 SSR 阉割。
+    - 判定：需要请求时服务端渲染 / 动态路由 / 服务端数据获取 / 真实 OG tag 的功能，**照做**——不要因为"静态导出不支持"而放弃。
+    - 构建差异只由 `BUILD_TARGET` 一个变量控制（`web/next.config.ts`），不要散在别处：
+      `trailingSlash` 仅静态模式开（目录式路径 `/music/` → `music/index.html`），SSR 下不需要。
+    - 理由：静态导出是 SSR 能力的**子集**——能 `export` 成功的一定能 SSR 跑，反之不成立。
+      以子集为开发基准，等于让容灾方案决定主力形态，能力只会单向收缩。
 
 ## 设计决策清单
 
@@ -257,6 +266,9 @@ ERROR 的数量应该少到**每一条都值得看**。
   - **② apply 到集群（半自动，引擎 = Argo CD）**：当前 CD 引擎是 **Argo CD**（Application 清单 `clusters/local_init/k0s/addons/argocd/applications/geass-v3.yaml`）。**manual sync 模式**——监听 `config` 仓 main，有 diff 标 `OutOfSync`，需在 Argo CD UI（`argocd.bukahou.com`，GitHub SSO 登录）**人工点 SYNC** 才落到集群。刻意不写 `automated` 块（常态半自动基线）。
   - **可插拔自动化**：Argo CD 升阶段 2/3（`automated.selfHeal` / `prune`）→ 全自动；或接 atlhyper Deployer（轮询式）。两套引擎取舍按 atlhyper 开发进度后续单独议（见 memory `project_atlhyper_cd_paused.md`）。
   - **⚠️ GitOps 纪律**：业务清单（含 HTTPRoute 等 CRD）必须**显式声明 CRD 默认字段**（`group`/`kind`/`weight` 等），否则 API server 回填默认值 → Argo CD 永久 `OutOfSync`。
+- **前端两个产物（见「设计原则 #12」）**：
+  - **SSR（主力）**：`release.yml` 的 `web` job → `bukahou/geass-v3-web` 镜像 → Config 仓 → Argo CD → K8s
+  - **静态（附带）**：CF Pages 自行监听 `main` 构建，出口目录 `out/`。**构建命令必须是 `npm run build:static`**——`npm run build` 现在产的是 SSR 的 `.next/standalone`，CF 找不到 `out/` 会部署失败
 - **目标集群**：`zgmf`（家庭集群，k0s 7 节点，VIP `192.168.0.250`；Cilium Gateway API 入口，集群内无 mTLS）
 - **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
 - **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
@@ -329,12 +341,20 @@ Multi-arch：`linux/amd64,linux/arm64`（X10A amd64 + raspi arm64 兼容）
 
 ```
 .github/workflows/
-├── test.yml      ← push to dev + PR (dev→main) 触发, 仅 go build + go vet
+├── test.yml      ← push to dev + PR (dev→main) 触发, go build + vet + test
 └── release.yml   ← push to main 触发 (PR squash 后), build + push DockerHub
+                     job: changes → build (Go 6 服务 matrix) + web (前端 SSR, 独立 job)
 deploy/docker/
-├── Dockerfile        ← 参数化 (ARG SERVICE), 6 服务共用
+├── Dockerfile        ← 参数化 (ARG SERVICE), 6 个 Go 服务共用
+└── .dockerignore
+web/
+├── Dockerfile        ← 前端 SSR 专用 (node + .next/standalone), 不走 deploy/docker
 └── .dockerignore
 ```
+
+前端为何独立成 job 而非并进 matrix：Go 服务共用一个参数化 Dockerfile，前端是完全不同的
+构建链（node + next build standalone），塞进同一 matrix 要加一堆条件分支。
+`changes` job 的 `services` 数组因此**显式排除 `web`**，否则前端会被当成 Go 服务构建。
 
 ### `cmd/devstack/` 例外
 
@@ -376,4 +396,6 @@ deploy/docker/
 - ❌ **直接 push main**（必须经 dev → main PR + auto-merge）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）
+- ❌ **因"静态导出不支持"而放弃 SSR 侧的功能**（`output: "export"` 是附带产物，见「设计原则 #12」）。
+  两种产物的差异应体现为**静态版降级**，而非 SSR 版阉割
 - ❌ CI matrix 包含 `cmd/devstack/`（仅本地开发用，不上 DockerHub）
