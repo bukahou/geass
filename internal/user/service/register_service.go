@@ -103,11 +103,16 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*model
 
 	// 5. Insert (验证码已证明邮箱归属 → email_verified=true)
 	user := &model.User{
-		Username:      input.Username,
-		Password:      hashed,
-		Name:          name,
-		Email:         input.Email,
-		Role:          1, // 普通用户
+		Username: input.Username,
+		Password: hashed,
+		Name:     name,
+		Email:    input.Email,
+		// ⚠️ 必须显式设 —— GORM 会把 Go 零值 "" 一起写进 INSERT 的列清单,
+		// 而 auth_type 是 enum('password','federated') NOT NULL,
+		// 空串不在枚举里 → MySQL/TiDB 报 Error 1265 Data truncated → 注册整个 500。
+		// DB 的 DEFAULT 'password' 救不了: 默认值只在列缺席时生效, 显式传空串不算缺席。
+		AuthType:      model.AuthTypePassword,
+		Role:          model.RoleNormal,
 		Status:        model.StatusActive,
 		EmailVerified: true,
 	}
