@@ -27,6 +27,10 @@ message Drama {
   // 原名 (跨语言, 不限定日文/英文)。anime 是 title_jp + title_en 两个独立字段。
   string title_original = 3;
 
+  // ⚠️ 列表场景恒为空: repository 的列表查询 (listAndCount / ListByIDs) 用
+  // shared.OmitDetailOnly 把本列排除在 SELECT 之外, 因为列表卡片不显示简介,
+  // 而它占单条载荷近一半 (anime 实测 560B / 1178B)。
+  // 需要简介请走 GetByID (详情) —— 前端四个详情入口本来就是按 id 重新拉取的。
   string description = 4;
   string cover_url = 5;
 

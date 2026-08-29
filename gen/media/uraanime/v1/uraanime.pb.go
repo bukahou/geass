@@ -80,9 +80,13 @@ func (OrderField) EnumDescriptor() ([]byte, []int) {
 }
 
 type UraAnime struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	TitleJp       string                 `protobuf:"bytes,2,opt,name=title_jp,json=titleJp,proto3" json:"title_jp,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	TitleJp string                 `protobuf:"bytes,2,opt,name=title_jp,json=titleJp,proto3" json:"title_jp,omitempty"`
+	// ⚠️ 列表场景恒为空: repository 的列表查询 (listAndCount / ListByIDs) 用
+	// shared.OmitDetailOnly 把本列排除在 SELECT 之外, 因为列表卡片不显示简介,
+	// 而它占单条载荷近一半 (anime 实测 560B / 1178B)。
+	// 需要简介请走 GetByID (详情) —— 前端四个详情入口本来就是按 id 重新拉取的。
 	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	CoverUrl      string                 `protobuf:"bytes,4,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
 	Series        string                 `protobuf:"bytes,7,opt,name=series,proto3" json:"series,omitempty"`

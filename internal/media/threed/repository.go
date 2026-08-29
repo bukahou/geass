@@ -3,6 +3,7 @@ package threed
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 
 	"gorm.io/gorm"
 )
@@ -57,7 +58,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Threed, err
 		return []*Threed{}, nil
 	}
 	var items []*Threed
-	err := r.db.WithContext(ctx).Where("id IN ?", ids).Find(&items).Error
+	err := shared.OmitDetailOnly(r.db.WithContext(ctx).Where("id IN ?", ids)).Find(&items).Error
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +155,7 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	var items []*Threed
 	var total int64
 
-	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	if err := base.Session(&gorm.Session{}).

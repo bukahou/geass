@@ -99,8 +99,12 @@ type Drama struct {
 	TitleCn string                 `protobuf:"bytes,2,opt,name=title_cn,json=titleCn,proto3" json:"title_cn,omitempty"`
 	// 原名 (跨语言, 不限定日文/英文)。anime 是 title_jp + title_en 两个独立字段。
 	TitleOriginal string `protobuf:"bytes,3,opt,name=title_original,json=titleOriginal,proto3" json:"title_original,omitempty"`
-	Description   string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	CoverUrl      string `protobuf:"bytes,5,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	// ⚠️ 列表场景恒为空: repository 的列表查询 (listAndCount / ListByIDs) 用
+	// shared.OmitDetailOnly 把本列排除在 SELECT 之外, 因为列表卡片不显示简介,
+	// 而它占单条载荷近一半 (anime 实测 560B / 1178B)。
+	// 需要简介请走 GetByID (详情) —— 前端四个详情入口本来就是按 id 重新拉取的。
+	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	CoverUrl    string `protobuf:"bytes,5,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
 	// drama_type 取值: "TV" / "Web" / "Movie"
 	DramaType string `protobuf:"bytes,8,opt,name=drama_type,json=dramaType,proto3" json:"drama_type,omitempty"`
 	// country 取值: "CN" / "JP" / "KR" / "US" / "UK" / "TW" / "HK" / 等

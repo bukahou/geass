@@ -90,13 +90,17 @@ func (OrderField) EnumDescriptor() ([]byte, []int) {
 
 // Anime 是动漫作品的元数据。CoverURL 由 service 层 enrich 为含 CDN 的完整 URL。
 type Anime struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Id          int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	TitleCn     string                 `protobuf:"bytes,2,opt,name=title_cn,json=titleCn,proto3" json:"title_cn,omitempty"`
-	TitleJp     string                 `protobuf:"bytes,3,opt,name=title_jp,json=titleJp,proto3" json:"title_jp,omitempty"`
-	TitleEn     string                 `protobuf:"bytes,4,opt,name=title_en,json=titleEn,proto3" json:"title_en,omitempty"`
-	Description string                 `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
-	CoverUrl    string                 `protobuf:"bytes,6,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	TitleCn string                 `protobuf:"bytes,2,opt,name=title_cn,json=titleCn,proto3" json:"title_cn,omitempty"`
+	TitleJp string                 `protobuf:"bytes,3,opt,name=title_jp,json=titleJp,proto3" json:"title_jp,omitempty"`
+	TitleEn string                 `protobuf:"bytes,4,opt,name=title_en,json=titleEn,proto3" json:"title_en,omitempty"`
+	// ⚠️ 列表场景恒为空: repository 的列表查询 (listAndCount / ListByIDs) 用
+	// shared.OmitDetailOnly 把本列排除在 SELECT 之外, 因为列表卡片不显示简介,
+	// 而它占单条载荷近一半 (anime 实测 560B / 1178B)。
+	// 需要简介请走 GetByID (详情) —— 前端四个详情入口本来就是按 id 重新拉取的。
+	Description string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	CoverUrl    string `protobuf:"bytes,6,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
 	// anime_type 取值: "TV" / "Movie" / "OVA" / "ONA" / "Special"
 	AnimeType     string                 `protobuf:"bytes,9,opt,name=anime_type,json=animeType,proto3" json:"anime_type,omitempty"`
 	TotalEpisodes int32                  `protobuf:"varint,10,opt,name=total_episodes,json=totalEpisodes,proto3" json:"total_episodes,omitempty"`
