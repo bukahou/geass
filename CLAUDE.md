@@ -317,7 +317,12 @@ EOF
 
 - ✅ commit / push 前先 `git branch` 确认在 dev
 - ✅ 用户说"发布 / 上线 / 推一版"时，创建 dev → main PR：`gh pr create --base main --head dev`
-- ✅ PR 创建后立即打 auto-merge：`gh pr merge --auto --squash`
+- ✅ **等 `build & vet` 变绿后**再手动合并：`gh pr merge <PR> --squash`
+- ❌ **不要用 `gh pr merge --auto`** —— 本仓 `allow_auto_merge: false`（Free 私仓，
+  实测 `gh api repos/bukahou/geass-v3` 确认），`--auto` 打不上时 **gh 不报错而是立即执行普通合并**。
+  又因为没有 required status checks（branch protection 返回 403 "Upgrade to GitHub Pro"），
+  服务端也不会拦。2026-08-29 的 PR #32 就是这样在 CI 跑完前被合进 main 的
+  （合并于 01:44:16Z，两个 check 分别在 26s / 2m43s 后才报 fail）
 - ❌ **任何情况不直接 push main**，即使用户没显式说分支
 - ❌ **不在 main 直接 commit**
 
