@@ -1,6 +1,7 @@
 package verification
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -109,5 +110,49 @@ func TestSentinelStoreRejectsAllBlankAddrs(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "sentinel 地址") {
 		t.Errorf("应报地址缺失, 实际: %v", err)
+	}
+}
+
+// 配置错误必须与连接失败区分开 —— main 据此决定"降级启动"还是"拒绝启动"。
+//
+// 归类错了的后果很具体:
+//   - 把配置错误当连接失败 → 服务带着错配置静默降级, 注册一直随机失败而无人知道
+//   - 把连接失败当配置错误 → Redis 挂时 Pod 起不来, 连带登录一起不可用
+func TestConfigErrorsAreNotUnavailable(t *testing.T) {
+	cases := []struct {
+		name string
+		call func() (*RedisStore, error)
+	}{
+		{"URL 解析失败", func() (*RedisStore, error) { return NewRedisStore("://不是个URL", "p:") }},
+		{"master name 为空", func() (*RedisStore, error) {
+			return NewRedisSentinelStore("", []string{"h:26379"}, 0, "p:")
+		}},
+		{"sentinel 地址表为空", func() (*RedisStore, error) {
+			return NewRedisSentinelStore("m", nil, 0, "p:")
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := tc.call()
+			if err == nil {
+				t.Fatal("配置错误却构造成功了")
+			}
+			if errors.Is(err, ErrUnavailable) {
+				t.Errorf("配置错误不该归为 ErrUnavailable —— 那会让服务带着错配置降级启动: %v", err)
+			}
+		})
+	}
+}
+
+// 连接失败必须归为 ErrUnavailable, 否则 main 会 os.Exit ——
+// 而那意味着 Redis 挂掉时 user 服务起不来, 登录也一起没了。
+func TestConnectionFailureIsUnavailable(t *testing.T) {
+	// 127.0.0.1:1 是特权端口, 正常机器上无人监听 → 连接立即被拒
+	_, err := NewRedisStore("redis://127.0.0.1:1/0", "p:")
+	if err == nil {
+		t.Skip("127.0.0.1:1 意外可连, 跳过")
+	}
+	if !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("连接失败必须归为 ErrUnavailable (main 据此降级而非退出), 实际: %v", err)
 	}
 }

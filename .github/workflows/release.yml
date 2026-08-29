@@ -18,6 +18,13 @@ name: release
 on:
   push:
     branches: [main]
+    # 纯文档改动不触发发布。
+    # ⚠️ 这里是【唯一】该做 .md 排除的地方 —— 不要再往下面 paths-filter 的
+    # 各 filter 里塞 '!**/*.md'。原因见下方 filter 处的长注释。
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE"
   workflow_dispatch:
 
 concurrency:
@@ -48,9 +55,24 @@ jobs:
         uses: dorny/paths-filter@v3
         with:
           filters: |
-            # shared = 真正被所有服务编译进去的东西。
-            # 两条刻意的排除:
-            #   - 文档 (**/*.md): 改 internal/media/av/README.md 曾让 media 无谓重建一次
+            # ⚠️⚠️ 绝对不要在下面任何 filter 里加 '!**/*.md' 这类否定规则。
+            #
+            # paths-filter 默认 predicate-quantifier: some ——【任意一条规则命中即算命中】。
+            # 而 '!**/*.md' 的语义是"不是 markdown 文件", 于是任何一个非 .md 文件的改动
+            # 都会满足它, 让【每一个】带该规则的 filter 全部命中。
+            #
+            # 实测后果 (2026-08-29, commit 24df39f): 只改了 internal/user/config/config_test.go
+            # 一个文件, 却重建了全部 7 个镜像。CI 日志原文:
+            #     ##[group]Filter auth = true
+            #     Matching files:
+            #     internal/user/config/config_test.go [modified]
+            # 一个 user 的测试文件让 auth 命中 —— 命中的正是 '!**/*.md'。
+            #
+            # 也就是说这条规则不但没起到排除作用, 反而把"排除"写成了"包含",
+            # 使 filter 从加上它那天起就一直是全量触发。
+            # 改 .md 不触发发布, 现在由上方 on.push.paths-ignore 负责。
+            #
+            # 另一条刻意的排除仍然有效:
             #   - gen/openapi/**: 只有 gateway 消费 (oapi-codegen 产的 REST DTO), 放全局
             #     会让每次改 OpenAPI 都重建 6 个镜像 —— 已实测发生过一次
             shared: &shared
@@ -59,37 +81,31 @@ jobs:
               - 'go.sum'
               - 'deploy/docker/**'
               - '.github/workflows/release.yml'
-              - '!**/*.md'
             auth:
               - *shared
               - 'cmd/auth/**'
               - 'internal/auth/**'
               - 'gen/auth/**'
-              - '!**/*.md'
             user:
               - *shared
               - 'cmd/user/**'
               - 'internal/user/**'
               - 'gen/user/**'
-              - '!**/*.md'
             media:
               - *shared
               - 'cmd/media/**'
               - 'internal/media/**'
               - 'gen/media/**'
-              - '!**/*.md'
             history:
               - *shared
               - 'cmd/history/**'
               - 'internal/history/**'
               - 'gen/history/**'
-              - '!**/*.md'
             favorite:
               - *shared
               - 'cmd/favorite/**'
               - 'internal/favorite/**'
               - 'gen/favorite/**'
-              - '!**/*.md'
             # gateway 是 BFF, 编译期依赖**全部下游**的 gen 包 + 自己的 gen/openapi。
             # 此前只经 shared 拿到 gen/openapi, 下游 proto 单独变更时 gateway 不会重建 ——
             # 字段重命名一类的不兼容改动会让线上 gateway 与新下游对不上。
@@ -103,12 +119,10 @@ jobs:
               - 'gen/media/**'
               - 'gen/history/**'
               - 'gen/favorite/**'
-              - '!**/*.md'
             # web 是前端 SSR 镜像 (CLAUDE.md 设计原则 #12: SSR 为开发基准)。
             # 不吃 *shared —— 那是 Go 侧的共享路径, 跟前端无关。
             web:
               - 'web/**'
-              - '!web/**/*.md'
 
       - name: Build services array
         id: set-services

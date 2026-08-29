@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -68,9 +69,19 @@ func main() {
 	authClient := client.NewAuthClient(cfg.AuthGRPCURL)
 
 	// ---- verification.Store 选实现 (按 env) ----
+	// 验证码存储的两类失败要分开处置 (详见 verification.ErrUnavailable 的说明):
+	// 连不上 Redis → 降级为内存实现继续启动, 保住登录等不碰它的功能;
+	// 配置写错   → 立刻炸, 那不会自愈。
 	verifStore, err := buildVerificationStore(cfg)
-	if err != nil {
-		slog.Error("初始化 verification.Store 失败", "err", err)
+	if errors.Is(err, verification.ErrUnavailable) {
+		slog.Error("Redis 连接失败, 验证码存储【降级为进程内存】—— 登录/会话/profile 不受影响, "+
+			"但注册与忘记密码在多副本下会随机失败(码存 Pod A, 验码可能落到 Pod B)。"+
+			"⚠️ 降级【不会自动恢复】: Redis 回来后需重启本服务才会重新使用 Redis",
+			"store", cfg.VerificationStore, "err", err)
+		verifStore = verification.NewMemoryStore()
+	} else if err != nil {
+		slog.Error("验证码存储【配置错误】, 拒绝启动 (这不会自愈, 需修配置)",
+			"store", cfg.VerificationStore, "err", err)
 		os.Exit(1)
 	}
 

@@ -9,6 +9,7 @@ package config
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -33,6 +34,26 @@ type Config struct {
 	// 候选值: "nethttp" (默认) / "echo" / "chi" / "gin"。
 	// 切换 server 实现的方式: 改 env + 在 cmd/media/main.go 加对应实现的 _ import。
 	ServerKind string `env:"GEASS_MEDIA_SERVER_KIND" envDefault:"nethttp"`
+
+	// ========== 查询缓存 (第 1 档: 筛选器选项) ==========
+	// Cache 选实现:
+	//   "noop"           无缓存 (默认) —— 本地开发免起 Redis, 与生产走同一条代码路径
+	//   "redis"          单实例 Redis
+	//   "redis-sentinel" Sentinel 高可用 —— 生产
+	Cache string `env:"GEASS_MEDIA_CACHE" envDefault:"noop"`
+	// CacheTTL: 缓存条目存活时长。
+	// ⚠️ 这是【兜底】而非保鲜手段 —— 入库脚本直连 TiDB 写库、不经过本服务,
+	// 所以没有主动失效通路; 新内容即时可见靠管理端点手动刷新。正因如此 TTL 可以设长,
+	// 把绝大多数请求挡在 TiDB 之外。
+	CacheTTL time.Duration `env:"GEASS_MEDIA_CACHE_TTL" envDefault:"12h"`
+
+	// 仅 Cache=redis 时用
+	RedisURL string `env:"GEASS_MEDIA_REDIS_URL" envDefault:"redis://localhost:6379/0"`
+	// 仅 Cache=redis-sentinel 时用
+	RedisMasterName string `env:"GEASS_MEDIA_REDIS_MASTER_NAME" envDefault:"geass-redis"`
+	// 要给全部 sentinel —— 只给一个就把它变成了新的单点
+	RedisSentinelAddrs []string `env:"GEASS_MEDIA_REDIS_SENTINEL_ADDRS" envSeparator:","`
+	RedisDB            int      `env:"GEASS_MEDIA_REDIS_DB" envDefault:"0"`
 }
 
 // LoadConfig 从环境变量解析 Config。
