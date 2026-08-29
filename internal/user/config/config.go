@@ -3,7 +3,7 @@
 // 配置项多于其他服务, 因为含:
 //   - DB / 端口 (基础)
 //   - AuthGRPCURL (调 auth.Sign)
-//   - VerificationStore + RedisURL (验证码存储切换)
+//   - VerificationStore + Redis* (验证码存储切换: memory / redis / redis-sentinel)
 //   - Mailer + SMTP* + FrontendURL (邮件发送)
 //   - Token TTL (access / refresh)
 package config
@@ -30,10 +30,26 @@ type Config struct {
 	RefreshTokenTTLSeconds int64 `env:"GEASS_USER_REFRESH_TTL" envDefault:"2592000"`
 
 	// ========== 验证码存储 ==========
-	// VerificationStore: "memory" (默认, 单节点) / "redis" (生产)
+	// VerificationStore 选实现:
+	//   "memory"         单进程内存 —— 仅本地开发。⚠️ 多副本下必然随机失败:
+	//                    发码落在 Pod A 的内存, 验码请求可能落到 Pod B。
+	//   "redis"          单实例 Redis —— 本地起个 redis 容器时用
+	//   "redis-sentinel" Sentinel 高可用 —— 生产
 	VerificationStore string `env:"GEASS_USER_VERIFICATION_STORE" envDefault:"memory"`
+
 	// RedisURL: 仅 VerificationStore=redis 时用, 格式 "redis://:password@host:port/db"
 	RedisURL string `env:"GEASS_USER_REDIS_URL" envDefault:"redis://localhost:6379/0"`
+
+	// 以下两项仅 VerificationStore=redis-sentinel 时用。
+	// RedisMasterName 必须与 sentinel.conf 里 `sentinel monitor <name>` 的名字一致,
+	// 写错不会启动失败, 而是 Sentinel 答"不认识这个 master"→ 连接超时, 故显式标注。
+	RedisMasterName string `env:"GEASS_USER_REDIS_MASTER_NAME" envDefault:"geass-redis"`
+	// RedisSentinelAddrs: 逗号分隔的 sentinel 地址表, 如 "host-0:26379,host-1:26379"。
+	// 要给全部 sentinel 而非单个 —— 只给一个就把它变成了新的单点。
+	RedisSentinelAddrs []string `env:"GEASS_USER_REDIS_SENTINEL_ADDRS" envSeparator:","`
+	// RedisDB: Sentinel 模式下的逻辑库号 (URL 模式里由 URL 自带)
+	RedisDB int `env:"GEASS_USER_REDIS_DB" envDefault:"0"`
+
 	// Redis Key 前缀 (避免跟其他服务的 key 冲突)
 	RedisKeyPrefix string `env:"GEASS_USER_REDIS_PREFIX" envDefault:"geass:verify:"`
 
