@@ -40,10 +40,19 @@ func TestTracingPropagation(t *testing.T) {
 	))
 	t.Cleanup(func() { _ = provider.Shutdown(context.Background()) })
 
-	// 被调方: 用生产代码里同一个 withTracing 包装
-	downstream := httptest.NewServer(withTracing(http.HandlerFunc(
+	// 被调方: 用生产代码里同一个 withTracing 包装。
+	//
+	// ⚠️ 必须开 h2c —— 生产的 pkg/server/nethttp 就是这么配的, 而 otelx.NewHTTPClient
+	// 现在是 h2c-only (见该函数注释里的取舍说明)。若这里只起 HTTP/1.1 服务端,
+	// 会报 "http2: frame too large, note that the frame header looked like an HTTP/1.1 header"。
+	// 这不是测试的毛病, 恰恰是它在忠实反映生产的协议约束。
+	downstream := httptest.NewUnstartedServer(withTracing(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) },
 	)))
+	downstreamProtocols := new(http.Protocols)
+	downstreamProtocols.SetUnencryptedHTTP2(true)
+	downstream.Config.Protocols = downstreamProtocols
+	downstream.Start()
 	t.Cleanup(downstream.Close)
 
 	// 调用方: 用生产代码里同一个 NewHTTPClient
