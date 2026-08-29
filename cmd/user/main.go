@@ -2,7 +2,7 @@
 //
 // 比其他服务多 2 个步骤:
 //
-//	3.1 按 env 选 verification.Store 实现 (memory / redis)
+//	3.1 按 env 选 verification.Store 实现 (memory / redis / redis-sentinel)
 //	3.2 按 env 选 mailer.Mailer 实现 (noop / smtp)
 package main
 
@@ -114,9 +114,13 @@ func main() {
 // buildVerificationStore 按 env 选 store 实现 (Registry 风格)。
 func buildVerificationStore(cfg config.Config) (verification.Store, error) {
 	switch cfg.VerificationStore {
+	case "redis-sentinel":
+		return verification.NewRedisSentinelStore(
+			cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB, cfg.RedisKeyPrefix)
 	case "redis":
 		return verification.NewRedisStore(cfg.RedisURL, cfg.RedisKeyPrefix)
 	case "memory", "":
+		// ⚠️ 进程内存: 仅本地开发。多副本部署下发码与验码可能落在不同 Pod, 注册会随机失败。
 		return verification.NewMemoryStore(), nil
 	default:
 		return nil, fmtError("不支持的 verification store: " + cfg.VerificationStore)

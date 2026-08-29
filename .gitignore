@@ -45,3 +45,8 @@ yarn-error.log*
 
 # === Python ===
 web/scripts/venv/
+
+# Python (scripts/ 里的元数据抓取脚本)
+__pycache__/
+*.pyc
+*.bak.*
