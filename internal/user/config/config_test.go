@@ -4,6 +4,17 @@ import (
 	"testing"
 )
 
+// setRequiredEnv 提供 LoadConfig 的必填项。
+//
+// ⚠️ 为什么必须显式设: DBDSN 标了 `required` (凭证类配置无默认值, 见全局纪律)。
+// 开发机的 shell 会自动加载 config 仓的 env 文件, 所以【本地不设也能过】——
+// 而 CI 是干净环境, 不设就必然失败。测试若依赖环境变量, 就变成了
+// "在我机器上是绿的"。本函数把依赖显式化, 让测试在任何机器上行为一致。
+func setRequiredEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("GEASS_USER_DB_DSN", "user:pass@tcp(127.0.0.1:3306)/testdb?parseTime=true")
+}
+
 // GEASS_USER_REDIS_SENTINEL_ADDRS 必须按逗号切成多个地址。
 //
 // 注: caarlos0/env 对切片本就默认逗号分隔, 故本测试锁的是【字段类型与 env 名不被改坏】,
@@ -11,6 +22,7 @@ import (
 // 地址内容的清洗(空白/空项)由 verification.TestSanitizeAddrs 覆盖, 那里才是真正的
 // 静默失败点。
 func TestSentinelAddrsSplitByComma(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("GEASS_USER_REDIS_SENTINEL_ADDRS",
 		"redis-sentinel-0.redis-sentinel.redis.svc:26379,"+
 			"redis-sentinel-1.redis-sentinel.redis.svc:26379,"+
@@ -37,6 +49,7 @@ func TestSentinelAddrsSplitByComma(t *testing.T) {
 // 未设置该变量时应为空切片, 且 NewRedisSentinelStore 会据此拒绝构造
 // (见 verification.TestNewRedisSentinelStoreRejectsBadArgs)。
 func TestSentinelAddrsEmptyWhenUnset(t *testing.T) {
+	setRequiredEnv(t)
 	t.Setenv("GEASS_USER_REDIS_SENTINEL_ADDRS", "")
 
 	cfg, err := LoadConfig()
@@ -51,6 +64,8 @@ func TestSentinelAddrsEmptyWhenUnset(t *testing.T) {
 // VerificationStore 的默认值必须是 memory —— 本地开发不该被迫先起 Redis。
 // 同时确认 redis-sentinel 相关项有可用默认值, 不会因为漏配而在本地炸掉。
 func TestVerificationStoreDefaults(t *testing.T) {
+	setRequiredEnv(t)
+
 	cfg, err := LoadConfig()
 	if err != nil {
 		t.Fatalf("加载配置失败: %v", err)
