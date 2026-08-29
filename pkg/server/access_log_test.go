@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -63,7 +64,7 @@ func TestAccessLogFields(t *testing.T) {
 
 	entry := lastEntry(t, buf)
 	for k, want := range map[string]any{
-		"msg":     "请求完成",
+		"msg":     "请求完成 anime.detail",
 		"method":  "POST",
 		"path":    "/api/anime/detail",
 		"status":  float64(http.StatusCreated),
@@ -348,5 +349,132 @@ func TestAccessLogCarriesTraceContext(t *testing.T) {
 
 	if !spanSeen {
 		t.Error("访问日志位置读不到 span —— 包裹顺序写反了, TraceId 会全空")
+	}
+}
+
+// TestOperationName 覆盖操作名推导的两种形态与【所有回落分支】。
+//
+// 回落分支比正常分支更值得测: 正常分支写错了会立刻在日志里看出来,
+// 而回落分支写错 (把外部输入原样带进 msg) 要等到扫描器上门才暴露, 且表现为
+// 日志后端基数爆炸 —— 那时候已经产生成本了。
+func TestOperationName(t *testing.T) {
+	cases := []struct{ path, want string }{
+		// REST 对外端点
+		{"/api/favorite/list", "favorite.list"},
+		{"/api/anime/detail", "anime.detail"},
+		{"/api/anime/used-tags", "anime.used-tags"},
+		{"/api-old/anime/query", "anime.query"},
+		// 多层路径取末两段 —— account.oidc 没意义, oidc.callback 才有
+		{"/api/account/oidc/callback", "oidc.callback"},
+		// gRPC / Connect 服务间调用
+		{"/favorite.v1.FavoriteService/List", "favorite.List"},
+		{"/media.anime.v1.AnimeService/ListByIDs", "media.ListByIDs"},
+		// 单段
+		{"/health", "health"},
+
+		// ↓ 以下全部必须折叠成常量, 否则扫描器就掌握了我们的日志基数
+		{"/wp-admin/setup-config.php", unknownOperation},
+		{"/.env", unknownOperation},
+		{"/api/../../etc/passwd", unknownOperation},
+		{"/api/anime/detail%00", unknownOperation},
+		{"/api/Anime/Detail", unknownOperation},                     // 大写不是我们的端点风格
+		{"/api/anime/" + strings.Repeat("x", 40), unknownOperation}, // 超长段
+		{"/", unknownOperation},
+		{"", unknownOperation},
+		{"/favorite.v1.FavoriteService/list", unknownOperation}, // gRPC 方法必须大写开头
+	}
+	for _, c := range cases {
+		if got := operationName(c.path); got != c.want {
+			t.Errorf("operationName(%q) = %q, 期望 %q", c.path, got, c.want)
+		}
+	}
+}
+
+// TestOperationNameBoundsCardinality 是【对照实验】: 大量畸形路径的推导结果
+// 必须收敛到常量。
+//
+// 单靠上面那张表证明不了这一点 —— 表里的用例是我挑的, 而真实扫描器的花样
+// 是我想不全的。这条直接对"结果集大小"下断言, 不依赖我能否穷举攻击形态。
+//
+// ⚠️ 这条测试【第一版给过假信心】: 当时的模板全是畸形路径, 而实现只校验末两段,
+// 于是 /api/../../etc/passwd → "etc.passwd" 这个真 bug 没被这条测出来 (是上面
+// 那张表抓到的)。测"结果集大小"必须配合覆盖真实形状的输入, 否则只是自证。
+func TestOperationNameBoundsCardinality(t *testing.T) {
+	distinct := map[string]struct{}{}
+	for i := range 1000 {
+		for _, tmpl := range []string{
+			"/admin%d.php", "/.git/%d/config", "/api/v%d/../secret",
+			"/API/Anime/Detail%d", "/%d", "/api/anime/detail/../../%d",
+		} {
+			distinct[operationName(fmt.Sprintf(tmpl, i))] = struct{}{}
+		}
+	}
+	// 允许少量合法形状被扫到 (如 /api/x/y 恰好形状正确), 但不能随输入线性增长
+	if len(distinct) > 3 {
+		t.Errorf("1000 个扫描器路径产生了 %d 种 msg, 基数没有被收敛: %v", len(distinct), distinct)
+	}
+	t.Logf("6000 个畸形路径 → %d 种取值: %v", len(distinct), distinct)
+}
+
+// TestAccessLogMessageBySemantics 验证 msg 随结果变化, 且四档互不相同。
+//
+// "互不相同"是关键断言: 如果哪天有人把 404 并回"请求被拒绝", 这里会红。
+func TestAccessLogMessageBySemantics(t *testing.T) {
+	cases := []struct {
+		status    int
+		wantMsg   string
+		wantLevel string
+	}{
+		{http.StatusOK, "请求完成 anime.detail", "INFO"},
+		{http.StatusNotFound, "资源不存在 anime.detail", "INFO"},
+		{http.StatusUnauthorized, "请求被拒绝 anime.detail", "INFO"},
+		{http.StatusGatewayTimeout, "请求失败 anime.detail", "ERROR"},
+	}
+	seen := map[string]struct{}{}
+	for _, c := range cases {
+		buf := captureLogs(t)
+		srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
+			func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(c.status) },
+		)))
+		resp, err := srv.Client().Post(srv.URL+"/api/anime/detail", "application/json", nil)
+		if err != nil {
+			t.Fatalf("请求失败: %v", err)
+		}
+		_ = resp.Body.Close()
+		srv.Close()
+
+		entry := lastEntry(t, buf)
+		if entry["msg"] != c.wantMsg {
+			t.Errorf("status %d: msg = %v, 期望 %q", c.status, entry["msg"], c.wantMsg)
+		}
+		if entry["level"] != c.wantLevel {
+			t.Errorf("status %d: level = %v, 期望 %q", c.status, entry["level"], c.wantLevel)
+		}
+		seen[c.wantMsg] = struct{}{}
+	}
+	if len(seen) != len(cases) {
+		t.Errorf("四档 msg 出现重复, 只有 %d 种取值 —— 分档就失去意义了", len(seen))
+	}
+}
+
+// TestAccessLogMessageIsNotConstant 直接钉死本次修复要解决的那个问题:
+// 修复前 200 和 504 的 msg 都是"请求完成"。
+func TestAccessLogMessageIsNotConstant(t *testing.T) {
+	if messageForStatus(http.StatusOK) == messageForStatus(http.StatusGatewayTimeout) {
+		t.Fatal("200 与 504 的 msg 相同 —— 这正是修复前的行为 (一条 504 写着\"请求完成\")")
+	}
+}
+
+// TestOperationNameKnownResidual 把【有意接受的残留】钉成测试, 而不是留在注释里。
+//
+// 形状正确但并非真实路由的路径仍会产出对应的操作名 —— 这是 operationName 文档里
+// 说明过的取舍 (堵死它要求各服务维护路由表, 而路由表必然漂移;
+// 同一条日志的 `path` 字段本来就原样记录外部输入, 基数敞口早已存在)。
+//
+// 写成测试的意义: 将来若有人以为这是 bug 而"顺手修掉", 会先看到这条说明;
+// 若哪天决定改为白名单, 这条会红, 提醒同步更新文档里的取舍说明。
+func TestOperationNameKnownResidual(t *testing.T) {
+	if got := operationName("/api/aaa/bbb"); got != "aaa.bbb" {
+		t.Errorf("形状正确的未知路由: 得到 %q, 当前设计预期 %q (若已改为路由白名单, 请同步更新 operationName 的文档)", got, "aaa.bbb")
 	}
 }
