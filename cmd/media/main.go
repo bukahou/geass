@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,6 +21,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/media"
 	"github.com/bukahou/geass-v3/internal/media/config"
 	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/gormdb"
 	otelx "github.com/bukahou/geass-v3/pkg/otel"
 	"github.com/bukahou/geass-v3/pkg/server"
@@ -60,6 +62,8 @@ func main() {
 		"grpc_port", cfg.GRPCPort,
 		"cdn_base_url", cfg.CDNBaseURL,
 		"server_kind", cfg.ServerKind,
+		"cache", cfg.Cache,
+		"cache_ttl", cfg.CacheTTL.String(),
 	)
 
 	// ---- 基础设施 ----
@@ -70,9 +74,17 @@ func main() {
 	}
 	urlBuilder := shared.NewURLBuilder(cfg.CDNBaseURL)
 
+	// ---- cache.Cache 选实现 (按 env, Registry 风格) ----
+	queryCache, err := buildCache(cfg)
+	if err != nil {
+		slog.Error("初始化查询缓存失败", "err", err)
+		os.Exit(1)
+	}
+	defer func() { _ = queryCache.Close() }()
+
 	// ---- 业务装配 (各资源自治, 见 internal/media/server.go) ----
 	mux := http.NewServeMux()
-	media.RegisterAllHandlers(mux, gormDB, urlBuilder)
+	media.RegisterAllHandlers(mux, gormDB, urlBuilder, queryCache, cfg.CacheTTL)
 
 	// ---- 启动 + 优雅关停 (Facade + Registry, env 字符串选实现) ----
 	if err := server.Run(
@@ -83,5 +95,22 @@ func main() {
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
 		os.Exit(1)
+	}
+}
+
+// buildCache 按 env 选缓存实现 (Registry 风格, 与 user 服务的 buildVerificationStore 同构)。
+//
+// 默认 noop —— 本地开发不该被迫先起 Redis, 且 noop 与真实缓存走【同一条代码路径】,
+// 而不是靠 if 分支绕开缓存逻辑 (那样本地跑到的是另一条路, 线上才第一次执行缓存代码)。
+func buildCache(cfg config.Config) (cache.Cache, error) {
+	switch cfg.Cache {
+	case "redis-sentinel":
+		return cache.NewRedisSentinelCache(cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB)
+	case "redis":
+		return cache.NewRedisCache(cfg.RedisURL)
+	case "noop", "":
+		return cache.NewNoopCache(), nil
+	default:
+		return nil, fmt.Errorf("不支持的 cache 实现: %s", cfg.Cache)
 	}
 }

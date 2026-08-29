@@ -25,6 +25,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/media/tag"
 	"github.com/bukahou/geass-v3/internal/media/threed"
 	"github.com/bukahou/geass-v3/internal/media/uraanime"
+	"github.com/bukahou/geass-v3/pkg/cache"
 )
 
 // RegisterAllHandlers 装配 media 服务所有资源到 mux。
@@ -33,14 +34,14 @@ import (
 //
 // 注: tag 无 URL 拼接需求, Register 签名不含 urlBuilder
 // (ISP 原则自然体现, 不假装所有 domain 依赖统一)。
-func RegisterAllHandlers(mux *http.ServeMux, db *gorm.DB, urlBuilder *shared.URLBuilder) {
-	anime.Register(mux, db, urlBuilder)
-	drama.Register(mux, db, urlBuilder)
-	av.Register(mux, db, urlBuilder)
-	uraanime.Register(mux, db, urlBuilder)
-	threed.Register(mux, db, urlBuilder)
-	clip.Register(mux, db, urlBuilder)
-	movie.Register(mux, db, urlBuilder)
-	album.Register(mux, db, urlBuilder)
-	tag.Register(mux, db)
+func RegisterAllHandlers(mux *http.ServeMux, db *gorm.DB, urlBuilder *shared.URLBuilder, c cache.Cache, ttl shared.CacheTTL) {
+	anime.Register(mux, db, urlBuilder, c, ttl)
+	drama.Register(mux, db, urlBuilder, c, ttl)
+	av.Register(mux, db, urlBuilder, c, ttl)
+	uraanime.Register(mux, db, urlBuilder, c, ttl)
+	threed.Register(mux, db, urlBuilder, c, ttl)
+	clip.Register(mux, db, urlBuilder, c, ttl)
+	movie.Register(mux, db, urlBuilder, c, ttl)
+	album.Register(mux, db, urlBuilder, c, ttl)
+	tag.Register(mux, db, c, ttl)
 }
