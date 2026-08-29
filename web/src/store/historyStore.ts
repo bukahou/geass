@@ -5,6 +5,7 @@
  * 播放历史状态管理，支持进度记录和恢复
  */
 import { create } from "zustand";
+import { toUserMessage } from "@/api/core/error";
 import {
   recordPlay,
   updateProgress,
@@ -200,7 +201,7 @@ export const useHistoryStore = create<HistoryState>()((set, get) => ({
         return { progressMap: newMap, isLoading: false };
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "删除失败";
+      const message = toUserMessage(error, "删除失败");
       set({ error: message, isLoading: false });
       throw error;
     }
@@ -219,7 +220,7 @@ export const useHistoryStore = create<HistoryState>()((set, get) => ({
       await clearHistory();
       set({ progressMap: new Map(), isLoading: false });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "清除失败";
+      const message = toUserMessage(error, "清除失败");
       set({ error: message, isLoading: false });
       throw error;
     }

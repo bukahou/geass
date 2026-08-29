@@ -79,7 +79,8 @@
     "confirmNewPassword": "新しいパスワード（確認）",
     "resetButton": "パスワードを再設定",
     "resetting": "再設定中...",
-    "resetSuccess": "パスワードを再設定しました。新しいパスワードでログインしてください"
+    "resetSuccess": "パスワードを再設定しました。新しいパスワードでログインしてください",
+    "errorTraceLabel": "問題番号"
   },
   "media": {
     "episodes": "話数",

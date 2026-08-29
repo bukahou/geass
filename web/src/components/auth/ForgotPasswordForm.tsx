@@ -6,6 +6,7 @@
  * 防枚举: forgotPassword 对不存在的邮箱也返成功, 前端无从区分 (符合安全设计)。
  */
 import { useState, useRef, useEffect, useCallback } from "react";
+import { toUserMessage } from "@/api/core/error";
 import { Mail, ShieldCheck, Lock, Loader2, ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { forgotPassword, resetPassword } from "@/api/auth";
@@ -71,7 +72,7 @@ export function ForgotPasswordForm({ onBack, onSuccess }: ForgotPasswordFormProp
       setNotice(t("codeSent")); // 防枚举: 不论邮箱是否存在都提示已发送
       startCountdown();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("networkError"));
+      setError(toUserMessage(e, t("networkError"), t("errorTraceLabel")));
     } finally {
       setIsSending(false);
     }
@@ -106,7 +107,7 @@ export function ForgotPasswordForm({ onBack, onSuccess }: ForgotPasswordFormProp
       await resetPassword({ email: email.trim(), code: code.trim(), newPassword });
       onSuccess();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("networkError"));
+      setError(toUserMessage(e, t("networkError"), t("errorTraceLabel")));
     } finally {
       setIsSubmitting(false);
     }

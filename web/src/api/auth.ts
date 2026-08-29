@@ -26,6 +26,7 @@ import {
 import type {AuthUser} from "@/api/generated/model";
 import type { User } from "@/types/auth";
 import { apiConfig } from "@/api/core/config";
+import { ApiError, isApiErrorBody } from "@/api/core/error";
 
 // 新 BFF AuthUser → 前端 User (字段名对齐: id→userID, avatarUrl→avatar, createdAt→registrationDate)
 function toUser(a: AuthUser): User {
@@ -62,7 +63,9 @@ export async function getUserInfoWithToken(accessToken: string): Promise<User> {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new Error(`获取用户信息失败 (HTTP ${res.status})`);
+    // HTTP 状态码不进用户可见文案 —— 这是个裸 fetch, 不经过 axios 拦截器,
+    // 所以要在这里自己守住"不把技术细节当文案"这条线。
+    throw new ApiError({ code: "internal", message: "获取用户信息失败" });
   }
   return toUser((await res.json()) as AuthUser);
 }
@@ -77,7 +80,9 @@ export interface LoginResult {
 export async function login(params: { username: string; password: string }): Promise<LoginResult> {
   const r = (await loginApi({ username: params.username, password: params.password })) as any;
   if (!r?.accessToken) {
-    throw new Error(r?.message || "登录失败");
+    // 用 ApiError 而非裸 Error: 保住 code 与 traceId, 让上层能区分
+    // "凭据错误"和"服务端故障", 后者要把 traceId 展示给用户 (见 api/core/error.ts)。
+    throw isApiErrorBody(r) ? new ApiError(r) : new ApiError({ code: "internal", message: "登录失败" });
   }
   return { user: toUser(r.user), accessToken: r.accessToken, refreshToken: r.refreshToken };
 }
@@ -97,7 +102,7 @@ export async function register(params: {
 }): Promise<User> {
   const u = (await registerApi(params)) as any;
   if (!u?.id) {
-    throw new Error(u?.message || "注册失败");
+    throw isApiErrorBody(u) ? new ApiError(u) : new ApiError({ code: "internal", message: "注册失败" });
   }
   return toUser(u);
 }

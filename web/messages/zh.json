@@ -79,7 +79,8 @@
     "confirmNewPassword": "确认新密码",
     "resetButton": "重置密码",
     "resetting": "重置中...",
-    "resetSuccess": "密码已重置, 请用新密码登录"
+    "resetSuccess": "密码已重置, 请用新密码登录",
+    "errorTraceLabel": "问题编号"
   },
   "media": {
     "episodes": "集数",

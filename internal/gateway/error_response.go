@@ -1,0 +1,87 @@
+// error_response.go 负责【错误的分层】: 同一个内部错误, 对用户和对运维给出不同的东西。
+//
+// # 为什么需要分层
+//
+// 修复前 gateway 把下游的错误原文直接写进响应体, 实测后果:
+//
+//	POST /api/anime/detail {"id":"不是数字"}
+//	→ {"message":"can't decode JSON body: json: cannot unmarshal string into
+//	   Go struct field AnimeDetailInput.id of type int64"}
+//
+// 泄漏了后端语言、内部 struct 名与字段类型; 而前端是 setError(e.message) 原样显示,
+// 所以这段话会直接出现在用户的注册框里。
+//
+// 5xx 更严重 —— 生产日志里真实出现过的错误文本:
+//
+//	Post "http://geass-favorite.geass-v3.svc:9004/favorite.v1.FavoriteService/List":
+//	context deadline exceeded
+//
+// 内部集群 DNS、端口、gRPC 方法名, 一并进用户浏览器。
+//
+// # 分层规则
+//
+//	5xx  → 固定通用文案 + traceId。细节【只进日志】。
+//	4xx  → 保留下游的中文业务文案 (如"anime 未找到"/"用户名或密码错误"), 它们本就是写给用户的;
+//	       但参数绑定错误是 Go 运行时文本, 需要翻译。
+//
+// traceId 是这套分层能成立的关键: 它让"不泄漏细节"和"可排查"不再互相矛盾 ——
+// 用户把 traceId 报给运维, 运维直接在 APM 里跳到这一次调用链。
+package gateway
+
+import (
+	"context"
+	"errors"
+	"regexp"
+
+	"connectrpc.com/connect"
+	"go.opentelemetry.io/otel/trace"
+)
+
+// serverErrorMessage 是所有 5xx 对外的统一文案。
+//
+// 刻意不区分 500/502/503/504: 对用户而言这几种没有行为差异 (都是"重试或稍后再来"),
+// 而区分它们只会把内部拓扑透露出去 —— 504 等于告诉对方"这里有个上游超时了"。
+const serverErrorMessage = "服务暂时不可用, 请稍后重试"
+
+// goStructFieldPattern 从 Go 的 JSON 反序列化错误里提取字段名。
+//
+// 目标文本: `... into Go struct field AnimeDetailInput.id of type int64`
+// 只取最后一段字段名 (id), 不要 struct 名 —— struct 名是内部实现细节。
+var goStructFieldPattern = regexp.MustCompile(`Go struct field [\w.]*\.(\w+) of type`)
+
+// userMessage 返回【给最终用户看】的错误文案。
+//
+// 5xx 一律固定文案; 其余透传下游的中文业务文案。
+func userMessage(status int, err error) string {
+	if status >= 500 {
+		return serverErrorMessage
+	}
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		return ce.Message()
+	}
+	return err.Error()
+}
+
+// bindErrorMessage 把参数绑定失败翻译成用户能看懂、且不含内部细节的文案。
+//
+// 能认出字段名时给出具体字段 (对用户有用: 知道改哪个); 认不出时给通用文案。
+// 无论哪种都【不回落到 err.Error()】—— 那正是泄漏的来源。
+func bindErrorMessage(err error) string {
+	if m := goStructFieldPattern.FindStringSubmatch(err.Error()); len(m) == 2 {
+		return "参数 " + m[1] + " 格式不正确"
+	}
+	return "请求参数格式不正确"
+}
+
+// traceIDFromContext 取当前 span 的 TraceID; 没有 span 时返回空串。
+//
+// 空串在响应里会被 omitempty 略去, 所以未启用 OTel 的环境 (本地开发) 不会
+// 出现一个空的 traceId 字段。
+func traceIDFromContext(ctx context.Context) string {
+	sc := trace.SpanContextFromContext(ctx)
+	if !sc.HasTraceID() {
+		return ""
+	}
+	return sc.TraceID().String()
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { toUserMessage } from "@/api/core/error";
 import { X, User, Lock, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
@@ -95,7 +96,7 @@ export function LoginModal({
       login(result.user, result.accessToken, result.refreshToken);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("networkError"));
+      setError(toUserMessage(e, t("networkError"), t("errorTraceLabel")));
     } finally {
       setLoading(false);
     }

@@ -18,6 +18,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { toUserMessage } from "@/api/core/error";
 import { useRouter } from "next/navigation";
 
 import { getUserInfoWithToken } from "@/api/auth";
@@ -108,7 +109,7 @@ export default function OIDCCallbackPage() {
         login(user, accessToken, refreshToken);
         router.replace(next);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "登录成功但获取用户信息失败，请刷新重试");
+        setError(toUserMessage(e, "登录成功但获取用户信息失败，请刷新重试"));
       }
     })();
   }, [login, router]);
