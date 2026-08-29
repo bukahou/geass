@@ -3,6 +3,7 @@ package movie
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 	"sort"
 	"strings"
 
@@ -71,7 +72,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Movie, erro
 		return []*Movie{}, nil
 	}
 	var items []*Movie
-	if err := r.db.WithContext(ctx).Where("id IN ?", ids).Find(&items).Error; err != nil {
+	if err := shared.OmitDetailOnly(r.db.WithContext(ctx).Where("id IN ?", ids)).Find(&items).Error; err != nil {
 		return nil, err
 	}
 	return items, nil
@@ -251,7 +252,7 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	var items []*Movie
 	var total int64
 
-	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	if err := base.Session(&gorm.Session{}).

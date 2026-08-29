@@ -3,6 +3,7 @@ package anime
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/internal/media/shared"
 
 	"gorm.io/gorm"
 )
@@ -118,7 +119,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Anime, erro
 
 	var items []*Anime
 
-	query := r.db.WithContext(ctx).Where("id IN ?", ids)
+	query := shared.OmitDetailOnly(r.db.WithContext(ctx).Where("id IN ?", ids))
 	err := query.Find(&items).Error
 	if err != nil {
 		return nil, err
@@ -460,7 +461,7 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	}
 
 	// 第 2 次 SQL: 当前页 (复用 base + Order/Offset/Limit)
-	findErr := base.Session(&gorm.Session{}).
+	findErr := shared.OmitDetailOnly(base.Session(&gorm.Session{})).
 		Order(order).
 		Offset(offset).
 		Limit(limit).

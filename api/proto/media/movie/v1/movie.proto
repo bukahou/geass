@@ -38,6 +38,10 @@ message Movie {
 
   // 呈现
   string tagline = 11;                        // 一句话标语
+  // ⚠️ 列表场景恒为空: repository 的列表查询 (listAndCount / ListByIDs) 用
+  // shared.OmitDetailOnly 把本列排除在 SELECT 之外, 因为列表卡片不显示简介,
+  // 而它占单条载荷近一半 (anime 实测 560B / 1178B)。
+  // 需要简介请走 GetByID (详情) —— 前端四个详情入口本来就是按 id 重新拉取的。
   string description = 12;                    // 剧情简介
   string cover_url = 13;                      // 竖版海报 2:3 (成品 URL)
   string backdrop_url = 14;                   // 横版剧照 16:9 (成品 URL), 详情页大图
