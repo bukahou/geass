@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -59,7 +61,8 @@ func withAccessLog(handler http.Handler) http.Handler {
 			attrs = append(attrs, "user_id", userID)
 		}
 
-		slog.Log(r.Context(), levelForStatus(recorder.status), "请求完成", attrs...)
+		msg := messageForStatus(recorder.status) + " " + operationName(r.URL.Path)
+		slog.Log(r.Context(), levelForStatus(recorder.status), msg, attrs...)
 	})
 }
 
@@ -69,6 +72,141 @@ func levelForStatus(status int) slog.Level {
 		return slog.LevelError
 	}
 	return slog.LevelInfo
+}
+
+// ============ 操作名与结果语义 ============
+
+// maxOperationSegment 限制单个 path 段的长度, 见 operationName 的基数说明。
+const maxOperationSegment = 32
+
+// safeSegment 匹配"看起来像我们自己端点"的 path 段。
+//
+// 刻意收紧到小写字母开头 + 字母数字连字符: 扫描器打的 `/wp-admin/setup-config.php`
+// `/.env` `/api/v1/../../etc/passwd` 之类都会被挡在外面 —— 见 operationName 的基数说明。
+var safeSegment = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// unknownOperation 是无法安全推导操作名时的占位符。
+//
+// ⚠️ 必须是【常量】而不是回落到原始 path: 日志的 msg 会进 ClickHouse 并被按值聚合,
+// 把任意外部输入拼进 msg 等于把基数控制权交给扫描器 —— 一个爬虫刷一万个随机路径
+// 就能造出一万种 msg。
+const unknownOperation = "未知路径"
+
+// operationName 从请求路径推导出稳定的操作标识, 用于访问日志的 msg。
+//
+// 两种形态:
+//
+//	REST (对外):   /api/favorite/list                     → favorite.list
+//	gRPC (服务间): /favorite.v1.FavoriteService/List       → favorite.List
+//
+// 自动推导而非维护一张 path→名称 的映射表: 映射表会漂移 (加了端点忘了加映射),
+// 而推导规则一旦写对就永远跟着实际路由走。
+//
+// 命名风格对齐 OTel span name 的惯例 (`<资源>.<操作>"), 将来做 SLO 时
+// 可以直接按这个标识聚合, 不必再解析 path。
+//
+// # 基数控制 (这是本函数最容易写错的地方)
+//
+// 推导结果会进 msg, 而 msg 在日志后端是被聚合的维度。任何"把外部输入原样带进 msg"
+// 的写法都会让扫描器决定我们的日志基数。所以这里【只接受形状正确的路径】,
+// 其余一律折叠成常量 unknownOperation —— 宁可少一点信息, 不可让基数失控。
+//
+// 【已知残留, 有意接受】: 形状正确但并非真实路由的路径 (如 /api/aaa/bbb) 仍会
+// 得到 "aaa.bbb"。要彻底堵死就得让 pkg/server 知道各服务注册了哪些路由 ——
+// 那意味着六个服务各维护一张路由表, 而路由表【必然漂移】(加端点忘了加表项),
+// 换来的收益却有限: 同一条日志里的 `path` 字段本来就原样记录了外部输入,
+// 基数敞口早已存在, msg 只是它的一个受限子集。
+//
+// 相比之下, 折叠掉畸形路径 (穿越 / 编码 / 超长 / 大小写不符) 是纯收益 ——
+// 那才是扫描器的真实画像。
+func operationName(path string) string {
+	trimmed := strings.Trim(path, "/")
+	if trimmed == "" {
+		return unknownOperation
+	}
+
+	// gRPC / Connect: <包>.<版本>.<Service>/<Method>
+	if service, method, ok := strings.Cut(trimmed, "/"); ok && strings.Contains(service, ".") {
+		pkg, _, _ := strings.Cut(service, ".")
+		if isSafeSegment(pkg) && isSafeMethod(method) {
+			return pkg + "." + method
+		}
+		return unknownOperation
+	}
+
+	segments := strings.Split(trimmed, "/")
+
+	// ⚠️ 必须校验【每一段】而不只是末两段。
+	// 只看末两段时 /api/../../etc/passwd 会被推导成 "etc.passwd" —— 末两段形状完全合法,
+	// 中间的 ".." 被跳过了。这条是测试抓出来的, 不是想出来的。
+	for _, seg := range segments {
+		if !isSafeSegment(seg) {
+			return unknownOperation
+		}
+	}
+
+	// REST: /api/<资源>/<操作>; /api-old/ 是待退役的观察期路径, 同样处理。
+	if len(segments) >= 3 && (segments[0] == "api" || segments[0] == "api-old") {
+		// 取【末两段】而非固定第 2、3 段: /api/account/oidc/callback 这类
+		// 多层路径下, 有意义的是 oidc.callback 而不是 account.oidc。
+		return segments[len(segments)-2] + "." + segments[len(segments)-1]
+	}
+
+	// 单段路径 (/health 等)
+	if len(segments) == 1 {
+		return segments[0]
+	}
+
+	return unknownOperation
+}
+
+func isSafeSegment(s string) bool {
+	return len(s) > 0 && len(s) <= maxOperationSegment && safeSegment.MatchString(s)
+}
+
+// isSafeMethod 校验 gRPC 方法名 (首字母大写的驼峰, 如 List / ListByIDs)。
+func isSafeMethod(s string) bool {
+	if len(s) == 0 || len(s) > maxOperationSegment {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case r >= 'A' && r <= 'Z':
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			if i == 0 {
+				return false // 必须大写开头
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// messageForStatus 把状态码翻译成【有语义的】日志 msg 前缀。
+//
+// 改这个之前先读一遍为什么: 此前所有请求 —— 200、404、504 —— msg 一律是"请求完成"。
+// 结果是生产上一条真实的网关超时长这样:
+//
+//	{"level":"ERROR","msg":"请求完成","status":504,"duration_ms":10004}
+//
+// 级别是对的, 但 msg 说了假话; 而日志面板通常只渲染 msg, 于是事故期间看到的
+// 是一万行"请求完成"。实测某两小时窗口内 gateway 的日志 99.9% msg 完全相同。
+//
+// 404 单独一档而不并入"请求被拒绝": geass 是媒体站, "查不到某个资源"是高频正常
+// 事件, 跟 401/403 那种"权限出问题"完全不是一回事, 混在一起会分不清
+// "爬虫在扫不存在的路径"和"真实用户权限异常"。
+func messageForStatus(status int) string {
+	switch {
+	case status >= http.StatusInternalServerError:
+		return "请求失败"
+	case status == http.StatusNotFound:
+		return "资源不存在"
+	case status >= http.StatusBadRequest:
+		return "请求被拒绝"
+	default:
+		return "请求完成"
+	}
 }
 
 // ============ ResponseWriter 包装 ============

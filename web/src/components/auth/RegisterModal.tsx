@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { toUserMessage } from "@/api/core/error";
 import { X, User, Lock, Mail, IdCard, ShieldCheck, Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { register as registerApi, sendRegisterCode } from "@/api/auth";
@@ -114,7 +115,7 @@ export function RegisterModal({
       setNotice(t("codeSent"));
       startCountdown();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("networkError"));
+      setError(toUserMessage(e, t("networkError"), t("errorTraceLabel")));
     } finally {
       setIsSending(false);
     }
@@ -150,7 +151,7 @@ export function RegisterModal({
       onSuccess?.();
       onSwitchToLogin?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("networkError"));
+      setError(toUserMessage(e, t("networkError"), t("errorTraceLabel")));
     } finally {
       setIsLoading(false);
     }

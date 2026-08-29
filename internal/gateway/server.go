@@ -17,7 +17,6 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -103,16 +102,32 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 	}
 
 	// handler 返回的错误 (主要是下游 connect error): 按 code 映射 HTTP status。
+	//
+	// 错误分层见 error_response.go —— 对外给用户能看懂且不含内部细节的文案,
+	// 对内把原始错误完整记进日志, 两者用 traceId 关联。
 	respErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		status, code := mapConnectCode(connect.CodeOf(err))
+		traceID := traceIDFromContext(r.Context())
 		if status >= http.StatusInternalServerError {
-			logger.ErrorContext(r.Context(), "BFF 下游调用失败", "path", r.URL.Path, "code", code, "err", err)
+			// 原始错误【只到这里为止】: 下面写给客户端的是固定文案。
+			logger.ErrorContext(r.Context(), "BFF 下游调用失败",
+				"path", r.URL.Path, "code", code, "err", err)
+			writeErrorJSON(w, status, code, userMessage(status, err), traceID)
+			return
 		}
-		writeErrorJSON(w, status, code, errMessage(err))
+		// 4xx 不带 traceId: 客户端问题 (参数错/未登录/资源不存在) 不需要运维介入,
+		// 给了反而是噪声。
+		writeErrorJSON(w, status, code, userMessage(status, err), "")
 	}
-	// 参数绑定失败 (query/path 解析): 一律 400。
+	// 参数绑定失败 (query/path/body 解析): 一律 400。
+	//
+	// ⚠️ 不能写 err.Error() —— 那是 Go 运行时文本, 实测会泄漏内部 struct 名与字段类型:
+	//   "can't decode JSON body: json: cannot unmarshal string into
+	//    Go struct field AnimeDetailInput.id of type int64"
+	// 而前端是 setError(e.message) 原样显示给用户的。
 	bindErr := func(w http.ResponseWriter, r *http.Request, err error) {
-		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", err.Error())
+		logger.DebugContext(r.Context(), "请求参数绑定失败", "path", r.URL.Path, "err", err)
+		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", bindErrorMessage(err), "")
 	}
 
 	strictSI := gatewayapi.NewStrictHandlerWithOptions(
@@ -172,18 +187,15 @@ func mapConnectCode(code connect.Code) (int, string) {
 	}
 }
 
-// errMessage 取 connect error 的中文 message (下游透传); 非 connect error 用原文。
-func errMessage(err error) string {
-	var ce *connect.Error
-	if errors.As(err, &ce) {
-		return ce.Message()
+// writeErrorJSON 写统一错误响应 Error{code,message,traceId?}。
+//
+// traceID 为空时字段被 omitempty 略去 —— 本地开发未启用 OTel 时不会出现空字段。
+func writeErrorJSON(w http.ResponseWriter, status int, code, message, traceID string) {
+	body := gatewayapi.Error{Code: code, Message: message}
+	if traceID != "" {
+		body.TraceId = &traceID
 	}
-	return err.Error()
-}
-
-// writeErrorJSON 写统一错误响应 Error{code,message}。
-func writeErrorJSON(w http.ResponseWriter, status int, code, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(gatewayapi.Error{Code: code, Message: message})
+	_ = json.NewEncoder(w).Encode(body)
 }
