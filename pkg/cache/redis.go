@@ -22,6 +22,18 @@ type redisCache struct {
 
 const defaultOpTimeout = 300 * time.Millisecond
 
+// ErrUnavailable 表示【连接不上 Redis】, 区别于【配置写错了】。
+//
+// 两者必须分开, 因为处置完全相反:
+//   - 配置错误 (URL 解析失败 / master name 为空 / 地址列表为空): 部署事故, 永远不会自愈
+//     → 启动即炸, 越早发现越好
+//   - 连接失败 (Redis 挂了 / 网络不通): 外部依赖故障, 会恢复
+//     → 绝不能把自己搭进去, 必须降级继续服务
+//
+// 早先的实现把两者混为一谈, 一律 os.Exit(1) —— 那意味着 Redis 挂掉会连带
+// media 服务起不来、整站没有内容, 而缓存本该只是个可有可无的加速器。
+var ErrUnavailable = errors.New("Redis 不可用")
+
 // NewRedisCache 用 Redis URL 构造单实例缓存 (本地起 redis 容器时用)。
 func NewRedisCache(redisURL string) (Cache, error) {
 	opt, err := redis.ParseURL(redisURL)
@@ -71,11 +83,19 @@ func sanitizeAddrs(in []string) []string {
 func newPingedCache(client *redis.Client) (Cache, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	c := &redisCache{client: client, opTimeout: defaultOpTimeout}
+
 	if err := client.Ping(ctx).Err(); err != nil {
-		_ = client.Close() // 不 Close 会漏一个后台连接协程
-		return nil, fmt.Errorf("Redis ping 失败: %w", err)
+		// ⚠️ 【故意】连同 client 一起返回, 而不是 Close 掉换 noop。
+		//
+		// 理由: 运行期路径本来就对故障免疫 (Get 出错即当未命中回源), 所以一个连不上的
+		// client 在功能上等价于 noop —— 但它多了一样 noop 没有的东西: go-redis 会在
+		// 后台自动重连。Redis 恢复后缓存【自动生效】, 不需要重启 Pod。
+		//
+		// 若这里换成 noop, 就永久失去了缓存, 直到有人注意到并重启服务。
+		return c, fmt.Errorf("%w: ping 失败: %v", ErrUnavailable, err)
 	}
-	return &redisCache{client: client, opTimeout: defaultOpTimeout}, nil
+	return c, nil
 }
 
 func (c *redisCache) Get(ctx context.Context, key string) ([]byte, bool) {

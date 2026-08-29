@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -75,9 +76,15 @@ func main() {
 	urlBuilder := shared.NewURLBuilder(cfg.CDNBaseURL)
 
 	// ---- cache.Cache 选实现 (按 env, Registry 风格) ----
+	// 缓存是【加速器】而非依赖: Redis 挂了服务照常提供内容, 只是每次直连数据库。
+	// 唯独配置写错要立刻炸 —— 那是部署事故, 不会自愈, 且静默降级会让人以为缓存在工作。
 	queryCache, err := buildCache(cfg)
-	if err != nil {
-		slog.Error("初始化查询缓存失败", "err", err)
+	if errors.Is(err, cache.ErrUnavailable) {
+		slog.Error("Redis 连接失败, 缓存暂不可用 —— 服务照常启动, 查询将直连数据库; "+
+			"go-redis 会后台重连, Redis 恢复后缓存自动生效, 无需重启",
+			"cache", cfg.Cache, "err", err)
+	} else if err != nil {
+		slog.Error("查询缓存【配置错误】, 拒绝启动 (这不会自愈, 需修配置)", "cache", cfg.Cache, "err", err)
 		os.Exit(1)
 	}
 	defer func() { _ = queryCache.Close() }()

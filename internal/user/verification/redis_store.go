@@ -11,6 +11,21 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+// ErrUnavailable 表示【连接不上 Redis】, 区别于【配置写错了】。
+//
+// 两者处置相反, 必须分开:
+//   - 配置错误 (URL 解析失败 / master name 为空 / 地址列表为空): 部署事故, 不会自愈
+//     → 启动即炸
+//   - 连接失败 (Redis 挂了 / 网络不通): 外部依赖故障, 会恢复
+//     → 降级为内存实现继续启动
+//
+// 为什么不能一律 os.Exit: user 服务只有【注册两步 / 忘记密码 / 邮箱验证】这 6 个方法
+// 碰验证码存储, 而【登录 / 令牌续期 / profile / 会话管理】全都不碰 (已逐方法实测)。
+// 若 Redis 挂着时恰好有 Pod 重启 (节点排空 / 滚动更新 / OOM), 硬依赖会让该 Pod 起不来,
+// 两个副本都轮到就是【登录全站不可用】—— 为了保护低频的注册, 把高频刚需的登录赔进去,
+// 代价不成比例。
+var ErrUnavailable = errors.New("Redis 不可用")
+
 // RedisStore 是 Store 的 Redis 实现, 生产期使用。
 //
 // 优势 (相对 MemoryStore):
@@ -70,9 +85,12 @@ func newPingedRedisStore(client *redis.Client, prefix string) (*RedisStore, erro
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	if err := client.Ping(ctx).Err(); err != nil {
-		// 关掉再返回, 否则漏一个后台连接协程
+		// 关掉再返回, 否则漏一个后台连接协程。
+		// 这里与 pkg/cache 的处理【刻意不同】: 缓存连不上仍可返回自身(运行期对故障免疫,
+		// 且能自动重连); 而验证码存储连不上就是不能用 —— Set/Get 全部报错等于注册 100% 失败,
+		// 不如让 main 降级到内存实现, 那样注册至少还有约 50% 成功率(撞对副本就成)。
 		_ = client.Close()
-		return nil, fmt.Errorf("Redis ping 失败: %w", err)
+		return nil, fmt.Errorf("%w: ping 失败: %v", ErrUnavailable, err)
 	}
 	return &RedisStore{client: client, prefix: prefix}, nil
 }
