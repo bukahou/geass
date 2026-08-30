@@ -29,7 +29,7 @@ export function toErrorMessage(e: unknown): string {
   if (axios.isAxiosError(e)) {
     if (e.response?.status === 401) {
       clearSession();
-      if (typeof window !== "undefined") window.location.href = "/login/";
+      if (typeof window !== "undefined") window.location.href = "/login";
       return "登录已过期";
     }
     const body = e.response?.data as ApiErrorBody | undefined;
