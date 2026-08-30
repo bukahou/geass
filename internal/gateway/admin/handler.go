@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/bukahou/geass-v3/gen/admin/v1/adminv1connect"
 	api "github.com/bukahou/geass-v3/gen/openapi"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 	"github.com/bukahou/geass-v3/internal/gateway/shared"
@@ -14,10 +15,13 @@ import (
 
 type Handler struct {
 	svc *Service
+	// adminClient 指向 admin 服务 (分析/运维, console_handler.go 用)。
+	// 人员管理三端点仍走 user 服务 (svc), 迁移另议。
+	adminClient adminv1connect.AdminServiceClient
 }
 
-func NewHandler(user *client.UserClients) *Handler {
-	return &Handler{svc: NewService(user)}
+func NewHandler(user *client.UserClients, adminClient adminv1connect.AdminServiceClient) *Handler {
+	return &Handler{svc: NewService(user), adminClient: adminClient}
 }
 
 // QueryUsers POST /api/admin/users — 用户列表 (POST body 版)。

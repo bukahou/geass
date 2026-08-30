@@ -64,6 +64,7 @@ func main() {
 	authClient := client.NewAuthClient(cfg.AuthURL)             // 调 auth.Verify (验签中间件用)
 	mediaClients := client.NewMediaClients(cfg.MediaURL)        // 调 media 下游 (BFF 用)
 	userClients := client.NewUserClients(cfg.UserURL)           // 调 user 下游 (登录/注册等 BFF 用)
+	adminClient := client.NewAdminClient(cfg.AdminURL)          // 调 admin 下游 (管理后台分析/运维)
 	favoriteClient := client.NewFavoriteClient(cfg.FavoriteURL) // 调 favorite 下游
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
 
@@ -108,7 +109,7 @@ func main() {
 	}
 
 	// ---- 新路: 对外 REST BFF ----
-	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, oidcHandler, slog.Default())
+	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
 	authMW := middleware.NewAuth(authClient, classifier, slog.Default())

@@ -18,6 +18,7 @@ type Config struct {
 	// ========== 下游服务地址 ==========
 	AuthURL     string `env:"GEASS_AUTH_GRPC_URL"     envDefault:"http://localhost:9000"`
 	UserURL     string `env:"GEASS_USER_GRPC_URL"     envDefault:"http://localhost:9001"`
+	AdminURL    string `env:"GEASS_ADMIN_GRPC_URL"    envDefault:"http://localhost:9006"`
 	MediaURL    string `env:"GEASS_MEDIA_GRPC_URL"    envDefault:"http://localhost:9002"`
 	HistoryURL  string `env:"GEASS_HISTORY_GRPC_URL"  envDefault:"http://localhost:9003"`
 	FavoriteURL string `env:"GEASS_FAVORITE_GRPC_URL" envDefault:"http://localhost:9004"`

@@ -1,0 +1,40 @@
+// Package config 是 admin 服务的运行时配置加载。
+package config
+
+import (
+	"fmt"
+
+	"github.com/caarlos0/env/v11"
+)
+
+type Config struct {
+	// 监听地址, 含端口前缀 ":"
+	GRPCPort string `env:"GEASS_ADMIN_GRPC_PORT" envDefault:":9006"`
+
+	// ⚠️ 必须配【只读】用户的 DSN (2cY2sL4hfhPQ2KV.geass_admin_ro, 仅 SELECT)。
+	// Phase 1 的 admin 物理上不该写得了 DB —— 这是比代码纪律更硬的保险。
+	DBDSN string `env:"GEASS_ADMIN_DB_DSN,required"`
+
+	// ServerKind 选择 HTTP server 实现。
+	ServerKind string `env:"GEASS_ADMIN_SERVER_KIND" envDefault:"nethttp"`
+
+	// ---- media 缓存的 Redis (清缓存/看状态用) ----
+	//
+	// 刻意复用 GEASS_MEDIA_* 变量名而非另起 GEASS_ADMIN_*:
+	// admin 管理的就是 media 的缓存, 两个名字指向同一个 Redis 才是事实;
+	// 起两套名字 = 同一个值在 ConfigMap 里写两遍, 迟早漂移。
+	Cache              string   `env:"GEASS_MEDIA_CACHE" envDefault:"noop"`
+	RedisURL           string   `env:"GEASS_MEDIA_REDIS_URL" envDefault:"redis://localhost:6379/0"`
+	RedisMasterName    string   `env:"GEASS_MEDIA_REDIS_MASTER_NAME" envDefault:"geass-redis"`
+	RedisSentinelAddrs []string `env:"GEASS_MEDIA_REDIS_SENTINEL_ADDRS"`
+	RedisDB            int      `env:"GEASS_MEDIA_REDIS_DB" envDefault:"0"`
+}
+
+// LoadConfig 从环境变量解析 Config。
+func LoadConfig() (Config, error) {
+	cfg := Config{}
+	if err := env.Parse(&cfg); err != nil {
+		return cfg, fmt.Errorf("解析 admin 配置失败: %w", err)
+	}
+	return cfg, nil
+}

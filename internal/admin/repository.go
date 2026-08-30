@@ -1,0 +1,311 @@
+package admin
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// Repository 是 admin 的数据访问层: 直连 TiDB 的跨域聚合查询。
+//
+// 用 Raw SQL 而非 GORM struct 映射: 分析就是 JOIN + GROUP BY, 硬套 ORM
+// 只会让查询意图变模糊。表名/列名全部来自 registry.go 的白名单, 不含用户输入。
+type Repository struct {
+	db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) *Repository { return &Repository{db: db} }
+
+// ============ 总览 ============
+
+type TypeStatRow struct {
+	MediaType   string
+	TotalItems  int64
+	ViewSum     int64
+	FavoriteSum int64
+}
+
+func (r *Repository) CountByType(ctx context.Context) ([]TypeStatRow, error) {
+	out := make([]TypeStatRow, 0, len(mediaTables))
+	for _, t := range mediaTables {
+		viewExpr := "COALESCE(SUM(view_count),0)"
+		if !t.HasViewCount {
+			viewExpr = "0"
+		}
+		row := TypeStatRow{MediaType: t.Type}
+		q := fmt.Sprintf(
+			"SELECT COUNT(*), %s, COALESCE(SUM(favorite_count),0) FROM `%s`",
+			viewExpr, t.Table,
+		)
+		if err := r.db.WithContext(ctx).Raw(q).
+			Row().Scan(&row.TotalItems, &row.ViewSum, &row.FavoriteSum); err != nil {
+			return nil, fmt.Errorf("统计 %s 失败: %w", t.Type, err)
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+type TotalsRow struct {
+	Users     int64
+	Favorites int64
+	History   int64
+}
+
+func (r *Repository) CountTotals(ctx context.Context) (TotalsRow, error) {
+	var row TotalsRow
+	err := r.db.WithContext(ctx).Raw(
+		"SELECT (SELECT COUNT(*) FROM users), (SELECT COUNT(*) FROM favorites), (SELECT COUNT(*) FROM history)",
+	).Row().Scan(&row.Users, &row.Favorites, &row.History)
+	if err != nil {
+		return row, fmt.Errorf("统计总量失败: %w", err)
+	}
+	return row, nil
+}
+
+type RecentRow struct {
+	MediaType string
+	ID        int64
+	Title     string
+	CreatedAt time.Time
+}
+
+// ListRecent 取各类型最近入库, 合并后按时间倒序截断。
+//
+// 8 个小查询 + Go 侧归并, 而不是一个巨型 UNION: 每个子查询都能吃到
+// created_at 的索引 LIMIT, 且不用为各表标题列名差异写 CASE。
+func (r *Repository) ListRecent(ctx context.Context, limit int) ([]RecentRow, error) {
+	all := make([]RecentRow, 0, limit*2)
+	for _, t := range mediaTables {
+		var rows []RecentRow
+		q := fmt.Sprintf(
+			"SELECT '%s' AS media_type, id, COALESCE(`%s`,'') AS title, created_at FROM `%s` ORDER BY created_at DESC LIMIT ?",
+			t.Type, t.TitleCol, t.Table,
+		)
+		if err := r.db.WithContext(ctx).Raw(q, limit).Scan(&rows).Error; err != nil {
+			return nil, fmt.Errorf("查询 %s 最近入库失败: %w", t.Type, err)
+		}
+		all = append(all, rows...)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].CreatedAt.After(all[j].CreatedAt) })
+	if len(all) > limit {
+		all = all[:limit]
+	}
+	return all, nil
+}
+
+// ============ 观看趋势 ============
+
+type TrendRow struct {
+	Date        string
+	PlayCount   int64
+	ActiveUsers int64
+}
+
+func (r *Repository) WatchTrend(ctx context.Context, since time.Time, mediaType string) ([]TrendRow, error) {
+	q := "SELECT DATE_FORMAT(played_at,'%Y-%m-%d') AS date, COUNT(*) AS play_count, COUNT(DISTINCT user_id) AS active_users FROM history WHERE played_at >= ?"
+	args := []any{since}
+	if mediaType != "" {
+		q += " AND media_type = ?"
+		args = append(args, mediaType)
+	}
+	q += " GROUP BY 1 ORDER BY 1"
+	var rows []TrendRow
+	if err := r.db.WithContext(ctx).Raw(q, args...).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询观看趋势失败: %w", err)
+	}
+	return rows, nil
+}
+
+// ============ 排行 ============
+
+type RankRow struct {
+	ID            int64
+	Title         string
+	CoverURL      string
+	ViewCount     int64
+	FavoriteCount int64
+}
+
+// orderExprs 把排序维度翻译成 SQL。conversion 用 NULLIF 防除零 —
+// view=0 时表达式为 NULL, MySQL 的 DESC 把 NULL 排最后, 正合语义。
+var orderExprs = map[string]string{
+	"view":       "view_count DESC",
+	"favorite":   "favorite_count DESC",
+	"conversion": "favorite_count / NULLIF(view_count, 0) DESC",
+}
+
+func (r *Repository) ContentRanking(ctx context.Context, mediaType, order string, limit int) ([]RankRow, error) {
+	t, err := lookupMediaTable(mediaType)
+	if err != nil {
+		return nil, err
+	}
+	viewCol := "view_count"
+	if !t.HasViewCount {
+		viewCol = "0 AS view_count" // albums 无该列
+	}
+	expr, ok := orderExprs[order]
+	if !ok {
+		return nil, fmt.Errorf("未知的排序维度: %s", order)
+	}
+	if !t.HasViewCount && order != "favorite" {
+		// albums 没有 view_count, view/conversion 榜无意义, 回落收藏榜
+		expr = orderExprs["favorite"]
+	}
+	q := fmt.Sprintf(
+		"SELECT id, COALESCE(`%s`,'') AS title, COALESCE(cover_url,'') AS cover_url, %s, favorite_count FROM `%s` ORDER BY %s, id DESC LIMIT ?",
+		t.TitleCol, viewCol, t.Table, expr,
+	)
+	var rows []RankRow
+	if err := r.db.WithContext(ctx).Raw(q, limit).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询 %s 排行失败: %w", mediaType, err)
+	}
+	return rows, nil
+}
+
+// ============ 标签热度 ============
+
+type TagHeatRow struct {
+	TagID            int64
+	TagName          string
+	ItemCount        int64
+	WatchedItemCount int64
+	PlayCount        int64
+}
+
+func (r *Repository) TagHeat(ctx context.Context, mediaType string) ([]TagHeatRow, error) {
+	t, err := lookupMediaTable(mediaType)
+	if err != nil {
+		return nil, err
+	}
+	if t.TagTable == "" {
+		return nil, fmt.Errorf("%s 没有标签体系", mediaType)
+	}
+	// LEFT JOIN history: 没被看过的 tag 也要出现 (item_count>0, play_count=0),
+	// "库存 vs 消费"的对照正需要这些行。
+	q := fmt.Sprintf(`
+SELECT t.id AS tag_id, t.name AS tag_name,
+       COUNT(DISTINCT mt.%s)  AS item_count,
+       COUNT(DISTINCT h.media_id) AS watched_item_count,
+       COUNT(h.id) AS play_count
+FROM tags t
+JOIN %s mt ON mt.tag_id = t.id
+LEFT JOIN history h ON h.media_type = '%s' AND h.media_id = mt.%s
+GROUP BY t.id, t.name
+ORDER BY play_count DESC, item_count DESC`,
+		t.TagFK, t.TagTable, t.Type, t.TagFK,
+	)
+	var rows []TagHeatRow
+	if err := r.db.WithContext(ctx).Raw(q).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询 %s 标签热度失败: %w", mediaType, err)
+	}
+	return rows, nil
+}
+
+// ============ 观看深度 ============
+
+type CoverageRow struct {
+	MediaType    string
+	TotalItems   int64
+	WatchedItems int64
+}
+
+func (r *Repository) Coverage(ctx context.Context) ([]CoverageRow, error) {
+	// 被看过的作品数: 一次分组查询拿全
+	var watched []struct {
+		MediaType string
+		N         int64
+	}
+	if err := r.db.WithContext(ctx).
+		Raw("SELECT media_type, COUNT(DISTINCT media_id) AS n FROM history GROUP BY media_type").
+		Scan(&watched).Error; err != nil {
+		return nil, fmt.Errorf("查询消费覆盖失败: %w", err)
+	}
+	wm := map[string]int64{}
+	for _, w := range watched {
+		wm[w.MediaType] = w.N
+	}
+	out := make([]CoverageRow, 0, len(mediaTables))
+	for _, t := range mediaTables {
+		var total int64
+		if err := r.db.WithContext(ctx).
+			Raw(fmt.Sprintf("SELECT COUNT(*) FROM `%s`", t.Table)).
+			Row().Scan(&total); err != nil {
+			return nil, fmt.Errorf("统计 %s 库存失败: %w", t.Type, err)
+		}
+		out = append(out, CoverageRow{MediaType: t.Type, TotalItems: total, WatchedItems: wm[t.Type]})
+	}
+	return out, nil
+}
+
+type CompletionRow struct {
+	Completed int64
+	AboveHalf int64
+	BelowHalf int64
+}
+
+func (r *Repository) Completion(ctx context.Context, mediaType string) (CompletionRow, error) {
+	q := `SELECT
+  COALESCE(SUM(is_completed = 1), 0),
+  COALESCE(SUM(is_completed = 0 AND progress_percent >= 50), 0),
+  COALESCE(SUM(is_completed = 0 AND (progress_percent < 50 OR progress_percent IS NULL)), 0)
+FROM history`
+	args := []any{}
+	if mediaType != "" {
+		q += " WHERE media_type = ?"
+		args = append(args, mediaType)
+	}
+	var row CompletionRow
+	if err := r.db.WithContext(ctx).Raw(q, args...).
+		Row().Scan(&row.Completed, &row.AboveHalf, &row.BelowHalf); err != nil {
+		return row, fmt.Errorf("查询完播分布失败: %w", err)
+	}
+	return row, nil
+}
+
+type EpisodeDropRow struct {
+	Episode   int32
+	PlayCount int64
+}
+
+func (r *Repository) EpisodeDrop(ctx context.Context) ([]EpisodeDropRow, error) {
+	var rows []EpisodeDropRow
+	if err := r.db.WithContext(ctx).Raw(
+		"SELECT episode, COUNT(*) AS play_count FROM history WHERE media_type = 'anime' AND episode IS NOT NULL GROUP BY episode ORDER BY episode",
+	).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询分集流失失败: %w", err)
+	}
+	return rows, nil
+}
+
+// ============ 用户活跃 ============
+
+type UserActivityRow struct {
+	UserID        int64
+	Username      string
+	Role          int32
+	Status        string
+	LastLoginAt   *time.Time
+	LoginCount    int64
+	HistoryCount  int64
+	FavoriteCount int64
+	LastPlayedAt  *time.Time
+}
+
+func (r *Repository) UserActivity(ctx context.Context) ([]UserActivityRow, error) {
+	// 相关子查询而非三路 JOIN: 用户量级个位数, 清晰 > 微观性能。
+	var rows []UserActivityRow
+	if err := r.db.WithContext(ctx).Raw(`
+SELECT u.id AS user_id, u.username, COALESCE(u.role,1) AS role, COALESCE(u.status,'active') AS status,
+       u.last_login_at, COALESCE(u.login_count,0) AS login_count,
+       (SELECT COUNT(*) FROM history h  WHERE h.user_id = u.id) AS history_count,
+       (SELECT COUNT(*) FROM favorites f WHERE f.user_id = u.id) AS favorite_count,
+       (SELECT MAX(h.played_at) FROM history h WHERE h.user_id = u.id) AS last_played_at
+FROM users u ORDER BY u.id`).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询用户活跃失败: %w", err)
+	}
+	return rows, nil
+}

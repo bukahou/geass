@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ============================================================
-# Geass V3 — 6 服务共用 Dockerfile (ARG SERVICE 参数化)
+# Geass V3 — 7 服务共用 Dockerfile (ARG SERVICE 参数化)
 # ============================================================
 # 用法:
 #   docker buildx build \

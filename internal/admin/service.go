@@ -1,0 +1,202 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/bukahou/geass-v3/pkg/cache"
+)
+
+// 输入边界。分析查询都是全表聚合, 参数只影响输出体积, 但仍要夹逼 ——
+// pageSize 的教训 (无上限的客户端数字 = 免认证放大器) 同样适用这里。
+const (
+	defaultRecentLimit = 10
+	maxRecentLimit     = 50
+	defaultTrendDays   = 30
+	maxTrendDays       = 365
+	defaultRankLimit   = 20
+	maxRankLimit       = 100
+)
+
+// ErrCacheUnavailable: 缓存运维操作在 Redis 未接通时的统一错误。
+var ErrCacheUnavailable = errors.New("缓存未启用或不可达")
+
+// Service 承载分析口径 (转化率怎么算、完播怎么分档) 与参数归一化。
+type Service struct {
+	repo *Repository
+	// cache 指向 media 的 Redis; cacheReady=false 时为 noop (本地开发/Redis 挂)。
+	// 区分二者: noop 的 DeleteByPrefix 返回 (0, nil), 若不区分, 清缓存按钮会
+	// "成功地删了 0 个 key" —— 静默无效比报错更难排查。
+	cache      cache.Cache
+	cacheReady bool
+}
+
+func NewService(repo *Repository, c cache.Cache, cacheReady bool) *Service {
+	return &Service{repo: repo, cache: c, cacheReady: cacheReady}
+}
+
+// ---- 总览 ----
+
+type Dashboard struct {
+	MediaStats []TypeStatRow
+	Totals     TotalsRow
+	Recent     []RecentRow
+}
+
+func (s *Service) Dashboard(ctx context.Context, recentLimit int) (Dashboard, error) {
+	recentLimit = clamp(recentLimit, defaultRecentLimit, maxRecentLimit)
+	stats, err := s.repo.CountByType(ctx)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	totals, err := s.repo.CountTotals(ctx)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	recent, err := s.repo.ListRecent(ctx, recentLimit)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	return Dashboard{MediaStats: stats, Totals: totals, Recent: recent}, nil
+}
+
+// ---- 趋势 ----
+
+func (s *Service) WatchTrend(ctx context.Context, days int, mediaType string) ([]TrendRow, error) {
+	days = clamp(days, defaultTrendDays, maxTrendDays)
+	if mediaType != "" {
+		if _, err := lookupMediaTable(mediaType); err != nil {
+			return nil, err
+		}
+	}
+	since := time.Now().AddDate(0, 0, -days)
+	return s.repo.WatchTrend(ctx, since, mediaType)
+}
+
+// ---- 排行 ----
+
+type RankedItem struct {
+	RankRow
+	// Conversion = favorite/view。口径: view=0 时为 0 而非 NaN/Inf ——
+	// "没人看"的转化率没有意义, 但也不该把前端图表炸掉。
+	Conversion float64
+}
+
+func (s *Service) ContentRanking(ctx context.Context, mediaType, order string, limit int) ([]RankedItem, error) {
+	if order == "" {
+		order = "view"
+	}
+	limit = clamp(limit, defaultRankLimit, maxRankLimit)
+	rows, err := s.repo.ContentRanking(ctx, mediaType, order, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RankedItem, 0, len(rows))
+	for _, r := range rows {
+		it := RankedItem{RankRow: r}
+		if r.ViewCount > 0 {
+			it.Conversion = float64(r.FavoriteCount) / float64(r.ViewCount)
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
+// ---- 标签热度 / 观看深度 ----
+
+func (s *Service) TagHeat(ctx context.Context, mediaType string) ([]TagHeatRow, error) {
+	return s.repo.TagHeat(ctx, mediaType)
+}
+
+type WatchDepth struct {
+	Coverage    []CoverageRow
+	Completion  CompletionRow
+	EpisodeDrop []EpisodeDropRow
+}
+
+func (s *Service) WatchDepth(ctx context.Context, mediaType string) (WatchDepth, error) {
+	if mediaType != "" {
+		if _, err := lookupMediaTable(mediaType); err != nil {
+			return WatchDepth{}, err
+		}
+	}
+	coverage, err := s.repo.Coverage(ctx)
+	if err != nil {
+		return WatchDepth{}, err
+	}
+	completion, err := s.repo.Completion(ctx, mediaType)
+	if err != nil {
+		return WatchDepth{}, err
+	}
+	var drop []EpisodeDropRow
+	// 分集流失只对 anime 有意义 (其余资源 episode 恒 1)
+	if mediaType == "" || mediaType == "anime" {
+		if drop, err = s.repo.EpisodeDrop(ctx); err != nil {
+			return WatchDepth{}, err
+		}
+	}
+	return WatchDepth{Coverage: coverage, Completion: completion, EpisodeDrop: drop}, nil
+}
+
+// ---- 用户活跃 ----
+
+func (s *Service) UserActivity(ctx context.Context) ([]UserActivityRow, error) {
+	return s.repo.UserActivity(ctx)
+}
+
+// ---- 缓存运维 ----
+
+type CacheStatus struct {
+	Available     bool
+	MediaKeyCount int64
+	Hits          int64
+	Misses        int64
+}
+
+func (s *Service) CacheStatus(ctx context.Context) (CacheStatus, error) {
+	if !s.cacheReady {
+		return CacheStatus{Available: false}, nil
+	}
+	sp, ok := s.cache.(cache.StatsProvider)
+	if !ok {
+		return CacheStatus{Available: false}, nil
+	}
+	st, err := sp.Stats(ctx, cache.PurgePrefixes("")[0])
+	if err != nil {
+		// Redis 中途挂了: 状态页如实展示"不可用", 而不是 500
+		return CacheStatus{Available: false}, nil //nolint:nilerr
+	}
+	return CacheStatus{Available: true, MediaKeyCount: st.KeyCount, Hits: st.Hits, Misses: st.Misses}, nil
+}
+
+func (s *Service) PurgeMediaCache(ctx context.Context, resource string) (int64, error) {
+	if !s.cacheReady {
+		return 0, ErrCacheUnavailable
+	}
+	if resource != "" {
+		if _, err := lookupMediaTable(resource); err != nil {
+			return 0, err
+		}
+	}
+	var total int64
+	for _, prefix := range cache.PurgePrefixes(resource) {
+		n, err := s.cache.DeleteByPrefix(ctx, prefix)
+		if err != nil {
+			return total, err
+		}
+		total += int64(n)
+	}
+	return total, nil
+}
+
+// clamp: <=0 取默认, 超上限截断。
+func clamp(v, def, max int) int {
+	if v <= 0 {
+		return def
+	}
+	if v > max {
+		return max
+	}
+	return v
+}
