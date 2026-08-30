@@ -1,0 +1,206 @@
+// AdminService 是管理后台的专属后端 (报表 / 运维), 架构上是【CQRS 读侧】。
+//
+// 业务定位:
+//   - 分析天然是跨域 JOIN (tags × anime_tags × history), 用 RPC 边界切分析查询
+//     等于把 SQL 拆碎了在应用层重新发明 JOIN —— 所以本服务【直连 TiDB】,
+//     不调 media / history / favorite 等领域服务
+//   - "绕过服务直写/直读 DB" 在 geass 不是破例: process-*.sh 入库脚本本来就直写,
+//     schema 早已是跨消费者的共享契约。admin 是第三个消费者
+//
+// 安全边界:
+//   - Phase 1 使用【只读】TiDB 用户 (geass_admin_ro, 仅 SELECT) —— 物理上写不了 DB
+//   - 唯一的"写"是 PurgeMediaCache, 写的是 Redis 而非 DB (复用 pkg/cache 的 key 约定)
+//   - gateway 层: /api/admin/* 前缀已在 RESTAdminPrefixes 门禁 (role>=3)
+//   - 本服务 api 层再验一次 x-user-roles 含 admin (纵深防御)
+//
+// 跨服务依赖: 无 (刻意)。user_id/roles 来自 gateway metadata。
+syntax = "proto3";
+
+package admin.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ 通用 ============
+
+// MediaTypeStat 是单个媒体类型的库存与消费汇总。
+message MediaTypeStat {
+  string media_type = 1;     // anime / drama / av / ura_anime / movie / threed / clip / album
+  int64 total_items = 2;     // 库存条数
+  int64 view_count_sum = 3;  // view_count 合计 (albums 无计数列时为 0)
+  int64 favorite_count_sum = 4;
+}
+
+// ============ 总览 ============
+
+message GetDashboardRequest {
+  int32 recent_limit = 1; // 最近入库条数, 默认 10, 上限 50
+}
+
+message GetDashboardResponse {
+  repeated MediaTypeStat media_stats = 1;
+  int64 user_total = 2;
+  int64 favorite_total = 3;   // favorites 表行数
+  int64 history_total = 4;    // history 表行数 (观看事件数)
+  repeated RecentItem recent_items = 5; // 各类型混排, 按 created_at 倒序
+}
+
+// RecentItem 是最近入库的一条内容 (跨类型统一视图)。
+message RecentItem {
+  string media_type = 1;
+  int64 id = 2;
+  string title = 3; // 各表主标题列不同 (title_cn/title/…), repository 统一映射
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// ============ 观看趋势 ============
+
+message GetWatchTrendRequest {
+  int32 days = 1;          // 回看天数, 默认 30, 上限 365
+  string media_type = 2;   // 空 = 全部类型
+}
+
+message GetWatchTrendResponse {
+  repeated TrendPoint points = 1;
+}
+
+// TrendPoint 是一天的观看聚合 (history.played_at 按日)。
+message TrendPoint {
+  string date = 1;          // "2026-08-30" (JST)
+  int64 play_count = 2;     // 当日观看事件数
+  int64 active_users = 3;   // 当日去重用户数
+}
+
+// ============ 内容排行 ============
+
+// RankOrder 是排行的排序维度。
+enum RankOrder {
+  RANK_ORDER_UNSPECIFIED = 0;
+  RANK_ORDER_VIEW = 1;        // 观看数
+  RANK_ORDER_FAVORITE = 2;    // 收藏数
+  RANK_ORDER_CONVERSION = 3;  // 收藏转化率 = favorite_count / view_count (view=0 时排最后)
+}
+
+message ListContentRankingRequest {
+  string media_type = 1;  // 必填, 单一类型 (各表列结构不同, 不做跨类型混排)
+  RankOrder order = 2;
+  int32 limit = 3;        // 默认 20, 上限 100
+}
+
+message ListContentRankingResponse {
+  repeated RankedItem items = 1;
+}
+
+message RankedItem {
+  int64 id = 1;
+  string title = 2;
+  string cover_url = 3;
+  int64 view_count = 4;
+  int64 favorite_count = 5;
+  double conversion = 6; // favorite/view, view=0 时为 0
+}
+
+// ============ 标签热度 ============
+
+message ListTagHeatRequest {
+  string media_type = 1; // 必填 (tag 词表按类型隔离)
+}
+
+message ListTagHeatResponse {
+  repeated TagHeat tags = 1;
+}
+
+// TagHeat 回答"这个标签的作品【真的被看】了吗" —— 库存视角 vs 消费视角对照。
+message TagHeat {
+  int64 tag_id = 1;
+  string tag_name = 2;
+  int64 item_count = 3;         // 挂了此 tag 的作品数 (库存)
+  int64 watched_item_count = 4; // 其中出现在 history 里的作品数 (消费覆盖)
+  int64 play_count = 5;         // 这些作品的观看事件合计
+}
+
+// ============ 观看深度 ============
+
+message GetWatchDepthRequest {
+  string media_type = 1; // 空 = 全部类型 (coverage 逐类型返回; episode 流失仅 anime 有意义)
+}
+
+message GetWatchDepthResponse {
+  // 覆盖率: 每类型 {库存, 被看过的作品数} —— "167 条 av 只有 54 条被看过"
+  repeated CoverageStat coverage = 1;
+  // 完播分布: is_completed 与 progress_percent 的分档计数
+  CompletionStat completion = 2;
+  // 分集流失 (仅请求 anime 或全部时返回): 第 N 集还有多少观看
+  repeated EpisodeDropPoint episode_drop = 3;
+}
+
+message CoverageStat {
+  string media_type = 1;
+  int64 total_items = 2;
+  int64 watched_items = 3;
+}
+
+message CompletionStat {
+  int64 completed = 1;        // is_completed = 1
+  int64 above_half = 2;       // 50% <= progress < 90%
+  int64 below_half = 3;       // progress < 50%
+}
+
+message EpisodeDropPoint {
+  int32 episode = 1;
+  int64 play_count = 2;
+}
+
+// ============ 用户活跃 (只读) ============
+
+message ListUserActivityRequest {}
+
+message ListUserActivityResponse {
+  repeated UserActivity users = 1;
+}
+
+// UserActivity = users 一行 + 行为聚合。用户量级极小 (个位数), 不分页。
+message UserActivity {
+  int64 user_id = 1;
+  string username = 2;
+  int32 role = 3;
+  string status = 4;
+  google.protobuf.Timestamp last_login_at = 5; // 仅密码登录路径在记 (登录追踪 task 补齐前的已知局限)
+  int64 login_count = 6;
+  int64 history_count = 7;
+  int64 favorite_count = 8;
+  google.protobuf.Timestamp last_played_at = 9;
+}
+
+// ============ 缓存运维 ============
+
+message GetCacheStatusRequest {}
+
+message GetCacheStatusResponse {
+  bool available = 1;        // Redis 可达性 (不可达时后面字段为零值)
+  int64 media_key_count = 2; // media 缓存前缀下的 key 数
+  int64 keyspace_hits = 3;   // Redis INFO stats (实例级, 非仅 media)
+  int64 keyspace_misses = 4;
+}
+
+message PurgeMediaCacheRequest {
+  // 资源前缀 (anime / drama / ...), 空 = 清全部 media 缓存。
+  // key 格式契约在 pkg/cache —— admin 与 media 共用同一套构键代码, 不各写一份。
+  string resource = 1;
+}
+
+message PurgeMediaCacheResponse {
+  int64 deleted_keys = 1;
+}
+
+// ============ Service ============
+
+service AdminService {
+  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse);
+  rpc GetWatchTrend(GetWatchTrendRequest) returns (GetWatchTrendResponse);
+  rpc ListContentRanking(ListContentRankingRequest) returns (ListContentRankingResponse);
+  rpc ListTagHeat(ListTagHeatRequest) returns (ListTagHeatResponse);
+  rpc GetWatchDepth(GetWatchDepthRequest) returns (GetWatchDepthResponse);
+  rpc ListUserActivity(ListUserActivityRequest) returns (ListUserActivityResponse);
+  rpc GetCacheStatus(GetCacheStatusRequest) returns (GetCacheStatusResponse);
+  rpc PurgeMediaCache(PurgeMediaCacheRequest) returns (PurgeMediaCacheResponse);
+}

@@ -66,3 +66,16 @@ func OptsKeyIDs(resource, method string, ids []int64) string {
 	sum := sha256.Sum256([]byte(b.String()))
 	return OptsKey(resource, method) + ":" + hex.EncodeToString(sum[:8])
 }
+
+// PurgePrefixes 返回清除某资源缓存所需的【全部】key 前缀; resource 为空 = 整个 media 缓存。
+//
+// 存在的理由: 管理后台的"清缓存"直连 Redis (admin 服务不调 media, 见其 proto 头注释),
+// 所以清什么前缀必须由本包给出 —— key 布局是本包的私有知识, 泄漏到 admin 里
+// 就成了两处维护。⚠️ 新增缓存档 (item/list) 时必须同步补这里, 否则后台按钮
+// 只清得掉 opts 档, 其余档"清过了但还在", 表现为刷新按钮时灵时不灵。
+func PurgePrefixes(resource string) []string {
+	if strings.TrimSpace(resource) == "" {
+		return []string{prefixRoot}
+	}
+	return []string{PrefixOpts + strings.ToLower(strings.TrimSpace(resource)) + ":"}
+}

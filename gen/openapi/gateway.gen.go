@@ -18,6 +18,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AdminRankingInputOrder.
+const (
+	AdminRankingInputOrderConversion AdminRankingInputOrder = "conversion"
+	AdminRankingInputOrderFavorite   AdminRankingInputOrder = "favorite"
+	AdminRankingInputOrderView       AdminRankingInputOrder = "view"
+)
+
+// Valid indicates whether the value is a known member of the AdminRankingInputOrder enum.
+func (e AdminRankingInputOrder) Valid() bool {
+	switch e {
+	case AdminRankingInputOrderConversion:
+		return true
+	case AdminRankingInputOrderFavorite:
+		return true
+	case AdminRankingInputOrderView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminUserAuthType.
 const (
 	Federated AdminUserAuthType = "federated"
@@ -194,23 +215,149 @@ func (e ThreedRankingInputOrder) Valid() bool {
 
 // Defines values for UraAnimeQueryInputOrder.
 const (
-	UraAnimeQueryInputOrderFavorite UraAnimeQueryInputOrder = "favorite"
-	UraAnimeQueryInputOrderRelease  UraAnimeQueryInputOrder = "release"
-	UraAnimeQueryInputOrderView     UraAnimeQueryInputOrder = "view"
+	Favorite UraAnimeQueryInputOrder = "favorite"
+	Release  UraAnimeQueryInputOrder = "release"
+	View     UraAnimeQueryInputOrder = "view"
 )
 
 // Valid indicates whether the value is a known member of the UraAnimeQueryInputOrder enum.
 func (e UraAnimeQueryInputOrder) Valid() bool {
 	switch e {
-	case UraAnimeQueryInputOrderFavorite:
+	case Favorite:
 		return true
-	case UraAnimeQueryInputOrderRelease:
+	case Release:
 		return true
-	case UraAnimeQueryInputOrderView:
+	case View:
 		return true
 	default:
 		return false
 	}
+}
+
+// AdminCachePurgeInput defines model for AdminCachePurgeInput.
+type AdminCachePurgeInput struct {
+	// Resource 资源前缀 (anime/drama/...)
+	Resource *string `json:"resource,omitempty"`
+}
+
+// AdminCachePurgeResult defines model for AdminCachePurgeResult.
+type AdminCachePurgeResult struct {
+	DeletedKeys int64 `json:"deletedKeys"`
+}
+
+// AdminCacheStatus defines model for AdminCacheStatus.
+type AdminCacheStatus struct {
+	Available bool `json:"available"`
+
+	// KeyspaceHits Redis 实例级统计
+	KeyspaceHits   int64 `json:"keyspaceHits"`
+	KeyspaceMisses int64 `json:"keyspaceMisses"`
+	MediaKeyCount  int64 `json:"mediaKeyCount"`
+}
+
+// AdminCompletionStat defines model for AdminCompletionStat.
+type AdminCompletionStat struct {
+	AboveHalf int64 `json:"aboveHalf"`
+	BelowHalf int64 `json:"belowHalf"`
+	Completed int64 `json:"completed"`
+}
+
+// AdminCoverageStat defines model for AdminCoverageStat.
+type AdminCoverageStat struct {
+	MediaType    string `json:"mediaType"`
+	TotalItems   int64  `json:"totalItems"`
+	WatchedItems int64  `json:"watchedItems"`
+}
+
+// AdminDashboard defines model for AdminDashboard.
+type AdminDashboard struct {
+	FavoriteTotal int64                `json:"favoriteTotal"`
+	HistoryTotal  int64                `json:"historyTotal"`
+	MediaStats    []AdminMediaTypeStat `json:"mediaStats"`
+	RecentItems   []AdminRecentItem    `json:"recentItems"`
+	UserTotal     int64                `json:"userTotal"`
+}
+
+// AdminDashboardInput defines model for AdminDashboardInput.
+type AdminDashboardInput struct {
+	RecentLimit *int32 `json:"recentLimit,omitempty"`
+}
+
+// AdminEpisodeDropPoint defines model for AdminEpisodeDropPoint.
+type AdminEpisodeDropPoint struct {
+	Episode   int32 `json:"episode"`
+	PlayCount int64 `json:"playCount"`
+}
+
+// AdminMediaTypeStat defines model for AdminMediaTypeStat.
+type AdminMediaTypeStat struct {
+	FavoriteCountSum int64  `json:"favoriteCountSum"`
+	MediaType        string `json:"mediaType"`
+	TotalItems       int64  `json:"totalItems"`
+	ViewCountSum     int64  `json:"viewCountSum"`
+}
+
+// AdminRankedItem defines model for AdminRankedItem.
+type AdminRankedItem struct {
+	// Conversion favorite/view (view=0 时为 0)
+	Conversion    float64 `json:"conversion"`
+	CoverUrl      *string `json:"coverUrl,omitempty"`
+	FavoriteCount int64   `json:"favoriteCount"`
+	Id            int64   `json:"id"`
+	Title         string  `json:"title"`
+	ViewCount     int64   `json:"viewCount"`
+}
+
+// AdminRanking defines model for AdminRanking.
+type AdminRanking struct {
+	Items []AdminRankedItem `json:"items"`
+}
+
+// AdminRankingInput defines model for AdminRankingInput.
+type AdminRankingInput struct {
+	Limit     *int32                  `json:"limit,omitempty"`
+	MediaType string                  `json:"mediaType"`
+	Order     *AdminRankingInputOrder `json:"order,omitempty"`
+}
+
+// AdminRankingInputOrder defines model for AdminRankingInput.Order.
+type AdminRankingInputOrder string
+
+// AdminRecentItem defines model for AdminRecentItem.
+type AdminRecentItem struct {
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	Id        int64      `json:"id"`
+	MediaType string     `json:"mediaType"`
+	Title     string     `json:"title"`
+}
+
+// AdminTagHeat defines model for AdminTagHeat.
+type AdminTagHeat struct {
+	Tags []AdminTagHeatItem `json:"tags"`
+}
+
+// AdminTagHeatInput defines model for AdminTagHeatInput.
+type AdminTagHeatInput struct {
+	MediaType string `json:"mediaType"`
+}
+
+// AdminTagHeatItem defines model for AdminTagHeatItem.
+type AdminTagHeatItem struct {
+	// ItemCount 挂此 tag 的作品数 (库存)
+	ItemCount int64  `json:"itemCount"`
+	PlayCount int64  `json:"playCount"`
+	TagId     int64  `json:"tagId"`
+	TagName   string `json:"tagName"`
+
+	// WatchedItemCount 其中出现在 history 的作品数
+	WatchedItemCount int64 `json:"watchedItemCount"`
+}
+
+// AdminTrendPoint defines model for AdminTrendPoint.
+type AdminTrendPoint struct {
+	ActiveUsers int64  `json:"activeUsers"`
+	Date        string `json:"date"`
+	PlayCount   int64  `json:"playCount"`
 }
 
 // AdminUser 用户完整信息 (admin 后台视图, 不含 password)
@@ -242,6 +389,26 @@ type AdminUser struct {
 // AdminUserAuthType 账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。 第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作 (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。
 type AdminUserAuthType string
 
+// AdminUserActivity defines model for AdminUserActivity.
+type AdminUserActivity struct {
+	FavoriteCount int64 `json:"favoriteCount"`
+	HistoryCount  int64 `json:"historyCount"`
+
+	// LastLoginAt 仅密码登录路径在记 (登录追踪补齐前的已知局限)
+	LastLoginAt  *time.Time `json:"lastLoginAt,omitempty"`
+	LastPlayedAt *time.Time `json:"lastPlayedAt,omitempty"`
+	LoginCount   int64      `json:"loginCount"`
+	Role         int32      `json:"role"`
+	Status       string     `json:"status"`
+	UserId       int64      `json:"userId"`
+	Username     string     `json:"username"`
+}
+
+// AdminUserActivityList defines model for AdminUserActivityList.
+type AdminUserActivityList struct {
+	Users []AdminUserActivity `json:"users"`
+}
+
 // AdminUserPage 用户分页列表 (admin 后台)
 type AdminUserPage struct {
 	List       []AdminUser `json:"list"`
@@ -258,6 +425,32 @@ type AdminUsersQueryInput struct {
 
 	// Status 留空=全部; active/inactive/banned
 	Status *string `json:"status,omitempty"`
+}
+
+// AdminWatchDepth defines model for AdminWatchDepth.
+type AdminWatchDepth struct {
+	Completion  AdminCompletionStat     `json:"completion"`
+	Coverage    []AdminCoverageStat     `json:"coverage"`
+	EpisodeDrop []AdminEpisodeDropPoint `json:"episodeDrop"`
+}
+
+// AdminWatchDepthInput defines model for AdminWatchDepthInput.
+type AdminWatchDepthInput struct {
+	// MediaType 空 = 全部类型
+	MediaType *string `json:"mediaType,omitempty"`
+}
+
+// AdminWatchTrend defines model for AdminWatchTrend.
+type AdminWatchTrend struct {
+	Points []AdminTrendPoint `json:"points"`
+}
+
+// AdminWatchTrendInput defines model for AdminWatchTrendInput.
+type AdminWatchTrendInput struct {
+	Days *int32 `json:"days,omitempty"`
+
+	// MediaType 空 = 全部类型
+	MediaType *string `json:"mediaType,omitempty"`
 }
 
 // Album 音乐专辑元数据
@@ -1338,6 +1531,21 @@ type SearchTracksParams struct {
 	PageSize *QueryPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// AdminCachePurgeJSONRequestBody defines body for AdminCachePurge for application/json ContentType.
+type AdminCachePurgeJSONRequestBody = AdminCachePurgeInput
+
+// AdminContentRankingJSONRequestBody defines body for AdminContentRanking for application/json ContentType.
+type AdminContentRankingJSONRequestBody = AdminRankingInput
+
+// AdminTagHeatJSONRequestBody defines body for AdminTagHeat for application/json ContentType.
+type AdminTagHeatJSONRequestBody = AdminTagHeatInput
+
+// AdminWatchDepthJSONRequestBody defines body for AdminWatchDepth for application/json ContentType.
+type AdminWatchDepthJSONRequestBody = AdminWatchDepthInput
+
+// AdminDashboardJSONRequestBody defines body for AdminDashboard for application/json ContentType.
+type AdminDashboardJSONRequestBody = AdminDashboardInput
+
 // QueryUsersJSONRequestBody defines body for QueryUsers for application/json ContentType.
 type QueryUsersJSONRequestBody = AdminUsersQueryInput
 
@@ -1346,6 +1554,9 @@ type UpdateUserRoleJSONRequestBody = UpdateRoleInput
 
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody = UpdateStatusInput
+
+// AdminWatchTrendJSONRequestBody defines body for AdminWatchTrend for application/json ContentType.
+type AdminWatchTrendJSONRequestBody = AdminWatchTrendInput
 
 // GetAlbumDetailPostJSONRequestBody defines body for GetAlbumDetailPost for application/json ContentType.
 type GetAlbumDetailPostJSONRequestBody = AlbumDetailInput
@@ -1511,6 +1722,27 @@ type UpdatePasswordJSONRequestBody = PasswordInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 清除 media 查询缓存 (Redis, 非 DB) — admin only
+	// (POST /api/admin/cache/purge)
+	AdminCachePurge(w http.ResponseWriter, r *http.Request)
+	// media 缓存状态 — admin only
+	// (POST /api/admin/cache/status)
+	AdminCacheStatus(w http.ResponseWriter, r *http.Request)
+	// 内容排行 — view/favorite/收藏转化率 — admin only
+	// (POST /api/admin/content/ranking)
+	AdminContentRanking(w http.ResponseWriter, r *http.Request)
+	// 标签热度 — 库存 vs 消费对照 — admin only
+	// (POST /api/admin/content/tag-heat)
+	AdminTagHeat(w http.ResponseWriter, r *http.Request)
+	// 观看深度 — 覆盖率/完播分布/分集流失 — admin only
+	// (POST /api/admin/content/watch-depth)
+	AdminWatchDepth(w http.ResponseWriter, r *http.Request)
+	// 总览 — 各类型库存/消费汇总 + 用户/收藏/历史总量 + 最近入库 — admin only
+	// (POST /api/admin/dashboard)
+	AdminDashboard(w http.ResponseWriter, r *http.Request)
+	// 用户活跃 — users + 行为聚合 (只读) — admin only
+	// (POST /api/admin/user-activity)
+	AdminUserActivity(w http.ResponseWriter, r *http.Request)
 	// 列出所有用户 (POST 版, body 传 status/分页) — admin only
 	// (POST /api/admin/users)
 	QueryUsers(w http.ResponseWriter, r *http.Request)
@@ -1520,6 +1752,9 @@ type ServerInterface interface {
 	// 封禁 / 开启用户 (active/inactive/banned) — admin only
 	// (PUT /api/admin/users/{id}/status)
 	UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathID)
+	// 观看趋势 — history.played_at 按日聚合 — admin only
+	// (POST /api/admin/watch-trend)
+	AdminWatchTrend(w http.ResponseWriter, r *http.Request)
 	// 专辑详情 (POST body 版)
 	// (POST /api/albums/detail)
 	GetAlbumDetailPost(w http.ResponseWriter, r *http.Request)
@@ -1762,6 +1997,104 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// AdminCachePurge operation middleware
+func (siw *ServerInterfaceWrapper) AdminCachePurge(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCachePurge(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminCacheStatus operation middleware
+func (siw *ServerInterfaceWrapper) AdminCacheStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminCacheStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminContentRanking operation middleware
+func (siw *ServerInterfaceWrapper) AdminContentRanking(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminContentRanking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminTagHeat operation middleware
+func (siw *ServerInterfaceWrapper) AdminTagHeat(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminTagHeat(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminWatchDepth operation middleware
+func (siw *ServerInterfaceWrapper) AdminWatchDepth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminWatchDepth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminDashboard operation middleware
+func (siw *ServerInterfaceWrapper) AdminDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminDashboard(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUserActivity operation middleware
+func (siw *ServerInterfaceWrapper) AdminUserActivity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUserActivity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // QueryUsers operation middleware
 func (siw *ServerInterfaceWrapper) QueryUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -1819,6 +2152,20 @@ func (siw *ServerInterfaceWrapper) UpdateUserStatus(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateUserStatus(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminWatchTrend operation middleware
+func (siw *ServerInterfaceWrapper) AdminWatchTrend(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminWatchTrend(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3153,9 +3500,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/cache/purge", wrapper.AdminCachePurge)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/cache/status", wrapper.AdminCacheStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/content/ranking", wrapper.AdminContentRanking)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/content/tag-heat", wrapper.AdminTagHeat)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/content/watch-depth", wrapper.AdminWatchDepth)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/dashboard", wrapper.AdminDashboard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/user-activity", wrapper.AdminUserActivity)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/users", wrapper.QueryUsers)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/role", wrapper.UpdateUserRole)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/status", wrapper.UpdateUserStatus)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/watch-trend", wrapper.AdminWatchTrend)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/albums/detail", wrapper.GetAlbumDetailPost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/albums/query", wrapper.QueryAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/albums/random", wrapper.RandomAlbums)
@@ -3239,6 +3594,158 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 type NotFoundJSONResponse Error
 
+type AdminCachePurgeRequestObject struct {
+	Body *AdminCachePurgeJSONRequestBody
+}
+
+type AdminCachePurgeResponseObject interface {
+	VisitAdminCachePurgeResponse(w http.ResponseWriter) error
+}
+
+type AdminCachePurge200JSONResponse AdminCachePurgeResult
+
+func (response AdminCachePurge200JSONResponse) VisitAdminCachePurgeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminCacheStatusRequestObject struct {
+}
+
+type AdminCacheStatusResponseObject interface {
+	VisitAdminCacheStatusResponse(w http.ResponseWriter) error
+}
+
+type AdminCacheStatus200JSONResponse AdminCacheStatus
+
+func (response AdminCacheStatus200JSONResponse) VisitAdminCacheStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminContentRankingRequestObject struct {
+	Body *AdminContentRankingJSONRequestBody
+}
+
+type AdminContentRankingResponseObject interface {
+	VisitAdminContentRankingResponse(w http.ResponseWriter) error
+}
+
+type AdminContentRanking200JSONResponse AdminRanking
+
+func (response AdminContentRanking200JSONResponse) VisitAdminContentRankingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminTagHeatRequestObject struct {
+	Body *AdminTagHeatJSONRequestBody
+}
+
+type AdminTagHeatResponseObject interface {
+	VisitAdminTagHeatResponse(w http.ResponseWriter) error
+}
+
+type AdminTagHeat200JSONResponse AdminTagHeat
+
+func (response AdminTagHeat200JSONResponse) VisitAdminTagHeatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminWatchDepthRequestObject struct {
+	Body *AdminWatchDepthJSONRequestBody
+}
+
+type AdminWatchDepthResponseObject interface {
+	VisitAdminWatchDepthResponse(w http.ResponseWriter) error
+}
+
+type AdminWatchDepth200JSONResponse AdminWatchDepth
+
+func (response AdminWatchDepth200JSONResponse) VisitAdminWatchDepthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminDashboardRequestObject struct {
+	Body *AdminDashboardJSONRequestBody
+}
+
+type AdminDashboardResponseObject interface {
+	VisitAdminDashboardResponse(w http.ResponseWriter) error
+}
+
+type AdminDashboard200JSONResponse AdminDashboard
+
+func (response AdminDashboard200JSONResponse) VisitAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdminUserActivityRequestObject struct {
+}
+
+type AdminUserActivityResponseObject interface {
+	VisitAdminUserActivityResponse(w http.ResponseWriter) error
+}
+
+type AdminUserActivity200JSONResponse AdminUserActivityList
+
+func (response AdminUserActivity200JSONResponse) VisitAdminUserActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type QueryUsersRequestObject struct {
 	Body *QueryUsersJSONRequestBody
 }
@@ -3293,6 +3800,28 @@ type UpdateUserStatus204Response struct {
 func (response UpdateUserStatus204Response) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type AdminWatchTrendRequestObject struct {
+	Body *AdminWatchTrendJSONRequestBody
+}
+
+type AdminWatchTrendResponseObject interface {
+	VisitAdminWatchTrendResponse(w http.ResponseWriter) error
+}
+
+type AdminWatchTrend200JSONResponse AdminWatchTrend
+
+func (response AdminWatchTrend200JSONResponse) VisitAdminWatchTrendResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetAlbumDetailPostRequestObject struct {
@@ -5021,6 +5550,27 @@ func (response UpdatePassword204Response) VisitUpdatePasswordResponse(w http.Res
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 清除 media 查询缓存 (Redis, 非 DB) — admin only
+	// (POST /api/admin/cache/purge)
+	AdminCachePurge(ctx context.Context, request AdminCachePurgeRequestObject) (AdminCachePurgeResponseObject, error)
+	// media 缓存状态 — admin only
+	// (POST /api/admin/cache/status)
+	AdminCacheStatus(ctx context.Context, request AdminCacheStatusRequestObject) (AdminCacheStatusResponseObject, error)
+	// 内容排行 — view/favorite/收藏转化率 — admin only
+	// (POST /api/admin/content/ranking)
+	AdminContentRanking(ctx context.Context, request AdminContentRankingRequestObject) (AdminContentRankingResponseObject, error)
+	// 标签热度 — 库存 vs 消费对照 — admin only
+	// (POST /api/admin/content/tag-heat)
+	AdminTagHeat(ctx context.Context, request AdminTagHeatRequestObject) (AdminTagHeatResponseObject, error)
+	// 观看深度 — 覆盖率/完播分布/分集流失 — admin only
+	// (POST /api/admin/content/watch-depth)
+	AdminWatchDepth(ctx context.Context, request AdminWatchDepthRequestObject) (AdminWatchDepthResponseObject, error)
+	// 总览 — 各类型库存/消费汇总 + 用户/收藏/历史总量 + 最近入库 — admin only
+	// (POST /api/admin/dashboard)
+	AdminDashboard(ctx context.Context, request AdminDashboardRequestObject) (AdminDashboardResponseObject, error)
+	// 用户活跃 — users + 行为聚合 (只读) — admin only
+	// (POST /api/admin/user-activity)
+	AdminUserActivity(ctx context.Context, request AdminUserActivityRequestObject) (AdminUserActivityResponseObject, error)
 	// 列出所有用户 (POST 版, body 传 status/分页) — admin only
 	// (POST /api/admin/users)
 	QueryUsers(ctx context.Context, request QueryUsersRequestObject) (QueryUsersResponseObject, error)
@@ -5030,6 +5580,9 @@ type StrictServerInterface interface {
 	// 封禁 / 开启用户 (active/inactive/banned) — admin only
 	// (PUT /api/admin/users/{id}/status)
 	UpdateUserStatus(ctx context.Context, request UpdateUserStatusRequestObject) (UpdateUserStatusResponseObject, error)
+	// 观看趋势 — history.played_at 按日聚合 — admin only
+	// (POST /api/admin/watch-trend)
+	AdminWatchTrend(ctx context.Context, request AdminWatchTrendRequestObject) (AdminWatchTrendResponseObject, error)
 	// 专辑详情 (POST body 版)
 	// (POST /api/albums/detail)
 	GetAlbumDetailPost(ctx context.Context, request GetAlbumDetailPostRequestObject) (GetAlbumDetailPostResponseObject, error)
@@ -5292,6 +5845,218 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// AdminCachePurge operation middleware
+func (sh *strictHandler) AdminCachePurge(w http.ResponseWriter, r *http.Request) {
+	var request AdminCachePurgeRequestObject
+
+	var body AdminCachePurgeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCachePurge(ctx, request.(AdminCachePurgeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCachePurge")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminCachePurgeResponseObject); ok {
+		if err := validResponse.VisitAdminCachePurgeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminCacheStatus operation middleware
+func (sh *strictHandler) AdminCacheStatus(w http.ResponseWriter, r *http.Request) {
+	var request AdminCacheStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminCacheStatus(ctx, request.(AdminCacheStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminCacheStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminCacheStatusResponseObject); ok {
+		if err := validResponse.VisitAdminCacheStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminContentRanking operation middleware
+func (sh *strictHandler) AdminContentRanking(w http.ResponseWriter, r *http.Request) {
+	var request AdminContentRankingRequestObject
+
+	var body AdminContentRankingJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminContentRanking(ctx, request.(AdminContentRankingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminContentRanking")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminContentRankingResponseObject); ok {
+		if err := validResponse.VisitAdminContentRankingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminTagHeat operation middleware
+func (sh *strictHandler) AdminTagHeat(w http.ResponseWriter, r *http.Request) {
+	var request AdminTagHeatRequestObject
+
+	var body AdminTagHeatJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminTagHeat(ctx, request.(AdminTagHeatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminTagHeat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminTagHeatResponseObject); ok {
+		if err := validResponse.VisitAdminTagHeatResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminWatchDepth operation middleware
+func (sh *strictHandler) AdminWatchDepth(w http.ResponseWriter, r *http.Request) {
+	var request AdminWatchDepthRequestObject
+
+	var body AdminWatchDepthJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminWatchDepth(ctx, request.(AdminWatchDepthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminWatchDepth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminWatchDepthResponseObject); ok {
+		if err := validResponse.VisitAdminWatchDepthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminDashboard operation middleware
+func (sh *strictHandler) AdminDashboard(w http.ResponseWriter, r *http.Request) {
+	var request AdminDashboardRequestObject
+
+	var body AdminDashboardJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminDashboard(ctx, request.(AdminDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminDashboardResponseObject); ok {
+		if err := validResponse.VisitAdminDashboardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminUserActivity operation middleware
+func (sh *strictHandler) AdminUserActivity(w http.ResponseWriter, r *http.Request) {
+	var request AdminUserActivityRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminUserActivity(ctx, request.(AdminUserActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminUserActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminUserActivityResponseObject); ok {
+		if err := validResponse.VisitAdminUserActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // QueryUsers operation middleware
 func (sh *strictHandler) QueryUsers(w http.ResponseWriter, r *http.Request) {
 	var request QueryUsersRequestObject
@@ -5385,6 +6150,40 @@ func (sh *strictHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateUserStatusResponseObject); ok {
 		if err := validResponse.VisitUpdateUserStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdminWatchTrend operation middleware
+func (sh *strictHandler) AdminWatchTrend(w http.ResponseWriter, r *http.Request) {
+	var request AdminWatchTrendRequestObject
+
+	var body AdminWatchTrendJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AdminWatchTrend(ctx, request.(AdminWatchTrendRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdminWatchTrend")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdminWatchTrendResponseObject); ok {
+		if err := validResponse.VisitAdminWatchTrendResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1229,6 +1229,139 @@ paths:
           description: 已更新 (无响应体)
 
   # ==========================================================================
+  # admin console: 管理后台 (下游 = admin 服务, CQRS 读侧, 直连 TiDB)。
+  # 与上面的 /api/admin/users* (下游 = user 服务) 共存于同一前缀 ——
+  # RESTAdminPrefixes 门禁按前缀生效, 新端点自动 admin only。
+  # 全部 POST + JSON body (与本仓 /api/* 查询类端点惯例一致)。
+  # ==========================================================================
+
+  /api/admin/dashboard:
+    post:
+      operationId: adminDashboard
+      tags: [admin-console]
+      summary: 总览 — 各类型库存/消费汇总 + 用户/收藏/历史总量 + 最近入库 — admin only
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminDashboardInput' }
+      responses:
+        '200':
+          description: 总览数据
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDashboard' }
+
+  /api/admin/watch-trend:
+    post:
+      operationId: adminWatchTrend
+      tags: [admin-console]
+      summary: 观看趋势 — history.played_at 按日聚合 — admin only
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminWatchTrendInput' }
+      responses:
+        '200':
+          description: 逐日观看/活跃用户
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWatchTrend' }
+
+  /api/admin/content/ranking:
+    post:
+      operationId: adminContentRanking
+      tags: [admin-console]
+      summary: 内容排行 — view/favorite/收藏转化率 — admin only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminRankingInput' }
+      responses:
+        '200':
+          description: 排行列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminRanking' }
+
+  /api/admin/content/tag-heat:
+    post:
+      operationId: adminTagHeat
+      tags: [admin-console]
+      summary: 标签热度 — 库存 vs 消费对照 — admin only
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminTagHeatInput' }
+      responses:
+        '200':
+          description: 各标签的作品数/被看作品数/观看次数
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTagHeat' }
+
+  /api/admin/content/watch-depth:
+    post:
+      operationId: adminWatchDepth
+      tags: [admin-console]
+      summary: 观看深度 — 覆盖率/完播分布/分集流失 — admin only
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminWatchDepthInput' }
+      responses:
+        '200':
+          description: 深度分析
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWatchDepth' }
+
+  /api/admin/user-activity:
+    post:
+      operationId: adminUserActivity
+      tags: [admin-console]
+      summary: 用户活跃 — users + 行为聚合 (只读) — admin only
+      responses:
+        '200':
+          description: 用户活跃列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserActivityList' }
+
+  /api/admin/cache/status:
+    post:
+      operationId: adminCacheStatus
+      tags: [admin-console]
+      summary: media 缓存状态 — admin only
+      responses:
+        '200':
+          description: Redis 可达性与 keyspace 统计
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCacheStatus' }
+
+  /api/admin/cache/purge:
+    post:
+      operationId: adminCachePurge
+      tags: [admin-console]
+      summary: 清除 media 查询缓存 (Redis, 非 DB) — admin only
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCachePurgeInput' }
+      responses:
+        '200':
+          description: 已删除的 key 数
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCachePurgeResult' }
+
+  # ==========================================================================
   # favorite 资源: 收藏 (需登录, user×media)。列表项含 mediaInfo (服务端拼装)。
   # ==========================================================================
 
@@ -1468,6 +1601,184 @@ components:
             $ref: '#/components/schemas/Error'
 
   schemas:
+    # ---- admin console (管理后台, 下游 = admin 服务) ----
+
+    AdminDashboardInput:
+      type: object
+      properties:
+        recentLimit: { type: integer, format: int32, default: 10, maximum: 50 }
+
+    AdminMediaTypeStat:
+      type: object
+      required: [mediaType, totalItems, viewCountSum, favoriteCountSum]
+      properties:
+        mediaType:        { type: string }
+        totalItems:       { type: integer, format: int64 }
+        viewCountSum:     { type: integer, format: int64 }
+        favoriteCountSum: { type: integer, format: int64 }
+
+    AdminRecentItem:
+      type: object
+      required: [mediaType, id, title]
+      properties:
+        mediaType: { type: string }
+        id:        { type: integer, format: int64 }
+        title:     { type: string }
+        createdAt: { type: string, format: date-time }
+
+    AdminDashboard:
+      type: object
+      required: [mediaStats, userTotal, favoriteTotal, historyTotal, recentItems]
+      properties:
+        mediaStats:    { type: array, items: { $ref: '#/components/schemas/AdminMediaTypeStat' } }
+        userTotal:     { type: integer, format: int64 }
+        favoriteTotal: { type: integer, format: int64 }
+        historyTotal:  { type: integer, format: int64 }
+        recentItems:   { type: array, items: { $ref: '#/components/schemas/AdminRecentItem' } }
+
+    AdminWatchTrendInput:
+      type: object
+      properties:
+        days:      { type: integer, format: int32, default: 30, maximum: 365 }
+        mediaType: { type: string, description: 空 = 全部类型 }
+
+    AdminTrendPoint:
+      type: object
+      required: [date, playCount, activeUsers]
+      properties:
+        date:        { type: string, example: "2026-08-30" }
+        playCount:   { type: integer, format: int64 }
+        activeUsers: { type: integer, format: int64 }
+
+    AdminWatchTrend:
+      type: object
+      required: [points]
+      properties:
+        points: { type: array, items: { $ref: '#/components/schemas/AdminTrendPoint' } }
+
+    AdminRankingInput:
+      type: object
+      required: [mediaType]
+      properties:
+        mediaType: { type: string }
+        order:     { type: string, enum: [view, favorite, conversion], default: view }
+        limit:     { type: integer, format: int32, default: 20, maximum: 100 }
+
+    AdminRankedItem:
+      type: object
+      required: [id, title, viewCount, favoriteCount, conversion]
+      properties:
+        id:            { type: integer, format: int64 }
+        title:         { type: string }
+        coverUrl:      { type: string }
+        viewCount:     { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        conversion:    { type: number, format: double, description: favorite/view (view=0 时为 0) }
+
+    AdminRanking:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminRankedItem' } }
+
+    AdminTagHeatInput:
+      type: object
+      required: [mediaType]
+      properties:
+        mediaType: { type: string }
+
+    AdminTagHeatItem:
+      type: object
+      required: [tagId, tagName, itemCount, watchedItemCount, playCount]
+      properties:
+        tagId:            { type: integer, format: int64 }
+        tagName:          { type: string }
+        itemCount:        { type: integer, format: int64, description: 挂此 tag 的作品数 (库存) }
+        watchedItemCount: { type: integer, format: int64, description: 其中出现在 history 的作品数 }
+        playCount:        { type: integer, format: int64 }
+
+    AdminTagHeat:
+      type: object
+      required: [tags]
+      properties:
+        tags: { type: array, items: { $ref: '#/components/schemas/AdminTagHeatItem' } }
+
+    AdminWatchDepthInput:
+      type: object
+      properties:
+        mediaType: { type: string, description: 空 = 全部类型 }
+
+    AdminCoverageStat:
+      type: object
+      required: [mediaType, totalItems, watchedItems]
+      properties:
+        mediaType:    { type: string }
+        totalItems:   { type: integer, format: int64 }
+        watchedItems: { type: integer, format: int64 }
+
+    AdminCompletionStat:
+      type: object
+      required: [completed, aboveHalf, belowHalf]
+      properties:
+        completed: { type: integer, format: int64 }
+        aboveHalf: { type: integer, format: int64 }
+        belowHalf: { type: integer, format: int64 }
+
+    AdminEpisodeDropPoint:
+      type: object
+      required: [episode, playCount]
+      properties:
+        episode:   { type: integer, format: int32 }
+        playCount: { type: integer, format: int64 }
+
+    AdminWatchDepth:
+      type: object
+      required: [coverage, completion, episodeDrop]
+      properties:
+        coverage:    { type: array, items: { $ref: '#/components/schemas/AdminCoverageStat' } }
+        completion:  { $ref: '#/components/schemas/AdminCompletionStat' }
+        episodeDrop: { type: array, items: { $ref: '#/components/schemas/AdminEpisodeDropPoint' } }
+
+    AdminUserActivity:
+      type: object
+      required: [userId, username, role, status, loginCount, historyCount, favoriteCount]
+      properties:
+        userId:        { type: integer, format: int64 }
+        username:      { type: string }
+        role:          { type: integer, format: int32 }
+        status:        { type: string }
+        lastLoginAt:   { type: string, format: date-time, description: 仅密码登录路径在记 (登录追踪补齐前的已知局限) }
+        loginCount:    { type: integer, format: int64 }
+        historyCount:  { type: integer, format: int64 }
+        favoriteCount: { type: integer, format: int64 }
+        lastPlayedAt:  { type: string, format: date-time }
+
+    AdminUserActivityList:
+      type: object
+      required: [users]
+      properties:
+        users: { type: array, items: { $ref: '#/components/schemas/AdminUserActivity' } }
+
+    AdminCacheStatus:
+      type: object
+      required: [available, mediaKeyCount, keyspaceHits, keyspaceMisses]
+      properties:
+        available:      { type: boolean }
+        mediaKeyCount:  { type: integer, format: int64 }
+        keyspaceHits:   { type: integer, format: int64, description: Redis 实例级统计, 非仅 media }
+        keyspaceMisses: { type: integer, format: int64 }
+
+    AdminCachePurgeInput:
+      type: object
+      properties:
+        resource: { type: string, description: 资源前缀 (anime/drama/...), 空 = 清全部 media 缓存 }
+
+    AdminCachePurgeResult:
+      type: object
+      required: [deletedKeys]
+      properties:
+        deletedKeys: { type: integer, format: int64 }
+
     Error:
       type: object
       description: 统一错误响应 (非 2xx 时)

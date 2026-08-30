@@ -22,6 +22,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/bukahou/geass-v3/gen/admin/v1/adminv1connect"
 	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
 	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
 	gatewayapi "github.com/bukahou/geass-v3/gen/openapi"
@@ -80,7 +81,7 @@ type bffServer struct {
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
 // oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
 // 与"配置错了但端点还在"相比, 这个失败更直白。
-func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, oidc *account.OIDCHandler, logger *slog.Logger) http.Handler {
+func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, oidc *account.OIDCHandler, logger *slog.Logger) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -96,7 +97,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		clipAPI:     clip.NewHandler(media),
 		movieAPI:    movie.NewHandler(media),
 		accountAPI:  account.NewHandler(user),
-		adminAPI:    admin.NewHandler(user),
+		adminAPI:    admin.NewHandler(user, adminCli),
 		favoriteAPI: favorite.NewHandler(fav),
 		historyAPI:  history.NewHandler(hist),
 	}
