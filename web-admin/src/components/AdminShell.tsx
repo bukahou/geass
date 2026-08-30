@@ -12,11 +12,11 @@ import { clearSession, getUser, isAdminSession } from "@/lib/auth";
 
 const NAV = [
   { href: "/", label: "总览", icon: LayoutDashboard },
-  { href: "/content/ranking/", label: "内容排行", icon: Trophy },
-  { href: "/content/tags/", label: "标签热度", icon: Tags },
-  { href: "/content/watch/", label: "观看分析", icon: Activity },
-  { href: "/users/", label: "用户", icon: Users },
-  { href: "/ops/", label: "运维", icon: Wrench },
+  { href: "/content/ranking", label: "内容排行", icon: Trophy },
+  { href: "/content/tags", label: "标签热度", icon: Tags },
+  { href: "/content/watch", label: "观看分析", icon: Activity },
+  { href: "/users", label: "用户", icon: Users },
+  { href: "/ops", label: "运维", icon: Wrench },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -26,7 +26,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isAdminSession()) {
-      router.replace("/login/");
+      router.replace("/login");
       return;
     }
     setReady(true);
@@ -62,7 +62,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           style={{ borderColor: "var(--border)" }}>
           <span className="text-xs" style={{ color: "var(--text-dim)" }}>{username}</span>
           <button title="退出登录"
-            onClick={() => { clearSession(); router.replace("/login/"); }}
+            onClick={() => { clearSession(); router.replace("/login"); }}
             style={{ color: "var(--text-dim)" }}>
             <LogOut size={15} />
           </button>

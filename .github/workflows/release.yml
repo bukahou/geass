@@ -46,6 +46,7 @@ jobs:
     outputs:
       services: ${{ steps.set-services.outputs.services }}
       web: ${{ steps.filter.outputs.web }}
+      web-admin: ${{ steps.filter.outputs.web-admin }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -128,6 +129,8 @@ jobs:
             # 不吃 *shared —— 那是 Go 侧的共享路径, 跟前端无关。
             web:
               - 'web/**'
+            web-admin:
+              - 'web-admin/**'
 
       - name: Build services array
         id: set-services
@@ -138,7 +141,7 @@ jobs:
           # 从 outputs 里挑 value="true" 的 key, 排除两个非 Go 服务的 key:
           #   shared —— YAML anchor, 不是服务名
           #   web    —— 前端 SSR 镜像走独立 job (不同 Dockerfile 与构建链), 见 Job 3
-          arr=$(echo "$FILTER_OUTPUTS" | jq -c '[to_entries[] | select(.value=="true") | .key] | map(select(. != "shared" and . != "web"))')
+          arr=$(echo "$FILTER_OUTPUTS" | jq -c '[to_entries[] | select(.value=="true") | .key] | map(select(. != "shared" and . != "web" and . != "web-admin"))')
           echo "services=$arr" >> "$GITHUB_OUTPUT"
           echo "改动的服务: $arr"
 
@@ -335,3 +338,80 @@ jobs:
         run: |
           echo "## ✅ web (SSR) pushed + Config 仓同步" >> $GITHUB_STEP_SUMMARY
           echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
+
+  # ---------------------------------------------------------
+  # Job 4: build web-admin (管理后台 SSR) — 与 web job 同构
+  # ---------------------------------------------------------
+  web-admin:
+    name: build web-admin (SSR)
+    needs: changes
+    if: needs.changes.outputs.web-admin == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Short SHA
+        id: sha
+        run: echo "sha7=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup QEMU (multi-arch)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: web-admin
+          file: web-admin/Dockerfile
+          build-args: |
+            NEXT_PUBLIC_API_BASE=https://geass-api.bukahou.com
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:latest
+          cache-from: type=gha,scope=web-admin
+          cache-to: type=gha,scope=web-admin,mode=max
+
+      - name: Setup kustomize CLI
+        run: |
+          curl -sL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.4.3/kustomize_v5.4.3_linux_amd64.tar.gz \
+            | tar xz -C /tmp
+          sudo mv /tmp/kustomize /usr/local/bin/kustomize
+
+      - name: Update Config repo
+        env:
+          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          SHA7: ${{ steps.sha.outputs.sha7 }}
+          VERSION: ${{ env.VERSION }}
+          IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+        run: |
+          git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
+          cd /tmp/config/clusters/requiem/apps/geass-v3
+          kustomize edit set image \
+            ${IMAGE_NAMESPACE}/geass-v3-web-admin=${IMAGE_NAMESPACE}/geass-v3-web-admin:${VERSION}-${SHA7}
+          cat > "source-web-admin.json" <<EOF2
+          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"main"}
+          EOF2
+          cd /tmp/config
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A clusters/requiem/apps/geass-v3
+          git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
+          git commit -m "deploy(geass-v3/web-admin): ${VERSION}-${SHA7}"
+          # 与其他并行 job 抢 push: rebase 重试 (同 web job)
+          for i in 1 2 3 4 5; do
+            git push && break
+            echo "push 第 $i 次失败, pull --rebase 重试"
+            git pull --rebase || true
+            sleep $((i * 2))
+          done
