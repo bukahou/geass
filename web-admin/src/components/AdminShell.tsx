@@ -9,6 +9,7 @@ import {
   LayoutDashboard, Trophy, Tags, Activity, Users, Wrench, LogOut,
 } from "lucide-react";
 import { clearSession, getUser, isAdminSession } from "@/lib/auth";
+import { GeassMark } from "./GeassMark";
 
 const NAV = [
   { href: "/", label: "总览", icon: LayoutDashboard },
@@ -39,8 +40,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <aside className="w-52 shrink-0 border-r flex flex-col"
         style={{ background: "var(--panel)", borderColor: "var(--border)" }}>
-        <div className="px-5 py-5 text-lg font-bold tracking-wide"
+        <div className="px-5 py-5 flex items-center gap-2.5 text-lg font-bold tracking-wide"
           style={{ color: "var(--accent)" }}>
+          <GeassMark size={20} />
           Geass 后台
         </div>
         <nav className="flex-1 px-2 space-y-1">
