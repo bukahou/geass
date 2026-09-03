@@ -14,9 +14,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/bukahou/akasha/pkg/oidcrp"
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/pkg/oidcrp"
 )
 
 // providerAkasha 写进 identities.provider 的值。

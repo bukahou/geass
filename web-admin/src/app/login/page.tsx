@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { login } from "@/api/admin";
 import { toErrorMessage } from "@/api/client";
 import { saveSession } from "@/lib/auth";
+import { GeassMark } from "@/components/GeassMark";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -44,9 +45,11 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center">
       <form onSubmit={submit} className="w-80 rounded-2xl border p-8 space-y-4"
         style={{ background: "var(--panel)", borderColor: "var(--border)" }}>
-        <h1 className="text-lg font-bold text-center" style={{ color: "var(--accent)" }}>
-          Geass 管理后台
-        </h1>
+        <div className="flex flex-col items-center gap-3 pb-1"
+          style={{ color: "var(--accent)" }}>
+          <GeassMark size={44} />
+          <h1 className="text-lg font-bold">Geass 管理后台</h1>
+        </div>
         <input className="w-full rounded-lg border px-3 py-2 text-sm outline-none" style={inputStyle}
           placeholder="用户名" value={username} autoComplete="username"
           onChange={(e) => setUsername(e.target.value)} />

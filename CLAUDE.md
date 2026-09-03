@@ -98,8 +98,7 @@ geass-v3/
 ├── pkg/                                ← 横切关注点 (所有服务可 import, 不放业务)
 │   ├── otel/        ← OTel 初始化 (tracing + logs) + slog 默认 logger 装配
 │   ├── server/      ← HTTP server 启停 Facade + Registry (4 driver) + 追踪/访问日志注入
-│   ├── gormdb/      ← GORM MySQL/TiDB 连接池
-│   └── oidcrp/      ← 通用 OIDC Relying Party (akasha 接入)
+│   └── gormdb/      ← GORM MySQL/TiDB 连接池
 │
 └── deploy/                             ← Dockerfile (K8s 清单在 Config 仓)
     └── docker/<svc>.Dockerfile
