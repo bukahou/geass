@@ -14,6 +14,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 	"gorm.io/gorm"
 )
 
@@ -65,6 +66,15 @@ func (s *authService) SendRegisterCode(ctx context.Context, input SendRegisterCo
 // ============ Register ============
 
 func (s *authService) Register(ctx context.Context, input RegisterInput) (*model.User, error) {
+	// 0. 准入 —— ⛔ 必须在一切之前。
+	//
+	// 放最前有两个理由: 被拒的请求不该碰数据库; 也不该从"用户名已存在"
+	// 这类回答里读出任何东西 —— 一个不被允许注册的人, 连"这个用户名有没有被占"
+	// 都不该能问。
+	if err := s.admission.Admit(ctx, localauth.AdmitRequest{Email: input.Email}); err != nil {
+		return nil, err
+	}
+
 	// 1. 查重 (再查一遍, 防两步之间被抢注的竞态)
 	if exists, err := s.userRepo.ExistsByUsername(ctx, input.Username); err != nil {
 		return nil, err

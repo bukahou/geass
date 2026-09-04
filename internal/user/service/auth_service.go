@@ -12,6 +12,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // LoginInput Login 请求参数 (跟 proto 解耦, service 层用 Go 类型)。
@@ -97,6 +98,13 @@ type authService struct {
 	authClient   client.AuthClient
 	verifStore   verification.Store
 	mailer       mailer.Mailer
+
+	// admission 是【两条建号入口共用】的准入层: 自助注册与联邦 JIT 建号都过它。
+	//
+	// ⚠️ 它在 user 服务而【不在 gateway】—— 准入是领域规则, 按项目约定
+	// gateway 只做流量编排。放这里还有一个更实在的好处:
+	// 两条入口在这一层汇合, 所以 gateway 没有任何绕过它的路径。
+	admission localauth.Admission
 }
 
 // NewAuthService 工厂构造。
@@ -109,7 +117,8 @@ func NewAuthService(
 	authClient client.AuthClient,
 	verifStore verification.Store,
 	mailerSvc mailer.Mailer,
-) AuthService {
+	admission localauth.Admission,
+) (AuthService, error) {
 	if cfg.AccessTokenTTL <= 0 {
 		cfg.AccessTokenTTL = time.Hour
 	}
@@ -119,6 +128,21 @@ func NewAuthService(
 	if cfg.RegisterCodeTTL <= 0 {
 		cfg.RegisterCodeTTL = 10 * time.Minute
 	}
+
+	// ⛔ 准入【没有安全的隐含默认值】, 所以缺它就不予构造。
+	//
+	// 两个候选默认都是错的: 默认 AdmitAll 是把不安全悄悄变成常态;
+	// 默认 AdmitNone 会在没人察觉的情况下关掉注册。
+	// 所以这里既不猜也不兜底 —— 让这个决定必须在【装配处】显式写出来,
+	// 而那是唯一有人在想「谁能注册」的时刻。
+	//
+	// ⚠️ 这也是 NewAuthService 从「直接返回」改成「返回 error」的唯一原因:
+	// 运行期检查仍允许「代码写完、上线才发现起不来」, 而这一层要的是
+	// 装配时就必须做出选择。
+	if admission == nil {
+		return nil, errors.New("必须显式传入 localauth.Admission (开放注册请显式写 AdmitAll())")
+	}
+
 	return &authService{
 		cfg:          cfg,
 		userRepo:     userRepo,
@@ -128,7 +152,8 @@ func NewAuthService(
 		authClient:   authClient,
 		verifStore:   verifStore,
 		mailer:       mailerSvc,
-	}
+		admission:    admission,
+	}, nil
 }
 
 // ============ Login ============
@@ -139,18 +164,47 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 	if err != nil {
 		return nil, err
 	}
+
+	// 2. 验密码 —— ⛔ 用户不存在时【也要】走完这一步, 不得早退。
+	//
+	// 早先的写法是 user == nil 就直接 return, 于是:
+	//   用户不存在 → 约 20ns 返回
+	//   用户存在但密码错 → 一次 bcrypt, 约 36ms 返回
+	// 两者差五个数量级, 一次计时就能判定一个用户名在不在 ——
+	// 而枚举出有效用户名是爆破的第一步, 它把搜索空间从「用户名×口令」
+	// 砍成「口令」。
+	//
+	// password.Verify 内部对空串/非法 hash 会代换 dummy 跑满等量运算,
+	// 所以这里传空串即可, ⛔ 不要在这里自己造 dummy —— 那是第二份摹本。
+	storedHash := ""
+	if user != nil {
+		storedHash = user.Password
+	}
+	verifyErr := password.Verify(input.Password, storedHash)
+
+	// ⚠️ 分支放在 bcrypt【之后】, 对外是同一个 ErrInvalidCredentials。
+	//
+	// ⚠️ 残留差异, 如实记下不粉饰: recordLoginAttempt 在 userID==0 时直接 return
+	// (user_logins.user_id 是 NOT NULL), 所以「用户不存在」比「密码错误」
+	// 少一次 DB 写入。相对 bcrypt 的 36~80ms, 一次插入约 1~5ms, 即残留
+	// 约 5~10% 的时间差 —— 比改之前的五个数量级好得多, 但【不是零】。
+	//
+	// ⛔ 不要在这里给不存在的用户补一次假插入来"抹平" —— 那会往
+	// user_logins 里灌攻击者可任意扩张的垃圾行。正确的去处是
+	// localauth 的 AuditHook: 它按用户名发事件, 不需要 user_id,
+	// 所以能在不动表结构的前提下既记审计又不制造差异。
+	//
+	// ⚠️ 同一处还有一个【非时序】的缺口: 用户不存在时【一条日志都不写】,
+	// 于是枚举用户名在 user_logins 里是完全无痕的。同样由 AuditHook 补。
 	if user == nil {
 		s.recordLoginAttempt(ctx, 0, input, model.LoginStatusFailed, "用户不存在")
 		return nil, ErrInvalidCredentials
 	}
-
-	// 2. 验密码
-	if err := password.Verify(input.Password, user.Password); err != nil {
-		if errors.Is(err, password.ErrMismatch) {
-			s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
-			return nil, ErrInvalidCredentials
-		}
-		return nil, err
+	if verifyErr != nil {
+		// Verify 只返回 nil 或 ErrMismatch —— 联邦账号 (password 为空串)
+		// 也走这条路, 而不再像早先那样冒泡成 500。
+		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
+		return nil, ErrInvalidCredentials
 	}
 
 	// 3. 检查状态

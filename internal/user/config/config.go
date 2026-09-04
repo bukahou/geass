@@ -68,6 +68,17 @@ type Config struct {
 	FrontendURL string `env:"GEASS_FRONTEND_URL" envDefault:"http://localhost:3000"`
 
 	// ========== 邮件 Token TTL ==========
+	// RegisterAdmission 决定【谁能建号】—— 自助注册与联邦 JIT 建号共用。
+	//
+	// 取值: "all" (谁都能注册) / "none" (关闭建号) /
+	//       "domains:a.com,b.com" (仅这些邮箱域名)
+	//
+	// ⚠️ 默认值刻意是 "all" —— 它必须与【本服务当前的实际行为】一致。
+	// 引入一个安全开关时把默认值定成比现状更严, 等于让一次纯粹的重构
+	// 顺手改变生产行为; 那种改动应当是一次显式的、单独的决定。
+	// ⛔ 所以这里的 "all" 不是「推荐值」, 只是「现状」。
+	RegisterAdmission string `env:"GEASS_USER_REGISTER_ADMISSION" envDefault:"all"`
+
 	VerifyEmailTTLSeconds   int64 `env:"GEASS_USER_VERIFY_EMAIL_TTL"   envDefault:"86400"` // 24h
 	ResetPasswordTTLSeconds int64 `env:"GEASS_USER_RESET_PASSWORD_TTL" envDefault:"3600"`  // 1h
 }

@@ -76,7 +76,10 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 	if errors.Is(err, service.ErrPasswordOpOnFederated) {
 		return nil, invalidArg(err)
 	}
-	if errors.Is(err, password.ErrTooShort) {
+	// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
+	// 下面的 internalErr 兜底变成 5xx —— 而超长这条从公开的注册接口
+	// 无需任何凭据即可触发, 且专门命中用长 passphrase 的人。
+	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
 		return nil, invalidArg(err)
 	}
 	if err != nil {
@@ -282,7 +285,10 @@ func (a *UserAPI) ResetPassword(ctx context.Context, req *connect.Request[userv1
 	if errors.Is(err, service.ErrPasswordOpOnFederated) {
 		return nil, invalidArg(err)
 	}
-	if errors.Is(err, password.ErrTooShort) {
+	// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
+	// 下面的 internalErr 兜底变成 5xx —— 而超长这条从公开的注册接口
+	// 无需任何凭据即可触发, 且专门命中用长 passphrase 的人。
+	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
 		return nil, invalidArg(err)
 	}
 	if err != nil {
