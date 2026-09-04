@@ -140,50 +140,37 @@ R3 定向爆破  ← 同上, 但换了个维度  → 看 distinct_ips 判断是�
 
 ---
 
-## ⚠️ R2 依赖一个当前存在的缺陷 —— 修那个缺陷会静默打断 R2
+## ⚠️ R2 依赖 `GEASS_LOG_LEVEL=debug`
 
-**实测（2026-09-04 生产）**：
+`login.denied` 是 DEBUG 级别，而 R2 依赖它。所以**生产必须保持 `GEASS_LOG_LEVEL=debug`**，
+否则 R2 的灵敏度会从「第 1 次失败」掉到「第 10 次失败之后」（只剩 `login.ip_blocked`），
+**而且没有任何症状** —— 查询照跑，只是不再命中。
 
-| | |
-|---|---|
-| `GEASS_LOG_LEVEL` | **未设置** → 代码默认 INFO |
-| `login.denied` 的级别 | DEBUG |
-| 它在 ClickHouse | **34 条，在** |
-| 它在 `kubectl logs` | **0 条，不在** |
+### 这个依赖的来历（值得读一遍，它是个有教育意义的坑）
 
-也就是说 DEBUG 日志**只进 ClickHouse、不进 kubectl logs**。
+2026-09-04 实测发现：`GEASS_LOG_LEVEL` 当时**只管住了 stdout，管不住 OTLP**——
+`otelslog` 的 handler 不认级别，而 `fanoutHandler.Enabled` 取子 handler 的 OR，
+于是 DEBUG 整体通过、再在 `Handle` 里被 stdout 跳过。结果是
+**DEBUG「只进 ClickHouse，不进 kubectl logs」**（实测 34 条 vs 0 条）。
 
-**根因**（`pkg/otel/logging.go`）：stdout handler 的门槛是 `logLevel`（INFO），
-而 OTLP handler（otelslog）**不认这个门槛、什么都放行**；
-`fanoutHandler.Enabled` 取子 handler 的 OR，于是 DEBUG 整体通过，
-再在 `Handle` 里被 stdout 跳过。
+⚠️ 关键在于：**R2 当时能用，正是因为这个缺陷。** 一旦有人「顺手修个 bug」
+让 OTLP 也遵守门槛，R2 就会静默失灵。
 
-⚠️ 讽刺的是 `logging.go` 自己的注释**预言过这个场景**
-（「DEBUG 日志就会"只进 ClickHouse 不进 kubectl logs" —— 一个查问题时极难想到的隐藏通道」），
-但实现没有兑现它。
+修复（`pkg/otel` 的 `levelHandler`，2026-09-04）已把两条通路的门槛统一，
+并把「两侧不一致」做成了**构造不出来**的状态（`newLogHandler` 的签名里
+level 只出现一次）。同时生产设 `GEASS_LOG_LEVEL=debug`——
+**对 ClickHouse 是零变化**（修复前 DEBUG 本来就全量进了数据湖），
+只是让 kubectl logs 也看得到。
 
-### 对本文的影响
-
-- **现在 R2 是能用的** —— 因为 `login.denied` 事实上到得了 ClickHouse
-- ⛔ **但一旦有人修好这个缺陷**（让 OTLP 也遵守 `logLevel`），
-  `login.denied` 就不再上报，**R2 的灵敏度会从「第 1 次失败」掉到「第 10 次失败之后」**
-  （只剩 `login.ip_blocked`），而且**没有任何症状**——查询照跑，只是不再命中
-
-### 修那个缺陷时必须同时做的
-
-二选一，⛔ 不要只做前半截：
-
-1. 设 `GEASS_LOG_LEVEL=debug`（代价：日志量上去，爆破时日志自己成放大器）
-2. **把 `login.denied` 提到 INFO**，同时接受它的量
-   —— 或者更好：让 R2 改为主要依赖 `login.ip_blocked`，把 `login.denied` 当辅助证据
-
-**这个缺陷本身不在本小项范围内**（用户 2026-09-04 钉的范围是「独立 Kind + 建规则」），
-已单独报告。此处只记录**耦合**，因为它是那种「修好一个 bug 反而弄坏一条告警」的关系。
+⛔ **要把生产改回 `info` 之前**，先把 R2 改成主要依赖 `login.ip_blocked`（INFO），
+把 `login.denied` 降级为辅助证据。
 
 ## 已知缺口（本项不做，记录以免遗忘）
 
-- **`pkg/otel` 的日志级别对 OTLP 通路不生效**——见上一节。
-  它是一个独立缺陷（`GEASS_LOG_LEVEL` 实际上控制不了进 ClickHouse 的内容，
-  与 CLAUDE.md 声明的契约不符），已单独报告，不在本小项范围内。
+- ~~`pkg/otel` 的日志级别对 OTLP 通路不生效~~ —— **已修**（2026-09-04，见上一节）。
+- **`login.ip_blocked` 在被拦期间每次请求都发一条 INFO**。而被拦的请求是攻击者
+  最廉价的路径（IP 维度在 bcrypt 之前就返回，不烧 CPU），所以它是一个潜在的
+  日志放大器。当前可接受：网关本来就每请求一条 INFO 访问日志，这只是从 1 条变 2 条。
+  ⚠️ 但若将来真的遭遇高速爆破，这条要么改成采样，要么在被拦后降级为周期性汇总。
 - **用户不存在时不写 `user_logins`**（`user_id` NOT NULL），所以枚举在业务表里无痕。
   审计侧已由本文的事件覆盖，但业务侧的登录历史仍有缺口。

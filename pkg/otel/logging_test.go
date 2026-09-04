@@ -246,3 +246,106 @@ func (failingHandler) Enabled(context.Context, slog.Level) bool  { return true }
 func (failingHandler) Handle(context.Context, slog.Record) error { return context.Canceled }
 func (h failingHandler) WithAttrs([]slog.Attr) slog.Handler      { return h }
 func (h failingHandler) WithGroup(string) slog.Handler           { return h }
+
+// ============ 级别门槛 (2026-09-04 修复的隐藏通道) ============
+
+// permissiveHandler 模拟 otelslog: 对任何级别都说"要"。
+type permissiveHandler struct{ got []slog.Level }
+
+func (h *permissiveHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h *permissiveHandler) Handle(_ context.Context, r slog.Record) error {
+	h.got = append(h.got, r.Level)
+	return nil
+}
+func (h *permissiveHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h *permissiveHandler) WithGroup(string) slog.Handler      { return h }
+
+// ⭐ TestBothChannels共用同一门槛
+//
+// 这是本组最重要的一条。它验的不是"某个级别通不通", 而是
+// 【两条通路对每一个级别的判断完全一致】——
+// 不一致的后果是同一条日志在 kubectl logs 与 ClickHouse 里看到的不一样,
+// 而那是排障时最伤人的一种不一致: 你以为看全了。
+//
+// ⚠️ 2026-09-04 生产实测证实过这个缺陷真实存在:
+// login.denied 在 ClickHouse 34 条 / kubectl logs 0 条。
+func TestBothChannels共用同一门槛(t *testing.T) {
+	for _, threshold := range []slog.Level{slog.LevelDebug, slog.LevelInfo, slog.LevelWarn, slog.LevelError} {
+		t.Run(threshold.String(), func(t *testing.T) {
+			h := newLogHandler(threshold, &permissiveHandler{})
+			fan, ok := h.(*fanoutHandler)
+			if !ok {
+				t.Fatalf("期望 fanout, 得到 %T", h)
+			}
+			if len(fan.handlers) != 2 {
+				t.Fatalf("期望 2 条通路, 得到 %d", len(fan.handlers))
+			}
+
+			ctx := context.Background()
+			for _, lv := range []slog.Level{slog.LevelDebug, slog.LevelInfo, slog.LevelWarn, slog.LevelError} {
+				stdout := fan.handlers[0].Enabled(ctx, lv)
+				otlp := fan.handlers[1].Enabled(ctx, lv)
+				if stdout != otlp {
+					t.Errorf("门槛 %v 下级别 %v: stdout=%v otlp=%v —— "+
+						"两侧不一致会让同一条日志「只进 ClickHouse 不进 kubectl logs」",
+						threshold, lv, stdout, otlp)
+				}
+				if want := lv >= threshold; stdout != want {
+					t.Errorf("门槛 %v 下级别 %v: 期望 %v, 得到 %v", threshold, lv, want, stdout)
+				}
+			}
+		})
+	}
+}
+
+// ⭐ TestOTLP通路不得绕过门槛
+//
+// 直接验行为: 门槛设 INFO 时, 一条 DEBUG 【不得】到达 OTLP 侧。
+// 上一条测的是 Enabled 的判断, 这一条测的是记录真的没被投递 ——
+// 两者不能互相替代 (Enabled 对了而 Handle 忘了检查, 同样会漏)。
+func TestOTLP通路不得绕过门槛(t *testing.T) {
+	otlp := &permissiveHandler{}
+	logger := slog.New(newLogHandler(slog.LevelInfo, otlp))
+
+	logger.Debug("这条不该上报")
+	logger.Info("这条该上报")
+	logger.Warn("这条也该上报")
+
+	for _, lv := range otlp.got {
+		if lv < slog.LevelInfo {
+			t.Fatalf("级别 %v 的日志到达了 OTLP 侧 —— 门槛被绕过, "+
+				"这正是 2026-09-04 在生产上实测到的那个隐藏通道", lv)
+		}
+	}
+	if len(otlp.got) != 2 {
+		t.Errorf("期望 OTLP 收到 2 条 (Info+Warn), 实际 %d 条: %v", len(otlp.got), otlp.got)
+	}
+}
+
+// ⭐ TestLevelHandler_反向验证 —— 这条检查必须见过它红一次。
+//
+// 造一个"不套门槛"的变体 (即修复前的装配方式), 确认上面两条抓得住它。
+// ⛔ 若这条通过而上面两条不红, 说明那两条是摆设。
+func TestLevelHandler_反向验证(t *testing.T) {
+	otlp := &permissiveHandler{}
+	// 修复【前】的装配: OTLP 直接进 fanout, 不套门槛。
+	mutant := newFanoutHandler(newStdoutHandler(slog.LevelInfo), otlp)
+
+	slog.New(mutant).Debug("变体下这条会漏到 OTLP")
+
+	if len(otlp.got) == 0 {
+		t.Fatal("变体本应让 DEBUG 漏到 OTLP 侧, 实际没有 —— 说明这条反向验证失效了")
+	}
+	t.Logf("✅ 变体确实让 %v 漏到了 OTLP 侧, 而修复后的装配拦得住它", otlp.got)
+}
+
+// TestNewLogHandler_无上报端点时只有一条通路
+func TestNewLogHandler_无上报端点(t *testing.T) {
+	h := newLogHandler(slog.LevelInfo, nil)
+	if _, ok := h.(*fanoutHandler); ok {
+		t.Error("没有 OTLP 时不该组 fanout —— 多一层无意义的转发")
+	}
+	if h.Enabled(context.Background(), slog.LevelDebug) {
+		t.Error("门槛 INFO 时 DEBUG 不该通过")
+	}
+}

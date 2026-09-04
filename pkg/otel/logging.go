@@ -51,8 +51,8 @@ func resolveLogLevel(raw string) slog.Level {
 // 不自定义 ReplaceAttr: time 保持 slog 默认的 RFC3339Nano, level 保持大写
 // INFO/WARN/ERROR/DEBUG —— 后者正是平台侧契约要求的 SeverityText 取值,
 // 改写会被平台自检当作格式漂移报 ERROR。
-func newStdoutHandler() slog.Handler {
-	return slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: logLevel})
+func newStdoutHandler(level slog.Level) slog.Handler {
+	return slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})
 }
 
 // newOTLPHandler 构造把日志送往 OTLP 的 slog handler。
@@ -63,6 +63,66 @@ func newOTLPHandler(scope string, provider *sdklog.LoggerProvider) slog.Handler 
 		otelslog.WithLoggerProvider(provider),
 		otelslog.WithSource(false), // 源码位置对本项目诊断价值低, 且会显著增大日志体积
 	)
+}
+
+// ============ 级别门槛 ============
+
+// levelHandler 给一个不认级别的 handler 套上门槛。
+//
+// # 为什么需要它
+//
+// otelslog 的 handler 【没有】级别概念 —— 它的 Enabled 对任何级别都返回 true。
+// 而 fanoutHandler.Enabled 取子 handler 的 OR, 于是:
+//
+//	DEBUG → stdout 说不要 → OTLP 说要 → OR 通过 → Handle 里 stdout 被跳过
+//	     → 结果: DEBUG 只进 ClickHouse, 不进 kubectl logs
+//
+// 那正是本文件顶部注释一直警告的"隐藏通道"。⚠️ 它曾经真实存在于生产:
+// 2026-09-04 实测 login.denied 在 ClickHouse 34 条 / kubectl logs 0 条。
+// 注释预言了它, 但实现没有兑现 —— 所以现在把门槛做成【结构】而不是叮嘱。
+type levelHandler struct {
+	level slog.Level
+	inner slog.Handler
+}
+
+// withLevel 包一层门槛。
+func withLevel(level slog.Level, inner slog.Handler) slog.Handler {
+	return &levelHandler{level: level, inner: inner}
+}
+
+// Enabled 取【与】而不是或: 我们的门槛与内层的门槛都要满足。
+//
+// ⚠️ ⛔ 不得写成只问 inner —— 那样就退回成"内层说了算", 即本类型要修的那个缺陷。
+// 用【与】而不是直接忽略 inner, 是为了万一内层将来有了自己的门槛时不会被我们放宽。
+func (h *levelHandler) Enabled(ctx context.Context, level slog.Level) bool {
+	return level >= h.level && h.inner.Enabled(ctx, level)
+}
+
+func (h *levelHandler) Handle(ctx context.Context, r slog.Record) error {
+	return h.inner.Handle(ctx, r)
+}
+
+func (h *levelHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &levelHandler{level: h.level, inner: h.inner.WithAttrs(attrs)}
+}
+
+func (h *levelHandler) WithGroup(name string) slog.Handler {
+	return &levelHandler{level: h.level, inner: h.inner.WithGroup(name)}
+}
+
+// newLogHandler 按【同一个】门槛装配应用日志的两条通路。
+//
+// ⭐ level 在签名里只出现一次, 这是刻意的:
+// 「两条通路门槛不一致」因此成为一个【构造不出来】的状态, 而不是一条
+// 需要后人记得遵守的注释。能用类型表达的约束不该留给纪律。
+//
+// otlp 为 nil 表示未配置上报端点 —— 此时只有 stdout 一条路。
+func newLogHandler(level slog.Level, otlp slog.Handler) slog.Handler {
+	stdout := newStdoutHandler(level)
+	if otlp == nil {
+		return stdout
+	}
+	return newFanoutHandler(stdout, withLevel(level, otlp))
 }
 
 // newLoggerProvider 装配 LoggerProvider (OTLP gRPC + 批量导出)。
