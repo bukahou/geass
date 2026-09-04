@@ -77,7 +77,7 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 
 	// ---- 未配置 endpoint: 纯 stdout, 不上报 ----
 	if endpoint == "" {
-		slog.SetDefault(slog.New(newStdoutHandler()))
+		slog.SetDefault(slog.New(newLogHandler(logLevel, nil)))
 		slog.Info("OTel 未启用 (追踪与日志上报均关闭)", "reason", endpointEnv+" 未设置")
 		return func(context.Context) error { return nil }, nil
 	}
@@ -111,8 +111,8 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	}
 
 	// scope 名用服务名: 平台侧按 ScopeName 做 facet, 一个服务一个 scope 最干净。
-	slog.SetDefault(slog.New(newFanoutHandler(
-		newStdoutHandler(),
+	slog.SetDefault(slog.New(newLogHandler(
+		logLevel,
 		newOTLPHandler(scopeName(serviceName), loggerProvider),
 	)))
 
