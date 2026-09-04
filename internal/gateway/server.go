@@ -37,6 +37,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/gateway/favorite"
 	"github.com/bukahou/geass-v3/internal/gateway/history"
 	"github.com/bukahou/geass-v3/internal/gateway/movie"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 	"github.com/bukahou/geass-v3/internal/gateway/tag"
 	"github.com/bukahou/geass-v3/internal/gateway/threed"
 	"github.com/bukahou/geass-v3/internal/gateway/uraanime"
@@ -157,11 +158,15 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 
 // forwardMetadata 是 strict 中间件: 把 gateway 验签注入的 X-User-Id 等 header
 // 从 *http.Request 取出, 存进 ctx, 供 handler 经 client.NewMediaRequest 透传给下游。
+// 同时解析客户端真实来源 IP (见 shared.WithClientIP)。
 //
 // anime 全是公开浏览接口 (无 X-User-Id), 此处实际 no-op; 为后续 history/favorite 复制样板留通道。
 func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		ctx = client.WithForwardedMetadata(ctx, r.Header)
+		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
+		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
+		ctx = shared.WithClientIP(ctx, r)
 		return f(ctx, w, r, request)
 	}
 }

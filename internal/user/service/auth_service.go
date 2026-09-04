@@ -9,7 +9,6 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/client"
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/localauth"
@@ -105,6 +104,10 @@ type authService struct {
 	// gateway 只做流量编排。放这里还有一个更实在的好处:
 	// 两条入口在这一层汇合, 所以 gateway 没有任何绕过它的路径。
 	admission localauth.Admission
+
+	// guard 是登录守卫: IP/账号两维退避 + 定时安全的口令校验。
+	// ⚠️ bcrypt 的调用点在它内部, 所以本文件【不再】直接调 password.Verify。
+	guard *localauth.Guard
 }
 
 // NewAuthService 工厂构造。
@@ -118,6 +121,7 @@ func NewAuthService(
 	verifStore verification.Store,
 	mailerSvc mailer.Mailer,
 	admission localauth.Admission,
+	guard *localauth.Guard,
 ) (AuthService, error) {
 	if cfg.AccessTokenTTL <= 0 {
 		cfg.AccessTokenTTL = time.Hour
@@ -142,6 +146,11 @@ func NewAuthService(
 	if admission == nil {
 		return nil, errors.New("必须显式传入 localauth.Admission (开放注册请显式写 AdmitAll())")
 	}
+	// ⛔ 守卫同样没有安全的隐含默认值: 缺它就是完全没有爆破防护,
+	// 而那正是这一批改动要解决的问题。不予构造。
+	if guard == nil {
+		return nil, errors.New("必须显式传入 *localauth.Guard")
+	}
 
 	return &authService{
 		cfg:          cfg,
@@ -153,57 +162,57 @@ func NewAuthService(
 		verifStore:   verifStore,
 		mailer:       mailerSvc,
 		admission:    admission,
+		guard:        guard,
 	}, nil
 }
 
 // ============ Login ============
 
 func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult, error) {
-	// 1. 查用户
-	user, err := s.userRepo.GetByUsername(ctx, input.Username)
-	if err != nil {
-		return nil, err
+	// 1~2. 查用户 + 验口令 —— 全部交给守卫。
+	//
+	// 守卫在一次调用里保证了几条这里自己写很容易写漏的性质:
+	//   · IP 维度在 bcrypt 之前拒绝 (否则限流器自己就是放大器)
+	//   · 用户不存在时【也跑满】一次等量运算, 消除枚举用户名的时序预言机
+	//   · 凭据类失败只有一个错误码, 查库故障单独一个码
+	//   · 成功优先于账号退避 (否则任何账号都可被廉价压住)
+	//
+	// ⚠️ lookup 闭包顺带把查到的 user 接出来 —— 守卫的契约只关心口令哈希,
+	// 它不该知道 geass 的 model.User 长什么样。
+	var user *model.User
+	lookup := func(ctx context.Context, username string) (string, bool, error) {
+		u, err := s.userRepo.GetByUsername(ctx, username)
+		if err != nil {
+			return "", false, err
+		}
+		if u == nil {
+			// ⚠️ 查不到返回 found=false 而【不是】错误 —— 那是正常业务路径。
+			// 并入错误会让一次数据库故障在监控里长得跟"所有人都输错密码"一样。
+			return "", false, nil
+		}
+		user = u
+		return u.Password, true, nil
 	}
 
-	// 2. 验密码 —— ⛔ 用户不存在时【也要】走完这一步, 不得早退。
-	//
-	// 早先的写法是 user == nil 就直接 return, 于是:
-	//   用户不存在 → 约 20ns 返回
-	//   用户存在但密码错 → 一次 bcrypt, 约 36ms 返回
-	// 两者差五个数量级, 一次计时就能判定一个用户名在不在 ——
-	// 而枚举出有效用户名是爆破的第一步, 它把搜索空间从「用户名×口令」
-	// 砍成「口令」。
-	//
-	// password.Verify 内部对空串/非法 hash 会代换 dummy 跑满等量运算,
-	// 所以这里传空串即可, ⛔ 不要在这里自己造 dummy —— 那是第二份摹本。
-	storedHash := ""
-	if user != nil {
-		storedHash = user.Password
-	}
-	verifyErr := password.Verify(input.Password, storedHash)
-
-	// ⚠️ 分支放在 bcrypt【之后】, 对外是同一个 ErrInvalidCredentials。
-	//
-	// ⚠️ 残留差异, 如实记下不粉饰: recordLoginAttempt 在 userID==0 时直接 return
-	// (user_logins.user_id 是 NOT NULL), 所以「用户不存在」比「密码错误」
-	// 少一次 DB 写入。相对 bcrypt 的 36~80ms, 一次插入约 1~5ms, 即残留
-	// 约 5~10% 的时间差 —— 比改之前的五个数量级好得多, 但【不是零】。
-	//
-	// ⛔ 不要在这里给不存在的用户补一次假插入来"抹平" —— 那会往
-	// user_logins 里灌攻击者可任意扩张的垃圾行。正确的去处是
-	// localauth 的 AuditHook: 它按用户名发事件, 不需要 user_id,
-	// 所以能在不动表结构的前提下既记审计又不制造差异。
-	//
-	// ⚠️ 同一处还有一个【非时序】的缺口: 用户不存在时【一条日志都不写】,
-	// 于是枚举用户名在 user_logins 里是完全无痕的。同样由 AuditHook 补。
-	if user == nil {
-		s.recordLoginAttempt(ctx, 0, input, model.LoginStatusFailed, "用户不存在")
+	// ⚠️ input.ClientIP 来自 gateway 解析的 CF-Connecting-IP。
+	// 空串 = 解析不出来 → 守卫把 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
+	out, gerr := s.guard.Login(ctx, input.ClientIP, input.Username, input.Password, lookup)
+	if gerr != nil {
+		if localauth.CodeOf(gerr) == localauth.CodeLookupUnavailable {
+			// 真的故障 —— ⛔ 不得伪装成凭据失败, 否则一次 DB 故障不可观测。
+			return nil, fmt.Errorf("查询用户失败: %w", gerr)
+		}
+		// 其余一律是凭据类失败: 密码错 / 用户不存在 / 处于退避中,
+		// 对外【不可区分】—— 可区分就等于泄漏"这个用户名近期被试过"。
+		if user != nil {
+			s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
+		} else {
+			s.recordLoginAttempt(ctx, 0, input, model.LoginStatusFailed, "用户不存在")
+		}
 		return nil, ErrInvalidCredentials
 	}
-	if verifyErr != nil {
-		// Verify 只返回 nil 或 ErrMismatch —— 联邦账号 (password 为空串)
-		// 也走这条路, 而不再像早先那样冒泡成 500。
-		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
+	if !out.Allowed || user == nil {
+		// 守卫说放行但没查出用户 —— 不该发生, 保守拒绝而不是继续。
 		return nil, ErrInvalidCredentials
 	}
 
