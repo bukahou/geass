@@ -2,6 +2,7 @@
 package user
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -84,29 +85,53 @@ func Register(mux *http.ServeMux, d Deps) error {
 // auditToSlog 把守卫的审计事件写进结构化日志。
 //
 // ⚠️ 这不是可选的装饰。IP 来源不可用时守卫会【降级】(关掉 IP 维度), 而降级
-// 唯一的外部症状就是这里的 ip_source_unavailable —— 没有它, 一个配错的
-// 部署会永久少一个控制面, 且站点看起来完全正常。
+// 唯一的外部症状就是这里的事件 —— 没有它, 一个配错的部署会永久少一个
+// 控制面, 且站点看起来完全正常。
 //
-// ⚠️ 级别按语义分: 降级与存储不可用是 WARN (可自愈或已降级, 但值得关注);
-// 单次凭据失败是 DEBUG (业务正常流程, 生产默认关闭, 否则爆破时日志自己会成为放大器);
+// # 告警按 event 字段匹配, ⛔ 不要按 msg
+//
+// msg 是中文、给人读的, 随时可能被改措辞; event 是稳定的机器标识,
+// 一旦发布就不改名 (见 localauth.EventKind)。
+// 日志经 OTLP → Collector → ClickHouse.otel_logs (带 TraceId, 可跳回调用链),
+// 所以一条告警规则形如:
+//
+//	SELECT count() FROM otel_logs
+//	WHERE LogAttributes['event'] = 'login.ip_source_unavailable'
+//	  AND Timestamp > now() - INTERVAL 5 MINUTE
+//
+// ⚠️ 上面这条规则本身【不在本仓】—— 它是 atlhyper 侧的事。
+// 本仓的责任到"信号稳定可查"为止。
+//
+// # 级别按语义分
+//
+// 降级与存储不可用是 WARN (可自愈或已降级, 但值得关注);
+// 单次凭据失败是 DEBUG (业务正常流程; 打成 INFO 的话爆破时日志自己就成了放大器);
 // "账号被锁"是 INFO (正常业务事件, 用于审计回溯)。
 //
 // ⛔ 都不是 ERROR —— ERROR 的数量应该少到每一条都值得看。
-func auditToSlog(e localauth.AuditEvent) {
+func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	// ⚠️ username 是用户提交的原文, 很多人拿邮箱当用户名 —— 按含 PII 对待。
 	// 这里仍然记, 因为审计需要它; 但它不该进任何明文导出。
-	attrs := []any{"username", e.Username, "client_ip", e.ClientIP}
+	attrs := []any{
+		"event", string(e.Kind), // ⭐ 告警匹配这个字段
+		"username", e.Username,
+		"client_ip", e.ClientIP,
+	}
+
+	// ⚠️ 降级判定用 Kind.Degraded() 而不是在这里再列一遍清单 ——
+	// 各处各维护一份清单的话, 加新 Kind 时必然漏掉某处,
+	// 而漏掉的表现正好是"告警不响"。
+	if e.Kind.Degraded() {
+		slog.WarnContext(ctx, "登录防护已降级", attrs...)
+		return
+	}
 
 	switch e.Kind {
-	case "ip_source_unavailable":
-		slog.Warn("客户端来源 IP 不可用, 登录防护的 IP 维度已降级", attrs...)
-	case "ip_store_unavailable", "acct_store_unavailable":
-		slog.Warn("失败计数存储不可用, 该维度本次未生效", append(attrs, "kind", e.Kind)...)
-	case "locked":
-		slog.Info("登录被退避拦截", attrs...)
-	case "denied":
-		slog.Debug("登录凭据失败", attrs...)
-	case "allowed":
-		slog.Debug("登录成功", attrs...)
+	case localauth.EventLocked:
+		slog.InfoContext(ctx, "登录被退避拦截", attrs...)
+	case localauth.EventDenied:
+		slog.DebugContext(ctx, "登录凭据失败", attrs...)
+	case localauth.EventAllowed:
+		slog.DebugContext(ctx, "登录成功", attrs...)
 	}
 }
