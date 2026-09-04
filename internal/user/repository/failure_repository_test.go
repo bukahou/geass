@@ -375,3 +375,73 @@ func TestCollation漂移的见证串(t *testing.T) {
 	}
 	t.Logf("共见证到 %d 处分歧 —— 这就是必须在 DDL 里钉死 COLLATE 的实测理由", diverged)
 }
+
+// ⭐ TestRealTables_排序规则必须与用户名列一致
+//
+// 上面那些测试用的是临时表, 验的是【原理】。这一条验的是【本库真正部署的那两张表】——
+// 原理对而迁移写错了, 前面全绿, 生产照样漏。
+//
+// 这是唯一一条会因为「某个环境的迁移执行错了」而变红的测试, 因此:
+//
+//	⛔ 不要因为某个环境没建表就把它改成 Skip 掉了事 —— 那正好抹掉它的全部作用。
+//	✅ 表不存在时报出「这个库还没跑迁移」, 让缺失可见。
+func TestRealTables_排序规则必须与用户名列一致(t *testing.T) {
+	db := openTestDB(t)
+
+	target := collationOf(t, db, "users", "username")
+	if target == "" {
+		t.Skip("本库没有 users.username")
+	}
+
+	var n int64
+	db.Raw(`SELECT COUNT(*) FROM information_schema.TABLES
+		WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`, TableFailureAccount).Scan(&n)
+	if n == 0 {
+		t.Fatalf("本库还没有 %s —— 迁移 migrations/001 未执行。"+
+			"⛔ 不要把这条改成 Skip: 它的作用就是让「忘了跑迁移」这件事可见", TableFailureAccount)
+	}
+
+	t.Run("账号维度: 必须与 users.username 同规则", func(t *testing.T) {
+		got := collationOf(t, db, TableFailureAccount, "key")
+		t.Logf("%s.key = %s / users.username = %s", TableFailureAccount, got, target)
+		if got != target {
+			t.Fatalf("排序规则不一致 (%s ≠ %s) —— 同一个用户会占多个计数桶, 退避可被绕开。"+
+				"修法是改 DDL 钉死 COLLATE, ⛔ 不是在 Go 侧加一层规范化", got, target)
+		}
+	})
+
+	t.Run("IP 维度: 必须逐字节精确, 不得折叠", func(t *testing.T) {
+		got := collationOf(t, db, TableFailureIP, "key")
+		t.Logf("%s.key = %s", TableFailureIP, got)
+		if got != "utf8mb4_bin" {
+			t.Fatalf("IP 键的排序规则是 %s, 期望 utf8mb4_bin —— "+
+				"IP 是字节串, 任何折叠都会让两个不同的地址共用一个计数桶", got)
+		}
+	})
+
+	t.Run("⭐ 两张表必须是两个独立计数器", func(t *testing.T) {
+		// 同一个键写进两张表, 计数必须各自独立 —— 若有人「优化」成一张共享表,
+		// 或把两个 store 指向同一张表, 这条会红。
+		ctx := context.Background()
+		acct := NewFailureStore(db, TableFailureAccount)
+		ip := NewFailureStore(db, TableFailureIP)
+		key := fmt.Sprintf("__probe_%d", time.Now().UnixNano())
+		t.Cleanup(func() {
+			_ = acct.Reset(ctx, key)
+			_ = ip.Reset(ctx, key)
+		})
+
+		now := time.Now()
+		if _, err := acct.Bump(ctx, key, now); err != nil {
+			t.Fatal(err)
+		}
+		st, err := ip.Peek(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Count != 0 {
+			t.Fatalf("只往账号维度写了一次, IP 维度却读到 count=%d —— "+
+				"两个维度共用了存储, 等价于合成复合键, 而复合键被两个维度的轮换分别绕开", st.Count)
+		}
+	})
+}
