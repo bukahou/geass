@@ -9,9 +9,9 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/client"
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // LoginInput Login 请求参数 (跟 proto 解耦, service 层用 Go 类型)。
@@ -97,6 +97,17 @@ type authService struct {
 	authClient   client.AuthClient
 	verifStore   verification.Store
 	mailer       mailer.Mailer
+
+	// admission 是【两条建号入口共用】的准入层: 自助注册与联邦 JIT 建号都过它。
+	//
+	// ⚠️ 它在 user 服务而【不在 gateway】—— 准入是领域规则, 按项目约定
+	// gateway 只做流量编排。放这里还有一个更实在的好处:
+	// 两条入口在这一层汇合, 所以 gateway 没有任何绕过它的路径。
+	admission localauth.Admission
+
+	// guard 是登录守卫: IP/账号两维退避 + 定时安全的口令校验。
+	// ⚠️ bcrypt 的调用点在它内部, 所以本文件【不再】直接调 password.Verify。
+	guard *localauth.Guard
 }
 
 // NewAuthService 工厂构造。
@@ -109,7 +120,9 @@ func NewAuthService(
 	authClient client.AuthClient,
 	verifStore verification.Store,
 	mailerSvc mailer.Mailer,
-) AuthService {
+	admission localauth.Admission,
+	guard *localauth.Guard,
+) (AuthService, error) {
 	if cfg.AccessTokenTTL <= 0 {
 		cfg.AccessTokenTTL = time.Hour
 	}
@@ -119,6 +132,26 @@ func NewAuthService(
 	if cfg.RegisterCodeTTL <= 0 {
 		cfg.RegisterCodeTTL = 10 * time.Minute
 	}
+
+	// ⛔ 准入【没有安全的隐含默认值】, 所以缺它就不予构造。
+	//
+	// 两个候选默认都是错的: 默认 AdmitAll 是把不安全悄悄变成常态;
+	// 默认 AdmitNone 会在没人察觉的情况下关掉注册。
+	// 所以这里既不猜也不兜底 —— 让这个决定必须在【装配处】显式写出来,
+	// 而那是唯一有人在想「谁能注册」的时刻。
+	//
+	// ⚠️ 这也是 NewAuthService 从「直接返回」改成「返回 error」的唯一原因:
+	// 运行期检查仍允许「代码写完、上线才发现起不来」, 而这一层要的是
+	// 装配时就必须做出选择。
+	if admission == nil {
+		return nil, errors.New("必须显式传入 localauth.Admission (开放注册请显式写 AdmitAll())")
+	}
+	// ⛔ 守卫同样没有安全的隐含默认值: 缺它就是完全没有爆破防护,
+	// 而那正是这一批改动要解决的问题。不予构造。
+	if guard == nil {
+		return nil, errors.New("必须显式传入 *localauth.Guard")
+	}
+
 	return &authService{
 		cfg:          cfg,
 		userRepo:     userRepo,
@@ -128,29 +161,59 @@ func NewAuthService(
 		authClient:   authClient,
 		verifStore:   verifStore,
 		mailer:       mailerSvc,
-	}
+		admission:    admission,
+		guard:        guard,
+	}, nil
 }
 
 // ============ Login ============
 
 func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult, error) {
-	// 1. 查用户
-	user, err := s.userRepo.GetByUsername(ctx, input.Username)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil {
-		s.recordLoginAttempt(ctx, 0, input, model.LoginStatusFailed, "用户不存在")
-		return nil, ErrInvalidCredentials
+	// 1~2. 查用户 + 验口令 —— 全部交给守卫。
+	//
+	// 守卫在一次调用里保证了几条这里自己写很容易写漏的性质:
+	//   · IP 维度在 bcrypt 之前拒绝 (否则限流器自己就是放大器)
+	//   · 用户不存在时【也跑满】一次等量运算, 消除枚举用户名的时序预言机
+	//   · 凭据类失败只有一个错误码, 查库故障单独一个码
+	//   · 成功优先于账号退避 (否则任何账号都可被廉价压住)
+	//
+	// ⚠️ lookup 闭包顺带把查到的 user 接出来 —— 守卫的契约只关心口令哈希,
+	// 它不该知道 geass 的 model.User 长什么样。
+	var user *model.User
+	lookup := func(ctx context.Context, username string) (string, bool, error) {
+		u, err := s.userRepo.GetByUsername(ctx, username)
+		if err != nil {
+			return "", false, err
+		}
+		if u == nil {
+			// ⚠️ 查不到返回 found=false 而【不是】错误 —— 那是正常业务路径。
+			// 并入错误会让一次数据库故障在监控里长得跟"所有人都输错密码"一样。
+			return "", false, nil
+		}
+		user = u
+		return u.Password, true, nil
 	}
 
-	// 2. 验密码
-	if err := password.Verify(input.Password, user.Password); err != nil {
-		if errors.Is(err, password.ErrMismatch) {
-			s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
-			return nil, ErrInvalidCredentials
+	// ⚠️ input.ClientIP 来自 gateway 解析的 CF-Connecting-IP。
+	// 空串 = 解析不出来 → 守卫把 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
+	out, gerr := s.guard.Login(ctx, input.ClientIP, input.Username, input.Password, lookup)
+	if gerr != nil {
+		if localauth.CodeOf(gerr) == localauth.CodeLookupUnavailable {
+			// 真的故障 —— ⛔ 不得伪装成凭据失败, 否则一次 DB 故障不可观测。
+			return nil, fmt.Errorf("查询用户失败: %w", gerr)
 		}
-		return nil, err
+		// 其余一律是凭据类失败: 密码错 / 用户不存在 / 处于退避中,
+		// 对外【不可区分】—— 可区分就等于泄漏"这个用户名近期被试过"。
+		if user != nil {
+			s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
+		} else {
+			s.recordLoginAttempt(ctx, 0, input, model.LoginStatusFailed, "用户不存在")
+		}
+		return nil, ErrInvalidCredentials
+	}
+	if !out.Allowed || user == nil {
+		// 守卫说放行但没查出用户 —— 不该发生, 保守拒绝而不是继续。
+		return nil, ErrInvalidCredentials
 	}
 
 	// 3. 检查状态

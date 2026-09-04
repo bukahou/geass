@@ -2,6 +2,9 @@
 package user
 
 import (
+	"context"
+	"fmt"
+	"log/slog"
 	"net/http"
 
 	"gorm.io/gorm"
@@ -13,6 +16,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/service"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // Deps 是 Register 的依赖集合 (依赖较多, 用 struct 封装清晰)。
@@ -23,10 +27,14 @@ type Deps struct {
 	Mailer     mailer.Mailer
 	AuthSvcCfg service.AuthServiceConfig
 	UserSvcCfg service.UserServiceConfig
+
+	// Admission 决定【谁能建号】, 自助注册与联邦 JIT 建号共用同一份。
+	// ⛔ 无默认值: 缺它 Register 会报错而不是猜一个 —— 见 NewAuthService。
+	Admission localauth.Admission
 }
 
 // Register 装配 user 服务 (2 个 Connect handler) 并注册到 mux。
-func Register(mux *http.ServeMux, d Deps) {
+func Register(mux *http.ServeMux, d Deps) error {
 	// Repository 层
 	userRepo := repository.NewUserRepository(d.DB)
 	sessionRepo := repository.NewSessionRepository(d.DB)
@@ -35,8 +43,27 @@ func Register(mux *http.ServeMux, d Deps) {
 	loginRepo := repository.NewLoginRepository(d.DB)
 	identityRepo := repository.NewIdentityRepository(d.DB)
 
+	// 登录守卫 —— 两个【独立】的失败计数器 (⛔ 不得共用一个实例:
+	// 共用等价于合成复合键, 而复合键被两个维度的轮换分别绕开)。
+	guard, err := localauth.New(
+		localauth.TrustCloudflare(), // 实际解析在 gateway 边缘, 这里只是占位契约
+		d.Admission,
+		repository.NewFailureStore(d.DB, repository.TableFailureIP),
+		repository.NewFailureStore(d.DB, repository.TableFailureAccount),
+		localauth.WithAuditHook(auditToSlog),
+	)
+	if err != nil {
+		return fmt.Errorf("装配登录守卫失败: %w", err)
+	}
+
 	// Service 层
-	authSvc := service.NewAuthService(d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo, d.AuthClient, d.VerifStore, d.Mailer)
+	authSvc, err := service.NewAuthService(
+		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
+		d.AuthClient, d.VerifStore, d.Mailer, d.Admission, guard,
+	)
+	if err != nil {
+		return fmt.Errorf("装配 auth 服务失败: %w", err)
+	}
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo,
@@ -52,4 +79,59 @@ func Register(mux *http.ServeMux, d Deps) {
 
 	mux.Handle(authPath, authHandler)
 	mux.Handle(userPath, userHandler)
+	return nil
+}
+
+// auditToSlog 把守卫的审计事件写进结构化日志。
+//
+// ⚠️ 这不是可选的装饰。IP 来源不可用时守卫会【降级】(关掉 IP 维度), 而降级
+// 唯一的外部症状就是这里的事件 —— 没有它, 一个配错的部署会永久少一个
+// 控制面, 且站点看起来完全正常。
+//
+// # 告警按 event 字段匹配, ⛔ 不要按 msg
+//
+// msg 是中文、给人读的, 随时可能被改措辞; event 是稳定的机器标识,
+// 一旦发布就不改名 (见 localauth.EventKind)。
+// 日志经 OTLP → Collector → ClickHouse.otel_logs (带 TraceId, 可跳回调用链),
+// 所以一条告警规则形如:
+//
+//	SELECT count() FROM otel_logs
+//	WHERE LogAttributes['event'] = 'login.ip_source_unavailable'
+//	  AND Timestamp > now() - INTERVAL 5 MINUTE
+//
+// ⚠️ 上面这条规则本身【不在本仓】—— 它是 atlhyper 侧的事。
+// 本仓的责任到"信号稳定可查"为止。
+//
+// # 级别按语义分
+//
+// 降级与存储不可用是 WARN (可自愈或已降级, 但值得关注);
+// 单次凭据失败是 DEBUG (业务正常流程; 打成 INFO 的话爆破时日志自己就成了放大器);
+// "账号被锁"是 INFO (正常业务事件, 用于审计回溯)。
+//
+// ⛔ 都不是 ERROR —— ERROR 的数量应该少到每一条都值得看。
+func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
+	// ⚠️ username 是用户提交的原文, 很多人拿邮箱当用户名 —— 按含 PII 对待。
+	// 这里仍然记, 因为审计需要它; 但它不该进任何明文导出。
+	attrs := []any{
+		"event", string(e.Kind), // ⭐ 告警匹配这个字段
+		"username", e.Username,
+		"client_ip", e.ClientIP,
+	}
+
+	// ⚠️ 降级判定用 Kind.Degraded() 而不是在这里再列一遍清单 ——
+	// 各处各维护一份清单的话, 加新 Kind 时必然漏掉某处,
+	// 而漏掉的表现正好是"告警不响"。
+	if e.Kind.Degraded() {
+		slog.WarnContext(ctx, "登录防护已降级", attrs...)
+		return
+	}
+
+	switch e.Kind {
+	case localauth.EventLocked:
+		slog.InfoContext(ctx, "登录被退避拦截", attrs...)
+	case localauth.EventDenied:
+		slog.DebugContext(ctx, "登录凭据失败", attrs...)
+	case localauth.EventAllowed:
+		slog.DebugContext(ctx, "登录成功", attrs...)
+	}
 }

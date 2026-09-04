@@ -163,7 +163,11 @@ service AuthService {
 message LoginRequest {
   string username = 1;
   string password = 2;
-  string client_ip = 3;       // gateway 注入 (X-Forwarded-For 第一段)
+  // gateway 注入, 来自 CF-Connecting-IP。
+  // ⛔ 不是 X-Forwarded-For —— XFF 客户端可随意伪造, 拿它当限流键等于没有限流。
+  // 空串表示 gateway 解析不出来, 此时 user 服务把登录防护的 IP 维度降级
+  // (账号维度照常)。详见 pkg/localauth 的 ClientIPStrategy 注释。
+  string client_ip = 3;
   string device_info = 4;
   string user_agent = 5;
 }

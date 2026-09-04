@@ -9,9 +9,11 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user"
@@ -21,6 +23,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/service"
 	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/gormdb"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 	otelx "github.com/bukahou/geass-v3/pkg/otel"
 	"github.com/bukahou/geass-v3/pkg/server"
 
@@ -92,9 +95,17 @@ func main() {
 		os.Exit(1)
 	}
 
+	// ---- 准入策略 (谁能建号) ----
+	admission, err := buildAdmission(cfg.RegisterAdmission)
+	if err != nil {
+		slog.Error("解析注册准入策略失败", "err", err, "value", cfg.RegisterAdmission)
+		os.Exit(1)
+	}
+	slog.Info("注册准入策略已装配", "policy", cfg.RegisterAdmission)
+
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	user.Register(mux, user.Deps{
+	if err := user.Register(mux, user.Deps{
 		DB:         gormDB,
 		AuthClient: authClient,
 		VerifStore: verifStore,
@@ -108,7 +119,11 @@ func main() {
 			VerifyEmailTTL:   time.Duration(cfg.VerifyEmailTTLSeconds) * time.Second,
 			ResetPasswordTTL: time.Duration(cfg.ResetPasswordTTLSeconds) * time.Second,
 		},
-	})
+		Admission: admission,
+	}); err != nil {
+		slog.Error("业务装配失败", "err", err)
+		os.Exit(1)
+	}
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(
@@ -166,3 +181,36 @@ func fmtError(msg string) error {
 type configError struct{ msg string }
 
 func (e *configError) Error() string { return e.msg }
+
+// buildAdmission 把配置串解析成准入策略。
+//
+// 取值: "all" / "none" / "domains:a.com,b.com"
+//
+// ⛔ 无法识别的取值【报错而不是回退到某个默认】。
+// 回退是这类开关最典型的失效方式: 一个拼错的策略名会静默变成"谁都能注册",
+// 而配置文件里明明白白写着一条看起来很严的规则 —— 没有任何症状提示它没生效。
+// 报错则让拼错在启动时立刻可见。
+func buildAdmission(spec string) (localauth.Admission, error) {
+	switch {
+	case spec == "all":
+		return localauth.AdmitAll(), nil
+	case spec == "none":
+		return localauth.AdmitNone(), nil
+	case strings.HasPrefix(spec, "domains:"):
+		list := strings.Split(strings.TrimPrefix(spec, "domains:"), ",")
+		// ⚠️ 空列表 = 拒绝所有 (见 AdmitEmailDomains)。这里提前拦一道并说清楚,
+		// 否则 "domains:" 这个明显是写漏了的配置会安静地把注册全关掉。
+		var n int
+		for _, d := range list {
+			if strings.TrimSpace(d) != "" {
+				n++
+			}
+		}
+		if n == 0 {
+			return nil, errors.New(`"domains:" 后面没有任何域名 —— 想关闭注册请显式写 "none"`)
+		}
+		return localauth.AdmitEmailDomains(list...), nil
+	default:
+		return nil, fmt.Errorf("无法识别的准入策略 %q (可选: all / none / domains:a.com,b.com)", spec)
+	}
+}

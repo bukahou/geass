@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/bukahou/geass-v3/internal/user/model"
+
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // FederatedLoginInput 第三方登录的入参。
@@ -73,6 +75,22 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 	}
 
 	// ② 新面孔一律建号 (不查已有账号, 不认亲)
+	//
+	// ⛔ 建号【也要】过准入 —— 这条最容易漏, 而漏了准入就等于没有:
+	// 攻击者不会走那条被关掉的自助注册, 会走这条。
+	// 上游认证成功只证明"这个人是谁", 不回答"这个人能不能在这里有账号"。
+	//
+	// ⚠️ 用 UpstreamEmail 的来源 input.Email 判定, 而它是【上游的说法】,
+	// 不是用户向 geass 证明过的。所以基于邮箱域名的白名单在这条路径上
+	// 只与上游同样可信 —— 换句话说它信任的是 provider, 不是邮箱。
+	if err := s.admission.Admit(ctx, localauth.AdmitRequest{
+		Email:    input.Email,
+		Provider: input.Provider,
+		Subject:  input.Subject,
+	}); err != nil {
+		return nil, err
+	}
+
 	username, err := s.generateFederatedUsername(ctx, input)
 	if err != nil {
 		return nil, err

@@ -8,6 +8,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // register_service_test.go —— 锁住"新建账号必须显式设 auth_type"这条不变量。
@@ -34,11 +35,15 @@ var dbEnumAuthTypes = map[string]bool{
 // stubUserRepo 只实现 Register 会调到的 3 个方法, 其余靠嵌入接口占位。
 type stubUserRepo struct {
 	repository.UserRepository
-	inserted *model.User
+	inserted     *model.User
+	existsCalled bool
 }
 
-func (s stubUserRepo) ExistsByUsername(context.Context, string) (bool, error) { return false, nil }
-func (s stubUserRepo) ExistsByEmail(context.Context, string) (bool, error)    { return false, nil }
+func (s *stubUserRepo) ExistsByUsername(context.Context, string) (bool, error) {
+	s.existsCalled = true
+	return false, nil
+}
+func (s stubUserRepo) ExistsByEmail(context.Context, string) (bool, error) { return false, nil }
 func (s *stubUserRepo) Insert(_ context.Context, u *model.User) error {
 	s.inserted = u
 	return nil
@@ -60,6 +65,10 @@ func TestRegister_SetsValidAuthType(t *testing.T) {
 	svc := &authService{
 		userRepo:   repo,
 		verifStore: stubVerifStore{code: "123456", email: "u@example.com"},
+		// ⚠️ 必填: Register 的第 0 步就要过准入。
+		// 这里用 AdmitAll 是因为本测试验的是 auth_type 那个字段, 不是准入 ——
+		// 准入本身另有测试 (见 TestRegister_必须过准入)。
+		admission: localauth.AdmitAll(),
 	}
 
 	_, err := svc.Register(context.Background(), RegisterInput{
@@ -89,5 +98,54 @@ func TestRegister_SetsValidAuthType(t *testing.T) {
 	}
 	if repo.inserted.Role == 0 {
 		t.Error("role 为 0 (应为 model.RoleNormal)")
+	}
+}
+
+// ⭐ TestRegister_必须过准入
+//
+// 判据不只是「返回了错误」, 更是【一行都没写进去】——
+// 一个只报错但仍然 Insert 的实现同样能让"返回错误"这条断言通过。
+func TestRegister_必须过准入(t *testing.T) {
+	repo := &stubUserRepo{}
+	svc := &authService{
+		userRepo:   repo,
+		verifStore: stubVerifStore{code: "123456", email: "u@example.com"},
+		admission:  localauth.AdmitNone(),
+	}
+
+	_, err := svc.Register(context.Background(), RegisterInput{
+		Username: "tester",
+		Password: "Passw0rd!",
+		Email:    "u@example.com",
+		Code:     "123456",
+	})
+	if err == nil {
+		t.Fatal("准入为 AdmitNone 时注册成功了")
+	}
+	if localauth.CodeOf(err) != localauth.CodeAdmissionDenied {
+		t.Errorf("期望 %q, 得到 %q", localauth.CodeAdmissionDenied, localauth.CodeOf(err))
+	}
+	if repo.inserted != nil {
+		t.Fatal("被拒的注册仍然写了一行 —— 准入必须在碰数据库之前")
+	}
+}
+
+// ⭐ TestRegister_准入在查重之前
+//
+// 顺序本身是个安全性质: 一个不被允许注册的人, 连「这个用户名有没有被占」
+// 都不该能问出来。若准入放在查重之后, 拒绝之前已经回答过一次了。
+func TestRegister_准入在查重之前(t *testing.T) {
+	// stubUserRepo 的 ExistsByUsername 若被调到就记一笔。
+	repo := &stubUserRepo{}
+	svc := &authService{
+		userRepo:   repo,
+		verifStore: stubVerifStore{code: "123456", email: "u@example.com"},
+		admission:  localauth.AdmitNone(),
+	}
+	_, _ = svc.Register(context.Background(), RegisterInput{
+		Username: "tester", Password: "Passw0rd!", Email: "u@example.com", Code: "123456",
+	})
+	if repo.existsCalled {
+		t.Error("准入被拒之前先做了查重 —— 那已经泄漏了「用户名是否被占」")
 	}
 }

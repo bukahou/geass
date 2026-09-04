@@ -1,8 +1,8 @@
 // service.go: account BFF 编排层 (调 user 服务 AuthService)。
 // 公开端点, 无需 metadata 透传, 直接 connect.NewRequest。
 //
-// 注: Login 的 client_ip/device_info/user_agent (user 服务用于登录历史) 暂留空,
-// 等 gateway 加注入 (从 X-Forwarded-For / User-Agent) 时补。
+// 注: client_ip 现已注入 (来自 CF-Connecting-IP, 见 shared.WithClientIP);
+// device_info / user_agent 仍留空, 它们只进登录历史, 不参与安全判断。
 package account
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/shared"
 )
 
 type Service struct {
@@ -26,6 +27,10 @@ func (s *Service) Login(ctx context.Context, username, password string) (*userv1
 	resp, err := s.user.Auth.Login(ctx, connect.NewRequest(&userv1.LoginRequest{
 		Username: username,
 		Password: password,
+		// ⚠️ 来源 IP 在 gateway 中间件里已解析好 (只认 CF-Connecting-IP),
+		// 这里只是转交。空串表示解析不出来 —— user 服务据此把
+		// 登录防护的 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
+		ClientIp: shared.ClientIPFrom(ctx),
 	}))
 	if err != nil {
 		return nil, err
