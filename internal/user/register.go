@@ -127,8 +127,13 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	}
 
 	switch e.Kind {
+	case localauth.EventIPBlocked:
+		// ⭐ INFO 而非 DEBUG: 这条是爆破告警的信号源, 生产必须看得见。
+		// (对比 EventDenied 走 DEBUG —— 单次密码错是业务正常流程,
+		//  打成 INFO 的话爆破时日志自己就成了放大器。)
+		slog.InfoContext(ctx, "登录被 IP 退避拦截", attrs...)
 	case localauth.EventLocked:
-		slog.InfoContext(ctx, "登录被退避拦截", attrs...)
+		slog.InfoContext(ctx, "登录被账号退避拦截", attrs...)
 	case localauth.EventDenied:
 		slog.DebugContext(ctx, "登录凭据失败", attrs...)
 	case localauth.EventAllowed:
