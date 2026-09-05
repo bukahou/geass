@@ -4,6 +4,7 @@
  * ========================================
  * 认证状态管理，支持 Token 持久化和 SSR
  */
+import { registerTokenSink } from "@/api/core/request";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { User } from "@/types/auth";
@@ -210,3 +211,13 @@ export const useHasPermission = (perm: string): boolean => {
 // ========== Exports ==========
 
 export default useAuthStore;
+
+// ⭐ 把 store 注册为 token 的接收方: 401 刷新 / 改密重签 / 改邮箱重签 写回存储的同时
+// 也更新内存, 否则 persist 的下一次序列化会用内存里的旧 token 覆盖存储 (2026-09-06 生产实测)。
+registerTokenSink((token, refresh) => {
+  useAuthStore.setState((s) => ({
+    token,
+    refreshToken: refresh ?? s.refreshToken,
+    isAuthenticated: true,
+  }));
+});
