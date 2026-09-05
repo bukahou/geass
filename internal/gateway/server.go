@@ -176,6 +176,10 @@ func mapConnectCode(code connect.Code) (int, string) {
 	switch code {
 	case connect.CodeNotFound:
 		return http.StatusNotFound, "not_found"
+	case connect.CodeFailedPrecondition:
+		// 412: 请求本身合法, 但当前状态不允许 (如: 改邮箱必须先走验证流程)。
+		// ⭐ 与 400 分开 —— 前端要据此走不同的引导, 不是让用户"检查输入"。
+		return http.StatusPreconditionFailed, "failed_precondition"
 	case connect.CodeInvalidArgument:
 		return http.StatusBadRequest, "invalid_argument"
 	case connect.CodeUnauthenticated:
