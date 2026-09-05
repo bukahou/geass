@@ -264,3 +264,73 @@ func testSessionGuardFor(t *testing.T, db *gorm.DB) *localauth.SessionGuard {
 	}
 	return g
 }
+
+// ⭐ Test登录状态_白名单 守的是 2026-09-05 那个生产缺陷的【调用点】。
+//
+// # 为什么模型层的测试不够
+//
+// model 的 CanLogin 一直是白名单, 也一直有测试。但两条登录路径当时
+// 各自写了 `user.Status == model.StatusBanned`, 根本没走 CanLogin ——
+// ⛔ 于是 status=0 的停用账号可以照常登录, 拿到 token 后
+// /api/user/info 与 /api/history/list 全部可用(网关只对受限前缀现查权限)。
+//
+// 也就是说, "停用"当时只影响【刷新】, 不影响【重新登录】—— 等于没停用。
+//
+// ⚠️ 本测试走 svc.Login, 断言的是那条真实路径的行为, 而不是模型的性质。
+// ⛔ 它在 CI 里会因为没有 DSN 而跳过 —— 这是已知代价, 不是疏漏。
+func Test登录状态_白名单(t *testing.T) {
+	db := openGuardTestDB(t)
+	ctx := context.Background()
+
+	hash, err := bcrypt.GenerateFromPassword([]byte("correct-horse"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name      string
+		status    model.Status
+		wantLogin bool
+	}{
+		{"active 可登录", model.StatusActive, true},
+		{"⭐ inactive 不可登录 (黑名单写法会漏放这个)", model.StatusInactive, false},
+		{"banned 不可登录", model.StatusBanned, false},
+		{"⭐ 未知状态默认不可登录", model.Status(99), false},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			username := "statustest_" + strconv.FormatInt(time.Now().UnixNano(), 36)
+			clientIP := "203.0.113." + strconv.Itoa(int(time.Now().UnixNano()%200)+1)
+			user := &model.User{
+				ID: binuuid.MustNew(), Username: username,
+				PasswordHash: ptrStr(string(hash)), Status: c.status,
+			}
+			acct := repository.NewFailureStore(db, repository.TableFailureAccount)
+			ip := repository.NewFailureStore(db, repository.TableFailureIP)
+			t.Cleanup(func() {
+				_ = acct.Reset(ctx, username)
+				_ = ip.Reset(ctx, clientIP)
+			})
+
+			svc := buildGuardedService(t, db, 100, user)
+			_, err := svc.Login(ctx, LoginInput{
+				Username: username, Password: "correct-horse", ClientIP: clientIP,
+			})
+
+			if c.wantLogin {
+				if err != nil {
+					t.Fatalf("status=%v 应当能登录, got %v", c.status, err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("⛔ status=%v 竟然登录成功 —— "+
+					"登录路径没走 CanLogin 白名单, '停用'形同虚设", c.status)
+			}
+			if !errors.Is(err, ErrUserBanned) {
+				t.Errorf("status=%v 应当返回 ErrUserBanned, got %v", c.status, err)
+			}
+		})
+	}
+}

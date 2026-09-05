@@ -59,11 +59,11 @@ func (s *sessionStore) Create(ctx context.Context, rec localauth.SessionRecord, 
 // 那是 TOCTOU：两个并发刷新都会查到有效，然后各自签出一个新 token，
 // 于是一条会话分裂成两条，而重放检测从此对这条会话失去意义。
 //
-// ⚠️ 失配时【必须尽力填上 UserID】（按 prev_refresh_hash 反查），
-// 否则守卫不知道该吊销谁 —— 见 localauth.SessionStore 的注释。
+// ⚠️⚠️ 失配时【必须分清 Replayed 与 Revoked】—— 两者处置相反,
+// 见 localauth.RotateOutcome。搞混的代价是"登出其它设备"变成全员掉线。
 func (s *sessionStore) Rotate(
 	ctx context.Context, oldHash, newHash []byte, newExpiry time.Time,
-) (localauth.SessionRecord, bool, error) {
+) (localauth.SessionRecord, localauth.RotateOutcome, error) {
 	res := s.db.WithContext(ctx).
 		Model(&model.Session{}).
 		Where("refresh_hash = ? AND is_valid = 1 AND expires_at > ?", oldHash, time.Now()).
@@ -76,35 +76,57 @@ func (s *sessionStore) Rotate(
 			"last_active_at":    time.Now(),
 		})
 	if res.Error != nil {
-		return localauth.SessionRecord{}, false, fmt.Errorf("轮换会话失败: %w", res.Error)
+		return localauth.SessionRecord{}, localauth.RotateUnknown,
+			fmt.Errorf("轮换会话失败: %w", res.Error)
 	}
 
 	if res.RowsAffected == 1 {
 		var row model.Session
 		if err := s.db.WithContext(ctx).
 			Where("refresh_hash = ?", newHash).Take(&row).Error; err != nil {
-			return localauth.SessionRecord{}, false, fmt.Errorf("读回轮换后的会话失败: %w", err)
+			return localauth.SessionRecord{}, localauth.RotateUnknown,
+				fmt.Errorf("读回轮换后的会话失败: %w", err)
 		}
-		return toSessionRecord(row), true, nil
+		return toSessionRecord(row), localauth.RotateRotated, nil
 	}
 
-	// ⚠️ 没轮换到。⭐ 尽力找出这个哈希曾经属于谁 —— 那是重放检测能"反击"的依据。
+	// ⭐ 没轮换到。先查【上一个】哈希 —— 命中它说明这个 token 已经被换走过,
+	// 也就是存在第二方在用同一条链, 那才是重放。
 	//
-	// ⛔ 这里【不加 is_valid = 1】：一条已被吊销的会话，它的 prev 哈希
-	// 同样能告诉我们归属，而"已吊销"恰恰是重放最可能命中的状态。
-	var owner model.Session
+	// ⛔ 这里【不加 is_valid = 1】: 一条已被吊销的会话, 它的 prev 哈希
+	// 同样能告诉我们归属, 而"已吊销"恰恰是重放最可能命中的状态。
+	//
+	// ⚠️ 顺序不能反 —— 必须先 prev 后当前。两列在 256 bit 随机下不会撞,
+	// 但把"被换走过"判在前面, 保证了歧义时倒向更保守的那一侧。
+	var replayed model.Session
 	err := s.db.WithContext(ctx).
-		Where("prev_refresh_hash = ? OR refresh_hash = ?", oldHash, oldHash).
-		Take(&owner).Error
+		Where("prev_refresh_hash = ?", oldHash).Take(&replayed).Error
 	if err == nil {
-		return localauth.SessionRecord{UserID: owner.UserID.String()}, false, nil
+		return localauth.SessionRecord{UserID: replayed.UserID.String()},
+			localauth.RotateReplayed, nil
 	}
 	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return localauth.SessionRecord{}, false, fmt.Errorf("反查会话归属失败: %w", err)
+		return localauth.SessionRecord{}, localauth.RotateUnknown,
+			fmt.Errorf("反查会话归属失败: %w", err)
 	}
-	// 完全找不到 —— 这个 token 从来不存在，或已被清理。⭐ 仍然返回"未轮换"，
-	// 由守卫当作重放处理（只是没有可吊销的对象）。
-	return localauth.SessionRecord{}, false, nil
+
+	// 命中【当前】哈希 = 这个 token 从没被换走过, 只是会话已经死了
+	// (自己登出 / 被别的设备登出 / 过期)。⛔ 这【不是】重放,
+	// 吊销全部会话在这里没有任何东西可保护, 只会把用户自己踢下线。
+	var revoked model.Session
+	err = s.db.WithContext(ctx).
+		Where("refresh_hash = ?", oldHash).Take(&revoked).Error
+	if err == nil {
+		return localauth.SessionRecord{UserID: revoked.UserID.String()},
+			localauth.RotateRevoked, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return localauth.SessionRecord{}, localauth.RotateUnknown,
+			fmt.Errorf("反查会话归属失败: %w", err)
+	}
+
+	// 完全找不到 —— 这个 token 从来不存在, 或行已被清理。
+	return localauth.SessionRecord{}, localauth.RotateUnknown, nil
 }
 
 func (s *sessionStore) FindByHash(ctx context.Context, hash []byte) (localauth.SessionRecord, bool, error) {
