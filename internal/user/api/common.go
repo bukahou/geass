@@ -4,9 +4,10 @@ package api
 import (
 	"errors"
 	"fmt"
-	"strconv"
 
 	"connectrpc.com/connect"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名 (跟 history/favorite 一致)。
@@ -14,18 +15,23 @@ const MetadataKeyUserID = "x-user-id"
 
 // extractUserID 从 Connect 请求 header 取 x-user-id。
 // 未登录场景 (Login / Register / ForgotPassword / ResetPassword) 不调此函数。
-func extractUserID(req connect.AnyRequest) (int64, error) {
+func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 	raw := req.Header().Get(MetadataKeyUserID)
 	if raw == "" {
-		return 0, connect.NewError(connect.CodeUnauthenticated, errors.New("缺少 "+MetadataKeyUserID+" header"))
+		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
+			errors.New("缺少 "+MetadataKeyUserID+" header"))
 	}
 
-	userID, err := strconv.ParseInt(raw, 10, 64)
+	// ⚠️ 值是 UUID 的字符串形式 —— 存储层的 BINARY(16) 不外泄到服务间契约。
+	userID, err := binuuid.Parse(raw)
 	if err != nil {
-		return 0, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("%s 不是合法整数: %s", MetadataKeyUserID, raw))
+		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
+			fmt.Errorf("%s 不是合法 UUID: %s", MetadataKeyUserID, raw))
 	}
-	if userID <= 0 {
-		return 0, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("%s 必须为正整数", MetadataKeyUserID))
+	// ⛔ 零值 UUID 不属于任何人 —— 与 binuuid.Value 拒绝写入零值同一条理由。
+	if userID.IsZero() {
+		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
+			errors.New(MetadataKeyUserID+" 是零值 UUID"))
 	}
 	return userID, nil
 }

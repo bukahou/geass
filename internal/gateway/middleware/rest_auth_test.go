@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,31 +11,60 @@ import (
 )
 
 // stubAuth 按 token 字面量返回固定 claims, 不触网。
-// token "role1"/"role2"/"role3" 分别代表普通用户 / VIP / admin; "bad" 代表验签失败。
+//
+// ⚠️ token 名保留 role1/role2/role3 只是为了少改一堆调用点, 语义已变:
+// 它们现在代表【三个不同的用户】, 权限由 stubPerms 决定。
+// ⭐ 权限【不在 claims 里】—— 这正是 §22.4 决定④, 门禁要现查。
 type stubAuth struct{}
 
 func (stubAuth) Verify(_ context.Context, token string) (*client.VerifyResult, error) {
 	switch token {
 	case "role1", "role2", "role3":
-		// claim 键与生产一致: userId (不是 sub) —— extractUserID 只认这个;
-		// 用 float64 因为真实 JWT 经 JSON 解码后数字就是 float64。
 		return &client.VerifyResult{Claims: map[string]any{
-			"userId":   float64(42),
+			// ⭐ userId 现在是 UUID 字符串。用数字 claim 的旧写法会让
+			// extractUserID 拿到 float64 —— 那是本次改动顺手消掉的 2^53 隐患。
+			"userId":   "01a06f96-1dd6-7209-baa8-7b608578bba" + string(token[len(token)-1]),
 			"username": "tester",
-			"role":     string(token[len(token)-1]),
+			// ⛔ 这里【没有】权限字段, 这是刻意的。
 		}}, nil
 	default:
 		return nil, client.ErrTokenInvalid
 	}
 }
 
+// stubPerms 按 user_id 尾号返回权限, 模拟 user.GetPermissions。
+//
+// 尾号 1 = 无权限 / 2 = content:adult / 3 = user:manage。
+// "boom" 尾号触发查询失败, 用于验"查不到权限时拒绝而不是放行"。
+type stubPerms struct{ fail bool }
+
+func (s stubPerms) GetPermissions(_ context.Context, userID string) ([]string, error) {
+	if s.fail {
+		return nil, errors.New("下游炸了")
+	}
+	switch userID[len(userID)-1] {
+	case '2':
+		return []string{"content:adult"}, nil
+	case '3':
+		return []string{"user:manage"}, nil
+	default:
+		// ⭐ 空集是正常返回, 不是错误。
+		return []string{}, nil
+	}
+}
+
 // 与生产 envDefault 保持一致 —— 前缀清单变了而测试没跟上时, 这里应当先红。
 func newTestMiddleware() *RESTAuthMiddleware {
+	return newTestMiddlewareWith(stubPerms{})
+}
+
+func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
 	return NewRESTAuth(
 		stubAuth{},
+		pc,
 		[]string{"/api/anime", "/api/drama", "/api/movie", "/api/album", "/api/tracks", "/api/tags", "/api/auth"},
-		[]string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}, 2,
-		[]string{"/api/admin"}, 3,
+		[]string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"},
+		[]string{"/api/admin"},
 		nil,
 	)
 }
@@ -68,9 +98,18 @@ func TestRESTAuth_RolePrefixes_AdultGate(t *testing.T) {
 	}{
 		{"/api/av/query", "", http.StatusUnauthorized},    // 未登录
 		{"/api/av/query", "bad", http.StatusUnauthorized}, // 验签失败
-		{"/api/av/query", "role1", http.StatusForbidden},  // 普通用户
-		{"/api/av/query", "role2", http.StatusOK},         // VIP
-		{"/api/av/query", "role3", http.StatusOK},         // admin 更高
+		{"/api/av/query", "role1", http.StatusForbidden},  // 无权限
+		{"/api/av/query", "role2", http.StatusOK},         // 有 content:adult
+		// ⭐⭐ 语义变化 (2026-09-05): 只有 user:manage 的管理员【不再自动】
+		// 获得成人内容权限。
+		//
+		// 旧模型的 role 是【档位阶梯】(role>=2), 所以 admin(3) 顺带满足 VIP(2)。
+		// 新模型的权限【互相独立】—— 「能管人」与「能看成人内容」是两件事,
+		// 它们碰巧在旧设计里被同一个数字的大小关系绑在了一起。
+		//
+		// ⚠️ 这是【收紧】而不是回归: 最小权限原则。需要两者的账号显式授两条,
+		// 或者授 `*`。本仓的 Wuxiafeng / claude 就是 `*`。
+		{"/api/av/query", "role3", http.StatusForbidden},
 		{"/api/uraanime/query", "role1", http.StatusForbidden},
 		{"/api/threed/rank", "role1", http.StatusForbidden},
 		{"/api/clip/rank", "role1", http.StatusForbidden},
@@ -118,15 +157,64 @@ func TestRESTAuth_InjectsIdentityHeaders(t *testing.T) {
 	req.Header.Set(AuthHeaderName, BearerPrefix+"role2")
 	rec := httptest.NewRecorder()
 
-	var gotUserID, gotRole, gotName string
+	var gotUserID, gotPerms, gotName string
 	newTestMiddleware().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotUserID = r.Header.Get(MetadataKeyUserID)
-		gotRole = r.Header.Get(MetadataKeyRole)
+		gotPerms = r.Header.Get(MetadataKeyPermissions)
 		gotName = r.Header.Get(MetadataKeyUsername)
 		w.WriteHeader(http.StatusOK)
 	})).ServeHTTP(rec, req)
 
-	if gotUserID != "42" || gotRole != "2" || gotName != "tester" {
-		t.Fatalf("注入的身份 header 不符: userID=%q role=%q name=%q", gotUserID, gotRole, gotName)
+	if gotUserID != "01a06f96-1dd6-7209-baa8-7b608578bba2" || gotName != "tester" {
+		t.Fatalf("注入的身份 header 不符: userID=%q name=%q", gotUserID, gotName)
+	}
+	// ⭐ /api/history 不是受限前缀 → 【不查权限】→ 不注入 X-User-Permissions。
+	// 这是刻意的: 热路径不该为一次它用不到的调用付钱。
+	if gotPerms != "" {
+		t.Errorf("未命中受限前缀却注入了权限 header (%q) —— "+
+			"那意味着每个已登录请求都白查了一次权限", gotPerms)
+	}
+}
+
+// ⭐ TestRESTAuth_受限前缀才查权限并注入
+func TestRESTAuth_受限前缀才查权限并注入(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/admin/users", nil)
+	req.Header.Set(AuthHeaderName, BearerPrefix+"role3") // 尾号 3 → user:manage
+	rec := httptest.NewRecorder()
+
+	var gotPerms string
+	newTestMiddleware().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPerms = r.Header.Get(MetadataKeyPermissions)
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("有 user:manage 应放行, got %d", rec.Code)
+	}
+	if gotPerms != "user:manage" {
+		t.Errorf("受限路径应注入权限 header, 得到 %q", gotPerms)
+	}
+}
+
+// ⭐⭐ TestRESTAuth_查权限失败必须拒绝
+//
+// 这条是本组最重要的一条: 下游故障时【拒绝】而不是放行。
+// 一次 503 的代价远小于一次越权, 而"查不到就放行"是这类门禁最常见的写法。
+func TestRESTAuth_查权限失败必须拒绝(t *testing.T) {
+	mw := newTestMiddlewareWith(stubPerms{fail: true})
+	for _, path := range []string{"/api/admin/users", "/api/av/query"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set(AuthHeaderName, BearerPrefix+"role3")
+		rec := httptest.NewRecorder()
+		mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})).ServeHTTP(rec, req)
+
+		if rec.Code == http.StatusOK {
+			t.Fatalf("%s: 查权限失败时放行了 —— 一次下游故障变成一次越权", path)
+		}
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s: 期望 403, 得到 %d", path, rec.Code)
+		}
 	}
 }

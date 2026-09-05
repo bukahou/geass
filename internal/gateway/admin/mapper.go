@@ -3,6 +3,8 @@
 package admin
 
 import (
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -33,14 +35,13 @@ func toAdminUserDTO(u *userv1.User) api.AdminUser {
 		return api.AdminUser{}
 	}
 	return api.AdminUser{
-		Id:          u.Id,
+		Id:          parseUUID(u.Id),
 		Username:    u.Username,
-		Role:        u.Role,
+		Permissions: u.Permissions,
 		Status:      u.Status,
 		Name:        ptr(u.Name),
 		Email:       ptr(u.Email),
 		AvatarUrl:   ptr(u.AvatarUrl),
-		Avatar:      ptr(u.Avatar),
 		LastLoginAt: timePtr(u.LastLoginAt),
 		LoginCount:  ptr(u.LoginCount),
 		// 区分本地密码账号与第三方账号 —— 管理端据此决定要不要显示密码相关操作
@@ -84,4 +85,17 @@ func adminAuthType(v string) *api.AdminUserAuthType {
 		t = api.Password
 	}
 	return &t
+}
+
+// parseUUID 把下游传来的 UUID 字符串转成契约类型。
+//
+// ⚠️ 解析失败返回零值而不是报错: 这是一条【展示用】的映射, 不做任何认证决策。
+// 让整个响应因为一个畸形 id 失败, 代价大于收益 —— 真正的门禁在 middleware,
+// 那里解析失败是要拒绝的。⛔ 不要把这里的宽容照搬过去。
+func parseUUID(s string) openapi_types.UUID {
+	u, err := uuid.Parse(s)
+	if err != nil {
+		return openapi_types.UUID{}
+	}
+	return u
 }

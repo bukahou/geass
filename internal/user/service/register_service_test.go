@@ -16,21 +16,17 @@ import (
 // # 这个测试为什么存在
 //
 // 2026-08-28 生产事故: Register 构造 model.User 时漏了 AuthType, GORM 把 Go 零值 ""
-// 一起写进 INSERT 的列清单, 而 auth_type 是 enum('password','federated') NOT NULL,
-// 空串不在枚举里 → TiDB 报 Error 1265 Data truncated → **密码注册整个 500**。
+// 一起写进 INSERT, 而 auth_type 是 NOT NULL 枚举 → 密码注册整个 500。
 //
-// 这类 bug 编译不报错、单看代码也不显眼 (少写一个字段而已), 只有真连 DB 才炸。
-// 而 DB 的 DEFAULT 'password' 救不了 —— 默认值只在列缺席时生效, 显式传空串不算缺席。
+// ⭐ 2026-09-05: auth_type 列已随用户模型重建被移除 (改用 password_hash IS NULL)。
+// 但**同一个失效形状换了个位置**: status 现在是 NOT NULL TINYINT,
+// 而它的零值是 StatusInactive —— 漏设不再是 500, 是【新用户注册完登不进去】。
 //
-// 所以这里断言的不是"AuthType 不为空", 而是**它必须是 DB 枚举允许的值之一** ——
-// 将来若有人写成 "Password" 或 "local", 同样会被抓住。
-
-// dbEnumAuthTypes 与 TiDB 的 enum('password','federated') 一一对应。
-// 改 DB 枚举时这里要跟着改, 否则测试会放过非法值。
-var dbEnumAuthTypes = map[string]bool{
-	model.AuthTypePassword:  true,
-	model.AuthTypeFederated: true,
-}
+// 症状变了, 病因没变: 「构造结构体时漏一个字段, 而零值恰好是个有害的值」。
+// 所以这个测试继续存在, 只是断言对象从 AuthType 换成 Status。
+//
+// ⚠️ 而 status 零值刻意是 inactive 而不是 active, 正是因为反过来更糟 ——
+// 那会让漏赋值产生一个【可登录】的账号 (见 model.Status 的注释)。
 
 // stubUserRepo 只实现 Register 会调到的 3 个方法, 其余靠嵌入接口占位。
 type stubUserRepo struct {
@@ -60,7 +56,7 @@ func (s stubVerifStore) Get(_ context.Context, key string) (*verification.Data, 
 }
 func (s stubVerifStore) Delete(context.Context, string) error { return nil }
 
-func TestRegister_SetsValidAuthType(t *testing.T) {
+func TestRegister_必须显式设置Status(t *testing.T) {
 	repo := &stubUserRepo{}
 	svc := &authService{
 		userRepo:   repo,
@@ -84,20 +80,29 @@ func TestRegister_SetsValidAuthType(t *testing.T) {
 		t.Fatal("没有调用 Insert")
 	}
 
-	got := repo.inserted.AuthType
-	if !dbEnumAuthTypes[got] {
-		t.Fatalf("auth_type = %q, 不在 DB 枚举 enum('password','federated') 内\n"+
-			"  → 写进 TiDB 会报 Error 1265 Data truncated, 注册返回 500", got)
+	if repo.inserted.Status != model.StatusActive {
+		t.Fatalf("注册写入的 status = %v (%s), 期望 StatusActive —— "+
+			"漏设的话零值是 inactive, 新用户注册完【登不进去】",
+			int8(repo.inserted.Status), repo.inserted.Status)
 	}
-	if got != model.AuthTypePassword {
-		t.Errorf("密码注册的 auth_type 应为 %q, got %q", model.AuthTypePassword, got)
+	// ⭐ 顺带钉住: 密码账号必须有 password_hash, ⛔ 不得是 nil。
+	// nil 表示"纯 OIDC 账号", 那会让这个账号永久无法用密码登录。
+	if repo.inserted.PasswordHash == nil {
+		t.Fatal("密码注册写入的 password_hash 是 nil —— 那表示纯 OIDC 账号, 该用户将永远无法用密码登录")
 	}
-	// 顺带锁住其余非空约束列, 同类漏设同样会静默写坏
-	if repo.inserted.Status == "" {
-		t.Error("status 为空")
+	// ⭐ 新用户必须有 id (UUIDv7), ⛔ 不得是零值。
+	if repo.inserted.ID.IsZero() {
+		t.Fatal("注册写入的 id 是零值 UUID —— binuuid.Value 会拒绝它, 注册会直接失败")
 	}
-	if repo.inserted.Role == 0 {
-		t.Error("role 为 0 (应为 model.RoleNormal)")
+	// ⚠️ 其余"非空约束列"的检查: 同类漏设同样会静默写坏。
+	if repo.inserted.Username == "" {
+		t.Error("username 为空")
+	}
+	if repo.inserted.Email == nil || *repo.inserted.Email == "" {
+		t.Error("email 为空 —— 注册路径上它是验过码的, 不该缺失")
+	}
+	if !repo.inserted.EmailVerified {
+		t.Error("email_verified 应为 true —— 验证码已证明邮箱归属")
 	}
 }
 

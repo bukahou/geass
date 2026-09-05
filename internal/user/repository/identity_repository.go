@@ -59,9 +59,10 @@ func (r *identityRepository) GetByProviderSubject(ctx context.Context, provider,
 func (r *identityRepository) CreateFederatedUser(ctx context.Context, u *model.User, id *model.Identity) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		userTx := tx
-		// Go 的 string 零值是空串不是 NULL, 而唯一索引【只豁免 NULL, 不豁免空串】——
-		// 不 Omit 的话第二个第三方账号会撞在 email='' 上
-		if u.Email == "" {
+		// ⚠️ Email 现在是 *string, nil 即 NULL —— 唯一索引【只豁免 NULL, 不豁免空串】。
+		// 改成指针之后这个 Omit 理论上已非必需 (GORM 会写 NULL), 但保留它:
+		// 它同时挡住了"某处把 Email 设成了指向空串的指针"这种写法。
+		if u.Email == nil || *u.Email == "" {
 			userTx = tx.Omit("email")
 		}
 		if err := userTx.Create(u).Error; err != nil {

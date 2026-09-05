@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for AdminRankingInputOrder.
@@ -364,18 +365,15 @@ type AdminTrendPoint struct {
 type AdminUser struct {
 	// AuthType 账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。 第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作 (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。
 	AuthType      *AdminUserAuthType `json:"authType,omitempty"`
-	Avatar        *string            `json:"avatar,omitempty"`
 	AvatarUrl     *string            `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time         `json:"createdAt,omitempty"`
 	Email         *string            `json:"email,omitempty"`
 	EmailVerified *bool              `json:"emailVerified,omitempty"`
-	Id            int64              `json:"id"`
+	Id            openapi_types.UUID `json:"id"`
 	LastLoginAt   *time.Time         `json:"lastLoginAt,omitempty"`
 	LoginCount    *int32             `json:"loginCount,omitempty"`
 	Name          *string            `json:"name,omitempty"`
-
-	// Role 1=普通 2=VIP 3=管理员
-	Role int32 `json:"role"`
+	Permissions   []string           `json:"permissions"`
 
 	// Status active/inactive/banned
 	Status    string     `json:"status"`
@@ -398,10 +396,14 @@ type AdminUserActivity struct {
 	LastLoginAt  *time.Time `json:"lastLoginAt,omitempty"`
 	LastPlayedAt *time.Time `json:"lastPlayedAt,omitempty"`
 	LoginCount   int64      `json:"loginCount"`
-	Role         int32      `json:"role"`
-	Status       string     `json:"status"`
-	UserId       int64      `json:"userId"`
-	Username     string     `json:"username"`
+
+	// Permissions 权限集; ⭐ 空数组是正常状态(普通注册用户), ⛔ 不得解释成未加载
+	Permissions []string `json:"permissions"`
+	Status      string   `json:"status"`
+
+	// UserId UUID 字符串形式
+	UserId   openapi_types.UUID `json:"userId"`
+	Username string             `json:"username"`
 }
 
 // AdminUserActivityList defines model for AdminUserActivityList.
@@ -615,11 +617,13 @@ type AuthUser struct {
 	CreatedAt     *time.Time `json:"createdAt,omitempty"`
 	Email         *string    `json:"email,omitempty"`
 	EmailVerified *bool      `json:"emailVerified,omitempty"`
-	Id            int64      `json:"id"`
-	Name          *string    `json:"name,omitempty"`
 
-	// Role 1=普通 2=VIP 3=管理员
-	Role int32 `json:"role"`
+	// Id UUID 字符串形式
+	Id   openapi_types.UUID `json:"id"`
+	Name *string            `json:"name,omitempty"`
+
+	// Permissions 权限集; 空数组=普通用户
+	Permissions []string `json:"permissions"`
 
 	// Status active/inactive/banned
 	Status   *string `json:"status,omitempty"`
@@ -1206,6 +1210,12 @@ type PasswordInput struct {
 	OldPassword string `json:"oldPassword"`
 }
 
+// PermissionInput defines model for PermissionInput.
+type PermissionInput struct {
+	// Permission 权限值, 如 content:adult / user:manage / *。⛔ 精确值, 不接受通配前缀
+	Permission string `json:"permission"`
+}
+
 // ProgressQueryInput defines model for ProgressQueryInput.
 type ProgressQueryInput struct {
 	MediaId   int64  `json:"mediaId"`
@@ -1400,12 +1410,6 @@ type UpdateProgressInput struct {
 	WatchDuration int32  `json:"watchDuration"`
 }
 
-// UpdateRoleInput defines model for UpdateRoleInput.
-type UpdateRoleInput struct {
-	// Role 1=普通 2=VIP 3=管理员
-	Role int32 `json:"role"`
-}
-
 // UpdateStatusInput defines model for UpdateStatusInput.
 type UpdateStatusInput struct {
 	// Status active/inactive/banned
@@ -1493,14 +1497,26 @@ type UraAnimeViewInput struct {
 // PathID defines model for PathID.
 type PathID = int64
 
+// PathUserID defines model for PathUserID.
+type PathUserID = openapi_types.UUID
+
 // QueryPage defines model for QueryPage.
 type QueryPage = int32
 
 // QueryPageSize defines model for QueryPageSize.
 type QueryPageSize = int32
 
+// QueryPermission defines model for QueryPermission.
+type QueryPermission = string
+
 // NotFound 统一错误响应 (非 2xx 时)
 type NotFound = Error
+
+// RevokeUserPermissionParams defines parameters for RevokeUserPermission.
+type RevokeUserPermissionParams struct {
+	// Permission 权限值 (精确匹配, 如 content:adult)
+	Permission QueryPermission `form:"permission" json:"permission"`
+}
 
 // RandomAlbumsParams defines parameters for RandomAlbums.
 type RandomAlbumsParams struct {
@@ -1549,8 +1565,8 @@ type AdminDashboardJSONRequestBody = AdminDashboardInput
 // QueryUsersJSONRequestBody defines body for QueryUsers for application/json ContentType.
 type QueryUsersJSONRequestBody = AdminUsersQueryInput
 
-// UpdateUserRoleJSONRequestBody defines body for UpdateUserRole for application/json ContentType.
-type UpdateUserRoleJSONRequestBody = UpdateRoleInput
+// GrantUserPermissionJSONRequestBody defines body for GrantUserPermission for application/json ContentType.
+type GrantUserPermissionJSONRequestBody = PermissionInput
 
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody = UpdateStatusInput
@@ -1746,12 +1762,15 @@ type ServerInterface interface {
 	// 列出所有用户 (POST 版, body 传 status/分页) — admin only
 	// (POST /api/admin/users)
 	QueryUsers(w http.ResponseWriter, r *http.Request)
-	// 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
-	// (PUT /api/admin/users/{id}/role)
-	UpdateUserRole(w http.ResponseWriter, r *http.Request, id PathID)
+	// 撤销用户一条权限 — 需 user:manage
+	// (DELETE /api/admin/users/{id}/permissions)
+	RevokeUserPermission(w http.ResponseWriter, r *http.Request, id PathUserID, params RevokeUserPermissionParams)
+	// 授予用户一条权限 — 需 user:manage
+	// (POST /api/admin/users/{id}/permissions)
+	GrantUserPermission(w http.ResponseWriter, r *http.Request, id PathUserID)
 	// 封禁 / 开启用户 (active/inactive/banned) — admin only
 	// (PUT /api/admin/users/{id}/status)
-	UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathID)
+	UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathUserID)
 	// 观看趋势 — history.played_at 按日聚合 — admin only
 	// (POST /api/admin/watch-trend)
 	AdminWatchTrend(w http.ResponseWriter, r *http.Request)
@@ -2109,23 +2128,65 @@ func (siw *ServerInterfaceWrapper) QueryUsers(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateUserRole operation middleware
-func (siw *ServerInterfaceWrapper) UpdateUserRole(w http.ResponseWriter, r *http.Request) {
+// RevokeUserPermission operation middleware
+func (siw *ServerInterfaceWrapper) RevokeUserPermission(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id PathID
+	var id PathUserID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RevokeUserPermissionParams
+
+	// ------------- Required query parameter "permission" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "permission", r.URL.Query(), &params.Permission, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "permission"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeUserPermission(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantUserPermission operation middleware
+func (siw *ServerInterfaceWrapper) GrantUserPermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id PathUserID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateUserRole(w, r, id)
+		siw.Handler.GrantUserPermission(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2142,9 +2203,9 @@ func (siw *ServerInterfaceWrapper) UpdateUserStatus(w http.ResponseWriter, r *ht
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id PathID
+	var id PathUserID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
@@ -3508,7 +3569,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/dashboard", wrapper.AdminDashboard)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/user-activity", wrapper.AdminUserActivity)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/users", wrapper.QueryUsers)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/role", wrapper.UpdateUserRole)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/admin/users/{id}/permissions", wrapper.RevokeUserPermission)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/users/{id}/permissions", wrapper.GrantUserPermission)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/status", wrapper.UpdateUserStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/watch-trend", wrapper.AdminWatchTrend)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/albums/detail", wrapper.GetAlbumDetailPost)
@@ -3768,25 +3830,42 @@ func (response QueryUsers200JSONResponse) VisitQueryUsersResponse(w http.Respons
 	return err
 }
 
-type UpdateUserRoleRequestObject struct {
-	Id   PathID `json:"id"`
-	Body *UpdateUserRoleJSONRequestBody
+type RevokeUserPermissionRequestObject struct {
+	Id     PathUserID `json:"id"`
+	Params RevokeUserPermissionParams
 }
 
-type UpdateUserRoleResponseObject interface {
-	VisitUpdateUserRoleResponse(w http.ResponseWriter) error
+type RevokeUserPermissionResponseObject interface {
+	VisitRevokeUserPermissionResponse(w http.ResponseWriter) error
 }
 
-type UpdateUserRole204Response struct {
+type RevokeUserPermission204Response struct {
 }
 
-func (response UpdateUserRole204Response) VisitUpdateUserRoleResponse(w http.ResponseWriter) error {
+func (response RevokeUserPermission204Response) VisitRevokeUserPermissionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GrantUserPermissionRequestObject struct {
+	Id   PathUserID `json:"id"`
+	Body *GrantUserPermissionJSONRequestBody
+}
+
+type GrantUserPermissionResponseObject interface {
+	VisitGrantUserPermissionResponse(w http.ResponseWriter) error
+}
+
+type GrantUserPermission204Response struct {
+}
+
+func (response GrantUserPermission204Response) VisitGrantUserPermissionResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
 type UpdateUserStatusRequestObject struct {
-	Id   PathID `json:"id"`
+	Id   PathUserID `json:"id"`
 	Body *UpdateUserStatusJSONRequestBody
 }
 
@@ -5574,9 +5653,12 @@ type StrictServerInterface interface {
 	// 列出所有用户 (POST 版, body 传 status/分页) — admin only
 	// (POST /api/admin/users)
 	QueryUsers(ctx context.Context, request QueryUsersRequestObject) (QueryUsersResponseObject, error)
-	// 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
-	// (PUT /api/admin/users/{id}/role)
-	UpdateUserRole(ctx context.Context, request UpdateUserRoleRequestObject) (UpdateUserRoleResponseObject, error)
+	// 撤销用户一条权限 — 需 user:manage
+	// (DELETE /api/admin/users/{id}/permissions)
+	RevokeUserPermission(ctx context.Context, request RevokeUserPermissionRequestObject) (RevokeUserPermissionResponseObject, error)
+	// 授予用户一条权限 — 需 user:manage
+	// (POST /api/admin/users/{id}/permissions)
+	GrantUserPermission(ctx context.Context, request GrantUserPermissionRequestObject) (GrantUserPermissionResponseObject, error)
 	// 封禁 / 开启用户 (active/inactive/banned) — admin only
 	// (PUT /api/admin/users/{id}/status)
 	UpdateUserStatus(ctx context.Context, request UpdateUserStatusRequestObject) (UpdateUserStatusResponseObject, error)
@@ -6091,13 +6173,40 @@ func (sh *strictHandler) QueryUsers(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdateUserRole operation middleware
-func (sh *strictHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request, id PathID) {
-	var request UpdateUserRoleRequestObject
+// RevokeUserPermission operation middleware
+func (sh *strictHandler) RevokeUserPermission(w http.ResponseWriter, r *http.Request, id PathUserID, params RevokeUserPermissionParams) {
+	var request RevokeUserPermissionRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeUserPermission(ctx, request.(RevokeUserPermissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeUserPermission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeUserPermissionResponseObject); ok {
+		if err := validResponse.VisitRevokeUserPermissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantUserPermission operation middleware
+func (sh *strictHandler) GrantUserPermission(w http.ResponseWriter, r *http.Request, id PathUserID) {
+	var request GrantUserPermissionRequestObject
 
 	request.Id = id
 
-	var body UpdateUserRoleJSONRequestBody
+	var body GrantUserPermissionJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -6105,18 +6214,18 @@ func (sh *strictHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request, 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateUserRole(ctx, request.(UpdateUserRoleRequestObject))
+		return sh.ssi.GrantUserPermission(ctx, request.(GrantUserPermissionRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateUserRole")
+		handler = middleware(handler, "GrantUserPermission")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateUserRoleResponseObject); ok {
-		if err := validResponse.VisitUpdateUserRoleResponse(w); err != nil {
+	} else if validResponse, ok := response.(GrantUserPermissionResponseObject); ok {
+		if err := validResponse.VisitGrantUserPermissionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6125,7 +6234,7 @@ func (sh *strictHandler) UpdateUserRole(w http.ResponseWriter, r *http.Request, 
 }
 
 // UpdateUserStatus operation middleware
-func (sh *strictHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathID) {
+func (sh *strictHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request, id PathUserID) {
 	var request UpdateUserStatusRequestObject
 
 	request.Id = id

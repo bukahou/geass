@@ -114,14 +114,16 @@ func main() {
 	// ---- 中间件 ----
 	authMW := middleware.NewAuth(authClient, classifier, slog.Default())
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
-	// REST (/api/*) 验签 + 角色: 公开前缀放行, 需角色前缀 role>=N, admin 前缀 role>=admin, 其余需登录
+	// REST (/api/*) 验签 + 权限门禁:
+	// 公开前缀放行 / 成人前缀需 content:adult / admin 前缀需 user:manage / 其余需登录。
+	//
+	// ⚠️ 权限不在 token 里, 命中受限前缀时现查 (下游有 Redis 缓存)。
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
+		client.NewPermissionClient(userClients),
 		cfg.RESTPublicPrefixList(),
 		cfg.RESTRolePrefixList(),
-		cfg.RESTMinRole,
 		cfg.RESTAdminPrefixList(),
-		cfg.RESTAdminMinRole,
 		slog.Default(),
 	)
 

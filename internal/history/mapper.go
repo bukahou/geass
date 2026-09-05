@@ -18,7 +18,7 @@ func historyViewToProto(v *HistoryView) *historyv1.HistoryItem {
 
 	item := &historyv1.HistoryItem{
 		Id:              v.ID,
-		UserId:          v.UserID,
+		UserId:          v.UserID.String(),
 		MediaType:       v.MediaType,
 		MediaId:         v.MediaID,
 		Episode:         v.Episode,

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/mailer"
-	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/verification"
 )
@@ -35,12 +34,12 @@ func (s *userService) ForgotPassword(ctx context.Context, email string) error {
 
 	data := verification.Data{
 		UserID:   user.ID,
-		Email:    user.Email,
+		Email:    user.EmailOrEmpty(),
 		Code:     code,
 		Purpose:  verification.PurposeResetPassword,
 		IssuedAt: time.Now(),
 	}
-	if err := s.verifStore.Set(ctx, user.Email, data, s.cfg.ResetPasswordTTL); err != nil {
+	if err := s.verifStore.Set(ctx, user.EmailOrEmpty(), data, s.cfg.ResetPasswordTTL); err != nil {
 		return err
 	}
 
@@ -52,7 +51,7 @@ func (s *userService) ForgotPassword(ctx context.Context, email string) error {
 		return err
 	}
 
-	return s.mailer.Send(ctx, user.Email, subject, body)
+	return s.mailer.Send(ctx, user.EmailOrEmpty(), subject, body)
 }
 
 // ResetPassword 验证码式重置: 比对 email→code → 改密 → 删码 → 踢所有 session。
@@ -87,7 +86,9 @@ func (s *userService) ResetPassword(ctx context.Context, email, code, newPwd str
 	if user == nil {
 		return ErrUserNotFound
 	}
-	if user.AuthType == model.AuthTypeFederated {
+	// ⚠️ 判据从 auth_type 列换成 password_hash IS NULL —— 一个事实一个来源。
+	// 纯 OIDC 账号【定义上】就没有口令可改, 而不是"被一个标志位禁止改"。
+	if user.IsOIDCOnly() {
 		return ErrPasswordOpOnFederated
 	}
 

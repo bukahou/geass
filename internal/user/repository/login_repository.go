@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"gorm.io/gorm"
 
@@ -11,7 +12,7 @@ import (
 // LoginRepository 封装 user_logins 表 (登录日志)。
 type LoginRepository interface {
 	Insert(ctx context.Context, r *model.LoginRecord) error
-	ListByUserID(ctx context.Context, userID int64, offset, limit int) ([]*model.LoginRecord, int64, error)
+	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*model.LoginRecord, int64, error)
 }
 
 type loginRepository struct {
@@ -26,7 +27,7 @@ func (r *loginRepository) Insert(ctx context.Context, rec *model.LoginRecord) er
 	return r.db.WithContext(ctx).Create(rec).Error
 }
 
-func (r *loginRepository) ListByUserID(ctx context.Context, userID int64, offset, limit int) ([]*model.LoginRecord, int64, error) {
+func (r *loginRepository) ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*model.LoginRecord, int64, error) {
 	base := r.db.WithContext(ctx).Model(&model.LoginRecord{}).Where("user_id = ?", userID)
 
 	var items []*model.LoginRecord

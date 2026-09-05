@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"log/slog"
 	"math/big"
 	"regexp"
@@ -99,18 +100,27 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 	if name == "" {
 		name = username
 	}
+	newID, err := binuuid.New()
+	if err != nil {
+		return nil, fmt.Errorf("生成用户 ID 失败: %w", err)
+	}
 	user := &model.User{
+		ID:       newID,
 		Username: username,
-		Password: "", // 第三方账号无密码
-		Name:     name,
+		// ⛔ PasswordHash 留 nil —— NULL 才表示「纯 OIDC 账号」。
+		// 写空串会让它看起来「有一个空口令」, 那是两回事;
+		// 而"纯 OIDC 账号不可做任何口令操作"这条约束正是靠 NULL 表达的。
+		//
+		// ⚠️ 这也是新模型【不再有 auth_type 列】的原因: 一个事实一个来源。
+		DisplayName: name,
 		// ⚠️ 邮箱写进 upstream_email 而非 email —— 后者是"用户向 geass 证明过的",
 		// 而这个只是上游的说法。混进 email 列会让"找回密码"变成账号接管通道。
 		UpstreamEmail: input.Email,
-		AuthType:      model.AuthTypeFederated,
 		AvatarURL:     input.AvatarURL,
 		Status:        model.StatusActive,
-		// 与密码注册的新用户同级 —— 第三方登录不代表任何额外权限
-		Role: model.RoleNormal,
+		// ⭐ ⛔ 【不授予任何权限】—— 第三方登录不代表任何权力,
+		// 与密码注册的新用户一样是空权限集。这不是遗漏, 见 §22.4:
+		// 注册买到的是身份(一个存收藏/历史的位置), 不是权力。
 	}
 	identity = &model.Identity{Provider: input.Provider, Subject: input.Subject}
 
@@ -141,7 +151,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 }
 
 // loadActiveUser 取用户并校验可用性。
-func (s *authService) loadActiveUser(ctx context.Context, userID int64) (*model.User, error) {
+func (s *authService) loadActiveUser(ctx context.Context, userID binuuid.ID) (*model.User, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err

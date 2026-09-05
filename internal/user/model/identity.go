@@ -1,5 +1,7 @@
 package model
 
+import "github.com/bukahou/geass-v3/pkg/binuuid"
+
 import "time"
 
 // Identity 对应 identities 表: 上游身份 → geass 账号的映射。
@@ -21,8 +23,8 @@ import "time"
 // 副产品: geass 侧不需要区分"全新用户"与"已有密码账号的人第一次用第三方登录"
 // —— 两者看到的信息完全相同 (identities 查不到), 处理也完全相同。
 type Identity struct {
-	ID     int64 `gorm:"column:id;primaryKey"`
-	UserID int64 `gorm:"column:user_id"`
+	ID     int64      `gorm:"column:id;primaryKey"`
+	UserID binuuid.ID `gorm:"column:user_id"`
 	// Provider 固定 akasha; 预留将来直连其他 IdP 的可能。
 	Provider  string    `gorm:"column:provider"`
 	Subject   string    `gorm:"column:subject"`

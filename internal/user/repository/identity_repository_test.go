@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"os"
 	"sync"
 	"testing"
@@ -62,16 +63,17 @@ func TestCreateFederatedUser(t *testing.T) {
 	username, subject := fixture(t, db)
 
 	u := &model.User{
-		Username: username, Password: "", Name: "Fed Test",
+		ID: binuuid.MustNew(), Username: username, DisplayName: "Fed Test",
 		UpstreamEmail: username + "@example.invalid",
-		AuthType:      model.AuthTypeFederated, Status: model.StatusActive, Role: model.RoleNormal,
+		// ⛔ PasswordHash 留 nil = 纯 OIDC 账号
+		Status: model.StatusActive,
 	}
 	id := &model.Identity{Provider: model.ProviderAkasha, Subject: subject}
 
 	if err := repo.CreateFederatedUser(context.Background(), u, id); err != nil {
 		t.Fatalf("建号失败: %v", err)
 	}
-	if u.ID == 0 {
+	if u.ID.IsZero() {
 		t.Fatal("users.id 没有回填 —— identities.user_id 会指向 0")
 	}
 
@@ -103,8 +105,7 @@ func TestCreateFederatedUser_TwoAccountsNoEmail(t *testing.T) {
 
 	for i := range 2 {
 		u := &model.User{
-			Username: fmt.Sprintf("%s_%d", username, i), AuthType: model.AuthTypeFederated,
-			Status: model.StatusActive, Role: model.RoleNormal,
+			Username: fmt.Sprintf("%s_%d", username, i), ID: binuuid.MustNew(), Status: model.StatusActive,
 		}
 		id := &model.Identity{Provider: model.ProviderAkasha, Subject: fmt.Sprintf("%s-%d", subject, i)}
 		if err := repo.CreateFederatedUser(context.Background(), u, id); err != nil {
@@ -122,16 +123,14 @@ func TestCreateFederatedUser_NoOrphanOnConflict(t *testing.T) {
 	repo := NewIdentityRepository(db)
 	username, subject := fixture(t, db)
 
-	first := &model.User{Username: username + "_a", AuthType: model.AuthTypeFederated,
-		Status: model.StatusActive, Role: model.RoleNormal}
+	first := &model.User{Username: username + "_a", ID: binuuid.MustNew(), Status: model.StatusActive}
 	if err := repo.CreateFederatedUser(context.Background(),
 		first, &model.Identity{Provider: model.ProviderAkasha, Subject: subject}); err != nil {
 		t.Fatalf("首次建号失败: %v", err)
 	}
 
 	// 同一个 subject 再建一次 —— identities 唯一索引必然拒绝
-	second := &model.User{Username: username + "_b", AuthType: model.AuthTypeFederated,
-		Status: model.StatusActive, Role: model.RoleNormal}
+	second := &model.User{Username: username + "_b", ID: binuuid.MustNew(), Status: model.StatusActive}
 	if err := repo.CreateFederatedUser(context.Background(),
 		second, &model.Identity{Provider: model.ProviderAkasha, Subject: subject}); err == nil {
 		t.Fatal("重复的 (provider, subject) 竟然建成功了")
@@ -161,8 +160,7 @@ func TestCreateFederatedUser_Concurrent(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			u := &model.User{Username: fmt.Sprintf("%s_c%d", username, i), AuthType: model.AuthTypeFederated,
-				Status: model.StatusActive, Role: model.RoleNormal}
+			u := &model.User{Username: fmt.Sprintf("%s_c%d", username, i), ID: binuuid.MustNew(), Status: model.StatusActive}
 			errs[i] = repo.CreateFederatedUser(context.Background(),
 				u, &model.Identity{Provider: model.ProviderAkasha, Subject: subject})
 		}()

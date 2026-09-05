@@ -10,10 +10,10 @@
 // 安全边界:
 //   - Phase 1 使用【只读】TiDB 用户 (geass_admin_ro, 仅 SELECT) —— 物理上写不了 DB
 //   - 唯一的"写"是 PurgeMediaCache, 写的是 Redis 而非 DB (复用 pkg/cache 的 key 约定)
-//   - gateway 层: /api/admin/* 前缀已在 RESTAdminPrefixes 门禁 (role>=3)
-//   - 本服务 api 层再验一次 x-user-roles 含 admin (纵深防御)
+//   - gateway 层: /api/admin/* 前缀已在门禁 (需 user:manage 或 *)
+//   - 本服务 api 层再验一次 x-user-permissions 含 user:manage (纵深防御)
 //
-// 跨服务依赖: 无 (刻意)。user_id/roles 来自 gateway metadata。
+// 跨服务依赖: 无 (刻意)。user_id/permissions 来自 gateway metadata。
 syntax = "proto3";
 
 package admin.v1;
@@ -160,9 +160,9 @@ message ListUserActivityResponse {
 
 // UserActivity = users 一行 + 行为聚合。用户量级极小 (个位数), 不分页。
 message UserActivity {
-  int64 user_id = 1;
+  string user_id = 1;   // UUID 字符串形式
   string username = 2;
-  int32 role = 3;
+  repeated string permissions = 3;   // ⭐ 空数组是正常状态
   string status = 4;
   google.protobuf.Timestamp last_login_at = 5; // 仅密码登录路径在记 (登录追踪 task 补齐前的已知局限)
   int64 login_count = 6;

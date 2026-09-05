@@ -49,7 +49,7 @@ func (a *AuthAPI) Login(ctx context.Context, req *connect.Request[userv1.LoginRe
 		RefreshToken:     result.RefreshToken,
 		AccessExpiresAt:  timestamppb.New(result.AccessExpiresAt),
 		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
-		User:             userToProto(result.User),
+		User:             userToProto(result.User, result.Permissions),
 	})
 	return resp, nil
 }
@@ -93,7 +93,7 @@ func (a *AuthAPI) LoginWithIdentity(ctx context.Context, req *connect.Request[us
 		RefreshToken:     result.RefreshToken,
 		AccessExpiresAt:  timestamppb.New(result.AccessExpiresAt),
 		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
-		User:             userToProto(result.User),
+		User:             userToProto(result.User, result.Permissions),
 	}), nil
 }
 
@@ -137,7 +137,7 @@ func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.Regi
 		return nil, internalErr(err)
 	}
 
-	resp := connect.NewResponse(&userv1.RegisterResponse{User: userToProto(user)})
+	resp := connect.NewResponse(&userv1.RegisterResponse{User: userToProto(user, nil)}) // ⭐ 新注册用户权限集为空, 这是正确的
 	return resp, nil
 }
 

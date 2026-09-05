@@ -160,7 +160,7 @@ func (h *Handler) AdminUserActivity(ctx context.Context, request api.AdminUserAc
 	out := api.AdminUserActivity200JSONResponse{Users: []api.AdminUserActivity{}}
 	for _, u := range resp.Msg.Users {
 		item := api.AdminUserActivity{
-			UserId: u.UserId, Username: u.Username, Role: u.Role, Status: u.Status,
+			UserId: parseUUID(u.UserId), Username: u.Username, Permissions: u.Permissions, Status: u.Status,
 			LoginCount: u.LoginCount, HistoryCount: u.HistoryCount, FavoriteCount: u.FavoriteCount,
 		}
 		if u.LastLoginAt != nil {

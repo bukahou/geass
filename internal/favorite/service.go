@@ -3,6 +3,7 @@ package favorite
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"sync"
 
 	"github.com/bukahou/geass-v3/internal/favorite/client"
@@ -39,12 +40,12 @@ var (
 
 // Service 是 favorite 资源的业务层接口。
 type Service interface {
-	List(ctx context.Context, userID int64, mediaType string, page, pageSize int) (*Page, error)
-	Add(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error)
-	Remove(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error)
-	Toggle(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error)
-	Check(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error)
-	BatchCheck(ctx context.Context, userID int64, mediaType string, mediaIDs []int64) ([]int64, error)
+	List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error)
+	Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
+	Remove(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
+	Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
+	Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
+	BatchCheck(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]int64, error)
 }
 
 type service struct {
@@ -61,7 +62,7 @@ func NewService(repo Repository, mediaClient client.MediaClient) Service {
 
 // ============ List ============
 
-func (s *service) List(ctx context.Context, userID int64, mediaType string, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -99,7 +100,7 @@ func (s *service) List(ctx context.Context, userID int64, mediaType string, page
 
 // ============ Add / Remove / Toggle / Check ============
 
-func (s *service) Add(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error) {
+func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
 	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
@@ -124,7 +125,7 @@ func (s *service) Add(ctx context.Context, userID int64, mediaType string, media
 	return result, nil
 }
 
-func (s *service) Remove(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error) {
+func (s *service) Remove(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
 	rows, err := s.repo.Delete(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
@@ -140,7 +141,7 @@ func (s *service) Remove(ctx context.Context, userID int64, mediaType string, me
 	return result, nil
 }
 
-func (s *service) Toggle(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error) {
+func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
 	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
@@ -166,7 +167,7 @@ func (s *service) Toggle(ctx context.Context, userID int64, mediaType string, me
 	return &StatusResult{Status: "added", IsFavorited: true}, nil
 }
 
-func (s *service) Check(ctx context.Context, userID int64, mediaType string, mediaID int64) (*StatusResult, error) {
+func (s *service) Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
 	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
@@ -178,7 +179,7 @@ func (s *service) Check(ctx context.Context, userID int64, mediaType string, med
 	return result, nil
 }
 
-func (s *service) BatchCheck(ctx context.Context, userID int64, mediaType string, mediaIDs []int64) ([]int64, error) {
+func (s *service) BatchCheck(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]int64, error) {
 	if len(mediaIDs) == 0 {
 		return []int64{}, nil
 	}

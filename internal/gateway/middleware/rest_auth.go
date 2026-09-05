@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/bukahou/geass-v3/internal/gateway/client"
@@ -14,37 +13,48 @@ import (
 //
 // 跟旧的 AuthMiddleware (Connect path) 平行, 但按 REST 路径前缀分类:
 //   - 公开前缀 (publicPrefixes): 直接放行 (media 浏览 / auth 登录注册)
-//   - 需角色前缀 (rolePrefixes): 登录 + role >= minRole (成人内容)
-//   - admin 前缀 (adminPrefixes): 登录 + role >= adminMinRole (人员管理后台)
+//   - 成人内容前缀 (adultPrefixes): 登录 + 具备 content:adult
+//   - admin 前缀 (adminPrefixes): 登录 + 具备 user:manage
 //   - 其余: 默认需登录 (安全默认; profile / history / favorite 等)
 //
 // 2026-08-24: /api-old 废弃端点已整体删除, 原先那段 /api-old → /api 路径归一化
 // (少了它成人门禁会被绕过) 随之移除。
 //
-// 验签通过后把 X-User-Id / X-User-Role / X-User-Name 注入 r.Header,
+// # ⚠️ 权限【不在 token 里】, 门禁时现查 (§22.4 决定④)
+//
+// 那免掉了"权限变更必须吊销会话"整条要求 —— 改权限即时生效。
+// 代价是门禁路径上多一次 user.GetPermissions 调用 (下游有 Redis 缓存, 内网 ~1ms)。
+//
+// ⚠️ 只有【命中受限前缀】时才去查权限 —— history / favorite 这类
+// 只要求"有 user_id"的热路径不付这个成本。
+//
+// 验签通过后把 X-User-Id / X-User-Permissions / X-User-Name 注入 r.Header,
 // BFF 的 forwardMetadata strict 中间件再把它们透传给下游 Connect 请求 (收为 metadata)。
 type RESTAuthMiddleware struct {
 	authClient     client.AuthClient
+	permClient     client.PermissionClient
 	publicPrefixes []string
-	rolePrefixes   []string
-	minRole        int
+	adultPrefixes  []string
 	adminPrefixes  []string
-	adminMinRole   int
 	logger         *slog.Logger
 }
 
 // NewRESTAuth 构造 REST 验签中间件。
-func NewRESTAuth(authClient client.AuthClient, publicPrefixes, rolePrefixes []string, minRole int, adminPrefixes []string, adminMinRole int, logger *slog.Logger) *RESTAuthMiddleware {
+func NewRESTAuth(
+	authClient client.AuthClient,
+	permClient client.PermissionClient,
+	publicPrefixes, adultPrefixes, adminPrefixes []string,
+	logger *slog.Logger,
+) *RESTAuthMiddleware {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &RESTAuthMiddleware{
 		authClient:     authClient,
+		permClient:     permClient,
 		publicPrefixes: publicPrefixes,
-		rolePrefixes:   rolePrefixes,
-		minRole:        minRole,
+		adultPrefixes:  adultPrefixes,
 		adminPrefixes:  adminPrefixes,
-		adminMinRole:   adminMinRole,
 		logger:         logger,
 	}
 }
@@ -88,30 +98,44 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		}
 
 		// 3. 注入下游 header (forwardMetadata 接力透传)
-		roleStr := extractRole(result.Claims)
-		if userID := extractUserID(result.Claims); userID != "" {
-			r.Header.Set(MetadataKeyUserID, userID)
+		userID := extractUserID(result.Claims)
+		if userID == "" {
+			// ⛔ 验签通过却没有 userId claim —— 不该发生, 保守拒绝。
+			m.logger.WarnContext(r.Context(), "token 验签通过但缺少 userId claim")
+			m.deny(w, http.StatusUnauthorized, "unauthenticated", "token 缺少用户标识", false)
+			return
 		}
-		if roleStr != "" {
-			r.Header.Set(MetadataKeyRole, roleStr)
-		}
+		r.Header.Set(MetadataKeyUserID, userID)
 		if username, ok := result.Claims["username"].(string); ok {
 			r.Header.Set(MetadataKeyUsername, username)
 		}
 
-		// 4. 需角色前缀 → 额外校验 role >= minRole
-		if hasAnyPrefix(path, m.rolePrefixes) {
-			role, _ := strconv.Atoi(roleStr)
-			if role < m.minRole {
+		// 4. 受限前缀 → 现查权限。
+		//
+		// ⚠️ 只在命中受限前缀时查 —— history / favorite 这类只要求"有 user_id"
+		// 的热路径不付这次调用的成本。
+		// ⚠️ 因此 X-User-Permissions 只在受限路径上被注入。下游若在别处依赖它,
+		// 看到的是缺失 —— 而 admin 服务对缺失的处置是【拒绝】(fail-closed), 这是对的。
+		needAdult := hasAnyPrefix(path, m.adultPrefixes)
+		needAdmin := hasAnyPrefix(path, m.adminPrefixes)
+		if needAdult || needAdmin {
+			perms, err := m.permClient.GetPermissions(r.Context(), userID)
+			if err != nil {
+				// ⛔ 查不到权限时【拒绝】而不是放行。
+				// 一次下游故障变成一次越权, 代价远大于一次 503。
+				m.logger.WarnContext(r.Context(), "查询用户权限失败, 已按拒绝处理",
+					"err", err, "path", path)
+				m.deny(w, http.StatusForbidden, "permission_denied", "无法确认权限", false)
+				return
+			}
+			r.Header.Set(MetadataKeyPermissions, strings.Join(perms, ","))
+
+			set := permSet(perms)
+			if needAdult && !set(permContentAdult) {
 				m.deny(w, http.StatusForbidden, "permission_denied", "权限不足", false)
 				return
 			}
-		}
-
-		// 5. admin 前缀 → 额外校验 role >= adminMinRole (人员管理后台)
-		if hasAnyPrefix(path, m.adminPrefixes) {
-			role, _ := strconv.Atoi(roleStr)
-			if role < m.adminMinRole {
+			if needAdmin && !set(permUserManage) {
 				m.deny(w, http.StatusForbidden, "permission_denied", "需要管理员权限", false)
 				return
 			}
@@ -139,4 +163,35 @@ func hasAnyPrefix(path string, prefixes []string) bool {
 		}
 	}
 	return false
+}
+
+// 本网关认识的权限值。
+//
+// ⛔ 不 import user 包 —— gateway 与 L1 服务互不 import 是本仓铁律。
+// ⚠️ 值必须与 user/model 的常量一致。对不上的后果分两种:
+// 拼成一个不存在的权限 = 永远拒绝(会被立刻发现); 拼成另一个恰好存在的
+// 权限 = 越权(不会被发现)。所以⛔不要"顺手"改这两个字符串。
+const (
+	permContentAdult = "content:adult"
+	permUserManage   = "user:manage"
+	permAll          = "*"
+)
+
+// permSet 返回一个判定函数。
+//
+// ⛔ 只支持精确匹配与单个 `*` —— 与 user/model.Set.Has 同一规则。
+// 部分通配匹配器是安全 bug 的产地: 它要正确处理分隔符边界、空段、转义,
+// 而每一个疏漏都是一次越权。
+func permSet(perms []string) func(string) bool {
+	m := make(map[string]struct{}, len(perms))
+	for _, p := range perms {
+		m[p] = struct{}{}
+	}
+	return func(want string) bool {
+		if _, ok := m[permAll]; ok {
+			return true
+		}
+		_, ok := m[want]
+		return ok
+	}
 }

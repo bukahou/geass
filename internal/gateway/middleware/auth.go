@@ -19,8 +19,11 @@ const BearerPrefix = "Bearer "
 // MetadataKeyUserID gateway 注入下游的 user_id metadata。
 const MetadataKeyUserID = "X-User-Id"
 
-// MetadataKeyRole 同上, 注入 role。
-const MetadataKeyRole = "X-User-Role"
+// MetadataKeyPermissions 同上, 注入权限集 (逗号分隔)。
+//
+// ⚠️ 只在 gateway 【实际查过权限】的请求上出现 —— 即命中受限前缀的那些。
+// 下游对"缺失"的正确处置是拒绝 (fail-closed), ⛔ 不是跳过检查。
+const MetadataKeyPermissions = "X-User-Permissions"
 
 // MetadataKeyUsername 同上, 注入 username。
 const MetadataKeyUsername = "X-User-Name"
@@ -105,9 +108,9 @@ func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 		if userID := extractUserID(result.Claims); userID != "" {
 			r.Header.Set(MetadataKeyUserID, userID)
 		}
-		if role := extractRole(result.Claims); role != "" {
-			r.Header.Set(MetadataKeyRole, role)
-		}
+		// ⛔ 【不注入权限】—— 权限不在 token 里 (§22.4 决定④)。
+		// 这条 Connect 路径没有受限前缀的概念, 因此也不查权限;
+		// 需要权限的下游走 REST BFF 那条路。
 		if username, ok := result.Claims["username"].(string); ok {
 			r.Header.Set(MetadataKeyUsername, username)
 		}
@@ -132,25 +135,6 @@ func (m *AuthMiddleware) respond401(w http.ResponseWriter, msg string, expired b
 // extractUserID 从 claims 取 userId (JWT 数字 claim 反序列化为 float64)。
 func extractUserID(claims map[string]any) string {
 	v, ok := claims["userId"]
-	if !ok {
-		return ""
-	}
-	switch n := v.(type) {
-	case float64:
-		return strconv.FormatInt(int64(n), 10)
-	case int64:
-		return strconv.FormatInt(n, 10)
-	case int:
-		return strconv.Itoa(n)
-	case string:
-		return n
-	}
-	return ""
-}
-
-// extractRole 同上, 取 role。
-func extractRole(claims map[string]any) string {
-	v, ok := claims["role"]
 	if !ok {
 		return ""
 	}

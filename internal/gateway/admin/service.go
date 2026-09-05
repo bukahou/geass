@@ -33,17 +33,30 @@ func (s *Service) ListUsers(ctx context.Context, page, pageSize int32, statusFil
 	return resp.Msg.Page, nil
 }
 
-// UpdateRole 调整目标用户权限档位 (1=普通/2=VIP/3=管理员)。
-func (s *Service) UpdateRole(ctx context.Context, targetUserID int64, role int32) error {
-	_, err := s.user.User.UpdateRole(ctx, client.NewMediaRequest(ctx, &userv1.UpdateRoleRequest{
+// GrantPermission 给目标用户授予一条权限。
+//
+// ⛔ 没有 "SetPermissions(列表)" —— 授予与撤销各是一次可审计的写操作。
+// 用一个列表整体覆盖的话, 「谁在什么时候拿到了什么」就无从追溯,
+// 而 user_permissions 的 granted_at / granted_by 存在的意义就是那个追溯。
+func (s *Service) GrantPermission(ctx context.Context, targetUserID, permission string) error {
+	_, err := s.user.User.GrantPermission(ctx, client.NewMediaRequest(ctx, &userv1.GrantPermissionRequest{
 		TargetUserId: targetUserID,
-		Role:         role,
+		Permission:   permission,
+	}))
+	return err
+}
+
+// RevokePermission 撤销一条权限。⭐ 立即生效 —— 权限不在 token 里。
+func (s *Service) RevokePermission(ctx context.Context, targetUserID, permission string) error {
+	_, err := s.user.User.RevokePermission(ctx, client.NewMediaRequest(ctx, &userv1.RevokePermissionRequest{
+		TargetUserId: targetUserID,
+		Permission:   permission,
 	}))
 	return err
 }
 
 // SetStatus 封禁 / 开启目标用户 (active/inactive/banned)。
-func (s *Service) SetStatus(ctx context.Context, targetUserID int64, status string) error {
+func (s *Service) SetStatus(ctx context.Context, targetUserID string, status string) error {
 	_, err := s.user.User.BanUser(ctx, client.NewMediaRequest(ctx, &userv1.BanUserRequest{
 		TargetUserId: targetUserID,
 		Status:       status,

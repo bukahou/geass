@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -27,8 +28,8 @@ func Test计数表不存在时登录仍可用(t *testing.T) {
 	}
 
 	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-horse"), bcrypt.MinCost)
-	user := &model.User{ID: 999997, Username: "missingtbl", Password: string(hash),
-		Status: model.StatusActive, Role: model.RoleNormal}
+	user := &model.User{ID: binuuid.MustNew(), Username: "missingtbl", PasswordHash: ptrStr(string(hash)),
+		Status: model.StatusActive}
 
 	var events []localauth.AuditEvent
 	guard, err := localauth.New(
@@ -44,7 +45,7 @@ func Test计数表不存在时登录仍可用(t *testing.T) {
 	}
 	svc, err := NewAuthService(AuthServiceConfig{},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nil, localauth.AdmitAll(), guard)
+		stubAuthClient{}, nil, nil, nopPermRepo{}, localauth.AdmitAll(), guard)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,8 +14,9 @@ type Episode struct {
 
 // ThreedDetail 详情视图: 主体 + 分集 URL 列表 + tag IDs。
 // Episodes: N 条多集嵌套 URL (process-threed.sh 永远嵌 <NN>/, 跟 anime 同模式, 不论几集)。
-//   total_episodes=1 → 1 条 (<folder>/01/index.m3u8)
-//   total_episodes>1 → N 条 (<folder>/<NN>/index.m3u8)
+//
+//	total_episodes=1 → 1 条 (<folder>/01/index.m3u8)
+//	total_episodes>1 → N 条 (<folder>/<NN>/index.m3u8)
 type ThreedDetail struct {
 	*Threed
 	Episodes []Episode

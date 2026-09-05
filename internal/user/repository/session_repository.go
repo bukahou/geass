@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"gorm.io/gorm"
 
@@ -17,7 +18,7 @@ type SessionRepository interface {
 	GetByRefreshToken(ctx context.Context, refreshToken string) (*model.Session, error)
 
 	// ListValidByUserID 取用户全部有效 session ("我的设备")。
-	ListValidByUserID(ctx context.Context, userID int64) ([]*model.Session, error)
+	ListValidByUserID(ctx context.Context, userID binuuid.ID) ([]*model.Session, error)
 
 	// Revoke 标记单个 session 失效 (is_valid=0)。
 	Revoke(ctx context.Context, sessionID int64) (rowsAffected int64, err error)
@@ -26,7 +27,7 @@ type SessionRepository interface {
 	RevokeByRefreshToken(ctx context.Context, refreshToken string) (rowsAffected int64, err error)
 
 	// RevokeAllByUserID 失效用户全部 session ("全部登出")。
-	RevokeAllByUserID(ctx context.Context, userID int64) error
+	RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error
 }
 
 type sessionRepository struct {
@@ -56,7 +57,7 @@ func (r *sessionRepository) GetByRefreshToken(ctx context.Context, refreshToken 
 	return &s, nil
 }
 
-func (r *sessionRepository) ListValidByUserID(ctx context.Context, userID int64) ([]*model.Session, error) {
+func (r *sessionRepository) ListValidByUserID(ctx context.Context, userID binuuid.ID) ([]*model.Session, error) {
 	var items []*model.Session
 	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND is_valid = ? AND expires_at > NOW()", userID, true).
@@ -92,7 +93,7 @@ func (r *sessionRepository) RevokeByRefreshToken(ctx context.Context, refreshTok
 	return res.RowsAffected, nil
 }
 
-func (r *sessionRepository) RevokeAllByUserID(ctx context.Context, userID int64) error {
+func (r *sessionRepository) RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error {
 	return r.db.WithContext(ctx).
 		Model(&model.Session{}).
 		Where("user_id = ? AND is_valid = ?", userID, true).

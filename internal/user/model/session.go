@@ -1,5 +1,7 @@
 package model
 
+import "github.com/bukahou/geass-v3/pkg/binuuid"
+
 import "time"
 
 // Session 对应 DB 表 geass_v2.user_sessions。
@@ -10,17 +12,17 @@ import "time"
 //   - is_valid: Logout / RevokeSession 时改为 false (软删除, 保留审计)
 //   - expires_at: refresh_token 的过期时间
 type Session struct {
-	ID           int64     `gorm:"column:id;primaryKey"`
-	UserID       int64     `gorm:"column:user_id"`
-	SessionToken string    `gorm:"column:session_token"` // access_token (审计用, 可空)
-	RefreshToken string    `gorm:"column:refresh_token"` // 长期凭证
-	DeviceInfo   string    `gorm:"column:device_info"`
-	IPAddress    string    `gorm:"column:ip_address"`
-	UserAgent    string    `gorm:"column:user_agent"`
-	ExpiresAt    time.Time `gorm:"column:expires_at"`
-	CreatedAt    time.Time `gorm:"column:created_at;autoCreateTime"`
-	LastActiveAt time.Time `gorm:"column:last_active_at;autoUpdateTime"`
-	IsValid      bool      `gorm:"column:is_valid"`
+	ID           int64      `gorm:"column:id;primaryKey"`
+	UserID       binuuid.ID `gorm:"column:user_id"`
+	SessionToken string     `gorm:"column:session_token"` // access_token (审计用, 可空)
+	RefreshToken string     `gorm:"column:refresh_token"` // 长期凭证
+	DeviceInfo   string     `gorm:"column:device_info"`
+	IPAddress    string     `gorm:"column:ip_address"`
+	UserAgent    string     `gorm:"column:user_agent"`
+	ExpiresAt    time.Time  `gorm:"column:expires_at"`
+	CreatedAt    time.Time  `gorm:"column:created_at;autoCreateTime"`
+	LastActiveAt time.Time  `gorm:"column:last_active_at;autoUpdateTime"`
+	IsValid      bool       `gorm:"column:is_valid"`
 }
 
 func (Session) TableName() string { return "user_sessions" }

@@ -3,7 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
-	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -11,12 +11,20 @@ import (
 	adminv1 "github.com/bukahou/geass-v3/gen/admin/v1"
 )
 
-// MetadataKeyRole 与 gateway 注入的 header 对齐 (middleware.MetadataKeyRole)。
-const MetadataKeyRole = "X-User-Role"
+// MetadataKeyPermissions 与 gateway 注入的 header 对齐。
+//
+// ⚠️ 值是【逗号分隔】的权限串。gateway 在门禁时已经查过一次权限,
+// 顺手注入下来, 免得每个下游各查一次。
+const MetadataKeyPermissions = "X-User-Permissions"
 
-// roleAdmin 与 internal/user/model 的 RoleAdmin 一致 (IsAdmin: role >= 3)。
-// 不 import user 包 —— L1 服务互不 import 是本仓铁律, 一个常量不值得破例。
-const roleAdmin = 3
+// 本服务要求的权限。⛔ 不 import user 包 —— L1 服务互不 import 是本仓铁律,
+// 两个字符串常量不值得破例。⚠️ 值必须与 user/model 的常量一致,
+// 对不上的后果是【门禁静默失效】(永远不命中 = 永远拒绝, 会被立刻发现;
+// 但若拼成了某个恰好存在的权限, 就是越权)。
+const (
+	permUserManage = "user:manage"
+	permAll        = "*"
+)
 
 // API 实现 AdminService 的 Connect handler。
 type API struct {
@@ -28,11 +36,16 @@ func NewAPI(svc *Service) *API { return &API{svc: svc} }
 // requireAdmin 是纵深防御: gateway 的 RESTAdminPrefixes 已按前缀门禁,
 // 但 admin 服务读的是全站数据, 多验一层的成本远低于门禁配置失误的代价。
 func requireAdmin[T any](req *connect.Request[T]) error {
-	role, err := strconv.Atoi(req.Header().Get(MetadataKeyRole))
-	if err != nil || role < roleAdmin {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("需要管理员权限"))
+	raw := req.Header().Get(MetadataKeyPermissions)
+	// ⚠️ 空串 = 没有任何权限 = 拒绝。⛔ 不得把"header 缺失"当成"跳过检查" ——
+	// 那会让一个忘了注入的 gateway 配置变成全站越权。
+	for _, p := range strings.Split(raw, ",") {
+		p = strings.TrimSpace(p)
+		if p == permUserManage || p == permAll {
+			return nil
+		}
 	}
-	return nil
+	return connect.NewError(connect.CodePermissionDenied, errors.New("需要 user:manage 权限"))
 }
 
 func (a *API) GetDashboard(ctx context.Context, req *connect.Request[adminv1.GetDashboardRequest]) (*connect.Response[adminv1.GetDashboardResponse], error) {
@@ -163,8 +176,13 @@ func (a *API) ListUserActivity(ctx context.Context, req *connect.Request[adminv1
 	resp := &adminv1.ListUserActivityResponse{}
 	for _, r := range rows {
 		u := &adminv1.UserActivity{
-			UserId: r.UserID, Username: r.Username, Role: r.Role, Status: r.Status,
-			LoginCount: r.LoginCount, HistoryCount: r.HistoryCount, FavoriteCount: r.FavoriteCount,
+			UserId:   r.UserID,
+			Username: r.Username,
+			// ⭐ 空串 → 空数组而不是 [""] —— strings.Split("", ",") 返回 [""],
+			// 那会让"没有任何权限"看起来像"有一个名为空串的权限"。
+			Permissions: splitPerms(r.Permissions),
+			Status:      r.Status,
+			LoginCount:  r.LoginCount, HistoryCount: r.HistoryCount, FavoriteCount: r.FavoriteCount,
 		}
 		if r.LastLoginAt != nil {
 			u.LastLoginAt = timestamppb.New(*r.LastLoginAt)
@@ -203,4 +221,23 @@ func (a *API) PurgeMediaCache(ctx context.Context, req *connect.Request[adminv1.
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(&adminv1.PurgeMediaCacheResponse{DeletedKeys: n}), nil
+}
+
+// splitPerms 把 GROUP_CONCAT 的逗号串切成权限数组。
+//
+// ⚠️ 空串必须切成【空数组】而不是 [""]:
+// strings.Split("", ",") 返回的是 [""], 那会让「没有任何权限」在契约里
+// 长得像「有一个名字是空串的权限」—— 而下游若拿它做 Has("") 判定就出事了。
+func splitPerms(raw string) []string {
+	if raw == "" {
+		return []string{}
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
