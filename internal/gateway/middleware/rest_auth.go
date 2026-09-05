@@ -64,6 +64,31 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
 
+		// 0. ⛔⛔ 剥离全部"网关注入的可信身份"头。
+		//
+		// 这几个头的语义是【网关验签后注入的】, 客户端不得携带。
+		// 而 HTTP 头是客户端完全可控的输入 —— 不剥离的话, 一个
+		// `X-User-Permissions: *` 就会原样透传到下游, 而下游【信它】。
+		//
+		// ⚠️ 必须在【公开前缀判断之前】做, 理由有两条:
+		//   ① 公开路径也会走到下游 (media 浏览要透传 metadata)
+		//   ② 未命中受限前缀的已登录路径【不会】注入权限头, 于是
+		//      "不注入" 就等于 "原样保留客户端发来的值"
+		//
+		// ⛔ 「只在要注入时才 Set」是不够的 —— 那是本文件 2026-09-05 引入的缺口:
+		// 当时的注释写着"下游看到的是缺失, 而缺失会被 fail-closed 拒绝"。
+		// 那句话是错的: 不是缺失, 是【攻击者可控】。
+		// fail-closed 防的是"没有", 防不了"有一个伪造的"。
+		//
+		// ⚠️ 而那句错误的注释比缺口本身更危险 —— 它会让下一个人相信这里已经
+		// 安全了, 从而放心地在别处读这个头。所以修法必须是【无条件剥离】,
+		// 而不是"在更多地方记得注入"。
+		r.Header.Del(MetadataKeyUserID)
+		r.Header.Del(MetadataKeyPermissions)
+		r.Header.Del(MetadataKeyUsername)
+		// 旧头。前端与下游尚未全部改完期间它仍可能被读到, 一并剥离。
+		r.Header.Del(legacyMetadataKeyRole)
+
 		// 1. 公开前缀 → 直接放行
 		if hasAnyPrefix(path, m.publicPrefixes) {
 			next.ServeHTTP(w, r)
@@ -195,3 +220,10 @@ func permSet(perms []string) func(string) bool {
 		return ok
 	}
 }
+
+// legacyMetadataKeyRole 是已废弃的角色头。
+//
+// ⚠️ 常量保留【仅供剥离用】—— 权限模型上线后没有任何地方再注入它,
+// 但下游若有尚未改完的代码仍可能读它, 而客户端可以伪造。
+// ⛔ 删掉这个常量之前, 先确认全仓 (含两个前端与 admin 服务) 都不再读它。
+const legacyMetadataKeyRole = "X-User-Role"

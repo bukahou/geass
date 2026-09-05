@@ -62,6 +62,13 @@ func NewAuth(authClient client.AuthClient, classifier *PathClassifier, logger *s
 // Handler 包装 next handler 返回带验签的新 handler (net/http middleware 模式)。
 func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// ⛔ 与 REST 中间件同一条理由: 网关注入的身份头, 客户端不得携带。
+		// 见 rest_auth.go 顶部那段注释 —— 这条链同样会把 header 透传给下游。
+		r.Header.Del(MetadataKeyUserID)
+		r.Header.Del(MetadataKeyPermissions)
+		r.Header.Del(MetadataKeyUsername)
+		r.Header.Del("X-User-Role")
+
 		// 0. 未知 path → 跳过验签让 router 返 404 (区分 "no route" vs "unauthorized")
 		if !m.classifier.IsKnown(r.URL.Path) {
 			m.logger.DebugContext(r.Context(), "未知 path, 跳过验签", "path", r.URL.Path)

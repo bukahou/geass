@@ -218,3 +218,114 @@ func TestRESTAuth_查权限失败必须拒绝(t *testing.T) {
 		}
 	}
 }
+
+// ============ 伪造身份头必须被剥离 (2026-09-05 缺口回归) ============
+
+// ⭐⭐ TestRESTAuth_伪造身份头必须被剥离
+//
+// # 这条测试为什么存在
+//
+// 2026-09-05 的权限改造引入过一个缺口: 权限头改成"只在命中受限前缀时注入",
+// 而中间件【没有任何 Header.Del】。于是在"已登录但不是受限前缀"的路径上,
+// 客户端自己发的 X-User-Permissions: * 原样透传到下游 —— 而下游信它。
+//
+// ⚠️ 当时代码里写着一句错误的安全论证:
+//
+//	「下游看到的是缺失, 而 admin 对缺失的处置是拒绝(fail-closed), 这是对的」
+//
+// 那句话把"缺失"和"攻击者可控"混为一谈了。fail-closed 防的是"没有",
+// 防不了"有一个伪造的"。
+//
+// ⭐ 所以这条测试断言的不是"某个路径安全", 而是【所有路径上伪造头都不到下游】。
+func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
+	forged := map[string]string{
+		MetadataKeyUserID:      "01a06f96-1dd6-7209-baa8-7b608578bbaf", // 冒充别人
+		MetadataKeyPermissions: "*",                                    // ⭐ 冒充超管
+		MetadataKeyUsername:    "victim",
+		"X-User-Role":          "9", // 旧头
+	}
+
+	// ⚠️ 覆盖【四类路径】—— 缺口正是出在"不受限但已登录"那一类上。
+	cases := []struct {
+		name  string
+		path  string
+		token string
+	}{
+		{"公开路径(无 token)", "/api/anime/query", ""},
+		{"公开路径(带 token)", "/api/anime/query", "role1"},
+		{"⭐ 已登录但不受限", "/api/history/list", "role1"}, // ← 缺口所在
+		{"受限-成人", "/api/av/query", "role2"},
+		{"受限-admin", "/api/admin/users", "role3"},
+		{"未登录被拒的路径", "/api/history/list", ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, c.path, nil)
+			for k, v := range forged {
+				req.Header.Set(k, v)
+			}
+			if c.token != "" {
+				req.Header.Set(AuthHeaderName, BearerPrefix+c.token)
+			}
+
+			var got map[string]string
+			rec := httptest.NewRecorder()
+			newTestMiddleware().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got = map[string]string{
+					MetadataKeyUserID:      r.Header.Get(MetadataKeyUserID),
+					MetadataKeyPermissions: r.Header.Get(MetadataKeyPermissions),
+					MetadataKeyUsername:    r.Header.Get(MetadataKeyUsername),
+					"X-User-Role":          r.Header.Get("X-User-Role"),
+				}
+				w.WriteHeader(http.StatusOK)
+			})).ServeHTTP(rec, req)
+
+			if got == nil {
+				return // 请求被中间件拒了, 没到下游 —— 也是安全的
+			}
+
+			// ⛔ 伪造的权限【绝不能】到达下游。
+			if got[MetadataKeyPermissions] == "*" {
+				t.Fatalf("伪造的 %s: * 透传到了下游 —— 提权", MetadataKeyPermissions)
+			}
+			// ⛔ 伪造的用户身份同样不能。
+			if got[MetadataKeyUserID] == forged[MetadataKeyUserID] {
+				t.Fatalf("伪造的 %s 透传到了下游 —— 可冒充任意用户", MetadataKeyUserID)
+			}
+			if got[MetadataKeyUsername] == "victim" {
+				t.Errorf("伪造的 %s 透传到了下游", MetadataKeyUsername)
+			}
+			// ⛔ 已废弃的旧头也不能 —— 尚未改完的下游可能还在读它。
+			if got["X-User-Role"] != "" {
+				t.Errorf("已废弃的 X-User-Role 透传到了下游: %q", got["X-User-Role"])
+			}
+		})
+	}
+}
+
+// ⭐ TestRESTAuth_剥离发生在公开前缀判断之前
+//
+// 公开路径【也会走到下游】(media 浏览要透传 metadata)。
+// 若剥离写在公开前缀判断之后, 公开路径就成了伪造头的直通车。
+func TestRESTAuth_剥离发生在公开前缀判断之前(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/api/anime/query", nil)
+	req.Header.Set(MetadataKeyPermissions, "*")
+	req.Header.Set(MetadataKeyUserID, "01a06f96-1dd6-7209-baa8-7b608578bbaf")
+
+	var perms, uid string
+	rec := httptest.NewRecorder()
+	newTestMiddleware().Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		perms = r.Header.Get(MetadataKeyPermissions)
+		uid = r.Header.Get(MetadataKeyUserID)
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("公开路径应放行, got %d", rec.Code)
+	}
+	if perms != "" || uid != "" {
+		t.Fatalf("公开路径透传了伪造身份: perms=%q uid=%q —— "+
+			"剥离必须在公开前缀判断【之前】", perms, uid)
+	}
+}
