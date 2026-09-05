@@ -5,9 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 
+	"github.com/caarlos0/env/v11"
+
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/internal/gateway/config"
 )
 
 // stubAuth 按 token 字面量返回固定 claims, 不触网。
@@ -57,20 +61,121 @@ func (s stubPerms) GetPermissions(_ context.Context, userID string) ([]string, b
 	}
 }
 
-// 与生产 envDefault 保持一致 —— 前缀清单变了而测试没跟上时, 这里应当先红。
 func newTestMiddleware() *RESTAuthMiddleware {
 	return newTestMiddlewareWith(stubPerms{})
 }
 
+// prodPrefixes 读取【生产 envDefault 本身】, ⛔ 不是手抄一份副本。
+//
+// ⚠️ 这里原先是三个硬编码的字符串切片, 顶着一句
+// "前缀清单变了而测试没跟上时, 这里应当先红" 的注释。那句话是错的:
+// 副本不会因为原件变了就变红 —— 它只会安静地继续测一份【已经不存在】的配置。
+// 2026-09-05 的 /api/auth/sessions 缺口就活在这个盲区里:
+// 测试全绿, 测的却是与生产不同的前缀表。
+//
+// ⭐ 改成从 config 解析真正的默认值后, "测试与生产漂移" 在结构上不可能发生。
+func prodPrefixes(t *testing.T) config.Config {
+	t.Helper()
+	// ⚠️ 逐个 Unsetenv: 本机若导出过这些变量, 读到的就不是 envDefault 了。
+	for _, k := range []string{
+		"GEASS_GATEWAY_REST_PUBLIC_PREFIXES",
+		"GEASS_GATEWAY_REST_ROLE_PREFIXES",
+		"GEASS_GATEWAY_REST_ADMIN_PREFIXES",
+	} {
+		t.Setenv(k, "") // t.Setenv 会在测试结束时自动还原
+		os.Unsetenv(k)
+	}
+	var c config.Config
+	if err := env.Parse(&c); err != nil {
+		t.Fatalf("解析 gateway 配置默认值失败: %v", err)
+	}
+	return c
+}
+
 func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
-	return NewRESTAuth(
-		stubAuth{},
-		pc,
-		[]string{"/api/anime", "/api/drama", "/api/movie", "/api/album", "/api/tracks", "/api/tags", "/api/auth"},
-		[]string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"},
-		[]string{"/api/admin"},
-		nil,
-	)
+	return newTestMiddlewareCfg(nil, pc)
+}
+
+func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMiddleware {
+	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/album", "/api/tracks", "/api/tags", "/api/auth/login", "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout", "/api/auth/oidc"}
+	role := []string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}
+	admin := []string{"/api/admin"}
+	if t != nil {
+		c := prodPrefixes(t)
+		pub, role, admin = c.RESTPublicPrefixList(), c.RESTRolePrefixList(), c.RESTAdminPrefixList()
+	}
+	return NewRESTAuth(stubAuth{}, pc, pub, role, admin, nil)
+}
+
+// TestRESTAuth_前缀表与生产默认值一致 是上面那段注释的【可执行版本】。
+func TestRESTAuth_前缀表与生产默认值一致(t *testing.T) {
+	c := prodPrefixes(t)
+	pub := c.RESTPublicPrefixList()
+
+	// ⭐ /api/auth 【整棵子树】不得公开 —— 那正是 sessions 缺口的成因。
+	for _, p := range pub {
+		if p == "/api/auth" || p == "/api/auth/" {
+			t.Fatalf("⛔ 公开前缀含 %q: 它会把整个 auth 子树变成公开, "+
+				"新加的需登录端点 (如 /api/auth/sessions) 将从不被验签", p)
+		}
+	}
+
+	// 自带凭证或无需身份的端点必须仍然公开 —— 漏列会把登录流程打断。
+	for _, p := range []string{
+		"/api/auth/login", "/api/auth/register", "/api/auth/register/send-code",
+		"/api/auth/forgot-password", "/api/auth/reset-password",
+		"/api/auth/refresh", "/api/auth/logout",
+		"/api/auth/oidc/start", "/api/auth/oidc/callback",
+	} {
+		if !hasAnyPrefix(p, pub) {
+			t.Errorf("%s 应当公开, 却不在公开前缀表内 —— 登录流程会断", p)
+		}
+	}
+
+	// ⭐ 靠 x-user-id / sid 判定身份的端点必须【不】公开。
+	for _, p := range []string{
+		"/api/auth/sessions", "/api/auth/sessions/42",
+	} {
+		if hasAnyPrefix(p, pub) {
+			t.Errorf("⛔ %s 落在公开前缀内: 它需要登录, 公开意味着永远拿不到 x-user-id", p)
+		}
+	}
+}
+
+// TestRESTAuth_会话端点需登录 走真实中间件, 断言的是【行为】而非配置。
+func TestRESTAuth_会话端点需登录(t *testing.T) {
+	for _, p := range []string{"/api/auth/sessions", "/api/auth/sessions/42"} {
+		req := httptest.NewRequest(http.MethodGet, p, nil)
+		rec := httptest.NewRecorder()
+		reached := false
+		newTestMiddlewareCfg(t, stubPerms{}).Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			reached = true
+			w.WriteHeader(http.StatusOK)
+		})).ServeHTTP(rec, req)
+		if reached {
+			t.Errorf("⛔ %s 无 token 时到达了下游 —— 它必须先被验签拦住", p)
+		}
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s 无 token 应 401, got %d", p, rec.Code)
+		}
+	}
+
+	// ⭐ 带合法 token 时必须放行【并注入 x-user-id】——
+	// 否则下游那句 "缺少 x-user-id header" 会以 401 的形式重现。
+	req := httptest.NewRequest(http.MethodGet, "/api/auth/sessions", nil)
+	req.Header.Set(AuthHeaderName, BearerPrefix+"role1")
+	rec := httptest.NewRecorder()
+	var gotUserID string
+	newTestMiddlewareCfg(t, stubPerms{}).Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotUserID = r.Header.Get(MetadataKeyUserID)
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/api/auth/sessions 带合法 token 应放行, got %d", rec.Code)
+	}
+	if gotUserID == "" {
+		t.Error("⛔ 放行了但没注入 x-user-id —— 下游会 401, 功能等同于坏的")
+	}
 }
 
 func serve(t *testing.T, path, token string) int {
