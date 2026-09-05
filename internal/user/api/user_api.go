@@ -63,6 +63,11 @@ func (a *UserAPI) Update(ctx context.Context, req *connect.Request[userv1.Update
 	if errors.Is(err, service.ErrUserNotFound) {
 		return nil, notFound(err)
 	}
+	// ⭐ failed_precondition 是一个前端能识别的独立码 —— 它要据此把用户
+	// 引到改邮箱流程, 而不是笼统地显示"参数错误"。
+	if errors.Is(err, service.ErrEmailChangeRequiresVerification) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
 	if err != nil {
 		return nil, internalErr(err)
 	}

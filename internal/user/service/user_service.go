@@ -43,6 +43,16 @@ var (
 	ErrPasswordOpOnFederated = errors.New("第三方账号不支持密码操作")
 	// ErrEmailNotSet user 没设 email, 无法发邮件。
 	ErrEmailNotSet = errors.New("用户未设置邮箱")
+	// ErrEmailChangeRequiresVerification 改邮箱必须走验证流程 (批次四 ⑩), 不能从资料接口直接写。
+	//
+	// ⚠️⚠️ 2026-09-05 生产实测的接管链就从这里开始:
+	//   PUT /api/user {email: 攻击者地址} → email 变了而 email_verified 仍为 1
+	//   → forgot-password 把重置码发往攻击者地址 → 不需要旧口令即可重置
+	// 前提只是"持有一张有效 access token", 它把临时会话访问升级成永久账号接管。
+	//
+	// ⛔ 不用"改邮箱时置 email_verified=0": 那让用户改完收不到找回邮件却不知道为什么,
+	// 是一个半截状态。拒绝是唯一不留半截的做法, 验证流程在批次四 ⑩。
+	ErrEmailChangeRequiresVerification = errors.New("修改邮箱需要验证, 请使用改邮箱流程")
 	// ErrInvalidToken 邮件 / 密码重置 token 无效或过期。
 	ErrInvalidToken = errors.New("token 无效或已过期")
 )
@@ -199,6 +209,14 @@ func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email
 	}
 	if user == nil {
 		return nil, ErrUserNotFound
+	}
+
+	// ⛔ email 不能从这里改 —— 见 ErrEmailChangeRequiresVerification。
+	//
+	// ⚠️ 比较对象是 EmailOrEmpty(): 联邦账号 email 为 NULL, 前端回传 "" 时
+	// 视为"没改", 否则它们连昵称都改不了。
+	if email != user.EmailOrEmpty() {
+		return nil, ErrEmailChangeRequiresVerification
 	}
 
 	if err := s.userRepo.UpdateInfo(ctx, userID, name, email); err != nil {

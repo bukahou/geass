@@ -23,8 +23,19 @@ func (s *userService) ForgotPassword(ctx context.Context, email string) error {
 	if err != nil {
 		return err
 	}
-	if user == nil {
-		return nil // 防枚举: 邮箱不存在也返成功, 不发码
+	// ⭐ 18.3.1: 重置码【只能】发往本应用验证过的地址。
+	//
+	// ⚠️ "用户不存在"与"存在但地址未验证"必须是【逐字节同一处置】——
+	// 同一个 return nil, 不发码, 不生成任何存储 key。两者对外不可区分,
+	// 否则攻击者能用响应差异枚举"哪些邮箱被注册过"。
+	//
+	// ⚠️⚠️ 下面 ResetPassword 那句"第三方账号走不到这里因为 email 是 NULL"
+	// 曾是这条路径唯一的防线, 而它被 PUT /api/user 绕过了(email 可被用户改写,
+	// email_verified 却不跟着变)。⛔ 依赖"数据状态"做安全假设, 而该数据状态
+	// 可被用户改写 —— 这是典型的失效形状。所以这里显式检查 email_verified,
+	// 不再依赖"查不到"。
+	if user == nil || !user.EmailVerified {
+		return nil // 防枚举: 不存在 / 未验证 → 同一处置, 不发码
 	}
 
 	code, err := verification.GenerateCode()
