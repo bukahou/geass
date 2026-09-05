@@ -136,7 +136,17 @@ const REFRESH_LOCK = "geass-auth-refresh";
  * 而且不支持 Web Locks 的环境本来也很少同时开多个 tab。
  */
 async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  // ⚠️ 用 window 判定而【不是】navigator: Node 21+ 有全局 navigator 对象,
+  // 所以 `typeof navigator !== "undefined"` 在 SSR/预渲染下【为真】——
+  // 它判不出"是不是浏览器"。window 才判得出。
+  //
+  // ⚠️ 更正记录: 我一度以为这处能修掉构建时的 Error: ENVIRONMENT_FALLBACK。
+  // ⛔ 那是错的 —— 本地 A/B 实测(撤掉本文件全部改动后重建)确认那条报错
+  // 【改动前就存在】, 与本处无关。它非致命, 属于另一个待查项。
+  if (typeof window === "undefined") {
+    return fn();
+  }
+  const locks = window.navigator?.locks;
   if (!locks?.request) {
     return fn();
   }
