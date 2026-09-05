@@ -43,6 +43,23 @@ function getStoredToken(): string | null {
 /**
  * Update token in Zustand persisted storage
  */
+// ⭐⭐ token 的【唯一真理源是 zustand store】, localStorage 只是它的持久化副本。
+//
+// 2026-09-06 生产实测的坑: 这里直接改 localStorage 之后, 任何一次 store 变更
+// (比如改邮箱成功后 updateUser) 都会让 zustand 的 persist 把【内存里的旧 token】
+// 重新序列化写回 localStorage —— 于是新 token 被静默覆盖, 下一次请求 401。
+// 401 刷新路径其实一直有同样的潜伏问题, 只是刷新后很少紧跟着 store 变更。
+//
+// 修法: 写完存储后同步通知 store (由 authStore 在模块加载时注册 sink),
+// 让内存与存储一致。⛔ 不在这里直接 import store —— store → api → request 会成环。
+type TokenSink = (token: string, refresh?: string | null) => void;
+let tokenSink: TokenSink | null = null;
+
+/** authStore 注册: 收到新 token 时同步更新内存状态。 */
+export function registerTokenSink(fn: TokenSink) {
+  tokenSink = fn;
+}
+
 // ⭐ 导出给改密 / 改邮箱用: 后端在这两处会吊销全部会话并为当前设备重签一对新 token,
 // 前端若不覆盖存储, 用户下一次请求就掉线。
 export function updateStoredToken(newToken: string, newRefresh?: string | null) {
@@ -67,6 +84,8 @@ export function updateStoredToken(newToken: string, newRefresh?: string | null) 
   } catch {
     // ignore
   }
+  // ⭐ 同步内存, 否则下一次 persist 会用旧值覆盖上面刚写的存储。
+  tokenSink?.(newToken, newRefresh);
 }
 
 /**
