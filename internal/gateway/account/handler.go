@@ -123,10 +123,43 @@ func (h *Handler) UpdatePassword(ctx context.Context, request api.UpdatePassword
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
 	}
-	if err := h.svc.UpdatePassword(ctx, request.Body.OldPassword, request.Body.NewPassword); err != nil {
+	// ⚠️ oldPassword 现在是可选的(首次设密时没有旧口令)。
+	// ⛔ 但"能否省略"由下游按库里有没有 hash 判定 —— 这里不做任何放行判断,
+	// 空值原样传下去即可。
+	var oldPwd string
+	if request.Body.OldPassword != nil {
+		oldPwd = *request.Body.OldPassword
+	}
+	resp, err := h.svc.UpdatePassword(ctx, oldPwd, request.Body.NewPassword)
+	if err != nil {
 		return nil, err
 	}
-	return api.UpdatePassword204Response{}, nil
+
+	out := api.PasswordChangeResult{
+		PasswordBreached: resp.GetPasswordBreached(),
+		BreachChecked:    resp.GetBreachChecked(),
+		RevokedSessions:  int(resp.GetRevokedSessions()),
+	}
+	if n := resp.GetBreachCount(); n > 0 {
+		out.BreachCount = &n
+	}
+	// ⚠️ 重签可能没发生 —— 此时这几个字段留空, 前端据此提示"请重新登录"。
+	// ⛔ 不要填一个空串让前端以为拿到了 token。
+	if t := resp.GetRefreshToken(); t != "" {
+		out.RefreshToken = &t
+		if at := resp.GetAccessToken(); at != "" {
+			out.AccessToken = &at
+		}
+		if ts := resp.GetAccessExpiresAt(); ts != nil {
+			v := ts.AsTime()
+			out.AccessExpiresAt = &v
+		}
+		if ts := resp.GetRefreshExpiresAt(); ts != nil {
+			v := ts.AsTime()
+			out.RefreshExpiresAt = &v
+		}
+	}
+	return api.UpdatePassword200JSONResponse(out), nil
 }
 
 // ============ 会话管理 (批次二) ============

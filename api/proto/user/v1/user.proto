@@ -318,10 +318,45 @@ message UpdateRequest {
 message UpdateResponse { User user = 1; }
 
 message UpdatePasswordRequest {
+  // old_password 旧口令。
+  //
+  // ⚠️ 【首次设密时为空】(纯 OIDC 账号加口令, §18 ⑥)。
+  // ⛔ 但"允许为空"不由本字段决定 —— 服务端按【库里有没有 hash】判定,
+  // 否则调用方漏传就等于跳过了旧口令校验。
   string old_password = 1;
   string new_password = 2;
 }
-message UpdatePasswordResponse {}
+
+message UpdatePasswordResponse {
+  // ⭐ password_breached 新口令出现在已知泄露集合中 (§14)。
+  //
+  // ⚠️ geass 采用【警告放行】(用户裁决 2026-09-05): 命中也照改不误,
+  // 本字段只是给前端提示用。⛔ 后端不替前端决定这条提示重不重要。
+  bool password_breached = 1;
+  // breach_count 出现次数。⭐ 警告的说服力几乎全在这个数字上。
+  int64 breach_count = 2;
+
+  // ⚠️ breach_checked = false 有两种成因(未启用 / 查询失败), 对用户没有区别:
+  // 两种情况下"没有警告"都【不等于】"这个口令是安全的"。
+  // ⛔ 前端不得把 checked=false && breached=false 显示成"口令安全"。
+  bool breach_checked = 3;
+
+  // ⭐ 改密会吊销【全部】会话(含当前), 然后立即为当前设备重签一对。
+  //
+  // 为什么不能"保留当前会话": §7.7 的判据是 session.CreatedAt <
+  // password_changed_at, 而当前会话的 CreatedAt 必然早于改密时刻 ——
+  // 哪怕刻意跳过它, 它也会在下一次 refresh 时被干掉, 用户几分钟后
+  // 莫名掉线且日志看起来完全正常。
+  //
+  // ⚠️ 这几个字段为空表示【没能重签】, 前端应提示用户重新登录。
+  string access_token = 4;
+  string refresh_token = 5;
+  google.protobuf.Timestamp access_expires_at = 6;
+  google.protobuf.Timestamp refresh_expires_at = 7;
+
+  // revoked_sessions 本次吊销的会话数(含当前那条)。
+  int32 revoked_sessions = 8;
+}
 
 // ============ 权限 ============
 

@@ -53,6 +53,24 @@ type Config struct {
 	// Redis Key 前缀 (避免跟其他服务的 key 冲突)
 	RedisKeyPrefix string `env:"GEASS_USER_REDIS_PREFIX" envDefault:"geass:verify:"`
 
+	// ========== 泄露口令检查 (§14) ==========
+	//
+	// ⚠️ 默认 "noop" —— 模块层面不该假设消费者愿意出网。
+	// ⭐ 但 geass 生产【开在线实现】(用户裁决 2026-09-05: 检测 + 警告放行),
+	// 由集群 ConfigMap 覆盖成 "pwned"。
+	//
+	// ⛔ 谁把生产改回 noop, 症状是"永远不再有泄露警告"——
+	// 与"所有人的口令都很好"完全无法区分。所以启动日志会打出
+	// 当前实现名(见 register.go 的 "口令策略已装配"), 那是唯一的可见性。
+	//
+	//	"noop"   不检查 (默认)
+	//	"pwned"  在线 HIBP Range API (k-anonymity, 只发 SHA-1 前 5 位)
+	//	"local"  离线数据集, 需同时配 BreachDataPath
+	BreachChecker string `env:"GEASS_USER_BREACH_CHECKER" envDefault:"noop"`
+
+	// BreachDataPath 离线数据集路径 (仅 BreachChecker=local 时用)。
+	BreachDataPath string `env:"GEASS_USER_BREACH_DATA_PATH"`
+
 	// ========== 邮件 ==========
 	// Mailer: "noop" (默认, console 输出) / "smtp" (真发邮件)
 	Mailer string `env:"GEASS_USER_MAILER" envDefault:"smtp"`

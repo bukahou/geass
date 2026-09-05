@@ -1692,9 +1692,14 @@ func (x *UpdateResponse) GetUser() *User {
 }
 
 type UpdatePasswordRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OldPassword   string                 `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
-	NewPassword   string                 `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// old_password 旧口令。
+	//
+	// ⚠️ 【首次设密时为空】(纯 OIDC 账号加口令, §18 ⑥)。
+	// ⛔ 但"允许为空"不由本字段决定 —— 服务端按【库里有没有 hash】判定,
+	// 否则调用方漏传就等于跳过了旧口令校验。
+	OldPassword   string `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
+	NewPassword   string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1744,9 +1749,34 @@ func (x *UpdatePasswordRequest) GetNewPassword() string {
 }
 
 type UpdatePasswordResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ⭐ password_breached 新口令出现在已知泄露集合中 (§14)。
+	//
+	// ⚠️ geass 采用【警告放行】(用户裁决 2026-09-05): 命中也照改不误,
+	// 本字段只是给前端提示用。⛔ 后端不替前端决定这条提示重不重要。
+	PasswordBreached bool `protobuf:"varint,1,opt,name=password_breached,json=passwordBreached,proto3" json:"password_breached,omitempty"`
+	// breach_count 出现次数。⭐ 警告的说服力几乎全在这个数字上。
+	BreachCount int64 `protobuf:"varint,2,opt,name=breach_count,json=breachCount,proto3" json:"breach_count,omitempty"`
+	// ⚠️ breach_checked = false 有两种成因(未启用 / 查询失败), 对用户没有区别:
+	// 两种情况下"没有警告"都【不等于】"这个口令是安全的"。
+	// ⛔ 前端不得把 checked=false && breached=false 显示成"口令安全"。
+	BreachChecked bool `protobuf:"varint,3,opt,name=breach_checked,json=breachChecked,proto3" json:"breach_checked,omitempty"`
+	// ⭐ 改密会吊销【全部】会话(含当前), 然后立即为当前设备重签一对。
+	//
+	// 为什么不能"保留当前会话": §7.7 的判据是 session.CreatedAt <
+	// password_changed_at, 而当前会话的 CreatedAt 必然早于改密时刻 ——
+	// 哪怕刻意跳过它, 它也会在下一次 refresh 时被干掉, 用户几分钟后
+	// 莫名掉线且日志看起来完全正常。
+	//
+	// ⚠️ 这几个字段为空表示【没能重签】, 前端应提示用户重新登录。
+	AccessToken      string                 `protobuf:"bytes,4,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	RefreshToken     string                 `protobuf:"bytes,5,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
+	AccessExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=access_expires_at,json=accessExpiresAt,proto3" json:"access_expires_at,omitempty"`
+	RefreshExpiresAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=refresh_expires_at,json=refreshExpiresAt,proto3" json:"refresh_expires_at,omitempty"`
+	// revoked_sessions 本次吊销的会话数(含当前那条)。
+	RevokedSessions int32 `protobuf:"varint,8,opt,name=revoked_sessions,json=revokedSessions,proto3" json:"revoked_sessions,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *UpdatePasswordResponse) Reset() {
@@ -1777,6 +1807,62 @@ func (x *UpdatePasswordResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UpdatePasswordResponse.ProtoReflect.Descriptor instead.
 func (*UpdatePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_user_v1_user_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UpdatePasswordResponse) GetPasswordBreached() bool {
+	if x != nil {
+		return x.PasswordBreached
+	}
+	return false
+}
+
+func (x *UpdatePasswordResponse) GetBreachCount() int64 {
+	if x != nil {
+		return x.BreachCount
+	}
+	return 0
+}
+
+func (x *UpdatePasswordResponse) GetBreachChecked() bool {
+	if x != nil {
+		return x.BreachChecked
+	}
+	return false
+}
+
+func (x *UpdatePasswordResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *UpdatePasswordResponse) GetRefreshToken() string {
+	if x != nil {
+		return x.RefreshToken
+	}
+	return ""
+}
+
+func (x *UpdatePasswordResponse) GetAccessExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessExpiresAt
+	}
+	return nil
+}
+
+func (x *UpdatePasswordResponse) GetRefreshExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RefreshExpiresAt
+	}
+	return nil
+}
+
+func (x *UpdatePasswordResponse) GetRevokedSessions() int32 {
+	if x != nil {
+		return x.RevokedSessions
+	}
+	return 0
 }
 
 type GetPermissionsRequest struct {
@@ -3337,8 +3423,16 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\r.user.v1.UserR\x04user\"]\n" +
 	"\x15UpdatePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
-	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x18\n" +
-	"\x16UpdatePasswordResponse\"0\n" +
+	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x94\x03\n" +
+	"\x16UpdatePasswordResponse\x12+\n" +
+	"\x11password_breached\x18\x01 \x01(\bR\x10passwordBreached\x12!\n" +
+	"\fbreach_count\x18\x02 \x01(\x03R\vbreachCount\x12%\n" +
+	"\x0ebreach_checked\x18\x03 \x01(\bR\rbreachChecked\x12!\n" +
+	"\faccess_token\x18\x04 \x01(\tR\vaccessToken\x12#\n" +
+	"\rrefresh_token\x18\x05 \x01(\tR\frefreshToken\x12F\n" +
+	"\x11access_expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0faccessExpiresAt\x12H\n" +
+	"\x12refresh_expires_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x10refreshExpiresAt\x12)\n" +
+	"\x10revoked_sessions\x18\b \x01(\x05R\x0frevokedSessions\"0\n" +
 	"\x15GetPermissionsRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"R\n" +
 	"\x16GetPermissionsResponse\x12 \n" +
@@ -3524,68 +3618,70 @@ var file_user_v1_user_proto_depIdxs = []int32{
 	56, // 15: user.v1.RefreshResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 16: user.v1.GetInfoResponse.user:type_name -> user.v1.User
 	0,  // 17: user.v1.UpdateResponse.user:type_name -> user.v1.User
-	1,  // 18: user.v1.ListSessionsResponse.items:type_name -> user.v1.Session
-	2,  // 19: user.v1.GetSettingsResponse.settings:type_name -> user.v1.Settings
-	2,  // 20: user.v1.UpdateSettingsRequest.settings:type_name -> user.v1.Settings
-	2,  // 21: user.v1.UpdateSettingsResponse.settings:type_name -> user.v1.Settings
-	3,  // 22: user.v1.GetStatsResponse.stats:type_name -> user.v1.Stats
-	5,  // 23: user.v1.ListLoginHistoryResponse.page:type_name -> user.v1.LoginPage
-	6,  // 24: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
-	7,  // 25: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
-	9,  // 26: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
-	10, // 27: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
-	12, // 28: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
-	14, // 29: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
-	16, // 30: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
-	18, // 31: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
-	20, // 32: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
-	22, // 33: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
-	24, // 34: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
-	26, // 35: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
-	28, // 36: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
-	30, // 37: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
-	32, // 38: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
-	34, // 39: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
-	36, // 40: user.v1.UserService.GetSettings:input_type -> user.v1.GetSettingsRequest
-	38, // 41: user.v1.UserService.UpdateSettings:input_type -> user.v1.UpdateSettingsRequest
-	40, // 42: user.v1.UserService.GetStats:input_type -> user.v1.GetStatsRequest
-	42, // 43: user.v1.UserService.ListLoginHistory:input_type -> user.v1.ListLoginHistoryRequest
-	44, // 44: user.v1.UserService.SendVerifyEmail:input_type -> user.v1.SendVerifyEmailRequest
-	46, // 45: user.v1.UserService.VerifyEmail:input_type -> user.v1.VerifyEmailRequest
-	48, // 46: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
-	50, // 47: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
-	52, // 48: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
-	54, // 49: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
-	8,  // 50: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
-	8,  // 51: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
-	11, // 52: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
-	13, // 53: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
-	15, // 54: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
-	17, // 55: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
-	19, // 56: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
-	21, // 57: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
-	23, // 58: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
-	25, // 59: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
-	27, // 60: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
-	29, // 61: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
-	31, // 62: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
-	33, // 63: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
-	35, // 64: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
-	37, // 65: user.v1.UserService.GetSettings:output_type -> user.v1.GetSettingsResponse
-	39, // 66: user.v1.UserService.UpdateSettings:output_type -> user.v1.UpdateSettingsResponse
-	41, // 67: user.v1.UserService.GetStats:output_type -> user.v1.GetStatsResponse
-	43, // 68: user.v1.UserService.ListLoginHistory:output_type -> user.v1.ListLoginHistoryResponse
-	45, // 69: user.v1.UserService.SendVerifyEmail:output_type -> user.v1.SendVerifyEmailResponse
-	47, // 70: user.v1.UserService.VerifyEmail:output_type -> user.v1.VerifyEmailResponse
-	49, // 71: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
-	51, // 72: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
-	53, // 73: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
-	55, // 74: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
-	50, // [50:75] is the sub-list for method output_type
-	25, // [25:50] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	56, // 18: user.v1.UpdatePasswordResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	56, // 19: user.v1.UpdatePasswordResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 20: user.v1.ListSessionsResponse.items:type_name -> user.v1.Session
+	2,  // 21: user.v1.GetSettingsResponse.settings:type_name -> user.v1.Settings
+	2,  // 22: user.v1.UpdateSettingsRequest.settings:type_name -> user.v1.Settings
+	2,  // 23: user.v1.UpdateSettingsResponse.settings:type_name -> user.v1.Settings
+	3,  // 24: user.v1.GetStatsResponse.stats:type_name -> user.v1.Stats
+	5,  // 25: user.v1.ListLoginHistoryResponse.page:type_name -> user.v1.LoginPage
+	6,  // 26: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
+	7,  // 27: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
+	9,  // 28: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
+	10, // 29: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
+	12, // 30: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
+	14, // 31: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
+	16, // 32: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
+	18, // 33: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
+	20, // 34: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
+	22, // 35: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
+	24, // 36: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
+	26, // 37: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
+	28, // 38: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
+	30, // 39: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
+	32, // 40: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
+	34, // 41: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
+	36, // 42: user.v1.UserService.GetSettings:input_type -> user.v1.GetSettingsRequest
+	38, // 43: user.v1.UserService.UpdateSettings:input_type -> user.v1.UpdateSettingsRequest
+	40, // 44: user.v1.UserService.GetStats:input_type -> user.v1.GetStatsRequest
+	42, // 45: user.v1.UserService.ListLoginHistory:input_type -> user.v1.ListLoginHistoryRequest
+	44, // 46: user.v1.UserService.SendVerifyEmail:input_type -> user.v1.SendVerifyEmailRequest
+	46, // 47: user.v1.UserService.VerifyEmail:input_type -> user.v1.VerifyEmailRequest
+	48, // 48: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
+	50, // 49: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
+	52, // 50: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
+	54, // 51: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
+	8,  // 52: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
+	8,  // 53: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
+	11, // 54: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
+	13, // 55: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
+	15, // 56: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
+	17, // 57: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
+	19, // 58: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
+	21, // 59: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
+	23, // 60: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
+	25, // 61: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
+	27, // 62: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
+	29, // 63: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
+	31, // 64: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
+	33, // 65: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
+	35, // 66: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
+	37, // 67: user.v1.UserService.GetSettings:output_type -> user.v1.GetSettingsResponse
+	39, // 68: user.v1.UserService.UpdateSettings:output_type -> user.v1.UpdateSettingsResponse
+	41, // 69: user.v1.UserService.GetStats:output_type -> user.v1.GetStatsResponse
+	43, // 70: user.v1.UserService.ListLoginHistory:output_type -> user.v1.ListLoginHistoryResponse
+	45, // 71: user.v1.UserService.SendVerifyEmail:output_type -> user.v1.SendVerifyEmailResponse
+	47, // 72: user.v1.UserService.VerifyEmail:output_type -> user.v1.VerifyEmailResponse
+	49, // 73: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
+	51, // 74: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
+	53, // 75: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
+	55, // 76: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
+	52, // [52:77] is the sub-list for method output_type
+	27, // [27:52] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_user_v1_user_proto_init() }
