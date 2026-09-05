@@ -43,7 +43,7 @@ function getStoredToken(): string | null {
 /**
  * Update token in Zustand persisted storage
  */
-function updateStoredToken(newToken: string) {
+function updateStoredToken(newToken: string, newRefresh?: string | null) {
   if (typeof window === "undefined") return;
 
   try {
@@ -53,6 +53,13 @@ function updateStoredToken(newToken: string) {
     const parsed = JSON.parse(stored);
     if (parsed?.state) {
       parsed.state.token = newToken;
+      // ⭐ 轮换后的新 refresh 也要写回 —— ⚠️ 服务端启用轮换后, 旧 refresh
+      // 用过即失效; 不写回的话下一次刷新必然失败 → 用户被登出。
+      // ⚠️ newRefresh 为空时【保持原值】: 对不轮换的服务端完全兼容,
+      // 所以本改动可以先于后端单独上线。
+      if (newRefresh) {
+        parsed.state.refreshToken = newRefresh;
+      }
       localStorage.setItem("geass-auth", JSON.stringify(parsed));
     }
   } catch {
@@ -105,6 +112,37 @@ let isHandlingAuthError = false;
  */
 let refreshPromise: Promise<string | null> | null = null;
 
+/** 跨 tab 刷新锁的名字。同一浏览器下所有 tab 共用。 */
+const REFRESH_LOCK = "geass-auth-refresh";
+
+/**
+ * withCrossTabLock 让【整个浏览器】同时只有一次刷新在飞。
+ *
+ * # 为什么模块级的 refreshPromise 不够
+ *
+ * 它只在【单个 JS 上下文】内单飞 —— 每个 tab 是独立上下文, 各有各的变量。
+ * 两个 tab 同时触发刷新时, 两次请求都会发出去。
+ *
+ * ⚠️ 而服务端启用【轮换 + 重放即吊销】之后, 这会变成一次真实故障:
+ * 先到的一方轮换成功, 后到的一方带着已失效的旧 token ——
+ * 在服务端看来那就是一次重放, 后果是【该用户全部会话被吊销】。
+ *
+ * ⭐ 所以这个锁不是优化, 是轮换的前置条件。
+ *
+ * # 实现
+ *
+ * Web Locks API 正是为此设计的, 且天然跨 tab。⚠️ 不可用时【降级为直接执行】
+ * 而不是报错 —— 刷新失败的代价(登出)比锁不住的代价(偶发吊销)更确定地伤人,
+ * 而且不支持 Web Locks 的环境本来也很少同时开多个 tab。
+ */
+async function withCrossTabLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks?.request) {
+    return fn();
+  }
+  return locks.request(REFRESH_LOCK, fn);
+}
+
 async function refreshAccessToken(oldToken: string | null): Promise<string | null> {
   const current = getStoredToken();
   if (current && oldToken && current !== oldToken) {
@@ -113,7 +151,15 @@ async function refreshAccessToken(oldToken: string | null): Promise<string | nul
   if (refreshPromise) {
     return refreshPromise; // 等在飞的那次
   }
-  refreshPromise = (async () => {
+  refreshPromise = withCrossTabLock(async () => {
+    // ⚠️ 拿到锁之后【重新读一次】存储 —— 等锁期间别的 tab 可能已经刷过了。
+    // ⛔ 不重读的话, 我们会拿一个已经被轮换掉的 refresh 去请求,
+    // 而那在服务端【看起来就是一次重放】—— 会触发全部会话吊销。
+    const afterLock = getStoredToken();
+    if (afterLock && oldToken && afterLock !== oldToken) {
+      return afterLock;
+    }
+
     try {
       const storedRefresh = getStoredRefreshToken();
       if (!storedRefresh) return null;
@@ -122,12 +168,13 @@ async function refreshAccessToken(oldToken: string | null): Promise<string | nul
       });
       const newToken = res.data?.accessToken;
       if (!newToken) return null;
-      updateStoredToken(newToken);
+      // ⭐ 服务端启用轮换后会返回新 refresh; 未启用时该字段缺席, 保持原值。
+      updateStoredToken(newToken, res.data?.refreshToken ?? null);
       return newToken as string;
     } catch {
       return null;
     }
-  })();
+  });
   const result = await refreshPromise;
   refreshPromise = null;
   return result;
