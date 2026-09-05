@@ -37,7 +37,7 @@ func toAdminUserDTO(u *userv1.User) api.AdminUser {
 	return api.AdminUser{
 		Id:          parseUUID(u.Id),
 		Username:    u.Username,
-		Permissions: u.Permissions,
+		Permissions: emptyIfNil(u.Permissions),
 		Status:      u.Status,
 		Name:        ptr(u.Name),
 		Email:       ptr(u.Email),
@@ -98,4 +98,20 @@ func parseUUID(s string) openapi_types.UUID {
 		return openapi_types.UUID{}
 	}
 	return u
+}
+
+// emptyIfNil 把 nil 权限切片归一成空数组。
+//
+// ⚠️ protojson 会【整个省略】空的 repeated 字段, 于是 Go 侧拿到 nil,
+// 序列化成 JSON 就是 null —— 而契约里 permissions 是 required。
+//
+// ⭐ 更要紧的是语义: null 与 [] 在这里不是同一件事。
+// [] = 「这个用户没有任何权限」(普通注册用户的正常状态),
+// null 会诱使消费方写 `if (!permissions)` 这种把「没有权限」和
+// 「没拿到数据」合并的判断 —— 而那两者的正确处置相反。
+func emptyIfNil(perms []string) []string {
+	if perms == nil {
+		return []string{}
+	}
+	return perms
 }
