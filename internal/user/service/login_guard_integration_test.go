@@ -3,11 +3,12 @@ package service
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"os"
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
@@ -38,6 +39,10 @@ func openGuardTestDB(t *testing.T) *gorm.DB {
 	}
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
+		// ⚠️ 与生产 (pkg/gormdb) 一致: 把驱动的 1062 翻译成 gorm.ErrDuplicatedKey。
+		// 少了这一行, 测试库里的唯一冲突是原始错误, 而生产里是哨兵错误 ——
+		// 测试替身必须忠实于真实依赖, 否则掩盖的正是这种差异。
+		TranslateError: true,
 	})
 	if err != nil {
 		t.Fatalf("连接测试库失败: %v", err)
@@ -105,7 +110,7 @@ func buildGuardedService(t *testing.T, db *gorm.DB, threshold int, user *model.U
 	}
 	svc, err := NewAuthService(AuthServiceConfig{},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db))
+		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db))
 	if err != nil {
 		t.Fatal(err)
 	}

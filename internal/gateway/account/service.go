@@ -42,11 +42,13 @@ func (s *Service) SendRegisterCode(ctx context.Context, username, email string) 
 	_, err := s.user.Auth.SendRegisterCode(ctx, connect.NewRequest(&userv1.SendRegisterCodeRequest{
 		Username: username,
 		Email:    email,
+		ClientIp: shared.ClientIPFrom(ctx), // 发码限流的 IP 维度, 与 Login 同一来源
 	}))
 	return err
 }
 
-func (s *Service) Register(ctx context.Context, username, password, nickname, email, code string) (*userv1.User, error) {
+// Register 返回整个响应 —— 泄露评估字段必须一路带到前端 (警告放行的前提是前端能提示)。
+func (s *Service) Register(ctx context.Context, username, password, nickname, email, code string) (*userv1.RegisterResponse, error) {
 	resp, err := s.user.Auth.Register(ctx, connect.NewRequest(&userv1.RegisterRequest{
 		Username: username,
 		Password: password,
@@ -57,12 +59,33 @@ func (s *Service) Register(ctx context.Context, username, password, nickname, em
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg.User, nil
+	return resp.Msg, nil
 }
 
 func (s *Service) ForgotPassword(ctx context.Context, email string) error {
-	_, err := s.user.User.ForgotPassword(ctx, connect.NewRequest(&userv1.ForgotPasswordRequest{Email: email}))
+	_, err := s.user.User.ForgotPassword(ctx, connect.NewRequest(&userv1.ForgotPasswordRequest{
+		Email:    email,
+		ClientIp: shared.ClientIPFrom(ctx),
+	}))
 	return err
+}
+
+// RequestEmailChange 给新地址发码 (批次四 ⑩)。⚠️ user_id / sid 来自 gateway 注入的 metadata。
+func (s *Service) RequestEmailChange(ctx context.Context, newEmail string) error {
+	_, err := s.user.User.RequestEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.RequestEmailChangeRequest{
+		NewEmail: newEmail,
+		ClientIp: shared.ClientIPFrom(ctx),
+	}))
+	return err
+}
+
+// ConfirmEmailChange 用码确认。返回整个响应 —— 重签的新 token 必须带到前端。
+func (s *Service) ConfirmEmailChange(ctx context.Context, code string) (*userv1.ConfirmEmailChangeResponse, error) {
+	resp, err := s.user.User.ConfirmEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.ConfirmEmailChangeRequest{Code: code}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
 }
 
 func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword string) error {
@@ -110,8 +133,9 @@ func (s *Service) UpdateCurrentUser(ctx context.Context, name, email string) (*u
 //
 // ⚠️ 返回整个响应而不是只返回 error —— 下游带回来的两样东西
 // 【都必须转发给前端】, 在 BFF 这一层丢掉任何一样都会造成一个安静的故障:
-//   ① 泄露警告 → 丢了等于 §14 这个检查根本不存在
-//   ② 重签的新 token → 丢了用户下一次请求就掉线(改密吊销了全部会话)
+//
+//	① 泄露警告 → 丢了等于 §14 这个检查根本不存在
+//	② 重签的新 token → 丢了用户下一次请求就掉线(改密吊销了全部会话)
 func (s *Service) UpdatePassword(
 	ctx context.Context, oldPassword, newPassword string,
 ) (*userv1.UpdatePasswordResponse, error) {

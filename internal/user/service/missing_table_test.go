@@ -2,8 +2,9 @@ package service
 
 import (
 	"context"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"testing"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -45,7 +46,7 @@ func Test计数表不存在时登录仍可用(t *testing.T) {
 	}
 	svc, err := NewAuthService(AuthServiceConfig{},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db))
+		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db))
 	if err != nil {
 		t.Fatal(err)
 	}

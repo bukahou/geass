@@ -1,10 +1,11 @@
 package api
 
 import (
-	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
 	"strconv"
 	"time"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 

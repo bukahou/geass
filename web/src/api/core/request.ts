@@ -43,7 +43,9 @@ function getStoredToken(): string | null {
 /**
  * Update token in Zustand persisted storage
  */
-function updateStoredToken(newToken: string, newRefresh?: string | null) {
+// ⭐ 导出给改密 / 改邮箱用: 后端在这两处会吊销全部会话并为当前设备重签一对新 token,
+// 前端若不覆盖存储, 用户下一次请求就掉线。
+export function updateStoredToken(newToken: string, newRefresh?: string | null) {
   if (typeof window === "undefined") return;
 
   try {

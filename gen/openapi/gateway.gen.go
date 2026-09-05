@@ -935,6 +935,32 @@ type DramaViewInput struct {
 	Id int64 `json:"id"`
 }
 
+// EmailChangeConfirmInput defines model for EmailChangeConfirmInput.
+type EmailChangeConfirmInput struct {
+	// Code 发往新地址的 6 位验证码
+	Code string `json:"code"`
+}
+
+// EmailChangeRequestInput defines model for EmailChangeRequestInput.
+type EmailChangeRequestInput struct {
+	NewEmail openapi_types.Email `json:"newEmail"`
+}
+
+// EmailChangeResult defines model for EmailChangeResult.
+type EmailChangeResult struct {
+	AccessExpiresAt *time.Time `json:"accessExpiresAt,omitempty"`
+
+	// AccessToken ⭐ 吊销全部会话后为当前设备重签的新 token; 为空表示没能重签, 请重新登录。
+	AccessToken *string `json:"accessToken,omitempty"`
+	NewEmail    string  `json:"newEmail"`
+
+	// OldEmail 改之前的地址; 联邦账号首次设邮箱时为空
+	OldEmail         string     `json:"oldEmail"`
+	RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`
+	RefreshToken     *string    `json:"refreshToken,omitempty"`
+	RevokedSessions  int        `json:"revokedSessions"`
+}
+
 // EpisodeView 单集 (含后端拼好的完整可播放 URL)
 type EpisodeView struct {
 	AnimeId    *int64  `json:"animeId,omitempty"`
@@ -1284,6 +1310,16 @@ type RegisterInput struct {
 	Nickname *string `json:"nickname,omitempty"`
 	Password string  `json:"password"`
 	Username string  `json:"username"`
+}
+
+// RegistrationResult 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+type RegistrationResult struct {
+	BreachChecked    bool   `json:"breachChecked"`
+	BreachCount      *int64 `json:"breachCount,omitempty"`
+	PasswordBreached bool   `json:"passwordBreached"`
+
+	// User 用户信息 (登录/注册返回)
+	User AuthUser `json:"user"`
 }
 
 // ResetPasswordInput defines model for ResetPasswordInput.
@@ -1789,6 +1825,12 @@ type ViewUraAnimePostJSONRequestBody = UraAnimeViewInput
 // UpdateCurrentUserJSONRequestBody defines body for UpdateCurrentUser for application/json ContentType.
 type UpdateCurrentUserJSONRequestBody = UpdateUserInput
 
+// ConfirmEmailChangeJSONRequestBody defines body for ConfirmEmailChange for application/json ContentType.
+type ConfirmEmailChangeJSONRequestBody = EmailChangeConfirmInput
+
+// RequestEmailChangeJSONRequestBody defines body for RequestEmailChange for application/json ContentType.
+type RequestEmailChangeJSONRequestBody = EmailChangeRequestInput
+
 // UpdatePasswordJSONRequestBody defines body for UpdatePassword for application/json ContentType.
 type UpdatePasswordJSONRequestBody = PasswordInput
 
@@ -2064,6 +2106,12 @@ type ServerInterface interface {
 	// 更新当前用户资料 (昵称/邮箱)
 	// (PUT /api/user)
 	UpdateCurrentUser(w http.ResponseWriter, r *http.Request)
+	// 用新地址收到的验证码确认修改
+	// (POST /api/user/email/confirm)
+	ConfirmEmailChange(w http.ResponseWriter, r *http.Request)
+	// 申请修改邮箱 —— 给【新地址】发验证码 (不改库)
+	// (POST /api/user/email/request)
+	RequestEmailChange(w http.ResponseWriter, r *http.Request)
 	// 取当前登录用户信息 (POST 版, 空 body)
 	// (POST /api/user/info)
 	GetCurrentUserPost(w http.ResponseWriter, r *http.Request)
@@ -3532,6 +3580,34 @@ func (siw *ServerInterfaceWrapper) UpdateCurrentUser(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) RequestEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestEmailChange(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCurrentUserPost operation middleware
 func (siw *ServerInterfaceWrapper) GetCurrentUserPost(w http.ResponseWriter, r *http.Request) {
 
@@ -3770,6 +3846,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/used-years", wrapper.QueryUraAnimeUsedYears)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/view", wrapper.ViewUraAnimePost)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/user", wrapper.UpdateCurrentUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/user/email/confirm", wrapper.ConfirmEmailChange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/user/email/request", wrapper.RequestEmailChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/user/info", wrapper.GetCurrentUserPost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/user/password", wrapper.UpdatePassword)
 
@@ -4319,7 +4397,7 @@ type RegisterResponseObject interface {
 	VisitRegisterResponse(w http.ResponseWriter) error
 }
 
-type Register200JSONResponse AuthUser
+type Register200JSONResponse RegistrationResult
 
 func (response Register200JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
 
@@ -5770,6 +5848,52 @@ func (response UpdateCurrentUser200JSONResponse) VisitUpdateCurrentUserResponse(
 	return err
 }
 
+type ConfirmEmailChangeRequestObject struct {
+	Body *ConfirmEmailChangeJSONRequestBody
+}
+
+type ConfirmEmailChangeResponseObject interface {
+	VisitConfirmEmailChangeResponse(w http.ResponseWriter) error
+}
+
+type ConfirmEmailChange200JSONResponse EmailChangeResult
+
+func (response ConfirmEmailChange200JSONResponse) VisitConfirmEmailChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestEmailChangeRequestObject struct {
+	Body *RequestEmailChangeJSONRequestBody
+}
+
+type RequestEmailChangeResponseObject interface {
+	VisitRequestEmailChangeResponse(w http.ResponseWriter) error
+}
+
+type RequestEmailChange204Response struct {
+}
+
+func (response RequestEmailChange204Response) VisitRequestEmailChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RequestEmailChange429Response struct {
+}
+
+func (response RequestEmailChange429Response) VisitRequestEmailChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(429)
+	return nil
+}
+
 type GetCurrentUserPostRequestObject struct {
 }
 
@@ -6085,6 +6209,12 @@ type StrictServerInterface interface {
 	// 更新当前用户资料 (昵称/邮箱)
 	// (PUT /api/user)
 	UpdateCurrentUser(ctx context.Context, request UpdateCurrentUserRequestObject) (UpdateCurrentUserResponseObject, error)
+	// 用新地址收到的验证码确认修改
+	// (POST /api/user/email/confirm)
+	ConfirmEmailChange(ctx context.Context, request ConfirmEmailChangeRequestObject) (ConfirmEmailChangeResponseObject, error)
+	// 申请修改邮箱 —— 给【新地址】发验证码 (不改库)
+	// (POST /api/user/email/request)
+	RequestEmailChange(ctx context.Context, request RequestEmailChangeRequestObject) (RequestEmailChangeResponseObject, error)
 	// 取当前登录用户信息 (POST 版, 空 body)
 	// (POST /api/user/info)
 	GetCurrentUserPost(ctx context.Context, request GetCurrentUserPostRequestObject) (GetCurrentUserPostResponseObject, error)
@@ -8749,6 +8879,68 @@ func (sh *strictHandler) UpdateCurrentUser(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCurrentUserResponseObject); ok {
 		if err := validResponse.VisitUpdateCurrentUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmEmailChange operation middleware
+func (sh *strictHandler) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmEmailChangeRequestObject
+
+	var body ConfirmEmailChangeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConfirmEmailChange(ctx, request.(ConfirmEmailChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmEmailChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmEmailChangeResponseObject); ok {
+		if err := validResponse.VisitConfirmEmailChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestEmailChange operation middleware
+func (sh *strictHandler) RequestEmailChange(w http.ResponseWriter, r *http.Request) {
+	var request RequestEmailChangeRequestObject
+
+	var body RequestEmailChangeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestEmailChange(ctx, request.(RequestEmailChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestEmailChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestEmailChangeResponseObject); ok {
+		if err := validResponse.VisitRequestEmailChangeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

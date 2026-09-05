@@ -7,12 +7,12 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useAuthStore , useHasPermission } from "@/store/authStore";
 import { ProfileStatsRow } from "@/components/home/ProfileStatsRow";
-import { updateUserInfo, updatePassword, getUserInfo } from "@/api/auth";
+import { updateUserInfo, updatePassword, getUserInfo, requestEmailChange, confirmEmailChange } from "@/api/auth";
 import { LoadingSpinner } from "@/components/ui";
 
 const PERM_USER_MANAGE = "user:manage";
 
-type EditMode = "none" | "profile" | "password";
+type EditMode = "none" | "profile" | "password" | "email";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -36,6 +36,11 @@ export default function ProfilePage() {
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  // ⭐ 改邮箱 (批次四 ⑩): 新地址 → 发码 → 输码 → 确认。⛔ 邮箱不再能从资料表单直接改 (会 412)。
+  const [newEmail, setNewEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailCodeSent, setEmailCodeSent] = useState(false);
 
   // Initialize form values when user data is available
   useEffect(() => {
@@ -89,6 +94,9 @@ export default function ProfilePage() {
     setOldPassword("");
     setNewPassword("");
     setConfirmPassword("");
+    setNewEmail("");
+    setEmailCode("");
+    setEmailCodeSent(false);
   }, [user]);
 
   // Save profile changes
@@ -134,9 +142,13 @@ export default function ProfilePage() {
     setError(null);
 
     try {
-      await updatePassword({ oldPassword, newPassword });
-      // 成功 (失败会抛错)
-      setSuccess(t("passwordSuccess"));
+      const advice = await updatePassword({ oldPassword, newPassword });
+      // 成功 (失败会抛错)。⚠️ 命中泄露库也已改成功 —— 后端是警告放行, 这里只是提示。
+      setSuccess(
+        advice.passwordBreached
+          ? t("passwordSuccessBreached", { count: advice.breachCount ?? 0 })
+          : t("passwordSuccess"),
+      );
       setEditMode("none");
       setOldPassword("");
       setNewPassword("");
@@ -148,6 +160,53 @@ export default function ProfilePage() {
       setIsSubmitting(false);
     }
   }, [oldPassword, newPassword, confirmPassword, t]);
+
+  // 改邮箱: 第一步发码 (不改库)
+  const handleSendEmailCode = useCallback(async () => {
+    const addr = newEmail.trim();
+    if (!addr || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) {
+      setError(t("emailInvalid"));
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await requestEmailChange(addr);
+      // ⚠️ 后端对"新地址已被占用"也返回成功 (防枚举), 所以这里只能说"若地址可用则已发码"
+      setEmailCodeSent(true);
+      setSuccess(t("emailCodeSent"));
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("emailChangeFailed"));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [newEmail, t]);
+
+  // 改邮箱: 第二步验码。成功后后端已吊销全部会话并重签当前设备 (token 已由 api 层写回)。
+  const handleConfirmEmail = useCallback(async () => {
+    if (!emailCode.trim()) {
+      setError(t("codeRequired"));
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const r = await confirmEmailChange(emailCode.trim());
+      updateUser({ email: r.newEmail });
+      setEmail(r.newEmail);
+      setSuccess(t("emailChanged"));
+      setEditMode("none");
+      setNewEmail("");
+      setEmailCode("");
+      setEmailCodeSent(false);
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("emailChangeFailed"));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [emailCode, updateUser, t]);
 
   if (authLoading) {
     return (
@@ -250,13 +309,15 @@ export default function ProfilePage() {
                   <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                     {t("email")}
                   </label>
+                  {/* ⛔ 邮箱不能从这里改: 直接写入会绕过验证 (后端返回 412)。走下方「修改邮箱」流程。 */}
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    readOnly
+                    className="w-full px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-not-allowed"
                     placeholder={t("email")}
                   />
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("emailReadonlyHint")}</p>
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -300,11 +361,66 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                   <Mail className="w-5 h-5 text-gray-400" />
-                  <div>
+                  <div className="flex-1">
                     <p className="text-xs text-gray-500 dark:text-gray-400">{t("email")}</p>
                     <p className="text-gray-800 dark:text-gray-200">{user.email || "-"}</p>
                   </div>
+                  {editMode === "none" && (
+                    <button
+                      onClick={() => setEditMode("email")}
+                      className="px-3 py-1.5 text-sm text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
+                    >
+                      {t("changeEmail")}
+                    </button>
+                  )}
                 </div>
+                {editMode === "email" && (
+                  <div className="space-y-3 p-3 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <label className="block text-sm font-medium text-gray-600 dark:text-gray-400">
+                      {t("newEmail")}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={newEmail}
+                        onChange={(e) => setNewEmail(e.target.value)}
+                        disabled={emailCodeSent}
+                        className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:opacity-60"
+                        placeholder={t("newEmail")}
+                      />
+                      <button
+                        onClick={handleSendEmailCode}
+                        disabled={isSubmitting}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50"
+                      >
+                        {emailCodeSent ? t("resendEmailCode") : t("sendEmailCode")}
+                      </button>
+                    </div>
+                    {emailCodeSent && (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={emailCode}
+                          onChange={(e) => setEmailCode(e.target.value)}
+                          className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          placeholder={t("emailCode")}
+                        />
+                        <button
+                          onClick={handleConfirmEmail}
+                          disabled={isSubmitting}
+                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50"
+                        >
+                          {t("confirmEmailChange")}
+                        </button>
+                      </div>
+                    )}
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t("emailChangeHint")}</p>
+                    <button onClick={handleCancel} className="text-sm text-gray-500 hover:underline">
+                      {t("cancel")}
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                   <Shield className="w-5 h-5 text-gray-400" />
                   <div>

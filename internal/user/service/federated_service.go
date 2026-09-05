@@ -4,11 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"log/slog"
 	"math/big"
 	"regexp"
 	"strings"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 

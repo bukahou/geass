@@ -80,7 +80,8 @@
     "resetButton": "パスワードを再設定",
     "resetting": "再設定中...",
     "resetSuccess": "パスワードを再設定しました。新しいパスワードでログインしてください",
-    "errorTraceLabel": "問題番号"
+    "errorTraceLabel": "問題番号",
+    "passwordBreachedWarning": "登録が完了しました。⚠️ このパスワードは既知の情報漏えいで {count} 回確認されています。他で使っていないものへの変更をおすすめします。"
   },
   "media": {
     "episodes": "話数",
@@ -292,7 +293,21 @@
     "passwordMismatch": "パスワードが一致しません",
     "passwordTooShort": "パスワードは6文字以上必要です",
     "passwordSuccess": "パスワードを変更しました",
-    "passwordFailed": "パスワードの変更に失敗しました"
+    "passwordFailed": "パスワードの変更に失敗しました",
+    "passwordSuccessBreached": "パスワードを変更しました。⚠️ 新しいパスワードは既知の情報漏えいで {count} 回確認されています。",
+    "emailReadonlyHint": "メールアドレスは認証後にのみ変更できます。下の「メール変更」をご利用ください。",
+    "changeEmail": "メール変更",
+    "newEmail": "新しいメールアドレス",
+    "sendEmailCode": "認証コードを送信",
+    "resendEmailCode": "再送信",
+    "emailCodeSent": "そのアドレスが利用可能であれば、認証コードを送信しました。",
+    "emailCode": "認証コード",
+    "confirmEmailChange": "変更を確定",
+    "emailChanged": "メールアドレスを変更しました。他の端末はログアウトされました。",
+    "emailChangeFailed": "メールアドレスの変更に失敗しました",
+    "emailChangeHint": "確定すると他の端末はログアウトされ、旧アドレスに通知が届きます。",
+    "emailInvalid": "メールアドレスの形式が正しくありません",
+    "codeRequired": "認証コードを入力してください"
   },
   "userManagement": {
     "title": "ユーザー管理",

@@ -9,6 +9,10 @@
  */
 
 export interface PasswordInput {
-  oldPassword: string;
+  /** 旧口令。⚠️ 【首次设密时可省略】(纯 OIDC 账号加口令)。
+   * ⛔ 但"能否省略"由服务端按库里有没有 hash 判定 ——
+   * 省略它不会跳过校验, 只会得到"凭据无效"。
+   *  */
+  oldPassword?: string;
   newPassword: string;
 }

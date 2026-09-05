@@ -1111,9 +1111,12 @@ func (x *LoginWithIdentityRequest) GetUserAgent() string {
 }
 
 type SendRegisterCodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Username      string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"` // ≥3 字符 (fail-fast 查重)
-	Email         string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`       // 收验证码的邮箱 (查重 + 发码)
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Username string                 `protobuf:"bytes,1,opt,name=username,proto3" json:"username,omitempty"` // ≥3 字符 (fail-fast 查重)
+	Email    string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`       // 收验证码的邮箱 (查重 + 发码)
+	// client_ip 由 gateway 从 CF-Connecting-IP 解析后注入 —— 发码限流的 IP 维度。
+	// ⚠️ 与 LoginRequest.client_ip 同一来源; 空串 = 来源不可信, 只做地址维度限流。
+	ClientIp      string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1158,6 +1161,13 @@ func (x *SendRegisterCodeRequest) GetUsername() string {
 func (x *SendRegisterCodeRequest) GetEmail() string {
 	if x != nil {
 		return x.Email
+	}
+	return ""
+}
+
+func (x *SendRegisterCodeRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
 	}
 	return ""
 }
@@ -1275,10 +1285,15 @@ func (x *RegisterRequest) GetCode() string {
 }
 
 type RegisterResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// ⭐ 注册口令的泄露评估 (§14.3.1 必做; 用户裁决 D5: 警告放行)。
+	// 语义与 UpdatePasswordResponse 的同名字段完全一致。
+	PasswordBreached bool  `protobuf:"varint,2,opt,name=password_breached,json=passwordBreached,proto3" json:"password_breached,omitempty"`
+	BreachCount      int64 `protobuf:"varint,3,opt,name=breach_count,json=breachCount,proto3" json:"breach_count,omitempty"`
+	BreachChecked    bool  `protobuf:"varint,4,opt,name=breach_checked,json=breachChecked,proto3" json:"breach_checked,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RegisterResponse) Reset() {
@@ -1316,6 +1331,27 @@ func (x *RegisterResponse) GetUser() *User {
 		return x.User
 	}
 	return nil
+}
+
+func (x *RegisterResponse) GetPasswordBreached() bool {
+	if x != nil {
+		return x.PasswordBreached
+	}
+	return false
+}
+
+func (x *RegisterResponse) GetBreachCount() int64 {
+	if x != nil {
+		return x.BreachCount
+	}
+	return 0
+}
+
+func (x *RegisterResponse) GetBreachChecked() bool {
+	if x != nil {
+		return x.BreachChecked
+	}
+	return false
 }
 
 type LogoutRequest struct {
@@ -2743,26 +2779,28 @@ func (x *ListLoginHistoryResponse) GetPage() *LoginPage {
 }
 
 // 邮箱验证
-type SendVerifyEmailRequest struct {
+type RequestEmailChangeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	NewEmail      string                 `protobuf:"bytes,1,opt,name=new_email,json=newEmail,proto3" json:"new_email,omitempty"`
+	ClientIp      string                 `protobuf:"bytes,2,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SendVerifyEmailRequest) Reset() {
-	*x = SendVerifyEmailRequest{}
+func (x *RequestEmailChangeRequest) Reset() {
+	*x = RequestEmailChangeRequest{}
 	mi := &file_user_v1_user_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SendVerifyEmailRequest) String() string {
+func (x *RequestEmailChangeRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SendVerifyEmailRequest) ProtoMessage() {}
+func (*RequestEmailChangeRequest) ProtoMessage() {}
 
-func (x *SendVerifyEmailRequest) ProtoReflect() protoreflect.Message {
+func (x *RequestEmailChangeRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_user_v1_user_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2774,111 +2812,134 @@ func (x *SendVerifyEmailRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SendVerifyEmailRequest.ProtoReflect.Descriptor instead.
-func (*SendVerifyEmailRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RequestEmailChangeRequest.ProtoReflect.Descriptor instead.
+func (*RequestEmailChangeRequest) Descriptor() ([]byte, []int) {
 	return file_user_v1_user_proto_rawDescGZIP(), []int{44}
 }
 
-type SendVerifyEmailResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SendVerifyEmailResponse) Reset() {
-	*x = SendVerifyEmailResponse{}
-	mi := &file_user_v1_user_proto_msgTypes[45]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SendVerifyEmailResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SendVerifyEmailResponse) ProtoMessage() {}
-
-func (x *SendVerifyEmailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_user_v1_user_proto_msgTypes[45]
+func (x *RequestEmailChangeRequest) GetNewEmail() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SendVerifyEmailResponse.ProtoReflect.Descriptor instead.
-func (*SendVerifyEmailResponse) Descriptor() ([]byte, []int) {
-	return file_user_v1_user_proto_rawDescGZIP(), []int{45}
-}
-
-type VerifyEmailRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *VerifyEmailRequest) Reset() {
-	*x = VerifyEmailRequest{}
-	mi := &file_user_v1_user_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *VerifyEmailRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*VerifyEmailRequest) ProtoMessage() {}
-
-func (x *VerifyEmailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_v1_user_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use VerifyEmailRequest.ProtoReflect.Descriptor instead.
-func (*VerifyEmailRequest) Descriptor() ([]byte, []int) {
-	return file_user_v1_user_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *VerifyEmailRequest) GetToken() string {
-	if x != nil {
-		return x.Token
+		return x.NewEmail
 	}
 	return ""
 }
 
-type VerifyEmailResponse struct {
+func (x *RequestEmailChangeRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+type RequestEmailChangeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *VerifyEmailResponse) Reset() {
-	*x = VerifyEmailResponse{}
+func (x *RequestEmailChangeResponse) Reset() {
+	*x = RequestEmailChangeResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestEmailChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestEmailChangeResponse) ProtoMessage() {}
+
+func (x *RequestEmailChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestEmailChangeResponse.ProtoReflect.Descriptor instead.
+func (*RequestEmailChangeResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{45}
+}
+
+type ConfirmEmailChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // 发往【新地址】的 6 位码; 新地址本身从服务端记录的 payload 取, ⛔ 不让客户端再报一次
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmEmailChangeRequest) Reset() {
+	*x = ConfirmEmailChangeRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmEmailChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmEmailChangeRequest) ProtoMessage() {}
+
+func (x *ConfirmEmailChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmEmailChangeRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmEmailChangeRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ConfirmEmailChangeRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type ConfirmEmailChangeResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	OldEmail string                 `protobuf:"bytes,1,opt,name=old_email,json=oldEmail,proto3" json:"old_email,omitempty"`
+	NewEmail string                 `protobuf:"bytes,2,opt,name=new_email,json=newEmail,proto3" json:"new_email,omitempty"`
+	// ⭐ 改邮箱吊销【全部】会话 (18.5.1 ③), 然后为当前设备重签 —— 与改密同一形态 (用户裁决 D3)。
+	// 为空 = 没能重签, 前端应提示重新登录。
+	AccessToken      string                 `protobuf:"bytes,3,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	RefreshToken     string                 `protobuf:"bytes,4,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
+	AccessExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=access_expires_at,json=accessExpiresAt,proto3" json:"access_expires_at,omitempty"`
+	RefreshExpiresAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=refresh_expires_at,json=refreshExpiresAt,proto3" json:"refresh_expires_at,omitempty"`
+	RevokedSessions  int32                  `protobuf:"varint,7,opt,name=revoked_sessions,json=revokedSessions,proto3" json:"revoked_sessions,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ConfirmEmailChangeResponse) Reset() {
+	*x = ConfirmEmailChangeResponse{}
 	mi := &file_user_v1_user_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *VerifyEmailResponse) String() string {
+func (x *ConfirmEmailChangeResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*VerifyEmailResponse) ProtoMessage() {}
+func (*ConfirmEmailChangeResponse) ProtoMessage() {}
 
-func (x *VerifyEmailResponse) ProtoReflect() protoreflect.Message {
+func (x *ConfirmEmailChangeResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_user_v1_user_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2890,9 +2951,58 @@ func (x *VerifyEmailResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use VerifyEmailResponse.ProtoReflect.Descriptor instead.
-func (*VerifyEmailResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ConfirmEmailChangeResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmEmailChangeResponse) Descriptor() ([]byte, []int) {
 	return file_user_v1_user_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ConfirmEmailChangeResponse) GetOldEmail() string {
+	if x != nil {
+		return x.OldEmail
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeResponse) GetNewEmail() string {
+	if x != nil {
+		return x.NewEmail
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeResponse) GetRefreshToken() string {
+	if x != nil {
+		return x.RefreshToken
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeResponse) GetAccessExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AccessExpiresAt
+	}
+	return nil
+}
+
+func (x *ConfirmEmailChangeResponse) GetRefreshExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RefreshExpiresAt
+	}
+	return nil
+}
+
+func (x *ConfirmEmailChangeResponse) GetRevokedSessions() int32 {
+	if x != nil {
+		return x.RevokedSessions
+	}
+	return 0
 }
 
 // 找回密码 (此时未登录, 用 email 找回, 不走 metadata)
@@ -2900,6 +3010,7 @@ func (*VerifyEmailResponse) Descriptor() ([]byte, []int) {
 type ForgotPasswordRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	ClientIp      string                 `protobuf:"bytes,2,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"` // 发码限流的 IP 维度, 同 SendRegisterCodeRequest
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2937,6 +3048,13 @@ func (*ForgotPasswordRequest) Descriptor() ([]byte, []int) {
 func (x *ForgotPasswordRequest) GetEmail() string {
 	if x != nil {
 		return x.Email
+	}
+	return ""
+}
+
+func (x *ForgotPasswordRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
 	}
 	return ""
 }
@@ -3390,19 +3508,23 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\vdevice_info\x18\b \x01(\tR\n" +
 	"deviceInfo\x12\x1d\n" +
 	"\n" +
-	"user_agent\x18\t \x01(\tR\tuserAgent\"K\n" +
+	"user_agent\x18\t \x01(\tR\tuserAgent\"h\n" +
 	"\x17SendRegisterCodeRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x14\n" +
-	"\x05email\x18\x02 \x01(\tR\x05email\"\x1a\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1b\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\x1a\n" +
 	"\x18SendRegisterCodeResponse\"\x8f\x01\n" +
 	"\x0fRegisterRequest\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1a\n" +
 	"\bnickname\x18\x03 \x01(\tR\bnickname\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\x12\x12\n" +
-	"\x04code\x18\x05 \x01(\tR\x04code\"5\n" +
+	"\x04code\x18\x05 \x01(\tR\x04code\"\xac\x01\n" +
 	"\x10RegisterResponse\x12!\n" +
-	"\x04user\x18\x01 \x01(\v2\r.user.v1.UserR\x04user\"4\n" +
+	"\x04user\x18\x01 \x01(\v2\r.user.v1.UserR\x04user\x12+\n" +
+	"\x11password_breached\x18\x02 \x01(\bR\x10passwordBreached\x12!\n" +
+	"\fbreach_count\x18\x03 \x01(\x03R\vbreachCount\x12%\n" +
+	"\x0ebreach_checked\x18\x04 \x01(\bR\rbreachChecked\"4\n" +
 	"\rLogoutRequest\x12#\n" +
 	"\rrefresh_token\x18\x01 \x01(\tR\frefreshToken\"\x10\n" +
 	"\x0eLogoutResponse\"5\n" +
@@ -3474,14 +3596,24 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"B\n" +
 	"\x18ListLoginHistoryResponse\x12&\n" +
-	"\x04page\x18\x01 \x01(\v2\x12.user.v1.LoginPageR\x04page\"\x18\n" +
-	"\x16SendVerifyEmailRequest\"\x19\n" +
-	"\x17SendVerifyEmailResponse\"*\n" +
-	"\x12VerifyEmailRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\x15\n" +
-	"\x13VerifyEmailResponse\"-\n" +
+	"\x04page\x18\x01 \x01(\v2\x12.user.v1.LoginPageR\x04page\"U\n" +
+	"\x19RequestEmailChangeRequest\x12\x1b\n" +
+	"\tnew_email\x18\x01 \x01(\tR\bnewEmail\x12\x1b\n" +
+	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\"\x1c\n" +
+	"\x1aRequestEmailChangeResponse\"/\n" +
+	"\x19ConfirmEmailChangeRequest\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\"\xdb\x02\n" +
+	"\x1aConfirmEmailChangeResponse\x12\x1b\n" +
+	"\told_email\x18\x01 \x01(\tR\boldEmail\x12\x1b\n" +
+	"\tnew_email\x18\x02 \x01(\tR\bnewEmail\x12!\n" +
+	"\faccess_token\x18\x03 \x01(\tR\vaccessToken\x12#\n" +
+	"\rrefresh_token\x18\x04 \x01(\tR\frefreshToken\x12F\n" +
+	"\x11access_expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0faccessExpiresAt\x12H\n" +
+	"\x12refresh_expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x10refreshExpiresAt\x12)\n" +
+	"\x10revoked_sessions\x18\a \x01(\x05R\x0frevokedSessions\"J\n" +
 	"\x15ForgotPasswordRequest\x12\x14\n" +
-	"\x05email\x18\x01 \x01(\tR\x05email\"\x18\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1b\n" +
+	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\"\x18\n" +
 	"\x16ForgotPasswordResponse\"c\n" +
 	"\x14ResetPasswordRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x12\n" +
@@ -3504,7 +3636,7 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x10SendRegisterCode\x12 .user.v1.SendRegisterCodeRequest\x1a!.user.v1.SendRegisterCodeResponse\x12?\n" +
 	"\bRegister\x12\x18.user.v1.RegisterRequest\x1a\x19.user.v1.RegisterResponse\x129\n" +
 	"\x06Logout\x12\x16.user.v1.LogoutRequest\x1a\x17.user.v1.LogoutResponse\x12<\n" +
-	"\aRefresh\x12\x17.user.v1.RefreshRequest\x1a\x18.user.v1.RefreshResponse2\xd0\v\n" +
+	"\aRefresh\x12\x17.user.v1.RefreshRequest\x1a\x18.user.v1.RefreshResponse2\xee\v\n" +
 	"\vUserService\x12<\n" +
 	"\aGetInfo\x12\x17.user.v1.GetInfoRequest\x1a\x18.user.v1.GetInfoResponse\x129\n" +
 	"\x06Update\x12\x16.user.v1.UpdateRequest\x1a\x17.user.v1.UpdateResponse\x12Q\n" +
@@ -3518,9 +3650,9 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\vGetSettings\x12\x1b.user.v1.GetSettingsRequest\x1a\x1c.user.v1.GetSettingsResponse\x12Q\n" +
 	"\x0eUpdateSettings\x12\x1e.user.v1.UpdateSettingsRequest\x1a\x1f.user.v1.UpdateSettingsResponse\x12?\n" +
 	"\bGetStats\x12\x18.user.v1.GetStatsRequest\x1a\x19.user.v1.GetStatsResponse\x12W\n" +
-	"\x10ListLoginHistory\x12 .user.v1.ListLoginHistoryRequest\x1a!.user.v1.ListLoginHistoryResponse\x12T\n" +
-	"\x0fSendVerifyEmail\x12\x1f.user.v1.SendVerifyEmailRequest\x1a .user.v1.SendVerifyEmailResponse\x12H\n" +
-	"\vVerifyEmail\x12\x1b.user.v1.VerifyEmailRequest\x1a\x1c.user.v1.VerifyEmailResponse\x12Q\n" +
+	"\x10ListLoginHistory\x12 .user.v1.ListLoginHistoryRequest\x1a!.user.v1.ListLoginHistoryResponse\x12]\n" +
+	"\x12RequestEmailChange\x12\".user.v1.RequestEmailChangeRequest\x1a#.user.v1.RequestEmailChangeResponse\x12]\n" +
+	"\x12ConfirmEmailChange\x12\".user.v1.ConfirmEmailChangeRequest\x1a#.user.v1.ConfirmEmailChangeResponse\x12Q\n" +
 	"\x0eForgotPassword\x12\x1e.user.v1.ForgotPasswordRequest\x1a\x1f.user.v1.ForgotPasswordResponse\x12N\n" +
 	"\rResetPassword\x12\x1d.user.v1.ResetPasswordRequest\x1a\x1e.user.v1.ResetPasswordResponse\x12B\n" +
 	"\tListUsers\x12\x19.user.v1.ListUsersRequest\x1a\x1a.user.v1.ListUsersResponse\x12<\n" +
@@ -3541,63 +3673,63 @@ func file_user_v1_user_proto_rawDescGZIP() []byte {
 
 var file_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
 var file_user_v1_user_proto_goTypes = []any{
-	(*User)(nil),                      // 0: user.v1.User
-	(*Session)(nil),                   // 1: user.v1.Session
-	(*Settings)(nil),                  // 2: user.v1.Settings
-	(*Stats)(nil),                     // 3: user.v1.Stats
-	(*LoginRecord)(nil),               // 4: user.v1.LoginRecord
-	(*LoginPage)(nil),                 // 5: user.v1.LoginPage
-	(*UserPage)(nil),                  // 6: user.v1.UserPage
-	(*LoginRequest)(nil),              // 7: user.v1.LoginRequest
-	(*LoginResponse)(nil),             // 8: user.v1.LoginResponse
-	(*LoginWithIdentityRequest)(nil),  // 9: user.v1.LoginWithIdentityRequest
-	(*SendRegisterCodeRequest)(nil),   // 10: user.v1.SendRegisterCodeRequest
-	(*SendRegisterCodeResponse)(nil),  // 11: user.v1.SendRegisterCodeResponse
-	(*RegisterRequest)(nil),           // 12: user.v1.RegisterRequest
-	(*RegisterResponse)(nil),          // 13: user.v1.RegisterResponse
-	(*LogoutRequest)(nil),             // 14: user.v1.LogoutRequest
-	(*LogoutResponse)(nil),            // 15: user.v1.LogoutResponse
-	(*RefreshRequest)(nil),            // 16: user.v1.RefreshRequest
-	(*RefreshResponse)(nil),           // 17: user.v1.RefreshResponse
-	(*GetInfoRequest)(nil),            // 18: user.v1.GetInfoRequest
-	(*GetInfoResponse)(nil),           // 19: user.v1.GetInfoResponse
-	(*UpdateRequest)(nil),             // 20: user.v1.UpdateRequest
-	(*UpdateResponse)(nil),            // 21: user.v1.UpdateResponse
-	(*UpdatePasswordRequest)(nil),     // 22: user.v1.UpdatePasswordRequest
-	(*UpdatePasswordResponse)(nil),    // 23: user.v1.UpdatePasswordResponse
-	(*GetPermissionsRequest)(nil),     // 24: user.v1.GetPermissionsRequest
-	(*GetPermissionsResponse)(nil),    // 25: user.v1.GetPermissionsResponse
-	(*GrantPermissionRequest)(nil),    // 26: user.v1.GrantPermissionRequest
-	(*GrantPermissionResponse)(nil),   // 27: user.v1.GrantPermissionResponse
-	(*RevokePermissionRequest)(nil),   // 28: user.v1.RevokePermissionRequest
-	(*RevokePermissionResponse)(nil),  // 29: user.v1.RevokePermissionResponse
-	(*ListSessionsRequest)(nil),       // 30: user.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),      // 31: user.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),      // 32: user.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),     // 33: user.v1.RevokeSessionResponse
-	(*RevokeAllSessionsRequest)(nil),  // 34: user.v1.RevokeAllSessionsRequest
-	(*RevokeAllSessionsResponse)(nil), // 35: user.v1.RevokeAllSessionsResponse
-	(*GetSettingsRequest)(nil),        // 36: user.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),       // 37: user.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),     // 38: user.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),    // 39: user.v1.UpdateSettingsResponse
-	(*GetStatsRequest)(nil),           // 40: user.v1.GetStatsRequest
-	(*GetStatsResponse)(nil),          // 41: user.v1.GetStatsResponse
-	(*ListLoginHistoryRequest)(nil),   // 42: user.v1.ListLoginHistoryRequest
-	(*ListLoginHistoryResponse)(nil),  // 43: user.v1.ListLoginHistoryResponse
-	(*SendVerifyEmailRequest)(nil),    // 44: user.v1.SendVerifyEmailRequest
-	(*SendVerifyEmailResponse)(nil),   // 45: user.v1.SendVerifyEmailResponse
-	(*VerifyEmailRequest)(nil),        // 46: user.v1.VerifyEmailRequest
-	(*VerifyEmailResponse)(nil),       // 47: user.v1.VerifyEmailResponse
-	(*ForgotPasswordRequest)(nil),     // 48: user.v1.ForgotPasswordRequest
-	(*ForgotPasswordResponse)(nil),    // 49: user.v1.ForgotPasswordResponse
-	(*ResetPasswordRequest)(nil),      // 50: user.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),     // 51: user.v1.ResetPasswordResponse
-	(*ListUsersRequest)(nil),          // 52: user.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),         // 53: user.v1.ListUsersResponse
-	(*BanUserRequest)(nil),            // 54: user.v1.BanUserRequest
-	(*BanUserResponse)(nil),           // 55: user.v1.BanUserResponse
-	(*timestamppb.Timestamp)(nil),     // 56: google.protobuf.Timestamp
+	(*User)(nil),                       // 0: user.v1.User
+	(*Session)(nil),                    // 1: user.v1.Session
+	(*Settings)(nil),                   // 2: user.v1.Settings
+	(*Stats)(nil),                      // 3: user.v1.Stats
+	(*LoginRecord)(nil),                // 4: user.v1.LoginRecord
+	(*LoginPage)(nil),                  // 5: user.v1.LoginPage
+	(*UserPage)(nil),                   // 6: user.v1.UserPage
+	(*LoginRequest)(nil),               // 7: user.v1.LoginRequest
+	(*LoginResponse)(nil),              // 8: user.v1.LoginResponse
+	(*LoginWithIdentityRequest)(nil),   // 9: user.v1.LoginWithIdentityRequest
+	(*SendRegisterCodeRequest)(nil),    // 10: user.v1.SendRegisterCodeRequest
+	(*SendRegisterCodeResponse)(nil),   // 11: user.v1.SendRegisterCodeResponse
+	(*RegisterRequest)(nil),            // 12: user.v1.RegisterRequest
+	(*RegisterResponse)(nil),           // 13: user.v1.RegisterResponse
+	(*LogoutRequest)(nil),              // 14: user.v1.LogoutRequest
+	(*LogoutResponse)(nil),             // 15: user.v1.LogoutResponse
+	(*RefreshRequest)(nil),             // 16: user.v1.RefreshRequest
+	(*RefreshResponse)(nil),            // 17: user.v1.RefreshResponse
+	(*GetInfoRequest)(nil),             // 18: user.v1.GetInfoRequest
+	(*GetInfoResponse)(nil),            // 19: user.v1.GetInfoResponse
+	(*UpdateRequest)(nil),              // 20: user.v1.UpdateRequest
+	(*UpdateResponse)(nil),             // 21: user.v1.UpdateResponse
+	(*UpdatePasswordRequest)(nil),      // 22: user.v1.UpdatePasswordRequest
+	(*UpdatePasswordResponse)(nil),     // 23: user.v1.UpdatePasswordResponse
+	(*GetPermissionsRequest)(nil),      // 24: user.v1.GetPermissionsRequest
+	(*GetPermissionsResponse)(nil),     // 25: user.v1.GetPermissionsResponse
+	(*GrantPermissionRequest)(nil),     // 26: user.v1.GrantPermissionRequest
+	(*GrantPermissionResponse)(nil),    // 27: user.v1.GrantPermissionResponse
+	(*RevokePermissionRequest)(nil),    // 28: user.v1.RevokePermissionRequest
+	(*RevokePermissionResponse)(nil),   // 29: user.v1.RevokePermissionResponse
+	(*ListSessionsRequest)(nil),        // 30: user.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),       // 31: user.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),       // 32: user.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),      // 33: user.v1.RevokeSessionResponse
+	(*RevokeAllSessionsRequest)(nil),   // 34: user.v1.RevokeAllSessionsRequest
+	(*RevokeAllSessionsResponse)(nil),  // 35: user.v1.RevokeAllSessionsResponse
+	(*GetSettingsRequest)(nil),         // 36: user.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),        // 37: user.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),      // 38: user.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),     // 39: user.v1.UpdateSettingsResponse
+	(*GetStatsRequest)(nil),            // 40: user.v1.GetStatsRequest
+	(*GetStatsResponse)(nil),           // 41: user.v1.GetStatsResponse
+	(*ListLoginHistoryRequest)(nil),    // 42: user.v1.ListLoginHistoryRequest
+	(*ListLoginHistoryResponse)(nil),   // 43: user.v1.ListLoginHistoryResponse
+	(*RequestEmailChangeRequest)(nil),  // 44: user.v1.RequestEmailChangeRequest
+	(*RequestEmailChangeResponse)(nil), // 45: user.v1.RequestEmailChangeResponse
+	(*ConfirmEmailChangeRequest)(nil),  // 46: user.v1.ConfirmEmailChangeRequest
+	(*ConfirmEmailChangeResponse)(nil), // 47: user.v1.ConfirmEmailChangeResponse
+	(*ForgotPasswordRequest)(nil),      // 48: user.v1.ForgotPasswordRequest
+	(*ForgotPasswordResponse)(nil),     // 49: user.v1.ForgotPasswordResponse
+	(*ResetPasswordRequest)(nil),       // 50: user.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),      // 51: user.v1.ResetPasswordResponse
+	(*ListUsersRequest)(nil),           // 52: user.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),          // 53: user.v1.ListUsersResponse
+	(*BanUserRequest)(nil),             // 54: user.v1.BanUserRequest
+	(*BanUserResponse)(nil),            // 55: user.v1.BanUserResponse
+	(*timestamppb.Timestamp)(nil),      // 56: google.protobuf.Timestamp
 }
 var file_user_v1_user_proto_depIdxs = []int32{
 	56, // 0: user.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
@@ -3626,62 +3758,64 @@ var file_user_v1_user_proto_depIdxs = []int32{
 	2,  // 23: user.v1.UpdateSettingsResponse.settings:type_name -> user.v1.Settings
 	3,  // 24: user.v1.GetStatsResponse.stats:type_name -> user.v1.Stats
 	5,  // 25: user.v1.ListLoginHistoryResponse.page:type_name -> user.v1.LoginPage
-	6,  // 26: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
-	7,  // 27: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
-	9,  // 28: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
-	10, // 29: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
-	12, // 30: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
-	14, // 31: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
-	16, // 32: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
-	18, // 33: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
-	20, // 34: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
-	22, // 35: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
-	24, // 36: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
-	26, // 37: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
-	28, // 38: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
-	30, // 39: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
-	32, // 40: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
-	34, // 41: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
-	36, // 42: user.v1.UserService.GetSettings:input_type -> user.v1.GetSettingsRequest
-	38, // 43: user.v1.UserService.UpdateSettings:input_type -> user.v1.UpdateSettingsRequest
-	40, // 44: user.v1.UserService.GetStats:input_type -> user.v1.GetStatsRequest
-	42, // 45: user.v1.UserService.ListLoginHistory:input_type -> user.v1.ListLoginHistoryRequest
-	44, // 46: user.v1.UserService.SendVerifyEmail:input_type -> user.v1.SendVerifyEmailRequest
-	46, // 47: user.v1.UserService.VerifyEmail:input_type -> user.v1.VerifyEmailRequest
-	48, // 48: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
-	50, // 49: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
-	52, // 50: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
-	54, // 51: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
-	8,  // 52: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
-	8,  // 53: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
-	11, // 54: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
-	13, // 55: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
-	15, // 56: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
-	17, // 57: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
-	19, // 58: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
-	21, // 59: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
-	23, // 60: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
-	25, // 61: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
-	27, // 62: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
-	29, // 63: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
-	31, // 64: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
-	33, // 65: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
-	35, // 66: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
-	37, // 67: user.v1.UserService.GetSettings:output_type -> user.v1.GetSettingsResponse
-	39, // 68: user.v1.UserService.UpdateSettings:output_type -> user.v1.UpdateSettingsResponse
-	41, // 69: user.v1.UserService.GetStats:output_type -> user.v1.GetStatsResponse
-	43, // 70: user.v1.UserService.ListLoginHistory:output_type -> user.v1.ListLoginHistoryResponse
-	45, // 71: user.v1.UserService.SendVerifyEmail:output_type -> user.v1.SendVerifyEmailResponse
-	47, // 72: user.v1.UserService.VerifyEmail:output_type -> user.v1.VerifyEmailResponse
-	49, // 73: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
-	51, // 74: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
-	53, // 75: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
-	55, // 76: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
-	52, // [52:77] is the sub-list for method output_type
-	27, // [27:52] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	56, // 26: user.v1.ConfirmEmailChangeResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	56, // 27: user.v1.ConfirmEmailChangeResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	6,  // 28: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
+	7,  // 29: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
+	9,  // 30: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
+	10, // 31: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
+	12, // 32: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
+	14, // 33: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
+	16, // 34: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
+	18, // 35: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
+	20, // 36: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
+	22, // 37: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
+	24, // 38: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
+	26, // 39: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
+	28, // 40: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
+	30, // 41: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
+	32, // 42: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
+	34, // 43: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
+	36, // 44: user.v1.UserService.GetSettings:input_type -> user.v1.GetSettingsRequest
+	38, // 45: user.v1.UserService.UpdateSettings:input_type -> user.v1.UpdateSettingsRequest
+	40, // 46: user.v1.UserService.GetStats:input_type -> user.v1.GetStatsRequest
+	42, // 47: user.v1.UserService.ListLoginHistory:input_type -> user.v1.ListLoginHistoryRequest
+	44, // 48: user.v1.UserService.RequestEmailChange:input_type -> user.v1.RequestEmailChangeRequest
+	46, // 49: user.v1.UserService.ConfirmEmailChange:input_type -> user.v1.ConfirmEmailChangeRequest
+	48, // 50: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
+	50, // 51: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
+	52, // 52: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
+	54, // 53: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
+	8,  // 54: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
+	8,  // 55: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
+	11, // 56: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
+	13, // 57: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
+	15, // 58: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
+	17, // 59: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
+	19, // 60: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
+	21, // 61: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
+	23, // 62: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
+	25, // 63: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
+	27, // 64: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
+	29, // 65: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
+	31, // 66: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
+	33, // 67: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
+	35, // 68: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
+	37, // 69: user.v1.UserService.GetSettings:output_type -> user.v1.GetSettingsResponse
+	39, // 70: user.v1.UserService.UpdateSettings:output_type -> user.v1.UpdateSettingsResponse
+	41, // 71: user.v1.UserService.GetStats:output_type -> user.v1.GetStatsResponse
+	43, // 72: user.v1.UserService.ListLoginHistory:output_type -> user.v1.ListLoginHistoryResponse
+	45, // 73: user.v1.UserService.RequestEmailChange:output_type -> user.v1.RequestEmailChangeResponse
+	47, // 74: user.v1.UserService.ConfirmEmailChange:output_type -> user.v1.ConfirmEmailChangeResponse
+	49, // 75: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
+	51, // 76: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
+	53, // 77: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
+	55, // 78: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
+	54, // [54:79] is the sub-list for method output_type
+	29, // [29:54] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_user_v1_user_proto_init() }

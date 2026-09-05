@@ -26,13 +26,11 @@ import (
 type SessionRepository interface {
 	Insert(ctx context.Context, s *model.Session) error
 
-
 	// ListValidByUserID 取用户全部有效 session ("我的设备")。
 	ListValidByUserID(ctx context.Context, userID binuuid.ID) ([]*model.Session, error)
 
 	// Revoke 标记单个 session 失效 (is_valid=0)。
 	Revoke(ctx context.Context, sessionID int64) (rowsAffected int64, err error)
-
 
 	// RevokeAllByUserID 失效用户全部 session ("全部登出")。
 	RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error
@@ -73,7 +71,6 @@ func (r *sessionRepository) Revoke(ctx context.Context, sessionID int64) (int64,
 	}
 	return res.RowsAffected, nil
 }
-
 
 func (r *sessionRepository) RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error {
 	return r.db.WithContext(ctx).

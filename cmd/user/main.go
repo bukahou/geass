@@ -21,7 +21,6 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/config"
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/service"
-	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/gormdb"
 	"github.com/bukahou/geass-v3/pkg/localauth"
@@ -58,7 +57,6 @@ func main() {
 	slog.Info("user 服务启动中",
 		"grpc_port", cfg.GRPCPort,
 		"auth_grpc_url", cfg.AuthGRPCURL,
-		"verification_store", cfg.VerificationStore,
 		"mailer", cfg.Mailer,
 		"server_kind", cfg.ServerKind,
 	)
@@ -71,23 +69,6 @@ func main() {
 	}
 
 	authClient := client.NewAuthClient(cfg.AuthGRPCURL)
-
-	// ---- verification.Store 选实现 (按 env) ----
-	// 验证码存储的两类失败要分开处置 (详见 verification.ErrUnavailable 的说明):
-	// 连不上 Redis → 降级为内存实现继续启动, 保住登录等不碰它的功能;
-	// 配置写错   → 立刻炸, 那不会自愈。
-	verifStore, err := buildVerificationStore(cfg)
-	if errors.Is(err, verification.ErrUnavailable) {
-		slog.Error("Redis 连接失败, 验证码存储【降级为进程内存】—— 登录/会话/profile 不受影响, "+
-			"但注册与忘记密码在多副本下会随机失败(码存 Pod A, 验码可能落到 Pod B)。"+
-			"⚠️ 降级【不会自动恢复】: Redis 回来后需重启本服务才会重新使用 Redis",
-			"store", cfg.VerificationStore, "err", err)
-		verifStore = verification.NewMemoryStore()
-	} else if err != nil {
-		slog.Error("验证码存储【配置错误】, 拒绝启动 (这不会自愈, 需修配置)",
-			"store", cfg.VerificationStore, "err", err)
-		os.Exit(1)
-	}
 
 	// ---- mailer.Mailer 选实现 (按 env) ----
 	mailerSvc, err := buildMailer(cfg)
@@ -146,8 +127,9 @@ func main() {
 	if err := user.Register(mux, user.Deps{
 		DB:         gormDB,
 		AuthClient: authClient,
-		VerifStore: verifStore,
-		Mailer:     mailerSvc,
+		// ⭐ 批次四: 验证码 pepper (凭证, 来自 K8s Secret / 本地 env)
+		VerificationPepper: []byte(cfg.VerificationPepper),
+		Mailer:             mailerSvc,
 		AuthSvcCfg: service.AuthServiceConfig{
 			AccessTokenTTL:  time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
 			RefreshTokenTTL: time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
@@ -175,22 +157,6 @@ func main() {
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
 		os.Exit(1)
-	}
-}
-
-// buildVerificationStore 按 env 选 store 实现 (Registry 风格)。
-func buildVerificationStore(cfg config.Config) (verification.Store, error) {
-	switch cfg.VerificationStore {
-	case "redis-sentinel":
-		return verification.NewRedisSentinelStore(
-			cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB, cfg.RedisKeyPrefix)
-	case "redis":
-		return verification.NewRedisStore(cfg.RedisURL, cfg.RedisKeyPrefix)
-	case "memory", "":
-		// ⚠️ 进程内存: 仅本地开发。多副本部署下发码与验码可能落在不同 Pod, 注册会随机失败。
-		return verification.NewMemoryStore(), nil
-	default:
-		return nil, fmtError("不支持的 verification store: " + cfg.VerificationStore)
 	}
 }
 

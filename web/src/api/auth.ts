@@ -9,6 +9,7 @@
  * 注: getUserInfo/updateUserInfo/updatePassword 是认证端点 (/api/user/*),
  * 后端 BFF 尚未做 (需鉴权中间件), 暂保留旧 service.post (待 user profile BFF 完成后迁)。
  */
+import { updateStoredToken } from "@/api/core/request";
 import {
   login as loginApi,
   register as registerApi,
@@ -22,6 +23,8 @@ import {
   getCurrentUserPost as getCurrentUserApi,
   updateCurrentUser as updateCurrentUserApi,
   updatePassword as updatePasswordApi,
+  requestEmailChange as requestEmailChangeApi,
+  confirmEmailChange as confirmEmailChangeApi,
 } from "@/api/generated/user/user";
 import type {AuthUser} from "@/api/generated/model";
 import type { User } from "@/types/auth";
@@ -93,18 +96,36 @@ export async function sendRegisterCode(params: { username: string; email: string
 }
 
 /** 注册 (校验邮箱验证码; 返回用户; 不自动登录) */
+/** 口令泄露评估 (后端 §14: 警告放行, 命中也照办, 只把警告带给前端提示)。 */
+export interface PasswordAdvice {
+  /** 出现在已知泄露集合中 */
+  passwordBreached: boolean;
+  /** 出现次数 —— 警告的说服力几乎全在这个数字上 */
+  breachCount?: number;
+  /**
+   * 是否真的检查了。⚠️ false 有两种成因 (未启用 / 查询失败), 对用户没有区别:
+   * "没有警告" 都【不等于】"这个口令是安全的"。⛔ 不得把 false 显示成"口令安全"。
+   */
+  breachChecked: boolean;
+}
+
 export async function register(params: {
   username: string;
   password: string;
   email: string;
   code: string;
   nickname?: string;
-}): Promise<User> {
-  const u = (await registerApi(params)) as any;
-  if (!u?.id) {
-    throw isApiErrorBody(u) ? new ApiError(u) : new ApiError({ code: "internal", message: "注册失败" });
+}): Promise<{ user: User } & PasswordAdvice> {
+  const r = (await registerApi(params)) as any;
+  if (!r?.user?.id) {
+    throw isApiErrorBody(r) ? new ApiError(r) : new ApiError({ code: "internal", message: "注册失败" });
   }
-  return toUser(u);
+  return {
+    user: toUser(r.user),
+    passwordBreached: !!r.passwordBreached,
+    breachCount: r.breachCount,
+    breachChecked: !!r.breachChecked,
+  };
 }
 
 /** 发重置密码验证码 (防枚举: 邮箱不存在也成功返回, 不抛错) */
@@ -142,6 +163,35 @@ export async function updateUserInfo(params: { name: string; email: string }): P
   return toUser((await updateCurrentUserApi(params)) as AuthUser);
 }
 
-export async function updatePassword(params: { oldPassword: string; newPassword: string }): Promise<void> {
-  await updatePasswordApi(params);
+/**
+ * 改密。⚠️ 后端会吊销【全部】会话并为当前设备重签一对新 token ——
+ * 这里必须把它们写回存储, 否则用户改完密码下一次请求就掉线。
+ * 返回泄露评估供页面提示。
+ */
+export async function updatePassword(params: { oldPassword: string; newPassword: string }): Promise<PasswordAdvice> {
+  const r = (await updatePasswordApi(params)) as any;
+  if (r?.accessToken && r?.refreshToken) {
+    updateStoredToken(r.accessToken, r.refreshToken);
+  }
+  return {
+    passwordBreached: !!r?.passwordBreached,
+    breachCount: r?.breachCount,
+    breachChecked: !!r?.breachChecked,
+  };
+}
+
+/** 申请改邮箱: 给【新地址】发验证码, 不改库。已被占用也返回成功 (防枚举)。 */
+export async function requestEmailChange(newEmail: string): Promise<void> {
+  await requestEmailChangeApi({ newEmail });
+}
+
+/**
+ * 用新地址收到的验证码确认。⚠️ 后端吊销全部会话并重签当前设备 —— 同改密, 必须写回 token。
+ */
+export async function confirmEmailChange(code: string): Promise<{ oldEmail: string; newEmail: string }> {
+  const r = (await confirmEmailChangeApi({ code })) as any;
+  if (r?.accessToken && r?.refreshToken) {
+    updateStoredToken(r.accessToken, r.refreshToken);
+  }
+  return { oldEmail: r?.oldEmail ?? "", newEmail: r?.newEmail ?? "" };
 }

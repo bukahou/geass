@@ -352,68 +352,63 @@ func (a *UserAPI) ListLoginHistory(ctx context.Context, req *connect.Request[use
 
 // ============ 邮箱验证 ============
 
-func (a *UserAPI) SendVerifyEmail(ctx context.Context, req *connect.Request[userv1.SendVerifyEmailRequest]) (*connect.Response[userv1.SendVerifyEmailResponse], error) {
+// ============ 改邮箱 (批次四 ⑩) ============
+
+func (a *UserAPI) RequestEmailChange(ctx context.Context, req *connect.Request[userv1.RequestEmailChangeRequest]) (*connect.Response[userv1.RequestEmailChangeResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
-
-	err = a.svc.SendVerifyEmail(ctx, userID)
-	if errors.Is(err, service.ErrUserNotFound) {
-		return nil, notFound(err)
+	if err := a.svc.RequestEmailChange(ctx, userID, req.Msg.GetNewEmail(), req.Msg.GetClientIp()); err != nil {
+		return nil, mapVerificationError(err)
 	}
-	if errors.Is(err, service.ErrEmailNotSet) {
-		return nil, invalidArg(err)
-	}
-	if err != nil {
-		return nil, internalErr(err)
-	}
-
-	return connect.NewResponse(&userv1.SendVerifyEmailResponse{}), nil
+	return connect.NewResponse(&userv1.RequestEmailChangeResponse{}), nil
 }
 
-func (a *UserAPI) VerifyEmail(ctx context.Context, req *connect.Request[userv1.VerifyEmailRequest]) (*connect.Response[userv1.VerifyEmailResponse], error) {
-	// 注: VerifyEmail 不需要 metadata (用户可能未登录就点击邮件链接)
-	err := a.svc.VerifyEmail(ctx, req.Msg.GetToken())
-	if errors.Is(err, service.ErrInvalidToken) {
-		return nil, invalidArg(err)
-	}
+func (a *UserAPI) ConfirmEmailChange(ctx context.Context, req *connect.Request[userv1.ConfirmEmailChangeRequest]) (*connect.Response[userv1.ConfirmEmailChangeResponse], error) {
+	userID, err := extractUserID(req)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, err
 	}
-
-	return connect.NewResponse(&userv1.VerifyEmailResponse{}), nil
+	out, err := a.svc.ConfirmEmailChange(ctx, service.ConfirmEmailChangeInput{
+		UserID: userID, Code: req.Msg.GetCode(),
+		CurrentSessionID: extractSessionID(req),
+		DeviceInfo:       req.Header().Get("User-Agent"),
+	})
+	if err != nil {
+		return nil, mapVerificationError(err)
+	}
+	resp := &userv1.ConfirmEmailChangeResponse{
+		OldEmail: out.OldEmail, NewEmail: out.NewEmail, RevokedSessions: int32(out.RevokedCount),
+	}
+	// ⚠️ 没能重签时留空 —— 前端据此提示"请重新登录"。⛔ 不填空串冒充。
+	if re := out.Reissued; re.RefreshToken != "" {
+		resp.RefreshToken, resp.AccessToken = re.RefreshToken, re.AccessToken
+		if !re.Session.ExpiresAt.IsZero() {
+			resp.RefreshExpiresAt = timestamppb.New(re.Session.ExpiresAt)
+		}
+		if !re.AccessExpiresAt.IsZero() {
+			resp.AccessExpiresAt = timestamppb.New(re.AccessExpiresAt)
+		}
+	}
+	return connect.NewResponse(resp), nil
 }
 
 // ============ 找回密码 ============
 
 func (a *UserAPI) ForgotPassword(ctx context.Context, req *connect.Request[userv1.ForgotPasswordRequest]) (*connect.Response[userv1.ForgotPasswordResponse], error) {
-	// 未登录, 不需 metadata
-	if err := a.svc.ForgotPassword(ctx, req.Msg.GetEmail()); err != nil {
-		return nil, internalErr(err)
+	// 未登录, 不需 metadata。⭐ 对外永远成功 (除限流) —— 防枚举。
+	if err := a.svc.ForgotPassword(ctx, req.Msg.GetEmail(), req.Msg.GetClientIp()); err != nil {
+		return nil, mapVerificationError(err)
 	}
 	return connect.NewResponse(&userv1.ForgotPasswordResponse{}), nil
 }
 
 func (a *UserAPI) ResetPassword(ctx context.Context, req *connect.Request[userv1.ResetPasswordRequest]) (*connect.Response[userv1.ResetPasswordResponse], error) {
 	// 未登录, 不需 metadata
-	err := a.svc.ResetPassword(ctx, req.Msg.GetEmail(), req.Msg.GetCode(), req.Msg.GetNewPassword())
-	if errors.Is(err, service.ErrInvalidCode) {
-		return nil, invalidArg(err)
+	if _, err := a.svc.ResetPassword(ctx, req.Msg.GetEmail(), req.Msg.GetCode(), req.Msg.GetNewPassword()); err != nil {
+		return nil, mapVerificationError(err)
 	}
-	if errors.Is(err, service.ErrPasswordOpOnFederated) {
-		return nil, invalidArg(err)
-	}
-	// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
-	// 下面的 internalErr 兜底变成 5xx —— 而超长这条从公开的注册接口
-	// 无需任何凭据即可触发, 且专门命中用长 passphrase 的人。
-	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
-		return nil, invalidArg(err)
-	}
-	if err != nil {
-		return nil, internalErr(err)
-	}
-
 	return connect.NewResponse(&userv1.ResetPasswordResponse{}), nil
 }
 
@@ -481,4 +476,31 @@ func (a *UserAPI) BanUser(ctx context.Context, req *connect.Request[userv1.BanUs
 	}
 
 	return connect.NewResponse(&userv1.BanUserResponse{}), nil
+}
+
+// mapVerificationError 把批次四模块的错误码映射成 connect 码。
+//
+// ⚠️ CodeInvalidCode 对外是一个笼统的 400: 「根本没有 / 码错 / 已过期 / 试太多次」
+// 都是它 —— 区分只发生在模块内部 (计不计 attempts)。
+func mapVerificationError(err error) error {
+	switch localauth.CodeOf(err) {
+	case localauth.CodeTooManyRequests:
+		return connect.NewError(connect.CodeResourceExhausted, err)
+	case localauth.CodeInvalidCode:
+		return invalidArg(err)
+	case localauth.CodeUsernameTaken, localauth.CodeEmailTaken:
+		return alreadyExists(err)
+	case localauth.CodeAdmissionDenied:
+		return permissionDenied(err)
+	case localauth.CodeInvalidCredentials:
+		return unauthenticated(err)
+	case localauth.CodePasswordTooShort, localauth.CodePasswordTooLong:
+		return invalidArg(err)
+	case localauth.CodeLookupUnavailable:
+		return internalErr(err)
+	}
+	if errors.Is(err, service.ErrUserNotFound) {
+		return notFound(err)
+	}
+	return internalErr(err)
 }

@@ -9,7 +9,6 @@ import (
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/service"
 )
 
@@ -101,12 +100,10 @@ func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[use
 	err := a.svc.SendRegisterCode(ctx, service.SendRegisterCodeInput{
 		Username: req.Msg.GetUsername(),
 		Email:    req.Msg.GetEmail(),
+		ClientIP: req.Msg.GetClientIp(),
 	})
-	if errors.Is(err, service.ErrUsernameTaken) || errors.Is(err, service.ErrEmailTaken) {
-		return nil, alreadyExists(err)
-	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, mapVerificationError(err)
 	}
 	return connect.NewResponse(&userv1.SendRegisterCodeResponse{}), nil
 }
@@ -114,31 +111,23 @@ func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[use
 // ============ Register ============
 
 func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.RegisterRequest]) (*connect.Response[userv1.RegisterResponse], error) {
-	user, err := a.svc.Register(ctx, service.RegisterInput{
+	user, advice, err := a.svc.Register(ctx, service.RegisterInput{
 		Username: req.Msg.GetUsername(),
 		Password: req.Msg.GetPassword(),
 		Nickname: req.Msg.GetNickname(),
 		Email:    req.Msg.GetEmail(),
 		Code:     req.Msg.GetCode(),
 	})
-	if errors.Is(err, service.ErrUsernameTaken) || errors.Is(err, service.ErrEmailTaken) {
-		return nil, alreadyExists(err)
-	}
-	if errors.Is(err, service.ErrInvalidCode) {
-		return nil, invalidArg(err)
-	}
-	// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
-	// 下面的 internalErr 兜底变成 5xx —— 而超长这条从公开的注册接口
-	// 无需任何凭据即可触发, 且专门命中用长 passphrase 的人。
-	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
-		return nil, invalidArg(err)
-	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, mapVerificationError(err)
 	}
-
-	resp := connect.NewResponse(&userv1.RegisterResponse{User: userToProto(user, nil)}) // ⭐ 新注册用户权限集为空, 这是正确的
-	return resp, nil
+	return connect.NewResponse(&userv1.RegisterResponse{
+		User: userToProto(user, nil), // ⭐ 新注册用户权限集为空, 这是正确的
+		// ⭐ 泄露评估必须带出去 —— 警告放行的前提是前端能提示。
+		PasswordBreached: advice.Breached,
+		BreachCount:      int64(advice.BreachCount),
+		BreachChecked:    advice.Checked,
+	}), nil
 }
 
 // ============ Logout ============

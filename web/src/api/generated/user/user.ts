@@ -9,6 +9,10 @@
  */
 import type {
   AuthUser,
+  EmailChangeConfirmInput,
+  EmailChangeRequestInput,
+  EmailChangeResult,
+  PasswordChangeResult,
   PasswordInput,
   UpdateUserInput
 } from '../model';
@@ -42,12 +46,42 @@ export const updateCurrentUser = (
       );
     }
   /**
+ * 18.3.4: 安全出口划在「验证」不在「触碰」。本步只发码, email / emailVerified 纹丝不动。 新地址已被占用时仍返回 204 (防枚举), 但发给该地址的是一封「已有账号」通知而不是码。
+ *
+ * @summary 申请修改邮箱 —— 给【新地址】发验证码 (不改库)
+ */
+export const requestEmailChange = (
+    emailChangeRequestInput: EmailChangeRequestInput,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/user/email/request`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeRequestInput
+    },
+      );
+    }
+  /**
+ * 验证与写入是同一步。成功后: 通知旧地址 (18.5.1 ②)、吊销全部会话并为当前设备重签 (③)。 ⚠️ 前端必须用响应里的新 token 覆盖存储, 否则下一次请求就掉线。
+ *
+ * @summary 用新地址收到的验证码确认修改
+ */
+export const confirmEmailChange = (
+    emailChangeConfirmInput: EmailChangeConfirmInput,
+ ) => {
+      return orvalMutator<EmailChangeResult>(
+      {url: `/api/user/email/confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailChangeConfirmInput
+    },
+      );
+    }
+  /**
  * @summary 修改密码
  */
 export const updatePassword = (
     passwordInput: PasswordInput,
  ) => {
-      return orvalMutator<void>(
+      return orvalMutator<PasswordChangeResult>(
       {url: `/api/user/password`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: passwordInput
@@ -56,4 +90,6 @@ export const updatePassword = (
     }
   export type GetCurrentUserPostResult = NonNullable<Awaited<ReturnType<typeof getCurrentUserPost>>>
 export type UpdateCurrentUserResult = NonNullable<Awaited<ReturnType<typeof updateCurrentUser>>>
+export type RequestEmailChangeResult = NonNullable<Awaited<ReturnType<typeof requestEmailChange>>>
+export type ConfirmEmailChangeResult = NonNullable<Awaited<ReturnType<typeof confirmEmailChange>>>
 export type UpdatePasswordResult = NonNullable<Awaited<ReturnType<typeof updatePassword>>>

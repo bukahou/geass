@@ -11,10 +11,8 @@ import (
 	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/localauth"
 
-	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
-	"github.com/bukahou/geass-v3/internal/user/verification"
 )
 
 // 业务错误。
@@ -111,12 +109,14 @@ type UserService interface {
 	ListLoginHistory(ctx context.Context, userID binuuid.ID, page, pageSize int) (*LoginHistoryPage, error)
 
 	// 邮箱验证
-	SendVerifyEmail(ctx context.Context, userID binuuid.ID) error
-	VerifyEmail(ctx context.Context, token string) error
+	// RequestEmailChange / ConfirmEmailChange 改邮箱 (批次四 ⑩, 18.5.1)。
+	// 旧的 SendVerifyEmail / VerifyEmail 已并入 (用户裁决 D6)。
+	RequestEmailChange(ctx context.Context, userID binuuid.ID, newEmail, clientIP string) error
+	ConfirmEmailChange(ctx context.Context, in ConfirmEmailChangeInput) (localauth.EmailChangeOutcome, error)
 
 	// 找回密码 (验证码式: ForgotPassword 发码, ResetPassword 验码 + 改密)
-	ForgotPassword(ctx context.Context, email string) error
-	ResetPassword(ctx context.Context, email, code, newPwd string) error
+	ForgotPassword(ctx context.Context, email, clientIP string) error
+	ResetPassword(ctx context.Context, email, code, newPwd string) (localauth.PasswordAdvice, error)
 
 	// admin
 	ListUsers(ctx context.Context, callerUserID binuuid.ID, page, pageSize int, statusFilter string) (*UserPage, error)
@@ -137,7 +137,10 @@ type userService struct {
 	passwordGuard *localauth.PasswordGuard
 	// revocation 让封禁/强制登出对【已签发的 access token】立即生效。
 	// ⚠️ nil 表示不启用 —— 退化成等 access TTL 到期。
-	revocation  *localauth.RevocationChecker
+	revocation *localauth.RevocationChecker
+	// recovery / emailChange 批次四的两条编排 (进模块)。
+	recovery    *localauth.RecoveryGuard
+	emailChange *localauth.EmailChangeGuard
 	cache       cache.Cache
 	permRepo    repository.PermissionRepository
 	cfg         UserServiceConfig
@@ -146,8 +149,6 @@ type userService struct {
 	settingRepo repository.SettingRepository
 	statsRepo   repository.StatsRepository
 	loginRepo   repository.LoginRepository
-	verifStore  verification.Store
-	mailer      mailer.Mailer
 }
 
 // NewUserService 工厂构造。
@@ -163,8 +164,8 @@ func NewUserService(
 	sessions *localauth.SessionGuard,
 	passwordGuard *localauth.PasswordGuard,
 	revocation *localauth.RevocationChecker,
-	verifStore verification.Store,
-	mailerSvc mailer.Mailer,
+	recovery *localauth.RecoveryGuard,
+	emailChange *localauth.EmailChangeGuard,
 ) UserService {
 	if cfg.VerifyEmailTTL <= 0 {
 		cfg.VerifyEmailTTL = 24 * time.Hour
@@ -184,8 +185,8 @@ func NewUserService(
 		sessions:      sessions,
 		passwordGuard: passwordGuard,
 		revocation:    revocation,
-		verifStore:    verifStore,
-		mailer:        mailerSvc,
+		recovery:      recovery,
+		emailChange:   emailChange,
 	}
 }
 
