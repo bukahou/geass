@@ -82,7 +82,7 @@ func (s *userService) BanUser(ctx context.Context, callerUserID, targetUserID bi
 		// ⚠️ 失败不中断封禁 —— 会话已经吊销了, §7.7 也会在下次 refresh
 		// 时拦住, 只是少了"立刻"这一层。但必须留痕。
 		if s.revocation != nil {
-			if err := s.revocation.Revoke(ctx, targetUserID.String(), time.Now()); err != nil {
+			if err := s.revocation.RevokeIssuedThrough(ctx, targetUserID.String(), time.Now()); err != nil {
 				slog.WarnContext(ctx, "封禁时推进吊销纪元失败, access token 将延迟到过期后才失效",
 					"event", string(localauth.EventRevocationWriteFailed),
 					"user_id", targetUserID.String(), "err", err)

@@ -355,7 +355,7 @@ func (s *userService) RevokeAllSessions(ctx context.Context, userID binuuid.ID) 
 	// ⛔ 否则用户点了"登出所有设备"之后, 那些设备还能继续用满 15 分钟,
 	// 而这个按钮的全部意义就是"现在就断掉"。
 	if s.revocation != nil {
-		if err := s.revocation.Revoke(ctx, userID.String(), time.Now()); err != nil {
+		if err := s.revocation.RevokeIssuedThrough(ctx, userID.String(), time.Now()); err != nil {
 			slog.WarnContext(ctx, "全部登出时推进吊销纪元失败, access token 将延迟到过期后才失效",
 				"event", string(localauth.EventRevocationWriteFailed),
 				"user_id", userID.String(), "err", err)
