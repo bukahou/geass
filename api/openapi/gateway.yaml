@@ -1105,6 +1105,50 @@ paths:
               schema:
                 $ref: '#/components/schemas/RefreshResult'
 
+  /api/auth/sessions:
+    get:
+      operationId: listSessions
+      tags: [auth]
+      summary: 列出我的活跃会话
+      description: |
+        ⭐ 每条带 `isCurrent` 标记，由服务端用 access token 的 sid claim 判定。
+        ⛔ 不返回任何凭证（refresh 只存哈希，哈希也不返回）。
+      responses:
+        '200':
+          description: 会话列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+    delete:
+      operationId: revokeOtherSessions
+      tags: [auth]
+      summary: 登出其它设备（⭐ 保留当前会话）
+      description: |
+        ⚠️ 必须排除当前会话 —— 否则用户点完自己也掉线，
+        体验上等同于「这个按钮把我踹了」。
+      responses:
+        '200':
+          description: 已登出的会话数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeResult'
+
+  /api/auth/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      tags: [auth]
+      summary: 登出指定设备
+      description: |
+        ⚠️ 只能登出【自己的】会话。服务端按 (sessionId, userId) 双条件吊销，
+        ⛔ 只按 sessionId 是一个 IDOR。
+      parameters:
+        - $ref: '#/components/parameters/PathID'
+      responses:
+        '204':
+          description: 已登出
+
   /api/auth/logout:
     post:
       operationId: logout
@@ -2412,12 +2456,49 @@ components:
         user:
           $ref: '#/components/schemas/AuthUser'
 
+    SessionItem:
+      type: object
+      required: [id, isCurrent]
+      properties:
+        id:           { type: integer, format: int64 }
+        deviceInfo:   { type: string }
+        ipAddress:
+          type: string
+          description: ⚠️ 解析后的可信 IP（CF-Connecting-IP），⛔ 不是 XFF 整条链
+        createdAt:    { type: string, format: date-time, nullable: true }
+        lastActiveAt: { type: string, format: date-time, nullable: true }
+        expiresAt:    { type: string, format: date-time, nullable: true }
+        isCurrent:
+          type: boolean
+          description: ⭐ 是否当前会话。服务端判定，⛔ 前端不要自己猜
+
+    SessionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/SessionItem' }
+
+    RevokeResult:
+      type: object
+      required: [revoked]
+      properties:
+        revoked: { type: integer, format: int32, description: 已吊销的会话数 }
+
     RefreshResult:
       type: object
-      required: [accessToken]
+      required: [accessToken, refreshToken]
       properties:
         accessToken:     { type: string }
         accessExpiresAt: { type: string, format: date-time, nullable: true }
+        refreshToken:
+          type: string
+          description: >-
+            ⭐ 轮换出的【新】refresh token。每次刷新都变，旧的用过即失效。
+            ⛔ 客户端必须用它替换存储里的旧值 —— 不替换的话下一次刷新必然失败，
+            而且旧 token 再次出现会被判定为重放，导致该用户【全部会话被吊销】。
+        refreshExpiresAt: { type: string, format: date-time, nullable: true }
 
     UraAnime:
       type: object

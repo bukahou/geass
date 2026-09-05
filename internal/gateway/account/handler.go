@@ -128,3 +128,41 @@ func (h *Handler) UpdatePassword(ctx context.Context, request api.UpdatePassword
 	}
 	return api.UpdatePassword204Response{}, nil
 }
+
+// ============ 会话管理 (批次二) ============
+
+// ListSessions 列出我的活跃会话。
+//
+// ⭐ 每条带 isCurrent —— 服务端用 access token 的 sid claim 判定。
+// ⛔ 不返回任何凭证。
+func (h *Handler) ListSessions(ctx context.Context, _ api.ListSessionsRequestObject) (api.ListSessionsResponseObject, error) {
+	resp, err := h.svc.ListSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.SessionItem, 0, len(resp.GetItems()))
+	for _, s := range resp.GetItems() {
+		items = append(items, toSessionItemDTO(s))
+	}
+	return api.ListSessions200JSONResponse{Items: items}, nil
+}
+
+// RevokeSession 登出指定设备。
+//
+// ⚠️ 下游按 (sessionID, userID) 双条件吊销 —— ⛔ 只按 sessionID 是一个 IDOR。
+// 这里【不做】归属校验: 校验放在能看见 user_id 的那一层, 网关只做转发。
+func (h *Handler) RevokeSession(ctx context.Context, request api.RevokeSessionRequestObject) (api.RevokeSessionResponseObject, error) {
+	if err := h.svc.RevokeSession(ctx, int64(request.Id)); err != nil {
+		return nil, err
+	}
+	return api.RevokeSession204Response{}, nil
+}
+
+// RevokeOtherSessions 一键登出其它设备。⭐ 保留当前会话。
+func (h *Handler) RevokeOtherSessions(ctx context.Context, _ api.RevokeOtherSessionsRequestObject) (api.RevokeOtherSessionsResponseObject, error) {
+	n, err := h.svc.RevokeOtherSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return api.RevokeOtherSessions200JSONResponse{Revoked: n}, nil
+}

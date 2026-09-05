@@ -28,6 +28,12 @@ const MetadataKeyPermissions = "X-User-Permissions"
 // MetadataKeyUsername 同上, 注入 username。
 const MetadataKeyUsername = "X-User-Name"
 
+// MetadataKeySessionID 是 access token 的 sid claim —— 当前请求所属的会话。
+//
+// ⭐ 它让「当前会话是哪条」可以从 token 本身判定, ⛔ 而不必让客户端把
+// refresh 明文传上来 —— 后者是把长期凭证塞进一个只需要读的请求。
+const MetadataKeySessionID = "X-Session-Id"
+
 // Auth 是验签中间件。
 //
 // 流程:
@@ -67,6 +73,7 @@ func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 		r.Header.Del(MetadataKeyUserID)
 		r.Header.Del(MetadataKeyPermissions)
 		r.Header.Del(MetadataKeyUsername)
+		r.Header.Del(MetadataKeySessionID)
 		r.Header.Del("X-User-Role")
 
 		// 0. 未知 path → 跳过验签让 router 返 404 (区分 "no route" vs "unauthorized")
@@ -120,6 +127,9 @@ func (m *AuthMiddleware) Handler(next http.Handler) http.Handler {
 		// 需要权限的下游走 REST BFF 那条路。
 		if username, ok := result.Claims["username"].(string); ok {
 			r.Header.Set(MetadataKeyUsername, username)
+		}
+		if sid, ok := result.Claims["sid"].(string); ok && sid != "" {
+			r.Header.Set(MetadataKeySessionID, sid)
 		}
 
 		m.logger.DebugContext(r.Context(), "验签通过", "path", r.URL.Path, "user_id", r.Header.Get(MetadataKeyUserID))

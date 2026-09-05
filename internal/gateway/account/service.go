@@ -113,3 +113,32 @@ func (s *Service) UpdatePassword(ctx context.Context, oldPassword, newPassword s
 	}))
 	return err
 }
+
+// ListSessions 列出当前用户的活跃会话。
+//
+// ⚠️ user_id 与 sid 都来自 gateway 注入的 metadata, ⛔ 不在请求体里 ——
+// 让客户端自己声明"我是谁"是一个越权入口。
+func (s *Service) ListSessions(ctx context.Context) (*userv1.ListSessionsResponse, error) {
+	resp, err := s.user.User.ListSessions(ctx, client.NewMediaRequest(ctx, &userv1.ListSessionsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
+}
+
+// RevokeSession 登出指定会话。⚠️ 下游按 (sessionID, userID) 双条件吊销 —— 防 IDOR。
+func (s *Service) RevokeSession(ctx context.Context, sessionID int64) error {
+	_, err := s.user.User.RevokeSession(ctx, client.NewMediaRequest(ctx, &userv1.RevokeSessionRequest{
+		SessionId: sessionID,
+	}))
+	return err
+}
+
+// RevokeOtherSessions 一键登出其它设备。⭐ 保留当前会话。
+func (s *Service) RevokeOtherSessions(ctx context.Context) (int32, error) {
+	resp, err := s.user.User.RevokeAllSessions(ctx, client.NewMediaRequest(ctx, &userv1.RevokeAllSessionsRequest{}))
+	if err != nil {
+		return 0, err
+	}
+	return resp.Msg.GetRevoked(), nil
+}

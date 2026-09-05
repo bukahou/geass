@@ -59,3 +59,19 @@ func permissionDenied(err error) error {
 func alreadyExists(err error) error {
 	return connect.NewError(connect.CodeAlreadyExists, err)
 }
+
+// MetadataKeySessionID 是 gateway 从 access token 的 sid claim 注入的会话 id。
+const MetadataKeySessionID = "X-Session-Id"
+
+// extractSessionID 取当前请求所属的会话 id。
+//
+// ⚠️ 取不到时返回空串而不是报错 —— 它只用于两处:
+//
+//	· 会话列表的 isCurrent 标记 (取不到就一条都不标, 界面退化但不出错)
+//	· 「登出其它设备」的保留目标 (⭐ 取不到时那个操作【必须拒绝】, 见 service)
+//
+// ⛔ 两处的处置刻意不同: 前者宽容, 后者严格 ——
+// 因为后者取不到就会把用户自己也登出。
+func extractSessionID(req connect.AnyRequest) string {
+	return req.Header().Get(MetadataKeySessionID)
+}

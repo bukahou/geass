@@ -4,8 +4,10 @@ package user
 import (
 	"context"
 	"fmt"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -62,17 +64,57 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配登录守卫失败: %w", err)
 	}
 
+	// ⭐ 会话守卫 —— 轮换 / 重放检测 / 状态复查 (批次二)。
+	//
+	// ⚠️ AccountStatusFunc 是【必填】的: 缺它 §7.7"刷新时复查账号状态"
+	// 会静默失效, 而失效的表现是"被封禁的用户还能刷新", 没有任何症状。
+	sessionGuard, err := localauth.NewSessionGuard(
+		repository.NewSessionStore(d.DB),
+		func(ctx context.Context, userID string) (localauth.AccountStatus, error) {
+			uid, perr := binuuid.Parse(userID)
+			if perr != nil {
+				return localauth.AccountStatus{}, perr
+			}
+			u, uerr := userRepo.GetByID(ctx, uid)
+			if uerr != nil {
+				return localauth.AccountStatus{}, uerr
+			}
+			if u == nil {
+				// ⚠️ 用户没了 → 会话当然失效。⛔ 这【不是】错误 ——
+				// 报错会让它走上"存储故障"那条分支, 而两者处置相反。
+				return localauth.AccountStatus{Active: false}, nil
+			}
+			var changedAt time.Time
+			if u.PasswordChangedAt != nil {
+				changedAt = *u.PasswordChangedAt
+			}
+			return localauth.AccountStatus{
+				Active:            u.Status.CanLogin(),
+				PasswordChangedAt: changedAt,
+			}, nil
+		},
+		// ⚠️ 这里【显式兜底】—— NewAuthService 内部也有一份默认值,
+		// 但它在本函数之后才跑。不兜的话配置缺失时会话守卫直接拒绝构造,
+		// 而 AuthService 却会静默用上默认值 —— 两个地方对同一个配置
+		// 给出不同答案, 那种不一致比缺省值本身更难查。
+		refreshTTLOrDefault(d.AuthSvcCfg.RefreshTokenTTL),
+		localauth.WithSessionAudit(auditToSlog),
+	)
+	if err != nil {
+		return fmt.Errorf("装配会话守卫失败: %w", err)
+	}
+
 	// Service 层
 	authSvc, err := service.NewAuthService(
 		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
-		d.AuthClient, d.VerifStore, d.Mailer, permRepo, d.Admission, guard,
+		d.AuthClient, d.VerifStore, d.Mailer, permRepo, d.Admission, guard, sessionGuard,
 	)
 	if err != nil {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
-		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache,
+		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
 		d.VerifStore, d.Mailer,
 	)
 
@@ -145,4 +187,16 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	case localauth.EventAllowed:
 		slog.DebugContext(ctx, "登录成功", attrs...)
 	}
+}
+
+// refreshTTLOrDefault 与 service.NewAuthService 内的默认值保持一致。
+//
+// ⚠️ 两处写同一个默认值是重复, 但把它抽成常量要跨包导出一个只用两次的东西。
+// ⭐ 折中: 保留重复但在两边都注明"改一处必须改另一处"。
+// (30 天, 与 service.NewAuthService 一致)
+func refreshTTLOrDefault(d time.Duration) time.Duration {
+	if d <= 0 {
+		return 30 * 24 * time.Hour
+	}
+	return d
 }

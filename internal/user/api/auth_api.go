@@ -167,6 +167,10 @@ func (a *AuthAPI) Refresh(ctx context.Context, req *connect.Request[userv1.Refre
 	resp := connect.NewResponse(&userv1.RefreshResponse{
 		AccessToken:     result.AccessToken,
 		AccessExpiresAt: timestamppb.New(result.AccessExpiresAt),
+		// ⭐ 轮换出的新 refresh。⛔ 不返回它的话客户端无从更新,
+		// 下一次刷新必然失败, 而且旧 token 再来会被判成重放。
+		RefreshToken:     result.RefreshToken,
+		RefreshExpiresAt: timestamppb.New(result.RefreshExpiresAt),
 	})
 	return resp, nil
 }

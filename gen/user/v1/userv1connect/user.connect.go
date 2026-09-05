@@ -4,7 +4,7 @@
 //
 // 总 21 RPC (4 + 17), 实现 Java 5 张表的完整功能 (Java 旧版只用了 2/5 表):
 //   - users (主表)
-//   - user_sessions (refresh_token + 登录会话)
+//   - user_sessions (refresh 哈希 + 登录会话; ⛔ access 不落库)
 //   - user_settings (偏好)
 //   - user_stats (统计)
 //   - user_logins (登录历史)
@@ -16,7 +16,7 @@
 //   - user_id 大部分 RPC 从 metadata `x-user-id` 取 (gateway 注入)
 //   - 例外: Login / Register / ForgotPassword / ResetPassword 用请求体 (此时未登录)
 //   - 密码: BCrypt 单一 (不兼容旧 SHA-256)
-//   - refresh_token: 服务端生成 UUID (32B random), 存 user_sessions
+//   - refresh_token: 32B 随机, ⛔ 只存 SHA-256 哈希 (§7.5), 用一次即轮换 (§7.6)
 //   - ⛔ 无 role —— 权限在 user_permissions, 见 cross-exam §22.4
 //   - 邮件验证 + 密码重置 token 走 verification.Store 抽象 (内存/Redis 配置切换)
 

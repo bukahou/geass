@@ -36,20 +36,24 @@ func (stubAuth) Verify(_ context.Context, token string) (*client.VerifyResult, e
 //
 // 尾号 1 = 无权限 / 2 = content:adult / 3 = user:manage。
 // "boom" 尾号触发查询失败, 用于验"查不到权限时拒绝而不是放行"。
-type stubPerms struct{ fail bool }
+type stubPerms struct {
+	fail   bool
+	banned bool
+}
 
-func (s stubPerms) GetPermissions(_ context.Context, userID string) ([]string, error) {
+func (s stubPerms) GetPermissions(_ context.Context, userID string) ([]string, bool, error) {
 	if s.fail {
-		return nil, errors.New("下游炸了")
+		return nil, false, errors.New("下游炸了")
 	}
+	active := !s.banned
 	switch userID[len(userID)-1] {
 	case '2':
-		return []string{"content:adult"}, nil
+		return []string{"content:adult"}, active, nil
 	case '3':
-		return []string{"user:manage"}, nil
+		return []string{"user:manage"}, active, nil
 	default:
 		// ⭐ 空集是正常返回, 不是错误。
-		return []string{}, nil
+		return []string{}, active, nil
 	}
 }
 
@@ -242,7 +246,9 @@ func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
 		MetadataKeyUserID:      "01a06f96-1dd6-7209-baa8-7b608578bbaf", // 冒充别人
 		MetadataKeyPermissions: "*",                                    // ⭐ 冒充超管
 		MetadataKeyUsername:    "victim",
-		"X-User-Role":          "9", // 旧头
+		// ⭐ 冒充别人的会话 —— 伪造成功的话可以吊销任意会话 (批次二新增)
+		MetadataKeySessionID: "999999",
+		"X-User-Role":        "9", // 旧头
 	}
 
 	// ⚠️ 覆盖【四类路径】—— 缺口正是出在"不受限但已登录"那一类上。
@@ -276,6 +282,7 @@ func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
 					MetadataKeyUserID:      r.Header.Get(MetadataKeyUserID),
 					MetadataKeyPermissions: r.Header.Get(MetadataKeyPermissions),
 					MetadataKeyUsername:    r.Header.Get(MetadataKeyUsername),
+					MetadataKeySessionID:   r.Header.Get(MetadataKeySessionID),
 					"X-User-Role":          r.Header.Get("X-User-Role"),
 				}
 				w.WriteHeader(http.StatusOK)
@@ -299,6 +306,13 @@ func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
 			// ⛔ 已废弃的旧头也不能 —— 尚未改完的下游可能还在读它。
 			if got["X-User-Role"] != "" {
 				t.Errorf("已废弃的 X-User-Role 透传到了下游: %q", got["X-User-Role"])
+			}
+			// ⛔ 伪造的会话 id 同样不能 —— 它能用来吊销任意会话。
+			//
+			// ⚠️ 本轮 stubAuth 的 claims 里没有 sid, 所以下游【应当拿不到】任何值。
+			// 若拿到 "999999" 就说明客户端发的那个原样透传了。
+			if got[MetadataKeySessionID] == "999999" {
+				t.Fatalf("伪造的 %s 透传到了下游 —— 可吊销任意会话", MetadataKeySessionID)
 			}
 		})
 	}
@@ -328,4 +342,68 @@ func TestRESTAuth_剥离发生在公开前缀判断之前(t *testing.T) {
 		t.Fatalf("公开路径透传了伪造身份: perms=%q uid=%q —— "+
 			"剥离必须在公开前缀判断【之前】", perms, uid)
 	}
+}
+
+// ⭐ TestRESTAuth_封禁在受限前缀上立即生效
+func TestRESTAuth_封禁在受限前缀上立即生效(t *testing.T) {
+	mw := newTestMiddlewareWith(stubPerms{banned: true})
+	for _, path := range []string{"/api/admin/users", "/api/av/query"} {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req.Header.Set(AuthHeaderName, BearerPrefix+"role3") // 有 user:manage
+		rec := httptest.NewRecorder()
+		mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})).ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s: 被封禁的用户应当 403, 得到 %d —— "+
+				"status 随权限查询顺路回传, 所以受限前缀上封禁是【立即】生效的",
+				path, rec.Code)
+		}
+	}
+}
+
+// ⭐⭐ TestRESTAuth_封禁的残留窗口是已知限制
+//
+// # ⛔ 这条测试断言的是一个【已知限制】, 不是缺陷 —— 读到这里请先读完再动手
+//
+// 被封禁的用户在【非受限路径】(收藏 / 历史 / 个人资料) 上仍然能通过,
+// 直到他手上那张 access token 过期 (≤ GEASS_USER_ACCESS_TTL)。
+//
+// 成因: 网关只在命中受限前缀时才调 user.GetPermissions —— 而 status
+// 正是搭那次调用的便车回来的。非受限路径不调, 也就拿不到 status。
+//
+// # ⚠️ 为什么这样是【对的】而不是偷懒
+//
+// 让每个已登录请求都查一次账号状态, 会把 history/favorite 这类热路径
+// 的成本整个加回来 —— 而那正是我们刻意省下的。
+// ⭐ 而受限前缀之所以受限, 正因为它们是风险高的那些: 成人内容、管理后台。
+// 所以"能立即封住的"与"最需要立即封住的"是同一批路径, 不是巧合。
+// 残留窗口里被封用户碰得到的只有【他自己的】收藏与历史。
+//
+// # ⛔ 若你想"修"它, 先想清楚这三点
+//
+//  1. 每请求查一次 = 热路径多一次 RPC(即使有缓存)。收益是把一个≤TTL 的
+//     窗口缩到 0, 而那个窗口里能做的只有读写自己的数据。
+//  2. 缩短 ACCESS_TTL 是更便宜的杠杆 (一行配置), 已呈用户。
+//  3. ⚠️ 把这条测试改绿或删掉【不算修】—— 它在这里正是为了让下一个人
+//     看见这个取舍, 而不是把它当 bug 顺手"修"成全路径查询。
+func TestRESTAuth_封禁的残留窗口是已知限制(t *testing.T) {
+	mw := newTestMiddlewareWith(stubPerms{banned: true})
+
+	// /api/history 不是受限前缀 → 不查权限 → 拿不到 status → 放行
+	req := httptest.NewRequest(http.MethodPost, "/api/history/list", nil)
+	req.Header.Set(AuthHeaderName, BearerPrefix+"role1")
+	rec := httptest.NewRecorder()
+	mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("非受限路径上被封用户【当前设计下应当仍能通过】(得到 %d)。\n"+
+			"若这里变成 403, 说明有人改成了「每个已登录请求都查一次状态」——\n"+
+			"那不一定错, 但它把热路径的成本加了回来, 请确认那是一次有意的决定,\n"+
+			"并连同本测试的注释一起更新。", rec.Code)
+	}
+	t.Log("✅ 已知限制成立: 非受限路径上封禁要等 access token 过期 (≤ACCESS_TTL)")
 }

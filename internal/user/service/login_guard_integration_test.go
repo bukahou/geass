@@ -105,7 +105,7 @@ func buildGuardedService(t *testing.T, db *gorm.DB, threshold int, user *model.U
 	}
 	svc, err := NewAuthService(AuthServiceConfig{},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nil, nopPermRepo{}, localauth.AdmitAll(), guard)
+		stubAuthClient{}, nil, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,3 +248,19 @@ func Test登录守卫_IP不可用时端到端降级(t *testing.T) {
 }
 
 func ptrStr(v string) *string { return &v }
+
+// testSessionGuardFor 造一个连【真库】的会话守卫。
+func testSessionGuardFor(t *testing.T, db *gorm.DB) *localauth.SessionGuard {
+	t.Helper()
+	g, err := localauth.NewSessionGuard(
+		repository.NewSessionStore(db),
+		func(context.Context, string) (localauth.AccountStatus, error) {
+			return localauth.AccountStatus{Active: true}, nil
+		},
+		time.Hour,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}

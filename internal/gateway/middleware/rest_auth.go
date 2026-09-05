@@ -86,6 +86,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		r.Header.Del(MetadataKeyUserID)
 		r.Header.Del(MetadataKeyPermissions)
 		r.Header.Del(MetadataKeyUsername)
+		r.Header.Del(MetadataKeySessionID)
 		// 旧头。前端与下游尚未全部改完期间它仍可能被读到, 一并剥离。
 		r.Header.Del(legacyMetadataKeyRole)
 
@@ -134,6 +135,12 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		if username, ok := result.Claims["username"].(string); ok {
 			r.Header.Set(MetadataKeyUsername, username)
 		}
+		// ⭐ sid = 当前请求所属的会话。⚠️ 老 token 没有这个 claim,
+		// 此时不注入 —— 下游对"取不到"的处置是: 列表退化(不标当前),
+		// 而"登出其它设备"【拒绝】。⛔ 两处刻意不同, 见 extractSessionID。
+		if sid, ok := result.Claims["sid"].(string); ok && sid != "" {
+			r.Header.Set(MetadataKeySessionID, sid)
+		}
 
 		// 4. 受限前缀 → 现查权限。
 		//
@@ -144,7 +151,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		needAdult := hasAnyPrefix(path, m.adultPrefixes)
 		needAdmin := hasAnyPrefix(path, m.adminPrefixes)
 		if needAdult || needAdmin {
-			perms, err := m.permClient.GetPermissions(r.Context(), userID)
+			perms, active, err := m.permClient.GetPermissions(r.Context(), userID)
 			if err != nil {
 				// ⛔ 查不到权限时【拒绝】而不是放行。
 				// 一次下游故障变成一次越权, 代价远大于一次 503。
@@ -153,6 +160,17 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 				m.deny(w, http.StatusForbidden, "permission_denied", "无法确认权限", false)
 				return
 			}
+			// ⭐ 封禁在受限前缀上【立即生效】—— status 随权限查询顺路回来, 零额外查询。
+			//
+			// ⚠️ 非受限路径 (收藏/历史) 仍有 ≤ACCESS_TTL 的残留窗口:
+			// 那里不查权限, 也就拿不到 status。⛔ 这是【已知限制】而不是缺陷 ——
+			// 修它的正确方式不是"每个请求都查一次", 那会把热路径成本加回来。
+			// 见 rest_auth_test.go 的 TestRESTAuth_封禁的残留窗口是已知限制。
+			if !active {
+				m.deny(w, http.StatusForbidden, "permission_denied", "账号不可用", false)
+				return
+			}
+
 			r.Header.Set(MetadataKeyPermissions, strings.Join(perms, ","))
 
 			set := permSet(perms)

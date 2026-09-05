@@ -1,7 +1,9 @@
 package service
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -19,7 +21,7 @@ import (
 // 两者都会红, 但 panic 的栈会直接指出被挪到了哪一行。
 func TestNewAuthService_缺准入不予构造(t *testing.T) {
 	svc, err := NewAuthService(AuthServiceConfig{},
-		nil, nil, nil, nil, nil, nil, nil, nil, nil, testGuard(t))
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, testGuard(t), testSessionGuard(t))
 	if err == nil {
 		t.Fatal("缺 Admission 时构造成功了 —— 那意味着运行期才会发现, " +
 			"而装配时才是唯一有人在想「谁能注册」的时刻")
@@ -35,7 +37,7 @@ func TestNewAuthService_缺准入不予构造(t *testing.T) {
 // 同样不猜默认值 —— 没有"稍微防一点"的安全默认。
 func TestNewAuthService_缺守卫不予构造(t *testing.T) {
 	svc, err := NewAuthService(AuthServiceConfig{},
-		nil, nil, nil, nil, nil, nil, nil, nil, localauth.AdmitAll(), nil)
+		nil, nil, nil, nil, nil, nil, nil, nil, localauth.AdmitAll(), nil, testSessionGuard(t))
 	if err == nil {
 		t.Fatal("缺 Guard 时构造成功了 —— 那意味着可以悄悄跑在完全没有防护的状态下")
 	}
@@ -67,7 +69,7 @@ func TestNewAuthService_显式传入即可构造(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc, err := NewAuthService(AuthServiceConfig{},
-				nil, nil, nil, nil, nil, nil, nil, nil, a, testGuard(t))
+				nil, nil, nil, nil, nil, nil, nil, nil, a, testGuard(t), testSessionGuard(t))
 			if err != nil {
 				t.Fatalf("显式传入 %s 应当能构造: %v", name, err)
 			}
@@ -75,5 +77,37 @@ func TestNewAuthService_显式传入即可构造(t *testing.T) {
 				t.Fatal("构造成功但返回了 nil")
 			}
 		})
+	}
+}
+
+// testSessionGuard 造一个仅供构造期检查用的会话守卫 (内存存储)。
+func testSessionGuard(t *testing.T) *localauth.SessionGuard {
+	t.Helper()
+	g, err := localauth.NewSessionGuard(
+		localauth.NewSessionMemStore(),
+		func(context.Context, string) (localauth.AccountStatus, error) {
+			return localauth.AccountStatus{Active: true}, nil
+		},
+		time.Hour,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+// ⭐ TestNewAuthService_缺会话守卫不予构造
+//
+// 缺它就没有轮换、没有重放检测 —— 而那两条正是批次二的全部内容。
+// ⛔ 同样不猜默认值: 没有"稍微轮换一点"的安全默认。
+func TestNewAuthService_缺会话守卫不予构造(t *testing.T) {
+	svc, err := NewAuthService(AuthServiceConfig{},
+		nil, nil, nil, nil, nil, nil, nil, nil, localauth.AdmitAll(), testGuard(t), nil)
+	if err == nil {
+		t.Fatal("缺 SessionGuard 时构造成功了 —— 那意味着可以悄悄跑在没有轮换、" +
+			"没有重放检测的状态下")
+	}
+	if svc != nil {
+		t.Errorf("报错时不应同时返回可用服务, 得到 %T", svc)
 	}
 }

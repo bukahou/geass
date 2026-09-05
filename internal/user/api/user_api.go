@@ -113,12 +113,16 @@ func (a *UserAPI) GetPermissions(ctx context.Context, req *connect.Request[userv
 	if err != nil {
 		return nil, invalidArg(fmt.Errorf("user_id 不是合法 UUID: %s", req.Msg.GetUserId()))
 	}
-	perms, err := a.svc.ListPermissions(ctx, userID)
+	perms, active, err := a.svc.AuthContext(ctx, userID)
 	if err != nil {
 		return nil, internalErr(err)
 	}
 	// ⭐ 空集是正常返回, ⛔ 不是 NotFound。
-	return connect.NewResponse(&userv1.GetPermissionsResponse{Permissions: perms}), nil
+	return connect.NewResponse(&userv1.GetPermissionsResponse{
+		Permissions: perms,
+		// ⭐ 顺路带回账号状态 —— 让封禁在受限前缀上【立即生效】, 零额外查询。
+		Active: active,
+	}), nil
 }
 
 func (a *UserAPI) GrantPermission(ctx context.Context, req *connect.Request[userv1.GrantPermissionRequest]) (*connect.Response[userv1.GrantPermissionResponse], error) {
@@ -178,7 +182,9 @@ func (a *UserAPI) ListSessions(ctx context.Context, req *connect.Request[userv1.
 		return nil, internalErr(err)
 	}
 
-	return connect.NewResponse(&userv1.ListSessionsResponse{Items: sessionsToProto(items)}), nil
+	return connect.NewResponse(&userv1.ListSessionsResponse{
+		Items: sessionsToProto(items, extractSessionID(req)),
+	}), nil
 }
 
 func (a *UserAPI) RevokeSession(ctx context.Context, req *connect.Request[userv1.RevokeSessionRequest]) (*connect.Response[userv1.RevokeSessionResponse], error) {
@@ -204,11 +210,17 @@ func (a *UserAPI) RevokeAllSessions(ctx context.Context, req *connect.Request[us
 		return nil, err
 	}
 
-	if err := a.svc.RevokeAllSessions(ctx, userID); err != nil {
+	n, err := a.svc.RevokeOtherSessions(ctx, userID, extractSessionID(req))
+	if errors.Is(err, service.ErrNoCurrentSession) {
+		// ⚠️ 判不出当前会话时【拒绝】而不是全部登出 ——
+		// 后者会把用户自己也踢掉, 那是他按这个按钮时最不希望发生的事。
+		return nil, invalidArg(err)
+	}
+	if err != nil {
 		return nil, internalErr(err)
 	}
 
-	return connect.NewResponse(&userv1.RevokeAllSessionsResponse{}), nil
+	return connect.NewResponse(&userv1.RevokeAllSessionsResponse{Revoked: int32(n)}), nil
 }
 
 // ============ 偏好 ============

@@ -55,10 +55,16 @@ type SendRegisterCodeInput struct {
 	Email    string
 }
 
-// RefreshResult Refresh 返回 (只换 access, 不换 refresh)。
+// RefreshResult Refresh 返回。
+//
+// ⭐ 批次二起【同时换 refresh】—— 字段名沿用, 但语义从"不变"改成"每次都变"。
 type RefreshResult struct {
 	AccessToken     string
 	AccessExpiresAt time.Time
+	// RefreshToken ⭐ 每次刷新都是【新的】—— 旧的用过即失效。
+	// ⛔ 客户端必须存下它, 否则下一次刷新必然失败。
+	RefreshToken     string
+	RefreshExpiresAt time.Time
 }
 
 // 业务错误 (api 层映射 connect.Code)。
@@ -97,6 +103,7 @@ type AuthServiceConfig struct {
 }
 
 type authService struct {
+	sessions     *localauth.SessionGuard
 	permRepo     repository.PermissionRepository
 	cfg          AuthServiceConfig
 	userRepo     repository.UserRepository
@@ -132,11 +139,13 @@ func NewAuthService(
 	permRepo repository.PermissionRepository,
 	admission localauth.Admission,
 	guard *localauth.Guard,
+	sessions *localauth.SessionGuard,
 ) (AuthService, error) {
 	if cfg.AccessTokenTTL <= 0 {
 		cfg.AccessTokenTTL = time.Hour
 	}
 	if cfg.RefreshTokenTTL <= 0 {
+		// ⚠️ 改这个默认值必须同时改 internal/user/register.go 的 refreshTTLOrDefault
 		cfg.RefreshTokenTTL = 30 * 24 * time.Hour
 	}
 	if cfg.RegisterCodeTTL <= 0 {
@@ -161,6 +170,11 @@ func NewAuthService(
 	if guard == nil {
 		return nil, errors.New("必须显式传入 *localauth.Guard")
 	}
+	// ⛔ 会话守卫同样没有安全的隐含默认值 —— 缺它就没有轮换、没有重放检测,
+	// 而那两条正是批次二的全部内容。
+	if sessions == nil {
+		return nil, errors.New("必须显式传入 *localauth.SessionGuard")
+	}
 
 	return &authService{
 		cfg:          cfg,
@@ -174,6 +188,7 @@ func NewAuthService(
 		permRepo:     permRepo,
 		admission:    admission,
 		guard:        guard,
+		sessions:     sessions,
 	}, nil
 }
 
@@ -253,11 +268,30 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 //
 // 调用前必须已经确认: 用户存在、状态正常、身份可信。本函数不做任何认证判断。
 func (s *authService) issueSession(ctx context.Context, user *model.User, input LoginInput) (*LoginResult, error) {
+	// ⭐ 会话由守卫建 —— token 生成、哈希、落库都在模块里,
+	// ⛔ 明文只在返回值里出现一次, 本函数之外不再存在。
+	refreshToken, sessionRec, err := s.sessions.Issue(ctx, localauth.SessionRecord{
+		UserID:     user.ID.String(),
+		DeviceInfo: input.DeviceInfo,
+		// ⚠️ 解析后的可信 IP (CF-Connecting-IP), ⛔ 不是 XFF 整条链。
+		ClientIP: input.ClientIP,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("创建 session 失败: %w", err)
+	}
+	refreshExpiresAt := sessionRec.ExpiresAt
+
 	claims := map[string]any{
 		// ⚠️ 字符串而不是数字。数字 claim 经 JSON 反序列化会变成 float64,
 		// 只能精确表示到 2^53 —— UUID 改字符串之后这个隐患结构性消失。
 		"userId":   user.ID.String(),
 		"username": user.Username,
+		// ⭐ sid = 这张 access token 所属的会话 id。
+		//
+		// 它让「当前会话是哪条」可以从 token 本身判定, ⛔ 而不必让客户端
+		// 把 refresh 明文传上来 —— 后者是把长期凭证塞进一个只需要读的请求。
+		// (OIDC 也用这个 claim 名。)
+		"sid": sessionRec.ID,
 		// ⛔ 【没有】权限字段, 这是刻意的 (cross-exam §22.4 决定④):
 		// 权限进 token 就必然要求"权限变更时吊销全部会话", 否则撤权要等到
 		// token 过期才生效。不放进来, 那整条要求就不存在, 改权限即时生效。
@@ -266,26 +300,6 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 	signResult, err := s.authClient.Sign(ctx, claims, s.cfg.AccessTokenTTL)
 	if err != nil {
 		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
-	}
-
-	refreshToken, err := verification.GenerateToken()
-	if err != nil {
-		return nil, fmt.Errorf("生成 refresh_token 失败: %w", err)
-	}
-
-	refreshExpiresAt := time.Now().Add(s.cfg.RefreshTokenTTL)
-	session := &model.Session{
-		UserID:       user.ID,
-		SessionToken: signResult.Token, // 审计用
-		RefreshToken: refreshToken,
-		DeviceInfo:   input.DeviceInfo,
-		IPAddress:    input.ClientIP,
-		UserAgent:    input.UserAgent,
-		ExpiresAt:    refreshExpiresAt,
-		IsValid:      true,
-	}
-	if err := s.sessionRepo.Insert(ctx, session); err != nil {
-		return nil, fmt.Errorf("创建 session 失败: %w", err)
 	}
 
 	s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusSuccess, "")
@@ -334,42 +348,48 @@ func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID,
 // ============ Logout ============
 
 func (s *authService) Logout(ctx context.Context, refreshToken string) error {
-	_, err := s.sessionRepo.RevokeByRefreshToken(ctx, refreshToken)
+	err := s.sessions.Logout(ctx, refreshToken)
 	// 即使 token 不存在也返成功 (幂等 logout, 安全友好)
 	return err
 }
 
 // ============ Refresh ============
 
+// Refresh 校验并【轮换】refresh token。
+//
+// ⚠️ 与批次二之前的行为有三处不同, 都是刻意的:
+//
+//	① ⭐ 返回【新的】refresh —— 旧的用过即失效 (§7.6)
+//	② 旧 refresh 再次出现 = 重放 → 该用户【全部会话】被吊销
+//	③ 复查账号状态与改密时间戳 (§7.7)
+//
+// ⛔ 客户端必须存下新的 refresh。不存的话下一次刷新必然失败 ——
+// 这是 web 端在 2026-09-05 先行上线的那个改动的理由。
 func (s *authService) Refresh(ctx context.Context, refreshToken string) (*RefreshResult, error) {
-	// 1. 查 session
-	session, err := s.sessionRepo.GetByRefreshToken(ctx, refreshToken)
+	out, err := s.sessions.Refresh(ctx, refreshToken)
 	if err != nil {
-		return nil, err
-	}
-	if session == nil {
+		if localauth.CodeOf(err) == localauth.CodeLookupUnavailable {
+			// ⛔ 存储故障不得伪装成凭据失败 —— 否则一次 DB 抖动在监控里
+			// 长得像一大批用户同时重放。
+			return nil, fmt.Errorf("刷新会话失败: %w", err)
+		}
 		return nil, ErrInvalidRefreshToken
 	}
 
-	// 2. 查 user (拿最新 role, 防 user 被封禁后还能 refresh)
-	user, err := s.userRepo.GetByID(ctx, session.UserID)
+	uid, perr := binuuid.Parse(out.Session.UserID)
+	if perr != nil {
+		return nil, fmt.Errorf("会话里的 user_id 非法: %w", perr)
+	}
+	user, err := s.loadActiveUser(ctx, uid)
 	if err != nil {
 		return nil, err
 	}
-	if user == nil || user.Status == model.StatusBanned {
-		return nil, ErrUserBanned
-	}
 
-	// 3. 调 auth.Sign 出新 access_token
 	claims := map[string]any{
-		// ⚠️ 字符串而不是数字。数字 claim 经 JSON 反序列化会变成 float64,
-		// 只能精确表示到 2^53 —— UUID 改字符串之后这个隐患结构性消失。
 		"userId":   user.ID.String(),
 		"username": user.Username,
-		// ⛔ 【没有】权限字段, 这是刻意的 (cross-exam §22.4 决定④):
-		// 权限进 token 就必然要求"权限变更时吊销全部会话", 否则撤权要等到
-		// token 过期才生效。不放进来, 那整条要求就不存在, 改权限即时生效。
-		// ⚠️ 谁要把权限塞回 JWT, 必须同时把吊销链路加回来 —— 这两件事绑定。
+		// ⭐ 轮换后 sid 不变 —— 会话是同一条, 变的只是凭证。
+		"sid": out.Session.ID,
 	}
 	signResult, err := s.authClient.Sign(ctx, claims, s.cfg.AccessTokenTTL)
 	if err != nil {
@@ -379,5 +399,8 @@ func (s *authService) Refresh(ctx context.Context, refreshToken string) (*Refres
 	return &RefreshResult{
 		AccessToken:     signResult.Token,
 		AccessExpiresAt: signResult.ExpiresAt,
+		// ⭐ 轮换出的新 refresh。客户端【必须】用它替换旧的。
+		RefreshToken:     out.NewRefreshToken,
+		RefreshExpiresAt: out.Session.ExpiresAt,
 	}, nil
 }

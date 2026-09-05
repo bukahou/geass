@@ -2,6 +2,8 @@ package api
 
 import (
 	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass-v3/pkg/localauth"
+	"strconv"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -66,27 +68,30 @@ func usersToProto(items []*model.User, permsOf map[string][]string) []*userv1.Us
 
 // ============ Session → Proto ============
 
-func sessionToProto(s *model.Session) *userv1.Session {
-	if s == nil {
-		return nil
-	}
+// sessionToProto 把守卫的会话记录映射成对外视图。
+//
+// ⚠️ currentID 来自 access token 的 sid claim ——
+// ⛔ 不由前端猜, 也⛔不要求客户端上传 refresh 明文。
+func sessionToProto(r localauth.SessionRecord, currentID string) *userv1.Session {
+	id, _ := strconv.ParseInt(r.ID, 10, 64)
 	return &userv1.Session{
-		Id:           s.ID,
-		UserId:       s.UserID.String(),
-		DeviceInfo:   s.DeviceInfo,
-		IpAddress:    s.IPAddress,
-		UserAgent:    s.UserAgent,
-		ExpiresAt:    timestampOrNil(s.ExpiresAt),
-		CreatedAt:    timestampOrNil(s.CreatedAt),
-		LastActiveAt: timestampOrNil(s.LastActiveAt),
-		IsValid:      s.IsValid,
+		Id:           id,
+		UserId:       r.UserID,
+		DeviceInfo:   r.DeviceInfo,
+		IpAddress:    r.ClientIP,
+		ExpiresAt:    timestampOrNil(r.ExpiresAt),
+		CreatedAt:    timestampOrNil(r.CreatedAt),
+		LastActiveAt: timestampOrNil(r.LastActiveAt),
+		IsValid:      true,
+		// ⭐ 没有它, 用户点「登出其它设备」会连自己一起登出。
+		IsCurrent: r.ID != "" && r.ID == currentID,
 	}
 }
 
-func sessionsToProto(items []*model.Session) []*userv1.Session {
+func sessionsToProto(items []localauth.SessionRecord, currentID string) []*userv1.Session {
 	result := make([]*userv1.Session, len(items))
-	for i, s := range items {
-		result[i] = sessionToProto(s)
+	for i, r := range items {
+		result[i] = sessionToProto(r, currentID)
 	}
 	return result
 }
