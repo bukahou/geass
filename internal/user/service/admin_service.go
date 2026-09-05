@@ -60,8 +60,13 @@ func (s *userService) BanUser(ctx context.Context, callerUserID, targetUserID bi
 		return err
 	}
 
-	// 被封禁时同步 revoke 所有 session
-	if st == model.StatusBanned {
+	// ⭐ 改成【任何不能登录的状态】都同步吊销全部会话 ——
+	// ⛔ 不是只在 banned 时。
+	//
+	// ⚠️ 用与登录路径【同一个判据】(CanLogin 白名单)。写成 `== StatusBanned`
+	// 会让"停用"变成一个半截的状态: 登录被拒了, 但已有的会话还活着,
+	// 于是被停用的人靠手里的 refresh 可以一直续下去 —— 停用等于没停。
+	if !st.CanLogin() {
 		_ = s.sessionRepo.RevokeAllByUserID(ctx, targetUserID)
 	}
 	return nil

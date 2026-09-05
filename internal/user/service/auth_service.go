@@ -245,9 +245,19 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 		return nil, ErrInvalidCredentials
 	}
 
-	// 3. 检查状态
-	if user.Status == model.StatusBanned {
-		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "账号已封禁")
+	// 3. 检查状态 —— ⭐ 白名单: 只有 active 能登录。
+	//
+	// ⚠️⚠️ ⛔ 不要写回 `user.Status == model.StatusBanned`。
+	// 那是黑名单, 而黑名单的失效方式是【安静的】: 2026-09-05 实测,
+	// status=0 (inactive) 的账号可以照常登录, 拿到 token 后
+	// /api/user/info 与 /api/history/list 全部可用 —— 因为网关只对
+	// 受限前缀现查权限, 普通已登录端点根本不会复查状态。
+	// 也就是说"停用"这个状态当时【只影响刷新, 不影响重新登录】。
+	//
+	// ⭐ CanLogin 是白名单, 将来新增任何状态都默认【不能】登录,
+	// 要放行必须显式去改它 —— 这正是 model.Status 那段注释的意思。
+	if !user.Status.CanLogin() {
+		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "账号状态不允许登录: "+user.Status.String())
 		return nil, ErrUserBanned
 	}
 

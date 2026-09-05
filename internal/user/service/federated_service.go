@@ -161,7 +161,10 @@ func (s *authService) loadActiveUser(ctx context.Context, userID binuuid.ID) (*m
 		// (那会给同一个上游身份建出第二个账号)
 		return nil, fmt.Errorf("身份关联指向的用户不存在: user_id=%d", userID)
 	}
-	if user.Status == model.StatusBanned {
+	// ⭐ 白名单 —— ⛔ 不要写回 `== StatusBanned`, 见 auth_service 的同名检查。
+	// ⚠️ 两条登录路径必须用【同一个判据】: 只堵一条等于没堵,
+	// 攻击者会走另一条。
+	if !user.Status.CanLogin() {
 		return nil, ErrUserBanned
 	}
 	return user, nil
