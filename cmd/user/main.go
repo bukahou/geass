@@ -105,6 +105,18 @@ func main() {
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
+	// ---- 泄露口令检查 (§14) ----
+	//
+	// ⚠️ 构造失败【直接退出】而不是降级成 noop:
+	// 配了 local 却装不上数据集, 那是部署错误。
+	// ⛔ 静默变成"不检查"的话, 没有任何人会发现 —— 它与
+	// "所有人的口令都很好"完全无法区分。
+	breachChecker, err := buildBreachChecker(cfg)
+	if err != nil {
+		slog.Error("装配泄露口令检查失败", "kind", cfg.BreachChecker, "err", err)
+		os.Exit(1)
+	}
+
 	if err := user.Register(mux, user.Deps{
 		DB:         gormDB,
 		AuthClient: authClient,
@@ -119,7 +131,8 @@ func main() {
 			VerifyEmailTTL:   time.Duration(cfg.VerifyEmailTTLSeconds) * time.Second,
 			ResetPasswordTTL: time.Duration(cfg.ResetPasswordTTLSeconds) * time.Second,
 		},
-		Admission: admission,
+		Admission:     admission,
+		BreachChecker: breachChecker,
 	}); err != nil {
 		slog.Error("业务装配失败", "err", err)
 		os.Exit(1)
@@ -212,5 +225,25 @@ func buildAdmission(spec string) (localauth.Admission, error) {
 		return localauth.AdmitEmailDomains(list...), nil
 	default:
 		return nil, fmt.Errorf("无法识别的准入策略 %q (可选: all / none / domains:a.com,b.com)", spec)
+	}
+}
+
+// buildBreachChecker 按配置选实现 (Registry 风格, 与 media 的 buildCache 同构)。
+//
+// ⚠️ 返回 nil 是合法的 —— Deps.BreachChecker 为 nil 时模块内部
+// 换成 no-op。⛔ 但那与"构造失败"是两回事: 前者是选择, 后者是错误。
+func buildBreachChecker(cfg config.Config) (localauth.BreachChecker, error) {
+	switch cfg.BreachChecker {
+	case "", "noop":
+		return nil, nil // 模块内部换 no-op
+	case "pwned":
+		return localauth.NewPwnedRangeChecker(), nil
+	case "local":
+		if cfg.BreachDataPath == "" {
+			return nil, fmt.Errorf("BreachChecker=local 但没配 GEASS_USER_BREACH_DATA_PATH")
+		}
+		return localauth.NewLocalBreachChecker(cfg.BreachDataPath)
+	default:
+		return nil, fmt.Errorf("不支持的 BreachChecker: %s", cfg.BreachChecker)
 	}
 }

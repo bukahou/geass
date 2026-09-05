@@ -106,12 +106,23 @@ func (s *Service) UpdateCurrentUser(ctx context.Context, name, email string) (*u
 	return resp.Msg.User, nil
 }
 
-func (s *Service) UpdatePassword(ctx context.Context, oldPassword, newPassword string) error {
-	_, err := s.user.User.UpdatePassword(ctx, client.NewMediaRequest(ctx, &userv1.UpdatePasswordRequest{
+// UpdatePassword 改口令 / 首次设密。
+//
+// ⚠️ 返回整个响应而不是只返回 error —— 下游带回来的两样东西
+// 【都必须转发给前端】, 在 BFF 这一层丢掉任何一样都会造成一个安静的故障:
+//   ① 泄露警告 → 丢了等于 §14 这个检查根本不存在
+//   ② 重签的新 token → 丢了用户下一次请求就掉线(改密吊销了全部会话)
+func (s *Service) UpdatePassword(
+	ctx context.Context, oldPassword, newPassword string,
+) (*userv1.UpdatePasswordResponse, error) {
+	resp, err := s.user.User.UpdatePassword(ctx, client.NewMediaRequest(ctx, &userv1.UpdatePasswordRequest{
 		OldPassword: oldPassword,
 		NewPassword: newPassword,
 	}))
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg, nil
 }
 
 // ListSessions 列出当前用户的活跃会话。

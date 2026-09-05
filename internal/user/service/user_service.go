@@ -11,7 +11,6 @@ import (
 
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/internal/user/password"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/verification"
 )
@@ -67,7 +66,13 @@ type UserService interface {
 	// 基础信息
 	GetInfo(ctx context.Context, userID binuuid.ID) (*model.User, error)
 	Update(ctx context.Context, userID binuuid.ID, name, email string) (*model.User, error)
-	UpdatePassword(ctx context.Context, userID binuuid.ID, oldPwd, newPwd string) error
+	// UpdatePassword 改口令 (⑤) 或首次设密 (⑥)。
+	//
+	// ⚠️ 返回 ChangeOutcome 而不是只返回 error —— 它带着两样调用方【必须】
+	// 转发给前端的东西:
+	//   ① 泄露警告 (geass 采用警告放行, 丢了等于这个检查不存在)
+	//   ② 重签的新 token (改密吊销全部会话含当前, 丢了用户下一次请求就掉线)
+	UpdatePassword(ctx context.Context, req PasswordChangeInput) (localauth.ChangeOutcome, error)
 	GrantPermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error
 	RevokePermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error
 	// ListPermissions 供 gateway 门禁调用。⭐ 空集是正常返回。
@@ -114,17 +119,20 @@ type UserServiceConfig struct {
 }
 
 type userService struct {
-	sessions    *localauth.SessionGuard
-	cache       cache.Cache
-	permRepo    repository.PermissionRepository
-	cfg         UserServiceConfig
-	userRepo    repository.UserRepository
-	sessionRepo repository.SessionRepository
-	settingRepo repository.SettingRepository
-	statsRepo   repository.StatsRepository
-	loginRepo   repository.LoginRepository
-	verifStore  verification.Store
-	mailer      mailer.Mailer
+	sessions *localauth.SessionGuard
+	// passwordGuard 编排改密/首次设密 (§18 ⑤⑥)。
+	// ⚠️ 必填 —— 缺了它 UpdatePassword 直接报错, ⛔ 不退回旧实现。
+	passwordGuard *localauth.PasswordGuard
+	cache         cache.Cache
+	permRepo      repository.PermissionRepository
+	cfg           UserServiceConfig
+	userRepo      repository.UserRepository
+	sessionRepo   repository.SessionRepository
+	settingRepo   repository.SettingRepository
+	statsRepo     repository.StatsRepository
+	loginRepo     repository.LoginRepository
+	verifStore    verification.Store
+	mailer        mailer.Mailer
 }
 
 // NewUserService 工厂构造。
@@ -138,6 +146,7 @@ func NewUserService(
 	permRepo repository.PermissionRepository,
 	permCache cache.Cache,
 	sessions *localauth.SessionGuard,
+	passwordGuard *localauth.PasswordGuard,
 	verifStore verification.Store,
 	mailerSvc mailer.Mailer,
 ) UserService {
@@ -148,17 +157,18 @@ func NewUserService(
 		cfg.ResetPasswordTTL = time.Hour
 	}
 	return &userService{
-		cfg:         cfg,
-		userRepo:    userRepo,
-		sessionRepo: sessionRepo,
-		settingRepo: settingRepo,
-		statsRepo:   statsRepo,
-		loginRepo:   loginRepo,
-		permRepo:    permRepo,
-		cache:       permCache,
-		sessions:    sessions,
-		verifStore:  verifStore,
-		mailer:      mailerSvc,
+		cfg:           cfg,
+		userRepo:      userRepo,
+		sessionRepo:   sessionRepo,
+		settingRepo:   settingRepo,
+		statsRepo:     statsRepo,
+		loginRepo:     loginRepo,
+		permRepo:      permRepo,
+		cache:         permCache,
+		sessions:      sessions,
+		passwordGuard: passwordGuard,
+		verifStore:    verifStore,
+		mailer:        mailerSvc,
 	}
 }
 
@@ -192,39 +202,49 @@ func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email
 	return s.userRepo.GetByID(ctx, userID)
 }
 
-func (s *userService) UpdatePassword(ctx context.Context, userID binuuid.ID, oldPwd, newPwd string) error {
-	user, err := s.userRepo.GetByID(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if user == nil {
-		return ErrUserNotFound
-	}
-	// ⭐ 显式拦下第三方账号。
-	//
-	// 不这样写也"碰巧"能挡住 —— 它的 password 是空串, bcrypt 会因哈希格式非法
-	// 而报错。但那是【副作用】不是判断: 报出来的是 500 而不是"不支持密码操作",
-	// 而且将来有人加一个"给没有密码的账号设置初始密码"的便利功能,
-	// 这道防线就无声消失了。红线要靠显式判断守着。
-	// ⚠️ 判据从 auth_type 列换成 password_hash IS NULL —— 一个事实一个来源。
-	// 纯 OIDC 账号【定义上】没有口令可改, 而不是"被一个标志位禁止改"。
-	if user.IsOIDCOnly() {
-		return ErrPasswordOpOnFederated
-	}
+// PasswordChangeInput 是一次改密/设密请求。
+//
+// ⚠️ 用 struct 而不是一串位置参数 —— 它有 6 个字段且其中两个是
+// "传错了也编译得过"的 string(旧口令/新口令)。位置参数写反一次,
+// 得到的是"用新口令当旧口令去校验", 永远失败但看起来像用户输错了。
+type PasswordChangeInput struct {
+	UserID binuuid.ID
+	// OldPassword ⚠️ 首次设密时为空。⛔ 但"能否为空"由服务端按
+	// 库里有没有 hash 判定, 不由本字段是否为空决定。
+	OldPassword string
+	NewPassword string
+	// CurrentSessionID 来自 access token 的 sid claim (gateway 注入)。
+	// ⭐ 用于改密后立即为当前设备重签; 为空则用户需重新登录。
+	CurrentSessionID string
+	DeviceInfo       string
+	ClientIP         string
+}
 
-	if err := password.Verify(oldPwd, user.HashOrEmpty()); err != nil {
-		if errors.Is(err, password.ErrMismatch) {
-			return ErrInvalidCredentials
-		}
-		return err
+// UpdatePassword 改口令 / 首次设密。
+//
+// ⭐ 编排【整个在 localauth.PasswordGuard 里】—— 本方法只做类型转换。
+//
+// ⚠️ 这不是"薄封装没必要"的那种转发: 改密是一个有顺序要求的序列
+// (验旧口令 → 评估新口令 → 写 hash+changedAt → 吊销全部 → 重签),
+// 顺序错了会产生没有症状的缺口(先写后验 = 任何人能改任何人的口令)。
+// 把顺序放在模块里, 才能被穷举单测守住。
+func (s *userService) UpdatePassword(
+	ctx context.Context, req PasswordChangeInput,
+) (localauth.ChangeOutcome, error) {
+	if s.passwordGuard == nil {
+		// ⛔ 装配缺失。⚠️ 返回错误而不是退回旧实现 ——
+		// "静默降级到一个不吊销会话、不查泄露库的实现"正是本仓
+		// 反复付代价的形状。
+		return localauth.ChangeOutcome{}, errors.New("改密守卫未装配")
 	}
-
-	hashed, err := password.Hash(newPwd)
-	if err != nil {
-		return err
-	}
-
-	return s.userRepo.UpdatePassword(ctx, userID, hashed)
+	return s.passwordGuard.Change(ctx, localauth.ChangeRequest{
+		UserID:           req.UserID.String(),
+		OldPassword:      req.OldPassword,
+		NewPassword:      req.NewPassword,
+		CurrentSessionID: req.CurrentSessionID,
+		DeviceInfo:       req.DeviceInfo,
+		ClientIP:         req.ClientIP,
+	})
 }
 
 // GrantPermission 授予目标用户一条权限。需要 user:manage。

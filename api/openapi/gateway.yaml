@@ -1212,8 +1212,15 @@ paths:
             schema:
               $ref: '#/components/schemas/PasswordInput'
       responses:
-        '204':
-          description: 已修改 (无响应体)
+        '200':
+          description: >
+            已修改。⭐ 响应体带回泄露警告与重签的新 token ——
+            改密会吊销全部会话(含当前), 前端必须用新 token 覆盖存储,
+            ⛔ 否则用户会在下一次请求时掉线。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordChangeResult'
 
   # ==========================================================================
   # admin 人员管理: 仅 admin (role>=3) 可访问。网关门禁 RESTAdminPrefixes,
@@ -2380,10 +2387,46 @@ components:
 
     PasswordInput:
       type: object
-      required: [oldPassword, newPassword]
+      required: [newPassword]
       properties:
-        oldPassword: { type: string }
+        oldPassword:
+          type: string
+          description: |
+            旧口令。⚠️ 【首次设密时可省略】(纯 OIDC 账号加口令)。
+            ⛔ 但"能否省略"由服务端按库里有没有 hash 判定 ——
+            省略它不会跳过校验, 只会得到"凭据无效"。
         newPassword: { type: string }
+
+    PasswordChangeResult:
+      type: object
+      required: [passwordBreached, breachChecked, revokedSessions]
+      properties:
+        passwordBreached:
+          type: boolean
+          description: >
+            ⭐ 新口令出现在已知泄露集合中。⚠️ geass 采用【警告放行】——
+            命中也照改不误, 本字段只供前端提示。
+        breachCount:
+          type: integer
+          format: int64
+          description: 出现次数。⭐ 警告的说服力几乎全在这个数字上。
+        breachChecked:
+          type: boolean
+          description: >
+            ⚠️ false 有两种成因(未启用 / 查询失败), 对用户没有区别:
+            两种情况下"没有警告"都【不等于】"这个口令是安全的"。
+            ⛔ 前端不得把 checked=false 且 breached=false 显示成"口令安全"。
+        revokedSessions:
+          type: integer
+          description: 本次吊销的会话数(含当前那条)。
+        accessToken:
+          type: string
+          description: >
+            ⭐ 改密吊销【全部】会话后, 为当前设备重签的新 token。
+            ⚠️ 为空表示没能重签, 前端应提示重新登录。
+        refreshToken: { type: string }
+        accessExpiresAt: { type: string, format: date-time }
+        refreshExpiresAt: { type: string, format: date-time }
 
     PermissionInput:
       type: object

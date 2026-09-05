@@ -1204,10 +1204,36 @@ type MovieViewInput struct {
 	Id int64 `json:"id"`
 }
 
+// PasswordChangeResult defines model for PasswordChangeResult.
+type PasswordChangeResult struct {
+	AccessExpiresAt *time.Time `json:"accessExpiresAt,omitempty"`
+
+	// AccessToken ⭐ 改密吊销【全部】会话后, 为当前设备重签的新 token。 ⚠️ 为空表示没能重签, 前端应提示重新登录。
+	AccessToken *string `json:"accessToken,omitempty"`
+
+	// BreachChecked ⚠️ false 有两种成因(未启用 / 查询失败), 对用户没有区别: 两种情况下"没有警告"都【不等于】"这个口令是安全的"。 ⛔ 前端不得把 checked=false 且 breached=false 显示成"口令安全"。
+	BreachChecked bool `json:"breachChecked"`
+
+	// BreachCount 出现次数。⭐ 警告的说服力几乎全在这个数字上。
+	BreachCount *int64 `json:"breachCount,omitempty"`
+
+	// PasswordBreached ⭐ 新口令出现在已知泄露集合中。⚠️ geass 采用【警告放行】—— 命中也照改不误, 本字段只供前端提示。
+	PasswordBreached bool       `json:"passwordBreached"`
+	RefreshExpiresAt *time.Time `json:"refreshExpiresAt,omitempty"`
+	RefreshToken     *string    `json:"refreshToken,omitempty"`
+
+	// RevokedSessions 本次吊销的会话数(含当前那条)。
+	RevokedSessions int `json:"revokedSessions"`
+}
+
 // PasswordInput defines model for PasswordInput.
 type PasswordInput struct {
 	NewPassword string `json:"newPassword"`
-	OldPassword string `json:"oldPassword"`
+
+	// OldPassword 旧口令。⚠️ 【首次设密时可省略】(纯 OIDC 账号加口令)。
+	// ⛔ 但"能否省略"由服务端按库里有没有 hash 判定 ——
+	// 省略它不会跳过校验, 只会得到"凭据无效"。
+	OldPassword *string `json:"oldPassword,omitempty"`
 }
 
 // PermissionInput defines model for PermissionInput.
@@ -5773,12 +5799,18 @@ type UpdatePasswordResponseObject interface {
 	VisitUpdatePasswordResponse(w http.ResponseWriter) error
 }
 
-type UpdatePassword204Response struct {
-}
+type UpdatePassword200JSONResponse PasswordChangeResult
 
-func (response UpdatePassword204Response) VisitUpdatePasswordResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
+func (response UpdatePassword200JSONResponse) VisitUpdatePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 // StrictServerInterface represents all server handlers.

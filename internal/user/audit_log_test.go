@@ -115,6 +115,15 @@ func TestAuditToSlog_级别分级(t *testing.T) {
 			"单次密码错是业务正常流程, 打成 INFO 时爆破会让日志自己成为放大器"},
 		{localauth.EventIPBlocked, "INFO",
 			"爆破告警的信号源"},
+		{localauth.EventBreachCheckUnavailable, "WARN",
+			"⭐ fail-open 的代价凭证 —— 没有它泄露库能挂三个月没人知道"},
+		{localauth.EventPasswordBreached, "INFO",
+			"用户选了个烂口令是正常业务流程, 且采用警告放行不中断"},
+		{localauth.EventPasswordRevokeFailed, "ERROR",
+			"⭐ 口令变了而旧会话还活着 —— 少数真正需要人介入的情形"},
+		{localauth.EventPasswordReissueFailed, "WARN",
+			"用户重新登录即可, 无安全后果"},
+		{localauth.EventPasswordChanged, "INFO", "正常业务事件, 审计回溯用"},
 	}
 	for _, c := range cases {
 		if got := levelOf(c.kind); got != c.want {

@@ -38,6 +38,14 @@ type Deps struct {
 	// Admission 决定【谁能建号】, 自助注册与联邦 JIT 建号共用同一份。
 	// ⛔ 无默认值: 缺它 Register 会报错而不是猜一个 —— 见 NewAuthService。
 	Admission localauth.Admission
+
+	// BreachChecker 泄露口令检查 (§14)。
+	//
+	// ⚠️ nil = 不检查(模块内部换成 no-op), 而这【不是错误】——
+	// 别的消费者可能不想出网。但 geass 生产是开在线实现的,
+	// ⭐ "当前用的是哪个"由启动日志里的 BreachKind() 体现,
+	// 因为 no-op 那一侧不该每请求刷日志。
+	BreachChecker localauth.BreachChecker
 }
 
 // Register 装配 user 服务 (2 个 Connect handler) 并注册到 mux。
@@ -104,6 +112,31 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配会话守卫失败: %w", err)
 	}
 
+	// ⭐ 口令策略 (§14) —— 泄露检查。
+	//
+	// ⚠️ fail-open 与"可计数"都在 PasswordPolicy 内部完成, ⛔ 不在调用点:
+	// 三处调用各写一套 fail-open 就是同一条规则的三份摹本。
+	passwordPolicy := localauth.NewPasswordPolicy(
+		localauth.WithBreachChecker(d.BreachChecker),
+		localauth.WithPolicyAudit(auditToSlog),
+	)
+
+	// ⭐ 改密守卫 (§18 ⑤⑥)。
+	passwordGuard, err := localauth.NewPasswordGuard(
+		repository.NewCredentialStore(d.DB),
+		sessionGuard,
+		passwordPolicy,
+		localauth.WithPasswordAudit(auditToSlog),
+		// ⭐ access token 由 auth 服务签 —— 模块不知道密钥与 claims 形状,
+		// ⛔ 也不该知道。这里只把"签一张"的能力交给它。
+		localauth.WithAccessTokenIssuer(makeAccessTokenIssuer(
+			d.AuthClient, userRepo, accessTTLOrDefault(d.AuthSvcCfg.AccessTokenTTL))),
+	)
+	if err != nil {
+		return fmt.Errorf("装配改密守卫失败: %w", err)
+	}
+	slog.Info("口令策略已装配", "breach_checker", passwordPolicy.BreachKind())
+
 	// Service 层
 	authSvc, err := service.NewAuthService(
 		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
@@ -115,7 +148,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
-		d.VerifStore, d.Mailer,
+		passwordGuard, d.VerifStore, d.Mailer,
 	)
 
 	// API handler
@@ -218,6 +251,35 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	case localauth.EventSessionPasswordChanged:
 		slog.InfoContext(ctx, "会话建立于改密之前, 已吊销", attrs...)
 
+	// ⭐ 口令策略 (批次三 §14)。
+	case localauth.EventPasswordBreached:
+		// ⚠️ INFO —— 用户选了个烂口令是正常业务流程, 且 geass 采用警告放行,
+		// 它甚至不中断流程。⛔ 记成 WARN 会在正常使用中持续刷屏。
+		slog.InfoContext(ctx, "新口令出现在已知泄露集合中, 已警告并放行", attrs...)
+	case localauth.EventBreachCheckUnavailable:
+		// ⚠️⚠️ WARN —— 这条是【fail-open 的代价凭证】。
+		//
+		// ⛔ 没有它, 泄露库可以挂三个月而没人知道: fail-open 的表现
+		// 与"一切正常"完全一样(照常改密、无报错、无拒绝)。
+		// §14.2.3 要求它可计数, 而全仓没有 metrics 设施, 所以
+		// "可计数"就落在这条日志的 event 字段上 —— 按分钟聚合即出曲线。
+		slog.WarnContext(ctx, "泄露口令检查不可用, 已放行 (fail-open)", attrs...)
+
+	case localauth.EventPasswordChanged:
+		slog.InfoContext(ctx, "口令已更新, 旧会话已吊销", attrs...)
+	case localauth.EventPasswordInitialized:
+		// ⚠️ 与 changed 分开 —— 这是【认证面的实质变化】:
+		// 一个原本只能 SSO 登录的账号从此多了一条口令入口。
+		slog.InfoContext(ctx, "账号首次设置口令, 新增口令登录入口", attrs...)
+	case localauth.EventPasswordRevokeFailed:
+		// ⚠️⚠️ ERROR —— 少数真正需要人介入的情形: 口令变了而旧会话还活着。
+		// §7.7 应当在下一次 refresh 时兜住, 但"应当"不等于"确认",
+		// 而攻击者的会话可能就在其中。
+		slog.ErrorContext(ctx, "口令已更新但吊销旧会话失败, 旧会话仍然有效", attrs...)
+	case localauth.EventPasswordReissueFailed:
+		// ⚠️ WARN 而非 ERROR: 用户重新登录即可, 无安全后果。
+		slog.WarnContext(ctx, "改密后为当前设备重签会话失败, 用户需重新登录", attrs...)
+
 	default:
 		// ⛔⛔ 这个 default 是【必须的】, 不是防御性冗余。
 		//
@@ -242,6 +304,55 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 func refreshTTLOrDefault(d time.Duration) time.Duration {
 	if d <= 0 {
 		return 30 * 24 * time.Hour
+	}
+	return d
+}
+
+// makeAccessTokenIssuer 把"签一张 access token"这件事包成模块要的回调。
+//
+// # ⚠️ claims 必须与登录/刷新路径【完全一致】
+//
+// 三条路径(登录 / 刷新 / 改密重签)签出来的 token 会被同一个 gateway 中间件
+// 消费。少一个 claim 就是一个只在某条路径上出现的怪 bug ——
+// 比如漏了 sid, 用户改密之后"登出其它设备"就会拒绝执行,
+// ⛔ 而且只在"改完密码没重新登录过"这个窗口里复现。
+//
+// ⚠️ 所以这里【刻意重复】了 auth_service 里那份 claims 的形状。
+// 真正的收敛要等注册编排一起搬进模块(批次四), 在那之前
+// 改任何一处 claims 都必须同时改这里。
+func makeAccessTokenIssuer(
+	authClient client.AuthClient, userRepo repository.UserRepository, ttl time.Duration,
+) localauth.AccessTokenIssuer {
+	return func(ctx context.Context, userID, sessionID string) (string, time.Time, error) {
+		uid, err := binuuid.Parse(userID)
+		if err != nil {
+			return "", time.Time{}, fmt.Errorf("user_id 不是合法 UUID: %w", err)
+		}
+		u, err := userRepo.GetByID(ctx, uid)
+		if err != nil {
+			return "", time.Time{}, fmt.Errorf("读取用户失败: %w", err)
+		}
+		if u == nil {
+			return "", time.Time{}, fmt.Errorf("用户 %s 不存在", userID)
+		}
+		res, err := authClient.Sign(ctx, map[string]any{
+			"userId":   u.ID.String(),
+			"username": u.Username,
+			"sid":      sessionID,
+		}, ttl)
+		if err != nil {
+			return "", time.Time{}, fmt.Errorf("签发 access_token 失败: %w", err)
+		}
+		return res.Token, res.ExpiresAt, nil
+	}
+}
+
+// accessTTLOrDefault ⚠️ 与 AuthService 内部的默认值必须一致 ——
+// 两处给同一个配置不同的默认值, 会让"改密重签出来的 token"
+// 与"登录签出来的"有效期不同, 而那种不一致极难察觉。
+func accessTTLOrDefault(d time.Duration) time.Duration {
+	if d <= 0 {
+		return time.Hour
 	}
 	return d
 }

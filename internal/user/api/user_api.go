@@ -6,8 +6,10 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
@@ -72,34 +74,81 @@ func (a *UserAPI) Update(ctx context.Context, req *connect.Request[userv1.Update
 	return connect.NewResponse(&userv1.UpdateResponse{User: userToProto(user, perms)}), nil
 }
 
+// UpdatePassword 改口令 (⑤) 或首次设密 (⑥)。
+//
+// ⚠️ 响应体【必须】带回两样东西, 丢掉任何一样都会造成一个安静的故障:
+//
+//	① 泄露警告 —— geass 采用警告放行, 丢了等于这个检查根本不存在
+//	② 重签的新 token —— 改密吊销全部会话(含当前), 丢了用户下一次请求就掉线
 func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv1.UpdatePasswordRequest]) (*connect.Response[userv1.UpdatePasswordResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
 
-	err = a.svc.UpdatePassword(ctx, userID, req.Msg.GetOldPassword(), req.Msg.GetNewPassword())
-	if errors.Is(err, service.ErrUserNotFound) {
-		return nil, notFound(err)
-	}
-	if errors.Is(err, service.ErrInvalidCredentials) {
-		return nil, unauthenticated(err)
-	}
-	// 第三方账号没有密码 —— 这是"请求本身无意义"而非"凭证不对", 用 400 而非 401
-	if errors.Is(err, service.ErrPasswordOpOnFederated) {
-		return nil, invalidArg(err)
-	}
-	// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
-	// 下面的 internalErr 兜底变成 5xx —— 而超长这条从公开的注册接口
-	// 无需任何凭据即可触发, 且专门命中用长 passphrase 的人。
-	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
-		return nil, invalidArg(err)
-	}
+	out, err := a.svc.UpdatePassword(ctx, service.PasswordChangeInput{
+		UserID:      userID,
+		OldPassword: req.Msg.GetOldPassword(),
+		NewPassword: req.Msg.GetNewPassword(),
+		// ⭐ sid 来自 access token, 由 gateway 注入 —— 用于改密后重签当前设备。
+		CurrentSessionID: extractSessionID(req),
+		DeviceInfo:       req.Header().Get("User-Agent"),
+		ClientIP:         req.Header().Get("X-Client-Ip"),
+	})
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, mapPasswordError(err)
 	}
 
-	return connect.NewResponse(&userv1.UpdatePasswordResponse{}), nil
+	resp := &userv1.UpdatePasswordResponse{
+		PasswordBreached: out.Advice.Breached,
+		BreachCount:      int64(out.Advice.BreachCount),
+		BreachChecked:    out.Advice.Checked,
+		RevokedSessions:  int32(out.RevokedCount),
+	}
+	// ⚠️ 重签可能没发生(没传 sid, 或签发失败) —— 此时这几个字段留空,
+	// 前端据此提示"请重新登录"。⛔ 不要伪造一个空 token 让前端以为拿到了。
+	if out.NewRefreshToken != "" {
+		resp.RefreshToken = out.NewRefreshToken
+		resp.AccessToken = out.NewAccessToken
+		if !out.NewSession.ExpiresAt.IsZero() {
+			resp.RefreshExpiresAt = timestamppb.New(out.NewSession.ExpiresAt)
+		}
+		if !out.NewAccessExpiresAt.IsZero() {
+			resp.AccessExpiresAt = timestamppb.New(out.NewAccessExpiresAt)
+		}
+	}
+	return connect.NewResponse(resp), nil
+}
+
+// mapPasswordError 把 localauth 的错误码映射成 connect 码。
+//
+// ⚠️ 长度上下限【两条都要映射】。只映射下限时, 超长口令会落进
+// internalErr 兜底变成 5xx —— 而超长这条无需任何凭据即可触发,
+// 且专门命中用长 passphrase 的人。
+func mapPasswordError(err error) error {
+	switch localauth.CodeOf(err) {
+	case localauth.CodeInvalidCredentials:
+		return unauthenticated(err)
+	case localauth.CodePasswordTooShort, localauth.CodePasswordTooLong:
+		return invalidArg(err)
+	case localauth.CodeLookupUnavailable:
+		return internalErr(err)
+	}
+	// ⚠️ 旧的 service 层错误仍可能从别处冒出来, 一并映射。
+	if errors.Is(err, service.ErrUserNotFound) {
+		return notFound(err)
+	}
+	if errors.Is(err, service.ErrInvalidCredentials) {
+		return unauthenticated(err)
+	}
+	// 第三方账号没有密码 —— "请求本身无意义"而非"凭证不对", 400 而非 401
+	if errors.Is(err, service.ErrPasswordOpOnFederated) {
+		return invalidArg(err)
+	}
+	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
+		return invalidArg(err)
+	}
+	return internalErr(err)
 }
 
 // GetPermissions 供 gateway 门禁调用。
