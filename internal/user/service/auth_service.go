@@ -314,8 +314,16 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 
 	s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusSuccess, "")
 	if err := s.userRepo.UpdateLastLogin(ctx, user.ID); err != nil {
-		// 非关键路径, 失败仅记日志不阻塞
-		_ = err
+		// ⚠️ 非关键路径: 失败不阻塞登录。⛔ 但【必须记】——
+		//
+		// 这里原本是 `_ = err`, 也就是"仅记日志"这句注释描述的事情根本没发生。
+		// 于是 2026-09-05 的 login_count 缺陷(每次登录都 1054, last_login_at
+		// 从此不再更新)【完全没有症状】, 只在 GORM 自己的 stderr 里刷了一整天。
+		//
+		// ⭐ "非关键" 说的是不该阻塞请求, 不是不该被看见。
+		// 一个持续失败的非关键路径, 与一个偶发失败的非关键路径,
+		// 是完全不同的两件事 —— 而不记日志就分不出来。
+		slog.WarnContext(ctx, "更新最后登录时间失败", "err", err, "user_id", user.ID.String())
 	}
 
 	// ⚠️ 权限随响应返回是给前端【渲染】用的, 不是门禁依据。

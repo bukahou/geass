@@ -21,7 +21,6 @@ type UserRepository interface {
 	Insert(ctx context.Context, u *model.User) error
 	UpdateInfo(ctx context.Context, id binuuid.ID, name, email string) error
 	UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error
-	UpdateRole(ctx context.Context, id binuuid.ID, role int32) error
 	UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error
 	UpdateEmailVerified(ctx context.Context, id binuuid.ID, verified bool) error
 	UpdateLastLogin(ctx context.Context, id binuuid.ID) error // 同时 login_count +1
@@ -105,8 +104,11 @@ func (r *userRepository) UpdateInfo(ctx context.Context, id binuuid.ID, name, em
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Updates(map[string]any{
-			"name":  name,
-			"email": email,
+			// ⚠️ 是 display_name 不是 name —— 对外 API 的 name 字段映射的
+			// 就是 DisplayName (见 internal/user/api/mapper.go)。
+			// ⛔ 这里曾经硬写 "name", 而表里没有那一列 → PUT /api/user 生产 500。
+			model.ColUserDisplayName: name,
+			model.ColUserEmail:       email,
 		}).Error
 }
 
@@ -114,14 +116,7 @@ func (r *userRepository) UpdatePassword(ctx context.Context, id binuuid.ID, hash
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
-		Update("password", hashedPassword).Error
-}
-
-func (r *userRepository) UpdateRole(ctx context.Context, id binuuid.ID, role int32) error {
-	return r.db.WithContext(ctx).
-		Model(&model.User{}).
-		Where("id = ?", id).
-		Update("role", role).Error
+		Update(model.ColUserPasswordHash, hashedPassword).Error
 }
 
 func (r *userRepository) UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error {
@@ -143,8 +138,16 @@ func (r *userRepository) UpdateLastLogin(ctx context.Context, id binuuid.ID) err
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Updates(map[string]any{
-			"last_login_at": gorm.Expr("NOW()"),
-			"login_count":   gorm.Expr("login_count + 1"),
+			model.ColUserLastLoginAt: gorm.Expr("NOW()"),
+			// ⛔ 这里【不能】再写 login_count —— 它不在 users 表上, 而在 user_stats。
+			//
+			// ⚠️ 曾经写过, 于是【每一次成功登录】都在 1054 报错, 整条 UPDATE 回滚,
+			// last_login_at 也跟着写不进去。而调用方用 `_ = err` 把错误吞了,
+			// 所以它没有任何症状 —— 生产日志里刷了一整天
+			// "Unknown column 'login_count' in 'field list'" 没人看见。
+			//
+			// ⭐ 要统计登录次数请去 user_stats, 那是另一张表、另一次写入,
+			// ⛔ 不要为了省一次写而把两张表的列混进同一条 UPDATE。
 		}).Error
 }
 
