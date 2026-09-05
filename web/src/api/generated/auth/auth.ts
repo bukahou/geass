@@ -9,14 +9,16 @@
  */
 import type {
   AuthResult,
-  AuthUser,
   ForgotPasswordInput,
   LoginInput,
   RefreshInput,
   RefreshResult,
   RegisterInput,
+  RegistrationResult,
   ResetPasswordInput,
-  SendRegisterCodeInput
+  RevokeResult,
+  SendRegisterCodeInput,
+  SessionList
 } from '../model';
 
 import { orvalMutator } from '../../core/request';
@@ -55,7 +57,7 @@ export const sendRegisterCode = (
 export const register = (
     registerInput: RegisterInput,
  ) => {
-      return orvalMutator<AuthUser>(
+      return orvalMutator<RegistrationResult>(
       {url: `/api/auth/register`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerInput
@@ -102,6 +104,48 @@ export const refreshToken = (
       );
     }
   /**
+ * ⭐ 每条带 `isCurrent` 标记，由服务端用 access token 的 sid claim 判定。
+ * ⛔ 不返回任何凭证（refresh 只存哈希，哈希也不返回）。
+ *
+ * @summary 列出我的活跃会话
+ */
+export const listSessions = (
+
+ ) => {
+      return orvalMutator<SessionList>(
+      {url: `/api/auth/sessions`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * ⚠️ 必须排除当前会话 —— 否则用户点完自己也掉线，
+ * 体验上等同于「这个按钮把我踹了」。
+ *
+ * @summary 登出其它设备（⭐ 保留当前会话）
+ */
+export const revokeOtherSessions = (
+
+ ) => {
+      return orvalMutator<RevokeResult>(
+      {url: `/api/auth/sessions`, method: 'DELETE'
+    },
+      );
+    }
+  /**
+ * ⚠️ 只能登出【自己的】会话。服务端按 (sessionId, userId) 双条件吊销，
+ * ⛔ 只按 sessionId 是一个 IDOR。
+ *
+ * @summary 登出指定设备
+ */
+export const revokeSession = (
+    id: number,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/auth/sessions/${id}`, method: 'DELETE'
+    },
+      );
+    }
+  /**
  * @summary 登出 (吊销 refresh token)
  */
 export const logout = (
@@ -120,4 +164,7 @@ export type RegisterResult = NonNullable<Awaited<ReturnType<typeof register>>>
 export type ForgotPasswordResult = NonNullable<Awaited<ReturnType<typeof forgotPassword>>>
 export type ResetPasswordResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
 export type RefreshTokenResult = NonNullable<Awaited<ReturnType<typeof refreshToken>>>
+export type ListSessionsResult = NonNullable<Awaited<ReturnType<typeof listSessions>>>
+export type RevokeOtherSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeOtherSessions>>>
+export type RevokeSessionResult = NonNullable<Awaited<ReturnType<typeof revokeSession>>>
 export type LogoutResult = NonNullable<Awaited<ReturnType<typeof logout>>>

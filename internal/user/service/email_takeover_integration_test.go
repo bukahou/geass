@@ -3,16 +3,14 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strconv"
 	"testing"
 	"time"
 
-	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
-	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // 这两条测试守的是 2026-09-05 生产实测的【账号接管链】:
@@ -27,15 +25,36 @@ import (
 // ⚠️ 走真库: 断言的是【库里的值】与【存储里有没有 key】, 不是"没返回错误"。
 // 无 GEASS_TEST_DB_DSN 时跳过。
 
-func newTakeoverService(t *testing.T) (UserService, *verification.MemoryStore, repository.UserRepository) {
+// nopSender 吞掉投递 —— 本测试断言的是"有没有签发码", 不是"有没有发出去"。
+type nopSender struct{}
+
+func (nopSender) SendVerification(context.Context, localauth.VerificationMessage) error { return nil }
+
+func newTakeoverService(t *testing.T) (UserService, localauth.VerificationStore, repository.UserRepository) {
 	t.Helper()
 	db := openGuardTestDB(t)
 	userRepo := repository.NewUserRepository(db)
-	verif := verification.NewMemoryStore()
+	verifStore := localauth.NewVerificationMemStore()
+	verif, err := localauth.NewVerificationGuard(verifStore, nopSender{}, localauth.NewMemStore(), localauth.NewMemStore(),
+		[]byte("test-pepper-at-least-16-bytes"),
+		localauth.WithSendThrottle(localauth.SendThrottle{PerAddress: 100, AddressWindow: time.Hour, PerIP: 100, IPWindow: time.Hour}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	accounts := repository.NewAccountStore(db)
+	sessions := testSessionGuardFor(t, db)
+	pg, err := localauth.NewPasswordGuard(repository.NewCredentialStore(db), sessions, localauth.NewPasswordPolicy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovery, err := localauth.NewRecoveryGuard(verif, accounts, pg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	svc := NewUserService(UserServiceConfig{},
 		userRepo, repository.NewSessionRepository(db), nil, nil, nil, nil, nil,
-		nil, nil, nil, verif, mailer.NewNoopMailer(slog.Default()))
-	return svc, verif, userRepo
+		sessions, pg, nil, recovery, nil)
+	return svc, verifStore, userRepo
 }
 
 func seedUser(t *testing.T, repo repository.UserRepository, verified bool) *model.User {
@@ -88,24 +107,26 @@ func Test接管链2_未验证邮箱不得收到重置码(t *testing.T) {
 	verified := seedUser(t, repo, true)
 
 	// 未验证 → 静默成功, ⭐ 且存储里【没有】码
-	if err := svc.ForgotPassword(ctx, unverified.EmailOrEmpty()); err != nil {
+	if err := svc.ForgotPassword(ctx, unverified.EmailOrEmpty(), "1.1.1.1"); err != nil {
 		t.Fatalf("未验证邮箱申请找回应静默成功(防枚举), got %v", err)
 	}
-	if _, err := verif.Get(ctx, unverified.EmailOrEmpty()); !errors.Is(err, verification.ErrNotFound) {
-		t.Fatalf("⛔ 未验证邮箱申请找回后存储里【有】码 (err=%v) —— "+
-			"这就是接管链的第二步: 重置码发往攻击者刚换上的地址", err)
+	time.Sleep(100 * time.Millisecond) // 签发是异步的
+	if _, _, found, _ := verif.FindPending(ctx, localauth.PurposeRecoverPassword, unverified.ID.String()); found {
+		t.Fatal("⛔ 未验证邮箱申请找回后存储里【有】码 —— " +
+			"这就是接管链的第二步: 重置码发往攻击者刚换上的地址")
 	}
 
 	// 不存在 → 与上面【逐字节同一处置】
-	if err := svc.ForgotPassword(ctx, "nobody@example.invalid"); err != nil {
+	if err := svc.ForgotPassword(ctx, "nobody@example.invalid", "1.1.1.1"); err != nil {
 		t.Fatalf("不存在的邮箱应静默成功, got %v", err)
 	}
 
 	// 已验证 → 才有码 (证明检查不是把所有人都拦了)
-	if err := svc.ForgotPassword(ctx, verified.EmailOrEmpty()); err != nil {
+	if err := svc.ForgotPassword(ctx, verified.EmailOrEmpty(), "1.1.1.1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := verif.Get(ctx, verified.EmailOrEmpty()); err != nil {
-		t.Fatalf("已验证邮箱应当生成重置码, got %v", err)
+	time.Sleep(100 * time.Millisecond)
+	if _, _, found, _ := verif.FindPending(ctx, localauth.PurposeRecoverPassword, verified.ID.String()); !found {
+		t.Fatal("已验证邮箱应当生成重置码")
 	}
 }

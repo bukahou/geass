@@ -57,6 +57,10 @@ func openSchemaTestDB(t *testing.T) *gorm.DB {
 	}
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
+		// ⚠️ 与生产 (pkg/gormdb) 一致: 把驱动的 1062 翻译成 gorm.ErrDuplicatedKey。
+		// 少了这一行, 测试库里的唯一冲突是原始错误, 而生产里是哨兵错误 ——
+		// 测试替身必须忠实于真实依赖, 否则掩盖的正是这种差异。
+		TranslateError: true,
 	})
 	if err != nil {
 		t.Fatalf("连库失败: %v", err)
@@ -103,6 +107,7 @@ func TestModelTagsMatchSchema(t *testing.T) {
 		{"Identity", "identities", reflect.TypeOf(model.Identity{})},
 		{"Setting", "user_settings", reflect.TypeOf(model.Setting{})},
 		{"Stats", "user_stats", reflect.TypeOf(model.Stats{})},
+		{"VerificationToken", "verification_tokens", reflect.TypeOf(model.VerificationToken{})},
 	}
 
 	for _, m := range models {
@@ -135,6 +140,12 @@ func TestColumnConstantsMatchSchema(t *testing.T) {
 		if !cols[c] {
 			t.Errorf("⛔ 列名常量 %q 在 users 表里【不存在】—— "+
 				"用到它的查询会在运行时 1054", c)
+		}
+	}
+	vcols := liveColumns(t, db, "verification_tokens")
+	for _, c := range model.VerificationTokenColumns() {
+		if !vcols[c] {
+			t.Errorf("⛔ 列名常量 %q 在 verification_tokens 表里【不存在】", c)
 		}
 	}
 }

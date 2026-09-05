@@ -106,11 +106,12 @@ const (
 	// UserServiceListLoginHistoryProcedure is the fully-qualified name of the UserService's
 	// ListLoginHistory RPC.
 	UserServiceListLoginHistoryProcedure = "/user.v1.UserService/ListLoginHistory"
-	// UserServiceSendVerifyEmailProcedure is the fully-qualified name of the UserService's
-	// SendVerifyEmail RPC.
-	UserServiceSendVerifyEmailProcedure = "/user.v1.UserService/SendVerifyEmail"
-	// UserServiceVerifyEmailProcedure is the fully-qualified name of the UserService's VerifyEmail RPC.
-	UserServiceVerifyEmailProcedure = "/user.v1.UserService/VerifyEmail"
+	// UserServiceRequestEmailChangeProcedure is the fully-qualified name of the UserService's
+	// RequestEmailChange RPC.
+	UserServiceRequestEmailChangeProcedure = "/user.v1.UserService/RequestEmailChange"
+	// UserServiceConfirmEmailChangeProcedure is the fully-qualified name of the UserService's
+	// ConfirmEmailChange RPC.
+	UserServiceConfirmEmailChangeProcedure = "/user.v1.UserService/ConfirmEmailChange"
 	// UserServiceForgotPasswordProcedure is the fully-qualified name of the UserService's
 	// ForgotPassword RPC.
 	UserServiceForgotPasswordProcedure = "/user.v1.UserService/ForgotPassword"
@@ -377,8 +378,11 @@ type UserServiceClient interface {
 	ListLoginHistory(context.Context, *connect.Request[v1.ListLoginHistoryRequest]) (*connect.Response[v1.ListLoginHistoryResponse], error)
 	// ====== 邮箱验证 (2) ======
 	// 流程: SendVerifyEmail → 邮件 (含 token) → 用户点链接 → 前端调 VerifyEmail(token)
-	SendVerifyEmail(context.Context, *connect.Request[v1.SendVerifyEmailRequest]) (*connect.Response[v1.SendVerifyEmailResponse], error)
-	VerifyEmail(context.Context, *connect.Request[v1.VerifyEmailRequest]) (*connect.Response[v1.VerifyEmailResponse], error)
+	// ⭐ 改邮箱 (批次四 ⑩, 18.5.1: 验证新邮箱 + 通知旧邮箱 + 触发吊销, 三件缺一不可)。
+	// 旧的 SendVerifyEmail / VerifyEmail (链接验证已有邮箱) 已并入本流程 (用户裁决 D6):
+	// "验证" = 改邮箱到同一地址的特例。
+	RequestEmailChange(context.Context, *connect.Request[v1.RequestEmailChangeRequest]) (*connect.Response[v1.RequestEmailChangeResponse], error)
+	ConfirmEmailChange(context.Context, *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error)
 	// ====== 找回密码 (2) ======
 	// 流程: ForgotPassword(email) → 邮件 (含 token) → 用户点链接 → ResetPassword(token, new_pwd)
 	ForgotPassword(context.Context, *connect.Request[v1.ForgotPasswordRequest]) (*connect.Response[v1.ForgotPasswordResponse], error)
@@ -477,16 +481,16 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("ListLoginHistory")),
 			connect.WithClientOptions(opts...),
 		),
-		sendVerifyEmail: connect.NewClient[v1.SendVerifyEmailRequest, v1.SendVerifyEmailResponse](
+		requestEmailChange: connect.NewClient[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse](
 			httpClient,
-			baseURL+UserServiceSendVerifyEmailProcedure,
-			connect.WithSchema(userServiceMethods.ByName("SendVerifyEmail")),
+			baseURL+UserServiceRequestEmailChangeProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RequestEmailChange")),
 			connect.WithClientOptions(opts...),
 		),
-		verifyEmail: connect.NewClient[v1.VerifyEmailRequest, v1.VerifyEmailResponse](
+		confirmEmailChange: connect.NewClient[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse](
 			httpClient,
-			baseURL+UserServiceVerifyEmailProcedure,
-			connect.WithSchema(userServiceMethods.ByName("VerifyEmail")),
+			baseURL+UserServiceConfirmEmailChangeProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ConfirmEmailChange")),
 			connect.WithClientOptions(opts...),
 		),
 		forgotPassword: connect.NewClient[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse](
@@ -518,25 +522,25 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getInfo           *connect.Client[v1.GetInfoRequest, v1.GetInfoResponse]
-	update            *connect.Client[v1.UpdateRequest, v1.UpdateResponse]
-	updatePassword    *connect.Client[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse]
-	getPermissions    *connect.Client[v1.GetPermissionsRequest, v1.GetPermissionsResponse]
-	grantPermission   *connect.Client[v1.GrantPermissionRequest, v1.GrantPermissionResponse]
-	revokePermission  *connect.Client[v1.RevokePermissionRequest, v1.RevokePermissionResponse]
-	listSessions      *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession     *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	revokeAllSessions *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
-	getSettings       *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
-	updateSettings    *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
-	getStats          *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
-	listLoginHistory  *connect.Client[v1.ListLoginHistoryRequest, v1.ListLoginHistoryResponse]
-	sendVerifyEmail   *connect.Client[v1.SendVerifyEmailRequest, v1.SendVerifyEmailResponse]
-	verifyEmail       *connect.Client[v1.VerifyEmailRequest, v1.VerifyEmailResponse]
-	forgotPassword    *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
-	resetPassword     *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
-	listUsers         *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	banUser           *connect.Client[v1.BanUserRequest, v1.BanUserResponse]
+	getInfo            *connect.Client[v1.GetInfoRequest, v1.GetInfoResponse]
+	update             *connect.Client[v1.UpdateRequest, v1.UpdateResponse]
+	updatePassword     *connect.Client[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse]
+	getPermissions     *connect.Client[v1.GetPermissionsRequest, v1.GetPermissionsResponse]
+	grantPermission    *connect.Client[v1.GrantPermissionRequest, v1.GrantPermissionResponse]
+	revokePermission   *connect.Client[v1.RevokePermissionRequest, v1.RevokePermissionResponse]
+	listSessions       *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession      *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	revokeAllSessions  *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
+	getSettings        *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
+	updateSettings     *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
+	getStats           *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
+	listLoginHistory   *connect.Client[v1.ListLoginHistoryRequest, v1.ListLoginHistoryResponse]
+	requestEmailChange *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
+	confirmEmailChange *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
+	forgotPassword     *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
+	resetPassword      *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
+	listUsers          *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	banUser            *connect.Client[v1.BanUserRequest, v1.BanUserResponse]
 }
 
 // GetInfo calls user.v1.UserService.GetInfo.
@@ -604,14 +608,14 @@ func (c *userServiceClient) ListLoginHistory(ctx context.Context, req *connect.R
 	return c.listLoginHistory.CallUnary(ctx, req)
 }
 
-// SendVerifyEmail calls user.v1.UserService.SendVerifyEmail.
-func (c *userServiceClient) SendVerifyEmail(ctx context.Context, req *connect.Request[v1.SendVerifyEmailRequest]) (*connect.Response[v1.SendVerifyEmailResponse], error) {
-	return c.sendVerifyEmail.CallUnary(ctx, req)
+// RequestEmailChange calls user.v1.UserService.RequestEmailChange.
+func (c *userServiceClient) RequestEmailChange(ctx context.Context, req *connect.Request[v1.RequestEmailChangeRequest]) (*connect.Response[v1.RequestEmailChangeResponse], error) {
+	return c.requestEmailChange.CallUnary(ctx, req)
 }
 
-// VerifyEmail calls user.v1.UserService.VerifyEmail.
-func (c *userServiceClient) VerifyEmail(ctx context.Context, req *connect.Request[v1.VerifyEmailRequest]) (*connect.Response[v1.VerifyEmailResponse], error) {
-	return c.verifyEmail.CallUnary(ctx, req)
+// ConfirmEmailChange calls user.v1.UserService.ConfirmEmailChange.
+func (c *userServiceClient) ConfirmEmailChange(ctx context.Context, req *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error) {
+	return c.confirmEmailChange.CallUnary(ctx, req)
 }
 
 // ForgotPassword calls user.v1.UserService.ForgotPassword.
@@ -658,8 +662,11 @@ type UserServiceHandler interface {
 	ListLoginHistory(context.Context, *connect.Request[v1.ListLoginHistoryRequest]) (*connect.Response[v1.ListLoginHistoryResponse], error)
 	// ====== 邮箱验证 (2) ======
 	// 流程: SendVerifyEmail → 邮件 (含 token) → 用户点链接 → 前端调 VerifyEmail(token)
-	SendVerifyEmail(context.Context, *connect.Request[v1.SendVerifyEmailRequest]) (*connect.Response[v1.SendVerifyEmailResponse], error)
-	VerifyEmail(context.Context, *connect.Request[v1.VerifyEmailRequest]) (*connect.Response[v1.VerifyEmailResponse], error)
+	// ⭐ 改邮箱 (批次四 ⑩, 18.5.1: 验证新邮箱 + 通知旧邮箱 + 触发吊销, 三件缺一不可)。
+	// 旧的 SendVerifyEmail / VerifyEmail (链接验证已有邮箱) 已并入本流程 (用户裁决 D6):
+	// "验证" = 改邮箱到同一地址的特例。
+	RequestEmailChange(context.Context, *connect.Request[v1.RequestEmailChangeRequest]) (*connect.Response[v1.RequestEmailChangeResponse], error)
+	ConfirmEmailChange(context.Context, *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error)
 	// ====== 找回密码 (2) ======
 	// 流程: ForgotPassword(email) → 邮件 (含 token) → 用户点链接 → ResetPassword(token, new_pwd)
 	ForgotPassword(context.Context, *connect.Request[v1.ForgotPasswordRequest]) (*connect.Response[v1.ForgotPasswordResponse], error)
@@ -754,16 +761,16 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("ListLoginHistory")),
 		connect.WithHandlerOptions(opts...),
 	)
-	userServiceSendVerifyEmailHandler := connect.NewUnaryHandler(
-		UserServiceSendVerifyEmailProcedure,
-		svc.SendVerifyEmail,
-		connect.WithSchema(userServiceMethods.ByName("SendVerifyEmail")),
+	userServiceRequestEmailChangeHandler := connect.NewUnaryHandler(
+		UserServiceRequestEmailChangeProcedure,
+		svc.RequestEmailChange,
+		connect.WithSchema(userServiceMethods.ByName("RequestEmailChange")),
 		connect.WithHandlerOptions(opts...),
 	)
-	userServiceVerifyEmailHandler := connect.NewUnaryHandler(
-		UserServiceVerifyEmailProcedure,
-		svc.VerifyEmail,
-		connect.WithSchema(userServiceMethods.ByName("VerifyEmail")),
+	userServiceConfirmEmailChangeHandler := connect.NewUnaryHandler(
+		UserServiceConfirmEmailChangeProcedure,
+		svc.ConfirmEmailChange,
+		connect.WithSchema(userServiceMethods.ByName("ConfirmEmailChange")),
 		connect.WithHandlerOptions(opts...),
 	)
 	userServiceForgotPasswordHandler := connect.NewUnaryHandler(
@@ -818,10 +825,10 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceGetStatsHandler.ServeHTTP(w, r)
 		case UserServiceListLoginHistoryProcedure:
 			userServiceListLoginHistoryHandler.ServeHTTP(w, r)
-		case UserServiceSendVerifyEmailProcedure:
-			userServiceSendVerifyEmailHandler.ServeHTTP(w, r)
-		case UserServiceVerifyEmailProcedure:
-			userServiceVerifyEmailHandler.ServeHTTP(w, r)
+		case UserServiceRequestEmailChangeProcedure:
+			userServiceRequestEmailChangeHandler.ServeHTTP(w, r)
+		case UserServiceConfirmEmailChangeProcedure:
+			userServiceConfirmEmailChangeHandler.ServeHTTP(w, r)
 		case UserServiceForgotPasswordProcedure:
 			userServiceForgotPasswordHandler.ServeHTTP(w, r)
 		case UserServiceResetPasswordProcedure:
@@ -891,12 +898,12 @@ func (UnimplementedUserServiceHandler) ListLoginHistory(context.Context, *connec
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ListLoginHistory is not implemented"))
 }
 
-func (UnimplementedUserServiceHandler) SendVerifyEmail(context.Context, *connect.Request[v1.SendVerifyEmailRequest]) (*connect.Response[v1.SendVerifyEmailResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.SendVerifyEmail is not implemented"))
+func (UnimplementedUserServiceHandler) RequestEmailChange(context.Context, *connect.Request[v1.RequestEmailChangeRequest]) (*connect.Response[v1.RequestEmailChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.RequestEmailChange is not implemented"))
 }
 
-func (UnimplementedUserServiceHandler) VerifyEmail(context.Context, *connect.Request[v1.VerifyEmailRequest]) (*connect.Response[v1.VerifyEmailResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.VerifyEmail is not implemented"))
+func (UnimplementedUserServiceHandler) ConfirmEmailChange(context.Context, *connect.Request[v1.ConfirmEmailChangeRequest]) (*connect.Response[v1.ConfirmEmailChangeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ConfirmEmailChange is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) ForgotPassword(context.Context, *connect.Request[v1.ForgotPasswordRequest]) (*connect.Response[v1.ForgotPasswordResponse], error) {

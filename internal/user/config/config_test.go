@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"testing"
 )
 
@@ -13,6 +14,8 @@ import (
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("GEASS_USER_DB_DSN", "user:pass@tcp(127.0.0.1:3306)/testdb?parseTime=true")
+	// 批次四: 验证码 pepper 也是凭证, required
+	t.Setenv("GEASS_USER_VERIFICATION_PEPPER", "test-pepper-at-least-16-bytes")
 }
 
 // GEASS_USER_REDIS_SENTINEL_ADDRS 必须按逗号切成多个地址。
@@ -61,17 +64,20 @@ func TestSentinelAddrsEmptyWhenUnset(t *testing.T) {
 	}
 }
 
-// VerificationStore 的默认值必须是 memory —— 本地开发不该被迫先起 Redis。
-// 同时确认 redis-sentinel 相关项有可用默认值, 不会因为漏配而在本地炸掉。
-func TestVerificationStoreDefaults(t *testing.T) {
+// 批次四: 验证码 pepper 是凭证, ⛔ 无默认值且必填 —— 漏配要启动即炸, 而不是用一个
+// 写死在代码里的 pepper 悄悄跑起来 (那等于 pepper 在 git 里)。
+func TestVerificationPepperRequired(t *testing.T) {
 	setRequiredEnv(t)
-
+	t.Setenv("GEASS_USER_VERIFICATION_PEPPER", "")
+	os.Unsetenv("GEASS_USER_VERIFICATION_PEPPER")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("⛔ 缺 GEASS_USER_VERIFICATION_PEPPER 竟然加载成功 —— 凭证类配置必须 required")
+	}
+	// Sentinel 相关项仍要有可用默认值, 不会因为漏配而在本地炸掉。
+	setRequiredEnv(t)
 	cfg, err := LoadConfig()
 	if err != nil {
 		t.Fatalf("加载配置失败: %v", err)
-	}
-	if cfg.VerificationStore != "memory" {
-		t.Errorf("默认应为 memory (本地开发免依赖), 实际 %q", cfg.VerificationStore)
 	}
 	if cfg.RedisMasterName == "" {
 		t.Error("RedisMasterName 应有默认值, 否则 Sentinel 模式漏配时错误信息不直观")

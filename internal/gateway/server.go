@@ -188,6 +188,9 @@ func mapConnectCode(code connect.Code) (int, string) {
 		return http.StatusForbidden, "permission_denied"
 	case connect.CodeAlreadyExists:
 		return http.StatusConflict, "already_exists"
+	case connect.CodeResourceExhausted:
+		// 429: 发码限流 (地址 3/10min + 60s 冷却, IP 20/h)。前端据此提示"稍后再试"。
+		return http.StatusTooManyRequests, "too_many_requests"
 	case connect.CodeUnavailable:
 		return http.StatusServiceUnavailable, "unavailable"
 	case connect.CodeDeadlineExceeded:

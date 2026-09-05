@@ -141,7 +141,7 @@ export function RegisterModal({
 
     setIsLoading(true);
     try {
-      await registerApi({
+      const r = await registerApi({
         username: username.trim(),
         password,
         nickname: nickname.trim(),
@@ -149,7 +149,12 @@ export function RegisterModal({
         code: code.trim(),
       });
       onSuccess?.();
-      onSwitchToLogin?.();
+      if (r.passwordBreached) {
+        // ⚠️ 注册已成功 (后端是警告放行)。留在本页把警告说清楚, 由用户自己点"去登录"。
+        setNotice(t("passwordBreachedWarning", { count: r.breachCount ?? 0 }));
+      } else {
+        onSwitchToLogin?.();
+      }
     } catch (e) {
       setError(toUserMessage(e, t("networkError"), t("errorTraceLabel")));
     } finally {

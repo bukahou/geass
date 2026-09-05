@@ -2,9 +2,10 @@
 package account
 
 import (
+	"time"
+
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
-	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 

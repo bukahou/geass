@@ -10,7 +10,9 @@ import (
 type TemplateData struct {
 	Username string
 	Link     string // 含 token 的完整 URL (verify / reset 用)
-	Code     string // 6 位数字验证码 (register 用)
+	Code     string // 6 位数字验证码 (register / reset / change_email 用)
+	// NewAddress 改邮箱通知里的新地址 (email_changed_notice 用)。
+	NewAddress string
 }
 
 // RenderRegisterCode 渲染注册验证码模板。
@@ -60,4 +62,35 @@ func renderTemplate(name string, data TemplateData) (string, error) {
 		return "", fmt.Errorf("渲染邮件模板 %s 失败: %w", name, err)
 	}
 	return buf.String(), nil
+}
+
+// RenderEmailChangeCode 改邮箱: 发往【新地址】的验证码。
+func RenderEmailChangeCode(data TemplateData) (subject, htmlBody string, err error) {
+	htmlBody, err = renderTemplate("email_change_code.html.tmpl", data)
+	if err != nil {
+		return "", "", err
+	}
+	return "【Geass】验证你的新邮箱", htmlBody, nil
+}
+
+// RenderEmailChangedNotice 改邮箱: 发往【旧地址】的通知 (18.5.1 ②)。
+//
+// ⚠️ 这是受害者唯一能知道"恢复地址被改了"的渠道。
+func RenderEmailChangedNotice(data TemplateData) (subject, htmlBody string, err error) {
+	htmlBody, err = renderTemplate("email_changed_notice.html.tmpl", data)
+	if err != nil {
+		return "", "", err
+	}
+	return "【Geass】你的账号邮箱已更改", htmlBody, nil
+}
+
+// RenderExistingAccountNotice 有人用已注册的邮箱申请注册/绑定: 发给邮箱主人的通知。
+//
+// ⭐ 防枚举的另一半: 请求方得不到"这个邮箱被注册过", 而真正的主人知道有人在试。
+func RenderExistingAccountNotice(data TemplateData) (subject, htmlBody string, err error) {
+	htmlBody, err = renderTemplate("existing_account_notice.html.tmpl", data)
+	if err != nil {
+		return "", "", err
+	}
+	return "【Geass】这个邮箱已经有账号了", htmlBody, nil
 }

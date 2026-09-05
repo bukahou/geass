@@ -4,10 +4,11 @@ package user
 import (
 	"context"
 	"fmt"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"gorm.io/gorm"
 
@@ -17,7 +18,6 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/service"
-	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/localauth"
 )
@@ -26,10 +26,13 @@ import (
 type Deps struct {
 	DB         *gorm.DB
 	AuthClient client.AuthClient
-	VerifStore verification.Store
 	Mailer     mailer.Mailer
-	AuthSvcCfg service.AuthServiceConfig
-	UserSvcCfg service.UserServiceConfig
+
+	// VerificationPepper 6 位验证码的 HMAC 密钥 (批次四)。
+	// ⛔ 必填: 缺它验证码流程整个拒绝装配 —— 这是凭证, 不给默认值。
+	VerificationPepper []byte
+	AuthSvcCfg         service.AuthServiceConfig
+	UserSvcCfg         service.UserServiceConfig
 
 	// PermCache 是权限缓存。⛔ 只有 Redis 一层, 不得在进程内再加 LRU ——
 	// 见 service/permission_cache.go 的注释。nil 表示不缓存 (每次查库)。
@@ -146,10 +149,44 @@ func Register(mux *http.ServeMux, d Deps) error {
 	}
 	slog.Info("口令策略已装配", "breach_checker", passwordPolicy.BreachKind())
 
+	// ⭐ 批次四: 验证码守卫 (注册 / 找回 / 改邮箱共用)。
+	//
+	// 发码限流复用登录守卫的两张计数表, 键带 "send:" 前缀隔开 —— 零 DDL (用户裁决 D4)。
+	verifGuard, err := localauth.NewVerificationGuard(
+		repository.NewVerificationStore(d.DB),
+		mailer.NewVerificationSender(d.Mailer),
+		repository.NewFailureStore(d.DB, repository.TableFailureAccount),
+		repository.NewFailureStore(d.DB, repository.TableFailureIP),
+		d.VerificationPepper,
+		localauth.WithVerificationAudit(auditToSlog),
+	)
+	if err != nil {
+		return fmt.Errorf("装配验证码守卫失败: %w", err)
+	}
+	accounts := repository.NewAccountStore(d.DB)
+	registration, err := localauth.NewRegistrationGuard(verifGuard, accounts, d.Admission, passwordPolicy,
+		localauth.WithRegistrationAudit(auditToSlog))
+	if err != nil {
+		return fmt.Errorf("装配注册守卫失败: %w", err)
+	}
+	recovery, err := localauth.NewRecoveryGuard(verifGuard, accounts, passwordGuard,
+		localauth.WithRecoveryAudit(auditToSlog))
+	if err != nil {
+		return fmt.Errorf("装配找回守卫失败: %w", err)
+	}
+	emailChange, err := localauth.NewEmailChangeGuard(verifGuard, accounts, sessionGuard,
+		localauth.WithEmailChangeRevoker(d.Revocation),
+		localauth.WithEmailChangeReissuer(localauth.NewDeviceReissuer(sessionGuard,
+			makeAccessTokenIssuer(d.AuthClient, userRepo, accessTTLOrDefault(d.AuthSvcCfg.AccessTokenTTL)))),
+		localauth.WithEmailChangeAudit(auditToSlog))
+	if err != nil {
+		return fmt.Errorf("装配改邮箱守卫失败: %w", err)
+	}
+
 	// Service 层
 	authSvc, err := service.NewAuthService(
 		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
-		d.AuthClient, d.VerifStore, d.Mailer, permRepo, d.Admission, guard, sessionGuard,
+		d.AuthClient, registration, permRepo, d.Admission, guard, sessionGuard,
 	)
 	if err != nil {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
@@ -157,7 +194,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
-		passwordGuard, d.Revocation, d.VerifStore, d.Mailer,
+		passwordGuard, d.Revocation, recovery, emailChange,
 	)
 
 	// API handler
@@ -298,6 +335,36 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	case localauth.EventRevocationWriteFailed:
 		// ⚠️ WARN 而非 ERROR: 只丢"立刻生效"这一层, §7.7 仍保证最终生效。
 		slog.WarnContext(ctx, "吊销纪元写入失败, 本次吊销将延迟到 token 过期后生效", attrs...)
+
+	// ⭐ 验证码流程 (批次四)。
+	case localauth.EventVerificationThrottled:
+		slog.InfoContext(ctx, "发码被限流", attrs...)
+	case localauth.EventVerificationThrottleUnavailable:
+		slog.WarnContext(ctx, "发码限流的计数存储不可用, 已放行 (fail-open)", attrs...)
+	case localauth.EventVerificationIPUnavailable:
+		slog.WarnContext(ctx, "发码时来源 IP 不可信, 只做了地址维度限流", attrs...)
+	case localauth.EventVerificationSendFailed:
+		// ⚠️⚠️ WARN —— 投递是异步的, 用户看不到失败 (刻意: 告诉他就等于告诉他邮箱存在)。
+		// ⛔ 这是注册/找回唯一的失败可见性; 没有它, 发信可以坏三个月没人知道。
+		slog.WarnContext(ctx, "验证消息投递失败", attrs...)
+	case localauth.EventVerificationCodeMismatch:
+		slog.DebugContext(ctx, "验证码不匹配", attrs...)
+	case localauth.EventVerificationExhausted:
+		slog.InfoContext(ctx, "验证码尝试次数用尽, 已作废 (在线猜码的信号)", attrs...)
+	case localauth.EventVerificationConsumeFailed:
+		slog.WarnContext(ctx, "业务已写入但验证码未消费", attrs...)
+	case localauth.EventAccountRegistered:
+		slog.InfoContext(ctx, "新账号已注册", attrs...)
+	case localauth.EventRecoveryAddressChanged:
+		// ⚠️ WARN —— 找回完成时码发往的地址已不是当前已验证地址: 正是接管链的形状。
+		slog.WarnContext(ctx, "找回完成时恢复地址已变更, 已拒绝", attrs...)
+	case localauth.EventPasswordReset:
+		slog.InfoContext(ctx, "凭验证码重置了口令, 旧会话已吊销", attrs...)
+	case localauth.EventEmailChanged:
+		slog.InfoContext(ctx, "邮箱已更改, 旧会话已吊销", attrs...)
+	case localauth.EventEmailNotifyFailed:
+		// ⚠️ WARN —— 通知旧地址是受害者唯一能知道"恢复地址被改了"的渠道。
+		slog.WarnContext(ctx, "改邮箱后通知旧地址失败", attrs...)
 
 	default:
 		// ⛔⛔ 这个 default 是【必须的】, 不是防御性冗余。

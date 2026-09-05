@@ -8,10 +8,8 @@ import (
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/client"
-	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
-	"github.com/bukahou/geass-v3/internal/user/verification"
 	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"github.com/bukahou/geass-v3/pkg/localauth"
 )
@@ -53,6 +51,7 @@ type RegisterInput struct {
 type SendRegisterCodeInput struct {
 	Username string
 	Email    string
+	ClientIP string // 发码限流的 IP 维度; 空 = 来源不可信, 只做地址维度
 }
 
 // RefreshResult Refresh 返回。
@@ -90,7 +89,8 @@ type AuthService interface {
 	// 与 Login 并列而非嵌套: 它们是两条平等的认证路径, 共用同一个出口。
 	LoginWithIdentity(ctx context.Context, input FederatedLoginInput) (*LoginResult, error)
 	SendRegisterCode(ctx context.Context, input SendRegisterCodeInput) error
-	Register(ctx context.Context, input RegisterInput) (*model.User, error)
+	// Register 返回新用户 + 注册口令的泄露评估 (警告放行, 必须带给前端)。
+	Register(ctx context.Context, input RegisterInput) (*model.User, localauth.PasswordAdvice, error)
 	Logout(ctx context.Context, refreshToken string) error
 	Refresh(ctx context.Context, refreshToken string) (*RefreshResult, error)
 }
@@ -111,8 +111,8 @@ type authService struct {
 	sessionRepo  repository.SessionRepository
 	loginRepo    repository.LoginRepository
 	authClient   client.AuthClient
-	verifStore   verification.Store
-	mailer       mailer.Mailer
+	// registration 编排「发码 → 验码 → 建号」(批次四 ③, 进模块)。
+	registration *localauth.RegistrationGuard
 
 	// admission 是【两条建号入口共用】的准入层: 自助注册与联邦 JIT 建号都过它。
 	//
@@ -134,8 +134,7 @@ func NewAuthService(
 	sessionRepo repository.SessionRepository,
 	loginRepo repository.LoginRepository,
 	authClient client.AuthClient,
-	verifStore verification.Store,
-	mailerSvc mailer.Mailer,
+	registration *localauth.RegistrationGuard,
 	permRepo repository.PermissionRepository,
 	admission localauth.Admission,
 	guard *localauth.Guard,
@@ -183,8 +182,7 @@ func NewAuthService(
 		sessionRepo:  sessionRepo,
 		loginRepo:    loginRepo,
 		authClient:   authClient,
-		verifStore:   verifStore,
-		mailer:       mailerSvc,
+		registration: registration,
 		permRepo:     permRepo,
 		admission:    admission,
 		guard:        guard,

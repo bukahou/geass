@@ -48,11 +48,60 @@ func (h *Handler) Register(ctx context.Context, request api.RegisterRequestObjec
 	if request.Body.Nickname != nil {
 		nickname = *request.Body.Nickname
 	}
-	user, err := h.svc.Register(ctx, request.Body.Username, request.Body.Password, nickname, request.Body.Email, request.Body.Code)
+	resp, err := h.svc.Register(ctx, request.Body.Username, request.Body.Password, nickname, request.Body.Email, request.Body.Code)
 	if err != nil {
 		return nil, err
 	}
-	return api.Register200JSONResponse(toAuthUserDTO(user)), nil
+	out := api.RegistrationResult{
+		User:             toAuthUserDTO(resp.GetUser()),
+		PasswordBreached: resp.GetPasswordBreached(),
+		BreachChecked:    resp.GetBreachChecked(),
+	}
+	if n := resp.GetBreachCount(); n > 0 {
+		out.BreachCount = &n
+	}
+	return api.Register200JSONResponse(out), nil
+}
+
+// ============ 改邮箱 (批次四 ⑩) ============
+
+func (h *Handler) RequestEmailChange(ctx context.Context, request api.RequestEmailChangeRequestObject) (api.RequestEmailChangeResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	if err := h.svc.RequestEmailChange(ctx, string(request.Body.NewEmail)); err != nil {
+		return nil, err
+	}
+	return api.RequestEmailChange204Response{}, nil
+}
+
+func (h *Handler) ConfirmEmailChange(ctx context.Context, request api.ConfirmEmailChangeRequestObject) (api.ConfirmEmailChangeResponseObject, error) {
+	if request.Body == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
+	}
+	resp, err := h.svc.ConfirmEmailChange(ctx, request.Body.Code)
+	if err != nil {
+		return nil, err
+	}
+	out := api.EmailChangeResult{
+		OldEmail: resp.GetOldEmail(), NewEmail: resp.GetNewEmail(), RevokedSessions: int(resp.GetRevokedSessions()),
+	}
+	// ⚠️ 没能重签时留空 —— 前端据此提示重新登录。
+	if t := resp.GetRefreshToken(); t != "" {
+		out.RefreshToken = &t
+		if at := resp.GetAccessToken(); at != "" {
+			out.AccessToken = &at
+		}
+		if ts := resp.GetAccessExpiresAt(); ts != nil {
+			v := ts.AsTime()
+			out.AccessExpiresAt = &v
+		}
+		if ts := resp.GetRefreshExpiresAt(); ts != nil {
+			v := ts.AsTime()
+			out.RefreshExpiresAt = &v
+		}
+	}
+	return api.ConfirmEmailChange200JSONResponse(out), nil
 }
 
 func (h *Handler) ForgotPassword(ctx context.Context, request api.ForgotPasswordRequestObject) (api.ForgotPasswordResponseObject, error) {

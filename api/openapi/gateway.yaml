@@ -1054,7 +1054,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthUser'
+                $ref: '#/components/schemas/RegistrationResult'
 
   /api/auth/forgot-password:
     post:
@@ -1199,6 +1199,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthUser'
+
+  /api/user/email/request:
+    post:
+      operationId: requestEmailChange
+      tags: [user]
+      summary: 申请修改邮箱 —— 给【新地址】发验证码 (不改库)
+      description: >
+        18.3.4: 安全出口划在「验证」不在「触碰」。本步只发码, email / emailVerified 纹丝不动。
+        新地址已被占用时仍返回 204 (防枚举), 但发给该地址的是一封「已有账号」通知而不是码。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequestInput'
+      responses:
+        '204':
+          description: 已受理 (是否真的发了码对外不可区分)
+        '429':
+          description: 发码过于频繁 (地址 3 次/10 分钟 + 60 秒冷却; IP 20 次/小时)
+
+  /api/user/email/confirm:
+    post:
+      operationId: confirmEmailChange
+      tags: [user]
+      summary: 用新地址收到的验证码确认修改
+      description: >
+        验证与写入是同一步。成功后: 通知旧地址 (18.5.1 ②)、吊销全部会话并为当前设备重签 (③)。
+        ⚠️ 前端必须用响应里的新 token 覆盖存储, 否则下一次请求就掉线。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeConfirmInput'
+      responses:
+        '200':
+          description: 已修改
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeResult'
 
   /api/user/password:
     post:
@@ -2396,6 +2438,42 @@ components:
             ⛔ 但"能否省略"由服务端按库里有没有 hash 判定 ——
             省略它不会跳过校验, 只会得到"凭据无效"。
         newPassword: { type: string }
+
+    RegistrationResult:
+      type: object
+      description: 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+      required: [user, passwordBreached, breachChecked]
+      properties:
+        user: { $ref: '#/components/schemas/AuthUser' }
+        passwordBreached: { type: boolean }
+        breachCount: { type: integer, format: int64 }
+        breachChecked: { type: boolean }
+
+    EmailChangeRequestInput:
+      type: object
+      required: [newEmail]
+      properties:
+        newEmail: { type: string, format: email }
+
+    EmailChangeConfirmInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, description: 发往新地址的 6 位验证码 }
+
+    EmailChangeResult:
+      type: object
+      required: [oldEmail, newEmail, revokedSessions]
+      properties:
+        oldEmail: { type: string, description: 改之前的地址; 联邦账号首次设邮箱时为空 }
+        newEmail: { type: string }
+        revokedSessions: { type: integer }
+        accessToken:
+          type: string
+          description: ⭐ 吊销全部会话后为当前设备重签的新 token; 为空表示没能重签, 请重新登录。
+        refreshToken: { type: string }
+        accessExpiresAt: { type: string, format: date-time }
+        refreshExpiresAt: { type: string, format: date-time }
 
     PasswordChangeResult:
       type: object

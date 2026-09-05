@@ -12,4 +12,8 @@ export interface RefreshResult {
   accessToken: string;
   /** @nullable */
   accessExpiresAt?: string | null;
+  /** ⭐ 轮换出的【新】refresh token。每次刷新都变，旧的用过即失效。 ⛔ 客户端必须用它替换存储里的旧值 —— 不替换的话下一次刷新必然失败， 而且旧 token 再次出现会被判定为重放，导致该用户【全部会话被吊销】。 */
+  refreshToken: string;
+  /** @nullable */
+  refreshExpiresAt?: string | null;
 }

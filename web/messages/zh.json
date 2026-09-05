@@ -80,7 +80,8 @@
     "resetButton": "重置密码",
     "resetting": "重置中...",
     "resetSuccess": "密码已重置, 请用新密码登录",
-    "errorTraceLabel": "问题编号"
+    "errorTraceLabel": "问题编号",
+    "passwordBreachedWarning": "注册成功。⚠️ 你设置的口令曾在已知数据泄露中出现过 {count} 次，建议尽快在个人资料里改成一个别处没用过的口令。"
   },
   "media": {
     "episodes": "集数",
@@ -292,7 +293,21 @@
     "passwordMismatch": "两次密码不一致",
     "passwordTooShort": "密码至少需要6个字符",
     "passwordSuccess": "密码修改成功",
-    "passwordFailed": "密码修改失败"
+    "passwordFailed": "密码修改失败",
+    "passwordSuccessBreached": "密码已修改。⚠️ 新口令曾在已知数据泄露中出现过 {count} 次，建议换一个别处没用过的。",
+    "emailReadonlyHint": "邮箱需要验证后才能更改，请使用下方「修改邮箱」。",
+    "changeEmail": "修改邮箱",
+    "newEmail": "新邮箱",
+    "sendEmailCode": "发送验证码",
+    "resendEmailCode": "重新发送",
+    "emailCodeSent": "如果该地址可用，验证码已发送，请查收邮件。",
+    "emailCode": "邮箱验证码",
+    "confirmEmailChange": "确认修改",
+    "emailChanged": "邮箱已修改。其它设备已登出。",
+    "emailChangeFailed": "修改邮箱失败",
+    "emailChangeHint": "确认后其它设备将被登出，旧邮箱会收到一封通知。",
+    "emailInvalid": "邮箱格式不正确",
+    "codeRequired": "请输入验证码"
   },
   "userManagement": {
     "title": "人员管理",

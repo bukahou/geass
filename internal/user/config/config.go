@@ -3,7 +3,6 @@
 // 配置项多于其他服务, 因为含:
 //   - DB / 端口 (基础)
 //   - AuthGRPCURL (调 auth.Sign)
-//   - VerificationStore + Redis* (验证码存储切换: memory / redis / redis-sentinel)
 //   - Mailer + SMTP* + FrontendURL (邮件发送)
 //   - Token TTL (access / refresh)
 package config
@@ -30,18 +29,18 @@ type Config struct {
 	AccessTokenTTLSeconds  int64 `env:"GEASS_USER_ACCESS_TTL"  envDefault:"3600"`
 	RefreshTokenTTLSeconds int64 `env:"GEASS_USER_REFRESH_TTL" envDefault:"2592000"`
 
-	// ========== 验证码存储 ==========
-	// VerificationStore 选实现:
-	//   "memory"         单进程内存 —— 仅本地开发。⚠️ 多副本下必然随机失败:
-	//                    发码落在 Pod A 的内存, 验码请求可能落到 Pod B。
-	//   "redis"          单实例 Redis —— 本地起个 redis 容器时用
-	//   "redis-sentinel" Sentinel 高可用 —— 生产
-	VerificationStore string `env:"GEASS_USER_VERIFICATION_STORE" envDefault:"memory"`
+	// ========== 验证码 (批次四: 存 verification_tokens 表, 不再用 Redis) ==========
+	//
+	// VerificationPepper 6 位码的 HMAC-SHA256 密钥。⛔ 凭证: 无默认值, 必填。
+	// 10^6 的码在库泄漏时裸哈希秒破; pepper 在 K8s Secret 不在库里。
+	// ⚠️ 轮换它 = 在途验证码全部作废 (10 分钟窗口), 挑没人在注册/找回时做。
+	VerificationPepper string `env:"GEASS_USER_VERIFICATION_PEPPER,required"`
 
-	// RedisURL: 仅 VerificationStore=redis 时用, 格式 "redis://:password@host:port/db"
+	// ========== Redis (权限缓存 / 吊销纪元共用) ==========
+	// RedisURL: 单实例 Redis, 格式 "redis://:password@host:port/db"
 	RedisURL string `env:"GEASS_USER_REDIS_URL" envDefault:"redis://localhost:6379/0"`
 
-	// 以下两项仅 VerificationStore=redis-sentinel 时用。
+	// 以下两项仅 Sentinel 模式时用。
 	// RedisMasterName 必须与 sentinel.conf 里 `sentinel monitor <name>` 的名字一致,
 	// 写错不会启动失败, 而是 Sentinel 答"不认识这个 master"→ 连接超时, 故显式标注。
 	RedisMasterName string `env:"GEASS_USER_REDIS_MASTER_NAME" envDefault:"geass-redis"`
@@ -50,9 +49,6 @@ type Config struct {
 	RedisSentinelAddrs []string `env:"GEASS_USER_REDIS_SENTINEL_ADDRS" envSeparator:","`
 	// RedisDB: Sentinel 模式下的逻辑库号 (URL 模式里由 URL 自带)
 	RedisDB int `env:"GEASS_USER_REDIS_DB" envDefault:"0"`
-
-	// Redis Key 前缀 (避免跟其他服务的 key 冲突)
-	RedisKeyPrefix string `env:"GEASS_USER_REDIS_PREFIX" envDefault:"geass:verify:"`
 
 	// ========== 泄露口令检查 (§14) ==========
 	//
