@@ -63,6 +63,9 @@ func toRefreshResultDTO(r *userv1.RefreshResponse) api.RefreshResult {
 	return api.RefreshResult{
 		AccessToken:     r.AccessToken,
 		AccessExpiresAt: timePtr(r.AccessExpiresAt),
+		// ⭐ 透传新 refresh —— 前端(2026-09-05 已先行上线)会存下它。
+		RefreshToken:     r.RefreshToken,
+		RefreshExpiresAt: timePtr(r.RefreshExpiresAt),
 	}
 }
 
@@ -93,4 +96,24 @@ func emptyIfNil(perms []string) []string {
 		return []string{}
 	}
 	return perms
+}
+
+// toSessionItemDTO 把会话映射成对外视图。
+//
+// ⛔ 不带任何凭证 —— refresh 明文不存在(只存哈希), 哈希也不返回:
+// 它是存储层的内部事, 带出来只增加泄漏面而没有用途。
+func toSessionItemDTO(s *userv1.Session) api.SessionItem {
+	if s == nil {
+		return api.SessionItem{}
+	}
+	return api.SessionItem{
+		Id:           s.Id,
+		DeviceInfo:   ptr(s.DeviceInfo),
+		IpAddress:    ptr(s.IpAddress),
+		CreatedAt:    timePtr(s.CreatedAt),
+		LastActiveAt: timePtr(s.LastActiveAt),
+		ExpiresAt:    timePtr(s.ExpiresAt),
+		// ⭐ 服务端判定的当前会话标记, 前端直接用。
+		IsCurrent: s.IsCurrent,
+	}
 }

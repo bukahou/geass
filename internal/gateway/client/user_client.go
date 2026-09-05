@@ -44,7 +44,9 @@ type PermissionClient interface {
 	// ⭐ 空集是【正常返回】而不是错误 —— 普通注册用户就没有任何权限。
 	// ⛔ 调用方不得把空集与"查询失败"混为一谈: 后者以 error 返回,
 	// 而两者的正确处置相反 (空集 → 按无权限判定; 失败 → 拒绝并告警)。
-	GetPermissions(ctx context.Context, userID string) ([]string, error)
+	//
+	// ⭐ active 顺路带回账号是否可用 —— 零额外查询, 让封禁在受限前缀上立即生效。
+	GetPermissions(ctx context.Context, userID string) (perms []string, active bool, err error)
 }
 
 type permissionClient struct {
@@ -56,16 +58,16 @@ func NewPermissionClient(users *UserClients) PermissionClient {
 	return &permissionClient{users: users}
 }
 
-func (c *permissionClient) GetPermissions(ctx context.Context, userID string) ([]string, error) {
+func (c *permissionClient) GetPermissions(ctx context.Context, userID string) ([]string, bool, error) {
 	resp, err := c.users.User.GetPermissions(ctx, connect.NewRequest(&userv1.GetPermissionsRequest{
 		UserId: userID,
 	}))
 	if err != nil {
-		return nil, fmt.Errorf("查询用户权限失败: %w", err)
+		return nil, false, fmt.Errorf("查询用户权限失败: %w", err)
 	}
 	perms := resp.Msg.GetPermissions()
 	if perms == nil {
 		perms = []string{}
 	}
-	return perms, nil
+	return perms, resp.Msg.GetActive(), nil
 }

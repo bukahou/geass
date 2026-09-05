@@ -76,6 +76,7 @@ var forwardedHeaders = []string{
 	"X-User-Id",
 	"X-User-Permissions",
 	"X-User-Name",
+	"X-Session-Id",
 	// ⛔ X-User-Role 已废弃且【刻意不在此列】—— 权限模型上线后没有任何
 	// 地方注入它, 透传它只会让尚未改完的下游读到一个必然为空的值。
 }
