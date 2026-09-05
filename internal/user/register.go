@@ -162,8 +162,24 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	// 这里仍然记, 因为审计需要它; 但它不该进任何明文导出。
 	attrs := []any{
 		"event", string(e.Kind), // ⭐ 告警匹配这个字段
-		"username", e.Username,
-		"client_ip", e.ClientIP,
+	}
+	// ⚠️ 空字段不写 —— 会话类事件没有 username, 登录类事件没有 user_id,
+	// 都写成空串只会让查询里到处是 `username=""` 的噪声。
+	if e.Username != "" {
+		attrs = append(attrs, "username", e.Username)
+	}
+	if e.UserID != "" {
+		attrs = append(attrs, "user_id", e.UserID)
+	}
+	if e.ClientIP != "" {
+		attrs = append(attrs, "client_ip", e.ClientIP)
+	}
+	// ⭐⭐ Detail 必须记。2026-09-05 之前这里整个丢掉了它 ——
+	// 丢的不只是"已吊销 N 条会话"这个数字, 还有【吊销失败】:
+	// 重放判定成立却没吊销掉, 意味着攻击者那条链还活着,
+	// 而那个失败当时在日志里完全不可见。
+	if e.Detail != "" {
+		attrs = append(attrs, "detail", e.Detail)
 	}
 
 	// ⚠️ 降级判定用 Kind.Degraded() 而不是在这里再列一遍清单 ——

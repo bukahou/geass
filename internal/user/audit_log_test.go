@@ -44,6 +44,8 @@ func TestAuditToSlog_每个事件都必须产出日志(t *testing.T) {
 
 			auditToSlog(context.Background(), localauth.AuditEvent{
 				Kind: kind, Username: "u1", ClientIP: "203.0.113.7",
+				UserID: "01a06f96-1dd6-7702-80d3-b4df65d278bc",
+				Detail: "已吊销 3 条会话",
 			})
 
 			out := strings.TrimSpace(buf.String())
@@ -60,6 +62,18 @@ func TestAuditToSlog_每个事件都必须产出日志(t *testing.T) {
 			if rec["event"] != string(kind) {
 				t.Errorf("event 字段 = %v, want %s —— 告警规则匹配的就是这个字段",
 					rec["event"], kind)
+			}
+			// ⭐⭐ Detail 必须出现。2026-09-05 生产实测它被整个丢掉了 ——
+			// 丢的不只是"已吊销 N 条会话", 还有 sessionDetail 用同一字段
+			// 传递的【吊销失败】: 重放判定成立却没吊销成功, 意味着攻击者
+			// 那条链还活着, 而那个失败在日志里完全不可见。
+			if rec["detail"] != "已吊销 3 条会话" {
+				t.Errorf("⛔ 事件 %s 的 detail 字段丢了 (got %v) —— "+
+					"重放时的『吊销失败』就是靠它才看得见", kind, rec["detail"])
+			}
+			// ⚠️ user_id 不得被塞进 username —— 否则按用户名查不到会话事件。
+			if rec["user_id"] != "01a06f96-1dd6-7702-80d3-b4df65d278bc" {
+				t.Errorf("事件 %s 缺 user_id 字段 (got %v)", kind, rec["user_id"])
 			}
 			if msg, _ := rec["msg"].(string); msg == "" {
 				t.Error("msg 为空")
