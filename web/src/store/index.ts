@@ -4,7 +4,7 @@
  * ========================================
  */
 
-export { useAuthStore, useUserRole, useHasRole } from "./authStore";
+export { useAuthStore, useUserPermissions, useHasPermission } from "./authStore";
 export type { default as AuthStore } from "./authStore";
 
 export { useFavoriteStore, useIsFavorited } from "./favoriteStore";

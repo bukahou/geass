@@ -70,25 +70,51 @@ func TestClamp(t *testing.T) {
 	}
 }
 
-// TestRequireAdmin 覆盖纵深防御: 无 header / 非数字 / 低权限 全拒, role>=3 放行。
+// TestRequireAdmin 覆盖纵深防御。
+//
+// ⚠️ 2026-09-05 从 role 数字换成权限字符串。判据的形状变了但性质没变:
+// 【缺失、无法识别、不够格】三类都必须拒绝, ⛔ 不得有任何一类被当成放行。
+//
+// 尤其 header 缺失那条: 把"没注入"当成"跳过检查"会让一个配错的 gateway
+// 变成全站越权 —— 那正是纵深防御这一层存在的理由。
 func TestRequireAdmin(t *testing.T) {
-	mk := func(role string) *connect.Request[adminv1.GetDashboardRequest] {
+	mk := func(perms string) *connect.Request[adminv1.GetDashboardRequest] {
 		req := connect.NewRequest(&adminv1.GetDashboardRequest{})
-		if role != "" {
-			req.Header().Set(MetadataKeyRole, role)
+		if perms != "" {
+			req.Header().Set(MetadataKeyPermissions, perms)
 		}
 		return req
 	}
-	for _, deny := range []string{"", "abc", "0", "1", "2", "-3"} {
-		if err := requireAdmin(mk(deny)); err == nil {
-			t.Errorf("role=%q 应被拒绝", deny)
-		} else if connect.CodeOf(err) != connect.CodePermissionDenied {
-			t.Errorf("role=%q 应返回 PermissionDenied, 实际 %v", deny, connect.CodeOf(err))
+
+	t.Run("必须拒绝的", func(t *testing.T) {
+		for _, deny := range []string{
+			"",                  // ⭐ header 缺失 —— 最重要的一条
+			"content:adult",     // 有权限但不是这一条
+			"user:read",         // 相近但不同
+			"user:manage:extra", // ⛔ 不得被前缀匹配放过
+			"user:man",          // ⛔ 不得被子串匹配放过
+			"USER:MANAGE",       // ⛔ 大小写不同即不同 (精确匹配)
+			"content:*",         // ⛔ 部分通配不生效
+			",,,",               // 全是分隔符
+		} {
+			if err := requireAdmin(mk(deny)); err == nil {
+				t.Errorf("permissions=%q 应被拒绝", deny)
+			} else if connect.CodeOf(err) != connect.CodePermissionDenied {
+				t.Errorf("permissions=%q 应返回 PermissionDenied, 实际 %v", deny, connect.CodeOf(err))
+			}
 		}
-	}
-	for _, allow := range []string{"3", "4", "9"} {
-		if err := requireAdmin(mk(allow)); err != nil {
-			t.Errorf("role=%q 应放行, 实际 %v", allow, err)
+	})
+
+	t.Run("必须放行的", func(t *testing.T) {
+		for _, allow := range []string{
+			"user:manage",
+			"*",
+			"content:adult,user:manage",
+			" user:manage , content:adult ", // 容忍空白
+		} {
+			if err := requireAdmin(mk(allow)); err != nil {
+				t.Errorf("permissions=%q 应被放行, 实际 %v", allow, err)
+			}
 		}
-	}
+	})
 }

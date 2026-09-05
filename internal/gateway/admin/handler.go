@@ -42,21 +42,28 @@ func (h *Handler) QueryUsers(ctx context.Context, request api.QueryUsersRequestO
 	return api.QueryUsers200JSONResponse(toAdminUserPageDTO(pageData)), nil
 }
 
-func (h *Handler) UpdateUserRole(ctx context.Context, request api.UpdateUserRoleRequestObject) (api.UpdateUserRoleResponseObject, error) {
+func (h *Handler) GrantUserPermission(ctx context.Context, request api.GrantUserPermissionRequestObject) (api.GrantUserPermissionResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
 	}
-	if err := h.svc.UpdateRole(ctx, request.Id, request.Body.Role); err != nil {
+	if err := h.svc.GrantPermission(ctx, request.Id.String(), request.Body.Permission); err != nil {
 		return nil, err
 	}
-	return api.UpdateUserRole204Response{}, nil
+	return api.GrantUserPermission204Response{}, nil
+}
+
+func (h *Handler) RevokeUserPermission(ctx context.Context, request api.RevokeUserPermissionRequestObject) (api.RevokeUserPermissionResponseObject, error) {
+	if err := h.svc.RevokePermission(ctx, request.Id.String(), request.Params.Permission); err != nil {
+		return nil, err
+	}
+	return api.RevokeUserPermission204Response{}, nil
 }
 
 func (h *Handler) UpdateUserStatus(ctx context.Context, request api.UpdateUserStatusRequestObject) (api.UpdateUserStatusResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
 	}
-	if err := h.svc.SetStatus(ctx, request.Id, request.Body.Status); err != nil {
+	if err := h.svc.SetStatus(ctx, request.Id.String(), request.Body.Status); err != nil {
 		return nil, err
 	}
 	return api.UpdateUserStatus204Response{}, nil

@@ -47,7 +47,7 @@ const (
 type HistoryItem struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	UserId          int64                  `protobuf:"varint,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId          string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // UUID 字符串形式; ⚠️ 上一行的 id 是本记录自己的 id
 	MediaType       string                 `protobuf:"bytes,3,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
 	MediaId         int64                  `protobuf:"varint,4,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
 	Episode         int32                  `protobuf:"varint,5,opt,name=episode,proto3" json:"episode,omitempty"`
@@ -99,11 +99,11 @@ func (x *HistoryItem) GetId() int64 {
 	return 0
 }
 
-func (x *HistoryItem) GetUserId() int64 {
+func (x *HistoryItem) GetUserId() string {
 	if x != nil {
 		return x.UserId
 	}
-	return 0
+	return ""
 }
 
 func (x *HistoryItem) GetMediaType() string {
@@ -835,7 +835,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"history.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x95\x03\n" +
 	"\vHistoryItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
-	"\auser_id\x18\x02 \x01(\x03R\x06userId\x12\x1d\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x03 \x01(\tR\tmediaType\x12\x19\n" +
 	"\bmedia_id\x18\x04 \x01(\x03R\amediaId\x12\x18\n" +

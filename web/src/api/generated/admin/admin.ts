@@ -10,7 +10,8 @@
 import type {
   AdminUserPage,
   AdminUsersQueryInput,
-  UpdateRoleInput,
+  PermissionInput,
+  RevokeUserPermissionParams,
   UpdateStatusInput
 } from '../model';
 
@@ -32,16 +33,32 @@ export const queryUsers = (
       );
     }
   /**
- * @summary 调整用户权限档位 (1=普通/2=VIP/3=管理员) — admin only
+ * ⛔ 权限值必须是本应用白名单内的精确值, 不接受通配前缀。
+ * ⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
+ *
+ * @summary 授予用户一条权限 — 需 user:manage
  */
-export const updateUserRole = (
-    id: number,
-    updateRoleInput: UpdateRoleInput,
+export const grantUserPermission = (
+    id: string,
+    permissionInput: PermissionInput,
  ) => {
       return orvalMutator<void>(
-      {url: `/api/admin/users/${id}/role`, method: 'PUT',
+      {url: `/api/admin/users/${id}/permissions`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: updateRoleInput
+      data: permissionInput
+    },
+      );
+    }
+  /**
+ * @summary 撤销用户一条权限 — 需 user:manage
+ */
+export const revokeUserPermission = (
+    id: string,
+    params: RevokeUserPermissionParams,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/admin/users/${id}/permissions`, method: 'DELETE',
+        params
     },
       );
     }
@@ -49,7 +66,7 @@ export const updateUserRole = (
  * @summary 封禁 / 开启用户 (active/inactive/banned) — admin only
  */
 export const updateUserStatus = (
-    id: number,
+    id: string,
     updateStatusInput: UpdateStatusInput,
  ) => {
       return orvalMutator<void>(
@@ -60,5 +77,6 @@ export const updateUserStatus = (
       );
     }
   export type QueryUsersResult = NonNullable<Awaited<ReturnType<typeof queryUsers>>>
-export type UpdateUserRoleResult = NonNullable<Awaited<ReturnType<typeof updateUserRole>>>
+export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>
+export type RevokeUserPermissionResult = NonNullable<Awaited<ReturnType<typeof revokeUserPermission>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>

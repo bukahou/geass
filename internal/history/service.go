@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"sync"
 
 	"github.com/bukahou/geass-v3/internal/history/client"
@@ -30,13 +31,13 @@ type ProgressResult struct {
 // Service 是 history 资源的业务层接口。
 type Service interface {
 	// 查询
-	List(ctx context.Context, userID int64, mediaType string, page, pageSize int) (*Page, error)
-	GetProgress(ctx context.Context, userID int64, mediaType string, mediaID int64) (*HistoryView, error)
-	GetAnimeEpisodeProgress(ctx context.Context, userID int64, animeID int64, episode int32) (*HistoryView, error)
+	List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error)
+	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
+	GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error)
 
 	// 写入
-	RecordPlay(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32) error
-	UpdateProgress(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32,
+	RecordPlay(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) error
+	UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
 		watchDuration, totalDuration int32) (*ProgressResult, error)
 
 	// 注: Delete / Clear 暂不开放, 后续视需求恢复
@@ -57,7 +58,7 @@ func NewService(repo Repository, mediaClient client.MediaClient) Service {
 
 // ============ 查询 ============
 
-func (s *service) List(ctx context.Context, userID int64, mediaType string, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -93,7 +94,7 @@ func (s *service) List(ctx context.Context, userID int64, mediaType string, page
 	return result, nil
 }
 
-func (s *service) GetProgress(ctx context.Context, userID int64, mediaType string, mediaID int64) (*HistoryView, error) {
+func (s *service) GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error) {
 	h, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
@@ -109,7 +110,7 @@ func (s *service) GetProgress(ctx context.Context, userID int64, mediaType strin
 	return view, nil
 }
 
-func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID int64, animeID int64, episode int32) (*HistoryView, error) {
+func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error) {
 	h, err := s.repo.GetByUserAndAnimeEpisode(ctx, userID, animeID, episode)
 	if err != nil {
 		return nil, err
@@ -127,7 +128,7 @@ func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID int64, ani
 
 // ============ 写入 ============
 
-func (s *service) RecordPlay(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32) error {
+func (s *service) RecordPlay(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) error {
 	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return err
@@ -152,7 +153,7 @@ func (s *service) RecordPlay(ctx context.Context, userID int64, mediaType string
 	return s.repo.Insert(ctx, h)
 }
 
-func (s *service) UpdateProgress(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32,
+func (s *service) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
 	watchDuration, totalDuration int32) (*ProgressResult, error) {
 
 	progressPercent := 0.0

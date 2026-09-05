@@ -7,22 +7,26 @@
 //   - 单文件 service (Layer 派), 跟 anime 同款
 package history
 
-import "time"
+import (
+	"time"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
+)
 
 // History 对应 DB 表 geass_v2.history。
 //
 // 字段废弃: progress / duration (老字段, GORM 不映射, INSERT 走 DB default 0)。
 type History struct {
-	ID              int64     `gorm:"column:id;primaryKey"`
-	UserID          int64     `gorm:"column:user_id"`
-	MediaType       string    `gorm:"column:media_type"`
-	MediaID         int64     `gorm:"column:media_id"`
-	Episode         int32     `gorm:"column:episode"`
-	WatchDuration   int32     `gorm:"column:watch_duration"`
-	TotalDuration   int32     `gorm:"column:total_duration"`
-	ProgressPercent float64   `gorm:"column:progress_percent"`
-	IsCompleted     bool      `gorm:"column:is_completed"`
-	PlayedAt        time.Time `gorm:"column:played_at;autoCreateTime"`
+	ID              int64      `gorm:"column:id;primaryKey"`
+	UserID          binuuid.ID `gorm:"column:user_id"`
+	MediaType       string     `gorm:"column:media_type"`
+	MediaID         int64      `gorm:"column:media_id"`
+	Episode         int32      `gorm:"column:episode"`
+	WatchDuration   int32      `gorm:"column:watch_duration"`
+	TotalDuration   int32      `gorm:"column:total_duration"`
+	ProgressPercent float64    `gorm:"column:progress_percent"`
+	IsCompleted     bool       `gorm:"column:is_completed"`
+	PlayedAt        time.Time  `gorm:"column:played_at;autoCreateTime"`
 }
 
 // TableName 显式指定 DB 表名 (跟 Java 表名一致, 单数 history)。

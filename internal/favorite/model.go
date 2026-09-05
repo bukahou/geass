@@ -12,15 +12,19 @@
 //   - Layer 派目录布局
 package favorite
 
-import "time"
+import (
+	"time"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
+)
 
 // Favorite 对应 DB 表 geass_v2.favorites。
 type Favorite struct {
-	ID        int64     `gorm:"column:id;primaryKey"`
-	UserID    int64     `gorm:"column:user_id"`
-	MediaType string    `gorm:"column:media_type"`
-	MediaID   int64     `gorm:"column:media_id"`
-	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime"`
+	ID        int64      `gorm:"column:id;primaryKey"`
+	UserID    binuuid.ID `gorm:"column:user_id"`
+	MediaType string     `gorm:"column:media_type"`
+	MediaID   int64      `gorm:"column:media_id"`
+	CreatedAt time.Time  `gorm:"column:created_at;autoCreateTime"`
 }
 
 // TableName 显式指定 DB 表名 (复数 favorites)。

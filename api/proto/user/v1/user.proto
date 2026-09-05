@@ -17,7 +17,7 @@
 //   - 例外: Login / Register / ForgotPassword / ResetPassword 用请求体 (此时未登录)
 //   - 密码: BCrypt 单一 (不兼容旧 SHA-256)
 //   - refresh_token: 服务端生成 UUID (32B random), 存 user_sessions
-//   - role >= 9 视为 admin
+//   - ⛔ 无 role —— 权限在 user_permissions, 见 cross-exam §22.4
 //   - 邮件验证 + 密码重置 token 走 verification.Store 抽象 (内存/Redis 配置切换)
 syntax = "proto3";
 
@@ -27,10 +27,22 @@ import "google/protobuf/timestamp.proto";
 
 // ============ 共用 Entity ============
 
-// User 是用户主体的对外视图 (不含 password)。
-// 对应 users 表 13 字段, 部分敏感字段 (password) 不暴露。
+// User 是用户主体的对外视图 (不含口令哈希)。
+//
+// ⚠️ id 是 UUID 的【字符串形式】(36 字符标准形式)。
+// 存储层用 BINARY(16) 是存储层的决定, ⛔ 不外泄到契约 ——
+// 字符串让日志可直接 grep、前端不必解码 (cross-exam D2 裁决)。
 message User {
-  int64 id = 1;
+  string id = 1;
+
+  // permissions 是该用户的权限字符串集合。
+  //
+  // ⭐ 空集是【正常状态】—— 普通注册用户就没有任何权限。
+  // 注册买到的是身份(一个存收藏/历史的位置), 不是权力。
+  // ⛔ 消费方不得把"空集"解释成"还没加载"或"出错了"。
+  //
+  // 格式: `<资源>:<动作>` 或 `*`(超管)。⛔ 只精确匹配, 不做部分通配。
+  repeated string permissions = 20;
   string username = 2;
   string name = 3;
   string email = 4;
@@ -40,7 +52,6 @@ message User {
   google.protobuf.Timestamp last_login_at = 8;
   int32 login_count = 9;
   bool email_verified = 10;
-  int32 role = 11;             // 1=普通, >=9=admin
   google.protobuf.Timestamp created_at = 12;
   google.protobuf.Timestamp updated_at = 13;
 
@@ -60,8 +71,8 @@ message User {
 
 // Session 是用户登录会话 (user_sessions 表的对外视图)。
 message Session {
-  int64 id = 1;
-  int64 user_id = 2;
+  int64 id = 1;              // session 自己的 id, 不是用户 id
+  string user_id = 2;
   string device_info = 3;
   string ip_address = 4;
   string user_agent = 5;
@@ -74,7 +85,7 @@ message Session {
 
 // Settings 是用户偏好 (user_settings 表的对外视图)。
 message Settings {
-  int64 user_id = 1;
+  string user_id = 1;
   string language = 2;
   string theme = 3;
   bool autoplay = 4;
@@ -88,7 +99,7 @@ message Settings {
 
 // Stats 是用户观影统计 (user_stats 表的对外视图)。
 message Stats {
-  int64 user_id = 1;
+  string user_id = 1;
   int32 total_watch_time = 2;      // 秒
   int32 total_plays = 3;
   int32 anime_count = 4;
@@ -106,7 +117,7 @@ message Stats {
 // LoginRecord 是登录历史记录 (user_logins 表的对外视图)。
 message LoginRecord {
   int64 id = 1;
-  int64 user_id = 2;
+  string user_id = 2;
   google.protobuf.Timestamp login_time = 3;
   google.protobuf.Timestamp logout_time = 4;
   string ip_address = 5;
@@ -243,7 +254,12 @@ service UserService {
   rpc GetInfo(GetInfoRequest) returns (GetInfoResponse);
   rpc Update(UpdateRequest) returns (UpdateResponse);
   rpc UpdatePassword(UpdatePasswordRequest) returns (UpdatePasswordResponse);
-  rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse);   // admin only (role>=9)
+  // ====== 权限 (3) ======
+  // GetPermissions 供 gateway 门禁调用。⚠️ 权限【不进 JWT】——
+  // 那免掉了"权限变更必须吊销会话"整条要求, 改权限即时生效 (§22.4 决定④)。
+  rpc GetPermissions(GetPermissionsRequest) returns (GetPermissionsResponse);
+  rpc GrantPermission(GrantPermissionRequest) returns (GrantPermissionResponse);   // 需 user:manage
+  rpc RevokePermission(RevokePermissionRequest) returns (RevokePermissionResponse); // 需 user:manage
 
   // ====== Session 管理 (3) ======
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
@@ -291,12 +307,27 @@ message UpdatePasswordRequest {
 }
 message UpdatePasswordResponse {}
 
-// admin only
-message UpdateRoleRequest {
-  int64 target_user_id = 1;
-  int32 role = 2;
+// ============ 权限 ============
+
+message GetPermissionsRequest {
+  string user_id = 1;
 }
-message UpdateRoleResponse {}
+message GetPermissionsResponse {
+  repeated string permissions = 1;   // ⭐ 空集合法, 见 User.permissions
+}
+
+// admin only (需 user:manage)
+message GrantPermissionRequest {
+  string target_user_id = 1;
+  string permission = 2;             // ⛔ 必须是精确值, 不接受通配前缀
+}
+message GrantPermissionResponse {}
+
+message RevokePermissionRequest {
+  string target_user_id = 1;
+  string permission = 2;
+}
+message RevokePermissionResponse {}
 
 // Session 管理
 message ListSessionsRequest {}    // 取当前 user 全部活跃 session
@@ -363,7 +394,7 @@ message ListUsersRequest {
 message ListUsersResponse { UserPage page = 1; }
 
 message BanUserRequest {
-  int64 target_user_id = 1;
+  string target_user_id = 1;
   string status = 2;               // active / inactive / banned
 }
 message BanUserResponse {}

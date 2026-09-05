@@ -19,7 +19,7 @@ import { visibleNavEntries, type NavEntry } from "@/config/siteNav";
 import { queryAlbums, type Album } from "@/api/album";
 import { buildCoverUrl } from "@/utils/media-url";
 import { useMediaDetailPlayback } from "@/hooks/useMediaDetailPlayback";
-import { useHasRole } from "@/store/authStore";
+import { useHasPermission } from "@/store/authStore";
 import type { MediaListQuery } from "@/config/mediaResourceTypes";
 import type { BaseMediaInfo } from "@/types/media";
 
@@ -59,7 +59,7 @@ export default function HomePage() {
   const router = useRouter();
   const locale = useLocale();
   const zh = locale === "zh";
-  const hasAdultAccess = useHasRole(2);
+  const hasAdultAccess = useHasPermission("content:adult");
 
   // 横滑架按导航顺序排列; 带 resource 的条目出"最新"架, 音乐条目出专辑架
   const shelfEntries = visibleNavEntries(hasAdultAccess).filter(

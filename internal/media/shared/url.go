@@ -127,9 +127,10 @@ func (b *URLBuilder) BuildStillURLs(folder, pattern string, count int32) []strin
 }
 
 // normalizePath 规范化路径: 确保以 "/" 开头 + 以 "/" 结尾, 便于拼接。
-//   "anime_hls/X"   → "/anime_hls/X/"
-//   "/anime_hls/X/" → "/anime_hls/X/"
-//   ""              → "/"
+//
+//	"anime_hls/X"   → "/anime_hls/X/"
+//	"/anime_hls/X/" → "/anime_hls/X/"
+//	""              → "/"
 func normalizePath(p string) string {
 	p = strings.TrimSpace(p)
 	if p == "" {

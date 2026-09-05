@@ -16,6 +16,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/service"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
@@ -27,6 +28,10 @@ type Deps struct {
 	Mailer     mailer.Mailer
 	AuthSvcCfg service.AuthServiceConfig
 	UserSvcCfg service.UserServiceConfig
+
+	// PermCache 是权限缓存。⛔ 只有 Redis 一层, 不得在进程内再加 LRU ——
+	// 见 service/permission_cache.go 的注释。nil 表示不缓存 (每次查库)。
+	PermCache cache.Cache
 
 	// Admission 决定【谁能建号】, 自助注册与联邦 JIT 建号共用同一份。
 	// ⛔ 无默认值: 缺它 Register 会报错而不是猜一个 —— 见 NewAuthService。
@@ -42,6 +47,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	statsRepo := repository.NewStatsRepository(d.DB)
 	loginRepo := repository.NewLoginRepository(d.DB)
 	identityRepo := repository.NewIdentityRepository(d.DB)
+	permRepo := repository.NewPermissionRepository(d.DB)
 
 	// 登录守卫 —— 两个【独立】的失败计数器 (⛔ 不得共用一个实例:
 	// 共用等价于合成复合键, 而复合键被两个维度的轮换分别绕开)。
@@ -59,14 +65,14 @@ func Register(mux *http.ServeMux, d Deps) error {
 	// Service 层
 	authSvc, err := service.NewAuthService(
 		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
-		d.AuthClient, d.VerifStore, d.Mailer, d.Admission, guard,
+		d.AuthClient, d.VerifStore, d.Mailer, permRepo, d.Admission, guard,
 	)
 	if err != nil {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
-		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo,
+		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache,
 		d.VerifStore, d.Mailer,
 	)
 

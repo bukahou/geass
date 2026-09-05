@@ -63,7 +63,22 @@ func NewMediaClients(baseURL string) *MediaClients {
 
 // forwardedHeaders 是 gateway 验签后注入、需透传给下游的 header。
 // 跟 middleware.MetadataKey* 常量对应 (避免循环 import, 这里直接写字面量)。
-var forwardedHeaders = []string{"X-User-Id", "X-User-Role", "X-User-Name"}
+//
+// ⭐ 它是【白名单】而不是黑名单, 这一点是对的且要保持:
+// 中间件已在入口剥离伪造头, 这里再限定只透传认识的几个 —— 两道独立的防线。
+//
+// ⚠️ 2026-09-05 差点因此出一个静默故障: 权限模型上线时忘了把
+// X-User-Permissions 加进来, 而 admin 服务正是读这个头做授权判定 ——
+// 表现会是【管理台全线 403】。
+// ⭐ 值得注意的是它失败的【方向】: 因为是白名单, 漏加一个头的后果是
+// "拒绝"而不是"泄漏"。黑名单漏一条就是反过来。
+var forwardedHeaders = []string{
+	"X-User-Id",
+	"X-User-Permissions",
+	"X-User-Name",
+	// ⛔ X-User-Role 已废弃且【刻意不在此列】—— 权限模型上线后没有任何
+	// 地方注入它, 透传它只会让尚未改完的下游读到一个必然为空的值。
+}
 
 // userIDHeader 是携带 X-User-Id 的 context key 透传载体。
 // gateway handler 从 *http.Request.Header 取出, 经此 helper 注入 Connect 请求。

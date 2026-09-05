@@ -2,6 +2,8 @@
 package account
 
 import (
+	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -25,9 +27,13 @@ func toAuthUserDTO(u *userv1.User) api.AuthUser {
 		return api.AuthUser{}
 	}
 	return api.AuthUser{
-		Id:            u.Id,
-		Username:      u.Username,
-		Role:          u.Role,
+		// ⚠️ 下游传来的是 UUID 字符串; 解析失败时给零值而不是报错 ——
+		// 这是一条【展示用】的映射, 不做认证决策, 让整个响应因为一个
+		// 畸形 id 而失败得不偿失。真正的门禁在 middleware。
+		Id:       parseUUID(u.Id),
+		Username: u.Username,
+		// ⭐ 空数组是正常状态(普通注册用户), ⛔ 前端不得解释成"未加载"。
+		Permissions:   u.Permissions,
 		Name:          ptr(u.Name),
 		Email:         ptr(u.Email),
 		AvatarUrl:     ptr(u.AvatarUrl),
@@ -58,4 +64,17 @@ func toRefreshResultDTO(r *userv1.RefreshResponse) api.RefreshResult {
 		AccessToken:     r.AccessToken,
 		AccessExpiresAt: timePtr(r.AccessExpiresAt),
 	}
+}
+
+// parseUUID 把下游传来的 UUID 字符串转成契约类型。
+//
+// ⚠️ 解析失败返回零值而不是报错: 这是一条【展示用】的映射, 不做任何认证决策。
+// 让整个响应因为一个畸形 id 失败, 代价大于收益 —— 真正的门禁在 middleware,
+// 那里解析失败是要拒绝的。⛔ 不要把这里的宽容照搬过去。
+func parseUUID(s string) openapi_types.UUID {
+	u, err := uuid.Parse(s)
+	if err != nil {
+		return openapi_types.UUID{}
+	}
+	return u
 }

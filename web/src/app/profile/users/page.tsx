@@ -9,26 +9,27 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore , useHasPermission } from "@/store/authStore";
 import { UserManagementSection } from "@/components/profile/UserManagementSection";
 import { LoadingSpinner } from "@/components/ui";
 
-const ADMIN_ROLE = 3;
+const PERM_USER_MANAGE = "user:manage";
 
 export default function UserManagementPage() {
   const router = useRouter();
   const t = useTranslations("userManagement");
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
+  const hasUserManage = useHasPermission(PERM_USER_MANAGE);
 
   // 未登录 / 非 admin → 回个人中心
   useEffect(() => {
     if (authLoading) return;
-    if (!isAuthenticated || !user || user.role < ADMIN_ROLE) {
+    if (!isAuthenticated || !user || !hasUserManage) {
       router.replace("/profile");
     }
-  }, [authLoading, isAuthenticated, user, router]);
+  }, [authLoading, isAuthenticated, user, hasUserManage, router]);
 
-  if (authLoading || !isAuthenticated || !user || user.role < ADMIN_ROLE) {
+  if (authLoading || !isAuthenticated || !user || !hasUserManage) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <LoadingSpinner size="lg" />

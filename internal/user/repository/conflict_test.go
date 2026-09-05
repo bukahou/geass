@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"testing"
 	"time"
 
@@ -31,9 +32,8 @@ func TestDuplicateKey_IsTranslated(t *testing.T) {
 
 	mk := func(username, email string) *model.User {
 		return &model.User{
-			Username: username, Password: "x", Name: "dup", Email: email,
-			Status: model.StatusActive, Role: model.RoleNormal, AuthType: model.AuthTypePassword,
-		}
+			ID: binuuid.MustNew(), Username: username, PasswordHash: ptr("x"), DisplayName: "dup", Email: &email,
+			Status: model.StatusActive}
 	}
 
 	if err := repo.Insert(context.Background(), mk(tag+"_a", tag+"a@example.invalid")); err != nil {
@@ -62,3 +62,5 @@ func TestDuplicateKey_IsTranslated(t *testing.T) {
 		}
 	})
 }
+
+func ptr[T any](v T) *T { return &v }

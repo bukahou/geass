@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"os"
 	"strconv"
 	"testing"
@@ -65,12 +66,21 @@ func (f *fakeUserRepo) GetByUsername(_ context.Context, name string) (*model.Use
 }
 
 // UpdateLastLogin 在登录成功那条路径上被调到。
-func (f *fakeUserRepo) UpdateLastLogin(context.Context, int64) error { return nil }
+func (f *fakeUserRepo) UpdateLastLogin(context.Context, binuuid.ID) error { return nil }
 
 // nopSessionRepo 吞掉建 session —— 本测试验的是退避, 不是会话。
 type nopSessionRepo struct{ repository.SessionRepository }
 
 func (nopSessionRepo) Insert(context.Context, *model.Session) error { return nil }
+
+// nopPermRepo 返回空权限集 —— ⭐ 那是普通用户的正常状态, 不是"没实现"。
+type nopPermRepo struct {
+	repository.PermissionRepository
+}
+
+func (nopPermRepo) ListByUserID(context.Context, binuuid.ID) ([]string, error) {
+	return []string{}, nil
+}
 
 // nopLoginRepo 吞掉登录历史 —— 本测试验的是退避, 不是历史。
 type nopLoginRepo struct{ repository.LoginRepository }
@@ -95,7 +105,7 @@ func buildGuardedService(t *testing.T, db *gorm.DB, threshold int, user *model.U
 	}
 	svc, err := NewAuthService(AuthServiceConfig{},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nil, localauth.AdmitAll(), guard)
+		stubAuthClient{}, nil, nil, nopPermRepo{}, localauth.AdmitAll(), guard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,8 +130,8 @@ func Test登录守卫_端到端退避(t *testing.T) {
 		t.Fatal(err)
 	}
 	user := &model.User{
-		ID: 999999, Username: username, Password: string(hash),
-		Status: model.StatusActive, Role: model.RoleNormal,
+		ID: binuuid.MustNew(), Username: username, PasswordHash: ptrStr(string(hash)),
+		Status: model.StatusActive,
 	}
 
 	acct := repository.NewFailureStore(db, repository.TableFailureAccount)
@@ -202,8 +212,8 @@ func Test登录守卫_IP不可用时端到端降级(t *testing.T) {
 	username := "guarddegr_" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	hash, _ := bcrypt.GenerateFromPassword([]byte("correct-horse"), bcrypt.MinCost)
 	user := &model.User{
-		ID: 999998, Username: username, Password: string(hash),
-		Status: model.StatusActive, Role: model.RoleNormal,
+		ID: binuuid.MustNew(), Username: username, PasswordHash: ptrStr(string(hash)),
+		Status: model.StatusActive,
 	}
 
 	acct := repository.NewFailureStore(db, repository.TableFailureAccount)
@@ -236,3 +246,5 @@ func Test登录守卫_IP不可用时端到端降级(t *testing.T) {
 		t.Fatalf("空串键被写进了 IP 计数表 (count=%d) —— 自伤式全站拒绝服务", st.Count)
 	}
 }
+
+func ptrStr(v string) *string { return &v }

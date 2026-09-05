@@ -13,20 +13,18 @@ import type { AdminUserAuthType } from './adminUserAuthType';
  * 用户完整信息 (admin 后台视图, 不含 password)
  */
 export interface AdminUser {
-  id: number;
+  id: string;
   username: string;
   name?: string;
   email?: string;
   avatarUrl?: string;
-  avatar?: string;
   /** active/inactive/banned */
   status: string;
   /** @nullable */
   lastLoginAt?: string | null;
   loginCount?: number;
   emailVerified?: boolean;
-  /** 1=普通 2=VIP 3=管理员 */
-  role: number;
+  permissions: string[];
   /** @nullable */
   createdAt?: string | null;
   /** @nullable */

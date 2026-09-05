@@ -13,13 +13,27 @@ import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import {
   getAdminUsers,
-  updateUserRole,
+  grantUserPermission,
+  revokeUserPermission,
   updateUserStatus,
-  UserRole,
+  Permission,
   UserStatus,
   type AdminUser,
 } from "@/api/admin";
 import { LoadingSpinner } from "@/components/ui";
+
+/**
+ * 可勾选的权限。
+ *
+ * ⛔ 刻意【不含 `*`】—— 超级管理员不应该从这个界面授予。
+ * 它能匹配一切(包括将来新增的权限), 而"点一下复选框"这个交互的分量
+ * 与那个后果不相称。需要授 `*` 请走 DB 或另开一条有二次确认的路径。
+ */
+const PERMISSION_OPTIONS: { value: string; label: string }[] = [
+  { value: Permission.ContentAdult, label: "成人内容" },
+  { value: Permission.ContentManage, label: "内容管理" },
+  { value: Permission.UserManage, label: "人员管理" },
+];
 
 const PAGE_SIZE = 20;
 
@@ -34,7 +48,7 @@ export function UserManagementSection() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async (p: number) => {
     setIsLoading(true);
@@ -61,21 +75,37 @@ export function UserManagementSection() {
   };
 
   // 本地乐观更新单行 (避免整页 reload 闪烁)
-  const patchUser = (id: number, patch: Partial<AdminUser>) => {
+  const patchUser = (id: string, patch: Partial<AdminUser>) => {
     setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
   };
 
-  const handleRoleChange = useCallback(
-    async (u: AdminUser, role: number) => {
-      const prevRole = u.role;
+  /**
+   * 切换一条权限。
+   *
+   * ⚠️ 与旧的"改角色档位"不同: 权限是【多选】而不是单选 ——
+   * 旧模型里选 VIP 就自动失去了普通用户以外的一切, 因为它是一个数字;
+   * 新模型里每一条独立授予/撤销, 所以这里是 toggle 而不是 select。
+   *
+   * ⭐ 撤销【立即生效】—— 权限不在 token 里, 目标用户无需重新登录。
+   */
+  const handlePermissionToggle = useCallback(
+    async (u: AdminUser, permission: string, next: boolean) => {
+      const prev = u.permissions ?? [];
+      const optimistic = next
+        ? [...prev, permission]
+        : prev.filter((p) => p !== permission);
       setBusyId(u.id);
       setError(null);
-      patchUser(u.id, { role }); // 乐观
+      patchUser(u.id, { permissions: optimistic }); // 乐观
       try {
-        await updateUserRole(u.id, role);
+        if (next) {
+          await grantUserPermission(u.id, permission);
+        } else {
+          await revokeUserPermission(u.id, permission);
+        }
         flashNotice(t("roleUpdateSuccess"));
       } catch (err) {
-        patchUser(u.id, { role: prevRole }); // 回滚
+        patchUser(u.id, { permissions: prev }); // 回滚
         setError(err instanceof Error ? err.message : t("updateFailed"));
       } finally {
         setBusyId(null);
@@ -248,19 +278,33 @@ export function UserManagementSection() {
                           "-"
                         )}
                       </td>
-                      {/* 权限下拉 */}
+                      {/* 权限勾选 —— ⚠️ 多选而非单选: 权限互相独立, 不是档位 */}
                       <td className="py-3 px-2">
-                        <select
-                          value={u.role}
-                          disabled={isBusy || isSelf}
-                          onChange={(e) => handleRoleChange(u, Number(e.target.value))}
-                          className="px-2 py-1 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-800 dark:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed focus:ring-2 focus:ring-blue-500"
-                          title={isSelf ? t("selfRoleLocked") : undefined}
-                        >
-                          <option value={UserRole.Normal}>{t("roleUser")}</option>
-                          <option value={UserRole.VIP}>{t("roleVip")}</option>
-                          <option value={UserRole.Admin}>{t("roleAdmin")}</option>
-                        </select>
+                        <div className="flex flex-col gap-1">
+                          {PERMISSION_OPTIONS.map((opt) => {
+                            const checked = (u.permissions ?? []).includes(opt.value);
+                            return (
+                              <label
+                                key={opt.value}
+                                className="flex items-center gap-1.5 text-xs whitespace-nowrap"
+                                title={isSelf ? t("selfRoleLocked") : opt.value}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={isBusy || isSelf}
+                                  onChange={(e) => handlePermissionToggle(u, opt.value, e.target.checked)}
+                                  className="rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                                />
+                                <span className="text-gray-700 dark:text-gray-300">{opt.label}</span>
+                              </label>
+                            );
+                          })}
+                          {/* ⭐ 一条都没有是正常状态, 显式提示以免看起来像"没加载出来" */}
+                          {(u.permissions ?? []).length === 0 && (
+                            <span className="text-[10px] text-gray-400">（无权限 · 正常）</span>
+                          )}
+                        </div>
                       </td>
                       {/* 状态徽章 */}
                       <td className="py-3 px-2">

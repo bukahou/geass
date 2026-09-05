@@ -15,11 +15,11 @@ func albumToProto(a *Album) *albumv1.Album {
 		return nil
 	}
 	return &albumv1.Album{
-		Id:            a.ID,
-		Title:         a.Title,
-		Artist:        a.Artist,
-		Category:      a.Category,
-		CoverUrl:      a.CoverURL,
+		Id:       a.ID,
+		Title:    a.Title,
+		Artist:   a.Artist,
+		Category: a.Category,
+		CoverUrl: a.CoverURL,
 		// folderPath 故意不传 (proto reserved 6, 内部实现细节)
 		ReleaseDate:   timestampOrNil(a.ReleaseDate),
 		TotalTracks:   a.TotalTracks,

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"gorm.io/gorm"
 
@@ -11,19 +12,19 @@ import (
 
 // UserRepository 封装 users 表的数据访问。
 type UserRepository interface {
-	GetByID(ctx context.Context, id int64) (*model.User, error)
+	GetByID(ctx context.Context, id binuuid.ID) (*model.User, error)
 	GetByUsername(ctx context.Context, username string) (*model.User, error)
 	GetByEmail(ctx context.Context, email string) (*model.User, error)
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 	ExistsByEmail(ctx context.Context, email string) (bool, error)
 
 	Insert(ctx context.Context, u *model.User) error
-	UpdateInfo(ctx context.Context, id int64, name, email string) error
-	UpdatePassword(ctx context.Context, id int64, hashedPassword string) error
-	UpdateRole(ctx context.Context, id int64, role int32) error
-	UpdateStatus(ctx context.Context, id int64, status string) error
-	UpdateEmailVerified(ctx context.Context, id int64, verified bool) error
-	UpdateLastLogin(ctx context.Context, id int64) error // 同时 login_count +1
+	UpdateInfo(ctx context.Context, id binuuid.ID, name, email string) error
+	UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error
+	UpdateRole(ctx context.Context, id binuuid.ID, role int32) error
+	UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error
+	UpdateEmailVerified(ctx context.Context, id binuuid.ID, verified bool) error
+	UpdateLastLogin(ctx context.Context, id binuuid.ID) error // 同时 login_count +1
 
 	// admin 用
 	ListAll(ctx context.Context, offset, limit int, statusFilter string) ([]*model.User, int64, error)
@@ -39,7 +40,7 @@ func NewUserRepository(db *gorm.DB) UserRepository {
 
 // ============ 查询 ============
 
-func (r *userRepository) GetByID(ctx context.Context, id int64) (*model.User, error) {
+func (r *userRepository) GetByID(ctx context.Context, id binuuid.ID) (*model.User, error) {
 	var u model.User
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&u).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -99,7 +100,7 @@ func (r *userRepository) Insert(ctx context.Context, u *model.User) error {
 	return r.db.WithContext(ctx).Create(u).Error
 }
 
-func (r *userRepository) UpdateInfo(ctx context.Context, id int64, name, email string) error {
+func (r *userRepository) UpdateInfo(ctx context.Context, id binuuid.ID, name, email string) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
@@ -109,35 +110,35 @@ func (r *userRepository) UpdateInfo(ctx context.Context, id int64, name, email s
 		}).Error
 }
 
-func (r *userRepository) UpdatePassword(ctx context.Context, id int64, hashedPassword string) error {
+func (r *userRepository) UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Update("password", hashedPassword).Error
 }
 
-func (r *userRepository) UpdateRole(ctx context.Context, id int64, role int32) error {
+func (r *userRepository) UpdateRole(ctx context.Context, id binuuid.ID, role int32) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Update("role", role).Error
 }
 
-func (r *userRepository) UpdateStatus(ctx context.Context, id int64, status string) error {
+func (r *userRepository) UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Update("status", status).Error
 }
 
-func (r *userRepository) UpdateEmailVerified(ctx context.Context, id int64, verified bool) error {
+func (r *userRepository) UpdateEmailVerified(ctx context.Context, id binuuid.ID, verified bool) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Update("email_verified", verified).Error
 }
 
-func (r *userRepository) UpdateLastLogin(ctx context.Context, id int64) error {
+func (r *userRepository) UpdateLastLogin(ctx context.Context, id binuuid.ID) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).

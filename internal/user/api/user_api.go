@@ -3,8 +3,11 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
@@ -39,7 +42,13 @@ func (a *UserAPI) GetInfo(ctx context.Context, req *connect.Request[userv1.GetIn
 		return nil, internalErr(err)
 	}
 
-	return connect.NewResponse(&userv1.GetInfoResponse{User: userToProto(user)}), nil
+	// ⚠️ 权限单独查一次 —— 它不在 users 表里, 而 userToProto 的签名
+	// 强制这里必须显式提供 (忘了就编译不过, 见 mapper 注释)。
+	perms, err := a.svc.ListPermissions(ctx, userID)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&userv1.GetInfoResponse{User: userToProto(user, perms)}), nil
 }
 
 func (a *UserAPI) Update(ctx context.Context, req *connect.Request[userv1.UpdateRequest]) (*connect.Response[userv1.UpdateResponse], error) {
@@ -56,7 +65,11 @@ func (a *UserAPI) Update(ctx context.Context, req *connect.Request[userv1.Update
 		return nil, internalErr(err)
 	}
 
-	return connect.NewResponse(&userv1.UpdateResponse{User: userToProto(user)}), nil
+	perms, err := a.svc.ListPermissions(ctx, userID)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&userv1.UpdateResponse{User: userToProto(user, perms)}), nil
 }
 
 func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv1.UpdatePasswordRequest]) (*connect.Response[userv1.UpdatePasswordResponse], error) {
@@ -89,27 +102,67 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 	return connect.NewResponse(&userv1.UpdatePasswordResponse{}), nil
 }
 
-func (a *UserAPI) UpdateRole(ctx context.Context, req *connect.Request[userv1.UpdateRoleRequest]) (*connect.Response[userv1.UpdateRoleResponse], error) {
+// GetPermissions 供 gateway 门禁调用。
+//
+// ⚠️ 它【不做 admin 校验】—— 任何已认证的调用方都可以查【指定用户】的权限。
+// 理由: 它的调用方是 gateway 门禁, 而门禁发生在鉴权之前, 此时还不知道
+// 调用者是谁。这道 RPC 只在集群内可达 (无公网路由), 与 x-user-id 同一信任模型。
+// ⛔ 若将来把它暴露到公网, 必须先加调用方校验。
+func (a *UserAPI) GetPermissions(ctx context.Context, req *connect.Request[userv1.GetPermissionsRequest]) (*connect.Response[userv1.GetPermissionsResponse], error) {
+	userID, err := binuuid.Parse(req.Msg.GetUserId())
+	if err != nil {
+		return nil, invalidArg(fmt.Errorf("user_id 不是合法 UUID: %s", req.Msg.GetUserId()))
+	}
+	perms, err := a.svc.ListPermissions(ctx, userID)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	// ⭐ 空集是正常返回, ⛔ 不是 NotFound。
+	return connect.NewResponse(&userv1.GetPermissionsResponse{Permissions: perms}), nil
+}
+
+func (a *UserAPI) GrantPermission(ctx context.Context, req *connect.Request[userv1.GrantPermissionRequest]) (*connect.Response[userv1.GrantPermissionResponse], error) {
 	callerID, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
-
-	err = a.svc.UpdateRole(ctx, callerID, req.Msg.GetTargetUserId(), req.Msg.GetRole())
-	if errors.Is(err, service.ErrNotAdmin) {
-		return nil, permissionDenied(err)
-	}
-	if errors.Is(err, service.ErrInvalidRole) {
-		return nil, invalidArg(err)
-	}
-	if errors.Is(err, service.ErrUserNotFound) {
-		return nil, notFound(err)
-	}
+	targetID, err := binuuid.Parse(req.Msg.GetTargetUserId())
 	if err != nil {
+		return nil, invalidArg(fmt.Errorf("target_user_id 不是合法 UUID"))
+	}
+
+	err = a.svc.GrantPermission(ctx, callerID, targetID, req.Msg.GetPermission())
+	switch {
+	case errors.Is(err, service.ErrNotAdmin):
+		return nil, permissionDenied(err)
+	case errors.Is(err, service.ErrInvalidPermission):
+		return nil, invalidArg(err)
+	case errors.Is(err, service.ErrUserNotFound):
+		return nil, notFound(err)
+	case err != nil:
 		return nil, internalErr(err)
 	}
+	return connect.NewResponse(&userv1.GrantPermissionResponse{}), nil
+}
 
-	return connect.NewResponse(&userv1.UpdateRoleResponse{}), nil
+func (a *UserAPI) RevokePermission(ctx context.Context, req *connect.Request[userv1.RevokePermissionRequest]) (*connect.Response[userv1.RevokePermissionResponse], error) {
+	callerID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	targetID, err := binuuid.Parse(req.Msg.GetTargetUserId())
+	if err != nil {
+		return nil, invalidArg(fmt.Errorf("target_user_id 不是合法 UUID"))
+	}
+
+	err = a.svc.RevokePermission(ctx, callerID, targetID, req.Msg.GetPermission())
+	switch {
+	case errors.Is(err, service.ErrNotAdmin):
+		return nil, permissionDenied(err)
+	case err != nil:
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&userv1.RevokePermissionResponse{}), nil
 }
 
 // ============ Session ============
@@ -314,9 +367,20 @@ func (a *UserAPI) ListUsers(ctx context.Context, req *connect.Request[userv1.Lis
 		return nil, internalErr(err)
 	}
 
+	// ⚠️ 批量取权限而不是逐个查 —— N+1 在当前用户量下看不出来,
+	// 但它是那种"数据长起来才暴露、而那时改起来最贵"的问题。
+	ids := make([]binuuid.ID, 0, len(page.Items))
+	for _, u := range page.Items {
+		ids = append(ids, u.ID)
+	}
+	permsOf, err := a.svc.ListPermissionsBatch(ctx, ids)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+
 	resp := connect.NewResponse(&userv1.ListUsersResponse{
 		Page: &userv1.UserPage{
-			Items:    usersToProto(page.Items),
+			Items:    usersToProto(page.Items, permsOf),
 			Total:    page.Total,
 			Page:     int32(page.Page),
 			PageSize: int32(page.PageSize),
@@ -331,7 +395,12 @@ func (a *UserAPI) BanUser(ctx context.Context, req *connect.Request[userv1.BanUs
 		return nil, err
 	}
 
-	err = a.svc.BanUser(ctx, callerID, req.Msg.GetTargetUserId(), req.Msg.GetStatus())
+	targetID, err := binuuid.Parse(req.Msg.GetTargetUserId())
+	if err != nil {
+		return nil, invalidArg(fmt.Errorf("target_user_id 不是合法 UUID"))
+	}
+
+	err = a.svc.BanUser(ctx, callerID, targetID, req.Msg.GetStatus())
 	if errors.Is(err, service.ErrNotAdmin) {
 		return nil, permissionDenied(err)
 	}

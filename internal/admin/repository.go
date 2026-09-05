@@ -284,9 +284,13 @@ func (r *Repository) EpisodeDrop(ctx context.Context) ([]EpisodeDropRow, error) 
 // ============ 用户活跃 ============
 
 type UserActivityRow struct {
-	UserID        int64
-	Username      string
-	Role          int32
+	// UserID 是 UUID 的标准 36 字符形式 (SQL 侧用 BIN_TO_UUID 转好)。
+	UserID   string
+	Username string
+	// Permissions 是逗号分隔的权限串 (GROUP_CONCAT 的产物)。
+	// ⭐ 空串表示【没有任何权限】—— 那是普通注册用户的正常状态,
+	// ⛔ 不是"查询失败"也不是"还没加载"。
+	Permissions   string
 	Status        string
 	LastLoginAt   *time.Time
 	LoginCount    int64
@@ -299,8 +303,13 @@ func (r *Repository) UserActivity(ctx context.Context) ([]UserActivityRow, error
 	// 相关子查询而非三路 JOIN: 用户量级个位数, 清晰 > 微观性能。
 	var rows []UserActivityRow
 	if err := r.db.WithContext(ctx).Raw(`
-SELECT u.id AS user_id, u.username, COALESCE(u.role,1) AS role, COALESCE(u.status,'active') AS status,
-       u.last_login_at, COALESCE(u.login_count,0) AS login_count,
+SELECT BIN_TO_UUID(u.id) AS user_id, u.username,
+       COALESCE((SELECT GROUP_CONCAT(p.permission) FROM user_permissions p WHERE p.user_id = u.id), '') AS permissions,
+       -- status 在新表里是 TINYINT (0=inactive 1=active 2=banned), 对外仍是字符串
+       CASE u.status WHEN 1 THEN 'active' WHEN 2 THEN 'banned' ELSE 'inactive' END AS status,
+       u.last_login_at,
+       -- login_count 已从 users 搬到 user_stats (与 total_plays 同类的派生值)
+       COALESCE((SELECT s.login_count FROM user_stats s WHERE s.user_id = u.id), 0) AS login_count,
        (SELECT COUNT(*) FROM history h  WHERE h.user_id = u.id) AS history_count,
        (SELECT COUNT(*) FROM favorites f WHERE f.user_id = u.id) AS favorite_count,
        (SELECT MAX(h.played_at) FROM history h WHERE h.user_id = u.id) AS last_played_at

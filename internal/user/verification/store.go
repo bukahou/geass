@@ -13,6 +13,7 @@ package verification
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"time"
 )
 
@@ -27,11 +28,11 @@ const (
 
 // Data 是 token 关联的业务数据 (内存 / Redis 都按此 schema 序列化)。
 type Data struct {
-	UserID   int64     `json:"user_id"` // 注册场景为 0 (用户还没建)
-	Email    string    `json:"email"`
-	Code     string    `json:"code,omitempty"` // 注册验证码 (PurposeRegister 用; token 场景留空, key 即凭证)
-	Purpose  Purpose   `json:"purpose"`
-	IssuedAt time.Time `json:"issued_at"`
+	UserID   binuuid.ID `json:"user_id"` // 注册场景为零值 (用户还没建)
+	Email    string     `json:"email"`
+	Code     string     `json:"code,omitempty"` // 注册验证码 (PurposeRegister 用; token 场景留空, key 即凭证)
+	Purpose  Purpose    `json:"purpose"`
+	IssuedAt time.Time  `json:"issued_at"`
 }
 
 // ErrNotFound token 不存在或已过期。

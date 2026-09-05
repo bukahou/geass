@@ -29,7 +29,7 @@ import "google/protobuf/timestamp.proto";
 // mediaInfo 字段由 service 层 enrich 注入 (调 media 服务批量取得)。
 message HistoryItem {
   int64 id = 1;
-  int64 user_id = 2;
+  string user_id = 2;   // UUID 字符串形式; ⚠️ 上一行的 id 是本记录自己的 id
   string media_type = 3;
   int64 media_id = 4;
   int32 episode = 5;

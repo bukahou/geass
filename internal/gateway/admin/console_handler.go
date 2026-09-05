@@ -160,7 +160,7 @@ func (h *Handler) AdminUserActivity(ctx context.Context, request api.AdminUserAc
 	out := api.AdminUserActivity200JSONResponse{Users: []api.AdminUserActivity{}}
 	for _, u := range resp.Msg.Users {
 		item := api.AdminUserActivity{
-			UserId: u.UserId, Username: u.Username, Role: u.Role, Status: u.Status,
+			UserId: parseUUID(u.UserId), Username: u.Username, Permissions: u.Permissions, Status: u.Status,
 			LoginCount: u.LoginCount, HistoryCount: u.HistoryCount, FavoriteCount: u.FavoriteCount,
 		}
 		if u.LastLoginAt != nil {
@@ -189,7 +189,7 @@ func (h *Handler) AdminCacheStatus(ctx context.Context, request api.AdminCacheSt
 	}, nil
 }
 
-func (h *Handler) AdminCachePurge(ctx context.Context, request api.AdminCachePurgeRequestObject) (api.AdminCachePurgeResponseObject, error) {
+func (h *Handler) PurgeMediaCache(ctx context.Context, request api.PurgeMediaCacheRequestObject) (api.PurgeMediaCacheResponseObject, error) {
 	req := &adminv1.PurgeMediaCacheRequest{}
 	if request.Body != nil && request.Body.Resource != nil {
 		req.Resource = *request.Body.Resource
@@ -198,5 +198,5 @@ func (h *Handler) AdminCachePurge(ctx context.Context, request api.AdminCachePur
 	if err != nil {
 		return nil, err
 	}
-	return api.AdminCachePurge200JSONResponse{DeletedKeys: resp.Msg.DeletedKeys}, nil
+	return api.PurgeMediaCache200JSONResponse{DeletedKeys: resp.Msg.DeletedKeys}, nil
 }

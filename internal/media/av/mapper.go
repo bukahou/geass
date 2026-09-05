@@ -18,14 +18,14 @@ func avToProto(a *AV) *avv1.AV {
 		return nil
 	}
 	return &avv1.AV{
-		Id:            a.ID,
-		Code:          a.Code,
-		Title:         a.Title,
-		Actress:       a.Actress,
-		Maker:         a.Maker,
-		ReleaseDate:   timestampOrNil(a.ReleaseDate),
-		Duration:      a.Duration,
-		CoverUrl:      a.CoverURL,
+		Id:          a.ID,
+		Code:        a.Code,
+		Title:       a.Title,
+		Actress:     a.Actress,
+		Maker:       a.Maker,
+		ReleaseDate: timestampOrNil(a.ReleaseDate),
+		Duration:    a.Duration,
+		CoverUrl:    a.CoverURL,
 		// mediaFolder / mediaFormat 故意不传 (proto reserved 9, 10);
 		// dmmCID / stillsCount 同理是内部细节, 不出契约。
 		ViewCount:     a.ViewCount,

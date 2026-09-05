@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/client"
@@ -11,6 +12,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/verification"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
@@ -25,6 +27,12 @@ type LoginInput struct {
 
 // LoginResult Login 返回。
 type LoginResult struct {
+	// Permissions 是该用户当前的权限集。
+	//
+	// ⚠️ 随登录响应一起返回是【给前端渲染用】的, ⛔ 不是门禁依据 ——
+	// 门禁每次都现查 (权限不进 token, 见 §22.4 决定④)。
+	// 前端拿它决定显不显示某个入口; 真正能不能进由网关说了算。
+	Permissions      []string
 	AccessToken      string
 	RefreshToken     string
 	AccessExpiresAt  time.Time
@@ -89,6 +97,7 @@ type AuthServiceConfig struct {
 }
 
 type authService struct {
+	permRepo     repository.PermissionRepository
 	cfg          AuthServiceConfig
 	userRepo     repository.UserRepository
 	identityRepo repository.IdentityRepository
@@ -120,6 +129,7 @@ func NewAuthService(
 	authClient client.AuthClient,
 	verifStore verification.Store,
 	mailerSvc mailer.Mailer,
+	permRepo repository.PermissionRepository,
 	admission localauth.Admission,
 	guard *localauth.Guard,
 ) (AuthService, error) {
@@ -161,6 +171,7 @@ func NewAuthService(
 		authClient:   authClient,
 		verifStore:   verifStore,
 		mailer:       mailerSvc,
+		permRepo:     permRepo,
 		admission:    admission,
 		guard:        guard,
 	}, nil
@@ -191,7 +202,10 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 			return "", false, nil
 		}
 		user = u
-		return u.Password, true, nil
+		// ⚠️ OIDC 账号 (password_hash 为 NULL) 返回空串是【刻意的】:
+		// localauth.Verifier 对非法 hash 会代换 dummy 跑满等量运算并返回 false,
+		// 所以既不会 500, 也不会因为返回得快而被识别出来。
+		return u.HashOrEmpty(), true, nil
 	}
 
 	// ⚠️ input.ClientIP 来自 gateway 解析的 CF-Connecting-IP。
@@ -207,7 +221,7 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 		if user != nil {
 			s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "密码错误")
 		} else {
-			s.recordLoginAttempt(ctx, 0, input, model.LoginStatusFailed, "用户不存在")
+			s.recordLoginAttempt(ctx, binuuid.Nil, input, model.LoginStatusFailed, "用户不存在")
 		}
 		return nil, ErrInvalidCredentials
 	}
@@ -240,9 +254,14 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 // 调用前必须已经确认: 用户存在、状态正常、身份可信。本函数不做任何认证判断。
 func (s *authService) issueSession(ctx context.Context, user *model.User, input LoginInput) (*LoginResult, error) {
 	claims := map[string]any{
-		"userId":   user.ID,
+		// ⚠️ 字符串而不是数字。数字 claim 经 JSON 反序列化会变成 float64,
+		// 只能精确表示到 2^53 —— UUID 改字符串之后这个隐患结构性消失。
+		"userId":   user.ID.String(),
 		"username": user.Username,
-		"role":     user.Role,
+		// ⛔ 【没有】权限字段, 这是刻意的 (cross-exam §22.4 决定④):
+		// 权限进 token 就必然要求"权限变更时吊销全部会话", 否则撤权要等到
+		// token 过期才生效。不放进来, 那整条要求就不存在, 改权限即时生效。
+		// ⚠️ 谁要把权限塞回 JWT, 必须同时把吊销链路加回来 —— 这两件事绑定。
 	}
 	signResult, err := s.authClient.Sign(ctx, claims, s.cfg.AccessTokenTTL)
 	if err != nil {
@@ -275,7 +294,18 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 		_ = err
 	}
 
+	// ⚠️ 权限随响应返回是给前端【渲染】用的, 不是门禁依据。
+	// 读失败不阻断登录 —— 前端少显示一个入口, 好过登不进去;
+	// 而真正的门禁在网关, 它会自己现查。
+	perms, permErr := s.permRepo.ListByUserID(ctx, user.ID)
+	if permErr != nil {
+		slog.WarnContext(ctx, "登录时读取权限失败, 响应中权限集将为空",
+			"err", permErr, "user_id", user.ID.String())
+		perms = []string{}
+	}
+
 	return &LoginResult{
+		Permissions:      perms,
 		AccessToken:      signResult.Token,
 		RefreshToken:     refreshToken,
 		AccessExpiresAt:  signResult.ExpiresAt,
@@ -285,9 +315,9 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 }
 
 // recordLoginAttempt 写一条登录日志 (成功 / 失败都写, 失败时 userID 可能是 0)。
-func (s *authService) recordLoginAttempt(ctx context.Context, userID int64, input LoginInput, status, failureReason string) {
+func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID, input LoginInput, status, failureReason string) {
 	// 跟 Java 一致: 找不到用户时 (userID=0) 跳过, 因为 user_logins.user_id 是 NOT NULL
-	if userID == 0 {
+	if userID.IsZero() {
 		return
 	}
 
@@ -332,9 +362,14 @@ func (s *authService) Refresh(ctx context.Context, refreshToken string) (*Refres
 
 	// 3. 调 auth.Sign 出新 access_token
 	claims := map[string]any{
-		"userId":   user.ID,
+		// ⚠️ 字符串而不是数字。数字 claim 经 JSON 反序列化会变成 float64,
+		// 只能精确表示到 2^53 —— UUID 改字符串之后这个隐患结构性消失。
+		"userId":   user.ID.String(),
 		"username": user.Username,
-		"role":     user.Role,
+		// ⛔ 【没有】权限字段, 这是刻意的 (cross-exam §22.4 决定④):
+		// 权限进 token 就必然要求"权限变更时吊销全部会话", 否则撤权要等到
+		// token 过期才生效。不放进来, 那整条要求就不存在, 改权限即时生效。
+		// ⚠️ 谁要把权限塞回 JWT, 必须同时把吊销链路加回来 —— 这两件事绑定。
 	}
 	signResult, err := s.authClient.Sign(ctx, claims, s.cfg.AccessTokenTTL)
 	if err != nil {

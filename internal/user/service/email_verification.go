@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/mailer"
@@ -16,7 +17,7 @@ import (
 
 // ============ 邮箱验证 ============
 
-func (s *userService) SendVerifyEmail(ctx context.Context, userID int64) error {
+func (s *userService) SendVerifyEmail(ctx context.Context, userID binuuid.ID) error {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return err
@@ -24,7 +25,7 @@ func (s *userService) SendVerifyEmail(ctx context.Context, userID int64) error {
 	if user == nil {
 		return ErrUserNotFound
 	}
-	if user.Email == "" {
+	if user.Email == nil || *user.Email == "" {
 		return ErrEmailNotSet
 	}
 
@@ -36,7 +37,7 @@ func (s *userService) SendVerifyEmail(ctx context.Context, userID int64) error {
 	// 存 token → user_id 映射
 	data := verification.Data{
 		UserID:   userID,
-		Email:    user.Email,
+		Email:    user.EmailOrEmpty(),
 		Purpose:  verification.PurposeVerifyEmail,
 		IssuedAt: time.Now(),
 	}
@@ -54,7 +55,7 @@ func (s *userService) SendVerifyEmail(ctx context.Context, userID int64) error {
 		return err
 	}
 
-	return s.mailer.Send(ctx, user.Email, subject, body)
+	return s.mailer.Send(ctx, user.EmailOrEmpty(), subject, body)
 }
 
 func (s *userService) VerifyEmail(ctx context.Context, token string) error {

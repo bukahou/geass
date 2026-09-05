@@ -19,7 +19,7 @@ import (
 // 两者都会红, 但 panic 的栈会直接指出被挪到了哪一行。
 func TestNewAuthService_缺准入不予构造(t *testing.T) {
 	svc, err := NewAuthService(AuthServiceConfig{},
-		nil, nil, nil, nil, nil, nil, nil, nil, testGuard(t))
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, testGuard(t))
 	if err == nil {
 		t.Fatal("缺 Admission 时构造成功了 —— 那意味着运行期才会发现, " +
 			"而装配时才是唯一有人在想「谁能注册」的时刻")
@@ -35,7 +35,7 @@ func TestNewAuthService_缺准入不予构造(t *testing.T) {
 // 同样不猜默认值 —— 没有"稍微防一点"的安全默认。
 func TestNewAuthService_缺守卫不予构造(t *testing.T) {
 	svc, err := NewAuthService(AuthServiceConfig{},
-		nil, nil, nil, nil, nil, nil, nil, localauth.AdmitAll(), nil)
+		nil, nil, nil, nil, nil, nil, nil, nil, localauth.AdmitAll(), nil)
 	if err == nil {
 		t.Fatal("缺 Guard 时构造成功了 —— 那意味着可以悄悄跑在完全没有防护的状态下")
 	}
@@ -67,7 +67,7 @@ func TestNewAuthService_显式传入即可构造(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc, err := NewAuthService(AuthServiceConfig{},
-				nil, nil, nil, nil, nil, nil, nil, a, testGuard(t))
+				nil, nil, nil, nil, nil, nil, nil, nil, a, testGuard(t))
 			if err != nil {
 				t.Fatalf("显式传入 %s 应当能构造: %v", name, err)
 			}

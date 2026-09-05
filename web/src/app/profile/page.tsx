@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { User, Mail, Calendar, Shield, Edit2, Lock, Save, X, Users, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore , useHasPermission } from "@/store/authStore";
 import { ProfileStatsRow } from "@/components/home/ProfileStatsRow";
 import { updateUserInfo, updatePassword, getUserInfo } from "@/api/auth";
 import { LoadingSpinner } from "@/components/ui";
 
-const ADMIN_ROLE = 3;
+const PERM_USER_MANAGE = "user:manage";
 
 type EditMode = "none" | "profile" | "password";
 
@@ -21,6 +21,7 @@ export default function ProfilePage() {
   const tAdmin = useTranslations("userManagement");
 
   const { user, isAuthenticated, isLoading: authLoading, updateUser } = useAuthStore();
+  const hasUserManage = useHasPermission(PERM_USER_MANAGE);
 
   const [editMode, setEditMode] = useState<EditMode>("none");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,19 +52,19 @@ export default function ProfilePage() {
     }
   }, [authLoading, isAuthenticated, router]);
 
-  // Get role display name
-  const getRoleName = (role: number): string => {
-    switch (role) {
-      case 3:
-        return t("roleAdmin");
-      case 2:
-        return t("roleVip");
-      case 1:
-        return t("roleUser");
-      default:
-        return t("roleGuest");
-    }
+  // 权限的显示名。
+  //
+  // ⚠️ 权限【不是档位】—— 互相独立, 可以同时有多条也可以一条都没有。
+  // ⭐ 一条都没有是【正常状态】而不是"最低档": 收藏/历史只要求有账号。
+  // ⛔ 所以这里没有"普通用户"这个条目, 那是旧 role 模型的概念。
+  const permNames: Record<string, string> = {
+    "*": t("roleAdmin"),
+    "user:manage": t("roleAdmin"),
+    "content:adult": t("roleVip"),
   };
+  const describePermissions = (perms: string[]): string =>
+    perms.length ? perms.map((p) => permNames[p] ?? p).join(" · ") : "—";
+
 
   // Format registration date
   const formatDate = (dateStr?: string): string => {
@@ -308,7 +309,7 @@ export default function ProfilePage() {
                   <Shield className="w-5 h-5 text-gray-400" />
                   <div>
                     <p className="text-xs text-gray-500 dark:text-gray-400">{t("role")}</p>
-                    <p className="text-gray-800 dark:text-gray-200">{getRoleName(user.role)}</p>
+                    <p className="text-gray-800 dark:text-gray-200">{describePermissions(user.permissions ?? [])}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
@@ -412,8 +413,8 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* 人员管理入口 (仅 admin role>=3 可见) */}
-      {user.role >= ADMIN_ROLE && (
+      {/* 人员管理入口 —— ⚠️ 这是【渲染判断】不是门禁, 真正的门禁在网关 */}
+      {hasUserManage && (
         <Link
           href="/profile/users"
           className="mt-6 flex items-center gap-4 p-5 bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-shadow group"

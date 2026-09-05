@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"gorm.io/gorm"
 
@@ -15,7 +16,7 @@ import (
 // (跨服务异步, v1 暂未实现, 当前 DB 数据由 Java 旧版定型)。
 type StatsRepository interface {
 	// GetByUserID 找不到返 nil (service 层用 DefaultStats 兜底返零值)。
-	GetByUserID(ctx context.Context, userID int64) (*model.Stats, error)
+	GetByUserID(ctx context.Context, userID binuuid.ID) (*model.Stats, error)
 }
 
 type statsRepository struct {
@@ -26,7 +27,7 @@ func NewStatsRepository(db *gorm.DB) StatsRepository {
 	return &statsRepository{db: db}
 }
 
-func (r *statsRepository) GetByUserID(ctx context.Context, userID int64) (*model.Stats, error) {
+func (r *statsRepository) GetByUserID(ctx context.Context, userID binuuid.ID) (*model.Stats, error) {
 	var s model.Stats
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Take(&s).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

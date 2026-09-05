@@ -3,6 +3,7 @@ package favorite
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	"gorm.io/gorm"
 )
@@ -15,22 +16,22 @@ import (
 //   - 列表按 created_at DESC (最近收藏优先)
 type Repository interface {
 	// ListByUserID 取用户全部收藏 (分页)
-	ListByUserID(ctx context.Context, userID int64, offset, limit int) ([]*Favorite, int64, error)
+	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*Favorite, int64, error)
 
 	// ListByUserIDAndType 按 mediaType 筛选
-	ListByUserIDAndType(ctx context.Context, userID int64, mediaType string, offset, limit int) ([]*Favorite, int64, error)
+	ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*Favorite, int64, error)
 
 	// GetByUserAndMedia 检查某 user 是否收藏某 media (找不到返回 nil)
-	GetByUserAndMedia(ctx context.Context, userID int64, mediaType string, mediaID int64) (*Favorite, error)
+	GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*Favorite, error)
 
 	// SelectByUserAndMediaIDs 批量取已收藏的 media_id 子集 (BatchCheck 用)
-	SelectByUserAndMediaIDs(ctx context.Context, userID int64, mediaType string, mediaIDs []int64) ([]*Favorite, error)
+	SelectByUserAndMediaIDs(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*Favorite, error)
 
 	// Insert 新增 (DB UNIQUE 兜底重复)
 	Insert(ctx context.Context, f *Favorite) error
 
 	// Delete 移除收藏, 返回受影响行数 (0 表示不存在)
-	Delete(ctx context.Context, userID int64, mediaType string, mediaID int64) (rowsAffected int64, err error)
+	Delete(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (rowsAffected int64, err error)
 }
 
 type repository struct {
@@ -43,7 +44,7 @@ func NewRepository(db *gorm.DB) Repository {
 
 // ============ 查询 ============
 
-func (r *repository) ListByUserID(ctx context.Context, userID int64, offset, limit int) ([]*Favorite, int64, error) {
+func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*Favorite, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Favorite{}).
 		Where("user_id = ?", userID)
@@ -55,7 +56,7 @@ func (r *repository) ListByUserID(ctx context.Context, userID int64, offset, lim
 	return items, total, nil
 }
 
-func (r *repository) ListByUserIDAndType(ctx context.Context, userID int64, mediaType string, offset, limit int) ([]*Favorite, int64, error) {
+func (r *repository) ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*Favorite, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Favorite{}).
 		Where("user_id = ? AND media_type = ?", userID, mediaType)
@@ -67,7 +68,7 @@ func (r *repository) ListByUserIDAndType(ctx context.Context, userID int64, medi
 	return items, total, nil
 }
 
-func (r *repository) GetByUserAndMedia(ctx context.Context, userID int64, mediaType string, mediaID int64) (*Favorite, error) {
+func (r *repository) GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*Favorite, error) {
 	var f Favorite
 
 	query := r.db.WithContext(ctx).
@@ -83,7 +84,7 @@ func (r *repository) GetByUserAndMedia(ctx context.Context, userID int64, mediaT
 	return &f, nil
 }
 
-func (r *repository) SelectByUserAndMediaIDs(ctx context.Context, userID int64, mediaType string, mediaIDs []int64) ([]*Favorite, error) {
+func (r *repository) SelectByUserAndMediaIDs(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*Favorite, error) {
 	if len(mediaIDs) == 0 {
 		return []*Favorite{}, nil
 	}
@@ -105,7 +106,7 @@ func (r *repository) Insert(ctx context.Context, f *Favorite) error {
 	return r.db.WithContext(ctx).Create(f).Error
 }
 
-func (r *repository) Delete(ctx context.Context, userID int64, mediaType string, mediaID int64) (int64, error) {
+func (r *repository) Delete(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (int64, error) {
 	query := r.db.WithContext(ctx).
 		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID).
 		Delete(&Favorite{})

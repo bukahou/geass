@@ -5,6 +5,10 @@
 package client
 
 import (
+	"connectrpc.com/connect"
+	"context"
+	"fmt"
+	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"time"
 
 	otelx "github.com/bukahou/geass-v3/pkg/otel"
@@ -25,4 +29,43 @@ func NewUserClients(baseURL string) *UserClients {
 		Auth: userv1connect.NewAuthServiceClient(httpClient, baseURL),
 		User: userv1connect.NewUserServiceClient(httpClient, baseURL),
 	}
+}
+
+// PermissionClient 供门禁中间件查用户权限。
+//
+// # 为什么是一个接口而不是直接用 UserClients
+//
+// 门禁只需要"查权限"这一个能力。给它整个 UserClients 会让中间件
+// 有能力做任何用户操作 —— 而中间件是每个请求都经过的地方,
+// 能力越小越好。⚠️ 这也让它在测试里容易替换。
+type PermissionClient interface {
+	// GetPermissions 查指定用户的权限集。
+	//
+	// ⭐ 空集是【正常返回】而不是错误 —— 普通注册用户就没有任何权限。
+	// ⛔ 调用方不得把空集与"查询失败"混为一谈: 后者以 error 返回,
+	// 而两者的正确处置相反 (空集 → 按无权限判定; 失败 → 拒绝并告警)。
+	GetPermissions(ctx context.Context, userID string) ([]string, error)
+}
+
+type permissionClient struct {
+	users *UserClients
+}
+
+// NewPermissionClient 从 UserClients 收窄出一个只能查权限的客户端。
+func NewPermissionClient(users *UserClients) PermissionClient {
+	return &permissionClient{users: users}
+}
+
+func (c *permissionClient) GetPermissions(ctx context.Context, userID string) ([]string, error) {
+	resp, err := c.users.User.GetPermissions(ctx, connect.NewRequest(&userv1.GetPermissionsRequest{
+		UserId: userID,
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("查询用户权限失败: %w", err)
+	}
+	perms := resp.Msg.GetPermissions()
+	if perms == nil {
+		perms = []string{}
+	}
+	return perms, nil
 }

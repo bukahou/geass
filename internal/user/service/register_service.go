@@ -8,6 +8,8 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/mailer"
@@ -112,19 +114,22 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*model
 	}
 
 	// 5. Insert (验证码已证明邮箱归属 → email_verified=true)
+	newID, err := binuuid.New()
+	if err != nil {
+		return nil, fmt.Errorf("生成用户 ID 失败: %w", err)
+	}
 	user := &model.User{
-		Username: input.Username,
-		Password: hashed,
-		Name:     name,
-		Email:    input.Email,
-		// ⚠️ 必须显式设 —— GORM 会把 Go 零值 "" 一起写进 INSERT 的列清单,
-		// 而 auth_type 是 enum('password','federated') NOT NULL,
-		// 空串不在枚举里 → MySQL/TiDB 报 Error 1265 Data truncated → 注册整个 500。
-		// DB 的 DEFAULT 'password' 救不了: 默认值只在列缺席时生效, 显式传空串不算缺席。
-		AuthType:      model.AuthTypePassword,
-		Role:          model.RoleNormal,
+		ID:           newID,
+		Username:     input.Username,
+		PasswordHash: &hashed,
+		DisplayName:  name,
+		Email:        &input.Email,
+		// ⚠️ Status 必须显式设。零值是 StatusInactive ——
+		// 那是【刻意的】(见 model.Status 的注释), 但也意味着漏设 = 新用户登不进去。
 		Status:        model.StatusActive,
 		EmailVerified: true,
+		// ⭐ ⛔ 不授予任何权限 —— 空权限集是普通注册用户的正确状态。
+		// 收藏/历史只要求「有 user_id」, 它们不是权限 (§22.4)。
 	}
 	if err := s.userRepo.Insert(ctx, user); err != nil {
 		return nil, s.translateRegisterConflict(ctx, input, err)

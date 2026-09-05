@@ -14,6 +14,8 @@
 export interface Error {
   /** 业务错误码 (not_found / invalid_argument / unauthenticated ...) */
   code: string;
-  /** 中文错误描述 (前端可直接展示) */
+  /** 中文错误描述, **面向最终用户**, 前端可直接展示。 服务端故障 (5xx) 时这里是固定的通用文案, 不含任何内部细节 —— 具体原因只进服务端日志, 用 traceId 关联。 */
   message: string;
+  /** 本次请求的链路追踪 ID, 仅在服务端故障 (5xx) 时返回。 用户报障时提供它即可在 APM 里直接定位到这一次调用链, 所以 message 不必、也不应该泄漏内部实现细节。 */
+  traceId?: string;
 }

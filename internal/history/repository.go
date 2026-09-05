@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"time"
 
 	"gorm.io/gorm"
@@ -16,26 +17,26 @@ import (
 //   - 排序按 played_at DESC (最近播放优先)
 type Repository interface {
 	// ListByUserID 取用户全部历史 (分页)。
-	ListByUserID(ctx context.Context, userID int64, offset, limit int) ([]*History, int64, error)
+	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*History, int64, error)
 
 	// ListByUserIDAndType 按 mediaType 筛选 (分页)。
-	ListByUserIDAndType(ctx context.Context, userID int64, mediaType string, offset, limit int) ([]*History, int64, error)
+	ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*History, int64, error)
 
 	// GetByUserAndMedia 取某 media 的最新一条 (按 played_at DESC LIMIT 1)。
-	GetByUserAndMedia(ctx context.Context, userID int64, mediaType string, mediaID int64) (*History, error)
+	GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
 
 	// GetByUserAndAnimeEpisode 取 anime 某集独立进度。
-	GetByUserAndAnimeEpisode(ctx context.Context, userID int64, animeID int64, episode int32) (*History, error)
+	GetByUserAndAnimeEpisode(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*History, error)
 
 	// Insert 新增历史记录, 返回插入的 ID。
 	Insert(ctx context.Context, h *History) error
 
 	// UpdateProgress 更新进度字段 (watch_duration / total_duration / progress_percent / is_completed / played_at)。
-	UpdateProgress(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32,
+	UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
 		watchDuration, totalDuration int32, progressPercent float64, isCompleted bool) error
 
 	// UpdatePlayedAt 仅更新 played_at (RecordPlay 已存在场景, 不动进度)。
-	UpdatePlayedAt(ctx context.Context, userID int64, mediaType string, mediaID int64) error
+	UpdatePlayedAt(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) error
 
 	// 注: Delete / DeleteByUserID 暂不开放, 后续视需求恢复
 }
@@ -50,7 +51,7 @@ func NewRepository(db *gorm.DB) Repository {
 
 // ============ 查询 ============
 
-func (r *repository) ListByUserID(ctx context.Context, userID int64, offset, limit int) ([]*History, int64, error) {
+func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*History, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&History{}).
 		Where("user_id = ?", userID)
@@ -62,7 +63,7 @@ func (r *repository) ListByUserID(ctx context.Context, userID int64, offset, lim
 	return items, total, nil
 }
 
-func (r *repository) ListByUserIDAndType(ctx context.Context, userID int64, mediaType string, offset, limit int) ([]*History, int64, error) {
+func (r *repository) ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*History, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&History{}).
 		Where("user_id = ? AND media_type = ?", userID, mediaType)
@@ -74,7 +75,7 @@ func (r *repository) ListByUserIDAndType(ctx context.Context, userID int64, medi
 	return items, total, nil
 }
 
-func (r *repository) GetByUserAndMedia(ctx context.Context, userID int64, mediaType string, mediaID int64) (*History, error) {
+func (r *repository) GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error) {
 	var h History
 
 	query := r.db.WithContext(ctx).
@@ -91,7 +92,7 @@ func (r *repository) GetByUserAndMedia(ctx context.Context, userID int64, mediaT
 	return &h, nil
 }
 
-func (r *repository) GetByUserAndAnimeEpisode(ctx context.Context, userID int64, animeID int64, episode int32) (*History, error) {
+func (r *repository) GetByUserAndAnimeEpisode(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*History, error) {
 	var h History
 
 	query := r.db.WithContext(ctx).
@@ -116,7 +117,7 @@ func (r *repository) Insert(ctx context.Context, h *History) error {
 	return r.db.WithContext(ctx).Create(h).Error
 }
 
-func (r *repository) UpdateProgress(ctx context.Context, userID int64, mediaType string, mediaID int64, episode int32,
+func (r *repository) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
 	watchDuration, totalDuration int32, progressPercent float64, isCompleted bool) error {
 
 	query := r.db.WithContext(ctx).
@@ -137,7 +138,7 @@ func (r *repository) UpdateProgress(ctx context.Context, userID int64, mediaType
 	}).Error
 }
 
-func (r *repository) UpdatePlayedAt(ctx context.Context, userID int64, mediaType string, mediaID int64) error {
+func (r *repository) UpdatePlayedAt(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) error {
 	query := r.db.WithContext(ctx).
 		Model(&History{}).
 		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID)

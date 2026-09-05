@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"connectrpc.com/connect"
+
+	"github.com/bukahou/geass-v3/pkg/binuuid"
 
 	favoritev1 "github.com/bukahou/geass-v3/gen/favorite/v1"
 	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
@@ -165,18 +166,24 @@ func (a *API) BatchCheck(ctx context.Context, req *connect.Request[favoritev1.Ba
 
 // ============ Metadata 提取 ============
 
-func extractUserID(req connect.AnyRequest) (int64, error) {
+func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 	raw := req.Header().Get(MetadataKeyUserID)
 	if raw == "" {
-		return 0, connect.NewError(connect.CodeUnauthenticated, errors.New("缺少 "+MetadataKeyUserID+" header (gateway 应注入)"))
+		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
+			errors.New("缺少 "+MetadataKeyUserID+" header (gateway 应注入)"))
 	}
 
-	userID, err := strconv.ParseInt(raw, 10, 64)
+	// ⚠️ 值是 UUID 的【字符串形式】—— 存储层用 BINARY(16) 是存储层的决定,
+	// 不外泄到服务间契约 (见 cross-exam D2 裁决)。
+	userID, err := binuuid.Parse(raw)
 	if err != nil {
-		return 0, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("%s 不是合法整数: %s", MetadataKeyUserID, raw))
+		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
+			fmt.Errorf("%s 不是合法 UUID: %s", MetadataKeyUserID, raw))
 	}
-	if userID <= 0 {
-		return 0, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("%s 必须为正整数, 实际: %d", MetadataKeyUserID, userID))
+	// ⛔ 零值 UUID 不属于任何人 —— 与 binuuid.Value 拒绝写入零值同一条理由。
+	if userID.IsZero() {
+		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
+			errors.New(MetadataKeyUserID+" 是零值 UUID"))
 	}
 	return userID, nil
 }

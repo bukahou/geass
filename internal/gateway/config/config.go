@@ -72,15 +72,17 @@ type Config struct {
 	PublicPathSuffixes string `env:"GEASS_GATEWAY_PUBLIC_SUFFIXES" envDefault:"user.v1.UserService/ForgotPassword,user.v1.UserService/ResetPassword,user.v1.UserService/VerifyEmail"`
 
 	// ========== REST (/api/*) 鉴权分类 ==========
-	// 三类: 公开前缀 (放行) / 需角色前缀 (登录 + role>=RESTMinRole) / 其余默认需登录。
+	// 三类: 公开前缀 (放行) / 受限前缀 (登录 + 具备对应权限) / 其余默认需登录。
 	// 安全默认: 不在公开列表的 /api/* 一律需登录, 新加认证端点自动受保护。
 	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/album,/api/tracks,/api/tags,/api/auth"`
-	// 成人内容: 需登录 + role>=RESTMinRole
+	// 成人内容: 需登录 + 具备 content:adult 权限。
+	//
+	// ⚠️ 环境变量名保持 ..._ROLE_PREFIXES 不变 —— 改名要同步改集群配置,
+	// 而那是一次可以单独做的事。⛔ 不要在一次已经很大的改动里顺手加一个
+	// "配置改了但忘了同步"的失败点。
 	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip"`
-	RESTMinRole      int    `env:"GEASS_GATEWAY_REST_MIN_ROLE" envDefault:"2"`
-	// admin 后台 (人员管理): 需登录 + role>=RESTAdminMinRole。下游 user.UserService 再 requireAdmin 兜底。
+	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
 	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
-	RESTAdminMinRole  int    `env:"GEASS_GATEWAY_REST_ADMIN_MIN_ROLE" envDefault:"3"`
 }
 
 // LoadConfig 从环境变量解析 Config。
@@ -122,12 +124,12 @@ func (c Config) RESTPublicPrefixList() []string {
 	return splitCommaList(c.RESTPublicPrefixes)
 }
 
-// RESTRolePrefixList 解析 REST 需角色前缀 (登录 + role>=RESTMinRole)。
+// RESTRolePrefixList 解析成人内容前缀 (登录 + content:adult)。
 func (c Config) RESTRolePrefixList() []string {
 	return splitCommaList(c.RESTRolePrefixes)
 }
 
-// RESTAdminPrefixList 解析 REST admin 前缀 (登录 + role>=RESTAdminMinRole)。
+// RESTAdminPrefixList 解析 admin 前缀 (登录 + user:manage)。
 func (c Config) RESTAdminPrefixList() []string {
 	return splitCommaList(c.RESTAdminPrefixes)
 }
