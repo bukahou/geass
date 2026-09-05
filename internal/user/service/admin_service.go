@@ -5,7 +5,11 @@ package service
 
 import (
 	"context"
+	"log/slog"
+	"time"
+
 	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 )
@@ -68,6 +72,22 @@ func (s *userService) BanUser(ctx context.Context, callerUserID, targetUserID bi
 	// 于是被停用的人靠手里的 refresh 可以一直续下去 —— 停用等于没停。
 	if !st.CanLogin() {
 		_ = s.sessionRepo.RevokeAllByUserID(ctx, targetUserID)
+
+		// ⭐ 同时推进吊销纪元 —— 让【已签发的 access token】立即失效。
+		//
+		// ⚠️ 没有这一步, 封禁只对 refresh 侧立即生效: 被封的人手里那张
+		// access token 仍能用满 TTL(默认 900 秒)。⛔ 而"封禁"这个动作
+		// 的语义就是"现在就把他挡在外面", 15 分钟的延迟不符合它。
+		//
+		// ⚠️ 失败不中断封禁 —— 会话已经吊销了, §7.7 也会在下次 refresh
+		// 时拦住, 只是少了"立刻"这一层。但必须留痕。
+		if s.revocation != nil {
+			if err := s.revocation.Revoke(ctx, targetUserID.String(), time.Now()); err != nil {
+				slog.WarnContext(ctx, "封禁时推进吊销纪元失败, access token 将延迟到过期后才失效",
+					"event", string(localauth.EventRevocationWriteFailed),
+					"user_id", targetUserID.String(), "err", err)
+			}
+		}
 	}
 	return nil
 }

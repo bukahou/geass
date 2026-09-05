@@ -10,6 +10,7 @@ package config
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -70,6 +71,30 @@ type Config struct {
 
 	// BreachDataPath 离线数据集路径 (仅 BreachChecker=local 时用)。
 	BreachDataPath string `env:"GEASS_USER_BREACH_DATA_PATH"`
+
+	// ========== 吊销纪元 (批次三 D1) ==========
+	//
+	// ⚠️ user 侧【写】纪元(改密/封禁/全部登出), gateway 侧【读】。
+	// ⛔ 两侧的 Redis 与 key 前缀必须完全一致 —— 一边写一边读不到,
+	// 症状是"吊销永远不生效", 而两边各自看都健康。
+	//
+	//	"none" / "redis" / "redis-sentinel"
+	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE" envDefault:"none"`
+
+	// ⚠️ 这两个与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
+	// 就是为了让"两侧必须一致"这件事在配置层面【难以写错】。
+	RevocationKeyPrefix string        `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
+	RevocationTTL       time.Duration `env:"GEASS_REVOCATION_TTL"        envDefault:"1h"`
+
+	// PermCache 权限缓存开关。
+	//
+	// ⚠️ 该缓存的代码与设计论证(见 service/permission_cache.go)一直都在,
+	// 但 cmd/user/main.go 从未给 Deps.PermCache 赋值 → 恒为 nil →
+	// ⛔ 整段设计【适用于零行代码】, 一直走的是"每次查库"。
+	// 批次三接 Redis 时一并接上。
+	//
+	//	"none" (默认, 每次查库) / "redis" / "redis-sentinel"
+	PermCache string `env:"GEASS_USER_PERM_CACHE" envDefault:"none"`
 
 	// ========== 邮件 ==========
 	// Mailer: "noop" (默认, console 输出) / "smtp" (真发邮件)

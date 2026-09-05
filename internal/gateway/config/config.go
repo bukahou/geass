@@ -6,6 +6,7 @@ package config
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -100,6 +101,41 @@ type Config struct {
 	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip"`
 	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
 	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
+
+	// ========== 吊销纪元 (批次三 D1) ==========
+	//
+	// ⭐ 让"改密 / 封禁 / 强制登出"对【已签发的 access token】立即生效。
+	//
+	// 没有它, access token 在签发后的 TTL 内(默认 900 秒)始终有效 ——
+	// 一个刚被封禁的人可以继续用 15 分钟。refresh 侧不受影响(§7.7 立即拦),
+	// 但那要等到客户端下一次刷新。
+	//
+	// ⚠️ 判定发生在【每一个已登录请求】上, 成本是一次内网 Redis GET。
+	// ⛔ Redis 不可用时 fail-open(放行) —— fail-closed 等于
+	// "Redis 抖动 = 全站掉线", 违反 pkg/cache 立的第一条约束。
+	// 降级会打 WARN event=session.revocation_check_unavailable, 可聚合告警。
+	//
+	//	"none"           不启用 (默认, 退化成只靠 access TTL 兜底)
+	//	"redis"          单实例
+	//	"redis-sentinel" Sentinel 高可用 (生产)
+	RevocationStore string `env:"GEASS_GATEWAY_REVOCATION_STORE" envDefault:"none"`
+
+	RevocationRedisURL       string   `env:"GEASS_GATEWAY_REVOCATION_REDIS_URL"       envDefault:"redis://localhost:6379/0"`
+	RevocationRedisMaster    string   `env:"GEASS_GATEWAY_REVOCATION_REDIS_MASTER_NAME" envDefault:"geass-redis"`
+	RevocationRedisSentinels []string `env:"GEASS_GATEWAY_REVOCATION_REDIS_SENTINEL_ADDRS" envSeparator:","`
+	RevocationRedisDB        int      `env:"GEASS_GATEWAY_REVOCATION_REDIS_DB"        envDefault:"0"`
+
+	// RevocationKeyPrefix ⚠️ 必须与 user 服务【完全一致】——
+	// 一边写 "geass:revoke:" 另一边读 "geass:rev:", 症状是
+	// "吊销永远不生效", 而且两边各自看都健康。
+	RevocationKeyPrefix string `env:"GEASS_REVOCATION_KEY_PREFIX" envDefault:"geass:revoke:"`
+
+	// RevocationTTL ⚠️ 必须 >= access token TTL, 并留余量应对时钟偏差。
+	//
+	// ⛔ 设得比 access TTL 短是一个真实的安全缺口: 纪元先过期,
+	// 而那些本该被拒的 token 还活着 —— 它们会【复活】。
+	// 默认 1h 覆盖 900s 的 access TTL 还有 3 倍余量。
+	RevocationTTL time.Duration `env:"GEASS_REVOCATION_TTL" envDefault:"1h"`
 }
 
 // LoadConfig 从环境变量解析 Config。

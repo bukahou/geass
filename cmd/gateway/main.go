@@ -13,6 +13,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -22,6 +23,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 	"github.com/bukahou/geass-v3/internal/gateway/config"
 	"github.com/bukahou/geass-v3/internal/gateway/middleware"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 	otelx "github.com/bukahou/geass-v3/pkg/otel"
 	"github.com/bukahou/geass-v3/pkg/server"
 
@@ -118,6 +120,26 @@ func main() {
 	// 公开前缀放行 / 成人前缀需 content:adult / admin 前缀需 user:manage / 其余需登录。
 	//
 	// ⚠️ 权限不在 token 里, 命中受限前缀时现查 (下游有 Redis 缓存)。
+	// ---- 吊销纪元 (批次三 D1) ----
+	//
+	// ⚠️ 构造失败【直接退出】而不是降级: 配了 redis 却连不上是部署错误。
+	// ⛔ 静默退化成"永远放行"的话, 改密/封禁会悄悄变回"最长 900 秒后生效",
+	// 而表现与一切正常完全一样。
+	//
+	// ⭐ 运行期故障才 fail-open —— 启动期配错要响。两个时刻, 两种责任人。
+	revocationStore, err := buildRevocationStore(cfg)
+	if err != nil {
+		slog.Error("装配吊销纪元失败", "store", cfg.RevocationStore, "err", err)
+		os.Exit(1)
+	}
+	revocationChecker := localauth.NewRevocationChecker(revocationStore,
+		localauth.WithRevocationAudit(revocationAuditToSlog))
+	slog.Info("吊销纪元已装配",
+		"store", cfg.RevocationStore,
+		"enabled", revocationChecker.Enabled(),
+		"prefix", cfg.RevocationKeyPrefix,
+		"ttl", cfg.RevocationTTL.String())
+
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
 		client.NewPermissionClient(userClients),
@@ -125,6 +147,7 @@ func main() {
 		cfg.RESTRolePrefixList(),
 		cfg.RESTAdminPrefixList(),
 		slog.Default(),
+		middleware.WithRevocationChecker(revocationChecker),
 	)
 
 	// ---- 顶层 mux: /api/* 走 BFF, 其余走旧透传 (最长前缀匹配, /api/ 优先于 /) ----
@@ -147,4 +170,34 @@ func main() {
 		slog.Error("服务运行失败", "err", err)
 		os.Exit(1)
 	}
+}
+
+// buildRevocationStore 按配置选实现 (Registry 风格, 与 media 的 buildCache 同构)。
+//
+// ⚠️ 返回 nil 是合法的("none") —— 那表示不启用, 退化成只靠 access TTL 兜底。
+// ⛔ 但它与"构造失败"是两回事: 前者是选择, 后者是错误。
+func buildRevocationStore(cfg config.Config) (localauth.RevocationStore, error) {
+	switch cfg.RevocationStore {
+	case "", "none":
+		return nil, nil
+	case "redis":
+		return localauth.NewRedisRevocationStore(
+			cfg.RevocationRedisURL, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
+	case "redis-sentinel":
+		return localauth.NewRedisSentinelRevocationStore(
+			cfg.RevocationRedisMaster, cfg.RevocationRedisSentinels, cfg.RevocationRedisDB,
+			cfg.RevocationKeyPrefix, cfg.RevocationTTL)
+	default:
+		return nil, fmt.Errorf("不支持的 RevocationStore: %s", cfg.RevocationStore)
+	}
+}
+
+// revocationAuditToSlog 把降级事件记成【可计数】的结构化日志。
+//
+// ⚠️ 全仓没有 metrics 设施, 所以"可计数"就落在 event 字段上 ——
+// 按分钟聚合 event=session.revocation_check_unavailable 即出曲线。
+// ⭐ 将来接 metrics 时在这里加一个 counter 即可, 调用方零改动。
+func revocationAuditToSlog(ctx context.Context, e localauth.AuditEvent) {
+	slog.WarnContext(ctx, "吊销纪元查询不可用, 已放行 (fail-open)",
+		"event", string(e.Kind), "user_id", e.UserID, "detail", e.Detail)
 }

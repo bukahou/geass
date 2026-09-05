@@ -7,11 +7,13 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/caarlos0/env/v11"
 
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 	"github.com/bukahou/geass-v3/internal/gateway/config"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // stubAuth 按 token 字面量返回固定 claims, 不触网。
@@ -511,4 +513,125 @@ func TestRESTAuth_封禁的残留窗口是已知限制(t *testing.T) {
 			"并连同本测试的注释一起更新。", rec.Code)
 	}
 	t.Log("✅ 已知限制成立: 非受限路径上封禁要等 access token 过期 (≤ACCESS_TTL)")
+}
+
+// ============ 吊销纪元 (批次三 D1) ============
+
+type stubRevocationStore struct {
+	epochs map[string]time.Time
+	fail   bool
+}
+
+func (s stubRevocationStore) LoadEpoch(_ context.Context, id string) (time.Time, bool, error) {
+	if s.fail {
+		return time.Time{}, false, errors.New("redis 炸了")
+	}
+	e, ok := s.epochs[id]
+	return e, ok, nil
+}
+func (s stubRevocationStore) SaveEpoch(context.Context, string, time.Time) error { return nil }
+
+// serveWithRevocation 走真实中间件, 断言的是【行为】。
+func serveWithRevocation(
+	t *testing.T, store localauth.RevocationStore, iat time.Time,
+) (status int, reachedDownstream bool, injectedUserID string) {
+	t.Helper()
+	mw := newTestMiddlewareCfg(t, stubPerms{})
+	localauth.NewRevocationChecker(store)
+	mw = NewRESTAuth(stubAuthWithIAT{iat: iat}, stubPerms{},
+		prodPrefixes(t).RESTPublicPrefixList(),
+		prodPrefixes(t).RESTRolePrefixList(),
+		prodPrefixes(t).RESTAdminPrefixList(),
+		nil,
+		WithRevocationChecker(localauth.NewRevocationChecker(store)))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/history/list", nil)
+	req.Header.Set(AuthHeaderName, BearerPrefix+"role1")
+	rec := httptest.NewRecorder()
+	mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reachedDownstream = true
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rec, req)
+
+	// ⚠️⚠️ 必须读【请求对象】而不是下游看到的 header。
+	//
+	// 我第一版是在下游 handler 里读的 —— 而拒绝时下游【根本不执行】,
+	// 于是那个断言永远是空串, 永远通过。⛔ 一个无法失败的测试比没有测试更糟:
+	// 它会让人以为这条性质被守住了。
+	// (实测: 把判定挪到注入之后, 那一版测试【没有变红】。)
+	//
+	// 中间件是就地改 r.Header 的, 所以请求对象上留着痕迹, 那才是证据。
+	injectedUserID = req.Header.Get(MetadataKeyUserID)
+	return rec.Code, reachedDownstream, injectedUserID
+}
+
+// stubAuthWithIAT 让 iat 可控。
+type stubAuthWithIAT struct{ iat time.Time }
+
+func (s stubAuthWithIAT) Verify(_ context.Context, token string) (*client.VerifyResult, error) {
+	if token != "role1" {
+		return nil, client.ErrTokenInvalid
+	}
+	return &client.VerifyResult{Claims: map[string]any{
+		"userId":   "01a06f96-1dd6-7702-80d3-b4df65d278bc",
+		"username": "u1",
+		// ⚠️ JSON 数字解出来是 float64 —— 与生产一致。
+		"iat": float64(s.iat.Unix()),
+	}}, nil
+}
+
+func TestRESTAuth_吊销纪元(t *testing.T) {
+	const uid = "01a06f96-1dd6-7702-80d3-b4df65d278bc"
+	epoch := time.Now().Truncate(time.Second)
+
+	t.Run("没有纪元 → 放行", func(t *testing.T) {
+		code, reached, _ := serveWithRevocation(t, stubRevocationStore{epochs: map[string]time.Time{}}, epoch)
+		if code != http.StatusOK || !reached {
+			t.Errorf("从没吊销过的用户应放行, got %d reached=%v", code, reached)
+		}
+	})
+
+	t.Run("⭐ 签发早于纪元 → 拒绝, 且【不得】到达下游", func(t *testing.T) {
+		store := stubRevocationStore{epochs: map[string]time.Time{uid: epoch}}
+		code, reached, injected := serveWithRevocation(t, store, epoch.Add(-time.Minute))
+		if code != http.StatusUnauthorized {
+			t.Errorf("应 401, got %d", code)
+		}
+		if reached {
+			t.Error("⛔ 已吊销的 token 到达了下游")
+		}
+		// ⚠️ 这条是【纵深防御】而不是在修一个当下的漏洞:
+		// 拒绝之后本来就不会执行下游。⛔ 但注入完再拒绝, 意味着将来
+		// 谁在这两步之间插一个"某些情况下继续往下走"的分支, 就会
+		// 把一个已吊销用户的身份原样交给下游 —— 而那种改动看起来
+		// 完全无害。把判定放在注入之前, 让那件事【无法发生】。
+		if injected != "" {
+			t.Error("⛔ 拒绝时请求对象上已经带了 x-user-id —— " +
+				"吊销判定必须在注入【之前】")
+		}
+	})
+
+	t.Run("⭐⭐ 与纪元同一秒 → 放行 (改密重签的 token 总是落在同一秒)", func(t *testing.T) {
+		store := stubRevocationStore{epochs: map[string]time.Time{uid: epoch}}
+		code, reached, _ := serveWithRevocation(t, store, epoch)
+		if code != http.StatusOK || !reached {
+			t.Errorf("⛔ iat 与纪元相等时被拒 —— 改密后重签出的 access token "+
+				"与纪元【总是】落在同一秒, 这会让每次改密都以'立刻掉线'收场, got %d", code)
+		}
+	})
+
+	t.Run("⭐ 存储故障 → fail-open 放行 (⛔ 不得 fail-closed)", func(t *testing.T) {
+		code, reached, _ := serveWithRevocation(t, stubRevocationStore{fail: true}, epoch.Add(-time.Hour))
+		if code != http.StatusOK || !reached {
+			t.Errorf("⛔ Redis 故障时拒绝了请求 —— 那等于 'Redis 抖动 = 全站掉线', "+
+				"违反 pkg/cache 立的第一条约束, got %d", code)
+		}
+	})
+
+	t.Run("未配置纪元时不影响任何请求", func(t *testing.T) {
+		code, reached, _ := serveWithRevocation(t, nil, epoch.Add(-time.Hour))
+		if code != http.StatusOK || !reached {
+			t.Errorf("未启用时应全部放行, got %d", code)
+		}
+	})
 }
