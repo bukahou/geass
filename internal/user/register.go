@@ -39,6 +39,14 @@ type Deps struct {
 	// ⛔ 无默认值: 缺它 Register 会报错而不是猜一个 —— 见 NewAuthService。
 	Admission localauth.Admission
 
+	// Revocation 吊销纪元 (批次三 D1)。
+	//
+	// ⚠️ nil = 不启用 —— 改密/封禁只对 refresh 侧立即生效(§7.7),
+	// 已签发的 access token 要等 TTL 到期(默认 900 秒)。
+	// ⛔ 它与 gateway 那侧【必须用同一个 Redis 与同一个 key 前缀】,
+	// 否则一边写一边读不到, 症状是"吊销永远不生效"而两边各自看都健康。
+	Revocation *localauth.RevocationChecker
+
 	// BreachChecker 泄露口令检查 (§14)。
 	//
 	// ⚠️ nil = 不检查(模块内部换成 no-op), 而这【不是错误】——
@@ -127,6 +135,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 		sessionGuard,
 		passwordPolicy,
 		localauth.WithPasswordAudit(auditToSlog),
+		localauth.WithPasswordRevoker(d.Revocation),
 		// ⭐ access token 由 auth 服务签 —— 模块不知道密钥与 claims 形状,
 		// ⛔ 也不该知道。这里只把"签一张"的能力交给它。
 		localauth.WithAccessTokenIssuer(makeAccessTokenIssuer(
@@ -148,7 +157,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	userSvc := service.NewUserService(
 		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
-		passwordGuard, d.VerifStore, d.Mailer,
+		passwordGuard, d.Revocation, d.VerifStore, d.Mailer,
 	)
 
 	// API handler
@@ -279,6 +288,16 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	case localauth.EventPasswordReissueFailed:
 		// ⚠️ WARN 而非 ERROR: 用户重新登录即可, 无安全后果。
 		slog.WarnContext(ctx, "改密后为当前设备重签会话失败, 用户需重新登录", attrs...)
+
+	// ⭐ 吊销纪元 (批次三 D1)。
+	case localauth.EventRevocationCheckUnavailable:
+		// ⚠️ WARN —— fail-open 的代价凭证。⛔ 没有它, Redis 挂掉后
+		// "封禁立即生效"会静默退化成"最长 900 秒后生效", 而表现与
+		// 一切正常完全一样。
+		slog.WarnContext(ctx, "吊销纪元查询不可用, 已放行 (fail-open)", attrs...)
+	case localauth.EventRevocationWriteFailed:
+		// ⚠️ WARN 而非 ERROR: 只丢"立刻生效"这一层, §7.7 仍保证最终生效。
+		slog.WarnContext(ctx, "吊销纪元写入失败, 本次吊销将延迟到 token 过期后生效", attrs...)
 
 	default:
 		// ⛔⛔ 这个 default 是【必须的】, 不是防御性冗余。

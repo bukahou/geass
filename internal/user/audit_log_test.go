@@ -124,6 +124,10 @@ func TestAuditToSlog_级别分级(t *testing.T) {
 		{localauth.EventPasswordReissueFailed, "WARN",
 			"用户重新登录即可, 无安全后果"},
 		{localauth.EventPasswordChanged, "INFO", "正常业务事件, 审计回溯用"},
+		{localauth.EventRevocationCheckUnavailable, "WARN",
+			"⭐ fail-open 的代价凭证 —— Redis 挂掉后封禁会静默退化成 900 秒延迟"},
+		{localauth.EventRevocationWriteFailed, "WARN",
+			"只丢及时性一层, §7.7 仍保证最终生效"},
 	}
 	for _, c := range cases {
 		if got := levelOf(c.kind); got != c.want {

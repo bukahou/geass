@@ -1,12 +1,15 @@
 package middleware
 
 import (
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass-v3/pkg/localauth"
 )
 
 // RESTAuthMiddleware 是 /api/* (对外 REST BFF) 的验签 + 角色中间件。
@@ -37,6 +40,25 @@ type RESTAuthMiddleware struct {
 	adultPrefixes  []string
 	adminPrefixes  []string
 	logger         *slog.Logger
+
+	// revocation 判定 access token 是否已被吊销 (改密 / 封禁 / 强制登出)。
+	//
+	// ⚠️ 永远非 nil —— 未配置时是一个"永远放行"的判定器。
+	// ⛔ 不用 `if != nil` 分支: 那会让本地跑到的路径与生产不同,
+	// 而这是 pkg/cache 的 doc 早就写明的教训。
+	revocation *localauth.RevocationChecker
+}
+
+// RESTAuthOption 配置中间件。
+type RESTAuthOption func(*RESTAuthMiddleware)
+
+// WithRevocationChecker 启用吊销纪元判定 (批次三 D1)。
+func WithRevocationChecker(c *localauth.RevocationChecker) RESTAuthOption {
+	return func(m *RESTAuthMiddleware) {
+		if c != nil {
+			m.revocation = c
+		}
+	}
 }
 
 // NewRESTAuth 构造 REST 验签中间件。
@@ -45,18 +67,26 @@ func NewRESTAuth(
 	permClient client.PermissionClient,
 	publicPrefixes, adultPrefixes, adminPrefixes []string,
 	logger *slog.Logger,
+	opts ...RESTAuthOption,
 ) *RESTAuthMiddleware {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &RESTAuthMiddleware{
+	m := &RESTAuthMiddleware{
 		authClient:     authClient,
 		permClient:     permClient,
 		publicPrefixes: publicPrefixes,
 		adultPrefixes:  adultPrefixes,
 		adminPrefixes:  adminPrefixes,
 		logger:         logger,
+		// ⭐ 默认"永远放行" —— 未接 Redis 的部署退化成只靠 access TTL 兜底,
+		// 与本特性上线前一致。
+		revocation: localauth.NewRevocationChecker(nil),
 	}
+	for _, o := range opts {
+		o(m)
+	}
+	return m
 }
 
 // Handler 包装 next (net/http middleware)。
@@ -131,6 +161,26 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 			m.deny(w, http.StatusUnauthorized, "unauthenticated", "token 缺少用户标识", false)
 			return
 		}
+		// 3.5 ⭐ 吊销纪元判定 (批次三 D1)。
+		//
+		// ⚠️ 放在【注入 header 之前】—— 这是纵深防御, 不是在修一个当下的漏洞:
+		// 拒绝之后本来就不会执行下游。⛔ 但注入完再拒绝, 意味着将来谁在
+		// 这两步之间插一个"某些情况下继续往下走"的分支, 就会把一个已吊销
+		// 用户的身份原样交给下游 —— 而那种改动看起来完全无害。
+		// 放在前面让它无法发生。
+		//
+		// ⭐ 它覆盖【全部已登录请求】, 而不只是受限前缀。这正是不采用
+		// "扩展 GetPermissions 顺路带回"那个方案的原因: 后者只在受限前缀
+		// 被调用, /api/history 这类端点覆盖不到 —— 又是一个
+		// "看起来做了其实有洞"的形状 (同 #49)。
+		if m.revocation.IsRevoked(r.Context(), userID, extractIssuedAt(result.Claims)) {
+			// ⚠️ 与"token 过期"用同一个提示 —— ⛔ 不告诉客户端
+			// "你是被封禁的"还是"你改过密码", 那是不必要的信息泄漏。
+			// canRefresh=true: 让客户端去试一次刷新, 由 §7.7 给出最终结论。
+			m.deny(w, http.StatusUnauthorized, "unauthenticated", "token 已失效, 请重新登录", true)
+			return
+		}
+
 		r.Header.Set(MetadataKeyUserID, userID)
 		if username, ok := result.Claims["username"].(string); ok {
 			r.Header.Set(MetadataKeyUsername, username)
@@ -245,3 +295,33 @@ func permSet(perms []string) func(string) bool {
 // 但下游若有尚未改完的代码仍可能读它, 而客户端可以伪造。
 // ⛔ 删掉这个常量之前, 先确认全仓 (含两个前端与 admin 服务) 都不再读它。
 const legacyMetadataKeyRole = "X-User-Role"
+
+// extractIssuedAt 从 claims 取 iat。
+//
+// ⚠️ 取不到时返回【零值时间】而不是"现在"。
+//
+// 零值必然早于任何吊销纪元 → 该 token 会被判为已吊销。
+// ⛔ 反过来(取不到就当成刚签发)意味着: 谁能构造一个没有 iat 的 token,
+// 谁就能绕过全部吊销 —— 而"默认值通向放行"正是本仓反复付代价的形状。
+//
+// ⚠️ 实践中 iat 一定存在(auth 服务签发时无条件写入), 所以这条分支
+// 只在"token 结构异常"时触发, 而那种 token 本来就不该被信任。
+func extractIssuedAt(claims map[string]any) time.Time {
+	v, ok := claims["iat"]
+	if !ok {
+		return time.Time{}
+	}
+	switch n := v.(type) {
+	case float64: // JSON 数字解出来是 float64
+		return time.Unix(int64(n), 0)
+	case int64:
+		return time.Unix(n, 0)
+	case int:
+		return time.Unix(int64(n), 0)
+	case json.Number:
+		if sec, err := n.Int64(); err == nil {
+			return time.Unix(sec, 0)
+		}
+	}
+	return time.Time{}
+}

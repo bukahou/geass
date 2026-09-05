@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strconv"
+	"time"
+
 	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/localauth"
-	"strconv"
-	"time"
 
 	"github.com/bukahou/geass-v3/internal/user/mailer"
 	"github.com/bukahou/geass-v3/internal/user/model"
@@ -123,16 +125,19 @@ type userService struct {
 	// passwordGuard 编排改密/首次设密 (§18 ⑤⑥)。
 	// ⚠️ 必填 —— 缺了它 UpdatePassword 直接报错, ⛔ 不退回旧实现。
 	passwordGuard *localauth.PasswordGuard
-	cache         cache.Cache
-	permRepo      repository.PermissionRepository
-	cfg           UserServiceConfig
-	userRepo      repository.UserRepository
-	sessionRepo   repository.SessionRepository
-	settingRepo   repository.SettingRepository
-	statsRepo     repository.StatsRepository
-	loginRepo     repository.LoginRepository
-	verifStore    verification.Store
-	mailer        mailer.Mailer
+	// revocation 让封禁/强制登出对【已签发的 access token】立即生效。
+	// ⚠️ nil 表示不启用 —— 退化成等 access TTL 到期。
+	revocation  *localauth.RevocationChecker
+	cache       cache.Cache
+	permRepo    repository.PermissionRepository
+	cfg         UserServiceConfig
+	userRepo    repository.UserRepository
+	sessionRepo repository.SessionRepository
+	settingRepo repository.SettingRepository
+	statsRepo   repository.StatsRepository
+	loginRepo   repository.LoginRepository
+	verifStore  verification.Store
+	mailer      mailer.Mailer
 }
 
 // NewUserService 工厂构造。
@@ -147,6 +152,7 @@ func NewUserService(
 	permCache cache.Cache,
 	sessions *localauth.SessionGuard,
 	passwordGuard *localauth.PasswordGuard,
+	revocation *localauth.RevocationChecker,
 	verifStore verification.Store,
 	mailerSvc mailer.Mailer,
 ) UserService {
@@ -167,6 +173,7 @@ func NewUserService(
 		cache:         permCache,
 		sessions:      sessions,
 		passwordGuard: passwordGuard,
+		revocation:    revocation,
 		verifStore:    verifStore,
 		mailer:        mailerSvc,
 	}
@@ -341,7 +348,20 @@ func (s *userService) RevokeOtherSessions(ctx context.Context, userID binuuid.ID
 }
 
 func (s *userService) RevokeAllSessions(ctx context.Context, userID binuuid.ID) error {
-	return s.sessionRepo.RevokeAllByUserID(ctx, userID)
+	if err := s.sessionRepo.RevokeAllByUserID(ctx, userID); err != nil {
+		return err
+	}
+	// ⭐ 同时推进吊销纪元 —— "全部登出"要包括已签发的 access token,
+	// ⛔ 否则用户点了"登出所有设备"之后, 那些设备还能继续用满 15 分钟,
+	// 而这个按钮的全部意义就是"现在就断掉"。
+	if s.revocation != nil {
+		if err := s.revocation.Revoke(ctx, userID.String(), time.Now()); err != nil {
+			slog.WarnContext(ctx, "全部登出时推进吊销纪元失败, access token 将延迟到过期后才失效",
+				"event", string(localauth.EventRevocationWriteFailed),
+				"user_id", userID.String(), "err", err)
+		}
+	}
+	return nil
 }
 
 // ============ 偏好 ============
