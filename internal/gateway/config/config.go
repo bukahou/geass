@@ -74,7 +74,24 @@ type Config struct {
 	// ========== REST (/api/*) 鉴权分类 ==========
 	// 三类: 公开前缀 (放行) / 受限前缀 (登录 + 具备对应权限) / 其余默认需登录。
 	// 安全默认: 不在公开列表的 /api/* 一律需登录, 新加认证端点自动受保护。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/album,/api/tracks,/api/tags,/api/auth"`
+	//
+	// ⚠️⚠️ 这里【逐个端点列出 /api/auth 下的公开路径】, ⛔ 不写成 "/api/auth"。
+	//
+	// 前缀匹配意味着一条 "/api/auth" 会把【整个子树】变成公开 —— 于是上面那句
+	// "新加认证端点自动受保护" 在这个子树里【不成立】。2026-09-05 就是这样:
+	// 批次二新加的 /api/auth/sessions 需要登录, 却因为落在公开子树里从未被验签,
+	// 下游拿不到 x-user-id 而 401。表现是 fail-closed (功能坏, 不是漏洞),
+	// 但下一个端点未必这么走运 —— 一个"读取 x-user-id 就返回数据"的端点
+	// 放在这里, 就是无鉴权数据泄漏。
+	//
+	// ⭐ 判据: 一个端点能公开, 当且仅当它【自带凭证或不需要身份】:
+	//   login/register/forgot/reset/oidc → 不需要身份
+	//   refresh/logout                   → 凭证在 body 里 (access token 按定义已过期)
+	//   sessions                         → ⛔ 靠 x-user-id + sid claim, 必须登录
+	//
+	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass-v3/config.yaml)
+	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/album,/api/tracks,/api/tags,/api/auth/login,/api/auth/register,/api/auth/forgot-password,/api/auth/reset-password,/api/auth/refresh,/api/auth/logout,/api/auth/oidc"`
 	// 成人内容: 需登录 + 具备 content:adult 权限。
 	//
 	// ⚠️ 环境变量名保持 ..._ROLE_PREFIXES 不变 —— 改名要同步改集群配置,
