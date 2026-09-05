@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -290,21 +291,43 @@ func TestResponseRecorderWritePathCounts(t *testing.T) {
 // Go 1.20+ 起标准库与第三方 (如 Connect) 越来越多改用 ResponseController
 // 而非直接类型断言, 它依赖 Unwrap() 找到底层实现。
 func TestResponseRecorderUnwrap(t *testing.T) {
-	var controllerWorks bool
+	// ⚠️⚠️ 结果必须走 channel, ⛔ 不能用普通变量。
+	//
+	// Flush() 【自己就会把响应头发出去】。于是客户端可能在 Flush 返回之前
+	// 就拿到响应头、让 Get 返回, 测试随即读到那个【尚未赋值】的变量 ——
+	// 得到 false, 报"Unwrap 缺失", 而实际上 Unwrap 好好的。
+	//
+	// 这不是理论风险: 2026-09-05 CI 上同一个 commit 的两次 build & vet
+	// 一过一挂(push 绿 / pull_request 红)。本地 -count=300 复现 4 次,
+	// -race 直接报 DATA RACE。
+	//
+	// ⛔ flaky 的门禁比没有门禁更糟 —— 它教会所有人"重跑一下就好了",
+	// 于是真正的失败也会被重跑掉。
+	result := make(chan error, 1)
 	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) {
-			// Flush 通过 ResponseController 调用 —— 它会沿 Unwrap 链找 Flusher
-			controllerWorks = http.NewResponseController(w).Flush() == nil
-			w.WriteHeader(http.StatusOK)
+			// Flush 通过 ResponseController 调用 —— 它会沿 Unwrap 链找 Flusher。
+			// ⭐ 发送发生在 Flush 返回【之后】, 而测试阻塞等这个值,
+			// 所以同步与响应头何时到达无关。
+			result <- http.NewResponseController(w).Flush()
 		},
 	)))
 	t.Cleanup(srv.Close)
 
-	resp, _ := srv.Client().Get(srv.URL + "/api/x")
+	resp, err := srv.Client().Get(srv.URL + "/api/x")
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
 	_ = resp.Body.Close()
 
-	if !controllerWorks {
-		t.Error("http.ResponseController 无法穿透包装 —— Unwrap() 缺失或有误")
+	select {
+	case flushErr := <-result:
+		if flushErr != nil {
+			t.Errorf("http.ResponseController 无法穿透包装 —— "+
+				"Unwrap() 缺失或有误: %v", flushErr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("handler 未回传结果")
 	}
 }
 

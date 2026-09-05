@@ -186,6 +186,35 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 		slog.DebugContext(ctx, "登录凭据失败", attrs...)
 	case localauth.EventAllowed:
 		slog.DebugContext(ctx, "登录成功", attrs...)
+
+	// ⭐ 会话事件 (批次二)。
+	case localauth.EventSessionReplayDetected:
+		// ⚠️ WARN —— 这是【用户为什么突然全部登出】的唯一解释来源。
+		// 按本仓的级别语义: 可自愈(重登一次)但值得关注, 聚合超阈值即告警。
+		slog.WarnContext(ctx, "检测到 refresh token 重放, 已吊销该用户全部会话", attrs...)
+	case localauth.EventSessionRefreshRejected:
+		// ⭐ DEBUG —— 与 EventDenied 同理: 正常登出/会话过期后的一次后台刷新
+		// 在生产中【大量发生】, 打成 INFO 的话它自己就成了日志放大器,
+		// 并且会把 replay_detected 淹掉。
+		slog.DebugContext(ctx, "刷新被拒 (非重放)", attrs...)
+	case localauth.EventSessionAccountInactive:
+		slog.InfoContext(ctx, "刷新时发现账号状态不允许登录, 会话已吊销", attrs...)
+	case localauth.EventSessionPasswordChanged:
+		slog.InfoContext(ctx, "会话建立于改密之前, 已吊销", attrs...)
+
+	default:
+		// ⛔⛔ 这个 default 是【必须的】, 不是防御性冗余。
+		//
+		// ⚠️ 上面这份清单是 EventKind 的第二份副本, 而副本一定会漏 ——
+		// 2026-09-05 就漏过一次: 批次二加了四个 session 事件, 这里一个
+		// case 都没加, 也没有 default, 于是它们【一条都不记】。
+		// 包括 replay_detected —— 那条注释白纸黑字写着"缺了它, 用户会遇到
+		// 一次无法解释的全体登出", 而它当时正好就是缺的。
+		//
+		// ⭐ 有了 default, 漏加 case 的后果退化成"级别可能不合适",
+		// 而不是"这个事件在生产中不存在"。安静地什么都不做是最坏的那种失败:
+		// 它没有症状, 只有在需要查的那天才发现什么都没有。
+		slog.InfoContext(ctx, "未分级的审计事件 (auditToSlog 漏了 case)", attrs...)
 	}
 }
 
