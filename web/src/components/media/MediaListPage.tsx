@@ -17,7 +17,7 @@ import { MediaDetailModal } from "@/components/media/MediaDetailModal";
 import { HeroBanner } from "./HeroBanner";
 import { FilterChips, type ChipOption } from "./FilterChips";
 import { useMediaDetailPlayback } from "@/hooks/useMediaDetailPlayback";
-import { useAuthStore, useHasRole } from "@/store/authStore";
+import { useAuthStore, useHasPermission } from "@/store/authStore";
 import type { MediaResourceConfig, MediaListQuery } from "@/config/mediaResourceTypes";
 import type { Tag, BaseMediaInfo } from "@/types/media";
 import type { MediaItemBase } from "@/utils/mediaAdapter";
@@ -31,11 +31,15 @@ export function MediaListPage({ config }: { config: MediaResourceConfig }) {
   const locale = useLocale();
   const zh = locale === "zh";
 
-  // ===== 权限门禁 (成人资源 minRole>=2; 公开资源不拦) =====
+  // ===== 权限门禁 (受限资源需对应权限; 公开资源不拦) =====
+  //
+  // ⚠️ 这是【渲染判断】—— 决定要不要把用户弹回首页, 避免他停在一个
+  // 全是 403 的壳上。⛔ 它不是安全边界: 真正的门禁在网关,
+  // 绕过这里不会多拿到任何数据。
   const { isAuthenticated, isLoading: authLoading } = useAuthStore();
-  const hasRole = useHasRole(Math.max(config.minRole, 1));
-  const needsGate = config.minRole >= 2;
-  const blocked = needsGate && (!isAuthenticated || !hasRole);
+  const needsGate = config.requiredPermission !== null;
+  const hasPerm = useHasPermission(config.requiredPermission ?? "");
+  const blocked = needsGate && (!isAuthenticated || !hasPerm);
 
   useEffect(() => {
     if (needsGate && !authLoading && blocked) router.push("/");

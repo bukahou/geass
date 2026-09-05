@@ -37,7 +37,7 @@ function toUser(a: AuthUser): User {
     avatar: a.avatarUrl,
     email: a.email,
     emailVerified: a.emailVerified,
-    role: a.role,
+    permissions: a.permissions ?? [],
     registrationDate: a.createdAt as string | undefined,
   };
 }

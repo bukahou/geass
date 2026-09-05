@@ -264,7 +264,7 @@
     "username": "ユーザー名",
     "nickname": "ニックネーム",
     "email": "メールアドレス",
-    "role": "役割",
+    "role": "権限",
     "registrationDate": "登録日",
     "editProfile": "プロフィールを編集",
     "changePassword": "パスワードを変更",

@@ -83,7 +83,7 @@ const orDefined = (s: string | null | undefined) => (s ? s : undefined);
 
 const animeResource: MediaResourceConfig = {
   key: "anime", titleZh: "动漫", titleJa: "アニメ",
-  minRole: 0, cardLayout: "poster", bannerImages: banners("anime", 5),
+  requiredPermission: null, cardLayout: "poster", bannerImages: banners("anime", 5),
   sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "year", labelZh: "年份", labelJa: "年", loadOptions: async () => (await queryAnimeUsedYears()) ?? [] },
@@ -111,7 +111,7 @@ const animeResource: MediaResourceConfig = {
 
 const dramaResource: MediaResourceConfig = {
   key: "drama", titleZh: "影视剧", titleJa: "ドラマ",
-  minRole: 0, cardLayout: "poster", bannerImages: banners("drama", 4),
+  requiredPermission: null, cardLayout: "poster", bannerImages: banners("drama", 4),
   sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "country", labelZh: "地区", labelJa: "地域", loadOptions: listDramaUsedCountries },
@@ -137,12 +137,12 @@ const dramaResource: MediaResourceConfig = {
   incrementView: incrementDramaView,
 };
 
-// ========== av (成人, role>=2) ==========
+// ========== av (成人, 需 content:adult) ==========
 
 const avResource: MediaResourceConfig = {
   key: "av", titleZh: "AV", titleJa: "AV",
   // 2026-08-23 起封面为 DMM 封套横版 800×538 (≈3:2), 用 wide 档零裁切
-  minRole: 2, cardLayout: "wide", bannerImages: banners("av", 5),
+  requiredPermission: "content:adult", cardLayout: "wide", bannerImages: banners("av", 5),
   sortOptions: SORT_OPTIONS,
   extraFilters: [
     { key: "actress", labelZh: "主演", labelJa: "出演", loadOptions: getAvActresses },
@@ -166,11 +166,11 @@ const avResource: MediaResourceConfig = {
   incrementView: incrementAvView,
 };
 
-// ========== ura_anime 里番 (成人, role>=2) ==========
+// ========== ura_anime 里番 (成人, 需 content:adult) ==========
 
 const uraAnimeResource: MediaResourceConfig = {
   key: "ura_anime", titleZh: "里番", titleJa: "裏アニメ",
-  minRole: 2, cardLayout: "poster", bannerImages: banners("lifan", 5),
+  requiredPermission: "content:adult", cardLayout: "poster", bannerImages: banners("lifan", 5),
   sortOptions: SORT_OPTIONS,
   extraFilters: [
     { key: "year", labelZh: "年份", labelJa: "年", loadOptions: getUraAnimeReleaseYears },
@@ -195,11 +195,11 @@ const uraAnimeResource: MediaResourceConfig = {
   incrementView: incrementUraAnimeView,
 };
 
-// ========== threed 3D (成人, role>=2; 独立端点, 维度互斥) ==========
+// ========== threed 3D (成人, 需 content:adult; 独立端点, 维度互斥) ==========
 
 const threedResource: MediaResourceConfig = {
   key: "threed", titleZh: "3D", titleJa: "3D",
-  minRole: 2, cardLayout: "landscape", bannerImages: banners("threed", 5),
+  requiredPermission: "content:adult", cardLayout: "landscape", bannerImages: banners("threed", 5),
   sortOptions: SORT_OPTIONS,
   extraFilters: [],
   fetchPage: async (q, page, pageSize) => {
@@ -222,11 +222,11 @@ const threedResource: MediaResourceConfig = {
   incrementView: (id) => incrementThreedView({ id }),
 };
 
-// ========== clip 短剧 (成人, role>=2; 独立端点, 维度互斥) ==========
+// ========== clip 短剧 (成人, 需 content:adult; 独立端点, 维度互斥) ==========
 
 const clipResource: MediaResourceConfig = {
   key: "clip", titleZh: "短剧", titleJa: "ショート",
-  minRole: 2, cardLayout: "landscape", bannerImages: banners("clip", 5),
+  requiredPermission: "content:adult", cardLayout: "landscape", bannerImages: banners("clip", 5),
   sortOptions: SORT_OPTIONS,
   extraFilters: [
     { key: "actor", labelZh: "演员", labelJa: "出演", loadOptions: getClipUsedActors },
@@ -260,7 +260,7 @@ const clipResource: MediaResourceConfig = {
 //   2. 四个筛选维度 (导演/主演/地区/年份), 端点各自独立故 fetchPage 内部裁决互斥优先级
 const movieResource: MediaResourceConfig = {
   key: "movie", titleZh: "电影", titleJa: "映画",
-  minRole: 0, cardLayout: "poster", bannerImages: banners("movie", 5),
+  requiredPermission: null, cardLayout: "poster", bannerImages: banners("movie", 5),
   sortOptions: [...SORT_OPTIONS, RATING_SORT],
   extraFilters: [
     { key: "director", labelZh: "导演", labelJa: "監督", loadOptions: getMovieUsedDirectors },

@@ -50,8 +50,16 @@ export interface MediaResourceConfig {
   /** 页面标题 */
   titleZh: string;
   titleJa: string;
-  /** 访问所需最低角色 (0 = 公开, 2 = 成人内容) */
-  minRole: number;
+  /**
+   * 访问所需权限。null = 公开资源。
+   *
+   * ⚠️ 2026-09-05 从 minRole 数字换成权限字符串。旧模型是【档位阶梯】
+   * (role>=2), 所以管理员顺带满足成人门槛; 新模型权限互相独立 ——
+   * 只有 user:manage 的管理员【不再自动】能看成人内容。这是收紧。
+   *
+   * ⚠️ 这里的判断只用于【渲染与跳转】, ⛔ 不是门禁 —— 真正的门禁在网关。
+   */
+  requiredPermission: string | null;
   /** 卡片布局: poster 竖版 3:4 / landscape 横版 16:9 (3D/短剧) / wide 横版 3:2 (av, DMM 封套 800×538) */
   cardLayout: "poster" | "landscape" | "wide";
   /** Hero 轮播图 (public/banners/ 下, 与 iOS 同一套素材) */

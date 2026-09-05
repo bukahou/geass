@@ -189,7 +189,7 @@ func (h *Handler) AdminCacheStatus(ctx context.Context, request api.AdminCacheSt
 	}, nil
 }
 
-func (h *Handler) AdminCachePurge(ctx context.Context, request api.AdminCachePurgeRequestObject) (api.AdminCachePurgeResponseObject, error) {
+func (h *Handler) PurgeMediaCache(ctx context.Context, request api.PurgeMediaCacheRequestObject) (api.PurgeMediaCacheResponseObject, error) {
 	req := &adminv1.PurgeMediaCacheRequest{}
 	if request.Body != nil && request.Body.Resource != nil {
 		req.Resource = *request.Body.Resource
@@ -198,5 +198,5 @@ func (h *Handler) AdminCachePurge(ctx context.Context, request api.AdminCachePur
 	if err != nil {
 		return nil, err
 	}
-	return api.AdminCachePurge200JSONResponse{DeletedKeys: resp.Msg.DeletedKeys}, nil
+	return api.PurgeMediaCache200JSONResponse{DeletedKeys: resp.Msg.DeletedKeys}, nil
 }

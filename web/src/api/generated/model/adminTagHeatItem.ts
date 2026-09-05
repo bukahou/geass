@@ -8,7 +8,12 @@
  * OpenAPI spec version: 1.0.0
  */
 
-export interface UpdateRoleInput {
-  /** 1=普通 2=VIP 3=管理员 */
-  role: number;
+export interface AdminTagHeatItem {
+  tagId: number;
+  tagName: string;
+  /** 挂此 tag 的作品数 (库存) */
+  itemCount: number;
+  /** 其中出现在 history 的作品数 */
+  watchedItemCount: number;
+  playCount: number;
 }

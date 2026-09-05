@@ -1359,7 +1359,11 @@ paths:
 
   /api/admin/cache/purge:
     post:
-      operationId: adminCachePurge
+      # ⚠️ ⛔ 不要改回 adminCachePurge —— orval 会生成
+      # `type {OperationId}Result`, 而那恰好撞上 schema 名 AdminCachePurgeResult,
+      # 导致生成的 TS 里同一个标识符既被 import 又被本地声明, 编译不过。
+      # 改 operationId 比改 schema 便宜: 后者会牵动 Go 侧的类型名。
+      operationId: purgeMediaCache
       tags: [admin-console]
       summary: 清除 media 查询缓存 (Redis, 非 DB) — admin only
       requestBody:
@@ -1790,13 +1794,19 @@ components:
       properties:
         available:      { type: boolean }
         mediaKeyCount:  { type: integer, format: int64 }
-        keyspaceHits:   { type: integer, format: int64, description: Redis 实例级统计, 非仅 media }
+        keyspaceHits:   { type: integer, format: int64, description: "Redis 实例级统计, 非仅 media" }
         keyspaceMisses: { type: integer, format: int64 }
 
     AdminCachePurgeInput:
       type: object
       properties:
-        resource: { type: string, description: 资源前缀 (anime/drama/...), 空 = 清全部 media 缓存 }
+        resource:
+          type: string
+          # ⚠️ 必须用块式而不是 flow 式 { } —— description 里含逗号时,
+          # YAML 会把逗号后面的部分解析成【另一个键】。
+          # oapi-codegen 宽容地接受了这种畸形结构 (Go 侧一直生成正常),
+          # 而 orval 的校验更严, 于是这个坑藏到 2026-09-05 才暴露。
+          description: "资源前缀 (anime/drama/...), 空 = 清全部 media 缓存"
 
     AdminCachePurgeResult:
       type: object

@@ -13,7 +13,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { NavItemList } from "./SideNav";
 import { LoginModal, RegisterModal } from "@/components/auth";
-import { useAuthStore } from "@/store/authStore";
+import { useAuthStore , useHasPermission } from "@/store/authStore";
 import { useSearchOverlayStore } from "@/store/searchOverlayStore";
 
 export function TopBar() {
@@ -22,6 +22,7 @@ export function TopBar() {
   const zh = locale === "zh";
   const tAuth = useTranslations("auth");
   const { isAuthenticated, user, logout } = useAuthStore();
+  const hasUserManage = useHasPermission("user:manage");
 
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -120,7 +121,8 @@ export function TopBar() {
                   <MenuLink href="/profile" icon={<User className="w-4 h-4" />} label={zh ? "个人中心" : "プロフィール"} onClick={() => setUserMenuOpen(false)} />
                   <MenuLink href="/favorites" icon={<Heart className="w-4 h-4" />} label={zh ? "我的收藏" : "お気に入り"} onClick={() => setUserMenuOpen(false)} />
                   <MenuLink href="/history" icon={<Clock className="w-4 h-4" />} label={zh ? "观看历史" : "視聴履歴"} onClick={() => setUserMenuOpen(false)} />
-                  {(user.role ?? 0) >= 3 && (
+                  {/* ⚠️ 渲染判断, 非门禁 */}
+                  {hasUserManage && (
                     <MenuLink href="/profile/users" icon={<Users className="w-4 h-4" />} label={zh ? "人员管理" : "ユーザー管理"} onClick={() => setUserMenuOpen(false)} />
                   )}
                   <button

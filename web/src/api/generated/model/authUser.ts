@@ -12,7 +12,8 @@
  * 用户信息 (登录/注册返回)
  */
 export interface AuthUser {
-  id: number;
+  /** UUID 字符串形式 */
+  id: string;
   username: string;
   name?: string;
   email?: string;
@@ -20,8 +21,8 @@ export interface AuthUser {
   /** active/inactive/banned */
   status?: string;
   emailVerified?: boolean;
-  /** 1=普通 2=VIP 3=管理员 */
-  role: number;
+  /** 权限集; 空数组=普通用户 */
+  permissions: string[];
   /** @nullable */
   createdAt?: string | null;
 }

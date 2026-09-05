@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { login } from "@/api/admin";
 import { toErrorMessage } from "@/api/client";
-import { saveSession } from "@/lib/auth";
+import { saveSession, hasPermission, PERM_USER_MANAGE } from "@/lib/auth";
 import { GeassMark } from "@/components/GeassMark";
 
 export default function LoginPage() {
@@ -23,7 +23,7 @@ export default function LoginPage() {
         setError("登录失败");
         return;
       }
-      if (r.user.role < 3) {
+      if (!hasPermission(r.user, PERM_USER_MANAGE)) {
         // 软提示。就算改掉这行, gateway 的 admin 门禁也会把每个请求打回 403。
         setError("该账号不是管理员");
         return;

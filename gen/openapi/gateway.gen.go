@@ -237,7 +237,7 @@ func (e UraAnimeQueryInputOrder) Valid() bool {
 
 // AdminCachePurgeInput defines model for AdminCachePurgeInput.
 type AdminCachePurgeInput struct {
-	// Resource 资源前缀 (anime/drama/...)
+	// Resource 资源前缀 (anime/drama/...), 空 = 清全部 media 缓存
 	Resource *string `json:"resource,omitempty"`
 }
 
@@ -250,7 +250,7 @@ type AdminCachePurgeResult struct {
 type AdminCacheStatus struct {
 	Available bool `json:"available"`
 
-	// KeyspaceHits Redis 实例级统计
+	// KeyspaceHits Redis 实例级统计, 非仅 media
 	KeyspaceHits   int64 `json:"keyspaceHits"`
 	KeyspaceMisses int64 `json:"keyspaceMisses"`
 	MediaKeyCount  int64 `json:"mediaKeyCount"`
@@ -1547,8 +1547,8 @@ type SearchTracksParams struct {
 	PageSize *QueryPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
-// AdminCachePurgeJSONRequestBody defines body for AdminCachePurge for application/json ContentType.
-type AdminCachePurgeJSONRequestBody = AdminCachePurgeInput
+// PurgeMediaCacheJSONRequestBody defines body for PurgeMediaCache for application/json ContentType.
+type PurgeMediaCacheJSONRequestBody = AdminCachePurgeInput
 
 // AdminContentRankingJSONRequestBody defines body for AdminContentRanking for application/json ContentType.
 type AdminContentRankingJSONRequestBody = AdminRankingInput
@@ -1740,7 +1740,7 @@ type UpdatePasswordJSONRequestBody = PasswordInput
 type ServerInterface interface {
 	// 清除 media 查询缓存 (Redis, 非 DB) — admin only
 	// (POST /api/admin/cache/purge)
-	AdminCachePurge(w http.ResponseWriter, r *http.Request)
+	PurgeMediaCache(w http.ResponseWriter, r *http.Request)
 	// media 缓存状态 — admin only
 	// (POST /api/admin/cache/status)
 	AdminCacheStatus(w http.ResponseWriter, r *http.Request)
@@ -2016,11 +2016,11 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
-// AdminCachePurge operation middleware
-func (siw *ServerInterfaceWrapper) AdminCachePurge(w http.ResponseWriter, r *http.Request) {
+// PurgeMediaCache operation middleware
+func (siw *ServerInterfaceWrapper) PurgeMediaCache(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AdminCachePurge(w, r)
+		siw.Handler.PurgeMediaCache(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3561,7 +3561,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/cache/purge", wrapper.AdminCachePurge)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/cache/purge", wrapper.PurgeMediaCache)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/cache/status", wrapper.AdminCacheStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/content/ranking", wrapper.AdminContentRanking)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/content/tag-heat", wrapper.AdminTagHeat)
@@ -3656,17 +3656,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 type NotFoundJSONResponse Error
 
-type AdminCachePurgeRequestObject struct {
-	Body *AdminCachePurgeJSONRequestBody
+type PurgeMediaCacheRequestObject struct {
+	Body *PurgeMediaCacheJSONRequestBody
 }
 
-type AdminCachePurgeResponseObject interface {
-	VisitAdminCachePurgeResponse(w http.ResponseWriter) error
+type PurgeMediaCacheResponseObject interface {
+	VisitPurgeMediaCacheResponse(w http.ResponseWriter) error
 }
 
-type AdminCachePurge200JSONResponse AdminCachePurgeResult
+type PurgeMediaCache200JSONResponse AdminCachePurgeResult
 
-func (response AdminCachePurge200JSONResponse) VisitAdminCachePurgeResponse(w http.ResponseWriter) error {
+func (response PurgeMediaCache200JSONResponse) VisitPurgeMediaCacheResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5631,7 +5631,7 @@ func (response UpdatePassword204Response) VisitUpdatePasswordResponse(w http.Res
 type StrictServerInterface interface {
 	// 清除 media 查询缓存 (Redis, 非 DB) — admin only
 	// (POST /api/admin/cache/purge)
-	AdminCachePurge(ctx context.Context, request AdminCachePurgeRequestObject) (AdminCachePurgeResponseObject, error)
+	PurgeMediaCache(ctx context.Context, request PurgeMediaCacheRequestObject) (PurgeMediaCacheResponseObject, error)
 	// media 缓存状态 — admin only
 	// (POST /api/admin/cache/status)
 	AdminCacheStatus(ctx context.Context, request AdminCacheStatusRequestObject) (AdminCacheStatusResponseObject, error)
@@ -5927,11 +5927,11 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
-// AdminCachePurge operation middleware
-func (sh *strictHandler) AdminCachePurge(w http.ResponseWriter, r *http.Request) {
-	var request AdminCachePurgeRequestObject
+// PurgeMediaCache operation middleware
+func (sh *strictHandler) PurgeMediaCache(w http.ResponseWriter, r *http.Request) {
+	var request PurgeMediaCacheRequestObject
 
-	var body AdminCachePurgeJSONRequestBody
+	var body PurgeMediaCacheJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		if !errors.Is(err, io.EOF) {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
@@ -5942,18 +5942,18 @@ func (sh *strictHandler) AdminCachePurge(w http.ResponseWriter, r *http.Request)
 	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AdminCachePurge(ctx, request.(AdminCachePurgeRequestObject))
+		return sh.ssi.PurgeMediaCache(ctx, request.(PurgeMediaCacheRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AdminCachePurge")
+		handler = middleware(handler, "PurgeMediaCache")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AdminCachePurgeResponseObject); ok {
-		if err := validResponse.VisitAdminCachePurgeResponse(w); err != nil {
+	} else if validResponse, ok := response.(PurgeMediaCacheResponseObject); ok {
+		if err := validResponse.VisitPurgeMediaCacheResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

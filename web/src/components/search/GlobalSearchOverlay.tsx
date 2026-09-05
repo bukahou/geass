@@ -8,7 +8,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Search, X, ArrowLeft } from "lucide-react";
 import { useTranslations, useLocale } from "next-intl";
-import { useHasRole } from "@/store/authStore";
+import { useHasPermission } from "@/store/authStore";
 import { useSearchOverlayStore } from "@/store/searchOverlayStore";
 import { searchAll, type UnifiedSearchResponse } from "@/api/search";
 import { MediaCard, LoadingSpinner } from "@/components/ui";
@@ -23,7 +23,7 @@ export function GlobalSearchOverlay() {
   const { isOpen, initialKeyword, closeSearch } = useSearchOverlayStore();
   const t = useTranslations("search");
   const tNav = useTranslations("nav");
-  const hasAdultAccess = useHasRole(2);
+  const hasAdultAccess = useHasPermission("content:adult");
 
   const [keyword, setKeyword] = useState("");
   const [response, setResponse] = useState<UnifiedSearchResponse | null>(null);

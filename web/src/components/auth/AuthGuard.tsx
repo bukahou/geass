@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthStore, useHasRole } from "@/store/authStore";
+import { useAuthStore, useHasPermission } from "@/store/authStore";
 import { LoginModal } from "./LoginModal";
 import { RegisterModal } from "./RegisterModal";
 
@@ -11,7 +11,14 @@ type FallbackMode = "hide" | "login-modal" | "redirect";
 interface AuthGuardProps {
   children: React.ReactNode;
   fallback?: FallbackMode;
-  requiredRole?: number; // 0=游客, 1=user, 2=vip, 3=admin
+  /**
+   * 需要的权限。null / 省略 = 只要求【已登录】。
+   *
+   * ⚠️ 从 requiredRole 数字换来 (2026-09-05)。旧的档位阶梯里
+   * requiredRole=1 表示"登录即可", 而权限模型里"登录即可"就是 null ——
+   * ⭐ 因为普通注册用户的权限集本来就是空的, 拿任何权限去要求他们都会失败。
+   */
+  requiredPermission?: string | null;
   redirectTo?: string;
 }
 
@@ -39,25 +46,27 @@ interface AuthGuardProps {
 export function AuthGuard({
   children,
   fallback = "hide",
-  requiredRole = 1,
+  requiredPermission = null,
   redirectTo = "/",
 }: AuthGuardProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuthStore();
-  const hasRole = useHasRole(requiredRole);
+  const hasPerm = useHasPermission(requiredPermission ?? "");
 
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
 
   // 权限检查
-  const hasPermission = isAuthenticated && hasRole;
+  // ⭐ requiredPermission 为 null 时只要求已登录 —— 普通用户权限集为空,
+  // 若还要求某条权限, 所有普通用户都会被这道守卫挡在门外。
+  const allowed = isAuthenticated && (requiredPermission === null || hasPerm);
 
   // 处理重定向
   useEffect(() => {
-    if (fallback === "redirect" && !hasPermission) {
+    if (fallback === "redirect" && !allowed) {
       router.push(redirectTo);
     }
-  }, [fallback, hasPermission, redirectTo, router]);
+  }, [fallback, allowed, redirectTo, router]);
 
   // 切换到登录
   const handleSwitchToLogin = useCallback(() => {
@@ -78,7 +87,7 @@ export function AuthGuard({
   }, []);
 
   // 根据 fallback 模式处理
-  if (!hasPermission) {
+  if (!allowed) {
     switch (fallback) {
       case "hide":
         // 直接隐藏

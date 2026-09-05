@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLocale } from "next-intl";
-import { useHasRole } from "@/store/authStore";
+import { useHasPermission } from "@/store/authStore";
 import { visibleNavEntries } from "@/config/siteNav";
 
 /** 导航项列表 (SideNav 桌面 + TopBar 移动抽屉共用) */
@@ -17,7 +17,7 @@ export function NavItemList({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const locale = useLocale();
   const zh = locale === "zh";
-  const hasAdultAccess = useHasRole(2);
+  const hasAdultAccess = useHasPermission("content:adult");
 
   return (
     <nav className="flex flex-col gap-1">
