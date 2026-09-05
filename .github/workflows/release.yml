@@ -153,6 +153,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.services != '[]' && needs.changes.outputs.services != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 10 # 近 10 次实测 2-4 分钟; 超时多半是 QEMU 挂死, 早失败早重跑
     strategy:
       fail-fast: false
       matrix:
@@ -263,6 +264,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # 实测冷构建 11 分钟 / 缓存命中 1-6 分钟; QEMU 下 arm64 曾挂 53 分钟 (2026-09-05)
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -347,6 +349,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.web-admin == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # 同 web job
     steps:
       - name: Checkout
         uses: actions/checkout@v4
