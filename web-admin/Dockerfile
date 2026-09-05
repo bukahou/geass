@@ -1,6 +1,10 @@
+# syntax=docker/dockerfile:1
 # web-admin (管理后台 SSR) —— 与 web/Dockerfile 同模式 (node + .next/standalone)。
-# ---------- 构建阶段 ----------
-FROM node:22-alpine AS builder
+# 构建阶段钉在 $BUILDPLATFORM 只跑一次, 运行阶段按 TARGETPLATFORM 出多架构镜像;
+# 理由与原生二进制排查结论见 web/Dockerfile 头部注释 (web-admin 同样 images.unoptimized: true)。
+
+# ---------- 构建阶段 (原生架构, 只跑一次) ----------
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
@@ -14,7 +18,7 @@ ARG NEXT_PUBLIC_API_BASE=https://geass-api.bukahou.com
 ENV NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE}
 RUN npm run build
 
-# ---------- 运行阶段 ----------
+# ---------- 运行阶段 (按 TARGETPLATFORM 各一份) ----------
 FROM node:22-alpine
 WORKDIR /app
 

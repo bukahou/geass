@@ -1,5 +1,22 @@
-# ---------- 构建阶段 ----------
-FROM node:22-alpine AS builder
+# syntax=docker/dockerfile:1
+# ============================================================
+# web (前端 SSR) —— 多架构镜像, 构建阶段只在原生架构跑一次 (方案 A)
+# ============================================================
+# next build 的产物 (.next/standalone + .next/static) 是纯 JS, 与 CPU 架构无关。
+# 此前 buildx 对 linux/amd64,linux/arm64 各跑一遍完整构建阶段, arm64 那份在
+# QEMU 里模拟执行 —— 2026-09-05 web-admin 的 arm64 模拟构建在 npm install 阶段
+# 挂了 53 分钟, 正常时也要 ~10 分钟。
+#
+# `--platform=$BUILDPLATFORM` 把构建阶段钉在 runner 的原生架构 (CI 上是 amd64),
+# 只有运行阶段按 TARGETPLATFORM 各出一份镜像 (仅 COPY 产物 + apk 装一个包)。
+#
+# 原生二进制排查 (2026-09-06): standalone 里唯一的 .node 是 sharp (x64 版), 但
+# next.config 是 images.unoptimized: true, 图片优化器不会加载它 —— arm64 镜像里
+# 它是死重量而非错误。arm64 真跑 (树莓派节点 / → 200) 已实测验证, 见 PR 记录。
+# ⚠️ 若将来把 unoptimized 关掉, 这个前提就破了, 需要为 TARGETPLATFORM 单独装 sharp。
+
+# ---------- 构建阶段 (原生架构, 只跑一次) ----------
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
@@ -11,7 +28,7 @@ COPY . .
 ENV NEXT_SKIP_ESLINT=1
 RUN npm run build
 
-# ---------- 运行阶段 ----------
+# ---------- 运行阶段 (按 TARGETPLATFORM 各一份) ----------
 FROM node:22-alpine
 WORKDIR /app
 
