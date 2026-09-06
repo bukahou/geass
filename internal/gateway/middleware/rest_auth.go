@@ -249,6 +249,28 @@ func (m *RESTAuthMiddleware) deny(w http.ResponseWriter, status int, code, msg s
 }
 
 // hasAnyPrefix 判断 path 是否命中任一前缀。
+//
+// 🔴 已知形状缺陷 (2026-09-06 生产实测确认, 待单独 PR 修):
+//
+// 豁免判定用【前缀】匹配, 于是任何以已豁免路径开头的新端点都会被静默放行。
+// 生产实测 (geass-api.bukahou.com):
+//
+//	/api/auth/login-anything → 404   ← 前缀命中, 【跳过了验签】, 到路由层才发现不存在
+//	/api/auth/logout-all     → 404   ← 同上
+//	/api/user/info-x         → 401   ← 不在豁免清单, 正常要求认证
+//
+// 404 与 401 的差别就是证据: 前者说明请求已经穿过认证中间件。
+//
+// ⚠️ 当下【没有】真实的洞 —— 那些前缀命中的路径恰好都不存在。但失败方向是反的:
+// 今天谁加一个 /api/auth/logout-all 或 /api/auth/refresh-token, 它会静默成为公开端点,
+// 没有报错、没有日志、测试也不会红。
+//
+// ⛔ #49 那次收窄的是【清单】(数据), 这次要改的是【匹配方式】(形状) ——
+// 数据修完还会再长回来, 形状不修就一直在。
+//
+// 修法 (melete 提, 已认可): 豁免改成【精确路径集合】, 忘记登记的新端点会【要求认证】
+// 而不是放弃认证。/api/auth/oidc 确实需要前缀 (回调有子路径), 所以做成
+// 「精确集合 + 显式声明的少数前缀」两张表, 而不是一张前缀表。
 func hasAnyPrefix(path string, prefixes []string) bool {
 	for _, p := range prefixes {
 		if p != "" && strings.HasPrefix(path, p) {
