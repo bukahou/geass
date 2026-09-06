@@ -215,7 +215,7 @@ jobs:
         run: |
           # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect, 见 CLAUDE.md)
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
-          cd /tmp/config/clusters/requiem/apps/geass-v3
+          cd /tmp/config/clusters/requiem/apps/geass-v3/prod
 
           # 1) 改本 service 的 image tag (matrix 6 并行, 各自只改自己一条)
           kustomize edit set image \
@@ -247,7 +247,7 @@ jobs:
           echo "## ✅ ${{ matrix.service }} pushed + Config 仓同步" >> $GITHUB_STEP_SUMMARY
           echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- 镜像 (latest): \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Config 仓: \`clusters/requiem/apps/geass-v3/source-${{ matrix.service }}.json\` 已更新" >> $GITHUB_STEP_SUMMARY
+          echo "- Config 仓: \`clusters/requiem/apps/geass-v3/prod/source-${{ matrix.service }}.json\` 已更新" >> $GITHUB_STEP_SUMMARY
 
   # ---------------------------------------------------------
   # Job 3: 前端 SSR 镜像 (独立于 Go 服务的 matrix)
@@ -317,7 +317,7 @@ jobs:
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
         run: |
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
-          cd /tmp/config/clusters/requiem/apps/geass-v3
+          cd /tmp/config/clusters/requiem/apps/geass-v3/prod
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-web=${IMAGE_NAMESPACE}/geass-v3-web:${VERSION}-${SHA7}
           cat > "source-web.json" <<EOF
@@ -399,7 +399,7 @@ jobs:
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
         run: |
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
-          cd /tmp/config/clusters/requiem/apps/geass-v3
+          cd /tmp/config/clusters/requiem/apps/geass-v3/prod
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-web-admin=${IMAGE_NAMESPACE}/geass-v3-web-admin:${VERSION}-${SHA7}
           cat > "source-web-admin.json" <<EOF2
@@ -408,7 +408,7 @@ jobs:
           cd /tmp/config
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A clusters/requiem/apps/geass-v3
+          git add -A clusters/requiem/apps/geass-v3/prod
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/web-admin): ${VERSION}-${SHA7}"
           # 与其他并行 job 抢 push: rebase 重试 (同 web job)

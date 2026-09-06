@@ -259,7 +259,7 @@ ERROR 的数量应该少到**每一条都值得看**。
 
 ## 部署 / 数据库
 
-- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/requiem/apps/geass-v3/`（`release.yml` CD job 实际操作此路径）
+- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/requiem/apps/geass-v3/prod/`（dev 环境在同级 `dev/`）（`release.yml` CD job 实际操作此路径）
 - **CD 链路（GitOps 半自动，两层）**：
   - **① 真理源更新（自动）**：CI（`release.yml`）build → push DockerHub → 自动 `kustomize edit` 改 Config 仓 image tag → push `config` 仓 main。GitOps 真理源即刻更新。
   - **② apply 到集群（半自动，引擎 = Argo CD）**：当前 CD 引擎是 **Argo CD**（Application 清单 `clusters/local_init/k0s/addons/argocd/applications/geass-v3.yaml`）。**manual sync 模式**——监听 `config` 仓 main，有 diff 标 `OutOfSync`，需在 Argo CD UI（`argocd.bukahou.com`，GitHub SSO 登录）**人工点 SYNC** 才落到集群。刻意不写 `automated` 块（常态半自动基线）。
