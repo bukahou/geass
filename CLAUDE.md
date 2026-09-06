@@ -262,7 +262,12 @@ ERROR 的数量应该少到**每一条都值得看**。
 - **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/requiem/apps/geass-v3/prod/`（dev 环境在同级 `dev/`）（`release.yml` CD job 实际操作此路径）
 - **CD 链路（GitOps 半自动，两层）**：
   - **① 真理源更新（自动）**：CI（`release.yml`）build → push DockerHub → 自动 `kustomize edit` 改 Config 仓 image tag → push `config` 仓 main。GitOps 真理源即刻更新。
-  - **② apply 到集群（半自动，引擎 = Argo CD）**：当前 CD 引擎是 **Argo CD**（Application 清单 `clusters/local_init/k0s/addons/argocd/applications/geass-v3.yaml`）。**manual sync 模式**——监听 `config` 仓 main，有 diff 标 `OutOfSync`，需在 Argo CD UI（`argocd.bukahou.com`，GitHub SSO 登录）**人工点 SYNC** 才落到集群。刻意不写 `automated` 块（常态半自动基线）。
+  - **② apply 到集群（两个环境，两种模式）**：
+    - **dev**（Application `geass-dev`，path `apps/geass-v3/dev`，ns `geass-dev`）：**自动同步** + selfHeal，合进 dev 就能立刻在 dev 环境看到效果。
+    - **prod**（Application `geass-v3`，path `apps/geass-v3/prod`，ns `geass-v3`）：**手动 SYNC**，需在 `argocd.bukahou.com`（GitHub SSO）人工点。
+      ⚠️ 2026-08-30 至 09-06 期间它其实开着 `automated.selfHeal`，而文件头注释一直写着「无 automated 块」——
+      **靠注释描述状态不可靠，以 spec 为准**。09-06 随 dev 环境落地改回手动。
+      代价：`selfHeal` 是 `automated` 的子选项不能单独保留，手改生产不再自动拉回（只显示 OutOfSync）。
   - **可插拔自动化**：Argo CD 升阶段 2/3（`automated.selfHeal` / `prune`）→ 全自动；或接 atlhyper Deployer（轮询式）。两套引擎取舍按 atlhyper 开发进度后续单独议（见 memory `project_atlhyper_cd_paused.md`）。
   - **⚠️ GitOps 纪律**：业务清单（含 HTTPRoute 等 CRD）必须**显式声明 CRD 默认字段**（`group`/`kind`/`weight` 等），否则 API server 回填默认值 → Argo CD 永久 `OutOfSync`。
 - **前端两个产物（见「设计原则 #12」）**：
@@ -274,11 +279,47 @@ ERROR 的数量应该少到**每一条都值得看**。
 
 ## 开发规范（CI/CD 边界，强制）
 
-### 分支策略
+### 分支策略（2026-09-06 起，dev 环境落地后）
 
-- **`dev`**: 默认分支 / 日常开发。允许半成品 / 实验代码。每次 push 仅触发 test (build + vet)，**不推镜像**
-- **`main`**: 已验证可发布的稳定状态。**禁止直接 push**，只接受来自 dev 的 PR 合并
-- **PR 流程**: `dev → main` PR 触发 test → 通过后 GitHub auto-merge（squash 模式）自动合并 → merge commit 触发 release workflow 推 DockerHub
+```
+feature/xxx ──push──▶ test.yml (build+vet+test)                    ⛔ 不建镜像
+     │
+     └─ PR + squash ─▶ dev ──▶ release.yml[dev] ── dev-<sha7> ──▶ config 仓 dev/
+                                                                      ↓
+                                                          Argo geass-dev【自动同步】
+                                                                      ↓
+                                                    ⭐ 在 dev 环境验收 (geass-dev.bukahou.com)
+                                                                      ↓
+     dev ── PR + squash ─▶ main ──▶ release.yml[prod] ── v1.0.0-<sha7> + latest ──▶ config 仓 prod/
+                                                                      ↓
+                                                    Argo geass-v3【手动 SYNC，人工点】
+```
+
+| 分支 | 用途 | push 后发生什么 |
+|---|---|---|
+| **`feature/**`** | ⭐ 日常开发都在这里 | 只跑 test，**不建镜像** |
+| **`dev`** | 一批改动完成后的集成分支 | 建 `dev-<sha7>` 镜像 → 写 config 仓 `dev/` → Argo 自动同步到 `geass-dev` ns |
+| **`main`** | 已在 dev 环境验收通过的状态 | 建 `v1.0.0-<sha7>` + `latest` → 写 config 仓 `prod/` → **要人工点 SYNC 才上生产** |
+
+- ⛔ **禁止直接 commit 到 `dev`**：开发在 `feature/**`，完成后开 PR 合进 dev（squash）
+- ⛔ **禁止直接 push `main`**：只接受 dev → main 的 PR（squash）
+- ⭐ **两道人工门**：① 开 dev→main 的 PR（你确认 dev 环境验收通过）② 点 Argo 的 SYNC（你确认要上生产）
+- ⚠️ **workflow 文件按【被推送分支】的版本执行**：改了 `release.yml` 只要落在 dev 分支，就对 dev 的 push 生效，不必先合进 main
+- 需要在没有代码改动的前提下补一次构建（新环境缺镜像、基础镜像安全更新、调 CI）：
+  用 `workflow_dispatch` 填 `services` 输入（逗号分隔，如 `web,web-admin`），
+  ⛔ 不要改一行注释骗触发
+
+### 🔴 当前约束：禁止上 prod（用户 2026-09-06 裁定）
+
+**geass 的开发尚未结束，期间禁止把代码送上生产。**具体是：
+
+- ⛔ 不合并 dev → main 的任何 PR（PR #66 已开但**冻结**，不要合）
+- ⛔ 不点 `geass-v3`（prod）的 Argo SYNC
+- ✅ dev 分支照常开发、照常自动部署到 dev 环境，这条链路不受限制
+
+⚠️ **解除时的第一件事**：main 分支的 `release.yml` 里 config 仓路径还指向搬迁前的
+`apps/geass-v3`（已不存在），**必须先合 PR #66**，否则第一次 prod 发布会在
+`kustomize edit set image` 那步失败。
 
 ### main 分支保护（纪律 + Claude 约束）
 
@@ -314,8 +355,9 @@ EOF
 
 ### Claude 行为约束
 
-- ✅ commit / push 前先 `git branch` 确认在 dev
-- ✅ 用户说"发布 / 上线 / 推一版"时，创建 dev → main PR：`gh pr create --base main --head dev`
+- ✅ commit / push 前先 `git branch` 确认分支：日常开发应在 `feature/**`，⛔ 不是 dev
+- 🔴 **当前禁止上 prod**（见「分支策略」下的约束节）：不合 dev→main 的 PR，不点 prod 的 Argo SYNC
+- ✅ 用户说"发布 / 上线 / 推一版"时，先确认上一条约束是否已解除；解除后创建 dev → main PR：`gh pr create --base main --head dev`
 - ✅ **等 `build & vet` 变绿后**再手动合并：`gh pr merge <PR> --squash`
 - ❌ **不要用 `gh pr merge --auto`** —— 本仓 `allow_auto_merge: false`（Free 私仓，
   实测 `gh api repos/bukahou/geass-v3` 确认），`--auto` 打不上时 **gh 不报错而是立即执行普通合并**。
@@ -373,20 +415,27 @@ Multi-arch：`linux/amd64,linux/arm64`（X10A amd64 + raspi arm64 兼容）
 
 ```
 .github/workflows/
-├── test.yml      ← push to dev + PR (dev→main) 触发, go build + vet + test
-└── release.yml   ← push to main 触发 (PR squash 后), build + push DockerHub
-                     job: changes → build (Go 6 服务 matrix) + web (前端 SSR, 独立 job)
+├── test.yml      ← push 到 dev / feature/**, 或 PR 到 dev / main; go build + vet + test
+└── release.yml   ← push 到 dev / main; 由 plan job 按分支分流到两个环境
+                     job: plan → build (Go 7 服务 matrix) + web + web-admin (各自独立 job)
 deploy/docker/
-├── Dockerfile        ← 参数化 (ARG SERVICE), 6 个 Go 服务共用
+├── Dockerfile        ← 参数化 (ARG SERVICE), 7 个 Go 服务共用; builder 钉 $BUILDPLATFORM + 交叉编译
 └── .dockerignore
-web/
-├── Dockerfile        ← 前端 SSR 专用 (node + .next/standalone), 不走 deploy/docker
-└── .dockerignore
+web/ 与 web-admin/
+└── Dockerfile        ← 前端 SSR 专用 (node + .next/standalone), 不走 deploy/docker
 ```
 
 前端为何独立成 job 而非并进 matrix：Go 服务共用一个参数化 Dockerfile，前端是完全不同的
 构建链（node + next build standalone），塞进同一 matrix 要加一堆条件分支。
-`changes` job 的 `services` 数组因此**显式排除 `web`**，否则前端会被当成 Go 服务构建。
+`plan` job 的 `services` 数组因此**显式排除 `web` 与 `web-admin`**，否则会被当成 Go 服务构建。
+
+⛔ **不拆 amd64/arm64 两个 job**（atlhyper 是拆的，这里刻意不同）：拆的目的是逃离 QEMU，
+而本仓三个 Dockerfile 的 builder 阶段全部 `--platform=$BUILDPLATFORM` 加交叉编译，
+**没有一行代码在 QEMU 里执行过**（实测 `Setup QEMU` 只花 9.5 秒装 binfmt，装完从不使用，已删）。
+拆的代价是一整套 digest 传递机制加 job 数翻倍，而本仓是私有仓、arm64 runner 按分钟计费。
+
+⚠️ **`dorny/paths-filter` 必须显式写 `base: ${{ github.ref_name }}`**：它默认拿仓库默认分支
+当基准，在 dev 上会算成「dev 与 main 的全部差异」，dev 领先多少就全量命中多少。
 
 ### `cmd/devstack/` 例外
 
@@ -425,7 +474,9 @@ web/
   - **例外**: `pkg/server/{nethttp,chi,echo,gin}/` 是 types.Server 接口的多份实现, 属训练资产
     (见「设计原则 #10」), 由 `cmd/*/main.go` 的 `_` import 择一启用, 默认 nethttp。
     这三个框架因此出现在 go.mod, 是有意为之而非疏漏
-- ❌ **直接 push main**（必须经 dev → main PR + auto-merge）
+- ❌ **直接 push main**（必须经 dev → main PR + squash）
+- ❌ **直接 commit / push 到 dev**（日常开发在 `feature/**`，经 PR 合进 dev）
+- 🔴 **合并 dev → main 或点 prod 的 Argo SYNC**（开发未结束期间禁止上 prod，用户 2026-09-06 裁定）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）
 - ❌ **因"静态导出不支持"而放弃 SSR 侧的功能**（`output: "export"` 是附带产物，见「设计原则 #12」）。

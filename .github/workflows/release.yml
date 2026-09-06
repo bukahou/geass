@@ -41,6 +41,11 @@ on:
       - "docs/**"
       - "LICENSE"
   workflow_dispatch:
+    inputs:
+      services:
+        description: "强制构建这些服务 (逗号分隔, 例: web,web-admin 或 auth,user)。留空 = 照常按 path filter 判断"
+        required: false
+        default: ""
 
 concurrency:
   # ⭐ 带 ref: dev 与 main 的发布互不排队 (两个环境本来就该能并行发)
@@ -61,8 +66,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       services: ${{ steps.set-services.outputs.services }}
-      web: ${{ steps.filter.outputs.web }}
-      web-admin: ${{ steps.filter.outputs.web-admin }}
+      # ⚠️ 优先取 set-services 的值 (手动强制构建时它会覆盖 filter 的结果),
+      #    为空才回落到 path filter —— 顺序反了会让强制构建对前端失效。
+      web: ${{ steps.set-services.outputs.web || steps.filter.outputs.web }}
+      web-admin: ${{ steps.set-services.outputs.web-admin || steps.filter.outputs.web-admin }}
       env_dir: ${{ steps.env.outputs.dir }}
       tag_prefix: ${{ steps.env.outputs.prefix }}
       api_url: ${{ steps.env.outputs.api_url }}
@@ -174,11 +181,32 @@ jobs:
             web-admin:
               - 'web-admin/**'
 
+      # ⭐ 手动强制构建 (workflow_dispatch 时填 services 输入)。
+      #
+      # 为什么需要它: path filter 只在"文件真的改了"时才建, 这是对的 ——
+      # 但有几种情况需要在【没有代码改动】的前提下补一次构建:
+      #   · 新环境刚建好, 某个服务还没有对应环境的镜像 (dev 的前端就是这样:
+      #     NEXT_PUBLIC_* 是 build-time 烙进去的, 必须用 dev 的域名重建一次)
+      #   · 上游基础镜像有安全更新, 想重建但源码没动
+      #   · 调 CI 本身时只想跑一个服务, 不想等 9 个
+      # ⛔ 替代做法是"改一行注释骗触发", 那会往仓库里塞无意义的提交 —— 不做。
       - name: Build services array
         id: set-services
         env:
           FILTER_OUTPUTS: ${{ toJSON(steps.filter.outputs) }}
+          FORCE: ${{ github.event.inputs.services }}
         run: |
+          if [ -n "${FORCE}" ]; then
+            echo "⭐ 手动指定构建: ${FORCE}"
+            # 逗号分隔 → JSON 数组; web / web-admin 走各自的独立 job, 从数组里剔除
+            arr=$(echo "${FORCE}" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' \
+                  | jq -R . | jq -sc 'map(select(. != "web" and . != "web-admin"))')
+            echo "services=$arr"                                             >> "$GITHUB_OUTPUT"
+            echo "web=$(echo "${FORCE}" | grep -qw web && echo true || echo false)"             >> "$GITHUB_OUTPUT"
+            echo "web-admin=$(echo "${FORCE}" | grep -qw web-admin && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            echo "Go 服务: $arr"
+            exit 0
+          fi
           echo "原始 filter outputs: $FILTER_OUTPUTS"
           # 从 outputs 里挑 value="true" 的 key, 排除两个非 Go 服务的 key:
           #   shared —— YAML anchor, 不是服务名
