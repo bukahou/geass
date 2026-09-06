@@ -10,7 +10,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // 这两条测试守的是 2026-09-05 生产实测的【账号接管链】:

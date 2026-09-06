@@ -13,7 +13,7 @@ import (
 
 	"github.com/bukahou/geass-v3/internal/gateway/client"
 	"github.com/bukahou/geass-v3/internal/gateway/config"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // stubAuth 按 token 字面量返回固定 claims, 不触网。

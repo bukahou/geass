@@ -10,7 +10,7 @@ import (
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // ⭐ 计数表不存在时: 登录必须仍然可用 (且防护降级可见)

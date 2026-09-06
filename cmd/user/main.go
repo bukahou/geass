@@ -23,9 +23,10 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/service"
 	"github.com/bukahou/geass-v3/pkg/cache"
 	"github.com/bukahou/geass-v3/pkg/gormdb"
-	"github.com/bukahou/geass-v3/pkg/localauth"
 	otelx "github.com/bukahou/geass-v3/pkg/otel"
 	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/gokit/localauth"
+	"github.com/bukahou/gokit/localauth/redisstore"
 
 	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
 )
@@ -251,10 +252,10 @@ func buildUserRevocationStore(cfg config.Config) (localauth.RevocationStore, err
 	case "", "none":
 		return nil, nil
 	case "redis":
-		return localauth.NewRedisRevocationStore(
+		return redisstore.NewRedisRevocationStore(
 			cfg.RedisURL, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
 	case "redis-sentinel":
-		return localauth.NewRedisSentinelRevocationStore(
+		return redisstore.NewRedisSentinelRevocationStore(
 			cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB,
 			cfg.RevocationKeyPrefix, cfg.RevocationTTL)
 	default:

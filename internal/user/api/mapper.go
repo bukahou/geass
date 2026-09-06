@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 

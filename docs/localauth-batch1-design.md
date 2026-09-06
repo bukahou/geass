@@ -1,5 +1,7 @@
 # `pkg/localauth` 第一批 · 实现设计 **v2（交付版）**
 
+> ⚠️ 2026-09-06 起本包已剥离为独立模块 `github.com/bukahou/gokit/localauth`（案卷 §38），本文是孵化期设计记录，路径以 gokit 仓为准。
+
 > **来源**：cross-exam 005 交付清单第 20 节（用户 2026-09-04 批准范围）。
 > **范围**：守卫 + 密码哈希 + 注册准入。**三个接口**。
 > ⛔ 注册编排与找回属第二批 → `CodeStore` / `Mailer` / `RecoveryAddressResolver` **不在本批**。

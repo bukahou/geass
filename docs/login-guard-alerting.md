@@ -8,12 +8,12 @@
 
 ## 信号从哪来
 
-geass 的登录守卫（`pkg/localauth`）发审计事件 → `internal/user` 写 slog →
+geass 的登录守卫（`github.com/bukahou/gokit/localauth`）发审计事件 → `internal/user` 写 slog →
 OTLP → Collector → `atlhyper.otel_logs`。
 
 **⛔ 告警按 `LogAttributes['event']` 匹配，不要按 `Body`（msg）。**
 msg 是中文、给人读的，随时会被改措辞；`event` 是稳定标识，
-一旦发布**不改名**（`pkg/localauth` 有 `TestEventKind_值不可改名` 钉死）。
+一旦发布**不改名**（gokit/localauth 有 `TestEventKind_值不可改名` 钉死）。
 
 | event | 语义 | 级别 | 是否降级 |
 |---|---|---|---|

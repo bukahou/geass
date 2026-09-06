@@ -19,7 +19,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/internal/user/service"
 	"github.com/bukahou/geass-v3/pkg/cache"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // Deps 是 Register 的依赖集合 (依赖较多, 用 struct 封装清晰)。

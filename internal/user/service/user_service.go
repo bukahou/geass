@@ -9,7 +9,7 @@ import (
 
 	"github.com/bukahou/geass-v3/pkg/binuuid"
 	"github.com/bukahou/geass-v3/pkg/cache"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"

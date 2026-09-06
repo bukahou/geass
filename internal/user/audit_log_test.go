@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // TestAuditToSlog_每个事件都必须产出日志 守的是【安静地什么都不做】这种失败。
