@@ -5,7 +5,7 @@ go 1.26.6
 require (
 	connectrpc.com/connect v1.19.2
 	github.com/bukahou/akasha/pkg/oidcrp v0.1.0
-	github.com/bukahou/gokit/localauth v0.1.2
+	github.com/bukahou/gokit/localauth v0.1.3
 	github.com/caarlos0/env/v11 v11.4.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-chi/chi/v5 v5.2.5

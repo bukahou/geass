@@ -91,25 +91,51 @@ func (s *failureStore) Peek(ctx context.Context, key string) (localauth.FailureS
 	}, nil
 }
 
-// Bump 原子自增。
+// Bump 原子自增, 返回【本次自增之后】的状态。
 //
-// ⚠️ 必须是单条语句。写成「先 Peek 再 Save」在多副本下有读-改-写竞态:
+// ⚠️ 自增必须是单条语句。写成「先 Peek 再 Save」在多副本下有读-改-写竞态:
 // gateway 跑 3 副本时, 并发的失败请求可能都读到同一个旧值, 最终只 +1 ——
 // 计数丢失, 而这个丢失没有任何症状, 只是防护变松了。
 //
-// 自增之后再读一次是为了拿到【自增后】的状态: 判定依赖的是新值。
-// 这两步之间即使有别的请求插进来, 拿到的也只会是一个更大的计数 ——
-// 更保守, 不会误放行。
+// ⭐ 自增与回读必须在【同一个事务】里 (2026-09-06 修正)。
+//
+// 原先是「UPSERT 提交, 再单独 SELECT」: 自增本身原子, 但回读不在同一区间,
+// 并发时读到的可能是别人那一次的计数。方向上偏保守 (计数只增, 读到的只会更大,
+// 于是提前拒绝而非误放行), 但判定依赖的是【我这一次】的值 ——
+// 契约 (gokit/localauth FailureStore.Bump) 要求 n 次并发返回 1..n 的一个排列,
+// 旧写法过不了那条断言。
+//
+// InnoDB 在事务里的 UPSERT 会把该行的锁持有到 commit, 所以事务内的 SELECT
+// 读到的必然是自己那一次自增的结果。
 func (s *failureStore) Bump(ctx context.Context, key string, now time.Time) (localauth.FailureState, error) {
 	sql := fmt.Sprintf(
 		"INSERT INTO `%s` (`key`, count, first_fail_at, last_fail_at) VALUES (?, 1, ?, ?) "+
 			"ON DUPLICATE KEY UPDATE count = count + 1, last_fail_at = VALUES(last_fail_at)",
 		s.table)
 
-	if err := s.db.WithContext(ctx).Exec(sql, key, now, now).Error; err != nil {
-		return localauth.FailureState{}, fmt.Errorf("累加失败计数: %w", err)
+	var state localauth.FailureState
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(sql, key, now, now).Error; err != nil {
+			return fmt.Errorf("累加失败计数: %w", err)
+		}
+		var row failureRow
+		if err := tx.Table(s.table).Where("`key` = ?", key).Take(&row).Error; err != nil {
+			// ⚠️ 这里【不能】把 ErrRecordNotFound 当成零计数放过:
+			// 刚 UPSERT 完必然有行, 查不到说明存储出了问题, 而返回零计数
+			// 会让守卫以为"这是第一次失败", 退避被无声重置。
+			return fmt.Errorf("回读失败计数: %w", err)
+		}
+		state = localauth.FailureState{
+			Count:       row.Count,
+			FirstFailAt: row.FirstFailAt,
+			LastFailAt:  row.LastFailAt,
+		}
+		return nil
+	})
+	if err != nil {
+		return localauth.FailureState{}, err
 	}
-	return s.Peek(ctx, key)
+	return state, nil
 }
 
 func (s *failureStore) Reset(ctx context.Context, key string) error {

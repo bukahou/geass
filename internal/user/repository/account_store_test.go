@@ -89,6 +89,12 @@ func TestAccountStore_建号(t *testing.T) {
 	}
 
 	// 唯一冲突 → 业务码, 不是 500
+	// ⚠️ 下面两次建号【期望失败】, 但若唯一索引没拦住就会留下真实的用户行 ——
+	// 那正是要发现的缺陷, 所以先登记清理再调用, 不能等断言过了才清。
+	t.Cleanup(func() {
+		db.Exec("DELETE FROM users WHERE username IN (?, ?) OR email IN (?, ?)",
+			"reg"+tag, "other"+tag, "reg"+tag+"@example.invalid", "other"+tag+"@example.invalid")
+	})
 	_, err = store.CreateAccount(ctx, localauth.NewAccount{Username: "reg" + tag, Email: "other" + tag + "@example.invalid", PasswordHash: "x"})
 	if localauth.CodeOf(err) != localauth.CodeUsernameTaken {
 		t.Errorf("用户名冲突应为 CodeUsernameTaken, got %v", err)
