@@ -8,7 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // NewFailureStore 返回一个落库的 localauth.FailureStore。

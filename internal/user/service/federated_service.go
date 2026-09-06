@@ -13,7 +13,7 @@ import (
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // FederatedLoginInput 第三方登录的入参。

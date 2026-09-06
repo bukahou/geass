@@ -12,7 +12,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // 批次四三条流程的【真库】端到端: 真 verification_tokens 表 + 真 users 表 + 真会话表。

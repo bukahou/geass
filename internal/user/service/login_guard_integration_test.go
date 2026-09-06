@@ -18,7 +18,7 @@ import (
 	"github.com/bukahou/geass-v3/internal/user/client"
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/internal/user/repository"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // 端到端: 真数据库 + 真守卫 + 真 repository。

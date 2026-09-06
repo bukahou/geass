@@ -8,7 +8,7 @@ import (
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // account_store_test.go —— 把 18.3.2 / 18.3.3 / 18.3.5 从「碰巧没人改」变成【钉死】。

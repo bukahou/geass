@@ -9,7 +9,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 
 	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
 	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"

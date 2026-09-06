@@ -236,7 +236,7 @@ ERROR 的数量应该少到**每一条都值得看**。
 
 **部署**
 - **容器化**: 6 个独立镜像
-- **集群目标**: `zgmf`（家庭集群，k0s 7 节点 + Cilium Gateway API；集群内无 mTLS）
+- **集群目标**: `requiem`（家庭集群，kubectl context 名仍为 `zgmf`；k0s 7 节点 + Cilium Gateway API；集群内无 mTLS）
 
 ### 🟡 待决策
 
@@ -268,7 +268,7 @@ ERROR 的数量应该少到**每一条都值得看**。
 - **前端两个产物（见「设计原则 #12」）**：
   - **SSR（主力）**：`release.yml` 的 `web` job → `bukahou/geass-v3-web` 镜像 → Config 仓 → Argo CD → K8s
   - **静态（附带）**：CF Pages 自行监听 `main` 构建，出口目录 `out/`。**构建命令必须是 `npm run build:static`**——`npm run build` 现在产的是 SSR 的 `.next/standalone`，CF 找不到 `out/` 会部署失败
-- **目标集群**：`zgmf`（家庭集群，k0s 7 节点，VIP `192.168.0.250`；Cilium Gateway API 入口，集群内无 mTLS）
+- **目标集群**：`requiem`（家庭集群，kubectl context 名仍为 `zgmf`；k0s 7 节点，VIP `192.168.0.250`；Cilium Gateway API 入口，集群内无 mTLS）
 - **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
 - **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
 

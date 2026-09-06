@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // ============ 找回密码 (批次四 ④) / 改邮箱 (⑩) —— 编排整个在模块 ============

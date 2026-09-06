@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // ⭐ TestBuildAdmission_无法识别的取值必须报错

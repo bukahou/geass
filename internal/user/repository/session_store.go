@@ -10,7 +10,7 @@ import (
 
 	"github.com/bukahou/geass-v3/internal/user/model"
 	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // NewSessionStore 返回 localauth.SessionStore 的落库实现。

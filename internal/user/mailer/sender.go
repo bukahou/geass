@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // VerificationSender 把模块的 MessageSender 契约适配到本应用的 Mailer + 模板。

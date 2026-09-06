@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/pkg/localauth"
+	"github.com/bukahou/gokit/localauth"
 )
 
 // NewVerificationStore 返回 localauth.VerificationStore 的落库实现 (verification_tokens 表)。
