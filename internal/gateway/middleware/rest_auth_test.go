@@ -101,7 +101,7 @@ func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
 func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMiddleware {
 	paths := []string{"/api/auth/login", "/api/auth/register", "/api/auth/register/send-code",
 		"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout"}
-	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/album", "/api/tracks", "/api/tags", "/api/auth/oidc"}
+	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/albums", "/api/tracks", "/api/auth/oidc"}
 	role := []string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}
 	admin := []string{"/api/admin"}
 	if t != nil {
@@ -232,10 +232,47 @@ func serve(t *testing.T, path, token string) int {
 }
 
 func TestRESTAuth_PublicPrefixes(t *testing.T) {
-	// 媒体浏览与登录注册无需 token
-	for _, p := range []string{"/api/anime/query", "/api/drama/detail", "/api/movie/ranking", "/api/auth/login", "/api/tags"} {
+	// 媒体浏览与登录注册无需 token。
+	//
+	// ⚠️ 这里的每个路径都必须是 api/openapi/gateway.yaml 里【真实存在】的端点。
+	// 2026-09-06 移除了 "/api/tags": 契约里 0 处、生产实测 404 —— 它从来不存在,
+	// 那条断言测的是一个虚构端点, 只能证明"某个不存在的路径会被放行"。
+	// 真正的 tag 端点是 /api/anime/used-tags、/api/movie/by-tags 等, 由资源族前缀覆盖。
+	for _, p := range []string{
+		"/api/anime/query", "/api/drama/detail", "/api/movie/ranking",
+		"/api/albums/query",    // ⭐ 段边界匹配后, 它必须靠 "/api/albums" 而非蒙对 "/api/album"
+		"/api/anime/used-tags", // 真实的 tag 端点长这样
+		"/api/auth/login",
+	} {
 		if got := serve(t, p, ""); got != http.StatusOK {
 			t.Errorf("%s 无 token 应放行, got %d", p, got)
+		}
+	}
+}
+
+// TestRESTAuth_前缀命中必须落在路径段边界 钉住 hasAnyPrefix 的边界语义。
+//
+// ⛔ 纯文本前缀会让 "/api/album" 蒙对 "/api/albums/query" —— 实测那条豁免的
+// 3 个命中【全部】靠这个巧合。它今天不开洞(专辑端点本就该公开), 但反过来
+// 一条本意只覆盖 /api/x 的前缀会悄悄覆盖 /api/xyz 整棵子树。
+func TestRESTAuth_前缀命中必须落在路径段边界(t *testing.T) {
+	mw := NewRESTAuth(stubAuth{}, stubPerms{},
+		nil, []string{"/api/anime"}, nil, nil, nil)
+
+	for _, c := range []struct {
+		path string
+		want bool
+		why  string
+	}{
+		{"/api/anime", true, "前缀自身"},
+		{"/api/anime/query", true, "下一段"},
+		{"/api/anime/x/y", true, "更深的段"},
+		{"/api/animesomething", false, "⛔ 只是文本相同, 不是同一个路径段"},
+		{"/api/anime-admin", false, "⛔ 同上, 连字符接续"},
+		{"/api/anim", false, "更短"},
+	} {
+		if got := mw.isPublic(c.path); got != c.want {
+			t.Errorf("isPublic(%q) = %v, want %v —— %s", c.path, got, c.want, c.why)
 		}
 	}
 }

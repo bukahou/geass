@@ -286,7 +286,21 @@ func (m *RESTAuthMiddleware) isPublic(path string) bool {
 // ⛔ 不要再拿它做公开豁免的主判定 —— 那正是 2026-09-06 修掉的形状, 见 isPublic。
 func hasAnyPrefix(path string, prefixes []string) bool {
 	for _, p := range prefixes {
-		if p != "" && strings.HasPrefix(path, p) {
+		if p == "" {
+			continue
+		}
+		// ⭐⭐ 命中点必须落在【路径段边界】: path == p, 或 path 以 p+"/" 开头。
+		//
+		// ⛔ 纯 strings.HasPrefix 的边界是【文本的】, 不是路径段的 ——
+		// 于是 "/api/album" 会蒙对 "/api/albums/query"。实测: 那条前缀的 3 个命中
+		// 【全部】靠这个巧合, 段边界命中是 0, 而规格里根本没有 /api/album/ 端点。
+		//
+		// ⚠️ 它今天不开洞(三个专辑端点本来就该公开), 但埋着两个陷阱:
+		//   · 有人"顺手规整"成 "/api/album/" 补个斜杠 → 三个端点当场 401
+		//   · 反过来, 一条本意只覆盖 /api/x 的前缀会悄悄覆盖 /api/xyz 整棵子树
+		// ⭐ 这正是本次修复要消灭的那个形状 —— 只改主判定而留着这一层,
+		//   等于把同一个坑搬进了例外表。
+		if path == p || strings.HasPrefix(path, strings.TrimSuffix(p, "/")+"/") {
 			return true
 		}
 	}

@@ -92,7 +92,7 @@ type Config struct {
 	//
 	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass-v3/config.yaml)
 	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/album,/api/tracks,/api/tags,/api/auth/oidc"`
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/albums,/api/tracks,/api/auth/oidc"`
 
 	// RESTPublicPaths 免认证的【精确路径】—— 路径必须完全相等才放行。
 	//
