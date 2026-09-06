@@ -36,7 +36,8 @@ import (
 type RESTAuthMiddleware struct {
 	authClient     client.AuthClient
 	permClient     client.PermissionClient
-	publicPrefixes []string
+	publicPaths    map[string]struct{} // ⭐ 精确匹配, 绝大多数端点在这里
+	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外 (资源族)
 	adultPrefixes  []string
 	adminPrefixes  []string
 	logger         *slog.Logger
@@ -65,6 +66,7 @@ func WithRevocationChecker(c *localauth.RevocationChecker) RESTAuthOption {
 func NewRESTAuth(
 	authClient client.AuthClient,
 	permClient client.PermissionClient,
+	publicPaths []string,
 	publicPrefixes, adultPrefixes, adminPrefixes []string,
 	logger *slog.Logger,
 	opts ...RESTAuthOption,
@@ -75,6 +77,7 @@ func NewRESTAuth(
 	m := &RESTAuthMiddleware{
 		authClient:     authClient,
 		permClient:     permClient,
+		publicPaths:    toSet(publicPaths),
 		publicPrefixes: publicPrefixes,
 		adultPrefixes:  adultPrefixes,
 		adminPrefixes:  adminPrefixes,
@@ -120,8 +123,10 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		// 旧头。前端与下游尚未全部改完期间它仍可能被读到, 一并剥离。
 		r.Header.Del(legacyMetadataKeyRole)
 
-		// 1. 公开前缀 → 直接放行
-		if hasAnyPrefix(path, m.publicPrefixes) {
+		// 1. 公开端点 → 直接放行。
+		//    ⭐ 先查【精确集合】, 再查【显式前缀】—— 顺序无关正确性, 但精确表是主路径:
+		//    忘记登记的新端点会落到下面的"一律需登录", 而不是被某个前缀顺手放行。
+		if m.isPublic(path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -248,29 +253,37 @@ func (m *RESTAuthMiddleware) deny(w http.ResponseWriter, status int, code, msg s
 	_, _ = w.Write([]byte(`{"code":"` + code + `","message":"` + msg + `"}`))
 }
 
+// toSet 把切片变成集合。
+func toSet(items []string) map[string]struct{} {
+	m := make(map[string]struct{}, len(items))
+	for _, it := range items {
+		if it != "" {
+			m[it] = struct{}{}
+		}
+	}
+	return m
+}
+
+// isPublic 判断 path 是否免认证。
+//
+// ⭐⭐ 精确集合优先, 前缀是【显式声明的例外】—— 这个形状本身就是防御。
+//
+// 前缀匹配的失败方向是反的: 忘记登记的新端点会【放弃认证】。改成精确为主之后,
+// 忘记登记的后果变成"用户抱怨登录了还是 401" —— 几分钟就发现;
+// 而漏放行的后果是"端点裸奔" —— 可能几个月没人发现。
+// ⛔ 两种失败不对称, 所以默认必须偏向"要求认证"那一侧。
+func (m *RESTAuthMiddleware) isPublic(path string) bool {
+	if _, ok := m.publicPaths[path]; ok {
+		return true
+	}
+	return hasAnyPrefix(path, m.publicPrefixes)
+}
+
 // hasAnyPrefix 判断 path 是否命中任一前缀。
 //
-// 🔴 已知形状缺陷 (2026-09-06 生产实测确认, 待单独 PR 修):
-//
-// 豁免判定用【前缀】匹配, 于是任何以已豁免路径开头的新端点都会被静默放行。
-// 生产实测 (geass-api.bukahou.com):
-//
-//	/api/auth/login-anything → 404   ← 前缀命中, 【跳过了验签】, 到路由层才发现不存在
-//	/api/auth/logout-all     → 404   ← 同上
-//	/api/user/info-x         → 401   ← 不在豁免清单, 正常要求认证
-//
-// 404 与 401 的差别就是证据: 前者说明请求已经穿过认证中间件。
-//
-// ⚠️ 当下【没有】真实的洞 —— 那些前缀命中的路径恰好都不存在。但失败方向是反的:
-// 今天谁加一个 /api/auth/logout-all 或 /api/auth/refresh-token, 它会静默成为公开端点,
-// 没有报错、没有日志、测试也不会红。
-//
-// ⛔ #49 那次收窄的是【清单】(数据), 这次要改的是【匹配方式】(形状) ——
-// 数据修完还会再长回来, 形状不修就一直在。
-//
-// 修法 (melete 提, 已认可): 豁免改成【精确路径集合】, 忘记登记的新端点会【要求认证】
-// 而不是放弃认证。/api/auth/oidc 确实需要前缀 (回调有子路径), 所以做成
-// 「精确集合 + 显式声明的少数前缀」两张表, 而不是一张前缀表。
+// ⚠️ 它【只】该用于显式声明的前缀例外 (资源族, 见 config 的 RESTPublicPrefixes 注释)
+// 与权限门禁 (命中只会多查一次权限, 方向安全)。
+// ⛔ 不要再拿它做公开豁免的主判定 —— 那正是 2026-09-06 修掉的形状, 见 isPublic。
 func hasAnyPrefix(path string, prefixes []string) bool {
 	for _, p := range prefixes {
 		if p != "" && strings.HasPrefix(path, p) {

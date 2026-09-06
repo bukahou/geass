@@ -144,6 +144,7 @@ func main() {
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
 		client.NewPermissionClient(userClients),
+		cfg.RESTPublicPathList(),
 		cfg.RESTPublicPrefixList(),
 		cfg.RESTRolePrefixList(),
 		cfg.RESTAdminPrefixList(),

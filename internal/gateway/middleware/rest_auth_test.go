@@ -99,23 +99,31 @@ func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
 }
 
 func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMiddleware {
-	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/album", "/api/tracks", "/api/tags", "/api/auth/login", "/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout", "/api/auth/oidc"}
+	paths := []string{"/api/auth/login", "/api/auth/register", "/api/auth/register/send-code",
+		"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout"}
+	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/album", "/api/tracks", "/api/tags", "/api/auth/oidc"}
 	role := []string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}
 	admin := []string{"/api/admin"}
 	if t != nil {
 		c := prodPrefixes(t)
-		pub, role, admin = c.RESTPublicPrefixList(), c.RESTRolePrefixList(), c.RESTAdminPrefixList()
+		paths, pub, role, admin = c.RESTPublicPathList(), c.RESTPublicPrefixList(), c.RESTRolePrefixList(), c.RESTAdminPrefixList()
 	}
-	return NewRESTAuth(stubAuth{}, pc, pub, role, admin, nil)
+	return NewRESTAuth(stubAuth{}, pc, paths, pub, role, admin, nil)
 }
 
-// TestRESTAuth_前缀表与生产默认值一致 是上面那段注释的【可执行版本】。
-func TestRESTAuth_前缀表与生产默认值一致(t *testing.T) {
+// TestRESTAuth_豁免表与生产默认值一致 是上面那段注释的【可执行版本】。
+//
+// ⚠️ 判据用真实的 isPublic, ⛔ 不用 hasAnyPrefix ——
+// 这条测试的旧版本正是拿 hasAnyPrefix 当判据的, 于是它【无法发现前缀匹配本身的问题】:
+// 用被测对象的一半去验被测对象, 前缀延伸出来的端点在它眼里永远是"应该公开的"。
+func TestRESTAuth_豁免表与生产默认值一致(t *testing.T) {
 	c := prodPrefixes(t)
-	pub := c.RESTPublicPrefixList()
+	mw := NewRESTAuth(stubAuth{}, stubPerms{},
+		c.RESTPublicPathList(), c.RESTPublicPrefixList(),
+		c.RESTRolePrefixList(), c.RESTAdminPrefixList(), nil)
 
-	// ⭐ /api/auth 【整棵子树】不得公开 —— 那正是 sessions 缺口的成因。
-	for _, p := range pub {
+	// ⭐ /api/auth 【整棵子树】不得作为公开前缀 —— 那正是 sessions 缺口的成因。
+	for _, p := range c.RESTPublicPrefixList() {
 		if p == "/api/auth" || p == "/api/auth/" {
 			t.Fatalf("⛔ 公开前缀含 %q: 它会把整个 auth 子树变成公开, "+
 				"新加的需登录端点 (如 /api/auth/sessions) 将从不被验签", p)
@@ -129,17 +137,47 @@ func TestRESTAuth_前缀表与生产默认值一致(t *testing.T) {
 		"/api/auth/refresh", "/api/auth/logout",
 		"/api/auth/oidc/start", "/api/auth/oidc/callback",
 	} {
-		if !hasAnyPrefix(p, pub) {
-			t.Errorf("%s 应当公开, 却不在公开前缀表内 —— 登录流程会断", p)
+		if !mw.isPublic(p) {
+			t.Errorf("%s 应当公开, 却不免认证 —— 登录流程会断", p)
 		}
 	}
 
 	// ⭐ 靠 x-user-id / sid 判定身份的端点必须【不】公开。
+	for _, p := range []string{"/api/auth/sessions", "/api/auth/sessions/42"} {
+		if mw.isPublic(p) {
+			t.Errorf("⛔ %s 免认证了: 它需要登录, 公开意味着永远拿不到 x-user-id", p)
+		}
+	}
+
+	// ⭐⭐ 这次修的形状本身: 在已豁免路径后面接任何东西, 都【不】得被顺带放行。
+	//
+	// 两个宿主各撞过一次同一形状:
+	//   · melete 阶段 4 的第一个新端点 /auth/password/change 撞上清单里的 /auth/password
+	//     ⇒ 前缀匹配下改密端点会变成公开的 (任何人改任何人密码)
+	//   · 本仓的 /api/auth/register/send-code 免认证是对的, 但它成立的原因是恰好落在
+	//     /api/auth/register 前缀下 —— 同一形状, 只是撞对了方向
+	// ⛔ 所以这些必须全部拒绝, 哪怕它们今天还不存在。
 	for _, p := range []string{
-		"/api/auth/sessions", "/api/auth/sessions/42",
+		"/api/auth/login-anything",     // 生产实测返回 404 而非 401 (说明穿过了认证层)
+		"/api/auth/logout-all",         // 像是将来会加的"登出全部设备"
+		"/api/auth/refresh-debug",      //
+		"/api/auth/register/verify",    // 像是将来会加的"查邮箱是否已注册"
+		"/api/auth/reset-password-x",   //
+		"/api/auth/forgot-password/v2", //
 	} {
-		if hasAnyPrefix(p, pub) {
-			t.Errorf("⛔ %s 落在公开前缀内: 它需要登录, 公开意味着永远拿不到 x-user-id", p)
+		if mw.isPublic(p) {
+			t.Errorf("⛔⛔ %s 被顺带放行了 —— 前缀匹配又回来了。"+
+				"忘记登记的新端点必须【要求认证】而不是放弃认证", p)
+		}
+	}
+
+	// ⭐ 资源族前缀是【正当用法】, 必须保留: 它们下面整族只读查询都该公开。
+	for _, p := range []string{
+		"/api/anime/query", "/api/anime/used-tags", "/api/movie/ranking",
+		"/api/drama/detail", "/api/tracks/random", "/api/albums/query",
+	} {
+		if !mw.isPublic(p) {
+			t.Errorf("%s 应当公开 (资源族前缀), 却被拒 —— 前端首页会全线 401", p)
 		}
 	}
 }
@@ -539,6 +577,7 @@ func serveWithRevocation(
 	mw := newTestMiddlewareCfg(t, stubPerms{})
 	localauth.NewRevocationChecker(store)
 	mw = NewRESTAuth(stubAuthWithIAT{iat: iat}, stubPerms{},
+		prodPrefixes(t).RESTPublicPathList(),
 		prodPrefixes(t).RESTPublicPrefixList(),
 		prodPrefixes(t).RESTRolePrefixList(),
 		prodPrefixes(t).RESTAdminPrefixList(),
