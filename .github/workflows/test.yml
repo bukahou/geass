@@ -17,9 +17,13 @@ name: test
 
 on:
   push:
-    branches: [dev]
+    # ⭐ feature/** 也跑: 开发流程是 feature → dev → 在 dev 环境验收 → main,
+    #    开发中随时 commit 就该拿到反馈, 而不是等合进 dev 才知道编译不过。
+    #    ⛔ feature 分支【不】触发 release.yml (那边只认 dev / main), 不产镜像。
+    branches: [dev, "feature/**"]
   pull_request:
-    branches: [main]
+    # feature → dev 与 dev → main 两道 PR 都要过。
+    branches: [dev, main]
 
 # 同 ref 重复 push 时取消旧的 (节省 GHA quota)
 concurrency:

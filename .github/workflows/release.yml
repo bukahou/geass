@@ -1,15 +1,27 @@
 ## ============================================================
 ## release.yml — Geass V3 CI 发布
 ## ============================================================
-## 触发:
-##   - push to main (PR squash merge 后自动触发)
-##   - workflow_dispatch (手动调试)
-## 行为:
-##   - 检测改动的服务 (path filter)
-##   - matrix per changed service:
-##       buildx build → push DockerHub bukahou/geass-v3-<svc>
-##       tag: v1.0.0-<sha7> (不可变) + latest
-##       platforms: linux/amd64,linux/arm64
+## 分支决定环境 (同一套流程, 两个出口):
+##   push dev  → tag `dev-<sha7>`     → 写 config 仓 apps/geass-v3/dev/   → Argo 自动同步
+##   push main → tag `v1.0.0-<sha7>`  → 写 config 仓 apps/geass-v3/prod/  → Argo 【手动】SYNC
+##
+## ⭐ latest 只在 main 打, dev 不推。
+##   理由不是"方便": 各 Deployment 清单里写着 image: ...:latest 作为默认值,
+##   虽然实际部署时被 kustomization 的 images 段覆盖, 但清单本身应当能独立 apply。
+##   让 latest 跟随【生产】版本, dev 的实验构建不污染它。
+##   ⛔ 部署清单【绝不能】依赖 latest 做版本控制 —— config 仓 kustomization 里的
+##      不可变 tag 才是唯一事实来源, 否则"线上跑的是哪个 commit"答不出来, 也没法回滚。
+##
+## ⛔ 为什么【不】拆 amd64/arm64 两个 job (atlhyper 是拆的, 这里刻意不同):
+##   拆 job 的目的是逃离 QEMU (在 amd64 上模拟 arm64 跑编译, 慢 5-10 倍)。
+##   geass-v3 用另一条路逃了同一个问题: 三个 Dockerfile 的 builder 阶段全部
+##   FROM --platform=$BUILDPLATFORM, Go 侧 CGO_ENABLED=0 GOARCH=$TARGETARCH 交叉编译,
+##   前端侧 next build 只跑一次再复制产物 —— 【没有一行代码在 QEMU 里执行过】。
+##   同一个目的两条路, 不必走两遍。而拆 job 的代价是引入一整套 digest 传递机制
+##   (push-by-digest / provenance:false / digest 写文件名传 artifact / imagetools 合 manifest),
+##   还会让 job 数翻倍 —— 本仓是私有仓, arm64 runner 按分钟计费。
+##   ⭐ 也正因为不经 QEMU, setup-qemu 那一步被删掉了 (装了从不使用, 每 job 白花 ~9.5s)。
+##
 ## cmd/devstack 不在 matrix (本地开发用, 不上 DockerHub)
 ## ============================================================
 
@@ -17,7 +29,10 @@ name: release
 
 on:
   push:
-    branches: [main]
+    # ⭐ dev 与 main 都触发, 由 plan job 按分支分流到两个环境。
+    # ⚠️ workflow 文件的版本按【被推送分支】决定 —— 推 dev 用的是 dev 分支上的本文件。
+    #    所以本文件只要在 dev 分支上, 就能对 dev 的 push 生效, 不必先合进 main。
+    branches: [dev, main]
     # 纯文档改动不触发发布。
     # ⚠️ 这里是【唯一】该做 .md 排除的地方 —— 不要再往下面 paths-filter 的
     # 各 filter 里塞 '!**/*.md'。原因见下方 filter 处的长注释。
@@ -28,6 +43,7 @@ on:
   workflow_dispatch:
 
 concurrency:
+  # ⭐ 带 ref: dev 与 main 的发布互不排队 (两个环境本来就该能并行发)
   group: release-${{ github.ref }}
   cancel-in-progress: false # release 不取消, 让每次合并都完整跑完
 
@@ -40,21 +56,47 @@ jobs:
   # ---------------------------------------------------------
   # Job 1: 检测改动 (输出 services JSON 数组给 matrix)
   # ---------------------------------------------------------
-  changes:
-    name: detect changes
+  plan:
+    name: plan
     runs-on: ubuntu-latest
     outputs:
       services: ${{ steps.set-services.outputs.services }}
       web: ${{ steps.filter.outputs.web }}
       web-admin: ${{ steps.filter.outputs.web-admin }}
+      env_dir: ${{ steps.env.outputs.dir }}
+      tag_prefix: ${{ steps.env.outputs.prefix }}
+      api_url: ${{ steps.env.outputs.api_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # ⭐ 分支 → 环境。三个输出一起定, 后面各 job 只消费不再判断分支,
+      #    避免"有的 job 判断了有的没判断"这种半截分流。
+      - name: Resolve environment
+        id: env
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            echo "dir=prod"                                   >> "$GITHUB_OUTPUT"
+            echo "prefix=${VERSION}"                          >> "$GITHUB_OUTPUT"
+            echo "api_url=https://geass-api.bukahou.com"      >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=dev"                                    >> "$GITHUB_OUTPUT"
+            echo "prefix=dev"                                 >> "$GITHUB_OUTPUT"
+            echo "api_url=https://geass-api-dev.bukahou.com"  >> "$GITHUB_OUTPUT"
+          fi
+          echo "本次发布 → 环境目录 $(grep '^dir=' "$GITHUB_OUTPUT" | cut -d= -f2)"
 
       - name: Path filter
         id: filter
         uses: dorny/paths-filter@v3
         with:
+          # ⚠️⚠️ 必须显式指定 base, ⛔ 不能省。
+          #    paths-filter 的 base 默认是【仓库默认分支】(main), 只有当 base 与
+          #    被推送分支相同时它才改用"push 前的那个 commit"比较。
+          #    所以在 main 上跑没问题 (默认值恰好等于被推分支), 但在 dev 上跑会变成
+          #    「dev 与 main 的全部差异」—— dev 领先多少就算进来多少, 过滤形同虚设。
+          #    (atlhyper 实测踩过; 本仓此前只在 main 跑, 所以从未暴露。)
+          base: ${{ github.ref_name }}
           filters: |
             # ⚠️⚠️ 绝对不要在下面任何 filter 里加 '!**/*.md' 这类否定规则。
             #
@@ -150,14 +192,14 @@ jobs:
   # ---------------------------------------------------------
   build:
     name: build ${{ matrix.service }}
-    needs: changes
-    if: needs.changes.outputs.services != '[]' && needs.changes.outputs.services != ''
+    needs: plan
+    if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10 # 近 10 次实测 2-4 分钟; 超时多半是 QEMU 挂死, 早失败早重跑
     strategy:
       fail-fast: false
       matrix:
-        service: ${{ fromJSON(needs.changes.outputs.services) }}
+        service: ${{ fromJSON(needs.plan.outputs.services) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -166,9 +208,9 @@ jobs:
         id: sha
         run: echo "sha7=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup QEMU (multi-arch)
-        uses: docker/setup-qemu-action@v3
-
+      # ⛔ 刻意【没有】setup-qemu: 三个 Dockerfile 的 builder 阶段都钉了
+      #    --platform=$BUILDPLATFORM 并做交叉编译, QEMU 从不参与任何一行代码的执行。
+      #    装它每个 job 白花 ~9.5 秒 (实测 release run 34023538084)。
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -188,8 +230,8 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-{2}:latest', env.REGISTRY, env.IMAGE_NAMESPACE, matrix.service) || '' }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
 
@@ -210,12 +252,13 @@ jobs:
           GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
           SHA7: ${{ steps.sha.outputs.sha7 }}
           SVC: ${{ matrix.service }}
-          VERSION: ${{ env.VERSION }}
+          VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+          ENV_DIR: ${{ needs.plan.outputs.env_dir }}
         run: |
           # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect, 见 CLAUDE.md)
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
-          cd /tmp/config/clusters/requiem/apps/geass-v3/prod
+          cd "/tmp/config/clusters/requiem/apps/geass-v3/${ENV_DIR}"
 
           # 1) 改本 service 的 image tag (matrix 6 并行, 各自只改自己一条)
           kustomize edit set image \
@@ -234,7 +277,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
-          git commit -m "deploy(geass-v3/${SVC}): ${VERSION}-${SHA7}"
+          git commit -m "deploy(geass-v3/${ENV_DIR}/${SVC}): ${VERSION}-${SHA7}"
           for i in 1 2 3 4 5; do
             git push && break
             echo "push 第 $i 次失败, 5s 后 pull --rebase 重试"
@@ -244,10 +287,14 @@ jobs:
 
       - name: Summary
         run: |
-          echo "## ✅ ${{ matrix.service }} pushed + Config 仓同步" >> $GITHUB_STEP_SUMMARY
-          echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- 镜像 (latest): \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Config 仓: \`clusters/requiem/apps/geass-v3/prod/source-${{ matrix.service }}.json\` 已更新" >> $GITHUB_STEP_SUMMARY
+          echo "## ✅ ${{ matrix.service }} → ${{ needs.plan.outputs.env_dir }} 已发布" >> $GITHUB_STEP_SUMMARY
+          echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ needs.plan.outputs.env_dir }}" = "prod" ]; then
+            echo "- 镜像 (latest): \`${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:latest\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- ⛔ dev 构建不推 latest" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "- Config 仓: \`clusters/requiem/apps/geass-v3/${{ needs.plan.outputs.env_dir }}/source-${{ matrix.service }}.json\` 已更新" >> $GITHUB_STEP_SUMMARY
 
   # ---------------------------------------------------------
   # Job 3: 前端 SSR 镜像 (独立于 Go 服务的 matrix)
@@ -261,8 +308,8 @@ jobs:
   #   CF Pages 的静态导出   = 附带产物, 由 CF 自己监听 main 构建 (npm run build:static)
   web:
     name: build web (SSR)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 实测冷构建 11 分钟 / 缓存命中 1-6 分钟; QEMU 下 arm64 曾挂 53 分钟 (2026-09-05)
     steps:
@@ -273,9 +320,9 @@ jobs:
         id: sha
         run: echo "sha7=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup QEMU (multi-arch)
-        uses: docker/setup-qemu-action@v3
-
+      # ⛔ 刻意【没有】setup-qemu: 三个 Dockerfile 的 builder 阶段都钉了
+      #    --platform=$BUILDPLATFORM 并做交叉编译, QEMU 从不参与任何一行代码的执行。
+      #    装它每个 job 白花 ~9.5 秒 (实测 release run 34023538084)。
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -292,14 +339,17 @@ jobs:
         with:
           context: web
           file: web/Dockerfile
+          # ⚠️ NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效 ——
+          #    所以 dev 与 prod 必须是【两个镜像】, 这里按环境切 API 域名。
+          #    (MEDIA_URL 两个环境共用同一个 CDN, 不切。)
           build-args: |
-            NEXT_PUBLIC_API_URL=https://geass-api.bukahou.com
+            NEXT_PUBLIC_API_URL=${{ needs.plan.outputs.api_url }}
             NEXT_PUBLIC_MEDIA_URL=https://s3-static.bukahou.com
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-web:latest', env.REGISTRY, env.IMAGE_NAMESPACE) || '' }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
 
@@ -313,11 +363,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
           SHA7: ${{ steps.sha.outputs.sha7 }}
-          VERSION: ${{ env.VERSION }}
+          VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+          ENV_DIR: ${{ needs.plan.outputs.env_dir }}
         run: |
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
-          cd /tmp/config/clusters/requiem/apps/geass-v3/prod
+          cd "/tmp/config/clusters/requiem/apps/geass-v3/${ENV_DIR}"
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-web=${IMAGE_NAMESPACE}/geass-v3-web:${VERSION}-${SHA7}
           cat > "source-web.json" <<EOF
@@ -328,7 +379,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
-          git commit -m "deploy(geass-v3/web): ${VERSION}-${SHA7}"
+          git commit -m "deploy(geass-v3/${ENV_DIR}/web): ${VERSION}-${SHA7}"
           for i in 1 2 3 4 5; do
             git push && break
             echo "push 第 $i 次失败, 5s 后 pull --rebase 重试"
@@ -338,16 +389,16 @@ jobs:
 
       - name: Summary
         run: |
-          echo "## ✅ web (SSR) pushed + Config 仓同步" >> $GITHUB_STEP_SUMMARY
-          echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "## ✅ web (SSR) → ${{ needs.plan.outputs.env_dir }} 已发布" >> $GITHUB_STEP_SUMMARY
+          echo "- 镜像: \`${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}\`" >> $GITHUB_STEP_SUMMARY
 
   # ---------------------------------------------------------
   # Job 4: build web-admin (管理后台 SSR) — 与 web job 同构
   # ---------------------------------------------------------
   web-admin:
     name: build web-admin (SSR)
-    needs: changes
-    if: needs.changes.outputs.web-admin == 'true'
+    needs: plan
+    if: needs.plan.outputs.web-admin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 同 web job
     steps:
@@ -358,9 +409,9 @@ jobs:
         id: sha
         run: echo "sha7=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup QEMU (multi-arch)
-        uses: docker/setup-qemu-action@v3
-
+      # ⛔ 刻意【没有】setup-qemu: 三个 Dockerfile 的 builder 阶段都钉了
+      #    --platform=$BUILDPLATFORM 并做交叉编译, QEMU 从不参与任何一行代码的执行。
+      #    装它每个 job 白花 ~9.5 秒 (实测 release run 34023538084)。
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -375,13 +426,14 @@ jobs:
         with:
           context: web-admin
           file: web-admin/Dockerfile
+          # ⚠️ 同 web: build-time 烙进 bundle, 按环境切。
           build-args: |
-            NEXT_PUBLIC_API_BASE=https://geass-api.bukahou.com
+            NEXT_PUBLIC_API_BASE=${{ needs.plan.outputs.api_url }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:${{ env.VERSION }}-${{ steps.sha.outputs.sha7 }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-web-admin:latest', env.REGISTRY, env.IMAGE_NAMESPACE) || '' }}
           cache-from: type=gha,scope=web-admin
           cache-to: type=gha,scope=web-admin,mode=max
 
@@ -395,11 +447,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
           SHA7: ${{ steps.sha.outputs.sha7 }}
-          VERSION: ${{ env.VERSION }}
+          VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
+          ENV_DIR: ${{ needs.plan.outputs.env_dir }}
         run: |
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
-          cd /tmp/config/clusters/requiem/apps/geass-v3/prod
+          cd "/tmp/config/clusters/requiem/apps/geass-v3/${ENV_DIR}"
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-web-admin=${IMAGE_NAMESPACE}/geass-v3-web-admin:${VERSION}-${SHA7}
           cat > "source-web-admin.json" <<EOF2
@@ -408,9 +461,9 @@ jobs:
           cd /tmp/config
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A clusters/requiem/apps/geass-v3/prod
+          git add -A "clusters/requiem/apps/geass-v3/${ENV_DIR}"
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
-          git commit -m "deploy(geass-v3/web-admin): ${VERSION}-${SHA7}"
+          git commit -m "deploy(geass-v3/${ENV_DIR}/web-admin): ${VERSION}-${SHA7}"
           # 与其他并行 job 抢 push: rebase 重试 (同 web job)
           for i in 1 2 3 4 5; do
             git push && break
