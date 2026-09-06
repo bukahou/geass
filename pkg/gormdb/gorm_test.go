@@ -68,31 +68,46 @@ func TestIdleNotExceedingOpen(t *testing.T) {
 // 数字变了 (改 HPA / 加服务 / 换后端库) 请连同这里一起改。
 func TestPoolMathForRaspi(t *testing.T) {
 	// HPA maxReplicas, kubectl 实测 2026-09-04。admin 无 HPA, 固定 1。
-	pods := map[string]int{
+	prodPods := map[string]int{
 		"media": 16, "history": 8, "favorite": 8, "user": 4, "admin": 1,
+	}
+	// ⭐ 2026-09-06 起 dev 环境 (ns=geass-dev) 与 prod 【共用同一个 raspidb】(用户裁决),
+	// 所以连接数是共享资源, 这笔账必须把 dev 也算进来 ——
+	// ⛔ 只算 prod 会让这个测试变成一个假的保证: 它绿着, 而真实峰值已经逼近上限。
+	// dev 固定 1 副本, 无 HPA。
+	devPods := map[string]int{
+		"media": 1, "history": 1, "favorite": 1, "user": 1, "admin": 1,
 	}
 	const (
 		raspiMaxConnections = 151
 		reservedForOps      = 20 // 留给人工排查 / 备份 / 其它应用
-		perProcessInCluster = 3  // 即集群里设的 GEASS_DB_MAX_OPEN_CONNS
+		perProcessProd      = 3  // prod 的 GEASS_DB_MAX_OPEN_CONNS
+		perProcessDev       = 2  // dev 的 —— 刻意比 prod 小, 余量不够
 	)
 
-	total := 0
-	for _, n := range pods {
-		total += n
+	sum := func(m map[string]int) int {
+		n := 0
+		for _, v := range m {
+			n += v
+		}
+		return n
 	}
-	peak := total * perProcessInCluster
+	prodTotal, devTotal := sum(prodPods), sum(devPods)
+	peak := prodTotal*perProcessProd + devTotal*perProcessDev
 
 	if peak+reservedForOps > raspiMaxConnections {
-		t.Fatalf("峰值 %d (=%d Pod × %d) + 预留 %d 超过 raspi 上限 %d —— "+
+		t.Fatalf("峰值 %d (= prod %d Pod × %d + dev %d Pod × %d) + 预留 %d 超过 raspi 上限 %d —— "+
 			"下调 GEASS_DB_MAX_OPEN_CONNS, 或上调 raspi 的 max_connections",
-			peak, total, perProcessInCluster, reservedForOps, raspiMaxConnections)
+			peak, prodTotal, perProcessProd, devTotal, perProcessDev, reservedForOps, raspiMaxConnections)
 	}
-	t.Logf("连库 Pod 峰值 %d × 每进程 %d = %d, + 预留 %d ≤ %d ✅",
-		total, perProcessInCluster, peak, reservedForOps, raspiMaxConnections)
+	t.Logf("prod %d Pod × %d + dev %d Pod × %d = %d, + 预留 %d ≤ %d ✅ (余量 %d)",
+		prodTotal, perProcessProd, devTotal, perProcessDev, peak, reservedForOps,
+		raspiMaxConnections, raspiMaxConnections-peak-reservedForOps)
 
 	// ⚠️ 反向: 也不该过度保守到没法用。每进程 1 条会让同一进程内的查询完全串行。
-	if perProcessInCluster < 2 {
-		t.Errorf("每进程 %d 条会让进程内查询串行化, 过低", perProcessInCluster)
+	for env, n := range map[string]int{"prod": perProcessProd, "dev": perProcessDev} {
+		if n < 2 {
+			t.Errorf("%s 每进程 %d 条会让进程内查询串行化, 过低", env, n)
+		}
 	}
 }
