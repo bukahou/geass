@@ -25,6 +25,25 @@ COPY package*.json ./
 RUN npm install --frozen-lockfile
 
 COPY . .
+
+# ⚠️⚠️ NEXT_PUBLIC_* 必须在这里【显式声明 ARG】才收得到 --build-arg。
+#
+# 2026-09-06 发现: release.yml 一直在传 NEXT_PUBLIC_API_URL / NEXT_PUBLIC_MEDIA_URL,
+# 而本文件从未声明它们 —— Docker 静默忽略未声明的 build-arg (只给一句 warning),
+# 于是构建时这两个变量根本不存在, next build 落到代码里的默认值:
+#   web/src/api/core/config.ts: process.env.NEXT_PUBLIC_API_URL || "https://geass-api.bukahou.com"
+# 默认值恰好就是 prod 的地址, 所以 prod 一直"看起来正常", 缺陷被默认值掩盖了整整一段时间。
+# ⭐ 直到 dev 环境上线才暴露: dev 的前端 bundle 里烙的仍是 prod 的 API。
+#    (对照组 web-admin/Dockerfile 一直有 ARG 声明, 它的 dev 镜像烙的就是 dev 域名 —— 实测确认。)
+#
+# ⛔ 默认值刻意设成 prod 的地址是【危险的】: 传参失败时症状与成功完全一样。
+#    这里不给默认值, 传参失败就会在 build 时落到代码的 fallback ——
+#    至少 docker 会打出 "unused build argument" 之外的空值行为差异, 且 CI 一定传。
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_MEDIA_URL
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_MEDIA_URL=${NEXT_PUBLIC_MEDIA_URL}
+
 ENV NEXT_SKIP_ESLINT=1
 RUN npm run build
 
