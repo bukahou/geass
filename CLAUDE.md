@@ -43,7 +43,7 @@ L3 出口  ─────────  gateway          (BFF，唯一公网入�
 | `favorite` | 收藏关系 (单数, 旧 Java 是 `favorites`) | geass-favorites | 9004 |
 | `gateway` | 唯一公网入口 (HTTP 8080 / gRPC 9005) | geass-gateway | 8080+9005 |
 
-前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。**双构建目标**：`npm run build` 出 SSR（K8s，开发基准）/ `npm run build:static` 出静态（CF Pages，附带产物），见「设计原则 #12」。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
+前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。**部署形态：集群 SSR，两个环境各一个站点**（prod `geass.bukahou.com` / dev `geass-dev.bukahou.com`），见「设计原则 #12」。CF Pages 的静态副本仍在跑但不作为任何基准。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
 
 ### 服务间调用关系（v1 拓扑，DAG 无环）
 
@@ -144,15 +144,28 @@ geass-v3/
       - 新媒体资源（threed / clip…）一律遵守：后端 `detail` 返回拼好的分集 URL 列表，前端直接渲染。
       - ✅ 前端**已无第二套 URL 拼接**：`web/src/utils/mediaUrlBuilder.ts` 于 2026-08-24 删除（它 base 用相对路径 `/media`，CF Pages 静态部署下会解析到站点自身而非 CDN）。播放 URL 取不到时前端**显式报错**，不再回退到本地拼接——给一个 404 地址比直接失败更难排查。剩下的 `utils/media-url.ts` 只保留 `buildCoverUrl` / `buildAudioUrl` 两个函数。
       - 理由：拼 URL 是业务规则（路径格式 / 补零 / 单多集 / 未来防盗链签名）。前后端各写一套 = 必然漂移（已发生）。集中后端一处，改 CDN / 路径 / 加签名前端零感知。
-12. **前端以 SSR 为准，静态导出是附带产物 ⭐**
-    - **开发基准 = SSR**（`npm run build` → `output: "standalone"` → Docker 镜像 → K8s）。所有新功能按 SSR 形态设计与验证。
-    - **CF Pages 的静态导出（`npm run build:static` → `output: "export"`）是附带产物**，目的是**降低前端故障率**——集群挂了它还在。
-    - **红线：静态导出不得反向约束 SSR**。某功能两种模式只能二选一时，**保 SSR**；静态版可以降级（少一个功能）但不能倒逼 SSR 阉割。
-    - 判定：需要请求时服务端渲染 / 动态路由 / 服务端数据获取 / 真实 OG tag 的功能，**照做**——不要因为"静态导出不支持"而放弃。
-    - 构建差异只由 `BUILD_TARGET` 一个变量控制（`web/next.config.ts`），不要散在别处：
-      `trailingSlash` 仅静态模式开（目录式路径 `/music/` → `music/index.html`），SSR 下不需要。
-    - 理由：静态导出是 SSR 能力的**子集**——能 `export` 成功的一定能 SSR 跑，反之不成立。
-      以子集为开发基准，等于让容灾方案决定主力形态，能力只会单向收缩。
+12. **前端一律集群 SSR，两个环境各一个站点 ⭐**（用户 2026-09-06 裁定）
+    - **唯一主力形态 = 集群 SSR**（`npm run build` → `output: "standalone"` → Docker 镜像 → K8s）。
+      | 环境 | 站点 | ns |
+      |---|---|---|
+      | prod | `geass.bukahou.com` / `cc.bukahou.com` | `geass-v3` |
+      | dev | `geass-dev.bukahou.com` / `cc-dev.bukahou.com` | `geass-dev` |
+    - **CF Pages 的静态副本（`geassv3.bukahou.com`）不再是任何东西的基准**，它还在跑但**不管它**：
+      不为它设计功能、不为它做取舍、后端配置不再指向它。
+      ⚠️ `build:static` 脚本与 `next.config.ts` 的 `BUILD_TARGET` 分支**保留**——CF Pages 仍靠它构建，删了那边会失败。
+    - ⛔ **后端的前端地址一律指集群站点**（`GEASS_FRONTEND_URL` / `GEASS_FRONTEND_BASE_URL`、
+      akasha 的 `post_logout_redirect_uris`）。
+      ⚠️⚠️ 2026-09-06 实测到的缺陷：这两个值原本指向 `geassv3`，而主站是 `geass` —— **两者是不同的源**。
+      OIDC 回调后 gateway 重定向到 `FrontendBaseURL + /auth/callback`，token 经 URL fragment 传给前端
+      存进 **localStorage**，而 localStorage 按源隔离。于是在 `geass.bukahou.com` 上第三方登录 →
+      被送到 `geassv3` → token 存进那边 → 回到主站仍是未登录。
+      ⭐ **凡"把浏览器送回前端"的配置，必须与用户实际访问的那个源一致**，差一个子域就是全丢。
+    - **NEXT_PUBLIC_\* 是 build-time 烙进 bundle 的**，所以 dev 与 prod 必须是**两个镜像**，
+      由 `release.yml` 的 `plan` job 按分支注入不同的 `NEXT_PUBLIC_API_URL`。
+      ⚠️ Dockerfile 里**必须显式 `ARG` 声明**才收得到 `--build-arg`：Docker 对未声明的 build-arg
+      只给一句 warning 就忽略。`web/Dockerfile` 曾漏了这行整整一段时间，靠代码里
+      `|| "https://geass-api.bukahou.com"` 的默认值兜底 —— 默认值恰好是 prod 地址，
+      于是"传参失败"与"传参成功"症状完全一样，直到 dev 环境上线才暴露。
 
 ## 设计决策清单
 
@@ -270,9 +283,8 @@ ERROR 的数量应该少到**每一条都值得看**。
       代价：`selfHeal` 是 `automated` 的子选项不能单独保留，手改生产不再自动拉回（只显示 OutOfSync）。
   - **可插拔自动化**：Argo CD 升阶段 2/3（`automated.selfHeal` / `prune`）→ 全自动；或接 atlhyper Deployer（轮询式）。两套引擎取舍按 atlhyper 开发进度后续单独议（见 memory `project_atlhyper_cd_paused.md`）。
   - **⚠️ GitOps 纪律**：业务清单（含 HTTPRoute 等 CRD）必须**显式声明 CRD 默认字段**（`group`/`kind`/`weight` 等），否则 API server 回填默认值 → Argo CD 永久 `OutOfSync`。
-- **前端两个产物（见「设计原则 #12」）**：
-  - **SSR（主力）**：`release.yml` 的 `web` job → `bukahou/geass-v3-web` 镜像 → Config 仓 → Argo CD → K8s
-  - **静态（附带）**：CF Pages 自行监听 `main` 构建，出口目录 `out/`。**构建命令必须是 `npm run build:static`**——`npm run build` 现在产的是 SSR 的 `.next/standalone`，CF 找不到 `out/` 会部署失败
+- **前端部署（见「设计原则 #12」）**：`release.yml` 的 `web` / `web-admin` job → 镜像 → Config 仓 → Argo CD → K8s，**两个环境各一套镜像**（`NEXT_PUBLIC_*` 是 build-time 烙进 bundle 的）。
+  ⚠️ CF Pages 的静态副本（`geassv3.bukahou.com`）仍自行监听 `main` 构建（`npm run build:static`，出口 `out/`），**但不管它**：`build:static` 脚本保留只是为了不让那边构建失败，⛔ 不为它设计功能、不为它做取舍
 - **目标集群**：`requiem`（家庭集群，kubectl context 名仍为 `zgmf`；k0s 7 节点，VIP `192.168.0.250`；Cilium Gateway API 入口，集群内无 mTLS）
 - **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
 - **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
@@ -479,6 +491,9 @@ web/ 与 web-admin/
 - 🔴 **合并 dev → main 或点 prod 的 Argo SYNC**（开发未结束期间禁止上 prod，用户 2026-09-06 裁定）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）
-- ❌ **因"静态导出不支持"而放弃 SSR 侧的功能**（`output: "export"` 是附带产物，见「设计原则 #12」）。
-  两种产物的差异应体现为**静态版降级**，而非 SSR 版阉割
+- ❌ **为 CF Pages 的静态副本做任何取舍**（它已不是基准，见「设计原则 #12」）
+- ❌ **把"送浏览器回前端"的配置指向非主站的源**（`GEASS_FRONTEND_BASE_URL` / akasha 的 `post_logout_redirect_uris`）——
+  差一个子域，token 就存进了另一个 localStorage，用户回到主站是未登录（2026-09-06 实测过的缺陷）
+- ❌ **Dockerfile 里不声明 `ARG` 就指望 `--build-arg` 生效**——Docker 静默忽略未声明的 build-arg，
+  而代码里的默认值会让失败与成功症状完全一样
 - ❌ CI matrix 包含 `cmd/devstack/`（仅本地开发用，不上 DockerHub）
