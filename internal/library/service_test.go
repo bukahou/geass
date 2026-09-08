@@ -91,14 +91,23 @@ func (f *fakeRepo) DeleteItem(context.Context, int64, string, int64) (int64, err
 
 type fakeEpisodes struct {
 	m   map[string]map[int64]int32
+	at  map[string]map[int64]string
 	err error
 }
 
-func (f fakeEpisodes) LatestEpisodes(_ context.Context, mt string, _ []int64) (map[int64]int32, error) {
+func (f fakeEpisodes) LatestEpisodes(_ context.Context, mt string, _ []int64) (map[int64]MediaMeta, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
-	return f.m[mt], nil
+	out := map[int64]MediaMeta{}
+	for id, ep := range f.m[mt] {
+		meta := MediaMeta{LatestEpisode: ep}
+		if f.at != nil {
+			meta.UpdatedAt = f.at[mt][id]
+		}
+		out[id] = meta
+	}
+	return out, nil
 }
 
 type fakeWatched struct {
@@ -229,26 +238,36 @@ func Test更新_media失败时该类型省略(t *testing.T) {
 // ⛔ auto 片单的成员是算出来的, 不能改名/删除/增删成员。
 func Test片单_内置片单不可改(t *testing.T) {
 	repo := newRepo()
-	key := AutoFollowing
-	repo.colls[7] = &Collection{ID: 7, Kind: KindAuto, AutoKey: &key, Name: "在追"}
 	s := NewLibraryService(repo, nil, nil, nil)
 	u := uid(t)
+	// ⭐ 用真实的内置 id (负数) —— 它们不在库里, 所以必须在【查库之前】就被挡住,
+	// ⛔ 否则会退化成"片单不存在", 而那个错误说不清真正的原因。
+	auto := AutoIDFollowing
 
-	if _, err := s.UpdateCollection(context.Background(), u, 7, "改个名", false, false); !errors.Is(err, ErrAutoImmutable) {
+	if _, err := s.UpdateCollection(context.Background(), u, auto, "改个名", false, false); !errors.Is(err, ErrAutoImmutable) {
 		t.Fatalf("改名应被拒, 实际 %v", err)
 	}
-	if err := s.DeleteCollection(context.Background(), u, 7); !errors.Is(err, ErrAutoImmutable) {
+	if err := s.DeleteCollection(context.Background(), u, auto); !errors.Is(err, ErrAutoImmutable) {
 		t.Fatalf("删除应被拒, 实际 %v", err)
 	}
-	if err := s.AddItem(context.Background(), u, 7, "anime", 1); !errors.Is(err, ErrAutoImmutable) {
+	if err := s.AddItem(context.Background(), u, auto, "anime", 1); !errors.Is(err, ErrAutoImmutable) {
 		t.Fatalf("加成员应被拒, 实际 %v", err)
 	}
-	if err := s.RemoveItem(context.Background(), u, 7, "anime", 1); !errors.Is(err, ErrAutoImmutable) {
+	if err := s.RemoveItem(context.Background(), u, auto, "anime", 1); !errors.Is(err, ErrAutoImmutable) {
 		t.Fatalf("删成员应被拒, 实际 %v", err)
 	}
 	if repo.delCalls != 0 {
 		t.Fatal("被拒的删除不该打到 repository")
 	}
+	// ⭐ 内置片单【打得开】—— 这正是上一版做不到的事 (id=0 是非法请求)。
+	v, items, _, err := s.GetCollection(context.Background(), u, auto, 1, 10)
+	if err != nil {
+		t.Fatalf("内置片单应能打开, 实际 %v", err)
+	}
+	if v.Kind != KindAuto || items == nil {
+		t.Fatalf("内置片单应返回 auto 视图与成员列表, 实际 %+v", v)
+	}
+
 	// 对照: 手建片单这四件事都能做 —— 否则上面的拒绝可能只是"什么都不让做"。
 	repo.colls[8] = &Collection{ID: 8, Kind: KindManual, Name: "周末一口气"}
 	if _, err := s.UpdateCollection(context.Background(), u, 8, "改名", false, false); err != nil {
@@ -323,8 +342,19 @@ func Test片单_内置片单排在最前且不入库(t *testing.T) {
 	if len(got) == 0 || got[0].Kind != KindAuto {
 		t.Fatalf("内置片单应排最前, 实际 %+v", got)
 	}
-	if got[0].ID != 0 {
-		t.Fatal("内置片单没有数据库行, id 应为 0 —— 编一个假 id 会让『按 id 打开』静默走错")
+	// ⭐⭐ id 必须【唯一且可寻址】—— 2026-09-08 iOS 评审打出来的缺陷:
+	// 原本两个内置片单 id 都是 0, 于是 GET /me/collections/0 在契约上非法
+	// (内置片单点不开), 且任何按 id 建索引的客户端都会丢项
+	// (SwiftUI 的 ForEach(id:) 直接报 "ID 0 occurs multiple times")。
+	seen := map[int64]bool{}
+	for _, c := range got {
+		if seen[c.ID] {
+			t.Fatalf("id %d 重复 —— 按 id 建索引的客户端会丢项或错乱", c.ID)
+		}
+		seen[c.ID] = true
+	}
+	if got[0].ID >= 0 {
+		t.Fatalf("内置片单应有固定负 id (自增主键从 1 开始, 永不相撞), 实际 %d", got[0].ID)
 	}
 	if repo.inserted != nil {
 		t.Fatal("⛔ 内置片单不该被写进 collections 表")
@@ -332,5 +362,37 @@ func Test片单_内置片单排在最前且不入库(t *testing.T) {
 	// "在追" 的数量应等于 follows 的数量
 	if got[0].ItemCount != 1 {
 		t.Fatalf("『在追』的数量应是 1, 实际 %d", got[0].ItemCount)
+	}
+}
+
+// ⭐ latestAt 供客户端渲染"今天 / 昨天"。
+// ⚠️ 里番的下游记录没有 updated_at ⇒ 该类型上必须【缺失】而不是零值时间,
+// ⛔ 零值会被渲染成 1970 年, 比没有更糟。
+func Test更新_带出更新时间且缺失时为空(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{
+		{MediaType: "anime", MediaID: 1},
+		{MediaType: "ura_anime", MediaID: 2},
+	}
+	s := NewLibraryService(repo,
+		fakeEpisodes{
+			m:  map[string]map[int64]int32{"anime": {1: 8}, "ura_anime": {2: 3}},
+			at: map[string]map[int64]string{"anime": {1: "2026-09-08T12:00:00Z"}},
+		},
+		fakeWatched{}, nil)
+
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byType := map[string]FollowUpdate{}
+	for _, u := range got {
+		byType[u.Media.MediaType] = u
+	}
+	if byType["anime"].LatestAt == "" {
+		t.Fatal("anime 有 updated_at, 应带出 latestAt")
+	}
+	if byType["ura_anime"].LatestAt != "" {
+		t.Fatalf("里番没有 updated_at, latestAt 应为空, 实际 %q", byType["ura_anime"].LatestAt)
 	}
 }

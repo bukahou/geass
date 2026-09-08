@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -99,6 +100,7 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 		items = append(items, &libraryv1.FollowUpdate{
 			Media:          &libraryv1.MediaRef{MediaType: u.Media.MediaType, MediaId: u.Media.MediaID},
 			WatchedEpisode: u.Watched, LatestEpisode: u.Latest, NewEpisodes: u.NewCount,
+			LatestAt: tsOrNil(u.LatestAt),
 		})
 	}
 	return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: items}), nil
@@ -268,4 +270,19 @@ func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 			errors.New(MetadataKeyUserID+" 是零值 UUID"))
 	}
 	return uid, nil
+}
+
+// tsOrNil 把 RFC3339 串转成 Timestamp; 空串或解析失败返回 nil。
+//
+// ⚠️ 解析失败返回 nil 而不是零值时间 —— 零值会被客户端渲染成 1970 年,
+// ⛔ 那比"没有这个字段"更糟。
+func tsOrNil(s string) *timestamppb.Timestamp {
+	if s == "" {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return nil
+	}
+	return timestamppb.New(t)
 }

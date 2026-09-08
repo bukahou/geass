@@ -9,7 +9,10 @@ import (
 )
 
 // fakeLog 记下写进来的每一段。
-type fakeLog struct{ rows []*WatchLog }
+type fakeLog struct {
+	rows []*WatchLog
+	days []string
+}
 
 func (f *fakeLog) AppendOrMerge(_ context.Context, w *WatchLog, _ time.Duration) error {
 	f.rows = append(f.rows, w)
@@ -20,6 +23,9 @@ func (f *fakeLog) DaysInRange(context.Context, binuuid.ID, string, string, strin
 }
 func (f *fakeLog) EntriesInRange(context.Context, binuuid.ID, string, string, string) ([]DayEntry, error) {
 	return nil, nil
+}
+func (f *fakeLog) DistinctDaysUpTo(_ context.Context, _ binuuid.ID, _ string, _ string, _ int) ([]string, error) {
+	return f.days, nil
 }
 
 func svcWithLog() (*service, *fakeLog) {
@@ -183,5 +189,37 @@ func Test时区_翻成偏移量(t *testing.T) {
 		if got := tzOrDefault(in); got != want {
 			t.Fatalf("%q 应翻成 %q, 实际 %q", in, want, got)
 		}
+	}
+}
+
+// ⭐ 2026-09-08 iOS 评审指出的缺陷: 连续天数只在本月内数的话,
+// 9 月 1 日会显示"连续 1 天", 哪怕 8 月底连着看了一周 ——
+// 那不是精度问题, 是【显示了一个错误的数字】, 而设计稿把它当头条。
+func Test连续天数_跨月(t *testing.T) {
+	l := &fakeLog{days: []string{
+		"2026-09-01", "2026-08-31", "2026-08-30", "2026-08-29",
+		"2026-08-28", "2026-08-27", "2026-08-26", "2026-08-25",
+	}}
+	s := &service{watchLog: l}
+	// 本月只有 1 天有记录
+	thisMonth := []DayStat{{Date: "2026-09-01", Episodes: 1}}
+
+	got := s.realStreak(context.Background(), uid(t), thisMonth, "+09:00")
+	if got != 8 {
+		t.Fatalf("跨月应数出 8 天, 实际 %d", got)
+	}
+	// 对照: 只按本月数的话是 1 —— 证明上面那个 8 确实来自跨月查询。
+	if only := streak(thisMonth); only != 1 {
+		t.Fatalf("对照失败: 只按本月应是 1, 实际 %d", only)
+	}
+}
+
+// 查不到时退回"只按本月数" —— 少算好过不显示。
+func Test连续天数_查询失败时降级(t *testing.T) {
+	s := &service{watchLog: &fakeLog{days: nil}}
+	got := s.realStreak(context.Background(), uid(t),
+		[]DayStat{{Date: "2026-09-02"}, {Date: "2026-09-01"}}, "+09:00")
+	if got != 2 {
+		t.Fatalf("降级后应按本月数出 2, 实际 %d", got)
 	}
 }

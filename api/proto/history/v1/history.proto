@@ -154,6 +154,9 @@ message DiaryEntry {
   int32 seconds = 5;
   // media_info 由 service 层 enrich; 调 media 失败时为 null (降级)
   MediaInfo media_info = 6;
+  // started_at 该天【第一次】打开这部作品的时刻 (同一天多段取最早那段)。
+  // ⭐ entries 按它倒序 —— 契约承诺的顺序。
+  string started_at = 7;
 }
 
 // DiaryDay 某一天。

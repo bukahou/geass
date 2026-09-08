@@ -22,6 +22,9 @@ import (
 // dateLayout 日期串格式。
 const dateLayout = "2006-01-02"
 
+// jst 是下游返回的墙上时间所属的时区 —— 与 tokyo 常量指同一个地方。
+var jst = time.FixedZone("JST", 9*60*60)
+
 // tokyo 是切日用的时区。
 //
 // ⚠️ 与 history 服务里的默认值保持一致 —— 网关这边只是把它显式传下去,
@@ -101,6 +104,11 @@ func dayOf(d *historyv1.DiaryDay) api.DiaryDay {
 			MediaType: mt, MediaId: e.GetMediaId(),
 			EpisodeFrom: int(e.GetEpisodeFrom()), EpisodeTo: int(e.GetEpisodeTo()),
 			Seconds: int(e.GetSeconds()),
+		}
+		// ⚠️ 下游给的是不带时区的本地墙上时间 (已按用户时区换算过),
+		// 这里补上 JST 偏移再交给客户端 —— ⛔ 直接当 UTC 解析会差 9 小时。
+		if t, err := time.ParseInLocation("2006-01-02T15:04:05", e.GetStartedAt(), jst); err == nil {
+			en.StartedAt = &t
 		}
 		// ⚠️ card 可缺失: 下游 enrich 调 media 失败时 media_info 为 null。
 		// ⛔ 此时不伪造一张空卡 —— 日记正文 (你看了什么) 仍然有意义。

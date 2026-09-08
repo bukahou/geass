@@ -42,6 +42,7 @@ type DiaryEntryView struct {
 	EpisodeFrom int32
 	EpisodeTo   int32
 	Seconds     int
+	StartedAt   string
 	Info        *client.MediaInfo
 }
 
@@ -116,7 +117,8 @@ func (s *service) DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz
 	for _, e := range entries {
 		byDate[e.Date] = append(byDate[e.Date], DiaryEntryView{
 			MediaType: e.MediaType, MediaID: e.MediaID,
-			EpisodeFrom: e.EpisodeFrom, EpisodeTo: e.EpisodeTo, Seconds: e.Seconds,
+			EpisodeFrom: e.EpisodeFrom, EpisodeTo: e.EpisodeTo,
+			Seconds: e.Seconds, StartedAt: e.StartedAt,
 		})
 		byType[e.MediaType] = append(byType[e.MediaType], e.MediaID)
 	}
@@ -170,15 +172,49 @@ func (s *service) DiarySummary(ctx context.Context, userID binuuid.ID, month, tz
 			v.BusiestEpisodes, v.BusiestDate = d.Episodes, d.Date
 		}
 	}
-	v.StreakDays = streak(days)
+	v.StreakDays = s.realStreak(ctx, userID, days, zone)
 	return v, nil
 }
 
-// streak 从最近一个有记录的日子往前数连续天数。
+// maxStreakLookback 往回最多数多少天。
 //
-// ⚠️ 只在本月范围内数 —— 跨月的连续天数需要再查上个月, 那是一次额外查询,
-// 而"连续 8 天"这个数字的用途是给一个人看的成就感, 月初显示得保守一点
-// 好过为它多打一次 DB。⛔ 但不要把它说成"总连续天数", 契约里写的是本月。
+// ⚠️ 有上限是因为它是一次带 LIMIT 的查询 —— 无上限等于允许一次请求扫全表。
+// 366 天覆盖任何现实的连续观看; 真到了上限, 返回值是一个【下界】而不是精确值,
+// 契约里写明了这一点。
+const maxStreakLookback = 366
+
+// realStreak 算【跨月】的真实连续天数。
+//
+// ⭐ 2026-09-08 iOS 评审指出: 只在本月内数的话, 9 月 1 日会显示"连续 1 天",
+// 哪怕 8 月底连着看了一周 —— 那不是精度问题, 是【显示了一个错误的数字】,
+// 而设计稿把它当月度小结的头条。⇒ 必须跨月。
+func (s *service) realStreak(ctx context.Context, userID binuuid.ID, days []DayStat, zone string) int {
+	if len(days) == 0 {
+		return 0
+	}
+	// 本月最后一个有记录的日子 —— 从它往前数。
+	last := days[0].Date
+	for _, d := range days {
+		if d.Date > last {
+			last = d.Date
+		}
+	}
+	all, err := s.watchLog.DistinctDaysUpTo(ctx, userID, last, zone, maxStreakLookback)
+	if err != nil || len(all) == 0 {
+		// ⚠️ 查不到就退回"只按本月数" —— 少算好过不显示。
+		return streak(days)
+	}
+	stats := make([]DayStat, 0, len(all))
+	for _, d := range all {
+		stats = append(stats, DayStat{Date: d})
+	}
+	return streak(stats)
+}
+
+// streak 从最近一个有记录的日子往前数连续天数 (纯计算)。
+//
+// ⚠️ 它只负责"给一串日期, 数连续多少天"; 【范围有多大由调用方决定】——
+// realStreak 会先把跨月的日期查出来再交给它。
 func streak(days []DayStat) int {
 	if len(days) == 0 {
 		return 0

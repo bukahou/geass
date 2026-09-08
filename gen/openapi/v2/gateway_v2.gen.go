@@ -233,7 +233,9 @@ type Collection struct {
 	// AutoKey 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
 	AutoKey *CollectionAutoKey `json:"autoKey,omitempty"`
 
-	// Id ⚠️ 内置片单为 0 (没有数据库行) —— 客户端按 autoKey 定位, ⛔ 不要按 id
+	// Id ⭐ 唯一且可寻址。内置片单用【固定负 id】(-1 = favorites, -2 = following),
+	// 自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
+	// ⛔ 不需要为内置片单写任何特判。
 	Id          int64          `json:"id"`
 	IsShareable *bool          `json:"isShareable,omitempty"`
 	ItemCount   int            `json:"itemCount"`
@@ -288,10 +290,12 @@ type DetailFacet struct {
 // DiaryDay defines model for DiaryDay.
 type DiaryDay struct {
 	// Date 已按用户时区切日
-	Date     openapi_types.Date `json:"date"`
-	Entries  []DiaryEntry       `json:"entries"`
-	Episodes int                `json:"episodes"`
-	Seconds  int                `json:"seconds"`
+	Date openapi_types.Date `json:"date"`
+
+	// Entries ⭐ 按 startedAt 倒序 (当天最近看的在前)
+	Entries  []DiaryEntry `json:"entries"`
+	Episodes int          `json:"episodes"`
+	Seconds  int          `json:"seconds"`
 }
 
 // DiaryEntry 某一天里的一部作品。
@@ -311,6 +315,11 @@ type DiaryEntry struct {
 
 	// Seconds 该天在这部作品上看了多少秒
 	Seconds int `json:"seconds"`
+
+	// StartedAt 该天【第一次】打开这部作品的时刻 (同一天多段观看取最早的那一段)。
+	// ⭐ entries 数组按它【倒序】(当天最近看的在前) —— 这是契约承诺的顺序,
+	// 客户端可以直接渲染, ⛔ 不必自己排。
+	StartedAt *time.Time `json:"startedAt,omitempty"`
 }
 
 // DiarySummary defines model for DiarySummary.
@@ -326,7 +335,9 @@ type DiarySummary struct {
 	Month   string `json:"month"`
 	Seconds int    `json:"seconds"`
 
-	// StreakDays ⚠️ 仅在本月范围内数; ⛔ 不是总连续天数
+	// StreakDays 截至本月最后一个有记录的日子, 【往前连续看了几天】——
+	// ⭐ 跨月连续计算, 8 月底连着看一周、9 月 1 日再看, 这里是 8 而不是 1。
+	// ⚠️ 上限 366 天 (再长就不查了); 到达上限时它是一个下界而不是精确值。
 	StreakDays int `json:"streakDays"`
 
 	// Titles 本月看过的不同作品数
@@ -616,6 +627,14 @@ type UpdateItem struct {
 	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 	Card MediaCard `json:"card"`
 
+	// LatestAt 站内该作品【最后一次更新的时间】, 供客户端渲染"今天 / 昨天"。
+	// ⚠️⚠️ 它是作品记录的 updated_at, ⛔ 不是"新那一集的上架时间" ——
+	// 站内没有逐集的时间戳可用于全部类型。改了元数据也会让它变新,
+	// 所以它是一个【近似】。⇒ 适合显示相对时间, ⛔ 不要用它做"是否有新集"的判断
+	// (那个判断用 newEpisodes)。
+	// ⚠️ 里番 (uraanime) 的下游记录没有 updated_at ⇒ 该类型上【本字段缺失】。
+	LatestAt *time.Time `json:"latestAt,omitempty"`
+
 	// LatestEpisode 站内目前最新第几集
 	LatestEpisode int `json:"latestEpisode"`
 
@@ -625,6 +644,9 @@ type UpdateItem struct {
 	// WatchedEpisode 我看到第几集; 没看过为 0
 	WatchedEpisode int `json:"watchedEpisode"`
 }
+
+// CollectionId defines model for CollectionId.
+type CollectionId = int64
 
 // Cursor defines model for Cursor.
 type Cursor = string
@@ -876,19 +898,19 @@ type ServerInterface interface {
 	CreateCollection(w http.ResponseWriter, r *http.Request)
 	// 删片单
 	// (DELETE /api/v2/me/collections/{id})
-	DeleteCollection(w http.ResponseWriter, r *http.Request, id MediaId)
+	DeleteCollection(w http.ResponseWriter, r *http.Request, id CollectionId)
 	// 片单详情 (含成员卡片)
 	// (GET /api/v2/me/collections/{id})
-	GetCollection(w http.ResponseWriter, r *http.Request, id MediaId, params GetCollectionParams)
+	GetCollection(w http.ResponseWriter, r *http.Request, id CollectionId, params GetCollectionParams)
 	// 改片单 (名字 / 是否可分享)
 	// (PATCH /api/v2/me/collections/{id})
-	UpdateCollection(w http.ResponseWriter, r *http.Request, id MediaId)
+	UpdateCollection(w http.ResponseWriter, r *http.Request, id CollectionId)
 	// 移出片单
 	// (DELETE /api/v2/me/collections/{id}/items/{mediaType}/{mediaId})
-	RemoveCollectionItem(w http.ResponseWriter, r *http.Request, id MediaId, mediaType MediaType, mediaId int64)
+	RemoveCollectionItem(w http.ResponseWriter, r *http.Request, id CollectionId, mediaType MediaType, mediaId int64)
 	// 加入片单
 	// (PUT /api/v2/me/collections/{id}/items/{mediaType}/{mediaId})
-	AddCollectionItem(w http.ResponseWriter, r *http.Request, id MediaId, mediaType MediaType, mediaId int64)
+	AddCollectionItem(w http.ResponseWriter, r *http.Request, id CollectionId, mediaType MediaType, mediaId int64)
 	// 继续观看 —— 看了一半、还没看完的
 	// (GET /api/v2/me/continue)
 	ListContinueWatching(w http.ResponseWriter, r *http.Request, params ListContinueWatchingParams)
@@ -1590,7 +1612,7 @@ func (siw *ServerInterfaceWrapper) DeleteCollection(w http.ResponseWriter, r *ht
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id MediaId
+	var id CollectionId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
 	if err != nil {
@@ -1622,7 +1644,7 @@ func (siw *ServerInterfaceWrapper) GetCollection(w http.ResponseWriter, r *http.
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id MediaId
+	var id CollectionId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
 	if err != nil {
@@ -1683,7 +1705,7 @@ func (siw *ServerInterfaceWrapper) UpdateCollection(w http.ResponseWriter, r *ht
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id MediaId
+	var id CollectionId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
 	if err != nil {
@@ -1715,7 +1737,7 @@ func (siw *ServerInterfaceWrapper) RemoveCollectionItem(w http.ResponseWriter, r
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id MediaId
+	var id CollectionId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
 	if err != nil {
@@ -1765,7 +1787,7 @@ func (siw *ServerInterfaceWrapper) AddCollectionItem(w http.ResponseWriter, r *h
 	_ = err
 
 	// ------------- Path parameter "id" -------------
-	var id MediaId
+	var id CollectionId
 
 	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
 	if err != nil {
@@ -3473,7 +3495,7 @@ func (response CreateCollectiondefaultJSONResponse) VisitCreateCollectionRespons
 }
 
 type DeleteCollectionRequestObject struct {
-	Id MediaId `json:"id"`
+	Id CollectionId `json:"id"`
 }
 
 type DeleteCollectionResponseObject interface {
@@ -3534,7 +3556,7 @@ func (response DeleteCollectiondefaultJSONResponse) VisitDeleteCollectionRespons
 }
 
 type GetCollectionRequestObject struct {
-	Id     MediaId `json:"id"`
+	Id     CollectionId `json:"id"`
 	Params GetCollectionParams
 }
 
@@ -3588,7 +3610,7 @@ func (response GetCollectiondefaultJSONResponse) VisitGetCollectionResponse(w ht
 }
 
 type UpdateCollectionRequestObject struct {
-	Id   MediaId `json:"id"`
+	Id   CollectionId `json:"id"`
 	Body *UpdateCollectionJSONRequestBody
 }
 
@@ -3656,9 +3678,9 @@ func (response UpdateCollectiondefaultJSONResponse) VisitUpdateCollectionRespons
 }
 
 type RemoveCollectionItemRequestObject struct {
-	Id        MediaId   `json:"id"`
-	MediaType MediaType `json:"mediaType"`
-	MediaId   int64     `json:"mediaId"`
+	Id        CollectionId `json:"id"`
+	MediaType MediaType    `json:"mediaType"`
+	MediaId   int64        `json:"mediaId"`
 }
 
 type RemoveCollectionItemResponseObject interface {
@@ -3719,9 +3741,9 @@ func (response RemoveCollectionItemdefaultJSONResponse) VisitRemoveCollectionIte
 }
 
 type AddCollectionItemRequestObject struct {
-	Id        MediaId   `json:"id"`
-	MediaType MediaType `json:"mediaType"`
-	MediaId   int64     `json:"mediaId"`
+	Id        CollectionId `json:"id"`
+	MediaType MediaType    `json:"mediaType"`
+	MediaId   int64        `json:"mediaId"`
 }
 
 type AddCollectionItemResponseObject interface {
@@ -5090,7 +5112,7 @@ func (sh *strictHandler) CreateCollection(w http.ResponseWriter, r *http.Request
 }
 
 // DeleteCollection operation middleware
-func (sh *strictHandler) DeleteCollection(w http.ResponseWriter, r *http.Request, id MediaId) {
+func (sh *strictHandler) DeleteCollection(w http.ResponseWriter, r *http.Request, id CollectionId) {
 	var request DeleteCollectionRequestObject
 
 	request.Id = id
@@ -5116,7 +5138,7 @@ func (sh *strictHandler) DeleteCollection(w http.ResponseWriter, r *http.Request
 }
 
 // GetCollection operation middleware
-func (sh *strictHandler) GetCollection(w http.ResponseWriter, r *http.Request, id MediaId, params GetCollectionParams) {
+func (sh *strictHandler) GetCollection(w http.ResponseWriter, r *http.Request, id CollectionId, params GetCollectionParams) {
 	var request GetCollectionRequestObject
 
 	request.Id = id
@@ -5143,7 +5165,7 @@ func (sh *strictHandler) GetCollection(w http.ResponseWriter, r *http.Request, i
 }
 
 // UpdateCollection operation middleware
-func (sh *strictHandler) UpdateCollection(w http.ResponseWriter, r *http.Request, id MediaId) {
+func (sh *strictHandler) UpdateCollection(w http.ResponseWriter, r *http.Request, id CollectionId) {
 	var request UpdateCollectionRequestObject
 
 	request.Id = id
@@ -5176,7 +5198,7 @@ func (sh *strictHandler) UpdateCollection(w http.ResponseWriter, r *http.Request
 }
 
 // RemoveCollectionItem operation middleware
-func (sh *strictHandler) RemoveCollectionItem(w http.ResponseWriter, r *http.Request, id MediaId, mediaType MediaType, mediaId int64) {
+func (sh *strictHandler) RemoveCollectionItem(w http.ResponseWriter, r *http.Request, id CollectionId, mediaType MediaType, mediaId int64) {
 	var request RemoveCollectionItemRequestObject
 
 	request.Id = id
@@ -5204,7 +5226,7 @@ func (sh *strictHandler) RemoveCollectionItem(w http.ResponseWriter, r *http.Req
 }
 
 // AddCollectionItem operation middleware
-func (sh *strictHandler) AddCollectionItem(w http.ResponseWriter, r *http.Request, id MediaId, mediaType MediaType, mediaId int64) {
+func (sh *strictHandler) AddCollectionItem(w http.ResponseWriter, r *http.Request, id CollectionId, mediaType MediaType, mediaId int64) {
 	var request AddCollectionItemRequestObject
 
 	request.Id = id
