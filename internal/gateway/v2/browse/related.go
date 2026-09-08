@@ -1,0 +1,163 @@
+// Package browse 是 v2 的浏览层 BFF: 片库目录、动漫季度、相关(推荐)、facet 跳转。
+//
+// # ⛔ 本包遵守的硬规则
+//
+// 一个 URL = 一个操作 = 一条固定的下游路径。
+// ⇒ related 按【类型】拆成 8 个 handler, ⛔ 不做 `switch mediaType` 选 RPC。
+// 八个 handler 共用 relatedBuilder 的组装逻辑与 shared 的 MediaCard mapper,
+// 所以代码量与"一个带 switch 的厚 handler"相当, 只是没有 switch。
+//
+// # 相关 = 确定性的同维度查询, ⛔ 不是推荐算法
+//
+// 一个人的片库没有协同过滤的样本; "同一个女优 / 同一个工作室 / 同一组标签"
+// 既准确又可解释, 而且天然可点 —— 每组自带 Facet, 点了跳到该维度的全部作品。
+//
+// # 维度按实测填充率定 (2026-09-08)
+//
+//	anime     studio 105/105 · director 105/105 · tags 105/105
+//	movie     actors 56/56(全多值) · director 56/56 · tags 56/56 · country 56/56
+//	drama     actors 4/4 · director 4/4 · country 4/4 · tags 4/4
+//	av        actress 167/167 · maker 167/167 · tags 167/167 · ⚠️ series 62/167
+//	uraanime  series 186/186 · studio 185/186 · ⚠️ tags 76/186
+//	threed    ⚠️ studio 21/29 · tags 29/29
+//	clip      actors 50/50 · tags 50/50 · ⛔ maker 0/50 (该维度不可用, 未实现)
+//	album     artist 74/74 · category 74/74
+//
+// ⚠️ 因此响应里的组是【可选】的: 某维度无数据时整组不返回 (而不是返回空数组),
+// 客户端就不会渲染一个空标题。⛔ 这也是为什么契约里 groups 的键不能全部固定。
+package browse
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"sync"
+
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// relatedMax 每组最多给多少张卡。10 张够铺满一屏横向货架, 再多客户端也不滚。
+const relatedMax = 10
+
+// group 是构造中的一个维度组。
+type group struct {
+	key   string // sameStudio / sameActor / …
+	label string // 同一工作室
+	value string // WHITE FOX
+	field api.FacetField
+	typ   api.MediaType
+	// fetch 拉这一组的卡片。返回空切片 = 该维度无结果 ⇒ 整组不出现。
+	fetch func(ctx context.Context) ([]api.MediaCard, error)
+	// values 多值维度 (tags) 的原始值, 供 Facet 带出
+	values []string
+}
+
+// buildGroups 并发拉取各维度并按【固定顺序】组装。
+//
+// ⚠️ 顺序由调用方传入的 groups 决定, ⛔ 不按结果多少排序 ——
+// "同一女优"永远在第一组是产品决定, 与它有几条无关。
+//
+// ⚠️ 单组失败【不拖累整体】: 该组省略 + 继续。理由与聚合端点的降级同源 ——
+// 相关是锦上添花, ⛔ 不该让一个下游超时把整个作品页打成 500。
+func buildGroups(ctx context.Context, self int64, gs []group) (api.RelatedResult, error) {
+	results := make([][]api.MediaCard, len(gs))
+	var wg sync.WaitGroup
+	for i, g := range gs {
+		if g.value == "" && len(g.values) == 0 {
+			continue // 该维度在这部作品上没有值 (如 av.series 105/167 为空)
+		}
+		wg.Add(1)
+		go func(i int, g group) {
+			defer wg.Done()
+			cards, err := g.fetch(ctx)
+			if err != nil {
+				// ⭐ 单组失败 = 该组省略, ⛔ 不取消其余组也不整体报错。
+				// 相关是锦上添花, 一个下游超时不该把作品页打成 500。
+				// (用 WaitGroup 而非 errgroup 正因为这里【永远不传播错误】——
+				//  errgroup 的取消语义在这里是反作用。)
+				return
+			}
+			results[i] = excludeSelf(cards, g.typ, self)
+		}(i, g)
+	}
+	wg.Wait()
+
+	out := api.RelatedResult{Groups: []api.RelatedGroup{}}
+	for i, g := range gs {
+		cards := results[i]
+		if len(cards) == 0 {
+			continue // ⭐ 无数据整组不出现, ⛔ 不返回空数组
+		}
+		if len(cards) > relatedMax {
+			cards = cards[:relatedMax]
+		}
+		facet := api.Facet{MediaType: g.typ, Field: g.field, Value: g.value}
+		if len(g.values) > 0 {
+			vs := g.values
+			facet.Values = &vs
+		}
+		out.Groups = append(out.Groups, api.RelatedGroup{
+			Key: g.key, Label: g.label, Value: g.value, Facet: facet, Items: cards,
+		})
+	}
+	return out, nil
+}
+
+// excludeSelf 从结果里剔除当前作品自身 —— "相关"里出现自己是没有意义的。
+func excludeSelf(cards []api.MediaCard, typ api.MediaType, self int64) []api.MediaCard {
+	out := cards[:0]
+	for _, c := range cards {
+		if c.MediaType == typ && c.MediaId == self {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// firstOf 取逗号分隔字符串的第一个值。
+//
+// ⚠️ 实测 movie.actors 是 56/56 全多值的逗号串 (如 "马龙·白兰度,阿尔·帕西诺,…"),
+// 而"同主演"只能按【一个】演员查。取第一个 = 取主演, 与海报署名顺序一致。
+// ⛔ 不要取全部再 OR —— 那会让"相关"退化成"随便什么合演过的片"。
+//
+// 同时去掉两侧空白: 实测 av.actress 的多值串是 "鷲尾めい, 凪ひかる" (逗号后有空格)。
+func firstOf(s string) string {
+	if s == "" {
+		return ""
+	}
+	if i := strings.IndexAny(s, ",，"); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimSpace(s)
+}
+
+// splitAll 拆出全部值 (供 Facet 的 values 带出, 让客户端能显示"张三 等 3 人")。
+func splitAll(s string) []string {
+	if s == "" {
+		return nil
+	}
+	parts := strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == '，' })
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// tagLabel 把标签名拼成一个可读的组值, 如 "异世界 · 轮回"。
+func tagLabel(names []string) string {
+	if len(names) > 3 {
+		names = names[:3]
+	}
+	return strings.Join(names, " · ")
+}
+
+// _ 保证 shared 被引用 (mapper 在各 handler 文件里用)。
+var _ = shared.OptStr
+
+// itoa64 是 strconv.FormatInt 的短名 (本包多处用)。
+func itoa64(v int64) string { return strconv.FormatInt(v, 10) }

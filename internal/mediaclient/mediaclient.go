@@ -1,10 +1,23 @@
-// Package client 封装 history 服务对外的跨服务调用 (目前仅 media)。
+// Package mediaclient 是【个人层各服务】(history / favorite / diary) 共用的
+// media 查询门面。
 //
-// 设计目标:
-//   - 把 4 个 media subservice (anime/drama/av/uraanime) 统一为单一 MediaClient 接口
-//   - 调用方 (service 层) 不需要关心 mediaType 路由到哪个 Connect client
-//   - MediaInfo 是 history 专用的轻量视图, 不污染 media 资源原始 proto
-package client
+// # ⭐ 为什么它在这里而不是各服务自己一份
+//
+// 三个服务都要做同一件事: 拿到一批 (mediaType, id), 换回标题与封面, 用来给
+// 列表 enrich。这段路由 (8 个 media subservice) 曾被【逐字复制两遍】——
+// 原文件顶部留着一句"第 3 次复制时考虑上提到 internal/mediaclient/"。
+// diary 就是第三次, 所以现在提上来 (全局约定: 复制 3 次必抽象)。
+//
+// # ⚠️ 它为什么不在 pkg/
+//
+// pkg/ 只放横切关注点。这里有业务知识 —— mediaType 白名单、哪个类型归哪个
+// subservice、"找不到就缺失而不是报错"的降级约定。⛔ 那些不该出现在 pkg/。
+//
+// # ⚠️ 它不是"通用 media SDK"
+//
+// 只提供【批量取轻量视图】这一个能力。要完整详情请各自调 media 的 GetByID ——
+// ⛔ 不要因为这里已经有一堆 client 就往上加方法, 那会让它变成万能桶。
+package mediaclient
 
 import (
 	"context"
@@ -31,7 +44,7 @@ import (
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 )
 
-// MediaInfo 是 history 视图用的轻量 media 元数据。
+// MediaInfo 是 favorite 视图用的轻量 media 元数据。
 // 跟 media 资源原始 proto 解耦, 不重复完整字段。
 type MediaInfo struct {
 	ID        int64

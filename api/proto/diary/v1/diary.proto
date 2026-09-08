@@ -1,0 +1,114 @@
+// DiaryService 提供用户日记的增删改查。
+//
+// 业务定位:
+//   - 日记是【用户自己的内容】, 不是对作品的评价 —— 可以完全不关联作品
+//   - 一天可以写多条 (entry_date 不唯一); ⛔ 不做"一天一条"的约束,
+//     那会让用户在同一天想起第二件事时无处可写
+//   - 关联作品是可选的: 记录"今天看了 X 想到 Y", 但"今天什么都没看"也要能写
+//
+// 跨服务依赖:
+//   - 调 media 服务批量取 mediaInfo (与 history / favorite 同一套 enrich)
+//   - 不调 user / auth 服务
+//
+// user_id 来源 (与 history / favorite 一致):
+//   - 不在请求体, 从 metadata 取 (header `x-user-id`), 由网关验签后注入
+//   - ⛔ 因此不存在"改别人日记"的入参路径: 每条 RPC 都以调用者为主语
+//
+// mediaType 白名单与 favorites / history 同一套 (DB enum 也同一套)。
+syntax = "proto3";
+
+package diary.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service DiaryService {
+  // List 分页取我的日记 (最近在前)
+  rpc List(ListRequest) returns (ListResponse);
+
+  // GetByID 取单条 (⚠️ 只能取到自己的; 别人的一律 not_found)
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+
+  // Create 写一条
+  rpc Create(CreateRequest) returns (CreateResponse);
+
+  // Update 改一条 (⚠️ 全量替换正文与可选字段)
+  rpc Update(UpdateRequest) returns (UpdateResponse);
+
+  // Delete 软删除一条
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+}
+
+// MediaRef 可选关联的作品。
+message MediaRef {
+  string media_type = 1;
+  int64 media_id = 2;
+}
+
+// MediaInfo 是 media 资源的轻量视图 (与 history / favorite 同结构)。
+message MediaInfo {
+  int64 id = 1;
+  string title = 2;
+  string cover_url = 3;
+  string media_type = 4;
+}
+
+message DiaryEntry {
+  int64 id = 1;
+  // entry_date 归属日期, 格式 "2006-01-02" (JST)。
+  // ⚠️ 用字符串而不是 Timestamp: 它是【日期】不是时刻, 用 Timestamp 会
+  // 在时区之间反复漂移 —— 而"这条写在哪一天"必须稳定。
+  string entry_date = 2;
+  string content = 3;
+  // mood 1-5; 0 表示【没标】。
+  // ⚠️ proto3 分不清"0"与"没传", 所以业务上把 0 定义成没标,
+  // DB 里存 NULL。⛔ 不要让 0 成为一个合法心情值。
+  int32 mood = 4;
+  MediaRef media = 5;
+  MediaInfo media_info = 6; // enrich; 调 media 失败时为 null (降级)
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message Page {
+  repeated DiaryEntry items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message ListRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  // ⚠️ 日期区间过滤 (含两端), 空串 = 不限。给日历视图用。
+  string from_date = 3;
+  string to_date = 4;
+}
+message ListResponse { Page page = 1; }
+
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { DiaryEntry entry = 1; }
+
+message CreateRequest {
+  // entry_date 空串 = 用服务端的今天 (JST)。
+  // ⚠️ 由服务端定"今天"而不是客户端: 客户端时钟不可信, 而且
+  // 用户在 23:59 提交、请求 00:01 到达时, 两边算出的日期会不同。
+  string entry_date = 1;
+  string content = 2;
+  int32 mood = 3;
+  MediaRef media = 4;
+}
+message CreateResponse { DiaryEntry entry = 1; }
+
+message UpdateRequest {
+  int64 id = 1;
+  string content = 2;
+  int32 mood = 3;
+  MediaRef media = 4;
+  // ⚠️ 全量替换语义: media 不传 = 解除关联, mood 传 0 = 取消心情。
+  // ⛔ 不做 PATCH 式的"不传就不改" —— 那要为每个字段加一个 has_ 标记,
+  // 而日记的编辑场景本来就是"整篇重存"。
+}
+message UpdateResponse { DiaryEntry entry = 1; }
+
+message DeleteRequest { int64 id = 1; }
+message DeleteResponse {}

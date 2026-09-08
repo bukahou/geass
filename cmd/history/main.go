@@ -13,8 +13,8 @@ import (
 	"os"
 
 	"github.com/bukahou/geass/internal/history"
-	"github.com/bukahou/geass/internal/history/client"
 	"github.com/bukahou/geass/internal/history/config"
+	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/server"

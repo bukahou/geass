@@ -132,6 +132,10 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		writeErrorJSON(w, http.StatusBadRequest, "invalid_argument", bindErrorMessage(err), "")
 	}
 
+	// ⭐ v2 复用同一对错误处理器 —— 两版的错误形状必须一致,
+	// 否则客户端要为 /api/ 与 /api/v2/ 各写一份处理。
+	sharedErrs = &errWriters{resp: respErr, bind: bindErr}
+
 	strictSI := gatewayapi.NewStrictHandlerWithOptions(
 		srv,
 		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata},
@@ -212,3 +216,29 @@ func writeErrorJSON(w http.ResponseWriter, status int, code, message, traceID st
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
 }
+
+// errWriters 把 v1 的错误分层暴露给 v2 (见 internal/gateway/v2.ErrorWriter)。
+//
+// ⚠️ 用包级变量而不是参数传递, 是因为 NewBFFHandler 与 NewV2Handler 由
+// cmd/gateway/main.go 分别构造, 而错误处理器诞生在前者内部。
+// ⛔ 若将来 v1 下线, 这段要跟着搬到独立的 errors 包, 而不是留一个悬空的全局。
+type errWriters struct {
+	resp func(http.ResponseWriter, *http.Request, error)
+	bind func(http.ResponseWriter, *http.Request, error)
+}
+
+func (e *errWriters) WriteError(w http.ResponseWriter, r *http.Request, err error) {
+	e.resp(w, r, err)
+}
+
+func (e *errWriters) WriteBindError(w http.ResponseWriter, r *http.Request, err error) {
+	e.bind(w, r, err)
+}
+
+// sharedErrs 在 NewBFFHandler 里被赋值。
+var sharedErrs *errWriters
+
+// ErrorWriters 返回 v1 的错误处理器供 v2 使用。
+// ⚠️ 必须在 NewBFFHandler 之后调用, 否则返回 nil —— cmd/gateway/main.go
+// 的构造顺序保证了这一点 (v1 在前)。
+func ErrorWriters() *errWriters { return sharedErrs }

@@ -1,0 +1,31 @@
+# oapi-codegen 配置: 从 gateway-v2.yaml 生成 v2 契约的 Go 代码。
+#
+# ⭐ 与 v1 (oapi-codegen.yaml → gen/openapi/gateway.gen.go) 【完全独立】:
+#   不同 package、不同输出文件、不同契约源。v1 冻结, v2 演进, 互不影响。
+#
+# 生成命令:
+#   oapi-codegen -config api/openapi/oapi-codegen-v2.yaml api/openapi/gateway-v2.yaml
+#
+# ⚠️ buf.gen.yaml 的 clean:true 会清空整个 gen/, 连坐删掉本文件的产物。
+#    所以改 proto 后【三步都要跑】:
+#      buf generate
+#      oapi-codegen -config api/openapi/oapi-codegen.yaml    api/openapi/gateway.yaml
+#      oapi-codegen -config api/openapi/oapi-codegen-v2.yaml api/openapi/gateway-v2.yaml
+package: gatewayv2api
+output: gen/openapi/v2/gateway_v2.gen.go
+
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+
+output-options:
+  skip-prune: false
+
+compatibility:
+  # ⭐ 枚举常量加类型前缀。默认生成裸名 (Anime / Artist / Director …),
+  #   而 MediaType 与 FacetField 都含 artist / director / category,
+  #   在同一 package 里会撞名 —— 撞了 oapi-codegen 会自作主张改名,
+  #   那个名字不受契约控制, 改契约时会静默换掉 Go 侧的标识符。
+  #   加前缀后是 MediaTypeAnime / FacetFieldArtist, 既不撞也自解释。
+  always-prefix-enum-values: true

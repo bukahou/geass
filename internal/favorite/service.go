@@ -6,7 +6,7 @@ import (
 	"github.com/bukahou/geass/pkg/binuuid"
 	"sync"
 
-	"github.com/bukahou/geass/internal/favorite/client"
+	client "github.com/bukahou/geass/internal/mediaclient"
 )
 
 // FavoriteView 是带 enrich (mediaInfo) 的对外视图。

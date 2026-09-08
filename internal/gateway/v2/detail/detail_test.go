@@ -1,0 +1,134 @@
+package detail
+
+import (
+	"context"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// ⛔⛔ 门禁必须在【取数之前】: media 传 nil, 无权时若还去取数就会 panic。
+// ⇒ 这条测试一旦有人把门禁挪到取数之后, 会以 panic 的形式炸掉而不是静默通过。
+func Test详情_成人门禁在取数之前(t *testing.T) {
+	h := &Handler{} // media / history / favorite 全是 nil
+	ctx := shared.WithPermissionSet(context.Background())
+	_, err := h.GetMediaDetail(ctx, api.GetMediaDetailRequestObject{MediaType: api.MediaTypeAv, Id: 1})
+	if err == nil {
+		t.Fatal("无 content:adult 时应被拒绝")
+	}
+	if got := connect.CodeOf(err); got != connect.CodePermissionDenied {
+		t.Fatalf("期望 permission_denied, 实际 %s", got)
+	}
+}
+
+// 对照: 非成人类型不受门禁影响 —— 会走到取数 (media 为 nil ⇒ panic),
+// 所以这里改用 fetchCore 之外能判定的方式: 直接问那张共享的判据表。
+func Test详情_判据表与browse同一份(t *testing.T) {
+	if !shared.IsAdultType(api.MediaTypeAv) || shared.IsAdultType(api.MediaTypeAnime) {
+		t.Fatal("成人判据表被改坏了 —— 它是 browse 与 detail 共用的唯一一份")
+	}
+}
+
+// ===== 分集形状收敛 =====
+//
+// ⭐ 下游有四种形状, 契约只有一个 Episode 列表。这一组守的就是那次收敛。
+
+func Test分集_动漫的嵌套形状(t *testing.T) {
+	title := "第一话"
+	got := episodesFromViews([]*animev1.EpisodeView{
+		{Episode: &animev1.Episode{EpisodeNum: 1, Title: title}, Url: "http://x/1.m3u8"},
+		{Episode: &animev1.Episode{EpisodeNum: 2}, Url: "http://x/2.m3u8"},
+		{Episode: &animev1.Episode{EpisodeNum: 3}, Url: ""}, // ⚠️ 空 url 跳过
+	})
+	if len(got) != 2 {
+		t.Fatalf("空 url 的分集应跳过, 实际留下 %d 条", len(got))
+	}
+	if got[0].Num != 1 || got[0].Title == nil || *got[0].Title != title {
+		t.Fatalf("集号/标题映射错了: %+v", got[0])
+	}
+	if got[1].Title != nil {
+		t.Fatal("无标题时不该发一个空字符串标题")
+	}
+}
+
+// ⚠️ drama 的 EpisodeView 是【扁的】而 anime 的是嵌套的 ——
+// 这条守的是"没有把两者当成同一种形状"。
+func Test分集_剧集的扁平形状(t *testing.T) {
+	got := episodesFromDramaViews([]*dramav1.EpisodeView{
+		{EpisodeNum: 7, Url: "http://x/7.m3u8", Title: "第七集"},
+	})
+	if len(got) != 1 || got[0].Num != 7 {
+		t.Fatalf("扁平形状映射错了: %+v", got)
+	}
+	if got[0].Title == nil || *got[0].Title != "第七集" {
+		t.Fatalf("标题丢了: %+v", got[0])
+	}
+}
+
+// ⭐ 单集资源也返回【一个列表】—— 客户端因此不必判断单集还是多集。
+func Test分集_单集资源包成一条(t *testing.T) {
+	got := singleEpisode("http://x/full.m3u8")
+	if len(got) != 1 || got[0].Num != 1 {
+		t.Fatalf("单集应包成一条 num=1, 实际 %+v", got)
+	}
+	// 没有 url 时给空列表而不是一条 url 为空的分集 (那会让播放器静默失败)。
+	if n := len(singleEpisode("")); n != 0 {
+		t.Fatalf("无 url 时应为空列表, 实际 %d 条", n)
+	}
+}
+
+// ⚠️ 曲目号取 track_num 而不是数组下标: 缺号时用下标会让第 5 首显示成第 4 首,
+// 而那种错没有任何报错。
+func Test分集_曲目用曲目号而非下标(t *testing.T) {
+	got := episodesFromTracks([]*albumv1.Track{
+		{TrackNum: 1, Title: "A", Url: "http://x/1.mp3", Duration: 200},
+		{TrackNum: 5, Title: "E", Url: "http://x/5.mp3", Duration: 300, Lyrics: "词"},
+	})
+	if len(got) != 2 {
+		t.Fatalf("应有 2 首, 实际 %d", len(got))
+	}
+	if got[1].Num != 5 {
+		t.Fatalf("第二首的 num 应是 5 (曲目号) 而不是 2 (下标), 实际 %d", got[1].Num)
+	}
+	if got[1].DurationSeconds == nil || *got[1].DurationSeconds != 300 {
+		t.Fatalf("时长丢了: %+v", got[1])
+	}
+	if got[1].Lyrics == nil || got[0].Lyrics != nil {
+		t.Fatal("歌词应只在有的那首上带")
+	}
+}
+
+// ===== facet =====
+
+func Test属性_空值不出chip(t *testing.T) {
+	got := facets(
+		facet(api.FacetFieldStudio, "工作室", "WHITE FOX"),
+		facet(api.FacetFieldDirector, "导演", ""), // 空 → 不出
+	)
+	if len(got) != 1 || got[0].Field != api.FacetFieldStudio {
+		t.Fatalf("空值属性不该出 chip, 实际 %+v", got)
+	}
+}
+
+// 多值属性: value 给第一个 (展示), values 给全部 (客户端可渲染多个 chip)。
+func Test属性_多值拆开(t *testing.T) {
+	got := multiFacet(api.FacetFieldActor, "主演", " 甲, 乙 ,, 丙 ")
+	if got == nil {
+		t.Fatal("有值时不该返回 nil")
+	}
+	if got.Value != "甲" {
+		t.Fatalf("value 应是第一个, 实际 %q", got.Value)
+	}
+	if got.Values == nil || len(*got.Values) != 3 {
+		t.Fatalf("应拆出 3 个 (空项丢弃), 实际 %v", got.Values)
+	}
+	if multiFacet(api.FacetFieldActor, "主演", " , ") != nil {
+		t.Fatal("全是空项时应返回 nil")
+	}
+}

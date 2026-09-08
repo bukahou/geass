@@ -1,0 +1,317 @@
+package detail
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"sync"
+
+	"connectrpc.com/connect"
+
+	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// core 是一次 GetByID 拆出来的、与类型无关的那部分。
+type core struct {
+	card     api.MediaCard
+	desc     string
+	tagIDs   []int64
+	episodes []api.Episode
+	stills   []string
+	facets   []api.DetailFacet
+}
+
+// GetMediaDetail GET /api/v2/detail/{mediaType}/{id}。
+//
+// ⭐ 一个端点吃所有类型, 与 /browse/by-facet 同一个判据: mediaType 决定的是
+// "查哪张表", 每个值对应【一条固定的】下游 GetByID —— 静态路由表, 表里没有 if。
+//
+// ⚠️ 聚合三次下游 (作品 / 进度 / 收藏态)。后两次失败不影响第一次:
+// myState 整个省略, 详情照常返回 —— 看不到进度不该让作品打不开。
+func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequestObject) (api.GetMediaDetailResponseObject, error) {
+	// ⛔⛔ 门禁必须在【取数之前】。放到后面的话, 一次下游报错的路径上就可能
+	// 把成人内容漏出去, 而那种改动看起来完全无害。
+	if err := shared.RequireAdult(ctx, req.MediaType); err != nil {
+		return nil, err
+	}
+
+	var (
+		wg    sync.WaitGroup
+		c     core
+		cErr  error
+		state *api.MyMediaState
+	)
+	wg.Add(2)
+	go func() { defer wg.Done(); c, cErr = h.fetchCore(ctx, req.MediaType, req.Id) }()
+	go func() { defer wg.Done(); state = h.myState(ctx, req.MediaType, req.Id) }()
+	wg.Wait()
+
+	if cErr != nil {
+		return nil, cErr
+	}
+
+	// 标签名单独取 —— 取不到就只给 id, ⛔ 不让详情整个失败:
+	// 少几个可点的标签, 比作品打不开轻得多。
+	tags := h.tagRefs(ctx, c.tagIDs)
+	// tag 也是可跳转维度, 追加进 facets, 让客户端一视同仁地渲染成 chip。
+	if len(tags) > 0 {
+		c.facets = append(c.facets, tagFacet(tags))
+	}
+
+	out := api.MediaDetail{
+		Card:     c.card,
+		Tags:     tags,
+		Facets:   c.facets,
+		Episodes: c.episodes,
+		MyState:  state,
+	}
+	if c.desc != "" {
+		out.Description = &c.desc
+	}
+	if len(c.stills) > 0 {
+		out.Stills = &c.stills
+	}
+	return api.GetMediaDetail200JSONResponse(out), nil
+}
+
+// fetchCore 是那张静态路由表。
+func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (core, error) {
+	m := h.media
+	switch mt {
+	case api.MediaTypeAnime:
+		r, err := m.Anime.GetByID(ctx, client.NewMediaRequest(ctx, &animev1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		a := d.GetAnime()
+		return core{
+			card: shared.CardFromAnime(a), desc: a.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: episodesFromViews(d.GetEpisodes()),
+			facets: facets(
+				facet(api.FacetFieldStudio, "工作室", a.GetStudio()),
+				facet(api.FacetFieldDirector, "导演", a.GetDirector()),
+			),
+		}, nil
+
+	case api.MediaTypeDrama:
+		r, err := m.Drama.GetByID(ctx, client.NewMediaRequest(ctx, &dramav1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetDrama()
+		return core{
+			card: shared.CardFromDrama(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: episodesFromDramaViews(d.GetEpisodes()), stills: d.GetStillUrls(),
+			facets: facets(facet(api.FacetFieldCountry, "国家/地区", x.GetCountry())),
+		}, nil
+
+	case api.MediaTypeMovie:
+		r, err := m.Movie.GetByID(ctx, client.NewMediaRequest(ctx, &moviev1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetMovie()
+		return core{
+			card: shared.CardFromMovie(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: episodesFromMovie(d.GetEpisodes()),
+			facets: facets(
+				multiFacet(api.FacetFieldActor, "主演", x.GetActors()),
+				facet(api.FacetFieldDirector, "导演", x.GetDirector()),
+				facet(api.FacetFieldCountry, "国家/地区", x.GetCountry()),
+			),
+		}, nil
+
+	case api.MediaTypeAv:
+		r, err := m.Av.GetByID(ctx, client.NewMediaRequest(ctx, &avv1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetAv()
+		return core{
+			// ⚠️ av 无简介字段 (DB 里就没有) —— ⛔ 不要拿 title_en 之类顶替。
+			card: shared.CardFromAV(x), tagIDs: d.GetTagIds(),
+			// ⚠️ av 是单集: 下游给的是【一个 url】而不是列表。这里包成一条 num=1,
+			// 客户端因此永远只处理"一个列表"(设计原则 #11)。
+			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(),
+			facets: facets(
+				multiFacet(api.FacetFieldActress, "演员", x.GetActress()),
+				facet(api.FacetFieldMaker, "片商", x.GetMaker()),
+			),
+		}, nil
+
+	case api.MediaTypeUraanime:
+		r, err := m.UraAnime.GetByID(ctx, client.NewMediaRequest(ctx, &uraanimev1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetUraAnime()
+		return core{
+			card: shared.CardFromUraAnime(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: singleEpisode(d.GetUrl()),
+			facets: facets(
+				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
+				facet(api.FacetFieldStudio, "工作室", x.GetStudio()),
+			),
+		}, nil
+
+	case api.MediaTypeThreed:
+		r, err := m.Threed.GetByID(ctx, client.NewMediaRequest(ctx, &threedv1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetThreed()
+		return core{
+			card: shared.CardFromThreed(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: episodesFromThreed(d.GetEpisodes()),
+			// ⚠️ 无 studio facet: 下游没有 ListByStudio, 给了 chip 却点不动
+			// 比不给更糟。等第二批补 RPC 时一起加。
+		}, nil
+
+	case api.MediaTypeClip:
+		r, err := m.Clip.GetByID(ctx, client.NewMediaRequest(ctx, &clipv1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetClip()
+		return core{
+			card: shared.CardFromClip(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: episodesFromClip(d.GetEpisodes()),
+			facets:   facets(multiFacet(api.FacetFieldActor, "演员", x.GetActors())),
+		}, nil
+
+	case api.MediaTypeAlbum:
+		r, err := m.Album.GetByID(ctx, client.NewMediaRequest(ctx, &albumv1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetAlbum()
+		return core{
+			card: shared.CardFromAlbum(x), desc: x.GetDescription(),
+			// ⭐ 专辑的"分集"就是曲目 —— 同一个 Episode 形状, 多带时长与歌词。
+			// ⛔ 不为音乐另开一种结构: 客户端的播放列表逻辑因此只有一套。
+			episodes: episodesFromTracks(d.GetTracks()),
+			facets: facets(
+				facet(api.FacetFieldArtist, "歌手", x.GetArtist()),
+				facet(api.FacetFieldCategory, "分类", x.GetCategory()),
+			),
+		}, nil
+	}
+	return core{}, connect.NewError(connect.CodeInvalidArgument,
+		errors.New("不支持的 mediaType: "+string(mt)))
+}
+
+// tagRefs 把 tagIDs 换成 {id,name}。
+//
+// ⚠️ 取不到名字时【仍然返回带 id 的项】而不是空列表: 客户端点它照样能跳筛选,
+// 只是 chip 上没有文字。⛔ 直接丢掉会让"这部作品有几个标签"这件事在 UI 上消失。
+func (h *Handler) tagRefs(ctx context.Context, ids []int64) []api.TagRef {
+	if len(ids) == 0 {
+		return []api.TagRef{}
+	}
+	out := make([]api.TagRef, 0, len(ids))
+	resp, err := h.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
+	if err != nil {
+		for _, id := range ids {
+			out = append(out, api.TagRef{Id: id})
+		}
+		return out
+	}
+	named := map[int64]string{}
+	for _, t := range resp.Msg.GetItems() {
+		named[t.GetId()] = t.GetName()
+	}
+	for _, id := range ids {
+		out = append(out, api.TagRef{Id: id, Name: named[id]})
+	}
+	return out
+}
+
+// ===== facet 构造 =====
+
+// facet 单值属性。空值返回 nil (由 facets 过滤掉) —— ⛔ 不发一个 value 为空的 chip。
+func facet(f api.FacetField, label, v string) *api.DetailFacet {
+	if v == "" {
+		return nil
+	}
+	return &api.DetailFacet{Field: f, Label: label, Value: v}
+}
+
+// multiFacet 多值属性 (逗号分隔的主演 / 女优)。
+// value 取第一个用于展示, values 带全部 —— 客户端可以渲染成多个 chip。
+func multiFacet(f api.FacetField, label, raw string) *api.DetailFacet {
+	vals := splitAll(raw)
+	if len(vals) == 0 {
+		return nil
+	}
+	return &api.DetailFacet{Field: f, Label: label, Value: vals[0], Values: &vals}
+}
+
+func tagFacet(tags []api.TagRef) api.DetailFacet {
+	vals := make([]string, 0, len(tags))
+	name := ""
+	for _, t := range tags {
+		vals = append(vals, strconv.FormatInt(t.Id, 10))
+		if name == "" {
+			name = t.Name
+		}
+	}
+	return api.DetailFacet{Field: api.FacetFieldTag, Label: "标签", Value: name, Values: &vals}
+}
+
+func facets(items ...*api.DetailFacet) []api.DetailFacet {
+	out := make([]api.DetailFacet, 0, len(items))
+	for _, it := range items {
+		if it != nil {
+			out = append(out, *it)
+		}
+	}
+	return out
+}
+
+// splitAll 拆逗号多值串, 去空白与空项。
+func splitAll(raw string) []string {
+	if raw == "" {
+		return nil
+	}
+	out := []string{}
+	start := 0
+	for i := 0; i <= len(raw); i++ {
+		if i == len(raw) || raw[i] == ',' {
+			s := trimSpace(raw[start:i])
+			if s != "" {
+				out = append(out, s)
+			}
+			start = i + 1
+		}
+	}
+	return out
+}
+
+func trimSpace(s string) string {
+	for len(s) > 0 && (s[0] == ' ' || s[0] == '\t') {
+		s = s[1:]
+	}
+	for len(s) > 0 && (s[len(s)-1] == ' ' || s[len(s)-1] == '\t') {
+		s = s[:len(s)-1]
+	}
+	return s
+}

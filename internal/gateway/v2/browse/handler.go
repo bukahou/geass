@@ -1,0 +1,505 @@
+package browse
+
+import (
+	"context"
+
+	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// Handler 实现 v2 StrictServerInterface 的 browse 子集。
+type Handler struct {
+	media *client.MediaClients
+}
+
+// NewHandler 构造 browse BFF handler。
+func NewHandler(media *client.MediaClients) *Handler {
+	return &Handler{media: media}
+}
+
+// relatedPage 是 related 各组的取数页大小 —— 多取一点以便剔除自身后仍够 relatedMax。
+const relatedPage = relatedMax + 1
+
+// tagNames 把 tagIDs 换成名字, 供组的 value 展示 ("异世界 · 轮回")。
+// 取不到名字不算错误: 组照出, value 退化成空 —— 客户端仍能点 facet 跳转。
+func (h *Handler) tagNames(ctx context.Context, ids []int64) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	resp, err := h.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
+	if err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(resp.Msg.GetItems()))
+	for _, t := range resp.Msg.GetItems() {
+		if n := t.GetName(); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// ===== anime =====
+
+// GetAnimeRelated GET /api/v2/browse/anime/{id}/related — 同工作室 / 同题材。
+//
+// ⛔ 无"同导演": 实测 105 部有 88 个导演 (平均 1.2 部), 点进去几乎只有自己。
+func (h *Handler) GetAnimeRelated(ctx context.Context, req api.GetAnimeRelatedRequestObject) (api.GetAnimeRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Anime.GetByID(ctx, client.NewMediaRequest(ctx, &animev1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	studio := d.GetAnime().GetStudio()
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameStudio", label: "同一工作室", value: studio,
+			field: api.FacetFieldStudio, typ: api.MediaTypeAnime,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Anime.ListByStudio(ctx, client.NewMediaRequest(ctx,
+					&animev1.ListByStudioRequest{Studio: studio, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAnime(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeAnime, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.Anime.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&animev1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAnime(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	// tags 组的 value 可能为空(取不到名字), 但只要有 tagIDs 就该出组 —— 用 values 兜底。
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAnimeRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== movie =====
+
+// GetMovieRelated GET /api/v2/browse/movie/{id}/related — 同主演 / 同导演 / 同题材 / 同国家。
+//
+// ⚠️ actors 实测 56/56 全是逗号多值串, 取第一个 = 主演 (与海报署名顺序一致)。
+func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRequestObject) (api.GetMovieRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Movie.GetByID(ctx, client.NewMediaRequest(ctx, &moviev1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	m := d.GetMovie()
+	actor, director, country := firstOf(m.GetActors()), firstOf(m.GetDirector()), m.GetCountry()
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameActor", label: "同一主演", value: actor,
+			field: api.FacetFieldActor, typ: api.MediaTypeMovie, values: splitAll(m.GetActors()),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Movie.ListByActor(ctx, client.NewMediaRequest(ctx,
+					&moviev1.ListByActorRequest{Actor: actor, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameDirector", label: "同一导演", value: director,
+			field: api.FacetFieldDirector, typ: api.MediaTypeMovie,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Movie.ListByDirector(ctx, client.NewMediaRequest(ctx,
+					&moviev1.ListByDirectorRequest{Director: director, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeMovie, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.Movie.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&moviev1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameCountry", label: "同一国家", value: country,
+			field: api.FacetFieldCountry, typ: api.MediaTypeMovie,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Movie.ListByCountry(ctx, client.NewMediaRequest(ctx,
+					&moviev1.ListByCountryRequest{Country: country, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetMovieRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== drama =====
+
+// GetDramaRelated GET /api/v2/browse/drama/{id}/related — 同国家 / 同题材。
+//
+// ⛔ 无"同主演 / 同导演": 站内仅 4 部剧、3 个导演, 样本太小且下游无 RPC。
+func (h *Handler) GetDramaRelated(ctx context.Context, req api.GetDramaRelatedRequestObject) (api.GetDramaRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Drama.GetByID(ctx, client.NewMediaRequest(ctx, &dramav1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	country := d.GetDrama().GetCountry()
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameCountry", label: "同一国家", value: country,
+			field: api.FacetFieldCountry, typ: api.MediaTypeDrama,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Drama.ListByCountry(ctx, client.NewMediaRequest(ctx,
+					&dramav1.ListByCountryRequest{Country: country, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromDrama(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeDrama, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.Drama.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&dramav1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromDrama(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetDramaRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== av =====
+
+// GetAvRelated GET /api/v2/browse/av/{id}/related — 同女优 / 同片商 / 同题材。
+//
+// ⛔ 无"同系列": 实测 62 部有 series 值却分布在 61 个系列里 (平均 1.0),
+// 该字段在站内实际是"作品别名"而非系列, 做成维度只会得到空列表。
+func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestObject) (api.GetAvRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Av.GetByID(ctx, client.NewMediaRequest(ctx, &avv1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	a := d.GetAv()
+	actress, maker := firstOf(a.GetActress()), a.GetMaker()
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameActress", label: "同一演员", value: actress,
+			field: api.FacetFieldActress, typ: api.MediaTypeAv, values: splitAll(a.GetActress()),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Av.ListByActress(ctx, client.NewMediaRequest(ctx,
+					&avv1.ListByActressRequest{Actress: actress, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAV(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameMaker", label: "同一片商", value: maker,
+			field: api.FacetFieldMaker, typ: api.MediaTypeAv,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Av.ListByMaker(ctx, client.NewMediaRequest(ctx,
+					&avv1.ListByMakerRequest{Maker: maker, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAV(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeAv, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.Av.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&avv1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAV(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAvRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== uraanime =====
+
+// GetUraanimeRelated GET /api/v2/browse/uraanime/{id}/related — 同系列 / 同工作室 / 同题材。
+//
+// ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 组 (整组省略, 见 buildGroups)。
+func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRelatedRequestObject) (api.GetUraanimeRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.UraAnime.GetByID(ctx, client.NewMediaRequest(ctx, &uraanimev1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	u := d.GetUraAnime()
+	series, studio := u.GetSeries(), u.GetStudio()
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameSeries", label: "同一系列", value: series,
+			field: api.FacetFieldSeries, typ: api.MediaTypeUraanime,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.UraAnime.ListBySeries(ctx, client.NewMediaRequest(ctx,
+					&uraanimev1.ListBySeriesRequest{Series: series, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameStudio", label: "同一工作室", value: studio,
+			field: api.FacetFieldStudio, typ: api.MediaTypeUraanime,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.UraAnime.ListByStudio(ctx, client.NewMediaRequest(ctx,
+					&uraanimev1.ListByStudioRequest{Studio: studio, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeUraanime, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.UraAnime.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&uraanimev1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetUraanimeRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== threed =====
+
+// GetThreedRelated GET /api/v2/browse/threed/{id}/related — 同题材。
+//
+// ⚠️ "同工作室"待第二批: studio 填充 21/29 且平均每室 7 部 (有价值),
+// 但下游 threed 服务无 ListByStudio, 而第一批承诺零下游改动。
+func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelatedRequestObject) (api.GetThreedRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Threed.GetByID(ctx, client.NewMediaRequest(ctx, &threedv1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeThreed, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.Threed.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&threedv1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromThreed(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetThreedRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== clip =====
+
+// GetClipRelated GET /api/v2/browse/clip/{id}/related — 同演员 / 同题材。
+//
+// ⛔ 无"同片商": maker 实测填充 0/50, 该维度不可用。
+func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequestObject) (api.GetClipRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Clip.GetByID(ctx, client.NewMediaRequest(ctx, &clipv1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	d := self.Msg.GetDetail()
+	actor := firstOf(d.GetClip().GetActors())
+	tagIDs := d.GetTagIds()
+
+	gs := []group{
+		{
+			key: "sameActor", label: "同一演员", value: actor,
+			field: api.FacetFieldActor, typ: api.MediaTypeClip, values: splitAll(d.GetClip().GetActors()),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Clip.ListByActor(ctx, client.NewMediaRequest(ctx,
+					&clipv1.ListByActorRequest{Actor: actor, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromClip(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			field: api.FacetFieldTag, typ: api.MediaTypeClip, values: int64sToStrs(tagIDs),
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if len(tagIDs) == 0 {
+					return nil, nil
+				}
+				r, err := h.media.Clip.ListByTags(ctx, client.NewMediaRequest(ctx,
+					&clipv1.ListByTagsRequest{TagIds: tagIDs, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromClip(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetClipRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// ===== album =====
+
+// GetAlbumRelated GET /api/v2/browse/album/{id}/related — 同歌手 / 同分类。
+func (h *Handler) GetAlbumRelated(ctx context.Context, req api.GetAlbumRelatedRequestObject) (api.GetAlbumRelatedResponseObject, error) {
+	id := req.Id
+	self, err := h.media.Album.GetByID(ctx, client.NewMediaRequest(ctx, &albumv1.GetByIDRequest{Id: id}))
+	if err != nil {
+		return nil, err
+	}
+	a := self.Msg.GetDetail().GetAlbum()
+	artist, category := a.GetArtist(), a.GetCategory()
+
+	gs := []group{
+		{
+			key: "sameArtist", label: "同一歌手", value: artist,
+			field: api.FacetFieldArtist, typ: api.MediaTypeAlbum,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Album.SearchByArtist(ctx, client.NewMediaRequest(ctx,
+					&albumv1.SearchByArtistRequest{Artist: artist, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameCategory", label: "同一分类", value: category,
+			field: api.FacetFieldCategory, typ: api.MediaTypeAlbum,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Album.ListByCategory(ctx, client.NewMediaRequest(ctx,
+					&albumv1.ListByCategoryRequest{Category: category, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+	}
+	out, err := buildGroups(ctx, id, gs)
+	if err != nil {
+		return nil, err
+	}
+	return api.GetAlbumRelated200JSONResponse{RelatedJSONResponse: api.RelatedJSONResponse(out)}, nil
+}
+
+// int64sToStrs 把 tagIDs 转成字符串数组, 供 Facet.Values 带出。
+func int64sToStrs(ids []int64) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, itoa64(id))
+	}
+	return out
+}
