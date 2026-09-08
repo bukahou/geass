@@ -472,9 +472,12 @@ type MediaType string
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
 type MyMediaState struct {
 	// Episode 上次看到第几集
-	Episode         *int     `json:"episode,omitempty"`
-	IsCompleted     *bool    `json:"isCompleted,omitempty"`
-	IsFavorited     *bool    `json:"isFavorited,omitempty"`
+	Episode     *int  `json:"episode,omitempty"`
+	IsCompleted *bool `json:"isCompleted,omitempty"`
+	IsFavorited *bool `json:"isFavorited,omitempty"`
+
+	// IsFollowing ⚠️ 仅多集资源有意义 (电影/专辑不可追), 那些类型上恒为 false
+	IsFollowing     *bool    `json:"isFollowing,omitempty"`
 	ProgressPercent *float64 `json:"progressPercent,omitempty"`
 
 	// WatchedSeconds ⭐ 续播位置, 客户端据此 seek
