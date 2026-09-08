@@ -44,6 +44,20 @@ jobs:
           go-version: "1.26"
           cache: true
 
+      # ⭐ 契约一致性: gateway-v2.yaml 里的 /api/auth/* 是从 gateway.yaml 机械复制的
+      # (理由见那一段的注释)。两份【会漂】, 而漂移的症状是"iOS 按契约发的字段
+      # 后端不认", 且没有任何报错。⇒ 在这里判定, 不一致就构建失败。
+      # ⚠️ 放在 go build 之前: 它是纯文本比对, 几秒钟, 早失败早知道。
+      - name: Check auth contract sync
+        run: python3 scripts/sync_auth_paths.py --check
+
+      # ⭐ 抓【Go 侧不会报、iOS 侧生不出来】那一类契约错 (2026-09-08 实测踩到)。
+      # flow mapping 里未加引号且含逗号的值会在逗号处断裂, kin-openapi 宽容放行,
+      # 而 swift-openapi-generator 直接拒绝整份文档。
+      # ⚠️ "Go 产物逐字节相同"验证不了契约合法性 —— 它只验证了产物没变。
+      - name: Lint OpenAPI contracts
+        run: python3 scripts/lint_openapi.py
+
       - name: Download modules
         run: go mod download
 

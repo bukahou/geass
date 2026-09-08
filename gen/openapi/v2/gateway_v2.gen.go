@@ -182,7 +182,7 @@ type AnimeSeasonCard struct {
 type DetailFacet struct {
 	Field FacetField `json:"field"`
 
-	// Label 展示用中文标签
+	// Label 展示用中文标签, 如"工作室"
 	Label string `json:"label"`
 
 	// Value 展示用文本; 多值时是第一个
@@ -249,10 +249,10 @@ type Episode struct {
 
 // Error defines model for Error.
 type Error struct {
-	// Code 稳定机器标识
+	// Code 稳定机器标识, 与 v1 同一套
 	Code string `json:"code"`
 
-	// Message 中文文案
+	// Message 中文文案, 可直接展示
 	Message string `json:"message"`
 
 	// TraceId 仅 5xx 带; 用户报障时给运维
@@ -499,7 +499,7 @@ type TodayPick struct {
 	// Date JST 日期; 客户端可据此判断要不要换一张
 	Date openapi_types.Date `json:"date"`
 
-	// Reason 一句话说明
+	// Reason 一句话说明, 如"来自你还没看过的动漫"
 	Reason *string `json:"reason,omitempty"`
 }
 

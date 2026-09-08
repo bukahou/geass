@@ -46,10 +46,16 @@ info:
     写操作 204 无 body, 创建 201 + 对象; 错误沿用 v1 的 `{ code, message, traceId? }`。
 
 servers:
+  # ⚠️⚠️ 顺序即默认值 —— 按契约生成代码的客户端会拿【第一个】当默认 baseURL。
+  # dev 排在生产【前面】是有意的: v2 目前只部署在 dev, 生产上这些路径【不存在】,
+  # 打过去是 404 —— 而 404 极易被当成"路径写错了"排查半天。
+  # ⛔ v2 上生产之前不要调整这个顺序。
+  - url: https://geass-api-dev.bukahou.com
+    description: dev (v2 当前唯一部署的环境)
   - url: http://localhost:8080
-    description: 本地开发
+    description: 本地 devstack
   - url: https://geass-api.bukahou.com
-    description: 生产
+    description: 生产 —— ⚠️ v2 尚未上线, 打这里会 404
 
 # ⭐⭐ v2 【整棵子树都需登录】—— 没有一个端点是匿名可访问的。
 #
@@ -79,6 +85,211 @@ tags:
     description: 检索
 
 paths:
+  # ==========================================================================
+  # auth —— 登录 / 会话 / 口令
+  #
+  # ⭐⭐ 本段是【从 gateway.yaml 机械复制来的】, 真理源在那边。
+  # 由 scripts/sync_auth_paths.py 生成, CI 用 --check 守住两边一致 (不一致 = 构建失败)。
+  #
+  # 为什么 v2 契约里会有它: 登录端点【没有 v2 版本】—— 它是横切层, 由共享模块
+  # gokit/localauth 支撑, 不带版本号、不随 v1 下线, v2 客户端同样用它。
+  # 但 swift-openapi-generator【一份文档生成一套顶层符号】(Client/Components/Operations),
+  # 两份文档进同一个 Swift module 就是符号冲突, 只能拆成独立 Package ——
+  # 两个 Client 实例、AuthMiddleware 挂两次、同名类型互不相干。那是纯为绕开
+  # 符号冲突付的结构成本, 与业务无关。
+  # ⇒ 让本文件成为【调用方看到的完整门面清单】: 它描述"打 gateway 能用哪些端点"。
+  # ⛔ 这不是所有权声明, 也不解冻 v1 —— 要改 auth 契约请改 gateway.yaml。
+  #
+  # ⚠️ 这些路径【不带 /api/v2 前缀】, 也不走 v2 的 Go 代码 —— 网关按最长前缀
+  # 把它们交给 v1 handler。Go 侧靠 oapi-codegen 的 exclude-tags 完全跳过本段,
+  # 所以它【不产生任何 Go 代码】, v2 的 StrictServerInterface 不受影响。
+  # ==========================================================================
+  # <<< AUTH-PATHS (generated) —— 由 scripts/sync_auth_paths.py 生成, ⛔ 勿手改 >>>
+  /api/auth/login:
+    post:
+      operationId: login
+      tags:
+      - auth
+      summary: 登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: 登录成功 (含双 token + 用户)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResult'
+        '401':
+          $ref: '#/components/responses/Error'
+      security: []
+  /api/auth/register/send-code:
+    post:
+      operationId: sendRegisterCode
+      tags:
+      - auth
+      summary: 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendRegisterCodeInput'
+      responses:
+        '204':
+          description: 已发送 (无响应体)
+      security: []
+  /api/auth/register:
+    post:
+      operationId: register
+      tags:
+      - auth
+      summary: 注册 (校验邮箱验证码)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+      responses:
+        '200':
+          description: 注册成功 (返回用户)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResult'
+      security: []
+  /api/auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      tags:
+      - auth
+      summary: 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordInput'
+      responses:
+        '204':
+          description: 已处理 (无响应体; 不暴露邮箱是否存在)
+      security: []
+  /api/auth/reset-password:
+    post:
+      operationId: resetPassword
+      tags:
+      - auth
+      summary: 凭验证码重置密码 (成功后踢所有 session)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordInput'
+      responses:
+        '204':
+          description: 已重置 (无响应体)
+      security: []
+  /api/auth/refresh:
+    post:
+      operationId: refreshToken
+      tags:
+      - auth
+      summary: 刷新 access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '200':
+          description: 新 access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshResult'
+      security: []
+  /api/auth/sessions:
+    get:
+      operationId: listSessions
+      tags:
+      - auth
+      summary: 列出我的活跃会话
+      description: '⭐ 每条带 `isCurrent` 标记，由服务端用 access token 的 sid claim 判定。
+
+        ⛔ 不返回任何凭证（refresh 只存哈希，哈希也不返回）。
+
+        '
+      responses:
+        '200':
+          description: 会话列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+    delete:
+      operationId: revokeOtherSessions
+      tags:
+      - auth
+      summary: 登出其它设备（⭐ 保留当前会话）
+      description: '⚠️ 必须排除当前会话 —— 否则用户点完自己也掉线，
+
+        体验上等同于「这个按钮把我踹了」。
+
+        '
+      responses:
+        '200':
+          description: 已登出的会话数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeResult'
+  /api/auth/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      tags:
+      - auth
+      summary: 登出指定设备
+      description: '⚠️ 只能登出【自己的】会话。服务端按 (sessionId, userId) 双条件吊销，
+
+        ⛔ 只按 sessionId 是一个 IDOR。
+
+        '
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 资源 ID
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: 已登出
+  /api/auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - auth
+      summary: 登出 (吊销 refresh token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '204':
+          description: 已登出 (无响应体)
+      security: []
+  # <<< /AUTH-PATHS >>>
+
   # ==========================================================================
   # browse · 片库目录
   # ==========================================================================
@@ -499,7 +710,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/MediaRef' }
       responses:
-        '204': { description: 已收藏 (重复添加也是 204, 幂等) }
+        '204': { description: '已收藏 (重复添加也是 204, 幂等)' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/favorites/{mediaType}/{id}:
@@ -773,12 +984,222 @@ components:
           schema: { $ref: '#/components/schemas/RelatedResult' }
 
   schemas:
+    # <<< AUTH-SCHEMAS (generated) —— 同上, ⛔ 勿手改 >>>
+    AuthResult:
+      type: object
+      description: 登录结果 (双 token + 用户)
+      required:
+      - accessToken
+      - refreshToken
+      - user
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        accessExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        refreshExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        user:
+          $ref: '#/components/schemas/AuthUser'
+    AuthUser:
+      type: object
+      description: 用户信息 (登录/注册返回)
+      required:
+      - id
+      - username
+      - permissions
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID 字符串形式
+        username:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        avatarUrl:
+          type: string
+        status:
+          type: string
+          description: active/inactive/banned
+        emailVerified:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            type: string
+          description: 权限集; 空数组=普通用户
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+    ForgotPasswordInput:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+    LoginInput:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+    RefreshInput:
+      type: object
+      required:
+      - refreshToken
+      properties:
+        refreshToken:
+          type: string
+    RefreshResult:
+      type: object
+      required:
+      - accessToken
+      - refreshToken
+      properties:
+        accessToken:
+          type: string
+        accessExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        refreshToken:
+          type: string
+          description: ⭐ 轮换出的【新】refresh token。每次刷新都变，旧的用过即失效。 ⛔ 客户端必须用它替换存储里的旧值 —— 不替换的话下一次刷新必然失败， 而且旧 token
+            再次出现会被判定为重放，导致该用户【全部会话被吊销】。
+        refreshExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+    RegisterInput:
+      type: object
+      required:
+      - username
+      - password
+      - email
+      - code
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        nickname:
+          type: string
+        email:
+          type: string
+        code:
+          type: string
+          description: 6 位邮箱验证码
+    RegistrationResult:
+      type: object
+      description: 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
+      required:
+      - user
+      - passwordBreached
+      - breachChecked
+      properties:
+        user:
+          $ref: '#/components/schemas/AuthUser'
+        passwordBreached:
+          type: boolean
+        breachCount:
+          type: integer
+          format: int64
+        breachChecked:
+          type: boolean
+    ResetPasswordInput:
+      type: object
+      required:
+      - email
+      - code
+      - newPassword
+      properties:
+        email:
+          type: string
+        code:
+          type: string
+          description: 6 位邮箱验证码
+        newPassword:
+          type: string
+    RevokeResult:
+      type: object
+      required:
+      - revoked
+      properties:
+        revoked:
+          type: integer
+          format: int32
+          description: 已吊销的会话数
+    SendRegisterCodeInput:
+      type: object
+      required:
+      - username
+      - email
+      properties:
+        username:
+          type: string
+        email:
+          type: string
+    SessionItem:
+      type: object
+      required:
+      - id
+      - isCurrent
+      properties:
+        id:
+          type: integer
+          format: int64
+        deviceInfo:
+          type: string
+        ipAddress:
+          type: string
+          description: ⚠️ 解析后的可信 IP（CF-Connecting-IP），⛔ 不是 XFF 整条链
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastActiveAt:
+          type: string
+          format: date-time
+          nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        isCurrent:
+          type: boolean
+          description: ⭐ 是否当前会话。服务端判定，⛔ 前端不要自己猜
+    SessionList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionItem'
+    # <<< /AUTH-SCHEMAS >>>
+
     Error:
       type: object
       required: [code, message]
       properties:
-        code:    { type: string, description: 稳定机器标识, 与 v1 同一套 }
-        message: { type: string, description: 中文文案, 可直接展示 }
+        code:    { type: string, description: '稳定机器标识, 与 v1 同一套' }
+        message: { type: string, description: '中文文案, 可直接展示' }
         traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
 
     MediaType:
@@ -831,7 +1252,7 @@ components:
       required: [field, label, value]
       properties:
         field:  { $ref: '#/components/schemas/FacetField' }
-        label:  { type: string, description: 展示用中文标签, 如"工作室" }
+        label:  { type: string, description: '展示用中文标签, 如"工作室"' }
         value:  { type: string, description: 展示用文本; 多值时是第一个 }
         values:
           type: array
@@ -986,7 +1407,7 @@ components:
       properties:
         card:   { $ref: '#/components/schemas/MediaCard' }
         date:   { type: string, format: date, description: 'JST 日期; 客户端可据此判断要不要换一张' }
-        reason: { type: string, description: 一句话说明, 如"来自你还没看过的动漫" }
+        reason: { type: string, description: '一句话说明, 如"来自你还没看过的动漫"' }
 
     MediaCard:
       type: object
