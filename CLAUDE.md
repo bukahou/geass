@@ -272,12 +272,12 @@ ERROR 的数量应该少到**每一条都值得看**。
 
 ## 部署 / 数据库
 
-- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/requiem/apps/geass-v3/prod/`（dev 环境在同级 `dev/`）（`release.yml` CD job 实际操作此路径）
+- **Config 仓**：`bukahou/config`，K8s 清单路径 `clusters/requiem/apps/geass/prod/`（dev 环境在同级 `dev/`）（`release.yml` CD job 实际操作此路径）
 - **CD 链路（GitOps 半自动，两层）**：
   - **① 真理源更新（自动）**：CI（`release.yml`）build → push DockerHub → 自动 `kustomize edit` 改 Config 仓 image tag → push `config` 仓 main。GitOps 真理源即刻更新。
   - **② apply 到集群（两个环境，两种模式）**：
-    - **dev**（Application `geass-dev`，path `apps/geass-v3/dev`，ns `geass-dev`）：**自动同步** + selfHeal，合进 dev 就能立刻在 dev 环境看到效果。
-    - **prod**（Application `geass-v3`，path `apps/geass-v3/prod`，ns `geass-v3`）：**手动 SYNC**，需在 `argocd.bukahou.com`（GitHub SSO）人工点。
+    - **dev**（Application `geass-dev`，path `apps/geass/dev`，ns `geass-dev`）：**自动同步** + selfHeal，合进 dev 就能立刻在 dev 环境看到效果。
+    - **prod**（Application `geass`，path `apps/geass/prod`，ns `geass`）：**手动 SYNC**，需在 `argocd.bukahou.com`（GitHub SSO）人工点。
       ⚠️ 2026-08-30 至 09-06 期间它其实开着 `automated.selfHeal`，而文件头注释一直写着「无 automated 块」——
       **靠注释描述状态不可靠，以 spec 为准**。09-06 随 dev 环境落地改回手动。
       代价：`selfHeal` 是 `automated` 的子选项不能单独保留，手改生产不再自动拉回（只显示 OutOfSync）。
@@ -326,12 +326,13 @@ feature/xxx ──push──▶ test.yml (build+vet+test)                    ⛔
 **geass 的开发尚未结束，期间禁止把代码送上生产。**具体是：
 
 - ⛔ 不合并 dev → main 的任何 PR（PR #66 已开但**冻结**，不要合）
-- ⛔ 不点 `geass-v3`（prod）的 Argo SYNC
+- ⛔ 不点 `geass`（prod）的 Argo SYNC
 - ✅ dev 分支照常开发、照常自动部署到 dev 环境，这条链路不受限制
 
-⚠️ **解除时的第一件事**：main 分支的 `release.yml` 里 config 仓路径还指向搬迁前的
-`apps/geass-v3`（已不存在），**必须先合 PR #66**，否则第一次 prod 发布会在
-`kustomize edit set image` 那步失败。
+⚠️ **解除时的第一件事**：main 分支的 `release.yml` 是**旧版本**（无 `plan` job，
+且 config 仓路径指向早已不存在的目录）。⭐ **PR #66 已被本次改名取代并关闭** ——
+dev 分支的 `release.yml` 是完整的新版，squash 合过去会整体覆盖 main 的旧版，
+一次解决路径与版本两个问题。⛔ 不要再去合 PR #66。
 
 ### main 分支保护（纪律 + Claude 约束）
 
