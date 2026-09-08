@@ -79,12 +79,33 @@ func (s *watchLogStore) AppendOrMerge(ctx context.Context, w *WatchLog, window t
 	return s.db.WithContext(ctx).Create(w).Error
 }
 
-// dayExpr 把 started_at 换算到用户时区再取日期。
+// storageTZ 是 DATETIME 列里存的【墙上时间】所属的时区。
 //
-// ⚠️⚠️ 必须按【用户时区】切日, 不能用 DATE(started_at):
-// DB 里存的是 UTC, 而"9 月 8 日看了几集"是按 JST 问的 ——
-// 不换算的话日本时间上午 9 点之前看的全部落到前一天。
-const dayExpr = "DATE(CONVERT_TZ(started_at, '+00:00', ?))"
+// ⚠️⚠️⚠️ 它是 +09:00 而【不是】UTC —— 这一点反直觉, 2026-09-08 实测踩过:
+//
+// 连接串里有 loc=Asia%2FTokyo (见 config 仓的 GEASS_*_DB_DSN), 于是 go-sql-driver
+// 把 time.Time 【按东京时间格式化】后写进 DATETIME 列。也就是说库里存的
+// 23:45 就是东京的 23:45, 不是 UTC 的 23:45。
+//
+// ⛔ 一开始我写的是 '+00:00' (以为存的是 UTC), 结果 CONVERT_TZ 又加了 9 小时:
+// 23:45 JST 观看被算成【第二天】。实测查出来是 2026-09-09, 正确答案是 2026-09-08。
+// ⚠️ 这个错的影响面是"傍晚之后看的全部记到第二天" —— 也就是绝大多数观看,
+// 而热力日历、连续天数、月度小结会跟着一起错, 且没有任何报错。
+//
+// ⚠️ 若哪天把 DSN 的 loc 改成 UTC, 这里必须一起改, 否则同一个 bug 会反向重现。
+const storageTZ = "+09:00"
+
+// dayExpr 把 started_at 从存储时区换算到用户时区再取日期。
+//
+// ⭐ 用户时区就是 storageTZ 时它是恒等变换 (当前唯一的情况);
+// 保留这一层是为了将来支持别的时区时不用改查询形状。
+// ⚠️⚠️ 用 DATE_FORMAT 而【不是】DATE(): DATE() 返回的是 DATE 类型, 而连接串
+// 带 parseTime=True, 驱动会把它解析成 time.Time, 再扫进 string 字段就变成
+// "2026-09-08T00:00:00+09:00" —— 而契约要的是 "2026-09-08"。
+// ⛔ 网关那边按 "2006-01-02" 解析这个串会失败, 于是每一天都退化成 0001-01-01,
+// 热力日历整个画不出来。2026-09-08 实测踩过。
+// ⇒ 在 SQL 里就格式化成字符串, 让它从头到尾都是字符串。
+const dayExpr = "DATE_FORMAT(CONVERT_TZ(started_at, '" + storageTZ + "', ?), '%Y-%m-%d')"
 
 func (s *watchLogStore) DaysInRange(ctx context.Context, userID binuuid.ID, from, to, tz string) ([]DayStat, error) {
 	var out []DayStat
