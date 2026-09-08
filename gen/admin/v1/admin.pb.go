@@ -1657,9 +1657,9 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\rGetWatchDepth\x12\x1e.admin.v1.GetWatchDepthRequest\x1a\x1f.admin.v1.GetWatchDepthResponse\x12Y\n" +
 	"\x10ListUserActivity\x12!.admin.v1.ListUserActivityRequest\x1a\".admin.v1.ListUserActivityResponse\x12S\n" +
 	"\x0eGetCacheStatus\x12\x1f.admin.v1.GetCacheStatusRequest\x1a .admin.v1.GetCacheStatusResponse\x12V\n" +
-	"\x0fPurgeMediaCache\x12 .admin.v1.PurgeMediaCacheRequest\x1a!.admin.v1.PurgeMediaCacheResponseB\x8d\x01\n" +
+	"\x0fPurgeMediaCache\x12 .admin.v1.PurgeMediaCacheRequest\x1a!.admin.v1.PurgeMediaCacheResponseB\x8a\x01\n" +
 	"\fcom.admin.v1B\n" +
-	"AdminProtoP\x01Z0github.com/bukahou/geass-v3/gen/admin/v1;adminv1\xa2\x02\x03AXX\xaa\x02\bAdmin.V1\xca\x02\bAdmin\\V1\xe2\x02\x14Admin\\V1\\GPBMetadata\xea\x02\tAdmin::V1b\x06proto3"
+	"AdminProtoP\x01Z-github.com/bukahou/geass/gen/admin/v1;adminv1\xa2\x02\x03AXX\xaa\x02\bAdmin.V1\xca\x02\bAdmin\\V1\xe2\x02\x14Admin\\V1\\GPBMetadata\xea\x02\tAdmin::V1b\x06proto3"
 
 var (
 	file_admin_v1_admin_proto_rawDescOnce sync.Once

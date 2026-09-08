@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
-	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	"github.com/bukahou/geass/gen/media/drama/v1/dramav1connect"
 )
 
 // API 是 DramaService 的 gRPC handler 层 (实现 dramav1connect.DramaServiceHandler)。

@@ -8,17 +8,17 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass-v3/internal/user/api"
-	"github.com/bukahou/geass-v3/internal/user/client"
-	"github.com/bukahou/geass-v3/internal/user/mailer"
-	"github.com/bukahou/geass-v3/internal/user/repository"
-	"github.com/bukahou/geass-v3/internal/user/service"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass/internal/user/api"
+	"github.com/bukahou/geass/internal/user/client"
+	"github.com/bukahou/geass/internal/user/mailer"
+	"github.com/bukahou/geass/internal/user/repository"
+	"github.com/bukahou/geass/internal/user/service"
+	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/gokit/localauth"
 )
 

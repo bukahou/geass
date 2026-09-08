@@ -2282,8 +2282,8 @@ const file_media_uraanime_v1_uraanime_proto_rawDesc = "" +
 	"\tGetTagIDs\x12#.media.uraanime.v1.GetTagIDsRequest\x1a$.media.uraanime.v1.GetTagIDsResponse\x12q\n" +
 	"\x12IncrementViewCount\x12,.media.uraanime.v1.IncrementViewCountRequest\x1a-.media.uraanime.v1.IncrementViewCountResponse\x12}\n" +
 	"\x16IncrementFavoriteCount\x120.media.uraanime.v1.IncrementFavoriteCountRequest\x1a1.media.uraanime.v1.IncrementFavoriteCountResponse\x12}\n" +
-	"\x16DecrementFavoriteCount\x120.media.uraanime.v1.DecrementFavoriteCountRequest\x1a1.media.uraanime.v1.DecrementFavoriteCountResponseB\xca\x01\n" +
-	"\x15com.media.uraanime.v1B\rUraanimeProtoP\x01Z<github.com/bukahou/geass-v3/gen/media/uraanime/v1;uraanimev1\xa2\x02\x03MUX\xaa\x02\x11Media.Uraanime.V1\xca\x02\x11Media\\Uraanime\\V1\xe2\x02\x1dMedia\\Uraanime\\V1\\GPBMetadata\xea\x02\x13Media::Uraanime::V1b\x06proto3"
+	"\x16DecrementFavoriteCount\x120.media.uraanime.v1.DecrementFavoriteCountRequest\x1a1.media.uraanime.v1.DecrementFavoriteCountResponseB\xc7\x01\n" +
+	"\x15com.media.uraanime.v1B\rUraanimeProtoP\x01Z9github.com/bukahou/geass/gen/media/uraanime/v1;uraanimev1\xa2\x02\x03MUX\xaa\x02\x11Media.Uraanime.V1\xca\x02\x11Media\\Uraanime\\V1\xe2\x02\x1dMedia\\Uraanime\\V1\\GPBMetadata\xea\x02\x13Media::Uraanime::V1b\x06proto3"
 
 var (
 	file_media_uraanime_v1_uraanime_proto_rawDescOnce sync.Once

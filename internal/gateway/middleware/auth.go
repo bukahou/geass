@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 // AuthHeaderName 客户端传 JWT 的 HTTP header。

@@ -5,9 +5,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
-	"github.com/bukahou/geass-v3/internal/media/shared"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
+	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // Register 装配 uraanime 三层并注册到 mux。

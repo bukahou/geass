@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	moviev1 "github.com/bukahou/geass-v3/gen/media/movie/v1"
-	"github.com/bukahou/geass-v3/gen/media/movie/v1/moviev1connect"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 )
 
 // API 是 MovieService 的 gRPC handler 层 (瘦转发: 解包 → 调 service → 包响应)。

@@ -34,7 +34,7 @@ Content-Type: application/json
 {
   "claims": {
     "userId": 1,
-    "username": "bukahou",
+    "username": "demo",
     "role": 1
   },
   "ttlSeconds": 3600
@@ -49,7 +49,7 @@ Content-Type: application/json
 **Response 200**:
 ```json
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3NzkwOTU1MzUsImlhdCI6MTc3OTA5MTkzNSwiaXNzIjoiZ2Vhc3MtYXV0aCIsInJvbGUiOjEsInVzZXJJZCI6MSwidXNlcm5hbWUiOiJidWthaG91In0.KnnzG3qIqCV5iqvDcG8V5pyPUPouCiUHcBFffgXfqO4",
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...<签名段已略>",
   "issuedAt": "2026-05-18T08:12:15Z",
   "expiresAt": "2026-05-18T09:12:15Z",
   "claims": {
@@ -57,7 +57,7 @@ Content-Type: application/json
     "iat": 1779091935,
     "exp": 1779095535,
     "userId": 1,
-    "username": "bukahou",
+    "username": "demo",
     "role": 1
   }
 }
@@ -88,7 +88,7 @@ Content-Type: application/json
     "iat": 1779091935,
     "exp": 1779095535,
     "userId": 1,
-    "username": "bukahou",
+    "username": "demo",
     "role": 1
   },
   "issuedAt": "2026-05-18T08:12:15Z",

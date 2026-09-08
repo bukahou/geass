@@ -6,7 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	adminv1 "github.com/bukahou/geass-v3/gen/admin/v1"
+	adminv1 "github.com/bukahou/geass/gen/admin/v1"
 )
 
 // TestLookupMediaTableRejectsUnknown 是 SQL 注入防线的直接断言:

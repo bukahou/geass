@@ -18,17 +18,17 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass-v3/internal/gateway"
-	"github.com/bukahou/geass-v3/internal/gateway/account"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/config"
-	"github.com/bukahou/geass-v3/internal/gateway/middleware"
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
-	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/geass/internal/gateway"
+	"github.com/bukahou/geass/internal/gateway/account"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/config"
+	"github.com/bukahou/geass/internal/gateway/middleware"
+	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/server"
 	"github.com/bukahou/gokit/localauth"
 	"github.com/bukahou/gokit/localauth/redisstore"
 
-	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
+	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
 func main() {
@@ -144,6 +144,7 @@ func main() {
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
 		client.NewPermissionClient(userClients),
+		cfg.RESTPublicPathList(),
 		cfg.RESTPublicPrefixList(),
 		cfg.RESTRolePrefixList(),
 		cfg.RESTAdminPrefixList(),

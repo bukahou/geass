@@ -27,7 +27,7 @@ import (
 	connect "connectrpc.com/connect"
 	context "context"
 	errors "errors"
-	v1 "github.com/bukahou/geass-v3/gen/favorite/v1"
+	v1 "github.com/bukahou/geass/gen/favorite/v1"
 	http "net/http"
 	strings "strings"
 )

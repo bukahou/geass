@@ -15,17 +15,17 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/internal/media/album"
-	"github.com/bukahou/geass-v3/internal/media/anime"
-	"github.com/bukahou/geass-v3/internal/media/av"
-	"github.com/bukahou/geass-v3/internal/media/clip"
-	"github.com/bukahou/geass-v3/internal/media/drama"
-	"github.com/bukahou/geass-v3/internal/media/movie"
-	"github.com/bukahou/geass-v3/internal/media/shared"
-	"github.com/bukahou/geass-v3/internal/media/tag"
-	"github.com/bukahou/geass-v3/internal/media/threed"
-	"github.com/bukahou/geass-v3/internal/media/uraanime"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/internal/media/album"
+	"github.com/bukahou/geass/internal/media/anime"
+	"github.com/bukahou/geass/internal/media/av"
+	"github.com/bukahou/geass/internal/media/clip"
+	"github.com/bukahou/geass/internal/media/drama"
+	"github.com/bukahou/geass/internal/media/movie"
+	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/tag"
+	"github.com/bukahou/geass/internal/media/threed"
+	"github.com/bukahou/geass/internal/media/uraanime"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // RegisterAllHandlers 装配 media 服务所有资源到 mux。

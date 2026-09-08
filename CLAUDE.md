@@ -68,7 +68,7 @@ gateway  ─────────────── 唯一公网入口
 
 ```
 geass-v3/
-├── go.mod                              ← module github.com/bukahou/geass-v3 (单 module)
+├── go.mod                              ← module github.com/bukahou/geass (单 module)
 ├── buf.yaml / buf.gen.yaml             ← Buf 工具链 (proto lint + 生成)
 │
 ├── api/                                ← 契约源头, Spec-first
@@ -353,7 +353,7 @@ feature/xxx ──push──▶ test.yml (build+vet+test)                    ⛔
 未来升级 Pro 或仓库变 public 时，可一键启用服务端规则（命令已写好）：
 
 ```bash
-gh api -X PUT /repos/bukahou/geass-v3/branches/main/protection --input - <<'EOF'
+gh api -X PUT /repos/bukahou/geass/branches/main/protection --input - <<'EOF'
 {
   "required_status_checks": {"strict": false, "checks": [{"context": "build & vet"}]},
   "enforce_admins": false,
@@ -372,7 +372,7 @@ EOF
 - ✅ 用户说"发布 / 上线 / 推一版"时，先确认上一条约束是否已解除；解除后创建 dev → main PR：`gh pr create --base main --head dev`
 - ✅ **等 `build & vet` 变绿后**再手动合并：`gh pr merge <PR> --squash`
 - ❌ **不要用 `gh pr merge --auto`** —— 本仓 `allow_auto_merge: false`（Free 私仓，
-  实测 `gh api repos/bukahou/geass-v3` 确认），`--auto` 打不上时 **gh 不报错而是立即执行普通合并**。
+  实测 `gh api repos/bukahou/geass` 确认），`--auto` 打不上时 **gh 不报错而是立即执行普通合并**。
   又因为没有 required status checks（branch protection 返回 403 "Upgrade to GitHub Pro"），
   服务端也不会拦。2026-08-29 的 PR #32 就是这样在 CI 跑完前被合进 main 的
   （合并于 01:44:16Z，两个 check 分别在 26s / 2m43s 后才报 fail）

@@ -1,4 +1,4 @@
-module github.com/bukahou/geass-v3
+module github.com/bukahou/geass
 
 go 1.26.6
 

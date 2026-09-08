@@ -13,8 +13,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // schema_consistency_test.go —— 防"schema 变了, 拼 SQL 的字符串没跟上"。

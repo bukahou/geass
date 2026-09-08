@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/gokit/localauth"
 )
 

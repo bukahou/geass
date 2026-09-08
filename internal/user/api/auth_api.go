@@ -7,9 +7,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
-	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass-v3/internal/user/service"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
+	"github.com/bukahou/geass/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass/internal/user/service"
 )
 
 // AuthAPI 实现 user.v1.AuthServiceHandler (Login / Register / Logout / Refresh)。

@@ -3,7 +3,7 @@ package av
 import (
 	"context"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // AVDetail 是详情视图: 主体 + 单集 URL + tag IDs。

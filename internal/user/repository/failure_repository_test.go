@@ -15,7 +15,7 @@ import (
 
 // 这组测试需要一个真实的 MySQL/TiDB, 走 opt-in:
 //
-//	GEASS_TEST_DB_DSN='bukahou:bukahou123@tcp(127.0.0.1:3306)/geass_v2?parseTime=true' go test ./internal/user/repository/
+//	GEASS_TEST_DB_DSN='<user>:<password>@tcp(127.0.0.1:3306)/geass_v2?parseTime=true' go test ./internal/user/repository/
 //
 // ⚠️ 刻意【不复用】服务运行时的 DSN 变量 —— 让「跑这组测试」必须是一个
 // 有意识的动作, 因为它会建表、写数据。表名带 test_ 前缀且用后即删。

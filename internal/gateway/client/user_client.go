@@ -8,12 +8,12 @@ import (
 	"connectrpc.com/connect"
 	"context"
 	"fmt"
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"time"
 
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
+	otelx "github.com/bukahou/geass/pkg/otel"
 
-	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 )
 
 // UserClients 聚合 user 服务的 Connect client。

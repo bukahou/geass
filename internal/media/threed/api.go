@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
-	"github.com/bukahou/geass-v3/gen/media/threed/v1/threedv1connect"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	"github.com/bukahou/geass/gen/media/threed/v1/threedv1connect"
 )
 
 // API 是 ThreedService 的 gRPC handler 层。

@@ -3,7 +3,7 @@ package anime
 import (
 	"context"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // AnimeDetail 是 anime 的"详情视图", 含主体 + 子表 episodes + 关联 tag IDs。

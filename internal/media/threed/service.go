@@ -3,7 +3,7 @@ package threed
 import (
 	"context"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。

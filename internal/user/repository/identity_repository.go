@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass/internal/user/model"
 )
 
 // IdentityRepository 封装 identities 表的数据访问。

@@ -137,7 +137,7 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 // 而不是留一个空字符串让平台侧的 facet 出现无名分组。
 func scopeName(serviceName string) string {
 	if serviceName == "" {
-		return "github.com/bukahou/geass-v3"
+		return "github.com/bukahou/geass"
 	}
 	return serviceName
 }

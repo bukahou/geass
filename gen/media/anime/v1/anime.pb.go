@@ -2921,9 +2921,9 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\tGetTagIDs\x12 .media.anime.v1.GetTagIDsRequest\x1a!.media.anime.v1.GetTagIDsResponse\x12k\n" +
 	"\x12IncrementViewCount\x12).media.anime.v1.IncrementViewCountRequest\x1a*.media.anime.v1.IncrementViewCountResponse\x12w\n" +
 	"\x16IncrementFavoriteCount\x12-.media.anime.v1.IncrementFavoriteCountRequest\x1a..media.anime.v1.IncrementFavoriteCountResponse\x12w\n" +
-	"\x16DecrementFavoriteCount\x12-.media.anime.v1.DecrementFavoriteCountRequest\x1a..media.anime.v1.DecrementFavoriteCountResponseB\xb2\x01\n" +
+	"\x16DecrementFavoriteCount\x12-.media.anime.v1.DecrementFavoriteCountRequest\x1a..media.anime.v1.DecrementFavoriteCountResponseB\xaf\x01\n" +
 	"\x12com.media.anime.v1B\n" +
-	"AnimeProtoP\x01Z6github.com/bukahou/geass-v3/gen/media/anime/v1;animev1\xa2\x02\x03MAX\xaa\x02\x0eMedia.Anime.V1\xca\x02\x0eMedia\\Anime\\V1\xe2\x02\x1aMedia\\Anime\\V1\\GPBMetadata\xea\x02\x10Media::Anime::V1b\x06proto3"
+	"AnimeProtoP\x01Z3github.com/bukahou/geass/gen/media/anime/v1;animev1\xa2\x02\x03MAX\xaa\x02\x0eMedia.Anime.V1\xca\x02\x0eMedia\\Anime\\V1\xe2\x02\x1aMedia\\Anime\\V1\\GPBMetadata\xea\x02\x10Media::Anime::V1b\x06proto3"
 
 var (
 	file_media_anime_v1_anime_proto_rawDescOnce sync.Once

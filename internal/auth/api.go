@@ -8,9 +8,9 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	authv1 "github.com/bukahou/geass-v3/gen/auth/v1"
-	"github.com/bukahou/geass-v3/gen/auth/v1/authv1connect"
-	"github.com/bukahou/geass-v3/internal/auth/jwt"
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
+	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
+	"github.com/bukahou/geass/internal/auth/jwt"
 )
 
 // API 是 AuthService 的 gRPC handler 层。
