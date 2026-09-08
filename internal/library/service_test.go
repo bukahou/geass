@@ -1,0 +1,336 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/bukahou/geass/pkg/binuuid"
+)
+
+// ---- 假下游 ----
+
+type fakeRepo struct {
+	follows  []*Follow
+	colls    map[int64]*Collection
+	items    map[int64][]*CollectionItem
+	updated  map[string]any
+	inserted *Collection
+	delCalls int
+}
+
+func newRepo() *fakeRepo {
+	return &fakeRepo{colls: map[int64]*Collection{}, items: map[int64][]*CollectionItem{}}
+}
+
+func (f *fakeRepo) InsertFollow(_ context.Context, x *Follow) error {
+	f.follows = append(f.follows, x)
+	return nil
+}
+func (f *fakeRepo) DeleteFollow(context.Context, binuuid.ID, string, int64) (int64, error) {
+	return 0, nil
+}
+func (f *fakeRepo) ListFollows(context.Context, binuuid.ID, string, int, int) ([]*Follow, int64, error) {
+	return f.follows, int64(len(f.follows)), nil
+}
+func (f *fakeRepo) SelectFollowedIDs(context.Context, binuuid.ID, string, []int64) ([]int64, error) {
+	return nil, nil
+}
+func (f *fakeRepo) AllFollows(context.Context, binuuid.ID) ([]*Follow, error) { return f.follows, nil }
+func (f *fakeRepo) ListCollections(context.Context, binuuid.ID) ([]*Collection, error) {
+	out := []*Collection{}
+	for _, c := range f.colls {
+		out = append(out, c)
+	}
+	return out, nil
+}
+func (f *fakeRepo) GetCollection(_ context.Context, _ binuuid.ID, id int64) (*Collection, error) {
+	return f.colls[id], nil
+}
+func (f *fakeRepo) InsertCollection(_ context.Context, c *Collection) error {
+	c.ID = 1
+	f.inserted = c
+	f.colls[1] = c
+	return nil
+}
+func (f *fakeRepo) UpdateCollection(_ context.Context, _ binuuid.ID, _ int64, fields map[string]any) (int64, error) {
+	f.updated = fields
+	return 1, nil
+}
+func (f *fakeRepo) DeleteCollection(context.Context, binuuid.ID, int64) (int64, error) {
+	f.delCalls++
+	return 1, nil
+}
+func (f *fakeRepo) ListItems(_ context.Context, id int64, _, _ int) ([]*CollectionItem, int64, error) {
+	return f.items[id], int64(len(f.items[id])), nil
+}
+func (f *fakeRepo) PreviewItems(_ context.Context, ids []int64, per int) (map[int64][]*CollectionItem, error) {
+	out := map[int64][]*CollectionItem{}
+	for _, id := range ids {
+		v := f.items[id]
+		if len(v) > per {
+			v = v[:per]
+		}
+		out[id] = v
+	}
+	return out, nil
+}
+func (f *fakeRepo) CountItems(_ context.Context, ids []int64) (map[int64]int, error) {
+	out := map[int64]int{}
+	for _, id := range ids {
+		out[id] = len(f.items[id])
+	}
+	return out, nil
+}
+func (f *fakeRepo) InsertItem(_ context.Context, it *CollectionItem) error {
+	f.items[it.CollectionID] = append(f.items[it.CollectionID], it)
+	return nil
+}
+func (f *fakeRepo) DeleteItem(context.Context, int64, string, int64) (int64, error) { return 1, nil }
+
+type fakeEpisodes struct {
+	m   map[string]map[int64]int32
+	err error
+}
+
+func (f fakeEpisodes) LatestEpisodes(_ context.Context, mt string, _ []int64) (map[int64]int32, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.m[mt], nil
+}
+
+type fakeWatched struct {
+	m   map[string]map[int64]int32
+	err error
+}
+
+func (f fakeWatched) WatchedEpisodes(_ context.Context, mt string, _ []int64) (map[int64]int32, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.m[mt], nil
+}
+
+func uid(t *testing.T) binuuid.ID {
+	t.Helper()
+	id, err := binuuid.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// ===== 追番 =====
+
+// ⛔ 电影/专辑没有"下一集" —— 让它追进去会造出一个静默失效的按钮:
+// 案头的"更新了"永远不会为它出现任何东西。
+func Test追番_不可追的类型被拒(t *testing.T) {
+	repo := newRepo()
+	s := NewLibraryService(repo, nil, nil, nil)
+	for _, mt := range []string{"movie", "album"} {
+		if err := s.Follow(context.Background(), uid(t), mt, 1); !errors.Is(err, ErrNotFollowable) {
+			t.Fatalf("%s 应被拒 (无分集), 实际 %v", mt, err)
+		}
+	}
+	// 对照: 多集类型必须能追 —— 否则上面的拒绝可能只是因为"全都拒"。
+	for _, mt := range []string{"anime", "drama", "ura_anime", "threed", "clip"} {
+		if err := s.Follow(context.Background(), uid(t), mt, 1); err != nil {
+			t.Fatalf("%s 应可追, 实际 %v", mt, err)
+		}
+	}
+	if err := s.Follow(context.Background(), uid(t), "不存在", 1); !errors.Is(err, ErrBadMediaType) {
+		t.Fatal("非法类型应报 ErrBadMediaType")
+	}
+}
+
+// ===== "更新了" =====
+
+// ⭐ 这是 library 存在的核心理由: "什么算更新"是业务规则, 在这里而不在网关。
+func Test更新_只报出了新集的(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{
+		{MediaType: "anime", MediaID: 1}, // 看到 7, 最新 8 → 新 1
+		{MediaType: "anime", MediaID: 2}, // 看到 12, 最新 12 → 无
+		{MediaType: "anime", MediaID: 3}, // 没看过, 最新 3 → 新 3
+		{MediaType: "drama", MediaID: 9}, // 看到 5, 最新 4 (下架/数据回退) → 无
+	}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{
+			"anime": {1: 8, 2: 12, 3: 3}, "drama": {9: 4},
+		}},
+		fakeWatched{m: map[string]map[int64]int32{
+			"anime": {1: 7, 2: 12}, "drama": {9: 5},
+		}}, nil)
+
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("期望 2 部有更新, 实际 %d: %+v", len(got), got)
+	}
+	// ⚠️ 顺序固定: 新集数多的在前 —— ⛔ map 迭代顺序随机, 不排的话每次刷新都不同。
+	if got[0].Media.MediaID != 3 || got[0].NewCount != 3 {
+		t.Fatalf("第一条应是 id=3 新 3 集, 实际 %+v", got[0])
+	}
+	if got[1].Media.MediaID != 1 || got[1].NewCount != 1 {
+		t.Fatalf("第二条应是 id=1 新 1 集, 实际 %+v", got[1])
+	}
+}
+
+// ⭐ 追了但从没看过 → 也算"有更新"。那正是最该被提醒的情况。
+func Test更新_没看过的也报(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}}},
+		fakeWatched{m: map[string]map[int64]int32{"anime": {}}}, nil)
+	got, _ := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	if len(got) != 1 || got[0].NewCount != 5 {
+		t.Fatalf("追了没看过应报 5 集全新, 实际 %+v", got)
+	}
+}
+
+// ⚠️ history 挂了时【当作没看过】而不是整段消失 ——
+// 少一段案头内容是用户看得见的损失; 多提醒几部只是噪声。
+func Test更新_history失败时降级而非消失(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8}}},
+		fakeWatched{err: errors.New("history 挂了")}, nil)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	if err != nil {
+		t.Fatalf("history 失败不该让整个请求失败: %v", err)
+	}
+	if len(got) != 1 || got[0].NewCount != 8 {
+		t.Fatalf("应降级成'没看过', 实际 %+v", got)
+	}
+}
+
+// ⚠️ media 挂了则该类型没有更新可报, 但其余类型照常。
+func Test更新_media失败时该类型省略(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
+	s := NewLibraryService(repo, fakeEpisodes{err: errors.New("media 挂了")}, fakeWatched{}, nil)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	if err != nil {
+		t.Fatalf("单类型失败不该让整个请求失败: %v", err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("拿不到最新集数时不该编造更新, 实际 %+v", got)
+	}
+}
+
+// ===== 片单 =====
+
+// ⛔ auto 片单的成员是算出来的, 不能改名/删除/增删成员。
+func Test片单_内置片单不可改(t *testing.T) {
+	repo := newRepo()
+	key := AutoFollowing
+	repo.colls[7] = &Collection{ID: 7, Kind: KindAuto, AutoKey: &key, Name: "在追"}
+	s := NewLibraryService(repo, nil, nil, nil)
+	u := uid(t)
+
+	if _, err := s.UpdateCollection(context.Background(), u, 7, "改个名", false, false); !errors.Is(err, ErrAutoImmutable) {
+		t.Fatalf("改名应被拒, 实际 %v", err)
+	}
+	if err := s.DeleteCollection(context.Background(), u, 7); !errors.Is(err, ErrAutoImmutable) {
+		t.Fatalf("删除应被拒, 实际 %v", err)
+	}
+	if err := s.AddItem(context.Background(), u, 7, "anime", 1); !errors.Is(err, ErrAutoImmutable) {
+		t.Fatalf("加成员应被拒, 实际 %v", err)
+	}
+	if err := s.RemoveItem(context.Background(), u, 7, "anime", 1); !errors.Is(err, ErrAutoImmutable) {
+		t.Fatalf("删成员应被拒, 实际 %v", err)
+	}
+	if repo.delCalls != 0 {
+		t.Fatal("被拒的删除不该打到 repository")
+	}
+	// 对照: 手建片单这四件事都能做 —— 否则上面的拒绝可能只是"什么都不让做"。
+	repo.colls[8] = &Collection{ID: 8, Kind: KindManual, Name: "周末一口气"}
+	if _, err := s.UpdateCollection(context.Background(), u, 8, "改名", false, false); err != nil {
+		t.Fatalf("对照失败: 手建片单应可改名, 实际 %v", err)
+	}
+	if err := s.AddItem(context.Background(), u, 8, "anime", 1); err != nil {
+		t.Fatalf("对照失败: 手建片单应可加成员, 实际 %v", err)
+	}
+}
+
+// ⚠️ 每次开启分享都换一个新 token —— 关掉再开等于作废旧链接。
+// ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
+func Test片单_开关分享时轮换token(t *testing.T) {
+	repo := newRepo()
+	repo.colls[1] = &Collection{ID: 1, Kind: KindManual, Name: "给朋友看的"}
+	s := NewLibraryService(repo, nil, nil, nil)
+	u := uid(t)
+
+	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, true); err != nil {
+		t.Fatal(err)
+	}
+	tok1, _ := repo.updated["share_token"].(string)
+	if tok1 == "" {
+		t.Fatal("开启分享应生成 token")
+	}
+	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, false); err != nil {
+		t.Fatal(err)
+	}
+	if repo.updated["share_token"] != nil {
+		t.Fatal("关闭分享应把 token 清成 NULL")
+	}
+	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, true); err != nil {
+		t.Fatal(err)
+	}
+	tok2, _ := repo.updated["share_token"].(string)
+	if tok2 == tok1 {
+		t.Fatal("重新开启应换一个新 token —— 否则旧链接又活了")
+	}
+}
+
+func Test片单_名字校验(t *testing.T) {
+	s := NewLibraryService(newRepo(), nil, nil, nil)
+	u := uid(t)
+	if _, err := s.CreateCollection(context.Background(), u, "   "); !errors.Is(err, ErrEmptyName) {
+		t.Fatalf("空名应被拒, 实际 %v", err)
+	}
+	if _, err := s.CreateCollection(context.Background(), u, strings.Repeat("字", MaxNameLen+1)); !errors.Is(err, ErrNameTooLong) {
+		t.Fatalf("超长名应被拒, 实际 %v", err)
+	}
+	// ⚠️ 按字符算而不是字节: 恰好上限的全中文名 (字节数是 3 倍) 必须通过。
+	ok := strings.Repeat("字", MaxNameLen)
+	if len(ok) <= MaxNameLen {
+		t.Fatal("对照失败: 用例字节数没超过字符上限, 测不出这件事")
+	}
+	if _, err := s.CreateCollection(context.Background(), u, ok); err != nil {
+		t.Fatalf("恰好 %d 个中文字应通过, 实际 %v", MaxNameLen, err)
+	}
+}
+
+// ⭐ 内置片单不入库 —— 每个用户都有, 建行只会让表凭空多出 N×用户数 行,
+// 而且新用户注册时还要记得补。
+func Test片单_内置片单排在最前且不入库(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
+	repo.colls[5] = &Collection{ID: 5, Kind: KindManual, Name: "手建的"}
+	s := NewLibraryService(repo, nil, nil, nil)
+
+	got, err := s.ListCollections(context.Background(), uid(t), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || got[0].Kind != KindAuto {
+		t.Fatalf("内置片单应排最前, 实际 %+v", got)
+	}
+	if got[0].ID != 0 {
+		t.Fatal("内置片单没有数据库行, id 应为 0 —— 编一个假 id 会让『按 id 打开』静默走错")
+	}
+	if repo.inserted != nil {
+		t.Fatal("⛔ 内置片单不该被写进 collections 表")
+	}
+	// "在追" 的数量应等于 follows 的数量
+	if got[0].ItemCount != 1 {
+		t.Fatalf("『在追』的数量应是 1, 实际 %d", got[0].ItemCount)
+	}
+}

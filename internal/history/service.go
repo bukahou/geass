@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/bukahou/geass/pkg/binuuid"
 	"sync"
+	"time"
 
 	client "github.com/bukahou/geass/internal/mediaclient"
 )
@@ -40,17 +41,25 @@ type Service interface {
 	UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
 		watchDuration, totalDuration int32) (*ProgressResult, error)
 
+	// 日记 (自动聚合, 原料是 watch_log)
+	DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string) ([]DiaryDayView, error)
+	DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string) (*DiarySummaryView, error)
+
 	// 注: Delete / Clear 暂不开放, 后续视需求恢复
 }
 
 type service struct {
 	repo        Repository
 	mediaClient client.MediaClient
+	// watchLog 是【附带产物】的存储 (日记的原料)。
+	// ⚠️ 可为 nil —— 未接线时进度照常工作, 只是没有日记数据。
+	watchLog WatchLogStore
 }
 
 // NewService 工厂构造。repo + mediaClient 由 register.go 注入。
-func NewService(repo Repository, mediaClient client.MediaClient) Service {
+func NewService(repo Repository, mediaClient client.MediaClient, watchLog WatchLogStore) Service {
 	return &service{
+		watchLog:    watchLog,
 		repo:        repo,
 		mediaClient: mediaClient,
 	}
@@ -167,6 +176,10 @@ func (s *service) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaTy
 	if err != nil {
 		return nil, err
 	}
+
+	// ⭐ 在【更新之前】算这一段看了多久 —— 更新之后 existing 的旧位置就没了。
+	// ⚠️ 顺序不可调换。
+	s.recordWatchDelta(ctx, userID, mediaType, mediaID, episode, existing, watchDuration, time.Now())
 
 	if existing != nil {
 		err := s.repo.UpdateProgress(ctx, userID, mediaType, mediaID, episode,

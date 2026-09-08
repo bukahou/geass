@@ -1,8 +1,8 @@
-// Command diary 启动 diary 服务进程。
+// Command library 启动 library 服务进程。
 //
 // 跟 cmd/history / cmd/favorite 结构对称, 区别:
-//   - 端口 9006 (9005 被 gateway 的 gRPC 占了)
-//   - 不同 config / db / register 包路径
+//   - 端口 9007
+//   - 它【调下游】(media / history / favorite), 所以比其它 L2 服务多三个 client
 package main
 
 import (
@@ -11,9 +11,9 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass/internal/diary"
-	"github.com/bukahou/geass/internal/diary/config"
-	"github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/internal/library"
+	libclient "github.com/bukahou/geass/internal/library/client"
+	"github.com/bukahou/geass/internal/library/config"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/server"
@@ -46,9 +46,11 @@ func main() {
 		slog.Error("加载配置失败", "err", err)
 		os.Exit(1)
 	}
-	slog.Info("diary 服务启动中",
+	slog.Info("library 服务启动中",
 		"grpc_port", cfg.GRPCPort,
 		"media_grpc_url", cfg.MediaGRPCURL,
+		"history_grpc_url", cfg.HistoryGRPCURL,
+		"favorite_grpc_url", cfg.FavoriteGRPCURL,
 		"server_kind", cfg.ServerKind,
 	)
 
@@ -59,11 +61,14 @@ func main() {
 		os.Exit(1)
 	}
 
-	mediaClient := mediaclient.NewMediaClient(cfg.MediaGRPCURL)
+	// ⭐ 三个只读下游: 最新集数 / 已看集数 / 收藏 (auto 片单用)。
+	episodes := libclient.NewEpisodeClient(cfg.MediaGRPCURL)
+	watched := libclient.NewWatchedClient(cfg.HistoryGRPCURL)
+	favorites := libclient.NewFavoriteClient(cfg.FavoriteGRPCURL)
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	diary.Register(mux, gormDB, mediaClient)
+	library.Register(mux, gormDB, episodes, watched, favorites)
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

@@ -23,8 +23,8 @@ type Config struct {
 	MediaURL    string `env:"GEASS_MEDIA_GRPC_URL"    envDefault:"http://localhost:9002"`
 	HistoryURL  string `env:"GEASS_HISTORY_GRPC_URL"  envDefault:"http://localhost:9003"`
 	FavoriteURL string `env:"GEASS_FAVORITE_GRPC_URL" envDefault:"http://localhost:9004"`
-	// ⚠️ 9006 —— 9005 是 gateway 自己的 gRPC 端口。
-	DiaryURL string `env:"GEASS_DIARY_GRPC_URL" envDefault:"http://localhost:9006"`
+	// 追番与片单 (v2 专用)
+	LibraryURL string `env:"GEASS_LIBRARY_GRPC_URL" envDefault:"http://localhost:9007"`
 
 	// ========== 第三方登录 (akasha) ==========
 	//

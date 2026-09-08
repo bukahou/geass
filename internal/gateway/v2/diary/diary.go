@@ -1,8 +1,9 @@
 // Package diary 是 API v2 日记端点的 BFF 层。
 //
-// ⭐ 纯转发 + DTO 映射, ⛔ 无任何领域规则 —— 校验 (正文长度 / 心情范围 /
-// 日期格式 / 关联作品白名单) 全在 diary 服务里。网关再校验一次只会多出
-// 一个可能与下游不一致的地方。
+// ⭐ 日记是【观看记录的自动聚合】(用户 2026-09-08 裁定), 原料是 history 服务的
+// watch_log 表。⛔ 不是用户手写的条目 —— 本包没有任何写操作。
+//
+// ⚠️ 纯转发 + DTO 映射: 按天聚合、连续天数、时区切日全在 history 服务里。
 package diary
 
 import (
@@ -11,168 +12,106 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	diaryv1 "github.com/bukahou/geass/gen/diary/v1"
-	"github.com/bukahou/geass/gen/diary/v1/diaryv1connect"
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// dateLayout 与 diary 服务的 entry_date 格式一致。
+// dateLayout 日期串格式。
 const dateLayout = "2006-01-02"
 
-// Handler 实现 v2 StrictServerInterface 的 diary 子集。
+// tokyo 是切日用的时区。
+//
+// ⚠️ 与 history 服务里的默认值保持一致 —— 网关这边只是把它显式传下去,
+// 让"按哪个时区切日"这件事在契约上有个来源, ⛔ 而不是依赖下游的默认值。
+const tokyo = "Asia/Tokyo"
+
+// Handler 实现 v2 StrictServerInterface 的日记子集。
 type Handler struct {
-	diary diaryv1connect.DiaryServiceClient
+	history historyv1connect.HistoryServiceClient
 }
 
 // NewHandler 构造 diary BFF handler。
-func NewHandler(d diaryv1connect.DiaryServiceClient) *Handler { return &Handler{diary: d} }
+func NewHandler(h historyv1connect.HistoryServiceClient) *Handler { return &Handler{history: h} }
 
-// ListDiary GET /api/v2/me/diary。
-func (h *Handler) ListDiary(ctx context.Context, req api.ListDiaryRequestObject) (api.ListDiaryResponseObject, error) {
-	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
-	resp, err := h.diary.List(ctx, client.NewMediaRequest(ctx, &diaryv1.ListRequest{
-		Page: page, PageSize: size,
-		FromDate: dateStr(req.Params.From), ToDate: dateStr(req.Params.To),
-	}))
-	if err != nil {
-		return nil, err
-	}
-	raw := resp.Msg.GetPage().GetItems()
-	items := make([]api.DiaryEntry, 0, len(raw))
-	for _, e := range raw {
-		items = append(items, entryOf(e))
-	}
-	return api.ListDiary200JSONResponse{
-		Items:      items,
-		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
-	}, nil
-}
-
-// GetDiary GET /api/v2/me/diary/{id}。
+// GetDiary GET /api/v2/me/diary?month=YYYY-MM。
 func (h *Handler) GetDiary(ctx context.Context, req api.GetDiaryRequestObject) (api.GetDiaryResponseObject, error) {
-	resp, err := h.diary.GetByID(ctx, client.NewMediaRequest(ctx, &diaryv1.GetByIDRequest{Id: req.Id}))
+	resp, err := h.history.DiaryByMonth(ctx, client.NewMediaRequest(ctx,
+		&historyv1.DiaryByMonthRequest{Month: req.Params.Month, Timezone: tokyo}))
 	if err != nil {
 		return nil, err
 	}
-	return api.GetDiary200JSONResponse(entryOf(resp.Msg.GetEntry())), nil
+	raw := resp.Msg.GetDays()
+	days := make([]api.DiaryDay, 0, len(raw))
+	for _, d := range raw {
+		days = append(days, dayOf(d))
+	}
+	return api.GetDiary200JSONResponse{Days: days}, nil
 }
 
-// CreateDiary POST /api/v2/me/diary。
-func (h *Handler) CreateDiary(ctx context.Context, req api.CreateDiaryRequestObject) (api.CreateDiaryResponseObject, error) {
-	if req.Body == nil {
-		return nil, shared.BadRequest("缺少请求体")
-	}
-	in := &diaryv1.CreateRequest{
-		EntryDate: dateStr(req.Body.Date),
-		Content:   req.Body.Content,
-		Mood:      moodOf(req.Body.Mood),
-		Media:     mediaRefOf(req.Body.Media),
-	}
-	resp, err := h.diary.Create(ctx, client.NewMediaRequest(ctx, in))
+// GetDiarySummary GET /api/v2/me/diary/summary?month=YYYY-MM。
+func (h *Handler) GetDiarySummary(ctx context.Context, req api.GetDiarySummaryRequestObject) (api.GetDiarySummaryResponseObject, error) {
+	resp, err := h.history.DiarySummary(ctx, client.NewMediaRequest(ctx,
+		&historyv1.DiarySummaryRequest{Month: req.Params.Month, Timezone: tokyo}))
 	if err != nil {
 		return nil, err
 	}
-	return api.CreateDiary201JSONResponse(entryOf(resp.Msg.GetEntry())), nil
-}
-
-// UpdateDiary PUT /api/v2/me/diary/{id}。
-//
-// ⚠️ 契约里 DiaryInput 带 date, 但更新时【刻意忽略】它 —— 归属日不可改。
-// ⛔ 不做成 400: 客户端把同一个表单对象用于新建与编辑是常态,
-// 为一个它本来就不该改的字段报错只会逼客户端写分支。
-func (h *Handler) UpdateDiary(ctx context.Context, req api.UpdateDiaryRequestObject) (api.UpdateDiaryResponseObject, error) {
-	if req.Body == nil {
-		return nil, shared.BadRequest("缺少请求体")
+	m := resp.Msg
+	out := api.DiarySummary{
+		Month: m.GetMonth(), Titles: int(m.GetTitles()),
+		Episodes: int(m.GetEpisodes()), Seconds: int(m.GetSeconds()),
+		StreakDays: int(m.GetStreakDays()),
 	}
-	resp, err := h.diary.Update(ctx, client.NewMediaRequest(ctx, &diaryv1.UpdateRequest{
-		Id:      req.Id,
-		Content: req.Body.Content,
-		Mood:    moodOf(req.Body.Mood),
-		Media:   mediaRefOf(req.Body.Media),
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return api.UpdateDiary200JSONResponse(entryOf(resp.Msg.GetEntry())), nil
-}
-
-// DeleteDiary DELETE /api/v2/me/diary/{id}。
-//
-// ⚠️ 这里【不】把 not_found 吞成 204 (与收藏的幂等相反):
-// 删日记是一次性的、有内容损失的操作, 客户端应当知道"这条本来就不在了" ——
-// 那通常意味着它拿着一份过期的列表。
-func (h *Handler) DeleteDiary(ctx context.Context, req api.DeleteDiaryRequestObject) (api.DeleteDiaryResponseObject, error) {
-	if _, err := h.diary.Delete(ctx, client.NewMediaRequest(ctx, &diaryv1.DeleteRequest{Id: req.Id})); err != nil {
-		return nil, err
-	}
-	return api.DeleteDiary204Response{}, nil
-}
-
-// ===== 映射 =====
-
-func entryOf(e *diaryv1.DiaryEntry) api.DiaryEntry {
-	if e == nil {
-		return api.DiaryEntry{}
-	}
-	out := api.DiaryEntry{Id: e.GetId(), Content: e.GetContent()}
-	if t, err := time.Parse(dateLayout, e.GetEntryDate()); err == nil {
-		out.Date = openapi_types.Date{Time: t}
-	}
-	// ⛔ mood 为 0 时整个字段省略 —— 0 不是合法心情值, 发出去会被客户端
-	// 渲染成一个不存在的表情。
-	if m := e.GetMood(); m != 0 {
-		v := int(m)
-		out.Mood = &v
-	}
-	if m := e.GetMedia(); m != nil && m.GetMediaType() != "" {
-		if mt := shared.ContractMediaType(m.GetMediaType()); mt != "" {
-			out.Media = &api.MediaRef{MediaType: mt, MediaId: m.GetMediaId()}
-			if info := e.GetMediaInfo(); info != nil {
-				out.Card = &api.MediaCard{
-					MediaType: mt, MediaId: m.GetMediaId(),
-					Title: info.GetTitle(), CoverUrl: info.GetCoverUrl(),
-				}
-			}
+	if d := m.GetBusiestDate(); d != "" {
+		if t, err := time.Parse(dateLayout, d); err == nil {
+			v := openapi_types.Date{Time: t}
+			out.BusiestDate = &v
+			n := int(m.GetBusiestEpisodes())
+			out.BusiestEpisodes = &n
 		}
 	}
-	if ts := e.GetCreatedAt(); ts != nil {
-		t := ts.AsTime()
-		out.CreatedAt = &t
+	days := make([]api.DayCount, 0, len(m.GetDays()))
+	for _, d := range m.GetDays() {
+		t, err := time.Parse(dateLayout, d.GetDate())
+		if err != nil {
+			continue // ⚠️ 解不出的日期跳过, ⛔ 不让整个小结失败
+		}
+		days = append(days, api.DayCount{Date: openapi_types.Date{Time: t}, Episodes: int(d.GetEpisodes())})
 	}
-	if ts := e.GetUpdatedAt(); ts != nil {
-		t := ts.AsTime()
-		out.UpdatedAt = &t
+	out.Days = days
+	return api.GetDiarySummary200JSONResponse(out), nil
+}
+
+// dayOf 把下游的一天映射成契约形状。
+func dayOf(d *historyv1.DiaryDay) api.DiaryDay {
+	out := api.DiaryDay{Episodes: int(d.GetEpisodes()), Seconds: int(d.GetSeconds())}
+	if t, err := time.Parse(dateLayout, d.GetDate()); err == nil {
+		out.Date = openapi_types.Date{Time: t}
 	}
+	entries := make([]api.DiaryEntry, 0, len(d.GetEntries()))
+	for _, e := range d.GetEntries() {
+		mt := shared.ContractMediaType(e.GetMediaType())
+		if mt == "" {
+			// ⚠️ 存量里认不出的类型跳过这一条, ⛔ 不渲染一张点不开的卡。
+			continue
+		}
+		en := api.DiaryEntry{
+			MediaType: mt, MediaId: e.GetMediaId(),
+			EpisodeFrom: int(e.GetEpisodeFrom()), EpisodeTo: int(e.GetEpisodeTo()),
+			Seconds: int(e.GetSeconds()),
+		}
+		// ⚠️ card 可缺失: 下游 enrich 调 media 失败时 media_info 为 null。
+		// ⛔ 此时不伪造一张空卡 —— 日记正文 (你看了什么) 仍然有意义。
+		if info := e.GetMediaInfo(); info != nil {
+			en.Card = &api.MediaCard{
+				MediaType: mt, MediaId: e.GetMediaId(),
+				Title: info.GetTitle(), CoverUrl: info.GetCoverUrl(),
+			}
+		}
+		entries = append(entries, en)
+	}
+	out.Entries = entries
 	return out
-}
-
-func dateStr(d *openapi_types.Date) string {
-	if d == nil {
-		return ""
-	}
-	return d.Time.Format(dateLayout)
-}
-
-func moodOf(m *int) int32 {
-	if m == nil {
-		return 0
-	}
-	return int32(*m)
-}
-
-// mediaRefOf 把契约的作品坐标翻成下游写法。
-//
-// ⚠️ 类型认不出来时返回 nil (= 不关联) 而不是把原串透传 ——
-// 下游会按白名单拒绝, 而那次拒绝的错误信息说不清是哪一步出的问题。
-func mediaRefOf(m *api.MediaRef) *diaryv1.MediaRef {
-	if m == nil {
-		return nil
-	}
-	down := shared.DownstreamMediaType(m.MediaType)
-	if down == "" {
-		return nil
-	}
-	return &diaryv1.MediaRef{MediaType: down, MediaId: m.MediaId}
 }

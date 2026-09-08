@@ -43,6 +43,12 @@ func (f *fakeHistory) GetAnimeEpisodeProgress(context.Context, *connect.Request[
 func (f *fakeHistory) RecordPlay(context.Context, *connect.Request[historyv1.RecordPlayRequest]) (*connect.Response[historyv1.RecordPlayResponse], error) {
 	return connect.NewResponse(&historyv1.RecordPlayResponse{}), nil
 }
+func (f *fakeHistory) DiaryByMonth(context.Context, *connect.Request[historyv1.DiaryByMonthRequest]) (*connect.Response[historyv1.DiaryByMonthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("me 包不该走到日记 RPC"))
+}
+func (f *fakeHistory) DiarySummary(context.Context, *connect.Request[historyv1.DiarySummaryRequest]) (*connect.Response[historyv1.DiarySummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("me 包不该走到日记 RPC"))
+}
 func (f *fakeHistory) UpdateProgress(context.Context, *connect.Request[historyv1.UpdateProgressRequest]) (*connect.Response[historyv1.UpdateProgressResponse], error) {
 	if f.prog == nil {
 		f.prog = &historyv1.UpdateProgressResponse{ProgressPercent: 42.5, IsCompleted: false}
@@ -314,18 +320,6 @@ func Test收藏_重复操作是幂等的(t *testing.T) {
 	if _, err := h2.AddFavorite(context.Background(), api.AddFavoriteRequestObject{
 		Body: &api.MediaRef{MediaType: api.MediaTypeAnime, MediaId: 1}}); err == nil {
 		t.Fatal("对照失败: 非 already_exists 的错误被吞掉了")
-	}
-}
-
-// 追番 = anime 的收藏 (用户 2026-09-08 裁定的建模)。
-func Test追番_下游收到anime过滤器(t *testing.T) {
-	f := &fakeFavorite{}
-	h := &Handler{favorite: f}
-	if _, err := h.ListFollowing(context.Background(), api.ListFollowingRequestObject{}); err != nil {
-		t.Fatal(err)
-	}
-	if f.last.GetMediaType() != "anime" {
-		t.Fatalf("追番应固定按 anime 过滤, 实际 %q", f.last.GetMediaType())
 	}
 }
 
