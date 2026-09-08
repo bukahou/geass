@@ -27,7 +27,7 @@ func (s *stubErrWriter) WriteBindError(w http.ResponseWriter, _ *http.Request, e
 // 一旦有人把门禁挪到取数之后, 这个测试会以 nil panic 的形式炸掉, 而不是静默通过。
 func Test成人门禁_经完整HTTP栈生效(t *testing.T) {
 	ew := &stubErrWriter{}
-	h := NewHandler(nil, nil, nil, nil, ew, nil)
+	h := NewHandler(nil, nil, nil, nil, nil, ew, nil)
 
 	req := httptest.NewRequest(http.MethodGet,
 		"/api/v2/browse/by-facet?mediaType=av&field=tag&value=1", nil)
@@ -46,7 +46,7 @@ func Test成人门禁_经完整HTTP栈生效(t *testing.T) {
 // 对照: 同一个栈上, 非成人类型不会被门禁拦下 (走到参数校验才被拒)。
 func Test非成人类型_不被门禁拦(t *testing.T) {
 	ew := &stubErrWriter{}
-	h := NewHandler(nil, nil, nil, nil, ew, nil)
+	h := NewHandler(nil, nil, nil, nil, nil, ew, nil)
 
 	req := httptest.NewRequest(http.MethodGet,
 		"/api/v2/browse/by-facet?mediaType=anime&field=actress&value=x", nil)
@@ -60,7 +60,7 @@ func Test非成人类型_不被门禁拦(t *testing.T) {
 
 // v2 路由表之外的路径必须 404 —— ⛔ 不能被某个前缀 handler 顺手吃掉。
 func Test未知路径_404(t *testing.T) {
-	h := NewHandler(nil, nil, nil, nil, &stubErrWriter{}, nil)
+	h := NewHandler(nil, nil, nil, nil, nil, &stubErrWriter{}, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/browse/nope", nil))
 	if rec.Code != http.StatusNotFound {

@@ -69,6 +69,8 @@ security:
 tags:
   - name: browse
     description: 浏览层 —— 内容本身
+  - name: diary
+    description: 日记 —— 用户自己的内容 (关联作品可选)
   - name: detail
     description: 详情层 —— 作品本身 (详情与播放合一)
   - name: me
@@ -627,6 +629,103 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
+  # ==========================================================================
+  # diary —— 日记
+  #
+  # ⭐ 唯一需要【新表 + 新服务】的一块 (用户 2026-09-08 裁定: 建第 7 个服务 diary)。
+  # ⚠️ 日记是【用户自己的内容】, 关联作品是可选的 —— "今天什么都没看但想写点
+  #    什么"必须写得下。这正是它不能塞进 history 的原因。
+  # ⛔ 每条 RPC 都以调用者为主语 (user_id 走 metadata), 所以入参里【没有】
+  #    userId 字段 —— 不存在"改别人日记"的路径。
+  # ==========================================================================
+  /api/v2/me/diary:
+    get:
+      operationId: listDiary
+      tags: [diary]
+      summary: 我的日记 —— 最近在前
+      description: |
+        ⇒ diary.List。from / to 是日期区间过滤 (含两端), 给日历视图用。
+        ⚠️ 同一天可以有多条 —— ⛔ 客户端不要假设"一天一条"。
+      parameters:
+        - { name: from, in: query, required: false, description: 'YYYY-MM-DD, 含', schema: { type: string, format: date } }
+        - { name: to,   in: query, required: false, description: 'YYYY-MM-DD, 含', schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createDiary
+      tags: [diary]
+      summary: 写一条日记
+      description: |
+        ⇒ diary.Create。
+        ⭐ date 不传 = 服务端的今天 (JST)。⚠️ 由服务端定"今天"而不是客户端:
+        客户端时钟不可信, 且用户 23:59 提交、请求 00:01 到达时两边算的日期不同。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaryInput' }
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryEntry' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/diary/{id}:
+    get:
+      operationId: getDiary
+      tags: [diary]
+      summary: 单条日记
+      description: '⚠️ 别人的日记一律 404 (⛔ 不是 403 —— 403 会泄漏"这条存在")'
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryEntry' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateDiary
+      tags: [diary]
+      summary: 改一条日记
+      description: |
+        ⇒ diary.Update。⭐ 全量替换: 不传 media = 解除关联, mood 传 0 = 取消心情。
+        ⚠️ 归属日期【不可改】—— 改了会让日历上一条已存在的记录凭空换位置;
+        要换日期请重写一条。所以本请求体里没有 date 字段。
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaryInput' }
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiaryEntry' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteDiary
+      tags: [diary]
+      summary: 删一条日记 (软删除)
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '204': { description: 已删除 }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
 # ============================================================================
 components:
   securitySchemes:
@@ -773,6 +872,50 @@ components:
           description: 剧照完整 URL; 仅 av / drama 有
           items: { type: string }
         myState: { $ref: '#/components/schemas/MyMediaState' }
+
+    # ===== 日记 =====
+
+    DiaryEntry:
+      type: object
+      required: [id, date, content]
+      properties:
+        id:      { type: integer, format: int64 }
+        date:    { type: string, format: date, description: 归属日期(JST); 同一天可有多条 }
+        content: { type: string }
+        mood:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: '⚠️ 没标心情时【整个字段省略】, ⛔ 不发 0 —— 0 不是一个合法心情值'
+        media: { $ref: '#/components/schemas/MediaRef' }
+        card:
+          allOf: [{ $ref: '#/components/schemas/MediaCard' }]
+          description: '关联作品的卡片; ⚠️ media 服务不可用时省略, 日记正文照常返回'
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    DiaryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DiaryEntry' }
+        nextCursor: { type: string }
+
+    DiaryInput:
+      type: object
+      required: [content]
+      properties:
+        date:
+          type: string
+          format: date
+          description: '⭐ 仅创建时有意义且可省 (省略 = 服务端的今天/JST); ⛔ 更新时忽略'
+        content: { type: string, minLength: 1, maxLength: 10000 }
+        mood:    { type: integer, minimum: 1, maximum: 5 }
+        media:
+          allOf: [{ $ref: '#/components/schemas/MediaRef' }]
+          description: '可选关联作品; ⭐ 更新时不传 = 解除关联 (全量替换语义)'
 
     MediaRef:
       type: object

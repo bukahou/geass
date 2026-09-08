@@ -192,6 +192,43 @@ type DetailFacet struct {
 	Values *[]string `json:"values,omitempty"`
 }
 
+// DiaryEntry defines model for DiaryEntry.
+type DiaryEntry struct {
+	// Card 关联作品的卡片; ⚠️ media 服务不可用时省略, 日记正文照常返回
+	Card      *MediaCard `json:"card,omitempty"`
+	Content   string     `json:"content"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+
+	// Date 归属日期(JST); 同一天可有多条
+	Date openapi_types.Date `json:"date"`
+	Id   int64              `json:"id"`
+
+	// Media 指向一个作品。⭐ 全站唯一的"作品坐标", ⛔ 不要再发明第二种写法。
+	Media *MediaRef `json:"media,omitempty"`
+
+	// Mood ⚠️ 没标心情时【整个字段省略】, ⛔ 不发 0 —— 0 不是一个合法心情值
+	Mood      *int       `json:"mood,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+}
+
+// DiaryInput defines model for DiaryInput.
+type DiaryInput struct {
+	Content string `json:"content"`
+
+	// Date ⭐ 仅创建时有意义且可省 (省略 = 服务端的今天/JST); ⛔ 更新时忽略
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Media 可选关联作品; ⭐ 更新时不传 = 解除关联 (全量替换语义)
+	Media *MediaRef `json:"media,omitempty"`
+	Mood  *int      `json:"mood,omitempty"`
+}
+
+// DiaryPage defines model for DiaryPage.
+type DiaryPage struct {
+	Items      []DiaryEntry `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
 // Episode 一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
 // ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
 // 客户端永远拿到"一个列表", ⛔ 不判断单集还是多集 (设计原则 #11)。
@@ -525,6 +562,22 @@ type ListContinueWatchingParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListDiaryParams defines parameters for ListDiary.
+type ListDiaryParams struct {
+	// From YYYY-MM-DD, 含
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To YYYY-MM-DD, 含
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListFavoritesParams defines parameters for ListFavorites.
 type ListFavoritesParams struct {
 	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
@@ -590,6 +643,12 @@ type SearchAllParams struct {
 // QueryAnimeV2JSONRequestBody defines body for QueryAnimeV2 for application/json ContentType.
 type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
 
+// CreateDiaryJSONRequestBody defines body for CreateDiary for application/json ContentType.
+type CreateDiaryJSONRequestBody = DiaryInput
+
+// UpdateDiaryJSONRequestBody defines body for UpdateDiary for application/json ContentType.
+type UpdateDiaryJSONRequestBody = DiaryInput
+
 // AddFavoriteJSONRequestBody defines body for AddFavorite for application/json ContentType.
 type AddFavoriteJSONRequestBody = MediaRef
 
@@ -649,6 +708,21 @@ type ServerInterface interface {
 	// 继续观看 —— 看了一半、还没看完的
 	// (GET /api/v2/me/continue)
 	ListContinueWatching(w http.ResponseWriter, r *http.Request, params ListContinueWatchingParams)
+	// 我的日记 —— 最近在前
+	// (GET /api/v2/me/diary)
+	ListDiary(w http.ResponseWriter, r *http.Request, params ListDiaryParams)
+	// 写一条日记
+	// (POST /api/v2/me/diary)
+	CreateDiary(w http.ResponseWriter, r *http.Request)
+	// 删一条日记 (软删除)
+	// (DELETE /api/v2/me/diary/{id})
+	DeleteDiary(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 单条日记
+	// (GET /api/v2/me/diary/{id})
+	GetDiary(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 改一条日记
+	// (PUT /api/v2/me/diary/{id})
+	UpdateDiary(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 收藏列表
 	// (GET /api/v2/me/favorites)
 	ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams)
@@ -1315,6 +1389,200 @@ func (siw *ServerInterfaceWrapper) ListContinueWatching(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListDiary operation middleware
+func (siw *ServerInterfaceWrapper) ListDiary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDiaryParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDiary operation middleware
+func (siw *ServerInterfaceWrapper) CreateDiary(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDiary(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDiary operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDiary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDiary(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDiary operation middleware
+func (siw *ServerInterfaceWrapper) GetDiary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDiary(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDiary operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDiary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDiary(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFavorites operation middleware
 func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.Request) {
 
@@ -1936,6 +2204,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/continue", wrapper.ListContinueWatching)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/diary", wrapper.ListDiary)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/diary", wrapper.CreateDiary)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/diary/{id}", wrapper.DeleteDiary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/diary/{id}", wrapper.GetDiary)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/diary/{id}", wrapper.UpdateDiary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.ListFavorites)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.AddFavorite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites/status", wrapper.CheckFavorites)
@@ -2609,6 +2882,238 @@ func (response ListContinueWatchingdefaultJSONResponse) VisitListContinueWatchin
 	return err
 }
 
+type ListDiaryRequestObject struct {
+	Params ListDiaryParams
+}
+
+type ListDiaryResponseObject interface {
+	VisitListDiaryResponse(w http.ResponseWriter) error
+}
+
+type ListDiary200JSONResponse DiaryPage
+
+func (response ListDiary200JSONResponse) VisitListDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDiarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListDiarydefaultJSONResponse) VisitListDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDiaryRequestObject struct {
+	Body *CreateDiaryJSONRequestBody
+}
+
+type CreateDiaryResponseObject interface {
+	VisitCreateDiaryResponse(w http.ResponseWriter) error
+}
+
+type CreateDiary201JSONResponse DiaryEntry
+
+func (response CreateDiary201JSONResponse) VisitCreateDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDiarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateDiarydefaultJSONResponse) VisitCreateDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDiaryRequestObject struct {
+	Id MediaId `json:"id"`
+}
+
+type DeleteDiaryResponseObject interface {
+	VisitDeleteDiaryResponse(w http.ResponseWriter) error
+}
+
+type DeleteDiary204Response struct {
+}
+
+func (response DeleteDiary204Response) VisitDeleteDiaryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDiary404JSONResponse struct{ ErrorJSONResponse }
+
+func (response DeleteDiary404JSONResponse) VisitDeleteDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDiarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteDiarydefaultJSONResponse) VisitDeleteDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiaryRequestObject struct {
+	Id MediaId `json:"id"`
+}
+
+type GetDiaryResponseObject interface {
+	VisitGetDiaryResponse(w http.ResponseWriter) error
+}
+
+type GetDiary200JSONResponse DiaryEntry
+
+func (response GetDiary200JSONResponse) VisitGetDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiary404JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetDiary404JSONResponse) VisitGetDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetDiarydefaultJSONResponse) VisitGetDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDiaryRequestObject struct {
+	Id   MediaId `json:"id"`
+	Body *UpdateDiaryJSONRequestBody
+}
+
+type UpdateDiaryResponseObject interface {
+	VisitUpdateDiaryResponse(w http.ResponseWriter) error
+}
+
+type UpdateDiary200JSONResponse DiaryEntry
+
+func (response UpdateDiary200JSONResponse) VisitUpdateDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDiary404JSONResponse struct{ ErrorJSONResponse }
+
+func (response UpdateDiary404JSONResponse) VisitUpdateDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDiarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateDiarydefaultJSONResponse) VisitUpdateDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListFavoritesRequestObject struct {
 	Params ListFavoritesParams
 }
@@ -3094,6 +3599,21 @@ type StrictServerInterface interface {
 	// 继续观看 —— 看了一半、还没看完的
 	// (GET /api/v2/me/continue)
 	ListContinueWatching(ctx context.Context, request ListContinueWatchingRequestObject) (ListContinueWatchingResponseObject, error)
+	// 我的日记 —— 最近在前
+	// (GET /api/v2/me/diary)
+	ListDiary(ctx context.Context, request ListDiaryRequestObject) (ListDiaryResponseObject, error)
+	// 写一条日记
+	// (POST /api/v2/me/diary)
+	CreateDiary(ctx context.Context, request CreateDiaryRequestObject) (CreateDiaryResponseObject, error)
+	// 删一条日记 (软删除)
+	// (DELETE /api/v2/me/diary/{id})
+	DeleteDiary(ctx context.Context, request DeleteDiaryRequestObject) (DeleteDiaryResponseObject, error)
+	// 单条日记
+	// (GET /api/v2/me/diary/{id})
+	GetDiary(ctx context.Context, request GetDiaryRequestObject) (GetDiaryResponseObject, error)
+	// 改一条日记
+	// (PUT /api/v2/me/diary/{id})
+	UpdateDiary(ctx context.Context, request UpdateDiaryRequestObject) (UpdateDiaryResponseObject, error)
 	// 收藏列表
 	// (GET /api/v2/me/favorites)
 	ListFavorites(ctx context.Context, request ListFavoritesRequestObject) (ListFavoritesResponseObject, error)
@@ -3571,6 +4091,148 @@ func (sh *strictHandler) ListContinueWatching(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListContinueWatchingResponseObject); ok {
 		if err := validResponse.VisitListContinueWatchingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDiary operation middleware
+func (sh *strictHandler) ListDiary(w http.ResponseWriter, r *http.Request, params ListDiaryParams) {
+	var request ListDiaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListDiary(ctx, request.(ListDiaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDiary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDiaryResponseObject); ok {
+		if err := validResponse.VisitListDiaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDiary operation middleware
+func (sh *strictHandler) CreateDiary(w http.ResponseWriter, r *http.Request) {
+	var request CreateDiaryRequestObject
+
+	var body CreateDiaryJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateDiary(ctx, request.(CreateDiaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDiary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDiaryResponseObject); ok {
+		if err := validResponse.VisitCreateDiaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDiary operation middleware
+func (sh *strictHandler) DeleteDiary(w http.ResponseWriter, r *http.Request, id MediaId) {
+	var request DeleteDiaryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteDiary(ctx, request.(DeleteDiaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDiary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDiaryResponseObject); ok {
+		if err := validResponse.VisitDeleteDiaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDiary operation middleware
+func (sh *strictHandler) GetDiary(w http.ResponseWriter, r *http.Request, id MediaId) {
+	var request GetDiaryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetDiary(ctx, request.(GetDiaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDiary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDiaryResponseObject); ok {
+		if err := validResponse.VisitGetDiaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateDiary operation middleware
+func (sh *strictHandler) UpdateDiary(w http.ResponseWriter, r *http.Request, id MediaId) {
+	var request UpdateDiaryRequestObject
+
+	request.Id = id
+
+	var body UpdateDiaryJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateDiary(ctx, request.(UpdateDiaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateDiary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateDiaryResponseObject); ok {
+		if err := validResponse.VisitUpdateDiaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

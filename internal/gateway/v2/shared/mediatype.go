@@ -1,6 +1,12 @@
 package shared
 
-import api "github.com/bukahou/geass/gen/openapi/v2"
+import (
+	"errors"
+
+	"connectrpc.com/connect"
+
+	api "github.com/bukahou/geass/gen/openapi/v2"
+)
 
 // mediaType 的两种写法。
 //
@@ -51,4 +57,9 @@ func OptDownstreamMediaType(mt *api.MediaType) string {
 		return ""
 	}
 	return toDownstream[*mt]
+}
+
+// BadRequest 统一 400 —— v2 各 feature 包共用。
+func BadRequest(msg string) error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New(msg))
 }

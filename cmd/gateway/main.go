@@ -70,6 +70,7 @@ func main() {
 	userClients := client.NewUserClients(cfg.UserURL)           // 调 user 下游 (登录/注册等 BFF 用)
 	adminClient := client.NewAdminClient(cfg.AdminURL)          // 调 admin 下游 (管理后台分析/运维)
 	favoriteClient := client.NewFavoriteClient(cfg.FavoriteURL) // 调 favorite 下游
+	diaryClient := client.NewDiaryClient(cfg.DiaryURL)          // 调 diary 下游 (仅 v2)
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
 
 	// ---- Path 分类器 (公开 vs 私有) ----
@@ -162,7 +163,7 @@ func main() {
 	// ⭐ v2 与 v1 并行。Go 1.22+ ServeMux 按【最长前缀】匹配,
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
-	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient,
+	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, diaryClient,
 		client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
 	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)

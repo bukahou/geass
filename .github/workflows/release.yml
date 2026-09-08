@@ -151,11 +151,22 @@ jobs:
               - 'cmd/history/**'
               - 'internal/history/**'
               - 'gen/history/**'
+              - 'internal/mediaclient/**'
             favorite:
               - *shared
               - 'cmd/favorite/**'
               - 'internal/favorite/**'
               - 'gen/favorite/**'
+              - 'internal/mediaclient/**'
+            diary:
+              - *shared
+              - 'cmd/diary/**'
+              - 'internal/diary/**'
+              - 'gen/diary/**'
+              # ⚠️ mediaclient 是 history/favorite/diary 三家共用的 enrich 门面,
+              # 改它三个服务都要重建。⛔ 漏了它的后果是"改了共享代码但只有一个
+              # 服务拿到新版本", 而三者行为不一致时很难想到是这里。
+              - 'internal/mediaclient/**'
             # gateway 是 BFF, 编译期依赖**全部下游**的 gen 包 + 自己的 gen/openapi。
             # 此前只经 shared 拿到 gen/openapi, 下游 proto 单独变更时 gateway 不会重建 ——
             # 字段重命名一类的不兼容改动会让线上 gateway 与新下游对不上。
@@ -174,6 +185,7 @@ jobs:
               - 'gen/media/**'
               - 'gen/history/**'
               - 'gen/favorite/**'
+              - 'gen/diary/**'
             # web 是前端 SSR 镜像 (CLAUDE.md 设计原则 #12: SSR 为开发基准)。
             # 不吃 *shared —— 那是 Go 侧的共享路径, 跟前端无关。
             web:

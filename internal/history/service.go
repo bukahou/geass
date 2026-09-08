@@ -5,7 +5,7 @@ import (
 	"github.com/bukahou/geass/pkg/binuuid"
 	"sync"
 
-	"github.com/bukahou/geass/internal/history/client"
+	client "github.com/bukahou/geass/internal/mediaclient"
 )
 
 // HistoryView 是带 enrich (mediaInfo) 的对外视图。
