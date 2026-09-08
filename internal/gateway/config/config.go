@@ -90,7 +90,7 @@ type Config struct {
 	//   refresh/logout                   → 凭证在 body 里 (access token 按定义已过期)
 	//   sessions                         → ⛔ 靠 x-user-id + sid claim, 必须登录
 	//
-	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass-v3/config.yaml)
+	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass/prod/config.yaml)
 	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
 	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/albums,/api/tracks,/api/auth/oidc"`
 
