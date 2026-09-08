@@ -205,6 +205,7 @@ func (a *API) DiaryByMonth(ctx context.Context, req *connect.Request[historyv1.D
 				MediaType: e.MediaType, MediaId: e.MediaID,
 				EpisodeFrom: e.EpisodeFrom, EpisodeTo: e.EpisodeTo,
 				Seconds: int32(e.Seconds), MediaInfo: mediaInfoToProto(e.Info),
+				StartedAt: e.StartedAt,
 			})
 		}
 		out = append(out, &historyv1.DiaryDay{

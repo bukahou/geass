@@ -98,14 +98,45 @@ func DomainOf(mt string) string {
 	return DomainVideo
 }
 
-// 内置 auto 片单的 key。
+// 内置 auto 片单的 key 与【固定负 id】。
 //
-// ⚠️ auto 片单的成员是【算出来的】(转调 favorite / follows / history),
-// 不存在 collection_items 里 ⇒ ⛔ 不能增删成员, 不能改名, 不能删除。
+// ⚠️ auto 片单的成员是【算出来的】(转调 favorite / follows), 不存在
+// collection_items 里 ⇒ ⛔ 不能增删成员, 不能改名, 不能删除。
+//
+// # ⭐⭐ 为什么给它们负 id, 而不是 0
+//
+// 2026-09-08 iOS 评审打出来的缺陷: 原本两个内置片单的 id 都是 0, 于是
+//
+//	① GET /me/collections/0 在契约上非法 (id 的 minimum 是 1) ⇒ 内置片单【点不开】
+//	② 两条记录【id 相同】⇒ 任何按 id 建索引的客户端都会丢项或错乱
+//	   (SwiftUI 的 ForEach(id:) 会直接报 "ID 0 occurs multiple times")
+//
+// ⛔ 当时我的处理是在契约里写"客户端按 autoKey 定位, 不要按 id" ——
+// 那是拿一句客户端须知去盖住一个【数据模型缺陷】: id 不唯一。
+// 客户端换一个 (web / 第三方) 就会再踩一次。
+//
+// ⭐ 负 id 让 id 重新成为真正的唯一地址: 自增主键从 1 开始, 永远不会撞上负数;
+// 客户端零特判, 也不需要那张 autoKey → 端点 的映射表。
 const (
 	AutoFavorites = "favorites"
 	AutoFollowing = "following"
+
+	// AutoIDFavorites / AutoIDFollowing 是内置片单的固定 id。
+	// ⛔ 值一旦发布就不能改 —— 客户端可能把它存进了本地状态。
+	AutoIDFavorites int64 = -1
+	AutoIDFollowing int64 = -2
 )
+
+// AutoKeyByID 把内置片单的负 id 翻回 key。返回空串表示不是内置片单。
+func AutoKeyByID(id int64) string {
+	switch id {
+	case AutoIDFavorites:
+		return AutoFavorites
+	case AutoIDFollowing:
+		return AutoFollowing
+	}
+	return ""
+}
 
 // MaxNameLen 片单名上限。
 const MaxNameLen = 64

@@ -27,6 +27,7 @@ import (
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	"github.com/bukahou/geass/internal/library"
 	otelx "github.com/bukahou/geass/pkg/otel"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 // EpisodeClient 按 mediaType 取"站内最新第几集"。
@@ -60,11 +61,11 @@ var _ library.EpisodeSource = (*EpisodeClient)(nil)
 // ⚠️ 用各类型已有的 ListByIDs 一次拿回, ⛔ 不为每部作品各打一次 GetByID ——
 // 一个人追几十部, 那就是几十次往返。
 // ⚠️ 查不到的 id 在返回 map 里【缺失】而不是 0 —— 缺失与"确实是 0 集"是两回事。
-func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, ids []int64) (map[int64]int32, error) {
+func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, ids []int64) (map[int64]library.MediaMeta, error) {
 	if len(ids) == 0 {
-		return map[int64]int32{}, nil
+		return map[int64]library.MediaMeta{}, nil
 	}
-	out := map[int64]int32{}
+	out := map[int64]library.MediaMeta{}
 	switch mediaType {
 	case "anime":
 		r, err := c.anime.ListByIDs(ctx, connect.NewRequest(&animev1.ListByIDsRequest{Ids: ids}))
@@ -72,7 +73,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			return nil, err
 		}
 		for _, x := range r.Msg.GetItems() {
-			out[x.GetId()] = x.GetTotalEpisodes()
+			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
 	case "drama":
 		r, err := c.drama.ListByIDs(ctx, connect.NewRequest(&dramav1.ListByIDsRequest{Ids: ids}))
@@ -80,7 +81,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			return nil, err
 		}
 		for _, x := range r.Msg.GetItems() {
-			out[x.GetId()] = x.GetTotalEpisodes()
+			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
 	case "ura_anime":
 		r, err := c.uraAnime.ListByIDs(ctx, connect.NewRequest(&uraanimev1.ListByIDsRequest{Ids: ids}))
@@ -88,8 +89,9 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			return nil, err
 		}
 		for _, x := range r.Msg.GetItems() {
-			// ⚠️ 里番的字段叫 episodes 而不是 total_episodes —— 只有它一个特例。
-			out[x.GetId()] = x.GetEpisodes()
+			// ⚠️ 里番有两处特例: 集数字段叫 episodes 而不是 total_episodes,
+			// 且下游记录【没有 updated_at】⇒ latestAt 在这个类型上必然缺失。
+			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetEpisodes()}
 		}
 	case "threed":
 		r, err := c.threed.ListByIDs(ctx, connect.NewRequest(&threedv1.ListByIDsRequest{Ids: ids}))
@@ -97,7 +99,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			return nil, err
 		}
 		for _, x := range r.Msg.GetItems() {
-			out[x.GetId()] = x.GetTotalEpisodes()
+			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
 	case "clip":
 		r, err := c.clip.ListByIDs(ctx, connect.NewRequest(&clipv1.ListByIDsRequest{Ids: ids}))
@@ -105,7 +107,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			return nil, err
 		}
 		for _, x := range r.Msg.GetItems() {
-			out[x.GetId()] = x.GetTotalEpisodes()
+			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
 	}
 	// ⚠️ 不认识的类型返回空 map 而不是报错 —— service 层已按白名单挡过,
@@ -194,4 +196,14 @@ func (c *FavoriteClient) ListFavorites(ctx context.Context, limit int) ([]librar
 		out = append(out, library.MediaRef{MediaType: it.GetMediaType(), MediaID: it.GetMediaId()})
 	}
 	return out, nil
+}
+
+// rfc3339 把 proto 时间戳转成串; nil 或零值返回空串。
+//
+// ⛔ 零值不能透出去 —— 客户端会把它渲染成 1970 年, 那比"没有这个字段"更糟。
+func rfc3339(ts *timestamppb.Timestamp) string {
+	if ts == nil || !ts.IsValid() || ts.AsTime().IsZero() {
+		return ""
+	}
+	return ts.AsTime().Format(time.RFC3339)
 }

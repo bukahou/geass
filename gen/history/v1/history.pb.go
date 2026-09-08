@@ -837,7 +837,10 @@ type DiaryEntry struct {
 	EpisodeTo   int32 `protobuf:"varint,4,opt,name=episode_to,json=episodeTo,proto3" json:"episode_to,omitempty"`
 	Seconds     int32 `protobuf:"varint,5,opt,name=seconds,proto3" json:"seconds,omitempty"`
 	// media_info 由 service 层 enrich; 调 media 失败时为 null (降级)
-	MediaInfo     *MediaInfo `protobuf:"bytes,6,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
+	MediaInfo *MediaInfo `protobuf:"bytes,6,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
+	// started_at 该天【第一次】打开这部作品的时刻 (同一天多段取最早那段)。
+	// ⭐ entries 按它倒序 —— 契约承诺的顺序。
+	StartedAt     string `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -912,6 +915,13 @@ func (x *DiaryEntry) GetMediaInfo() *MediaInfo {
 		return x.MediaInfo
 	}
 	return nil
+}
+
+func (x *DiaryEntry) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
 }
 
 // DiaryDay 某一天。
@@ -1357,7 +1367,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x0etotal_duration\x18\x05 \x01(\x05R\rtotalDuration\"f\n" +
 	"\x16UpdateProgressResponse\x12)\n" +
 	"\x10progress_percent\x18\x01 \x01(\x01R\x0fprogressPercent\x12!\n" +
-	"\fis_completed\x18\x02 \x01(\bR\visCompleted\"\xd8\x01\n" +
+	"\fis_completed\x18\x02 \x01(\bR\visCompleted\"\xf7\x01\n" +
 	"\n" +
 	"DiaryEntry\x12\x1d\n" +
 	"\n" +
@@ -1368,7 +1378,9 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"episode_to\x18\x04 \x01(\x05R\tepisodeTo\x12\x18\n" +
 	"\aseconds\x18\x05 \x01(\x05R\aseconds\x124\n" +
 	"\n" +
-	"media_info\x18\x06 \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\x86\x01\n" +
+	"media_info\x18\x06 \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\a \x01(\tR\tstartedAt\"\x86\x01\n" +
 	"\bDiaryDay\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1a\n" +
 	"\bepisodes\x18\x02 \x01(\x05R\bepisodes\x12\x18\n" +

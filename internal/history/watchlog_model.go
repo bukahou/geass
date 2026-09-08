@@ -39,6 +39,10 @@ type DayEntry struct {
 	EpisodeFrom int32  `gorm:"column:ep_from"`
 	EpisodeTo   int32  `gorm:"column:ep_to"`
 	Seconds     int    `gorm:"column:seconds"`
+	// StartedAt 该天第一次打开这部作品的时刻 (RFC3339)。
+	// ⚠️ 与 dayExpr 同理, 在 SQL 里就格式化成字符串 —— DATETIME 列经
+	// parseTime=True 扫进 string 会带上驱动的格式, 而契约要的是固定形状。
+	StartedAt string `gorm:"column:started"`
 }
 
 // WatchLogStore 是 watch_log 的数据访问。
@@ -53,6 +57,9 @@ type WatchLogStore interface {
 	DaysInRange(ctx context.Context, userID binuuid.ID, from, to string, tz string) ([]DayStat, error)
 	// EntriesInRange 按天 × 作品聚合。
 	EntriesInRange(ctx context.Context, userID binuuid.ID, from, to string, tz string) ([]DayEntry, error)
+	// DistinctDaysUpTo 取 <= end 的有记录日期 (倒序, 最多 limit 天)。
+	// ⭐ 给"真实连续天数"用 —— 它必须能【跨月】往回数。
+	DistinctDaysUpTo(ctx context.Context, userID binuuid.ID, end string, tz string, limit int) ([]string, error)
 }
 
 type watchLogStore struct{ db *gorm.DB }
@@ -120,11 +127,23 @@ func (s *watchLogStore) DaysInRange(ctx context.Context, userID binuuid.ID, from
 func (s *watchLogStore) EntriesInRange(ctx context.Context, userID binuuid.ID, from, to, tz string) ([]DayEntry, error) {
 	var out []DayEntry
 	err := s.db.WithContext(ctx).Model(&WatchLog{}).
-		Select(dayExpr+" AS d, media_type, media_id, MIN(episode) AS ep_from, MAX(episode) AS ep_to, SUM(seconds) AS seconds", tz).
+		Select(dayExpr+" AS d, media_type, media_id, MIN(episode) AS ep_from, MAX(episode) AS ep_to, "+
+			"SUM(seconds) AS seconds, DATE_FORMAT(MIN(CONVERT_TZ(started_at, '"+storageTZ+"', ?)), '%Y-%m-%dT%H:%i:%S') AS started", tz, tz).
 		Where("user_id = ?", userID).
 		Where(dayExpr+" BETWEEN ? AND ?", tz, from, to).
 		Group("d, media_type, media_id").
-		Order("d DESC, seconds DESC").Scan(&out).Error
+		// ⭐ 契约承诺的顺序: 当天最近看的在前。⛔ 客户端不必自己排。
+		Order("d DESC, started DESC").Scan(&out).Error
+	return out, err
+}
+
+func (s *watchLogStore) DistinctDaysUpTo(ctx context.Context, userID binuuid.ID, end, tz string, limit int) ([]string, error) {
+	var out []string
+	err := s.db.WithContext(ctx).Model(&WatchLog{}).
+		Select("DISTINCT "+dayExpr+" AS d", tz).
+		Where("user_id = ?", userID).
+		Where(dayExpr+" <= ?", tz, end).
+		Order("d DESC").Limit(limit).Pluck("d", &out).Error
 	return out, err
 }
 

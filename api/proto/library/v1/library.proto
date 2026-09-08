@@ -64,6 +64,10 @@ message FollowUpdate {
   int32 latest_episode = 3;
   // new_episodes = latest - watched; ⚠️ 服务端只返回 > 0 的
   int32 new_episodes = 4;
+  // latest_at 站内该作品最后一次更新的时间 (近似 "新集什么时候来的")。
+  // ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
+  // 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
+  google.protobuf.Timestamp latest_at = 5;
 }
 
 message FollowRequest { MediaRef media = 1; }

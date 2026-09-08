@@ -26,13 +26,21 @@ var (
 	ErrNameTooLong   = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
 )
 
+// MediaMeta 一部作品的轻量元信息。
+type MediaMeta struct {
+	LatestEpisode int32
+	// UpdatedAt 站内该作品最后一次更新的时间 (RFC3339); 取不到为空串。
+	// ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间。
+	UpdatedAt string
+}
+
 // EpisodeSource 供 library 查"站内最新第几集"。由 media 客户端实现。
 //
 // ⚠️ 在这里【重新声明】而不是 import media 的包: 依赖方向单向,
 // 而且这样单测给个假实现就够。
 type EpisodeSource interface {
-	// LatestEpisodes 批量取每部作品站内最新集数。查不到的 key 缺失, ⛔ 不报错。
-	LatestEpisodes(ctx context.Context, mediaType string, ids []int64) (map[int64]int32, error)
+	// LatestEpisodes 批量取每部作品的集数与更新时间。查不到的 key 缺失, ⛔ 不报错。
+	LatestEpisodes(ctx context.Context, mediaType string, ids []int64) (map[int64]MediaMeta, error)
 }
 
 // WatchedSource 供 library 查"我看到第几集"。由 history 客户端实现。
@@ -57,6 +65,8 @@ type CollectionView struct {
 	*Collection
 	ItemCount int
 	Preview   []MediaRef
+	// allRefs 仅内置片单有 —— 它的成员是算出来的, 顺手带出来免得再算一次。
+	allRefs []MediaRef
 }
 
 // FollowUpdate 一部"出了新集"的作品。
@@ -65,6 +75,8 @@ type FollowUpdate struct {
 	Watched  int32
 	Latest   int32
 	NewCount int32
+	// LatestAt 站内该作品最后一次更新的时间 (RFC3339); 取不到为空串。
+	LatestAt string
 }
 
 // Service 是 library 的业务层。
@@ -169,11 +181,12 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, limi
 			// ⛔ 跳过会让整段消失, 而用户完全看不出发生了什么。
 		}
 		for _, id := range ids {
-			l := latest[id]
-			w := seen[id]
+			m := latest[id]
+			l, w := m.LatestEpisode, seen[id]
 			if l > w {
 				out = append(out, FollowUpdate{
-					Media: MediaRef{MediaType: mt, MediaID: id}, Watched: w, Latest: l, NewCount: l - w,
+					Media: MediaRef{MediaType: mt, MediaID: id}, Watched: w, Latest: l,
+					NewCount: l - w, LatestAt: m.UpdatedAt,
 				})
 			}
 		}
@@ -202,11 +215,12 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, limi
 // ⚠️ 它们【不入库】: 每个用户都有, 建行只会让 collections 表凭空多出 N×用户数 行,
 // 而且新用户注册时还要记得补。⇒ 列表时合成, ⛔ 不落地。
 var autoSpecs = []struct {
+	id   int64
 	key  string
 	name string
 }{
-	{AutoFollowing, "在追"},
-	{AutoFavorites, "我的收藏"},
+	{AutoIDFollowing, AutoFollowing, "在追"},
+	{AutoIDFavorites, AutoFavorites, "我的收藏"},
 }
 
 func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string) ([]CollectionView, error) {
@@ -233,7 +247,7 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 	out := []CollectionView{}
 	// ⭐ 内置片单排最前 —— 它们是"我在追 / 我收藏的", 使用频率远高于手建的。
 	for _, spec := range autoSpecs {
-		v, err := s.autoView(ctx, userID, spec.key, spec.name)
+		v, err := s.autoView(ctx, userID, spec.id, spec.key, spec.name)
 		if err != nil || v == nil {
 			continue // 算不出来就不显示这一条, ⛔ 不让整页失败
 		}
@@ -252,7 +266,7 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 }
 
 // autoView 合成一个内置片单 (不入库)。
-func (s *service) autoView(ctx context.Context, userID binuuid.ID, key, name string) (*CollectionView, error) {
+func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key, name string) (*CollectionView, error) {
 	var refs []MediaRef
 	switch key {
 	case AutoFollowing:
@@ -282,11 +296,11 @@ func (s *service) autoView(ctx context.Context, userID binuuid.ID, key, name str
 	}
 	return &CollectionView{
 		Collection: &Collection{
-			// ⚠️ id 为 0 —— auto 片单没有数据库行。客户端按 autoKey 而不是 id 定位它。
-			// ⛔ 不要给它编一个假 id, 那会让"按 id 打开片单"在 auto 上静默走错。
-			UserID: userID, Name: name, Kind: KindAuto, AutoKey: &k,
+			// ⭐ 固定负 id —— 见 model.go 的说明: 它让 id 保持唯一且可寻址,
+			// 客户端因此不需要为内置片单写任何特判。
+			ID: id, UserID: userID, Name: name, Kind: KindAuto, AutoKey: &k,
 		},
-		ItemCount: len(refs), Preview: preview,
+		ItemCount: len(refs), Preview: preview, allRefs: refs,
 	}, nil
 }
 
@@ -306,6 +320,12 @@ func (s *service) CreateCollection(ctx context.Context, userID binuuid.ID, name 
 }
 
 func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, page, size int) (*CollectionView, []MediaRef, int64, error) {
+	// ⭐ 内置片单: 成员是算出来的, 不在 collection_items 里。
+	// ⚠️ 这【不是】"看输入选路"的分发 —— id 是【标识符】, 负号只是标明这一条
+	// 不落在自增主键空间里。同一个操作 (取某个片单及其成员), 两种存储来源。
+	if key := AutoKeyByID(id); key != "" {
+		return s.getAuto(ctx, userID, id, key, page, size)
+	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
 		return nil, nil, 0, err
@@ -323,6 +343,11 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 }
 
 func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error) {
+	// ⛔ 内置片单不可改 —— 在查库【之前】挡住, 否则负 id 查不到会退化成
+	// "片单不存在", 而那个错误信息说不清真正的原因。
+	if AutoKeyByID(id) != "" {
+		return nil, ErrAutoImmutable
+	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
 		return nil, err
@@ -373,6 +398,9 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 }
 
 func (s *service) DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error {
+	if AutoKeyByID(id) != "" {
+		return ErrAutoImmutable
+	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
 		return err
@@ -421,6 +449,9 @@ func (s *service) RemoveItem(ctx context.Context, userID binuuid.ID, id int64, m
 //
 // ⛔ 两个断言必须在同一处 —— 分开写的话下一个人只调其中一个就是一个越权入口。
 func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) (*Collection, error) {
+	if AutoKeyByID(id) != "" {
+		return nil, ErrAutoImmutable
+	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
 		return nil, err
@@ -432,6 +463,37 @@ func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) 
 		return nil, ErrAutoImmutable
 	}
 	return c, nil
+}
+
+// getAuto 取内置片单及其 (算出来的) 成员。
+//
+// ⚠️ 分页在内存里做 —— 成员是算出来的, 没有可分页的表。
+// ⛔ 不要因此把上限去掉: autoView 里取收藏时已经封了 200 条。
+func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, page, size int) (*CollectionView, []MediaRef, int64, error) {
+	name := key
+	for _, spec := range autoSpecs {
+		if spec.key == key {
+			name = spec.name
+		}
+	}
+	v, err := s.autoView(ctx, userID, id, key, name)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	if v == nil {
+		return nil, nil, 0, ErrNotFound
+	}
+	refs := v.allRefs
+	total := int64(len(refs))
+	off, lim := paging(page, size)
+	if off >= len(refs) {
+		return v, []MediaRef{}, total, nil
+	}
+	end := off + lim
+	if end > len(refs) {
+		end = len(refs)
+	}
+	return v, refs[off:end], total, nil
 }
 
 // ---- helper ----

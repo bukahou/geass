@@ -209,7 +209,11 @@ type FollowUpdate struct {
 	// latest_episode 站内目前最新第几集
 	LatestEpisode int32 `protobuf:"varint,3,opt,name=latest_episode,json=latestEpisode,proto3" json:"latest_episode,omitempty"`
 	// new_episodes = latest - watched; ⚠️ 服务端只返回 > 0 的
-	NewEpisodes   int32 `protobuf:"varint,4,opt,name=new_episodes,json=newEpisodes,proto3" json:"new_episodes,omitempty"`
+	NewEpisodes int32 `protobuf:"varint,4,opt,name=new_episodes,json=newEpisodes,proto3" json:"new_episodes,omitempty"`
+	// latest_at 站内该作品最后一次更新的时间 (近似 "新集什么时候来的")。
+	// ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
+	// 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
+	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -270,6 +274,13 @@ func (x *FollowUpdate) GetNewEpisodes() int32 {
 		return x.NewEpisodes
 	}
 	return 0
+}
+
+func (x *FollowUpdate) GetLatestAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LatestAt
+	}
+	return nil
 }
 
 type FollowRequest struct {
@@ -1524,12 +1535,13 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"f\n" +
 	"\x06Follow\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\x120\n" +
-	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xad\x01\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xe6\x01\n" +
 	"\fFollowUpdate\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\x12'\n" +
 	"\x0fwatched_episode\x18\x02 \x01(\x05R\x0ewatchedEpisode\x12%\n" +
 	"\x0elatest_episode\x18\x03 \x01(\x05R\rlatestEpisode\x12!\n" +
-	"\fnew_episodes\x18\x04 \x01(\x05R\vnewEpisodes\";\n" +
+	"\fnew_episodes\x18\x04 \x01(\x05R\vnewEpisodes\x127\n" +
+	"\tlatest_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\";\n" +
 	"\rFollowRequest\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\x10\n" +
 	"\x0eFollowResponse\"=\n" +
@@ -1680,49 +1692,50 @@ var file_library_v1_library_proto_depIdxs = []int32{
 	1,  // 0: library.v1.Follow.media:type_name -> library.v1.MediaRef
 	29, // 1: library.v1.Follow.since:type_name -> google.protobuf.Timestamp
 	1,  // 2: library.v1.FollowUpdate.media:type_name -> library.v1.MediaRef
-	1,  // 3: library.v1.FollowRequest.media:type_name -> library.v1.MediaRef
-	1,  // 4: library.v1.UnfollowRequest.media:type_name -> library.v1.MediaRef
-	2,  // 5: library.v1.ListFollowsResponse.items:type_name -> library.v1.Follow
-	3,  // 6: library.v1.ListFollowUpdatesResponse.items:type_name -> library.v1.FollowUpdate
-	0,  // 7: library.v1.Collection.kind:type_name -> library.v1.CollectionKind
-	1,  // 8: library.v1.Collection.preview:type_name -> library.v1.MediaRef
-	29, // 9: library.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
-	14, // 10: library.v1.ListCollectionsResponse.items:type_name -> library.v1.Collection
-	14, // 11: library.v1.CreateCollectionResponse.collection:type_name -> library.v1.Collection
-	14, // 12: library.v1.GetCollectionResponse.collection:type_name -> library.v1.Collection
-	1,  // 13: library.v1.GetCollectionResponse.items:type_name -> library.v1.MediaRef
-	14, // 14: library.v1.UpdateCollectionResponse.collection:type_name -> library.v1.Collection
-	1,  // 15: library.v1.AddItemRequest.media:type_name -> library.v1.MediaRef
-	1,  // 16: library.v1.RemoveItemRequest.media:type_name -> library.v1.MediaRef
-	4,  // 17: library.v1.LibraryService.Follow:input_type -> library.v1.FollowRequest
-	6,  // 18: library.v1.LibraryService.Unfollow:input_type -> library.v1.UnfollowRequest
-	8,  // 19: library.v1.LibraryService.ListFollows:input_type -> library.v1.ListFollowsRequest
-	10, // 20: library.v1.LibraryService.CheckFollows:input_type -> library.v1.CheckFollowsRequest
-	12, // 21: library.v1.LibraryService.ListFollowUpdates:input_type -> library.v1.ListFollowUpdatesRequest
-	15, // 22: library.v1.LibraryService.ListCollections:input_type -> library.v1.ListCollectionsRequest
-	17, // 23: library.v1.LibraryService.CreateCollection:input_type -> library.v1.CreateCollectionRequest
-	19, // 24: library.v1.LibraryService.GetCollection:input_type -> library.v1.GetCollectionRequest
-	21, // 25: library.v1.LibraryService.UpdateCollection:input_type -> library.v1.UpdateCollectionRequest
-	23, // 26: library.v1.LibraryService.DeleteCollection:input_type -> library.v1.DeleteCollectionRequest
-	25, // 27: library.v1.LibraryService.AddItem:input_type -> library.v1.AddItemRequest
-	27, // 28: library.v1.LibraryService.RemoveItem:input_type -> library.v1.RemoveItemRequest
-	5,  // 29: library.v1.LibraryService.Follow:output_type -> library.v1.FollowResponse
-	7,  // 30: library.v1.LibraryService.Unfollow:output_type -> library.v1.UnfollowResponse
-	9,  // 31: library.v1.LibraryService.ListFollows:output_type -> library.v1.ListFollowsResponse
-	11, // 32: library.v1.LibraryService.CheckFollows:output_type -> library.v1.CheckFollowsResponse
-	13, // 33: library.v1.LibraryService.ListFollowUpdates:output_type -> library.v1.ListFollowUpdatesResponse
-	16, // 34: library.v1.LibraryService.ListCollections:output_type -> library.v1.ListCollectionsResponse
-	18, // 35: library.v1.LibraryService.CreateCollection:output_type -> library.v1.CreateCollectionResponse
-	20, // 36: library.v1.LibraryService.GetCollection:output_type -> library.v1.GetCollectionResponse
-	22, // 37: library.v1.LibraryService.UpdateCollection:output_type -> library.v1.UpdateCollectionResponse
-	24, // 38: library.v1.LibraryService.DeleteCollection:output_type -> library.v1.DeleteCollectionResponse
-	26, // 39: library.v1.LibraryService.AddItem:output_type -> library.v1.AddItemResponse
-	28, // 40: library.v1.LibraryService.RemoveItem:output_type -> library.v1.RemoveItemResponse
-	29, // [29:41] is the sub-list for method output_type
-	17, // [17:29] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	29, // 3: library.v1.FollowUpdate.latest_at:type_name -> google.protobuf.Timestamp
+	1,  // 4: library.v1.FollowRequest.media:type_name -> library.v1.MediaRef
+	1,  // 5: library.v1.UnfollowRequest.media:type_name -> library.v1.MediaRef
+	2,  // 6: library.v1.ListFollowsResponse.items:type_name -> library.v1.Follow
+	3,  // 7: library.v1.ListFollowUpdatesResponse.items:type_name -> library.v1.FollowUpdate
+	0,  // 8: library.v1.Collection.kind:type_name -> library.v1.CollectionKind
+	1,  // 9: library.v1.Collection.preview:type_name -> library.v1.MediaRef
+	29, // 10: library.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 11: library.v1.ListCollectionsResponse.items:type_name -> library.v1.Collection
+	14, // 12: library.v1.CreateCollectionResponse.collection:type_name -> library.v1.Collection
+	14, // 13: library.v1.GetCollectionResponse.collection:type_name -> library.v1.Collection
+	1,  // 14: library.v1.GetCollectionResponse.items:type_name -> library.v1.MediaRef
+	14, // 15: library.v1.UpdateCollectionResponse.collection:type_name -> library.v1.Collection
+	1,  // 16: library.v1.AddItemRequest.media:type_name -> library.v1.MediaRef
+	1,  // 17: library.v1.RemoveItemRequest.media:type_name -> library.v1.MediaRef
+	4,  // 18: library.v1.LibraryService.Follow:input_type -> library.v1.FollowRequest
+	6,  // 19: library.v1.LibraryService.Unfollow:input_type -> library.v1.UnfollowRequest
+	8,  // 20: library.v1.LibraryService.ListFollows:input_type -> library.v1.ListFollowsRequest
+	10, // 21: library.v1.LibraryService.CheckFollows:input_type -> library.v1.CheckFollowsRequest
+	12, // 22: library.v1.LibraryService.ListFollowUpdates:input_type -> library.v1.ListFollowUpdatesRequest
+	15, // 23: library.v1.LibraryService.ListCollections:input_type -> library.v1.ListCollectionsRequest
+	17, // 24: library.v1.LibraryService.CreateCollection:input_type -> library.v1.CreateCollectionRequest
+	19, // 25: library.v1.LibraryService.GetCollection:input_type -> library.v1.GetCollectionRequest
+	21, // 26: library.v1.LibraryService.UpdateCollection:input_type -> library.v1.UpdateCollectionRequest
+	23, // 27: library.v1.LibraryService.DeleteCollection:input_type -> library.v1.DeleteCollectionRequest
+	25, // 28: library.v1.LibraryService.AddItem:input_type -> library.v1.AddItemRequest
+	27, // 29: library.v1.LibraryService.RemoveItem:input_type -> library.v1.RemoveItemRequest
+	5,  // 30: library.v1.LibraryService.Follow:output_type -> library.v1.FollowResponse
+	7,  // 31: library.v1.LibraryService.Unfollow:output_type -> library.v1.UnfollowResponse
+	9,  // 32: library.v1.LibraryService.ListFollows:output_type -> library.v1.ListFollowsResponse
+	11, // 33: library.v1.LibraryService.CheckFollows:output_type -> library.v1.CheckFollowsResponse
+	13, // 34: library.v1.LibraryService.ListFollowUpdates:output_type -> library.v1.ListFollowUpdatesResponse
+	16, // 35: library.v1.LibraryService.ListCollections:output_type -> library.v1.ListCollectionsResponse
+	18, // 36: library.v1.LibraryService.CreateCollection:output_type -> library.v1.CreateCollectionResponse
+	20, // 37: library.v1.LibraryService.GetCollection:output_type -> library.v1.GetCollectionResponse
+	22, // 38: library.v1.LibraryService.UpdateCollection:output_type -> library.v1.UpdateCollectionResponse
+	24, // 39: library.v1.LibraryService.DeleteCollection:output_type -> library.v1.DeleteCollectionResponse
+	26, // 40: library.v1.LibraryService.AddItem:output_type -> library.v1.AddItemResponse
+	28, // 41: library.v1.LibraryService.RemoveItem:output_type -> library.v1.RemoveItemResponse
+	30, // [30:42] is the sub-list for method output_type
+	18, // [18:30] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_library_v1_library_proto_init() }
