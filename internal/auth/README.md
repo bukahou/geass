@@ -49,7 +49,7 @@
 # 签发
 curl -X POST http://localhost:9000/auth.v1.AuthService/Sign \
   -H 'Content-Type: application/json' \
-  -d '{"claims":{"userId":1,"username":"bukahou","role":1},"ttlSeconds":3600}'
+  -d '{"claims":{"userId":1,"username":"demo","role":1},"ttlSeconds":3600}'
 
 # 验证
 curl -X POST http://localhost:9000/auth.v1.AuthService/Verify \

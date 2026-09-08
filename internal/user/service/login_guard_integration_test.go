@@ -29,7 +29,7 @@ import (
 // 「repository 的 Bump 真的原子」—— 那些都是数据库的行为。
 // 单测全绿而生产不设防, 是完全可能的。
 //
-//	GEASS_TEST_DB_DSN='bukahou:bukahou123@tcp(192.168.0.20:3306)/geass_v2?parseTime=true' \
+//	GEASS_TEST_DB_DSN='<user>:<password>@tcp(192.168.0.20:3306)/geass_v2?parseTime=true' \
 //	  go test ./internal/user/service/ -run 登录守卫 -v
 func openGuardTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
