@@ -44,6 +44,13 @@ jobs:
           go-version: "1.26"
           cache: true
 
+      # ⭐ 契约一致性: gateway-v2.yaml 里的 /api/auth/* 是从 gateway.yaml 机械复制的
+      # (理由见那一段的注释)。两份【会漂】, 而漂移的症状是"iOS 按契约发的字段
+      # 后端不认", 且没有任何报错。⇒ 在这里判定, 不一致就构建失败。
+      # ⚠️ 放在 go build 之前: 它是纯文本比对, 几秒钟, 早失败早知道。
+      - name: Check auth contract sync
+        run: python3 scripts/sync_auth_paths.py --check
+
       - name: Download modules
         run: go mod download
 
