@@ -8,8 +8,8 @@ package admin
 import (
 	"context"
 
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 type Service struct {

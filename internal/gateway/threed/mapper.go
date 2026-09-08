@@ -6,9 +6,9 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
-	api "github.com/bukahou/geass-v3/gen/openapi"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	api "github.com/bukahou/geass/gen/openapi"
 )
 
 func ptr[T any](v T) *T { return &v }

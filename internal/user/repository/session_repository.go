@@ -2,11 +2,11 @@ package repository
 
 import (
 	"context"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass/internal/user/model"
 )
 
 // SessionRepository 封装 user_sessions 表的数据访问。

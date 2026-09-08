@@ -18,8 +18,8 @@ import (
 
 	framework "github.com/go-chi/chi/v5"
 
-	"github.com/bukahou/geass-v3/pkg/server"
-	"github.com/bukahou/geass-v3/pkg/server/types"
+	"github.com/bukahou/geass/pkg/server"
+	"github.com/bukahou/geass/pkg/server/types"
 )
 
 // Kind 是本实现的 registry 标识符。

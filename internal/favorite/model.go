@@ -15,7 +15,7 @@ package favorite
 import (
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // Favorite 对应 DB 表 geass_v2.favorites。

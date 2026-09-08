@@ -4,8 +4,8 @@ package movie
 import (
 	"context"
 
-	api "github.com/bukahou/geass-v3/gen/openapi"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	api "github.com/bukahou/geass/gen/openapi"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 type Handler struct {

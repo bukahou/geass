@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
 )
 
 // TestSafeNext_原生回调 ⭐ 本次接入唯一新增的安全判定。

@@ -19,20 +19,20 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass-v3/internal/media"
-	"github.com/bukahou/geass-v3/internal/media/config"
-	"github.com/bukahou/geass-v3/internal/media/shared"
-	"github.com/bukahou/geass-v3/pkg/cache"
-	"github.com/bukahou/geass-v3/pkg/gormdb"
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
-	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/geass/internal/media"
+	"github.com/bukahou/geass/internal/media/config"
+	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/cache"
+	"github.com/bukahou/geass/pkg/gormdb"
+	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/server"
 
 	// _ import 触发各 server 实现包的 init() 注册到 Registry。
 	// 当前 media 用 nethttp, 想换其他实现取消对应行的注释 (一般 prod 也只用 nethttp)。
-	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
-	// _ "github.com/bukahou/geass-v3/pkg/server/echo"
-	// _ "github.com/bukahou/geass-v3/pkg/server/chi"
-	// _ "github.com/bukahou/geass-v3/pkg/server/gin"
+	_ "github.com/bukahou/geass/pkg/server/nethttp"
+	// _ "github.com/bukahou/geass/pkg/server/echo"
+	// _ "github.com/bukahou/geass/pkg/server/chi"
+	// _ "github.com/bukahou/geass/pkg/server/gin"
 )
 
 func main() {

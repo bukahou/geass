@@ -2,7 +2,7 @@
 package tag
 
 import (
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 type Handler struct {

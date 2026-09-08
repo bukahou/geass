@@ -10,9 +10,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/shared"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 type Service struct {

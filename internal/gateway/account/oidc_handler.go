@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/bukahou/akasha/pkg/oidcrp"
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 // OIDCConfig 构造第三方登录端点所需的配置。

@@ -14,19 +14,19 @@ import (
 	"net/http"
 	"time"
 
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
+	otelx "github.com/bukahou/geass/pkg/otel"
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass-v3/gen/media/album/v1/albumv1connect"
-	"github.com/bukahou/geass-v3/gen/media/anime/v1/animev1connect"
-	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
-	"github.com/bukahou/geass-v3/gen/media/clip/v1/clipv1connect"
-	"github.com/bukahou/geass-v3/gen/media/drama/v1/dramav1connect"
-	"github.com/bukahou/geass-v3/gen/media/movie/v1/moviev1connect"
-	"github.com/bukahou/geass-v3/gen/media/tag/v1/tagv1connect"
-	"github.com/bukahou/geass-v3/gen/media/threed/v1/threedv1connect"
-	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
+	"github.com/bukahou/geass/gen/media/album/v1/albumv1connect"
+	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
+	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
+	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
+	"github.com/bukahou/geass/gen/media/drama/v1/dramav1connect"
+	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
+	"github.com/bukahou/geass/gen/media/tag/v1/tagv1connect"
+	"github.com/bukahou/geass/gen/media/threed/v1/threedv1connect"
+	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 )
 
 // MediaClients 聚合 media 服务下所有资源的 Connect client。

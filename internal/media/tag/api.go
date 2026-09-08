@@ -5,8 +5,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	"github.com/bukahou/geass-v3/gen/media/tag/v1/tagv1connect"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	"github.com/bukahou/geass/gen/media/tag/v1/tagv1connect"
 )
 
 // API 是 TagService 的 gRPC handler 层 (实现 tagv1connect.TagServiceHandler)。

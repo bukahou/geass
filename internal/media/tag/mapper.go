@@ -5,7 +5,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
 )
 
 // tagToProto 把 GORM model 转成 proto Tag。

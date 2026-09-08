@@ -1497,8 +1497,8 @@ const file_media_threed_v1_threed_proto_rawDesc = "" +
 	"\tGetTagIDs\x12!.media.threed.v1.GetTagIDsRequest\x1a\".media.threed.v1.GetTagIDsResponse\x12m\n" +
 	"\x12IncrementViewCount\x12*.media.threed.v1.IncrementViewCountRequest\x1a+.media.threed.v1.IncrementViewCountResponse\x12y\n" +
 	"\x16IncrementFavoriteCount\x12..media.threed.v1.IncrementFavoriteCountRequest\x1a/.media.threed.v1.IncrementFavoriteCountResponse\x12y\n" +
-	"\x16DecrementFavoriteCount\x12..media.threed.v1.DecrementFavoriteCountRequest\x1a/.media.threed.v1.DecrementFavoriteCountResponseB\xba\x01\n" +
-	"\x13com.media.threed.v1B\vThreedProtoP\x01Z8github.com/bukahou/geass-v3/gen/media/threed/v1;threedv1\xa2\x02\x03MTX\xaa\x02\x0fMedia.Threed.V1\xca\x02\x0fMedia\\Threed\\V1\xe2\x02\x1bMedia\\Threed\\V1\\GPBMetadata\xea\x02\x11Media::Threed::V1b\x06proto3"
+	"\x16DecrementFavoriteCount\x12..media.threed.v1.DecrementFavoriteCountRequest\x1a/.media.threed.v1.DecrementFavoriteCountResponseB\xb7\x01\n" +
+	"\x13com.media.threed.v1B\vThreedProtoP\x01Z5github.com/bukahou/geass/gen/media/threed/v1;threedv1\xa2\x02\x03MTX\xaa\x02\x0fMedia.Threed.V1\xca\x02\x0fMedia\\Threed\\V1\xe2\x02\x1bMedia\\Threed\\V1\\GPBMetadata\xea\x02\x11Media::Threed::V1b\x06proto3"
 
 var (
 	file_media_threed_v1_threed_proto_rawDescOnce sync.Once

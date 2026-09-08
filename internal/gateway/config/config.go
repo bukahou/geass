@@ -90,9 +90,31 @@ type Config struct {
 	//   refresh/logout                   → 凭证在 body 里 (access token 按定义已过期)
 	//   sessions                         → ⛔ 靠 x-user-id + sid claim, 必须登录
 	//
-	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass-v3/config.yaml)
+	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass/prod/config.yaml)
 	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/album,/api/tracks,/api/tags,/api/auth/login,/api/auth/register,/api/auth/forgot-password,/api/auth/reset-password,/api/auth/refresh,/api/auth/logout,/api/auth/oidc"`
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/albums,/api/tracks,/api/auth/oidc"`
+
+	// RESTPublicPaths 免认证的【精确路径】—— 路径必须完全相等才放行。
+	//
+	// ⭐⭐ 为什么要有这张表, 而不是继续往 RESTPublicPrefixes 里加
+	//
+	// 前缀匹配的失败方向是【反】的: 忘记登记的新端点会【放弃认证】而不是要求认证。
+	// 生产实测 (2026-09-06): /api/auth/login-anything 返回 404 而不是 401 ——
+	// 404 说明它已经穿过了认证中间件, 只是路由层没这个端点。
+	//
+	// ⚠️ 这不是理论风险, 两个宿主各撞过一次:
+	//   · melete 阶段 4 的第一个新端点是 /auth/password/change, 而它清单里有
+	//     /auth/password ⇒ 若还是前缀匹配, 改密端点会变成公开的 (任何人改任何人密码)。
+	//   · 本仓批次四加的 /api/auth/register/send-code 免认证是【对的】, 但它免认证的
+	//     原因不是有人登记了它, 而是恰好落在 /api/auth/register 前缀下 —— 同一形状,
+	//     只是这次运气好撞对了方向。下一个 /api/auth/register/verify-status 之类就不一定。
+	//
+	// ⛔ #49 收窄的是【清单】(数据), 这次改的是【匹配方式】(形状)。
+	//    数据会被下一个人加回来, 形状不会。
+	//
+	// ⭐ 与 pkg/localauth 的纪律一致: 那边的 Admission 早就定了「只支持精确匹配与
+	//    单个 *, 不做部分通配」, 理由是「匹配器是安全 bug 的产地」。网关这边一直没跟上。
+	RESTPublicPaths string `env:"GEASS_GATEWAY_REST_PUBLIC_PATHS" envDefault:"/api/auth/login,/api/auth/register,/api/auth/register/send-code,/api/auth/forgot-password,/api/auth/reset-password,/api/auth/refresh,/api/auth/logout"`
 	// 成人内容: 需登录 + 具备 content:adult 权限。
 	//
 	// ⚠️ 环境变量名保持 ..._ROLE_PREFIXES 不变 —— 改名要同步改集群配置,
@@ -175,6 +197,11 @@ func (c Config) PublicSuffixList() []string {
 // RESTPublicPrefixList 解析 REST 公开前缀 (放行, 不验签)。
 func (c Config) RESTPublicPrefixList() []string {
 	return splitCommaList(c.RESTPublicPrefixes)
+}
+
+// RESTPublicPathList 免认证的精确路径。
+func (c Config) RESTPublicPathList() []string {
+	return splitCommaList(c.RESTPublicPaths)
 }
 
 // RESTRolePrefixList 解析成人内容前缀 (登录 + content:adult)。

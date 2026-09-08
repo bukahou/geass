@@ -4,9 +4,9 @@
 //
 //	调用方:
 //	  import (
-//	      "github.com/bukahou/geass-v3/pkg/server"
-//	      _ "github.com/bukahou/geass-v3/pkg/server/nethttp"   // 必需: 注册默认实现
-//	      _ "github.com/bukahou/geass-v3/pkg/server/echo"      // 可选: 想用 echo 加这行
+//	      "github.com/bukahou/geass/pkg/server"
+//	      _ "github.com/bukahou/geass/pkg/server/nethttp"   // 必需: 注册默认实现
+//	      _ "github.com/bukahou/geass/pkg/server/echo"      // 可选: 想用 echo 加这行
 //	  )
 //
 //	  // 用默认实现 (nethttp):
@@ -35,7 +35,7 @@ import (
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
-	"github.com/bukahou/geass-v3/pkg/server/types"
+	"github.com/bukahou/geass/pkg/server/types"
 )
 
 // healthPath 是各服务的健康检查路径。

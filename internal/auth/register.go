@@ -3,8 +3,8 @@ package auth
 import (
 	"net/http"
 
-	"github.com/bukahou/geass-v3/gen/auth/v1/authv1connect"
-	"github.com/bukahou/geass-v3/internal/auth/jwt"
+	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
+	"github.com/bukahou/geass/internal/auth/jwt"
 )
 
 // Register 装配 auth 服务 (codec → service → API) 并注册到 mux。

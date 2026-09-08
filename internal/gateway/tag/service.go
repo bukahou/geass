@@ -4,8 +4,8 @@ package tag
 import (
 	"context"
 
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 type Service struct {

@@ -1705,8 +1705,8 @@ const file_media_clip_v1_clip_proto_rawDesc = "" +
 	"\tGetTagIDs\x12\x1f.media.clip.v1.GetTagIDsRequest\x1a .media.clip.v1.GetTagIDsResponse\x12i\n" +
 	"\x12IncrementViewCount\x12(.media.clip.v1.IncrementViewCountRequest\x1a).media.clip.v1.IncrementViewCountResponse\x12u\n" +
 	"\x16IncrementFavoriteCount\x12,.media.clip.v1.IncrementFavoriteCountRequest\x1a-.media.clip.v1.IncrementFavoriteCountResponse\x12u\n" +
-	"\x16DecrementFavoriteCount\x12,.media.clip.v1.DecrementFavoriteCountRequest\x1a-.media.clip.v1.DecrementFavoriteCountResponseB\xaa\x01\n" +
-	"\x11com.media.clip.v1B\tClipProtoP\x01Z4github.com/bukahou/geass-v3/gen/media/clip/v1;clipv1\xa2\x02\x03MCX\xaa\x02\rMedia.Clip.V1\xca\x02\rMedia\\Clip\\V1\xe2\x02\x19Media\\Clip\\V1\\GPBMetadata\xea\x02\x0fMedia::Clip::V1b\x06proto3"
+	"\x16DecrementFavoriteCount\x12,.media.clip.v1.DecrementFavoriteCountRequest\x1a-.media.clip.v1.DecrementFavoriteCountResponseB\xa7\x01\n" +
+	"\x11com.media.clip.v1B\tClipProtoP\x01Z1github.com/bukahou/geass/gen/media/clip/v1;clipv1\xa2\x02\x03MCX\xaa\x02\rMedia.Clip.V1\xca\x02\rMedia\\Clip\\V1\xe2\x02\x19Media\\Clip\\V1\\GPBMetadata\xea\x02\x0fMedia::Clip::V1b\x06proto3"
 
 var (
 	file_media_clip_v1_clip_proto_rawDescOnce sync.Once

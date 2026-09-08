@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // 剧照文件名模板是转码脚本 (写) 与后端 (读) 之间的唯一契约, 任何一方改了格式

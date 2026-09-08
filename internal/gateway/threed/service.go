@@ -4,10 +4,10 @@ package threed
 import (
 	"context"
 
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	threedv1 "github.com/bukahou/geass-v3/gen/media/threed/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/shared"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 type Service struct {

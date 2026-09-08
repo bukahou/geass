@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // Session 对应 geass.user_sessions（2026-09-05 批次二重建）。

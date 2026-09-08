@@ -10,7 +10,7 @@ package history
 import (
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // History 对应 DB 表 geass_v2.history。

@@ -5,8 +5,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/gen/admin/v1/adminv1connect"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // Register 装配 admin 三层 (repo → service → API handler) 并注册到 mux。

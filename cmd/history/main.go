@@ -12,15 +12,15 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/bukahou/geass-v3/internal/history"
-	"github.com/bukahou/geass-v3/internal/history/client"
-	"github.com/bukahou/geass-v3/internal/history/config"
-	"github.com/bukahou/geass-v3/pkg/gormdb"
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
-	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/geass/internal/history"
+	"github.com/bukahou/geass/internal/history/client"
+	"github.com/bukahou/geass/internal/history/config"
+	"github.com/bukahou/geass/pkg/gormdb"
+	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/server"
 
 	// _ import 触发 nethttp 实现注册到 Registry。
-	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
+	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
 func main() {

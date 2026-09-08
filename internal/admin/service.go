@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // 输入边界。分析查询都是全表聚合, 参数只影响输出体积, 但仍要夹逼 ——

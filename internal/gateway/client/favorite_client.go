@@ -4,9 +4,9 @@ package client
 import (
 	"time"
 
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
+	otelx "github.com/bukahou/geass/pkg/otel"
 
-	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
+	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 )
 
 // NewFavoriteClient 构造 favorite 下游 client。

@@ -7,10 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 
-	historyv1 "github.com/bukahou/geass-v3/gen/history/v1"
-	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名。

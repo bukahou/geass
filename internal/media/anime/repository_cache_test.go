@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // fakeRepo 记录各方法被真实调用的次数, 用于区分"命中缓存"与"回源"。

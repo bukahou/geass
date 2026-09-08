@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // User 对应 geass.users（2026-09-05 重建，见 cross-exam §22.2）。

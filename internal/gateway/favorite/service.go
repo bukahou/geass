@@ -4,9 +4,9 @@ package favorite
 import (
 	"context"
 
-	favoritev1 "github.com/bukahou/geass-v3/gen/favorite/v1"
-	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 type Service struct {

@@ -3,7 +3,7 @@ package av
 import (
 	"testing"
 
-	avv1 "github.com/bukahou/geass-v3/gen/media/av/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 )
 
 // protojson 会把空 repeated 省略成 nil; 对外契约 (OpenAPI required) 要求 stillUrls / tagIds

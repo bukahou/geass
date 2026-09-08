@@ -4,13 +4,13 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/gokit/localauth"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
-	"github.com/bukahou/geass-v3/internal/user/model"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
+	"github.com/bukahou/geass/internal/user/model"
 )
 
 // ============ User → Proto ============

@@ -12,9 +12,9 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	api "github.com/bukahou/geass-v3/gen/openapi"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	api "github.com/bukahou/geass/gen/openapi"
 )
 
 // ptr 把任意值包成指针 (DTO 可选字段统一指针, JSON 形状稳定, 零值照常输出)。

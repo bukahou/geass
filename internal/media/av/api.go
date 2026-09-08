@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	avv1 "github.com/bukahou/geass-v3/gen/media/av/v1"
-	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
 )
 
 // API 是 AVService 的 gRPC handler 层 (实现 avv1connect.AVServiceHandler)。

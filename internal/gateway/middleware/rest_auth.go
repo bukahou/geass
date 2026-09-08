@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/gokit/localauth"
 )
 
@@ -36,7 +36,8 @@ import (
 type RESTAuthMiddleware struct {
 	authClient     client.AuthClient
 	permClient     client.PermissionClient
-	publicPrefixes []string
+	publicPaths    map[string]struct{} // ⭐ 精确匹配, 绝大多数端点在这里
+	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外 (资源族)
 	adultPrefixes  []string
 	adminPrefixes  []string
 	logger         *slog.Logger
@@ -65,6 +66,7 @@ func WithRevocationChecker(c *localauth.RevocationChecker) RESTAuthOption {
 func NewRESTAuth(
 	authClient client.AuthClient,
 	permClient client.PermissionClient,
+	publicPaths []string,
 	publicPrefixes, adultPrefixes, adminPrefixes []string,
 	logger *slog.Logger,
 	opts ...RESTAuthOption,
@@ -75,6 +77,7 @@ func NewRESTAuth(
 	m := &RESTAuthMiddleware{
 		authClient:     authClient,
 		permClient:     permClient,
+		publicPaths:    toSet(publicPaths),
 		publicPrefixes: publicPrefixes,
 		adultPrefixes:  adultPrefixes,
 		adminPrefixes:  adminPrefixes,
@@ -120,8 +123,10 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		// 旧头。前端与下游尚未全部改完期间它仍可能被读到, 一并剥离。
 		r.Header.Del(legacyMetadataKeyRole)
 
-		// 1. 公开前缀 → 直接放行
-		if hasAnyPrefix(path, m.publicPrefixes) {
+		// 1. 公开端点 → 直接放行。
+		//    ⭐ 先查【精确集合】, 再查【显式前缀】—— 顺序无关正确性, 但精确表是主路径:
+		//    忘记登记的新端点会落到下面的"一律需登录", 而不是被某个前缀顺手放行。
+		if m.isPublic(path) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -248,10 +253,54 @@ func (m *RESTAuthMiddleware) deny(w http.ResponseWriter, status int, code, msg s
 	_, _ = w.Write([]byte(`{"code":"` + code + `","message":"` + msg + `"}`))
 }
 
+// toSet 把切片变成集合。
+func toSet(items []string) map[string]struct{} {
+	m := make(map[string]struct{}, len(items))
+	for _, it := range items {
+		if it != "" {
+			m[it] = struct{}{}
+		}
+	}
+	return m
+}
+
+// isPublic 判断 path 是否免认证。
+//
+// ⭐⭐ 精确集合优先, 前缀是【显式声明的例外】—— 这个形状本身就是防御。
+//
+// 前缀匹配的失败方向是反的: 忘记登记的新端点会【放弃认证】。改成精确为主之后,
+// 忘记登记的后果变成"用户抱怨登录了还是 401" —— 几分钟就发现;
+// 而漏放行的后果是"端点裸奔" —— 可能几个月没人发现。
+// ⛔ 两种失败不对称, 所以默认必须偏向"要求认证"那一侧。
+func (m *RESTAuthMiddleware) isPublic(path string) bool {
+	if _, ok := m.publicPaths[path]; ok {
+		return true
+	}
+	return hasAnyPrefix(path, m.publicPrefixes)
+}
+
 // hasAnyPrefix 判断 path 是否命中任一前缀。
+//
+// ⚠️ 它【只】该用于显式声明的前缀例外 (资源族, 见 config 的 RESTPublicPrefixes 注释)
+// 与权限门禁 (命中只会多查一次权限, 方向安全)。
+// ⛔ 不要再拿它做公开豁免的主判定 —— 那正是 2026-09-06 修掉的形状, 见 isPublic。
 func hasAnyPrefix(path string, prefixes []string) bool {
 	for _, p := range prefixes {
-		if p != "" && strings.HasPrefix(path, p) {
+		if p == "" {
+			continue
+		}
+		// ⭐⭐ 命中点必须落在【路径段边界】: path == p, 或 path 以 p+"/" 开头。
+		//
+		// ⛔ 纯 strings.HasPrefix 的边界是【文本的】, 不是路径段的 ——
+		// 于是 "/api/album" 会蒙对 "/api/albums/query"。实测: 那条前缀的 3 个命中
+		// 【全部】靠这个巧合, 段边界命中是 0, 而规格里根本没有 /api/album/ 端点。
+		//
+		// ⚠️ 它今天不开洞(三个专辑端点本来就该公开), 但埋着两个陷阱:
+		//   · 有人"顺手规整"成 "/api/album/" 补个斜杠 → 三个端点当场 401
+		//   · 反过来, 一条本意只覆盖 /api/x 的前缀会悄悄覆盖 /api/xyz 整棵子树
+		// ⭐ 这正是本次修复要消灭的那个形状 —— 只改主判定而留着这一层,
+		//   等于把同一个坑搬进了例外表。
+		if path == p || strings.HasPrefix(path, strings.TrimSuffix(p, "/")+"/") {
 			return true
 		}
 	}

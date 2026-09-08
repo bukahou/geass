@@ -4,9 +4,9 @@ package history
 import (
 	"context"
 
-	historyv1 "github.com/bukahou/geass-v3/gen/history/v1"
-	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 type Service struct {

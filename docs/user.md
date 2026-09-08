@@ -42,7 +42,7 @@ Content-Type: application/json
 **Request**:
 ```json
 {
-  "username": "bukahou",
+  "username": "demo",
   "password": "password123",
   "clientIp": "192.168.0.117",
   "deviceInfo": "Chrome on macOS",
@@ -67,7 +67,7 @@ Content-Type: application/json
   "refreshExpiresAt": "2026-06-17T08:42:33Z",
   "user": {
     "id": "1",
-    "username": "bukahou",
+    "username": "demo",
     "name": "...",
     "email": "...",
     "role": 1,
@@ -197,7 +197,7 @@ Content-Type: application/json
 {
   "user": {
     "id": "1",
-    "username": "bukahou",
+    "username": "demo",
     "name": "...",
     "email": "...",
     "avatarUrl": "...",
@@ -627,7 +627,7 @@ Content-Type: application/json
 {
   "page": {
     "items": [
-      {"id": "1", "username": "bukahou", "status": "active", "role": 1, ...},
+      {"id": "1", "username": "demo", "status": "active", "role": 1, ...},
       {"id": "2", "username": "alice", "status": "banned", "role": 1, ...}
     ],
     "total": "240067",

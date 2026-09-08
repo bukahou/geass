@@ -3,8 +3,8 @@ package anime
 import (
 	"context"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // cachedRepository 给 Repository 套一层查询缓存 (装饰器)。

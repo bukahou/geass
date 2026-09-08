@@ -5,8 +5,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	historyv1 "github.com/bukahou/geass-v3/gen/history/v1"
-	"github.com/bukahou/geass-v3/internal/history/client"
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/internal/history/client"
 )
 
 // ============ History / View → Proto ============

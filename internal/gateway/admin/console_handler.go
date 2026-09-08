@@ -10,9 +10,9 @@ package admin
 import (
 	"context"
 
-	adminv1 "github.com/bukahou/geass-v3/gen/admin/v1"
-	api "github.com/bukahou/geass-v3/gen/openapi"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	adminv1 "github.com/bukahou/geass/gen/admin/v1"
+	api "github.com/bukahou/geass/gen/openapi"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 func (h *Handler) AdminDashboard(ctx context.Context, request api.AdminDashboardRequestObject) (api.AdminDashboardResponseObject, error) {
