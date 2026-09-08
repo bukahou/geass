@@ -115,7 +115,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		return core{
 			card: shared.CardFromDrama(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromDramaViews(d.GetEpisodes()), stills: d.GetStillUrls(),
-			facets:   facets(facet(api.FacetFieldCountry, "国家/地区", x.GetCountry())),
+			facets: facets(facet(api.FacetFieldCountry, "国家/地区", x.GetCountry())),
 		}, nil
 
 	case api.MediaTypeMovie:
