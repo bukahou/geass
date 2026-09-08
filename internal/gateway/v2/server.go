@@ -18,14 +18,15 @@ import (
 	"log/slog"
 	"net/http"
 
-	diaryv1connect "github.com/bukahou/geass/gen/diary/v1/diaryv1connect"
 	favoritev1connect "github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	historyv1connect "github.com/bukahou/geass/gen/history/v1/historyv1connect"
+	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
 	"github.com/bukahou/geass/internal/gateway/v2/detail"
 	"github.com/bukahou/geass/internal/gateway/v2/diary"
+	"github.com/bukahou/geass/internal/gateway/v2/library"
 	"github.com/bukahou/geass/internal/gateway/v2/me"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
@@ -39,6 +40,7 @@ type bffServer struct {
 	*meHandler
 	*detailHandler
 	*diaryHandler
+	*libraryHandler
 }
 
 // meHandler 是 me.Handler 的类型别名。
@@ -55,6 +57,9 @@ type detailHandler = detail.Handler
 // diaryHandler 同理。
 type diaryHandler = diary.Handler
 
+// libraryHandler 同理 (追番与片单)。
+type libraryHandler = library.Handler
+
 // ErrorWriter 由 gateway 包注入 —— v2 复用 v1 的错误分层与 traceId,
 // ⛔ 不另写一套 (两套错误格式会让客户端要写两份处理)。
 type ErrorWriter interface {
@@ -67,7 +72,7 @@ func NewHandler(
 	media *client.MediaClients,
 	history historyv1connect.HistoryServiceClient,
 	favorite favoritev1connect.FavoriteServiceClient,
-	diaryClient diaryv1connect.DiaryServiceClient,
+	libClient libraryv1connect.LibraryServiceClient,
 	perms shared.PermissionSource,
 	ew ErrorWriter,
 	logger *slog.Logger,
@@ -76,10 +81,11 @@ func NewHandler(
 		logger = slog.Default()
 	}
 	srv := &bffServer{
-		Handler:       browse.NewHandler(media),
-		meHandler:     me.NewHandler(history, favorite, media),
-		detailHandler: detail.NewHandler(media, history, favorite),
-		diaryHandler:  diary.NewHandler(diaryClient),
+		Handler:        browse.NewHandler(media),
+		meHandler:      me.NewHandler(history, favorite, media),
+		detailHandler:  detail.NewHandler(media, history, favorite),
+		diaryHandler:   diary.NewHandler(history),
+		libraryHandler: library.NewHandler(libClient, media),
 	}
 
 	strictSI := api.NewStrictHandlerWithOptions(

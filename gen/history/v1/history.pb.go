@@ -827,6 +827,471 @@ func (x *UpdateProgressResponse) GetIsCompleted() bool {
 	return false
 }
 
+// DiaryEntry 某一天里的一部作品。
+type DiaryEntry struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MediaType string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	MediaId   int64                  `protobuf:"varint,2,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
+	// 该天看的集号区间 (单集资源两者相同)
+	EpisodeFrom int32 `protobuf:"varint,3,opt,name=episode_from,json=episodeFrom,proto3" json:"episode_from,omitempty"`
+	EpisodeTo   int32 `protobuf:"varint,4,opt,name=episode_to,json=episodeTo,proto3" json:"episode_to,omitempty"`
+	Seconds     int32 `protobuf:"varint,5,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	// media_info 由 service 层 enrich; 调 media 失败时为 null (降级)
+	MediaInfo     *MediaInfo `protobuf:"bytes,6,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiaryEntry) Reset() {
+	*x = DiaryEntry{}
+	mi := &file_history_v1_history_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiaryEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiaryEntry) ProtoMessage() {}
+
+func (x *DiaryEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiaryEntry.ProtoReflect.Descriptor instead.
+func (*DiaryEntry) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DiaryEntry) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *DiaryEntry) GetMediaId() int64 {
+	if x != nil {
+		return x.MediaId
+	}
+	return 0
+}
+
+func (x *DiaryEntry) GetEpisodeFrom() int32 {
+	if x != nil {
+		return x.EpisodeFrom
+	}
+	return 0
+}
+
+func (x *DiaryEntry) GetEpisodeTo() int32 {
+	if x != nil {
+		return x.EpisodeTo
+	}
+	return 0
+}
+
+func (x *DiaryEntry) GetSeconds() int32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *DiaryEntry) GetMediaInfo() *MediaInfo {
+	if x != nil {
+		return x.MediaInfo
+	}
+	return nil
+}
+
+// DiaryDay 某一天。
+type DiaryDay struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// date 格式 "2006-01-02", 已按用户时区切日
+	Date          string        `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	Episodes      int32         `protobuf:"varint,2,opt,name=episodes,proto3" json:"episodes,omitempty"`
+	Seconds       int32         `protobuf:"varint,3,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	Entries       []*DiaryEntry `protobuf:"bytes,4,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiaryDay) Reset() {
+	*x = DiaryDay{}
+	mi := &file_history_v1_history_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiaryDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiaryDay) ProtoMessage() {}
+
+func (x *DiaryDay) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiaryDay.ProtoReflect.Descriptor instead.
+func (*DiaryDay) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DiaryDay) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *DiaryDay) GetEpisodes() int32 {
+	if x != nil {
+		return x.Episodes
+	}
+	return 0
+}
+
+func (x *DiaryDay) GetSeconds() int32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *DiaryDay) GetEntries() []*DiaryEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+type DiaryByMonthRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// month 格式 "2006-01"
+	Month string `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
+	// timezone IANA 名, 空则按 Asia/Tokyo。
+	// ⚠️ 必须按【用户时区】切日 —— DB 存 UTC, 不换算的话日本时间上午 9 点
+	// 之前看的全部落到前一天。
+	Timezone      string `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiaryByMonthRequest) Reset() {
+	*x = DiaryByMonthRequest{}
+	mi := &file_history_v1_history_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiaryByMonthRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiaryByMonthRequest) ProtoMessage() {}
+
+func (x *DiaryByMonthRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiaryByMonthRequest.ProtoReflect.Descriptor instead.
+func (*DiaryByMonthRequest) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DiaryByMonthRequest) GetMonth() string {
+	if x != nil {
+		return x.Month
+	}
+	return ""
+}
+
+func (x *DiaryByMonthRequest) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+type DiaryByMonthResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Days          []*DiaryDay            `protobuf:"bytes,1,rep,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiaryByMonthResponse) Reset() {
+	*x = DiaryByMonthResponse{}
+	mi := &file_history_v1_history_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiaryByMonthResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiaryByMonthResponse) ProtoMessage() {}
+
+func (x *DiaryByMonthResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiaryByMonthResponse.ProtoReflect.Descriptor instead.
+func (*DiaryByMonthResponse) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DiaryByMonthResponse) GetDays() []*DiaryDay {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
+type DiarySummaryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Month         string                 `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
+	Timezone      string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiarySummaryRequest) Reset() {
+	*x = DiarySummaryRequest{}
+	mi := &file_history_v1_history_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiarySummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiarySummaryRequest) ProtoMessage() {}
+
+func (x *DiarySummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiarySummaryRequest.ProtoReflect.Descriptor instead.
+func (*DiarySummaryRequest) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DiarySummaryRequest) GetMonth() string {
+	if x != nil {
+		return x.Month
+	}
+	return ""
+}
+
+func (x *DiarySummaryRequest) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+// DayCount 热力图的一格。
+type DayCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	Episodes      int32                  `protobuf:"varint,2,opt,name=episodes,proto3" json:"episodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DayCount) Reset() {
+	*x = DayCount{}
+	mi := &file_history_v1_history_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DayCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DayCount) ProtoMessage() {}
+
+func (x *DayCount) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DayCount.ProtoReflect.Descriptor instead.
+func (*DayCount) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *DayCount) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *DayCount) GetEpisodes() int32 {
+	if x != nil {
+		return x.Episodes
+	}
+	return 0
+}
+
+type DiarySummaryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Month string                 `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
+	// titles 本月看过的不同作品数
+	Titles   int32 `protobuf:"varint,2,opt,name=titles,proto3" json:"titles,omitempty"`
+	Episodes int32 `protobuf:"varint,3,opt,name=episodes,proto3" json:"episodes,omitempty"`
+	Seconds  int32 `protobuf:"varint,4,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	// streak_days 截至本月最后一个有记录的日子, 往前连续看了几天
+	StreakDays      int32  `protobuf:"varint,5,opt,name=streak_days,json=streakDays,proto3" json:"streak_days,omitempty"`
+	BusiestDate     string `protobuf:"bytes,6,opt,name=busiest_date,json=busiestDate,proto3" json:"busiest_date,omitempty"`
+	BusiestEpisodes int32  `protobuf:"varint,7,opt,name=busiest_episodes,json=busiestEpisodes,proto3" json:"busiest_episodes,omitempty"`
+	// days 每天的集数 (只含有记录的天)
+	Days          []*DayCount `protobuf:"bytes,8,rep,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiarySummaryResponse) Reset() {
+	*x = DiarySummaryResponse{}
+	mi := &file_history_v1_history_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiarySummaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiarySummaryResponse) ProtoMessage() {}
+
+func (x *DiarySummaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_history_v1_history_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiarySummaryResponse.ProtoReflect.Descriptor instead.
+func (*DiarySummaryResponse) Descriptor() ([]byte, []int) {
+	return file_history_v1_history_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *DiarySummaryResponse) GetMonth() string {
+	if x != nil {
+		return x.Month
+	}
+	return ""
+}
+
+func (x *DiarySummaryResponse) GetTitles() int32 {
+	if x != nil {
+		return x.Titles
+	}
+	return 0
+}
+
+func (x *DiarySummaryResponse) GetEpisodes() int32 {
+	if x != nil {
+		return x.Episodes
+	}
+	return 0
+}
+
+func (x *DiarySummaryResponse) GetSeconds() int32 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *DiarySummaryResponse) GetStreakDays() int32 {
+	if x != nil {
+		return x.StreakDays
+	}
+	return 0
+}
+
+func (x *DiarySummaryResponse) GetBusiestDate() string {
+	if x != nil {
+		return x.BusiestDate
+	}
+	return ""
+}
+
+func (x *DiarySummaryResponse) GetBusiestEpisodes() int32 {
+	if x != nil {
+		return x.BusiestEpisodes
+	}
+	return 0
+}
+
+func (x *DiarySummaryResponse) GetDays() []*DayCount {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
 var File_history_v1_history_proto protoreflect.FileDescriptor
 
 const file_history_v1_history_proto_rawDesc = "" +
@@ -892,14 +1357,53 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x0etotal_duration\x18\x05 \x01(\x05R\rtotalDuration\"f\n" +
 	"\x16UpdateProgressResponse\x12)\n" +
 	"\x10progress_percent\x18\x01 \x01(\x01R\x0fprogressPercent\x12!\n" +
-	"\fis_completed\x18\x02 \x01(\bR\visCompleted2\xb5\x03\n" +
+	"\fis_completed\x18\x02 \x01(\bR\visCompleted\"\xd8\x01\n" +
+	"\n" +
+	"DiaryEntry\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\x12!\n" +
+	"\fepisode_from\x18\x03 \x01(\x05R\vepisodeFrom\x12\x1d\n" +
+	"\n" +
+	"episode_to\x18\x04 \x01(\x05R\tepisodeTo\x12\x18\n" +
+	"\aseconds\x18\x05 \x01(\x05R\aseconds\x124\n" +
+	"\n" +
+	"media_info\x18\x06 \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\x86\x01\n" +
+	"\bDiaryDay\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1a\n" +
+	"\bepisodes\x18\x02 \x01(\x05R\bepisodes\x12\x18\n" +
+	"\aseconds\x18\x03 \x01(\x05R\aseconds\x120\n" +
+	"\aentries\x18\x04 \x03(\v2\x16.history.v1.DiaryEntryR\aentries\"G\n" +
+	"\x13DiaryByMonthRequest\x12\x14\n" +
+	"\x05month\x18\x01 \x01(\tR\x05month\x12\x1a\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\"@\n" +
+	"\x14DiaryByMonthResponse\x12(\n" +
+	"\x04days\x18\x01 \x03(\v2\x14.history.v1.DiaryDayR\x04days\"G\n" +
+	"\x13DiarySummaryRequest\x12\x14\n" +
+	"\x05month\x18\x01 \x01(\tR\x05month\x12\x1a\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\":\n" +
+	"\bDayCount\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1a\n" +
+	"\bepisodes\x18\x02 \x01(\x05R\bepisodes\"\x93\x02\n" +
+	"\x14DiarySummaryResponse\x12\x14\n" +
+	"\x05month\x18\x01 \x01(\tR\x05month\x12\x16\n" +
+	"\x06titles\x18\x02 \x01(\x05R\x06titles\x12\x1a\n" +
+	"\bepisodes\x18\x03 \x01(\x05R\bepisodes\x12\x18\n" +
+	"\aseconds\x18\x04 \x01(\x05R\aseconds\x12\x1f\n" +
+	"\vstreak_days\x18\x05 \x01(\x05R\n" +
+	"streakDays\x12!\n" +
+	"\fbusiest_date\x18\x06 \x01(\tR\vbusiestDate\x12)\n" +
+	"\x10busiest_episodes\x18\a \x01(\x05R\x0fbusiestEpisodes\x12(\n" +
+	"\x04days\x18\b \x03(\v2\x14.history.v1.DayCountR\x04days2\xdb\x04\n" +
 	"\x0eHistoryService\x129\n" +
 	"\x04List\x12\x17.history.v1.ListRequest\x1a\x18.history.v1.ListResponse\x12N\n" +
 	"\vGetProgress\x12\x1e.history.v1.GetProgressRequest\x1a\x1f.history.v1.GetProgressResponse\x12r\n" +
 	"\x17GetAnimeEpisodeProgress\x12*.history.v1.GetAnimeEpisodeProgressRequest\x1a+.history.v1.GetAnimeEpisodeProgressResponse\x12K\n" +
 	"\n" +
 	"RecordPlay\x12\x1d.history.v1.RecordPlayRequest\x1a\x1e.history.v1.RecordPlayResponse\x12W\n" +
-	"\x0eUpdateProgress\x12!.history.v1.UpdateProgressRequest\x1a\".history.v1.UpdateProgressResponseB\x9a\x01\n" +
+	"\x0eUpdateProgress\x12!.history.v1.UpdateProgressRequest\x1a\".history.v1.UpdateProgressResponse\x12Q\n" +
+	"\fDiaryByMonth\x12\x1f.history.v1.DiaryByMonthRequest\x1a .history.v1.DiaryByMonthResponse\x12Q\n" +
+	"\fDiarySummary\x12\x1f.history.v1.DiarySummaryRequest\x1a .history.v1.DiarySummaryResponseB\x9a\x01\n" +
 	"\x0ecom.history.v1B\fHistoryProtoP\x01Z1github.com/bukahou/geass/gen/history/v1;historyv1\xa2\x02\x03HXX\xaa\x02\n" +
 	"History.V1\xca\x02\n" +
 	"History\\V1\xe2\x02\x16History\\V1\\GPBMetadata\xea\x02\vHistory::V1b\x06proto3"
@@ -916,7 +1420,7 @@ func file_history_v1_history_proto_rawDescGZIP() []byte {
 	return file_history_v1_history_proto_rawDescData
 }
 
-var file_history_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_history_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_history_v1_history_proto_goTypes = []any{
 	(*HistoryItem)(nil),                     // 0: history.v1.HistoryItem
 	(*MediaInfo)(nil),                       // 1: history.v1.MediaInfo
@@ -931,30 +1435,45 @@ var file_history_v1_history_proto_goTypes = []any{
 	(*RecordPlayResponse)(nil),              // 10: history.v1.RecordPlayResponse
 	(*UpdateProgressRequest)(nil),           // 11: history.v1.UpdateProgressRequest
 	(*UpdateProgressResponse)(nil),          // 12: history.v1.UpdateProgressResponse
-	(*timestamppb.Timestamp)(nil),           // 13: google.protobuf.Timestamp
+	(*DiaryEntry)(nil),                      // 13: history.v1.DiaryEntry
+	(*DiaryDay)(nil),                        // 14: history.v1.DiaryDay
+	(*DiaryByMonthRequest)(nil),             // 15: history.v1.DiaryByMonthRequest
+	(*DiaryByMonthResponse)(nil),            // 16: history.v1.DiaryByMonthResponse
+	(*DiarySummaryRequest)(nil),             // 17: history.v1.DiarySummaryRequest
+	(*DayCount)(nil),                        // 18: history.v1.DayCount
+	(*DiarySummaryResponse)(nil),            // 19: history.v1.DiarySummaryResponse
+	(*timestamppb.Timestamp)(nil),           // 20: google.protobuf.Timestamp
 }
 var file_history_v1_history_proto_depIdxs = []int32{
-	13, // 0: history.v1.HistoryItem.played_at:type_name -> google.protobuf.Timestamp
+	20, // 0: history.v1.HistoryItem.played_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: history.v1.HistoryItem.media_info:type_name -> history.v1.MediaInfo
 	0,  // 2: history.v1.Page.items:type_name -> history.v1.HistoryItem
 	2,  // 3: history.v1.ListResponse.page:type_name -> history.v1.Page
 	0,  // 4: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
 	0,  // 5: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
-	3,  // 6: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
-	5,  // 7: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
-	7,  // 8: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
-	9,  // 9: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
-	11, // 10: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
-	4,  // 11: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
-	6,  // 12: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
-	8,  // 13: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
-	10, // 14: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
-	12, // 15: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	1,  // 6: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
+	13, // 7: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
+	14, // 8: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
+	18, // 9: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
+	3,  // 10: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
+	5,  // 11: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
+	7,  // 12: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
+	9,  // 13: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
+	11, // 14: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
+	15, // 15: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
+	17, // 16: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
+	4,  // 17: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
+	6,  // 18: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
+	8,  // 19: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
+	10, // 20: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
+	12, // 21: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
+	16, // 22: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
+	19, // 23: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
+	17, // [17:24] is the sub-list for method output_type
+	10, // [10:17] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_history_v1_history_proto_init() }
@@ -968,7 +1487,7 @@ func file_history_v1_history_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_history_v1_history_proto_rawDesc), len(file_history_v1_history_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

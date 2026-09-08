@@ -33,23 +33,7 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 	return api.ListFavorites200JSONResponse(api.MediaCardPage{Items: cards, NextCursor: shared.OptStr(next)}), nil
 }
 
-// ListFollowing GET /api/v2/me/following —— 追番。
-//
-// ⭐ 建模 (用户 2026-09-08 裁定): 追番【复用 favorites】, 不另建表 ——
-// "收藏一部动漫"与"追这部番"在本站是同一件事。
-//
-// ⚠️ 它与 /me/favorites?mediaType=anime 当前返回相同结果, 这是【有意的】:
-// 独立成一个 URL 是为了让客户端的追番页不必知道这个实现选择。将来若把两者
-// 拆开 (比如追番要加更新提醒), 改的是本函数的下游, ⛔ 客户端一行不用动。
-func (h *Handler) ListFollowing(ctx context.Context, req api.ListFollowingRequestObject) (api.ListFollowingResponseObject, error) {
-	cards, next, err := h.listFavorites(ctx, "anime", req.Params.Limit, req.Params.Cursor)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListFollowing200JSONResponse(api.MediaCardPage{Items: cards, NextCursor: shared.OptStr(next)}), nil
-}
-
-// listFavorites 是上面两个端点共用的取数 —— ⛔ 两处各写一遍必然漂移。
+// listFavorites 取收藏列表。
 func (h *Handler) listFavorites(ctx context.Context, mediaType string, limit *int, cursor *string) ([]api.MediaCard, string, error) {
 	page, size := shared.PageParams(limit, cursor)
 	resp, err := h.favorite.List(ctx, client.NewMediaRequest(ctx, &favoritev1.ListRequest{

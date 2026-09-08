@@ -76,6 +76,17 @@ service HistoryService {
   // UpdateProgress 更新进度, 内部计算 progress_percent + is_completed
   rpc UpdateProgress(UpdateProgressRequest) returns (UpdateProgressResponse);
 
+  // ---- 日记 (2026-09-08 新增; 原料是 watch_log 表) ----
+  //
+  // ⭐ 日记是【观看记录的自动聚合】, 不是用户手写的东西 ——
+  // 热力日历 / 按天分组 / 月度小结全部从这两条 RPC 来。
+  // ⚠️ 只从 watch_log 上线那天开始有数据: 历史进度点里没有"看了多久"这个信息。
+
+  // DiaryByMonth 某月按天 × 作品的观看记录
+  rpc DiaryByMonth(DiaryByMonthRequest) returns (DiaryByMonthResponse);
+  // DiarySummary 某月的小结 + 每天的集数 (热力图用)
+  rpc DiarySummary(DiarySummaryRequest) returns (DiarySummaryResponse);
+
   // 注: Delete / Clear 暂不提供 (业务先不开放, 后续视需求恢复)
 }
 
@@ -129,4 +140,62 @@ message UpdateProgressRequest {
 message UpdateProgressResponse {
   double progress_percent = 1;
   bool is_completed = 2;
+}
+
+// ---- 日记 ----
+
+// DiaryEntry 某一天里的一部作品。
+message DiaryEntry {
+  string media_type = 1;
+  int64 media_id = 2;
+  // 该天看的集号区间 (单集资源两者相同)
+  int32 episode_from = 3;
+  int32 episode_to = 4;
+  int32 seconds = 5;
+  // media_info 由 service 层 enrich; 调 media 失败时为 null (降级)
+  MediaInfo media_info = 6;
+}
+
+// DiaryDay 某一天。
+message DiaryDay {
+  // date 格式 "2006-01-02", 已按用户时区切日
+  string date = 1;
+  int32 episodes = 2;
+  int32 seconds = 3;
+  repeated DiaryEntry entries = 4;
+}
+
+message DiaryByMonthRequest {
+  // month 格式 "2006-01"
+  string month = 1;
+  // timezone IANA 名, 空则按 Asia/Tokyo。
+  // ⚠️ 必须按【用户时区】切日 —— DB 存 UTC, 不换算的话日本时间上午 9 点
+  // 之前看的全部落到前一天。
+  string timezone = 2;
+}
+message DiaryByMonthResponse { repeated DiaryDay days = 1; }
+
+message DiarySummaryRequest {
+  string month = 1;
+  string timezone = 2;
+}
+
+// DayCount 热力图的一格。
+message DayCount {
+  string date = 1;
+  int32 episodes = 2;
+}
+
+message DiarySummaryResponse {
+  string month = 1;
+  // titles 本月看过的不同作品数
+  int32 titles = 2;
+  int32 episodes = 3;
+  int32 seconds = 4;
+  // streak_days 截至本月最后一个有记录的日子, 往前连续看了几天
+  int32 streak_days = 5;
+  string busiest_date = 6;
+  int32 busiest_episodes = 7;
+  // days 每天的集数 (只含有记录的天)
+  repeated DayCount days = 8;
 }

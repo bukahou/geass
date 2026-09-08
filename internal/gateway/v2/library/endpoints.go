@@ -1,0 +1,322 @@
+package library
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	libraryv1 "github.com/bukahou/geass/gen/library/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// checkMax 批量查追番态一次最多几个 —— 与收藏那边同一个上限。
+const checkMax = 100
+
+// ---- 追番 ----
+
+// ListUpdates GET /api/v2/me/updates —— 案头的"更新了"。
+//
+// ⇒ library.ListFollowUpdates ⟶ 网关补卡片。
+// ⛔ "什么算更新"的规则不在这里, 在 library 服务里。
+func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObject) (api.ListUpdatesResponseObject, error) {
+	limit := int32(20)
+	if req.Params.Limit != nil && *req.Params.Limit > 0 {
+		limit = int32(*req.Params.Limit)
+	}
+	resp, err := h.lib.ListFollowUpdates(ctx, client.NewMediaRequest(ctx,
+		&libraryv1.ListFollowUpdatesRequest{Limit: limit}))
+	if err != nil {
+		return nil, err
+	}
+	raw := resp.Msg.GetItems()
+	refs := make([]*libraryv1.MediaRef, 0, len(raw))
+	for _, u := range raw {
+		refs = append(refs, u.GetMedia())
+	}
+	cards := h.cardsByRef(ctx, refs)
+	byID := map[int64]api.MediaCard{}
+	for _, c := range cards {
+		byID[c.MediaId] = c
+	}
+
+	items := make([]api.UpdateItem, 0, len(raw))
+	for _, u := range raw {
+		c, ok := byID[u.GetMedia().GetMediaId()]
+		if !ok {
+			// ⚠️ 补不出卡片就跳过这一条 —— 一个没有标题与封面的"更新"
+			// 在案头上是一块空白, ⛔ 比少一条更糟。
+			continue
+		}
+		items = append(items, api.UpdateItem{
+			Card:           c,
+			WatchedEpisode: int(u.GetWatchedEpisode()),
+			LatestEpisode:  int(u.GetLatestEpisode()),
+			NewEpisodes:    int(u.GetNewEpisodes()),
+		})
+	}
+	return api.ListUpdates200JSONResponse{Items: items}, nil
+}
+
+// FollowMedia PUT /api/v2/me/follows/{mediaType}/{id}。
+func (h *Handler) FollowMedia(ctx context.Context, req api.FollowMediaRequestObject) (api.FollowMediaResponseObject, error) {
+	mt, err := downType(req.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.lib.Follow(ctx, client.NewMediaRequest(ctx, &libraryv1.FollowRequest{
+		Media: &libraryv1.MediaRef{MediaType: mt, MediaId: req.Id},
+	})); err != nil {
+		return nil, err
+	}
+	return api.FollowMedia204Response{}, nil
+}
+
+// UnfollowMedia DELETE /api/v2/me/follows/{mediaType}/{id}。
+func (h *Handler) UnfollowMedia(ctx context.Context, req api.UnfollowMediaRequestObject) (api.UnfollowMediaResponseObject, error) {
+	mt, err := downType(req.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.lib.Unfollow(ctx, client.NewMediaRequest(ctx, &libraryv1.UnfollowRequest{
+		Media: &libraryv1.MediaRef{MediaType: mt, MediaId: req.Id},
+	})); err != nil {
+		return nil, err
+	}
+	return api.UnfollowMedia204Response{}, nil
+}
+
+// CheckFollows GET /api/v2/me/follows/status。
+func (h *Handler) CheckFollows(ctx context.Context, req api.CheckFollowsRequestObject) (api.CheckFollowsResponseObject, error) {
+	mt, err := downType(req.Params.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	ids := parseIDs(req.Params.Ids)
+	if len(ids) == 0 {
+		return api.CheckFollows200JSONResponse{FollowedIds: []int64{}}, nil
+	}
+	resp, err := h.lib.CheckFollows(ctx, client.NewMediaRequest(ctx,
+		&libraryv1.CheckFollowsRequest{MediaType: mt, MediaIds: ids}))
+	if err != nil {
+		return nil, err
+	}
+	got := resp.Msg.GetFollowedIds()
+	if got == nil {
+		got = []int64{}
+	}
+	return api.CheckFollows200JSONResponse{FollowedIds: got}, nil
+}
+
+// ---- 片单 ----
+
+// ListCollections GET /api/v2/me/collections。
+func (h *Handler) ListCollections(ctx context.Context, req api.ListCollectionsRequestObject) (api.ListCollectionsResponseObject, error) {
+	domain := ""
+	if req.Params.Domain != nil {
+		domain = string(*req.Params.Domain)
+	}
+	resp, err := h.lib.ListCollections(ctx, client.NewMediaRequest(ctx,
+		&libraryv1.ListCollectionsRequest{Domain: domain}))
+	if err != nil {
+		return nil, err
+	}
+	raw := resp.Msg.GetItems()
+	items := make([]api.Collection, 0, len(raw))
+	for _, c := range raw {
+		items = append(items, h.collectionOf(ctx, c))
+	}
+	return api.ListCollections200JSONResponse{Items: items}, nil
+}
+
+// CreateCollection POST /api/v2/me/collections。
+func (h *Handler) CreateCollection(ctx context.Context, req api.CreateCollectionRequestObject) (api.CreateCollectionResponseObject, error) {
+	if req.Body == nil {
+		return nil, shared.BadRequest("缺少请求体")
+	}
+	resp, err := h.lib.CreateCollection(ctx, client.NewMediaRequest(ctx,
+		&libraryv1.CreateCollectionRequest{Name: req.Body.Name}))
+	if err != nil {
+		return nil, err
+	}
+	return api.CreateCollection201JSONResponse(h.collectionOf(ctx, resp.Msg.GetCollection())), nil
+}
+
+// GetCollection GET /api/v2/me/collections/{id}。
+func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionRequestObject) (api.GetCollectionResponseObject, error) {
+	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
+	resp, err := h.lib.GetCollection(ctx, client.NewMediaRequest(ctx,
+		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size}))
+	if err != nil {
+		return nil, err
+	}
+	cards := h.cardsByRef(ctx, resp.Msg.GetItems())
+	out := api.CollectionDetail{
+		Collection: h.collectionOf(ctx, resp.Msg.GetCollection()),
+		Items:      cards,
+	}
+	if next := shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(resp.Msg.GetItems())); next != "" {
+		out.NextCursor = &next
+	}
+	return api.GetCollection200JSONResponse(out), nil
+}
+
+// UpdateCollection PATCH /api/v2/me/collections/{id}。
+func (h *Handler) UpdateCollection(ctx context.Context, req api.UpdateCollectionRequestObject) (api.UpdateCollectionResponseObject, error) {
+	if req.Body == nil {
+		return nil, shared.BadRequest("缺少请求体")
+	}
+	in := &libraryv1.UpdateCollectionRequest{Id: req.Id}
+	if req.Body.Name != nil {
+		in.Name = *req.Body.Name
+	}
+	// ⚠️ setShareable 与 isShareable 是两个字段: 前者表示"这次要不要动它"。
+	// ⛔ 只传 isShareable 的话, 不传就等于 false, 会把已开的分享悄悄关掉。
+	if req.Body.IsShareable != nil {
+		in.SetShareable = true
+		in.IsShareable = *req.Body.IsShareable
+	}
+	resp, err := h.lib.UpdateCollection(ctx, client.NewMediaRequest(ctx, in))
+	if err != nil {
+		return nil, err
+	}
+	return api.UpdateCollection200JSONResponse(h.collectionOf(ctx, resp.Msg.GetCollection())), nil
+}
+
+// DeleteCollection DELETE /api/v2/me/collections/{id}。
+func (h *Handler) DeleteCollection(ctx context.Context, req api.DeleteCollectionRequestObject) (api.DeleteCollectionResponseObject, error) {
+	if _, err := h.lib.DeleteCollection(ctx, client.NewMediaRequest(ctx,
+		&libraryv1.DeleteCollectionRequest{Id: req.Id})); err != nil {
+		return nil, err
+	}
+	return api.DeleteCollection204Response{}, nil
+}
+
+// AddCollectionItem PUT /api/v2/me/collections/{id}/items/{mediaType}/{mediaId}。
+func (h *Handler) AddCollectionItem(ctx context.Context, req api.AddCollectionItemRequestObject) (api.AddCollectionItemResponseObject, error) {
+	mt, err := downType(req.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.lib.AddItem(ctx, client.NewMediaRequest(ctx, &libraryv1.AddItemRequest{
+		CollectionId: req.Id, Media: &libraryv1.MediaRef{MediaType: mt, MediaId: req.MediaId},
+	})); err != nil {
+		return nil, err
+	}
+	return api.AddCollectionItem204Response{}, nil
+}
+
+// RemoveCollectionItem DELETE /api/v2/me/collections/{id}/items/{mediaType}/{mediaId}。
+func (h *Handler) RemoveCollectionItem(ctx context.Context, req api.RemoveCollectionItemRequestObject) (api.RemoveCollectionItemResponseObject, error) {
+	mt, err := downType(req.MediaType)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := h.lib.RemoveItem(ctx, client.NewMediaRequest(ctx, &libraryv1.RemoveItemRequest{
+		CollectionId: req.Id, Media: &libraryv1.MediaRef{MediaType: mt, MediaId: req.MediaId},
+	})); err != nil {
+		return nil, err
+	}
+	return api.RemoveCollectionItem204Response{}, nil
+}
+
+// ---- 映射 ----
+
+// collectionOf 把下游片单换成契约形状, 并把 preview 坐标补成卡片。
+func (h *Handler) collectionOf(ctx context.Context, c *libraryv1.Collection) api.Collection {
+	if c == nil {
+		return api.Collection{}
+	}
+	kind := api.CollectionKindManual
+	if c.GetKind() == libraryv1.CollectionKind_COLLECTION_KIND_AUTO {
+		kind = api.CollectionKindAuto
+	}
+	out := api.Collection{
+		Id: c.GetId(), Name: c.GetName(), Kind: kind, ItemCount: int(c.GetItemCount()),
+	}
+	if k := c.GetAutoKey(); k != "" {
+		v := api.CollectionAutoKey(k)
+		out.AutoKey = &v
+	}
+	if c.GetIsShareable() {
+		b := true
+		out.IsShareable = &b
+		// ⛔ 只在开了分享时带 token —— 关掉后仍返回它等于分享没收回。
+		if t := c.GetShareToken(); t != "" {
+			out.ShareToken = &t
+		}
+	}
+	if pv := c.GetPreview(); len(pv) > 0 {
+		cards := h.cardsByRef(ctx, pv)
+		out.PreviewCards = &cards
+	}
+	if ts := c.GetUpdatedAt(); ts != nil {
+		t := ts.AsTime()
+		out.UpdatedAt = &t
+	}
+	return out
+}
+
+// downType 翻译成下游写法, 翻不出来 400。
+//
+// ⛔ 翻不出来时不能传空串: 空串在 library 的 List 里语义是"全部类型"。
+func downType(mt api.MediaType) (string, error) {
+	d := shared.DownstreamMediaType(mt)
+	if d == "" {
+		return "", shared.BadRequest("不支持的 mediaType: " + string(mt))
+	}
+	return d, nil
+}
+
+// parseIDs 解析逗号分隔的 id 串; 脏值跳过, 超限截断。
+func parseIDs(raw string) []int64 {
+	parts := strings.Split(raw, ",")
+	out := make([]int64, 0, len(parts))
+	for _, p := range parts {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(p, 10, 64)
+		if err != nil || id <= 0 {
+			continue
+		}
+		out = append(out, id)
+		if len(out) == checkMax {
+			break
+		}
+	}
+	return out
+}
+
+// ListFollows GET /api/v2/me/follows —— 追番列表。
+//
+// ⇒ library.ListFollows ⟶ 网关补卡片。
+// ⚠️ 与 /me/favorites 是【两件事】: 追番在 follows 表, 收藏在 favorites 表。
+// ⛔ 2026-09-08 之前追番是收藏的别名, 现在不是了。
+func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObject) (api.ListFollowsResponseObject, error) {
+	mt := ""
+	if req.Params.MediaType != nil {
+		var err error
+		if mt, err = downType(*req.Params.MediaType); err != nil {
+			return nil, err
+		}
+	}
+	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
+	resp, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx, &libraryv1.ListFollowsRequest{
+		MediaType: mt, Page: page, PageSize: size,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	raw := resp.Msg.GetItems()
+	refs := make([]*libraryv1.MediaRef, 0, len(raw))
+	for _, f := range raw {
+		refs = append(refs, f.GetMedia())
+	}
+	cards := h.cardsByRef(ctx, refs)
+	return api.ListFollows200JSONResponse(api.MediaCardPage{
+		Items:      cards,
+		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
+	}), nil
+}
