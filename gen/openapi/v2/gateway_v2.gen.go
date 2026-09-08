@@ -12,8 +12,10 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 const (
@@ -256,8 +258,75 @@ type MediaCardPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// MediaRef 指向一个作品。⭐ 全站唯一的"作品坐标", ⛔ 不要再发明第二种写法。
+type MediaRef struct {
+	MediaId int64 `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
+	MediaType MediaType `json:"mediaType"`
+}
+
 // MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
 type MediaType string
+
+// PlayState 一条"我看过什么、看到哪"的记录。
+// ⚠️ card 可能缺失 —— 下游 enrich 时调 media 失败会降级成 null,
+// 此时客户端应跳过这一条而不是渲染一张空卡。
+type PlayState struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card *MediaCard `json:"card,omitempty"`
+
+	// Episode 多集资源的集号
+	Episode     *int  `json:"episode,omitempty"`
+	IsCompleted bool  `json:"isCompleted"`
+	MediaId     int64 `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
+	MediaType       MediaType  `json:"mediaType"`
+	PlayedAt        *time.Time `json:"playedAt,omitempty"`
+	ProgressPercent float64    `json:"progressPercent"`
+	TotalSeconds    *int       `json:"totalSeconds,omitempty"`
+	WatchedSeconds  *int       `json:"watchedSeconds,omitempty"`
+}
+
+// PlayStatePage defines model for PlayStatePage.
+type PlayStatePage struct {
+	Items      []PlayState `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// PlaybackRef defines model for PlaybackRef.
+type PlaybackRef struct {
+	// Episode 仅多集资源有意义; 不传按第 1 集
+	Episode *int  `json:"episode,omitempty"`
+	MediaId int64 `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
+	MediaType MediaType `json:"mediaType"`
+}
+
+// ProgressInput defines model for ProgressInput.
+type ProgressInput struct {
+	// Episode 仅多集资源有意义; 不传按第 1 集
+	Episode *int  `json:"episode,omitempty"`
+	MediaId int64 `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
+	MediaType MediaType `json:"mediaType"`
+
+	// TotalSeconds 总时长秒数
+	TotalSeconds int `json:"totalSeconds"`
+
+	// WatchedSeconds 已播放秒数
+	WatchedSeconds int `json:"watchedSeconds"`
+}
+
+// ProgressResult ⭐ 百分比与"是否看完"由下游算, 网关原样透出 —— ⛔ 客户端不要自己算。
+type ProgressResult struct {
+	IsCompleted     bool    `json:"isCompleted"`
+	ProgressPercent float64 `json:"progressPercent"`
+}
 
 // RelatedGroup defines model for RelatedGroup.
 type RelatedGroup struct {
@@ -305,6 +374,19 @@ type SeasonRef struct {
 	Count  int    `json:"count"`
 	Season Season `json:"season"`
 	Year   int    `json:"year"`
+}
+
+// TodayPick 首页"今天一部"。reason 是给用户看的一句话, ⛔ 不是算法解释。
+type TodayPick struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card MediaCard `json:"card"`
+
+	// Date JST 日期; 客户端可据此判断要不要换一张
+	Date openapi_types.Date `json:"date"`
+
+	// Reason 一句话说明
+	Reason *string `json:"reason,omitempty"`
 }
 
 // Cursor defines model for Cursor.
@@ -356,6 +438,67 @@ type BrowseByFacetParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListContinueWatchingParams defines parameters for ListContinueWatching.
+type ListContinueWatchingParams struct {
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListFavoritesParams defines parameters for ListFavorites.
+type ListFavoritesParams struct {
+	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CheckFavoritesParams defines parameters for CheckFavorites.
+type CheckFavoritesParams struct {
+	MediaType MediaType `form:"mediaType" json:"mediaType"`
+
+	// Ids 逗号分隔的 mediaId, 最多 100 个
+	Ids string `form:"ids" json:"ids"`
+}
+
+// ListFollowingParams defines parameters for ListFollowing.
+type ListFollowingParams struct {
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListHistoryParams defines parameters for ListHistory.
+type ListHistoryParams struct {
+	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetPlaybackProgressParams defines parameters for GetPlaybackProgress.
+type GetPlaybackProgressParams struct {
+	MediaType MediaType `form:"mediaType" json:"mediaType"`
+	MediaId   int64     `form:"mediaId" json:"mediaId"`
+
+	// Episode 仅 anime 有意义; 不传 = 整部的进度
+	Episode *int `form:"episode,omitempty" json:"episode,omitempty"`
+}
+
 // SearchAllParams defines parameters for SearchAll.
 type SearchAllParams struct {
 	Q string `form:"q" json:"q"`
@@ -369,6 +512,15 @@ type SearchAllParams struct {
 
 // QueryAnimeV2JSONRequestBody defines body for QueryAnimeV2 for application/json ContentType.
 type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
+
+// AddFavoriteJSONRequestBody defines body for AddFavorite for application/json ContentType.
+type AddFavoriteJSONRequestBody = MediaRef
+
+// UpdatePlaybackProgressJSONRequestBody defines body for UpdatePlaybackProgress for application/json ContentType.
+type UpdatePlaybackProgressJSONRequestBody = ProgressInput
+
+// RecordPlaybackStartedJSONRequestBody defines body for RecordPlaybackStarted for application/json ContentType.
+type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -414,6 +566,39 @@ type ServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 继续观看 —— 看了一半、还没看完的
+	// (GET /api/v2/me/continue)
+	ListContinueWatching(w http.ResponseWriter, r *http.Request, params ListContinueWatchingParams)
+	// 收藏列表
+	// (GET /api/v2/me/favorites)
+	ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams)
+	// 添加收藏
+	// (POST /api/v2/me/favorites)
+	AddFavorite(w http.ResponseWriter, r *http.Request)
+	// 批量查收藏态 —— 列表页一次点亮所有心形
+	// (GET /api/v2/me/favorites/status)
+	CheckFavorites(w http.ResponseWriter, r *http.Request, params CheckFavoritesParams)
+	// 取消收藏
+	// (DELETE /api/v2/me/favorites/{mediaType}/{id})
+	RemoveFavorite(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
+	// 追番 —— 我在追的动漫
+	// (GET /api/v2/me/following)
+	ListFollowing(w http.ResponseWriter, r *http.Request, params ListFollowingParams)
+	// 观看历史 —— 全量, 按最近播放倒序
+	// (GET /api/v2/me/history)
+	ListHistory(w http.ResponseWriter, r *http.Request, params ListHistoryParams)
+	// 取某个作品 (或某一集) 的进度
+	// (GET /api/v2/me/playback/progress)
+	GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams)
+	// 上报播放进度
+	// (PUT /api/v2/me/playback/progress)
+	UpdatePlaybackProgress(w http.ResponseWriter, r *http.Request)
+	// 开始播放 —— 只更新"最近播放时间"
+	// (POST /api/v2/me/playback/started)
+	RecordPlaybackStarted(w http.ResponseWriter, r *http.Request)
+	// 今天一部 —— 首页那张唯一的卡
+	// (GET /api/v2/me/today)
+	GetTodayPick(w http.ResponseWriter, r *http.Request)
 	// 全局搜索 —— 跨全部类型, 返回分组结果
 	// (GET /api/v2/search)
 	SearchAll(w http.ResponseWriter, r *http.Request, params SearchAllParams)
@@ -957,6 +1142,478 @@ func (siw *ServerInterfaceWrapper) GetUraanimeRelated(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListContinueWatching operation middleware
+func (siw *ServerInterfaceWrapper) ListContinueWatching(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListContinueWatchingParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContinueWatching(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFavorites operation middleware
+func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFavoritesParams
+
+	// ------------- Optional query parameter "mediaType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFavorites(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddFavorite operation middleware
+func (siw *ServerInterfaceWrapper) AddFavorite(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddFavorite(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckFavorites operation middleware
+func (siw *ServerInterfaceWrapper) CheckFavorites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckFavoritesParams
+
+	// ------------- Required query parameter "mediaType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckFavorites(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveFavorite operation middleware
+func (siw *ServerInterfaceWrapper) RemoveFavorite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveFavorite(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFollowing operation middleware
+func (siw *ServerInterfaceWrapper) ListFollowing(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFollowingParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFollowing(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListHistoryParams
+
+	// ------------- Optional query parameter "mediaType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPlaybackProgress operation middleware
+func (siw *ServerInterfaceWrapper) GetPlaybackProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPlaybackProgressParams
+
+	// ------------- Required query parameter "mediaType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "mediaId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "mediaId", r.URL.Query(), &params.MediaId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "episode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "episode", r.URL.Query(), &params.Episode, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "episode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "episode", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlaybackProgress(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePlaybackProgress operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePlaybackProgress(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePlaybackProgress(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordPlaybackStarted operation middleware
+func (siw *ServerInterfaceWrapper) RecordPlaybackStarted(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordPlaybackStarted(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTodayPick operation middleware
+func (siw *ServerInterfaceWrapper) GetTodayPick(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTodayPick(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchAll operation middleware
 func (siw *ServerInterfaceWrapper) SearchAll(w http.ResponseWriter, r *http.Request) {
 
@@ -1156,6 +1813,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/continue", wrapper.ListContinueWatching)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.ListFavorites)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.AddFavorite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites/status", wrapper.CheckFavorites)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/favorites/{mediaType}/{id}", wrapper.RemoveFavorite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/following", wrapper.ListFollowing)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/history", wrapper.ListHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.GetPlaybackProgress)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/today", wrapper.GetTodayPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
 
 	return m
@@ -1726,6 +2394,441 @@ func (response GetUraanimeRelateddefaultJSONResponse) VisitGetUraanimeRelatedRes
 	return err
 }
 
+type ListContinueWatchingRequestObject struct {
+	Params ListContinueWatchingParams
+}
+
+type ListContinueWatchingResponseObject interface {
+	VisitListContinueWatchingResponse(w http.ResponseWriter) error
+}
+
+type ListContinueWatching200JSONResponse PlayStatePage
+
+func (response ListContinueWatching200JSONResponse) VisitListContinueWatchingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContinueWatchingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListContinueWatchingdefaultJSONResponse) VisitListContinueWatchingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFavoritesRequestObject struct {
+	Params ListFavoritesParams
+}
+
+type ListFavoritesResponseObject interface {
+	VisitListFavoritesResponse(w http.ResponseWriter) error
+}
+
+type ListFavorites200JSONResponse MediaCardPage
+
+func (response ListFavorites200JSONResponse) VisitListFavoritesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFavoritesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListFavoritesdefaultJSONResponse) VisitListFavoritesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddFavoriteRequestObject struct {
+	Body *AddFavoriteJSONRequestBody
+}
+
+type AddFavoriteResponseObject interface {
+	VisitAddFavoriteResponse(w http.ResponseWriter) error
+}
+
+type AddFavorite204Response struct {
+}
+
+func (response AddFavorite204Response) VisitAddFavoriteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AddFavoritedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddFavoritedefaultJSONResponse) VisitAddFavoriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckFavoritesRequestObject struct {
+	Params CheckFavoritesParams
+}
+
+type CheckFavoritesResponseObject interface {
+	VisitCheckFavoritesResponse(w http.ResponseWriter) error
+}
+
+type CheckFavorites200JSONResponse struct {
+	FavoritedIds []int64 `json:"favoritedIds"`
+}
+
+func (response CheckFavorites200JSONResponse) VisitCheckFavoritesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckFavoritesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckFavoritesdefaultJSONResponse) VisitCheckFavoritesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveFavoriteRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Id        MediaId   `json:"id"`
+}
+
+type RemoveFavoriteResponseObject interface {
+	VisitRemoveFavoriteResponse(w http.ResponseWriter) error
+}
+
+type RemoveFavorite204Response struct {
+}
+
+func (response RemoveFavorite204Response) VisitRemoveFavoriteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveFavoritedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveFavoritedefaultJSONResponse) VisitRemoveFavoriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFollowingRequestObject struct {
+	Params ListFollowingParams
+}
+
+type ListFollowingResponseObject interface {
+	VisitListFollowingResponse(w http.ResponseWriter) error
+}
+
+type ListFollowing200JSONResponse MediaCardPage
+
+func (response ListFollowing200JSONResponse) VisitListFollowingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFollowingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListFollowingdefaultJSONResponse) VisitListFollowingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHistoryRequestObject struct {
+	Params ListHistoryParams
+}
+
+type ListHistoryResponseObject interface {
+	VisitListHistoryResponse(w http.ResponseWriter) error
+}
+
+type ListHistory200JSONResponse PlayStatePage
+
+func (response ListHistory200JSONResponse) VisitListHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHistorydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListHistorydefaultJSONResponse) VisitListHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlaybackProgressRequestObject struct {
+	Params GetPlaybackProgressParams
+}
+
+type GetPlaybackProgressResponseObject interface {
+	VisitGetPlaybackProgressResponse(w http.ResponseWriter) error
+}
+
+type GetPlaybackProgress200JSONResponse PlayState
+
+func (response GetPlaybackProgress200JSONResponse) VisitGetPlaybackProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlaybackProgress404JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetPlaybackProgress404JSONResponse) VisitGetPlaybackProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlaybackProgressdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPlaybackProgressdefaultJSONResponse) VisitGetPlaybackProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlaybackProgressRequestObject struct {
+	Body *UpdatePlaybackProgressJSONRequestBody
+}
+
+type UpdatePlaybackProgressResponseObject interface {
+	VisitUpdatePlaybackProgressResponse(w http.ResponseWriter) error
+}
+
+type UpdatePlaybackProgress200JSONResponse ProgressResult
+
+func (response UpdatePlaybackProgress200JSONResponse) VisitUpdatePlaybackProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlaybackProgressdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdatePlaybackProgressdefaultJSONResponse) VisitUpdatePlaybackProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPlaybackStartedRequestObject struct {
+	Body *RecordPlaybackStartedJSONRequestBody
+}
+
+type RecordPlaybackStartedResponseObject interface {
+	VisitRecordPlaybackStartedResponse(w http.ResponseWriter) error
+}
+
+type RecordPlaybackStarted204Response struct {
+}
+
+func (response RecordPlaybackStarted204Response) VisitRecordPlaybackStartedResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RecordPlaybackStarteddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RecordPlaybackStarteddefaultJSONResponse) VisitRecordPlaybackStartedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTodayPickRequestObject struct {
+}
+
+type GetTodayPickResponseObject interface {
+	VisitGetTodayPickResponse(w http.ResponseWriter) error
+}
+
+type GetTodayPick200JSONResponse TodayPick
+
+func (response GetTodayPick200JSONResponse) VisitGetTodayPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTodayPick204Response struct {
+}
+
+func (response GetTodayPick204Response) VisitGetTodayPickResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetTodayPickdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTodayPickdefaultJSONResponse) VisitGetTodayPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchAllRequestObject struct {
 	Params SearchAllParams
 }
@@ -1809,6 +2912,39 @@ type StrictServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
+	// 继续观看 —— 看了一半、还没看完的
+	// (GET /api/v2/me/continue)
+	ListContinueWatching(ctx context.Context, request ListContinueWatchingRequestObject) (ListContinueWatchingResponseObject, error)
+	// 收藏列表
+	// (GET /api/v2/me/favorites)
+	ListFavorites(ctx context.Context, request ListFavoritesRequestObject) (ListFavoritesResponseObject, error)
+	// 添加收藏
+	// (POST /api/v2/me/favorites)
+	AddFavorite(ctx context.Context, request AddFavoriteRequestObject) (AddFavoriteResponseObject, error)
+	// 批量查收藏态 —— 列表页一次点亮所有心形
+	// (GET /api/v2/me/favorites/status)
+	CheckFavorites(ctx context.Context, request CheckFavoritesRequestObject) (CheckFavoritesResponseObject, error)
+	// 取消收藏
+	// (DELETE /api/v2/me/favorites/{mediaType}/{id})
+	RemoveFavorite(ctx context.Context, request RemoveFavoriteRequestObject) (RemoveFavoriteResponseObject, error)
+	// 追番 —— 我在追的动漫
+	// (GET /api/v2/me/following)
+	ListFollowing(ctx context.Context, request ListFollowingRequestObject) (ListFollowingResponseObject, error)
+	// 观看历史 —— 全量, 按最近播放倒序
+	// (GET /api/v2/me/history)
+	ListHistory(ctx context.Context, request ListHistoryRequestObject) (ListHistoryResponseObject, error)
+	// 取某个作品 (或某一集) 的进度
+	// (GET /api/v2/me/playback/progress)
+	GetPlaybackProgress(ctx context.Context, request GetPlaybackProgressRequestObject) (GetPlaybackProgressResponseObject, error)
+	// 上报播放进度
+	// (PUT /api/v2/me/playback/progress)
+	UpdatePlaybackProgress(ctx context.Context, request UpdatePlaybackProgressRequestObject) (UpdatePlaybackProgressResponseObject, error)
+	// 开始播放 —— 只更新"最近播放时间"
+	// (POST /api/v2/me/playback/started)
+	RecordPlaybackStarted(ctx context.Context, request RecordPlaybackStartedRequestObject) (RecordPlaybackStartedResponseObject, error)
+	// 今天一部 —— 首页那张唯一的卡
+	// (GET /api/v2/me/today)
+	GetTodayPick(ctx context.Context, request GetTodayPickRequestObject) (GetTodayPickResponseObject, error)
 	// 全局搜索 —— 跨全部类型, 返回分组结果
 	// (GET /api/v2/search)
 	SearchAll(ctx context.Context, request SearchAllRequestObject) (SearchAllResponseObject, error)
@@ -2203,6 +3339,306 @@ func (sh *strictHandler) GetUraanimeRelated(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUraanimeRelatedResponseObject); ok {
 		if err := validResponse.VisitGetUraanimeRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContinueWatching operation middleware
+func (sh *strictHandler) ListContinueWatching(w http.ResponseWriter, r *http.Request, params ListContinueWatchingParams) {
+	var request ListContinueWatchingRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListContinueWatching(ctx, request.(ListContinueWatchingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContinueWatching")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContinueWatchingResponseObject); ok {
+		if err := validResponse.VisitListContinueWatchingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFavorites operation middleware
+func (sh *strictHandler) ListFavorites(w http.ResponseWriter, r *http.Request, params ListFavoritesParams) {
+	var request ListFavoritesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListFavorites(ctx, request.(ListFavoritesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFavorites")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFavoritesResponseObject); ok {
+		if err := validResponse.VisitListFavoritesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddFavorite operation middleware
+func (sh *strictHandler) AddFavorite(w http.ResponseWriter, r *http.Request) {
+	var request AddFavoriteRequestObject
+
+	var body AddFavoriteJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddFavorite(ctx, request.(AddFavoriteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddFavorite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddFavoriteResponseObject); ok {
+		if err := validResponse.VisitAddFavoriteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckFavorites operation middleware
+func (sh *strictHandler) CheckFavorites(w http.ResponseWriter, r *http.Request, params CheckFavoritesParams) {
+	var request CheckFavoritesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CheckFavorites(ctx, request.(CheckFavoritesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckFavorites")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckFavoritesResponseObject); ok {
+		if err := validResponse.VisitCheckFavoritesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveFavorite operation middleware
+func (sh *strictHandler) RemoveFavorite(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
+	var request RemoveFavoriteRequestObject
+
+	request.MediaType = mediaType
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RemoveFavorite(ctx, request.(RemoveFavoriteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveFavorite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveFavoriteResponseObject); ok {
+		if err := validResponse.VisitRemoveFavoriteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFollowing operation middleware
+func (sh *strictHandler) ListFollowing(w http.ResponseWriter, r *http.Request, params ListFollowingParams) {
+	var request ListFollowingRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListFollowing(ctx, request.(ListFollowingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFollowing")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFollowingResponseObject); ok {
+		if err := validResponse.VisitListFollowingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListHistory operation middleware
+func (sh *strictHandler) ListHistory(w http.ResponseWriter, r *http.Request, params ListHistoryParams) {
+	var request ListHistoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListHistory(ctx, request.(ListHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListHistoryResponseObject); ok {
+		if err := validResponse.VisitListHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlaybackProgress operation middleware
+func (sh *strictHandler) GetPlaybackProgress(w http.ResponseWriter, r *http.Request, params GetPlaybackProgressParams) {
+	var request GetPlaybackProgressRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPlaybackProgress(ctx, request.(GetPlaybackProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlaybackProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlaybackProgressResponseObject); ok {
+		if err := validResponse.VisitGetPlaybackProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePlaybackProgress operation middleware
+func (sh *strictHandler) UpdatePlaybackProgress(w http.ResponseWriter, r *http.Request) {
+	var request UpdatePlaybackProgressRequestObject
+
+	var body UpdatePlaybackProgressJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdatePlaybackProgress(ctx, request.(UpdatePlaybackProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePlaybackProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePlaybackProgressResponseObject); ok {
+		if err := validResponse.VisitUpdatePlaybackProgressResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordPlaybackStarted operation middleware
+func (sh *strictHandler) RecordPlaybackStarted(w http.ResponseWriter, r *http.Request) {
+	var request RecordPlaybackStartedRequestObject
+
+	var body RecordPlaybackStartedJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RecordPlaybackStarted(ctx, request.(RecordPlaybackStartedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordPlaybackStarted")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordPlaybackStartedResponseObject); ok {
+		if err := validResponse.VisitRecordPlaybackStartedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTodayPick operation middleware
+func (sh *strictHandler) GetTodayPick(w http.ResponseWriter, r *http.Request) {
+	var request GetTodayPickRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTodayPick(ctx, request.(GetTodayPickRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTodayPick")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTodayPickResponseObject); ok {
+		if err := validResponse.VisitGetTodayPickResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

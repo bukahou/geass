@@ -69,6 +69,8 @@ security:
 tags:
   - name: browse
     description: 浏览层 —— 内容本身
+  - name: me
+    description: 个人层 —— 我与内容的关系 (历史 / 进度 / 收藏 / 追番)
   - name: search
     description: 检索
 
@@ -346,6 +348,246 @@ paths:
               schema: { $ref: '#/components/schemas/SearchResult' }
         default: { $ref: '#/components/responses/Error' }
 
+  # ==========================================================================
+  # me —— 个人层
+  #
+  # ⭐ 全部落在【现有】history / favorite 两张表上, 零 DDL、零新下游 RPC。
+  # ⚠️ 每个端点对应【一条固定的】下游 RPC —— ⛔ 没有"看 body 里有什么再决定
+  # 调谁"的分发。会员层的聚合 (详情页要同时拿进度和收藏态) 放在第三批的
+  # /api/v2/detail/*, ⛔ 不塞进这里。
+  # ==========================================================================
+  /api/v2/me/continue:
+    get:
+      operationId: listContinueWatching
+      tags: [me]
+      summary: 继续观看 —— 看了一半、还没看完的
+      description: |
+        ⇒ history.List, 网关侧只保留 progressPercent 在 (0,90) 的条目。
+        ⚠️ 那是【过滤器】不是分发: 无论如何都调同一条 List。
+
+        ⚠️ 过滤发生在【取回的这一页之内】—— 若某一页恰好全是已看完的,
+        本页就会返回空列表而 nextCursor 仍在。⛔ 客户端不要拿"空列表"
+        当作"没有更多", 判据是 nextCursor 是否存在。
+        (下游 List 无 is_completed 过滤参数; 加了它就是下游改动, 留给第三批。)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayStatePage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/history:
+    get:
+      operationId: listHistory
+      tags: [me]
+      summary: 观看历史 —— 全量, 按最近播放倒序
+      description: '⇒ history.List。mediaType 是过滤器 (下游原生支持), 缺省 = 全部类型。'
+      parameters:
+        - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayStatePage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/playback/started:
+    post:
+      operationId: recordPlaybackStarted
+      tags: [me]
+      summary: 开始播放 —— 只更新"最近播放时间"
+      description: |
+        ⇒ history.RecordPlay。⛔ 与进度上报【分成两个端点】而不是一个
+        "带可选进度字段"的端点: 那会变成"看有没有传 duration 再决定调哪条 RPC",
+        正是硬规则禁止的形状。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaybackRef' }
+      responses:
+        '204': { description: 已记录 }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/playback/progress:
+    put:
+      operationId: updatePlaybackProgress
+      tags: [me]
+      summary: 上报播放进度
+      description: |
+        ⇒ history.UpdateProgress。百分比与"是否看完"由【下游】算,
+        ⛔ 网关和客户端都不算 —— 三处各算一次必然漂移。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProgressInput' }
+      responses:
+        '200':
+          description: 下游算出的最新进度
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgressResult' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      operationId: getPlaybackProgress
+      tags: [me]
+      summary: 取某个作品 (或某一集) 的进度
+      description: |
+        ⇒ 传 episode 走 history.GetAnimeEpisodeProgress, 不传走 history.GetProgress。
+
+        ⚠️⚠️ 这是【本契约里唯一一处】"参数决定调哪条下游 RPC"。之所以保留:
+        两条 RPC 是同一件事的两个粒度 (整部 / 单集), 下游把它们拆成了两条;
+        对外做成两个 URL 的话, 客户端要为"这个类型有没有集"写判断 ——
+        而单/多集自适应按设计原则 #11 本来就该在后端兜。
+        ⛔ 不要把这个例外当先例: 判据是"下游是同一实体的两个粒度", 不是"参数不同"。
+      parameters:
+        - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { name: mediaId,   in: query, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+        - name: episode
+          in: query
+          required: false
+          description: 仅 anime 有意义; 不传 = 整部的进度
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlayState' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/favorites:
+    get:
+      operationId: listFavorites
+      tags: [me]
+      summary: 收藏列表
+      description: '⇒ favorite.List。mediaType 是过滤器 (下游原生支持)。'
+      parameters:
+        - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addFavorite
+      tags: [me]
+      summary: 添加收藏
+      description: |
+        ⇒ favorite.Add。⛔ 不做 toggle: 一个"结果取决于当前状态"的写操作
+        在弱网重试下会把"加"变成"删"。客户端知道当前是什么, 就调对应那个。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MediaRef' }
+      responses:
+        '204': { description: 已收藏 (重复添加也是 204, 幂等) }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/favorites/{mediaType}/{id}:
+    delete:
+      operationId: removeFavorite
+      tags: [me]
+      summary: 取消收藏
+      description: '⇒ favorite.Remove。未收藏时也返回 204 (幂等)。'
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '204': { description: 已取消 }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/favorites/status:
+    get:
+      operationId: checkFavorites
+      tags: [me]
+      summary: 批量查收藏态 —— 列表页一次点亮所有心形
+      description: |
+        ⇒ favorite.BatchCheck。⛔ 不要每张卡打一次单查 ——
+        一屏 20 张卡就是 20 次往返。
+      parameters:
+        - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - name: ids
+          in: query
+          required: true
+          description: 逗号分隔的 mediaId, 最多 100 个
+          schema: { type: string, maxLength: 1200 }
+      responses:
+        '200':
+          description: 输入 ids 中【已收藏】的子集
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [favoritedIds]
+                properties:
+                  favoritedIds:
+                    type: array
+                    items: { type: integer, format: int64 }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/following:
+    get:
+      operationId: listFollowing
+      tags: [me]
+      summary: 追番 —— 我在追的动漫
+      description: |
+        ⇒ favorite.List(mediaType=anime)。
+
+        ⭐ 建模 (用户 2026-09-08 裁定): 追番【复用 favorites】, 不另建表 ——
+        "收藏一部动漫" 与 "追这部番" 在本站是同一件事。
+        ⚠️ 独立成一个 URL 是为了让客户端的追番页不必知道这个实现选择;
+        将来若要把两者拆开 (追番加"更新提醒"之类), 改的是这个端点的下游,
+        ⛔ 客户端不用动。
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/me/today:
+    get:
+      operationId: getTodayPick
+      tags: [me]
+      summary: 今天一部 —— 首页那张唯一的卡
+      description: |
+        ⭐ 【确定性挑选】而不是推荐算法: 种子 = 用户 id + 当天日期 (JST),
+        所以同一天刷新多少次都是同一部, 换一天才换 ——
+        首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
+
+        ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
+        (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
+
+        ⚠️ 候选池按调用者权限决定 —— 无 content:adult 时只从非成人类型里挑。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayPick' }
+            
+        '204': { description: 候选池为空 (库里一部作品都没有) }
+        default: { $ref: '#/components/responses/Error' }
+
 # ============================================================================
 components:
   securitySchemes:
@@ -413,6 +655,79 @@ components:
     FacetField:
       type: string
       enum: [studio, director, actor, actress, series, maker, country, tag, artist, category]
+
+    # ===== 个人层 =====
+
+    MediaRef:
+      type: object
+      description: 指向一个作品。⭐ 全站唯一的"作品坐标", ⛔ 不要再发明第二种写法。
+      required: [mediaType, mediaId]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId:   { type: integer, format: int64, minimum: 1 }
+
+    PlaybackRef:
+      allOf:
+        - $ref: '#/components/schemas/MediaRef'
+        - type: object
+          properties:
+            episode:
+              type: integer
+              minimum: 1
+              description: '仅多集资源有意义; 不传按第 1 集'
+
+    ProgressInput:
+      allOf:
+        - $ref: '#/components/schemas/PlaybackRef'
+        - type: object
+          required: [watchedSeconds, totalSeconds]
+          properties:
+            watchedSeconds: { type: integer, minimum: 0, description: 已播放秒数 }
+            totalSeconds:   { type: integer, minimum: 1, description: 总时长秒数 }
+
+    ProgressResult:
+      type: object
+      description: '⭐ 百分比与"是否看完"由下游算, 网关原样透出 —— ⛔ 客户端不要自己算。'
+      required: [progressPercent, isCompleted]
+      properties:
+        progressPercent: { type: number, format: double, minimum: 0, maximum: 100 }
+        isCompleted:     { type: boolean }
+
+    PlayState:
+      type: object
+      description: |
+        一条"我看过什么、看到哪"的记录。
+        ⚠️ card 可能缺失 —— 下游 enrich 时调 media 失败会降级成 null,
+        此时客户端应跳过这一条而不是渲染一张空卡。
+      required: [mediaType, mediaId, progressPercent, isCompleted]
+      properties:
+        mediaType:       { $ref: '#/components/schemas/MediaType' }
+        mediaId:         { type: integer, format: int64 }
+        episode:         { type: integer, description: 多集资源的集号 }
+        watchedSeconds:  { type: integer }
+        totalSeconds:    { type: integer }
+        progressPercent: { type: number, format: double }
+        isCompleted:     { type: boolean }
+        playedAt:        { type: string, format: date-time }
+        card:            { $ref: '#/components/schemas/MediaCard' }
+
+    PlayStatePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlayState' }
+        nextCursor: { type: string }
+
+    TodayPick:
+      type: object
+      description: 首页"今天一部"。reason 是给用户看的一句话, ⛔ 不是算法解释。
+      required: [card, date]
+      properties:
+        card:   { $ref: '#/components/schemas/MediaCard' }
+        date:   { type: string, format: date, description: 'JST 日期; 客户端可据此判断要不要换一张' }
+        reason: { type: string, description: 一句话说明, 如"来自你还没看过的动漫" }
 
     MediaCard:
       type: object

@@ -162,7 +162,8 @@ func main() {
 	// ⭐ v2 与 v1 并行。Go 1.22+ ServeMux 按【最长前缀】匹配,
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
-	bffV2 := gatewayv2.NewHandler(mediaClients, client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
+	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient,
+		client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
 	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
 	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)

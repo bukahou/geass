@@ -18,9 +18,12 @@ import (
 	"log/slog"
 	"net/http"
 
+	favoritev1connect "github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
+	historyv1connect "github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
+	"github.com/bukahou/geass/internal/gateway/v2/me"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
@@ -30,7 +33,16 @@ import (
 // 第二批起 me / library 的 handler 也嵌进来。
 type bffServer struct {
 	*browse.Handler
+	*meHandler
 }
+
+// meHandler 是 me.Handler 的类型别名。
+//
+// ⚠️ 两个包的 handler 都叫 Handler, 直接嵌入会撞字段名 (都叫 Handler),
+// 编译不过。别名让嵌入后的字段名变成 meHandler, 方法照常提升 ——
+// ⛔ 不要为此把某个包的 Handler 改名: 各包内部叫 Handler 是本仓一贯的形状,
+// 为了装配处的一个字段名去改包的公开类型名, 是让尾巴摇狗。
+type meHandler = me.Handler
 
 // ErrorWriter 由 gateway 包注入 —— v2 复用 v1 的错误分层与 traceId,
 // ⛔ 不另写一套 (两套错误格式会让客户端要写两份处理)。
@@ -40,12 +52,20 @@ type ErrorWriter interface {
 }
 
 // NewHandler 构造 v2 BFF handler。
-func NewHandler(media *client.MediaClients, perms shared.PermissionSource, ew ErrorWriter, logger *slog.Logger) http.Handler {
+func NewHandler(
+	media *client.MediaClients,
+	history historyv1connect.HistoryServiceClient,
+	favorite favoritev1connect.FavoriteServiceClient,
+	perms shared.PermissionSource,
+	ew ErrorWriter,
+	logger *slog.Logger,
+) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	srv := &bffServer{
-		Handler: browse.NewHandler(media),
+		Handler:   browse.NewHandler(media),
+		meHandler: me.NewHandler(history, favorite, media),
 	}
 
 	strictSI := api.NewStrictHandlerWithOptions(
