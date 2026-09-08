@@ -132,3 +132,37 @@ func Test属性_多值拆开(t *testing.T) {
 		t.Fatal("全是空项时应返回 nil")
 	}
 }
+
+// ⚠️ 可追类型表与 library 服务里的同名表【必须一致】。
+// ⛔ 不一致的症状: 少了 → 能追的类型上作品页不显示追番态 (用户可见);
+//
+//	多了 → 为不可追的类型多打一次下游拿回一个必然的 false。
+func Test追番态_可追类型表与library一致(t *testing.T) {
+	want := []api.MediaType{
+		api.MediaTypeAnime, api.MediaTypeDrama,
+		api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+	}
+	for _, mt := range want {
+		if !followable(mt) {
+			t.Fatalf("%s 应可追", mt)
+		}
+	}
+	if len(followableTypes) != len(want) {
+		t.Fatalf("可追类型有 %d 项, 期望 %d —— 与 library 的 followableTypes 不一致了", len(followableTypes), len(want))
+	}
+	// ⛔ 没有分集的类型不该问 library。
+	for _, mt := range []api.MediaType{api.MediaTypeMovie, api.MediaTypeAlbum} {
+		if followable(mt) {
+			t.Fatalf("%s 没有分集, 不该被当作可追", mt)
+		}
+	}
+}
+
+// 三个下游全不可用时 myState 整个省略 —— ⛔ 不发一个"未收藏/未追/进度 0"的默认值,
+// 那会把"查不到"显示成"没看过", 而续播位置错了会直接从头开始放。
+func Test追番态_全部下游为空时省略myState(t *testing.T) {
+	h := &Handler{} // history / favorite / lib 全 nil
+	if s := h.myState(context.Background(), api.MediaTypeAnime, 1); s != nil {
+		t.Fatalf("下游全不可用时应省略 myState, 实际 %+v", s)
+	}
+}

@@ -83,7 +83,7 @@ func NewHandler(
 	srv := &bffServer{
 		Handler:        browse.NewHandler(media),
 		meHandler:      me.NewHandler(history, favorite, media),
-		detailHandler:  detail.NewHandler(media, history, favorite),
+		detailHandler:  detail.NewHandler(media, history, favorite, libClient),
 		diaryHandler:   diary.NewHandler(history),
 		libraryHandler: library.NewHandler(libClient, media),
 	}

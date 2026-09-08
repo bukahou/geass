@@ -10,6 +10,7 @@ package detail
 import (
 	favoritev1connect "github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	historyv1connect "github.com/bukahou/geass/gen/history/v1/historyv1connect"
+	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	"github.com/bukahou/geass/internal/gateway/client"
 )
 
@@ -18,6 +19,7 @@ type Handler struct {
 	media    *client.MediaClients
 	history  historyv1connect.HistoryServiceClient
 	favorite favoritev1connect.FavoriteServiceClient
+	lib      libraryv1connect.LibraryServiceClient
 }
 
 // NewHandler 构造 detail BFF handler。
@@ -25,6 +27,7 @@ func NewHandler(
 	media *client.MediaClients,
 	history historyv1connect.HistoryServiceClient,
 	favorite favoritev1connect.FavoriteServiceClient,
+	lib libraryv1connect.LibraryServiceClient,
 ) *Handler {
-	return &Handler{media: media, history: history, favorite: favorite}
+	return &Handler{media: media, history: history, favorite: favorite, lib: lib}
 }
