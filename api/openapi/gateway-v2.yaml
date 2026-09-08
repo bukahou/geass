@@ -1,0 +1,546 @@
+openapi: 3.0.3
+
+# ============================================================================
+# Geass Gateway API v2 —— 契约源头 (Spec-first)
+#
+# ⭐ 与 v1 (gateway.yaml) 【完全独立】: 独立文件 / 独立 package / 独立代码包。
+#    v1 冻结不改, web 与旧版 iOS 继续跑; 新客户端逐页迁到 v2。
+#
+# # 三个域
+#   me      个人层 —— 我和内容的关系 (全部需要登录)
+#   browse  浏览层 —— 内容本身 (公开; 成人类型需 content:adult)
+#   search  检索
+#
+# # ⛔ 硬规则: 一个 URL = 一个操作 = 一条固定的下游路径
+#   handler/service 里【不得出现】"根据请求里某个字段决定调哪个 RPC"的 switch。
+#   要判断, 就说明该拆成两个 URL。
+#   路径参数与 query 只能做两件事:
+#     ① 标识符 —— 定位"哪一个"    ② 过滤器 —— 缩小同一个查询的结果集
+#   ⛔ 不得做模式开关 —— 决定"做什么"。
+#   固定扇出是允许的: 无论输入是什么都调同一组下游, 那是聚合不是分发。
+#
+# # 方法选择判据 (参数形状)
+#   ≤3 个标量 (id / cursor / limit / month)  → GET
+#   出现数组 / 范围 / 嵌套                     → POST …/query (契约标 x-read-only)
+#   ⚠️ 查询体必须 1:1 映射【一条】下游 RPC, body 里每个字段都是那条 RPC 的过滤器。
+#
+# # 认证
+#   /me/*      全部需要 Bearer JWT
+#   /browse/*  公开; 成人类型 (av/uraanime/threed/clip) 需登录 + content:adult
+#   ⭐ 登录 / 注册 / 刷新 / 找回 / 登出 / 设备列表 【不在 v2】——
+#     它们是 /api/auth/* (由共享模块 gokit/localauth 支撑), 不带版本号、
+#     不随 v1 下线、v2 客户端同样用它。
+#   ⛔ 本契约的实施不得在 geass 里新写任何登录/会话/口令/验证码/吊销/准入逻辑。
+#
+# # 本文件当前范围: 第一批 (骨架) —— browse + search, 零下游改动。
+#   me / library 相关端点在第二、三、四批加入。
+# ============================================================================
+
+info:
+  title: Geass Gateway API v2
+  version: 2.0.0
+  description: |
+    v2 是一层新的门面, v1 一个字节不动。
+
+    列表一律 `{ items, nextCursor? }`; 单体裸对象不包 data;
+    写操作 204 无 body, 创建 201 + 对象; 错误沿用 v1 的 `{ code, message, traceId? }`。
+
+servers:
+  - url: http://localhost:8080
+    description: 本地开发
+  - url: https://geass-api.bukahou.com
+    description: 生产
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: browse
+    description: 浏览层 —— 内容本身
+  - name: search
+    description: 检索
+
+paths:
+  # ==========================================================================
+  # browse · 片库目录
+  # ==========================================================================
+  /api/v2/browse/library:
+    get:
+      operationId: getLibraryOverview
+      tags: [browse]
+      summary: 片库目录 —— 各媒体类型的概览, 一次拿全
+      description: |
+        ⚠️ sections 按调用者权限过滤: 无 content:adult 时成人类型整段不返回。
+        ⛔ 不能让未登录者从 count 推出库里有多少 av。
+      security: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              schema: { type: string }
+              description: 'private, max-age=0 —— 含个人层的 following/updates'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryOverview' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ==========================================================================
+  # browse · 动漫 (按季度)
+  # ==========================================================================
+  /api/v2/browse/anime/seasons:
+    get:
+      operationId: listAnimeSeasons
+      tags: [browse]
+      summary: 在用季度清单 (新到旧) —— 供"跳到季度"
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/SeasonRef' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/anime/seasons/{year}/{season}:
+    get:
+      operationId: listAnimeBySeason
+      tags: [browse]
+      summary: 单个季度的作品
+      security: []
+      parameters:
+        - { name: year,   in: path, required: true, schema: { type: integer, minimum: 1970, maximum: 2100 } }
+        - { name: season, in: path, required: true, schema: { $ref: '#/components/schemas/Season' } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/anime/by-season:
+    get:
+      operationId: listAnimeAcrossSeasons
+      tags: [browse]
+      summary: 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
+      description: 每项自带 year/season, 客户端按 season 分组画吸顶头。
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AnimeSeasonCard' }
+                  nextCursor: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/anime/query:
+    post:
+      operationId: queryAnimeV2
+      tags: [browse]
+      summary: 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+      description: |
+        ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
+        ⚠️ body 只能是【过滤器】, 1:1 映射到 media.Anime.Query 一条 RPC。
+        ⛔ 服务端不得按"填了哪个字段"选择调用哪个下游 RPC。
+      security: []
+      x-read-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnimeQueryV2Input' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ==========================================================================
+  # browse · 相关 (推荐) —— 按类型各一个端点, ⛔ 不做 {mediaType} 分发
+  # ==========================================================================
+  /api/v2/browse/anime/{id}/related:
+    get:
+      operationId: getAnimeRelated
+      tags: [browse]
+      summary: 相关 —— 同工作室 / 同导演 / 同题材
+      security: []
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/movie/{id}/related:
+    get:
+      operationId: getMovieRelated
+      tags: [browse]
+      summary: 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+      security: []
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/drama/{id}/related:
+    get:
+      operationId: getDramaRelated
+      tags: [browse]
+      summary: 相关 —— 同主演 / 同导演 / 同国家 / 同题材
+      security: []
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/album/{id}/related:
+    get:
+      operationId: getAlbumRelated
+      tags: [browse]
+      summary: 相关 —— 同歌手 / 同分类
+      security: []
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/av/{id}/related:
+    get:
+      operationId: getAvRelated
+      tags: [browse]
+      summary: 相关 —— 同女优 / 同系列 / 同片商 / 同题材
+      description: '⚠️ 需登录 + content:adult'
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/uraanime/{id}/related:
+    get:
+      operationId: getUraanimeRelated
+      tags: [browse]
+      summary: 相关 —— 同系列 / 同工作室 / 同题材
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/threed/{id}/related:
+    get:
+      operationId: getThreedRelated
+      tags: [browse]
+      summary: 相关 —— 同工作室 / 同题材
+      description: '⚠️ 需登录 + content:adult。studio 填充 21/29。'
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/clip/{id}/related:
+    get:
+      operationId: getClipRelated
+      tags: [browse]
+      summary: 相关 —— 同演员 / 同题材
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⛔ maker 填充 0/50, 该维度不可用, 已从设计中移除。
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ==========================================================================
+  # browse · facet 跳转
+  # ==========================================================================
+  /api/v2/browse/by-facet:
+    get:
+      operationId: browseByFacet
+      tags: [browse]
+      summary: 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
+      description: |
+        ⭐ 一个端点吃所有 facet, 但【不违反】一 URL 一操作:
+        field 决定的是"用哪个索引查同一张表", 不是"调哪个下游服务";
+        下游永远是 media.<mediaType>.ListBy<Field>, 一条固定的路径映射。
+      security: []
+      parameters:
+        - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { name: field,     in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
+        - { name: value,     in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ==========================================================================
+  # search
+  # ==========================================================================
+  /api/v2/search:
+    get:
+      operationId: searchAll
+      tags: [search]
+      summary: 全局搜索 —— 跨全部类型, 返回分组结果
+      description: |
+        types 是【过滤器】(少调几个下游), 不是开关 ——
+        无论传什么, 每个类型走的都是同一条 SearchByKeyword, 不存在分支。
+        缺省 = 调用者有权看的全部类型。
+      security: []
+      parameters:
+        - { name: q,     in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - name: types
+          in: query
+          required: false
+          description: 逗号分隔的 mediaType 列表; 缺省为调用者有权看的全部
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: 每组上限
+          schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SearchResult' }
+        default: { $ref: '#/components/responses/Error' }
+
+# ============================================================================
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        access token, 由 /api/auth/login 或 /api/auth/refresh 签发 (v1 路径, 不带版本号)。
+        网关中间件验签后注入 x-user-id / x-user-permissions 给下游。
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: 默认 20, 最大 50; 超过按 50 处理, 不报错
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: |
+        不透明游标, 由服务端生成, 客户端原样带回。
+        ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+      schema: { type: string, maxLength: 512 }
+    MediaId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int64, minimum: 1 }
+
+  responses:
+    Error:
+      description: 错误 —— 与 v1 同形状, 客户端一套处理走两版
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Related:
+      description: |
+        相关分组。⚠️ 组【可选但顺序固定】(按该类型的维度优先级) ——
+        某维度无数据时整组不返回, 而不是返回空数组, 客户端就不会渲染空标题。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RelatedResult' }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:    { type: string, description: 稳定机器标识, 与 v1 同一套 }
+        message: { type: string, description: 中文文案, 可直接展示 }
+        traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
+
+    MediaType:
+      type: string
+      enum: [anime, drama, movie, album, track, av, uraanime, threed, clip]
+      description: '⭐ v1 的 proto 里是自由字符串, v2 钉成枚举'
+
+    Season:
+      type: string
+      enum: [winter, spring, summer, autumn]
+
+    FacetField:
+      type: string
+      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category]
+
+    MediaCard:
+      type: object
+      description: |
+        ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+        类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+      required: [mediaType, mediaId, title, coverUrl]
+      properties:
+        mediaType:       { $ref: '#/components/schemas/MediaType' }
+        mediaId:         { type: integer, format: int64 }
+        title:           { type: string }
+        coverUrl:        { type: string, description: 后端拼好的完整 URL }
+        year:            { type: integer }
+        rating:          { type: number, format: double, description: '0–10, 一位小数' }
+        totalEpisodes:   { type: integer, description: anime / drama / uraanime / threed / clip }
+        isCompleted:     { type: boolean, description: anime / drama }
+        durationSeconds: { type: integer, description: movie / track / av }
+        artist:          { type: string, description: album / track }
+
+    MediaCardPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MediaCard' }
+        nextCursor:
+          type: string
+          description: 没有下一页时【省略】本字段
+
+    SeasonRef:
+      type: object
+      required: [year, season, count]
+      properties:
+        year:   { type: integer }
+        season: { $ref: '#/components/schemas/Season' }
+        count:  { type: integer }
+
+    AnimeSeasonCard:
+      type: object
+      required: [card, year, season]
+      properties:
+        card:   { $ref: '#/components/schemas/MediaCard' }
+        year:   { type: integer }
+        season: { $ref: '#/components/schemas/Season' }
+
+    AnimeQueryV2Input:
+      type: object
+      description: '⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关'
+      properties:
+        tagIds:
+          type: array
+          items: { type: integer, format: int64 }
+          maxItems: 20
+        years:
+          type: array
+          items: { type: integer }
+          maxItems: 20
+        studios:
+          type: array
+          items: { type: string }
+          maxItems: 20
+        isCompleted: { type: boolean }
+        order:
+          type: string
+          enum: [rating_desc, release_desc, view_desc, favorite_desc]
+          default: release_desc
+        limit:  { type: integer, minimum: 1, maximum: 50, default: 20 }
+        cursor: { type: string, maxLength: 512 }
+
+    Facet:
+      type: object
+      description: 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼
+      required: [mediaType, field, value]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        field:     { $ref: '#/components/schemas/FacetField' }
+        value:     { type: string }
+        values:
+          type: array
+          items: { type: string }
+          description: 多值维度 (tags) 用
+
+    RelatedGroup:
+      type: object
+      required: [key, label, value, facet, items]
+      properties:
+        key:   { type: string, description: 'sameStudio | sameActor | sameTags …' }
+        label: { type: string, description: '展示名: 同一工作室' }
+        value: { type: string, description: '具体值: WHITE FOX' }
+        facet: { $ref: '#/components/schemas/Facet' }
+        items:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/MediaCard' }
+
+    RelatedResult:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          description: |
+            顺序固定 (按该类型的维度优先级); 无数据的维度【整组不出现】。
+            ⛔ 跨组不去重 —— 同一部既是"同工作室"又是"同题材"是有意义的信息。
+            ⛔ 永远不跨 mediaType, 所以非成人作品的相关里不会冒出成人内容。
+          items: { $ref: '#/components/schemas/RelatedGroup' }
+
+    LibrarySection:
+      type: object
+      required: [mediaType, count]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        count:     { type: integer, description: 该类型的作品总数 }
+        following: { type: integer, description: 我在追的数量 (未登录时省略) }
+        updates:   { type: integer, description: 有新集的数量 (未登录时省略) }
+        recentCards:
+          type: array
+          maxItems: 3
+          items: { $ref: '#/components/schemas/MediaCard' }
+
+    LibraryOverview:
+      type: object
+      required: [sections]
+      properties:
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/LibrarySection' }
+
+    SearchGroup:
+      type: object
+      required: [mediaType, items]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MediaCard' }
+
+    SearchResult:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          description: 无结果的类型【整组不出现】
+          items: { $ref: '#/components/schemas/SearchGroup' }
