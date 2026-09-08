@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	animev1 "github.com/bukahou/geass-v3/gen/media/anime/v1"
-	"github.com/bukahou/geass-v3/gen/media/anime/v1/animev1connect"
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 )
 
 // API 是 AnimeService 的 gRPC handler 层 (实现 animev1connect.AnimeServiceHandler)。

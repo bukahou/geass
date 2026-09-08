@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/gokit/localauth"
 )
 

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // stubRepo 只实现 buildEpisodeViews 用到的方法, 其余留空 (编译期由 Repository 接口约束)。

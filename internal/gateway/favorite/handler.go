@@ -7,9 +7,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass-v3/gen/favorite/v1/favoritev1connect"
-	api "github.com/bukahou/geass-v3/gen/openapi"
-	"github.com/bukahou/geass-v3/internal/gateway/shared"
+	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
+	api "github.com/bukahou/geass/gen/openapi"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 type Handler struct {

@@ -7,8 +7,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	api "github.com/bukahou/geass-v3/gen/openapi"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
+	api "github.com/bukahou/geass/gen/openapi"
+	"github.com/bukahou/geass/internal/gateway/client"
 )
 
 var errMissingBody = errors.New("缺少请求体")

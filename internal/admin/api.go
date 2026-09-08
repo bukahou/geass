@@ -8,7 +8,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	adminv1 "github.com/bukahou/geass-v3/gen/admin/v1"
+	adminv1 "github.com/bukahou/geass/gen/admin/v1"
 )
 
 // MetadataKeyPermissions 与 gateway 注入的 header 对齐。

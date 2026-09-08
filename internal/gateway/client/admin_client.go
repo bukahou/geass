@@ -4,9 +4,9 @@ package client
 import (
 	"time"
 
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
+	otelx "github.com/bukahou/geass/pkg/otel"
 
-	"github.com/bukahou/geass-v3/gen/admin/v1/adminv1connect"
+	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
 )
 
 // NewAdminClient 构造 admin 下游 client。

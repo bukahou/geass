@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/bukahou/geass-v3/internal/user/client"
-	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/internal/user/repository"
+	"github.com/bukahou/geass/internal/user/client"
+	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/gokit/localauth"
 )
 

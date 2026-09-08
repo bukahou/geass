@@ -8,13 +8,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/gokit/localauth"
 
-	userv1 "github.com/bukahou/geass-v3/gen/user/v1"
-	"github.com/bukahou/geass-v3/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass-v3/internal/user/password"
-	"github.com/bukahou/geass-v3/internal/user/service"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
+	"github.com/bukahou/geass/gen/user/v1/userv1connect"
+	"github.com/bukahou/geass/internal/user/password"
+	"github.com/bukahou/geass/internal/user/service"
 )
 
 // UserAPI 实现 user.v1.UserServiceHandler (17 RPC)。

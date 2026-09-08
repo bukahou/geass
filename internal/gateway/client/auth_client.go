@@ -9,12 +9,12 @@ import (
 	"errors"
 	"time"
 
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
+	otelx "github.com/bukahou/geass/pkg/otel"
 
 	"connectrpc.com/connect"
 
-	authv1 "github.com/bukahou/geass-v3/gen/auth/v1"
-	"github.com/bukahou/geass-v3/gen/auth/v1/authv1connect"
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
+	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
 )
 
 // 业务错误。

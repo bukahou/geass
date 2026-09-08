@@ -3,7 +3,7 @@ package model
 import (
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // Permission 对应 geass.user_permissions（见 cross-exam §22.4）。

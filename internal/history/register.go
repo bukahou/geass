@@ -5,8 +5,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
-	"github.com/bukahou/geass-v3/internal/history/client"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
+	"github.com/bukahou/geass/internal/history/client"
 )
 
 // Register 装配 history 三层 (repo → service → API handler) 并注册到 mux。

@@ -4,9 +4,9 @@ package client
 import (
 	"time"
 
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
+	otelx "github.com/bukahou/geass/pkg/otel"
 
-	"github.com/bukahou/geass-v3/gen/history/v1/historyv1connect"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 )
 
 // NewHistoryClient 构造 history 下游 client。

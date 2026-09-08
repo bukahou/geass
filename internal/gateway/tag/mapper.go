@@ -2,8 +2,8 @@
 package tag
 
 import (
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	api "github.com/bukahou/geass-v3/gen/openapi"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	api "github.com/bukahou/geass/gen/openapi"
 )
 
 func toTagDTO(p *tagv1.Tag) api.Tag {

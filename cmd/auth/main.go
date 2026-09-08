@@ -13,13 +13,13 @@ import (
 	"os"
 	"time"
 
-	"github.com/bukahou/geass-v3/internal/auth"
-	"github.com/bukahou/geass-v3/internal/auth/config"
-	"github.com/bukahou/geass-v3/internal/auth/jwt"
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
-	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/geass/internal/auth"
+	"github.com/bukahou/geass/internal/auth/config"
+	"github.com/bukahou/geass/internal/auth/jwt"
+	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/server"
 
-	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
+	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
 func main() {

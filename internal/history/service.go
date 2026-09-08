@@ -2,10 +2,10 @@ package history
 
 import (
 	"context"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"sync"
 
-	"github.com/bukahou/geass-v3/internal/history/client"
+	"github.com/bukahou/geass/internal/history/client"
 )
 
 // HistoryView 是带 enrich (mediaInfo) 的对外视图。

@@ -11,8 +11,8 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/config"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/gokit/localauth"
 )
 

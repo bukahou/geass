@@ -395,8 +395,8 @@ const file_media_tag_v1_tag_proto_rawDesc = "" +
 	"\aListAll\x12\x1c.media.tag.v1.ListAllRequest\x1a\x1d.media.tag.v1.ListAllResponse\x12O\n" +
 	"\n" +
 	"ListByType\x12\x1f.media.tag.v1.ListByTypeRequest\x1a .media.tag.v1.ListByTypeResponse\x12L\n" +
-	"\tListByIDs\x12\x1e.media.tag.v1.ListByIDsRequest\x1a\x1f.media.tag.v1.ListByIDsResponseB\xa2\x01\n" +
-	"\x10com.media.tag.v1B\bTagProtoP\x01Z2github.com/bukahou/geass-v3/gen/media/tag/v1;tagv1\xa2\x02\x03MTX\xaa\x02\fMedia.Tag.V1\xca\x02\fMedia\\Tag\\V1\xe2\x02\x18Media\\Tag\\V1\\GPBMetadata\xea\x02\x0eMedia::Tag::V1b\x06proto3"
+	"\tListByIDs\x12\x1e.media.tag.v1.ListByIDsRequest\x1a\x1f.media.tag.v1.ListByIDsResponseB\x9f\x01\n" +
+	"\x10com.media.tag.v1B\bTagProtoP\x01Z/github.com/bukahou/geass/gen/media/tag/v1;tagv1\xa2\x02\x03MTX\xaa\x02\fMedia.Tag.V1\xca\x02\fMedia\\Tag\\V1\xe2\x02\x18Media\\Tag\\V1\\GPBMetadata\xea\x02\x0eMedia::Tag::V1b\x06proto3"
 
 var (
 	file_media_tag_v1_tag_proto_rawDescOnce sync.Once

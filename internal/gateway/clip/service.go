@@ -4,10 +4,10 @@ package clip
 import (
 	"context"
 
-	clipv1 "github.com/bukahou/geass-v3/gen/media/clip/v1"
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/shared"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 type Service struct {

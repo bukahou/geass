@@ -3,7 +3,7 @@ package drama
 import (
 	"context"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // EpisodeView 是单集视图: 集号 + 标题 + 拼好的播放 URL。

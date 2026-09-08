@@ -3,10 +3,10 @@ package favorite
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"sync"
 
-	"github.com/bukahou/geass-v3/internal/favorite/client"
+	"github.com/bukahou/geass/internal/favorite/client"
 )
 
 // FavoriteView 是带 enrich (mediaInfo) 的对外视图。

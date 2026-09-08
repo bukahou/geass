@@ -12,11 +12,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	dramav1 "github.com/bukahou/geass-v3/gen/media/drama/v1"
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	api "github.com/bukahou/geass-v3/gen/openapi"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/shared"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	api "github.com/bukahou/geass/gen/openapi"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 // Service 编排 drama BFF 对下游 media 的调用。

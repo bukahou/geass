@@ -7,7 +7,7 @@ import (
 	"github.com/bukahou/gokit/localauth/storetest"
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // 三个真实存储过 gokit/localauth 的契约测试 —— 守卫单测证明的是"存储语义正确则编排正确",

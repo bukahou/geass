@@ -3,7 +3,7 @@ package album
 import (
 	"context"
 
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // TrackView 是带 URL 的曲目视图 (URL = file_path enrich 后)。

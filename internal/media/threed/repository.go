@@ -3,7 +3,7 @@ package threed
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass-v3/internal/media/shared"
+	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
 )

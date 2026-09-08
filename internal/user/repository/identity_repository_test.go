@@ -3,7 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"os"
 	"sync"
 	"testing"
@@ -11,8 +11,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/pkg/gormdb"
+	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/pkg/gormdb"
 )
 
 // 建号的正确性没法用纯函数验证 —— 它的判据是"数据库里最后剩下什么"。

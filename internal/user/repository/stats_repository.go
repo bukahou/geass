@@ -3,11 +3,11 @@ package repository
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass/internal/user/model"
 )
 
 // StatsRepository 封装 user_stats 表的数据访问 (只读)。

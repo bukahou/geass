@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bukahou/geass-v3/pkg/binuuid"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/gokit/localauth"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
-	"github.com/bukahou/geass-v3/internal/user/repository"
+	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/internal/user/repository"
 )
 
 // 业务错误。

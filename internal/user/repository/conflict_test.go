@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/bukahou/geass-v3/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"testing"
 	"time"
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/internal/user/model"
+	"github.com/bukahou/geass/internal/user/model"
 )
 
 // 唯一索引冲突必须能被 errors.Is(err, gorm.ErrDuplicatedKey) 认出来。

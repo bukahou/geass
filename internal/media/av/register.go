@@ -5,9 +5,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/bukahou/geass-v3/gen/media/av/v1/avv1connect"
-	"github.com/bukahou/geass-v3/internal/media/shared"
-	"github.com/bukahou/geass-v3/pkg/cache"
+	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
+	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // Register 装配 av 三层并注册到 mux。

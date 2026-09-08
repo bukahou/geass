@@ -4,10 +4,10 @@ package movie
 import (
 	"context"
 
-	moviev1 "github.com/bukahou/geass-v3/gen/media/movie/v1"
-	tagv1 "github.com/bukahou/geass-v3/gen/media/tag/v1"
-	"github.com/bukahou/geass-v3/internal/gateway/client"
-	"github.com/bukahou/geass-v3/internal/gateway/shared"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 type Service struct {

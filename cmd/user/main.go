@@ -16,19 +16,19 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bukahou/geass-v3/internal/user"
-	"github.com/bukahou/geass-v3/internal/user/client"
-	"github.com/bukahou/geass-v3/internal/user/config"
-	"github.com/bukahou/geass-v3/internal/user/mailer"
-	"github.com/bukahou/geass-v3/internal/user/service"
-	"github.com/bukahou/geass-v3/pkg/cache"
-	"github.com/bukahou/geass-v3/pkg/gormdb"
-	otelx "github.com/bukahou/geass-v3/pkg/otel"
-	"github.com/bukahou/geass-v3/pkg/server"
+	"github.com/bukahou/geass/internal/user"
+	"github.com/bukahou/geass/internal/user/client"
+	"github.com/bukahou/geass/internal/user/config"
+	"github.com/bukahou/geass/internal/user/mailer"
+	"github.com/bukahou/geass/internal/user/service"
+	"github.com/bukahou/geass/pkg/cache"
+	"github.com/bukahou/geass/pkg/gormdb"
+	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/server"
 	"github.com/bukahou/gokit/localauth"
 	"github.com/bukahou/gokit/localauth/redisstore"
 
-	_ "github.com/bukahou/geass-v3/pkg/server/nethttp"
+	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
 func main() {

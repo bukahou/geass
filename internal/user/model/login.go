@@ -1,6 +1,6 @@
 package model
 
-import "github.com/bukahou/geass-v3/pkg/binuuid"
+import "github.com/bukahou/geass/pkg/binuuid"
 
 import "time"
 

@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	clipv1 "github.com/bukahou/geass-v3/gen/media/clip/v1"
-	"github.com/bukahou/geass-v3/gen/media/clip/v1/clipv1connect"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
 )
 
 // API 是 ClipService 的 gRPC handler 层。

@@ -6,8 +6,8 @@ import (
 
 	"connectrpc.com/connect"
 
-	uraanimev1 "github.com/bukahou/geass-v3/gen/media/uraanime/v1"
-	"github.com/bukahou/geass-v3/gen/media/uraanime/v1/uraanimev1connect"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 )
 
 // API 是 UraAnimeService 的 gRPC handler 层。
