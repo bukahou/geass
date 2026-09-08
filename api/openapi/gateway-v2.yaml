@@ -710,7 +710,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/MediaRef' }
       responses:
-        '204': { description: 已收藏 (重复添加也是 204, 幂等) }
+        '204': { description: '已收藏 (重复添加也是 204, 幂等)' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/favorites/{mediaType}/{id}:
@@ -1198,8 +1198,8 @@ components:
       type: object
       required: [code, message]
       properties:
-        code:    { type: string, description: 稳定机器标识, 与 v1 同一套 }
-        message: { type: string, description: 中文文案, 可直接展示 }
+        code:    { type: string, description: '稳定机器标识, 与 v1 同一套' }
+        message: { type: string, description: '中文文案, 可直接展示' }
         traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
 
     MediaType:
@@ -1252,7 +1252,7 @@ components:
       required: [field, label, value]
       properties:
         field:  { $ref: '#/components/schemas/FacetField' }
-        label:  { type: string, description: 展示用中文标签, 如"工作室" }
+        label:  { type: string, description: '展示用中文标签, 如"工作室"' }
         value:  { type: string, description: 展示用文本; 多值时是第一个 }
         values:
           type: array
@@ -1407,7 +1407,7 @@ components:
       properties:
         card:   { $ref: '#/components/schemas/MediaCard' }
         date:   { type: string, format: date, description: 'JST 日期; 客户端可据此判断要不要换一张' }
-        reason: { type: string, description: 一句话说明, 如"来自你还没看过的动漫" }
+        reason: { type: string, description: '一句话说明, 如"来自你还没看过的动漫"' }
 
     MediaCard:
       type: object

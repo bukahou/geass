@@ -51,6 +51,13 @@ jobs:
       - name: Check auth contract sync
         run: python3 scripts/sync_auth_paths.py --check
 
+      # ⭐ 抓【Go 侧不会报、iOS 侧生不出来】那一类契约错 (2026-09-08 实测踩到)。
+      # flow mapping 里未加引号且含逗号的值会在逗号处断裂, kin-openapi 宽容放行,
+      # 而 swift-openapi-generator 直接拒绝整份文档。
+      # ⚠️ "Go 产物逐字节相同"验证不了契约合法性 —— 它只验证了产物没变。
+      - name: Lint OpenAPI contracts
+        run: python3 scripts/lint_openapi.py
+
       - name: Download modules
         run: go mod download
 
