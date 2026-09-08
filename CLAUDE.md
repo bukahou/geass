@@ -321,18 +321,22 @@ feature/xxx ──push──▶ test.yml (build+vet+test)                    ⛔
   用 `workflow_dispatch` 填 `services` 输入（逗号分隔，如 `web,web-admin`），
   ⛔ 不要改一行注释骗触发
 
-### 🔴 当前约束：禁止上 prod（用户 2026-09-06 裁定）
+### 🔴 常设规则：合并到 main 永远由用户拍板（2026-09-08 用户裁定）
 
-**geass 的开发尚未结束，期间禁止把代码送上生产。**具体是：
+> 用户原话：「合并到 main 依旧是需要我的判断。**任何时候你都不可以自动执行**。」
 
-- ⛔ 不合并 dev → main 的任何 PR（PR #66 已开但**冻结**，不要合）
-- ⛔ 不点 `geass`（prod）的 Argo SYNC
-- ✅ dev 分支照常开发、照常自动部署到 dev 环境，这条链路不受限制
+- ⛔ **Claude 在任何情况下都不得自行发起或完成 dev → main 的合并**
+- ⛔ 「上一次批准过」「CI 全绿」「用户说过要发布」**都不构成本次的授权**
+- ✅ 正确做法：把 PR 建好、等 CI 绿、**停下来告诉用户**，由用户明确说合，才执行 `gh pr merge <PR> --squash`
+- ✅ dev 分支照常开发、照常自动部署到 dev 环境，这条链路不受此限
 
-⚠️ **解除时的第一件事**：main 分支的 `release.yml` 是**旧版本**（无 `plan` job，
-且 config 仓路径指向早已不存在的目录）。⭐ **PR #66 已被本次改名取代并关闭** ——
-dev 分支的 `release.yml` 是完整的新版，squash 合过去会整体覆盖 main 的旧版，
-一次解决路径与版本两个问题。⛔ 不要再去合 PR #66。
+⚠️ **这条比它取代的那条更强。** 2026-09-06 的「开发未结束，禁止上 prod」是**临时冻结**，
+已于 2026-09-08 解除；而本条是**常设**的 —— 冻结会过期，这条不会。
+⛔ 不要因为看到「冻结已解除」就以为可以自行合并。
+
+⭐ 与之配套：**点 prod 的 Argo SYNC 同样是用户的动作**。真理源更新（CI 自动写 config 仓）
+与 apply 到集群是两件事，后者的人工门是刻意保留的。Claude 可以在用户要求时执行，
+但⛔ 不得在用户没说的情况下主动点。
 
 ### main 分支保护（纪律 + Claude 约束）
 
@@ -369,8 +373,8 @@ EOF
 ### Claude 行为约束
 
 - ✅ commit / push 前先 `git branch` 确认分支：日常开发应在 `feature/**`，⛔ 不是 dev
-- 🔴 **当前禁止上 prod**（见「分支策略」下的约束节）：不合 dev→main 的 PR，不点 prod 的 Argo SYNC
-- ✅ 用户说"发布 / 上线 / 推一版"时，先确认上一条约束是否已解除；解除后创建 dev → main PR：`gh pr create --base main --head dev`
+- 🔴 **合并 dev → main 永远要用户当场拍板**（见「分支策略」下的常设规则节）：⛔ 不得自行合并，也不得主动点 prod 的 Argo SYNC
+- ✅ 用户说"发布 / 上线 / 推一版"时，创建 PR：`gh pr create --base main --head dev`，**建好后停下来等用户点头**
 - ✅ **等 `build & vet` 变绿后**再手动合并：`gh pr merge <PR> --squash`
 - ❌ **不要用 `gh pr merge --auto`** —— 本仓 `allow_auto_merge: false`（Free 私仓，
   实测 `gh api repos/bukahou/geass` 确认），`--auto` 打不上时 **gh 不报错而是立即执行普通合并**。
@@ -489,7 +493,7 @@ web/ 与 web-admin/
     这三个框架因此出现在 go.mod, 是有意为之而非疏漏
 - ❌ **直接 push main**（必须经 dev → main PR + squash）
 - ❌ **直接 commit / push 到 dev**（日常开发在 `feature/**`，经 PR 合进 dev）
-- 🔴 **合并 dev → main 或点 prod 的 Argo SYNC**（开发未结束期间禁止上 prod，用户 2026-09-06 裁定）
+- 🔴 **自行合并 dev → main，或在用户没说的情况下主动点 prod 的 Argo SYNC**（常设规则，用户 2026-09-08 裁定：「任何时候你都不可以自动执行」）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）
 - ❌ **为 CF Pages 的静态副本做任何取舍**（它已不是基准，见「设计原则 #12」）
