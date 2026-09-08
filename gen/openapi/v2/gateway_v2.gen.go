@@ -387,10 +387,10 @@ type ServerInterface interface {
 	// 单个季度的作品
 	// (GET /api/v2/browse/anime/seasons/{year}/{season})
 	ListAnimeBySeason(w http.ResponseWriter, r *http.Request, year int, season Season, params ListAnimeBySeasonParams)
-	// 相关 —— 同工作室 / 同导演 / 同题材
+	// 相关 —— 同工作室 / 同题材
 	// (GET /api/v2/browse/anime/{id}/related)
 	GetAnimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 相关 —— 同女优 / 同系列 / 同片商 / 同题材
+	// 相关 —— 同女优 / 同片商 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -399,7 +399,7 @@ type ServerInterface interface {
 	// 相关 —— 同演员 / 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 相关 —— 同主演 / 同导演 / 同国家 / 同题材
+	// 相关 —— 同国家 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
@@ -408,7 +408,7 @@ type ServerInterface interface {
 	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 相关 —— 同工作室 / 同题材
+	// 相关 —— 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 相关 —— 同系列 / 同工作室 / 同题材
@@ -443,6 +443,12 @@ func (siw *ServerInterfaceWrapper) GetAlbumRelated(w http.ResponseWriter, r *htt
 		return
 	}
 
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAlbumRelated(w, r, id)
 	}))
@@ -459,6 +465,12 @@ func (siw *ServerInterfaceWrapper) ListAnimeAcrossSeasons(w http.ResponseWriter,
 
 	var err error
 	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListAnimeAcrossSeasonsParams
@@ -503,6 +515,12 @@ func (siw *ServerInterfaceWrapper) ListAnimeAcrossSeasons(w http.ResponseWriter,
 // QueryAnimeV2 operation middleware
 func (siw *ServerInterfaceWrapper) QueryAnimeV2(w http.ResponseWriter, r *http.Request) {
 
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.QueryAnimeV2(w, r)
 	}))
@@ -516,6 +534,12 @@ func (siw *ServerInterfaceWrapper) QueryAnimeV2(w http.ResponseWriter, r *http.R
 
 // ListAnimeSeasons operation middleware
 func (siw *ServerInterfaceWrapper) ListAnimeSeasons(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAnimeSeasons(w, r)
@@ -551,6 +575,12 @@ func (siw *ServerInterfaceWrapper) ListAnimeBySeason(w http.ResponseWriter, r *h
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "season", Err: err})
 		return
 	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListAnimeBySeasonParams
@@ -607,6 +637,12 @@ func (siw *ServerInterfaceWrapper) GetAnimeRelated(w http.ResponseWriter, r *htt
 		return
 	}
 
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAnimeRelated(w, r, id)
 	}))
@@ -655,6 +691,12 @@ func (siw *ServerInterfaceWrapper) BrowseByFacet(w http.ResponseWriter, r *http.
 
 	var err error
 	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params BrowseByFacetParams
@@ -782,6 +824,12 @@ func (siw *ServerInterfaceWrapper) GetDramaRelated(w http.ResponseWriter, r *htt
 		return
 	}
 
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDramaRelated(w, r, id)
 	}))
@@ -795,6 +843,12 @@ func (siw *ServerInterfaceWrapper) GetDramaRelated(w http.ResponseWriter, r *htt
 
 // GetLibraryOverview operation middleware
 func (siw *ServerInterfaceWrapper) GetLibraryOverview(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetLibraryOverview(w, r)
@@ -821,6 +875,12 @@ func (siw *ServerInterfaceWrapper) GetMovieRelated(w http.ResponseWriter, r *htt
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
 	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMovieRelated(w, r, id)
@@ -902,6 +962,12 @@ func (siw *ServerInterfaceWrapper) SearchAll(w http.ResponseWriter, r *http.Requ
 
 	var err error
 	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params SearchAllParams
@@ -1716,10 +1782,10 @@ type StrictServerInterface interface {
 	// 单个季度的作品
 	// (GET /api/v2/browse/anime/seasons/{year}/{season})
 	ListAnimeBySeason(ctx context.Context, request ListAnimeBySeasonRequestObject) (ListAnimeBySeasonResponseObject, error)
-	// 相关 —— 同工作室 / 同导演 / 同题材
+	// 相关 —— 同工作室 / 同题材
 	// (GET /api/v2/browse/anime/{id}/related)
 	GetAnimeRelated(ctx context.Context, request GetAnimeRelatedRequestObject) (GetAnimeRelatedResponseObject, error)
-	// 相关 —— 同女优 / 同系列 / 同片商 / 同题材
+	// 相关 —— 同女优 / 同片商 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(ctx context.Context, request GetAvRelatedRequestObject) (GetAvRelatedResponseObject, error)
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -1728,7 +1794,7 @@ type StrictServerInterface interface {
 	// 相关 —— 同演员 / 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(ctx context.Context, request GetClipRelatedRequestObject) (GetClipRelatedResponseObject, error)
-	// 相关 —— 同主演 / 同导演 / 同国家 / 同题材
+	// 相关 —— 同国家 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(ctx context.Context, request GetDramaRelatedRequestObject) (GetDramaRelatedResponseObject, error)
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
@@ -1737,7 +1803,7 @@ type StrictServerInterface interface {
 	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(ctx context.Context, request GetMovieRelatedRequestObject) (GetMovieRelatedResponseObject, error)
-	// 相关 —— 同工作室 / 同题材
+	// 相关 —— 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(ctx context.Context, request GetThreedRelatedRequestObject) (GetThreedRelatedResponseObject, error)
 	// 相关 —— 同系列 / 同工作室 / 同题材

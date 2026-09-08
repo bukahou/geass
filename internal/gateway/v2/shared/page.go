@@ -1,0 +1,193 @@
+package shared
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// ===== 分页游标 =====
+//
+// # ⚠️ 为什么 browse 的游标里装的是 offset
+//
+// v2 契约对外一律 cursor, 理由是"时间序、会变动的列表用 offset 会跳行或重复"——
+// 那条理由对 /me/* 成立 (正在看、日记、更新随时在变), 对 browse 【不成立】:
+// 媒体目录在用户浏览的几十秒里不会变, offset 语义是正确的。
+//
+// 而下游 media 的全部 RPC 都是 page/page_size —— 本批次承诺"零下游改动",
+// 所以这里【如实地】把 offset 包进不透明游标:
+//   · 对客户端: 是不透明串, 与将来的 cursor-native 端点用法完全一致, 换实现不用改客户端
+//   · 对服务端: 现在是 offset, 第二批起 /me/* 的新 RPC 会是真游标 (排序键 + 主键)
+//
+// ⛔ 不要因为"里面是 offset"就让客户端自己算 offset —— 那会把这个实现细节
+// 焊死在客户端上, 将来换成真游标时所有客户端都要改。
+//
+// # 编码
+//
+// base64url(JSON)。用 JSON 而不是拼字符串, 是为了将来加字段 (排序键、时间戳)
+// 时旧游标仍能解出来 —— 少一个字段就是零值, 不会解析失败。
+
+// cursorPayload 是游标的内部结构。⛔ 客户端不得依赖它。
+type cursorPayload struct {
+	// Offset 已跳过的条数。browse 用。
+	Offset int `json:"o,omitempty"`
+	// Key 排序键的值 (第二批起 /me/* 用真游标时填)。
+	Key string `json:"k,omitempty"`
+	// ID 主键, 与 Key 组成稳定的定位对 (同值行的 tiebreaker)。
+	ID int64 `json:"i,omitempty"`
+}
+
+// EncodeOffsetCursor 把 offset 编成不透明游标。offset<=0 返回空串 (契约: 无下一页则省略)。
+func EncodeOffsetCursor(offset int) string {
+	if offset <= 0 {
+		return ""
+	}
+	b, err := json.Marshal(cursorPayload{Offset: offset})
+	if err != nil {
+		// 结构是固定的, 编不出来只可能是运行时坏了; 返回空串 = 没有下一页,
+		// 比返回一个坏游标好 —— 后者会让客户端下一次请求 400。
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// DecodeOffsetCursor 解出 offset。
+//
+// ⚠️ 解不出来时返回 0 而不是报错: 一个坏游标 (用户手改 URL、版本换代)
+// 的正确表现是"从头开始", ⛔ 不是 400 —— 那会让客户端卡在一个再也翻不动的页面上。
+func DecodeOffsetCursor(cursor string) int {
+	if cursor == "" {
+		return 0
+	}
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return 0
+	}
+	var p cursorPayload
+	if json.Unmarshal(b, &p) != nil || p.Offset < 0 {
+		return 0
+	}
+	return p.Offset
+}
+
+// ===== limit =====
+
+// 契约: 默认 20, 最大 50; 超过按 50 处理【不报错】——
+// 客户端多要一点不是错误, 报错只会让它多写一段防御。
+const (
+	defaultLimit = 20
+	maxLimit     = 50
+)
+
+// ResolveLimit 归一化 limit。nil / <=0 → 默认; >50 → 50。
+func ResolveLimit(limit *int) int {
+	if limit == nil || *limit <= 0 {
+		return defaultLimit
+	}
+	if *limit > maxLimit {
+		return maxLimit
+	}
+	return *limit
+}
+
+// PageParams 把契约的 (limit, cursor) 翻译成下游的 (page, pageSize)。
+//
+// ⚠️ offset 不是 pageSize 整数倍时, 下游的 page 制表达不出来 ——
+// 本实现要求游标只由 NextCursor 生成 (它总是 offset+limit), 所以整除总成立。
+// ⛔ 若将来允许客户端自定义 limit 后翻页 (limit 中途变), 这里要改成
+// "取 ceil 后在应用层裁剪", 而不是默默算错。
+func PageParams(limit *int, cursor *string) (page, pageSize int32) {
+	size := ResolveLimit(limit)
+	off := 0
+	if cursor != nil {
+		off = DecodeOffsetCursor(*cursor)
+	}
+	return int32(off/size) + 1, int32(size)
+}
+
+// NextCursor 在"本页拿满了"时给出下一页游标; 否则返回空 (契约: 省略字段)。
+//
+// ⚠️ 判据是 got == limit 而不是 got > 0 —— 后者会在最后一页也给出游标,
+// 客户端多打一次空请求才知道到底了。
+func NextCursor(limit *int, cursor *string, got int) string {
+	size := ResolveLimit(limit)
+	if got < size {
+		return ""
+	}
+	off := 0
+	if cursor != nil {
+		off = DecodeOffsetCursor(*cursor)
+	}
+	return EncodeOffsetCursor(off + size)
+}
+
+// OptStr 把空串折成 nil (契约: 没有值就省略字段, ⛔ 不发 null)。
+func OptStr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// ===== 季度 =====
+//
+// DB / proto 里 season 是 "2026夏" 这样的中文串 (实测 46 个季度、零空值),
+// 而契约对外是 (year:int, season:enum)。两边的翻译【只在这里】发生。
+//
+// ⛔ 不要在 handler 里拼中文季度串 —— 一旦有第二处, "秋"与"秋季"这种
+// 差异就会开始漂移, 而它的症状是"某个季度永远查不到数据"。
+
+var seasonCN = map[string]string{
+	"winter": "冬",
+	"spring": "春",
+	"summer": "夏",
+	"autumn": "秋",
+}
+
+var seasonEN = map[string]string{
+	"冬": "winter",
+	"春": "spring",
+	"夏": "summer",
+	"秋": "autumn",
+}
+
+// SeasonKey 把 (2026, "summer") 拼成下游认的 "2026夏"。
+// season 不认识时返回空串 —— 调用方据此返回 400, ⛔ 不要拼出一个查不到的键。
+func SeasonKey(year int, season string) string {
+	cn, ok := seasonCN[strings.ToLower(season)]
+	if !ok {
+		return ""
+	}
+	return strconv.Itoa(year) + cn
+}
+
+// ParseSeasonKey 把 "2026夏" 拆回 (2026, "summer")。
+// 解不出来返回 ok=false —— DB 里若混进别的写法, 调用方跳过该条而不是报错。
+func ParseSeasonKey(key string) (year int, season string, ok bool) {
+	r := []rune(key)
+	if len(r) < 5 {
+		return 0, "", false
+	}
+	y, err := strconv.Atoi(string(r[:4]))
+	if err != nil {
+		return 0, "", false
+	}
+	en, ok2 := seasonEN[string(r[4:])]
+	if !ok2 {
+		return 0, "", false
+	}
+	return y, en, true
+}
+
+// SeasonSortKey 给季度一个可比较的序 (年 × 4 + 季), 用于"新到旧"排序。
+func SeasonSortKey(year int, season string) int {
+	order := map[string]int{"winter": 0, "spring": 1, "summer": 2, "autumn": 3}
+	return year*4 + order[strings.ToLower(season)]
+}
+
+// ErrBadSeason 是季度参数非法的错误文案 (中文, 给用户看)。
+func ErrBadSeason(season string) error {
+	return fmt.Errorf("季度参数不合法: %s", season)
+}

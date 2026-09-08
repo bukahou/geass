@@ -51,6 +51,18 @@ servers:
   - url: https://geass-api.bukahou.com
     description: 生产
 
+# ⭐⭐ v2 【整棵子树都需登录】—— 没有一个端点是匿名可访问的。
+#
+# ⚠️ 这与 v1 不同 (v1 的 /api/anime /api/drama … 是公开前缀)。理由:
+#   · v2 的浏览层【按权限出内容】—— 片库按权限决定出几段, 搜索决定出几组。
+#     匿名调用拿到的不是"少一点内容", 而是一个【看起来内容很少的库】,
+#     没有任何提示 —— 那比一个 401 难排查得多。
+#   · 网关的公开豁免是【精确路径 + 显式前缀例外】, 失败方向是"忘记登记 → 要求认证"。
+#     v2 不登记任何公开前缀, 于是新加的端点默认就是要认证的。
+#
+# ⛔ 因此本文件里【不出现】 `security: []` 覆盖。要放开匿名浏览的话,
+#    改的是网关配置 GEASS_GATEWAY_REST_PUBLIC_PREFIXES, 并同步改这里 ——
+#    ⚠️ 只改一处 = 契约与行为不一致。
 security:
   - bearerAuth: []
 
@@ -72,7 +84,6 @@ paths:
       description: |
         ⚠️ sections 按调用者权限过滤: 无 content:adult 时成人类型整段不返回。
         ⛔ 不能让未登录者从 count 推出库里有多少 av。
-      security: []
       responses:
         '200':
           description: OK
@@ -93,7 +104,6 @@ paths:
       operationId: listAnimeSeasons
       tags: [browse]
       summary: 在用季度清单 (新到旧) —— 供"跳到季度"
-      security: []
       responses:
         '200':
           description: OK
@@ -113,7 +123,6 @@ paths:
       operationId: listAnimeBySeason
       tags: [browse]
       summary: 单个季度的作品
-      security: []
       parameters:
         - { name: year,   in: path, required: true, schema: { type: integer, minimum: 1970, maximum: 2100 } }
         - { name: season, in: path, required: true, schema: { $ref: '#/components/schemas/Season' } }
@@ -133,7 +142,6 @@ paths:
       tags: [browse]
       summary: 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
       description: 每项自带 year/season, 客户端按 season 分组画吸顶头。
-      security: []
       parameters:
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -161,7 +169,6 @@ paths:
         ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
         ⚠️ body 只能是【过滤器】, 1:1 映射到 media.Anime.Query 一条 RPC。
         ⛔ 服务端不得按"填了哪个字段"选择调用哪个下游 RPC。
-      security: []
       x-read-only: true
       requestBody:
         required: true
@@ -183,8 +190,10 @@ paths:
     get:
       operationId: getAnimeRelated
       tags: [browse]
-      summary: 相关 —— 同工作室 / 同导演 / 同题材
-      security: []
+      summary: 相关 —— 同工作室 / 同题材
+      description: |
+        ⛔ 【无"同导演"】: 实测 105 部动漫有 88 个导演, 平均每人 1.2 部 ——
+        点进去几乎只有作品自己, 那不是推荐是噪声。数据长这样时不该做这个维度。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -195,7 +204,6 @@ paths:
       operationId: getMovieRelated
       tags: [browse]
       summary: 相关 —— 同主演 / 同导演 / 同题材 / 同国家
-      security: []
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -205,8 +213,10 @@ paths:
     get:
       operationId: getDramaRelated
       tags: [browse]
-      summary: 相关 —— 同主演 / 同导演 / 同国家 / 同题材
-      security: []
+      summary: 相关 —— 同国家 / 同题材
+      description: |
+        ⛔ 【无"同主演 / 同导演"】: 站内仅 4 部剧、3 个导演, 样本太小,
+        且下游无对应 RPC。⇒ 等剧集数量上来再补, ⛔ 不为 4 部作品加两个 RPC。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -217,7 +227,6 @@ paths:
       operationId: getAlbumRelated
       tags: [browse]
       summary: 相关 —— 同歌手 / 同分类
-      security: []
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -227,8 +236,12 @@ paths:
     get:
       operationId: getAvRelated
       tags: [browse]
-      summary: 相关 —— 同女优 / 同系列 / 同片商 / 同题材
-      description: '⚠️ 需登录 + content:adult'
+      summary: 相关 —— 同女优 / 同片商 / 同题材
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⛔ 【无"同系列"】: 实测 62 部有系列值, 却分布在 61 个不同系列里
+        (平均 1.0 部) —— 这个字段在站内实际上是"作品别名"而不是"系列",
+        做成维度只会得到空列表。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -251,8 +264,12 @@ paths:
     get:
       operationId: getThreedRelated
       tags: [browse]
-      summary: 相关 —— 同工作室 / 同题材
-      description: '⚠️ 需登录 + content:adult。studio 填充 21/29。'
+      summary: 相关 —— 同题材
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⚠️ 【"同工作室"待第二批】: studio 填充 21/29 且平均每个工作室 7 部,
+        ⭐ 这是唯一【有价值但缺 RPC】的维度 (其余四个缺口是数据本身不支持)。
+        下游 threed 服务无 ListByStudio, 而第一批承诺零下游改动 ⇒ 降级到第二批。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -283,7 +300,6 @@ paths:
         ⭐ 一个端点吃所有 facet, 但【不违反】一 URL 一操作:
         field 决定的是"用哪个索引查同一张表", 不是"调哪个下游服务";
         下游永远是 media.<mediaType>.ListBy<Field>, 一条固定的路径映射。
-      security: []
       parameters:
         - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
         - { name: field,     in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
@@ -310,7 +326,6 @@ paths:
         types 是【过滤器】(少调几个下游), 不是开关 ——
         无论传什么, 每个类型走的都是同一条 SearchByKeyword, 不存在分支。
         缺省 = 调用者有权看的全部类型。
-      security: []
       parameters:
         - { name: q,     in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
         - name: types

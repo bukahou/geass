@@ -1,0 +1,77 @@
+// Package v2 装配 API v2 的 BFF handler。
+//
+// # ⭐ 与 v1 的关系: 并行, 不相干
+//
+//	v1  mux.Handle("/api/",    corsMW(restAuthMW.Handler(bffV1)))
+//	v2  mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2)))
+//
+// Go 1.22+ 的 ServeMux 按【最长前缀】匹配, 所以 /api/v2/... 天然落到 v2,
+// 其余落到 v1 —— ⛔ 不需要在任何地方写"这个路径归谁"的判断。
+//
+// ⭐ 两者共用【同一个】restAuthMW 实例: 验签、权限查询、成人门禁、
+// 伪造身份头剥离全部同一套。v2 不新增任何认证逻辑 (那些在共享模块
+// gokit/localauth 与 user 服务里), 只是复用注入结果。
+package v2
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/browse"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// bffServer 组合各 feature handler 成完整的 v2 StrictServerInterface。
+//
+// 与 v1 同一个模式: 各 feature 的 Handler 实现各自那组方法, 嵌入即补齐。
+// 第二批起 me / library 的 handler 也嵌进来。
+type bffServer struct {
+	*browse.Handler
+}
+
+// ErrorWriter 由 gateway 包注入 —— v2 复用 v1 的错误分层与 traceId,
+// ⛔ 不另写一套 (两套错误格式会让客户端要写两份处理)。
+type ErrorWriter interface {
+	WriteError(w http.ResponseWriter, r *http.Request, err error)
+	WriteBindError(w http.ResponseWriter, r *http.Request, err error)
+}
+
+// NewHandler 构造 v2 BFF handler。
+func NewHandler(media *client.MediaClients, perms shared.PermissionSource, ew ErrorWriter, logger *slog.Logger) http.Handler {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	srv := &bffServer{
+		Handler: browse.NewHandler(media),
+	}
+
+	strictSI := api.NewStrictHandlerWithOptions(
+		srv,
+		[]api.StrictMiddlewareFunc{forwardMetadata(perms)},
+		api.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc:  ew.WriteBindError,
+			ResponseErrorHandlerFunc: ew.WriteError,
+		},
+	)
+	return api.HandlerWithOptions(strictSI, api.StdHTTPServerOptions{
+		ErrorHandlerFunc: ew.WriteBindError,
+	})
+}
+
+// forwardMetadata 把网关验签注入的 header 存进 ctx。
+//
+// 比 v1 多一步: 除了透传给下游的 metadata, 还把【权限集】解析进 ctx ——
+// v2 的 /browse/library 与 /search 要按权限过滤 sections / groups,
+// 那是在网关层做的判断 (下游不知道调用者是谁)。
+func forwardMetadata(perms shared.PermissionSource) api.StrictMiddlewareFunc {
+	return func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
+		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+			ctx = client.WithForwardedMetadata(ctx, r.Header)
+			ctx = shared.WithPermissions(ctx, r.Header, perms)
+			return f(ctx, w, r, request)
+		}
+	}
+}

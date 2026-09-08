@@ -23,6 +23,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
+	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/server"
 	"github.com/bukahou/gokit/localauth"
@@ -158,9 +159,14 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
-	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))     // 新 BFF: CORS → REST 验签/角色 → BFF
-	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff))) // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
-	mux.Handle("/", corsMW(authMW.Handler(router)))          // 旧 Connect 透传: 保留验签
+	// ⭐ v2 与 v1 并行。Go 1.22+ ServeMux 按【最长前缀】匹配,
+	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
+	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
+	bffV2 := gatewayv2.NewHandler(mediaClients, client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
+	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
+	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
+	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
+	mux.Handle("/", corsMW(authMW.Handler(router)))           // 旧 Connect 透传: 保留验签
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(
