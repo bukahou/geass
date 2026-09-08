@@ -5,6 +5,7 @@ import (
 	"time"
 
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
 // ⭐ 核心性质: 同一个人同一天永远是同一部, 换人或换天才变。
@@ -33,29 +34,19 @@ func Test今天一部_散列跨进程稳定(t *testing.T) {
 	}
 }
 
-// ⚠️ 候选池按权限收窄, 而不是"挑出来再换一部":
-// 后者会让挑中成人内容的那些天全部退化成固定的某几部。
-func Test今天一部_无权时成人类型整类不参与(t *testing.T) {
+// ⭐ 用户 2026-09-08 裁定: 私密内容不进案头 —— 而"今天一部"就在案头首屏。
+// ⚠️ 与权限【无关】: 有 content:adult 的人也不该在首页被推一部 av。
+// ⛔ 这条一旦回退成"按权限决定", 有权限的人的首页就会冒出私密封面。
+func Test今天一部_私密内容永不进候选池(t *testing.T) {
 	h := &Handler{}
-	no := h.candidates(false)
-	for _, c := range no {
-		if c.adult {
-			t.Fatalf("无 content:adult 时 %s 不该出现在候选池", c.typ)
+	for _, c := range h.candidates() {
+		if shared.IsAdultType(c.typ) {
+			t.Fatalf("%s 是私密类型, 不该出现在案头的候选池里", c.typ)
 		}
 	}
-	yes := h.candidates(true)
-	if len(yes) <= len(no) {
-		t.Fatalf("对照失败: 有权限时候选池 (%d) 应比无权限 (%d) 大", len(yes), len(no))
-	}
-	// 有权限时成人类型确实在里面 (否则上面的"大"可能来自别的原因)。
-	found := false
-	for _, c := range yes {
-		if c.typ == api.MediaTypeAv {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("有权限时 av 应在候选池里")
+	// 对照: 判据表本身没坏 —— 否则上面的循环可能只是因为"什么都不算私密"而通过。
+	if !shared.IsAdultType(api.MediaTypeAv) {
+		t.Fatal("对照失败: shared 的私密判据表坏了, 上面那条断言不算数")
 	}
 }
 
@@ -64,9 +55,8 @@ func Test今天一部_无权时成人类型整类不参与(t *testing.T) {
 func Test今天一部_候选池顺序固定(t *testing.T) {
 	want := []api.MediaType{
 		api.MediaTypeAnime, api.MediaTypeMovie, api.MediaTypeDrama,
-		api.MediaTypeAv, api.MediaTypeUraanime,
 	}
-	got := (&Handler{}).candidates(true)
+	got := (&Handler{}).candidates()
 	if len(got) != len(want) {
 		t.Fatalf("候选池有 %d 类, 期望 %d", len(got), len(want))
 	}

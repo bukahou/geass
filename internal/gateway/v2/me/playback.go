@@ -12,6 +12,23 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
+// hidePrivateFromFeed 报告某类型是否应当【被排除在案头与日记之外】。
+//
+// # ⭐ 用户 2026-09-08 裁定: 私密空间的观看默认【不进】案头与日记
+//
+// 理由是产品定位而不是技术: 案头是打开 app 第一眼看到的东西, 那里随时可能
+// 出现私密空间的封面是不可接受的 —— 哪怕这台设备只有一个人用。
+//
+// ⚠️⚠️ 这【不是】权限门禁, 与 content:adult 无关:
+// 有权限的人照样看不到它们出现在案头 —— 他要看就进私密空间。
+// ⛔ 所以不要把这里改成"按权限决定", 那会让有权限的人的首页又冒出封面来。
+//
+// ⚠️ 当前【写死】, 不可配置。规范里原本设计的是偏好项
+// privateSpace.includeInDiary (默认关), 但 /me/preferences 这一批还没做 ——
+// ⇒ 写死等价于"所有人都用默认值", 与设计一致。
+// ⛔ 将来加偏好时改的是这一个函数, 不要在各端点里各判一次。
+func hidePrivateFromFeed(mt api.MediaType) bool { return shared.IsAdultType(mt) }
+
 // continueMinPercent / continueMaxPercent 界定"看了一半"。
 //
 // 上界与下游算 is_completed 的门槛 (90%) 【刻意一致】—— 两处不一致的话,
@@ -48,9 +65,15 @@ func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinue
 		if p <= continueMinPercent || p >= continueMaxPercent {
 			continue
 		}
-		if s, ok := playStateOf(it); ok {
-			items = append(items, s)
+		s, ok := playStateOf(it)
+		if !ok {
+			continue
 		}
+		// ⭐ 私密空间的观看不进案头 (见 hidePrivateFromFeed)。
+		if hidePrivateFromFeed(s.MediaType) {
+			continue
+		}
+		items = append(items, s)
 	}
 	// ⚠️ nextCursor 按【下游返回的条数】算而不是过滤后的条数 ——
 	// 过滤掉多少条不影响下游还有没有下一页。
@@ -78,9 +101,19 @@ func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObj
 	raw := resp.Msg.GetPage().GetItems()
 	items := make([]api.PlayState, 0, len(raw))
 	for _, it := range raw {
-		if s, ok := playStateOf(it); ok {
-			items = append(items, s)
+		s, ok := playStateOf(it)
+		if !ok {
+			continue
 		}
+		// ⭐ 与案头同一条规则: 私密内容不进"我的历史"这个混合列表。
+		//
+		// ⚠️ 但【显式点名要某个成人类型时不过滤】—— 那是用户在私密空间里
+		// 主动查"我看过的 av", 意图明确。⛔ 那时还过滤就是把功能删掉了,
+		// 而且症状是"私密空间的历史永远是空的"。
+		if req.Params.MediaType == nil && hidePrivateFromFeed(s.MediaType) {
+			continue
+		}
+		items = append(items, s)
 	}
 	return api.ListHistory200JSONResponse{
 		Items:      items,
