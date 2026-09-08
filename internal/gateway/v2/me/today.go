@@ -8,10 +8,8 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
-	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
-	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -25,8 +23,7 @@ var jst = time.FixedZone("JST", 9*60*60)
 
 // todayCandidate 是候选池里的一类。
 type todayCandidate struct {
-	typ   api.MediaType
-	adult bool
+	typ api.MediaType
 	// count 返回该类型的总数; pick 取第 idx 条 (0 起)。
 	count func(context.Context) (int64, error)
 	pick  func(context.Context, int64) (api.MediaCard, bool, error)
@@ -43,13 +40,15 @@ type todayCandidate struct {
 // ⛔ 不要因为"这里已经有个挑选逻辑了"就往上加权重、加过滤, 那会变成一个
 // 没人能解释结果的黑盒, 而它本来的价值就是可解释 (今天就是这一部)。
 //
-// ⚠️ 候选池按权限收窄: 无 content:adult 时成人类型整类不参与 ——
-// ⛔ 不是"挑出来再换一部": 那样挑中成人内容的那些天会退化成固定的某几部。
+// ⚠️ 候选池【不含】私密内容, 且与权限无关 —— 见 candidates 的说明。
 func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObject) (api.GetTodayPickResponseObject, error) {
 	now := time.Now().In(jst)
 	date := now.Format("2006-01-02")
 
-	pool := h.candidates(shared.HasPermission(ctx, shared.PermContentAdult))
+	// ⭐ 候选池【永远】不含私密内容 —— "今天一部"也在案头上, 与"正在看"同一条规则
+	// (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
+	// 被推一部 av。⛔ 不要把 HasPermission 加回来。
+	pool := h.candidates()
 	if len(pool) == 0 {
 		return api.GetTodayPick204Response{}, nil
 	}
@@ -86,9 +85,13 @@ func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObj
 
 // candidates 组装候选池。
 //
+// ⭐ 【不含】任何私密类型 —— "今天一部"显示在案头首屏, 而用户 2026-09-08 裁定
+// 私密内容不进案头。⚠️ 这与权限无关: 有 content:adult 的人也一样,
+// 他要看就进私密空间。⛔ 不要加回一个 canAdult 参数。
+//
 // ⚠️ 顺序固定 —— 它参与取模, 变了会让所有人的"今天一部"跳一次。
 // ⛔ 加新类型请追加在末尾, 不要插在中间。
-func (h *Handler) candidates(canAdult bool) []todayCandidate {
+func (h *Handler) candidates() []todayCandidate {
 	all := []todayCandidate{
 		{typ: api.MediaTypeAnime, count: func(ctx context.Context) (int64, error) {
 			r, err := h.media.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
@@ -126,37 +129,13 @@ func (h *Handler) candidates(canAdult bool) []todayCandidate {
 			}
 			return firstCard(shared.CardsFromDrama(r.Msg.GetPage().GetItems()))
 		}},
-		{typ: api.MediaTypeAv, adult: true, count: func(ctx context.Context) (int64, error) {
-			r, err := h.media.Av.ListByOrder(ctx, client.NewMediaRequest(ctx, &avv1.ListByOrderRequest{
-				OrderBy: avv1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: 1}))
-			return totalOrErr(err, func() int64 { return r.Msg.GetPage().GetTotal() })
-		}, pick: func(ctx context.Context, idx int64) (api.MediaCard, bool, error) {
-			r, err := h.media.Av.ListByOrder(ctx, client.NewMediaRequest(ctx, &avv1.ListByOrderRequest{
-				OrderBy: avv1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: int32(idx) + 1, PageSize: 1}))
-			if err != nil {
-				return api.MediaCard{}, false, err
-			}
-			return firstCard(shared.CardsFromAV(r.Msg.GetPage().GetItems()))
-		}},
-		{typ: api.MediaTypeUraanime, adult: true, count: func(ctx context.Context) (int64, error) {
-			r, err := h.media.UraAnime.ListByOrder(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByOrderRequest{
-				OrderBy: uraanimev1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: 1}))
-			return totalOrErr(err, func() int64 { return r.Msg.GetPage().GetTotal() })
-		}, pick: func(ctx context.Context, idx int64) (api.MediaCard, bool, error) {
-			r, err := h.media.UraAnime.ListByOrder(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByOrderRequest{
-				OrderBy: uraanimev1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: int32(idx) + 1, PageSize: 1}))
-			if err != nil {
-				return api.MediaCard{}, false, err
-			}
-			return firstCard(shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()))
-		}},
 	}
-	if canAdult {
-		return all
-	}
+
+	// ⚠️ 兜底: 万一有人往上面的表里加了成人类型, 在这里挡掉 ——
+	// ⛔ 不要只靠"表里别写"这条约定, 约定不会在 CI 里失败。
 	out := all[:0:0]
 	for _, c := range all {
-		if !c.adult {
+		if !shared.IsAdultType(c.typ) {
 			out = append(out, c)
 		}
 	}

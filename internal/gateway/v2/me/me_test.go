@@ -102,11 +102,12 @@ func hist(id int64, mt string, pct float64, done bool) *historyv1.HistoryItem {
 // ⚠️ 用例里刻意放了三种该被滤掉的: 已看完 / 0% / 恰好 90%。
 func Test继续观看_只留看了一半的(t *testing.T) {
 	h := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{
-		hist(1, "anime", 30, false), // 留
-		hist(2, "anime", 95, true),  // 滤: 已看完
-		hist(3, "movie", 0, false),  // 滤: 还没开始
-		hist(4, "drama", 90, false), // 滤: 恰好到门槛 (与下游算 is_completed 的门槛一致)
-		hist(5, "av", 89.9, false),  // 留: 差一点点
+		hist(1, "anime", 30, false),   // 留
+		hist(2, "anime", 95, true),    // 滤: 已看完
+		hist(3, "movie", 0, false),    // 滤: 还没开始
+		hist(4, "drama", 90, false),   // 滤: 恰好到门槛 (与下游算 is_completed 的门槛一致)
+		hist(5, "av", 89.9, false),    // 滤: 私密内容不进案头 (用户 2026-09-08 裁定)
+		hist(6, "movie", 89.9, false), // 留: 差一点点
 	}}}
 	out, err := h.ListContinueWatching(context.Background(), api.ListContinueWatchingRequestObject{})
 	if err != nil {
@@ -116,8 +117,15 @@ func Test继续观看_只留看了一半的(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("期望留下 2 条, 实际 %d 条: %+v", len(got), got)
 	}
-	if got[0].MediaId != 1 || got[1].MediaId != 5 {
-		t.Fatalf("留下的应是 1 与 5, 实际 %d %d", got[0].MediaId, got[1].MediaId)
+	if got[0].MediaId != 1 || got[1].MediaId != 6 {
+		t.Fatalf("留下的应是 1 与 6, 实际 %d %d", got[0].MediaId, got[1].MediaId)
+	}
+	// ⭐ 第 5 条与第 6 条【进度完全相同】(89.9), 唯一差别是类型 ——
+	// 所以 5 被滤掉只可能是私密规则干的, ⛔ 不可能是进度门槛顺带滤的。
+	for _, g := range got {
+		if g.MediaType == api.MediaTypeAv {
+			t.Fatal("私密内容不该出现在案头的『接着看』里")
+		}
 	}
 	// 对照: 全都该滤掉时必须真的空 —— 否则上面的 2 条可能来自"根本没过滤"。
 	h2 := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{
@@ -164,6 +172,31 @@ func Test历史_未知类型跳过(t *testing.T) {
 	got := out.(api.ListHistory200JSONResponse).Items
 	if len(got) != 1 || got[0].MediaId != 1 {
 		t.Fatalf("应只留下能认出类型的那条, 实际 %+v", got)
+	}
+}
+
+// ⚠️ 默认排掉私密内容; 但【显式点名】某个成人类型时不排 ——
+// 那是用户在私密空间里主动查"我看过的 av", 意图明确。
+// ⛔ 那时还过滤就是把功能删掉了, 而症状是"私密空间的历史永远是空的"。
+func Test历史_显式点名成人类型时不过滤(t *testing.T) {
+	h := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{hist(1, "av", 30, false)}}}
+
+	out, err := h.ListHistory(context.Background(), api.ListHistoryRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(out.(api.ListHistory200JSONResponse).Items); n != 0 {
+		t.Fatalf("混合历史里不该出现私密内容, 实际 %d 条", n)
+	}
+
+	mt := api.MediaTypeAv
+	out2, err := h.ListHistory(context.Background(),
+		api.ListHistoryRequestObject{Params: api.ListHistoryParams{MediaType: &mt}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(out2.(api.ListHistory200JSONResponse).Items); n != 1 {
+		t.Fatalf("显式查 av 时应返回 1 条, 实际 %d —— 私密空间的历史页会是空的", n)
 	}
 }
 
