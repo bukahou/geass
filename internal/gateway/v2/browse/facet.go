@@ -2,7 +2,6 @@ package browse
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 
@@ -43,8 +42,8 @@ func (h *Handler) BrowseByFacet(ctx context.Context, req api.BrowseByFacetReques
 	// ⚠️ 八个 related 端点没有这个问题 (/api/v2/browse/av/{id}/related 前缀命中),
 	// 唯独这一个"维度写在参数里"的端点必须自己判。
 	// ⛔ 删掉这段的后果是: 任何登录用户都能列出全部 av —— 而路径看起来人畜无害。
-	if adultTypes[p.MediaType] && !shared.HasPermission(ctx, shared.PermContentAdult) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))
+	if err := shared.RequireAdult(ctx, p.MediaType); err != nil {
+		return nil, err
 	}
 
 	page, size := shared.PageParams(p.Limit, p.Cursor)

@@ -174,6 +174,42 @@ type AnimeSeasonCard struct {
 	Year   int       `json:"year"`
 }
 
+// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 片商 / 国家…
+// 客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
+// 去打 /browse/by-facet。
+// ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
+// 新类型上线时客户端零改动。
+type DetailFacet struct {
+	Field FacetField `json:"field"`
+
+	// Label 展示用中文标签
+	Label string `json:"label"`
+
+	// Value 展示用文本; 多值时是第一个
+	Value string `json:"value"`
+
+	// Values 多值属性的全部取值 (主演/女优/标签 id); 单值属性不带
+	Values *[]string `json:"values,omitempty"`
+}
+
+// Episode 一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
+// ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
+// 客户端永远拿到"一个列表", ⛔ 不判断单集还是多集 (设计原则 #11)。
+type Episode struct {
+	// DurationSeconds 曲目时长; 视频类不带
+	DurationSeconds *int `json:"durationSeconds,omitempty"`
+
+	// Lyrics 歌词; 仅曲目
+	Lyrics *string `json:"lyrics,omitempty"`
+	Num    int     `json:"num"`
+
+	// Title 有标题的才带 (动漫分集名 / 曲名)
+	Title *string `json:"title,omitempty"`
+
+	// Url ⭐ 后端拼好的完整播放 URL, ⛔ 客户端不得自己拼
+	Url string `json:"url"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Code 稳定机器标识
@@ -258,6 +294,27 @@ type MediaCardPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// MediaDetail defines model for MediaDetail.
+type MediaDetail struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card        MediaCard `json:"card"`
+	Description *string   `json:"description,omitempty"`
+
+	// Episodes ⚠️ 可能为空 (资源还没转码完) —— 此时客户端应显示"暂不可播"而不是空白播放器
+	Episodes []Episode     `json:"episodes"`
+	Facets   []DetailFacet `json:"facets"`
+
+	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 下游 history/favorite
+	// 调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+	// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
+	MyState *MyMediaState `json:"myState,omitempty"`
+
+	// Stills 剧照完整 URL; 仅 av / drama 有
+	Stills *[]string `json:"stills,omitempty"`
+	Tags   []TagRef  `json:"tags"`
+}
+
 // MediaRef 指向一个作品。⭐ 全站唯一的"作品坐标", ⛔ 不要再发明第二种写法。
 type MediaRef struct {
 	MediaId int64 `json:"mediaId"`
@@ -268,6 +325,20 @@ type MediaRef struct {
 
 // MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
 type MediaType string
+
+// MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 下游 history/favorite
+// 调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
+type MyMediaState struct {
+	// Episode 上次看到第几集
+	Episode         *int     `json:"episode,omitempty"`
+	IsCompleted     *bool    `json:"isCompleted,omitempty"`
+	IsFavorited     *bool    `json:"isFavorited,omitempty"`
+	ProgressPercent *float64 `json:"progressPercent,omitempty"`
+
+	// WatchedSeconds ⭐ 续播位置, 客户端据此 seek
+	WatchedSeconds *int `json:"watchedSeconds,omitempty"`
+}
 
 // PlayState 一条"我看过什么、看到哪"的记录。
 // ⚠️ card 可能缺失 —— 下游 enrich 时调 media 失败会降级成 null,
@@ -374,6 +445,12 @@ type SeasonRef struct {
 	Count  int    `json:"count"`
 	Season Season `json:"season"`
 	Year   int    `json:"year"`
+}
+
+// TagRef ⭐ 一直带着 id: 客户端点标签跳筛选时用 id 而不是名字 (名字会重、会改)。
+type TagRef struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
 }
 
 // TodayPick 首页"今天一部"。reason 是给用户看的一句话, ⛔ 不是算法解释。
@@ -566,6 +643,9 @@ type ServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 作品详情 —— 一次拿全, 打开即可播
+	// (GET /api/v2/detail/{mediaType}/{id})
+	GetMediaDetail(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
 	// 继续观看 —— 看了一半、还没看完的
 	// (GET /api/v2/me/continue)
 	ListContinueWatching(w http.ResponseWriter, r *http.Request, params ListContinueWatchingParams)
@@ -1133,6 +1213,47 @@ func (siw *ServerInterfaceWrapper) GetUraanimeRelated(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUraanimeRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMediaDetail operation middleware
+func (siw *ServerInterfaceWrapper) GetMediaDetail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMediaDetail(w, r, mediaType, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1813,6 +1934,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/continue", wrapper.ListContinueWatching)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.ListFavorites)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/favorites", wrapper.AddFavorite)
@@ -2394,6 +2516,60 @@ func (response GetUraanimeRelateddefaultJSONResponse) VisitGetUraanimeRelatedRes
 	return err
 }
 
+type GetMediaDetailRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Id        MediaId   `json:"id"`
+}
+
+type GetMediaDetailResponseObject interface {
+	VisitGetMediaDetailResponse(w http.ResponseWriter) error
+}
+
+type GetMediaDetail200JSONResponse MediaDetail
+
+func (response GetMediaDetail200JSONResponse) VisitGetMediaDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMediaDetail404JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetMediaDetail404JSONResponse) VisitGetMediaDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMediaDetaildefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMediaDetaildefaultJSONResponse) VisitGetMediaDetailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListContinueWatchingRequestObject struct {
 	Params ListContinueWatchingParams
 }
@@ -2912,6 +3088,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
+	// 作品详情 —— 一次拿全, 打开即可播
+	// (GET /api/v2/detail/{mediaType}/{id})
+	GetMediaDetail(ctx context.Context, request GetMediaDetailRequestObject) (GetMediaDetailResponseObject, error)
 	// 继续观看 —— 看了一半、还没看完的
 	// (GET /api/v2/me/continue)
 	ListContinueWatching(ctx context.Context, request ListContinueWatchingRequestObject) (ListContinueWatchingResponseObject, error)
@@ -3339,6 +3518,33 @@ func (sh *strictHandler) GetUraanimeRelated(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUraanimeRelatedResponseObject); ok {
 		if err := validResponse.VisitGetUraanimeRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMediaDetail operation middleware
+func (sh *strictHandler) GetMediaDetail(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
+	var request GetMediaDetailRequestObject
+
+	request.MediaType = mediaType
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMediaDetail(ctx, request.(GetMediaDetailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMediaDetail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMediaDetailResponseObject); ok {
+		if err := validResponse.VisitGetMediaDetailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

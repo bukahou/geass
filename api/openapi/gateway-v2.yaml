@@ -69,6 +69,8 @@ security:
 tags:
   - name: browse
     description: 浏览层 —— 内容本身
+  - name: detail
+    description: 详情层 —— 作品本身 (详情与播放合一)
   - name: me
     description: 个人层 —— 我与内容的关系 (历史 / 进度 / 收藏 / 追番)
   - name: search
@@ -588,6 +590,43 @@ paths:
         '204': { description: 候选池为空 (库里一部作品都没有) }
         default: { $ref: '#/components/responses/Error' }
 
+  # ==========================================================================
+  # detail —— 详情即播放页
+  #
+  # ⭐ 设计前提 (iOS 设计定稿): 点封面【直接进入详情+播放合一】的页面,
+  # ⛔ 没有单独的"播放页" —— 原设计里两者内容重复且播放页过于稀疏。
+  # ⇒ 这一个端点必须一次给全: 作品本身 + 分集/曲目 + 可点击的属性 + 我的状态。
+  # ⚠️ "相关推荐"【不在这里】—— 它是 /browse/{type}/{id}/related, 单独一次请求,
+  #    让详情页的首屏不必等推荐算完 (推荐要扇出 2-4 个下游)。
+  # ==========================================================================
+  /api/v2/detail/{mediaType}/{id}:
+    get:
+      operationId: getMediaDetail
+      tags: [detail]
+      summary: 作品详情 —— 一次拿全, 打开即可播
+      description: |
+        ⭐ 一个端点吃所有类型, 与 /browse/by-facet 同一个判据:
+        (mediaType) 决定的是"查哪张表", 每个值对应【一条固定的】下游 GetByID,
+        是一张静态路由表, ⛔ 表里没有 if。
+
+        ⚠️ 聚合了三次下游调用 (作品详情 / 我的进度 / 我的收藏态), 并发发出。
+        后两次失败【不影响】前一次: myState 整个省略, 详情照常返回 ——
+        ⛔ 因为"看不到自己看到第几分钟"不该让作品打不开。
+
+        ⚠️ 成人类型需 content:adult。门禁在 handler 内, 与 /browse/by-facet
+        同一处判据表 —— ⛔ 不依赖网关的路径前缀表 (那张表改起来在另一个仓)。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - $ref: '#/components/parameters/MediaId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaDetail' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
 # ============================================================================
 components:
   securitySchemes:
@@ -657,6 +696,83 @@ components:
       enum: [studio, director, actor, actress, series, maker, country, tag, artist, category]
 
     # ===== 个人层 =====
+
+    # ===== 详情 =====
+
+    TagRef:
+      type: object
+      description: '⭐ 一直带着 id: 客户端点标签跳筛选时用 id 而不是名字 (名字会重、会改)。'
+      required: [id, name]
+      properties:
+        id:   { type: integer, format: int64 }
+        name: { type: string }
+
+    Episode:
+      type: object
+      description: |
+        一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
+        ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
+        客户端永远拿到"一个列表", ⛔ 不判断单集还是多集 (设计原则 #11)。
+      required: [num, url]
+      properties:
+        num:   { type: integer, minimum: 1 }
+        title: { type: string, description: '有标题的才带 (动漫分集名 / 曲名)' }
+        url:   { type: string, description: '⭐ 后端拼好的完整播放 URL, ⛔ 客户端不得自己拼' }
+        durationSeconds: { type: integer, description: 曲目时长; 视频类不带 }
+        lyrics: { type: string, description: 歌词; 仅曲目 }
+
+    DetailFacet:
+      type: object
+      description: |
+        ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 片商 / 国家…
+        客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
+        去打 /browse/by-facet。
+        ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
+        新类型上线时客户端零改动。
+      required: [field, label, value]
+      properties:
+        field:  { $ref: '#/components/schemas/FacetField' }
+        label:  { type: string, description: 展示用中文标签, 如"工作室" }
+        value:  { type: string, description: 展示用文本; 多值时是第一个 }
+        values:
+          type: array
+          description: '多值属性的全部取值 (主演/女优/标签 id); 单值属性不带'
+          items: { type: string }
+
+    MyMediaState:
+      type: object
+      description: |
+        我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 下游 history/favorite
+        调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+        那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
+      properties:
+        isFavorited:     { type: boolean }
+        progressPercent: { type: number, format: double }
+        isCompleted:     { type: boolean }
+        episode:         { type: integer, description: 上次看到第几集 }
+        watchedSeconds:  { type: integer, description: '⭐ 续播位置, 客户端据此 seek' }
+
+    MediaDetail:
+      type: object
+      required: [card, episodes, tags, facets]
+      properties:
+        card:        { $ref: '#/components/schemas/MediaCard' }
+        description: { type: string }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/TagRef' }
+        facets:
+          type: array
+          items: { $ref: '#/components/schemas/DetailFacet' }
+        episodes:
+          type: array
+          description: '⚠️ 可能为空 (资源还没转码完) —— 此时客户端应显示"暂不可播"而不是空白播放器'
+          items: { $ref: '#/components/schemas/Episode' }
+        stills:
+          type: array
+          description: 剧照完整 URL; 仅 av / drama 有
+          items: { type: string }
+        myState: { $ref: '#/components/schemas/MyMediaState' }
 
     MediaRef:
       type: object

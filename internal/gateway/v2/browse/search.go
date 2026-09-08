@@ -90,7 +90,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 	results := make([][]api.MediaCard, len(searchOrder))
 	var wg sync.WaitGroup
 	for i, mt := range searchOrder {
-		if adultTypes[mt] && !canAdult {
+		if shared.IsAdultType(mt) && !canAdult {
 			continue // ⭐ 整组不出现
 		}
 		if want != nil && !want[mt] {

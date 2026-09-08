@@ -20,18 +20,6 @@ import (
 // libraryPreview 目录页每行显示几张封面。
 const libraryPreview = 3
 
-// adultTypes 是需要 content:adult 才可见的类型。
-//
-// ⚠️ 与网关 REST_ROLE_PREFIXES 里的 /api/v2/browse/{av,uraanime,threed,clip}
-// 【必须一致】。两处不一致的后果是: 门禁挡住了 related 端点, 但目录页仍然把
-// count 显示出来 —— 无权者据此就能推出库里有多少 av。⛔ 改一处必须改两处。
-//
-// ⭐ 本表还是 by-facet 与 search 的门禁依据 (那两处前缀门禁够不着, 见 facet.go)。
-var adultTypes = map[api.MediaType]bool{
-	api.MediaTypeAv: true, api.MediaTypeUraanime: true,
-	api.MediaTypeThreed: true, api.MediaTypeClip: true,
-}
-
 // GetLibraryOverview GET /api/v2/browse/library — 片库目录, 一次拿全。
 //
 // ⭐ 固定扇出: 无论调用者是谁, 都并发调同一组 ListByOrder。
@@ -120,7 +108,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	out := make([]res, len(jobs))
 	var wg sync.WaitGroup
 	for i, j := range jobs {
-		if adultTypes[j.typ] && !canAdult {
+		if shared.IsAdultType(j.typ) && !canAdult {
 			continue // ⭐ 整段不返回, ⛔ 不是"返回空 count"
 		}
 		wg.Add(1)
