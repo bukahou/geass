@@ -608,17 +608,21 @@ type TagRef struct {
 	Name string `json:"name"`
 }
 
-// TodayPick 首页"今天一部"。reason 是给用户看的一句话, ⛔ 不是算法解释。
+// TodayPick 案头"今天"那一段 —— 设计稿是【两格】: 左一部影视, 右一张专辑。
+// ⚠️ 两格【各自可缺】(库里没有对应内容时省略), ⛔ 客户端要能只画一格。
+// reason 是给用户看的一句话, ⛔ 不是算法解释。
 type TodayPick struct {
-	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
-	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
-	Card MediaCard `json:"card"`
+	// Album 右格 —— 专辑
+	Album *MediaCard `json:"album,omitempty"`
 
 	// Date JST 日期; 客户端可据此判断要不要换一张
 	Date openapi_types.Date `json:"date"`
 
 	// Reason 一句话说明, 如"来自你还没看过的动漫"
 	Reason *string `json:"reason,omitempty"`
+
+	// Video 左格 —— 影视
+	Video *MediaCard `json:"video,omitempty"`
 }
 
 // UpdateItem 一部"出了新集"的作品。

@@ -7,6 +7,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
@@ -49,19 +50,40 @@ func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObj
 	// (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
 	// 被推一部 av。⛔ 不要把 HasPermission 加回来。
 	pool := h.candidates()
-	if len(pool) == 0 {
-		return api.GetTodayPick204Response{}, nil
-	}
 
 	// ⚠️ 种子里【必须】有用户 id, 否则全站所有人同一天看到同一部 ——
 	// 取不到用户 id (理论上不会发生, v2 全树需登录) 时退化成按日期,
 	// ⛔ 而不是报错: 首页那张卡不该因为一个 header 缺失就整个不出。
 	seed := hashOf(userIDOf(ctx) + "|" + date)
 
-	// ⭐ 从种子决定的位置开始【顺序试】每一类, 而不是只试一类:
-	// 某一类可能一部作品都没有 (新站、或权限收窄后), 只试一次会返回 204,
-	// 而库里其实有内容。
+	// ⭐ 设计稿是【两格】: 左一部影视, 右一张专辑。
+	// ⚠️ 两格各自可缺 —— 库里没有专辑时右格省略, ⛔ 不能因此让整段消失。
+	out := api.TodayPick{Date: openapi_types.Date{Time: now}}
+	if card, typ, ok := pickFrom(ctx, pool, seed); ok {
+		out.Video = &card
+		r := reasonFor(typ)
+		out.Reason = &r
+	}
+	// ⚠️ 专辑用【不同的种子】(加一个常量偏移) —— 同一个种子会让两格在
+	// 候选池大小相近时长期同步变化, ⛔ 看起来像"两格是联动的"。
+	if card, _, ok := pickFrom(ctx, h.albumCandidates(), seed+0x9e3779b9); ok {
+		out.Album = &card
+	}
+	if out.Video == nil && out.Album == nil {
+		return api.GetTodayPick204Response{}, nil
+	}
+	return api.GetTodayPick200JSONResponse(out), nil
+}
+
+// pickFrom 从候选池里按种子挑一个。
+//
+// ⭐ 顺序试每一类而不是只试一类: 某一类可能一部作品都没有 (新站 / 权限收窄),
+// 只试一次会让这一格空掉, 而库里其实有内容。
+func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64) (api.MediaCard, api.MediaType, bool) {
 	n := uint64(len(pool))
+	if n == 0 {
+		return api.MediaCard{}, "", false
+	}
 	for i := uint64(0); i < n; i++ {
 		c := pool[(seed+i)%n]
 		total, err := c.count(ctx)
@@ -73,14 +95,30 @@ func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObj
 		if err != nil || !ok {
 			continue
 		}
-		reason := reasonFor(c.typ)
-		return api.GetTodayPick200JSONResponse{
-			Card:   card,
-			Date:   openapi_types.Date{Time: now},
-			Reason: &reason,
-		}, nil
+		return card, c.typ, true
 	}
-	return api.GetTodayPick204Response{}, nil
+	return api.MediaCard{}, "", false
+}
+
+// albumCandidates 是"今天"右格的候选池 —— 只有专辑。
+//
+// ⚠️ 与左格分开而不是合成一个池: 设计稿要的是【一部影视 + 一张专辑】,
+// 合成一个池的话某些天会变成两张专辑或两部影视。
+func (h *Handler) albumCandidates() []todayCandidate {
+	return []todayCandidate{{
+		typ: api.MediaTypeAlbum,
+		count: func(ctx context.Context) (int64, error) {
+			r, err := h.media.Album.ListAll(ctx, client.NewMediaRequest(ctx, &albumv1.ListAllRequest{Page: 1, PageSize: 1}))
+			return totalOrErr(err, func() int64 { return r.Msg.GetPage().GetTotal() })
+		},
+		pick: func(ctx context.Context, idx int64) (api.MediaCard, bool, error) {
+			r, err := h.media.Album.ListAll(ctx, client.NewMediaRequest(ctx, &albumv1.ListAllRequest{Page: int32(idx) + 1, PageSize: 1}))
+			if err != nil {
+				return api.MediaCard{}, false, err
+			}
+			return firstCard(shared.CardsFromAlbum(r.Msg.GetPage().GetItems()))
+		},
+	}}
 }
 
 // candidates 组装候选池。

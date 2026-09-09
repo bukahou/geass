@@ -1008,7 +1008,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TodayPick' }
             
-        '204': { description: 候选池为空 (库里一部作品都没有) }
+        '204': { description: 两格都空 (库里一部作品、一张专辑都没有) }
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
@@ -1659,10 +1659,15 @@ components:
 
     TodayPick:
       type: object
-      description: 首页"今天一部"。reason 是给用户看的一句话, ⛔ 不是算法解释。
-      required: [card, date]
+      description: |
+        案头"今天"那一段 —— 设计稿是【两格】: 左一部影视, 右一张专辑。
+        ⚠️ 两格【各自可缺】(库里没有对应内容时省略), ⛔ 客户端要能只画一格。
+        reason 是给用户看的一句话, ⛔ 不是算法解释。
+      required: [date]
       properties:
-        card:   { $ref: '#/components/schemas/MediaCard' }
+        video:  { allOf: [{ $ref: '#/components/schemas/MediaCard' }], description: 左格 —— 影视 }
+        album:  { allOf: [{ $ref: '#/components/schemas/MediaCard' }], description: 右格 —— 专辑 }
+
         date:   { type: string, format: date, description: 'JST 日期; 客户端可据此判断要不要换一张' }
         reason: { type: string, description: '一句话说明, 如"来自你还没看过的动漫"' }
 
