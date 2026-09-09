@@ -133,3 +133,30 @@ func Test推荐维度_byFacet支持季度(t *testing.T) {
 		t.Fatalf("movie + season 应报 invalid_argument, 实际 %v", err)
 	}
 }
+
+// ⛔ 标签清单本身就是信息 ——「库里有哪些题材的 av」不该对无权者可见。
+// ⚠️ 与 by-facet 同一处判据表, 而且门禁必须在【取数之前】(media 为 nil 时不 panic 就是证据)。
+func Test标签清单_成人类型需要权限(t *testing.T) {
+	h := &Handler{}
+	for _, mt := range []api.MediaType{
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+	} {
+		ctx := shared.WithPermissionSet(context.Background())
+		_, err := h.ListMediaTags(ctx, api.ListMediaTagsRequestObject{MediaType: mt})
+		if got := code(t, err); got != connect.CodePermissionDenied {
+			t.Fatalf("%s: 期望 permission_denied, 实际 %s", mt, got)
+		}
+	}
+}
+
+// ⚠️ album / track 没有标签表 —— 返回 400 而不是空列表。
+// ⛔ 空列表会让客户端以为"这个类型确实没有标签", 而实际是它根本没有这个维度,
+// 于是片库那一页会安静地空着而不是报错。
+func Test标签清单_无标签维度的类型报400(t *testing.T) {
+	h := &Handler{}
+	ctx := shared.WithPermissionSet(context.Background())
+	_, err := h.fetchTagCounts(ctx, api.MediaTypeAlbum, 10)
+	if got := code(t, err); got != connect.CodeInvalidArgument {
+		t.Fatalf("album 没有标签表, 期望 invalid_argument, 实际 %s", got)
+	}
+}

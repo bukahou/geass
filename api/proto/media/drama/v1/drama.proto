@@ -210,6 +210,25 @@ message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 message ListUsedTagIDsRequest {}
 message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
 
+// ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
+//
+// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// 聚合 drama_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
+// 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
+//
+// ⚠️ 出参仍然只有 tag_id 与 count, 名字由网关经 tag 服务 ListByIDs 解析 —— 守模块边界。
+// ⚠️ 顺序是 (count DESC, tag_id ASC): 第二键是【稳定性】用的, 否则同数标签
+// 每次返回的顺序可能不同, 而调用方"取前 N"会因此抖动。
+message ListUsedTagCountsRequest {
+  // limit 取前几个; <=0 表示全部。
+  int32 limit = 1;
+}
+message TagCount {
+  int64 tag_id = 1;
+  int32 count = 2;
+}
+message ListUsedTagCountsResponse { repeated TagCount items = 1; }
+
 // ListUsedCountries: 取所有【至少有一部 drama】的 country (去重)。
 // 用途: drama 地区筛选器 — 替代前端硬编码国家列表 (数据驱动)。
 // 返回 country code (CN/JP/KR/US...), 显示名由前端 i18n 映射。
@@ -261,6 +280,7 @@ service DramaService {
 
   // 筛选器选项 (供前端侧栏: 在用题材 / 在用地区, 数据驱动去硬编码)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
+  rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
   rpc ListUsedTypes(ListUsedTypesRequest) returns (ListUsedTypesResponse);   // 在用类型 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);   // 在用年份 (去重)

@@ -70,6 +70,10 @@ type Repository interface {
 	// 只扫 anime_tags 关联表, 不碰 anime 主表 / tags 字典表 (守模块边界)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
+	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
+	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+
 	// ListUsedX 取主表某筛选维度的在用值 (去重排序, 喂前端筛选下拉)。
 	ListUsedTypes(ctx context.Context) ([]string, error)
 	ListUsedStudios(ctx context.Context) ([]string, error)
@@ -471,4 +475,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	}
 
 	return items, total, nil
+}
+
+// ListUsedTagCounts 见接口注释。
+//
+// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return shared.ListUsedTagCounts(ctx, r.db, "anime_tags", limit)
 }

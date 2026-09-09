@@ -68,6 +68,9 @@ const (
 	// UraAnimeServiceListUsedTagIDsProcedure is the fully-qualified name of the UraAnimeService's
 	// ListUsedTagIDs RPC.
 	UraAnimeServiceListUsedTagIDsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedTagIDs"
+	// UraAnimeServiceListUsedTagCountsProcedure is the fully-qualified name of the UraAnimeService's
+	// ListUsedTagCounts RPC.
+	UraAnimeServiceListUsedTagCountsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedTagCounts"
 	// UraAnimeServiceListUsedSeriesProcedure is the fully-qualified name of the UraAnimeService's
 	// ListUsedSeries RPC.
 	UraAnimeServiceListUsedSeriesProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedSeries"
@@ -110,6 +113,7 @@ type UraAnimeServiceClient interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error)
 	ListUsedStudios(context.Context, *connect.Request[v1.ListUsedStudiosRequest]) (*connect.Response[v1.ListUsedStudiosResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
@@ -200,6 +204,12 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagIDs")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
+			httpClient,
+			baseURL+UraAnimeServiceListUsedTagCountsProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsedSeries: connect.NewClient[v1.ListUsedSeriesRequest, v1.ListUsedSeriesResponse](
 			httpClient,
 			baseURL+UraAnimeServiceListUsedSeriesProcedure,
@@ -264,6 +274,7 @@ type uraAnimeServiceClient struct {
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	query                  *connect.Client[v1.QueryRequest, v1.QueryResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
+	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listUsedSeries         *connect.Client[v1.ListUsedSeriesRequest, v1.ListUsedSeriesResponse]
 	listUsedStudios        *connect.Client[v1.ListUsedStudiosRequest, v1.ListUsedStudiosResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
@@ -329,6 +340,11 @@ func (c *uraAnimeServiceClient) ListUsedTagIDs(ctx context.Context, req *connect
 	return c.listUsedTagIDs.CallUnary(ctx, req)
 }
 
+// ListUsedTagCounts calls media.uraanime.v1.UraAnimeService.ListUsedTagCounts.
+func (c *uraAnimeServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return c.listUsedTagCounts.CallUnary(ctx, req)
+}
+
 // ListUsedSeries calls media.uraanime.v1.UraAnimeService.ListUsedSeries.
 func (c *uraAnimeServiceClient) ListUsedSeries(ctx context.Context, req *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error) {
 	return c.listUsedSeries.CallUnary(ctx, req)
@@ -386,6 +402,7 @@ type UraAnimeServiceHandler interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error)
 	ListUsedStudios(context.Context, *connect.Request[v1.ListUsedStudiosRequest]) (*connect.Response[v1.ListUsedStudiosResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
@@ -472,6 +489,12 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
+	uraAnimeServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
+		UraAnimeServiceListUsedTagCountsProcedure,
+		svc.ListUsedTagCounts,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	uraAnimeServiceListUsedSeriesHandler := connect.NewUnaryHandler(
 		UraAnimeServiceListUsedSeriesProcedure,
 		svc.ListUsedSeries,
@@ -544,6 +567,8 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceQueryHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListUsedTagIDsProcedure:
 			uraAnimeServiceListUsedTagIDsHandler.ServeHTTP(w, r)
+		case UraAnimeServiceListUsedTagCountsProcedure:
+			uraAnimeServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListUsedSeriesProcedure:
 			uraAnimeServiceListUsedSeriesHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListUsedStudiosProcedure:
@@ -611,6 +636,10 @@ func (UnimplementedUraAnimeServiceHandler) Query(context.Context, *connect.Reque
 
 func (UnimplementedUraAnimeServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedTagIDs is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedTagCounts is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error) {

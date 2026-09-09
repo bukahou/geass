@@ -63,6 +63,9 @@ const (
 	// MovieServiceListUsedTagIDsProcedure is the fully-qualified name of the MovieService's
 	// ListUsedTagIDs RPC.
 	MovieServiceListUsedTagIDsProcedure = "/media.movie.v1.MovieService/ListUsedTagIDs"
+	// MovieServiceListUsedTagCountsProcedure is the fully-qualified name of the MovieService's
+	// ListUsedTagCounts RPC.
+	MovieServiceListUsedTagCountsProcedure = "/media.movie.v1.MovieService/ListUsedTagCounts"
 	// MovieServiceListByDirectorProcedure is the fully-qualified name of the MovieService's
 	// ListByDirector RPC.
 	MovieServiceListByDirectorProcedure = "/media.movie.v1.MovieService/ListByDirector"
@@ -112,6 +115,7 @@ type MovieServiceClient interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 主创筛选
 	ListByDirector(context.Context, *connect.Request[v1.ListByDirectorRequest]) (*connect.Response[v1.ListByDirectorResponse], error)
 	ListUsedDirectors(context.Context, *connect.Request[v1.ListUsedDirectorsRequest]) (*connect.Response[v1.ListUsedDirectorsResponse], error)
@@ -181,6 +185,12 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+MovieServiceListUsedTagIDsProcedure,
 			connect.WithSchema(movieServiceMethods.ByName("ListUsedTagIDs")),
+			connect.WithClientOptions(opts...),
+		),
+		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
+			httpClient,
+			baseURL+MovieServiceListUsedTagCountsProcedure,
+			connect.WithSchema(movieServiceMethods.ByName("ListUsedTagCounts")),
 			connect.WithClientOptions(opts...),
 		),
 		listByDirector: connect.NewClient[v1.ListByDirectorRequest, v1.ListByDirectorResponse](
@@ -267,6 +277,7 @@ type movieServiceClient struct {
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
+	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listByDirector         *connect.Client[v1.ListByDirectorRequest, v1.ListByDirectorResponse]
 	listUsedDirectors      *connect.Client[v1.ListUsedDirectorsRequest, v1.ListUsedDirectorsResponse]
 	listByActor            *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
@@ -314,6 +325,11 @@ func (c *movieServiceClient) ListByTags(ctx context.Context, req *connect.Reques
 // ListUsedTagIDs calls media.movie.v1.MovieService.ListUsedTagIDs.
 func (c *movieServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return c.listUsedTagIDs.CallUnary(ctx, req)
+}
+
+// ListUsedTagCounts calls media.movie.v1.MovieService.ListUsedTagCounts.
+func (c *movieServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return c.listUsedTagCounts.CallUnary(ctx, req)
 }
 
 // ListByDirector calls media.movie.v1.MovieService.ListByDirector.
@@ -389,6 +405,7 @@ type MovieServiceHandler interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 主创筛选
 	ListByDirector(context.Context, *connect.Request[v1.ListByDirectorRequest]) (*connect.Response[v1.ListByDirectorResponse], error)
 	ListUsedDirectors(context.Context, *connect.Request[v1.ListUsedDirectorsRequest]) (*connect.Response[v1.ListUsedDirectorsResponse], error)
@@ -454,6 +471,12 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		MovieServiceListUsedTagIDsProcedure,
 		svc.ListUsedTagIDs,
 		connect.WithSchema(movieServiceMethods.ByName("ListUsedTagIDs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	movieServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
+		MovieServiceListUsedTagCountsProcedure,
+		svc.ListUsedTagCounts,
+		connect.WithSchema(movieServiceMethods.ByName("ListUsedTagCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
 	movieServiceListByDirectorHandler := connect.NewUnaryHandler(
@@ -544,6 +567,8 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 			movieServiceListByTagsHandler.ServeHTTP(w, r)
 		case MovieServiceListUsedTagIDsProcedure:
 			movieServiceListUsedTagIDsHandler.ServeHTTP(w, r)
+		case MovieServiceListUsedTagCountsProcedure:
+			movieServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case MovieServiceListByDirectorProcedure:
 			movieServiceListByDirectorHandler.ServeHTTP(w, r)
 		case MovieServiceListUsedDirectorsProcedure:
@@ -603,6 +628,10 @@ func (UnimplementedMovieServiceHandler) ListByTags(context.Context, *connect.Req
 
 func (UnimplementedMovieServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedTagIDs is not implemented"))
+}
+
+func (UnimplementedMovieServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedTagCounts is not implemented"))
 }
 
 func (UnimplementedMovieServiceHandler) ListByDirector(context.Context, *connect.Request[v1.ListByDirectorRequest]) (*connect.Response[v1.ListByDirectorResponse], error) {

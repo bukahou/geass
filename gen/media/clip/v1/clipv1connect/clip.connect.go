@@ -57,6 +57,9 @@ const (
 	// ClipServiceListUsedTagIDsProcedure is the fully-qualified name of the ClipService's
 	// ListUsedTagIDs RPC.
 	ClipServiceListUsedTagIDsProcedure = "/media.clip.v1.ClipService/ListUsedTagIDs"
+	// ClipServiceListUsedTagCountsProcedure is the fully-qualified name of the ClipService's
+	// ListUsedTagCounts RPC.
+	ClipServiceListUsedTagCountsProcedure = "/media.clip.v1.ClipService/ListUsedTagCounts"
 	// ClipServiceListByActorProcedure is the fully-qualified name of the ClipService's ListByActor RPC.
 	ClipServiceListByActorProcedure = "/media.clip.v1.ClipService/ListByActor"
 	// ClipServiceListUsedActorsProcedure is the fully-qualified name of the ClipService's
@@ -88,6 +91,7 @@ type ClipServiceClient interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 演员筛选 (clip 独有)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
 	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
@@ -152,6 +156,12 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("ListUsedTagIDs")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
+			httpClient,
+			baseURL+ClipServiceListUsedTagCountsProcedure,
+			connect.WithSchema(clipServiceMethods.ByName("ListUsedTagCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		listByActor: connect.NewClient[v1.ListByActorRequest, v1.ListByActorResponse](
 			httpClient,
 			baseURL+ClipServiceListByActorProcedure,
@@ -200,6 +210,7 @@ type clipServiceClient struct {
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
+	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listByActor            *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
 	listUsedActors         *connect.Client[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse]
 	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
@@ -241,6 +252,11 @@ func (c *clipServiceClient) ListByTags(ctx context.Context, req *connect.Request
 // ListUsedTagIDs calls media.clip.v1.ClipService.ListUsedTagIDs.
 func (c *clipServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return c.listUsedTagIDs.CallUnary(ctx, req)
+}
+
+// ListUsedTagCounts calls media.clip.v1.ClipService.ListUsedTagCounts.
+func (c *clipServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return c.listUsedTagCounts.CallUnary(ctx, req)
 }
 
 // ListByActor calls media.clip.v1.ClipService.ListByActor.
@@ -286,6 +302,7 @@ type ClipServiceHandler interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 演员筛选 (clip 独有)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
 	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
@@ -346,6 +363,12 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("ListUsedTagIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clipServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
+		ClipServiceListUsedTagCountsProcedure,
+		svc.ListUsedTagCounts,
+		connect.WithSchema(clipServiceMethods.ByName("ListUsedTagCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	clipServiceListByActorHandler := connect.NewUnaryHandler(
 		ClipServiceListByActorProcedure,
 		svc.ListByActor,
@@ -398,6 +421,8 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 			clipServiceListByTagsHandler.ServeHTTP(w, r)
 		case ClipServiceListUsedTagIDsProcedure:
 			clipServiceListUsedTagIDsHandler.ServeHTTP(w, r)
+		case ClipServiceListUsedTagCountsProcedure:
+			clipServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case ClipServiceListByActorProcedure:
 			clipServiceListByActorHandler.ServeHTTP(w, r)
 		case ClipServiceListUsedActorsProcedure:
@@ -445,6 +470,10 @@ func (UnimplementedClipServiceHandler) ListByTags(context.Context, *connect.Requ
 
 func (UnimplementedClipServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListUsedTagIDs is not implemented"))
+}
+
+func (UnimplementedClipServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListUsedTagCounts is not implemented"))
 }
 
 func (UnimplementedClipServiceHandler) ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error) {
