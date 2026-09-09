@@ -195,3 +195,8 @@ func tagIDs(v string) ([]int64, error) {
 	}
 	return []int64{id}, nil
 }
+
+// errTagsUnsupported 该类型没有标签维度。
+func errTagsUnsupported(mt api.MediaType) error {
+	return fmt.Errorf("%s 没有标签维度", mt)
+}

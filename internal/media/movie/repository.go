@@ -25,6 +25,10 @@ type Repository interface {
 	ListTagIDsByMovieID(ctx context.Context, movieID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
+	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
+	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+
 	// 主创 / 地区筛选: 三者都是逗号分隔多值列, 走 FIND_IN_SET 精确 token 匹配。
 	ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error)
 	ListUsedDirectors(ctx context.Context) ([]string, error)
@@ -260,4 +264,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// ListUsedTagCounts 见接口注释。
+//
+// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return shared.ListUsedTagCounts(ctx, r.db, "movie_tags", limit)
 }

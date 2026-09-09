@@ -44,6 +44,9 @@ type Service interface {
 	GetTagIDs(ctx context.Context, threedID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
 	DecrementFavoriteCount(ctx context.Context, id int64) error
@@ -203,4 +206,9 @@ func (s *service) buildEpisodes(t *Threed) []Episode {
 		})
 	}
 	return eps
+}
+
+// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return s.repo.ListUsedTagCounts(ctx, limit)
 }

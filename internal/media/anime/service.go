@@ -77,6 +77,9 @@ type Service interface {
 	// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 用于"在用标签"筛选器。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+
 	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
 	ListUsedTypes(ctx context.Context) ([]string, error)
 	ListUsedStudios(ctx context.Context) ([]string, error)
@@ -443,4 +446,9 @@ func (s *service) buildEpisodeURL(a *Anime, episodeNum int32) string {
 		return ""
 	}
 	return s.urlBuilder.BuildMultiEpisodeURL(a.MediaFolder, a.MediaFormat, episodeNum)
+}
+
+// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return s.repo.ListUsedTagCounts(ctx, limit)
 }

@@ -407,8 +407,11 @@ paths:
     get:
       operationId: getAnimeRelated
       tags: [browse]
-      summary: 相关 —— 同工作室 / 同题材
+      summary: 相关 —— 同季度 / 同工作室 / 同题材
       description: |
+        ⭐ 【"同季度"排第一】: 2026-09-09 实测它是本类型分布最好的维度 ——
+        46 个季度平均 2.3 部、覆盖 86/105; 而"同工作室"是 58 个平均 1.8 部、覆盖 66/105。
+        追番的人最想问的本来就是"这一季还有什么"。
         ⛔ 【无"同导演"】: 实测 105 部动漫有 88 个导演, 平均每人 1.2 部 ——
         点进去几乎只有作品自己, 那不是推荐是噪声。数据长这样时不该做这个维度。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
@@ -496,7 +499,7 @@ paths:
     get:
       operationId: getClipRelated
       tags: [browse]
-      summary: 相关 —— 同演员 / 同题材
+      summary: 相关 —— 同题材
       description: |
         ⚠️ 需登录 + content:adult
         ⛔ maker 填充 0/50, 该维度不可用, 已从设计中移除。
@@ -508,6 +511,44 @@ paths:
   # ==========================================================================
   # browse · facet 跳转
   # ==========================================================================
+  /api/v2/browse/{mediaType}/tags:
+    get:
+      operationId: listMediaTags
+      tags: [browse]
+      summary: 某类型的在用标签 + 作品数 (按作品数倒序)
+      description: |
+        ⭐ 片库内容页按标签分段, 段头是「异世界 23 全部 ›」—— 标签名 + 作品数,
+        且段的顺序是【按作品数从多到少取前 N】。这个端点就是那份清单。
+
+        ⚠️ 顺序是 (count 倒序, 同数按 tagId 升序)。第二排序键是【稳定性】用的 ——
+        只按 count 排的话同数标签每次顺序可能不同, 用户刷新一下分段顺序就变了。
+        ⇒ 客户端【直接取前 N】即可, ⛔ 不必自己排。
+
+        ⚠️ 只返回【至少有一部作品】的标签 —— 字典里的预留标签不会出现。
+        ⛔ 因此 count 恒 ≥ 1, 不会有空段。
+
+        ⚠️ 成人类型需 content:adult (与 by-facet 同一处判据表)。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - name: limit
+          in: query
+          required: false
+          description: '取前几个; 缺省 10, 最大 50'
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/TagCount' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/by-facet:
     get:
       operationId: browseByFacet
@@ -1397,6 +1438,15 @@ components:
     # ===== 个人层 =====
 
     # ===== 详情 =====
+
+    TagCount:
+      type: object
+      description: 一个标签及其在该类型下的作品数。
+      required: [id, name, count]
+      properties:
+        id:    { type: integer, format: int64 }
+        name:  { type: string, description: '⚠️ 取不到名字时是空串 —— 客户端应跳过该段而不是渲染一个无名段头' }
+        count: { type: integer, minimum: 1 }
 
     TagRef:
       type: object

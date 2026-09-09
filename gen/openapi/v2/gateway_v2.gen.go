@@ -613,6 +613,15 @@ type SeasonRef struct {
 	Year   int    `json:"year"`
 }
 
+// TagCount 一个标签及其在该类型下的作品数。
+type TagCount struct {
+	Count int   `json:"count"`
+	Id    int64 `json:"id"`
+
+	// Name ⚠️ 取不到名字时是空串 —— 客户端应跳过该段而不是渲染一个无名段头
+	Name string `json:"name"`
+}
+
 // TagRef ⭐ 一直带着 id: 客户端点标签跳筛选时用 id 而不是名字 (名字会重、会改)。
 type TagRef struct {
 	Id   int64  `json:"id"`
@@ -710,6 +719,12 @@ type BrowseByFacetParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMediaTagsParams defines parameters for ListMediaTags.
+type ListMediaTagsParams struct {
+	// Limit 取前几个; 缺省 10, 最大 50
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListCollectionsParams defines parameters for ListCollections.
@@ -875,7 +890,7 @@ type ServerInterface interface {
 	// 单个季度的作品
 	// (GET /api/v2/browse/anime/seasons/{year}/{season})
 	ListAnimeBySeason(w http.ResponseWriter, r *http.Request, year int, season Season, params ListAnimeBySeasonParams)
-	// 相关 —— 同工作室 / 同题材
+	// 相关 —— 同季度 / 同工作室 / 同题材
 	// (GET /api/v2/browse/anime/{id}/related)
 	GetAnimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 相关 —— 同女优 / 同片商 / 同题材
@@ -884,7 +899,7 @@ type ServerInterface interface {
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
 	// (GET /api/v2/browse/by-facet)
 	BrowseByFacet(w http.ResponseWriter, r *http.Request, params BrowseByFacetParams)
-	// 相关 —— 同演员 / 同题材
+	// 相关 —— 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 相关 —— 同国家 / 同题材
@@ -902,6 +917,9 @@ type ServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 某类型的在用标签 + 作品数 (按作品数倒序)
+	// (GET /api/v2/browse/{mediaType}/tags)
+	ListMediaTags(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListMediaTagsParams)
 	// 作品详情 —— 一次拿全, 打开即可播
 	// (GET /api/v2/detail/{mediaType}/{id})
 	GetMediaDetail(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
@@ -1511,6 +1529,54 @@ func (siw *ServerInterfaceWrapper) GetUraanimeRelated(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUraanimeRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMediaTags operation middleware
+func (siw *ServerInterfaceWrapper) ListMediaTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMediaTagsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMediaTags(w, r, mediaType, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2780,6 +2846,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/tags", wrapper.ListMediaTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/collections", wrapper.ListCollections)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/collections", wrapper.CreateCollection)
@@ -3364,6 +3431,48 @@ type GetUraanimeRelateddefaultJSONResponse struct {
 }
 
 func (response GetUraanimeRelateddefaultJSONResponse) VisitGetUraanimeRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMediaTagsRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Params    ListMediaTagsParams
+}
+
+type ListMediaTagsResponseObject interface {
+	VisitListMediaTagsResponse(w http.ResponseWriter) error
+}
+
+type ListMediaTags200JSONResponse struct {
+	Items []TagCount `json:"items"`
+}
+
+func (response ListMediaTags200JSONResponse) VisitListMediaTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMediaTagsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListMediaTagsdefaultJSONResponse) VisitListMediaTagsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4539,7 +4648,7 @@ type StrictServerInterface interface {
 	// 单个季度的作品
 	// (GET /api/v2/browse/anime/seasons/{year}/{season})
 	ListAnimeBySeason(ctx context.Context, request ListAnimeBySeasonRequestObject) (ListAnimeBySeasonResponseObject, error)
-	// 相关 —— 同工作室 / 同题材
+	// 相关 —— 同季度 / 同工作室 / 同题材
 	// (GET /api/v2/browse/anime/{id}/related)
 	GetAnimeRelated(ctx context.Context, request GetAnimeRelatedRequestObject) (GetAnimeRelatedResponseObject, error)
 	// 相关 —— 同女优 / 同片商 / 同题材
@@ -4548,7 +4657,7 @@ type StrictServerInterface interface {
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
 	// (GET /api/v2/browse/by-facet)
 	BrowseByFacet(ctx context.Context, request BrowseByFacetRequestObject) (BrowseByFacetResponseObject, error)
-	// 相关 —— 同演员 / 同题材
+	// 相关 —— 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(ctx context.Context, request GetClipRelatedRequestObject) (GetClipRelatedResponseObject, error)
 	// 相关 —— 同国家 / 同题材
@@ -4566,6 +4675,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
+	// 某类型的在用标签 + 作品数 (按作品数倒序)
+	// (GET /api/v2/browse/{mediaType}/tags)
+	ListMediaTags(ctx context.Context, request ListMediaTagsRequestObject) (ListMediaTagsResponseObject, error)
 	// 作品详情 —— 一次拿全, 打开即可播
 	// (GET /api/v2/detail/{mediaType}/{id})
 	GetMediaDetail(ctx context.Context, request GetMediaDetailRequestObject) (GetMediaDetailResponseObject, error)
@@ -5035,6 +5147,33 @@ func (sh *strictHandler) GetUraanimeRelated(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUraanimeRelatedResponseObject); ok {
 		if err := validResponse.VisitGetUraanimeRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMediaTags operation middleware
+func (sh *strictHandler) ListMediaTags(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListMediaTagsParams) {
+	var request ListMediaTagsRequestObject
+
+	request.MediaType = mediaType
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMediaTags(ctx, request.(ListMediaTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMediaTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMediaTagsResponseObject); ok {
+		if err := validResponse.VisitListMediaTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

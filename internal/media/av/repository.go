@@ -3,6 +3,7 @@ package av
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
 )
@@ -28,6 +29,10 @@ type Repository interface {
 
 	// ListUsedTagIDs 取所有被【至少一部 av 关联】过的 tag_id (去重)。题材筛选器用。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
+	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
+	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListActresses 取所有 av 的演员名 (去重)。演员筛选器用。
 	ListActresses(ctx context.Context) ([]string, error)
 	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
@@ -354,4 +359,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	}
 
 	return items, total, nil
+}
+
+// ListUsedTagCounts 见接口注释。
+//
+// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return shared.ListUsedTagCounts(ctx, r.db, "av_tags", limit)
 }

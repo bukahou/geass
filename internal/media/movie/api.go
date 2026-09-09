@@ -199,3 +199,18 @@ func internalErr(err error) error {
 func notFound(resource string) error {
 	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
 }
+
+// ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。
+//
+// ⚠️ 出参只有 tag_id 与 count; 名字由网关经 tag 服务解析 (守模块边界)。
+func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[moviev1.ListUsedTagCountsRequest]) (*connect.Response[moviev1.ListUsedTagCountsResponse], error) {
+	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	items := make([]*moviev1.TagCount, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &moviev1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+	}
+	return connect.NewResponse(&moviev1.ListUsedTagCountsResponse{Items: items}), nil
+}

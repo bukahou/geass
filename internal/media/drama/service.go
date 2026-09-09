@@ -64,6 +64,9 @@ type Service interface {
 
 	// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListUsedCountries 取 drama 在用地区 (去重 country code)。
 	ListUsedCountries(ctx context.Context) ([]string, error)
 	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
@@ -413,4 +416,9 @@ func (s *service) enrichImageURLs(d *Drama) {
 	}
 	d.CoverURL = s.urlBuilder.BuildCoverURL(d.CoverURL)
 	d.BackdropURL = s.urlBuilder.BuildCoverURL(d.BackdropURL)
+}
+
+// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return s.repo.ListUsedTagCounts(ctx, limit)
 }

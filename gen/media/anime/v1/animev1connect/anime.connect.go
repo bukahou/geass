@@ -75,6 +75,9 @@ const (
 	// AnimeServiceListUsedTagIDsProcedure is the fully-qualified name of the AnimeService's
 	// ListUsedTagIDs RPC.
 	AnimeServiceListUsedTagIDsProcedure = "/media.anime.v1.AnimeService/ListUsedTagIDs"
+	// AnimeServiceListUsedTagCountsProcedure is the fully-qualified name of the AnimeService's
+	// ListUsedTagCounts RPC.
+	AnimeServiceListUsedTagCountsProcedure = "/media.anime.v1.AnimeService/ListUsedTagCounts"
 	// AnimeServiceListUsedTypesProcedure is the fully-qualified name of the AnimeService's
 	// ListUsedTypes RPC.
 	AnimeServiceListUsedTypesProcedure = "/media.anime.v1.AnimeService/ListUsedTypes"
@@ -125,6 +128,7 @@ type AnimeServiceClient interface {
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListUsedTypes(context.Context, *connect.Request[v1.ListUsedTypesRequest]) (*connect.Response[v1.ListUsedTypesResponse], error)
 	ListUsedStudios(context.Context, *connect.Request[v1.ListUsedStudiosRequest]) (*connect.Response[v1.ListUsedStudiosResponse], error)
 	ListUsedSeasons(context.Context, *connect.Request[v1.ListUsedSeasonsRequest]) (*connect.Response[v1.ListUsedSeasonsResponse], error)
@@ -228,6 +232,12 @@ func NewAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(animeServiceMethods.ByName("ListUsedTagIDs")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
+			httpClient,
+			baseURL+AnimeServiceListUsedTagCountsProcedure,
+			connect.WithSchema(animeServiceMethods.ByName("ListUsedTagCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsedTypes: connect.NewClient[v1.ListUsedTypesRequest, v1.ListUsedTypesResponse](
 			httpClient,
 			baseURL+AnimeServiceListUsedTypesProcedure,
@@ -306,6 +316,7 @@ type animeServiceClient struct {
 	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
 	query                  *connect.Client[v1.QueryRequest, v1.QueryResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
+	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listUsedTypes          *connect.Client[v1.ListUsedTypesRequest, v1.ListUsedTypesResponse]
 	listUsedStudios        *connect.Client[v1.ListUsedStudiosRequest, v1.ListUsedStudiosResponse]
 	listUsedSeasons        *connect.Client[v1.ListUsedSeasonsRequest, v1.ListUsedSeasonsResponse]
@@ -383,6 +394,11 @@ func (c *animeServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Re
 	return c.listUsedTagIDs.CallUnary(ctx, req)
 }
 
+// ListUsedTagCounts calls media.anime.v1.AnimeService.ListUsedTagCounts.
+func (c *animeServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return c.listUsedTagCounts.CallUnary(ctx, req)
+}
+
 // ListUsedTypes calls media.anime.v1.AnimeService.ListUsedTypes.
 func (c *animeServiceClient) ListUsedTypes(ctx context.Context, req *connect.Request[v1.ListUsedTypesRequest]) (*connect.Response[v1.ListUsedTypesResponse], error) {
 	return c.listUsedTypes.CallUnary(ctx, req)
@@ -452,6 +468,7 @@ type AnimeServiceHandler interface {
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListUsedTypes(context.Context, *connect.Request[v1.ListUsedTypesRequest]) (*connect.Response[v1.ListUsedTypesResponse], error)
 	ListUsedStudios(context.Context, *connect.Request[v1.ListUsedStudiosRequest]) (*connect.Response[v1.ListUsedStudiosResponse], error)
 	ListUsedSeasons(context.Context, *connect.Request[v1.ListUsedSeasonsRequest]) (*connect.Response[v1.ListUsedSeasonsResponse], error)
@@ -551,6 +568,12 @@ func NewAnimeServiceHandler(svc AnimeServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(animeServiceMethods.ByName("ListUsedTagIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
+	animeServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
+		AnimeServiceListUsedTagCountsProcedure,
+		svc.ListUsedTagCounts,
+		connect.WithSchema(animeServiceMethods.ByName("ListUsedTagCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	animeServiceListUsedTypesHandler := connect.NewUnaryHandler(
 		AnimeServiceListUsedTypesProcedure,
 		svc.ListUsedTypes,
@@ -639,6 +662,8 @@ func NewAnimeServiceHandler(svc AnimeServiceHandler, opts ...connect.HandlerOpti
 			animeServiceQueryHandler.ServeHTTP(w, r)
 		case AnimeServiceListUsedTagIDsProcedure:
 			animeServiceListUsedTagIDsHandler.ServeHTTP(w, r)
+		case AnimeServiceListUsedTagCountsProcedure:
+			animeServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case AnimeServiceListUsedTypesProcedure:
 			animeServiceListUsedTypesHandler.ServeHTTP(w, r)
 		case AnimeServiceListUsedStudiosProcedure:
@@ -718,6 +743,10 @@ func (UnimplementedAnimeServiceHandler) Query(context.Context, *connect.Request[
 
 func (UnimplementedAnimeServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.ListUsedTagIDs is not implemented"))
+}
+
+func (UnimplementedAnimeServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.ListUsedTagCounts is not implemented"))
 }
 
 func (UnimplementedAnimeServiceHandler) ListUsedTypes(context.Context, *connect.Request[v1.ListUsedTypesRequest]) (*connect.Response[v1.ListUsedTypesResponse], error) {
