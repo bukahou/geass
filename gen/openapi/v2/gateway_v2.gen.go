@@ -91,6 +91,7 @@ const (
 	FacetFieldCountry  FacetField = "country"
 	FacetFieldDirector FacetField = "director"
 	FacetFieldMaker    FacetField = "maker"
+	FacetFieldSeason   FacetField = "season"
 	FacetFieldSeries   FacetField = "series"
 	FacetFieldStudio   FacetField = "studio"
 	FacetFieldTag      FacetField = "tag"
@@ -112,6 +113,8 @@ func (e FacetField) Valid() bool {
 	case FacetFieldDirector:
 		return true
 	case FacetFieldMaker:
+		return true
+	case FacetFieldSeason:
 		return true
 	case FacetFieldSeries:
 		return true
@@ -275,6 +278,9 @@ type DayCount struct {
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
 // 新类型上线时客户端零改动。
 type DetailFacet struct {
+	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
 	// Label 展示用中文标签, 如"工作室"
@@ -376,6 +382,9 @@ type Error struct {
 
 // Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼
 type Facet struct {
+	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
@@ -386,7 +395,9 @@ type Facet struct {
 	Values *[]string `json:"values,omitempty"`
 }
 
-// FacetField defines model for FacetField.
+// FacetField ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
 
 // LibraryOverview defines model for LibraryOverview.
@@ -608,17 +619,21 @@ type TagRef struct {
 	Name string `json:"name"`
 }
 
-// TodayPick 首页"今天一部"。reason 是给用户看的一句话, ⛔ 不是算法解释。
+// TodayPick 案头"今天"那一段 —— 设计稿是【两格】: 左一部影视, 右一张专辑。
+// ⚠️ 两格【各自可缺】(库里没有对应内容时省略), ⛔ 客户端要能只画一格。
+// reason 是给用户看的一句话, ⛔ 不是算法解释。
 type TodayPick struct {
-	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
-	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
-	Card MediaCard `json:"card"`
+	// Album 右格 —— 专辑
+	Album *MediaCard `json:"album,omitempty"`
 
 	// Date JST 日期; 客户端可据此判断要不要换一张
 	Date openapi_types.Date `json:"date"`
 
 	// Reason 一句话说明, 如"来自你还没看过的动漫"
 	Reason *string `json:"reason,omitempty"`
+
+	// Video 左格 —— 影视
+	Video *MediaCard `json:"video,omitempty"`
 }
 
 // UpdateItem 一部"出了新集"的作品。

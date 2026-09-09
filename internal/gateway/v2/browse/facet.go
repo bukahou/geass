@@ -69,6 +69,12 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 	case mt == api.MediaTypeAnime && f == api.FacetFieldStudio:
 		r, err := m.Anime.ListByStudio(ctx, client.NewMediaRequest(ctx, &animev1.ListByStudioRequest{Studio: v, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAnime(r.Msg.GetPage().GetItems()) })
+	case mt == api.MediaTypeAnime && f == api.FacetFieldSeason:
+		// ⚠️ value 是下游那种中文季度串 ("2026夏") —— RelatedGroup 原样给出、
+		// 客户端原样带回。⛔ 网关不做 year+season → 串 的拼装:
+		// 那个格式是下游的实现细节, 拼错了会静默查不到 (而不是报错)。
+		r, err := m.Anime.ListBySeason(ctx, client.NewMediaRequest(ctx, &animev1.ListBySeasonRequest{Season: v, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAnime(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeAnime && f == api.FacetFieldTag:
 		ids, err := tagIDs(v)
 		if err != nil {

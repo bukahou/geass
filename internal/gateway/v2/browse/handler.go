@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 
+	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -20,11 +21,14 @@ import (
 // Handler 实现 v2 StrictServerInterface 的 browse 子集。
 type Handler struct {
 	media *client.MediaClients
+	// lib 供片库目录填"我在追几部 / 几部有更新"。
+	// ⚠️ 可为 nil (单测) —— 那时这两个数字省略, 目录照常返回。
+	lib libraryv1connect.LibraryServiceClient
 }
 
 // NewHandler 构造 browse BFF handler。
-func NewHandler(media *client.MediaClients) *Handler {
-	return &Handler{media: media}
+func NewHandler(media *client.MediaClients, lib libraryv1connect.LibraryServiceClient) *Handler {
+	return &Handler{media: media, lib: lib}
 }
 
 // relatedPage 是 related 各组的取数页大小 —— 多取一点以便剔除自身后仍够 relatedMax。
@@ -62,9 +66,25 @@ func (h *Handler) GetAnimeRelated(ctx context.Context, req api.GetAnimeRelatedRe
 	}
 	d := self.Msg.GetDetail()
 	studio := d.GetAnime().GetStudio()
+	season := d.GetAnime().GetSeason()
 	tagIDs := d.GetTagIds()
 
 	gs := []group{
+		{
+			key: "sameSeason", label: "同一季度", value: season,
+			field: api.FacetFieldSeason, typ: api.MediaTypeAnime,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				if season == "" {
+					return nil, nil
+				}
+				r, err := h.media.Anime.ListBySeason(ctx, client.NewMediaRequest(ctx,
+					&animev1.ListBySeasonRequest{Season: season, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromAnime(r.Msg.GetPage().GetItems()), nil
+			},
+		},
 		{
 			key: "sameStudio", label: "同一工作室", value: studio,
 			field: api.FacetFieldStudio, typ: api.MediaTypeAnime,
@@ -398,9 +418,16 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 
 // ===== clip =====
 
-// GetClipRelated GET /api/v2/browse/clip/{id}/related — 同演员 / 同题材。
+// GetClipRelated GET /api/v2/browse/clip/{id}/related — 同题材。
 //
 // ⛔ 无"同片商": maker 实测填充 0/50, 该维度不可用。
+//
+// ⛔⛔ 无"同演员": 2026-09-09 实测 actors 填充 50/50 【但只有一个取值】
+// (全部 50 部是同一个人)。⇒ 这一组会返回【整个分类】——
+// 那与"平均 1.2 部所以点进去只有自己"是同一个病的两个极端:
+// 一个什么都不给, 一个什么都给, 都不构成"相关"。
+// ⚠️ 上一版实现了它 (v1 有 listClipByActor 这个端点, 我照着做了),
+// 是本次量分布才发现的 —— ⛔ 端点存在不等于维度可用。
 func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequestObject) (api.GetClipRelatedResponseObject, error) {
 	id := req.Id
 	self, err := h.media.Clip.GetByID(ctx, client.NewMediaRequest(ctx, &clipv1.GetByIDRequest{Id: id}))
@@ -408,22 +435,9 @@ func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequ
 		return nil, err
 	}
 	d := self.Msg.GetDetail()
-	actor := firstOf(d.GetClip().GetActors())
 	tagIDs := d.GetTagIds()
 
 	gs := []group{
-		{
-			key: "sameActor", label: "同一演员", value: actor,
-			field: api.FacetFieldActor, typ: api.MediaTypeClip, values: splitAll(d.GetClip().GetActors()),
-			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.Clip.ListByActor(ctx, client.NewMediaRequest(ctx,
-					&clipv1.ListByActorRequest{Actor: actor, Page: 1, PageSize: relatedPage}))
-				if err != nil {
-					return nil, err
-				}
-				return shared.CardsFromClip(r.Msg.GetPage().GetItems()), nil
-			},
-		},
 		{
 			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeClip, values: int64sToStrs(tagIDs),

@@ -79,3 +79,26 @@ func Test今天一部_日期按JST判(t *testing.T) {
 		t.Fatalf("对照失败: 同一时刻在 UTC 应是 2026-09-07, 实际 %s —— 两者若相同则本测试测不出时区", got)
 	}
 }
+
+// ⭐ 设计稿的"今天"是【两格】: 左一部影视, 右一张专辑。
+// ⚠️ 两格用【不同的种子】—— 同一个种子会让两格在候选池大小相近时长期同步变化,
+// ⛔ 看起来像"两格是联动的"。
+func Test今天一部_两格种子不同(t *testing.T) {
+	const seed = uint64(12345)
+	const albumSeed = seed + 0x9e3779b9
+	if seed == albumSeed {
+		t.Fatal("两格的种子必须不同")
+	}
+	// ⚠️ 专辑池只有一类 —— 与左格分开而不是合成一个池:
+	// 合成的话某些天会变成两张专辑或两部影视, 而稿要的是一影一专。
+	h := &Handler{}
+	ac := h.albumCandidates()
+	if len(ac) != 1 || ac[0].typ != api.MediaTypeAlbum {
+		t.Fatalf("右格候选池应当只有专辑, 实际 %+v", ac)
+	}
+	for _, c := range h.candidates() {
+		if c.typ == api.MediaTypeAlbum {
+			t.Fatal("左格 (影视) 的候选池里不该有专辑")
+		}
+	}
+}

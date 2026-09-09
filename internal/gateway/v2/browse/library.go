@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	libraryv1 "github.com/bukahou/geass/gen/library/v1"
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -124,20 +125,34 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	}
 	wg.Wait()
 
+	// ⭐ 片库目录第一行要的是「5 部在追 · 更新 2」—— 契约里 following / updates
+	// 两个字段一直声明着却没人填 (上一版的注释写着"第二批 library 上线后填"),
+	// 而 library 现在有了。
+	// ⚠️ 一次拉全量再按类型分组, ⛔ 不为每个类型各打一次 (那是 8 次往返)。
+	following, updates := h.followCounts(ctx)
+
 	sections := make([]api.LibrarySection, 0, len(jobs))
 	for i, j := range jobs {
 		if !out[i].ok {
 			continue
 		}
 		cards := out[i].cards
-		sections = append(sections, api.LibrarySection{
+		sec := api.LibrarySection{
 			MediaType:   j.typ,
 			Count:       out[i].count,
 			RecentCards: &cards,
-			// following / updates 属个人层, 第二批 library 服务上线后填。
-			// ⛔ 现在不发这两个字段 (契约里它们是可选的), 而不是发 0 ——
-			// 0 会被客户端显示成"你一部都没在追", 那是【错误信息】而不是缺失。
-		})
+		}
+		// ⛔ 取不到时【省略】而不是发 0 —— 0 会被客户端显示成"你一部都没在追",
+		// 那是【错误信息】而不是缺失。⇒ following 为 nil 表示"没问出来"。
+		if following != nil {
+			n := following[j.typ]
+			sec.Following = &n
+		}
+		if updates != nil {
+			n := updates[j.typ]
+			sec.Updates = &n
+		}
+		sections = append(sections, sec)
 	}
 	return api.GetLibraryOverview200JSONResponse{
 		Body: api.LibraryOverview{Sections: sections},
@@ -146,4 +161,53 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		// 若给 public, CDN / 共享缓存会把某一方的结果发给另一方。
 		Headers: api.GetLibraryOverview200ResponseHeaders{CacheControl: shared.OptStr("private, max-age=0")},
 	}, nil
+}
+
+// followCounts 取"每个类型我在追几部 / 几部有更新"。
+//
+// ⚠️ 两次调用都失败时返回 (nil, nil) —— 调用方据此【省略】这两个字段,
+// ⛔ 而不是填 0。未登录与"一部都没追"在 UI 上是两回事。
+func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[api.MediaType]int) {
+	if h.lib == nil {
+		return nil, nil
+	}
+	var (
+		wg              sync.WaitGroup
+		follows, update map[api.MediaType]int
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		// ⚠️ 一个人追的番是几十量级, 200 足够; ⛔ 不分页循环 ——
+		// 目录页为一个角标打多次往返不值得。到 200 时这个数是下界。
+		r, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx,
+			&libraryv1.ListFollowsRequest{Page: 1, PageSize: 200}))
+		if err != nil {
+			return
+		}
+		m := map[api.MediaType]int{}
+		for _, f := range r.Msg.GetItems() {
+			if mt := shared.ContractMediaType(f.GetMedia().GetMediaType()); mt != "" {
+				m[mt]++
+			}
+		}
+		follows = m
+	}()
+	go func() {
+		defer wg.Done()
+		r, err := h.lib.ListFollowUpdates(ctx, client.NewMediaRequest(ctx,
+			&libraryv1.ListFollowUpdatesRequest{Limit: 200}))
+		if err != nil {
+			return
+		}
+		m := map[api.MediaType]int{}
+		for _, u := range r.Msg.GetItems() {
+			if mt := shared.ContractMediaType(u.GetMedia().GetMediaType()); mt != "" {
+				m[mt]++
+			}
+		}
+		update = m
+	}()
+	wg.Wait()
+	return follows, update
 }
