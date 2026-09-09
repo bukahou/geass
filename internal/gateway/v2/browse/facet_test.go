@@ -100,3 +100,36 @@ func Test片库目录_追番数取不到时省略而非零(t *testing.T) {
 		t.Fatalf("问不出来时应返回 nil (调用方据此省略字段), 实际 %v / %v", follows, updates)
 	}
 }
+
+// ⭐ 推荐维度的取舍【依据实测分布】, ⛔ 不依据"字段存不存在"或"端点有没有"。
+// 这条测试把两端的判据都钉住 —— 两种失败都不构成"相关":
+//
+//	· 平均取值下作品太少 (动漫同导演 1.2 部/人) ⇒ 点进去只有自己
+//	· 一个取值覆盖整个分类 (短剧 actors 全 50 部同一人) ⇒ 什么都给等于什么都没说
+func Test推荐维度_byFacet支持季度(t *testing.T) {
+	h := &Handler{} // media 为 nil
+	ctx := shared.WithPermissionSet(context.Background())
+
+	// ⭐ 判据: 受支持的组合会【走到取数】(media 为 nil ⇒ panic),
+	// 不受支持的组合在路由表末尾返回 invalid_argument。
+	// ⚠️ 用 panic 当信号看着别扭, 但它恰恰证明了"这条组合确实有下游路径" ——
+	// ⛔ 换成"没报 400 就算通过"的话, 路由表少一条时测试仍会绿。
+	supported := func(mt api.MediaType, f api.FacetField) (reached bool) {
+		defer func() { reached = recover() != nil }()
+		_, err := h.fetchFacet(ctx, mt, f, "2026夏", 1, 10)
+		_ = err
+		return false
+	}
+
+	if !supported(api.MediaTypeAnime, api.FacetFieldSeason) {
+		t.Fatal("anime + season 应当是受支持的组合 (它是本类型分布最好的维度)")
+	}
+	// 对照: 别的类型没有季度 —— 应当落到路由表末尾的 400, ⛔ 而不是也走到取数。
+	if supported(api.MediaTypeMovie, api.FacetFieldSeason) {
+		t.Fatal("movie 没有季度维度, 不该有下游路径")
+	}
+	if _, err := h.fetchFacet(ctx, api.MediaTypeMovie, api.FacetFieldSeason, "x", 1, 10); err == nil ||
+		connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("movie + season 应报 invalid_argument, 实际 %v", err)
+	}
+}

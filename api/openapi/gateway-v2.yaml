@@ -1388,7 +1388,11 @@ components:
 
     FacetField:
       type: string
-      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category]
+      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season]
+      description: |
+        ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+        它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+        ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 
     # ===== 个人层 =====
 

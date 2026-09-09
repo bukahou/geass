@@ -91,6 +91,7 @@ const (
 	FacetFieldCountry  FacetField = "country"
 	FacetFieldDirector FacetField = "director"
 	FacetFieldMaker    FacetField = "maker"
+	FacetFieldSeason   FacetField = "season"
 	FacetFieldSeries   FacetField = "series"
 	FacetFieldStudio   FacetField = "studio"
 	FacetFieldTag      FacetField = "tag"
@@ -112,6 +113,8 @@ func (e FacetField) Valid() bool {
 	case FacetFieldDirector:
 		return true
 	case FacetFieldMaker:
+		return true
+	case FacetFieldSeason:
 		return true
 	case FacetFieldSeries:
 		return true
@@ -275,6 +278,9 @@ type DayCount struct {
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
 // 新类型上线时客户端零改动。
 type DetailFacet struct {
+	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
 	// Label 展示用中文标签, 如"工作室"
@@ -376,6 +382,9 @@ type Error struct {
 
 // Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼
 type Facet struct {
+	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举
@@ -386,7 +395,9 @@ type Facet struct {
 	Values *[]string `json:"values,omitempty"`
 }
 
-// FacetField defines model for FacetField.
+// FacetField ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
 
 // LibraryOverview defines model for LibraryOverview.
