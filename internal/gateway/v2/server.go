@@ -81,7 +81,7 @@ func NewHandler(
 		logger = slog.Default()
 	}
 	srv := &bffServer{
-		Handler:        browse.NewHandler(media),
+		Handler:        browse.NewHandler(media, libClient),
 		meHandler:      me.NewHandler(history, favorite, media),
 		detailHandler:  detail.NewHandler(media, history, favorite, libClient),
 		diaryHandler:   diary.NewHandler(history),

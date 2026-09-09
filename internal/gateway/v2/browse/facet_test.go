@@ -89,3 +89,14 @@ func Test门禁_成人类型清单不缺项(t *testing.T) {
 		}
 	}
 }
+
+// ⭐ 片库目录第一行要显示「5 部在追 · 更新 2」。
+// ⛔ 取不到时必须【省略】这两个字段而不是发 0 —— 0 会被客户端显示成
+// "你一部都没在追", 那是【错误信息】而不是缺失; 未登录与"没追过"在 UI 上是两回事。
+func Test片库目录_追番数取不到时省略而非零(t *testing.T) {
+	h := &Handler{} // lib 为 nil ⇒ 问不出来
+	follows, updates := h.followCounts(context.Background())
+	if follows != nil || updates != nil {
+		t.Fatalf("问不出来时应返回 nil (调用方据此省略字段), 实际 %v / %v", follows, updates)
+	}
+}

@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 
+	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -20,11 +21,14 @@ import (
 // Handler 实现 v2 StrictServerInterface 的 browse 子集。
 type Handler struct {
 	media *client.MediaClients
+	// lib 供片库目录填"我在追几部 / 几部有更新"。
+	// ⚠️ 可为 nil (单测) —— 那时这两个数字省略, 目录照常返回。
+	lib libraryv1connect.LibraryServiceClient
 }
 
 // NewHandler 构造 browse BFF handler。
-func NewHandler(media *client.MediaClients) *Handler {
-	return &Handler{media: media}
+func NewHandler(media *client.MediaClients, lib libraryv1connect.LibraryServiceClient) *Handler {
+	return &Handler{media: media, lib: lib}
 }
 
 // relatedPage 是 related 各组的取数页大小 —— 多取一点以便剔除自身后仍够 relatedMax。
