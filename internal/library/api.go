@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"connectrpc.com/connect"
@@ -91,7 +92,7 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 	if err != nil {
 		return nil, err
 	}
-	rows, err := a.svc.ListFollowUpdates(callerCtx(ctx, req), uid, int(req.Msg.GetLimit()))
+	rows, err := a.svc.ListFollowUpdates(ctx, uid, int(req.Msg.GetLimit()))
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -113,7 +114,7 @@ func (a *API) ListCollections(ctx context.Context, req *connect.Request[libraryv
 	if err != nil {
 		return nil, err
 	}
-	rows, err := a.svc.ListCollections(callerCtx(ctx, req), uid, req.Msg.GetDomain())
+	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain())
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -243,14 +244,11 @@ func mapErr(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	// ⚠️ 未知错误不透出原文 —— DB 报错里可能带表名与 SQL 片段。
+	// ⛔ 但必须【留痕】: 2026-09-10 的那个 500 (GET /me/collections/-1) 之所以
+	// 难查, 正是因为这里把真实错误吞掉了 —— 客户端只看到"内部错误",
+	// 而日志里也没有。不透出给调用者 ≠ 不记录。
+	slog.Warn("library 未知错误 (已按内部错误返回)", "err", err)
 	return connect.NewError(connect.CodeInternal, errors.New("library 服务内部错误"))
-}
-
-// callerCtx 把原始 user id 串存进 ctx, 供转调 history / favorite 时透传。
-//
-// ⛔ 每个 handler 都要走它 —— 漏掉的那个 handler 会静默地拿不到下游数据。
-func callerCtx(ctx context.Context, req connect.AnyRequest) context.Context {
-	return WithCallerID(ctx, req.Header().Get(MetadataKeyUserID))
 }
 
 func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
