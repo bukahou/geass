@@ -83,4 +83,7 @@ const (
 	OrderByViewCount     OrderField = "view_count"     // 观看数榜 (热度)
 	OrderByReleaseDate   OrderField = "release_date"   // 最新发布榜
 	OrderByRating        OrderField = "rating"         // 评分榜
+	// OrderByCreatedAt 最新入库 —— ⛔ 不是 release_date (那是"最新发布")。
+	// ⚠️ 实际排序带第二键 id DESC, 见 repository 的 stableOrder。
+	OrderByCreatedAt OrderField = "created_at"
 )

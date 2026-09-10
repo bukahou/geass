@@ -63,4 +63,7 @@ const (
 	OrderByPlayCount     OrderField = "play_count"     // 播放榜
 	OrderByFavoriteCount OrderField = "favorite_count" // 收藏榜
 	OrderByReleaseDate   OrderField = "release_date"   // 最新发行
+	// OrderByCreatedAt 最新入库 —— ⛔ 不是 release_date (那是"最新发布")。
+	// ⚠️ 实际排序带第二键 id DESC, 见 repository 的 stableOrder。
+	OrderByCreatedAt OrderField = "created_at"
 )

@@ -119,6 +119,8 @@ func orderFieldFromProto(o animev1.OrderField) OrderField {
 		return OrderByViewCount
 	case animev1.OrderField_ORDER_FIELD_RATING:
 		return OrderByRating
+	case animev1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case animev1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

@@ -145,7 +145,7 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*UraAnime, int64, error) {
 	base := r.db.WithContext(ctx).Model(&UraAnime{})
 
-	items, total, err := r.listAndCount(base, offset, limit, string(orderBy)+" DESC")
+	items, total, err := r.listAndCount(base, offset, limit, shared.StableOrder(string(orderBy)))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -213,7 +213,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 
 	order := "release_date DESC"
 	if f.OrderBy != "" {
-		order = string(f.OrderBy) + " DESC"
+		order = shared.StableOrder(string(f.OrderBy))
 	}
 	return r.listAndCount(base, offset, limit, order)
 }

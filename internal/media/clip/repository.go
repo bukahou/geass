@@ -86,7 +86,7 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Clip, i
 
 func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Clip, int64, error) {
 	base := r.db.WithContext(ctx).Model(&Clip{})
-	return r.listAndCount(base, offset, limit, string(orderBy)+" DESC")
+	return r.listAndCount(base, offset, limit, shared.StableOrder(string(orderBy)))
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Clip, int64, error) {

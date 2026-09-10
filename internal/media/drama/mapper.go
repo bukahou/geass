@@ -110,6 +110,8 @@ func orderFieldFromProto(o dramav1.OrderField) OrderField {
 		return OrderByViewCount
 	case dramav1.OrderField_ORDER_FIELD_RATING:
 		return OrderByRating
+	case dramav1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case dramav1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

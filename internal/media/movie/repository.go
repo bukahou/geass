@@ -89,7 +89,7 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Movie, 
 }
 
 func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Movie, int64, error) {
-	return r.listAndCount(r.base(ctx), offset, limit, string(orderBy)+" DESC")
+	return r.listAndCount(r.base(ctx), offset, limit, shared.StableOrder(string(orderBy)))
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Movie, int64, error) {

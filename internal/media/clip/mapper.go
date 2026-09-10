@@ -77,6 +77,8 @@ func orderFieldFromProto(o clipv1.OrderField) OrderField {
 		return OrderByFavoriteCount
 	case clipv1.OrderField_ORDER_FIELD_VIEW_COUNT:
 		return OrderByViewCount
+	case clipv1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case clipv1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

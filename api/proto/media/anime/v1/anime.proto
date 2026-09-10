@@ -90,6 +90,11 @@ enum OrderField {
   ORDER_FIELD_VIEW_COUNT = 2;      // 观看数榜
   ORDER_FIELD_RELEASE_DATE = 3;    // 最新发布
   ORDER_FIELD_RATING = 4;          // 评分榜
+  // ⭐ 最新入库 —— 按【写进库的时间】倒序, ⛔ 不是 release_date (那是"最新发布")。
+  // ⚠️ 排序实际是 (created_at DESC, id DESC) 两个键: 存量数据里有大量同刻行
+  //    (老库一次性迁入的痕迹, 实测里番 186 行中 181 行共用一个时刻),
+  //    只按 created_at 排的话簇内顺序任意, 分页会跳行或重复。
+  ORDER_FIELD_CREATED_AT = 5;
 }
 
 // ============ Request / Response Messages ============
