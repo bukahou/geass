@@ -618,8 +618,13 @@ paths:
       tags: [me]
       summary: 继续观看 —— 看了一半、还没看完的
       description: |
-        ⇒ history.List, 网关侧只保留 progressPercent 在 (0,90) 的条目。
-        ⚠️ 那是【过滤器】不是分发: 无论如何都调同一条 List。
+        ⇒ history.List, 网关侧只保留【还没看完】的条目 (is_completed 为假
+        且 progressPercent < 90)。⚠️ 那是【过滤器】不是分发: 无论如何都调同一条 List。
+
+        ⭐ 【没有下界】—— 刚点开播、还没到第一次进度上报的作品 (progressPercent = 0)
+        也在这里。⚠️ 2026-09-10 之前要求 > 0, 与 /me/playback/started 的存在理由
+        ("让刚打开的作品立刻浮到最前") 直接矛盾: started 产出的记录恰好是当时
+        被排除的那种。⇒ 判据是"开始了但没看完", ⛔ 不是"进度大不大"。
 
         ⚠️ 过滤发生在【取回的这一页之内】—— 若某一页恰好全是已看完的,
         本页就会返回空列表而 nextCursor 仍在。⛔ 客户端不要拿"空列表"

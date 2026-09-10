@@ -1,6 +1,10 @@
 package library
 
-import "context"
+import (
+	"context"
+
+	"connectrpc.com/connect"
+)
 
 // 调用者身份的透传。
 //
@@ -35,4 +39,27 @@ func WithCallerID(ctx context.Context, raw string) context.Context {
 func CallerID(ctx context.Context) string {
 	s, _ := ctx.Value(forwardKey{}).(string)
 	return s
+}
+
+// CallerInterceptor 把调用者 id 存进【每一个】RPC 的 ctx。
+//
+// # ⛔⛔ 为什么必须是拦截器, 而不是各 handler 自己调
+//
+// 2026-09-10 实测踩到: 原本是每个 handler 自己调一个 callerCtx() 助手,
+// 而 12 个 handler 里【只加了 2 个】。GetCollection 漏了 ⇒
+// GET /me/collections/-1 (内置片单"我的收藏") 要转调 favorite 服务, 拿不到身份,
+// 下游返回 Unauthenticated, 被错误映射吞成 **HTTP 500**。
+//
+// ⚠️ 最讽刺的是: 那个助手的注释里就写着"⛔ 每个 handler 都要走它 ——
+// 漏掉的那个会静默地拿不到下游数据"。**写了警告的人就是漏掉它的人。**
+//
+// ⭐ 教训不是"下次记得", 而是【靠纪律保证的不变量迟早会破】。
+// 拦截器让"每个 RPC 都带上身份"变成结构保证: 新加的 handler 自动就有,
+// ⛔ 没有可以忘记的地方。
+func CallerInterceptor() connect.UnaryInterceptorFunc {
+	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			return next(WithCallerID(ctx, req.Header().Get(MetadataKeyUserID)), req)
+		}
+	})
 }

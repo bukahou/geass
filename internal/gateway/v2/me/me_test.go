@@ -110,7 +110,7 @@ func Test继续观看_只留看了一半的(t *testing.T) {
 	h := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{
 		hist(1, "anime", 30, false),   // 留
 		hist(2, "anime", 95, true),    // 滤: 已看完
-		hist(3, "movie", 0, false),    // 滤: 还没开始
+		hist(3, "movie", 0, false),    // ⭐ 留: 刚点开播也算"正在看" (2026-09-10 改)
 		hist(4, "drama", 90, false),   // 滤: 恰好到门槛 (与下游算 is_completed 的门槛一致)
 		hist(5, "av", 89.9, false),    // 滤: 私密内容不进案头 (用户 2026-09-08 裁定)
 		hist(6, "movie", 89.9, false), // 留: 差一点点
@@ -120,11 +120,15 @@ func Test继续观看_只留看了一半的(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := out.(api.ListContinueWatching200JSONResponse).Items
-	if len(got) != 2 {
-		t.Fatalf("期望留下 2 条, 实际 %d 条: %+v", len(got), got)
+	if len(got) != 3 {
+		t.Fatalf("期望留下 3 条, 实际 %d 条: %+v", len(got), got)
 	}
-	if got[0].MediaId != 1 || got[1].MediaId != 6 {
-		t.Fatalf("留下的应是 1 与 6, 实际 %d %d", got[0].MediaId, got[1].MediaId)
+	// ⭐ id=3 是 pct=0 的"刚点开播" —— 它必须在。
+	// ⚠️ 这条曾被 progressPercent > 0 排除, 而 /me/playback/started 产出的正是这种记录
+	// ⇒ 那个端点当时对本列表【完全无效】。
+	ids := []int64{got[0].MediaId, got[1].MediaId, got[2].MediaId}
+	if ids[0] != 1 || ids[1] != 3 || ids[2] != 6 {
+		t.Fatalf("留下的应是 1 / 3 / 6, 实际 %v", ids)
 	}
 	// ⭐ 第 5 条与第 6 条【进度完全相同】(89.9), 唯一差别是类型 ——
 	// 所以 5 被滤掉只可能是私密规则干的, ⛔ 不可能是进度门槛顺带滤的。
@@ -135,7 +139,7 @@ func Test继续观看_只留看了一半的(t *testing.T) {
 	}
 	// 对照: 全都该滤掉时必须真的空 —— 否则上面的 2 条可能来自"根本没过滤"。
 	h2 := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{
-		hist(1, "anime", 100, true), hist(2, "movie", 0, false),
+		hist(1, "anime", 100, true), hist(2, "anime", 95, true),
 	}}}
 	out2, _ := h2.ListContinueWatching(context.Background(), api.ListContinueWatchingRequestObject{})
 	if n := len(out2.(api.ListContinueWatching200JSONResponse).Items); n != 0 {
