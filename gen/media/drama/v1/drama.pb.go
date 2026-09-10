@@ -42,6 +42,12 @@ const (
 	OrderField_ORDER_FIELD_VIEW_COUNT     OrderField = 2 // 观看数榜
 	OrderField_ORDER_FIELD_RELEASE_DATE   OrderField = 3 // 最新发布
 	OrderField_ORDER_FIELD_RATING         OrderField = 4 // 评分榜 (2026-08-23 起 drama 有 rating)
+	// ⭐ 最新入库 —— 按【写进库的时间】倒序, ⛔ 不是 release_date (那是"最新发布")。
+	// ⚠️ 排序实际是 (created_at DESC, id DESC) 两个键: 存量数据里有大量同刻行
+	//
+	//	(老库一次性迁入的痕迹, 实测里番 186 行中 181 行共用一个时刻),
+	//	只按 created_at 排的话簇内顺序任意, 分页会跳行或重复。
+	OrderField_ORDER_FIELD_CREATED_AT OrderField = 5
 )
 
 // Enum value maps for OrderField.
@@ -52,6 +58,7 @@ var (
 		2: "ORDER_FIELD_VIEW_COUNT",
 		3: "ORDER_FIELD_RELEASE_DATE",
 		4: "ORDER_FIELD_RATING",
+		5: "ORDER_FIELD_CREATED_AT",
 	}
 	OrderField_value = map[string]int32{
 		"ORDER_FIELD_UNSPECIFIED":    0,
@@ -59,6 +66,7 @@ var (
 		"ORDER_FIELD_VIEW_COUNT":     2,
 		"ORDER_FIELD_RELEASE_DATE":   3,
 		"ORDER_FIELD_RATING":         4,
+		"ORDER_FIELD_CREATED_AT":     5,
 	}
 )
 
@@ -2821,14 +2829,15 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\x1eIncrementFavoriteCountResponse\"/\n" +
 	"\x1dDecrementFavoriteCountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\" \n" +
-	"\x1eDecrementFavoriteCountResponse*\x9b\x01\n" +
+	"\x1eDecrementFavoriteCountResponse*\xb7\x01\n" +
 	"\n" +
 	"OrderField\x12\x1b\n" +
 	"\x17ORDER_FIELD_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aORDER_FIELD_FAVORITE_COUNT\x10\x01\x12\x1a\n" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x16\n" +
-	"\x12ORDER_FIELD_RATING\x10\x042\x96\x10\n" +
+	"\x12ORDER_FIELD_RATING\x10\x04\x12\x1a\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x052\x96\x10\n" +
 	"\fDramaService\x12J\n" +
 	"\aGetByID\x12\x1e.media.drama.v1.GetByIDRequest\x1a\x1f.media.drama.v1.GetByIDResponse\x12P\n" +
 	"\tListByIDs\x12 .media.drama.v1.ListByIDsRequest\x1a!.media.drama.v1.ListByIDsResponse\x12J\n" +

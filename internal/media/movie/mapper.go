@@ -88,6 +88,8 @@ func orderFieldFromProto(o moviev1.OrderField) OrderField {
 		return OrderByViewCount
 	case moviev1.OrderField_ORDER_FIELD_RATING:
 		return OrderByRating
+	case moviev1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case moviev1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

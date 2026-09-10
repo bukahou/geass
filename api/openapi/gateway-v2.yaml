@@ -1843,6 +1843,16 @@ components:
         recentCards:
           type: array
           maxItems: 3
+          description: |
+            ⭐ 【最新入库】的前 3 部 —— 按写进库的时间倒序 (created_at DESC, id DESC)。
+            ⛔ 不是"最新发布" (release_date) —— 2026-09-10 之前这里排的是发布日期,
+            而用户要的是"我最近往库里加了什么"。这两者对手动导入的库完全不同。
+
+            ⚠️ 第二排序键 id DESC 不是可选的: 存量数据里有大量 created_at 相同的行
+            (老库一次性迁入, 实测里番 186 行中 181 行共用一个时刻)。只按 created_at
+            排的话簇内顺序任意, 翻页会跳行或重复。
+            ⚠️ 但要如实理解它: 一次批量导入内部的先后是导入脚本的迭代顺序 ——
+            ⭐ 确定, ⛔ 但不代表用户心里的"先后"。稳定 ≠ 有意义。
           items: { $ref: '#/components/schemas/MediaCard' }
 
     LibraryOverview:

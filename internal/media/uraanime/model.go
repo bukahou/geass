@@ -53,4 +53,7 @@ const (
 	OrderByFavoriteCount OrderField = "favorite_count"
 	OrderByViewCount     OrderField = "view_count"
 	OrderByReleaseDate   OrderField = "release_date"
+	// OrderByCreatedAt 最新入库 —— ⛔ 不是 release_date (那是"最新发布")。
+	// ⚠️ 实际排序带第二键 id DESC, 见 repository 的 stableOrder。
+	OrderByCreatedAt OrderField = "created_at"
 )

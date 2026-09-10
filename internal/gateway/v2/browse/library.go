@@ -38,7 +38,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	jobs := []job{
 		{api.MediaTypeAnime, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
-				OrderBy: animev1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: animev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
@@ -46,7 +46,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		}},
 		{api.MediaTypeDrama, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Drama.ListByOrder(ctx, client.NewMediaRequest(ctx, &dramav1.ListByOrderRequest{
-				OrderBy: dramav1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: dramav1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
@@ -54,14 +54,17 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		}},
 		{api.MediaTypeMovie, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Movie.ListByOrder(ctx, client.NewMediaRequest(ctx, &moviev1.ListByOrderRequest{
-				OrderBy: moviev1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: moviev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
 			return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
 		}},
 		{api.MediaTypeAlbum, func(ctx context.Context) ([]api.MediaCard, int, error) {
-			r, err := h.media.Album.ListAll(ctx, client.NewMediaRequest(ctx, &albumv1.ListAllRequest{Page: 1, PageSize: libraryPreview}))
+			// ⚠️ 用 ListByOrder 而不是 ListAll —— 后者【没有 order_by 参数】,
+			// 拿到的顺序由下游默认排序决定, ⛔ 不是"最新入库"。
+			r, err := h.media.Album.ListByOrder(ctx, client.NewMediaRequest(ctx, &albumv1.ListByOrderRequest{
+				OrderBy: albumv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
@@ -69,7 +72,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		}},
 		{api.MediaTypeAv, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Av.ListByOrder(ctx, client.NewMediaRequest(ctx, &avv1.ListByOrderRequest{
-				OrderBy: avv1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: avv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
@@ -77,7 +80,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		}},
 		{api.MediaTypeUraanime, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.UraAnime.ListByOrder(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByOrderRequest{
-				OrderBy: uraanimev1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: uraanimev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
@@ -85,7 +88,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		}},
 		{api.MediaTypeThreed, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Threed.ListByOrder(ctx, client.NewMediaRequest(ctx, &threedv1.ListByOrderRequest{
-				OrderBy: threedv1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: threedv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
@@ -93,7 +96,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		}},
 		{api.MediaTypeClip, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Clip.ListByOrder(ctx, client.NewMediaRequest(ctx, &clipv1.ListByOrderRequest{
-				OrderBy: clipv1.OrderField_ORDER_FIELD_RELEASE_DATE, Page: 1, PageSize: libraryPreview}))
+				OrderBy: clipv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}

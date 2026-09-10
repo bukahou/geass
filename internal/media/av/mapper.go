@@ -79,6 +79,8 @@ func orderFieldFromProto(o avv1.OrderField) OrderField {
 		return OrderByFavoriteCount
 	case avv1.OrderField_ORDER_FIELD_VIEW_COUNT:
 		return OrderByViewCount
+	case avv1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case avv1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

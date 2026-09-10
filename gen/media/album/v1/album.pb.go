@@ -37,6 +37,12 @@ const (
 	OrderField_ORDER_FIELD_PLAY_COUNT     OrderField = 1 // 播放榜 (跟视频 VIEW_COUNT 不同名)
 	OrderField_ORDER_FIELD_FAVORITE_COUNT OrderField = 2
 	OrderField_ORDER_FIELD_RELEASE_DATE   OrderField = 3
+	// ⭐ 最新入库 —— 按【写进库的时间】倒序, ⛔ 不是 release_date (那是"最新发布")。
+	// ⚠️ 排序实际是 (created_at DESC, id DESC) 两个键: 存量数据里有大量同刻行
+	//
+	//	(老库一次性迁入的痕迹, 实测里番 186 行中 181 行共用一个时刻),
+	//	只按 created_at 排的话簇内顺序任意, 分页会跳行或重复。
+	OrderField_ORDER_FIELD_CREATED_AT OrderField = 4
 )
 
 // Enum value maps for OrderField.
@@ -46,12 +52,14 @@ var (
 		1: "ORDER_FIELD_PLAY_COUNT",
 		2: "ORDER_FIELD_FAVORITE_COUNT",
 		3: "ORDER_FIELD_RELEASE_DATE",
+		4: "ORDER_FIELD_CREATED_AT",
 	}
 	OrderField_value = map[string]int32{
 		"ORDER_FIELD_UNSPECIFIED":    0,
 		"ORDER_FIELD_PLAY_COUNT":     1,
 		"ORDER_FIELD_FAVORITE_COUNT": 2,
 		"ORDER_FIELD_RELEASE_DATE":   3,
+		"ORDER_FIELD_CREATED_AT":     4,
 	}
 )
 
@@ -2539,13 +2547,14 @@ const file_media_album_v1_album_proto_rawDesc = "" +
 	"#IncrementTrackFavoriteCountResponse\"4\n" +
 	"\"DecrementTrackFavoriteCountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"%\n" +
-	"#DecrementTrackFavoriteCountResponse*\x83\x01\n" +
+	"#DecrementTrackFavoriteCountResponse*\x9f\x01\n" +
 	"\n" +
 	"OrderField\x12\x1b\n" +
 	"\x17ORDER_FIELD_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ORDER_FIELD_PLAY_COUNT\x10\x01\x12\x1e\n" +
 	"\x1aORDER_FIELD_FAVORITE_COUNT\x10\x02\x12\x1c\n" +
-	"\x18ORDER_FIELD_RELEASE_DATE\x10\x032\x81\x10\n" +
+	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x1a\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x042\x81\x10\n" +
 	"\fAlbumService\x12J\n" +
 	"\aGetByID\x12\x1e.media.album.v1.GetByIDRequest\x1a\x1f.media.album.v1.GetByIDResponse\x12P\n" +
 	"\tListByIDs\x12 .media.album.v1.ListByIDsRequest\x1a!.media.album.v1.ListByIDsResponse\x12J\n" +
