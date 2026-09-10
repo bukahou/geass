@@ -47,3 +47,29 @@ func Test类型翻译_未知值返回空(t *testing.T) {
 		t.Fatalf("nil 过滤器应为空串 (下游语义=全部类型), 实际 %q", got)
 	}
 }
+
+// ⭐ 契约枚举与网关翻译表【必须一一对应】。
+//
+// ⚠️ 2026-09-10 iOS 报了一个"契约在撒谎"的问题, 根因就是这两者对不上:
+// 契约的 MediaType 里有 track, 而翻译表里没有 ⇒ 传 track 的请求在网关就 400,
+// 而客户端从契约上看它是合法值。
+// ⛔ 一个永远失败的枚举值比没有它更糟: 只能靠 400 才发现。
+//
+// 这条测试让这类漂移在 CI 里失败, 而不是在客户端。
+func Test契约枚举_每个值都能翻成下游写法(t *testing.T) {
+	// ⚠️ 这份清单必须与 api/openapi/gateway-v2.yaml 的 MediaType 枚举一致。
+	// 改契约时这里要一起改 —— 而"忘了改"正是这条测试要抓的东西。
+	contract := []api.MediaType{
+		api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+	}
+	for _, mt := range contract {
+		if DownstreamMediaType(mt) == "" {
+			t.Fatalf("契约里有 %s 但翻译表里没有 —— 传它的请求会在网关 400", mt)
+		}
+	}
+	if len(toDownstream) != len(contract) {
+		t.Fatalf("翻译表有 %d 项, 契约有 %d 个值 —— 两者必须一一对应",
+			len(toDownstream), len(contract))
+	}
+}

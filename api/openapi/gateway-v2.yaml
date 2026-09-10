@@ -643,7 +643,13 @@ paths:
       summary: 观看历史 —— 全量, 按最近播放倒序
       description: '⇒ history.List。mediaType 是过滤器 (下游原生支持), 缺省 = 全部类型。'
       parameters:
-        - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
+        - name: mediaType
+          in: query
+          required: false
+          description: |
+            ⛔ 【不接受 album】—— 历史不含音乐 (业务约定), 传了返回 400。
+            其余 7 个取值都可用。
+          schema: { $ref: '#/components/schemas/MediaType' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -726,7 +732,9 @@ paths:
       operationId: listFavorites
       tags: [me]
       summary: 收藏列表
-      description: '⇒ favorite.List。mediaType 是过滤器 (下游原生支持)。'
+      description: |
+        ⇒ favorite.List。mediaType 是过滤器 (下游原生支持)。
+        ⛔ 【不接受 album】—— 收藏不含音乐 (业务约定), 传了返回 400。
       parameters:
         - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
         - $ref: '#/components/parameters/Limit'
@@ -1420,8 +1428,27 @@ components:
 
     MediaType:
       type: string
-      enum: [anime, drama, movie, album, track, av, uraanime, threed, clip]
-      description: '⭐ v1 的 proto 里是自由字符串, v2 钉成枚举'
+      enum: [anime, drama, movie, album, av, uraanime, threed, clip]
+      description: |
+        ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+
+        ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+        网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+        一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+        ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+        (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+
+        ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+        ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+
+          ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+                        /browse/{mediaType}/tags · /me/collections/{id}/items/...
+          ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+                        /me/playback/started · /me/playback/progress
+
+        ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+        (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+        要不要给音乐加进度语义是一个未决的产品问题。
 
     Season:
       type: string
