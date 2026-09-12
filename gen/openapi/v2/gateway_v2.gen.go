@@ -467,7 +467,9 @@ type LibrarySection struct {
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
 
-	// RecentCards ⭐ 【最新入库】的前 3 部 —— 按写进库的时间倒序 (created_at DESC, id DESC)。
+	// RecentCards ⭐ 【最新入库】的前 6 部 —— 按写进库的时间倒序 (created_at DESC, id DESC)。
+	// ⚠️ 2026-09-12 由 3 提到 6: 客户端一行排 6 列, 3 张只填得满一半。
+	// ⛔ 客户端不得一次性加载所有段的封面 (8 段 × 6 = 48 张), 屏外的行要懒加载。
 	// ⛔ 不是"最新发布" (release_date) —— 2026-09-10 之前这里排的是发布日期,
 	// 而用户要的是"我最近往库里加了什么"。这两者对手动导入的库完全不同。
 	//

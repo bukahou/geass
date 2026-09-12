@@ -19,7 +19,14 @@ import (
 )
 
 // libraryPreview 目录页每行显示几张封面。
-const libraryPreview = 3
+//
+// ⚠️ 它同时是【8 次并发下游调用的 PageSize】—— 改它等于同时改版面与扇出量。
+// 2026-09-12 由 3 提到 6 (用户拍板: 客户端一行排 6 列, 3 张只填得满一半)。
+//
+// ⭐ 体量判断: JSON 从 ~6 KB 到 ~12 KB, gzip 后是 1.5 KB → 3 KB —— 这不是成本所在。
+// 真正翻倍的是【封面图请求: 24 → 48 张】, 而每张几十 KB。⇒ 端点这边没问题,
+// ⛔ 但客户端不得一次性加载所有行的图, 屏外的行必须懒加载。
+const libraryPreview = 6
 
 // GetLibraryOverview GET /api/v2/browse/library — 片库目录, 一次拿全。
 //
