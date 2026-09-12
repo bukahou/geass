@@ -92,10 +92,23 @@ func buildGroups(ctx context.Context, self int64, gs []group) (api.RelatedResult
 		if len(cards) > relatedMax {
 			cards = cards[:relatedMax]
 		}
+		// ⭐⭐ Facet.Value 装的是【交给 by-facet 的机器值】, ⛔ 不是展示标题。
+		//
+		// 契约里 Facet 写着"原样交给 /browse/by-facet, 客户端不用自己拼"——
+		// 而在 tag 维度上这句话曾经是【假的】: 这里过去填的是 g.value,
+		// 也就是 tagLabel() 拼出来的名字串 ("战斗 · 异世界 · 奇幻"),
+		// 把它带回 by-facet 只会得到 400"标签参数应为数字 id"。
+		//
+		// ⚠️ 根因是【一个字段兼了两份工】: 对其余九个维度, 展示值与查询值
+		// 恰好是同一个东西 (工作室名既是标题也是查询条件), 于是没人发现;
+		// ⭐ tag 是唯一两者不同的维度 —— 查的是 id, 显示的是名字。
+		//
+		// ⇒ 多值维度一律用逗号拼 id 作为 Value; RelatedGroup.Value 仍是标题, 各归各位。
 		facet := api.Facet{MediaType: g.typ, Field: g.field, Value: g.value}
 		if len(g.values) > 0 {
 			vs := g.values
 			facet.Values = &vs
+			facet.Value = strings.Join(g.values, ",")
 		}
 		out.Groups = append(out.Groups, api.RelatedGroup{
 			Key: g.key, Label: g.label, Value: g.value, Facet: facet, Items: cards,
@@ -148,12 +161,39 @@ func splitAll(s string) []string {
 	return out
 }
 
-// tagLabel 把标签名拼成一个可读的组值, 如 "异世界 · 轮回"。
-func tagLabel(names []string) string {
-	if len(names) > 3 {
-		names = names[:3]
+// tagLabelShow 标题里最多摆几个标签名。再多一行放不下, 余量靠"等 N 个"交代。
+const tagLabelShow = 3
+
+// tagLabel 把标签名拼成一个可读的组值, 如 "异世界 · 轮回 等 5 个标签"。
+//
+// # ⭐ 标题必须交代总数 —— 否则它在骗人
+//
+// 筛选判据是【全部 N 个 tag 的 AND】(下游 HAVING COUNT(DISTINCT tag_id) = N),
+// 而标题只摆得下 3 个。用户看到"战斗 · 异世界 · 奇幻"会以为是这三个,
+// 实际要五个全中 —— 于是"为什么只有 5 部"这件事变得无法解释。
+// ⇒ 截断可以, 但【必须说出被截掉了多少】。
+//
+// # ⚠️ total 必须传 len(tagIDs), ⛔ 不能用 len(names)
+//
+// tagNames 会跳过空名, 且 RPC 失败时直接返回 nil —— 两者可以不等长。
+// 拿 len(names) 当总数的话, 标题会【少报】, 而那正是本函数要修的毛病的小一号版本。
+// ⇒ 数要取自筛选真正用的那份东西。
+func tagLabel(names []string, total int) string {
+	if len(names) == 0 {
+		if total == 0 {
+			return "" // 该作品没有标签 ⇒ 整组不出现 (见 buildGroups)
+		}
+		// 名字一个都没解析出来 (tag 服务挂了), 但筛选照常按 total 个 id 走。
+		return strconv.Itoa(total) + " 个标签"
 	}
-	return strings.Join(names, " · ")
+	if len(names) > tagLabelShow {
+		names = names[:tagLabelShow]
+	}
+	s := strings.Join(names, " · ")
+	if total > len(names) {
+		s += " 等 " + strconv.Itoa(total) + " 个标签"
+	}
+	return s
 }
 
 // _ 保证 shared 被引用 (mapper 在各 handler 文件里用)。

@@ -98,7 +98,7 @@ func (h *Handler) GetAnimeRelated(ctx context.Context, req api.GetAnimeRelatedRe
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeAnime, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -163,7 +163,7 @@ func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRe
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeMovie, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -226,7 +226,7 @@ func (h *Handler) GetDramaRelated(ctx context.Context, req api.GetDramaRelatedRe
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeDrama, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -291,7 +291,7 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeAv, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -355,7 +355,7 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeUraanime, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -394,7 +394,7 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 
 	gs := []group{
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeThreed, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -439,7 +439,7 @@ func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequ
 
 	gs := []group{
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs)),
+			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeClip, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {

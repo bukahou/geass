@@ -395,7 +395,9 @@ type Error struct {
 	TraceId *string `json:"traceId,omitempty"`
 }
 
-// Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼
+// Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼。
+// ⭐ 这里装的是【机器值】, 展示用的标题在 RelatedGroup.value ——
+// ⚠️ 两者只在 tag 维度上不同 (查的是 id, 显示的是名字), 其余维度恰好相同。
 type Facet struct {
 	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
 	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
@@ -422,9 +424,15 @@ type Facet struct {
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
-	Value     string    `json:"value"`
 
-	// Values 多值维度 (tags) 用
+	// Value 交给 by-facet 的值。⭐ field=tag 时是逗号分隔的 id 串 ("1,5,14"),
+	// ⛔ 不是标签名 —— 名字会重、会改, id 不会。
+	Value string `json:"value"`
+
+	// Values 多值维度 (tags) 的各个 id, 供客户端单独渲染 chip。
+	// ⭐ 它与 value 是同一份数据的两种形态 (value == values.join(","));
+	// 要跳转用 value, 要一个一个画用 values。
+	// ⚠️ 它的长度就是筛选用的 tag 总数 ⇒ 客户端不必另取一个 count。
 	Values *[]string `json:"values,omitempty"`
 }
 
@@ -738,7 +746,9 @@ type ProgressResult struct {
 
 // RelatedGroup defines model for RelatedGroup.
 type RelatedGroup struct {
-	// Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼
+	// Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼。
+	// ⭐ 这里装的是【机器值】, 展示用的标题在 RelatedGroup.value ——
+	// ⚠️ 两者只在 tag 维度上不同 (查的是 id, 显示的是名字), 其余维度恰好相同。
 	Facet Facet       `json:"facet"`
 	Items []MediaCard `json:"items"`
 
@@ -748,7 +758,10 @@ type RelatedGroup struct {
 	// Label 展示名: 同一工作室
 	Label string `json:"label"`
 
-	// Value 具体值: WHITE FOX
+	// Value 展示用的组标题, 如 "WHITE FOX"。⛔ 不要拿它去查 —— 查用 facet.value。
+	// ⚠️ tag 维度最多摆 3 个名字, 超出时补"等 N 个标签"
+	// ("战斗 · 异世界 · 奇幻 等 5 个标签") —— 因为判据是【全部 N 个的 AND】,
+	// 只写 3 个会让"为什么结果这么少"无法解释。
 	Value string `json:"value"`
 }
 
@@ -900,7 +913,20 @@ type ListAnimeBySeasonParams struct {
 type BrowseByFacetParams struct {
 	MediaType MediaType  `form:"mediaType" json:"mediaType"`
 	Field     FacetField `form:"field" json:"field"`
-	Value     string     `form:"value" json:"value"`
+
+	// Value 把 Facet.value 原样带回即可 —— ⛔ 客户端不用自己拼。
+	//
+	// ⭐ field=tag 时它是【逗号分隔的 tag id】("1,5,14"), 语义是 **AND**:
+	// 返回同时拥有全部这些标签的作品, 正好复现"同题材"那一组。
+	// ⛔ 不是 OR —— 这一点从参数形状上看不出来, 所以写在这里。
+	// 单个 id ("1") 是 len==1 的特例, 与多个走同一条下游 RPC。
+	//
+	// ⚠️ 最多 20 个 id (实测单部作品的 tag 上限是 10, 留了一倍余量);
+	// 重复的 id 会被去掉 —— 下游按 COUNT(DISTINCT tag_id) = N 判 AND,
+	// 不去重的话 "1,1" 会安静地返回空集。
+	//
+	// 其余维度 (studio / director / actor / country / season / …) 是单个字面值。
+	Value string `form:"value" json:"value"`
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`

@@ -2,6 +2,8 @@ package browse
 
 import (
 	"context"
+	"strconv"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -158,5 +160,116 @@ func Test标签清单_无标签维度的类型报400(t *testing.T) {
 	_, err := h.fetchTagCounts(ctx, api.MediaTypeAlbum, 10)
 	if got := code(t, err); got != connect.CodeInvalidArgument {
 		t.Fatalf("album 没有标签表, 期望 invalid_argument, 实际 %s", got)
+	}
+}
+
+// ⭐⭐ 这一组守的是「同题材」那一组【能不能被点回来】。
+//
+// 2026-09-12 之前它点不回来: Facet.value 装的是 tagLabel() 拼的名字串,
+// 带回 by-facet 只会得到 400。而 tagIDs 只吃一个数字 id,
+// 于是 Facet.values 里的那五个 id 【没有任何端点能消费】。
+
+func TestTagIDs_吃逗号分隔的多个id(t *testing.T) {
+	ids, err := tagIDs("1,5,14")
+	if err != nil {
+		t.Fatalf("多 tag 应当被接受: %v", err)
+	}
+	if len(ids) != 3 || ids[0] != 1 || ids[1] != 5 || ids[2] != 14 {
+		t.Fatalf("解析结果不对: %v", ids)
+	}
+}
+
+func TestTagIDs_单个id仍然是合法的(t *testing.T) {
+	ids, err := tagIDs("7")
+	if err != nil || len(ids) != 1 || ids[0] != 7 {
+		t.Fatalf("单 tag 是 len==1 的特例, 不该回归: %v %v", ids, err)
+	}
+}
+
+func TestTagIDs_空白被容忍(t *testing.T) {
+	ids, err := tagIDs("1, 5 ,14")
+	if err != nil || len(ids) != 3 {
+		t.Fatalf("逗号旁的空白不该让整条查询失败: %v %v", ids, err)
+	}
+}
+
+// ⭐ 重复 id 必须在入口去掉。
+//
+// 下游判 AND 用的是 HAVING COUNT(DISTINCT tag_id) = len(tagIDs) ——
+// 传 "1,1" 的话 len==2 而 DISTINCT 最多到 1, 条件【永远不可能成立】,
+// 结果是安静地返回空集, ⛔ 没有任何报错。这正是本仓最不能容忍的失效形状。
+func TestTagIDs_重复id被去掉_否则下游永远空集(t *testing.T) {
+	ids, err := tagIDs("1,1,5")
+	if err != nil {
+		t.Fatalf("重复不该报错, 应当去重: %v", err)
+	}
+	if len(ids) != 2 {
+		t.Fatalf("去重后应剩 2 个 (1,5), 实际 %v —— "+
+			"len==3 会让 HAVING COUNT(DISTINCT)=3 永不成立, 查询静默返回空", ids)
+	}
+}
+
+// ⚠️ 断言【边界】而不是"超了会报错" —— 后者在旧实现下也成立
+// (旧的只吃一个 id, 任何逗号串都因解析失败而 400), 那种断言区分不出两种原因,
+// 等于没有断言。所以这里钉的是: 正好 maxFacetTags 个必须【通过】。
+func TestTagIDs_上限边界_正好N个通过_超一个被拒(t *testing.T) {
+	ids := make([]string, 0, maxFacetTags+1)
+	for i := 1; i <= maxFacetTags+1; i++ {
+		ids = append(ids, strconv.Itoa(i))
+	}
+	ok, err := tagIDs(strings.Join(ids[:maxFacetTags], ","))
+	if err != nil || len(ok) != maxFacetTags {
+		t.Fatalf("正好 %d 个应当通过: %v %v", maxFacetTags, len(ok), err)
+	}
+	if _, err := tagIDs(strings.Join(ids, ",")); code(t, err) != connect.CodeInvalidArgument {
+		t.Fatalf("%d 个应当被拒", maxFacetTags+1)
+	}
+}
+
+func TestTagIDs_非数字仍然报400(t *testing.T) {
+	for _, v := range []string{"战斗", "1,战斗", "1,", ""} {
+		if _, err := tagIDs(v); err == nil {
+			t.Fatalf("%q 应当被拒绝 —— ⛔ 解析器一旦放宽, 空 tagIDs 会让下游 ListAll 返回【整库】", v)
+		}
+	}
+}
+
+// ⭐⭐ 标题必须交代总数, 否则它在骗人: 判据是全部 N 个 tag 的 AND,
+// 而标题只摆得下 3 个。
+
+func TestTagLabel_超过三个时补出总数(t *testing.T) {
+	got := tagLabel([]string{"战斗", "异世界", "奇幻", "冒险", "漫画改"}, 5)
+	want := "战斗 · 异世界 · 奇幻 等 5 个标签"
+	if got != want {
+		t.Fatalf("标题少报了筛选范围\n want %q\n got  %q", want, got)
+	}
+}
+
+func TestTagLabel_正好三个时不画蛇添足(t *testing.T) {
+	if got := tagLabel([]string{"古装", "喜剧", "国产"}, 3); got != "古装 · 喜剧 · 国产" {
+		t.Fatalf("没有被截断就不该有后缀: %q", got)
+	}
+}
+
+// ⭐ total 取自 len(tagIDs) 而非 len(names) —— tagNames 会跳过空名、
+// RPC 失败时返回 nil, 两者可以不等长。拿 names 的长度当总数会【少报】,
+// 那正是本次要修的毛病的小一号版本。
+func TestTagLabel_名字解析不全时仍按真实总数报(t *testing.T) {
+	got := tagLabel([]string{"战斗", "异世界"}, 5) // 5 个 id, 只解析出 2 个名字
+	want := "战斗 · 异世界 等 5 个标签"
+	if got != want {
+		t.Fatalf("少报了 —— 筛选用的是 5 个 tag\n want %q\n got  %q", want, got)
+	}
+}
+
+func TestTagLabel_名字全军覆没时不返回空串(t *testing.T) {
+	// tag 服务挂了 ⇒ names 为 nil, 但筛选照常按 5 个 id 走。
+	// ⛔ 返回空串会让 buildGroups 把整组丢掉 (它按 value=="" 判空),
+	//    于是一次 tag 服务抖动变成"这部作品没有同题材" —— 静默且不可解释。
+	if got := tagLabel(nil, 5); got != "5 个标签" {
+		t.Fatalf("名字取不到时仍要出组: %q", got)
+	}
+	if got := tagLabel(nil, 0); got != "" {
+		t.Fatalf("真的没有标签时才该是空串: %q", got)
 	}
 }
