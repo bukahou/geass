@@ -129,9 +129,21 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			card: shared.CardFromMovie(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromMovie(d.GetEpisodes()),
 			facets: facets(
+				// ⭐⭐ movie 的这三列【都是逗号分隔的多值】, 必须走 multiFacet。
+				//
+				// 2026-09-12 实测: director 12/56 行含逗号, country 9/56
+				// ("HK,CN" / "GB,US,DE" / "贾里德·布什,拜恩·霍华德")。
+				// 过去 director / country 走的是 facet(), 把整串原样发出去,
+				// 而下游按 FIND_IN_SET 逐个 token 匹配 ⇒ 拿 "US,CA" 去查
+				// 【一个也匹配不上】, 返回 200 + 空列表, ⛔ 零报错。
+				// 用户看到的是"这个导演只有这一部", 而真相是查询压根没命中。
+				//
+				// ⚠️ actors 当初用对了 (related.go 的 firstOf 注释早就记了
+				// "movie.actors 是 56/56 全多值"), 但同一批列里的另外两个没跟上
+				// —— 同一个仓里对同一件事做过一次正确判断, 第二处没沿用。
 				multiFacet(api.FacetFieldActor, "主演", x.GetActors()),
-				facet(api.FacetFieldDirector, "导演", x.GetDirector()),
-				facet(api.FacetFieldCountry, "国家/地区", x.GetCountry()),
+				multiFacet(api.FacetFieldDirector, "导演", x.GetDirector()),
+				multiFacet(api.FacetFieldCountry, "国家/地区", x.GetCountry()),
 			),
 		}, nil
 
@@ -248,6 +260,23 @@ func (h *Handler) tagRefs(ctx context.Context, ids []int64) []api.TagRef {
 // ===== facet 构造 =====
 
 // facet 单值属性。空值返回 nil (由 facets 过滤掉) —— ⛔ 不发一个 value 为空的 chip。
+//
+// ⚠️⚠️ 用它之前先确认那一列【真的是单值】。⛔ 不能凭字段名猜:
+// movie 的 director / country 看起来像单值, 实测是逗号分隔的多值,
+// 用了 facet() 的后果是 by-facet 返回【200 + 空列表且零报错】(见 movie 分支注释)。
+//
+// ⭐ 判据是查库, ⛔ 不是读代码: SELECT SUM(col LIKE '%,%') FROM <表>。
+// 2026-09-12 逐列实测过一遍, 当时的结论:
+//
+//	多值 → 必须 multiFacet   movie.director 12/56 · movie.country 9/56 · movie.actors 56/56
+//	单值 → facet() 正确       anime.studio · anime.director · drama.country · av.maker
+//	                         threed.studio · albums.artist · albums.category
+//
+// ⚠️ ura_anime.series 有 1 行含逗号, 但它【不是多值】—— 那是系列名本身带逗号
+// ("ばくあね, 弟しぼっちゃうぞ", 注意逗号后有空格, 而真多值是 "HK,CN" 无空格),
+// 且它下游走 LIKE '%…%' 子串匹配, 整串传下去本来就对。
+// ⛔ 谁把它改成 multiFacet 会把系列名截断成"ばくあね"。
+// ⇒ ⭐ 扫描只负责【提名】, 判定要看每一条: 含逗号 ≠ 多值。
 func facet(f api.FacetField, label, v string) *api.DetailFacet {
 	if v == "" {
 		return nil

@@ -9,7 +9,10 @@ import (
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
@@ -164,5 +167,68 @@ func Test追番态_全部下游为空时省略myState(t *testing.T) {
 	h := &Handler{} // history / favorite / lib 全 nil
 	if s := h.myState(context.Background(), api.MediaTypeAnime, 1); s != nil {
 		t.Fatalf("下游全不可用时应省略 myState, 实际 %+v", s)
+	}
+}
+
+// ⭐⭐ 这一条守的是【接线】, ⛔ 不是 helper 本身。
+//
+// multiFacet / facet 各自都是对的 —— 2026-09-12 的缺陷在于 movie 的
+// director / country 接到了 facet() 上, 而那两列实测是逗号分隔的多值
+// (director 12/56 行含逗号, country 9/56)。后果是整串被当成一个 token
+// 发给下游的 FIND_IN_SET ⇒ 【200 + 空列表, 零报错】。
+//
+// ⚠️ 测 helper 抓不到这个 —— 两个 helper 分开看都没问题。
+// ⇒ 必须打到装配结果上, 看"这个字段最终有没有被拆开"。
+type fakeMovieClient struct {
+	moviev1connect.MovieServiceClient // 嵌入: 未覆盖的方法被调到就 panic, 正是我们要的
+	movie                             *moviev1.Movie
+}
+
+func (f fakeMovieClient) GetByID(context.Context, *connect.Request[moviev1.GetByIDRequest]) (*connect.Response[moviev1.GetByIDResponse], error) {
+	return connect.NewResponse(&moviev1.GetByIDResponse{
+		Detail: &moviev1.MovieDetail{Movie: f.movie},
+	}), nil
+}
+
+func Test属性接线_movie的多值列必须被拆开(t *testing.T) {
+	h := &Handler{media: &client.MediaClients{Movie: fakeMovieClient{movie: &moviev1.Movie{
+		Id: 30055, TitleCn: "疯狂动物城2",
+		Actors:   "詹妮弗·古德温,杰森·贝特曼",
+		Director: "贾里德·布什,拜恩·霍华德",
+		Country:  "US,CA",
+	}}}}
+
+	c, err := h.fetchCore(context.Background(), api.MediaTypeMovie, 30055)
+	if err != nil {
+		t.Fatalf("取详情失败: %v", err)
+	}
+
+	byField := map[api.FacetField]api.DetailFacet{}
+	for _, f := range c.facets {
+		byField[f.Field] = f
+	}
+	// ⚠️ 三列同构, 三条都要断言 —— 只测 director 的话,
+	// 下一个人把 country 改回 facet() 照样绿。
+	for _, tc := range []struct {
+		field api.FacetField
+		first string
+		n     int
+	}{
+		{api.FacetFieldActor, "詹妮弗·古德温", 2},
+		{api.FacetFieldDirector, "贾里德·布什", 2},
+		{api.FacetFieldCountry, "US", 2},
+	} {
+		f, ok := byField[tc.field]
+		if !ok {
+			t.Fatalf("%s 这条 chip 没出现", tc.field)
+		}
+		if f.Value != tc.first {
+			t.Errorf("%s 的 value 应是第一个 token %q, 实际 %q —— "+
+				"整串发下去会让 FIND_IN_SET 一个也匹配不上, 返回 200 + 空列表且零报错",
+				tc.field, tc.first, f.Value)
+		}
+		if f.Values == nil || len(*f.Values) != tc.n {
+			t.Errorf("%s 应拆出 %d 个, 实际 %v", tc.field, tc.n, f.Values)
+		}
 	}
 }
