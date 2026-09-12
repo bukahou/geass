@@ -326,7 +326,7 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 	}
 	d := self.Msg.GetDetail()
 	u := d.GetUraAnime()
-	series, studio := u.GetSeries(), u.GetStudio()
+	series, maker := u.GetSeries(), u.GetMaker()
 	tagIDs := d.GetTagIds()
 
 	gs := []group{
@@ -343,11 +343,13 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 			},
 		},
 		{
-			key: "sameStudio", label: "同一工作室", value: studio,
-			field: api.FacetFieldStudio, typ: api.MediaTypeUraanime,
+			// ⭐ 2026-09-12 由 sameStudio 改为 sameMaker, 与 av 那一组对齐
+			// (av 早就是 sameMaker/「同一片商」) —— 里番这一列装的一直是发行商。
+			key: "sameMaker", label: "同一片商", value: maker,
+			field: api.FacetFieldMaker, typ: api.MediaTypeUraanime,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.UraAnime.ListByStudio(ctx, client.NewMediaRequest(ctx,
-					&uraanimev1.ListByStudioRequest{Studio: studio, Page: 1, PageSize: relatedPage}))
+				r, err := h.media.UraAnime.ListByMaker(ctx, client.NewMediaRequest(ctx,
+					&uraanimev1.ListByMakerRequest{Maker: maker, Page: 1, PageSize: relatedPage}))
 				if err != nil {
 					return nil, err
 				}

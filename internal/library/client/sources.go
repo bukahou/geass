@@ -89,9 +89,12 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			return nil, err
 		}
 		for _, x := range r.Msg.GetItems() {
-			// ⚠️ 里番有两处特例: 集数字段叫 episodes 而不是 total_episodes,
-			// 且下游记录【没有 updated_at】⇒ latestAt 在这个类型上必然缺失。
-			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetEpisodes()}
+			// ⚠️ 里番有两处特例:
+			//   1. 2026-09-12 起【没有集数字段】—— episodes 列已删 (重建前全是 1),
+			//      而 volume 是"第几卷"不是"共几集", ⛔ 不可顶替 ⇒ LatestEpisode 留零值。
+			//      后果: 里番的"追番更新提醒"恒不触发 —— 它本来也只对多集连载有意义。
+			//   2. 下游记录【没有 updated_at】⇒ latestAt 在这个类型上必然缺失。
+			out[x.GetId()] = library.MediaMeta{}
 		}
 	case "threed":
 		r, err := c.threed.ListByIDs(ctx, connect.NewRequest(&threedv1.ListByIDsRequest{Ids: ids}))

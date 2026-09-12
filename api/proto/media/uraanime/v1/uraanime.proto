@@ -1,7 +1,7 @@
 // UraAnimeService 提供里番 (ura_anime / lifan) 资源的查询与统计能力。
 //
 // 资源特性: 单集型 (process-lifan.sh 用 encode_single, URL 无 NN 子目录),
-// 跟 av 同模式但有 series / studio 字段。
+// 跟 av 同模式但有 series 字段。
 syntax = "proto3";
 
 package media.uraanime.v1;
@@ -25,9 +25,22 @@ message UraAnime {
   reserved "media_folder", "media_format";
 
   string series = 7;
-  string studio = 8;
+
+  // ⭐ 8 号位 2026-09-12 由 studio 改名为 maker —— 【语义纠正, 不是换字段】。
+  //
+  // DB 那一列原本叫 studio, 但它装的一直是 FANZA 的「メーカー」(发行商),
+  // 而不是制作工作室。重建数据源时对齐了 av 表的叫法。
+  // ⚠️ 线格式不变 (同号同类型), 所以这是一次纯改名。
+  string maker = 8;
+
   google.protobuf.Timestamp release_date = 9;
-  int32 episodes = 10;
+
+  // ⛔ 10 号位曾是 episodes, 2026-09-12 随 DB 列一并删除 ——
+  // 重建前 186 行全是 1, 是个恒定值; 卷号信息现由 DB 的 volume 列承担
+  // (而 volume 是【第几卷】不是【共几集】, ⛔ 两者不可互相顶替)。
+  reserved 10;
+  reserved "episodes";
+
   int32 duration = 11;
   int64 view_count = 12;
   int64 favorite_count = 13;
@@ -81,12 +94,12 @@ message ListBySeriesRequest {
 }
 message ListBySeriesResponse { Page page = 1; }
 
-message ListByStudioRequest {
-  string studio = 1;
+message ListByMakerRequest {
+  string maker = 1;
   int32 page = 2;
   int32 page_size = 3;
 }
-message ListByStudioResponse { Page page = 1; }
+message ListByMakerResponse { Page page = 1; }
 
 message ListByYearRequest {
   string year = 1;
@@ -121,7 +134,7 @@ message ListByTagsResponse { Page page = 1; }
 message QueryRequest {
   repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
   string series = 2;            // series 模糊
-  string studio = 3;            // studio 模糊
+  string maker = 3;             // maker 模糊
   string year = 4;              // YEAR(release_date) 精确
   string keyword = 5;           // title_jp 模糊
   OrderField order_by = 6;      // 排序 (默认 release_date)
@@ -164,8 +177,8 @@ message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 message ListUsedSeriesRequest {}
 message ListUsedSeriesResponse { repeated string series = 1; }
 
-message ListUsedStudiosRequest {}
-message ListUsedStudiosResponse { repeated string studios = 1; }
+message ListUsedMakersRequest {}
+message ListUsedMakersResponse { repeated string makers = 1; }
 
 // 年份: 从 release_date 取 YEAR() (去重降序)。
 message ListUsedYearsRequest {}
@@ -191,7 +204,7 @@ service UraAnimeService {
   // 分页列表
   rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
-  rpc ListByStudio(ListByStudioRequest) returns (ListByStudioResponse);
+  rpc ListByMaker(ListByMakerRequest) returns (ListByMakerResponse);
   rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
@@ -204,7 +217,7 @@ service UraAnimeService {
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用题材 (去重 tag_id)
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListUsedSeries(ListUsedSeriesRequest) returns (ListUsedSeriesResponse);   // 在用系列 (去重)
-  rpc ListUsedStudios(ListUsedStudiosRequest) returns (ListUsedStudiosResponse); // 在用制作方 (去重)
+  rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用发行商 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);     // 在用年份 (去重)
 
   // 单集 URL

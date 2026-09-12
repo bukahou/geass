@@ -21,9 +21,8 @@ func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 		CoverUrl:    u.CoverURL,
 		// mediaFolder / mediaFormat 故意不传 (proto reserved 5, 6)。
 		Series:        u.Series,
-		Studio:        u.Studio,
+		Maker:         u.Maker,
 		ReleaseDate:   timestampOrNil(u.ReleaseDate),
-		Episodes:      u.Episodes,
 		Duration:      u.Duration,
 		ViewCount:     u.ViewCount,
 		FavoriteCount: u.FavoriteCount,

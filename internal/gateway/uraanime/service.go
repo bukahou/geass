@@ -68,7 +68,7 @@ func (s *Service) Query(ctx context.Context, in *api.UraAnimeQueryInput) (*uraan
 		req.Series = *in.Series
 	}
 	if in.Studio != nil {
-		req.Studio = *in.Studio
+		req.Maker = *in.Studio // v1 入参名仍是 studio (冻结契约), 下游已改名 maker
 	}
 	if in.Year != nil {
 		req.Year = *in.Year
