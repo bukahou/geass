@@ -198,15 +198,52 @@ func TestTagIDs_空白被容忍(t *testing.T) {
 // 下游判 AND 用的是 HAVING COUNT(DISTINCT tag_id) = len(tagIDs) ——
 // 传 "1,1" 的话 len==2 而 DISTINCT 最多到 1, 条件【永远不可能成立】,
 // 结果是安静地返回空集, ⛔ 没有任何报错。这正是本仓最不能容忍的失效形状。
+//
+// ⚠️ 断言钉的是【解析出哪几个 id】, ⛔ 不是"剩几个"。
+// 只断言 len==2 的话, 返回 [1,9] 一样过 —— 那种断言钉住的是计数器, 不是解析器。
+// (2026-09-12 Geass-Moble 指出: 我给他的 E2E 判据"200 且非空"更弱,
+//
+//	连"只取第一个"退化成 [1] 都测不出来。同一种病, 他那边换成了集合相等。)
 func TestTagIDs_重复id被去掉_否则下游永远空集(t *testing.T) {
 	ids, err := tagIDs("1,1,5")
 	if err != nil {
 		t.Fatalf("重复不该报错, 应当去重: %v", err)
 	}
-	if len(ids) != 2 {
-		t.Fatalf("去重后应剩 2 个 (1,5), 实际 %v —— "+
-			"len==3 会让 HAVING COUNT(DISTINCT)=3 永不成立, 查询静默返回空", ids)
+	if !sameIDs(ids, []int64{1, 5}) {
+		t.Fatalf("应当解析成 [1 5], 实际 %v —— "+
+			"多一个重复就会让 HAVING COUNT(DISTINCT)=len 永不成立, 查询静默返回空", ids)
 	}
+}
+
+// ⭐ AND 语义与顺序无关 ⇒ "5,1" 与 "1,5" 必须是同一个集合。
+// 这一条钉的是"去重靠的是值而不是位置" —— 一个按下标去重的实现能过上面那条,
+// 但过不了这条。
+func TestTagIDs_顺序不影响结果集(t *testing.T) {
+	a, err1 := tagIDs("5,1")
+	b, err2 := tagIDs("1,5")
+	if err1 != nil || err2 != nil {
+		t.Fatalf("都该通过: %v %v", err1, err2)
+	}
+	if !sameIDs(a, b) {
+		t.Fatalf("顺序不该改变结果集: %v vs %v", a, b)
+	}
+}
+
+// sameIDs 比较两个 id 列表是否是同一个【集合】(忽略顺序与重复)。
+func sameIDs(got, want []int64) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	set := make(map[int64]struct{}, len(got))
+	for _, v := range got {
+		set[v] = struct{}{}
+	}
+	for _, v := range want {
+		if _, ok := set[v]; !ok {
+			return false
+		}
+	}
+	return len(set) == len(want)
 }
 
 // ⚠️ 断言【边界】而不是"超了会报错" —— 后者在旧实现下也成立
