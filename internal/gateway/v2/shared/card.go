@@ -192,7 +192,13 @@ func CardFromUraAnime(u *uraanimev1.UraAnime) api.MediaCard {
 		CoverUrl:  u.GetCoverUrl(),
 	}
 	c.Year = yearOf(u.GetReleaseDate())
-	c.TotalEpisodes = intPtr(u.GetEpisodes())
+	// ⛔ 里番【不给】TotalEpisodes —— 2026-09-12 起 DB 的 episodes 列已删除
+	// (重建前 186 行全是 1, 是个恒定值)。
+	//
+	// ⚠️⚠️ 谁想拿 volume 顶上先停一下: volume 是【第几卷】, TotalEpisodes 是【共几集】——
+	// 一个是序号一个是总数, 连量纲都不是一个。映过去的后果是界面上出现
+	// "看到 EP 01 / 3" 而那个 3 是第三卷 ⇒ 那不是不精确, 是【说了一件假的事】。
+	// ⭐ 省略是安全的: 客户端五处用它的地方全是 if total > 0 的展示文案。
 	c.DurationSeconds = intPtr(u.GetDuration() * 60)
 	return c
 }

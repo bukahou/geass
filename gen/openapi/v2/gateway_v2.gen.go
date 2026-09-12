@@ -275,7 +275,17 @@ type DayCount struct {
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
 // 新类型上线时客户端零改动。
 type DetailFacet struct {
-	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// Field ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
 	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
 	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
@@ -399,7 +409,17 @@ type Error struct {
 // ⭐ 这里装的是【机器值】, 展示用的标题在 RelatedGroup.value ——
 // ⚠️ 两者只在 tag 维度上不同 (查的是 id, 显示的是名字), 其余维度恰好相同。
 type Facet struct {
-	// Field ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// Field ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
 	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
 	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
@@ -436,7 +456,18 @@ type Facet struct {
 	Values *[]string `json:"values,omitempty"`
 }
 
-// FacetField ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+// FacetField ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+//
+// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+// 【整个 detail 响应解不开, 那一页直接空白】。
+// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+//
+//	maker 早就在枚举里, 所以零发布风险)。
+//
+// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
 // 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
 // ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
@@ -533,7 +564,12 @@ type MediaCard struct {
 	Rating *float64 `json:"rating,omitempty"`
 	Title  string   `json:"title"`
 
-	// TotalEpisodes anime / drama / uraanime / threed / clip
+	// TotalEpisodes anime / drama / threed / clip。
+	// ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
+	// (重建前 186 行全是 1, 是个恒定值)。
+	// ⚠️ 库里现在有 volume(第几卷), ⛔ 它【不能】顶替这个字段:
+	// 一个是序号一个是总数, 映过去会让界面显示 "看到 EP 01 / 3" 而那个 3 是第三卷 ——
+	// 那不是不精确, 是说了一件假的事。
 	TotalEpisodes *int `json:"totalEpisodes,omitempty"`
 	Year          *int `json:"year,omitempty"`
 }

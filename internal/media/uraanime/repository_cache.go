@@ -42,9 +42,9 @@ func (r *cachedRepository) ListUsedSeries(ctx context.Context) ([]string, error)
 		func() ([]string, error) { return r.Repository.ListUsedSeries(ctx) })
 }
 
-func (r *cachedRepository) ListUsedStudios(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_studios"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedStudios(ctx) })
+func (r *cachedRepository) ListUsedMakers(ctx context.Context) ([]string, error) {
+	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_makers"), r.ttl,
+		func() ([]string, error) { return r.Repository.ListUsedMakers(ctx) })
 }
 
 func (r *cachedRepository) ListUsedYears(ctx context.Context) ([]string, error) {

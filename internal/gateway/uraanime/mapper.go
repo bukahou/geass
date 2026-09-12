@@ -54,14 +54,16 @@ func toUraAnimeDTO(p *uraanimev1.UraAnime) api.UraAnime {
 		return api.UraAnime{}
 	}
 	return api.UraAnime{
-		Id:            p.Id,
-		TitleJp:       p.TitleJp,
-		CoverUrl:      p.CoverUrl,
-		Description:   ptr(p.Description),
-		Series:        ptr(p.Series),
-		Studio:        ptr(p.Studio),
-		ReleaseDate:   timePtr(p.ReleaseDate),
-		Episodes:      ptr(p.Episodes),
+		Id:          p.Id,
+		TitleJp:     p.TitleJp,
+		CoverUrl:    p.CoverUrl,
+		Description: ptr(p.Description),
+		Series:      ptr(p.Series),
+		// ⚠️ v1 契约【冻结】, 字段仍叫 studio —— 但取值来自改名后的 Maker。
+		// 它装的一直就是发行商, 只是 v1 当初起错了名; ⛔ 不为此 churn 冻结契约。
+		Studio:      ptr(p.Maker),
+		ReleaseDate: timePtr(p.ReleaseDate),
+		// ⛔ Episodes 不再填充 —— DB 列已删。v1 契约里它是可选字段, 省略即可。
 		Duration:      ptr(p.Duration),
 		ViewCount:     ptr(p.ViewCount),
 		FavoriteCount: ptr(p.FavoriteCount),

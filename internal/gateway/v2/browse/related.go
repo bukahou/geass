@@ -18,7 +18,8 @@
 //	movie     actors 56/56(全多值) · director 56/56 · tags 56/56 · country 56/56
 //	drama     actors 4/4 · director 4/4 · country 4/4 · tags 4/4
 //	av        actress 167/167 · maker 167/167 · tags 167/167 · ⚠️ series 62/167
-//	uraanime  series 186/186 · studio 185/186 · ⚠️ tags 76/186
+//	uraanime  series 178/181 · maker 181/181 · tags 178/181  (2026-09-12 重建后实测;
+//	          ⚠️ 旧记录是 series 186/186 · studio 185/186 · tags 76/186, 那批数据大部分是捏造的)
 //	threed    ⚠️ studio 21/29 · tags 29/29
 //	clip      actors 50/50 · tags 50/50 · ⛔ maker 0/50 (该维度不可用, 未实现)
 //	album     artist 74/74 · category 74/74

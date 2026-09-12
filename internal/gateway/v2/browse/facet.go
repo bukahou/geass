@@ -133,8 +133,8 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldSeries:
 		r, err := m.UraAnime.ListBySeries(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListBySeriesRequest{Series: v, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
-	case mt == api.MediaTypeUraanime && f == api.FacetFieldStudio:
-		r, err := m.UraAnime.ListByStudio(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByStudioRequest{Studio: v, Page: page, PageSize: size}))
+	case mt == api.MediaTypeUraanime && f == api.FacetFieldMaker:
+		r, err := m.UraAnime.ListByMaker(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByMakerRequest{Maker: v, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldTag:
 		ids, err := tagIDs(v)

@@ -28,7 +28,7 @@ type Service interface {
 
 	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
 	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
-	ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error)
+	ListByMaker(ctx context.Context, maker string, page, pageSize int) (*Page, error)
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
@@ -49,7 +49,7 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
 	ListUsedSeries(ctx context.Context) ([]string, error)
-	ListUsedStudios(ctx context.Context) ([]string, error)
+	ListUsedMakers(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -132,9 +132,9 @@ func (s *service) ListBySeries(ctx context.Context, series string, page, pageSiz
 	return result, nil
 }
 
-func (s *service) ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error) {
+func (s *service) ListByMaker(ctx context.Context, maker string, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
-		return s.repo.ListByStudio(ctx, studio, offset, limit)
+		return s.repo.ListByMaker(ctx, maker, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -235,8 +235,8 @@ func (s *service) ListUsedSeries(ctx context.Context) ([]string, error) {
 	return s.repo.ListUsedSeries(ctx)
 }
 
-func (s *service) ListUsedStudios(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedStudios(ctx)
+func (s *service) ListUsedMakers(ctx context.Context) ([]string, error) {
+	return s.repo.ListUsedMakers(ctx)
 }
 
 func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {

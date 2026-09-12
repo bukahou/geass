@@ -178,7 +178,10 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			episodes: singleEpisode(d.GetUrl()),
 			facets: facets(
 				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
-				facet(api.FacetFieldStudio, "工作室", x.GetStudio()),
+				// ⭐ 2026-09-12 studio → maker: 这一列装的一直是发行商 (FANZA メーカー),
+				// 只是名字起错了。maker 本来就在 FacetField 枚举里且已映成「片商」,
+				// ⇒ 客户端零改动, chip 自动从「工作室 X」变成「片商 X」。
+				facet(api.FacetFieldMaker, "片商", x.GetMaker()),
 			),
 		}, nil
 
