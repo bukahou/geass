@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -184,16 +185,53 @@ func cardsOrErr(err error, get func() []api.MediaCard) ([]api.MediaCard, error) 
 	return get(), nil
 }
 
-// tagIDs 把 facet 的 value 解析成 tag id 列表。
+// maxFacetTags 单次 by-facet 最多接受几个 tag id。
+//
+// 实测单部作品的 tag 数上限是 10 (anime), 其余类型 ≤ 7 ⇒ 20 留了一倍余量。
+// ⛔ 不设上限的话, 一个 200 字符的 value 能塞进 ~25 个 id 全进 SQL 的 IN 子句;
+// 而 AND 语义下, 超过任何作品实际 tag 数的查询【必然空集】—— 白跑一次关联查询。
+const maxFacetTags = 20
+
+// tagIDs 把 facet 的 value 解析成 tag id 列表, 多个用逗号分隔 ("1,5,14")。
 //
 // tag 维度的 value 是 id (数字), 不是名字 —— 名字会重、会改, id 不会。
-// 客户端从 Facet.Values 拿到的就是 id 串, 原样带回即可。
+// 客户端从 Facet.Value 拿到的就是拼好的 id 串, 原样带回即可 (⛔ 不用自己拼)。
+//
+// # ⭐ 为什么吃多个 id 【不】违反本文件顶部那条硬规则
+//
+// 那条规则禁的是"看看 value 长什么样, 然后【改调另一个 RPC】"。
+// 这里不存在那件事: 七个 tag 分支【全部】调同一个 ListByTags, 而它的入参
+// 本来就是 []int64 —— 单 tag 只是 len==1 的特例。
+// ⇒ 路由表 (mediaType, tag) → ListByTags 【一个字都没变, 仍是全静态的】,
+//
+//	变的只是【参数解析器】, 而它本来就在做 string → []int64 这件事。
+//
+// # ⚠️ 去重不是洁癖, 是防一个静默失败
+//
+// 下游的 AND 语义是 HAVING COUNT(DISTINCT tag_id) = len(tagIDs)。
+// 传 "1,1" 的话 len==2 而 DISTINCT 最多到 1 ⇒ 条件【永远不可能成立】,
+// 结果是安静地返回空集, 没有任何报错。⇒ 在入口去掉重复。
 func tagIDs(v string) ([]int64, error) {
-	id, err := strconv.ParseInt(v, 10, 64)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("标签参数应为数字 id: %s", v))
+	parts := strings.Split(v, ",")
+	if len(parts) > maxFacetTags {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			fmt.Errorf("标签最多 %d 个, 收到 %d 个", maxFacetTags, len(parts)))
 	}
-	return []int64{id}, nil
+	ids := make([]int64, 0, len(parts))
+	seen := make(map[int64]struct{}, len(parts))
+	for _, p := range parts {
+		id, err := strconv.ParseInt(strings.TrimSpace(p), 10, 64)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument,
+				fmt.Errorf("标签参数应为数字 id, 多个用逗号分隔: %s", v))
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 // errTagsUnsupported 该类型没有标签维度。
