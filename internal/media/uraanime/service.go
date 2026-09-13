@@ -10,8 +10,9 @@ import (
 // 跟 av.AVDetail 同结构 (单集型, URL 是单字段)。
 type UraAnimeDetail struct {
 	*UraAnime
-	URL    string
-	TagIDs []int64
+	URL       string
+	TagIDs    []int64
+	StillURLs []string
 }
 
 type Page struct {
@@ -87,12 +88,18 @@ func (s *service) GetByID(ctx context.Context, id int64) (*UraAnimeDetail, error
 	}
 
 	detail := &UraAnimeDetail{
-		UraAnime: u,
-		URL:      s.buildURL(u),
-		TagIDs:   tagIDs,
+		UraAnime:  u,
+		URL:       s.buildURL(u),
+		TagIDs:    tagIDs,
+		StillURLs: s.urlBuilder.BuildStillURLs(u.MediaFolder, stillPattern, u.StillsCount),
 	}
 	return detail, nil
 }
+
+// stillPattern 剧照文件名约定, 与 av 相同: <MediaFolder>stills/jp-{1..N}.jpg。
+// ⚠️ 由 lifan-info skill 与 scripts/fetch_lifan_info.py 按此命名落盘;
+// 改这里必须同时改那两处, 否则 URL 全部 404。
+const stillPattern = "stills/jp-%d.jpg"
 
 func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error) {
 	items, err := s.repo.ListByIDs(ctx, ids)

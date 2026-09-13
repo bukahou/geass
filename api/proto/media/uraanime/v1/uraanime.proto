@@ -46,12 +46,19 @@ message UraAnime {
   int64 favorite_count = 13;
   google.protobuf.Timestamp created_at = 14;
   google.protobuf.Timestamp updated_at = 15;
+
+  // 源片画质 480p/720p/1080p/2160p (ffprobe 实测, 按源片宽度归档)。空串 = 未测 (无原片)。
+  // ⚠️ 与 movie 的同名列【口径不同】: 那边是人工默认填的 1080p, 不可信; 这里是实测值。
+  string resolution = 16;
 }
 
 message UraAnimeDetail {
   UraAnime ura_anime = 1;
   string url = 2;
   repeated int64 tag_ids = 3;
+  // 剧照完整 URL (后端按 stills_count 拼好, 顺序 = jp-1..N)。无剧照时为空列表。
+  // 与 AVDetail.still_urls 同一约定。
+  repeated string still_urls = 4;
 }
 
 message Page {

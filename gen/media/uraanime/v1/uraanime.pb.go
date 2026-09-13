@@ -110,6 +110,9 @@ type UraAnime struct {
 	FavoriteCount int64                  `protobuf:"varint,13,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// 源片画质 480p/720p/1080p/2160p (ffprobe 实测, 按源片宽度归档)。空串 = 未测 (无原片)。
+	// ⚠️ 与 movie 的同名列【口径不同】: 那边是人工默认填的 1080p, 不可信; 这里是实测值。
+	Resolution    string `protobuf:"bytes,16,opt,name=resolution,proto3" json:"resolution,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -228,11 +231,21 @@ func (x *UraAnime) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *UraAnime) GetResolution() string {
+	if x != nil {
+		return x.Resolution
+	}
+	return ""
+}
+
 type UraAnimeDetail struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UraAnime      *UraAnime              `protobuf:"bytes,1,opt,name=ura_anime,json=uraAnime,proto3" json:"ura_anime,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	TagIds        []int64                `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	UraAnime *UraAnime              `protobuf:"bytes,1,opt,name=ura_anime,json=uraAnime,proto3" json:"ura_anime,omitempty"`
+	Url      string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	TagIds   []int64                `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	// 剧照完整 URL (后端按 stills_count 拼好, 顺序 = jp-1..N)。无剧照时为空列表。
+	// 与 AVDetail.still_urls 同一约定。
+	StillUrls     []string `protobuf:"bytes,4,rep,name=still_urls,json=stillUrls,proto3" json:"still_urls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -284,6 +297,13 @@ func (x *UraAnimeDetail) GetUrl() string {
 func (x *UraAnimeDetail) GetTagIds() []int64 {
 	if x != nil {
 		return x.TagIds
+	}
+	return nil
+}
+
+func (x *UraAnimeDetail) GetStillUrls() []string {
+	if x != nil {
+		return x.StillUrls
 	}
 	return nil
 }
@@ -2292,7 +2312,7 @@ var File_media_uraanime_v1_uraanime_proto protoreflect.FileDescriptor
 
 const file_media_uraanime_v1_uraanime_proto_rawDesc = "" +
 	"\n" +
-	" media/uraanime/v1/uraanime.proto\x12\x11media.uraanime.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf1\x03\n" +
+	" media/uraanime/v1/uraanime.proto\x12\x11media.uraanime.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x91\x04\n" +
 	"\bUraAnime\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x19\n" +
 	"\btitle_jp\x18\x02 \x01(\tR\atitleJp\x12 \n" +
@@ -2308,12 +2328,17 @@ const file_media_uraanime_v1_uraanime_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\n" +
-	"\x10\vR\fmedia_folderR\fmedia_formatR\bepisodes\"u\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1e\n" +
+	"\n" +
+	"resolution\x18\x10 \x01(\tR\n" +
+	"resolutionJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\n" +
+	"\x10\vR\fmedia_folderR\fmedia_formatR\bepisodes\"\x94\x01\n" +
 	"\x0eUraAnimeDetail\x128\n" +
 	"\tura_anime\x18\x01 \x01(\v2\x1b.media.uraanime.v1.UraAnimeR\buraAnime\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x17\n" +
-	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\"\x80\x01\n" +
+	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\x12\x1d\n" +
+	"\n" +
+	"still_urls\x18\x04 \x03(\tR\tstillUrls\"\x80\x01\n" +
 	"\x04Page\x121\n" +
 	"\x05items\x18\x01 \x03(\v2\x1b.media.uraanime.v1.UraAnimeR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
