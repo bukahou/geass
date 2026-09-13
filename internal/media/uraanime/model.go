@@ -38,6 +38,14 @@ type UraAnime struct {
 
 	Duration int32 `gorm:"column:duration"`
 
+	// Resolution 源画质 480p/720p/1080p/2160p, 按源片宽度归档 (≥3840/≥1920/≥1280/其余)。
+	// ⚠️ 这里是 ffprobe【实测】值; movie.resolution 同名但是人工默认填的 1080p, 口径不同。
+	// 2026-09-13 新增, 暂未对外暴露。
+	Resolution string `gorm:"column:resolution"`
+
+	// SourceBitrateK 源视频码率 (kbps, ffprobe 实测)。暂未对外暴露。
+	SourceBitrateK int32 `gorm:"column:source_bitrate_k"`
+
 	ViewCount     int64 `gorm:"column:view_count"`
 	FavoriteCount int64 `gorm:"column:favorite_count"`
 

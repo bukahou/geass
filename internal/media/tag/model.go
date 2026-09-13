@@ -24,6 +24,10 @@ type Tag struct {
 	Name      string    `gorm:"column:name"`
 	TagType   string    `gorm:"column:tag_type"`
 	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime"`
+
+	// DmmGenreID FANZA ジャンル 官方 id。目前只有 lifan 类有值, 其余为 NULL(读出为空串)。
+	// 2026-09-13 随 lifan 标签体系改用官方 id 匹配而新增, 暂未对外暴露。
+	DmmGenreID string `gorm:"column:dmm_genre_id"`
 }
 
 // TableName 显式指定 DB 表名 (复数 tags)。Go 包名 tag (单数)。

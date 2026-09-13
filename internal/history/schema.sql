@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS history (
 CREATE TABLE IF NOT EXISTS `watch_log` (
   `id`         bigint      NOT NULL AUTO_INCREMENT,
   `user_id`    binary(16)  NOT NULL,
-  `media_type` varchar(16) NOT NULL,
+  `media_type` varchar(16) COLLATE utf8mb4_general_ci NOT NULL,
   `media_id`   bigint      NOT NULL,
   `episode`    int         NOT NULL DEFAULT 1,
   `started_at` datetime    NOT NULL COMMENT '本段观看的开始',
