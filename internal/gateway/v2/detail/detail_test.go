@@ -3,13 +3,17 @@ package detail
 import (
 	"context"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
@@ -230,5 +234,42 @@ func Test属性接线_movie的多值列必须被拆开(t *testing.T) {
 		if f.Values == nil || len(*f.Values) != tc.n {
 			t.Errorf("%s 应拆出 %d 个, 实际 %v", tc.field, tc.n, f.Values)
 		}
+	}
+}
+
+// ⭐ 里番详情的三项新字段接线: 发售日 / 剧照 / 源画质。
+// 用嵌入接口造只覆盖 GetByID 的 fake, 与上面 movie 那条同一手法。
+type fakeUraAnimeClient struct {
+	uraanimev1connect.UraAnimeServiceClient
+	detail *uraanimev1.UraAnimeDetail
+}
+
+func (f fakeUraAnimeClient) GetByID(context.Context, *connect.Request[uraanimev1.GetByIDRequest]) (*connect.Response[uraanimev1.GetByIDResponse], error) {
+	return connect.NewResponse(&uraanimev1.GetByIDResponse{Detail: f.detail}), nil
+}
+
+func Test详情接线_里番带发售日剧照与源画质(t *testing.T) {
+	rel := time.Date(2026, 3, 26, 0, 0, 0, 0, time.FixedZone("JST", 9*60*60))
+	h := &Handler{media: &client.MediaClients{UraAnime: fakeUraAnimeClient{detail: &uraanimev1.UraAnimeDetail{
+		UraAnime: &uraanimev1.UraAnime{
+			Id: 300149, TitleJp: "OVAシスターブリーダー ＃3",
+			ReleaseDate: timestamppb.New(rel), Resolution: "1080p",
+		},
+		Url:       "https://example.invalid/index.m3u8",
+		StillUrls: []string{"https://example.invalid/stills/jp-1.jpg", "https://example.invalid/stills/jp-2.jpg"},
+	}}}}
+
+	c, err := h.fetchCore(context.Background(), api.MediaTypeUraanime, 300149)
+	if err != nil {
+		t.Fatalf("取详情失败: %v", err)
+	}
+	if c.releaseDate == nil || *c.releaseDate != "2026-03-26" {
+		t.Errorf("发售日应为 2026-03-26, 实际 %v", c.releaseDate)
+	}
+	if len(c.stills) != 2 {
+		t.Errorf("剧照应透传 2 张, 实际 %d —— 里番分支没接 still_urls", len(c.stills))
+	}
+	if c.resolution != "1080p" {
+		t.Errorf("源画质应为 1080p, 实际 %q", c.resolution)
 	}
 }

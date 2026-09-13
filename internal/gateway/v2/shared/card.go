@@ -76,6 +76,22 @@ func yearOf(ts *timestamppb.Timestamp) *int {
 	return &y
 }
 
+// DateOf 把 protobuf Timestamp 格式化成 'YYYY-MM-DD' (按 JST)。取不到返回 nil。
+//
+// ⚠️ 与 yearOf 同一条理由: release_date 是日期语义, DB 存的是 JST 当天 00:00,
+// 转成 Timestamp 后是 UTC 前一天 15:00。按 UTC 格式化会整整早一天。
+func DateOf(ts *timestamppb.Timestamp) *string {
+	if ts == nil || !ts.IsValid() {
+		return nil
+	}
+	t := ts.AsTime().In(jst)
+	if t.Year() <= 1 {
+		return nil
+	}
+	v := t.Format("2006-01-02")
+	return &v
+}
+
 // jst 是站内所有"日期语义"字段的解释时区。
 var jst = time.FixedZone("JST", 9*60*60)
 

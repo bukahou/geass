@@ -28,6 +28,7 @@ func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 		FavoriteCount: u.FavoriteCount,
 		CreatedAt:     timestampOrNil(u.CreatedAt),
 		UpdatedAt:     timestampOrNil(u.UpdatedAt),
+		Resolution:    u.Resolution,
 	}
 }
 
@@ -44,9 +45,10 @@ func uraAnimeDetailToProto(d *UraAnimeDetail) *uraanimev1.UraAnimeDetail {
 		return nil
 	}
 	return &uraanimev1.UraAnimeDetail{
-		UraAnime: uraAnimeToProto(d.UraAnime),
-		Url:      d.URL,
-		TagIds:   d.TagIDs,
+		UraAnime:  uraAnimeToProto(d.UraAnime),
+		Url:       d.URL,
+		TagIds:    d.TagIDs,
+		StillUrls: d.StillURLs,
 	}
 }
 

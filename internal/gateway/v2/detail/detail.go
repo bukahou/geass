@@ -30,6 +30,10 @@ type core struct {
 	episodes []api.Episode
 	stills   []string
 	facets   []api.DetailFacet
+	// releaseDate 发售 / 首播日期 'YYYY-MM-DD' (JST); nil = 未知。
+	releaseDate *string
+	// resolution 源片画质 (目前只有 uraanime 实测); 空串 = 未知。
+	resolution string
 }
 
 // GetMediaDetail GET /api/v2/detail/{mediaType}/{id}。
@@ -82,6 +86,10 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	if len(c.stills) > 0 {
 		out.Stills = &c.stills
 	}
+	out.ReleaseDate = c.releaseDate
+	if c.resolution != "" {
+		out.SourceResolution = &c.resolution
+	}
 	return api.GetMediaDetail200JSONResponse(out), nil
 }
 
@@ -97,7 +105,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		a := d.GetAnime()
 		return core{
-			card: shared.CardFromAnime(a), desc: a.GetDescription(), tagIDs: d.GetTagIds(),
+			card: shared.CardFromAnime(a), releaseDate: shared.DateOf(a.GetReleaseDate()), desc: a.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromViews(d.GetEpisodes()),
 			facets: facets(
 				facet(api.FacetFieldStudio, "工作室", a.GetStudio()),
@@ -113,7 +121,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		x := d.GetDrama()
 		return core{
-			card: shared.CardFromDrama(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			card: shared.CardFromDrama(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromDramaViews(d.GetEpisodes()), stills: d.GetStillUrls(),
 			facets: facets(facet(api.FacetFieldCountry, "国家/地区", x.GetCountry())),
 		}, nil
@@ -126,7 +134,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		x := d.GetMovie()
 		return core{
-			card: shared.CardFromMovie(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			card: shared.CardFromMovie(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromMovie(d.GetEpisodes()),
 			facets: facets(
 				// ⭐⭐ movie 的这三列【都是逗号分隔的多值】, 必须走 multiFacet。
@@ -156,7 +164,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetAv()
 		return core{
 			// ⚠️ av 无简介字段 (DB 里就没有) —— ⛔ 不要拿 title_en 之类顶替。
-			card: shared.CardFromAV(x), tagIDs: d.GetTagIds(),
+			card: shared.CardFromAV(x), releaseDate: shared.DateOf(x.GetReleaseDate()), tagIDs: d.GetTagIds(),
 			// ⚠️ av 是单集: 下游给的是【一个 url】而不是列表。这里包成一条 num=1,
 			// 客户端因此永远只处理"一个列表"(设计原则 #11)。
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(),
@@ -174,8 +182,8 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		x := d.GetUraAnime()
 		return core{
-			card: shared.CardFromUraAnime(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
-			episodes: singleEpisode(d.GetUrl()),
+			card: shared.CardFromUraAnime(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(), resolution: x.GetResolution(),
 			facets: facets(
 				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
 				// ⭐ 2026-09-12 studio → maker: 这一列装的一直是发行商 (FANZA メーカー),
@@ -193,7 +201,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		x := d.GetThreed()
 		return core{
-			card: shared.CardFromThreed(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			card: shared.CardFromThreed(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromThreed(d.GetEpisodes()),
 			// ⚠️ 无 studio facet: 下游没有 ListByStudio, 给了 chip 却点不动
 			// 比不给更糟。等第二批补 RPC 时一起加。
@@ -207,7 +215,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		x := d.GetClip()
 		return core{
-			card: shared.CardFromClip(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			card: shared.CardFromClip(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			episodes: episodesFromClip(d.GetEpisodes()),
 			facets:   facets(multiFacet(api.FacetFieldActor, "演员", x.GetActors())),
 		}, nil
@@ -220,7 +228,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		d := r.Msg.GetDetail()
 		x := d.GetAlbum()
 		return core{
-			card: shared.CardFromAlbum(x), desc: x.GetDescription(),
+			card: shared.CardFromAlbum(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(),
 			// ⭐ 专辑的"分集"就是曲目 —— 同一个 Episode 形状, 多带时长与歌词。
 			// ⛔ 不为音乐另开一种结构: 客户端的播放列表逻辑因此只有一套。
 			episodes: episodesFromTracks(d.GetTracks()),

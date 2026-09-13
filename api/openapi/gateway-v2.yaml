@@ -1580,8 +1580,22 @@ components:
           items: { $ref: '#/components/schemas/Episode' }
         stills:
           type: array
-          description: 剧照完整 URL; 仅 av / drama 有
+          description: 剧照完整 URL; 目前 av / drama / uraanime 有 (无剧照时省略)
           items: { type: string }
+        releaseDate:
+          type: string
+          description: |
+            发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
+            ⚠️ 刻意用普通字符串而不是 format: date —— 后者会让生成代码变成带时区的日期类型,
+            而这个字段是纯日期语义, 解码时一旦按 UTC 处理, 1 月 1 日会显示成前一天。
+            卡片上只需年份时仍用 card.year。
+          example: '2026-03-26'
+        sourceResolution:
+          type: string
+          description: |
+            源片画质, 如 1080p / 720p (ffprobe 实测)。目前只有 uraanime 提供, 未测时省略。
+            ⛔ 不是播放流的码率档位, 是入库时源文件的分辨率。
+          example: 1080p
         myState: { $ref: '#/components/schemas/MyMediaState' }
 
     # ===== 日记 (自动聚合) =====
