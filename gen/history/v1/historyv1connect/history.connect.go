@@ -67,6 +67,12 @@ const (
 	// HistoryServiceUpdateProgressProcedure is the fully-qualified name of the HistoryService's
 	// UpdateProgress RPC.
 	HistoryServiceUpdateProgressProcedure = "/history.v1.HistoryService/UpdateProgress"
+	// HistoryServiceDiaryByMonthProcedure is the fully-qualified name of the HistoryService's
+	// DiaryByMonth RPC.
+	HistoryServiceDiaryByMonthProcedure = "/history.v1.HistoryService/DiaryByMonth"
+	// HistoryServiceDiarySummaryProcedure is the fully-qualified name of the HistoryService's
+	// DiarySummary RPC.
+	HistoryServiceDiarySummaryProcedure = "/history.v1.HistoryService/DiarySummary"
 )
 
 // HistoryServiceClient is a client for the history.v1.HistoryService service.
@@ -81,6 +87,10 @@ type HistoryServiceClient interface {
 	RecordPlay(context.Context, *connect.Request[v1.RecordPlayRequest]) (*connect.Response[v1.RecordPlayResponse], error)
 	// UpdateProgress 更新进度, 内部计算 progress_percent + is_completed
 	UpdateProgress(context.Context, *connect.Request[v1.UpdateProgressRequest]) (*connect.Response[v1.UpdateProgressResponse], error)
+	// DiaryByMonth 某月按天 × 作品的观看记录
+	DiaryByMonth(context.Context, *connect.Request[v1.DiaryByMonthRequest]) (*connect.Response[v1.DiaryByMonthResponse], error)
+	// DiarySummary 某月的小结 + 每天的集数 (热力图用)
+	DiarySummary(context.Context, *connect.Request[v1.DiarySummaryRequest]) (*connect.Response[v1.DiarySummaryResponse], error)
 }
 
 // NewHistoryServiceClient constructs a client for the history.v1.HistoryService service. By
@@ -124,6 +134,18 @@ func NewHistoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(historyServiceMethods.ByName("UpdateProgress")),
 			connect.WithClientOptions(opts...),
 		),
+		diaryByMonth: connect.NewClient[v1.DiaryByMonthRequest, v1.DiaryByMonthResponse](
+			httpClient,
+			baseURL+HistoryServiceDiaryByMonthProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("DiaryByMonth")),
+			connect.WithClientOptions(opts...),
+		),
+		diarySummary: connect.NewClient[v1.DiarySummaryRequest, v1.DiarySummaryResponse](
+			httpClient,
+			baseURL+HistoryServiceDiarySummaryProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("DiarySummary")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -134,6 +156,8 @@ type historyServiceClient struct {
 	getAnimeEpisodeProgress *connect.Client[v1.GetAnimeEpisodeProgressRequest, v1.GetAnimeEpisodeProgressResponse]
 	recordPlay              *connect.Client[v1.RecordPlayRequest, v1.RecordPlayResponse]
 	updateProgress          *connect.Client[v1.UpdateProgressRequest, v1.UpdateProgressResponse]
+	diaryByMonth            *connect.Client[v1.DiaryByMonthRequest, v1.DiaryByMonthResponse]
+	diarySummary            *connect.Client[v1.DiarySummaryRequest, v1.DiarySummaryResponse]
 }
 
 // List calls history.v1.HistoryService.List.
@@ -161,6 +185,16 @@ func (c *historyServiceClient) UpdateProgress(ctx context.Context, req *connect.
 	return c.updateProgress.CallUnary(ctx, req)
 }
 
+// DiaryByMonth calls history.v1.HistoryService.DiaryByMonth.
+func (c *historyServiceClient) DiaryByMonth(ctx context.Context, req *connect.Request[v1.DiaryByMonthRequest]) (*connect.Response[v1.DiaryByMonthResponse], error) {
+	return c.diaryByMonth.CallUnary(ctx, req)
+}
+
+// DiarySummary calls history.v1.HistoryService.DiarySummary.
+func (c *historyServiceClient) DiarySummary(ctx context.Context, req *connect.Request[v1.DiarySummaryRequest]) (*connect.Response[v1.DiarySummaryResponse], error) {
+	return c.diarySummary.CallUnary(ctx, req)
+}
+
 // HistoryServiceHandler is an implementation of the history.v1.HistoryService service.
 type HistoryServiceHandler interface {
 	// List 分页取历史, mediaType 留空 = 全部类型
@@ -173,6 +207,10 @@ type HistoryServiceHandler interface {
 	RecordPlay(context.Context, *connect.Request[v1.RecordPlayRequest]) (*connect.Response[v1.RecordPlayResponse], error)
 	// UpdateProgress 更新进度, 内部计算 progress_percent + is_completed
 	UpdateProgress(context.Context, *connect.Request[v1.UpdateProgressRequest]) (*connect.Response[v1.UpdateProgressResponse], error)
+	// DiaryByMonth 某月按天 × 作品的观看记录
+	DiaryByMonth(context.Context, *connect.Request[v1.DiaryByMonthRequest]) (*connect.Response[v1.DiaryByMonthResponse], error)
+	// DiarySummary 某月的小结 + 每天的集数 (热力图用)
+	DiarySummary(context.Context, *connect.Request[v1.DiarySummaryRequest]) (*connect.Response[v1.DiarySummaryResponse], error)
 }
 
 // NewHistoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -212,6 +250,18 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 		connect.WithSchema(historyServiceMethods.ByName("UpdateProgress")),
 		connect.WithHandlerOptions(opts...),
 	)
+	historyServiceDiaryByMonthHandler := connect.NewUnaryHandler(
+		HistoryServiceDiaryByMonthProcedure,
+		svc.DiaryByMonth,
+		connect.WithSchema(historyServiceMethods.ByName("DiaryByMonth")),
+		connect.WithHandlerOptions(opts...),
+	)
+	historyServiceDiarySummaryHandler := connect.NewUnaryHandler(
+		HistoryServiceDiarySummaryProcedure,
+		svc.DiarySummary,
+		connect.WithSchema(historyServiceMethods.ByName("DiarySummary")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/history.v1.HistoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HistoryServiceListProcedure:
@@ -224,6 +274,10 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 			historyServiceRecordPlayHandler.ServeHTTP(w, r)
 		case HistoryServiceUpdateProgressProcedure:
 			historyServiceUpdateProgressHandler.ServeHTTP(w, r)
+		case HistoryServiceDiaryByMonthProcedure:
+			historyServiceDiaryByMonthHandler.ServeHTTP(w, r)
+		case HistoryServiceDiarySummaryProcedure:
+			historyServiceDiarySummaryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -251,4 +305,12 @@ func (UnimplementedHistoryServiceHandler) RecordPlay(context.Context, *connect.R
 
 func (UnimplementedHistoryServiceHandler) UpdateProgress(context.Context, *connect.Request[v1.UpdateProgressRequest]) (*connect.Response[v1.UpdateProgressResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("history.v1.HistoryService.UpdateProgress is not implemented"))
+}
+
+func (UnimplementedHistoryServiceHandler) DiaryByMonth(context.Context, *connect.Request[v1.DiaryByMonthRequest]) (*connect.Response[v1.DiaryByMonthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("history.v1.HistoryService.DiaryByMonth is not implemented"))
+}
+
+func (UnimplementedHistoryServiceHandler) DiarySummary(context.Context, *connect.Request[v1.DiarySummaryRequest]) (*connect.Response[v1.DiarySummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("history.v1.HistoryService.DiarySummary is not implemented"))
 }

@@ -3,6 +3,7 @@ package album
 import (
 	"context"
 	"errors"
+	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
 )
@@ -138,7 +139,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 
 	order := "created_at DESC"
 	if f.OrderBy != "" {
-		order = string(f.OrderBy) + " DESC"
+		order = shared.StableOrder(string(f.OrderBy))
 	}
 	return r.listAlbumsAndCount(base, offset, limit, order)
 }
@@ -170,7 +171,7 @@ func (r *repository) SearchAlbumsByTitle(ctx context.Context, title string, offs
 func (r *repository) ListAlbumsByOrder(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Album, int64, error) {
 	base := r.db.WithContext(ctx).Model(&Album{})
 
-	items, total, err := r.listAlbumsAndCount(base, offset, limit, string(orderBy)+" DESC")
+	items, total, err := r.listAlbumsAndCount(base, offset, limit, shared.StableOrder(string(orderBy)))
 	if err != nil {
 		return nil, 0, err
 	}

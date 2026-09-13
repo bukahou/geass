@@ -1,4 +1,4 @@
-// Command devstack 一键并行启动 6 个微服务 (auth/media/user/history/favorite/gateway),
+// Command devstack 一键并行启动 7 个微服务 (auth/media/user/history/favorite/library/gateway),
 // 统一日志聚合 + 优雅 cascading shutdown.
 //
 // 用途: 本地开发, 替代手动开 6 个终端跑 go run。
@@ -62,13 +62,15 @@ const (
 )
 
 // services 按 "自然启动顺序" 列出 (实际并行启动)。
-// shutdown 时**反向遍历** (gateway → favorite → history → user → media → auth)。
+// shutdown 时**反向遍历** (gateway → library → favorite → history → user → media → auth)。
 var services = []Service{
 	{Name: "auth", Path: "./cmd/auth", Port: 9000, Color: colorCyan},
 	{Name: "media", Path: "./cmd/media", Port: 9002, Color: colorMagenta},
 	{Name: "user", Path: "./cmd/user", Port: 9001, Color: colorYellow},
 	{Name: "history", Path: "./cmd/history", Port: 9003, Color: colorBlue},
 	{Name: "favorite", Path: "./cmd/favorite", Port: 9004, Color: colorRed},
+	// ⚠️ 9007 —— 9005 是 gateway 的 gRPC 端口, 9006 曾给过已下线的 diary 服务。
+	{Name: "library", Path: "./cmd/library", Port: 9007, Color: colorGray},
 	{Name: "gateway", Path: "./cmd/gateway", Port: 8080, Color: colorGreen},
 }
 
@@ -109,7 +111,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	devstackLog("启动 %d 个服务 (auth/media/user/history/favorite/gateway)...", len(services))
+	devstackLog("启动 %d 个服务 (auth/media/user/history/favorite/library/gateway)...", len(services))
 
 	// ---- 并行启动 6 个 subprocess ----
 	procs := make([]*running, 0, len(services))
@@ -295,7 +297,7 @@ func waitPortReady(ctx context.Context, port int, timeout time.Duration) (bool, 
 
 // shutdownAll 反向给所有 subprocess 发 SIGTERM, 然后 shutdownGrace 内未退则升级 SIGKILL。
 //
-// 反向顺序: gateway (顶层) → favorite/history/user → media/auth (底层),
+// 反向顺序: gateway (顶层) → library/favorite/history/user → media/auth (底层),
 // 让顶层先拒新连接, 底层最后停 (避免顶层还在转发时底层没了)。
 func shutdownAll(procs []*running) {
 	// 反向 SIGTERM

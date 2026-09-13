@@ -6,7 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
-	"github.com/bukahou/geass/internal/favorite/client"
+	client "github.com/bukahou/geass/internal/mediaclient"
 )
 
 // ============ Favorite / View → Proto ============

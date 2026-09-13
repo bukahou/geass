@@ -1,0 +1,175 @@
+// LibraryService 提供"用户 × 内容的【组织关系】"—— 追番与片单。
+//
+// # ⭐ 与 favorite / history 的边界 (决定了为什么它是独立服务)
+//
+//   favorite  单一标记      —— "我喜欢这个"
+//   history   行为记录      —— "我看过、看到哪"
+//   library   组织关系      —— "我在追" / "我把它归到哪个单子里"
+//
+// 三者是三种不同的关系。塞进 favorite 的话, favorite 会从 6 个 RPC 一张表
+// 变成 20+ RPC 四张表, 且"收藏"本身要降级成它自己的一个片单 ——
+// 一个名不副实的桶, 正是本仓命名规则里点名禁止的形状。
+//
+// # ⚠️ 它调下游, 这是【有意】的
+//
+// library 调 media (取最新集数) 与 history (取已看集数) 来算"更新了几集"。
+// ⭐ "什么算更新"是【业务规则】, 所以它在 library 里, ⛔ 不在网关 ——
+// 网关只做扇出与拼装。
+//
+// user_id 一律从 metadata (x-user-id) 取, 与 history / favorite 一致;
+// ⛔ 因此不存在"操作别人的片单"的入参路径。
+syntax = "proto3";
+
+package library.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service LibraryService {
+  // ---- 追番 ----
+  rpc Follow(FollowRequest) returns (FollowResponse);
+  rpc Unfollow(UnfollowRequest) returns (UnfollowResponse);
+  rpc ListFollows(ListFollowsRequest) returns (ListFollowsResponse);
+  // CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)
+  rpc CheckFollows(CheckFollowsRequest) returns (CheckFollowsResponse);
+  // ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
+  rpc ListFollowUpdates(ListFollowUpdatesRequest) returns (ListFollowUpdatesResponse);
+
+  // ---- 片单 ----
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
+  rpc CreateCollection(CreateCollectionRequest) returns (CreateCollectionResponse);
+  rpc GetCollection(GetCollectionRequest) returns (GetCollectionResponse);
+  rpc UpdateCollection(UpdateCollectionRequest) returns (UpdateCollectionResponse);
+  rpc DeleteCollection(DeleteCollectionRequest) returns (DeleteCollectionResponse);
+  rpc AddItem(AddItemRequest) returns (AddItemResponse);
+  rpc RemoveItem(RemoveItemRequest) returns (RemoveItemResponse);
+}
+
+// MediaRef 作品坐标。mediaType 走应用层白名单, 与 favorite / history 同一套取值。
+message MediaRef {
+  string media_type = 1;
+  int64 media_id = 2;
+}
+
+message Follow {
+  MediaRef media = 1;
+  google.protobuf.Timestamp since = 2;
+}
+
+// FollowUpdate 一部"出了新集"的作品。
+message FollowUpdate {
+  MediaRef media = 1;
+  // watched_episode 我看到第几集 (没看过为 0)
+  int32 watched_episode = 2;
+  // latest_episode 站内目前最新第几集
+  int32 latest_episode = 3;
+  // new_episodes = latest - watched; ⚠️ 服务端只返回 > 0 的
+  int32 new_episodes = 4;
+  // latest_at 站内该作品最后一次更新的时间 (近似 "新集什么时候来的")。
+  // ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
+  // 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
+  google.protobuf.Timestamp latest_at = 5;
+}
+
+message FollowRequest { MediaRef media = 1; }
+// ⚠️ 幂等: 已追再追返回成功, ⛔ 不报 AlreadyExists ——
+// 弱网重试是常态, 而"追"的期望结果是"追上了"。
+message FollowResponse {}
+
+message UnfollowRequest { MediaRef media = 1; }
+// ⚠️ 同样幂等: 没追过也返回成功。
+message UnfollowResponse {}
+
+message ListFollowsRequest {
+  // media_type 留空 = 全部类型 (过滤器)
+  string media_type = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListFollowsResponse {
+  repeated Follow items = 1;
+  int64 total = 2;
+}
+
+message CheckFollowsRequest {
+  string media_type = 1;
+  repeated int64 media_ids = 2;
+}
+message CheckFollowsResponse {
+  // 输入 media_ids 中【已追】的子集
+  repeated int64 followed_ids = 1;
+}
+
+message ListFollowUpdatesRequest { int32 limit = 1; }
+message ListFollowUpdatesResponse { repeated FollowUpdate items = 1; }
+
+// ---- 片单 ----
+
+// CollectionKind 手动建的, 还是系统内置的。
+enum CollectionKind {
+  COLLECTION_KIND_UNSPECIFIED = 0;
+  COLLECTION_KIND_MANUAL = 1;
+  // ⚠️ auto 片单的成员是【算出来的】, 不存在 collection_items 里 ——
+  // ⛔ 所以它不能被增删成员, 也不能改名或删除。
+  COLLECTION_KIND_AUTO = 2;
+}
+
+message Collection {
+  int64 id = 1;
+  string name = 2;
+  CollectionKind kind = 3;
+  // auto_key: favorites | following | completed-this-year; manual 为空
+  string auto_key = 4;
+  int32 item_count = 5;
+  bool is_shareable = 6;
+  // share_token 仅在 is_shareable 时非空
+  string share_token = 7;
+  // preview 前几个成员的坐标, 供列表页画封面堆 (⚠️ 不含标题与封面 URL,
+  // 那要网关去 media 拿 —— library 不认识 media 的字段)
+  repeated MediaRef preview = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message ListCollectionsRequest {
+  // domain 过滤器: video | music | 空(全部)。
+  // ⚠️ 歌单在音乐 tab、片单在片库 tab, 是两个页面 —— 让客户端不必靠成员类型去猜。
+  string domain = 1;
+}
+message ListCollectionsResponse { repeated Collection items = 1; }
+
+message CreateCollectionRequest { string name = 1; }
+message CreateCollectionResponse { Collection collection = 1; }
+
+message GetCollectionRequest {
+  int64 id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message GetCollectionResponse {
+  Collection collection = 1;
+  repeated MediaRef items = 2;
+  int64 total = 3;
+}
+
+message UpdateCollectionRequest {
+  int64 id = 1;
+  // ⚠️ 只改传了的字段。空 name 表示不改 (⛔ 不是"改成空名")。
+  string name = 2;
+  bool set_shareable = 3;
+  bool is_shareable = 4;
+}
+message UpdateCollectionResponse { Collection collection = 1; }
+
+message DeleteCollectionRequest { int64 id = 1; }
+message DeleteCollectionResponse {}
+
+message AddItemRequest {
+  int64 collection_id = 1;
+  MediaRef media = 2;
+}
+message AddItemResponse {}
+
+message RemoveItemRequest {
+  int64 collection_id = 1;
+  MediaRef media = 2;
+}
+message RemoveItemResponse {}

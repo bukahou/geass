@@ -21,9 +21,8 @@ func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 		CoverUrl:    u.CoverURL,
 		// mediaFolder / mediaFormat 故意不传 (proto reserved 5, 6)。
 		Series:        u.Series,
-		Studio:        u.Studio,
+		Maker:         u.Maker,
 		ReleaseDate:   timestampOrNil(u.ReleaseDate),
-		Episodes:      u.Episodes,
 		Duration:      u.Duration,
 		ViewCount:     u.ViewCount,
 		FavoriteCount: u.FavoriteCount,
@@ -69,6 +68,8 @@ func orderFieldFromProto(o uraanimev1.OrderField) OrderField {
 		return OrderByFavoriteCount
 	case uraanimev1.OrderField_ORDER_FIELD_VIEW_COUNT:
 		return OrderByViewCount
+	case uraanimev1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case uraanimev1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

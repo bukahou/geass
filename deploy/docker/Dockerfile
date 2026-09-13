@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # ============================================================
-# Geass V3 — 7 服务共用 Dockerfile (ARG SERVICE 参数化)
+# Geass — 全部 Go 服务共用 Dockerfile (ARG SERVICE 参数化)
 # ============================================================
 # 用法:
 #   docker buildx build \
@@ -23,7 +23,13 @@ FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 
-# 业务参数: 服务名 (auth/user/media/history/favorite/gateway)
+# 业务参数: 服务名 —— 取值就是 cmd/ 下的目录名。
+# 2026-09-08 实有 8 个: auth / user / media / history / favorite / diary / gateway / admin
+# (cmd/devstack 是本地开发用的启动器, 不出镜像)。
+#
+# ⭐ 新增服务【不需要动本文件】: 建好 cmd/<svc>/ 并在 release.yml 的 path filter
+# 里加一项就行。⛔ 不要为某个服务写第二个 Dockerfile —— 那会让"构建方式"
+# 从一处变成 N 处, 而它们只会在某一次基础镜像升级时才被发现已经不一致了。
 ARG SERVICE
 RUN test -n "$SERVICE" || (echo "ERROR: SERVICE build-arg 必填" && exit 1)
 

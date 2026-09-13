@@ -1,0 +1,223 @@
+package browse
+
+import (
+	"context"
+	"sync"
+
+	libraryv1 "github.com/bukahou/geass/gen/library/v1"
+	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// libraryPreview 目录页每行显示几张封面。
+//
+// ⚠️ 它同时是【8 次并发下游调用的 PageSize】—— 改它等于同时改版面与扇出量。
+// 2026-09-12 由 3 提到 6 (用户拍板: 客户端一行排 6 列, 3 张只填得满一半)。
+//
+// ⭐ 体量判断: JSON 从 ~6 KB 到 ~12 KB, gzip 后是 1.5 KB → 3 KB —— 这不是成本所在。
+// 真正翻倍的是【封面图请求: 24 → 48 张】, 而每张几十 KB。⇒ 端点这边没问题,
+// ⛔ 但客户端不得一次性加载所有行的图, 屏外的行必须懒加载。
+const libraryPreview = 6
+
+// GetLibraryOverview GET /api/v2/browse/library — 片库目录, 一次拿全。
+//
+// ⭐ 固定扇出: 无论调用者是谁, 都并发调同一组 ListByOrder。
+// 这是聚合不是分发 —— 硬规则允许。
+//
+// ⚠️ sections 按调用者权限过滤: 无 content:adult 时成人类型【整段不返回】,
+// ⛔ 不能只把 recentCards 清空却留下 count —— 那等于告诉未登录者库里有多少 av。
+func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOverviewRequestObject) (api.GetLibraryOverviewResponseObject, error) {
+	canAdult := shared.HasPermission(ctx, shared.PermContentAdult)
+
+	type job struct {
+		typ   api.MediaType
+		fetch func(context.Context) ([]api.MediaCard, int, error)
+	}
+	jobs := []job{
+		{api.MediaTypeAnime, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
+				OrderBy: animev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromAnime(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeDrama, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Drama.ListByOrder(ctx, client.NewMediaRequest(ctx, &dramav1.ListByOrderRequest{
+				OrderBy: dramav1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromDrama(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeMovie, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Movie.ListByOrder(ctx, client.NewMediaRequest(ctx, &moviev1.ListByOrderRequest{
+				OrderBy: moviev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeAlbum, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			// ⚠️ 用 ListByOrder 而不是 ListAll —— 后者【没有 order_by 参数】,
+			// 拿到的顺序由下游默认排序决定, ⛔ 不是"最新入库"。
+			r, err := h.media.Album.ListByOrder(ctx, client.NewMediaRequest(ctx, &albumv1.ListByOrderRequest{
+				OrderBy: albumv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeAv, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Av.ListByOrder(ctx, client.NewMediaRequest(ctx, &avv1.ListByOrderRequest{
+				OrderBy: avv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromAV(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeUraanime, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.UraAnime.ListByOrder(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByOrderRequest{
+				OrderBy: uraanimev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeThreed, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Threed.ListByOrder(ctx, client.NewMediaRequest(ctx, &threedv1.ListByOrderRequest{
+				OrderBy: threedv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromThreed(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeClip, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Clip.ListByOrder(ctx, client.NewMediaRequest(ctx, &clipv1.ListByOrderRequest{
+				OrderBy: clipv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromClip(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+	}
+
+	type res struct {
+		cards []api.MediaCard
+		count int
+		ok    bool
+	}
+	out := make([]res, len(jobs))
+	var wg sync.WaitGroup
+	for i, j := range jobs {
+		if shared.IsAdultType(j.typ) && !canAdult {
+			continue // ⭐ 整段不返回, ⛔ 不是"返回空 count"
+		}
+		wg.Add(1)
+		go func(i int, j job) {
+			defer wg.Done()
+			cards, n, err := j.fetch(ctx)
+			if err != nil {
+				// ⚠️ 单类型失败 = 该段省略。目录页少一行好过整页 500。
+				return
+			}
+			out[i] = res{cards: cards, count: n, ok: true}
+		}(i, j)
+	}
+	wg.Wait()
+
+	// ⭐ 片库目录第一行要的是「5 部在追 · 更新 2」—— 契约里 following / updates
+	// 两个字段一直声明着却没人填 (上一版的注释写着"第二批 library 上线后填"),
+	// 而 library 现在有了。
+	// ⚠️ 一次拉全量再按类型分组, ⛔ 不为每个类型各打一次 (那是 8 次往返)。
+	following, updates := h.followCounts(ctx)
+
+	sections := make([]api.LibrarySection, 0, len(jobs))
+	for i, j := range jobs {
+		if !out[i].ok {
+			continue
+		}
+		cards := out[i].cards
+		sec := api.LibrarySection{
+			MediaType:   j.typ,
+			Count:       out[i].count,
+			RecentCards: &cards,
+		}
+		// ⛔ 取不到时【省略】而不是发 0 —— 0 会被客户端显示成"你一部都没在追",
+		// 那是【错误信息】而不是缺失。⇒ following 为 nil 表示"没问出来"。
+		if following != nil {
+			n := following[j.typ]
+			sec.Following = &n
+		}
+		if updates != nil {
+			n := updates[j.typ]
+			sec.Updates = &n
+		}
+		sections = append(sections, sec)
+	}
+	return api.GetLibraryOverview200JSONResponse{
+		Body: api.LibraryOverview{Sections: sections},
+		// ⚠️ private 而非 public: 本响应【按调用者权限过滤】——
+		// 有 content:adult 的人看到 8 段, 没有的看到 4 段。
+		// 若给 public, CDN / 共享缓存会把某一方的结果发给另一方。
+		Headers: api.GetLibraryOverview200ResponseHeaders{CacheControl: shared.OptStr("private, max-age=0")},
+	}, nil
+}
+
+// followCounts 取"每个类型我在追几部 / 几部有更新"。
+//
+// ⚠️ 两次调用都失败时返回 (nil, nil) —— 调用方据此【省略】这两个字段,
+// ⛔ 而不是填 0。未登录与"一部都没追"在 UI 上是两回事。
+func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[api.MediaType]int) {
+	if h.lib == nil {
+		return nil, nil
+	}
+	var (
+		wg              sync.WaitGroup
+		follows, update map[api.MediaType]int
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		// ⚠️ 一个人追的番是几十量级, 200 足够; ⛔ 不分页循环 ——
+		// 目录页为一个角标打多次往返不值得。到 200 时这个数是下界。
+		r, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx,
+			&libraryv1.ListFollowsRequest{Page: 1, PageSize: 200}))
+		if err != nil {
+			return
+		}
+		m := map[api.MediaType]int{}
+		for _, f := range r.Msg.GetItems() {
+			if mt := shared.ContractMediaType(f.GetMedia().GetMediaType()); mt != "" {
+				m[mt]++
+			}
+		}
+		follows = m
+	}()
+	go func() {
+		defer wg.Done()
+		r, err := h.lib.ListFollowUpdates(ctx, client.NewMediaRequest(ctx,
+			&libraryv1.ListFollowUpdatesRequest{Limit: 200}))
+		if err != nil {
+			return
+		}
+		m := map[api.MediaType]int{}
+		for _, u := range r.Msg.GetItems() {
+			if mt := shared.ContractMediaType(u.GetMedia().GetMediaType()); mt != "" {
+				m[mt]++
+			}
+		}
+		update = m
+	}()
+	wg.Wait()
+	return follows, update
+}

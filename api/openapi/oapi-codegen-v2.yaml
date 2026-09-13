@@ -1,0 +1,46 @@
+# oapi-codegen 配置: 从 gateway-v2.yaml 生成 v2 契约的 Go 代码。
+#
+# ⭐ 与 v1 (oapi-codegen.yaml → gen/openapi/gateway.gen.go) 【完全独立】:
+#   不同 package、不同输出文件、不同契约源。v1 冻结, v2 演进, 互不影响。
+#
+# 生成命令:
+#   oapi-codegen -config api/openapi/oapi-codegen-v2.yaml api/openapi/gateway-v2.yaml
+#
+# ⚠️ buf.gen.yaml 的 clean:true 会清空整个 gen/, 连坐删掉本文件的产物。
+#    所以改 proto 后【三步都要跑】:
+#      buf generate
+#      oapi-codegen -config api/openapi/oapi-codegen.yaml    api/openapi/gateway.yaml
+#      oapi-codegen -config api/openapi/oapi-codegen-v2.yaml api/openapi/gateway-v2.yaml
+package: gatewayv2api
+output: gen/openapi/v2/gateway_v2.gen.go
+
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+
+output-options:
+  skip-prune: false
+  # ⭐⭐ 跳过 auth 那一段 —— 它在契约里【只为 iOS 存在】。
+  #
+  # gateway-v2.yaml 里有 9 条 /api/auth/* (从 gateway.yaml 机械复制, 见那一段的注释):
+  # 让 swift-openapi-generator 能从【一份文档】生成完整客户端, 免掉 iOS 拆两个
+  # Swift Package、挂两个 Client 的结构成本。
+  #
+  # ⛔ 但 Go 侧一行都不该生成: 这些路径由【v1 的 handler】处理 (网关按最长前缀分流,
+  # /api/auth/* 不带 v2 前缀), 而且登录逻辑在共享模块 gokit/localauth 里。
+  # 不排除的话, v2 的 StrictServerInterface 会多出 10 个方法要实现 ——
+  # 而实现它们就等于在 geass 里重写一遍登录, 正是 CLAUDE.md 明令禁止的事。
+  #
+  # ⚠️ 判据: 加了这一条之后, gen/openapi/v2 的产物应当【与加之前逐字节相同】。
+  # 不同就说明排漏了。
+  exclude-tags:
+    - auth
+
+compatibility:
+  # ⭐ 枚举常量加类型前缀。默认生成裸名 (Anime / Artist / Director …),
+  #   而 MediaType 与 FacetField 都含 artist / director / category,
+  #   在同一 package 里会撞名 —— 撞了 oapi-codegen 会自作主张改名,
+  #   那个名字不受契约控制, 改契约时会静默换掉 Go 侧的标识符。
+  #   加前缀后是 MediaTypeAnime / FacetFieldArtist, 既不撞也自解释。
+  always-prefix-enum-values: true

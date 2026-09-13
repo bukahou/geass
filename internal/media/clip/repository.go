@@ -26,6 +26,10 @@ type Repository interface {
 	// ListUsedTagIDs 取所有被【至少一部 clip 关联】过的 tag_id (去重)。题材筛选去死标签。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
+	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
+	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+
 	// ListByActor: FIND_IN_SET 精确 token 匹配 (actors 逗号分隔, 不会子串误命中)。
 	ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Clip, int64, error)
 	// ListUsedActors 取所有在用演员名 (单个, 去重排序)。后端 split 逗号, 前端纯消费。
@@ -82,7 +86,7 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Clip, i
 
 func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Clip, int64, error) {
 	base := r.db.WithContext(ctx).Model(&Clip{})
-	return r.listAndCount(base, offset, limit, string(orderBy)+" DESC")
+	return r.listAndCount(base, offset, limit, shared.StableOrder(string(orderBy)))
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Clip, int64, error) {
@@ -216,4 +220,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// ListUsedTagCounts 见接口注释。
+//
+// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return shared.ListUsedTagCounts(ctx, r.db, "clip_tags", limit)
 }

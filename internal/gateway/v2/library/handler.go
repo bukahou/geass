@@ -1,0 +1,144 @@
+// Package library 是 API v2 追番与片单端点的 BFF 层。
+//
+// ⭐ 纯扇出与拼装, ⛔ 无任何业务规则 —— "什么算更新"、"内置片单不可改"、
+// "哪些类型可追" 全在 library 服务里。网关再判一次只会多出一个可能与下游
+// 不一致的地方。
+//
+// ⚠️ 本包唯一做的"加工"是把 library 返回的作品坐标换成 MediaCard ——
+// library 不认识 media 的字段 (标题、封面), 那是网关的活。
+package library
+
+import (
+	"context"
+	"sync"
+
+	libraryv1 "github.com/bukahou/geass/gen/library/v1"
+	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// Handler 实现 v2 StrictServerInterface 的追番/片单子集。
+type Handler struct {
+	lib   libraryv1connect.LibraryServiceClient
+	media *client.MediaClients
+}
+
+// NewHandler 构造 BFF handler。
+func NewHandler(lib libraryv1connect.LibraryServiceClient, media *client.MediaClients) *Handler {
+	return &Handler{lib: lib, media: media}
+}
+
+// cardsByRef 把一批作品坐标换成卡片, 保持【输入顺序】。
+//
+// ⚠️ 按类型分组后并发批量取, ⛔ 不为每个坐标各打一次 ——
+// 一个片单几十项就是几十次往返。
+// ⚠️ 取不到的坐标【跳过】: 作品被删了而片单里还留着引用是正常的,
+// ⛔ 不能让整个片单打不开。
+func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) []api.MediaCard {
+	if len(refs) == 0 {
+		return []api.MediaCard{}
+	}
+	byType := map[string][]int64{}
+	for _, r := range refs {
+		byType[r.GetMediaType()] = append(byType[r.GetMediaType()], r.GetMediaId())
+	}
+
+	var mu sync.Mutex
+	found := map[string]map[int64]api.MediaCard{}
+	var wg sync.WaitGroup
+	for mt, ids := range byType {
+		wg.Add(1)
+		go func(mt string, ids []int64) {
+			defer wg.Done()
+			cards := h.fetchCards(ctx, mt, ids)
+			if len(cards) == 0 {
+				return
+			}
+			mu.Lock()
+			found[mt] = cards
+			mu.Unlock()
+		}(mt, ids)
+	}
+	wg.Wait()
+
+	out := make([]api.MediaCard, 0, len(refs))
+	for _, r := range refs {
+		if m, ok := found[r.GetMediaType()]; ok {
+			if c, ok := m[r.GetMediaId()]; ok {
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+// fetchCards 是"下游写法 → ListByIDs"的静态路由表。
+//
+// ⚠️ 与 by-facet / detail 同一个判据: mediaType 决定的是"查哪张表",
+// 每个值对应一条固定的 RPC, 表里没有 if。
+func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) map[int64]api.MediaCard {
+	m := h.media
+	out := map[int64]api.MediaCard{}
+	put := func(cards []api.MediaCard) map[int64]api.MediaCard {
+		for _, c := range cards {
+			out[c.MediaId] = c
+		}
+		return out
+	}
+	switch downType {
+	case "anime":
+		r, err := m.Anime.ListByIDs(ctx, client.NewMediaRequest(ctx, &animev1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromAnime(r.Msg.GetItems()))
+	case "drama":
+		r, err := m.Drama.ListByIDs(ctx, client.NewMediaRequest(ctx, &dramav1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromDrama(r.Msg.GetItems()))
+	case "movie":
+		r, err := m.Movie.ListByIDs(ctx, client.NewMediaRequest(ctx, &moviev1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromMovie(r.Msg.GetItems()))
+	case "av":
+		r, err := m.Av.ListByIDs(ctx, client.NewMediaRequest(ctx, &avv1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromAV(r.Msg.GetItems()))
+	case "ura_anime":
+		r, err := m.UraAnime.ListByIDs(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromUraAnime(r.Msg.GetItems()))
+	case "threed":
+		r, err := m.Threed.ListByIDs(ctx, client.NewMediaRequest(ctx, &threedv1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromThreed(r.Msg.GetItems()))
+	case "clip":
+		r, err := m.Clip.ListByIDs(ctx, client.NewMediaRequest(ctx, &clipv1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromClip(r.Msg.GetItems()))
+	}
+	// ⚠️ album 走 ListByIDs 在下游没有对应 RPC —— 片单里的专辑暂时补不出卡片。
+	// ⛔ 不编一张空卡: 客户端点进去会拿到 404。第二批补 Album.ListByIDs 时接上。
+	return nil
+}

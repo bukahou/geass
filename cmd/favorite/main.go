@@ -12,8 +12,8 @@ import (
 	"os"
 
 	"github.com/bukahou/geass/internal/favorite"
-	"github.com/bukahou/geass/internal/favorite/client"
 	"github.com/bukahou/geass/internal/favorite/config"
+	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/server"

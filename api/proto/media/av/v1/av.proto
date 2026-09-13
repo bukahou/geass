@@ -61,6 +61,11 @@ enum OrderField {
   ORDER_FIELD_FAVORITE_COUNT = 1;
   ORDER_FIELD_VIEW_COUNT = 2;
   ORDER_FIELD_RELEASE_DATE = 3;
+  // ⭐ 最新入库 —— 按【写进库的时间】倒序, ⛔ 不是 release_date (那是"最新发布")。
+  // ⚠️ 排序实际是 (created_at DESC, id DESC) 两个键: 存量数据里有大量同刻行
+  //    (老库一次性迁入的痕迹, 实测里番 186 行中 181 行共用一个时刻),
+  //    只按 created_at 排的话簇内顺序任意, 分页会跳行或重复。
+  ORDER_FIELD_CREATED_AT = 4;
 }
 
 // ============ Request / Response ============
@@ -151,6 +156,25 @@ message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 message ListUsedTagIDsRequest {}
 message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
 
+// ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
+//
+// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// 聚合 av_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
+// 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
+//
+// ⚠️ 出参仍然只有 tag_id 与 count, 名字由网关经 tag 服务 ListByIDs 解析 —— 守模块边界。
+// ⚠️ 顺序是 (count DESC, tag_id ASC): 第二键是【稳定性】用的, 否则同数标签
+// 每次返回的顺序可能不同, 而调用方"取前 N"会因此抖动。
+message ListUsedTagCountsRequest {
+  // limit 取前几个; <=0 表示全部。
+  int32 limit = 1;
+}
+message TagCount {
+  int64 tag_id = 1;
+  int32 count = 2;
+}
+message ListUsedTagCountsResponse { repeated TagCount items = 1; }
+
 // ListActresses: 取所有 av 的演员名 (去重)。av 独有。
 // 用途: 演员筛选器下拉 — 从 av 主表 actress 列聚合 (走索引)。
 message ListActressesRequest {}
@@ -198,6 +222,7 @@ service AVService {
 
   // 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
+  rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListActresses(ListActressesRequest) returns (ListActressesResponse);  // av 独有
   rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用厂牌 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (去重)

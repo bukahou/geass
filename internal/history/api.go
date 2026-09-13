@@ -181,3 +181,60 @@ func invalidArg(err error) error {
 func notFound(resource string) error {
 	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
 }
+
+// ---- 日记 ----
+
+// DiaryByMonth 某月按天 × 作品的观看记录。
+func (a *API) DiaryByMonth(ctx context.Context, req *connect.Request[historyv1.DiaryByMonthRequest]) (*connect.Response[historyv1.DiaryByMonthResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	days, err := a.svc.DiaryByMonth(ctx, userID, req.Msg.GetMonth(), req.Msg.GetTimezone())
+	if err != nil {
+		if errors.Is(err, ErrBadMonth) {
+			return nil, invalidArg(err)
+		}
+		return nil, internalErr(err)
+	}
+	out := make([]*historyv1.DiaryDay, 0, len(days))
+	for _, d := range days {
+		entries := make([]*historyv1.DiaryEntry, 0, len(d.Entries))
+		for _, e := range d.Entries {
+			entries = append(entries, &historyv1.DiaryEntry{
+				MediaType: e.MediaType, MediaId: e.MediaID,
+				EpisodeFrom: e.EpisodeFrom, EpisodeTo: e.EpisodeTo,
+				Seconds: int32(e.Seconds), MediaInfo: mediaInfoToProto(e.Info),
+				StartedAt: e.StartedAt,
+			})
+		}
+		out = append(out, &historyv1.DiaryDay{
+			Date: d.Date, Episodes: int32(d.Episodes), Seconds: int32(d.Seconds), Entries: entries,
+		})
+	}
+	return connect.NewResponse(&historyv1.DiaryByMonthResponse{Days: out}), nil
+}
+
+// DiarySummary 某月小结 + 每天集数 (热力图)。
+func (a *API) DiarySummary(ctx context.Context, req *connect.Request[historyv1.DiarySummaryRequest]) (*connect.Response[historyv1.DiarySummaryResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	v, err := a.svc.DiarySummary(ctx, userID, req.Msg.GetMonth(), req.Msg.GetTimezone())
+	if err != nil {
+		if errors.Is(err, ErrBadMonth) {
+			return nil, invalidArg(err)
+		}
+		return nil, internalErr(err)
+	}
+	days := make([]*historyv1.DayCount, 0, len(v.Days))
+	for _, d := range v.Days {
+		days = append(days, &historyv1.DayCount{Date: d.Date, Episodes: int32(d.Episodes)})
+	}
+	return connect.NewResponse(&historyv1.DiarySummaryResponse{
+		Month: v.Month, Titles: int32(v.Titles), Episodes: int32(v.Episodes),
+		Seconds: int32(v.Seconds), StreakDays: int32(v.StreakDays),
+		BusiestDate: v.BusiestDate, BusiestEpisodes: int32(v.BusiestEpisodes), Days: days,
+	}), nil
+}

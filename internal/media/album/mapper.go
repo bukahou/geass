@@ -117,6 +117,8 @@ func orderFieldFromProto(o albumv1.OrderField) OrderField {
 		return OrderByPlayCount
 	case albumv1.OrderField_ORDER_FIELD_FAVORITE_COUNT:
 		return OrderByFavoriteCount
+	case albumv1.OrderField_ORDER_FIELD_CREATED_AT:
+		return OrderByCreatedAt
 	case albumv1.OrderField_ORDER_FIELD_RELEASE_DATE:
 		fallthrough
 	default:

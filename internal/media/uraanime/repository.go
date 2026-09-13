@@ -15,7 +15,7 @@ type Repository interface {
 
 	ListAll(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error)
 	ListBySeries(ctx context.Context, series string, offset, limit int) ([]*UraAnime, int64, error)
-	ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*UraAnime, int64, error)
+	ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*UraAnime, int64, error)
 	ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error)
@@ -28,9 +28,13 @@ type Repository interface {
 
 	// ListUsedTagIDs 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。题材筛选器用。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
+
+	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
+	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
 	ListUsedSeries(ctx context.Context) ([]string, error)
-	ListUsedStudios(ctx context.Context) ([]string, error)
+	ListUsedMakers(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -102,10 +106,10 @@ func (r *repository) ListBySeries(ctx context.Context, series string, offset, li
 	return items, total, nil
 }
 
-func (r *repository) ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*UraAnime, int64, error) {
+func (r *repository) ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*UraAnime, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&UraAnime{}).
-		Where("studio LIKE ?", "%"+studio+"%")
+		Where("maker LIKE ?", "%"+maker+"%")
 
 	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
 	if err != nil {
@@ -141,7 +145,7 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*UraAnime, int64, error) {
 	base := r.db.WithContext(ctx).Model(&UraAnime{})
 
-	items, total, err := r.listAndCount(base, offset, limit, string(orderBy)+" DESC")
+	items, total, err := r.listAndCount(base, offset, limit, shared.StableOrder(string(orderBy)))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -176,7 +180,7 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 type QueryFilter struct {
 	TagIDs  []int64    // AND: 同时含全部 tag
 	Series  string     // series 模糊
-	Studio  string     // studio 模糊
+	Maker   string     // maker 模糊
 	Year    string     // YEAR(release_date) 精确
 	Keyword string     // title_jp 模糊
 	OrderBy OrderField // 排序 (空=release_date)
@@ -189,8 +193,8 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	if f.Series != "" {
 		base = base.Where("series LIKE ?", "%"+f.Series+"%")
 	}
-	if f.Studio != "" {
-		base = base.Where("studio LIKE ?", "%"+f.Studio+"%")
+	if f.Maker != "" {
+		base = base.Where("maker LIKE ?", "%"+f.Maker+"%")
 	}
 	if f.Year != "" {
 		base = base.Where("YEAR(release_date) = ?", f.Year)
@@ -209,7 +213,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 
 	order := "release_date DESC"
 	if f.OrderBy != "" {
-		order = string(f.OrderBy) + " DESC"
+		order = shared.StableOrder(string(f.OrderBy))
 	}
 	return r.listAndCount(base, offset, limit, order)
 }
@@ -254,14 +258,14 @@ func (r *repository) ListUsedSeries(ctx context.Context) ([]string, error) {
 	return out, err
 }
 
-// ListUsedStudios 取 uraanime 在用制作方 (去重排序)。
-func (r *repository) ListUsedStudios(ctx context.Context) ([]string, error) {
+// ListUsedMakers 取 uraanime 在用发行商 (去重排序)。
+func (r *repository) ListUsedMakers(ctx context.Context) ([]string, error) {
 	var out []string
 	err := r.db.WithContext(ctx).Model(&UraAnime{}).
-		Where("studio IS NOT NULL AND studio <> ''").
-		Distinct("studio").
-		Order("studio").
-		Pluck("studio", &out).Error
+		Where("maker IS NOT NULL AND maker <> ''").
+		Distinct("maker").
+		Order("maker").
+		Pluck("maker", &out).Error
 	return out, err
 }
 
@@ -328,4 +332,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	}
 
 	return items, total, nil
+}
+
+// ListUsedTagCounts 见接口注释。
+//
+// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
+	return shared.ListUsedTagCounts(ctx, r.db, "ura_anime_tags", limit)
 }

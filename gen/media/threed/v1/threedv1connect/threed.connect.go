@@ -59,6 +59,9 @@ const (
 	// ThreedServiceListUsedTagIDsProcedure is the fully-qualified name of the ThreedService's
 	// ListUsedTagIDs RPC.
 	ThreedServiceListUsedTagIDsProcedure = "/media.threed.v1.ThreedService/ListUsedTagIDs"
+	// ThreedServiceListUsedTagCountsProcedure is the fully-qualified name of the ThreedService's
+	// ListUsedTagCounts RPC.
+	ThreedServiceListUsedTagCountsProcedure = "/media.threed.v1.ThreedService/ListUsedTagCounts"
 	// ThreedServiceGetTagIDsProcedure is the fully-qualified name of the ThreedService's GetTagIDs RPC.
 	ThreedServiceGetTagIDsProcedure = "/media.threed.v1.ThreedService/GetTagIDs"
 	// ThreedServiceIncrementViewCountProcedure is the fully-qualified name of the ThreedService's
@@ -85,6 +88,7 @@ type ThreedServiceClient interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// Tag ID
 	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
@@ -146,6 +150,12 @@ func NewThreedServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threedServiceMethods.ByName("ListUsedTagIDs")),
 			connect.WithClientOptions(opts...),
 		),
+		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
+			httpClient,
+			baseURL+ThreedServiceListUsedTagCountsProcedure,
+			connect.WithSchema(threedServiceMethods.ByName("ListUsedTagCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		getTagIDs: connect.NewClient[v1.GetTagIDsRequest, v1.GetTagIDsResponse](
 			httpClient,
 			baseURL+ThreedServiceGetTagIDsProcedure,
@@ -182,6 +192,7 @@ type threedServiceClient struct {
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
+	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
@@ -223,6 +234,11 @@ func (c *threedServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.R
 	return c.listUsedTagIDs.CallUnary(ctx, req)
 }
 
+// ListUsedTagCounts calls media.threed.v1.ThreedService.ListUsedTagCounts.
+func (c *threedServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return c.listUsedTagCounts.CallUnary(ctx, req)
+}
+
 // GetTagIDs calls media.threed.v1.ThreedService.GetTagIDs.
 func (c *threedServiceClient) GetTagIDs(ctx context.Context, req *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
 	return c.getTagIDs.CallUnary(ctx, req)
@@ -256,6 +272,7 @@ type ThreedServiceHandler interface {
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
+	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// Tag ID
 	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
@@ -313,6 +330,12 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threedServiceMethods.ByName("ListUsedTagIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threedServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
+		ThreedServiceListUsedTagCountsProcedure,
+		svc.ListUsedTagCounts,
+		connect.WithSchema(threedServiceMethods.ByName("ListUsedTagCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	threedServiceGetTagIDsHandler := connect.NewUnaryHandler(
 		ThreedServiceGetTagIDsProcedure,
 		svc.GetTagIDs,
@@ -353,6 +376,8 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 			threedServiceListByTagsHandler.ServeHTTP(w, r)
 		case ThreedServiceListUsedTagIDsProcedure:
 			threedServiceListUsedTagIDsHandler.ServeHTTP(w, r)
+		case ThreedServiceListUsedTagCountsProcedure:
+			threedServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case ThreedServiceGetTagIDsProcedure:
 			threedServiceGetTagIDsHandler.ServeHTTP(w, r)
 		case ThreedServiceIncrementViewCountProcedure:
@@ -396,6 +421,10 @@ func (UnimplementedThreedServiceHandler) ListByTags(context.Context, *connect.Re
 
 func (UnimplementedThreedServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListUsedTagIDs is not implemented"))
+}
+
+func (UnimplementedThreedServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListUsedTagCounts is not implemented"))
 }
 
 func (UnimplementedThreedServiceHandler) GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
