@@ -21,36 +21,41 @@
 --     ⚠️ source=manual 的行没有 cid (UNIQUE 允许多个 NULL), 目前 1 行。
 --   - URL 拼接: shared.URLBuilder.BuildSingleEpisodeURL
 
+-- ⚠️ 2026-09-13: 全部字符串列与表级都显式写 COLLATE utf8mb4_general_ci。
+--   此前本表没写, 实测灌进 MySQL 8 得到 utf8mb4_0900_ai_ci、灌进 TiDB 会得到 utf8mb4_bin,
+--   都与 raspidb / TiDB 现网的 general_ci 不一致。⛔ 不要依赖服务器默认值。
 CREATE TABLE `ura_anime` (
   `id` bigint NOT NULL AUTO_INCREMENT,
-  `title_jp` varchar(255) NOT NULL COMMENT '日文标题 (必填)',
-  `description` text COMMENT '作品简介',
-  `cover_url` varchar(500) NOT NULL COMMENT '封面图片 (相对路径)',
-  `media_folder` varchar(500) NOT NULL COMMENT '媒体文件夹路径',
-  `media_format` enum('hls','mp4','mkv') DEFAULT 'hls',
-  `series` varchar(255) DEFAULT NULL COMMENT '所属系列 (lifan 独有, 同系列作品聚合)',
-  `maker` varchar(100) DEFAULT NULL COMMENT 'FANZA メーカー (原 studio —— 那一列装的一直是发行商, 只是名字起错了)',
-  `label` varchar(100) DEFAULT NULL COMMENT 'FANZA レーベル (原来只有 studio 一列, 丢了这个维度)',
+  `title_jp` varchar(255) COLLATE utf8mb4_general_ci NOT NULL COMMENT '日文标题 (必填)',
+  `description` text COLLATE utf8mb4_general_ci COMMENT '作品简介',
+  `cover_url` varchar(500) COLLATE utf8mb4_general_ci NOT NULL COMMENT '封面图片 (相对路径)',
+  `media_folder` varchar(500) COLLATE utf8mb4_general_ci NOT NULL COMMENT '媒体文件夹路径',
+  `media_format` enum('hls','mp4','mkv') COLLATE utf8mb4_general_ci DEFAULT 'hls',
+  `series` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '所属系列 (lifan 独有, 同系列作品聚合)',
+  `maker` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'FANZA メーカー (原 studio —— 那一列装的一直是发行商, 只是名字起错了)',
+  `label` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'FANZA レーベル (原来只有 studio 一列, 丢了这个维度)',
   `release_date` date DEFAULT NULL COMMENT '发售日期',
   `duration` int DEFAULT NULL COMMENT '时长 (分钟)',
+  `resolution` varchar(16) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '源画质: 480p/720p/1080p/2160p（ffprobe 实测，按宽度归档）',
+  `source_bitrate_k` int DEFAULT NULL COMMENT '源视频码率 kbps（ffprobe 实测）',
   `view_count` bigint DEFAULT '0',
   `favorite_count` bigint DEFAULT '0',
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `dmm_cid` varchar(50) DEFAULT NULL COMMENT 'FANZA cid, 外部主键',
-  `source` varchar(16) NOT NULL DEFAULT 'fanza' COMMENT 'fanza|fanza_oldsite|manual',
+  `dmm_cid` varchar(50) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'FANZA cid, 外部主键',
+  `source` varchar(16) COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'fanza' COMMENT 'fanza|fanza_oldsite|manual',
   `volume` int DEFAULT NULL COMMENT '卷号: 第N巻/＃N/前編=1後編=2 (⛔ 不是集数)',
   `stills_count` int NOT NULL DEFAULT '0' COMMENT '剧照数; ⚠️ 后端目前不读这一列 (uraanime 无 stills 支持)',
-  `dmm_maker_id` varchar(20) DEFAULT NULL,
-  `dmm_label_id` varchar(20) DEFAULT NULL,
-  `dmm_series_id` varchar(20) DEFAULT NULL,
+  `dmm_maker_id` varchar(20) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `dmm_label_id` varchar(20) COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `dmm_series_id` varchar(20) COLLATE utf8mb4_general_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_dmm_cid` (`dmm_cid`),
   KEY `idx_series` (`series`),
-  KEY `idx_studio` (`maker`),
+  KEY `idx_maker` (`maker`),  -- 2026-09-13 由 idx_studio 改名: 它建在 maker 上, 旧名误导
   KEY `idx_views` (`view_count`),
   KEY `idx_favorites` (`favorite_count`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='里番作品表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='里番作品表';
 
 
 -- ============================================================

@@ -15,7 +15,7 @@
 
 CREATE TABLE IF NOT EXISTS `follows` (
   `user_id`    binary(16)  NOT NULL,
-  `media_type` varchar(16) NOT NULL COMMENT '应用层白名单校验, ⛔ 不用 ENUM',
+  `media_type` varchar(16) COLLATE utf8mb4_general_ci NOT NULL COMMENT '应用层白名单校验, ⛔ 不用 ENUM',
   `media_id`   bigint      NOT NULL,
   `since`      datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`, `media_type`, `media_id`),
@@ -25,11 +25,11 @@ CREATE TABLE IF NOT EXISTS `follows` (
 CREATE TABLE IF NOT EXISTS `collections` (
   `id`           bigint      NOT NULL AUTO_INCREMENT,
   `user_id`      binary(16)  NOT NULL,
-  `name`         varchar(64) NOT NULL,
-  `kind`         enum('manual','auto') NOT NULL DEFAULT 'manual',
-  `auto_key`     varchar(32) DEFAULT NULL COMMENT 'favorites|following|completed-this-year; manual 为 NULL',
+  `name`         varchar(64) COLLATE utf8mb4_general_ci NOT NULL,
+  `kind`         enum('manual','auto') COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'manual',
+  `auto_key`     varchar(32) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT 'favorites|following|completed-this-year; manual 为 NULL',
   `is_shareable` tinyint(1)  NOT NULL DEFAULT 0,
-  `share_token`  varchar(32) DEFAULT NULL COMMENT '不可猜的分享串; 未开分享为 NULL',
+  `share_token`  varchar(32) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '不可猜的分享串; 未开分享为 NULL',
   `created_at`   datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`   datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS `collections` (
 
 CREATE TABLE IF NOT EXISTS `collection_items` (
   `collection_id` bigint      NOT NULL,
-  `media_type`    varchar(16) NOT NULL,
+  `media_type`    varchar(16) COLLATE utf8mb4_general_ci NOT NULL,
   `media_id`      bigint      NOT NULL,
   `added_at`      datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`collection_id`, `media_type`, `media_id`),
