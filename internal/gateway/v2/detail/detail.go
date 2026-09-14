@@ -17,6 +17,7 @@ import (
 	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -236,6 +237,21 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 				facet(api.FacetFieldArtist, "歌手", x.GetArtist()),
 				facet(api.FacetFieldCategory, "分类", x.GetCategory()),
 			),
+		}, nil
+
+	case api.MediaTypeVoice:
+		r, err := m.Voice.GetByID(ctx, client.NewMediaRequest(ctx, &voicev1.GetByIDRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		d := r.Msg.GetDetail()
+		x := d.GetVoice()
+		return core{
+			card: shared.CardFromVoice(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			episodes: singleEpisode(d.GetUrl()),
+			// ⛔ 无 author facet: 多人拼接串, 点进去匹配不到任何东西。
+			// ⚠️ series 用 facet() 单值: 下游精确匹配整串。
+			facets: facets(facet(api.FacetFieldSeries, "系列", x.GetSeries())),
 		}, nil
 	}
 	return core{}, connect.NewError(connect.CodeInvalidArgument,

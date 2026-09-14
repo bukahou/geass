@@ -12,9 +12,11 @@ import (
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
-	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
+	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -271,5 +273,37 @@ func Test详情接线_里番带发售日剧照与源画质(t *testing.T) {
 	}
 	if c.resolution != "1080p" {
 		t.Errorf("源画质应为 1080p, 实际 %q", c.resolution)
+	}
+}
+
+// ⭐ 音声详情接线: 空封面、简介、播放地址、系列 facet; ⛔ 无作者 facet。
+type fakeVoiceClient struct {
+	voicev1connect.VoiceServiceClient
+	detail *voicev1.VoiceDetail
+}
+
+func (f fakeVoiceClient) GetByID(context.Context, *connect.Request[voicev1.GetByIDRequest]) (*connect.Response[voicev1.GetByIDResponse], error) {
+	return connect.NewResponse(&voicev1.GetByIDResponse{Detail: f.detail}), nil
+}
+
+func Test详情接线_音声(t *testing.T) {
+	h := &Handler{media: &client.MediaClients{Voice: fakeVoiceClient{detail: &voicev1.VoiceDetail{
+		Voice: &voicev1.Voice{Id: 6, Title: "出轨公公的寂寞儿媳（上）", Series: "出轨公公的寂寞儿媳",
+			EpisodeNo: 1, Author: "小烟、小琳", Description: "简介全文", DurationSec: 2048},
+		Url:    "https://example.invalid/videos/voice_hls/x/index.m3u8",
+		TagIds: []int64{120100},
+	}}}}
+	c, err := h.fetchCore(context.Background(), api.MediaTypeVoice, 6)
+	if err != nil {
+		t.Fatalf("取详情失败: %v", err)
+	}
+	if c.card.CoverUrl != "" || c.desc != "简介全文" {
+		t.Errorf("封面应为空串、简介应透传, 实际 cover=%q desc=%q", c.card.CoverUrl, c.desc)
+	}
+	if len(c.episodes) != 1 || c.episodes[0].Url == "" {
+		t.Errorf("应有一条带播放地址的分集, 实际 %+v", c.episodes)
+	}
+	if len(c.facets) != 1 || c.facets[0].Field != api.FacetFieldSeries {
+		t.Errorf("只应有系列 facet (作者是拼接串不做维度), 实际 %+v", c.facets)
 	}
 }

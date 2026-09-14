@@ -1,0 +1,56 @@
+// Package voice 实现音声资源的三层架构。
+//
+// 资源特性: 纯音频、单集型 (BuildSingleEpisodeURL), 【没有封面】;
+// 同系列的多集是独立的行, 由 series + episode_no 串起来。
+package voice
+
+import "time"
+
+// Voice 对应表 voice。
+//
+// ⚠️ 所有列都在这里声明 (TestSchemaMatchesModel 要求与 schema.sql 逐列对齐),
+// 但【不是所有列都会被查出来】—— 见 repository 的 omitColumns。
+type Voice struct {
+	ID int64 `gorm:"column:id;primaryKey"`
+
+	Title  string `gorm:"column:title"`
+	Series string `gorm:"column:series"`
+	// EpisodeNo 集号; 单作在库里是 NULL, 读出来是 0。
+	EpisodeNo int32 `gorm:"column:episode_no"`
+	// Author 作者 / CV。⚠️ 多人时是拼接串 (「小烟、小琳」), ⛔ 不要当列表切。
+	Author string `gorm:"column:author"`
+
+	Description string `gorm:"column:description"`
+	// DescriptionSource ai|manual。⚠️ manual 只表示"不是本地流程的模型生成的",
+	// ⛔ 不代表人工逐字写 —— 外部 AI 生成后填入的也记 manual。不对外暴露。
+	DescriptionSource string `gorm:"column:description_source"`
+
+	Source     string `gorm:"column:source"`
+	SourceCode string `gorm:"column:source_code"`
+	SourceMD5  string `gorm:"column:source_md5"`
+	// AudioFingerprint 查重用的 Chromaprint 原始帧, 单行约 115KB。
+	// ⛔⛔ 任何查询都不得读它 (repository 统一 Omit), 否则一页 20 条就是 2MB。
+	AudioFingerprint string `gorm:"column:audio_fingerprint"`
+
+	DurationSec    int32 `gorm:"column:duration_sec"`
+	SourceBitrateK int32 `gorm:"column:source_bitrate_k"`
+
+	// 单集型 URL 拼接源 (内部用, 不暴露)。
+	MediaFolder string `gorm:"column:media_folder"`
+	MediaFormat string `gorm:"column:media_format"`
+
+	// PlayCount / FavoriteCount 目前没有任何写入方, 恒 0 —— 不对外暴露。
+	PlayCount     int64 `gorm:"column:play_count"`
+	FavoriteCount int64 `gorm:"column:favorite_count"`
+
+	CreatedAt time.Time `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt time.Time `gorm:"column:updated_at;autoUpdateTime"`
+}
+
+// TableName 显式指定 DB 表名。
+func (Voice) TableName() string { return "voice" }
+
+type OrderField string
+
+// OrderByCreatedAt 最新入库。实际排序带第二键 id DESC (shared.StableOrder)。
+const OrderByCreatedAt OrderField = "created_at"

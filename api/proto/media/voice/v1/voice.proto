@@ -1,0 +1,114 @@
+// VoiceService 提供音声 (voice) 资源的查询能力。
+//
+// 资源特性: 纯音频、单集型 (一部 = 一个 HLS), 【没有封面】。
+// 同系列的多集是各自独立的一行, 用 series + episode_no 串起来。
+syntax = "proto3";
+
+package media.voice.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// ============ Entity Messages ============
+
+message Voice {
+  int64 id = 1;
+  string title = 2;
+  // 系列名; 单作为空串。
+  string series = 3;
+  // 集号 (上=1 下=2); 单作为 0。
+  int32 episode_no = 4;
+  // 作者 / CV。⚠️ 多人时是库里原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表。
+  string author = 5;
+  // ⭐ 列表场景【也带全文】—— 与其余资源相反 (它们用 OmitDetailOnly 把简介剔掉)。
+  // 音声没有封面, 简介是列表上唯一能说清"这是什么"的东西。
+  string description = 6;
+  int32 duration_sec = 7;
+  google.protobuf.Timestamp created_at = 8;
+
+  // ⛔ 刻意不暴露: audio_fingerprint (单行约 115KB, 查重内部用) · source / source_code /
+  // source_md5 (采集内部字段) · play_count / favorite_count (没有任何写入方, 恒 0) ·
+  // source_bitrate_k · description_source · media_folder / media_format (URL 拼接源)。
+}
+
+message VoiceDetail {
+  Voice voice = 1;
+  // 播放 URL (后端拼好)。media_format 不是 hls 时为空串 —— 目前没有这种行。
+  string url = 2;
+  repeated int64 tag_ids = 3;
+}
+
+message Page {
+  repeated Voice items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+enum OrderField {
+  ORDER_FIELD_UNSPECIFIED = 0;
+  // 最新入库 —— 排序实际是 (created_at DESC, id DESC)。
+  ORDER_FIELD_CREATED_AT = 1;
+}
+
+// ============ Request / Response ============
+
+message GetByIDRequest { int64 id = 1; }
+message GetByIDResponse { VoiceDetail detail = 1; }
+
+message ListByIDsRequest { repeated int64 ids = 1; }
+message ListByIDsResponse { repeated Voice items = 1; }
+
+message ListByOrderRequest {
+  OrderField order_by = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByOrderResponse { Page page = 1; }
+
+// ListBySeries: series 【精确匹配】, 按 episode_no 升序 —— 系列内是有先后的。
+message ListBySeriesRequest {
+  string series = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListBySeriesResponse { Page page = 1; }
+
+// SearchByKeyword: title / author / description 三列 LIKE。
+// ⭐ 搜简介是 voice 独有的: 没有封面、标题短、标签不准 ⇒ 简介是唯一可靠的检索面。
+message SearchByKeywordRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchByKeywordResponse { Page page = 1; }
+
+// ListByTags: AND 语义 (同时含全部 tag), 与其余资源一致。
+message ListByTagsRequest {
+  repeated int64 tag_ids = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByTagsResponse { Page page = 1; }
+
+// ListUsedTagCounts: 在用标签 + 作品数, (count DESC, tag_id ASC)。
+message ListUsedTagCountsRequest {
+  // limit 取前几个; <=0 表示全部。
+  int32 limit = 1;
+}
+message TagCount {
+  int64 tag_id = 1;
+  int32 count = 2;
+}
+message ListUsedTagCountsResponse { repeated TagCount items = 1; }
+
+// ============ Service ============
+
+service VoiceService {
+  rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
+  rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
+  rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
+  rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
+  rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+  rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
+  rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse);
+}

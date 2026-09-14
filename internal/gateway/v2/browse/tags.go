@@ -13,6 +13,7 @@ import (
 	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -137,6 +138,16 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		return out, nil
 	case api.MediaTypeClip:
 		r, err := m.Clip.ListUsedTagCounts(ctx, client.NewMediaRequest(ctx, &clipv1.ListUsedTagCountsRequest{Limit: limit}))
+		if err != nil {
+			return nil, err
+		}
+		out := make([]tagCount, 0, len(r.Msg.GetItems()))
+		for _, x := range r.Msg.GetItems() {
+			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+		}
+		return out, nil
+	case api.MediaTypeVoice:
+		r, err := m.Voice.ListUsedTagCounts(ctx, client.NewMediaRequest(ctx, &voicev1.ListUsedTagCountsRequest{Limit: limit}))
 		if err != nil {
 			return nil, err
 		}

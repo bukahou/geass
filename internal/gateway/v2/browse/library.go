@@ -13,6 +13,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -108,6 +109,14 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 				return nil, 0, err
 			}
 			return shared.CardsFromClip(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeVoice, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
+				OrderBy: voicev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromVoice(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
 		}},
 	}
 

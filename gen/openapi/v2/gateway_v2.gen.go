@@ -137,6 +137,7 @@ const (
 	MediaTypeMovie    MediaType = "movie"
 	MediaTypeThreed   MediaType = "threed"
 	MediaTypeUraanime MediaType = "uraanime"
+	MediaTypeVoice    MediaType = "voice"
 )
 
 // Valid indicates whether the value is a known member of the MediaType enum.
@@ -157,6 +158,8 @@ func (e MediaType) Valid() bool {
 	case MediaTypeThreed:
 		return true
 	case MediaTypeUraanime:
+		return true
+	case MediaTypeVoice:
 		return true
 	default:
 		return false
@@ -325,6 +328,14 @@ type DiaryEntry struct {
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
 	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
@@ -426,6 +437,14 @@ type Facet struct {
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
 	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
@@ -487,6 +506,14 @@ type LibrarySection struct {
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
 	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
@@ -529,17 +556,38 @@ type MediaCard struct {
 	// Artist album / track
 	Artist *string `json:"artist,omitempty"`
 
-	// CoverUrl 后端拼好的完整 URL
+	// Author voice。作者 / CV。
+	// ⚠️ 多人时是原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表, 客户端不要切分。
+	Author *string `json:"author,omitempty"`
+
+	// CoverUrl 后端拼好的完整 URL。
+	// ⭐ 【空串 = 这一类没有封面】(目前只有 voice) —— 客户端画占位徽记。
+	// ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
 	CoverUrl string `json:"coverUrl"`
+
+	// Description ⛔ 【仅 voice】—— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
+	// ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
+	Description *string `json:"description,omitempty"`
 
 	// DurationSeconds movie / track / av
 	DurationSeconds *int `json:"durationSeconds,omitempty"`
+
+	// EpisodeNo voice。系列内集号 (上=1 下=2); 单作省略
+	EpisodeNo *int `json:"episodeNo,omitempty"`
 
 	// IsCompleted anime / drama
 	IsCompleted *bool `json:"isCompleted,omitempty"`
 	MediaId     int64 `json:"mediaId"`
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
 	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
@@ -562,7 +610,10 @@ type MediaCard struct {
 
 	// Rating 0–10, 一位小数
 	Rating *float64 `json:"rating,omitempty"`
-	Title  string   `json:"title"`
+
+	// Series voice。系列名; 单作省略
+	Series *string `json:"series,omitempty"`
+	Title  string  `json:"title"`
 
 	// TotalEpisodes anime / drama / threed / clip。
 	// ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
@@ -619,6 +670,14 @@ type MediaRef struct {
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
 	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
@@ -640,6 +699,15 @@ type MediaRef struct {
 }
 
 // MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+//
+// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+//
+//	✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+//	              /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+//	⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+//	              /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+//	              media_type 枚举里没有 voice)。要做时再一次性放开。
 //
 // ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 // 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
@@ -692,6 +760,14 @@ type PlayState struct {
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
 	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
@@ -730,6 +806,14 @@ type PlaybackRef struct {
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
 	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
@@ -757,6 +841,14 @@ type ProgressInput struct {
 	MediaId int64 `json:"mediaId"`
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
 	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
@@ -824,6 +916,14 @@ type SearchGroup struct {
 	Items []MediaCard `json:"items"`
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
 	//
 	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
 	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
@@ -980,6 +1080,16 @@ type BrowseByFacetParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListVoiceParams defines parameters for ListVoice.
+type ListVoiceParams struct {
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListMediaTagsParams defines parameters for ListMediaTags.
@@ -1180,6 +1290,12 @@ type ServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 全部音声 —— 最新入库在前, 游标分页
+	// (GET /api/v2/browse/voice)
+	ListVoice(w http.ResponseWriter, r *http.Request, params ListVoiceParams)
+	// 相关 —— 同一系列 / 同题材
+	// (GET /api/v2/browse/voice/{id}/related)
+	GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 某类型的在用标签 + 作品数 (按作品数倒序)
 	// (GET /api/v2/browse/{mediaType}/tags)
 	ListMediaTags(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListMediaTagsParams)
@@ -1792,6 +1908,90 @@ func (siw *ServerInterfaceWrapper) GetUraanimeRelated(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUraanimeRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListVoice operation middleware
+func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVoiceParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVoice(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVoiceRelated operation middleware
+func (siw *ServerInterfaceWrapper) GetVoiceRelated(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoiceRelated(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3109,6 +3309,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/tags", wrapper.ListMediaTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/collections", wrapper.ListCollections)
@@ -3694,6 +3896,84 @@ type GetUraanimeRelateddefaultJSONResponse struct {
 }
 
 func (response GetUraanimeRelateddefaultJSONResponse) VisitGetUraanimeRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoiceRequestObject struct {
+	Params ListVoiceParams
+}
+
+type ListVoiceResponseObject interface {
+	VisitListVoiceResponse(w http.ResponseWriter) error
+}
+
+type ListVoice200JSONResponse MediaCardPage
+
+func (response ListVoice200JSONResponse) VisitListVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListVoicedefaultJSONResponse) VisitListVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceRelatedRequestObject struct {
+	Id MediaId `json:"id"`
+}
+
+type GetVoiceRelatedResponseObject interface {
+	VisitGetVoiceRelatedResponse(w http.ResponseWriter) error
+}
+
+type GetVoiceRelated200JSONResponse struct{ RelatedJSONResponse }
+
+func (response GetVoiceRelated200JSONResponse) VisitGetVoiceRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceRelateddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVoiceRelateddefaultJSONResponse) VisitGetVoiceRelatedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4938,6 +5218,12 @@ type StrictServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
+	// 全部音声 —— 最新入库在前, 游标分页
+	// (GET /api/v2/browse/voice)
+	ListVoice(ctx context.Context, request ListVoiceRequestObject) (ListVoiceResponseObject, error)
+	// 相关 —— 同一系列 / 同题材
+	// (GET /api/v2/browse/voice/{id}/related)
+	GetVoiceRelated(ctx context.Context, request GetVoiceRelatedRequestObject) (GetVoiceRelatedResponseObject, error)
 	// 某类型的在用标签 + 作品数 (按作品数倒序)
 	// (GET /api/v2/browse/{mediaType}/tags)
 	ListMediaTags(ctx context.Context, request ListMediaTagsRequestObject) (ListMediaTagsResponseObject, error)
@@ -5410,6 +5696,58 @@ func (sh *strictHandler) GetUraanimeRelated(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUraanimeRelatedResponseObject); ok {
 		if err := validResponse.VisitGetUraanimeRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVoice operation middleware
+func (sh *strictHandler) ListVoice(w http.ResponseWriter, r *http.Request, params ListVoiceParams) {
+	var request ListVoiceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListVoice(ctx, request.(ListVoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVoiceResponseObject); ok {
+		if err := validResponse.VisitListVoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoiceRelated operation middleware
+func (sh *strictHandler) GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId) {
+	var request GetVoiceRelatedRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVoiceRelated(ctx, request.(GetVoiceRelatedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoiceRelated")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoiceRelatedResponseObject); ok {
+		if err := validResponse.VisitGetVoiceRelatedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,93 @@
+package voice
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
+	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
+)
+
+// API 是 VoiceService 的 handler 层。
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+var _ voicev1connect.VoiceServiceHandler = (*API)(nil)
+
+func (a *API) GetByID(ctx context.Context, req *connect.Request[voicev1.GetByIDRequest]) (*connect.Response[voicev1.GetByIDResponse], error) {
+	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if d == nil {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("voice 未找到"))
+	}
+	return connect.NewResponse(&voicev1.GetByIDResponse{Detail: voiceDetailToProto(d)}), nil
+}
+
+func (a *API) ListByIDs(ctx context.Context, req *connect.Request[voicev1.ListByIDsRequest]) (*connect.Response[voicev1.ListByIDsResponse], error) {
+	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ListByIDsResponse{Items: voicesToProto(items)}), nil
+}
+
+func (a *API) ListByOrder(ctx context.Context, req *connect.Request[voicev1.ListByOrderRequest]) (*connect.Response[voicev1.ListByOrderResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ListByOrderResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListBySeries(ctx context.Context, req *connect.Request[voicev1.ListBySeriesRequest]) (*connect.Response[voicev1.ListBySeriesResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListBySeries(ctx, m.GetSeries(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ListBySeriesResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[voicev1.SearchByKeywordRequest]) (*connect.Response[voicev1.SearchByKeywordResponse], error) {
+	m := req.Msg
+	p, err := a.svc.SearchByKeyword(ctx, m.GetKeyword(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListByTags(ctx context.Context, req *connect.Request[voicev1.ListByTagsRequest]) (*connect.Response[voicev1.ListByTagsResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByTags(ctx, m.GetTagIds(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ListByTagsResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[voicev1.ListUsedTagCountsRequest]) (*connect.Response[voicev1.ListUsedTagCountsResponse], error) {
+	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	items := make([]*voicev1.TagCount, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &voicev1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+	}
+	return connect.NewResponse(&voicev1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}

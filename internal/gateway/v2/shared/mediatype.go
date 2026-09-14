@@ -31,6 +31,9 @@ var toDownstream = map[api.MediaType]string{
 	api.MediaTypeUraanime: "ura_anime",
 	api.MediaTypeThreed:   "threed",
 	api.MediaTypeClip:     "clip",
+	// ⚠️ voice 有翻译但下游 history / favorite / library 的白名单里【没有】它 ⇒
+	// /me/* 传 voice 由下游拒绝 (400)。这一版不做收藏与续播, 是有意的。
+	api.MediaTypeVoice: "voice",
 }
 
 // fromDownstream 是 toDownstream 的逆表, init 里翻转 —— ⛔ 不手写第二份,
