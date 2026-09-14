@@ -135,7 +135,7 @@ type Config struct {
 	// 都没有 /api/v2, 于是它落到"其余一律需登录"。这是有意的:
 	// v2 的每个端点都为登录后的客户端设计 (片库按权限出段、搜索按权限出组),
 	// 匿名访问拿到的会是一个【看起来内容很少】的库, 那比 401 更难排查。
-	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip"`
+	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip,/api/v2/browse/voice"`
 	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
 	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
 

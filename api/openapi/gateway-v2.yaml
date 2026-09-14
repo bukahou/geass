@@ -377,6 +377,27 @@ paths:
                   nextCursor: { type: string }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/voice:
+    get:
+      operationId: listVoice
+      tags: [browse]
+      summary: 全部音声 —— 最新入库在前, 游标分页
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ 为什么单开: /browse/by-facet 必须带 field + value, 拿不到"不加筛选的全量"。
+        按系列 / 标签筛选仍走 /browse/by-facet (mediaType=voice, field=series|tag)。
+        卡片带 author / series / episodeNo / description (全文), coverUrl 为空串。
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/anime/query:
     post:
       operationId: queryAnimeV2
@@ -475,6 +496,20 @@ paths:
       description: |
         ⚠️ 需登录 + content:adult
         ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200': { $ref: '#/components/responses/Related' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/voice/{id}/related:
+    get:
+      operationId: getVoiceRelated
+      tags: [browse]
+      summary: 相关 —— 同一系列 / 同题材
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ sameSeries 按集号升序 (系列内有先后), 只有一集时整组省略 (去掉自己后为空)。
+        ⛔ 【无"同作者"】: author 是多人拼接串, 不是可匹配的维度。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -600,6 +635,10 @@ paths:
         types 是【过滤器】(少调几个下游), 不是开关 ——
         无论传什么, 每个类型走的都是同一条 SearchByKeyword, 不存在分支。
         缺省 = 调用者有权看的全部类型。
+
+        ⭐ 【voice 额外搜简介】(title / author / description), 其余类型只搜标题 / 演员 / 作者。
+        ⛔ 不要"统一"掉这个差异: 音声没有封面、标题短、标签是 AI 生成的不准 ⇒
+        简介是它唯一可靠的检索面。
       parameters:
         - { name: q,     in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
         - name: types
@@ -1449,9 +1488,17 @@ components:
 
     MediaType:
       type: string
-      enum: [anime, drama, movie, album, av, uraanime, threed, clip]
+      enum: [anime, drama, movie, album, av, uraanime, threed, clip, voice]
       description: |
         ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+
+        ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+        (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+          ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+                        /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+          ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+                        /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+                        media_type 枚举里没有 voice)。要做时再一次性放开。
 
         ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
         网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
@@ -1807,7 +1854,12 @@ components:
         mediaType:       { $ref: '#/components/schemas/MediaType' }
         mediaId:         { type: integer, format: int64 }
         title:           { type: string }
-        coverUrl:        { type: string, description: 后端拼好的完整 URL }
+        coverUrl:
+          type: string
+          description: |
+            后端拼好的完整 URL。
+            ⭐ 【空串 = 这一类没有封面】(目前只有 voice) —— 客户端画占位徽记。
+            ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
         year:            { type: integer }
         rating:          { type: number, format: double, description: '0–10, 一位小数' }
         totalEpisodes:
@@ -1822,6 +1874,18 @@ components:
         isCompleted:     { type: boolean, description: anime / drama }
         durationSeconds: { type: integer, description: movie / track / av }
         artist:          { type: string, description: album / track }
+        author:
+          type: string
+          description: |
+            voice。作者 / CV。
+            ⚠️ 多人时是原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表, 客户端不要切分。
+        series:          { type: string, description: voice。系列名; 单作省略 }
+        episodeNo:       { type: integer, description: voice。系列内集号 (上=1 下=2); 单作省略 }
+        description:
+          type: string
+          description: |
+            ⛔ 【仅 voice】—— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
+            ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
 
     MediaCardPage:
       type: object

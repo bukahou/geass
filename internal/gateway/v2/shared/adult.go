@@ -17,13 +17,14 @@ import (
 // 而不一致的症状是"某个入口漏了门禁", 且没有任何报错。
 //
 // ⚠️ 网关配置 GEASS_GATEWAY_REST_ROLE_PREFIXES 里的
-// /api/v2/browse/{av,uraanime,threed,clip} 与本表【必须一致】——
+// /api/v2/browse/{av,uraanime,threed,clip,voice} 与本表【必须一致】——
 // 那是路径前缀那一层的门禁, 覆盖 related 那四个端点。
 // ⚠️ 但它【覆盖不到】mediaType 写在查询参数或由 handler 聚合的端点
 // (by-facet / detail / library / search) —— 那些只能靠本表。
 var adultTypes = map[api.MediaType]bool{
 	api.MediaTypeAv: true, api.MediaTypeUraanime: true,
 	api.MediaTypeThreed: true, api.MediaTypeClip: true,
+	api.MediaTypeVoice: true,
 }
 
 // IsAdultType 报告某类型是否属于成人内容。

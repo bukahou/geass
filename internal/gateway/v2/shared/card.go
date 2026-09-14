@@ -25,6 +25,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 )
 
@@ -267,6 +268,31 @@ func CardFromAlbum(a *albumv1.Album) api.MediaCard {
 	return c
 }
 
+// CardFromVoice 映射音声。
+//
+// ⭐ CoverUrl 【恒为空串】: 音声没有封面, 契约规定空串 = "这一类没有封面",
+// 客户端画占位徽记。⛔ 不要为它造占位图 URL —— 那是用假数据满足一个本不该由数据满足的约束。
+//
+// ⭐ Description 【只有 voice 带】且是全文: 没有封面, 简介是列表上唯一能说清"这是什么"的东西。
+// ⛔ 其余类型不要跟着加 —— 片库一次 8 段 × 6 张, 每张多几百字就是几十 KB, 而卡片不显示它。
+func CardFromVoice(v *voicev1.Voice) api.MediaCard {
+	if v == nil {
+		return api.MediaCard{}
+	}
+	c := api.MediaCard{
+		MediaType: api.MediaTypeVoice,
+		MediaId:   v.GetId(),
+		Title:     v.GetTitle(),
+		CoverUrl:  "",
+	}
+	c.DurationSeconds = intPtr(v.GetDurationSec())
+	c.Author = strPtr(v.GetAuthor())
+	c.Series = strPtr(v.GetSeries())
+	c.EpisodeNo = intPtr(v.GetEpisodeNo())
+	c.Description = strPtr(v.GetDescription())
+	return c
+}
+
 // ===== 批量 =====
 
 // CardsFromAnime 批量映射, 跳过 nil。
@@ -352,6 +378,17 @@ func CardsFromAlbum(in []*albumv1.Album) []api.MediaCard {
 	for _, x := range in {
 		if x != nil {
 			out = append(out, CardFromAlbum(x))
+		}
+	}
+	return out
+}
+
+// CardsFromVoice 批量映射。
+func CardsFromVoice(in []*voicev1.Voice) []api.MediaCard {
+	out := make([]api.MediaCard, 0, len(in))
+	for _, x := range in {
+		if x != nil {
+			out = append(out, CardFromVoice(x))
 		}
 	}
 	return out

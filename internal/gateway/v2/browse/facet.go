@@ -16,6 +16,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -164,6 +165,20 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 		}
 		r, err := m.Clip.ListByTags(ctx, client.NewMediaRequest(ctx, &clipv1.ListByTagsRequest{TagIds: ids, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromClip(r.Msg.GetPage().GetItems()) })
+
+	// ---- voice ----
+	// ⚠️ series 是【精确匹配】(下游 series = ?), 与里番的 LIKE 不同: 系列名是从文件名
+	// 解析出的完整串, 子串匹配会把「女友的露出和调教」与「…第七部」混成一个系列。
+	case mt == api.MediaTypeVoice && f == api.FacetFieldSeries:
+		r, err := m.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListBySeriesRequest{Series: v, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) })
+	case mt == api.MediaTypeVoice && f == api.FacetFieldTag:
+		ids, err := tagIDs(v)
+		if err != nil {
+			return nil, err
+		}
+		r, err := m.Voice.ListByTags(ctx, client.NewMediaRequest(ctx, &voicev1.ListByTagsRequest{TagIds: ids, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) })
 
 	// ---- album ----
 	case mt == api.MediaTypeAlbum && f == api.FacetFieldArtist:

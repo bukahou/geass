@@ -13,6 +13,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -28,6 +29,7 @@ const searchDefaultLimit = 5
 var searchOrder = []api.MediaType{
 	api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
 	api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+	api.MediaTypeVoice,
 }
 
 // SearchAll GET /api/v2/search — 跨全部类型, 返回分组结果。
@@ -84,6 +86,11 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 		api.MediaTypeClip: func(ctx context.Context) ([]api.MediaCard, error) {
 			r, err := h.media.Clip.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &clipv1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
 			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromClip(r.Msg.GetPage().GetItems()) })
+		},
+		// ⭐ voice 下游额外搜简介 (title / author / description), 见契约 search 的描述。
+		api.MediaTypeVoice: func(ctx context.Context) ([]api.MediaCard, error) {
+			r, err := h.media.Voice.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &voicev1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
+			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) })
 		},
 	}
 
