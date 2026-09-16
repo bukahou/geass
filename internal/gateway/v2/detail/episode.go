@@ -6,6 +6,7 @@ import (
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 )
@@ -100,6 +101,50 @@ func singleEpisode(url string) []api.Episode {
 //
 // ⚠️ num 用 track_num 而不是数组下标: 曲目可能缺号 (漏转码), 用下标会让
 // 第 5 首显示成第 4 首, 而那种错没有任何报错。
+// episodesFromSongs 新表的专辑曲目 —— 与 episodesFromTracks 同形, 数据源不同。
+//
+// ⚠️ num 取关联表的 position (下游已按它排好序), ⛔ 不用数组下标:
+// 曲序可能缺号, 用下标会让第 5 首显示成第 4 首, 而那种错没有任何报错。
+// ⚠️ 一首歌可能收在多张专辑 ⇒ 这里取 albums[0].position, 而下游查专辑曲目时
+// 给回的第一条出处就是【本专辑】。
+func episodesFromSongs(songs []*musicv1.Song) []api.Episode {
+	out := make([]api.Episode, 0, len(songs))
+	for i, s := range songs {
+		if s == nil || s.GetUrl() == "" {
+			continue
+		}
+		num := i + 1
+		if refs := s.GetAlbums(); len(refs) > 0 && refs[0].GetPosition() > 0 {
+			num = int(refs[0].GetPosition())
+		}
+		out = append(out, songToEpisode(s, num))
+	}
+	return out
+}
+
+// songEpisode 单首歌的"分集列表"—— 只有它自己一条。
+func songEpisode(s *musicv1.Song) []api.Episode {
+	if s == nil || s.GetUrl() == "" {
+		return []api.Episode{}
+	}
+	return []api.Episode{songToEpisode(s, 1)}
+}
+
+func songToEpisode(s *musicv1.Song, num int) api.Episode {
+	e := api.Episode{Num: num, Url: s.GetUrl()}
+	if t := s.GetTitle(); t != "" {
+		e.Title = &t
+	}
+	if d := s.GetDuration(); d > 0 {
+		v := int(d)
+		e.DurationSeconds = &v
+	}
+	if l := s.GetLyrics(); l != "" {
+		e.Lyrics = &l
+	}
+	return e
+}
+
 func episodesFromTracks(tracks []*albumv1.Track) []api.Episode {
 	out := make([]api.Episode, 0, len(tracks))
 	for _, t := range tracks {

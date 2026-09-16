@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
@@ -222,19 +222,26 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		}, nil
 
 	case api.MediaTypeAlbum:
-		r, err := m.Album.GetByID(ctx, client.NewMediaRequest(ctx, &albumv1.GetByIDRequest{Id: id}))
+		// ⭐ 2026-09-16 起读【新表】music_album (数据侧以 MusicBrainz 为蓝本重建)。
+		// ⚠️ m.Album (旧表 albums/tracks) 仍在, 只给 v1/web —— ⛔ v2 里不要再用它。
+		r, err := m.Music.GetAlbum(ctx, client.NewMediaRequest(ctx, &musicv1.GetAlbumRequest{Id: id}))
 		if err != nil {
 			return core{}, err
 		}
-		d := r.Msg.GetDetail()
-		x := d.GetAlbum()
+		x := r.Msg.GetAlbum()
 		return core{
-			card: shared.CardFromAlbum(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(),
+			card: shared.CardFromMusicAlbum(x), desc: x.GetDescription(),
+			// ⚠️ 发行日【按精度截断】: 只知到年/月的行在库里补了 01-01 / 01,
+			// 原样发出去客户端会把《墨尔本，晴》印成「2006 年 1 月 1 日」——
+			// 那不是不精确, 是说了一件假的事 (用户 2026-09-16 裁定)。
+			releaseDate: shared.DateByPrecision(x.GetReleaseDate(), x.GetDatePrecision()),
 			// ⭐ 专辑的"分集"就是曲目 —— 同一个 Episode 形状, 多带时长与歌词。
 			// ⛔ 不为音乐另开一种结构: 客户端的播放列表逻辑因此只有一套。
-			episodes: episodesFromTracks(d.GetTracks()),
+			episodes: episodesFromSongs(r.Msg.GetSongs()),
 			facets: facets(
-				facet(api.FacetFieldArtist, "歌手", x.GetArtist()),
+				// ⭐ 跳转用【主歌手本名】, ⛔ 不是 artist_display —— 后者是「许嵩 & 黄龄」,
+				// 拿它去 by-facet 一张都查不到, 而那是 200 + 空列表的静默失败。
+				facet(api.FacetFieldArtist, "歌手", x.GetPrimaryArtistName()),
 				facet(api.FacetFieldCategory, "分类", x.GetCategory()),
 			),
 		}, nil
@@ -252,6 +259,19 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			// ⛔ 无 author facet: 多人拼接串, 点进去匹配不到任何东西。
 			// ⚠️ series 用 facet() 单值: 下游精确匹配整串。
 			facets: facets(facet(api.FacetFieldSeries, "系列", x.GetSeries())),
+		}, nil
+
+	case api.MediaTypeSong:
+		r, err := m.Music.GetSong(ctx, client.NewMediaRequest(ctx, &musicv1.GetSongRequest{Id: id}))
+		if err != nil {
+			return core{}, err
+		}
+		x := r.Msg.GetSong()
+		// ⭐ 歌曲的"分集"就是它自己一条 —— 客户端的播放器因此不必为音乐分叉。
+		return core{
+			card: shared.CardFromMusicSong(x), episodes: songEpisode(x),
+			// ⛔ 无简介 (用户裁定歌曲不设), 无分类 (分类挂在专辑上)。
+			facets: facets(facet(api.FacetFieldArtist, "歌手", x.GetPrimaryArtistName())),
 		}, nil
 	}
 	return core{}, connect.NewError(connect.CodeInvalidArgument,

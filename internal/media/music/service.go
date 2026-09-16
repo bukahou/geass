@@ -37,6 +37,7 @@ type SongPage struct {
 // Service 是音乐的业务层。
 type Service interface {
 	GetAlbum(ctx context.Context, id int64) (*AlbumView, []*SongView, error)
+	ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*AlbumView, error)
 	ListAlbumsByOrder(ctx context.Context, page, pageSize int) (*AlbumPage, error)
 	ListAlbumsByArtist(ctx context.Context, artist string, page, pageSize int) (*AlbumPage, error)
 	ListAlbumsByCategory(ctx context.Context, category string, page, pageSize int) (*AlbumPage, error)
@@ -75,6 +76,18 @@ func (s *service) GetAlbum(ctx context.Context, id int64) (*AlbumView, []*SongVi
 		return nil, nil, err
 	}
 	return s.albumView(a), views, nil
+}
+
+func (s *service) ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*AlbumView, error) {
+	items, err := s.repo.ListAlbumsByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*AlbumView, 0, len(items))
+	for _, a := range items {
+		out = append(out, s.albumView(a))
+	}
+	return out, nil
 }
 
 func (s *service) ListAlbumsByOrder(ctx context.Context, page, pageSize int) (*AlbumPage, error) {

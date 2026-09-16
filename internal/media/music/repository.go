@@ -10,6 +10,7 @@ import (
 // Repository 封装 music_* 四张表的数据访问。
 type Repository interface {
 	GetAlbumByID(ctx context.Context, id int64) (*MusicAlbum, error)
+	ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*MusicAlbum, error)
 	ListAlbumsByOrder(ctx context.Context, offset, limit int) ([]*MusicAlbum, int64, error)
 	ListAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicAlbum, int64, error)
 	ListAlbumsByCategory(ctx context.Context, category string, offset, limit int) ([]*MusicAlbum, int64, error)
@@ -96,6 +97,18 @@ func (r *repository) GetAlbumByID(ctx context.Context, id int64) (*MusicAlbum, e
 		return nil, err
 	}
 	return &a, nil
+}
+
+func (r *repository) ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*MusicAlbum, error) {
+	if len(ids) == 0 {
+		return []*MusicAlbum{}, nil
+	}
+	var items []*MusicAlbum
+	err := r.selectAlbums(ctx).Where("music_album.id IN ?", ids).Find(&items).Error
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 // ListAlbumsByOrder 最新发行在前。

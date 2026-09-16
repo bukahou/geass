@@ -37,6 +37,14 @@ func (a *API) GetAlbum(ctx context.Context, req *connect.Request[musicv1.GetAlbu
 	}), nil
 }
 
+func (a *API) ListAlbumsByIDs(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByIDsRequest]) (*connect.Response[musicv1.ListAlbumsByIDsResponse], error) {
+	items, err := a.svc.ListAlbumsByIDs(ctx, req.Msg.GetIds())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.ListAlbumsByIDsResponse{Items: albumsToProto(items)}), nil
+}
+
 func (a *API) ListAlbumsByOrder(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByOrderRequest]) (*connect.Response[musicv1.ListAlbumsByOrderResponse], error) {
 	p, err := a.svc.ListAlbumsByOrder(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
