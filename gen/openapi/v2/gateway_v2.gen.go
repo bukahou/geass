@@ -1491,7 +1491,7 @@ type ServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 全部音声 —— 最新入库在前, 游标分页
+	// 全部音声 —— 系列聚合, 游标分页
 	// (GET /api/v2/browse/voice)
 	ListVoice(w http.ResponseWriter, r *http.Request, params ListVoiceParams)
 	// 相关 —— 同一系列 / 同题材
@@ -5691,7 +5691,7 @@ type StrictServerInterface interface {
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
-	// 全部音声 —— 最新入库在前, 游标分页
+	// 全部音声 —— 系列聚合, 游标分页
 	// (GET /api/v2/browse/voice)
 	ListVoice(ctx context.Context, request ListVoiceRequestObject) (ListVoiceResponseObject, error)
 	// 相关 —— 同一系列 / 同题材

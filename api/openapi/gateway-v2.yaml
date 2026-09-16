@@ -381,12 +381,21 @@ paths:
     get:
       operationId: listVoice
       tags: [browse]
-      summary: 全部音声 —— 最新入库在前, 游标分页
+      summary: 全部音声 —— 系列聚合, 游标分页
       description: |
         ⚠️ 需登录 + content:adult
         ⭐ 为什么单开: /browse/by-facet 必须带 field + value, 拿不到"不加筛选的全量"。
         按系列 / 标签筛选仍走 /browse/by-facet (mediaType=voice, field=series|tag)。
         卡片带 author / series / episodeNo / description (全文), coverUrl 为空串。
+
+        ⭐⭐ 排序 (2026-09-16 用户裁定): **系列聚合 + 组内按集号正序**。
+          · 同一 series 的作品连在一起, 组内 episodeNo 升序 (第 1 集在前)
+          · 组与组之间按"该组最新一件的入库时刻"倒序; 单作视为只有一件的组, 混在组序里
+        ⇒ "最新入库在前"这句话仍成立, 只是单位从【一集】换成【一个系列】——
+          最近加的系列排最前, 但你从第 1 集开始读。
+        ⚠️ 改这条之前: 原来的入库倒序让 9 个系列里的 8 个整个倒过来
+          ("上/下"两集全是"下"在前), 而那不是"顺序不好看", 是【讲反了故事】。
+        ⛔ 客户端不要本地重排 —— 排序是业务规则, 一个系列横跨两页时也由服务端保证稳定。
       parameters:
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
@@ -650,6 +659,12 @@ paths:
       tags: [browse]
       summary: 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
       description: |
+        ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 只有 voice 是明确的:
+          · voice + tag    → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
+          · voice + series → 组内集号正序 (本来就是一个系列)
+        ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
+        ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
+
         ⭐ 一个端点吃所有 facet, 但【不违反】一 URL 一操作:
         field 决定的是"用哪个索引查同一张表", 不是"调哪个下游服务";
         下游永远是 media.<mediaType>.ListBy<Field>, 一条固定的路径映射。
