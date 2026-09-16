@@ -1284,6 +1284,16 @@ type ListVoiceParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListRecentByTypeParams defines parameters for ListRecentByType.
+type ListRecentByTypeParams struct {
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListMediaTagsParams defines parameters for ListMediaTags.
 type ListMediaTagsParams struct {
 	// Limit 取前几个; 缺省 10, 最大 50
@@ -1497,6 +1507,9 @@ type ServerInterface interface {
 	// 相关 —— 同一系列 / 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 某一类的"最新入库"全量 —— 游标翻页
+	// (GET /api/v2/browse/{mediaType}/recent)
+	ListRecentByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRecentByTypeParams)
 	// 某类型的在用标签 + 作品数 (按作品数倒序)
 	// (GET /api/v2/browse/{mediaType}/tags)
 	ListMediaTags(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListMediaTagsParams)
@@ -2336,6 +2349,67 @@ func (siw *ServerInterfaceWrapper) GetVoiceRelated(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetVoiceRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecentByType operation middleware
+func (siw *ServerInterfaceWrapper) ListRecentByType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRecentByTypeParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecentByType(w, r, mediaType, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3658,6 +3732,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/recent", wrapper.ListRecentByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/tags", wrapper.ListMediaTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/collections", wrapper.ListCollections)
@@ -4438,6 +4513,46 @@ type GetVoiceRelateddefaultJSONResponse struct {
 }
 
 func (response GetVoiceRelateddefaultJSONResponse) VisitGetVoiceRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecentByTypeRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Params    ListRecentByTypeParams
+}
+
+type ListRecentByTypeResponseObject interface {
+	VisitListRecentByTypeResponse(w http.ResponseWriter) error
+}
+
+type ListRecentByType200JSONResponse MediaCardPage
+
+func (response ListRecentByType200JSONResponse) VisitListRecentByTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecentByTypedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListRecentByTypedefaultJSONResponse) VisitListRecentByTypeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5697,6 +5812,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同一系列 / 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(ctx context.Context, request GetVoiceRelatedRequestObject) (GetVoiceRelatedResponseObject, error)
+	// 某一类的"最新入库"全量 —— 游标翻页
+	// (GET /api/v2/browse/{mediaType}/recent)
+	ListRecentByType(ctx context.Context, request ListRecentByTypeRequestObject) (ListRecentByTypeResponseObject, error)
 	// 某类型的在用标签 + 作品数 (按作品数倒序)
 	// (GET /api/v2/browse/{mediaType}/tags)
 	ListMediaTags(ctx context.Context, request ListMediaTagsRequestObject) (ListMediaTagsResponseObject, error)
@@ -6299,6 +6417,33 @@ func (sh *strictHandler) GetVoiceRelated(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVoiceRelatedResponseObject); ok {
 		if err := validResponse.VisitGetVoiceRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRecentByType operation middleware
+func (sh *strictHandler) ListRecentByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRecentByTypeParams) {
+	var request ListRecentByTypeRequestObject
+
+	request.MediaType = mediaType
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRecentByType(ctx, request.(ListRecentByTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecentByType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecentByTypeResponseObject); ok {
+		if err := validResponse.VisitListRecentByTypeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
