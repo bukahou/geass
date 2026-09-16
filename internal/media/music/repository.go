@@ -1,0 +1,246 @@
+package music
+
+import (
+	"context"
+	"errors"
+
+	"gorm.io/gorm"
+)
+
+// Repository 封装 music_* 四张表的数据访问。
+type Repository interface {
+	GetAlbumByID(ctx context.Context, id int64) (*MusicAlbum, error)
+	ListAlbumsByOrder(ctx context.Context, offset, limit int) ([]*MusicAlbum, int64, error)
+	ListAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicAlbum, int64, error)
+	ListAlbumsByCategory(ctx context.Context, category string, offset, limit int) ([]*MusicAlbum, int64, error)
+	SearchAlbums(ctx context.Context, keyword string, offset, limit int) ([]*MusicAlbum, int64, error)
+	RandomAlbums(ctx context.Context, category string, limit int) ([]*MusicAlbum, error)
+
+	GetSongByID(ctx context.Context, id int64) (*MusicSong, error)
+	ListSongs(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error)
+	ListSongsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicSong, int64, error)
+	SearchSongs(ctx context.Context, keyword string, offset, limit int) ([]*MusicSong, int64, error)
+	RandomSongs(ctx context.Context, limit int) ([]*MusicSong, error)
+	ListSongsByAlbumID(ctx context.Context, albumID int64) ([]*MusicSong, error)
+
+	// ListAlbumRefsBySongIDs 一次取一批歌的全部出处 (歌曲列表每行要显示专辑名)。
+	// ⛔ 不要在循环里逐首查 —— 一页 20 首就是 20 次往返。
+	ListAlbumRefsBySongIDs(ctx context.Context, songIDs []int64) (map[int64][]AlbumRefRow, error)
+}
+
+// AlbumRefRow 是"这首歌收在哪张专辑的第几首" + 那张专辑的封面 (歌曲卡片取它当封面)。
+type AlbumRefRow struct {
+	SongID    int64  `gorm:"column:song_id"`
+	AlbumID   int64  `gorm:"column:album_id"`
+	Title     string `gorm:"column:title"`
+	Position  int32  `gorm:"column:position"`
+	CoverPath string `gorm:"column:cover_path"`
+}
+
+type repository struct {
+	db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) Repository {
+	return &repository{db: db}
+}
+
+// songListColumns 是列表场景取的列 —— ⛔ 【不含 lyrics】。
+//
+// 歌词是大字段 (一页 20 首就是几十 KB, 而列表根本不显示), 与 anime 那边 OmitDetailOnly 同一个理由。
+//
+// ⚠️⚠️ 这里【不能用 Omit】: 本包的查询都带 Select("music_song.*, music_artist.name ...") 去
+// JOIN 出歌手名, 而 GORM 里【显式 Select 优先于 Omit】—— Omit("lyrics") 会被静默忽略。
+// 2026-09-16 实测踩过: 列表 312 首里 310 首带着歌词发出去, 没有任何报错。
+// ⇒ 列要一个个写出来。新增列时【必须】同步这里, 否则新列在列表场景里恒为零值。
+const songListColumns = `music_song.id, music_song.title, music_song.primary_artist_id,
+	music_song.artist_credit, music_song.artist_display, music_song.duration,
+	music_song.audio_path, music_song.audio_status, music_song.lyrics_format,
+	music_song.play_count, music_song.favorite_count, music_song.mb_recording_id,
+	music_song.external_ids, music_song.created_at, music_song.updated_at,
+	music_artist.name AS primary_artist_name`
+
+// selectAlbums 所有专辑查询的起点: 带出 primary_artist_name (⛔ 它不是 music_album 的列)。
+func (r *repository) selectAlbums(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).
+		Model(&MusicAlbum{}).
+		Select("music_album.*, music_artist.name AS primary_artist_name").
+		Joins("LEFT JOIN music_artist ON music_artist.id = music_album.primary_artist_id")
+}
+
+// selectSongs 详情场景: 取全列 (含歌词)。
+func (r *repository) selectSongs(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).
+		Model(&MusicSong{}).
+		Select("music_song.*, music_artist.name AS primary_artist_name").
+		Joins("LEFT JOIN music_artist ON music_artist.id = music_song.primary_artist_id")
+}
+
+// selectSongsForList 列表场景: ⛔ 不取歌词, 见 songListColumns 的注释。
+func (r *repository) selectSongsForList(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).
+		Model(&MusicSong{}).
+		Select(songListColumns).
+		Joins("LEFT JOIN music_artist ON music_artist.id = music_song.primary_artist_id")
+}
+
+// ============ 专辑 ============
+
+func (r *repository) GetAlbumByID(ctx context.Context, id int64) (*MusicAlbum, error) {
+	var a MusicAlbum
+	err := r.selectAlbums(ctx).Where("music_album.id = ?", id).Take(&a).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// ListAlbumsByOrder 最新发行在前。
+//
+// ⚠️ 第二键 id DESC 是必需的: 只知道年份的专辑全都落在 01-01, 同日密集,
+// 没有 tiebreaker 时翻页会跳行或重复。
+func (r *repository) ListAlbumsByOrder(ctx context.Context, offset, limit int) ([]*MusicAlbum, int64, error) {
+	return r.albumPage(r.selectAlbums(ctx), offset, limit, "music_album.release_date DESC, music_album.id DESC")
+}
+
+// ListAlbumsByArtist 按【主歌手本名】精确匹配。
+//
+// ⚠️ ⛔ 不能拿 artist_display 匹配: 合唱专辑的 display 是「许嵩 & 黄龄」,
+// 用它去查会一张都查不到 —— 而那是【200 + 空列表】的静默失败。
+func (r *repository) ListAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicAlbum, int64, error) {
+	base := r.selectAlbums(ctx).Where("music_artist.name = ?", artist)
+	return r.albumPage(base, offset, limit, "music_album.release_date DESC, music_album.id DESC")
+}
+
+func (r *repository) ListAlbumsByCategory(ctx context.Context, category string, offset, limit int) ([]*MusicAlbum, int64, error) {
+	base := r.selectAlbums(ctx).Where("music_album.category = ?", category)
+	return r.albumPage(base, offset, limit, "music_album.release_date DESC, music_album.id DESC")
+}
+
+func (r *repository) SearchAlbums(ctx context.Context, keyword string, offset, limit int) ([]*MusicAlbum, int64, error) {
+	p := "%" + keyword + "%"
+	base := r.selectAlbums(ctx).Where("music_album.title LIKE ? OR music_album.artist_display LIKE ?", p, p)
+	return r.albumPage(base, offset, limit, "music_album.release_date DESC, music_album.id DESC")
+}
+
+// RandomAlbums ORDER BY RAND() —— 122 行的表足够, 与旧实现同一做法。
+func (r *repository) RandomAlbums(ctx context.Context, category string, limit int) ([]*MusicAlbum, error) {
+	if limit < 1 {
+		limit = 10
+	}
+	q := r.selectAlbums(ctx)
+	if category != "" {
+		q = q.Where("music_album.category = ?", category)
+	}
+	var items []*MusicAlbum
+	err := q.Order("RAND()").Limit(limit).Find(&items).Error
+	return items, err
+}
+
+// ============ 歌曲 ============
+
+func (r *repository) GetSongByID(ctx context.Context, id int64) (*MusicSong, error) {
+	var s MusicSong
+	err := r.selectSongs(ctx).Where("music_song.id = ?", id).Take(&s).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &s, nil
+}
+
+// ListSongs 全部歌曲。
+//
+// ⭐ 天然按歌去重 —— 本表一首歌一行, 挂几张专辑由 music_album_song 表达。
+// ⛔ 不要为了带出专辑名去 JOIN 关联表: 那会让《半城烟沙》这类歌出现两次。
+// 出处走 ListAlbumRefsBySongIDs 单独批量取。
+func (r *repository) ListSongs(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error) {
+	return r.songPage(r.selectSongsForList(ctx), offset, limit, "music_song.id DESC")
+}
+
+func (r *repository) ListSongsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicSong, int64, error) {
+	base := r.selectSongsForList(ctx).Where("music_artist.name = ?", artist)
+	return r.songPage(base, offset, limit, "music_song.id DESC")
+}
+
+func (r *repository) SearchSongs(ctx context.Context, keyword string, offset, limit int) ([]*MusicSong, int64, error) {
+	p := "%" + keyword + "%"
+	base := r.selectSongsForList(ctx).Where("music_song.title LIKE ? OR music_song.artist_display LIKE ?", p, p)
+	return r.songPage(base, offset, limit, "music_song.id DESC")
+}
+
+func (r *repository) RandomSongs(ctx context.Context, limit int) ([]*MusicSong, error) {
+	if limit < 1 {
+		limit = 10
+	}
+	var items []*MusicSong
+	err := r.selectSongsForList(ctx).Order("RAND()").Limit(limit).Find(&items).Error
+	return items, err
+}
+
+// ListSongsByAlbumID 专辑曲目, 按 position 升序。⭐ 带歌词 (详情页右栏要用)。
+func (r *repository) ListSongsByAlbumID(ctx context.Context, albumID int64) ([]*MusicSong, error) {
+	var items []*MusicSong
+	err := r.selectSongs(ctx).
+		Joins("JOIN music_album_song ON music_album_song.song_id = music_song.id").
+		Where("music_album_song.album_id = ?", albumID).
+		Order("music_album_song.position ASC").
+		Find(&items).Error
+	return items, err
+}
+
+func (r *repository) ListAlbumRefsBySongIDs(ctx context.Context, songIDs []int64) (map[int64][]AlbumRefRow, error) {
+	out := map[int64][]AlbumRefRow{}
+	if len(songIDs) == 0 {
+		return out, nil
+	}
+	var rows []AlbumRefRow
+	err := r.db.WithContext(ctx).
+		Table("music_album_song").
+		Select("music_album_song.song_id, music_album_song.album_id, music_album_song.position, music_album.title, music_album.cover_path").
+		Joins("JOIN music_album ON music_album.id = music_album_song.album_id").
+		Where("music_album_song.song_id IN ?", songIDs).
+		Order("music_album_song.album_id ASC").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.SongID] = append(out[row.SongID], row)
+	}
+	return out, nil
+}
+
+// ============ 内部 ============
+
+func (r *repository) albumPage(base *gorm.DB, offset, limit int, order string) ([]*MusicAlbum, int64, error) {
+	var total int64
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var items []*MusicAlbum
+	err := base.Session(&gorm.Session{}).Order(order).Offset(offset).Limit(limit).Find(&items).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+func (r *repository) songPage(base *gorm.DB, offset, limit int, order string) ([]*MusicSong, int64, error) {
+	var total int64
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var items []*MusicSong
+	err := base.Session(&gorm.Session{}).
+		Order(order).Offset(offset).Limit(limit).Find(&items).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
