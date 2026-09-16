@@ -615,6 +615,51 @@ paths:
   # ==========================================================================
   # browse · facet 跳转
   # ==========================================================================
+  /api/v2/browse/{mediaType}/recent:
+    get:
+      operationId: listRecentByType
+      tags: [browse]
+      summary: 某一类的"最新入库"全量 —— 游标翻页
+      description: |
+        ⭐ 为什么要它: /browse/library 的 recentCards 上限是 6 (maxItems=6),
+        客户端拿它做"最新入库"货架时, 减掉大图占的一张只剩 5 张, 滑两下就到头,
+        而【契约里此前没有任何端点能拿到某一类的第 7 部最新入库】——
+        av / uraanime / threed / clip / movie / drama / album 都只有 by-facet,
+        而 by-facet 必须带 field+value, 拿不到"不加筛选的全量"。
+        ⇒ 用户 2026-09-16 裁定: ⛔ 不提 recentCards 的上限 (提了也只是把天花板抬高一截,
+        仍然是个定值), 改为开这个翻页口。
+
+        ⭐⭐ 排序与 recentCards 【同一把键】(created_at DESC, id DESC) ——
+        ⇒ 第 1 页的前 6 条【恰好等于】货架上那 6 张。
+        ⛔ 这不是"约定俗成", 是结构性保证: 两边都走下游同一个 ListByOrder,
+        排序串由 media/shared.StableOrder() 唯一生成。
+        ⚠️ 第二键 id DESC 不可省 —— 存量数据里有整批同刻导入的行 (里番 181 行共用一个时刻),
+        没有它簇内顺序任意, 翻页会跳行或重复, 且零报错。
+
+        ⚠️⚠️ 【album 的口径不同】: 它按【发行日】倒序, ⛔ 不是入库时刻。
+        理由是实测 —— 音乐是重建后一次性导入的, 122 张专辑的 created_at 只有 4 个取值,
+        按入库时间排等于按 id 排, "最新"这个词就没有意义了。
+        ⭐ 这与 recentCards 里 album 的口径【一致】, 所以"前 6 条对齐"在 album 上同样成立。
+
+        ⛔ 【不接受 voice】(400): 音声走 /browse/voice, 那里是【系列聚合 + 组内集号正序】
+        (用户 2026-09-16 裁定)。同一个类型不该有两种顺序 —— 纯入库倒序会把
+        9 个系列里的 8 个整个倒过来, 而那正是上一轮修掉的问题。
+        ⛔ 【不接受 song】(400): 歌曲走 /browse/song。
+
+        ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult,
+        与 /browse/library 分段、by-facet、tags 共用同一处判据表。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/{mediaType}/tags:
     get:
       operationId: listMediaTags
