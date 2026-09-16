@@ -8,12 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -181,12 +181,14 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) })
 
 	// ---- album ----
+	// ⚠️ value 是【主歌手本名】(详情的 facet 给的就是它), ⛔ 不是 artist_display ——
+	// 后者是「许嵩 & 黄龄」, 拿它查会返回 200 + 空列表, 零报错。
 	case mt == api.MediaTypeAlbum && f == api.FacetFieldArtist:
-		r, err := m.Album.SearchByArtist(ctx, client.NewMediaRequest(ctx, &albumv1.SearchByArtistRequest{Artist: v, Page: page, PageSize: size}))
-		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()) })
+		r, err := m.Music.ListAlbumsByArtist(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByArtistRequest{Artist: v, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeAlbum && f == api.FacetFieldCategory:
-		r, err := m.Album.ListByCategory(ctx, client.NewMediaRequest(ctx, &albumv1.ListByCategoryRequest{Category: v, Page: page, PageSize: size}))
-		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()) })
+		r, err := m.Music.ListAlbumsByCategory(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByCategoryRequest{Category: v, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) })
 	}
 	return nil, connect.NewError(connect.CodeInvalidArgument,
 		fmt.Errorf("不支持的筛选维度: %s 没有 %s", mt, f))

@@ -1,0 +1,70 @@
+package browse
+
+import (
+	"context"
+
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
+)
+
+// music.go —— 音乐 (专辑 / 歌曲) 的 v2 端点, 读【新表】music_*。
+//
+// ⭐ 为什么首页要随机: 音乐库是【静态】的 —— 不导入新歌时, 穷举清单每次打开一模一样。
+// 用户 2026-09-16 据此否掉了"全部歌曲平铺"的首页, 改成按日期与随机组织。
+// ⇒ 随机从锦上添花变成了第一位的能力。
+//
+// ⚠️ 随机在服务端算。⛔ 客户端不该把全库拉下来自己挑 (那是把业务规则搬到端上)。
+
+// RandomAlbums GET /api/v2/browse/album/random — 随机专辑, 可按分类。
+func (h *Handler) RandomAlbums(ctx context.Context, req api.RandomAlbumsRequestObject) (api.RandomAlbumsResponseObject, error) {
+	p := req.Params
+	category := ""
+	if p.Category != nil {
+		category = *p.Category
+	}
+	r, err := h.media.Music.RandomAlbums(ctx, client.NewMediaRequest(ctx, &musicv1.RandomAlbumsRequest{
+		Limit: int32(shared.ResolveLimit(p.Limit)), Category: category}))
+	if err != nil {
+		return nil, err
+	}
+	// ⛔ 随机结果没有"下一页"—— 再来一次就是另一批, 游标没有意义。
+	return api.RandomAlbums200JSONResponse(api.MediaCardPage{
+		Items: shared.CardsFromMusicAlbum(r.Msg.GetItems()),
+	}), nil
+}
+
+// RandomSongs GET /api/v2/browse/song/random — 随机歌曲, 直接成播放队列。
+//
+// ⭐ 每张卡带 streamUrl, 一次请求就能开播 (用户 2026-09-16 裁定),
+// ⛔ 不让客户端为每首歌再打一次详情 —— 随机 12 首就是 12 次往返。
+func (h *Handler) RandomSongs(ctx context.Context, req api.RandomSongsRequestObject) (api.RandomSongsResponseObject, error) {
+	r, err := h.media.Music.RandomSongs(ctx, client.NewMediaRequest(ctx, &musicv1.RandomSongsRequest{
+		Limit: int32(shared.ResolveLimit(req.Params.Limit))}))
+	if err != nil {
+		return nil, err
+	}
+	return api.RandomSongs200JSONResponse(api.MediaCardPage{
+		Items: shared.CardsFromMusicSong(r.Msg.GetItems()),
+	}), nil
+}
+
+// ListSongs GET /api/v2/browse/song — 全部歌曲, 游标分页。
+//
+// ⭐ 【按歌去重】在下游天然成立: music_song 一首歌一行, 挂几张专辑由关联表表达。
+// 出处在卡片的 albums 字段里给全 —— ⛔ 去重与出处都是业务规则, 不放客户端。
+func (h *Handler) ListSongs(ctx context.Context, req api.ListSongsRequestObject) (api.ListSongsResponseObject, error) {
+	p := req.Params
+	page, size := shared.PageParams(p.Limit, p.Cursor)
+	r, err := h.media.Music.ListSongs(ctx, client.NewMediaRequest(ctx, &musicv1.ListSongsRequest{
+		Page: page, PageSize: size}))
+	if err != nil {
+		return nil, err
+	}
+	cards := shared.CardsFromMusicSong(r.Msg.GetPage().GetItems())
+	return api.ListSongs200JSONResponse(api.MediaCardPage{
+		Items:      cards,
+		NextCursor: shared.OptStr(shared.NextCursor(p.Limit, p.Cursor, len(cards))),
+	}), nil
+}

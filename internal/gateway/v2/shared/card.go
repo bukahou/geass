@@ -13,6 +13,7 @@
 package shared
 
 import (
+	"strconv"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -23,6 +24,7 @@ import (
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -268,6 +270,103 @@ func CardFromAlbum(a *albumv1.Album) api.MediaCard {
 	return c
 }
 
+// CardFromMusicAlbum 映射专辑 —— ⭐ 读【新表】的那一套 (music_album)。
+//
+// ⚠️ 与 CardFromAlbum (旧表 albums) 并存: 那个只给 v1 (web 在用), 本函数只给 v2。
+// 旧表以后要删, 那时两者一并收敛。⛔ 在那之前不要把它们合并。
+//
+// 三处与旧表不同:
+//
+//	· albumType —— 旧表根本没有这一列。⛔ 不可用 trackCount 推断:
+//	  single 的 trackCount 全是 1, 但另有 19 张真专辑也只收了 1 首。
+//	· artist 给 artist_display (「许嵩 & 黄龄」), 而【跳转】要用主歌手本名 —— 见 detail 的 facet。
+//	· coverUrl 允许空串 = 这张没有封面 (24 张单曲), 客户端画占位徽记, ⛔ 不是数据缺失。
+func CardFromMusicAlbum(a *musicv1.Album) api.MediaCard {
+	if a == nil {
+		return api.MediaCard{}
+	}
+	c := api.MediaCard{
+		MediaType: api.MediaTypeAlbum,
+		MediaId:   a.GetId(),
+		Title:     a.GetTitle(),
+		CoverUrl:  a.GetCoverUrl(),
+	}
+	c.Artist = strPtr(a.GetArtistDisplay())
+	c.TotalEpisodes = intPtr(a.GetTrackCount())
+	if t := a.GetAlbumType(); t != "" {
+		v := api.MediaCardAlbumType(t)
+		c.AlbumType = &v
+	}
+	c.Year = yearFromDate(a.GetReleaseDate())
+	return c
+}
+
+// CardFromMusicSong 映射歌曲。
+//
+// ⭐ 封面取自它所属的第一张专辑; 那张没有封面时是空串 (24 首如此)。
+// ⭐ streamUrl 直接给, 这样「随机 N 首」一次请求就能成播放队列 (用户 2026-09-16 裁定),
+// ⛔ 不让客户端为每首歌再打一次详情。
+func CardFromMusicSong(s *musicv1.Song) api.MediaCard {
+	if s == nil {
+		return api.MediaCard{}
+	}
+	c := api.MediaCard{
+		MediaType: api.MediaTypeSong,
+		MediaId:   s.GetId(),
+		Title:     s.GetTitle(),
+		CoverUrl:  s.GetCoverUrl(),
+	}
+	c.Artist = strPtr(s.GetArtistDisplay())
+	c.DurationSeconds = intPtr(s.GetDuration())
+	c.StreamUrl = strPtr(s.GetUrl())
+	if refs := s.GetAlbums(); len(refs) > 0 {
+		out := make([]api.AlbumRef, 0, len(refs))
+		for _, r := range refs {
+			out = append(out, api.AlbumRef{MediaId: r.GetAlbumId(), Title: r.GetTitle()})
+		}
+		c.Albums = &out
+	}
+	return c
+}
+
+// yearFromDate 从 'YYYY-MM-DD' / 'YYYY-MM' / 'YYYY' 取年份。取不到返回 nil。
+//
+// ⚠️ 与 yearOf 的区别: 那个吃 protobuf Timestamp (按 JST 解释), 这个吃【日期字符串】——
+// 新表的发行日在下游就是字符串, ⛔ 不经过时区换算, 也就不存在"元旦差一天"的问题。
+func yearFromDate(d string) *int {
+	if len(d) < 4 {
+		return nil
+	}
+	y, err := strconv.Atoi(d[:4])
+	if err != nil || y <= 1 {
+		return nil
+	}
+	return &y
+}
+
+// DateByPrecision 按精度截断发行日期 (用户 2026-09-16 裁定)。
+//
+//	day   → 2008-05-17      month → 2008-05      year → 2008
+//
+// ⭐ 为什么必须截: 只知道年 / 月的行在库里补了 01-01 / 01, 原样发出去客户端会
+// 把《墨尔本，晴》印成「2006 年 1 月 1 日」—— 那不是不精确, 是【说了一件假的事】。
+// ⚠️ 精度是空串或认不出来时按 day 处理 (原样给), ⛔ 不猜。
+func DateByPrecision(date, precision string) *string {
+	if len(date) < 4 {
+		return nil
+	}
+	out := date
+	switch precision {
+	case "year":
+		out = date[:4]
+	case "month":
+		if len(date) >= 7 {
+			out = date[:7]
+		}
+	}
+	return &out
+}
+
 // CardFromVoice 映射音声。
 //
 // ⭐ CoverUrl 【恒为空串】: 音声没有封面, 契约规定空串 = "这一类没有封面",
@@ -378,6 +477,28 @@ func CardsFromAlbum(in []*albumv1.Album) []api.MediaCard {
 	for _, x := range in {
 		if x != nil {
 			out = append(out, CardFromAlbum(x))
+		}
+	}
+	return out
+}
+
+// CardsFromMusicAlbum 批量映射专辑 (新表)。
+func CardsFromMusicAlbum(in []*musicv1.Album) []api.MediaCard {
+	out := make([]api.MediaCard, 0, len(in))
+	for _, x := range in {
+		if x != nil {
+			out = append(out, CardFromMusicAlbum(x))
+		}
+	}
+	return out
+}
+
+// CardsFromMusicSong 批量映射歌曲。
+func CardsFromMusicSong(in []*musicv1.Song) []api.MediaCard {
+	out := make([]api.MediaCard, 0, len(in))
+	for _, x := range in {
+		if x != nil {
+			out = append(out, CardFromMusicSong(x))
 		}
 	}
 	return out

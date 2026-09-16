@@ -45,6 +45,9 @@ const (
 const (
 	// MusicServiceGetAlbumProcedure is the fully-qualified name of the MusicService's GetAlbum RPC.
 	MusicServiceGetAlbumProcedure = "/media.music.v1.MusicService/GetAlbum"
+	// MusicServiceListAlbumsByIDsProcedure is the fully-qualified name of the MusicService's
+	// ListAlbumsByIDs RPC.
+	MusicServiceListAlbumsByIDsProcedure = "/media.music.v1.MusicService/ListAlbumsByIDs"
 	// MusicServiceListAlbumsByOrderProcedure is the fully-qualified name of the MusicService's
 	// ListAlbumsByOrder RPC.
 	MusicServiceListAlbumsByOrderProcedure = "/media.music.v1.MusicService/ListAlbumsByOrder"
@@ -79,6 +82,7 @@ const (
 type MusicServiceClient interface {
 	// 专辑
 	GetAlbum(context.Context, *connect.Request[v1.GetAlbumRequest]) (*connect.Response[v1.GetAlbumResponse], error)
+	ListAlbumsByIDs(context.Context, *connect.Request[v1.ListAlbumsByIDsRequest]) (*connect.Response[v1.ListAlbumsByIDsResponse], error)
 	ListAlbumsByOrder(context.Context, *connect.Request[v1.ListAlbumsByOrderRequest]) (*connect.Response[v1.ListAlbumsByOrderResponse], error)
 	ListAlbumsByArtist(context.Context, *connect.Request[v1.ListAlbumsByArtistRequest]) (*connect.Response[v1.ListAlbumsByArtistResponse], error)
 	ListAlbumsByCategory(context.Context, *connect.Request[v1.ListAlbumsByCategoryRequest]) (*connect.Response[v1.ListAlbumsByCategoryResponse], error)
@@ -107,6 +111,12 @@ func NewMusicServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+MusicServiceGetAlbumProcedure,
 			connect.WithSchema(musicServiceMethods.ByName("GetAlbum")),
+			connect.WithClientOptions(opts...),
+		),
+		listAlbumsByIDs: connect.NewClient[v1.ListAlbumsByIDsRequest, v1.ListAlbumsByIDsResponse](
+			httpClient,
+			baseURL+MusicServiceListAlbumsByIDsProcedure,
+			connect.WithSchema(musicServiceMethods.ByName("ListAlbumsByIDs")),
 			connect.WithClientOptions(opts...),
 		),
 		listAlbumsByOrder: connect.NewClient[v1.ListAlbumsByOrderRequest, v1.ListAlbumsByOrderResponse](
@@ -175,6 +185,7 @@ func NewMusicServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 // musicServiceClient implements MusicServiceClient.
 type musicServiceClient struct {
 	getAlbum             *connect.Client[v1.GetAlbumRequest, v1.GetAlbumResponse]
+	listAlbumsByIDs      *connect.Client[v1.ListAlbumsByIDsRequest, v1.ListAlbumsByIDsResponse]
 	listAlbumsByOrder    *connect.Client[v1.ListAlbumsByOrderRequest, v1.ListAlbumsByOrderResponse]
 	listAlbumsByArtist   *connect.Client[v1.ListAlbumsByArtistRequest, v1.ListAlbumsByArtistResponse]
 	listAlbumsByCategory *connect.Client[v1.ListAlbumsByCategoryRequest, v1.ListAlbumsByCategoryResponse]
@@ -190,6 +201,11 @@ type musicServiceClient struct {
 // GetAlbum calls media.music.v1.MusicService.GetAlbum.
 func (c *musicServiceClient) GetAlbum(ctx context.Context, req *connect.Request[v1.GetAlbumRequest]) (*connect.Response[v1.GetAlbumResponse], error) {
 	return c.getAlbum.CallUnary(ctx, req)
+}
+
+// ListAlbumsByIDs calls media.music.v1.MusicService.ListAlbumsByIDs.
+func (c *musicServiceClient) ListAlbumsByIDs(ctx context.Context, req *connect.Request[v1.ListAlbumsByIDsRequest]) (*connect.Response[v1.ListAlbumsByIDsResponse], error) {
+	return c.listAlbumsByIDs.CallUnary(ctx, req)
 }
 
 // ListAlbumsByOrder calls media.music.v1.MusicService.ListAlbumsByOrder.
@@ -246,6 +262,7 @@ func (c *musicServiceClient) ListSongsByArtist(ctx context.Context, req *connect
 type MusicServiceHandler interface {
 	// 专辑
 	GetAlbum(context.Context, *connect.Request[v1.GetAlbumRequest]) (*connect.Response[v1.GetAlbumResponse], error)
+	ListAlbumsByIDs(context.Context, *connect.Request[v1.ListAlbumsByIDsRequest]) (*connect.Response[v1.ListAlbumsByIDsResponse], error)
 	ListAlbumsByOrder(context.Context, *connect.Request[v1.ListAlbumsByOrderRequest]) (*connect.Response[v1.ListAlbumsByOrderResponse], error)
 	ListAlbumsByArtist(context.Context, *connect.Request[v1.ListAlbumsByArtistRequest]) (*connect.Response[v1.ListAlbumsByArtistResponse], error)
 	ListAlbumsByCategory(context.Context, *connect.Request[v1.ListAlbumsByCategoryRequest]) (*connect.Response[v1.ListAlbumsByCategoryResponse], error)
@@ -270,6 +287,12 @@ func NewMusicServiceHandler(svc MusicServiceHandler, opts ...connect.HandlerOpti
 		MusicServiceGetAlbumProcedure,
 		svc.GetAlbum,
 		connect.WithSchema(musicServiceMethods.ByName("GetAlbum")),
+		connect.WithHandlerOptions(opts...),
+	)
+	musicServiceListAlbumsByIDsHandler := connect.NewUnaryHandler(
+		MusicServiceListAlbumsByIDsProcedure,
+		svc.ListAlbumsByIDs,
+		connect.WithSchema(musicServiceMethods.ByName("ListAlbumsByIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
 	musicServiceListAlbumsByOrderHandler := connect.NewUnaryHandler(
@@ -336,6 +359,8 @@ func NewMusicServiceHandler(svc MusicServiceHandler, opts ...connect.HandlerOpti
 		switch r.URL.Path {
 		case MusicServiceGetAlbumProcedure:
 			musicServiceGetAlbumHandler.ServeHTTP(w, r)
+		case MusicServiceListAlbumsByIDsProcedure:
+			musicServiceListAlbumsByIDsHandler.ServeHTTP(w, r)
 		case MusicServiceListAlbumsByOrderProcedure:
 			musicServiceListAlbumsByOrderHandler.ServeHTTP(w, r)
 		case MusicServiceListAlbumsByArtistProcedure:
@@ -367,6 +392,10 @@ type UnimplementedMusicServiceHandler struct{}
 
 func (UnimplementedMusicServiceHandler) GetAlbum(context.Context, *connect.Request[v1.GetAlbumRequest]) (*connect.Response[v1.GetAlbumResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.music.v1.MusicService.GetAlbum is not implemented"))
+}
+
+func (UnimplementedMusicServiceHandler) ListAlbumsByIDs(context.Context, *connect.Request[v1.ListAlbumsByIDsRequest]) (*connect.Response[v1.ListAlbumsByIDsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.music.v1.MusicService.ListAlbumsByIDs is not implemented"))
 }
 
 func (UnimplementedMusicServiceHandler) ListAlbumsByOrder(context.Context, *connect.Request[v1.ListAlbumsByOrderRequest]) (*connect.Response[v1.ListAlbumsByOrderResponse], error) {

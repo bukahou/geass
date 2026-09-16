@@ -5,12 +5,12 @@ import (
 	"strings"
 	"sync"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -29,7 +29,7 @@ const searchDefaultLimit = 5
 var searchOrder = []api.MediaType{
 	api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
 	api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
-	api.MediaTypeVoice,
+	api.MediaTypeVoice, api.MediaTypeSong,
 }
 
 // SearchAll GET /api/v2/search — 跨全部类型, 返回分组结果。
@@ -68,8 +68,12 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMovie(r.Msg.GetPage().GetItems()) })
 		},
 		api.MediaTypeAlbum: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Album.SearchByTitle(ctx, client.NewMediaRequest(ctx, &albumv1.SearchByTitleRequest{Title: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()) })
+			r, err := h.media.Music.SearchAlbums(ctx, client.NewMediaRequest(ctx, &musicv1.SearchAlbumsRequest{Keyword: q, Page: 1, PageSize: limit}))
+			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) })
+		},
+		api.MediaTypeSong: func(ctx context.Context) ([]api.MediaCard, error) {
+			r, err := h.media.Music.SearchSongs(ctx, client.NewMediaRequest(ctx, &musicv1.SearchSongsRequest{Keyword: q, Page: 1, PageSize: limit}))
+			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicSong(r.Msg.GetPage().GetItems()) })
 		},
 		api.MediaTypeAv: func(ctx context.Context) ([]api.MediaCard, error) {
 			r, err := h.media.Av.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &avv1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))

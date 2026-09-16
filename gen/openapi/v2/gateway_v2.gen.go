@@ -127,6 +127,36 @@ func (e FacetField) Valid() bool {
 	}
 }
 
+// Defines values for MediaCardAlbumType.
+const (
+	MediaCardAlbumTypeAlbum       MediaCardAlbumType = "album"
+	MediaCardAlbumTypeCompilation MediaCardAlbumType = "compilation"
+	MediaCardAlbumTypeEp          MediaCardAlbumType = "ep"
+	MediaCardAlbumTypeOther       MediaCardAlbumType = "other"
+	MediaCardAlbumTypeSingle      MediaCardAlbumType = "single"
+	MediaCardAlbumTypeSoundtrack  MediaCardAlbumType = "soundtrack"
+)
+
+// Valid indicates whether the value is a known member of the MediaCardAlbumType enum.
+func (e MediaCardAlbumType) Valid() bool {
+	switch e {
+	case MediaCardAlbumTypeAlbum:
+		return true
+	case MediaCardAlbumTypeCompilation:
+		return true
+	case MediaCardAlbumTypeEp:
+		return true
+	case MediaCardAlbumTypeOther:
+		return true
+	case MediaCardAlbumTypeSingle:
+		return true
+	case MediaCardAlbumTypeSoundtrack:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MediaType.
 const (
 	MediaTypeAlbum    MediaType = "album"
@@ -135,6 +165,7 @@ const (
 	MediaTypeClip     MediaType = "clip"
 	MediaTypeDrama    MediaType = "drama"
 	MediaTypeMovie    MediaType = "movie"
+	MediaTypeSong     MediaType = "song"
 	MediaTypeThreed   MediaType = "threed"
 	MediaTypeUraanime MediaType = "uraanime"
 	MediaTypeVoice    MediaType = "voice"
@@ -154,6 +185,8 @@ func (e MediaType) Valid() bool {
 	case MediaTypeDrama:
 		return true
 	case MediaTypeMovie:
+		return true
+	case MediaTypeSong:
 		return true
 	case MediaTypeThreed:
 		return true
@@ -206,6 +239,13 @@ func (e ListCollectionsParamsDomain) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AlbumRef defines model for AlbumRef.
+type AlbumRef struct {
+	// MediaId 专辑 id, 可直接打 /detail/album/{id}
+	MediaId int64  `json:"mediaId"`
+	Title   string `json:"title"`
 }
 
 // AnimeQueryV2Input ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关
@@ -350,6 +390,16 @@ type DiaryEntry struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -459,6 +509,16 @@ type Facet struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -528,6 +588,16 @@ type LibrarySection struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -553,7 +623,17 @@ type LibrarySection struct {
 // MediaCard ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
 // 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 type MediaCard struct {
-	// Artist album / track
+	// AlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+	AlbumType *MediaCardAlbumType `json:"albumType,omitempty"`
+
+	// Albums ⛔ 【仅 song】这首歌的出处 —— ⭐ 可能【多张】(同一首歌可收在单曲与专辑里)。
+	// 客户端显示第一个即可; 多于一个时说明它还有别的出处。
+	Albums *[]AlbumRef `json:"albums,omitempty"`
+
+	// Artist album / song。⭐ 是【署名字符串】(可能是「许嵩 & 黄龄」)。
+	// ⛔ 不要拿它去 by-facet 跳转 —— 跳转要用主歌手本名, 那个在详情的 facet 里给。
 	Artist *string `json:"artist,omitempty"`
 
 	// Author voice。作者 / CV。
@@ -603,6 +683,16 @@ type MediaCard struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -613,7 +703,11 @@ type MediaCard struct {
 
 	// Series voice。系列名; 单作省略
 	Series *string `json:"series,omitempty"`
-	Title  string  `json:"title"`
+
+	// StreamUrl ⛔ 【仅 song】后端拼好的完整播放地址。
+	// ⭐ 列表就给, 这样「随机 N 首」一次请求即可成播放队列, 不必逐首打详情。
+	StreamUrl *string `json:"streamUrl,omitempty"`
+	Title     string  `json:"title"`
 
 	// TotalEpisodes anime / drama / threed / clip。
 	// ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
@@ -624,6 +718,11 @@ type MediaCard struct {
 	TotalEpisodes *int `json:"totalEpisodes,omitempty"`
 	Year          *int `json:"year,omitempty"`
 }
+
+// MediaCardAlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+type MediaCardAlbumType string
 
 // MediaCardPage defines model for MediaCardPage.
 type MediaCardPage struct {
@@ -650,6 +749,13 @@ type MediaDetail struct {
 	MyState *MyMediaState `json:"myState,omitempty"`
 
 	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
+	//
+	// ⚠️⚠️ 【album 例外, 长度可变】: 音乐的发行日只知到年 / 月的, 分别给
+	// 'YYYY' 与 'YYYY-MM' (2026-09-16 用户裁定)。
+	// ⭐ 理由: 库里这些行补的是 01-01 / 01, 原样发出去客户端会把《墨尔本，晴》
+	// 印成「2006 年 1 月 1 日」—— 那不是不精确, 是说了一件假的事。
+	// ⇒ 客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。
+	// 其余七种类型仍恒为 'YYYY-MM-DD'。
 	// ⚠️ 刻意用普通字符串而不是 format: date —— 后者会让生成代码变成带时区的日期类型,
 	// 而这个字段是纯日期语义, 解码时一旦按 UTC 处理, 1 月 1 日会显示成前一天。
 	// 卡片上只需年份时仍用 card.year。
@@ -692,6 +798,16 @@ type MediaRef struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -722,6 +838,17 @@ type MediaRef struct {
 //	              /browse/{mediaType}/tags · /me/collections/{id}/items/...
 //	⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 //	              /me/playback/started · /me/playback/progress
+//
+// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+//
+//	✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+//	⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+//	            /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+//
+// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
 //
 // ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 // (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
@@ -782,6 +909,16 @@ type PlayState struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -828,6 +965,16 @@ type PlaybackRef struct {
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
 	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
@@ -863,6 +1010,16 @@ type ProgressInput struct {
 	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
 	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
@@ -938,6 +1095,16 @@ type SearchGroup struct {
 	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
 	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
 	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
 	//
 	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
@@ -1035,6 +1202,15 @@ type Related = RelatedResult
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
+// RandomAlbumsParams defines parameters for RandomAlbums.
+type RandomAlbumsParams struct {
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Category 可选; 缺省 = 不限分类
+	Category *string `form:"category,omitempty" json:"category,omitempty"`
+}
+
 // ListAnimeAcrossSeasonsParams defines parameters for ListAnimeAcrossSeasons.
 type ListAnimeAcrossSeasonsParams struct {
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
@@ -1080,6 +1256,22 @@ type BrowseByFacetParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSongsParams defines parameters for ListSongs.
+type ListSongsParams struct {
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RandomSongsParams defines parameters for RandomSongs.
+type RandomSongsParams struct {
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListVoiceParams defines parameters for ListVoice.
@@ -1248,6 +1440,9 @@ type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 随机专辑 —— 首页货架用
+	// (GET /api/v2/browse/album/random)
+	RandomAlbums(w http.ResponseWriter, r *http.Request, params RandomAlbumsParams)
 	// 相关 —— 同歌手 / 同分类
 	// (GET /api/v2/browse/album/{id}/related)
 	GetAlbumRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -1284,6 +1479,12 @@ type ServerInterface interface {
 	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 全部歌曲 —— 游标分页
+	// (GET /api/v2/browse/song)
+	ListSongs(w http.ResponseWriter, r *http.Request, params ListSongsParams)
+	// 随机歌曲 —— 「随便听听」直接成播放队列
+	// (GET /api/v2/browse/song/random)
+	RandomSongs(w http.ResponseWriter, r *http.Request, params RandomSongsParams)
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -1387,6 +1588,58 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// RandomAlbums operation middleware
+func (siw *ServerInterfaceWrapper) RandomAlbums(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RandomAlbumsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RandomAlbums(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAlbumRelated operation middleware
 func (siw *ServerInterfaceWrapper) GetAlbumRelated(w http.ResponseWriter, r *http.Request) {
@@ -1844,6 +2097,97 @@ func (siw *ServerInterfaceWrapper) GetMovieRelated(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMovieRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSongs operation middleware
+func (siw *ServerInterfaceWrapper) ListSongs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSongsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSongs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RandomSongs operation middleware
+func (siw *ServerInterfaceWrapper) RandomSongs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RandomSongsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RandomSongs(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3295,6 +3639,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/{id}/related", wrapper.GetAlbumRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/anime/by-season", wrapper.ListAnimeAcrossSeasons)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/browse/anime/query", wrapper.QueryAnimeV2)
@@ -3307,6 +3652,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/drama/{id}/related", wrapper.GetDramaRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/library", wrapper.GetLibraryOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song", wrapper.ListSongs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/random", wrapper.RandomSongs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
@@ -3345,6 +3692,45 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 type ErrorJSONResponse Error
 
 type RelatedJSONResponse RelatedResult
+
+type RandomAlbumsRequestObject struct {
+	Params RandomAlbumsParams
+}
+
+type RandomAlbumsResponseObject interface {
+	VisitRandomAlbumsResponse(w http.ResponseWriter) error
+}
+
+type RandomAlbums200JSONResponse MediaCardPage
+
+func (response RandomAlbums200JSONResponse) VisitRandomAlbumsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RandomAlbumsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RandomAlbumsdefaultJSONResponse) VisitRandomAlbumsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAlbumRelatedRequestObject struct {
 	Id MediaId `json:"id"`
@@ -3818,6 +4204,84 @@ type GetMovieRelateddefaultJSONResponse struct {
 }
 
 func (response GetMovieRelateddefaultJSONResponse) VisitGetMovieRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSongsRequestObject struct {
+	Params ListSongsParams
+}
+
+type ListSongsResponseObject interface {
+	VisitListSongsResponse(w http.ResponseWriter) error
+}
+
+type ListSongs200JSONResponse MediaCardPage
+
+func (response ListSongs200JSONResponse) VisitListSongsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSongsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListSongsdefaultJSONResponse) VisitListSongsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RandomSongsRequestObject struct {
+	Params RandomSongsParams
+}
+
+type RandomSongsResponseObject interface {
+	VisitRandomSongsResponse(w http.ResponseWriter) error
+}
+
+type RandomSongs200JSONResponse MediaCardPage
+
+func (response RandomSongs200JSONResponse) VisitRandomSongsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RandomSongsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RandomSongsdefaultJSONResponse) VisitRandomSongsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5176,6 +5640,9 @@ func (response SearchAlldefaultJSONResponse) VisitSearchAllResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 随机专辑 —— 首页货架用
+	// (GET /api/v2/browse/album/random)
+	RandomAlbums(ctx context.Context, request RandomAlbumsRequestObject) (RandomAlbumsResponseObject, error)
 	// 相关 —— 同歌手 / 同分类
 	// (GET /api/v2/browse/album/{id}/related)
 	GetAlbumRelated(ctx context.Context, request GetAlbumRelatedRequestObject) (GetAlbumRelatedResponseObject, error)
@@ -5212,6 +5679,12 @@ type StrictServerInterface interface {
 	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(ctx context.Context, request GetMovieRelatedRequestObject) (GetMovieRelatedResponseObject, error)
+	// 全部歌曲 —— 游标分页
+	// (GET /api/v2/browse/song)
+	ListSongs(ctx context.Context, request ListSongsRequestObject) (ListSongsResponseObject, error)
+	// 随机歌曲 —— 「随便听听」直接成播放队列
+	// (GET /api/v2/browse/song/random)
+	RandomSongs(ctx context.Context, request RandomSongsRequestObject) (RandomSongsResponseObject, error)
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(ctx context.Context, request GetThreedRelatedRequestObject) (GetThreedRelatedResponseObject, error)
@@ -5334,6 +5807,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// RandomAlbums operation middleware
+func (sh *strictHandler) RandomAlbums(w http.ResponseWriter, r *http.Request, params RandomAlbumsParams) {
+	var request RandomAlbumsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RandomAlbums(ctx, request.(RandomAlbumsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RandomAlbums")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RandomAlbumsResponseObject); ok {
+		if err := validResponse.VisitRandomAlbumsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAlbumRelated operation middleware
@@ -5644,6 +6143,58 @@ func (sh *strictHandler) GetMovieRelated(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMovieRelatedResponseObject); ok {
 		if err := validResponse.VisitGetMovieRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSongs operation middleware
+func (sh *strictHandler) ListSongs(w http.ResponseWriter, r *http.Request, params ListSongsParams) {
+	var request ListSongsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSongs(ctx, request.(ListSongsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSongs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSongsResponseObject); ok {
+		if err := validResponse.VisitListSongsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RandomSongs operation middleware
+func (sh *strictHandler) RandomSongs(w http.ResponseWriter, r *http.Request, params RandomSongsParams) {
+	var request RandomSongsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RandomSongs(ctx, request.(RandomSongsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RandomSongs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RandomSongsResponseObject); ok {
+		if err := validResponse.VisitRandomSongsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

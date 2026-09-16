@@ -21,7 +21,7 @@ func Test类型翻译_里番带下划线(t *testing.T) {
 func Test类型翻译_往返一致(t *testing.T) {
 	for _, mt := range []api.MediaType{
 		api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
-		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice, api.MediaTypeSong,
 	} {
 		d := DownstreamMediaType(mt)
 		if d == "" {
@@ -61,7 +61,7 @@ func Test契约枚举_每个值都能翻成下游写法(t *testing.T) {
 	// 改契约时这里要一起改 —— 而"忘了改"正是这条测试要抓的东西。
 	contract := []api.MediaType{
 		api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
-		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice, api.MediaTypeSong,
 	}
 	for _, mt := range contract {
 		if DownstreamMediaType(mt) == "" {

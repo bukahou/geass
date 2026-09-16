@@ -688,6 +688,96 @@ func (x *GetAlbumResponse) GetSongs() []*Song {
 	return nil
 }
 
+// ListAlbumsByIDs: 按 id 批量取 (片单里的条目要按存下来的 id 还原成卡片)。
+// ⚠️ 结果不保证与入参同序, 调用方自己按 ids 排。
+type ListAlbumsByIDsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []int64                `protobuf:"varint,1,rep,packed,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAlbumsByIDsRequest) Reset() {
+	*x = ListAlbumsByIDsRequest{}
+	mi := &file_media_music_v1_music_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAlbumsByIDsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAlbumsByIDsRequest) ProtoMessage() {}
+
+func (x *ListAlbumsByIDsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_music_v1_music_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAlbumsByIDsRequest.ProtoReflect.Descriptor instead.
+func (*ListAlbumsByIDsRequest) Descriptor() ([]byte, []int) {
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListAlbumsByIDsRequest) GetIds() []int64 {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type ListAlbumsByIDsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*Album               `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAlbumsByIDsResponse) Reset() {
+	*x = ListAlbumsByIDsResponse{}
+	mi := &file_media_music_v1_music_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAlbumsByIDsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAlbumsByIDsResponse) ProtoMessage() {}
+
+func (x *ListAlbumsByIDsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_music_v1_music_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAlbumsByIDsResponse.ProtoReflect.Descriptor instead.
+func (*ListAlbumsByIDsResponse) Descriptor() ([]byte, []int) {
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListAlbumsByIDsResponse) GetItems() []*Album {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type ListAlbumsByOrderRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
@@ -698,7 +788,7 @@ type ListAlbumsByOrderRequest struct {
 
 func (x *ListAlbumsByOrderRequest) Reset() {
 	*x = ListAlbumsByOrderRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[8]
+	mi := &file_media_music_v1_music_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +800,7 @@ func (x *ListAlbumsByOrderRequest) String() string {
 func (*ListAlbumsByOrderRequest) ProtoMessage() {}
 
 func (x *ListAlbumsByOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[8]
+	mi := &file_media_music_v1_music_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +813,7 @@ func (x *ListAlbumsByOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlbumsByOrderRequest.ProtoReflect.Descriptor instead.
 func (*ListAlbumsByOrderRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{8}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListAlbumsByOrderRequest) GetPage() int32 {
@@ -749,7 +839,7 @@ type ListAlbumsByOrderResponse struct {
 
 func (x *ListAlbumsByOrderResponse) Reset() {
 	*x = ListAlbumsByOrderResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[9]
+	mi := &file_media_music_v1_music_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +851,7 @@ func (x *ListAlbumsByOrderResponse) String() string {
 func (*ListAlbumsByOrderResponse) ProtoMessage() {}
 
 func (x *ListAlbumsByOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[9]
+	mi := &file_media_music_v1_music_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +864,7 @@ func (x *ListAlbumsByOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlbumsByOrderResponse.ProtoReflect.Descriptor instead.
 func (*ListAlbumsByOrderResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{9}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListAlbumsByOrderResponse) GetPage() *AlbumPage {
@@ -796,7 +886,7 @@ type ListAlbumsByArtistRequest struct {
 
 func (x *ListAlbumsByArtistRequest) Reset() {
 	*x = ListAlbumsByArtistRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[10]
+	mi := &file_media_music_v1_music_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -808,7 +898,7 @@ func (x *ListAlbumsByArtistRequest) String() string {
 func (*ListAlbumsByArtistRequest) ProtoMessage() {}
 
 func (x *ListAlbumsByArtistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[10]
+	mi := &file_media_music_v1_music_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -821,7 +911,7 @@ func (x *ListAlbumsByArtistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlbumsByArtistRequest.ProtoReflect.Descriptor instead.
 func (*ListAlbumsByArtistRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{10}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListAlbumsByArtistRequest) GetArtist() string {
@@ -854,7 +944,7 @@ type ListAlbumsByArtistResponse struct {
 
 func (x *ListAlbumsByArtistResponse) Reset() {
 	*x = ListAlbumsByArtistResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[11]
+	mi := &file_media_music_v1_music_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +956,7 @@ func (x *ListAlbumsByArtistResponse) String() string {
 func (*ListAlbumsByArtistResponse) ProtoMessage() {}
 
 func (x *ListAlbumsByArtistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[11]
+	mi := &file_media_music_v1_music_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +969,7 @@ func (x *ListAlbumsByArtistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlbumsByArtistResponse.ProtoReflect.Descriptor instead.
 func (*ListAlbumsByArtistResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{11}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListAlbumsByArtistResponse) GetPage() *AlbumPage {
@@ -900,7 +990,7 @@ type ListAlbumsByCategoryRequest struct {
 
 func (x *ListAlbumsByCategoryRequest) Reset() {
 	*x = ListAlbumsByCategoryRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[12]
+	mi := &file_media_music_v1_music_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -912,7 +1002,7 @@ func (x *ListAlbumsByCategoryRequest) String() string {
 func (*ListAlbumsByCategoryRequest) ProtoMessage() {}
 
 func (x *ListAlbumsByCategoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[12]
+	mi := &file_media_music_v1_music_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -925,7 +1015,7 @@ func (x *ListAlbumsByCategoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlbumsByCategoryRequest.ProtoReflect.Descriptor instead.
 func (*ListAlbumsByCategoryRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{12}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListAlbumsByCategoryRequest) GetCategory() string {
@@ -958,7 +1048,7 @@ type ListAlbumsByCategoryResponse struct {
 
 func (x *ListAlbumsByCategoryResponse) Reset() {
 	*x = ListAlbumsByCategoryResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[13]
+	mi := &file_media_music_v1_music_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -970,7 +1060,7 @@ func (x *ListAlbumsByCategoryResponse) String() string {
 func (*ListAlbumsByCategoryResponse) ProtoMessage() {}
 
 func (x *ListAlbumsByCategoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[13]
+	mi := &file_media_music_v1_music_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -983,7 +1073,7 @@ func (x *ListAlbumsByCategoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAlbumsByCategoryResponse.ProtoReflect.Descriptor instead.
 func (*ListAlbumsByCategoryResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{13}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListAlbumsByCategoryResponse) GetPage() *AlbumPage {
@@ -1005,7 +1095,7 @@ type SearchAlbumsRequest struct {
 
 func (x *SearchAlbumsRequest) Reset() {
 	*x = SearchAlbumsRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[14]
+	mi := &file_media_music_v1_music_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1017,7 +1107,7 @@ func (x *SearchAlbumsRequest) String() string {
 func (*SearchAlbumsRequest) ProtoMessage() {}
 
 func (x *SearchAlbumsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[14]
+	mi := &file_media_music_v1_music_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1030,7 +1120,7 @@ func (x *SearchAlbumsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchAlbumsRequest.ProtoReflect.Descriptor instead.
 func (*SearchAlbumsRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{14}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SearchAlbumsRequest) GetKeyword() string {
@@ -1063,7 +1153,7 @@ type SearchAlbumsResponse struct {
 
 func (x *SearchAlbumsResponse) Reset() {
 	*x = SearchAlbumsResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[15]
+	mi := &file_media_music_v1_music_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1165,7 @@ func (x *SearchAlbumsResponse) String() string {
 func (*SearchAlbumsResponse) ProtoMessage() {}
 
 func (x *SearchAlbumsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[15]
+	mi := &file_media_music_v1_music_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1178,7 @@ func (x *SearchAlbumsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchAlbumsResponse.ProtoReflect.Descriptor instead.
 func (*SearchAlbumsResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{15}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SearchAlbumsResponse) GetPage() *AlbumPage {
@@ -1110,7 +1200,7 @@ type RandomAlbumsRequest struct {
 
 func (x *RandomAlbumsRequest) Reset() {
 	*x = RandomAlbumsRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[16]
+	mi := &file_media_music_v1_music_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1212,7 @@ func (x *RandomAlbumsRequest) String() string {
 func (*RandomAlbumsRequest) ProtoMessage() {}
 
 func (x *RandomAlbumsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[16]
+	mi := &file_media_music_v1_music_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1225,7 @@ func (x *RandomAlbumsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RandomAlbumsRequest.ProtoReflect.Descriptor instead.
 func (*RandomAlbumsRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{16}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RandomAlbumsRequest) GetLimit() int32 {
@@ -1161,7 +1251,7 @@ type RandomAlbumsResponse struct {
 
 func (x *RandomAlbumsResponse) Reset() {
 	*x = RandomAlbumsResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[17]
+	mi := &file_media_music_v1_music_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1173,7 +1263,7 @@ func (x *RandomAlbumsResponse) String() string {
 func (*RandomAlbumsResponse) ProtoMessage() {}
 
 func (x *RandomAlbumsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[17]
+	mi := &file_media_music_v1_music_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1186,7 +1276,7 @@ func (x *RandomAlbumsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RandomAlbumsResponse.ProtoReflect.Descriptor instead.
 func (*RandomAlbumsResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{17}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RandomAlbumsResponse) GetItems() []*Album {
@@ -1205,7 +1295,7 @@ type GetSongRequest struct {
 
 func (x *GetSongRequest) Reset() {
 	*x = GetSongRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[18]
+	mi := &file_media_music_v1_music_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1217,7 +1307,7 @@ func (x *GetSongRequest) String() string {
 func (*GetSongRequest) ProtoMessage() {}
 
 func (x *GetSongRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[18]
+	mi := &file_media_music_v1_music_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1230,7 +1320,7 @@ func (x *GetSongRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSongRequest.ProtoReflect.Descriptor instead.
 func (*GetSongRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{18}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetSongRequest) GetId() int64 {
@@ -1249,7 +1339,7 @@ type GetSongResponse struct {
 
 func (x *GetSongResponse) Reset() {
 	*x = GetSongResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[19]
+	mi := &file_media_music_v1_music_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1261,7 +1351,7 @@ func (x *GetSongResponse) String() string {
 func (*GetSongResponse) ProtoMessage() {}
 
 func (x *GetSongResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[19]
+	mi := &file_media_music_v1_music_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1274,7 +1364,7 @@ func (x *GetSongResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSongResponse.ProtoReflect.Descriptor instead.
 func (*GetSongResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{19}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetSongResponse) GetSong() *Song {
@@ -1295,7 +1385,7 @@ type ListSongsRequest struct {
 
 func (x *ListSongsRequest) Reset() {
 	*x = ListSongsRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[20]
+	mi := &file_media_music_v1_music_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1307,7 +1397,7 @@ func (x *ListSongsRequest) String() string {
 func (*ListSongsRequest) ProtoMessage() {}
 
 func (x *ListSongsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[20]
+	mi := &file_media_music_v1_music_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1320,7 +1410,7 @@ func (x *ListSongsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSongsRequest.ProtoReflect.Descriptor instead.
 func (*ListSongsRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{20}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListSongsRequest) GetPage() int32 {
@@ -1346,7 +1436,7 @@ type ListSongsResponse struct {
 
 func (x *ListSongsResponse) Reset() {
 	*x = ListSongsResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[21]
+	mi := &file_media_music_v1_music_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1358,7 +1448,7 @@ func (x *ListSongsResponse) String() string {
 func (*ListSongsResponse) ProtoMessage() {}
 
 func (x *ListSongsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[21]
+	mi := &file_media_music_v1_music_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1371,7 +1461,7 @@ func (x *ListSongsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSongsResponse.ProtoReflect.Descriptor instead.
 func (*ListSongsResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{21}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListSongsResponse) GetPage() *SongPage {
@@ -1393,7 +1483,7 @@ type SearchSongsRequest struct {
 
 func (x *SearchSongsRequest) Reset() {
 	*x = SearchSongsRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[22]
+	mi := &file_media_music_v1_music_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +1495,7 @@ func (x *SearchSongsRequest) String() string {
 func (*SearchSongsRequest) ProtoMessage() {}
 
 func (x *SearchSongsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[22]
+	mi := &file_media_music_v1_music_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +1508,7 @@ func (x *SearchSongsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchSongsRequest.ProtoReflect.Descriptor instead.
 func (*SearchSongsRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{22}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SearchSongsRequest) GetKeyword() string {
@@ -1451,7 +1541,7 @@ type SearchSongsResponse struct {
 
 func (x *SearchSongsResponse) Reset() {
 	*x = SearchSongsResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[23]
+	mi := &file_media_music_v1_music_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1463,7 +1553,7 @@ func (x *SearchSongsResponse) String() string {
 func (*SearchSongsResponse) ProtoMessage() {}
 
 func (x *SearchSongsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[23]
+	mi := &file_media_music_v1_music_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1476,7 +1566,7 @@ func (x *SearchSongsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchSongsResponse.ProtoReflect.Descriptor instead.
 func (*SearchSongsResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{23}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SearchSongsResponse) GetPage() *SongPage {
@@ -1495,7 +1585,7 @@ type RandomSongsRequest struct {
 
 func (x *RandomSongsRequest) Reset() {
 	*x = RandomSongsRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[24]
+	mi := &file_media_music_v1_music_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1597,7 @@ func (x *RandomSongsRequest) String() string {
 func (*RandomSongsRequest) ProtoMessage() {}
 
 func (x *RandomSongsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[24]
+	mi := &file_media_music_v1_music_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1610,7 @@ func (x *RandomSongsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RandomSongsRequest.ProtoReflect.Descriptor instead.
 func (*RandomSongsRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{24}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RandomSongsRequest) GetLimit() int32 {
@@ -1539,7 +1629,7 @@ type RandomSongsResponse struct {
 
 func (x *RandomSongsResponse) Reset() {
 	*x = RandomSongsResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[25]
+	mi := &file_media_music_v1_music_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1551,7 +1641,7 @@ func (x *RandomSongsResponse) String() string {
 func (*RandomSongsResponse) ProtoMessage() {}
 
 func (x *RandomSongsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[25]
+	mi := &file_media_music_v1_music_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1564,7 +1654,7 @@ func (x *RandomSongsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RandomSongsResponse.ProtoReflect.Descriptor instead.
 func (*RandomSongsResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{25}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RandomSongsResponse) GetItems() []*Song {
@@ -1585,7 +1675,7 @@ type ListSongsByArtistRequest struct {
 
 func (x *ListSongsByArtistRequest) Reset() {
 	*x = ListSongsByArtistRequest{}
-	mi := &file_media_music_v1_music_proto_msgTypes[26]
+	mi := &file_media_music_v1_music_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1597,7 +1687,7 @@ func (x *ListSongsByArtistRequest) String() string {
 func (*ListSongsByArtistRequest) ProtoMessage() {}
 
 func (x *ListSongsByArtistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[26]
+	mi := &file_media_music_v1_music_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1610,7 +1700,7 @@ func (x *ListSongsByArtistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSongsByArtistRequest.ProtoReflect.Descriptor instead.
 func (*ListSongsByArtistRequest) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{26}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListSongsByArtistRequest) GetArtist() string {
@@ -1643,7 +1733,7 @@ type ListSongsByArtistResponse struct {
 
 func (x *ListSongsByArtistResponse) Reset() {
 	*x = ListSongsByArtistResponse{}
-	mi := &file_media_music_v1_music_proto_msgTypes[27]
+	mi := &file_media_music_v1_music_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1655,7 +1745,7 @@ func (x *ListSongsByArtistResponse) String() string {
 func (*ListSongsByArtistResponse) ProtoMessage() {}
 
 func (x *ListSongsByArtistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_music_v1_music_proto_msgTypes[27]
+	mi := &file_media_music_v1_music_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1668,7 +1758,7 @@ func (x *ListSongsByArtistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSongsByArtistResponse.ProtoReflect.Descriptor instead.
 func (*ListSongsByArtistResponse) Descriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{27}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListSongsByArtistResponse) GetPage() *SongPage {
@@ -1737,7 +1827,11 @@ const file_media_music_v1_music_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"k\n" +
 	"\x10GetAlbumResponse\x12+\n" +
 	"\x05album\x18\x01 \x01(\v2\x15.media.music.v1.AlbumR\x05album\x12*\n" +
-	"\x05songs\x18\x02 \x03(\v2\x14.media.music.v1.SongR\x05songs\"K\n" +
+	"\x05songs\x18\x02 \x03(\v2\x14.media.music.v1.SongR\x05songs\"*\n" +
+	"\x16ListAlbumsByIDsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\x03R\x03ids\"F\n" +
+	"\x17ListAlbumsByIDsResponse\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.media.music.v1.AlbumR\x05items\"K\n" +
 	"\x18ListAlbumsByOrderRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"J\n" +
@@ -1790,9 +1884,10 @@ const file_media_music_v1_music_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"I\n" +
 	"\x19ListSongsByArtistResponse\x12,\n" +
-	"\x04page\x18\x01 \x01(\v2\x18.media.music.v1.SongPageR\x04page2\x95\b\n" +
+	"\x04page\x18\x01 \x01(\v2\x18.media.music.v1.SongPageR\x04page2\xf9\b\n" +
 	"\fMusicService\x12M\n" +
-	"\bGetAlbum\x12\x1f.media.music.v1.GetAlbumRequest\x1a .media.music.v1.GetAlbumResponse\x12h\n" +
+	"\bGetAlbum\x12\x1f.media.music.v1.GetAlbumRequest\x1a .media.music.v1.GetAlbumResponse\x12b\n" +
+	"\x0fListAlbumsByIDs\x12&.media.music.v1.ListAlbumsByIDsRequest\x1a'.media.music.v1.ListAlbumsByIDsResponse\x12h\n" +
 	"\x11ListAlbumsByOrder\x12(.media.music.v1.ListAlbumsByOrderRequest\x1a).media.music.v1.ListAlbumsByOrderResponse\x12k\n" +
 	"\x12ListAlbumsByArtist\x12).media.music.v1.ListAlbumsByArtistRequest\x1a*.media.music.v1.ListAlbumsByArtistResponse\x12q\n" +
 	"\x14ListAlbumsByCategory\x12+.media.music.v1.ListAlbumsByCategoryRequest\x1a,.media.music.v1.ListAlbumsByCategoryResponse\x12Y\n" +
@@ -1818,7 +1913,7 @@ func file_media_music_v1_music_proto_rawDescGZIP() []byte {
 	return file_media_music_v1_music_proto_rawDescData
 }
 
-var file_media_music_v1_music_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_media_music_v1_music_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_media_music_v1_music_proto_goTypes = []any{
 	(*ArtistCredit)(nil),                 // 0: media.music.v1.ArtistCredit
 	(*AlbumRef)(nil),                     // 1: media.music.v1.AlbumRef
@@ -1828,26 +1923,28 @@ var file_media_music_v1_music_proto_goTypes = []any{
 	(*SongPage)(nil),                     // 5: media.music.v1.SongPage
 	(*GetAlbumRequest)(nil),              // 6: media.music.v1.GetAlbumRequest
 	(*GetAlbumResponse)(nil),             // 7: media.music.v1.GetAlbumResponse
-	(*ListAlbumsByOrderRequest)(nil),     // 8: media.music.v1.ListAlbumsByOrderRequest
-	(*ListAlbumsByOrderResponse)(nil),    // 9: media.music.v1.ListAlbumsByOrderResponse
-	(*ListAlbumsByArtistRequest)(nil),    // 10: media.music.v1.ListAlbumsByArtistRequest
-	(*ListAlbumsByArtistResponse)(nil),   // 11: media.music.v1.ListAlbumsByArtistResponse
-	(*ListAlbumsByCategoryRequest)(nil),  // 12: media.music.v1.ListAlbumsByCategoryRequest
-	(*ListAlbumsByCategoryResponse)(nil), // 13: media.music.v1.ListAlbumsByCategoryResponse
-	(*SearchAlbumsRequest)(nil),          // 14: media.music.v1.SearchAlbumsRequest
-	(*SearchAlbumsResponse)(nil),         // 15: media.music.v1.SearchAlbumsResponse
-	(*RandomAlbumsRequest)(nil),          // 16: media.music.v1.RandomAlbumsRequest
-	(*RandomAlbumsResponse)(nil),         // 17: media.music.v1.RandomAlbumsResponse
-	(*GetSongRequest)(nil),               // 18: media.music.v1.GetSongRequest
-	(*GetSongResponse)(nil),              // 19: media.music.v1.GetSongResponse
-	(*ListSongsRequest)(nil),             // 20: media.music.v1.ListSongsRequest
-	(*ListSongsResponse)(nil),            // 21: media.music.v1.ListSongsResponse
-	(*SearchSongsRequest)(nil),           // 22: media.music.v1.SearchSongsRequest
-	(*SearchSongsResponse)(nil),          // 23: media.music.v1.SearchSongsResponse
-	(*RandomSongsRequest)(nil),           // 24: media.music.v1.RandomSongsRequest
-	(*RandomSongsResponse)(nil),          // 25: media.music.v1.RandomSongsResponse
-	(*ListSongsByArtistRequest)(nil),     // 26: media.music.v1.ListSongsByArtistRequest
-	(*ListSongsByArtistResponse)(nil),    // 27: media.music.v1.ListSongsByArtistResponse
+	(*ListAlbumsByIDsRequest)(nil),       // 8: media.music.v1.ListAlbumsByIDsRequest
+	(*ListAlbumsByIDsResponse)(nil),      // 9: media.music.v1.ListAlbumsByIDsResponse
+	(*ListAlbumsByOrderRequest)(nil),     // 10: media.music.v1.ListAlbumsByOrderRequest
+	(*ListAlbumsByOrderResponse)(nil),    // 11: media.music.v1.ListAlbumsByOrderResponse
+	(*ListAlbumsByArtistRequest)(nil),    // 12: media.music.v1.ListAlbumsByArtistRequest
+	(*ListAlbumsByArtistResponse)(nil),   // 13: media.music.v1.ListAlbumsByArtistResponse
+	(*ListAlbumsByCategoryRequest)(nil),  // 14: media.music.v1.ListAlbumsByCategoryRequest
+	(*ListAlbumsByCategoryResponse)(nil), // 15: media.music.v1.ListAlbumsByCategoryResponse
+	(*SearchAlbumsRequest)(nil),          // 16: media.music.v1.SearchAlbumsRequest
+	(*SearchAlbumsResponse)(nil),         // 17: media.music.v1.SearchAlbumsResponse
+	(*RandomAlbumsRequest)(nil),          // 18: media.music.v1.RandomAlbumsRequest
+	(*RandomAlbumsResponse)(nil),         // 19: media.music.v1.RandomAlbumsResponse
+	(*GetSongRequest)(nil),               // 20: media.music.v1.GetSongRequest
+	(*GetSongResponse)(nil),              // 21: media.music.v1.GetSongResponse
+	(*ListSongsRequest)(nil),             // 22: media.music.v1.ListSongsRequest
+	(*ListSongsResponse)(nil),            // 23: media.music.v1.ListSongsResponse
+	(*SearchSongsRequest)(nil),           // 24: media.music.v1.SearchSongsRequest
+	(*SearchSongsResponse)(nil),          // 25: media.music.v1.SearchSongsResponse
+	(*RandomSongsRequest)(nil),           // 26: media.music.v1.RandomSongsRequest
+	(*RandomSongsResponse)(nil),          // 27: media.music.v1.RandomSongsResponse
+	(*ListSongsByArtistRequest)(nil),     // 28: media.music.v1.ListSongsByArtistRequest
+	(*ListSongsByArtistResponse)(nil),    // 29: media.music.v1.ListSongsByArtistResponse
 }
 var file_media_music_v1_music_proto_depIdxs = []int32{
 	0,  // 0: media.music.v1.Album.credits:type_name -> media.music.v1.ArtistCredit
@@ -1857,43 +1954,46 @@ var file_media_music_v1_music_proto_depIdxs = []int32{
 	3,  // 4: media.music.v1.SongPage.items:type_name -> media.music.v1.Song
 	2,  // 5: media.music.v1.GetAlbumResponse.album:type_name -> media.music.v1.Album
 	3,  // 6: media.music.v1.GetAlbumResponse.songs:type_name -> media.music.v1.Song
-	4,  // 7: media.music.v1.ListAlbumsByOrderResponse.page:type_name -> media.music.v1.AlbumPage
-	4,  // 8: media.music.v1.ListAlbumsByArtistResponse.page:type_name -> media.music.v1.AlbumPage
-	4,  // 9: media.music.v1.ListAlbumsByCategoryResponse.page:type_name -> media.music.v1.AlbumPage
-	4,  // 10: media.music.v1.SearchAlbumsResponse.page:type_name -> media.music.v1.AlbumPage
-	2,  // 11: media.music.v1.RandomAlbumsResponse.items:type_name -> media.music.v1.Album
-	3,  // 12: media.music.v1.GetSongResponse.song:type_name -> media.music.v1.Song
-	5,  // 13: media.music.v1.ListSongsResponse.page:type_name -> media.music.v1.SongPage
-	5,  // 14: media.music.v1.SearchSongsResponse.page:type_name -> media.music.v1.SongPage
-	3,  // 15: media.music.v1.RandomSongsResponse.items:type_name -> media.music.v1.Song
-	5,  // 16: media.music.v1.ListSongsByArtistResponse.page:type_name -> media.music.v1.SongPage
-	6,  // 17: media.music.v1.MusicService.GetAlbum:input_type -> media.music.v1.GetAlbumRequest
-	8,  // 18: media.music.v1.MusicService.ListAlbumsByOrder:input_type -> media.music.v1.ListAlbumsByOrderRequest
-	10, // 19: media.music.v1.MusicService.ListAlbumsByArtist:input_type -> media.music.v1.ListAlbumsByArtistRequest
-	12, // 20: media.music.v1.MusicService.ListAlbumsByCategory:input_type -> media.music.v1.ListAlbumsByCategoryRequest
-	14, // 21: media.music.v1.MusicService.SearchAlbums:input_type -> media.music.v1.SearchAlbumsRequest
-	16, // 22: media.music.v1.MusicService.RandomAlbums:input_type -> media.music.v1.RandomAlbumsRequest
-	18, // 23: media.music.v1.MusicService.GetSong:input_type -> media.music.v1.GetSongRequest
-	20, // 24: media.music.v1.MusicService.ListSongs:input_type -> media.music.v1.ListSongsRequest
-	22, // 25: media.music.v1.MusicService.SearchSongs:input_type -> media.music.v1.SearchSongsRequest
-	24, // 26: media.music.v1.MusicService.RandomSongs:input_type -> media.music.v1.RandomSongsRequest
-	26, // 27: media.music.v1.MusicService.ListSongsByArtist:input_type -> media.music.v1.ListSongsByArtistRequest
-	7,  // 28: media.music.v1.MusicService.GetAlbum:output_type -> media.music.v1.GetAlbumResponse
-	9,  // 29: media.music.v1.MusicService.ListAlbumsByOrder:output_type -> media.music.v1.ListAlbumsByOrderResponse
-	11, // 30: media.music.v1.MusicService.ListAlbumsByArtist:output_type -> media.music.v1.ListAlbumsByArtistResponse
-	13, // 31: media.music.v1.MusicService.ListAlbumsByCategory:output_type -> media.music.v1.ListAlbumsByCategoryResponse
-	15, // 32: media.music.v1.MusicService.SearchAlbums:output_type -> media.music.v1.SearchAlbumsResponse
-	17, // 33: media.music.v1.MusicService.RandomAlbums:output_type -> media.music.v1.RandomAlbumsResponse
-	19, // 34: media.music.v1.MusicService.GetSong:output_type -> media.music.v1.GetSongResponse
-	21, // 35: media.music.v1.MusicService.ListSongs:output_type -> media.music.v1.ListSongsResponse
-	23, // 36: media.music.v1.MusicService.SearchSongs:output_type -> media.music.v1.SearchSongsResponse
-	25, // 37: media.music.v1.MusicService.RandomSongs:output_type -> media.music.v1.RandomSongsResponse
-	27, // 38: media.music.v1.MusicService.ListSongsByArtist:output_type -> media.music.v1.ListSongsByArtistResponse
-	28, // [28:39] is the sub-list for method output_type
-	17, // [17:28] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	2,  // 7: media.music.v1.ListAlbumsByIDsResponse.items:type_name -> media.music.v1.Album
+	4,  // 8: media.music.v1.ListAlbumsByOrderResponse.page:type_name -> media.music.v1.AlbumPage
+	4,  // 9: media.music.v1.ListAlbumsByArtistResponse.page:type_name -> media.music.v1.AlbumPage
+	4,  // 10: media.music.v1.ListAlbumsByCategoryResponse.page:type_name -> media.music.v1.AlbumPage
+	4,  // 11: media.music.v1.SearchAlbumsResponse.page:type_name -> media.music.v1.AlbumPage
+	2,  // 12: media.music.v1.RandomAlbumsResponse.items:type_name -> media.music.v1.Album
+	3,  // 13: media.music.v1.GetSongResponse.song:type_name -> media.music.v1.Song
+	5,  // 14: media.music.v1.ListSongsResponse.page:type_name -> media.music.v1.SongPage
+	5,  // 15: media.music.v1.SearchSongsResponse.page:type_name -> media.music.v1.SongPage
+	3,  // 16: media.music.v1.RandomSongsResponse.items:type_name -> media.music.v1.Song
+	5,  // 17: media.music.v1.ListSongsByArtistResponse.page:type_name -> media.music.v1.SongPage
+	6,  // 18: media.music.v1.MusicService.GetAlbum:input_type -> media.music.v1.GetAlbumRequest
+	8,  // 19: media.music.v1.MusicService.ListAlbumsByIDs:input_type -> media.music.v1.ListAlbumsByIDsRequest
+	10, // 20: media.music.v1.MusicService.ListAlbumsByOrder:input_type -> media.music.v1.ListAlbumsByOrderRequest
+	12, // 21: media.music.v1.MusicService.ListAlbumsByArtist:input_type -> media.music.v1.ListAlbumsByArtistRequest
+	14, // 22: media.music.v1.MusicService.ListAlbumsByCategory:input_type -> media.music.v1.ListAlbumsByCategoryRequest
+	16, // 23: media.music.v1.MusicService.SearchAlbums:input_type -> media.music.v1.SearchAlbumsRequest
+	18, // 24: media.music.v1.MusicService.RandomAlbums:input_type -> media.music.v1.RandomAlbumsRequest
+	20, // 25: media.music.v1.MusicService.GetSong:input_type -> media.music.v1.GetSongRequest
+	22, // 26: media.music.v1.MusicService.ListSongs:input_type -> media.music.v1.ListSongsRequest
+	24, // 27: media.music.v1.MusicService.SearchSongs:input_type -> media.music.v1.SearchSongsRequest
+	26, // 28: media.music.v1.MusicService.RandomSongs:input_type -> media.music.v1.RandomSongsRequest
+	28, // 29: media.music.v1.MusicService.ListSongsByArtist:input_type -> media.music.v1.ListSongsByArtistRequest
+	7,  // 30: media.music.v1.MusicService.GetAlbum:output_type -> media.music.v1.GetAlbumResponse
+	9,  // 31: media.music.v1.MusicService.ListAlbumsByIDs:output_type -> media.music.v1.ListAlbumsByIDsResponse
+	11, // 32: media.music.v1.MusicService.ListAlbumsByOrder:output_type -> media.music.v1.ListAlbumsByOrderResponse
+	13, // 33: media.music.v1.MusicService.ListAlbumsByArtist:output_type -> media.music.v1.ListAlbumsByArtistResponse
+	15, // 34: media.music.v1.MusicService.ListAlbumsByCategory:output_type -> media.music.v1.ListAlbumsByCategoryResponse
+	17, // 35: media.music.v1.MusicService.SearchAlbums:output_type -> media.music.v1.SearchAlbumsResponse
+	19, // 36: media.music.v1.MusicService.RandomAlbums:output_type -> media.music.v1.RandomAlbumsResponse
+	21, // 37: media.music.v1.MusicService.GetSong:output_type -> media.music.v1.GetSongResponse
+	23, // 38: media.music.v1.MusicService.ListSongs:output_type -> media.music.v1.ListSongsResponse
+	25, // 39: media.music.v1.MusicService.SearchSongs:output_type -> media.music.v1.SearchSongsResponse
+	27, // 40: media.music.v1.MusicService.RandomSongs:output_type -> media.music.v1.RandomSongsResponse
+	29, // 41: media.music.v1.MusicService.ListSongsByArtist:output_type -> media.music.v1.ListSongsByArtistResponse
+	30, // [30:42] is the sub-list for method output_type
+	18, // [18:30] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_media_music_v1_music_proto_init() }
@@ -1907,7 +2007,7 @@ func file_media_music_v1_music_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_music_v1_music_proto_rawDesc), len(file_media_music_v1_music_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   28,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

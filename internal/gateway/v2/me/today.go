@@ -7,10 +7,10 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -107,16 +107,20 @@ func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64) (api.Medi
 func (h *Handler) albumCandidates() []todayCandidate {
 	return []todayCandidate{{
 		typ: api.MediaTypeAlbum,
+		// ⭐ 2026-09-16 起读【新表】music_album。
+		// ⚠️⚠️ 这里必须跟着详情一起切: 两边 id 空间【不同】(旧表 74 张 / 新表 122 张),
+		// 一边给旧 id、一边按新 id 查, 结果是"今天一张"点进去 404 或者张冠李戴 ——
+		// 而那种错不会报任何异常, 只会让人以为是数据坏了。
 		count: func(ctx context.Context) (int64, error) {
-			r, err := h.media.Album.ListAll(ctx, client.NewMediaRequest(ctx, &albumv1.ListAllRequest{Page: 1, PageSize: 1}))
+			r, err := h.media.Music.ListAlbumsByOrder(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByOrderRequest{Page: 1, PageSize: 1}))
 			return totalOrErr(err, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
 		pick: func(ctx context.Context, idx int64) (api.MediaCard, bool, error) {
-			r, err := h.media.Album.ListAll(ctx, client.NewMediaRequest(ctx, &albumv1.ListAllRequest{Page: int32(idx) + 1, PageSize: 1}))
+			r, err := h.media.Music.ListAlbumsByOrder(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByOrderRequest{Page: int32(idx) + 1, PageSize: 1}))
 			if err != nil {
 				return api.MediaCard{}, false, err
 			}
-			return firstCard(shared.CardsFromAlbum(r.Msg.GetPage().GetItems()))
+			return firstCard(shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()))
 		},
 	}}
 }

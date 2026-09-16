@@ -111,6 +111,11 @@ message GetAlbumResponse {
   repeated Song songs = 2;
 }
 
+// ListAlbumsByIDs: 按 id 批量取 (片单里的条目要按存下来的 id 还原成卡片)。
+// ⚠️ 结果不保证与入参同序, 调用方自己按 ids 排。
+message ListAlbumsByIDsRequest { repeated int64 ids = 1; }
+message ListAlbumsByIDsResponse { repeated Album items = 1; }
+
 message ListAlbumsByOrderRequest {
   int32 page = 1;
   int32 page_size = 2;
@@ -181,6 +186,7 @@ message ListSongsByArtistResponse { SongPage page = 1; }
 service MusicService {
   // 专辑
   rpc GetAlbum(GetAlbumRequest) returns (GetAlbumResponse);
+  rpc ListAlbumsByIDs(ListAlbumsByIDsRequest) returns (ListAlbumsByIDsResponse);
   rpc ListAlbumsByOrder(ListAlbumsByOrderRequest) returns (ListAlbumsByOrderResponse);
   rpc ListAlbumsByArtist(ListAlbumsByArtistRequest) returns (ListAlbumsByArtistResponse);
   rpc ListAlbumsByCategory(ListAlbumsByCategoryRequest) returns (ListAlbumsByCategoryResponse);
