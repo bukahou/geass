@@ -1,0 +1,139 @@
+package music
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect"
+
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
+	"github.com/bukahou/geass/gen/media/music/v1/musicv1connect"
+)
+
+// API 是 MusicService 的 handler 层。
+type API struct {
+	svc Service
+}
+
+func NewAPI(svc Service) *API {
+	return &API{svc: svc}
+}
+
+var _ musicv1connect.MusicServiceHandler = (*API)(nil)
+
+// ============ 专辑 ============
+
+func (a *API) GetAlbum(ctx context.Context, req *connect.Request[musicv1.GetAlbumRequest]) (*connect.Response[musicv1.GetAlbumResponse], error) {
+	album, songs, err := a.svc.GetAlbum(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if album == nil {
+		return nil, notFound("专辑")
+	}
+	return connect.NewResponse(&musicv1.GetAlbumResponse{
+		Album: albumToProto(album),
+		Songs: songsToProto(songs),
+	}), nil
+}
+
+func (a *API) ListAlbumsByOrder(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByOrderRequest]) (*connect.Response[musicv1.ListAlbumsByOrderResponse], error) {
+	p, err := a.svc.ListAlbumsByOrder(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.ListAlbumsByOrderResponse{Page: albumPageToProto(p)}), nil
+}
+
+func (a *API) ListAlbumsByArtist(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByArtistRequest]) (*connect.Response[musicv1.ListAlbumsByArtistResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListAlbumsByArtist(ctx, m.GetArtist(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.ListAlbumsByArtistResponse{Page: albumPageToProto(p)}), nil
+}
+
+func (a *API) ListAlbumsByCategory(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByCategoryRequest]) (*connect.Response[musicv1.ListAlbumsByCategoryResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListAlbumsByCategory(ctx, m.GetCategory(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.ListAlbumsByCategoryResponse{Page: albumPageToProto(p)}), nil
+}
+
+func (a *API) SearchAlbums(ctx context.Context, req *connect.Request[musicv1.SearchAlbumsRequest]) (*connect.Response[musicv1.SearchAlbumsResponse], error) {
+	m := req.Msg
+	p, err := a.svc.SearchAlbums(ctx, m.GetKeyword(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.SearchAlbumsResponse{Page: albumPageToProto(p)}), nil
+}
+
+func (a *API) RandomAlbums(ctx context.Context, req *connect.Request[musicv1.RandomAlbumsRequest]) (*connect.Response[musicv1.RandomAlbumsResponse], error) {
+	m := req.Msg
+	items, err := a.svc.RandomAlbums(ctx, m.GetCategory(), int(m.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.RandomAlbumsResponse{Items: albumsToProto(items)}), nil
+}
+
+// ============ 歌曲 ============
+
+func (a *API) GetSong(ctx context.Context, req *connect.Request[musicv1.GetSongRequest]) (*connect.Response[musicv1.GetSongResponse], error) {
+	s, err := a.svc.GetSong(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	if s == nil {
+		return nil, notFound("歌曲")
+	}
+	return connect.NewResponse(&musicv1.GetSongResponse{Song: songToProto(s)}), nil
+}
+
+func (a *API) ListSongs(ctx context.Context, req *connect.Request[musicv1.ListSongsRequest]) (*connect.Response[musicv1.ListSongsResponse], error) {
+	p, err := a.svc.ListSongs(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.ListSongsResponse{Page: songPageToProto(p)}), nil
+}
+
+func (a *API) ListSongsByArtist(ctx context.Context, req *connect.Request[musicv1.ListSongsByArtistRequest]) (*connect.Response[musicv1.ListSongsByArtistResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListSongsByArtist(ctx, m.GetArtist(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.ListSongsByArtistResponse{Page: songPageToProto(p)}), nil
+}
+
+func (a *API) SearchSongs(ctx context.Context, req *connect.Request[musicv1.SearchSongsRequest]) (*connect.Response[musicv1.SearchSongsResponse], error) {
+	m := req.Msg
+	p, err := a.svc.SearchSongs(ctx, m.GetKeyword(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.SearchSongsResponse{Page: songPageToProto(p)}), nil
+}
+
+func (a *API) RandomSongs(ctx context.Context, req *connect.Request[musicv1.RandomSongsRequest]) (*connect.Response[musicv1.RandomSongsResponse], error) {
+	items, err := a.svc.RandomSongs(ctx, int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&musicv1.RandomSongsResponse{Items: songsToProto(items)}), nil
+}
+
+// ============ 错误 ============
+
+func internalErr(err error) error {
+	return connect.NewError(connect.CodeInternal, err)
+}
+
+func notFound(what string) error {
+	return connect.NewError(connect.CodeNotFound, errors.New(what+" 未找到"))
+}
