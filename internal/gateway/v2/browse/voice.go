@@ -23,7 +23,13 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	p := req.Params
 	page, size := shared.PageParams(p.Limit, p.Cursor)
 	// ⭐ 不传 = 空串 = 下游不加这个 WHERE ⇒ 与加参数之前【逐条等价】。
-	// ⛔ 网关不校验取值也不做映射: 枚举已由 OpenAPI 在解码时挡住, 再判一次就是两处判据。
+	// ⛔ 网关不校验取值也不做映射 —— 传错值查出空集, 那正是"传错了"该有的表现。
+	//
+	// ⚠️⚠️ 2026-09-17 实测更正: 契约里的 enum 是【文档性的, 不产生运行时效果】。
+	// oapi-codegen 确实生成了 ListVoiceParamsVoiceType.Valid(), 但生成的 router
+	// 【从不调用它】(全仓 .Valid() 零调用点) ⇒ ?voiceType=nope 返回 200 + 空列表, 不是 400。
+	// ⛔ 此前这里写的是"枚举已由 OpenAPI 在解码时挡住" —— 那是从"契约里写了 enum"
+	// 推断出来的, 没有实测过, 是错的。留着这句错的, 下一个人会据此以为非法值进不来。
 	var voiceType string
 	if p.VoiceType != nil {
 		voiceType = string(*p.VoiceType)
