@@ -20,6 +20,7 @@ func voiceToProto(v *Voice) *voicev1.Voice {
 		Author:      v.Author,
 		Description: v.Description,
 		DurationSec: v.DurationSec,
+		VoiceType:   v.VoiceType,
 	}
 	if !v.CreatedAt.IsZero() {
 		out.CreatedAt = timestamppb.New(v.CreatedAt)

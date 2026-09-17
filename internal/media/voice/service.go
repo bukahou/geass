@@ -25,11 +25,11 @@ type Page struct {
 type Service interface {
 	GetByID(ctx context.Context, id int64) (*VoiceDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error)
-	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
+	ListByOrder(ctx context.Context, orderBy OrderField, voiceType string, page, pageSize int) (*Page, error)
 	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
-	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error)
+	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
 }
 
 type service struct {
@@ -57,9 +57,9 @@ func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error) 
 	return s.repo.ListByIDs(ctx, ids)
 }
 
-func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error) {
+func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, voiceType string, page, pageSize int) (*Page, error) {
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListOrderBy(ctx, orderBy, offset, limit)
+		return s.repo.ListOrderBy(ctx, orderBy, voiceType, offset, limit)
 	})
 }
 
@@ -75,14 +75,14 @@ func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pag
 	})
 }
 
-func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error) {
+func (s *service) ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error) {
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListByTagIDs(ctx, tagIDs, offset, limit)
+		return s.repo.ListByTagIDs(ctx, tagIDs, voiceType, offset, limit)
 	})
 }
 
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+func (s *service) ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error) {
+	return s.repo.ListUsedTagCounts(ctx, voiceType, limit)
 }
 
 // buildURL 单集型。

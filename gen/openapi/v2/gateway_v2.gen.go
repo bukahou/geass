@@ -223,6 +223,42 @@ func (e Season) Valid() bool {
 	}
 }
 
+// Defines values for ListVoiceParamsVoiceType.
+const (
+	ListVoiceParamsVoiceTypeAudioDrama ListVoiceParamsVoiceType = "audio_drama"
+	ListVoiceParamsVoiceTypeHanmai     ListVoiceParamsVoiceType = "hanmai"
+)
+
+// Valid indicates whether the value is a known member of the ListVoiceParamsVoiceType enum.
+func (e ListVoiceParamsVoiceType) Valid() bool {
+	switch e {
+	case ListVoiceParamsVoiceTypeAudioDrama:
+		return true
+	case ListVoiceParamsVoiceTypeHanmai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListMediaTagsParamsVoiceType.
+const (
+	ListMediaTagsParamsVoiceTypeAudioDrama ListMediaTagsParamsVoiceType = "audio_drama"
+	ListMediaTagsParamsVoiceTypeHanmai     ListMediaTagsParamsVoiceType = "hanmai"
+)
+
+// Valid indicates whether the value is a known member of the ListMediaTagsParamsVoiceType enum.
+func (e ListMediaTagsParamsVoiceType) Valid() bool {
+	switch e {
+	case ListMediaTagsParamsVoiceTypeAudioDrama:
+		return true
+	case ListMediaTagsParamsVoiceTypeHanmai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListCollectionsParamsDomain.
 const (
 	ListCollectionsParamsDomainMusic ListCollectionsParamsDomain = "music"
@@ -1282,7 +1318,16 @@ type ListVoiceParams struct {
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// VoiceType 可选。按作品类型过滤; ⭐ 不传 = 全部 (与加这个参数之前的行为【完全一致】)。
+	// ⚠️ 取值直接用下游字面量, ⛔ 客户端不要自己造值或做映射。
+	// ⭐ 排序不受影响 —— 仍是「系列聚合 + 组内集号正序」。
+	// 喊麦是单作, 在组排序里就是只有一件的组, 无需特殊处理。
+	VoiceType *ListVoiceParamsVoiceType `form:"voiceType,omitempty" json:"voiceType,omitempty"`
 }
+
+// ListVoiceParamsVoiceType defines parameters for ListVoice.
+type ListVoiceParamsVoiceType string
 
 // ListRecentByTypeParams defines parameters for ListRecentByType.
 type ListRecentByTypeParams struct {
@@ -1298,7 +1343,19 @@ type ListRecentByTypeParams struct {
 type ListMediaTagsParams struct {
 	// Limit 取前几个; 缺省 10, 最大 50
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// VoiceType ⛔ 【仅 mediaType=voice 有效】, 其余类型【忽略】本参数 (⛔ 不报错)。
+	// 只统计该类型作品身上的标签。
+	//
+	// ⭐ 为什么标签清单也要认类型: 客户端把「音声 / 喊麦」与标签放在同一排互斥单选,
+	// 选中喊麦时若标签仍是全量的, 点下去会得到空列表 ——
+	// 那是【给了一个点不动的入口】, 比不给更糟。
+	// ⚠️ 喊麦目前标签全空 ⇒ 传 hanmai 返回空数组, 客户端据此整段不渲染, 零特判。
+	VoiceType *ListMediaTagsParamsVoiceType `form:"voiceType,omitempty" json:"voiceType,omitempty"`
 }
+
+// ListMediaTagsParamsVoiceType defines parameters for ListMediaTags.
+type ListMediaTagsParamsVoiceType string
 
 // ListCollectionsParams defines parameters for ListCollections.
 type ListCollectionsParams struct {
@@ -2315,6 +2372,19 @@ func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoice(w, r, params)
 	}))
@@ -2452,6 +2522,19 @@ func (siw *ServerInterfaceWrapper) ListMediaTags(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
 		}
 		return
 	}

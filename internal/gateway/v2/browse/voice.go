@@ -22,8 +22,17 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	}
 	p := req.Params
 	page, size := shared.PageParams(p.Limit, p.Cursor)
+	// ⭐ 不传 = 空串 = 下游不加这个 WHERE ⇒ 与加参数之前【逐条等价】。
+	// ⛔ 网关不校验取值也不做映射: 枚举已由 OpenAPI 在解码时挡住, 再判一次就是两处判据。
+	var voiceType string
+	if p.VoiceType != nil {
+		voiceType = string(*p.VoiceType)
+	}
 	r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
-		OrderBy: voicev1.OrderField_ORDER_FIELD_CREATED_AT, Page: page, PageSize: size}))
+		OrderBy:   voicev1.OrderField_ORDER_FIELD_CREATED_AT,
+		Page:      page,
+		PageSize:  size,
+		VoiceType: voiceType}))
 	if err != nil {
 		return nil, err
 	}

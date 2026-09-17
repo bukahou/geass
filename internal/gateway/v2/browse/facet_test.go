@@ -157,7 +157,7 @@ func Test标签清单_成人类型需要权限(t *testing.T) {
 func Test标签清单_无标签维度的类型报400(t *testing.T) {
 	h := &Handler{}
 	ctx := shared.WithPermissionSet(context.Background())
-	_, err := h.fetchTagCounts(ctx, api.MediaTypeAlbum, 10)
+	_, err := h.fetchTagCounts(ctx, api.MediaTypeAlbum, 10, "")
 	if got := code(t, err); got != connect.CodeInvalidArgument {
 		t.Fatalf("album 没有标签表, 期望 invalid_argument, 实际 %s", got)
 	}

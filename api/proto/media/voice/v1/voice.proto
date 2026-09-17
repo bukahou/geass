@@ -25,6 +25,14 @@ message Voice {
   int32 duration_sec = 7;
   google.protobuf.Timestamp created_at = 8;
 
+  // 作品类型: audio_drama=剧情演绎音声 / hanmai=喊麦。
+  //
+  // ⭐ 与 tags 【分层】: 标签说的是"讲什么", 这一列说的是"是什么"。
+  // 实测两者时长完全不重叠 (喊麦 229–558 秒 / 剧情音声 1052–4509 秒)。
+  // ⛔ 不做成一个叫「喊麦」的标签; 也⛔不提成独立 mediaType ——
+  // 那要动全站枚举、网关路由表、权限判据表与所有客户端的 @frozen 解码。
+  string voice_type = 9;
+
   // ⛔ 刻意不暴露: audio_fingerprint (单行约 115KB, 查重内部用) · source / source_code /
   // source_md5 (采集内部字段) · play_count / favorite_count (没有任何写入方, 恒 0) ·
   // source_bitrate_k · description_source · media_folder / media_format (URL 拼接源)。
@@ -62,6 +70,8 @@ message ListByOrderRequest {
   OrderField order_by = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选过滤: audio_drama / hanmai。空串 = 不过滤 (⭐ 向后兼容, 老调用方行为不变)。
+  string voice_type = 4;
 }
 message ListByOrderResponse { Page page = 1; }
 
@@ -87,6 +97,8 @@ message ListByTagsRequest {
   repeated int64 tag_ids = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选过滤, 同 ListByOrderRequest。
+  string voice_type = 4;
 }
 message ListByTagsResponse { Page page = 1; }
 
@@ -94,6 +106,12 @@ message ListByTagsResponse { Page page = 1; }
 message ListUsedTagCountsRequest {
   // limit 取前几个; <=0 表示全部。
   int32 limit = 1;
+  // 可选过滤: 只统计该类型作品身上的标签。
+  //
+  // ⭐ 为什么 tag 计数也要认类型: 客户端把「音声 / 喊麦」与标签放在同一排互斥单选,
+  // 选中喊麦时若标签仍是全量的, 点下去会得到空列表 —— 那是"给了一个点不动的入口"。
+  // ⚠️ 喊麦目前 tags 全空 ⇒ 本参数传 hanmai 时返回空数组, 客户端据此整段不渲染。
+  string voice_type = 2;
 }
 message TagCount {
   int64 tag_id = 1;

@@ -42,7 +42,7 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[voicev1.ListBy
 
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[voicev1.ListByOrderRequest]) (*connect.Response[voicev1.ListByOrderResponse], error) {
 	m := req.Msg
-	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), int(m.GetPage()), int(m.GetPageSize()))
+	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), m.GetVoiceType(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -69,7 +69,7 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[voicev1.
 
 func (a *API) ListByTags(ctx context.Context, req *connect.Request[voicev1.ListByTagsRequest]) (*connect.Response[voicev1.ListByTagsResponse], error) {
 	m := req.Msg
-	p, err := a.svc.ListByTags(ctx, m.GetTagIds(), int(m.GetPage()), int(m.GetPageSize()))
+	p, err := a.svc.ListByTags(ctx, m.GetTagIds(), m.GetVoiceType(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -77,7 +77,7 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[voicev1.ListB
 }
 
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[voicev1.ListUsedTagCountsRequest]) (*connect.Response[voicev1.ListUsedTagCountsResponse], error) {
-	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
+	rows, err := a.svc.ListUsedTagCounts(ctx, req.Msg.GetVoiceType(), int(req.Msg.GetLimit()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
