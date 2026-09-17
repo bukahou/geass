@@ -13,12 +13,13 @@ import (
 type Repository interface {
 	GetByID(ctx context.Context, id int64) (*Voice, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error)
-	ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Voice, int64, error)
+	// ⚠️ voiceType 空串 = 不过滤 (向后兼容)。
+	ListOrderBy(ctx context.Context, orderBy OrderField, voiceType string, offset, limit int) ([]*Voice, int64, error)
 	ListBySeries(ctx context.Context, series string, offset, limit int) ([]*Voice, int64, error)
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Voice, int64, error)
-	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
+	ListByTagIDs(ctx context.Context, tagIDs []int64, voiceType string, offset, limit int) ([]*Voice, int64, error)
 	ListTagIDsByVoiceID(ctx context.Context, voiceID int64) ([]int64, error)
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
 }
 
 // omitColumns 任何查询都不读的列。
@@ -60,6 +61,17 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
+// applyVoiceType 挂上类型过滤。空串 = 不过滤 —— ⭐ 老调用方行为完全不变。
+//
+// ⛔ 值不做校验也不做映射: 它直接来自 proto 的字面量 (audio_drama / hanmai),
+// 传一个不存在的值只会查出空集, 不会出错 —— 而那正是"传错了"该有的表现。
+func applyVoiceType(q *gorm.DB, voiceType string) *gorm.DB {
+	if voiceType == "" {
+		return q
+	}
+	return q.Where("voice.voice_type = ?", voiceType)
+}
+
 // selectVoice 所有读 voice 主表的查询都从这里起步, 保证 omitColumns 不被漏掉。
 func (r *repository) selectVoice(ctx context.Context) *gorm.DB {
 	return r.db.WithContext(ctx).Model(&Voice{}).Omit(omitColumns...)
@@ -92,8 +104,8 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, erro
 //
 // ⚠️ orderBy 入参【当前被忽略】: 契约上只有"最新入库在前"这一种, 而它现在的单位是系列。
 // ⛔ 谁要加第二种排序, 请在 proto 里加枚举值并在这里分支, 不要悄悄改这一条的含义。
-func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, offset, limit int) ([]*Voice, int64, error) {
-	return r.listAndCountGrouped(r.selectVoice(ctx), offset, limit)
+func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, voiceType string, offset, limit int) ([]*Voice, int64, error) {
+	return r.listAndCountGrouped(applyVoiceType(r.selectVoice(ctx), voiceType), offset, limit)
 }
 
 // ListBySeries 精确匹配 series, 按集号升序 —— 系列内是有先后的, ⛔ 不按入库时间。
@@ -113,8 +125,8 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 }
 
 // ListByTagIDs AND 语义: 同时含全部 tag。空列表 = 全部 (与其余资源一致)。
-func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Voice, int64, error) {
-	base := r.selectVoice(ctx)
+func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, voiceType string, offset, limit int) ([]*Voice, int64, error) {
+	base := applyVoiceType(r.selectVoice(ctx), voiceType)
 	if len(tagIDs) > 0 {
 		sub := r.db.Table("voice_tags").
 			Select("voice_id").
@@ -137,9 +149,32 @@ func (r *repository) ListTagIDsByVoiceID(ctx context.Context, voiceID int64) ([]
 	return ids, err
 }
 
-// ListUsedTagCounts ⛔ 表名是常量 —— GORM 的 Table() 不转义表名。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "voice_tags", limit)
+// ListUsedTagCounts 在用标签 + 作品数。
+//
+// ⚠️ 不带过滤时仍走 shared 的通用实现 (七个类型共用那一份, ⛔ 不重复一遍);
+// 带过滤时必须自己写 —— 那个 helper 只接受表名, 表达不了"先按类型筛主表再聚合"。
+//
+// ⭐ 排序与通用实现保持一致 (count DESC, tag_id ASC): 第二键是稳定性用的,
+// 否则同数标签每次顺序可能不同, 客户端"取前 N"会跟着抖。
+func (r *repository) ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error) {
+	if voiceType == "" {
+		return shared.ListUsedTagCounts(ctx, r.db, "voice_tags", limit)
+	}
+	q := r.db.WithContext(ctx).
+		Table("voice_tags").
+		Select("voice_tags.tag_id AS tag_id, COUNT(*) AS n").
+		Joins("JOIN voice ON voice.id = voice_tags.voice_id").
+		Where("voice.voice_type = ?", voiceType).
+		Group("voice_tags.tag_id").
+		Order("n DESC, tag_id ASC")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	var out []shared.TagCount
+	if err := q.Scan(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // listAndCountGrouped 系列聚合排序的分页模板。

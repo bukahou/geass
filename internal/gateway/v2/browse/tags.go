@@ -43,7 +43,14 @@ func (h *Handler) ListMediaTags(ctx context.Context, req api.ListMediaTagsReques
 		limit = int32(*req.Params.Limit)
 	}
 
-	counts, err := h.fetchTagCounts(ctx, req.MediaType, limit)
+	// ⚠️ 只有 voice 认这个参数, 其余类型【静默忽略】(契约里写明了不报错) ——
+	// 客户端把"音声/喊麦"与标签放在同一排互斥单选, 它对每个类型都带上同一套 query 更省事。
+	var voiceType string
+	if req.Params.VoiceType != nil {
+		voiceType = string(*req.Params.VoiceType)
+	}
+
+	counts, err := h.fetchTagCounts(ctx, req.MediaType, limit, voiceType)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +80,10 @@ type tagCount struct {
 }
 
 // fetchTagCounts 是那张静态路由表。
-func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit int32) ([]tagCount, error) {
+//
+// ⚠️ voiceType 只在 voice 这一支被用到 —— 其余分支拿到它也不看, 这是刻意的:
+// 契约承诺"其余类型忽略本参数且不报错"。
+func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit int32, voiceType string) ([]tagCount, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAnime:
@@ -147,7 +157,8 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		return out, nil
 	case api.MediaTypeVoice:
-		r, err := m.Voice.ListUsedTagCounts(ctx, client.NewMediaRequest(ctx, &voicev1.ListUsedTagCountsRequest{Limit: limit}))
+		r, err := m.Voice.ListUsedTagCounts(ctx, client.NewMediaRequest(ctx,
+			&voicev1.ListUsedTagCountsRequest{Limit: limit, VoiceType: voiceType}))
 		if err != nil {
 			return nil, err
 		}

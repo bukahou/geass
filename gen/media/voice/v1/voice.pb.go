@@ -86,9 +86,16 @@ type Voice struct {
 	Author string `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
 	// ⭐ 列表场景【也带全文】—— 与其余资源相反 (它们用 OmitDetailOnly 把简介剔掉)。
 	// 音声没有封面, 简介是列表上唯一能说清"这是什么"的东西。
-	Description   string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
-	DurationSec   int32                  `protobuf:"varint,7,opt,name=duration_sec,json=durationSec,proto3" json:"duration_sec,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Description string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	DurationSec int32                  `protobuf:"varint,7,opt,name=duration_sec,json=durationSec,proto3" json:"duration_sec,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// 作品类型: audio_drama=剧情演绎音声 / hanmai=喊麦。
+	//
+	// ⭐ 与 tags 【分层】: 标签说的是"讲什么", 这一列说的是"是什么"。
+	// 实测两者时长完全不重叠 (喊麦 229–558 秒 / 剧情音声 1052–4509 秒)。
+	// ⛔ 不做成一个叫「喊麦」的标签; 也⛔不提成独立 mediaType ——
+	// 那要动全站枚举、网关路由表、权限判据表与所有客户端的 @frozen 解码。
+	VoiceType     string `protobuf:"bytes,9,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -177,6 +184,13 @@ func (x *Voice) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *Voice) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
 }
 
 type VoiceDetail struct {
@@ -485,10 +499,12 @@ func (x *ListByIDsResponse) GetItems() []*Voice {
 }
 
 type ListByOrderRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OrderBy       OrderField             `protobuf:"varint,1,opt,name=order_by,json=orderBy,proto3,enum=media.voice.v1.OrderField" json:"order_by,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	OrderBy  OrderField             `protobuf:"varint,1,opt,name=order_by,json=orderBy,proto3,enum=media.voice.v1.OrderField" json:"order_by,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 可选过滤: audio_drama / hanmai。空串 = 不过滤 (⭐ 向后兼容, 老调用方行为不变)。
+	VoiceType     string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -542,6 +558,13 @@ func (x *ListByOrderRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListByOrderRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
 }
 
 type ListByOrderResponse struct {
@@ -801,10 +824,12 @@ func (x *SearchByKeywordResponse) GetPage() *Page {
 
 // ListByTags: AND 语义 (同时含全部 tag), 与其余资源一致。
 type ListByTagsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagIds        []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	TagIds   []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 可选过滤, 同 ListByOrderRequest。
+	VoiceType     string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -860,6 +885,13 @@ func (x *ListByTagsRequest) GetPageSize() int32 {
 	return 0
 }
 
+func (x *ListByTagsRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
+}
+
 type ListByTagsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
@@ -908,7 +940,13 @@ func (x *ListByTagsResponse) GetPage() *Page {
 type ListUsedTagCountsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// limit 取前几个; <=0 表示全部。
-	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 可选过滤: 只统计该类型作品身上的标签。
+	//
+	// ⭐ 为什么 tag 计数也要认类型: 客户端把「音声 / 喊麦」与标签放在同一排互斥单选,
+	// 选中喊麦时若标签仍是全量的, 点下去会得到空列表 —— 那是"给了一个点不动的入口"。
+	// ⚠️ 喊麦目前 tags 全空 ⇒ 本参数传 hanmai 时返回空数组, 客户端据此整段不渲染。
+	VoiceType     string `protobuf:"bytes,2,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -948,6 +986,13 @@ func (x *ListUsedTagCountsRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListUsedTagCountsRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
 }
 
 type TagCount struct {
@@ -1050,7 +1095,7 @@ var File_media_voice_v1_voice_proto protoreflect.FileDescriptor
 
 const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\n" +
-	"\x1amedia/voice/v1/voice.proto\x12\x0emedia.voice.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfc\x01\n" +
+	"\x1amedia/voice/v1/voice.proto\x12\x0emedia.voice.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\x02\n" +
 	"\x05Voice\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
@@ -1061,7 +1106,9 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\vdescription\x18\x06 \x01(\tR\vdescription\x12!\n" +
 	"\fduration_sec\x18\a \x01(\x05R\vdurationSec\x129\n" +
 	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"e\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\t \x01(\tR\tvoiceType\"e\n" +
 	"\vVoiceDetail\x12+\n" +
 	"\x05voice\x18\x01 \x01(\v2\x15.media.voice.v1.VoiceR\x05voice\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x17\n" +
@@ -1078,11 +1125,13 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x10ListByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"@\n" +
 	"\x11ListByIDsResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\"|\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\"\x9b\x01\n" +
 	"\x12ListByOrderRequest\x125\n" +
 	"\border_by\x18\x01 \x01(\x0e2\x1a.media.voice.v1.OrderFieldR\aorderBy\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"?\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x04 \x01(\tR\tvoiceType\"?\n" +
 	"\x13ListByOrderResponse\x12(\n" +
 	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"^\n" +
 	"\x13ListBySeriesRequest\x12\x16\n" +
@@ -1096,15 +1145,19 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"C\n" +
 	"\x17SearchByKeywordResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"]\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"|\n" +
 	"\x11ListByTagsRequest\x12\x17\n" +
 	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\">\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x04 \x01(\tR\tvoiceType\">\n" +
 	"\x12ListByTagsResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"0\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"O\n" +
 	"\x18ListUsedTagCountsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"7\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x02 \x01(\tR\tvoiceType\"7\n" +
 	"\bTagCount\x12\x15\n" +
 	"\x06tag_id\x18\x01 \x01(\x03R\x05tagId\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"K\n" +

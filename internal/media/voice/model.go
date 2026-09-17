@@ -20,6 +20,14 @@ type Voice struct {
 	// Author 作者 / CV。⚠️ 多人时是拼接串 (「小烟、小琳」), ⛔ 不要当列表切。
 	Author string `gorm:"column:author"`
 
+	// VoiceType 作品类型: audio_drama=剧情演绎音声 / hanmai=喊麦。
+	//
+	// ⭐ 它与 tags 分层: 标签说的是"讲什么", 这一列说的是"是什么"
+	// (喊麦 3.8–9.3 分钟, 剧情音声 17.5–75 分钟, 两者时长完全不重叠)。
+	// ⛔ 不做成标签, 也不提成独立 mediaType。
+	// ⚠️ DB 上 NOT NULL DEFAULT 'audio_drama' ⇒ 存量行自动归为剧情音声。
+	VoiceType string `gorm:"column:voice_type"`
+
 	Description string `gorm:"column:description"`
 	// DescriptionSource ai|manual。⚠️ manual 只表示"不是本地流程的模型生成的",
 	// ⛔ 不代表人工逐字写 —— 外部 AI 生成后填入的也记 manual。不对外暴露。
