@@ -181,6 +181,26 @@ message ListSongsByArtistRequest {
 }
 message ListSongsByArtistResponse { SongPage page = 1; }
 
+// ArtistSummary 是"歌手目录"里的一位: 名字 + 他【作为主歌手】有几张专辑 + 一张代表封面。
+//
+// ⭐ 只统计主歌手 (music_album.primary_artist_id) —— 与 ListAlbumsByArtist 同一口径,
+//   所以目录里写"许嵩 23 张", 点进去也恰好是 23 张。⛔ 若按署名 (含合唱) 统计,
+//   两边数字会对不上, 而用户看到的是"说好的 23 张怎么只有 20 张"。
+// ⭐ 没有专辑的歌手 (只在合唱署名里出现) 不进目录 —— 点进去是空页, 等于给了一个点不动的入口。
+message ArtistSummary {
+  int64 id = 1;
+  string name = 2;
+  int32 album_count = 3;
+  // 他最新一张 (按发行日) 带封面的专辑的封面完整 URL; ⭐ 空串 = 他的专辑都没有封面。
+  string cover_url = 4;
+}
+
+// ListArtists: 歌手目录, 按专辑数倒序 (同数按 id 升序, 保证是全序)。
+// ⭐ 为什么要它 (2026-09-30 Web 改版): 此前 v2 没有枚举歌手的端点, iOS 只能把全部专辑拉下来
+//   在客户端按歌手归并计数 —— 那是聚合, 按"小前端大后端"应当在这里。
+message ListArtistsRequest { int32 limit = 1; }
+message ListArtistsResponse { repeated ArtistSummary items = 1; }
+
 // ============ Service ============
 
 service MusicService {
@@ -192,6 +212,9 @@ service MusicService {
   rpc ListAlbumsByCategory(ListAlbumsByCategoryRequest) returns (ListAlbumsByCategoryResponse);
   rpc SearchAlbums(SearchAlbumsRequest) returns (SearchAlbumsResponse);
   rpc RandomAlbums(RandomAlbumsRequest) returns (RandomAlbumsResponse);
+
+  // 歌手
+  rpc ListArtists(ListArtistsRequest) returns (ListArtistsResponse);
 
   // 歌曲
   rpc GetSong(GetSongRequest) returns (GetSongResponse);

@@ -63,6 +63,9 @@ const (
 	// MusicServiceRandomAlbumsProcedure is the fully-qualified name of the MusicService's RandomAlbums
 	// RPC.
 	MusicServiceRandomAlbumsProcedure = "/media.music.v1.MusicService/RandomAlbums"
+	// MusicServiceListArtistsProcedure is the fully-qualified name of the MusicService's ListArtists
+	// RPC.
+	MusicServiceListArtistsProcedure = "/media.music.v1.MusicService/ListArtists"
 	// MusicServiceGetSongProcedure is the fully-qualified name of the MusicService's GetSong RPC.
 	MusicServiceGetSongProcedure = "/media.music.v1.MusicService/GetSong"
 	// MusicServiceListSongsProcedure is the fully-qualified name of the MusicService's ListSongs RPC.
@@ -88,6 +91,8 @@ type MusicServiceClient interface {
 	ListAlbumsByCategory(context.Context, *connect.Request[v1.ListAlbumsByCategoryRequest]) (*connect.Response[v1.ListAlbumsByCategoryResponse], error)
 	SearchAlbums(context.Context, *connect.Request[v1.SearchAlbumsRequest]) (*connect.Response[v1.SearchAlbumsResponse], error)
 	RandomAlbums(context.Context, *connect.Request[v1.RandomAlbumsRequest]) (*connect.Response[v1.RandomAlbumsResponse], error)
+	// 歌手
+	ListArtists(context.Context, *connect.Request[v1.ListArtistsRequest]) (*connect.Response[v1.ListArtistsResponse], error)
 	// 歌曲
 	GetSong(context.Context, *connect.Request[v1.GetSongRequest]) (*connect.Response[v1.GetSongResponse], error)
 	ListSongs(context.Context, *connect.Request[v1.ListSongsRequest]) (*connect.Response[v1.ListSongsResponse], error)
@@ -149,6 +154,12 @@ func NewMusicServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(musicServiceMethods.ByName("RandomAlbums")),
 			connect.WithClientOptions(opts...),
 		),
+		listArtists: connect.NewClient[v1.ListArtistsRequest, v1.ListArtistsResponse](
+			httpClient,
+			baseURL+MusicServiceListArtistsProcedure,
+			connect.WithSchema(musicServiceMethods.ByName("ListArtists")),
+			connect.WithClientOptions(opts...),
+		),
 		getSong: connect.NewClient[v1.GetSongRequest, v1.GetSongResponse](
 			httpClient,
 			baseURL+MusicServiceGetSongProcedure,
@@ -191,6 +202,7 @@ type musicServiceClient struct {
 	listAlbumsByCategory *connect.Client[v1.ListAlbumsByCategoryRequest, v1.ListAlbumsByCategoryResponse]
 	searchAlbums         *connect.Client[v1.SearchAlbumsRequest, v1.SearchAlbumsResponse]
 	randomAlbums         *connect.Client[v1.RandomAlbumsRequest, v1.RandomAlbumsResponse]
+	listArtists          *connect.Client[v1.ListArtistsRequest, v1.ListArtistsResponse]
 	getSong              *connect.Client[v1.GetSongRequest, v1.GetSongResponse]
 	listSongs            *connect.Client[v1.ListSongsRequest, v1.ListSongsResponse]
 	searchSongs          *connect.Client[v1.SearchSongsRequest, v1.SearchSongsResponse]
@@ -233,6 +245,11 @@ func (c *musicServiceClient) RandomAlbums(ctx context.Context, req *connect.Requ
 	return c.randomAlbums.CallUnary(ctx, req)
 }
 
+// ListArtists calls media.music.v1.MusicService.ListArtists.
+func (c *musicServiceClient) ListArtists(ctx context.Context, req *connect.Request[v1.ListArtistsRequest]) (*connect.Response[v1.ListArtistsResponse], error) {
+	return c.listArtists.CallUnary(ctx, req)
+}
+
 // GetSong calls media.music.v1.MusicService.GetSong.
 func (c *musicServiceClient) GetSong(ctx context.Context, req *connect.Request[v1.GetSongRequest]) (*connect.Response[v1.GetSongResponse], error) {
 	return c.getSong.CallUnary(ctx, req)
@@ -268,6 +285,8 @@ type MusicServiceHandler interface {
 	ListAlbumsByCategory(context.Context, *connect.Request[v1.ListAlbumsByCategoryRequest]) (*connect.Response[v1.ListAlbumsByCategoryResponse], error)
 	SearchAlbums(context.Context, *connect.Request[v1.SearchAlbumsRequest]) (*connect.Response[v1.SearchAlbumsResponse], error)
 	RandomAlbums(context.Context, *connect.Request[v1.RandomAlbumsRequest]) (*connect.Response[v1.RandomAlbumsResponse], error)
+	// 歌手
+	ListArtists(context.Context, *connect.Request[v1.ListArtistsRequest]) (*connect.Response[v1.ListArtistsResponse], error)
 	// 歌曲
 	GetSong(context.Context, *connect.Request[v1.GetSongRequest]) (*connect.Response[v1.GetSongResponse], error)
 	ListSongs(context.Context, *connect.Request[v1.ListSongsRequest]) (*connect.Response[v1.ListSongsResponse], error)
@@ -325,6 +344,12 @@ func NewMusicServiceHandler(svc MusicServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(musicServiceMethods.ByName("RandomAlbums")),
 		connect.WithHandlerOptions(opts...),
 	)
+	musicServiceListArtistsHandler := connect.NewUnaryHandler(
+		MusicServiceListArtistsProcedure,
+		svc.ListArtists,
+		connect.WithSchema(musicServiceMethods.ByName("ListArtists")),
+		connect.WithHandlerOptions(opts...),
+	)
 	musicServiceGetSongHandler := connect.NewUnaryHandler(
 		MusicServiceGetSongProcedure,
 		svc.GetSong,
@@ -371,6 +396,8 @@ func NewMusicServiceHandler(svc MusicServiceHandler, opts ...connect.HandlerOpti
 			musicServiceSearchAlbumsHandler.ServeHTTP(w, r)
 		case MusicServiceRandomAlbumsProcedure:
 			musicServiceRandomAlbumsHandler.ServeHTTP(w, r)
+		case MusicServiceListArtistsProcedure:
+			musicServiceListArtistsHandler.ServeHTTP(w, r)
 		case MusicServiceGetSongProcedure:
 			musicServiceGetSongHandler.ServeHTTP(w, r)
 		case MusicServiceListSongsProcedure:
@@ -416,6 +443,10 @@ func (UnimplementedMusicServiceHandler) SearchAlbums(context.Context, *connect.R
 
 func (UnimplementedMusicServiceHandler) RandomAlbums(context.Context, *connect.Request[v1.RandomAlbumsRequest]) (*connect.Response[v1.RandomAlbumsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.music.v1.MusicService.RandomAlbums is not implemented"))
+}
+
+func (UnimplementedMusicServiceHandler) ListArtists(context.Context, *connect.Request[v1.ListArtistsRequest]) (*connect.Response[v1.ListArtistsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.music.v1.MusicService.ListArtists is not implemented"))
 }
 
 func (UnimplementedMusicServiceHandler) GetSong(context.Context, *connect.Request[v1.GetSongRequest]) (*connect.Response[v1.GetSongResponse], error) {

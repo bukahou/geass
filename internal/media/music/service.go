@@ -43,6 +43,7 @@ type Service interface {
 	ListAlbumsByCategory(ctx context.Context, category string, page, pageSize int) (*AlbumPage, error)
 	SearchAlbums(ctx context.Context, keyword string, page, pageSize int) (*AlbumPage, error)
 	RandomAlbums(ctx context.Context, category string, limit int) ([]*AlbumView, error)
+	ListArtists(ctx context.Context, limit int) ([]*ArtistView, error)
 
 	GetSong(ctx context.Context, id int64) (*SongView, error)
 	ListSongs(ctx context.Context, page, pageSize int) (*SongPage, error)
@@ -122,6 +123,50 @@ func (s *service) RandomAlbums(ctx context.Context, category string, limit int) 
 	out := make([]*AlbumView, 0, len(items))
 	for _, a := range items {
 		out = append(out, s.albumView(a))
+	}
+	return out, nil
+}
+
+// ArtistView 歌手目录的一位 (封面已拼成完整 URL)。
+type ArtistView struct {
+	ID         int64
+	Name       string
+	AlbumCount int
+	// CoverURL 空串 = 他的专辑都没有封面, 客户端画占位
+	CoverURL string
+}
+
+// artistLimit 缺省 50, 上限 200 —— 目前库里 7 位, 上限只是防御, 不是分页的替代。
+func artistLimit(limit int) int {
+	switch {
+	case limit < 1:
+		return 50
+	case limit > 200:
+		return 200
+	}
+	return limit
+}
+
+func (s *service) ListArtists(ctx context.Context, limit int) ([]*ArtistView, error) {
+	rows, err := s.repo.ListArtists(ctx, artistLimit(limit))
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		ids = append(ids, r.ID)
+	}
+	covers, err := s.repo.LatestCoverPaths(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*ArtistView, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, &ArtistView{
+			ID: r.ID, Name: r.Name, AlbumCount: r.AlbumCount,
+			// ⭐ 拼 URL 唯一来源是 URLBuilder (设计原则 #11); 路径为空时它返回空串
+			CoverURL: s.urlBuilder.BuildCoverURL(covers[r.ID]),
+		})
 	}
 	return out, nil
 }

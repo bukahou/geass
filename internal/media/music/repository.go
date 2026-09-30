@@ -17,6 +17,11 @@ type Repository interface {
 	SearchAlbums(ctx context.Context, keyword string, offset, limit int) ([]*MusicAlbum, int64, error)
 	RandomAlbums(ctx context.Context, category string, limit int) ([]*MusicAlbum, error)
 
+	// ListArtists 歌手目录: 有专辑 (作为主歌手) 的歌手 + 专辑数, 按专辑数倒序。
+	ListArtists(ctx context.Context, limit int) ([]ArtistRow, error)
+	// LatestCoverPaths 每位歌手最新一张 (按发行日) 带封面的专辑的封面路径。
+	LatestCoverPaths(ctx context.Context, artistIDs []int64) (map[int64]string, error)
+
 	GetSongByID(ctx context.Context, id int64) (*MusicSong, error)
 	ListSongs(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error)
 	ListSongsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicSong, int64, error)
@@ -27,6 +32,13 @@ type Repository interface {
 	// ListAlbumRefsBySongIDs 一次取一批歌的全部出处 (歌曲列表每行要显示专辑名)。
 	// ⛔ 不要在循环里逐首查 —— 一页 20 首就是 20 次往返。
 	ListAlbumRefsBySongIDs(ctx context.Context, songIDs []int64) (map[int64][]AlbumRefRow, error)
+}
+
+// ArtistRow 是歌手目录的一行 (聚合查询的结果形状, 不对应任何表)。
+type ArtistRow struct {
+	ID         int64  `gorm:"column:id"`
+	Name       string `gorm:"column:name"`
+	AlbumCount int    `gorm:"column:album_count"`
 }
 
 // AlbumRefRow 是"这首歌收在哪张专辑的第几首" + 那张专辑的封面 (歌曲卡片取它当封面)。
@@ -256,4 +268,69 @@ func (r *repository) songPage(base *gorm.DB, offset, limit int, order string) ([
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// artistOrder 歌手目录的排序 —— 专辑数倒序, 同数按 id 升序 (⭐ 全序: 同数的歌手顺序固定)。
+const artistOrder = "album_count DESC, music_artist.id ASC"
+
+// ListArtists 按主歌手聚合专辑数。
+//
+// ⭐ JOIN (而不是 LEFT JOIN) 是刻意的: 没有主歌手专辑的歌手 (只在合唱署名里出现) 不进目录 ——
+//
+//	点进去是空页, 等于给了一个点不动的入口。
+func (r *repository) ListArtists(ctx context.Context, limit int) ([]ArtistRow, error) {
+	var rows []ArtistRow
+	err := r.db.WithContext(ctx).
+		Table("music_artist").
+		Select("music_artist.id AS id, music_artist.name AS name, COUNT(music_album.id) AS album_count").
+		Joins("JOIN music_album ON music_album.primary_artist_id = music_artist.id").
+		Group("music_artist.id, music_artist.name").
+		Order(artistOrder).
+		Limit(limit).
+		Find(&rows).Error
+	return rows, err
+}
+
+// LatestCoverPaths 每位歌手最新一张带封面的专辑的封面路径。
+//
+// ⚠️ 刻意拆成"一次取回、在 Go 里挑第一张", ⛔ 不写关联子查询
+//
+//	(SELECT ... WHERE a.primary_artist_id = music_artist.id ORDER BY ... LIMIT 1):
+//	生产是 TiDB, 它对关联子查询的求值与 MySQL 不同 (2026-09-13 升级时踩过"提前求值"),
+//	同一条 SQL 在 dev (MySQL) 对、在 prod 错, 且不报错。
+//	这里的数据量是"几个歌手 × 几十张专辑", 取回来挑一遍比任何子查询都稳。
+func (r *repository) LatestCoverPaths(ctx context.Context, artistIDs []int64) (map[int64]string, error) {
+	if len(artistIDs) == 0 {
+		return map[int64]string{}, nil
+	}
+	var rows []coverRow
+	err := r.db.WithContext(ctx).
+		Table("music_album").
+		Select("primary_artist_id, cover_path").
+		Where("primary_artist_id IN ? AND cover_path IS NOT NULL AND cover_path <> ''", artistIDs).
+		// ⚠️ 发行日未知 (NULL) 的排在最后 —— DESC 下 MySQL/TiDB 都把 NULL 放末尾
+		Order("primary_artist_id, release_date DESC, id DESC").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return firstCoverPerArtist(rows), nil
+}
+
+// coverRow 是 LatestCoverPaths 查询的一行。
+type coverRow struct {
+	PrimaryArtistID int64  `gorm:"column:primary_artist_id"`
+	CoverPath       string `gorm:"column:cover_path"`
+}
+
+// firstCoverPerArtist 从【已按 (歌手, 发行日 DESC, id DESC) 排好】的行里, 取每位歌手的第一行。
+// ⚠️ 正确性依赖输入顺序 —— 查询的 ORDER BY 与这里是一对, ⛔ 改一边必须看另一边。
+func firstCoverPerArtist(rows []coverRow) map[int64]string {
+	out := make(map[int64]string)
+	for _, row := range rows {
+		if _, seen := out[row.PrimaryArtistID]; !seen {
+			out[row.PrimaryArtistID] = row.CoverPath
+		}
+	}
+	return out
 }
