@@ -26,17 +26,17 @@ export function ScopeChip({ selected, onClick, children, count, dot }: ScopeChip
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border-[0.5px] px-3 py-1 text-desk-caption",
-        "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-desk-accent",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full border-[0.5px] px-3 py-1 text-caption",
+        "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
         selected
-          ? "border-desk-cta-fill bg-desk-cta-fill text-desk-cta-ink"
-          : "border-desk-line bg-transparent text-desk-muted hover:text-desk-ink",
+          ? "border-cta-fill bg-cta-fill text-cta-ink"
+          : "border-line bg-transparent text-muted hover:text-ink",
       )}
     >
-      {dot === "restricted" && <span aria-hidden className="size-1.5 rounded-full bg-desk-restricted" />}
+      {dot === "restricted" && <span aria-hidden className="size-1.5 rounded-full bg-restricted" />}
       <span>{children}</span>
       {count !== undefined && (
-        <span className={cn("font-desk-mono text-desk-numeric", selected ? "opacity-70" : "text-desk-faint")}>
+        <span className={cn("font-mono text-numeric", selected ? "opacity-70" : "text-faint")}>
           {count}
         </span>
       )}

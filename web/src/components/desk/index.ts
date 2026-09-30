@@ -2,7 +2,7 @@
  * v2 改版的基础组件 (「放映厅」设计, 对齐 iOS)。
  *
  * ⭐ 页面只从这里 import; 组件内部怎么拆是这个目录自己的事。
- * ⚠️ 迁移期与旧的 components/media 等并存, 七个阶段迁完后旧组件整体删除。
+ * ⭐ 本站唯一的一套基础组件 (旧组件已于 2026-09-30 随改版整体删除, 不并存)。
  */
 export { DeskCover } from "./DeskCover";
 export { MediaCardTile } from "./MediaCardTile";

@@ -77,7 +77,7 @@ export function Shelf<T>({
         ref={scroller}
         onScroll={measure}
         aria-label={label}
-        className="desk-shelf-scroll flex snap-x gap-2.5 overflow-x-auto"
+        className="shelf-scroll flex snap-x gap-2.5 overflow-x-auto"
       >
         {items.map((item) => {
           const type = mediaTypeOf ? mediaTypeOf(item) : mediaType;
@@ -105,7 +105,7 @@ function PageButton({ side, onClick }: { side: "left" | "right"; onClick: () => 
       className={cn(
         // ⚠️ 窄屏 (<600, 触屏为主) 不出按钮; 宽屏悬停或键盘聚焦时才出现
         "absolute top-[calc(50%-1.5rem)] hidden size-8 -translate-y-1/2 items-center justify-center",
-        "rounded-full border-[0.5px] border-desk-line bg-desk-raised text-desk-ink shadow-sm",
+        "rounded-full border-[0.5px] border-line bg-raised text-ink shadow-sm",
         "opacity-0 transition-opacity focus-visible:opacity-100 group-hover/shelf:opacity-100 min-[600px]:flex",
         side === "left" ? "left-1" : "right-1",
       )}

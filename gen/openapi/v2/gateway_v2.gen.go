@@ -307,6 +307,25 @@ type AnimeSeasonCard struct {
 	Year   int       `json:"year"`
 }
 
+// AuthUser 用户信息 (登录/注册返回)
+type AuthUser struct {
+	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
+	CreatedAt     *time.Time `json:"createdAt,omitempty"`
+	Email         *string    `json:"email,omitempty"`
+	EmailVerified *bool      `json:"emailVerified,omitempty"`
+
+	// Id UUID 字符串形式
+	Id   openapi_types.UUID `json:"id"`
+	Name *string            `json:"name,omitempty"`
+
+	// Permissions 权限集; 空数组=普通用户
+	Permissions []string `json:"permissions"`
+
+	// Status active/inactive/banned
+	Status   *string `json:"status,omitempty"`
+	Username string  `json:"username"`
+}
+
 // Collection defines model for Collection.
 type Collection struct {
 	// AutoKey 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
@@ -1643,6 +1662,9 @@ type ServerInterface interface {
 	// 开始播放 —— 只更新"最近播放时间"
 	// (POST /api/v2/me/playback/started)
 	RecordPlaybackStarted(w http.ResponseWriter, r *http.Request)
+	// 我是谁 —— 当前登录用户的资料
+	// (GET /api/v2/me/profile)
+	GetMyProfile(w http.ResponseWriter, r *http.Request)
 	// 今天一部 —— 首页那张唯一的卡
 	// (GET /api/v2/me/today)
 	GetTodayPick(w http.ResponseWriter, r *http.Request)
@@ -3556,6 +3578,26 @@ func (siw *ServerInterfaceWrapper) RecordPlaybackStarted(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTodayPick operation middleware
 func (siw *ServerInterfaceWrapper) GetTodayPick(w http.ResponseWriter, r *http.Request) {
 
@@ -3844,6 +3886,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.GetPlaybackProgress)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/profile", wrapper.GetMyProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/today", wrapper.GetTodayPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/updates", wrapper.ListUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
@@ -5714,6 +5757,44 @@ func (response RecordPlaybackStarteddefaultJSONResponse) VisitRecordPlaybackStar
 	return err
 }
 
+type GetMyProfileRequestObject struct {
+}
+
+type GetMyProfileResponseObject interface {
+	VisitGetMyProfileResponse(w http.ResponseWriter) error
+}
+
+type GetMyProfile200JSONResponse AuthUser
+
+func (response GetMyProfile200JSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyProfiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMyProfiledefaultJSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTodayPickRequestObject struct {
 }
 
@@ -5974,6 +6055,9 @@ type StrictServerInterface interface {
 	// 开始播放 —— 只更新"最近播放时间"
 	// (POST /api/v2/me/playback/started)
 	RecordPlaybackStarted(ctx context.Context, request RecordPlaybackStartedRequestObject) (RecordPlaybackStartedResponseObject, error)
+	// 我是谁 —— 当前登录用户的资料
+	// (GET /api/v2/me/profile)
+	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
 	// 今天一部 —— 首页那张唯一的卡
 	// (GET /api/v2/me/today)
 	GetTodayPick(ctx context.Context, request GetTodayPickRequestObject) (GetTodayPickResponseObject, error)
@@ -7192,6 +7276,30 @@ func (sh *strictHandler) RecordPlaybackStarted(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RecordPlaybackStartedResponseObject); ok {
 		if err := validResponse.VisitRecordPlaybackStartedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyProfile operation middleware
+func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetMyProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyProfile(ctx, request.(GetMyProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
+		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

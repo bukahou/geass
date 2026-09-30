@@ -17,8 +17,8 @@ export function SectionSkeleton({ mediaType = "anime", count = 6 }: { mediaType?
     <div className="flex gap-2.5 overflow-hidden" aria-busy="true">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="shrink-0" style={{ width }}>
-          <div className="desk-skeleton rounded-desk-cover" style={{ aspectRatio: coverAspect(mediaType) }} />
-          <div className="desk-skeleton mt-1.5 h-3 w-3/4 rounded" />
+          <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect(mediaType) }} />
+          <div className="skeleton mt-1.5 h-3 w-3/4 rounded" />
         </div>
       ))}
     </div>
@@ -27,19 +27,19 @@ export function SectionSkeleton({ mediaType = "anime", count = 6 }: { mediaType?
 
 /** 空: 一句话说清楚为什么空。⛔ 不要只写"暂无数据" —— 调用方传具体原因 */
 export function SectionEmpty({ children }: { children: React.ReactNode }) {
-  return <p className="py-6 text-center text-desk-caption text-desk-muted">{children}</p>;
+  return <p className="py-6 text-center text-caption text-muted">{children}</p>;
 }
 
 /** 失败: 说明 + 只重试这一段 */
 export function SectionFailure({ onRetry }: { onRetry: () => void }) {
-  const t = useTranslations("desk.state");
+  const t = useTranslations("state");
   return (
     <div className="flex flex-col items-center gap-2 py-6">
-      <p className="text-desk-caption text-desk-muted">{t("failed")}</p>
+      <p className="text-caption text-muted">{t("failed")}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-full border-[0.5px] border-desk-line px-3 py-1 text-desk-caption text-desk-ink hover:bg-desk-sunken"
+        className="rounded-full border-[0.5px] border-line px-3 py-1 text-caption text-ink hover:bg-sunken"
       >
         {t("retry")}
       </button>
