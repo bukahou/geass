@@ -11,11 +11,6 @@ import { PageHeader } from "./PageHeader";
 
 export type PlaceholderKey =
   | "search"
-  | "history"
-  | "favorites"
-  | "follows"
-  | "collections"
-  | "diary"
   | "users";
 
 export function PagePlaceholder({ page }: { page: PlaceholderKey }) {

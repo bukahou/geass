@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import { HistoryPage } from "@/components/me/HistoryPage";
 
 export default function Page() {
-  return <PagePlaceholder page="history" />;
+  return <HistoryPage />;
 }

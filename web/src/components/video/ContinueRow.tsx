@@ -34,7 +34,14 @@ export function ContinueRow() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-serif text-section font-extrabold text-ink">{t("continue.title")}</h2>
+      <header className="flex items-baseline">
+        <h2 className="font-serif text-section font-extrabold text-ink">{t("continue.title")}</h2>
+        <span className="flex-1" />
+        {/* 这一行只放 12 张 (货架是入口, 不是清单); 更多的在历史页 */}
+        <Link href="/me/history" className="text-more text-accent-text hover:underline">
+          {t("continue.history")}
+        </Link>
+      </header>
       <Shelf
         items={state.data}
         mediaTypeOf={(s) => s.mediaType}
