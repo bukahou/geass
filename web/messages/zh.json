@@ -269,7 +269,12 @@
       "all": "全部",
       "audio_drama": "音声",
       "hanmai": "喊麦"
-    }
+    },
+    "filters": "筛选",
+    "typeHeading": "类型",
+    "subHeading": "作品类型",
+    "tagHeading": "标签",
+    "allTags": "全部标签"
   },
   "private": {
     "veil": {
