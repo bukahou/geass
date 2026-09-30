@@ -11,6 +11,7 @@ import {
   getThreedRelated,
   getUraanimeRelated,
   getVoiceRelated,
+  listAvActresses,
   listMediaTags,
   listRecentByType,
   listVoice,
@@ -54,6 +55,7 @@ function browseHrefFor(base: string) {
     const q = new URLSearchParams({ type });
     if (opts?.sub) q.set("sub", opts.sub);
     if (opts?.tag) q.set("tag", String(opts.tag));
+    else if (opts?.facet) q.set(opts.facet.key, opts.facet.value);
     else if (opts?.all) q.set("all", "1");
     return `${base}?${q}`;
   };
@@ -74,7 +76,16 @@ export const videoDomain: Domain = {
 export const privateDomain: Domain = {
   key: "private",
   types: [
-    standard("av", getAvRelated),
+    {
+      ...standard("av", getAvRelated),
+      // ⭐ 主演: 合演已在后端拆开, 按钮的数量与点进去的部数同一口径 (by-facet field=actress)
+      facet: {
+        key: "actress",
+        options: async () =>
+          ((await listAvActresses({ limit: 200 }))?.items ?? []).map((a) => ({ value: a.name, count: a.count })),
+        byValue: ({ value, limit, cursor }) => browseByFacet({ mediaType: "av", field: "actress", value, limit, cursor }),
+      },
+    },
     standard("uraanime", getUraanimeRelated),
     standard("threed", getThreedRelated),
     standard("clip", getClipRelated),

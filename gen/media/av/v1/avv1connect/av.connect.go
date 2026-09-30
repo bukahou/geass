@@ -69,6 +69,9 @@ const (
 	AVServiceListUsedTagCountsProcedure = "/media.av.v1.AVService/ListUsedTagCounts"
 	// AVServiceListActressesProcedure is the fully-qualified name of the AVService's ListActresses RPC.
 	AVServiceListActressesProcedure = "/media.av.v1.AVService/ListActresses"
+	// AVServiceListActressCountsProcedure is the fully-qualified name of the AVService's
+	// ListActressCounts RPC.
+	AVServiceListActressCountsProcedure = "/media.av.v1.AVService/ListActressCounts"
 	// AVServiceListUsedMakersProcedure is the fully-qualified name of the AVService's ListUsedMakers
 	// RPC.
 	AVServiceListUsedMakersProcedure = "/media.av.v1.AVService/ListUsedMakers"
@@ -110,6 +113,7 @@ type AVServiceClient interface {
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error)
+	ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error)
 	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
@@ -217,6 +221,12 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("ListActresses")),
 			connect.WithClientOptions(opts...),
 		),
+		listActressCounts: connect.NewClient[v1.ListActressCountsRequest, v1.ListActressCountsResponse](
+			httpClient,
+			baseURL+AVServiceListActressCountsProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListActressCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		listUsedMakers: connect.NewClient[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse](
 			httpClient,
 			baseURL+AVServiceListUsedMakersProcedure,
@@ -278,6 +288,7 @@ type aVServiceClient struct {
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listActresses          *connect.Client[v1.ListActressesRequest, v1.ListActressesResponse]
+	listActressCounts      *connect.Client[v1.ListActressCountsRequest, v1.ListActressCountsResponse]
 	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
@@ -357,6 +368,11 @@ func (c *aVServiceClient) ListActresses(ctx context.Context, req *connect.Reques
 	return c.listActresses.CallUnary(ctx, req)
 }
 
+// ListActressCounts calls media.av.v1.AVService.ListActressCounts.
+func (c *aVServiceClient) ListActressCounts(ctx context.Context, req *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error) {
+	return c.listActressCounts.CallUnary(ctx, req)
+}
+
 // ListUsedMakers calls media.av.v1.AVService.ListUsedMakers.
 func (c *aVServiceClient) ListUsedMakers(ctx context.Context, req *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
 	return c.listUsedMakers.CallUnary(ctx, req)
@@ -413,6 +429,7 @@ type AVServiceHandler interface {
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error)
+	ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error)
 	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
@@ -516,6 +533,12 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("ListActresses")),
 		connect.WithHandlerOptions(opts...),
 	)
+	aVServiceListActressCountsHandler := connect.NewUnaryHandler(
+		AVServiceListActressCountsProcedure,
+		svc.ListActressCounts,
+		connect.WithSchema(aVServiceMethods.ByName("ListActressCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	aVServiceListUsedMakersHandler := connect.NewUnaryHandler(
 		AVServiceListUsedMakersProcedure,
 		svc.ListUsedMakers,
@@ -588,6 +611,8 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case AVServiceListActressesProcedure:
 			aVServiceListActressesHandler.ServeHTTP(w, r)
+		case AVServiceListActressCountsProcedure:
+			aVServiceListActressCountsHandler.ServeHTTP(w, r)
 		case AVServiceListUsedMakersProcedure:
 			aVServiceListUsedMakersHandler.ServeHTTP(w, r)
 		case AVServiceListUsedYearsProcedure:
@@ -665,6 +690,10 @@ func (UnimplementedAVServiceHandler) ListUsedTagCounts(context.Context, *connect
 
 func (UnimplementedAVServiceHandler) ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListActresses is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListActressCounts is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {

@@ -274,7 +274,12 @@
     "tagHeading": "タグ",
     "latest": "新着",
     "allWorks": "すべての作品",
-    "more": "すべて ›"
+    "more": "すべて ›",
+    "facet": {
+      "actress": "出演"
+    },
+    "expand": "全 {n} 人を表示 ▾",
+    "collapse": "閉じる ▴"
   },
   "private": {
     "veil": {

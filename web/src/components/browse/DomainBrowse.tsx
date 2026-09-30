@@ -11,10 +11,11 @@
  *   │  电影   30  │ [  ][  ][  ][  ][  ] →
  *   └────────────┴──────────────────────────
  *
- * 右侧三种状态 (都在网址里, 可分享、后退回到上一个):
- *   ?type=x            → 货架 (上图)
- *   ?type=x&tag=12     → 该标签的完整网格
- *   ?type=x&all=1      → 这一类全部作品的完整网格
+ * 右侧四种状态 (都在网址里, 可分享、后退回到上一个):
+ *   ?type=x              → 货架 (上图)
+ *   ?type=x&tag=12       → 该标签的完整网格
+ *   ?type=av&actress=名  → 额外维度 (目前只有 av 的主演) 某个取值的完整网格
+ *   ?type=x&all=1        → 这一类全部作品的完整网格
  *
  * # ⭐ 为什么是这样 (2026-09-30 用户裁定)
  * ① 类型与标签原先是同一种胶囊上下两排, 用户反馈「几乎和 tag 标签一样了」—— 类型移到左侧栏。
@@ -22,6 +23,8 @@
  *    胶囊只告诉你"有这个标签", 货架直接让你看到这个标签下是什么片。
  * ⭐ 第一条是"最新入库" —— ⚠️ 没有它的话, 身上没有任何标签的作品在这一页上【找不到入口】。
  * ⭐ 货架懒加载: 进入视野 (提前一屏) 才取那一条的封面; 段头的名字与数量来自标签清单那一次请求, 不用等。
+ * ⭐ 额外维度 (av 的主演, 2026-09-30 用户裁定) 放在「最新入库」上方: 胶囊自动换行, 默认两行, 可展开。
+ *   它与标签【互斥】—— by-facet 一次只接一个维度; 以单人最多几十部的量, 组合筛选收益很小。
  * ⭐ 音声的 音声/喊麦 子筛选放在货架上方: 它决定下面出哪些标签 (后端只统计那一档作品身上的标签)。
  * ⚠️ 网址里没有合法的 type (手改的 / 过时的) → 回领域首页, ⛔ 不猜一个默认类型。
  */
@@ -65,7 +68,8 @@ export function DomainBrowse({ domain }: { domain: Domain }) {
   // 子筛选只认这一类配置里有的值; 其余 (手改的) 当作"全部"
   const sub = src?.subFilters?.find((f) => f.value === params.get("sub"))?.value ?? null;
   const tag = parseTag(params.get("tag"));
-  const all = tag === null && params.get("all") === "1";
+  const facetValue = tag === null && src?.facet ? params.get(src.facet.key) || null : null;
+  const all = tag === null && facetValue === null && params.get("all") === "1";
 
   useEffect(() => {
     if (!src) router.replace(domain.homeHref);
@@ -97,7 +101,7 @@ export function DomainBrowse({ domain }: { domain: Domain }) {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <TypeTabs domain={domain} current={src.mediaType} go={go} />
         {/* ⭐ key: 换类型 / 子筛选时整块重建 —— 标签清单跟着重取, 旧类型的货架不会闪一下 */}
-        <BrowseContent key={`${src.mediaType}-${sub ?? ""}`} src={src} sub={sub} tag={tag} all={all} go={go} />
+        <BrowseContent key={`${src.mediaType}-${sub ?? ""}`} src={src} sub={sub} tag={tag} facetValue={facetValue} all={all} go={go} />
       </div>
     </div>
   );
@@ -177,12 +181,14 @@ function BrowseContent({
   src,
   sub,
   tag,
+  facetValue,
   all,
   go,
 }: {
   src: TypeSource;
   sub: string | null;
   tag: number | null;
+  facetValue: string | null;
   all: boolean;
   go: Go;
 }) {
@@ -192,11 +198,11 @@ function BrowseContent({
   const tags = state.status === "loaded" ? state.data.filter((tc) => tc.name) : null;
   const back = () => go(src.mediaType, { sub });
 
-  // 完整网格: 某个标签 / 全部作品
-  if (tag !== null || all) {
+  // 完整网格: 某个标签 / 某个维度取值 (主演) / 全部作品
+  if (tag !== null || facetValue !== null || all) {
     const current = tag !== null ? tags?.find((tc) => tc.id === tag) : undefined;
     // ⚠️ 标签不在前 50 个里 (比如分享来的冷门标签) 时拿不到名字, 退回写"标签" —— 筛选本身不受影响
-    const title = all ? t("allWorks") : (current?.name ?? t("tagHeading"));
+    const title = all ? t("allWorks") : (facetValue ?? current?.name ?? t("tagHeading"));
     return (
       <>
         <header className="flex flex-col gap-1">
@@ -210,7 +216,11 @@ function BrowseContent({
           </div>
         </header>
         {/* ⭐ key 随条件变: 条件一变整张网格重建, 游标与已加载的卡片一并清空 */}
-        <PosterGrid key={`${tag ?? "all"}`} skeletonType={src.mediaType} loadPage={loaderFor(src, sub, tag)} />
+        <PosterGrid
+          key={`${tag ?? ""}-${facetValue ?? ""}`}
+          skeletonType={src.mediaType}
+          loadPage={loaderFor(src, sub, tag, facetValue)}
+        />
       </>
     );
   }
@@ -229,6 +239,14 @@ function BrowseContent({
           ))}
         </div>
       ) : null}
+
+      {src.facet && (
+        <FacetPanel
+          label={t(`facet.${src.facet.key}`)}
+          options={src.facet.options}
+          onPick={(value) => go(src.mediaType, { sub, facet: { key: src.facet!.key, value } })}
+        />
+      )}
 
       <ShelfSection
         title={t("latest")}
@@ -253,6 +271,66 @@ function BrowseContent({
         />
       ))}
     </>
+  );
+}
+
+/**
+ * 额外维度的按钮块 (主演): 胶囊自动换行, 默认只露两行, 超出时给「展开」。
+ * ⚠️ "超不超出"是量出来的 (scrollHeight > 可见高度), ⛔ 不按个数猜 —— 名字长短不一, 同样 12 个人有时一行有时两行。
+ * ⭐ 取不到或为空时整块不渲染: 它是筛选入口不是内容, 失败了不该在页面顶上占一块报错。
+ */
+function FacetPanel({
+  label,
+  options,
+  onPick,
+}: {
+  label: string;
+  options: () => Promise<{ value: string; count: number }[]>;
+  onPick: (value: string) => void;
+}) {
+  const t = useTranslations("browse");
+  const { state } = useSection(options);
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const items = state.status === "loaded" ? state.data : [];
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [items.length]);
+
+  if (state.status !== "loaded" || items.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="eyebrow">{label}</h2>
+      <div
+        ref={box}
+        // 两行胶囊的高度: 胶囊约 28px + 行距 8px
+        className={cn("flex flex-wrap gap-2", !open && "max-h-[64px] overflow-hidden")}
+      >
+        {items.map((o) => (
+          <ScopeChip key={o.value} selected={false} onClick={() => onPick(o.value)} count={o.count}>
+            {o.value}
+          </ScopeChip>
+        ))}
+      </div>
+      {(overflows || open) && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="w-fit text-more text-accent-text hover:underline"
+        >
+          {open ? t("collapse") : t("expand", { n: items.length })}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -327,8 +405,12 @@ function useInView(ref: React.RefObject<HTMLElement | null>): boolean {
   return seen;
 }
 
-function loaderFor(src: TypeSource, sub: string | null, tag: number | null): LoadPage {
+function loaderFor(src: TypeSource, sub: string | null, tag: number | null, facetValue: string | null): LoadPage {
   if (tag !== null) return (cursor) => src.byTag({ tagId: tag, limit: PAGE_SIZE, cursor });
+  if (facetValue !== null && src.facet) {
+    const facet = src.facet;
+    return (cursor) => facet.byValue({ value: facetValue, limit: PAGE_SIZE, cursor });
+  }
   return (cursor) => src.latest({ limit: PAGE_SIZE, cursor, sub: sub ?? undefined });
 }
 

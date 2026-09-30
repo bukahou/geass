@@ -35,6 +35,9 @@ type Repository interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListActresses 取所有 av 的演员名 (去重)。演员筛选器用。
 	ListActresses(ctx context.Context) ([]string, error)
+	// ListActressRowCounts 按 actress 列【原串】分组计数 (合演行是一个原串)。
+	// 拆分合演是 service 层的事, 这里只做聚合。
+	ListActressRowCounts(ctx context.Context) ([]ActressRowCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
 	ListUsedMakers(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -283,6 +286,27 @@ func (r *repository) ListActresses(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return actresses, nil
+}
+
+// ActressRowCount 是 actress 列一个原串及其行数。
+type ActressRowCount struct {
+	Actress string
+	Count   int
+}
+
+// ListActressRowCounts 按 actress 原串 GROUP BY 计数, 空值不计。
+func (r *repository) ListActressRowCounts(ctx context.Context) ([]ActressRowCount, error) {
+	var rows []ActressRowCount
+	err := r.db.WithContext(ctx).
+		Model(&AV{}).
+		Select("actress, COUNT(*) AS count").
+		Where("actress IS NOT NULL AND actress <> ''").
+		Group("actress").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 // ListUsedMakers 取 av 在用厂牌 (去重排序)。

@@ -277,6 +277,14 @@ func (e ListCollectionsParamsDomain) Valid() bool {
 	}
 }
 
+// ActressCount 一位 av 主演及其作品数 (合演已拆分)。
+type ActressCount struct {
+	Count int `json:"count"`
+
+	// Name 点按钮时原样作为 by-facet 的 value (field=actress)
+	Name string `json:"name"`
+}
+
 // AlbumRef defines model for AlbumRef.
 type AlbumRef struct {
 	// MediaId 专辑 id, 可直接打 /detail/album/{id}
@@ -1310,6 +1318,12 @@ type ListAnimeBySeasonParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListAvActressesParams defines parameters for ListAvActresses.
+type ListAvActressesParams struct {
+	// Limit 缺省 100, 最大 200
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // BrowseByFacetParams defines parameters for BrowseByFacet.
 type BrowseByFacetParams struct {
 	MediaType MediaType  `form:"mediaType" json:"mediaType"`
@@ -1578,6 +1592,9 @@ type ServerInterface interface {
 	// 相关 —— 同季度 / 同工作室 / 同题材
 	// (GET /api/v2/browse/anime/{id}/related)
 	GetAnimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
+	// (GET /api/v2/browse/av/actresses)
+	ListAvActresses(w http.ResponseWriter, r *http.Request, params ListAvActressesParams)
 	// 相关 —— 同女优 / 同片商 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -2020,6 +2037,45 @@ func (siw *ServerInterfaceWrapper) GetAnimeRelated(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAnimeRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAvActresses operation middleware
+func (siw *ServerInterfaceWrapper) ListAvActresses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAvActressesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvActresses(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3916,6 +3972,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/anime/seasons", wrapper.ListAnimeSeasons)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/anime/seasons/{year}/{season}", wrapper.ListAnimeBySeason)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/anime/{id}/related", wrapper.GetAnimeRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/av/actresses", wrapper.ListAvActresses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/av/{id}/related", wrapper.GetAvRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/by-facet", wrapper.BrowseByFacet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/clip/{id}/related", wrapper.GetClipRelated)
@@ -4272,6 +4329,47 @@ type GetAnimeRelateddefaultJSONResponse struct {
 }
 
 func (response GetAnimeRelateddefaultJSONResponse) VisitGetAnimeRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAvActressesRequestObject struct {
+	Params ListAvActressesParams
+}
+
+type ListAvActressesResponseObject interface {
+	VisitListAvActressesResponse(w http.ResponseWriter) error
+}
+
+type ListAvActresses200JSONResponse struct {
+	Items []ActressCount `json:"items"`
+}
+
+func (response ListAvActresses200JSONResponse) VisitListAvActressesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAvActressesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAvActressesdefaultJSONResponse) VisitListAvActressesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -6053,6 +6151,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同季度 / 同工作室 / 同题材
 	// (GET /api/v2/browse/anime/{id}/related)
 	GetAnimeRelated(ctx context.Context, request GetAnimeRelatedRequestObject) (GetAnimeRelatedResponseObject, error)
+	// av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
+	// (GET /api/v2/browse/av/actresses)
+	ListAvActresses(ctx context.Context, request ListAvActressesRequestObject) (ListAvActressesResponseObject, error)
 	// 相关 —— 同女优 / 同片商 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(ctx context.Context, request GetAvRelatedRequestObject) (GetAvRelatedResponseObject, error)
@@ -6413,6 +6514,32 @@ func (sh *strictHandler) GetAnimeRelated(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAnimeRelatedResponseObject); ok {
 		if err := validResponse.VisitGetAnimeRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAvActresses operation middleware
+func (sh *strictHandler) ListAvActresses(w http.ResponseWriter, r *http.Request, params ListAvActressesParams) {
+	var request ListAvActressesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAvActresses(ctx, request.(ListAvActressesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAvActresses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAvActressesResponseObject); ok {
+		if err := validResponse.VisitListAvActressesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

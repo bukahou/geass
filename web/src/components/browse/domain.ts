@@ -16,6 +16,19 @@ export interface SubFilter {
   labelKey: string;
 }
 
+/**
+ * 额外筛选维度 (目前只有 av 的「主演」): 浏览页在「最新入库」上方给一块按钮, 点一个进完整网格。
+ * ⭐ 只在需要它的那一类配置里出现 —— 组件里没有 if (type === "av")。
+ */
+export interface FacetFilter {
+  /** 网址参数名, 也是翻译键 (browse.facet.*) */
+  key: "actress";
+  /** 候选值 + 作品数 (后端已排好序, ⛔ 前端不排、不拆、不算) */
+  options: () => Promise<{ value: string; count: number }[]>;
+  /** 按某个值筛选 */
+  byValue: (p: { value: string; limit: number; cursor?: string }) => Promise<MediaCardPage>;
+}
+
 export interface TypeSource {
   mediaType: MediaType;
   /** 最新 —— 首页那一段, 以及浏览页不带标签时的网格 */
@@ -27,12 +40,15 @@ export interface TypeSource {
   /** 相关推荐 —— 每类是不同的端点 (契约: 每类推荐维度不同, ⛔ 不做 {mediaType} 分发) */
   related: (id: number) => Promise<RelatedResponse>;
   subFilters?: SubFilter[];
+  facet?: FacetFilter;
 }
 
 export interface BrowseOpts {
   tag?: number | null;
   sub?: string | null;
   all?: boolean;
+  /** 额外维度的取值: 网址里是 ?{key}={value} */
+  facet?: { key: string; value: string } | null;
 }
 
 export interface Domain {
@@ -42,7 +58,8 @@ export interface Domain {
   homeHref: string;
   /**
    * 单类浏览页的地址 (筛选状态在网址里: 可分享、可收藏、后退回到上一个筛选)。
-   * 不带 tag / all = 这一类的标签货架; tag = 该标签的完整网格; all = 这一类全部作品的完整网格。
+   * 不带 tag / all / facet = 这一类的标签货架; tag = 该标签的完整网格; facet = 该维度取值 (如某位主演) 的完整网格;
+   * all = 这一类全部作品的完整网格。三者互斥。
    */
   browseHref: (type: MediaType, opts?: BrowseOpts) => string;
 }

@@ -19,6 +19,8 @@ import type {
   ListAnimeAcrossSeasonsParams,
   ListAnimeBySeasonParams,
   ListAnimeSeasons200,
+  ListAvActresses200,
+  ListAvActressesParams,
   ListMediaTags200,
   ListMediaTagsParams,
   ListRecentByTypeParams,
@@ -330,6 +332,27 @@ export const getClipRelated = (
       );
     }
   /**
+ * ⭐ 为什么要它 (2026-09-30 Web 改版): v2 此前没有枚举主演的端点。
+ * ⭐ 合演已在后端拆开 —— actress 列里合演的写法是 "鷲尾めい, 凪ひかる",
+ * 这里拆成两位、各记 1 部。⛔ 客户端不必也不应再拆。
+ * ⭐ 与 by-facet (mediaType=av&field=actress) 同一口径: 按钮写 "48", 点进去就是 48 部。
+ * ⭐ 排序: 作品数倒序, 同数按名字升序 (全序, 两次请求顺序一致)。
+ *
+ * ⚠️ 需 content:adult (与 /browse/av/* 其余端点同一门禁)。
+ * ⚠️ 不分页: 目录很小 (dev 实测 39 位), limit 缺省 100、最大 200。
+ *
+ * @summary av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
+ */
+export const listAvActresses = (
+    params?: ListAvActressesParams,
+ ) => {
+      return orvalMutator<ListAvActresses200>(
+      {url: `/api/v2/browse/av/actresses`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
  * ⭐ 为什么要它: /browse/library 的 recentCards 上限是 6 (maxItems=6),
  * 客户端拿它做"最新入库"货架时, 减掉大图占的一张只剩 5 张, 滑两下就到头,
  * 而【契约里此前没有任何端点能拿到某一类的第 7 部最新入库】——
@@ -436,6 +459,7 @@ export type GetUraanimeRelatedResult = NonNullable<Awaited<ReturnType<typeof get
 export type GetVoiceRelatedResult = NonNullable<Awaited<ReturnType<typeof getVoiceRelated>>>
 export type GetThreedRelatedResult = NonNullable<Awaited<ReturnType<typeof getThreedRelated>>>
 export type GetClipRelatedResult = NonNullable<Awaited<ReturnType<typeof getClipRelated>>>
+export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>
 export type ListRecentByTypeResult = NonNullable<Awaited<ReturnType<typeof listRecentByType>>>
 export type ListMediaTagsResult = NonNullable<Awaited<ReturnType<typeof listMediaTags>>>
 export type BrowseByFacetResult = NonNullable<Awaited<ReturnType<typeof browseByFacet>>>
