@@ -274,7 +274,12 @@
     "tagHeading": "标签",
     "latest": "最新入库",
     "allWorks": "全部作品",
-    "more": "全部 ›"
+    "more": "全部 ›",
+    "facet": {
+      "actress": "主演"
+    },
+    "expand": "展开全部 {n} 位 ▾",
+    "collapse": "收起 ▴"
   },
   "private": {
     "veil": {

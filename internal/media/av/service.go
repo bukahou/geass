@@ -2,6 +2,8 @@ package av
 
 import (
 	"context"
+	"sort"
+	"strings"
 
 	"github.com/bukahou/geass/internal/media/shared"
 )
@@ -52,6 +54,8 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListActresses 取 av 演员列表 (去重)。
 	ListActresses(ctx context.Context) ([]string, error)
+	// ListActressCounts 主演 + 作品数: 合演按逗号拆开后各记 1 部, 作品数倒序、同数按名字升序。
+	ListActressCounts(ctx context.Context, limit int) ([]ActressCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
 	ListUsedMakers(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -247,6 +251,58 @@ func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 // ListActresses 取 av 演员列表 (去重)。透传 repo。
 func (s *service) ListActresses(ctx context.Context) ([]string, error) {
 	return s.repo.ListActresses(ctx)
+}
+
+// ActressCount 是一位主演及其作品数。
+type ActressCount struct {
+	Name  string
+	Count int
+}
+
+// ListActressCounts 主演 + 作品数。
+//
+// ⭐ 拆分合演是本模块的领域规则: 原串 "鷲尾めい, 凪ひかる" (逗号后带空格, 实测写法)
+// 拆成两位, 各记该原串的行数。⛔ 不交给网关 / 前端 —— 各拆一遍必然漂移。
+func (s *service) ListActressCounts(ctx context.Context, limit int) ([]ActressCount, error) {
+	rows, err := s.repo.ListActressRowCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return aggregateActressCounts(rows, limit), nil
+}
+
+// aggregateActressCounts 拆分合演 + 按人合计 + 排序 + 截断 (纯函数, 便于测试)。
+//
+// ⚠️ 排序是 (count DESC, name ASC) 全序: 只按 count 的话同数主演每次顺序可能不同,
+// 客户端"取前 N"会因此抖动 (与 ListUsedTagCounts 同一理由)。
+// ⚠️ 同一原串里重复的名字 ("A, A") 只记一次 —— 一部作品不能给同一人记两部。
+func aggregateActressCounts(rows []ActressRowCount, limit int) []ActressCount {
+	totals := map[string]int{}
+	for _, r := range rows {
+		seen := map[string]bool{}
+		for _, part := range strings.Split(r.Actress, ",") {
+			name := strings.TrimSpace(part)
+			if name == "" || seen[name] {
+				continue
+			}
+			seen[name] = true
+			totals[name] += r.Count
+		}
+	}
+	out := make([]ActressCount, 0, len(totals))
+	for name, n := range totals {
+		out = append(out, ActressCount{Name: name, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Name < out[j].Name
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
 }
 
 // ListUsedX 透传 repo, 取主表筛选维度在用值。

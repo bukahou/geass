@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 
+export * from './actressCount';
 export * from './albumRef';
 export * from './animeQueryV2Input';
 export * from './animeQueryV2InputOrder';
@@ -53,6 +54,8 @@ export * from './listAnimeAcrossSeasons200';
 export * from './listAnimeAcrossSeasonsParams';
 export * from './listAnimeBySeasonParams';
 export * from './listAnimeSeasons200';
+export * from './listAvActresses200';
+export * from './listAvActressesParams';
 export * from './listCollections200';
 export * from './listCollectionsDomain';
 export * from './listCollectionsParams';
