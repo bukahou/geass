@@ -14,7 +14,7 @@ import (
 
 // RESTAuthMiddleware 是 /api/* (对外 REST BFF) 的验签 + 角色中间件。
 //
-// 跟旧的 AuthMiddleware (Connect path) 平行, 但按 REST 路径前缀分类:
+// 网关唯一的验签中间件 (旧的 Connect 验签中间件已随透传路由于 2026-09-30 删除), 按 REST 路径前缀分类:
 //   - 公开前缀 (publicPrefixes): 直接放行 (media 浏览 / auth 登录注册)
 //   - 成人内容前缀 (adultPrefixes): 登录 + 具备 content:adult
 //   - admin 前缀 (adminPrefixes): 登录 + 具备 user:manage
