@@ -41,6 +41,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   // 播放条出现时, 内容区底部再让出它的高度 (4rem), 免得最后一行被盖住
   const playerOn = usePlayerStore((s) => s.queue.length > 0);
 
+  // ⭐ 按 "/" 跳到搜索 (网页的通行习惯); 正在输入框 / 可编辑区域里打字时不触发
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      e.preventDefault();
+      router.push("/search");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router]);
+
   useEffect(() => {
     if (!hydrated || isPublic || isAuthenticated) return;
     // ⭐ 带上原路径, 登录后回到这里而不是首页

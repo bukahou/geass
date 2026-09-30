@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import { SearchPage } from "@/components/search/SearchPage";
 
 export default function Page() {
-  return <PagePlaceholder page="search" />;
+  return <SearchPage />;
 }
