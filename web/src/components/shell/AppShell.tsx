@@ -25,6 +25,8 @@ import { useAuthHydrated } from "@/store/useAuthHydrated";
 import { cn } from "@/components/desk/cn";
 import { SECTIONS } from "./routes";
 import { AccountMenu } from "./AccountMenu";
+import { PlayerBar } from "@/components/music/PlayerBar";
+import { usePlayerStore } from "@/store/playerStore";
 import { usePermissions } from "./usePermissions";
 
 /** 门外的路径 —— 未登录也能看, 且不带导航 */
@@ -36,6 +38,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hydrated = useAuthHydrated();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  // 播放条出现时, 内容区底部再让出它的高度 (4rem), 免得最后一行被盖住
+  const playerOn = usePlayerStore((s) => s.queue.length > 0);
 
   useEffect(() => {
     if (!hydrated || isPublic || isAuthenticated) return;
@@ -51,7 +55,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-surface">
       <TopBar pathname={pathname} />
       {/* 窄屏给底栏让出高度 (含 iPhone 底部安全区) */}
-      <main className="min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-0">{children}</main>
+      <main
+        className={cn(
+          "min-w-0",
+          playerOn
+            ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-16"
+            : "pb-[calc(3.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-0",
+        )}
+      >
+        {children}
+      </main>
+      {/* ⭐ 播放条挂在外壳上: 切换页面它不卸载, 音乐不中断 */}
+      <PlayerBar />
       <BottomBar pathname={pathname} />
     </div>
   );

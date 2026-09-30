@@ -176,5 +176,31 @@
       "sameArtist": "同じアーティスト",
       "sameCategory": "同じカテゴリ"
     }
+  },
+  "music": {
+    "player": {
+      "label": "プレーヤー",
+      "play": "再生",
+      "pause": "一時停止",
+      "prev": "前の曲",
+      "next": "次の曲",
+      "seek": "再生位置",
+      "lyrics": "歌詞",
+      "closeLyrics": "歌詞を閉じる",
+      "close": "プレーヤーを閉じる"
+    },
+    "album": {
+      "playAll": "すべて再生",
+      "trackCount": "{n} 曲",
+      "notFound": "このアルバムは見つかりません。",
+      "types": {
+        "album": "アルバム",
+        "ep": "EP",
+        "single": "シングル",
+        "compilation": "コンピレーション",
+        "soundtrack": "サウンドトラック",
+        "other": "その他"
+      }
+    }
   }
 }

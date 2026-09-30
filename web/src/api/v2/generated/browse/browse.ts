@@ -11,8 +11,10 @@
  */
 import type {
   AnimeQueryV2Input,
+  ArtistList,
   BrowseByFacetParams,
   LibraryOverview,
+  ListAlbumArtistsParams,
   ListAnimeAcrossSeasons200,
   ListAnimeAcrossSeasonsParams,
   ListAnimeBySeasonParams,
@@ -125,6 +127,30 @@ export const randomAlbums = (
  ) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/album/random`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * ⭐ 为什么要它 (2026-09-30 Web 改版): 此前 v2 没有枚举歌手的端点, iOS 只能把全部专辑拉下来
+ * 在客户端按歌手归并计数 —— 那是聚合, 按"小前端大后端"应当在后端。
+ * ⚠️ iOS 那种做法还有一个静默缺陷: 专辑是分页的, 只翻了第一页时"歌手那一排"显示的是
+ * "前 N 张里出现过谁", 不是"库里有谁"。
+ *
+ * ⭐ 只统计【主歌手】—— 与 by-facet (field=artist) 同一口径: 目录里写"23 张", 点进去就是 23 张。
+ * ⭐ 没有主歌手专辑的歌手 (只在合唱署名里出现) 不进目录, 免得给出点进去是空页的入口。
+ * ⭐ 排序: 专辑数倒序, 同数按歌手 id 升序 (全序, 两次请求顺序一致)。
+ * ⭐ 点歌手 → GET /browse/by-facet?mediaType=album&field=artist&value={name}。
+ *
+ * ⚠️ 不分页: 目录很小 (目前 7 位), limit 缺省 50、最大 200, 超过按 200 处理不报错。
+ *
+ * @summary 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
+ */
+export const listAlbumArtists = (
+    params?: ListAlbumArtistsParams,
+ ) => {
+      return orvalMutator<ArtistList>(
+      {url: `/api/v2/browse/album/artists`, method: 'GET',
         params
     },
       );
@@ -397,6 +423,7 @@ export type ListAnimeBySeasonResult = NonNullable<Awaited<ReturnType<typeof list
 export type ListAnimeAcrossSeasonsResult = NonNullable<Awaited<ReturnType<typeof listAnimeAcrossSeasons>>>
 export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
+export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type RandomSongsResult = NonNullable<Awaited<ReturnType<typeof randomSongs>>>
 export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>
 export type QueryAnimeV2Result = NonNullable<Awaited<ReturnType<typeof queryAnimeV2>>>

@@ -1,0 +1,63 @@
+/**
+ * 音乐播放器的状态 —— 队列 + 当前是第几首 + 在不在放。
+ *
+ * ⭐ 状态在这里, <audio> 元素挂在外壳 (PlayerBar) 上: 切换页面时 store 与元素都不卸载,
+ *   所以音乐不中断。页面只调 playQueue / toggle 这类动作, ⛔ 不直接碰 <audio>。
+ * ⚠️ 不持久化: 刷新页面后队列清空。持久化需要记住"放到哪一秒"并在打开时自动续放 ——
+ *   浏览器的自动播放策略会拦住没有用户手势的播放, 做了也常常是"显示在放、其实没声音"。
+ * ⚠️ 不上报播放记录: 后端不记音乐播放历史 (业务约定), ⛔ 不要拿视频的 /me/playback 兜底。
+ */
+import { create } from "zustand";
+
+export interface Track {
+  /** 队列内唯一 —— 同一首歌可能在队列里出现两次 (两张专辑都收了它) */
+  key: string;
+  title: string;
+  artist?: string;
+  coverUrl: string;
+  /** 后端拼好的完整音频地址 (设计原则 #11) */
+  src: string;
+  durationSeconds?: number;
+  /** LRC 原文 (带时间戳); 没有歌词时缺省 */
+  lyrics?: string;
+  /** 所属专辑 —— 播放条上点封面回到专辑页 */
+  albumId?: number;
+}
+
+interface PlayerState {
+  queue: Track[];
+  index: number;
+  playing: boolean;
+  /** 从第 startIndex 首开始放这个队列 (替换当前队列) */
+  playQueue: (tracks: Track[], startIndex?: number) => void;
+  toggle: () => void;
+  setPlaying: (playing: boolean) => void;
+  next: () => void;
+  prev: () => void;
+  /** 清空并收起播放条 */
+  stop: () => void;
+}
+
+export const usePlayerStore = create<PlayerState>()((set, get) => ({
+  queue: [],
+  index: 0,
+  playing: false,
+  playQueue: (tracks, startIndex = 0) => {
+    if (tracks.length === 0) return;
+    set({ queue: tracks, index: Math.min(Math.max(startIndex, 0), tracks.length - 1), playing: true });
+  },
+  toggle: () => set((s) => ({ playing: s.queue.length > 0 ? !s.playing : false })),
+  setPlaying: (playing) => set({ playing }),
+  next: () => {
+    const { index, queue } = get();
+    // 放到最后一首之后停下, ⛔ 不自动回到第一首 —— 那会让"放完了"变成"又开始了"
+    if (index + 1 < queue.length) set({ index: index + 1, playing: true });
+    else set({ playing: false });
+  },
+  prev: () => set((s) => ({ index: Math.max(s.index - 1, 0), playing: true })),
+  stop: () => set({ queue: [], index: 0, playing: false }),
+}));
+
+export function currentTrack(s: Pick<PlayerState, "queue" | "index">): Track | undefined {
+  return s.queue[s.index];
+}
