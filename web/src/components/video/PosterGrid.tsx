@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
+import type { MediaType } from "@/api/v2/generated/model";
 import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect } from "@/components/desk";
 import { useInfiniteCards, type LoadPage } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
@@ -17,7 +18,10 @@ import { cardSubtitle } from "./cardSubtitle";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 min-[900px]:grid-cols-[repeat(auto-fill,minmax(164px,1fr))]";
 
-export function PosterGrid({ loadPage }: { loadPage: LoadPage }) {
+/**
+ * @param skeletonType 加载骨架按哪一类的封面比例画 —— 与真实卡片同形, 内容到来时不跳版
+ */
+export function PosterGrid({ loadPage, skeletonType = "anime" }: { loadPage: LoadPage; skeletonType?: MediaType }) {
   const t = useTranslations("video");
   const { items, status, fetchNext } = useInfiniteCards(loadPage);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -32,7 +36,7 @@ export function PosterGrid({ loadPage }: { loadPage: LoadPage }) {
     return () => io.disconnect();
   }, [status, fetchNext]);
 
-  if (status === "loading" && items.length === 0) return <GridSkeleton />;
+  if (status === "loading" && items.length === 0) return <GridSkeleton mediaType={skeletonType} />;
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
   if (status === "done" && items.length === 0) return <SectionEmpty>{t("grid.empty")}</SectionEmpty>;
 
@@ -56,12 +60,12 @@ export function PosterGrid({ loadPage }: { loadPage: LoadPage }) {
 }
 
 /** 首屏骨架: 按真实网格的尺寸画, 内容到来时不跳版 */
-function GridSkeleton() {
+function GridSkeleton({ mediaType }: { mediaType: MediaType }) {
   return (
     <ul className={GRID} aria-busy="true">
       {Array.from({ length: 18 }, (_, i) => (
         <li key={i}>
-          <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect("anime") }} />
+          <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect(mediaType) }} />
           <div className="skeleton mt-2 h-3.5 w-3/4 rounded" />
         </li>
       ))}

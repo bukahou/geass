@@ -85,10 +85,6 @@
   },
   "placeholder": {
     "pending": "このページは準備中です。",
-    "music": {
-      "title": "音楽",
-      "answers": "聴く —— アルバム、アーティスト、シャッフル再生。"
-    },
     "private": {
       "title": "プライベート",
       "answers": "あなただけのライブラリ —— AV、裏アニメ、3D、ショート、音声作品。"
@@ -201,6 +197,29 @@
         "soundtrack": "サウンドトラック",
         "other": "その他"
       }
+    },
+    "home": {
+      "today": "今日の一枚",
+      "tomorrow": "明日入れ替え",
+      "play": "再生",
+      "detail": "詳細",
+      "shuffle": "シャッフル再生",
+      "artists": "アーティスト",
+      "albumCount": "{n} 枚",
+      "allAlbums": "すべてのアルバム ›",
+      "allSongs": "すべての曲 ›"
+    },
+    "artist": {
+      "eyebrow": "アーティスト",
+      "albumCount": "{n} 枚のアルバム"
+    },
+    "albums": {
+      "title": "すべてのアルバム"
+    },
+    "songs": {
+      "title": "すべての曲",
+      "empty": "まだ曲がありません。",
+      "loadingMore": "読み込み中…"
     }
   }
 }
