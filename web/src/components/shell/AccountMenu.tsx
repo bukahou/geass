@@ -4,7 +4,6 @@
  * 顶栏右上角的头像菜单 —— 个人入口 (历史 / 收藏 / 在追 / 片单 / 日记 / 设置 / 用户管理) + 退出。
  *
  * ⭐ 个人的东西不占顶层: 顶层留给内容领域 (视频 / 音乐 / 私密), "我的"收在这里。
- * ⚠️ 需要权限的入口 (用户管理) 没权限就【不显示】, 而不是显示了再 403。
  * ⚠️ 关闭时机: 点外面 / 按 Esc / 跳转之后 —— 少一个都会出现"菜单关不掉"或"跳走了菜单还开着"。
  */
 import Link from "next/link";
@@ -15,7 +14,6 @@ import { revokeSession } from "@/api/auth";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/components/desk/cn";
 import { ME_LINKS } from "./routes";
-import { usePermissions } from "./usePermissions";
 
 export function AccountMenu() {
   const t = useTranslations("me");
@@ -25,7 +23,6 @@ export function AccountMenu() {
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const logout = useAuthStore((s) => s.logout);
-  const can = usePermissions();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -78,7 +75,7 @@ export function AccountMenu() {
             <p className="truncate text-row-title font-semibold text-ink">{name}</p>
             <p className="truncate font-mono text-numeric text-faint">@{user?.username}</p>
           </div>
-          {ME_LINKS.filter((l) => !l.requires || can(l.requires)).map((l) => (
+          {ME_LINKS.map((l) => (
             <Link
               key={l.key}
               href={l.href}

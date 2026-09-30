@@ -66,8 +66,7 @@
       "follows": "フォロー中",
       "collections": "リスト",
       "diary": "日記",
-      "settings": "設定",
-      "users": "ユーザー管理"
+      "settings": "設定"
     },
     "filterAll": "すべて",
     "loading": "読み込み中…",
@@ -105,13 +104,6 @@
   "permission": {
     "title": "このページには追加の権限が必要です",
     "hint": "このコンテンツの権限がまだ付与されていません。管理者に連絡してください。"
-  },
-  "placeholder": {
-    "pending": "このページは準備中です。",
-    "users": {
-      "title": "ユーザー管理",
-      "answers": "アカウントと権限の付与。"
-    }
   },
   "work": {
     "play": "再生",

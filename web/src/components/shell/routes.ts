@@ -18,7 +18,6 @@ import type { MediaType } from "@/api/v2/generated/model";
 import { privateDomain } from "@/components/browse/domains";
 
 export const PERM_ADULT = "content:adult";
-export const PERM_USER_MANAGE = "user:manage";
 
 export interface NavSection {
   key: "video" | "music" | "private";
@@ -36,11 +35,14 @@ export const SECTIONS: NavSection[] = [
   { key: "private", href: "/private", icon: Lock, requires: PERM_ADULT, owns: (p) => p.startsWith("/private") },
 ];
 
-/** 头像菜单 / 「我」页里的个人入口 */
+/**
+ * 头像菜单 / 「我」页里的个人入口。
+ * ⛔ 这里没有「用户管理」: Web 不放任何管理功能 (用户 2026-09-30 裁定) ——
+ *   简略的用户管理在 iOS, 大范围的管理在管理后台 (cc)。
+ */
 export interface MeLink {
-  key: "history" | "favorites" | "follows" | "collections" | "diary" | "settings" | "users";
+  key: "history" | "favorites" | "follows" | "collections" | "diary" | "settings";
   href: string;
-  requires?: string;
 }
 
 export const ME_LINKS: MeLink[] = [
@@ -50,7 +52,6 @@ export const ME_LINKS: MeLink[] = [
   { key: "collections", href: "/me/collections" },
   { key: "diary", href: "/me/diary" },
   { key: "settings", href: "/me" },
-  { key: "users", href: "/me/users", requires: PERM_USER_MANAGE },
 ];
 
 /**
