@@ -176,5 +176,31 @@
       "sameArtist": "同一歌手",
       "sameCategory": "同一分类"
     }
+  },
+  "music": {
+    "player": {
+      "label": "播放器",
+      "play": "播放",
+      "pause": "暂停",
+      "prev": "上一首",
+      "next": "下一首",
+      "seek": "播放进度",
+      "lyrics": "歌词",
+      "closeLyrics": "收起歌词",
+      "close": "关闭播放器"
+    },
+    "album": {
+      "playAll": "播放全部",
+      "trackCount": "{n} 首",
+      "notFound": "找不到这张专辑。",
+      "types": {
+        "album": "专辑",
+        "ep": "EP",
+        "single": "单曲",
+        "compilation": "合辑",
+        "soundtrack": "原声",
+        "other": "其他"
+      }
+    }
   }
 }
