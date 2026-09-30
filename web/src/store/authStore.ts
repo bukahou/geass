@@ -3,17 +3,20 @@
  * Auth Store (Zustand)
  * ========================================
  * 认证状态管理，支持 Token 持久化和 SSR
+ *
+ * ⭐ 用户类型直接用 v2 契约的 AuthUser, ⛔ 不再映射成自造的 User —— 那层映射当初是
+ *   为了"改动最小"做的兼容, 改版裁定不留兼容层 (2026-09-30)。
  */
 import { registerTokenSink } from "@/api/core/request";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { User } from "@/types/auth";
+import type { AuthUser } from "@/api/v2/generated/model";
 
 // ========== Types ==========
 
 interface AuthState {
   // 状态
-  user: User | null;
+  user: AuthUser | null;
   token: string | null; // accessToken (放 Authorization)
   refreshToken: string | null; // 长期 token, 用于换新 accessToken
   isLoading: boolean;
@@ -21,14 +24,14 @@ interface AuthState {
   tokenExpiry: number | null; // Token 过期时间戳
 
   // 方法
-  setUser: (user: User | null) => void;
+  setUser: (user: AuthUser | null) => void;
   setToken: (token: string | null, expiresIn?: number) => void;
-  login: (user: User, token: string, refreshToken: string, expiresIn?: number) => void;
+  login: (user: AuthUser, token: string, refreshToken: string, expiresIn?: number) => void;
   logout: () => void;
   checkTokenExpiry: () => boolean;
   setLoading: (loading: boolean) => void;
   hydrate: () => void;
-  updateUser: (updates: Partial<User>) => void;
+  updateUser: (updates: Partial<AuthUser>) => void;
 }
 
 // ========== Constants ==========
@@ -149,6 +152,21 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: STORAGE_KEY,
+      /*
+       * ⭐ version 2 = 用户结构换成 AuthUser (id / avatarUrl …)。
+       * 浏览器里存着旧结构 (userID / avatar …) 的登录态, 读进来就是字段对不上。
+       * ⇒ 版本不符时【整个作废】, 等价于让大家重新登录一次。
+       * ⛔ 不做字段迁移 —— 那又是一层兼容; ⛔ 也不改 STORAGE_KEY —— 旧键会永远留在用户浏览器里。
+       * ⚠️ request.ts 按 STORAGE_KEY 读 state.token / state.refreshToken, 这两个字段名不能动。
+       */
+      version: 2,
+      migrate: () => ({
+        user: null,
+        token: null,
+        refreshToken: null,
+        tokenExpiry: null,
+        isAuthenticated: false,
+      }),
       storage: createJSONStorage(() => {
         // SSR 安全: 服务端返回空存储
         if (typeof window === "undefined") {

@@ -27,7 +27,7 @@ interface DeskCoverProps {
 export function DeskCover({ url, aspect, alt = "", className }: DeskCoverProps) {
   return (
     <div
-      className={cn("relative w-full overflow-hidden rounded-desk-cover bg-desk-sunken", className)}
+      className={cn("relative w-full overflow-hidden rounded-cover bg-sunken", className)}
       style={{ aspectRatio: aspect }}
     >
       {url === "" ? (
@@ -54,7 +54,7 @@ export function DeskCover({ url, aspect, alt = "", className }: DeskCoverProps) 
         </>
       )}
       {/* 0.5px 卡沿 —— 画在最上层, 否则浅色封面会和底色糊成一片 */}
-      <span className="pointer-events-none absolute inset-0 rounded-desk-cover ring-[0.5px] ring-inset ring-desk-line" />
+      <span className="pointer-events-none absolute inset-0 rounded-cover ring-[0.5px] ring-inset ring-line" />
     </div>
   );
 }

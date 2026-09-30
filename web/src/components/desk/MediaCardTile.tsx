@@ -28,27 +28,27 @@ export function MediaCardTile({ card, subtitle, badge, highlight, progress, clas
       <div className="relative">
         <DeskCover url={card.coverUrl} aspect={coverAspect(card.mediaType)} alt={card.title} />
         {badge && (
-          <span className="absolute right-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 font-desk-mono text-desk-numeric text-white">
+          <span className="absolute right-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 font-mono text-numeric text-white">
             {badge}
           </span>
         )}
         {highlight && (
-          <span className="absolute left-1.5 top-1.5 rounded bg-desk-accent px-1.5 py-0.5 text-desk-card-sub font-semibold text-white">
+          <span className="absolute left-1.5 top-1.5 rounded bg-accent px-1.5 py-0.5 text-card-sub font-semibold text-white">
             {highlight}
           </span>
         )}
         {progress !== undefined && (
-          <div className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-b-desk-cover bg-white/25">
+          <div className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-b-cover bg-white/25">
             <div
-              className="h-full bg-desk-accent"
+              className="h-full bg-accent"
               style={{ width: `${Math.min(Math.max(progress, 0), 1) * 100}%` }}
             />
           </div>
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-px">
-        <span className="truncate text-desk-card-title font-medium text-desk-ink">{card.title}</span>
-        {subtitle && <span className="truncate text-desk-card-sub text-desk-faint">{subtitle}</span>}
+        <span className="truncate text-card-title font-medium text-ink">{card.title}</span>
+        {subtitle && <span className="truncate text-card-sub text-faint">{subtitle}</span>}
       </div>
     </div>
   );

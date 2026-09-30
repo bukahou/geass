@@ -10,6 +10,6 @@ import { useTranslations } from "next-intl";
 import type { MediaType } from "@/api/v2/generated/model";
 
 export function useMediaTypeLabel(): (mediaType: MediaType) => string {
-  const t = useTranslations("desk.mediaType");
+  const t = useTranslations("mediaType");
   return (mediaType) => t(mediaType);
 }

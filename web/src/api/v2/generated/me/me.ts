@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AuthUser,
   CheckFavorites200,
   CheckFavoritesParams,
   CheckFollows200,
@@ -388,6 +389,31 @@ export const getTodayPick = (
     },
       );
     }
+  /**
+ * ⭐ v2 第一个【账号】端点 (2026-09-30 Web 改版补入)。此前"当前用户"只在 v1
+ * (POST /api/user/info), 于是 Web 与 iOS 都得为这一个接口带着两份契约 ——
+ * Web 改版裁定"不留 v1 残留", 所以在这里补齐。
+ *
+ * ⭐ 谁用它: 第三方登录 (akasha) 的回调页。回调从 URL fragment 拿到 token,
+ * 【响应里没有用户】, 只能再问一次"我是谁"。
+ * ⚠️ 密码登录【用不着】它 —— /api/auth/login 的 AuthResult 已经带着 user。
+ *
+ * ⚠️ 权限以【这里返回的 permissions】为准, 不以登录那一刻缓存的为准:
+ * 管理员授权后, 客户端重新拉一次本端点即可生效, 不必重新登录。
+ * 空数组是正常状态 (新注册与 akasha 首登都是零权限), ⛔ 不要解释成"未加载"。
+ *
+ * ⛔ 改资料 / 改密 / 改邮箱【不在这一批】—— 等"我"那一页做到时再补, 不预先加。
+ *
+ * @summary 我是谁 —— 当前登录用户的资料
+ */
+export const getMyProfile = (
+
+ ) => {
+      return orvalMutator<AuthUser>(
+      {url: `/api/v2/me/profile`, method: 'GET'
+    },
+      );
+    }
   export type ListContinueWatchingResult = NonNullable<Awaited<ReturnType<typeof listContinueWatching>>>
 export type ListHistoryResult = NonNullable<Awaited<ReturnType<typeof listHistory>>>
 export type RecordPlaybackStartedResult = NonNullable<Awaited<ReturnType<typeof recordPlaybackStarted>>>
@@ -410,3 +436,4 @@ export type DeleteCollectionResult = NonNullable<Awaited<ReturnType<typeof delet
 export type AddCollectionItemResult = NonNullable<Awaited<ReturnType<typeof addCollectionItem>>>
 export type RemoveCollectionItemResult = NonNullable<Awaited<ReturnType<typeof removeCollectionItem>>>
 export type GetTodayPickResult = NonNullable<Awaited<ReturnType<typeof getTodayPick>>>
+export type GetMyProfileResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>

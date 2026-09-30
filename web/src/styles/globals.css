@@ -1,235 +1,185 @@
 @import "tailwindcss";
-/* v2 改版的「放映厅」令牌 (desk- 前缀, 与下面的旧令牌并存到迁移完成) */
-@import "./desk.css";
 
-/* Enable class-based dark mode for Tailwind v4 */
-@variant dark (&:where(.dark, .dark *));
+/*
+ * ========================================
+ * 「放映厅」—— 本站唯一的设计系统
+ * ========================================
+ *
+ * 真理源: iOS `geass-mobile/Geass/V2/DeskTheme.swift`。⭐ 两端一套值, 改色先改那边。
+ * 幕布是压到几乎看不见的墨绿, 唯一的光是琥珀。
+ *
+ * # 纪律 (照搬 iOS)
+ * ⭐ 色彩只给封面和"正在进行"; 界面骨架无彩。琥珀出现的地方就是"这件事还在继续"
+ *   (进度条、新集角标、正在放的那一首), ⛔ 不拿它当装饰色。
+ *
+ * # 对比度 (iOS 侧实测算过, WCAG AA 正文 4.5:1)
+ * ⚠️ 2026-09-12 浅色底整体压深一档 (#f0f3f0 → #d5e1d8), 随之调了 faint 等字色。
+ *   ⛔ 不能只改底色不改字色 —— 底一深, 压在上面的文字对比度全掉。
+ * ⚠️ accent #a3690f 写正文只有 4.09:1 ⇒ 文字一律用 accent-text; accent 只给填充/图形。
+ *
+ * # 明暗
+ * 跟随系统, 浅色为主场 (与 iOS 一致)。⛔ 没有手动切换, 也没有写死深色。
+ */
 
 :root {
-  /* Light theme colors - Clean and modern */
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card-bg: #ffffff;
-  --card-border: #e2e8f0;
-  --sidebar-bg: #ffffff;
-  --nav-bg: rgba(255, 255, 255, 0.95);
-  --nav-border: #e2e8f0;
+  /* ── 底与面 ── */
+  /* 页面底色: 卡片浮在它上面, 必须【明显比卡片深】, 否则"卡"读不出来 */
+  --surface: #d5e1d8;
+  /* 浮起一层 (卡片) */
+  --raised: #f4f8f4;
+  /* 再沉一层 (选中背板、空格子、占位) —— ⚠️ 必须比 surface 【深】, ⛔ 不是浅 */
+  --sunken: #c5d3c9;
 
-  /* Accent colors - Geass inspired purple/red theme */
-  --primary: #7c3aed;
-  --primary-hover: #6d28d9;
-  --primary-light: #ede9fe;
-  --secondary: #dc2626;
-  --secondary-hover: #b91c1c;
+  /* ── 文字 (三档, 全部 ≥ 4.5:1) ── */
+  --ink: #161d19;
+  --muted: #4a544e;
+  /* 三级文字 (时长、集号) —— 小号等宽字最容易被色差吃掉, 所以它也必须达标 */
+  --faint: #57625b;
 
-  /* Text colors */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
+  /* ── 线 ── */
+  --line: #beccc1;
+  --hairline: #cedad0;
 
-  /* Border colors */
-  --border-color: #e2e8f0;
-  --border-hover: #cbd5e1;
+  /* ── 琥珀 (唯一的有彩色) ── */
+  --accent: #a3690f;       /* 填充: 进度条、角标背板。⛔ 不写正文 */
+  --accent-text: #8a5709;  /* 文字用 (4.52:1) */
+  --accent-soft: #f2e6cc;  /* 压在【卡片】上而不是页面底上, 不随 surface 走 */
 
-  /* Gradient accents */
-  --gradient-primary: linear-gradient(135deg, #7c3aed 0%, #dc2626 100%);
-  --gradient-secondary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  /* ── 语义色 (与琥珀分开: accent 表达"进行中", 这些表达"好/坏") ── */
+  --ok: #2f7a4f;
+  --warn: #b3402e;
+  --restricted: #7d4f86;   /* 私密空间标记: 压暗的紫, 与琥珀分得开又不抢 */
+
+  /* ── 反色 CTA (主按钮: 墨底纸字, 无彩) ── */
+  --cta-fill: #161d19;
+  --cta-ink: #f4f8f4;
+
+  color-scheme: light;
 }
 
-.dark {
-  /* Dark theme colors - Elegant and immersive */
-  --background: #0a0a0f;
-  --foreground: #f1f5f9;
-  --card-bg: #111118;
-  --card-border: #1e1e2e;
-  --sidebar-bg: #0d0d12;
-  --nav-bg: rgba(10, 10, 15, 0.95);
-  --nav-border: #1e1e2e;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #141917;
+    --raised: #1b211e;
+    --sunken: #242b27;
 
-  /* Primary stays vibrant in dark mode */
-  --primary: #8b5cf6;
-  --primary-hover: #7c3aed;
-  --primary-light: #1e1b4b;
-  --secondary: #ef4444;
-  --secondary-hover: #dc2626;
+    --ink: #e8ede9;
+    --muted: #9aa69f;
+    --faint: #7c8781;        /* iOS 侧由 3.02:1 提到 4.88:1 */
 
-  /* Text colors */
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+    --line: #2c3531;
+    --hairline: #242c28;
 
-  /* Border colors */
-  --border-color: #1e1e2e;
-  --border-hover: #2d2d3f;
+    --accent: #d9a441;
+    --accent-text: #d9a441;
+    --accent-soft: #3a2f14;
+
+    --ok: #5fae7f;
+    --warn: #d9705c;
+    --restricted: #b586bb;
+
+    --cta-fill: #e8ede9;
+    --cta-ink: #141917;
+
+    color-scheme: dark;
+  }
+}
+
+/*
+ * 暴露给 Tailwind v4 —— 写 bg-surface / text-ink / border-line。
+ * ⭐ inline: 工具类直接引用上面的变量, 明暗切换时跟着变 (而不是在构建期把值烤死)。
+ */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-restricted: var(--restricted);
+  --color-cta-fill: var(--cta-fill);
+  --color-cta-ink: var(--cta-ink);
+
+  /*
+   * 衬线 —— ⭐ 区块标题的衬线是这套设计最认得出的特征, ⛔ 不要换成无衬线。
+   * ⚠️ 用【系统自带】的中日文衬线, ⛔ 不加载 CJK 网络字体: 一个字重就是几 MB,
+   *   而标题只有几十个字 (2026-09-30 方案裁定)。
+   * 顺序: 苹果中文宋体 → 苹果/Win 日文明朝 → Linux/Android 的思源宋体 → 兜底。
+   * ⭐ 直接覆盖 Tailwind 内置的 font-serif / font-mono, 不另起名字。
+   */
+  --font-serif: "Songti SC", "STSong", "Hiragino Mincho ProN", "Yu Mincho",
+    "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  /* 数字与集号: 等宽, 一列数字对齐了整页才稳 */
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /*
+   * 字号刻度 (iOS DeskType) —— 写 text-section / text-card-title。
+   * ⚠️ iOS 的值是按【手机的观看距离】定的; 桌面坐得更远, 很可能要整体放大一档。
+   * ⭐ 所以集中在这里: 到时只改这一处, ⛔ 不要在组件里散写 text-[11.5px]。
+   */
+  --text-page: 28px;        /* 页面大标题 —— 衬线 900 */
+  --text-section: 17px;     /* 区块标题 —— 衬线 800, 这套设计的招牌 */
+  --text-index: 16px;       /* 目录行标题 —— 衬线 800 */
+  --text-stat: 22px;        /* 大数字 —— 衬线 900 */
+  --text-row-title: 13px;
+  --text-caption: 12px;
+  --text-card-title: 11.5px;
+  --text-row-meta: 11.5px;
+  --text-numeric: 11px;     /* 等宽 */
+  --text-more: 11px;        /* 区块右侧的次要文案 */
+  --text-card-sub: 10.5px;
+
+  /* 圆角 (iOS DeskRadius): 封面 8 / 面板 10 / 模块卡 12 */
+  --radius-cover: 8px;
+  --radius-panel: 10px;
+  --radius-card: 12px;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-  line-height: 1.6;
-  overflow-x: hidden;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK SC", Meiryo, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/*
+ * Eyebrow —— 标题上方那行小字。
+ * ⚠️ 字距和大写是它的全部特征, 去掉就只是一行普通小字了。
+ */
+.eyebrow {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
-}
-
-/* Media card styles */
-.media-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  overflow: hidden;
-  transition: all 0.3s ease;
-}
-
-.media-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(124, 58, 237, 0.15);
-  border-color: var(--primary);
-}
-
-.dark .media-card:hover {
-  box-shadow: 0 12px 40px rgba(139, 92, 246, 0.2);
-}
-
-/* Button styles */
-.btn-primary {
-  background: var(--gradient-primary);
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  font-weight: 500;
-  transition: all 0.2s ease;
-}
-
-.btn-primary:hover {
-  opacity: 0.9;
-  transform: scale(1.02);
-}
-
-/* Glass effect */
-.glass {
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.dark .glass {
-  background: rgba(10, 10, 15, 0.85);
-}
-
-/* Animations */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.3s ease forwards;
-}
-
-/* Loading skeleton */
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--card-border) 25%,
-    var(--card-bg) 50%,
-    var(--card-border) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-}
-
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-/* Focus styles (键盘导航焦点指示 — 按钮/链接等) */
-*:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-/* 表单控件豁免全局 outline: 各自已有 focus 设计 (容器 ring / 边框变色 / caret),
-   全局 outline 在 overflow-hidden 布局中会被裁成残缺线条 (音乐搜索栏竖线 bug) */
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: none;
-}
-
-/* Gradient text */
-.gradient-text {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Slow pulse animation for music player */
-@keyframes pulse-slow {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
-  }
-  50% {
-    transform: scale(1.02);
-    box-shadow: 0 0 40px 10px rgba(34, 197, 94, 0.2);
-  }
-}
-
-.animate-pulse-slow {
-  animation: pulse-slow 3s ease-in-out infinite;
-}
-
-/* 横滑容器隐藏滚动条 (首页 shelf / 筛选胶囊行) */
-.scrollbar-none {
+/* 横向货架: 滚得动, 但不露滚动条 (滚动条会在每一条货架下面各画一道线) */
+.shelf-scroll {
   scrollbar-width: none;
-  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
 }
-.scrollbar-none::-webkit-scrollbar {
+.shelf-scroll::-webkit-scrollbar {
   display: none;
 }
 
-/* 输入光标统一主题紫 (深色底上默认白色 caret 突兀) */
-input,
-textarea {
-  caret-color: #a78bfa; /* violet-400 */
+/* 骨架屏的呼吸 —— ⭐ 占位用骨架而不是转圈; 用户开了"减少动态效果"就不动 */
+@keyframes breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.skeleton {
+  background: var(--sunken);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
 }

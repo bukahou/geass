@@ -29,18 +29,18 @@ export function DeskCard({ title, trailing, scrolls = false, className, bodyClas
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col rounded-desk-card border-[0.5px] border-desk-line bg-desk-raised",
+        "flex min-w-0 flex-col rounded-card border-[0.5px] border-line bg-raised",
         className,
       )}
     >
       {hasHeader && (
         <header className="flex items-baseline gap-1.5 px-3 pb-2 pt-3">
           {title !== undefined && (
-            <h2 className="font-desk-serif text-desk-section font-extrabold text-desk-ink">{title}</h2>
+            <h2 className="font-serif text-section font-extrabold text-ink">{title}</h2>
           )}
           <span className="flex-1" />
           {trailing !== undefined && (
-            <span className="font-desk-mono text-desk-more text-desk-muted">{trailing}</span>
+            <span className="font-mono text-more text-muted">{trailing}</span>
           )}
         </header>
       )}
