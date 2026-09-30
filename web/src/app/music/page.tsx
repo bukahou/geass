@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import { MusicHome } from "@/components/music/MusicHome";
 
 export default function Page() {
-  return <PagePlaceholder page="music" />;
+  return <MusicHome />;
 }

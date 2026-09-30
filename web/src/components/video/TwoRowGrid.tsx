@@ -14,7 +14,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { MediaCard } from "@/api/v2/generated/model";
+import type { MediaCard, MediaType } from "@/api/v2/generated/model";
 import { MediaCardTile, coverAspect } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { cardSubtitle } from "./cardSubtitle";
@@ -29,7 +29,7 @@ export function columnsFor(width: number): number {
   return Math.max(2, Math.floor((width + GAP) / (min + GAP)));
 }
 
-export function TwoRowGrid({ items }: { items: MediaCard[] | null }) {
+export function TwoRowGrid({ items, skeletonType = "anime" }: { items: MediaCard[] | null; skeletonType?: MediaType }) {
   const t = useTranslations("video");
   const box = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(6);
@@ -49,7 +49,7 @@ export function TwoRowGrid({ items }: { items: MediaCard[] | null }) {
         <div className="grid" style={style} aria-busy="true">
           {Array.from({ length: cols * 2 }, (_, i) => (
             <div key={i}>
-              <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect("anime") }} />
+              <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect(skeletonType) }} />
               <div className="skeleton mt-2 h-3.5 w-3/4 rounded" />
             </div>
           ))}
