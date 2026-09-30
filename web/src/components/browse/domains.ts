@@ -16,7 +16,7 @@ import {
   listVoice,
 } from "@/api/v2/generated/browse/browse";
 import { ListMediaTagsVoiceType, ListVoiceVoiceType, type MediaType, type RelatedResponse } from "@/api/v2/generated/model";
-import type { Domain, TypeSource } from "./domain";
+import type { BrowseOpts, Domain, TypeSource } from "./domain";
 
 /** 普通类型: 最新 = /browse/{type}/recent, 标签 = /browse/{type}/tags, 按标签 = by-facet */
 function standard(mediaType: MediaType, related: (id: number) => Promise<RelatedResponse>): TypeSource {
@@ -50,10 +50,11 @@ const voice: TypeSource = {
 };
 
 function browseHrefFor(base: string) {
-  return (type: MediaType, opts?: { tag?: number | null; sub?: string | null }) => {
+  return (type: MediaType, opts?: BrowseOpts) => {
     const q = new URLSearchParams({ type });
     if (opts?.sub) q.set("sub", opts.sub);
     if (opts?.tag) q.set("tag", String(opts.tag));
+    else if (opts?.all) q.set("all", "1");
     return `${base}?${q}`;
   };
 }
