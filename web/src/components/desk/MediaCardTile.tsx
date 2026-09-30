@@ -25,7 +25,8 @@ interface MediaCardTileProps {
 export function MediaCardTile({ card, subtitle, badge, highlight, progress, className }: MediaCardTileProps) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <div className="relative">
+      {/* ⭐ 悬停微浮起 —— 网页的可点提示。由外层链接的 group 驱动, 卡片自己不知道自己可点 */}
+      <div className="relative transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
         <DeskCover url={card.coverUrl} aspect={coverAspect(card.mediaType)} alt={card.title} />
         {badge && (
           <span className="absolute right-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 font-mono text-numeric text-white">
@@ -47,7 +48,7 @@ export function MediaCardTile({ card, subtitle, badge, highlight, progress, clas
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-px">
-        <span className="truncate text-card-title font-medium text-ink">{card.title}</span>
+        <span className="truncate text-card-title font-medium text-ink group-hover:text-accent-text">{card.title}</span>
         {subtitle && <span className="truncate text-card-sub text-faint">{subtitle}</span>}
       </div>
     </div>

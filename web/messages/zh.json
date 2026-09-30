@@ -2,7 +2,6 @@
   "tabs": {
     "label": "主导航",
     "home": "首页",
-    "library": "片库",
     "music": "音乐",
     "diary": "日记",
     "me": "我"
@@ -25,14 +24,6 @@
   },
   "home": {
     "title": "首页",
-    "refresh": "刷新",
-    "greeting": {
-      "morning": "早上好",
-      "noon": "中午好",
-      "afternoon": "下午好",
-      "evening": "晚上好",
-      "night": "夜深了"
-    },
     "relative": {
       "today": "今天",
       "yesterday": "昨天",
@@ -43,21 +34,15 @@
       "completed": "全 {n} 集"
     },
     "continue": {
-      "title": "正在看",
-      "empty": "还没有看到一半的作品 —— 点开一部, 它就会出现在这里。"
+      "title": "继续看"
     },
-    "today": {
-      "watch": "看",
-      "listen": "听",
-      "tomorrow": "明天换",
-      "play": "播放",
-      "detail": "详情",
-      "empty": "库里还没有可挑的。"
+    "filter": {
+      "all": "全部"
     },
-    "recent": {
-      "title": "最新入库",
-      "library": "片库 ›",
-      "music": "音乐 ›"
+    "grid": {
+      "empty": "这里还没有作品。",
+      "loadingMore": "加载中…",
+      "end": "已经到底了。"
     }
   },
   "auth": {
@@ -88,9 +73,6 @@
   },
   "placeholder": {
     "pending": "这一页还在做。",
-    "library": {
-      "answers": "我有什么 —— 按类型、按标签翻整个片库。"
-    },
     "music": {
       "answers": "听 —— 专辑、歌手与随机播放。"
     },

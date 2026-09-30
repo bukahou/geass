@@ -120,21 +120,22 @@
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /*
-   * 字号刻度 (iOS DeskType) —— 写 text-section / text-card-title。
-   * ⚠️ iOS 的值是按【手机的观看距离】定的; 桌面坐得更远, 很可能要整体放大一档。
-   * ⭐ 所以集中在这里: 到时只改这一处, ⛔ 不要在组件里散写 text-[11.5px]。
+   * 字号刻度 —— 写 text-section / text-card-title。
+   * ⚠️ 2026-09-30 比 iOS 整体放大一档: iOS 的值按【手机的观看距离】定, 桌面坐得更远,
+   *   原样搬过来卡片标题只有 11.5px (用户看过后指出不像网页的原因之一)。
+   * ⭐ 集中在这里, ⛔ 不要在组件里散写 text-[14px]。
    */
-  --text-page: 28px;        /* 页面大标题 —— 衬线 900 */
-  --text-section: 17px;     /* 区块标题 —— 衬线 800, 这套设计的招牌 */
-  --text-index: 16px;       /* 目录行标题 —— 衬线 800 */
-  --text-stat: 22px;        /* 大数字 —— 衬线 900 */
-  --text-row-title: 13px;
-  --text-caption: 12px;
-  --text-card-title: 11.5px;
-  --text-row-meta: 11.5px;
-  --text-numeric: 11px;     /* 等宽 */
-  --text-more: 11px;        /* 区块右侧的次要文案 */
-  --text-card-sub: 10.5px;
+  --text-page: 30px;        /* 页面大标题 —— 衬线 900 */
+  --text-section: 20px;     /* 区块标题 —— 衬线 800, 这套设计的招牌 */
+  --text-index: 18px;       /* 目录行标题 —— 衬线 800 */
+  --text-stat: 24px;        /* 大数字 —— 衬线 900 */
+  --text-row-title: 15px;
+  --text-caption: 13px;
+  --text-card-title: 14px;
+  --text-row-meta: 13px;
+  --text-numeric: 12px;     /* 等宽 */
+  --text-more: 13px;        /* 区块右侧的次要文案 */
+  --text-card-sub: 12.5px;
 
   /* 圆角 (iOS DeskRadius): 封面 8 / 面板 10 / 模块卡 12 */
   --radius-cover: 8px;
