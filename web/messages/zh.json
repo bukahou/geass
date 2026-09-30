@@ -336,5 +336,23 @@
     "loadFailed": "加载用户列表失败",
     "prev": "上一页",
     "next": "下一页"
+  },
+  "desk": {
+    "mediaType": {
+      "anime": "动漫",
+      "drama": "剧集",
+      "movie": "电影",
+      "album": "专辑",
+      "av": "AV",
+      "uraanime": "里番",
+      "threed": "3D",
+      "clip": "短剧",
+      "voice": "音声",
+      "song": "歌曲"
+    },
+    "state": {
+      "failed": "这一块没取到。",
+      "retry": "重试"
+    }
   }
 }

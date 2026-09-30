@@ -336,5 +336,23 @@
     "loadFailed": "ユーザー一覧の取得に失敗しました",
     "prev": "前へ",
     "next": "次へ"
+  },
+  "desk": {
+    "mediaType": {
+      "anime": "アニメ",
+      "drama": "ドラマ",
+      "movie": "映画",
+      "album": "アルバム",
+      "av": "AV",
+      "uraanime": "裏アニメ",
+      "threed": "3D",
+      "clip": "ショート",
+      "voice": "音声作品",
+      "song": "曲"
+    },
+    "state": {
+      "failed": "このブロックを読み込めませんでした。",
+      "retry": "再試行"
+    }
   }
 }
