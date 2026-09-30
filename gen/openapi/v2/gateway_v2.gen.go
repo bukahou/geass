@@ -321,7 +321,7 @@ type ArtistSummary struct {
 	// ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
 	CoverUrl string `json:"coverUrl"`
 
-	// Name 歌手显示名
+	// Name 歌手显示名, 如 许嵩
 	Name string `json:"name"`
 }
 

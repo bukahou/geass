@@ -2150,7 +2150,7 @@ components:
       description: 歌手目录里的一位。⭐ 跳转用 name (by-facet 按歌手名筛选), 所以不发 id。
       required: [name, albumCount, coverUrl]
       properties:
-        name:       { type: string, description: 歌手显示名, 如 许嵩 }
+        name:       { type: string, description: '歌手显示名, 如 许嵩' }
         albumCount: { type: integer, description: 他作为主歌手的专辑数 }
         coverUrl:
           type: string
