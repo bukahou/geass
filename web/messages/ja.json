@@ -45,23 +45,13 @@
     }
   },
   "video": {
-    "viewAll": "すべて見る ›",
     "continue": {
       "title": "続きを観る"
-    },
-    "grid": {
-      "empty": "まだ作品がありません。",
-      "loadingMore": "読み込み中…",
-      "end": "これ以上はありません。"
     },
     "relative": {
       "today": "今日",
       "yesterday": "昨日",
       "daysAgo": "{n} 日前"
-    },
-    "episodes": {
-      "total": "{n} 話",
-      "completed": "全 {n} 話"
     }
   },
   "me": {
@@ -85,10 +75,6 @@
   },
   "placeholder": {
     "pending": "このページは準備中です。",
-    "private": {
-      "title": "プライベート",
-      "answers": "あなただけのライブラリ —— AV、裏アニメ、3D、ショート、音声作品。"
-    },
     "search": {
       "title": "検索",
       "answers": "動画・音楽・プライベートから作品を探す。"
@@ -220,6 +206,30 @@
       "title": "すべての曲",
       "empty": "まだ曲がありません。",
       "loadingMore": "読み込み中…"
+    }
+  },
+  "browse": {
+    "viewAll": "すべて見る ›",
+    "grid": {
+      "empty": "まだ作品がありません。",
+      "loadingMore": "読み込み中…",
+      "end": "これ以上はありません。"
+    },
+    "episodes": {
+      "total": "{n} 話",
+      "completed": "全 {n} 話"
+    },
+    "sub": {
+      "all": "すべて",
+      "audio_drama": "音声作品",
+      "hanmai": "喊麦"
+    }
+  },
+  "private": {
+    "veil": {
+      "title": "プライバシーフィルター",
+      "hint": "周りの人に見られないよう内容をぼかしています。セキュリティ対策ではありません —— 10 分間離れると再びぼかします。",
+      "reveal": "内容を表示"
     }
   }
 }

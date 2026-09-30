@@ -15,6 +15,7 @@
  */
 import { Clapperboard, Lock, Music2, type LucideIcon } from "lucide-react";
 import type { MediaType } from "@/api/v2/generated/model";
+import { privateDomain } from "@/components/browse/domains";
 
 export const PERM_ADULT = "content:adult";
 export const PERM_USER_MANAGE = "user:manage";
@@ -52,11 +53,12 @@ export const ME_LINKS: MeLink[] = [
   { key: "users", href: "/me/users", requires: PERM_USER_MANAGE },
 ];
 
-/** 视频领域的三类 —— 顺序是设计定的, ⛔ 不跟随后端返回的顺序 */
-export const VIDEO_TYPES: MediaType[] = ["anime", "drama", "movie"];
-
-/** 私密领域的类型 (与网关的成人门禁同一张表: av / uraanime / threed / clip / voice) */
-const PRIVATE_TYPES: MediaType[] = ["av", "uraanime", "threed", "clip", "voice"];
+/**
+ * 某类作品属于哪个领域 —— ⭐ 直接取自领域配置 (browse/domains.ts), 前端只此一份类型清单。
+ * ⚠️ 后端的成人类型表 (网关 adult.go / ConfigMap) 仍是另外两份: 规范检查已记录, 用户决定暂不处理。
+ *   根治是让后端在卡片上下发"属于哪个领域", 前端只读字段。
+ */
+const PRIVATE_TYPES: MediaType[] = privateDomain.types.map((t) => t.mediaType);
 
 /**
  * 作品的地址 —— 全站只有一种"打开作品", 差别只在要不要直接播。

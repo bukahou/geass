@@ -30,7 +30,7 @@ export function columnsFor(width: number): number {
 }
 
 export function TwoRowGrid({ items, skeletonType = "anime" }: { items: MediaCard[] | null; skeletonType?: MediaType }) {
-  const t = useTranslations("video");
+  const t = useTranslations("browse");
   const box = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(6);
 
