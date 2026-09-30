@@ -1,0 +1,74 @@
+/**
+ * 全站的导航结构与地址 —— ⭐ 唯一一份, 顶栏 / 底栏 / 头像菜单 / 作品链接都从这里取。
+ *
+ * # 顶层按【内容领域】切 (2026-09-30 用户裁定方案 A)
+ *   视频 / 音乐 / 私密 —— 三个领域的内容形态本来就不同 (海报网格 / 专辑与歌手 / 需要遮罩),
+ *   各自有适合自己的首页, ⛔ 不在一个首页里硬凑。
+ *   个人的东西 (历史 / 收藏 / 在追 / 片单 / 日记) 收在头像菜单里。
+ * ⚠️ 与 iOS 不同: iOS 按用户意图切 (首页 / 片库 / 音乐 / 日记 / 我)。
+ *   iOS 是风格的真理源, 不是版式的真理源。
+ *
+ * # 地址按领域分前缀
+ *   /video/{type}/{id}   /music/album/{id}   /private/{type}/{id}
+ * ⭐ 网址本身就说明了它属于哪个领域; 私密内容全部落在 /private/* 下,
+ *   将来做免登录浏览时, 整棵 /private 要求认证即可, 不必逐个类型判断。
+ */
+import { Clapperboard, Lock, Music2, type LucideIcon } from "lucide-react";
+import type { MediaType } from "@/api/v2/generated/model";
+
+export const PERM_ADULT = "content:adult";
+export const PERM_USER_MANAGE = "user:manage";
+
+export interface NavSection {
+  key: "video" | "music" | "private";
+  href: string;
+  icon: LucideIcon;
+  /** 需要的权限 —— 没有就【不显示入口】(入口本身也是信息: "这里有私密内容") */
+  requires?: string;
+  /** 当前路径是否属于这个领域 */
+  owns: (pathname: string) => boolean;
+}
+
+export const SECTIONS: NavSection[] = [
+  { key: "video", href: "/", icon: Clapperboard, owns: (p) => p === "/" || p.startsWith("/video") },
+  { key: "music", href: "/music", icon: Music2, owns: (p) => p.startsWith("/music") },
+  { key: "private", href: "/private", icon: Lock, requires: PERM_ADULT, owns: (p) => p.startsWith("/private") },
+];
+
+/** 头像菜单 / 「我」页里的个人入口 */
+export interface MeLink {
+  key: "history" | "favorites" | "follows" | "collections" | "diary" | "settings" | "users";
+  href: string;
+  requires?: string;
+}
+
+export const ME_LINKS: MeLink[] = [
+  { key: "history", href: "/me/history" },
+  { key: "favorites", href: "/me/favorites" },
+  { key: "follows", href: "/me/follows" },
+  { key: "collections", href: "/me/collections" },
+  { key: "diary", href: "/me/diary" },
+  { key: "settings", href: "/me" },
+  { key: "users", href: "/me/users", requires: PERM_USER_MANAGE },
+];
+
+/** 视频领域的三类 —— 顺序是设计定的, ⛔ 不跟随后端返回的顺序 */
+export const VIDEO_TYPES: MediaType[] = ["anime", "drama", "movie"];
+
+/** 私密领域的类型 (与网关的成人门禁同一张表: av / uraanime / threed / clip / voice) */
+const PRIVATE_TYPES: MediaType[] = ["av", "uraanime", "threed", "clip", "voice"];
+
+/**
+ * 作品的地址 —— 全站只有一种"打开作品", 差别只在要不要直接播。
+ *
+ * ⚠️ 作品页本身还没做; 在那之前这些链接会落到 404, 这是预期。
+ *   ⛔ 不做临时占位页 —— 占位与真页面同一个地址, 做了也是要删的东西。
+ */
+export function workHref(mediaType: MediaType, mediaId: number, opts?: { play?: boolean }): string {
+  const q = opts?.play ? "?play=1" : "";
+  if (mediaType === "album") return `/music/album/${mediaId}${q}`;
+  // ⚠️ 歌曲不是独立可寻址的资源 (它是专辑详情里的一首), 没有自己的页面
+  if (mediaType === "song") return "/music";
+  if (PRIVATE_TYPES.includes(mediaType)) return `/private/${mediaType}/${mediaId}${q}`;
+  return `/video/${mediaType}/${mediaId}${q}`;
+}

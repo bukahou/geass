@@ -21,26 +21,7 @@ interface CustomAxiosInstance {
 const axiosInstance: AxiosInstance = axios.create({
   baseURL: apiConfig.baseURL,
   timeout: apiConfig.timeout,
-  paramsSerializer: { serialize: serializeQuery },
 });
-
-/**
- * 查询参数序列化 —— 数组按【逗号拼接】: types=anime,drama,movie。
- *
- * ⚠️ axios 默认把数组写成 types[]=anime&types[]=drama, 而 v2 契约里的数组参数是
- *   style: form + explode: false (即逗号拼接), 后端 oapi-codegen 按这个解码。
- *   不配这里的话, 请求照发不误, 后端解码失败回 400 —— 看起来像"参数错了", 很难想到是序列化。
- * ⛔ 契约里若将来出现 explode: true 的数组参数, 这里要按参数区分, 不能一刀切。
- * ⭐ undefined / null 的键直接省略 (契约: 没有值就不发)。
- */
-function serializeQuery(params: Record<string, unknown>): string {
-  const q = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null) continue;
-    q.append(key, Array.isArray(value) ? value.join(",") : String(value));
-  }
-  return q.toString();
-}
 
 /**
  * Get token from Zustand persisted storage

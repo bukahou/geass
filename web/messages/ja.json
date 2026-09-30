@@ -1,10 +1,11 @@
 {
-  "tabs": {
+  "nav": {
     "label": "メインナビゲーション",
-    "home": "ホーム",
+    "video": "動画",
     "music": "音楽",
-    "diary": "日記",
-    "me": "マイページ"
+    "private": "プライベート",
+    "me": "マイページ",
+    "search": "検索"
   },
   "mediaType": {
     "anime": "アニメ",
@@ -21,29 +22,6 @@
   "state": {
     "failed": "このブロックを読み込めませんでした。",
     "retry": "再試行"
-  },
-  "home": {
-    "title": "ホーム",
-    "relative": {
-      "today": "今日",
-      "yesterday": "昨日",
-      "daysAgo": "{n} 日前"
-    },
-    "episodes": {
-      "total": "{n} 話",
-      "completed": "全 {n} 話"
-    },
-    "continue": {
-      "title": "続きを観る"
-    },
-    "filter": {
-      "all": "すべて"
-    },
-    "grid": {
-      "empty": "まだ作品がありません。",
-      "loadingMore": "読み込み中…",
-      "end": "これ以上はありません。"
-    }
   },
   "auth": {
     "username": "ユーザー名",
@@ -66,21 +44,82 @@
       }
     }
   },
+  "video": {
+    "viewAll": "すべて見る ›",
+    "continue": {
+      "title": "続きを観る"
+    },
+    "grid": {
+      "empty": "まだ作品がありません。",
+      "loadingMore": "読み込み中…",
+      "end": "これ以上はありません。"
+    },
+    "relative": {
+      "today": "今日",
+      "yesterday": "昨日",
+      "daysAgo": "{n} 日前"
+    },
+    "episodes": {
+      "total": "{n} 話",
+      "completed": "全 {n} 話"
+    }
+  },
   "me": {
     "account": "アカウント",
     "language": "言語",
-    "logout": "ログアウト"
+    "logout": "ログアウト",
+    "mine": "マイコンテンツ",
+    "links": {
+      "history": "視聴履歴",
+      "favorites": "お気に入り",
+      "follows": "フォロー中",
+      "collections": "リスト",
+      "diary": "日記",
+      "settings": "設定",
+      "users": "ユーザー管理"
+    }
+  },
+  "permission": {
+    "title": "このページには追加の権限が必要です",
+    "hint": "このコンテンツの権限がまだ付与されていません。管理者に連絡してください。"
   },
   "placeholder": {
     "pending": "このページは準備中です。",
     "music": {
+      "title": "音楽",
       "answers": "聴く —— アルバム、アーティスト、シャッフル再生。"
     },
-    "diary": {
-      "answers": "何を観たか —— 日ごとの視聴日記。"
+    "private": {
+      "title": "プライベート",
+      "answers": "あなただけのライブラリ —— AV、裏アニメ、3D、ショート、音声作品。"
     },
-    "me": {
-      "answers": "何を残したか —— お気に入り、フォロー、履歴、リスト。"
+    "search": {
+      "title": "検索",
+      "answers": "動画・音楽・プライベートから作品を探す。"
+    },
+    "history": {
+      "title": "視聴履歴",
+      "answers": "何を観たか —— 新しい順の視聴記録。"
+    },
+    "favorites": {
+      "title": "お気に入り",
+      "answers": "残しておいたもの。"
+    },
+    "follows": {
+      "title": "フォロー中",
+      "answers": "これから観る・追っている作品。"
+    },
+    "collections": {
+      "title": "リスト",
+      "answers": "自分でまとめた作品リスト。"
+    },
+    "diary": {
+      "title": "日記",
+      "answers": "日ごとの視聴日記。"
+    },
+    "users": {
+      "title": "ユーザー管理",
+      "answers": "アカウントと権限の付与。"
     }
   }
 }

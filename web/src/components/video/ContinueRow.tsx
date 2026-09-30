@@ -18,15 +18,14 @@ import { Play } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { listContinueWatching } from "@/api/v2/generated/me/me";
 import type { PlayState } from "@/api/v2/generated/model";
-import { DeskCover, Shelf, coverAspect } from "@/components/desk";
-import { useSection } from "./useSection";
+import { DeskCover, Shelf, coverAspect, useSection } from "@/components/desk";
+import { workHref } from "@/components/shell/routes";
 import { relativeDay } from "./time";
-import { workHref } from "./workHref";
 
 const ROW_LIMIT = 12;
 
 export function ContinueRow() {
-  const t = useTranslations("home");
+  const t = useTranslations("video");
   const { state } = useSection(async () => {
     const page = await listContinueWatching({ limit: 30 });
     return (page?.items ?? []).slice(0, ROW_LIMIT);
@@ -53,7 +52,7 @@ export function ContinueRow() {
  * ⚠️ 与网格里的卡是两种东西: 那边是"库里有什么", 这边是"我做到哪" ⇒ 必须有进度。
  */
 function ContinueCard({ state }: { state: PlayState }) {
-  const t = useTranslations("home");
+  const t = useTranslations("video");
   const locale = useLocale();
   const card = state.card;
   if (!card) return null;

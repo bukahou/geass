@@ -20,7 +20,6 @@ import type {
   ListMediaTags200,
   ListMediaTagsParams,
   ListRecentByTypeParams,
-  ListRecentMixedParams,
   ListSongsParams,
   ListVoiceParams,
   MediaCardPage,
@@ -346,42 +345,6 @@ export const listRecentByType = (
       );
     }
   /**
- * ⭐ 为什么要它 (2026-09-30 Web 改版): Web 首页改成"一进来就是满屏作品"的海报网格,
- * 默认那一档是【全部】= 动漫 + 剧集 + 电影混在一起、按入库时间倒序翻页。
- * ⛔ 不让前端打三次 /browse/{mediaType}/recent 再自己合并排序 ——
- * 跨页归并 (每类各消费到第几条) 是有状态的逻辑, 放在前端就是每个客户端各写一遍。
- *
- * ⭐⭐ 排序是【全序】: (入库时间 DESC, 类型固定顺序, id DESC)。
- * ⚠️ 存量数据里有整批同刻导入的行 —— 只按时间排, 同刻的跨类行顺序任意,
- * 翻页会跳行或重复且零报错。类型顺序固定为
- * anime → drama → movie → av → uraanime → threed → clip, 与 types 参数的书写顺序【无关】。
- * 同一类内部与 /browse/{mediaType}/recent 同一把键, 所以单选一类时两边顺序一致。
- *
- * ⭐ 游标记着【每一类各自消费到第几条】, ⛔ 客户端不得解析或构造。
- * 坏游标退回第一页 (与其他端点一致)。
- *
- * ⛔ 【只接受按入库时间排序的视频类型】, 其余 400:
- *   · album —— 它的"最新"是按【发行日】(122 张的 created_at 只有 4 个取值),
- *     混进入库时间的归并里, 两把尺子量出来的顺序没有意义
- *   · voice —— 走 /browse/voice (系列聚合 + 组内集号正序)
- *   · song  —— 走 /browse/song
- *
- * ⚠️ 权限: types 里【任何一个】是成人类型 (av / uraanime / threed / clip) 而调用者
- * 没有 content:adult ⇒ 整个请求 403。⛔ 不是悄悄剔掉那一类 ——
- * 悄悄剔掉会让客户端以为"这一类是空的"。
- *
- * @summary 多类混排的"最新入库" —— Web 首页那张网格
- */
-export const listRecentMixed = (
-    params: ListRecentMixedParams,
- ) => {
-      return orvalMutator<MediaCardPage>(
-      {url: `/api/v2/browse/recent`, method: 'GET',
-        params
-    },
-      );
-    }
-  /**
  * ⭐ 片库内容页按标签分段, 段头是「异世界 23 全部 ›」—— 标签名 + 作品数,
  * 且段的顺序是【按作品数从多到少取前 N】。这个端点就是那份清单。
  *
@@ -447,6 +410,5 @@ export type GetVoiceRelatedResult = NonNullable<Awaited<ReturnType<typeof getVoi
 export type GetThreedRelatedResult = NonNullable<Awaited<ReturnType<typeof getThreedRelated>>>
 export type GetClipRelatedResult = NonNullable<Awaited<ReturnType<typeof getClipRelated>>>
 export type ListRecentByTypeResult = NonNullable<Awaited<ReturnType<typeof listRecentByType>>>
-export type ListRecentMixedResult = NonNullable<Awaited<ReturnType<typeof listRecentMixed>>>
 export type ListMediaTagsResult = NonNullable<Awaited<ReturnType<typeof listMediaTags>>>
 export type BrowseByFacetResult = NonNullable<Awaited<ReturnType<typeof browseByFacet>>>

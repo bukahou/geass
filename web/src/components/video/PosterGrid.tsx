@@ -11,14 +11,14 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect } from "@/components/desk";
-import { useInfiniteCards, type LoadPage } from "./useInfiniteCards";
+import { useInfiniteCards, type LoadPage } from "@/components/desk";
+import { workHref } from "@/components/shell/routes";
 import { cardSubtitle } from "./cardSubtitle";
-import { workHref } from "./workHref";
 
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 min-[900px]:grid-cols-[repeat(auto-fill,minmax(164px,1fr))]";
 
 export function PosterGrid({ loadPage }: { loadPage: LoadPage }) {
-  const t = useTranslations("home");
+  const t = useTranslations("video");
   const { items, status, fetchNext } = useInfiniteCards(loadPage);
   const sentinel = useRef<HTMLDivElement>(null);
 

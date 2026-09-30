@@ -11,4 +11,6 @@ export { Shelf } from "./Shelf";
 export { ScopeChip } from "./ScopeChip";
 export { SectionSkeleton, SectionEmpty, SectionFailure } from "./SectionState";
 export { useMediaTypeLabel } from "./useMediaTypeLabel";
+export { useSection, type SectionState } from "./useSection";
+export { useInfiniteCards, type LoadPage } from "./useInfiniteCards";
 export { ASPECT, coverAspect, shelfCardWidth } from "./mediaType";
