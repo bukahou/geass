@@ -46,7 +46,8 @@
   },
   "video": {
     "continue": {
-      "title": "继续看"
+      "title": "继续看",
+      "history": "历史 ›"
     },
     "relative": {
       "today": "今天",
@@ -67,6 +68,38 @@
       "diary": "日记",
       "settings": "设置",
       "users": "用户管理"
+    },
+    "filterAll": "全部",
+    "loading": "加载中…",
+    "completed": "看完",
+    "historyEmpty": "还没有观看记录。",
+    "collectionsVideo": "视频片单",
+    "collectionsMusic": "音乐歌单",
+    "collectionsEmpty": "还没有片单。",
+    "itemCount": "{n} 部",
+    "collectionNotFound": "找不到这个片单。",
+    "diary": {
+      "prev": "上个月",
+      "next": "下个月",
+      "month": "{y} 年 {m} 月",
+      "empty": "这个月还没有观看记录。",
+      "titles": "部作品",
+      "episodes": "集",
+      "time": "观看时长",
+      "streak": "连续天数",
+      "busiest": "看得最多的一天: {date} ({n} 集)",
+      "dayTitle": "{date}: {n} 集",
+      "dayHead": "{m} 月 {d} 日",
+      "episodesN": "{n} 集",
+      "weekday": {
+        "mon": "一",
+        "tue": "二",
+        "wed": "三",
+        "thu": "四",
+        "fri": "五",
+        "sat": "六",
+        "sun": "日"
+      }
     }
   },
   "permission": {
@@ -78,26 +111,6 @@
     "search": {
       "title": "搜索",
       "answers": "在视频、音乐与私密内容里找一部作品。"
-    },
-    "history": {
-      "title": "观看历史",
-      "answers": "我看过什么 —— 按时间倒序的观看记录。"
-    },
-    "favorites": {
-      "title": "收藏",
-      "answers": "我留下了什么。"
-    },
-    "follows": {
-      "title": "在追",
-      "answers": "我打算看、正在追的作品。"
-    },
-    "collections": {
-      "title": "片单",
-      "answers": "我自己整理的作品清单。"
-    },
-    "diary": {
-      "title": "日记",
-      "answers": "按天记下的观看日记。"
     },
     "users": {
       "title": "用户管理",

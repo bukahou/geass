@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import { CollectionsPage } from "@/components/me/CollectionsPage";
 
 export default function Page() {
-  return <PagePlaceholder page="collections" />;
+  return <CollectionsPage />;
 }

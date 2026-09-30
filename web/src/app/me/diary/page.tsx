@@ -1,5 +1,5 @@
-import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
+import { DiaryPage } from "@/components/me/DiaryPage";
 
 export default function Page() {
-  return <PagePlaceholder page="diary" />;
+  return <DiaryPage />;
 }
