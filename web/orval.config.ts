@@ -34,4 +34,28 @@ export default defineConfig({
       },
     },
   },
+
+  // ⭐ v2 契约 (2026-09-30 起 Web 改版逐页迁入, 见 CLAUDE.md 与 memory: project-web-redesign)。
+  //
+  // ⚠️ 生成到【独立目录】—— 迁移期 v1 / v2 并存, 每迁完一页删该页的 v1 调用。
+  // 上面 v1 那一项的 clean:true 只清它自己的 target 目录, ⛔ 不会波及这里, 反之亦然。
+  // ⛔ 不要把两份产物混进同一目录: 两份契约里同名的 schema (MediaType / Tag …)
+  // 形状并不相同, 混在一起就是静默地用错类型。
+  geassV2: {
+    input: "../api/openapi/gateway-v2.yaml",
+    output: {
+      mode: "tags-split",
+      target: "src/api/v2/generated/geass.ts",
+      schemas: "src/api/v2/generated/model",
+      client: "axios-functions",
+      clean: true,
+      override: {
+        // 与 v1 走同一个 axios 实例: 同一套 token 注入 + 401 刷新 (refresh 是轮换的, 只能有一处)
+        mutator: {
+          path: "src/api/core/request.ts",
+          name: "orvalMutator",
+        },
+      },
+    },
+  },
 });

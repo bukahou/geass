@@ -1,0 +1,182 @@
+/*
+ * ========================================
+ * 「放映厅」设计令牌 —— Web 改版 (v2) 的唯一色板
+ * ========================================
+ *
+ * 真理源: iOS `geass-mobile/Geass/V2/DeskTheme.swift`。⭐ 两端一套值, 改色先改那边。
+ * 幕布是压到几乎看不见的墨绿, 唯一的光是琥珀。
+ *
+ * # 纪律 (照搬 iOS)
+ * ⭐ 色彩只给封面和"正在进行"; 界面骨架无彩。琥珀出现的地方就是"这件事还在继续"
+ *   (进度条、新集角标、正在放的那一首), ⛔ 不拿它当装饰色。
+ *
+ * # 对比度 (iOS 侧实测算过, WCAG AA 正文 4.5:1)
+ * ⚠️ 2026-09-12 浅色底整体压深一档 (#f0f3f0 → #d5e1d8), 随之调了 faint 等字色。
+ *   ⛔ 不能只改底色不改字色 —— 底一深, 压在上面的文字对比度全掉。
+ * ⚠️ accent #a3690f 写正文只有 4.09:1 ⇒ 文字一律用 accent-text; accent 只给填充/图形。
+ *
+ * # 为什么全部加 desk- 前缀
+ * 迁移期新旧两套并存: 旧页面仍用 globals.css 里的 --background / --primary (写死深色的紫红皮)。
+ * ⛔ 不能复用那些名字 —— 改一处两套皮一起变, 旧页面会在迁移完成前就被染色。
+ * 七个阶段全部迁完、旧令牌删除后, 可以再议要不要去掉前缀。
+ *
+ * # 明暗
+ * 跟随系统, 浅色为主场 (与 iOS 一致)。
+ * ⚠️ 只认 prefers-color-scheme, ⛔ 不认 <html class="dark">: 旧皮是写死 .dark 的,
+ *   若新令牌也挂在 .dark 上, 新页面会被一并锁死在深色, 与"跟随系统"的决策相反。
+ */
+
+:root {
+  /* ── 底与面 ── */
+  /* 页面底色: 卡片浮在它上面, 必须【明显比卡片深】, 否则"卡"读不出来 */
+  --desk-surface: #d5e1d8;
+  /* 浮起一层 (卡片) */
+  --desk-raised: #f4f8f4;
+  /* 再沉一层 (选中背板、空格子、占位) —— ⚠️ 必须比 surface 【深】, ⛔ 不是浅 */
+  --desk-sunken: #c5d3c9;
+
+  /* ── 文字 (三档, 全部 ≥ 4.5:1) ── */
+  --desk-ink: #161d19;
+  --desk-muted: #4a544e;
+  /* 三级文字 (时长、集号) —— 小号等宽字最容易被色差吃掉, 所以它也必须达标 */
+  --desk-faint: #57625b;
+
+  /* ── 线 ── */
+  --desk-line: #beccc1;
+  --desk-hairline: #cedad0;
+
+  /* ── 琥珀 (唯一的有彩色) ── */
+  --desk-accent: #a3690f;       /* 填充: 进度条、角标背板。⛔ 不写正文 */
+  --desk-accent-text: #8a5709;  /* 文字用 (4.52:1) */
+  --desk-accent-soft: #f2e6cc;  /* 压在【卡片】上而不是页面底上, 不随 surface 走 */
+
+  /* ── 语义色 (与琥珀分开: accent 表达"进行中", 这些表达"好/坏") ── */
+  --desk-ok: #2f7a4f;
+  --desk-warn: #b3402e;
+  --desk-restricted: #7d4f86;   /* 私密空间标记: 压暗的紫, 与琥珀分得开又不抢 */
+
+  /* ── 反色 CTA (主按钮: 墨底纸字, 无彩) ── */
+  --desk-cta-fill: #161d19;
+  --desk-cta-ink: #f4f8f4;
+
+  /*
+   * ⚠️ 这里【不设】color-scheme: 挂在 :root 上会改全站原生控件 (滚动条/输入框) 的明暗,
+   *   旧页面也会被波及。阶段二新外壳上线时挂到新外壳的根元素上。
+   */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk-surface: #141917;
+    --desk-raised: #1b211e;
+    --desk-sunken: #242b27;
+
+    --desk-ink: #e8ede9;
+    --desk-muted: #9aa69f;
+    --desk-faint: #7c8781;        /* iOS 侧由 3.02:1 提到 4.88:1 */
+
+    --desk-line: #2c3531;
+    --desk-hairline: #242c28;
+
+    --desk-accent: #d9a441;
+    --desk-accent-text: #d9a441;
+    --desk-accent-soft: #3a2f14;
+
+    --desk-ok: #5fae7f;
+    --desk-warn: #d9705c;
+    --desk-restricted: #b586bb;
+
+    --desk-cta-fill: #e8ede9;
+    --desk-cta-ink: #141917;
+  }
+}
+
+/*
+ * 暴露给 Tailwind v4 —— 写 bg-desk-surface / text-desk-ink / border-desk-line。
+ * ⭐ inline: 工具类直接引用上面的变量, 明暗切换时跟着变 (而不是在构建期把值烤死)。
+ */
+@theme inline {
+  --color-desk-surface: var(--desk-surface);
+  --color-desk-raised: var(--desk-raised);
+  --color-desk-sunken: var(--desk-sunken);
+  --color-desk-ink: var(--desk-ink);
+  --color-desk-muted: var(--desk-muted);
+  --color-desk-faint: var(--desk-faint);
+  --color-desk-line: var(--desk-line);
+  --color-desk-hairline: var(--desk-hairline);
+  --color-desk-accent: var(--desk-accent);
+  --color-desk-accent-text: var(--desk-accent-text);
+  --color-desk-accent-soft: var(--desk-accent-soft);
+  --color-desk-ok: var(--desk-ok);
+  --color-desk-warn: var(--desk-warn);
+  --color-desk-restricted: var(--desk-restricted);
+  --color-desk-cta-fill: var(--desk-cta-fill);
+  --color-desk-cta-ink: var(--desk-cta-ink);
+
+  /*
+   * 衬线 —— ⭐ 区块标题的衬线是这套设计最认得出的特征, ⛔ 不要换成无衬线。
+   * ⚠️ 用【系统自带】的中日文衬线, ⛔ 不加载 CJK 网络字体: 一个字重就是几 MB,
+   *   而标题只有几十个字 (2026-09-30 方案裁定)。
+   * 顺序: 苹果中文宋体 → 苹果/Win 日文明朝 → Linux/Android 的思源宋体 → 兜底。
+   */
+  --font-desk-serif: "Songti SC", "STSong", "Hiragino Mincho ProN", "Yu Mincho",
+    "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", serif;
+  /* 数字与集号: 等宽, 一列数字对齐了整页才稳 */
+  --font-desk-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /*
+   * 字号刻度 (iOS DeskType) —— 写 text-desk-section / text-desk-card-title。
+   * ⚠️ iOS 的值是按【手机的观看距离】定的; 桌面坐得更远, 很可能要整体放大一档。
+   * ⭐ 所以集中在这里: 到时只改这一处, ⛔ 不要在组件里散写 text-[11.5px]。
+   */
+  --text-desk-page: 28px;        /* 页面大标题 —— 衬线 900 */
+  --text-desk-section: 17px;     /* 区块标题 —— 衬线 800, 这套设计的招牌 */
+  --text-desk-index: 16px;       /* 目录行标题 —— 衬线 800 */
+  --text-desk-stat: 22px;        /* 大数字 —— 衬线 900 */
+  --text-desk-row-title: 13px;
+  --text-desk-caption: 12px;
+  --text-desk-card-title: 11.5px;
+  --text-desk-row-meta: 11.5px;
+  --text-desk-numeric: 11px;     /* 等宽 */
+  --text-desk-more: 11px;        /* 区块右侧的次要文案 */
+  --text-desk-card-sub: 10.5px;
+
+  /* 圆角 (iOS DeskRadius): 封面 8 / 面板 10 / 模块卡 12 */
+  --radius-desk-cover: 8px;
+  --radius-desk-panel: 10px;
+  --radius-desk-card: 12px;
+}
+
+/*
+ * Eyebrow —— 标题上方那行小字。
+ * ⚠️ 字距和大写是它的全部特征, 去掉就只是一行普通小字了。
+ */
+.desk-eyebrow {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--desk-muted);
+}
+
+/* 横向货架: 滚得动, 但不露滚动条 (滚动条会在每一条货架下面各画一道线) */
+.desk-shelf-scroll {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.desk-shelf-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 骨架屏的呼吸 —— ⭐ 占位用骨架而不是转圈; 用户开了"减少动态效果"就不动 */
+@keyframes desk-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+.desk-skeleton {
+  background: var(--desk-sunken);
+  animation: desk-breathe 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk-skeleton { animation: none; }
+}

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* v2 改版的「放映厅」令牌 (desk- 前缀, 与下面的旧令牌并存到迁移完成) */
+@import "./desk.css";
 
 /* Enable class-based dark mode for Tailwind v4 */
 @variant dark (&:where(.dark, .dark *));
