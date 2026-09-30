@@ -121,5 +121,60 @@
       "title": "ユーザー管理",
       "answers": "アカウントと権限の付与。"
     }
+  },
+  "work": {
+    "play": "再生",
+    "resume": "続きを観る",
+    "resumeEp": "続きを観る EP {ep}",
+    "nowPlaying": "再生中 · EP {ep}",
+    "favorite": "お気に入り",
+    "favorited": "お気に入り済み",
+    "follow": "フォロー",
+    "following": "フォロー中",
+    "actionFailed": "うまくいきませんでした。もう一度お試しください。",
+    "episodes": "エピソード",
+    "stills": "スチル",
+    "released": "発売 {date}",
+    "notFound": "この作品は見つかりません。",
+    "meta": {
+      "episodes": "{n} 話",
+      "completed": "完結",
+      "ongoing": "連載中"
+    },
+    "duration": {
+      "hm": "{h} 時間 {m} 分",
+      "m": "{m} 分"
+    },
+    "date": {
+      "y": "{y}年",
+      "ym": "{y}年{m}月",
+      "ymd": "{y}年{m}月{d}日"
+    },
+    "facet": {
+      "studio": "スタジオ",
+      "director": "監督",
+      "actor": "主演",
+      "actress": "女優",
+      "series": "シリーズ",
+      "maker": "メーカー",
+      "country": "国・地域",
+      "tag": "タグ",
+      "artist": "アーティスト",
+      "category": "カテゴリ",
+      "season": "シーズン"
+    },
+    "related": {
+      "sameSeason": "同じシーズン",
+      "sameStudio": "同じスタジオ",
+      "sameTags": "同じジャンル",
+      "sameActor": "同じ主演",
+      "sameActress": "同じ女優",
+      "sameDirector": "同じ監督",
+      "sameCountry": "同じ国・地域",
+      "sameSeries": "同じシリーズ",
+      "sameMaker": "同じメーカー",
+      "sameArtist": "同じアーティスト",
+      "sameCategory": "同じカテゴリ"
+    }
   }
 }
