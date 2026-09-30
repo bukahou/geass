@@ -121,5 +121,60 @@
       "title": "用户管理",
       "answers": "账号与权限的授予。"
     }
+  },
+  "work": {
+    "play": "播放",
+    "resume": "继续看",
+    "resumeEp": "继续看 EP {ep}",
+    "nowPlaying": "正在播 · EP {ep}",
+    "favorite": "收藏",
+    "favorited": "已收藏",
+    "follow": "在追",
+    "following": "追着",
+    "actionFailed": "没有成功，请再试一次。",
+    "episodes": "选集",
+    "stills": "剧照",
+    "released": "发售 {date}",
+    "notFound": "找不到这部作品。",
+    "meta": {
+      "episodes": "{n} 集",
+      "completed": "完结",
+      "ongoing": "连载中"
+    },
+    "duration": {
+      "hm": "{h} 小时 {m} 分",
+      "m": "{m} 分钟"
+    },
+    "date": {
+      "y": "{y} 年",
+      "ym": "{y} 年 {m} 月",
+      "ymd": "{y} 年 {m} 月 {d} 日"
+    },
+    "facet": {
+      "studio": "工作室",
+      "director": "导演",
+      "actor": "主演",
+      "actress": "女优",
+      "series": "系列",
+      "maker": "厂商",
+      "country": "国家 / 地区",
+      "tag": "标签",
+      "artist": "歌手",
+      "category": "分类",
+      "season": "季度"
+    },
+    "related": {
+      "sameSeason": "同一季度",
+      "sameStudio": "同一工作室",
+      "sameTags": "同题材",
+      "sameActor": "同一主演",
+      "sameActress": "同一女优",
+      "sameDirector": "同一导演",
+      "sameCountry": "同一国家 / 地区",
+      "sameSeries": "同一系列",
+      "sameMaker": "同一厂商",
+      "sameArtist": "同一歌手",
+      "sameCategory": "同一分类"
+    }
   }
 }
