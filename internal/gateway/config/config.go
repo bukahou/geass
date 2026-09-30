@@ -1,6 +1,6 @@
 // Package config 是 gateway 服务的运行时配置。
 //
-// 跟其他服务不同: 无 DB, 无业务参数, 主要是 5 个下游服务地址 + CORS + 公开 path allowlist。
+// 跟其他服务不同: 无 DB, 无业务参数, 主要是下游服务地址 + CORS + REST 公开 / 受限路径表。
 package config
 
 import (
@@ -53,26 +53,6 @@ type Config struct {
 	// ========== CORS ==========
 	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,http://localhost:3000"
 	CORSAllowedOrigins string `env:"GEASS_GATEWAY_CORS_ORIGINS" envDefault:"*"`
-
-	// ========== Public Path Allowlist ==========
-	// 不需要验签的 Connect service 前缀 (逗号分隔)。
-	// gateway middleware 命中前缀直接放行, 不调 auth.Verify。
-	//
-	// 默认包含:
-	//   - auth.v1.AuthService.*    (Verify/Sign 自身, 防循环验签)
-	//   - user.v1.AuthService.*    (Login/Register/Logout/Refresh, 未登录)
-	//   - media.*                  (所有资源浏览公开)
-	//   - tag.v1.TagService.*      (标签字典公开)
-	//
-	// user.v1.UserService 中 4 个未登录 RPC (ForgotPassword/ResetPassword/VerifyEmail/SendVerifyEmail)
-	// 走 path 后缀 allowlist (见 PublicPathSuffixes)。
-	// 注: 前缀格式跟 Connect path 一致, "<service>/" 分隔 service 和 method。
-	// 例: "user.v1.AuthService/" 匹配所有 "user.v1.AuthService/<Method>"
-	// "media." 一条前缀覆盖所有 media 资源 (含 anime/drama/av/uraanime/album/tag)
-	PublicServicePrefixes string `env:"GEASS_GATEWAY_PUBLIC_PREFIXES" envDefault:"auth.v1.AuthService/,user.v1.AuthService/,media."`
-
-	// 完整路径后缀 allowlist (针对个别 UserService RPC 未登录可用)
-	PublicPathSuffixes string `env:"GEASS_GATEWAY_PUBLIC_SUFFIXES" envDefault:"user.v1.UserService/ForgotPassword,user.v1.UserService/ResetPassword,user.v1.UserService/VerifyEmail"`
 
 	// ========== REST (/api/*) 鉴权分类 ==========
 	// 三类: 公开前缀 (放行) / 受限前缀 (登录 + 具备对应权限) / 其余默认需登录。
@@ -197,16 +177,6 @@ func (c Config) CORSOrigins() []string {
 		}
 	}
 	return out
-}
-
-// PublicPrefixList 解析逗号分隔的 service 前缀 allowlist。
-func (c Config) PublicPrefixList() []string {
-	return splitCommaList(c.PublicServicePrefixes)
-}
-
-// PublicSuffixList 解析逗号分隔的 path 后缀 allowlist。
-func (c Config) PublicSuffixList() []string {
-	return splitCommaList(c.PublicPathSuffixes)
 }
 
 // RESTPublicPrefixList 解析 REST 公开前缀 (放行, 不验签)。
