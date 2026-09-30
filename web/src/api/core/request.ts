@@ -5,6 +5,7 @@
  */
 import axios, { AxiosInstance, AxiosResponse, AxiosRequestConfig } from "axios";
 import { apiConfig } from "./config";
+import { ApiError, isApiErrorBody } from "./error";
 
 /**
  * Custom Axios instance type
@@ -220,9 +221,9 @@ axiosInstance.interceptors.response.use(
     const originalRequest = error.config;
 
     // 认证端点 (/api/auth/*) 的 401 是凭据错误 (非 token 过期), 不走刷新/登出,
-    // 直接把错误体返回给业务层 (登录框展示 message)。
+    // 以 ApiError 抛给业务层 (登录框用 toUserMessage 展示后端的 message)。
     if (error.response?.status === 401 && originalRequest?.url?.includes("/api/auth/")) {
-      return error.response.data ?? Promise.reject(error);
+      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data) : error;
     }
 
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
@@ -247,13 +248,14 @@ axiosInstance.interceptors.response.use(
       throw new Error("Session expired");
     }
 
-    // Other errors: return response data if it has a message field
-    if (
-      error.response?.data &&
-      typeof error.response.data === "object" &&
-      "message" in error.response.data
-    ) {
-      return error.response.data;
+    // ⭐⭐ 其余错误响应一律【抛出】ApiError (带后端的 code / message / traceId), ⛔ 不当作正常值返回。
+    //
+    // ⚠️ 2026-09-30 之前这里是 `return error.response.data` —— 把错误体当成功结果交给调用方。
+    //   那是旧站的约定 (每个 API 封装自己用 isApiErrorBody 检查)。改版后页面直接调生成的函数,
+    //   没有人做那层检查, 于是: 取数失败被显示成"这里还没有作品", 收藏失败时按钮不回滚,
+    //   404 的错误体被当成作品数据去渲染 —— 所有失败处理都形同虚设, 且零报错。
+    if (isApiErrorBody(error.response?.data)) {
+      throw new ApiError(error.response.data);
     }
 
     throw error;

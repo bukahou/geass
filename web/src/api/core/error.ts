@@ -42,7 +42,7 @@ export class ApiError extends Error {
   }
 }
 
-/** 判断一个值是否是后端返回的错误体 (拦截器会把它作为 resolve 值传回来)。 */
+/** 判断一个值是否是后端返回的错误体 —— 拦截器据此把错误响应包成 ApiError 抛出。 */
 export function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return (
     typeof value === "object" &&
