@@ -46,7 +46,7 @@ type Config struct {
 	AkashaCookieSecret string `env:"GEASS_AKASHA_COOKIE_SECRET"`
 	// AkashaCookieSecure 生产必须 true。
 	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE" envDefault:"false"`
-	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geassv3.bukahou.com。
+	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geass.bukahou.com。
 	// token 以 URL fragment 形式带过去 —— fragment 永远不发给服务器。
 	FrontendBaseURL string `env:"GEASS_FRONTEND_BASE_URL" envDefault:"http://localhost:3000"`
 

@@ -43,7 +43,7 @@ L3 出口  ─────────  gateway          (BFF，唯一公网入�
 | `favorite` | 收藏关系 (单数, 旧 Java 是 `favorites`) | geass-favorites | 9004 |
 | `gateway` | 唯一公网入口 (HTTP 8080 / gRPC 9005) | geass-gateway | 8080+9005 |
 
-前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。**部署形态：集群 SSR，两个环境各一个站点**（prod `geass.bukahou.com` / dev `geass-dev.bukahou.com`），见「设计原则 #12」。CF Pages 的静态副本仍在跑但不作为任何基准。源码组织 `web/src/{api,app,components,store,types,...}`，API 调用层在 `web/src/api/`（`core/{config,request}` + 每资源一个 `<resource>.ts`）。**前端 API 层从 `api/openapi/gateway.yaml` 生成**（Spec-first 一份契约喂前后端两侧）。
+前端 `web/`（Next.js 16 + axios + zustand + hls.js）**就在本仓**，路径 `~/work/github/geass-v3/web`。**部署形态：集群 SSR，两个环境各一个站点**（prod `geass.bukahou.com` / dev `geass-dev.bukahou.com`），见「设计原则 #12」。源码组织 `web/src/{api,app,components,store,styles,i18n}`，API 调用层在 `web/src/api/`（`core/{config,request}` + `v2/generated/` + 登录链路 `auth.ts`）。**前端 API 层从 `api/openapi/gateway-v2.yaml` 生成**（Spec-first 一份契约喂前后端两侧；2026-09-30 改版起 Web 只吃 v2，不留 v1 残留）。
 
 ### 服务间调用关系（v1 拓扑，DAG 无环）
 
@@ -150,9 +150,11 @@ geass-v3/
       |---|---|---|
       | prod | `geass.bukahou.com` / `cc.bukahou.com` | `geass-v3` |
       | dev | `geass-dev.bukahou.com` / `cc-dev.bukahou.com` | `geass-dev` |
-    - **CF Pages 的静态副本（`geassv3.bukahou.com`）不再是任何东西的基准**，它还在跑但**不管它**：
-      不为它设计功能、不为它做取舍、后端配置不再指向它。
-      ⚠️ `build:static` 脚本与 `next.config.ts` 的 `BUILD_TARGET` 分支**保留**——CF Pages 仍靠它构建，删了那边会失败。
+    - **CF Pages 的静态副本（`geassv3.bukahou.com`）已于 2026-09-30 下线**（用户裁定）：
+      DNS 记录删除、Pages 项目删除、`build:static` 脚本与 `next.config.ts` 的静态导出分支删除。
+      ⭐ 下线理由：作品页等动态路由不支持静态导出，它每个 PR 都构建失败；而它的"容灾"价值很小 ——
+      数据全来自集群里的 API，集群挂了它也只剩一个请求全部失败的空壳。
+      ⚠️ `geassv3` 现在落在通配符 `*.bukahou.com` → Tunnel → 集群不认 → 404，与任何不存在的子域一样。
     - ⛔ **后端的前端地址一律指集群站点**（`GEASS_FRONTEND_URL` / `GEASS_FRONTEND_BASE_URL`、
       akasha 的 `post_logout_redirect_uris`）。
       ⚠️⚠️ 2026-09-06 实测到的缺陷：这两个值原本指向 `geassv3`，而主站是 `geass` —— **两者是不同的源**。
@@ -284,7 +286,7 @@ ERROR 的数量应该少到**每一条都值得看**。
   - **可插拔自动化**：Argo CD 升阶段 2/3（`automated.selfHeal` / `prune`）→ 全自动；或接 atlhyper Deployer（轮询式）。两套引擎取舍按 atlhyper 开发进度后续单独议（见 memory `project_atlhyper_cd_paused.md`）。
   - **⚠️ GitOps 纪律**：业务清单（含 HTTPRoute 等 CRD）必须**显式声明 CRD 默认字段**（`group`/`kind`/`weight` 等），否则 API server 回填默认值 → Argo CD 永久 `OutOfSync`。
 - **前端部署（见「设计原则 #12」）**：`release.yml` 的 `web` / `web-admin` job → 镜像 → Config 仓 → Argo CD → K8s，**两个环境各一套镜像**（`NEXT_PUBLIC_*` 是 build-time 烙进 bundle 的）。
-  ⚠️ CF Pages 的静态副本（`geassv3.bukahou.com`）仍自行监听 `main` 构建（`npm run build:static`，出口 `out/`），**但不管它**：`build:static` 脚本保留只是为了不让那边构建失败，⛔ 不为它设计功能、不为它做取舍
+  （CF Pages 的静态副本已于 2026-09-30 下线，前端只有集群 SSR 这一种部署形态。）
 - **目标集群**：`requiem`（家庭集群，kubectl context 名仍为 `zgmf`；k0s 7 节点，VIP `192.168.0.250`；Cilium Gateway API 入口，集群内无 mTLS）
 - **数据库**：本地 MySQL / 生产 TiDB Cloud，连接信息见全局 CLAUDE.md「数据库」段
 - **Schema 同步**: TiDB schema 是真理。本地从 TiDB dump 一次即可
@@ -496,7 +498,7 @@ web/ 与 web-admin/
 - 🔴 **自行合并 dev → main，或在用户没说的情况下主动点 prod 的 Argo SYNC**（常设规则，用户 2026-09-08 裁定：「任何时候你都不可以自动执行」）
 - ❌ **在 main 上直接 commit**（包括 amend、rebase 修改 main 历史）
 - ❌ 删除 main 分支（GitHub branch protection 已禁止，但本地也别 `git branch -D main`）
-- ❌ **为 CF Pages 的静态副本做任何取舍**（它已不是基准，见「设计原则 #12」）
+- ❌ **给前端重新加第二个构建目标（静态导出 / CF Pages 等）**：2026-09-30 已下线，理由见「设计原则 #12」
 - ❌ **把"送浏览器回前端"的配置指向非主站的源**（`GEASS_FRONTEND_BASE_URL` / akasha 的 `post_logout_redirect_uris`）——
   差一个子域，token 就存进了另一个 localStorage，用户回到主站是未登录（2026-09-06 实测过的缺陷）
 - ❌ **Dockerfile 里不声明 `ARG` 就指望 `--build-arg` 生效**——Docker 静默忽略未声明的 build-arg，
