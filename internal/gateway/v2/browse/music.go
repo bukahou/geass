@@ -35,6 +35,25 @@ func (h *Handler) RandomAlbums(ctx context.Context, req api.RandomAlbumsRequestO
 	}), nil
 }
 
+// ListAlbumArtists GET /api/v2/browse/album/artists —— 歌手目录。
+//
+// ⭐ 聚合在下游 (music.ListArtists), 网关只做形状翻译; 排序与口径 (只算主歌手) 都是下游定的。
+func (h *Handler) ListAlbumArtists(ctx context.Context, req api.ListAlbumArtistsRequestObject) (api.ListAlbumArtistsResponseObject, error) {
+	limit := 0
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+	}
+	r, err := h.media.Music.ListArtists(ctx, client.NewMediaRequest(ctx, &musicv1.ListArtistsRequest{Limit: int32(limit)}))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.ArtistSummary, 0, len(r.Msg.GetItems()))
+	for _, a := range r.Msg.GetItems() {
+		items = append(items, api.ArtistSummary{Name: a.GetName(), AlbumCount: int(a.GetAlbumCount()), CoverUrl: a.GetCoverUrl()})
+	}
+	return api.ListAlbumArtists200JSONResponse(api.ArtistList{Items: items}), nil
+}
+
 // RandomSongs GET /api/v2/browse/song/random — 随机歌曲, 直接成播放队列。
 //
 // ⭐ 每张卡带 streamUrl, 一次请求就能开播 (用户 2026-09-16 裁定),

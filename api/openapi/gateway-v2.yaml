@@ -445,6 +445,36 @@ paths:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/album/artists:
+    get:
+      operationId: listAlbumArtists
+      tags: [browse]
+      summary: 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
+      description: |
+        ⭐ 为什么要它 (2026-09-30 Web 改版): 此前 v2 没有枚举歌手的端点, iOS 只能把全部专辑拉下来
+        在客户端按歌手归并计数 —— 那是聚合, 按"小前端大后端"应当在后端。
+        ⚠️ iOS 那种做法还有一个静默缺陷: 专辑是分页的, 只翻了第一页时"歌手那一排"显示的是
+        "前 N 张里出现过谁", 不是"库里有谁"。
+
+        ⭐ 只统计【主歌手】—— 与 by-facet (field=artist) 同一口径: 目录里写"23 张", 点进去就是 23 张。
+        ⭐ 没有主歌手专辑的歌手 (只在合唱署名里出现) 不进目录, 免得给出点进去是空页的入口。
+        ⭐ 排序: 专辑数倒序, 同数按歌手 id 升序 (全序, 两次请求顺序一致)。
+        ⭐ 点歌手 → GET /browse/by-facet?mediaType=album&field=artist&value={name}。
+
+        ⚠️ 不分页: 目录很小 (目前 7 位), limit 缺省 50、最大 200, 超过按 200 处理不报错。
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: 缺省 50, 最大 200
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArtistList' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v2/browse/song/random:
     get:
       operationId: randomSongs
@@ -2115,6 +2145,25 @@ components:
         title:
           type: string
 
+    ArtistSummary:
+      type: object
+      description: 歌手目录里的一位。⭐ 跳转用 name (by-facet 按歌手名筛选), 所以不发 id。
+      required: [name, albumCount, coverUrl]
+      properties:
+        name:       { type: string, description: '歌手显示名, 如 许嵩' }
+        albumCount: { type: integer, description: 他作为主歌手的专辑数 }
+        coverUrl:
+          type: string
+          description: |
+            他最新一张 (按发行日) 带封面的专辑的封面完整 URL。
+            ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
+    ArtistList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ArtistSummary' }
     MediaCardPage:
       type: object
       required: [items]

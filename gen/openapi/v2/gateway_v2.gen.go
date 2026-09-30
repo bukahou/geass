@@ -307,6 +307,24 @@ type AnimeSeasonCard struct {
 	Year   int       `json:"year"`
 }
 
+// ArtistList defines model for ArtistList.
+type ArtistList struct {
+	Items []ArtistSummary `json:"items"`
+}
+
+// ArtistSummary 歌手目录里的一位。⭐ 跳转用 name (by-facet 按歌手名筛选), 所以不发 id。
+type ArtistSummary struct {
+	// AlbumCount 他作为主歌手的专辑数
+	AlbumCount int `json:"albumCount"`
+
+	// CoverUrl 他最新一张 (按发行日) 带封面的专辑的封面完整 URL。
+	// ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
+	CoverUrl string `json:"coverUrl"`
+
+	// Name 歌手显示名, 如 许嵩
+	Name string `json:"name"`
+}
+
 // AuthUser 用户信息 (登录/注册返回)
 type AuthUser struct {
 	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
@@ -1257,6 +1275,12 @@ type Related = RelatedResult
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
+// ListAlbumArtistsParams defines parameters for ListAlbumArtists.
+type ListAlbumArtistsParams struct {
+	// Limit 缺省 50, 最大 200
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // RandomAlbumsParams defines parameters for RandomAlbums.
 type RandomAlbumsParams struct {
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
@@ -1530,6 +1554,9 @@ type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
+	// (GET /api/v2/browse/album/artists)
+	ListAlbumArtists(w http.ResponseWriter, r *http.Request, params ListAlbumArtistsParams)
 	// 随机专辑 —— 首页货架用
 	// (GET /api/v2/browse/album/random)
 	RandomAlbums(w http.ResponseWriter, r *http.Request, params RandomAlbumsParams)
@@ -1684,6 +1711,45 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAlbumArtists operation middleware
+func (siw *ServerInterfaceWrapper) ListAlbumArtists(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAlbumArtistsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAlbumArtists(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // RandomAlbums operation middleware
 func (siw *ServerInterfaceWrapper) RandomAlbums(w http.ResponseWriter, r *http.Request) {
@@ -3842,6 +3908,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/artists", wrapper.ListAlbumArtists)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/{id}/related", wrapper.GetAlbumRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/anime/by-season", wrapper.ListAnimeAcrossSeasons)
@@ -3897,6 +3964,45 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 type ErrorJSONResponse Error
 
 type RelatedJSONResponse RelatedResult
+
+type ListAlbumArtistsRequestObject struct {
+	Params ListAlbumArtistsParams
+}
+
+type ListAlbumArtistsResponseObject interface {
+	VisitListAlbumArtistsResponse(w http.ResponseWriter) error
+}
+
+type ListAlbumArtists200JSONResponse ArtistList
+
+func (response ListAlbumArtists200JSONResponse) VisitListAlbumArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAlbumArtistsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAlbumArtistsdefaultJSONResponse) VisitListAlbumArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type RandomAlbumsRequestObject struct {
 	Params RandomAlbumsParams
@@ -5923,6 +6029,9 @@ func (response SearchAlldefaultJSONResponse) VisitSearchAllResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
+	// (GET /api/v2/browse/album/artists)
+	ListAlbumArtists(ctx context.Context, request ListAlbumArtistsRequestObject) (ListAlbumArtistsResponseObject, error)
 	// 随机专辑 —— 首页货架用
 	// (GET /api/v2/browse/album/random)
 	RandomAlbums(ctx context.Context, request RandomAlbumsRequestObject) (RandomAlbumsResponseObject, error)
@@ -6096,6 +6205,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAlbumArtists operation middleware
+func (sh *strictHandler) ListAlbumArtists(w http.ResponseWriter, r *http.Request, params ListAlbumArtistsParams) {
+	var request ListAlbumArtistsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAlbumArtists(ctx, request.(ListAlbumArtistsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAlbumArtists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAlbumArtistsResponseObject); ok {
+		if err := validResponse.VisitListAlbumArtistsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // RandomAlbums operation middleware

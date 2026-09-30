@@ -89,6 +89,22 @@ func (a *API) RandomAlbums(ctx context.Context, req *connect.Request[musicv1.Ran
 	return connect.NewResponse(&musicv1.RandomAlbumsResponse{Items: albumsToProto(items)}), nil
 }
 
+// ============ 歌手 ============
+
+func (a *API) ListArtists(ctx context.Context, req *connect.Request[musicv1.ListArtistsRequest]) (*connect.Response[musicv1.ListArtistsResponse], error) {
+	items, err := a.svc.ListArtists(ctx, int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	out := make([]*musicv1.ArtistSummary, 0, len(items))
+	for _, v := range items {
+		out = append(out, &musicv1.ArtistSummary{
+			Id: v.ID, Name: v.Name, AlbumCount: int32(v.AlbumCount), CoverUrl: v.CoverURL,
+		})
+	}
+	return connect.NewResponse(&musicv1.ListArtistsResponse{Items: out}), nil
+}
+
 // ============ 歌曲 ============
 
 func (a *API) GetSong(ctx context.Context, req *connect.Request[musicv1.GetSongRequest]) (*connect.Response[musicv1.GetSongResponse], error) {
