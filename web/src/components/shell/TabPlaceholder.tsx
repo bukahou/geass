@@ -9,7 +9,7 @@
 import { useTranslations } from "next-intl";
 import { PageHeader } from "./PageHeader";
 
-export function TabPlaceholder({ tab }: { tab: "library" | "music" | "diary" | "me" }) {
+export function TabPlaceholder({ tab }: { tab: "music" | "diary" | "me" }) {
   const t = useTranslations("placeholder");
   const tabs = useTranslations("tabs");
   return (

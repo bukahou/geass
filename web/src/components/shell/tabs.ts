@@ -1,21 +1,24 @@
 /**
- * 五个 tab —— 按【用户意图】划分, ⛔ 不按媒体类型。真理源: iOS `DeskRootView`。
+ * 四个 tab —— 按【用户意图】划分, ⛔ 不按媒体类型。
  *
  * ⭐ 每个 tab 必须先回答"它答什么问题", 答不出来就不该是一个 tab:
- *   首页 → 接下来看什么   片库 → 我有什么   音乐 → 听
- *   日记 → 我看过什么     我   → 我留了什么 / 设置
+ *   首页 → 这里有什么 (一进来就是满屏作品)   音乐 → 听
+ *   日记 → 我看过什么                         我   → 我留了什么 / 设置
+ *
+ * ⚠️ 与 iOS 的差别 (2026-09-30 用户裁定): iOS 是五个 tab, 首页答"接下来看什么"、
+ *   片库答"我有什么"—— 手机屏小, 只能把"要做的事"和"库"分成两页。
+ *   网页屏大, 首页本身就是片库 ⇒ 没有独立的片库 tab。
  */
-import { BookOpen, Clapperboard, House, Music2, UserRound, type LucideIcon } from "lucide-react";
+import { BookOpen, House, Music2, UserRound, type LucideIcon } from "lucide-react";
 
 export interface TabDef {
-  key: "home" | "library" | "music" | "diary" | "me";
+  key: "home" | "music" | "diary" | "me";
   href: string;
   icon: LucideIcon;
 }
 
 export const TABS: TabDef[] = [
   { key: "home", href: "/", icon: House },
-  { key: "library", href: "/library", icon: Clapperboard },
   { key: "music", href: "/music", icon: Music2 },
   { key: "diary", href: "/diary", icon: BookOpen },
   { key: "me", href: "/me", icon: UserRound },

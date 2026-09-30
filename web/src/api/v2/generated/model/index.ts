@@ -61,6 +61,7 @@ export * from './listMediaTags200';
 export * from './listMediaTagsParams';
 export * from './listMediaTagsVoiceType';
 export * from './listRecentByTypeParams';
+export * from './listRecentMixedParams';
 export * from './listSongsParams';
 export * from './listUpdates200';
 export * from './listUpdatesParams';

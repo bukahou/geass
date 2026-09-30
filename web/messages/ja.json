@@ -2,7 +2,6 @@
   "tabs": {
     "label": "メインナビゲーション",
     "home": "ホーム",
-    "library": "ライブラリ",
     "music": "音楽",
     "diary": "日記",
     "me": "マイページ"
@@ -25,14 +24,6 @@
   },
   "home": {
     "title": "ホーム",
-    "refresh": "更新",
-    "greeting": {
-      "morning": "おはようございます",
-      "noon": "こんにちは",
-      "afternoon": "こんにちは",
-      "evening": "こんばんは",
-      "night": "夜更けですね"
-    },
     "relative": {
       "today": "今日",
       "yesterday": "昨日",
@@ -43,21 +34,15 @@
       "completed": "全 {n} 話"
     },
     "continue": {
-      "title": "視聴中",
-      "empty": "途中まで観た作品はまだありません —— 再生するとここに表示されます。"
+      "title": "続きを観る"
     },
-    "today": {
-      "watch": "観る",
-      "listen": "聴く",
-      "tomorrow": "明日入れ替え",
-      "play": "再生",
-      "detail": "詳細",
-      "empty": "まだ選べる作品がありません。"
+    "filter": {
+      "all": "すべて"
     },
-    "recent": {
-      "title": "新着",
-      "library": "ライブラリ ›",
-      "music": "音楽 ›"
+    "grid": {
+      "empty": "まだ作品がありません。",
+      "loadingMore": "読み込み中…",
+      "end": "これ以上はありません。"
     }
   },
   "auth": {
@@ -88,9 +73,6 @@
   },
   "placeholder": {
     "pending": "このページは準備中です。",
-    "library": {
-      "answers": "何を持っているか —— 種類とタグでライブラリ全体を見る。"
-    },
     "music": {
       "answers": "聴く —— アルバム、アーティスト、シャッフル再生。"
     },

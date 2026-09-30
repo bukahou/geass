@@ -1313,6 +1313,19 @@ type BrowseByFacetParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListRecentMixedParams defines parameters for ListRecentMixed.
+type ListRecentMixedParams struct {
+	// Types 逗号分隔, 如 anime,drama,movie。重复值按一个算。
+	Types []MediaType `form:"types" json:"types"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListSongsParams defines parameters for ListSongs.
 type ListSongsParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
@@ -1569,6 +1582,9 @@ type ServerInterface interface {
 	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 多类混排的"最新入库" —— Web 首页那张网格
+	// (GET /api/v2/browse/recent)
+	ListRecentMixed(w http.ResponseWriter, r *http.Request, params ListRecentMixedParams)
 	// 全部歌曲 —— 游标分页
 	// (GET /api/v2/browse/song)
 	ListSongs(w http.ResponseWriter, r *http.Request, params ListSongsParams)
@@ -2193,6 +2209,71 @@ func (siw *ServerInterfaceWrapper) GetMovieRelated(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMovieRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecentMixed operation middleware
+func (siw *ServerInterfaceWrapper) ListRecentMixed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRecentMixedParams
+
+	// ------------- Required query parameter "types" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "types", r.URL.Query(), &params.Types, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "types"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "types", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecentMixed(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3855,6 +3936,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/drama/{id}/related", wrapper.GetDramaRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/library", wrapper.GetLibraryOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/recent", wrapper.ListRecentMixed)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song", wrapper.ListSongs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/random", wrapper.RandomSongs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
@@ -4409,6 +4491,45 @@ type GetMovieRelateddefaultJSONResponse struct {
 }
 
 func (response GetMovieRelateddefaultJSONResponse) VisitGetMovieRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecentMixedRequestObject struct {
+	Params ListRecentMixedParams
+}
+
+type ListRecentMixedResponseObject interface {
+	VisitListRecentMixedResponse(w http.ResponseWriter) error
+}
+
+type ListRecentMixed200JSONResponse MediaCardPage
+
+func (response ListRecentMixed200JSONResponse) VisitListRecentMixedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecentMixeddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListRecentMixeddefaultJSONResponse) VisitListRecentMixedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5962,6 +6083,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(ctx context.Context, request GetMovieRelatedRequestObject) (GetMovieRelatedResponseObject, error)
+	// 多类混排的"最新入库" —— Web 首页那张网格
+	// (GET /api/v2/browse/recent)
+	ListRecentMixed(ctx context.Context, request ListRecentMixedRequestObject) (ListRecentMixedResponseObject, error)
 	// 全部歌曲 —— 游标分页
 	// (GET /api/v2/browse/song)
 	ListSongs(ctx context.Context, request ListSongsRequestObject) (ListSongsResponseObject, error)
@@ -6432,6 +6556,32 @@ func (sh *strictHandler) GetMovieRelated(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMovieRelatedResponseObject); ok {
 		if err := validResponse.VisitGetMovieRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRecentMixed operation middleware
+func (sh *strictHandler) ListRecentMixed(w http.ResponseWriter, r *http.Request, params ListRecentMixedParams) {
+	var request ListRecentMixedRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRecentMixed(ctx, request.(ListRecentMixedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecentMixed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecentMixedResponseObject); ok {
+		if err := validResponse.VisitListRecentMixedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

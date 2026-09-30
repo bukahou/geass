@@ -3,10 +3,12 @@
 /**
  * 全站外壳: 导航 + 登录门。真理源: iOS `DeskRootView` / `DeskNavigation`。
  *
- * # 导航的两种形态 (断点照 iOS)
- *   < 600px   底栏 (手机, 拇指够得着)
- *   ≥ 600px   左侧 76px 的竖栏 (rail) —— 宽屏把导航放在侧边, 内容区拿到整个高度
- * ⭐ 选中项的图标是琥珀色 —— iOS 同款。
+ * # 导航的两种形态
+ *   < 600px   底栏 (手机, 拇指够得着) —— 与 iOS 一致
+ *   ≥ 600px   顶栏 (吸顶, 高 56px)
+ * ⚠️ 宽屏【不用】iOS 的 76px 图标竖栏 (2026-09-30 用户看过后指出不像网页):
+ *   那是平板 App 的导航; 网页上"顶栏 + 整页滚动"才是用户熟悉的形态。
+ * ⭐ 选中项用琥珀标出 —— iOS 同款。
  *
  * # 登录门
  * v2 整棵子树都要求登录 (网关 RESTPublic* 里没有 /api/v2), 所以【整站】都在登录之后。
@@ -43,44 +45,59 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!hydrated || !isAuthenticated) return <div className="min-h-dvh bg-surface" />;
 
   return (
-    <div className="flex min-h-dvh bg-surface">
-      <SideRail pathname={pathname} />
+    <div className="min-h-dvh bg-surface">
+      <TopBar pathname={pathname} />
       {/* 窄屏给底栏让出高度 (含 iPhone 底部安全区) */}
-      <main className="min-w-0 flex-1 pb-[calc(3.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-0">
-        {children}
-      </main>
+      <main className="min-w-0 pb-[calc(3.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-0">{children}</main>
       <BottomBar pathname={pathname} />
     </div>
   );
 }
 
-function SideRail({ pathname }: { pathname: string }) {
+function TopBar({ pathname }: { pathname: string }) {
   const t = useTranslations("tabs");
   const current = activeTab(pathname);
+  const user = useAuthStore((s) => s.user);
+  const initial = (user?.name || user?.username || "?").slice(0, 1).toUpperCase();
+  // 「我」放在最右边的头像上, 不和内容类 tab 挤在一排
+  const contentTabs = TABS.filter((tab) => tab.key !== "me");
   return (
-    <nav
-      aria-label={t("label")}
-      className="sticky top-0 hidden h-dvh w-[76px] shrink-0 flex-col items-center gap-1 border-r-[0.5px] border-line py-4 min-[600px]:flex"
-    >
-      <img src="/logo-512.png" alt="Geass" className="mb-4 size-8 opacity-80" />
-      {TABS.map(({ key, href, icon: Icon }) => {
-        const selected = current === key;
-        return (
-          <Link
-            key={key}
-            href={href}
-            aria-current={selected ? "page" : undefined}
-            className={cn(
-              "flex w-16 flex-col items-center gap-1 rounded-panel py-2 text-card-sub transition-colors",
-              selected ? "bg-sunken text-ink" : "text-muted hover:text-ink",
-            )}
-          >
-            <Icon className={cn("size-5", selected && "text-accent")} strokeWidth={selected ? 2.2 : 1.8} />
-            <span>{t(key)}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <header className="sticky top-0 z-20 hidden h-14 items-center gap-6 border-b-[0.5px] border-line bg-surface/95 px-8 backdrop-blur min-[600px]:flex">
+      <Link href="/" className="flex items-center gap-2">
+        <img src="/logo-512.png" alt="" className="size-7" />
+        <span className="font-serif text-section font-black text-ink">Geass</span>
+      </Link>
+      <nav aria-label={t("label")} className="flex h-full items-stretch gap-1">
+        {contentTabs.map(({ key, href }) => {
+          const selected = current === key;
+          return (
+            <Link
+              key={key}
+              href={href}
+              aria-current={selected ? "page" : undefined}
+              className={cn(
+                "flex items-center border-b-2 px-3 text-row-title transition-colors",
+                selected ? "border-accent font-semibold text-ink" : "border-transparent text-muted hover:text-ink",
+              )}
+            >
+              {t(key)}
+            </Link>
+          );
+        })}
+      </nav>
+      <span className="flex-1" />
+      <Link
+        href="/me"
+        aria-label={t("me")}
+        aria-current={current === "me" ? "page" : undefined}
+        className={cn(
+          "flex size-8 items-center justify-center rounded-full bg-sunken text-caption font-semibold text-ink",
+          current === "me" && "ring-2 ring-accent",
+        )}
+      >
+        {initial}
+      </Link>
+    </header>
   );
 }
 
