@@ -30,7 +30,7 @@ import { usePlayerStore } from "@/store/playerStore";
 import { usePermissions } from "./usePermissions";
 
 /** 门外的路径 —— 未登录也能看, 且不带导航 */
-const PUBLIC_PATHS = ["/login", "/auth/callback"];
+const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/auth/callback"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();

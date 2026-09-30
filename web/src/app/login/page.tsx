@@ -1,11 +1,10 @@
 "use client";
 
 /**
- * 登录页 —— 密码登录 + 第三方登录 (akasha)。
- *
- * ⚠️ 注册 / 忘记密码【不在这一阶段】: 它们属于"我"那一页的账号功能, 第七阶段做。
- *   dev 未完成前不上 prod (2026-09-30 用户确认), 所以这段时间里没有注册入口是可以接受的。
+ * 登录页 —— 密码登录 + 第三方登录 (akasha); 下方是注册与找回密码的入口。
+ * ⭐ 从注册页过来时带着 ?u=用户名, 预填好, 用户只需输入密码。
  */
+import Link from "next/link";
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -13,6 +12,7 @@ import { akashaLoginURL, loginWithPassword } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
 import { safeNext } from "@/components/shell/safeNext";
+import { AuthCard, Field, FormError, SubmitButton } from "@/components/auth/AuthCard";
 
 export default function LoginPage() {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
@@ -26,9 +26,10 @@ export default function LoginPage() {
 function LoginForm() {
   const t = useTranslations("auth");
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const login = useAuthStore((s) => s.login);
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(params.get("u") ?? "");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,63 +49,44 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-surface px-4">
-      <div className="w-full max-w-sm rounded-card border-[0.5px] border-line bg-raised p-6">
-        <div className="mb-6 flex flex-col items-center gap-2">
-          <img src="/logo-512.png" alt="" className="size-12" />
-          <h1 className="font-serif text-page font-black text-ink">Geass</h1>
-        </div>
+    <AuthCard
+      title="Geass"
+      footer={
+        <>
+          <Link href="/register" className="hover:text-ink hover:underline">
+            {t("toRegister")}
+          </Link>
+          <Link href="/forgot-password" className="hover:text-ink hover:underline">
+            {t("toForgot")}
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+        <Field label={t("username")} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
+        <Field
+          label={t("password")}
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          autoFocus={!!params.get("u")}
+          required
+        />
+        <FormError message={error} />
+        <SubmitButton busy={submitting}>{submitting ? t("submitting") : t("submit")}</SubmitButton>
+      </form>
 
-        <form onSubmit={onSubmit} className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1">
-            <span className="text-caption text-muted">{t("username")}</span>
-            <input
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoComplete="username"
-              required
-              className="rounded-panel border-[0.5px] border-line bg-surface px-3 py-2 text-ink outline-none focus:border-ink"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-caption text-muted">{t("password")}</span>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              required
-              className="rounded-panel border-[0.5px] border-line bg-surface px-3 py-2 text-ink outline-none focus:border-ink"
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-caption text-warn">
-              {error}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-2 rounded-full bg-cta-fill py-2.5 text-cta-ink transition-opacity disabled:opacity-60"
-          >
-            {submitting ? t("submitting") : t("submit")}
-          </button>
-        </form>
-
-        <div className="my-5 flex items-center gap-3 text-card-sub text-faint">
-          <span className="h-px flex-1 bg-line" />
-          {t("or")}
-          <span className="h-px flex-1 bg-line" />
-        </div>
-
-        {/* ⭐ <a href> 导航而不是按钮 + fetch: 要跟着 302 链走一圈 (见 akashaLoginURL) */}
-        <a
-          href={akashaLoginURL(next)}
-          className="block rounded-full border-[0.5px] border-line py-2.5 text-center text-ink hover:bg-sunken"
-        >
-          {t("akasha")}
-        </a>
+      <div className="my-5 flex items-center gap-3 text-card-sub text-faint">
+        <span className="h-px flex-1 bg-line" />
+        {t("or")}
+        <span className="h-px flex-1 bg-line" />
       </div>
-    </main>
+
+      {/* ⭐ <a href> 导航而不是按钮 + fetch: 要跟着 302 链走一圈 (见 akashaLoginURL) */}
+      <a href={akashaLoginURL(next)} className="block rounded-full border-[0.5px] border-line py-2.5 text-center text-ink hover:bg-sunken">
+        {t("akasha")}
+      </a>
+    </AuthCard>
   );
 }

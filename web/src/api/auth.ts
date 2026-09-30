@@ -2,20 +2,18 @@
  * 登录链路 —— 页面只从这里取, 不直接碰生成代码里的 auth 函数。
  *
  * ⭐ 为什么要这一层: 登录有两处特殊, 放任页面各写一遍一定会漏:
- *   ① request.ts 对 /api/auth/* 的 401【不抛异常】, 而是把错误体当正常结果返回
- *      (凭据错误不该触发 token 刷新) ⇒ 调用方必须自己验"有没有 accessToken"。
+ *   ① 凭据错误 (401) 不该触发 token 刷新 —— request.ts 对 /api/auth/* 的 401 直接以 ApiError 抛出;
+ *      成功时仍要验"确实拿到了 token", 防止一个畸形的 200 被当成登录成功。
  *   ② 第三方登录回调拿到 token 时还没写进 store, 取用户必须【显式带头】。
  */
 import { login as loginApi, logout as logoutApi } from "@/api/v2/generated/auth/auth";
 import type { AuthResult, AuthUser } from "@/api/v2/generated/model";
 import { apiConfig } from "@/api/core/config";
-import { ApiError, isApiErrorBody } from "@/api/core/error";
+import { ApiError } from "@/api/core/error";
 
 /** 密码登录。失败抛 ApiError (保住 code 与 traceId, 上层据此区分"凭据错"与"服务端故障")。 */
 export async function loginWithPassword(username: string, password: string): Promise<AuthResult> {
-  const result: unknown = await loginApi({ username, password });
-  if (isApiErrorBody(result)) throw new ApiError(result);
-  const auth = result as AuthResult;
+  const auth = await loginApi({ username, password });
   if (!auth?.accessToken || !auth?.refreshToken) {
     throw new ApiError({ code: "internal", message: "登录失败" });
   }
