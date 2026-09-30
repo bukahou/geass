@@ -270,11 +270,11 @@
       "audio_drama": "音声",
       "hanmai": "喊麦"
     },
-    "filters": "筛选",
     "typeHeading": "类型",
-    "subHeading": "作品类型",
     "tagHeading": "标签",
-    "allTags": "全部标签"
+    "latest": "最新入库",
+    "allWorks": "全部作品",
+    "more": "全部 ›"
   },
   "private": {
     "veil": {

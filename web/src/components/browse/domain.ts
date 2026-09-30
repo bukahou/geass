@@ -29,13 +29,22 @@ export interface TypeSource {
   subFilters?: SubFilter[];
 }
 
+export interface BrowseOpts {
+  tag?: number | null;
+  sub?: string | null;
+  all?: boolean;
+}
+
 export interface Domain {
   key: "video" | "private";
   types: TypeSource[];
   /** 领域首页 */
   homeHref: string;
-  /** 单类浏览页的地址 (筛选状态在网址里: 可分享、可收藏、后退回到上一个筛选) */
-  browseHref: (type: MediaType, opts?: { tag?: number | null; sub?: string | null }) => string;
+  /**
+   * 单类浏览页的地址 (筛选状态在网址里: 可分享、可收藏、后退回到上一个筛选)。
+   * 不带 tag / all = 这一类的标签货架; tag = 该标签的完整网格; all = 这一类全部作品的完整网格。
+   */
+  browseHref: (type: MediaType, opts?: BrowseOpts) => string;
 }
 
 export function sourceOf(domain: Domain, type: string | null): TypeSource | undefined {
