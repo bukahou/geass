@@ -66,8 +66,7 @@
       "follows": "在追",
       "collections": "片单",
       "diary": "日记",
-      "settings": "设置",
-      "users": "用户管理"
+      "settings": "设置"
     },
     "filterAll": "全部",
     "loading": "加载中…",
@@ -105,13 +104,6 @@
   "permission": {
     "title": "这里需要额外的权限",
     "hint": "你的账号还没有被授予这部分内容的权限，请联系管理员。"
-  },
-  "placeholder": {
-    "pending": "这一页还在做。",
-    "users": {
-      "title": "用户管理",
-      "answers": "账号与权限的授予。"
-    }
   },
   "work": {
     "play": "播放",

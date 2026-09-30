@@ -17,7 +17,6 @@ import { locales, localeNames, type Locale } from "@/i18n/config";
 import { DeskCard, ScopeChip } from "@/components/desk";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ME_LINKS } from "@/components/shell/routes";
-import { usePermissions } from "@/components/shell/usePermissions";
 
 export default function MePage() {
   const t = useTranslations("me");
@@ -28,7 +27,6 @@ export default function MePage() {
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const logout = useAuthStore((s) => s.logout);
-  const can = usePermissions();
 
   async function onLogout() {
     await revokeSession(refreshToken);
@@ -37,7 +35,7 @@ export default function MePage() {
   }
 
   // 「设置」就是本页, 不在列表里重复出现
-  const links = ME_LINKS.filter((l) => l.key !== "settings" && (!l.requires || can(l.requires)));
+  const links = ME_LINKS.filter((l) => l.key !== "settings");
 
   return (
     <>
