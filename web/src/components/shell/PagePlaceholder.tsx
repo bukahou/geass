@@ -10,7 +10,6 @@ import { useTranslations } from "next-intl";
 import { PageHeader } from "./PageHeader";
 
 export type PlaceholderKey =
-  | "search"
   | "users";
 
 export function PagePlaceholder({ page }: { page: PlaceholderKey }) {
