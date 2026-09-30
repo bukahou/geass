@@ -1,5 +1,5 @@
-import { TabPlaceholder } from "@/components/shell/TabPlaceholder";
+import { PagePlaceholder } from "@/components/shell/PagePlaceholder";
 
 export default function Page() {
-  return <TabPlaceholder tab="music" />;
+  return <PagePlaceholder page="music" />;
 }

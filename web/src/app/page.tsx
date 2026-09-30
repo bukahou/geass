@@ -1,5 +1,5 @@
-import { HomeView } from "@/components/home/HomeView";
+import { VideoHome } from "@/components/video/VideoHome";
 
-export default function HomePage() {
-  return <HomeView />;
+export default function Page() {
+  return <VideoHome />;
 }

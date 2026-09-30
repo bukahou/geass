@@ -1,10 +1,11 @@
 {
-  "tabs": {
+  "nav": {
     "label": "主导航",
-    "home": "首页",
+    "video": "视频",
     "music": "音乐",
-    "diary": "日记",
-    "me": "我"
+    "private": "私密",
+    "me": "我",
+    "search": "搜索"
   },
   "mediaType": {
     "anime": "动漫",
@@ -21,29 +22,6 @@
   "state": {
     "failed": "这一块没取到。",
     "retry": "重试"
-  },
-  "home": {
-    "title": "首页",
-    "relative": {
-      "today": "今天",
-      "yesterday": "昨天",
-      "daysAgo": "{n} 天前"
-    },
-    "episodes": {
-      "total": "{n} 集",
-      "completed": "全 {n} 集"
-    },
-    "continue": {
-      "title": "继续看"
-    },
-    "filter": {
-      "all": "全部"
-    },
-    "grid": {
-      "empty": "这里还没有作品。",
-      "loadingMore": "加载中…",
-      "end": "已经到底了。"
-    }
   },
   "auth": {
     "username": "用户名",
@@ -66,21 +44,82 @@
       }
     }
   },
+  "video": {
+    "viewAll": "查看全部 ›",
+    "continue": {
+      "title": "继续看"
+    },
+    "grid": {
+      "empty": "这里还没有作品。",
+      "loadingMore": "加载中…",
+      "end": "已经到底了。"
+    },
+    "relative": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "daysAgo": "{n} 天前"
+    },
+    "episodes": {
+      "total": "{n} 集",
+      "completed": "全 {n} 集"
+    }
+  },
   "me": {
     "account": "账号",
     "language": "语言",
-    "logout": "退出登录"
+    "logout": "退出登录",
+    "mine": "我的",
+    "links": {
+      "history": "观看历史",
+      "favorites": "收藏",
+      "follows": "在追",
+      "collections": "片单",
+      "diary": "日记",
+      "settings": "设置",
+      "users": "用户管理"
+    }
+  },
+  "permission": {
+    "title": "这里需要额外的权限",
+    "hint": "你的账号还没有被授予这部分内容的权限，请联系管理员。"
   },
   "placeholder": {
     "pending": "这一页还在做。",
     "music": {
+      "title": "音乐",
       "answers": "听 —— 专辑、歌手与随机播放。"
     },
-    "diary": {
-      "answers": "我看过什么 —— 按天记下的观看日记。"
+    "private": {
+      "title": "私密",
+      "answers": "只属于你的片库 —— AV、里番、3D、短剧与音声。"
     },
-    "me": {
-      "answers": "我留了什么 —— 收藏、在追、历史与片单。"
+    "search": {
+      "title": "搜索",
+      "answers": "在视频、音乐与私密内容里找一部作品。"
+    },
+    "history": {
+      "title": "观看历史",
+      "answers": "我看过什么 —— 按时间倒序的观看记录。"
+    },
+    "favorites": {
+      "title": "收藏",
+      "answers": "我留下了什么。"
+    },
+    "follows": {
+      "title": "在追",
+      "answers": "我打算看、正在追的作品。"
+    },
+    "collections": {
+      "title": "片单",
+      "answers": "我自己整理的作品清单。"
+    },
+    "diary": {
+      "title": "日记",
+      "answers": "按天记下的观看日记。"
+    },
+    "users": {
+      "title": "用户管理",
+      "answers": "账号与权限的授予。"
     }
   }
 }
