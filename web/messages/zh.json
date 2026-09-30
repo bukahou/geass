@@ -45,23 +45,13 @@
     }
   },
   "video": {
-    "viewAll": "查看全部 ›",
     "continue": {
       "title": "继续看"
-    },
-    "grid": {
-      "empty": "这里还没有作品。",
-      "loadingMore": "加载中…",
-      "end": "已经到底了。"
     },
     "relative": {
       "today": "今天",
       "yesterday": "昨天",
       "daysAgo": "{n} 天前"
-    },
-    "episodes": {
-      "total": "{n} 集",
-      "completed": "全 {n} 集"
     }
   },
   "me": {
@@ -85,10 +75,6 @@
   },
   "placeholder": {
     "pending": "这一页还在做。",
-    "private": {
-      "title": "私密",
-      "answers": "只属于你的片库 —— AV、里番、3D、短剧与音声。"
-    },
     "search": {
       "title": "搜索",
       "answers": "在视频、音乐与私密内容里找一部作品。"
@@ -220,6 +206,30 @@
       "title": "全部歌曲",
       "empty": "还没有歌曲。",
       "loadingMore": "加载中…"
+    }
+  },
+  "browse": {
+    "viewAll": "查看全部 ›",
+    "grid": {
+      "empty": "这里还没有作品。",
+      "loadingMore": "加载中…",
+      "end": "已经到底了。"
+    },
+    "episodes": {
+      "total": "{n} 集",
+      "completed": "全 {n} 集"
+    },
+    "sub": {
+      "all": "全部",
+      "audio_drama": "音声",
+      "hanmai": "喊麦"
+    }
+  },
+  "private": {
+    "veil": {
+      "title": "隐私遮罩",
+      "hint": "内容已模糊，防止旁人瞥到。这不是安全措施 —— 离开 10 分钟后会重新模糊。",
+      "reveal": "显示内容"
     }
   }
 }

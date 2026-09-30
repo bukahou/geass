@@ -22,7 +22,7 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y
  * @param skeletonType 加载骨架按哪一类的封面比例画 —— 与真实卡片同形, 内容到来时不跳版
  */
 export function PosterGrid({ loadPage, skeletonType = "anime" }: { loadPage: LoadPage; skeletonType?: MediaType }) {
-  const t = useTranslations("video");
+  const t = useTranslations("browse");
   const { items, status, fetchNext } = useInfiniteCards(loadPage);
   const sentinel = useRef<HTMLDivElement>(null);
 
