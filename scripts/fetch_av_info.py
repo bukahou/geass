@@ -69,7 +69,7 @@ NOISE = {"HD", "SUB", "ハイビジョン", "4K", "独占配信", "単体作品"
 
 # 归一: JavBus 写法 → 词表写法
 ALIAS = {"デビュー作品": "デビュー", "AVデビュー": "デビュー", "初撮り": "デビュー",
-         "巨乳フェチ": "巨乳"}
+         "巨乳フェチ": "巨乳", "3P・4P": "3P"}
 
 
 # ───────────────────────────── HTTP ─────────────────────────────
@@ -174,9 +174,17 @@ def fetch_r18(code):
     if "content_id" not in d:
         return {"error": "无此条目"}
     return {
+        "content_id": d["content_id"],
         "title_en": d.get("title", ""),
         "actresses_romaji": [a.get("name", "") for a in d.get("actresses", [])],
     }
+
+
+def same_cid(a, b):
+    """'adn712' 与 'adn00712' 视为同一 cid (r18.dev 不补零); 'achj00009' ≠ 'achj00090'"""
+    ma, mb = re.fullmatch(r"(.*?)(\d+)", a or ""), re.fullmatch(r"(.*?)(\d+)", b or "")
+    return bool(ma and mb) and ma.group(1).lower() == mb.group(1).lower() \
+        and int(ma.group(2)) == int(mb.group(2))
 
 
 # ───────────────────────────── DMM CDN ─────────────────────────────
@@ -268,6 +276,11 @@ def main():
         m = re.match(r"(\d*[A-Z]+)-(\d+)", code)
         jb["cid"] = f"{m.group(1).lower()}{int(m.group(2)):05d}"
         jb["cid_source"] = "derived (⚠ 推算值, JavBus 无样品图)"
+
+    # r18.dev 按番号查会模糊命中别的作品 (2026-10-01 实测 10 部错 2 部: ACHJ-090→achj00009,
+    # ADN-801→adn00081) ⇒ 核对 content_id 与 DMM cid, 不符则整条丢弃
+    if "content_id" in r18 and not same_cid(r18["content_id"], jb["cid"]):
+        r18 = {"error": f"条目不符: r18.dev 返回 {r18['content_id']}, 期望 {jb['cid']}"}
 
     print(f"[3/4] DMM CDN 图片 cid={jb['cid']} …", file=sys.stderr)
     imgs = fetch_images(jb["cid"], a.target_dir, not a.no_stills,
