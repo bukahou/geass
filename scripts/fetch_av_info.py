@@ -14,7 +14,7 @@ fetch_av_info.py — 按番号从 JavBus + r18.dev + DMM CDN 拉 AV 元数据与
 
 数据源:
     JavBus 日文页  标题 / 演员 / 発売日 / 時長 / 監督 / メーカー / レーベル / シリーズ / ジャンル / 样品图 URL (含 DMM cid)
-    r18.dev JSON   罗马字演员名 (拼 name 用) / 英文标题
+    r18.dev JSON   罗马字演员名 (仅供核对) / 英文标题
     DMM CDN        pics.dmm.co.jp/digital/video/{cid}/{cid}pl.jpg, {cid}jp-N.jpg  (无需任何验证)
 
 依赖: 仅 Python 标准库 + ffprobe (可选, 取真实时长)。
@@ -55,19 +55,21 @@ VOCAB = set("""巨乳 美乳 スレンダー むっちり 人妻 痴女 素人 O
 淫語 監禁 羞恥 ディルド 盗撮・のぞき ハーレム 女上司 手コキ
 エステ 放尿 野外・露出 姉・妹 お姉さん デジモ おもちゃ ハメ撮り
 主観 温泉 ごっくん 幼なじみ スポーツ アイドル・芸能人 看護婦・ナース 義母
-花嫁・若妻 女捜査官 オナニー ぶっかけ""".split())
+花嫁・若妻 女捜査官 オナニー ぶっかけ 女医 ギャル キャバ嬢・風俗嬢 拘束""".split())
 
-# 文件名含 ".restored" = 无码修复版 → 自动加 tag (用户约定, 2026-08-23)
-RESTORED_MARK = ".restored"
-RESTORED_TAG = "无码"
+# 文件名含 "-UC" = 无码版 → 自动加 tag (用户约定, 2026-09-12)
+# 2026-08-23 至 2026-09-12 用的是 ".restored"，已废弃：那个转码软件不可用了。
+# 用正则而非子串，避免误伤 "-UCHIDA" 这类；允许 "-UC.mp4" / "-UC..mp4" / "-UC (2).mp4"
+UNCENSORED_RE = re.compile(r"-UC(?![A-Za-z0-9])", re.I)
+UNCENSORED_TAG = "无码"
 
 # 格式 / 发行属性, 不是内容标签, 固定剔除
 NOISE = {"HD", "SUB", "ハイビジョン", "4K", "独占配信", "単体作品", "配信専用",
-         "サンプル動画", "ギリモザ", "DMM独占", "独占", "字幕"}
+         "サンプル動画", "ギリモザ", "DMM独占", "独占", "字幕", "4時間以上作品"}
 
 # 归一: JavBus 写法 → 词表写法
 ALIAS = {"デビュー作品": "デビュー", "AVデビュー": "デビュー", "初撮り": "デビュー",
-         "巨乳フェチ": "巨乳"}
+         "巨乳フェチ": "巨乳", "3P・4P": "3P"}
 
 
 # ───────────────────────────── HTTP ─────────────────────────────
@@ -96,8 +98,9 @@ def download(url, path, headers=None):
 
 # ───────────────────────────── 番号 ─────────────────────────────
 def normalize_code(s):
-    """'ebwh052' / 'EBWH-52' / 'EBWH-052 雨宮ひびき.mp4' → 'EBWH-052'"""
-    m = re.search(r"([A-Za-z]+)-?(\d+)", s)
+    """'ebwh052' / 'EBWH-52' / 'EBWH-052 雨宮ひびき.mp4' → 'EBWH-052'
+    ⚠️ 前缀允许带前导数字：VR 作品是 '3DSVR-1934'，旧正则会把开头的 3 吃掉 (2026-09-12 修)"""
+    m = re.search(r"(\d*[A-Za-z]+)-?(\d+)", s)
     if not m:
         raise ValueError(f"无法从 '{s}' 解析番号")
     return f"{m.group(1).upper()}-{int(m.group(2)):03d}"
@@ -171,19 +174,17 @@ def fetch_r18(code):
     if "content_id" not in d:
         return {"error": "无此条目"}
     return {
+        "content_id": d["content_id"],
         "title_en": d.get("title", ""),
         "actresses_romaji": [a.get("name", "") for a in d.get("actresses", [])],
     }
 
 
-def romaji_to_name(romaji):
-    """'Hibiki Amamiya' (名-姓) → 'Amamiya-Hibiki' (姓-名, 连字符)"""
-    parts = [p for p in re.split(r"\s+", romaji.strip()) if p]
-    if not parts:
-        return ""
-    if len(parts) == 1:
-        return parts[0]
-    return "-".join([parts[-1]] + parts[:-1])
+def same_cid(a, b):
+    """'adn712' 与 'adn00712' 视为同一 cid (r18.dev 不补零); 'achj00009' ≠ 'achj00090'"""
+    ma, mb = re.fullmatch(r"(.*?)(\d+)", a or ""), re.fullmatch(r"(.*?)(\d+)", b or "")
+    return bool(ma and mb) and ma.group(1).lower() == mb.group(1).lower() \
+        and int(ma.group(2)) == int(mb.group(2))
 
 
 # ───────────────────────────── DMM CDN ─────────────────────────────
@@ -272,9 +273,14 @@ def main():
     r18 = fetch_r18(code)
 
     if not jb["cid"]:
-        m = re.match(r"([A-Z]+)-(\d+)", code)
+        m = re.match(r"(\d*[A-Z]+)-(\d+)", code)
         jb["cid"] = f"{m.group(1).lower()}{int(m.group(2)):05d}"
         jb["cid_source"] = "derived (⚠ 推算值, JavBus 无样品图)"
+
+    # r18.dev 按番号查会模糊命中别的作品 (2026-10-01 实测 10 部错 2 部: ACHJ-090→achj00009,
+    # ADN-801→adn00081) ⇒ 核对 content_id 与 DMM cid, 不符则整条丢弃
+    if "content_id" in r18 and not same_cid(r18["content_id"], jb["cid"]):
+        r18 = {"error": f"条目不符: r18.dev 返回 {r18['content_id']}, 期望 {jb['cid']}"}
 
     print(f"[3/4] DMM CDN 图片 cid={jb['cid']} …", file=sys.stderr)
     imgs = fetch_images(jb["cid"], a.target_dir, not a.no_stills,
@@ -286,17 +292,16 @@ def main():
         dur, dur_src = jb["runtime"], f"JavBus ({dur_src})"
 
     romaji = (r18.get("actresses_romaji") or [""])[0]
-    name_prefix = romaji_to_name(romaji) if romaji else "UNKNOWN"
-    name = f"{name_prefix}-{code}-01"
 
     tags = map_tags(jb["genres"], jb["series"], jb["title"])
-    restored = bool(a.video) and RESTORED_MARK in os.path.basename(a.video)
-    if restored and RESTORED_TAG not in tags["hit"]:
-        tags["hit"].append(RESTORED_TAG)
+    uncensored = bool(a.video) and bool(UNCENSORED_RE.search(os.path.basename(a.video)))
+    if uncensored and UNCENSORED_TAG not in tags["hit"]:
+        tags["hit"].append(UNCENSORED_TAG)
 
     meta = {
-        "code": code, "name": name,
-        "media_folder": f"/videos/video_hls/{name}/season01/",
+        "code": code,
+        # 2026-10-01 目录重构: /av/<小写番号>/。⛔ 不再有 name 字段 —— media_folder 是路径的唯一来源
+        "media_folder": f"/av/{code.lower()}/",
         "title": jb["title"], "title_en": r18.get("title_en", ""),
         "actress": ", ".join(jb["actresses"]), "actress_romaji": romaji,
         "maker": jb["maker"], "label": jb["label"], "series": jb["series"],
@@ -305,7 +310,7 @@ def main():
         "duration": dur, "duration_source": dur_src,
         "dmm_cid": jb["cid"], "cid_source": jb["cid_source"],
         "tags": tags,
-        "restored": restored,
+        "uncensored": uncensored,
         "genres_raw": jb["genres"],
         "images": imgs,
         "r18_error": r18.get("error"),
@@ -316,7 +321,7 @@ def main():
     t = meta["tags"]
     print(f"""
 番号      {code}   cid={meta['dmm_cid']} ({meta['cid_source']})
-name      {name}
+media     {meta['media_folder']}
 title     {meta['title']}
 title_en  {meta['title_en'][:70]}
 actress   {meta['actress'] or '⚠ 空'}   (romaji: {romaji or '⚠ 空'})
@@ -324,7 +329,7 @@ maker     {meta['maker']}   label: {meta['label']}   series: {meta['series']}
 director  {meta['director']}
 date      {meta['release_date']}   duration: {dur} 分 [{dur_src}]
 图片      cover.jpg {imgs['cover']}B [{imgs['cover_source']}] / stills {imgs.get('stills', 0)} 张
-tags 命中 {t['hit']}{'   (含 无码: 文件名带 .restored)' if restored else ''}
+tags 命中 {t['hit']}{'   (含 无码: 文件名带 -UC)' if uncensored else ''}
 tags 新   {t['new']}
 tags 噪音 {t['noise']}
 → {os.path.join(a.target_dir, '.av_meta.json')}""")

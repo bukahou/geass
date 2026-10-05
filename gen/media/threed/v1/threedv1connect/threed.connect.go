@@ -53,6 +53,12 @@ const (
 	// ThreedServiceSearchByKeywordProcedure is the fully-qualified name of the ThreedService's
 	// SearchByKeyword RPC.
 	ThreedServiceSearchByKeywordProcedure = "/media.threed.v1.ThreedService/SearchByKeyword"
+	// ThreedServiceListByStudioProcedure is the fully-qualified name of the ThreedService's
+	// ListByStudio RPC.
+	ThreedServiceListByStudioProcedure = "/media.threed.v1.ThreedService/ListByStudio"
+	// ThreedServiceListBySeriesProcedure is the fully-qualified name of the ThreedService's
+	// ListBySeries RPC.
+	ThreedServiceListBySeriesProcedure = "/media.threed.v1.ThreedService/ListBySeries"
 	// ThreedServiceListByTagsProcedure is the fully-qualified name of the ThreedService's ListByTags
 	// RPC.
 	ThreedServiceListByTagsProcedure = "/media.threed.v1.ThreedService/ListByTags"
@@ -85,6 +91,9 @@ type ThreedServiceClient interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 搜索
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
+	// 维度筛选 (精确匹配)
+	ListByStudio(context.Context, *connect.Request[v1.ListByStudioRequest]) (*connect.Response[v1.ListByStudioResponse], error)
+	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
@@ -136,6 +145,18 @@ func NewThreedServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+ThreedServiceSearchByKeywordProcedure,
 			connect.WithSchema(threedServiceMethods.ByName("SearchByKeyword")),
+			connect.WithClientOptions(opts...),
+		),
+		listByStudio: connect.NewClient[v1.ListByStudioRequest, v1.ListByStudioResponse](
+			httpClient,
+			baseURL+ThreedServiceListByStudioProcedure,
+			connect.WithSchema(threedServiceMethods.ByName("ListByStudio")),
+			connect.WithClientOptions(opts...),
+		),
+		listBySeries: connect.NewClient[v1.ListBySeriesRequest, v1.ListBySeriesResponse](
+			httpClient,
+			baseURL+ThreedServiceListBySeriesProcedure,
+			connect.WithSchema(threedServiceMethods.ByName("ListBySeries")),
 			connect.WithClientOptions(opts...),
 		),
 		listByTags: connect.NewClient[v1.ListByTagsRequest, v1.ListByTagsResponse](
@@ -190,6 +211,8 @@ type threedServiceClient struct {
 	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
+	listByStudio           *connect.Client[v1.ListByStudioRequest, v1.ListByStudioResponse]
+	listBySeries           *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
@@ -222,6 +245,16 @@ func (c *threedServiceClient) ListByOrder(ctx context.Context, req *connect.Requ
 // SearchByKeyword calls media.threed.v1.ThreedService.SearchByKeyword.
 func (c *threedServiceClient) SearchByKeyword(ctx context.Context, req *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
 	return c.searchByKeyword.CallUnary(ctx, req)
+}
+
+// ListByStudio calls media.threed.v1.ThreedService.ListByStudio.
+func (c *threedServiceClient) ListByStudio(ctx context.Context, req *connect.Request[v1.ListByStudioRequest]) (*connect.Response[v1.ListByStudioResponse], error) {
+	return c.listByStudio.CallUnary(ctx, req)
+}
+
+// ListBySeries calls media.threed.v1.ThreedService.ListBySeries.
+func (c *threedServiceClient) ListBySeries(ctx context.Context, req *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
+	return c.listBySeries.CallUnary(ctx, req)
 }
 
 // ListByTags calls media.threed.v1.ThreedService.ListByTags.
@@ -269,6 +302,9 @@ type ThreedServiceHandler interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 搜索
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
+	// 维度筛选 (精确匹配)
+	ListByStudio(context.Context, *connect.Request[v1.ListByStudioRequest]) (*connect.Response[v1.ListByStudioResponse], error)
+	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
@@ -316,6 +352,18 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 		ThreedServiceSearchByKeywordProcedure,
 		svc.SearchByKeyword,
 		connect.WithSchema(threedServiceMethods.ByName("SearchByKeyword")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threedServiceListByStudioHandler := connect.NewUnaryHandler(
+		ThreedServiceListByStudioProcedure,
+		svc.ListByStudio,
+		connect.WithSchema(threedServiceMethods.ByName("ListByStudio")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threedServiceListBySeriesHandler := connect.NewUnaryHandler(
+		ThreedServiceListBySeriesProcedure,
+		svc.ListBySeries,
+		connect.WithSchema(threedServiceMethods.ByName("ListBySeries")),
 		connect.WithHandlerOptions(opts...),
 	)
 	threedServiceListByTagsHandler := connect.NewUnaryHandler(
@@ -372,6 +420,10 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 			threedServiceListByOrderHandler.ServeHTTP(w, r)
 		case ThreedServiceSearchByKeywordProcedure:
 			threedServiceSearchByKeywordHandler.ServeHTTP(w, r)
+		case ThreedServiceListByStudioProcedure:
+			threedServiceListByStudioHandler.ServeHTTP(w, r)
+		case ThreedServiceListBySeriesProcedure:
+			threedServiceListBySeriesHandler.ServeHTTP(w, r)
 		case ThreedServiceListByTagsProcedure:
 			threedServiceListByTagsHandler.ServeHTTP(w, r)
 		case ThreedServiceListUsedTagIDsProcedure:
@@ -413,6 +465,14 @@ func (UnimplementedThreedServiceHandler) ListByOrder(context.Context, *connect.R
 
 func (UnimplementedThreedServiceHandler) SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.SearchByKeyword is not implemented"))
+}
+
+func (UnimplementedThreedServiceHandler) ListByStudio(context.Context, *connect.Request[v1.ListByStudioRequest]) (*connect.Response[v1.ListByStudioResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListByStudio is not implemented"))
+}
+
+func (UnimplementedThreedServiceHandler) ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListBySeries is not implemented"))
 }
 
 func (UnimplementedThreedServiceHandler) ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error) {

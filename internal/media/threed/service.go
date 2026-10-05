@@ -21,6 +21,8 @@ type ThreedDetail struct {
 	*Threed
 	Episodes []Episode
 	TagIDs   []int64
+	// StillURLs 剧照完整 URL, 顺序 = jp-1..N; 无剧照为空切片。
+	StillURLs []string
 }
 
 type Page struct {
@@ -38,6 +40,8 @@ type Service interface {
 	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
+	ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error)
+	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
@@ -79,11 +83,15 @@ func (s *service) GetByID(ctx context.Context, id int64) (*ThreedDetail, error) 
 	}
 
 	return &ThreedDetail{
-		Threed:   t,
-		Episodes: s.buildEpisodes(t),
-		TagIDs:   tagIDs,
+		Threed:    t,
+		Episodes:  s.buildEpisodes(t),
+		TagIDs:    tagIDs,
+		StillURLs: s.urlBuilder.BuildStillURLs(t.MediaFolder, stillPattern, t.StillsCount),
 	}, nil
 }
+
+// stillPattern 剧照文件名约定, 与 av / 里番相同: <MediaFolder>stills/jp-{1..N}.jpg。
+const stillPattern = "stills/jp-%d.jpg"
 
 func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*Threed, error) {
 	items, err := s.repo.ListByIDs(ctx, ids)
@@ -113,6 +121,20 @@ func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, page, pag
 func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error) {
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
 		return s.repo.SearchByKeyword(ctx, keyword, offset, limit)
+	})
+}
+
+// ============ 维度筛选 ============
+
+func (s *service) ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
+		return s.repo.ListByStudio(ctx, studio, offset, limit)
+	})
+}
+
+func (s *service) ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
+		return s.repo.ListBySeries(ctx, series, offset, limit)
 	})
 }
 

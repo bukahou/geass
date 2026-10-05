@@ -100,14 +100,16 @@ type Threed struct {
 	// 需要简介请走 GetByID (详情) —— 前端四个详情入口本来就是按 id 重新拉取的。
 	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	CoverUrl      string                 `protobuf:"bytes,4,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
-	Studio        string                 `protobuf:"bytes,7,opt,name=studio,proto3" json:"studio,omitempty"`                                     // 制作方; 空 = 网友自制
+	Studio        string                 `protobuf:"bytes,7,opt,name=studio,proto3" json:"studio,omitempty"`                                     // 社团 / 作者 (⚠️ 2026-10-05 起网友作品也有值, 是否网友看 is_amateur)
 	TotalEpisodes int32                  `protobuf:"varint,8,opt,name=total_episodes,json=totalEpisodes,proto3" json:"total_episodes,omitempty"` // 集数 (0=未知, 1=单集, >1=多集)
 	ReleaseDate   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=release_date,json=releaseDate,proto3" json:"release_date,omitempty"`
 	ViewCount     int64                  `protobuf:"varint,10,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`
 	FavoriteCount int64                  `protobuf:"varint,11,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	IsAmateur     bool                   `protobuf:"varint,14,opt,name=is_amateur,json=isAmateur,proto3" json:"is_amateur,omitempty"` // 派生: studio IS NULL → true (前端别自己判)
+	IsAmateur     bool                   `protobuf:"varint,14,opt,name=is_amateur,json=isAmateur,proto3" json:"is_amateur,omitempty"` // 派生: source = manual → true (前端别自己判)
+	Series        string                 `protobuf:"bytes,15,opt,name=series,proto3" json:"series,omitempty"`                         // 所属系列; 空 = 不属于系列
+	Volume        int32                  `protobuf:"varint,16,opt,name=volume,proto3" json:"volume,omitempty"`                        // 卷号 (前編=1 後編=2); 0 = 无。⛔ 不是集数
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -226,6 +228,20 @@ func (x *Threed) GetIsAmateur() bool {
 	return false
 }
 
+func (x *Threed) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
+}
+
+func (x *Threed) GetVolume() int32 {
+	if x != nil {
+		return x.Volume
+	}
+	return 0
+}
+
 // Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
 type Episode struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -282,10 +298,12 @@ func (x *Episode) GetUrl() string {
 // ThreedDetail: 详情 = 主体 + 分集 URL 列表 + tag_ids。
 // episodes: total_episodes NULL/1 → 1 条 (单集), >1 → N 条 (多集)。前端只渲染不拼。
 type ThreedDetail struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Threed        *Threed                `protobuf:"bytes,1,opt,name=threed,proto3" json:"threed,omitempty"`
-	Episodes      []*Episode             `protobuf:"bytes,2,rep,name=episodes,proto3" json:"episodes,omitempty"`
-	TagIds        []int64                `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Threed   *Threed                `protobuf:"bytes,1,opt,name=threed,proto3" json:"threed,omitempty"`
+	Episodes []*Episode             `protobuf:"bytes,2,rep,name=episodes,proto3" json:"episodes,omitempty"`
+	TagIds   []int64                `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	// 剧照完整 URL, 顺序 = jp-1..N; 无剧照为空 (与 av / 里番同约定)。
+	StillUrls     []string `protobuf:"bytes,4,rep,name=still_urls,json=stillUrls,proto3" json:"still_urls,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -337,6 +355,13 @@ func (x *ThreedDetail) GetEpisodes() []*Episode {
 func (x *ThreedDetail) GetTagIds() []int64 {
 	if x != nil {
 		return x.TagIds
+	}
+	return nil
+}
+
+func (x *ThreedDetail) GetStillUrls() []string {
+	if x != nil {
+		return x.StillUrls
 	}
 	return nil
 }
@@ -1227,6 +1252,220 @@ func (x *SearchByKeywordResponse) GetPage() *Page {
 	return nil
 }
 
+// ListByStudio / ListBySeries: 按社团 / 系列【精确】匹配。
+// ⭐ 精确而不是 LIKE: studio 已统一写法 (2026-10-05), 子串匹配会让 "iLand" 命中 "iLand2" 之类,
+//
+//	详情页 chip 上的社团与点进去的列表就对不上。
+//
+// ⭐ 系列内按卷号升序 (前編在前), 无卷号的排最后; 社团内按入库时间倒序。
+type ListByStudioRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Studio        string                 `protobuf:"bytes,1,opt,name=studio,proto3" json:"studio,omitempty"`
+	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListByStudioRequest) Reset() {
+	*x = ListByStudioRequest{}
+	mi := &file_media_threed_v1_threed_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListByStudioRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListByStudioRequest) ProtoMessage() {}
+
+func (x *ListByStudioRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_threed_v1_threed_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListByStudioRequest.ProtoReflect.Descriptor instead.
+func (*ListByStudioRequest) Descriptor() ([]byte, []int) {
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListByStudioRequest) GetStudio() string {
+	if x != nil {
+		return x.Studio
+	}
+	return ""
+}
+
+func (x *ListByStudioRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListByStudioRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type ListByStudioResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListByStudioResponse) Reset() {
+	*x = ListByStudioResponse{}
+	mi := &file_media_threed_v1_threed_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListByStudioResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListByStudioResponse) ProtoMessage() {}
+
+func (x *ListByStudioResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_threed_v1_threed_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListByStudioResponse.ProtoReflect.Descriptor instead.
+func (*ListByStudioResponse) Descriptor() ([]byte, []int) {
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListByStudioResponse) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type ListBySeriesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Series        string                 `protobuf:"bytes,1,opt,name=series,proto3" json:"series,omitempty"`
+	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBySeriesRequest) Reset() {
+	*x = ListBySeriesRequest{}
+	mi := &file_media_threed_v1_threed_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBySeriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBySeriesRequest) ProtoMessage() {}
+
+func (x *ListBySeriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_threed_v1_threed_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBySeriesRequest.ProtoReflect.Descriptor instead.
+func (*ListBySeriesRequest) Descriptor() ([]byte, []int) {
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListBySeriesRequest) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
+}
+
+func (x *ListBySeriesRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListBySeriesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type ListBySeriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBySeriesResponse) Reset() {
+	*x = ListBySeriesResponse{}
+	mi := &file_media_threed_v1_threed_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBySeriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBySeriesResponse) ProtoMessage() {}
+
+func (x *ListBySeriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_threed_v1_threed_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBySeriesResponse.ProtoReflect.Descriptor instead.
+func (*ListBySeriesResponse) Descriptor() ([]byte, []int) {
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListBySeriesResponse) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type GetTagIDsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ThreedId      int64                  `protobuf:"varint,1,opt,name=threed_id,json=threedId,proto3" json:"threed_id,omitempty"`
@@ -1236,7 +1475,7 @@ type GetTagIDsRequest struct {
 
 func (x *GetTagIDsRequest) Reset() {
 	*x = GetTagIDsRequest{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[21]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1487,7 @@ func (x *GetTagIDsRequest) String() string {
 func (*GetTagIDsRequest) ProtoMessage() {}
 
 func (x *GetTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[21]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1500,7 @@ func (x *GetTagIDsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTagIDsRequest.ProtoReflect.Descriptor instead.
 func (*GetTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{21}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetTagIDsRequest) GetThreedId() int64 {
@@ -1280,7 +1519,7 @@ type GetTagIDsResponse struct {
 
 func (x *GetTagIDsResponse) Reset() {
 	*x = GetTagIDsResponse{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[22]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1292,7 +1531,7 @@ func (x *GetTagIDsResponse) String() string {
 func (*GetTagIDsResponse) ProtoMessage() {}
 
 func (x *GetTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[22]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1305,7 +1544,7 @@ func (x *GetTagIDsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTagIDsResponse.ProtoReflect.Descriptor instead.
 func (*GetTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{22}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetTagIDsResponse) GetTagIds() []int64 {
@@ -1324,7 +1563,7 @@ type IncrementViewCountRequest struct {
 
 func (x *IncrementViewCountRequest) Reset() {
 	*x = IncrementViewCountRequest{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[23]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1336,7 +1575,7 @@ func (x *IncrementViewCountRequest) String() string {
 func (*IncrementViewCountRequest) ProtoMessage() {}
 
 func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[23]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1349,7 +1588,7 @@ func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{23}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *IncrementViewCountRequest) GetId() int64 {
@@ -1367,7 +1606,7 @@ type IncrementViewCountResponse struct {
 
 func (x *IncrementViewCountResponse) Reset() {
 	*x = IncrementViewCountResponse{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[24]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1379,7 +1618,7 @@ func (x *IncrementViewCountResponse) String() string {
 func (*IncrementViewCountResponse) ProtoMessage() {}
 
 func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[24]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1392,7 +1631,7 @@ func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{24}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{28}
 }
 
 type IncrementFavoriteCountRequest struct {
@@ -1404,7 +1643,7 @@ type IncrementFavoriteCountRequest struct {
 
 func (x *IncrementFavoriteCountRequest) Reset() {
 	*x = IncrementFavoriteCountRequest{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[25]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1416,7 +1655,7 @@ func (x *IncrementFavoriteCountRequest) String() string {
 func (*IncrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[25]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1429,7 +1668,7 @@ func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{25}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *IncrementFavoriteCountRequest) GetId() int64 {
@@ -1447,7 +1686,7 @@ type IncrementFavoriteCountResponse struct {
 
 func (x *IncrementFavoriteCountResponse) Reset() {
 	*x = IncrementFavoriteCountResponse{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[26]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1459,7 +1698,7 @@ func (x *IncrementFavoriteCountResponse) String() string {
 func (*IncrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[26]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1472,7 +1711,7 @@ func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{26}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{30}
 }
 
 type DecrementFavoriteCountRequest struct {
@@ -1484,7 +1723,7 @@ type DecrementFavoriteCountRequest struct {
 
 func (x *DecrementFavoriteCountRequest) Reset() {
 	*x = DecrementFavoriteCountRequest{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[27]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1496,7 +1735,7 @@ func (x *DecrementFavoriteCountRequest) String() string {
 func (*DecrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[27]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1509,7 +1748,7 @@ func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{27}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DecrementFavoriteCountRequest) GetId() int64 {
@@ -1527,7 +1766,7 @@ type DecrementFavoriteCountResponse struct {
 
 func (x *DecrementFavoriteCountResponse) Reset() {
 	*x = DecrementFavoriteCountResponse{}
-	mi := &file_media_threed_v1_threed_proto_msgTypes[28]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1778,7 @@ func (x *DecrementFavoriteCountResponse) String() string {
 func (*DecrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_threed_v1_threed_proto_msgTypes[28]
+	mi := &file_media_threed_v1_threed_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,14 +1791,14 @@ func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{28}
+	return file_media_threed_v1_threed_proto_rawDescGZIP(), []int{32}
 }
 
 var File_media_threed_v1_threed_proto protoreflect.FileDescriptor
 
 const file_media_threed_v1_threed_proto_rawDesc = "" +
 	"\n" +
-	"\x1cmedia/threed/v1/threed.proto\x12\x0fmedia.threed.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x03\n" +
+	"\x1cmedia/threed/v1/threed.proto\x12\x0fmedia.threed.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x04\n" +
 	"\x06Threed\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1577,14 +1816,18 @@ const file_media_threed_v1_threed_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1d\n" +
 	"\n" +
-	"is_amateur\x18\x0e \x01(\bR\tisAmateurJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\fmedia_folderR\fmedia_format\"-\n" +
+	"is_amateur\x18\x0e \x01(\bR\tisAmateur\x12\x16\n" +
+	"\x06series\x18\x0f \x01(\tR\x06series\x12\x16\n" +
+	"\x06volume\x18\x10 \x01(\x05R\x06volumeJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aR\fmedia_folderR\fmedia_format\"-\n" +
 	"\aEpisode\x12\x10\n" +
 	"\x03num\x18\x01 \x01(\x05R\x03num\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"\x8e\x01\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"\xad\x01\n" +
 	"\fThreedDetail\x12/\n" +
 	"\x06threed\x18\x01 \x01(\v2\x17.media.threed.v1.ThreedR\x06threed\x124\n" +
 	"\bepisodes\x18\x02 \x03(\v2\x18.media.threed.v1.EpisodeR\bepisodes\x12\x17\n" +
-	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\"|\n" +
+	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\x12\x1d\n" +
+	"\n" +
+	"still_urls\x18\x04 \x03(\tR\tstillUrls\"|\n" +
 	"\x04Page\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.media.threed.v1.ThreedR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
@@ -1630,6 +1873,18 @@ const file_media_threed_v1_threed_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"D\n" +
 	"\x17SearchByKeywordResponse\x12)\n" +
+	"\x04page\x18\x01 \x01(\v2\x15.media.threed.v1.PageR\x04page\"^\n" +
+	"\x13ListByStudioRequest\x12\x16\n" +
+	"\x06studio\x18\x01 \x01(\tR\x06studio\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"A\n" +
+	"\x14ListByStudioResponse\x12)\n" +
+	"\x04page\x18\x01 \x01(\v2\x15.media.threed.v1.PageR\x04page\"^\n" +
+	"\x13ListBySeriesRequest\x12\x16\n" +
+	"\x06series\x18\x01 \x01(\tR\x06series\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"A\n" +
+	"\x14ListBySeriesResponse\x12)\n" +
 	"\x04page\x18\x01 \x01(\v2\x15.media.threed.v1.PageR\x04page\"/\n" +
 	"\x10GetTagIDsRequest\x12\x1b\n" +
 	"\tthreed_id\x18\x01 \x01(\x03R\bthreedId\",\n" +
@@ -1650,13 +1905,16 @@ const file_media_threed_v1_threed_proto_rawDesc = "" +
 	"\x1aORDER_FIELD_FAVORITE_COUNT\x10\x01\x12\x1a\n" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x042\x9e\t\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x042\xd8\n" +
+	"\n" +
 	"\rThreedService\x12L\n" +
 	"\aGetByID\x12\x1f.media.threed.v1.GetByIDRequest\x1a .media.threed.v1.GetByIDResponse\x12R\n" +
 	"\tListByIDs\x12!.media.threed.v1.ListByIDsRequest\x1a\".media.threed.v1.ListByIDsResponse\x12L\n" +
 	"\aListAll\x12\x1f.media.threed.v1.ListAllRequest\x1a .media.threed.v1.ListAllResponse\x12X\n" +
 	"\vListByOrder\x12#.media.threed.v1.ListByOrderRequest\x1a$.media.threed.v1.ListByOrderResponse\x12d\n" +
-	"\x0fSearchByKeyword\x12'.media.threed.v1.SearchByKeywordRequest\x1a(.media.threed.v1.SearchByKeywordResponse\x12U\n" +
+	"\x0fSearchByKeyword\x12'.media.threed.v1.SearchByKeywordRequest\x1a(.media.threed.v1.SearchByKeywordResponse\x12[\n" +
+	"\fListByStudio\x12$.media.threed.v1.ListByStudioRequest\x1a%.media.threed.v1.ListByStudioResponse\x12[\n" +
+	"\fListBySeries\x12$.media.threed.v1.ListBySeriesRequest\x1a%.media.threed.v1.ListBySeriesResponse\x12U\n" +
 	"\n" +
 	"ListByTags\x12\".media.threed.v1.ListByTagsRequest\x1a#.media.threed.v1.ListByTagsResponse\x12a\n" +
 	"\x0eListUsedTagIDs\x12&.media.threed.v1.ListUsedTagIDsRequest\x1a'.media.threed.v1.ListUsedTagIDsResponse\x12j\n" +
@@ -1680,7 +1938,7 @@ func file_media_threed_v1_threed_proto_rawDescGZIP() []byte {
 }
 
 var file_media_threed_v1_threed_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_threed_v1_threed_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_media_threed_v1_threed_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_media_threed_v1_threed_proto_goTypes = []any{
 	(OrderField)(0),                        // 0: media.threed.v1.OrderField
 	(*Threed)(nil),                         // 1: media.threed.v1.Threed
@@ -1704,20 +1962,24 @@ var file_media_threed_v1_threed_proto_goTypes = []any{
 	(*ListUsedTagCountsResponse)(nil),      // 19: media.threed.v1.ListUsedTagCountsResponse
 	(*SearchByKeywordRequest)(nil),         // 20: media.threed.v1.SearchByKeywordRequest
 	(*SearchByKeywordResponse)(nil),        // 21: media.threed.v1.SearchByKeywordResponse
-	(*GetTagIDsRequest)(nil),               // 22: media.threed.v1.GetTagIDsRequest
-	(*GetTagIDsResponse)(nil),              // 23: media.threed.v1.GetTagIDsResponse
-	(*IncrementViewCountRequest)(nil),      // 24: media.threed.v1.IncrementViewCountRequest
-	(*IncrementViewCountResponse)(nil),     // 25: media.threed.v1.IncrementViewCountResponse
-	(*IncrementFavoriteCountRequest)(nil),  // 26: media.threed.v1.IncrementFavoriteCountRequest
-	(*IncrementFavoriteCountResponse)(nil), // 27: media.threed.v1.IncrementFavoriteCountResponse
-	(*DecrementFavoriteCountRequest)(nil),  // 28: media.threed.v1.DecrementFavoriteCountRequest
-	(*DecrementFavoriteCountResponse)(nil), // 29: media.threed.v1.DecrementFavoriteCountResponse
-	(*timestamppb.Timestamp)(nil),          // 30: google.protobuf.Timestamp
+	(*ListByStudioRequest)(nil),            // 22: media.threed.v1.ListByStudioRequest
+	(*ListByStudioResponse)(nil),           // 23: media.threed.v1.ListByStudioResponse
+	(*ListBySeriesRequest)(nil),            // 24: media.threed.v1.ListBySeriesRequest
+	(*ListBySeriesResponse)(nil),           // 25: media.threed.v1.ListBySeriesResponse
+	(*GetTagIDsRequest)(nil),               // 26: media.threed.v1.GetTagIDsRequest
+	(*GetTagIDsResponse)(nil),              // 27: media.threed.v1.GetTagIDsResponse
+	(*IncrementViewCountRequest)(nil),      // 28: media.threed.v1.IncrementViewCountRequest
+	(*IncrementViewCountResponse)(nil),     // 29: media.threed.v1.IncrementViewCountResponse
+	(*IncrementFavoriteCountRequest)(nil),  // 30: media.threed.v1.IncrementFavoriteCountRequest
+	(*IncrementFavoriteCountResponse)(nil), // 31: media.threed.v1.IncrementFavoriteCountResponse
+	(*DecrementFavoriteCountRequest)(nil),  // 32: media.threed.v1.DecrementFavoriteCountRequest
+	(*DecrementFavoriteCountResponse)(nil), // 33: media.threed.v1.DecrementFavoriteCountResponse
+	(*timestamppb.Timestamp)(nil),          // 34: google.protobuf.Timestamp
 }
 var file_media_threed_v1_threed_proto_depIdxs = []int32{
-	30, // 0: media.threed.v1.Threed.release_date:type_name -> google.protobuf.Timestamp
-	30, // 1: media.threed.v1.Threed.created_at:type_name -> google.protobuf.Timestamp
-	30, // 2: media.threed.v1.Threed.updated_at:type_name -> google.protobuf.Timestamp
+	34, // 0: media.threed.v1.Threed.release_date:type_name -> google.protobuf.Timestamp
+	34, // 1: media.threed.v1.Threed.created_at:type_name -> google.protobuf.Timestamp
+	34, // 2: media.threed.v1.Threed.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: media.threed.v1.ThreedDetail.threed:type_name -> media.threed.v1.Threed
 	2,  // 4: media.threed.v1.ThreedDetail.episodes:type_name -> media.threed.v1.Episode
 	1,  // 5: media.threed.v1.Page.items:type_name -> media.threed.v1.Threed
@@ -1729,35 +1991,41 @@ var file_media_threed_v1_threed_proto_depIdxs = []int32{
 	4,  // 11: media.threed.v1.ListByTagsResponse.page:type_name -> media.threed.v1.Page
 	18, // 12: media.threed.v1.ListUsedTagCountsResponse.items:type_name -> media.threed.v1.TagCount
 	4,  // 13: media.threed.v1.SearchByKeywordResponse.page:type_name -> media.threed.v1.Page
-	5,  // 14: media.threed.v1.ThreedService.GetByID:input_type -> media.threed.v1.GetByIDRequest
-	7,  // 15: media.threed.v1.ThreedService.ListByIDs:input_type -> media.threed.v1.ListByIDsRequest
-	9,  // 16: media.threed.v1.ThreedService.ListAll:input_type -> media.threed.v1.ListAllRequest
-	11, // 17: media.threed.v1.ThreedService.ListByOrder:input_type -> media.threed.v1.ListByOrderRequest
-	20, // 18: media.threed.v1.ThreedService.SearchByKeyword:input_type -> media.threed.v1.SearchByKeywordRequest
-	13, // 19: media.threed.v1.ThreedService.ListByTags:input_type -> media.threed.v1.ListByTagsRequest
-	15, // 20: media.threed.v1.ThreedService.ListUsedTagIDs:input_type -> media.threed.v1.ListUsedTagIDsRequest
-	17, // 21: media.threed.v1.ThreedService.ListUsedTagCounts:input_type -> media.threed.v1.ListUsedTagCountsRequest
-	22, // 22: media.threed.v1.ThreedService.GetTagIDs:input_type -> media.threed.v1.GetTagIDsRequest
-	24, // 23: media.threed.v1.ThreedService.IncrementViewCount:input_type -> media.threed.v1.IncrementViewCountRequest
-	26, // 24: media.threed.v1.ThreedService.IncrementFavoriteCount:input_type -> media.threed.v1.IncrementFavoriteCountRequest
-	28, // 25: media.threed.v1.ThreedService.DecrementFavoriteCount:input_type -> media.threed.v1.DecrementFavoriteCountRequest
-	6,  // 26: media.threed.v1.ThreedService.GetByID:output_type -> media.threed.v1.GetByIDResponse
-	8,  // 27: media.threed.v1.ThreedService.ListByIDs:output_type -> media.threed.v1.ListByIDsResponse
-	10, // 28: media.threed.v1.ThreedService.ListAll:output_type -> media.threed.v1.ListAllResponse
-	12, // 29: media.threed.v1.ThreedService.ListByOrder:output_type -> media.threed.v1.ListByOrderResponse
-	21, // 30: media.threed.v1.ThreedService.SearchByKeyword:output_type -> media.threed.v1.SearchByKeywordResponse
-	14, // 31: media.threed.v1.ThreedService.ListByTags:output_type -> media.threed.v1.ListByTagsResponse
-	16, // 32: media.threed.v1.ThreedService.ListUsedTagIDs:output_type -> media.threed.v1.ListUsedTagIDsResponse
-	19, // 33: media.threed.v1.ThreedService.ListUsedTagCounts:output_type -> media.threed.v1.ListUsedTagCountsResponse
-	23, // 34: media.threed.v1.ThreedService.GetTagIDs:output_type -> media.threed.v1.GetTagIDsResponse
-	25, // 35: media.threed.v1.ThreedService.IncrementViewCount:output_type -> media.threed.v1.IncrementViewCountResponse
-	27, // 36: media.threed.v1.ThreedService.IncrementFavoriteCount:output_type -> media.threed.v1.IncrementFavoriteCountResponse
-	29, // 37: media.threed.v1.ThreedService.DecrementFavoriteCount:output_type -> media.threed.v1.DecrementFavoriteCountResponse
-	26, // [26:38] is the sub-list for method output_type
-	14, // [14:26] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	4,  // 14: media.threed.v1.ListByStudioResponse.page:type_name -> media.threed.v1.Page
+	4,  // 15: media.threed.v1.ListBySeriesResponse.page:type_name -> media.threed.v1.Page
+	5,  // 16: media.threed.v1.ThreedService.GetByID:input_type -> media.threed.v1.GetByIDRequest
+	7,  // 17: media.threed.v1.ThreedService.ListByIDs:input_type -> media.threed.v1.ListByIDsRequest
+	9,  // 18: media.threed.v1.ThreedService.ListAll:input_type -> media.threed.v1.ListAllRequest
+	11, // 19: media.threed.v1.ThreedService.ListByOrder:input_type -> media.threed.v1.ListByOrderRequest
+	20, // 20: media.threed.v1.ThreedService.SearchByKeyword:input_type -> media.threed.v1.SearchByKeywordRequest
+	22, // 21: media.threed.v1.ThreedService.ListByStudio:input_type -> media.threed.v1.ListByStudioRequest
+	24, // 22: media.threed.v1.ThreedService.ListBySeries:input_type -> media.threed.v1.ListBySeriesRequest
+	13, // 23: media.threed.v1.ThreedService.ListByTags:input_type -> media.threed.v1.ListByTagsRequest
+	15, // 24: media.threed.v1.ThreedService.ListUsedTagIDs:input_type -> media.threed.v1.ListUsedTagIDsRequest
+	17, // 25: media.threed.v1.ThreedService.ListUsedTagCounts:input_type -> media.threed.v1.ListUsedTagCountsRequest
+	26, // 26: media.threed.v1.ThreedService.GetTagIDs:input_type -> media.threed.v1.GetTagIDsRequest
+	28, // 27: media.threed.v1.ThreedService.IncrementViewCount:input_type -> media.threed.v1.IncrementViewCountRequest
+	30, // 28: media.threed.v1.ThreedService.IncrementFavoriteCount:input_type -> media.threed.v1.IncrementFavoriteCountRequest
+	32, // 29: media.threed.v1.ThreedService.DecrementFavoriteCount:input_type -> media.threed.v1.DecrementFavoriteCountRequest
+	6,  // 30: media.threed.v1.ThreedService.GetByID:output_type -> media.threed.v1.GetByIDResponse
+	8,  // 31: media.threed.v1.ThreedService.ListByIDs:output_type -> media.threed.v1.ListByIDsResponse
+	10, // 32: media.threed.v1.ThreedService.ListAll:output_type -> media.threed.v1.ListAllResponse
+	12, // 33: media.threed.v1.ThreedService.ListByOrder:output_type -> media.threed.v1.ListByOrderResponse
+	21, // 34: media.threed.v1.ThreedService.SearchByKeyword:output_type -> media.threed.v1.SearchByKeywordResponse
+	23, // 35: media.threed.v1.ThreedService.ListByStudio:output_type -> media.threed.v1.ListByStudioResponse
+	25, // 36: media.threed.v1.ThreedService.ListBySeries:output_type -> media.threed.v1.ListBySeriesResponse
+	14, // 37: media.threed.v1.ThreedService.ListByTags:output_type -> media.threed.v1.ListByTagsResponse
+	16, // 38: media.threed.v1.ThreedService.ListUsedTagIDs:output_type -> media.threed.v1.ListUsedTagIDsResponse
+	19, // 39: media.threed.v1.ThreedService.ListUsedTagCounts:output_type -> media.threed.v1.ListUsedTagCountsResponse
+	27, // 40: media.threed.v1.ThreedService.GetTagIDs:output_type -> media.threed.v1.GetTagIDsResponse
+	29, // 41: media.threed.v1.ThreedService.IncrementViewCount:output_type -> media.threed.v1.IncrementViewCountResponse
+	31, // 42: media.threed.v1.ThreedService.IncrementFavoriteCount:output_type -> media.threed.v1.IncrementFavoriteCountResponse
+	33, // 43: media.threed.v1.ThreedService.DecrementFavoriteCount:output_type -> media.threed.v1.DecrementFavoriteCountResponse
+	30, // [30:44] is the sub-list for method output_type
+	16, // [16:30] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_media_threed_v1_threed_proto_init() }
@@ -1771,7 +2039,7 @@ func file_media_threed_v1_threed_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_threed_v1_threed_proto_rawDesc), len(file_media_threed_v1_threed_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   29,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

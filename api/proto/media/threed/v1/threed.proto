@@ -27,14 +27,16 @@ message Threed {
   reserved 5, 6;
   reserved "media_folder", "media_format";
 
-  string studio = 7;                         // 制作方; 空 = 网友自制
+  string studio = 7;                         // 社团 / 作者 (⚠️ 2026-10-05 起网友作品也有值, 是否网友看 is_amateur)
   int32 total_episodes = 8;                  // 集数 (0=未知, 1=单集, >1=多集)
   google.protobuf.Timestamp release_date = 9;
   int64 view_count = 10;
   int64 favorite_count = 11;
   google.protobuf.Timestamp created_at = 12;
   google.protobuf.Timestamp updated_at = 13;
-  bool is_amateur = 14;                       // 派生: studio IS NULL → true (前端别自己判)
+  bool is_amateur = 14;                       // 派生: source = manual → true (前端别自己判)
+  string series = 15;                         // 所属系列; 空 = 不属于系列
+  int32 volume = 16;                          // 卷号 (前編=1 後編=2); 0 = 无。⛔ 不是集数
 }
 
 // Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
@@ -49,6 +51,8 @@ message ThreedDetail {
   Threed threed = 1;
   repeated Episode episodes = 2;
   repeated int64 tag_ids = 3;
+  // 剧照完整 URL, 顺序 = jp-1..N; 无剧照为空 (与 av / 里番同约定)。
+  repeated string still_urls = 4;
 }
 
 message Page {
@@ -131,6 +135,24 @@ message SearchByKeywordRequest {
 }
 message SearchByKeywordResponse { Page page = 1; }
 
+// ListByStudio / ListBySeries: 按社团 / 系列【精确】匹配。
+// ⭐ 精确而不是 LIKE: studio 已统一写法 (2026-10-05), 子串匹配会让 "iLand" 命中 "iLand2" 之类,
+//   详情页 chip 上的社团与点进去的列表就对不上。
+// ⭐ 系列内按卷号升序 (前編在前), 无卷号的排最后; 社团内按入库时间倒序。
+message ListByStudioRequest {
+  string studio = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByStudioResponse { Page page = 1; }
+
+message ListBySeriesRequest {
+  string series = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListBySeriesResponse { Page page = 1; }
+
 message GetTagIDsRequest { int64 threed_id = 1; }
 message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 
@@ -157,6 +179,10 @@ service ThreedService {
 
   // 搜索
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
+
+  // 维度筛选 (精确匹配)
+  rpc ListByStudio(ListByStudioRequest) returns (ListByStudioResponse);
+  rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);   // 卷号升序
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);            // AND 语义

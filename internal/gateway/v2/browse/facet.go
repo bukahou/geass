@@ -146,6 +146,13 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
 
 	// ---- threed ----
+	case mt == api.MediaTypeThreed && f == api.FacetFieldStudio:
+		r, err := m.Threed.ListByStudio(ctx, client.NewMediaRequest(ctx, &threedv1.ListByStudioRequest{Studio: v, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromThreed(r.Msg.GetPage().GetItems()) })
+	case mt == api.MediaTypeThreed && f == api.FacetFieldSeries:
+		// ⭐ 系列内按卷号升序 (前編在前), 由下游排好
+		r, err := m.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx, &threedv1.ListBySeriesRequest{Series: v, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromThreed(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeThreed && f == api.FacetFieldTag:
 		ids, err := tagIDs(v)
 		if err != nil {
