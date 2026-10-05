@@ -203,9 +203,13 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetThreed()
 		return core{
 			card: shared.CardFromThreed(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
-			episodes: episodesFromThreed(d.GetEpisodes()),
-			// ⚠️ 无 studio facet: 下游没有 ListByStudio, 给了 chip 却点不动
-			// 比不给更糟。等第二批补 RPC 时一起加。
+			episodes: episodesFromThreed(d.GetEpisodes()), stills: d.GetStillUrls(),
+			// ⭐ 2026-10-05 下游补了 ListByStudio / ListBySeries (精确匹配), chip 点得动了。
+			// studio 对网友作品是作者名, 所以标签写「社团 / 作者」而不是「工作室」。
+			facets: facets(
+				facet(api.FacetFieldStudio, "社团", x.GetStudio()),
+				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
+			),
 		}, nil
 
 	case api.MediaTypeClip:

@@ -846,7 +846,7 @@ type MediaDetail struct {
 	// ⛔ 不是播放流的码率档位, 是入库时源文件的分辨率。
 	SourceResolution *string `json:"sourceResolution,omitempty"`
 
-	// Stills 剧照完整 URL; 目前 av / drama / uraanime 有 (无剧照时省略)
+	// Stills 剧照完整 URL; 目前 av / drama / uraanime / threed 有 (无剧照时省略)
 	Stills *[]string `json:"stills,omitempty"`
 	Tags   []TagRef  `json:"tags"`
 }
@@ -1619,7 +1619,7 @@ type ServerInterface interface {
 	// 随机歌曲 —— 「随便听听」直接成播放队列
 	// (GET /api/v2/browse/song/random)
 	RandomSongs(w http.ResponseWriter, r *http.Request, params RandomSongsParams)
-	// 相关 —— 同题材
+	// 相关 —— 同系列 / 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 相关 —— 同系列 / 同工作室 / 同题材
@@ -6178,7 +6178,7 @@ type StrictServerInterface interface {
 	// 随机歌曲 —— 「随便听听」直接成播放队列
 	// (GET /api/v2/browse/song/random)
 	RandomSongs(ctx context.Context, request RandomSongsRequestObject) (RandomSongsResponseObject, error)
-	// 相关 —— 同题材
+	// 相关 —— 同系列 / 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(ctx context.Context, request GetThreedRelatedRequestObject) (GetThreedRelatedResponseObject, error)
 	// 相关 —— 同系列 / 同工作室 / 同题材

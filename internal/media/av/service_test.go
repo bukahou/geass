@@ -31,7 +31,7 @@ func TestAggregateActressCounts(t *testing.T) {
 		{Actress: "凪ひかる", Count: 20},
 		{Actress: "鷲尾めい, 凪ひかる", Count: 5}, // 合演: 两人各记 5
 		{Actress: "鷲尾めい", Count: 5},
-		{Actress: " 佐山愛 ,", Count: 3},     // 两侧空白与空段不产生"空名"主演
+		{Actress: " 佐山愛 ,", Count: 3},   // 两侧空白与空段不产生"空名"主演
 		{Actress: "佐山愛, 佐山愛", Count: 1}, // 同一原串重复的名字只记一次
 		{Actress: "JULIA", Count: 10},
 	}
