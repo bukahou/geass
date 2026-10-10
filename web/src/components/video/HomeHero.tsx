@@ -16,7 +16,7 @@ import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import { getTodayPick, listContinueWatching, listUpdates } from "@/api/v2/generated/me/me";
 import type { MediaCard } from "@/api/v2/generated/model";
-import { DeskCover, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
+import { DeskCover, SectionFailure, coverAspect, useMediaTypeLabel, useReducedMotion, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { videoDomain } from "@/components/browse/domains";
@@ -30,13 +30,15 @@ export function HomeHero() {
   const vt = useTranslations("video");
   const locale = useLocale();
   const typeLabel = useMediaTypeLabel();
-  const { state } = useSection(async () => {
+  const { state, reload } = useSection(async () => {
     const [today, overview, cont, upd] = await Promise.all([
       getTodayPick().catch(() => null),
       getLibraryOverview().catch(() => null),
       listContinueWatching({ limit: 12 }).catch(() => null),
       listUpdates({ limit: 8 }).catch(() => null),
     ]);
+    // ⚠️ 轮播只来自这两处: 两处都取不到 ⇒ 当作失败给重试 (G-03), ⛔ 不让骨架一直转下去
+    if (!today && !overview) throw new Error("首屏数据取不到");
     const recent = (m: string) => overview?.sections?.find((s) => s.mediaType === m)?.recentCards ?? [];
     const slides: Slide[] = [];
     if (today?.video) slides.push({ eyebrow: today.reason || t("today"), card: today.video });
@@ -59,10 +61,11 @@ export function HomeHero() {
     return { slides, picks };
   });
   const data = state.status === "loaded" ? state.data : null;
+  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
 
   return (
     <section className="home-first" aria-label={t("first")}>
-      <Carousel slides={data?.slides ?? []} />
+      <Carousel slides={data?.slides ?? []} loading={state.status === "loading"} />
       <div className="first-side">
         <header className="flex items-baseline">
           <h2 className="font-serif text-section font-extrabold text-ink">{vt("continue.title")}</h2>
@@ -94,7 +97,7 @@ export function HomeHero() {
   );
 }
 
-function Carousel({ slides }: { slides: Slide[] }) {
+function Carousel({ slides, loading }: { slides: Slide[]; loading: boolean }) {
   const t = useTranslations("home");
   const typeLabel = useMediaTypeLabel();
   const [i, setI] = useState(0);
@@ -104,11 +107,13 @@ function Carousel({ slides }: { slides: Slide[] }) {
   const n = slides.length;
   const go = useCallback((k: number) => n && setI(((k % n) + n) % n), [n]);
 
+  // ⚠️ 减少动态效果时不自动翻页 (G-06): 用户手动点圆点 / 箭头照常切
+  const reducedMotion = useReducedMotion();
   useEffect(() => {
-    if (!n || paused) return;
+    if (!n || paused || reducedMotion) return;
     const id = setInterval(() => setI((x) => (x + 1) % n), 6000);
     return () => clearInterval(id);
-  }, [n, paused]);
+  }, [n, paused, reducedMotion]);
 
   const cur = slides[i]?.card;
   // 简介按需取, 取过的记住 (切回来不重取)
@@ -122,7 +127,7 @@ function Carousel({ slides }: { slides: Slide[] }) {
       .catch(() => {});
   }, [cur]);
 
-  if (!cur) return <div className="hero-carousel skeleton" />;
+  if (!cur) return loading ? <div className="hero-carousel skeleton" /> : null;
   const tall = coverAspect(cur.mediaType) < 1;
   const meta = [typeLabel(cur.mediaType), cur.year, cur.totalEpisodes && cur.totalEpisodes > 1 ? t("eps", { n: cur.totalEpisodes }) : null, cur.isCompleted == null ? null : cur.isCompleted ? t("completed") : t("airing"), cur.rating ? `★ ${cur.rating.toFixed(1)}` : null].filter(Boolean).join(" · ");
   const href = workHref(cur.mediaType, cur.mediaId);

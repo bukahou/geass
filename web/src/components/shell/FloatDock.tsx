@@ -6,6 +6,7 @@
  * ⭐ 「换一换」不认识任何页面: 页面经 swapStore 登记自己 (挂载登记、卸载撤销), 点击时广播 "geass:swap"。
  *   这样首页 / 私密首页想要就登记, 其他页面不出现 —— 外壳里没有 if (pathname === "/")。
  */
+import { smoothOrInstant } from "@/components/desk";
 import { useSwapStore } from "@/store/swapStore";
 import { useTranslations } from "next-intl";
 import { ArrowUp, RefreshCw } from "lucide-react";
@@ -23,7 +24,7 @@ export function FloatDock() {
           ))}
         </button>
       )}
-      <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label={t("toTop")}>
+      <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: smoothOrInstant() })} aria-label={t("toTop")}>
         <ArrowUp className="size-4" />
         <span>{t("toTop")}</span>
       </button>

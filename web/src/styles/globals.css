@@ -188,6 +188,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+/* G-06: 系统开了「减少动态效果」时, 全站过渡与动画一律瞬时完成 ——
+ *   一条全局规则, ⛔ 不靠每个组件各写一遍 (Tailwind 的 transition / hover 上浮、轮播淡入、全屏页弹出都在内)。
+ *   ⚠️ 用 0.01ms 而不是 none: 依赖 transitionend / animationend 的逻辑仍会收到事件。
+ *   JS 发起的平滑滚动与自动轮播 CSS 管不到, 见 components/desk/reducedMotion.ts。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /* 深色: 两团极淡的环境光 (左上琥珀 = 放映机的光, 右上青绿) + 卡片顶边一道细高光 */
 @media (prefers-color-scheme: dark) {
