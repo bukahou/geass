@@ -239,8 +239,13 @@
       "next": "下一首",
       "seek": "播放进度",
       "lyrics": "歌词",
-      "closeLyrics": "收起歌词",
-      "close": "关闭播放器"
+      "close": "关闭播放器",
+      "nowPlaying": "正在播放",
+      "collapse": "收起",
+      "queue": "播放列表",
+      "album": "专辑",
+      "noLyrics": "这首歌没有歌词。",
+      "untimedLyrics": "这首歌的歌词没有时间轴，只能整篇显示。"
     },
     "album": {
       "playAll": "播放全部",
@@ -256,7 +261,7 @@
       }
     },
     "home": {
-      "today": "今天听",
+      "today": "今天一张",
       "tomorrow": "明天换",
       "play": "播放",
       "detail": "详情",
@@ -264,7 +269,11 @@
       "artists": "歌手",
       "albumCount": "{n} 张",
       "allAlbums": "全部专辑 ›",
-      "allSongs": "全部歌曲 ›"
+      "allSongs": "全部歌曲 ›",
+      "albums": "专辑",
+      "songCount": "{n} 首",
+      "playAll": "全部播放",
+      "reshuffle": "换一批"
     },
     "artist": {
       "eyebrow": "歌手",
@@ -358,5 +367,10 @@
     "todayHint": "同一天刷新多少次都是这一部，换一天才换",
     "todayVideo": "今天的视频",
     "todayAlbum": "今天的专辑"
+  },
+  "mediaMutex": {
+    "music": "音乐",
+    "video": "视频",
+    "switched": "已暂停{from}，开始播放{to}"
   }
 }

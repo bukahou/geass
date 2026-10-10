@@ -26,6 +26,7 @@ import { useAuthHydrated } from "@/store/useAuthHydrated";
 import { cn } from "@/components/desk/cn";
 import { SECTIONS } from "./routes";
 import { PlayerBar } from "@/components/music/PlayerBar";
+import { MediaMutex } from "./MediaMutex";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePermissions } from "./usePermissions";
 import { Banner, type BannerKind } from "./Banner";
@@ -122,6 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
       {/* ⭐ 播放条挂在外壳上: 切换页面它不卸载, 音乐不中断 */}
       <PlayerBar />
+      <MediaMutex />
       <FloatDock />
       <Toaster />
       <BottomBar pathname={pathname} />

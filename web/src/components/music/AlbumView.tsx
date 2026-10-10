@@ -54,6 +54,7 @@ function AlbumBody({ detail }: { detail: MediaDetail }) {
     durationSeconds: ep.durationSeconds,
     lyrics: ep.lyrics,
     albumId: card.mediaId,
+    albumTitle: card.title,
   }));
   const total = episodes.reduce((sum, ep) => sum + (ep.durationSeconds ?? 0), 0);
   const primaryArtist = detail.facets.find((f) => f.field === "artist")?.value;

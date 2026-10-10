@@ -3,7 +3,7 @@
  *
  * ⭐ 歌曲卡片自带 streamUrl (后端拼好的完整地址), 一次请求即可组成队列, ⛔ 不必逐首再打详情。
  * ⚠️ 一首歌可能收在多张专辑里 (albums 可能多个): 播放条上点封面回到【第一张】—— 契约: "客户端显示第一个即可"。
- * ⚠️ 歌曲卡片不带歌词 (歌词在专辑详情的曲目里), 所以从这里进队列的歌没有歌词按钮 —— 如实缺省, ⛔ 不补请求去拉。
+ * ⚠️ 歌曲卡片不带歌词 (列表刻意不带, 大字段): 带上 songId, 全屏「正在播放」打开时按需取 /browse/song/{id}/lyrics。
  */
 import type { MediaCard } from "@/api/v2/generated/model";
 import type { Track } from "@/store/playerStore";
@@ -18,6 +18,8 @@ export function songToTrack(card: MediaCard): Track | null {
     src: card.streamUrl,
     durationSeconds: card.durationSeconds,
     albumId: card.albums?.[0]?.mediaId,
+    albumTitle: card.albums?.[0]?.title,
+    songId: card.mediaId,
   };
 }
 

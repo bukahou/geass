@@ -423,3 +423,80 @@ body {
   .w-player { border-radius:8px; }
 }
 @media (max-width: 899px) { .gallery { grid-template-columns:44px 1fr 44px; } .g-nav { width:36px; height:36px; } .stills-grid { grid-template-columns:repeat(2,1fr); } }
+
+/* ============ 全屏「正在播放」(B5) —— 固定深色舞台, 不跟主题: 封面模糊铺底, 浅色主题下也是暗场 ============ */
+.np { position:fixed; inset:0; z-index:70; color:#f4f8f4; background:#0f1513; overflow:hidden; animation:npIn .28s ease; }
+@keyframes npIn { from { transform:translateY(24px); opacity:0; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .np { animation:none; } }
+.np-bg { position:absolute; inset:-80px; background-size:cover; background-position:center; filter:blur(60px) saturate(1.2) brightness(.42); transform:scale(1.1); }
+.np-bg::after { content:""; position:absolute; inset:0; background:radial-gradient(70% 90% at 30% 40%, transparent, rgba(8,12,10,.55)); }
+.np-close { position:absolute; z-index:2; top:18px; right:22px; width:40px; height:40px; border-radius:50%; background:rgba(244,248,244,.12); color:#fff; display:grid; place-items:center; }
+.np-close:hover { background:rgba(244,248,244,.24); }
+.np-in { position:relative; z-index:1; height:100%; max-width:1280px; margin:0 auto; padding:64px 48px 48px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:56px; align-items:center; }
+.np-left { display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; min-width:0; }
+.np-cover { width:min(380px, 34vw); aspect-ratio:1/1; border-radius:14px; overflow:hidden; box-shadow:0 30px 70px rgba(0,0,0,.5); background:#26302b; display:grid; place-items:center; transition:transform .5s ease; transform:scale(.94); }
+.np-cover.on { transform:scale(1); }
+.np-cover img { width:100%; height:100%; object-fit:cover; }
+.np-cover .ph { font-family:var(--font-serif); font-size:22px; font-weight:900; padding:20px; }
+.np-left h2 { font-family:var(--font-serif); font-size:30px; font-weight:900; margin-top:14px; text-wrap:balance; }
+.np-sub { font-size:14px; color:rgba(244,248,244,.75); }
+.np-sub a { border-bottom:.5px dashed rgba(244,248,244,.5); }
+.np-sub a:hover { color:#ffd98a; }
+.np-prog { width:min(420px,100%); display:flex; align-items:center; gap:10px; font-family:var(--font-mono); font-size:11.5px; color:rgba(244,248,244,.7); margin-top:8px; }
+.np-prog input { flex:1; accent-color:#ffd98a; cursor:pointer; }
+.np-ctrl { display:flex; align-items:center; gap:22px; }
+.np-ctrl button { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; color:#fff; }
+.np-ctrl button:hover { background:rgba(244,248,244,.12); }
+.np-ctrl .play { width:58px; height:58px; background:#f4f8f4; color:#161d19; }
+.np-ctrl .play:hover { background:#fff; }
+.np-right { height:min(72vh, 640px); display:flex; flex-direction:column; min-width:0; overflow:hidden; }
+.np-tabs { display:flex; gap:6px; margin-bottom:14px; }
+.np-tabs button { padding:5px 14px; border-radius:999px; font-size:13px; color:rgba(244,248,244,.7); }
+.np-tabs button[aria-pressed="true"] { background:rgba(244,248,244,.16); color:#fff; font-weight:600; }
+/* ⚠️ 弹性布局里的滚动容器必须 min-height:0 —— 否则随内容无限长高, 没有可滚动的空间, 自动滚动跑了也看不出 */
+.np-lyrics, .np-queue { flex:1; min-height:0; overflow-y:auto; }
+.np-lyrics { scrollbar-width:none; position:relative; }
+.np-lyrics::-webkit-scrollbar { display:none; }
+.np-lyrics p { font-size:17px; line-height:1.9; padding:4px 8px; border-radius:8px; }
+.np-lyrics.static { padding:8px 0 40px; }
+.np-lyrics.static p { color:rgba(244,248,244,.82); white-space:pre-wrap; }
+.np-lyrics .none { color:rgba(244,248,244,.6); text-align:center; }
+/* 放大镜 + 逐字填充 + 上下渐隐 */
+.np-lyrics.timed {
+  mask-image:linear-gradient(180deg, transparent 0%, rgba(0,0,0,.35) 14%, #000 32%, #000 68%, rgba(0,0,0,.35) 86%, transparent 100%);
+  -webkit-mask-image:linear-gradient(180deg, transparent 0%, rgba(0,0,0,.35) 14%, #000 32%, #000 68%, rgba(0,0,0,.35) 86%, transparent 100%);
+  padding:34vh 0;
+}
+.np-lyrics.timed p[data-d] {
+  position:relative; font-size:19px; line-height:1.55; padding:9px 12px; color:#fff; cursor:pointer;
+  transform-origin:left center; will-change:transform, opacity, filter;
+  transition:transform .55s cubic-bezier(.2,.7,.2,1), opacity .55s ease, filter .55s ease;
+}
+.np-lyrics.timed p[data-d]:hover { opacity:.85; filter:none; }
+/* 距离分级: 0 当前 (已唱纯白 / 未唱半透) ≫ 1 紧邻 ≫ 2 ≫ 3 ≫ 4+ */
+.np-lyrics p[data-d="0"] { transform:scale(1.32); opacity:1; font-weight:800; letter-spacing:.01em;
+  background:linear-gradient(90deg, #fff 0, #fff var(--p,0%), rgba(255,255,255,.5) var(--p,0%), rgba(255,255,255,.5) 100%);
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 16px rgba(255,236,190,.35)); }
+.np-lyrics.timed p[data-d="0"]:hover { opacity:1; filter:drop-shadow(0 0 16px rgba(255,236,190,.35)); }
+.np-lyrics p[data-d="0"]::before { content:""; position:absolute; left:-2px; top:22%; bottom:22%; width:3px; border-radius:2px; background:#ffd98a; box-shadow:0 0 12px rgba(255,217,138,.7); transform:scale(.76); }
+.np-lyrics p[data-d="1"] { transform:scale(1.06); opacity:.45; }
+.np-lyrics p[data-d="2"] { transform:scale(.98); opacity:.26; filter:blur(.4px); }
+.np-lyrics p[data-d="3"] { transform:scale(.94); opacity:.14; filter:blur(.9px); }
+.np-lyrics p[data-d="4"] { transform:scale(.9); opacity:.07; filter:blur(1.4px); }
+@media (prefers-reduced-motion: reduce) { .np-lyrics.timed p[data-d] { transition:none; } }
+.np-queue { display:flex; flex-direction:column; scrollbar-width:thin; }
+.np-queue button { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:12px; align-items:center; padding:9px 12px; border-radius:8px; text-align:left; color:#f4f8f4; }
+.np-queue button:hover { background:rgba(244,248,244,.08); }
+.np-queue .no, .np-queue .m { color:rgba(244,248,244,.55); font-family:var(--font-mono); font-size:12px; }
+.np-queue .t { display:flex; flex-direction:column; min-width:0; }
+.np-queue .t b { font-weight:500; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-queue .t span { font-size:12px; color:rgba(244,248,244,.55); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.np-queue [aria-current="true"] .t b { color:#ffd98a; font-weight:700; }
+@media (max-width: 900px) {
+  .np-in { grid-template-columns:1fr; padding:56px 20px 24px; gap:18px; align-content:start; overflow-y:auto; }
+  .np-cover { width:62vw; }
+  .np-left h2 { font-size:22px; }
+  .np-right { height:44vh; }
+  .np-lyrics.timed { padding:16vh 0; }
+}
