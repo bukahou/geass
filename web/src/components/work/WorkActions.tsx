@@ -22,9 +22,11 @@ interface WorkActionsProps {
   /** 多集作品的"继续看"要显示集号 */
   multiEpisode: boolean;
   onPlay: () => void;
+  /** 播放页里主播放入口在播放器上, 这里不再重复放一个 (默认放) */
+  showPlay?: boolean;
 }
 
-export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay }: WorkActionsProps) {
+export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay, showPlay = true }: WorkActionsProps) {
   const t = useTranslations("work");
   const [favorited, setFavorited] = useState(!!myState?.isFavorited);
   const [following, setFollowing] = useState(!!myState?.isFollowing);
@@ -53,14 +55,16 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onPlay}
-          className="inline-flex items-center gap-1.5 rounded-full bg-cta-fill px-5 py-2 text-row-title font-semibold text-cta-ink"
-        >
-          <Play className="size-4 fill-current" />
-          {playLabel}
-        </button>
+        {showPlay && (
+          <button
+            type="button"
+            onClick={onPlay}
+            className="inline-flex items-center gap-1.5 rounded-full bg-cta-fill px-5 py-2 text-row-title font-semibold text-cta-ink"
+          >
+            <Play className="size-4 fill-current" />
+            {playLabel}
+          </button>
+        )}
         <ToggleButton
           on={favorited}
           onClick={() => toggle(favorited, setFavorited, () => addFavorite(ref), () => removeFavorite(mediaType, mediaId))}

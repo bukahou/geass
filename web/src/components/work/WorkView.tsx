@@ -1,31 +1,33 @@
 "use client";
 
 /**
- * 作品页 —— 详情与播放【同一页】。真理源 (要素): iOS `WorkView`; 版式按网页重新排。
+ * 作品页 / 播放页 (B 站番剧播放页式, 对照表 B4) —— 详情与播放同一页。
  *
- *   未播放                                   播放中
- *   ┌────────┐  标题                         ┌──────────────────────────┐
- *   │  海报  │  类型 · 年 · 12 集 · 连载中   │        播放器 16:9         │
- *   │        │  发售日                       └──────────────────────────┘
- *   └────────┘  [▶ 继续看 EP 03] [♡] [+追]    标题 · 正在播 EP 03
- *   选集 [01][02][03]…                        选集 [01][02][03]…
- *   简介 · 标签 · 属性 · 剧照                  简介 · 标签 · 属性 · 剧照
- *   相关推荐 (后端分组)                        相关推荐
+ *   ┌──────────────────────────────┬──────────────┐
+ *   │ 播放器 (未播放: 封面模糊 + ▶)  │ 选集 (可滚)   │
+ *   │ 小海报 · 来源 · 标题 · 评分     │ 相关推荐      │
+ *   │ 收藏 / 在追 · 简介 · 维度 · 标签│ (每组 6 张)   │
+ *   │ 剧照 (网格 + 图集)             │              │
+ *   └──────────────────────────────┴──────────────┘
  *
- * ⭐ 播放状态在网址里 (?play=1&ep=3): 分享出去对方打开就是同一集; 后退回到详情。
- * ⭐ 与私密领域共用 —— 私密作品页 (/private/{type}/{id}) 做到时直接复用本组件。
- * ⚠️ 契约: 详情一个端点一次给全 (作品 + 分集 + 属性 + 我的状态); 推荐另起一次请求,
- *   首屏不必等推荐算完。
+ * ⭐ 播放器始终在首屏 —— 这一页的主角是看片; 作品页不放横幅 (外壳按路径判断)。
+ * ⭐ 播放状态在网址里 (?play=1&ep=3): 分享出去对方打开就是同一集; 换集用 replace, 后退回详情。
+ * ⭐ 维度 (工作室 / 导演 / 社团 …) 可点 → 维度结果页; 标签可点 → 该类标签网格。
+ * ⚠️ 详情一个端点一次给全; 推荐另起一次请求, 首屏不必等推荐算完。
  */
 import Link from "next/link";
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useState } from "react";
+import { Play } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaDetail, MediaType, RelatedResponse } from "@/api/v2/generated/model";
 import { DeskCover, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
-import { EpisodeGrid } from "./EpisodeGrid";
-import { RelatedGroups } from "./RelatedGroups";
+import { cn } from "@/components/desk/cn";
+import { facetHref } from "@/components/shell/routes";
+import { EpisodePanel } from "./EpisodePanel";
+import { RelatedPanel } from "./RelatedPanel";
+import { Stills } from "./Stills";
 import { VideoPlayer } from "./VideoPlayer";
 import { WorkActions } from "./WorkActions";
 import { episodeLabel, formatDuration, formatReleaseDate } from "./format";
@@ -51,63 +53,84 @@ export function WorkView(props: WorkViewProps) {
 function WorkContent({ mediaType, mediaId, loadRelated, tagHref }: WorkViewProps) {
   const { state, reload } = useSection(() => getMediaDetail(mediaType, mediaId));
   return (
-    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-8 px-4 py-6 min-[900px]:px-8">
-      {state.status === "loading" && <WorkSkeleton mediaType={mediaType} />}
-      {state.status === "failed" && <SectionFailure onRetry={reload} />}
-      {state.status === "loaded" && <WorkBody detail={state.data} tagHref={tagHref} />}
-      {state.status === "loaded" && loadRelated && (
-        <RelatedGroups mediaType={mediaType} load={() => loadRelated(mediaId)} />
-      )}
+    <div className="watch">
+      <div className="w-main">
+        {state.status === "loading" && <WorkSkeleton mediaType={mediaType} />}
+        {state.status === "failed" && <SectionFailure onRetry={reload} />}
+        {state.status === "loaded" && <WorkBody detail={state.data} tagHref={tagHref} />}
+      </div>
+      <aside className="w-side">
+        {state.status === "loaded" && <EpisodeSlot detail={state.data} />}
+        {loadRelated && <RelatedPanel mediaType={mediaType} load={() => loadRelated(mediaId)} />}
+      </aside>
     </div>
   );
 }
 
-function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: number) => string }) {
-  const t = useTranslations("work");
-  const typeLabel = useMediaTypeLabel();
+/** 当前集与换集 —— 左边的播放器与右边的选集面板共用同一份网址状态 */
+function usePlayback(detail: MediaDetail) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { card, episodes, myState } = detail;
-
+  const { episodes, myState } = detail;
   const playing = params.get("play") === "1";
   const multi = episodes.length > 1;
   const epParam = Number(params.get("ep"));
   // 当前集: 网址指定的 → 上次看到的 → 第一集
   const currentNum =
     episodes.find((e) => e.num === epParam)?.num ?? episodes.find((e) => e.num === myState?.episode)?.num ?? episodes[0]?.num ?? null;
-  const current = episodes.find((e) => e.num === currentNum);
-  const next = episodes.find((e) => currentNum !== null && e.num > currentNum);
-
   const play = useCallback(
     (num: number | null) => {
       const q = new URLSearchParams({ play: "1" });
       if (multi && num !== null) q.set("ep", String(num));
-      // replace: 换集不该堆历史 (后退应回到详情而不是上一集)
-      router.replace(`${pathname}?${q}`, { scroll: true });
+      // replace: 换集不该堆历史 (后退应回到详情而不是上一集); 不滚动 —— 播放器本来就在首屏
+      router.replace(`${pathname}?${q}`, { scroll: false });
     },
     [router, pathname, multi],
   );
+  return { playing, multi, currentNum, play };
+}
+
+function EpisodeSlot({ detail }: { detail: MediaDetail }) {
+  const { playing, multi, currentNum, play } = usePlayback(detail);
+  if (!multi) return null;
+  return <EpisodePanel episodes={detail.episodes} current={currentNum} playing={playing} onPick={play} />;
+}
+
+function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: number) => string }) {
+  const t = useTranslations("work");
+  const typeLabel = useMediaTypeLabel();
+  const { card, episodes, myState } = detail;
+  const { playing, multi, currentNum, play } = usePlayback(detail);
+  const current = episodes.find((e) => e.num === currentNum);
+  const next = episodes.find((e) => currentNum !== null && e.num > currentNum);
+  const [descOpen, setDescOpen] = useState(false);
 
   // ⭐ 续播: 只有"正要播的就是上次那一集且没看完"才从上次的位置开始
   const startAt =
     myState && !myState.isCompleted && (!multi || myState.episode === currentNum) ? myState.watchedSeconds : undefined;
 
   const meta = [
-    typeLabel(card.mediaType),
     card.year ? String(card.year) : null,
-    card.totalEpisodes && card.totalEpisodes > 1 ? t("meta.episodes", { n: card.totalEpisodes }) : null,
+    formatReleaseDate(detail.releaseDate, t),
+    card.totalEpisodes && card.totalEpisodes > 1 ? t(card.isCompleted ? "meta.completedEps" : "meta.ongoingEps", { n: card.totalEpisodes }) : null,
     formatDuration(card.durationSeconds, t),
-    card.isCompleted === undefined ? null : card.isCompleted ? t("meta.completed") : t("meta.ongoing"),
     detail.sourceResolution ?? null,
-    card.rating ? `★ ${card.rating.toFixed(1)}` : null,
   ].filter(Boolean);
-  const release = formatReleaseDate(detail.releaseDate, t);
+  const facets = detail.facets.filter((f) => f.field !== "tag" && f.value);
+  const facetLabel = (f: (typeof facets)[number]) => (t.has(`facet.${f.field}`) ? t(`facet.${f.field}`) : f.label);
+  const cta = !episodes.length
+    ? t("unavailable")
+    : myState?.episode && !myState.isCompleted && myState.watchedSeconds
+      ? t("resumeEp", { ep: episodeLabel(myState.episode) })
+      : multi
+        ? t("fromFirst")
+        : t("play");
 
   return (
     <>
-      {playing && current ? (
-        <section className="flex flex-col gap-3">
+      <div className="w-player">
+        {playing && current ? (
           <VideoPlayer
             key={current.url}
             src={current.url}
@@ -115,118 +138,102 @@ function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: 
             startAt={startAt}
             onEnded={next ? () => play(next.num) : undefined}
           />
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="font-serif text-section font-extrabold text-ink">{card.title}</h1>
-            {multi && <span className="font-mono text-numeric text-accent-text">{t("nowPlaying", { ep: episodeLabel(current.num) })}</span>}
-          </div>
-        </section>
-      ) : (
-        <section className="flex flex-col gap-6 min-[700px]:flex-row">
-          <div className="w-44 shrink-0 min-[700px]:w-56">
-            <DeskCover url={card.coverUrl} aspect={coverAspect(card.mediaType)} alt={card.title} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-3">
-            <h1 className="font-serif text-page font-black leading-tight text-ink">{card.title}</h1>
-            {meta.length > 0 && <p className="text-caption text-muted">{meta.join(" · ")}</p>}
-            {release && <p className="text-caption text-faint">{t("released", { date: release })}</p>}
-            <WorkActions
-              mediaType={card.mediaType}
-              mediaId={card.mediaId}
-              myState={myState}
-              multiEpisode={multi}
-              onPlay={() => play(currentNum)}
-            />
-            {detail.description && (
-              <p className="max-w-[65ch] whitespace-pre-line text-row-title leading-relaxed text-ink">{detail.description}</p>
+        ) : (
+          <button type="button" className="w-cta" disabled={!episodes.length} onClick={() => play(currentNum)}>
+            <span className="w-cta-bg" style={{ backgroundImage: card.coverUrl ? `url("${card.coverUrl}")` : undefined }} />
+            <span className="w-cta-ring">
+              <Play className="size-7 fill-current" />
+            </span>
+            <span className="relative">{cta}</span>
+          </button>
+        )}
+      </div>
+
+      <section className="w-info">
+        <span className={cn("w-poster", coverAspect(card.mediaType) > 1 && "wide")}>
+          <DeskCover url={card.coverUrl} aspect={coverAspect(card.mediaType)} alt={card.title} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div className="text-card-sub text-faint">
+            {typeLabel(card.mediaType)}
+            {facets[0] && (
+              <>
+                {" · "}
+                <Link href={facetHref(card.mediaType, facets[0].field, facets[0].value, facetLabel(facets[0]))} className="hover:text-accent-text">
+                  {facets[0].value}
+                </Link>
+              </>
             )}
           </div>
-        </section>
-      )}
-
-      {multi && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-serif text-section font-extrabold text-ink">{t("episodes")}</h2>
-          <EpisodeGrid episodes={episodes} current={playing ? currentNum : null} onPick={play} />
-        </section>
-      )}
-
-      {playing && detail.description && (
-        <p className="max-w-[65ch] whitespace-pre-line text-row-title leading-relaxed text-ink">{detail.description}</p>
-      )}
-
-      <Attributes detail={detail} tagHref={tagHref} />
-
-      {detail.stills && detail.stills.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-serif text-section font-extrabold text-ink">{t("stills")}</h2>
-          {/* 高度固定、宽度随原图比例 —— 剧照横竖不一, 固定宽度会裁掉或留白 */}
-          <ul className="shelf-scroll flex gap-2 overflow-x-auto">
-            {detail.stills.map((src) => (
-              <li key={src} className="shrink-0">
-                <a href={src} target="_blank" rel="noreferrer">
-                  <img src={src} alt="" loading="lazy" className="h-36 w-auto rounded-panel border-[0.5px] border-line" />
-                </a>
-              </li>
+          <h1 className="font-serif text-[26px] font-black leading-snug text-ink">{card.title}</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-caption text-muted">
+            {card.rating ? <span className="font-serif text-[20px] font-black text-accent-text">★ {card.rating.toFixed(1)}</span> : null}
+            {meta.map((m) => (
+              <span key={m}>{m}</span>
             ))}
-          </ul>
-        </section>
-      )}
-    </>
-  );
-}
+          </div>
+          <WorkActions mediaType={card.mediaType} mediaId={card.mediaId} myState={myState} multiEpisode={multi} onPlay={() => play(currentNum)} showPlay={false} />
+          {detail.description && (
+            <p
+              className={cn("max-w-[80ch] cursor-pointer whitespace-pre-line text-caption leading-relaxed text-muted", !descOpen && "line-clamp-3")}
+              onClick={() => setDescOpen((v) => !v)}
+              title={t(descOpen ? "collapse" : "expand")}
+            >
+              {detail.description}
+            </p>
+          )}
+          {facets.length > 0 && (
+            <dl className="flex flex-wrap gap-x-6 gap-y-1.5 text-caption">
+              {facets.map((f) => (
+                <div key={`${f.field}-${f.value}`} className="flex gap-2">
+                  <dt className="text-faint">{facetLabel(f)}</dt>
+                  <dd className="text-ink">
+                    {(f.values?.length ? f.values : [f.value]).map((v, i) => (
+                      <span key={v}>
+                        {i > 0 && " / "}
+                        <Link href={facetHref(card.mediaType, f.field, v, facetLabel(f))} className="border-b-[0.5px] border-dashed border-line hover:text-accent-text">
+                          {v}
+                        </Link>
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {detail.tags.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5">
+              {detail.tags.map((tag) => (
+                <li key={tag.id}>
+                  {tagHref ? (
+                    <Link href={tagHref(tag.id)} className="inline-block rounded-full bg-sunken px-2.5 py-0.5 text-card-sub text-ink hover:bg-line">
+                      {tag.name}
+                    </Link>
+                  ) : (
+                    <span className="inline-block rounded-full bg-sunken px-2.5 py-0.5 text-card-sub text-ink">{tag.name}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
-/**
- * 标签与属性。
- * ⭐ 标签可点 (进该类的标签网格); 其余属性 (工作室 / 导演 …) 暂只显示 ——
- *   按属性筛选的页面还没有, ⛔ 不做点了没去处的链接。
- * ⭐ 属性名按 field 翻译 (决策 ④), ⛔ 不用后端给的中文 label。
- */
-function Attributes({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: number) => string }) {
-  const t = useTranslations("work");
-  const facets = detail.facets.filter((f) => f.field !== "tag" && f.value);
-  if (detail.tags.length === 0 && facets.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-3">
-      {facets.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-caption">
-          {facets.map((f) => (
-            <div key={`${f.field}-${f.value}`} className="contents">
-              <dt className="text-faint">{t.has(`facet.${f.field}`) ? t(`facet.${f.field}`) : f.label}</dt>
-              <dd className="text-ink">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {detail.tags.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {detail.tags.map((tag) => (
-            <li key={tag.id}>
-              {tagHref ? (
-                <Link
-                  href={tagHref(tag.id)}
-                  className="inline-block rounded-full bg-sunken px-3 py-1 text-caption text-ink hover:bg-line"
-                >
-                  {tag.name}
-                </Link>
-              ) : (
-                <span className="inline-block rounded-full bg-sunken px-3 py-1 text-caption text-ink">{tag.name}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+      {detail.stills && detail.stills.length > 0 && <Stills urls={detail.stills} />}
+    </>
   );
 }
 
 function WorkSkeleton({ mediaType }: { mediaType: MediaType }) {
   return (
-    <div className="flex flex-col gap-6 min-[700px]:flex-row" aria-busy="true">
-      <div className="skeleton w-44 shrink-0 rounded-cover min-[700px]:w-56" style={{ aspectRatio: coverAspect(mediaType) }} />
-      <div className="flex flex-1 flex-col gap-3">
-        <div className="skeleton h-8 w-2/3 rounded" />
-        <div className="skeleton h-4 w-1/2 rounded" />
-        <div className="skeleton h-10 w-64 rounded-full" />
+    <div className="flex flex-col gap-5" aria-busy="true">
+      <div className="skeleton aspect-video w-full rounded-card" />
+      <div className="flex gap-5">
+        <div className="skeleton w-28 shrink-0 rounded-cover" style={{ aspectRatio: coverAspect(mediaType) }} />
+        <div className="flex flex-1 flex-col gap-3">
+          <div className="skeleton h-7 w-2/3 rounded" />
+          <div className="skeleton h-4 w-1/2 rounded" />
+        </div>
       </div>
     </div>
   );
