@@ -129,8 +129,14 @@ func (h *Handler) ListCollections(ctx context.Context, req api.ListCollectionsRe
 	if req.Params.Domain != nil {
 		domain = string(*req.Params.Domain)
 	}
+	// ⭐ 片单只算公开作品 (用户 2026-10-11 裁定 片单 A): 固定传公开类型集合。
+	// ⚠️ 这里没有内容领域参数 —— 本端点的 domain 已被 video / music 占用; 将来要私密片单再另起名字。
+	pub, err := shared.ResolveMeDomain(ctx, nil, nil)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := h.lib.ListCollections(ctx, client.NewMediaRequest(ctx,
-		&libraryv1.ListCollectionsRequest{Domain: domain}))
+		&libraryv1.ListCollectionsRequest{Domain: domain, MediaTypes: pub.Set}))
 	if err != nil {
 		return nil, err
 	}
@@ -158,8 +164,13 @@ func (h *Handler) CreateCollection(ctx context.Context, req api.CreateCollection
 // GetCollection GET /api/v2/me/collections/{id}。
 func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionRequestObject) (api.GetCollectionResponseObject, error) {
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
+	// ⭐ 成员只算公开作品 (片单 A), 同 ListCollections
+	pub, err := shared.ResolveMeDomain(ctx, nil, nil)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := h.lib.GetCollection(ctx, client.NewMediaRequest(ctx,
-		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size}))
+		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size, MediaTypes: pub.Set}))
 	if err != nil {
 		return nil, err
 	}

@@ -195,7 +195,16 @@ func (a *API) DiaryByMonth(ctx context.Context, req *connect.Request[historyv1.D
 	if err != nil {
 		return nil, err
 	}
-	days, err := a.svc.DiaryByMonth(ctx, userID, req.Msg.GetMonth(), req.Msg.GetTimezone())
+	// ⭐ 内容领域 (日记只算公开作品, 网关缺省传公开类型集合)
+	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, invalidArg(err)
+	}
+	types := filter.Types
+	if filter.Empty {
+		types = req.Msg.GetMediaTypes() // 一类都不认识: 原样下传, 匹配不到任何记录 (⛔ 不退化成"不过滤")
+	}
+	days, err := a.svc.DiaryByMonth(ctx, userID, req.Msg.GetMonth(), req.Msg.GetTimezone(), types)
 	if err != nil {
 		if errors.Is(err, ErrBadMonth) {
 			return nil, invalidArg(err)
@@ -226,7 +235,16 @@ func (a *API) DiarySummary(ctx context.Context, req *connect.Request[historyv1.D
 	if err != nil {
 		return nil, err
 	}
-	v, err := a.svc.DiarySummary(ctx, userID, req.Msg.GetMonth(), req.Msg.GetTimezone())
+	// ⭐ 内容领域 (日记只算公开作品, 网关缺省传公开类型集合)
+	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, invalidArg(err)
+	}
+	types := filter.Types
+	if filter.Empty {
+		types = req.Msg.GetMediaTypes() // 一类都不认识: 原样下传, 匹配不到任何记录 (⛔ 不退化成"不过滤")
+	}
+	v, err := a.svc.DiarySummary(ctx, userID, req.Msg.GetMonth(), req.Msg.GetTimezone(), types)
 	if err != nil {
 		if errors.Is(err, ErrBadMonth) {
 			return nil, invalidArg(err)

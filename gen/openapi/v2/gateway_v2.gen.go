@@ -1622,12 +1622,22 @@ type ListContinueWatchingParams struct {
 
 // GetDiaryParams defines parameters for GetDiary.
 type GetDiaryParams struct {
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
+
 	// Month YYYY-MM
 	Month string `form:"month" json:"month"`
 }
 
 // GetDiarySummaryParams defines parameters for GetDiarySummary.
 type GetDiarySummaryParams struct {
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
+
 	// Month YYYY-MM
 	Month string `form:"month" json:"month"`
 }
@@ -3508,6 +3518,19 @@ func (siw *ServerInterfaceWrapper) GetDiary(w http.ResponseWriter, r *http.Reque
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetDiaryParams
 
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
+
 	// ------------- Required query parameter "month" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, true, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -3546,6 +3569,19 @@ func (siw *ServerInterfaceWrapper) GetDiarySummary(w http.ResponseWriter, r *htt
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params GetDiarySummaryParams
+
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
 
 	// ------------- Required query parameter "month" -------------
 
@@ -6253,6 +6289,20 @@ func (response GetDiary200JSONResponse) VisitGetDiaryResponse(w http.ResponseWri
 	return err
 }
 
+type GetDiary403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetDiary403JSONResponse) VisitGetDiaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetDiarydefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -6288,6 +6338,20 @@ func (response GetDiarySummary200JSONResponse) VisitGetDiarySummaryResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDiarySummary403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetDiarySummary403JSONResponse) VisitGetDiarySummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }

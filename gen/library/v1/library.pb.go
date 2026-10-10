@@ -880,7 +880,10 @@ type ListCollectionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// domain 过滤器: video | music | 空(全部)。
 	// ⚠️ 歌单在音乐 tab、片单在片库 tab, 是两个页面 —— 让客户端不必靠成员类型去猜。
-	Domain        string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	Domain string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	// 内容领域过滤 (公开 / 私密, 2026-10-11): 成员按类型集合过滤 —— 计数 / 预览 / 内置片单都只算集合内的类型;
+	// 手建片单里成员全在集合外的 (有成员但一个都不算) 整条不出现。空 = 不过滤。
+	MediaTypes    []string `protobuf:"bytes,2,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -920,6 +923,13 @@ func (x *ListCollectionsRequest) GetDomain() string {
 		return x.Domain
 	}
 	return ""
+}
+
+func (x *ListCollectionsRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type ListCollectionsResponse struct {
@@ -1055,10 +1065,12 @@ func (x *CreateCollectionResponse) GetCollection() *Collection {
 }
 
 type GetCollectionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 成员按类型集合过滤 (语义同 ListCollectionsRequest.media_types)。空 = 不过滤。
+	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1112,6 +1124,13 @@ func (x *GetCollectionRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *GetCollectionRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type GetCollectionResponse struct {
@@ -1603,9 +1622,11 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"shareToken\x12.\n" +
 	"\apreview\x18\b \x03(\v2\x14.library.v1.MediaRefR\apreview\x129\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"0\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"Q\n" +
 	"\x16ListCollectionsRequest\x12\x16\n" +
-	"\x06domain\x18\x01 \x01(\tR\x06domain\"G\n" +
+	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x1f\n" +
+	"\vmedia_types\x18\x02 \x03(\tR\n" +
+	"mediaTypes\"G\n" +
 	"\x17ListCollectionsResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.library.v1.CollectionR\x05items\"-\n" +
 	"\x17CreateCollectionRequest\x12\x12\n" +
@@ -1613,11 +1634,13 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x18CreateCollectionResponse\x126\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\v2\x16.library.v1.CollectionR\n" +
-	"collection\"W\n" +
+	"collection\"x\n" +
 	"\x14GetCollectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\x91\x01\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
+	"\vmedia_types\x18\x04 \x03(\tR\n" +
+	"mediaTypes\"\x91\x01\n" +
 	"\x15GetCollectionResponse\x126\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\v2\x16.library.v1.CollectionR\n" +

@@ -9,8 +9,14 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ContentDomain } from './contentDomain';
+import type { DomainParameter } from './domainParameter';
 
 export type GetDiarySummaryParams = {
+/**
+ * public = 视频与音乐; private = 成人类型
+ */
+domain?: DomainParameter;
 /**
  * YYYY-MM
  */

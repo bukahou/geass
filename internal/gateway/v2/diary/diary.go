@@ -40,9 +40,14 @@ type Handler struct {
 func NewHandler(h historyv1connect.HistoryServiceClient) *Handler { return &Handler{history: h} }
 
 // GetDiary GET /api/v2/me/diary?month=YYYY-MM。
+// ⭐ 内容领域 (日记 A): 不传 domain = 只算公开作品, 由 history 在 SQL 里过滤。
 func (h *Handler) GetDiary(ctx context.Context, req api.GetDiaryRequestObject) (api.GetDiaryResponseObject, error) {
+	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, nil)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := h.history.DiaryByMonth(ctx, client.NewMediaRequest(ctx,
-		&historyv1.DiaryByMonthRequest{Month: req.Params.Month, Timezone: tokyo}))
+		&historyv1.DiaryByMonthRequest{Month: req.Params.Month, Timezone: tokyo, MediaTypes: f.Set}))
 	if err != nil {
 		return nil, err
 	}
@@ -55,9 +60,14 @@ func (h *Handler) GetDiary(ctx context.Context, req api.GetDiaryRequestObject) (
 }
 
 // GetDiarySummary GET /api/v2/me/diary/summary?month=YYYY-MM。
+// ⭐ 小结与热力图同一口径 (只算领域内作品)。
 func (h *Handler) GetDiarySummary(ctx context.Context, req api.GetDiarySummaryRequestObject) (api.GetDiarySummaryResponseObject, error) {
+	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, nil)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := h.history.DiarySummary(ctx, client.NewMediaRequest(ctx,
-		&historyv1.DiarySummaryRequest{Month: req.Params.Month, Timezone: tokyo}))
+		&historyv1.DiarySummaryRequest{Month: req.Params.Month, Timezone: tokyo, MediaTypes: f.Set}))
 	if err != nil {
 		return nil, err
 	}

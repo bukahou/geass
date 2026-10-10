@@ -1226,6 +1226,8 @@ paths:
         它们【和普通片单一样能按 id 打开】—— ⛔ 不需要特判。
         ⛔ 但不能改名、删除或增删成员, 服务端一律 403。
         domain 是过滤器: 歌单在音乐 tab、片单在片库 tab, 是两个页面。
+        ⭐ 内容领域 (2026-10-11 用户裁定 片单 A): 片单【只算公开作品】—— 计数 / 预览 / 内置片单都只含公开类型,
+        成员全是私密作品的手建片单不出现。⚠️ 这里的 domain 是 video / music (哪个页面), 与其它端点的内容领域参数不是一回事。
       parameters:
         - { name: domain, in: query, required: false, schema: { type: string, enum: [video, music] } }
       responses:
@@ -1267,6 +1269,7 @@ paths:
       operationId: getCollection
       tags: [me]
       summary: 片单详情 (含成员卡片)
+      description: '⭐ 成员与数量只算公开作品 (片单 A); 私密作品不出现。'
       parameters:
         - $ref: '#/components/parameters/CollectionId'
         - $ref: '#/components/parameters/Limit'
@@ -1456,6 +1459,7 @@ paths:
         ⚠️ 只返回【有记录的天】; 没看的日子整天不出现, ⛔ 不返回一堆零值天。
         客户端画日历时按 date 对号入座即可。
       parameters:
+        - $ref: '#/components/parameters/Domain'
         - { name: month, in: query, required: true, description: 'YYYY-MM', schema: { type: string } }
       responses:
         '200':
@@ -1469,6 +1473,7 @@ paths:
                   days:
                     type: array
                     items: { $ref: '#/components/schemas/DiaryDay' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/diary/summary:
@@ -1482,6 +1487,7 @@ paths:
         而这个数字是给一个人看的成就感, 月初保守一点好过多打一次 DB。
         ⛔ 客户端不要把它说成"总连续天数"。
       parameters:
+        - $ref: '#/components/parameters/Domain'
         - { name: month, in: query, required: true, description: 'YYYY-MM', schema: { type: string } }
       responses:
         '200':
@@ -1489,6 +1495,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DiarySummary' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================

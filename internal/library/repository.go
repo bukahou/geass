@@ -32,10 +32,10 @@ type Repository interface {
 	DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) (int64, error)
 
 	// ---- collection_items ----
-	ListItems(ctx context.Context, collectionID int64, offset, limit int) ([]*CollectionItem, int64, error)
+	ListItems(ctx context.Context, collectionID int64, types []string, offset, limit int) ([]*CollectionItem, int64, error)
 	// PreviewItems 每个片单取前几条, 供列表页画封面堆
-	PreviewItems(ctx context.Context, collectionIDs []int64, perCollection int) (map[int64][]*CollectionItem, error)
-	CountItems(ctx context.Context, collectionIDs []int64) (map[int64]int, error)
+	PreviewItems(ctx context.Context, collectionIDs []int64, perCollection int, types []string) (map[int64][]*CollectionItem, error)
+	CountItems(ctx context.Context, collectionIDs []int64, types []string) (map[int64]int, error)
 	InsertItem(ctx context.Context, it *CollectionItem) error
 	DeleteItem(ctx context.Context, collectionID int64, mediaType string, mediaID int64) (int64, error)
 }
@@ -151,8 +151,11 @@ func (r *repository) DeleteCollection(ctx context.Context, userID binuuid.ID, id
 
 // ---- collection_items ----
 
-func (r *repository) ListItems(ctx context.Context, collectionID int64, offset, limit int) ([]*CollectionItem, int64, error) {
+func (r *repository) ListItems(ctx context.Context, collectionID int64, types []string, offset, limit int) ([]*CollectionItem, int64, error) {
 	q := r.db.WithContext(ctx).Model(&CollectionItem{}).Where("collection_id = ?", collectionID)
+	if len(types) > 0 {
+		q = q.Where("media_type IN ?", types)
+	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
@@ -164,7 +167,7 @@ func (r *repository) ListItems(ctx context.Context, collectionID int64, offset, 
 	return items, total, nil
 }
 
-func (r *repository) PreviewItems(ctx context.Context, ids []int64, per int) (map[int64][]*CollectionItem, error) {
+func (r *repository) PreviewItems(ctx context.Context, ids []int64, per int, types []string) (map[int64][]*CollectionItem, error) {
 	out := map[int64][]*CollectionItem{}
 	if len(ids) == 0 {
 		return out, nil
@@ -173,8 +176,11 @@ func (r *repository) PreviewItems(ctx context.Context, ids []int64, per int) (ma
 	// 后者在片单很大时会把整张表拉进内存。片单数量是个位数, N+1 在这里是划算的。
 	for _, id := range ids {
 		var items []*CollectionItem
-		if err := r.db.WithContext(ctx).Where("collection_id = ?", id).
-			Order("added_at DESC").Limit(per).Find(&items).Error; err != nil {
+		q := r.db.WithContext(ctx).Where("collection_id = ?", id)
+		if len(types) > 0 {
+			q = q.Where("media_type IN ?", types)
+		}
+		if err := q.Order("added_at DESC").Limit(per).Find(&items).Error; err != nil {
 			return nil, err
 		}
 		out[id] = items
@@ -182,7 +188,7 @@ func (r *repository) PreviewItems(ctx context.Context, ids []int64, per int) (ma
 	return out, nil
 }
 
-func (r *repository) CountItems(ctx context.Context, ids []int64) (map[int64]int, error) {
+func (r *repository) CountItems(ctx context.Context, ids []int64, types []string) (map[int64]int, error) {
 	out := map[int64]int{}
 	if len(ids) == 0 {
 		return out, nil
@@ -192,9 +198,13 @@ func (r *repository) CountItems(ctx context.Context, ids []int64) (map[int64]int
 		N            int
 	}
 	var rows []row
-	err := r.db.WithContext(ctx).Model(&CollectionItem{}).
+	q := r.db.WithContext(ctx).Model(&CollectionItem{}).
 		Select("collection_id, COUNT(*) AS n").
-		Where("collection_id IN ?", ids).Group("collection_id").Scan(&rows).Error
+		Where("collection_id IN ?", ids)
+	if len(types) > 0 {
+		q = q.Where("media_type IN ?", types)
+	}
+	err := q.Group("collection_id").Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

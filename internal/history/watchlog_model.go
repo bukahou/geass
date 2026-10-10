@@ -54,12 +54,13 @@ type WatchLogStore interface {
 	// 在 window 内则并入上一段。
 	AppendOrMerge(ctx context.Context, w *WatchLog, window time.Duration) error
 	// DaysInRange 按天聚合 [from, to] (含两端, 日期串 YYYY-MM-DD)。
-	DaysInRange(ctx context.Context, userID binuuid.ID, from, to string, tz string) ([]DayStat, error)
+	// types 非空时只算这些类型 (内容领域, 见 withTypes)
+	DaysInRange(ctx context.Context, userID binuuid.ID, from, to string, tz string, types []string) ([]DayStat, error)
 	// EntriesInRange 按天 × 作品聚合。
-	EntriesInRange(ctx context.Context, userID binuuid.ID, from, to string, tz string) ([]DayEntry, error)
+	EntriesInRange(ctx context.Context, userID binuuid.ID, from, to string, tz string, types []string) ([]DayEntry, error)
 	// DistinctDaysUpTo 取 <= end 的有记录日期 (倒序, 最多 limit 天)。
 	// ⭐ 给"真实连续天数"用 —— 它必须能【跨月】往回数。
-	DistinctDaysUpTo(ctx context.Context, userID binuuid.ID, end string, tz string, limit int) ([]string, error)
+	DistinctDaysUpTo(ctx context.Context, userID binuuid.ID, end string, tz string, limit int, types []string) ([]string, error)
 }
 
 type watchLogStore struct{ db *gorm.DB }
@@ -114,9 +115,17 @@ const storageTZ = "+09:00"
 // ⇒ 在 SQL 里就格式化成字符串, 让它从头到尾都是字符串。
 const dayExpr = "DATE_FORMAT(CONVERT_TZ(started_at, '" + storageTZ + "', ?), '%Y-%m-%d')"
 
-func (s *watchLogStore) DaysInRange(ctx context.Context, userID binuuid.ID, from, to, tz string) ([]DayStat, error) {
+// withTypes 内容领域过滤 (2026-10-11 用户裁定: 日记只算公开作品): types 为空 = 不过滤。
+func withTypes(q *gorm.DB, types []string) *gorm.DB {
+	if len(types) == 0 {
+		return q
+	}
+	return q.Where("media_type IN ?", types)
+}
+
+func (s *watchLogStore) DaysInRange(ctx context.Context, userID binuuid.ID, from, to, tz string, types []string) ([]DayStat, error) {
 	var out []DayStat
-	err := s.db.WithContext(ctx).Model(&WatchLog{}).
+	err := withTypes(s.db.WithContext(ctx).Model(&WatchLog{}), types).
 		Select(dayExpr+" AS d, COUNT(DISTINCT media_type, media_id, episode) AS episodes, SUM(seconds) AS seconds", tz).
 		Where("user_id = ?", userID).
 		Where(dayExpr+" BETWEEN ? AND ?", tz, from, to).
@@ -124,9 +133,9 @@ func (s *watchLogStore) DaysInRange(ctx context.Context, userID binuuid.ID, from
 	return out, err
 }
 
-func (s *watchLogStore) EntriesInRange(ctx context.Context, userID binuuid.ID, from, to, tz string) ([]DayEntry, error) {
+func (s *watchLogStore) EntriesInRange(ctx context.Context, userID binuuid.ID, from, to, tz string, types []string) ([]DayEntry, error) {
 	var out []DayEntry
-	err := s.db.WithContext(ctx).Model(&WatchLog{}).
+	err := withTypes(s.db.WithContext(ctx).Model(&WatchLog{}), types).
 		Select(dayExpr+" AS d, media_type, media_id, MIN(episode) AS ep_from, MAX(episode) AS ep_to, "+
 			"SUM(seconds) AS seconds, DATE_FORMAT(MIN(CONVERT_TZ(started_at, '"+storageTZ+"', ?)), '%Y-%m-%dT%H:%i:%S') AS started", tz, tz).
 		Where("user_id = ?", userID).
@@ -137,9 +146,9 @@ func (s *watchLogStore) EntriesInRange(ctx context.Context, userID binuuid.ID, f
 	return out, err
 }
 
-func (s *watchLogStore) DistinctDaysUpTo(ctx context.Context, userID binuuid.ID, end, tz string, limit int) ([]string, error) {
+func (s *watchLogStore) DistinctDaysUpTo(ctx context.Context, userID binuuid.ID, end, tz string, limit int, types []string) ([]string, error) {
 	var out []string
-	err := s.db.WithContext(ctx).Model(&WatchLog{}).
+	err := withTypes(s.db.WithContext(ctx).Model(&WatchLog{}), types).
 		Select("DISTINCT "+dayExpr+" AS d", tz).
 		Where("user_id = ?", userID).
 		Where(dayExpr+" <= ?", tz, end).
