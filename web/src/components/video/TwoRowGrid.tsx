@@ -21,26 +21,39 @@ import { cardSubtitle } from "./cardSubtitle";
 
 const GAP = 16;
 /** 与 PosterGrid 的 minmax 一致 */
-export function minColumnWidth(containerWidth: number): number {
+export function minColumnWidth(containerWidth: number, wide = false): number {
+  // ⭐ 横版封面 (AV / 里番 / 3D / 短剧) 列更宽 —— 同宽的话横图只有竖图一半高, 看不清画面
+  if (wide) return containerWidth >= 868 ? 236 : 160;
   return containerWidth >= 868 ? 164 : 132;
 }
-export function columnsFor(width: number): number {
-  const min = minColumnWidth(width);
+export function columnsFor(width: number, wide = false): number {
+  const min = minColumnWidth(width, wide);
   return Math.max(2, Math.floor((width + GAP) / (min + GAP)));
 }
 
-export function TwoRowGrid({ items, skeletonType = "anime" }: { items: MediaCard[] | null; skeletonType?: MediaType }) {
+export function TwoRowGrid({
+  items,
+  skeletonType = "anime",
+  onColumns,
+}: {
+  items: MediaCard[] | null;
+  skeletonType?: MediaType;
+  /** 列数变化时通知调用方 (「换一换」按一屏 = 列数 × 2 翻页) */
+  onColumns?: (cols: number) => void;
+}) {
   const t = useTranslations("browse");
   const box = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(6);
+  const wide = coverAspect(skeletonType) > 1;
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setCols(columnsFor(entry.contentRect.width)));
+    const ro = new ResizeObserver(([entry]) => setCols(columnsFor(entry.contentRect.width, wide)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [wide]);
+  useEffect(() => onColumns?.(cols), [cols, onColumns]);
 
   const style = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: GAP, rowGap: 24 };
   return (

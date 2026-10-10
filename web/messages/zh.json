@@ -316,5 +316,32 @@
     "voice": "音声",
     "more": "更多 ▾",
     "less": "收起 ▴"
+  },
+  "home": {
+    "first": "首屏推荐",
+    "today": "今天一部",
+    "newest": "最新加入 · {type}",
+    "watchedEp": "看到 EP {ep}",
+    "newEps": "新 {n} 集",
+    "updatedTo": "更新至 {latest} 集 · 看到 {watched}",
+    "source": {
+      "continue": "继续",
+      "follow": "在追",
+      "recent": "新入库"
+    },
+    "eps": "{n} 集",
+    "completed": "完结",
+    "airing": "连载中",
+    "play": "播放",
+    "detail": "详情",
+    "slide": "第 {n} 张",
+    "prev": "上一张",
+    "next": "下一张",
+    "swap": "换一换",
+    "more": "更多 ›",
+    "todayTitle": "今天一部",
+    "todayHint": "同一天刷新多少次都是这一部，换一天才换",
+    "todayVideo": "今天的视频",
+    "todayAlbum": "今天的专辑"
   }
 }

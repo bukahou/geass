@@ -41,6 +41,8 @@ export interface TypeSource {
   related: (id: number) => Promise<RelatedResponse>;
   subFilters?: SubFilter[];
   facet?: FacetFilter;
+  /** 首页分区的展示形态: 缺省 = 两行海报网格; "rows" = 行列表 (音声没有封面, 网格只会是一片灰块) */
+  homeAs?: "rows";
 }
 
 export interface BrowseOpts {

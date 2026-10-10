@@ -44,6 +44,7 @@ const voice: TypeSource = {
     (await listMediaTags("voice", { limit, voiceType: sub ? (sub as ListMediaTagsVoiceType) : undefined }))?.items ?? [],
   byTag: ({ tagId, limit, cursor }) => browseByFacet({ mediaType: "voice", field: "tag", value: String(tagId), limit, cursor }),
   related: getVoiceRelated,
+  homeAs: "rows",
   subFilters: [
     { value: ListVoiceVoiceType.audio_drama, labelKey: "audio_drama" },
     { value: ListVoiceVoiceType.hanmai, labelKey: "hanmai" },
