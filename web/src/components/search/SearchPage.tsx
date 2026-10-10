@@ -1,14 +1,19 @@
 "use client";
 
 /**
- * 搜索 (/search?q=) —— 跨全部类型, 结果按类型分组。
+ * 搜索 —— 公开 (/search) 与私密 (/private/search) 两页, 同一个组件 (用户 2026-10-11 裁定: 检索分开)。
  *
- * ⭐ 权限、分组、每组放哪几条【全由后端决定】(/api/v2/search): 只返回调用者有权看的类型,
- *   前端不判断权限、不排序、不合并。组的顺序就是后端给的顺序。
+ *   「许嵩」 72 个结果                         ← 总数 = 各组命中总数之和 (不是本页条数)
+ *   专辑 50                          全部 ›    ← 每组前 12 条; 有更多时「全部 ›」
+ *   [  ][  ][  ][  ][  ][  ]
+ *   ?type=album  →  只看这一类, 滚到底自动加载 (后端每组分页)
+ *
+ * ⭐ 哪些类型属于哪个领域【全由后端决定】: 前端只传 domain (public / private), ⛔ 不列类型清单。
+ *   私密页挂在 /private 下, 自动套上私密区的权限判断与隐私遮罩 —— 公开页上永远不出现私密结果。
+ * ⭐ 权限、分组、组序都是后端给的; 前端不判断权限、不排序、不合并。
  * ⭐ 音声后端额外搜简介 (它没封面、标题短, 简介是唯一可靠的检索面) —— 前端无需知道这件事。
- * ⭐ 关键词在网址里: 可分享、可收藏、后退回到上一次搜索。
- * ⚠️ 输入停 300ms 才搜 (防抖): 每敲一个字发一次请求, 慢的旧请求还可能晚于新请求返回, 把结果盖回去 ——
- *   后者由 useSection 的"迟到的旧响应不覆盖新状态"兜住。
+ * ⭐ 关键词与类型都在网址里: 可分享、可收藏、后退回到上一次搜索。
+ * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应由 useSection 兜住, 不覆盖新状态。
  * ⚠️ 契约: q 长度 1–100, 超出的截断而不是让后端 400。
  */
 import Link from "next/link";
@@ -17,38 +22,45 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
-import type { MediaCard, SearchGroup } from "@/api/v2/generated/model";
-import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
+import type { MediaCard, MediaType, SearchAllDomain, SearchGroup } from "@/api/v2/generated/model";
+import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect, useInfiniteCards, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { workHref } from "@/components/shell/routes";
 import { SongRows } from "@/components/music/SongRows";
+import { PosterGrid } from "@/components/video/PosterGrid";
 import { cardSubtitle } from "@/components/video/cardSubtitle";
 
 const MAX_Q = 100;
-const PER_GROUP = 20;
+/** 分组总览每组几条 (更多走「全部 ›」) */
+const PER_GROUP = 12;
+/** 单类型视图每页几条 (契约上限 20) */
+const PER_PAGE = 20;
 
-export function SearchPage() {
+export function SearchPage({ domain = "public" }: { domain?: SearchAllDomain }) {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
   return (
     <Suspense>
-      <SearchContent />
+      <SearchContent domain={domain} />
     </Suspense>
   );
 }
 
-function SearchContent() {
+function SearchContent({ domain }: { domain: SearchAllDomain }) {
   const t = useTranslations("search");
+  const typeLabel = useMediaTypeLabel();
   const router = useRouter();
   const pathname = usePathname();
-  const q = (useSearchParams().get("q") ?? "").trim().slice(0, MAX_Q);
+  const params = useSearchParams();
+  const q = (params.get("q") ?? "").trim().slice(0, MAX_Q);
+  const type = (params.get("type") || null) as MediaType | null;
   const [draft, setDraft] = useState(q);
   const [total, setTotal] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => input.current?.focus(), []);
 
-  // 防抖: 停止输入 300ms 后写进网址 (replace: 打字过程不该堆历史条目)
+  // 防抖: 停止输入 300ms 后写进网址 (replace: 打字过程不该堆历史条目); 换关键词回到分组总览
   useEffect(() => {
     const next = draft.trim().slice(0, MAX_Q);
     if (next === q) return;
@@ -56,11 +68,15 @@ function SearchContent() {
     return () => clearTimeout(timer);
   }, [draft, q, router, pathname]);
 
+  const title = q ? `「${q}」` : t(domain === "private" ? "titlePrivate" : "title");
   return (
     <>
-      {/* 按设计稿: 有关键词时标题就是「关键词」+ 结果数 */}
-      <PageHeader title={q ? `「${q}」` : t("title")} sub={q && total !== null ? t("count", { n: total }) : undefined} />
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-4 py-6 min-[900px]:px-8">
+      <PageHeader
+        eyebrow={q && type ? typeLabel(type) : domain === "private" ? t("titlePrivate") : undefined}
+        title={title}
+        sub={q && total !== null ? t("count", { n: total }) : undefined}
+      />
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-4 py-6 min-[900px]:px-8">
         <label className="flex items-center gap-3 rounded-full border-[0.5px] border-line bg-raised px-4 py-2.5 focus-within:border-ink">
           <Search className="size-5 shrink-0 text-muted" />
           <input
@@ -69,21 +85,28 @@ function SearchContent() {
             value={draft}
             maxLength={MAX_Q}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={t("placeholder")}
-            aria-label={t("title")}
+            placeholder={t(domain === "private" ? "placeholderPrivate" : "placeholder")}
+            aria-label={title}
             className="min-w-0 flex-1 bg-transparent text-row-title text-ink outline-none placeholder:text-faint"
           />
         </label>
-        {q ? <Results key={q} q={q} onTotal={setTotal} /> : <p className="py-10 text-center text-caption text-muted">{t("hint")}</p>}
+        {!q ? (
+          <p className="py-10 text-center text-caption text-muted">{t(domain === "private" ? "hintPrivate" : "hint")}</p>
+        ) : type ? (
+          <TypeResults key={`${q}-${type}`} q={q} domain={domain} type={type} onTotal={setTotal} />
+        ) : (
+          <Results key={q} q={q} domain={domain} onTotal={setTotal} />
+        )}
       </div>
     </>
   );
 }
 
-function Results({ q, onTotal }: { q: string; onTotal: (n: number | null) => void }) {
+/** 分组总览: 每组前 PER_GROUP 条 + 该组命中总数 */
+function Results({ q, domain, onTotal }: { q: string; domain: SearchAllDomain; onTotal: (n: number | null) => void }) {
   const t = useTranslations("search");
-  const { state, reload } = useSection(async () => (await searchAll({ q, limit: PER_GROUP }))?.groups ?? []);
-  const total = state.status === "loaded" ? state.data.reduce((n, g) => n + g.items.length, 0) : null;
+  const { state, reload } = useSection(async () => (await searchAll({ q, domain, limit: PER_GROUP }))?.groups ?? []);
+  const total = state.status === "loaded" ? state.data.reduce((n, g) => n + g.total, 0) : null;
   useEffect(() => onTotal(total), [total, onTotal]);
   if (state.status === "loading") return <div className="skeleton h-40 rounded-card" aria-busy="true" />;
   if (state.status === "failed") return <SectionFailure onRetry={reload} />;
@@ -92,19 +115,27 @@ function Results({ q, onTotal }: { q: string; onTotal: (n: number | null) => voi
   return (
     <div className="flex flex-col gap-10">
       {groups.map((g) => (
-        <GroupSection key={g.mediaType} group={g} />
+        <GroupSection key={g.mediaType} q={q} group={g} />
       ))}
     </div>
   );
 }
 
-function GroupSection({ group }: { group: SearchGroup }) {
+function GroupSection({ q, group }: { q: string; group: SearchGroup }) {
+  const t = useTranslations("search");
   const typeLabel = useMediaTypeLabel();
+  const pathname = usePathname();
   return (
     <section className="flex flex-col gap-4">
       <header className="flex items-baseline gap-2">
         <h2 className="font-serif text-section font-extrabold text-ink">{typeLabel(group.mediaType)}</h2>
-        <span className="font-mono text-numeric text-faint">{group.items.length}</span>
+        <span className="font-mono text-numeric text-faint">{group.total}</span>
+        <span className="flex-1" />
+        {group.nextCursor && (
+          <Link href={`${pathname}?q=${encodeURIComponent(q)}&type=${group.mediaType}`} className="text-more text-accent-text hover:underline">
+            {t("all")}
+          </Link>
+        )}
       </header>
       {group.mediaType === "song" ? (
         <div className="rounded-card border-[0.5px] border-line bg-raised p-3">
@@ -114,6 +145,49 @@ function GroupSection({ group }: { group: SearchGroup }) {
         <CardGrid items={group.items} />
       )}
     </section>
+  );
+}
+
+/** 只看一类: 后端单类型分页, 滚到底自动加载 */
+function TypeResults({ q, domain, type, onTotal }: { q: string; domain: SearchAllDomain; type: MediaType; onTotal: (n: number | null) => void }) {
+  const t = useTranslations("search");
+  const pathname = usePathname();
+  const totalRef = useRef<number | null>(null);
+  const loadPage = async (cursor?: string) => {
+    const g = (await searchAll({ q, domain, types: type, limit: PER_PAGE, cursor }))?.groups?.[0];
+    if (totalRef.current === null) onTotal((totalRef.current = g?.total ?? 0));
+    return { items: g?.items ?? [], nextCursor: g?.nextCursor };
+  };
+  useEffect(() => () => onTotal(null), [onTotal]);
+  return (
+    <div className="flex flex-col gap-4">
+      <Link href={`${pathname}?q=${encodeURIComponent(q)}`} className="w-fit text-caption text-muted hover:text-accent-text">
+        ‹ {t("allTypes")}
+      </Link>
+      {type === "song" ? <SongResults loadPage={loadPage} /> : <PosterGrid loadPage={loadPage} skeletonType={type} />}
+    </div>
+  );
+}
+
+function SongResults({ loadPage }: { loadPage: (cursor?: string) => Promise<{ items: MediaCard[]; nextCursor?: string }> }) {
+  const { items, status, fetchNext } = useInfiniteCards(loadPage);
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || status !== "idle") return;
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && fetchNext(), { rootMargin: "600px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [status, fetchNext]);
+  if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
+  return (
+    <>
+      <div className="rounded-card border-[0.5px] border-line bg-raised p-3">
+        <SongRows songs={items} />
+      </div>
+      <div ref={sentinel} aria-hidden className="h-px" />
+      {status === "failed" && items.length > 0 && <SectionFailure onRetry={fetchNext} />}
+    </>
   );
 }
 

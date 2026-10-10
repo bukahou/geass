@@ -90,3 +90,12 @@ export function facetHref(mediaType: MediaType, field: string, value: string, la
   if (label) q.set("label", label);
   return `${base}?${q}`;
 }
+
+/**
+ * 搜索去哪一页 —— 公开检索与私密检索分开 (用户 2026-10-11 裁定)。
+ * ⭐ 在私密区里搜 = 私密搜索 (/private/search, 套着私密区的权限与隐私遮罩); 其余地方 = 公开搜索。
+ *   ⛔ 公开搜索页上永远不会出现私密结果 (后端按 domain 分, 见契约 /api/v2/search)。
+ */
+export function searchPathFor(pathname: string): "/search" | "/private/search" {
+  return pathname.startsWith("/private") ? "/private/search" : "/search";
+}

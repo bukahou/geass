@@ -9,6 +9,8 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { CursorParameter } from './cursorParameter';
+import type { SearchAllDomain } from './searchAllDomain';
 
 export type SearchAllParams = {
 /**
@@ -17,13 +19,24 @@ export type SearchAllParams = {
  */
 q: string;
 /**
- * 逗号分隔的 mediaType 列表; 缺省为调用者有权看的全部
+ * public (缺省) = 视频与音乐; private = 成人类型, 需 content:adult (无权限 403)
+ */
+domain?: SearchAllDomain;
+/**
+ * 逗号分隔的 mediaType, 只在该领域内生效; 缺省 = 该领域全部类型
  */
 types?: string;
 /**
- * 每组上限
+ * 每组上限; 翻页时保持与第一页相同
  * @minimum 1
  * @maximum 20
  */
 limit?: number;
+/**
+ * 不透明游标, 由服务端生成, 客户端原样带回。
+ * ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+ *
+ * @maxLength 512
+ */
+cursor?: CursorParameter;
 };

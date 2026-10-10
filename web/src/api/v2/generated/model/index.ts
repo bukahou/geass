@@ -100,6 +100,7 @@ export * from './relatedResponse';
 export * from './relatedResult';
 export * from './resetPasswordInput';
 export * from './revokeResult';
+export * from './searchAllDomain';
 export * from './searchAllParams';
 export * from './searchGroup';
 export * from './searchResult';

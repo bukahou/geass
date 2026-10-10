@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { History, ListVideo, Search, Star, Tv } from "lucide-react";
 import { cn } from "@/components/desk/cn";
-import { SECTIONS } from "./routes";
+import { SECTIONS, searchPathFor } from "./routes";
 import { AccountMenu } from "./AccountMenu";
 import { usePermissions } from "./usePermissions";
 
@@ -56,10 +56,11 @@ export function NavRow({ pathname, variant }: { pathname: string; variant: "bann
         onSubmit={(e) => {
           e.preventDefault();
           const q = new FormData(e.currentTarget).get("q")?.toString().trim() ?? "";
-          router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+          const path = searchPathFor(pathname);
+          router.push(q ? `${path}?q=${encodeURIComponent(q)}` : path);
         }}
       >
-        <input name="q" type="search" data-global-search={variant} placeholder={t("searchPlaceholder")} aria-label={t("search")} />
+        <input name="q" type="search" data-global-search={variant} placeholder={t(pathname.startsWith("/private") ? "searchPlaceholderPrivate" : "searchPlaceholder")} aria-label={t("search")} />
         <kbd>/</kbd>
         <button type="submit" aria-label={t("search")}>
           <Search className="size-[17px]" />

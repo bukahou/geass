@@ -337,6 +337,24 @@ func (e ListCollectionsParamsDomain) Valid() bool {
 	}
 }
 
+// Defines values for SearchAllParamsDomain.
+const (
+	SearchAllParamsDomainPrivate SearchAllParamsDomain = "private"
+	SearchAllParamsDomainPublic  SearchAllParamsDomain = "public"
+)
+
+// Valid indicates whether the value is a known member of the SearchAllParamsDomain enum.
+func (e SearchAllParamsDomain) Valid() bool {
+	switch e {
+	case SearchAllParamsDomainPrivate:
+		return true
+	case SearchAllParamsDomainPublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // ActressCount 一位 av 主演及其作品数 (合演已拆分)。
 type ActressCount struct {
 	Count int `json:"count"`
@@ -1286,6 +1304,12 @@ type SearchGroup struct {
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
+
+	// NextCursor 该组还有更多时给出; 用法见 /api/v2/search 的描述。没有更多则省略
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Total 该类型的命中总数 (不只是本页)
+	Total int64 `json:"total"`
 }
 
 // SearchResult defines model for SearchResult.
@@ -1674,12 +1698,22 @@ type ListUpdatesParams struct {
 type SearchAllParams struct {
 	Q string `form:"q" json:"q"`
 
-	// Types 逗号分隔的 mediaType 列表; 缺省为调用者有权看的全部
+	// Domain public (缺省) = 视频与音乐; private = 成人类型, 需 content:adult (无权限 403)
+	Domain *SearchAllParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
+
+	// Types 逗号分隔的 mediaType, 只在该领域内生效; 缺省 = 该领域全部类型
 	Types *string `form:"types,omitempty" json:"types,omitempty"`
 
-	// Limit 每组上限
+	// Limit 每组上限; 翻页时保持与第一页相同
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// SearchAllParamsDomain defines parameters for SearchAll.
+type SearchAllParamsDomain string
 
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
@@ -1866,7 +1900,7 @@ type ServerInterface interface {
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request, params ListUpdatesParams)
-	// 全局搜索 —— 跨全部类型, 返回分组结果
+	// 搜索 —— 按领域 (公开 / 私密) 分开, 结果按类型分组, 每组带总数与分页
 	// (GET /api/v2/search)
 	SearchAll(w http.ResponseWriter, r *http.Request, params SearchAllParams)
 }
@@ -4169,6 +4203,19 @@ func (siw *ServerInterfaceWrapper) SearchAll(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "types" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "types", r.URL.Query(), &params.Types, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -4191,6 +4238,19 @@ func (siw *ServerInterfaceWrapper) SearchAll(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}
@@ -6781,6 +6841,34 @@ func (response SearchAll200JSONResponse) VisitSearchAllResponse(w http.ResponseW
 	return err
 }
 
+type SearchAll400JSONResponse struct{ ErrorJSONResponse }
+
+func (response SearchAll400JSONResponse) VisitSearchAllResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchAll403JSONResponse Error
+
+func (response SearchAll403JSONResponse) VisitSearchAllResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SearchAlldefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -6962,7 +7050,7 @@ type StrictServerInterface interface {
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(ctx context.Context, request ListUpdatesRequestObject) (ListUpdatesResponseObject, error)
-	// 全局搜索 —— 跨全部类型, 返回分组结果
+	// 搜索 —— 按领域 (公开 / 私密) 分开, 结果按类型分组, 每组带总数与分页
 	// (GET /api/v2/search)
 	SearchAll(ctx context.Context, request SearchAllRequestObject) (SearchAllResponseObject, error)
 }
