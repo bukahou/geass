@@ -20,8 +20,11 @@ export interface Track {
   durationSeconds?: number;
   /** LRC 原文 (带时间戳); 没有歌词时缺省 */
   lyrics?: string;
-  /** 所属专辑 —— 播放条上点封面回到专辑页 */
+  /** 所属专辑 —— 全屏「正在播放」里的专辑链接 */
   albumId?: number;
+  albumTitle?: string;
+  /** 歌曲 id —— 没带歌词时按它取 GET /browse/song/{id}/lyrics (列表刻意不带歌词) */
+  songId?: number;
 }
 
 interface PlayerState {
@@ -36,6 +39,8 @@ interface PlayerState {
   prev: () => void;
   /** 清空并收起播放条 */
   stop: () => void;
+  /** 跳到队列里第 index 首 (全屏页的播放列表) */
+  jumpTo: (index: number) => void;
 }
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
@@ -56,7 +61,21 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   },
   prev: () => set((s) => ({ index: Math.max(s.index - 1, 0), playing: true })),
   stop: () => set({ queue: [], index: 0, playing: false }),
+  jumpTo: (index) => set((s) => (index >= 0 && index < s.queue.length ? { index, playing: true } : s)),
 }));
+
+/**
+ * 播放时钟 (当前秒 / 总长) —— 播放条与全屏页共用。
+ * ⭐ 单独一个 store: 它一秒变 4 次, 放进上面那个 store 会让所有订阅队列的组件跟着重渲染。
+ */
+export const usePlayClock = create<{ time: number; duration: number }>(() => ({ time: 0, duration: 0 }));
+
+/** 当前的 <audio> 元素 —— 全屏页的逐字填充要逐帧读 currentTime (时钟一秒只更新 4 次, 填充会一顿一顿的) */
+let audioEl: HTMLAudioElement | null = null;
+export const setAudioElement = (el: HTMLAudioElement | null) => {
+  audioEl = el;
+};
+export const getAudioElement = () => audioEl;
 
 export function currentTrack(s: Pick<PlayerState, "queue" | "index">): Track | undefined {
   return s.queue[s.index];

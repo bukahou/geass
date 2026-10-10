@@ -3,12 +3,12 @@
 /**
  * 音乐首页 (/music) —— 只放【会变的东西】, 穷举清单退到入口后面。
  *
- *     今天听  ┌────┐ 揽仙歌 · 许嵩          [▶ 播放] [详情]      明天换
- *             └────┘
- *     [🔀 随便听听]                                  全部专辑 ›  全部歌曲 ›
+ *     ┌ 今天一张 ─────────────────┐ ┌ 随便听听 30 首 ─────── [▶ 全部播放] [换一批] ┐
+ *     │ [封面] 揽仙歌 · 许嵩 [▶][详情] │ │ 1 [▢] 曲名 / 歌手 · 专辑            4:15   │ (区内滚动)
+ *     └──────────────────────────┘ └──────────────────────────────────────────┘
  *     歌手   (●)(●)(●)(●)(●) …
- *     流行   [  ][  ][  ][  ][  ][  ]
- *     古风   [  ][  ][  ][  ][  ][  ]
+ *     专辑   [  ][  ][  ][  ][  ][  ]                       全部专辑 ›  全部歌曲 ›
+ *            [  ][  ][  ][  ][  ][  ]   (两行, 服务端随机)
  *
  * # ⭐ 为什么不是"打开就是全部专辑" (用户 2026-09-16 为 iOS 定的, 理由是库的性质, 网页同样适用)
  * 「如果不导入新歌他们永远是固定的。因此全部的展示不应该放上来。」
@@ -16,9 +16,12 @@
  * 能让它"会变"的只有两个变量: 日期 (今天听) 与随机 (随便听听 / 分类货架)。
  *
  * ⭐ 随机都在服务端算 (/browse/album/random、/browse/song/random), ⛔ 前端不把全库拉下来自己挑。
+ * ⭐ 改版 (B5, 按设计稿): 「随便听听」从一个按钮变成一列可见的歌 —— 先看到放什么再决定放不放;
+ *   流行 / 古风两条分类货架合成一块不限分类的「专辑」(分类在专辑页的 facet 里仍可点)。
  */
 import { ChannelArea } from "@/components/shell/ChannelArea";
 import Link from "next/link";
+import { useState } from "react";
 import { Play, Shuffle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { listAlbumArtists, randomAlbums, randomSongs } from "@/api/v2/generated/browse/browse";
@@ -29,40 +32,33 @@ import { DeskCover, SectionFailure, Shelf, useSection } from "@/components/desk"
 import { usePlayerStore } from "@/store/playerStore";
 import { TwoRowGrid } from "@/components/video/TwoRowGrid";
 import { songsToTracks } from "./songTrack";
-
-/**
- * 分类货架的分类。
- * ⚠️ 这是前端写死的业务取值 —— 契约 (/browse/album/random) 明文写着
- *   「category 目前只有 流行 / 古风 两个值, ⛔ 不必为"更多分类"做设计」, 所以这里可以写死。
- *   库里真的多出分类时, 该做的是请后端补一个分类枚举端点, ⛔ 不是在这里继续加字面量。
- */
-const CATEGORIES = ["流行", "古风"] as const;
+import { SongRows } from "./SongRows";
 
 export function MusicHome() {
   const t = useTranslations("music.home");
   return (
     <>
-    <ChannelArea domain="music" />
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-10 px-4 py-6 min-[900px]:px-8">
-      <div className="flex flex-col gap-6 min-[900px]:flex-row min-[900px]:items-stretch">
-        <TodayAlbum />
-        <div className="flex flex-col justify-center gap-3 min-[900px]:w-64">
-          <ShuffleButton />
-          <div className="flex gap-4 text-more">
-            <Link href="/music/albums" className="text-accent-text hover:underline">
+      <ChannelArea domain="music" />
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-10 px-4 py-6 min-[900px]:px-8">
+        <div className="grid gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+          <TodayAlbum />
+          <RandomSongs />
+        </div>
+        <ArtistRow />
+        <section className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h2 className="font-serif text-section font-extrabold text-ink">{t("albums")}</h2>
+            <span className="flex-1" />
+            <Link href="/music/albums" className="text-more text-accent-text hover:underline">
               {t("allAlbums")}
             </Link>
-            <Link href="/music/songs" className="text-accent-text hover:underline">
+            <Link href="/music/songs" className="text-more text-accent-text hover:underline">
               {t("allSongs")}
             </Link>
           </div>
-        </div>
+          <RandomAlbumGrid />
+        </section>
       </div>
-      <ArtistRow />
-      {CATEGORIES.map((c) => (
-        <CategoryShelf key={c} category={c} />
-      ))}
-    </div>
     </>
   );
 }
@@ -90,6 +86,7 @@ function TodayAlbum() {
         durationSeconds: ep.durationSeconds,
         lyrics: ep.lyrics,
         albumId: album.mediaId,
+        albumTitle: album.title,
       })),
     );
   }
@@ -101,9 +98,7 @@ function TodayAlbum() {
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-center gap-2">
-          <span className="rounded-full border-[0.5px] border-accent px-2.5 py-0.5 text-caption font-semibold text-accent-text">
-            {t("today")}
-          </span>
+          <span className="eyebrow">{t("today")}</span>
           <span className="flex-1" />
           <span className="font-mono text-more text-muted">{t("tomorrow")}</span>
         </div>
@@ -130,23 +125,45 @@ function TodayAlbum() {
   );
 }
 
-/** 随便听听 —— 每次点都换一批 (服务端随机), 直接成播放队列 */
-function ShuffleButton() {
+/** 随便听听 —— 服务端随机 30 首, 列出来可逐首点; 「换一批」重新抽 */
+function RandomSongs() {
   const t = useTranslations("music.home");
   const playQueue = usePlayerStore((s) => s.playQueue);
-  async function shuffle() {
-    const page = await randomSongs({ limit: 30 });
-    playQueue(songsToTracks(page?.items ?? []));
-  }
+  const [round, setRound] = useState(0);
+  const { state, reload } = useSection(async () => (await randomSongs({ limit: 30 }))?.items ?? [], round);
+  const songs = state.status === "loaded" ? state.data : [];
   return (
-    <button
-      type="button"
-      onClick={shuffle}
-      className="inline-flex items-center justify-center gap-2 rounded-full bg-cta-fill px-5 py-3 text-row-title font-semibold text-cta-ink"
-    >
-      <Shuffle className="size-4" />
-      {t("shuffle")}
-    </button>
+    <section className="flex min-w-0 flex-col rounded-card border-[0.5px] border-line bg-raised p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <h2 className="font-serif text-section font-extrabold text-ink">{t("shuffle")}</h2>
+        {songs.length > 0 && <span className="font-mono text-numeric text-faint">{t("songCount", { n: songs.length })}</span>}
+        <span className="flex-1" />
+        <button
+          type="button"
+          disabled={!songs.length}
+          onClick={() => playQueue(songsToTracks(songs), 0)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-cta-fill px-4 py-1.5 text-caption font-semibold text-cta-ink disabled:opacity-50"
+        >
+          <Play className="size-3.5 fill-current" />
+          {t("playAll")}
+        </button>
+        <button
+          type="button"
+          onClick={() => setRound((r) => r + 1)}
+          className="inline-flex items-center gap-1.5 rounded-full border-[0.5px] border-line px-3 py-1.5 text-caption text-ink hover:bg-sunken"
+        >
+          <Shuffle className="size-3.5" />
+          {t("reshuffle")}
+        </button>
+      </div>
+      {state.status === "failed" && <SectionFailure onRetry={reload} />}
+      {state.status === "loading" && <div className="skeleton h-64 rounded-card" aria-busy />}
+      {state.status === "loaded" && (
+        <div className="max-h-[330px] overflow-y-auto">
+          <SongRows songs={songs} />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -188,17 +205,12 @@ function ArtistTile({ artist }: { artist: ArtistSummary }) {
   );
 }
 
-/** 分类货架 —— 服务端随机, 每次打开都不一样 */
-function CategoryShelf({ category }: { category: string }) {
-  const { state, reload } = useSection(async () => (await randomAlbums({ category, limit: 24 }))?.items ?? []);
-  return (
-    <section className="flex flex-col gap-4">
-      <h2 className="font-serif text-section font-extrabold text-ink">{category}</h2>
-      {state.status === "failed" ? (
-        <SectionFailure onRetry={reload} />
-      ) : (
-        <TwoRowGrid items={state.status === "loaded" ? state.data : null} skeletonType="album" />
-      )}
-    </section>
+/** 专辑两行 —— 服务端随机, 不限分类, 每次打开都不一样 */
+function RandomAlbumGrid() {
+  const { state, reload } = useSection(async () => (await randomAlbums({ limit: 24 }))?.items ?? []);
+  return state.status === "failed" ? (
+    <SectionFailure onRetry={reload} />
+  ) : (
+    <TwoRowGrid items={state.status === "loaded" ? state.data : null} skeletonType="album" />
   );
 }

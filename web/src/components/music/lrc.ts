@@ -3,8 +3,8 @@
  *
  * ⭐ 这是【展示格式】的解析 (把一段文本排成按时间的行), 不是业务判断, 所以在前端。
  * ⚠️ 一行可以有多个时间戳 ("[00:12.00][01:30.00]副歌"): 同一句在两处出现, 拆成两行。
- * ⚠️ 没有时间戳的行 (标题 / 作者这类元信息, 或纯文本歌词) 不丢:
- *   整段都没有时间戳时按纯文本原样显示, ⛔ 不假装它能滚动。
+ * ⚠️ 没有时间戳的行不丢: 整段都没有时间戳时按纯文本原样显示 (⛔ 不假装它能滚动);
+ *   夹在时间轴歌词中间的跟随上一行。空时间戳行 ("[02:57.86]" 收尾) 只推进时间, 不出空行。
  */
 export interface LyricLine {
   /** 秒; 纯文本歌词为 null */
@@ -17,17 +17,22 @@ const STAMP = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
 export function parseLrc(raw: string): { lines: LyricLine[]; timed: boolean } {
   const timedLines: LyricLine[] = [];
   const plain: LyricLine[] = [];
+  let last: number | null = null;
   for (const row of raw.split(/\r?\n/)) {
     const stamps = [...row.matchAll(STAMP)];
     const text = row.replace(STAMP, "").trim();
     if (stamps.length === 0) {
       // 元信息行 [ti:xxx] 之类不算歌词
-      if (text && !/^\[[a-z]+:/i.test(row.trim())) plain.push({ time: null, text });
+      if (!text || /^\[[a-z]+:/i.test(row.trim())) continue;
+      plain.push({ time: null, text });
+      // ⚠️ 时间轴歌词里夹着的无时间行 (实测 13,990 行中有 605 行) 跟随上一行, ⛔ 不丢
+      if (last !== null) timedLines.push({ time: last + 0.001, text });
       continue;
     }
     for (const m of stamps) {
       const frac = m[3] ? Number(`0.${m[3]}`) : 0;
-      timedLines.push({ time: Number(m[1]) * 60 + Number(m[2]) + frac, text });
+      last = Number(m[1]) * 60 + Number(m[2]) + frac;
+      if (text) timedLines.push({ time: last, text });
     }
   }
   if (timedLines.length === 0) return { lines: plain, timed: false };

@@ -5,19 +5,21 @@
  *
  *   [封面] 曲名 / 歌手     ⏮ ▶ ⏭     0:42 ━━━━━━○──── 4:15     [词] [✕]
  *
+ * ⭐ 点封面 / 曲名 / [词] 展开全屏「正在播放」(歌词 + 播放列表, 见 NowPlaying)。
+ *   专辑链接挪到了全屏页里 —— 播放条上点封面是"看正在放什么", 不是"离开当前页"。
  * ⭐ 接入 Media Session: 系统的媒体键、锁屏、通知栏都能显示曲名并控制播放 ——
  *   这是网页相对 App 的现成优势, 几行就有。
  * ⭐ 当前播放的状态用琥珀 (进度条): "正在进行"的事, iOS 同款纪律。
  * ⚠️ 布局: 手机上叠在底栏之上 (bottom-14), 宽屏贴底。
  */
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { Pause, Play, SkipBack, SkipForward, X, ListMusic } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronUp, Pause, Play, SkipBack, SkipForward, X, ListMusic } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { currentTrack, usePlayerStore } from "@/store/playerStore";
+import { currentTrack, setAudioElement, usePlayClock, usePlayerStore } from "@/store/playerStore";
 import { DeskCover } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import { LyricsPanel } from "./LyricsPanel";
+import { NowPlaying } from "./NowPlaying";
+import { clock } from "./clock";
 
 export function PlayerBar() {
   const t = useTranslations("music.player");
@@ -25,9 +27,17 @@ export function PlayerBar() {
   const playing = usePlayerStore((s) => s.playing);
   const { toggle, next, prev, stop, setPlaying } = usePlayerStore.getState();
   const audio = useRef<HTMLAudioElement>(null);
-  const [time, setTime] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [showLyrics, setShowLyrics] = useState(false);
+  const { time, duration } = usePlayClock();
+  const setTime = (v: number) => usePlayClock.setState({ time: v });
+  const setDuration = (v: number) => usePlayClock.setState({ duration: v });
+  const [expanded, setExpanded] = useState(false);
+  const collapse = useCallback(() => setExpanded(false), []);
+
+  // 全屏页的逐字填充要逐帧读 currentTime
+  useEffect(() => {
+    setAudioElement(audio.current);
+    return () => setAudioElement(null);
+  });
 
   // 换曲: 换 src 并从头放
   useEffect(() => {
@@ -62,6 +72,7 @@ export function PlayerBar() {
   }, [track, next, prev, setPlaying]);
 
   if (!track) return <audio ref={audio} hidden />;
+  const open = () => setExpanded(true);
 
   const seek = (v: number) => {
     if (audio.current) audio.current.currentTime = v;
@@ -80,7 +91,7 @@ export function PlayerBar() {
         onPlay={() => setPlaying(true)}
         hidden
       />
-      {showLyrics && track.lyrics && <LyricsPanel lyrics={track.lyrics} time={time} onClose={() => setShowLyrics(false)} />}
+      {expanded && <NowPlaying onClose={collapse} />}
       <div
         role="region"
         aria-label={t("label")}
@@ -91,15 +102,18 @@ export function PlayerBar() {
           <div className="h-full bg-accent" style={{ width: duration ? `${(time / duration) * 100}%` : "0%" }} />
         </div>
         <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 min-[900px]:px-8">
-          <Link href={track.albumId ? `/music/album/${track.albumId}` : "/music"} className="flex min-w-0 flex-1 items-center gap-3 min-[900px]:max-w-72">
-            <div className="w-11 shrink-0">
+          <button type="button" onClick={open} aria-label={t("nowPlaying")} className="group flex min-w-0 flex-1 items-center gap-3 text-left min-[900px]:max-w-72">
+            <div className="relative w-11 shrink-0">
               <DeskCover url={track.coverUrl} aspect={1} alt="" />
+              <span className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                <ChevronUp className="size-5" />
+              </span>
             </div>
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-row-title font-semibold text-ink">{track.title}</span>
               {track.artist && <span className="truncate text-card-sub text-faint">{track.artist}</span>}
             </div>
-          </Link>
+          </button>
 
           <div className="flex items-center gap-1">
             <IconButton label={t("prev")} onClick={prev}>
@@ -134,11 +148,9 @@ export function PlayerBar() {
           </div>
 
           <div className="flex items-center gap-1">
-            {track.lyrics && (
-              <IconButton label={t("lyrics")} onClick={() => setShowLyrics((v) => !v)} active={showLyrics}>
-                <ListMusic className="size-4" />
-              </IconButton>
-            )}
+            <IconButton label={t("lyrics")} onClick={open} active={expanded}>
+              <ListMusic className="size-4" />
+            </IconButton>
             <IconButton label={t("close")} onClick={stop}>
               <X className="size-4" />
             </IconButton>
@@ -161,12 +173,4 @@ function IconButton({ label, onClick, active, children }: { label: string; onCli
       {children}
     </button>
   );
-}
-
-/** 秒 → "4:15" */
-function clock(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return "0:00";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
 }

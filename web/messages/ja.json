@@ -239,8 +239,13 @@
       "next": "次の曲",
       "seek": "再生位置",
       "lyrics": "歌詞",
-      "closeLyrics": "歌詞を閉じる",
-      "close": "プレーヤーを閉じる"
+      "close": "プレーヤーを閉じる",
+      "nowPlaying": "再生中",
+      "collapse": "閉じる",
+      "queue": "再生リスト",
+      "album": "アルバム",
+      "noLyrics": "この曲には歌詞がありません。",
+      "untimedLyrics": "この歌詞にはタイムスタンプがないため、全文を表示しています。"
     },
     "album": {
       "playAll": "すべて再生",
@@ -264,7 +269,11 @@
       "artists": "アーティスト",
       "albumCount": "{n} 枚",
       "allAlbums": "すべてのアルバム ›",
-      "allSongs": "すべての曲 ›"
+      "allSongs": "すべての曲 ›",
+      "albums": "アルバム",
+      "songCount": "{n} 曲",
+      "playAll": "すべて再生",
+      "reshuffle": "入れ替え"
     },
     "artist": {
       "eyebrow": "アーティスト",
@@ -358,5 +367,10 @@
     "todayHint": "同じ日なら何度開いても同じ作品、日が変わると入れ替わります",
     "todayVideo": "今日のビデオ",
     "todayAlbum": "今日のアルバム"
+  },
+  "mediaMutex": {
+    "music": "音楽",
+    "video": "動画",
+    "switched": "{from}を一時停止し、{to}を再生します"
   }
 }
