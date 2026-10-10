@@ -75,3 +75,14 @@ export function workHref(mediaType: MediaType, mediaId: number, opts?: { play?: 
   if (PRIVATE_TYPES.includes(mediaType)) return `/private/${mediaType}/${mediaId}${q}`;
   return `/video/${mediaType}/${mediaId}${q}`;
 }
+
+/**
+ * 维度结果页的地址 —— 作品页上可点的「工作室 X」「导演 X」、相关推荐的「全部 ›」都用它。
+ * ⭐ label 带上后端下发的维度名 (同一 field 在不同类型下叫法不同), 结果页标题直接用。
+ */
+export function facetHref(mediaType: MediaType, field: string, value: string, label?: string): string {
+  const base = privateDomain.types.some((s) => s.mediaType === mediaType) ? "/private/by" : "/video/by";
+  const q = new URLSearchParams({ type: mediaType, field, value });
+  if (label) q.set("label", label);
+  return `${base}?${q}`;
+}

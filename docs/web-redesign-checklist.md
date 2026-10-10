@@ -91,13 +91,13 @@ node web/scripts/design-compare.mjs [页面名过滤] [--themes=light,dark] [--v
 
 | ID | 元素 | 数据 / 接口 | 交互与状态 | 类型 | 现状 | ✓ |
 |---|---|---|---|---|---|---|
-| B3-01 | 左侧类型栏（带作品数），窄屏变顶部页签 | `/browse/library` | 当前项琥珀左边线 | 照做 | 有 | ☐ |
-| B3-02 | 最新入库货架 + 「全部 ›」 | `/browse/{type}/recent` | —— | 照做 | 有 | ☐ |
-| B3-03 | 每个标签一条货架（作品数 > 12 才给「全部 ›」） | `/browse/{type}/tags` + `by-facet` | 懒加载 | 照做 | 有 | ☐ |
-| B3-04 | 标签 / 全部作品 完整网格 | `by-facet` / `recent` | 游标无限滚动 | 照做 | 有 | ☐ |
-| B3-05 | AV：演员按钮（两行可展开）+ 演员网格 | `/browse/av/actresses` + `by-facet actress` | —— | 照做 | 有 | ☐ |
-| B3-06 | 音声：全部 / 音声 / 喊麦 + 行列表 | `/browse/voice?voiceType=` | —— | 照做 | 有 | ☐ |
-| B3-07 | 维度结果页（点「工作室 X」「导演 X」等） | `by-facet` | ⚠️假：设计稿从详情里本地筛 → **真实做法：直接打 by-facet** | ⚠️假 | 改 | ☐ |
+| B3-01 | 左侧类型栏（带作品数），窄屏变顶部页签 | `/browse/library` | 当前项琥珀左边线 | 照做 | 有 | ✅ |
+| B3-02 | 最新入库货架 + 「全部 ›」 | `/browse/{type}/recent` | —— | 照做 | 有 | ✅ |
+| B3-03 | 每个标签一条货架（作品数 > 12 才给「全部 ›」） | `/browse/{type}/tags` + `by-facet` | 懒加载 | 照做 | 有 | ✅ |
+| B3-04 | 标签 / 全部作品 完整网格 | `by-facet` / `recent` | 游标无限滚动 | 照做 | 有 | ✅ |
+| B3-05 | AV：演员按钮（两行可展开）+ 演员网格 | `/browse/av/actresses` + `by-facet actress` | —— | 照做 | 有 | ✅ |
+| B3-06 | 音声：全部 / 音声 / 喊麦 + 行列表 | `/browse/voice?voiceType=` | —— | 照做 | 有 | ✅ |
+| B3-07 | 维度结果页（点「工作室 X」「导演 X」等） | `by-facet` | ⚠️假：设计稿从详情里本地筛 → **真实做法：直接打 by-facet** | ⚠️假 | 改 | ✅ `/video/by` · `/private/by`；标题用后端下发的维度名 (label 参数) |
 
 ## B4 播放页（B 站番剧式）
 
