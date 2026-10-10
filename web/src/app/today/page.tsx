@@ -24,6 +24,7 @@ export default function TodayPage() {
         </span>
       </header>
       {state.status === "failed" && <SectionFailure onRetry={reload} />}
+      {state.status === "loading" && <div className="skeleton h-72 max-w-[560px] rounded-card" aria-busy />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
         {pick?.video && <PickCell label={pick.reason || t("todayVideo")} card={pick.video} />}
         {pick?.album && <PickCell label={t("todayAlbum")} card={pick.album} />}

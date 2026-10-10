@@ -18,6 +18,7 @@
  * ⚠️ 歌词来源: 曲目自带或按 songId 取 (见 useLyrics)。没有时间轴的整篇静态显示, ⛔ 不假装能滚。
  * ⭐ 音声 (B6): 页签「简介」代替「歌词」; 背景用主视觉同色渐变 (没有封面可模糊); 副标题「音声 · 作者 · 作品页」。
  */
+import { smoothOrInstant } from "@/components/desk";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -183,7 +184,7 @@ function Lyrics({ time }: { time: number }) {
     const row = el?.querySelector<HTMLElement>('[data-d="0"]');
     if (!el || !row || (!force && Date.now() < userScrollUntil.current)) return;
     const top = row.offsetTop - el.clientHeight / 2 + row.clientHeight / 2;
-    el.scrollTo({ top, behavior: force || Math.abs(el.scrollTop - top) > el.clientHeight ? "auto" : "smooth" });
+    el.scrollTo({ top, behavior: force || Math.abs(el.scrollTop - top) > el.clientHeight ? "auto" : smoothOrInstant() });
   };
   useEffect(() => center(false), [current]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => center(true), [lines]); // eslint-disable-line react-hooks/exhaustive-deps

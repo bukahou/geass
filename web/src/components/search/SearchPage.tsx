@@ -14,16 +14,15 @@
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Play, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
 import type { MediaCard, SearchGroup } from "@/api/v2/generated/model";
-import { MediaCardTile, SectionEmpty, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
+import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { workHref } from "@/components/shell/routes";
-import { usePlayerStore } from "@/store/playerStore";
-import { songToTrack } from "@/components/music/songTrack";
+import { SongRows } from "@/components/music/SongRows";
 import { cardSubtitle } from "@/components/video/cardSubtitle";
 
 const MAX_Q = 100;
@@ -44,6 +43,7 @@ function SearchContent() {
   const pathname = usePathname();
   const q = (useSearchParams().get("q") ?? "").trim().slice(0, MAX_Q);
   const [draft, setDraft] = useState(q);
+  const [total, setTotal] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => input.current?.focus(), []);
@@ -58,7 +58,8 @@ function SearchContent() {
 
   return (
     <>
-      <PageHeader title={t("title")} />
+      {/* 按设计稿: 有关键词时标题就是「关键词」+ 结果数 */}
+      <PageHeader title={q ? `「${q}」` : t("title")} sub={q && total !== null ? t("count", { n: total }) : undefined} />
       <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 px-4 py-6 min-[900px]:px-8">
         <label className="flex items-center gap-3 rounded-full border-[0.5px] border-line bg-raised px-4 py-2.5 focus-within:border-ink">
           <Search className="size-5 shrink-0 text-muted" />
@@ -73,15 +74,17 @@ function SearchContent() {
             className="min-w-0 flex-1 bg-transparent text-row-title text-ink outline-none placeholder:text-faint"
           />
         </label>
-        {q ? <Results key={q} q={q} /> : <p className="py-10 text-center text-caption text-muted">{t("hint")}</p>}
+        {q ? <Results key={q} q={q} onTotal={setTotal} /> : <p className="py-10 text-center text-caption text-muted">{t("hint")}</p>}
       </div>
     </>
   );
 }
 
-function Results({ q }: { q: string }) {
+function Results({ q, onTotal }: { q: string; onTotal: (n: number | null) => void }) {
   const t = useTranslations("search");
   const { state, reload } = useSection(async () => (await searchAll({ q, limit: PER_GROUP }))?.groups ?? []);
+  const total = state.status === "loaded" ? state.data.reduce((n, g) => n + g.items.length, 0) : null;
+  useEffect(() => onTotal(total), [total, onTotal]);
   if (state.status === "loading") return <div className="skeleton h-40 rounded-card" aria-busy="true" />;
   if (state.status === "failed") return <SectionFailure onRetry={reload} />;
   const groups = state.data.filter((g) => g.items.length > 0);
@@ -103,15 +106,28 @@ function GroupSection({ group }: { group: SearchGroup }) {
         <h2 className="font-serif text-section font-extrabold text-ink">{typeLabel(group.mediaType)}</h2>
         <span className="font-mono text-numeric text-faint">{group.items.length}</span>
       </header>
-      {group.mediaType === "song" ? <SongRows items={group.items} /> : <CardGrid items={group.items} />}
+      {group.mediaType === "song" ? (
+        <div className="rounded-card border-[0.5px] border-line bg-raised p-3">
+          <SongRows songs={group.items} />
+        </div>
+      ) : (
+        <CardGrid items={group.items} />
+      )}
     </section>
   );
 }
 
+/** 一组内类型相同 ⇒ 封面朝向相同: 横版封面 (AV / 3D / 短剧 …) 给宽格子, 竖版 / 方形给窄格子 (按设计稿) */
 function CardGrid({ items }: { items: MediaCard[] }) {
   const tb = useTranslations("browse");
+  const wide = items[0] ? coverAspect(items[0].mediaType) > 1 : false;
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 min-[900px]:grid-cols-[repeat(auto-fill,minmax(164px,1fr))]">
+    <ul
+      className={cn(
+        "grid gap-x-4 gap-y-6",
+        wide ? "grid-cols-[repeat(auto-fill,minmax(200px,1fr))] min-[900px]:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(132px,1fr))] min-[900px]:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]",
+      )}
+    >
       {items.map((c) => (
         <li key={`${c.mediaType}-${c.mediaId}`}>
           <Link href={workHref(c.mediaType, c.mediaId)} className="group block">
@@ -119,38 +135,6 @@ function CardGrid({ items }: { items: MediaCard[] }) {
           </Link>
         </li>
       ))}
-    </ul>
-  );
-}
-
-/** 歌曲不是独立页面 (它是专辑里的一首) —— 点一下直接放, 以这一组搜索结果为队列 */
-function SongRows({ items }: { items: MediaCard[] }) {
-  const playQueue = usePlayerStore((s) => s.playQueue);
-  const tracks = items.flatMap((c) => {
-    const tr = songToTrack(c);
-    return tr ? [tr] : [];
-  });
-  return (
-    <ul className="grid grid-cols-1 gap-x-6 min-[900px]:grid-cols-2">
-      {items.map((c) => {
-        const idx = tracks.findIndex((tr) => tr.key === `song-${c.mediaId}`);
-        return (
-          <li key={c.mediaId}>
-            <button
-              type="button"
-              disabled={idx < 0}
-              onClick={() => playQueue(tracks, idx)}
-              className={cn("flex w-full items-center gap-3 border-b-[0.5px] border-hairline px-2 py-2 text-left hover:bg-sunken disabled:opacity-50")}
-            >
-              <Play className="size-4 shrink-0 fill-current text-muted" />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-row-title text-ink">{c.title}</span>
-                <span className="truncate text-card-sub text-faint">{[c.artist, c.albums?.[0]?.title].filter(Boolean).join(" · ")}</span>
-              </span>
-            </button>
-          </li>
-        );
-      })}
     </ul>
   );
 }
