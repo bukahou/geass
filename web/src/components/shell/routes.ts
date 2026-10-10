@@ -99,3 +99,12 @@ export function facetHref(mediaType: MediaType, field: string, value: string, la
 export function searchPathFor(pathname: string): "/search" | "/private/search" {
   return pathname.startsWith("/private") ? "/private/search" : "/search";
 }
+
+/**
+ * 「我的」入口 (历史 / 收藏 / 在追) 在当前区域里指向哪 —— 「我的」只放公开, 私密的在私密区 (2026-10-11 裁定)。
+ * ⭐ 在私密区里点这三个入口 = 「我的私密」(/private/me/*); 其余地方 = 「我的」。片单 / 日记暂无私密版, 不变。
+ */
+export function meEntryHref(key: string, pathname: string): string {
+  const privateVersion = ["history", "favorites", "follows"].includes(key) && pathname.startsWith("/private");
+  return privateVersion ? `/private/me/${key}` : `/me/${key}`;
+}

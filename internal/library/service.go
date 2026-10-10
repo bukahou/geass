@@ -83,9 +83,10 @@ type FollowUpdate struct {
 type Service interface {
 	Follow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
 	Unfollow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
-	ListFollows(ctx context.Context, userID binuuid.ID, mt string, page, size int) ([]*Follow, int64, error)
+	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error)
 	CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error)
-	ListFollowUpdates(ctx context.Context, userID binuuid.ID, limit int) ([]FollowUpdate, error)
+	// ListFollowUpdates mediaTypes 为空 = 全部类型
+	ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error)
 
 	ListCollections(ctx context.Context, userID binuuid.ID, domain string) ([]CollectionView, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
@@ -131,12 +132,10 @@ func (s *service) Unfollow(ctx context.Context, userID binuuid.ID, mt string, id
 	return err
 }
 
-func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mt string, page, size int) ([]*Follow, int64, error) {
-	if mt != "" && !IsValidMediaType(mt) {
-		return nil, 0, ErrBadMediaType
-	}
+// ListFollows mediaTypes 已由 API 层按白名单归一 (pkg/typefilter)。
+func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error) {
 	off, lim := paging(page, size)
-	return s.repo.ListFollows(ctx, userID, mt, off, lim)
+	return s.repo.ListFollows(ctx, userID, mediaTypes, off, lim)
 }
 
 func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error) {
@@ -154,13 +153,21 @@ func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string
 //
 // ⚠️ 按类型分组批量查, ⛔ 不为每部作品各打一次 —— 一个人追几十部,
 // 那就是几十次往返。
-func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, limit int) ([]FollowUpdate, error) {
+func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error) {
 	all, err := s.repo.AllFollows(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+	// ⭐ 领域过滤 (公开 / 私密): 追的番是几十量级, 全取后在内存里滤 —— 这里不分页, 不存在翻页不准的问题
+	allow := map[string]bool{}
+	for _, t := range mediaTypes {
+		allow[t] = true
+	}
 	byType := map[string][]int64{}
 	for _, f := range all {
+		if len(allow) > 0 && !allow[f.MediaType] {
+			continue
+		}
 		byType[f.MediaType] = append(byType[f.MediaType], f.MediaID)
 	}
 

@@ -9,11 +9,17 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ContentDomain } from './contentDomain';
 import type { CursorParameter } from './cursorParameter';
+import type { DomainParameter } from './domainParameter';
 import type { LimitParameter } from './limitParameter';
 import type { MediaType } from './mediaType';
 
 export type ListFollowsParams = {
+/**
+ * public = 视频与音乐; private = 成人类型
+ */
+domain?: DomainParameter;
 mediaType?: MediaType;
 /**
  * 默认 20, 最大 50; 超过按 50 处理, 不报错

@@ -21,12 +21,13 @@ import (
 const batchCheckMax = 100
 
 // ListFavorites GET /api/v2/me/favorites。⇒ favorite.List 一条固定 RPC。
+// ⭐ 领域 (公开 / 私密, 缺省公开) 由下游在数据库里过滤, 见 shared.ResolveMeDomain。
 func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesRequestObject) (api.ListFavoritesResponseObject, error) {
-	mt, err := optDownstreamType(req.Params.MediaType)
+	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, req.Params.MediaType)
 	if err != nil {
 		return nil, err
 	}
-	cards, next, err := h.listFavorites(ctx, mt, req.Params.Limit, req.Params.Cursor)
+	cards, next, err := h.listFavorites(ctx, f, req.Params.Limit, req.Params.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -34,10 +35,10 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 }
 
 // listFavorites 取收藏列表。
-func (h *Handler) listFavorites(ctx context.Context, mediaType string, limit *int, cursor *string) ([]api.MediaCard, string, error) {
+func (h *Handler) listFavorites(ctx context.Context, f shared.MeTypeFilter, limit *int, cursor *string) ([]api.MediaCard, string, error) {
 	page, size := shared.PageParams(limit, cursor)
 	resp, err := h.favorite.List(ctx, client.NewMediaRequest(ctx, &favoritev1.ListRequest{
-		MediaType: mediaType, Page: page, PageSize: size,
+		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
 	}))
 	if err != nil {
 		return nil, "", err

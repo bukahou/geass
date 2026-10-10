@@ -10,10 +10,13 @@
  * OpenAPI spec version: 2.0.0
  */
 
-export type SearchAllDomain = typeof SearchAllDomain[keyof typeof SearchAllDomain];
+/**
+ * public = 视频与音乐; private = 成人类型
+ */
+export type ContentDomain = typeof ContentDomain[keyof typeof ContentDomain];
 
 
-export const SearchAllDomain = {
+export const ContentDomain = {
   public: 'public',
   private: 'private',
 } as const;

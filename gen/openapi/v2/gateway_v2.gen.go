@@ -100,6 +100,24 @@ func (e CollectionKind) Valid() bool {
 	}
 }
 
+// Defines values for ContentDomain.
+const (
+	ContentDomainPrivate ContentDomain = "private"
+	ContentDomainPublic  ContentDomain = "public"
+)
+
+// Valid indicates whether the value is a known member of the ContentDomain enum.
+func (e ContentDomain) Valid() bool {
+	switch e {
+	case ContentDomainPrivate:
+		return true
+	case ContentDomainPublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FacetField.
 const (
 	FacetFieldActor    FacetField = "actor"
@@ -337,24 +355,6 @@ func (e ListCollectionsParamsDomain) Valid() bool {
 	}
 }
 
-// Defines values for SearchAllParamsDomain.
-const (
-	SearchAllParamsDomainPrivate SearchAllParamsDomain = "private"
-	SearchAllParamsDomainPublic  SearchAllParamsDomain = "public"
-)
-
-// Valid indicates whether the value is a known member of the SearchAllParamsDomain enum.
-func (e SearchAllParamsDomain) Valid() bool {
-	switch e {
-	case SearchAllParamsDomainPrivate:
-		return true
-	case SearchAllParamsDomainPublic:
-		return true
-	default:
-		return false
-	}
-}
-
 // ActressCount 一位 av 主演及其作品数 (合演已拆分)。
 type ActressCount struct {
 	Count int `json:"count"`
@@ -499,6 +499,9 @@ type CollectionDetail struct {
 	Items      []MediaCard `json:"items"`
 	NextCursor *string     `json:"nextCursor,omitempty"`
 }
+
+// ContentDomain public = 视频与音乐; private = 成人类型
+type ContentDomain string
 
 // DayCount defines model for DayCount.
 type DayCount struct {
@@ -1404,6 +1407,9 @@ type CollectionId = int64
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// Domain public = 视频与音乐; private = 成人类型
+type Domain = ContentDomain
+
 // Limit defines model for Limit.
 type Limit = int
 
@@ -1628,6 +1634,10 @@ type GetDiarySummaryParams struct {
 
 // ListFavoritesParams defines parameters for ListFavorites.
 type ListFavoritesParams struct {
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain    *Domain    `form:"domain,omitempty" json:"domain,omitempty"`
 	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
@@ -1648,6 +1658,10 @@ type CheckFavoritesParams struct {
 
 // ListFollowsParams defines parameters for ListFollows.
 type ListFollowsParams struct {
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain    *Domain    `form:"domain,omitempty" json:"domain,omitempty"`
 	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
@@ -1668,6 +1682,11 @@ type CheckFollowsParams struct {
 
 // ListHistoryParams defines parameters for ListHistory.
 type ListHistoryParams struct {
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
+
 	// MediaType ⛔ 【不接受 album】—— 历史不含音乐 (业务约定), 传了返回 400。
 	// 其余 7 个取值都可用。
 	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
@@ -1691,15 +1710,21 @@ type GetPlaybackProgressParams struct {
 
 // ListUpdatesParams defines parameters for ListUpdates.
 type ListUpdatesParams struct {
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SearchAllParams defines parameters for SearchAll.
 type SearchAllParams struct {
 	Q string `form:"q" json:"q"`
 
-	// Domain public (缺省) = 视频与音乐; private = 成人类型, 需 content:adult (无权限 403)
-	Domain *SearchAllParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
+	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 
 	// Types 逗号分隔的 mediaType, 只在该领域内生效; 缺省 = 该领域全部类型
 	Types *string `form:"types,omitempty" json:"types,omitempty"`
@@ -1711,9 +1736,6 @@ type SearchAllParams struct {
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
-
-// SearchAllParamsDomain defines parameters for SearchAll.
-type SearchAllParamsDomain string
 
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
@@ -3564,6 +3586,19 @@ func (siw *ServerInterfaceWrapper) ListFavorites(w http.ResponseWriter, r *http.
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListFavoritesParams
 
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "mediaType" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -3741,6 +3776,19 @@ func (siw *ServerInterfaceWrapper) ListFollows(w http.ResponseWriter, r *http.Re
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListFollowsParams
+
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "mediaType" -------------
 
@@ -3940,6 +3988,19 @@ func (siw *ServerInterfaceWrapper) ListHistory(w http.ResponseWriter, r *http.Re
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListHistoryParams
+
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "mediaType" -------------
 
@@ -4150,6 +4211,19 @@ func (siw *ServerInterfaceWrapper) ListUpdates(w http.ResponseWriter, r *http.Re
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListUpdatesParams
+
+	// ------------- Optional query parameter "domain" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "domain", r.URL.Query(), &params.Domain, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "limit" -------------
 
@@ -6257,6 +6331,20 @@ func (response ListFavorites200JSONResponse) VisitListFavoritesResponse(w http.R
 	return err
 }
 
+type ListFavorites403JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListFavorites403JSONResponse) VisitListFavoritesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListFavoritesdefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -6400,6 +6488,20 @@ func (response ListFollows200JSONResponse) VisitListFollowsResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFollows403JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListFollows403JSONResponse) VisitListFollowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6548,6 +6650,20 @@ func (response ListHistory200JSONResponse) VisitListHistoryResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHistory403JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListHistory403JSONResponse) VisitListHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6798,6 +6914,20 @@ func (response ListUpdates200JSONResponse) VisitListUpdatesResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUpdates403JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListUpdates403JSONResponse) VisitListUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }

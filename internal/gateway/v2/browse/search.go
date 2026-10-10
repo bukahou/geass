@@ -60,7 +60,7 @@ func pageHit(err error, cards func() []api.MediaCard, total func() int64) (searc
 // ⚠️ 单组失败不拖累整体: 该组省略。搜索少一类好过整个搜索框报错。
 func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject) (api.SearchAllResponseObject, error) {
 	q := strings.TrimSpace(req.Params.Q)
-	private := req.Params.Domain != nil && *req.Params.Domain == api.SearchAllParamsDomainPrivate
+	private := req.Params.Domain != nil && *req.Params.Domain == api.ContentDomainPrivate
 	// ⚠️ 门禁先于空查询判断: 无权者对私密域的任何请求都是 403, ⛔ 不因 q 为空而放过
 	if private && !shared.HasPermission(ctx, shared.PermContentAdult) {
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))

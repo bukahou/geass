@@ -67,7 +67,7 @@ func Test搜索_公开与私密分开(t *testing.T) {
 	if err != nil || len(groups) != 1 || groups[0].MediaType != api.MediaTypeAnime || av.calls != 0 {
 		t.Fatalf("缺省 (公开) 域只应返回 anime 且不调 av; groups=%+v av.calls=%d err=%v", groups, av.calls, err)
 	}
-	groups, err = search(t, h, adult, api.SearchAllParams{Q: "x", Types: ptrOf("anime,av"), Domain: ptrOf(api.SearchAllParamsDomainPrivate)})
+	groups, err = search(t, h, adult, api.SearchAllParams{Q: "x", Types: ptrOf("anime,av"), Domain: ptrOf(api.ContentDomainPrivate)})
 	if err != nil || len(groups) != 1 || groups[0].MediaType != api.MediaTypeAv || len(anime.calls) != 1 {
 		t.Fatalf("私密域只应返回 av 且不再调 anime; groups=%+v anime.calls=%d err=%v", groups, len(anime.calls), err)
 	}
@@ -77,7 +77,7 @@ func Test搜索_公开与私密分开(t *testing.T) {
 func Test搜索_私密域无权限403(t *testing.T) {
 	plain := shared.WithPermissionSet(context.Background())
 	for _, q := range []string{"x", ""} {
-		_, err := search(t, &Handler{}, plain, api.SearchAllParams{Q: q, Domain: ptrOf(api.SearchAllParamsDomainPrivate)})
+		_, err := search(t, &Handler{}, plain, api.SearchAllParams{Q: q, Domain: ptrOf(api.ContentDomainPrivate)})
 		if got := code(t, err); got != connect.CodePermissionDenied {
 			t.Fatalf("q=%q: 期望 permission_denied, 实际 %v", q, err)
 		}

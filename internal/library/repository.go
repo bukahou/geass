@@ -17,7 +17,8 @@ type Repository interface {
 	// ---- follows ----
 	InsertFollow(ctx context.Context, f *Follow) error
 	DeleteFollow(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (int64, error)
-	ListFollows(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*Follow, int64, error)
+	// ListFollows mediaTypes 为空 = 全部类型; 否则 IN 过滤 (数据库里过滤, 分页准确)
+	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Follow, int64, error)
 	// SelectFollowedIDs 批量查"这一批里我追了哪些"
 	SelectFollowedIDs(ctx context.Context, userID binuuid.ID, mediaType string, ids []int64) ([]int64, error)
 	// AllFollows 取全部 (给"更新了"用; 一个人追的番是几十量级, 不分页)
@@ -61,10 +62,10 @@ func (r *repository) DeleteFollow(ctx context.Context, userID binuuid.ID, mediaT
 	return res.RowsAffected, res.Error
 }
 
-func (r *repository) ListFollows(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*Follow, int64, error) {
+func (r *repository) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Follow, int64, error) {
 	q := r.db.WithContext(ctx).Model(&Follow{}).Where("user_id = ?", userID)
-	if mediaType != "" {
-		q = q.Where("media_type = ?", mediaType)
+	if len(mediaTypes) > 0 {
+		q = q.Where("media_type IN ?", mediaTypes)
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {

@@ -13,15 +13,16 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { History, ListVideo, Search, Star, Tv } from "lucide-react";
 import { cn } from "@/components/desk/cn";
-import { SECTIONS, searchPathFor } from "./routes";
+import { SECTIONS, meEntryHref, searchPathFor } from "./routes";
 import { AccountMenu } from "./AccountMenu";
 import { usePermissions } from "./usePermissions";
 
+// 地址按当前区域算 (私密区里指向「我的私密」), 见 meEntryHref
 const ENTRIES = [
-  { key: "history", href: "/me/history", icon: History },
-  { key: "favorites", href: "/me/favorites", icon: Star },
-  { key: "follows", href: "/me/follows", icon: Tv },
-  { key: "collections", href: "/me/collections", icon: ListVideo },
+  { key: "history", icon: History },
+  { key: "favorites", icon: Star },
+  { key: "follows", icon: Tv },
+  { key: "collections", icon: ListVideo },
 ] as const;
 
 export function NavRow({ pathname, variant }: { pathname: string; variant: "banner" | "bar" }) {
@@ -67,12 +68,15 @@ export function NavRow({ pathname, variant }: { pathname: string; variant: "bann
         </button>
       </form>
       <div className="nav-right">
-        {ENTRIES.map(({ key, href, icon: Icon }) => (
+        {ENTRIES.map(({ key, icon: Icon }) => {
+          const href = meEntryHref(key, pathname);
+          return (
           <Link key={key} href={href} className="nav-ent" aria-current={pathname.startsWith(href) ? "page" : undefined}>
             <Icon className="size-5" strokeWidth={1.8} />
             <span>{me(`links.${key}`)}</span>
           </Link>
-        ))}
+          );
+        })}
         <AccountMenu />
       </div>
     </div>

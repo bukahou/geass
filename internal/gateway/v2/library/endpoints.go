@@ -25,8 +25,13 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 	if req.Params.Limit != nil && *req.Params.Limit > 0 {
 		limit = int32(*req.Params.Limit)
 	}
+	// ⭐ 领域 (缺省公开): 公开的首页 / 在追角标不出现私密作品
+	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, nil)
+	if err != nil {
+		return nil, err
+	}
 	resp, err := h.lib.ListFollowUpdates(ctx, client.NewMediaRequest(ctx,
-		&libraryv1.ListFollowUpdatesRequest{Limit: limit}))
+		&libraryv1.ListFollowUpdatesRequest{Limit: limit, MediaTypes: f.Set}))
 	if err != nil {
 		return nil, err
 	}
@@ -302,16 +307,14 @@ func parseIDs(raw string) []int64 {
 // ⚠️ 与 /me/favorites 是【两件事】: 追番在 follows 表, 收藏在 favorites 表。
 // ⛔ 2026-09-08 之前追番是收藏的别名, 现在不是了。
 func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObject) (api.ListFollowsResponseObject, error) {
-	mt := ""
-	if req.Params.MediaType != nil {
-		var err error
-		if mt, err = downType(*req.Params.MediaType); err != nil {
-			return nil, err
-		}
+	// ⭐ 领域 (公开 / 私密, 缺省公开) 由下游在数据库里过滤, 见 shared.ResolveMeDomain
+	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, req.Params.MediaType)
+	if err != nil {
+		return nil, err
 	}
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx, &libraryv1.ListFollowsRequest{
-		MediaType: mt, Page: page, PageSize: size,
+		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
 	}))
 	if err != nil {
 		return nil, err

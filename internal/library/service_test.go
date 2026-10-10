@@ -31,7 +31,7 @@ func (f *fakeRepo) InsertFollow(_ context.Context, x *Follow) error {
 func (f *fakeRepo) DeleteFollow(context.Context, binuuid.ID, string, int64) (int64, error) {
 	return 0, nil
 }
-func (f *fakeRepo) ListFollows(context.Context, binuuid.ID, string, int, int) ([]*Follow, int64, error) {
+func (f *fakeRepo) ListFollows(context.Context, binuuid.ID, []string, int, int) ([]*Follow, int64, error) {
 	return f.follows, int64(len(f.follows)), nil
 }
 func (f *fakeRepo) SelectFollowedIDs(context.Context, binuuid.ID, string, []int64) ([]int64, error) {
@@ -173,7 +173,7 @@ func Test更新_只报出了新集的(t *testing.T) {
 			"anime": {1: 7, 2: 12}, "drama": {9: 5},
 		}}, nil)
 
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func Test更新_没看过的也报(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}}},
 		fakeWatched{m: map[string]map[int64]int32{"anime": {}}}, nil)
-	got, _ := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if len(got) != 1 || got[0].NewCount != 5 {
 		t.Fatalf("追了没看过应报 5 集全新, 实际 %+v", got)
 	}
@@ -210,7 +210,7 @@ func Test更新_history失败时降级而非消失(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8}}},
 		fakeWatched{err: errors.New("history 挂了")}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatalf("history 失败不该让整个请求失败: %v", err)
 	}
@@ -224,7 +224,7 @@ func Test更新_media失败时该类型省略(t *testing.T) {
 	repo := newRepo()
 	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
 	s := NewLibraryService(repo, fakeEpisodes{err: errors.New("media 挂了")}, fakeWatched{}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatalf("单类型失败不该让整个请求失败: %v", err)
 	}
@@ -381,7 +381,7 @@ func Test更新_带出更新时间且缺失时为空(t *testing.T) {
 		},
 		fakeWatched{}, nil)
 
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,5 +394,22 @@ func Test更新_带出更新时间且缺失时为空(t *testing.T) {
 	}
 	if byType["ura_anime"].LatestAt != "" {
 		t.Fatalf("里番没有 updated_at, latestAt 应为空, 实际 %q", byType["ura_anime"].LatestAt)
+	}
+}
+
+// ⭐ 领域过滤 (2026-10-11): 只要公开类型时, 私密类型的追番即使有新集也不报 —— 公开的首页 / 在追角标不露私密作品。
+func Test更新_按类型集合过滤(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}, {MediaType: "threed", MediaID: 2}}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}, "threed": {2: 3}}},
+		fakeWatched{m: map[string]map[int64]int32{}}, nil)
+	got, _ := s.ListFollowUpdates(context.Background(), uid(t), []string{"anime", "drama"}, 0)
+	if len(got) != 1 || got[0].Media.MediaType != "anime" {
+		t.Fatalf("只要 anime/drama 时应只报 anime, 实际 %+v", got)
+	}
+	// 阳性对照: 不过滤时两部都报 (否则上面可能是 threed 本来就没被算出更新)
+	if all, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0); len(all) != 2 {
+		t.Fatalf("不过滤时应报 2 部, 实际 %+v", all)
 	}
 }

@@ -22,7 +22,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
-import type { MediaCard, MediaType, SearchAllDomain, SearchGroup } from "@/api/v2/generated/model";
+import type { MediaCard, MediaType, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
 import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect, useInfiniteCards, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { PageHeader } from "@/components/shell/PageHeader";
@@ -37,7 +37,7 @@ const PER_GROUP = 12;
 /** 单类型视图每页几条 (契约上限 20) */
 const PER_PAGE = 20;
 
-export function SearchPage({ domain = "public" }: { domain?: SearchAllDomain }) {
+export function SearchPage({ domain = "public" }: { domain?: ContentDomain }) {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
   return (
     <Suspense>
@@ -46,7 +46,7 @@ export function SearchPage({ domain = "public" }: { domain?: SearchAllDomain }) 
   );
 }
 
-function SearchContent({ domain }: { domain: SearchAllDomain }) {
+function SearchContent({ domain }: { domain: ContentDomain }) {
   const t = useTranslations("search");
   const typeLabel = useMediaTypeLabel();
   const router = useRouter();
@@ -103,7 +103,7 @@ function SearchContent({ domain }: { domain: SearchAllDomain }) {
 }
 
 /** 分组总览: 每组前 PER_GROUP 条 + 该组命中总数 */
-function Results({ q, domain, onTotal }: { q: string; domain: SearchAllDomain; onTotal: (n: number | null) => void }) {
+function Results({ q, domain, onTotal }: { q: string; domain: ContentDomain; onTotal: (n: number | null) => void }) {
   const t = useTranslations("search");
   const { state, reload } = useSection(async () => (await searchAll({ q, domain, limit: PER_GROUP }))?.groups ?? []);
   const total = state.status === "loaded" ? state.data.reduce((n, g) => n + g.total, 0) : null;
@@ -149,7 +149,7 @@ function GroupSection({ q, group }: { q: string; group: SearchGroup }) {
 }
 
 /** 只看一类: 后端单类型分页, 滚到底自动加载 */
-function TypeResults({ q, domain, type, onTotal }: { q: string; domain: SearchAllDomain; type: MediaType; onTotal: (n: number | null) => void }) {
+function TypeResults({ q, domain, type, onTotal }: { q: string; domain: ContentDomain; type: MediaType; onTotal: (n: number | null) => void }) {
   const t = useTranslations("search");
   const pathname = usePathname();
   const totalRef = useRef<number | null>(null);

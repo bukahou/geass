@@ -24,9 +24,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { currentTrack, getAudioElement, usePlayClock, usePlayerStore } from "@/store/playerStore";
+import { currentTrack, getAudioElement, usePlayClock, usePlayerStore, type Track } from "@/store/playerStore";
 import { activeLine, parseLrc, type LyricLine } from "./lrc";
 import { useLyrics } from "./useLyrics";
+import { isVoice, useVoiceMasked } from "./voiceMask";
 import { clock } from "./clock";
 import { VoiceArt, voiceHue } from "@/components/voice/VoiceArt";
 
@@ -41,6 +42,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   const { toggle, next, prev, jumpTo } = usePlayerStore.getState();
   const { time, duration } = usePlayClock();
   const tv = useTranslations("voice");
+  const voiceMasked = useVoiceMasked();
   const [view, setView] = useState<View>("lyrics");
 
   // Esc 收起; 打开期间锁住页面滚动
@@ -57,6 +59,9 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
 
   if (!track) return null;
   const voice = track.kind === "voice" && track.voiceId ? track.voiceId : null;
+  // 私密区之外打开: 音声只显示「音声」, 标题 / 系列 / 简介 / 队列里的音声标题都藏起来 (voiceMask.ts)
+  const masked = !!voice && voiceMasked;
+  const titleOf = (q: Track) => (voiceMasked && isVoice(q) ? tv("label") : q.title);
   const seek = (v: number) => {
     const el = getAudioElement();
     if (el) el.currentTime = v;
@@ -76,18 +81,18 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
         <section className="np-left">
           <div className={playing ? "np-cover on" : "np-cover"}>
             {voice ? (
-              <VoiceArt id={voice} title={track.title} series={track.series} big />
+              <VoiceArt id={voice} title={masked ? undefined : track.title} series={masked ? undefined : track.series} big />
             ) : track.coverUrl ? (
               <img src={track.coverUrl} alt="" />
             ) : (
               <span className="ph">{track.title}</span>
             )}
           </div>
-          <h2>{track.title}</h2>
+          <h2>{titleOf(track)}</h2>
           <div className="np-sub">
             {voice ? (
               <>
-                {[tv("label"), track.artist].filter(Boolean).join(" · ")}
+                {[tv("label"), masked ? null : track.artist].filter(Boolean).join(" · ")}
                 {" · "}
                 <Link href={`/private/voice/${voice}`} onClick={onClose}>
                   {tv("workPage")}
@@ -143,7 +148,13 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
           {view === "lyrics" ? (
             voice ? (
               <div className="np-lyrics static">
-                {track.description ? <p className="voice-desc">{track.description}</p> : <p className="none">{tv("noIntro")}</p>}
+                {masked ? (
+                  <p className="none">{tv("introInPrivate")}</p>
+                ) : track.description ? (
+                  <p className="voice-desc">{track.description}</p>
+                ) : (
+                  <p className="none">{tv("noIntro")}</p>
+                )}
               </div>
             ) : (
               <Lyrics key={track.key} time={time} />
@@ -154,8 +165,8 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
                 <button type="button" key={`${q.key}-${i}`} aria-current={i === index} onClick={() => jumpTo(i)}>
                   <span className="no">{i + 1}</span>
                   <span className="t">
-                    <b>{q.title}</b>
-                    {q.artist && <span>{q.artist}</span>}
+                    <b>{titleOf(q)}</b>
+                    {q.artist && !(voiceMasked && isVoice(q)) && <span>{q.artist}</span>}
                   </span>
                   <span className="m">{q.durationSeconds ? clock(q.durationSeconds) : ""}</span>
                 </button>

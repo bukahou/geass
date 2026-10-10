@@ -5,14 +5,15 @@
  *
  * ⭐ 是列表而不是海报网格: 历史要回答"我看到哪了", 进度、集号、时间是主角, 封面是配角。
  * ⭐ 进度与"是否看完"由后端 (history) 算, 前端只画。
- * ⚠️ "全部"不含私密内容 (后端设计: 混合列表不出现私密封面); 点名某个私密类型时才返回。
+ * ⭐ 公开与私密分开 (2026-10-11): /me/history 只有公开 (后端缺省); 私密区的 /private/me/history 带 domain=private。
+ *   同一个组件, 只差 domain —— 过滤在后端数据库里做, 分页准确。
  */
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { listHistory } from "@/api/v2/generated/me/me";
-import type { PlayState } from "@/api/v2/generated/model";
+import type { ContentDomain, PlayState } from "@/api/v2/generated/model";
 import { DeskCover, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel } from "@/components/desk";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { workHref } from "@/components/shell/routes";
@@ -20,17 +21,17 @@ import { relativeDay } from "@/components/video/time";
 import { MeTypeChips, useMeTypes } from "./MeTypeChips";
 import { HISTORY_TYPES } from "./meTypes";
 
-export function HistoryPage() {
+export function HistoryPage({ domain = "public" }: { domain?: ContentDomain }) {
   return (
     <Suspense>
-      <HistoryContent />
+      <HistoryContent domain={domain} />
     </Suspense>
   );
 }
 
-function HistoryContent() {
+function HistoryContent({ domain }: { domain: ContentDomain }) {
   const t = useTranslations("me");
-  const allowed = useMeTypes(HISTORY_TYPES);
+  const allowed = useMeTypes(HISTORY_TYPES, domain);
   const raw = useSearchParams().get("type");
   const type = allowed.find((mt) => mt === raw) ?? null;
   return (
@@ -38,7 +39,7 @@ function HistoryContent() {
       <PageHeader title={t("links.history")} />
       <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 py-5 min-[900px]:px-8">
         <MeTypeChips types={allowed} current={type} />
-        <HistoryList key={type ?? "all"} type={type} />
+        <HistoryList key={type ?? "all"} type={type} domain={domain} />
       </div>
     </>
   );
@@ -48,7 +49,7 @@ function HistoryContent() {
  * ⚠️ 历史的一页是 PlayState 而不是 MediaCard, 所以不走 useInfiniteCards (那个只吃 MediaCardPage);
  *   翻页规则相同: 以服务端的 nextCursor 为准, 同一时刻只有一次在飞的请求。
  */
-function HistoryList({ type }: { type: string | null }) {
+function HistoryList({ type, domain }: { type: string | null; domain: ContentDomain }) {
   const t = useTranslations("me");
   const [items, setItems] = useState<PlayState[]>([]);
   const [status, setStatus] = useState<"loading" | "idle" | "failed" | "done">("loading");
@@ -61,7 +62,7 @@ function HistoryList({ type }: { type: string | null }) {
     inFlight.current = true;
     setStatus("loading");
     try {
-      const page = await listHistory({ mediaType: (type ?? undefined) as PlayState["mediaType"] | undefined, limit: 40, cursor: cursor.current });
+      const page = await listHistory({ domain, mediaType: (type ?? undefined) as PlayState["mediaType"] | undefined, limit: 40, cursor: cursor.current });
       cursor.current = page?.nextCursor ?? undefined;
       setItems((prev) => [...prev, ...(page?.items ?? [])]);
       setStatus(cursor.current ? "idle" : "done");

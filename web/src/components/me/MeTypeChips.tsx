@@ -6,15 +6,13 @@
  */
 import { useRouter, usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { MediaType } from "@/api/v2/generated/model";
+import type { ContentDomain, MediaType } from "@/api/v2/generated/model";
 import { ScopeChip, useMediaTypeLabel } from "@/components/desk";
-import { PERM_ADULT } from "@/components/shell/routes";
-import { usePermissions } from "@/components/shell/usePermissions";
 import type { MeTypeSet } from "./meTypes";
 
-export function useMeTypes(set: MeTypeSet): MediaType[] {
-  const can = usePermissions();
-  return can(PERM_ADULT) ? [...set.base, ...set.adult] : set.base;
+/** 本领域的筛选项: 公开 = base; 私密 = adult (私密页挂在 /private 下, 权限已由外层判断) */
+export function useMeTypes(set: MeTypeSet, domain: ContentDomain = "public"): MediaType[] {
+  return domain === "private" ? set.adult : set.base;
 }
 
 export function MeTypeChips({ types, current }: { types: MediaType[]; current: MediaType | null }) {

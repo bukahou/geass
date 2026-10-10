@@ -3,10 +3,13 @@ package me
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
@@ -185,49 +188,44 @@ func Test历史_未知类型跳过(t *testing.T) {
 	}
 }
 
-// ⚠️ 默认排掉私密内容; 但【显式点名】某个成人类型时不排 ——
-// 那是用户在私密空间里主动查"我看过的 av", 意图明确。
-// ⛔ 那时还过滤就是把功能删掉了, 而症状是"私密空间的历史永远是空的"。
-func Test历史_显式点名成人类型时不过滤(t *testing.T) {
-	h := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{hist(1, "av", 30, false)}}}
-
-	out, err := h.ListHistory(context.Background(), api.ListHistoryRequestObject{})
-	if err != nil {
+// ⭐ 领域 (2026-10-11): 不传 domain = 只有公开, 由下游【在数据库里】过滤 (分页准确) ——
+// 所以这里断言的是"下游收到了什么", ⛔ 不再是网关取回后自己滤。
+func Test历史_缺省只要公开类型(t *testing.T) {
+	f := &fakeHistory{}
+	h := &Handler{history: f}
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	if _, err := h.ListHistory(adult, api.ListHistoryRequestObject{}); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(out.(api.ListHistory200JSONResponse).Items); n != 0 {
-		t.Fatalf("混合历史里不该出现私密内容, 实际 %d 条", n)
+	set := f.last.GetMediaTypes()
+	if f.last.GetMediaType() != "" || !slices.Contains(set, "anime") || slices.Contains(set, "av") || slices.Contains(set, "ura_anime") {
+		t.Fatalf("缺省应只把公开类型交给下游, 实际 single=%q set=%v", f.last.GetMediaType(), set)
 	}
-
-	mt := api.MediaTypeAv
-	out2, err := h.ListHistory(context.Background(),
-		api.ListHistoryRequestObject{Params: api.ListHistoryParams{MediaType: &mt}})
-	if err != nil {
+	// 私密域: 只有成人类型
+	d := api.ContentDomainPrivate
+	if _, err := h.ListHistory(adult, api.ListHistoryRequestObject{Params: api.ListHistoryParams{Domain: &d}}); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(out2.(api.ListHistory200JSONResponse).Items); n != 1 {
-		t.Fatalf("显式查 av 时应返回 1 条, 实际 %d —— 私密空间的历史页会是空的", n)
+	if set := f.last.GetMediaTypes(); !slices.Contains(set, "av") || slices.Contains(set, "anime") {
+		t.Fatalf("私密域应只把成人类型交给下游, 实际 %v", set)
 	}
 }
 
-// ⭐ 里番的下划线翻译走到下游 —— 漏了它, 里番的历史会一条也筛不出来。
-func Test历史_类型过滤器翻成下游写法(t *testing.T) {
+// ⭐ 点名查成人类型: 领域由它决定 —— 有权限时单类型下传 (里番翻成 ura_anime); 无权限 403, 在取数之前。
+func Test历史_点名成人类型(t *testing.T) {
 	f := &fakeHistory{}
 	h := &Handler{history: f}
 	mt := api.MediaTypeUraanime
-	if _, err := h.ListHistory(context.Background(),
-		api.ListHistoryRequestObject{Params: api.ListHistoryParams{MediaType: &mt}}); err != nil {
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	if _, err := h.ListHistory(adult, api.ListHistoryRequestObject{Params: api.ListHistoryParams{MediaType: &mt}}); err != nil {
 		t.Fatal(err)
 	}
-	if f.last.GetMediaType() != "ura_anime" {
-		t.Fatalf("下游应收到 ura_anime, 实际 %q", f.last.GetMediaType())
+	if f.last.GetMediaType() != "ura_anime" || len(f.last.GetMediaTypes()) != 0 {
+		t.Fatalf("下游应收到单类型 ura_anime, 实际 single=%q set=%v", f.last.GetMediaType(), f.last.GetMediaTypes())
 	}
-	// 对照: 不传过滤器时下游收到空串 (语义 = 全部类型)。
-	if _, err := h.ListHistory(context.Background(), api.ListHistoryRequestObject{}); err != nil {
-		t.Fatal(err)
-	}
-	if f.last.GetMediaType() != "" {
-		t.Fatalf("不传过滤器时下游应收到空串, 实际 %q", f.last.GetMediaType())
+	plain := shared.WithPermissionSet(context.Background())
+	if _, err := (&Handler{}).ListHistory(plain, api.ListHistoryRequestObject{Params: api.ListHistoryParams{MediaType: &mt}}); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("无权限点名里番应 403, 实际 %v", err)
 	}
 }
 

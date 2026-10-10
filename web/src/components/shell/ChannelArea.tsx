@@ -18,6 +18,7 @@ import type { MediaType } from "@/api/v2/generated/model";
 import { useSection, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { privateDomain, videoDomain } from "@/components/browse/domains";
+import { meEntryHref } from "./routes";
 
 type Chip = { href: string; label: string; n?: number; strong?: boolean; restricted?: boolean };
 
@@ -74,10 +75,12 @@ export function ChannelArea({ domain }: { domain: "video" | "music" | "private" 
             { href: privateDomain.browseHref("av"), label: t("actresses"), icon: <UserRound className="size-5" />, tone: "restricted" },
             { href: privateDomain.browseHref("voice"), label: t("voice"), icon: <Mic className="size-5" />, tone: "green" },
           ];
+  // 私密区里的 历史 / 收藏 / 在追 指向「我的私密」(meEntryHref)
+  const here = domain === "private" ? "/private" : "/";
   const side = [
-    { href: "/me/history", label: me("links.history"), icon: History },
-    { href: "/me/favorites", label: me("links.favorites"), icon: Star },
-    { href: "/me/follows", label: me("links.follows"), icon: Tv },
+    { href: meEntryHref("history", here), label: me("links.history"), icon: History },
+    { href: meEntryHref("favorites", here), label: me("links.favorites"), icon: Star },
+    { href: meEntryHref("follows", here), label: me("links.follows"), icon: Tv },
     { href: "/me/collections", label: me("links.collections"), icon: ListVideo },
     { href: "/me/diary", label: me("links.diary"), icon: NotebookPen },
   ];

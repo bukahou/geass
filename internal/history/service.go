@@ -32,7 +32,8 @@ type ProgressResult struct {
 // Service 是 history 资源的业务层接口。
 type Service interface {
 	// 查询
-	List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error)
+	// List mediaTypes 为空 = 全部类型; 否则只查这几类 (数据库过滤, 分页准确)
+	List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error)
 	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
 	GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error)
 
@@ -67,7 +68,7 @@ func NewService(repo Repository, mediaClient client.MediaClient, watchLog WatchL
 
 // ============ 查询 ============
 
-func (s *service) List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -80,10 +81,10 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaType string,
 	var total int64
 	var err error
 
-	if mediaType == "" {
+	if len(mediaTypes) == 0 {
 		items, total, err = s.repo.ListByUserID(ctx, userID, offset, pageSize)
 	} else {
-		items, total, err = s.repo.ListByUserIDAndType(ctx, userID, mediaType, offset, pageSize)
+		items, total, err = s.repo.ListByUserIDAndTypes(ctx, userID, mediaTypes, offset, pageSize)
 	}
 	if err != nil {
 		return nil, err
