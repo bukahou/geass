@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Play, RefreshCw } from "lucide-react";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
 import { workHref } from "@/components/shell/routes";
+import { useSwapStore } from "@/store/swapStore";
 import { useTranslations } from "next-intl";
 import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
 import { SectionEmpty, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
@@ -26,10 +27,9 @@ export function DomainHome({ domain, top }: { domain: Domain; top?: ReactNode })
     const overview = await getLibraryOverview();
     return new Map((overview?.sections ?? []).map((s) => [s.mediaType, s.count]));
   });
-  // 登记右下角的「换一换」浮动按钮 (外壳不认识页面, 由页面自己说"我支持")
-  useEffect(() => {
-    window.dispatchEvent(new Event("geass:swap-available"));
-  }, []);
+  // 登记右下角的「换一换」浮动按钮 (外壳不认识页面, 由页面自己说"我支持"; 卸载时撤销)
+  const registerSwap = useSwapStore((s) => s.register);
+  useEffect(() => registerSwap(), [registerSwap]);
   const countOf = (src: TypeSource) =>
     counts.state.status === "loaded" ? counts.state.data.get(src.mediaType) : undefined;
 
