@@ -117,7 +117,9 @@ type Config struct {
 	// 匿名访问拿到的会是一个【看起来内容很少】的库, 那比 401 更难排查。
 	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip,/api/v2/browse/voice"`
 	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
-	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
+	// ⭐ /api/v2/admin = v2 人员管理 (2026-10-10, Web 与 iOS 看齐)。⚠️ 集群 ConfigMap 目前不覆盖此项;
+	//   将来若覆盖, 必须带上 /api/v2/admin, 否则 v2 人员管理只剩下游一道门。
+	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin,/api/v2/admin"`
 
 	// ========== 吊销纪元 (批次三 D1) ==========
 	//

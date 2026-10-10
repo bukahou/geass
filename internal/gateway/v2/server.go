@@ -24,6 +24,7 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/admin"
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
 	"github.com/bukahou/geass/internal/gateway/v2/detail"
 	"github.com/bukahou/geass/internal/gateway/v2/diary"
@@ -44,6 +45,7 @@ type bffServer struct {
 	*diaryHandler
 	*libraryHandler
 	*profileHandler
+	*adminHandler
 }
 
 // meHandler 是 me.Handler 的类型别名。
@@ -65,6 +67,8 @@ type libraryHandler = library.Handler
 
 // profileHandler 同理 (账号: 我是谁)。
 type profileHandler = profile.Handler
+
+type adminHandler = admin.Handler
 
 // ErrorWriter 由 gateway 包注入 —— v2 复用 v1 的错误分层与 traceId,
 // ⛔ 不另写一套 (两套错误格式会让客户端要写两份处理)。
@@ -94,6 +98,7 @@ func NewHandler(
 		diaryHandler:   diary.NewHandler(history),
 		libraryHandler: library.NewHandler(libClient, media),
 		profileHandler: profile.NewHandler(user),
+		adminHandler:   admin.NewHandler(user),
 	}
 
 	strictSI := api.NewStrictHandlerWithOptions(

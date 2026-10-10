@@ -83,6 +83,8 @@ tags:
     description: 个人层 —— 我与内容的关系 (历史 / 进度 / 收藏 / 追番)
   - name: search
     description: 检索
+  - name: admin
+    description: 人员管理 —— 需 user:manage (网关门禁 + 下游 user 服务兜底)
 
 paths:
   # ==========================================================================
@@ -1471,6 +1473,97 @@ paths:
               schema: { $ref: '#/components/schemas/DiarySummary' }
         default: { $ref: '#/components/responses/Error' }
 
+  # ==========================================================================
+  # admin —— 人员管理 (2026-10-10 用户裁定: v2 原生端点, 不镜像 v1 的 /api/admin/users*)
+  #
+  # ⭐ 与 iOS「用户管理」看齐的基础能力: 列表 / 授予与撤销权限 / 改状态。
+  # ⛔ 门禁两道: 网关 RESTAdminPrefixes 含 /api/v2/admin (登录 + user:manage),
+  #   下游 user 服务每个 RPC 再 requireAdmin —— 网关只是第一道, ⛔ 不是唯一一道。
+  # ⚠️ 界面规则 (自己那行无开关 / 持 * 只显示「全部」/ 持人员管理的不在这里封) 是【客户端呈现】,
+  #   不是这里的业务规则; 后端只保证调用者有 user:manage、权限值在白名单内。
+  # ⛔ 没有「整体覆盖权限列表」: 授予与撤销各是一次可审计的写 (granted_at / granted_by)。
+  # ==========================================================================
+  /api/v2/admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: 用户列表 —— 按注册时间
+      description: |
+        ⇒ user.ListUsers。status 是过滤器, 缺省 = 全部。
+        ⭐ total 是【符合过滤条件的总数】, 客户端据此显示「N 个账号」, ⛔ 不必翻完全部页再数。
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { $ref: '#/components/schemas/UserStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/users/{userId}/permissions/{permission}:
+    put:
+      operationId: grantUserPermission
+      tags: [admin]
+      summary: 授予一条权限 (幂等)
+      description: |
+        ⇒ user.GrantPermission。⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
+        ⛔ permission 必须是白名单内的精确值 (content:adult / content:manage / user:manage / *),
+        不接受通配前缀; 不认识的值 400。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Permission'
+      responses:
+        '204': { description: 已授予 (已有时也是 204) }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: revokeUserPermission
+      tags: [admin]
+      summary: 撤销一条权限 (幂等)
+      description: ⇒ user.RevokePermission。原本就没有时也返回 204。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/Permission'
+      responses:
+        '204': { description: 已撤销 }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/users/{userId}/status:
+    put:
+      operationId: updateUserStatus
+      tags: [admin]
+      summary: 改账号状态 (封禁 / 解封)
+      description: |
+        ⇒ user.BanUser。⭐ 改成任何【不能登录】的状态 (banned / inactive) 时, 下游同步吊销
+        该用户全部会话并推进吊销纪元 —— 已签发的 access token 立即失效, ⛔ 不是等它过期。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/UserStatus' }
+      responses:
+        '204': { description: 已更新 }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
 # ============================================================================
 components:
   securitySchemes:
@@ -1511,6 +1604,19 @@ components:
         (-1 = favorites, -2 = following), 因为它们没有数据库行。
         ⛔ 这里【不能】复用 MediaId: 那个参数的 minimum 是 1, 会让内置片单打不开。
       schema: { type: integer, format: int64 }
+
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: 用户 id (UUID)
+      schema: { type: string, format: uuid }
+    Permission:
+      name: permission
+      in: path
+      required: true
+      description: '权限值, 如 content:adult。⛔ 精确值, 不接受通配前缀'
+      schema: { type: string, maxLength: 64 }
 
   responses:
     Error:
@@ -2388,3 +2494,42 @@ components:
           type: array
           description: 无结果的类型【整组不出现】
           items: { $ref: '#/components/schemas/SearchGroup' }
+
+    # ===== admin —— 人员管理 =====
+    UserStatus:
+      type: string
+      enum: [active, inactive, banned]
+      description: |
+        账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
+    AdminUser:
+      type: object
+      description: 人员管理视图里的一个账号 (⛔ 不含任何凭证)
+      required: [id, username, permissions, status, authType]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        name: { type: string }
+        email: { type: string }
+        avatarUrl: { type: string }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        permissions:
+          type: array
+          items: { type: string }
+          description: '空数组 = 没有任何权限 (普通账号的正常状态), ⛔ 不是"没拿到"'
+        authType:
+          type: string
+          enum: [password, federated]
+          description: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        loginCount: { type: integer, format: int32 }
+        emailVerified: { type: boolean }
+        createdAt: { type: string, format: date-time, nullable: true }
+    AdminUserPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminUser' }
+        total: { type: integer, format: int64, description: 符合过滤条件的总数 }
+        nextCursor: { type: string, description: 没有下一页时省略 }

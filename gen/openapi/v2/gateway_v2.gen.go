@@ -22,6 +22,24 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
 )
 
+// Defines values for AdminUserAuthType.
+const (
+	AdminUserAuthTypeFederated AdminUserAuthType = "federated"
+	AdminUserAuthTypePassword  AdminUserAuthType = "password"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserAuthType enum.
+func (e AdminUserAuthType) Valid() bool {
+	switch e {
+	case AdminUserAuthTypeFederated:
+		return true
+	case AdminUserAuthTypePassword:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnimeQueryV2InputOrder.
 const (
 	AnimeQueryV2InputOrderFavoriteDesc AnimeQueryV2InputOrder = "favorite_desc"
@@ -244,6 +262,27 @@ func (e SongLyricsFormat) Valid() bool {
 	}
 }
 
+// Defines values for UserStatus.
+const (
+	UserStatusActive   UserStatus = "active"
+	UserStatusBanned   UserStatus = "banned"
+	UserStatusInactive UserStatus = "inactive"
+)
+
+// Valid indicates whether the value is a known member of the UserStatus enum.
+func (e UserStatus) Valid() bool {
+	switch e {
+	case UserStatusActive:
+		return true
+	case UserStatusBanned:
+		return true
+	case UserStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListVoiceParamsVoiceType.
 const (
 	ListVoiceParamsVoiceTypeAudioDrama ListVoiceParamsVoiceType = "audio_drama"
@@ -304,6 +343,41 @@ type ActressCount struct {
 
 	// Name 点按钮时原样作为 by-facet 的 value (field=actress)
 	Name string `json:"name"`
+}
+
+// AdminUser 人员管理视图里的一个账号 (⛔ 不含任何凭证)
+type AdminUser struct {
+	// AuthType password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+	AuthType      AdminUserAuthType  `json:"authType"`
+	AvatarUrl     *string            `json:"avatarUrl,omitempty"`
+	CreatedAt     *time.Time         `json:"createdAt,omitempty"`
+	Email         *string            `json:"email,omitempty"`
+	EmailVerified *bool              `json:"emailVerified,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+	LastLoginAt   *time.Time         `json:"lastLoginAt,omitempty"`
+	LoginCount    *int32             `json:"loginCount,omitempty"`
+	Name          *string            `json:"name,omitempty"`
+
+	// Permissions 空数组 = 没有任何权限 (普通账号的正常状态), ⛔ 不是"没拿到"
+	Permissions []string `json:"permissions"`
+
+	// Status 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
+	Status   UserStatus `json:"status"`
+	Username string     `json:"username"`
+}
+
+// AdminUserAuthType password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+type AdminUserAuthType string
+
+// AdminUserPage defines model for AdminUserPage.
+type AdminUserPage struct {
+	Items []AdminUser `json:"items"`
+
+	// NextCursor 没有下一页时省略
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Total 符合过滤条件的总数
+	Total int64 `json:"total"`
 }
 
 // AlbumRef defines model for AlbumRef.
@@ -1297,6 +1371,9 @@ type UpdateItem struct {
 	WatchedEpisode int `json:"watchedEpisode"`
 }
 
+// UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
+type UserStatus string
+
 // CollectionId defines model for CollectionId.
 type CollectionId = int64
 
@@ -1309,11 +1386,35 @@ type Limit = int
 // MediaId defines model for MediaId.
 type MediaId = int64
 
+// Permission defines model for Permission.
+type Permission = string
+
+// UserId defines model for UserId.
+type UserId = openapi_types.UUID
+
 // Related defines model for Related.
 type Related = RelatedResult
 
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
+
+// ListAdminUsersParams defines parameters for ListAdminUsers.
+type ListAdminUsersParams struct {
+	Status *UserStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// UpdateUserStatusJSONBody defines parameters for UpdateUserStatus.
+type UpdateUserStatusJSONBody struct {
+	// Status 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
+	Status UserStatus `json:"status"`
+}
 
 // ListAlbumArtistsParams defines parameters for ListAlbumArtists.
 type ListAlbumArtistsParams struct {
@@ -1580,6 +1681,9 @@ type SearchAllParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
+type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
+
 // QueryAnimeV2JSONRequestBody defines body for QueryAnimeV2 for application/json ContentType.
 type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
 
@@ -1600,6 +1704,18 @@ type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 用户列表 —— 按注册时间
+	// (GET /api/v2/admin/users)
+	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
+	// 撤销一条权限 (幂等)
+	// (DELETE /api/v2/admin/users/{userId}/permissions/{permission})
+	RevokeUserPermission(w http.ResponseWriter, r *http.Request, userId UserId, permission Permission)
+	// 授予一条权限 (幂等)
+	// (PUT /api/v2/admin/users/{userId}/permissions/{permission})
+	GrantUserPermission(w http.ResponseWriter, r *http.Request, userId UserId, permission Permission)
+	// 改账号状态 (封禁 / 解封)
+	// (PUT /api/v2/admin/users/{userId}/status)
+	UpdateUserStatus(w http.ResponseWriter, r *http.Request, userId UserId)
 	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
 	// (GET /api/v2/browse/album/artists)
 	ListAlbumArtists(w http.ResponseWriter, r *http.Request, params ListAlbumArtistsParams)
@@ -1763,6 +1879,185 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAdminUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminUsersParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeUserPermission operation middleware
+func (siw *ServerInterfaceWrapper) RevokeUserPermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "permission" -------------
+	var permission Permission
+
+	err = runtime.BindStyledParameterWithOptions("simple", "permission", r.PathValue("permission"), &permission, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeUserPermission(w, r, userId, permission)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantUserPermission operation middleware
+func (siw *ServerInterfaceWrapper) GrantUserPermission(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "permission" -------------
+	var permission Permission
+
+	err = runtime.BindStyledParameterWithOptions("simple", "permission", r.PathValue("permission"), &permission, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantUserPermission(w, r, userId, permission)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateUserStatus operation middleware
+func (siw *ServerInterfaceWrapper) UpdateUserStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateUserStatus(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAlbumArtists operation middleware
 func (siw *ServerInterfaceWrapper) ListAlbumArtists(w http.ResponseWriter, r *http.Request) {
@@ -4031,6 +4326,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/users", wrapper.ListAdminUsers)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/users/{userId}/permissions/{permission}", wrapper.RevokeUserPermission)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/users/{userId}/permissions/{permission}", wrapper.GrantUserPermission)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/users/{userId}/status", wrapper.UpdateUserStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/artists", wrapper.ListAlbumArtists)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/{id}/related", wrapper.GetAlbumRelated)
@@ -4089,6 +4388,259 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 type ErrorJSONResponse Error
 
 type RelatedJSONResponse RelatedResult
+
+type ListAdminUsersRequestObject struct {
+	Params ListAdminUsersParams
+}
+
+type ListAdminUsersResponseObject interface {
+	VisitListAdminUsersResponse(w http.ResponseWriter) error
+}
+
+type ListAdminUsers200JSONResponse AdminUserPage
+
+func (response ListAdminUsers200JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers403JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminUsers403JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminUsersdefaultJSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserPermissionRequestObject struct {
+	UserId     UserId     `json:"userId"`
+	Permission Permission `json:"permission"`
+}
+
+type RevokeUserPermissionResponseObject interface {
+	VisitRevokeUserPermissionResponse(w http.ResponseWriter) error
+}
+
+type RevokeUserPermission204Response struct {
+}
+
+func (response RevokeUserPermission204Response) VisitRevokeUserPermissionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeUserPermission403JSONResponse struct{ ErrorJSONResponse }
+
+func (response RevokeUserPermission403JSONResponse) VisitRevokeUserPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserPermissiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RevokeUserPermissiondefaultJSONResponse) VisitRevokeUserPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantUserPermissionRequestObject struct {
+	UserId     UserId     `json:"userId"`
+	Permission Permission `json:"permission"`
+}
+
+type GrantUserPermissionResponseObject interface {
+	VisitGrantUserPermissionResponse(w http.ResponseWriter) error
+}
+
+type GrantUserPermission204Response struct {
+}
+
+func (response GrantUserPermission204Response) VisitGrantUserPermissionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GrantUserPermission400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GrantUserPermission400JSONResponse) VisitGrantUserPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantUserPermission403JSONResponse Error
+
+func (response GrantUserPermission403JSONResponse) VisitGrantUserPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantUserPermission404JSONResponse Error
+
+func (response GrantUserPermission404JSONResponse) VisitGrantUserPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantUserPermissiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GrantUserPermissiondefaultJSONResponse) VisitGrantUserPermissionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserStatusRequestObject struct {
+	UserId UserId `json:"userId"`
+	Body   *UpdateUserStatusJSONRequestBody
+}
+
+type UpdateUserStatusResponseObject interface {
+	VisitUpdateUserStatusResponse(w http.ResponseWriter) error
+}
+
+type UpdateUserStatus204Response struct {
+}
+
+func (response UpdateUserStatus204Response) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateUserStatus400JSONResponse struct{ ErrorJSONResponse }
+
+func (response UpdateUserStatus400JSONResponse) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserStatus403JSONResponse Error
+
+func (response UpdateUserStatus403JSONResponse) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserStatus404JSONResponse Error
+
+func (response UpdateUserStatus404JSONResponse) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateUserStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateUserStatusdefaultJSONResponse) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListAlbumArtistsRequestObject struct {
 	Params ListAlbumArtistsParams
@@ -6248,6 +6800,18 @@ func (response SearchAlldefaultJSONResponse) VisitSearchAllResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 用户列表 —— 按注册时间
+	// (GET /api/v2/admin/users)
+	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
+	// 撤销一条权限 (幂等)
+	// (DELETE /api/v2/admin/users/{userId}/permissions/{permission})
+	RevokeUserPermission(ctx context.Context, request RevokeUserPermissionRequestObject) (RevokeUserPermissionResponseObject, error)
+	// 授予一条权限 (幂等)
+	// (PUT /api/v2/admin/users/{userId}/permissions/{permission})
+	GrantUserPermission(ctx context.Context, request GrantUserPermissionRequestObject) (GrantUserPermissionResponseObject, error)
+	// 改账号状态 (封禁 / 解封)
+	// (PUT /api/v2/admin/users/{userId}/status)
+	UpdateUserStatus(ctx context.Context, request UpdateUserStatusRequestObject) (UpdateUserStatusResponseObject, error)
 	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
 	// (GET /api/v2/browse/album/artists)
 	ListAlbumArtists(ctx context.Context, request ListAlbumArtistsRequestObject) (ListAlbumArtistsResponseObject, error)
@@ -6430,6 +6994,119 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAdminUsers operation middleware
+func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
+	var request ListAdminUsersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminUsers(ctx, request.(ListAdminUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminUsersResponseObject); ok {
+		if err := validResponse.VisitListAdminUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeUserPermission operation middleware
+func (sh *strictHandler) RevokeUserPermission(w http.ResponseWriter, r *http.Request, userId UserId, permission Permission) {
+	var request RevokeUserPermissionRequestObject
+
+	request.UserId = userId
+	request.Permission = permission
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeUserPermission(ctx, request.(RevokeUserPermissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeUserPermission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeUserPermissionResponseObject); ok {
+		if err := validResponse.VisitRevokeUserPermissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantUserPermission operation middleware
+func (sh *strictHandler) GrantUserPermission(w http.ResponseWriter, r *http.Request, userId UserId, permission Permission) {
+	var request GrantUserPermissionRequestObject
+
+	request.UserId = userId
+	request.Permission = permission
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GrantUserPermission(ctx, request.(GrantUserPermissionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrantUserPermission")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrantUserPermissionResponseObject); ok {
+		if err := validResponse.VisitGrantUserPermissionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateUserStatus operation middleware
+func (sh *strictHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request UpdateUserStatusRequestObject
+
+	request.UserId = userId
+
+	var body UpdateUserStatusJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateUserStatus(ctx, request.(UpdateUserStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateUserStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateUserStatusResponseObject); ok {
+		if err := validResponse.VisitUpdateUserStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListAlbumArtists operation middleware
