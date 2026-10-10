@@ -19,8 +19,8 @@ type Repository interface {
 	// ListByUserID 取用户全部历史 (分页)。
 	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*History, int64, error)
 
-	// ListByUserIDAndType 按 mediaType 筛选 (分页)。
-	ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*History, int64, error)
+	// ListByUserIDAndTypes 按类型集合筛选 (IN) —— 单个类型就是只有一个元素的集合 (分页)。
+	ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error)
 
 	// GetByUserAndMedia 取某 media 的最新一条 (按 played_at DESC LIMIT 1)。
 	GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
@@ -63,10 +63,10 @@ func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, offset
 	return items, total, nil
 }
 
-func (r *repository) ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*History, int64, error) {
+func (r *repository) ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&History{}).
-		Where("user_id = ? AND media_type = ?", userID, mediaType)
+		Where("user_id = ? AND media_type IN ?", userID, mediaTypes)
 
 	items, total, err := r.listAndCount(base, offset, limit, "played_at DESC")
 	if err != nil {

@@ -9,8 +9,9 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ContentDomain } from './contentDomain';
 import type { CursorParameter } from './cursorParameter';
-import type { SearchAllDomain } from './searchAllDomain';
+import type { DomainParameter } from './domainParameter';
 
 export type SearchAllParams = {
 /**
@@ -19,9 +20,9 @@ export type SearchAllParams = {
  */
 q: string;
 /**
- * public (缺省) = 视频与音乐; private = 成人类型, 需 content:adult (无权限 403)
+ * public = 视频与音乐; private = 成人类型
  */
-domain?: SearchAllDomain;
+domain?: DomainParameter;
 /**
  * 逗号分隔的 mediaType, 只在该领域内生效; 缺省 = 该领域全部类型
  */

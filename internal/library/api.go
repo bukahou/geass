@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/bukahou/geass/pkg/typefilter"
 	"log/slog"
 	"time"
 
@@ -57,7 +58,15 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 	if err != nil {
 		return nil, err
 	}
-	rows, total, err := a.svc.ListFollows(ctx, uid, req.Msg.GetMediaType(),
+	// ⭐ 单个类型或类型集合 (网关按领域传), 归一规则见 pkg/typefilter
+	filter, err := typefilter.Resolve(req.Msg.GetMediaType(), req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, mapErr(ErrBadMediaType)
+	}
+	if filter.Empty {
+		return connect.NewResponse(&libraryv1.ListFollowsResponse{Items: []*libraryv1.Follow{}}), nil
+	}
+	rows, total, err := a.svc.ListFollows(ctx, uid, filter.Types,
 		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, mapErr(err)
@@ -92,7 +101,14 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 	if err != nil {
 		return nil, err
 	}
-	rows, err := a.svc.ListFollowUpdates(ctx, uid, int(req.Msg.GetLimit()))
+	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, mapErr(ErrBadMediaType)
+	}
+	if filter.Empty {
+		return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: []*libraryv1.FollowUpdate{}}), nil
+	}
+	rows, err := a.svc.ListFollowUpdates(ctx, uid, filter.Types, int(req.Msg.GetLimit()))
 	if err != nil {
 		return nil, mapErr(err)
 	}

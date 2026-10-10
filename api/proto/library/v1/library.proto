@@ -84,6 +84,10 @@ message ListFollowsRequest {
   string media_type = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
+  // ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
+  // ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
+  repeated string media_types = 4;
 }
 message ListFollowsResponse {
   repeated Follow items = 1;
@@ -99,7 +103,11 @@ message CheckFollowsResponse {
   repeated int64 followed_ids = 1;
 }
 
-message ListFollowUpdatesRequest { int32 limit = 1; }
+message ListFollowUpdatesRequest {
+  int32 limit = 1;
+  // 类型集合过滤, 语义同 ListFollowsRequest.media_types (空 = 全部)
+  repeated string media_types = 2;
+}
 message ListFollowUpdatesResponse { repeated FollowUpdate items = 1; }
 
 // ---- 片单 ----

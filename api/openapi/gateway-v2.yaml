@@ -881,11 +881,7 @@ paths:
         简介是它唯一可靠的检索面。
       parameters:
         - { name: q,     in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
-        - name: domain
-          in: query
-          required: false
-          description: 'public (缺省) = 视频与音乐; private = 成人类型, 需 content:adult (无权限 403)'
-          schema: { type: string, enum: [public, private], default: public }
+        - $ref: '#/components/parameters/Domain'
         - name: types
           in: query
           required: false
@@ -949,8 +945,9 @@ paths:
       operationId: listHistory
       tags: [me]
       summary: 观看历史 —— 全量, 按最近播放倒序
-      description: '⇒ history.List。mediaType 是过滤器 (下游原生支持), 缺省 = 全部类型。'
+      description: '⇒ history.List。领域见参数 domain (缺省 = 只有公开); mediaType 是领域内的过滤器, 由数据库过滤 (分页准确)。'
       parameters:
+        - $ref: '#/components/parameters/Domain'
         - name: mediaType
           in: query
           required: false
@@ -966,6 +963,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlayStatePage' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/playback/started:
@@ -1044,6 +1042,7 @@ paths:
         ⇒ favorite.List。mediaType 是过滤器 (下游原生支持)。
         ⛔ 【不接受 album】—— 收藏不含音乐 (业务约定), 传了返回 400。
       parameters:
+        - $ref: '#/components/parameters/Domain'
         - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -1053,6 +1052,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: addFavorite
@@ -1130,6 +1130,7 @@ paths:
         提醒的情况, ⛔ 不是 bug。
         ⚠️ 顺序固定: 新集数多的在前。⛔ 客户端不要重排。
       parameters:
+        - $ref: '#/components/parameters/Domain'
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
       responses:
         '200':
@@ -1143,6 +1144,7 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/UpdateItem' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/follows:
@@ -1152,6 +1154,7 @@ paths:
       summary: 追番列表
       description: '⇒ library.ListFollows。mediaType 是过滤器。'
       parameters:
+        - $ref: '#/components/parameters/Domain'
         - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -1161,6 +1164,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/follows/status:
@@ -1590,6 +1594,15 @@ components:
         网关中间件验签后注入 x-user-id / x-user-permissions 给下游。
 
   parameters:
+    Domain:
+      name: domain
+      in: query
+      required: false
+      description: |
+        内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
+        private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+        「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
+      schema: { $ref: '#/components/schemas/ContentDomain' }
     Limit:
       name: limit
       in: query
@@ -2549,3 +2562,9 @@ components:
           items: { $ref: '#/components/schemas/AdminUser' }
         total: { type: integer, format: int64, description: 符合过滤条件的总数 }
         nextCursor: { type: string, description: 没有下一页时省略 }
+
+    ContentDomain:
+      type: string
+      enum: [public, private]
+      default: public
+      description: public = 视频与音乐; private = 成人类型

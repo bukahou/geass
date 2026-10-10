@@ -9,11 +9,17 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { ContentDomain } from './contentDomain';
 import type { CursorParameter } from './cursorParameter';
+import type { DomainParameter } from './domainParameter';
 import type { LimitParameter } from './limitParameter';
 import type { MediaType } from './mediaType';
 
 export type ListHistoryParams = {
+/**
+ * public = 视频与音乐; private = 成人类型
+ */
+domain?: DomainParameter;
 /**
  * ⛔ 【不接受 album】—— 历史不含音乐 (业务约定), 传了返回 400。
  * 其余 7 个取值都可用。

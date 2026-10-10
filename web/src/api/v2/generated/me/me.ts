@@ -70,7 +70,7 @@ export const listContinueWatching = (
       );
     }
   /**
- * ⇒ history.List。mediaType 是过滤器 (下游原生支持), 缺省 = 全部类型。
+ * ⇒ history.List。领域见参数 domain (缺省 = 只有公开); mediaType 是领域内的过滤器, 由数据库过滤 (分页准确)。
  * @summary 观看历史 —— 全量, 按最近播放倒序
  */
 export const listHistory = (

@@ -28,11 +28,16 @@ import { usePlaybackReporter } from "@/components/work/usePlaybackReporter";
 import { toast } from "@/store/toastStore";
 import { cn } from "@/components/desk/cn";
 import { NowPlaying } from "./NowPlaying";
+import { isVoice, useVoiceMasked } from "./voiceMask";
 import { clock } from "./clock";
 
 export function PlayerBar() {
   const t = useTranslations("music.player");
   const track = usePlayerStore(currentTrack);
+  const tv = useTranslations("voice");
+  // 私密区之外不露音声的标题 / 作者 (voiceMask.ts)
+  const voiceMasked = useVoiceMasked();
+  const masked = voiceMasked && isVoice(track);
   const playing = usePlayerStore((s) => s.playing);
   const { toggle, next, prev, stop, setPlaying } = usePlayerStore.getState();
   const audio = useRef<HTMLAudioElement>(null);
@@ -118,16 +123,17 @@ export function PlayerBar() {
   // Media Session: 系统媒体控制
   useEffect(() => {
     if (!track || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artist ?? "",
-      artwork: track.coverUrl ? [{ src: track.coverUrl, sizes: "512x512" }] : [],
-    });
+    // ⚠️ 音声在系统媒体控制里一律只显示「音声」(见 voiceMask.ts)
+    navigator.mediaSession.metadata = new MediaMetadata(
+      isVoice(track)
+        ? { title: tv("label"), artist: "" }
+        : { title: track.title, artist: track.artist ?? "", artwork: track.coverUrl ? [{ src: track.coverUrl, sizes: "512x512" }] : [] },
+    );
     navigator.mediaSession.setActionHandler("play", () => setPlaying(true));
     navigator.mediaSession.setActionHandler("pause", () => setPlaying(false));
     navigator.mediaSession.setActionHandler("nexttrack", next);
     navigator.mediaSession.setActionHandler("previoustrack", prev);
-  }, [track, next, prev, setPlaying]);
+  }, [track, next, prev, setPlaying, tv]);
 
   if (!track) return <audio ref={audio} hidden />;
   const open = () => setExpanded(true);
@@ -172,8 +178,8 @@ export function PlayerBar() {
               </span>
             </div>
             <div className="flex min-w-0 flex-col">
-              <span className="truncate text-row-title font-semibold text-ink">{track.title}</span>
-              {track.artist && <span className="truncate text-card-sub text-faint">{track.artist}</span>}
+              <span className="truncate text-row-title font-semibold text-ink">{masked ? tv("label") : track.title}</span>
+              {!masked && track.artist && <span className="truncate text-card-sub text-faint">{track.artist}</span>}
             </div>
           </button>
 
