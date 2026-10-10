@@ -3,9 +3,10 @@
 /**
  * 全站外壳: 导航 + 登录门。
  *
- * # 顶层按内容领域切 (方案 A, 见 routes.ts)
- *   ≥ 600px  顶栏: Geass · 视频 · 音乐 · 私密●       搜索 · 头像菜单
- *   < 600px  顶部一条细栏 (Logo + 搜索) + 底栏: 视频 · 音乐 · 私密 · 我
+ * # 顶部 (2026-10-10 按静态设计稿改版, 对照表 B1)
+ *   横幅 (本领域海报墙) + 压在上面的导航行; 滚过横幅后紧凑顶栏滑出。作品页不放横幅。
+ *   导航行: 左 视频 · 音乐 · 私密●   中 搜索   右 历史 · 收藏 · 在追 · 片单 · 头像 (贴视口两边)
+ *   < 900px  横幅变矮、导航行只剩搜索与头像; 领域与"我"挪到底栏
  * ⭐ 私密入口只对有 content:adult 的人显示 —— 入口本身也是信息 ("这里有私密内容")。
  * ⭐ 当前领域用琥珀标出 (iOS 同款)。
  *
@@ -17,20 +18,34 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import { Search, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 import { cn } from "@/components/desk/cn";
 import { SECTIONS } from "./routes";
-import { AccountMenu } from "./AccountMenu";
 import { PlayerBar } from "@/components/music/PlayerBar";
 import { usePlayerStore } from "@/store/playerStore";
 import { usePermissions } from "./usePermissions";
+import { Banner, type BannerKind } from "./Banner";
+import { NavRow } from "./NavRow";
+import { Toaster } from "./Toaster";
+import { FloatDock } from "./FloatDock";
 
 /** 门外的路径 —— 未登录也能看, 且不带导航 */
 const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/auth/callback"];
+
+/** 作品 / 播放页: 不放横幅, 只用紧凑顶栏 —— 这一页的主角是播放器, 要在首屏里 */
+const isWatchPath = (p: string) => /^\/(video|private)\/[a-z]+\/\d+$/.test(p);
+
+function bannerKindOf(p: string): BannerKind {
+  if (p.startsWith("/music")) return "music";
+  if (p.startsWith("/private")) return "private";
+  if (p.startsWith("/me")) return "me";
+  if (p.startsWith("/search")) return "search";
+  return "video";
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -40,19 +55,34 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   // 播放条出现时, 内容区底部再让出它的高度 (4rem), 免得最后一行被盖住
   const playerOn = usePlayerStore((s) => s.queue.length > 0);
+  const watch = isWatchPath(pathname);
+  const bannerRef = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
 
-  // ⭐ 按 "/" 跳到搜索 (网页的通行习惯); 正在输入框 / 可编辑区域里打字时不触发
+  // ⭐ 滚过横幅 → 紧凑顶栏从顶部滑出 (横幅不在视野时才需要它)
+  useEffect(() => {
+    const el = bannerRef.current;
+    if (!el) return setScrolled(false);
+    const io = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting), { rootMargin: "-8px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [pathname, hydrated, isAuthenticated]);
+
+  // ⭐ 按 "/" 聚焦【当前看得见的】搜索框 (横幅里的或紧凑顶栏里的); 正在输入时不触发
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      const which = watch || scrolled ? "bar" : "banner";
+      const input = document.querySelector<HTMLInputElement>(`[data-global-search="${which}"]`);
       e.preventDefault();
-      router.push("/search");
+      if (input && input.offsetParent !== null) input.focus();
+      else router.push("/search");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
+  }, [router, watch, scrolled]);
 
   useEffect(() => {
     if (!hydrated || isPublic || isAuthenticated) return;
@@ -62,24 +92,38 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (isPublic) return <>{children}</>;
   // ⚠️ 读回完成前 / 正在跳登录页时什么都不画 —— 画了就是一闪而过的空页面
-  if (!hydrated || !isAuthenticated) return <div className="min-h-dvh bg-surface" />;
+  // ⚠️ 外壳【不铺底色】: 底色 (含深色的环境光) 在 body 上, 这里再铺一层就把它盖住了
+  if (!hydrated || !isAuthenticated) return <div className="min-h-dvh" />;
 
   return (
-    <div className="min-h-dvh bg-surface">
-      <TopBar pathname={pathname} />
+    <div className="min-h-dvh">
+      {watch ? (
+        <header className="nav-bar solid">
+          <NavRow pathname={pathname} variant="bar" />
+        </header>
+      ) : (
+        <>
+          <Banner ref={bannerRef} pathname={pathname} kind={bannerKindOf(pathname)} />
+          <header className={cn("nav-bar sticky-reveal", scrolled && "shown")} aria-hidden={!scrolled}>
+            <NavRow pathname={pathname} variant="bar" />
+          </header>
+        </>
+      )}
       {/* 窄屏给底栏让出高度 (含 iPhone 底部安全区) */}
       <main
         className={cn(
           "min-w-0",
           playerOn
-            ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-16"
-            : "pb-[calc(3.5rem+env(safe-area-inset-bottom))] min-[600px]:pb-0",
+            ? "pb-[calc(7.5rem+env(safe-area-inset-bottom))] min-[900px]:pb-16"
+            : "pb-[calc(3.5rem+env(safe-area-inset-bottom))] min-[900px]:pb-0",
         )}
       >
         {children}
       </main>
       {/* ⭐ 播放条挂在外壳上: 切换页面它不卸载, 音乐不中断 */}
       <PlayerBar />
+      <FloatDock />
+      <Toaster />
       <BottomBar pathname={pathname} />
     </div>
   );
@@ -89,52 +133,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 function useVisibleSections() {
   const can = usePermissions();
   return SECTIONS.filter((s) => !s.requires || can(s.requires));
-}
-
-function TopBar({ pathname }: { pathname: string }) {
-  const t = useTranslations("nav");
-  const sections = useVisibleSections();
-  return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-6 border-b-[0.5px] border-line bg-surface/95 px-4 backdrop-blur min-[900px]:px-8">
-      <Link href="/" className="flex shrink-0 items-center gap-2">
-        <img src="/logo-512.png" alt="" className="size-7" />
-        <span className="font-serif text-section font-black text-ink">Geass</span>
-      </Link>
-      {/* 领域导航: 宽屏在顶栏, 窄屏挪到底栏 */}
-      <nav aria-label={t("label")} className="hidden h-full items-stretch gap-1 min-[600px]:flex">
-        {sections.map(({ key, href, owns }) => {
-          const selected = owns(pathname);
-          return (
-            <Link
-              key={key}
-              href={href}
-              aria-current={selected ? "page" : undefined}
-              className={cn(
-                "flex items-center gap-1.5 border-b-2 px-3 text-row-title transition-colors",
-                selected ? "border-accent font-semibold text-ink" : "border-transparent text-muted hover:text-ink",
-              )}
-            >
-              {key === "private" && <span aria-hidden className="size-1.5 rounded-full bg-restricted" />}
-              {t(key)}
-            </Link>
-          );
-        })}
-      </nav>
-      <span className="flex-1" />
-      <Link
-        href="/search"
-        aria-label={t("search")}
-        aria-current={pathname.startsWith("/search") ? "page" : undefined}
-        className="rounded-full p-2 text-muted hover:bg-sunken hover:text-ink"
-      >
-        <Search className="size-5" />
-      </Link>
-      {/* 头像菜单只在宽屏; 窄屏的"我"在底栏 */}
-      <div className="hidden min-[600px]:block">
-        <AccountMenu />
-      </div>
-    </header>
-  );
 }
 
 function BottomBar({ pathname }: { pathname: string }) {
@@ -147,7 +145,7 @@ function BottomBar({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label={t("label")}
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t-[0.5px] border-line bg-raised pb-[env(safe-area-inset-bottom)] min-[600px]:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t-[0.5px] border-line bg-raised pb-[env(safe-area-inset-bottom)] min-[900px]:hidden"
     >
       {items.map(({ key, href, icon: Icon, selected }) => (
         <Link
