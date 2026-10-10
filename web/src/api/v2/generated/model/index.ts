@@ -104,6 +104,8 @@ export * from './seasonRef';
 export * from './sendRegisterCodeInput';
 export * from './sessionItem';
 export * from './sessionList';
+export * from './songLyrics';
+export * from './songLyricsFormat';
 export * from './tagCount';
 export * from './tagRef';
 export * from './todayPick';

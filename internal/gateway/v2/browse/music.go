@@ -54,6 +54,30 @@ func (h *Handler) ListAlbumArtists(ctx context.Context, req api.ListAlbumArtists
 	return api.ListAlbumArtists200JSONResponse(api.ArtistList{Items: items}), nil
 }
 
+// GetSongLyrics GET /api/v2/browse/song/{id}/lyrics —— 播放时按需取一首歌的歌词。
+//
+// ⭐ 列表刻意不带歌词 (大字段), 见契约说明; 下游 GetSong 本来就带全量歌词, 网关只做形状翻译。
+// ⚠️ 下游 lyrics_format 可能是空串 (老数据): 有歌词按 plain, 没歌词按 none —— 客户端永远拿到三值之一。
+func (h *Handler) GetSongLyrics(ctx context.Context, req api.GetSongLyricsRequestObject) (api.GetSongLyricsResponseObject, error) {
+	r, err := h.media.Music.GetSong(ctx, client.NewMediaRequest(ctx, &musicv1.GetSongRequest{Id: req.Id}))
+	if err != nil {
+		return nil, err
+	}
+	s := r.Msg.GetSong()
+	return api.GetSongLyrics200JSONResponse(api.SongLyrics{Format: lyricsFormat(s.GetLyricsFormat(), s.GetLyrics()), Lyrics: s.GetLyrics()}), nil
+}
+
+func lyricsFormat(format, lyrics string) api.SongLyricsFormat {
+	switch {
+	case lyrics == "":
+		return api.SongLyricsFormatNone
+	case format == "lrc":
+		return api.SongLyricsFormatLrc
+	default:
+		return api.SongLyricsFormatPlain
+	}
+}
+
 // RandomSongs GET /api/v2/browse/song/random — 随机歌曲, 直接成播放队列。
 //
 // ⭐ 每张卡带 streamUrl, 一次请求就能开播 (用户 2026-09-16 裁定),

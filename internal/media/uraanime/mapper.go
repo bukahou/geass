@@ -1,6 +1,7 @@
 package uraanime
 
 import (
+	"regexp"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -10,6 +11,21 @@ import (
 
 // mapper.go: GORM model ↔ proto message 双向转换。
 
+// brTag 匹配 <br> / <br/> / <br /> (大小写不敏感)。
+var brTag = regexp.MustCompile(`(?i)<br\s*/?>`)
+
+// plainDescription 把简介里的 <br> 换成换行。
+//
+// ⚠️ 2026-10-10 实测: dev 库 ura_anime 298 部中 121 部的简介含字面 <br> (FANZA 抓取带进来的),
+// 其余表都没有, 也没有别的 HTML 标签。用户裁定【输出时转换】而不是清洗数据库:
+// 不用写生产库, 以后 skill 再抓进来带 <br> 的也照样被兜住。
+func plainDescription(s string) string {
+	if s == "" {
+		return s
+	}
+	return brTag.ReplaceAllString(s, "\n")
+}
+
 func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 	if u == nil {
 		return nil
@@ -17,7 +33,7 @@ func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 	return &uraanimev1.UraAnime{
 		Id:          u.ID,
 		TitleJp:     u.TitleJP,
-		Description: u.Description,
+		Description: plainDescription(u.Description),
 		CoverUrl:    u.CoverURL,
 		// mediaFolder / mediaFormat 故意不传 (proto reserved 5, 6)。
 		Series:        u.Series,
