@@ -104,14 +104,23 @@ async function newPage(b, view, theme) {
 const evaluate = async (p, expr) => (await p.s("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true })).result?.value;
 
 /** 整页截图: 等网络与图片安静下来, 再按文档高度截 (上限 6000px) */
-async function shoot(p, url, settleMs = 2500) {
+/**
+ * 整页截图: 等网络与图片安静下来, 再截整页 (上限 6000px)。
+ * ⚠️ 不用 captureBeyondViewport —— 它截图时会临时改变页面尺寸, 用 ResizeObserver 量宽度排列数的网格
+ *   (TwoRowGrid) 会在那一瞬间量到很小的宽度, 截出"只有 2 列、海报巨大"的假象 (实测: 截图前页面是 7 列)。
+ *   改为先把视口高度设成整页高度、等布局稳定, 再按视口截。
+ */
+async function shoot(p, url, view, settleMs = 2500) {
+  const v = VIEWPORT[view];
+  await p.s("Emulation.setDeviceMetricsOverride", { width: v.width, height: v.height, deviceScaleFactor: 1, mobile: v.mobile });
   await p.s("Page.navigate", { url });
   await sleep(settleMs);
   await evaluate(p, `Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); })))`);
-  await sleep(400);
   const h = Math.min(6000, await evaluate(p, "Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)"));
-  const w = await evaluate(p, "document.documentElement.clientWidth");
-  const { data } = await p.s("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: w, height: h, scale: 1 } });
+  await p.s("Emulation.setDeviceMetricsOverride", { width: v.width, height: h, deviceScaleFactor: 1, mobile: v.mobile });
+  await sleep(900);
+  await evaluate(p, `Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 3000); })))`);
+  const { data } = await p.s("Page.captureScreenshot", { format: "png" });
   return data;
 }
 
@@ -168,8 +177,8 @@ try {
     await evaluate(p, `localStorage.setItem("geass-auth", ${JSON.stringify(authStateFor(version))}); localStorage.setItem("geass:privacy-veil:last-seen", String(Date.now() + 864e5)); true`);
     for (const [name, hash, path] of PAGES) {
       const tag = `${name}·${view}·${theme}`; process.stdout.write(`${tag} … `);
-      const proto = await shoot(p, `${pathToFileURL(SITE).href}?reveal${hash}`);
-      const live = await shoot(p, WEB + path, 3500);
+      const proto = await shoot(p, `${pathToFileURL(SITE).href}?reveal${hash}`, view);
+      const live = await shoot(p, WEB + path, view, 3500);
       const d = await diff(p, proto, live);
       const base = `${rows.length}`.padStart(3, "0");
       writeFileSync(join(OUT, `${base}-design.png`), Buffer.from(proto, "base64"));
