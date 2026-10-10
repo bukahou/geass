@@ -53,7 +53,11 @@ export function TwoRowGrid({
     ro.observe(el);
     return () => ro.disconnect();
   }, [wide]);
-  useEffect(() => onColumns?.(cols), [cols, onColumns]);
+  // ⚠️ 必须是花括号体: 写成 () => onColumns?.(cols) 会把它的返回值 (一个数字) 当成 effect 的清理函数,
+  //   React 清理时调用一个数字 → "i is not a function", 整页崩 (2026-10-10 dev 实测)。tsc 拦不住。
+  useEffect(() => {
+    onColumns?.(cols);
+  }, [cols, onColumns]);
 
   const style = { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: GAP, rowGap: 24 };
   return (

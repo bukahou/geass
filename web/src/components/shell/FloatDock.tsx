@@ -15,7 +15,9 @@ export function FloatDock() {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const [swappable, setSwappable] = useState(false);
-  useEffect(() => setSwappable(false), [pathname]);
+  useEffect(() => {
+    setSwappable(false);
+  }, [pathname]);
   useEffect(() => {
     const on = () => setSwappable(true);
     window.addEventListener("geass:swap-available", on);
