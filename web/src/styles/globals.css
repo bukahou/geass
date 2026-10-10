@@ -500,3 +500,20 @@ body {
   .np-right { height:44vh; }
   .np-lyrics.timed { padding:16vh 0; }
 }
+
+/* ============ 音声主视觉 (B6) —— 色相由作品 id 决定, 见 VoiceArt.tsx ============ */
+.voice-art { position:relative; aspect-ratio:1/1; overflow:hidden; color:#fff;
+  background:radial-gradient(120% 90% at 20% 10%, hsl(var(--h) 45% 42%), transparent 60%), linear-gradient(150deg, hsl(var(--h) 38% 26%), hsl(calc(var(--h) + 40) 30% 14%)); }
+.voice-art .va-wave { position:absolute; left:8%; right:8%; top:25%; height:50%; display:flex; align-items:center; gap:2px; opacity:.55; }
+.voice-art.big .va-wave { top:22%; height:38%; }
+.voice-art .va-wave i { flex:1; border-radius:2px; background:linear-gradient(180deg, #ffe7b0, rgba(255,231,176,.25)); }
+.voice-art .va-text { position:absolute; left:10%; right:10%; bottom:10%; display:flex; flex-direction:column; gap:6px; text-align:left; }
+.voice-art .va-eyebrow { font-size:11px; font-weight:600; letter-spacing:.08em; color:rgba(255,255,255,.75); }
+.voice-art .va-text b { font-family:var(--font-serif); font-weight:900; font-size:22px; line-height:1.3; text-wrap:balance;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.np-cover .voice-art { width:100%; height:100%; }
+.np-cover .voice-art .va-text b { font-size:28px; }
+/* 全屏页的音声背景: 主视觉同色渐变 (没有封面可模糊) */
+.np-bg.voice { inset:0; filter:none; transform:none;
+  background:radial-gradient(80% 70% at 25% 30%, hsl(var(--h) 40% 30%), transparent 70%), linear-gradient(160deg, hsl(var(--h) 30% 16%), hsl(calc(var(--h) + 40) 25% 8%)); }
+.np-lyrics.static .voice-desc { white-space:pre-wrap; line-height:1.95; font-size:15px; }

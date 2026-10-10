@@ -16,6 +16,7 @@
  *   填充只改当前行的 --p, ⛔ 不走 React 状态 (一秒 60 次重渲染整页歌词)。
  * ⚠️ 用户手动滚歌词后 4 秒内不自动回中, 之后回到当前行; 点哪句跳到哪句。
  * ⚠️ 歌词来源: 曲目自带或按 songId 取 (见 useLyrics)。没有时间轴的整篇静态显示, ⛔ 不假装能滚。
+ * ⭐ 音声 (B6): 页签「简介」代替「歌词」; 背景用主视觉同色渐变 (没有封面可模糊); 副标题「音声 · 作者 · 作品页」。
  */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,6 +27,7 @@ import { currentTrack, getAudioElement, usePlayClock, usePlayerStore } from "@/s
 import { activeLine, parseLrc, type LyricLine } from "./lrc";
 import { useLyrics } from "./useLyrics";
 import { clock } from "./clock";
+import { VoiceArt, voiceHue } from "@/components/voice/VoiceArt";
 
 type View = "lyrics" | "queue";
 
@@ -37,6 +39,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   const index = usePlayerStore((s) => s.index);
   const { toggle, next, prev, jumpTo } = usePlayerStore.getState();
   const { time, duration } = usePlayClock();
+  const tv = useTranslations("voice");
   const [view, setView] = useState<View>("lyrics");
 
   // Esc 收起; 打开期间锁住页面滚动
@@ -52,6 +55,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   if (!track) return null;
+  const voice = track.kind === "voice" && track.voiceId ? track.voiceId : null;
   const seek = (v: number) => {
     const el = getAudioElement();
     if (el) el.currentTime = v;
@@ -59,18 +63,38 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
 
   return createPortal(
     <div className="np" role="dialog" aria-modal="true" aria-label={t("nowPlaying")}>
-      <div className="np-bg" style={track.coverUrl ? { backgroundImage: `url("${track.coverUrl}")` } : undefined} />
+      {voice ? (
+        <div className="np-bg voice" style={{ "--h": voiceHue(voice) } as React.CSSProperties} />
+      ) : (
+        <div className="np-bg" style={track.coverUrl ? { backgroundImage: `url("${track.coverUrl}")` } : undefined} />
+      )}
       <button type="button" className="np-close" onClick={onClose} aria-label={t("collapse")}>
         <ChevronDown className="size-6" />
       </button>
       <div className="np-in">
         <section className="np-left">
           <div className={playing ? "np-cover on" : "np-cover"}>
-            {track.coverUrl ? <img src={track.coverUrl} alt="" /> : <span className="ph">{track.title}</span>}
+            {voice ? (
+              <VoiceArt id={voice} title={track.title} series={track.series} big />
+            ) : track.coverUrl ? (
+              <img src={track.coverUrl} alt="" />
+            ) : (
+              <span className="ph">{track.title}</span>
+            )}
           </div>
           <h2>{track.title}</h2>
           <div className="np-sub">
-            {track.artist}
+            {voice ? (
+              <>
+                {[tv("label"), track.artist].filter(Boolean).join(" · ")}
+                {" · "}
+                <Link href={`/private/voice/${voice}`} onClick={onClose}>
+                  {tv("workPage")}
+                </Link>
+              </>
+            ) : (
+              track.artist
+            )}
             {track.albumId && (
               <>
                 {track.artist && " · "}
@@ -109,14 +133,20 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
         <section className="np-right">
           <div className="np-tabs">
             <button type="button" aria-pressed={view === "lyrics"} onClick={() => setView("lyrics")}>
-              {t("lyrics")}
+              {voice ? tv("intro") : t("lyrics")}
             </button>
             <button type="button" aria-pressed={view === "queue"} onClick={() => setView("queue")}>
               {t("queue")} <span className="font-mono">{queue.length}</span>
             </button>
           </div>
           {view === "lyrics" ? (
-            <Lyrics key={track.key} time={time} />
+            voice ? (
+              <div className="np-lyrics static">
+                {track.description ? <p className="voice-desc">{track.description}</p> : <p className="none">{tv("noIntro")}</p>}
+              </div>
+            ) : (
+              <Lyrics key={track.key} time={time} />
+            )
           ) : (
             <div className="np-queue">
               {queue.map((q, i) => (

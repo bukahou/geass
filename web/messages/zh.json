@@ -245,7 +245,8 @@
       "queue": "播放列表",
       "album": "专辑",
       "noLyrics": "这首歌没有歌词。",
-      "untimedLyrics": "这首歌的歌词没有时间轴，只能整篇显示。"
+      "untimedLyrics": "这首歌的歌词没有时间轴，只能整篇显示。",
+      "loadFailed": "这一集取不到播放地址，换一集试试。"
     },
     "album": {
       "playAll": "播放全部",
@@ -373,5 +374,19 @@
     "music": "音乐",
     "video": "视频",
     "switched": "已暂停{from}，开始播放{to}"
+  },
+  "voice": {
+    "label": "音声",
+    "workPage": "作品页",
+    "intro": "简介",
+    "noIntro": "这部作品还没有简介。",
+    "author": "作者 {name}",
+    "episodeNo": "第 {n} 集",
+    "playSeries": "播放（按系列顺序）",
+    "enqueue": "加入播放列表",
+    "queued": "已加入播放列表",
+    "sameSeries": "同一系列",
+    "episodes": "{n} 集",
+    "thisOne": "本集"
   }
 }
