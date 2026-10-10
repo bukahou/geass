@@ -121,7 +121,9 @@
       "follows": "フォロー中",
       "collections": "リスト",
       "diary": "日記",
-      "settings": "設定"
+      "profile": "プロフィール",
+      "sessions": "ログイン中の端末",
+      "users": "ユーザー管理"
     },
     "filterAll": "すべて",
     "loading": "読み込み中…",
@@ -154,7 +156,53 @@
         "sat": "土",
         "sun": "日"
       }
-    }
+    },
+    "perm": {
+      "all": "スーパー管理者（全権限）",
+      "content:adult": "成人向け",
+      "content:manage": "コンテンツ管理",
+      "user:manage": "ユーザー管理"
+    },
+    "status": {
+      "active": "正常",
+      "banned": "停止中",
+      "inactive": "無効"
+    },
+    "profile": {
+      "username": "ユーザー名",
+      "name": "表示名",
+      "email": "メール",
+      "verified": "確認済み",
+      "unverified": "未確認",
+      "createdAt": "登録日",
+      "permissions": "権限",
+      "noPermissions": "権限はまだ付与されていません",
+      "listSep": "、",
+      "deviceCount": "{n} 台",
+      "manage": "管理 ›",
+      "readonly": "プロフィールは現在閲覧のみです。"
+    },
+    "sessions": {
+      "title": "ログイン中の端末",
+      "count": "{n} 台がログイン中",
+      "revokeOthers": "他の端末をログアウト",
+      "confirmOthers": "他の {n} 台をログアウトしますか？",
+      "revoke": "ログアウト",
+      "revoked": "この端末をログアウトしました",
+      "revokedOthers": "他の {n} 台をログアウトしました",
+      "failed": "失敗しました。もう一度お試しください。",
+      "thisDevice": "この端末",
+      "unknownDevice": "不明な端末",
+      "lastActive": "最終利用 {when}",
+      "signedIn": "ログイン {date}",
+      "expires": "有効期限 {date}",
+      "showAll": "残り {n} 台をすべて表示"
+    },
+    "newEpisodes": "新着 {n} 話",
+    "autoCollection": "自動リスト（{name}）は自動で管理されるため、手動で外せません。",
+    "remove": "外す",
+    "removedFromCollection": "「{title}」をリストから外しました",
+    "removeFailed": "外せませんでした。もう一度お試しください。"
   },
   "permission": {
     "title": "このページには追加の権限が必要です",

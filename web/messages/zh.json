@@ -121,7 +121,9 @@
       "follows": "在追",
       "collections": "片单",
       "diary": "日记",
-      "settings": "设置"
+      "profile": "个人信息",
+      "sessions": "登录设备",
+      "users": "人员管理"
     },
     "filterAll": "全部",
     "loading": "加载中…",
@@ -154,7 +156,53 @@
         "sat": "六",
         "sun": "日"
       }
-    }
+    },
+    "perm": {
+      "all": "超级管理员（全部权限）",
+      "content:adult": "成人内容",
+      "content:manage": "内容管理",
+      "user:manage": "人员管理"
+    },
+    "status": {
+      "active": "账号正常",
+      "banned": "已封禁",
+      "inactive": "已停用"
+    },
+    "profile": {
+      "username": "用户名",
+      "name": "显示名",
+      "email": "邮箱",
+      "verified": "已验证",
+      "unverified": "未验证",
+      "createdAt": "注册于",
+      "permissions": "权限",
+      "noPermissions": "还没有被授予任何权限",
+      "listSep": "、",
+      "deviceCount": "{n} 台",
+      "manage": "管理 ›",
+      "readonly": "资料目前只读：还没有修改资料或头像的功能。"
+    },
+    "sessions": {
+      "title": "登录设备",
+      "count": "{n} 台设备登着",
+      "revokeOthers": "登出其它设备",
+      "confirmOthers": "确认登出其它 {n} 台？",
+      "revoke": "登出",
+      "revoked": "已登出这台设备",
+      "revokedOthers": "已登出其它 {n} 台设备",
+      "failed": "没有成功，请再试一次。",
+      "thisDevice": "这台",
+      "unknownDevice": "未知设备",
+      "lastActive": "最近活跃 {when}",
+      "signedIn": "登录 {date}",
+      "expires": "到期 {date}",
+      "showAll": "还有 {n} 台，全部显示"
+    },
+    "newEpisodes": "新 {n} 集",
+    "autoCollection": "这是自动片单（{name}），内容由系统维护，不能手动移出。",
+    "remove": "移出",
+    "removedFromCollection": "已从片单移出「{title}」",
+    "removeFailed": "没有移出成功，请再试一次。"
   },
   "permission": {
     "title": "这里需要额外的权限",

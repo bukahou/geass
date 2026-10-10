@@ -7,7 +7,7 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { MediaCardPage, MediaType } from "@/api/v2/generated/model";
+import type { MediaCard, MediaCardPage, MediaType } from "@/api/v2/generated/model";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { PosterGrid } from "@/components/video/PosterGrid";
 import { MeTypeChips, useMeTypes } from "./MeTypeChips";
@@ -17,6 +17,8 @@ interface CardListPageProps {
   titleKey: "favorites" | "follows";
   types: MeTypeSet;
   load: (p: { mediaType?: MediaType; limit: number; cursor?: string }) => Promise<MediaCardPage>;
+  /** 卡片角标 (在追: 「新 N 集」) */
+  badgeFor?: (card: MediaCard) => string | undefined;
 }
 
 export function CardListPage(props: CardListPageProps) {
@@ -28,7 +30,7 @@ export function CardListPage(props: CardListPageProps) {
   );
 }
 
-function CardListContent({ titleKey, types, load }: CardListPageProps) {
+function CardListContent({ titleKey, types, load, badgeFor }: CardListPageProps) {
   const t = useTranslations("me.links");
   const allowed = useMeTypes(types);
   const raw = useSearchParams().get("type");
@@ -39,7 +41,7 @@ function CardListContent({ titleKey, types, load }: CardListPageProps) {
       <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-5 min-[900px]:px-8">
         <MeTypeChips types={allowed} current={type} />
         {/* key 随筛选变: 条件一变整张网格重建, 游标一并清空 */}
-        <PosterGrid key={type ?? "all"} loadPage={(cursor) => load({ mediaType: type ?? undefined, limit: 40, cursor })} />
+        <PosterGrid key={type ?? "all"} badgeFor={badgeFor} loadPage={(cursor) => load({ mediaType: type ?? undefined, limit: 40, cursor })} />
       </div>
     </>
   );
