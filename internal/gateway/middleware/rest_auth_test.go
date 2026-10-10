@@ -317,9 +317,20 @@ func TestRESTAuth_AdminPrefixes(t *testing.T) {
 		{"role2", http.StatusForbidden}, // VIP 仍不够
 		{"role3", http.StatusOK},
 	}
-	for _, c := range cases {
-		if got := serve(t, "/api/admin/users", c.token); got != c.want {
-			t.Errorf("/api/admin/users token=%q: got %d, want %d", c.token, got, c.want)
+	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): v2 人员管理 (/api/v2/admin) 必须与 v1
+	//   同一道门 —— 漏了它, v2 只剩下游 requireAdmin 一道。⛔ 不用 serve(): 那是手写的前缀表, 验不出默认值漏项。
+	mw := newTestMiddlewareCfg(t, stubPerms{})
+	for _, path := range []string{"/api/admin/users", "/api/v2/admin/users"} {
+		for _, c := range cases {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			if c.token != "" {
+				req.Header.Set(AuthHeaderName, BearerPrefix+c.token)
+			}
+			rec := httptest.NewRecorder()
+			mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })).ServeHTTP(rec, req)
+			if rec.Code != c.want {
+				t.Errorf("%s token=%q: got %d, want %d", path, c.token, rec.Code, c.want)
+			}
 		}
 	}
 }

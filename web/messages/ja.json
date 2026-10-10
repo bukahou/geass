@@ -202,7 +202,40 @@
     "autoCollection": "自動リスト（{name}）は自動で管理されるため、手動で外せません。",
     "remove": "外す",
     "removedFromCollection": "「{title}」をリストから外しました",
-    "removeFailed": "外せませんでした。もう一度お試しください。"
+    "removeFailed": "外せませんでした。もう一度お試しください。",
+    "users": {
+      "title": "ユーザー管理",
+      "forbidden": "「ユーザー管理」権限が必要です。",
+      "count": "{n} アカウント",
+      "bannedCount": "{n} 件停止中",
+      "allActive": "すべて正常",
+      "account": "アカウント",
+      "status": "状態",
+      "perm": {
+        "content:adult": "成人向け",
+        "content:manage": "コンテンツ管理",
+        "user:manage": "ユーザー管理"
+      },
+      "granted": "「{perm}」を付与しました",
+      "revoked": "「{perm}」を取り消しました",
+      "failed": "失敗しました。もう一度お試しください。",
+      "banned": "停止しました —— すぐにログインできなくなります",
+      "unbanned": "停止を解除しました",
+      "you": "自分",
+      "all": "全権限",
+      "unnamed": "（名前なし）",
+      "federated": "akasha ログイン",
+      "password": "パスワード",
+      "lastLogin": "最終ログイン {when}",
+      "neverLoggedIn": "未ログイン",
+      "on": "あり",
+      "off": "なし",
+      "confirmBan": "本当に停止しますか？",
+      "unban": "解除",
+      "noteSelf": "自分の行には操作がありません —— 権限と状態は別の管理者が変更します。",
+      "noteManager": "「ユーザー管理」を持つアカウントの状態はここでは変更しません —— 先に権限を外してください。",
+      "noteStar": "「全権限」のアカウントは画面から権限を変更できません。"
+    }
   },
   "permission": {
     "title": "このページには追加の権限が必要です",

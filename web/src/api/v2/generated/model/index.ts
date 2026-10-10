@@ -11,6 +11,9 @@
  */
 
 export * from './actressCount';
+export * from './adminUser';
+export * from './adminUserAuthType';
+export * from './adminUserPage';
 export * from './albumRef';
 export * from './animeQueryV2Input';
 export * from './animeQueryV2InputOrder';
@@ -49,6 +52,7 @@ export * from './getPlaybackProgressParams';
 export * from './libraryOverview';
 export * from './librarySection';
 export * from './limitParameter';
+export * from './listAdminUsersParams';
 export * from './listAlbumArtistsParams';
 export * from './listAnimeAcrossSeasons200';
 export * from './listAnimeAcrossSeasonsParams';
@@ -111,3 +115,5 @@ export * from './tagRef';
 export * from './todayPick';
 export * from './updateCollectionBody';
 export * from './updateItem';
+export * from './updateUserStatusBody';
+export * from './userStatus';

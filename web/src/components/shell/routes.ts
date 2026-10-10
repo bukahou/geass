@@ -37,7 +37,7 @@ export const SECTIONS: NavSection[] = [
 
 /**
  * 「我的」侧栏 / 头像菜单里的个人入口 (B7, 按设计稿)。
- * ⭐ 人员管理只放基础的、与 iOS 看齐 (用户 2026-10-10 裁定, 修正 09-30「Web 不放任何管理」);
+ * ⭐ 人员管理只放基础的、与 iOS 看齐 (用户 2026-10-10 裁定, 修正 09-30「Web 不放任何管理」), 接口是 v2 原生 /api/v2/admin/users*;
  *   只对持 user:manage 的账号出现 (渲染判断, 真正的门禁在网关)。
  * ⭐ 个人信息就是 /me 本身 (手机底栏的「我」落在这里)。
  */
@@ -55,7 +55,7 @@ export const ME_LINKS: MeLink[] = [
   { key: "collections", href: "/me/collections" },
   { key: "diary", href: "/me/diary" },
   { key: "sessions", href: "/me/sessions" },
-  // 人员管理 (/me/users, requires user:manage) 待 B7b: 接口只在 v1 契约里, 进 v2 的方式待用户裁定
+  { key: "users", href: "/me/users", requires: "user:manage" },
 ];
 
 /**
