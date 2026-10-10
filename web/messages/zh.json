@@ -5,7 +5,17 @@
     "music": "音乐",
     "private": "私密",
     "me": "我",
-    "search": "搜索"
+    "search": "搜索",
+    "searchPlaceholder": "搜索作品名、演员、歌手",
+    "swap": "换一换",
+    "toTop": "顶部",
+    "tagline": {
+      "video": "视频 · 动漫 剧集 电影",
+      "music": "音乐 · 专辑 歌手 歌曲",
+      "private": "私密空间",
+      "me": "我的",
+      "search": "搜索"
+    }
   },
   "mediaType": {
     "anime": "动漫",
@@ -293,5 +303,18 @@
     "placeholder": "作品名、演员、歌手 …",
     "hint": "输入关键词开始搜索。任何页面按 / 都能直接来到这里。",
     "empty": "没有找到与「{q}」相关的内容。"
+  },
+  "channel": {
+    "label": "频道",
+    "mine": "我的",
+    "continue": "继续观看",
+    "today": "今天一部",
+    "shuffle": "随便听听",
+    "allSongs": "全部歌曲",
+    "allAlbums": "全部专辑",
+    "actresses": "演员",
+    "voice": "音声",
+    "more": "更多 ▾",
+    "less": "收起 ▴"
   }
 }

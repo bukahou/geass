@@ -6,8 +6,14 @@
  */
 import { DomainHome } from "@/components/browse/DomainHome";
 import { videoDomain } from "@/components/browse/domains";
+import { ChannelArea } from "@/components/shell/ChannelArea";
 import { ContinueRow } from "./ContinueRow";
 
 export function VideoHome() {
-  return <DomainHome domain={videoDomain} top={<ContinueRow />} />;
+  return (
+    <>
+      <ChannelArea domain="video" />
+      <DomainHome domain={videoDomain} top={<ContinueRow />} />
+    </>
+  );
 }

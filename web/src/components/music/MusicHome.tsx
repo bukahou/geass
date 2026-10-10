@@ -17,6 +17,7 @@
  *
  * ⭐ 随机都在服务端算 (/browse/album/random、/browse/song/random), ⛔ 前端不把全库拉下来自己挑。
  */
+import { ChannelArea } from "@/components/shell/ChannelArea";
 import Link from "next/link";
 import { Play, Shuffle } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -40,6 +41,8 @@ const CATEGORIES = ["流行", "古风"] as const;
 export function MusicHome() {
   const t = useTranslations("music.home");
   return (
+    <>
+    <ChannelArea domain="music" />
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-10 px-4 py-6 min-[900px]:px-8">
       <div className="flex flex-col gap-6 min-[900px]:flex-row min-[900px]:items-stretch">
         <TodayAlbum />
@@ -60,6 +63,7 @@ export function MusicHome() {
         <CategoryShelf key={c} category={c} />
       ))}
     </div>
+    </>
   );
 }
 

@@ -5,7 +5,17 @@
     "music": "音楽",
     "private": "プライベート",
     "me": "マイページ",
-    "search": "検索"
+    "search": "検索",
+    "searchPlaceholder": "作品名・出演者・アーティストで検索",
+    "swap": "入替",
+    "toTop": "上へ",
+    "tagline": {
+      "video": "ビデオ · アニメ ドラマ 映画",
+      "music": "ミュージック · アルバム アーティスト 曲",
+      "private": "プライベート",
+      "me": "マイページ",
+      "search": "検索"
+    }
   },
   "mediaType": {
     "anime": "アニメ",
@@ -293,5 +303,18 @@
     "placeholder": "作品名、出演者、アーティスト …",
     "hint": "キーワードを入力して検索します。どのページでも / キーでここに来られます。",
     "empty": "「{q}」に一致する作品は見つかりませんでした。"
+  },
+  "channel": {
+    "label": "チャンネル",
+    "mine": "マイページ",
+    "continue": "続きを見る",
+    "today": "今日の一本",
+    "shuffle": "おまかせ再生",
+    "allSongs": "すべての曲",
+    "allAlbums": "すべてのアルバム",
+    "actresses": "出演者",
+    "voice": "ボイス",
+    "more": "もっと ▾",
+    "less": "閉じる ▴"
   }
 }
