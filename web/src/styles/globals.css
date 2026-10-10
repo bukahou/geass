@@ -517,3 +517,9 @@ body {
 .np-bg.voice { inset:0; filter:none; transform:none;
   background:radial-gradient(80% 70% at 25% 30%, hsl(var(--h) 40% 30%), transparent 70%), linear-gradient(160deg, hsl(var(--h) 30% 16%), hsl(calc(var(--h) + 40) 25% 8%)); }
 .np-lyrics.static .voice-desc { white-space:pre-wrap; line-height:1.95; font-size:15px; }
+
+/* ============ 「我的」(B7) ============
+ * 各页原本自带「居中 + 左右留白」的容器; 放进侧栏布局后外框已经给了宽度与留白,
+ * 这里在一处把它们拉平, ⛔ 不在每个页面里各删一遍 (少删一处就错位一处)。 */
+.me-main > header, .me-main > div:not(.contents) { max-width:none; margin-left:0; margin-right:0; padding-left:0; padding-right:0; }
+.me-main > header { padding-top:0; }

@@ -13,10 +13,11 @@ import { useTranslations } from "next-intl";
 import { revokeSession } from "@/api/auth";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/components/desk/cn";
-import { ME_LINKS } from "./routes";
+import { useMeLinks } from "@/components/me/useMeLinks";
 
 export function AccountMenu() {
   const t = useTranslations("me");
+  const links = useMeLinks();
   const nav = useTranslations("nav");
   const router = useRouter();
   const pathname = usePathname();
@@ -75,7 +76,7 @@ export function AccountMenu() {
             <p className="truncate text-row-title font-semibold text-ink">{name}</p>
             <p className="truncate font-mono text-numeric text-faint">@{user?.username}</p>
           </div>
-          {ME_LINKS.map((l) => (
+          {links.map((l) => (
             <Link
               key={l.key}
               href={l.href}

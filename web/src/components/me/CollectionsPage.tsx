@@ -9,10 +9,11 @@
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { getCollection, listCollections } from "@/api/v2/generated/me/me";
+import { getCollection, listCollections, removeCollectionItem } from "@/api/v2/generated/me/me";
 import type { Collection } from "@/api/v2/generated/model";
 import { DeskCover, SectionEmpty, SectionFailure, useSection } from "@/components/desk";
 import { PageHeader } from "@/components/shell/PageHeader";
+import { toast } from "@/store/toastStore";
 import { PosterGrid } from "@/components/video/PosterGrid";
 
 export function CollectionsPage() {
@@ -91,11 +92,17 @@ export function CollectionDetailPage({ id }: { id: number }) {
   const t = useTranslations("me");
   // 片单名取自第一页 (详情端点同时给片单信息与第一页作品); 网格自己再翻页
   const head = useSection(async () => (await getCollection(id, { limit: 1 }))?.collection);
-  const name = head.state.status === "loaded" ? head.state.data?.name : undefined;
+  const collection = head.state.status === "loaded" ? head.state.data : undefined;
+  // ⭐ 只有手建片单能移出 (契约: auto 片单不能增删成员); 自动片单写明原因, ⛔ 不放一个点了必 4xx 的按钮
+  const manual = collection?.kind === "manual";
   return (
     <>
-      <PageHeader eyebrow={t("links.collections")} title={name ?? " "} />
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 min-[900px]:px-8">
+      <PageHeader eyebrow={t("links.collections")} title={collection?.name ?? " "} sub={collection ? t("itemCount", { n: collection.itemCount }) : undefined} />
+      <div className="flex flex-col gap-4">
+        <Link href="/me/collections" className="w-fit text-caption text-muted hover:text-accent-text">
+          ‹ {t("links.collections")}
+        </Link>
+        {collection?.kind === "auto" && <p className="text-caption text-faint">{t("autoCollection", { name: collection.name })}</p>}
         {head.state.status === "failed" ? (
           <SectionFailure onRetry={head.reload} />
         ) : (
@@ -104,6 +111,28 @@ export function CollectionDetailPage({ id }: { id: number }) {
               const d = await getCollection(id, { limit: 40, cursor });
               return { items: d?.items ?? [], nextCursor: d?.nextCursor };
             }}
+            action={
+              manual
+                ? (card, hide) => (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await removeCollectionItem(id, card.mediaType, card.mediaId);
+                          hide();
+                          toast(t("removedFromCollection", { title: card.title }));
+                        } catch {
+                          toast(t("removeFailed"));
+                        }
+                      }}
+                      // 悬停出现; 触屏没有悬停 → 常显
+                      className="absolute right-1.5 top-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-semibold text-white opacity-100 transition-opacity hover:bg-black/80 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/item:opacity-100 focus-visible:opacity-100"
+                    >
+                      {t("remove")}
+                    </button>
+                  )
+                : undefined
+            }
           />
         )}
       </div>

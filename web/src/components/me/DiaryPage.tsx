@@ -207,9 +207,12 @@ function DiaryRow({ entry }: { entry: DiaryEntry }) {
     <li>
       <Link
         href={workHref(entry.mediaType, entry.mediaId)}
-        className="grid grid-cols-[3rem_1fr_auto] items-center gap-3 border-b-[0.5px] border-hairline px-2 py-2 hover:bg-sunken"
+        className="grid grid-cols-[auto_1fr_auto] items-center gap-3 border-b-[0.5px] border-hairline px-2 py-2 hover:bg-sunken"
       >
-        <DeskCover url={card?.coverUrl ?? ""} aspect={coverAspect(entry.mediaType)} alt="" />
+        {/* 缩略图按封面原比例 (B7-06) */}
+        <span className={coverAspect(entry.mediaType) > 1 ? "w-24" : "w-12"}>
+          <DeskCover url={card?.coverUrl ?? ""} aspect={coverAspect(entry.mediaType)} alt="" />
+        </span>
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-row-title text-ink">{card?.title ?? "—"}</span>
           <span className="font-mono text-numeric text-faint">{ep}</span>

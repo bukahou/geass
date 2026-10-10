@@ -118,9 +118,12 @@ function HistoryRow({ state }: { state: PlayState }) {
     <li>
       <Link
         href={workHref(state.mediaType, state.mediaId, { play: !state.isCompleted })}
-        className="grid grid-cols-[4rem_1fr_auto] items-center gap-4 border-b-[0.5px] border-hairline px-2 py-3 hover:bg-sunken"
+        className="grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b-[0.5px] border-hairline px-2 py-3 hover:bg-sunken"
       >
-        <DeskCover url={card.coverUrl} aspect={coverAspect(state.mediaType)} alt="" />
+        {/* 缩略图按封面原比例 (B7-06): 横版 120px 宽, 竖版 / 方形 56px —— ⛔ 不把竖版海报塞进横版框 */}
+        <span className={coverAspect(state.mediaType) > 1 ? "w-[120px]" : "w-14"}>
+          <DeskCover url={card.coverUrl} aspect={coverAspect(state.mediaType)} alt="" />
+        </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span className="truncate text-row-title font-semibold text-ink">{card.title}</span>
           <span className="truncate text-card-sub text-faint">{meta.join(" · ")}</span>

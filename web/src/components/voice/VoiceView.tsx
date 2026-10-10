@@ -35,9 +35,6 @@ import { currentTrack, usePlayerStore, type Track } from "@/store/playerStore";
 import { toast } from "@/store/toastStore";
 import { VoiceArt } from "./VoiceArt";
 
-/** 续播点: 听过一部分且没听完才续 */
-const resumeAt = (d: MediaDetail) => (d.myState && !d.myState.isCompleted ? d.myState.watchedSeconds : undefined);
-
 function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
   return {
     key: `voice-${card.mediaId}`,
@@ -50,15 +47,13 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
     voiceId: card.mediaId,
     series: card.series,
     description: detail?.description,
-    startAt: detail ? resumeAt(detail) : undefined,
-    // ⚠️ 不带 report: history 服务的 mediaType 白名单没有 voice (internal/history/model.go),
-    //   报上去必然 400 —— 旧的视频播放器路径一直这样静默失败, 音声从来没进过历史。
-    //   要不要让音声进「继续看」/ 历史是待定的后端改动; 白名单加上之后这里补一行即可。
+    // ⛔ 不带 report / 不续播: 用户 2026-10-10 裁定音声暂不需要续播。
+    //   (另: history 服务的 mediaType 白名单本就没有 voice, 报上去必然 400 —— 旧视频播放器路径一直如此)
     load: detail
       ? undefined
       : async () => {
           const d = await getMediaDetail("voice", card.mediaId);
-          return { src: d.episodes[0]?.url ?? "", description: d.description, startAt: resumeAt(d) };
+          return { src: d.episodes[0]?.url ?? "", description: d.description };
         },
   };
 }
