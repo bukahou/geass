@@ -130,7 +130,14 @@ func (a *API) ListCollections(ctx context.Context, req *connect.Request[libraryv
 	if err != nil {
 		return nil, err
 	}
-	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain())
+	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, mapErr(ErrBadMediaType)
+	}
+	if filter.Empty {
+		return connect.NewResponse(&libraryv1.ListCollectionsResponse{Items: []*libraryv1.Collection{}}), nil
+	}
+	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain(), filter.Types)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -158,7 +165,16 @@ func (a *API) GetCollection(ctx context.Context, req *connect.Request[libraryv1.
 	if err != nil {
 		return nil, err
 	}
-	v, items, total, err := a.svc.GetCollection(ctx, uid, req.Msg.GetId(),
+	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, mapErr(ErrBadMediaType)
+	}
+	types := filter.Types
+	if filter.Empty {
+		// 给了集合但一类都不认识: 原样下传, 匹配不到任何成员 ⇒ 片单本身照常返回、成员为空 (⛔ 不退化成"不过滤")
+		types = req.Msg.GetMediaTypes()
+	}
+	v, items, total, err := a.svc.GetCollection(ctx, uid, req.Msg.GetId(), types,
 		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, mapErr(err)

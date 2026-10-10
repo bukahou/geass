@@ -30,8 +30,8 @@ type stubSvc struct {
 	repo Repository
 }
 
-func (s *stubSvc) GetCollection(ctx context.Context, u binuuid.ID, id int64, page, size int) (*CollectionView, []MediaRef, int64, error) {
-	return NewLibraryService(s.repo, nil, nil, s.favs).GetCollection(ctx, u, id, page, size)
+func (s *stubSvc) GetCollection(ctx context.Context, u binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error) {
+	return NewLibraryService(s.repo, nil, nil, s.favs).GetCollection(ctx, u, id, types, page, size)
 }
 
 // ⭐⭐ 这条测试复现的是 2026-09-10 的一个 HTTP 500:

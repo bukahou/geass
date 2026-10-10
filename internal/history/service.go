@@ -43,8 +43,9 @@ type Service interface {
 		watchDuration, totalDuration int32) (*ProgressResult, error)
 
 	// 日记 (自动聚合, 原料是 watch_log)
-	DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string) ([]DiaryDayView, error)
-	DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string) (*DiarySummaryView, error)
+	// types: 内容领域的类型集合 (空 = 不过滤)
+	DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string, types []string) ([]DiaryDayView, error)
+	DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string, types []string) (*DiarySummaryView, error)
 
 	// 注: Delete / Clear 暂不开放, 后续视需求恢复
 }
