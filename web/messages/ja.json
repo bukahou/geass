@@ -177,7 +177,9 @@
     "meta": {
       "episodes": "{n} 話",
       "completed": "完結",
-      "ongoing": "連載中"
+      "ongoing": "連載中",
+      "completedEps": "全 {n} 話",
+      "ongoingEps": "{n} 話まで更新"
     },
     "duration": {
       "hm": "{h} 時間 {m} 分",
@@ -213,7 +215,20 @@
       "sameMaker": "同じメーカー",
       "sameArtist": "同じアーティスト",
       "sameCategory": "同じカテゴリ"
-    }
+    },
+    "unavailable": "再生できません（変換中）",
+    "fromFirst": "第 1 話から",
+    "collapse": "閉じる",
+    "expand": "開く",
+    "resumeAt": "EP {ep} まで視聴",
+    "gallery": "ギャラリー ›",
+    "stillN": "スチル {n}",
+    "expandAll": "全 {n} 枚を表示 ▾",
+    "close": "閉じる",
+    "prevStill": "前へ",
+    "nextStill": "次へ",
+    "noRelated": "関連作品はありません。",
+    "all": "すべて ›"
   },
   "music": {
     "player": {

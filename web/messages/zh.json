@@ -177,7 +177,9 @@
     "meta": {
       "episodes": "{n} 集",
       "completed": "完结",
-      "ongoing": "连载中"
+      "ongoing": "连载中",
+      "completedEps": "全 {n} 集",
+      "ongoingEps": "更新至 {n} 集"
     },
     "duration": {
       "hm": "{h} 小时 {m} 分",
@@ -213,7 +215,20 @@
       "sameMaker": "同一厂商",
       "sameArtist": "同一歌手",
       "sameCategory": "同一分类"
-    }
+    },
+    "unavailable": "暂不可播（资源还没转码完）",
+    "fromFirst": "从第 1 集开始",
+    "collapse": "收起",
+    "expand": "展开",
+    "resumeAt": "看到 EP {ep}",
+    "gallery": "查看图集 ›",
+    "stillN": "剧照 {n}",
+    "expandAll": "展开全部 {n} 张 ▾",
+    "close": "关闭",
+    "prevStill": "上一张",
+    "nextStill": "下一张",
+    "noRelated": "这部作品没有相关推荐。",
+    "all": "全部 ›"
   },
   "music": {
     "player": {
