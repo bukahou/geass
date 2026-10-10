@@ -24,7 +24,7 @@ import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 import { cn } from "@/components/desk/cn";
-import { SECTIONS } from "./routes";
+import { SECTIONS, searchPathFor } from "./routes";
 import { PlayerBar } from "@/components/music/PlayerBar";
 import { MediaMutex } from "./MediaMutex";
 import { usePlayerStore } from "@/store/playerStore";
@@ -79,11 +79,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       const input = document.querySelector<HTMLInputElement>(`[data-global-search="${which}"]`);
       e.preventDefault();
       if (input && input.offsetParent !== null) input.focus();
-      else router.push("/search");
+      else router.push(searchPathFor(pathname));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router, watch, scrolled]);
+  }, [router, watch, scrolled, pathname]);
 
   useEffect(() => {
     if (!hydrated || isPublic || isAuthenticated) return;

@@ -15,4 +15,8 @@ import type { MediaType } from './mediaType';
 export interface SearchGroup {
   mediaType: MediaType;
   items: MediaCard[];
+  /** 该类型的命中总数 (不只是本页) */
+  total: number;
+  /** 该组还有更多时给出; 用法见 /api/v2/search 的描述。没有更多则省略 */
+  nextCursor?: string;
 }

@@ -19,15 +19,21 @@ import { orvalMutator } from '../../../core/request';
 
 
   /**
- * types 是【过滤器】(少调几个下游), 不是开关 ——
- * 无论传什么, 每个类型走的都是同一条 SearchByKeyword, 不存在分支。
- * 缺省 = 调用者有权看的全部类型。
+ * ⭐ 2026-10-11 改版 (用户裁定): 公开检索与私密检索【分开】——
+ * domain=public 只搜公开类型, domain=private 只搜成人类型。
+ * ⛔ 一次请求不会同时返回两个领域: 公开页面上再也不会出现私密结果。
+ * 哪个类型属于哪个领域由服务端决定, 客户端只传 domain (新增类型时客户端零改动)。
  *
+ * ⭐ 分页 (每组): 每组带 total (该类型命中总数) 与 nextCursor。
+ * 看某一组的更多结果: types=<该类型> + cursor=<该组的 nextCursor>, limit 保持不变。
+ * ⚠️ cursor 只在 types 恰好一个类型时有效; 多类型 + cursor ⇒ 400。
+ *
+ * types 是领域内的【过滤器】(少调几个下游), 领域外的值忽略。
  * ⭐ 【voice 额外搜简介】(title / author / description), 其余类型只搜标题 / 演员 / 作者。
  * ⛔ 不要"统一"掉这个差异: 音声没有封面、标题短、标签是 AI 生成的不准 ⇒
  * 简介是它唯一可靠的检索面。
  *
- * @summary 全局搜索 —— 跨全部类型, 返回分组结果
+ * @summary 搜索 —— 按领域 (公开 / 私密) 分开, 结果按类型分组, 每组带总数与分页
  */
 export const searchAll = (
     params: SearchAllParams,

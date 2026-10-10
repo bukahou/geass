@@ -15,7 +15,8 @@
       "private": "私密空间",
       "me": "我的",
       "search": "搜索"
-    }
+    },
+    "searchPlaceholderPrivate": "搜索私密内容"
   },
   "mediaType": {
     "anime": "动漫",
@@ -410,7 +411,12 @@
     "placeholder": "作品名、演员、歌手 …",
     "hint": "输入关键词开始搜索。任何页面按 / 都能直接来到这里。",
     "empty": "没有找到与「{q}」相关的内容。",
-    "count": "{n} 个结果"
+    "count": "{n} 个结果",
+    "titlePrivate": "私密搜索",
+    "placeholderPrivate": "搜索私密内容 …",
+    "hintPrivate": "在私密区里搜索，结果只包含私密内容，同样受隐私遮罩保护。",
+    "all": "全部 ›",
+    "allTypes": "全部类型"
   },
   "channel": {
     "label": "频道",
