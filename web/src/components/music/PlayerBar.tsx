@@ -11,12 +11,21 @@
  *   这是网页相对 App 的现成优势, 几行就有。
  * ⭐ 当前播放的状态用琥珀 (进度条): "正在进行"的事, iOS 同款纪律。
  * ⚠️ 布局: 手机上叠在底栏之上 (bottom-14), 宽屏贴底。
+ *
+ * # 音声 (B6) 也走这里 —— 全站只有一个音频播放器
+ * - 音声是 HLS (.m3u8): Safari 原生能放, 其余浏览器经 hls.js (按需加载, 只放音乐的人不下载它)
+ * - 队列里的音声可能没带地址 (系列卡片不带): 轮到它时才调 track.load() 取, 补回队列
+ * - 带 report 的曲目上报播放记录 (音声进「继续看」/ 历史), 音乐不报
+ * - 带 startAt 的从该秒开始 (续播); 离结尾不到 5 秒视为已听完, 从头放
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronUp, Pause, Play, SkipBack, SkipForward, X, ListMusic } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { currentTrack, setAudioElement, usePlayClock, usePlayerStore } from "@/store/playerStore";
 import { DeskCover } from "@/components/desk";
+import { VoiceArt } from "@/components/voice/VoiceArt";
+import { usePlaybackReporter } from "@/components/work/usePlaybackReporter";
+import { toast } from "@/store/toastStore";
 import { cn } from "@/components/desk/cn";
 import { NowPlaying } from "./NowPlaying";
 import { clock } from "./clock";
@@ -39,20 +48,69 @@ export function PlayerBar() {
     return () => setAudioElement(null);
   });
 
-  // 换曲: 换 src 并从头放
+  usePlaybackReporter(audio, track?.report ?? null);
+
+  // 没带地址的曲目 (音声系列): 轮到它时取地址, 补回队列 —— 补完 track.src 变化, 下面的 effect 接着放
+  useEffect(() => {
+    if (!track || track.src || !track.load) return;
+    const key = track.key;
+    track
+      .load()
+      .then((patch) => {
+        if (!patch.src) throw new Error("no src");
+        usePlayerStore.getState().patchTrack(key, patch);
+      })
+      .catch(() => {
+        setPlaying(false);
+        toast(t("loadFailed"));
+      });
+  }, [track, setPlaying, t]);
+
+  // 换曲: 换 src 并放 (HLS 经 hls.js; 有续播点就从那里开始)
   useEffect(() => {
     const el = audio.current;
-    if (!el || !track) return;
-    el.src = track.src;
+    if (!el || !track?.src) return;
+    let hls: { destroy: () => void } | null = null;
+    let cancelled = false;
     setTime(0);
     setDuration(track.durationSeconds ?? 0);
-    if (usePlayerStore.getState().playing) el.play().catch(() => setPlaying(false));
+    const startAt = track.startAt;
+    const onMeta = () => {
+      if (startAt && startAt > 0 && Number.isFinite(el.duration) && startAt < el.duration - 5) el.currentTime = startAt;
+    };
+    el.addEventListener("loadedmetadata", onMeta, { once: true });
+    const start = () => {
+      if (usePlayerStore.getState().playing) el.play().catch(() => setPlaying(false));
+    };
+    if (/\.m3u8(\?|$)/.test(track.src) && !el.canPlayType("application/vnd.apple.mpegurl")) {
+      const src = track.src;
+      import("hls.js").then(({ default: Hls }) => {
+        if (cancelled) return;
+        if (!Hls.isSupported()) {
+          el.src = src;
+          return start();
+        }
+        const h = new Hls();
+        h.loadSource(src);
+        h.attachMedia(el);
+        hls = h;
+        start();
+      });
+    } else {
+      el.src = track.src;
+      start();
+    }
+    return () => {
+      cancelled = true;
+      el.removeEventListener("loadedmetadata", onMeta);
+      hls?.destroy();
+    };
   }, [track?.key, track?.src, setPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 播放 / 暂停跟着 store 走
   useEffect(() => {
     const el = audio.current;
-    if (!el || !track) return;
+    if (!el || !track?.src) return;
     if (playing && el.paused) el.play().catch(() => setPlaying(false));
     if (!playing && !el.paused) el.pause();
   }, [playing, track, setPlaying]);
@@ -104,7 +162,11 @@ export function PlayerBar() {
         <div className="mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 min-[900px]:px-8">
           <button type="button" onClick={open} aria-label={t("nowPlaying")} className="group flex min-w-0 flex-1 items-center gap-3 text-left min-[900px]:max-w-72">
             <div className="relative w-11 shrink-0">
-              <DeskCover url={track.coverUrl} aspect={1} alt="" />
+              {track.kind === "voice" && !track.coverUrl && track.voiceId ? (
+                <VoiceArt id={track.voiceId} className="rounded-cover" />
+              ) : (
+                <DeskCover url={track.coverUrl} aspect={1} alt="" />
+              )}
               <span className="absolute inset-0 flex items-center justify-center rounded-[inherit] bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                 <ChevronUp className="size-5" />
               </span>

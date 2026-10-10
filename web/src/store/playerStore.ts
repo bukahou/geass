@@ -8,6 +8,7 @@
  * ⚠️ 不上报播放记录: 后端不记音乐播放历史 (业务约定), ⛔ 不要拿视频的 /me/playback 兜底。
  */
 import { create } from "zustand";
+import type { PlaybackTarget } from "@/components/work/usePlaybackReporter";
 
 export interface Track {
   /** 队列内唯一 —— 同一首歌可能在队列里出现两次 (两张专辑都收了它) */
@@ -25,6 +26,22 @@ export interface Track {
   albumTitle?: string;
   /** 歌曲 id —— 没带歌词时按它取 GET /browse/song/{id}/lyrics (列表刻意不带歌词) */
   songId?: number;
+
+  /** 音声 (B6): 全屏页显示「简介」而非歌词, 封面用音频主视觉 */
+  kind?: "song" | "voice";
+  /** 音声作品 id —— 主视觉配色 / 作品页链接 */
+  voiceId?: number;
+  series?: string;
+  description?: string;
+  /** 从第几秒开始放 (音声续播) */
+  startAt?: number;
+  /** 播放记录上报目标; 带了才上报 (音声算"看过", 音乐不记) */
+  report?: PlaybackTarget;
+  /**
+   * 播放地址按需取: 列表卡片不带地址 (音声系列), 轮到这一首时才调, 结果补回队列。
+   * ⭐ 不在建队列时把每一集的详情都拉一遍 —— 多数队列放不完。
+   */
+  load?: () => Promise<Partial<Track>>;
 }
 
 interface PlayerState {
@@ -41,6 +58,10 @@ interface PlayerState {
   stop: () => void;
   /** 跳到队列里第 index 首 (全屏页的播放列表) */
   jumpTo: (index: number) => void;
+  /** 加到队列末尾; 队列为空时直接开始放 */
+  enqueue: (tracks: Track[]) => void;
+  /** 按需取到的字段补回队列里那一首 */
+  patchTrack: (key: string, patch: Partial<Track>) => void;
 }
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
@@ -62,6 +83,9 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   prev: () => set((s) => ({ index: Math.max(s.index - 1, 0), playing: true })),
   stop: () => set({ queue: [], index: 0, playing: false }),
   jumpTo: (index) => set((s) => (index >= 0 && index < s.queue.length ? { index, playing: true } : s)),
+  enqueue: (tracks) =>
+    set((s) => (s.queue.length ? { queue: [...s.queue, ...tracks] } : { queue: tracks, index: 0, playing: tracks.length > 0 })),
+  patchTrack: (key, patch) => set((s) => ({ queue: s.queue.map((tr) => (tr.key === key ? { ...tr, ...patch, load: undefined } : tr)) })),
 }));
 
 /**

@@ -24,9 +24,11 @@ interface WorkActionsProps {
   onPlay: () => void;
   /** 播放页里主播放入口在播放器上, 这里不再重复放一个 (默认放) */
   showPlay?: boolean;
+  /** 「在追」只对连载有意义; 音声 (单集) 不放 */
+  showFollow?: boolean;
 }
 
-export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay, showPlay = true }: WorkActionsProps) {
+export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay, showPlay = true, showFollow = true }: WorkActionsProps) {
   const t = useTranslations("work");
   const [favorited, setFavorited] = useState(!!myState?.isFavorited);
   const [following, setFollowing] = useState(!!myState?.isFollowing);
@@ -71,12 +73,14 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay,
           icon={<Heart className={cn("size-4", favorited && "fill-current")} />}
           label={favorited ? t("favorited") : t("favorite")}
         />
+        {showFollow && (
         <ToggleButton
           on={following}
           onClick={() => toggle(following, setFollowing, () => followMedia(mediaType, mediaId), () => unfollowMedia(mediaType, mediaId))}
           icon={following ? <Check className="size-4" /> : <Plus className="size-4" />}
           label={following ? t("following") : t("follow")}
         />
+        )}
       </div>
       {error && (
         <p role="alert" className="text-caption text-warn">

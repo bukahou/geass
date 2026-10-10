@@ -245,7 +245,8 @@
       "queue": "再生リスト",
       "album": "アルバム",
       "noLyrics": "この曲には歌詞がありません。",
-      "untimedLyrics": "この歌詞にはタイムスタンプがないため、全文を表示しています。"
+      "untimedLyrics": "この歌詞にはタイムスタンプがないため、全文を表示しています。",
+      "loadFailed": "この回の再生 URL を取得できませんでした。"
     },
     "album": {
       "playAll": "すべて再生",
@@ -373,5 +374,19 @@
     "music": "音楽",
     "video": "動画",
     "switched": "{from}を一時停止し、{to}を再生します"
+  },
+  "voice": {
+    "label": "音声",
+    "workPage": "作品ページ",
+    "intro": "紹介",
+    "noIntro": "この作品にはまだ紹介がありません。",
+    "author": "作者 {name}",
+    "episodeNo": "第 {n} 話",
+    "playSeries": "再生（シリーズ順）",
+    "enqueue": "再生リストに追加",
+    "queued": "再生リストに追加しました",
+    "sameSeries": "同じシリーズ",
+    "episodes": "{n} 話",
+    "thisOne": "この回"
   }
 }

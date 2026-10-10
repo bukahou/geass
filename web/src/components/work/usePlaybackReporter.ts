@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 播放记录上报 —— 挂在 <video> 上, 自己听事件, 页面不必关心。
+ * 播放记录上报 —— 挂在 <video> / <audio> 上, 自己听事件, 页面不必关心。
+ * (音声走全站音频播放器, 也经这里上报 —— target 为 null 时不报, 如音乐)
  *
  * # 两个端点, 两件事 (契约刻意分开)
  *   开始播放 → POST /me/playback/started   只更新"最近播放时间" (让刚打开的作品立刻进「继续看」)
@@ -26,14 +27,17 @@ export interface PlaybackTarget {
   episode?: number;
 }
 
-export function usePlaybackReporter(video: RefObject<HTMLVideoElement | null>, target: PlaybackTarget) {
+export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, target: PlaybackTarget | null) {
   // ⚠️ target 每次渲染都是新对象; 用 ref 持有最新值, 事件监听只挂一次
   const current = useRef(target);
   current.current = target;
 
   useEffect(() => {
     const el = video.current;
-    if (!el) return;
+    // ⚠️ 在 effect 开始时取下这一次的目标: ref 在渲染时就已换成【下一个】目标,
+    //   清理时 (换集 / 换曲) 若再读 ref, 会把上一个的进度写到下一个头上
+    const reportTo = current.current;
+    if (!el || !reportTo) return;
     let started = false;
     let lastSent = 0;
 
@@ -43,7 +47,7 @@ export function usePlaybackReporter(video: RefObject<HTMLVideoElement | null>, t
       if (!Number.isFinite(total) || total <= 0) return;
       lastSent = Date.now();
       updatePlaybackProgress({
-        ...current.current,
+        ...reportTo,
         watchedSeconds: Math.floor(el.currentTime),
         totalSeconds: Math.floor(total),
       }).catch(() => {});
@@ -52,7 +56,7 @@ export function usePlaybackReporter(video: RefObject<HTMLVideoElement | null>, t
     const onPlaying = () => {
       if (started) return;
       started = true;
-      recordPlaybackStarted(current.current).catch(() => {});
+      recordPlaybackStarted(reportTo).catch(() => {});
     };
     const onTime = () => {
       if (!el.paused && Date.now() - lastSent >= INTERVAL_MS) report();
@@ -74,5 +78,5 @@ export function usePlaybackReporter(video: RefObject<HTMLVideoElement | null>, t
       document.removeEventListener("visibilitychange", onHidden);
     };
     // ⚠️ 换集时 (episode 变) 要重新计"开始播放" —— 那是另一集的一次新播放
-  }, [video, target.mediaType, target.mediaId, target.episode]);
+  }, [video, target?.mediaType, target?.mediaId, target?.episode]);
 }
