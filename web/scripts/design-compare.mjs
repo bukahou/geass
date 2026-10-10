@@ -52,6 +52,7 @@ const PAGES = [
   ["音乐首页", "#/music", "/music"],
   ["全部专辑", "#/music/albums", "/music/albums"],
   ["全部歌曲", "#/music/songs", "/music/songs"],
+  ["歌手页", "#/music/artist/%E8%AE%B8%E5%B5%A9", "/music/artist/%E8%AE%B8%E5%B5%A9"],
   ["私密首页", "#/private", "/private"],
   ["浏览-AV", "#/private?type=av", "/private?type=av"],
   ["浏览-音声", "#/private?type=voice", "/private?type=voice"],

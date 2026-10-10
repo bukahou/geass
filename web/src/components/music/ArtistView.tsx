@@ -11,7 +11,7 @@
  */
 import { useTranslations } from "next-intl";
 import { browseByFacet, listAlbumArtists } from "@/api/v2/generated/browse/browse";
-import { useSection } from "@/components/desk";
+import { DeskCover, useSection } from "@/components/desk";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { PosterGrid } from "@/components/video/PosterGrid";
 
@@ -19,11 +19,21 @@ export function ArtistView({ name }: { name: string }) {
   const t = useTranslations("music.artist");
   // 专辑数取自歌手目录 (同一口径); 取不到就不显示, 不影响下面的专辑网格
   const { state } = useSection(async () => (await listAlbumArtists())?.items.find((a) => a.name === name));
-  const count = state.status === "loaded" ? state.data?.albumCount : undefined;
+  const artist = state.status === "loaded" ? state.data : undefined;
+  const count = artist?.albumCount;
 
   return (
     <>
-      <PageHeader eyebrow={t("eyebrow")} title={name} actions={count !== undefined ? <span className="font-mono text-numeric text-faint">{t("albumCount", { n: count })}</span> : undefined} />
+      <PageHeader
+        eyebrow={t("eyebrow")}
+        title={name}
+        sub={count !== undefined ? t("albumCount", { n: count }) : undefined}
+        leading={
+          <div className="w-24 shrink-0 overflow-hidden rounded-full bg-sunken min-[900px]:w-30">
+            {artist ? <DeskCover url={artist.coverUrl} aspect={1} alt={name} className="rounded-full" /> : <div className="aspect-square" />}
+          </div>
+        }
+      />
       <div className="mx-auto w-full max-w-[1600px] px-4 py-6 min-[900px]:px-8">
         <PosterGrid
           skeletonType="album"
