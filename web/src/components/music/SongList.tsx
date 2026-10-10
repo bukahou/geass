@@ -29,11 +29,15 @@ export function SongList() {
 
   return (
     <>
-      <PageHeader title={t("title")} />
-      <div className="mx-auto w-full max-w-[1100px] px-4 py-4 min-[900px]:px-8">
+      <PageHeader title={t("title")} sub={t("sub")} />
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 min-[900px]:px-8">
         {status === "failed" && items.length === 0 && <SectionFailure onRetry={fetchNext} />}
         {status === "done" && items.length === 0 && <SectionEmpty>{t("empty")}</SectionEmpty>}
-        <SongRows songs={items} />
+        {items.length > 0 && (
+          <section className="rounded-card border-[0.5px] border-line bg-raised p-4">
+            <SongRows songs={items} />
+          </section>
+        )}
         <div ref={sentinel} aria-hidden className="h-px" />
         {status === "loading" && <p className="py-6 text-center text-caption text-muted">{t("loadingMore")}</p>}
         {status === "failed" && items.length > 0 && <SectionFailure onRetry={fetchNext} />}

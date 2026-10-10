@@ -285,7 +285,8 @@
     "songs": {
       "title": "全部歌曲",
       "empty": "还没有歌曲。",
-      "loadingMore": "加载中…"
+      "loadingMore": "加载中…",
+      "sub": "一首歌一行，出处在后面列全"
     }
   },
   "browse": {

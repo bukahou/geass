@@ -12,7 +12,9 @@ export function cardSubtitle(card: MediaCard, t: Translate): string | undefined 
   const parts: string[] = [];
   if (card.artist) parts.push(card.artist);
   if (card.year) parts.push(String(card.year));
-  if (card.totalEpisodes && card.totalEpisodes > 0) {
+  // ⚠️ 专辑 / 歌曲的 totalEpisodes 是曲目数, 不是「集」—— 音乐卡片按设计稿只写歌手 · 年份
+  const isMusic = card.mediaType === "album" || card.mediaType === "song";
+  if (!isMusic && card.totalEpisodes && card.totalEpisodes > 0) {
     parts.push(
       t(card.isCompleted ? "episodes.completed" : "episodes.total", { n: card.totalEpisodes }),
     );
