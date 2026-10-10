@@ -279,8 +279,9 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 	// ⭐ 会话由守卫建 —— token 生成、哈希、落库都在模块里,
 	// ⛔ 明文只在返回值里出现一次, 本函数之外不再存在。
 	refreshToken, sessionRec, err := s.sessions.Issue(ctx, localauth.SessionRecord{
-		UserID:     user.ID.String(),
-		DeviceInfo: input.DeviceInfo,
+		UserID: user.ID.String(),
+		// ⭐ 可读名称 ("Chrome · macOS"), 由 UA 解析 —— 见 device_label.go
+		DeviceInfo: sessionDeviceInfo(input),
 		// ⚠️ 解析后的可信 IP (CF-Connecting-IP), ⛔ 不是 XFF 整条链。
 		ClientIP: input.ClientIP,
 	})
@@ -354,7 +355,7 @@ func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID,
 	rec := &model.LoginRecord{
 		UserID:        userID,
 		IPAddress:     input.ClientIP,
-		DeviceInfo:    input.DeviceInfo,
+		DeviceInfo:    sessionDeviceInfo(input),
 		LoginStatus:   status,
 		FailureReason: failureReason,
 	}

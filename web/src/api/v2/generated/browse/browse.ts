@@ -31,7 +31,8 @@ import type {
   RandomAlbumsParams,
   RandomSongsParams,
   RelatedResponse,
-  Season
+  Season,
+  SongLyrics
 } from '../model';
 
 import { orvalMutator } from '../../../core/request';
@@ -172,6 +173,23 @@ export const randomSongs = (
       );
     }
   /**
+ * ⭐ 为什么单开 (2026-10-10 用户裁定): 歌曲列表 (/browse/song、/browse/song/random) 刻意【不带】歌词 ——
+ * 歌词平均约 1.7KB, 「全部歌曲」一页 100 首会从约 16KB 涨到约 180KB, 而列表本身不显示歌词。
+ * ⇒ 前端在开始播放某一首时取这一首的歌词 (全屏「正在播放」页用)。
+ * ⭐ format: lrc = 带时间轴 (可滚动高亮) / plain = 纯文本 / none = 没有歌词 (此时 lyrics 为空串)。
+ * ⚠️ lrc 里也可能夹着几行没有时间戳的文本 —— 客户端应让它跟随上一行, ⛔ 不要丢弃。
+ *
+ * @summary 一首歌的歌词 —— 播放时按需取
+ */
+export const getSongLyrics = (
+    id: number,
+ ) => {
+      return orvalMutator<SongLyrics>(
+      {url: `/api/v2/browse/song/${id}/lyrics`, method: 'GET'
+    },
+      );
+    }
+  /**
  * ⭐ 【按歌去重】: 同一首歌收在多张专辑里也只出现一次 (库里目前 1 首如此),
  * 出处在 albums 字段里给全。⛔ 去重是业务规则, 不放客户端。
  *
@@ -303,11 +321,11 @@ export const getVoiceRelated = (
     }
   /**
  * ⚠️ 需登录 + content:adult
- * ⚠️ 【"同工作室"待第二批】: studio 填充 21/29 且平均每个工作室 7 部,
- * ⭐ 这是唯一【有价值但缺 RPC】的维度 (其余四个缺口是数据本身不支持)。
- * 下游 threed 服务无 ListByStudio, 而第一批承诺零下游改动 ⇒ 降级到第二批。
+ * ⭐ 2026-10-05 补齐「同一系列」(sameSeries) 与「同一社团」(sameStudio):
+ * 数据整理后 studio 全量有值 (网友作品写作者名), 下游补了 ListBySeries / ListByStudio。
+ * 同系列按卷号升序 (前編在前)。对应维度无值的作品, 该组不出现 (与其余类型一致)。
  *
- * @summary 相关 —— 同题材
+ * @summary 相关 —— 同系列 / 同社团 / 同题材
  */
 export const getThreedRelated = (
     id: number,
@@ -448,6 +466,7 @@ export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type RandomSongsResult = NonNullable<Awaited<ReturnType<typeof randomSongs>>>
+export type GetSongLyricsResult = NonNullable<Awaited<ReturnType<typeof getSongLyrics>>>
 export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>
 export type QueryAnimeV2Result = NonNullable<Awaited<ReturnType<typeof queryAnimeV2>>>
 export type GetAnimeRelatedResult = NonNullable<Awaited<ReturnType<typeof getAnimeRelated>>>

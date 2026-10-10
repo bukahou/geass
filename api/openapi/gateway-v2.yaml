@@ -491,6 +491,26 @@ paths:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/song/{id}/lyrics:
+    get:
+      operationId: getSongLyrics
+      tags: [browse]
+      summary: 一首歌的歌词 —— 播放时按需取
+      description: |
+        ⭐ 为什么单开 (2026-10-10 用户裁定): 歌曲列表 (/browse/song、/browse/song/random) 刻意【不带】歌词 ——
+        歌词平均约 1.7KB, 「全部歌曲」一页 100 首会从约 16KB 涨到约 180KB, 而列表本身不显示歌词。
+        ⇒ 前端在开始播放某一首时取这一首的歌词 (全屏「正在播放」页用)。
+        ⭐ format: lrc = 带时间轴 (可滚动高亮) / plain = 纯文本 / none = 没有歌词 (此时 lyrics 为空串)。
+        ⚠️ lrc 里也可能夹着几行没有时间戳的文本 —— 客户端应让它跟随上一行, ⛔ 不要丢弃。
+      parameters: [{ $ref: '#/components/parameters/MediaId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SongLyrics' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /api/v2/browse/song:
     get:
       operationId: listSongs
@@ -2198,6 +2218,13 @@ components:
           description: |
             他最新一张 (按发行日) 带封面的专辑的封面完整 URL。
             ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
+    SongLyrics:
+      type: object
+      required: [format, lyrics]
+      properties:
+        format: { type: string, enum: [lrc, plain, none] }
+        lyrics: { type: string, description: 'format=none 时为空串' }
+
     ArtistList:
       type: object
       required: [items]

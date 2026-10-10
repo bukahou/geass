@@ -223,6 +223,27 @@ func (e Season) Valid() bool {
 	}
 }
 
+// Defines values for SongLyricsFormat.
+const (
+	SongLyricsFormatLrc   SongLyricsFormat = "lrc"
+	SongLyricsFormatNone  SongLyricsFormat = "none"
+	SongLyricsFormatPlain SongLyricsFormat = "plain"
+)
+
+// Valid indicates whether the value is a known member of the SongLyricsFormat enum.
+func (e SongLyricsFormat) Valid() bool {
+	switch e {
+	case SongLyricsFormatLrc:
+		return true
+	case SongLyricsFormatNone:
+		return true
+	case SongLyricsFormatPlain:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListVoiceParamsVoiceType.
 const (
 	ListVoiceParamsVoiceTypeAudioDrama ListVoiceParamsVoiceType = "audio_drama"
@@ -1209,6 +1230,17 @@ type SeasonRef struct {
 	Year   int    `json:"year"`
 }
 
+// SongLyrics defines model for SongLyrics.
+type SongLyrics struct {
+	Format SongLyricsFormat `json:"format"`
+
+	// Lyrics format=none 时为空串
+	Lyrics string `json:"lyrics"`
+}
+
+// SongLyricsFormat defines model for SongLyrics.Format.
+type SongLyricsFormat string
+
 // TagCount 一个标签及其在该类型下的作品数。
 type TagCount struct {
 	Count int   `json:"count"`
@@ -1619,6 +1651,9 @@ type ServerInterface interface {
 	// 随机歌曲 —— 「随便听听」直接成播放队列
 	// (GET /api/v2/browse/song/random)
 	RandomSongs(w http.ResponseWriter, r *http.Request, params RandomSongsParams)
+	// 一首歌的歌词 —— 播放时按需取
+	// (GET /api/v2/browse/song/{id}/lyrics)
+	GetSongLyrics(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 相关 —— 同系列 / 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -2406,6 +2441,38 @@ func (siw *ServerInterfaceWrapper) RandomSongs(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RandomSongs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSongLyrics operation middleware
+func (siw *ServerInterfaceWrapper) GetSongLyrics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSongLyrics(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3981,6 +4048,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song", wrapper.ListSongs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/random", wrapper.RandomSongs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/{id}/lyrics", wrapper.GetSongLyrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
@@ -4691,6 +4759,59 @@ type RandomSongsdefaultJSONResponse struct {
 }
 
 func (response RandomSongsdefaultJSONResponse) VisitRandomSongsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSongLyricsRequestObject struct {
+	Id MediaId `json:"id"`
+}
+
+type GetSongLyricsResponseObject interface {
+	VisitGetSongLyricsResponse(w http.ResponseWriter) error
+}
+
+type GetSongLyrics200JSONResponse SongLyrics
+
+func (response GetSongLyrics200JSONResponse) VisitGetSongLyricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSongLyrics404JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetSongLyrics404JSONResponse) VisitGetSongLyricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSongLyricsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSongLyricsdefaultJSONResponse) VisitGetSongLyricsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -6178,6 +6299,9 @@ type StrictServerInterface interface {
 	// 随机歌曲 —— 「随便听听」直接成播放队列
 	// (GET /api/v2/browse/song/random)
 	RandomSongs(ctx context.Context, request RandomSongsRequestObject) (RandomSongsResponseObject, error)
+	// 一首歌的歌词 —— 播放时按需取
+	// (GET /api/v2/browse/song/{id}/lyrics)
+	GetSongLyrics(ctx context.Context, request GetSongLyricsRequestObject) (GetSongLyricsResponseObject, error)
 	// 相关 —— 同系列 / 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(ctx context.Context, request GetThreedRelatedRequestObject) (GetThreedRelatedResponseObject, error)
@@ -6746,6 +6870,32 @@ func (sh *strictHandler) RandomSongs(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RandomSongsResponseObject); ok {
 		if err := validResponse.VisitRandomSongsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSongLyrics operation middleware
+func (sh *strictHandler) GetSongLyrics(w http.ResponseWriter, r *http.Request, id MediaId) {
+	var request GetSongLyricsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSongLyrics(ctx, request.(GetSongLyricsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSongLyrics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSongLyricsResponseObject); ok {
+		if err := validResponse.VisitGetSongLyricsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

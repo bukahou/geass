@@ -22,7 +22,7 @@ export interface MediaDetail {
   facets: DetailFacet[];
   /** ⚠️ 可能为空 (资源还没转码完) —— 此时客户端应显示"暂不可播"而不是空白播放器 */
   episodes: Episode[];
-  /** 剧照完整 URL; 目前 av / drama / uraanime 有 (无剧照时省略) */
+  /** 剧照完整 URL; 目前 av / drama / uraanime / threed 有 (无剧照时省略) */
   stills?: string[];
   /** 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
    *
