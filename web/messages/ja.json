@@ -316,5 +316,32 @@
     "voice": "ボイス",
     "more": "もっと ▾",
     "less": "閉じる ▴"
+  },
+  "home": {
+    "first": "おすすめ",
+    "today": "今日の一本",
+    "newest": "新着 · {type}",
+    "watchedEp": "EP {ep} まで視聴",
+    "newEps": "新 {n} 話",
+    "updatedTo": "{latest} 話まで更新 · {watched} 話まで視聴",
+    "source": {
+      "continue": "続き",
+      "follow": "追跡中",
+      "recent": "新着"
+    },
+    "eps": "{n} 話",
+    "completed": "完結",
+    "airing": "放送中",
+    "play": "再生",
+    "detail": "詳細",
+    "slide": "{n} 枚目",
+    "prev": "前へ",
+    "next": "次へ",
+    "swap": "入れ替え",
+    "more": "もっと ›",
+    "todayTitle": "今日の一本",
+    "todayHint": "同じ日なら何度開いても同じ作品、日が変わると入れ替わります",
+    "todayVideo": "今日のビデオ",
+    "todayAlbum": "今日のアルバム"
   }
 }
