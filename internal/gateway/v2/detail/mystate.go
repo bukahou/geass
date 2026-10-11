@@ -25,6 +25,10 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	if down == "" {
 		return nil
 	}
+	// ⭐ 访客 (免登录浏览): 没有"我", 整个 myState 省略 —— ⛔ 不去打三个注定失败的下游。
+	if client.ForwardedUserID(ctx) == "" {
+		return nil
+	}
 
 	var (
 		wg     sync.WaitGroup

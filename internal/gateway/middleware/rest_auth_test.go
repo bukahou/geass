@@ -83,6 +83,7 @@ func prodPrefixes(t *testing.T) config.Config {
 		"GEASS_GATEWAY_REST_PUBLIC_PREFIXES",
 		"GEASS_GATEWAY_REST_ROLE_PREFIXES",
 		"GEASS_GATEWAY_REST_ADMIN_PREFIXES",
+		"GEASS_GATEWAY_REST_OPTIONAL_AUTH_PREFIXES",
 	} {
 		t.Setenv(k, "") // t.Setenv 会在测试结束时自动还原
 		os.Unsetenv(k)

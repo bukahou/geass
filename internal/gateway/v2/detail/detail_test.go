@@ -2,6 +2,7 @@ package detail
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -159,8 +160,9 @@ func (f fakeLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckF
 // 以前网关与前端各有一份, 前端那份把电影 / AV 也当成可追, 出现了一个点了必报错的按钮。
 // 阴性对照: 网关若忽略 followable (例如按类型表恒为 true), 第一段断言失败。
 func Test追番态_能不能追取自library(t *testing.T) {
+	ctx := loggedIn()
 	h := &Handler{lib: fakeLib{followable: false}}
-	s := h.myState(context.Background(), api.MediaTypeMovie, 1)
+	s := h.myState(ctx, api.MediaTypeMovie, 1)
 	if s == nil || s.CanFollow == nil || *s.CanFollow {
 		t.Fatalf("library 说不可追 ⇒ canFollow=false, 实际 %+v", s)
 	}
@@ -169,7 +171,7 @@ func Test追番态_能不能追取自library(t *testing.T) {
 	}
 
 	h = &Handler{lib: fakeLib{followable: true, followed: []int64{1}}}
-	s = h.myState(context.Background(), api.MediaTypeAnime, 1)
+	s = h.myState(ctx, api.MediaTypeAnime, 1)
 	if s == nil || s.CanFollow == nil || !*s.CanFollow || s.IsFollowing == nil || !*s.IsFollowing {
 		t.Fatalf("library 说可追且已追 ⇒ canFollow=true, isFollowing=true, 实际 %+v", s)
 	}
@@ -179,7 +181,7 @@ func Test追番态_能不能追取自library(t *testing.T) {
 // 那会把"查不到"显示成"没看过", 而续播位置错了会直接从头开始放。
 func Test追番态_全部下游为空时省略myState(t *testing.T) {
 	h := &Handler{} // history / favorite / lib 全 nil
-	if s := h.myState(context.Background(), api.MediaTypeAnime, 1); s != nil {
+	if s := h.myState(loggedIn(), api.MediaTypeAnime, 1); s != nil {
 		t.Fatalf("下游全不可用时应省略 myState, 实际 %+v", s)
 	}
 }
@@ -314,4 +316,30 @@ func Test详情接线_音声(t *testing.T) {
 	if len(c.facets) != 1 || c.facets[0].Field != api.FacetFieldSeries {
 		t.Errorf("只应有系列 facet (作者是拼接串不做维度), 实际 %+v", c.facets)
 	}
+}
+
+// loggedIn 模拟网关验签后注入了 X-User-Id 的请求。
+func loggedIn() context.Context {
+	h := http.Header{}
+	h.Set("X-User-Id", "00000000-0000-0000-0000-000000000001")
+	return client.WithForwardedMetadata(context.Background(), h)
+}
+
+// ⭐ 访客 (免登录浏览): myState 整个省略, 且【一个下游都不打】。
+// 阴性对照: panicLib 的 CheckFollows 一旦被调到就判失败 (去掉 mystate.go 的访客短路即可复现)。
+func Test追番态_访客不查下游(t *testing.T) {
+	h := &Handler{lib: panicLib{t: t}}
+	if s := h.myState(context.Background(), api.MediaTypeAnime, 1); s != nil {
+		t.Fatalf("访客应省略 myState, 实际 %+v", s)
+	}
+}
+
+type panicLib struct {
+	libraryv1connect.LibraryServiceClient
+	t *testing.T
+}
+
+func (p panicLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
+	p.t.Error("访客请求不该调 library.CheckFollows")
+	return connect.NewResponse(&libraryv1.CheckFollowsResponse{}), nil
 }

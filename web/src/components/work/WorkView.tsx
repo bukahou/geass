@@ -94,7 +94,7 @@ function usePlayback(detail: MediaDetail) {
 function EpisodeSlot({ detail }: { detail: MediaDetail }) {
   const { playing, multi, currentNum, play } = usePlayback(detail);
   if (!multi) return null;
-  return <EpisodePanel episodes={detail.episodes} current={currentNum} playing={playing} onPick={play} />;
+  return <EpisodePanel episodes={detail.episodes} current={currentNum} watched={detail.myState?.episode ?? null} playing={playing} onPick={play} />;
 }
 
 function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: number) => string }) {

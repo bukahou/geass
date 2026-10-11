@@ -16,7 +16,8 @@
       "me": "我的",
       "search": "搜索"
     },
-    "searchPlaceholderPrivate": "搜索私密内容"
+    "searchPlaceholderPrivate": "搜索私密内容",
+    "login": "登录"
   },
   "mediaType": {
     "anime": "动漫",
@@ -462,7 +463,8 @@
     "todayTitle": "今天一部",
     "todayHint": "同一天刷新多少次都是这一部，换一天才换",
     "todayVideo": "今天的视频",
-    "todayAlbum": "今天的专辑"
+    "todayAlbum": "今天的专辑",
+    "latestSide": "新入库"
   },
   "mediaMutex": {
     "music": "音乐",
