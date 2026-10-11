@@ -9,6 +9,7 @@
  *   拿不到才用前端翻译兜底 —— 同一个维度在不同类型下叫法不同 (studio: 动漫「工作室」/ 3D「社团」),
  *   前端按 field 查表必然对不上 (iOS 2026-10-10 踩过)。
  */
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { browseByFacet } from "@/api/v2/generated/browse/browse";
@@ -24,6 +25,7 @@ export function FacetResults({ domain }: { domain: Domain }) {
   const w = useTranslations("work");
   const b = useTranslations("browse");
   const typeLabel = useMediaTypeLabel();
+  const [total, setTotal] = useState<number | null>(null);
   const type = q.get("type") as MediaType | null;
   const field = q.get("field") as FacetField | null;
   const value = q.get("value");
@@ -37,12 +39,16 @@ export function FacetResults({ domain }: { domain: Domain }) {
         <span className="eyebrow">
           {label} · {typeLabel(type)}
         </span>
-        <h1 className="font-serif text-page font-black text-ink">{value}</h1>
+        <div className="flex items-baseline gap-2">
+          <h1 className="font-serif text-page font-black text-ink">{value}</h1>
+          {total !== null && <span className="font-mono text-numeric text-faint">{total}</span>}
+        </div>
       </header>
       <PosterGrid
         key={`${type}-${field}-${value}`}
         skeletonType={type}
         loadPage={(cursor) => browseByFacet({ mediaType: type, field, value, limit: PAGE_SIZE, cursor })}
+        onTotal={setTotal}
       />
     </div>
   );

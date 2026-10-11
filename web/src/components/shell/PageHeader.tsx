@@ -20,9 +20,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="mx-auto flex w-full max-w-[1600px] items-center gap-5 px-4 pt-6 min-[900px]:px-8">
+    // ⚠️ flex-wrap + 标题最小宽度: 操作区 (如日记的月份按钮) 在窄屏上换到下一行, ⛔ 不把标题挤成一字一行
+    <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-3 px-4 pt-6 min-[900px]:px-8">
       {leading}
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div className="flex min-w-[min(100%,12rem)] flex-1 flex-col gap-1.5">
         {eyebrow && <span className="eyebrow">{eyebrow}</span>}
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="font-serif text-page font-black leading-tight text-ink">{title}</h1>

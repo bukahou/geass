@@ -98,7 +98,8 @@
       "doneTitle": "パスワードを再設定しました",
       "done": "新しいパスワードでログインしてください。他の端末のログインは無効になりました。",
       "toLogin": "ログインへ"
-    }
+    },
+    "title": "ログイン"
   },
   "video": {
     "continue": {
@@ -136,8 +137,6 @@
     "itemCount": "{n} 件",
     "collectionNotFound": "このリストは見つかりません。",
     "diary": {
-      "prev": "前の月",
-      "next": "次の月",
       "month": "{y}年{m}月",
       "empty": "この月の視聴記録はまだありません。",
       "titles": "作品",
@@ -156,7 +155,9 @@
         "fri": "金",
         "sat": "土",
         "sun": "日"
-      }
+      },
+      "monthPill": "{y} 年 {m} 月",
+      "titlesN": "{n} 本"
     },
     "perm": {
       "all": "スーパー管理者（全権限）",
@@ -237,7 +238,9 @@
       "noteManager": "「ユーザー管理」を持つアカウントの状態はここでは変更しません —— 先に権限を外してください。",
       "noteStar": "「全権限」のアカウントは画面から権限を変更できません。"
     },
-    "privateMine": "マイプライベート"
+    "privateMine": "マイプライベート",
+    "watchedEp": "EP {ep} まで",
+    "unknownDay": "日付不明"
   },
   "permission": {
     "title": "このページには追加の権限が必要です",
@@ -382,7 +385,8 @@
     },
     "episodes": {
       "total": "{n} 話",
-      "completed": "全 {n} 話"
+      "completed": "全 {n} 話",
+      "updating": "{n} 話まで配信"
     },
     "sub": {
       "all": "すべて",
@@ -398,7 +402,8 @@
       "actress": "出演"
     },
     "expand": "全 {n} 人を表示 ▾",
-    "collapse": "閉じる ▴"
+    "collapse": "閉じる ▴",
+    "minutes": "{n} 分"
   },
   "private": {
     "veil": {

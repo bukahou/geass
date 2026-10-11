@@ -18,7 +18,12 @@
  */
 export interface MyMediaState {
   isFavorited?: boolean;
-  /** ⚠️ 仅多集资源有意义 (电影/专辑不可追), 那些类型上恒为 false */
+  /** 这部作品能不能「追」(只有多集资源可追, 规则在 library 服务)。
+   * ⭐ 客户端据此决定显不显示「在追」按钮, ⛔ 不要自己维护一份可追类型清单。
+   * 取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
+   *  */
+  canFollow?: boolean;
+  /** 仅 canFollow 为 true 时出现 */
   isFollowing?: boolean;
   progressPercent?: number;
   isCompleted?: boolean;

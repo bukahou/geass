@@ -98,7 +98,8 @@
       "doneTitle": "密码已重置",
       "done": "请用新密码重新登录。其他设备上的登录已失效。",
       "toLogin": "去登录"
-    }
+    },
+    "title": "登录"
   },
   "video": {
     "continue": {
@@ -136,8 +137,6 @@
     "itemCount": "{n} 部",
     "collectionNotFound": "找不到这个片单。",
     "diary": {
-      "prev": "上个月",
-      "next": "下个月",
       "month": "{y} 年 {m} 月",
       "empty": "这个月还没有观看记录。",
       "titles": "部作品",
@@ -156,7 +155,9 @@
         "fri": "五",
         "sat": "六",
         "sun": "日"
-      }
+      },
+      "monthPill": "{y} 年 {m} 月",
+      "titlesN": "{n} 部"
     },
     "perm": {
       "all": "超级管理员（全部权限）",
@@ -237,7 +238,9 @@
       "noteManager": "持「人员管理」的账号不在这里改状态 —— 要停用他，先撤掉他的「人员管理」再封号。",
       "noteStar": "标着「全部」的账号持有全部权限，权限不在界面上授予或撤销。"
     },
-    "privateMine": "我的私密"
+    "privateMine": "我的私密",
+    "watchedEp": "看到 EP {ep}",
+    "unknownDay": "日期未知"
   },
   "permission": {
     "title": "这里需要额外的权限",
@@ -382,7 +385,8 @@
     },
     "episodes": {
       "total": "{n} 集",
-      "completed": "全 {n} 集"
+      "completed": "全 {n} 集",
+      "updating": "更新至 {n} 集"
     },
     "sub": {
       "all": "全部",
@@ -398,7 +402,8 @@
       "actress": "主演"
     },
     "expand": "展开全部 {n} 位 ▾",
-    "collapse": "收起 ▴"
+    "collapse": "收起 ▴",
+    "minutes": "{n} 分钟"
   },
   "private": {
     "veil": {

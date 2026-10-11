@@ -49,7 +49,8 @@ import {
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { PosterGrid } from "@/components/video/PosterGrid";
-import { cardSubtitle } from "@/components/video/cardSubtitle";
+import { cardStat, cardSubtitleParts } from "@/components/video/cardSubtitle";
+import { InfiniteRows, RowList } from "./VoiceRows";
 import { sourceOf, type BrowseOpts, type Domain, type TypeSource } from "./domain";
 
 const PAGE_SIZE = 40;
@@ -216,11 +217,15 @@ function BrowseContent({
           </div>
         </header>
         {/* ⭐ key 随条件变: 条件一变整张网格重建, 游标与已加载的卡片一并清空 */}
-        <PosterGrid
-          key={`${tag ?? ""}-${facetValue ?? ""}`}
-          skeletonType={src.mediaType}
-          loadPage={loaderFor(src, sub, tag, facetValue)}
-        />
+        {src.homeAs === "rows" ? (
+          <InfiniteRows key={`${tag ?? ""}-${facetValue ?? ""}`} loadPage={loaderFor(src, sub, tag, facetValue)} />
+        ) : (
+          <PosterGrid
+            key={`${tag ?? ""}-${facetValue ?? ""}`}
+            skeletonType={src.mediaType}
+            loadPage={loaderFor(src, sub, tag, facetValue)}
+          />
+        )}
       </>
     );
   }
@@ -253,6 +258,7 @@ function BrowseContent({
         more={t("allWorks")}
         onMore={() => go(src.mediaType, { sub, all: true })}
         mediaType={src.mediaType}
+        rows={src.homeAs === "rows"}
         load={async () => (await src.latest({ limit: SHELF_SIZE, sub: sub ?? undefined }))?.items ?? []}
       />
 
@@ -267,6 +273,7 @@ function BrowseContent({
           more={tc.count > SHELF_SIZE ? t("more") : undefined}
           onMore={() => go(src.mediaType, { sub, tag: tc.id })}
           mediaType={src.mediaType}
+          rows={src.homeAs === "rows"}
           load={async () => (await src.byTag({ tagId: tc.id, limit: SHELF_SIZE }))?.items ?? []}
         />
       ))}
@@ -341,6 +348,7 @@ function ShelfSection({
   more,
   onMore,
   mediaType,
+  rows = false,
   load,
 }: {
   title: ReactNode;
@@ -348,6 +356,8 @@ function ShelfSection({
   more?: string;
   onMore: () => void;
   mediaType: MediaType;
+  /** 行列表 (音声: 没有封面) */
+  rows?: boolean;
   load: () => Promise<MediaCard[]>;
 }) {
   const box = useRef<HTMLElement>(null);
@@ -364,9 +374,18 @@ function ShelfSection({
           </button>
         )}
       </header>
-      {visible ? <ShelfCards mediaType={mediaType} load={load} /> : <SectionSkeleton mediaType={mediaType} />}
+      {!visible ? <SectionSkeleton mediaType={mediaType} /> : rows ? <ShelfRows load={load} /> : <ShelfCards mediaType={mediaType} load={load} />}
     </section>
   );
+}
+
+function ShelfRows({ load }: { load: () => Promise<MediaCard[]> }) {
+  const t = useTranslations("browse");
+  const { state, reload } = useSection(load);
+  if (state.status === "loading") return <RowList items={null} />;
+  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
+  if (state.data.length === 0) return <SectionEmpty>{t("grid.empty")}</SectionEmpty>;
+  return <RowList items={state.data.slice(0, 6)} />;
 }
 
 function ShelfCards({ mediaType, load }: { mediaType: MediaType; load: () => Promise<MediaCard[]> }) {
@@ -383,7 +402,7 @@ function ShelfCards({ mediaType, load }: { mediaType: MediaType; load: () => Pro
       itemKey={(c) => `${c.mediaType}-${c.mediaId}`}
       renderItem={(c) => (
         <Link href={workHref(c.mediaType, c.mediaId)} className="group block">
-          <MediaCardTile card={c} subtitle={cardSubtitle(c, t)} />
+          <MediaCardTile card={c} subtitle={cardSubtitleParts(c, t)} stat={cardStat(c, t)} />
         </Link>
       )}
     />

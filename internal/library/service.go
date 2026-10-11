@@ -143,6 +143,10 @@ func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string
 	if !IsValidMediaType(mt) {
 		return nil, ErrBadMediaType
 	}
+	// 不可追的类型不可能有追番记录 (Follow 挡在写入前), ⛔ 不为一个必然的空集查库
+	if !IsFollowable(mt) {
+		return nil, nil
+	}
 	return s.repo.SelectFollowedIDs(ctx, userID, mt, ids)
 }
 

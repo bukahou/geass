@@ -6,6 +6,8 @@
  * ⭐ 收藏与在追是【乐观更新】: 点下去立刻变, 失败再改回来并提示。
  *   等服务端返回再变的话, 按钮会有半秒"没反应", 用户会再点一次 —— 于是又切回去了。
  * ⭐ 「在追」与「收藏」是两件事 (契约): 追 = "我打算看"(组织关系), 收藏 = "我留下了它"。
+ * ⭐ 「在追」显不显示只看后端的 myState.canFollow (哪些作品可追是 library 的业务规则), ⛔ 前端不列类型。
+ *   取不到 (myState 缺失) 时不显示 —— 宁可少一个按钮, 也不放一个点了必报错的。
  */
 import { useState } from "react";
 import { Heart, Play, Plus, Check } from "lucide-react";
@@ -24,11 +26,9 @@ interface WorkActionsProps {
   onPlay: () => void;
   /** 播放页里主播放入口在播放器上, 这里不再重复放一个 (默认放) */
   showPlay?: boolean;
-  /** 「在追」只对连载有意义; 音声 (单集) 不放 */
-  showFollow?: boolean;
 }
 
-export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay, showPlay = true, showFollow = true }: WorkActionsProps) {
+export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay, showPlay = true }: WorkActionsProps) {
   const t = useTranslations("work");
   const [favorited, setFavorited] = useState(!!myState?.isFavorited);
   const [following, setFollowing] = useState(!!myState?.isFollowing);
@@ -73,7 +73,7 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay,
           icon={<Heart className={cn("size-4", favorited && "fill-current")} />}
           label={favorited ? t("favorited") : t("favorite")}
         />
-        {showFollow && (
+        {myState?.canFollow && (
         <ToggleButton
           on={following}
           onClick={() => toggle(following, setFollowing, () => followMedia(mediaType, mediaId), () => unfollowMedia(mediaType, mediaId))}

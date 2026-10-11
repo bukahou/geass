@@ -17,14 +17,15 @@ import { useTranslations } from "next-intl";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
 import { MediaCardTile, coverAspect } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
-import { cardSubtitle } from "./cardSubtitle";
+import { cardStat, cardSubtitleParts } from "./cardSubtitle";
 
 const GAP = 16;
 /** 与 PosterGrid 的 minmax 一致 */
 export function minColumnWidth(containerWidth: number, wide = false): number {
   // ⭐ 横版封面 (AV / 里番 / 3D / 短剧) 列更宽 —— 同宽的话横图只有竖图一半高, 看不清画面
-  if (wide) return containerWidth >= 868 ? 236 : 160;
-  return containerWidth >= 868 ? 164 : 132;
+  // 列宽按设计稿 (.grid --min): 宽屏竖版 150 / 横版 236; 手机都是 100 —— 390 宽的屏上一行三张
+  if (wide) return containerWidth >= 868 ? 236 : 100;
+  return containerWidth >= 868 ? 150 : 100;
 }
 export function columnsFor(width: number, wide = false): number {
   const min = minColumnWidth(width, wide);
@@ -76,7 +77,7 @@ export function TwoRowGrid({
           {items.slice(0, cols * 2).map((card) => (
             <li key={`${card.mediaType}-${card.mediaId}`}>
               <Link href={workHref(card.mediaType, card.mediaId)} className="group block">
-                <MediaCardTile card={card} subtitle={cardSubtitle(card, t)} />
+                <MediaCardTile card={card} subtitle={cardSubtitleParts(card, t)} stat={cardStat(card, t)} />
               </Link>
             </li>
           ))}
