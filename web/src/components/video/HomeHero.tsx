@@ -3,19 +3,19 @@
 /**
  * 视频首页首屏 (B 站式): 左 轮播 · 右 继续观看 4 张竖版海报。
  *
- * 轮播 = 今天一部 (/me/today) + 各类最新加入 (/browse/library 的 recentCards[0]); 简介按需取 /detail。
+ * 轮播 = 今天一部 (/browse/today, 访客也有) + 各类最新加入 (/browse/library 的 recentCards[0]); 简介按需取 /detail。
  *   6 秒自动切换, 悬停暂停; 圆点左下、方形箭头右下; 背景 = 当前作品封面的模糊放大。
  * 右侧 = /me/continue (服务端已过滤私密类型) → 不足用 /me/updates (在追有新集) → 再不足用各类最新。
  *   每张标来源 (继续 / 在追 / 新入库); 公开资源都是竖版海报, ⛔ 不裁成横图 (用户 2026-10-10 指出过)。
- * 访客 (免登录浏览): 不打 /me/*, 轮播只用各类最新, 右侧标题换成「新入库」且不放历史链接。
+ * 访客 (免登录浏览): 不打 /me/*, 轮播 = 今天一部 (按日期挑) + 各类最新, 右侧标题换成「新入库」且不放历史链接。
  */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, Play } from "lucide-react";
-import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
+import { getLibraryOverview, getToday } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
-import { getTodayPick, listContinueWatching, listUpdates } from "@/api/v2/generated/me/me";
+import { listContinueWatching, listUpdates } from "@/api/v2/generated/me/me";
 import type { MediaCard } from "@/api/v2/generated/model";
 import { DeskCover, SectionFailure, coverAspect, useMediaTypeLabel, useReducedMotion, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
@@ -34,10 +34,10 @@ export function HomeHero() {
   const typeLabel = useMediaTypeLabel();
   const authed = useAuthStore((s) => s.isAuthenticated);
   const { state, reload } = useSection(async () => {
-    // ⭐ 访客没有"我": 个人的三处不打 (打了也是 401)
+    // ⭐ 访客没有"我": 个人的两处不打 (打了也是 401); 今天一部访客也能取
     const mine = <T,>(f: () => Promise<T>) => (authed ? f().catch(() => null) : Promise.resolve(null));
     const [today, overview, cont, upd] = await Promise.all([
-      mine(() => getTodayPick()),
+      getToday().catch(() => null),
       getLibraryOverview().catch(() => null),
       mine(() => listContinueWatching({ limit: 12 })),
       mine(() => listUpdates({ limit: 8 })),

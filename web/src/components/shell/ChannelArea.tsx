@@ -65,10 +65,9 @@ export function ChannelArea({ domain }: { domain: "video" | "music" | "private" 
 
   const big: { href: string; label: string; icon: ReactNode; tone: string }[] =
     domain === "video"
-      ? !authed
-        ? []
-        : [
-          { href: "/me/history", label: t("continue"), icon: <Play className="size-5" fill="currentColor" />, tone: "accent" },
+      ? [
+          // 「继续看」是个人的, 访客不放; 「今天一部」访客也能看 (/browse/today 可选登录)
+          ...(authed ? [{ href: "/me/history", label: t("continue"), icon: <Play className="size-5" fill="currentColor" />, tone: "accent" }] : []),
           { href: "/today", label: t("today"), icon: <CalendarDays className="size-5" />, tone: "green" },
         ]
       : domain === "music"
