@@ -19,6 +19,7 @@ import { useSection, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { privateDomain, videoDomain } from "@/components/browse/domains";
 import { meEntryHref } from "./routes";
+import { useAuthStore } from "@/store/authStore";
 
 type Chip = { href: string; label: string; n?: number; strong?: boolean; restricted?: boolean };
 
@@ -27,6 +28,8 @@ export function ChannelArea({ domain }: { domain: "video" | "music" | "private" 
   const me = useTranslations("me");
   const typeLabel = useMediaTypeLabel();
   const [open, setOpen] = useState(false);
+  // ⭐ 访客 (免登录浏览): 继续观看 / 今天一部 / 历史 / 收藏 … 都是个人的, 点了只会去登录 —— 不放
+  const authed = useAuthStore((s) => s.isAuthenticated);
   const { state } = useSection(async (): Promise<Chip[]> => {
     const overview = await getLibraryOverview().catch(() => null);
     const count = (m: MediaType) => overview?.sections?.find((s) => s.mediaType === m)?.count;
@@ -62,7 +65,9 @@ export function ChannelArea({ domain }: { domain: "video" | "music" | "private" 
 
   const big: { href: string; label: string; icon: ReactNode; tone: string }[] =
     domain === "video"
-      ? [
+      ? !authed
+        ? []
+        : [
           { href: "/me/history", label: t("continue"), icon: <Play className="size-5" fill="currentColor" />, tone: "accent" },
           { href: "/today", label: t("today"), icon: <CalendarDays className="size-5" />, tone: "green" },
         ]
@@ -94,7 +99,7 @@ export function ChannelArea({ domain }: { domain: "video" | "music" | "private" 
           {b.label}
         </Link>
       ))}
-      <span className="vsep" />
+      {big.length > 0 && <span className="vsep" />}
       <div className={cn("chip-grid", open && "open")}>
         {chips.map((c) => (
           <Link key={c.href} href={c.href} className={cn("chip", c.strong && "strong", c.restricted && "restricted")}>
@@ -106,15 +111,19 @@ export function ChannelArea({ domain }: { domain: "video" | "music" | "private" 
       <button type="button" className="chip more-chip" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         {open ? t("less") : t("more")}
       </button>
-      <span className="vsep" />
-      <nav className="side-links" aria-label={t("mine")}>
-        {side.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href}>
-            <Icon className="size-[15px]" />
-            {label}
-          </Link>
-        ))}
-      </nav>
+      {authed && (
+        <>
+          <span className="vsep" />
+          <nav className="side-links" aria-label={t("mine")}>
+            {side.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href}>
+                <Icon className="size-[15px]" />
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </>
+      )}
     </section>
   );
 }
