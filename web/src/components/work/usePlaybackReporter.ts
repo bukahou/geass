@@ -17,6 +17,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { recordPlaybackStarted, updatePlaybackProgress } from "@/api/v2/generated/me/me";
 import type { MediaType } from "@/api/v2/generated/model";
+import { useAuthStore } from "@/store/authStore";
 
 const INTERVAL_MS = 10_000;
 
@@ -31,13 +32,15 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
   // ⚠️ target 每次渲染都是新对象; 用 ref 持有最新值, 事件监听只挂一次
   const current = useRef(target);
   current.current = target;
+  // ⭐ 访客 (免登录浏览) 没有观看记录: 不上报 (打了也是 401)
+  const authed = useAuthStore((s) => s.isAuthenticated);
 
   useEffect(() => {
     const el = video.current;
     // ⚠️ 在 effect 开始时取下这一次的目标: ref 在渲染时就已换成【下一个】目标,
     //   清理时 (换集 / 换曲) 若再读 ref, 会把上一个的进度写到下一个头上
     const reportTo = current.current;
-    if (!el || !reportTo) return;
+    if (!el || !reportTo || !authed) return;
     let started = false;
     let lastSent = 0;
 
@@ -78,5 +81,5 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
       document.removeEventListener("visibilitychange", onHidden);
     };
     // ⚠️ 换集时 (episode 变) 要重新计"开始播放" —— 那是另一集的一次新播放
-  }, [video, target?.mediaType, target?.mediaId, target?.episode]);
+  }, [video, target?.mediaType, target?.mediaId, target?.episode, authed]);
 }

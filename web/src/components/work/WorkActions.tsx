@@ -10,12 +10,15 @@
  *   取不到 (myState 缺失) 时不显示 —— 宁可少一个按钮, 也不放一个点了必报错的。
  */
 import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Heart, Play, Plus, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { addFavorite, followMedia, removeFavorite, unfollowMedia } from "@/api/v2/generated/me/me";
 import type { MediaType, MyMediaState } from "@/api/v2/generated/model";
 import { cn } from "@/components/desk/cn";
 import { episodeLabel } from "./format";
+import { useAuthStore } from "@/store/authStore";
+import { loginHref } from "@/components/shell/routes";
 
 interface WorkActionsProps {
   mediaType: MediaType;
@@ -33,6 +36,9 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay,
   const [favorited, setFavorited] = useState(!!myState?.isFavorited);
   const [following, setFollowing] = useState(!!myState?.isFollowing);
   const [error, setError] = useState<string | null>(null);
+  const authed = useAuthStore((s) => s.isAuthenticated);
+  const router = useRouter();
+  const pathname = usePathname();
 
   // ⭐ 看过一部分且没看完 ⇒ 主按钮是"继续看"; 否则是"播放"
   const resumable = !!myState && !myState.isCompleted && ((myState.watchedSeconds ?? 0) > 0 || (myState.episode ?? 0) > 1);
@@ -43,6 +49,8 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay,
     : t("play");
 
   async function toggle(on: boolean, set: (v: boolean) => void, doOn: () => Promise<unknown>, doOff: () => Promise<unknown>) {
+    // ⭐ 访客: 收藏 / 在追要登录 —— 去登录页, 登录完回到这部作品
+    if (!authed) return router.push(loginHref(pathname));
     set(!on);
     setError(null);
     try {

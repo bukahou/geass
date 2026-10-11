@@ -7,6 +7,7 @@
  *   6 秒自动切换, 悬停暂停; 圆点左下、方形箭头右下; 背景 = 当前作品封面的模糊放大。
  * 右侧 = /me/continue (服务端已过滤私密类型) → 不足用 /me/updates (在追有新集) → 再不足用各类最新。
  *   每张标来源 (继续 / 在追 / 新入库); 公开资源都是竖版海报, ⛔ 不裁成横图 (用户 2026-10-10 指出过)。
+ * 访客 (免登录浏览): 不打 /me/*, 轮播只用各类最新, 右侧标题换成「新入库」且不放历史链接。
  */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -21,6 +22,7 @@ import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { videoDomain } from "@/components/browse/domains";
 import { relativeDay } from "./time";
+import { useAuthStore } from "@/store/authStore";
 
 type Slide = { eyebrow: string; card: MediaCard };
 type Pick = { card: MediaCard; source: "continue" | "follow" | "recent"; progress?: number; line?: string; badge?: string };
@@ -30,12 +32,15 @@ export function HomeHero() {
   const vt = useTranslations("video");
   const locale = useLocale();
   const typeLabel = useMediaTypeLabel();
+  const authed = useAuthStore((s) => s.isAuthenticated);
   const { state, reload } = useSection(async () => {
+    // ⭐ 访客没有"我": 个人的三处不打 (打了也是 401)
+    const mine = <T,>(f: () => Promise<T>) => (authed ? f().catch(() => null) : Promise.resolve(null));
     const [today, overview, cont, upd] = await Promise.all([
-      getTodayPick().catch(() => null),
+      mine(() => getTodayPick()),
       getLibraryOverview().catch(() => null),
-      listContinueWatching({ limit: 12 }).catch(() => null),
-      listUpdates({ limit: 8 }).catch(() => null),
+      mine(() => listContinueWatching({ limit: 12 })),
+      mine(() => listUpdates({ limit: 8 })),
     ]);
     // ⚠️ 轮播只来自这两处: 两处都取不到 ⇒ 当作失败给重试 (G-03), ⛔ 不让骨架一直转下去
     if (!today && !overview) throw new Error("首屏数据取不到");
@@ -59,7 +64,7 @@ export function HomeHero() {
     for (const u of upd?.items ?? []) add({ card: u.card, source: "follow", badge: t("newEps", { n: u.newEpisodes }), line: t("updatedTo", { latest: u.latestEpisode, watched: u.watchedEpisode }) });
     for (const s of videoDomain.types) for (const c of recent(s.mediaType).slice(1, 4)) add({ card: c, source: "recent" });
     return { slides, picks };
-  });
+  }, authed ? 1 : 0);
   const data = state.status === "loaded" ? state.data : null;
   if (state.status === "failed") return <SectionFailure onRetry={reload} />;
 
@@ -68,11 +73,13 @@ export function HomeHero() {
       <Carousel slides={data?.slides ?? []} loading={state.status === "loading"} />
       <div className="first-side">
         <header className="flex items-baseline">
-          <h2 className="font-serif text-section font-extrabold text-ink">{vt("continue.title")}</h2>
+          <h2 className="font-serif text-section font-extrabold text-ink">{authed ? vt("continue.title") : t("latestSide")}</h2>
           <span className="flex-1" />
-          <Link href="/me/history" className="text-more text-accent-text hover:underline">
-            {vt("continue.history")}
-          </Link>
+          {authed && (
+            <Link href="/me/history" className="text-more text-accent-text hover:underline">
+              {vt("continue.history")}
+            </Link>
+          )}
         </header>
         <div className="first-cards">
           {(data?.picks ?? []).map((p) => (

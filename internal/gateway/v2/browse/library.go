@@ -191,7 +191,8 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 // ⚠️ 两次调用都失败时返回 (nil, nil) —— 调用方据此【省略】这两个字段,
 // ⛔ 而不是填 0。未登录与"一部都没追"在 UI 上是两回事。
 func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[api.MediaType]int) {
-	if h.lib == nil {
+	// ⭐ 访客 (免登录浏览) 没有追番数据: 省略字段, ⛔ 不去打注定失败的下游
+	if h.lib == nil || client.ForwardedUserID(ctx) == "" {
 		return nil, nil
 	}
 	var (

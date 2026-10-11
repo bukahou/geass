@@ -30,6 +30,7 @@ import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { ArtistSummary, MediaCard } from "@/api/v2/generated/model";
 import { DeskCover, SectionFailure, Shelf, useSection } from "@/components/desk";
 import { usePlayerStore } from "@/store/playerStore";
+import { useAuthStore } from "@/store/authStore";
 import { TwoRowGrid } from "@/components/video/TwoRowGrid";
 import { songsToTracks } from "./songTrack";
 import { SongRows } from "./SongRows";
@@ -68,7 +69,9 @@ export function MusicHome() {
 function TodayAlbum() {
   const t = useTranslations("music.home");
   const playQueue = usePlayerStore((s) => s.playQueue);
-  const { state } = useSection(async () => (await getTodayPick())?.album ?? null);
+  // ⭐ 今天听是按用户挑的 (/me/today): 访客没有, 这一格不出现
+  const authed = useAuthStore((s) => s.isAuthenticated);
+  const { state } = useSection(async () => (authed ? ((await getTodayPick())?.album ?? null) : null), authed ? 1 : 0);
   if (state.status !== "loaded" || !state.data) {
     return <div className={state.status === "loading" ? "skeleton h-40 flex-1 rounded-card" : "hidden"} aria-busy={state.status === "loading"} />;
   }

@@ -96,6 +96,20 @@ export function facetHref(mediaType: MediaType, field: string, value: string, la
  * ⭐ 在私密区里搜 = 私密搜索 (/private/search, 套着私密区的权限与隐私遮罩); 其余地方 = 公开搜索。
  *   ⛔ 公开搜索页上永远不会出现私密结果 (后端按 domain 分, 见契约 /api/v2/search)。
  */
+/**
+ * 要登录才能进的页面 (免登录浏览, 用户 2026-10-11 裁定): 「我的」、私密区、今天一部 (按用户挑选)。
+ * ⭐ 其余页面访客可看 —— 网关对浏览类接口是【可选登录】, 访客只拿到公开内容。
+ * ⚠️ 这是【渲染上的】门, 不是安全边界: 真正的门禁在网关。
+ */
+export function requiresLogin(pathname: string): boolean {
+  return ["/me", "/private", "/today"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/** 登录页地址, 带上原路径 —— 登录完回到这里而不是首页 */
+export function loginHref(pathname: string): string {
+  return pathname && pathname !== "/" ? `/login?next=${encodeURIComponent(pathname)}` : "/login";
+}
+
 export function searchPathFor(pathname: string): "/search" | "/private/search" {
   return pathname.startsWith("/private") ? "/private/search" : "/search";
 }

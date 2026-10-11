@@ -40,7 +40,9 @@ type RESTAuthMiddleware struct {
 	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外 (资源族)
 	adultPrefixes  []string
 	adminPrefixes  []string
-	logger         *slog.Logger
+	// optionalPrefixes 可选登录: 没带 token 当访客放行 (见 WithOptionalAuthPrefixes)
+	optionalPrefixes []string
+	logger           *slog.Logger
 
 	// revocation 判定 access token 是否已被吊销 (改密 / 封禁 / 强制登出)。
 	//
@@ -60,6 +62,12 @@ func WithRevocationChecker(c *localauth.RevocationChecker) RESTAuthOption {
 			m.revocation = c
 		}
 	}
+}
+
+// WithOptionalAuthPrefixes 设置可选登录前缀: 请求【没带】Authorization 时当访客放行 (不注入任何身份),
+// 带了就照常验签。⭐ 成人 / admin 前缀优先 —— 同时命中时仍要求登录。
+func WithOptionalAuthPrefixes(prefixes []string) RESTAuthOption {
+	return func(m *RESTAuthMiddleware) { m.optionalPrefixes = prefixes }
 }
 
 // NewRESTAuth 构造 REST 验签中间件。
@@ -131,8 +139,18 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 			return
 		}
 
-		// 2. 其余一律需登录: 提取 + 验 accessToken
 		auth := r.Header.Get(AuthHeaderName)
+
+		// 1.5 可选登录 + 没带 token → 访客放行 (免登录浏览公开内容)。
+		//     ⚠️ 判据是"有没有带 Authorization 头", ⛔ 不是"token 验不验得过":
+		//     带了坏 token 的请求继续往下走、拿到 401, 客户端据此刷新 —— 不悄悄降级成访客。
+		//     身份头在第 0 步已剥离, 所以下游看到的是"没有用户"。
+		if auth == "" && m.isOptionalAuth(path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// 2. 其余一律需登录: 提取 + 验 accessToken
 		if !strings.HasPrefix(auth, BearerPrefix) {
 			m.deny(w, http.StatusUnauthorized, "unauthenticated", "缺少 Authorization: Bearer <token>", false)
 			return
@@ -262,6 +280,14 @@ func toSet(items []string) map[string]struct{} {
 		}
 	}
 	return m
+}
+
+// isOptionalAuth 判断 path 是否可选登录。⭐ 成人 / admin 前缀优先: 命中它们就【不是】可选的。
+func (m *RESTAuthMiddleware) isOptionalAuth(path string) bool {
+	if hasAnyPrefix(path, m.adultPrefixes) || hasAnyPrefix(path, m.adminPrefixes) {
+		return false
+	}
+	return hasAnyPrefix(path, m.optionalPrefixes)
 }
 
 // isPublic 判断 path 是否免认证。
