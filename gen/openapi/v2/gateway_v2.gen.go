@@ -1844,6 +1844,9 @@ type ServerInterface interface {
 	// 相关 —— 同系列 / 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 今天 —— 案头 / 音乐页那一影一专
+	// (GET /api/v2/browse/today)
+	GetToday(w http.ResponseWriter, r *http.Request)
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -1931,7 +1934,7 @@ type ServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
-	// 今天一部 —— 首页那张唯一的卡
+	// 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
 	// (GET /api/v2/me/today)
 	GetTodayPick(w http.ResponseWriter, r *http.Request)
 	// 更新了 —— 我追的番出了新集
@@ -2871,6 +2874,26 @@ func (siw *ServerInterfaceWrapper) GetThreedRelated(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetThreedRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetToday operation middleware
+func (siw *ServerInterfaceWrapper) GetToday(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetToday(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4524,6 +4547,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/random", wrapper.RandomSongs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/{id}/lyrics", wrapper.GetSongLyrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/today", wrapper.GetToday)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
@@ -5578,6 +5602,52 @@ type GetThreedRelateddefaultJSONResponse struct {
 }
 
 func (response GetThreedRelateddefaultJSONResponse) VisitGetThreedRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTodayRequestObject struct {
+}
+
+type GetTodayResponseObject interface {
+	VisitGetTodayResponse(w http.ResponseWriter) error
+}
+
+type GetToday200JSONResponse TodayPick
+
+func (response GetToday200JSONResponse) VisitGetTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetToday204Response struct {
+}
+
+func (response GetToday204Response) VisitGetTodayResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type GetTodaydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTodaydefaultJSONResponse) VisitGetTodayResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -7156,6 +7226,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同系列 / 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(ctx context.Context, request GetThreedRelatedRequestObject) (GetThreedRelatedResponseObject, error)
+	// 今天 —— 案头 / 音乐页那一影一专
+	// (GET /api/v2/browse/today)
+	GetToday(ctx context.Context, request GetTodayRequestObject) (GetTodayResponseObject, error)
 	// 相关 —— 同系列 / 同工作室 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
@@ -7243,7 +7316,7 @@ type StrictServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
-	// 今天一部 —— 首页那张唯一的卡
+	// 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
 	// (GET /api/v2/me/today)
 	GetTodayPick(ctx context.Context, request GetTodayPickRequestObject) (GetTodayPickResponseObject, error)
 	// 更新了 —— 我追的番出了新集
@@ -7886,6 +7959,30 @@ func (sh *strictHandler) GetThreedRelated(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetThreedRelatedResponseObject); ok {
 		if err := validResponse.VisitGetThreedRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetToday operation middleware
+func (sh *strictHandler) GetToday(w http.ResponseWriter, r *http.Request) {
+	var request GetTodayRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetToday(ctx, request.(GetTodayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetToday")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTodayResponseObject); ok {
+		if err := validResponse.VisitGetTodayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -24,8 +24,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Play, Shuffle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { listAlbumArtists, randomAlbums, randomSongs } from "@/api/v2/generated/browse/browse";
-import { getTodayPick } from "@/api/v2/generated/me/me";
+import { getToday, listAlbumArtists, randomAlbums, randomSongs } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { ArtistSummary, MediaCard } from "@/api/v2/generated/model";
 import { DeskCover, SectionFailure, Shelf, useSection } from "@/components/desk";
@@ -65,13 +64,13 @@ export function MusicHome() {
   );
 }
 
-/** 今天听 —— /me/today 的专辑那一格; 确定性挑选 (用户 + JST 当天), 所以写"明天换" */
+/** 今天听 —— /browse/today 的专辑那一格; 确定性挑选 (登录 = 用户 + JST 当天, 访客 = 只按当天), 所以写"明天换" */
 function TodayAlbum() {
   const t = useTranslations("music.home");
   const playQueue = usePlayerStore((s) => s.playQueue);
-  // ⭐ 今天听是按用户挑的 (/me/today): 访客没有, 这一格不出现
+  // ⭐ 访客也有 (可选登录, 按日期挑); 登录状态变了重取 —— 登录后换成按人挑的那一张
   const authed = useAuthStore((s) => s.isAuthenticated);
-  const { state } = useSection(async () => (authed ? ((await getTodayPick())?.album ?? null) : null), authed ? 1 : 0);
+  const { state } = useSection(async () => (await getToday())?.album ?? null, authed ? 1 : 0);
   if (state.status !== "loaded" || !state.data) {
     return <div className={state.status === "loading" ? "skeleton h-40 flex-1 rounded-card" : "hidden"} aria-busy={state.status === "loading"} />;
   }

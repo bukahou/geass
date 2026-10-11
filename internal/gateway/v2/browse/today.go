@@ -1,4 +1,4 @@
-package me
+package browse
 
 import (
 	"context"
@@ -30,7 +30,32 @@ type todayCandidate struct {
 	pick  func(context.Context, int64) (api.MediaCard, bool, error)
 }
 
-// GetTodayPick GET /api/v2/me/today —— 首页那张唯一的卡。
+// GetToday GET /api/v2/browse/today —— 案头 / 音乐页那一影一专 (可选登录)。
+//
+// ⭐ 2026-10-11 由 /me/today 搬来 (用户裁定 a): 它不是个人数据 —— 候选池固定、
+// 只含公开内容, 用户 id 只用来打散种子 —— 放在 /me 下访客就拿不到,
+// 而 ⛔ 不在 /me 下开例外 (网关按前缀判断登录, 「/me 下全是个人数据」这条规则要守住)。
+func (h *Handler) GetToday(ctx context.Context, _ api.GetTodayRequestObject) (api.GetTodayResponseObject, error) {
+	out, ok := h.todayPick(ctx, time.Now())
+	if !ok {
+		return api.GetToday204Response{}, nil
+	}
+	return api.GetToday200JSONResponse(out), nil
+}
+
+// GetTodayPick GET /api/v2/me/today —— ⚠️ 已弃用的旧路径, 与 GetToday 同一份实现。
+//
+// ⛔ 不要在这里加任何差异: 两条路径结果不同, 客户端切换时就会"今天那部变了"。
+// iOS / Web 都切到 /browse/today 后连同契约一起删掉。
+func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObject) (api.GetTodayPickResponseObject, error) {
+	out, ok := h.todayPick(ctx, time.Now())
+	if !ok {
+		return api.GetTodayPick204Response{}, nil
+	}
+	return api.GetTodayPick200JSONResponse(out), nil
+}
+
+// todayPick 挑出今天的一影一专; 两格都空时 ok=false。
 //
 // # ⭐ 确定性挑选, 不是推荐
 //
@@ -42,19 +67,15 @@ type todayCandidate struct {
 // 没人能解释结果的黑盒, 而它本来的价值就是可解释 (今天就是这一部)。
 //
 // ⚠️ 候选池【不含】私密内容, 且与权限无关 —— 见 candidates 的说明。
-func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObject) (api.GetTodayPickResponseObject, error) {
-	now := time.Now().In(jst)
-	date := now.Format("2006-01-02")
+func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, bool) {
+	now := at.In(jst)
 
 	// ⭐ 候选池【永远】不含私密内容 —— "今天一部"也在案头上, 与"正在看"同一条规则
 	// (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
 	// 被推一部 av。⛔ 不要把 HasPermission 加回来。
 	pool := h.candidates()
 
-	// ⚠️ 种子里【必须】有用户 id, 否则全站所有人同一天看到同一部 ——
-	// 取不到用户 id (理论上不会发生, v2 全树需登录) 时退化成按日期,
-	// ⛔ 而不是报错: 首页那张卡不该因为一个 header 缺失就整个不出。
-	seed := hashOf(userIDOf(ctx) + "|" + date)
+	seed := todaySeed(userIDOf(ctx), now)
 
 	// ⭐ 设计稿是【两格】: 左一部影视, 右一张专辑。
 	// ⚠️ 两格各自可缺 —— 库里没有专辑时右格省略, ⛔ 不能因此让整段消失。
@@ -69,10 +90,19 @@ func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObj
 	if card, _, ok := pickFrom(ctx, h.albumCandidates(), seed+0x9e3779b9); ok {
 		out.Album = &card
 	}
-	if out.Video == nil && out.Album == nil {
-		return api.GetTodayPick204Response{}, nil
-	}
-	return api.GetTodayPick200JSONResponse(out), nil
+	return out, out.Video != nil || out.Album != nil
+}
+
+// todaySeed 是挑选的种子。
+//
+// ⭐ 登录用户: 用户 id + 日期 ⇒ 每人每天各不相同。
+// ⭐ 访客 (userID 为空): 只按日期 ⇒ 全站访客同一天同一部 —— 这是预期内的
+// (2026-10-11 起 /browse/today 对访客开放); ⛔ 不要为此报错或返回空,
+// 首页那张卡不该因为没登录就不出。
+// ⚠️ 访客的种子串是 "|<日期>", 与任何登录用户的 "<id>|<日期>" 都不同 ——
+// 用户 id 非空, 所以不存在"某个用户恰好和访客永远同一部"。
+func todaySeed(userID string, now time.Time) uint64 {
+	return hashOf(userID + "|" + now.In(jst).Format("2006-01-02"))
 }
 
 // pickFrom 从候选池里按种子挑一个。
