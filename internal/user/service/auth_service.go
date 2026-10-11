@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"github.com/bukahou/geass/internal/user/client"
@@ -92,7 +93,8 @@ type AuthService interface {
 	// Register 返回新用户 + 注册口令的泄露评估 (警告放行, 必须带给前端)。
 	Register(ctx context.Context, input RegisterInput) (*model.User, localauth.PasswordAdvice, error)
 	Logout(ctx context.Context, refreshToken string) error
-	Refresh(ctx context.Context, refreshToken string) (*RefreshResult, error)
+	// Refresh 轮换 refresh token。userAgent 只用于给没有设备名的老会话补一次 (可为空)。
+	Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error)
 }
 
 // AuthServiceConfig 是 AuthService 的运行时参数。
@@ -382,7 +384,7 @@ func (s *authService) Logout(ctx context.Context, refreshToken string) error {
 //
 // ⛔ 客户端必须存下新的 refresh。不存的话下一次刷新必然失败 ——
 // 这是 web 端在 2026-09-05 先行上线的那个改动的理由。
-func (s *authService) Refresh(ctx context.Context, refreshToken string) (*RefreshResult, error) {
+func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error) {
 	out, err := s.sessions.Refresh(ctx, refreshToken)
 	if err != nil {
 		if localauth.CodeOf(err) == localauth.CodeLookupUnavailable {
@@ -413,6 +415,8 @@ func (s *authService) Refresh(ctx context.Context, refreshToken string) (*Refres
 		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
 
+	s.backfillDeviceInfo(ctx, out.Session.ID, userAgent)
+
 	return &RefreshResult{
 		AccessToken:     signResult.Token,
 		AccessExpiresAt: signResult.ExpiresAt,
@@ -420,4 +424,27 @@ func (s *authService) Refresh(ctx context.Context, refreshToken string) (*Refres
 		RefreshToken:     out.NewRefreshToken,
 		RefreshExpiresAt: out.Session.ExpiresAt,
 	}, nil
+}
+
+// backfillDeviceInfo 给登录时没留下设备名的会话补一次 device_info (用户 2026-10-11 裁定)。
+//
+// 为什么需要: 设备名只在登录建会话时写; 10-10 之前的密码登录根本不写, 而 refresh 轮换的是同一行,
+// 所以老会话在登录设备页上永远是「未知设备」。库里没存原始 UA, 无法一次性迁移, 只能借下一次刷新补上。
+//
+// ⭐ 只补空值, ⛔ 不覆盖已有的名字: 名字一旦写下就稳定; 被盗的 refresh 也盖不掉原设备名。
+// ⭐ 认不出的 UA 不写 (保持空, 由客户端按自己的语言显示「未知设备」)。
+// ⚠️ 尽力而为: 失败只记 WARN, ⛔ 不让一次展示用的写入弄挂刷新。
+func (s *authService) backfillDeviceInfo(ctx context.Context, sessionID, userAgent string) {
+	label := deviceLabel(userAgent)
+	if label == "" || s.sessionRepo == nil {
+		return
+	}
+	id, err := strconv.ParseInt(sessionID, 10, 64)
+	if err != nil {
+		slog.WarnContext(ctx, "会话 id 非整数, 跳过补设备名", "session_id", sessionID)
+		return
+	}
+	if err := s.sessionRepo.FillDeviceInfoIfEmpty(ctx, id, label); err != nil {
+		slog.WarnContext(ctx, "补会话设备名失败", "err", err, "session_id", id)
+	}
 }
