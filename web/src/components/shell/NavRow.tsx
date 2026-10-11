@@ -11,9 +11,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { History, ListVideo, Search, Star, Tv } from "lucide-react";
+import { History, ListVideo, LogIn, Search, Star, Tv } from "lucide-react";
 import { cn } from "@/components/desk/cn";
-import { SECTIONS, meEntryHref, searchPathFor } from "./routes";
+import { SECTIONS, loginHref, meEntryHref, searchPathFor } from "./routes";
+import { useAuthStore } from "@/store/authStore";
 import { AccountMenu } from "./AccountMenu";
 import { usePermissions } from "./usePermissions";
 
@@ -30,6 +31,7 @@ export function NavRow({ pathname, variant }: { pathname: string; variant: "bann
   const me = useTranslations("me");
   const router = useRouter();
   const can = usePermissions();
+  const authed = useAuthStore((s) => s.isAuthenticated);
   const sections = SECTIONS.filter((s) => !s.requires || can(s.requires));
   const onBanner = variant === "banner";
 
@@ -68,6 +70,14 @@ export function NavRow({ pathname, variant }: { pathname: string; variant: "bann
         </button>
       </form>
       <div className="nav-right">
+        {!authed ? (
+          // ⭐ 访客: 个人入口点了也只会去登录 —— 不如直接给一个「登录」, 登录完回到当前页
+          <Link href={loginHref(pathname)} className="nav-ent">
+            <LogIn className="size-5" strokeWidth={1.8} />
+            <span>{t("login")}</span>
+          </Link>
+        ) : (
+          <>
         {ENTRIES.map(({ key, icon: Icon }) => {
           const href = meEntryHref(key, pathname);
           return (
@@ -78,6 +88,8 @@ export function NavRow({ pathname, variant }: { pathname: string; variant: "bann
           );
         })}
         <AccountMenu />
+          </>
+        )}
       </div>
     </div>
   );

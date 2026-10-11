@@ -16,7 +16,8 @@
       "me": "マイページ",
       "search": "検索"
     },
-    "searchPlaceholderPrivate": "プライベートを検索"
+    "searchPlaceholderPrivate": "プライベートを検索",
+    "login": "ログイン"
   },
   "mediaType": {
     "anime": "アニメ",
@@ -462,7 +463,8 @@
     "todayTitle": "今日の一本",
     "todayHint": "同じ日なら何度開いても同じ作品、日が変わると入れ替わります",
     "todayVideo": "今日のビデオ",
-    "todayAlbum": "今日のアルバム"
+    "todayAlbum": "今日のアルバム",
+    "latestSide": "新着"
   },
   "mediaMutex": {
     "music": "音楽",

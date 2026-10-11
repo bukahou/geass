@@ -116,6 +116,15 @@ type Config struct {
 	// v2 的每个端点都为登录后的客户端设计 (片库按权限出段、搜索按权限出组),
 	// 匿名访问拿到的会是一个【看起来内容很少】的库, 那比 401 更难排查。
 	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip,/api/v2/browse/voice"`
+	// 可选登录 (免登录浏览, 用户 2026-10-11 裁定): 【没带】Authorization 就当访客放行 (不注入身份);
+	// 带了就与其它路径一样验签 —— token 过期 / 无效照样 401, ⛔ 不降级成访客
+	// (降级的话, 登录用户在 token 过期那一刻会悄悄丢掉收藏态 / 私密内容, 且没有任何报错)。
+	//
+	// ⭐ 成人 / admin 前缀【优先】: 命中它们的路径即使也在这里, 仍要求登录 (见 rest_auth isOptionalAuth)。
+	// ⭐ 访客等于"没有任何权限": 类型写在路径参数 / 查询参数里的端点 (detail / recent / tags / by-facet)
+	//    由 handler 内的 RequireAdult 挡住, 片库 / 搜索按权限出段, 见 v2/shared/perm.go。
+	// ⚠️ 集群 ConfigMap 不覆盖此项 (用代码默认值); 将来覆盖时三项都要带上。
+	RESTOptionalAuthPrefixes string `env:"GEASS_GATEWAY_REST_OPTIONAL_AUTH_PREFIXES" envDefault:"/api/v2/browse,/api/v2/detail,/api/v2/search"`
 	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
 	// ⭐ /api/v2/admin = v2 人员管理 (2026-10-10, Web 与 iOS 看齐)。⚠️ 集群 ConfigMap 目前不覆盖此项;
 	//   将来若覆盖, 必须带上 /api/v2/admin, 否则 v2 人员管理只剩下游一道门。
@@ -199,6 +208,11 @@ func (c Config) RESTRolePrefixList() []string {
 // RESTAdminPrefixList 解析 admin 前缀 (登录 + user:manage)。
 func (c Config) RESTAdminPrefixList() []string {
 	return splitCommaList(c.RESTAdminPrefixes)
+}
+
+// RESTOptionalAuthPrefixList 解析可选登录前缀 (没带 token = 访客)。
+func (c Config) RESTOptionalAuthPrefixList() []string {
+	return splitCommaList(c.RESTOptionalAuthPrefixes)
 }
 
 func splitCommaList(s string) []string {

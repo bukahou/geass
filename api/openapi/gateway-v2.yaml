@@ -57,18 +57,16 @@ servers:
   - url: https://geass-api.bukahou.com
     description: 生产 —— ⚠️ v2 尚未上线, 打这里会 404
 
-# ⭐⭐ v2 【整棵子树都需登录】—— 没有一个端点是匿名可访问的。
+# ⭐⭐ v2 默认需登录; 浏览类端点【可选登录】(免登录浏览, 用户 2026-10-11 裁定)。
 #
-# ⚠️ 这与 v1 不同 (v1 的 /api/anime /api/drama … 是公开前缀)。理由:
-#   · v2 的浏览层【按权限出内容】—— 片库按权限决定出几段, 搜索决定出几组。
-#     匿名调用拿到的不是"少一点内容", 而是一个【看起来内容很少的库】,
-#     没有任何提示 —— 那比一个 401 难排查得多。
-#   · 网关的公开豁免是【精确路径 + 显式前缀例外】, 失败方向是"忘记登记 → 要求认证"。
-#     v2 不登记任何公开前缀, 于是新加的端点默认就是要认证的。
+#   可选登录 = 标了 `security: [{}, bearerAuth]` 的操作 (/browse、/detail、/search 下的公开部分):
+#     · 不带 token → 访客: 只有公开内容 (访客 = 没有任何权限), 片库不带追番计数, 作品页不带 myState
+#     · 带了 token → 与其它端点一样验签; ⛔ 过期 / 无效仍 401 (不悄悄降级成访客 ——
+#       那会让登录用户在 token 过期的一刻丢掉收藏态 / 私密内容而没有任何报错)
+#   成人路径 (/browse/av、/uraanime、/threed、/clip、/voice …) 与 /me、/admin 仍【必须登录】。
 #
-# ⛔ 因此本文件里【不出现】 `security: []` 覆盖。要放开匿名浏览的话,
-#    改的是网关配置 GEASS_GATEWAY_REST_PUBLIC_PREFIXES, 并同步改这里 ——
-#    ⚠️ 只改一处 = 契约与行为不一致。
+# ⭐ 网关侧对应 GEASS_GATEWAY_REST_OPTIONAL_AUTH_PREFIXES (成人 / admin 前缀优先)。
+#    ⚠️ 只改一处 = 契约与行为不一致。新加的端点不标就默认要登录 —— 失败方向是安全的那一侧。
 security:
   - bearerAuth: []
 
@@ -297,6 +295,10 @@ paths:
   # ==========================================================================
   /api/v2/browse/library:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getLibraryOverview
       tags: [browse]
       summary: 片库目录 —— 各媒体类型的概览, 一次拿全
@@ -320,6 +322,10 @@ paths:
   # ==========================================================================
   /api/v2/browse/anime/seasons:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listAnimeSeasons
       tags: [browse]
       summary: 在用季度清单 (新到旧) —— 供"跳到季度"
@@ -339,6 +345,10 @@ paths:
 
   /api/v2/browse/anime/seasons/{year}/{season}:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listAnimeBySeason
       tags: [browse]
       summary: 单个季度的作品
@@ -357,6 +367,10 @@ paths:
 
   /api/v2/browse/anime/by-season:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listAnimeAcrossSeasons
       tags: [browse]
       summary: 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
@@ -424,6 +438,10 @@ paths:
 
   /api/v2/browse/album/random:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: randomAlbums
       tags: [browse]
       summary: 随机专辑 —— 首页货架用
@@ -449,6 +467,10 @@ paths:
 
   /api/v2/browse/album/artists:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listAlbumArtists
       tags: [browse]
       summary: 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
@@ -479,6 +501,10 @@ paths:
         default: { $ref: '#/components/responses/Error' }
   /api/v2/browse/song/random:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: randomSongs
       tags: [browse]
       summary: 随机歌曲 —— 「随便听听」直接成播放队列
@@ -495,6 +521,10 @@ paths:
 
   /api/v2/browse/song/{id}/lyrics:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getSongLyrics
       tags: [browse]
       summary: 一首歌的歌词 —— 播放时按需取
@@ -515,6 +545,10 @@ paths:
         default: { $ref: '#/components/responses/Error' }
   /api/v2/browse/song:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listSongs
       tags: [browse]
       summary: 全部歌曲 —— 游标分页
@@ -534,6 +568,10 @@ paths:
 
   /api/v2/browse/anime/query:
     post:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: queryAnimeV2
       tags: [browse]
       summary: 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
@@ -560,6 +598,10 @@ paths:
   # ==========================================================================
   /api/v2/browse/anime/{id}/related:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getAnimeRelated
       tags: [browse]
       summary: 相关 —— 同季度 / 同工作室 / 同题材
@@ -576,6 +618,10 @@ paths:
 
   /api/v2/browse/movie/{id}/related:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getMovieRelated
       tags: [browse]
       summary: 相关 —— 同主演 / 同导演 / 同题材 / 同国家
@@ -586,6 +632,10 @@ paths:
 
   /api/v2/browse/drama/{id}/related:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getDramaRelated
       tags: [browse]
       summary: 相关 —— 同国家 / 同题材
@@ -599,6 +649,10 @@ paths:
 
   /api/v2/browse/album/{id}/related:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getAlbumRelated
       tags: [browse]
       summary: 相关 —— 同歌手 / 同分类
@@ -715,6 +769,10 @@ paths:
         default: { $ref: '#/components/responses/Error' }
   /api/v2/browse/{mediaType}/recent:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listRecentByType
       tags: [browse]
       summary: 某一类的"最新入库"全量 —— 游标翻页
@@ -760,6 +818,10 @@ paths:
 
   /api/v2/browse/{mediaType}/tags:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: listMediaTags
       tags: [browse]
       summary: 某类型的在用标签 + 作品数 (按作品数倒序)
@@ -814,6 +876,10 @@ paths:
 
   /api/v2/browse/by-facet:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: browseByFacet
       tags: [browse]
       summary: 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -862,6 +928,10 @@ paths:
   # ==========================================================================
   /api/v2/search:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: searchAll
       tags: [search]
       summary: 搜索 —— 按领域 (公开 / 私密) 分开, 结果按类型分组, 每组带总数与分页
@@ -1413,6 +1483,10 @@ paths:
   # ==========================================================================
   /api/v2/detail/{mediaType}/{id}:
     get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
       operationId: getMediaDetail
       tags: [detail]
       summary: 作品详情 —— 一次拿全, 打开即可播

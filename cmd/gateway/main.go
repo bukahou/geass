@@ -138,6 +138,7 @@ func main() {
 		cfg.RESTAdminPrefixList(),
 		slog.Default(),
 		middleware.WithRevocationChecker(revocationChecker),
+		middleware.WithOptionalAuthPrefixes(cfg.RESTOptionalAuthPrefixList()),
 	)
 
 	// ---- 顶层 mux: 只有 /api/* (REST BFF) 与 /health ----

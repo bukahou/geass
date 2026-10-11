@@ -10,21 +10,21 @@
  * ⭐ 私密入口只对有 content:adult 的人显示 —— 入口本身也是信息 ("这里有私密内容")。
  * ⭐ 当前领域用琥珀标出 (iOS 同款)。
  *
- * # 登录门
- * v2 整棵子树都要求登录 (网关 RESTPublic* 里没有 /api/v2), 所以【整站】都在登录之后。
- * 只有登录页与第三方登录回调页在门外, 且它们不带导航。
+ * # 登录门 (免登录浏览, 用户 2026-10-11 裁定)
+ * 访客能浏览、播放公开内容 (网关对浏览类接口是【可选登录】); 「我的」、私密区、今天一部要登录 (requiresLogin)。
+ * 访客的顶栏: 个人入口换成「登录」; 作品页的收藏 / 在追点了去登录, 登录完回到原页。
+ * 登录 / 注册 / 找回密码 / 第三方登录回调页在外壳之外, 不带导航。
  * ⚠️ 这是【渲染上的】门, 不是安全边界 —— 真正的门禁在网关。
- * ⏸ 免登录浏览公开内容: 用户 2026-09-30「先不管」, 需要网关先有"可选认证"层。
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { UserRound } from "lucide-react";
+import { LogIn, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 import { cn } from "@/components/desk/cn";
-import { SECTIONS, searchPathFor } from "./routes";
+import { SECTIONS, loginHref, requiresLogin, searchPathFor } from "./routes";
 import { PlayerBar } from "@/components/music/PlayerBar";
 import { MediaMutex } from "./MediaMutex";
 import { usePlayerStore } from "@/store/playerStore";
@@ -54,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const hydrated = useAuthHydrated();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const needsLogin = requiresLogin(pathname);
   // 播放条出现时, 内容区底部再让出它的高度 (4rem), 免得最后一行被盖住
   const playerOn = usePlayerStore((s) => s.queue.length > 0);
   const watch = isWatchPath(pathname);
@@ -86,15 +87,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [router, watch, scrolled, pathname]);
 
   useEffect(() => {
-    if (!hydrated || isPublic || isAuthenticated) return;
+    if (!hydrated || !needsLogin || isAuthenticated) return;
     // ⭐ 带上原路径, 登录后回到这里而不是首页
-    router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-  }, [hydrated, isPublic, isAuthenticated, pathname, router]);
+    router.replace(loginHref(pathname));
+  }, [hydrated, needsLogin, isAuthenticated, pathname, router]);
 
   if (isPublic) return <>{children}</>;
   // ⚠️ 读回完成前 / 正在跳登录页时什么都不画 —— 画了就是一闪而过的空页面
   // ⚠️ 外壳【不铺底色】: 底色 (含深色的环境光) 在 body 上, 这里再铺一层就把它盖住了
-  if (!hydrated || !isAuthenticated) return <div className="min-h-dvh" />;
+  if (!hydrated || (needsLogin && !isAuthenticated)) return <div className="min-h-dvh" />;
 
   return (
     <div className="min-h-dvh">
@@ -140,9 +141,12 @@ function useVisibleSections() {
 function BottomBar({ pathname }: { pathname: string }) {
   const t = useTranslations("nav");
   const sections = useVisibleSections();
+  const authed = useAuthStore((s) => s.isAuthenticated);
   const items = [
     ...sections.map((s) => ({ key: s.key, href: s.href, icon: s.icon, selected: s.owns(pathname) })),
-    { key: "me" as const, href: "/me", icon: UserRound, selected: pathname.startsWith("/me") },
+    authed
+      ? { key: "me" as const, href: "/me", icon: UserRound, selected: pathname.startsWith("/me") }
+      : { key: "login" as const, href: loginHref(pathname), icon: LogIn, selected: false },
   ];
   return (
     <nav

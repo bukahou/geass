@@ -226,6 +226,12 @@ axiosInstance.interceptors.response.use(
       throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data) : error;
     }
 
+    // ⭐ 访客 (没带 token) 的 401: 只是"这个要登录", ⛔ 不走刷新 / 过期流程 ——
+    //   过期流程会清登录态并跳回首页, 若首页本身触发了这个请求就成了无限刷新。
+    if (error.response?.status === 401 && !originalRequest?.headers?.Authorization) {
+      throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data) : error;
+    }
+
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       const oldToken =
