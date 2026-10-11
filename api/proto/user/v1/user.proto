@@ -257,6 +257,9 @@ message LogoutResponse {}
 
 message RefreshRequest {
   string refresh_token = 1;
+  // user_agent 客户端原始 User-Agent (gateway 从请求头取)。
+  // 只用于给登录时没留下设备名的老会话补一次 device_info, ⛔ 不参与任何安全判断。
+  string user_agent = 2;
 }
 
 message RefreshResponse {

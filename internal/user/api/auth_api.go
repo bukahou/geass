@@ -142,7 +142,7 @@ func (a *AuthAPI) Logout(ctx context.Context, req *connect.Request[userv1.Logout
 // ============ Refresh ============
 
 func (a *AuthAPI) Refresh(ctx context.Context, req *connect.Request[userv1.RefreshRequest]) (*connect.Response[userv1.RefreshResponse], error) {
-	result, err := a.svc.Refresh(ctx, req.Msg.GetRefreshToken())
+	result, err := a.svc.Refresh(ctx, req.Msg.GetRefreshToken(), req.Msg.GetUserAgent())
 	if errors.Is(err, service.ErrInvalidRefreshToken) {
 		return nil, unauthenticated(err)
 	}

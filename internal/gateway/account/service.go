@@ -101,7 +101,11 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 }
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (*userv1.RefreshResponse, error) {
-	resp, err := s.user.Auth.Refresh(ctx, connect.NewRequest(&userv1.RefreshRequest{RefreshToken: refreshToken}))
+	resp, err := s.user.Auth.Refresh(ctx, connect.NewRequest(&userv1.RefreshRequest{
+		RefreshToken: refreshToken,
+		// UA 只用于给老会话补设备名 (见 user 服务 Refresh)
+		UserAgent: shared.UserAgentFrom(ctx),
+	}))
 	if err != nil {
 		return nil, err
 	}
