@@ -50,7 +50,7 @@ function LoginForm() {
 
   return (
     <AuthCard
-      title="Geass"
+      title={t("title")}
       footer={
         <>
           <Link href="/register" className="hover:text-ink hover:underline">

@@ -53,22 +53,27 @@ const PAGES = [
   ["全部专辑", "#/music/albums", "/music/albums"],
   ["全部歌曲", "#/music/songs", "/music/songs"],
   ["歌手页", "#/music/artist/%E8%AE%B8%E5%B5%A9", "/music/artist/%E8%AE%B8%E5%B5%A9"],
+  ["专辑页", "#/music/album/863", "/music/album/863"],
+  ["维度-工作室", "#/facet/anime/studio/CompTown", "/video/by?type=anime&field=studio&value=CompTown&label=%E5%B7%A5%E4%BD%9C%E5%AE%A4"],
   ["私密首页", "#/private", "/private"],
   ["浏览-AV", "#/private?type=av", "/private?type=av"],
   ["浏览-音声", "#/private?type=voice", "/private?type=voice"],
   ["作品-里番", "#/w/uraanime/40", "/private/uraanime/40"],
   ["作品-AV", "#/w/av/17", "/private/av/17"],
   ["作品-音声", "#/w/voice/100", "/private/voice/100"],
-  ["我的-个人信息", "#/me/profile", "/me/profile"],
+  ["我的-个人信息", "#/me/profile", "/me"],
   ["我的-历史", "#/me/history", "/me/history"],
   ["我的-收藏", "#/me/favorites", "/me/favorites"],
   ["我的-在追", "#/me/follows", "/me/follows"],
   ["我的-片单", "#/me/collections", "/me/collections"],
+  ["我的-片单详情", "#/me/collections/1", "/me/collections/1"],
   ["我的-日记", "#/me/diary?m=2026-09", "/me/diary?month=2026-09"],
   ["我的-登录设备", "#/me/sessions", "/me/sessions"],
   ["我的-人员管理", "#/me/users", "/me/users"],
   ["搜索", "#/search?q=%E5%A4%8F", "/search?q=%E5%A4%8F"],
   ["登录", "#/login", "/login"],
+  ["注册", "#/register", "/register"],
+  ["找回密码", "#/forgot", "/forgot-password"],
 ].filter(([n]) => !filter || filter.some((f) => n.includes(f)));
 
 /* ───────── 极简 CDP 客户端 ───────── */
@@ -153,7 +158,7 @@ async function login() {
 
 /* ───────── 主流程 ───────── */
 mkdirSync(OUT, { recursive: true });
-const auth = await login();
+let auth = await login();
 // ⚠️ 结构必须与 web/src/store/authStore.ts 的 persist (name="geass-auth", partialize) 一致
 // ⚠️ version 不写死: zustand persist 版本号不一致时会把整条登录态丢掉 (实测站点是 2, 写 0 就被当成旧格式清空)。
 //   先读站点自己写进 localStorage 的版本号, 再按它写入。
@@ -172,6 +177,8 @@ const rows = [];
 try {
   for (const view of VIEWS) for (const theme of THEMES) {
     const p = await newPage(b, view, theme);
+    // ⚠️ 每组重新登录: 刷新令牌是轮换的 —— 沿用开头那组, 前一组页面早已把它换掉, 15 分钟后访问令牌一过期就被踢回登录页
+    auth = await login();
     // 线上: 先进站点写入登录态与"隐私遮罩已看过", 之后每个页面都带着
     await p.s("Page.navigate", { url: WEB + "/login" }); await sleep(1500);
     const version = PERSIST_VERSION;

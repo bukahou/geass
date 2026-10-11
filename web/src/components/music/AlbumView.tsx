@@ -7,7 +7,8 @@
  *   │ 封面 │  揽仙歌                          ← 衬线大标题
  *   │      │  许嵩 · 2025 年 4 月 14 日 · 1 首 · 4 分钟 · 古风
  *   └──────┘  [▶ 播放全部]
- *   01  揽仙歌                          4:15   ← 正在放的那一首用琥珀
+ *   ┌ 01 [▣] 揽仙歌 / 许嵩            4:15 ┐   ← 曲目放在卡片里 (设计稿), 正在放的那一首用琥珀
+ *   └──────────────────────────────────┘
  *   相关推荐 (后端分组)
  *
  * ⭐ 歌手链接用详情属性里的【主歌手本名】(facet field=artist), ⛔ 不用卡片上的署名串:
@@ -29,7 +30,8 @@ import { formatDuration, formatReleaseDate } from "@/components/work/format";
 export function AlbumView({ albumId }: { albumId: number }) {
   const { state, reload } = useSection(() => getMediaDetail("album", albumId));
   return (
-    <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-10 px-4 py-6 min-[900px]:px-8">
+    // 与其它页同宽 (设计稿全宽, 2026-10-11 验收)
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-10 px-4 py-6 min-[900px]:px-8">
       {state.status === "loading" && <AlbumSkeleton />}
       {state.status === "failed" && <SectionFailure onRetry={reload} />}
       {state.status === "loaded" && <AlbumBody detail={state.data} />}
@@ -68,8 +70,8 @@ function AlbumBody({ detail }: { detail: MediaDetail }) {
 
   return (
     <>
-      <section className="flex flex-col gap-6 min-[640px]:flex-row min-[640px]:items-end">
-        <div className="w-48 shrink-0 min-[640px]:w-56">
+      <section className="flex flex-col gap-6 min-[640px]:flex-row min-[640px]:items-start">
+        <div className="w-48 shrink-0 overflow-hidden rounded-cover shadow-lg min-[640px]:w-56">
           <DeskCover url={card.coverUrl} aspect={1} alt={card.title} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
@@ -85,6 +87,9 @@ function AlbumBody({ detail }: { detail: MediaDetail }) {
             )}
           </p>
           {meta.length > 0 && <p className="text-caption text-muted">{meta.join(" · ")}</p>}
+          {detail.description && (
+            <p className="max-w-[65ch] whitespace-pre-line text-caption leading-relaxed text-muted">{detail.description}</p>
+          )}
           {tracks.length > 0 && (
             <button
               type="button"
@@ -98,11 +103,7 @@ function AlbumBody({ detail }: { detail: MediaDetail }) {
         </div>
       </section>
 
-      {detail.description && (
-        <p className="max-w-[65ch] whitespace-pre-line text-row-title leading-relaxed text-ink">{detail.description}</p>
-      )}
-
-      <ol className="flex flex-col">
+      <ol className="lift flex flex-col rounded-card border-[0.5px] border-line bg-raised p-2">
         {episodes.map((ep, i) => {
           const playing = nowKey === tracks[i].key;
           return (
@@ -112,15 +113,19 @@ function AlbumBody({ detail }: { detail: MediaDetail }) {
                 onClick={() => playQueue(tracks, i)}
                 aria-current={playing ? "true" : undefined}
                 className={cn(
-                  "grid w-full grid-cols-[2.5rem_1fr_auto] items-center gap-3 border-b-[0.5px] border-hairline px-2 py-3 text-left hover:bg-sunken",
+                  "grid w-full grid-cols-[2rem_auto_1fr_auto] items-center gap-3 rounded-panel px-3 py-2 text-left hover:bg-sunken",
                   playing && "bg-accent-soft",
                 )}
               >
                 <span className={cn("font-mono text-numeric", playing ? "text-accent-text" : "text-faint")}>
                   {String(ep.num).padStart(2, "0")}
                 </span>
-                <span className={cn("truncate text-row-title", playing ? "font-semibold text-accent-text" : "text-ink")}>
-                  {ep.title || card.title}
+                <span className="w-9 overflow-hidden rounded-[4px]">
+                  <DeskCover url={card.coverUrl} aspect={1} alt="" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className={cn("truncate text-row-title", playing ? "font-semibold text-accent-text" : "text-ink")}>{ep.title || card.title}</span>
+                  {card.artist && <span className="truncate text-card-sub text-faint">{card.artist}</span>}
                 </span>
                 <span className="font-mono text-numeric text-faint">{clock(ep.durationSeconds)}</span>
               </button>
@@ -139,7 +144,7 @@ function clock(sec?: number): string {
 
 function AlbumSkeleton() {
   return (
-    <div className="flex flex-col gap-6 min-[640px]:flex-row min-[640px]:items-end" aria-busy="true">
+    <div className="flex flex-col gap-6 min-[640px]:flex-row min-[640px]:items-start" aria-busy="true">
       <div className="skeleton aspect-square w-48 shrink-0 rounded-cover min-[640px]:w-56" />
       <div className="flex flex-1 flex-col gap-3">
         <div className="skeleton h-3 w-16 rounded" />

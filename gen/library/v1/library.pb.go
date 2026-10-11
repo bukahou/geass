@@ -625,7 +625,10 @@ func (x *CheckFollowsRequest) GetMediaIds() []int64 {
 type CheckFollowsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 输入 media_ids 中【已追】的子集
-	FollowedIds   []int64 `protobuf:"varint,1,rep,packed,name=followed_ids,json=followedIds,proto3" json:"followed_ids,omitempty"`
+	FollowedIds []int64 `protobuf:"varint,1,rep,packed,name=followed_ids,json=followedIds,proto3" json:"followed_ids,omitempty"`
+	// 这个类型能不能追 (业务规则在 library: 只有多集资源可追)。
+	// ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
+	Followable    bool `protobuf:"varint,2,opt,name=followable,proto3" json:"followable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -665,6 +668,13 @@ func (x *CheckFollowsResponse) GetFollowedIds() []int64 {
 		return x.FollowedIds
 	}
 	return nil
+}
+
+func (x *CheckFollowsResponse) GetFollowable() bool {
+	if x != nil {
+		return x.Followable
+	}
+	return false
 }
 
 type ListFollowUpdatesRequest struct {
@@ -1600,9 +1610,12 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x13CheckFollowsRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1b\n" +
-	"\tmedia_ids\x18\x02 \x03(\x03R\bmediaIds\"9\n" +
+	"\tmedia_ids\x18\x02 \x03(\x03R\bmediaIds\"Y\n" +
 	"\x14CheckFollowsResponse\x12!\n" +
-	"\ffollowed_ids\x18\x01 \x03(\x03R\vfollowedIds\"Q\n" +
+	"\ffollowed_ids\x18\x01 \x03(\x03R\vfollowedIds\x12\x1e\n" +
+	"\n" +
+	"followable\x18\x02 \x01(\bR\n" +
+	"followable\"Q\n" +
 	"\x18ListFollowUpdatesRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +

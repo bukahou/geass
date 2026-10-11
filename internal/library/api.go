@@ -93,7 +93,7 @@ func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.C
 	if ids == nil {
 		ids = []int64{}
 	}
-	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: ids}), nil
+	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: ids, Followable: IsFollowable(req.Msg.GetMediaType())}), nil
 }
 
 func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[libraryv1.ListFollowUpdatesRequest]) (*connect.Response[libraryv1.ListFollowUpdatesResponse], error) {

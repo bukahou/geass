@@ -1,20 +1,22 @@
 /**
  * 登录 / 注册 / 找回密码共用的外框与表单控件 —— 三页同一个样子, ⛔ 不各写一份。
+ * ⭐ 设计稿: 卡片上方一行品牌 (与顶栏同一个 brand-mark), 卡片里是页名「登录 / 注册 / 找回密码」。
  */
 import type { InputHTMLAttributes, ReactNode } from "react";
 
 export function AuthCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="rounded-card border-[0.5px] border-line bg-raised p-6">
-          <div className="mb-6 flex flex-col items-center gap-2">
-            <img src="/logo-512.png" alt="" className="size-12" />
-            <h1 className="font-serif text-page font-black text-ink">{title}</h1>
-          </div>
+      <div className="flex w-full max-w-sm flex-col items-center gap-4">
+        <span className="brand">
+          <span className="brand-mark" aria-hidden />
+          <span>Geass</span>
+        </span>
+        <div className="lift w-full rounded-card border-[0.5px] border-line bg-raised p-6">
+          <h1 className="mb-5 text-center font-serif text-page font-black text-ink">{title}</h1>
           {children}
         </div>
-        {footer && <div className="mt-4 flex justify-center gap-4 text-caption text-muted">{footer}</div>}
+        {footer && <div className="flex justify-center gap-4 text-caption text-muted">{footer}</div>}
       </div>
     </main>
   );

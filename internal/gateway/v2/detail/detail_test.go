@@ -8,6 +8,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	libraryv1 "github.com/bukahou/geass/gen/library/v1"
+	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
@@ -142,28 +144,34 @@ func Test属性_多值拆开(t *testing.T) {
 	}
 }
 
-// ⚠️ 可追类型表与 library 服务里的同名表【必须一致】。
-// ⛔ 不一致的症状: 少了 → 能追的类型上作品页不显示追番态 (用户可见);
-//
-//	多了 → 为不可追的类型多打一次下游拿回一个必然的 false。
-func Test追番态_可追类型表与library一致(t *testing.T) {
-	want := []api.MediaType{
-		api.MediaTypeAnime, api.MediaTypeDrama,
-		api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+// fakeLib 只实现 CheckFollows: 「能不能追」由它说了算 (模拟 library 的业务规则)。
+type fakeLib struct {
+	libraryv1connect.LibraryServiceClient // 嵌入: 未覆盖的方法被调到就 panic
+	followable                            bool
+	followed                              []int64
+}
+
+func (f fakeLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
+	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: f.followed, Followable: f.followable}), nil
+}
+
+// ⭐ 「能不能追」原样取自 library, ⛔ 网关不再按自己的类型表判断 ——
+// 以前网关与前端各有一份, 前端那份把电影 / AV 也当成可追, 出现了一个点了必报错的按钮。
+// 阴性对照: 网关若忽略 followable (例如按类型表恒为 true), 第一段断言失败。
+func Test追番态_能不能追取自library(t *testing.T) {
+	h := &Handler{lib: fakeLib{followable: false}}
+	s := h.myState(context.Background(), api.MediaTypeMovie, 1)
+	if s == nil || s.CanFollow == nil || *s.CanFollow {
+		t.Fatalf("library 说不可追 ⇒ canFollow=false, 实际 %+v", s)
 	}
-	for _, mt := range want {
-		if !followable(mt) {
-			t.Fatalf("%s 应可追", mt)
-		}
+	if s.IsFollowing != nil {
+		t.Fatalf("不可追时不该带 isFollowing, 实际 %v", *s.IsFollowing)
 	}
-	if len(followableTypes) != len(want) {
-		t.Fatalf("可追类型有 %d 项, 期望 %d —— 与 library 的 followableTypes 不一致了", len(followableTypes), len(want))
-	}
-	// ⛔ 没有分集的类型不该问 library。
-	for _, mt := range []api.MediaType{api.MediaTypeMovie, api.MediaTypeAlbum} {
-		if followable(mt) {
-			t.Fatalf("%s 没有分集, 不该被当作可追", mt)
-		}
+
+	h = &Handler{lib: fakeLib{followable: true, followed: []int64{1}}}
+	s = h.myState(context.Background(), api.MediaTypeAnime, 1)
+	if s == nil || s.CanFollow == nil || !*s.CanFollow || s.IsFollowing == nil || !*s.IsFollowing {
+		t.Fatalf("library 说可追且已追 ⇒ canFollow=true, isFollowing=true, 实际 %+v", s)
 	}
 }
 

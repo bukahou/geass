@@ -43,7 +43,7 @@ export function RelatedPanel({ load }: { mediaType: MediaType; load: () => Promi
                 </span>
                 <span className="flex min-w-0 flex-col gap-1 pt-0.5">
                   <span className="line-clamp-2 text-caption text-ink group-hover:text-accent-text">{c.title}</span>
-                  <span className="truncate text-card-sub text-faint">{[cardSubtitle(c, b), c.rating ? `★ ${c.rating.toFixed(1)}` : null].filter(Boolean).join(" · ")}</span>
+                  <span className="truncate text-card-sub text-faint">{cardSubtitle(c, b)}</span>
                 </span>
               </Link>
             ))}

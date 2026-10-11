@@ -147,7 +147,7 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
             ) : (
               <span className="text-caption text-faint">{tw("unavailable")}</span>
             )}
-            <WorkActions mediaType="voice" mediaId={card.mediaId} myState={detail.myState} multiEpisode={false} onPlay={() => {}} showPlay={false} showFollow={false} />
+            <WorkActions mediaType="voice" mediaId={card.mediaId} myState={detail.myState} multiEpisode={false} onPlay={() => {}} showPlay={false} />
           </div>
           {detail.tags.length > 0 && (
             <ul className="flex flex-wrap gap-1.5">

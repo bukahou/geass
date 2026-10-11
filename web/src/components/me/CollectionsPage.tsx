@@ -50,7 +50,7 @@ function CollectionSection({
         (state.data.length === 0 ? (
           <SectionEmpty>{t("collectionsEmpty")}</SectionEmpty>
         ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-x-4 gap-y-6">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-3 gap-y-5 min-[900px]:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] min-[900px]:gap-x-4 min-[900px]:gap-y-6">
             {state.data.map((c) => (
               <li key={c.id}>
                 <CollectionCard collection={c} />
@@ -62,25 +62,32 @@ function CollectionSection({
   );
 }
 
-/** 一摞三张封面 —— 片单的识别符 (iOS CoverStack 同款) */
+/** 扇形三张的位置: 左 / 中 (最上) / 右; 只有一张时放中间 */
+const FAN: React.CSSProperties[] = [
+  { left: 0, top: "8%", rotate: "-6deg", zIndex: 0 },
+  { left: "19%", top: "3%", zIndex: 1 },
+  { left: "38%", top: "8%", rotate: "6deg", zIndex: 2 },
+];
+
+/** 一摞三张封面 —— 片单的识别符 */
 function CollectionCard({ collection }: { collection: Collection }) {
   const t = useTranslations("me");
   const covers = (collection.previewCards ?? []).slice(0, 3);
   return (
     <Link href={`/me/collections/${collection.id}`} className="group flex flex-col gap-2">
-      <div className="relative aspect-square">
-        {covers.length === 0 && <div className="absolute inset-0 rounded-cover bg-sunken" />}
-        {covers
-          .map((c, i) => (
-            <div
-              key={`${c.mediaType}-${c.mediaId}`}
-              className="absolute w-3/5 transition-transform group-hover:-translate-y-1"
-              style={{ left: `${i * 20}%`, top: `${i * 8}%`, zIndex: 3 - i }}
-            >
-              <DeskCover url={c.coverUrl} aspect={2 / 3} alt="" />
-            </div>
-          ))
-          .reverse()}
+      {/* 扇形叠放 (设计稿 .stack): 左右两张各斜 6°, 中间一张压在上面 */}
+      {/* ⚠️ 外框高 1.1 倍宽: 62% 宽的竖版封面高 0.93 倍宽, 再下移 8% —— 4:3 的框装不下, 会压住下面的片单名 */}
+      <div className="relative aspect-[10/11]">
+        {covers.length === 0 && <div className="absolute inset-x-[19%] inset-y-0 rounded-cover bg-sunken" />}
+        {covers.map((c, i) => (
+          <div
+            key={`${c.mediaType}-${c.mediaId}`}
+            className="absolute w-[62%] shadow-[0_6px_16px_rgba(0,0,0,.18)] transition-transform group-hover:-translate-y-1 motion-reduce:transition-none"
+            style={FAN[covers.length === 1 ? 1 : i]}
+          >
+            <DeskCover url={c.coverUrl} aspect={2 / 3} alt="" />
+          </div>
+        ))}
       </div>
       <span className="truncate text-card-title font-semibold text-ink group-hover:text-accent-text">{collection.name}</span>
       <span className="font-mono text-numeric text-faint">{t("itemCount", { n: collection.itemCount })}</span>

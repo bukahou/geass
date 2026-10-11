@@ -101,6 +101,9 @@ message CheckFollowsRequest {
 message CheckFollowsResponse {
   // 输入 media_ids 中【已追】的子集
   repeated int64 followed_ids = 1;
+  // 这个类型能不能追 (业务规则在 library: 只有多集资源可追)。
+  // ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
+  bool followable = 2;
 }
 
 message ListFollowUpdatesRequest {

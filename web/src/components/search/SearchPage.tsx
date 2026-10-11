@@ -29,7 +29,7 @@ import { PageHeader } from "@/components/shell/PageHeader";
 import { workHref } from "@/components/shell/routes";
 import { SongRows } from "@/components/music/SongRows";
 import { PosterGrid } from "@/components/video/PosterGrid";
-import { cardSubtitle } from "@/components/video/cardSubtitle";
+import { cardStat, cardSubtitleParts } from "@/components/video/cardSubtitle";
 
 const MAX_Q = 100;
 /** 分组总览每组几条 (更多走「全部 ›」) */
@@ -199,13 +199,13 @@ function CardGrid({ items }: { items: MediaCard[] }) {
     <ul
       className={cn(
         "grid gap-x-4 gap-y-6",
-        wide ? "grid-cols-[repeat(auto-fill,minmax(200px,1fr))] min-[900px]:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(132px,1fr))] min-[900px]:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]",
+        wide ? "grid-cols-[repeat(auto-fill,minmax(100px,1fr))] min-[900px]:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(100px,1fr))] min-[900px]:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]",
       )}
     >
       {items.map((c) => (
         <li key={`${c.mediaType}-${c.mediaId}`}>
           <Link href={workHref(c.mediaType, c.mediaId)} className="group block">
-            <MediaCardTile card={c} subtitle={cardSubtitle(c, tb)} />
+            <MediaCardTile card={c} subtitle={cardSubtitleParts(c, tb)} stat={cardStat(c, tb)} />
           </Link>
         </li>
       ))}

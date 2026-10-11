@@ -11,12 +11,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
-import { workHref } from "@/components/shell/routes";
 import { useSwapStore } from "@/store/swapStore";
 import { useTranslations } from "next-intl";
 import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
 import { SectionEmpty, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
 import { TwoRowGrid } from "@/components/video/TwoRowGrid";
+import { RowList } from "./VoiceRows";
 import type { Domain, TypeSource } from "./domain";
 
 /** 每段取多少张: 够最宽屏的两行 (约 9 列 × 2) 再给「换一换」留两屏余量 */
@@ -108,31 +108,6 @@ function TypeSection({ domain, src, count }: { domain: Domain; src: TypeSource; 
       )}
     </section>
   );
-}
-
-/** 行列表 (音声): 集号 · 标题 · 系列 / 作者 · 时长 */
-function RowList({ items }: { items: MediaCard[] | null }) {
-  if (!items) return <div className="skeleton h-40 rounded-card" />;
-  return (
-    <div className="lift rounded-card border-[0.5px] border-line bg-raised p-2">
-      {items.map((v, i) => (
-        <Link key={v.mediaId} href={workHref(v.mediaType, v.mediaId)} className="flex items-center gap-3 rounded-panel px-3 py-2.5 hover:bg-sunken">
-          <span className="w-6 text-right font-mono text-numeric text-faint">{v.episodeNo ?? i + 1}</span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-row-title text-ink">{v.title}</span>
-            <span className="truncate text-card-sub text-faint">{[v.series, v.author].filter(Boolean).join(" · ")}</span>
-          </span>
-          <span className="font-mono text-numeric text-faint">{formatDuration(v.durationSeconds)}</span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
-function formatDuration(s?: number): string {
-  if (!s) return "";
-  const m = Math.floor(s / 60), x = s % 60;
-  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 }
 
 /** 分区图标的颜色 (只是区分, 不表达状态) */

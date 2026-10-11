@@ -46,13 +46,14 @@ export function MusicHome() {
         </div>
         <ArtistRow />
         <section className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-baseline gap-3">
+          {/* 「全部专辑 / 全部歌曲」是按钮 (设计稿 zone 工具按钮), 不是段尾的文字链接 */}
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-serif text-section font-extrabold text-ink">{t("albums")}</h2>
             <span className="flex-1" />
-            <Link href="/music/albums" className="text-more text-accent-text hover:underline">
+            <Link href="/music/albums" className="zone-tool">
               {t("allAlbums")}
             </Link>
-            <Link href="/music/songs" className="text-more text-accent-text hover:underline">
+            <Link href="/music/songs" className="zone-tool">
               {t("allSongs")}
             </Link>
           </div>

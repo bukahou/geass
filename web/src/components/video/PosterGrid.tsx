@@ -14,25 +14,29 @@ import type { MediaCard, MediaType } from "@/api/v2/generated/model";
 import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect } from "@/components/desk";
 import { useInfiniteCards, type LoadPage } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
-import { cardSubtitle } from "./cardSubtitle";
+import { cardStat, cardSubtitleParts } from "./cardSubtitle";
 
-const GRID = "grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-6 min-[900px]:grid-cols-[repeat(auto-fill,minmax(164px,1fr))]";
+// 列宽按设计稿: 手机 100 (一行三张) / 宽屏 150
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-3 gap-y-5 min-[900px]:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] min-[900px]:gap-x-4 min-[900px]:gap-y-6";
 
 /**
  * @param skeletonType 加载骨架按哪一类的封面比例画 —— 与真实卡片同形, 内容到来时不跳版
  * @param badgeFor 卡片角标 (如在追的「新 3 集」); 不给则无
  * @param action 卡片上的操作 (如片单的「移出」); 拿到 hide() —— 操作成功后把这张卡从网格里拿掉, ⛔ 不整页重载
+ * @param onTotal 全部翻完时报一次总张数 —— 给没有 total 字段的列表 (维度页) 显示数量; 没翻完不报, ⛔ 不报一个不准的数
  */
 export function PosterGrid({
   loadPage,
   skeletonType = "anime",
   badgeFor,
   action,
+  onTotal,
 }: {
   loadPage: LoadPage;
   skeletonType?: MediaType;
   badgeFor?: (card: MediaCard) => string | undefined;
   action?: (card: MediaCard, hide: () => void) => ReactNode;
+  onTotal?: (n: number) => void;
 }) {
   const t = useTranslations("browse");
   const { items: loaded, status, fetchNext } = useInfiniteCards(loadPage);
@@ -51,6 +55,10 @@ export function PosterGrid({
     return () => io.disconnect();
   }, [status, fetchNext]);
 
+  useEffect(() => {
+    if (status === "done") onTotal?.(items.length);
+  }, [status, items.length, onTotal]);
+
   if (status === "loading" && items.length === 0) return <GridSkeleton mediaType={skeletonType} />;
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
   if (status === "done" && items.length === 0) return <SectionEmpty>{t("grid.empty")}</SectionEmpty>;
@@ -61,7 +69,7 @@ export function PosterGrid({
         {items.map((card) => (
           <li key={keyOf(card)} className="group/item relative">
             <Link href={workHref(card.mediaType, card.mediaId)} className="group block">
-              <MediaCardTile card={card} subtitle={cardSubtitle(card, t)} badge={badgeFor?.(card)} />
+              <MediaCardTile card={card} subtitle={cardSubtitleParts(card, t)} stat={cardStat(card, t)} badge={badgeFor?.(card)} />
             </Link>
             {action?.(card, () => setHidden((h) => new Set(h).add(keyOf(card))))}
           </li>

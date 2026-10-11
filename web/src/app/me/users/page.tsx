@@ -171,7 +171,7 @@ function UserRow({
             {self || star ? (
               <span
                 title={self ? t("noteSelf") : t("noteStar")}
-                className={cn("inline-block size-2.5 rounded-full", on ? "bg-accent" : "border border-line")}
+                className={cn("inline-block size-2.5 rounded-full", on ? "bg-cta-fill" : "border border-line")}
                 aria-label={on ? t("on") : t("off")}
               />
             ) : (
@@ -181,9 +181,10 @@ function UserRow({
                 aria-checked={on}
                 aria-label={t(`perm.${p}`)}
                 onClick={() => onToggle(p)}
-                className={cn("relative inline-flex h-5 w-9 items-center rounded-full transition-colors", on ? "bg-accent" : "bg-line")}
+                // 开关用主操作色 (浅色黑 / 深色白, 设计稿), ⛔ 不用琥珀 —— 琥珀留给「正在进行」的事
+                className={cn("relative inline-flex h-5 w-9 items-center rounded-full transition-colors", on ? "bg-cta-fill" : "bg-line")}
               >
-                <span className={cn("absolute size-4 rounded-full bg-white shadow transition-transform", on ? "translate-x-[18px]" : "translate-x-0.5")} />
+                <span className={cn("absolute size-4 rounded-full shadow transition-transform", on ? "translate-x-[18px] bg-cta-ink" : "translate-x-0.5 bg-white")} />
               </button>
             )}
           </td>

@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * 日记 (/me/diary?month=YYYY-MM) —— 我看过什么, 按月。真理源 (要素): iOS DiaryView。
+ * 日记 (/me/diary?month=YYYY-MM) —— 我看过什么, 按月。真理源: 设计稿 (整站验收, 用户 2026-10-11 裁定照设计稿)。
  *
- *     ‹  2026 年 9 月  ›
- *     12 部 · 48 集 · 31 小时 · 连续 5 天 · 最多的一天 9/28 (9 集)
- *     一 二 三 四 五 六 日
- *     ▢ ▢ ▦ ▦ ▢ ▩ ▢ …                         ← 热力格子: 当天看了几集 (琥珀深浅)
- *     9 月 28 日 周日 · 9 集 · 4 小时
- *        [封面] 棺姬嘉依卡  EP 01–04  1 小时 32 分
+ *     日记                          [2026 年 08 月] [2026 年 09 月] [2026 年 10 月]
+ *     [ 7 部作品 ] [ 9 集 ] [ 1 小时 14 分 ] [ 2 天连续 ]
+ *     日 一 二 三 四 五 六
+ *     ▢ ▢ [▣▣ 2 部] ▢ …                     ← 有记录的格子: 当天作品的小封面 (最多 3 张) + 「N 部」
+ *     9 月 8 日 周二 · 1 集 · 1 分钟          ← 按日期正序
+ *        [封面] 棺姬嘉依卡  动漫 · EP 01–04  1 小时 32 分
  *
  * ⭐ 聚合 (按天分组、合计、连续天数) 全在后端 history 服务; 前端只排版。
  * ⭐ 月份按 JST 切 —— 与后端按 JST 切日同一口径, 人在国外时日期也不会错一天。
@@ -17,11 +17,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { getDiary, getDiarySummary } from "@/api/v2/generated/diary/diary";
 import type { DiaryDay, DiaryEntry, DiarySummary } from "@/api/v2/generated/model";
-import { DeskCover, SectionEmpty, SectionFailure, coverAspect, useSection } from "@/components/desk";
+import { DeskCover, ScopeChip, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { workHref } from "@/components/shell/routes";
@@ -59,26 +58,26 @@ function DiaryContent() {
   const [y, m] = month.split("-").map(Number);
   const go = (next: string) => router.push(next === now ? pathname : `${pathname}?month=${next}`, { scroll: false });
 
+  // 上月 / 本月 / 下月; ⛔ 不能翻到未来的月份 —— 那里必然是空的
+  const pills = [shiftMonth(month, -1), month, shiftMonth(month, 1)].filter((x) => x <= now);
   return (
     <>
-      <PageHeader title={t("links.diary")} />
-      <div className="mx-auto flex w-full max-w-[900px] flex-col gap-8 px-4 py-6 min-[900px]:px-8">
-        <div className="flex items-center justify-center gap-4">
-          <button type="button" onClick={() => go(shiftMonth(month, -1))} aria-label={t("diary.prev")} className="rounded-full p-2 text-muted hover:bg-sunken hover:text-ink">
-            <ChevronLeft className="size-5" />
-          </button>
-          <span className="min-w-40 text-center font-serif text-section font-extrabold text-ink">{t("diary.month", { y, m })}</span>
-          {/* ⛔ 不能翻到未来的月份 —— 那里必然是空的 */}
-          <button
-            type="button"
-            onClick={() => go(shiftMonth(month, 1))}
-            disabled={month >= now}
-            aria-label={t("diary.next")}
-            className="rounded-full p-2 text-muted hover:bg-sunken hover:text-ink disabled:opacity-30"
-          >
-            <ChevronRight className="size-5" />
-          </button>
-        </div>
+      <PageHeader
+        title={t("links.diary")}
+        actions={
+          <span className="flex flex-wrap justify-end gap-1.5">
+            {pills.map((x) => {
+              const [py, pm] = x.split("-").map(Number);
+              return (
+                <ScopeChip key={x} selected={x === month} onClick={() => go(x)}>
+                  {t("diary.monthPill", { y: py, m: String(pm).padStart(2, "0") })}
+                </ScopeChip>
+              );
+            })}
+          </span>
+        }
+      />
+      <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-4 py-6 min-[900px]:px-8">
         <MonthView key={month} month={month} />
       </div>
     </>
@@ -94,7 +93,9 @@ function MonthView({ month }: { month: string }) {
     <>
       {summary.state.status === "failed" && <SectionFailure onRetry={summary.reload} />}
       {summary.state.status === "loading" && <div className="skeleton h-48 rounded-card" aria-busy="true" />}
-      {summary.state.status === "loaded" && <Summary month={month} s={summary.state.data} />}
+      {summary.state.status === "loaded" && <Summary s={summary.state.data} />}
+      {days.state.status === "loading" && <div className="skeleton h-80 rounded-card" aria-busy="true" />}
+      {days.state.status === "loaded" && <Calendar month={month} days={days.state.data} />}
 
       <section className="flex flex-col gap-6">
         {days.state.status === "failed" && <SectionFailure onRetry={days.reload} />}
@@ -103,7 +104,7 @@ function MonthView({ month }: { month: string }) {
             <SectionEmpty>{t("diary.empty")}</SectionEmpty>
           ) : (
             [...days.state.data]
-              .sort((a, b) => (a.date < b.date ? 1 : -1)) // 最近的一天在最上面 (展示顺序)
+              .sort((a, b) => (a.date < b.date ? -1 : 1)) // 按日期正序 (设计稿; 展示顺序)
               .map((d) => <DayBlock key={d.date} day={d} />)
           ))}
       </section>
@@ -111,7 +112,7 @@ function MonthView({ month }: { month: string }) {
   );
 }
 
-function Summary({ month, s }: { month: string; s: DiarySummary }) {
+function Summary({ s }: { s: DiarySummary }) {
   const t = useTranslations("me");
   const tw = useTranslations("work");
   const stats: [string, string][] = [
@@ -121,11 +122,11 @@ function Summary({ month, s }: { month: string; s: DiarySummary }) {
     [String(s.streakDays), t("diary.streak")],
   ];
   return (
-    <section className="flex flex-col gap-5 rounded-card border-[0.5px] border-line bg-raised p-5">
-      <dl className="grid grid-cols-2 gap-4 min-[600px]:grid-cols-4">
+    <section className="flex flex-col gap-2">
+      <dl className="grid grid-cols-2 gap-3 min-[600px]:grid-cols-4">
         {stats.map(([v, label]) => (
-          <div key={label} className="flex flex-col gap-0.5">
-            <dt className="order-2 text-caption text-muted">{label}</dt>
+          <div key={label} className="lift flex flex-col gap-0.5 rounded-card border-[0.5px] border-line bg-raised px-4 py-3.5">
+            <dt className="order-2 text-caption text-faint">{label}</dt>
             <dd className="order-1 font-serif text-stat font-black text-ink">{v}</dd>
           </div>
         ))}
@@ -133,47 +134,56 @@ function Summary({ month, s }: { month: string; s: DiarySummary }) {
       {s.busiestDate && s.busiestEpisodes ? (
         <p className="text-caption text-muted">{t("diary.busiest", { date: s.busiestDate.slice(5).replace("-", "/"), n: s.busiestEpisodes })}</p>
       ) : null}
-      <Heatmap month={month} counts={new Map(s.days.map((d) => [d.date, d.episodes]))} />
     </section>
   );
 }
 
-/** 热力日历: 一周从周一开始; 没记录的日子是空格 (前端排版) */
-function Heatmap({ month, counts }: { month: string; counts: Map<string, number> }) {
+/**
+ * 日历: 一周从周日开始 (设计稿); 有记录的格子放当天作品的小封面 (最多 3 张) + 「N 部」。
+ * ⚠️ 后端只返回有记录的天, 没记录的格子是前端补的空格 (排版, 不是数据)。手机上格子窄, 只留「N 部」。
+ */
+function Calendar({ month, days }: { month: string; days: DiaryDay[] }) {
   const t = useTranslations("me.diary");
   const [y, m] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const firstWeekday = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // 周一 = 0
-  const max = Math.max(1, ...counts.values());
+  const firstWeekday = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(); // 周日 = 0
+  const byDate = new Map(days.map((d) => [d.date, d]));
   const cells: (number | null)[] = [...Array(firstWeekday).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
 
   return (
     <div className="grid grid-cols-7 gap-1.5">
-      {(["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const).map((w) => (
-        <span key={w} className="text-center text-card-sub text-faint">
+      {(["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const).map((w) => (
+        <span key={w} className="pb-0.5 text-center text-card-sub text-faint">
           {t(`weekday.${w}`)}
         </span>
       ))}
       {cells.map((day, i) => {
         if (day === null) return <span key={`pad-${i}`} />;
         const date = `${month}-${String(day).padStart(2, "0")}`;
-        const n = counts.get(date) ?? 0;
-        // 4 档深浅: 0 / 少 / 中 / 多 (相对本月最多的一天)
-        const level = n === 0 ? 0 : n / max <= 0.34 ? 1 : n / max <= 0.67 ? 2 : 3;
+        const d = byDate.get(date);
         return (
-          <span
+          <div
             key={date}
-            title={n ? t("dayTitle", { date: `${m}/${day}`, n }) : `${m}/${day}`}
+            title={d ? t("dayTitle", { date: `${m}/${day}`, n: d.episodes }) : undefined}
             className={cn(
-              "flex aspect-square items-center justify-center rounded-md font-mono text-numeric",
-              level === 0 && "bg-sunken text-faint",
-              level === 1 && "bg-accent-soft text-accent-text",
-              level === 2 && "bg-accent/60 text-cta-ink",
-              level === 3 && "bg-accent text-cta-ink",
+              "flex min-h-[60px] flex-col gap-1 rounded-panel border-[0.5px] bg-raised p-1.5 text-card-sub min-[700px]:min-h-[84px]",
+              d ? "border-accent" : "border-hairline",
             )}
           >
-            {day}
-          </span>
+            <span className="font-mono text-numeric text-faint">{day}</span>
+            {d && (
+              <>
+                <span className="hidden gap-[3px] min-[700px]:flex">
+                  {d.entries.slice(0, 3).map((e, k) => (
+                    <span key={k} className="w-[22px] overflow-hidden rounded-[3px] bg-sunken">
+                      <DeskCover url={e.card?.coverUrl ?? ""} aspect={2 / 3} alt="" />
+                    </span>
+                  ))}
+                </span>
+                <span className="text-ink">{t("titlesN", { n: d.entries.length })}</span>
+              </>
+            )}
+          </div>
         );
       })}
     </div>
@@ -201,6 +211,7 @@ function DayBlock({ day }: { day: DiaryDay }) {
 
 function DiaryRow({ entry }: { entry: DiaryEntry }) {
   const tw = useTranslations("work");
+  const typeLabel = useMediaTypeLabel();
   const card = entry.card;
   const ep = entry.episodeFrom === entry.episodeTo ? `EP ${pad(entry.episodeFrom)}` : `EP ${pad(entry.episodeFrom)}–${pad(entry.episodeTo)}`;
   return (
@@ -215,7 +226,7 @@ function DiaryRow({ entry }: { entry: DiaryEntry }) {
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-row-title text-ink">{card?.title ?? "—"}</span>
-          <span className="font-mono text-numeric text-faint">{ep}</span>
+          <span className="truncate text-card-sub text-faint">{typeLabel(entry.mediaType)} · {ep}</span>
         </span>
         <span className="font-mono text-numeric text-faint">{formatDuration(entry.seconds, tw)}</span>
       </Link>

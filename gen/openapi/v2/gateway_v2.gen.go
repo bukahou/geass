@@ -1056,12 +1056,17 @@ type MediaType string
 // 调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
 type MyMediaState struct {
+	// CanFollow 这部作品能不能「追」(只有多集资源可追, 规则在 library 服务)。
+	// ⭐ 客户端据此决定显不显示「在追」按钮, ⛔ 不要自己维护一份可追类型清单。
+	// 取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
+	CanFollow *bool `json:"canFollow,omitempty"`
+
 	// Episode 上次看到第几集
 	Episode     *int  `json:"episode,omitempty"`
 	IsCompleted *bool `json:"isCompleted,omitempty"`
 	IsFavorited *bool `json:"isFavorited,omitempty"`
 
-	// IsFollowing ⚠️ 仅多集资源有意义 (电影/专辑不可追), 那些类型上恒为 false
+	// IsFollowing 仅 canFollow 为 true 时出现
 	IsFollowing     *bool    `json:"isFollowing,omitempty"`
 	ProgressPercent *float64 `json:"progressPercent,omitempty"`
 
