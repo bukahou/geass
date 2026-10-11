@@ -1,6 +1,6 @@
 // Package config 是 gateway 服务的运行时配置。
 //
-// 跟其他服务不同: 无 DB, 无业务参数, 主要是 5 个下游服务地址 + CORS + 公开 path allowlist。
+// 跟其他服务不同: 无 DB, 无业务参数, 主要是下游服务地址 + CORS + REST 公开 / 受限路径表。
 package config
 
 import (
@@ -46,33 +46,13 @@ type Config struct {
 	AkashaCookieSecret string `env:"GEASS_AKASHA_COOKIE_SECRET"`
 	// AkashaCookieSecure 生产必须 true。
 	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE" envDefault:"false"`
-	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geassv3.bukahou.com。
+	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geass.bukahou.com。
 	// token 以 URL fragment 形式带过去 —— fragment 永远不发给服务器。
 	FrontendBaseURL string `env:"GEASS_FRONTEND_BASE_URL" envDefault:"http://localhost:3000"`
 
 	// ========== CORS ==========
 	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,http://localhost:3000"
 	CORSAllowedOrigins string `env:"GEASS_GATEWAY_CORS_ORIGINS" envDefault:"*"`
-
-	// ========== Public Path Allowlist ==========
-	// 不需要验签的 Connect service 前缀 (逗号分隔)。
-	// gateway middleware 命中前缀直接放行, 不调 auth.Verify。
-	//
-	// 默认包含:
-	//   - auth.v1.AuthService.*    (Verify/Sign 自身, 防循环验签)
-	//   - user.v1.AuthService.*    (Login/Register/Logout/Refresh, 未登录)
-	//   - media.*                  (所有资源浏览公开)
-	//   - tag.v1.TagService.*      (标签字典公开)
-	//
-	// user.v1.UserService 中 4 个未登录 RPC (ForgotPassword/ResetPassword/VerifyEmail/SendVerifyEmail)
-	// 走 path 后缀 allowlist (见 PublicPathSuffixes)。
-	// 注: 前缀格式跟 Connect path 一致, "<service>/" 分隔 service 和 method。
-	// 例: "user.v1.AuthService/" 匹配所有 "user.v1.AuthService/<Method>"
-	// "media." 一条前缀覆盖所有 media 资源 (含 anime/drama/av/uraanime/album/tag)
-	PublicServicePrefixes string `env:"GEASS_GATEWAY_PUBLIC_PREFIXES" envDefault:"auth.v1.AuthService/,user.v1.AuthService/,media."`
-
-	// 完整路径后缀 allowlist (针对个别 UserService RPC 未登录可用)
-	PublicPathSuffixes string `env:"GEASS_GATEWAY_PUBLIC_SUFFIXES" envDefault:"user.v1.UserService/ForgotPassword,user.v1.UserService/ResetPassword,user.v1.UserService/VerifyEmail"`
 
 	// ========== REST (/api/*) 鉴权分类 ==========
 	// 三类: 公开前缀 (放行) / 受限前缀 (登录 + 具备对应权限) / 其余默认需登录。
@@ -135,9 +115,11 @@ type Config struct {
 	// 都没有 /api/v2, 于是它落到"其余一律需登录"。这是有意的:
 	// v2 的每个端点都为登录后的客户端设计 (片库按权限出段、搜索按权限出组),
 	// 匿名访问拿到的会是一个【看起来内容很少】的库, 那比 401 更难排查。
-	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip"`
+	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip,/api/v2/browse/voice"`
 	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
-	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin"`
+	// ⭐ /api/v2/admin = v2 人员管理 (2026-10-10, Web 与 iOS 看齐)。⚠️ 集群 ConfigMap 目前不覆盖此项;
+	//   将来若覆盖, 必须带上 /api/v2/admin, 否则 v2 人员管理只剩下游一道门。
+	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin,/api/v2/admin"`
 
 	// ========== 吊销纪元 (批次三 D1) ==========
 	//
@@ -197,16 +179,6 @@ func (c Config) CORSOrigins() []string {
 		}
 	}
 	return out
-}
-
-// PublicPrefixList 解析逗号分隔的 service 前缀 allowlist。
-func (c Config) PublicPrefixList() []string {
-	return splitCommaList(c.PublicServicePrefixes)
-}
-
-// PublicSuffixList 解析逗号分隔的 path 后缀 allowlist。
-func (c Config) PublicSuffixList() []string {
-	return splitCommaList(c.PublicPathSuffixes)
 }
 
 // RESTPublicPrefixList 解析 REST 公开前缀 (放行, 不验签)。

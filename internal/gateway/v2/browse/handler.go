@@ -4,12 +4,12 @@ import (
 	"context"
 
 	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	tagv1 "github.com/bukahou/geass/gen/media/tag/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
@@ -381,10 +381,10 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 
 // ===== threed =====
 
-// GetThreedRelated GET /api/v2/browse/threed/{id}/related — 同题材。
+// GetThreedRelated GET /api/v2/browse/threed/{id}/related — 同系列 / 同社团 / 同题材。
 //
-// ⚠️ "同工作室"待第二批: studio 填充 21/29 且平均每室 7 部 (有价值),
-// 但下游 threed 服务无 ListByStudio, 而第一批承诺零下游改动。
+// ⭐ 2026-10-05 起 studio 全量有值 (网友作品写作者名), 下游补了 ListByStudio / ListBySeries。
+// 顺序: 同系列 (前後編, 最相关) → 同社团 → 同题材。
 func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelatedRequestObject) (api.GetThreedRelatedResponseObject, error) {
 	id := req.Id
 	self, err := h.media.Threed.GetByID(ctx, client.NewMediaRequest(ctx, &threedv1.GetByIDRequest{Id: id}))
@@ -393,8 +393,33 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 	}
 	d := self.Msg.GetDetail()
 	tagIDs := d.GetTagIds()
+	series, studio := d.GetThreed().GetSeries(), d.GetThreed().GetStudio()
 
 	gs := []group{
+		{
+			key: "sameSeries", label: "同一系列", value: series,
+			field: api.FacetFieldSeries, typ: api.MediaTypeThreed,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx,
+					&threedv1.ListBySeriesRequest{Series: series, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromThreed(r.Msg.GetPage().GetItems()), nil
+			},
+		},
+		{
+			key: "sameStudio", label: "同一社团", value: studio,
+			field: api.FacetFieldStudio, typ: api.MediaTypeThreed,
+			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
+				r, err := h.media.Threed.ListByStudio(ctx, client.NewMediaRequest(ctx,
+					&threedv1.ListByStudioRequest{Studio: studio, Page: 1, PageSize: relatedPage}))
+				if err != nil {
+					return nil, err
+				}
+				return shared.CardsFromThreed(r.Msg.GetPage().GetItems()), nil
+			},
+		},
 		{
 			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeThreed, values: int64sToStrs(tagIDs),
@@ -468,36 +493,37 @@ func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequ
 // GetAlbumRelated GET /api/v2/browse/album/{id}/related — 同歌手 / 同分类。
 func (h *Handler) GetAlbumRelated(ctx context.Context, req api.GetAlbumRelatedRequestObject) (api.GetAlbumRelatedResponseObject, error) {
 	id := req.Id
-	self, err := h.media.Album.GetByID(ctx, client.NewMediaRequest(ctx, &albumv1.GetByIDRequest{Id: id}))
+	self, err := h.media.Music.GetAlbum(ctx, client.NewMediaRequest(ctx, &musicv1.GetAlbumRequest{Id: id}))
 	if err != nil {
 		return nil, err
 	}
-	a := self.Msg.GetDetail().GetAlbum()
-	artist, category := a.GetArtist(), a.GetCategory()
+	a := self.Msg.GetAlbum()
+	// ⚠️ 用主歌手本名跳转, ⛔ 不是 artist_display —— 见 facet.go 里那条注释。
+	artist, category := a.GetPrimaryArtistName(), a.GetCategory()
 
 	gs := []group{
 		{
 			key: "sameArtist", label: "同一歌手", value: artist,
 			field: api.FacetFieldArtist, typ: api.MediaTypeAlbum,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.Album.SearchByArtist(ctx, client.NewMediaRequest(ctx,
-					&albumv1.SearchByArtistRequest{Artist: artist, Page: 1, PageSize: relatedPage}))
+				r, err := h.media.Music.ListAlbumsByArtist(ctx, client.NewMediaRequest(ctx,
+					&musicv1.ListAlbumsByArtistRequest{Artist: artist, Page: 1, PageSize: relatedPage}))
 				if err != nil {
 					return nil, err
 				}
-				return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()), nil
+				return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()), nil
 			},
 		},
 		{
 			key: "sameCategory", label: "同一分类", value: category,
 			field: api.FacetFieldCategory, typ: api.MediaTypeAlbum,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.Album.ListByCategory(ctx, client.NewMediaRequest(ctx,
-					&albumv1.ListByCategoryRequest{Category: category, Page: 1, PageSize: relatedPage}))
+				r, err := h.media.Music.ListAlbumsByCategory(ctx, client.NewMediaRequest(ctx,
+					&musicv1.ListAlbumsByCategoryRequest{Category: category, Page: 1, PageSize: relatedPage}))
 				if err != nil {
 					return nil, err
 				}
-				return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()), nil
+				return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()), nil
 			},
 		},
 	}

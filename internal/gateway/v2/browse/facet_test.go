@@ -37,7 +37,7 @@ func facetReq(mt api.MediaType, f api.FacetField) api.BrowseByFacetRequestObject
 func Test门禁_无权者取成人维度被拒(t *testing.T) {
 	h := &Handler{}
 	for _, mt := range []api.MediaType{
-		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
 	} {
 		ctx := shared.WithPermissionSet(context.Background()) // 登录但无 content:adult
 		_, err := h.BrowseByFacet(ctx, facetReq(mt, api.FacetFieldTag))
@@ -72,7 +72,7 @@ func Test门禁_非成人类型不受影响(t *testing.T) {
 // REST_ROLE_PREFIXES 一一对应。少一个 = 那个类型的内容对所有登录用户可见。
 func Test门禁_成人类型清单不缺项(t *testing.T) {
 	want := []api.MediaType{
-		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
 	}
 	for _, mt := range want {
 		if !shared.IsAdultType(mt) {
@@ -141,7 +141,7 @@ func Test推荐维度_byFacet支持季度(t *testing.T) {
 func Test标签清单_成人类型需要权限(t *testing.T) {
 	h := &Handler{}
 	for _, mt := range []api.MediaType{
-		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
 	} {
 		ctx := shared.WithPermissionSet(context.Background())
 		_, err := h.ListMediaTags(ctx, api.ListMediaTagsRequestObject{MediaType: mt})
@@ -157,7 +157,7 @@ func Test标签清单_成人类型需要权限(t *testing.T) {
 func Test标签清单_无标签维度的类型报400(t *testing.T) {
 	h := &Handler{}
 	ctx := shared.WithPermissionSet(context.Background())
-	_, err := h.fetchTagCounts(ctx, api.MediaTypeAlbum, 10)
+	_, err := h.fetchTagCounts(ctx, api.MediaTypeAlbum, 10, "")
 	if got := code(t, err); got != connect.CodeInvalidArgument {
 		t.Fatalf("album 没有标签表, 期望 invalid_argument, 实际 %s", got)
 	}

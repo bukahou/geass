@@ -1,1 +1,0 @@
-export { GlobalSearchOverlay } from "./GlobalSearchOverlay";

@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func (f *fakeRepo) InsertFollow(_ context.Context, x *Follow) error {
 func (f *fakeRepo) DeleteFollow(context.Context, binuuid.ID, string, int64) (int64, error) {
 	return 0, nil
 }
-func (f *fakeRepo) ListFollows(context.Context, binuuid.ID, string, int, int) ([]*Follow, int64, error) {
+func (f *fakeRepo) ListFollows(context.Context, binuuid.ID, []string, int, int) ([]*Follow, int64, error) {
 	return f.follows, int64(len(f.follows)), nil
 }
 func (f *fakeRepo) SelectFollowedIDs(context.Context, binuuid.ID, string, []int64) ([]int64, error) {
@@ -62,13 +63,28 @@ func (f *fakeRepo) DeleteCollection(context.Context, binuuid.ID, int64) (int64, 
 	f.delCalls++
 	return 1, nil
 }
-func (f *fakeRepo) ListItems(_ context.Context, id int64, _, _ int) ([]*CollectionItem, int64, error) {
-	return f.items[id], int64(len(f.items[id])), nil
+
+// ⚠️ 忠实于真实仓储: types 非空时按类型过滤 —— 替身忽略它就验不出领域过滤 (见 feedback: 测试替身必须忠实)
+func keepTypes(items []*CollectionItem, types []string) []*CollectionItem {
+	if len(types) == 0 {
+		return items
+	}
+	var out []*CollectionItem
+	for _, it := range items {
+		if slices.Contains(types, it.MediaType) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
-func (f *fakeRepo) PreviewItems(_ context.Context, ids []int64, per int) (map[int64][]*CollectionItem, error) {
+func (f *fakeRepo) ListItems(_ context.Context, id int64, types []string, _, _ int) ([]*CollectionItem, int64, error) {
+	v := keepTypes(f.items[id], types)
+	return v, int64(len(v)), nil
+}
+func (f *fakeRepo) PreviewItems(_ context.Context, ids []int64, per int, types []string) (map[int64][]*CollectionItem, error) {
 	out := map[int64][]*CollectionItem{}
 	for _, id := range ids {
-		v := f.items[id]
+		v := keepTypes(f.items[id], types)
 		if len(v) > per {
 			v = v[:per]
 		}
@@ -76,10 +92,10 @@ func (f *fakeRepo) PreviewItems(_ context.Context, ids []int64, per int) (map[in
 	}
 	return out, nil
 }
-func (f *fakeRepo) CountItems(_ context.Context, ids []int64) (map[int64]int, error) {
+func (f *fakeRepo) CountItems(_ context.Context, ids []int64, types []string) (map[int64]int, error) {
 	out := map[int64]int{}
 	for _, id := range ids {
-		out[id] = len(f.items[id])
+		out[id] = len(keepTypes(f.items[id], types))
 	}
 	return out, nil
 }
@@ -173,7 +189,7 @@ func Test更新_只报出了新集的(t *testing.T) {
 			"anime": {1: 7, 2: 12}, "drama": {9: 5},
 		}}, nil)
 
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +212,7 @@ func Test更新_没看过的也报(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}}},
 		fakeWatched{m: map[string]map[int64]int32{"anime": {}}}, nil)
-	got, _ := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if len(got) != 1 || got[0].NewCount != 5 {
 		t.Fatalf("追了没看过应报 5 集全新, 实际 %+v", got)
 	}
@@ -210,7 +226,7 @@ func Test更新_history失败时降级而非消失(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8}}},
 		fakeWatched{err: errors.New("history 挂了")}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatalf("history 失败不该让整个请求失败: %v", err)
 	}
@@ -224,7 +240,7 @@ func Test更新_media失败时该类型省略(t *testing.T) {
 	repo := newRepo()
 	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
 	s := NewLibraryService(repo, fakeEpisodes{err: errors.New("media 挂了")}, fakeWatched{}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatalf("单类型失败不该让整个请求失败: %v", err)
 	}
@@ -260,7 +276,7 @@ func Test片单_内置片单不可改(t *testing.T) {
 		t.Fatal("被拒的删除不该打到 repository")
 	}
 	// ⭐ 内置片单【打得开】—— 这正是上一版做不到的事 (id=0 是非法请求)。
-	v, items, _, err := s.GetCollection(context.Background(), u, auto, 1, 10)
+	v, items, _, err := s.GetCollection(context.Background(), u, auto, nil, 1, 10)
 	if err != nil {
 		t.Fatalf("内置片单应能打开, 实际 %v", err)
 	}
@@ -335,7 +351,7 @@ func Test片单_内置片单排在最前且不入库(t *testing.T) {
 	repo.colls[5] = &Collection{ID: 5, Kind: KindManual, Name: "手建的"}
 	s := NewLibraryService(repo, nil, nil, nil)
 
-	got, err := s.ListCollections(context.Background(), uid(t), "")
+	got, err := s.ListCollections(context.Background(), uid(t), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +397,7 @@ func Test更新_带出更新时间且缺失时为空(t *testing.T) {
 		},
 		fakeWatched{}, nil)
 
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), 0)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,5 +410,83 @@ func Test更新_带出更新时间且缺失时为空(t *testing.T) {
 	}
 	if byType["ura_anime"].LatestAt != "" {
 		t.Fatalf("里番没有 updated_at, latestAt 应为空, 实际 %q", byType["ura_anime"].LatestAt)
+	}
+}
+
+// ⭐ 领域过滤 (2026-10-11): 只要公开类型时, 私密类型的追番即使有新集也不报 —— 公开的首页 / 在追角标不露私密作品。
+func Test更新_按类型集合过滤(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}, {MediaType: "threed", MediaID: 2}}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}, "threed": {2: 3}}},
+		fakeWatched{m: map[string]map[int64]int32{}}, nil)
+	got, _ := s.ListFollowUpdates(context.Background(), uid(t), []string{"anime", "drama"}, 0)
+	if len(got) != 1 || got[0].Media.MediaType != "anime" {
+		t.Fatalf("只要 anime/drama 时应只报 anime, 实际 %+v", got)
+	}
+	// 阳性对照: 不过滤时两部都报 (否则上面可能是 threed 本来就没被算出更新)
+	if all, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0); len(all) != 2 {
+		t.Fatalf("不过滤时应报 2 部, 实际 %+v", all)
+	}
+}
+
+type listFavs []MediaRef
+
+func (f listFavs) ListFavorites(context.Context, int) ([]MediaRef, error) { return f, nil }
+
+// ⭐⭐ 内容领域 (2026-10-11 用户裁定 片单 A): 片单只算领域内的成员 —— 计数、预览、内置片单都一样;
+// 成员全在领域外的手建片单整条不出现 (公开页上看不到私密片单, 私密领域里才看得到)。
+func Test片单_按领域过滤成员(t *testing.T) {
+	public := []string{"anime", "drama", "movie", "album"}
+	private := []string{"av", "ura_anime", "threed", "clip"}
+	repo := newRepo()
+	repo.colls[5] = &Collection{ID: 5, Kind: KindManual, Name: "混合"}
+	repo.colls[6] = &Collection{ID: 6, Kind: KindManual, Name: "全私密"}
+	repo.colls[7] = &Collection{ID: 7, Kind: KindManual, Name: "空的"}
+	repo.items[5] = []*CollectionItem{{CollectionID: 5, MediaType: "av", MediaID: 1}, {CollectionID: 5, MediaType: "anime", MediaID: 2}}
+	repo.items[6] = []*CollectionItem{{CollectionID: 6, MediaType: "av", MediaID: 3}}
+	s := NewLibraryService(repo, nil, nil, listFavs{{MediaType: "av", MediaID: 9}, {MediaType: "anime", MediaID: 8}})
+	byName := func(vs []CollectionView) map[string]CollectionView {
+		m := map[string]CollectionView{}
+		for _, v := range vs {
+			m[v.Name] = v
+		}
+		return m
+	}
+
+	pub, err := s.ListCollections(context.Background(), uid(t), "", public)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := byName(pub)
+	if v := m["混合"]; v.ItemCount != 1 || len(v.Preview) != 1 || v.Preview[0].MediaType != "anime" {
+		t.Fatalf("公开: 混合片单应只算 anime (1 部, 预览 1 张), 实际 %+v", v)
+	}
+	if _, ok := m["全私密"]; ok {
+		t.Fatalf("公开: 成员全是私密的片单不应出现")
+	}
+	if _, ok := m["空的"]; !ok {
+		t.Fatalf("公开: 真正空的片单照常出现 (阳性对照: 不是把空片单一并滤掉了)")
+	}
+	if v := m["我的收藏"]; v.ItemCount != 1 {
+		t.Fatalf("公开: 内置「我的收藏」应只算 anime 1 部, 实际 %d", v.ItemCount)
+	}
+
+	priv, _ := s.ListCollections(context.Background(), uid(t), "", private)
+	m = byName(priv)
+	if v, ok := m["全私密"]; !ok || v.ItemCount != 1 {
+		t.Fatalf("私密: 全私密片单应出现且 1 部, 实际 %+v ok=%v", v, ok)
+	}
+	if v := m["混合"]; v.ItemCount != 1 || v.Preview[0].MediaType != "av" {
+		t.Fatalf("私密: 混合片单应只算 av, 实际 %+v", v)
+	}
+
+	// 详情: 成员与数量同一口径
+	v, items, total, err := s.GetCollection(context.Background(), uid(t), 5, public, 1, 10)
+	if err != nil || total != 1 || len(items) != 1 || items[0].MediaType != "anime" || v.ItemCount != 1 {
+		t.Fatalf("公开详情: 应只有 anime 1 部, 实际 total=%d items=%+v count=%d err=%v", total, items, v.ItemCount, err)
+	}
+	if _, items, _, _ := s.GetCollection(context.Background(), uid(t), AutoIDFavorites, private, 1, 10); len(items) != 1 || items[0].MediaType != "av" {
+		t.Fatalf("私密: 内置「我的收藏」详情应只有 av, 实际 %+v", items)
 	}
 }

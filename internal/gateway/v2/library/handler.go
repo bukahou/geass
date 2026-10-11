@@ -19,6 +19,7 @@ import (
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
@@ -137,8 +138,15 @@ func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) 
 			return nil
 		}
 		return put(shared.CardsFromClip(r.Msg.GetItems()))
+	case "album":
+		// ⭐ 2026-09-16 补上: 新表有 ListAlbumsByIDs 了, 片单里的专辑不再是空缺。
+		r, err := m.Music.ListAlbumsByIDs(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromMusicAlbum(r.Msg.GetItems()))
 	}
-	// ⚠️ album 走 ListByIDs 在下游没有对应 RPC —— 片单里的专辑暂时补不出卡片。
-	// ⛔ 不编一张空卡: 客户端点进去会拿到 404。第二批补 Album.ListByIDs 时接上。
+	// ⚠️ song 不进片单: 下游 collection_items 的 media_type 白名单里没有它。
+	// ⛔ 不编一张空卡 —— 客户端点进去会拿到 404。
 	return nil
 }

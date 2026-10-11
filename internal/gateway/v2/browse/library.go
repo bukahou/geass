@@ -5,14 +5,15 @@ import (
 	"sync"
 
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -68,14 +69,18 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			return shared.CardsFromMovie(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
 		}},
 		{api.MediaTypeAlbum, func(ctx context.Context) ([]api.MediaCard, int, error) {
-			// ⚠️ 用 ListByOrder 而不是 ListAll —— 后者【没有 order_by 参数】,
-			// 拿到的顺序由下游默认排序决定, ⛔ 不是"最新入库"。
-			r, err := h.media.Album.ListByOrder(ctx, client.NewMediaRequest(ctx, &albumv1.ListByOrderRequest{
-				OrderBy: albumv1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			// ⭐ 新表按【发行日】倒序 (最新发行在前), 与其余类型的"最新入库"口径【刻意不同】。
+			//
+			// ⚠️ 理由是实测 (2026-09-16): 音乐是重建后一次性导入的, 122 张专辑的
+			// created_at 只有 4 个取值, 64 张与 58 张分别挤在两分钟里 ⇒ 按入库时间排
+			// 等于按 id 排, "最新"这个词就没有意义了。而 release_date 122 张【无空值】,
+			// 是这张表上唯一有区分度的时间。
+			r, err := h.media.Music.ListAlbumsByOrder(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByOrderRequest{
+				Page: 1, PageSize: libraryPreview}))
 			if err != nil {
 				return nil, 0, err
 			}
-			return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+			return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
 		}},
 		{api.MediaTypeAv, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Av.ListByOrder(ctx, client.NewMediaRequest(ctx, &avv1.ListByOrderRequest{
@@ -108,6 +113,14 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 				return nil, 0, err
 			}
 			return shared.CardsFromClip(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
+		}},
+		{api.MediaTypeVoice, func(ctx context.Context) ([]api.MediaCard, int, error) {
+			r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
+				OrderBy: voicev1.OrderField_ORDER_FIELD_CREATED_AT, Page: 1, PageSize: libraryPreview}))
+			if err != nil {
+				return nil, 0, err
+			}
+			return shared.CardsFromVoice(r.Msg.GetPage().GetItems()), int(r.Msg.GetPage().GetTotal()), nil
 		}},
 	}
 

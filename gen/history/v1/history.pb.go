@@ -309,9 +309,13 @@ func (x *Page) GetPageSize() int32 {
 type ListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// mediaType 留空 = 全部类型; 否则限定 anime / av / ura_anime / drama
-	MediaType     string `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	Page          int32  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MediaType string `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Page      int32  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize  int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
+	// ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
+	// ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
+	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -365,6 +369,13 @@ func (x *ListRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type ListResponse struct {
@@ -1001,7 +1012,9 @@ type DiaryByMonthRequest struct {
 	// timezone IANA 名, 空则按 Asia/Tokyo。
 	// ⚠️ 必须按【用户时区】切日 —— DB 存 UTC, 不换算的话日本时间上午 9 点
 	// 之前看的全部落到前一天。
-	Timezone      string `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Timezone string `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	// 内容领域过滤, 语义同 DiarySummaryRequest.media_types
+	MediaTypes    []string `protobuf:"bytes,3,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1050,6 +1063,13 @@ func (x *DiaryByMonthRequest) GetTimezone() string {
 	return ""
 }
 
+func (x *DiaryByMonthRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
+}
+
 type DiaryByMonthResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Days          []*DiaryDay            `protobuf:"bytes,1,rep,name=days,proto3" json:"days,omitempty"`
@@ -1095,9 +1115,11 @@ func (x *DiaryByMonthResponse) GetDays() []*DiaryDay {
 }
 
 type DiarySummaryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Month         string                 `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
-	Timezone      string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Month    string                 `protobuf:"bytes,1,opt,name=month,proto3" json:"month,omitempty"`
+	Timezone string                 `protobuf:"bytes,2,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	// 内容领域过滤 (2026-10-11 用户裁定 日记 A: 日记只算公开作品), 语义同 ListRequest.media_types。空 = 不过滤
+	MediaTypes    []string `protobuf:"bytes,3,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1144,6 +1166,13 @@ func (x *DiarySummaryRequest) GetTimezone() string {
 		return x.Timezone
 	}
 	return ""
+}
+
+func (x *DiarySummaryRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 // DayCount 热力图的一格。
@@ -1333,12 +1362,14 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"]\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"~\n" +
 	"\vListRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"4\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
+	"\vmedia_types\x18\x04 \x03(\tR\n" +
+	"mediaTypes\"4\n" +
 	"\fListResponse\x12$\n" +
 	"\x04page\x18\x01 \x01(\v2\x10.history.v1.PageR\x04page\"N\n" +
 	"\x12GetProgressRequest\x12\x1d\n" +
@@ -1385,15 +1416,19 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1a\n" +
 	"\bepisodes\x18\x02 \x01(\x05R\bepisodes\x12\x18\n" +
 	"\aseconds\x18\x03 \x01(\x05R\aseconds\x120\n" +
-	"\aentries\x18\x04 \x03(\v2\x16.history.v1.DiaryEntryR\aentries\"G\n" +
+	"\aentries\x18\x04 \x03(\v2\x16.history.v1.DiaryEntryR\aentries\"h\n" +
 	"\x13DiaryByMonthRequest\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12\x1a\n" +
-	"\btimezone\x18\x02 \x01(\tR\btimezone\"@\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\x12\x1f\n" +
+	"\vmedia_types\x18\x03 \x03(\tR\n" +
+	"mediaTypes\"@\n" +
 	"\x14DiaryByMonthResponse\x12(\n" +
-	"\x04days\x18\x01 \x03(\v2\x14.history.v1.DiaryDayR\x04days\"G\n" +
+	"\x04days\x18\x01 \x03(\v2\x14.history.v1.DiaryDayR\x04days\"h\n" +
 	"\x13DiarySummaryRequest\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12\x1a\n" +
-	"\btimezone\x18\x02 \x01(\tR\btimezone\":\n" +
+	"\btimezone\x18\x02 \x01(\tR\btimezone\x12\x1f\n" +
+	"\vmedia_types\x18\x03 \x03(\tR\n" +
+	"mediaTypes\":\n" +
 	"\bDayCount\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1a\n" +
 	"\bepisodes\x18\x02 \x01(\x05R\bepisodes\"\x93\x02\n" +

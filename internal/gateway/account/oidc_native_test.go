@@ -73,7 +73,7 @@ func TestIsNative_与_safeNext_一致(t *testing.T) {
 // token 会被安静地送去 web 前端: 登录流程照常"成功", App 侧永远收不到回调,
 // 而没有任何测试或日志会提到这件事。这个测试锁的是落点本身。
 func TestFrontendCallbackURL_落点(t *testing.T) {
-	h := &OIDCHandler{frontend: "https://geassv3.bukahou.com"}
+	h := &OIDCHandler{frontend: "https://geass.bukahou.com"}
 	login := &userv1.LoginResponse{
 		AccessToken:  "AT",
 		RefreshToken: "RT",
@@ -86,8 +86,8 @@ func TestFrontendCallbackURL_落点(t *testing.T) {
 	}{
 		{"原生裸回调", "geass://auth/callback", "geass://auth/callback"},
 		{"原生带应用内目标", "geass://auth/callback?then=/anime/1", "geass://auth/callback?then=/anime/1"},
-		{"web 站内路径", "/anime/1", "https://geassv3.bukahou.com/auth/callback"},
-		{"web 无 next", "", "https://geassv3.bukahou.com/auth/callback"},
+		{"web 站内路径", "/anime/1", "https://geass.bukahou.com/auth/callback"},
+		{"web 无 next", "", "https://geass.bukahou.com/auth/callback"},
 	}
 
 	for _, c := range cases {
@@ -118,7 +118,7 @@ func TestFrontendCallbackURL_落点(t *testing.T) {
 // 塞了会让 App 侧多出一个含义重复的字段: next 本身就是它给的回调地址,
 // 应用内目标已经在那个地址的 query 里。
 func TestFrontendCallbackURL_原生不夹带next(t *testing.T) {
-	h := &OIDCHandler{frontend: "https://geassv3.bukahou.com"}
+	h := &OIDCHandler{frontend: "https://geass.bukahou.com"}
 	got := h.frontendCallbackURL(&userv1.LoginResponse{AccessToken: "AT", RefreshToken: "RT"},
 		"geass://auth/callback?then=/anime/1")
 	_, frag, _ := strings.Cut(got, "#")

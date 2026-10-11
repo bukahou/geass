@@ -344,8 +344,8 @@ jobs:
   #   构建 (node + next build standalone), 塞进同一个 matrix 要加一堆条件分支。
   #
   # 产物关系 (CLAUDE.md 设计原则 #12):
-  #   本 job 产的 SSR 镜像 = **开发基准**, 部署到 K8s
-  #   CF Pages 的静态导出   = 附带产物, 由 CF 自己监听 main 构建 (npm run build:static)
+  #   本 job 产的 SSR 镜像 = 前端【唯一】的部署产物, 部署到 K8s
+  #   (CF Pages 的静态副本已于 2026-09-30 下线, 不再有第二个构建目标)
   web:
     name: build web (SSR)
     needs: plan

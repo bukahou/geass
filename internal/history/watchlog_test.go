@@ -18,13 +18,13 @@ func (f *fakeLog) AppendOrMerge(_ context.Context, w *WatchLog, _ time.Duration)
 	f.rows = append(f.rows, w)
 	return nil
 }
-func (f *fakeLog) DaysInRange(context.Context, binuuid.ID, string, string, string) ([]DayStat, error) {
+func (f *fakeLog) DaysInRange(context.Context, binuuid.ID, string, string, string, []string) ([]DayStat, error) {
 	return nil, nil
 }
-func (f *fakeLog) EntriesInRange(context.Context, binuuid.ID, string, string, string) ([]DayEntry, error) {
+func (f *fakeLog) EntriesInRange(context.Context, binuuid.ID, string, string, string, []string) ([]DayEntry, error) {
 	return nil, nil
 }
-func (f *fakeLog) DistinctDaysUpTo(_ context.Context, _ binuuid.ID, _ string, _ string, _ int) ([]string, error) {
+func (f *fakeLog) DistinctDaysUpTo(_ context.Context, _ binuuid.ID, _ string, _ string, _ int, _ []string) ([]string, error) {
 	return f.days, nil
 }
 
@@ -204,7 +204,7 @@ func Test连续天数_跨月(t *testing.T) {
 	// 本月只有 1 天有记录
 	thisMonth := []DayStat{{Date: "2026-09-01", Episodes: 1}}
 
-	got := s.realStreak(context.Background(), uid(t), thisMonth, "+09:00")
+	got := s.realStreak(context.Background(), uid(t), thisMonth, "+09:00", nil)
 	if got != 8 {
 		t.Fatalf("跨月应数出 8 天, 实际 %d", got)
 	}
@@ -218,7 +218,7 @@ func Test连续天数_跨月(t *testing.T) {
 func Test连续天数_查询失败时降级(t *testing.T) {
 	s := &service{watchLog: &fakeLog{days: nil}}
 	got := s.realStreak(context.Background(), uid(t),
-		[]DayStat{{Date: "2026-09-02"}, {Date: "2026-09-01"}}, "+09:00")
+		[]DayStat{{Date: "2026-09-02"}, {Date: "2026-09-01"}}, "+09:00", nil)
 	if got != 2 {
 		t.Fatalf("降级后应按本月数出 2, 实际 %d", got)
 	}

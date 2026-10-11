@@ -322,9 +322,13 @@ func (x *FavoriteStatus) GetIsFavorited() bool {
 type ListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// mediaType 留空 = 全部类型; 否则限定 anime / av / ura_anime / drama
-	MediaType     string `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	Page          int32  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MediaType string `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Page      int32  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize  int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
+	// ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
+	// ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
+	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -378,6 +382,13 @@ func (x *ListRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type ListResponse struct {
@@ -933,12 +944,14 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"K\n" +
 	"\x0eFavoriteStatus\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12!\n" +
-	"\fis_favorited\x18\x02 \x01(\bR\visFavorited\"]\n" +
+	"\fis_favorited\x18\x02 \x01(\bR\visFavorited\"~\n" +
 	"\vListRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"5\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
+	"\vmedia_types\x18\x04 \x03(\tR\n" +
+	"mediaTypes\"5\n" +
 	"\fListResponse\x12%\n" +
 	"\x04page\x18\x01 \x01(\v2\x11.favorite.v1.PageR\x04page\"F\n" +
 	"\n" +

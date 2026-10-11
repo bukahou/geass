@@ -180,6 +180,23 @@ message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 message ListActressesRequest {}
 message ListActressesResponse { repeated string actresses = 1; }
 
+// ListActressCounts: 主演 + 作品数 (作品数倒序, 同数按名字升序)。av 独有。
+// 用途: 浏览页的「主演」筛选按钮 —— 名字 + 作品数。
+//
+// ⭐ 与 ListActresses 的区别: 那个是 actress 列原串去重, 合演行 ("鷲尾めい, 凪ひかる")
+// 会作为一个"演员"出现。这里【按逗号拆开、去两侧空白】后再计数 ——
+// 一部合演作品给每位主演各记 1 部。拆分是本模块的领域规则, ⛔ 不交给调用方。
+// ⚠️ 计数口径与 ListByActress 一致 (该名字出现在 actress 列里即算), 点进去的部数 = 这里的 count。
+message ListActressCountsRequest {
+  // limit 取前几个; <=0 表示全部。
+  int32 limit = 1;
+}
+message ActressCount {
+  string name = 1;
+  int32 count = 2;
+}
+message ListActressCountsResponse { repeated ActressCount items = 1; }
+
 // ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
 message ListUsedMakersRequest {}
 message ListUsedMakersResponse { repeated string makers = 1; }
@@ -224,6 +241,7 @@ service AVService {
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListActresses(ListActressesRequest) returns (ListActressesResponse);  // av 独有
+  rpc ListActressCounts(ListActressCountsRequest) returns (ListActressCountsResponse); // av 独有: 主演 + 作品数 (合演已拆分)
   rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用厂牌 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (去重)
 

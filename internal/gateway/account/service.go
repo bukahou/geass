@@ -31,6 +31,9 @@ func (s *Service) Login(ctx context.Context, username, password string) (*userv1
 		// 这里只是转交。空串表示解析不出来 —— user 服务据此把
 		// 登录防护的 IP 维度降级, 账号维度照常。见 shared.WithClientIP。
 		ClientIp: shared.ClientIPFrom(ctx),
+		// ⭐ 2026-10-10 补上: 此前密码登录不转交 UA, 登录设备页的设备名因此全为空。
+		// 可读名称由 user 服务解析 (那是领域规则), 这里只转交原始值。
+		UserAgent: shared.UserAgentFrom(ctx),
 	}))
 	if err != nil {
 		return nil, err
@@ -98,7 +101,11 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 }
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (*userv1.RefreshResponse, error) {
-	resp, err := s.user.Auth.Refresh(ctx, connect.NewRequest(&userv1.RefreshRequest{RefreshToken: refreshToken}))
+	resp, err := s.user.Auth.Refresh(ctx, connect.NewRequest(&userv1.RefreshRequest{
+		RefreshToken: refreshToken,
+		// UA 只用于给老会话补设备名 (见 user 服务 Refresh)
+		UserAgent: shared.UserAgentFrom(ctx),
+	}))
 	if err != nil {
 		return nil, err
 	}

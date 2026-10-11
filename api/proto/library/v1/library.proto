@@ -84,6 +84,10 @@ message ListFollowsRequest {
   string media_type = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
+  // ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
+  // ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
+  repeated string media_types = 4;
 }
 message ListFollowsResponse {
   repeated Follow items = 1;
@@ -97,9 +101,16 @@ message CheckFollowsRequest {
 message CheckFollowsResponse {
   // 输入 media_ids 中【已追】的子集
   repeated int64 followed_ids = 1;
+  // 这个类型能不能追 (业务规则在 library: 只有多集资源可追)。
+  // ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
+  bool followable = 2;
 }
 
-message ListFollowUpdatesRequest { int32 limit = 1; }
+message ListFollowUpdatesRequest {
+  int32 limit = 1;
+  // 类型集合过滤, 语义同 ListFollowsRequest.media_types (空 = 全部)
+  repeated string media_types = 2;
+}
 message ListFollowUpdatesResponse { repeated FollowUpdate items = 1; }
 
 // ---- 片单 ----
@@ -133,6 +144,9 @@ message ListCollectionsRequest {
   // domain 过滤器: video | music | 空(全部)。
   // ⚠️ 歌单在音乐 tab、片单在片库 tab, 是两个页面 —— 让客户端不必靠成员类型去猜。
   string domain = 1;
+  // 内容领域过滤 (公开 / 私密, 2026-10-11): 成员按类型集合过滤 —— 计数 / 预览 / 内置片单都只算集合内的类型;
+  // 手建片单里成员全在集合外的 (有成员但一个都不算) 整条不出现。空 = 不过滤。
+  repeated string media_types = 2;
 }
 message ListCollectionsResponse { repeated Collection items = 1; }
 
@@ -143,6 +157,8 @@ message GetCollectionRequest {
   int64 id = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 成员按类型集合过滤 (语义同 ListCollectionsRequest.media_types)。空 = 不过滤。
+  repeated string media_types = 4;
 }
 message GetCollectionResponse {
   Collection collection = 1;

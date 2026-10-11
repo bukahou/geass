@@ -2,17 +2,21 @@ package browse
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	"connectrpc.com/connect"
+
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -28,20 +32,39 @@ const searchDefaultLimit = 5
 var searchOrder = []api.MediaType{
 	api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
 	api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip,
+	api.MediaTypeVoice, api.MediaTypeSong,
 }
 
-// SearchAll GET /api/v2/search — 跨全部类型, 返回分组结果。
+// searchHit 一个类型的一页命中: 本页卡片 + 该类型命中总数。
+type searchHit struct {
+	cards []api.MediaCard
+	total int64
+}
+
+// pageHit 把"下游错误 + 取卡片 + 取总数"收成一个 searchHit, 让下面的路由表每行一句。
+func pageHit(err error, cards func() []api.MediaCard, total func() int64) (searchHit, error) {
+	if err != nil {
+		return searchHit{}, err
+	}
+	return searchHit{cards: cards(), total: total()}, nil
+}
+
+// SearchAll GET /api/v2/search — 按领域 (公开 / 私密) 搜索, 结果按类型分组, 每组带总数与分页。
 //
+// ⭐ 2026-10-11 用户裁定: 公开检索与私密检索【分开】。domain 缺省 public;
+// 哪个类型属于哪个领域只看 shared.IsAdultType —— 与 browse / detail 同一张判据表。
 // ⭐ 固定扇出: 每个类型都走它自己的 SearchByKeyword, 一条固定路径。
-// types 是【过滤器】(少调几个下游), ⛔ 不是开关 ——
-// 无论传什么, 每个类型走的都是同一条 RPC, 不存在"因为传了 X 所以改调 Y"。
-//
-// ⚠️ 权限过滤: 无 content:adult 时成人类型【整组不出现】,
-// ⛔ 不返回一个"已锁定"的空组 —— 那等于告诉未登录者这些内容存在。
+// types 是领域内的【过滤器】(少调几个下游), ⛔ 不是开关。
+// ⭐ 分页: cursor 只在恰好一个类型时有效 (看某一组的更多); 多类型时每组都从第一页取。
 //
 // ⚠️ 单组失败不拖累整体: 该组省略。搜索少一类好过整个搜索框报错。
 func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject) (api.SearchAllResponseObject, error) {
 	q := strings.TrimSpace(req.Params.Q)
+	private := req.Params.Domain != nil && *req.Params.Domain == api.ContentDomainPrivate
+	// ⚠️ 门禁先于空查询判断: 无权者对私密域的任何请求都是 403, ⛔ 不因 q 为空而放过
+	if private && !shared.HasPermission(ctx, shared.PermContentAdult) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))
+	}
 	if q == "" {
 		return api.SearchAll200JSONResponse{Groups: []api.SearchGroup{}}, nil
 	}
@@ -49,75 +72,100 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 	if req.Params.Limit != nil && *req.Params.Limit > 0 {
 		limit = int32(*req.Params.Limit)
 	}
-	canAdult := shared.HasPermission(ctx, shared.PermContentAdult)
-	want := parseTypes(req.Params.Types)
 
-	fetchers := map[api.MediaType]func(context.Context) ([]api.MediaCard, error){
-		api.MediaTypeAnime: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Anime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &animev1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAnime(r.Msg.GetPage().GetItems()) })
+	// 本次要搜的类型: 领域内 ∩ 过滤器, 按固定展示顺序
+	want := parseTypes(req.Params.Types)
+	types := make([]api.MediaType, 0, len(searchOrder))
+	for _, mt := range searchOrder {
+		if shared.IsAdultType(mt) == private && (want == nil || want[mt]) {
+			types = append(types, mt)
+		}
+	}
+	offset := 0
+	if req.Params.Cursor != nil && *req.Params.Cursor != "" {
+		if len(types) != 1 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("翻页时 types 只能指定一个类型"))
+		}
+		offset = shared.DecodeOffsetCursor(*req.Params.Cursor)
+	}
+	// ⚠️ 下游是 page 制: 游标只由本端点生成 (总是 limit 的整数倍), 客户端翻页时 limit 保持不变即可整除
+	page := int32(offset)/limit + 1
+
+	fetchers := map[api.MediaType]func(context.Context) (searchHit, error){
+		api.MediaTypeAnime: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Anime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &animev1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromAnime(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeDrama: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Drama.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &dramav1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromDrama(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeDrama: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Drama.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &dramav1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromDrama(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeMovie: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Movie.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &moviev1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMovie(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeMovie: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Movie.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &moviev1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromMovie(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeAlbum: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Album.SearchByTitle(ctx, client.NewMediaRequest(ctx, &albumv1.SearchByTitleRequest{Title: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAlbum(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeAlbum: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Music.SearchAlbums(ctx, client.NewMediaRequest(ctx, &musicv1.SearchAlbumsRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeAv: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Av.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &avv1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeSong: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Music.SearchSongs(ctx, client.NewMediaRequest(ctx, &musicv1.SearchSongsRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromMusicSong(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeUraanime: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.UraAnime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &uraanimev1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeAv: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Av.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &avv1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeThreed: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Threed.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &threedv1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromThreed(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeUraanime: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.UraAnime.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &uraanimev1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
-		api.MediaTypeClip: func(ctx context.Context) ([]api.MediaCard, error) {
-			r, err := h.media.Clip.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &clipv1.SearchByKeywordRequest{Keyword: q, Page: 1, PageSize: limit}))
-			return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromClip(r.Msg.GetPage().GetItems()) })
+		api.MediaTypeThreed: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Threed.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &threedv1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromThreed(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
+		},
+		api.MediaTypeClip: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Clip.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &clipv1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromClip(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
+		},
+		// ⭐ voice 下游额外搜简介 (title / author / description), 见契约 search 的描述。
+		api.MediaTypeVoice: func(ctx context.Context) (searchHit, error) {
+			r, err := h.media.Voice.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &voicev1.SearchByKeywordRequest{Keyword: q, Page: page, PageSize: limit}))
+			return pageHit(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) }, func() int64 { return r.Msg.GetPage().GetTotal() })
 		},
 	}
 
-	results := make([][]api.MediaCard, len(searchOrder))
+	results := make([]searchHit, len(types))
 	var wg sync.WaitGroup
-	for i, mt := range searchOrder {
-		if shared.IsAdultType(mt) && !canAdult {
-			continue // ⭐ 整组不出现
-		}
-		if want != nil && !want[mt] {
-			continue // 过滤器: 客户端只要这几类
-		}
+	for i, mt := range types {
 		f := fetchers[mt]
 		if f == nil {
 			continue
 		}
 		wg.Add(1)
-		go func(i int, f func(context.Context) ([]api.MediaCard, error)) {
+		go func(i int, f func(context.Context) (searchHit, error)) {
 			defer wg.Done()
-			cards, err := f(ctx)
+			hit, err := f(ctx)
 			if err != nil {
 				return // 单组失败 = 该组省略
 			}
-			results[i] = cards
+			results[i] = hit
 		}(i, f)
 	}
 	wg.Wait()
 
-	groups := make([]api.SearchGroup, 0, len(searchOrder))
-	for i, mt := range searchOrder {
-		if len(results[i]) == 0 {
-			continue // 契约: 无结果的类型整组不出现
+	groups := make([]api.SearchGroup, 0, len(types))
+	for i, mt := range types {
+		hit := results[i]
+		if len(hit.cards) == 0 {
+			continue // 契约: 无结果的类型整组不出现 (翻页翻过头也是空组 ⇒ 省略)
 		}
-		groups = append(groups, api.SearchGroup{MediaType: mt, Items: results[i]})
+		g := api.SearchGroup{MediaType: mt, Items: hit.cards, Total: hit.total}
+		if next := int64(offset) + int64(len(hit.cards)); next < hit.total {
+			c := shared.EncodeOffsetCursor(int(next))
+			g.NextCursor = &c
+		}
+		groups = append(groups, g)
 	}
 	return api.SearchAll200JSONResponse{Groups: groups}, nil
 }

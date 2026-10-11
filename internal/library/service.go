@@ -83,13 +83,15 @@ type FollowUpdate struct {
 type Service interface {
 	Follow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
 	Unfollow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
-	ListFollows(ctx context.Context, userID binuuid.ID, mt string, page, size int) ([]*Follow, int64, error)
+	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error)
 	CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error)
-	ListFollowUpdates(ctx context.Context, userID binuuid.ID, limit int) ([]FollowUpdate, error)
+	// ListFollowUpdates mediaTypes 为空 = 全部类型
+	ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error)
 
-	ListCollections(ctx context.Context, userID binuuid.ID, domain string) ([]CollectionView, error)
+	// ListCollections domain = video / music (哪个页面); types = 内容领域的类型集合 (公开 / 私密, 空 = 不过滤)
+	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string) ([]CollectionView, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
-	GetCollection(ctx context.Context, userID binuuid.ID, id int64, page, size int) (*CollectionView, []MediaRef, int64, error)
+	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error)
 	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error)
 	DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error
 	AddItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
@@ -131,17 +133,19 @@ func (s *service) Unfollow(ctx context.Context, userID binuuid.ID, mt string, id
 	return err
 }
 
-func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mt string, page, size int) ([]*Follow, int64, error) {
-	if mt != "" && !IsValidMediaType(mt) {
-		return nil, 0, ErrBadMediaType
-	}
+// ListFollows mediaTypes 已由 API 层按白名单归一 (pkg/typefilter)。
+func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error) {
 	off, lim := paging(page, size)
-	return s.repo.ListFollows(ctx, userID, mt, off, lim)
+	return s.repo.ListFollows(ctx, userID, mediaTypes, off, lim)
 }
 
 func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error) {
 	if !IsValidMediaType(mt) {
 		return nil, ErrBadMediaType
+	}
+	// 不可追的类型不可能有追番记录 (Follow 挡在写入前), ⛔ 不为一个必然的空集查库
+	if !IsFollowable(mt) {
+		return nil, nil
 	}
 	return s.repo.SelectFollowedIDs(ctx, userID, mt, ids)
 }
@@ -154,13 +158,21 @@ func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string
 //
 // ⚠️ 按类型分组批量查, ⛔ 不为每部作品各打一次 —— 一个人追几十部,
 // 那就是几十次往返。
-func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, limit int) ([]FollowUpdate, error) {
+func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error) {
 	all, err := s.repo.AllFollows(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+	// ⭐ 领域过滤 (公开 / 私密): 追的番是几十量级, 全取后在内存里滤 —— 这里不分页, 不存在翻页不准的问题
+	allow := map[string]bool{}
+	for _, t := range mediaTypes {
+		allow[t] = true
+	}
 	byType := map[string][]int64{}
 	for _, f := range all {
+		if len(allow) > 0 && !allow[f.MediaType] {
+			continue
+		}
 		byType[f.MediaType] = append(byType[f.MediaType], f.MediaID)
 	}
 
@@ -223,7 +235,7 @@ var autoSpecs = []struct {
 	{AutoIDFavorites, AutoFavorites, "我的收藏"},
 }
 
-func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string) ([]CollectionView, error) {
+func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string) ([]CollectionView, error) {
 	if domain != "" && domain != DomainVideo && domain != DomainMusic {
 		domain = "" // ⚠️ 不认识的 domain 当"不过滤", ⛔ 不报错 —— 客户端版本不同步时不该整页失败
 	}
@@ -235,19 +247,27 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 	for _, c := range rows {
 		ids = append(ids, c.ID)
 	}
-	counts, err := s.repo.CountItems(ctx, ids)
+	// ⭐ 计数与预览只算领域内的类型 (公开页上不出现私密封面, 数量也不把私密的算进去)
+	counts, err := s.repo.CountItems(ctx, ids, types)
 	if err != nil {
 		return nil, err
 	}
-	previews, err := s.repo.PreviewItems(ctx, ids, 3)
+	previews, err := s.repo.PreviewItems(ctx, ids, 3, types)
 	if err != nil {
 		return nil, err
+	}
+	// 有成员但一个都不在领域内的手建片单 = 这个领域里的"别人的片单", 整条不出现 (⛔ 不显示成「0 部」)
+	allCounts := counts
+	if len(types) > 0 {
+		if allCounts, err = s.repo.CountItems(ctx, ids, nil); err != nil {
+			return nil, err
+		}
 	}
 
 	out := []CollectionView{}
 	// ⭐ 内置片单排最前 —— 它们是"我在追 / 我收藏的", 使用频率远高于手建的。
 	for _, spec := range autoSpecs {
-		v, err := s.autoView(ctx, userID, spec.id, spec.key, spec.name)
+		v, err := s.autoView(ctx, userID, spec.id, spec.key, spec.name, types)
 		if err != nil || v == nil {
 			continue // 算不出来就不显示这一条, ⛔ 不让整页失败
 		}
@@ -256,6 +276,9 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 		}
 	}
 	for _, c := range rows {
+		if counts[c.ID] == 0 && allCounts[c.ID] > 0 {
+			continue
+		}
 		pv := toRefs(previews[c.ID])
 		if domain != "" && !matchesDomain(pv, domain) {
 			continue
@@ -265,8 +288,8 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 	return out, nil
 }
 
-// autoView 合成一个内置片单 (不入库)。
-func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key, name string) (*CollectionView, error) {
+// autoView 合成一个内置片单 (不入库)。types 非空时只留这些类型的成员 (内容领域)。
+func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key, name string, types []string) (*CollectionView, error) {
 	var refs []MediaRef
 	switch key {
 	case AutoFollowing:
@@ -288,6 +311,20 @@ func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key
 		refs = r
 	default:
 		return nil, nil
+	}
+	// ⭐ 领域过滤在内存里做: 成员是算出来的 (追番几十 / 收藏取前 200), 不是表 —— 没有分页不准的问题
+	if len(types) > 0 {
+		allow := map[string]bool{}
+		for _, t := range types {
+			allow[t] = true
+		}
+		kept := refs[:0:0]
+		for _, r := range refs {
+			if allow[r.MediaType] {
+				kept = append(kept, r)
+			}
+		}
+		refs = kept
 	}
 	k := key
 	preview := refs
@@ -319,12 +356,12 @@ func (s *service) CreateCollection(ctx context.Context, userID binuuid.ID, name 
 	return &CollectionView{Collection: c, ItemCount: 0}, nil
 }
 
-func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, page, size int) (*CollectionView, []MediaRef, int64, error) {
+func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error) {
 	// ⭐ 内置片单: 成员是算出来的, 不在 collection_items 里。
 	// ⚠️ 这【不是】"看输入选路"的分发 —— id 是【标识符】, 负号只是标明这一条
 	// 不落在自增主键空间里。同一个操作 (取某个片单及其成员), 两种存储来源。
 	if key := AutoKeyByID(id); key != "" {
-		return s.getAuto(ctx, userID, id, key, page, size)
+		return s.getAuto(ctx, userID, id, key, types, page, size)
 	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
@@ -334,12 +371,12 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 		return nil, nil, 0, ErrNotFound
 	}
 	off, lim := paging(page, size)
-	items, total, err := s.repo.ListItems(ctx, id, off, lim)
+	items, total, err := s.repo.ListItems(ctx, id, types, off, lim)
 	if err != nil {
 		return nil, nil, 0, err
 	}
-	counts, _ := s.repo.CountItems(ctx, []int64{id})
-	return &CollectionView{Collection: c, ItemCount: counts[id]}, toRefs(items), total, nil
+	// ⭐ 数量与成员同一口径 (领域内), ⛔ 不出现「3 部」却只列出 1 部
+	return &CollectionView{Collection: c, ItemCount: int(total)}, toRefs(items), total, nil
 }
 
 func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error) {
@@ -393,7 +430,7 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 	if err != nil {
 		return nil, err
 	}
-	counts, _ := s.repo.CountItems(ctx, []int64{id})
+	counts, _ := s.repo.CountItems(ctx, []int64{id}, nil)
 	return &CollectionView{Collection: c2, ItemCount: counts[id]}, nil
 }
 
@@ -469,14 +506,14 @@ func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) 
 //
 // ⚠️ 分页在内存里做 —— 成员是算出来的, 没有可分页的表。
 // ⛔ 不要因此把上限去掉: autoView 里取收藏时已经封了 200 条。
-func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, page, size int) (*CollectionView, []MediaRef, int64, error) {
+func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, types []string, page, size int) (*CollectionView, []MediaRef, int64, error) {
 	name := key
 	for _, spec := range autoSpecs {
 		if spec.key == key {
 			name = spec.name
 		}
 	}
-	v, err := s.autoView(ctx, userID, id, key, name)
+	v, err := s.autoView(ctx, userID, id, key, name, types)
 	if err != nil {
 		return nil, nil, 0, err
 	}

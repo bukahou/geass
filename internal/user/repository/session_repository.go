@@ -34,6 +34,9 @@ type SessionRepository interface {
 
 	// RevokeAllByUserID 失效用户全部 session ("全部登出")。
 	RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error
+
+	// FillDeviceInfoIfEmpty 仅当 device_info 为空时写入 (老会话补设备名; 已有的不覆盖)。
+	FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error
 }
 
 type sessionRepository struct {
@@ -77,4 +80,13 @@ func (r *sessionRepository) RevokeAllByUserID(ctx context.Context, userID binuui
 		Model(&model.Session{}).
 		Where("user_id = ? AND is_valid = ?", userID, true).
 		Update("is_valid", false).Error
+}
+
+func (r *sessionRepository) FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error {
+	// ⭐ 条件写在同一条 UPDATE 里: 已有名字的会话 0 行受影响, 不需要先查再写。
+	// ⚠️ device_info 列可为 NULL —— 空串与 NULL 都算"没有"。
+	return r.db.WithContext(ctx).
+		Model(&model.Session{}).
+		Where("id = ? AND (device_info = '' OR device_info IS NULL)", sessionID).
+		Update("device_info", deviceInfo).Error
 }

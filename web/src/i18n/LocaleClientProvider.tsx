@@ -32,7 +32,11 @@ export function LocaleClientProvider({ children }: { children: React.ReactNode }
 
   return (
     <SetLocaleContext.Provider value={setLocaleAndPersist}>
-      <NextIntlClientProvider locale={locale} messages={messagesMap[locale]}>
+      {/*
+        ⭐ 时区钉在 JST —— 全站时间语义都是东京时间 (后端日记按 JST 切日)。
+        ⚠️ 不配的话 next-intl 报 ENVIRONMENT_FALLBACK: 服务端预渲染与浏览器时区不同, 日期会对不上。
+      */}
+      <NextIntlClientProvider locale={locale} messages={messagesMap[locale]} timeZone="Asia/Tokyo">
         {children}
       </NextIntlClientProvider>
     </SetLocaleContext.Provider>

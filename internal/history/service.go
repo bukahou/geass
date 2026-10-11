@@ -32,7 +32,8 @@ type ProgressResult struct {
 // Service 是 history 资源的业务层接口。
 type Service interface {
 	// 查询
-	List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error)
+	// List mediaTypes 为空 = 全部类型; 否则只查这几类 (数据库过滤, 分页准确)
+	List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error)
 	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
 	GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error)
 
@@ -42,8 +43,9 @@ type Service interface {
 		watchDuration, totalDuration int32) (*ProgressResult, error)
 
 	// 日记 (自动聚合, 原料是 watch_log)
-	DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string) ([]DiaryDayView, error)
-	DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string) (*DiarySummaryView, error)
+	// types: 内容领域的类型集合 (空 = 不过滤)
+	DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string, types []string) ([]DiaryDayView, error)
+	DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string, types []string) (*DiarySummaryView, error)
 
 	// 注: Delete / Clear 暂不开放, 后续视需求恢复
 }
@@ -67,7 +69,7 @@ func NewService(repo Repository, mediaClient client.MediaClient, watchLog WatchL
 
 // ============ 查询 ============
 
-func (s *service) List(ctx context.Context, userID binuuid.ID, mediaType string, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -80,10 +82,10 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaType string,
 	var total int64
 	var err error
 
-	if mediaType == "" {
+	if len(mediaTypes) == 0 {
 		items, total, err = s.repo.ListByUserID(ctx, userID, offset, pageSize)
 	} else {
-		items, total, err = s.repo.ListByUserIDAndType(ctx, userID, mediaType, offset, pageSize)
+		items, total, err = s.repo.ListByUserIDAndTypes(ctx, userID, mediaTypes, offset, pageSize)
 	}
 	if err != nil {
 		return nil, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
 
@@ -43,13 +44,17 @@ func (a *API) List(ctx context.Context, req *connect.Request[favoritev1.ListRequ
 		return nil, err
 	}
 
-	mediaType := req.Msg.GetMediaType()
-	// List 允许 mediaType 留空, 非空必须在白名单
-	if mediaType != "" && !IsValidMediaType(mediaType) {
-		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+	// ⭐ 单个类型 (点名查一类) 或类型集合 (网关按领域传), 归一规则见 pkg/typefilter
+	filter, err := typefilter.Resolve(req.Msg.GetMediaType(), req.Msg.GetMediaTypes(), IsValidMediaType)
+	if err != nil {
+		return nil, invalidArg(fmt.Errorf("%w: %q", err, req.Msg.GetMediaType()))
+	}
+	if filter.Empty {
+		// 给了类型集合但本服务一类都不存 ⇒ 空页, ⛔ 不退化成"全部"
+		return connect.NewResponse(&favoritev1.ListResponse{Page: pageToProto(&Page{Items: nil, Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize())})}), nil
 	}
 
-	page, err := a.svc.List(ctx, userID, mediaType, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	page, err := a.svc.List(ctx, userID, filter.Types, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}

@@ -1,0 +1,225 @@
+// MusicService 提供音乐 (专辑 / 歌曲) 的查询能力 —— 读 music_* 四张新表。
+//
+// ⚠️ 与 media.album.v1 并存且【互不相干】:
+//   album.v1 读旧表 albums / tracks, 只给 v1 (web 在用);
+//   music.v1 读新表 music_artist / music_album / music_song / music_album_song, 只给 v2。
+// 旧表以后要删, 那时 album.v1 一并退役。⛔ 在那之前不要把两边"统一"。
+//
+// 数据模型以 MusicBrainz 为蓝本: 一首歌 (录音) 只存一份, 通过关联表挂到多张专辑;
+// 署名能表达多位歌手 (合唱 / 原声带)。
+syntax = "proto3";
+
+package media.music.v1;
+
+// ============ Entity Messages ============
+
+// ArtistCredit 是署名里的一位歌手。join 是【它后面】的连接符 (最后一位为空串)。
+//   [{artist_id:1, name:"许嵩", join:" & "}, {artist_id:9, name:"黄龄", join:""}]
+message ArtistCredit {
+  int64 artist_id = 1;
+  string name = 2;
+  string join = 3;
+}
+
+// AlbumRef 是"这首歌收在哪张专辑的第几首"。
+//
+// ⭐ 一首歌可以出现在多张专辑 (目前 1 首: 许嵩《半城烟沙》同时在单曲与同名专辑)。
+// ⛔ 所以歌曲列表【按歌去重】, 出处用本结构给全 —— 给单个的话调用方无从知道它被截过。
+message AlbumRef {
+  int64 album_id = 1;
+  string title = 2;
+  int32 position = 3;
+}
+
+message Album {
+  int64 id = 1;
+  string title = 2;
+
+  // 署名三件套: display 是拼好的字符串 (给人看),
+  // credits 是结构化的 (给客户端渲染多个可点的名字),
+  // primary_artist_name 是署名第一位的【本名】—— ⭐ 按歌手跳转用它, ⛔ 不是 display
+  // (display 可能是「许嵩 & 黄龄」, 拿它去查会一张都查不到)。
+  string artist_display = 3;
+  repeated ArtistCredit credits = 4;
+  int64 primary_artist_id = 5;
+  string primary_artist_name = 6;
+
+  // album / ep / single / compilation / soundtrack / other。
+  // ⛔ 不可用 track_count 推断: single 的 track_count 全是 1, 但另有 19 张真专辑也只有 1 首。
+  string album_type = 7;
+  // 自有分类, 目前只有 流行 / 古风 两个值。
+  string category = 8;
+
+  // 原始发行日 'YYYY-MM-DD'; 未知为空串。
+  // ⚠️ 只知到年 / 月的行在库里补了 01-01 / 01 ⇒ ⛔ 不可直接展示,
+  // 必须按 date_precision 截断 (day/month/year), 那一步在网关做 (用户 2026-09-16 裁定)。
+  string release_date = 9;
+  string date_precision = 10;
+
+  // 封面完整 URL; ⭐ 空串 = 这张没有封面 (24 张单曲如此), 客户端画占位。
+  string cover_url = 11;
+  string description = 12;
+  int32 track_count = 13;
+}
+
+message Song {
+  int64 id = 1;
+  string title = 2;
+
+  string artist_display = 3;
+  repeated ArtistCredit credits = 4;
+  int64 primary_artist_id = 5;
+  string primary_artist_name = 6;
+
+  // 时长 (秒, 本地文件实测)。
+  int32 duration = 7;
+  // 播放 URL (后端拼好的完整地址)。
+  string url = 8;
+  // ok / truncated —— truncated 表示文件本身不完整 (如只有 30 秒试听)。
+  string audio_status = 9;
+
+  string lyrics = 10;
+  // none / plain / lrc —— lrc 是带时间轴的, 可以做滚动歌词。
+  string lyrics_format = 11;
+
+  // 这首歌的出处 (可能多张)。列表场景也带, 因为列表每行要显示专辑名。
+  repeated AlbumRef albums = 12;
+  // 封面取自 albums[0] 所属专辑; 专辑无封面时为空串。
+  string cover_url = 13;
+}
+
+message AlbumPage {
+  repeated Album items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+message SongPage {
+  repeated Song items = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// ============ Request / Response ============
+
+message GetAlbumRequest { int64 id = 1; }
+message GetAlbumResponse {
+  Album album = 1;
+  // 曲目, 按 music_album_song.position 升序。
+  repeated Song songs = 2;
+}
+
+// ListAlbumsByIDs: 按 id 批量取 (片单里的条目要按存下来的 id 还原成卡片)。
+// ⚠️ 结果不保证与入参同序, 调用方自己按 ids 排。
+message ListAlbumsByIDsRequest { repeated int64 ids = 1; }
+message ListAlbumsByIDsResponse { repeated Album items = 1; }
+
+message ListAlbumsByOrderRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListAlbumsByOrderResponse { AlbumPage page = 1; }
+
+// ListAlbumsByArtist: 按【主歌手本名】精确匹配 (primary_artist_name)。
+message ListAlbumsByArtistRequest {
+  string artist = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListAlbumsByArtistResponse { AlbumPage page = 1; }
+
+message ListAlbumsByCategoryRequest {
+  string category = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListAlbumsByCategoryResponse { AlbumPage page = 1; }
+
+// SearchAlbums: title / artist_display 两列 LIKE。
+message SearchAlbumsRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchAlbumsResponse { AlbumPage page = 1; }
+
+// RandomAlbums: category 可选 (空 = 不限)。
+// ⚠️ 随机必须在服务端: 客户端不该把全库拉下来自己挑。
+message RandomAlbumsRequest {
+  int32 limit = 1;
+  string category = 2;
+}
+message RandomAlbumsResponse { repeated Album items = 1; }
+
+message GetSongRequest { int64 id = 1; }
+message GetSongResponse { Song song = 1; }
+
+// ListSongs: 全部歌曲, ⭐ 按歌去重 (一首歌挂多张专辑也只出现一次)。
+message ListSongsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+}
+message ListSongsResponse { SongPage page = 1; }
+
+// SearchSongs: title / artist_display 两列 LIKE。⛔ 不搜歌词 (命中的多是常用词, 噪音大)。
+message SearchSongsRequest {
+  string keyword = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message SearchSongsResponse { SongPage page = 1; }
+
+message RandomSongsRequest { int32 limit = 1; }
+message RandomSongsResponse { repeated Song items = 1; }
+
+message ListSongsByArtistRequest {
+  string artist = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListSongsByArtistResponse { SongPage page = 1; }
+
+// ArtistSummary 是"歌手目录"里的一位: 名字 + 他【作为主歌手】有几张专辑 + 一张代表封面。
+//
+// ⭐ 只统计主歌手 (music_album.primary_artist_id) —— 与 ListAlbumsByArtist 同一口径,
+//   所以目录里写"许嵩 23 张", 点进去也恰好是 23 张。⛔ 若按署名 (含合唱) 统计,
+//   两边数字会对不上, 而用户看到的是"说好的 23 张怎么只有 20 张"。
+// ⭐ 没有专辑的歌手 (只在合唱署名里出现) 不进目录 —— 点进去是空页, 等于给了一个点不动的入口。
+message ArtistSummary {
+  int64 id = 1;
+  string name = 2;
+  int32 album_count = 3;
+  // 他最新一张 (按发行日) 带封面的专辑的封面完整 URL; ⭐ 空串 = 他的专辑都没有封面。
+  string cover_url = 4;
+}
+
+// ListArtists: 歌手目录, 按专辑数倒序 (同数按 id 升序, 保证是全序)。
+// ⭐ 为什么要它 (2026-09-30 Web 改版): 此前 v2 没有枚举歌手的端点, iOS 只能把全部专辑拉下来
+//   在客户端按歌手归并计数 —— 那是聚合, 按"小前端大后端"应当在这里。
+message ListArtistsRequest { int32 limit = 1; }
+message ListArtistsResponse { repeated ArtistSummary items = 1; }
+
+// ============ Service ============
+
+service MusicService {
+  // 专辑
+  rpc GetAlbum(GetAlbumRequest) returns (GetAlbumResponse);
+  rpc ListAlbumsByIDs(ListAlbumsByIDsRequest) returns (ListAlbumsByIDsResponse);
+  rpc ListAlbumsByOrder(ListAlbumsByOrderRequest) returns (ListAlbumsByOrderResponse);
+  rpc ListAlbumsByArtist(ListAlbumsByArtistRequest) returns (ListAlbumsByArtistResponse);
+  rpc ListAlbumsByCategory(ListAlbumsByCategoryRequest) returns (ListAlbumsByCategoryResponse);
+  rpc SearchAlbums(SearchAlbumsRequest) returns (SearchAlbumsResponse);
+  rpc RandomAlbums(RandomAlbumsRequest) returns (RandomAlbumsResponse);
+
+  // 歌手
+  rpc ListArtists(ListArtistsRequest) returns (ListArtistsResponse);
+
+  // 歌曲
+  rpc GetSong(GetSongRequest) returns (GetSongResponse);
+  rpc ListSongs(ListSongsRequest) returns (ListSongsResponse);
+  rpc SearchSongs(SearchSongsRequest) returns (SearchSongsResponse);
+  rpc RandomSongs(RandomSongsRequest) returns (RandomSongsResponse);
+  rpc ListSongsByArtist(ListSongsByArtistRequest) returns (ListSongsByArtistResponse);
+}

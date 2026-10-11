@@ -91,15 +91,16 @@ func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinue
 
 // ListHistory GET /api/v2/me/history —— 全量观看历史。
 //
-// ⇒ history.List。mediaType 是过滤器且【下游原生支持】, 直接透传。
+// ⇒ history.List。⭐ 领域 (公开 / 私密, 缺省公开) 与 mediaType 归一后交给下游【在数据库里】过滤,
+// 分页准确 (2026-10-11 起; 之前是取回一页再在网关滤掉私密, 一页可能整页为空)。
 func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObject) (api.ListHistoryResponseObject, error) {
-	mt, err := optDownstreamType(req.Params.MediaType)
+	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, req.Params.MediaType)
 	if err != nil {
 		return nil, err
 	}
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.history.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{
-		MediaType: mt, Page: page, PageSize: size,
+		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
 	}))
 	if err != nil {
 		return nil, err
@@ -109,14 +110,6 @@ func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObj
 	for _, it := range raw {
 		s, ok := playStateOf(it)
 		if !ok {
-			continue
-		}
-		// ⭐ 与案头同一条规则: 私密内容不进"我的历史"这个混合列表。
-		//
-		// ⚠️ 但【显式点名要某个成人类型时不过滤】—— 那是用户在私密空间里
-		// 主动查"我看过的 av", 意图明确。⛔ 那时还过滤就是把功能删掉了,
-		// 而且症状是"私密空间的历史永远是空的"。
-		if req.Params.MediaType == nil && hidePrivateFromFeed(s.MediaType) {
 			continue
 		}
 		items = append(items, s)

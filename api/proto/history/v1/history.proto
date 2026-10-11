@@ -97,6 +97,10 @@ message ListRequest {
   string media_type = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
+  // ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
+  // ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
+  repeated string media_types = 4;
 }
 
 message ListResponse {
@@ -175,12 +179,16 @@ message DiaryByMonthRequest {
   // ⚠️ 必须按【用户时区】切日 —— DB 存 UTC, 不换算的话日本时间上午 9 点
   // 之前看的全部落到前一天。
   string timezone = 2;
+  // 内容领域过滤, 语义同 DiarySummaryRequest.media_types
+  repeated string media_types = 3;
 }
 message DiaryByMonthResponse { repeated DiaryDay days = 1; }
 
 message DiarySummaryRequest {
   string month = 1;
   string timezone = 2;
+  // 内容领域过滤 (2026-10-11 用户裁定 日记 A: 日记只算公开作品), 语义同 ListRequest.media_types。空 = 不过滤
+  repeated string media_types = 3;
 }
 
 // DayCount 热力图的一格。

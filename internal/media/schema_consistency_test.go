@@ -38,18 +38,20 @@ var (
 	// 列定义行, 仓内两种写法都有:
 	//   `col` type ...            (drama/av/album/anime: 从 SHOW CREATE TABLE 抄来的)
 	//   col          TYPE ...     (movie/threed/clip/tag: 手写的对齐风格)
-	reColumnTick = regexp.MustCompile("^\\s*`([a-z_]+)`\\s+[a-zA-Z]")
-	reColumnBare = regexp.MustCompile(`(?i)^\s*([a-z_]+)\s+(BIGINT|INT|VARCHAR|TEXT|DATE|DATETIME|TIMESTAMP|DECIMAL|TINYINT|ENUM|BOOLEAN|CHAR|FLOAT|DOUBLE)\b`)
+	reColumnTick = regexp.MustCompile("^\\s*`([a-z0-9_]+)`\\s+[a-zA-Z]")
+	reColumnBare = regexp.MustCompile(`(?i)^\s*([a-z0-9_]+)\s+(BIGINT|INT|VARCHAR|TEXT|DATE|DATETIME|TIMESTAMP|DECIMAL|TINYINT|ENUM|BOOLEAN|CHAR|FLOAT|DOUBLE|JSON|BLOB|MEDIUMTEXT|LONGTEXT)\b`)
 	// model.go: func (X) TableName() string { return "tbl" }
 	reTableName  = regexp.MustCompile(`func\s+\((\w+)\)\s+TableName\(\)\s+string\s*\{\s*return\s+"([a-z_]+)"`)
 	reStructHead = regexp.MustCompile(`type\s+(\w+)\s+struct\s*\{`)
-	reGormColumn = regexp.MustCompile(`gorm:"column:([a-z_]+)`)
+	reGormColumn = regexp.MustCompile(`gorm:"column:([a-z0-9_]+)([^"]*)"`)
 )
 
+// ⚠️ 类型白名单含 JSON (2026-09-16): 漏了它会让整列读不到, 反过来报成"model 多出列"。
+// ⚠️ 列名正则含数字 (2026-09-14): 之前 voice.source_md5 被截成 source_md, 报了一个不存在的"多出列"。
 // 关联表 (只有两个外键列) 不建 model struct, 由 repository 直接写 SQL 操作 —— 跳过。
 var joinTables = map[string]bool{
 	"anime_tags": true, "drama_tags": true, "av_tags": true,
-	"ura_anime_tags": true, "threed_tags": true, "clip_tags": true, "movie_tags": true,
+	"ura_anime_tags": true, "threed_tags": true, "clip_tags": true, "movie_tags": true, "voice_tags": true,
 }
 
 func TestSchemaMatchesModel(t *testing.T) {
@@ -184,6 +186,12 @@ func parseModelStructs(src string) map[string]map[string]bool {
 		}
 		cols := map[string]bool{}
 		for _, m := range reGormColumn.FindAllStringSubmatch(body, -1) {
+			// ⚠️ GORM 的只读字段 (tag 含 "->") 【不是本表的列】—— 它是 JOIN 出来的派生值
+			// (如 music_album.primary_artist_name 取自 music_artist.name)。
+			// ⛔ 拿它跟 schema.sql 比会报一个不存在的"多出列"。
+			if strings.Contains(m[2], "->") {
+				continue
+			}
 			cols[m[1]] = true
 		}
 		out[table] = cols

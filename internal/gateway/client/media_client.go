@@ -24,9 +24,11 @@ import (
 	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
 	"github.com/bukahou/geass/gen/media/drama/v1/dramav1connect"
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
+	"github.com/bukahou/geass/gen/media/music/v1/musicv1connect"
 	"github.com/bukahou/geass/gen/media/tag/v1/tagv1connect"
 	"github.com/bukahou/geass/gen/media/threed/v1/threedv1connect"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
+	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
 )
 
 // MediaClients 聚合 media 服务下所有资源的 Connect client。
@@ -43,6 +45,10 @@ type MediaClients struct {
 	Threed   threedv1connect.ThreedServiceClient
 	Clip     clipv1connect.ClipServiceClient
 	Movie    moviev1connect.MovieServiceClient
+	Voice    voicev1connect.VoiceServiceClient
+	// Music 读【新表】music_* (2026-09-16 起 v2 的音乐走它)。
+	// ⚠️ Album 仍在, 读旧表 albums/tracks, 只给 v1 (web)。旧表以后随 web 重构一起退役。
+	Music musicv1connect.MusicServiceClient
 }
 
 // NewMediaClients 构造 media 下游 client (共用 baseURL)。
@@ -58,6 +64,8 @@ func NewMediaClients(baseURL string) *MediaClients {
 		Threed:   threedv1connect.NewThreedServiceClient(httpClient, baseURL),
 		Clip:     clipv1connect.NewClipServiceClient(httpClient, baseURL),
 		Movie:    moviev1connect.NewMovieServiceClient(httpClient, baseURL),
+		Voice:    voicev1connect.NewVoiceServiceClient(httpClient, baseURL),
+		Music:    musicv1connect.NewMusicServiceClient(httpClient, baseURL),
 	}
 }
 

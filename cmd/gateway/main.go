@@ -1,14 +1,14 @@
 // Command gateway 启动 gateway 服务 — 唯一公网入口。
 //
-// 路由分流 (新旧并存):
+// 路由:
 //
 //	HTTP 请求
-//	    │
-//	    ├─ /api/*  →  CORS → BFF (Connect client 调下游 → mapper 转 REST DTO)   [新]
-//	    │
-//	    └─ 其余    →  CORS → Auth (验签注入 header) → ReverseProxy 透传到下游    [旧, 逐步退役]
+//	    ├─ /api/v2/*  →  CORS → REST 验签 → v2 BFF (Connect client 调下游 → 映射成契约 DTO)
+//	    ├─ /api/*     →  CORS → REST 验签 → v1 BFF (冻结)
+//	    ├─ /health
+//	    └─ 其余       →  404
 //
-// anime BFF 是 /api/* 的首个样板; 旧 Connect 透传保持原样, 迁移期两条路并存。
+// ⛔ 下游 RPC 不对外: 2026-09-30 删除了「旧 Connect 透传」(见 mux 装配处的说明)。
 package main
 
 import (
@@ -61,7 +61,6 @@ func main() {
 		"server_kind", cfg.ServerKind,
 		"auth_url", cfg.AuthURL,
 		"cors_origins", cfg.CORSOrigins(),
-		"public_prefixes", cfg.PublicPrefixList(),
 	)
 
 	// ---- 客户端 ----
@@ -72,18 +71,6 @@ func main() {
 	favoriteClient := client.NewFavoriteClient(cfg.FavoriteURL) // 调 favorite 下游
 	libraryClient := client.NewLibraryClient(cfg.LibraryURL)    // 调 library 下游 (仅 v2)
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
-
-	// ---- Path 分类器 (公开 vs 私有) ----
-	classifier := middleware.NewPathClassifier(cfg.PublicPrefixList(), cfg.PublicSuffixList())
-
-	// ---- 旧路: Connect 反向代理透传 ----
-	router := gateway.NewHandler(gateway.Routes{
-		AuthURL:     cfg.AuthURL,
-		UserURL:     cfg.UserURL,
-		MediaURL:    cfg.MediaURL,
-		HistoryURL:  cfg.HistoryURL,
-		FavoriteURL: cfg.FavoriteURL,
-	})
 
 	// ---- 第三方登录 (akasha) ----
 	// 配置不全时【不启用】而非报错: 开发环境常常只跑后端不接 akasha,
@@ -117,7 +104,6 @@ func main() {
 	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
-	authMW := middleware.NewAuth(authClient, classifier, slog.Default())
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
 	// REST (/api/*) 验签 + 权限门禁:
 	// 公开前缀放行 / 成人前缀需 content:adult / admin 前缀需 user:manage / 其余需登录。
@@ -154,7 +140,13 @@ func main() {
 		middleware.WithRevocationChecker(revocationChecker),
 	)
 
-	// ---- 顶层 mux: /api/* 走 BFF, 其余走旧透传 (最长前缀匹配, /api/ 优先于 /) ----
+	// ---- 顶层 mux: 只有 /api/* (REST BFF) 与 /health ----
+	//
+	// ⛔ 2026-09-30 删除了「旧 Connect 透传」(原先挂在 "/" 上, 把下游 RPC 原样转发出去)。
+	// 它让 auth.v1.AuthService/Sign (任意签发 JWT)、user.v1.AuthService/LoginWithIdentity
+	// (凭第三方标识直接登录) 与 media.* (含成人内容) 在公网【不验签】可达 —— 规范检查实测 dev 可打通。
+	// 删除前确认过没有调用方: iOS 源码 / 契约 / 生成代码均无 Connect 路径, prod 近两天打到透传的请求全部失败。
+	// ⚠️ 不要再加回"兜底转发"路由: 对外只暴露契约里声明过的 REST 端点, 下游 RPC 只在集群内可达。
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -164,11 +156,10 @@ func main() {
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
-		client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
+		userClients.User, client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
 	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
 	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
-	mux.Handle("/", corsMW(authMW.Handler(router)))           // 旧 Connect 透传: 保留验签
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

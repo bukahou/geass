@@ -171,6 +171,8 @@ func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.Strict
 		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
 		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
 		ctx = shared.WithClientIP(ctx, r)
+		// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
+		ctx = shared.WithUserAgent(ctx, r)
 		return f(ctx, w, r, request)
 	}
 }

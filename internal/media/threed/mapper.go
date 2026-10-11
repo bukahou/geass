@@ -10,6 +10,9 @@ import (
 
 // mapper.go: GORM model ↔ proto message 转换。
 
+// sourceManual 是 source 列里"网友作品"的字面值 (另一个值是 fanza_doujin)。
+const sourceManual = "manual"
+
 func threedToProto(t *Threed) *threedv1.Threed {
 	if t == nil {
 		return nil
@@ -27,7 +30,11 @@ func threedToProto(t *Threed) *threedv1.Threed {
 		FavoriteCount: t.FavoriteCount,
 		CreatedAt:     timestampOrNil(t.CreatedAt),
 		UpdatedAt:     timestampOrNil(t.UpdatedAt),
-		IsAmateur:     t.Studio == "", // 派生: studio 空 = 网友自制
+		// 派生: source = manual 即网友作品。⚠️ 2026-10-05 前按 "studio 空" 判, 数据整理后网友作品也填了作者名,
+		// 按旧判据会全部变成 false。
+		IsAmateur: t.Source == sourceManual,
+		Series:    t.Series,
+		Volume:    t.Volume,
 	}
 }
 
@@ -52,9 +59,10 @@ func threedDetailToProto(d *ThreedDetail) *threedv1.ThreedDetail {
 		return nil
 	}
 	return &threedv1.ThreedDetail{
-		Threed:   threedToProto(d.Threed),
-		Episodes: episodesToProto(d.Episodes),
-		TagIds:   d.TagIDs,
+		Threed:    threedToProto(d.Threed),
+		Episodes:  episodesToProto(d.Episodes),
+		TagIds:    d.TagIDs,
+		StillUrls: d.StillURLs,
 	}
 }
 

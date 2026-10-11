@@ -1,0 +1,218 @@
+package voice
+
+import (
+	"context"
+	"errors"
+
+	"gorm.io/gorm"
+
+	"github.com/bukahou/geass/internal/media/shared"
+)
+
+// Repository 封装 voice 资源的数据访问。
+type Repository interface {
+	GetByID(ctx context.Context, id int64) (*Voice, error)
+	ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error)
+	// ⚠️ voiceType 空串 = 不过滤 (向后兼容)。
+	ListOrderBy(ctx context.Context, orderBy OrderField, voiceType string, offset, limit int) ([]*Voice, int64, error)
+	ListBySeries(ctx context.Context, series string, offset, limit int) ([]*Voice, int64, error)
+	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Voice, int64, error)
+	ListByTagIDs(ctx context.Context, tagIDs []int64, voiceType string, offset, limit int) ([]*Voice, int64, error)
+	ListTagIDsByVoiceID(ctx context.Context, voiceID int64) ([]int64, error)
+	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
+}
+
+// omitColumns 任何查询都不读的列。
+//
+// ⭐ 与其余资源的 shared.OmitDetailOnly【刻意不同】:
+//   - 那边剔的是 description (列表不显示简介), 而 voice 的列表【就要简介全文】
+//   - 这边剔的是 audio_fingerprint —— 单行约 115KB, 只给查重用, 对外永远不需要
+//
+// ⛔ 不要换成 OmitDetailOnly, 那会让列表上的简介全部消失。
+var omitColumns = []string{"audio_fingerprint"}
+
+// orderLatest 默认排序: 最新入库在前。搜索仍用它 (搜索结果本来就不成系列)。
+var orderLatest = shared.StableOrder(string(OrderByCreatedAt))
+
+// ===== 系列聚合排序 (用户 2026-09-16 裁定) =====
+//
+// ⭐ 问题: 音声按入库倒序时, 9 个系列里 8 个是【倒着】的 ——「上/下」两集全部"下"在前;
+// 「舅妈的诱惑」更是 4→1→3→2, 因为那几集的入库时刻被别的作品插断了。
+//
+// ⭐ 解法: 排序单位从「一集」换成「一个系列」——
+// 最近加的那个系列排最前, 但你从第 1 集开始读。单作视为只有一件的组, 自然混在组序里。
+//
+// ⚠️⚠️ 末尾那个 voice.id ASC 是【第二稳定键】, ⛔ 不能省:
+// 没有它, 同刻导入的行在组内顺序任意, 而本端点是 offset 游标分页 ⇒ 翻页会跳行或重复。
+// (与当初给 recentCards 补 id DESC 是同一件事。)
+//
+// ⛔ JOIN 只挂在【取数】那一侧, ⛔ 不挂在 Count 上: 计数不需要它, 挂上去白算一次聚合。
+const seriesGroupJoin = "LEFT JOIN (SELECT series, MAX(created_at) AS mx, MAX(id) AS mid " +
+	"FROM voice WHERE series IS NOT NULL AND series <> '' GROUP BY series) g ON g.series = voice.series"
+
+const seriesGroupedOrder = "IFNULL(g.mx, voice.created_at) DESC, IFNULL(g.mid, voice.id) DESC, " +
+	"voice.episode_no ASC, voice.id ASC"
+
+type repository struct {
+	db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) Repository {
+	return &repository{db: db}
+}
+
+// applyVoiceType 挂上类型过滤。空串 = 不过滤 —— ⭐ 老调用方行为完全不变。
+//
+// ⛔ 值不做校验也不做映射: 它直接来自 proto 的字面量 (audio_drama / hanmai),
+// 传一个不存在的值只会查出空集, 不会出错 —— 而那正是"传错了"该有的表现。
+func applyVoiceType(q *gorm.DB, voiceType string) *gorm.DB {
+	if voiceType == "" {
+		return q
+	}
+	return q.Where("voice.voice_type = ?", voiceType)
+}
+
+// selectVoice 所有读 voice 主表的查询都从这里起步, 保证 omitColumns 不被漏掉。
+func (r *repository) selectVoice(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).Model(&Voice{}).Omit(omitColumns...)
+}
+
+func (r *repository) GetByID(ctx context.Context, id int64) (*Voice, error) {
+	var v Voice
+	err := r.selectVoice(ctx).Where("id = ?", id).Take(&v).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &v, nil
+}
+
+func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error) {
+	if len(ids) == 0 {
+		return []*Voice{}, nil
+	}
+	var items []*Voice
+	if err := r.selectVoice(ctx).Where("id IN ?", ids).Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// ListOrderBy 全部音声 —— ⭐ 系列聚合 + 组内按集号正序 (见 seriesGroupedOrder)。
+//
+// ⚠️ orderBy 入参【当前被忽略】: 契约上只有"最新入库在前"这一种, 而它现在的单位是系列。
+// ⛔ 谁要加第二种排序, 请在 proto 里加枚举值并在这里分支, 不要悄悄改这一条的含义。
+func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, voiceType string, offset, limit int) ([]*Voice, int64, error) {
+	return r.listAndCountGrouped(applyVoiceType(r.selectVoice(ctx), voiceType), offset, limit)
+}
+
+// ListBySeries 精确匹配 series, 按集号升序 —— 系列内是有先后的, ⛔ 不按入库时间。
+//
+// ⚠️ 精确而非 LIKE: 系列名是从文件名解析出来的完整串, 子串匹配会把
+// 「女友的露出和调教」与「女友的露出和调教 第七部」混成一个系列。
+func (r *repository) ListBySeries(ctx context.Context, series string, offset, limit int) ([]*Voice, int64, error) {
+	base := r.selectVoice(ctx).Where("series = ?", series)
+	return r.listAndCount(base, offset, limit, "episode_no ASC, id ASC")
+}
+
+// SearchByKeyword title / author / description 三列 LIKE。
+func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Voice, int64, error) {
+	p := "%" + keyword + "%"
+	base := r.selectVoice(ctx).Where("title LIKE ? OR author LIKE ? OR description LIKE ?", p, p, p)
+	return r.listAndCount(base, offset, limit, orderLatest)
+}
+
+// ListByTagIDs AND 语义: 同时含全部 tag。空列表 = 全部 (与其余资源一致)。
+func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, voiceType string, offset, limit int) ([]*Voice, int64, error) {
+	base := applyVoiceType(r.selectVoice(ctx), voiceType)
+	if len(tagIDs) > 0 {
+		sub := r.db.Table("voice_tags").
+			Select("voice_id").
+			Where("tag_id IN ?", tagIDs).
+			Group("voice_id").
+			Having("COUNT(DISTINCT tag_id) = ?", len(tagIDs))
+		base = base.Where("id IN (?)", sub)
+	}
+	// ⭐ 与"全部音声"同一排序 —— 同一个列表换个筛选条件就换一种顺序会很怪
+	// (用户 2026-09-16 选了两处一致)。
+	return r.listAndCountGrouped(base, offset, limit)
+}
+
+func (r *repository) ListTagIDsByVoiceID(ctx context.Context, voiceID int64) ([]int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).Table("voice_tags").
+		Where("voice_id = ?", voiceID).
+		Order("tag_id").
+		Pluck("tag_id", &ids).Error
+	return ids, err
+}
+
+// ListUsedTagCounts 在用标签 + 作品数。
+//
+// ⚠️ 不带过滤时仍走 shared 的通用实现 (七个类型共用那一份, ⛔ 不重复一遍);
+// 带过滤时必须自己写 —— 那个 helper 只接受表名, 表达不了"先按类型筛主表再聚合"。
+//
+// ⭐ 排序与通用实现保持一致 (count DESC, tag_id ASC): 第二键是稳定性用的,
+// 否则同数标签每次顺序可能不同, 客户端"取前 N"会跟着抖。
+func (r *repository) ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error) {
+	if voiceType == "" {
+		return shared.ListUsedTagCounts(ctx, r.db, "voice_tags", limit)
+	}
+	q := r.db.WithContext(ctx).
+		Table("voice_tags").
+		Select("voice_tags.tag_id AS tag_id, COUNT(*) AS n").
+		Joins("JOIN voice ON voice.id = voice_tags.voice_id").
+		Where("voice.voice_type = ?", voiceType).
+		Group("voice_tags.tag_id").
+		Order("n DESC, tag_id ASC")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	var out []shared.TagCount
+	if err := q.Scan(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// listAndCountGrouped 系列聚合排序的分页模板。
+//
+// ⚠️ Count 用【不带 JOIN】的 base: 派生表按 series 分组, 每行最多匹配一行, 不会放大计数;
+// 但挂上去等于每次计数都白跑一次聚合。
+func (r *repository) listAndCountGrouped(base *gorm.DB, offset, limit int) ([]*Voice, int64, error) {
+	var total int64
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var items []*Voice
+	err := base.Session(&gorm.Session{}).
+		Joins(seriesGroupJoin).
+		Order(seriesGroupedOrder).
+		Offset(offset).
+		Limit(limit).
+		Find(&items).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// listAndCount 分页模板。order 必须来自本包常量 (拼进 SQL, 不转义)。
+func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*Voice, int64, error) {
+	var total int64
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var items []*Voice
+	err := base.Session(&gorm.Session{}).
+		Order(order).
+		Offset(offset).
+		Limit(limit).
+		Find(&items).Error
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}

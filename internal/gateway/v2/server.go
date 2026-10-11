@@ -22,12 +22,15 @@ import (
 	historyv1connect "github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/admin"
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
 	"github.com/bukahou/geass/internal/gateway/v2/detail"
 	"github.com/bukahou/geass/internal/gateway/v2/diary"
 	"github.com/bukahou/geass/internal/gateway/v2/library"
 	"github.com/bukahou/geass/internal/gateway/v2/me"
+	"github.com/bukahou/geass/internal/gateway/v2/profile"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
@@ -41,6 +44,8 @@ type bffServer struct {
 	*detailHandler
 	*diaryHandler
 	*libraryHandler
+	*profileHandler
+	*adminHandler
 }
 
 // meHandler 是 me.Handler 的类型别名。
@@ -60,6 +65,11 @@ type diaryHandler = diary.Handler
 // libraryHandler 同理 (追番与片单)。
 type libraryHandler = library.Handler
 
+// profileHandler 同理 (账号: 我是谁)。
+type profileHandler = profile.Handler
+
+type adminHandler = admin.Handler
+
 // ErrorWriter 由 gateway 包注入 —— v2 复用 v1 的错误分层与 traceId,
 // ⛔ 不另写一套 (两套错误格式会让客户端要写两份处理)。
 type ErrorWriter interface {
@@ -73,6 +83,7 @@ func NewHandler(
 	history historyv1connect.HistoryServiceClient,
 	favorite favoritev1connect.FavoriteServiceClient,
 	libClient libraryv1connect.LibraryServiceClient,
+	user userv1connect.UserServiceClient,
 	perms shared.PermissionSource,
 	ew ErrorWriter,
 	logger *slog.Logger,
@@ -86,6 +97,8 @@ func NewHandler(
 		detailHandler:  detail.NewHandler(media, history, favorite, libClient),
 		diaryHandler:   diary.NewHandler(history),
 		libraryHandler: library.NewHandler(libClient, media),
+		profileHandler: profile.NewHandler(user),
+		adminHandler:   admin.NewHandler(user),
 	}
 
 	strictSI := api.NewStrictHandlerWithOptions(

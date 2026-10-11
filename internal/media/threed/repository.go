@@ -16,6 +16,9 @@ type Repository interface {
 	ListAll(ctx context.Context, offset, limit int) ([]*Threed, int64, error)
 	ListOrderBy(ctx context.Context, orderBy OrderField, offset, limit int) ([]*Threed, int64, error)
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Threed, int64, error)
+	// ListByStudio / ListBySeries 精确匹配; 系列按卷号升序 (无卷号排最后)。
+	ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*Threed, int64, error)
+	ListBySeries(ctx context.Context, series string, offset, limit int) ([]*Threed, int64, error)
 
 	// ListByTagIDs: AND 语义 — 同时含全部 tagIDs。
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Threed, int64, error)
@@ -86,6 +89,22 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 		Model(&Threed{}).
 		Where("title LIKE ?", "%"+keyword+"%")
 	return r.listAndCount(base, offset, limit, defaultOrder)
+}
+
+// ============ 维度筛选 (精确) ============
+
+func (r *repository) ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*Threed, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Threed{}).Where("studio = ?", studio)
+	return r.listAndCount(base, offset, limit, defaultOrder)
+}
+
+// seriesOrder 卷号升序, 无卷号 (NULL) 排最后, 同卷号按入库时间。
+// ⚠️ MySQL 的 NULL 在 ASC 里排最前, 所以先按 "volume IS NULL" 把它们推到后面。
+const seriesOrder = "volume IS NULL, volume ASC, created_at ASC"
+
+func (r *repository) ListBySeries(ctx context.Context, series string, offset, limit int) ([]*Threed, int64, error) {
+	base := r.db.WithContext(ctx).Model(&Threed{}).Where("series = ?", series)
+	return r.listAndCount(base, offset, limit, seriesOrder)
 }
 
 // ============ Tag 关联筛选 (AND) ============

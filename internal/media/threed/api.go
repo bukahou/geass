@@ -71,6 +71,24 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[threedv1
 	return connect.NewResponse(&threedv1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
 }
 
+// ============ 维度筛选 ============
+
+func (a *API) ListByStudio(ctx context.Context, req *connect.Request[threedv1.ListByStudioRequest]) (*connect.Response[threedv1.ListByStudioResponse], error) {
+	p, err := a.svc.ListByStudio(ctx, req.Msg.GetStudio(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListByStudioResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListBySeries(ctx context.Context, req *connect.Request[threedv1.ListBySeriesRequest]) (*connect.Response[threedv1.ListBySeriesResponse], error) {
+	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListBySeriesResponse{Page: pageToProto(p)}), nil
+}
+
 // ============ 标签筛选 ============
 
 func (a *API) ListByTags(ctx context.Context, req *connect.Request[threedv1.ListByTagsRequest]) (*connect.Response[threedv1.ListByTagsResponse], error) {

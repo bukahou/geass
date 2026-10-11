@@ -449,9 +449,13 @@ func (*UnfollowResponse) Descriptor() ([]byte, []int) {
 type ListFollowsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// media_type 留空 = 全部类型 (过滤器)
-	MediaType     string `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	Page          int32  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	MediaType string `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Page      int32  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize  int32  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
+	// ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
+	// ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
+	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -505,6 +509,13 @@ func (x *ListFollowsRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListFollowsRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type ListFollowsResponse struct {
@@ -614,7 +625,10 @@ func (x *CheckFollowsRequest) GetMediaIds() []int64 {
 type CheckFollowsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 输入 media_ids 中【已追】的子集
-	FollowedIds   []int64 `protobuf:"varint,1,rep,packed,name=followed_ids,json=followedIds,proto3" json:"followed_ids,omitempty"`
+	FollowedIds []int64 `protobuf:"varint,1,rep,packed,name=followed_ids,json=followedIds,proto3" json:"followed_ids,omitempty"`
+	// 这个类型能不能追 (业务规则在 library: 只有多集资源可追)。
+	// ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
+	Followable    bool `protobuf:"varint,2,opt,name=followable,proto3" json:"followable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -656,9 +670,18 @@ func (x *CheckFollowsResponse) GetFollowedIds() []int64 {
 	return nil
 }
 
+func (x *CheckFollowsResponse) GetFollowable() bool {
+	if x != nil {
+		return x.Followable
+	}
+	return false
+}
+
 type ListFollowUpdatesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Limit int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 类型集合过滤, 语义同 ListFollowsRequest.media_types (空 = 全部)
+	MediaTypes    []string `protobuf:"bytes,2,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -698,6 +721,13 @@ func (x *ListFollowUpdatesRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListFollowUpdatesRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type ListFollowUpdatesResponse struct {
@@ -860,7 +890,10 @@ type ListCollectionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// domain 过滤器: video | music | 空(全部)。
 	// ⚠️ 歌单在音乐 tab、片单在片库 tab, 是两个页面 —— 让客户端不必靠成员类型去猜。
-	Domain        string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	Domain string `protobuf:"bytes,1,opt,name=domain,proto3" json:"domain,omitempty"`
+	// 内容领域过滤 (公开 / 私密, 2026-10-11): 成员按类型集合过滤 —— 计数 / 预览 / 内置片单都只算集合内的类型;
+	// 手建片单里成员全在集合外的 (有成员但一个都不算) 整条不出现。空 = 不过滤。
+	MediaTypes    []string `protobuf:"bytes,2,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -900,6 +933,13 @@ func (x *ListCollectionsRequest) GetDomain() string {
 		return x.Domain
 	}
 	return ""
+}
+
+func (x *ListCollectionsRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type ListCollectionsResponse struct {
@@ -1035,10 +1075,12 @@ func (x *CreateCollectionResponse) GetCollection() *Collection {
 }
 
 type GetCollectionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Id       int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 成员按类型集合过滤 (语义同 ListCollectionsRequest.media_types)。空 = 不过滤。
+	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1092,6 +1134,13 @@ func (x *GetCollectionRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *GetCollectionRequest) GetMediaTypes() []string {
+	if x != nil {
+		return x.MediaTypes
+	}
+	return nil
 }
 
 type GetCollectionResponse struct {
@@ -1547,23 +1596,30 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x0eFollowResponse\"=\n" +
 	"\x0fUnfollowRequest\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\x12\n" +
-	"\x10UnfollowResponse\"d\n" +
+	"\x10UnfollowResponse\"\x85\x01\n" +
 	"\x12ListFollowsRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"U\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
+	"\vmedia_types\x18\x04 \x03(\tR\n" +
+	"mediaTypes\"U\n" +
 	"\x13ListFollowsResponse\x12(\n" +
 	"\x05items\x18\x01 \x03(\v2\x12.library.v1.FollowR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\"Q\n" +
 	"\x13CheckFollowsRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1b\n" +
-	"\tmedia_ids\x18\x02 \x03(\x03R\bmediaIds\"9\n" +
+	"\tmedia_ids\x18\x02 \x03(\x03R\bmediaIds\"Y\n" +
 	"\x14CheckFollowsResponse\x12!\n" +
-	"\ffollowed_ids\x18\x01 \x03(\x03R\vfollowedIds\"0\n" +
+	"\ffollowed_ids\x18\x01 \x03(\x03R\vfollowedIds\x12\x1e\n" +
+	"\n" +
+	"followable\x18\x02 \x01(\bR\n" +
+	"followable\"Q\n" +
 	"\x18ListFollowUpdatesRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"K\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x1f\n" +
+	"\vmedia_types\x18\x02 \x03(\tR\n" +
+	"mediaTypes\"K\n" +
 	"\x19ListFollowUpdatesResponse\x12.\n" +
 	"\x05items\x18\x01 \x03(\v2\x18.library.v1.FollowUpdateR\x05items\"\xc9\x02\n" +
 	"\n" +
@@ -1579,9 +1635,11 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"shareToken\x12.\n" +
 	"\apreview\x18\b \x03(\v2\x14.library.v1.MediaRefR\apreview\x129\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"0\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"Q\n" +
 	"\x16ListCollectionsRequest\x12\x16\n" +
-	"\x06domain\x18\x01 \x01(\tR\x06domain\"G\n" +
+	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x1f\n" +
+	"\vmedia_types\x18\x02 \x03(\tR\n" +
+	"mediaTypes\"G\n" +
 	"\x17ListCollectionsResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.library.v1.CollectionR\x05items\"-\n" +
 	"\x17CreateCollectionRequest\x12\x12\n" +
@@ -1589,11 +1647,13 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x18CreateCollectionResponse\x126\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\v2\x16.library.v1.CollectionR\n" +
-	"collection\"W\n" +
+	"collection\"x\n" +
 	"\x14GetCollectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\x91\x01\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
+	"\vmedia_types\x18\x04 \x03(\tR\n" +
+	"mediaTypes\"\x91\x01\n" +
 	"\x15GetCollectionResponse\x126\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\v2\x16.library.v1.CollectionR\n" +

@@ -18,8 +18,8 @@ type Repository interface {
 	// ListByUserID 取用户全部收藏 (分页)
 	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*Favorite, int64, error)
 
-	// ListByUserIDAndType 按 mediaType 筛选
-	ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*Favorite, int64, error)
+	// ListByUserIDAndTypes 按类型集合筛选 (IN) —— 单个类型就是只有一个元素的集合
+	ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Favorite, int64, error)
 
 	// GetByUserAndMedia 检查某 user 是否收藏某 media (找不到返回 nil)
 	GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*Favorite, error)
@@ -56,10 +56,10 @@ func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, offset
 	return items, total, nil
 }
 
-func (r *repository) ListByUserIDAndType(ctx context.Context, userID binuuid.ID, mediaType string, offset, limit int) ([]*Favorite, int64, error) {
+func (r *repository) ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Favorite, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Favorite{}).
-		Where("user_id = ? AND media_type = ?", userID, mediaType)
+		Where("user_id = ? AND media_type IN ?", userID, mediaTypes)
 
 	items, total, err := r.listAndCount(base, offset, limit, "created_at DESC")
 	if err != nil {

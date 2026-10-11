@@ -175,6 +175,19 @@ func (a *API) ListActresses(ctx context.Context, req *connect.Request[avv1.ListA
 	return connect.NewResponse(&avv1.ListActressesResponse{Actresses: actresses}), nil
 }
 
+// ListActressCounts 主演 + 作品数 (合演已拆分), 给浏览页的主演筛选按钮用。
+func (a *API) ListActressCounts(ctx context.Context, req *connect.Request[avv1.ListActressCountsRequest]) (*connect.Response[avv1.ListActressCountsResponse], error) {
+	rows, err := a.svc.ListActressCounts(ctx, int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	items := make([]*avv1.ActressCount, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &avv1.ActressCount{Name: r.Name, Count: int32(r.Count)})
+	}
+	return connect.NewResponse(&avv1.ListActressCountsResponse{Items: items}), nil
+}
+
 // ListUsedMakers / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
 
 func (a *API) ListUsedMakers(ctx context.Context, req *connect.Request[avv1.ListUsedMakersRequest]) (*connect.Response[avv1.ListUsedMakersResponse], error) {

@@ -93,7 +93,7 @@ func tzOrDefault(tz string) string {
 }
 
 // DiaryByMonth 某月按天 × 作品的观看记录。
-func (s *service) DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string) ([]DiaryDayView, error) {
+func (s *service) DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz string, types []string) ([]DiaryDayView, error) {
 	if s.watchLog == nil {
 		return nil, nil
 	}
@@ -103,11 +103,11 @@ func (s *service) DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz
 	}
 	zone := tzOrDefault(tz)
 
-	days, err := s.watchLog.DaysInRange(ctx, userID, from, to, zone)
+	days, err := s.watchLog.DaysInRange(ctx, userID, from, to, zone, types)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := s.watchLog.EntriesInRange(ctx, userID, from, to, zone)
+	entries, err := s.watchLog.EntriesInRange(ctx, userID, from, to, zone, types)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func (s *service) DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz
 }
 
 // DiarySummary 某月小结 + 每天集数 (热力图)。
-func (s *service) DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string) (*DiarySummaryView, error) {
+func (s *service) DiarySummary(ctx context.Context, userID binuuid.ID, month, tz string, types []string) (*DiarySummaryView, error) {
 	if s.watchLog == nil {
 		return &DiarySummaryView{Month: month}, nil
 	}
@@ -151,11 +151,11 @@ func (s *service) DiarySummary(ctx context.Context, userID binuuid.ID, month, tz
 	}
 	zone := tzOrDefault(tz)
 
-	days, err := s.watchLog.DaysInRange(ctx, userID, from, to, zone)
+	days, err := s.watchLog.DaysInRange(ctx, userID, from, to, zone, types)
 	if err != nil {
 		return nil, err
 	}
-	entries, err := s.watchLog.EntriesInRange(ctx, userID, from, to, zone)
+	entries, err := s.watchLog.EntriesInRange(ctx, userID, from, to, zone, types)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +172,7 @@ func (s *service) DiarySummary(ctx context.Context, userID binuuid.ID, month, tz
 			v.BusiestEpisodes, v.BusiestDate = d.Episodes, d.Date
 		}
 	}
-	v.StreakDays = s.realStreak(ctx, userID, days, zone)
+	v.StreakDays = s.realStreak(ctx, userID, days, zone, types)
 	return v, nil
 }
 
@@ -188,7 +188,7 @@ const maxStreakLookback = 366
 // ⭐ 2026-09-08 iOS 评审指出: 只在本月内数的话, 9 月 1 日会显示"连续 1 天",
 // 哪怕 8 月底连着看了一周 —— 那不是精度问题, 是【显示了一个错误的数字】,
 // 而设计稿把它当月度小结的头条。⇒ 必须跨月。
-func (s *service) realStreak(ctx context.Context, userID binuuid.ID, days []DayStat, zone string) int {
+func (s *service) realStreak(ctx context.Context, userID binuuid.ID, days []DayStat, zone string, types []string) int {
 	if len(days) == 0 {
 		return 0
 	}
@@ -199,7 +199,7 @@ func (s *service) realStreak(ctx context.Context, userID binuuid.ID, days []DayS
 			last = d.Date
 		}
 	}
-	all, err := s.watchLog.DistinctDaysUpTo(ctx, userID, last, zone, maxStreakLookback)
+	all, err := s.watchLog.DistinctDaysUpTo(ctx, userID, last, zone, maxStreakLookback, types)
 	if err != nil || len(all) == 0 {
 		// ⚠️ 查不到就退回"只按本月数" —— 少算好过不显示。
 		return streak(days)
