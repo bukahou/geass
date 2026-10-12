@@ -1,90 +1,37 @@
 "use client";
 
 /**
- * 登录页 —— 密码登录 + 第三方登录 (akasha); 下方是注册与找回密码的入口。
- * ⭐ 从注册页过来时带着 ?u=用户名, 预填好, 用户只需输入密码。
+ * 登录页 —— 只有「第三方账号登录」(akasha) 一个入口。
+ *
+ * ⭐ 2026-10-12 用户裁定: Web 不再提供密码登录 / 注册 / 找回密码 (参照 melete)。
+ * ⚠️ 只是【前端不提供】—— 后端的密码登录等端点原样保留 (prod 也在), 给调试账号与自动化验证用,
+ *   ⛔ 不要据此去删后端端点或网关公开路径。管理后台 cc 不受影响 (仍是密码登录)。
+ * ⭐ 文案不出现 "akasha" 字样, 统一叫「第三方账号登录」—— 与 melete 一致。
  */
-import Link from "next/link";
-import { Suspense, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { akashaLoginURL, loginWithPassword } from "@/api/auth";
-import { toUserMessage } from "@/api/core/error";
-import { useAuthStore } from "@/store/authStore";
+import { akashaLoginURL } from "@/api/auth";
 import { safeNext } from "@/components/shell/safeNext";
-import { AuthCard, Field, FormError, SubmitButton } from "@/components/auth/AuthCard";
+import { AuthCard } from "@/components/auth/AuthCard";
 
 export default function LoginPage() {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
   return (
     <Suspense>
-      <LoginForm />
+      <LoginEntry />
     </Suspense>
   );
 }
 
-function LoginForm() {
+function LoginEntry() {
   const t = useTranslations("auth");
-  const router = useRouter();
-  const params = useSearchParams();
-  const next = safeNext(params.get("next"));
-  const login = useAuthStore((s) => s.login);
-  const [username, setUsername] = useState(params.get("u") ?? "");
-  const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const r = await loginWithPassword(username.trim(), password);
-      login(r.user, r.accessToken, r.refreshToken);
-      router.replace(next);
-    } catch (err) {
-      setError(toUserMessage(err, t("failed")));
-      setSubmitting(false);
-    }
-  }
-
+  const next = safeNext(useSearchParams().get("next"));
   return (
-    <AuthCard
-      title={t("title")}
-      footer={
-        <>
-          <Link href="/register" className="hover:text-ink hover:underline">
-            {t("toRegister")}
-          </Link>
-          <Link href="/forgot-password" className="hover:text-ink hover:underline">
-            {t("toForgot")}
-          </Link>
-        </>
-      }
-    >
-      <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <Field label={t("username")} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
-        <Field
-          label={t("password")}
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="current-password"
-          autoFocus={!!params.get("u")}
-          required
-        />
-        <FormError message={error} />
-        <SubmitButton busy={submitting}>{submitting ? t("submitting") : t("submit")}</SubmitButton>
-      </form>
-
-      <div className="my-5 flex items-center gap-3 text-card-sub text-faint">
-        <span className="h-px flex-1 bg-line" />
-        {t("or")}
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
+    <AuthCard title={t("title")}>
+      <p className="mb-5 text-center text-caption text-muted">{t("hint")}</p>
       {/* ⭐ <a href> 导航而不是按钮 + fetch: 要跟着 302 链走一圈 (见 akashaLoginURL) */}
-      <a href={akashaLoginURL(next)} className="block rounded-full border-[0.5px] border-line py-2.5 text-center text-ink hover:bg-sunken">
+      <a href={akashaLoginURL(next)} className="block rounded-full bg-cta-fill py-2.5 text-center text-cta-ink transition-opacity hover:opacity-90">
         {t("akasha")}
       </a>
     </AuthCard>

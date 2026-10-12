@@ -35,7 +35,7 @@ import { Toaster } from "./Toaster";
 import { FloatDock } from "./FloatDock";
 
 /** 门外的路径 —— 未登录也能看, 且不带导航 */
-const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/auth/callback"];
+const PUBLIC_PATHS = ["/login", "/auth/callback"];
 
 /** 作品 / 播放页: 不放横幅, 只用紧凑顶栏 —— 这一页的主角是播放器, 要在首屏里 */
 const isWatchPath = (p: string) => /^\/(video|private)\/[a-z]+\/\d+$/.test(p);
