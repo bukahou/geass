@@ -4,7 +4,7 @@
  * ⭐ 形状唯一权威 = config 仓 `branding/mark.svg`; 下面的 path【逐字】取自它, ⛔ 不要手改 / 另画一版。
  * ⭐ 配色照 iOS app 图标 (branding/palette.md「geass-mobile」行): 墨绿底 #1B211E→#0F1412 + 琥珀徽记,
  *   深色下徽记提亮成 #E3B45A —— 同一个产品, 打开网页和打开 app 看到的是同一个标志。
- *   标签页图标 (app/icon.svg / icon.png / apple-icon.png) 由 branding/generate.py 用同一配方生成:
+ *   标签页图标 (app/icon1.svg / icon2.png / apple-icon.png; generate.py 产出 icon.svg / icon.png 后改名) 由 branding/generate.py 用同一配方生成:
  *     python3 generate.py --color '#D9A441' --ground '#1B211E,#0F1412' --mark-width 0.8 --out <web>/src/app --sizes 512
  *     (apple-icon 用 --mark-width 0.6, 与 iOS app 图标一致)
  *
