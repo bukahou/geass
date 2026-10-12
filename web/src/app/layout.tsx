@@ -19,10 +19,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Geass",
   description: "Geass —— 我的片库",
-  icons: {
-    icon: "/favicon.png",
-    apple: "/apple-touch-icon.png",
-  },
+  // 标签页 / 主屏幕图标走 Next.js 文件约定: app/icon.svg + icon.png + apple-icon.png
+  // (由 config 仓 branding/generate.py 生成, 配方见 components/brand/GeassMark.tsx), ⛔ 不在这里另指一份
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

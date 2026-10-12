@@ -13,6 +13,7 @@
  * ⚠️ 用原生 <img> 而不是 next/image: 本站 images.unoptimized=true, next/image 在这里
  *   不做任何优化, 只多一层包装和一套尺寸约束。
  */
+import { GeassGlyph } from "@/components/brand/GeassMark";
 import { cn } from "./cn";
 
 interface DeskCoverProps {
@@ -66,7 +67,7 @@ export function DeskCover({ url, aspect, alt = "", className }: DeskCoverProps) 
 function CoverFallback() {
   return (
     <div className="absolute inset-0 flex items-center justify-center">
-      <img src="/logo-512.png" alt="" aria-hidden className="w-2/5 opacity-40 grayscale" />
+      <GeassGlyph className="w-2/5 text-faint" />
     </div>
   );
 }
