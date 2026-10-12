@@ -3,13 +3,14 @@
  * ⭐ 设计稿: 卡片上方一行品牌 (与顶栏同一个 brand-mark), 卡片里是页名「登录 / 注册 / 找回密码」。
  */
 import type { InputHTMLAttributes, ReactNode } from "react";
+import { GeassMark } from "@/components/brand/GeassMark";
 
 export function AuthCard({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-10">
       <div className="flex w-full max-w-sm flex-col items-center gap-4">
         <span className="brand">
-          <span className="brand-mark" aria-hidden />
+          <GeassMark />
           <span>Geass</span>
         </span>
         <div className="lift w-full rounded-card border-[0.5px] border-line bg-raised p-6">
