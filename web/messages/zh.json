@@ -36,13 +36,7 @@
     "retry": "重试"
   },
   "auth": {
-    "username": "用户名",
-    "password": "密码",
-    "submit": "登录",
-    "submitting": "登录中…",
-    "failed": "登录失败",
-    "or": "或",
-    "akasha": "用 akasha 账号登录",
+    "akasha": "第三方账号登录",
     "callback": {
       "working": "正在完成登录…",
       "backToLogin": "回到登录页",
@@ -55,52 +49,8 @@
         "unknown": "登录未完成"
       }
     },
-    "toRegister": "注册账号",
-    "toForgot": "忘记密码",
-    "register": {
-      "title": "注册",
-      "email": "邮箱",
-      "sendCode": "发送验证码",
-      "sending": "发送中…",
-      "sendFailed": "验证码发送失败",
-      "codeSent": "验证码已发送到 {email}",
-      "code": "验证码",
-      "nickname": "昵称（可选）",
-      "nicknameHint": "不填则显示用户名",
-      "submit": "注册",
-      "submitting": "注册中…",
-      "failed": "注册失败",
-      "back": "上一步",
-      "resend": "重新发送",
-      "resendIn": "{n} 秒后可重发",
-      "haveAccount": "已有账号？去登录",
-      "doneTitle": "注册成功",
-      "done": "账号 {name} 已创建。",
-      "breached": "注意：这个密码出现在已知的数据泄露中，建议尽快更换。",
-      "breachedN": "注意：这个密码在已知的数据泄露中出现过 {n} 次，建议尽快更换。",
-      "toLogin": "去登录"
-    },
-    "reset": {
-      "title": "找回密码",
-      "email": "注册时的邮箱",
-      "sendCode": "发送验证码",
-      "sending": "发送中…",
-      "sendFailed": "验证码发送失败",
-      "codeSentIfExists": "如果这个邮箱已注册，验证码已发送。",
-      "code": "验证码",
-      "newPassword": "新密码",
-      "submit": "重置密码",
-      "submitting": "重置中…",
-      "failed": "重置失败",
-      "back": "上一步",
-      "resend": "重新发送",
-      "resendIn": "{n} 秒后可重发",
-      "backToLogin": "返回登录",
-      "doneTitle": "密码已重置",
-      "done": "请用新密码重新登录。其他设备上的登录已失效。",
-      "toLogin": "去登录"
-    },
-    "title": "登录"
+    "title": "登录",
+    "hint": "用第三方账号登录，首次登录自动创建账号。"
   },
   "video": {
     "continue": {
