@@ -8,6 +8,7 @@
  * ⚠️ 私密领域的海报墙重度模糊: 横幅是任何人一眼就看到的地方。
  * ⭐ 封面不够时循环铺满, ⛔ 不留空洞。
  */
+import { GeassMark } from "@/components/brand/GeassMark";
 import { forwardRef } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/components/desk/cn";
@@ -38,7 +39,7 @@ export const Banner = forwardRef<HTMLElement, { pathname: string; kind: BannerKi
         <NavRow pathname={pathname} variant="banner" />
       </div>
       <div className="banner-mark">
-        <span className="big-mark" aria-hidden />
+        <GeassMark className="big-mark" />
         <span>
           <b>Geass</b>
           <small>{t(`tagline.${kind}`)}</small>

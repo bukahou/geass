@@ -1,19 +1,19 @@
 "use client";
 
 /**
- * 今天一部 (/today) —— /me/today 的视频与专辑两格。
- * ⭐ 确定性挑选 (用户 + JST 当天): 同一天刷新多少次都是这一部, 换一天才换 —— 页面上直说, 免得以为是随机推荐。
+ * 今天一部 (/today) —— /browse/today 的视频与专辑两格。
+ * ⭐ 确定性挑选 (登录 = 用户 + JST 当天; 访客 = 只按当天): 同一天刷新多少次都是这一部, 换一天才换 —— 页面上直说, 免得以为是随机推荐。
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { getTodayPick } from "@/api/v2/generated/me/me";
+import { getToday } from "@/api/v2/generated/browse/browse";
 import type { MediaCard } from "@/api/v2/generated/model";
 import { MediaCardTile, SectionFailure, useSection } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 
 export default function TodayPage() {
   const t = useTranslations("home");
-  const { state, reload } = useSection(() => getTodayPick());
+  const { state, reload } = useSection(() => getToday());
   const pick = state.status === "loaded" ? state.data : null;
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 min-[900px]:px-8">

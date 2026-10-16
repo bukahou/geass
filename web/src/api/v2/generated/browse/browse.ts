@@ -32,7 +32,8 @@ import type {
   RandomSongsParams,
   RelatedResponse,
   Season,
-  SongLyrics
+  SongLyrics,
+  TodayPick
 } from '../model';
 
 import { orvalMutator } from '../../../core/request';
@@ -155,6 +156,29 @@ export const listAlbumArtists = (
       return orvalMutator<ArtistList>(
       {url: `/api/v2/browse/album/artists`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * ⭐ 【确定性挑选】而不是推荐算法: 种子 = 用户 id + 当天日期 (JST),
+ * 所以同一天刷新多少次都是同一部, 换一天才换 ——
+ * 首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
+ *
+ * ⭐ 访客 (不带 token) 也能调: 种子退化成只按日期 ⇒ 全站访客同一天同一部、同一张 (预期内)。
+ * 登录用户带 token 调, 结果与旧的 /me/today 一致 (每人每天各不相同)。
+ *
+ * ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
+ * (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
+ *
+ * ⚠️ 候选池固定且【永不含私密内容】, 与调用者权限无关 (有 content:adult 也一样)。
+ *
+ * @summary 今天 —— 案头 / 音乐页那一影一专
+ */
+export const getToday = (
+
+ ) => {
+      return orvalMutator<TodayPick | void>(
+      {url: `/api/v2/browse/today`, method: 'GET'
     },
       );
     }
@@ -465,6 +489,7 @@ export type ListAnimeAcrossSeasonsResult = NonNullable<Awaited<ReturnType<typeof
 export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
+export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>
 export type RandomSongsResult = NonNullable<Awaited<ReturnType<typeof randomSongs>>>
 export type GetSongLyricsResult = NonNullable<Awaited<ReturnType<typeof getSongLyrics>>>
 export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>

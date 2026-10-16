@@ -8,6 +8,7 @@
  * ⭐ 「在追」图标【不显示数字】(用户裁定)。
  * ⚠️ 横幅上的字是纯白 + 阴影 + 横幅顶部暗色渐变 —— 背后是一面花哨的海报墙, 不这样就看不清 (用户反馈过)。
  */
+import { GeassMark } from "@/components/brand/GeassMark";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -40,7 +41,7 @@ export function NavRow({ pathname, variant }: { pathname: string; variant: "bann
       <div className="nav-left">
         {!onBanner && (
           <Link href="/" className="brand">
-            <span className="brand-mark" aria-hidden />
+            <GeassMark />
             <span>Geass</span>
           </Link>
         )}

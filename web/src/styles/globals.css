@@ -217,8 +217,14 @@ body {
  * 外壳: 横幅 / 导航行 / 紧凑顶栏 / 浮动按钮 (对照表 B1, 设计稿 ~/work/设计/site)
  * ============================================================ */
 .brand { display:flex; align-items:center; gap:8px; font-family:var(--font-serif); font-weight:900; font-size:20px; color:var(--ink); }
-.brand-mark { width:24px; height:24px; border-radius:7px; background:var(--cta-fill); position:relative; flex:none; }
-.brand-mark::after { content:""; position:absolute; inset:7px 7px 7px 9px; background:var(--accent); clip-path:polygon(0 0,100% 50%,0 100%); }
+/* Geass 徽记 (components/brand/GeassMark): 配色照 iOS app 图标 —— 墨绿底板 + 琥珀徽记, 明暗都用这一套底板
+   (⛔ 不跟 --cta-fill 反色: 深色下变成奶白底板就不是同一个标志了); 深色下徽记提亮 (iOS 深色变体 #E3B45A) */
+.geass-mark { display:flex; align-items:center; justify-content:center; flex:none; background:linear-gradient(#1b211e,#0f1412); color:#d9a441; }
+.geass-mark svg { display:block; height:auto; }
+@media (prefers-color-scheme: dark) { .geass-mark { color:#e3b45a; box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08); } }
+/* 24px 下徽记占 80% 宽 —— 与标签页图标同一比例, 再小就只剩一个金点 */
+.brand-mark { width:24px; height:24px; border-radius:6px; }
+.brand-mark svg { width:80%; }
 
 /* 导航行: 左右两组贴视口两边, 搜索居中 */
 .nav-row { height:64px; padding:0 24px; display:grid; grid-template-columns:1fr minmax(320px,560px) 1fr; align-items:center; gap:24px; }
@@ -281,8 +287,9 @@ body {
 .on-banner .nav-search input::placeholder { color:#5d6862; }
 .on-banner .nav-search kbd { background:#fff; color:#4a544e; border-color:#cbd5cd; }
 .banner-mark { position:absolute; z-index:2; left:24px; bottom:22px; display:flex; align-items:center; gap:14px; }
-.big-mark { width:52px; height:52px; border-radius:14px; background:#f4f8f4; position:relative; box-shadow:0 8px 24px rgba(0,0,0,.3); }
-.big-mark::after { content:""; position:absolute; inset:15px 14px 15px 19px; background:#a3690f; clip-path:polygon(0 0,100% 50%,0 100%); }
+/* 横幅上的大徽记 = app 图标 (徽记占 64% 宽, 与 iOS 封面兜底同比例) */
+.big-mark { width:52px; height:52px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.3), inset 0 0 0 .5px rgba(255,255,255,.1); }
+.big-mark svg { width:68%; }
 .banner-mark b { display:block; font-family:var(--font-serif); font-weight:900; font-size:40px; line-height:1; letter-spacing:.02em; text-shadow:0 2px 4px rgba(0,0,0,.55), 0 0 24px rgba(0,0,0,.4); }
 .banner-mark small { display:block; margin-top:6px; font-size:12px; letter-spacing:.2em; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.7); }
 
@@ -300,7 +307,7 @@ body {
   .on-banner.nav-row { grid-template-columns:1fr auto; }
   .banner { height:120px; }
   .banner-mark { left:12px; bottom:14px; }
-  .big-mark { width:38px; height:38px; border-radius:10px; } .big-mark::after { inset:11px 10px 11px 14px; }
+  .big-mark { width:38px; height:38px; border-radius:9px; }
   .banner-mark b { font-size:28px; }
   .float-dock { display:none; }
 }

@@ -6,19 +6,10 @@
  *      成功时仍要验"确实拿到了 token", 防止一个畸形的 200 被当成登录成功。
  *   ② 第三方登录回调拿到 token 时还没写进 store, 取用户必须【显式带头】。
  */
-import { login as loginApi, logout as logoutApi } from "@/api/v2/generated/auth/auth";
-import type { AuthResult, AuthUser } from "@/api/v2/generated/model";
+import { logout as logoutApi } from "@/api/v2/generated/auth/auth";
+import type { AuthUser } from "@/api/v2/generated/model";
 import { apiConfig } from "@/api/core/config";
 import { ApiError } from "@/api/core/error";
-
-/** 密码登录。失败抛 ApiError (保住 code 与 traceId, 上层据此区分"凭据错"与"服务端故障")。 */
-export async function loginWithPassword(username: string, password: string): Promise<AuthResult> {
-  const auth = await loginApi({ username, password });
-  if (!auth?.accessToken || !auth?.refreshToken) {
-    throw new ApiError({ code: "internal", message: "登录失败" });
-  }
-  return auth;
-}
 
 /**
  * 用【显式传入的 token】取当前用户 (GET /api/v2/me/profile)。

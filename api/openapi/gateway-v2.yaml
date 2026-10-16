@@ -499,6 +499,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ArtistList' }
         default: { $ref: '#/components/responses/Error' }
+  /api/v2/browse/today:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: getToday
+      tags: [browse]
+      summary: 今天 —— 案头 / 音乐页那一影一专
+      description: |
+        ⭐ 【确定性挑选】而不是推荐算法: 种子 = 用户 id + 当天日期 (JST),
+        所以同一天刷新多少次都是同一部, 换一天才换 ——
+        首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
+
+        ⭐ 访客 (不带 token) 也能调: 种子退化成只按日期 ⇒ 全站访客同一天同一部、同一张 (预期内)。
+        登录用户带 token 调, 结果与旧的 /me/today 一致 (每人每天各不相同)。
+
+        ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
+        (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
+
+        ⚠️ 候选池固定且【永不含私密内容】, 与调用者权限无关 (有 content:adult 也一样)。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TodayPick' }
+        '204': { description: 两格都空 (库里一部作品、一张专辑都没有) }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/song/random:
     get:
       # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
@@ -1424,24 +1454,21 @@ paths:
   /api/v2/me/today:
     get:
       operationId: getTodayPick
+      deprecated: true
       tags: [me]
-      summary: 今天一部 —— 首页那张唯一的卡
+      summary: 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
       description: |
-        ⭐ 【确定性挑选】而不是推荐算法: 种子 = 用户 id + 当天日期 (JST),
-        所以同一天刷新多少次都是同一部, 换一天才换 ——
-        首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
-
-        ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
-        (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
-
-        ⚠️ 候选池按调用者权限决定 —— 无 content:adult 时只从非成人类型里挑。
+        ⚠️ 已弃用: 与 `GET /api/v2/browse/today` 是【同一份实现】, 结果完全相同, 仅要求登录。
+        保留到 iOS / Web 都切到新路径后删除。
+        ⭐ 为什么搬家: 它不是个人数据 (候选池固定、只含公开内容、用户 id 只用来打散种子),
+        放在 /me 下会让访客拿不到; 而「/me 下全是个人数据」这条规则让网关只按前缀判断登录 ——
+        ⛔ 不在 /me 下开例外 (用户 2026-10-11 裁定 a)。
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TodayPick' }
-            
         '204': { description: 两格都空 (库里一部作品、一张专辑都没有) }
         default: { $ref: '#/components/responses/Error' }
 

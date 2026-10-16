@@ -9,6 +9,6 @@ export function safeNext(next: string | null): string {
   // "//evil.com" 以 / 开头却是【协议相对 URL】, 浏览器会当成绝对地址; "/\" 同理
   if (next.startsWith("//") || next.startsWith("/\\")) return "/";
   // ⛔ 不回到登录相关页面本身, 否则登录成功后又落在登录页
-  if (["/login", "/register", "/forgot-password", "/auth/"].some((p) => next.startsWith(p))) return "/";
+  if (["/login", "/auth/"].some((p) => next.startsWith(p))) return "/";
   return next;
 }
