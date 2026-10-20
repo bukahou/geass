@@ -46,6 +46,13 @@ export function attachStream(el: HTMLMediaElement, src: string, { onReady, onFat
         return;
       }
       const h = new Hls();
+      // 播放列表层面的网络错误 —— 恢复要重新 loadSource, 见下
+      const playlistErrors = new Set<string>([
+        Hls.ErrorDetails.MANIFEST_LOAD_ERROR,
+        Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT,
+        Hls.ErrorDetails.LEVEL_LOAD_ERROR,
+        Hls.ErrorDetails.LEVEL_LOAD_TIMEOUT,
+      ]);
       let networkRetries = 0;
       let mediaRecovered = false;
       h.on(Hls.Events.FRAG_LOADED, () => {
@@ -55,7 +62,14 @@ export function attachStream(el: HTMLMediaElement, src: string, { onReady, onFat
         if (disposed || !data.fatal) return;
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < MAX_NETWORK_RETRIES) {
           networkRetries += 1;
-          retryTimer = setTimeout(() => !disposed && h.startLoad(), 1000 * networkRetries);
+          // ⚠️ 播放列表 (m3u8) 没取到时要 loadSource 重新取 —— startLoad 只会接着取视频分片,
+          //   对播放列表失败不起作用: 不再报错, 也不再重试, 播放器就停在那里 (2026-10-20 dev 实测抓到)。
+          const playlistFailed = playlistErrors.has(data.details);
+          retryTimer = setTimeout(() => {
+            if (disposed) return;
+            if (playlistFailed) h.loadSource(src);
+            else h.startLoad();
+          }, 1000 * networkRetries);
           return;
         }
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
