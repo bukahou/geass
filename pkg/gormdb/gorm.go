@@ -29,7 +29,7 @@ import (
 // 连接池参数:
 //   - MaxIdleConns:    10  (空闲连接上限, 避免短查询频繁建连)
 //   - MaxOpenConns:    见 maxOpenConns —— 默认 100, 可经 env 下调
-//   - ConnMaxLifetime: 1h  (连接最长存活, 避免 mysql 8h 默认超时)
+//   - ConnMaxIdleTime / ConnMaxLifetime: 见 connMaxIdleTime 的说明 (受 TiDB Cloud 入口的限制)
 //
 // Logger 配置: 忽略"找不到记录"警告 (业务正常场景, 不是错误), 保留 slow query / 真实 DB error。
 func NewGormDB(dsn string) (*gorm.DB, error) {
@@ -67,9 +67,33 @@ func NewGormDB(dsn string) (*gorm.DB, error) {
 	// ⚠️ idle 不得超过 open —— database/sql 会静默把 idle 压到 open,
 	// 于是"配了 idle=10 实际生效 5"这件事没有任何症状。显式钳一下并说明。
 	sqlDB.SetMaxIdleConns(min(defaultMaxIdleConns, maxOpen))
-	sqlDB.SetConnMaxLifetime(time.Hour)
+	sqlDB.SetConnMaxIdleTime(connMaxIdleTime)
+	sqlDB.SetConnMaxLifetime(connMaxLifetime)
 	return db, nil
 }
+
+// 连接的空闲上限与寿命 —— 由 TiDB Cloud 公网入口的两条限制决定 (prod 用 TiDB Cloud)。
+//
+// TiDB Cloud 文档 (Serverless limitations / Connection parameters):
+//   - 公网入口经 AWS Global Accelerator, 【空闲 340 秒】的连接会被断开, 且 TCP keepalive 保不住
+//   - 连接存活超过 30 分钟也可能被终止; 官方建议 maxLifetime 从 5 分钟起
+//
+// ⚠️ TiDB 自己的 wait_timeout 是 28800 (8 小时, prod 只读查询实测) —— 断开来自链路, 不是 TiDB。
+//
+// 2026-10-20 之前寿命是 1 小时、不设空闲上限: 闲置 6 分钟以上, 池里就全是已被对端断开的连接。
+// 驱动能识别并换新连接 (日志 "closing bad idle connection: EOF"), 不报错但要现建连接 ——
+// 实测断连同一秒的请求明显变慢 (media p90 205–237ms vs 平时 85–92ms)。
+//
+// ⭐ 空闲上限 4 分钟: database/sql 会在最早到期的那条连接到期时回收 (不是固定周期扫描),
+// 所以实际空闲最多约 4 分钟 + 1 秒, 离 340 秒留出余量。
+// ⚠️ 这一步只是不再去碰已断开的连接; 闲置后的第一个请求【仍要建连】—— 想连它也省掉,
+// 得用应用层定时 ping 保温 (用户 2026-10-20 裁定先不做, 上线后实测再议)。
+// ⭐ 寿命 25 分钟: 赶在 30 分钟的终止之前主动换新, 活跃连接不会在用到一半时被掐断。
+// dev 用集群内 devdb, 没有这两条限制; 同一套参数在那里只是多一点重建连接, 无害。
+const (
+	connMaxIdleTime = 4 * time.Minute
+	connMaxLifetime = 25 * time.Minute
+)
 
 const (
 	defaultMaxIdleConns = 10
