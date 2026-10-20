@@ -776,8 +776,18 @@ func (x *CheckRequest) GetMediaId() int64 {
 }
 
 type CheckResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	// 这个类型能不能收藏 (业务规则在本服务: 白名单)。
+	// ⭐ 客户端据此决定显不显示「收藏」按钮 —— 规则只在这一处, ⛔ 网关与前端都不另抄类型清单。
+	//
+	//	与 library.CheckFollowsResponse.followable 同一个模式。
+	//
+	// ⚠️ 不可收藏的类型【不报错】: 返回 favoritable=false + is_favorited=false。
+	//
+	//	(2026-10-20 之前这里对白名单外的类型回 InvalidArgument —— 于是作品页拿不到"能不能收藏",
+	//	 音声页显示了一个点了必报 400 的「收藏」。)
+	Favoritable   bool `protobuf:"varint,2,opt,name=favoritable,proto3" json:"favoritable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -817,6 +827,13 @@ func (x *CheckResponse) GetStatus() *FavoriteStatus {
 		return x.Status
 	}
 	return nil
+}
+
+func (x *CheckResponse) GetFavoritable() bool {
+	if x != nil {
+		return x.Favoritable
+	}
+	return false
 }
 
 type BatchCheckRequest struct {
@@ -976,9 +993,10 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\fCheckRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
-	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"D\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"f\n" +
 	"\rCheckResponse\x123\n" +
-	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\"O\n" +
+	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\x12 \n" +
+	"\vfavoritable\x18\x02 \x01(\bR\vfavoritable\"O\n" +
 	"\x11BatchCheckRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1b\n" +

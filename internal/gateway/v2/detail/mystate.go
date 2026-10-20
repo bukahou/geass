@@ -34,6 +34,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		wg     sync.WaitGroup
 		item   *historyv1.HistoryItem
 		fav    *bool
+		canFav *bool
 		follow *bool
 		canFol *bool
 	)
@@ -50,6 +51,8 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		}
 		item = r.Msg.GetItem()
 	}()
+	// ⭐ 收藏态 + 能不能收藏 —— 与下面的追番同一个模式: 「哪些类型可收藏」只问 favorite,
+	//   ⛔ 网关不另抄类型清单。(以前没有这个字段, 音声页显示了一个点了必报 400 的「收藏」)
 	go func() {
 		defer wg.Done()
 		if h.favorite == nil {
@@ -60,8 +63,12 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		if err != nil {
 			return
 		}
-		v := r.Msg.GetStatus().GetIsFavorited()
-		fav = &v
+		c := r.Msg.GetFavoritable()
+		canFav = &c
+		if c {
+			v := r.Msg.GetStatus().GetIsFavorited()
+			fav = &v
+		}
 	}()
 	// ⭐ 追番态 + 能不能追 —— 作品页的「在追」按钮要靠它们渲染。
 	//
@@ -86,11 +93,14 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	}()
 	wg.Wait()
 
-	if item == nil && fav == nil && canFol == nil {
-		// 两边都没拿到 → 整个省略。
+	if item == nil && canFav == nil && canFol == nil {
+		// 三边都没拿到 → 整个省略。
 		return nil
 	}
 	s := &api.MyMediaState{}
+	if canFav != nil {
+		s.CanFavorite = canFav
+	}
 	if fav != nil {
 		s.IsFavorited = fav
 	}

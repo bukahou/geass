@@ -17,6 +17,12 @@
  *
  */
 export interface MyMediaState {
+  /** 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 目前音声不可收藏)。
+   * ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。
+   * 取不到 (favorite 调用失败) 时缺失 —— 客户端按「不显示」处理。与 canFollow 同一模式。
+   *  */
+  canFavorite?: boolean;
+  /** 仅 canFavorite 为 true 时出现 */
   isFavorited?: boolean;
   /** 这部作品能不能「追」(只有多集资源可追, 规则在 library 服务)。
    * ⭐ 客户端据此决定显不显示「在追」按钮, ⛔ 不要自己维护一份可追类型清单。

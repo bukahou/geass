@@ -171,8 +171,19 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 				m.deny(w, http.StatusUnauthorized, "unauthenticated", "token 无效", false)
 				return
 			}
-			m.logger.WarnContext(r.Context(), "REST 验签调用失败", "err", err)
-			m.deny(w, http.StatusUnauthorized, "unauthenticated", "验签失败", false)
+			// ⭐ 走到这里是验签【调用】失败 (auth 不可达 / 超时 / 内部错误), ⛔ 不是凭据问题。
+			//
+			// ⚠️ 2026-10-20 之前这里回 401。而两端客户端收到 401 都会去续期、续期失败就清登录态
+			// (web request.ts / iOS SessionAuthority) —— 于是 auth 一次抖动 (滚动发布 / Pod 被驱逐)
+			// 期间发过请求的每台已登录设备都被登出。回 503: 客户端当普通失败处理 (可重试),
+			// 登录态保留, 不触发续期。
+			//
+			// ⚠️ 可选登录路径同样回 503, ⛔ 不降级成访客 —— 与上面 1.5 的约定一致: 带了 token
+			// 就按登录用户处理, 悄悄降级会让私密内容"突然消失"而用户不知道为什么。
+			if r.Context().Err() == nil { // 调用方自己走了不是 auth 的问题, 不记
+				m.logger.WarnContext(r.Context(), "REST 验签调用失败", "err", err)
+			}
+			m.deny(w, http.StatusServiceUnavailable, "unavailable", "认证服务暂时不可用, 请稍后重试", false)
 			return
 		}
 
