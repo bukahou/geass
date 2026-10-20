@@ -8,6 +8,8 @@
  * ⭐ 「在追」与「收藏」是两件事 (契约): 追 = "我打算看"(组织关系), 收藏 = "我留下了它"。
  * ⭐ 「在追」显不显示只看后端的 myState.canFollow (哪些作品可追是 library 的业务规则), ⛔ 前端不列类型。
  *   取不到 (myState 缺失) 时不显示 —— 宁可少一个按钮, 也不放一个点了必报错的。
+ * ⭐ 「收藏」同理只看 myState.canFavorite (favorite 的白名单; 音声不可收藏) —— 2026-10-20 之前无条件显示,
+ *   音声页的「收藏」点了必报 400。⚠️ 访客没有 myState: 照旧显示, 点了去登录 (公开类型都可收藏)。
  */
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -75,12 +77,14 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay,
             {playLabel}
           </button>
         )}
-        <ToggleButton
-          on={favorited}
-          onClick={() => toggle(favorited, setFavorited, () => addFavorite(ref), () => removeFavorite(mediaType, mediaId))}
-          icon={<Heart className={cn("size-4", favorited && "fill-current")} />}
-          label={favorited ? t("favorited") : t("favorite")}
-        />
+        {(!authed || myState?.canFavorite) && (
+          <ToggleButton
+            on={favorited}
+            onClick={() => toggle(favorited, setFavorited, () => addFavorite(ref), () => removeFavorite(mediaType, mediaId))}
+            icon={<Heart className={cn("size-4", favorited && "fill-current")} />}
+            label={favorited ? t("favorited") : t("favorite")}
+          />
+        )}
         {myState?.canFollow && (
         <ToggleButton
           on={following}

@@ -265,7 +265,9 @@
     "prevStill": "前へ",
     "nextStill": "次へ",
     "noRelated": "関連作品はありません。",
-    "all": "すべて ›"
+    "all": "すべて ›",
+    "playFailed": "動画を読み込めませんでした",
+    "retry": "再試行"
   },
   "music": {
     "player": {
@@ -283,7 +285,9 @@
       "album": "アルバム",
       "noLyrics": "この曲には歌詞がありません。",
       "untimedLyrics": "この歌詞にはタイムスタンプがないため、全文を表示しています。",
-      "loadFailed": "この回の再生 URL を取得できませんでした。"
+      "loadFailed": "この回の再生 URL を取得できませんでした。",
+      "skipFailed": "再生できなかったため、次に進みました。",
+      "trackFailed": "再生できませんでした。"
     },
     "album": {
       "playAll": "すべて再生",

@@ -33,6 +33,7 @@ import { Banner, type BannerKind } from "./Banner";
 import { NavRow } from "./NavRow";
 import { Toaster } from "./Toaster";
 import { FloatDock } from "./FloatDock";
+import { useProfileSync } from "./useProfileSync";
 
 /** 门外的路径 —— 未登录也能看, 且不带导航 */
 const PUBLIC_PATHS = ["/login", "/auth/callback"];
@@ -53,6 +54,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const hydrated = useAuthHydrated();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  // 资料 (含权限) 与服务端对齐: 打开时一次, 切回标签页时再取 —— 管理员改了权限不必重新登录
+  useProfileSync();
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const needsLogin = requiresLogin(pathname);
   // 播放条出现时, 内容区底部再让出它的高度 (4rem), 免得最后一行被盖住

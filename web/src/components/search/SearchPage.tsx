@@ -57,14 +57,29 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
   const [draft, setDraft] = useState(q);
   const [total, setTotal] = useState<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // 本页自己上一次写进网址的词 —— 用来分辨网址的变化是"自己写的"还是"外部改的"
+  const pushed = useRef(q);
 
   useEffect(() => input.current?.focus(), []);
+
+  // ⭐ 网址里的词被【外部】改了 (顶栏搜索 / 按 "/" / 后退前进) → 输入框跟上。
+  //   ⚠️ 2026-10-20 之前输入框只在挂载时取一次 q: 在本页用顶栏搜新词, 页面不重挂,
+  //   输入框还是旧词, 下面的防抖 0.3 秒后把旧词写回网址 —— 结果跳回旧词。
+  //   ⛔ 自己防抖写进去的不同步: 那时用户可能还在继续打字, 同步会吞掉刚敲的字。
+  useEffect(() => {
+    if (q === pushed.current) return;
+    pushed.current = q;
+    setDraft(q);
+  }, [q]);
 
   // 防抖: 停止输入 300ms 后写进网址 (replace: 打字过程不该堆历史条目); 换关键词回到分组总览
   useEffect(() => {
     const next = draft.trim().slice(0, MAX_Q);
     if (next === q) return;
-    const timer = setTimeout(() => router.replace(next ? `${pathname}?q=${encodeURIComponent(next)}` : pathname, { scroll: false }), 300);
+    const timer = setTimeout(() => {
+      pushed.current = next;
+      router.replace(next ? `${pathname}?q=${encodeURIComponent(next)}` : pathname, { scroll: false });
+    }, 300);
     return () => clearTimeout(timer);
   }, [draft, q, router, pathname]);
 

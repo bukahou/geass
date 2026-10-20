@@ -25,6 +25,7 @@ import { Badge } from "@/components/me/Badge";
 import { useSetLocale } from "@/i18n/LocaleClientProvider";
 import { locales, localeNames, type Locale } from "@/i18n/config";
 import { useAuthStore } from "@/store/authStore";
+import { applyProfile } from "@/components/shell/useProfileSync";
 
 export default function ProfilePage() {
   const t = useTranslations("me");
@@ -36,6 +37,7 @@ export default function ProfilePage() {
   const logout = useAuthStore((s) => s.logout);
   const { state, reload } = useSection(async () => {
     const [profile, sessions] = await Promise.all([getMyProfile(), listSessions().catch(() => null)]);
+    applyProfile(profile); // 取到了最新资料就顺手写回 (权限可能已被管理员改过)
     return { profile, sessionCount: sessions?.items.length };
   });
 

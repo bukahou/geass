@@ -265,7 +265,9 @@
     "prevStill": "上一张",
     "nextStill": "下一张",
     "noRelated": "这部作品没有相关推荐。",
-    "all": "全部 ›"
+    "all": "全部 ›",
+    "playFailed": "视频加载失败",
+    "retry": "重试"
   },
   "music": {
     "player": {
@@ -283,7 +285,9 @@
       "album": "专辑",
       "noLyrics": "这首歌没有歌词。",
       "untimedLyrics": "这首歌的歌词没有时间轴，只能整篇显示。",
-      "loadFailed": "这一集取不到播放地址，换一集试试。"
+      "loadFailed": "这一集取不到播放地址，换一集试试。",
+      "skipFailed": "播放失败，已跳到下一个。",
+      "trackFailed": "播放失败。"
     },
     "album": {
       "playAll": "播放全部",
