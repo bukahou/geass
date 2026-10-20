@@ -1,6 +1,9 @@
 package gormdb
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 // TestMaxOpenConns
 //
@@ -109,5 +112,27 @@ func TestPoolMathForRaspi(t *testing.T) {
 		if n < 2 {
 			t.Errorf("%s 每进程 %d 条会让进程内查询串行化, 过低", env, n)
 		}
+	}
+}
+
+// TestPoolLimitsFitTiDBCloud 把 TiDB Cloud 公网入口的两条外部限制钉成测试 (见 connMaxIdleTime 的说明)。
+//
+// ⚠️ 这两个数字不在本仓控制之内: 有人"顺手调大"空闲上限或寿命时, 不会有任何报错 ——
+// 只会在 prod 上又回到"闲置后先撞上一批已断开的连接"。
+func TestPoolLimitsFitTiDBCloud(t *testing.T) {
+	const (
+		globalAcceleratorIdle = 340 * time.Second // 公网入口空闲断开, TCP keepalive 保不住
+		maxConnectionAge      = 30 * time.Minute  // 连接存活超过它可能被终止
+		cleanerSlack          = time.Second       // database/sql 回收器的最小间隔
+	)
+	if connMaxIdleTime+cleanerSlack >= globalAcceleratorIdle {
+		t.Errorf("空闲上限 %v (+回收误差 %v) 不小于入口的空闲断开 %v —— 闲置后会先撞上已断开的连接",
+			connMaxIdleTime, cleanerSlack, globalAcceleratorIdle)
+	}
+	if connMaxLifetime >= maxConnectionAge {
+		t.Errorf("连接寿命 %v 不小于 %v —— 活跃连接可能在用到一半时被对端终止", connMaxLifetime, maxConnectionAge)
+	}
+	if connMaxIdleTime <= 0 || connMaxLifetime <= 0 {
+		t.Error("0 在 database/sql 里表示【不限】, 正是要避免的状态")
 	}
 }
