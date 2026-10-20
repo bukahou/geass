@@ -410,8 +410,19 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 		// ⭐ 轮换后 sid 不变 —— 会话是同一条, 变的只是凭证。
 		"sid": out.Session.ID,
 	}
-	signResult, err := s.authClient.Sign(ctx, claims, s.cfg.AccessTokenTTL)
+	// ⚠️ 走到这里轮换【已经发生】: 旧 refresh 已作废, 新的只在 out 里。签发失败 = 新凭证交不出去,
+	// 客户端只能重新登录 —— 所以这一步要尽量扛住 auth 的短暂抖动 (滚动发布 / Pod 被驱逐)。
+	// ⛔ 不能改成"先签发再轮换": 轮换在 localauth 里是一条原子语句 (校验与作废同时完成),
+	// 拆开要动 gokit 的设计, 另议。
+	signResult, err := s.signWithRetry(ctx, claims)
 	if err != nil {
+		// 刚轮换出的会话没人持有 —— 留着就是「登录设备」里一条谁也用不了的记录, 吊销它。
+		// ⭐ 用脱离取消的 ctx: 调用方走了, 清理也得做完。
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		if lerr := s.sessions.Logout(cleanupCtx, out.NewRefreshToken); lerr != nil {
+			slog.WarnContext(ctx, "签发失败后吊销会话失败", "session_id", out.Session.ID, "err", lerr)
+		}
 		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
 
@@ -424,6 +435,37 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 		RefreshToken:     out.NewRefreshToken,
 		RefreshExpiresAt: out.Session.ExpiresAt,
 	}, nil
+}
+
+// signRetryDelays 是签发失败后、下一次尝试前的等待 —— 共 len+1 次尝试。
+//
+// ⭐ 为什么值得重试: auth 有 2 个以上副本, 典型的失败是滚动发布 / 驱逐时连到了正在退出的那个 Pod
+// (connection refused, 立即失败), 下一次大概率落到健康的副本上。
+// ⚠️ 每次尝试另有 signAttemptTimeout 封顶 —— 不封的话会继承 client 的 10s 超时,
+// 一个挂住的 auth 会让续期请求等上半分钟。
+var signRetryDelays = []time.Duration{100 * time.Millisecond, 300 * time.Millisecond}
+
+const signAttemptTimeout = 1500 * time.Millisecond
+
+// signWithRetry 签发 access token, 对短暂故障做有界重试 (最坏约 5 秒)。调用方取消则立即停止。
+func (s *authService) signWithRetry(ctx context.Context, claims map[string]any) (*client.SignResult, error) {
+	for attempt := 0; ; attempt++ {
+		attemptCtx, cancel := context.WithTimeout(ctx, signAttemptTimeout)
+		res, err := s.authClient.Sign(attemptCtx, claims, s.cfg.AccessTokenTTL)
+		cancel()
+		if err == nil {
+			return res, nil
+		}
+		if attempt >= len(signRetryDelays) || ctx.Err() != nil {
+			return nil, err
+		}
+		slog.WarnContext(ctx, "签发 access_token 失败, 重试", "attempt", attempt+1, "err", err)
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(signRetryDelays[attempt]):
+		}
+	}
 }
 
 // backfillDeviceInfo 给登录时没留下设备名的会话补一次 device_info (用户 2026-10-11 裁定)。

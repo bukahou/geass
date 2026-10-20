@@ -40,15 +40,12 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 	for _, u := range raw {
 		refs = append(refs, u.GetMedia())
 	}
-	cards := h.cardsByRef(ctx, refs)
-	byID := map[int64]api.MediaCard{}
-	for _, c := range cards {
-		byID[c.MediaId] = c
-	}
+	// ⭐ 按【类型 + 编号】配卡 —— 编号只在同类型内唯一 (见 cardIndex)
+	cards := h.indexCards(ctx, refs)
 
 	items := make([]api.UpdateItem, 0, len(raw))
 	for _, u := range raw {
-		c, ok := byID[u.GetMedia().GetMediaId()]
+		c, ok := cards.find(u.GetMedia())
 		if !ok {
 			// ⚠️ 补不出卡片就跳过这一条 —— 一个没有标题与封面的"更新"
 			// 在案头上是一块空白, ⛔ 比少一条更糟。

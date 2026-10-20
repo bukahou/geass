@@ -480,6 +480,66 @@ func TestAccessLogMessageBySemantics(t *testing.T) {
 	}
 }
 
+// TestAccessLogClientCanceled 钉住「调用方断开 ≠ 服务端故障」。
+//
+// 复现生产 2026-10-19 的形状: 浏览器跳页 → 请求 ctx 被取消 → 查库随之失败 →
+// 服务把它包成 Internal 写出 500。期望记 499 + INFO, 而不是 ERROR。
+func TestAccessLogClientCanceled(t *testing.T) {
+	cases := []struct {
+		name       string
+		status     int
+		cancel     bool
+		wantStatus float64
+		wantMsg    string
+		wantLevel  string
+	}{
+		{"调用方断开 + 500 ⇒ 499", http.StatusInternalServerError, true, 499, "客户端已取消 media.ListByOrder", "INFO"},
+		// 阴性对照: 同样的 500, 调用方没走 ⇒ 仍是故障
+		{"未断开的 500 照常是故障", http.StatusInternalServerError, false, 500, "请求失败 media.ListByOrder", "ERROR"},
+		// 断开前已成功写出的照实记录, ⛔ 不把成功改写成取消
+		{"断开但已写出 200 ⇒ 不改写", http.StatusOK, true, 200, "请求完成 media.ListByOrder", "INFO"},
+		{"断开但已写出 404 ⇒ 不改写", http.StatusNotFound, true, 404, "资源不存在 media.ListByOrder", "INFO"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			buf := captureLogs(t)
+			h := withAccessLog(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(c.status)
+			}))
+			ctx, cancel := context.WithCancel(context.Background())
+			if c.cancel {
+				cancel()
+			} else {
+				defer cancel()
+			}
+			req := httptest.NewRequest(http.MethodPost, "/media.movie.v1.MovieService/ListByOrder", nil).WithContext(ctx)
+			h.ServeHTTP(httptest.NewRecorder(), req)
+
+			entry := lastEntry(t, buf)
+			if entry["status"] != c.wantStatus || entry["msg"] != c.wantMsg || entry["level"] != c.wantLevel {
+				t.Errorf("得到 status=%v msg=%v level=%v, 期望 %v / %q / %s",
+					entry["status"], entry["msg"], entry["level"], c.wantStatus, c.wantMsg, c.wantLevel)
+			}
+		})
+	}
+}
+
+// TestAccessLogDeadlineStaysFailure 超时 ≠ 取消: 超时是要看的问题, 照常记 5xx + ERROR。
+func TestAccessLogDeadlineStaysFailure(t *testing.T) {
+	buf := captureLogs(t)
+	h := withAccessLog(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusGatewayTimeout)
+	}))
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/browse/library", nil).WithContext(ctx)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+
+	if entry := lastEntry(t, buf); entry["status"] != float64(504) || entry["level"] != "ERROR" {
+		t.Errorf("超时被改写了: status=%v level=%v, 期望 504 / ERROR", entry["status"], entry["level"])
+	}
+}
+
 // TestAccessLogMessageIsNotConstant 直接钉死本次修复要解决的那个问题:
 // 修复前 200 和 504 的 msg 都是"请求完成"。
 func TestAccessLogMessageIsNotConstant(t *testing.T) {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -38,6 +39,8 @@ const headerUserID = "X-User-Id"
 //
 // 4xx 刻意【不记 WARN】: geass 是媒体站, "查不到某个资源"是高频正常事件,
 // 记成 WARN 会让告警噪声淹没真正值得看的东西。ERROR/WARN 应该少到每条都值得看。
+//
+// ⭐ 调用方中途断开 (浏览器跳页 / 上游取消) 记 499 + INFO, 见 loggedStatus。
 func withAccessLog(handler http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !shouldObserve(r) {
@@ -48,11 +51,12 @@ func withAccessLog(handler http.Handler) http.Handler {
 		start := time.Now()
 		recorder := &responseRecorder{ResponseWriter: w, status: http.StatusOK}
 		handler.ServeHTTP(recorder, r)
+		status := loggedStatus(recorder.status, r.Context().Err())
 
 		attrs := []any{
 			"method", r.Method,
 			"path", r.URL.Path,
-			"status", recorder.status,
+			"status", status,
 			"duration_ms", time.Since(start).Milliseconds(),
 			"bytes", recorder.written,
 		}
@@ -61,9 +65,38 @@ func withAccessLog(handler http.Handler) http.Handler {
 			attrs = append(attrs, "user_id", userID)
 		}
 
-		msg := messageForStatus(recorder.status) + " " + operationName(r.URL.Path)
-		slog.Log(r.Context(), levelForStatus(recorder.status), msg, attrs...)
+		msg := messageForStatus(status) + " " + operationName(r.URL.Path)
+		slog.Log(r.Context(), levelForStatus(status), msg, attrs...)
 	})
+}
+
+// StatusClientClosedRequest 是「调用方在拿到响应之前就断开了」的状态码。
+//
+// 499 不在 RFC 里: 它起源于 nginx, Connect 协议沿用它表示 canceled ——
+// 用它而不是自造一个, 日志与 Connect 生态 (网关的错误映射) 同一套语义。
+const StatusClientClosedRequest = 499
+
+// loggedStatus 决定访问日志里记哪个状态码。
+//
+// ⭐ 调用方已断开 (请求 ctx 被取消) 而 handler 报了 5xx ⇒ 记 499。
+//
+// # 为什么在这里统一改, 而不是让各服务把取消报成 canceled
+//
+// 下游 (media / user …) 把查库等错误一律包成 Internal —— 包括"调用方走了,
+// 查询随 ctx 一起被取消"。于是浏览器一次跳页, 正在路上的请求全部变成
+// ERROR + 500 (2026-10-19 生产: 一次跳页 = media 14 条 + gateway 18 条 ERROR)。
+// 那是调用方的正常行为, 不是故障; 记成 ERROR 会让每条 ERROR 都值得看这件事失效,
+// 也污染错误率。取消是【请求 ctx】的属性, 与业务代码无关 —— 在这一处判断,
+// 所有服务一次覆盖, ⛔ 不必去改每个服务的错误包装。
+//
+// ⚠️ 只改写 5xx: 调用方断开前 handler 已经成功写出的 2xx/4xx 照实记录。
+// ⚠️ 只认 context.Canceled: DeadlineExceeded 是超时, 那是要看的问题, 照常记 5xx。
+// 本仓服务器不在关停时取消请求 ctx (只调 Shutdown), 所以这里的取消只来自调用方。
+func loggedStatus(status int, ctxErr error) int {
+	if status >= http.StatusInternalServerError && errors.Is(ctxErr, context.Canceled) {
+		return StatusClientClosedRequest
+	}
+	return status
 }
 
 // levelForStatus 把 HTTP 状态码映射成日志级别。
@@ -202,6 +235,9 @@ func messageForStatus(status int) string {
 		return "请求失败"
 	case status == http.StatusNotFound:
 		return "资源不存在"
+	case status == StatusClientClosedRequest:
+		// 单独一档: 调用方自己走了, 既不是"被拒绝"也不是故障
+		return "客户端已取消"
 	case status >= http.StatusBadRequest:
 		return "请求被拒绝"
 	default:

@@ -135,9 +135,14 @@ func (a *API) Check(ctx context.Context, req *connect.Request[favoritev1.CheckRe
 		return nil, err
 	}
 
+	// ⭐ 白名单外的类型 = 不可收藏, 照实回答而【不报错】—— 作品页靠 favoritable 决定显不显示按钮
+	// (见 proto 的 CheckResponse.favoritable)。⛔ 不查库: 不可能有这类收藏。
 	mediaType := req.Msg.GetMediaType()
 	if !IsValidMediaType(mediaType) {
-		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+		return connect.NewResponse(&favoritev1.CheckResponse{
+			Status:      &favoritev1.FavoriteStatus{IsFavorited: false},
+			Favoritable: false,
+		}), nil
 	}
 
 	result, err := a.svc.Check(ctx, userID, mediaType, req.Msg.GetMediaId())
@@ -145,7 +150,7 @@ func (a *API) Check(ctx context.Context, req *connect.Request[favoritev1.CheckRe
 		return nil, internalErr(err)
 	}
 
-	resp := connect.NewResponse(&favoritev1.CheckResponse{Status: statusToProto(result)})
+	resp := connect.NewResponse(&favoritev1.CheckResponse{Status: statusToProto(result), Favoritable: true})
 	return resp, nil
 }
 

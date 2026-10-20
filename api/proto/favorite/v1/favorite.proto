@@ -132,6 +132,13 @@ message CheckRequest {
 
 message CheckResponse {
   FavoriteStatus status = 1;
+  // 这个类型能不能收藏 (业务规则在本服务: 白名单)。
+  // ⭐ 客户端据此决定显不显示「收藏」按钮 —— 规则只在这一处, ⛔ 网关与前端都不另抄类型清单。
+  //    与 library.CheckFollowsResponse.followable 同一个模式。
+  // ⚠️ 不可收藏的类型【不报错】: 返回 favoritable=false + is_favorited=false。
+  //    (2026-10-20 之前这里对白名单外的类型回 InvalidArgument —— 于是作品页拿不到"能不能收藏",
+  //     音声页显示了一个点了必报 400 的「收藏」。)
+  bool favoritable = 2;
 }
 
 message BatchCheckRequest {
