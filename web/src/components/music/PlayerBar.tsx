@@ -26,6 +26,7 @@ import { DeskCover } from "@/components/desk";
 import { VoiceArt } from "@/components/voice/VoiceArt";
 import { usePlaybackReporter } from "@/components/work/usePlaybackReporter";
 import { toast } from "@/store/toastStore";
+import { attachStream } from "@/components/work/attachStream";
 import { cn } from "@/components/desk/cn";
 import { NowPlaying } from "./NowPlaying";
 import { isVoice, useVoiceMasked } from "./voiceMask";
@@ -71,12 +72,12 @@ export function PlayerBar() {
       });
   }, [track, setPlaying, t]);
 
-  // 换曲: 换 src 并放 (HLS 经 hls.js; 有续播点就从那里开始)
+  // 换曲: 挂上音源并放 (HLS 按需经 hls.js; 有续播点就从那里开始)。
+  // ⭐ 清理函数会卸掉音源 (attachStream) —— 队列被清空 (点 ✕) 时这一段的清理随之执行, 声音停下。
+  //   2026-10-20 之前清理只销毁 hls.js, mp3 的音源一直挂着: 点 ✕ 后播放条消失而声音继续。
   useEffect(() => {
     const el = audio.current;
     if (!el || !track?.src) return;
-    let hls: { destroy: () => void } | null = null;
-    let cancelled = false;
     setTime(0);
     setDuration(track.durationSeconds ?? 0);
     const startAt = track.startAt;
@@ -84,31 +85,20 @@ export function PlayerBar() {
       if (startAt && startAt > 0 && Number.isFinite(el.duration) && startAt < el.duration - 5) el.currentTime = startAt;
     };
     el.addEventListener("loadedmetadata", onMeta, { once: true });
-    const start = () => {
-      if (usePlayerStore.getState().playing) el.play().catch(() => setPlaying(false));
-    };
-    if (/\.m3u8(\?|$)/.test(track.src) && !el.canPlayType("application/vnd.apple.mpegurl")) {
-      const src = track.src;
-      import("hls.js").then(({ default: Hls }) => {
-        if (cancelled) return;
-        if (!Hls.isSupported()) {
-          el.src = src;
-          return start();
-        }
-        const h = new Hls();
-        h.loadSource(src);
-        h.attachMedia(el);
-        hls = h;
-        start();
-      });
-    } else {
-      el.src = track.src;
-      start();
-    }
+    const detach = attachStream(el, track.src, {
+      onReady: () => {
+        if (usePlayerStore.getState().playing) el.play().catch(() => setPlaying(false));
+      },
+      // ⭐ 放不了就提示并跳下一首 (用户 2026-10-20 裁定) —— 不打断连续收听; 已是最后一首则停下
+      onFatal: () => {
+        const { index, queue } = usePlayerStore.getState();
+        toast(t(index + 1 < queue.length ? "skipFailed" : "trackFailed"));
+        next();
+      },
+    });
     return () => {
-      cancelled = true;
       el.removeEventListener("loadedmetadata", onMeta);
-      hls?.destroy();
+      detach();
     };
   }, [track?.key, track?.src, setPlaying]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -122,7 +112,15 @@ export function PlayerBar() {
 
   // Media Session: 系统媒体控制
   useEffect(() => {
-    if (!track || typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!track) {
+      // ⭐ 队列清空 (点 ✕): 系统媒体控制里不该还挂着上一首, 媒体键也不该再指向播放条
+      navigator.mediaSession.metadata = null;
+      for (const action of ["play", "pause", "nexttrack", "previoustrack"] as const) {
+        navigator.mediaSession.setActionHandler(action, null);
+      }
+      return;
+    }
     // ⚠️ 音声在系统媒体控制里一律只显示「音声」(见 voiceMask.ts)
     navigator.mediaSession.metadata = new MediaMetadata(
       isVoice(track)

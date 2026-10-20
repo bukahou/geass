@@ -48,13 +48,37 @@ func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) []
 	if len(refs) == 0 {
 		return []api.MediaCard{}
 	}
+	idx := h.indexCards(ctx, refs)
+	out := make([]api.MediaCard, 0, len(refs))
+	for _, r := range refs {
+		if c, ok := idx.find(r); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// cardIndex 按【类型 + 编号】索引补好的卡片 —— 给"每个坐标要配回自己那张卡"的调用方用。
+//
+// ⚠️ 编号只在【同一类型内】唯一: 动漫 3 号与剧集 3 号是两部作品 (库里多个类型都有 1 号)。
+// ⛔ 不要把卡片按 MediaId 单键建索引 —— /me/updates 曾经这样做, 追了两部同号作品时
+// 两条更新显示成同一张卡 (2026-10-20 修)。
+type cardIndex map[string]map[int64]api.MediaCard
+
+func (idx cardIndex) find(r *libraryv1.MediaRef) (api.MediaCard, bool) {
+	c, ok := idx[r.GetMediaType()][r.GetMediaId()]
+	return c, ok
+}
+
+// indexCards 按类型分组并发批量取卡片, 建成 cardIndex。
+func (h *Handler) indexCards(ctx context.Context, refs []*libraryv1.MediaRef) cardIndex {
 	byType := map[string][]int64{}
 	for _, r := range refs {
 		byType[r.GetMediaType()] = append(byType[r.GetMediaType()], r.GetMediaId())
 	}
 
 	var mu sync.Mutex
-	found := map[string]map[int64]api.MediaCard{}
+	found := cardIndex{}
 	var wg sync.WaitGroup
 	for mt, ids := range byType {
 		wg.Add(1)
@@ -70,16 +94,7 @@ func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) []
 		}(mt, ids)
 	}
 	wg.Wait()
-
-	out := make([]api.MediaCard, 0, len(refs))
-	for _, r := range refs {
-		if m, ok := found[r.GetMediaType()]; ok {
-			if c, ok := m[r.GetMediaId()]; ok {
-				out = append(out, c)
-			}
-		}
-	}
-	return out
+	return found
 }
 
 // fetchCards 是"下游写法 → ListByIDs"的静态路由表。

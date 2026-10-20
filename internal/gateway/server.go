@@ -41,6 +41,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/tag"
 	"github.com/bukahou/geass/internal/gateway/threed"
 	"github.com/bukahou/geass/internal/gateway/uraanime"
+	"github.com/bukahou/geass/pkg/server"
 )
 
 // 各 feature 的 handler 类型都叫 Handler, 直接嵌入会因字段同名冲突。
@@ -201,6 +202,12 @@ func mapConnectCode(code connect.Code) (int, string) {
 		return http.StatusServiceUnavailable, "unavailable"
 	case connect.CodeDeadlineExceeded:
 		return http.StatusGatewayTimeout, "deadline_exceeded"
+	case connect.CodeCanceled:
+		// 499: 调用方 (浏览器跳页 / 关标签) 在拿到响应前走了 —— 下游的 connect client
+		// 已经正确报成 canceled, 这里照实翻译。⛔ 不能落到 default 的 500:
+		// 那会把一次正常的跳页记成 ERROR (2026-10-19 生产: 一次跳页 18 条)。
+		// 499 与 Connect 协议对 canceled 的 HTTP 映射一致; 响应已无人接收, 只影响日志与指标。
+		return server.StatusClientClosedRequest, "canceled"
 	default:
 		return http.StatusInternalServerError, "internal"
 	}
