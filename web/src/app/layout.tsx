@@ -21,6 +21,8 @@ export const metadata: Metadata = {
   description: "Geass —— 我的片库",
   // 标签页 / 主屏幕图标走 Next.js 文件约定: app/icon1.svg + icon2.png + apple-icon.png (⚠️ 同名 icon.svg + icon.png 会撞: /icon.svg 返回 PNG, 所以用数字后缀)
   // (由 config 仓 branding/generate.py 生成, 配方见 components/brand/GeassMark.tsx), ⛔ 不在这里另指一份
+  // 构建 commit → <meta name="build" content="<sha7>">: 线上核对「跑的是哪个版本」用 (CI 经 Dockerfile ARG 传入; 本地 build 为 "dev")
+  other: { build: process.env.NEXT_PUBLIC_BUILD_SHA ?? "dev" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

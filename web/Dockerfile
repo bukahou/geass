@@ -41,8 +41,12 @@ COPY . .
 #    至少 docker 会打出 "unused build argument" 之外的空值行为差异, 且 CI 一定传。
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_MEDIA_URL
+# 构建的源码 commit（短 sha），CI 传入；layout.tsx 渲染成 <meta name="build">，线上「跑的是哪个 commit」看页面源码即可核对
+# （2026-10-25 为验证 VM 的 CD 链而加；本地 build 不传时为 "dev"）
+ARG NEXT_PUBLIC_BUILD_SHA=dev
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 ENV NEXT_PUBLIC_MEDIA_URL=${NEXT_PUBLIC_MEDIA_URL}
+ENV NEXT_PUBLIC_BUILD_SHA=${NEXT_PUBLIC_BUILD_SHA}
 
 ENV NEXT_SKIP_ESLINT=1
 RUN npm run build
