@@ -385,6 +385,7 @@ jobs:
           build-args: |
             NEXT_PUBLIC_API_URL=${{ needs.plan.outputs.api_url }}
             NEXT_PUBLIC_MEDIA_URL=https://s3-static.bukahou.com
+            NEXT_PUBLIC_BUILD_SHA=${{ steps.sha.outputs.sha7 }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
