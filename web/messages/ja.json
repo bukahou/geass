@@ -366,7 +366,8 @@
       "released": "発売日順"
     },
     "dateUnknown": "発売日不明",
-    "dateUnknownDivider": "ここから発売日不明"
+    "dateUnknownDivider": "ここから発売日不明",
+    "byRelease": "発売日順 ›"
   },
   "private": {
     "veil": {
