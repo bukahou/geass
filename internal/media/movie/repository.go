@@ -53,9 +53,10 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
-// 默认排序: 上映日期倒序 (电影的天然序)。
+// 默认排序: 上映日期倒序 (电影的天然序), 同一天按 id 倒序。
 // MySQL DESC 下 NULL 排最后, 所以无上映日期的条目自动沉底, 无需额外处理。
-const defaultOrder = "release_date DESC"
+// ⛔ 第二键 id DESC 不可省, 理由见 shared.StableOrder。
+var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
 
 // ============ 单条 / 批量 ============
 

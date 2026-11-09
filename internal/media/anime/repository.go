@@ -99,6 +99,13 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
+// defaultOrder 列表的默认排序: 发布日倒序, 同一天按 id 倒序; 发布日为空的沉底。
+//
+// ⛔ 第二键 id DESC 不可省 (见 shared.StableOrder 的注释): 同一天发布的作品很多
+// (2026-11-09 prod: AV 659 部只有 403 个不同日期), 只按一列排时同值行顺序任意,
+// 翻页会跳行或重复, 且零报错。
+var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
+
 // ============ 单条查询 ============
 
 func (r *repository) GetByID(ctx context.Context, id int64) (*Anime, error) {
@@ -136,7 +143,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Anime, erro
 func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
 	base := r.db.WithContext(ctx).Model(&Anime{})
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -148,7 +155,7 @@ func (r *repository) ListByType(ctx context.Context, animeType string, offset, l
 		Model(&Anime{}).
 		Where("anime_type = ?", animeType)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -160,7 +167,7 @@ func (r *repository) ListByStudio(ctx context.Context, studio string, offset, li
 		Model(&Anime{}).
 		Where("studio LIKE ?", "%"+studio+"%")
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -172,7 +179,7 @@ func (r *repository) ListBySeason(ctx context.Context, season string, offset, li
 		Model(&Anime{}).
 		Where("season = ?", season)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -184,7 +191,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 		Model(&Anime{}).
 		Where("season LIKE ?", year+"%")
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -198,7 +205,7 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 		Model(&Anime{}).
 		Where("title_cn LIKE ? OR title_jp LIKE ? OR title_en LIKE ?", pattern, pattern, pattern)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -233,7 +240,7 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 		Model(&Anime{}).
 		Where("id IN (?)", subQuery)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -282,7 +289,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("id IN (?)", subQuery)
 	}
 
-	order := "release_date DESC"
+	order := defaultOrder
 	if f.OrderBy != "" {
 		order = shared.StableOrder(string(f.OrderBy))
 	}
@@ -305,7 +312,7 @@ func (r *repository) ListBySeasonAndTags(ctx context.Context, season string, tag
 		Where("season = ?", season).
 		Where("id IN (?)", subQuery)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -43,8 +43,9 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
-// 默认排序: created_at DESC (threed 的 release_date 多为 NULL, 用入库时间更稳)。
-const defaultOrder = "created_at DESC"
+// 默认排序: created_at DESC, id DESC (threed 的 release_date 多为 NULL, 用入库时间更稳)。
+// ⛔ 第二键 id DESC 不可省 (理由见 shared.StableOrder): 同一批导入的行入库时刻相同。
+var defaultOrder = shared.StableOrder(string(OrderByCreatedAt))
 
 // ============ 单条 / 批量 ============
 
@@ -98,9 +99,10 @@ func (r *repository) ListByStudio(ctx context.Context, studio string, offset, li
 	return r.listAndCount(base, offset, limit, defaultOrder)
 }
 
-// seriesOrder 卷号升序, 无卷号 (NULL) 排最后, 同卷号按入库时间。
+// seriesOrder 卷号升序, 无卷号 (NULL) 排最后, 同卷号按入库时间, 再按 id。
 // ⚠️ MySQL 的 NULL 在 ASC 里排最前, 所以先按 "volume IS NULL" 把它们推到后面。
-const seriesOrder = "volume IS NULL, volume ASC, created_at ASC"
+// ⛔ 末尾的 id ASC 不可省: 无卷号的几部入库时刻可能相同, 没有它翻页会跳行。
+const seriesOrder = "volume IS NULL, volume ASC, created_at ASC, id ASC"
 
 func (r *repository) ListBySeries(ctx context.Context, series string, offset, limit int) ([]*Threed, int64, error) {
 	base := r.db.WithContext(ctx).Model(&Threed{}).Where("series = ?", series)

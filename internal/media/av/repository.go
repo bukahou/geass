@@ -55,6 +55,13 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
+// defaultOrder 列表的默认排序: 发布日倒序, 同一天按 id 倒序; 发布日为空的沉底。
+//
+// ⛔ 第二键 id DESC 不可省 (见 shared.StableOrder 的注释): 同一天发布的作品很多
+// (2026-11-09 prod: AV 659 部只有 403 个不同日期), 只按一列排时同值行顺序任意,
+// 翻页会跳行或重复, 且零报错。
+var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
+
 // ============ 单条查询 ============
 
 func (r *repository) GetByID(ctx context.Context, id int64) (*AV, error) {
@@ -108,7 +115,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*AV, error) 
 func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
 	base := r.db.WithContext(ctx).Model(&AV{})
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -120,7 +127,7 @@ func (r *repository) ListByActress(ctx context.Context, actress string, offset, 
 		Model(&AV{}).
 		Where("actress LIKE ?", "%"+actress+"%")
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -132,7 +139,7 @@ func (r *repository) ListByMaker(ctx context.Context, maker string, offset, limi
 		Model(&AV{}).
 		Where("maker LIKE ?", "%"+maker+"%")
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -144,7 +151,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 		Model(&AV{}).
 		Where("YEAR(release_date) = ?", year)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -158,7 +165,7 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 		Model(&AV{}).
 		Where("code LIKE ? OR title LIKE ? OR actress LIKE ?", pattern, pattern, pattern)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -192,7 +199,7 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 		Model(&AV{}).
 		Where("id IN (?)", subQuery)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -237,7 +244,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("id IN (?)", subQuery)
 	}
 
-	order := "release_date DESC"
+	order := defaultOrder
 	if f.OrderBy != "" {
 		order = shared.StableOrder(string(f.OrderBy))
 	}
