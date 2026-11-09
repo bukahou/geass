@@ -15,7 +15,8 @@
  *   ?type=x              → 货架 (上图)
  *   ?type=x&tag=12       → 该标签的完整网格
  *   ?type=av&actress=名  → 额外维度 (目前只有 av 的主演) 某个取值的完整网格
- *   ?type=x&all=1        → 这一类全部作品的完整网格
+ *   ?type=x&all=1        → 这一类全部作品的完整网格 (最新入库)
+ *   ?type=x&all=1&sort=released → 同上, 按发布日 (最新发布; 只在配了 released 的类型上有效)
  *
  * # ⭐ 为什么是这样 (2026-09-30 用户裁定)
  * ① 类型与标签原先是同一种胶囊上下两排, 用户反馈「几乎和 tag 标签一样了」—— 类型移到左侧栏。
@@ -26,6 +27,8 @@
  * ⭐ 额外维度 (av 的主演, 2026-09-30 用户裁定) 放在「最新入库」上方: 胶囊自动换行, 默认两行, 可展开。
  *   它与标签【互斥】—— by-facet 一次只接一个维度; 以单人最多几十部的量, 组合筛选收益很小。
  * ⭐ 音声的 音声/喊麦 子筛选放在货架上方: 它决定下面出哪些标签 (后端只统计那一档作品身上的标签)。
+ * ⭐ 「全部作品」网格顶部的「最新入库 / 最新发布」切换 (用户 2026-11-09 裁定 D6): 默认仍是最新入库,
+ *   选择写在网址里。只在配了 released 的类型上出现 —— 组件里不判断类型。
  * ⚠️ 网址里没有合法的 type (手改的 / 过时的) → 回领域首页, ⛔ 不猜一个默认类型。
  */
 import Link from "next/link";
@@ -49,7 +52,7 @@ import {
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { PosterGrid } from "@/components/video/PosterGrid";
-import { cardStat, cardSubtitleParts } from "@/components/video/cardSubtitle";
+import { cardStat, cardSubtitleParts, releasedDivider, releasedSubtitleParts } from "@/components/video/cardSubtitle";
 import { InfiniteRows, RowList } from "./VoiceRows";
 import { sourceOf, type BrowseOpts, type Domain, type TypeSource } from "./domain";
 
@@ -71,6 +74,8 @@ export function DomainBrowse({ domain }: { domain: Domain }) {
   const tag = parseTag(params.get("tag"));
   const facetValue = tag === null && src?.facet ? params.get(src.facet.key) || null : null;
   const all = tag === null && facetValue === null && params.get("all") === "1";
+  // 只认这一类配了 released 时的 sort=released; 其余 (手改的 / 别的类型带过来的) 当作最新入库
+  const released = all && !!src?.released && params.get("sort") === "released";
 
   useEffect(() => {
     if (!src) router.replace(domain.homeHref);
@@ -102,7 +107,16 @@ export function DomainBrowse({ domain }: { domain: Domain }) {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <TypeTabs domain={domain} current={src.mediaType} go={go} />
         {/* ⭐ key: 换类型 / 子筛选时整块重建 —— 标签清单跟着重取, 旧类型的货架不会闪一下 */}
-        <BrowseContent key={`${src.mediaType}-${sub ?? ""}`} src={src} sub={sub} tag={tag} facetValue={facetValue} all={all} go={go} />
+        <BrowseContent
+          key={`${src.mediaType}-${sub ?? ""}`}
+          src={src}
+          sub={sub}
+          tag={tag}
+          facetValue={facetValue}
+          all={all}
+          released={released}
+          go={go}
+        />
       </div>
     </div>
   );
@@ -184,6 +198,7 @@ function BrowseContent({
   tag,
   facetValue,
   all,
+  released,
   go,
 }: {
   src: TypeSource;
@@ -191,6 +206,8 @@ function BrowseContent({
   tag: number | null;
   facetValue: string | null;
   all: boolean;
+  /** 「全部作品」按最新发布 (已确认这一类配了 released) */
+  released: boolean;
   go: Go;
 }) {
   const t = useTranslations("browse");
@@ -211,19 +228,33 @@ function BrowseContent({
             <ChevronLeft className="size-3.5" />
             {typeLabel(src.mediaType)}
           </button>
-          <div className="flex items-baseline gap-2">
-            <h1 className="font-serif text-page font-black text-ink">{title}</h1>
-            {current && <span className="font-mono text-numeric text-faint">{current.count}</span>}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex items-baseline gap-2">
+              <h1 className="font-serif text-page font-black text-ink">{title}</h1>
+              {current && <span className="font-mono text-numeric text-faint">{current.count}</span>}
+            </div>
+            {all && src.released && (
+              <div role="group" aria-label={t("sort.label")} className="flex gap-2">
+                <ScopeChip selected={!released} onClick={() => go(src.mediaType, { sub, all: true })}>
+                  {t("sort.added")}
+                </ScopeChip>
+                <ScopeChip selected={released} onClick={() => go(src.mediaType, { sub, all: true, sort: "released" })}>
+                  {t("sort.released")}
+                </ScopeChip>
+              </div>
+            )}
           </div>
         </header>
         {/* ⭐ key 随条件变: 条件一变整张网格重建, 游标与已加载的卡片一并清空 */}
         {src.homeAs === "rows" ? (
-          <InfiniteRows key={`${tag ?? ""}-${facetValue ?? ""}`} loadPage={loaderFor(src, sub, tag, facetValue)} />
+          <InfiniteRows key={`${tag ?? ""}-${facetValue ?? ""}`} loadPage={loaderFor(src, sub, tag, facetValue, false)} />
         ) : (
           <PosterGrid
-            key={`${tag ?? ""}-${facetValue ?? ""}`}
+            key={`${tag ?? ""}-${facetValue ?? ""}-${released ? "released" : ""}`}
             skeletonType={src.mediaType}
-            loadPage={loaderFor(src, sub, tag, facetValue)}
+            loadPage={loaderFor(src, sub, tag, facetValue, released)}
+            subtitleFor={released ? (c) => releasedSubtitleParts(c, t) : undefined}
+            dividerBefore={released ? (prev, c) => releasedDivider(prev, c, t) : undefined}
           />
         )}
       </>
@@ -424,8 +455,12 @@ function useInView(ref: React.RefObject<HTMLElement | null>): boolean {
   return seen;
 }
 
-function loaderFor(src: TypeSource, sub: string | null, tag: number | null, facetValue: string | null): LoadPage {
+function loaderFor(src: TypeSource, sub: string | null, tag: number | null, facetValue: string | null, released: boolean): LoadPage {
   if (tag !== null) return (cursor) => src.byTag({ tagId: tag, limit: PAGE_SIZE, cursor });
+  if (released && src.released) {
+    const list = src.released;
+    return (cursor) => list({ limit: PAGE_SIZE, cursor });
+  }
   if (facetValue !== null && src.facet) {
     const facet = src.facet;
     return (cursor) => facet.byValue({ value: facetValue, limit: PAGE_SIZE, cursor });
