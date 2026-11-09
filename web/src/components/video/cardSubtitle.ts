@@ -53,6 +53,27 @@ export function cardSubtitleParts(card: MediaCard, t: Translate): SubtitlePart[]
   return p.filter((x): x is SubtitlePart => x !== null);
 }
 
+/**
+ * 「最新发布」顺序下的副文案: 发布日放在【第一段】(代替年份), 其余照常。
+ *
+ * ⭐ 为什么放第一段: 窄屏卡片只有 100px 宽, 副文案会截断 —— 按发布日排的列表里, 日期是读懂顺序的唯一依据,
+ *   ⛔ 不能被集数、评分挤掉 (用户 2026-11-09 裁定, 设计稿「最新发布」)。
+ * ⭐ 日期原样显示后端给的串: 专辑 / 歌曲只知到年或月时就是 '2006' / '2006-03' —— ⛔ 不补成完整日期。
+ * 没有发布日的写「日期未知」(这一段在列表末尾, 见 releasedDivider)。
+ */
+export function releasedSubtitleParts(card: MediaCard, t: Translate): SubtitlePart[] {
+  return [{ text: card.releaseDate ?? t("dateUnknown") }, ...cardSubtitleParts({ ...card, year: undefined }, t)];
+}
+
+/**
+ * 「最新发布」列表里, 第一部没有发布日的作品前面插一行分隔 (用户 2026-11-09 裁定 D7)。
+ * 后端把发布日未知的排在最后, 所以分界只会出现一次。返回 undefined = 这里不插。
+ */
+export function releasedDivider(prev: MediaCard | undefined, card: MediaCard, t: Translate): string | undefined {
+  if (card.releaseDate) return undefined;
+  return prev === undefined || prev.releaseDate ? t("dateUnknownDivider") : undefined;
+}
+
 /** 纯文本版 (列表行 / 侧栏这类只放一行字的地方) */
 export function cardSubtitle(card: MediaCard, t: Translate): string | undefined {
   const parts = cardSubtitleParts(card, t);

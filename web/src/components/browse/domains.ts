@@ -14,16 +14,25 @@ import {
   listAvActresses,
   listMediaTags,
   listRecentByType,
+  listReleasedByType,
   listVoice,
 } from "@/api/v2/generated/browse/browse";
 import { ListMediaTagsVoiceType, ListVoiceVoiceType, type MediaType, type RelatedResponse } from "@/api/v2/generated/model";
 import type { BrowseOpts, Domain, TypeSource } from "./domain";
 
-/** 普通类型: 最新 = /browse/{type}/recent, 标签 = /browse/{type}/tags, 按标签 = by-facet */
-function standard(mediaType: MediaType, related: (id: number) => Promise<RelatedResponse>): TypeSource {
+/**
+ * 普通类型: 最新 = /browse/{type}/recent, 标签 = /browse/{type}/tags, 按标签 = by-facet。
+ * withReleased = 配上「最新发布」(/browse/{type}/released) —— 只给发布日数据撑得起的类型。
+ */
+function standard(
+  mediaType: MediaType,
+  related: (id: number) => Promise<RelatedResponse>,
+  { withReleased = true }: { withReleased?: boolean } = {},
+): TypeSource {
   return {
     mediaType,
     latest: ({ limit, cursor }) => listRecentByType(mediaType, { limit, cursor }),
+    released: withReleased ? ({ limit, cursor }) => listReleasedByType(mediaType, { limit, cursor }) : undefined,
     tags: async ({ limit }) => (await listMediaTags(mediaType, { limit }))?.items ?? [],
     byTag: ({ tagId, limit, cursor }) => browseByFacet({ mediaType, field: "tag", value: String(tagId), limit, cursor }),
     related,
@@ -57,7 +66,10 @@ function browseHrefFor(base: string) {
     if (opts?.sub) q.set("sub", opts.sub);
     if (opts?.tag) q.set("tag", String(opts.tag));
     else if (opts?.facet) q.set(opts.facet.key, opts.facet.value);
-    else if (opts?.all) q.set("all", "1");
+    else if (opts?.all) {
+      q.set("all", "1");
+      if (opts.sort) q.set("sort", opts.sort);
+    }
     return `${base}?${q}`;
   };
 }
@@ -89,7 +101,8 @@ export const privateDomain: Domain = {
     },
     standard("uraanime", getUraanimeRelated),
     standard("threed", getThreedRelated),
-    standard("clip", getClipRelated),
+    // ⚠️ 短剧暂不给「最新发布」: 大部分没有真实发布日 (用户 2026-11-09 裁定 D4b), 等有了再开
+    standard("clip", getClipRelated, { withReleased: false }),
     voice,
   ],
   homeHref: "/private",

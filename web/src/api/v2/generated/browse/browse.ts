@@ -24,6 +24,7 @@ import type {
   ListMediaTags200,
   ListMediaTagsParams,
   ListRecentByTypeParams,
+  ListReleasedByTypeParams,
   ListSongsParams,
   ListVoiceParams,
   MediaCardPage,
@@ -436,6 +437,39 @@ export const listRecentByType = (
       );
     }
   /**
+ * ⭐ 为什么要它 (用户 2026-11-09 裁定, 设计稿「最新发布」D1 选 b):
+ * /recent 按【入库时间】排, 而整批导入的类型入库时间相同 (里番 176 部同一秒),
+ * 那一段在 /recent 里实际只是按 id 排。按发布日翻全部作品需要另一种顺序。
+ * ⭐ 与 /recent 【并列】而不是给它加参数: 一个地址一种顺序, 所有类型同一口径 ——
+ * album 在这里不是例外, song 也走这里。
+ *
+ * ⭐⭐ 排序: release_date DESC, id DESC。
+ * · 同一天发布的按 id 倒序 (⛔ 第二键不可省: 同日作品很多, 没有它翻页会跳行或重复)。
+ * · 【发布日未知的排在最后】, 之间同样按 id 倒序 (D2)。⛔ 不排除、不拿入库日顶替。
+ *   客户端可据卡片有无 releaseDate 找到分界 (目前 3D 有大段未知)。
+ *
+ * · album: 发行日; 只知到年 / 月的按库里补的 01-01 / 01 参与排序 (卡片上照精度显示)。
+ * · song: 借【所在专辑里最早那张】的发行日 (歌曲自己没有日期, D4c);
+ *   不在任何专辑里的沉底。
+ * · clip: 支持, 但目前大部分没有真实日期 (D4b) —— 客户端可以先不提供这个入口。
+ * ⛔ 【不接受 voice】(400): 音声没有发布日 (D4a)。
+ *
+ * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult,
+ * 与 /recent、/browse/library 分段、by-facet、tags 共用同一处判据表。
+ *
+ * @summary 某一类的"最新发布"全量 —— 按发布日倒序, 游标翻页
+ */
+export const listReleasedByType = (
+    mediaType: MediaType,
+    params?: ListReleasedByTypeParams,
+ ) => {
+      return orvalMutator<MediaCardPage>(
+      {url: `/api/v2/browse/${mediaType}/released`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
  * ⭐ 片库内容页按标签分段, 段头是「异世界 23 全部 ›」—— 标签名 + 作品数,
  * 且段的顺序是【按作品数从多到少取前 N】。这个端点就是那份清单。
  *
@@ -505,5 +539,6 @@ export type GetThreedRelatedResult = NonNullable<Awaited<ReturnType<typeof getTh
 export type GetClipRelatedResult = NonNullable<Awaited<ReturnType<typeof getClipRelated>>>
 export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>
 export type ListRecentByTypeResult = NonNullable<Awaited<ReturnType<typeof listRecentByType>>>
+export type ListReleasedByTypeResult = NonNullable<Awaited<ReturnType<typeof listReleasedByType>>>
 export type ListMediaTagsResult = NonNullable<Awaited<ReturnType<typeof listMediaTags>>>
 export type BrowseByFacetResult = NonNullable<Awaited<ReturnType<typeof browseByFacet>>>

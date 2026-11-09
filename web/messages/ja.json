@@ -322,7 +322,8 @@
       "albumCount": "{n} 枚のアルバム"
     },
     "albums": {
-      "title": "すべてのアルバム"
+      "title": "すべてのアルバム",
+      "byRelease": "発売日順"
     },
     "songs": {
       "title": "すべての曲",
@@ -358,7 +359,14 @@
     },
     "expand": "全 {n} 人を表示 ▾",
     "collapse": "閉じる ▴",
-    "minutes": "{n} 分"
+    "minutes": "{n} 分",
+    "sort": {
+      "label": "並び順",
+      "added": "新着順",
+      "released": "発売日順"
+    },
+    "dateUnknown": "発売日不明",
+    "dateUnknownDivider": "ここから発売日不明"
   },
   "private": {
     "veil": {

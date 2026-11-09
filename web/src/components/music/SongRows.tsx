@@ -12,10 +12,16 @@ import type { MediaCard } from "@/api/v2/generated/model";
 import { DeskCover } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { currentTrack, usePlayerStore } from "@/store/playerStore";
+import { useTranslations } from "next-intl";
 import { songsToTracks } from "./songTrack";
 import { clock } from "./clock";
 
-export function SongRows({ songs }: { songs: MediaCard[] }) {
+/**
+ * @param showDate 每行第二行最前面加发行日 (「最新发布」顺序下用: 日期是读懂顺序的依据);
+ *   歌曲的日期借自所在专辑里最早那张, 只知到年 / 月的原样显示, 没有的写「日期未知」
+ */
+export function SongRows({ songs, showDate = false }: { songs: MediaCard[]; showDate?: boolean }) {
+  const tb = useTranslations("browse");
   const playQueue = usePlayerStore((s) => s.playQueue);
   const nowKey = usePlayerStore((s) => currentTrack(s)?.key);
   const tracks = songsToTracks(songs);
@@ -42,7 +48,9 @@ export function SongRows({ songs }: { songs: MediaCard[] }) {
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className={cn("truncate text-row-title", playing ? "font-semibold text-accent-text" : "text-ink")}>{song.title}</span>
                 <span className="truncate text-card-sub text-faint">
-                  {[song.artist, song.albums?.map((a) => a.title).join(" / ")].filter(Boolean).join(" · ")}
+                  {[showDate ? (song.releaseDate ?? tb("dateUnknown")) : null, song.artist, song.albums?.map((a) => a.title).join(" / ")]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </span>
               <span className="font-mono text-numeric text-faint">{song.durationSeconds ? clock(song.durationSeconds) : ""}</span>
