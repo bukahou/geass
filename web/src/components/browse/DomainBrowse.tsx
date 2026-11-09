@@ -288,6 +288,9 @@ function BrowseContent({
         title={t("latest")}
         more={t("allWorks")}
         onMore={() => go(src.mediaType, { sub, all: true })}
+        // ⭐ 「按发布日 ›」直达最新发布网格 (用户 2026-11-09 裁定 b): 只有切换藏在「全部作品」里时, 用户找不到入口。
+        //   只在配了 released 的类型出现 —— 组件里不判断类型。
+        secondary={src.released ? { label: t("byRelease"), onClick: () => go(src.mediaType, { sub, all: true, sort: "released" }) } : undefined}
         mediaType={src.mediaType}
         rows={src.homeAs === "rows"}
         load={async () => (await src.latest({ limit: SHELF_SIZE, sub: sub ?? undefined }))?.items ?? []}
@@ -378,6 +381,7 @@ function ShelfSection({
   count,
   more,
   onMore,
+  secondary,
   mediaType,
   rows = false,
   load,
@@ -386,6 +390,8 @@ function ShelfSection({
   count?: number;
   more?: string;
   onMore: () => void;
+  /** 段头右侧、「全部 ›」前面的第二个入口 (目前只有「按发布日 ›」) */
+  secondary?: { label: string; onClick: () => void };
   mediaType: MediaType;
   /** 行列表 (音声: 没有封面) */
   rows?: boolean;
@@ -399,6 +405,11 @@ function ShelfSection({
         <h2 className="font-serif text-section font-extrabold text-ink">{title}</h2>
         {count !== undefined && <span className="font-mono text-numeric text-faint">{count}</span>}
         <span className="flex-1" />
+        {secondary && (
+          <button type="button" onClick={secondary.onClick} className="text-more text-accent-text hover:underline">
+            {secondary.label}
+          </button>
+        )}
         {more && (
           <button type="button" onClick={onMore} className="text-more text-accent-text hover:underline">
             {more}

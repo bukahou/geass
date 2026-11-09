@@ -366,7 +366,8 @@
       "released": "最新发布"
     },
     "dateUnknown": "日期未知",
-    "dateUnknownDivider": "以下发布日期未知"
+    "dateUnknownDivider": "以下发布日期未知",
+    "byRelease": "按发布日 ›"
   },
   "private": {
     "veil": {
