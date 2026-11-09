@@ -846,6 +846,47 @@ paths:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/{mediaType}/released:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: listReleasedByType
+      tags: [browse]
+      summary: 某一类的"最新发布"全量 —— 按发布日倒序, 游标翻页
+      description: |
+        ⭐ 为什么要它 (用户 2026-11-09 裁定, 设计稿「最新发布」D1 选 b):
+        /recent 按【入库时间】排, 而整批导入的类型入库时间相同 (里番 176 部同一秒),
+        那一段在 /recent 里实际只是按 id 排。按发布日翻全部作品需要另一种顺序。
+        ⭐ 与 /recent 【并列】而不是给它加参数: 一个地址一种顺序, 所有类型同一口径 ——
+        album 在这里不是例外, song 也走这里。
+
+        ⭐⭐ 排序: release_date DESC, id DESC。
+        · 同一天发布的按 id 倒序 (⛔ 第二键不可省: 同日作品很多, 没有它翻页会跳行或重复)。
+        · 【发布日未知的排在最后】, 之间同样按 id 倒序 (D2)。⛔ 不排除、不拿入库日顶替。
+          客户端可据卡片有无 releaseDate 找到分界 (目前 3D 有大段未知)。
+
+        · album: 发行日; 只知到年 / 月的按库里补的 01-01 / 01 参与排序 (卡片上照精度显示)。
+        · song: 借【所在专辑里最早那张】的发行日 (歌曲自己没有日期, D4c);
+          不在任何专辑里的沉底。
+        · clip: 支持, 但目前大部分没有真实日期 (D4b) —— 客户端可以先不提供这个入口。
+        ⛔ 【不接受 voice】(400): 音声没有发布日 (D4a)。
+
+        ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult,
+        与 /recent、/browse/library 分段、by-facet、tags 共用同一处判据表。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/{mediaType}/tags:
     get:
       # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
@@ -2400,6 +2441,16 @@ components:
             ⭐ 【空串 = 这一类没有封面】(目前只有 voice) —— 客户端画占位徽记。
             ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
         year:            { type: integer }
+        releaseDate:
+          type: string
+          description: |
+            发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
+            未知时省略 (voice 恒省略: 没有这个数据)。
+            ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
+            客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
+            ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
+            (2026-11-09 加, 配合 /browse/{mediaType}/released)
+          example: '2026-07-10'
         rating:          { type: number, format: double, description: '0–10, 一位小数' }
         totalEpisodes:
           type: integer

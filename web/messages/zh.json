@@ -322,7 +322,8 @@
       "albumCount": "{n} 张专辑"
     },
     "albums": {
-      "title": "全部专辑"
+      "title": "全部专辑",
+      "byRelease": "按发行日"
     },
     "songs": {
       "title": "全部歌曲",
@@ -358,7 +359,15 @@
     },
     "expand": "展开全部 {n} 位 ▾",
     "collapse": "收起 ▴",
-    "minutes": "{n} 分钟"
+    "minutes": "{n} 分钟",
+    "sort": {
+      "label": "排序",
+      "added": "最新入库",
+      "released": "最新发布"
+    },
+    "dateUnknown": "日期未知",
+    "dateUnknownDivider": "以下发布日期未知",
+    "byRelease": "按发布日 ›"
   },
   "private": {
     "veil": {

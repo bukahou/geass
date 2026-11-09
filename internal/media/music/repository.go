@@ -3,6 +3,7 @@ package music
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -24,6 +25,8 @@ type Repository interface {
 
 	GetSongByID(ctx context.Context, id int64) (*MusicSong, error)
 	ListSongs(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error)
+	// ListSongsByRelease 全部歌曲按所在专辑最早的发行日倒序 (同日 id 倒序, 不在任何专辑里的沉底)。
+	ListSongsByRelease(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error)
 	ListSongsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicSong, int64, error)
 	SearchSongs(ctx context.Context, keyword string, offset, limit int) ([]*MusicSong, int64, error)
 	RandomSongs(ctx context.Context, limit int) ([]*MusicSong, error)
@@ -48,6 +51,9 @@ type AlbumRefRow struct {
 	Title     string `gorm:"column:title"`
 	Position  int32  `gorm:"column:position"`
 	CoverPath string `gorm:"column:cover_path"`
+	// 那张专辑的发行日与精度 —— 歌曲借它当自己的发行日 (取最早一张)。
+	ReleaseDate   *time.Time `gorm:"column:release_date"`
+	DatePrecision string     `gorm:"column:date_precision"`
 }
 
 type repository struct {
@@ -188,6 +194,23 @@ func (r *repository) ListSongs(ctx context.Context, offset, limit int) ([]*Music
 	return r.songPage(r.selectSongsForList(ctx), offset, limit, "music_song.id DESC")
 }
 
+// ListSongsByRelease 全部歌曲, 按所在专辑【最早】的发行日倒序。
+//
+// ⭐ 歌曲自己没有日期, 借专辑的; 收在多张专辑里时取最早那张 (首次发行)。
+// ⭐ 用 GROUP BY song_id 的派生表 LEFT JOIN —— 每首歌只连出一行, 天然按歌去重,
+// ⛔ 不直接 JOIN music_album_song (那会让收在两张专辑里的歌出现两次, 见 ListSongs 的注释)。
+// ⛔ 第二键 music_song.id DESC 不可省 (理由见 shared.StableOrder): 同一张专辑的歌发行日全相同。
+// 不在任何专辑里的歌 (派生表连不上, song_release 为 NULL) 在 DESC 里自然沉底。
+func (r *repository) ListSongsByRelease(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error) {
+	firstRelease := r.db.Table("music_album_song").
+		Select("music_album_song.song_id, MIN(music_album.release_date) AS song_release").
+		Joins("JOIN music_album ON music_album.id = music_album_song.album_id").
+		Group("music_album_song.song_id")
+	base := r.selectSongsForList(ctx).
+		Joins("LEFT JOIN (?) AS sr ON sr.song_id = music_song.id", firstRelease)
+	return r.songPage(base, offset, limit, "sr.song_release DESC, music_song.id DESC")
+}
+
 func (r *repository) ListSongsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicSong, int64, error) {
 	base := r.selectSongsForList(ctx).Where("music_artist.name = ?", artist)
 	return r.songPage(base, offset, limit, "music_song.id DESC")
@@ -227,7 +250,7 @@ func (r *repository) ListAlbumRefsBySongIDs(ctx context.Context, songIDs []int64
 	var rows []AlbumRefRow
 	err := r.db.WithContext(ctx).
 		Table("music_album_song").
-		Select("music_album_song.song_id, music_album_song.album_id, music_album_song.position, music_album.title, music_album.cover_path").
+		Select("music_album_song.song_id, music_album_song.album_id, music_album_song.position, music_album.title, music_album.cover_path, music_album.release_date, music_album.date_precision").
 		Joins("JOIN music_album ON music_album.id = music_album_song.album_id").
 		Where("music_album_song.song_id IN ?", songIDs).
 		Order("music_album_song.album_id ASC").

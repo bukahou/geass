@@ -283,6 +283,10 @@ ERROR 的数量应该少到**每一条都值得看**。
       ⚠️ 2026-08-30 至 09-06 期间它其实开着 `automated.selfHeal`，而文件头注释一直写着「无 automated 块」——
       **靠注释描述状态不可靠，以 spec 为准**。09-06 随 dev 环境落地改回手动。
       代价：`selfHeal` 是 `automated` 的子选项不能单独保留，手改生产不再自动拉回（只显示 OutOfSync）。
+    - ⭐ **prod 主站点（2026-10-25 起）在 Azure VM 上跑 docker compose**（config 仓 `clusters/azure-prod/`）：
+      CI 写完 config 仓的 image tag 后，config 仓 workflow `vm-deploy` 的 prepare job 自动生成 compose 产物；
+      **deploy job 要人点 Run workflow** 才会真正部署（流程见 `clusters/azure-prod/README.md`）。
+      家里集群的 prod（上面那条，Argo 手动 SYNC）同时在跑，作回退；两边看同一次 config 提交。
   - **可插拔自动化**：Argo CD 升阶段 2/3（`automated.selfHeal` / `prune`）→ 全自动；或接 atlhyper Deployer（轮询式）。两套引擎取舍按 atlhyper 开发进度后续单独议（见 memory `project_atlhyper_cd_paused.md`）。
   - **⚠️ GitOps 纪律**：业务清单（含 HTTPRoute 等 CRD）必须**显式声明 CRD 默认字段**（`group`/`kind`/`weight` 等），否则 API server 回填默认值 → Argo CD 永久 `OutOfSync`。
 - **前端部署（见「设计原则 #12」）**：`release.yml` 的 `web` / `web-admin` job → 镜像 → Config 仓 → Argo CD → K8s，**两个环境各一套镜像**（`NEXT_PUBLIC_*` 是 build-time 烙进 bundle 的）。
@@ -336,9 +340,9 @@ feature/xxx ──push──▶ test.yml (build+vet+test)                    ⛔
 已于 2026-09-08 解除；而本条是**常设**的 —— 冻结会过期，这条不会。
 ⛔ 不要因为看到「冻结已解除」就以为可以自行合并。
 
-⭐ 与之配套：**点 prod 的 Argo SYNC 同样是用户的动作**。真理源更新（CI 自动写 config 仓）
-与 apply 到集群是两件事，后者的人工门是刻意保留的。Claude 可以在用户要求时执行，
-但⛔ 不得在用户没说的情况下主动点。
+⭐ 与之配套：**点 prod 的部署同样是用户的动作** —— Azure VM 的 `vm-deploy`（Run workflow）
+与家里集群的 Argo SYNC 都算。真理源更新（CI 自动写 config 仓）与 apply 到环境是两件事，
+后者的人工门是刻意保留的。Claude 可以在用户要求时执行，但⛔ 不得在用户没说的情况下主动点。
 
 ### main 分支保护（纪律 + Claude 约束）
 

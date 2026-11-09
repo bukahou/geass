@@ -3,6 +3,7 @@ package music
 import (
 	"encoding/json"
 	"log/slog"
+	"time"
 
 	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 )
@@ -92,7 +93,17 @@ func songToProto(v *SongView) *musicv1.Song {
 		LyricsFormat:      s.LyricsFormat,
 		Albums:            refs,
 		CoverUrl:          v.CoverURL,
+		ReleaseDate:       releaseDateString(v.ReleaseDate),
+		DatePrecision:     v.DatePrecision,
 	}
+}
+
+// releaseDateString 原样给 'YYYY-MM-DD'; nil 给空串。按精度截断是网关的事 (用户 2026-09-16 裁定)。
+func releaseDateString(d *time.Time) string {
+	if d == nil {
+		return ""
+	}
+	return d.Format("2006-01-02")
 }
 
 func songsToProto(items []*SongView) []*musicv1.Song {

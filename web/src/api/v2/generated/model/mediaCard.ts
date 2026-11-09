@@ -28,6 +28,14 @@ export interface MediaCard {
    *  */
   coverUrl: string;
   year?: number;
+  /** 发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
+   * 未知时省略 (voice 恒省略: 没有这个数据)。
+   * ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
+   * 客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
+   * ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
+   * (2026-11-09 加, 配合 /browse/{mediaType}/released)
+   *  */
+  releaseDate?: string;
   /** 0–10, 一位小数 */
   rating?: number;
   /** anime / drama / threed / clip。

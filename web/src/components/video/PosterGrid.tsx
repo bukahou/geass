@@ -8,13 +8,13 @@
  * ⭐ 滚到底前 800px 就开始取下一页 —— 等真滚到底才取, 用户会看到一截空白。
  */
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
 import { MediaCardTile, SectionEmpty, SectionFailure, coverAspect } from "@/components/desk";
 import { useInfiniteCards, type LoadPage } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
-import { cardStat, cardSubtitleParts } from "./cardSubtitle";
+import { cardStat, cardSubtitleParts, type SubtitlePart } from "./cardSubtitle";
 
 // 列宽按设计稿: 手机 100 (一行三张) / 宽屏 150
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-3 gap-y-5 min-[900px]:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] min-[900px]:gap-x-4 min-[900px]:gap-y-6";
@@ -24,6 +24,8 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-3 gap-y
  * @param badgeFor 卡片角标 (如在追的「新 3 集」); 不给则无
  * @param action 卡片上的操作 (如片单的「移出」); 拿到 hide() —— 操作成功后把这张卡从网格里拿掉, ⛔ 不整页重载
  * @param onTotal 全部翻完时报一次总张数 —— 给没有 total 字段的列表 (维度页) 显示数量; 没翻完不报, ⛔ 不报一个不准的数
+ * @param subtitleFor 换一种副文案 (如「最新发布」把日期放第一段); 不给则用默认的 cardSubtitleParts
+ * @param dividerBefore 在某张卡前插一行通栏分隔 (如「以下发布日期未知」); 返回 undefined 则不插
  */
 export function PosterGrid({
   loadPage,
@@ -31,12 +33,16 @@ export function PosterGrid({
   badgeFor,
   action,
   onTotal,
+  subtitleFor,
+  dividerBefore,
 }: {
   loadPage: LoadPage;
   skeletonType?: MediaType;
   badgeFor?: (card: MediaCard) => string | undefined;
   action?: (card: MediaCard, hide: () => void) => ReactNode;
   onTotal?: (n: number) => void;
+  subtitleFor?: (card: MediaCard) => SubtitlePart[];
+  dividerBefore?: (prev: MediaCard | undefined, card: MediaCard) => string | undefined;
 }) {
   const t = useTranslations("browse");
   const { items: loaded, status, fetchNext } = useInfiniteCards(loadPage);
@@ -66,14 +72,30 @@ export function PosterGrid({
   return (
     <>
       <ul className={GRID}>
-        {items.map((card) => (
-          <li key={keyOf(card)} className="group/item relative">
-            <Link href={workHref(card.mediaType, card.mediaId)} className="group block">
-              <MediaCardTile card={card} subtitle={cardSubtitleParts(card, t)} stat={cardStat(card, t)} badge={badgeFor?.(card)} />
-            </Link>
-            {action?.(card, () => setHidden((h) => new Set(h).add(keyOf(card))))}
-          </li>
-        ))}
+        {items.map((card, i) => {
+          const divider = dividerBefore?.(items[i - 1], card);
+          return (
+            <Fragment key={keyOf(card)}>
+              {divider && (
+                // ⭐ 通栏 (col-span-full): 网格列数随屏宽变, 分隔行始终独占一整行
+                <li role="separator" className="col-span-full flex items-center gap-3 text-caption text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+                  {divider}
+                </li>
+              )}
+              <li className="group/item relative">
+                <Link href={workHref(card.mediaType, card.mediaId)} className="group block">
+                  <MediaCardTile
+                    card={card}
+                    subtitle={subtitleFor ? subtitleFor(card) : cardSubtitleParts(card, t)}
+                    stat={cardStat(card, t)}
+                    badge={badgeFor?.(card)}
+                  />
+                </Link>
+                {action?.(card, () => setHidden((h) => new Set(h).add(keyOf(card))))}
+              </li>
+            </Fragment>
+          );
+        })}
       </ul>
       <div ref={sentinel} aria-hidden className="h-px" />
       {status === "loading" && <p className="py-6 text-center text-caption text-muted">{t("grid.loadingMore")}</p>}
