@@ -86,6 +86,12 @@ message Song {
   repeated AlbumRef albums = 12;
   // 封面取自 albums[0] 所属专辑; 专辑无封面时为空串。
   string cover_url = 13;
+
+  // 发行日 = 所在专辑里【最早】那张的发行日 ('YYYY-MM-DD'); 不在任何专辑里时为空串。
+  // ⭐ 歌曲自己没有日期, 只能借专辑的。收在多张专辑里时取最早 (首次发行)。
+  // ⚠️ 与 Album.release_date 同一约定: 只知到年/月的补了 01-01 / 01, 必须按 date_precision 截断 (网关做)。
+  string release_date = 14;
+  string date_precision = 15;
 }
 
 message AlbumPage {
@@ -160,6 +166,16 @@ message GetSongResponse { Song song = 1; }
 message ListSongsRequest {
   int32 page = 1;
   int32 page_size = 2;
+  // 缺省 (UNSPECIFIED) = 入库倒序 (music_song.id DESC), 与加这个字段之前完全相同。
+  SongOrder order = 3;
+}
+
+// SongOrder 全部歌曲的排序。
+enum SongOrder {
+  // 入库倒序 (id DESC) —— 缺省。
+  SONG_ORDER_UNSPECIFIED = 0;
+  // 按所在专辑最早的发行日倒序, 同日按 id 倒序; 不在任何专辑里的沉底 (2026-11-09 用户裁定 D4c)。
+  SONG_ORDER_RELEASE_DATE = 1;
 }
 message ListSongsResponse { SongPage page = 1; }
 

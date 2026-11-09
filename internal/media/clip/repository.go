@@ -48,8 +48,9 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
-// 默认排序: created_at DESC (clip 的 release_date 多为 NULL, 用入库时间更稳)。
-const defaultOrder = "created_at DESC"
+// 默认排序: created_at DESC, id DESC (clip 的 release_date 多为 NULL, 用入库时间更稳)。
+// ⛔ 第二键 id DESC 不可省 (理由见 shared.StableOrder): 同一批导入的行入库时刻相同。
+var defaultOrder = shared.StableOrder(string(OrderByCreatedAt))
 
 // ============ 单条 / 批量 ============
 

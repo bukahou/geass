@@ -120,6 +120,7 @@ func CardFromAnime(a *animev1.Anime) api.MediaCard {
 		CoverUrl:  a.GetCoverUrl(),
 	}
 	c.Year = yearOf(a.GetReleaseDate())
+	c.ReleaseDate = DateOf(a.GetReleaseDate())
 	c.Rating = ratingPtr(a.GetRating())
 	c.TotalEpisodes = intPtr(a.GetTotalEpisodes())
 	c.IsCompleted = boolPtr(a.GetIsCompleted())
@@ -142,6 +143,7 @@ func CardFromDrama(d *dramav1.Drama) api.MediaCard {
 		CoverUrl:  d.GetCoverUrl(),
 	}
 	c.Year = yearOf(d.GetReleaseDate())
+	c.ReleaseDate = DateOf(d.GetReleaseDate())
 	c.Rating = ratingPtr(d.GetRating())
 	c.TotalEpisodes = intPtr(d.GetTotalEpisodes())
 	c.IsCompleted = boolPtr(d.GetIsCompleted())
@@ -167,6 +169,7 @@ func CardFromMovie(m *moviev1.Movie) api.MediaCard {
 		CoverUrl:  m.GetCoverUrl(),
 	}
 	c.Year = yearOf(m.GetReleaseDate())
+	c.ReleaseDate = DateOf(m.GetReleaseDate())
 	c.Rating = ratingPtr(m.GetRating())
 	c.DurationSeconds = intPtr(m.GetRuntime() * 60)
 	return c
@@ -195,6 +198,7 @@ func CardFromAV(a *avv1.AV) api.MediaCard {
 		CoverUrl:  a.GetCoverUrl(),
 	}
 	c.Year = yearOf(a.GetReleaseDate())
+	c.ReleaseDate = DateOf(a.GetReleaseDate())
 	c.DurationSeconds = intPtr(a.GetDuration() * 60)
 	return c
 }
@@ -211,6 +215,7 @@ func CardFromUraAnime(u *uraanimev1.UraAnime) api.MediaCard {
 		CoverUrl:  u.GetCoverUrl(),
 	}
 	c.Year = yearOf(u.GetReleaseDate())
+	c.ReleaseDate = DateOf(u.GetReleaseDate())
 	// ⛔ 里番【不给】TotalEpisodes —— 2026-09-12 起 DB 的 episodes 列已删除
 	// (重建前 186 行全是 1, 是个恒定值)。
 	//
@@ -234,6 +239,7 @@ func CardFromThreed(t *threedv1.Threed) api.MediaCard {
 		CoverUrl:  t.GetCoverUrl(),
 	}
 	c.Year = yearOf(t.GetReleaseDate())
+	c.ReleaseDate = DateOf(t.GetReleaseDate())
 	c.TotalEpisodes = intPtr(t.GetTotalEpisodes())
 	return c
 }
@@ -250,6 +256,7 @@ func CardFromClip(c0 *clipv1.Clip) api.MediaCard {
 		CoverUrl:  c0.GetCoverUrl(),
 	}
 	c.Year = yearOf(c0.GetReleaseDate())
+	c.ReleaseDate = DateOf(c0.GetReleaseDate())
 	c.TotalEpisodes = intPtr(c0.GetTotalEpisodes())
 	return c
 }
@@ -266,6 +273,7 @@ func CardFromAlbum(a *albumv1.Album) api.MediaCard {
 		CoverUrl:  a.GetCoverUrl(),
 	}
 	c.Year = yearOf(a.GetReleaseDate())
+	c.ReleaseDate = DateOf(a.GetReleaseDate())
 	c.Artist = strPtr(a.GetArtist())
 	return c
 }
@@ -298,6 +306,8 @@ func CardFromMusicAlbum(a *musicv1.Album) api.MediaCard {
 		c.AlbumType = &v
 	}
 	c.Year = yearFromDate(a.GetReleaseDate())
+	// ⚠️ 按精度截断 —— 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (用户 2026-09-16 裁定), 与详情同一出处。
+	c.ReleaseDate = DateByPrecision(a.GetReleaseDate(), a.GetDatePrecision())
 	return c
 }
 
@@ -319,6 +329,9 @@ func CardFromMusicSong(s *musicv1.Song) api.MediaCard {
 	c.Artist = strPtr(s.GetArtistDisplay())
 	c.DurationSeconds = intPtr(s.GetDuration())
 	c.StreamUrl = strPtr(s.GetUrl())
+	// ⭐ 歌曲的日期借自所在专辑里最早那张 (下游已选好), 精度规则与专辑相同。
+	c.Year = yearFromDate(s.GetReleaseDate())
+	c.ReleaseDate = DateByPrecision(s.GetReleaseDate(), s.GetDatePrecision())
 	if refs := s.GetAlbums(); len(refs) > 0 {
 		out := make([]api.AlbumRef, 0, len(refs))
 		for _, r := range refs {

@@ -2,6 +2,7 @@ package music
 
 import (
 	"context"
+	"time"
 
 	"github.com/bukahou/geass/internal/media/shared"
 )
@@ -18,6 +19,9 @@ type SongView struct {
 	URL      string
 	CoverURL string
 	Albums   []AlbumRefRow
+	// ReleaseDate / DatePrecision 借自 Albums 里发行日最早的那张; 都没有日期时为 nil / 空串。
+	ReleaseDate   *time.Time
+	DatePrecision string
 }
 
 type AlbumPage struct {
@@ -47,6 +51,7 @@ type Service interface {
 
 	GetSong(ctx context.Context, id int64) (*SongView, error)
 	ListSongs(ctx context.Context, page, pageSize int) (*SongPage, error)
+	ListSongsByRelease(ctx context.Context, page, pageSize int) (*SongPage, error)
 	ListSongsByArtist(ctx context.Context, artist string, page, pageSize int) (*SongPage, error)
 	SearchSongs(ctx context.Context, keyword string, page, pageSize int) (*SongPage, error)
 	RandomSongs(ctx context.Context, limit int) ([]*SongView, error)
@@ -191,6 +196,12 @@ func (s *service) ListSongs(ctx context.Context, page, pageSize int) (*SongPage,
 	})
 }
 
+func (s *service) ListSongsByRelease(ctx context.Context, page, pageSize int) (*SongPage, error) {
+	return s.songPage(ctx, page, pageSize, func(offset, limit int) ([]*MusicSong, int64, error) {
+		return s.repo.ListSongsByRelease(ctx, offset, limit)
+	})
+}
+
 func (s *service) ListSongsByArtist(ctx context.Context, artist string, page, pageSize int) (*SongPage, error) {
 	return s.songPage(ctx, page, pageSize, func(offset, limit int) ([]*MusicSong, int64, error) {
 		return s.repo.ListSongsByArtist(ctx, artist, offset, limit)
@@ -245,6 +256,7 @@ func (s *service) songViews(ctx context.Context, songs []*MusicSong) ([]*SongVie
 		if len(v.Albums) > 0 {
 			v.CoverURL = s.urlBuilder.BuildCoverURL(v.Albums[0].CoverPath)
 		}
+		v.ReleaseDate, v.DatePrecision = earliestRelease(v.Albums)
 		out = append(out, v)
 	}
 	return out, nil
@@ -284,4 +296,24 @@ func normalizePage(page, pageSize int) (int, int) {
 		pageSize = 20
 	}
 	return page, pageSize
+}
+
+// earliestRelease 取出处专辑里发行日最早的那张的日期与精度 —— 歌曲的"发行日"。
+//
+// ⭐ 与 ListSongsByRelease 的 MIN(release_date) 是同一个口径: 列表按它排, 卡片显示它,
+// ⛔ 两边不一致的话, 用户会看到"按发布日排"却日期不按顺序。
+// 没有任何一张带日期时返回 (nil, "")。
+func earliestRelease(albums []AlbumRefRow) (*time.Time, string) {
+	var best *time.Time
+	precision := ""
+	for i := range albums {
+		d := albums[i].ReleaseDate
+		if d == nil {
+			continue
+		}
+		if best == nil || d.Before(*best) {
+			best, precision = d, albums[i].DatePrecision
+		}
+	}
+	return best, precision
 }

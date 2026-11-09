@@ -119,7 +119,12 @@ func (a *API) GetSong(ctx context.Context, req *connect.Request[musicv1.GetSongR
 }
 
 func (a *API) ListSongs(ctx context.Context, req *connect.Request[musicv1.ListSongsRequest]) (*connect.Response[musicv1.ListSongsResponse], error) {
-	p, err := a.svc.ListSongs(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	m := req.Msg
+	list := a.svc.ListSongs
+	if m.GetOrder() == musicv1.SongOrder_SONG_ORDER_RELEASE_DATE {
+		list = a.svc.ListSongsByRelease
+	}
+	p, err := list(ctx, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}

@@ -74,6 +74,13 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
+// defaultOrder 列表的默认排序: 发布日倒序, 同一天按 id 倒序; 发布日为空的沉底。
+//
+// ⛔ 第二键 id DESC 不可省 (见 shared.StableOrder 的注释): 同一天发布的作品很多
+// (2026-11-09 prod: AV 659 部只有 403 个不同日期), 只按一列排时同值行顺序任意,
+// 翻页会跳行或重复, 且零报错。
+var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
+
 // ============ 单条查询 ============
 
 func (r *repository) GetByID(ctx context.Context, id int64) (*Drama, error) {
@@ -111,7 +118,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Drama, erro
 func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
 	base := r.db.WithContext(ctx).Model(&Drama{})
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -123,7 +130,7 @@ func (r *repository) ListByType(ctx context.Context, dramaType string, offset, l
 		Model(&Drama{}).
 		Where("drama_type = ?", dramaType)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -135,7 +142,7 @@ func (r *repository) ListByCountry(ctx context.Context, country string, offset, 
 		Model(&Drama{}).
 		Where("country = ?", country)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -148,7 +155,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 		Model(&Drama{}).
 		Where("YEAR(release_date) = ?", year)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -162,7 +169,7 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 		Model(&Drama{}).
 		Where("title_cn LIKE ? OR title_original LIKE ?", pattern, pattern)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -197,7 +204,7 @@ func (r *repository) ListByTagIDs(ctx context.Context, tagIDs []int64, offset, l
 		Model(&Drama{}).
 		Where("id IN (?)", subQuery)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -240,7 +247,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("id IN (?)", subQuery)
 	}
 
-	order := "release_date DESC"
+	order := defaultOrder
 	if f.OrderBy != "" {
 		order = shared.StableOrder(string(f.OrderBy))
 	}
@@ -263,7 +270,7 @@ func (r *repository) ListByCountryAndTags(ctx context.Context, country string, t
 		Where("country = ?", country).
 		Where("id IN (?)", subQuery)
 
-	items, total, err := r.listAndCount(base, offset, limit, "release_date DESC")
+	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
 		return nil, 0, err
 	}
