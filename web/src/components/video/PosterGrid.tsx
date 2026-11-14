@@ -18,6 +18,9 @@ import { cardStat, cardSubtitleParts, type SubtitlePart } from "./cardSubtitle";
 
 // 列宽按设计稿: 手机 100 (一行三张) / 宽屏 150
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-3 gap-y-5 min-[900px]:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] min-[900px]:gap-x-4 min-[900px]:gap-y-6";
+// 固定 4 列 (横版封套, 见 desk/mediaType.ts 的 gridColumns): 手机 2 张 / 宽屏 4 张。
+// ⚠️ 类名必须写成完整字面量 —— Tailwind 只认源码里出现过的整串, 拼出来的不会生成样式。
+const GRID_4 = "grid grid-cols-2 gap-x-3 gap-y-5 min-[900px]:grid-cols-4 min-[900px]:gap-x-4 min-[900px]:gap-y-6";
 
 /**
  * @param skeletonType 加载骨架按哪一类的封面比例画 —— 与真实卡片同形, 内容到来时不跳版
@@ -26,6 +29,7 @@ const GRID = "grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-x-3 gap-y
  * @param onTotal 全部翻完时报一次总张数 —— 给没有 total 字段的列表 (维度页) 显示数量; 没翻完不报, ⛔ 不报一个不准的数
  * @param subtitleFor 换一种副文案 (如「最新发布」把日期放第一段); 不给则用默认的 cardSubtitleParts
  * @param dividerBefore 在某张卡前插一行通栏分隔 (如「以下发布日期未知」); 返回 undefined 则不插
+ * @param columns 固定列数 (目前只有 4: 横版封套); 不给则按最小列宽自动排
  */
 export function PosterGrid({
   loadPage,
@@ -35,6 +39,7 @@ export function PosterGrid({
   onTotal,
   subtitleFor,
   dividerBefore,
+  columns,
 }: {
   loadPage: LoadPage;
   skeletonType?: MediaType;
@@ -43,6 +48,7 @@ export function PosterGrid({
   onTotal?: (n: number) => void;
   subtitleFor?: (card: MediaCard) => SubtitlePart[];
   dividerBefore?: (prev: MediaCard | undefined, card: MediaCard) => string | undefined;
+  columns?: 4;
 }) {
   const t = useTranslations("browse");
   const { items: loaded, status, fetchNext } = useInfiniteCards(loadPage);
@@ -65,13 +71,13 @@ export function PosterGrid({
     if (status === "done") onTotal?.(items.length);
   }, [status, items.length, onTotal]);
 
-  if (status === "loading" && items.length === 0) return <GridSkeleton mediaType={skeletonType} />;
+  if (status === "loading" && items.length === 0) return <GridSkeleton mediaType={skeletonType} columns={columns} />;
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
   if (status === "done" && items.length === 0) return <SectionEmpty>{t("grid.empty")}</SectionEmpty>;
 
   return (
     <>
-      <ul className={GRID}>
+      <ul className={columns === 4 ? GRID_4 : GRID}>
         {items.map((card, i) => {
           const divider = dividerBefore?.(items[i - 1], card);
           return (
@@ -106,9 +112,9 @@ export function PosterGrid({
 }
 
 /** 首屏骨架: 按真实网格的尺寸画, 内容到来时不跳版 */
-function GridSkeleton({ mediaType }: { mediaType: MediaType }) {
+function GridSkeleton({ mediaType, columns }: { mediaType: MediaType; columns?: 4 }) {
   return (
-    <ul className={GRID} aria-busy="true">
+    <ul className={columns === 4 ? GRID_4 : GRID} aria-busy="true">
       {Array.from({ length: 18 }, (_, i) => (
         <li key={i}>
           <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect(mediaType) }} />

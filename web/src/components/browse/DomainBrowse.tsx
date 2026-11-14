@@ -45,6 +45,7 @@ import {
   SectionFailure,
   SectionSkeleton,
   Shelf,
+  gridColumns,
   useMediaTypeLabel,
   useSection,
   type LoadPage,
@@ -253,6 +254,7 @@ function BrowseContent({
             key={`${tag ?? ""}-${facetValue ?? ""}-${released ? "released" : ""}`}
             skeletonType={src.mediaType}
             loadPage={loaderFor(src, sub, tag, facetValue, released)}
+            columns={gridColumns(src.mediaType)}
             subtitleFor={released ? (c) => releasedSubtitleParts(c, t) : undefined}
             dividerBefore={released ? (prev, c) => releasedDivider(prev, c, t) : undefined}
           />
