@@ -13,5 +13,5 @@ export { SectionSkeleton, SectionEmpty, SectionFailure } from "./SectionState";
 export { useMediaTypeLabel } from "./useMediaTypeLabel";
 export { useSection, type SectionState } from "./useSection";
 export { useInfiniteCards, type LoadPage } from "./useInfiniteCards";
-export { ASPECT, coverAspect, shelfCardWidth } from "./mediaType";
+export { ASPECT, coverAspect, gridColumns, shelfCardWidth } from "./mediaType";
 export { prefersReducedMotion, smoothOrInstant, useReducedMotion } from "./reducedMotion";
