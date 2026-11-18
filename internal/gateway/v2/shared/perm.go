@@ -13,7 +13,7 @@ import (
 // user_permissions 表, 与 v1 完全同一套。本文件只负责【取到】它。
 //
 // ⭐ 与共享模块 gokit/localauth 的边界: 登录 / 会话 / 口令 / 验证码 / 吊销纪元
-// 全在 gokit 里; 权限【不在】(它的 DECISIONS #4: 权限不进 JWT)。v2 对两边都不改。
+// 全在 gokit 里; 权限【不在】(权限不进 JWT)。v2 对两边都不改。
 //
 // # ⚠️⚠️ 为什么这里要能【自己查】, 而不是只读网关注入的头
 //
@@ -113,7 +113,7 @@ func WithPermissionSet(ctx context.Context, perms ...string) context.Context {
 // HasPermission 报告当前调用者是否具备某权限。
 //
 // ⛔ 只支持【精确匹配】与单个 "*", 不做 "content:*" 这类部分通配 ——
-// 与 user/model.Set.Has 同一条规则。理由 (gokit DECISIONS #5):
+// 与 user/model.Set.Has 同一条规则。理由:
 // 匹配器是安全 bug 的产地, 而精确匹配的正确性不依赖任何解析。
 func HasPermission(ctx context.Context, perm string) bool {
 	r, ok := ctx.Value(permKey{}).(*permResolver)

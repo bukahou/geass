@@ -30,7 +30,7 @@ output-options:
   # ⛔ 但 Go 侧一行都不该生成: 这些路径由【v1 的 handler】处理 (网关按最长前缀分流,
   # /api/auth/* 不带 v2 前缀), 而且登录逻辑在共享模块 gokit/localauth 里。
   # 不排除的话, v2 的 StrictServerInterface 会多出 10 个方法要实现 ——
-  # 而实现它们就等于在 geass 里重写一遍登录, 正是 CLAUDE.md 明令禁止的事。
+  # 而实现它们就等于在 geass 里把 gokit/localauth 的登录逻辑重写一遍。
   #
   # ⚠️ 判据: 加了这一条之后, gen/openapi/v2 的产物应当【与加之前逐字节相同】。
   # 不同就说明排漏了。

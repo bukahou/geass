@@ -167,7 +167,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			// ⚠️ av 无简介字段 (DB 里就没有) —— ⛔ 不要拿 title_en 之类顶替。
 			card: shared.CardFromAV(x), releaseDate: shared.DateOf(x.GetReleaseDate()), tagIDs: d.GetTagIds(),
 			// ⚠️ av 是单集: 下游给的是【一个 url】而不是列表。这里包成一条 num=1,
-			// 客户端因此永远只处理"一个列表"(设计原则 #11)。
+			// 客户端因此永远只处理"一个列表"。
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(),
 			facets: facets(
 				multiFacet(api.FacetFieldActress, "演员", x.GetActress()),

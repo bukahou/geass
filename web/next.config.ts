@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 /**
- * 唯一的构建目标: standalone (SSR) → Docker 镜像 → K8s (见 CLAUDE.md「设计原则 #12」)。
+ * 唯一的构建目标: standalone (SSR) → Docker 镜像 → K8s。
  *
  * ⚠️ 2026-09-30 起【不再有静态导出】: CF Pages 的静态副本已下线 (用户裁定)。
  *   原先的 BUILD_TARGET=static 分支连同 build:static 脚本一并删除 ——

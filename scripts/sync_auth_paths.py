@@ -4,7 +4,7 @@
 # ⭐ 为什么 v2 契约里要有 auth
 
 登录端点【没有 v2 版本】—— 它是横切层, 由共享模块 gokit/localauth 支撑,
-不带版本号、不随 v1 下线 (见 gateway.yaml 与 CLAUDE.md)。真理源【永远是】
+不带版本号、不随 v1 下线 (见 gateway.yaml)。真理源【永远是】
 gateway.yaml。
 
 但 iOS 用 swift-openapi-generator, 而它【一份文档生成一套顶层符号】

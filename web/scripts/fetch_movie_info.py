@@ -228,7 +228,7 @@ def upload_image(tmdb_path: str, size: str, s3_key: str, dry_run: bool) -> str:
     """下载 TMDb 图片并传到 S3, 返回入库用的相对路径 (失败返回空串)。
 
     入库存相对路径而非完整 URL —— CDN 域名由后端 URLBuilder 统一拼接,
-    换 CDN 时不必刷全表 (CLAUDE.md #11)。
+    换 CDN 时不必刷全表。
     """
     if not tmdb_path:
         return ""

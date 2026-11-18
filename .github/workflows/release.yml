@@ -186,7 +186,7 @@ jobs:
               - 'gen/history/**'
               - 'gen/favorite/**'
               - 'gen/library/**'
-            # web 是前端 SSR 镜像 (CLAUDE.md 设计原则 #12: SSR 为开发基准)。
+            # web 是前端 SSR 镜像 (SSR 为开发基准)。
             # 不吃 *shared —— 那是 Go 侧的共享路径, 跟前端无关。
             web:
               - 'web/**'
@@ -296,7 +296,7 @@ jobs:
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
         run: |
-          # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect, 见 CLAUDE.md)
+          # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect)
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd "/tmp/config/clusters/requiem/apps/geass/${ENV_DIR}"
 
@@ -343,7 +343,7 @@ jobs:
   #   Go 服务共用 deploy/docker/Dockerfile (ARG SERVICE 参数化), 前端是完全不同的
   #   构建 (node + next build standalone), 塞进同一个 matrix 要加一堆条件分支。
   #
-  # 产物关系 (CLAUDE.md 设计原则 #12):
+  # 产物关系:
   #   本 job 产的 SSR 镜像 = 前端【唯一】的部署产物, 部署到 K8s
   #   (CF Pages 的静态副本已于 2026-09-30 下线, 不再有第二个构建目标)
   web:

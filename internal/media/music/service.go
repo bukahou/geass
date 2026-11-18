@@ -169,7 +169,7 @@ func (s *service) ListArtists(ctx context.Context, limit int) ([]*ArtistView, er
 	for _, r := range rows {
 		out = append(out, &ArtistView{
 			ID: r.ID, Name: r.Name, AlbumCount: r.AlbumCount,
-			// ⭐ 拼 URL 唯一来源是 URLBuilder (设计原则 #11); 路径为空时它返回空串
+			// ⭐ 拼 URL 唯一来源是 URLBuilder; 路径为空时它返回空串
 			CoverURL: s.urlBuilder.BuildCoverURL(covers[r.ID]),
 		})
 	}
