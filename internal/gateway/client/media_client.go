@@ -117,7 +117,7 @@ func WithForwardedMetadata(ctx context.Context, h http.Header) context.Context {
 //
 // ⚠️ 仅用于【网关自己需要按用户分流】的场合 (如"今天一部"的确定性种子)。
 // ⛔ 不得用它在网关做 ownership 判断 —— 那是下游 service 的职责,
-// 两处各判一次只会多出一个可能与下游不一致的地方 (见 CLAUDE.md 认证边界)。
+// 两处各判一次只会多出一个可能与下游不一致的地方。
 func ForwardedUserID(ctx context.Context) string {
 	md, ok := ctx.Value(forwardKey{}).(map[string]string)
 	if !ok {

@@ -111,7 +111,7 @@ func (s *Service) IncrementView(ctx context.Context, id int64) error {
 
 // ListUsedTags 取电影在用类型标签 (去重, 带名字)。
 // 这是本模块唯一需要【聚合两个下游】的端点: movie 只存 tag_id, 名字在 tag 服务 ——
-// 由网关拼成 {id,name} 喂前端 (CLAUDE.md #11: 前端不自己解析 id→name)。
+// 由网关拼成 {id,name} 喂前端 (前端不自己解析 id→name)。
 func (s *Service) ListUsedTags(ctx context.Context) ([]*tagv1.Tag, error) {
 	idsResp, err := s.media.Movie.ListUsedTagIDs(ctx, client.NewMediaRequest(ctx, &moviev1.ListUsedTagIDsRequest{}))
 	if err != nil {

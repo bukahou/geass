@@ -1,11 +1,11 @@
 // AuthService 是 JWT Token 签发 + 验证服务。
 //
-// 业务定位 (按 CLAUDE.md L0 横切 capability):
+// 业务定位 (L0 横切 capability):
 //   - 纯 JWT Factory, 无状态, 无 DB, 不调任何下游
 //   - 持有的唯一状态: JWT_SECRET (env 加载到内存)
 //   - "不知道用户是谁" — 调用方传什么 claims 就签什么
 //
-// v1 范围严格限定 2 RPC (跟 CLAUDE.md 一致):
+// v1 范围严格限定 2 RPC:
 //   - Sign: 签发 token
 //   - Verify: 验证 token
 //   - 不做: Refresh (由 user.v1.AuthService 用 user_sessions 表管理)

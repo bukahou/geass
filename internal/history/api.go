@@ -15,7 +15,7 @@ import (
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名。
-// 跟 CLAUDE.md "x-user-id" 约定一致, Connect-RPC 走 HTTP header 透传。
+// 与网关注入时用的键一致, Connect-RPC 走 HTTP header 透传。
 const MetadataKeyUserID = "x-user-id"
 
 // API 是 HistoryService 的 gRPC handler 层 (实现 historyv1connect.HistoryServiceHandler)。

@@ -1155,7 +1155,7 @@ paths:
         ⚠️⚠️ 这是【本契约里唯一一处】"参数决定调哪条下游 RPC"。之所以保留:
         两条 RPC 是同一件事的两个粒度 (整部 / 单集), 下游把它们拆成了两条;
         对外做成两个 URL 的话, 客户端要为"这个类型有没有集"写判断 ——
-        而单/多集自适应按设计原则 #11 本来就该在后端兜。
+        而单/多集自适应本来就该在后端兜。
         ⛔ 不要把这个例外当先例: 判据是"下游是同一实体的两个粒度", 不是"参数不同"。
       parameters:
         - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
@@ -2125,7 +2125,7 @@ components:
       description: |
         一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
         ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
-        客户端永远拿到"一个列表", ⛔ 不判断单集还是多集 (设计原则 #11)。
+        客户端永远拿到"一个列表", ⛔ 不判断单集还是多集。
       required: [num, url]
       properties:
         num:   { type: integer, minimum: 1 }

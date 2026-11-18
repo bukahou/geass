@@ -11,7 +11,7 @@
 -- 2026-08-23 加 6 列 + 3 索引 (dmm_cid / title_en / label / series / director / stills_count),
 --            并删除冗余索引 idx_code (与 UNIQUE KEY code 完全重复, UNIQUE 本身就是索引):
 --   - raspi 镜像已执行; TiDB 生产待执行 (两库必须一致, 否则 tidbdump 回灌会冲掉)
---   - GORM model / proto / OpenAPI 尚未对齐, 见 README「待对齐」
+--   - GORM model / proto / OpenAPI 尚未对齐
 --   - 剧照不单独建表: stills_count 只记张数, 路径约定 <media_folder>stills/jp-{1..N}.jpg,
 --     service 层循环拼 URL 给前端 (前端不知道约定)
 

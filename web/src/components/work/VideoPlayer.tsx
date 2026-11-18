@@ -9,7 +9,7 @@
  *   与全站音频播放条共用一份。⛔ 不要在这里再 import hls.js: 静态 import 会让每个作品页
  *   多下载约 156 KB (gz), 连根本用不到它的 Safari 也要下。
  * ⭐ 恢复不了的错误显示「加载失败 + 重试」—— 之前出错时播放器静默卡住, 用户不知道发生了什么。
- * ⭐ 地址是后端拼好的完整 m3u8 URL (设计原则 #11), 这里只消费, ⛔ 不拼路径。
+ * ⭐ 地址是后端拼好的完整 m3u8 URL, 这里只消费, ⛔ 不拼路径。
  */
 import { useEffect, useRef, useState } from "react";
 import { RotateCw } from "lucide-react";

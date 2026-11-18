@@ -380,7 +380,7 @@ func (s *service) toDetail(ctx context.Context, a *AV) (*AVDetail, error) {
 
 // stillPattern 是 av 剧照的文件名模板 (转码脚本按此命名写入 S3)。
 // 这条约定只在这里 (读) 与转码脚本 (写) 两处出现; 前端只消费成品 URL
-// (CLAUDE.md #11: 媒体 URL 一律后端拼接)。drama 用的是不带 jp- 前缀的模板。
+// (媒体 URL 一律后端拼接)。drama 用的是不带 jp- 前缀的模板。
 const stillPattern = "stills/jp-%d.jpg"
 
 func (s *service) enrichCoverURL(a *AV) {
