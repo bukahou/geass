@@ -33,8 +33,7 @@ import (
 
 // MediaClients 聚合 media 服务下所有资源的 Connect client。
 //
-// media 进程内含 anime/drama/av/uraanime/album/tag 6 个 service,
-// 共用一个 baseURL (media:9002)。v1 先接 anime, 其余随样板复制时补。
+// media 进程内的各资源 service 共用一个 baseURL (media:9002)。
 type MediaClients struct {
 	Anime    animev1connect.AnimeServiceClient
 	Drama    dramav1connect.DramaServiceClient

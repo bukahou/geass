@@ -139,11 +139,6 @@ func run() int {
 			AccessTokenTTL:  time.Duration(cfg.AccessTokenTTLSeconds) * time.Second,
 			RefreshTokenTTL: time.Duration(cfg.RefreshTokenTTLSeconds) * time.Second,
 		},
-		UserSvcCfg: service.UserServiceConfig{
-			FrontendURL:      cfg.FrontendURL,
-			VerifyEmailTTL:   time.Duration(cfg.VerifyEmailTTLSeconds) * time.Second,
-			ResetPasswordTTL: time.Duration(cfg.ResetPasswordTTLSeconds) * time.Second,
-		},
 		Admission:     admission,
 		BreachChecker: breachChecker,
 		Revocation:    revocation,

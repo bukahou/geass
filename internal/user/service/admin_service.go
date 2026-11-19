@@ -1,6 +1,6 @@
 // admin_service.go: 管理端操作 (用户列表 / 封禁)。
 //
-// 共用的 requireAdmin 仍留在 user_service.go —— UpdateRole 也要用它, 不属 admin 专有。
+// 共用的 requireAdmin 在 user_service.go —— 权限管理等非 admin 文件也用它。
 package service
 
 import (

@@ -110,7 +110,7 @@ func run() int {
 	return 0
 }
 
-// buildCache 按 env 选缓存实现 (Registry 风格, 与 user 服务的 buildVerificationStore 同构)。
+// buildCache 按 env 选缓存实现 (Registry 风格, 与 user 服务的 buildBreachChecker 同构)。
 //
 // 默认 noop —— 本地开发不该被迫先起 Redis, 且 noop 与真实缓存走【同一条代码路径】,
 // 而不是靠 if 分支绕开缓存逻辑 (那样本地跑到的是另一条路, 线上才第一次执行缓存代码)。

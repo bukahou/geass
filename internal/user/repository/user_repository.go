@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+
 	"github.com/bukahou/geass/pkg/binuuid"
 
 	"gorm.io/gorm"
@@ -14,15 +15,12 @@ import (
 type UserRepository interface {
 	GetByID(ctx context.Context, id binuuid.ID) (*model.User, error)
 	GetByUsername(ctx context.Context, username string) (*model.User, error)
-	GetByEmail(ctx context.Context, email string) (*model.User, error)
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
-	ExistsByEmail(ctx context.Context, email string) (bool, error)
 
 	Insert(ctx context.Context, u *model.User) error
 	UpdateInfo(ctx context.Context, id binuuid.ID, name, email string) error
 	UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error
 	UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error
-	UpdateEmailVerified(ctx context.Context, id binuuid.ID, verified bool) error
 	UpdateLastLogin(ctx context.Context, id binuuid.ID) error // 同时 login_count +1
 
 	// admin 用
@@ -63,30 +61,9 @@ func (r *userRepository) GetByUsername(ctx context.Context, username string) (*m
 	return &u, nil
 }
 
-func (r *userRepository) GetByEmail(ctx context.Context, email string) (*model.User, error) {
-	var u model.User
-	err := r.db.WithContext(ctx).Where("email = ?", email).Take(&u).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &u, nil
-}
-
 func (r *userRepository) ExistsByUsername(ctx context.Context, username string) (bool, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Model(&model.User{}).Where("username = ?", username).Count(&count).Error
-	if err != nil {
-		return false, err
-	}
-	return count > 0, nil
-}
-
-func (r *userRepository) ExistsByEmail(ctx context.Context, email string) (bool, error) {
-	var count int64
-	err := r.db.WithContext(ctx).Model(&model.User{}).Where("email = ?", email).Count(&count).Error
 	if err != nil {
 		return false, err
 	}
@@ -124,13 +101,6 @@ func (r *userRepository) UpdateStatus(ctx context.Context, id binuuid.ID, status
 		Model(&model.User{}).
 		Where("id = ?", id).
 		Update("status", status).Error
-}
-
-func (r *userRepository) UpdateEmailVerified(ctx context.Context, id binuuid.ID, verified bool) error {
-	return r.db.WithContext(ctx).
-		Model(&model.User{}).
-		Where("id = ?", id).
-		Update("email_verified", verified).Error
 }
 
 func (r *userRepository) UpdateLastLogin(ctx context.Context, id binuuid.ID) error {

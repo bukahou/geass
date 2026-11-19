@@ -3,9 +3,7 @@ package service
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strconv"
-	"time"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/cache"
@@ -123,13 +121,6 @@ type UserService interface {
 	BanUser(ctx context.Context, callerUserID, targetUserID binuuid.ID, status string) error
 }
 
-// UserServiceConfig 是 UserService 的配置 (邮件相关)。
-type UserServiceConfig struct {
-	FrontendURL      string        // 拼邮件链接用, e.g. "https://geass.bukahou.com"
-	VerifyEmailTTL   time.Duration // 邮箱验证 token TTL, 默认 24h
-	ResetPasswordTTL time.Duration // 密码重置 token TTL, 默认 1h
-}
-
 type userService struct {
 	sessions *localauth.SessionGuard
 	// passwordGuard 编排改密/首次设密 (§18 ⑤⑥)。
@@ -143,7 +134,6 @@ type userService struct {
 	emailChange *localauth.EmailChangeGuard
 	cache       cache.Cache
 	permRepo    repository.PermissionRepository
-	cfg         UserServiceConfig
 	userRepo    repository.UserRepository
 	sessionRepo repository.SessionRepository
 	settingRepo repository.SettingRepository
@@ -153,7 +143,6 @@ type userService struct {
 
 // NewUserService 工厂构造。
 func NewUserService(
-	cfg UserServiceConfig,
 	userRepo repository.UserRepository,
 	sessionRepo repository.SessionRepository,
 	settingRepo repository.SettingRepository,
@@ -167,14 +156,7 @@ func NewUserService(
 	recovery *localauth.RecoveryGuard,
 	emailChange *localauth.EmailChangeGuard,
 ) UserService {
-	if cfg.VerifyEmailTTL <= 0 {
-		cfg.VerifyEmailTTL = 24 * time.Hour
-	}
-	if cfg.ResetPasswordTTL <= 0 {
-		cfg.ResetPasswordTTL = time.Hour
-	}
 	return &userService{
-		cfg:           cfg,
 		userRepo:      userRepo,
 		sessionRepo:   sessionRepo,
 		settingRepo:   settingRepo,
@@ -364,23 +346,6 @@ func (s *userService) RevokeOtherSessions(ctx context.Context, userID binuuid.ID
 		return 0, ErrNoCurrentSession
 	}
 	return s.sessions.RevokeOthers(ctx, userID.String(), currentSessionID)
-}
-
-func (s *userService) RevokeAllSessions(ctx context.Context, userID binuuid.ID) error {
-	if err := s.sessionRepo.RevokeAllByUserID(ctx, userID); err != nil {
-		return err
-	}
-	// ⭐ 同时推进吊销纪元 —— "全部登出"要包括已签发的 access token,
-	// ⛔ 否则用户点了"登出所有设备"之后, 那些设备还能继续用满 15 分钟,
-	// 而这个按钮的全部意义就是"现在就断掉"。
-	if s.revocation != nil {
-		if err := s.revocation.RevokeIssuedThrough(ctx, userID.String(), time.Now()); err != nil {
-			slog.WarnContext(ctx, "全部登出时推进吊销纪元失败, access token 将延迟到过期后才失效",
-				"event", string(localauth.EventRevocationWriteFailed),
-				"user_id", userID.String(), "err", err)
-		}
-	}
-	return nil
 }
 
 // ============ 偏好 ============

@@ -1,8 +1,8 @@
 // service.go: account BFF 编排层 (调 user 服务 AuthService)。
 // 公开端点, 无需 metadata 透传, 直接 connect.NewRequest。
 //
-// 注: client_ip 现已注入 (来自 CF-Connecting-IP, 见 shared.WithClientIP);
-// device_info / user_agent 仍留空, 它们只进登录历史, 不参与安全判断。
+// 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 shared.WithClientIP / WithUserAgent),
+// 只进登录历史与登录设备展示, 不参与安全判断。
 package account
 
 import (
