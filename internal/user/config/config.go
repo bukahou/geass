@@ -127,5 +127,10 @@ func LoadConfig() (Config, error) {
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, fmt.Errorf("解析 user 配置失败: %w", err)
 	}
+	// 吊销纪元的 TTL 必须覆盖 access token 的寿命: 纪元先过期的话, 被吊销的 token 在剩余寿命里会复活
+	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {
+		return cfg, fmt.Errorf("GEASS_REVOCATION_TTL (%s) 短于 access token TTL (%s): 纪元先过期, 被吊销的 token 会复活",
+			cfg.RevocationTTL, access)
+	}
 	return cfg, nil
 }

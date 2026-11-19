@@ -135,6 +135,13 @@ func run() int {
 		"enabled", revocationChecker.Enabled(),
 		"prefix", cfg.RevocationKeyPrefix,
 		"ttl", cfg.RevocationTTL.String())
+	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
+	if !revocationChecker.Enabled() {
+		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效")
+	}
+	if !cfg.AkashaCookieSecure {
+		slog.Warn("第三方登录的 cookie 未设 Secure 标志: 只应出现在本地 http 开发")
+	}
 
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
