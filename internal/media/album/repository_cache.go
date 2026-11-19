@@ -30,7 +30,7 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 	return &cachedRepository{Repository: inner, cache: c, ttl: ttl}
 }
 
-const resourceName = "album"
+const resourceName = cache.ResourceAlbum
 
 func (r *cachedRepository) ListUsedCategories(ctx context.Context) ([]string, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_categories"), r.ttl,

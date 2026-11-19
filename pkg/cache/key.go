@@ -23,6 +23,20 @@ const (
 	PrefixOpts = prefixRoot + "opts:"
 )
 
+// 缓存 key 里的资源名 —— media 各资源的缓存装饰器与管理后台的「按类型清缓存」共用这一份,
+// ⛔ 不各写一份: 两边名字不一致时清缓存会清 0 个却报成功 (里番在 history / 后台里叫 ura_anime)。
+const (
+	ResourceAnime    = "anime"
+	ResourceDrama    = "drama"
+	ResourceMovie    = "movie"
+	ResourceAV       = "av"
+	ResourceUraAnime = "uraanime"
+	ResourceThreed   = "threed"
+	ResourceClip     = "clip"
+	ResourceAlbum    = "album"
+	ResourceTag      = "tag"
+)
+
 // OptsKey 拼筛选器选项的 key。
 //
 // 之所以做成函数而不是让各处 fmt.Sprintf: key 一旦写错不会报错, 只会永远未命中 ——
