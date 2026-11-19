@@ -31,12 +31,12 @@ type Codec struct {
 
 // NewCodec 构造 Codec。
 //
-// secret 不能为空 (生产必须从 env 注入强随机密钥, 长度 >= 32 字节)。
+// secret 至少 minSecretLen 字节 (HS256 的密钥不该短于摘要长度; 配置库的 required 只判断变量存在)。
 // issuer 通常是服务名 "geass-auth"。
 // defaultTTL <= 0 时取兜底值 1h。
 func NewCodec(secret, issuer string, defaultTTL time.Duration) (*Codec, error) {
-	if secret == "" {
-		return nil, errors.New("JWT secret 不能为空")
+	if len(secret) < minSecretLen {
+		return nil, fmt.Errorf("JWT secret 至少 %d 字节", minSecretLen)
 	}
 	if issuer == "" {
 		issuer = "geass-auth"
@@ -50,6 +50,9 @@ func NewCodec(secret, issuer string, defaultTTL time.Duration) (*Codec, error) {
 		defaultTTL: defaultTTL,
 	}, nil
 }
+
+// minSecretLen 是 HMAC-SHA256 密钥的下限 (与摘要等长)。
+const minSecretLen = 32
 
 // Issued 是 Encode 返回的元信息 (token + 时间戳)。
 type Issued struct {
@@ -125,13 +128,15 @@ var (
 //
 // 过期 token 也不返 claims (Mode B 下 refresh 用 user_sessions 不靠过期 token)。
 func (c *Codec) Decode(token string) (*Decoded, error) {
+	// 只接受本 Codec 签发的形态: HS256 (挡 alg=none 与其它 HMAC 变体)、签发者是自己、必须有过期时间。
+	// Encode 签出的令牌总是带 iss 与 exp, 所以这三条不影响存量令牌。
 	parsed, err := gojwt.Parse(token, func(t *gojwt.Token) (any, error) {
-		// 安全: 强制校验签名算法是 HS256, 防 alg=none 攻击
-		if _, ok := t.Method.(*gojwt.SigningMethodHMAC); !ok {
-			return nil, fmt.Errorf("不支持的签名算法: %v", t.Header["alg"])
-		}
 		return c.secret, nil
-	})
+	},
+		gojwt.WithValidMethods([]string{gojwt.SigningMethodHS256.Alg()}),
+		gojwt.WithIssuer(c.issuer),
+		gojwt.WithExpirationRequired(),
+	)
 
 	// 过期 token 的 err 是 ErrTokenExpired, parsed 仍非 nil 但 .Valid = false
 	if err != nil {
