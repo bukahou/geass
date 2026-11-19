@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 
 	"gorm.io/gorm"
 
@@ -109,7 +110,7 @@ func (r *repository) GetCollection(ctx context.Context, userID binuuid.ID, id in
 	var c Collection
 	err := r.db.WithContext(ctx).Where("id = ? AND user_id = ?", id, userID).First(&c).Error
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
 		return nil, err
@@ -134,7 +135,7 @@ func (r *repository) DeleteCollection(ctx context.Context, userID binuuid.ID, id
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c Collection
 		if err := tx.Where("id = ? AND user_id = ?", id, userID).First(&c).Error; err != nil {
-			if err == gorm.ErrRecordNotFound {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil // affected 保持 0
 			}
 			return err

@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -81,7 +82,7 @@ func (s *watchLogStore) AppendOrMerge(ctx context.Context, w *WatchLog, window t
 			Where("id = ?", last.ID).
 			UpdateColumn("seconds", gorm.Expr("seconds + ?", w.Seconds)).Error
 	}
-	if err != nil && err != gorm.ErrRecordNotFound {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 	return s.db.WithContext(ctx).Create(w).Error

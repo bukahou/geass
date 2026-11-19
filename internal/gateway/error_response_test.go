@@ -2,12 +2,17 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"go.opentelemetry.io/otel/trace"
+
+	gatewayapi "github.com/bukahou/geass/gen/openapi"
+	apiv2 "github.com/bukahou/geass/gen/openapi/v2"
 )
 
 // leakySamples 是【真实发生过】的错误文本, 不是编造的。
@@ -64,7 +69,12 @@ func TestUserMessageDoesNotLeakInternals(t *testing.T) {
 // 4xx 不能照搬 5xx 的"一律固定文案"策略: 用户需要知道【哪个参数】错了。
 // 所以这里既要断言不泄漏, 也要断言仍然有用 (点出字段名)。
 func TestBindErrorMessageDoesNotLeakInternals(t *testing.T) {
-	err := errors.New("can't decode JSON body: json: cannot unmarshal string into Go struct field AnimeDetailInput.id of type int64")
+	// 用真的 JSON 反序列化错误 (与生成代码的包装方式一致), ⛔ 不手拼报错原文
+	var in struct {
+		ID int64 `json:"id"`
+	}
+	jsonErr := json.Unmarshal([]byte(`{"id":"abc"}`), &in)
+	err := fmt.Errorf("can't decode JSON body: %w", jsonErr)
 	got := bindErrorMessage(err)
 
 	for _, secret := range []string{"AnimeDetailInput", "Go struct", "int64", "json:"} {
@@ -131,6 +141,20 @@ func TestServerErrorMessageIsUseless(t *testing.T) {
 	for _, forbidden := range []string{"http", "svc", "sql", "SQL", "gorm", "connect", "grpc", ".go"} {
 		if strings.Contains(strings.ToLower(serverErrorMessage), strings.ToLower(forbidden)) {
 			t.Errorf("通用文案里含技术词 %q: %s", forbidden, serverErrorMessage)
+		}
+	}
+}
+
+// 查询 / 路径参数的绑定失败: 参数名取自生成代码的错误类型 (v1 与 v2 各一组)。
+func TestBindErrorMessageParamName(t *testing.T) {
+	for _, err := range []error{
+		&gatewayapi.InvalidParamFormatError{ParamName: "page", Err: errors.New("strconv: bad")},
+		&apiv2.InvalidParamFormatError{ParamName: "limit", Err: errors.New("strconv: bad")},
+		&apiv2.RequiredParamError{ParamName: "mediaType"},
+	} {
+		got := bindErrorMessage(err)
+		if !strings.Contains(got, "参数 ") || strings.Contains(got, "strconv") {
+			t.Errorf("应点出参数名且不带原文, 实际 %q", got)
 		}
 	}
 }
