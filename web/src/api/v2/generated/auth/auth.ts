@@ -26,84 +26,86 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * @summary 登录
  */
 export const login = (
     loginInput: LoginInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<AuthResult>>,) => {
       return orvalMutator<AuthResult>(
       {url: `/api/auth/login`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: loginInput
     },
-      );
+      options);
     }
   /**
  * @summary 发注册验证码 (fail-fast 查 username+email 重复后发码到邮箱)
  */
 export const sendRegisterCode = (
     sendRegisterCodeInput: SendRegisterCodeInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/auth/register/send-code`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: sendRegisterCodeInput
     },
-      );
+      options);
     }
   /**
  * @summary 注册 (校验邮箱验证码)
  */
 export const register = (
     registerInput: RegisterInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RegistrationResult>>,) => {
       return orvalMutator<RegistrationResult>(
       {url: `/api/auth/register`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerInput
     },
-      );
+      options);
     }
   /**
  * @summary 发重置密码验证码 (防枚举, 邮箱不存在也返 204)
  */
 export const forgotPassword = (
     forgotPasswordInput: ForgotPasswordInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/auth/forgot-password`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: forgotPasswordInput
     },
-      );
+      options);
     }
   /**
  * @summary 凭验证码重置密码 (成功后踢所有 session)
  */
 export const resetPassword = (
     resetPasswordInput: ResetPasswordInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/auth/reset-password`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: resetPasswordInput
     },
-      );
+      options);
     }
   /**
  * @summary 刷新 access token
  */
 export const refreshToken = (
     refreshInput: RefreshInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RefreshResult>>,) => {
       return orvalMutator<RefreshResult>(
       {url: `/api/auth/refresh`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: refreshInput
     },
-      );
+      options);
     }
   /**
  * ⭐ 每条带 `isCurrent` 标记，由服务端用 access token 的 sid claim 判定。
@@ -113,11 +115,11 @@ export const refreshToken = (
  */
 export const listSessions = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<SessionList>>,) => {
       return orvalMutator<SessionList>(
       {url: `/api/auth/sessions`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 必须排除当前会话 —— 否则用户点完自己也掉线，
@@ -127,11 +129,11 @@ export const listSessions = (
  */
 export const revokeOtherSessions = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RevokeResult>>,) => {
       return orvalMutator<RevokeResult>(
       {url: `/api/auth/sessions`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 只能登出【自己的】会话。服务端按 (sessionId, userId) 双条件吊销，
@@ -141,24 +143,24 @@ export const revokeOtherSessions = (
  */
 export const revokeSession = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/auth/sessions/${id}`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * @summary 登出 (吊销 refresh token)
  */
 export const logout = (
     refreshInput: RefreshInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/auth/logout`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: refreshInput
     },
-      );
+      options);
     }
   export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>
 export type SendRegisterCodeResult = NonNullable<Awaited<ReturnType<typeof sendRegisterCode>>>

@@ -137,6 +137,8 @@ function UserRow({
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const [armed, setArmed] = useState(false);
+  // 授予「用户管理」要再点一次确认 (与封禁同一做法): 它让对方能改所有人的权限, 点错的代价最大
+  const [armedGrant, setArmedGrant] = useState<Permission | null>(null);
   const star = u.permissions.includes("*");
   const manager = grants(u.permissions, "user:manage");
   const name = u.name || u.username || t("unnamed");
@@ -174,13 +176,23 @@ function UserRow({
                 className={cn("inline-block size-2.5 rounded-full", on ? "bg-cta-fill" : "border border-line")}
                 aria-label={on ? t("on") : t("off")}
               />
+            ) : armedGrant === p ? (
+              <button
+                type="button"
+                autoFocus
+                onClick={() => (setArmedGrant(null), onToggle(p))}
+                onBlur={() => setArmedGrant(null)}
+                className="rounded-full border-[0.5px] border-warn bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-3 py-1 text-caption font-semibold text-warn"
+              >
+                {t("confirmGrant")}
+              </button>
             ) : (
               <button
                 type="button"
                 role="switch"
                 aria-checked={on}
                 aria-label={t(`perm.${p}`)}
-                onClick={() => onToggle(p)}
+                onClick={() => (!on && p === "user:manage" ? setArmedGrant(p) : onToggle(p))}
                 // 开关用主操作色 (浅色黑 / 深色白, 设计稿), ⛔ 不用琥珀 —— 琥珀留给「正在进行」的事
                 className={cn("relative inline-flex h-5 w-9 items-center rounded-full transition-colors", on ? "bg-cta-fill" : "bg-line")}
               >

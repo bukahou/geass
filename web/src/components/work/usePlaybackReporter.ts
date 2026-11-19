@@ -44,17 +44,23 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
     let started = false;
     let lastSent = 0;
 
-    const report = () => {
+    // leaving = 页面被切走 / 离开时的最后一次上报: 走 fetch keepalive ——
+    //   普通请求 (XHR) 在标签页关闭时会被浏览器取消, keepalive 请求在页面卸载后仍会发完。
+    const report = (leaving = false) => {
       const total = el.duration;
       // ⚠️ 直播流 / 元数据还没到时 duration 是 NaN 或 Infinity —— 那时报上去就是脏数据
       if (!Number.isFinite(total) || total <= 0) return;
       lastSent = Date.now();
-      updatePlaybackProgress({
-        ...reportTo,
-        watchedSeconds: Math.floor(el.currentTime),
-        totalSeconds: Math.floor(total),
-      }).catch(() => {});
+      updatePlaybackProgress(
+        {
+          ...reportTo,
+          watchedSeconds: Math.floor(el.currentTime),
+          totalSeconds: Math.floor(total),
+        },
+        leaving ? { adapter: "fetch", fetchOptions: { keepalive: true } } : undefined,
+      ).catch(() => {});
     };
+    const reportNow = () => report();
 
     const onPlaying = () => {
       if (started) return;
@@ -64,20 +70,20 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
     const onTime = () => {
       if (!el.paused && Date.now() - lastSent >= INTERVAL_MS) report();
     };
-    const onHidden = () => document.visibilityState === "hidden" && report();
+    const onHidden = () => document.visibilityState === "hidden" && report(true);
 
     el.addEventListener("playing", onPlaying);
     el.addEventListener("timeupdate", onTime);
-    el.addEventListener("pause", report);
-    el.addEventListener("ended", report);
+    el.addEventListener("pause", reportNow);
+    el.addEventListener("ended", reportNow);
     document.addEventListener("visibilitychange", onHidden);
     return () => {
       // 离开页面 / 换集: 最后报一次当前位置
-      if (started) report();
+      if (started) report(true);
       el.removeEventListener("playing", onPlaying);
       el.removeEventListener("timeupdate", onTime);
-      el.removeEventListener("pause", report);
-      el.removeEventListener("ended", report);
+      el.removeEventListener("pause", reportNow);
+      el.removeEventListener("ended", reportNow);
       document.removeEventListener("visibilitychange", onHidden);
     };
     // ⚠️ 换集时 (episode 变) 要重新计"开始播放" —— 那是另一集的一次新播放

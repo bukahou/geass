@@ -43,6 +43,8 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * ⇒ history.List (unfinished_only), 只返回【还没看完】的作品: 该作品最近播放的
@@ -59,12 +61,12 @@ import { orvalMutator } from '../../../core/request';
  */
 export const listContinueWatching = (
     params?: ListContinueWatchingParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<PlayStatePage>>,) => {
       return orvalMutator<PlayStatePage>(
       {url: `/api/v2/me/continue`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ history.List。领域见参数 domain (缺省 = 只有公开); mediaType 是领域内的过滤器, 由数据库过滤 (分页准确)。
@@ -72,12 +74,12 @@ export const listContinueWatching = (
  */
 export const listHistory = (
     params?: ListHistoryParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<PlayStatePage>>,) => {
       return orvalMutator<PlayStatePage>(
       {url: `/api/v2/me/history`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ history.RecordPlay。⛔ 与进度上报【分成两个端点】而不是一个
@@ -88,13 +90,13 @@ export const listHistory = (
  */
 export const recordPlaybackStarted = (
     playbackRef: PlaybackRef,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/playback/started`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: playbackRef
     },
-      );
+      options);
     }
   /**
  * ⇒ history.UpdateProgress。百分比与"是否看完"由【下游】算,
@@ -104,13 +106,13 @@ export const recordPlaybackStarted = (
  */
 export const updatePlaybackProgress = (
     progressInput: ProgressInput,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ProgressResult>>,) => {
       return orvalMutator<ProgressResult>(
       {url: `/api/v2/me/playback/progress`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: progressInput
     },
-      );
+      options);
     }
   /**
  * ⇒ 传 episode 走 history.GetAnimeEpisodeProgress, 不传走 history.GetProgress。
@@ -125,12 +127,12 @@ export const updatePlaybackProgress = (
  */
 export const getPlaybackProgress = (
     params: GetPlaybackProgressParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<PlayState>>,) => {
       return orvalMutator<PlayState>(
       {url: `/api/v2/me/playback/progress`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ favorite.List。mediaType 是过滤器 (下游原生支持)。
@@ -140,12 +142,12 @@ export const getPlaybackProgress = (
  */
 export const listFavorites = (
     params?: ListFavoritesParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/me/favorites`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ favorite.Add。⛔ 不做 toggle: 一个"结果取决于当前状态"的写操作
@@ -155,13 +157,13 @@ export const listFavorites = (
  */
 export const addFavorite = (
     mediaRef: MediaRef,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/favorites`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: mediaRef
     },
-      );
+      options);
     }
   /**
  * ⇒ favorite.Remove。未收藏时也返回 204 (幂等)。
@@ -170,11 +172,11 @@ export const addFavorite = (
 export const removeFavorite = (
     mediaType: MediaType,
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/favorites/${mediaType}/${id}`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * ⇒ favorite.BatchCheck。⛔ 不要每张卡打一次单查 ——
@@ -184,12 +186,12 @@ export const removeFavorite = (
  */
 export const checkFavorites = (
     params: CheckFavoritesParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<CheckFavorites200>>,) => {
       return orvalMutator<CheckFavorites200>(
       {url: `/api/v2/me/favorites/status`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ library.ListFollowUpdates。⭐ "什么算更新"是【业务规则】, 在 library 里
@@ -202,12 +204,12 @@ export const checkFavorites = (
  */
 export const listUpdates = (
     params?: ListUpdatesParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ListUpdates200>>,) => {
       return orvalMutator<ListUpdates200>(
       {url: `/api/v2/me/updates`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ library.ListFollows。mediaType 是过滤器。
@@ -215,12 +217,12 @@ export const listUpdates = (
  */
 export const listFollows = (
     params?: ListFollowsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/me/follows`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ library.CheckFollows。⛔ 不要每张卡打一次单查。
@@ -228,12 +230,12 @@ export const listFollows = (
  */
 export const checkFollows = (
     params: CheckFollowsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<CheckFollows200>>,) => {
       return orvalMutator<CheckFollows200>(
       {url: `/api/v2/me/follows/status`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ library.Follow。⭐ 幂等: 重复 PUT 返回 204。
@@ -245,11 +247,11 @@ export const checkFollows = (
 export const followMedia = (
     mediaType: MediaType,
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/follows/${mediaType}/${id}`, method: 'PUT'
     },
-      );
+      options);
     }
   /**
  * ⇒ library.Unfollow。⭐ 幂等: 没追过也返回 204。
@@ -258,11 +260,11 @@ export const followMedia = (
 export const unfollowMedia = (
     mediaType: MediaType,
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/follows/${mediaType}/${id}`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * ⇒ library.ListCollections。
@@ -277,25 +279,25 @@ export const unfollowMedia = (
  */
 export const listCollections = (
     params?: ListCollectionsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ListCollections200>>,) => {
       return orvalMutator<ListCollections200>(
       {url: `/api/v2/me/collections`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * @summary 新建片单
  */
 export const createCollection = (
     createCollectionBody: CreateCollectionBody,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<Collection>>,) => {
       return orvalMutator<Collection>(
       {url: `/api/v2/me/collections`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createCollectionBody
     },
-      );
+      options);
     }
   /**
  * ⭐ 成员与数量只算公开作品 (片单 A); 私密作品不出现。
@@ -304,12 +306,12 @@ export const createCollection = (
 export const getCollection = (
     id: number,
     params?: GetCollectionParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<CollectionDetail>>,) => {
       return orvalMutator<CollectionDetail>(
       {url: `/api/v2/me/collections/${id}`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⚠️ 只传要改的字段。⭐ 每次把 isShareable 打开都会换一个【新】shareToken ——
@@ -321,13 +323,13 @@ export const getCollection = (
 export const updateCollection = (
     id: number,
     updateCollectionBody: UpdateCollectionBody,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<Collection>>,) => {
       return orvalMutator<Collection>(
       {url: `/api/v2/me/collections/${id}`, method: 'PATCH',
       headers: {'Content-Type': 'application/json', },
       data: updateCollectionBody
     },
-      );
+      options);
     }
   /**
  * ⛔ 内置片单 403。⚠️ 不幂等: 删不存在的返回 404 (有内容损失, 客户端该知道列表过期了)。
@@ -335,11 +337,11 @@ export const updateCollection = (
  */
 export const deleteCollection = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/collections/${id}`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * ⭐ 幂等。⛔ 内置片单 403。
@@ -349,11 +351,11 @@ export const addCollectionItem = (
     id: number,
     mediaType: MediaType,
     mediaId: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/collections/${id}/items/${mediaType}/${mediaId}`, method: 'PUT'
     },
-      );
+      options);
     }
   /**
  * ⭐ 幂等。⛔ 内置片单 403。
@@ -363,11 +365,11 @@ export const removeCollectionItem = (
     id: number,
     mediaType: MediaType,
     mediaId: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/me/collections/${id}/items/${mediaType}/${mediaId}`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 已弃用: 与 `GET /api/v2/browse/today` 是【同一份实现】, 结果完全相同, 仅要求登录。
@@ -381,11 +383,11 @@ export const removeCollectionItem = (
  */
 export const getTodayPick = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<TodayPick | void>>,) => {
       return orvalMutator<TodayPick | void>(
       {url: `/api/v2/me/today`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⭐ v2 第一个【账号】端点 (2026-09-30 Web 改版补入)。此前"当前用户"只在 v1
@@ -406,11 +408,11 @@ export const getTodayPick = (
  */
 export const getMyProfile = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<AuthUser>>,) => {
       return orvalMutator<AuthUser>(
       {url: `/api/v2/me/profile`, method: 'GET'
     },
-      );
+      options);
     }
   export type ListContinueWatchingResult = NonNullable<Awaited<ReturnType<typeof listContinueWatching>>>
 export type ListHistoryResult = NonNullable<Awaited<ReturnType<typeof listHistory>>>

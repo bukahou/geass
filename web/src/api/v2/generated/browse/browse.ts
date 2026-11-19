@@ -40,6 +40,8 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * ⚠️ sections 按调用者权限过滤: 无 content:adult 时成人类型整段不返回。
@@ -49,22 +51,22 @@ import { orvalMutator } from '../../../core/request';
  */
 export const getLibraryOverview = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<LibraryOverview>>,) => {
       return orvalMutator<LibraryOverview>(
       {url: `/api/v2/browse/library`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * @summary 在用季度清单 (新到旧) —— 供"跳到季度"
  */
 export const listAnimeSeasons = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ListAnimeSeasons200>>,) => {
       return orvalMutator<ListAnimeSeasons200>(
       {url: `/api/v2/browse/anime/seasons`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * @summary 单个季度的作品
@@ -73,12 +75,12 @@ export const listAnimeBySeason = (
     year: number,
     season: Season,
     params?: ListAnimeBySeasonParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/anime/seasons/${year}/${season}`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * 每项自带 year/season, 客户端按 season 分组画吸顶头。
@@ -86,12 +88,12 @@ export const listAnimeBySeason = (
  */
 export const listAnimeAcrossSeasons = (
     params?: ListAnimeAcrossSeasonsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ListAnimeAcrossSeasons200>>,) => {
       return orvalMutator<ListAnimeAcrossSeasons200>(
       {url: `/api/v2/browse/anime/by-season`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⚠️ 需登录 + content:adult
@@ -112,12 +114,12 @@ export const listAnimeAcrossSeasons = (
  */
 export const listVoice = (
     params?: ListVoiceParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/voice`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 为什么要随机: 音乐库是【静态】的, 不导入新歌时穷举清单每次打开一模一样。
@@ -129,12 +131,12 @@ export const listVoice = (
  */
 export const randomAlbums = (
     params?: RandomAlbumsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/album/random`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 为什么要它 (2026-09-30 Web 改版): 此前 v2 没有枚举歌手的端点, iOS 只能把全部专辑拉下来
@@ -153,12 +155,12 @@ export const randomAlbums = (
  */
 export const listAlbumArtists = (
     params?: ListAlbumArtistsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ArtistList>>,) => {
       return orvalMutator<ArtistList>(
       {url: `/api/v2/browse/album/artists`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 【确定性挑选】而不是推荐算法: 种子 = 用户 id + 当天日期 (JST),
@@ -177,11 +179,11 @@ export const listAlbumArtists = (
  */
 export const getToday = (
 
- ) => {
+ options?: SecondParameter<typeof orvalMutator<TodayPick | void>>,) => {
       return orvalMutator<TodayPick | void>(
       {url: `/api/v2/browse/today`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⭐ 每张卡都带 streamUrl, 一次请求即可开播, ⛔ 不必逐首再打详情。
@@ -190,12 +192,12 @@ export const getToday = (
  */
 export const randomSongs = (
     params?: RandomSongsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/song/random`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 为什么单开 (2026-10-10 用户裁定): 歌曲列表 (/browse/song、/browse/song/random) 刻意【不带】歌词 ——
@@ -208,11 +210,11 @@ export const randomSongs = (
  */
 export const getSongLyrics = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<SongLyrics>>,) => {
       return orvalMutator<SongLyrics>(
       {url: `/api/v2/browse/song/${id}/lyrics`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⭐ 【按歌去重】: 同一首歌收在多张专辑里也只出现一次 (库里目前 1 首如此),
@@ -222,12 +224,12 @@ export const getSongLyrics = (
  */
 export const listSongs = (
     params?: ListSongsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/song`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
@@ -238,13 +240,13 @@ export const listSongs = (
  */
 export const queryAnimeV2 = (
     animeQueryV2Input: AnimeQueryV2Input,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/anime/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: animeQueryV2Input
     },
-      );
+      options);
     }
   /**
  * ⭐ 【"同季度"排第一】: 2026-09-09 实测它是本类型分布最好的维度 ——
@@ -257,22 +259,22 @@ export const queryAnimeV2 = (
  */
 export const getAnimeRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/anime/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * @summary 相关 —— 同主演 / 同导演 / 同题材 / 同国家
  */
 export const getMovieRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/movie/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⛔ 【无"同主演 / 同导演"】: 站内仅 4 部剧、3 个导演, 样本太小,
@@ -282,22 +284,22 @@ export const getMovieRelated = (
  */
 export const getDramaRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/drama/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * @summary 相关 —— 同歌手 / 同分类
  */
 export const getAlbumRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/album/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 需登录 + content:adult
@@ -309,11 +311,11 @@ export const getAlbumRelated = (
  */
 export const getAvRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/av/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 需登录 + content:adult
@@ -323,11 +325,11 @@ export const getAvRelated = (
  */
 export const getUraanimeRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/uraanime/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 需登录 + content:adult
@@ -338,11 +340,11 @@ export const getUraanimeRelated = (
  */
 export const getVoiceRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/voice/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 需登录 + content:adult
@@ -354,11 +356,11 @@ export const getVoiceRelated = (
  */
 export const getThreedRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/threed/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⚠️ 需登录 + content:adult
@@ -368,11 +370,11 @@ export const getThreedRelated = (
  */
 export const getClipRelated = (
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<RelatedResponse>>,) => {
       return orvalMutator<RelatedResponse>(
       {url: `/api/v2/browse/clip/${id}/related`, method: 'GET'
     },
-      );
+      options);
     }
   /**
  * ⭐ 为什么要它 (2026-09-30 Web 改版): v2 此前没有枚举主演的端点。
@@ -388,12 +390,12 @@ export const getClipRelated = (
  */
 export const listAvActresses = (
     params?: ListAvActressesParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ListAvActresses200>>,) => {
       return orvalMutator<ListAvActresses200>(
       {url: `/api/v2/browse/av/actresses`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 为什么要它: /browse/library 的 recentCards 上限是 6 (maxItems=6),
@@ -429,12 +431,12 @@ export const listAvActresses = (
 export const listRecentByType = (
     mediaType: MediaType,
     params?: ListRecentByTypeParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/${mediaType}/recent`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 为什么要它 (用户 2026-11-09 裁定, 设计稿「最新发布」D1 选 b):
@@ -462,12 +464,12 @@ export const listRecentByType = (
 export const listReleasedByType = (
     mediaType: MediaType,
     params?: ListReleasedByTypeParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/${mediaType}/released`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⭐ 片库内容页按标签分段, 段头是「异世界 23 全部 ›」—— 标签名 + 作品数,
@@ -487,12 +489,12 @@ export const listReleasedByType = (
 export const listMediaTags = (
     mediaType: MediaType,
     params?: ListMediaTagsParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<ListMediaTags200>>,) => {
       return orvalMutator<ListMediaTags200>(
       {url: `/api/v2/browse/${mediaType}/tags`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 只有 voice 是明确的:
@@ -509,12 +511,12 @@ export const listMediaTags = (
  */
 export const browseByFacet = (
     params: BrowseByFacetParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
       return orvalMutator<MediaCardPage>(
       {url: `/api/v2/browse/by-facet`, method: 'GET',
         params
     },
-      );
+      options);
     }
   export type GetLibraryOverviewResult = NonNullable<Awaited<ReturnType<typeof getLibraryOverview>>>
 export type ListAnimeSeasonsResult = NonNullable<Awaited<ReturnType<typeof listAnimeSeasons>>>

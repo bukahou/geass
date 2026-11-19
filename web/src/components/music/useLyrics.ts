@@ -20,10 +20,17 @@ export function useLyrics(track: Track | undefined): { lyrics: string; loading: 
     }
     let alive = true;
     setState({ key: track.key, lyrics: "", loading: true });
-    let p = cache.get(track.songId);
+    const songId = track.songId;
+    let p = cache.get(songId);
     if (!p) {
-      p = getSongLyrics(track.songId).then((r) => r?.lyrics ?? "").catch(() => "");
-      cache.set(track.songId, p);
+      p = getSongLyrics(songId)
+        .then((r) => r?.lyrics ?? "")
+        .catch(() => {
+          // 取失败不缓存: 否则一次网络抖动后这首歌直到刷新页面都没有歌词
+          cache.delete(songId);
+          return "";
+        });
+      cache.set(songId, p);
     }
     p.then((lyrics) => alive && setState({ key: track.key, lyrics, loading: false }));
     return () => {
