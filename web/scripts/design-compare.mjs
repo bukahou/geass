@@ -72,8 +72,6 @@ const PAGES = [
   ["我的-人员管理", "#/me/users", "/me/users"],
   ["搜索", "#/search?q=%E5%A4%8F", "/search?q=%E5%A4%8F"],
   ["登录", "#/login", "/login"],
-  ["注册", "#/register", "/register"],
-  ["找回密码", "#/forgot", "/forgot-password"],
 ].filter(([n]) => !filter || filter.some((f) => n.includes(f)));
 
 /* ───────── 极简 CDP 客户端 ───────── */
@@ -160,8 +158,7 @@ async function login() {
 mkdirSync(OUT, { recursive: true });
 let auth = await login();
 // ⚠️ 结构必须与 web/src/store/authStore.ts 的 persist (name="geass-auth", partialize) 一致
-// ⚠️ version 不写死: zustand persist 版本号不一致时会把整条登录态丢掉 (实测站点是 2, 写 0 就被当成旧格式清空)。
-//   先读站点自己写进 localStorage 的版本号, 再按它写入。
+// ⚠️ version 不写死: zustand persist 版本号不一致时会把整条登录态丢掉 (写错就被当成旧格式清空)。
 // 版本号取自源码 authStore.ts 的 persist({ version: N }) —— 工具与它同仓, 改版本号时这里自动跟上。
 // (运行时读不可靠: 站点只在登出 / 登录时才写 localStorage, 打开首页并不写)
 const PERSIST_VERSION = (() => {
@@ -170,14 +167,15 @@ const PERSIST_VERSION = (() => {
   if (!m) { console.error("在 src/store/authStore.ts 里找不到 persist version"); process.exit(1); }
   return +m[1];
 })();
+// tokenExpiry 是前端的【会话窗口】(过了就整个登出), 不是 access token 的有效期 —— 只需覆盖本次运行, 取一天。
 const authStateFor = (version) => JSON.stringify({ state: { user: auth.user, token: auth.accessToken, refreshToken: auth.refreshToken,
-  tokenExpiry: auth.accessExpiresAt ? Date.parse(auth.accessExpiresAt) : Date.now() + 15 * 60e3, isAuthenticated: true }, version });
+  tokenExpiry: Date.now() + 24 * 60 * 60e3, isAuthenticated: true }, version });
 const b = await launch();
 const rows = [];
 try {
   for (const view of VIEWS) for (const theme of THEMES) {
     const p = await newPage(b, view, theme);
-    // ⚠️ 每组重新登录: 刷新令牌是轮换的 —— 沿用开头那组, 前一组页面早已把它换掉, 15 分钟后访问令牌一过期就被踢回登录页
+    // ⚠️ 每组重新登录: 刷新令牌是轮换的 —— 沿用开头那组, 前一组页面早已把它换掉, 访问令牌一过期就被踢回登录页
     auth = await login();
     // 线上: 先进站点写入登录态与"隐私遮罩已看过", 之后每个页面都带着
     await p.s("Page.navigate", { url: WEB + "/login" }); await sleep(1500);

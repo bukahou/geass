@@ -24,13 +24,9 @@ interface AuthState {
   tokenExpiry: number | null; // Token 过期时间戳
 
   // 方法
-  setUser: (user: AuthUser | null) => void;
-  setToken: (token: string | null, expiresIn?: number) => void;
   login: (user: AuthUser, token: string, refreshToken: string, expiresIn?: number) => void;
   logout: () => void;
   checkTokenExpiry: () => boolean;
-  setLoading: (loading: boolean) => void;
-  hydrate: () => void;
   updateUser: (updates: Partial<AuthUser>) => void;
 }
 
@@ -62,24 +58,6 @@ export const useAuthStore = create<AuthState>()(
       isLoading: false,
       isAuthenticated: false,
       tokenExpiry: null,
-
-      // 设置用户
-      setUser: (user) => {
-        set({
-          user,
-          isAuthenticated: !!user,
-        });
-      },
-
-      // 设置 Token
-      setToken: (token, expiresIn = DEFAULT_TOKEN_EXPIRY) => {
-        const tokenExpiry = token ? Date.now() + expiresIn : null;
-        set({
-          token,
-          tokenExpiry,
-          isAuthenticated: !!token,
-        });
-      },
 
       // 登录
       // expiresIn = 【会话窗口】毫秒数, 不是 access token 的有效期。
@@ -130,17 +108,6 @@ export const useAuthStore = create<AuthState>()(
         return true;
       },
 
-      // 设置加载状态
-      setLoading: (loading) => {
-        set({ isLoading: loading });
-      },
-
-      // 水合 (SSR -> CSR)
-      hydrate: () => {
-        const { checkTokenExpiry } = get();
-        // 检查 token 是否有效
-        checkTokenExpiry();
-      },
 
       // 更新用户信息（部分更新）
       updateUser: (updates) => {

@@ -67,9 +67,6 @@ const PRIVATE_TYPES: MediaType[] = privateDomain.types.map((t) => t.mediaType);
 
 /**
  * 作品的地址 —— 全站只有一种"打开作品", 差别只在要不要直接播。
- *
- * ⚠️ 作品页本身还没做; 在那之前这些链接会落到 404, 这是预期。
- *   ⛔ 不做临时占位页 —— 占位与真页面同一个地址, 做了也是要删的东西。
  */
 export function workHref(mediaType: MediaType, mediaId: number, opts?: { play?: boolean }): string {
   const q = opts?.play ? "?play=1" : "";
