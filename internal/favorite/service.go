@@ -3,8 +3,6 @@ package favorite
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"sync"
 
 	"gorm.io/gorm"
 
@@ -207,72 +205,16 @@ func (s *service) BatchCheck(ctx context.Context, userID binuuid.ID, mediaType s
 
 // ============ enrich 调 media 服务 ============
 
-// enrichWithMediaInfo 并发调 4 个 media subservice 拼 mediaInfo (跟 history 同模式)。
+// enrichWithMediaInfo 给收藏条目拼作品信息 (分组并发与失败降级在 mediaclient.BatchGetGrouped)。
 func (s *service) enrichWithMediaInfo(ctx context.Context, items []*Favorite) ([]*FavoriteView, error) {
-	if len(items) == 0 {
-		return []*FavoriteView{}, nil
+	refs := make([]client.MediaRef, len(items))
+	for i, f := range items {
+		refs[i] = client.MediaRef{MediaType: f.MediaType, MediaID: f.MediaID}
 	}
-
-	// 按 mediaType 分组 ids (去重)
-	groupedIDs := make(map[string]map[int64]struct{})
-	for _, f := range items {
-		if groupedIDs[f.MediaType] == nil {
-			groupedIDs[f.MediaType] = make(map[int64]struct{})
-		}
-		groupedIDs[f.MediaType][f.MediaID] = struct{}{}
-	}
-
-	// 并发取 mediaInfo
-	type result struct {
-		mediaType string
-		infos     map[int64]*client.MediaInfo
-		err       error
-	}
-
-	resultCh := make(chan result, len(groupedIDs))
-	var wg sync.WaitGroup
-
-	for mt, idSet := range groupedIDs {
-		ids := make([]int64, 0, len(idSet))
-		for id := range idSet {
-			ids = append(ids, id)
-		}
-
-		wg.Add(1)
-		go func(mt string, ids []int64) {
-			defer wg.Done()
-			infos, err := s.mediaClient.BatchGetByType(ctx, mt, ids)
-			resultCh <- result{mediaType: mt, infos: infos, err: err}
-		}(mt, ids)
-	}
-
-	wg.Wait()
-	close(resultCh)
-
-	// 合并结果到 mediaType → id → MediaInfo
-	mediaInfoMap := make(map[string]map[int64]*client.MediaInfo)
-	for r := range resultCh {
-		if r.err != nil {
-			// 降级: 该类型不带作品信息, 列表照常返回 —— 但要留痕
-			slog.WarnContext(ctx, "收藏列表拼作品信息失败, 该类型的条目不带作品信息",
-				"media_type", r.mediaType, "err", r.err)
-			continue
-		}
-		mediaInfoMap[r.mediaType] = r.infos
-	}
-
-	// 拼装 FavoriteView
+	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "favorite.list")
 	views := make([]*FavoriteView, len(items))
 	for i, f := range items {
-		var info *client.MediaInfo
-		if typeMap := mediaInfoMap[f.MediaType]; typeMap != nil {
-			info = typeMap[f.MediaID]
-		}
-		views[i] = &FavoriteView{
-			Favorite:  f,
-			MediaInfo: info,
-		}
+		views[i] = &FavoriteView{Favorite: f, MediaInfo: infos[f.MediaType][f.MediaID]}
 	}
-
 	return views, nil
 }

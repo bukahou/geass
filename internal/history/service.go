@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"sync"
 	"time"
 
 	"gorm.io/gorm"
@@ -231,78 +230,17 @@ func (s *service) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaTy
 
 // ============ enrich 调 media 服务 ============
 
-// enrichWithMediaInfo 并发调 4 个 media subservice 拼 mediaInfo。
-//
-// 设计:
-//   - 按 mediaType 分组 ids, 减少 RPC 调用次数 (N → 最多 4)
-//   - 各类型并发 goroutine, 总 RT = max(各类型 RT)
-//   - 任一类型 RPC 失败时记日志, 该类型 items 的 mediaInfo 留 nil (降级不阻塞)
+// enrichWithMediaInfo 给历史条目拼作品信息 (分组并发与失败降级在 mediaclient.BatchGetGrouped)。
 func (s *service) enrichWithMediaInfo(ctx context.Context, items []*History) ([]*HistoryView, error) {
-	if len(items) == 0 {
-		return []*HistoryView{}, nil
+	refs := make([]client.MediaRef, len(items))
+	for i, h := range items {
+		refs[i] = client.MediaRef{MediaType: h.MediaType, MediaID: h.MediaID}
 	}
-
-	// 按 mediaType 分组 ids (去重)
-	groupedIDs := make(map[string]map[int64]struct{})
-	for _, h := range items {
-		if groupedIDs[h.MediaType] == nil {
-			groupedIDs[h.MediaType] = make(map[int64]struct{})
-		}
-		groupedIDs[h.MediaType][h.MediaID] = struct{}{}
-	}
-
-	// 并发取 mediaInfo
-	type result struct {
-		mediaType string
-		infos     map[int64]*client.MediaInfo
-		err       error
-	}
-
-	resultCh := make(chan result, len(groupedIDs))
-	var wg sync.WaitGroup
-
-	for mt, idSet := range groupedIDs {
-		ids := make([]int64, 0, len(idSet))
-		for id := range idSet {
-			ids = append(ids, id)
-		}
-
-		wg.Add(1)
-		go func(mt string, ids []int64) {
-			defer wg.Done()
-			infos, err := s.mediaClient.BatchGetByType(ctx, mt, ids)
-			resultCh <- result{mediaType: mt, infos: infos, err: err}
-		}(mt, ids)
-	}
-
-	wg.Wait()
-	close(resultCh)
-
-	// 合并结果到 mediaType → id → MediaInfo
-	mediaInfoMap := make(map[string]map[int64]*client.MediaInfo)
-	for r := range resultCh {
-		if r.err != nil {
-			// 降级: 该 mediaType 的 enrich 失败, items.MediaInfo 留 nil —— 列表照常返回, 但要留痕
-			slog.WarnContext(ctx, "历史列表拼作品信息失败, 该类型的条目不带作品信息",
-				"media_type", r.mediaType, "err", r.err)
-			continue
-		}
-		mediaInfoMap[r.mediaType] = r.infos
-	}
-
-	// 拼装 HistoryView
+	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "history.list")
 	views := make([]*HistoryView, len(items))
 	for i, h := range items {
-		var info *client.MediaInfo
-		if typeMap := mediaInfoMap[h.MediaType]; typeMap != nil {
-			info = typeMap[h.MediaID]
-		}
-		views[i] = &HistoryView{
-			History:   h,
-			MediaInfo: info,
-		}
+		views[i] = &HistoryView{History: h, MediaInfo: infos[h.MediaType][h.MediaID]}
 	}
-
 	return views, nil
 }
 
