@@ -315,9 +315,13 @@ type ListRequest struct {
 	// 类型集合过滤 (IN), 网关按「领域」(公开 / 私密) 传入 —— 在数据库里过滤, 分页才准。
 	// ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
 	// ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
-	MediaTypes    []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MediaTypes []string `protobuf:"bytes,4,rep,name=media_types,json=mediaTypes,proto3" json:"media_types,omitempty"`
+	// 只要没看完的作品: 该作品最近播放的那一集 is_completed = false (「接着看」用)。
+	// 在折叠成每部作品一条【之后】过滤 —— 最近一集已看完的作品整部不出现, 不会退回到更早没看完的那集;
+	// 分页与 total 都只算没看完的。
+	UnfinishedOnly bool `protobuf:"varint,5,opt,name=unfinished_only,json=unfinishedOnly,proto3" json:"unfinished_only,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListRequest) Reset() {
@@ -376,6 +380,13 @@ func (x *ListRequest) GetMediaTypes() []string {
 		return x.MediaTypes
 	}
 	return nil
+}
+
+func (x *ListRequest) GetUnfinishedOnly() bool {
+	if x != nil {
+		return x.UnfinishedOnly
+	}
+	return false
 }
 
 type ListResponse struct {
@@ -1362,14 +1373,15 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"~\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"\xa7\x01\n" +
 	"\vListRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1f\n" +
 	"\vmedia_types\x18\x04 \x03(\tR\n" +
-	"mediaTypes\"4\n" +
+	"mediaTypes\x12'\n" +
+	"\x0funfinished_only\x18\x05 \x01(\bR\x0eunfinishedOnly\"4\n" +
 	"\fListResponse\x12$\n" +
 	"\x04page\x18\x01 \x01(\v2\x10.history.v1.PageR\x04page\"N\n" +
 	"\x12GetProgressRequest\x12\x1d\n" +

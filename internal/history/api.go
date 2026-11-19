@@ -54,7 +54,8 @@ func (a *API) List(ctx context.Context, req *connect.Request[historyv1.ListReque
 		return connect.NewResponse(&historyv1.ListResponse{Page: pageToProto(&Page{Items: nil, Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize())})}), nil
 	}
 
-	page, err := a.svc.List(ctx, userID, filter.Types, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	page, err := a.svc.List(ctx, userID, ListFilter{MediaTypes: filter.Types, UnfinishedOnly: req.Msg.GetUnfinishedOnly()},
+		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}

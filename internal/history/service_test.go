@@ -42,14 +42,14 @@ func (m *memRepo) latestFirst(rows []*History) {
 	})
 }
 
-func (m *memRepo) ListLatestPerMedia(_ context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error) {
+func (m *memRepo) ListLatestPerMedia(_ context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error) {
 	allowed := map[string]bool{}
-	for _, t := range mediaTypes {
+	for _, t := range filter.MediaTypes {
 		allowed[t] = true
 	}
 	var mine []*History
 	for _, r := range m.rows {
-		if r.UserID == userID && (len(mediaTypes) == 0 || allowed[r.MediaType]) {
+		if r.UserID == userID && (len(filter.MediaTypes) == 0 || allowed[r.MediaType]) {
 			mine = append(mine, r)
 		}
 	}
@@ -64,7 +64,9 @@ func (m *memRepo) ListLatestPerMedia(_ context.Context, userID binuuid.ID, media
 		w := work{r.MediaType, r.MediaID}
 		if !seen[w] {
 			seen[w] = true
-			latest = append(latest, r)
+			if !filter.UnfinishedOnly || !r.IsCompleted {
+				latest = append(latest, r)
+			}
 		}
 	}
 	total := int64(len(latest))
@@ -254,7 +256,7 @@ func Test列表_每部作品一条且按作品分页(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := svc.List(ctx, user, nil, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
 	if err != nil {
 		t.Fatal(err)
 	}

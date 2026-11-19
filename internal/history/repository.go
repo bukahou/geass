@@ -18,9 +18,8 @@ import (
 //   - 按条件取单行时, 没有就返回 gorm.ErrRecordNotFound
 //   - 排序按 played_at DESC, id DESC (最近播放优先; 同一秒内后写入的优先)
 type Repository interface {
-	// ListLatestPerMedia 每部作品只取最近播放的那一集, 分页; total 是作品数。
-	// mediaTypes 为空 = 全部类型, 否则 IN 过滤。
-	ListLatestPerMedia(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error)
+	// ListLatestPerMedia 每部作品只取最近播放的那一集, 按 filter 过滤后分页; total 是过滤后的作品数。
+	ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error)
 
 	// GetLatestByUserAndMedia 取某作品最近播放的那一集。
 	GetLatestByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
@@ -54,17 +53,22 @@ const rankWithinMedia = "*, ROW_NUMBER() OVER (PARTITION BY media_type, media_id
 
 // ============ 查询 ============
 
-func (r *repository) ListLatestPerMedia(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error) {
+func (r *repository) ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error) {
 	scoped := func() *gorm.DB {
 		q := r.db.WithContext(ctx).Model(&History{}).Where("user_id = ?", userID)
-		if len(mediaTypes) > 0 {
-			q = q.Where("media_type IN ?", mediaTypes)
+		if len(filter.MediaTypes) > 0 {
+			q = q.Where("media_type IN ?", filter.MediaTypes)
 		}
 		return q
 	}
 
 	latest := func() *gorm.DB {
-		return r.db.WithContext(ctx).Table("(?) AS ranked", scoped().Select(rankWithinMedia)).Where("rn = 1")
+		q := r.db.WithContext(ctx).Table("(?) AS ranked", scoped().Select(rankWithinMedia)).Where("rn = 1")
+		// 「没看完」判的是折叠后的那一行 (该作品最近播放的那一集), 所以条件放在外层
+		if filter.UnfinishedOnly {
+			q = q.Where("COALESCE(is_completed, 0) = 0")
+		}
+		return q
 	}
 
 	var total int64

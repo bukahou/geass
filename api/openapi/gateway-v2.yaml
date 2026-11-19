@@ -1058,18 +1058,15 @@ paths:
       tags: [me]
       summary: 继续观看 —— 看了一半、还没看完的
       description: |
-        ⇒ history.List, 网关侧只保留【还没看完】的条目 (is_completed 为假
-        且 progressPercent < 90)。⚠️ 那是【过滤器】不是分发: 无论如何都调同一条 List。
+        ⇒ history.List (unfinished_only), 只返回【还没看完】的作品: 该作品最近播放的
+        那一集 is_completed 为假。「没看完」与「私密空间不进案头」都在下游数据库里过滤,
+        分页与 nextCursor 准确。
 
         ⭐ 【没有下界】—— 刚点开播、还没到第一次进度上报的作品 (progressPercent = 0)
-        也在这里。⚠️ 2026-09-10 之前要求 > 0, 与 /me/playback/started 的存在理由
-        ("让刚打开的作品立刻浮到最前") 直接矛盾: started 产出的记录恰好是当时
-        被排除的那种。⇒ 判据是"开始了但没看完", ⛔ 不是"进度大不大"。
+        也在这里: /me/playback/started 的作用就是让刚打开的作品立刻浮到最前。
+        判据是"开始了但没看完", ⛔ 不是"进度大不大"。
 
-        ⚠️ 过滤发生在【取回的这一页之内】—— 若某一页恰好全是已看完的,
-        本页就会返回空列表而 nextCursor 仍在。⛔ 客户端不要拿"空列表"
-        当作"没有更多", 判据是 nextCursor 是否存在。
-        (下游 List 无 is_completed 过滤参数; 加了它就是下游改动, 留给第三批。)
+        ⚠️ 最近一集已看完的作品不在这里, 即使它还有下一集。
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
