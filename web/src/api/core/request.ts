@@ -6,6 +6,7 @@
 import axios, { AxiosInstance, AxiosResponse, AxiosRequestConfig } from "axios";
 import { apiConfig } from "./config";
 import { ApiError, isApiErrorBody } from "./error";
+import { AUTH_STORAGE_KEY } from "./authStorageKey";
 
 /**
  * Create base Axios instance
@@ -22,7 +23,7 @@ function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
 
   try {
-    const stored = localStorage.getItem("geass-auth");
+    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
     if (!stored) return null;
 
     const parsed = JSON.parse(stored);
@@ -57,7 +58,7 @@ function updateStoredToken(newToken: string, newRefresh?: string | null) {
   if (typeof window === "undefined") return;
 
   try {
-    const stored = localStorage.getItem("geass-auth");
+    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
     if (!stored) return;
 
     const parsed = JSON.parse(stored);
@@ -70,7 +71,7 @@ function updateStoredToken(newToken: string, newRefresh?: string | null) {
       if (newRefresh) {
         parsed.state.refreshToken = newRefresh;
       }
-      localStorage.setItem("geass-auth", JSON.stringify(parsed));
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
     }
   } catch {
     // ignore
@@ -85,7 +86,7 @@ function updateStoredToken(newToken: string, newRefresh?: string | null) {
 function getStoredRefreshToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const stored = localStorage.getItem("geass-auth");
+    const stored = localStorage.getItem(AUTH_STORAGE_KEY);
     if (!stored) return null;
     return JSON.parse(stored)?.state?.refreshToken || null;
   } catch {
@@ -276,7 +277,7 @@ function handleTokenExpired(message: string) {
   isHandlingAuthError = true;
 
   if (typeof window !== "undefined") {
-    localStorage.removeItem("geass-auth");
+    localStorage.removeItem(AUTH_STORAGE_KEY);
     console.warn("[Auth]", message || "Session expired");
     window.location.href = "/";
   }

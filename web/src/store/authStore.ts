@@ -8,6 +8,7 @@
  *   为了"改动最小"做的兼容, 改版裁定不留兼容层 (2026-09-30)。
  */
 import { registerTokenSink } from "@/api/core/request";
+import { AUTH_STORAGE_KEY } from "@/api/core/authStorageKey";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { AuthUser } from "@/api/v2/generated/model";
@@ -32,7 +33,7 @@ interface AuthState {
 
 // ========== Constants ==========
 
-const STORAGE_KEY = "geass-auth";
+const STORAGE_KEY = AUTH_STORAGE_KEY;
 
 /**
  * 会话窗口 —— 超过它就认定这次登录彻底作废, 需要重新登录。
