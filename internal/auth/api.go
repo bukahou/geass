@@ -16,8 +16,8 @@ import (
 // API 是 AuthService 的 gRPC handler 层。
 //
 // 错误映射:
-//   - jwt.ErrInvalidToken → CodeUnauthenticated (401)
-//   - jwt.ErrExpiredToken → CodeUnauthenticated (401, message="token 已过期")
+//   - jwt.ErrInvalidToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_INVALID}
+//   - jwt.ErrExpiredToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_EXPIRED}
 //   - claims 转 proto.Struct 失败 → CodeInvalidArgument (400)
 //   - 其他 → CodeInternal (500)
 type API struct {
@@ -57,10 +57,10 @@ func (a *API) Sign(ctx context.Context, req *connect.Request[authv1.SignRequest]
 func (a *API) Verify(ctx context.Context, req *connect.Request[authv1.VerifyRequest]) (*connect.Response[authv1.VerifyResponse], error) {
 	result, err := a.svc.Verify(ctx, req.Msg.GetToken())
 	if errors.Is(err, jwt.ErrExpiredToken) {
-		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+		return nil, verifyFailure(err, authv1.VerifyFailure_REASON_EXPIRED)
 	}
 	if errors.Is(err, jwt.ErrInvalidToken) {
-		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+		return nil, verifyFailure(err, authv1.VerifyFailure_REASON_INVALID)
 	}
 	if err != nil {
 		return nil, internalErr(err)
@@ -94,4 +94,13 @@ func timestampOrNil(t time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(t)
+}
+
+// verifyFailure 构造 unauthenticated 错误并附上结构化原因, 调用方据 detail 判断, 不读文案。
+func verifyFailure(err error, reason authv1.VerifyFailure_Reason) error {
+	cerr := connect.NewError(connect.CodeUnauthenticated, err)
+	if detail, derr := connect.NewErrorDetail(&authv1.VerifyFailure{Reason: reason}); derr == nil {
+		cerr.AddDetail(detail)
+	}
+	return cerr
 }
