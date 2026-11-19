@@ -8,15 +8,6 @@ import { apiConfig } from "./config";
 import { ApiError, isApiErrorBody } from "./error";
 
 /**
- * Custom Axios instance type
- * Returns Promise<T> instead of Promise<AxiosResponse<T>>
- */
-interface CustomAxiosInstance {
-  post<T = unknown>(url: string, data?: unknown): Promise<T>;
-  get<T = unknown>(url: string): Promise<T>;
-}
-
-/**
  * Create base Axios instance
  */
 const axiosInstance: AxiosInstance = axios.create({
@@ -61,9 +52,8 @@ export function registerTokenSink(fn: TokenSink) {
   tokenSink = fn;
 }
 
-// ⭐ 导出给改密 / 改邮箱用: 后端在这两处会吊销全部会话并为当前设备重签一对新 token,
-// 前端若不覆盖存储, 用户下一次请求就掉线。
-export function updateStoredToken(newToken: string, newRefresh?: string | null) {
+// 续期拿到的新 token 写回存储, 并经 tokenSink 同步 store 的内存 (否则 persist 下次序列化会用旧值覆盖)。
+function updateStoredToken(newToken: string, newRefresh?: string | null) {
   if (typeof window === "undefined") return;
 
   try {
@@ -297,27 +287,11 @@ function handleTokenExpired(message: string) {
 }
 
 /**
- * Export custom Axios instance
- */
-const service: CustomAxiosInstance = {
-  post: async <T = unknown>(url: string, data?: unknown): Promise<T> => {
-    const res = await axiosInstance.post<unknown, T>(url, data);
-    return res;
-  },
-  get: async <T = unknown>(url: string): Promise<T> => {
-    const res = await axiosInstance.get<unknown, T>(url);
-    return res;
-  },
-};
-
-export default service;
-
-/**
  * orval mutator — orval 生成的每个 API 函数底层都走这里。
  *
  * 直接复用上面配好拦截器的 axiosInstance, 因此自动获得:
  *   - token 注入 (请求拦截器)
- *   - 401 + X-Token-Expired → 刷新 (响应拦截器)
+ *   - 401 → 刷新 (响应拦截器; /api/auth/* 只在带 X-Token-Expired 时刷新)
  *   - 裸 body 解包 (响应拦截器 return response.data)
  *
  * 注: 响应拦截器已把 resolve 值改成 HTTP body (而非 AxiosResponse),
