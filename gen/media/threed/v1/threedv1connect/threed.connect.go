@@ -68,8 +68,6 @@ const (
 	// ThreedServiceListUsedTagCountsProcedure is the fully-qualified name of the ThreedService's
 	// ListUsedTagCounts RPC.
 	ThreedServiceListUsedTagCountsProcedure = "/media.threed.v1.ThreedService/ListUsedTagCounts"
-	// ThreedServiceGetTagIDsProcedure is the fully-qualified name of the ThreedService's GetTagIDs RPC.
-	ThreedServiceGetTagIDsProcedure = "/media.threed.v1.ThreedService/GetTagIDs"
 	// ThreedServiceIncrementViewCountProcedure is the fully-qualified name of the ThreedService's
 	// IncrementViewCount RPC.
 	ThreedServiceIncrementViewCountProcedure = "/media.threed.v1.ThreedService/IncrementViewCount"
@@ -98,8 +96,6 @@ type ThreedServiceClient interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -177,12 +173,6 @@ func NewThreedServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threedServiceMethods.ByName("ListUsedTagCounts")),
 			connect.WithClientOptions(opts...),
 		),
-		getTagIDs: connect.NewClient[v1.GetTagIDsRequest, v1.GetTagIDsResponse](
-			httpClient,
-			baseURL+ThreedServiceGetTagIDsProcedure,
-			connect.WithSchema(threedServiceMethods.ByName("GetTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+ThreedServiceIncrementViewCountProcedure,
@@ -216,7 +206,6 @@ type threedServiceClient struct {
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
-	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -272,11 +261,6 @@ func (c *threedServiceClient) ListUsedTagCounts(ctx context.Context, req *connec
 	return c.listUsedTagCounts.CallUnary(ctx, req)
 }
 
-// GetTagIDs calls media.threed.v1.ThreedService.GetTagIDs.
-func (c *threedServiceClient) GetTagIDs(ctx context.Context, req *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return c.getTagIDs.CallUnary(ctx, req)
-}
-
 // IncrementViewCount calls media.threed.v1.ThreedService.IncrementViewCount.
 func (c *threedServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -309,8 +293,6 @@ type ThreedServiceHandler interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -384,12 +366,6 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threedServiceMethods.ByName("ListUsedTagCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threedServiceGetTagIDsHandler := connect.NewUnaryHandler(
-		ThreedServiceGetTagIDsProcedure,
-		svc.GetTagIDs,
-		connect.WithSchema(threedServiceMethods.ByName("GetTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threedServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		ThreedServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -430,8 +406,6 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 			threedServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case ThreedServiceListUsedTagCountsProcedure:
 			threedServiceListUsedTagCountsHandler.ServeHTTP(w, r)
-		case ThreedServiceGetTagIDsProcedure:
-			threedServiceGetTagIDsHandler.ServeHTTP(w, r)
 		case ThreedServiceIncrementViewCountProcedure:
 			threedServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case ThreedServiceIncrementFavoriteCountProcedure:
@@ -485,10 +459,6 @@ func (UnimplementedThreedServiceHandler) ListUsedTagIDs(context.Context, *connec
 
 func (UnimplementedThreedServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListUsedTagCounts is not implemented"))
-}
-
-func (UnimplementedThreedServiceHandler) GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.GetTagIDs is not implemented"))
 }
 
 func (UnimplementedThreedServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

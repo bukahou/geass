@@ -44,7 +44,6 @@ type Service interface {
 	ListByActor(ctx context.Context, actor string, page, pageSize int) (*Page, error)
 	ListUsedActors(ctx context.Context) ([]string, error)
 
-	GetTagIDs(ctx context.Context, clipID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
@@ -146,10 +145,6 @@ func (s *service) ListUsedActors(ctx context.Context) ([]string, error) {
 }
 
 // ============ Tag ID ============
-
-func (s *service) GetTagIDs(ctx context.Context, clipID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByClipID(ctx, clipID)
-}
 
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)

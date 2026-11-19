@@ -164,15 +164,6 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
-// ListByFilterRequest: season + tag_ids 组合, 任一可空, 4 种边界 service 内分发。
-message ListByFilterRequest {
-  string season = 1;
-  repeated int64 tag_ids = 2;
-  int32 page = 3;
-  int32 page_size = 4;
-}
-message ListByFilterResponse { Page page = 1; }
-
 // QueryRequest: 全维度可组合筛选 (重构后统一入口, AND 语义)。
 // 所有筛选字段可选, 传哪个就叠加哪个 WHERE 条件; 全空 = 列表全部。
 // 吃掉旧的 list/ranking/by-tags/by-type/by-studio/by-season/by-year/search。
@@ -188,18 +179,6 @@ message QueryRequest {
   int32 page_size = 9;
 }
 message QueryResponse { Page page = 1; }
-
-message ListEpisodesRequest { int64 anime_id = 1; }
-message ListEpisodesResponse { repeated EpisodeView episodes = 1; }
-
-message GetEpisodeByNumRequest {
-  int64 anime_id = 1;
-  int32 episode_num = 2;
-}
-message GetEpisodeByNumResponse { EpisodeView episode = 1; }
-
-message GetTagIDsRequest { int64 anime_id = 1; }
-message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 
 // ListUsedTagIDs: 取所有被【至少一部 anime 关联】过的 tag_id (去重)。
 // 用途: "在用标签" — 区别于 tag 服务按 tag_type 取的全量字典 (全量含未被任何 anime 使用的预留标签)。
@@ -225,14 +204,6 @@ message TagCount {
   int32 count = 2;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
-
-// ListUsedX: 取主表某筛选维度的在用值 (去重, 喂前端筛选下拉)。
-// 跟 ListUsedTagIDs 同语义, 但针对主表单值列 (anime_type/studio/season/year)。
-message ListUsedTypesRequest {}
-message ListUsedTypesResponse { repeated string types = 1; }
-
-message ListUsedStudiosRequest {}
-message ListUsedStudiosResponse { repeated string studios = 1; }
 
 message ListUsedSeasonsRequest {}
 message ListUsedSeasonsResponse { repeated string seasons = 1; }
@@ -272,19 +243,11 @@ service AnimeService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
-  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
   rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重 tag_id)
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
-  rpc ListUsedTypes(ListUsedTypesRequest) returns (ListUsedTypesResponse);    // 在用类型 (去重)
-  rpc ListUsedStudios(ListUsedStudiosRequest) returns (ListUsedStudiosResponse); // 在用制作公司 (去重)
   rpc ListUsedSeasons(ListUsedSeasonsRequest) returns (ListUsedSeasonsResponse); // 在用季度 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (season 前4位去重)
-
-  // 子表查询
-  rpc ListEpisodes(ListEpisodesRequest) returns (ListEpisodesResponse);
-  rpc GetEpisodeByNum(GetEpisodeByNumRequest) returns (GetEpisodeByNumResponse);
-  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
 
   // 统计字段变更 (原子自增/自减)
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

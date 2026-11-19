@@ -109,14 +109,6 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[threedv1.
 
 // ============ Tag ID ============
 
-func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[threedv1.GetTagIDsRequest]) (*connect.Response[threedv1.GetTagIDsResponse], error) {
-	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetThreedId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&threedv1.GetTagIDsResponse{TagIds: ids}), nil
-}
-
 // ============ 统计变更 ============
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[threedv1.IncrementViewCountRequest]) (*connect.Response[threedv1.IncrementViewCountResponse], error) {

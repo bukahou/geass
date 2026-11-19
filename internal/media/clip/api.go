@@ -109,14 +109,6 @@ func (a *API) ListUsedActors(ctx context.Context, req *connect.Request[clipv1.Li
 
 // ============ Tag ID ============
 
-func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[clipv1.GetTagIDsRequest]) (*connect.Response[clipv1.GetTagIDsResponse], error) {
-	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetClipId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&clipv1.GetTagIDsResponse{TagIds: ids}), nil
-}
-
 // ============ 统计变更 ============
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[clipv1.IncrementViewCountRequest]) (*connect.Response[clipv1.IncrementViewCountResponse], error) {

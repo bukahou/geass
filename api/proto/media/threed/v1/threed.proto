@@ -153,9 +153,6 @@ message ListBySeriesRequest {
 }
 message ListBySeriesResponse { Page page = 1; }
 
-message GetTagIDsRequest { int64 threed_id = 1; }
-message GetTagIDsResponse { repeated int64 tag_ids = 1; }
-
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
 
@@ -190,7 +187,6 @@ service ThreedService {
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
 
   // Tag ID
-  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
 
   // 统计变更
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

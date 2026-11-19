@@ -46,16 +46,6 @@ func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) 
 		func() ([]int64, error) { return r.Repository.ListUsedTagIDs(ctx) })
 }
 
-func (r *cachedRepository) ListUsedTypes(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_types"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedTypes(ctx) })
-}
-
-func (r *cachedRepository) ListUsedStudios(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_studios"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedStudios(ctx) })
-}
-
 func (r *cachedRepository) ListUsedSeasons(ctx context.Context) ([]string, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_seasons"), r.ttl,
 		func() ([]string, error) { return r.Repository.ListUsedSeasons(ctx) })

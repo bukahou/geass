@@ -49,7 +49,6 @@ type Service interface {
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
-	GetTagIDs(ctx context.Context, movieID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
@@ -192,10 +191,6 @@ func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
 }
 
 // ============ Tag ID ============
-
-func (s *service) GetTagIDs(ctx context.Context, movieID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByMovieID(ctx, movieID)
-}
 
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
