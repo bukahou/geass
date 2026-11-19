@@ -163,7 +163,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Drama, int64, error) {
-	pattern := "%" + keyword + "%"
+	pattern := shared.LikeContains(keyword)
 
 	base := r.db.WithContext(ctx).
 		Model(&Drama{}).
@@ -235,7 +235,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("YEAR(release_date) = ?", f.Year)
 	}
 	if f.Keyword != "" {
-		p := "%" + f.Keyword + "%"
+		p := shared.LikeContains(f.Keyword)
 		base = base.Where("title_cn LIKE ? OR title_original LIKE ?", p, p)
 	}
 	if len(f.TagIDs) > 0 {

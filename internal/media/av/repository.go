@@ -125,7 +125,7 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*AV, int
 func (r *repository) ListByActress(ctx context.Context, actress string, offset, limit int) ([]*AV, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&AV{}).
-		Where("actress LIKE ?", "%"+actress+"%")
+		Where("actress LIKE ?", shared.LikeContains(actress))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -137,7 +137,7 @@ func (r *repository) ListByActress(ctx context.Context, actress string, offset, 
 func (r *repository) ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*AV, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&AV{}).
-		Where("maker LIKE ?", "%"+maker+"%")
+		Where("maker LIKE ?", shared.LikeContains(maker))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -159,7 +159,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*AV, int64, error) {
-	pattern := "%" + keyword + "%"
+	pattern := shared.LikeContains(keyword)
 
 	base := r.db.WithContext(ctx).
 		Model(&AV{}).
@@ -223,16 +223,16 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	base := r.db.WithContext(ctx).Model(&AV{})
 
 	if f.Actress != "" {
-		base = base.Where("actress LIKE ?", "%"+f.Actress+"%")
+		base = base.Where("actress LIKE ?", shared.LikeContains(f.Actress))
 	}
 	if f.Maker != "" {
-		base = base.Where("maker LIKE ?", "%"+f.Maker+"%")
+		base = base.Where("maker LIKE ?", shared.LikeContains(f.Maker))
 	}
 	if f.Year != "" {
 		base = base.Where("YEAR(release_date) = ?", f.Year)
 	}
 	if f.Keyword != "" {
-		p := "%" + f.Keyword + "%"
+		p := shared.LikeContains(f.Keyword)
 		base = base.Where("code LIKE ? OR title LIKE ? OR actress LIKE ?", p, p, p)
 	}
 	if len(f.TagIDs) > 0 {
