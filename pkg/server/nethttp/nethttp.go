@@ -49,6 +49,8 @@ func (impl) Run(ctx context.Context, cfg types.Config, handler http.Handler) err
 		Handler:           handler,
 		Protocols:         protocols,
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
+		ReadTimeout:       cfg.ReadTimeout,
+		IdleTimeout:       cfg.IdleTimeout,
 	}
 
 	serverErr := make(chan error, 1)

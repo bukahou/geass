@@ -170,10 +170,14 @@ func run() int {
 	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
 
 	// ---- 启动 + 优雅关停 ----
+	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
+	limits := middleware.NewRequestLimits(cfg.MaxRequestBody, cfg.RequestTimeout)
+	slog.Info("请求限量已装配", "max_request_body", cfg.MaxRequestBody, "request_timeout", cfg.RequestTimeout.String())
+
 	if err := server.Run(
 		context.Background(),
 		server.Config{Addr: cfg.HTTPPort},
-		mux,
+		limits(mux),
 		server.WithKind(server.Kind(cfg.ServerKind)),
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
