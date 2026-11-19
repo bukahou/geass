@@ -41,6 +41,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/tag"
 	"github.com/bukahou/geass/internal/gateway/threed"
 	"github.com/bukahou/geass/internal/gateway/uraanime"
+	v2shared "github.com/bukahou/geass/internal/gateway/v2/shared"
 	"github.com/bukahou/geass/pkg/server"
 )
 
@@ -83,7 +84,9 @@ type bffServer struct {
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
 // oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
 // 与"配置错了但端点还在"相比, 这个失败更直白。
-func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, oidc *account.OIDCHandler, logger *slog.Logger) http.Handler {
+//
+// perms 用来在 ctx 里装权限解析器: v1 收藏 / 历史按调用者有没有 content:adult 决定门禁与列表范围。
+func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, perms v2shared.PermissionSource, oidc *account.OIDCHandler, logger *slog.Logger) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -139,7 +142,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 
 	strictSI := gatewayapi.NewStrictHandlerWithOptions(
 		srv,
-		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata},
+		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata(perms)},
 		gatewayapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  bindErr,
 			ResponseErrorHandlerFunc: respErr,
@@ -163,18 +166,19 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 
 // forwardMetadata 是 strict 中间件: 把 gateway 验签注入的 X-User-Id 等 header
 // 从 *http.Request 取出, 存进 ctx, 供 handler 经 client.NewMediaRequest 透传给下游。
-// 同时解析客户端真实来源 IP (见 shared.WithClientIP)。
-//
-// anime 全是公开浏览接口 (无 X-User-Id), 此处实际 no-op; 为后续 history/favorite 复制样板留通道。
-func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
-	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		ctx = client.WithForwardedMetadata(ctx, r.Header)
-		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
-		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
-		ctx = shared.WithClientIP(ctx, r)
-		// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
-		ctx = shared.WithUserAgent(ctx, r)
-		return f(ctx, w, r, request)
+// 同时解析客户端真实来源 IP (见 shared.WithClientIP), 并装上权限解析器 (惰性, 只有问权限的 handler 才查)。
+func forwardMetadata(perms v2shared.PermissionSource) gatewayapi.StrictMiddlewareFunc {
+	return func(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
+		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+			ctx = client.WithForwardedMetadata(ctx, r.Header)
+			ctx = v2shared.WithPermissions(ctx, r.Header, perms)
+			// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
+			// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
+			ctx = shared.WithClientIP(ctx, r)
+			// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
+			ctx = shared.WithUserAgent(ctx, r)
+			return f(ctx, w, r, request)
+		}
 	}
 }
 

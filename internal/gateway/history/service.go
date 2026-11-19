@@ -17,8 +17,8 @@ func NewService(hist historyv1connect.HistoryServiceClient) *Service {
 	return &Service{hist: hist}
 }
 
-func (s *Service) List(ctx context.Context, mediaType string, page, pageSize int32) (*historyv1.Page, error) {
-	resp, err := s.hist.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{MediaType: mediaType, Page: page, PageSize: pageSize}))
+func (s *Service) List(ctx context.Context, mediaType string, mediaTypes []string, page, pageSize int32) (*historyv1.Page, error) {
+	resp, err := s.hist.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{MediaType: mediaType, MediaTypes: mediaTypes, Page: page, PageSize: pageSize}))
 	if err != nil {
 		return nil, err
 	}

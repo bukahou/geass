@@ -17,8 +17,8 @@ func NewService(fav favoritev1connect.FavoriteServiceClient) *Service {
 	return &Service{fav: fav}
 }
 
-func (s *Service) List(ctx context.Context, mediaType string, page, pageSize int32) (*favoritev1.Page, error) {
-	resp, err := s.fav.List(ctx, client.NewMediaRequest(ctx, &favoritev1.ListRequest{MediaType: mediaType, Page: page, PageSize: pageSize}))
+func (s *Service) List(ctx context.Context, mediaType string, mediaTypes []string, page, pageSize int32) (*favoritev1.Page, error) {
+	resp, err := s.fav.List(ctx, client.NewMediaRequest(ctx, &favoritev1.ListRequest{MediaType: mediaType, MediaTypes: mediaTypes, Page: page, PageSize: pageSize}))
 	if err != nil {
 		return nil, err
 	}
