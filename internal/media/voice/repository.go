@@ -119,7 +119,7 @@ func (r *repository) ListBySeries(ctx context.Context, series string, offset, li
 
 // SearchByKeyword title / author / description 三列 LIKE。
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Voice, int64, error) {
-	p := "%" + keyword + "%"
+	p := shared.LikeContains(keyword)
 	base := r.selectVoice(ctx).Where("title LIKE ? OR author LIKE ? OR description LIKE ?", p, p, p)
 	return r.listAndCount(base, offset, limit, orderLatest)
 }

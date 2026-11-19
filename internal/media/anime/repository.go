@@ -165,7 +165,7 @@ func (r *repository) ListByType(ctx context.Context, animeType string, offset, l
 func (r *repository) ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*Anime, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Anime{}).
-		Where("studio LIKE ?", "%"+studio+"%")
+		Where("studio LIKE ?", shared.LikeContains(studio))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -189,7 +189,7 @@ func (r *repository) ListBySeason(ctx context.Context, season string, offset, li
 func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*Anime, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Anime{}).
-		Where("season LIKE ?", year+"%")
+		Where("season LIKE ?", shared.LikePrefix(year))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -199,7 +199,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Anime, int64, error) {
-	pattern := "%" + keyword + "%"
+	pattern := shared.LikeContains(keyword)
 
 	base := r.db.WithContext(ctx).
 		Model(&Anime{}).
@@ -268,16 +268,16 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("anime_type = ?", f.Type)
 	}
 	if f.Studio != "" {
-		base = base.Where("studio LIKE ?", "%"+f.Studio+"%")
+		base = base.Where("studio LIKE ?", shared.LikeContains(f.Studio))
 	}
 	if f.Season != "" {
 		base = base.Where("season = ?", f.Season)
 	}
 	if f.Year != "" {
-		base = base.Where("season LIKE ?", f.Year+"%")
+		base = base.Where("season LIKE ?", shared.LikePrefix(f.Year))
 	}
 	if f.Keyword != "" {
-		p := "%" + f.Keyword + "%"
+		p := shared.LikeContains(f.Keyword)
 		base = base.Where("title_cn LIKE ? OR title_jp LIKE ? OR title_en LIKE ?", p, p, p)
 	}
 	if len(f.TagIDs) > 0 {

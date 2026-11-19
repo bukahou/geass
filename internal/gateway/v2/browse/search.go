@@ -22,8 +22,11 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// searchDefaultLimit 每组默认给几条。
-const searchDefaultLimit = 5
+// searchDefaultLimit / searchMaxLimit 每组默认给几条、最多给几条 (契约: 默认 5, 最大 20)。
+const (
+	searchDefaultLimit = 5
+	searchMaxLimit     = 20
+)
 
 // searchOrder 是分组的固定展示顺序。
 //
@@ -68,10 +71,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 	if q == "" {
 		return api.SearchAll200JSONResponse{Groups: []api.SearchGroup{}}, nil
 	}
-	limit := int32(searchDefaultLimit)
-	if req.Params.Limit != nil && *req.Params.Limit > 0 {
-		limit = int32(*req.Params.Limit)
-	}
+	limit := shared.ClampLimit(req.Params.Limit, searchDefaultLimit, searchMaxLimit)
 
 	// 本次要搜的类型: 领域内 ∩ 过滤器, 按固定展示顺序
 	want := parseTypes(req.Params.Types)

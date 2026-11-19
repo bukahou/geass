@@ -88,7 +88,7 @@ func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Threed, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Threed{}).
-		Where("title LIKE ?", "%"+keyword+"%")
+		Where("title LIKE ?", shared.LikeContains(keyword))
 	return r.listAndCount(base, offset, limit, defaultOrder)
 }
 

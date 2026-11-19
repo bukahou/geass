@@ -25,6 +25,9 @@ import (
 // 实测各类型有 9–67 个标签, 所以 10 对大多数类型是"取最值得看的那批"。
 const tagsDefaultLimit = 10
 
+// tagsMaxLimit 契约上限 50。
+const tagsMaxLimit = 50
+
 // ListMediaTags GET /api/v2/browse/{mediaType}/tags —— 片库按标签分段的段头清单。
 //
 // ⭐ 与 by-facet / detail 同一个判据: mediaType 决定"查哪张表", 每个值对应
@@ -38,10 +41,7 @@ func (h *Handler) ListMediaTags(ctx context.Context, req api.ListMediaTagsReques
 	if err := shared.RequireAdult(ctx, req.MediaType); err != nil {
 		return nil, err
 	}
-	limit := int32(tagsDefaultLimit)
-	if req.Params.Limit != nil && *req.Params.Limit > 0 {
-		limit = int32(*req.Params.Limit)
-	}
+	limit := shared.ClampLimit(req.Params.Limit, tagsDefaultLimit, tagsMaxLimit)
 
 	// ⚠️ 只有 voice 认这个参数, 其余类型【静默忽略】(契约里写明了不报错) ——
 	// 客户端把"音声/喊麦"与标签放在同一排互斥单选, 它对每个类型都带上同一套 query 更省事。

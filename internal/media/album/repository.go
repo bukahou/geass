@@ -133,7 +133,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("category = ?", f.Category)
 	}
 	if f.Keyword != "" {
-		p := "%" + f.Keyword + "%"
+		p := shared.LikeContains(f.Keyword)
 		base = base.Where("artist LIKE ? OR title LIKE ?", p, p)
 	}
 
@@ -147,7 +147,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 func (r *repository) SearchAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*Album, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Album{}).
-		Where("artist LIKE ?", "%"+artist+"%")
+		Where("artist LIKE ?", shared.LikeContains(artist))
 
 	items, total, err := r.listAlbumsAndCount(base, offset, limit, "play_count DESC")
 	if err != nil {
@@ -159,7 +159,7 @@ func (r *repository) SearchAlbumsByArtist(ctx context.Context, artist string, of
 func (r *repository) SearchAlbumsByTitle(ctx context.Context, title string, offset, limit int) ([]*Album, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Album{}).
-		Where("title LIKE ?", "%"+title+"%")
+		Where("title LIKE ?", shared.LikeContains(title))
 
 	items, total, err := r.listAlbumsAndCount(base, offset, limit, "play_count DESC")
 	if err != nil {
@@ -257,7 +257,7 @@ func (r *repository) ListTracksByAlbumID(ctx context.Context, albumID int64) ([]
 func (r *repository) SearchTracksByTitle(ctx context.Context, title string, offset, limit int) ([]*Track, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&Track{}).
-		Where("title LIKE ?", "%"+title+"%")
+		Where("title LIKE ?", shared.LikeContains(title))
 
 	items, total, err := r.listTracksAndCount(base, offset, limit, "play_count DESC")
 	if err != nil {
