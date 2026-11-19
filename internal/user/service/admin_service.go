@@ -67,6 +67,10 @@ func (s *userService) BanUser(ctx context.Context, callerUserID, targetUserID bi
 	if err := s.userRepo.UpdateStatus(ctx, targetUserID, st); err != nil {
 		return err
 	}
+	// 审计: 谁把谁改成了什么状态 (访问日志只有路径与调用者, 看不出封禁还是解封、对象是谁)
+	slog.InfoContext(ctx, "审计: 修改用户状态",
+		"event", "user.status_changed", "operator_id", callerUserID.String(), "target_id", targetUserID.String(),
+		"from", target.Status.String(), "to", st.String())
 
 	// ⭐ 改成【任何不能登录的状态】都同步吊销全部会话 ——
 	// ⛔ 不是只在 banned 时。

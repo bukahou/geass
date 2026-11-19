@@ -83,3 +83,44 @@ func Test封禁_吊销会话失败要留痕(t *testing.T) {
 		t.Fatalf("吊销成功时不该记 WARN, 实际 %v", rec.msgs)
 	}
 }
+
+type eventRecorder struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (r *eventRecorder) Enabled(context.Context, slog.Level) bool { return true }
+func (r *eventRecorder) Handle(_ context.Context, rec slog.Record) error {
+	rec.Attrs(func(a slog.Attr) bool {
+		if a.Key == "event" {
+			r.mu.Lock()
+			r.events = append(r.events, a.Value.String())
+			r.mu.Unlock()
+		}
+		return true
+	})
+	return nil
+}
+func (r *eventRecorder) WithAttrs([]slog.Attr) slog.Handler { return r }
+func (r *eventRecorder) WithGroup(string) slog.Handler      { return r }
+
+// 修改用户状态要留审计事件 (谁把谁从什么状态改成什么)。
+func Test封禁_留审计事件(t *testing.T) {
+	rec := &eventRecorder{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(rec))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	caller, _ := binuuid.New()
+	target, _ := binuuid.New()
+	s := &userService{permRepo: adminPerms{}, userRepo: activeUsers{}, sessionRepo: failingRevoke{}}
+	if err := s.BanUser(context.Background(), caller, target, "banned"); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range rec.events {
+		found = found || e == "user.status_changed"
+	}
+	if !found {
+		t.Fatalf("应有 user.status_changed 审计事件, 实际 %v", rec.events)
+	}
+}
