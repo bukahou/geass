@@ -26,6 +26,7 @@ import (
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	"github.com/bukahou/geass/internal/library"
+	"github.com/bukahou/geass/pkg/identity"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -138,7 +139,7 @@ var _ library.WatchedSource = (*WatchedClient)(nil)
 func withCaller[T any](ctx context.Context, msg *T) *connect.Request[T] {
 	r := connect.NewRequest(msg)
 	if id := library.CallerID(ctx); id != "" {
-		r.Header().Set("x-user-id", id)
+		r.Header().Set(identity.HeaderUserID, id)
 	}
 	return r
 }

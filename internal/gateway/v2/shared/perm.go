@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+
+	"github.com/bukahou/geass/pkg/identity"
 )
 
 // 权限判定。
@@ -100,7 +102,7 @@ func parsePermList(raw string) map[string]struct{} {
 func WithPermissions(ctx context.Context, h http.Header, src PermissionSource) context.Context {
 	return context.WithValue(ctx, permKey{}, &permResolver{
 		header: h.Get("X-User-Permissions"),
-		userID: h.Get("X-User-Id"),
+		userID: h.Get(identity.HeaderUserID),
 		src:    src,
 	})
 }

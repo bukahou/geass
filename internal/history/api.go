@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/bukahou/geass/pkg/identity"
 	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
@@ -16,7 +18,7 @@ import (
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名。
 // 与网关注入时用的键一致, Connect-RPC 走 HTTP header 透传。
-const MetadataKeyUserID = "x-user-id"
+const MetadataKeyUserID = identity.HeaderUserID
 
 // API 是 HistoryService 的 gRPC handler 层 (实现 historyv1connect.HistoryServiceHandler)。
 //
@@ -156,28 +158,9 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 
 // ============ Metadata 提取 ============
 
-// extractUserID 从 Connect 请求 header 取 x-user-id。
-// gateway middleware 解析 JWT 后注入此 header, history service trust 该值。
+// extractUserID 取网关注入的调用者 id (解析规则见 pkg/identity)。
 func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
-	raw := req.Header().Get(MetadataKeyUserID)
-	if raw == "" {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			errors.New("缺少 "+MetadataKeyUserID+" header (gateway 应注入)"))
-	}
-
-	// ⚠️ 值是 UUID 的【字符串形式】—— 存储层用 BINARY(16) 是存储层的决定,
-	// 不外泄到服务间契约 (见 cross-exam D2 裁决)。
-	userID, err := binuuid.Parse(raw)
-	if err != nil {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			fmt.Errorf("%s 不是合法 UUID: %s", MetadataKeyUserID, raw))
-	}
-	// ⛔ 零值 UUID 不属于任何人 —— 与 binuuid.Value 拒绝写入零值同一条理由。
-	if userID.IsZero() {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			errors.New(MetadataKeyUserID+" 是零值 UUID"))
-	}
-	return userID, nil
+	return identity.UserIDFromHeader(req.Header())
 }
 
 // ============ 错误辅助 ============

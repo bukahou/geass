@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bukahou/geass/pkg/identity"
 	otelx "github.com/bukahou/geass/pkg/otel"
 
 	"connectrpc.com/connect"
@@ -80,10 +81,10 @@ func NewMediaClients(baseURL string) *MediaClients {
 // ⭐ 值得注意的是它失败的【方向】: 因为是白名单, 漏加一个头的后果是
 // "拒绝"而不是"泄漏"。黑名单漏一条就是反过来。
 var forwardedHeaders = []string{
-	"X-User-Id",
+	identity.HeaderUserID,
 	"X-User-Permissions",
 	"X-User-Name",
-	"X-Session-Id",
+	identity.HeaderSessionID,
 	// ⛔ X-User-Role 已废弃且【刻意不在此列】—— 权限模型上线后没有任何
 	// 地方注入它, 透传它只会让尚未改完的下游读到一个必然为空的值。
 }
@@ -122,11 +123,11 @@ func ForwardedUserID(ctx context.Context) string {
 	if !ok {
 		return ""
 	}
-	return md["X-User-Id"]
+	return md[identity.HeaderUserID]
 }
 
 // NewMediaRequest 包装一个 Connect 请求, 并把 context 里暂存的用户 metadata
-// 写进 outgoing header (下游 Connect 服务收为 req.Header().Get("x-user-id"))。
+// 写进 outgoing header (下游 Connect 服务经 identity.UserIDFromHeader 取调用者)。
 func NewMediaRequest[T any](ctx context.Context, msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
 	if md, ok := ctx.Value(forwardKey{}).(map[string]string); ok {

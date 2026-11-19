@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/bukahou/geass/pkg/identity"
 )
 
 // headerUserID 是 gateway 验签后注入的用户标识 header。
@@ -18,7 +20,7 @@ import (
 // ⚠️ 这个常量在 internal/gateway/middleware 里也有一份 (MetadataKeyUserID)。
 // 重复是必要的: pkg/ 不能 import internal/ (Go 编译期禁止, 也违反本仓分层),
 // 而访问日志又确实需要它。改动时两处必须同步。
-const headerUserID = "X-User-Id"
+const headerUserID = identity.HeaderUserID
 
 // withAccessLog 记录每个请求一条访问日志。
 //
