@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 
@@ -185,17 +186,20 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	for mt, ids := range byType {
 		latest, err := s.episodes.LatestEpisodes(ctx, mt, ids)
 		if err != nil {
-			// ⚠️ 单类型失败 → 该类型没有更新可报, 其余照常。
-			// ⛔ 不让整个案头的"更新了"消失。
+			// ⚠️ 单类型失败 → 该类型没有更新可报, 其余照常 (⛔ 不让整个案头的"更新了"消失), 但要留痕。
+			slog.WarnContext(ctx, "「更新了」取最新集数失败, 该类型不报更新", "media_type", mt, "count", len(ids), "err", err)
 			continue
 		}
 		seen := map[int64]int32{}
 		if s.watched != nil {
-			if w, err := s.watched.WatchedEpisodes(ctx, mt, ids); err == nil {
+			w, err := s.watched.WatchedEpisodes(ctx, mt, ids)
+			if err == nil {
 				seen = w
+			} else {
+				// ⚠️ 查不到已看集数时当作 0 而不是跳过 —— 那样至少还能提醒"有内容" (跳过会让整段消失);
+				// 代价是新集数偏大, 所以必须留痕。
+				slog.WarnContext(ctx, "「更新了」取已看集数失败, 按没看过计算", "media_type", mt, "count", len(ids), "err", err)
 			}
-			// ⚠️ 查不到已看集数时【当作 0】而不是跳过 —— 那样至少还能提醒"有内容",
-			// ⛔ 跳过会让整段消失, 而用户完全看不出发生了什么。
 		}
 		for _, id := range ids {
 			m := latest[id]
