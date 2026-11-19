@@ -1744,8 +1744,12 @@ type UpdatePasswordRequest struct {
 	// ⚠️ 【首次设密时为空】(纯 OIDC 账号加口令, §18 ⑥)。
 	// ⛔ 但"允许为空"不由本字段决定 —— 服务端按【库里有没有 hash】判定,
 	// 否则调用方漏传就等于跳过了旧口令校验。
-	OldPassword   string `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
-	NewPassword   string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	OldPassword string `protobuf:"bytes,1,opt,name=old_password,json=oldPassword,proto3" json:"old_password,omitempty"`
+	NewPassword string `protobuf:"bytes,2,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	// client_ip / user_agent 由网关从原始请求转交 (与 LoginRequest 同一做法): 改密后为当前设备重签的
+	// 会话用它们记来源与设备名。⛔ 不从服务间请求头取 —— 那里的 User-Agent 是网关自己的 RPC 客户端。
+	ClientIp      string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	UserAgent     string `protobuf:"bytes,4,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1790,6 +1794,20 @@ func (x *UpdatePasswordRequest) GetOldPassword() string {
 func (x *UpdatePasswordRequest) GetNewPassword() string {
 	if x != nil {
 		return x.NewPassword
+	}
+	return ""
+}
+
+func (x *UpdatePasswordRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+func (x *UpdatePasswordRequest) GetUserAgent() string {
+	if x != nil {
+		return x.UserAgent
 	}
 	return ""
 }
@@ -2878,8 +2896,10 @@ func (*RequestEmailChangeResponse) Descriptor() ([]byte, []int) {
 }
 
 type ConfirmEmailChangeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // 发往【新地址】的 6 位码; 新地址本身从服务端记录的 payload 取, ⛔ 不让客户端再报一次
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // 发往【新地址】的 6 位码; 新地址本身从服务端记录的 payload 取, ⛔ 不让客户端再报一次
+	// user_agent 由网关从原始请求转交, 重签当前设备的会话时记设备名 (同 UpdatePasswordRequest)。
+	UserAgent     string `protobuf:"bytes,2,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2917,6 +2937,13 @@ func (*ConfirmEmailChangeRequest) Descriptor() ([]byte, []int) {
 func (x *ConfirmEmailChangeRequest) GetCode() string {
 	if x != nil {
 		return x.Code
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeRequest) GetUserAgent() string {
+	if x != nil {
+		return x.UserAgent
 	}
 	return ""
 }
@@ -3554,10 +3581,13 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\"3\n" +
 	"\x0eUpdateResponse\x12!\n" +
-	"\x04user\x18\x01 \x01(\v2\r.user.v1.UserR\x04user\"]\n" +
+	"\x04user\x18\x01 \x01(\v2\r.user.v1.UserR\x04user\"\x99\x01\n" +
 	"\x15UpdatePasswordRequest\x12!\n" +
 	"\fold_password\x18\x01 \x01(\tR\voldPassword\x12!\n" +
-	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\"\x94\x03\n" +
+	"\fnew_password\x18\x02 \x01(\tR\vnewPassword\x12\x1b\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\x12\x1d\n" +
+	"\n" +
+	"user_agent\x18\x04 \x01(\tR\tuserAgent\"\x94\x03\n" +
 	"\x16UpdatePasswordResponse\x12+\n" +
 	"\x11password_breached\x18\x01 \x01(\bR\x10passwordBreached\x12!\n" +
 	"\fbreach_count\x18\x02 \x01(\x03R\vbreachCount\x12%\n" +
@@ -3612,9 +3642,11 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x19RequestEmailChangeRequest\x12\x1b\n" +
 	"\tnew_email\x18\x01 \x01(\tR\bnewEmail\x12\x1b\n" +
 	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\"\x1c\n" +
-	"\x1aRequestEmailChangeResponse\"/\n" +
+	"\x1aRequestEmailChangeResponse\"N\n" +
 	"\x19ConfirmEmailChangeRequest\x12\x12\n" +
-	"\x04code\x18\x01 \x01(\tR\x04code\"\xdb\x02\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x1d\n" +
+	"\n" +
+	"user_agent\x18\x02 \x01(\tR\tuserAgent\"\xdb\x02\n" +
 	"\x1aConfirmEmailChangeResponse\x12\x1b\n" +
 	"\told_email\x18\x01 \x01(\tR\boldEmail\x12\x1b\n" +
 	"\tnew_email\x18\x02 \x01(\tR\bnewEmail\x12!\n" +
