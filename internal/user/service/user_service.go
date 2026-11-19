@@ -390,6 +390,10 @@ func (s *userService) ListLoginHistory(ctx context.Context, userID binuuid.ID, p
 	if pageSize < 1 {
 		pageSize = 20
 	}
+	// 单页上限: 登录记录按页翻看; 更大的请求按上限取, 不报错
+	if pageSize > 100 {
+		pageSize = 100
+	}
 	offset := (page - 1) * pageSize
 
 	items, total, err := s.loginRepo.ListByUserID(ctx, userID, offset, pageSize)

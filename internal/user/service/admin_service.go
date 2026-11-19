@@ -27,6 +27,10 @@ func (s *userService) ListUsers(ctx context.Context, callerUserID binuuid.ID, pa
 	if pageSize < 1 {
 		pageSize = 20
 	}
+	// 单页上限: 人员管理按页取 (前端每页 50); 更大的请求按上限取, 不报错
+	if pageSize > 100 {
+		pageSize = 100
+	}
 	offset := (page - 1) * pageSize
 
 	items, total, err := s.userRepo.ListAll(ctx, offset, pageSize, statusFilter)
