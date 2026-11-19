@@ -33,8 +33,9 @@ type ConfirmEmailChangeInput struct {
 	UserID           binuuid.ID
 	Code             string
 	CurrentSessionID string
-	DeviceInfo       string
-	ClientIP         string
+	// UserAgent 原始 User-Agent (网关转交), 重签的会话由 sessionDeviceInfo 解析成设备名。
+	UserAgent string
+	ClientIP  string
 }
 
 func (s *userService) RequestEmailChange(ctx context.Context, userID binuuid.ID, newEmail, clientIP string) error {
@@ -52,6 +53,6 @@ func (s *userService) ConfirmEmailChange(ctx context.Context, in ConfirmEmailCha
 	}
 	return s.emailChange.Confirm(ctx, localauth.EmailChangeConfirm{
 		UserID: in.UserID.String(), Code: in.Code, CurrentSessionID: in.CurrentSessionID,
-		DeviceInfo: in.DeviceInfo, ClientIP: in.ClientIP,
+		DeviceInfo: sessionDeviceInfo(in.UserAgent, ""), ClientIP: in.ClientIP,
 	})
 }

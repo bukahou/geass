@@ -96,7 +96,7 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 		NewPassword: req.Msg.GetNewPassword(),
 		// ⭐ sid 来自 access token, 由 gateway 注入 —— 用于改密后重签当前设备。
 		CurrentSessionID: extractSessionID(req),
-		DeviceInfo:       req.Msg.GetUserAgent(),
+		UserAgent:        req.Msg.GetUserAgent(),
 		ClientIP:         req.Msg.GetClientIp(),
 	})
 	if err != nil {
@@ -369,7 +369,8 @@ func (a *UserAPI) ConfirmEmailChange(ctx context.Context, req *connect.Request[u
 	out, err := a.svc.ConfirmEmailChange(ctx, service.ConfirmEmailChangeInput{
 		UserID: userID, Code: req.Msg.GetCode(),
 		CurrentSessionID: extractSessionID(req),
-		DeviceInfo:       req.Msg.GetUserAgent(),
+		UserAgent:        req.Msg.GetUserAgent(),
+		ClientIP:         req.Msg.GetClientIp(),
 	})
 	if err != nil {
 		return nil, mapVerificationError(err)
