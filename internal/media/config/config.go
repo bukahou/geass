@@ -1,8 +1,5 @@
 // Package config 是 media 服务的运行时配置加载。
 //
-// 跟 pkg/config 区分: pkg/config 是 env 加载机制 (跨服务共享),
-// 本包是 media 服务专属的 Config struct + 默认值。
-//
 // 加载方式: 用 caarlos0/env 库解析 struct tag, 环境变量优先, 缺失时用 envDefault。
 // 生产部署时所有字段都应由 K8s ConfigMap / Secret 注入对应 env。
 package config

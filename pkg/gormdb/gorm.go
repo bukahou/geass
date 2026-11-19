@@ -106,7 +106,7 @@ const (
 // 这个数是【按后端数据库的容量】定的, 而同一份代码会连不同的库:
 //
 //	TiDB Cloud Serverless —— 配额很高, 100 没问题
-//	raspi5 MySQL          —— max_connections=151, 而连库的 Pod 有 9 个,
+//	单机 MySQL            —— 默认 max_connections=151, 而连库的 Pod 有 9 个,
 //	                          每个 100 就是潜在 900, 超限 6 倍
 //
 // ⚠️ 超限的症状是随机的 "Too many connections", 不是干净的启动失败 ——

@@ -174,7 +174,6 @@ func run() int {
 		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
 	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
-	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签

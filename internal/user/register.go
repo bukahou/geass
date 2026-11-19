@@ -32,7 +32,6 @@ type Deps struct {
 	// ⛔ 必填: 缺它验证码流程整个拒绝装配 —— 这是凭证, 不给默认值。
 	VerificationPepper []byte
 	AuthSvcCfg         service.AuthServiceConfig
-	UserSvcCfg         service.UserServiceConfig
 
 	// PermCache 是权限缓存。⛔ 只有 Redis 一层, 不得在进程内再加 LRU ——
 	// 见 service/permission_cache.go 的注释。nil 表示不缓存 (每次查库)。
@@ -192,7 +191,6 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
-		d.UserSvcCfg,
 		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
 		passwordGuard, d.Revocation, recovery, emailChange,
 	)

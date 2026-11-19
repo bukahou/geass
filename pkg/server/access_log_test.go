@@ -386,7 +386,6 @@ func TestOperationName(t *testing.T) {
 		{"/api/favorite/list", "favorite.list"},
 		{"/api/anime/detail", "anime.detail"},
 		{"/api/anime/used-tags", "anime.used-tags"},
-		{"/api-old/anime/query", "anime.query"},
 		// 多层路径取末两段 —— account.oidc 没意义, oidc.callback 才有
 		{"/api/account/oidc/callback", "oidc.callback"},
 		// gRPC / Connect 服务间调用

@@ -178,8 +178,8 @@ func operationName(path string) string {
 		}
 	}
 
-	// REST: /api/<资源>/<操作>; /api-old/ 是待退役的观察期路径, 同样处理。
-	if len(segments) >= 3 && (segments[0] == "api" || segments[0] == "api-old") {
+	// REST: /api/<资源>/<操作>
+	if len(segments) >= 3 && segments[0] == "api" {
 		// 取【末两段】而非固定第 2、3 段: /api/account/oidc/callback 这类
 		// 多层路径下, 有意义的是 oidc.callback 而不是 account.oidc。
 		return segments[len(segments)-2] + "." + segments[len(segments)-1]

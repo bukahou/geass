@@ -1,13 +1,9 @@
-// server.go 装配 gateway 的 BFF (对外 REST) handler。
-//
-// 跟 router.go 的关系 (新旧并存):
-//   - server.go (本文件): /api/* → Connect client 调下游 → mapper 转 DTO (BFF, 新)
-//   - router.go: 其余 Connect path → httputil.ReverseProxy 透传 (旧, 逐步退役)
+// server.go 装配 gateway 的 v1 BFF (对外 REST, 冻结) handler:
+// /api/* → Connect client 调下游 → mapper 转 DTO。
 //
 // 装配机制 (Go struct embedding):
 //
-//	生成的 StrictServerInterface 当前只有 anime 7 个方法, bffServer 嵌入 *anime.Handler 即满足。
-//	未来加 drama/av..., 各自一个 feature 包 + 嵌入一个 Handler, 自动补齐对应方法 (方法名不冲突)。
+//	生成的 StrictServerInterface 由各 feature 包的 Handler 嵌入 bffServer 共同满足 (方法名不冲突)。
 //
 // 错误映射 (两层钩子统一成 Error{code,message} JSON):
 //   - 参数绑定失败 (如 id 非数字)       → 400 invalid_argument

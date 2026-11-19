@@ -32,7 +32,7 @@ type Config struct {
 	// 在启动时就区分开, 而不是等用户点了按钮才 500。
 	//
 	// AkashaIssuer 中枢的 issuer, 例如 https://akasha.bukahou.com。
-	// 启动时会拉它的 discovery 文档, 拉不到即启动失败。
+	// 启动时会试着拉它的 discovery 文档; 拉不到只记 WARN, 之后按需重试 (不阻塞网关启动)。
 	AkashaIssuer string `env:"GEASS_AKASHA_ISSUER"`
 	// AkashaClientID / AkashaClientSecret 在 akasha 处注册得到。
 	// geass 是 confidential client: 换票在服务端完成, secret 不经过浏览器。
