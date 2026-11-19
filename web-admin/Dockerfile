@@ -27,11 +27,13 @@ WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
 
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# 以官方镜像自带的 node 用户运行 (不用 root); 文件归它所有
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 
+USER node
 CMD ["node", "server.js"]
