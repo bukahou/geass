@@ -85,7 +85,7 @@ func (s *Service) RequestEmailChange(ctx context.Context, newEmail string) error
 // ConfirmEmailChange 用码确认。返回整个响应 —— 重签的新 token 必须带到前端。
 func (s *Service) ConfirmEmailChange(ctx context.Context, code string) (*userv1.ConfirmEmailChangeResponse, error) {
 	resp, err := s.user.User.ConfirmEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.ConfirmEmailChangeRequest{
-		Code: code, UserAgent: shared.UserAgentFrom(ctx),
+		Code: code, UserAgent: shared.UserAgentFrom(ctx), ClientIp: shared.ClientIPFrom(ctx),
 	}))
 	if err != nil {
 		return nil, err

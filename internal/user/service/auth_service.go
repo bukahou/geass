@@ -279,7 +279,7 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 	refreshToken, sessionRec, err := s.sessions.Issue(ctx, localauth.SessionRecord{
 		UserID: user.ID.String(),
 		// ⭐ 可读名称 ("Chrome · macOS"), 由 UA 解析 —— 见 device_label.go
-		DeviceInfo: sessionDeviceInfo(input),
+		DeviceInfo: sessionDeviceInfo(input.UserAgent, input.DeviceInfo),
 		// ⚠️ 解析后的可信 IP (CF-Connecting-IP), ⛔ 不是 XFF 整条链。
 		ClientIP: input.ClientIP,
 	})
@@ -353,7 +353,7 @@ func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID,
 	rec := &model.LoginRecord{
 		UserID:        userID,
 		IPAddress:     input.ClientIP,
-		DeviceInfo:    sessionDeviceInfo(input),
+		DeviceInfo:    sessionDeviceInfo(input.UserAgent, input.DeviceInfo),
 		LoginStatus:   status,
 		FailureReason: failureReason,
 	}

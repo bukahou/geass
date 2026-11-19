@@ -2898,8 +2898,9 @@ func (*RequestEmailChangeResponse) Descriptor() ([]byte, []int) {
 type ConfirmEmailChangeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Code  string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"` // 发往【新地址】的 6 位码; 新地址本身从服务端记录的 payload 取, ⛔ 不让客户端再报一次
-	// user_agent 由网关从原始请求转交, 重签当前设备的会话时记设备名 (同 UpdatePasswordRequest)。
+	// user_agent / client_ip 由网关从原始请求转交, 重签当前设备的会话时记设备名与来源 (同 UpdatePasswordRequest)。
 	UserAgent     string `protobuf:"bytes,2,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
+	ClientIp      string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2944,6 +2945,13 @@ func (x *ConfirmEmailChangeRequest) GetCode() string {
 func (x *ConfirmEmailChangeRequest) GetUserAgent() string {
 	if x != nil {
 		return x.UserAgent
+	}
+	return ""
+}
+
+func (x *ConfirmEmailChangeRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
 	}
 	return ""
 }
@@ -3642,11 +3650,12 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x19RequestEmailChangeRequest\x12\x1b\n" +
 	"\tnew_email\x18\x01 \x01(\tR\bnewEmail\x12\x1b\n" +
 	"\tclient_ip\x18\x02 \x01(\tR\bclientIp\"\x1c\n" +
-	"\x1aRequestEmailChangeResponse\"N\n" +
+	"\x1aRequestEmailChangeResponse\"k\n" +
 	"\x19ConfirmEmailChangeRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x1d\n" +
 	"\n" +
-	"user_agent\x18\x02 \x01(\tR\tuserAgent\"\xdb\x02\n" +
+	"user_agent\x18\x02 \x01(\tR\tuserAgent\x12\x1b\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\xdb\x02\n" +
 	"\x1aConfirmEmailChangeResponse\x12\x1b\n" +
 	"\told_email\x18\x01 \x01(\tR\boldEmail\x12\x1b\n" +
 	"\tnew_email\x18\x02 \x01(\tR\bnewEmail\x12!\n" +

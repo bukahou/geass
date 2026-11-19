@@ -24,13 +24,13 @@ func TestDeviceLabel(t *testing.T) {
 // OIDC 路径把原始 UA 放进 DeviceInfo —— 必须同样被解析, ⛔ 不能把长串原样落库。
 func TestSessionDeviceInfo(t *testing.T) {
 	raw := "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
-	if got := sessionDeviceInfo(LoginInput{DeviceInfo: raw, UserAgent: raw}); got != "Chrome · macOS" {
+	if got := sessionDeviceInfo(raw, raw); got != "Chrome · macOS" {
 		t.Fatalf("OIDC 路径: got %q", got)
 	}
-	if got := sessionDeviceInfo(LoginInput{DeviceInfo: "Mozilla/5.0 (Unknown; X) Foo/1"}); got != "" {
+	if got := sessionDeviceInfo("", "Mozilla/5.0 (Unknown; X) Foo/1"); got != "" {
 		t.Fatalf("认不出的 UA 长串不应原样落库: got %q", got)
 	}
-	if got := sessionDeviceInfo(LoginInput{}); got != "" {
+	if got := sessionDeviceInfo("", ""); got != "" {
 		t.Fatalf("空输入: got %q", got)
 	}
 }

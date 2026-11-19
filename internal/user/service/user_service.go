@@ -224,8 +224,9 @@ type PasswordChangeInput struct {
 	// CurrentSessionID 来自 access token 的 sid claim (gateway 注入)。
 	// ⭐ 用于改密后立即为当前设备重签; 为空则用户需重新登录。
 	CurrentSessionID string
-	DeviceInfo       string
-	ClientIP         string
+	// UserAgent 原始 User-Agent (网关转交), 重签的会话由 sessionDeviceInfo 解析成设备名。
+	UserAgent string
+	ClientIP  string
 }
 
 // UpdatePassword 改口令 / 首次设密。
@@ -250,7 +251,7 @@ func (s *userService) UpdatePassword(
 		OldPassword:      req.OldPassword,
 		NewPassword:      req.NewPassword,
 		CurrentSessionID: req.CurrentSessionID,
-		DeviceInfo:       req.DeviceInfo,
+		DeviceInfo:       sessionDeviceInfo(req.UserAgent, ""),
 		ClientIP:         req.ClientIP,
 	})
 }

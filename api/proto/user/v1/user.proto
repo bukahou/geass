@@ -461,8 +461,9 @@ message RequestEmailChangeResponse {}   // ⚠️ 新地址已被占用也返回
 
 message ConfirmEmailChangeRequest {
   string code = 1;   // 发往【新地址】的 6 位码; 新地址本身从服务端记录的 payload 取, ⛔ 不让客户端再报一次
-  // user_agent 由网关从原始请求转交, 重签当前设备的会话时记设备名 (同 UpdatePasswordRequest)。
+  // user_agent / client_ip 由网关从原始请求转交, 重签当前设备的会话时记设备名与来源 (同 UpdatePasswordRequest)。
   string user_agent = 2;
+  string client_ip = 3;
 }
 message ConfirmEmailChangeResponse {
   string old_email = 1;
