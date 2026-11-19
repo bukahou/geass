@@ -384,3 +384,12 @@ func Test降级_拼作品信息失败要留痕(t *testing.T) {
 		t.Fatalf("列表与进度各应记一条 WARN, 实际 %d", rec.n)
 	}
 }
+
+// 下游自己守单页上限: 超过 200 按 200 取 (网关之外的调用方也受约束)。
+func Test列表_单页上限(t *testing.T) {
+	svc := NewService(newMemRepo(), emptyMediaClient{}, nil)
+	page, err := svc.List(context.Background(), uid(t), ListFilter{}, 1, 100000)
+	if err != nil || page.PageSize != 200 {
+		t.Fatalf("单页应截到 200, 实际 %+v err=%v", page, err)
+	}
+}

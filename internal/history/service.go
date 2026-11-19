@@ -84,6 +84,10 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, filter ListFilter
 	if pageSize < 1 {
 		pageSize = 20
 	}
+	// 单页上限: library 取最近 200 部作品算已看集数, 其余调用方 (网关) 每页 ≤ 50; 更大的请求按上限取, 不报错
+	if pageSize > 200 {
+		pageSize = 200
+	}
 	offset := (page - 1) * pageSize
 
 	// 每部作品一条 (最近播放的那一集), 分页与 total 都按作品计

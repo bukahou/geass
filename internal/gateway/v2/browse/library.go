@@ -203,10 +203,10 @@ func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		// ⚠️ 一个人追的番是几十量级, 200 足够; ⛔ 不分页循环 ——
-		// 目录页为一个角标打多次往返不值得。到 200 时这个数是下界。
+		// ⚠️ 一个人追的番是几十量级, 取 library 的单页上限 (100) 足够; ⛔ 不分页循环 ——
+		// 目录页为一个角标打多次往返不值得。到 100 时这个数是下界。
 		r, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx,
-			&libraryv1.ListFollowsRequest{Page: 1, PageSize: 200}))
+			&libraryv1.ListFollowsRequest{Page: 1, PageSize: 100}))
 		if err != nil {
 			return
 		}

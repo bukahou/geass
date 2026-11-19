@@ -71,6 +71,10 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 	if pageSize < 1 {
 		pageSize = 20
 	}
+	// 单页上限: library 的「我的收藏」片单一次取 200, 网关每页 ≤ 50; 更大的请求按上限取, 不报错
+	if pageSize > 200 {
+		pageSize = 200
+	}
 	offset := (page - 1) * pageSize
 
 	var items []*Favorite
