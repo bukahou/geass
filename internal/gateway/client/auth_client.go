@@ -51,12 +51,10 @@ func (c *authClient) Verify(ctx context.Context, token string) (*VerifyResult, e
 	req := connect.NewRequest(&authv1.VerifyRequest{Token: token})
 	resp, err := c.client.Verify(ctx, req)
 	if err != nil {
-		// Connect 错误映射 (auth.Verify 失败统一是 CodeUnauthenticated)
+		// auth.Verify 失败统一是 CodeUnauthenticated, 原因在结构化的 detail 里 (⛔ 不比较错误文案)
 		var connErr *connect.Error
 		if errors.As(err, &connErr) && connErr.Code() == connect.CodeUnauthenticated {
-			msg := connErr.Message()
-			// auth 服务返 "token 已过期" 或 "token 无效", 通过 message 区分
-			if msg != "" && (msg == "token 已过期" || containsExpired(msg)) {
+			if verifyFailureReason(connErr) == authv1.VerifyFailure_REASON_EXPIRED {
 				return nil, ErrTokenExpired
 			}
 			return nil, ErrTokenInvalid
@@ -69,11 +67,16 @@ func (c *authClient) Verify(ctx context.Context, token string) (*VerifyResult, e
 	}, nil
 }
 
-func containsExpired(s string) bool {
-	for i := 0; i+len("过期") <= len(s); i++ {
-		if s[i:i+len("过期")] == "过期" {
-			return true
+// verifyFailureReason 取 auth.Verify 错误上附带的结构化原因; 没有时返回 UNSPECIFIED (按无效处理)。
+func verifyFailureReason(err *connect.Error) authv1.VerifyFailure_Reason {
+	for _, d := range err.Details() {
+		v, derr := d.Value()
+		if derr != nil {
+			continue
+		}
+		if f, ok := v.(*authv1.VerifyFailure); ok {
+			return f.GetReason()
 		}
 	}
-	return false
+	return authv1.VerifyFailure_REASON_UNSPECIFIED
 }
