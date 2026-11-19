@@ -10,7 +10,9 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat
 
 COPY package*.json ./
-RUN npm install --frozen-lockfile
+# npm ci: 严格按 package-lock.json 安装, 锁文件与 package.json 不一致时直接失败
+#   (--frozen-lockfile 是 yarn 的参数, npm install 会忽略它)
+RUN npm ci
 
 COPY . .
 # NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效。

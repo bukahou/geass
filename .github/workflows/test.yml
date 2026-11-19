@@ -2,15 +2,16 @@
 ## test.yml — Geass V3 CI 测试
 ## ============================================================
 ## 触发:
-##   - push to dev (日常开发)
-##   - pull_request to main (dev → main PR 验证)
+##   - push to feature/** (开发中随时反馈)
+##   - pull_request to dev / main
+##   - release.yml 调用 (workflow_call): dev / main 的每次发布先跑这里, 红了不建镜像
 ## 行为:
-##   - go build ./... + go vet ./... + go test ./... (整 module 一次, 不分服务)
+##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务)
+##   - 前端: web / web-admin 的类型检查, web 的文案对称检查与生成物比对
 ##   - 不推镜像, 不发包
 ##
-## ⚠️ go test 是 2026-08-24 才加的 —— 此前这个 workflow 名叫 test 却只做 build+vet,
-##    仓里全部测试包在 CI 中一次都没执行过 (ACL 门禁、schema 一致性等护栏形同虚设)。
-## main branch protection 配 "test" 为 required status check, 失败则 PR 不能 merge
+## ⚠️ 本仓是 GitHub Free 私有仓, 没有服务端的 required check: 合并前由操作者确认这里是绿的;
+##    发布侧由 release.yml 的 needs 强制。
 ## ============================================================
 
 name: test
@@ -20,14 +21,18 @@ on:
     # ⭐ feature/** 也跑: 开发流程是 feature → dev → 在 dev 环境验收 → main,
     #    开发中随时 commit 就该拿到反馈, 而不是等合进 dev 才知道编译不过。
     #    ⛔ feature 分支【不】触发 release.yml (那边只认 dev / main), 不产镜像。
-    branches: [dev, "feature/**"]
+    #    ⚠️ dev / main 不在这里: 它们的测试由 release.yml 调用本文件来跑 (同一次提交不跑两遍)。
+    branches: ["feature/**"]
   pull_request:
     # feature → dev 与 dev → main 两道 PR 都要过。
     branches: [dev, main]
+  workflow_call:
 
-# 同 ref 重复 push 时取消旧的 (节省 GHA quota)
+# feature 分支与 PR: 同 ref 重复 push 时取消旧的 (节省 GHA quota)。
+# ⛔ dev / main (release.yml 调用) 每次运行各自一组、不互相取消: 被取消的那次发布会跳过构建,
+#    而下一次发布的路径过滤只看它自己的提交 —— 被取消那次改到的服务就漏建了。
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref }}-${{ (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && github.run_id || 'latest' }}
   cancel-in-progress: true
 
 jobs:
@@ -71,3 +76,47 @@ jobs:
       # 不加 -race: 现有测试均为纯函数与 httptest, 无并发场景, 加了只是拖慢 CI。
       - name: Test all
         run: go test ./...
+
+  # 前端: 契约生成物、类型、文案 —— Go 侧检查覆盖不到的那一半。
+  frontend:
+    name: frontend checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            web-admin/package-lock.json
+
+      - name: web — install
+        working-directory: web
+        run: npm ci
+
+      - name: web — typecheck
+        working-directory: web
+        run: npx tsc --noEmit
+
+      - name: web — i18n
+        working-directory: web
+        run: npm run check:i18n
+
+      # 前端 API 层从 gateway-v2.yaml 生成: 契约改了没重新生成 (或手改了生成物) 都在这里失败
+      - name: web — generated client matches contract
+        working-directory: web
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/v2/generated || { echo "::error::web/src/api/v2/generated 与契约不一致, 请运行 npm run gen:api 并提交"; exit 1; }
+
+      - name: web-admin — install
+        working-directory: web-admin
+        run: npm ci
+
+      - name: web-admin — typecheck
+        working-directory: web-admin
+        run: npx tsc --noEmit
