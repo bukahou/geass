@@ -2,10 +2,16 @@ package admin
 
 import (
 	"context"
+	"log/slog"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+
+	adminv1 "github.com/bukahou/geass/gen/admin/v1"
+
 	"github.com/bukahou/geass/pkg/cache"
+	"github.com/bukahou/geass/pkg/identity"
 )
 
 // prefixCache 记下被请求删除的前缀, 并模拟 Redis 里已有的 key。
@@ -50,5 +56,39 @@ func Test清缓存_按类型清到真实的key(t *testing.T) {
 		if n != tc.want {
 			t.Errorf("清 %s 应删 %d 个 key, 实际 %d (请求的前缀 %v)", tc.adminType, tc.want, n, c.deleted)
 		}
+	}
+}
+
+type auditEvents struct{ events []string }
+
+func (a *auditEvents) Enabled(context.Context, slog.Level) bool { return true }
+func (a *auditEvents) Handle(_ context.Context, r slog.Record) error {
+	r.Attrs(func(at slog.Attr) bool {
+		if at.Key == "event" {
+			a.events = append(a.events, at.Value.String())
+		}
+		return true
+	})
+	return nil
+}
+func (a *auditEvents) WithAttrs([]slog.Attr) slog.Handler { return a }
+func (a *auditEvents) WithGroup(string) slog.Handler      { return a }
+
+// 清缓存要留审计事件 (谁清了哪类、删了多少)。
+func Test清缓存_留审计事件(t *testing.T) {
+	rec := &auditEvents{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(rec))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	api := NewAPI(NewService(nil, &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true))
+	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
+	req.Header().Set(MetadataKeyPermissions, "user:manage")
+	req.Header().Set(identity.HeaderUserID, "01a0ffff-0000-7000-8000-00000000f001")
+	if _, err := api.PurgeMediaCache(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.events) != 1 || rec.events[0] != "media_cache.purged" {
+		t.Fatalf("应有一条 media_cache.purged 审计事件, 实际 %v", rec.events)
 	}
 }
