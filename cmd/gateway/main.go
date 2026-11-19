@@ -100,8 +100,11 @@ func main() {
 		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
 	}
 
+	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件、v1 与 v2 BFF 共用一个
+	permissionClient := client.NewPermissionClient(userClients)
+
 	// ---- 新路: 对外 REST BFF ----
-	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, oidcHandler, slog.Default())
+	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, permissionClient, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -131,7 +134,7 @@ func main() {
 
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
-		client.NewPermissionClient(userClients),
+		permissionClient,
 		cfg.RESTPublicPathList(),
 		cfg.RESTPublicPrefixList(),
 		cfg.RESTRolePrefixList(),
@@ -157,7 +160,7 @@ func main() {
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
-		userClients.User, client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
+		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
 	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
 	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)

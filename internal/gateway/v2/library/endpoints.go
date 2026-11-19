@@ -70,6 +70,9 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 
 // FollowMedia PUT /api/v2/me/follows/{mediaType}/{id}。
 func (h *Handler) FollowMedia(ctx context.Context, req api.FollowMediaRequestObject) (api.FollowMediaResponseObject, error) {
+	if err := shared.RequireAdult(ctx, req.MediaType); err != nil {
+		return nil, err
+	}
 	mt, err := downType(req.MediaType)
 	if err != nil {
 		return nil, err
@@ -215,6 +218,9 @@ func (h *Handler) DeleteCollection(ctx context.Context, req api.DeleteCollection
 
 // AddCollectionItem PUT /api/v2/me/collections/{id}/items/{mediaType}/{mediaId}。
 func (h *Handler) AddCollectionItem(ctx context.Context, req api.AddCollectionItemRequestObject) (api.AddCollectionItemResponseObject, error) {
+	if err := shared.RequireAdult(ctx, req.MediaType); err != nil {
+		return nil, err
+	}
 	mt, err := downType(req.MediaType)
 	if err != nil {
 		return nil, err
