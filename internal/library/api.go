@@ -271,7 +271,7 @@ func mapErr(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, ErrAutoImmutable):
 		return connect.NewError(connect.CodePermissionDenied, err)
-	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable),
+	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable), errors.Is(err, ErrBadMediaID),
 		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
