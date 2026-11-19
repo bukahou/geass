@@ -1,4 +1,4 @@
--- favorites 表: 用户收藏 (复用 Java 旧版表, 不改 schema)
+-- favorites 表: 用户收藏
 --
 -- 关键约束:
 --   - UNIQUE KEY (user_id, media_type, media_id) ← 跟 history 不同, DB 强制防重复
@@ -15,15 +15,17 @@
 --   - 有 UNIQUE 约束 (history 无)
 --   - 排序按 created_at DESC (history 按 played_at DESC)
 --
--- Schema 由 Java 旧版定型, Go 不调 GORM AutoMigrate, 仅用于代码对齐参考。
+-- 下面的建表语句由 dev 库的 SHOW CREATE TABLE 导出 (⛔ 不手抄)。生产库的结构以 TiDB Cloud 为准,
+-- 依赖它之前先在生产库只读核对。Go 不调 GORM AutoMigrate, 本文件仅用于代码对齐参考。
 
-CREATE TABLE IF NOT EXISTS favorites (
-    id          INT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    user_id     INT      NOT NULL,
-    media_type  ENUM('anime','av','ura_anime','threed','clip','album','drama','movie') NOT NULL,
-    media_id    BIGINT   NOT NULL,
-    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_user_media (user_id, media_type, media_id),
-    KEY idx_user (user_id),
-    KEY idx_type (media_type)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收藏';
+CREATE TABLE IF NOT EXISTS `favorites` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` binary(16) NOT NULL,
+  `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie') COLLATE utf8mb4_general_ci NOT NULL,
+  `media_id` bigint NOT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_media` (`user_id`,`media_type`,`media_id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_type` (`media_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户收藏';
