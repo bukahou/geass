@@ -25,8 +25,15 @@ function load(domain: BannerDomain): Promise<string[]> {
   let p = cache.get(domain);
   if (!p) {
     p = Promise.all(SOURCES[domain].map((t) => listRecentByType(t, { limit: 24 }).catch(() => null)))
-      .then((pages) => pages.flatMap((pg) => (pg?.items ?? []).map((c) => c.coverUrl).filter((u): u is string => !!u)))
-      .catch(() => []);
+      .then((pages) => {
+        // 有一类取失败就不缓存这次结果: 否则一次网络抖动后横幅直到刷新页面都缺这一类
+        if (pages.some((pg) => pg === null)) cache.delete(domain);
+        return pages.flatMap((pg) => (pg?.items ?? []).map((c) => c.coverUrl).filter((u): u is string => !!u));
+      })
+      .catch(() => {
+        cache.delete(domain);
+        return [];
+      });
     cache.set(domain, p);
   }
   return p;

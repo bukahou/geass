@@ -9,7 +9,6 @@
 import { logout as logoutApi } from "@/api/v2/generated/auth/auth";
 import type { AuthUser } from "@/api/v2/generated/model";
 import { apiConfig } from "@/api/core/config";
-import { ApiError } from "@/api/core/error";
 
 /**
  * 用【显式传入的 token】取当前用户 (GET /api/v2/me/profile)。
@@ -26,8 +25,9 @@ export async function fetchProfileWithToken(accessToken: string): Promise<AuthUs
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    // ⛔ HTTP 状态码不进用户可见文案 —— 裸 fetch 不经过拦截器, 这条线要自己守
-    throw new ApiError({ code: "internal", message: "获取用户信息失败" });
+    // ⛔ 不抛带固定中文文案的 ApiError: toUserMessage 会原样显示它, 日语界面也看到中文。
+    //   抛普通 Error ⇒ 调用方回落到本地化的兜底文案; HTTP 状态码只进日志不进界面。
+    throw new Error(`获取用户信息失败: HTTP ${res.status}`);
   }
   return (await res.json()) as AuthUser;
 }

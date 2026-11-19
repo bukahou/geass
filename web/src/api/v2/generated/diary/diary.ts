@@ -19,6 +19,8 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * ⇒ history.DiaryByMonth。
@@ -29,12 +31,12 @@ import { orvalMutator } from '../../../core/request';
  */
 export const getDiary = (
     params: GetDiaryParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<GetDiary200>>,) => {
       return orvalMutator<GetDiary200>(
       {url: `/api/v2/me/diary`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ history.DiarySummary。days 给热力日历, 其余三个数给顶部那三格。
@@ -46,12 +48,12 @@ export const getDiary = (
  */
 export const getDiarySummary = (
     params: GetDiarySummaryParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<DiarySummary>>,) => {
       return orvalMutator<DiarySummary>(
       {url: `/api/v2/me/diary/summary`, method: 'GET',
         params
     },
-      );
+      options);
     }
   export type GetDiaryResult = NonNullable<Awaited<ReturnType<typeof getDiary>>>
 export type GetDiarySummaryResult = NonNullable<Awaited<ReturnType<typeof getDiarySummary>>>

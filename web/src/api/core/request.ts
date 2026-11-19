@@ -220,9 +220,11 @@ axiosInstance.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // 认证端点 (/api/auth/*) 的 401 是凭据错误 (非 token 过期), 不走刷新/登出,
+    // 认证端点 (/api/auth/*) 的 401 多半是凭据错误 (密码错、验证码错), 不走刷新/登出,
     // 以 ApiError 抛给业务层 (登录框用 toUserMessage 展示后端的 message)。
-    if (error.response?.status === 401 && originalRequest?.url?.includes("/api/auth/")) {
+    // ⚠️ 但同一组端点里也有要带 token 的 (登录设备列表、退出): token 过期时后端带
+    //   X-Token-Expired: true —— 那种 401 要照常走下面的刷新, 否则过期后进「登录设备」页永远不会续期。
+    if (error.response?.status === 401 && originalRequest?.url?.includes("/api/auth/") && !isTokenExpired(error)) {
       throw isApiErrorBody(error.response.data) ? new ApiError(error.response.data) : error;
     }
 
@@ -269,6 +271,14 @@ axiosInstance.interceptors.response.use(
 );
 
 /**
+ * 后端在 token【过期】(而非无效、凭据错误) 时带 X-Token-Expired: true (CORS 已暴露此头)。
+ * 只有这种 401 值得拿 refresh token 换新 token。
+ */
+function isTokenExpired(error: { response?: { headers?: Record<string, unknown> } }): boolean {
+  return error.response?.headers?.["x-token-expired"] === "true";
+}
+
+/**
  * Handle token expiration
  */
 function handleTokenExpired(message: string) {
@@ -313,6 +323,7 @@ export default service;
  * 注: 响应拦截器已把 resolve 值改成 HTTP body (而非 AxiosResponse),
  * 新 Go BFF 返回裸 body, 故这里拿到的就是最终 DTO; 需 cast 绕过 axios 静态类型。
  */
-export const orvalMutator = <T>(config: AxiosRequestConfig): Promise<T> => {
-  return axiosInstance(config) as unknown as Promise<T>;
+export const orvalMutator = <T>(config: AxiosRequestConfig, options?: AxiosRequestConfig): Promise<T> => {
+  // options: 调用方追加的请求选项 (如页面关闭前的上报改走 fetch keepalive), 覆盖生成代码的同名项
+  return axiosInstance({ ...config, ...options }) as unknown as Promise<T>;
 };

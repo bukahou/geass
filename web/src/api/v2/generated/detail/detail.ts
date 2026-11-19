@@ -17,6 +17,8 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * ⭐ 一个端点吃所有类型, 与 /browse/by-facet 同一个判据:
@@ -35,10 +37,10 @@ import { orvalMutator } from '../../../core/request';
 export const getMediaDetail = (
     mediaType: MediaType,
     id: number,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<MediaDetail>>,) => {
       return orvalMutator<MediaDetail>(
       {url: `/api/v2/detail/${mediaType}/${id}`, method: 'GET'
     },
-      );
+      options);
     }
   export type GetMediaDetailResult = NonNullable<Awaited<ReturnType<typeof getMediaDetail>>>
