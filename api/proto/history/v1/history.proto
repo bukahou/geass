@@ -101,6 +101,10 @@ message ListRequest {
   // ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
   // ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
   repeated string media_types = 4;
+  // 只要没看完的作品: 该作品最近播放的那一集 is_completed = false (「接着看」用)。
+  // 在折叠成每部作品一条【之后】过滤 —— 最近一集已看完的作品整部不出现, 不会退回到更早没看完的那集;
+  // 分页与 total 都只算没看完的。
+  bool unfinished_only = 5;
 }
 
 message ListResponse {

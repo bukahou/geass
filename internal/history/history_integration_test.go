@@ -186,7 +186,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := svc.List(ctx, user, nil, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 	}
 
 	// 按类型过滤时同样折叠
-	animeOnly, err := svc.List(ctx, user, []string{MediaTypeAnime}, 1, 20)
+	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeAnime}}, 1, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 	}
 
 	// 翻页按作品计: 每页 1 条时第 2 页是 drama
-	second, err := svc.List(ctx, user, nil, 2, 1)
+	second, err := svc.List(ctx, user, ListFilter{}, 2, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,5 +246,57 @@ func Test落库_换集后观看时长按这一集的位置算(t *testing.T) {
 	}
 	if len(logs) != 1 || logs[0].Seconds != 15 {
 		t.Fatalf("第 2 集看了 15 秒应记一段 15 秒, 实际 %+v (拿第 1 集的 1200 秒去减就会是负数而丢掉)", logs)
+	}
+}
+
+func Test落库_只要没看完的按每部作品最近那一集判(t *testing.T) {
+	db := openHistoryTestDB(t)
+	ctx := context.Background()
+	user := newHistoryTestUser(t, db)
+	svc := NewService(NewRepository(db), emptyMediaClient{}, nil)
+	const animeA, animeB, dramaC = 990011, 990012, 990013
+
+	report := func(mt string, id int64, ep, sec int32) {
+		t.Helper()
+		if _, err := svc.UpdateProgress(ctx, user, mt, id, ep, sec, 1440); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report(MediaTypeAnime, animeA, 1, 1400) // A: 第 1 集看完
+	report(MediaTypeAnime, animeA, 2, 100)  //    最近的第 2 集没看完 → 留
+	report(MediaTypeAnime, animeB, 1, 100)  // B: 第 1 集没看完
+	report(MediaTypeAnime, animeB, 2, 1400) //    最近的第 2 集看完 → 整部不出现, 不退回第 1 集
+	report(MediaTypeDrama, dramaC, 1, 100)  // C: 没看完 → 留
+	// 让写入顺序成为播放先后 (同一秒内的写入靠 id 排, 这里显式拉开)
+	for i, w := range []struct {
+		id int64
+		ep int32
+	}{{animeA, 1}, {animeB, 1}, {animeA, 2}, {animeB, 2}} {
+		if err := db.Model(&History{}).Where("user_id = ? AND media_id = ? AND episode = ?", user, w.id, w.ep).
+			Update("played_at", gorm.Expr("played_at - INTERVAL ? MINUTE", 10-i)).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	all, err := svc.List(ctx, user, ListFilter{}, 1, 20)
+	if err != nil || all.Total != 3 {
+		t.Fatalf("对照: 不过滤时应 3 部, 实际 total=%v err=%v", all.Total, err)
+	}
+
+	unfinished, err := svc.List(ctx, user, ListFilter{UnfinishedOnly: true}, 1, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]int32{}
+	for _, it := range unfinished.Items {
+		got[it.MediaID] = it.Episode
+	}
+	if unfinished.Total != 2 || len(got) != 2 || got[animeA] != 2 || got[dramaC] != 1 {
+		t.Fatalf("没看完的应是 A 第 2 集与 C (total=2), 实际 total=%d %v", unfinished.Total, got)
+	}
+
+	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeAnime}, UnfinishedOnly: true}, 1, 20)
+	if err != nil || animeOnly.Total != 1 || animeOnly.Items[0].MediaID != animeA {
+		t.Fatalf("anime 里没看完的只有 A, 实际 %+v err=%v", animeOnly, err)
 	}
 }

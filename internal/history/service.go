@@ -38,8 +38,8 @@ var ErrHistoryNotFound = errors.New("观看记录不存在")
 // Service 是 history 资源的业务层接口。
 type Service interface {
 	// 查询
-	// List mediaTypes 为空 = 全部类型; 否则只查这几类 (数据库过滤, 分页准确)
-	List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error)
+	// List 每部作品一条 (最近播放的那一集), 按 filter 在数据库里过滤, 分页准确
+	List(ctx context.Context, userID binuuid.ID, filter ListFilter, page, pageSize int) (*Page, error)
 	// GetProgress 取某作品最近播放的那一集; 没有记录返回 ErrHistoryNotFound
 	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
 	// GetAnimeEpisodeProgress 取 anime 某一集; 没有记录返回 ErrHistoryNotFound
@@ -77,7 +77,7 @@ func NewService(repo Repository, mediaClient client.MediaClient, watchLog WatchL
 
 // ============ 查询 ============
 
-func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, filter ListFilter, page, pageSize int) (*Page, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -87,7 +87,7 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 	offset := (page - 1) * pageSize
 
 	// 每部作品一条 (最近播放的那一集), 分页与 total 都按作品计
-	items, total, err := s.repo.ListLatestPerMedia(ctx, userID, mediaTypes, offset, pageSize)
+	items, total, err := s.repo.ListLatestPerMedia(ctx, userID, filter, offset, pageSize)
 	if err != nil {
 		return nil, err
 	}

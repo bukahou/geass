@@ -56,9 +56,14 @@ func RequireAdultDownstream(ctx context.Context, downstream string) error {
 // 给不按领域区分的旧列表 (v1 收藏 / 历史) 当类型过滤用, 下游会忽略它不存的类型。
 func VisibleDownstreamTypes(ctx context.Context) []string {
 	canAdult := HasPermission(ctx, PermContentAdult)
+	return DownstreamTypesWhere(func(t api.MediaType) bool { return canAdult || !IsAdultType(t) })
+}
+
+// DownstreamTypesWhere 全部类型中满足 keep 的那些, 翻成下游类型名 (固定顺序; 下游不支持的类型跳过)。
+func DownstreamTypesWhere(keep func(api.MediaType) bool) []string {
 	out := make([]string, 0, len(allMediaTypes))
 	for _, t := range allMediaTypes {
-		if IsAdultType(t) && !canAdult {
+		if !keep(t) {
 			continue
 		}
 		if ds := DownstreamMediaType(t); ds != "" {
