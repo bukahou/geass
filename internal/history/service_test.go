@@ -306,3 +306,41 @@ func Test接口_没有记录回NotFound(t *testing.T) {
 		t.Fatal("非「没查到」的错误不该映射成 ErrHistoryNotFound")
 	}
 }
+
+// 写入口缺作品 id (落成 0) 或给负数时一律 400, ⛔ 不写进库 —— 写操作的参数缺了不能按零值执行。
+// 阳性对照: 正常 id 照常写入。
+func Test接口_写入缺作品id被拒(t *testing.T) {
+	repo := newMemRepo()
+	api := NewAPI(NewService(repo, emptyMediaClient{}, nil))
+	ctx, user := context.Background(), uid(t)
+
+	play := func(id int64) error {
+		r := connect.NewRequest(&historyv1.RecordPlayRequest{MediaType: MediaTypeAnime, MediaId: id, Episode: 1})
+		r.Header().Set(MetadataKeyUserID, user.String())
+		_, err := api.RecordPlay(ctx, r)
+		return err
+	}
+	progress := func(id int64) error {
+		r := connect.NewRequest(&historyv1.UpdateProgressRequest{MediaType: MediaTypeAnime, MediaId: id, Episode: 1, WatchDuration: 10, TotalDuration: 100})
+		r.Header().Set(MetadataKeyUserID, user.String())
+		_, err := api.UpdateProgress(ctx, r)
+		return err
+	}
+	for _, id := range []int64{0, -3} {
+		if err := play(id); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("RecordPlay media_id=%d 应 400, 实际 %v", id, err)
+		}
+		if err := progress(id); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("UpdateProgress media_id=%d 应 400, 实际 %v", id, err)
+		}
+	}
+	if len(repo.rows) != 0 {
+		t.Fatalf("被拒的请求不该写库, 实际 %d 行", len(repo.rows))
+	}
+	if err := play(5); err != nil {
+		t.Fatalf("对照: 正常 id 应成功, 实际 %v", err)
+	}
+	if err := progress(5); err != nil {
+		t.Fatalf("对照: 正常 id 应成功, 实际 %v", err)
+	}
+}

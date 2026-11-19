@@ -115,6 +115,9 @@ func (a *API) RecordPlay(ctx context.Context, req *connect.Request[historyv1.Rec
 	if !IsValidMediaType(mediaType) {
 		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
 	}
+	if req.Msg.GetMediaId() <= 0 {
+		return nil, invalidArg(errMediaIDRequired)
+	}
 
 	if err := a.svc.RecordPlay(ctx, userID, mediaType, req.Msg.GetMediaId(), req.Msg.GetEpisode()); err != nil {
 		return nil, internalErr(err)
@@ -131,6 +134,9 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 	mediaType := req.Msg.GetMediaType()
 	if !IsValidMediaType(mediaType) {
 		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+	}
+	if req.Msg.GetMediaId() <= 0 {
+		return nil, invalidArg(errMediaIDRequired)
 	}
 
 	result, err := a.svc.UpdateProgress(ctx, userID, mediaType, req.Msg.GetMediaId(), req.Msg.GetEpisode(),
@@ -175,6 +181,9 @@ func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 }
 
 // ============ 错误辅助 ============
+
+// errMediaIDRequired 写入口的作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
+var errMediaIDRequired = errors.New("mediaId 必须为正整数")
 
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)

@@ -73,6 +73,9 @@ func (a *API) Add(ctx context.Context, req *connect.Request[favoritev1.AddReques
 	if !IsValidMediaType(mediaType) {
 		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
 	}
+	if req.Msg.GetMediaId() <= 0 {
+		return nil, invalidArg(errMediaIDRequired)
+	}
 
 	result, err := a.svc.Add(ctx, userID, mediaType, req.Msg.GetMediaId())
 	if errors.Is(err, ErrAlreadyFavorited) {
@@ -118,6 +121,9 @@ func (a *API) Toggle(ctx context.Context, req *connect.Request[favoritev1.Toggle
 	mediaType := req.Msg.GetMediaType()
 	if !IsValidMediaType(mediaType) {
 		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+	}
+	if req.Msg.GetMediaId() <= 0 {
+		return nil, invalidArg(errMediaIDRequired)
 	}
 
 	result, err := a.svc.Toggle(ctx, userID, mediaType, req.Msg.GetMediaId())
@@ -203,6 +209,9 @@ func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
+
+// errMediaIDRequired 写入口的作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
+var errMediaIDRequired = errors.New("mediaId 必须为正整数")
 
 func invalidArg(err error) error {
 	return connect.NewError(connect.CodeInvalidArgument, err)

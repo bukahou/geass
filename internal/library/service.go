@@ -22,8 +22,10 @@ var (
 	ErrAutoImmutable = errors.New("内置片单不能改名、删除或增删成员")
 	ErrBadMediaType  = errors.New("媒体类型不在白名单")
 	ErrNotFollowable = errors.New("这个类型没有分集, 不能追")
-	ErrEmptyName     = errors.New("片单名不能为空")
-	ErrNameTooLong   = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
+	// ErrBadMediaID 写入时作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
+	ErrBadMediaID  = errors.New("作品 id 必须为正整数")
+	ErrEmptyName   = errors.New("片单名不能为空")
+	ErrNameTooLong = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
 )
 
 // MediaMeta 一部作品的轻量元信息。
@@ -120,6 +122,9 @@ func (s *service) Follow(ctx context.Context, userID binuuid.ID, mt string, id i
 	// 追了之后案头的"更新了"永远不为它出现任何东西。
 	if !IsFollowable(mt) {
 		return ErrNotFollowable
+	}
+	if id <= 0 {
+		return ErrBadMediaID
 	}
 	return s.repo.InsertFollow(ctx, &Follow{UserID: userID, MediaType: mt, MediaID: id})
 }
@@ -462,11 +467,12 @@ func (s *service) AddItem(ctx context.Context, userID binuuid.ID, id int64, mt s
 	if !IsValidMediaType(mt) {
 		return ErrBadMediaType
 	}
-	c, err := s.ownedManual(ctx, userID, id)
-	if err != nil {
+	if mediaID <= 0 {
+		return ErrBadMediaID
+	}
+	if _, err := s.ownedManual(ctx, userID, id); err != nil {
 		return err
 	}
-	_ = c
 	return s.repo.InsertItem(ctx, &CollectionItem{CollectionID: id, MediaType: mt, MediaID: mediaID})
 }
 
