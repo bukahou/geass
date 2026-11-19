@@ -14,7 +14,6 @@ package shared
 
 import (
 	"strconv"
-	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -72,7 +71,7 @@ func yearOf(ts *timestamppb.Timestamp) *int {
 	if ts == nil || !ts.IsValid() {
 		return nil
 	}
-	y := ts.AsTime().In(jst).Year()
+	y := ts.AsTime().In(SiteZone).Year()
 	if y <= 1 {
 		return nil
 	}
@@ -87,16 +86,13 @@ func DateOf(ts *timestamppb.Timestamp) *string {
 	if ts == nil || !ts.IsValid() {
 		return nil
 	}
-	t := ts.AsTime().In(jst)
+	t := ts.AsTime().In(SiteZone)
 	if t.Year() <= 1 {
 		return nil
 	}
 	v := t.Format("2006-01-02")
 	return &v
 }
-
-// jst 是站内所有"日期语义"字段的解释时区。
-var jst = time.FixedZone("JST", 9*60*60)
 
 // ===== 各资源 → MediaCard =====
 

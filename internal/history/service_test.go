@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sort"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -342,5 +344,43 @@ func Test接口_写入缺作品id被拒(t *testing.T) {
 	}
 	if err := progress(5); err != nil {
 		t.Fatalf("对照: 正常 id 应成功, 实际 %v", err)
+	}
+}
+
+type failingMediaClient struct{}
+
+func (failingMediaClient) BatchGetByType(context.Context, string, []int64) (map[int64]*client.MediaInfo, error) {
+	return nil, errors.New("media 挂了")
+}
+
+type warnCounter struct{ n int }
+
+func (w *warnCounter) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelWarn }
+func (w *warnCounter) Handle(context.Context, slog.Record) error    { w.n++; return nil }
+func (w *warnCounter) WithAttrs([]slog.Attr) slog.Handler           { return w }
+func (w *warnCounter) WithGroup(string) slog.Handler                { return w }
+
+// 拼作品信息失败: 列表与进度照常返回 (不带作品信息), 但要留 WARN。
+func Test降级_拼作品信息失败要留痕(t *testing.T) {
+	rec := &warnCounter{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(rec))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	repo := newMemRepo()
+	svc := NewService(repo, failingMediaClient{}, nil)
+	ctx, user := context.Background(), uid(t)
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 1, 1, 10, 100); err != nil {
+		t.Fatal(err)
+	}
+	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
+	if err != nil || len(page.Items) != 1 || page.Items[0].MediaInfo != nil {
+		t.Fatalf("列表应照常返回 1 条且不带作品信息, 实际 %+v err=%v", page, err)
+	}
+	if _, err := svc.GetProgress(ctx, user, MediaTypeAnime, 1); err != nil {
+		t.Fatal(err)
+	}
+	if rec.n != 2 {
+		t.Fatalf("列表与进度各应记一条 WARN, 实际 %d", rec.n)
 	}
 }

@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -281,7 +282,9 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*History) ([]
 	mediaInfoMap := make(map[string]map[int64]*client.MediaInfo)
 	for r := range resultCh {
 		if r.err != nil {
-			// 降级: 该 mediaType 的 enrich 失败, items.MediaInfo 留 nil
+			// 降级: 该 mediaType 的 enrich 失败, items.MediaInfo 留 nil —— 列表照常返回, 但要留痕
+			slog.WarnContext(ctx, "历史列表拼作品信息失败, 该类型的条目不带作品信息",
+				"media_type", r.mediaType, "err", r.err)
 			continue
 		}
 		mediaInfoMap[r.mediaType] = r.infos
@@ -307,6 +310,8 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*History) ([]
 func (s *service) enrichSingle(ctx context.Context, h *History) (*HistoryView, error) {
 	infos, err := s.mediaClient.BatchGetByType(ctx, h.MediaType, []int64{h.MediaID})
 	if err != nil {
+		slog.WarnContext(ctx, "进度拼作品信息失败, 按不带作品信息返回",
+			"media_type", h.MediaType, "media_id", h.MediaID, "err", err)
 		// 降级: enrich 失败仍返回历史记录, 仅 mediaInfo 为 nil
 		return &HistoryView{History: h, MediaInfo: nil}, nil
 	}

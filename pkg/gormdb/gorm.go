@@ -6,11 +6,10 @@
 // 跨服务一致性:
 //   - 4 个服务 (media / history / favorite / user) 共享同一份 GORM 配置
 //   - 连接池参数统一 (MaxOpen 可经 env 覆盖, 见 maxOpenConns)
-//   - Logger 配置统一 (IgnoreRecordNotFoundError + 无 ANSI 色码)
+//   - 日志统一经 slog (见 slog_logger.go): 进采集端、带 TraceId, 「没查到」不记
 package gormdb
 
 import (
-	"log"
 	"log/slog"
 	"os"
 	"strconv"
@@ -31,17 +30,10 @@ import (
 //   - MaxOpenConns:    见 maxOpenConns —— 默认 100, 可经 env 下调
 //   - ConnMaxIdleTime / ConnMaxLifetime: 见 connMaxIdleTime 的说明 (受 TiDB Cloud 入口的限制)
 //
-// Logger 配置: 忽略"找不到记录"警告 (业务正常场景, 不是错误), 保留 slow query / 真实 DB error。
+// Logger: 经 slog 记 slow query 与语句出错 (WARN), 忽略"找不到记录" (业务正常场景, 不是错误)。
 func NewGormDB(dsn string) (*gorm.DB, error) {
-	gormLogger := logger.New(
-		log.New(os.Stdout, "", log.LstdFlags),
-		logger.Config{
-			SlowThreshold:             time.Second,
-			LogLevel:                  logger.Warn,
-			IgnoreRecordNotFoundError: true,  // GetByID 找不到是业务正常, 不打 warn
-			Colorful:                  false, // JSON 日志环境不输出 ANSI 色码
-		},
-	)
+	// 日志接到 slog 默认 logger (进采集端、带 TraceId); 慢查询门槛 1 秒, 「没查到」不记。
+	gormLogger := newSlogLogger(logger.Warn, time.Second)
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		Logger: gormLogger,

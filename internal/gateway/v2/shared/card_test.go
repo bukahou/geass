@@ -43,7 +43,7 @@ func TestCard_有值时必须带出来(t *testing.T) {
 	c := CardFromAnime(&animev1.Anime{
 		Id: 570079, TitleCn: "Re：从零开始的异世界生活", CoverUrl: "https://x/c.jpg",
 		Rating: 7.8, TotalEpisodes: 11, IsCompleted: false,
-		ReleaseDate: timestamppb.New(time.Date(2026, 7, 5, 0, 0, 0, 0, jst)),
+		ReleaseDate: timestamppb.New(time.Date(2026, 7, 5, 0, 0, 0, 0, SiteZone)),
 	})
 	if c.Rating == nil || *c.Rating != 7.8 {
 		t.Errorf("rating: want 7.8, got %v", c.Rating)
@@ -65,8 +65,8 @@ func TestCard_有值时必须带出来(t *testing.T) {
 // 1 月 1 日的作品会变成【上一年】—— 而列表里只显示年份, 差一年没有任何症状。
 // 本项目已经在别处踩过同一形状 (后端 DATE 带 JST 语义但按 UTC 序列化)。
 //
-// ⚠️⚠️ 输入【必须】钉成绝对时刻 (UTC), ⛔ 不能用被测的 jst 变量构造 ——
-// 第一版就是那么写的, 结果把 jst 改成 UTC 后测试【照样通过】:
+// ⚠️⚠️ 输入【必须】钉成绝对时刻 (UTC), ⛔ 不能用被测的 SiteZone 变量构造 ——
+// 第一版就是那么写的, 结果把 SiteZone 改成 UTC 后测试【照样通过】:
 // 输入与输出同时变了, 差异被抵消, 等于拿被测对象当自己的预言机。
 // 这条注释留着, 因为那个错误看起来完全合理。
 func TestCard_年份按JST取_元旦不得跌回上一年(t *testing.T) {

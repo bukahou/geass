@@ -62,7 +62,7 @@ func Test个人状态_进度取不到要留痕(t *testing.T) {
 	if s := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.WatchedSeconds != nil {
 		t.Fatalf("取不到进度时不该编一个续播位置, 实际 %+v", s)
 	}
-	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0], "part=progress") || !strings.Contains(rec.msgs[0], "unavailable") {
+	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0], "where=detail.myState.progress") || !strings.Contains(rec.msgs[0], "unavailable") {
 		t.Fatalf("history 故障应记一条 progress 的 WARN, 实际 %v", rec.msgs)
 	}
 

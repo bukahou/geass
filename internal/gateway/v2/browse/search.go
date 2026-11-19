@@ -147,6 +147,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 			defer wg.Done()
 			hit, err := f(ctx)
 			if err != nil {
+				shared.LogDegraded(ctx, "search.group", err, "media_type", string(types[i]))
 				return // 单组失败 = 该组省略
 			}
 			results[i] = hit

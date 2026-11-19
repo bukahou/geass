@@ -68,11 +68,11 @@ func Test今天一部_候选池顺序固定(t *testing.T) {
 }
 
 // ⚠️ "今天"按 JST 判, 不按容器的本地时区 (容器里是 UTC)。
-// 用一个 UTC 与 JST 分属两天的时刻做对照 —— 若把 jst 换成 UTC, 本测试会失败。
+// 用一个 UTC 与 JST 分属两天的时刻做对照 —— 若把 shared.SiteZone 换成 UTC, 本测试会失败。
 func Test今天一部_日期按JST判(t *testing.T) {
 	// 2026-09-08 00:30 JST == 2026-09-07 15:30 UTC
 	instant := time.Date(2026, 9, 7, 15, 30, 0, 0, time.UTC)
-	if got := instant.In(jst).Format("2006-01-02"); got != "2026-09-08" {
+	if got := instant.In(shared.SiteZone).Format("2006-01-02"); got != "2026-09-08" {
 		t.Fatalf("该时刻在 JST 应是 2026-09-08, 实际 %s", got)
 	}
 	if got := instant.UTC().Format("2006-01-02"); got != "2026-09-07" {

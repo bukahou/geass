@@ -3,10 +3,13 @@ package favorite
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass/pkg/binuuid"
+	"log/slog"
 	"sync"
 
+	"gorm.io/gorm"
+
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // FavoriteView 是带 enrich (mediaInfo) 的对外视图。
@@ -116,6 +119,10 @@ func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, 
 		MediaID:   mediaID,
 	}
 	if err := s.repo.Insert(ctx, f); err != nil {
+		// 查完到写入之间被另一个请求抢先写进 (唯一键冲突) = 已经收藏, ⛔ 不是内部错误
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			return nil, ErrAlreadyFavorited
+		}
 		return nil, err
 	}
 
@@ -162,7 +169,8 @@ func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType strin
 		MediaType: mediaType,
 		MediaID:   mediaID,
 	}
-	if err := s.repo.Insert(ctx, f); err != nil {
+	// 唯一键冲突 = 并发的另一个请求刚收藏了它, 结果同样是「已收藏」
+	if err := s.repo.Insert(ctx, f); err != nil && !errors.Is(err, gorm.ErrDuplicatedKey) {
 		return nil, err
 	}
 	return &StatusResult{Status: "added", IsFavorited: true}, nil
@@ -245,7 +253,10 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*Favorite) ([
 	mediaInfoMap := make(map[string]map[int64]*client.MediaInfo)
 	for r := range resultCh {
 		if r.err != nil {
-			continue // 降级
+			// 降级: 该类型不带作品信息, 列表照常返回 —— 但要留痕
+			slog.WarnContext(ctx, "收藏列表拼作品信息失败, 该类型的条目不带作品信息",
+				"media_type", r.mediaType, "err", r.err)
+			continue
 		}
 		mediaInfoMap[r.mediaType] = r.infos
 	}

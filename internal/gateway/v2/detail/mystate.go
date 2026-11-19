@@ -2,10 +2,7 @@ package detail
 
 import (
 	"context"
-	"log/slog"
 	"sync"
-
-	"connectrpc.com/connect"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
@@ -50,7 +47,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		r, err := h.history.GetProgress(ctx, client.NewMediaRequest(ctx,
 			&historyv1.GetProgressRequest{MediaType: down, MediaId: id}))
 		if err != nil {
-			warnDegraded(ctx, "progress", mt, id, err)
+			shared.LogDegraded(ctx, "detail.myState.progress", err, "media_type", string(mt), "media_id", id)
 			return
 		}
 		item = r.Msg.GetItem()
@@ -65,7 +62,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		r, err := h.favorite.Check(ctx, client.NewMediaRequest(ctx,
 			&favoritev1.CheckRequest{MediaType: down, MediaId: id}))
 		if err != nil {
-			warnDegraded(ctx, "favorite", mt, id, err)
+			shared.LogDegraded(ctx, "detail.myState.favorite", err, "media_type", string(mt), "media_id", id)
 			return
 		}
 		c := r.Msg.GetFavoritable()
@@ -87,7 +84,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		r, err := h.lib.CheckFollows(ctx, client.NewMediaRequest(ctx,
 			&libraryv1.CheckFollowsRequest{MediaType: down, MediaIds: []int64{id}}))
 		if err != nil {
-			warnDegraded(ctx, "follow", mt, id, err)
+			shared.LogDegraded(ctx, "detail.myState.follow", err, "media_type", string(mt), "media_id", id)
 			return
 		}
 		c := r.Msg.GetFollowable()
@@ -131,15 +128,4 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		}
 	}
 	return s
-}
-
-// warnDegraded 个人状态的某一块取不到、按缺失处理时留痕 —— 失败不阻塞作品页, 但不能无声。
-// NotFound 是「没有记录」的正常结果 (如从没看过), 不记。
-func warnDegraded(ctx context.Context, part string, mt api.MediaType, id int64, err error) {
-	code := connect.CodeOf(err)
-	if code == connect.CodeNotFound {
-		return
-	}
-	slog.WarnContext(ctx, "作品页个人状态降级: 该部分按缺失处理",
-		"part", part, "media_type", string(mt), "media_id", id, "code", code.String(), "err", err)
 }

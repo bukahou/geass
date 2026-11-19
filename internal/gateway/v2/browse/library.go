@@ -141,6 +141,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			cards, n, err := j.fetch(ctx)
 			if err != nil {
 				// ⚠️ 单类型失败 = 该段省略。目录页少一行好过整页 500。
+				shared.LogDegraded(ctx, "browse.library.section", err, "media_type", string(j.typ))
 				return
 			}
 			out[i] = res{cards: cards, count: n, ok: true}
