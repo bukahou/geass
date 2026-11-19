@@ -23,7 +23,7 @@ const MetadataKeyUserID = "x-user-id"
 // 关键设计:
 //   - user_id 从 metadata (HTTP header `x-user-id`) 取, 不在请求体
 //   - 所有 mediaType (除 List 留空) 必须在白名单 (anime / av / ura_anime / drama)
-//   - service.ErrHistoryNotFound → connect.CodeNotFound
+//   - ErrHistoryNotFound → connect.CodeNotFound
 //   - DB 错误 → connect.CodeInternal
 type API struct {
 	svc Service
@@ -75,11 +75,11 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 	}
 
 	view, err := a.svc.GetProgress(ctx, userID, mediaType, req.Msg.GetMediaId())
+	if errors.Is(err, ErrHistoryNotFound) {
+		return nil, notFound("history")
+	}
 	if err != nil {
 		return nil, internalErr(err)
-	}
-	if view == nil {
-		return nil, notFound("history")
 	}
 
 	resp := connect.NewResponse(&historyv1.GetProgressResponse{Item: historyViewToProto(view)})
@@ -93,11 +93,11 @@ func (a *API) GetAnimeEpisodeProgress(ctx context.Context, req *connect.Request[
 	}
 
 	view, err := a.svc.GetAnimeEpisodeProgress(ctx, userID, req.Msg.GetAnimeId(), req.Msg.GetEpisode())
+	if errors.Is(err, ErrHistoryNotFound) {
+		return nil, notFound("history")
+	}
 	if err != nil {
 		return nil, internalErr(err)
-	}
-	if view == nil {
-		return nil, notFound("history")
 	}
 
 	resp := connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{Item: historyViewToProto(view)})

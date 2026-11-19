@@ -143,11 +143,11 @@ func withCaller[T any](ctx context.Context, msg *T) *connect.Request[T] {
 	return r
 }
 
-// WatchedEpisodes 批量取已看到的最大集号。
+// WatchedEpisodes 批量取各作品最近看的那一集的集号 (history.List 每部作品一条)。
 //
 // ⚠️ 现有 history 没有批量按 id 取进度的 RPC, 所以这里【拉一页历史再挑】——
 // ⛔ 不为每部作品各打一次 GetProgress: 那是几十次往返。
-// ⚠️ 代价是只覆盖最近 200 条历史; 追了很久没看的番会被算成"没看过"(0),
+// ⚠️ 代价是只覆盖最近看过的 200 部作品; 追了很久没看的番会被算成"没看过"(0),
 // 于是它会出现在"更新了"里 —— 那正是应该提醒的情况, 所以这个偏差是安全的方向。
 func (c *WatchedClient) WatchedEpisodes(ctx context.Context, mediaType string, ids []int64) (map[int64]int32, error) {
 	want := make(map[int64]bool, len(ids))

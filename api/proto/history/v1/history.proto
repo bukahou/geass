@@ -1,8 +1,8 @@
 // HistoryService 提供用户播放历史的查询与变更能力。
 //
 // 业务定位:
-//   - 每个用户对每个 media (媒体) 有一条历史记录, 记录播放进度
-//   - anime 资源按集 (episode) 独立, 其他资源 episode 默认 1
+//   - 每个用户对每部作品的每一集有一条历史记录, 记录这一集的播放进度; 单集资源 episode = 1
+//   - 作品级的视图 (列表、作品进度) 取该作品最近播放的那一集
 //   - 进度 >= 90% 算"完成"
 //
 // 跨服务依赖:
@@ -61,19 +61,19 @@ message Page {
 // ============ Service ============
 
 service HistoryService {
-  // List 分页取历史, mediaType 留空 = 全部类型
+  // List 分页取历史: 每部作品一条 (最近播放的那一集), total 是作品数; mediaType 留空 = 全部类型
   rpc List(ListRequest) returns (ListResponse);
 
-  // GetProgress 取某 media 的最新进度
+  // GetProgress 取某作品最近播放的那一集的进度
   rpc GetProgress(GetProgressRequest) returns (GetProgressResponse);
 
   // GetAnimeEpisodeProgress 取 anime 某一集的独立进度
   rpc GetAnimeEpisodeProgress(GetAnimeEpisodeProgressRequest) returns (GetAnimeEpisodeProgressResponse);
 
-  // RecordPlay 记录播放: 已存在 → 仅更新 played_at; 不存在 → insert
+  // RecordPlay 记录开始播放某一集: 这一集已有记录 → 仅更新 played_at; 没有 → 新建这一集的记录
   rpc RecordPlay(RecordPlayRequest) returns (RecordPlayResponse);
 
-  // UpdateProgress 更新进度, 内部计算 progress_percent + is_completed
+  // UpdateProgress 更新某一集的进度 (没有记录则新建), 内部计算 progress_percent + is_completed
   rpc UpdateProgress(UpdateProgressRequest) returns (UpdateProgressResponse);
 
   // ---- 日记 (2026-09-08 新增; 原料是 watch_log 表) ----

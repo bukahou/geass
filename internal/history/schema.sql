@@ -1,17 +1,17 @@
 -- history 表: 用户播放历史 (复用 Java 旧版表, 不改 schema)
 --
 -- 关键约束:
---   - 没有 UNIQUE 约束, 业务层做 dedup ("先 SELECT 再 INSERT/UPDATE")
---   - 对于 non-anime 资源, (user_id, media_type, media_id) 业务上唯一
---   - 对于 anime, (user_id, media_type, media_id, episode) 业务上唯一
---   - episode 字段对非 anime 资源恒为 1
+--   - 一集一行: (user_id, media_type, media_id, episode) 业务上唯一, 所有类型都一样
+--   - 单集资源与未带集号的请求 episode = 1
+--   - 没有 UNIQUE 约束, 业务层做 dedup ("先按集 SELECT 再 INSERT/UPDATE")
+--   - 作品级视图 (列表、作品进度) 取该作品 played_at 最近的那一行
 --
 -- 字段说明:
 --   - watch_duration / total_duration (秒): 新字段, 用于计算进度
 --   - progress_percent (小数 0-100): 由 service 层算出 (watch / total * 100)
 --   - is_completed: progress_percent >= 90% 时为 true
 --   - progress / duration: 老字段, Go 不映射 (DB default 0)
---   - played_at: 最近一次操作时间 (insert / update progress / record play 都更新)
+--   - played_at: 这一集最近一次操作时间 (insert / update progress / record play 都更新)
 --
 -- mediaType enum 取值 (2026-09-08 对 DB 实测): anime / av / ura_anime /
 --   threed / clip / album / drama / movie
