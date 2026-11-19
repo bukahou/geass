@@ -7,8 +7,8 @@
 import axios from "axios";
 import { clearSession, getToken } from "@/lib/auth";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE ?? "https://geass-api.bukahou.com";
+// ⛔ 不给默认值: 缺了 next.config.ts 会让构建失败 (默认值会让本地开发悄悄打到生产接口)。
+export const API_BASE = process.env.NEXT_PUBLIC_API_BASE as string;
 
 export const http = axios.create({ baseURL: API_BASE, timeout: 20000 });
 
@@ -17,6 +17,26 @@ http.interceptors.request.use((cfg) => {
   if (token) cfg.headers.Authorization = `Bearer ${token}`;
   return cfg;
 });
+
+/** 登录请求本身。它的 401 是凭据错误 (用户名或密码不对), 不是会话失效。 */
+const LOGIN_PATH = "/api/auth/login";
+
+function isLoginRequest(cfg: { url?: string } | undefined): boolean {
+  return cfg?.url === LOGIN_PATH;
+}
+
+// 401 只在这里处理一次: 已登录请求的 401 = 会话失效 → 清登录态回登录页。
+// ⛔ 登录请求的 401 原样交给登录页显示后端文案 —— 在这里跳转会整页刷新, 错误提示随之消失。
+http.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401 && !isLoginRequest(error.config)) {
+      clearSession();
+      if (typeof window !== "undefined") window.location.href = "/login";
+    }
+    return Promise.reject(error);
+  },
+);
 
 export interface ApiErrorBody {
   code: string;
@@ -27,9 +47,8 @@ export interface ApiErrorBody {
 /** 把任意异常转成可展示文案。管理员场景: traceId 直接拼进文案。 */
 export function toErrorMessage(e: unknown): string {
   if (axios.isAxiosError(e)) {
-    if (e.response?.status === 401) {
-      clearSession();
-      if (typeof window !== "undefined") window.location.href = "/login";
+    // 跳转已由响应拦截器做了; 这里只给文案 (登录请求的 401 落到下面, 显示后端给的原因)
+    if (e.response?.status === 401 && !isLoginRequest(e.config)) {
       return "登录已过期";
     }
     const body = e.response?.data as ApiErrorBody | undefined;

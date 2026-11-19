@@ -13,8 +13,9 @@ COPY package*.json ./
 RUN npm install --frozen-lockfile
 
 COPY . .
-# NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效
-ARG NEXT_PUBLIC_API_BASE=https://geass-api.bukahou.com
+# NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效。
+# ⛔ 不给默认值: 没传时 next.config.ts 让 next build 直接失败。
+ARG NEXT_PUBLIC_API_BASE
 ENV NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE}
 RUN npm run build
 
