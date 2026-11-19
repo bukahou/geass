@@ -174,13 +174,17 @@ func (s *Service) PurgeMediaCache(ctx context.Context, resource string) (int64, 
 	if !s.cacheReady {
 		return 0, ErrCacheUnavailable
 	}
+	// resource 是管理表里的类型名; 换成缓存 key 里的资源名再拼前缀 (空 = 整个 media 缓存)
+	cacheResource := ""
 	if resource != "" {
-		if _, err := lookupMediaTable(resource); err != nil {
+		t, err := lookupMediaTable(resource)
+		if err != nil {
 			return 0, err
 		}
+		cacheResource = t.CacheResource
 	}
 	var total int64
-	for _, prefix := range cache.PurgePrefixes(resource) {
+	for _, prefix := range cache.PurgePrefixes(cacheResource) {
 		n, err := s.cache.DeleteByPrefix(ctx, prefix)
 		if err != nil {
 			return total, err

@@ -39,7 +39,7 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 	return &cachedRepository{Repository: inner, cache: c, ttl: ttl}
 }
 
-const resourceName = "anime"
+const resourceName = cache.ResourceAnime
 
 func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_tag_ids"), r.ttl,
