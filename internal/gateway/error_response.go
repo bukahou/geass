@@ -30,11 +30,15 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"regexp"
+	"strings"
 
 	"connectrpc.com/connect"
 	"go.opentelemetry.io/otel/trace"
+
+	gatewayapi "github.com/bukahou/geass/gen/openapi"
+	apiv2 "github.com/bukahou/geass/gen/openapi/v2"
 )
 
 // serverErrorMessage 是所有 5xx 对外的统一文案。
@@ -42,12 +46,6 @@ import (
 // 刻意不区分 500/502/503/504: 对用户而言这几种没有行为差异 (都是"重试或稍后再来"),
 // 而区分它们只会把内部拓扑透露出去 —— 504 等于告诉对方"这里有个上游超时了"。
 const serverErrorMessage = "服务暂时不可用, 请稍后重试"
-
-// goStructFieldPattern 从 Go 的 JSON 反序列化错误里提取字段名。
-//
-// 目标文本: `... into Go struct field AnimeDetailInput.id of type int64`
-// 只取最后一段字段名 (id), 不要 struct 名 —— struct 名是内部实现细节。
-var goStructFieldPattern = regexp.MustCompile(`Go struct field [\w.]*\.(\w+) of type`)
 
 // userMessage 返回【给最终用户看】的错误文案。
 //
@@ -66,12 +64,39 @@ func userMessage(status int, err error) string {
 // bindErrorMessage 把参数绑定失败翻译成用户能看懂、且不含内部细节的文案。
 //
 // 能认出字段名时给出具体字段 (对用户有用: 知道改哪个); 认不出时给通用文案。
-// 无论哪种都【不回落到 err.Error()】—— 那正是泄漏的来源。
+// 字段名从错误的结构里取 (errors.As), ⛔ 不解析报错原文;
+// 无论哪种都【不回落到 err.Error()】—— 那正是泄漏的来源 (原文带内部 struct 名与 Go 类型)。
 func bindErrorMessage(err error) string {
-	if m := goStructFieldPattern.FindStringSubmatch(err.Error()); len(m) == 2 {
-		return "参数 " + m[1] + " 格式不正确"
+	if name := badParamName(err); name != "" {
+		return "参数 " + name + " 格式不正确"
 	}
 	return "请求参数格式不正确"
+}
+
+// badParamName 取出错的参数名: JSON 请求体取字段路径的最后一段 (UnmarshalTypeError.Field 用的是
+// JSON 键名), 查询 / 路径参数取生成代码给出的参数名 (v1 与 v2 两份生成物各有一组同名类型)。
+func badParamName(err error) string {
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) && typeErr.Field != "" {
+		return typeErr.Field[strings.LastIndex(typeErr.Field, ".")+1:]
+	}
+	var v1Format *gatewayapi.InvalidParamFormatError
+	if errors.As(err, &v1Format) {
+		return v1Format.ParamName
+	}
+	var v1Required *gatewayapi.RequiredParamError
+	if errors.As(err, &v1Required) {
+		return v1Required.ParamName
+	}
+	var v2Format *apiv2.InvalidParamFormatError
+	if errors.As(err, &v2Format) {
+		return v2Format.ParamName
+	}
+	var v2Required *apiv2.RequiredParamError
+	if errors.As(err, &v2Required) {
+		return v2Required.ParamName
+	}
+	return ""
 }
 
 // traceIDFromContext 取当前 span 的 TraceID; 没有 span 时返回空串。
