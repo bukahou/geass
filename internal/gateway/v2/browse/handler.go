@@ -140,7 +140,7 @@ func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRe
 	gs := []group{
 		{
 			key: "sameActor", label: "同一主演", value: actor,
-			field: api.FacetFieldActor, typ: api.MediaTypeMovie, values: splitAll(m.GetActors()),
+			field: api.FacetFieldActor, typ: api.MediaTypeMovie,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Movie.ListByActor(ctx, client.NewMediaRequest(ctx,
 					&moviev1.ListByActorRequest{Actor: actor, Page: 1, PageSize: relatedPage}))
@@ -268,7 +268,7 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 	gs := []group{
 		{
 			key: "sameActress", label: "同一演员", value: actress,
-			field: api.FacetFieldActress, typ: api.MediaTypeAv, values: splitAll(a.GetActress()),
+			field: api.FacetFieldActress, typ: api.MediaTypeAv,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Av.ListByActress(ctx, client.NewMediaRequest(ctx,
 					&avv1.ListByActressRequest{Actress: actress, Page: 1, PageSize: relatedPage}))
