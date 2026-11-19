@@ -159,14 +159,6 @@ func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[moviev1.Li
 
 // ============ Tag ID ============
 
-func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[moviev1.GetTagIDsRequest]) (*connect.Response[moviev1.GetTagIDsResponse], error) {
-	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetMovieId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&moviev1.GetTagIDsResponse{TagIds: ids}), nil
-}
-
 // ============ 统计变更 ============
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[moviev1.IncrementViewCountRequest]) (*connect.Response[moviev1.IncrementViewCountResponse], error) {

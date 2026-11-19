@@ -3,6 +3,7 @@ package anime
 import (
 	"context"
 	"errors"
+
 	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
@@ -54,14 +55,8 @@ type Repository interface {
 	// Query 全维度可组合筛选 (重构统一入口): 按 QueryFilter 非空字段动态叠加 AND 条件。
 	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Anime, int64, error)
 
-	// ListBySeasonAndTags 是 ListBySeason 和 ListByTagIDs 的组合 (AND)。
-	ListBySeasonAndTags(ctx context.Context, season string, tagIDs []int64, offset, limit int) ([]*Anime, int64, error)
-
 	// ListEpisodesByAnimeID 取某 anime 所有集, 按 episode_num 升序。
 	ListEpisodesByAnimeID(ctx context.Context, animeID int64) ([]*Episode, error)
-
-	// GetEpisodeByNum 取指定集。找不到返回 (nil, nil)。
-	GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum int32) (*Episode, error)
 
 	// ListTagIDsByAnimeID 取关联的 tag ID 列表 (不含 Tag struct 详情)。
 	ListTagIDsByAnimeID(ctx context.Context, animeID int64) ([]int64, error)
@@ -74,9 +69,6 @@ type Repository interface {
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 
-	// ListUsedX 取主表某筛选维度的在用值 (去重排序, 喂前端筛选下拉)。
-	ListUsedTypes(ctx context.Context) ([]string, error)
-	ListUsedStudios(ctx context.Context) ([]string, error)
 	ListUsedSeasons(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
@@ -296,29 +288,6 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	return r.listAndCount(base, offset, limit, order)
 }
 
-func (r *repository) ListBySeasonAndTags(ctx context.Context, season string, tagIDs []int64, offset, limit int) ([]*Anime, int64, error) {
-	if len(tagIDs) == 0 {
-		return r.ListBySeason(ctx, season, offset, limit)
-	}
-
-	subQuery := r.db.Table("anime_tags").
-		Select("anime_id").
-		Where("tag_id IN ?", tagIDs).
-		Group("anime_id").
-		Having("COUNT(DISTINCT tag_id) = ?", len(tagIDs))
-
-	base := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("season = ?", season).
-		Where("id IN (?)", subQuery)
-
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
 // ============ 子表查询 (Episode) ============
 
 func (r *repository) ListEpisodesByAnimeID(ctx context.Context, animeID int64) ([]*Episode, error) {
@@ -332,22 +301,6 @@ func (r *repository) ListEpisodesByAnimeID(ctx context.Context, animeID int64) (
 		return nil, err
 	}
 	return items, nil
-}
-
-func (r *repository) GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum int32) (*Episode, error) {
-	var e Episode
-
-	query := r.db.WithContext(ctx).
-		Where("anime_id = ? AND episode_num = ?", animeID, episodeNum)
-	err := query.Take(&e).Error
-
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &e, nil
 }
 
 // ============ 关联查询 (Tag ID) ============
@@ -380,28 +333,8 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return ids, nil
 }
 
-// ListUsedTypes / Studios / Seasons / Years 取主表单值列的在用值 (去重排序)。
+// ListUsedSeasons / Years 取主表单值列的在用值 (去重排序)。
 // 守"大后端小前端": 前端拿到干净的去重列表直接渲染下拉, 不自己聚合。
-
-func (r *repository) ListUsedTypes(ctx context.Context) ([]string, error) {
-	var out []string
-	err := r.db.WithContext(ctx).Model(&Anime{}).
-		Where("anime_type IS NOT NULL AND anime_type <> ''").
-		Distinct("anime_type").
-		Order("anime_type").
-		Pluck("anime_type", &out).Error
-	return out, err
-}
-
-func (r *repository) ListUsedStudios(ctx context.Context) ([]string, error) {
-	var out []string
-	err := r.db.WithContext(ctx).Model(&Anime{}).
-		Where("studio IS NOT NULL AND studio <> ''").
-		Distinct("studio").
-		Order("studio").
-		Pluck("studio", &out).Error
-	return out, err
-}
 
 func (r *repository) ListUsedSeasons(ctx context.Context) ([]string, error) {
 	var out []string

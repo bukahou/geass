@@ -33,13 +33,11 @@ type Page struct {
 	PageSize int
 }
 
-// Service 是 drama 资源的业务层接口 (16 个方法, 跟 anime.Service 1:1 对照少 2 多 1)。
+// Service 是 drama 资源的业务层接口。
 //
 // 关键差异 (跟 anime.Service):
-//   - 集数方法名为 ListEpisodeURLs / GetEpisodeURL (历史沿用; 2026-08-23 起
-//     改为读 drama_episodes 子表, 返回含标题的完整视图)
-//   - 删 ListByStudio / ListBySeason / ListByFilter (season+tags)
-//   - 加 ListByCountry / ListByCountryAndTags / ListByFilter (country+tags)
+//   - 集数方法名为 ListEpisodeURLs / GetEpisodeURL, 读 drama_episodes 子表, 返回含标题的完整视图
+//   - 没有 ListByStudio / ListBySeason; 有 ListByCountry
 type Service interface {
 	GetByID(ctx context.Context, id int64) (*DramaDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Drama, error)
@@ -53,14 +51,11 @@ type Service interface {
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
-	ListByFilter(ctx context.Context, country string, tagIDs []int64, page, pageSize int) (*Page, error)
 	// Query 全维度可组合筛选 (重构统一入口)。
 	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
 
 	ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeView, error)
 	GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeView, error)
-
-	GetTagIDs(ctx context.Context, dramaID int64) ([]int64, error)
 
 	// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
@@ -69,8 +64,6 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListUsedCountries 取 drama 在用地区 (去重 country code)。
 	ListUsedCountries(ctx context.Context) ([]string, error)
-	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
-	ListUsedTypes(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -234,35 +227,6 @@ func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) 
 	return s.paginate(ctx, page, pageSize, fetchFn)
 }
 
-// ListByFilter 4 种组合:
-//   - 仅 country         → ListByCountry
-//   - 仅 tags            → ListByTags
-//   - 都没有             → ListAll
-//   - 同时 country+tag   → repo.ListByCountryAndTags
-func (s *service) ListByFilter(ctx context.Context, country string, tagIDs []int64, page, pageSize int) (*Page, error) {
-	hasCountry := country != ""
-	hasTags := len(tagIDs) > 0
-
-	switch {
-	case hasCountry && !hasTags:
-		return s.ListByCountry(ctx, country, page, pageSize)
-	case !hasCountry && hasTags:
-		return s.ListByTags(ctx, tagIDs, page, pageSize)
-	case !hasCountry && !hasTags:
-		return s.ListAll(ctx, page, pageSize)
-	}
-
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
-		return s.repo.ListByCountryAndTags(ctx, country, tagIDs, offset, limit)
-	}
-
-	result, err := s.paginate(ctx, page, pageSize, fetchFn)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
 // ============ 集数 URL ============
 
 func (s *service) ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeView, error) {
@@ -291,10 +255,6 @@ func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum i
 
 // ============ 关联查询 (Tag ID) ============
 
-func (s *service) GetTagIDs(ctx context.Context, dramaID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByDramaID(ctx, dramaID)
-}
-
 // ListUsedTagIDs 取 drama 在用题材标签 (去重)。透传 repo。
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
@@ -303,11 +263,6 @@ func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 // ListUsedCountries 取 drama 在用地区 (去重 country code)。透传 repo。
 func (s *service) ListUsedCountries(ctx context.Context) ([]string, error) {
 	return s.repo.ListUsedCountries(ctx)
-}
-
-// ListUsedX 透传 repo, 取主表筛选维度在用值。
-func (s *service) ListUsedTypes(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedTypes(ctx)
 }
 
 func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {

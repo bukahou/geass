@@ -3,6 +3,7 @@ package drama
 import (
 	"context"
 	"errors"
+
 	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
@@ -37,7 +38,6 @@ type Repository interface {
 
 	// 标签筛选 (AND 语义, 跟 anime 子查询模式一致)
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
-	ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error)
 	// Query 全维度可组合筛选 (重构统一入口): 按非空字段动态叠加 AND 条件。
 	Query(ctx context.Context, f QueryFilter, offset, limit int) ([]*Drama, int64, error)
 
@@ -55,8 +55,6 @@ type Repository interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListUsedCountries 取所有【至少有一部 drama】的 country code (去重)。地区筛选器用。
 	ListUsedCountries(ctx context.Context) ([]string, error)
-	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
-	ListUsedTypes(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	// 统计变更 (原子自增/自减)
@@ -254,29 +252,6 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	return r.listAndCount(base, offset, limit, order)
 }
 
-func (r *repository) ListByCountryAndTags(ctx context.Context, country string, tagIDs []int64, offset, limit int) ([]*Drama, int64, error) {
-	if len(tagIDs) == 0 {
-		return r.ListByCountry(ctx, country, offset, limit)
-	}
-
-	subQuery := r.db.Table("drama_tags").
-		Select("drama_id").
-		Where("tag_id IN ?", tagIDs).
-		Group("drama_id").
-		Having("COUNT(DISTINCT tag_id) = ?", len(tagIDs))
-
-	base := r.db.WithContext(ctx).
-		Model(&Drama{}).
-		Where("country = ?", country).
-		Where("id IN (?)", subQuery)
-
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
 // ============ 关联查询 (Tag ID) ============
 
 // ListEpisodesByDramaID 取一部剧的全部集, 按集号升序 (跟 anime 同模式)。
@@ -333,17 +308,6 @@ func (r *repository) ListUsedCountries(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return countries, nil
-}
-
-// ListUsedTypes 取 drama 在用类型 (去重排序)。
-func (r *repository) ListUsedTypes(ctx context.Context) ([]string, error) {
-	var out []string
-	err := r.db.WithContext(ctx).Model(&Drama{}).
-		Where("drama_type IS NOT NULL AND drama_type <> ''").
-		Distinct("drama_type").
-		Order("drama_type").
-		Pluck("drama_type", &out).Error
-	return out, err
 }
 
 // ListUsedYears 取 drama 在用年份 (YEAR(release_date) 去重降序)。

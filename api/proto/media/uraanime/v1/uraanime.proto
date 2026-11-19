@@ -153,9 +153,6 @@ message QueryResponse { Page page = 1; }
 message GetURLRequest { int64 id = 1; }
 message GetURLResponse { string url = 1; }
 
-message GetTagIDsRequest { int64 ura_anime_id = 1; }
-message GetTagIDsResponse { repeated int64 tag_ids = 1; }
-
 // ListUsedTagIDs: 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。
 // 用途: lifan 题材筛选器 — 区别于按 tag_type 取的全量字典 (含死标签)。
 message ListUsedTagIDsRequest {}
@@ -231,7 +228,6 @@ service UraAnimeService {
   rpc GetURL(GetURLRequest) returns (GetURLResponse);
 
   // Tag ID
-  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
 
   // 统计变更
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

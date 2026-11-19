@@ -35,7 +35,7 @@ func Test清缓存_按类型清到真实的key(t *testing.T) {
 	keys := []string{
 		cache.OptsKey("uraanime", "ListUsedMakers"),
 		cache.OptsKey("uraanime", "ListUsedSeries"),
-		cache.OptsKey("anime", "ListUsedStudios"),
+		cache.OptsKey("anime", "used_seasons"),
 	}
 	for _, tc := range []struct {
 		adminType string

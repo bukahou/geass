@@ -3,9 +3,10 @@ package clip
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass/internal/media/shared"
 	"sort"
 	"strings"
+
+	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
 )

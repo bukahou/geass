@@ -120,14 +120,6 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[animev1.ListB
 	return connect.NewResponse(&animev1.ListByTagsResponse{Page: pageToProto(page)}), nil
 }
 
-func (a *API) ListByFilter(ctx context.Context, req *connect.Request[animev1.ListByFilterRequest]) (*connect.Response[animev1.ListByFilterResponse], error) {
-	page, err := a.svc.ListByFilter(ctx, req.Msg.GetSeason(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&animev1.ListByFilterResponse{Page: pageToProto(page)}), nil
-}
-
 // Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
 func (a *API) Query(ctx context.Context, req *connect.Request[animev1.QueryRequest]) (*connect.Response[animev1.QueryResponse], error) {
 	m := req.Msg
@@ -159,23 +151,7 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[animev1.L
 	return connect.NewResponse(&animev1.ListUsedTagIDsResponse{TagIds: ids}), nil
 }
 
-// ListUsedTypes / Studios / Seasons / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
-
-func (a *API) ListUsedTypes(ctx context.Context, req *connect.Request[animev1.ListUsedTypesRequest]) (*connect.Response[animev1.ListUsedTypesResponse], error) {
-	out, err := a.svc.ListUsedTypes(ctx)
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&animev1.ListUsedTypesResponse{Types: out}), nil
-}
-
-func (a *API) ListUsedStudios(ctx context.Context, req *connect.Request[animev1.ListUsedStudiosRequest]) (*connect.Response[animev1.ListUsedStudiosResponse], error) {
-	out, err := a.svc.ListUsedStudios(ctx)
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&animev1.ListUsedStudiosResponse{Studios: out}), nil
-}
+// ListUsedSeasons / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
 
 func (a *API) ListUsedSeasons(ctx context.Context, req *connect.Request[animev1.ListUsedSeasonsRequest]) (*connect.Response[animev1.ListUsedSeasonsResponse], error) {
 	out, err := a.svc.ListUsedSeasons(ctx)
@@ -194,36 +170,6 @@ func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[animev1.Li
 }
 
 // ============ 子表查询 ============
-
-func (a *API) ListEpisodes(ctx context.Context, req *connect.Request[animev1.ListEpisodesRequest]) (*connect.Response[animev1.ListEpisodesResponse], error) {
-	views, err := a.svc.GetEpisodes(ctx, req.Msg.GetAnimeId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	if views == nil {
-		return nil, notFound("anime")
-	}
-	return connect.NewResponse(&animev1.ListEpisodesResponse{Episodes: episodeViewsToProto(views)}), nil
-}
-
-func (a *API) GetEpisodeByNum(ctx context.Context, req *connect.Request[animev1.GetEpisodeByNumRequest]) (*connect.Response[animev1.GetEpisodeByNumResponse], error) {
-	view, err := a.svc.GetEpisodeByNum(ctx, req.Msg.GetAnimeId(), req.Msg.GetEpisodeNum())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	if view == nil {
-		return nil, notFound("episode")
-	}
-	return connect.NewResponse(&animev1.GetEpisodeByNumResponse{Episode: episodeViewToProto(view)}), nil
-}
-
-func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[animev1.GetTagIDsRequest]) (*connect.Response[animev1.GetTagIDsResponse], error) {
-	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetAnimeId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&animev1.GetTagIDsResponse{TagIds: ids}), nil
-}
 
 // ============ 统计变更 ============
 

@@ -89,8 +89,6 @@ const (
 	// MovieServiceListUsedYearsProcedure is the fully-qualified name of the MovieService's
 	// ListUsedYears RPC.
 	MovieServiceListUsedYearsProcedure = "/media.movie.v1.MovieService/ListUsedYears"
-	// MovieServiceGetTagIDsProcedure is the fully-qualified name of the MovieService's GetTagIDs RPC.
-	MovieServiceGetTagIDsProcedure = "/media.movie.v1.MovieService/GetTagIDs"
 	// MovieServiceIncrementViewCountProcedure is the fully-qualified name of the MovieService's
 	// IncrementViewCount RPC.
 	MovieServiceIncrementViewCountProcedure = "/media.movie.v1.MovieService/IncrementViewCount"
@@ -126,8 +124,6 @@ type MovieServiceClient interface {
 	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -241,12 +237,6 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(movieServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
-		getTagIDs: connect.NewClient[v1.GetTagIDsRequest, v1.GetTagIDsResponse](
-			httpClient,
-			baseURL+MovieServiceGetTagIDsProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("GetTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+MovieServiceIncrementViewCountProcedure,
@@ -286,7 +276,6 @@ type movieServiceClient struct {
 	listUsedCountries      *connect.Client[v1.ListUsedCountriesRequest, v1.ListUsedCountriesResponse]
 	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
-	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -372,11 +361,6 @@ func (c *movieServiceClient) ListUsedYears(ctx context.Context, req *connect.Req
 	return c.listUsedYears.CallUnary(ctx, req)
 }
 
-// GetTagIDs calls media.movie.v1.MovieService.GetTagIDs.
-func (c *movieServiceClient) GetTagIDs(ctx context.Context, req *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return c.getTagIDs.CallUnary(ctx, req)
-}
-
 // IncrementViewCount calls media.movie.v1.MovieService.IncrementViewCount.
 func (c *movieServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -416,8 +400,6 @@ type MovieServiceHandler interface {
 	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -527,12 +509,6 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(movieServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
-	movieServiceGetTagIDsHandler := connect.NewUnaryHandler(
-		MovieServiceGetTagIDsProcedure,
-		svc.GetTagIDs,
-		connect.WithSchema(movieServiceMethods.ByName("GetTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	movieServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		MovieServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -585,8 +561,6 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 			movieServiceListByYearHandler.ServeHTTP(w, r)
 		case MovieServiceListUsedYearsProcedure:
 			movieServiceListUsedYearsHandler.ServeHTTP(w, r)
-		case MovieServiceGetTagIDsProcedure:
-			movieServiceGetTagIDsHandler.ServeHTTP(w, r)
 		case MovieServiceIncrementViewCountProcedure:
 			movieServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case MovieServiceIncrementFavoriteCountProcedure:
@@ -664,10 +638,6 @@ func (UnimplementedMovieServiceHandler) ListByYear(context.Context, *connect.Req
 
 func (UnimplementedMovieServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedYears is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.GetTagIDs is not implemented"))
 }
 
 func (UnimplementedMovieServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

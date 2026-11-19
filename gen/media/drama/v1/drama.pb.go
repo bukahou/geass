@@ -1565,119 +1565,6 @@ func (x *QueryResponse) GetPage() *Page {
 	return nil
 }
 
-// ListByFilterRequest: country + tag_ids 组合 (替代 anime 的 season + tag_ids)。
-type ListByFilterRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Country       string                 `protobuf:"bytes,1,opt,name=country,proto3" json:"country,omitempty"`
-	TagIds        []int64                `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
-	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListByFilterRequest) Reset() {
-	*x = ListByFilterRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[24]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListByFilterRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListByFilterRequest) ProtoMessage() {}
-
-func (x *ListByFilterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[24]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListByFilterRequest.ProtoReflect.Descriptor instead.
-func (*ListByFilterRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{24}
-}
-
-func (x *ListByFilterRequest) GetCountry() string {
-	if x != nil {
-		return x.Country
-	}
-	return ""
-}
-
-func (x *ListByFilterRequest) GetTagIds() []int64 {
-	if x != nil {
-		return x.TagIds
-	}
-	return nil
-}
-
-func (x *ListByFilterRequest) GetPage() int32 {
-	if x != nil {
-		return x.Page
-	}
-	return 0
-}
-
-func (x *ListByFilterRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-type ListByFilterResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListByFilterResponse) Reset() {
-	*x = ListByFilterResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListByFilterResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListByFilterResponse) ProtoMessage() {}
-
-func (x *ListByFilterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListByFilterResponse.ProtoReflect.Descriptor instead.
-func (*ListByFilterResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *ListByFilterResponse) GetPage() *Page {
-	if x != nil {
-		return x.Page
-	}
-	return nil
-}
-
 // ListEpisodeURLs 取全部集 (子表标题 + 拼好的 URL)。
 // RPC 名保留 URLs 后缀是历史沿用, 现在返回的是含标题的完整视图。
 type ListEpisodeURLsRequest struct {
@@ -1689,7 +1576,7 @@ type ListEpisodeURLsRequest struct {
 
 func (x *ListEpisodeURLsRequest) Reset() {
 	*x = ListEpisodeURLsRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[26]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1701,7 +1588,7 @@ func (x *ListEpisodeURLsRequest) String() string {
 func (*ListEpisodeURLsRequest) ProtoMessage() {}
 
 func (x *ListEpisodeURLsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[26]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1714,7 +1601,7 @@ func (x *ListEpisodeURLsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEpisodeURLsRequest.ProtoReflect.Descriptor instead.
 func (*ListEpisodeURLsRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{26}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListEpisodeURLsRequest) GetDramaId() int64 {
@@ -1733,7 +1620,7 @@ type ListEpisodeURLsResponse struct {
 
 func (x *ListEpisodeURLsResponse) Reset() {
 	*x = ListEpisodeURLsResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[27]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1745,7 +1632,7 @@ func (x *ListEpisodeURLsResponse) String() string {
 func (*ListEpisodeURLsResponse) ProtoMessage() {}
 
 func (x *ListEpisodeURLsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[27]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1758,7 +1645,7 @@ func (x *ListEpisodeURLsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEpisodeURLsResponse.ProtoReflect.Descriptor instead.
 func (*ListEpisodeURLsResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{27}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListEpisodeURLsResponse) GetEpisodes() []*EpisodeView {
@@ -1779,7 +1666,7 @@ type GetEpisodeURLRequest struct {
 
 func (x *GetEpisodeURLRequest) Reset() {
 	*x = GetEpisodeURLRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[28]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1791,7 +1678,7 @@ func (x *GetEpisodeURLRequest) String() string {
 func (*GetEpisodeURLRequest) ProtoMessage() {}
 
 func (x *GetEpisodeURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[28]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1804,7 +1691,7 @@ func (x *GetEpisodeURLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEpisodeURLRequest.ProtoReflect.Descriptor instead.
 func (*GetEpisodeURLRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{28}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetEpisodeURLRequest) GetDramaId() int64 {
@@ -1830,7 +1717,7 @@ type GetEpisodeURLResponse struct {
 
 func (x *GetEpisodeURLResponse) Reset() {
 	*x = GetEpisodeURLResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[29]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +1729,7 @@ func (x *GetEpisodeURLResponse) String() string {
 func (*GetEpisodeURLResponse) ProtoMessage() {}
 
 func (x *GetEpisodeURLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[29]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,100 +1742,12 @@ func (x *GetEpisodeURLResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEpisodeURLResponse.ProtoReflect.Descriptor instead.
 func (*GetEpisodeURLResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{29}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetEpisodeURLResponse) GetEpisode() *EpisodeView {
 	if x != nil {
 		return x.Episode
-	}
-	return nil
-}
-
-type GetTagIDsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DramaId       int64                  `protobuf:"varint,1,opt,name=drama_id,json=dramaId,proto3" json:"drama_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTagIDsRequest) Reset() {
-	*x = GetTagIDsRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTagIDsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTagIDsRequest) ProtoMessage() {}
-
-func (x *GetTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetTagIDsRequest.ProtoReflect.Descriptor instead.
-func (*GetTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *GetTagIDsRequest) GetDramaId() int64 {
-	if x != nil {
-		return x.DramaId
-	}
-	return 0
-}
-
-type GetTagIDsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagIds        []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTagIDsResponse) Reset() {
-	*x = GetTagIDsResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTagIDsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTagIDsResponse) ProtoMessage() {}
-
-func (x *GetTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetTagIDsResponse.ProtoReflect.Descriptor instead.
-func (*GetTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *GetTagIDsResponse) GetTagIds() []int64 {
-	if x != nil {
-		return x.TagIds
 	}
 	return nil
 }
@@ -1964,7 +1763,7 @@ type ListUsedTagIDsRequest struct {
 
 func (x *ListUsedTagIDsRequest) Reset() {
 	*x = ListUsedTagIDsRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[32]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +1775,7 @@ func (x *ListUsedTagIDsRequest) String() string {
 func (*ListUsedTagIDsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[32]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +1788,7 @@ func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagIDsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{32}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{28}
 }
 
 type ListUsedTagIDsResponse struct {
@@ -2001,7 +1800,7 @@ type ListUsedTagIDsResponse struct {
 
 func (x *ListUsedTagIDsResponse) Reset() {
 	*x = ListUsedTagIDsResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[33]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2013,7 +1812,7 @@ func (x *ListUsedTagIDsResponse) String() string {
 func (*ListUsedTagIDsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[33]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,7 +1825,7 @@ func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagIDsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{33}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListUsedTagIDsResponse) GetTagIds() []int64 {
@@ -2055,7 +1854,7 @@ type ListUsedTagCountsRequest struct {
 
 func (x *ListUsedTagCountsRequest) Reset() {
 	*x = ListUsedTagCountsRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[34]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2067,7 +1866,7 @@ func (x *ListUsedTagCountsRequest) String() string {
 func (*ListUsedTagCountsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[34]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2080,7 +1879,7 @@ func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{34}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListUsedTagCountsRequest) GetLimit() int32 {
@@ -2100,7 +1899,7 @@ type TagCount struct {
 
 func (x *TagCount) Reset() {
 	*x = TagCount{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[35]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2112,7 +1911,7 @@ func (x *TagCount) String() string {
 func (*TagCount) ProtoMessage() {}
 
 func (x *TagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[35]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2125,7 +1924,7 @@ func (x *TagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagCount.ProtoReflect.Descriptor instead.
 func (*TagCount) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{35}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *TagCount) GetTagId() int64 {
@@ -2151,7 +1950,7 @@ type ListUsedTagCountsResponse struct {
 
 func (x *ListUsedTagCountsResponse) Reset() {
 	*x = ListUsedTagCountsResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[36]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2163,7 +1962,7 @@ func (x *ListUsedTagCountsResponse) String() string {
 func (*ListUsedTagCountsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[36]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2176,7 +1975,7 @@ func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{36}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListUsedTagCountsResponse) GetItems() []*TagCount {
@@ -2197,7 +1996,7 @@ type ListUsedCountriesRequest struct {
 
 func (x *ListUsedCountriesRequest) Reset() {
 	*x = ListUsedCountriesRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[37]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2209,7 +2008,7 @@ func (x *ListUsedCountriesRequest) String() string {
 func (*ListUsedCountriesRequest) ProtoMessage() {}
 
 func (x *ListUsedCountriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[37]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2222,7 +2021,7 @@ func (x *ListUsedCountriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedCountriesRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedCountriesRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{37}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{33}
 }
 
 type ListUsedCountriesResponse struct {
@@ -2234,7 +2033,7 @@ type ListUsedCountriesResponse struct {
 
 func (x *ListUsedCountriesResponse) Reset() {
 	*x = ListUsedCountriesResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[38]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2246,7 +2045,7 @@ func (x *ListUsedCountriesResponse) String() string {
 func (*ListUsedCountriesResponse) ProtoMessage() {}
 
 func (x *ListUsedCountriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[38]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2259,93 +2058,12 @@ func (x *ListUsedCountriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedCountriesResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedCountriesResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{38}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListUsedCountriesResponse) GetCountries() []string {
 	if x != nil {
 		return x.Countries
-	}
-	return nil
-}
-
-// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
-type ListUsedTypesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedTypesRequest) Reset() {
-	*x = ListUsedTypesRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedTypesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedTypesRequest) ProtoMessage() {}
-
-func (x *ListUsedTypesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedTypesRequest.ProtoReflect.Descriptor instead.
-func (*ListUsedTypesRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{39}
-}
-
-type ListUsedTypesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Types         []string               `protobuf:"bytes,1,rep,name=types,proto3" json:"types,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedTypesResponse) Reset() {
-	*x = ListUsedTypesResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedTypesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedTypesResponse) ProtoMessage() {}
-
-func (x *ListUsedTypesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedTypesResponse.ProtoReflect.Descriptor instead.
-func (*ListUsedTypesResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *ListUsedTypesResponse) GetTypes() []string {
-	if x != nil {
-		return x.Types
 	}
 	return nil
 }
@@ -2359,7 +2077,7 @@ type ListUsedYearsRequest struct {
 
 func (x *ListUsedYearsRequest) Reset() {
 	*x = ListUsedYearsRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[41]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2371,7 +2089,7 @@ func (x *ListUsedYearsRequest) String() string {
 func (*ListUsedYearsRequest) ProtoMessage() {}
 
 func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[41]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2384,7 +2102,7 @@ func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{41}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{35}
 }
 
 type ListUsedYearsResponse struct {
@@ -2396,7 +2114,7 @@ type ListUsedYearsResponse struct {
 
 func (x *ListUsedYearsResponse) Reset() {
 	*x = ListUsedYearsResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[42]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2408,7 +2126,7 @@ func (x *ListUsedYearsResponse) String() string {
 func (*ListUsedYearsResponse) ProtoMessage() {}
 
 func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[42]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2421,7 +2139,7 @@ func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{42}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListUsedYearsResponse) GetYears() []string {
@@ -2441,7 +2159,7 @@ type IncrementViewCountRequest struct {
 
 func (x *IncrementViewCountRequest) Reset() {
 	*x = IncrementViewCountRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[43]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2453,7 +2171,7 @@ func (x *IncrementViewCountRequest) String() string {
 func (*IncrementViewCountRequest) ProtoMessage() {}
 
 func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[43]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2466,7 +2184,7 @@ func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{43}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *IncrementViewCountRequest) GetId() int64 {
@@ -2484,7 +2202,7 @@ type IncrementViewCountResponse struct {
 
 func (x *IncrementViewCountResponse) Reset() {
 	*x = IncrementViewCountResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[44]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2496,7 +2214,7 @@ func (x *IncrementViewCountResponse) String() string {
 func (*IncrementViewCountResponse) ProtoMessage() {}
 
 func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[44]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2509,7 +2227,7 @@ func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{44}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{38}
 }
 
 type IncrementFavoriteCountRequest struct {
@@ -2521,7 +2239,7 @@ type IncrementFavoriteCountRequest struct {
 
 func (x *IncrementFavoriteCountRequest) Reset() {
 	*x = IncrementFavoriteCountRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[45]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2533,7 +2251,7 @@ func (x *IncrementFavoriteCountRequest) String() string {
 func (*IncrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[45]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2546,7 +2264,7 @@ func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{45}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *IncrementFavoriteCountRequest) GetId() int64 {
@@ -2564,7 +2282,7 @@ type IncrementFavoriteCountResponse struct {
 
 func (x *IncrementFavoriteCountResponse) Reset() {
 	*x = IncrementFavoriteCountResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[46]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2576,7 +2294,7 @@ func (x *IncrementFavoriteCountResponse) String() string {
 func (*IncrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[46]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2589,7 +2307,7 @@ func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{46}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{40}
 }
 
 type DecrementFavoriteCountRequest struct {
@@ -2601,7 +2319,7 @@ type DecrementFavoriteCountRequest struct {
 
 func (x *DecrementFavoriteCountRequest) Reset() {
 	*x = DecrementFavoriteCountRequest{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[47]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2613,7 +2331,7 @@ func (x *DecrementFavoriteCountRequest) String() string {
 func (*DecrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[47]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2626,7 +2344,7 @@ func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{47}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *DecrementFavoriteCountRequest) GetId() int64 {
@@ -2644,7 +2362,7 @@ type DecrementFavoriteCountResponse struct {
 
 func (x *DecrementFavoriteCountResponse) Reset() {
 	*x = DecrementFavoriteCountResponse{}
-	mi := &file_media_drama_v1_drama_proto_msgTypes[48]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2656,7 +2374,7 @@ func (x *DecrementFavoriteCountResponse) String() string {
 func (*DecrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_drama_v1_drama_proto_msgTypes[48]
+	mi := &file_media_drama_v1_drama_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2669,7 +2387,7 @@ func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{48}
+	return file_media_drama_v1_drama_proto_rawDescGZIP(), []int{42}
 }
 
 var File_media_drama_v1_drama_proto protoreflect.FileDescriptor
@@ -2780,13 +2498,6 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\x04page\x18\a \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\b \x01(\x05R\bpageSize\"9\n" +
 	"\rQueryResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.drama.v1.PageR\x04page\"y\n" +
-	"\x13ListByFilterRequest\x12\x18\n" +
-	"\acountry\x18\x01 \x01(\tR\acountry\x12\x17\n" +
-	"\atag_ids\x18\x02 \x03(\x03R\x06tagIds\x12\x12\n" +
-	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"@\n" +
-	"\x14ListByFilterResponse\x12(\n" +
 	"\x04page\x18\x01 \x01(\v2\x14.media.drama.v1.PageR\x04page\"3\n" +
 	"\x16ListEpisodeURLsRequest\x12\x19\n" +
 	"\bdrama_id\x18\x01 \x01(\x03R\adramaId\"R\n" +
@@ -2797,11 +2508,7 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\vepisode_num\x18\x02 \x01(\x05R\n" +
 	"episodeNum\"N\n" +
 	"\x15GetEpisodeURLResponse\x125\n" +
-	"\aepisode\x18\x01 \x01(\v2\x1b.media.drama.v1.EpisodeViewR\aepisode\"-\n" +
-	"\x10GetTagIDsRequest\x12\x19\n" +
-	"\bdrama_id\x18\x01 \x01(\x03R\adramaId\",\n" +
-	"\x11GetTagIDsResponse\x12\x17\n" +
-	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"\x17\n" +
+	"\aepisode\x18\x01 \x01(\v2\x1b.media.drama.v1.EpisodeViewR\aepisode\"\x17\n" +
 	"\x15ListUsedTagIDsRequest\"1\n" +
 	"\x16ListUsedTagIDsResponse\x12\x17\n" +
 	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"0\n" +
@@ -2815,9 +2522,6 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\x18ListUsedCountriesRequest\"9\n" +
 	"\x19ListUsedCountriesResponse\x12\x1c\n" +
 	"\tcountries\x18\x01 \x03(\tR\tcountries\"\x16\n" +
-	"\x14ListUsedTypesRequest\"-\n" +
-	"\x15ListUsedTypesResponse\x12\x14\n" +
-	"\x05types\x18\x01 \x03(\tR\x05types\"\x16\n" +
 	"\x14ListUsedYearsRequest\"-\n" +
 	"\x15ListUsedYearsResponse\x12\x14\n" +
 	"\x05years\x18\x01 \x03(\tR\x05years\"+\n" +
@@ -2837,7 +2541,7 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x16\n" +
 	"\x12ORDER_FIELD_RATING\x10\x04\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x052\x96\x10\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x052\x8b\x0e\n" +
 	"\fDramaService\x12J\n" +
 	"\aGetByID\x12\x1e.media.drama.v1.GetByIDRequest\x1a\x1f.media.drama.v1.GetByIDResponse\x12P\n" +
 	"\tListByIDs\x12 .media.drama.v1.ListByIDsRequest\x1a!.media.drama.v1.ListByIDsResponse\x12J\n" +
@@ -2851,16 +2555,13 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\vListByOrder\x12\".media.drama.v1.ListByOrderRequest\x1a#.media.drama.v1.ListByOrderResponse\x12S\n" +
 	"\n" +
 	"ListByTags\x12!.media.drama.v1.ListByTagsRequest\x1a\".media.drama.v1.ListByTagsResponse\x12D\n" +
-	"\x05Query\x12\x1c.media.drama.v1.QueryRequest\x1a\x1d.media.drama.v1.QueryResponse\x12Y\n" +
-	"\fListByFilter\x12#.media.drama.v1.ListByFilterRequest\x1a$.media.drama.v1.ListByFilterResponse\x12_\n" +
+	"\x05Query\x12\x1c.media.drama.v1.QueryRequest\x1a\x1d.media.drama.v1.QueryResponse\x12_\n" +
 	"\x0eListUsedTagIDs\x12%.media.drama.v1.ListUsedTagIDsRequest\x1a&.media.drama.v1.ListUsedTagIDsResponse\x12h\n" +
 	"\x11ListUsedTagCounts\x12(.media.drama.v1.ListUsedTagCountsRequest\x1a).media.drama.v1.ListUsedTagCountsResponse\x12h\n" +
 	"\x11ListUsedCountries\x12(.media.drama.v1.ListUsedCountriesRequest\x1a).media.drama.v1.ListUsedCountriesResponse\x12\\\n" +
-	"\rListUsedTypes\x12$.media.drama.v1.ListUsedTypesRequest\x1a%.media.drama.v1.ListUsedTypesResponse\x12\\\n" +
 	"\rListUsedYears\x12$.media.drama.v1.ListUsedYearsRequest\x1a%.media.drama.v1.ListUsedYearsResponse\x12b\n" +
 	"\x0fListEpisodeURLs\x12&.media.drama.v1.ListEpisodeURLsRequest\x1a'.media.drama.v1.ListEpisodeURLsResponse\x12\\\n" +
-	"\rGetEpisodeURL\x12$.media.drama.v1.GetEpisodeURLRequest\x1a%.media.drama.v1.GetEpisodeURLResponse\x12P\n" +
-	"\tGetTagIDs\x12 .media.drama.v1.GetTagIDsRequest\x1a!.media.drama.v1.GetTagIDsResponse\x12k\n" +
+	"\rGetEpisodeURL\x12$.media.drama.v1.GetEpisodeURLRequest\x1a%.media.drama.v1.GetEpisodeURLResponse\x12k\n" +
 	"\x12IncrementViewCount\x12).media.drama.v1.IncrementViewCountRequest\x1a*.media.drama.v1.IncrementViewCountResponse\x12w\n" +
 	"\x16IncrementFavoriteCount\x12-.media.drama.v1.IncrementFavoriteCountRequest\x1a..media.drama.v1.IncrementFavoriteCountResponse\x12w\n" +
 	"\x16DecrementFavoriteCount\x12-.media.drama.v1.DecrementFavoriteCountRequest\x1a..media.drama.v1.DecrementFavoriteCountResponseB\xaf\x01\n" +
@@ -2880,7 +2581,7 @@ func file_media_drama_v1_drama_proto_rawDescGZIP() []byte {
 }
 
 var file_media_drama_v1_drama_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_drama_v1_drama_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_media_drama_v1_drama_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_media_drama_v1_drama_proto_goTypes = []any{
 	(OrderField)(0),                        // 0: media.drama.v1.OrderField
 	(*Drama)(nil),                          // 1: media.drama.v1.Drama
@@ -2907,38 +2608,32 @@ var file_media_drama_v1_drama_proto_goTypes = []any{
 	(*ListByTagsResponse)(nil),             // 22: media.drama.v1.ListByTagsResponse
 	(*QueryRequest)(nil),                   // 23: media.drama.v1.QueryRequest
 	(*QueryResponse)(nil),                  // 24: media.drama.v1.QueryResponse
-	(*ListByFilterRequest)(nil),            // 25: media.drama.v1.ListByFilterRequest
-	(*ListByFilterResponse)(nil),           // 26: media.drama.v1.ListByFilterResponse
-	(*ListEpisodeURLsRequest)(nil),         // 27: media.drama.v1.ListEpisodeURLsRequest
-	(*ListEpisodeURLsResponse)(nil),        // 28: media.drama.v1.ListEpisodeURLsResponse
-	(*GetEpisodeURLRequest)(nil),           // 29: media.drama.v1.GetEpisodeURLRequest
-	(*GetEpisodeURLResponse)(nil),          // 30: media.drama.v1.GetEpisodeURLResponse
-	(*GetTagIDsRequest)(nil),               // 31: media.drama.v1.GetTagIDsRequest
-	(*GetTagIDsResponse)(nil),              // 32: media.drama.v1.GetTagIDsResponse
-	(*ListUsedTagIDsRequest)(nil),          // 33: media.drama.v1.ListUsedTagIDsRequest
-	(*ListUsedTagIDsResponse)(nil),         // 34: media.drama.v1.ListUsedTagIDsResponse
-	(*ListUsedTagCountsRequest)(nil),       // 35: media.drama.v1.ListUsedTagCountsRequest
-	(*TagCount)(nil),                       // 36: media.drama.v1.TagCount
-	(*ListUsedTagCountsResponse)(nil),      // 37: media.drama.v1.ListUsedTagCountsResponse
-	(*ListUsedCountriesRequest)(nil),       // 38: media.drama.v1.ListUsedCountriesRequest
-	(*ListUsedCountriesResponse)(nil),      // 39: media.drama.v1.ListUsedCountriesResponse
-	(*ListUsedTypesRequest)(nil),           // 40: media.drama.v1.ListUsedTypesRequest
-	(*ListUsedTypesResponse)(nil),          // 41: media.drama.v1.ListUsedTypesResponse
-	(*ListUsedYearsRequest)(nil),           // 42: media.drama.v1.ListUsedYearsRequest
-	(*ListUsedYearsResponse)(nil),          // 43: media.drama.v1.ListUsedYearsResponse
-	(*IncrementViewCountRequest)(nil),      // 44: media.drama.v1.IncrementViewCountRequest
-	(*IncrementViewCountResponse)(nil),     // 45: media.drama.v1.IncrementViewCountResponse
-	(*IncrementFavoriteCountRequest)(nil),  // 46: media.drama.v1.IncrementFavoriteCountRequest
-	(*IncrementFavoriteCountResponse)(nil), // 47: media.drama.v1.IncrementFavoriteCountResponse
-	(*DecrementFavoriteCountRequest)(nil),  // 48: media.drama.v1.DecrementFavoriteCountRequest
-	(*DecrementFavoriteCountResponse)(nil), // 49: media.drama.v1.DecrementFavoriteCountResponse
-	(*timestamppb.Timestamp)(nil),          // 50: google.protobuf.Timestamp
+	(*ListEpisodeURLsRequest)(nil),         // 25: media.drama.v1.ListEpisodeURLsRequest
+	(*ListEpisodeURLsResponse)(nil),        // 26: media.drama.v1.ListEpisodeURLsResponse
+	(*GetEpisodeURLRequest)(nil),           // 27: media.drama.v1.GetEpisodeURLRequest
+	(*GetEpisodeURLResponse)(nil),          // 28: media.drama.v1.GetEpisodeURLResponse
+	(*ListUsedTagIDsRequest)(nil),          // 29: media.drama.v1.ListUsedTagIDsRequest
+	(*ListUsedTagIDsResponse)(nil),         // 30: media.drama.v1.ListUsedTagIDsResponse
+	(*ListUsedTagCountsRequest)(nil),       // 31: media.drama.v1.ListUsedTagCountsRequest
+	(*TagCount)(nil),                       // 32: media.drama.v1.TagCount
+	(*ListUsedTagCountsResponse)(nil),      // 33: media.drama.v1.ListUsedTagCountsResponse
+	(*ListUsedCountriesRequest)(nil),       // 34: media.drama.v1.ListUsedCountriesRequest
+	(*ListUsedCountriesResponse)(nil),      // 35: media.drama.v1.ListUsedCountriesResponse
+	(*ListUsedYearsRequest)(nil),           // 36: media.drama.v1.ListUsedYearsRequest
+	(*ListUsedYearsResponse)(nil),          // 37: media.drama.v1.ListUsedYearsResponse
+	(*IncrementViewCountRequest)(nil),      // 38: media.drama.v1.IncrementViewCountRequest
+	(*IncrementViewCountResponse)(nil),     // 39: media.drama.v1.IncrementViewCountResponse
+	(*IncrementFavoriteCountRequest)(nil),  // 40: media.drama.v1.IncrementFavoriteCountRequest
+	(*IncrementFavoriteCountResponse)(nil), // 41: media.drama.v1.IncrementFavoriteCountResponse
+	(*DecrementFavoriteCountRequest)(nil),  // 42: media.drama.v1.DecrementFavoriteCountRequest
+	(*DecrementFavoriteCountResponse)(nil), // 43: media.drama.v1.DecrementFavoriteCountResponse
+	(*timestamppb.Timestamp)(nil),          // 44: google.protobuf.Timestamp
 }
 var file_media_drama_v1_drama_proto_depIdxs = []int32{
-	50, // 0: media.drama.v1.Drama.release_date:type_name -> google.protobuf.Timestamp
-	50, // 1: media.drama.v1.Drama.created_at:type_name -> google.protobuf.Timestamp
-	50, // 2: media.drama.v1.Drama.updated_at:type_name -> google.protobuf.Timestamp
-	50, // 3: media.drama.v1.Drama.end_date:type_name -> google.protobuf.Timestamp
+	44, // 0: media.drama.v1.Drama.release_date:type_name -> google.protobuf.Timestamp
+	44, // 1: media.drama.v1.Drama.created_at:type_name -> google.protobuf.Timestamp
+	44, // 2: media.drama.v1.Drama.updated_at:type_name -> google.protobuf.Timestamp
+	44, // 3: media.drama.v1.Drama.end_date:type_name -> google.protobuf.Timestamp
 	1,  // 4: media.drama.v1.DramaDetail.drama:type_name -> media.drama.v1.Drama
 	2,  // 5: media.drama.v1.DramaDetail.episodes:type_name -> media.drama.v1.EpisodeView
 	1,  // 6: media.drama.v1.Page.items:type_name -> media.drama.v1.Drama
@@ -2954,59 +2649,52 @@ var file_media_drama_v1_drama_proto_depIdxs = []int32{
 	4,  // 16: media.drama.v1.ListByTagsResponse.page:type_name -> media.drama.v1.Page
 	0,  // 17: media.drama.v1.QueryRequest.order_by:type_name -> media.drama.v1.OrderField
 	4,  // 18: media.drama.v1.QueryResponse.page:type_name -> media.drama.v1.Page
-	4,  // 19: media.drama.v1.ListByFilterResponse.page:type_name -> media.drama.v1.Page
-	2,  // 20: media.drama.v1.ListEpisodeURLsResponse.episodes:type_name -> media.drama.v1.EpisodeView
-	2,  // 21: media.drama.v1.GetEpisodeURLResponse.episode:type_name -> media.drama.v1.EpisodeView
-	36, // 22: media.drama.v1.ListUsedTagCountsResponse.items:type_name -> media.drama.v1.TagCount
-	5,  // 23: media.drama.v1.DramaService.GetByID:input_type -> media.drama.v1.GetByIDRequest
-	7,  // 24: media.drama.v1.DramaService.ListByIDs:input_type -> media.drama.v1.ListByIDsRequest
-	9,  // 25: media.drama.v1.DramaService.ListAll:input_type -> media.drama.v1.ListAllRequest
-	11, // 26: media.drama.v1.DramaService.ListByType:input_type -> media.drama.v1.ListByTypeRequest
-	13, // 27: media.drama.v1.DramaService.ListByCountry:input_type -> media.drama.v1.ListByCountryRequest
-	15, // 28: media.drama.v1.DramaService.ListByYear:input_type -> media.drama.v1.ListByYearRequest
-	17, // 29: media.drama.v1.DramaService.SearchByKeyword:input_type -> media.drama.v1.SearchByKeywordRequest
-	19, // 30: media.drama.v1.DramaService.ListByOrder:input_type -> media.drama.v1.ListByOrderRequest
-	21, // 31: media.drama.v1.DramaService.ListByTags:input_type -> media.drama.v1.ListByTagsRequest
-	23, // 32: media.drama.v1.DramaService.Query:input_type -> media.drama.v1.QueryRequest
-	25, // 33: media.drama.v1.DramaService.ListByFilter:input_type -> media.drama.v1.ListByFilterRequest
-	33, // 34: media.drama.v1.DramaService.ListUsedTagIDs:input_type -> media.drama.v1.ListUsedTagIDsRequest
-	35, // 35: media.drama.v1.DramaService.ListUsedTagCounts:input_type -> media.drama.v1.ListUsedTagCountsRequest
-	38, // 36: media.drama.v1.DramaService.ListUsedCountries:input_type -> media.drama.v1.ListUsedCountriesRequest
-	40, // 37: media.drama.v1.DramaService.ListUsedTypes:input_type -> media.drama.v1.ListUsedTypesRequest
-	42, // 38: media.drama.v1.DramaService.ListUsedYears:input_type -> media.drama.v1.ListUsedYearsRequest
-	27, // 39: media.drama.v1.DramaService.ListEpisodeURLs:input_type -> media.drama.v1.ListEpisodeURLsRequest
-	29, // 40: media.drama.v1.DramaService.GetEpisodeURL:input_type -> media.drama.v1.GetEpisodeURLRequest
-	31, // 41: media.drama.v1.DramaService.GetTagIDs:input_type -> media.drama.v1.GetTagIDsRequest
-	44, // 42: media.drama.v1.DramaService.IncrementViewCount:input_type -> media.drama.v1.IncrementViewCountRequest
-	46, // 43: media.drama.v1.DramaService.IncrementFavoriteCount:input_type -> media.drama.v1.IncrementFavoriteCountRequest
-	48, // 44: media.drama.v1.DramaService.DecrementFavoriteCount:input_type -> media.drama.v1.DecrementFavoriteCountRequest
-	6,  // 45: media.drama.v1.DramaService.GetByID:output_type -> media.drama.v1.GetByIDResponse
-	8,  // 46: media.drama.v1.DramaService.ListByIDs:output_type -> media.drama.v1.ListByIDsResponse
-	10, // 47: media.drama.v1.DramaService.ListAll:output_type -> media.drama.v1.ListAllResponse
-	12, // 48: media.drama.v1.DramaService.ListByType:output_type -> media.drama.v1.ListByTypeResponse
-	14, // 49: media.drama.v1.DramaService.ListByCountry:output_type -> media.drama.v1.ListByCountryResponse
-	16, // 50: media.drama.v1.DramaService.ListByYear:output_type -> media.drama.v1.ListByYearResponse
-	18, // 51: media.drama.v1.DramaService.SearchByKeyword:output_type -> media.drama.v1.SearchByKeywordResponse
-	20, // 52: media.drama.v1.DramaService.ListByOrder:output_type -> media.drama.v1.ListByOrderResponse
-	22, // 53: media.drama.v1.DramaService.ListByTags:output_type -> media.drama.v1.ListByTagsResponse
-	24, // 54: media.drama.v1.DramaService.Query:output_type -> media.drama.v1.QueryResponse
-	26, // 55: media.drama.v1.DramaService.ListByFilter:output_type -> media.drama.v1.ListByFilterResponse
-	34, // 56: media.drama.v1.DramaService.ListUsedTagIDs:output_type -> media.drama.v1.ListUsedTagIDsResponse
-	37, // 57: media.drama.v1.DramaService.ListUsedTagCounts:output_type -> media.drama.v1.ListUsedTagCountsResponse
-	39, // 58: media.drama.v1.DramaService.ListUsedCountries:output_type -> media.drama.v1.ListUsedCountriesResponse
-	41, // 59: media.drama.v1.DramaService.ListUsedTypes:output_type -> media.drama.v1.ListUsedTypesResponse
-	43, // 60: media.drama.v1.DramaService.ListUsedYears:output_type -> media.drama.v1.ListUsedYearsResponse
-	28, // 61: media.drama.v1.DramaService.ListEpisodeURLs:output_type -> media.drama.v1.ListEpisodeURLsResponse
-	30, // 62: media.drama.v1.DramaService.GetEpisodeURL:output_type -> media.drama.v1.GetEpisodeURLResponse
-	32, // 63: media.drama.v1.DramaService.GetTagIDs:output_type -> media.drama.v1.GetTagIDsResponse
-	45, // 64: media.drama.v1.DramaService.IncrementViewCount:output_type -> media.drama.v1.IncrementViewCountResponse
-	47, // 65: media.drama.v1.DramaService.IncrementFavoriteCount:output_type -> media.drama.v1.IncrementFavoriteCountResponse
-	49, // 66: media.drama.v1.DramaService.DecrementFavoriteCount:output_type -> media.drama.v1.DecrementFavoriteCountResponse
-	45, // [45:67] is the sub-list for method output_type
-	23, // [23:45] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	2,  // 19: media.drama.v1.ListEpisodeURLsResponse.episodes:type_name -> media.drama.v1.EpisodeView
+	2,  // 20: media.drama.v1.GetEpisodeURLResponse.episode:type_name -> media.drama.v1.EpisodeView
+	32, // 21: media.drama.v1.ListUsedTagCountsResponse.items:type_name -> media.drama.v1.TagCount
+	5,  // 22: media.drama.v1.DramaService.GetByID:input_type -> media.drama.v1.GetByIDRequest
+	7,  // 23: media.drama.v1.DramaService.ListByIDs:input_type -> media.drama.v1.ListByIDsRequest
+	9,  // 24: media.drama.v1.DramaService.ListAll:input_type -> media.drama.v1.ListAllRequest
+	11, // 25: media.drama.v1.DramaService.ListByType:input_type -> media.drama.v1.ListByTypeRequest
+	13, // 26: media.drama.v1.DramaService.ListByCountry:input_type -> media.drama.v1.ListByCountryRequest
+	15, // 27: media.drama.v1.DramaService.ListByYear:input_type -> media.drama.v1.ListByYearRequest
+	17, // 28: media.drama.v1.DramaService.SearchByKeyword:input_type -> media.drama.v1.SearchByKeywordRequest
+	19, // 29: media.drama.v1.DramaService.ListByOrder:input_type -> media.drama.v1.ListByOrderRequest
+	21, // 30: media.drama.v1.DramaService.ListByTags:input_type -> media.drama.v1.ListByTagsRequest
+	23, // 31: media.drama.v1.DramaService.Query:input_type -> media.drama.v1.QueryRequest
+	29, // 32: media.drama.v1.DramaService.ListUsedTagIDs:input_type -> media.drama.v1.ListUsedTagIDsRequest
+	31, // 33: media.drama.v1.DramaService.ListUsedTagCounts:input_type -> media.drama.v1.ListUsedTagCountsRequest
+	34, // 34: media.drama.v1.DramaService.ListUsedCountries:input_type -> media.drama.v1.ListUsedCountriesRequest
+	36, // 35: media.drama.v1.DramaService.ListUsedYears:input_type -> media.drama.v1.ListUsedYearsRequest
+	25, // 36: media.drama.v1.DramaService.ListEpisodeURLs:input_type -> media.drama.v1.ListEpisodeURLsRequest
+	27, // 37: media.drama.v1.DramaService.GetEpisodeURL:input_type -> media.drama.v1.GetEpisodeURLRequest
+	38, // 38: media.drama.v1.DramaService.IncrementViewCount:input_type -> media.drama.v1.IncrementViewCountRequest
+	40, // 39: media.drama.v1.DramaService.IncrementFavoriteCount:input_type -> media.drama.v1.IncrementFavoriteCountRequest
+	42, // 40: media.drama.v1.DramaService.DecrementFavoriteCount:input_type -> media.drama.v1.DecrementFavoriteCountRequest
+	6,  // 41: media.drama.v1.DramaService.GetByID:output_type -> media.drama.v1.GetByIDResponse
+	8,  // 42: media.drama.v1.DramaService.ListByIDs:output_type -> media.drama.v1.ListByIDsResponse
+	10, // 43: media.drama.v1.DramaService.ListAll:output_type -> media.drama.v1.ListAllResponse
+	12, // 44: media.drama.v1.DramaService.ListByType:output_type -> media.drama.v1.ListByTypeResponse
+	14, // 45: media.drama.v1.DramaService.ListByCountry:output_type -> media.drama.v1.ListByCountryResponse
+	16, // 46: media.drama.v1.DramaService.ListByYear:output_type -> media.drama.v1.ListByYearResponse
+	18, // 47: media.drama.v1.DramaService.SearchByKeyword:output_type -> media.drama.v1.SearchByKeywordResponse
+	20, // 48: media.drama.v1.DramaService.ListByOrder:output_type -> media.drama.v1.ListByOrderResponse
+	22, // 49: media.drama.v1.DramaService.ListByTags:output_type -> media.drama.v1.ListByTagsResponse
+	24, // 50: media.drama.v1.DramaService.Query:output_type -> media.drama.v1.QueryResponse
+	30, // 51: media.drama.v1.DramaService.ListUsedTagIDs:output_type -> media.drama.v1.ListUsedTagIDsResponse
+	33, // 52: media.drama.v1.DramaService.ListUsedTagCounts:output_type -> media.drama.v1.ListUsedTagCountsResponse
+	35, // 53: media.drama.v1.DramaService.ListUsedCountries:output_type -> media.drama.v1.ListUsedCountriesResponse
+	37, // 54: media.drama.v1.DramaService.ListUsedYears:output_type -> media.drama.v1.ListUsedYearsResponse
+	26, // 55: media.drama.v1.DramaService.ListEpisodeURLs:output_type -> media.drama.v1.ListEpisodeURLsResponse
+	28, // 56: media.drama.v1.DramaService.GetEpisodeURL:output_type -> media.drama.v1.GetEpisodeURLResponse
+	39, // 57: media.drama.v1.DramaService.IncrementViewCount:output_type -> media.drama.v1.IncrementViewCountResponse
+	41, // 58: media.drama.v1.DramaService.IncrementFavoriteCount:output_type -> media.drama.v1.IncrementFavoriteCountResponse
+	43, // 59: media.drama.v1.DramaService.DecrementFavoriteCount:output_type -> media.drama.v1.DecrementFavoriteCountResponse
+	41, // [41:60] is the sub-list for method output_type
+	22, // [22:41] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_media_drama_v1_drama_proto_init() }
@@ -3020,7 +2708,7 @@ func file_media_drama_v1_drama_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_drama_v1_drama_proto_rawDesc), len(file_media_drama_v1_drama_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   49,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

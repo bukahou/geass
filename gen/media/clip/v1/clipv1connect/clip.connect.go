@@ -65,8 +65,6 @@ const (
 	// ClipServiceListUsedActorsProcedure is the fully-qualified name of the ClipService's
 	// ListUsedActors RPC.
 	ClipServiceListUsedActorsProcedure = "/media.clip.v1.ClipService/ListUsedActors"
-	// ClipServiceGetTagIDsProcedure is the fully-qualified name of the ClipService's GetTagIDs RPC.
-	ClipServiceGetTagIDsProcedure = "/media.clip.v1.ClipService/GetTagIDs"
 	// ClipServiceIncrementViewCountProcedure is the fully-qualified name of the ClipService's
 	// IncrementViewCount RPC.
 	ClipServiceIncrementViewCountProcedure = "/media.clip.v1.ClipService/IncrementViewCount"
@@ -95,8 +93,6 @@ type ClipServiceClient interface {
 	// 演员筛选 (clip 独有)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
 	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -174,12 +170,6 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("ListUsedActors")),
 			connect.WithClientOptions(opts...),
 		),
-		getTagIDs: connect.NewClient[v1.GetTagIDsRequest, v1.GetTagIDsResponse](
-			httpClient,
-			baseURL+ClipServiceGetTagIDsProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("GetTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+ClipServiceIncrementViewCountProcedure,
@@ -213,7 +203,6 @@ type clipServiceClient struct {
 	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listByActor            *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
 	listUsedActors         *connect.Client[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse]
-	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -269,11 +258,6 @@ func (c *clipServiceClient) ListUsedActors(ctx context.Context, req *connect.Req
 	return c.listUsedActors.CallUnary(ctx, req)
 }
 
-// GetTagIDs calls media.clip.v1.ClipService.GetTagIDs.
-func (c *clipServiceClient) GetTagIDs(ctx context.Context, req *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return c.getTagIDs.CallUnary(ctx, req)
-}
-
 // IncrementViewCount calls media.clip.v1.ClipService.IncrementViewCount.
 func (c *clipServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -306,8 +290,6 @@ type ClipServiceHandler interface {
 	// 演员筛选 (clip 独有)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
 	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -381,12 +363,6 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("ListUsedActors")),
 		connect.WithHandlerOptions(opts...),
 	)
-	clipServiceGetTagIDsHandler := connect.NewUnaryHandler(
-		ClipServiceGetTagIDsProcedure,
-		svc.GetTagIDs,
-		connect.WithSchema(clipServiceMethods.ByName("GetTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	clipServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		ClipServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -427,8 +403,6 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 			clipServiceListByActorHandler.ServeHTTP(w, r)
 		case ClipServiceListUsedActorsProcedure:
 			clipServiceListUsedActorsHandler.ServeHTTP(w, r)
-		case ClipServiceGetTagIDsProcedure:
-			clipServiceGetTagIDsHandler.ServeHTTP(w, r)
 		case ClipServiceIncrementViewCountProcedure:
 			clipServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case ClipServiceIncrementFavoriteCountProcedure:
@@ -482,10 +456,6 @@ func (UnimplementedClipServiceHandler) ListByActor(context.Context, *connect.Req
 
 func (UnimplementedClipServiceHandler) ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListUsedActors is not implemented"))
-}
-
-func (UnimplementedClipServiceHandler) GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.GetTagIDs is not implemented"))
 }
 
 func (UnimplementedClipServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

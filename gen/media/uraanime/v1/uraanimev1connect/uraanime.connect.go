@@ -82,9 +82,6 @@ const (
 	UraAnimeServiceListUsedYearsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedYears"
 	// UraAnimeServiceGetURLProcedure is the fully-qualified name of the UraAnimeService's GetURL RPC.
 	UraAnimeServiceGetURLProcedure = "/media.uraanime.v1.UraAnimeService/GetURL"
-	// UraAnimeServiceGetTagIDsProcedure is the fully-qualified name of the UraAnimeService's GetTagIDs
-	// RPC.
-	UraAnimeServiceGetTagIDsProcedure = "/media.uraanime.v1.UraAnimeService/GetTagIDs"
 	// UraAnimeServiceIncrementViewCountProcedure is the fully-qualified name of the UraAnimeService's
 	// IncrementViewCount RPC.
 	UraAnimeServiceIncrementViewCountProcedure = "/media.uraanime.v1.UraAnimeService/IncrementViewCount"
@@ -119,8 +116,6 @@ type UraAnimeServiceClient interface {
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -234,12 +229,6 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("GetURL")),
 			connect.WithClientOptions(opts...),
 		),
-		getTagIDs: connect.NewClient[v1.GetTagIDsRequest, v1.GetTagIDsResponse](
-			httpClient,
-			baseURL+UraAnimeServiceGetTagIDsProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("GetTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+UraAnimeServiceIncrementViewCountProcedure,
@@ -279,7 +268,6 @@ type uraAnimeServiceClient struct {
 	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
-	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -365,11 +353,6 @@ func (c *uraAnimeServiceClient) GetURL(ctx context.Context, req *connect.Request
 	return c.getURL.CallUnary(ctx, req)
 }
 
-// GetTagIDs calls media.uraanime.v1.UraAnimeService.GetTagIDs.
-func (c *uraAnimeServiceClient) GetTagIDs(ctx context.Context, req *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return c.getTagIDs.CallUnary(ctx, req)
-}
-
 // IncrementViewCount calls media.uraanime.v1.UraAnimeService.IncrementViewCount.
 func (c *uraAnimeServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -408,8 +391,6 @@ type UraAnimeServiceHandler interface {
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -519,12 +500,6 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("GetURL")),
 		connect.WithHandlerOptions(opts...),
 	)
-	uraAnimeServiceGetTagIDsHandler := connect.NewUnaryHandler(
-		UraAnimeServiceGetTagIDsProcedure,
-		svc.GetTagIDs,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("GetTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	uraAnimeServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		UraAnimeServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -577,8 +552,6 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceListUsedYearsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceGetURLProcedure:
 			uraAnimeServiceGetURLHandler.ServeHTTP(w, r)
-		case UraAnimeServiceGetTagIDsProcedure:
-			uraAnimeServiceGetTagIDsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceIncrementViewCountProcedure:
 			uraAnimeServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case UraAnimeServiceIncrementFavoriteCountProcedure:
@@ -656,10 +629,6 @@ func (UnimplementedUraAnimeServiceHandler) ListUsedYears(context.Context, *conne
 
 func (UnimplementedUraAnimeServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.GetURL is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.GetTagIDs is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

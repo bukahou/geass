@@ -79,8 +79,6 @@ const (
 	AVServiceListUsedYearsProcedure = "/media.av.v1.AVService/ListUsedYears"
 	// AVServiceGetURLProcedure is the fully-qualified name of the AVService's GetURL RPC.
 	AVServiceGetURLProcedure = "/media.av.v1.AVService/GetURL"
-	// AVServiceGetTagIDsProcedure is the fully-qualified name of the AVService's GetTagIDs RPC.
-	AVServiceGetTagIDsProcedure = "/media.av.v1.AVService/GetTagIDs"
 	// AVServiceIncrementViewCountProcedure is the fully-qualified name of the AVService's
 	// IncrementViewCount RPC.
 	AVServiceIncrementViewCountProcedure = "/media.av.v1.AVService/IncrementViewCount"
@@ -118,8 +116,6 @@ type AVServiceClient interface {
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -245,12 +241,6 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("GetURL")),
 			connect.WithClientOptions(opts...),
 		),
-		getTagIDs: connect.NewClient[v1.GetTagIDsRequest, v1.GetTagIDsResponse](
-			httpClient,
-			baseURL+AVServiceGetTagIDsProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("GetTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+AVServiceIncrementViewCountProcedure,
@@ -292,7 +282,6 @@ type aVServiceClient struct {
 	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
-	getTagIDs              *connect.Client[v1.GetTagIDsRequest, v1.GetTagIDsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -388,11 +377,6 @@ func (c *aVServiceClient) GetURL(ctx context.Context, req *connect.Request[v1.Ge
 	return c.getURL.CallUnary(ctx, req)
 }
 
-// GetTagIDs calls media.av.v1.AVService.GetTagIDs.
-func (c *aVServiceClient) GetTagIDs(ctx context.Context, req *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return c.getTagIDs.CallUnary(ctx, req)
-}
-
 // IncrementViewCount calls media.av.v1.AVService.IncrementViewCount.
 func (c *aVServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -434,8 +418,6 @@ type AVServiceHandler interface {
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// Tag ID
-	GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -557,12 +539,6 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("GetURL")),
 		connect.WithHandlerOptions(opts...),
 	)
-	aVServiceGetTagIDsHandler := connect.NewUnaryHandler(
-		AVServiceGetTagIDsProcedure,
-		svc.GetTagIDs,
-		connect.WithSchema(aVServiceMethods.ByName("GetTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	aVServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		AVServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -619,8 +595,6 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListUsedYearsHandler.ServeHTTP(w, r)
 		case AVServiceGetURLProcedure:
 			aVServiceGetURLHandler.ServeHTTP(w, r)
-		case AVServiceGetTagIDsProcedure:
-			aVServiceGetTagIDsHandler.ServeHTTP(w, r)
 		case AVServiceIncrementViewCountProcedure:
 			aVServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case AVServiceIncrementFavoriteCountProcedure:
@@ -706,10 +680,6 @@ func (UnimplementedAVServiceHandler) ListUsedYears(context.Context, *connect.Req
 
 func (UnimplementedAVServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.GetURL is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) GetTagIDs(context.Context, *connect.Request[v1.GetTagIDsRequest]) (*connect.Response[v1.GetTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.GetTagIDs is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

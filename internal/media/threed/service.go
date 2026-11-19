@@ -45,7 +45,6 @@ type Service interface {
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
-	GetTagIDs(ctx context.Context, threedID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
@@ -150,10 +149,6 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 }
 
 // ============ Tag ID ============
-
-func (s *service) GetTagIDs(ctx context.Context, threedID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByThreedID(ctx, threedID)
-}
 
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)

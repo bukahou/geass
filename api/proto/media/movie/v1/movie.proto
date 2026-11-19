@@ -198,9 +198,6 @@ message ListByYearResponse { Page page = 1; }
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
 
-message GetTagIDsRequest { int64 movie_id = 1; }
-message GetTagIDsResponse { repeated int64 tag_ids = 1; }
-
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
 
@@ -244,7 +241,6 @@ service MovieService {
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);
 
   // Tag ID
-  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
 
   // 统计变更
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
