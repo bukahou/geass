@@ -83,3 +83,25 @@ func TestVerificationPepperRequired(t *testing.T) {
 		t.Error("RedisMasterName 应有默认值, 否则 Sentinel 模式漏配时错误信息不直观")
 	}
 }
+
+// 启用了吊销纪元时, 它的 TTL 短于 access token TTL 就拒绝启动 (纪元先过期, 被吊销的 token 会复活)。
+// 阳性对照: TTL 足够、或吊销未启用 (none) 时照常加载。
+func TestRevocationTTLMustCoverAccessTTL(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("GEASS_USER_REVOCATION_STORE", "redis")
+	t.Setenv("GEASS_REVOCATION_TTL", "1h")
+
+	t.Setenv("GEASS_USER_ACCESS_TTL", "7200")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("吊销 TTL 1h < access TTL 2h 应拒绝")
+	}
+	t.Setenv("GEASS_USER_ACCESS_TTL", "900")
+	if _, err := LoadConfig(); err != nil {
+		t.Fatalf("吊销 TTL 1h ≥ access TTL 15m 应通过: %v", err)
+	}
+	t.Setenv("GEASS_USER_ACCESS_TTL", "7200")
+	t.Setenv("GEASS_USER_REVOCATION_STORE", "none")
+	if _, err := LoadConfig(); err != nil {
+		t.Fatalf("吊销未启用时不校验 TTL: %v", err)
+	}
+}

@@ -117,6 +117,14 @@ func run() int {
 		}))
 	slog.Info("吊销纪元已装配", "store", cfg.RevocationStore,
 		"enabled", revocation.Enabled(), "prefix", cfg.RevocationKeyPrefix)
+	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
+	if !revocation.Enabled() {
+		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效",
+			"access_ttl_s", cfg.AccessTokenTTLSeconds)
+	}
+	if breachChecker == nil {
+		slog.Warn("泄露口令检查未启用: 设密码时不比对已泄露口令库", "breach_checker", cfg.BreachChecker)
+	}
 
 	// ---- 权限缓存 ----
 	//
