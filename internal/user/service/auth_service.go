@@ -361,7 +361,10 @@ func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID,
 		LoginStatus:   status,
 		FailureReason: failureReason,
 	}
-	_ = s.loginRepo.Insert(ctx, rec) // 失败仅丢日志, 不影响主流程
+	// 写不进只丢这一条登录记录, 不影响登录本身; 但要留痕
+	if err := s.loginRepo.Insert(ctx, rec); err != nil {
+		slog.WarnContext(ctx, "登录记录写入失败", "user_id", userID.String(), "login_status", status, "err", err)
+	}
 }
 
 // ============ Logout ============

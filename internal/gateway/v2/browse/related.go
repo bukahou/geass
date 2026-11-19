@@ -73,6 +73,7 @@ func buildGroups(ctx context.Context, self int64, gs []group) (api.RelatedResult
 			defer wg.Done()
 			cards, err := g.fetch(ctx)
 			if err != nil {
+				shared.LogDegraded(ctx, "browse.related.group", err, "group", g.key, "media_type", string(g.typ), "self", self)
 				// ⭐ 单组失败 = 该组省略, ⛔ 不取消其余组也不整体报错。
 				// 相关是锦上添花, 一个下游超时不该把作品页打成 500。
 				// (用 WaitGroup 而非 errgroup 正因为这里【永远不传播错误】——

@@ -25,11 +25,15 @@ import (
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
-func main() {
+func main() { os.Exit(run()) }
+
+// run 装配并运行服务, 返回进程退出码。
+// ⚠️ 失败时 return 而不是 os.Exit: os.Exit 不执行 defer, OTel 缓冲区里最后的 span 与日志 (往往正是错误现场) 会丢。
+func run() int {
 	otelShutdown, err := otelx.Init(context.Background())
 	if err != nil {
 		slog.Error("OTel 初始化失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	defer func() {
 		if err := otelShutdown(context.Background()); err != nil {
@@ -40,7 +44,7 @@ func main() {
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		slog.Error("加载配置失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	slog.Info("admin 服务启动中",
 		"grpc_port", cfg.GRPCPort,
@@ -52,7 +56,7 @@ func main() {
 	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 
 	// 缓存运维是附属能力: Redis 挂了只失去"清缓存/状态页", 分析照常。
@@ -62,7 +66,7 @@ func main() {
 		slog.Error("Redis 连接失败, 缓存运维功能暂不可用 —— 分析功能不受影响", "err", err)
 	} else if err != nil {
 		slog.Error("缓存【配置错误】, 拒绝启动 (这不会自愈, 需修配置)", "cache", cfg.Cache, "err", err)
-		os.Exit(1)
+		return 1
 	}
 	defer func() { _ = mediaCache.Close() }()
 
@@ -78,8 +82,9 @@ func main() {
 		server.WithKind(server.Kind(cfg.ServerKind)),
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // buildCache 返回 (cache, 是否真连上, err)。

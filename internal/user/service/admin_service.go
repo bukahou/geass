@@ -71,7 +71,11 @@ func (s *userService) BanUser(ctx context.Context, callerUserID, targetUserID bi
 	// 会让"停用"变成一个半截的状态: 登录被拒了, 但已有的会话还活着,
 	// 于是被停用的人靠手里的 refresh 可以一直续下去 —— 停用等于没停。
 	if !st.CanLogin() {
-		_ = s.sessionRepo.RevokeAllByUserID(ctx, targetUserID)
+		// ⚠️ 失败不中断封禁 —— 状态已改, refresh 时也会按 CanLogin 拦下; 但必须留痕
+		if err := s.sessionRepo.RevokeAllByUserID(ctx, targetUserID); err != nil {
+			slog.WarnContext(ctx, "封禁时吊销已有会话失败, 已有会话要到下次 refresh 才被拦下",
+				"user_id", targetUserID.String(), "status", status, "err", err)
+		}
 
 		// ⭐ 同时推进吊销纪元 —— 让【已签发的 access token】立即失效。
 		//
