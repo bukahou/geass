@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -514,5 +515,38 @@ func Test写入_缺作品id被拒(t *testing.T) {
 	}
 	if err := s.AddItem(ctx, user, 1, "anime", 3); err != nil {
 		t.Fatalf("对照: 正常 id 应能加入片单, 实际 %v", err)
+	}
+}
+
+type warnTally struct{ n int }
+
+func (w *warnTally) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelWarn }
+func (w *warnTally) Handle(context.Context, slog.Record) error    { w.n++; return nil }
+func (w *warnTally) WithAttrs([]slog.Attr) slog.Handler           { return w }
+func (w *warnTally) WithGroup(string) slog.Handler                { return w }
+
+// 「更新了」的两处降级 (取已看集数失败按没看过、取最新集数失败该类型不报) 都要留 WARN; 都成功时不记 (对照)。
+func Test更新_降级要留痕(t *testing.T) {
+	rec := &warnTally{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(rec))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
+	ok := fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8}}}
+
+	if _, err := NewLibraryService(repo, ok, fakeWatched{err: errors.New("history 挂了")}, nil).ListFollowUpdates(context.Background(), uid(t), nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if rec.n != 1 {
+		t.Fatalf("取已看集数失败应记一条 WARN, 实际 %d", rec.n)
+	}
+	rec.n = 0
+	if _, err := NewLibraryService(repo, ok, fakeWatched{}, nil).ListFollowUpdates(context.Background(), uid(t), nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if rec.n != 0 {
+		t.Fatalf("都成功时不该记 WARN, 实际 %d", rec.n)
 	}
 }
