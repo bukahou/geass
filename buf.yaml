@@ -11,6 +11,13 @@ modules:
 lint:
   use:
     - STANDARD          # Buf 推荐的 lint 集合 (字段命名 / package 路径 / file layout 等)
+  # 密码登录 (Login) 与第三方登录 (LoginWithIdentity) 的结果是同一件事 —— 一组 geass 自己签的令牌,
+  # 刻意共用 LoginResponse; 这两条规则只对 user.proto 放开。
+  ignore_only:
+    RPC_REQUEST_RESPONSE_UNIQUE:
+      - api/proto/user/v1/user.proto
+    RPC_RESPONSE_STANDARD_NAME:
+      - api/proto/user/v1/user.proto
 
 breaking:
   use:
