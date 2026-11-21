@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"github.com/bukahou/geass/pkg/redistarget"
 )
 
 // redisCache 是生产实现。两个构造函数分别对应单实例与 Sentinel,
@@ -36,11 +38,7 @@ var ErrUnavailable = errors.New("Redis 不可用")
 
 // NewRedisCache 用 Redis URL 构造单实例缓存 (本地起 redis 容器时用)。
 func NewRedisCache(redisURL string) (Cache, error) {
-	opt, err := redis.ParseURL(redisURL)
-	if err != nil {
-		return nil, fmt.Errorf("解析 Redis URL 失败: %w", err)
-	}
-	return newPingedCache(redis.NewClient(opt))
+	return newRedisCacheFor(redistarget.Target{Kind: string(redistarget.KindRedis), URL: redisURL})
 }
 
 // NewRedisSentinelCache 用 Sentinel 构造高可用缓存 (生产)。
@@ -48,38 +46,55 @@ func NewRedisCache(redisURL string) (Cache, error) {
 // masterName 须与 sentinel 配置里 `sentinel monitor <name>` 一致;
 // sentinelAddrs 应给全部 sentinel —— 只给一个等于把它变成新的单点。
 func NewRedisSentinelCache(masterName string, sentinelAddrs []string, db int) (Cache, error) {
-	masterName = strings.TrimSpace(masterName)
-	if masterName == "" {
-		return nil, errors.New("Redis Sentinel 缺少 master name")
-	}
-	addrs := sanitizeAddrs(sentinelAddrs)
-	if len(addrs) == 0 {
-		return nil, errors.New("Redis Sentinel 缺少 sentinel 地址列表")
-	}
-	return newPingedCache(redis.NewFailoverClient(&redis.FailoverOptions{
-		MasterName:    masterName,
-		SentinelAddrs: addrs,
-		DB:            db,
-	}))
+	return newRedisCacheFor(redistarget.Target{
+		Kind: string(redistarget.KindSentinel), MasterName: masterName, SentinelAddrs: sentinelAddrs, DB: db,
+	})
 }
 
-// sanitizeAddrs 去掉地址表里的空白与空项。
+// OpenOptional 按目标装配可选缓存, 是全项目缓存的唯一装配入口。
 //
-// 地址来自 ConfigMap 的逗号分隔串, env 库只按逗号切、不清洗。三种常见人为写法
-// 都会产出【畸形但非空】的地址: "a, b"→" b" / "a,,c"→"" / "a,"→""。
-// go-redis 不会把它们当配置错误, 而是拿着畸形地址反复重试。
-func sanitizeAddrs(in []string) []string {
-	out := make([]string, 0, len(in))
-	for _, a := range in {
-		if a = strings.TrimSpace(a); a != "" {
-			out = append(out, a)
-		}
+//	没配置        → noop, enabled=false
+//	配置写错      → error, 调用方拒绝启动 (这不会自愈)
+//	配了但连不上  → 照常返回 Redis 实现与 enabled=true, 记一条 WARN;
+//	                go-redis 在后台重连, 连上前每次读写都按未命中处理, Redis 恢复后自动生效
+//
+// enabled 供调用方区分「没配缓存」与「配了但此刻不可用」(后者由每次操作的结果体现)。
+func OpenOptional(t redistarget.Target, purpose string) (c Cache, enabled bool, err error) {
+	if !t.Enabled() {
+		return NewNoopCache(), false, nil
 	}
-	return out
+	c, err = newRedisCacheFor(t)
+	if errors.Is(err, ErrUnavailable) {
+		slog.Warn("Redis 暂时连不上, 带自动重连继续运行; 连上前按没有缓存处理",
+			"purpose", purpose, "kind", t.Kind, "err", err)
+		return c, true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return c, true, nil
 }
 
-// newPingedCache 启动期 ping 一次早失败 —— 配错地址宁可启动即炸,
-// 也好过"跑起来了但每次都未命中", 后者会安静地把缓存收益归零而无人察觉。
+// newRedisCacheFor 先校验配置 (错了返回非 ErrUnavailable 的错误), 再建客户端并 ping 一次。
+func newRedisCacheFor(t redistarget.Target) (Cache, error) {
+	if err := t.Validate(); err != nil {
+		return nil, err
+	}
+	if t.IsSentinel() {
+		return newPingedCache(redis.NewFailoverClient(&redis.FailoverOptions{
+			MasterName:    t.Master(),
+			SentinelAddrs: t.Addrs(),
+			DB:            t.DB,
+		}))
+	}
+	opt, err := redis.ParseURL(t.URL)
+	if err != nil {
+		return nil, fmt.Errorf("解析 Redis URL 失败: %w", err)
+	}
+	return newPingedCache(redis.NewClient(opt))
+}
+
+// newPingedCache 启动期 ping 一次, 只为区分「连上了」与「暂时连不上」并让调用方留痕。
 func newPingedCache(client *redis.Client) (Cache, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

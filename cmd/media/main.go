@@ -13,8 +13,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -25,6 +23,7 @@ import (
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/redistarget"
 	"github.com/bukahou/geass/pkg/server"
 
 	// _ import 触发各 server 实现包的 init() 注册到 Registry。
@@ -79,16 +78,13 @@ func run() int {
 	}
 	urlBuilder := shared.NewURLBuilder(cfg.CDNBaseURL)
 
-	// ---- cache.Cache 选实现 (按 env, Registry 风格) ----
-	// 缓存是【加速器】而非依赖: Redis 挂了服务照常提供内容, 只是每次直连数据库。
-	// 唯独配置写错要立刻炸 —— 那是部署事故, 不会自愈, 且静默降级会让人以为缓存在工作。
-	queryCache, err := buildCache(cfg)
-	if errors.Is(err, cache.ErrUnavailable) {
-		slog.Error("Redis 连接失败, 缓存暂不可用 —— 服务照常启动, 查询将直连数据库; "+
-			"go-redis 会后台重连, Redis 恢复后缓存自动生效, 无需重启",
-			"cache", cfg.Cache, "err", err)
-	} else if err != nil {
-		slog.Error("查询缓存【配置错误】, 拒绝启动 (这不会自愈, 需修配置)", "cache", cfg.Cache, "err", err)
+	// ---- 查询缓存 (可选: 没配不用, 配了连不上带重连继续, 配置写错拒绝启动) ----
+	queryCache, _, err := cache.OpenOptional(redistarget.Target{
+		Kind: cfg.Cache, URL: cfg.RedisURL,
+		MasterName: cfg.RedisMasterName, SentinelAddrs: cfg.RedisSentinelAddrs, DB: cfg.RedisDB,
+	}, "media 查询缓存")
+	if err != nil {
+		slog.Error("查询缓存配置错误, 拒绝启动", "cache", cfg.Cache, "err", err)
 		return 1
 	}
 	defer func() { _ = queryCache.Close() }()
@@ -108,21 +104,4 @@ func run() int {
 		return 1
 	}
 	return 0
-}
-
-// buildCache 按 env 选缓存实现 (Registry 风格, 与 user 服务的 buildBreachChecker 同构)。
-//
-// 默认 noop —— 本地开发不该被迫先起 Redis, 且 noop 与真实缓存走【同一条代码路径】,
-// 而不是靠 if 分支绕开缓存逻辑 (那样本地跑到的是另一条路, 线上才第一次执行缓存代码)。
-func buildCache(cfg config.Config) (cache.Cache, error) {
-	switch cfg.Cache {
-	case "redis-sentinel":
-		return cache.NewRedisSentinelCache(cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB)
-	case "redis":
-		return cache.NewRedisCache(cfg.RedisURL)
-	case "noop", "":
-		return cache.NewNoopCache(), nil
-	default:
-		return nil, fmt.Errorf("不支持的 cache 实现: %s", cfg.Cache)
-	}
 }

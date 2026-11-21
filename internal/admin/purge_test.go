@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"testing"
 	"time"
@@ -90,5 +91,33 @@ func Test清缓存_留审计事件(t *testing.T) {
 	}
 	if len(rec.events) != 1 || rec.events[0] != "media_cache.purged" {
 		t.Fatalf("应有一条 media_cache.purged 审计事件, 实际 %v", rec.events)
+	}
+}
+
+// downCache 模拟配了 Redis 但此刻连不上: 每次删除都报错。
+type downCache struct{ prefixCache }
+
+func (c *downCache) DeleteByPrefix(context.Context, string) (int, error) {
+	return 0, errors.New("dial tcp: connection refused")
+}
+
+// 配了 Redis 但此刻连不上: 清缓存回 Unavailable (与没配同属「清不了」), 不是参数错误。
+// 阳性对照: 类型名写错仍是参数错误。
+func Test清缓存_Redis连不上回Unavailable(t *testing.T) {
+	api := NewAPI(NewService(nil, &downCache{}, true))
+	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
+	req.Header().Set(MetadataKeyPermissions, "user:manage")
+	req.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")
+	_, err := api.PurgeMediaCache(context.Background(), req)
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("Redis 连不上时期望 Unavailable, 得到 %v (%v)", connect.CodeOf(err), err)
+	}
+
+	bad := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "不存在的类型"})
+	bad.Header().Set(MetadataKeyPermissions, "user:manage")
+	bad.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")
+	_, err = api.PurgeMediaCache(context.Background(), bad)
+	if connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("类型名写错期望 InvalidArgument, 得到 %v (%v)", connect.CodeOf(err), err)
 	}
 }
