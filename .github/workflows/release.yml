@@ -33,9 +33,8 @@ on:
     # ⚠️ workflow 文件的版本按【被推送分支】决定 —— 推 dev 用的是 dev 分支上的本文件。
     #    所以本文件只要在 dev 分支上, 就能对 dev 的 push 生效, 不必先合进 main。
     branches: [dev, main]
-    # 纯文档改动不触发发布。
-    # ⚠️ 这里是【唯一】该做 .md 排除的地方 —— 不要再往下面 paths-filter 的
-    # 各 filter 里塞 '!**/*.md'。原因见下方 filter 处的长注释。
+    # 纯文档改动不触发发布; 与代码混在同一次提交里时, 构建计划也按同一组规则忽略它们
+    # (.github/scripts/plan_release.py 的 IGNORED, 两处要一致)。
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -50,7 +49,9 @@ on:
 concurrency:
   # ⭐ 带 ref: dev 与 main 的发布互不排队 (两个环境本来就该能并行发)
   group: release-${{ github.ref }}
-  cancel-in-progress: false # release 不取消, 让每次合并都完整跑完
+  # release 不取消在跑的那次。⚠️ 排队中的那次仍会被更新的推送顶掉, 它改到的服务由下一次的
+  # 构建计划按「已部署 commit」补上 (见 plan job)。
+  cancel-in-progress: false
 
 env:
   VERSION: v1.0.0
@@ -65,17 +66,18 @@ jobs:
     name: plan
     runs-on: ubuntu-latest
     outputs:
-      services: ${{ steps.set-services.outputs.services }}
-      # ⚠️ 优先取 set-services 的值 (手动强制构建时它会覆盖 filter 的结果),
-      #    为空才回落到 path filter —— 顺序反了会让强制构建对前端失效。
-      web: ${{ steps.set-services.outputs.web || steps.filter.outputs.web }}
-      web-admin: ${{ steps.set-services.outputs.web-admin || steps.filter.outputs.web-admin }}
+      services: ${{ steps.plan.outputs.services }}
+      web: ${{ steps.plan.outputs.web }}
+      web-admin: ${{ steps.plan.outputs.web-admin }}
       env_dir: ${{ steps.env.outputs.dir }}
       tag_prefix: ${{ steps.env.outputs.prefix }}
       api_url: ${{ steps.env.outputs.api_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # 要和任意一个已部署的 commit 比较, 需要完整历史
+          fetch-depth: 0
 
       # ⭐ 分支 → 环境。三个输出一起定, 后面各 job 只消费不再判断分支,
       #    避免"有的 job 判断了有的没判断"这种半截分流。
@@ -93,142 +95,21 @@ jobs:
           fi
           echo "本次发布 → 环境目录 $(grep '^dir=' "$GITHUB_OUTPUT" | cut -d= -f2)"
 
-      - name: Path filter
-        id: filter
-        uses: dorny/paths-filter@v3
-        with:
-          # ⚠️⚠️ 必须显式指定 base, ⛔ 不能省。
-          #    paths-filter 的 base 默认是【仓库默认分支】(main), 只有当 base 与
-          #    被推送分支相同时它才改用"push 前的那个 commit"比较。
-          #    所以在 main 上跑没问题 (默认值恰好等于被推分支), 但在 dev 上跑会变成
-          #    「dev 与 main 的全部差异」—— dev 领先多少就算进来多少, 过滤形同虚设。
-          #    (atlhyper 实测踩过; 本仓此前只在 main 跑, 所以从未暴露。)
-          base: ${{ github.ref_name }}
-          filters: |
-            # ⚠️⚠️ 绝对不要在下面任何 filter 里加 '!**/*.md' 这类否定规则。
-            #
-            # paths-filter 默认 predicate-quantifier: some ——【任意一条规则命中即算命中】。
-            # 而 '!**/*.md' 的语义是"不是 markdown 文件", 于是任何一个非 .md 文件的改动
-            # 都会满足它, 让【每一个】带该规则的 filter 全部命中。
-            #
-            # 实测后果 (2026-08-29, commit 24df39f): 只改了 internal/user/config/config_test.go
-            # 一个文件, 却重建了全部 7 个镜像。CI 日志原文:
-            #     ##[group]Filter auth = true
-            #     Matching files:
-            #     internal/user/config/config_test.go [modified]
-            # 一个 user 的测试文件让 auth 命中 —— 命中的正是 '!**/*.md'。
-            #
-            # 也就是说这条规则不但没起到排除作用, 反而把"排除"写成了"包含",
-            # 使 filter 从加上它那天起就一直是全量触发。
-            # 改 .md 不触发发布, 现在由上方 on.push.paths-ignore 负责。
-            #
-            # 另一条刻意的排除仍然有效:
-            #   - gen/openapi/**: 只有 gateway 消费 (oapi-codegen 产的 REST DTO), 放全局
-            #     会让每次改 OpenAPI 都重建 6 个镜像 —— 已实测发生过一次
-            shared: &shared
-              - 'pkg/**'
-              - 'go.mod'
-              - 'go.sum'
-              - 'deploy/docker/**'
-              - '.github/workflows/release.yml'
-            auth:
-              - *shared
-              - 'cmd/auth/**'
-              - 'internal/auth/**'
-              - 'gen/auth/**'
-            user:
-              - *shared
-              - 'cmd/user/**'
-              - 'internal/user/**'
-              - 'gen/user/**'
-            media:
-              - *shared
-              - 'cmd/media/**'
-              - 'internal/media/**'
-              - 'gen/media/**'
-            history:
-              - *shared
-              - 'cmd/history/**'
-              - 'internal/history/**'
-              - 'gen/history/**'
-              - 'internal/mediaclient/**'
-            favorite:
-              - *shared
-              - 'cmd/favorite/**'
-              - 'internal/favorite/**'
-              - 'gen/favorite/**'
-              - 'internal/mediaclient/**'
-            library:
-              - *shared
-              - 'cmd/library/**'
-              - 'internal/library/**'
-              - 'gen/library/**'
-              # ⚠️ mediaclient 是 history/favorite/diary 三家共用的 enrich 门面,
-              # 改它三个服务都要重建。⛔ 漏了它的后果是"改了共享代码但只有一个
-              # 服务拿到新版本", 而三者行为不一致时很难想到是这里。
-              - 'internal/mediaclient/**'
-            # gateway 是 BFF, 编译期依赖**全部下游**的 gen 包 + 自己的 gen/openapi。
-            # 此前只经 shared 拿到 gen/openapi, 下游 proto 单独变更时 gateway 不会重建 ——
-            # 字段重命名一类的不兼容改动会让线上 gateway 与新下游对不上。
-            admin:
-              - *shared
-              - 'cmd/admin/**'
-              - 'internal/admin/**'
-              - 'gen/admin/**'
-            gateway:
-              - *shared
-              - 'cmd/gateway/**'
-              - 'internal/gateway/**'
-              - 'gen/openapi/**'
-              - 'gen/admin/**'
-              - 'gen/auth/**'
-              - 'gen/user/**'
-              - 'gen/media/**'
-              - 'gen/history/**'
-              - 'gen/favorite/**'
-              - 'gen/library/**'
-            # web 是前端 SSR 镜像 (SSR 为开发基准)。
-            # 不吃 *shared —— 那是 Go 侧的共享路径, 跟前端无关。
-            web:
-              - 'web/**'
-            web-admin:
-              - 'web-admin/**'
-
-      # ⭐ 手动强制构建 (workflow_dispatch 时填 services 输入)。
+      # ⭐ 每个服务以 config 仓 source-<服务>.json 记的【已部署 commit】为基准比较改动,
+      #    而不是只看本次推送: 本 workflow 每分支一个在跑、一个排队, 排队的那次会被后来者取消,
+      #    只看本次推送就会把被取消那次改到的服务静默漏建。构建失败的服务同理, 下次自动补上。
+      #    路径规则与判定都在脚本里 (唯一一份)。
       #
-      # 为什么需要它: path filter 只在"文件真的改了"时才建, 这是对的 ——
-      # 但有几种情况需要在【没有代码改动】的前提下补一次构建:
-      #   · 新环境刚建好, 某个服务还没有对应环境的镜像 (dev 的前端就是这样:
-      #     NEXT_PUBLIC_* 是 build-time 烙进去的, 必须用 dev 的域名重建一次)
-      #   · 上游基础镜像有安全更新, 想重建但源码没动
-      #   · 调 CI 本身时只想跑一个服务, 不想等 9 个
-      # ⛔ 替代做法是"改一行注释骗触发", 那会往仓库里塞无意义的提交 —— 不做。
-      - name: Build services array
-        id: set-services
+      #    手动强制构建 (workflow_dispatch 填 services) 用于没有代码改动也要补建的情况:
+      #    新环境缺镜像、基础镜像安全更新、调 CI 时只想跑一个服务。⛔ 不要改一行注释骗触发。
+      - name: Plan services
+        id: plan
         env:
-          FILTER_OUTPUTS: ${{ toJSON(steps.filter.outputs) }}
+          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          ENV_DIR: ${{ steps.env.outputs.dir }}
+          HEAD_SHA: ${{ github.sha }}
           FORCE: ${{ github.event.inputs.services }}
-        run: |
-          if [ -n "${FORCE}" ]; then
-            echo "⭐ 手动指定构建: ${FORCE}"
-            # 逗号分隔 → JSON 数组; web / web-admin 走各自的独立 job, 从数组里剔除
-            arr=$(echo "${FORCE}" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' \
-                  | jq -R . | jq -sc 'map(select(. != "web" and . != "web-admin"))')
-            echo "services=$arr"                                             >> "$GITHUB_OUTPUT"
-            # 按整项精确匹配 (grep -w 会把 web-admin 里的 web 也当成命中)
-            items=$(echo "${FORCE}" | tr ',' '\n' | sed 's/^ *//;s/ *$//')
-            echo "web=$(echo "$items" | grep -qx web && echo true || echo false)"             >> "$GITHUB_OUTPUT"
-            echo "web-admin=$(echo "$items" | grep -qx web-admin && echo true || echo false)" >> "$GITHUB_OUTPUT"
-            echo "Go 服务: $arr"
-            exit 0
-          fi
-          echo "原始 filter outputs: $FILTER_OUTPUTS"
-          # 从 outputs 里挑 value="true" 的 key, 排除两个非 Go 服务的 key:
-          #   shared —— YAML anchor, 不是服务名
-          #   web    —— 前端 SSR 镜像走独立 job (不同 Dockerfile 与构建链), 见 Job 3
-          arr=$(echo "$FILTER_OUTPUTS" | jq -c '[to_entries[] | select(.value=="true") | .key] | map(select(. != "shared" and . != "web" and . != "web-admin"))')
-          echo "services=$arr" >> "$GITHUB_OUTPUT"
-          echo "改动的服务: $arr"
+        run: python3 .github/scripts/plan_release.py
 
   # ---------------------------------------------------------
   # Job 1.5: 测试 —— 复用 test.yml, 红了下面所有构建 job 都不跑
