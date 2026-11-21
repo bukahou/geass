@@ -171,6 +171,11 @@ jobs:
         working-directory: web
         run: npx tsc --noEmit
 
+      # Next 16 起由 eslint 直接跑 Next 官方规则集 (只有错误才让 CI 失败, 警告留在日志里)
+      - name: web — lint
+        working-directory: web
+        run: npm run lint
+
       - name: web — i18n
         working-directory: web
         run: npm run check:i18n
@@ -189,3 +194,7 @@ jobs:
       - name: web-admin — typecheck
         working-directory: web-admin
         run: npx tsc --noEmit
+
+      - name: web-admin — lint
+        working-directory: web-admin
+        run: npm run lint

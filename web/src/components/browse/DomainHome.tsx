@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Play, RefreshCw } from "lucide-react";
-import type { MediaCard, MediaType } from "@/api/v2/generated/model";
+import type { MediaType } from "@/api/v2/generated/model";
 import { useSwapStore } from "@/store/swapStore";
 import { useTranslations } from "next-intl";
 import { getLibraryOverview } from "@/api/v2/generated/browse/browse";

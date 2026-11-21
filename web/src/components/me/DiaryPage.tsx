@@ -55,7 +55,6 @@ function DiaryContent() {
   const pathname = usePathname();
   const now = currentMonth();
   const month = validMonth(useSearchParams().get("month")) ?? now;
-  const [y, m] = month.split("-").map(Number);
   const go = (next: string) => router.push(next === now ? pathname : `${pathname}?month=${next}`, { scroll: false });
 
   // 上月 / 本月 / 下月; ⛔ 不能翻到未来的月份 —— 那里必然是空的

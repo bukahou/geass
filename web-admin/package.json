@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
-    "tsc": "tsc --noEmit"
+    "tsc": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
     "axios": "^1.12.2",
@@ -22,6 +23,8 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.3",
     "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.1.1",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3"
   }

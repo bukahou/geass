@@ -56,7 +56,9 @@ export function HomeHero() {
     const seen = new Set<string>();
     const add = (p: Pick) => {
       const k = `${p.card.mediaType}-${p.card.mediaId}`;
-      if (!seen.has(k) && picks.length < 4) (seen.add(k), picks.push(p));
+      if (seen.has(k) || picks.length >= 4) return;
+      seen.add(k);
+      picks.push(p);
     };
     for (const s of cont?.items ?? [])
       if (s.card)
