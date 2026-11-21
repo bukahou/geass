@@ -116,7 +116,22 @@ type Config struct {
 	// 顺手改变生产行为; 那种改动应当是一次显式的、单独的决定。
 	// ⛔ 所以这里的 "all" 不是「推荐值」, 只是「现状」。
 	RegisterAdmission string `env:"GEASS_USER_REGISTER_ADMISSION" envDefault:"all"`
+
+	// ========== 定期清理 (只增不减的表要有上限) ==========
+	//
+	// 由进程内的清理器按 RetentionInterval 跑 (见 internal/user/retention)。
+	// 保留期至少 24 小时 (LoadConfig 校验): 登录失败计数的保留期必须显著长于最长退避窗口,
+	// 否则清理等于替攻击者重置计数; 其余表太短会让用户刚看到的记录消失。
+	RetentionInterval      time.Duration `env:"GEASS_USER_RETENTION_INTERVAL"      envDefault:"6h"`
+	RetentionFailures      time.Duration `env:"GEASS_USER_RETENTION_FAILURES"      envDefault:"720h"`
+	RetentionVerifications time.Duration `env:"GEASS_USER_RETENTION_VERIFICATIONS" envDefault:"720h"`
+	RetentionSessions      time.Duration `env:"GEASS_USER_RETENTION_SESSIONS"      envDefault:"720h"`
+	// 登录历史用户在「登录记录」页看得到, 保留期单独定
+	RetentionLogins time.Duration `env:"GEASS_USER_RETENTION_LOGINS" envDefault:"4320h"`
 }
+
+// minRetention 是各表保留期的下限。
+const minRetention = 24 * time.Hour
 
 func LoadConfig() (Config, error) {
 	cfg := Config{}
@@ -127,6 +142,16 @@ func LoadConfig() (Config, error) {
 	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {
 		return cfg, fmt.Errorf("GEASS_REVOCATION_TTL (%s) 短于 access token TTL (%s): 纪元先过期, 被吊销的 token 会复活",
 			cfg.RevocationTTL, access)
+	}
+	for name, keep := range map[string]time.Duration{
+		"GEASS_USER_RETENTION_FAILURES":      cfg.RetentionFailures,
+		"GEASS_USER_RETENTION_VERIFICATIONS": cfg.RetentionVerifications,
+		"GEASS_USER_RETENTION_SESSIONS":      cfg.RetentionSessions,
+		"GEASS_USER_RETENTION_LOGINS":        cfg.RetentionLogins,
+	} {
+		if keep < minRetention {
+			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
+		}
 	}
 	return cfg, nil
 }
