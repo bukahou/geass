@@ -183,7 +183,8 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 	// 若写成 withAccessLog(withTracing(h)), 访问日志位于外层, 读到的是尚未
 	// 注入 span 的旧 ctx, TraceId 恒为空。
 	// 这个错误上线过一次: 日志正常上报但 ClickHouse 里 with_trace 全是 0。
-	return srv.Run(ctx, cfg, withTracing(withAccessLog(handler)))
+	// 健康检查在最外层 (见 withHealth): 探针请求不进追踪与访问日志。
+	return srv.Run(ctx, cfg, withHealth(withTracing(withAccessLog(handler))))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。
