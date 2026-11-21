@@ -7,8 +7,10 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 /** 「2 小时 42 分」/「42 分钟」 */
 export function formatDuration(seconds: number | undefined, t: Translate): string | null {
   if (!seconds || seconds <= 0) return null;
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
+  // 先四舍五入到分钟再拆小时: 先拆再舍会出现「2 小时 60 分」
+  const total = Math.round(seconds / 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
   return h > 0 ? t("duration.hm", { h, m }) : t("duration.m", { m });
 }
 

@@ -176,6 +176,11 @@ jobs:
         working-directory: web
         run: npm run lint
 
+      # 纯函数单测 (vitest): 跳转校验 safeNext 这类安全函数必须在这里真的跑
+      - name: web — unit tests
+        working-directory: web
+        run: npm test
+
       - name: web — i18n
         working-directory: web
         run: npm run check:i18n
@@ -198,3 +203,7 @@ jobs:
       - name: web-admin — lint
         working-directory: web-admin
         run: npm run lint
+
+      - name: web-admin — unit tests
+        working-directory: web-admin
+        run: npm test
