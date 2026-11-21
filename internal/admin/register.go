@@ -11,10 +11,10 @@ import (
 
 // Register 装配 admin 三层 (repo → service → API handler) 并注册到 mux。
 //
-// c/cacheReady 由 cmd/admin/main.go 装配注入 (Redis 不可达时降级为 noop + false)。
-func Register(mux *http.ServeMux, db *gorm.DB, c cache.Cache, cacheReady bool) {
+// c/cacheEnabled 由 cmd/admin/main.go 经 cache.OpenOptional 装配注入 (没配 Redis 时为 noop + false)。
+func Register(mux *http.ServeMux, db *gorm.DB, c cache.Cache, cacheEnabled bool) {
 	repo := NewRepository(db)
-	svc := NewService(repo, c, cacheReady)
+	svc := NewService(repo, c, cacheEnabled)
 	api := NewAPI(svc)
 
 	path, handler := adminv1connect.NewAdminServiceHandler(api)
