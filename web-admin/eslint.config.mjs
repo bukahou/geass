@@ -14,6 +14,6 @@ export default defineConfig([
       "react-hooks/refs": "warn",
     },
   },
-  // 构建产物不查
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // 生成物与构建产物不查: 生成物由 orval 产出, 改契约后重新生成, ⛔ 不手改
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/api/generated/**"]),
 ]);
