@@ -106,6 +106,8 @@ function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: 
   const next = episodes.find((e) => currentNum !== null && e.num > currentNum);
   const [descOpen, setDescOpen] = useState(false);
 
+  // ⭐ 进度这次取不到 (history 故障): 不续播、不上报 —— ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度
+  const progressUnavailable = !!myState?.progressUnavailable;
   // ⭐ 续播: 只有"正要播的就是上次那一集且没看完"才从上次的位置开始
   const startAt =
     myState && !myState.isCompleted && (!multi || myState.episode === currentNum) ? myState.watchedSeconds : undefined;
@@ -134,7 +136,7 @@ function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: 
           <VideoPlayer
             key={current.url}
             src={current.url}
-            target={{ mediaType: card.mediaType, mediaId: card.mediaId, episode: multi ? current.num : undefined }}
+            target={progressUnavailable ? null : { mediaType: card.mediaType, mediaId: card.mediaId, episode: multi ? current.num : undefined }}
             startAt={startAt}
             onEnded={next ? () => play(next.num) : undefined}
           />
@@ -148,6 +150,7 @@ function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: 
           </button>
         )}
       </div>
+      {progressUnavailable && <p className="w-note">{t("progressUnavailable")}</p>}
 
       <section className="w-info">
         <span className={cn("w-poster", coverAspect(card.mediaType) > 1 && "wide")}>

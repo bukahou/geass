@@ -19,7 +19,8 @@ import { usePlaybackReporter, type PlaybackTarget } from "./usePlaybackReporter"
 
 interface VideoPlayerProps {
   src: string;
-  target: PlaybackTarget;
+  /** 上报目标; null = 这次播放不上报 (进度取不到时, 免得覆盖库里的真实位置) */
+  target: PlaybackTarget | null;
   /** 续播起点 (秒); 0 或缺省 = 从头 */
   startAt?: number;
   onEnded?: () => void;

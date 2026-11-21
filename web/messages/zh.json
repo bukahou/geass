@@ -255,6 +255,7 @@
       "sameCategory": "同一分类"
     },
     "unavailable": "暂不可播（资源还没转码完）",
+    "progressUnavailable": "观看进度暂时取不到：这次播放从头开始，也不会记录进度",
     "fromFirst": "从第 1 集开始",
     "collapse": "收起",
     "expand": "展开",

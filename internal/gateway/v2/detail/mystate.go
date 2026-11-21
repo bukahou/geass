@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 
+	"connectrpc.com/connect"
+
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
@@ -31,12 +33,14 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	}
 
 	var (
-		wg     sync.WaitGroup
-		item   *historyv1.HistoryItem
-		fav    *bool
-		canFav *bool
-		follow *bool
-		canFol *bool
+		wg   sync.WaitGroup
+		item *historyv1.HistoryItem
+		// progressDown: 进度调用失败 (⛔ 不含 NotFound —— 那是「没看过」的正常结果)
+		progressDown bool
+		fav          *bool
+		canFav       *bool
+		follow       *bool
+		canFol       *bool
 	)
 	wg.Add(3)
 	go func() {
@@ -48,6 +52,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 			&historyv1.GetProgressRequest{MediaType: down, MediaId: id}))
 		if err != nil {
 			shared.LogDegraded(ctx, "detail.myState.progress", err, "media_type", string(mt), "media_id", id)
+			progressDown = connect.CodeOf(err) != connect.CodeNotFound
 			return
 		}
 		item = r.Msg.GetItem()
@@ -96,11 +101,16 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	}()
 	wg.Wait()
 
-	if item == nil && canFav == nil && canFol == nil {
-		// 三边都没拿到 → 整个省略。
+	if item == nil && canFav == nil && canFol == nil && !progressDown {
+		// 三边都没拿到、也没有要告诉客户端的故障 → 整个省略。
 		return nil
 	}
 	s := &api.MyMediaState{}
+	// ⭐ 进度取不到要明说: 客户端据此暂停上报, ⛔ 否则从头播放的位置会覆盖库里的真实进度
+	if progressDown {
+		v := true
+		s.ProgressUnavailable = &v
+	}
 	if canFav != nil {
 		s.CanFavorite = canFav
 	}
