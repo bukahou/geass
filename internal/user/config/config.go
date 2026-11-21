@@ -60,10 +60,12 @@ type Config struct {
 	// 与"所有人的口令都很好"完全无法区分。所以启动日志会打出
 	// 当前实现名(见 register.go 的 "口令策略已装配"), 那是唯一的可见性。
 	//
-	//	"noop"   不检查 (默认)
+	//	"noop"   不检查
 	//	"pwned"  在线 HIBP Range API (k-anonymity, 只发 SHA-1 前 5 位)
 	//	"local"  离线数据集, 需同时配 BreachDataPath
-	BreachChecker string `env:"GEASS_USER_BREACH_CHECKER" envDefault:"noop"`
+	//
+	// ⛔ 无缺省值: 安全开关取哪一边由每个部署显式决定 (本地值在 geass.env), 缺了启动失败。
+	BreachChecker string `env:"GEASS_USER_BREACH_CHECKER,required,notEmpty"`
 
 	// BreachDataPath 离线数据集路径 (仅 BreachChecker=local 时用)。
 	BreachDataPath string `env:"GEASS_USER_BREACH_DATA_PATH"`
@@ -74,8 +76,8 @@ type Config struct {
 	// ⛔ 两侧的 Redis 与 key 前缀必须完全一致 —— 一边写一边读不到,
 	// 症状是"吊销永远不生效", 而两边各自看都健康。
 	//
-	//	"none" / "redis" / "redis-sentinel"
-	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE" envDefault:"none"`
+	//	"none" / "redis" / "redis-sentinel"  (⛔ 无缺省值, 每个部署显式设)
+	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE,required,notEmpty"`
 
 	// ⚠️ 这两个与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
 	// 就是为了让"两侧必须一致"这件事在配置层面【难以写错】。
@@ -89,8 +91,8 @@ type Config struct {
 	// ⛔ 整段设计【适用于零行代码】, 一直走的是"每次查库"。
 	// 批次三接 Redis 时一并接上。
 	//
-	//	"none" (默认, 每次查库) / "redis" / "redis-sentinel"
-	PermCache string `env:"GEASS_USER_PERM_CACHE" envDefault:"none"`
+	//	"none" (每次查库) / "redis" / "redis-sentinel"  (⛔ 无缺省值, 每个部署显式设)
+	PermCache string `env:"GEASS_USER_PERM_CACHE,required,notEmpty"`
 
 	// ========== 邮件 ==========
 	// Mailer: "smtp" (默认, 真发邮件) / "noop" (console 输出, 本地开发用)
