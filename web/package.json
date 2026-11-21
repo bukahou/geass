@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "gen:api": "orval",
     "check:i18n": "node scripts/check-i18n.mjs"
   },
@@ -28,6 +28,8 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.1.1",
     "orval": "^8.13.0",
     "typescript": "^5.9.3"
   }

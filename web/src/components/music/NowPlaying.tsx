@@ -197,8 +197,8 @@ function Lyrics({ time }: { time: number }) {
     const top = row.offsetTop - el.clientHeight / 2 + row.clientHeight / 2;
     el.scrollTo({ top, behavior: force || Math.abs(el.scrollTop - top) > el.clientHeight ? "auto" : smoothOrInstant() });
   };
-  useEffect(() => center(false), [current]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => center(true), [lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => center(false), [current]);
+  useEffect(() => center(true), [lines]);
   // 手动滚动的 4 秒到期后回到当前行
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -208,7 +208,7 @@ function Lyrics({ time }: { time: number }) {
       }
     }, 500);
     return () => window.clearInterval(id);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // 逐字填充: 每帧按本行与下一行的时间算进度, 只写当前行的 --p
   useEffect(() => {

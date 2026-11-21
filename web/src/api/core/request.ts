@@ -203,8 +203,9 @@ async function refreshAccessToken(oldToken: string | null): Promise<string | nul
   return result;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 axiosInstance.interceptors.response.use(
+  // 拦截器把 response 换成 response.data 往下交; axios 的类型要求这里仍返回 AxiosResponse, 只能用 any 跳过
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (response: AxiosResponse): any => {
     return response.data;
   },
