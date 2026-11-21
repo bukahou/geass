@@ -196,6 +196,14 @@ jobs:
         working-directory: web-admin
         run: npm ci
 
+      # 后台的 API 类型同样从契约生成 (gateway.yaml 的 admin-console / auth 两个标签)
+      - name: web-admin — generated client matches contract
+        working-directory: web-admin
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/generated || { echo "::error::web-admin/src/api/generated 与契约不一致, 请运行 npm run gen:api 并提交"; exit 1; }
+          test -z "$(git status --porcelain -- src/api/generated)" || { git status --short -- src/api/generated; echo "::error::生成了未提交的文件"; exit 1; }
+
       - name: web-admin — typecheck
         working-directory: web-admin
         run: npx tsc --noEmit
