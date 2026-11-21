@@ -42,22 +42,16 @@ func (e AdminUserAuthType) Valid() bool {
 
 // Defines values for AnimeQueryV2InputOrder.
 const (
-	AnimeQueryV2InputOrderFavoriteDesc AnimeQueryV2InputOrder = "favorite_desc"
-	AnimeQueryV2InputOrderRatingDesc   AnimeQueryV2InputOrder = "rating_desc"
-	AnimeQueryV2InputOrderReleaseDesc  AnimeQueryV2InputOrder = "release_desc"
-	AnimeQueryV2InputOrderViewDesc     AnimeQueryV2InputOrder = "view_desc"
+	AnimeQueryV2InputOrderRatingDesc  AnimeQueryV2InputOrder = "rating_desc"
+	AnimeQueryV2InputOrderReleaseDesc AnimeQueryV2InputOrder = "release_desc"
 )
 
 // Valid indicates whether the value is a known member of the AnimeQueryV2InputOrder enum.
 func (e AnimeQueryV2InputOrder) Valid() bool {
 	switch e {
-	case AnimeQueryV2InputOrderFavoriteDesc:
-		return true
 	case AnimeQueryV2InputOrderRatingDesc:
 		return true
 	case AnimeQueryV2InputOrderReleaseDesc:
-		return true
-	case AnimeQueryV2InputOrderViewDesc:
 		return true
 	default:
 		return false

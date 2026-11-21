@@ -16,6 +16,4 @@ export type AnimeQueryV2InputOrder = typeof AnimeQueryV2InputOrder[keyof typeof 
 export const AnimeQueryV2InputOrder = {
   rating_desc: 'rating_desc',
   release_desc: 'release_desc',
-  view_desc: 'view_desc',
-  favorite_desc: 'favorite_desc',
 } as const;

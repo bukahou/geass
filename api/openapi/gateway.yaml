@@ -1736,8 +1736,8 @@ components:
       properties:
         mediaType:        { type: string }
         totalItems:       { type: integer, format: int64 }
-        viewCountSum:     { type: integer, format: int64 }
-        favoriteCountSum: { type: integer, format: int64 }
+        viewCountSum:     { type: integer, format: int64, description: '观看人次 = (用户, 作品) 去重数, 取自观看历史; 音乐恒为 0' }
+        favoriteCountSum: { type: integer, format: int64, description: '收藏数, 取自收藏表' }
 
     AdminRecentItem:
       type: object
@@ -1793,9 +1793,9 @@ components:
         id:            { type: integer, format: int64 }
         title:         { type: string }
         coverUrl:      { type: string }
-        viewCount:     { type: integer, format: int64 }
-        favoriteCount: { type: integer, format: int64 }
-        conversion:    { type: number, format: double, description: favorite/view (view=0 时为 0) }
+        viewCount:     { type: integer, format: int64, description: '观看人数 = 看过这部作品的不同用户数' }
+        favoriteCount: { type: integer, format: int64, description: 收藏数 }
+        conversion:    { type: number, format: double, description: '收藏数 / 观看人数 (观看人数为 0 时为 0)' }
 
     AdminRanking:
       type: object

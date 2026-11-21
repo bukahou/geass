@@ -292,21 +292,28 @@ type AdminEpisodeDropPoint struct {
 
 // AdminMediaTypeStat defines model for AdminMediaTypeStat.
 type AdminMediaTypeStat struct {
+	// FavoriteCountSum 收藏数, 取自收藏表
 	FavoriteCountSum int64  `json:"favoriteCountSum"`
 	MediaType        string `json:"mediaType"`
 	TotalItems       int64  `json:"totalItems"`
-	ViewCountSum     int64  `json:"viewCountSum"`
+
+	// ViewCountSum 观看人次 = (用户, 作品) 去重数, 取自观看历史; 音乐恒为 0
+	ViewCountSum int64 `json:"viewCountSum"`
 }
 
 // AdminRankedItem defines model for AdminRankedItem.
 type AdminRankedItem struct {
-	// Conversion favorite/view (view=0 时为 0)
-	Conversion    float64 `json:"conversion"`
-	CoverUrl      *string `json:"coverUrl,omitempty"`
-	FavoriteCount int64   `json:"favoriteCount"`
-	Id            int64   `json:"id"`
-	Title         string  `json:"title"`
-	ViewCount     int64   `json:"viewCount"`
+	// Conversion 收藏数 / 观看人数 (观看人数为 0 时为 0)
+	Conversion float64 `json:"conversion"`
+	CoverUrl   *string `json:"coverUrl,omitempty"`
+
+	// FavoriteCount 收藏数
+	FavoriteCount int64  `json:"favoriteCount"`
+	Id            int64  `json:"id"`
+	Title         string `json:"title"`
+
+	// ViewCount 观看人数 = 看过这部作品的不同用户数
+	ViewCount int64 `json:"viewCount"`
 }
 
 // AdminRanking defines model for AdminRanking.
