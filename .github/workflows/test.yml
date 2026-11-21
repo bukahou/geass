@@ -7,6 +7,7 @@
 ##   - release.yml 调用 (workflow_call): dev / main 的每次发布先跑这里, 红了不建镜像
 ## 行为:
 ##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务; 落库测试连 TiDB 服务容器)
+##   - 生成代码: buf lint + 重新生成 gen/ 与提交的比对
 ##   - 前端: web / web-admin 的类型检查, web 的文案对称检查与生成物比对
 ##   - 不推镜像, 不发包
 ##
@@ -98,6 +99,52 @@ jobs:
       # 以及登录失败计数 / 会话 / 验证码等落库测试 (含 gokit 存储契约测试)。
       - name: Test all
         run: go test ./...
+
+  # 生成代码与契约一致: proto / OpenAPI 改了没重新生成, 或手改了 gen/, 都在这里失败; 顺带跑 buf lint。
+  # ⚠️ 生成器版本钉死且与 go.mod 对齐 (protoc-gen-go = google.golang.org/protobuf, protoc-gen-connect-go = connectrpc.com/connect),
+  #    版本一漂, 生成物头部的版本号就会变, 这一步会报「不一致」—— 那正是要升级时一起重新生成的提醒。
+  codegen:
+    name: codegen & proto lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache: true
+
+      - name: Setup buf
+        uses: bufbuild/buf-action@v1
+        with:
+          version: "1.72.0"
+          setup_only: true
+
+      - name: Install protoc plugins
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.19.2
+
+      - name: buf lint
+        run: buf lint
+
+      # ⚠️ 两步连跑、顺序固定: buf.gen.yaml 的 clean: true 会清空整个 gen/ (连 gen/openapi 一起)
+      - name: Regenerate
+        run: |
+          buf generate
+          go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.7.0 -config api/openapi/oapi-codegen.yaml api/openapi/gateway.yaml
+          go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.7.0 -config api/openapi/oapi-codegen-v2.yaml api/openapi/gateway-v2.yaml
+
+      - name: gen/ matches contracts
+        run: |
+          if [ -n "$(git status --porcelain -- gen/)" ]; then
+            git status --short -- gen/
+            git diff --stat -- gen/
+            echo "::error::gen/ 与 proto / OpenAPI 不一致: 运行 buf generate 与两条 oapi-codegen 后提交"
+            exit 1
+          fi
 
   # 前端: 契约生成物、类型、文案 —— Go 侧检查覆盖不到的那一半。
   frontend:
