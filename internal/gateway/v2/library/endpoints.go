@@ -192,12 +192,6 @@ func (h *Handler) UpdateCollection(ctx context.Context, req api.UpdateCollection
 	if req.Body.Name != nil {
 		in.Name = *req.Body.Name
 	}
-	// ⚠️ setShareable 与 isShareable 是两个字段: 前者表示"这次要不要动它"。
-	// ⛔ 只传 isShareable 的话, 不传就等于 false, 会把已开的分享悄悄关掉。
-	if req.Body.IsShareable != nil {
-		in.SetShareable = true
-		in.IsShareable = *req.Body.IsShareable
-	}
 	resp, err := h.lib.UpdateCollection(ctx, client.NewMediaRequest(ctx, in))
 	if err != nil {
 		return nil, err
@@ -262,14 +256,6 @@ func (h *Handler) collectionOf(ctx context.Context, c *libraryv1.Collection) api
 	if k := c.GetAutoKey(); k != "" {
 		v := api.CollectionAutoKey(k)
 		out.AutoKey = &v
-	}
-	if c.GetIsShareable() {
-		b := true
-		out.IsShareable = &b
-		// ⛔ 只在开了分享时带 token —— 关掉后仍返回它等于分享没收回。
-		if t := c.GetShareToken(); t != "" {
-			out.ShareToken = &t
-		}
 	}
 	if pv := c.GetPreview(); len(pv) > 0 {
 		cards := h.cardsByRef(ctx, pv)

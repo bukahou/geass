@@ -261,7 +261,7 @@ func Test片单_内置片单不可改(t *testing.T) {
 	// ⛔ 否则会退化成"片单不存在", 而那个错误说不清真正的原因。
 	auto := AutoIDFollowing
 
-	if _, err := s.UpdateCollection(context.Background(), u, auto, "改个名", false, false); !errors.Is(err, ErrAutoImmutable) {
+	if _, err := s.UpdateCollection(context.Background(), u, auto, "改个名"); !errors.Is(err, ErrAutoImmutable) {
 		t.Fatalf("改名应被拒, 实际 %v", err)
 	}
 	if err := s.DeleteCollection(context.Background(), u, auto); !errors.Is(err, ErrAutoImmutable) {
@@ -287,41 +287,11 @@ func Test片单_内置片单不可改(t *testing.T) {
 
 	// 对照: 手建片单这四件事都能做 —— 否则上面的拒绝可能只是"什么都不让做"。
 	repo.colls[8] = &Collection{ID: 8, Kind: KindManual, Name: "周末一口气"}
-	if _, err := s.UpdateCollection(context.Background(), u, 8, "改名", false, false); err != nil {
+	if _, err := s.UpdateCollection(context.Background(), u, 8, "改名"); err != nil {
 		t.Fatalf("对照失败: 手建片单应可改名, 实际 %v", err)
 	}
 	if err := s.AddItem(context.Background(), u, 8, "anime", 1); err != nil {
 		t.Fatalf("对照失败: 手建片单应可加成员, 实际 %v", err)
-	}
-}
-
-// ⚠️ 每次开启分享都换一个新 token —— 关掉再开等于作废旧链接。
-// ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
-func Test片单_开关分享时轮换token(t *testing.T) {
-	repo := newRepo()
-	repo.colls[1] = &Collection{ID: 1, Kind: KindManual, Name: "给朋友看的"}
-	s := NewLibraryService(repo, nil, nil, nil)
-	u := uid(t)
-
-	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, true); err != nil {
-		t.Fatal(err)
-	}
-	tok1, _ := repo.updated["share_token"].(string)
-	if tok1 == "" {
-		t.Fatal("开启分享应生成 token")
-	}
-	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, false); err != nil {
-		t.Fatal(err)
-	}
-	if repo.updated["share_token"] != nil {
-		t.Fatal("关闭分享应把 token 清成 NULL")
-	}
-	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, true); err != nil {
-		t.Fatal(err)
-	}
-	tok2, _ := repo.updated["share_token"].(string)
-	if tok2 == tok1 {
-		t.Fatal("重新开启应换一个新 token —— 否则旧链接又活了")
 	}
 }
 

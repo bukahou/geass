@@ -24,9 +24,6 @@ export interface Collection {
   /** 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员 */
   autoKey?: CollectionAutoKey;
   itemCount: number;
-  isShareable?: boolean;
-  /** ⚠️ 仅在 isShareable 为真时出现; 关闭分享后【不再返回】 */
-  shareToken?: string;
   /** 前 3 张封面, 供列表页画封面堆 */
   previewCards?: MediaCard[];
   updatedAt?: string;

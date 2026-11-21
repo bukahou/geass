@@ -1423,10 +1423,8 @@ paths:
     patch:
       operationId: updateCollection
       tags: [me]
-      summary: 改片单 (名字 / 是否可分享)
+      summary: 改片单名字
       description: |
-        ⚠️ 只传要改的字段。⭐ 每次把 isShareable 打开都会换一个【新】shareToken ——
-        关掉再打开等于作废旧链接, ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
         ⛔ 内置片单 403。
       parameters: [{ $ref: '#/components/parameters/CollectionId' }]
       requestBody:
@@ -1436,8 +1434,7 @@ paths:
             schema:
               type: object
               properties:
-                name:        { type: string, minLength: 1, maxLength: 64 }
-                isShareable: { type: boolean }
+                name: { type: string, minLength: 1, maxLength: 64 }
       responses:
         '200':
           description: 已更新
@@ -2325,10 +2322,6 @@ components:
           enum: [following, favorites]
           description: '仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员'
         itemCount:   { type: integer }
-        isShareable: { type: boolean }
-        shareToken:
-          type: string
-          description: '⚠️ 仅在 isShareable 为真时出现; 关闭分享后【不再返回】'
         previewCards:
           type: array
           description: 前 3 张封面, 供列表页画封面堆

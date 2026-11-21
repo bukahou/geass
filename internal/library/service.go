@@ -2,8 +2,6 @@ package library
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -95,7 +93,7 @@ type Service interface {
 	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string) ([]CollectionView, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
 	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error)
-	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error)
+	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error)
 	DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error
 	AddItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
 	RemoveItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
@@ -388,7 +386,7 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 	return &CollectionView{Collection: c, ItemCount: int(total)}, toRefs(items), total, nil
 }
 
-func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error) {
+func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error) {
 	// ⛔ 内置片单不可改 —— 在查库【之前】挡住, 否则负 id 查不到会退化成
 	// "片单不存在", 而那个错误信息说不清真正的原因。
 	if AutoKeyByID(id) != "" {
@@ -410,20 +408,6 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 			return nil, ErrNameTooLong
 		}
 		fields["name"] = name
-	}
-	if setShare {
-		fields["is_shareable"] = share
-		if share {
-			// ⚠️ 每次开启都换一个新 token —— 关掉再开等于"作废旧链接",
-			// ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
-			tok, err := newShareToken()
-			if err != nil {
-				return nil, err
-			}
-			fields["share_token"] = tok
-		} else {
-			fields["share_token"] = nil
-		}
 	}
 	if len(fields) == 0 {
 		return &CollectionView{Collection: c}, nil
@@ -562,18 +546,6 @@ func matchesDomain(refs []MediaRef, domain string) bool {
 		return domain == DomainVideo
 	}
 	return DomainOf(refs[0].MediaType) == domain
-}
-
-// newShareToken 生成不可猜的分享串。
-//
-// ⚠️ 用 crypto/rand, ⛔ 不用 math/rand —— 后者可预测, 而这个 token
-// 就是分享链接的【全部】凭证。
-func newShareToken() (string, error) {
-	b := make([]byte, 18) // 24 个 base64url 字符
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 func paging(page, size int) (offset, limit int) {

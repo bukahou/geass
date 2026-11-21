@@ -131,9 +131,9 @@ message Collection {
   // auto_key: favorites | following | completed-this-year; manual 为空
   string auto_key = 4;
   int32 item_count = 5;
-  bool is_shareable = 6;
-  // share_token 仅在 is_shareable 时非空
-  string share_token = 7;
+  // 6 / 7 曾是分享开关与分享串: 从来没有按分享串读片单的入口, 已下线
+  reserved 6, 7;
+  reserved "is_shareable", "share_token";
   // preview 前几个成员的坐标, 供列表页画封面堆 (⚠️ 不含标题与封面 URL,
   // 那要网关去 media 拿 —— library 不认识 media 的字段)
   repeated MediaRef preview = 8;
@@ -170,8 +170,8 @@ message UpdateCollectionRequest {
   int64 id = 1;
   // ⚠️ 只改传了的字段。空 name 表示不改 (⛔ 不是"改成空名")。
   string name = 2;
-  bool set_shareable = 3;
-  bool is_shareable = 4;
+  reserved 3, 4;
+  reserved "set_shareable", "is_shareable";
 }
 message UpdateCollectionResponse { Collection collection = 1; }
 

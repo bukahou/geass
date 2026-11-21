@@ -473,18 +473,14 @@ type Collection struct {
 	// Id ⭐ 唯一且可寻址。内置片单用【固定负 id】(-1 = favorites, -2 = following),
 	// 自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
 	// ⛔ 不需要为内置片单写任何特判。
-	Id          int64          `json:"id"`
-	IsShareable *bool          `json:"isShareable,omitempty"`
-	ItemCount   int            `json:"itemCount"`
-	Kind        CollectionKind `json:"kind"`
-	Name        string         `json:"name"`
+	Id        int64          `json:"id"`
+	ItemCount int            `json:"itemCount"`
+	Kind      CollectionKind `json:"kind"`
+	Name      string         `json:"name"`
 
 	// PreviewCards 前 3 张封面, 供列表页画封面堆
 	PreviewCards *[]MediaCard `json:"previewCards,omitempty"`
-
-	// ShareToken ⚠️ 仅在 isShareable 为真时出现; 关闭分享后【不再返回】
-	ShareToken *string    `json:"shareToken,omitempty"`
-	UpdatedAt  *time.Time `json:"updatedAt,omitempty"`
+	UpdatedAt    *time.Time   `json:"updatedAt,omitempty"`
 }
 
 // CollectionAutoKey 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
@@ -1636,8 +1632,7 @@ type GetCollectionParams struct {
 
 // UpdateCollectionJSONBody defines parameters for UpdateCollection.
 type UpdateCollectionJSONBody struct {
-	IsShareable *bool   `json:"isShareable,omitempty"`
-	Name        *string `json:"name,omitempty"`
+	Name *string `json:"name,omitempty"`
 }
 
 // ListContinueWatchingParams defines parameters for ListContinueWatching.
@@ -1905,7 +1900,7 @@ type ServerInterface interface {
 	// 片单详情 (含成员卡片)
 	// (GET /api/v2/me/collections/{id})
 	GetCollection(w http.ResponseWriter, r *http.Request, id CollectionId, params GetCollectionParams)
-	// 改片单 (名字 / 是否可分享)
+	// 改片单名字
 	// (PATCH /api/v2/me/collections/{id})
 	UpdateCollection(w http.ResponseWriter, r *http.Request, id CollectionId)
 	// 移出片单
@@ -7392,7 +7387,7 @@ type StrictServerInterface interface {
 	// 片单详情 (含成员卡片)
 	// (GET /api/v2/me/collections/{id})
 	GetCollection(ctx context.Context, request GetCollectionRequestObject) (GetCollectionResponseObject, error)
-	// 改片单 (名字 / 是否可分享)
+	// 改片单名字
 	// (PATCH /api/v2/me/collections/{id})
 	UpdateCollection(ctx context.Context, request UpdateCollectionRequestObject) (UpdateCollectionResponseObject, error)
 	// 移出片单
