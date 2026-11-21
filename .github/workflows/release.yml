@@ -180,13 +180,14 @@ jobs:
               - 'cmd/gateway/**'
               - 'internal/gateway/**'
               - 'gen/openapi/**'
+              - 'gen/admin/**'
               - 'gen/auth/**'
               - 'gen/user/**'
               - 'gen/media/**'
               - 'gen/history/**'
               - 'gen/favorite/**'
               - 'gen/library/**'
-            # web 是前端 SSR 镜像 (CLAUDE.md 设计原则 #12: SSR 为开发基准)。
+            # web 是前端 SSR 镜像 (SSR 为开发基准)。
             # 不吃 *shared —— 那是 Go 侧的共享路径, 跟前端无关。
             web:
               - 'web/**'
@@ -214,8 +215,10 @@ jobs:
             arr=$(echo "${FORCE}" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' \
                   | jq -R . | jq -sc 'map(select(. != "web" and . != "web-admin"))')
             echo "services=$arr"                                             >> "$GITHUB_OUTPUT"
-            echo "web=$(echo "${FORCE}" | grep -qw web && echo true || echo false)"             >> "$GITHUB_OUTPUT"
-            echo "web-admin=$(echo "${FORCE}" | grep -qw web-admin && echo true || echo false)" >> "$GITHUB_OUTPUT"
+            # 按整项精确匹配 (grep -w 会把 web-admin 里的 web 也当成命中)
+            items=$(echo "${FORCE}" | tr ',' '\n' | sed 's/^ *//;s/ *$//')
+            echo "web=$(echo "$items" | grep -qx web && echo true || echo false)"             >> "$GITHUB_OUTPUT"
+            echo "web-admin=$(echo "$items" | grep -qx web-admin && echo true || echo false)" >> "$GITHUB_OUTPUT"
             echo "Go 服务: $arr"
             exit 0
           fi
@@ -228,11 +231,20 @@ jobs:
           echo "改动的服务: $arr"
 
   # ---------------------------------------------------------
+  # Job 1.5: 测试 —— 复用 test.yml, 红了下面所有构建 job 都不跑
+  # ---------------------------------------------------------
+  # ⭐ 发布必须依赖测试通过: 否则测试红了照样建镜像, dev 还会自动部署上去。
+  # ⚠️ test.yml 的 push 触发因此不再含 dev / main —— 那两个分支的测试由这里跑, 避免同一次提交跑两遍、
+  #    两边共用 concurrency 组互相取消。
+  test:
+    uses: ./.github/workflows/test.yml
+
+  # ---------------------------------------------------------
   # Job 2: build & push (matrix per changed service)
   # ---------------------------------------------------------
   build:
     name: build ${{ matrix.service }}
-    needs: plan
+    needs: [plan, test]
     if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10 # 近 10 次实测 2-4 分钟; 超时多半是 QEMU 挂死, 早失败早重跑
@@ -296,7 +308,7 @@ jobs:
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
         run: |
-          # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect, 见 CLAUDE.md)
+          # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect)
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd "/tmp/config/clusters/requiem/apps/geass/${ENV_DIR}"
 
@@ -308,22 +320,18 @@ jobs:
           #    V3 monorepo: 6 个 service 的 repo+sha 字面值相同 (跟 V2 multi-repo 不同),
           #    但仍要每服务一份独立文件 (Deployer readSourceJSON 按文件名识别)
           cat > "source-${SVC}.json" <<EOF
-          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"main"}
+          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF
 
-          # 3) Commit + push 回 Config 仓 (并发 retry, 抄 V2 模式)
+          # 3) Commit + push 回 Config 仓
           cd /tmp/config
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/${ENV_DIR}/${SVC}): ${VERSION}-${SHA7}"
-          for i in 1 2 3 4 5; do
-            git push && break
-            echo "push 第 $i 次失败, 5s 后 pull --rebase 重试"
-            git pull --rebase || true
-            sleep $((i * 2))
-          done
+          # 与并行 job 抢推送时重试; 5 次都失败则 job 失败 (⛔ 不能显示「已发布」而 config 仓没更新)
+          "${GITHUB_WORKSPACE}/.github/scripts/push-config.sh"
 
       - name: Summary
         run: |
@@ -343,12 +351,12 @@ jobs:
   #   Go 服务共用 deploy/docker/Dockerfile (ARG SERVICE 参数化), 前端是完全不同的
   #   构建 (node + next build standalone), 塞进同一个 matrix 要加一堆条件分支。
   #
-  # 产物关系 (CLAUDE.md 设计原则 #12):
+  # 产物关系:
   #   本 job 产的 SSR 镜像 = 前端【唯一】的部署产物, 部署到 K8s
   #   (CF Pages 的静态副本已于 2026-09-30 下线, 不再有第二个构建目标)
   web:
     name: build web (SSR)
-    needs: plan
+    needs: [plan, test]
     if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 实测冷构建 11 分钟 / 缓存命中 1-6 分钟; QEMU 下 arm64 曾挂 53 分钟 (2026-09-05)
@@ -381,10 +389,8 @@ jobs:
           file: web/Dockerfile
           # ⚠️ NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效 ——
           #    所以 dev 与 prod 必须是【两个镜像】, 这里按环境切 API 域名。
-          #    (MEDIA_URL 两个环境共用同一个 CDN, 不切。)
           build-args: |
             NEXT_PUBLIC_API_URL=${{ needs.plan.outputs.api_url }}
-            NEXT_PUBLIC_MEDIA_URL=https://s3-static.bukahou.com
             NEXT_PUBLIC_BUILD_SHA=${{ steps.sha.outputs.sha7 }}
           platforms: linux/amd64,linux/arm64
           push: true
@@ -413,7 +419,7 @@ jobs:
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-web=${IMAGE_NAMESPACE}/geass-v3-web:${VERSION}-${SHA7}
           cat > "source-web.json" <<EOF
-          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"main"}
+          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF
           cd /tmp/config
           git config user.name  "github-actions[bot]"
@@ -421,12 +427,8 @@ jobs:
           git add -A
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/${ENV_DIR}/web): ${VERSION}-${SHA7}"
-          for i in 1 2 3 4 5; do
-            git push && break
-            echo "push 第 $i 次失败, 5s 后 pull --rebase 重试"
-            git pull --rebase || true
-            sleep $((i * 2))
-          done
+          # 与并行 job 抢推送时重试; 5 次都失败则 job 失败 (⛔ 不能显示「已发布」而 config 仓没更新)
+          "${GITHUB_WORKSPACE}/.github/scripts/push-config.sh"
 
       - name: Summary
         run: |
@@ -438,7 +440,7 @@ jobs:
   # ---------------------------------------------------------
   web-admin:
     name: build web-admin (SSR)
-    needs: plan
+    needs: [plan, test]
     if: needs.plan.outputs.web-admin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 同 web job
@@ -497,7 +499,7 @@ jobs:
           kustomize edit set image \
             ${IMAGE_NAMESPACE}/geass-v3-web-admin=${IMAGE_NAMESPACE}/geass-v3-web-admin:${VERSION}-${SHA7}
           cat > "source-web-admin.json" <<EOF2
-          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"main"}
+          {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF2
           cd /tmp/config
           git config user.name  "github-actions[bot]"
@@ -505,10 +507,5 @@ jobs:
           git add -A "clusters/requiem/apps/geass/${ENV_DIR}"
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/${ENV_DIR}/web-admin): ${VERSION}-${SHA7}"
-          # 与其他并行 job 抢 push: rebase 重试 (同 web job)
-          for i in 1 2 3 4 5; do
-            git push && break
-            echo "push 第 $i 次失败, pull --rebase 重试"
-            git pull --rebase || true
-            sleep $((i * 2))
-          done
+          # 与并行 job 抢推送时重试; 5 次都失败则 job 失败 (⛔ 不能显示「已发布」而 config 仓没更新)
+          "${GITHUB_WORKSPACE}/.github/scripts/push-config.sh"

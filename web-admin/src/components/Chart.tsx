@@ -1,7 +1,7 @@
 "use client";
 /**
  * echarts 包装 —— 统一深色底与网格样式, 页面只传 option 增量。
- * echarts 只在 useEffect 后接触 DOM, 静态导出预渲染时不执行, 无 SSR 兼容问题。
+ * echarts 只在 useEffect 后接触 DOM, 服务端渲染时不执行, 无 SSR 兼容问题。
  */
 import ReactECharts from "echarts-for-react";
 import type { EChartsOption } from "echarts";

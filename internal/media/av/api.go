@@ -149,14 +149,6 @@ func (a *API) GetURL(ctx context.Context, req *connect.Request[avv1.GetURLReques
 	return connect.NewResponse(&avv1.GetURLResponse{Url: url}), nil
 }
 
-func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[avv1.GetTagIDsRequest]) (*connect.Response[avv1.GetTagIDsResponse], error) {
-	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetAvId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&avv1.GetTagIDsResponse{TagIds: ids}), nil
-}
-
 // ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
 func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[avv1.ListUsedTagIDsRequest]) (*connect.Response[avv1.ListUsedTagIDsResponse], error) {
 	ids, err := a.svc.ListUsedTagIDs(ctx)

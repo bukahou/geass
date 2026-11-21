@@ -635,7 +635,7 @@ type DiarySummary struct {
 
 // Episode 一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
 // ⭐ 单集资源也是【一条 num=1 的记录】而不是另一种形状:
-// 客户端永远拿到"一个列表", ⛔ 不判断单集还是多集 (设计原则 #11)。
+// 客户端永远拿到"一个列表", ⛔ 不判断单集还是多集。
 type Episode struct {
 	// DurationSeconds 曲目时长; 视频类不带
 	DurationSeconds *int `json:"durationSeconds,omitempty"`

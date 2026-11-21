@@ -1,6 +1,10 @@
 package middleware
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/bukahou/geass/pkg/identity"
+)
 
 // 网关注入给下游的"可信身份"请求头, 以及从 JWT claims 取身份的辅助函数。
 //
@@ -16,7 +20,7 @@ const AuthHeaderName = "Authorization"
 const BearerPrefix = "Bearer "
 
 // MetadataKeyUserID gateway 注入下游的 user_id metadata。
-const MetadataKeyUserID = "X-User-Id"
+const MetadataKeyUserID = identity.HeaderUserID
 
 // MetadataKeyPermissions 同上, 注入权限集 (逗号分隔)。
 //
@@ -31,7 +35,7 @@ const MetadataKeyUsername = "X-User-Name"
 //
 // ⭐ 它让「当前会话是哪条」可以从 token 本身判定, ⛔ 而不必让客户端把
 // refresh 明文传上来 —— 后者是把长期凭证塞进一个只需要读的请求。
-const MetadataKeySessionID = "X-Session-Id"
+const MetadataKeySessionID = identity.HeaderSessionID
 
 // extractUserID 从 claims 取 userId (JWT 数字 claim 反序列化为 float64)。
 func extractUserID(claims map[string]any) string {

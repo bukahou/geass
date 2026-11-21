@@ -21,10 +21,8 @@ const checkMax = 100
 // ⇒ library.ListFollowUpdates ⟶ 网关补卡片。
 // ⛔ "什么算更新"的规则不在这里, 在 library 服务里。
 func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObject) (api.ListUpdatesResponseObject, error) {
-	limit := int32(20)
-	if req.Params.Limit != nil && *req.Params.Limit > 0 {
-		limit = int32(*req.Params.Limit)
-	}
+	// 契约: 默认 20, 最大 50
+	limit := shared.ClampLimit(req.Params.Limit, 20, 50)
 	// ⭐ 领域 (缺省公开): 公开的首页 / 在追角标不出现私密作品
 	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, nil)
 	if err != nil {
@@ -70,6 +68,9 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 
 // FollowMedia PUT /api/v2/me/follows/{mediaType}/{id}。
 func (h *Handler) FollowMedia(ctx context.Context, req api.FollowMediaRequestObject) (api.FollowMediaResponseObject, error) {
+	if err := shared.RequireAdult(ctx, req.MediaType); err != nil {
+		return nil, err
+	}
 	mt, err := downType(req.MediaType)
 	if err != nil {
 		return nil, err
@@ -215,6 +216,9 @@ func (h *Handler) DeleteCollection(ctx context.Context, req api.DeleteCollection
 
 // AddCollectionItem PUT /api/v2/me/collections/{id}/items/{mediaType}/{mediaId}。
 func (h *Handler) AddCollectionItem(ctx context.Context, req api.AddCollectionItemRequestObject) (api.AddCollectionItemResponseObject, error) {
+	if err := shared.RequireAdult(ctx, req.MediaType); err != nil {
+		return nil, err
+	}
 	mt, err := downType(req.MediaType)
 	if err != nil {
 		return nil, err

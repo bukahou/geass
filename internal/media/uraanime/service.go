@@ -41,7 +41,6 @@ type Service interface {
 	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
 
 	GetURL(ctx context.Context, id int64) (string, error)
-	GetTagIDs(ctx context.Context, uraAnimeID int64) ([]int64, error)
 
 	// ListUsedTagIDs 取 uraanime 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
@@ -226,10 +225,6 @@ func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
 
 	url := s.buildURL(u)
 	return url, nil
-}
-
-func (s *service) GetTagIDs(ctx context.Context, uraAnimeID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByUraAnimeID(ctx, uraAnimeID)
 }
 
 // ListUsedTagIDs 取 uraanime 在用题材标签 (去重)。透传 repo。

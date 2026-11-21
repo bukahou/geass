@@ -185,15 +185,6 @@ message QueryRequest {
 }
 message QueryResponse { Page page = 1; }
 
-// ListByFilterRequest: country + tag_ids 组合 (替代 anime 的 season + tag_ids)。
-message ListByFilterRequest {
-  string country = 1;
-  repeated int64 tag_ids = 2;
-  int32 page = 3;
-  int32 page_size = 4;
-}
-message ListByFilterResponse { Page page = 1; }
-
 // ListEpisodeURLs 取全部集 (子表标题 + 拼好的 URL)。
 // RPC 名保留 URLs 后缀是历史沿用, 现在返回的是含标题的完整视图。
 message ListEpisodeURLsRequest { int64 drama_id = 1; }
@@ -205,9 +196,6 @@ message GetEpisodeURLRequest {
   int32 episode_num = 2;
 }
 message GetEpisodeURLResponse { EpisodeView episode = 1; }
-
-message GetTagIDsRequest { int64 drama_id = 1; }
-message GetTagIDsResponse { repeated int64 tag_ids = 1; }
 
 // ListUsedTagIDs: 取所有被【至少一部 drama 关联】过的 tag_id (去重)。
 // 用途: drama 题材筛选器 — 区别于 tag 服务按 tag_type 取的全量字典 (含死标签)。
@@ -239,10 +227,6 @@ message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 // 返回 country code (CN/JP/KR/US...), 显示名由前端 i18n 映射。
 message ListUsedCountriesRequest {}
 message ListUsedCountriesResponse { repeated string countries = 1; }
-
-// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
-message ListUsedTypesRequest {}
-message ListUsedTypesResponse { repeated string types = 1; }
 
 // 年份: 从 release_date 取 YEAR() (去重降序)。
 message ListUsedYearsRequest {}
@@ -281,13 +265,11 @@ service DramaService {
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
-  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);
 
   // 筛选器选项 (供前端侧栏: 在用题材 / 在用地区, 数据驱动去硬编码)
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
-  rpc ListUsedTypes(ListUsedTypesRequest) returns (ListUsedTypesResponse);   // 在用类型 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);   // 在用年份 (去重)
 
   // 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
@@ -295,7 +277,6 @@ service DramaService {
   rpc GetEpisodeURL(GetEpisodeURLRequest) returns (GetEpisodeURLResponse);
 
   // 标签 ID
-  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
 
   // 统计字段变更
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

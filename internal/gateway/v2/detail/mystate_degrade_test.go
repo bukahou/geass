@@ -1,0 +1,75 @@
+package detail
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+)
+
+// fakeHistoryErr 的 GetProgress 固定返回给定错误。
+type fakeHistoryErr struct {
+	historyv1connect.HistoryServiceClient
+	err error
+}
+
+func (f fakeHistoryErr) GetProgress(context.Context, *connect.Request[historyv1.GetProgressRequest]) (*connect.Response[historyv1.GetProgressResponse], error) {
+	return nil, f.err
+}
+
+// recordingHandler 记下 WARN 及以上的日志。
+type recordingHandler struct {
+	mu   sync.Mutex
+	msgs []string
+}
+
+func (r *recordingHandler) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelWarn }
+func (r *recordingHandler) Handle(_ context.Context, rec slog.Record) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var b strings.Builder
+	b.WriteString(rec.Message)
+	rec.Attrs(func(a slog.Attr) bool { b.WriteString(" " + a.Key + "=" + a.Value.String()); return true })
+	r.msgs = append(r.msgs, b.String())
+	return nil
+}
+func (r *recordingHandler) WithAttrs([]slog.Attr) slog.Handler { return r }
+func (r *recordingHandler) WithGroup(string) slog.Handler      { return r }
+
+func captureWarnings(t *testing.T) *recordingHandler {
+	t.Helper()
+	rec := &recordingHandler{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(rec))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return rec
+}
+
+// 作品页的个人状态: history 故障时进度省略 (失败不阻塞), 但必须留下 WARN ——
+// 否则「查不到」与「没看过」在日志里也分不出来。
+// 阳性对照: NotFound 是「没看过」的正常结果, 不记 WARN。
+func Test个人状态_进度取不到要留痕(t *testing.T) {
+	rec := captureWarnings(t)
+	h := &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeUnavailable, errors.New("history 挂了"))}}
+	if s := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.WatchedSeconds != nil {
+		t.Fatalf("取不到进度时不该编一个续播位置, 实际 %+v", s)
+	}
+	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0], "where=detail.myState.progress") || !strings.Contains(rec.msgs[0], "unavailable") {
+		t.Fatalf("history 故障应记一条 progress 的 WARN, 实际 %v", rec.msgs)
+	}
+
+	rec.msgs = nil
+	h = &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeNotFound, errors.New("没有该作品的观看记录"))}}
+	h.myState(loggedIn(), api.MediaTypeAnime, 7)
+	if len(rec.msgs) != 0 {
+		t.Fatalf("没看过 (NotFound) 是正常结果, 不该记 WARN, 实际 %v", rec.msgs)
+	}
+}

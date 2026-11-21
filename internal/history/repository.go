@@ -2,43 +2,39 @@ package history
 
 import (
 	"context"
-	"errors"
-	"github.com/bukahou/geass/pkg/binuuid"
 	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // Repository 封装 history 表的数据访问。
 //
-// 设计约定:
-//   - 找不到返回 (nil, nil), 不算错误
-//   - dedup 在 service 层做 (先 SelectByUserAndMedia 再 Insert/Update)
-//   - 排序按 played_at DESC (最近播放优先)
+// 行的粒度是【一集一行】(user_id, media_type, media_id, episode); 单集资源 episode = 1。
+// 作品级的视图 (列表、作品进度) 取该作品最近播放的那一集。
+//
+// 约定:
+//   - 按条件取单行时, 没有就返回 gorm.ErrRecordNotFound
+//   - 排序按 played_at DESC, id DESC (最近播放优先; 同一秒内后写入的优先)
 type Repository interface {
-	// ListByUserID 取用户全部历史 (分页)。
-	ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*History, int64, error)
+	// ListLatestPerMedia 每部作品只取最近播放的那一集, 按 filter 过滤后分页; total 是过滤后的作品数。
+	ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error)
 
-	// ListByUserIDAndTypes 按类型集合筛选 (IN) —— 单个类型就是只有一个元素的集合 (分页)。
-	ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error)
+	// GetLatestByUserAndMedia 取某作品最近播放的那一集。
+	GetLatestByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
 
-	// GetByUserAndMedia 取某 media 的最新一条 (按 played_at DESC LIMIT 1)。
-	GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
+	// GetByUserMediaEpisode 取某作品某一集。
+	GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error)
 
-	// GetByUserAndAnimeEpisode 取 anime 某集独立进度。
-	GetByUserAndAnimeEpisode(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*History, error)
-
-	// Insert 新增历史记录, 返回插入的 ID。
+	// Insert 新增一集的历史记录。
 	Insert(ctx context.Context, h *History) error
 
-	// UpdateProgress 更新进度字段 (watch_duration / total_duration / progress_percent / is_completed / played_at)。
-	UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
-		watchDuration, totalDuration int32, progressPercent float64, isCompleted bool) error
+	// UpdateProgressByID 按主键更新进度并刷新 played_at; 行不存在返回 gorm.ErrRecordNotFound。
+	UpdateProgressByID(ctx context.Context, id int64, watchDuration, totalDuration int32, progressPercent float64, isCompleted bool) error
 
-	// UpdatePlayedAt 仅更新 played_at (RecordPlay 已存在场景, 不动进度)。
-	UpdatePlayedAt(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) error
-
-	// 注: Delete / DeleteByUserID 暂不开放, 后续视需求恢复
+	// TouchPlayedAtByID 按主键只刷新 played_at (开始播放, 不动进度); 行不存在返回 gorm.ErrRecordNotFound。
+	TouchPlayedAtByID(ctx context.Context, id int64) error
 }
 
 type repository struct {
@@ -49,59 +45,63 @@ func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
 }
 
+// latestFirst 是全部查询共用的排序: 最近播放优先, 同一秒内按写入先后。
+const latestFirst = "played_at DESC, id DESC"
+
+// rankWithinMedia 给每部作品的行按 latestFirst 编号 (rn = 1 即该作品最近播放的那一集)。
+const rankWithinMedia = "*, ROW_NUMBER() OVER (PARTITION BY media_type, media_id ORDER BY " + latestFirst + ") AS rn"
+
 // ============ 查询 ============
 
-func (r *repository) ListByUserID(ctx context.Context, userID binuuid.ID, offset, limit int) ([]*History, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&History{}).
-		Where("user_id = ?", userID)
+func (r *repository) ListLatestPerMedia(ctx context.Context, userID binuuid.ID, filter ListFilter, offset, limit int) ([]*History, int64, error) {
+	scoped := func() *gorm.DB {
+		q := r.db.WithContext(ctx).Model(&History{}).Where("user_id = ?", userID)
+		if len(filter.MediaTypes) > 0 {
+			q = q.Where("media_type IN ?", filter.MediaTypes)
+		}
+		return q
+	}
 
-	items, total, err := r.listAndCount(base, offset, limit, "played_at DESC")
+	latest := func() *gorm.DB {
+		q := r.db.WithContext(ctx).Table("(?) AS ranked", scoped().Select(rankWithinMedia)).Where("rn = 1")
+		// 「没看完」判的是折叠后的那一行 (该作品最近播放的那一集), 所以条件放在外层
+		if filter.UnfinishedOnly {
+			q = q.Where("COALESCE(is_completed, 0) = 0")
+		}
+		return q
+	}
+
+	var total int64
+	if err := latest().Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var items []*History
+	err := latest().Order(latestFirst).Offset(offset).Limit(limit).Find(&items).Error
 	if err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil
 }
 
-func (r *repository) ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*History, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&History{}).
-		Where("user_id = ? AND media_type IN ?", userID, mediaTypes)
-
-	items, total, err := r.listAndCount(base, offset, limit, "played_at DESC")
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
-func (r *repository) GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error) {
+func (r *repository) GetLatestByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error) {
 	var h History
-
-	query := r.db.WithContext(ctx).
+	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID).
-		Order("played_at DESC")
-	err := query.Take(&h).Error
-
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
+		Order(latestFirst).
+		Take(&h).Error
 	if err != nil {
 		return nil, err
 	}
 	return &h, nil
 }
 
-func (r *repository) GetByUserAndAnimeEpisode(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*History, error) {
+func (r *repository) GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error) {
 	var h History
-
-	query := r.db.WithContext(ctx).
-		Where("user_id = ? AND media_type = 'anime' AND media_id = ? AND episode = ?", userID, animeID, episode)
-	err := query.Take(&h).Error
-
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
+	// 没有唯一键时同一集可能有并发写出的重复行, 取最近的那行保证结果确定
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND media_type = ? AND media_id = ? AND episode = ?", userID, mediaType, mediaID, episode).
+		Order(latestFirst).
+		Take(&h).Error
 	if err != nil {
 		return nil, err
 	}
@@ -117,55 +117,49 @@ func (r *repository) Insert(ctx context.Context, h *History) error {
 	return r.db.WithContext(ctx).Create(h).Error
 }
 
-func (r *repository) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32,
+func (r *repository) UpdateProgressByID(ctx context.Context, id int64,
 	watchDuration, totalDuration int32, progressPercent float64, isCompleted bool) error {
 
-	query := r.db.WithContext(ctx).
+	res := r.db.WithContext(ctx).
 		Model(&History{}).
-		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID)
-
-	// anime 按集独立, episode 大于 0 时增加 WHERE 条件
-	if episode > 0 {
-		query = query.Where("episode = ?", episode)
-	}
-
-	return query.Updates(map[string]any{
-		"watch_duration":   watchDuration,
-		"total_duration":   totalDuration,
-		"progress_percent": progressPercent,
-		"is_completed":     isCompleted,
-		"played_at":        time.Now(),
-	}).Error
+		Where("id = ?", id).
+		Updates(map[string]any{
+			"watch_duration":   watchDuration,
+			"total_duration":   totalDuration,
+			"progress_percent": progressPercent,
+			"is_completed":     isCompleted,
+			"played_at":        time.Now(),
+		})
+	return r.requireRow(ctx, res, id)
 }
 
-func (r *repository) UpdatePlayedAt(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) error {
-	query := r.db.WithContext(ctx).
+func (r *repository) TouchPlayedAtByID(ctx context.Context, id int64) error {
+	res := r.db.WithContext(ctx).
 		Model(&History{}).
-		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID)
-
-	return query.Update("played_at", time.Now()).Error
+		Where("id = ?", id).
+		Update("played_at", time.Now())
+	return r.requireRow(ctx, res, id)
 }
 
 // ============ 内部辅助 ============
 
-// listAndCount 分页 + 总数的通用模板, 跟 media/anime 风格一致。
-func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string) ([]*History, int64, error) {
-	var items []*History
-	var total int64
-
-	countErr := base.Session(&gorm.Session{}).Count(&total).Error
-	if countErr != nil {
-		return nil, 0, countErr
+// requireRow 判断按主键的 UPDATE 是否命中了行。
+//
+// MySQL / TiDB 的影响行数默认只数【值真的变了】的行: 同一秒内用相同的值再写一次
+// (played_at 精度到秒) 会得到 0。所以 0 行时再查一次主键是否存在, 不存在才算没命中。
+func (r *repository) requireRow(ctx context.Context, res *gorm.DB, id int64) error {
+	if res.Error != nil {
+		return res.Error
 	}
-
-	findErr := base.Session(&gorm.Session{}).
-		Order(order).
-		Offset(offset).
-		Limit(limit).
-		Find(&items).Error
-	if findErr != nil {
-		return nil, 0, findErr
+	if res.RowsAffected > 0 {
+		return nil
 	}
-
-	return items, total, nil
+	var n int64
+	if err := r.db.WithContext(ctx).Model(&History{}).Where("id = ?", id).Count(&n).Error; err != nil {
+		return err
+	}
+	if n == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

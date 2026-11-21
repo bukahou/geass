@@ -1,7 +1,6 @@
 // service.go 是 drama BFF 的编排层。跟 anime/service.go 平行。
 //
-// 差异 (drama proto 既定): query 分发用 country 替代 anime 的 season+studio;
-// ListByFilter 是 country+tags (anime 是 season+tags); 无 ListBySeason。
+// 差异 (drama proto 既定): query 分发用 country 替代 anime 的 season+studio; 无 ListBySeason。
 package drama
 
 import (

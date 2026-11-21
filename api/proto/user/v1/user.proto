@@ -339,6 +339,10 @@ message UpdatePasswordRequest {
   // 否则调用方漏传就等于跳过了旧口令校验。
   string old_password = 1;
   string new_password = 2;
+  // client_ip / user_agent 由网关从原始请求转交 (与 LoginRequest 同一做法): 改密后为当前设备重签的
+  // 会话用它们记来源与设备名。⛔ 不从服务间请求头取 —— 那里的 User-Agent 是网关自己的 RPC 客户端。
+  string client_ip = 3;
+  string user_agent = 4;
 }
 
 message UpdatePasswordResponse {
@@ -457,6 +461,9 @@ message RequestEmailChangeResponse {}   // ⚠️ 新地址已被占用也返回
 
 message ConfirmEmailChangeRequest {
   string code = 1;   // 发往【新地址】的 6 位码; 新地址本身从服务端记录的 payload 取, ⛔ 不让客户端再报一次
+  // user_agent / client_ip 由网关从原始请求转交, 重签当前设备的会话时记设备名与来源 (同 UpdatePasswordRequest)。
+  string user_agent = 2;
+  string client_ip = 3;
 }
 message ConfirmEmailChangeResponse {
   string old_email = 1;

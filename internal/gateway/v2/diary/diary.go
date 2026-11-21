@@ -22,14 +22,8 @@ import (
 // dateLayout 日期串格式。
 const dateLayout = "2006-01-02"
 
-// jst 是下游返回的墙上时间所属的时区 —— 与 tokyo 常量指同一个地方。
-var jst = time.FixedZone("JST", 9*60*60)
-
-// tokyo 是切日用的时区。
-//
-// ⚠️ 与 history 服务里的默认值保持一致 —— 网关这边只是把它显式传下去,
-// 让"按哪个时区切日"这件事在契约上有个来源, ⛔ 而不是依赖下游的默认值。
-const tokyo = "Asia/Tokyo"
+// 切日的时区显式传给下游 (shared.SiteZoneName), 让「按哪个时区切日」在契约上有个来源,
+// ⛔ 而不是依赖下游的默认值。
 
 // Handler 实现 v2 StrictServerInterface 的日记子集。
 type Handler struct {
@@ -47,7 +41,7 @@ func (h *Handler) GetDiary(ctx context.Context, req api.GetDiaryRequestObject) (
 		return nil, err
 	}
 	resp, err := h.history.DiaryByMonth(ctx, client.NewMediaRequest(ctx,
-		&historyv1.DiaryByMonthRequest{Month: req.Params.Month, Timezone: tokyo, MediaTypes: f.Set}))
+		&historyv1.DiaryByMonthRequest{Month: req.Params.Month, Timezone: shared.SiteZoneName, MediaTypes: f.Set}))
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +61,7 @@ func (h *Handler) GetDiarySummary(ctx context.Context, req api.GetDiarySummaryRe
 		return nil, err
 	}
 	resp, err := h.history.DiarySummary(ctx, client.NewMediaRequest(ctx,
-		&historyv1.DiarySummaryRequest{Month: req.Params.Month, Timezone: tokyo, MediaTypes: f.Set}))
+		&historyv1.DiarySummaryRequest{Month: req.Params.Month, Timezone: shared.SiteZoneName, MediaTypes: f.Set}))
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +111,7 @@ func dayOf(d *historyv1.DiaryDay) api.DiaryDay {
 		}
 		// ⚠️ 下游给的是不带时区的本地墙上时间 (已按用户时区换算过),
 		// 这里补上 JST 偏移再交给客户端 —— ⛔ 直接当 UTC 解析会差 9 小时。
-		if t, err := time.ParseInLocation("2006-01-02T15:04:05", e.GetStartedAt(), jst); err == nil {
+		if t, err := time.ParseInLocation("2006-01-02T15:04:05", e.GetStartedAt(), shared.SiteZone); err == nil {
 			en.StartedAt = &t
 		}
 		// ⚠️ card 可缺失: 下游 enrich 调 media 失败时 media_info 为 null。

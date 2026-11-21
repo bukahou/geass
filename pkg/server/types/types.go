@@ -52,6 +52,13 @@ type Config struct {
 	// ReadHeaderTimeout 是 HTTP header 读取超时, 默认 10s。
 	// 防 slowloris 攻击 (client 故意慢慢发 header 占用连接)。
 	ReadHeaderTimeout time.Duration
+
+	// ReadTimeout 是读完整个请求 (含 body) 的超时, 默认 30s。只限 header 的话, 慢慢发 body 照样能占住连接。
+	ReadTimeout time.Duration
+
+	// IdleTimeout 是 keep-alive 连接的空闲上限, 默认 120s。不设时退回 ReadTimeout;
+	// 设了也让服务间的长连接定期重建, 新连接才会按负载均衡分到新副本上。
+	IdleTimeout time.Duration
 }
 
 // WithDefaults 把缺省的 Config 字段填充为默认值。各实现内部用。
@@ -61,6 +68,12 @@ func WithDefaults(c Config) Config {
 	}
 	if c.ReadHeaderTimeout == 0 {
 		c.ReadHeaderTimeout = 10 * time.Second
+	}
+	if c.ReadTimeout == 0 {
+		c.ReadTimeout = 30 * time.Second
+	}
+	if c.IdleTimeout == 0 {
+		c.IdleTimeout = 120 * time.Second
 	}
 	return c
 }

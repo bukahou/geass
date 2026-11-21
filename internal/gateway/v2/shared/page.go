@@ -66,11 +66,15 @@ func DecodeOffsetCursor(cursor string) int {
 		return 0
 	}
 	var p cursorPayload
-	if json.Unmarshal(b, &p) != nil || p.Offset < 0 {
+	if json.Unmarshal(b, &p) != nil || p.Offset < 0 || p.Offset > maxCursorOffset {
 		return 0
 	}
 	return p.Offset
 }
+
+// maxCursorOffset 游标里 offset 的上限。游标客户端可改, 超出的按坏游标处理 (从头开始);
+// 上限远大于任何目录的规模, 同时保证 offset / pageSize 换算成 int32 页码不会溢出。
+const maxCursorOffset = 1_000_000
 
 // ===== limit =====
 
@@ -83,13 +87,20 @@ const (
 
 // ResolveLimit 归一化 limit。nil / <=0 → 默认; >50 → 50。
 func ResolveLimit(limit *int) int {
+	return int(ClampLimit(limit, defaultLimit, maxLimit))
+}
+
+// ClampLimit 按端点自己的默认值与上限归一化 limit: nil / <=0 → def; > max → max。
+// 在 int 上比较完再转 int32 —— 直接转会把 4294967296 这类值截成 0 (随后除零) 或负数。
+// 超过上限按上限处理、不报错, 与 ResolveLimit 同一约定。
+func ClampLimit(limit *int, def, max int) int32 {
 	if limit == nil || *limit <= 0 {
-		return defaultLimit
+		return int32(def)
 	}
-	if *limit > maxLimit {
-		return maxLimit
+	if *limit > max {
+		return int32(max)
 	}
-	return *limit
+	return int32(*limit)
 }
 
 // PageParams 把契约的 (limit, cursor) 翻译成下游的 (page, pageSize)。

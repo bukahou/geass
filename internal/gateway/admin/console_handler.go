@@ -4,7 +4,7 @@
 //   - handler.go       人员管理 (下游 = user 服务), 早于 admin 服务存在
 //   - console_handler  分析/运维 (下游 = admin 服务, CQRS 读侧)
 //
-// 本层只做 DTO 映射: 分析口径 (转化率/完播分档) 全在 admin 服务, 见 CLAUDE.md #11。
+// 本层只做 DTO 映射: 分析口径 (转化率/完播分档) 全在 admin 服务。
 package admin
 
 import (

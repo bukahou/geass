@@ -62,6 +62,9 @@ func (h *Handler) AddFavorite(ctx context.Context, req api.AddFavoriteRequestObj
 	if req.Body == nil {
 		return nil, badRequest("缺少请求体")
 	}
+	if err := shared.RequireAdult(ctx, req.Body.MediaType); err != nil {
+		return nil, err
+	}
 	mt, err := downstreamType(req.Body.MediaType)
 	if err != nil {
 		return nil, err

@@ -35,7 +35,11 @@ import (
 	// _ "github.com/bukahou/geass/pkg/server/gin"
 )
 
-func main() {
+func main() { os.Exit(run()) }
+
+// run 装配并运行服务, 返回进程退出码。
+// ⚠️ 失败时 return 而不是 os.Exit: os.Exit 不执行 defer, OTel 缓冲区里最后的 span 与日志 (往往正是错误现场) 会丢。
+func run() int {
 	// OTel 追踪 + 日志: 必须在任何业务代码之前初始化 ——
 	// 它同时负责设置 slog 默认 logger (stdout JSON + OTLP fan-out),
 	// 所以在它返回之前打的日志会走 slog 内置的 text handler, 格式不一致。
@@ -46,7 +50,7 @@ func main() {
 	otelShutdown, err := otelx.Init(context.Background())
 	if err != nil {
 		slog.Error("OTel 初始化失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	defer func() {
 		if err := otelShutdown(context.Background()); err != nil {
@@ -57,7 +61,7 @@ func main() {
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		slog.Error("加载配置失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	slog.Info("media 服务启动中",
 		"grpc_port", cfg.GRPCPort,
@@ -71,7 +75,7 @@ func main() {
 	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	urlBuilder := shared.NewURLBuilder(cfg.CDNBaseURL)
 
@@ -85,7 +89,7 @@ func main() {
 			"cache", cfg.Cache, "err", err)
 	} else if err != nil {
 		slog.Error("查询缓存【配置错误】, 拒绝启动 (这不会自愈, 需修配置)", "cache", cfg.Cache, "err", err)
-		os.Exit(1)
+		return 1
 	}
 	defer func() { _ = queryCache.Close() }()
 
@@ -101,11 +105,12 @@ func main() {
 		server.WithKind(server.Kind(cfg.ServerKind)),
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
-// buildCache 按 env 选缓存实现 (Registry 风格, 与 user 服务的 buildVerificationStore 同构)。
+// buildCache 按 env 选缓存实现 (Registry 风格, 与 user 服务的 buildBreachChecker 同构)。
 //
 // 默认 noop —— 本地开发不该被迫先起 Redis, 且 noop 与真实缓存走【同一条代码路径】,
 // 而不是靠 if 分支绕开缓存逻辑 (那样本地跑到的是另一条路, 线上才第一次执行缓存代码)。

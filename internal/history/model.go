@@ -59,5 +59,13 @@ func IsValidMediaType(mt string) bool {
 	return validMediaTypes[mt]
 }
 
+// ListFilter 是历史列表的过滤条件。
+type ListFilter struct {
+	// MediaTypes 为空 = 全部类型, 否则 IN 过滤。
+	MediaTypes []string
+	// UnfinishedOnly 只要最近播放的那一集还没看完的作品。
+	UnfinishedOnly bool
+}
+
 // IsCompletedThreshold 进度阈值 (>=90% 视为完成播放)。
 const IsCompletedThreshold = 90.0

@@ -13,7 +13,6 @@ import (
 
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
-	"github.com/bukahou/geass/internal/user/password"
 	"github.com/bukahou/geass/internal/user/service"
 )
 
@@ -97,8 +96,8 @@ func (a *UserAPI) UpdatePassword(ctx context.Context, req *connect.Request[userv
 		NewPassword: req.Msg.GetNewPassword(),
 		// ⭐ sid 来自 access token, 由 gateway 注入 —— 用于改密后重签当前设备。
 		CurrentSessionID: extractSessionID(req),
-		DeviceInfo:       req.Header().Get("User-Agent"),
-		ClientIP:         req.Header().Get("X-Client-Ip"),
+		UserAgent:        req.Msg.GetUserAgent(),
+		ClientIP:         req.Msg.GetClientIp(),
 	})
 	if err != nil {
 		return nil, mapPasswordError(err)
@@ -148,9 +147,6 @@ func mapPasswordError(err error) error {
 	}
 	// 第三方账号没有密码 —— "请求本身无意义"而非"凭证不对", 400 而非 401
 	if errors.Is(err, service.ErrPasswordOpOnFederated) {
-		return invalidArg(err)
-	}
-	if errors.Is(err, password.ErrTooShort) || errors.Is(err, password.ErrTooLong) {
 		return invalidArg(err)
 	}
 	return internalErr(err)
@@ -373,7 +369,8 @@ func (a *UserAPI) ConfirmEmailChange(ctx context.Context, req *connect.Request[u
 	out, err := a.svc.ConfirmEmailChange(ctx, service.ConfirmEmailChangeInput{
 		UserID: userID, Code: req.Msg.GetCode(),
 		CurrentSessionID: extractSessionID(req),
-		DeviceInfo:       req.Header().Get("User-Agent"),
+		UserAgent:        req.Msg.GetUserAgent(),
+		ClientIP:         req.Msg.GetClientIp(),
 	})
 	if err != nil {
 		return nil, mapVerificationError(err)

@@ -3,10 +3,11 @@ package favorite
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass/pkg/binuuid"
-	"sync"
+
+	"gorm.io/gorm"
 
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // FavoriteView 是带 enrich (mediaInfo) 的对外视图。
@@ -70,6 +71,10 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 	if pageSize < 1 {
 		pageSize = 20
 	}
+	// 单页上限: library 的「我的收藏」片单一次取 200, 网关每页 ≤ 50; 更大的请求按上限取, 不报错
+	if pageSize > 200 {
+		pageSize = 200
+	}
 	offset := (page - 1) * pageSize
 
 	var items []*Favorite
@@ -116,6 +121,10 @@ func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, 
 		MediaID:   mediaID,
 	}
 	if err := s.repo.Insert(ctx, f); err != nil {
+		// 查完到写入之间被另一个请求抢先写进 (唯一键冲突) = 已经收藏, ⛔ 不是内部错误
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			return nil, ErrAlreadyFavorited
+		}
 		return nil, err
 	}
 
@@ -162,7 +171,8 @@ func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType strin
 		MediaType: mediaType,
 		MediaID:   mediaID,
 	}
-	if err := s.repo.Insert(ctx, f); err != nil {
+	// 唯一键冲突 = 并发的另一个请求刚收藏了它, 结果同样是「已收藏」
+	if err := s.repo.Insert(ctx, f); err != nil && !errors.Is(err, gorm.ErrDuplicatedKey) {
 		return nil, err
 	}
 	return &StatusResult{Status: "added", IsFavorited: true}, nil
@@ -199,69 +209,16 @@ func (s *service) BatchCheck(ctx context.Context, userID binuuid.ID, mediaType s
 
 // ============ enrich 调 media 服务 ============
 
-// enrichWithMediaInfo 并发调 4 个 media subservice 拼 mediaInfo (跟 history 同模式)。
+// enrichWithMediaInfo 给收藏条目拼作品信息 (分组并发与失败降级在 mediaclient.BatchGetGrouped)。
 func (s *service) enrichWithMediaInfo(ctx context.Context, items []*Favorite) ([]*FavoriteView, error) {
-	if len(items) == 0 {
-		return []*FavoriteView{}, nil
+	refs := make([]client.MediaRef, len(items))
+	for i, f := range items {
+		refs[i] = client.MediaRef{MediaType: f.MediaType, MediaID: f.MediaID}
 	}
-
-	// 按 mediaType 分组 ids (去重)
-	groupedIDs := make(map[string]map[int64]struct{})
-	for _, f := range items {
-		if groupedIDs[f.MediaType] == nil {
-			groupedIDs[f.MediaType] = make(map[int64]struct{})
-		}
-		groupedIDs[f.MediaType][f.MediaID] = struct{}{}
-	}
-
-	// 并发取 mediaInfo
-	type result struct {
-		mediaType string
-		infos     map[int64]*client.MediaInfo
-		err       error
-	}
-
-	resultCh := make(chan result, len(groupedIDs))
-	var wg sync.WaitGroup
-
-	for mt, idSet := range groupedIDs {
-		ids := make([]int64, 0, len(idSet))
-		for id := range idSet {
-			ids = append(ids, id)
-		}
-
-		wg.Add(1)
-		go func(mt string, ids []int64) {
-			defer wg.Done()
-			infos, err := s.mediaClient.BatchGetByType(ctx, mt, ids)
-			resultCh <- result{mediaType: mt, infos: infos, err: err}
-		}(mt, ids)
-	}
-
-	wg.Wait()
-	close(resultCh)
-
-	// 合并结果到 mediaType → id → MediaInfo
-	mediaInfoMap := make(map[string]map[int64]*client.MediaInfo)
-	for r := range resultCh {
-		if r.err != nil {
-			continue // 降级
-		}
-		mediaInfoMap[r.mediaType] = r.infos
-	}
-
-	// 拼装 FavoriteView
+	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "favorite.list")
 	views := make([]*FavoriteView, len(items))
 	for i, f := range items {
-		var info *client.MediaInfo
-		if typeMap := mediaInfoMap[f.MediaType]; typeMap != nil {
-			info = typeMap[f.MediaID]
-		}
-		views[i] = &FavoriteView{
-			Favorite:  f,
-			MediaInfo: info,
-		}
+		views[i] = &FavoriteView{Favorite: f, MediaInfo: infos[f.MediaType][f.MediaID]}
 	}
-
 	return views, nil
 }

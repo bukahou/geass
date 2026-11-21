@@ -145,9 +145,6 @@ message SearchByKeywordRequest {
 }
 message SearchByKeywordResponse { Page page = 1; }
 
-message GetTagIDsRequest { int64 clip_id = 1; }
-message GetTagIDsResponse { repeated int64 tag_ids = 1; }
-
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
 
@@ -183,7 +180,6 @@ service ClipService {
   rpc ListUsedActors(ListUsedActorsRequest) returns (ListUsedActorsResponse); // 在用演员 (去重单名)
 
   // Tag ID
-  rpc GetTagIDs(GetTagIDsRequest) returns (GetTagIDsResponse);
 
   // 统计变更
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

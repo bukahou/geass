@@ -15,7 +15,7 @@ type Episode struct {
 // MovieDetail 详情视图: 主体 + 播放 URL + tag IDs。
 //
 // Episodes 恒 1 条 —— 电影单集, 但仍以列表形状返回, 让前端对所有媒体资源
-// 保持同一套消费方式 (CLAUDE.md #11: 前端永远拿一个 url 列表, 不判断单多集)。
+// 保持同一套消费方式 (前端永远拿一个 url 列表, 不判断单多集)。
 type MovieDetail struct {
 	*Movie
 	Episodes []Episode
@@ -49,7 +49,6 @@ type Service interface {
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
-	GetTagIDs(ctx context.Context, movieID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
@@ -193,10 +192,6 @@ func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
 
 // ============ Tag ID ============
 
-func (s *service) GetTagIDs(ctx context.Context, movieID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByMovieID(ctx, movieID)
-}
-
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
 }
@@ -250,7 +245,7 @@ func (s *service) enrichImageURLs(m *Movie) {
 	}
 }
 
-// buildEpisodes 拼播放 URL (后端拼, 前端纯消费 — 见 CLAUDE.md #11)。
+// buildEpisodes 拼播放 URL (后端拼, 前端纯消费)。
 //
 // 电影恒单集且转码产出扁平结构 (<folder>/index.m3u8), 所以【永远走
 // BuildSingleEpisodeURL】, 不像 threed/clip 那样嵌 <NN>/ 子目录。

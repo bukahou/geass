@@ -30,7 +30,7 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 	return &cachedRepository{Repository: inner, cache: c, ttl: ttl}
 }
 
-const resourceName = "drama"
+const resourceName = cache.ResourceDrama
 
 func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_tag_ids"), r.ttl,
@@ -40,11 +40,6 @@ func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) 
 func (r *cachedRepository) ListUsedCountries(ctx context.Context) ([]string, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_countries"), r.ttl,
 		func() ([]string, error) { return r.Repository.ListUsedCountries(ctx) })
-}
-
-func (r *cachedRepository) ListUsedTypes(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_types"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedTypes(ctx) })
 }
 
 func (r *cachedRepository) ListUsedYears(ctx context.Context) ([]string, error) {

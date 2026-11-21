@@ -47,6 +47,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		r, err := h.history.GetProgress(ctx, client.NewMediaRequest(ctx,
 			&historyv1.GetProgressRequest{MediaType: down, MediaId: id}))
 		if err != nil {
+			shared.LogDegraded(ctx, "detail.myState.progress", err, "media_type", string(mt), "media_id", id)
 			return
 		}
 		item = r.Msg.GetItem()
@@ -61,6 +62,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		r, err := h.favorite.Check(ctx, client.NewMediaRequest(ctx,
 			&favoritev1.CheckRequest{MediaType: down, MediaId: id}))
 		if err != nil {
+			shared.LogDegraded(ctx, "detail.myState.favorite", err, "media_type", string(mt), "media_id", id)
 			return
 		}
 		c := r.Msg.GetFavoritable()
@@ -82,6 +84,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		r, err := h.lib.CheckFollows(ctx, client.NewMediaRequest(ctx,
 			&libraryv1.CheckFollowsRequest{MediaType: down, MediaIds: []int64{id}}))
 		if err != nil {
+			shared.LogDegraded(ctx, "detail.myState.follow", err, "media_type", string(mt), "media_id", id)
 			return
 		}
 		c := r.Msg.GetFollowable()

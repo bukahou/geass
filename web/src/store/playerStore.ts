@@ -16,7 +16,7 @@ export interface Track {
   title: string;
   artist?: string;
   coverUrl: string;
-  /** 后端拼好的完整音频地址 (设计原则 #11) */
+  /** 后端拼好的完整音频地址 */
   src: string;
   durationSeconds?: number;
   /** LRC 原文 (带时间戳); 没有歌词时缺省 */

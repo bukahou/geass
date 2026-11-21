@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -488,5 +489,64 @@ func Test片单_按领域过滤成员(t *testing.T) {
 	}
 	if _, items, _, _ := s.GetCollection(context.Background(), uid(t), AutoIDFavorites, private, 1, 10); len(items) != 1 || items[0].MediaType != "av" {
 		t.Fatalf("私密: 内置「我的收藏」详情应只有 av, 实际 %+v", items)
+	}
+}
+
+// 追番 / 加入片单缺作品 id (落成 0) 或给负数时报 ErrBadMediaID, ⛔ 不写库; 正常 id 照常 (对照)。
+func Test写入_缺作品id被拒(t *testing.T) {
+	repo := newRepo()
+	s := NewLibraryService(repo, nil, nil, nil)
+	ctx, user := context.Background(), uid(t)
+	repo.colls[1] = &Collection{ID: 1, UserID: user, Kind: KindManual, Name: "片单"}
+
+	for _, id := range []int64{0, -2} {
+		if err := s.Follow(ctx, user, "anime", id); !errors.Is(err, ErrBadMediaID) {
+			t.Errorf("Follow id=%d 应报 ErrBadMediaID, 实际 %v", id, err)
+		}
+		if err := s.AddItem(ctx, user, 1, "anime", id); !errors.Is(err, ErrBadMediaID) {
+			t.Errorf("AddItem id=%d 应报 ErrBadMediaID, 实际 %v", id, err)
+		}
+	}
+	if len(repo.follows) != 0 || len(repo.items[1]) != 0 {
+		t.Fatalf("被拒的请求不该写库, follows=%d items=%d", len(repo.follows), len(repo.items[1]))
+	}
+	if err := s.Follow(ctx, user, "anime", 3); err != nil {
+		t.Fatalf("对照: 正常 id 应能追, 实际 %v", err)
+	}
+	if err := s.AddItem(ctx, user, 1, "anime", 3); err != nil {
+		t.Fatalf("对照: 正常 id 应能加入片单, 实际 %v", err)
+	}
+}
+
+type warnTally struct{ n int }
+
+func (w *warnTally) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelWarn }
+func (w *warnTally) Handle(context.Context, slog.Record) error    { w.n++; return nil }
+func (w *warnTally) WithAttrs([]slog.Attr) slog.Handler           { return w }
+func (w *warnTally) WithGroup(string) slog.Handler                { return w }
+
+// 「更新了」的两处降级 (取已看集数失败按没看过、取最新集数失败该类型不报) 都要留 WARN; 都成功时不记 (对照)。
+func Test更新_降级要留痕(t *testing.T) {
+	rec := &warnTally{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(rec))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	repo := newRepo()
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
+	ok := fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8}}}
+
+	if _, err := NewLibraryService(repo, ok, fakeWatched{err: errors.New("history 挂了")}, nil).ListFollowUpdates(context.Background(), uid(t), nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if rec.n != 1 {
+		t.Fatalf("取已看集数失败应记一条 WARN, 实际 %d", rec.n)
+	}
+	rec.n = 0
+	if _, err := NewLibraryService(repo, ok, fakeWatched{}, nil).ListFollowUpdates(context.Background(), uid(t), nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if rec.n != 0 {
+		t.Fatalf("都成功时不该记 WARN, 实际 %d", rec.n)
 	}
 }

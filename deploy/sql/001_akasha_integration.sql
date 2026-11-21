@@ -1,5 +1,8 @@
 -- 001_akasha_integration.sql
 --
+-- ⛔ 已执行, 仅作存档, 勿重放: 这些变更已在 dev 库与生产库生效。下面的执行说明与
+--    类型描述 (如 user_id INT) 写于用户 id 迁到 UUID 之前, 不代表当前表结构。
+--
 -- geass 接入 akasha (身份中枢) 所需的 schema 变更。
 --
 -- # 执行纪律

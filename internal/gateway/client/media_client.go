@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/bukahou/geass/pkg/identity"
 	otelx "github.com/bukahou/geass/pkg/otel"
 
 	"connectrpc.com/connect"
@@ -33,8 +34,7 @@ import (
 
 // MediaClients 聚合 media 服务下所有资源的 Connect client。
 //
-// media 进程内含 anime/drama/av/uraanime/album/tag 6 个 service,
-// 共用一个 baseURL (media:9002)。v1 先接 anime, 其余随样板复制时补。
+// media 进程内的各资源 service 共用一个 baseURL (media:9002)。
 type MediaClients struct {
 	Anime    animev1connect.AnimeServiceClient
 	Drama    dramav1connect.DramaServiceClient
@@ -81,10 +81,10 @@ func NewMediaClients(baseURL string) *MediaClients {
 // ⭐ 值得注意的是它失败的【方向】: 因为是白名单, 漏加一个头的后果是
 // "拒绝"而不是"泄漏"。黑名单漏一条就是反过来。
 var forwardedHeaders = []string{
-	"X-User-Id",
+	identity.HeaderUserID,
 	"X-User-Permissions",
 	"X-User-Name",
-	"X-Session-Id",
+	identity.HeaderSessionID,
 	// ⛔ X-User-Role 已废弃且【刻意不在此列】—— 权限模型上线后没有任何
 	// 地方注入它, 透传它只会让尚未改完的下游读到一个必然为空的值。
 }
@@ -117,17 +117,17 @@ func WithForwardedMetadata(ctx context.Context, h http.Header) context.Context {
 //
 // ⚠️ 仅用于【网关自己需要按用户分流】的场合 (如"今天一部"的确定性种子)。
 // ⛔ 不得用它在网关做 ownership 判断 —— 那是下游 service 的职责,
-// 两处各判一次只会多出一个可能与下游不一致的地方 (见 CLAUDE.md 认证边界)。
+// 两处各判一次只会多出一个可能与下游不一致的地方。
 func ForwardedUserID(ctx context.Context) string {
 	md, ok := ctx.Value(forwardKey{}).(map[string]string)
 	if !ok {
 		return ""
 	}
-	return md["X-User-Id"]
+	return md[identity.HeaderUserID]
 }
 
 // NewMediaRequest 包装一个 Connect 请求, 并把 context 里暂存的用户 metadata
-// 写进 outgoing header (下游 Connect 服务收为 req.Header().Get("x-user-id"))。
+// 写进 outgoing header (下游 Connect 服务经 identity.UserIDFromHeader 取调用者)。
 func NewMediaRequest[T any](ctx context.Context, msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
 	if md, ok := ctx.Value(forwardKey{}).(map[string]string); ok {

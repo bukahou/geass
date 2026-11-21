@@ -45,7 +45,6 @@ type Service interface {
 	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
 
 	GetURL(ctx context.Context, id int64) (string, error)
-	GetTagIDs(ctx context.Context, avID int64) ([]int64, error)
 
 	// ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
@@ -239,10 +238,6 @@ func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
 	return url, nil
 }
 
-func (s *service) GetTagIDs(ctx context.Context, avID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByAVID(ctx, avID)
-}
-
 // ListUsedTagIDs 取 av 在用题材标签 (去重)。透传 repo。
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
@@ -380,7 +375,7 @@ func (s *service) toDetail(ctx context.Context, a *AV) (*AVDetail, error) {
 
 // stillPattern 是 av 剧照的文件名模板 (转码脚本按此命名写入 S3)。
 // 这条约定只在这里 (读) 与转码脚本 (写) 两处出现; 前端只消费成品 URL
-// (CLAUDE.md #11: 媒体 URL 一律后端拼接)。drama 用的是不带 jp- 前缀的模板。
+// (媒体 URL 一律后端拼接)。drama 用的是不带 jp- 前缀的模板。
 const stillPattern = "stills/jp-%d.jpg"
 
 func (s *service) enrichCoverURL(a *AV) {

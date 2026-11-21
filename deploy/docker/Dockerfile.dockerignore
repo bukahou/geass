@@ -1,0 +1,48 @@
+# Go 服务镜像 (deploy/docker/Dockerfile) 的构建上下文排除清单
+# 减小 docker build 时的 context 传输 + 防止敏感文件进镜像
+#
+# ⚠️ 文件名必须是「<Dockerfile 名>.dockerignore」并与 Dockerfile 同目录:
+#   CI 的构建上下文是仓库根 (context: .), 而 BuildKit 只在【上下文根】找 .dockerignore,
+#   或在 Dockerfile 旁找同名的 Dockerfile.dockerignore —— 放在这里叫 .dockerignore 等于没有。
+#   模式按上下文根 (仓库根) 写。
+
+# === Git / CI ===
+.git
+.github
+.gitignore
+
+# === IDE / OS ===
+.vscode
+.idea
+.DS_Store
+*.swp
+
+# === Go 构建产物 / 本地脚手架 ===
+bin/
+tmp/
+*.exe
+*.test
+*.out
+*.prof
+
+# === 前端 (各有自己的 Dockerfile 与构建上下文, 不进 Go 镜像) ===
+web/
+web-admin/
+
+# === 环境变量 / 密钥 ===
+.env
+.env.local
+.env.*.local
+*.pem
+
+# === 文档 / 工具配置 ===
+README.md
+CLAUDE.md
+MEMORY.md
+docs/
+
+# === Buf 生成缓存 ===
+.buf
+
+# === atlhyper-stack / 杂项 ===
+deploy/k8s/

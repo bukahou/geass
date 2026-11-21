@@ -1,8 +1,8 @@
 // service.go: account BFF 编排层 (调 user 服务 AuthService)。
 // 公开端点, 无需 metadata 透传, 直接 connect.NewRequest。
 //
-// 注: client_ip 现已注入 (来自 CF-Connecting-IP, 见 shared.WithClientIP);
-// device_info / user_agent 仍留空, 它们只进登录历史, 不参与安全判断。
+// 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 shared.WithClientIP / WithUserAgent),
+// 只进登录历史与登录设备展示, 不参与安全判断。
 package account
 
 import (
@@ -84,7 +84,9 @@ func (s *Service) RequestEmailChange(ctx context.Context, newEmail string) error
 
 // ConfirmEmailChange 用码确认。返回整个响应 —— 重签的新 token 必须带到前端。
 func (s *Service) ConfirmEmailChange(ctx context.Context, code string) (*userv1.ConfirmEmailChangeResponse, error) {
-	resp, err := s.user.User.ConfirmEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.ConfirmEmailChangeRequest{Code: code}))
+	resp, err := s.user.User.ConfirmEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.ConfirmEmailChangeRequest{
+		Code: code, UserAgent: shared.UserAgentFrom(ctx), ClientIp: shared.ClientIPFrom(ctx),
+	}))
 	if err != nil {
 		return nil, err
 	}
@@ -149,6 +151,8 @@ func (s *Service) UpdatePassword(
 	resp, err := s.user.User.UpdatePassword(ctx, client.NewMediaRequest(ctx, &userv1.UpdatePasswordRequest{
 		OldPassword: oldPassword,
 		NewPassword: newPassword,
+		ClientIp:    shared.ClientIPFrom(ctx),
+		UserAgent:   shared.UserAgentFrom(ctx),
 	}))
 	if err != nil {
 		return nil, err

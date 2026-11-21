@@ -44,7 +44,6 @@ type Service interface {
 	ListByActor(ctx context.Context, actor string, page, pageSize int) (*Page, error)
 	ListUsedActors(ctx context.Context) ([]string, error)
 
-	GetTagIDs(ctx context.Context, clipID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
@@ -147,10 +146,6 @@ func (s *service) ListUsedActors(ctx context.Context) ([]string, error) {
 
 // ============ Tag ID ============
 
-func (s *service) GetTagIDs(ctx context.Context, clipID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByClipID(ctx, clipID)
-}
-
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
 }
@@ -199,7 +194,7 @@ func (s *service) enrichCoverURL(c *Clip) {
 	c.CoverURL = s.urlBuilder.BuildCoverURL(c.CoverURL)
 }
 
-// buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费 — 见 CLAUDE.md #11)。
+// buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费)。
 //
 // clip 转码脚本 process-clip.sh 永远把每集嵌入 <NN>/ 子目录 (跟 anime/threed 同模式),
 // 不论 total_episodes 是 1 还是多少, S3 路径都是 <folder>/<NN>/index.m3u8。

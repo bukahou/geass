@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 
@@ -22,8 +23,10 @@ var (
 	ErrAutoImmutable = errors.New("内置片单不能改名、删除或增删成员")
 	ErrBadMediaType  = errors.New("媒体类型不在白名单")
 	ErrNotFollowable = errors.New("这个类型没有分集, 不能追")
-	ErrEmptyName     = errors.New("片单名不能为空")
-	ErrNameTooLong   = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
+	// ErrBadMediaID 写入时作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
+	ErrBadMediaID  = errors.New("作品 id 必须为正整数")
+	ErrEmptyName   = errors.New("片单名不能为空")
+	ErrNameTooLong = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
 )
 
 // MediaMeta 一部作品的轻量元信息。
@@ -121,6 +124,9 @@ func (s *service) Follow(ctx context.Context, userID binuuid.ID, mt string, id i
 	if !IsFollowable(mt) {
 		return ErrNotFollowable
 	}
+	if id <= 0 {
+		return ErrBadMediaID
+	}
 	return s.repo.InsertFollow(ctx, &Follow{UserID: userID, MediaType: mt, MediaID: id})
 }
 
@@ -180,17 +186,20 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	for mt, ids := range byType {
 		latest, err := s.episodes.LatestEpisodes(ctx, mt, ids)
 		if err != nil {
-			// ⚠️ 单类型失败 → 该类型没有更新可报, 其余照常。
-			// ⛔ 不让整个案头的"更新了"消失。
+			// ⚠️ 单类型失败 → 该类型没有更新可报, 其余照常 (⛔ 不让整个案头的"更新了"消失), 但要留痕。
+			slog.WarnContext(ctx, "「更新了」取最新集数失败, 该类型不报更新", "media_type", mt, "count", len(ids), "err", err)
 			continue
 		}
 		seen := map[int64]int32{}
 		if s.watched != nil {
-			if w, err := s.watched.WatchedEpisodes(ctx, mt, ids); err == nil {
+			w, err := s.watched.WatchedEpisodes(ctx, mt, ids)
+			if err == nil {
 				seen = w
+			} else {
+				// ⚠️ 查不到已看集数时当作 0 而不是跳过 —— 那样至少还能提醒"有内容" (跳过会让整段消失);
+				// 代价是新集数偏大, 所以必须留痕。
+				slog.WarnContext(ctx, "「更新了」取已看集数失败, 按没看过计算", "media_type", mt, "count", len(ids), "err", err)
 			}
-			// ⚠️ 查不到已看集数时【当作 0】而不是跳过 —— 那样至少还能提醒"有内容",
-			// ⛔ 跳过会让整段消失, 而用户完全看不出发生了什么。
 		}
 		for _, id := range ids {
 			m := latest[id]
@@ -462,11 +471,12 @@ func (s *service) AddItem(ctx context.Context, userID binuuid.ID, id int64, mt s
 	if !IsValidMediaType(mt) {
 		return ErrBadMediaType
 	}
-	c, err := s.ownedManual(ctx, userID, id)
-	if err != nil {
+	if mediaID <= 0 {
+		return ErrBadMediaID
+	}
+	if _, err := s.ownedManual(ctx, userID, id); err != nil {
 		return err
 	}
-	_ = c
 	return s.repo.InsertItem(ctx, &CollectionItem{CollectionID: id, MediaType: mt, MediaID: mediaID})
 }
 

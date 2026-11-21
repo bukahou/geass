@@ -32,7 +32,11 @@ import (
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
-func main() {
+func main() { os.Exit(run()) }
+
+// run 装配并运行服务, 返回进程退出码。
+// ⚠️ 失败时 return 而不是 os.Exit: os.Exit 不执行 defer, OTel 缓冲区里最后的 span 与日志 (往往正是错误现场) 会丢。
+func run() int {
 	// OTel 追踪 + 日志: 必须在任何业务代码之前初始化 ——
 	// 它同时负责设置 slog 默认 logger (stdout JSON + OTLP fan-out),
 	// 所以在它返回之前打的日志会走 slog 内置的 text handler, 格式不一致。
@@ -43,7 +47,7 @@ func main() {
 	otelShutdown, err := otelx.Init(context.Background())
 	if err != nil {
 		slog.Error("OTel 初始化失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	defer func() {
 		if err := otelShutdown(context.Background()); err != nil {
@@ -54,7 +58,7 @@ func main() {
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		slog.Error("加载配置失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	slog.Info("gateway 服务启动中",
 		"http_port", cfg.HTTPPort,
@@ -100,8 +104,11 @@ func main() {
 		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
 	}
 
+	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件、v1 与 v2 BFF 共用一个
+	permissionClient := client.NewPermissionClient(userClients)
+
 	// ---- 新路: 对外 REST BFF ----
-	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, oidcHandler, slog.Default())
+	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, permissionClient, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -119,7 +126,7 @@ func main() {
 	revocationStore, err := buildRevocationStore(cfg)
 	if err != nil {
 		slog.Error("装配吊销纪元失败", "store", cfg.RevocationStore, "err", err)
-		os.Exit(1)
+		return 1
 	}
 	revocationChecker := localauth.NewRevocationChecker(revocationStore,
 		localauth.WithRevocationAudit(revocationAuditToSlog))
@@ -128,10 +135,17 @@ func main() {
 		"enabled", revocationChecker.Enabled(),
 		"prefix", cfg.RevocationKeyPrefix,
 		"ttl", cfg.RevocationTTL.String())
+	// 安全开关取了较弱的一边时说清代价 (部署有意如此时也照常启动)
+	if !revocationChecker.Enabled() {
+		slog.Warn("吊销纪元未启用: 改密、封禁、登出对已签发的 access token 要等它过期才生效")
+	}
+	if !cfg.AkashaCookieSecure {
+		slog.Warn("第三方登录的 cookie 未设 Secure 标志: 只应出现在本地 http 开发")
+	}
 
 	restAuthMW := middleware.NewRESTAuth(
 		authClient,
-		client.NewPermissionClient(userClients),
+		permissionClient,
 		cfg.RESTPublicPathList(),
 		cfg.RESTPublicPrefixList(),
 		cfg.RESTRolePrefixList(),
@@ -157,21 +171,25 @@ func main() {
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
-		userClients.User, client.NewPermissionClient(userClients), gateway.ErrorWriters(), slog.Default())
+		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
 	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
 	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
-	mux.Handle("/api-old/", corsMW(restAuthMW.Handler(bff)))  // 废弃端点观察期路径 (契约已迁 /api-old, 删除时此行一并删)
 
 	// ---- 启动 + 优雅关停 ----
+	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
+	limits := middleware.NewRequestLimits(cfg.MaxRequestBody, cfg.RequestTimeout)
+	slog.Info("请求限量已装配", "max_request_body", cfg.MaxRequestBody, "request_timeout", cfg.RequestTimeout.String())
+
 	if err := server.Run(
 		context.Background(),
 		server.Config{Addr: cfg.HTTPPort},
-		mux,
+		limits(mux),
 		server.WithKind(server.Kind(cfg.ServerKind)),
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 // buildRevocationStore 按配置选实现 (Registry 风格, 与 media 的 buildCache 同构)。

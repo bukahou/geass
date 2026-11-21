@@ -18,6 +18,8 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * ⇒ user.ListUsers。status 是过滤器, 缺省 = 全部。
@@ -27,12 +29,12 @@ import { orvalMutator } from '../../../core/request';
  */
 export const listAdminUsers = (
     params?: ListAdminUsersParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<AdminUserPage>>,) => {
       return orvalMutator<AdminUserPage>(
       {url: `/api/v2/admin/users`, method: 'GET',
         params
     },
-      );
+      options);
     }
   /**
  * ⇒ user.GrantPermission。⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
@@ -44,11 +46,11 @@ export const listAdminUsers = (
 export const grantUserPermission = (
     userId: string,
     permission: string,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/admin/users/${userId}/permissions/${permission}`, method: 'PUT'
     },
-      );
+      options);
     }
   /**
  * ⇒ user.RevokePermission。原本就没有时也返回 204。
@@ -57,11 +59,11 @@ export const grantUserPermission = (
 export const revokeUserPermission = (
     userId: string,
     permission: string,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/admin/users/${userId}/permissions/${permission}`, method: 'DELETE'
     },
-      );
+      options);
     }
   /**
  * ⇒ user.BanUser。⭐ 改成任何【不能登录】的状态 (banned / inactive) 时, 下游同步吊销
@@ -72,13 +74,13 @@ export const revokeUserPermission = (
 export const updateUserStatus = (
     userId: string,
     updateUserStatusBody: UpdateUserStatusBody,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
       return orvalMutator<void>(
       {url: `/api/v2/admin/users/${userId}/status`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
       data: updateUserStatusBody
     },
-      );
+      options);
     }
   export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
 export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>

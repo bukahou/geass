@@ -131,14 +131,6 @@ func (a *API) Query(ctx context.Context, req *connect.Request[dramav1.QueryReque
 	return connect.NewResponse(&dramav1.QueryResponse{Page: pageToProto(page)}), nil
 }
 
-func (a *API) ListByFilter(ctx context.Context, req *connect.Request[dramav1.ListByFilterRequest]) (*connect.Response[dramav1.ListByFilterResponse], error) {
-	page, err := a.svc.ListByFilter(ctx, req.Msg.GetCountry(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&dramav1.ListByFilterResponse{Page: pageToProto(page)}), nil
-}
-
 // ============ 集数 URL (动态生成, 无子表) ============
 
 func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.ListEpisodeURLsRequest]) (*connect.Response[dramav1.ListEpisodeURLsResponse], error) {
@@ -163,14 +155,6 @@ func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.Ge
 	return connect.NewResponse(&dramav1.GetEpisodeURLResponse{Episode: episodeViewToProto(url)}), nil
 }
 
-func (a *API) GetTagIDs(ctx context.Context, req *connect.Request[dramav1.GetTagIDsRequest]) (*connect.Response[dramav1.GetTagIDsResponse], error) {
-	ids, err := a.svc.GetTagIDs(ctx, req.Msg.GetDramaId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&dramav1.GetTagIDsResponse{TagIds: ids}), nil
-}
-
 // ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
 func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[dramav1.ListUsedTagIDsRequest]) (*connect.Response[dramav1.ListUsedTagIDsResponse], error) {
 	ids, err := a.svc.ListUsedTagIDs(ctx)
@@ -189,15 +173,7 @@ func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[dramav
 	return connect.NewResponse(&dramav1.ListUsedCountriesResponse{Countries: countries}), nil
 }
 
-// ListUsedTypes / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
-
-func (a *API) ListUsedTypes(ctx context.Context, req *connect.Request[dramav1.ListUsedTypesRequest]) (*connect.Response[dramav1.ListUsedTypesResponse], error) {
-	out, err := a.svc.ListUsedTypes(ctx)
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&dramav1.ListUsedTypesResponse{Types: out}), nil
-}
+// ListUsedYears: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
 
 func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[dramav1.ListUsedYearsRequest]) (*connect.Response[dramav1.ListUsedYearsResponse], error) {
 	out, err := a.svc.ListUsedYears(ctx)

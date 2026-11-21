@@ -1,6 +1,10 @@
 package admin
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/bukahou/geass/pkg/cache"
+)
 
 // mediaTable 描述一个媒体类型在 DB 里的形状。
 //
@@ -20,18 +24,21 @@ type mediaTable struct {
 	// TagTable / TagFK: 标签关联表与其外键列; albums 无标签表, 两者为空。
 	TagTable string
 	TagFK    string
+	// CacheResource 是 media 缓存 key 里的资源名 (取自 pkg/cache), 按类型清缓存时用它。
+	// ⚠️ 与 Type 不一定相同: 里番的 Type 是 ura_anime, 缓存里是 uraanime。
+	CacheResource string
 }
 
 // mediaTables 的顺序即 Dashboard 展示顺序。
 var mediaTables = []mediaTable{
-	{Type: "anime", Table: "anime", TitleCol: "title_cn", HasViewCount: true, TagTable: "anime_tags", TagFK: "anime_id"},
-	{Type: "drama", Table: "drama", TitleCol: "title_cn", HasViewCount: true, TagTable: "drama_tags", TagFK: "drama_id"},
-	{Type: "av", Table: "av", TitleCol: "title", HasViewCount: true, TagTable: "av_tags", TagFK: "av_id"},
-	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", HasViewCount: true, TagTable: "ura_anime_tags", TagFK: "ura_anime_id"},
-	{Type: "movie", Table: "movie", TitleCol: "title_cn", HasViewCount: true, TagTable: "movie_tags", TagFK: "movie_id"},
-	{Type: "threed", Table: "threed", TitleCol: "title", HasViewCount: true, TagTable: "threed_tags", TagFK: "threed_id"},
-	{Type: "clip", Table: "clip", TitleCol: "title", HasViewCount: true, TagTable: "clip_tags", TagFK: "clip_id"},
-	{Type: "album", Table: "albums", TitleCol: "title", HasViewCount: false},
+	{Type: "anime", Table: "anime", TitleCol: "title_cn", HasViewCount: true, TagTable: "anime_tags", TagFK: "anime_id", CacheResource: cache.ResourceAnime},
+	{Type: "drama", Table: "drama", TitleCol: "title_cn", HasViewCount: true, TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama},
+	{Type: "av", Table: "av", TitleCol: "title", HasViewCount: true, TagTable: "av_tags", TagFK: "av_id", CacheResource: cache.ResourceAV},
+	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", HasViewCount: true, TagTable: "ura_anime_tags", TagFK: "ura_anime_id", CacheResource: cache.ResourceUraAnime},
+	{Type: "movie", Table: "movie", TitleCol: "title_cn", HasViewCount: true, TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},
+	{Type: "threed", Table: "threed", TitleCol: "title", HasViewCount: true, TagTable: "threed_tags", TagFK: "threed_id", CacheResource: cache.ResourceThreed},
+	{Type: "clip", Table: "clip", TitleCol: "title", HasViewCount: true, TagTable: "clip_tags", TagFK: "clip_id", CacheResource: cache.ResourceClip},
+	{Type: "album", Table: "albums", TitleCol: "title", HasViewCount: false, CacheResource: cache.ResourceAlbum},
 }
 
 // lookupMediaTable 按类型名取注册项。

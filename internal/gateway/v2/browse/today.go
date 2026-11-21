@@ -16,12 +16,6 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// jst 是"今天"的判定时区。
-//
-// ⚠️ 必须显式钉住: 容器里 TZ 是 UTC, 用 time.Now() 的本地日期会让
-// 日本时间每天早上 9 点之前还在发"昨天那一部"。
-var jst = time.FixedZone("JST", 9*60*60)
-
 // todayCandidate 是候选池里的一类。
 type todayCandidate struct {
 	typ api.MediaType
@@ -68,7 +62,7 @@ func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObj
 //
 // ⚠️ 候选池【不含】私密内容, 且与权限无关 —— 见 candidates 的说明。
 func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, bool) {
-	now := at.In(jst)
+	now := at.In(shared.SiteZone)
 
 	// ⭐ 候选池【永远】不含私密内容 —— "今天一部"也在案头上, 与"正在看"同一条规则
 	// (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
@@ -102,7 +96,7 @@ func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, b
 // ⚠️ 访客的种子串是 "|<日期>", 与任何登录用户的 "<id>|<日期>" 都不同 ——
 // 用户 id 非空, 所以不存在"某个用户恰好和访客永远同一部"。
 func todaySeed(userID string, now time.Time) uint64 {
-	return hashOf(userID + "|" + now.In(jst).Format("2006-01-02"))
+	return hashOf(userID + "|" + now.In(shared.SiteZone).Format("2006-01-02"))
 }
 
 // pickFrom 从候选池里按种子挑一个。

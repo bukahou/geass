@@ -1,7 +1,7 @@
 "use client";
 /**
  * 管理台骨架: 左侧导航 + 顶栏 + 内容区 —— 布局模式借自 atlhyper_web 的 Sidebar。
- * 同时承担【软门禁】: 无 token 或 role<3 → 打回 /login (真门禁在 gateway, 见 lib/auth.ts)。
+ * 同时承担【软门禁】: 无 token 或没有 user:manage → 打回 /login (真门禁在 gateway, 见 lib/auth.ts)。
  */
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";

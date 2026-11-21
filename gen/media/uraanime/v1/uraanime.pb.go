@@ -1506,94 +1506,6 @@ func (x *GetURLResponse) GetUrl() string {
 	return ""
 }
 
-type GetTagIDsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UraAnimeId    int64                  `protobuf:"varint,1,opt,name=ura_anime_id,json=uraAnimeId,proto3" json:"ura_anime_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTagIDsRequest) Reset() {
-	*x = GetTagIDsRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTagIDsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTagIDsRequest) ProtoMessage() {}
-
-func (x *GetTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetTagIDsRequest.ProtoReflect.Descriptor instead.
-func (*GetTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *GetTagIDsRequest) GetUraAnimeId() int64 {
-	if x != nil {
-		return x.UraAnimeId
-	}
-	return 0
-}
-
-type GetTagIDsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagIds        []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTagIDsResponse) Reset() {
-	*x = GetTagIDsResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[26]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTagIDsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTagIDsResponse) ProtoMessage() {}
-
-func (x *GetTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[26]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetTagIDsResponse.ProtoReflect.Descriptor instead.
-func (*GetTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{26}
-}
-
-func (x *GetTagIDsResponse) GetTagIds() []int64 {
-	if x != nil {
-		return x.TagIds
-	}
-	return nil
-}
-
 // ListUsedTagIDs: 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。
 // 用途: lifan 题材筛选器 — 区别于按 tag_type 取的全量字典 (含死标签)。
 type ListUsedTagIDsRequest struct {
@@ -1604,7 +1516,7 @@ type ListUsedTagIDsRequest struct {
 
 func (x *ListUsedTagIDsRequest) Reset() {
 	*x = ListUsedTagIDsRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[27]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1616,7 +1528,7 @@ func (x *ListUsedTagIDsRequest) String() string {
 func (*ListUsedTagIDsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[27]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1629,7 +1541,7 @@ func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagIDsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{27}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{25}
 }
 
 type ListUsedTagIDsResponse struct {
@@ -1641,7 +1553,7 @@ type ListUsedTagIDsResponse struct {
 
 func (x *ListUsedTagIDsResponse) Reset() {
 	*x = ListUsedTagIDsResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[28]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1653,7 +1565,7 @@ func (x *ListUsedTagIDsResponse) String() string {
 func (*ListUsedTagIDsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[28]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1666,7 +1578,7 @@ func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagIDsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{28}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListUsedTagIDsResponse) GetTagIds() []int64 {
@@ -1695,7 +1607,7 @@ type ListUsedTagCountsRequest struct {
 
 func (x *ListUsedTagCountsRequest) Reset() {
 	*x = ListUsedTagCountsRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[29]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1707,7 +1619,7 @@ func (x *ListUsedTagCountsRequest) String() string {
 func (*ListUsedTagCountsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[29]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1720,7 +1632,7 @@ func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{29}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListUsedTagCountsRequest) GetLimit() int32 {
@@ -1740,7 +1652,7 @@ type TagCount struct {
 
 func (x *TagCount) Reset() {
 	*x = TagCount{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[30]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1752,7 +1664,7 @@ func (x *TagCount) String() string {
 func (*TagCount) ProtoMessage() {}
 
 func (x *TagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[30]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1765,7 +1677,7 @@ func (x *TagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagCount.ProtoReflect.Descriptor instead.
 func (*TagCount) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{30}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *TagCount) GetTagId() int64 {
@@ -1791,7 +1703,7 @@ type ListUsedTagCountsResponse struct {
 
 func (x *ListUsedTagCountsResponse) Reset() {
 	*x = ListUsedTagCountsResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[31]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1803,7 +1715,7 @@ func (x *ListUsedTagCountsResponse) String() string {
 func (*ListUsedTagCountsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[31]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1816,7 +1728,7 @@ func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{31}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListUsedTagCountsResponse) GetItems() []*TagCount {
@@ -1835,7 +1747,7 @@ type ListUsedSeriesRequest struct {
 
 func (x *ListUsedSeriesRequest) Reset() {
 	*x = ListUsedSeriesRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[32]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1847,7 +1759,7 @@ func (x *ListUsedSeriesRequest) String() string {
 func (*ListUsedSeriesRequest) ProtoMessage() {}
 
 func (x *ListUsedSeriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[32]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1860,7 +1772,7 @@ func (x *ListUsedSeriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedSeriesRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedSeriesRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{32}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{30}
 }
 
 type ListUsedSeriesResponse struct {
@@ -1872,7 +1784,7 @@ type ListUsedSeriesResponse struct {
 
 func (x *ListUsedSeriesResponse) Reset() {
 	*x = ListUsedSeriesResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[33]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1884,7 +1796,7 @@ func (x *ListUsedSeriesResponse) String() string {
 func (*ListUsedSeriesResponse) ProtoMessage() {}
 
 func (x *ListUsedSeriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[33]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1897,7 +1809,7 @@ func (x *ListUsedSeriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedSeriesResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedSeriesResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{33}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListUsedSeriesResponse) GetSeries() []string {
@@ -1915,7 +1827,7 @@ type ListUsedMakersRequest struct {
 
 func (x *ListUsedMakersRequest) Reset() {
 	*x = ListUsedMakersRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[34]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1927,7 +1839,7 @@ func (x *ListUsedMakersRequest) String() string {
 func (*ListUsedMakersRequest) ProtoMessage() {}
 
 func (x *ListUsedMakersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[34]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1940,7 +1852,7 @@ func (x *ListUsedMakersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedMakersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedMakersRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{34}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{32}
 }
 
 type ListUsedMakersResponse struct {
@@ -1952,7 +1864,7 @@ type ListUsedMakersResponse struct {
 
 func (x *ListUsedMakersResponse) Reset() {
 	*x = ListUsedMakersResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[35]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1964,7 +1876,7 @@ func (x *ListUsedMakersResponse) String() string {
 func (*ListUsedMakersResponse) ProtoMessage() {}
 
 func (x *ListUsedMakersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[35]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1977,7 +1889,7 @@ func (x *ListUsedMakersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedMakersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedMakersResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{35}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListUsedMakersResponse) GetMakers() []string {
@@ -1996,7 +1908,7 @@ type ListUsedYearsRequest struct {
 
 func (x *ListUsedYearsRequest) Reset() {
 	*x = ListUsedYearsRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[36]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2008,7 +1920,7 @@ func (x *ListUsedYearsRequest) String() string {
 func (*ListUsedYearsRequest) ProtoMessage() {}
 
 func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[36]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2021,7 +1933,7 @@ func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{36}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{34}
 }
 
 type ListUsedYearsResponse struct {
@@ -2033,7 +1945,7 @@ type ListUsedYearsResponse struct {
 
 func (x *ListUsedYearsResponse) Reset() {
 	*x = ListUsedYearsResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[37]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2045,7 +1957,7 @@ func (x *ListUsedYearsResponse) String() string {
 func (*ListUsedYearsResponse) ProtoMessage() {}
 
 func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[37]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2058,7 +1970,7 @@ func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{37}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListUsedYearsResponse) GetYears() []string {
@@ -2077,7 +1989,7 @@ type IncrementViewCountRequest struct {
 
 func (x *IncrementViewCountRequest) Reset() {
 	*x = IncrementViewCountRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[38]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2089,7 +2001,7 @@ func (x *IncrementViewCountRequest) String() string {
 func (*IncrementViewCountRequest) ProtoMessage() {}
 
 func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[38]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2102,7 +2014,7 @@ func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{38}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *IncrementViewCountRequest) GetId() int64 {
@@ -2120,7 +2032,7 @@ type IncrementViewCountResponse struct {
 
 func (x *IncrementViewCountResponse) Reset() {
 	*x = IncrementViewCountResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[39]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2132,7 +2044,7 @@ func (x *IncrementViewCountResponse) String() string {
 func (*IncrementViewCountResponse) ProtoMessage() {}
 
 func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[39]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2145,7 +2057,7 @@ func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{39}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{37}
 }
 
 type IncrementFavoriteCountRequest struct {
@@ -2157,7 +2069,7 @@ type IncrementFavoriteCountRequest struct {
 
 func (x *IncrementFavoriteCountRequest) Reset() {
 	*x = IncrementFavoriteCountRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[40]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2169,7 +2081,7 @@ func (x *IncrementFavoriteCountRequest) String() string {
 func (*IncrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[40]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2182,7 +2094,7 @@ func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{40}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *IncrementFavoriteCountRequest) GetId() int64 {
@@ -2200,7 +2112,7 @@ type IncrementFavoriteCountResponse struct {
 
 func (x *IncrementFavoriteCountResponse) Reset() {
 	*x = IncrementFavoriteCountResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[41]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2124,7 @@ func (x *IncrementFavoriteCountResponse) String() string {
 func (*IncrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[41]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2137,7 @@ func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{41}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{39}
 }
 
 type DecrementFavoriteCountRequest struct {
@@ -2237,7 +2149,7 @@ type DecrementFavoriteCountRequest struct {
 
 func (x *DecrementFavoriteCountRequest) Reset() {
 	*x = DecrementFavoriteCountRequest{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[42]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2249,7 +2161,7 @@ func (x *DecrementFavoriteCountRequest) String() string {
 func (*DecrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[42]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2262,7 +2174,7 @@ func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{42}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *DecrementFavoriteCountRequest) GetId() int64 {
@@ -2280,7 +2192,7 @@ type DecrementFavoriteCountResponse struct {
 
 func (x *DecrementFavoriteCountResponse) Reset() {
 	*x = DecrementFavoriteCountResponse{}
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[43]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2292,7 +2204,7 @@ func (x *DecrementFavoriteCountResponse) String() string {
 func (*DecrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[43]
+	mi := &file_media_uraanime_v1_uraanime_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2305,7 +2217,7 @@ func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{43}
+	return file_media_uraanime_v1_uraanime_proto_rawDescGZIP(), []int{41}
 }
 
 var File_media_uraanime_v1_uraanime_proto protoreflect.FileDescriptor
@@ -2407,12 +2319,7 @@ const file_media_uraanime_v1_uraanime_proto_rawDesc = "" +
 	"\rGetURLRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\"\n" +
 	"\x0eGetURLResponse\x12\x10\n" +
-	"\x03url\x18\x01 \x01(\tR\x03url\"4\n" +
-	"\x10GetTagIDsRequest\x12 \n" +
-	"\fura_anime_id\x18\x01 \x01(\x03R\n" +
-	"uraAnimeId\",\n" +
-	"\x11GetTagIDsResponse\x12\x17\n" +
-	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"\x17\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"\x17\n" +
 	"\x15ListUsedTagIDsRequest\"1\n" +
 	"\x16ListUsedTagIDsResponse\x12\x17\n" +
 	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"0\n" +
@@ -2447,7 +2354,7 @@ const file_media_uraanime_v1_uraanime_proto_rawDesc = "" +
 	"\x1aORDER_FIELD_FAVORITE_COUNT\x10\x01\x12\x1a\n" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x042\xb7\x0f\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x042\xdf\x0e\n" +
 	"\x0fUraAnimeService\x12P\n" +
 	"\aGetByID\x12!.media.uraanime.v1.GetByIDRequest\x1a\".media.uraanime.v1.GetByIDResponse\x12V\n" +
 	"\tListByIDs\x12#.media.uraanime.v1.ListByIDsRequest\x1a$.media.uraanime.v1.ListByIDsResponse\x12P\n" +
@@ -2466,8 +2373,7 @@ const file_media_uraanime_v1_uraanime_proto_rawDesc = "" +
 	"\x0eListUsedSeries\x12(.media.uraanime.v1.ListUsedSeriesRequest\x1a).media.uraanime.v1.ListUsedSeriesResponse\x12e\n" +
 	"\x0eListUsedMakers\x12(.media.uraanime.v1.ListUsedMakersRequest\x1a).media.uraanime.v1.ListUsedMakersResponse\x12b\n" +
 	"\rListUsedYears\x12'.media.uraanime.v1.ListUsedYearsRequest\x1a(.media.uraanime.v1.ListUsedYearsResponse\x12M\n" +
-	"\x06GetURL\x12 .media.uraanime.v1.GetURLRequest\x1a!.media.uraanime.v1.GetURLResponse\x12V\n" +
-	"\tGetTagIDs\x12#.media.uraanime.v1.GetTagIDsRequest\x1a$.media.uraanime.v1.GetTagIDsResponse\x12q\n" +
+	"\x06GetURL\x12 .media.uraanime.v1.GetURLRequest\x1a!.media.uraanime.v1.GetURLResponse\x12q\n" +
 	"\x12IncrementViewCount\x12,.media.uraanime.v1.IncrementViewCountRequest\x1a-.media.uraanime.v1.IncrementViewCountResponse\x12}\n" +
 	"\x16IncrementFavoriteCount\x120.media.uraanime.v1.IncrementFavoriteCountRequest\x1a1.media.uraanime.v1.IncrementFavoriteCountResponse\x12}\n" +
 	"\x16DecrementFavoriteCount\x120.media.uraanime.v1.DecrementFavoriteCountRequest\x1a1.media.uraanime.v1.DecrementFavoriteCountResponseB\xc7\x01\n" +
@@ -2486,7 +2392,7 @@ func file_media_uraanime_v1_uraanime_proto_rawDescGZIP() []byte {
 }
 
 var file_media_uraanime_v1_uraanime_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_uraanime_v1_uraanime_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_media_uraanime_v1_uraanime_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_media_uraanime_v1_uraanime_proto_goTypes = []any{
 	(OrderField)(0),                        // 0: media.uraanime.v1.OrderField
 	(*UraAnime)(nil),                       // 1: media.uraanime.v1.UraAnime
@@ -2514,31 +2420,29 @@ var file_media_uraanime_v1_uraanime_proto_goTypes = []any{
 	(*QueryResponse)(nil),                  // 23: media.uraanime.v1.QueryResponse
 	(*GetURLRequest)(nil),                  // 24: media.uraanime.v1.GetURLRequest
 	(*GetURLResponse)(nil),                 // 25: media.uraanime.v1.GetURLResponse
-	(*GetTagIDsRequest)(nil),               // 26: media.uraanime.v1.GetTagIDsRequest
-	(*GetTagIDsResponse)(nil),              // 27: media.uraanime.v1.GetTagIDsResponse
-	(*ListUsedTagIDsRequest)(nil),          // 28: media.uraanime.v1.ListUsedTagIDsRequest
-	(*ListUsedTagIDsResponse)(nil),         // 29: media.uraanime.v1.ListUsedTagIDsResponse
-	(*ListUsedTagCountsRequest)(nil),       // 30: media.uraanime.v1.ListUsedTagCountsRequest
-	(*TagCount)(nil),                       // 31: media.uraanime.v1.TagCount
-	(*ListUsedTagCountsResponse)(nil),      // 32: media.uraanime.v1.ListUsedTagCountsResponse
-	(*ListUsedSeriesRequest)(nil),          // 33: media.uraanime.v1.ListUsedSeriesRequest
-	(*ListUsedSeriesResponse)(nil),         // 34: media.uraanime.v1.ListUsedSeriesResponse
-	(*ListUsedMakersRequest)(nil),          // 35: media.uraanime.v1.ListUsedMakersRequest
-	(*ListUsedMakersResponse)(nil),         // 36: media.uraanime.v1.ListUsedMakersResponse
-	(*ListUsedYearsRequest)(nil),           // 37: media.uraanime.v1.ListUsedYearsRequest
-	(*ListUsedYearsResponse)(nil),          // 38: media.uraanime.v1.ListUsedYearsResponse
-	(*IncrementViewCountRequest)(nil),      // 39: media.uraanime.v1.IncrementViewCountRequest
-	(*IncrementViewCountResponse)(nil),     // 40: media.uraanime.v1.IncrementViewCountResponse
-	(*IncrementFavoriteCountRequest)(nil),  // 41: media.uraanime.v1.IncrementFavoriteCountRequest
-	(*IncrementFavoriteCountResponse)(nil), // 42: media.uraanime.v1.IncrementFavoriteCountResponse
-	(*DecrementFavoriteCountRequest)(nil),  // 43: media.uraanime.v1.DecrementFavoriteCountRequest
-	(*DecrementFavoriteCountResponse)(nil), // 44: media.uraanime.v1.DecrementFavoriteCountResponse
-	(*timestamppb.Timestamp)(nil),          // 45: google.protobuf.Timestamp
+	(*ListUsedTagIDsRequest)(nil),          // 26: media.uraanime.v1.ListUsedTagIDsRequest
+	(*ListUsedTagIDsResponse)(nil),         // 27: media.uraanime.v1.ListUsedTagIDsResponse
+	(*ListUsedTagCountsRequest)(nil),       // 28: media.uraanime.v1.ListUsedTagCountsRequest
+	(*TagCount)(nil),                       // 29: media.uraanime.v1.TagCount
+	(*ListUsedTagCountsResponse)(nil),      // 30: media.uraanime.v1.ListUsedTagCountsResponse
+	(*ListUsedSeriesRequest)(nil),          // 31: media.uraanime.v1.ListUsedSeriesRequest
+	(*ListUsedSeriesResponse)(nil),         // 32: media.uraanime.v1.ListUsedSeriesResponse
+	(*ListUsedMakersRequest)(nil),          // 33: media.uraanime.v1.ListUsedMakersRequest
+	(*ListUsedMakersResponse)(nil),         // 34: media.uraanime.v1.ListUsedMakersResponse
+	(*ListUsedYearsRequest)(nil),           // 35: media.uraanime.v1.ListUsedYearsRequest
+	(*ListUsedYearsResponse)(nil),          // 36: media.uraanime.v1.ListUsedYearsResponse
+	(*IncrementViewCountRequest)(nil),      // 37: media.uraanime.v1.IncrementViewCountRequest
+	(*IncrementViewCountResponse)(nil),     // 38: media.uraanime.v1.IncrementViewCountResponse
+	(*IncrementFavoriteCountRequest)(nil),  // 39: media.uraanime.v1.IncrementFavoriteCountRequest
+	(*IncrementFavoriteCountResponse)(nil), // 40: media.uraanime.v1.IncrementFavoriteCountResponse
+	(*DecrementFavoriteCountRequest)(nil),  // 41: media.uraanime.v1.DecrementFavoriteCountRequest
+	(*DecrementFavoriteCountResponse)(nil), // 42: media.uraanime.v1.DecrementFavoriteCountResponse
+	(*timestamppb.Timestamp)(nil),          // 43: google.protobuf.Timestamp
 }
 var file_media_uraanime_v1_uraanime_proto_depIdxs = []int32{
-	45, // 0: media.uraanime.v1.UraAnime.release_date:type_name -> google.protobuf.Timestamp
-	45, // 1: media.uraanime.v1.UraAnime.created_at:type_name -> google.protobuf.Timestamp
-	45, // 2: media.uraanime.v1.UraAnime.updated_at:type_name -> google.protobuf.Timestamp
+	43, // 0: media.uraanime.v1.UraAnime.release_date:type_name -> google.protobuf.Timestamp
+	43, // 1: media.uraanime.v1.UraAnime.created_at:type_name -> google.protobuf.Timestamp
+	43, // 2: media.uraanime.v1.UraAnime.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: media.uraanime.v1.UraAnimeDetail.ura_anime:type_name -> media.uraanime.v1.UraAnime
 	1,  // 4: media.uraanime.v1.Page.items:type_name -> media.uraanime.v1.UraAnime
 	2,  // 5: media.uraanime.v1.GetByIDResponse.detail:type_name -> media.uraanime.v1.UraAnimeDetail
@@ -2553,7 +2457,7 @@ var file_media_uraanime_v1_uraanime_proto_depIdxs = []int32{
 	3,  // 14: media.uraanime.v1.ListByTagsResponse.page:type_name -> media.uraanime.v1.Page
 	0,  // 15: media.uraanime.v1.QueryRequest.order_by:type_name -> media.uraanime.v1.OrderField
 	3,  // 16: media.uraanime.v1.QueryResponse.page:type_name -> media.uraanime.v1.Page
-	31, // 17: media.uraanime.v1.ListUsedTagCountsResponse.items:type_name -> media.uraanime.v1.TagCount
+	29, // 17: media.uraanime.v1.ListUsedTagCountsResponse.items:type_name -> media.uraanime.v1.TagCount
 	4,  // 18: media.uraanime.v1.UraAnimeService.GetByID:input_type -> media.uraanime.v1.GetByIDRequest
 	6,  // 19: media.uraanime.v1.UraAnimeService.ListByIDs:input_type -> media.uraanime.v1.ListByIDsRequest
 	8,  // 20: media.uraanime.v1.UraAnimeService.ListAll:input_type -> media.uraanime.v1.ListAllRequest
@@ -2564,38 +2468,36 @@ var file_media_uraanime_v1_uraanime_proto_depIdxs = []int32{
 	18, // 25: media.uraanime.v1.UraAnimeService.ListByOrder:input_type -> media.uraanime.v1.ListByOrderRequest
 	20, // 26: media.uraanime.v1.UraAnimeService.ListByTags:input_type -> media.uraanime.v1.ListByTagsRequest
 	22, // 27: media.uraanime.v1.UraAnimeService.Query:input_type -> media.uraanime.v1.QueryRequest
-	28, // 28: media.uraanime.v1.UraAnimeService.ListUsedTagIDs:input_type -> media.uraanime.v1.ListUsedTagIDsRequest
-	30, // 29: media.uraanime.v1.UraAnimeService.ListUsedTagCounts:input_type -> media.uraanime.v1.ListUsedTagCountsRequest
-	33, // 30: media.uraanime.v1.UraAnimeService.ListUsedSeries:input_type -> media.uraanime.v1.ListUsedSeriesRequest
-	35, // 31: media.uraanime.v1.UraAnimeService.ListUsedMakers:input_type -> media.uraanime.v1.ListUsedMakersRequest
-	37, // 32: media.uraanime.v1.UraAnimeService.ListUsedYears:input_type -> media.uraanime.v1.ListUsedYearsRequest
+	26, // 28: media.uraanime.v1.UraAnimeService.ListUsedTagIDs:input_type -> media.uraanime.v1.ListUsedTagIDsRequest
+	28, // 29: media.uraanime.v1.UraAnimeService.ListUsedTagCounts:input_type -> media.uraanime.v1.ListUsedTagCountsRequest
+	31, // 30: media.uraanime.v1.UraAnimeService.ListUsedSeries:input_type -> media.uraanime.v1.ListUsedSeriesRequest
+	33, // 31: media.uraanime.v1.UraAnimeService.ListUsedMakers:input_type -> media.uraanime.v1.ListUsedMakersRequest
+	35, // 32: media.uraanime.v1.UraAnimeService.ListUsedYears:input_type -> media.uraanime.v1.ListUsedYearsRequest
 	24, // 33: media.uraanime.v1.UraAnimeService.GetURL:input_type -> media.uraanime.v1.GetURLRequest
-	26, // 34: media.uraanime.v1.UraAnimeService.GetTagIDs:input_type -> media.uraanime.v1.GetTagIDsRequest
-	39, // 35: media.uraanime.v1.UraAnimeService.IncrementViewCount:input_type -> media.uraanime.v1.IncrementViewCountRequest
-	41, // 36: media.uraanime.v1.UraAnimeService.IncrementFavoriteCount:input_type -> media.uraanime.v1.IncrementFavoriteCountRequest
-	43, // 37: media.uraanime.v1.UraAnimeService.DecrementFavoriteCount:input_type -> media.uraanime.v1.DecrementFavoriteCountRequest
-	5,  // 38: media.uraanime.v1.UraAnimeService.GetByID:output_type -> media.uraanime.v1.GetByIDResponse
-	7,  // 39: media.uraanime.v1.UraAnimeService.ListByIDs:output_type -> media.uraanime.v1.ListByIDsResponse
-	9,  // 40: media.uraanime.v1.UraAnimeService.ListAll:output_type -> media.uraanime.v1.ListAllResponse
-	11, // 41: media.uraanime.v1.UraAnimeService.ListBySeries:output_type -> media.uraanime.v1.ListBySeriesResponse
-	13, // 42: media.uraanime.v1.UraAnimeService.ListByMaker:output_type -> media.uraanime.v1.ListByMakerResponse
-	15, // 43: media.uraanime.v1.UraAnimeService.ListByYear:output_type -> media.uraanime.v1.ListByYearResponse
-	17, // 44: media.uraanime.v1.UraAnimeService.SearchByKeyword:output_type -> media.uraanime.v1.SearchByKeywordResponse
-	19, // 45: media.uraanime.v1.UraAnimeService.ListByOrder:output_type -> media.uraanime.v1.ListByOrderResponse
-	21, // 46: media.uraanime.v1.UraAnimeService.ListByTags:output_type -> media.uraanime.v1.ListByTagsResponse
-	23, // 47: media.uraanime.v1.UraAnimeService.Query:output_type -> media.uraanime.v1.QueryResponse
-	29, // 48: media.uraanime.v1.UraAnimeService.ListUsedTagIDs:output_type -> media.uraanime.v1.ListUsedTagIDsResponse
-	32, // 49: media.uraanime.v1.UraAnimeService.ListUsedTagCounts:output_type -> media.uraanime.v1.ListUsedTagCountsResponse
-	34, // 50: media.uraanime.v1.UraAnimeService.ListUsedSeries:output_type -> media.uraanime.v1.ListUsedSeriesResponse
-	36, // 51: media.uraanime.v1.UraAnimeService.ListUsedMakers:output_type -> media.uraanime.v1.ListUsedMakersResponse
-	38, // 52: media.uraanime.v1.UraAnimeService.ListUsedYears:output_type -> media.uraanime.v1.ListUsedYearsResponse
-	25, // 53: media.uraanime.v1.UraAnimeService.GetURL:output_type -> media.uraanime.v1.GetURLResponse
-	27, // 54: media.uraanime.v1.UraAnimeService.GetTagIDs:output_type -> media.uraanime.v1.GetTagIDsResponse
-	40, // 55: media.uraanime.v1.UraAnimeService.IncrementViewCount:output_type -> media.uraanime.v1.IncrementViewCountResponse
-	42, // 56: media.uraanime.v1.UraAnimeService.IncrementFavoriteCount:output_type -> media.uraanime.v1.IncrementFavoriteCountResponse
-	44, // 57: media.uraanime.v1.UraAnimeService.DecrementFavoriteCount:output_type -> media.uraanime.v1.DecrementFavoriteCountResponse
-	38, // [38:58] is the sub-list for method output_type
-	18, // [18:38] is the sub-list for method input_type
+	37, // 34: media.uraanime.v1.UraAnimeService.IncrementViewCount:input_type -> media.uraanime.v1.IncrementViewCountRequest
+	39, // 35: media.uraanime.v1.UraAnimeService.IncrementFavoriteCount:input_type -> media.uraanime.v1.IncrementFavoriteCountRequest
+	41, // 36: media.uraanime.v1.UraAnimeService.DecrementFavoriteCount:input_type -> media.uraanime.v1.DecrementFavoriteCountRequest
+	5,  // 37: media.uraanime.v1.UraAnimeService.GetByID:output_type -> media.uraanime.v1.GetByIDResponse
+	7,  // 38: media.uraanime.v1.UraAnimeService.ListByIDs:output_type -> media.uraanime.v1.ListByIDsResponse
+	9,  // 39: media.uraanime.v1.UraAnimeService.ListAll:output_type -> media.uraanime.v1.ListAllResponse
+	11, // 40: media.uraanime.v1.UraAnimeService.ListBySeries:output_type -> media.uraanime.v1.ListBySeriesResponse
+	13, // 41: media.uraanime.v1.UraAnimeService.ListByMaker:output_type -> media.uraanime.v1.ListByMakerResponse
+	15, // 42: media.uraanime.v1.UraAnimeService.ListByYear:output_type -> media.uraanime.v1.ListByYearResponse
+	17, // 43: media.uraanime.v1.UraAnimeService.SearchByKeyword:output_type -> media.uraanime.v1.SearchByKeywordResponse
+	19, // 44: media.uraanime.v1.UraAnimeService.ListByOrder:output_type -> media.uraanime.v1.ListByOrderResponse
+	21, // 45: media.uraanime.v1.UraAnimeService.ListByTags:output_type -> media.uraanime.v1.ListByTagsResponse
+	23, // 46: media.uraanime.v1.UraAnimeService.Query:output_type -> media.uraanime.v1.QueryResponse
+	27, // 47: media.uraanime.v1.UraAnimeService.ListUsedTagIDs:output_type -> media.uraanime.v1.ListUsedTagIDsResponse
+	30, // 48: media.uraanime.v1.UraAnimeService.ListUsedTagCounts:output_type -> media.uraanime.v1.ListUsedTagCountsResponse
+	32, // 49: media.uraanime.v1.UraAnimeService.ListUsedSeries:output_type -> media.uraanime.v1.ListUsedSeriesResponse
+	34, // 50: media.uraanime.v1.UraAnimeService.ListUsedMakers:output_type -> media.uraanime.v1.ListUsedMakersResponse
+	36, // 51: media.uraanime.v1.UraAnimeService.ListUsedYears:output_type -> media.uraanime.v1.ListUsedYearsResponse
+	25, // 52: media.uraanime.v1.UraAnimeService.GetURL:output_type -> media.uraanime.v1.GetURLResponse
+	38, // 53: media.uraanime.v1.UraAnimeService.IncrementViewCount:output_type -> media.uraanime.v1.IncrementViewCountResponse
+	40, // 54: media.uraanime.v1.UraAnimeService.IncrementFavoriteCount:output_type -> media.uraanime.v1.IncrementFavoriteCountResponse
+	42, // 55: media.uraanime.v1.UraAnimeService.DecrementFavoriteCount:output_type -> media.uraanime.v1.DecrementFavoriteCountResponse
+	37, // [37:56] is the sub-list for method output_type
+	18, // [18:37] is the sub-list for method input_type
 	18, // [18:18] is the sub-list for extension type_name
 	18, // [18:18] is the sub-list for extension extendee
 	0,  // [0:18] is the sub-list for field type_name
@@ -2612,7 +2514,7 @@ func file_media_uraanime_v1_uraanime_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_uraanime_v1_uraanime_proto_rawDesc), len(file_media_uraanime_v1_uraanime_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   44,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

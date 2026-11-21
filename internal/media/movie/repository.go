@@ -3,9 +3,10 @@ package movie
 import (
 	"context"
 	"errors"
-	"github.com/bukahou/geass/internal/media/shared"
 	"sort"
 	"strings"
+
+	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
 )
@@ -94,7 +95,7 @@ func (r *repository) ListOrderBy(ctx context.Context, orderBy OrderField, offset
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Movie, int64, error) {
-	pattern := "%" + keyword + "%"
+	pattern := shared.LikeContains(keyword)
 	base := r.base(ctx).Where(
 		"title_cn LIKE ? OR title_original LIKE ? OR director LIKE ? OR actors LIKE ?",
 		pattern, pattern, pattern, pattern)

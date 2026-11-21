@@ -27,7 +27,7 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 	return &cachedRepository{Repository: inner, cache: c, ttl: ttl}
 }
 
-const resourceName = "tag"
+const resourceName = cache.ResourceTag
 
 func (r *cachedRepository) ListAll(ctx context.Context) ([]*Tag, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "all"), r.ttl,

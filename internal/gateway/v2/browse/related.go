@@ -73,6 +73,7 @@ func buildGroups(ctx context.Context, self int64, gs []group) (api.RelatedResult
 			defer wg.Done()
 			cards, err := g.fetch(ctx)
 			if err != nil {
+				shared.LogDegraded(ctx, "browse.related.group", err, "group", g.key, "media_type", string(g.typ), "self", self)
 				// ⭐ 单组失败 = 该组省略, ⛔ 不取消其余组也不整体报错。
 				// 相关是锦上添花, 一个下游超时不该把作品页打成 500。
 				// (用 WaitGroup 而非 errgroup 正因为这里【永远不传播错误】——
@@ -104,7 +105,9 @@ func buildGroups(ctx context.Context, self int64, gs []group) (api.RelatedResult
 		// 恰好是同一个东西 (工作室名既是标题也是查询条件), 于是没人发现;
 		// ⭐ tag 是唯一两者不同的维度 —— 查的是 id, 显示的是名字。
 		//
-		// ⇒ 多值维度一律用逗号拼 id 作为 Value; RelatedGroup.Value 仍是标题, 各归各位。
+		// ⇒ 多值维度 (只有 tag) 用逗号拼 id 作为 Value; RelatedGroup.Value 仍是标题, 各归各位。
+		// ⚠️ 演员 / 女优只按【一个人】查 (见 firstOf), Value 就是这个人 —— ⛔ 不带 values:
+		// by-facet 按单个名字查, 拼起来的多人串永远查不到。
 		facet := api.Facet{MediaType: g.typ, Field: g.field, Value: g.value}
 		if len(g.values) > 0 {
 			vs := g.values
@@ -145,21 +148,6 @@ func firstOf(s string) string {
 		s = s[:i]
 	}
 	return strings.TrimSpace(s)
-}
-
-// splitAll 拆出全部值 (供 Facet 的 values 带出, 让客户端能显示"张三 等 3 人")。
-func splitAll(s string) []string {
-	if s == "" {
-		return nil
-	}
-	parts := strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == '，' })
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // tagLabelShow 标题里最多摆几个标签名。再多一行放不下, 余量靠"等 N 个"交代。

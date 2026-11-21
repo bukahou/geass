@@ -14,10 +14,10 @@ export function fmtTime(iso: string | undefined | null): string {
   });
 }
 
-/** 媒体类型的中文名 (展示用; 值本身跟 API 保持英文)。 */
+/** 媒体类型的中文名 (展示用; 值本身跟 API 保持英文)。与前台 web/messages/zh.json 的叫法一致。 */
 export const mediaTypeNames: Record<string, string> = {
-  anime: "动漫", drama: "短剧", av: "AV", ura_anime: "里番",
-  movie: "电影", threed: "3D", clip: "短片", album: "音乐专辑",
+  anime: "动漫", drama: "剧集", av: "AV", ura_anime: "里番",
+  movie: "电影", threed: "3D", clip: "短剧", album: "音乐专辑",
 };
 
 export function mediaTypeName(t: string): string {

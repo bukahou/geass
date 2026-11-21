@@ -1,17 +1,17 @@
--- history 表: 用户播放历史 (复用 Java 旧版表, 不改 schema)
+-- history 表: 用户播放历史
 --
 -- 关键约束:
---   - 没有 UNIQUE 约束, 业务层做 dedup ("先 SELECT 再 INSERT/UPDATE")
---   - 对于 non-anime 资源, (user_id, media_type, media_id) 业务上唯一
---   - 对于 anime, (user_id, media_type, media_id, episode) 业务上唯一
---   - episode 字段对非 anime 资源恒为 1
+--   - 一集一行: (user_id, media_type, media_id, episode) 业务上唯一, 所有类型都一样
+--   - 单集资源与未带集号的请求 episode = 1
+--   - 没有 UNIQUE 约束, 业务层做 dedup ("先按集 SELECT 再 INSERT/UPDATE")
+--   - 作品级视图 (列表、作品进度) 取该作品 played_at 最近的那一行
 --
 -- 字段说明:
 --   - watch_duration / total_duration (秒): 新字段, 用于计算进度
 --   - progress_percent (小数 0-100): 由 service 层算出 (watch / total * 100)
 --   - is_completed: progress_percent >= 90% 时为 true
 --   - progress / duration: 老字段, Go 不映射 (DB default 0)
---   - played_at: 最近一次操作时间 (insert / update progress / record play 都更新)
+--   - played_at: 这一集最近一次操作时间 (insert / update progress / record play 都更新)
 --
 -- mediaType enum 取值 (2026-09-08 对 DB 实测): anime / av / ura_anime /
 --   threed / clip / album / drama / movie
@@ -19,25 +19,27 @@
 --   ⚠️ 本文件曾漏记 clip 与 movie, 而白名单里一直有它们 —— 照这份过期
 --   注释会判断出"收藏 movie 会失败", 那是错的。以 DB 为准。
 --
--- Schema 由 Java 旧版定型, Go 不调 GORM AutoMigrate, 仅用于代码对齐参考。
+-- 下面的建表语句由 dev 库的 SHOW CREATE TABLE 导出 (⛔ 不手抄)。生产库的结构以 TiDB Cloud 为准,
+-- 依赖它之前先在生产库只读核对。Go 不调 GORM AutoMigrate, 本文件仅用于代码对齐参考。
 
-CREATE TABLE IF NOT EXISTS history (
-    id                INT          NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    user_id           INT          NOT NULL,
-    media_type        ENUM('anime','av','ura_anime','threed','clip','album','drama','movie') NOT NULL,
-    media_id          BIGINT       NOT NULL,
-    episode           INT          DEFAULT 1,
-    watch_duration    INT          DEFAULT 0,
-    total_duration    INT          DEFAULT 0,
-    progress_percent  DECIMAL(5,2) DEFAULT 0.00,
-    is_completed      TINYINT(1)   DEFAULT 0,
-    progress          INT          DEFAULT 0,    -- 老字段, Go 不映射
-    duration          INT          DEFAULT 0,    -- 老字段, Go 不映射
-    played_at         DATETIME     DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_user_id (user_id),
-    INDEX idx_media (media_type, media_id),
-    INDEX idx_played_at (played_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `history` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` binary(16) NOT NULL,
+  `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie') COLLATE utf8mb4_general_ci NOT NULL,
+  `media_id` bigint NOT NULL,
+  `episode` int DEFAULT '1' COMMENT '集数/曲目',
+  `watch_duration` int DEFAULT '0',
+  `total_duration` int DEFAULT '0',
+  `progress_percent` decimal(5,2) DEFAULT '0.00',
+  `is_completed` tinyint(1) DEFAULT '0',
+  `progress` int DEFAULT '0' COMMENT '播放进度(秒)',
+  `duration` int DEFAULT '0' COMMENT '总时长(秒)',
+  `played_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_type` (`media_type`),
+  KEY `idx_time` (`played_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='播放历史';
 
 -- ============================================================================
 -- watch_log: 观看时长日志 (append-only) —— 日记的原料

@@ -32,7 +32,7 @@ type Config struct {
 	// 在启动时就区分开, 而不是等用户点了按钮才 500。
 	//
 	// AkashaIssuer 中枢的 issuer, 例如 https://akasha.bukahou.com。
-	// 启动时会拉它的 discovery 文档, 拉不到即启动失败。
+	// 启动时会试着拉它的 discovery 文档; 拉不到只记 WARN, 之后按需重试 (不阻塞网关启动)。
 	AkashaIssuer string `env:"GEASS_AKASHA_ISSUER"`
 	// AkashaClientID / AkashaClientSecret 在 akasha 处注册得到。
 	// geass 是 confidential client: 换票在服务端完成, secret 不经过浏览器。
@@ -164,6 +164,12 @@ type Config struct {
 	// 而那些本该被拒的 token 还活着 —— 它们会【复活】。
 	// 默认 1h 覆盖 900s 的 access TTL 还有 3 倍余量。
 	RevocationTTL time.Duration `env:"GEASS_REVOCATION_TTL" envDefault:"1h"`
+
+	// MaxRequestBody 网关接受的请求体上限 (字节)。契约里没有上传类接口, 1 MiB 远大于任何 JSON 请求。
+	MaxRequestBody int64 `env:"GEASS_GATEWAY_MAX_REQUEST_BODY" envDefault:"1048576"`
+
+	// RequestTimeout 每个请求的处理时限: 到点取消下游 RPC 与数据库调用。
+	RequestTimeout time.Duration `env:"GEASS_GATEWAY_REQUEST_TIMEOUT" envDefault:"30s"`
 }
 
 // LoadConfig 从环境变量解析 Config。
@@ -171,6 +177,10 @@ func LoadConfig() (Config, error) {
 	cfg := Config{}
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, fmt.Errorf("解析 gateway 配置失败: %w", err)
+	}
+	// 限量配成 0 或负数等于关掉保护, ⛔ 不静默接受
+	if cfg.MaxRequestBody <= 0 || cfg.RequestTimeout <= 0 {
+		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
 	}
 	return cfg, nil
 }

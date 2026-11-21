@@ -3,12 +3,14 @@ package admin
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
+	"github.com/bukahou/geass/pkg/identity"
 )
 
 // MetadataKeyPermissions 与 gateway 注入的 header 对齐。
@@ -220,6 +222,10 @@ func (a *API) PurgeMediaCache(ctx context.Context, req *connect.Request[adminv1.
 		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	// 审计: 谁清了哪类缓存、删了多少 (resource 为空 = 整个 media 缓存)
+	slog.InfoContext(ctx, "审计: 清除媒体缓存",
+		"event", "media_cache.purged", "operator_id", req.Header().Get(identity.HeaderUserID),
+		"resource", req.Msg.Resource, "deleted_keys", n)
 	return connect.NewResponse(&adminv1.PurgeMediaCacheResponse{DeletedKeys: n}), nil
 }
 

@@ -101,7 +101,6 @@ type AuthService interface {
 type AuthServiceConfig struct {
 	AccessTokenTTL  time.Duration // 短 token, 默认 1h
 	RefreshTokenTTL time.Duration // 长 token, 默认 30d
-	RegisterCodeTTL time.Duration // 注册验证码 TTL, 默认 10min
 }
 
 type authService struct {
@@ -124,7 +123,7 @@ type authService struct {
 	admission localauth.Admission
 
 	// guard 是登录守卫: IP/账号两维退避 + 定时安全的口令校验。
-	// ⚠️ bcrypt 的调用点在它内部, 所以本文件【不再】直接调 password.Verify。
+	// ⚠️ bcrypt 的调用点在它内部, 本文件不直接做口令哈希与校验。
 	guard *localauth.Guard
 }
 
@@ -148,9 +147,6 @@ func NewAuthService(
 	if cfg.RefreshTokenTTL <= 0 {
 		// ⚠️ 改这个默认值必须同时改 internal/user/register.go 的 refreshTTLOrDefault
 		cfg.RefreshTokenTTL = 30 * 24 * time.Hour
-	}
-	if cfg.RegisterCodeTTL <= 0 {
-		cfg.RegisterCodeTTL = 10 * time.Minute
 	}
 
 	// ⛔ 准入【没有安全的隐含默认值】, 所以缺它就不予构造。
@@ -283,7 +279,7 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 	refreshToken, sessionRec, err := s.sessions.Issue(ctx, localauth.SessionRecord{
 		UserID: user.ID.String(),
 		// ⭐ 可读名称 ("Chrome · macOS"), 由 UA 解析 —— 见 device_label.go
-		DeviceInfo: sessionDeviceInfo(input),
+		DeviceInfo: sessionDeviceInfo(input.UserAgent, input.DeviceInfo),
 		// ⚠️ 解析后的可信 IP (CF-Connecting-IP), ⛔ 不是 XFF 整条链。
 		ClientIP: input.ClientIP,
 	})
@@ -357,11 +353,14 @@ func (s *authService) recordLoginAttempt(ctx context.Context, userID binuuid.ID,
 	rec := &model.LoginRecord{
 		UserID:        userID,
 		IPAddress:     input.ClientIP,
-		DeviceInfo:    sessionDeviceInfo(input),
+		DeviceInfo:    sessionDeviceInfo(input.UserAgent, input.DeviceInfo),
 		LoginStatus:   status,
 		FailureReason: failureReason,
 	}
-	_ = s.loginRepo.Insert(ctx, rec) // 失败仅丢日志, 不影响主流程
+	// 写不进只丢这一条登录记录, 不影响登录本身; 但要留痕
+	if err := s.loginRepo.Insert(ctx, rec); err != nil {
+		slog.WarnContext(ctx, "登录记录写入失败", "user_id", userID.String(), "login_status", status, "err", err)
+	}
 }
 
 // ============ Logout ============

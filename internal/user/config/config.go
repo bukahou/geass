@@ -93,7 +93,7 @@ type Config struct {
 	PermCache string `env:"GEASS_USER_PERM_CACHE" envDefault:"none"`
 
 	// ========== 邮件 ==========
-	// Mailer: "noop" (默认, console 输出) / "smtp" (真发邮件)
+	// Mailer: "smtp" (默认, 真发邮件) / "noop" (console 输出, 本地开发用)
 	Mailer string `env:"GEASS_USER_MAILER" envDefault:"smtp"`
 
 	// SMTP* 仅 Mailer=smtp 时必填
@@ -103,10 +103,7 @@ type Config struct {
 	SMTPPassword string `env:"GEASS_SMTP_PASSWORD"`
 	SMTPFrom     string `env:"GEASS_SMTP_FROM"     envDefault:"Geass <noreply@bukahou.com>"`
 
-	// FrontendURL: 邮件中链接的 base URL, e.g. "https://geass.bukahou.com"
-	FrontendURL string `env:"GEASS_FRONTEND_URL" envDefault:"http://localhost:3000"`
-
-	// ========== 邮件 Token TTL ==========
+	// ========== 注册准入 ==========
 	// RegisterAdmission 决定【谁能建号】—— 自助注册与联邦 JIT 建号共用。
 	//
 	// 取值: "all" (谁都能注册) / "none" (关闭建号) /
@@ -117,15 +114,17 @@ type Config struct {
 	// 顺手改变生产行为; 那种改动应当是一次显式的、单独的决定。
 	// ⛔ 所以这里的 "all" 不是「推荐值」, 只是「现状」。
 	RegisterAdmission string `env:"GEASS_USER_REGISTER_ADMISSION" envDefault:"all"`
-
-	VerifyEmailTTLSeconds   int64 `env:"GEASS_USER_VERIFY_EMAIL_TTL"   envDefault:"86400"` // 24h
-	ResetPasswordTTLSeconds int64 `env:"GEASS_USER_RESET_PASSWORD_TTL" envDefault:"3600"`  // 1h
 }
 
 func LoadConfig() (Config, error) {
 	cfg := Config{}
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, fmt.Errorf("解析 user 配置失败: %w", err)
+	}
+	// 吊销纪元的 TTL 必须覆盖 access token 的寿命: 纪元先过期的话, 被吊销的 token 在剩余寿命里会复活
+	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {
+		return cfg, fmt.Errorf("GEASS_REVOCATION_TTL (%s) 短于 access token TTL (%s): 纪元先过期, 被吊销的 token 会复活",
+			cfg.RevocationTTL, access)
 	}
 	return cfg, nil
 }

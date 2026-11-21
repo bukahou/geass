@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/bukahou/geass/pkg/identity"
 	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
@@ -15,15 +17,15 @@ import (
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名。
-// 跟 CLAUDE.md "x-user-id" 约定一致, Connect-RPC 走 HTTP header 透传。
-const MetadataKeyUserID = "x-user-id"
+// 与网关注入时用的键一致, Connect-RPC 走 HTTP header 透传。
+const MetadataKeyUserID = identity.HeaderUserID
 
 // API 是 HistoryService 的 gRPC handler 层 (实现 historyv1connect.HistoryServiceHandler)。
 //
 // 关键设计:
 //   - user_id 从 metadata (HTTP header `x-user-id`) 取, 不在请求体
 //   - 所有 mediaType (除 List 留空) 必须在白名单 (anime / av / ura_anime / drama)
-//   - service.ErrHistoryNotFound → connect.CodeNotFound
+//   - ErrHistoryNotFound → connect.CodeNotFound
 //   - DB 错误 → connect.CodeInternal
 type API struct {
 	svc Service
@@ -54,7 +56,8 @@ func (a *API) List(ctx context.Context, req *connect.Request[historyv1.ListReque
 		return connect.NewResponse(&historyv1.ListResponse{Page: pageToProto(&Page{Items: nil, Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize())})}), nil
 	}
 
-	page, err := a.svc.List(ctx, userID, filter.Types, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	page, err := a.svc.List(ctx, userID, ListFilter{MediaTypes: filter.Types, UnfinishedOnly: req.Msg.GetUnfinishedOnly()},
+		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -75,11 +78,11 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 	}
 
 	view, err := a.svc.GetProgress(ctx, userID, mediaType, req.Msg.GetMediaId())
+	if errors.Is(err, ErrHistoryNotFound) {
+		return nil, notFound("history")
+	}
 	if err != nil {
 		return nil, internalErr(err)
-	}
-	if view == nil {
-		return nil, notFound("history")
 	}
 
 	resp := connect.NewResponse(&historyv1.GetProgressResponse{Item: historyViewToProto(view)})
@@ -93,11 +96,11 @@ func (a *API) GetAnimeEpisodeProgress(ctx context.Context, req *connect.Request[
 	}
 
 	view, err := a.svc.GetAnimeEpisodeProgress(ctx, userID, req.Msg.GetAnimeId(), req.Msg.GetEpisode())
+	if errors.Is(err, ErrHistoryNotFound) {
+		return nil, notFound("history")
+	}
 	if err != nil {
 		return nil, internalErr(err)
-	}
-	if view == nil {
-		return nil, notFound("history")
 	}
 
 	resp := connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{Item: historyViewToProto(view)})
@@ -113,6 +116,9 @@ func (a *API) RecordPlay(ctx context.Context, req *connect.Request[historyv1.Rec
 	mediaType := req.Msg.GetMediaType()
 	if !IsValidMediaType(mediaType) {
 		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+	}
+	if req.Msg.GetMediaId() <= 0 {
+		return nil, invalidArg(errMediaIDRequired)
 	}
 
 	if err := a.svc.RecordPlay(ctx, userID, mediaType, req.Msg.GetMediaId(), req.Msg.GetEpisode()); err != nil {
@@ -130,6 +136,9 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 	mediaType := req.Msg.GetMediaType()
 	if !IsValidMediaType(mediaType) {
 		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+	}
+	if req.Msg.GetMediaId() <= 0 {
+		return nil, invalidArg(errMediaIDRequired)
 	}
 
 	result, err := a.svc.UpdateProgress(ctx, userID, mediaType, req.Msg.GetMediaId(), req.Msg.GetEpisode(),
@@ -149,31 +158,15 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 
 // ============ Metadata 提取 ============
 
-// extractUserID 从 Connect 请求 header 取 x-user-id。
-// gateway middleware 解析 JWT 后注入此 header, history service trust 该值。
+// extractUserID 取网关注入的调用者 id (解析规则见 pkg/identity)。
 func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
-	raw := req.Header().Get(MetadataKeyUserID)
-	if raw == "" {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			errors.New("缺少 "+MetadataKeyUserID+" header (gateway 应注入)"))
-	}
-
-	// ⚠️ 值是 UUID 的【字符串形式】—— 存储层用 BINARY(16) 是存储层的决定,
-	// 不外泄到服务间契约 (见 cross-exam D2 裁决)。
-	userID, err := binuuid.Parse(raw)
-	if err != nil {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			fmt.Errorf("%s 不是合法 UUID: %s", MetadataKeyUserID, raw))
-	}
-	// ⛔ 零值 UUID 不属于任何人 —— 与 binuuid.Value 拒绝写入零值同一条理由。
-	if userID.IsZero() {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			errors.New(MetadataKeyUserID+" 是零值 UUID"))
-	}
-	return userID, nil
+	return identity.UserIDFromHeader(req.Header())
 }
 
 // ============ 错误辅助 ============
+
+// errMediaIDRequired 写入口的作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
+var errMediaIDRequired = errors.New("mediaId 必须为正整数")
 
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)

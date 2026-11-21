@@ -17,6 +17,8 @@ import type {
 import { orvalMutator } from '../../../core/request';
 
 
+type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
 
   /**
  * ⭐ 2026-10-11 改版 (用户裁定): 公开检索与私密检索【分开】——
@@ -37,11 +39,11 @@ import { orvalMutator } from '../../../core/request';
  */
 export const searchAll = (
     params: SearchAllParams,
- ) => {
+ options?: SecondParameter<typeof orvalMutator<SearchResult>>,) => {
       return orvalMutator<SearchResult>(
       {url: `/api/v2/search`, method: 'GET',
         params
     },
-      );
+      options);
     }
   export type SearchAllResult = NonNullable<Awaited<ReturnType<typeof searchAll>>>

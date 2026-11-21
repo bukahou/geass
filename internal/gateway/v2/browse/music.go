@@ -39,11 +39,9 @@ func (h *Handler) RandomAlbums(ctx context.Context, req api.RandomAlbumsRequestO
 //
 // ⭐ 聚合在下游 (music.ListArtists), 网关只做形状翻译; 排序与口径 (只算主歌手) 都是下游定的。
 func (h *Handler) ListAlbumArtists(ctx context.Context, req api.ListAlbumArtistsRequestObject) (api.ListAlbumArtistsResponseObject, error) {
-	limit := 0
-	if req.Params.Limit != nil {
-		limit = *req.Params.Limit
-	}
-	r, err := h.media.Music.ListArtists(ctx, client.NewMediaRequest(ctx, &musicv1.ListArtistsRequest{Limit: int32(limit)}))
+	// 契约: 默认 50, 最大 200
+	limit := shared.ClampLimit(req.Params.Limit, 50, 200)
+	r, err := h.media.Music.ListArtists(ctx, client.NewMediaRequest(ctx, &musicv1.ListArtistsRequest{Limit: limit}))
 	if err != nil {
 		return nil, err
 	}

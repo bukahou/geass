@@ -3,6 +3,7 @@ package uraanime
 import (
 	"context"
 	"errors"
+
 	"github.com/bukahou/geass/internal/media/shared"
 
 	"gorm.io/gorm"
@@ -104,7 +105,7 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*UraAnim
 func (r *repository) ListBySeries(ctx context.Context, series string, offset, limit int) ([]*UraAnime, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&UraAnime{}).
-		Where("series LIKE ?", "%"+series+"%")
+		Where("series LIKE ?", shared.LikeContains(series))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -116,7 +117,7 @@ func (r *repository) ListBySeries(ctx context.Context, series string, offset, li
 func (r *repository) ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*UraAnime, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&UraAnime{}).
-		Where("maker LIKE ?", "%"+maker+"%")
+		Where("maker LIKE ?", shared.LikeContains(maker))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -140,7 +141,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error) {
 	base := r.db.WithContext(ctx).
 		Model(&UraAnime{}).
-		Where("title_jp LIKE ?", "%"+keyword+"%")
+		Where("title_jp LIKE ?", shared.LikeContains(keyword))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -198,16 +199,16 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	base := r.db.WithContext(ctx).Model(&UraAnime{})
 
 	if f.Series != "" {
-		base = base.Where("series LIKE ?", "%"+f.Series+"%")
+		base = base.Where("series LIKE ?", shared.LikeContains(f.Series))
 	}
 	if f.Maker != "" {
-		base = base.Where("maker LIKE ?", "%"+f.Maker+"%")
+		base = base.Where("maker LIKE ?", shared.LikeContains(f.Maker))
 	}
 	if f.Year != "" {
 		base = base.Where("YEAR(release_date) = ?", f.Year)
 	}
 	if f.Keyword != "" {
-		base = base.Where("title_jp LIKE ?", "%"+f.Keyword+"%")
+		base = base.Where("title_jp LIKE ?", shared.LikeContains(f.Keyword))
 	}
 	if len(f.TagIDs) > 0 {
 		subQuery := r.db.Table("ura_anime_tags").

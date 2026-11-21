@@ -3,10 +3,11 @@ package library
 import (
 	"context"
 	"errors"
-	"fmt"
-	"github.com/bukahou/geass/pkg/typefilter"
 	"log/slog"
 	"time"
+
+	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -17,7 +18,7 @@ import (
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名。
-const MetadataKeyUserID = "x-user-id"
+const MetadataKeyUserID = identity.HeaderUserID
 
 // API 是 LibraryService 的 gRPC handler 层。
 type API struct{ svc Service }
@@ -271,7 +272,7 @@ func mapErr(err error) error {
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, ErrAutoImmutable):
 		return connect.NewError(connect.CodePermissionDenied, err)
-	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable),
+	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable), errors.Is(err, ErrBadMediaID),
 		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -283,23 +284,9 @@ func mapErr(err error) error {
 	return connect.NewError(connect.CodeInternal, errors.New("library 服务内部错误"))
 }
 
+// extractUserID 取网关注入的调用者 id (解析规则见 pkg/identity)。
 func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
-	raw := req.Header().Get(MetadataKeyUserID)
-	if raw == "" {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			errors.New("缺少 "+MetadataKeyUserID+" header (gateway 应注入)"))
-	}
-	uid, err := binuuid.Parse(raw)
-	if err != nil {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			fmt.Errorf("%s 不是合法 UUID: %s", MetadataKeyUserID, raw))
-	}
-	// ⛔ 零值 UUID 不属于任何人 —— 放行它会让一堆片单归到同一个"无人"账下。
-	if uid.IsZero() {
-		return binuuid.Nil, connect.NewError(connect.CodeUnauthenticated,
-			errors.New(MetadataKeyUserID+" 是零值 UUID"))
-	}
-	return uid, nil
+	return identity.UserIDFromHeader(req.Header())
 }
 
 // tsOrNil 把 RFC3339 串转成 Timestamp; 空串或解析失败返回 nil。

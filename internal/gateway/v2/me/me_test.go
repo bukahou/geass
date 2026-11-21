@@ -107,56 +107,37 @@ func hist(id int64, mt string, pct float64, done bool) *historyv1.HistoryItem {
 
 // ===== 继续观看 =====
 
-// ⭐ 这条守的是"接着看"这一行的定义: 只留看了一半的。
-// ⚠️ 用例里刻意放了三种该被滤掉的: 已看完 / 0% / 恰好 90%。
-func Test继续观看_只留看了一半的(t *testing.T) {
-	h := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{
-		hist(1, "anime", 30, false),   // 留
-		hist(2, "anime", 95, true),    // 滤: 已看完
-		hist(3, "movie", 0, false),    // ⭐ 留: 刚点开播也算"正在看" (2026-09-10 改)
-		hist(4, "drama", 90, false),   // 滤: 恰好到门槛 (与下游算 is_completed 的门槛一致)
-		hist(5, "av", 89.9, false),    // 滤: 私密内容不进案头 (用户 2026-09-08 裁定)
-		hist(6, "movie", 89.9, false), // 留: 差一点点
-	}}}
-	out, err := h.ListContinueWatching(context.Background(), api.ListContinueWatchingRequestObject{})
-	if err != nil {
+// 「接着看」的过滤全在下游: 网关要传「只要没看完的」与不含私密类型的类型集合 ——
+// 断言的是"下游收到了什么", ⛔ 不是网关取回后自己滤 (那样会出现整页为空却有下一页)。
+func Test继续观看_过滤交给下游(t *testing.T) {
+	f := &fakeHistory{}
+	h := &Handler{history: f}
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	if _, err := h.ListContinueWatching(adult, api.ListContinueWatchingRequestObject{}); err != nil {
 		t.Fatal(err)
 	}
-	got := out.(api.ListContinueWatching200JSONResponse).Items
-	if len(got) != 3 {
-		t.Fatalf("期望留下 3 条, 实际 %d 条: %+v", len(got), got)
+	if !f.last.GetUnfinishedOnly() {
+		t.Fatal("应请求下游只要没看完的")
 	}
-	// ⭐ id=3 是 pct=0 的"刚点开播" —— 它必须在。
-	// ⚠️ 这条曾被 progressPercent > 0 排除, 而 /me/playback/started 产出的正是这种记录
-	// ⇒ 那个端点当时对本列表【完全无效】。
-	ids := []int64{got[0].MediaId, got[1].MediaId, got[2].MediaId}
-	if ids[0] != 1 || ids[1] != 3 || ids[2] != 6 {
-		t.Fatalf("留下的应是 1 / 3 / 6, 实际 %v", ids)
+	set := f.last.GetMediaTypes()
+	if !slices.Contains(set, "anime") || !slices.Contains(set, "movie") {
+		t.Fatalf("公开类型应在集合里: %v", set)
 	}
-	// ⭐ 第 5 条与第 6 条【进度完全相同】(89.9), 唯一差别是类型 ——
-	// 所以 5 被滤掉只可能是私密规则干的, ⛔ 不可能是进度门槛顺带滤的。
-	for _, g := range got {
-		if g.MediaType == api.MediaTypeAv {
-			t.Fatal("私密内容不该出现在案头的『接着看』里")
+	// ⭐ 有 content:adult 也一样: 私密空间的观看不进案头, 这不是权限门禁
+	for _, adultType := range []string{"av", "ura_anime", "threed", "clip"} {
+		if slices.Contains(set, adultType) {
+			t.Fatalf("私密类型 %s 不该进『接着看』的集合: %v", adultType, set)
 		}
-	}
-	// 对照: 全都该滤掉时必须真的空 —— 否则上面的 2 条可能来自"根本没过滤"。
-	h2 := &Handler{history: &fakeHistory{items: []*historyv1.HistoryItem{
-		hist(1, "anime", 100, true), hist(2, "anime", 95, true),
-	}}}
-	out2, _ := h2.ListContinueWatching(context.Background(), api.ListContinueWatchingRequestObject{})
-	if n := len(out2.(api.ListContinueWatching200JSONResponse).Items); n != 0 {
-		t.Fatalf("对照失败: 全部该滤掉却留下 %d 条", n)
 	}
 }
 
-// ⚠️ nextCursor 按【下游返回的条数】算 —— 过滤掉多少条不改变下游还有没有下一页。
-// ⛔ 若按过滤后的条数算, 一页全是已看完时就会变成"没有更多", 用户再也翻不到后面。
-func Test继续观看_游标不受过滤影响(t *testing.T) {
+// nextCursor 按下游这一页的条数算: 下游满页就有下一页; 认不出类型而跳过的条目不影响翻页。
+func Test继续观看_下游满页给下一页(t *testing.T) {
 	items := make([]*historyv1.HistoryItem, 20)
 	for i := range items {
-		items[i] = hist(int64(i+1), "anime", 100, true) // 全部会被滤掉
+		items[i] = hist(int64(i+1), "anime", 30, false)
 	}
+	items[0] = hist(1, "不存在的类型", 30, false)
 	h := &Handler{history: &fakeHistory{items: items}}
 	limit := 20
 	out, err := h.ListContinueWatching(context.Background(),
@@ -165,11 +146,18 @@ func Test继续观看_游标不受过滤影响(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := out.(api.ListContinueWatching200JSONResponse)
-	if len(r.Items) != 0 {
-		t.Fatalf("本页应全被滤掉, 实际 %d 条", len(r.Items))
+	if len(r.Items) != 19 {
+		t.Fatalf("认不出类型的那条应跳过, 留 19 条, 实际 %d", len(r.Items))
 	}
 	if r.NextCursor == nil {
-		t.Fatal("下游满页时必须给 nextCursor —— 否则用户翻不到后面的未看完条目")
+		t.Fatal("下游满页时必须给 nextCursor")
+	}
+	// 对照: 下游不满一页 → 没有下一页
+	h2 := &Handler{history: &fakeHistory{items: items[:5]}}
+	out2, _ := h2.ListContinueWatching(context.Background(),
+		api.ListContinueWatchingRequestObject{Params: api.ListContinueWatchingParams{Limit: &limit}})
+	if out2.(api.ListContinueWatching200JSONResponse).NextCursor != nil {
+		t.Fatal("对照失败: 不满一页却给了 nextCursor")
 	}
 }
 

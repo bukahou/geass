@@ -10,11 +10,14 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat
 
 COPY package*.json ./
-RUN npm install --frozen-lockfile
+# npm ci: 严格按 package-lock.json 安装, 锁文件与 package.json 不一致时直接失败
+#   (--frozen-lockfile 是 yarn 的参数, npm install 会忽略它)
+RUN npm ci
 
 COPY . .
-# NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效
-ARG NEXT_PUBLIC_API_BASE=https://geass-api.bukahou.com
+# NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 运行时改 env 无效。
+# ⛔ 不给默认值: 没传时 next.config.ts 让 next build 直接失败。
+ARG NEXT_PUBLIC_API_BASE
 ENV NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE}
 RUN npm run build
 
@@ -24,11 +27,13 @@ WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
 
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# 以官方镜像自带的 node 用户运行 (不用 root); 文件归它所有
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 
+USER node
 CMD ["node", "server.js"]

@@ -37,7 +37,7 @@ type Page struct {
 // 与 Repository 的区别:
 //   - 增加 URL enrich (CoverURL 替换为完整 CDN URL, Episode 增加 URL 字段)。
 //   - 分页方法接收 (page, pageSize) 而非 (offset, limit), 内部转换。
-//   - 增加业务边界处理 (ListByTags 的 0/1/N 边界, ListByFilter 的多条件组合)。
+//   - 增加业务边界处理 (ListByTags 的 0/1/N 边界)。
 //   - 一个方法对应未来 proto 中的一个 RPC (Spec-first 哲学)。
 type Service interface {
 	// GetByID 按 ID 取详情, 含 episodes (带播放 URL) + tag IDs。
@@ -63,16 +63,10 @@ type Service interface {
 	// tagIDs 空时降级为 ListAll。
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
-	// ListByFilter 组合筛选 (season + tags), 4 种边界情况内部 switch 分发。
-	ListByFilter(ctx context.Context, season string, tagIDs []int64, page, pageSize int) (*Page, error)
-
 	// Query 全维度可组合筛选 (重构统一入口): 透传 QueryFilter 给 repo 动态拼 WHERE。
 	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
 
 	GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeView, error)
-	GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum int32) (*EpisodeView, error)
-
-	GetTagIDs(ctx context.Context, animeID int64) ([]int64, error)
 
 	// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 用于"在用标签"筛选器。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
@@ -80,9 +74,6 @@ type Service interface {
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 
-	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
-	ListUsedTypes(ctx context.Context) ([]string, error)
-	ListUsedStudios(ctx context.Context) ([]string, error)
 	ListUsedSeasons(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
@@ -254,35 +245,6 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 	return result, nil
 }
 
-// ListByFilter 4 种组合:
-//   - 仅 season       → ListBySeason
-//   - 仅 tags         → ListByTags
-//   - 都没有          → ListAll
-//   - 同时 season+tag → repo.ListBySeasonAndTags
-func (s *service) ListByFilter(ctx context.Context, season string, tagIDs []int64, page, pageSize int) (*Page, error) {
-	hasSeason := season != ""
-	hasTags := len(tagIDs) > 0
-
-	switch {
-	case hasSeason && !hasTags:
-		return s.ListBySeason(ctx, season, page, pageSize)
-	case !hasSeason && hasTags:
-		return s.ListByTags(ctx, tagIDs, page, pageSize)
-	case !hasSeason && !hasTags:
-		return s.ListAll(ctx, page, pageSize)
-	}
-
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
-		return s.repo.ListBySeasonAndTags(ctx, season, tagIDs, offset, limit)
-	}
-
-	result, err := s.paginate(ctx, page, pageSize, fetchFn)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
 // Query 全维度可组合筛选: 透传 filter 给 repo 动态拼 WHERE, 走统一分页。
 func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
@@ -312,48 +274,11 @@ func (s *service) GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeVie
 	return views, nil
 }
 
-func (s *service) GetEpisodeByNum(ctx context.Context, animeID int64, episodeNum int32) (*EpisodeView, error) {
-	a, err := s.repo.GetByID(ctx, animeID)
-	if err != nil {
-		return nil, err
-	}
-	if a == nil {
-		return nil, nil
-	}
-
-	e, err := s.repo.GetEpisodeByNum(ctx, animeID, episodeNum)
-	if err != nil {
-		return nil, err
-	}
-	if e == nil {
-		return nil, nil
-	}
-
-	view := &EpisodeView{
-		Episode: e,
-		URL:     s.buildEpisodeURL(a, e.EpisodeNum),
-	}
-	return view, nil
-}
-
 // ============ 关联查询 (Tag ID) ============
-
-func (s *service) GetTagIDs(ctx context.Context, animeID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByAnimeID(ctx, animeID)
-}
 
 // ListUsedTagIDs 取所有 anime 在用的 tag_id (去重)。无业务处理, 透传 repo。
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
-}
-
-// ListUsedX 透传 repo (无业务处理), 取主表筛选维度在用值。
-func (s *service) ListUsedTypes(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedTypes(ctx)
-}
-
-func (s *service) ListUsedStudios(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedStudios(ctx)
 }
 
 func (s *service) ListUsedSeasons(ctx context.Context) ([]string, error) {

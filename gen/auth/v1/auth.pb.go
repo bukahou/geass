@@ -1,11 +1,11 @@
 // AuthService 是 JWT Token 签发 + 验证服务。
 //
-// 业务定位 (按 CLAUDE.md L0 横切 capability):
+// 业务定位 (L0 横切 capability):
 //   - 纯 JWT Factory, 无状态, 无 DB, 不调任何下游
 //   - 持有的唯一状态: JWT_SECRET (env 加载到内存)
 //   - "不知道用户是谁" — 调用方传什么 claims 就签什么
 //
-// v1 范围严格限定 2 RPC (跟 CLAUDE.md 一致):
+// v1 范围严格限定 2 RPC:
 //   - Sign: 签发 token
 //   - Verify: 验证 token
 //   - 不做: Refresh (由 user.v1.AuthService 用 user_sessions 表管理)
@@ -41,6 +41,55 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+type VerifyFailure_Reason int32
+
+const (
+	VerifyFailure_REASON_UNSPECIFIED VerifyFailure_Reason = 0
+	VerifyFailure_REASON_EXPIRED     VerifyFailure_Reason = 1
+	VerifyFailure_REASON_INVALID     VerifyFailure_Reason = 2
+)
+
+// Enum value maps for VerifyFailure_Reason.
+var (
+	VerifyFailure_Reason_name = map[int32]string{
+		0: "REASON_UNSPECIFIED",
+		1: "REASON_EXPIRED",
+		2: "REASON_INVALID",
+	}
+	VerifyFailure_Reason_value = map[string]int32{
+		"REASON_UNSPECIFIED": 0,
+		"REASON_EXPIRED":     1,
+		"REASON_INVALID":     2,
+	}
+)
+
+func (x VerifyFailure_Reason) Enum() *VerifyFailure_Reason {
+	p := new(VerifyFailure_Reason)
+	*p = x
+	return p
+}
+
+func (x VerifyFailure_Reason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VerifyFailure_Reason) Descriptor() protoreflect.EnumDescriptor {
+	return file_auth_v1_auth_proto_enumTypes[0].Descriptor()
+}
+
+func (VerifyFailure_Reason) Type() protoreflect.EnumType {
+	return &file_auth_v1_auth_proto_enumTypes[0]
+}
+
+func (x VerifyFailure_Reason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VerifyFailure_Reason.Descriptor instead.
+func (VerifyFailure_Reason) EnumDescriptor() ([]byte, []int) {
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4, 0}
+}
 
 type SignRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -270,6 +319,53 @@ func (x *VerifyResponse) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// VerifyFailure 是 Verify 失败时附在错误上的结构化原因 (Connect error detail);
+// 错误码仍是 unauthenticated。
+// ⭐ 调用方据它区分「过期」(可以拿 refresh 续期) 与「无效」(要重新登录), ⛔ 不比较错误文案。
+type VerifyFailure struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        VerifyFailure_Reason   `protobuf:"varint,1,opt,name=reason,proto3,enum=auth.v1.VerifyFailure_Reason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyFailure) Reset() {
+	*x = VerifyFailure{}
+	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyFailure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyFailure) ProtoMessage() {}
+
+func (x *VerifyFailure) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyFailure.ProtoReflect.Descriptor instead.
+func (*VerifyFailure) Descriptor() ([]byte, []int) {
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *VerifyFailure) GetReason() VerifyFailure_Reason {
+	if x != nil {
+		return x.Reason
+	}
+	return VerifyFailure_REASON_UNSPECIFIED
+}
+
 var File_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_proto_rawDesc = "" +
@@ -291,7 +387,13 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06claims\x127\n" +
 	"\tissued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt2}\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x90\x01\n" +
+	"\rVerifyFailure\x125\n" +
+	"\x06reason\x18\x01 \x01(\x0e2\x1d.auth.v1.VerifyFailure.ReasonR\x06reason\"H\n" +
+	"\x06Reason\x12\x16\n" +
+	"\x12REASON_UNSPECIFIED\x10\x00\x12\x12\n" +
+	"\x0eREASON_EXPIRED\x10\x01\x12\x12\n" +
+	"\x0eREASON_INVALID\x10\x022}\n" +
 	"\vAuthService\x123\n" +
 	"\x04Sign\x12\x14.auth.v1.SignRequest\x1a\x15.auth.v1.SignResponse\x129\n" +
 	"\x06Verify\x12\x16.auth.v1.VerifyRequest\x1a\x17.auth.v1.VerifyResponseB\x82\x01\n" +
@@ -309,32 +411,36 @@ func file_auth_v1_auth_proto_rawDescGZIP() []byte {
 	return file_auth_v1_auth_proto_rawDescData
 }
 
-var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_auth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_auth_v1_auth_proto_goTypes = []any{
-	(*SignRequest)(nil),           // 0: auth.v1.SignRequest
-	(*SignResponse)(nil),          // 1: auth.v1.SignResponse
-	(*VerifyRequest)(nil),         // 2: auth.v1.VerifyRequest
-	(*VerifyResponse)(nil),        // 3: auth.v1.VerifyResponse
-	(*structpb.Struct)(nil),       // 4: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(VerifyFailure_Reason)(0),     // 0: auth.v1.VerifyFailure.Reason
+	(*SignRequest)(nil),           // 1: auth.v1.SignRequest
+	(*SignResponse)(nil),          // 2: auth.v1.SignResponse
+	(*VerifyRequest)(nil),         // 3: auth.v1.VerifyRequest
+	(*VerifyResponse)(nil),        // 4: auth.v1.VerifyResponse
+	(*VerifyFailure)(nil),         // 5: auth.v1.VerifyFailure
+	(*structpb.Struct)(nil),       // 6: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
 }
 var file_auth_v1_auth_proto_depIdxs = []int32{
-	4, // 0: auth.v1.SignRequest.claims:type_name -> google.protobuf.Struct
-	5, // 1: auth.v1.SignResponse.issued_at:type_name -> google.protobuf.Timestamp
-	5, // 2: auth.v1.SignResponse.expires_at:type_name -> google.protobuf.Timestamp
-	4, // 3: auth.v1.SignResponse.claims:type_name -> google.protobuf.Struct
-	4, // 4: auth.v1.VerifyResponse.claims:type_name -> google.protobuf.Struct
-	5, // 5: auth.v1.VerifyResponse.issued_at:type_name -> google.protobuf.Timestamp
-	5, // 6: auth.v1.VerifyResponse.expires_at:type_name -> google.protobuf.Timestamp
-	0, // 7: auth.v1.AuthService.Sign:input_type -> auth.v1.SignRequest
-	2, // 8: auth.v1.AuthService.Verify:input_type -> auth.v1.VerifyRequest
-	1, // 9: auth.v1.AuthService.Sign:output_type -> auth.v1.SignResponse
-	3, // 10: auth.v1.AuthService.Verify:output_type -> auth.v1.VerifyResponse
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	6,  // 0: auth.v1.SignRequest.claims:type_name -> google.protobuf.Struct
+	7,  // 1: auth.v1.SignResponse.issued_at:type_name -> google.protobuf.Timestamp
+	7,  // 2: auth.v1.SignResponse.expires_at:type_name -> google.protobuf.Timestamp
+	6,  // 3: auth.v1.SignResponse.claims:type_name -> google.protobuf.Struct
+	6,  // 4: auth.v1.VerifyResponse.claims:type_name -> google.protobuf.Struct
+	7,  // 5: auth.v1.VerifyResponse.issued_at:type_name -> google.protobuf.Timestamp
+	7,  // 6: auth.v1.VerifyResponse.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: auth.v1.VerifyFailure.reason:type_name -> auth.v1.VerifyFailure.Reason
+	1,  // 8: auth.v1.AuthService.Sign:input_type -> auth.v1.SignRequest
+	3,  // 9: auth.v1.AuthService.Verify:input_type -> auth.v1.VerifyRequest
+	2,  // 10: auth.v1.AuthService.Sign:output_type -> auth.v1.SignResponse
+	4,  // 11: auth.v1.AuthService.Verify:output_type -> auth.v1.VerifyResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_auth_proto_init() }
@@ -347,13 +453,14 @@ func file_auth_v1_auth_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_auth_proto_rawDesc), len(file_auth_v1_auth_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   4,
+			NumEnums:      1,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_auth_v1_auth_proto_goTypes,
 		DependencyIndexes: file_auth_v1_auth_proto_depIdxs,
+		EnumInfos:         file_auth_v1_auth_proto_enumTypes,
 		MessageInfos:      file_auth_v1_auth_proto_msgTypes,
 	}.Build()
 	File_auth_v1_auth_proto = out.File

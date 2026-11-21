@@ -54,6 +54,8 @@ func (impl) Run(ctx context.Context, cfg types.Config, handler http.Handler) err
 	protocols.SetUnencryptedHTTP2(true)
 	e.Server.Protocols = protocols
 	e.Server.ReadHeaderTimeout = cfg.ReadHeaderTimeout
+	e.Server.ReadTimeout = cfg.ReadTimeout
+	e.Server.IdleTimeout = cfg.IdleTimeout
 
 	serverErr := make(chan error, 1)
 	go func() {

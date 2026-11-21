@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // Repository 封装 music_* 四张表的数据访问。
@@ -152,7 +154,7 @@ func (r *repository) ListAlbumsByCategory(ctx context.Context, category string, 
 }
 
 func (r *repository) SearchAlbums(ctx context.Context, keyword string, offset, limit int) ([]*MusicAlbum, int64, error) {
-	p := "%" + keyword + "%"
+	p := shared.LikeContains(keyword)
 	base := r.selectAlbums(ctx).Where("music_album.title LIKE ? OR music_album.artist_display LIKE ?", p, p)
 	return r.albumPage(base, offset, limit, "music_album.release_date DESC, music_album.id DESC")
 }
@@ -217,7 +219,7 @@ func (r *repository) ListSongsByArtist(ctx context.Context, artist string, offse
 }
 
 func (r *repository) SearchSongs(ctx context.Context, keyword string, offset, limit int) ([]*MusicSong, int64, error) {
-	p := "%" + keyword + "%"
+	p := shared.LikeContains(keyword)
 	base := r.selectSongsForList(ctx).Where("music_song.title LIKE ? OR music_song.artist_display LIKE ?", p, p)
 	return r.songPage(base, offset, limit, "music_song.id DESC")
 }

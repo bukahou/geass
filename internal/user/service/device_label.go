@@ -46,17 +46,18 @@ func firstMatch(ua string, rules []labelRule) string {
 	return ""
 }
 
-// sessionDeviceInfo 决定会话的 device_info: 有 UA 就解析; 没有才用调用方给的 DeviceInfo。
+// sessionDeviceInfo 决定会话 / 登录记录的 device_info: 有 UA 就解析; 没有才用调用方给的 deviceInfo。
+// 凡是新建会话的路径 (登录、改密 / 改邮箱后重签当前设备) 都经过这里, 设备页上同一台设备显示同一个名字。
 // ⚠️ OIDC 路径历来把原始 UA 塞进 DeviceInfo —— 那种长串同样走解析, 不原样落库。
-func sessionDeviceInfo(input LoginInput) string {
-	if l := deviceLabel(input.UserAgent); l != "" {
+func sessionDeviceInfo(userAgent, deviceInfo string) string {
+	if l := deviceLabel(userAgent); l != "" {
 		return l
 	}
-	if l := deviceLabel(input.DeviceInfo); l != "" {
+	if l := deviceLabel(deviceInfo); l != "" {
 		return l
 	}
-	if len(input.DeviceInfo) <= 64 && !strings.Contains(input.DeviceInfo, "Mozilla/") {
-		return input.DeviceInfo
+	if len(deviceInfo) <= 64 && !strings.Contains(deviceInfo, "Mozilla/") {
+		return deviceInfo
 	}
 	return ""
 }

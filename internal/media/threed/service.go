@@ -45,7 +45,6 @@ type Service interface {
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
-	GetTagIDs(ctx context.Context, threedID int64) ([]int64, error)
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
@@ -151,10 +150,6 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 
 // ============ Tag ID ============
 
-func (s *service) GetTagIDs(ctx context.Context, threedID int64) ([]int64, error) {
-	return s.repo.ListTagIDsByThreedID(ctx, threedID)
-}
-
 func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
 }
@@ -203,7 +198,7 @@ func (s *service) enrichCoverURL(t *Threed) {
 	t.CoverURL = s.urlBuilder.BuildCoverURL(t.CoverURL)
 }
 
-// buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费 — 见 CLAUDE.md #11)。
+// buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费)。
 //
 // threed 转码脚本 process-threed.sh 永远把每集嵌入 <NN>/ 子目录 (跟 anime 同模式),
 // 不论 total_episodes 是 1 还是多少, S3 路径都是 <folder>/<NN>/index.m3u8。
