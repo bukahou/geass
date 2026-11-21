@@ -2,16 +2,15 @@ package repository
 
 import (
 	"context"
-	"os"
 	"reflect"
 	"regexp"
 	"strconv"
 	"testing"
 	"time"
 
-	"gorm.io/driver/mysql"
+	"github.com/bukahou/geass/internal/testdb"
+
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/pkg/binuuid"
@@ -47,25 +46,11 @@ import (
 // ⚠️ 谁在查询里重新写回字符串字面量, 这两道网都拦不住 —— 那是本文件
 // 唯一拦不住的形状, 也是 code review 唯一需要盯的点。
 //
-// ⚠️ 无 GEASS_TEST_DB_DSN 时跳过 (CI 没有库凭证, 也不该有)。这是已知代价:
-// 本地跑得到, CI 跑不到。⛔ 不要因此把它删掉 —— 本地一次红, 好过生产一天。
+// CI 在 TiDB 容器里按 internal/user/schema.sql 建表后跑这组 (缺库即失败, 见 internal/testdb);
+// ⚠️ schema.sql 是 dev 库的导出, 与生产不一致时以 TiDB Cloud 为准, 先改 schema.sql 再改代码。
 func openSchemaTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := os.Getenv("GEASS_TEST_DB_DSN")
-	if dsn == "" {
-		t.Skip("未设置 GEASS_TEST_DB_DSN, 跳过 schema 一致性测试")
-	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-		// ⚠️ 与生产 (pkg/gormdb) 一致: 把驱动的 1062 翻译成 gorm.ErrDuplicatedKey。
-		// 少了这一行, 测试库里的唯一冲突是原始错误, 而生产里是哨兵错误 ——
-		// 测试替身必须忠实于真实依赖, 否则掩盖的正是这种差异。
-		TranslateError: true,
-	})
-	if err != nil {
-		t.Fatalf("连库失败: %v", err)
-	}
-	return db
+	return testdb.Open(t)
 }
 
 // liveColumns 读真库的列名集合。

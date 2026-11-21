@@ -3,16 +3,16 @@ package repository
 import (
 	"context"
 	"fmt"
-	"github.com/bukahou/geass/pkg/binuuid"
-	"os"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/bukahou/geass/internal/testdb"
+	"github.com/bukahou/geass/pkg/binuuid"
+
 	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/internal/user/model"
-	"github.com/bukahou/geass/pkg/gormdb"
 )
 
 // 建号的正确性没法用纯函数验证 —— 它的判据是"数据库里最后剩下什么"。
@@ -28,15 +28,7 @@ import (
 // 退化成驱动裸错误, 而测试却显示"一切正常"。
 func testDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := os.Getenv("GEASS_TEST_DB_DSN")
-	if dsn == "" {
-		t.Skip("未设置 GEASS_TEST_DB_DSN, 跳过需要数据库的测试")
-	}
-	db, err := gormdb.NewGormDB(dsn)
-	if err != nil {
-		t.Fatalf("连接测试数据库失败: %v", err)
-	}
-	return db
+	return testdb.Open(t)
 }
 
 func fixture(t *testing.T, db *gorm.DB) (username, subject string) {

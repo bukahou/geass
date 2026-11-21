@@ -1,12 +1,9 @@
 package shared
 
 import (
-	"os"
 	"testing"
 
-	"gorm.io/driver/mysql"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
+	"github.com/bukahou/geass/internal/testdb"
 )
 
 func TestLike_转义通配符(t *testing.T) {
@@ -28,14 +25,7 @@ func TestLike_转义通配符(t *testing.T) {
 // 转义的语义要由数据库来判: 在真库上确认 % _ \ 按字面匹配。
 // 阳性对照: 普通关键字照常做包含匹配。无 GEASS_TEST_DB_DSN 时跳过。
 func TestLike_数据库按字面匹配(t *testing.T) {
-	dsn := os.Getenv("GEASS_TEST_DB_DSN")
-	if dsn == "" {
-		t.Skip("未设置 GEASS_TEST_DB_DSN, 跳过落库测试")
-	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := testdb.Open(t)
 	for _, tc := range []struct {
 		value, pattern string
 		want           bool
