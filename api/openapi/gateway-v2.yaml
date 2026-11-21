@@ -1557,9 +1557,10 @@ paths:
         (mediaType) 决定的是"查哪张表", 每个值对应【一条固定的】下游 GetByID,
         是一张静态路由表, ⛔ 表里没有 if。
 
-        ⚠️ 聚合了三次下游调用 (作品详情 / 我的进度 / 我的收藏态), 并发发出。
-        后两次失败【不影响】前一次: myState 整个省略, 详情照常返回 ——
+        ⚠️ 聚合了作品详情与「我的」几块状态 (进度 / 收藏 / 在追), 并发发出。
+        「我的」任一块失败都【不影响】详情: 取不到的那块省略, 详情照常返回 ——
         ⛔ 因为"看不到自己看到第几分钟"不该让作品打不开。
+        进度取不到时 myState.progressUnavailable = true, 客户端据此暂停进度上报。
 
         ⚠️ 成人类型需 content:adult。门禁在 handler 内, 与 /browse/by-facet
         同一处判据表 —— ⛔ 不依赖网关的路径前缀表 (那张表改起来在另一个仓)。
@@ -2149,8 +2150,8 @@ components:
     MyMediaState:
       type: object
       description: |
-        我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 下游 history/favorite
-        调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+        我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 访客没有; 已登录时各块下游
+        调用失败就省略那一块, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
         那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
       properties:
         canFavorite:
@@ -2175,6 +2176,12 @@ components:
         isCompleted:     { type: boolean }
         episode:         { type: integer, description: 上次看到第几集 }
         watchedSeconds:  { type: integer, description: '⭐ 续播位置, 客户端据此 seek' }
+        progressUnavailable:
+          type: boolean
+          description: |
+            进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
+            ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
+            ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。
 
     MediaDetail:
       type: object

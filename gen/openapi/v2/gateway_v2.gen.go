@@ -944,8 +944,8 @@ type MediaDetail struct {
 	Episodes []Episode     `json:"episodes"`
 	Facets   []DetailFacet `json:"facets"`
 
-	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 下游 history/favorite
-	// 调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 访客没有; 已登录时各块下游
+	// 调用失败就省略那一块, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 	// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
 	MyState *MyMediaState `json:"myState,omitempty"`
 
@@ -1056,8 +1056,8 @@ type MediaRef struct {
 // 要不要给音乐加进度语义是一个未决的产品问题。
 type MediaType string
 
-// MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 下游 history/favorite
-// 调用失败时省略它, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+// MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 访客没有; 已登录时各块下游
+// 调用失败就省略那一块, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
 type MyMediaState struct {
 	// CanFavorite 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 目前音声不可收藏)。
@@ -1080,6 +1080,11 @@ type MyMediaState struct {
 	// IsFollowing 仅 canFollow 为 true 时出现
 	IsFollowing     *bool    `json:"isFollowing,omitempty"`
 	ProgressPercent *float64 `json:"progressPercent,omitempty"`
+
+	// ProgressUnavailable 进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
+	// ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
+	// ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。
+	ProgressUnavailable *bool `json:"progressUnavailable,omitempty"`
 
 	// WatchedSeconds ⭐ 续播位置, 客户端据此 seek
 	WatchedSeconds *int `json:"watchedSeconds,omitempty"`

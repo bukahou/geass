@@ -255,6 +255,7 @@
       "sameCategory": "同じカテゴリ"
     },
     "unavailable": "再生できません（変換中）",
+    "progressUnavailable": "視聴位置を取得できません。今回は最初から再生し、視聴位置も記録しません",
     "fromFirst": "第 1 話から",
     "collapse": "閉じる",
     "expand": "開く",
