@@ -44,8 +44,8 @@ type Config struct {
 	// AkashaCookieSecret 登录流程状态 cookie 的签名密钥 (会经 HKDF 派生)。
 	// 建议 32 字节以上随机串; 与 akasha 那边的 salt 无关, 各自独立。
 	AkashaCookieSecret string `env:"GEASS_AKASHA_COOKIE_SECRET"`
-	// AkashaCookieSecure 生产必须 true。
-	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE" envDefault:"false"`
+	// AkashaCookieSecure 生产必须 true。⛔ 无缺省值: 每个部署显式设 (本地 http 开发为 false, 见 geass.env)。
+	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE,required"`
 	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geass.bukahou.com。
 	// token 以 URL fragment 形式带过去 —— fragment 永远不发给服务器。
 	FrontendBaseURL string `env:"GEASS_FRONTEND_BASE_URL" envDefault:"http://localhost:3000"`
@@ -143,10 +143,12 @@ type Config struct {
 	// "Redis 抖动 = 全站掉线", 违反 pkg/cache 立的第一条约束。
 	// 降级会打 WARN event=session.revocation_check_unavailable, 可聚合告警。
 	//
-	//	"none"           不启用 (默认, 退化成只靠 access TTL 兜底)
+	//	"none"           不启用 (退化成只靠 access TTL 兜底)
 	//	"redis"          单实例
 	//	"redis-sentinel" Sentinel 高可用 (生产)
-	RevocationStore string `env:"GEASS_GATEWAY_REVOCATION_STORE" envDefault:"none"`
+	//
+	// ⛔ 无缺省值: 每个部署显式设, 缺了启动失败。
+	RevocationStore string `env:"GEASS_GATEWAY_REVOCATION_STORE,required,notEmpty"`
 
 	RevocationRedisURL       string   `env:"GEASS_GATEWAY_REVOCATION_REDIS_URL"       envDefault:"redis://localhost:6379/0"`
 	RevocationRedisMaster    string   `env:"GEASS_GATEWAY_REVOCATION_REDIS_MASTER_NAME" envDefault:"geass-redis"`
