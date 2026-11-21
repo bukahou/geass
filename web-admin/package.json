@@ -7,7 +7,8 @@
     "dev": "next dev -p 3100",
     "build": "next build",
     "tsc": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "axios": "^1.12.2",
@@ -26,6 +27,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.1.1",
     "tailwindcss": "^4.1.18",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
   }
 }
