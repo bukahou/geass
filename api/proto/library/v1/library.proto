@@ -68,6 +68,10 @@ message FollowUpdate {
   // ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
   // 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
   google.protobuf.Timestamp latest_at = 5;
+  // watched_unknown 这一次取不到已看集数 (history 调用失败)。
+  // ⚠️ 为兼容, 此时 watched_episode 按 0 填、new_episodes = latest_episode —— 两者都不是事实,
+  // 客户端只该显示 latest_episode。
+  bool watched_unknown = 6;
 }
 
 message FollowRequest { MediaRef media = 1; }

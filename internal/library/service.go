@@ -78,6 +78,8 @@ type FollowUpdate struct {
 	NewCount int32
 	// LatestAt 站内该作品最后一次更新的时间 (RFC3339); 取不到为空串。
 	LatestAt string
+	// WatchedUnknown 这一次取不到已看集数: Watched 按 0、NewCount = Latest 填 (为兼容), 都不是事实。
+	WatchedUnknown bool
 }
 
 // Service 是 library 的业务层。
@@ -189,14 +191,16 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 			continue
 		}
 		seen := map[int64]int32{}
+		unknown := false
 		if s.watched != nil {
 			w, err := s.watched.WatchedEpisodes(ctx, mt, ids)
 			if err == nil {
 				seen = w
 			} else {
-				// ⚠️ 查不到已看集数时当作 0 而不是跳过 —— 那样至少还能提醒"有内容" (跳过会让整段消失);
-				// 代价是新集数偏大, 所以必须留痕。
-				slog.WarnContext(ctx, "「更新了」取已看集数失败, 按没看过计算", "media_type", mt, "count", len(ids), "err", err)
+				// ⚠️ 查不到已看集数时仍列出 (跳过会让整段消失), 但明说 WatchedUnknown ——
+				// 客户端只显示「更新到第 X 集」, ⛔ 不显示按 0 算出来的新集数。
+				unknown = true
+				slog.WarnContext(ctx, "「更新了」取已看集数失败, 这一类标为已看集数未知", "media_type", mt, "count", len(ids), "err", err)
 			}
 		}
 		for _, id := range ids {
@@ -205,14 +209,20 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 			if l > w {
 				out = append(out, FollowUpdate{
 					Media: MediaRef{MediaType: mt, MediaID: id}, Watched: w, Latest: l,
-					NewCount: l - w, LatestAt: m.UpdatedAt,
+					NewCount: l - w, LatestAt: m.UpdatedAt, WatchedUnknown: unknown,
 				})
 			}
 		}
 	}
-	// ⚠️ 顺序固定: 新集数多的在前, 同数按类型+id —— ⛔ map 迭代顺序随机,
-	// 不排的话同一份数据每次刷新顺序都不同。
+	// ⚠️ 顺序固定: 已看集数已知的在前 (新集数多的在前), 未知的在后 (最新集号大的在前), 再按类型+id ——
+	// ⛔ 未知的那批新集数是按 0 算的, 不能让它决定排序; map 迭代顺序随机, 不排的话每次刷新顺序都不同。
 	sort.Slice(out, func(i, j int) bool {
+		if out[i].WatchedUnknown != out[j].WatchedUnknown {
+			return !out[i].WatchedUnknown
+		}
+		if out[i].WatchedUnknown && out[i].Latest != out[j].Latest {
+			return out[i].Latest > out[j].Latest
+		}
 		if out[i].NewCount != out[j].NewCount {
 			return out[i].NewCount > out[j].NewCount
 		}
