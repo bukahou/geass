@@ -234,6 +234,50 @@ func Test更新_history失败时降级而非消失(t *testing.T) {
 	if len(got) != 1 || got[0].NewCount != 8 {
 		t.Fatalf("应降级成'没看过', 实际 %+v", got)
 	}
+	if !got[0].WatchedUnknown {
+		t.Fatalf("取不到已看集数时应标 WatchedUnknown, 实际 %+v", got[0])
+	}
+}
+
+// typeFailWatched 只有指定类型取已看集数失败。
+type typeFailWatched struct {
+	fakeWatched
+	failType string
+}
+
+func (f typeFailWatched) WatchedEpisodes(ctx context.Context, mt string, ids []int64) (map[int64]int32, error) {
+	if mt == f.failType {
+		return nil, errors.New("history 挂了")
+	}
+	return f.fakeWatched.WatchedEpisodes(ctx, mt, ids)
+}
+
+// 已看集数未知的那一类排在已知的后面, 彼此按最新集号排 —— ⛔ 按 0 算出来的新集数不能决定排序。
+// 已知的那一类不带 WatchedUnknown (对照)。
+func Test更新_已看集数未知的排在后面(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{
+		{MediaType: "anime", MediaID: 1}, {MediaType: "anime", MediaID: 2}, {MediaType: "drama", MediaID: 9},
+	}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8, 2: 20}, "drama": {9: 3}}},
+		typeFailWatched{fakeWatched: fakeWatched{m: map[string]map[int64]int32{"drama": {9: 1}}}, failType: "anime"}, nil)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		id      int64
+		unknown bool
+	}{{9, false}, {2, true}, {1, true}}
+	if len(got) != len(want) {
+		t.Fatalf("期望 %d 条, 实际 %+v", len(want), got)
+	}
+	for i, w := range want {
+		if got[i].Media.MediaID != w.id || got[i].WatchedUnknown != w.unknown {
+			t.Fatalf("第 %d 条期望 id=%d unknown=%v, 实际 %+v", i, w.id, w.unknown, got)
+		}
+	}
 }
 
 // ⚠️ media 挂了则该类型没有更新可报, 但其余类型照常。

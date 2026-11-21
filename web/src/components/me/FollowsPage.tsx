@@ -17,7 +17,8 @@ export function FollowsPage({ domain = "public" }: { domain?: ContentDomain }) {
   const t = useTranslations("me");
   const { state } = useSection(async () => {
     const r = await listUpdates({ domain, limit: 50 }).catch(() => null);
-    return new Map((r?.items ?? []).map((u) => [`${u.card.mediaType}-${u.card.mediaId}`, u.newEpisodes]));
+    // ⚠️ watchedUnknown: 这次取不到看到第几集, newEpisodes 不可信 —— 只说更新到第几集
+    return new Map((r?.items ?? []).map((u) => [`${u.card.mediaType}-${u.card.mediaId}`, u]));
   });
   const updates = state.status === "loaded" ? state.data : undefined;
   return (
@@ -27,8 +28,9 @@ export function FollowsPage({ domain = "public" }: { domain?: ContentDomain }) {
       domain={domain}
       load={(p) => listFollows(p)}
       badgeFor={(c) => {
-        const n = updates?.get(`${c.mediaType}-${c.mediaId}`);
-        return n ? t("newEpisodes", { n }) : undefined;
+        const u = updates?.get(`${c.mediaType}-${c.mediaId}`);
+        if (!u) return undefined;
+        return u.watchedUnknown ? t("updatedToEp", { latest: u.latestEpisode }) : t("newEpisodes", { n: u.newEpisodes });
       }}
     />
   );

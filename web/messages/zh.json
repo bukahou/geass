@@ -152,6 +152,7 @@
       "showAll": "还有 {n} 台，全部显示"
     },
     "newEpisodes": "新 {n} 集",
+    "updatedToEp": "更新至 {latest} 集",
     "autoCollection": "这是自动片单（{name}），内容由系统维护，不能手动移出。",
     "remove": "移出",
     "removedFromCollection": "已从片单移出「{title}」",
@@ -409,6 +410,7 @@
     "newest": "最新加入 · {type}",
     "watchedEp": "看到 EP {ep}",
     "newEps": "新 {n} 集",
+    "updatedToOnly": "更新至 {latest} 集",
     "updatedTo": "更新至 {latest} 集 · 看到 {watched}",
     "source": {
       "continue": "继续",

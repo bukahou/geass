@@ -84,3 +84,28 @@ func Test更新_同号不同类型各配各的卡(t *testing.T) {
 		}
 	}
 }
+
+// library 标了 watched_unknown 的条目对外带 watchedUnknown=true; 没标的不带 (对照)。
+func Test更新_已看集数未知原样带出(t *testing.T) {
+	h := NewHandler(
+		fakeUpdatesLib{items: []*libraryv1.FollowUpdate{
+			{Media: &libraryv1.MediaRef{MediaType: "anime", MediaId: 3}, LatestEpisode: 5, NewEpisodes: 1},
+			{Media: &libraryv1.MediaRef{MediaType: "drama", MediaId: 3}, LatestEpisode: 9, NewEpisodes: 9, WatchedUnknown: true},
+		}},
+		&client.MediaClients{Anime: fakeAnimeByIDs{}, Drama: fakeDramaByIDs{}},
+	)
+	resp, err := h.ListUpdates(context.Background(), api.ListUpdatesRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := resp.(api.ListUpdates200JSONResponse).Items
+	if len(items) != 2 {
+		t.Fatalf("应有 2 条更新, 实际 %d 条", len(items))
+	}
+	if items[0].WatchedUnknown != nil {
+		t.Fatalf("已知的条目不该带 watchedUnknown, 实际 %v", *items[0].WatchedUnknown)
+	}
+	if items[1].WatchedUnknown == nil || !*items[1].WatchedUnknown {
+		t.Fatalf("未知的条目应带 watchedUnknown=true, 实际 %+v", items[1])
+	}
+}

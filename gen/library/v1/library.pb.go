@@ -213,9 +213,13 @@ type FollowUpdate struct {
 	// latest_at 站内该作品最后一次更新的时间 (近似 "新集什么时候来的")。
 	// ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
 	// 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
-	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LatestAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
+	// watched_unknown 这一次取不到已看集数 (history 调用失败)。
+	// ⚠️ 为兼容, 此时 watched_episode 按 0 填、new_episodes = latest_episode —— 两者都不是事实,
+	// 客户端只该显示 latest_episode。
+	WatchedUnknown bool `protobuf:"varint,6,opt,name=watched_unknown,json=watchedUnknown,proto3" json:"watched_unknown,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *FollowUpdate) Reset() {
@@ -281,6 +285,13 @@ func (x *FollowUpdate) GetLatestAt() *timestamppb.Timestamp {
 		return x.LatestAt
 	}
 	return nil
+}
+
+func (x *FollowUpdate) GetWatchedUnknown() bool {
+	if x != nil {
+		return x.WatchedUnknown
+	}
+	return false
 }
 
 type FollowRequest struct {
@@ -1551,13 +1562,14 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"f\n" +
 	"\x06Follow\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\x120\n" +
-	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xe6\x01\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x8f\x02\n" +
 	"\fFollowUpdate\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\x12'\n" +
 	"\x0fwatched_episode\x18\x02 \x01(\x05R\x0ewatchedEpisode\x12%\n" +
 	"\x0elatest_episode\x18\x03 \x01(\x05R\rlatestEpisode\x12!\n" +
 	"\fnew_episodes\x18\x04 \x01(\x05R\vnewEpisodes\x127\n" +
-	"\tlatest_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\";\n" +
+	"\tlatest_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\x12'\n" +
+	"\x0fwatched_unknown\x18\x06 \x01(\bR\x0ewatchedUnknown\";\n" +
 	"\rFollowRequest\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\x10\n" +
 	"\x0eFollowResponse\"=\n" +

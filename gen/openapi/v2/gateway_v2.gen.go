@@ -1412,11 +1412,16 @@ type UpdateItem struct {
 	// LatestEpisode 站内目前最新第几集
 	LatestEpisode int `json:"latestEpisode"`
 
-	// NewEpisodes latest − watched, 恒大于 0
+	// NewEpisodes latest − watched, 恒大于 0 (watchedUnknown 时 = latest, 不可信)
 	NewEpisodes int `json:"newEpisodes"`
 
-	// WatchedEpisode 我看到第几集; 没看过为 0
+	// WatchedEpisode 我看到第几集; 没看过为 0 (watchedUnknown 时按 0 填, 不可信)
 	WatchedEpisode int `json:"watchedEpisode"`
+
+	// WatchedUnknown 这一次取不到我看到第几集 (history 调用失败) 时为 true, 其余情况缺失。
+	// ⚠️ 此时 watchedEpisode / newEpisodes 只是为兼容按 0 / latest 填的, ⛔ 不要显示 ——
+	// 只显示「更新到第 latestEpisode 集」。这类条目排在已知的后面。
+	WatchedUnknown *bool `json:"watchedUnknown,omitempty"`
 }
 
 // UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。

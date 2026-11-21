@@ -118,7 +118,7 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 		items = append(items, &libraryv1.FollowUpdate{
 			Media:          &libraryv1.MediaRef{MediaType: u.Media.MediaType, MediaId: u.Media.MediaID},
 			WatchedEpisode: u.Watched, LatestEpisode: u.Latest, NewEpisodes: u.NewCount,
-			LatestAt: tsOrNil(u.LatestAt),
+			LatestAt: tsOrNil(u.LatestAt), WatchedUnknown: u.WatchedUnknown,
 		})
 	}
 	return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: items}), nil

@@ -55,6 +55,10 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 			LatestEpisode:  int(u.GetLatestEpisode()),
 			NewEpisodes:    int(u.GetNewEpisodes()),
 		}
+		if u.GetWatchedUnknown() {
+			v := true
+			it.WatchedUnknown = &v
+		}
 		// ⚠️ 里番没有 updated_at ⇒ 该类型上本字段缺失, ⛔ 不发零值时间
 		// (客户端会把它渲染成 1970 年)。
 		if ts := u.GetLatestAt(); ts != nil && ts.IsValid() {

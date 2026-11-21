@@ -16,12 +16,17 @@ import type { MediaCard } from './mediaCard';
  */
 export interface UpdateItem {
   card: MediaCard;
-  /** 我看到第几集; 没看过为 0 */
+  /** 我看到第几集; 没看过为 0 (watchedUnknown 时按 0 填, 不可信) */
   watchedEpisode: number;
   /** 站内目前最新第几集 */
   latestEpisode: number;
-  /** latest − watched, 恒大于 0 */
+  /** latest − watched, 恒大于 0 (watchedUnknown 时 = latest, 不可信) */
   newEpisodes: number;
+  /** 这一次取不到我看到第几集 (history 调用失败) 时为 true, 其余情况缺失。
+   * ⚠️ 此时 watchedEpisode / newEpisodes 只是为兼容按 0 / latest 填的, ⛔ 不要显示 ——
+   * 只显示「更新到第 latestEpisode 集」。这类条目排在已知的后面。
+   *  */
+  watchedUnknown?: boolean;
   /** 站内该作品【最后一次更新的时间】, 供客户端渲染"今天 / 昨天"。
    * ⚠️⚠️ 它是作品记录的 updated_at, ⛔ 不是"新那一集的上架时间" ——
    * 站内没有逐集的时间戳可用于全部类型。改了元数据也会让它变新,

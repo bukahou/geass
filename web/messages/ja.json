@@ -152,6 +152,7 @@
       "showAll": "残り {n} 台をすべて表示"
     },
     "newEpisodes": "新着 {n} 話",
+    "updatedToEp": "{latest} 話まで更新",
     "autoCollection": "自動リスト（{name}）は自動で管理されるため、手動で外せません。",
     "remove": "外す",
     "removedFromCollection": "「{title}」をリストから外しました",
@@ -409,6 +410,7 @@
     "newest": "新着 · {type}",
     "watchedEp": "EP {ep} まで視聴",
     "newEps": "新 {n} 話",
+    "updatedToOnly": "{latest} 話まで更新",
     "updatedTo": "{latest} 話まで更新 · {watched} 話まで視聴",
     "source": {
       "continue": "続き",

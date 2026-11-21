@@ -61,7 +61,13 @@ export function HomeHero() {
     for (const s of cont?.items ?? [])
       if (s.card)
         add({ card: s.card, source: "continue", progress: s.progressPercent, line: [s.episode ? t("watchedEp", { ep: String(s.episode).padStart(2, "0") }) : "", relativeDay(s.playedAt, new Date(), locale, vt)].filter(Boolean).join(" · ") });
-    for (const u of upd?.items ?? []) add({ card: u.card, source: "follow", badge: t("newEps", { n: u.newEpisodes }), line: t("updatedTo", { latest: u.latestEpisode, watched: u.watchedEpisode }) });
+    // ⚠️ watchedUnknown: 这次取不到看到第几集, newEpisodes / watchedEpisode 不可信 —— 只说更新到第几集
+    for (const u of upd?.items ?? [])
+      add(
+        u.watchedUnknown
+          ? { card: u.card, source: "follow", badge: t("updatedToOnly", { latest: u.latestEpisode }) }
+          : { card: u.card, source: "follow", badge: t("newEps", { n: u.newEpisodes }), line: t("updatedTo", { latest: u.latestEpisode, watched: u.watchedEpisode }) },
+      );
     for (const s of videoDomain.types) for (const c of recent(s.mediaType).slice(1, 4)) add({ card: c, source: "recent" });
     return { slides, picks };
   }, authed ? 1 : 0);
