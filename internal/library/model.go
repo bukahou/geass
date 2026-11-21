@@ -34,8 +34,6 @@ type Collection struct {
 	Name        string     `gorm:"column:name"`
 	Kind        string     `gorm:"column:kind"`
 	AutoKey     *string    `gorm:"column:auto_key"`
-	IsShareable bool       `gorm:"column:is_shareable"`
-	ShareToken  *string    `gorm:"column:share_token"`
 	CreatedAt   time.Time  `gorm:"column:created_at;autoCreateTime"`
 	UpdatedAt   time.Time  `gorm:"column:updated_at;autoUpdateTime"`
 }

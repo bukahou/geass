@@ -314,11 +314,9 @@ export const getCollection = (
       options);
     }
   /**
- * ⚠️ 只传要改的字段。⭐ 每次把 isShareable 打开都会换一个【新】shareToken ——
- * 关掉再打开等于作废旧链接, ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
  * ⛔ 内置片单 403。
  *
- * @summary 改片单 (名字 / 是否可分享)
+ * @summary 改片单名字
  */
 export const updateCollection = (
     id: number,

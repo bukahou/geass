@@ -16,5 +16,4 @@ export type UpdateCollectionBody = {
      * @maxLength 64
      */
   name?: string;
-  isShareable?: boolean;
 };

@@ -190,8 +190,7 @@ func (a *API) UpdateCollection(ctx context.Context, req *connect.Request[library
 	if err != nil {
 		return nil, err
 	}
-	v, err := a.svc.UpdateCollection(ctx, uid, req.Msg.GetId(), req.Msg.GetName(),
-		req.Msg.GetSetShareable(), req.Msg.GetIsShareable())
+	v, err := a.svc.UpdateCollection(ctx, uid, req.Msg.GetId(), req.Msg.GetName())
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -245,15 +244,11 @@ func collectionToProto(v *CollectionView) *libraryv1.Collection {
 	}
 	p := &libraryv1.Collection{
 		Id: v.ID, Name: v.Name, Kind: kind,
-		ItemCount: int32(v.ItemCount), IsShareable: v.IsShareable,
+		ItemCount: int32(v.ItemCount),
 		Preview: refsToProto(v.Preview), UpdatedAt: timestamppb.New(v.UpdatedAt),
 	}
 	if v.AutoKey != nil {
 		p.AutoKey = *v.AutoKey
-	}
-	// ⛔ 只在开了分享时才带 token —— 关掉分享后仍返回它, 等于分享其实没收回。
-	if v.IsShareable && v.ShareToken != nil {
-		p.ShareToken = *v.ShareToken
 	}
 	return p
 }
