@@ -6,7 +6,7 @@
 ##   - pull_request to dev / main
 ##   - release.yml 调用 (workflow_call): dev / main 的每次发布先跑这里, 红了不建镜像
 ## 行为:
-##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务)
+##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务; 落库测试连 TiDB 服务容器)
 ##   - 前端: web / web-admin 的类型检查, web 的文案对称检查与生成物比对
 ##   - 不推镜像, 不发包
 ##
@@ -39,6 +39,18 @@ jobs:
   test:
     name: build & vet
     runs-on: ubuntu-latest
+    # ⭐ 落库测试用与生产同引擎同版本的 TiDB (单机 unistore), 不连任何真实环境的库, 也不需要库凭证。
+    #    引擎不同的替身 (MySQL) 验不出 TiDB 特有的行为 (子查询提前求值、排序规则差异都踩过)。
+    services:
+      tidb:
+        image: pingcap/tidb:v8.5.3
+        ports:
+          - 4000:4000
+    env:
+      # DSN 参数与部署一致 (时区 +09:00 是必需的, 否则 timestamp 静默偏 9 小时)
+      GEASS_TEST_DB_DSN: "root:@tcp(127.0.0.1:4000)/geass_test?charset=utf8mb4&parseTime=True&loc=Asia%2FTokyo&time_zone=%27%2B09%3A00%27"
+      # ⛔ 落库测试在这里不许跳过: 没连上库就失败 (见 internal/testdb)
+      GEASS_TEST_DB_REQUIRED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -72,8 +84,18 @@ jobs:
       - name: Vet all
         run: go vet ./...
 
-      # 护栏在这里生效: gateway ACL 门禁、schema↔model 一致性、URL 拼接约定等。
-      # 不加 -race: 现有测试均为纯函数与 httptest, 无并发场景, 加了只是拖慢 CI。
+      # 按各服务的 schema.sql 建一个空的测试库 (TiDB 容器启动要十几秒, 先等它能连上)
+      - name: Prepare test database
+        run: |
+          for i in $(seq 1 90); do
+            mysql -h 127.0.0.1 -P 4000 -u root --protocol=TCP -e 'SELECT 1' >/dev/null 2>&1 && break
+            sleep 1
+          done
+          mysql -h 127.0.0.1 -P 4000 -u root --protocol=TCP -e 'SELECT VERSION()'
+          scripts/ci_test_schema.sh 127.0.0.1 4000 root geass_test
+
+      # 护栏在这里生效: gateway ACL 门禁、schema↔model 一致性、URL 拼接约定、
+      # 以及登录失败计数 / 会话 / 验证码等落库测试 (含 gokit 存储契约测试)。
       - name: Test all
         run: go test ./...
 

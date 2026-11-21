@@ -3,17 +3,16 @@ package service
 import (
 	"context"
 	"errors"
-	"os"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/bukahou/geass/internal/testdb"
+
 	"github.com/bukahou/geass/pkg/binuuid"
 
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
@@ -33,21 +32,7 @@ import (
 //	  go test ./internal/user/service/ -run 登录守卫 -v
 func openGuardTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := os.Getenv("GEASS_TEST_DB_DSN")
-	if dsn == "" {
-		t.Skip("未设置 GEASS_TEST_DB_DSN, 跳过端到端测试")
-	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-		// ⚠️ 与生产 (pkg/gormdb) 一致: 把驱动的 1062 翻译成 gorm.ErrDuplicatedKey。
-		// 少了这一行, 测试库里的唯一冲突是原始错误, 而生产里是哨兵错误 ——
-		// 测试替身必须忠实于真实依赖, 否则掩盖的正是这种差异。
-		TranslateError: true,
-	})
-	if err != nil {
-		t.Fatalf("连接测试库失败: %v", err)
-	}
-	return db
+	return testdb.Open(t)
 }
 
 // stubAuthClient 只在登录成功那一条路径上被调到。

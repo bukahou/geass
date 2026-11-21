@@ -3,42 +3,29 @@ package repository
 import (
 	"context"
 	"fmt"
-	"os"
 	"sync"
 	"testing"
 	"time"
 
-	"gorm.io/driver/mysql"
+	"github.com/bukahou/geass/internal/testdb"
+
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
-// 这组测试需要一个真实的 MySQL/TiDB, 走 opt-in:
+// 这组测试需要一个真实的 MySQL/TiDB (连库方式见 internal/testdb; CI 用 TiDB 容器跑):
 //
-//	GEASS_TEST_DB_DSN='<user>:<password>@tcp(127.0.0.1:3306)/geass_v2?parseTime=true' go test ./internal/user/repository/
+//	GEASS_TEST_DB_DSN='<user>:<password>@tcp(127.0.0.1:3306)/geass_test?parseTime=true' go test ./internal/user/repository/
 //
-// ⚠️ 刻意【不复用】服务运行时的 DSN 变量 —— 让「跑这组测试」必须是一个
-// 有意识的动作, 因为它会建表、写数据。表名带 test_ 前缀且用后即删。
+// 表名带 test_ 前缀且用后即删。
 //
 // ⚠️ 为什么这组必须连真库而不能用内存实现代替:
 // 本文件要验的两件事 (原子自增、排序规则折叠) 都是【数据库的行为】,
 // 用内存假实现去验等于让验证工具和被验证对象共享同一个盲区 ——
 // 它会全绿, 而生产会错。
-const dsnEnv = "GEASS_TEST_DB_DSN"
 
 func openTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := os.Getenv(dsnEnv)
-	if dsn == "" {
-		t.Skipf("未设置 %s, 跳过落库测试", dsnEnv)
-	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
-	if err != nil {
-		t.Fatalf("连接测试库失败: %v", err)
-	}
-	return db
+	return testdb.Open(t)
 }
 
 // createFailureTable 建一张失败计数表。collate 为空表示【不写 COLLATE】——
