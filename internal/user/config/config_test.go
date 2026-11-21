@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 )
 
 // setRequiredEnv 提供 LoadConfig 的必填项。
@@ -126,6 +127,30 @@ func TestSecuritySwitchesMustBeExplicit(t *testing.T) {
 			t.Setenv(key, "")
 			if _, err := LoadConfig(); err == nil {
 				t.Fatalf("%s 设成空串应启动失败", key)
+			}
+		})
+	}
+}
+
+// 各表保留期不得短于 24 小时: 登录失败计数短于退避窗口等于替攻击者重置计数。
+// 阳性对照: 缺省值 (30 天 / 180 天) 通过。
+func TestRetentionMustBeAtLeastADay(t *testing.T) {
+	setRequiredEnv(t)
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("缺省保留期应通过: %v", err)
+	}
+	if cfg.RetentionFailures != 720*time.Hour || cfg.RetentionLogins != 4320*time.Hour {
+		t.Fatalf("缺省保留期不对: failures=%s logins=%s", cfg.RetentionFailures, cfg.RetentionLogins)
+	}
+	for _, key := range []string{
+		"GEASS_USER_RETENTION_FAILURES", "GEASS_USER_RETENTION_VERIFICATIONS",
+		"GEASS_USER_RETENTION_SESSIONS", "GEASS_USER_RETENTION_LOGINS",
+	} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "1h")
+			if _, err := LoadConfig(); err == nil {
+				t.Fatalf("%s=1h 应拒绝", key)
 			}
 		})
 	}

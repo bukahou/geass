@@ -20,6 +20,7 @@ import (
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/config"
 	"github.com/bukahou/geass/internal/user/mailer"
+	"github.com/bukahou/geass/internal/user/retention"
 	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/gormdb"
@@ -170,6 +171,22 @@ func run() int {
 		slog.Error("业务装配失败", "err", err)
 		return 1
 	}
+
+	// ---- 定期清理 (登录失败计数 / 验证码 / 失效会话 / 登录历史) ----
+	sweeper, err := retention.NewSweeper(cfg.RetentionInterval, user.RetentionJobs(gormDB, user.RetentionKeep{
+		Failures: cfg.RetentionFailures, Verifications: cfg.RetentionVerifications,
+		Sessions: cfg.RetentionSessions, Logins: cfg.RetentionLogins,
+	})...)
+	if err != nil {
+		slog.Error("装配定期清理失败", "err", err)
+		return 1
+	}
+	sweeperCtx, stopSweeper := context.WithCancel(context.Background())
+	defer stopSweeper()
+	go sweeper.Run(sweeperCtx)
+	slog.Info("定期清理已装配", "interval", cfg.RetentionInterval.String(),
+		"failures", cfg.RetentionFailures.String(), "verifications", cfg.RetentionVerifications.String(),
+		"sessions", cfg.RetentionSessions.String(), "logins", cfg.RetentionLogins.String())
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(
