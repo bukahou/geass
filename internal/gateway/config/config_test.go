@@ -10,12 +10,13 @@ func setSwitches(t *testing.T) {
 	t.Helper()
 	t.Setenv("GEASS_AKASHA_COOKIE_SECURE", "true")
 	t.Setenv("GEASS_GATEWAY_REVOCATION_STORE", "none")
+	t.Setenv("GEASS_GATEWAY_CORS_ORIGINS", "https://geass.example.com")
 }
 
 // 安全开关没有缺省值: 部署漏设任何一个都启动失败, ⛔ 不静默取弱的一边 (Cookie 不带 Secure、不查吊销)。
 // 阳性对照: 都设了能通过。
 func TestSecuritySwitchesMustBeExplicit(t *testing.T) {
-	for _, key := range []string{"GEASS_AKASHA_COOKIE_SECURE", "GEASS_GATEWAY_REVOCATION_STORE"} {
+	for _, key := range []string{"GEASS_AKASHA_COOKIE_SECURE", "GEASS_GATEWAY_REVOCATION_STORE", "GEASS_GATEWAY_CORS_ORIGINS"} {
 		t.Run(key, func(t *testing.T) {
 			setSwitches(t)
 			if _, err := LoadConfig(); err != nil {
@@ -26,5 +27,33 @@ func TestSecuritySwitchesMustBeExplicit(t *testing.T) {
 				t.Fatalf("没设 %s 应启动失败", key)
 			}
 		})
+	}
+}
+
+// CORS 来源只接受完整的 origin 列表; "*"、带路径、缺 scheme 的写法启动时就拒绝。
+func TestCORSOrigins_格式校验(t *testing.T) {
+	ok := []string{
+		"https://geass.example.com",
+		"https://geass.example.com, https://cc.example.com",
+		"http://localhost:3000,http://localhost:3100",
+	}
+	for _, v := range ok {
+		setSwitches(t)
+		t.Setenv("GEASS_GATEWAY_CORS_ORIGINS", v)
+		cfg, err := LoadConfig()
+		if err != nil {
+			t.Fatalf("%q 应通过: %v", v, err)
+		}
+		if len(cfg.CORSOrigins()) == 0 {
+			t.Fatalf("%q 解析后为空", v)
+		}
+	}
+	bad := []string{"*", "geass.example.com", "https://geass.example.com/", "https://geass.example.com/path", "ftp://x.example.com", " , "}
+	for _, v := range bad {
+		setSwitches(t)
+		t.Setenv("GEASS_GATEWAY_CORS_ORIGINS", v)
+		if _, err := LoadConfig(); err == nil {
+			t.Fatalf("%q 应拒绝", v)
+		}
 	}
 }
