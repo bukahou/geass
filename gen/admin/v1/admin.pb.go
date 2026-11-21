@@ -44,9 +44,9 @@ type RankOrder int32
 
 const (
 	RankOrder_RANK_ORDER_UNSPECIFIED RankOrder = 0
-	RankOrder_RANK_ORDER_VIEW        RankOrder = 1 // 观看数
-	RankOrder_RANK_ORDER_FAVORITE    RankOrder = 2 // 收藏数
-	RankOrder_RANK_ORDER_CONVERSION  RankOrder = 3 // 收藏转化率 = favorite_count / view_count (view=0 时排最后)
+	RankOrder_RANK_ORDER_VIEW        RankOrder = 1 // 观看人数 (看过这部作品的不同用户数, 取自 history)
+	RankOrder_RANK_ORDER_FAVORITE    RankOrder = 2 // 收藏数 (取自 favorites 表)
+	RankOrder_RANK_ORDER_CONVERSION  RankOrder = 3 // 收藏转化率 = 收藏数 / 观看人数 (观看人数为 0 时排最后); 音乐回落到收藏数
 )
 
 // Enum value maps for RankOrder.
@@ -94,11 +94,13 @@ func (RankOrder) EnumDescriptor() ([]byte, []int) {
 
 // MediaTypeStat 是单个媒体类型的库存与消费汇总。
 type MediaTypeStat struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	MediaType        string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`             // anime / drama / av / ura_anime / movie / threed / clip / album
-	TotalItems       int64                  `protobuf:"varint,2,opt,name=total_items,json=totalItems,proto3" json:"total_items,omitempty"`         // 库存条数
-	ViewCountSum     int64                  `protobuf:"varint,3,opt,name=view_count_sum,json=viewCountSum,proto3" json:"view_count_sum,omitempty"` // view_count 合计 (albums 无计数列时为 0)
-	FavoriteCountSum int64                  `protobuf:"varint,4,opt,name=favorite_count_sum,json=favoriteCountSum,proto3" json:"favorite_count_sum,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	MediaType  string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`     // anime / drama / av / ura_anime / movie / threed / clip / album
+	TotalItems int64                  `protobuf:"varint,2,opt,name=total_items,json=totalItems,proto3" json:"total_items,omitempty"` // 库存条数
+	// 观看人次合计 = 该类型下 (用户, 作品) 去重后的数目, 取自 history; 音乐不记 history, 恒为 0
+	ViewCountSum int64 `protobuf:"varint,3,opt,name=view_count_sum,json=viewCountSum,proto3" json:"view_count_sum,omitempty"`
+	// 收藏合计, 取自 favorites 表 (⛔ 不是媒体表上无人维护的 favorite_count 列)
+	FavoriteCountSum int64 `protobuf:"varint,4,opt,name=favorite_count_sum,json=favoriteCountSum,proto3" json:"favorite_count_sum,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -616,9 +618,9 @@ type RankedItem struct {
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	CoverUrl      string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
-	ViewCount     int64                  `protobuf:"varint,4,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`
-	FavoriteCount int64                  `protobuf:"varint,5,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
-	Conversion    float64                `protobuf:"fixed64,6,opt,name=conversion,proto3" json:"conversion,omitempty"` // favorite/view, view=0 时为 0
+	ViewCount     int64                  `protobuf:"varint,4,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`             // 观看人数 (见 RankOrder)
+	FavoriteCount int64                  `protobuf:"varint,5,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"` // 收藏数 (见 RankOrder)
+	Conversion    float64                `protobuf:"fixed64,6,opt,name=conversion,proto3" json:"conversion,omitempty"`                           // 收藏数 / 观看人数, 观看人数为 0 时为 0
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

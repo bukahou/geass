@@ -2587,7 +2587,7 @@ components:
         isCompleted: { type: boolean }
         order:
           type: string
-          enum: [rating_desc, release_desc, view_desc, favorite_desc]
+          enum: [rating_desc, release_desc]
           default: release_desc
         limit:  { type: integer, minimum: 1, maximum: 50, default: 20 }
         cursor: { type: string, maxLength: 512 }

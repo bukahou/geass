@@ -164,10 +164,6 @@ func orderField(o *api.AnimeQueryV2InputOrder) animev1.OrderField {
 	switch *o {
 	case api.AnimeQueryV2InputOrderRatingDesc:
 		return animev1.OrderField_ORDER_FIELD_RATING
-	case api.AnimeQueryV2InputOrderViewDesc:
-		return animev1.OrderField_ORDER_FIELD_VIEW_COUNT
-	case api.AnimeQueryV2InputOrderFavoriteDesc:
-		return animev1.OrderField_ORDER_FIELD_FAVORITE_COUNT
 	default:
 		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
 	}

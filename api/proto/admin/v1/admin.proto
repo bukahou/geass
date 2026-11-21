@@ -26,7 +26,9 @@ import "google/protobuf/timestamp.proto";
 message MediaTypeStat {
   string media_type = 1;     // anime / drama / av / ura_anime / movie / threed / clip / album
   int64 total_items = 2;     // 库存条数
-  int64 view_count_sum = 3;  // view_count 合计 (albums 无计数列时为 0)
+  // 观看人次合计 = 该类型下 (用户, 作品) 去重后的数目, 取自 history; 音乐不记 history, 恒为 0
+  int64 view_count_sum = 3;
+  // 收藏合计, 取自 favorites 表 (⛔ 不是媒体表上无人维护的 favorite_count 列)
   int64 favorite_count_sum = 4;
 }
 
@@ -75,9 +77,9 @@ message TrendPoint {
 // RankOrder 是排行的排序维度。
 enum RankOrder {
   RANK_ORDER_UNSPECIFIED = 0;
-  RANK_ORDER_VIEW = 1;        // 观看数
-  RANK_ORDER_FAVORITE = 2;    // 收藏数
-  RANK_ORDER_CONVERSION = 3;  // 收藏转化率 = favorite_count / view_count (view=0 时排最后)
+  RANK_ORDER_VIEW = 1;        // 观看人数 (看过这部作品的不同用户数, 取自 history)
+  RANK_ORDER_FAVORITE = 2;    // 收藏数 (取自 favorites 表)
+  RANK_ORDER_CONVERSION = 3;  // 收藏转化率 = 收藏数 / 观看人数 (观看人数为 0 时排最后); 音乐回落到收藏数
 }
 
 message ListContentRankingRequest {
@@ -94,9 +96,9 @@ message RankedItem {
   int64 id = 1;
   string title = 2;
   string cover_url = 3;
-  int64 view_count = 4;
-  int64 favorite_count = 5;
-  double conversion = 6; // favorite/view, view=0 时为 0
+  int64 view_count = 4;     // 观看人数 (见 RankOrder)
+  int64 favorite_count = 5; // 收藏数 (见 RankOrder)
+  double conversion = 6;    // 收藏数 / 观看人数, 观看人数为 0 时为 0
 }
 
 // ============ 标签热度 ============

@@ -28,19 +28,26 @@ type TypeStatRow struct {
 	FavoriteSum int64
 }
 
+// 观看与收藏一律从行为表现算 (history / favorites), ⛔ 不读媒体表上的 view_count / favorite_count:
+// 那两列没有任何写入路径, 是早年留下的残值。
+// 「观看」= 看过的人数: history 一集一行, 行数随集数膨胀, 不能当观看数。
+
+// CountByType 各类型的库存条数、观看人次 (人 × 作品) 与收藏数。
 func (r *Repository) CountByType(ctx context.Context) ([]TypeStatRow, error) {
 	out := make([]TypeStatRow, 0, len(mediaTables))
 	for _, t := range mediaTables {
-		viewExpr := "COALESCE(SUM(view_count),0)"
-		if !t.HasViewCount {
+		viewExpr := "(SELECT COUNT(DISTINCT user_id, media_id) FROM history WHERE media_type = ?)"
+		args := []any{t.Type, t.Type}
+		if !t.InHistory {
 			viewExpr = "0"
+			args = []any{t.Type}
 		}
 		row := TypeStatRow{MediaType: t.Type}
 		q := fmt.Sprintf(
-			"SELECT COUNT(*), %s, COALESCE(SUM(favorite_count),0) FROM `%s`",
-			viewExpr, t.Table,
+			"SELECT (SELECT COUNT(*) FROM `%s`), %s, (SELECT COUNT(*) FROM favorites WHERE media_type = ?)",
+			t.Table, viewExpr,
 		)
-		if err := r.db.WithContext(ctx).Raw(q).
+		if err := r.db.WithContext(ctx).Raw(q, args...).
 			Row().Scan(&row.TotalItems, &row.ViewSum, &row.FavoriteSum); err != nil {
 			return nil, fmt.Errorf("统计 %s 失败: %w", t.Type, err)
 		}
@@ -130,12 +137,18 @@ type RankRow struct {
 	FavoriteCount int64
 }
 
+// 排行里的两个数: 看过的人数 (v) 与收藏数 (f), 都按作品聚合后 LEFT JOIN 回媒体表。
+const (
+	rankViewExpr     = "COALESCE(v.n, 0)"
+	rankFavoriteExpr = "COALESCE(f.n, 0)"
+)
+
 // orderExprs 把排序维度翻译成 SQL。conversion 用 NULLIF 防除零 —
-// view=0 时表达式为 NULL, MySQL 的 DESC 把 NULL 排最后, 正合语义。
+// 观看人数为 0 时表达式为 NULL, MySQL 的 DESC 把 NULL 排最后, 正合语义。
 var orderExprs = map[string]string{
-	"view":       "view_count DESC",
-	"favorite":   "favorite_count DESC",
-	"conversion": "favorite_count / NULLIF(view_count, 0) DESC",
+	"view":       rankViewExpr + " DESC",
+	"favorite":   rankFavoriteExpr + " DESC",
+	"conversion": rankFavoriteExpr + " / NULLIF(" + rankViewExpr + ", 0) DESC",
 }
 
 func (r *Repository) ContentRanking(ctx context.Context, mediaType, order string, limit int) ([]RankRow, error) {
@@ -143,24 +156,29 @@ func (r *Repository) ContentRanking(ctx context.Context, mediaType, order string
 	if err != nil {
 		return nil, err
 	}
-	viewCol := "view_count"
-	if !t.HasViewCount {
-		viewCol = "0 AS view_count" // albums 无该列
-	}
 	expr, ok := orderExprs[order]
 	if !ok {
 		return nil, fmt.Errorf("未知的排序维度: %s", order)
 	}
-	if !t.HasViewCount && order != "favorite" {
-		// albums 没有 view_count, view/conversion 榜无意义, 回落收藏榜
+	viewJoin := "LEFT JOIN (SELECT media_id, COUNT(DISTINCT user_id) AS n FROM history WHERE media_type = ? GROUP BY media_id) v ON v.media_id = m.id"
+	args := []any{t.Type, t.Type, limit}
+	if !t.InHistory {
+		// 不记 history 的类型没有观看人数, 观看 / 转化率榜无意义, 回落收藏榜
+		viewJoin = "LEFT JOIN (SELECT NULL AS media_id, 0 AS n) v ON FALSE"
+		args = []any{t.Type, limit}
 		expr = orderExprs["favorite"]
 	}
+	coverExpr := fmt.Sprintf("COALESCE(m.`%s`,'')", t.CoverCol)
 	q := fmt.Sprintf(
-		"SELECT id, COALESCE(`%s`,'') AS title, COALESCE(cover_url,'') AS cover_url, %s, favorite_count FROM `%s` ORDER BY %s, id DESC LIMIT ?",
-		t.TitleCol, viewCol, t.Table, expr,
+		"SELECT m.id, COALESCE(m.`%s`,'') AS title, %s AS cover_url, "+
+			"%s AS view_count, %s AS favorite_count FROM `%s` m "+
+			"%s "+
+			"LEFT JOIN (SELECT media_id, COUNT(*) AS n FROM favorites WHERE media_type = ? GROUP BY media_id) f ON f.media_id = m.id "+
+			"ORDER BY %s, m.id DESC LIMIT ?",
+		t.TitleCol, coverExpr, rankViewExpr, rankFavoriteExpr, t.Table, viewJoin, expr,
 	)
 	var rows []RankRow
-	if err := r.db.WithContext(ctx).Raw(q, limit).Scan(&rows).Error; err != nil {
+	if err := r.db.WithContext(ctx).Raw(q, args...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("查询 %s 排行失败: %w", mediaType, err)
 	}
 	return rows, nil
