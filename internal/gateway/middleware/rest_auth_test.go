@@ -88,6 +88,9 @@ func prodPrefixes(t *testing.T) config.Config {
 		t.Setenv(k, "") // t.Setenv 会在测试结束时自动还原
 		os.Unsetenv(k)
 	}
+	// 无缺省值的安全开关与这里要测的前缀表无关, 给个值让解析通过
+	t.Setenv("GEASS_AKASHA_COOKIE_SECURE", "true")
+	t.Setenv("GEASS_GATEWAY_REVOCATION_STORE", "none")
 	var c config.Config
 	if err := env.Parse(&c); err != nil {
 		t.Fatalf("解析 gateway 配置默认值失败: %v", err)
