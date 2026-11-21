@@ -27,10 +27,7 @@ import (
 // 两种回退各自的失效方式相反, 但都让这个键失去意义。而"看起来有个来源 IP"
 // 会让人以为限流在工作 —— 这比没有更危险。
 //
-// ⚠️ 本包里另有一个 clientIP 助手 (internal/gateway/account/oidc_service.go),
-// 它取 XFF 第一段, 只进登录历史。⛔ 那个不得用于任何安全判断,
-// 它自己的注释也是这么写的。两者的存在是刻意的: 不同信任级别的值
-// 不该共用一个来源。
+// 登录历史与登录防护用的都是这同一个值: 同一列只放一种信任级别的来源。
 type clientIPKey struct{}
 
 // resolver 是解析策略。集中一处便于将来换部署形态 (例如不再经 Cloudflare)。
@@ -43,15 +40,22 @@ var resolver = localauth.TrustCloudflare()
 // 简言之, 客户端诱发不出这个状态, 所以降级不是一条可被利用的绕过;
 // 但配错的部署会永久少一个控制面, 因此这里必须留下一条可告警的日志。
 func WithClientIP(ctx context.Context, r *http.Request) context.Context {
+	return context.WithValue(ctx, clientIPKey{}, ClientIPOfRequest(ctx, r))
+}
+
+// ClientIPOfRequest 按同一个策略直接从请求解析来源 IP, 解析失败返回空串并留痕。
+//
+// 给不经过 strict 中间件的入口用 (第三方登录的回调挂在基础路由上, ctx 里没有解析结果)。
+func ClientIPOfRequest(ctx context.Context, r *http.Request) string {
 	ip, err := resolver.ClientIP(r)
 	if err != nil {
 		// ⚠️ WARN 而非 ERROR: 服务仍然可用, 但防护已降级。
 		// ⛔ 也不能只用 Debug —— 那样这次损失在生产上就是完全不可见的。
 		slog.WarnContext(ctx, "无法解析客户端来源 IP, 登录防护的 IP 维度已降级",
 			"err", err, "path", r.URL.Path)
-		return context.WithValue(ctx, clientIPKey{}, "")
+		return ""
 	}
-	return context.WithValue(ctx, clientIPKey{}, ip)
+	return ip
 }
 
 // ClientIPFrom 取出 ctx 里的来源 IP。取不到返回空串。
