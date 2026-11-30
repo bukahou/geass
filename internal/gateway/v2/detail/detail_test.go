@@ -9,6 +9,8 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
 	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
@@ -325,21 +327,26 @@ func loggedIn() context.Context {
 	return client.WithForwardedMetadata(context.Background(), h)
 }
 
-// ⭐ 访客 (免登录浏览): myState 整个省略, 且【一个下游都不打】。
-// 阴性对照: panicLib 的 CheckFollows 一旦被调到就判失败 (去掉 mystate.go 的访客短路即可复现)。
-func Test追番态_访客不查下游(t *testing.T) {
-	h := &Handler{lib: panicLib{t: t}}
-	if s := h.myState(context.Background(), api.MediaTypeAnime, 1); s != nil {
-		t.Fatalf("访客应省略 myState, 实际 %+v", s)
+// ⭐ 访客 (免登录浏览): 只带「能不能追 / 能不能收藏」, ⛔ 不查进度、不带已追 / 已收藏。
+// 阴性对照: fakeLib 回了 followed=[1] —— 网关若对访客也填 isFollowing, 断言失败;
+// panicHistory 的 GetProgress 一旦被调到就判失败 (去掉 mystate.go 对访客跳过进度即可复现)。
+func Test追番态_访客只带能不能追与能不能收藏(t *testing.T) {
+	h := &Handler{lib: fakeLib{followable: true, followed: []int64{1}}, history: panicHistory{t: t}}
+	s := h.myState(context.Background(), api.MediaTypeAnime, 1)
+	if s == nil || s.CanFollow == nil || !*s.CanFollow {
+		t.Fatalf("访客也应拿到 canFollow=true, 实际 %+v", s)
+	}
+	if s.IsFollowing != nil || s.ProgressPercent != nil || s.IsFavorited != nil {
+		t.Fatalf("访客不该带任何与「我」有关的字段, 实际 %+v", s)
 	}
 }
 
-type panicLib struct {
-	libraryv1connect.LibraryServiceClient
+type panicHistory struct {
+	historyv1connect.HistoryServiceClient
 	t *testing.T
 }
 
-func (p panicLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
-	p.t.Error("访客请求不该调 library.CheckFollows")
-	return connect.NewResponse(&libraryv1.CheckFollowsResponse{}), nil
+func (p panicHistory) GetProgress(context.Context, *connect.Request[historyv1.GetProgressRequest]) (*connect.Response[historyv1.GetProgressResponse], error) {
+	p.t.Error("访客请求不该查进度")
+	return nil, connect.NewError(connect.CodeNotFound, nil)
 }

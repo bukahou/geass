@@ -12,6 +12,11 @@
       "auto": "明暗：跟随系统",
       "light": "明暗：浅色",
       "dark": "明暗：深色"
+    },
+    "themeShort": {
+      "auto": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
     }
   },
   "mediaType": {
@@ -60,7 +65,6 @@
     }
   },
   "me": {
-    "account": "账号",
     "language": "语言",
     "logout": "退出登录",
     "mine": "我的",
@@ -205,7 +209,11 @@
     "updatedToOnly": "更新至 {latest} 集",
     "updatedTo": "更新至 {latest} 集 · 看到 {watched} 集",
     "watchedUnknown": "进度未知",
-    "confirmRemove": "确认移出？"
+    "confirmRemove": "确认移出？",
+    "unfinished": "没看完的",
+    "allHistory": "全部记录",
+    "followingAll": "在追的",
+    "theme": "明暗"
   },
   "permission": {
     "title": "这里需要额外的权限",
@@ -219,16 +227,13 @@
     "nowPlaying": "正在播 · EP {ep}",
     "favorite": "收藏",
     "favorited": "已收藏",
-    "follow": "在追",
-    "following": "追着",
+    "follow": "追番",
+    "following": "在追",
     "actionFailed": "没有成功，请再试一次。",
     "episodes": "选集",
     "stills": "剧照",
-    "released": "发售 {date}",
     "notFound": "找不到这部作品。",
     "meta": {
-      "episodes": "{n} 集",
-      "completed": "完结",
       "completedEps": "全 {n} 集",
       "ongoingEps": "更新至 {n} 集",
       "eps": "{n} 集"
@@ -280,7 +285,7 @@
     "close": "关闭",
     "prevStill": "上一张",
     "nextStill": "下一张",
-    "all": "全部 ›",
+    "all": "全部",
     "playFailed": "视频加载失败",
     "retry": "重试",
     "tags": "标签",
@@ -365,9 +370,7 @@
       "end": "已经到底了。"
     },
     "episodes": {
-      "total": "{n} 集",
-      "completed": "全 {n} 集",
-      "updating": "更新至 {n} 集"
+      "total": "{n} 集"
     },
     "sub": {
       "all": "全部",
@@ -379,7 +382,7 @@
     "facet": {
       "actress": "主演"
     },
-    "expand": "展开全部 {n} 位 ▾",
+    "expand": "展开全部 {n} 个 ▾",
     "collapse": "收起 ▴",
     "minutes": "{n} 分钟",
     "sort": {
@@ -432,7 +435,6 @@
     "titlePrivate": "私密搜索",
     "placeholderPrivate": "搜索私密内容 …",
     "hintPrivate": "在私密区里搜索，结果只包含私密内容，同样受隐私遮罩保护。",
-    "all": "全部",
     "allTypes": "全部类型",
     "allN": "全部 {n} 个",
     "domain": "范围",
@@ -467,7 +469,6 @@
     "albumCount": "{n} 张专辑",
     "toMusic": "去音乐",
     "byTag": "按题材逛",
-    "libraryTotal": "片库共 {n} 部作品与专辑",
     "loginPerks": "登录以后会记住看到哪一集，还能追番、收藏。",
     "login": "登录",
     "unit": {

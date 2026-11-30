@@ -88,7 +88,7 @@ export function PlayerBar() {
         if (usePlayerStore.getState().playing) el.play().catch(() => setPlaying(false));
       },
       onFatal: () => {
-        // ⭐ 放不了就提示并跳下一首 (用户 2026-10-20 裁定) —— 不打断连续收听; 已是最后一首则停下
+        // ⭐ 放不了就提示并跳下一首 —— 不打断连续收听; 已是最后一首则停下
         const { index, queue } = usePlayerStore.getState();
         toast(t(index + 1 < queue.length ? "skipFailed" : "trackFailed"));
         next();

@@ -95,7 +95,8 @@ type LibraryServiceClient interface {
 	Follow(context.Context, *connect.Request[v1.FollowRequest]) (*connect.Response[v1.FollowResponse], error)
 	Unfollow(context.Context, *connect.Request[v1.UnfollowRequest]) (*connect.Response[v1.UnfollowResponse], error)
 	ListFollows(context.Context, *connect.Request[v1.ListFollowsRequest]) (*connect.Response[v1.ListFollowsResponse], error)
-	// CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)
+	// CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)。
+	// 不带调用者 (访客) 时只回答 followable, followed_ids 为空 —— 作品页给访客也显示「追番」(点了去登录)。
 	CheckFollows(context.Context, *connect.Request[v1.CheckFollowsRequest]) (*connect.Response[v1.CheckFollowsResponse], error)
 	// ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
 	ListFollowUpdates(context.Context, *connect.Request[v1.ListFollowUpdatesRequest]) (*connect.Response[v1.ListFollowUpdatesResponse], error)
@@ -277,7 +278,8 @@ type LibraryServiceHandler interface {
 	Follow(context.Context, *connect.Request[v1.FollowRequest]) (*connect.Response[v1.FollowResponse], error)
 	Unfollow(context.Context, *connect.Request[v1.UnfollowRequest]) (*connect.Response[v1.UnfollowResponse], error)
 	ListFollows(context.Context, *connect.Request[v1.ListFollowsRequest]) (*connect.Response[v1.ListFollowsResponse], error)
-	// CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)
+	// CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)。
+	// 不带调用者 (访客) 时只回答 followable, followed_ids 为空 —— 作品页给访客也显示「追番」(点了去登录)。
 	CheckFollows(context.Context, *connect.Request[v1.CheckFollowsRequest]) (*connect.Response[v1.CheckFollowsResponse], error)
 	// ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
 	ListFollowUpdates(context.Context, *connect.Request[v1.ListFollowUpdatesRequest]) (*connect.Response[v1.ListFollowUpdatesResponse], error)

@@ -22,7 +22,7 @@ import s from "./Card.module.css";
 
 interface MediaCardTileProps {
   card: MediaCard;
-  /** 一行副文案; 传分段时 hl 段用强调色 (「更新至 N 集」) */
+  /** 一行副文案 (字符串, 或分段后用「 · 」连接) */
   subtitle?: string | SubtitlePart[];
   stat?: string;
   badge?: string;
@@ -47,7 +47,7 @@ export function MediaCardTile({ card, subtitle, stat, badge, highlight, progress
             : subtitle.map((x, i) => (
                 <span key={i}>
                   {i > 0 && " · "}
-                  <span className={x.hl ? s.hl : undefined}>{x.text}</span>
+                  {x.text}
                 </span>
               ))}
         </div>

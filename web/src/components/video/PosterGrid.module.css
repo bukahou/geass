@@ -7,7 +7,7 @@
   padding: 0;
 }
 .square { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-/* 横版封套 (AV / 里番 3:2): 宽屏一行 4 张, 画面才看得清 (用户 2026-11-14 反馈) */
+/* 横版封套 (AV / 里番 3:2): 宽屏一行 4 张, 画面才看得清 (自动排时列宽太窄) */
 .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .wide { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
 .item { position: relative; min-width: 0; }

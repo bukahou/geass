@@ -28,6 +28,7 @@ export function FollowsPage({ domain = "public" }: { domain?: ContentDomain }) {
       types={FOLLOW_TYPES}
       domain={domain}
       emptyText={t("followsEmpty")}
+      gridTitle={t("followingAll")}
       load={(p) => listFollows(p)}
       top={updates.length > 0 ? <Updates items={updates} /> : undefined}
       highlightFor={(c) => {

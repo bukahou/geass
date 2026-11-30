@@ -12,6 +12,11 @@
       "auto": "テーマ：システムに合わせる",
       "light": "テーマ：ライト",
       "dark": "テーマ：ダーク"
+    },
+    "themeShort": {
+      "auto": "システム",
+      "light": "ライト",
+      "dark": "ダーク"
     }
   },
   "mediaType": {
@@ -60,7 +65,6 @@
     }
   },
   "me": {
-    "account": "アカウント",
     "language": "言語",
     "logout": "ログアウト",
     "mine": "マイコンテンツ",
@@ -205,7 +209,11 @@
     "updatedToOnly": "{latest} 話まで更新",
     "updatedTo": "{latest} 話まで更新 · {watched} 話まで視聴",
     "watchedUnknown": "進捗不明",
-    "confirmRemove": "削除しますか？"
+    "confirmRemove": "削除しますか？",
+    "unfinished": "途中まで観た作品",
+    "allHistory": "すべての記録",
+    "followingAll": "フォロー中の作品",
+    "theme": "テーマ"
   },
   "permission": {
     "title": "このページには追加の権限が必要です",
@@ -224,11 +232,8 @@
     "actionFailed": "うまくいきませんでした。もう一度お試しください。",
     "episodes": "エピソード",
     "stills": "スチル",
-    "released": "発売 {date}",
     "notFound": "この作品は見つかりません。",
     "meta": {
-      "episodes": "{n} 話",
-      "completed": "完結",
       "completedEps": "全 {n} 話",
       "ongoingEps": "{n} 話まで更新",
       "eps": "{n} 話"
@@ -280,7 +285,7 @@
     "close": "閉じる",
     "prevStill": "前へ",
     "nextStill": "次へ",
-    "all": "すべて ›",
+    "all": "すべて",
     "playFailed": "動画を読み込めませんでした",
     "retry": "再試行",
     "tags": "タグ",
@@ -365,9 +370,7 @@
       "end": "これ以上はありません。"
     },
     "episodes": {
-      "total": "{n} 話",
-      "completed": "全 {n} 話",
-      "updating": "{n} 話まで配信"
+      "total": "{n} 話"
     },
     "sub": {
       "all": "すべて",
@@ -379,7 +382,7 @@
     "facet": {
       "actress": "出演"
     },
-    "expand": "全 {n} 人を表示 ▾",
+    "expand": "全 {n} 件を表示 ▾",
     "collapse": "閉じる ▴",
     "minutes": "{n} 分",
     "sort": {
@@ -432,7 +435,6 @@
     "titlePrivate": "プライベート検索",
     "placeholderPrivate": "プライベートを検索 …",
     "hintPrivate": "プライベートエリア内の検索です。結果はプライベートのみで、プライバシーぼかしの対象です。",
-    "all": "すべて",
     "allTypes": "すべての種類",
     "allN": "すべて {n} 件",
     "domain": "範囲",
@@ -467,7 +469,6 @@
     "albumCount": "{n} 枚のアルバム",
     "toMusic": "音楽へ",
     "byTag": "ジャンルから探す",
-    "libraryTotal": "ライブラリ全 {n} 作品・アルバム",
     "loginPerks": "ログインすると続きから再生でき、フォローやお気に入りも使えます。",
     "login": "ログイン",
     "unit": {

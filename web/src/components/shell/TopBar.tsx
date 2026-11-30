@@ -19,13 +19,14 @@ import { cn } from "@/components/desk/cn";
 import { useAuthStore } from "@/store/authStore";
 import { AccountMenu } from "./AccountMenu";
 import { PERM_ADULT, loginHref } from "./routes";
+import { videoDomain } from "@/components/browse/domains";
 import { useSearchUi } from "./searchUi";
 import { useTheme } from "./theme";
 import { useLibraryCounts } from "./useLibraryCounts";
 import { usePermissions } from "./usePermissions";
 import s from "./TopBar.module.css";
 
-const VIDEO_TYPES: MediaType[] = ["anime", "movie", "drama"];
+const VIDEO_TYPES: MediaType[] = videoDomain.types.map((x) => x.mediaType);
 
 /** 当前在哪一项 —— /video?type=x、/video/x/123、/video/by?type=x 都算 x */
 function currentNav(pathname: string, type: string | null): string {

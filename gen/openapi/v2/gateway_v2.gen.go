@@ -977,9 +977,11 @@ type MediaDetail struct {
 	Episodes []Episode     `json:"episodes"`
 	Facets   []DetailFacet `json:"facets"`
 
-	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 访客没有; 已登录时各块下游
-	// 调用失败就省略那一块, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
+	// 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 	// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
+	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow 两项 (与人无关): 作品页照常显示「收藏」「追番」,
+	// 点了去登录; 进度、isFavorited、isFollowing 对访客一律缺失。
 	MyState *MyMediaState `json:"myState,omitempty"`
 
 	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
@@ -1089,9 +1091,11 @@ type MediaRef struct {
 // 要不要给音乐加进度语义是一个未决的产品问题。
 type MediaType string
 
-// MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 访客没有; 已登录时各块下游
-// 调用失败就省略那一块, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
+// MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
+// 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
+// ⭐ 访客 (未登录) 只有 canFavorite / canFollow 两项 (与人无关): 作品页照常显示「收藏」「追番」,
+// 点了去登录; 进度、isFavorited、isFollowing 对访客一律缺失。
 type MyMediaState struct {
 	// CanFavorite 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 目前音声不可收藏)。
 	// ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。

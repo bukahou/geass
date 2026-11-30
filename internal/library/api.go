@@ -83,6 +83,10 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 }
 
 func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
+	// 访客: 只回答「这个类型能不能追」(与人无关), ⛔ 不查库
+	if !identity.HasUser(req.Header()) {
+		return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: []int64{}, Followable: IsFollowable(req.Msg.GetMediaType())}), nil
+	}
 	uid, err := extractUserID(req)
 	if err != nil {
 		return nil, err

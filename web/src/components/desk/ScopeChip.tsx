@@ -1,6 +1,7 @@
 /**
  * 胶囊: 筛选项 (题材 / 类型 / 主演 …)。选中 = 反色。给 href 渲染成链接 (筛选写在网址里时)。
  * ⭐ count 是后端给的作品数, 原样显示, ⛔ 前端不算。
+ * ⭐ 页内筛选 (换题材 / 只看 / 类型) 传 keepScroll: 留在原位看结果; 跳到别的页的胶囊 (作品页标签、首页按题材逛) 不传, 照常回页顶。
  */
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -12,10 +13,12 @@ interface ScopeChipProps {
   onClick?: () => void;
   href?: string;
   count?: number;
+  /** 页内筛选: 换筛选条件时不回页顶 */
+  keepScroll?: boolean;
   children: ReactNode;
 }
 
-export function ScopeChip({ selected = false, onClick, href, count, children }: ScopeChipProps) {
+export function ScopeChip({ selected = false, onClick, href, count, keepScroll = false, children }: ScopeChipProps) {
   const body = (
     <>
       {children}
@@ -25,7 +28,7 @@ export function ScopeChip({ selected = false, onClick, href, count, children }: 
   const cls = cn(s.chip, selected && s.on);
   if (href !== undefined) {
     return (
-      <Link href={href} scroll={false} className={cls} aria-current={selected ? "true" : undefined}>
+      <Link href={href} scroll={!keepScroll} className={cls} aria-current={selected ? "true" : undefined}>
         {body}
       </Link>
     );

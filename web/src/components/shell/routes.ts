@@ -1,9 +1,9 @@
 /**
  * 全站的导航结构与地址 —— ⭐ 唯一一份, 顶栏 / 头像菜单 / 作品链接都从这里取。
  *
- * # 顶层按【内容类型】切 (2026-11 重新设计)
+ * # 顶层按【内容类型】切
  *   动漫 / 电影 / 剧集 / 音乐 (+ 有权限时的私密)。访客打开就是内容; 个人的东西 (历史 / 收藏 / 在追 /
- *   片单 / 日记) 收在头像菜单里, ⛔ 不进主导航 (用户 2026-11-30: 网页先打开的是没有个人信息的状态)。
+ *   片单 / 日记) 收在头像菜单里, ⛔ 不进主导航: 网页打开时多半还没登录, 主导航只放内容。
  *
  * # 地址按领域分前缀
  *   /video/{type}/{id}   /music/album/{id}   /private/{type}/{id}
@@ -18,7 +18,7 @@ export const PERM_ADULT = "content:adult";
  * 「我的」各页签 / 头像菜单里的个人入口 —— ⭐ 唯一一份, 两处都从这里取。
  * ⭐ 先是作品 (历史 / 追番 / 收藏 / 片单 / 日记), 再是账号 (设备 / 个人信息 / 人员管理): 「我的」也以内容为主。
  * ⭐ /me 本身落到历史 (见 app/me/page.tsx)。
- * ⭐ 人员管理只放基础的、与 iOS 看齐 (用户 2026-10-10 裁定), 只对持 user:manage 的账号出现 (渲染判断, 门禁在网关)。
+ * ⭐ 人员管理只放基础的、与 iOS 看齐, 只对持 user:manage 的账号出现 (渲染判断, 门禁在网关)。
  */
 export interface MeLink {
   key: "history" | "follows" | "favorites" | "collections" | "diary" | "sessions" | "profile" | "users";
@@ -87,17 +87,4 @@ export function requiresLogin(pathname: string): boolean {
 /** 登录页地址, 带上原路径 —— 登录完回到这里而不是首页 */
 export function loginHref(pathname: string): string {
   return pathname && pathname !== "/" ? `/login?next=${encodeURIComponent(pathname)}` : "/login";
-}
-
-export function searchPathFor(pathname: string): "/search" | "/private/search" {
-  return pathname.startsWith("/private") ? "/private/search" : "/search";
-}
-
-/**
- * 「我的」入口 (历史 / 收藏 / 在追) 在当前区域里指向哪 —— 「我的」只放公开, 私密的在私密区 (2026-10-11 裁定)。
- * ⭐ 在私密区里点这三个入口 = 「我的私密」(/private/me/*); 其余地方 = 「我的」。片单 / 日记暂无私密版, 不变。
- */
-export function meEntryHref(key: string, pathname: string): string {
-  const privateVersion = ["history", "favorites", "follows"].includes(key) && pathname.startsWith("/private");
-  return privateVersion ? `/private/me/${key}` : `/me/${key}`;
 }

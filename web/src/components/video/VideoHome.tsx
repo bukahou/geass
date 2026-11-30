@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 首页 —— 内容在前 (用户 2026-11-30): 访客看到的就是完整的首页, 每一块都来自公开接口。
+ * 首页 —— 内容在前: 访客看到的就是完整的首页, 每一块都来自公开接口。
  *
  *   主打位 (今日一影 + 新入库, /browse/featured)
  *   [登录后] 接着看
@@ -14,13 +14,14 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { listAnimeAcrossSeasons, listAnimeSeasons, listMediaTags, listRecentByType, listReleasedByType, queryAnimeV2, randomAlbums } from "@/api/v2/generated/browse/browse";
-import type { MediaType, Season } from "@/api/v2/generated/model";
+import { listAnimeBySeason, listAnimeSeasons, listMediaTags, listRecentByType, listReleasedByType, queryAnimeV2, randomAlbums } from "@/api/v2/generated/browse/browse";
+import type { MediaType } from "@/api/v2/generated/model";
 import { ChipRow, ScopeChip, SectionSkeleton, SectionFailure, ShelfRow, useMediaTypeLabel, useSection } from "@/components/desk";
 import { Wrap } from "@/components/shell/PageHeader";
 import { useLibraryCounts } from "@/components/shell/useLibraryCounts";
 import { useAuthStore } from "@/store/authStore";
 import { MusicBento } from "@/components/music/MusicBento";
+import { videoDomain } from "@/components/browse/domains";
 import { CardRail, LoadedRail } from "./CardRail";
 import { ContinueStrip } from "./ContinueStrip";
 import { HomeHero } from "./HomeHero";
@@ -54,17 +55,18 @@ export function VideoHome() {
   );
 }
 
-/** 本季新番: 跨季度列表的第一页里属于最新那一季的作品; 这一季有几部取自季度清单 (后端统计) */
+/**
+ * 本季新番: 季度清单 (后端按季度倒序、带每季作品数) 的第一季, 再取这一季的作品。
+ * ⭐ 「哪一季算最新」「这一季有哪些」都由后端回答, ⛔ 前端不从混合列表里自己筛。
+ */
 function SeasonRow() {
   const t = useTranslations("home");
   const seasonName = useSeasonName();
   const { state, reload } = useSection(async () => {
-    const [page, seasons] = await Promise.all([listAnimeAcrossSeasons({ limit: 24 }), listAnimeSeasons().catch(() => null)]);
-    const items = page?.items ?? [];
-    const first = items[0];
-    if (!first) return null;
-    const count = seasons?.items.find((x) => x.year === first.year && x.season === first.season)?.count;
-    return { year: first.year, season: first.season as Season, count, cards: items.filter((x) => x.year === first.year && x.season === first.season).map((x) => x.card) };
+    const latest = (await listAnimeSeasons())?.items[0];
+    if (!latest) return null;
+    const page = await listAnimeBySeason(latest.year, latest.season, { limit: 24 });
+    return { year: latest.year, season: latest.season, count: latest.count, cards: page?.items ?? [] };
   });
   if (state.status === "loaded" && !state.data) return null;
   const d = state.status === "loaded" ? state.data : null;
@@ -87,10 +89,10 @@ function MusicRow() {
   const counts = useLibraryCounts();
   const albums = counts?.get("album");
   return (
-    <ShelfRow title={t("music")} sub={albums ? t("albumCount", { n: albums }) : undefined} more={{ label: t("toMusic"), href: "/music" }} noArrows>
+    <ShelfRow title={t("music")} sub={albums ? t("albumCount", { n: albums }) : undefined} more={{ label: t("toMusic"), href: "/music" }}>
       <MusicBento />
       <div style={{ height: 22 }} />
-      <LoadedRail mediaType="album" load={async () => ((await randomAlbums({ limit: RAIL }))?.items ?? []).filter((a) => a.coverUrl)} />
+      <LoadedRail mediaType="album" load={async () => (await randomAlbums({ limit: RAIL }))?.items ?? []} />
     </ShelfRow>
   );
 }
@@ -100,7 +102,13 @@ function TagRows() {
   const t = useTranslations("home");
   const typeLabel = useMediaTypeLabel();
   const kinds: MediaType[] = ["anime", "movie"];
-  const { state } = useSection(() => Promise.all(kinds.map((mt) => listMediaTags(mt, { limit: 10 }).then((r) => r?.items ?? [], () => []))));
+  const { state, reload } = useSection(() => Promise.all(kinds.map(async (mt) => (await listMediaTags(mt, { limit: 10 }))?.items ?? [])));
+  if (state.status === "failed")
+    return (
+      <ShelfRow title={t("byTag")} noArrows>
+        <SectionFailure onRetry={reload} />
+      </ShelfRow>
+    );
   if (state.status !== "loaded" || state.data.every((x) => x.length === 0)) return null;
   return (
     <ShelfRow title={t("byTag")} noArrows>
@@ -124,7 +132,7 @@ function TagRows() {
   );
 }
 
-/** 片库有多少东西 —— 版权页式的结尾; 访客多一句"登录以后多什么" */
+/** 片库有多少东西 (每类的数字都是后端给的, 不在前端加总) —— 结尾; 访客多一句"登录以后多什么" */
 function LibraryStats() {
   const t = useTranslations("home");
   const typeLabel = useMediaTypeLabel();
@@ -132,13 +140,10 @@ function LibraryStats() {
   const authed = useAuthStore((st) => st.isAuthenticated);
   if (!counts) return null;
   const kinds: { mt: MediaType; href: string; unit: "works" | "albums" }[] = [
-    { mt: "anime", href: "/video?type=anime", unit: "works" },
-    { mt: "movie", href: "/video?type=movie", unit: "works" },
-    { mt: "drama", href: "/video?type=drama", unit: "works" },
+    ...videoDomain.types.map((x) => ({ mt: x.mediaType, href: videoDomain.browseHref(x.mediaType), unit: "works" as const })),
     { mt: "album", href: "/music", unit: "albums" },
   ];
   const shown = kinds.filter((k) => counts.get(k.mt) !== undefined);
-  const total = shown.reduce((sum, k) => sum + (counts.get(k.mt) ?? 0), 0);
   return (
     <>
       <div className={s.stats}>
@@ -156,7 +161,6 @@ function LibraryStats() {
         ))}
       </div>
       <div className={s.foot}>
-        <span>{t("libraryTotal", { n: total })}</span>
         {!authed && (
           <span>
             {t("loginPerks")}

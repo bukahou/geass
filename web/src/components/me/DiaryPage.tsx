@@ -95,10 +95,7 @@ function MonthView({ month }: { month: string }) {
       {summary.state.status === "loaded" && <Tiles s={summary.state.data} />}
       {days.state.status === "loading" && <BlockSkeleton height={360} />}
       {days.state.status === "failed" && <SectionFailure onRetry={days.reload} />}
-      {days.state.status === "loaded" &&
-        (loadedDays.length === 0 ? (
-          <SectionEmpty title={t("diary.empty")} />
-        ) : (
+      {days.state.status === "loaded" && (
           <div className={s.wrap}>
             <div>
               <Calendar month={month} days={loadedDays} pick={pick} onPick={setPicked} />
@@ -111,9 +108,15 @@ function MonthView({ month }: { month: string }) {
                 <span>{t("diary.pickHint")}</span>
               </div>
             </div>
-            {day ? <DayBlock day={day} /> : <p className={s.none}>{t("diary.noneThatDay")}</p>}
+            {loadedDays.length === 0 ? (
+              <SectionEmpty title={t("diary.empty")} />
+            ) : day ? (
+              <DayBlock day={day} />
+            ) : (
+              <p className={s.none}>{t("diary.noneThatDay")}</p>
+            )}
           </div>
-        ))}
+      )}
     </>
   );
 }

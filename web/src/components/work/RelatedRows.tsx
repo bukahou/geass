@@ -10,13 +10,14 @@
  */
 import { useTranslations } from "next-intl";
 import type { RelatedResponse } from "@/api/v2/generated/model";
-import { ShelfRow, useSection } from "@/components/desk";
+import { SectionFailure, ShelfRow, useSection } from "@/components/desk";
 import { facetHref } from "@/components/shell/routes";
 import { CardRail } from "@/components/video/CardRail";
 
 export function RelatedRows({ load }: { load: () => Promise<RelatedResponse> }) {
   const t = useTranslations("work");
-  const { state } = useSection(load);
+  const { state, reload } = useSection(load);
+  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
   if (state.status !== "loaded") return null;
   const groups = (state.data?.groups ?? []).filter((g) => g.items.length > 0);
   return (

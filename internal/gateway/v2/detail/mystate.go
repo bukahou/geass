@@ -14,7 +14,10 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// myState 并发取"我与这部作品的关系": 进度 + 收藏态。
+// myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态。
+//
+// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏」两项 (与人无关, 由 library / favorite 回答),
+// 作品页据此照常显示两个按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited。
 //
 // ⚠️ 两次调用【都可能失败】, 失败时整个 myState 省略而不是给默认值 ——
 // ⛔ 发一个"进度 0 / 未收藏"会把"查不到"显示成"没看过", 对用户是两件不同的事,
@@ -27,10 +30,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	if down == "" {
 		return nil
 	}
-	// ⭐ 访客 (免登录浏览): 没有"我", 整个 myState 省略 —— ⛔ 不去打三个注定失败的下游。
-	if client.ForwardedUserID(ctx) == "" {
-		return nil
-	}
+	visitor := client.ForwardedUserID(ctx) == ""
 
 	var (
 		wg   sync.WaitGroup
@@ -45,7 +45,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	wg.Add(3)
 	go func() {
 		defer wg.Done()
-		if h.history == nil {
+		if h.history == nil || visitor {
 			return
 		}
 		r, err := h.history.GetProgress(ctx, client.NewMediaRequest(ctx,
@@ -72,7 +72,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		}
 		c := r.Msg.GetFavoritable()
 		canFav = &c
-		if c {
+		if c && !visitor {
 			v := r.Msg.GetStatus().GetIsFavorited()
 			fav = &v
 		}
@@ -94,7 +94,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		}
 		c := r.Msg.GetFollowable()
 		canFol = &c
-		if c {
+		if c && !visitor {
 			v := len(r.Msg.GetFollowedIds()) > 0
 			follow = &v
 		}

@@ -54,13 +54,16 @@ function CollectionSection({ title, state, onRetry }: { title: string; state: Re
   );
 }
 
+/** 片单卡上的预览格数 = 契约给的预览封面数 (previewCards 最多 3 张) —— 不画注定空着的格子 */
+const PREVIEW_SLOTS = 3;
+
 function CollectionCard({ collection }: { collection: Collection }) {
   const t = useTranslations("me");
-  const covers = (collection.previewCards ?? []).slice(0, 4);
+  const covers = (collection.previewCards ?? []).slice(0, PREVIEW_SLOTS);
   return (
     <Link href={`/me/collections/${collection.id}`} className={s.coll}>
       <div className={s.pv}>
-        {Array.from({ length: 4 }, (_, i) =>
+        {Array.from({ length: PREVIEW_SLOTS }, (_, i) =>
           covers[i] ? <DeskCover key={i} url={covers[i].coverUrl} aspect={coverAspect(covers[i].mediaType) > 1 ? 1 : coverAspect(covers[i].mediaType)} alt="" /> : <span key={i} className={s.pvEmpty} />,
         )}
       </div>

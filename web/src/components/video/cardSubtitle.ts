@@ -1,14 +1,14 @@
 /**
- * 卡片副文案与封面角标 —— 按设计稿 (整站验收, 用户 2026-10-11 裁定照设计稿)。
+ * 卡片副文案与封面角标。
  *
- *   动漫 / 剧集   全 12 集 · 2026                连载中: 「更新至 8 集」强调色
+ *   动漫 / 剧集   2026 · 12 集 [· 连载中]
  *   电影          2016 · 106 分钟
  *   专辑          许嵩 · 2019
  *   音声          作者 · 32 分钟
  *   其余 (AV …)   2023 · 162 分钟 [· 12 集]
  *
  *   封面角标:     ★ 评分 / N 集 / 时长 (h:mm:ss), 有哪个用哪个
- *   ⭐ 评分在角标上, 海报卡片的副文案就不再写一遍; 只有一行字、没有角标的地方 (cardSubtitle) 才带上评分。
+ *   ⭐ 评分只在角标上, 副文案不再写一遍。
  *
  * ⭐ 这是【展示格式】(把卡片上已有的字段排成一行), 不是业务判断, 所以在前端。
  * ⛔ 不写"昨天加入"这种相对时间: 卡片上【没有】入库时间字段, 编一个就是假的。
@@ -17,23 +17,23 @@ import type { MediaCard } from "@/api/v2/generated/model";
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
-/** 一段副文案; hl = 琥珀高亮 (只给「更新至 N 集」这种正在进行的事) */
+/** 一段副文案 (段与段之间用「 · 」连接) */
 export interface SubtitlePart {
   text: string;
-  hl?: boolean;
 }
 
 const minutes = (s: number | undefined, t: Translate) => (s && s > 0 ? t("minutes", { n: Math.round(s / 60) }) : null);
 
-export function cardSubtitleParts(card: MediaCard, t: Translate, withRating = false): SubtitlePart[] {
+export function cardSubtitleParts(card: MediaCard, t: Translate): SubtitlePart[] {
   const p: (SubtitlePart | null)[] = [];
   const txt = (v: string | number | null | undefined) => (v === null || v === undefined || v === "" ? null : { text: String(v) });
   switch (card.mediaType) {
     case "anime":
     case "drama":
-      if (card.totalEpisodes)
-        p.push(card.isCompleted ? { text: t("episodes.completed", { n: card.totalEpisodes }) } : { text: t("episodes.updating", { n: card.totalEpisodes }), hl: true });
+      // ⭐ 连载中只是一个状态, 用普通灰字 —— 强调色只给「我」正在进行的事 (新集、续播), 不给作品本身的状态
       p.push(txt(card.year));
+      if (card.totalEpisodes) p.push({ text: t("episodes.total", { n: card.totalEpisodes }) });
+      if (card.totalEpisodes && !card.isCompleted) p.push({ text: t("airing") });
       break;
     case "movie":
       p.push(txt(card.year), txt(minutes(card.durationSeconds, t)));
@@ -50,7 +50,6 @@ export function cardSubtitleParts(card: MediaCard, t: Translate, withRating = fa
       p.push(txt(card.year), txt(minutes(card.durationSeconds, t)));
       if (card.totalEpisodes && card.totalEpisodes > 1) p.push({ text: t("episodes.total", { n: card.totalEpisodes }) });
   }
-  if (withRating && card.rating) p.push({ text: `★ ${card.rating.toFixed(1)}` });
   return p.filter((x): x is SubtitlePart => x !== null);
 }
 
@@ -75,11 +74,6 @@ export function releasedDivider(prev: MediaCard | undefined, card: MediaCard, t:
   return prev === undefined || prev.releaseDate ? t("dateUnknownDivider") : undefined;
 }
 
-/** 纯文本版 (列表行 / 侧栏这类只放一行字的地方) */
-export function cardSubtitle(card: MediaCard, t: Translate): string | undefined {
-  const parts = cardSubtitleParts(card, t, true);
-  return parts.length ? parts.map((x) => x.text).join(" · ") : undefined;
-}
 
 /** 封面右下角的数字: 评分 > 集数 > 时长 (h:mm:ss) */
 export function cardStat(card: MediaCard, t: Translate): string | undefined {

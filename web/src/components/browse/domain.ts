@@ -47,18 +47,13 @@ export interface TypeSource {
   related: (id: number) => Promise<RelatedResponse>;
   subFilters?: SubFilter[];
   facet?: FacetFilter;
-  /** 首页分区的展示形态: 缺省 = 两行海报网格; "rows" = 行列表 (音声没有封面, 网格只会是一片灰块) */
+  /** 浏览页的展示形态: 缺省 = 海报网格; "rows" = 行列表 (音声没有封面, 网格只会是一片灰块) */
   homeAs?: "rows";
 }
 
 export interface BrowseOpts {
+  /** 直接打开某个题材的网格 (作品页 / 音声页的标签) */
   tag?: number | null;
-  sub?: string | null;
-  all?: boolean;
-  /** 「全部作品」的顺序: "released" = 最新发布; 缺省 = 最新入库。只在 all 时生效 */
-  sort?: "released" | null;
-  /** 额外维度的取值: 网址里是 ?{key}={value} */
-  facet?: { key: string; value: string } | null;
 }
 
 export interface Domain {
@@ -68,8 +63,7 @@ export interface Domain {
   homeHref: string;
   /**
    * 单类浏览页的地址 (筛选状态在网址里: 可分享、可收藏、后退回到上一个筛选)。
-   * 不带 tag / all / facet = 这一类的标签货架; tag = 该标签的完整网格; facet = 该维度取值 (如某位主演) 的完整网格;
-   * all = 这一类全部作品的完整网格。三者互斥。all 时可再带 sort=released (最新发布)。
+   * 不带 tag = 这一类的全部作品网格; tag = 该题材的网格。页内的其余筛选 (视图 / 排序 / 主演 / 只看) 由浏览页自己拼。
    */
   browseHref: (type: MediaType, opts?: BrowseOpts) => string;
 }

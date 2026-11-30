@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Play, Shuffle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { getToday, listAlbumArtists, randomSongs } from "@/api/v2/generated/browse/browse";
+import { getToday, randomSongs } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard } from "@/api/v2/generated/model";
 import { BlockSkeleton, Button, DeskCover, SectionFailure, useSection } from "@/components/desk";
@@ -22,6 +22,7 @@ import { toast } from "@/store/toastStore";
 import { songsToTracks } from "./songTrack";
 import { clock } from "./clock";
 import { albumTracks } from "./albumTracks";
+import { useArtists } from "./useArtists";
 import s from "./MusicBento.module.css";
 
 export function MusicBento() {
@@ -132,7 +133,7 @@ function TodayAlbum() {
 
 function Artists() {
   const t = useTranslations("music.home");
-  const { state, reload } = useSection(async () => (await listAlbumArtists())?.items ?? []);
+  const { state, reload } = useArtists();
   if (state.status === "loading") return <BlockSkeleton height={330} className={s.artists} />;
   if (state.status === "failed")
     return (
@@ -142,9 +143,9 @@ function Artists() {
     );
   return (
     <section className={`${s.tile} ${s.artists}`}>
-      <h3>{t("artistsN", { n: state.data.length })}</h3>
+      <h3>{state.data.total !== undefined ? t("artistsN", { n: state.data.total }) : t("artists")}</h3>
       <div className={s.faces}>
-        {state.data.slice(0, 12).map((a) => (
+        {state.data.items.slice(0, 12).map((a) => (
           <Link key={a.name} href={`/music/artist/${encodeURIComponent(a.name)}`}>
             <DeskCover url={a.coverUrl} aspect={1} alt={a.name} />
             <span>{a.name}</span>

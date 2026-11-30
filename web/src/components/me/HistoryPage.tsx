@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 观看历史 (/me/history) —— 按最近播放倒序, 按天分组 (设计稿: 「9月15日 周二」), 每行带进度与观看时刻。
+ * 观看历史 (/me/history) —— 顶上「没看完的」(公开、未筛选时), 下面全部记录按最近播放倒序、按天分组, 每行带进度与观看时刻。
  *
  * ⭐ 分组只是排版: 后端已按播放时间倒序给出, 前端按 JST 日期切段, ⛔ 不重排。
  *
@@ -22,6 +22,8 @@ import s from "./Me.module.css";
 import { workHref } from "@/components/shell/routes";
 import { MeTypeChips, useMeTypes } from "./MeTypeChips";
 import { HISTORY_TYPES } from "./meTypes";
+import { MeSection } from "./CardListPage";
+import { Unfinished } from "./Unfinished";
 
 export function HistoryPage({ domain = "public" }: { domain?: ContentDomain }) {
   return (
@@ -35,12 +37,16 @@ function HistoryContent({ domain }: { domain: ContentDomain }) {
   const allowed = useMeTypes(HISTORY_TYPES, domain);
   const raw = useSearchParams().get("type");
   const type = allowed.find((mt) => mt === raw) ?? null;
+  const t = useTranslations("me");
   return (
     <>
-      <div className={s.bar}>
-        <MeTypeChips types={allowed} current={type} />
-      </div>
-      <HistoryList key={type ?? "all"} type={type} domain={domain} />
+      {domain === "public" && type === null && <Unfinished />}
+      <MeSection title={t("allHistory")}>
+        <div className={s.bar}>
+          <MeTypeChips types={allowed} current={type} />
+        </div>
+        <HistoryList key={type ?? "all"} type={type} domain={domain} />
+      </MeSection>
     </>
   );
 }

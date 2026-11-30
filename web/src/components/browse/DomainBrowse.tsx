@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { listAnimeBySeason, queryAnimeV2 } from "@/api/v2/generated/browse/browse";
 import type { Season } from "@/api/v2/generated/model";
-import { ChipRow, ScopeChip, Seg, gridColumns, useMediaTypeLabel, useSection, type LoadPage, type SegItem } from "@/components/desk";
+import { ChipRow, ScopeChip, SectionFailure, Seg, gridColumns, useMediaTypeLabel, useSection, type LoadPage, type SegItem } from "@/components/desk";
 import { PageHeader, Wrap } from "@/components/shell/PageHeader";
 import { useLibraryCounts } from "@/components/shell/useLibraryCounts";
 import { PosterGrid } from "@/components/video/PosterGrid";
@@ -146,6 +146,7 @@ function Content({
   let loadPage: LoadPage;
   let key: string;
   let byRelease = false;
+  let ranked = false;
   if (season) {
     loadPage = (cursor) => listAnimeBySeason(season.year, season.season, { limit: PAGE_SIZE, cursor });
     key = `season-${season.year}-${season.season}`;
@@ -153,6 +154,7 @@ function Content({
     const isCompleted = completed === "1" ? true : completed === "0" ? false : undefined;
     loadPage = (cursor) => queryAnimeV2({ order: "rating_desc", isCompleted, limit: PAGE_SIZE, cursor });
     key = `rating-${completed ?? ""}`;
+    ranked = true;
   } else if (tag !== null) {
     loadPage = (cursor) => src.byTag({ tagId: tag, limit: PAGE_SIZE, cursor });
     key = `tag-${tag}`;
@@ -183,6 +185,7 @@ function Content({
           loadPage={loadPage}
           subtitleFor={byRelease ? (c) => releasedSubtitleParts(c, t) : undefined}
           dividerBefore={byRelease ? (prev, c) => releasedDivider(prev, c, t) : undefined}
+          ranked={ranked}
         />
       )}
     </>
@@ -201,17 +204,19 @@ function SeasonTitle({ season }: { season: { year: number; season: Season } }) {
 
 function TagChips({ src, sub, tag, href }: { src: TypeSource; sub: string | null; tag: number | null; href: (p: Record<string, string | null>) => string }) {
   const t = useTranslations("browse");
-  const { state } = useSection(() => src.tags({ limit: TAG_LIMIT, sub: sub ?? undefined }));
+  const { state, reload } = useSection(() => src.tags({ limit: TAG_LIMIT, sub: sub ?? undefined }));
+  // 取不到要说出来并能重试: 题材是这一页的主要入口, 静默消失会被当成「没有题材」
+  if (state.status === "failed") return <FilterFailure label={t("tagHeading")} onRetry={reload} />;
   if (state.status !== "loaded") return null;
   const tags = state.data.filter((tc) => tc.name);
   if (tags.length === 0) return null;
   return (
     <ChipPanel label={t("tagHeading")} count={tags.length}>
-      <ScopeChip selected={tag === null} href={href({ tag: null })}>
+      <ScopeChip selected={tag === null} keepScroll href={href({ tag: null })}>
         {t("sub.all")}
       </ScopeChip>
       {tags.map((tc) => (
-        <ScopeChip key={tc.id} selected={tag === tc.id} href={href({ tag: String(tc.id), view: src.mediaType === "anime" ? "tags" : null })} count={tc.count}>
+        <ScopeChip key={tc.id} selected={tag === tc.id} keepScroll href={href({ tag: String(tc.id), view: src.mediaType === "anime" ? "tags" : null })} count={tc.count}>
           {tc.name}
         </ScopeChip>
       ))}
@@ -223,15 +228,16 @@ function TagChips({ src, sub, tag, href }: { src: TypeSource; sub: string | null
 function FacetChips({ src, value, href }: { src: TypeSource; value: string | null; href: (p: Record<string, string | null>) => string }) {
   const t = useTranslations("browse");
   const facet = src.facet!;
-  const { state } = useSection(facet.options);
+  const { state, reload } = useSection(facet.options);
+  if (state.status === "failed") return <FilterFailure label={t(`facet.${facet.key}`)} onRetry={reload} />;
   if (state.status !== "loaded" || state.data.length === 0) return null;
   return (
     <ChipPanel label={t(`facet.${facet.key}`)} count={state.data.length}>
-      <ScopeChip selected={value === null} href={href({ [facet.key]: null })}>
+      <ScopeChip selected={value === null} keepScroll href={href({ [facet.key]: null })}>
         {t("sub.all")}
       </ScopeChip>
       {state.data.map((o) => (
-        <ScopeChip key={o.value} selected={value === o.value} href={href({ [facet.key]: o.value, tag: null })} count={o.count}>
+        <ScopeChip key={o.value} selected={value === o.value} keepScroll href={href({ [facet.key]: o.value, tag: null })} count={o.count}>
           {o.value}
         </ScopeChip>
       ))}
@@ -251,7 +257,7 @@ function CompletedChips({ value, href }: { value: string | null; href: (p: Recor
       <b>{t("only")}</b>
       <ChipRow>
         {opts.map(([v, label]) => (
-          <ScopeChip key={v ?? "all"} selected={value === v || (v === null && value !== "1" && value !== "0")} href={href({ completed: v })}>
+          <ScopeChip key={v ?? "all"} selected={value === v || (v === null && value !== "1" && value !== "0")} keepScroll href={href({ completed: v })}>
             {label}
           </ScopeChip>
         ))}
@@ -272,3 +278,12 @@ function parseSeason(raw: string | null): { year: number; season: Season } | nul
   return SEASONS.includes(season) ? { year: Number(m[1]), season } : null;
 }
 
+
+function FilterFailure({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <div className={s.filters}>
+      <b>{label}</b>
+      <SectionFailure onRetry={onRetry} />
+    </div>
+  );
+}

@@ -1,17 +1,22 @@
+"use client";
+
 /**
  * 封面 —— 所有卡片共用的那一块图。
  *
  * # ⭐ 为什么是「完整显示 + 模糊背衬」而不是裁切
  * 里番等封面天生混合横竖 (实测 84% 横版、16% 竖版, 且那 16% 是永久状态)。
  * ⛔ 裁切 (object-cover) 在混合集合上没有正确答案: 取哪个比例都要切掉另一批的内容。
- * ⇒ 正片完整显示, 背后垫一张放大模糊的同一张图补满画框。比例一致时背衬【完全不可见】。
+ * ⇒ 正片完整显示, 背后垫一张放大模糊的同一张图补满画框。
+ * ⭐ 但真实海报的比例常常只差一点点 (如 2:3 的框里放 0.7 的图): 那样上下各露一条糊边, 比裁掉几个像素更难看。
+ *   ⇒ 图片加载后比较原始比例与画框比例, 差在 FILL_TOLERANCE 以内就铺满画框 (裁掉的只是边缘), 背衬隐藏;
+ *   差得多 (横版图放进竖版框) 才保留「完整显示 + 背衬」。这是纯展示判断。
  * ⚠️ 两个 <img> 指向同一个 URL, 浏览器命中缓存, ⛔ 不会请求两次。
  * ⚠️ 用原生 <img> 而不是 next/image: 本站 images.unoptimized=true, next/image 在这里不做任何优化。
  *
  * # 没有封面 (url 为空串 = 这一类没有封面, 如部分单曲)
  * 按标题算一个色相画渐变 + 标题首字 —— 同一部作品在各处同色。⛔ 不要拿它当"加载中"的占位。
  */
-import type { CSSProperties } from "react";
+import { useCallback, useState, type CSSProperties } from "react";
 import { cn } from "./cn";
 import s from "./Cover.module.css";
 
@@ -25,6 +30,9 @@ interface DeskCoverProps {
   className?: string;
 }
 
+/** 原始比例与画框比例相差多少以内就铺满 (相对差): 12% 以内裁掉的只是边缘 */
+const FILL_TOLERANCE = 0.12;
+
 /** 标题 → 色相 (0–359), 确定性: 同一个标题永远同色 */
 export function hueOf(text: string): number {
   let h = 7;
@@ -33,6 +41,14 @@ export function hueOf(text: string): number {
 }
 
 export function DeskCover({ url, aspect, alt = "", className }: DeskCoverProps) {
+  const [fill, setFill] = useState(false);
+  const check = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (!img || !img.naturalWidth || !img.naturalHeight) return;
+      setFill(Math.abs(img.naturalWidth / img.naturalHeight / aspect - 1) <= FILL_TOLERANCE);
+    },
+    [aspect],
+  );
   if (url === "") {
     const first = [...alt][0] ?? "";
     return (
@@ -42,9 +58,10 @@ export function DeskCover({ url, aspect, alt = "", className }: DeskCoverProps) 
     );
   }
   return (
-    <div className={cn(s.cover, className)} style={{ aspectRatio: aspect }}>
+    <div className={cn(s.cover, fill && s.fill, className)} style={{ aspectRatio: aspect }}>
       <img src={url} alt="" aria-hidden loading="lazy" decoding="async" className={s.backing} />
-      <img src={url} alt={alt} loading="lazy" decoding="async" className={s.img} />
+      {/* ref: 已在缓存里的图可能在挂上 onLoad 之前就加载完了, 挂载时也查一次 */}
+      <img src={url} alt={alt} loading="lazy" decoding="async" className={s.img} ref={check} onLoad={(e) => check(e.currentTarget)} />
     </div>
   );
 }

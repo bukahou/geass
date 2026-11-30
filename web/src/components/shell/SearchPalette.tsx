@@ -8,7 +8,7 @@
  *   动漫 2                         全部 2 个 ›
  *   [  ][  ]
  *
- * ⭐ 公开与私密分开检索 (用户 2026-10-11 裁定): 前端只传 domain, 哪些类型属于哪个领域由后端决定。
+ * ⭐ 公开与私密分开检索: 前端只传 domain, 哪些类型属于哪个领域由后端决定。
  *   默认按当前所在区域: 在私密区里打开 = 私密检索。
  * ⭐ 每组只放前几条, 「全部 N 个 ›」去完整的搜索页 (/search 或 /private/search, 单类无限滚动)。回车也去那里。
  * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应不覆盖新结果。契约: q 长度 1–100, 超出的截断。
@@ -24,7 +24,7 @@ import type { ContentDomain, SearchGroup } from "@/api/v2/generated/model";
 import { ASPECT, MediaCardTile, Seg, coverAspect, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { SongRows } from "@/components/music/SongRows";
-import { cardSubtitleParts } from "@/components/video/cardSubtitle";
+import { cardStat, cardSubtitleParts } from "@/components/video/cardSubtitle";
 import { useAuthStore } from "@/store/authStore";
 import { PERM_ADULT, workHref } from "./routes";
 import { useSearchUi } from "./searchUi";
@@ -175,7 +175,7 @@ function Panel() {
                     {g.items.map((c) => (
                       <li key={`${c.mediaType}-${c.mediaId}`}>
                         <Link href={workHref(c.mediaType, c.mediaId)} onClick={close}>
-                          <MediaCardTile card={c} subtitle={cardSubtitleParts(c, tb, true)} noPlay />
+                          <MediaCardTile card={c} subtitle={cardSubtitleParts(c, tb)} stat={cardStat(c, tb)} noPlay />
                         </Link>
                       </li>
                     ))}

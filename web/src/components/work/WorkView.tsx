@@ -136,7 +136,8 @@ function WorkBody({ detail, tagHref, backHref }: { detail: MediaDetail; tagHref?
   const facets = detail.facets.filter((f) => f.field !== "tag" && f.value);
   const facetLabel = (f: (typeof facets)[number]) => (t.has(`facet.${f.field}`) ? t(`facet.${f.field}`) : f.label);
   const length = multi ? (card.totalEpisodes && card.totalEpisodes > 1 ? t(card.isCompleted ? "meta.completedEps" : "meta.ongoingEps", { n: card.totalEpisodes }) : t("meta.eps", { n: episodes.length })) : formatDuration(card.durationSeconds, t);
-  const meta = [card.year ? String(card.year) : null, formatReleaseDate(detail.releaseDate, t), length, detail.sourceResolution ?? null].filter(Boolean) as string[];
+  // 有发布日就不再单列年份 (日期里已经有年)
+  const meta = [detail.releaseDate ? null : card.year ? String(card.year) : null, formatReleaseDate(detail.releaseDate, t), length, detail.sourceResolution ?? null].filter(Boolean) as string[];
 
   return (
     <>

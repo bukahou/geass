@@ -35,6 +35,7 @@ function gridClass(mediaType: MediaType, columns?: 4): string {
  * @param subtitleFor 换一种副文案 (如「最新发布」把日期放第一段)
  * @param dividerBefore 在某张卡前插一行通栏分隔 (如「以下发布日期未知」)
  * @param columns 固定列数 (目前只有 4: 横版封套)
+ * @param ranked 卡片带名次 (按评分排的列表): 名次 = 在列表里的位置
  */
 export function PosterGrid({
   loadPage,
@@ -47,6 +48,7 @@ export function PosterGrid({
   dividerBefore,
   columns,
   emptyText,
+  ranked,
 }: {
   loadPage: LoadPage;
   skeletonType?: MediaType;
@@ -58,6 +60,7 @@ export function PosterGrid({
   dividerBefore?: (prev: MediaCard | undefined, card: MediaCard) => string | undefined;
   columns?: 4;
   emptyText?: string;
+  ranked?: boolean;
 }) {
   const t = useTranslations("browse");
   const { items: loaded, status, fetchNext } = useInfiniteCards(loadPage);
@@ -117,6 +120,7 @@ export function PosterGrid({
                     stat={cardStat(card, t)}
                     badge={badgeFor ? badgeFor(card) : mark(card)}
                     highlight={highlightFor?.(card)}
+                    rank={ranked ? i + 1 : undefined}
                   />
                 </Link>
                 {action?.(card, () => setHidden((h) => new Set(h).add(keyOf(card))))}

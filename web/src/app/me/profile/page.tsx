@@ -21,6 +21,7 @@ import { useSetLocale } from "@/i18n/LocaleClientProvider";
 import { locales, localeNames, type Locale } from "@/i18n/config";
 import { useAuthStore } from "@/store/authStore";
 import { applyProfile } from "@/components/shell/useProfileSync";
+import { THEME_CHOICES, useTheme } from "@/components/shell/theme";
 import s from "@/components/me/Me.module.css";
 
 export default function ProfilePage() {
@@ -29,6 +30,8 @@ export default function ProfilePage() {
   const router = useRouter();
   const locale = useLocale() as Locale;
   const setLocale = useSetLocale();
+  const nav = useTranslations("nav");
+  const theme = useTheme();
   const refreshToken = useAuthStore((st) => st.refreshToken);
   const logout = useAuthStore((st) => st.logout);
   const { state, reload } = useSection(async () => {
@@ -58,7 +61,7 @@ export default function ProfilePage() {
           </span>
           <h2>{name}</h2>
           <p>@{p.username}</p>
-          {p.status === "active" ? <Badge tone="ok">{t("status.active")}</Badge> : <Badge tone="danger">{t(`status.${p.status === "banned" ? "banned" : "inactive"}`)}</Badge>}
+          {p.status === "active" ? <Badge tone="soft">{t("status.active")}</Badge> : <Badge tone="danger">{t(`status.${p.status === "banned" ? "banned" : "inactive"}`)}</Badge>}
         </section>
         <section className={s.tile}>
           <dl className={s.kv}>
@@ -81,6 +84,10 @@ export default function ProfilePage() {
             <dt>{t("language")}</dt>
             <dd>
               <Seg label={t("language")} value={locale} items={locales.map((l) => ({ key: l, label: localeNames[l], onClick: () => setLocale(l) }))} />
+            </dd>
+            <dt>{t("theme")}</dt>
+            <dd>
+              <Seg label={t("theme")} value={theme.choice} items={THEME_CHOICES.map((c) => ({ key: c, label: nav(`themeShort.${c}`), onClick: () => theme.choose(c) }))} />
             </dd>
           </dl>
           <div className={s.foot}>

@@ -61,3 +61,38 @@ func TestCheck_白名单内照常查询(t *testing.T) {
 		t.Fatalf("动漫应查库并回 favoritable=true / is_favorited=true, 实际 called=%v %+v", called, resp.Msg)
 	}
 }
+
+// ⭐ 访客 (不带用户头): 只回答「能不能收藏」, ⛔ 不报 unauthenticated、不查库。
+// 阴性对照: 白名单外的类型对访客同样回答 false (规则只有一处)。
+func TestCheck_访客只回答能不能收藏(t *testing.T) {
+	called := false
+	api := NewAPI(checkOnlyService{called: &called, favorited: true})
+
+	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: MediaTypeAnime, MediaId: 7})
+	resp, err := api.Check(context.Background(), req)
+	if err != nil {
+		t.Fatalf("访客问能不能收藏不该报错: %v", err)
+	}
+	if !resp.Msg.GetFavoritable() || resp.Msg.GetStatus() != nil {
+		t.Fatalf("访客应得 favoritable=true 且无 status, 实际 %+v", resp.Msg)
+	}
+	if called {
+		t.Fatal("访客没有收藏, 不该查库")
+	}
+
+	resp, err = api.Check(context.Background(), connect.NewRequest(&favoritev1.CheckRequest{MediaType: "voice", MediaId: 7}))
+	if err != nil || resp.Msg.GetFavoritable() {
+		t.Fatalf("音声对访客也不可收藏, 实际 %+v err=%v", resp.Msg, err)
+	}
+}
+
+// 带了头但值不合法: 仍按 unauthenticated 拒绝 —— 「访客」只指没有头, ⛔ 不把坏头当访客放行。
+func TestCheck_坏用户头仍拒绝(t *testing.T) {
+	called := false
+	api := NewAPI(checkOnlyService{called: &called})
+	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: MediaTypeAnime, MediaId: 7})
+	req.Header().Set(MetadataKeyUserID, "not-a-uuid")
+	if _, err := api.Check(context.Background(), req); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("坏用户头应是 unauthenticated, 实际 %v", err)
+	}
+}

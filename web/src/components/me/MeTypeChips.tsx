@@ -21,11 +21,11 @@ export function MeTypeChips({ types, current }: { types: MediaType[]; current: M
   const pathname = usePathname();
   return (
     <ChipRow label={t("filter")}>
-      <ScopeChip selected={current === null} href={pathname}>
+      <ScopeChip selected={current === null} keepScroll href={pathname}>
         {t("filterAll")}
       </ScopeChip>
       {types.map((mt) => (
-        <ScopeChip key={mt} selected={current === mt} href={`${pathname}?type=${mt}`}>
+        <ScopeChip key={mt} selected={current === mt} keepScroll href={`${pathname}?type=${mt}`}>
           {typeLabel(mt)}
         </ScopeChip>
       ))}

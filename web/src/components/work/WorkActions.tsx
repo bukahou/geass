@@ -6,9 +6,10 @@
  * ⭐ 收藏与在追是【乐观更新】: 点下去立刻变, 失败再改回来并提示。
  *   等服务端返回再变的话, 按钮会有半秒"没反应", 用户会再点一次 —— 于是又切回去了。
  * ⭐ 「在追」与「收藏」是两件事 (契约): 追 = "我打算看"(组织关系), 收藏 = "我留下了它"。
- * ⭐ 「在追」显不显示只看后端的 myState.canFollow (哪些作品可追是 library 的业务规则), ⛔ 前端不列类型。
- *   取不到 (myState 缺失, 含访客) 时不显示 —— 宁可少一个按钮, 也不放一个点了必报错的。
- * ⭐ 「收藏」同理只看 myState.canFavorite (音声不可收藏)。⚠️ 访客没有 myState: 照旧显示, 点了去登录。
+ * ⭐ 「追番」显不显示只看后端的 myState.canFollow (哪些作品可追是 library 的业务规则), ⛔ 前端不列类型。
+ *   取不到 (myState 缺失) 时不显示 —— 宁可少一个按钮, 也不放一个点了必报错的。
+ * ⭐ 「收藏」同理只看 myState.canFavorite (音声不可收藏)。
+ * ⭐ 访客也有这两项 (后端只给能不能, 不给已追 / 已收藏): 按钮照常显示, 点了去登录。
  */
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -76,7 +77,7 @@ export function WorkActions({ mediaType, mediaId, myState, multiEpisode, onPlay 
           {following ? t("following") : t("follow")}
         </Button>
       )}
-      {(!authed || myState?.canFavorite) && (
+      {myState?.canFavorite && (
         <Button
           variant={favorited ? "on" : "glass"}
           pressed={favorited}
