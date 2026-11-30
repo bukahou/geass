@@ -175,7 +175,7 @@ function Panel() {
                     {g.items.map((c) => (
                       <li key={`${c.mediaType}-${c.mediaId}`}>
                         <Link href={workHref(c.mediaType, c.mediaId)} onClick={close}>
-                          <MediaCardTile card={c} subtitle={cardSubtitleParts(c, tb)} noPlay />
+                          <MediaCardTile card={c} subtitle={cardSubtitleParts(c, tb, true)} noPlay />
                         </Link>
                       </li>
                     ))}

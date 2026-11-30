@@ -289,7 +289,9 @@
     "crumb": "現在地",
     "resumeBadge": "続きから",
     "guestHint": "ログインすると続きから再生できます。",
-    "login": "ログイン"
+    "login": "ログイン",
+    "completed": "完結",
+    "airing": "放送中"
   },
   "music": {
     "player": {

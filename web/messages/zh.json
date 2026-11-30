@@ -289,7 +289,9 @@
     "crumb": "所在位置",
     "resumeBadge": "续播",
     "guestHint": "登录以后会记住看到哪一集。",
-    "login": "登录"
+    "login": "登录",
+    "completed": "已完结",
+    "airing": "连载中"
   },
   "music": {
     "player": {
