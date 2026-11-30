@@ -529,6 +529,32 @@ paths:
         '204': { description: 两格都空 (库里一部作品、一张专辑都没有) }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/featured:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: getFeatured
+      tags: [browse]
+      summary: 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介
+      description: |
+        ⭐ 阵容由后端定: 第一张是「今日一影」(与 /browse/today 的 video 同一部),
+        其后是动画 / 电影 / 剧集各自最新入库的几部, 按类型交错; 同一部只出现一次。
+
+        ⭐ 这里的卡片【带简介】(MediaCard.description) —— 主打位要显示它。
+        ⛔ 列表接口照旧不带 (见 MediaCard.description)。
+
+        ⚠️ 候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
+        某一张的简介取不到时照出卡片, 只是没有 description。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeaturedList' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/song/random:
     get:
       # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
@@ -2499,8 +2525,9 @@ components:
         description:
           type: string
           description: |
-            ⛔ 【仅 voice】—— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
+            ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
             ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
+            ⭐ 例外: /browse/featured (首页主打位) 的卡片带简介 —— 那里要显示它, 且只有几张。
 
     AlbumRef:
       type: object
@@ -2558,7 +2585,29 @@ components:
       properties:
         year:   { type: integer }
         season: { $ref: '#/components/schemas/Season' }
-        count:  { type: integer }
+        count:
+          type: integer
+          description: 这一季的作品数 (与点进该季度后的总数同一口径)。
+
+    FeaturedList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FeaturedItem' }
+
+    FeaturedItem:
+      type: object
+      required: [kind, card]
+      properties:
+        kind:
+          type: string
+          enum: [today, recent]
+          description: |
+            today = 今日一影; recent = 新入库。客户端按它写标签文案 (中 / 日),
+            ⛔ 后端不下发句子。
+        card: { $ref: '#/components/schemas/MediaCard' }
 
     AnimeSeasonCard:
       type: object

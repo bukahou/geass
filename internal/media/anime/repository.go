@@ -69,7 +69,8 @@ type Repository interface {
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 
-	ListUsedSeasons(ctx context.Context) ([]string, error)
+	// ListUsedSeasons 在用季度与每季作品数, 季度新到旧 (按字符串降序, 网关再按真实时间排)。
+	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	// IncrementViewCount 原子自增 view_count。播放事件触发 (每次点开 +1)。
@@ -333,16 +334,25 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return ids, nil
 }
 
+// SeasonCount 一个在用季度与它的作品数。
+type SeasonCount struct {
+	Season string `gorm:"column:season"`
+	Count  int32  `gorm:"column:n"`
+}
+
 // ListUsedSeasons / Years 取主表单值列的在用值 (去重排序)。
 // 守"大后端小前端": 前端拿到干净的去重列表直接渲染下拉, 不自己聚合。
-
-func (r *repository) ListUsedSeasons(ctx context.Context) ([]string, error) {
-	var out []string
+//
+// ⭐ 季度带作品数: 一条 GROUP BY 拿全 —— 与 ListBySeason 同一个过滤口径 (season = ?),
+// 所以这里的数与点进该季度后的总数一致。
+func (r *repository) ListUsedSeasons(ctx context.Context) ([]SeasonCount, error) {
+	var out []SeasonCount
 	err := r.db.WithContext(ctx).Model(&Anime{}).
+		Select("season, COUNT(*) AS n").
 		Where("season IS NOT NULL AND season <> ''").
-		Distinct("season").
+		Group("season").
 		Order("season DESC").
-		Pluck("season", &out).Error
+		Scan(&out).Error
 	return out, err
 }
 

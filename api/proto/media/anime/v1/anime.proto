@@ -206,7 +206,18 @@ message TagCount {
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
 message ListUsedSeasonsRequest {}
-message ListUsedSeasonsResponse { repeated string seasons = 1; }
+// 在用季度与每季作品数, 一次返回 —— "跳到季度"目录要显示每季几部, ⛔ 不让调用方逐季再查。
+// ⚠️ 字段 1 (只有季度名的 seasons) 已由 items 取代; 编号保留, 不复用。
+message ListUsedSeasonsResponse {
+  reserved 1;
+  reserved "seasons";
+  repeated SeasonCount items = 2;
+}
+// season 形如 "2026夏" (DB 原值); count = 这一季的作品数。
+message SeasonCount {
+  string season = 1;
+  int32 count = 2;
+}
 
 // 年份: 从 season 前 4 位派生 (season 格式 "2025秋" → "2025")。
 message ListUsedYearsRequest {}

@@ -158,7 +158,11 @@ func (a *API) ListUsedSeasons(ctx context.Context, req *connect.Request[animev1.
 	if err != nil {
 		return nil, internalErr(err)
 	}
-	return connect.NewResponse(&animev1.ListUsedSeasonsResponse{Seasons: out}), nil
+	items := make([]*animev1.SeasonCount, 0, len(out))
+	for _, s := range out {
+		items = append(items, &animev1.SeasonCount{Season: s.Season, Count: s.Count})
+	}
+	return connect.NewResponse(&animev1.ListUsedSeasonsResponse{Items: items}), nil
 }
 
 func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[animev1.ListUsedYearsRequest]) (*connect.Response[animev1.ListUsedYearsResponse], error) {

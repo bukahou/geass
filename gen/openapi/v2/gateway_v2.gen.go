@@ -157,6 +157,24 @@ func (e FacetField) Valid() bool {
 	}
 }
 
+// Defines values for FeaturedItemKind.
+const (
+	FeaturedItemKindRecent FeaturedItemKind = "recent"
+	FeaturedItemKindToday  FeaturedItemKind = "today"
+)
+
+// Valid indicates whether the value is a known member of the FeaturedItemKind enum.
+func (e FeaturedItemKind) Valid() bool {
+	switch e {
+	case FeaturedItemKindRecent:
+		return true
+	case FeaturedItemKindToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MediaCardAlbumType.
 const (
 	MediaCardAlbumTypeAlbum       MediaCardAlbumType = "album"
@@ -738,6 +756,26 @@ type Facet struct {
 // ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
 
+// FeaturedItem defines model for FeaturedItem.
+type FeaturedItem struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card MediaCard `json:"card"`
+
+	// Kind today = 今日一影; recent = 新入库。客户端按它写标签文案 (中 / 日),
+	// ⛔ 后端不下发句子。
+	Kind FeaturedItemKind `json:"kind"`
+}
+
+// FeaturedItemKind today = 今日一影; recent = 新入库。客户端按它写标签文案 (中 / 日),
+// ⛔ 后端不下发句子。
+type FeaturedItemKind string
+
+// FeaturedList defines model for FeaturedList.
+type FeaturedList struct {
+	Items []FeaturedItem `json:"items"`
+}
+
 // LibraryOverview defines model for LibraryOverview.
 type LibraryOverview struct {
 	Sections []LibrarySection `json:"sections"`
@@ -832,8 +870,9 @@ type MediaCard struct {
 	// ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
 	CoverUrl string `json:"coverUrl"`
 
-	// Description ⛔ 【仅 voice】—— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
+	// Description ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
 	// ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
+	// ⭐ 例外: /browse/featured (首页主打位) 的卡片带简介 —— 那里要显示它, 且只有几张。
 	Description *string `json:"description,omitempty"`
 
 	// DurationSeconds movie / track / av
@@ -1341,6 +1380,7 @@ type Season string
 
 // SeasonRef defines model for SeasonRef.
 type SeasonRef struct {
+	// Count 这一季的作品数 (与点进该季度后的总数同一口径)。
 	Count  int    `json:"count"`
 	Season Season `json:"season"`
 	Year   int    `json:"year"`
@@ -1850,6 +1890,9 @@ type ServerInterface interface {
 	// 相关 —— 同国家 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介
+	// (GET /api/v2/browse/featured)
+	GetFeatured(w http.ResponseWriter, r *http.Request)
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
 	// (GET /api/v2/browse/library)
 	GetLibraryOverview(w http.ResponseWriter, r *http.Request)
@@ -2694,6 +2737,26 @@ func (siw *ServerInterfaceWrapper) GetDramaRelated(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDramaRelated(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFeatured operation middleware
+func (siw *ServerInterfaceWrapper) GetFeatured(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFeatured(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4629,6 +4692,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/by-facet", wrapper.BrowseByFacet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/clip/{id}/related", wrapper.GetClipRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/drama/{id}/related", wrapper.GetDramaRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/featured", wrapper.GetFeatured)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/library", wrapper.GetLibraryOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/movie/{id}/related", wrapper.GetMovieRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song", wrapper.ListSongs)
@@ -5434,6 +5498,44 @@ type GetDramaRelateddefaultJSONResponse struct {
 }
 
 func (response GetDramaRelateddefaultJSONResponse) VisitGetDramaRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeaturedRequestObject struct {
+}
+
+type GetFeaturedResponseObject interface {
+	VisitGetFeaturedResponse(w http.ResponseWriter) error
+}
+
+type GetFeatured200JSONResponse FeaturedList
+
+func (response GetFeatured200JSONResponse) VisitGetFeaturedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeatureddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetFeatureddefaultJSONResponse) VisitGetFeaturedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -7337,6 +7439,9 @@ type StrictServerInterface interface {
 	// 相关 —— 同国家 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(ctx context.Context, request GetDramaRelatedRequestObject) (GetDramaRelatedResponseObject, error)
+	// 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介
+	// (GET /api/v2/browse/featured)
+	GetFeatured(ctx context.Context, request GetFeaturedRequestObject) (GetFeaturedResponseObject, error)
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
 	// (GET /api/v2/browse/library)
 	GetLibraryOverview(ctx context.Context, request GetLibraryOverviewRequestObject) (GetLibraryOverviewResponseObject, error)
@@ -7937,6 +8042,30 @@ func (sh *strictHandler) GetDramaRelated(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDramaRelatedResponseObject); ok {
 		if err := validResponse.VisitGetDramaRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFeatured operation middleware
+func (sh *strictHandler) GetFeatured(w http.ResponseWriter, r *http.Request) {
+	var request GetFeaturedRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetFeatured(ctx, request.(GetFeaturedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFeatured")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFeaturedResponseObject); ok {
+		if err := validResponse.VisitGetFeaturedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
