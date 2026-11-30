@@ -15,9 +15,11 @@
  * ⚠️ 首帧总是模糊的 (服务端渲染时读不到 localStorage), 10 分钟内回来的人会看到它一闪 —— 误差方向是安全的。
  */
 import { useEffect, useState, type ReactNode } from "react";
-import { EyeOff } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Badge, Button } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import s from "./Private.module.css";
 
 const KEY = "geass:privacy-veil:last-seen";
 const TTL_MS = 10 * 60 * 1000;
@@ -30,6 +32,7 @@ function readLastSeen(): number {
     return 0;
   }
 }
+
 function writeLastSeen() {
   try {
     localStorage.setItem(KEY, String(Date.now()));
@@ -40,6 +43,7 @@ function writeLastSeen() {
 
 export function PrivacyVeil({ children }: { children: ReactNode }) {
   const t = useTranslations("private.veil");
+  const tp = useTranslations("private");
   const [revealed, setRevealed] = useState(false);
 
   // 进入时: 最近 10 分钟内看过 ⇒ 直接显示
@@ -64,28 +68,24 @@ export function PrivacyVeil({ children }: { children: ReactNode }) {
   }, [revealed]);
 
   return (
-    <div className="relative">
+    <div className={s.veil}>
       {/* 内容照常渲染 (取数照常进行), 只是视觉上模糊且不可交互 */}
-      <div
-        aria-hidden={!revealed}
-        inert={!revealed}
-        className={cn("transition-[filter] duration-300", !revealed && "pointer-events-none select-none blur-2xl")}
-      >
+      <div aria-hidden={!revealed} inert={!revealed} className={cn(!revealed && s.blurred)}>
         {children}
       </div>
       {!revealed && (
-        <div className="absolute inset-0 z-10 flex items-start justify-center pt-24">
-          <div className="flex max-w-sm flex-col items-center gap-3 rounded-card border-[0.5px] border-line bg-raised p-6 text-center shadow-lg">
-            <EyeOff className="size-6 text-restricted" />
-            <p className="font-serif text-section font-extrabold text-ink">{t("title")}</p>
-            <p className="text-caption text-muted">{t("hint")}</p>
-            <button
-              type="button"
-              onClick={() => setRevealed(true)}
-              className="mt-1 rounded-full bg-cta-fill px-5 py-2 text-row-title font-semibold text-cta-ink"
-            >
+        <div className={s.cover}>
+          <div className={s.card}>
+            <Badge tone="soft">
+              <Lock aria-hidden />
+              {tp("label")}
+            </Badge>
+            <h3>{t("title")}</h3>
+            <p>{t("hint")}</p>
+            <p className={s.fine}>{t("notSecurity")}</p>
+            <Button variant="pri" onClick={() => setRevealed(true)}>
               {t("reveal")}
-            </button>
+            </Button>
           </div>
         </div>
       )}

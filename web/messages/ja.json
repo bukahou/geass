@@ -1,23 +1,23 @@
 {
   "nav": {
     "label": "メインナビゲーション",
-    "video": "動画",
     "music": "音楽",
     "private": "プライベート",
     "me": "マイページ",
-    "search": "検索",
     "searchPlaceholder": "作品名・出演者・アーティストで検索",
-    "swap": "入替",
-    "toTop": "上へ",
-    "tagline": {
-      "video": "ビデオ · アニメ ドラマ 映画",
-      "music": "ミュージック · アルバム アーティスト 曲",
-      "private": "プライベート",
-      "me": "マイページ",
-      "search": "検索"
+    "login": "ログイン",
+    "home": "ホーム",
+    "searchHint": "検索（/ キー）",
+    "theme": {
+      "auto": "テーマ：システムに合わせる",
+      "light": "テーマ：ライト",
+      "dark": "テーマ：ダーク"
     },
-    "searchPlaceholderPrivate": "プライベートを検索",
-    "login": "ログイン"
+    "themeShort": {
+      "auto": "システム",
+      "light": "ライト",
+      "dark": "ダーク"
+    }
   },
   "mediaType": {
     "anime": "アニメ",
@@ -33,7 +33,10 @@
   },
   "state": {
     "failed": "このブロックを読み込めませんでした。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "failedHint": "通信状況を確認して、もう一度お試しください。",
+    "prev": "前へ",
+    "next": "次へ"
   },
   "auth": {
     "akasha": "外部アカウントでログイン",
@@ -47,16 +50,14 @@
         "application": "ログイン処理に失敗しました。しばらくしてから再試行してください",
         "profile": "ログインは成功しましたが、ユーザー情報を取得できませんでした。再試行してください",
         "unknown": "ログインが完了していません"
-      }
+      },
+      "failedTitle": "ログインできませんでした"
     },
     "title": "ログイン",
-    "hint": "外部アカウントでログインします。初回ログイン時にアカウントが作成されます。"
+    "hint": "ログインしなくても視聴できます。ログインすると続きから再生でき、フォローやお気に入りも使えます。初回ログイン時にアカウントが作成されます。",
+    "later": "ログインせずに見る"
   },
   "video": {
-    "continue": {
-      "title": "続きを観る",
-      "history": "履歴 ›"
-    },
     "relative": {
       "today": "今日",
       "yesterday": "昨日",
@@ -64,7 +65,6 @@
     }
   },
   "me": {
-    "account": "アカウント",
     "language": "言語",
     "logout": "ログアウト",
     "mine": "マイコンテンツ",
@@ -88,13 +88,11 @@
     "itemCount": "{n} 件",
     "collectionNotFound": "このリストは見つかりません。",
     "diary": {
-      "month": "{y}年{m}月",
       "empty": "この月の視聴記録はまだありません。",
-      "titles": "作品",
-      "episodes": "話",
+      "titles": "作品数",
+      "episodes": "話数",
       "time": "視聴時間",
-      "streak": "連続日数",
-      "busiest": "最も観た日: {date}（{n} 話）",
+      "streak": "連続視聴",
       "dayTitle": "{date}: {n} 話",
       "dayHead": "{m}月{d}日",
       "episodesN": "{n} 話",
@@ -107,8 +105,17 @@
         "sat": "土",
         "sun": "日"
       },
-      "monthPill": "{y} 年 {m} 月",
-      "titlesN": "{n} 本"
+      "prevMonth": "前の月",
+      "nextMonth": "次の月",
+      "monthTitle": "{y}年{m}月",
+      "less": "少",
+      "more": "多",
+      "pickHint": "日付を選ぶとその日の記録",
+      "noneThatDay": "この日の視聴記録はありません。",
+      "unitTitles": "作品",
+      "unitEpisodes": "話",
+      "unitDays": "日",
+      "busiestDay": "いちばん観た日"
     },
     "perm": {
       "all": "スーパー管理者（全権限）",
@@ -122,7 +129,6 @@
       "inactive": "無効"
     },
     "profile": {
-      "username": "ユーザー名",
       "name": "表示名",
       "email": "メール",
       "verified": "確認済み",
@@ -130,7 +136,6 @@
       "createdAt": "登録日",
       "permissions": "権限",
       "noPermissions": "権限はまだ付与されていません",
-      "listSep": "、",
       "deviceCount": "{n} 台",
       "manage": "管理 ›",
       "readonly": "プロフィールは現在閲覧のみです。"
@@ -189,15 +194,31 @@
       "unban": "解除",
       "noteSelf": "自分の行には操作がありません —— 権限と状態は別の管理者が変更します。",
       "noteManager": "「ユーザー管理」を持つアカウントの状態はここでは変更しません —— 先に権限を外してください。",
-      "noteStar": "「全権限」のアカウントは画面から権限を変更できません。"
+      "noteStar": "「全権限」のアカウントは画面から権限を変更できません。",
+      "ban": "停止"
     },
     "privateMine": "マイプライベート",
     "watchedEp": "EP {ep} まで",
-    "unknownDay": "日付不明"
+    "unknownDay": "日付不明",
+    "collectionsReadonly": "リストの作成・名前の変更・追加はアプリで行えます。Web では閲覧と、自分で作ったリストからの削除ができます。",
+    "auto": "自動",
+    "filter": "絞り込み",
+    "favoritesEmpty": "お気に入りはまだありません。作品ページで「お気に入り」を押すとここに表示されます。",
+    "followsEmpty": "フォロー中の作品はまだありません。作品ページで「フォロー」を押すと、新しい話が出たときにここに表示されます。",
+    "updates": "更新あり",
+    "updatedToOnly": "{latest} 話まで更新",
+    "updatedTo": "{latest} 話まで更新 · {watched} 話まで視聴",
+    "watchedUnknown": "進捗不明",
+    "confirmRemove": "削除しますか？",
+    "unfinished": "途中まで観た作品",
+    "allHistory": "すべての記録",
+    "followingAll": "フォロー中の作品",
+    "theme": "テーマ"
   },
   "permission": {
     "title": "このページには追加の権限が必要です",
-    "hint": "このコンテンツの権限がまだ付与されていません。管理者に連絡してください。"
+    "hint": "このコンテンツの権限がまだ付与されていません。管理者に連絡してください。",
+    "home": "ホームへ"
   },
   "work": {
     "play": "再生",
@@ -211,14 +232,11 @@
     "actionFailed": "うまくいきませんでした。もう一度お試しください。",
     "episodes": "エピソード",
     "stills": "スチル",
-    "released": "発売 {date}",
     "notFound": "この作品は見つかりません。",
     "meta": {
-      "episodes": "{n} 話",
-      "completed": "完結",
-      "ongoing": "連載中",
       "completedEps": "全 {n} 話",
-      "ongoingEps": "{n} 話まで更新"
+      "ongoingEps": "{n} 話まで更新",
+      "eps": "{n} 話"
     },
     "duration": {
       "hm": "{h} 時間 {m} 分",
@@ -267,10 +285,18 @@
     "close": "閉じる",
     "prevStill": "前へ",
     "nextStill": "次へ",
-    "noRelated": "関連作品はありません。",
-    "all": "すべて ›",
+    "all": "すべて",
     "playFailed": "動画を読み込めませんでした",
-    "retry": "再試行"
+    "retry": "再試行",
+    "tags": "タグ",
+    "followed": "フォローしました",
+    "favoritedToast": "お気に入りに追加しました",
+    "crumb": "現在地",
+    "resumeBadge": "続きから",
+    "guestHint": "ログインすると続きから再生できます。",
+    "login": "ログイン",
+    "completed": "完結",
+    "airing": "放送中"
   },
   "music": {
     "player": {
@@ -307,18 +333,20 @@
     },
     "home": {
       "today": "今日の一枚",
-      "tomorrow": "明日入れ替え",
       "play": "再生",
-      "detail": "詳細",
       "shuffle": "シャッフル再生",
       "artists": "アーティスト",
       "albumCount": "{n} 枚",
-      "allAlbums": "すべてのアルバム ›",
-      "allSongs": "すべての曲 ›",
+      "allAlbums": "すべてのアルバム",
+      "allSongs": "すべての曲",
       "albums": "アルバム",
-      "songCount": "{n} 曲",
       "playAll": "すべて再生",
-      "reshuffle": "入れ替え"
+      "reshuffle": "入れ替え",
+      "title": "音楽",
+      "sub": "アルバム・アーティスト・曲",
+      "songs": "曲",
+      "artistsN": "{n} 組のアーティスト",
+      "playFailed": "再生できませんでした。もう一度お試しください。"
     },
     "artist": {
       "eyebrow": "アーティスト",
@@ -336,16 +364,13 @@
     }
   },
   "browse": {
-    "viewAll": "すべて見る ›",
     "grid": {
       "empty": "まだ作品がありません。",
       "loadingMore": "読み込み中…",
       "end": "これ以上はありません。"
     },
     "episodes": {
-      "total": "{n} 話",
-      "completed": "全 {n} 話",
-      "updating": "{n} 話まで配信"
+      "total": "{n} 話"
     },
     "sub": {
       "all": "すべて",
@@ -354,13 +379,10 @@
     },
     "typeHeading": "種類",
     "tagHeading": "タグ",
-    "latest": "新着",
-    "allWorks": "すべての作品",
-    "more": "すべて ›",
     "facet": {
       "actress": "出演"
     },
-    "expand": "全 {n} 人を表示 ▾",
+    "expand": "全 {n} 件を表示 ▾",
     "collapse": "閉じる ▴",
     "minutes": "{n} 分",
     "sort": {
@@ -370,14 +392,39 @@
     },
     "dateUnknown": "発売日不明",
     "dateUnknownDivider": "ここから発売日不明",
-    "byRelease": "発売日順 ›"
+    "view": {
+      "season": "シーズン",
+      "rating": "評価順",
+      "tags": "タグ"
+    },
+    "viewHint": {
+      "season": "シーズン別、新しい順",
+      "rating": "評価の高い順",
+      "tags": "ジャンルから探す"
+    },
+    "sortHint": {
+      "added": "追加日の新しい順",
+      "released": "公開日の新しい順"
+    },
+    "completed": "完結",
+    "airing": "放送中",
+    "only": "絞り込み",
+    "worksN": "{n} 作品",
+    "all": "すべて",
+    "jumpSeason": "シーズンへ移動"
   },
   "private": {
     "veil": {
       "title": "プライバシーフィルター",
-      "hint": "周りの人に見られないよう内容をぼかしています。セキュリティ対策ではありません —— 10 分間離れると再びぼかします。",
-      "reveal": "内容を表示"
-    }
+      "hint": "周りの人に見られないよう内容をぼかしています。10 分間離れると再びぼかします。",
+      "reveal": "内容を表示",
+      "notSecurity": "周りからの視線よけで、セキュリティ対策ではありません。"
+    },
+    "label": "プライベート",
+    "title": "プライベート",
+    "home": "ホーム",
+    "mine": "マイプライベート",
+    "search": "検索"
   },
   "search": {
     "title": "検索",
@@ -388,50 +435,46 @@
     "titlePrivate": "プライベート検索",
     "placeholderPrivate": "プライベートを検索 …",
     "hintPrivate": "プライベートエリア内の検索です。結果はプライベートのみで、プライバシーぼかしの対象です。",
-    "all": "すべて ›",
-    "allTypes": "すべての種類"
-  },
-  "channel": {
-    "label": "チャンネル",
-    "mine": "マイページ",
-    "continue": "続きを見る",
-    "today": "今日の一本",
-    "shuffle": "おまかせ再生",
-    "allSongs": "すべての曲",
-    "allAlbums": "すべてのアルバム",
-    "actresses": "出演者",
-    "voice": "ボイス",
-    "more": "もっと ▾",
-    "less": "閉じる ▴"
+    "allTypes": "すべての種類",
+    "allN": "すべて {n} 件",
+    "domain": "範囲",
+    "public": "公開",
+    "private": "プライベート",
+    "failed": "検索できませんでした。もう一度お試しください。"
   },
   "home": {
-    "first": "おすすめ",
     "today": "今日の一本",
     "newest": "新着 · {type}",
     "watchedEp": "EP {ep} まで視聴",
-    "newEps": "新 {n} 話",
-    "updatedToOnly": "{latest} 話まで更新",
-    "updatedTo": "{latest} 話まで更新 · {watched} 話まで視聴",
-    "source": {
-      "continue": "続き",
-      "follow": "追跡中",
-      "recent": "新着"
-    },
     "eps": "{n} 話",
-    "completed": "完結",
-    "airing": "放送中",
     "play": "再生",
     "detail": "詳細",
     "slide": "{n} 枚目",
-    "prev": "前へ",
-    "next": "次へ",
-    "swap": "入れ替え",
-    "more": "もっと ›",
-    "todayTitle": "今日の一本",
-    "todayHint": "同じ日なら何度開いても同じ作品、日が変わると入れ替わります",
-    "todayVideo": "今日のビデオ",
-    "todayAlbum": "今日のアルバム",
-    "latestSide": "新着"
+    "continue": "続きから",
+    "history": "すべての履歴",
+    "featured": "注目",
+    "todayShort": "今日",
+    "movies": "映画",
+    "moviesSub": "公開日の新しい順",
+    "allMovies": "すべての映画",
+    "topAnime": "高評価のアニメ",
+    "fullChart": "ランキング全体",
+    "dramas": "ドラマ",
+    "allDramas": "すべてのドラマ",
+    "seasonNew": "{year}年{season}の新作",
+    "seasonNewLoading": "今季の新作",
+    "count": "{n} 作品",
+    "allAnime": "すべてのアニメ",
+    "music": "音楽",
+    "albumCount": "{n} 枚のアルバム",
+    "toMusic": "音楽へ",
+    "byTag": "ジャンルから探す",
+    "loginPerks": "ログインすると続きから再生でき、フォローやお気に入りも使えます。",
+    "login": "ログイン",
+    "unit": {
+      "works": "作品",
+      "albums": "枚"
+    }
   },
   "mediaMutex": {
     "music": "音楽",
@@ -452,5 +495,34 @@
     "episodes": "{n} 話",
     "thisOne": "この回",
     "introInPrivate": "紹介はプライベートエリアでプレイヤーを開くと表示されます。"
+  },
+  "notFound": {
+    "title": "ページが見つかりません",
+    "hint": "URL が間違っているか、公開が終了した可能性があります。",
+    "home": "ホームへ"
+  },
+  "marks": {
+    "following": "フォロー中",
+    "favorited": "お気に入り"
+  },
+  "season": {
+    "name": {
+      "winter": "冬",
+      "spring": "春",
+      "summer": "夏",
+      "autumn": "秋"
+    },
+    "months": {
+      "winter": "1〜3月",
+      "spring": "4〜6月",
+      "summer": "7〜9月",
+      "autumn": "10〜12月"
+    },
+    "short": {
+      "winter": "冬",
+      "spring": "春",
+      "summer": "夏",
+      "autumn": "秋"
+    }
   }
 }

@@ -77,7 +77,8 @@ type FavoriteServiceClient interface {
 	Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error)
 	// Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
 	Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error)
-	// Check 单条检查
+	// Check 单条检查。
+	// 不带调用者 (访客) 时只回答 favoritable, status 缺失 —— 作品页给访客也显示「收藏」(点了去登录)。
 	Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error)
 	// BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)
 	BatchCheck(context.Context, *connect.Request[v1.BatchCheckRequest]) (*connect.Response[v1.BatchCheckResponse], error)
@@ -183,7 +184,8 @@ type FavoriteServiceHandler interface {
 	Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error)
 	// Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
 	Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error)
-	// Check 单条检查
+	// Check 单条检查。
+	// 不带调用者 (访客) 时只回答 favoritable, status 缺失 —— 作品页给访客也显示「收藏」(点了去登录)。
 	Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error)
 	// BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)
 	BatchCheck(context.Context, *connect.Request[v1.BatchCheckRequest]) (*connect.Response[v1.BatchCheckResponse], error)

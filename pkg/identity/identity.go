@@ -21,6 +21,14 @@ const (
 	HeaderSessionID = "X-Session-Id"
 )
 
+// HasUser 报告请求是否带着调用者 (网关为已登录请求注入了用户 id 头)。
+//
+// ⭐ 给「访客也能问、但答案不涉及具体某人」的只读查询用 (如某作品能不能追 / 能不能收藏):
+// 没有调用者就只回答与人无关的那部分。带了头但值不合法仍由 UserIDFromHeader 拒绝。
+func HasUser(h http.Header) bool {
+	return h.Get(HeaderUserID) != ""
+}
+
 // UserIDFromHeader 解析请求头里的调用者 id。缺失、不是合法 UUID、零值一律 unauthenticated。
 //
 // ⚠️ 值是 UUID 的字符串形式 —— 存储层的 BINARY(16) 不外泄到服务间契约。

@@ -44,33 +44,32 @@ const VIEWPORT = { desktop: { width: 1440, height: 1000, mobile: false }, mobile
  */
 const PAGES = [
   ["首页", "#/", "/"],
-  ["今天一部", "#/today", "/today"],
-  ["浏览-动漫", "#/video?type=anime", "/video?type=anime"],
-  ["浏览-动漫-全部", "#/video?type=anime&all=1", "/video?type=anime&all=1"],
-  ["作品-动漫", "#/w/anime/810071", "/video/anime/810071"],
-  ["作品-电影", "#/w/movie/300015", "/video/movie/300015"],
+  ["浏览-动画", "#/video/anime", "/video?type=anime"],
+  ["浏览-动画-评分", "#/video/anime/rating", "/video?type=anime&view=rating"],
+  ["浏览-电影", "#/video/movie", "/video?type=movie"],
+  ["浏览-剧集", "#/video/drama", "/video?type=drama"],
+  ["作品-动画", "#/work/anime/810071", "/video/anime/810071"],
+  ["作品-电影", "#/work/movie/300069", "/video/movie/300069"],
   ["音乐首页", "#/music", "/music"],
   ["全部专辑", "#/music/albums", "/music/albums"],
   ["全部歌曲", "#/music/songs", "/music/songs"],
   ["歌手页", "#/music/artist/%E8%AE%B8%E5%B5%A9", "/music/artist/%E8%AE%B8%E5%B5%A9"],
-  ["专辑页", "#/music/album/863", "/music/album/863"],
-  ["维度-工作室", "#/facet/anime/studio/CompTown", "/video/by?type=anime&field=studio&value=CompTown&label=%E5%B7%A5%E4%BD%9C%E5%AE%A4"],
+  ["专辑页", "#/work/album/863", "/music/album/863"],
+  ["维度-工作室", "#/facet/anime/%E5%B7%A5%E4%BD%9C%E5%AE%A4/CompTown", "/video/by?type=anime&field=studio&value=CompTown&label=%E5%B7%A5%E4%BD%9C%E5%AE%A4"],
   ["私密首页", "#/private", "/private"],
-  ["浏览-AV", "#/private?type=av", "/private?type=av"],
-  ["浏览-音声", "#/private?type=voice", "/private?type=voice"],
-  ["作品-里番", "#/w/uraanime/40", "/private/uraanime/40"],
-  ["作品-AV", "#/w/av/17", "/private/av/17"],
-  ["作品-音声", "#/w/voice/100", "/private/voice/100"],
-  ["我的-个人信息", "#/me/profile", "/me"],
+  ["浏览-AV", "#/private/av", "/private?type=av"],
+  ["浏览-音声", "#/private/voice", "/private?type=voice"],
+  ["作品-里番", "#/private/uraanime/40", "/private/uraanime/40"],
+  ["作品-AV", "#/private/av/17", "/private/av/17"],
+  ["作品-音声", "#/private/voice/100", "/private/voice/100"],
   ["我的-历史", "#/me/history", "/me/history"],
-  ["我的-收藏", "#/me/favorites", "/me/favorites"],
   ["我的-在追", "#/me/follows", "/me/follows"],
+  ["我的-收藏", "#/me/favorites", "/me/favorites"],
   ["我的-片单", "#/me/collections", "/me/collections"],
-  ["我的-片单详情", "#/me/collections/1", "/me/collections/1"],
-  ["我的-日记", "#/me/diary?m=2026-09", "/me/diary?month=2026-09"],
-  ["我的-登录设备", "#/me/sessions", "/me/sessions"],
+  ["我的-日记", "#/me/diary", "/me/diary"],
+  ["我的-登录设备", "#/me/devices", "/me/sessions"],
+  ["我的-个人信息", "#/me/profile", "/me/profile"],
   ["我的-人员管理", "#/me/users", "/me/users"],
-  ["搜索", "#/search?q=%E5%A4%8F", "/search?q=%E5%A4%8F"],
   ["登录", "#/login", "/login"],
 ].filter(([n]) => !filter || filter.some((f) => n.includes(f)));
 
@@ -181,9 +180,12 @@ try {
     await p.s("Page.navigate", { url: WEB + "/login" }); await sleep(1500);
     const version = PERSIST_VERSION;
     await evaluate(p, `localStorage.setItem("geass-auth", ${JSON.stringify(authStateFor(version))}); localStorage.setItem("geass:privacy-veil:last-seen", String(Date.now() + 864e5)); true`);
+    // 设计稿: 切到「已登录」(设计稿自己的开关, 存在它自己的源里)
+    await p.s("Page.navigate", { url: pathToFileURL(SITE).href }); await sleep(800);
+    await evaluate(p, `localStorage.setItem("geass3-auth", "1"); true`);
     for (const [name, hash, path] of PAGES) {
       const tag = `${name}·${view}·${theme}`; process.stdout.write(`${tag} … `);
-      const proto = await shoot(p, `${pathToFileURL(SITE).href}?reveal${hash}`, view);
+      const proto = await shoot(p, `${pathToFileURL(SITE).href}${hash}`, view);
       const live = await shoot(p, WEB + path, view, 3500);
       const d = await diff(p, proto, live);
       const base = `${rows.length}`.padStart(3, "0");

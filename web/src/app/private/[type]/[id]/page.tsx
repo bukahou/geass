@@ -6,6 +6,7 @@
  */
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { SectionEmpty } from "@/components/desk";
 import { sourceOf } from "@/components/browse/domain";
 import { privateDomain } from "@/components/browse/domains";
 import { WorkView } from "@/components/work/WorkView";
@@ -17,7 +18,7 @@ export default function Page() {
   const src = sourceOf(privateDomain, params.type);
   const id = Number(params.id);
   if (!src || !Number.isInteger(id) || id <= 0) {
-    return <p className="px-6 py-24 text-center text-row-title text-muted">{t("notFound")}</p>;
+    return <SectionEmpty title={t("notFound")} />;
   }
   if (src.mediaType === "voice") return <VoiceView mediaId={id} />;
   return (
@@ -26,6 +27,7 @@ export default function Page() {
       mediaId={id}
       loadRelated={src.related}
       tagHref={(tag) => privateDomain.browseHref(src.mediaType, { tag })}
+      backHref={privateDomain.browseHref(src.mediaType)}
     />
   );
 }

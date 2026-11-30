@@ -83,8 +83,9 @@ export interface MediaCard {
   /** voice。系列内集号 (上=1 下=2); 单作省略 */
   episodeNo?: number;
   /**
-     * ⛔ 【仅 voice】—— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
+     * ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
      * ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
+     * ⭐ 例外: /browse/featured (首页主打位) 的卡片带简介 —— 那里要显示它, 且只有几张。
      */
   description?: string;
 }

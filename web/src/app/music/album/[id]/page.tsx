@@ -7,12 +7,13 @@
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AlbumView } from "@/components/music/AlbumView";
+import { SectionEmpty } from "@/components/desk";
 
 export default function Page() {
   const t = useTranslations("music.album");
   const id = Number(useParams<{ id: string }>().id);
   if (!Number.isInteger(id) || id <= 0) {
-    return <p className="px-6 py-24 text-center text-row-title text-muted">{t("notFound")}</p>;
+    return <SectionEmpty title={t("notFound")} />;
   }
   return <AlbumView albumId={id} />;
 }

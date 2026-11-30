@@ -13,6 +13,7 @@ import type {
   AnimeQueryV2Input,
   ArtistList,
   BrowseByFacetParams,
+  FeaturedList,
   LibraryOverview,
   ListAlbumArtistsParams,
   ListAnimeAcrossSeasons200,
@@ -177,6 +178,25 @@ export const getToday = (
  options?: SecondParameter<typeof orvalMutator<TodayPick | void>>,) => {
       return orvalMutator<TodayPick | void>(
       {url: `/api/v2/browse/today`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⭐ 阵容由后端定: 第一张是「今日一影」(与 /browse/today 的 video 同一部),
+ * 其后是动画 / 电影 / 剧集各自最新入库的几部, 按类型交错; 同一部只出现一次。
+ *
+ * ⭐ 这里的卡片【带简介】(MediaCard.description) —— 主打位要显示它。
+ * ⛔ 列表接口照旧不带 (见 MediaCard.description)。
+ *
+ * ⚠️ 候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
+ * 某一张的简介取不到时照出卡片, 只是没有 description。
+ * @summary 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介
+ */
+export const getFeatured = (
+
+ options?: SecondParameter<typeof orvalMutator<FeaturedList>>,) => {
+      return orvalMutator<FeaturedList>(
+      {url: `/api/v2/browse/featured`, method: 'GET'
     },
       options);
     }
@@ -505,6 +525,7 @@ export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>
+export type GetFeaturedResult = NonNullable<Awaited<ReturnType<typeof getFeatured>>>
 export type RandomSongsResult = NonNullable<Awaited<ReturnType<typeof randomSongs>>>
 export type GetSongLyricsResult = NonNullable<Awaited<ReturnType<typeof getSongLyrics>>>
 export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>

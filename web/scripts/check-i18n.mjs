@@ -61,6 +61,13 @@ function scanUsage() {
         if (m[1] === undefined) dynamic++;
         else used.push({ file: relative(ROOT, file), key: d.ns ? `${d.ns}.${m[1]}` : m[1] });
       }
+      // 三元式的键: t(cond ? "a" : "b") —— 两个分支都算用到 (曾因此漏掉一个不存在的键)
+      const ternary = new RegExp(`(?<![\\w.])${v}\\(\\s*[^()"\`]*\\?\\s*"([^"]+)"\\s*:\\s*"([^"]+)"`, "g");
+      for (const m of src.matchAll(ternary)) {
+        const d = decls.filter((x) => x.v === v && x.at < m.index).at(-1);
+        if (!d) continue;
+        for (const k of [m[1], m[2]]) used.push({ file: relative(ROOT, file), key: d.ns ? `${d.ns}.${k}` : k });
+      }
     }
   }
   return { used, dynamic };

@@ -16,6 +16,8 @@ import { RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { attachStream } from "./attachStream";
 import { usePlaybackReporter, type PlaybackTarget } from "./usePlaybackReporter";
+import { Button } from "@/components/desk";
+import s from "./Work.module.css";
 
 interface VideoPlayerProps {
   src: string;
@@ -57,27 +59,17 @@ export function VideoPlayer({ src, target, startAt, onEnded }: VideoPlayerProps)
   }, [src, startAt, attempt]);
 
   return (
-    <div className="relative h-full">
-      <video
-        ref={video}
-        controls
-        playsInline
-        onEnded={onEnded}
-        className="aspect-video w-full rounded-panel bg-black"
-      />
+    <>
+      <video ref={video} controls playsInline onEnded={onEnded} />
       {failed && (
-        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-panel bg-black/80 text-white">
-          <p className="text-row-title">{t("playFailed")}</p>
-          <button
-            type="button"
-            onClick={() => setAttempt((n) => n + 1)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-1.5 text-caption hover:bg-white/25"
-          >
-            <RotateCw className="size-4" />
+        <div role="alert" className={s.fail}>
+          <span>{t("playFailed")}</span>
+          <Button variant="glass" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            <RotateCw />
             {t("retry")}
-          </button>
+          </Button>
         </div>
       )}
-    </div>
+    </>
   );
 }

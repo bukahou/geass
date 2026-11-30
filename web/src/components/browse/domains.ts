@@ -63,13 +63,7 @@ const voice: TypeSource = {
 function browseHrefFor(base: string) {
   return (type: MediaType, opts?: BrowseOpts) => {
     const q = new URLSearchParams({ type });
-    if (opts?.sub) q.set("sub", opts.sub);
     if (opts?.tag) q.set("tag", String(opts.tag));
-    else if (opts?.facet) q.set(opts.facet.key, opts.facet.value);
-    else if (opts?.all) {
-      q.set("all", "1");
-      if (opts.sort) q.set("sort", opts.sort);
-    }
     return `${base}?${q}`;
   };
 }
@@ -77,7 +71,8 @@ function browseHrefFor(base: string) {
 /** 视频: 首页在 /, 单类浏览在 /video?type= */
 export const videoDomain: Domain = {
   key: "video",
-  types: [standard("anime", getAnimeRelated), standard("drama", getDramaRelated), standard("movie", getMovieRelated)],
+  // ⭐ 视频类型的清单与顺序只在这里一份: 顶栏、首页片库统计都从这里读
+  types: [standard("anime", getAnimeRelated), standard("movie", getMovieRelated), standard("drama", getDramaRelated)],
   homeHref: "/",
   browseHref: browseHrefFor("/video"),
 };

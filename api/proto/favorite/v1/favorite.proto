@@ -74,7 +74,8 @@ service FavoriteService {
   // Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
   rpc Toggle(ToggleRequest) returns (ToggleResponse);
 
-  // Check 单条检查
+  // Check 单条检查。
+  // 不带调用者 (访客) 时只回答 favoritable, status 缺失 —— 作品页给访客也显示「收藏」(点了去登录)。
   rpc Check(CheckRequest) returns (CheckResponse);
 
   // BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)

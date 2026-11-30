@@ -138,9 +138,14 @@ func (a *API) Toggle(ctx context.Context, req *connect.Request[favoritev1.Toggle
 }
 
 func (a *API) Check(ctx context.Context, req *connect.Request[favoritev1.CheckRequest]) (*connect.Response[favoritev1.CheckResponse], error) {
-	userID, err := extractUserID(req)
-	if err != nil {
-		return nil, err
+	anonymous := !identity.HasUser(req.Header())
+	var userID binuuid.ID
+	if !anonymous {
+		id, err := extractUserID(req)
+		if err != nil {
+			return nil, err
+		}
+		userID = id
 	}
 
 	// ⭐ 白名单外的类型 = 不可收藏, 照实回答而【不报错】—— 作品页靠 favoritable 决定显不显示按钮
@@ -151,6 +156,11 @@ func (a *API) Check(ctx context.Context, req *connect.Request[favoritev1.CheckRe
 			Status:      &favoritev1.FavoriteStatus{IsFavorited: false},
 			Favoritable: false,
 		}), nil
+	}
+
+	// 访客: 只回答「能不能收藏」(与人无关), ⛔ 不查库; status 缺失
+	if anonymous {
+		return connect.NewResponse(&favoritev1.CheckResponse{Favoritable: true}), nil
 	}
 
 	result, err := a.svc.Check(ctx, userID, mediaType, req.Msg.GetMediaId())

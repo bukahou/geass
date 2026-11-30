@@ -1,33 +1,47 @@
 "use client";
 
 /**
- * 行列表 (音声): 集号 · 标题 · 系列 / 作者 · 时长。
+ * 行列表 (音声): 主视觉 · 标题 · 作者 / 第几集 · 时长; 同一系列连在一起时上面一行系列名。
  *
- * ⭐ 音声没有封面, 用海报网格只会是一排空白占位 —— 设计稿在首页、货架、全部作品里都用行列表。
- *   哪个类型用行列表由分区配置 (TypeSource.homeAs) 决定, 这里只管画。
+ * ⭐ 音声没有封面, 用海报网格只会是一排空白 —— 哪个类型用行列表由分区配置 (TypeSource.homeAs) 决定, 这里只管画。
+ * ⭐ 顺序是后端给的 (系列聚合 + 组内集号正序), 这里只在系列变化处插一行标题, ⛔ 不重排。
  */
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { MediaCard } from "@/api/v2/generated/model";
-import { SectionEmpty, SectionFailure, useInfiniteCards, type LoadPage } from "@/components/desk";
+import { BlockSkeleton, SectionEmpty, SectionFailure, useInfiniteCards, type LoadPage } from "@/components/desk";
+import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
+import { VoiceArt } from "@/components/voice/VoiceArt";
+import s from "./Browse.module.css";
 
-export function RowList({ items, numbered = true }: { items: MediaCard[] | null; numbered?: boolean }) {
-  if (!items) return <div className="skeleton h-40 rounded-card" />;
+export function RowList({ items, current }: { items: MediaCard[] | null; current?: number }) {
+  const t = useTranslations("voice");
+  if (!items) return <BlockSkeleton height={260} />;
   return (
-    <div className="lift rounded-card border-[0.5px] border-line bg-raised p-2">
-      {items.map((v, i) => (
-        <Link key={v.mediaId} href={workHref(v.mediaType, v.mediaId)} className="flex items-center gap-3 rounded-panel px-3 py-2.5 hover:bg-sunken">
-          {numbered && <span className="w-6 text-right font-mono text-numeric text-faint">{v.episodeNo ?? i + 1}</span>}
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-row-title text-ink">{v.title}</span>
-            <span className="truncate text-card-sub text-faint">{[v.series, v.author].filter(Boolean).join(" · ")}</span>
-          </span>
-          <span className="font-mono text-numeric text-faint">{formatDuration(v.durationSeconds)}</span>
-        </Link>
-      ))}
-    </div>
+    <ol className={s.rows}>
+      {items.map((v, i) => {
+        const newGroup = v.series && v.series !== items[i - 1]?.series;
+        return (
+          <Fragment key={v.mediaId}>
+            {newGroup && <li className={s.grp}>{v.series}</li>}
+            <li>
+              <Link href={workHref(v.mediaType, v.mediaId)} className={cn(v.mediaId === current && s.on)} aria-current={v.mediaId === current ? "true" : undefined}>
+                <span className={s.art}>
+                  <VoiceArt id={v.mediaId} />
+                </span>
+                <span style={{ minWidth: 0 }}>
+                  <h4>{v.title}</h4>
+                  <p>{[v.author, v.episodeNo ? t("episodeNo", { n: v.episodeNo }) : null].filter(Boolean).join(" · ")}</p>
+                </span>
+                <span className={s.du}>{clock(v.durationSeconds)}</span>
+              </Link>
+            </li>
+          </Fragment>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -45,19 +59,20 @@ export function InfiniteRows({ loadPage }: { loadPage: LoadPage }) {
   }, [status, fetchNext]);
   if (status === "loading" && items.length === 0) return <RowList items={null} />;
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
-  if (status === "done" && items.length === 0) return <SectionEmpty>{t("grid.empty")}</SectionEmpty>;
+  if (status === "done" && items.length === 0) return <SectionEmpty title={t("grid.empty")} />;
   return (
     <>
       <RowList items={items} />
-      <div ref={sentinel} aria-hidden className="h-px" />
+      <div ref={sentinel} aria-hidden style={{ height: 1 }} />
       {status === "failed" && <SectionFailure onRetry={fetchNext} />}
-      {status === "done" && <p className="py-4 text-center text-caption text-faint">{t("grid.end")}</p>}
+      {status === "done" && <p className={s.note}>{t("grid.end")}</p>}
     </>
   );
 }
 
-function formatDuration(s?: number): string {
-  if (!s) return "";
-  const m = Math.floor(s / 60), x = s % 60;
+function clock(sec?: number): string {
+  if (!sec) return "";
+  const m = Math.floor(sec / 60),
+    x = sec % 60;
   return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 }

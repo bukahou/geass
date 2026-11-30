@@ -1,0 +1,27 @@
+.wrap { max-width: 1320px; margin: 0 auto; }
+.head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin: 8px 0 24px; }
+.titles { display: flex; flex-direction: column; gap: 6px; min-width: min(100%, 12rem); }
+.eyebrow { font-size: 13px; font-weight: 600; color: var(--tx2); }
+.line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.line h1 { margin: 0; font-size: clamp(30px, 3.6vw, 46px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.1; }
+.count { font-family: var(--f-mono); font-size: 16px; font-weight: 500; color: var(--tx3); }
+.sub { font-size: 14px; color: var(--tx3); }
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  background: var(--s2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tx2);
+}
+.back:hover { color: var(--tx); background: var(--s3); }
+.back svg { width: 16px; height: 16px; }
+.actions { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 820px) {
+  .actions { margin-left: 0; }
+}

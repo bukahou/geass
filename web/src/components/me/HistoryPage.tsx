@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 观看历史 (/me/history) —— 按最近播放倒序, 按天分组 (设计稿: 「9月15日 周二」), 每行带进度与观看时刻。
+ * 观看历史 (/me/history) —— 顶上「没看完的」(公开、未筛选时), 下面全部记录按最近播放倒序、按天分组, 每行带进度与观看时刻。
  *
  * ⭐ 分组只是排版: 后端已按播放时间倒序给出, 前端按 JST 日期切段, ⛔ 不重排。
  *
@@ -16,11 +16,14 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { listHistory } from "@/api/v2/generated/me/me";
 import type { ContentDomain, PlayState } from "@/api/v2/generated/model";
-import { DeskCover, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel } from "@/components/desk";
-import { PageHeader } from "@/components/shell/PageHeader";
+import { ASPECT, BlockSkeleton, DeskCover, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel } from "@/components/desk";
+import { cn } from "@/components/desk/cn";
+import s from "./Me.module.css";
 import { workHref } from "@/components/shell/routes";
 import { MeTypeChips, useMeTypes } from "./MeTypeChips";
 import { HISTORY_TYPES } from "./meTypes";
+import { MeSection } from "./CardListPage";
+import { Unfinished } from "./Unfinished";
 
 export function HistoryPage({ domain = "public" }: { domain?: ContentDomain }) {
   return (
@@ -31,17 +34,19 @@ export function HistoryPage({ domain = "public" }: { domain?: ContentDomain }) {
 }
 
 function HistoryContent({ domain }: { domain: ContentDomain }) {
-  const t = useTranslations("me");
   const allowed = useMeTypes(HISTORY_TYPES, domain);
   const raw = useSearchParams().get("type");
   const type = allowed.find((mt) => mt === raw) ?? null;
+  const t = useTranslations("me");
   return (
     <>
-      <PageHeader title={t("links.history")} />
-      <div className="mx-auto flex w-full max-w-[1100px] flex-col gap-4 px-4 py-5 min-[900px]:px-8">
-        <MeTypeChips types={allowed} current={type} />
+      {domain === "public" && type === null && <Unfinished />}
+      <MeSection title={t("allHistory")}>
+        <div className={s.bar}>
+          <MeTypeChips types={allowed} current={type} />
+        </div>
         <HistoryList key={type ?? "all"} type={type} domain={domain} />
-      </div>
+      </MeSection>
     </>
   );
 }
@@ -89,24 +94,23 @@ function HistoryList({ type, domain }: { type: string | null; domain: ContentDom
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
 
+  if (status === "loading" && items.length === 0) return <BlockSkeleton height={320} />;
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
-  if (status === "done" && items.length === 0) return <SectionEmpty>{t("historyEmpty")}</SectionEmpty>;
+  if (status === "done" && items.length === 0) return <SectionEmpty title={t("historyEmpty")} />;
   return (
     <>
-      <div className="flex flex-col gap-6">
-        {groupByDay(items.filter((s) => s.card)).map((g) => (
-          <section key={g.day} className="flex flex-col gap-1">
-            <h2 className="px-2 font-serif text-row-title font-extrabold text-ink">{g.label}</h2>
-            <ol className="flex flex-col">
-              {g.items.map((s) => (
-                <HistoryRow key={`${s.mediaType}-${s.mediaId}`} state={s} />
-              ))}
-            </ol>
-          </section>
-        ))}
-      </div>
-      <div ref={sentinel} aria-hidden className="h-px" />
-      {status === "loading" && <p className="py-6 text-center text-caption text-muted">{t("loading")}</p>}
+      {groupByDay(items.filter((x) => x.card)).map((g) => (
+        <section key={g.day}>
+          <h2 className={s.day}>{g.label}</h2>
+          <ol className={s.rows}>
+            {g.items.map((x) => (
+              <HistoryRow key={`${x.mediaType}-${x.mediaId}`} state={x} />
+            ))}
+          </ol>
+        </section>
+      ))}
+      <div ref={sentinel} aria-hidden style={{ height: 1 }} />
+      {status === "loading" && <p className={s.note}>{t("loading")}</p>}
       {status === "failed" && items.length > 0 && <SectionFailure onRetry={fetchNext} />}
     </>
   );
@@ -122,11 +126,11 @@ function useDayGroups() {
   const fmt = new Intl.DateTimeFormat(locale, { timeZone: TZ, month: "long", day: "numeric", weekday: "short" });
   return (items: PlayState[]) => {
     const out: { day: string; label: string; items: PlayState[] }[] = [];
-    for (const s of items) {
-      const day = dayKey(s.playedAt);
-      let g = out.find((x) => x.day === day);
-      if (!g) out.push((g = { day, label: s.playedAt ? fmt.format(new Date(s.playedAt)) : t("unknownDay"), items: [] }));
-      g.items.push(s);
+    for (const x of items) {
+      const day = dayKey(x.playedAt);
+      let g = out.find((y) => y.day === day);
+      if (!g) out.push((g = { day, label: x.playedAt ? fmt.format(new Date(x.playedAt)) : t("unknownDay"), items: [] }));
+      g.items.push(x);
     }
     return out;
   };
@@ -145,22 +149,19 @@ function HistoryRow({ state }: { state: PlayState }) {
   ].filter(Boolean);
   return (
     <li>
-      <Link
-        href={workHref(state.mediaType, state.mediaId, { play: !state.isCompleted })}
-        className="grid grid-cols-[auto_1fr_auto] items-center gap-4 border-b-[0.5px] border-hairline px-2 py-3 hover:bg-sunken"
-      >
-        {/* 缩略图按封面原比例 (B7-06): 横版 120px 宽, 竖版 / 方形 56px —— ⛔ 不把竖版海报塞进横版框 */}
-        <span className={coverAspect(state.mediaType) > 1 ? "w-[120px]" : "w-14"}>
+      <Link href={workHref(state.mediaType, state.mediaId, { play: !state.isCompleted })} className={s.row}>
+        {/* 缩略图按封面原比例: 横版宽一档, 竖版 / 方形窄一档 —— ⛔ 不把竖版海报塞进横版框 */}
+        <span className={cn(s.thumb, coverAspect(state.mediaType) > ASPECT.square && s.wideThumb)}>
           <DeskCover url={card.coverUrl} aspect={coverAspect(state.mediaType)} alt="" />
         </span>
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="truncate text-row-title font-semibold text-ink">{card.title}</span>
-          <span className="truncate text-card-sub text-faint">{meta.join(" · ")}</span>
-          <span className="h-[3px] w-full max-w-64 overflow-hidden rounded-full bg-sunken">
-            <span className="block h-full bg-accent" style={{ width: `${Math.min(Math.max(state.progressPercent, 0), 100)}%` }} />
-          </span>
+        <span style={{ minWidth: 0 }}>
+          <h4>{card.title}</h4>
+          <p>{meta.join(" · ")}</p>
         </span>
-        <span className="font-mono text-numeric text-faint">{time}</span>
+        <span className={s.prog}>
+          <i style={{ width: `${Math.min(Math.max(state.progressPercent, 0), 100)}%` }} />
+        </span>
+        <span className={s.at}>{time}</span>
       </Link>
     </li>
   );

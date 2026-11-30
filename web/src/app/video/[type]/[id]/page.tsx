@@ -8,6 +8,7 @@
  */
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { SectionEmpty } from "@/components/desk";
 import { sourceOf } from "@/components/browse/domain";
 import { videoDomain } from "@/components/browse/domains";
 import { WorkView } from "@/components/work/WorkView";
@@ -18,7 +19,7 @@ export default function Page() {
   const src = sourceOf(videoDomain, params.type);
   const id = Number(params.id);
   if (!src || !Number.isInteger(id) || id <= 0) {
-    return <p className="px-6 py-24 text-center text-row-title text-muted">{t("notFound")}</p>;
+    return <SectionEmpty title={t("notFound")} />;
   }
   return (
     <WorkView
@@ -26,6 +27,7 @@ export default function Page() {
       mediaId={id}
       loadRelated={src.related}
       tagHref={(tag) => videoDomain.browseHref(src.mediaType, { tag })}
+      backHref={videoDomain.browseHref(src.mediaType)}
     />
   );
 }

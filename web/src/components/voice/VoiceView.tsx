@@ -10,7 +10,7 @@
  *                 #标签 #标签
  *   ┌ 简介 ───────────────┐ ┌ 同一系列 · 3 集 ───────┐
  *   │ (保留换行)           │ │ 1  上篇            33:33│
- *   └─────────────────────┘ │ 2  下篇 (本集, 琥珀底)    │
+ *   └─────────────────────┘ │ 2  下篇 (本集, 强调色)    │
  *                           └────────────────────────┘
  *   其它相关组 (同题材 …)
  *
@@ -21,12 +21,15 @@
  */
 import Link from "next/link";
 import { ListPlus, Play } from "lucide-react";
+import { Badge, BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, ShelfRow, useSection } from "@/components/desk";
+import { Wrap } from "@/components/shell/PageHeader";
+import { RowList } from "@/components/browse/VoiceRows";
 import { useTranslations } from "next-intl";
 import { getVoiceRelated } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard, MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
-import { SectionFailure, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import s from "./Voice.module.css";
 import { facetHref } from "@/components/shell/routes";
 import { privateDomain } from "@/components/browse/domains";
 import { WorkActions } from "@/components/work/WorkActions";
@@ -74,12 +77,22 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
     const [detail, related] = await Promise.all([getMediaDetail("voice", mediaId), getVoiceRelated(mediaId).catch(() => undefined)]);
     return { detail, related };
   }, mediaId);
-  const playQueue = usePlayerStore((s) => s.playQueue);
-  const enqueue = usePlayerStore((s) => s.enqueue);
-  const nowKey = usePlayerStore((s) => currentTrack(s)?.key);
+  const playQueue = usePlayerStore((st) => st.playQueue);
+  const enqueue = usePlayerStore((st) => st.enqueue);
+  const nowKey = usePlayerStore((st) => currentTrack(st)?.key);
 
-  if (state.status === "loading") return <VoiceSkeleton />;
-  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
+  if (state.status === "loading")
+    return (
+      <Wrap>
+        <BlockSkeleton height={320} />
+      </Wrap>
+    );
+  if (state.status === "failed")
+    return (
+      <Wrap>
+        <SectionFailure onRetry={reload} />
+      </Wrap>
+    );
   const { detail, related } = state.data;
   const { card } = detail;
   const playable = !!detail.episodes[0]?.url;
@@ -94,115 +107,86 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
   ].filter(Boolean) as string[];
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-7 px-4 py-6 min-[900px]:px-8">
-      <section className="flex flex-col gap-6 min-[900px]:flex-row min-[900px]:items-end min-[900px]:gap-8">
-        <div className="w-full max-w-[320px] shrink-0 overflow-hidden rounded-card shadow-[0_16px_40px_rgba(0,0,0,.25)] min-[900px]:w-[260px]">
-          <VoiceArt id={card.mediaId} title={card.title} series={card.series} big />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className="text-card-sub text-faint">
-            <Link href={privateDomain.browseHref("voice")} className="hover:text-accent-text">
-              {t("label")}
-            </Link>
+    <Wrap>
+      <section className={s.head}>
+        <VoiceArt id={card.mediaId} title={card.title} series={card.series} big />
+        <div className={s.info}>
+          <div className={s.crumb}>
+            <Link href={privateDomain.browseHref("voice")}>{t("label")}</Link>
             {card.series && (
               <>
                 {" · "}
-                <Link href={facetHref("voice", "series", card.series, tw("facet.series"))} className="hover:text-accent-text">
-                  {card.series}
-                </Link>
+                <Link href={facetHref("voice", "series", card.series, tw("facet.series"))}>{card.series}</Link>
               </>
             )}
           </div>
-          <h1 className="font-serif text-[30px] font-black leading-snug text-ink text-balance">{card.title}</h1>
-          {meta.length > 0 && (
-            <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-caption text-muted">
-              {meta.map((m) => (
-                <span key={m}>{m}</span>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
+          <h1>{card.title}</h1>
+          {meta.length > 0 && <div className={s.meta}>{meta.join(" · ")}</div>}
+          <div className={s.acts}>
             {playable ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => playQueue(queue, hereIndex)}
-                  className="inline-flex items-center gap-2 rounded-full bg-cta-fill px-5 py-2 text-row-title font-semibold text-cta-ink"
-                >
-                  <Play className="size-4 fill-current" />
+                <Button variant="pri" onClick={() => playQueue(queue, hereIndex)}>
+                  <Play fill="currentColor" strokeWidth={0} />
                   {series.length > 1 ? t("playSeries") : tw("play")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   onClick={() => {
                     enqueue([queue[hereIndex]]);
                     toast(t("queued"));
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border-[0.5px] border-line px-4 py-2 text-row-title text-muted hover:text-ink"
                 >
-                  <ListPlus className="size-4" />
+                  <ListPlus />
                   {t("enqueue")}
-                </button>
+                </Button>
               </>
             ) : (
-              <span className="text-caption text-faint">{tw("unavailable")}</span>
+              <Badge tone="line">{tw("unavailable")}</Badge>
             )}
-            <WorkActions mediaType="voice" mediaId={card.mediaId} myState={detail.myState} multiEpisode={false} onPlay={() => {}} showPlay={false} />
+            <WorkActions mediaType="voice" mediaId={card.mediaId} myState={detail.myState} multiEpisode={false} />
           </div>
           {detail.tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
+            <ChipRow label={tw("tags")}>
               {detail.tags.map((tag) => (
-                <li key={tag.id}>
-                  <Link href={privateDomain.browseHref("voice", { tag: tag.id })} className="inline-block rounded-full bg-sunken px-2.5 py-0.5 text-card-sub text-ink hover:bg-line">
-                    {tag.name}
-                  </Link>
-                </li>
+                <ScopeChip key={tag.id} href={privateDomain.browseHref("voice", { tag: tag.id })}>
+                  {tag.name}
+                </ScopeChip>
               ))}
-            </ul>
+            </ChipRow>
           )}
         </div>
       </section>
-
-      <div className={cn("grid items-start gap-5", series.length > 1 && "min-[900px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]")}>
-        <section className="rounded-card border-[0.5px] border-line bg-raised p-4">
-          <h2 className="eyebrow mb-2.5">{t("intro")}</h2>
-          {detail.description ? (
-            <p className="max-w-[72ch] whitespace-pre-wrap text-row-title leading-[1.95] text-ink">{detail.description}</p>
-          ) : (
-            <p className="text-caption text-faint">{t("noIntro")}</p>
-          )}
+      <div className={cn(s.cols, series.length > 1 && s.two)}>
+        <section className={s.tile}>
+          <h2>{t("intro")}</h2>
+          {detail.description ? <p className={s.pre}>{detail.description}</p> : <p className={s.none}>{t("noIntro")}</p>}
         </section>
         {series.length > 1 && (
-          <section className="rounded-card border-[0.5px] border-line bg-raised p-4">
-            <div className="mb-2 flex items-baseline gap-2">
-              <h2 className="font-serif text-section font-extrabold text-ink">{t("sameSeries")}</h2>
-              <span className="text-caption text-faint">
-                {card.series} · {t("episodes", { n: series.length })}
-              </span>
-            </div>
-            <ol className="flex flex-col">
+          <section className={s.tile}>
+            <h2>
+              {t("sameSeries")} <span>{t("episodes", { n: series.length })}</span>
+            </h2>
+            <ol className={s.series}>
               {series.map((c, i) => {
                 const here = c.mediaId === card.mediaId;
                 const playing = nowKey === `voice-${c.mediaId}`;
                 const row = (
                   <>
-                    <span className="text-right font-mono text-numeric text-faint">{c.episodeNo ?? "·"}</span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className={cn("truncate text-row-title", here || playing ? "font-semibold text-accent-text" : "text-ink")}>{c.title}</span>
-                      <span className="truncate text-card-sub text-faint">{here ? t("thisOne") : c.author}</span>
+                    <span className={s.no}>{c.episodeNo ?? "·"}</span>
+                    <span style={{ minWidth: 0 }}>
+                      <b className={cn((here || playing) && s.hl)}>{c.title}</b>
+                      <small>{here ? t("thisOne") : c.author}</small>
                     </span>
-                    <span className="font-mono text-numeric text-faint">{c.durationSeconds ? clock(c.durationSeconds) : ""}</span>
+                    <span className={s.no}>{c.durationSeconds ? clock(c.durationSeconds) : ""}</span>
                   </>
                 );
-                const cls = cn("grid w-full grid-cols-[1.5rem_1fr_auto] items-center gap-3 rounded-[10px] px-2 py-2.5 text-left hover:bg-sunken", here && "bg-accent-soft");
                 return (
                   <li key={c.mediaId}>
                     {here ? (
-                      <button type="button" className={cls} disabled={!playable} onClick={() => playQueue(queue, i)}>
+                      <button type="button" className={cn(s.row, s.here)} disabled={!playable} onClick={() => playQueue(queue, i)}>
                         {row}
                       </button>
                     ) : (
-                      <Link href={`/private/voice/${c.mediaId}`} className={cls}>
+                      <Link href={`/private/voice/${c.mediaId}`} className={s.row}>
                         {row}
                       </Link>
                     )}
@@ -213,39 +197,11 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
           </section>
         )}
       </div>
-
       {others.map((g) => (
-        <section key={g.key} className="flex flex-col gap-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="font-serif text-section font-extrabold text-ink">{g.label}</h2>
-            {g.value && <span className="text-caption text-faint">{g.value}</span>}
-          </div>
-          <div className="grid gap-x-5 gap-y-1 rounded-card border-[0.5px] border-line bg-raised p-3 min-[900px]:grid-cols-2">
-            {g.items.map((c, i) => (
-              <Link key={c.mediaId} href={`/private/voice/${c.mediaId}`} className="flex items-center gap-3 rounded-[10px] px-2 py-2.5 hover:bg-sunken">
-                <span className="w-6 shrink-0 text-right font-mono text-numeric text-faint">{c.episodeNo ?? i + 1}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-row-title text-ink">{c.title}</span>
-                  <span className="truncate text-card-sub text-faint">{[c.series, c.author].filter(Boolean).join(" · ")}</span>
-                </span>
-                <span className="font-mono text-numeric text-faint">{c.durationSeconds ? clock(c.durationSeconds) : ""}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <ShelfRow key={g.key} title={tw.has(`related.${g.key}`) ? tw(`related.${g.key}`) : g.label} sub={g.value} noArrows>
+          <RowList items={g.items} />
+        </ShelfRow>
       ))}
-    </div>
-  );
-}
-
-function VoiceSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-[1600px] gap-8 px-4 py-6 min-[900px]:px-8" aria-busy="true">
-      <div className="skeleton aspect-square w-[260px] shrink-0 rounded-card" />
-      <div className="flex flex-1 flex-col justify-end gap-3">
-        <div className="skeleton h-8 w-2/3 rounded" />
-        <div className="skeleton h-4 w-1/3 rounded" />
-      </div>
-    </div>
+    </Wrap>
   );
 }

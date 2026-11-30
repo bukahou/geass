@@ -74,7 +74,7 @@ type Service interface {
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 
-	ListUsedSeasons(ctx context.Context) ([]string, error)
+	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -281,7 +281,7 @@ func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
 }
 
-func (s *service) ListUsedSeasons(ctx context.Context) ([]string, error) {
+func (s *service) ListUsedSeasons(ctx context.Context) ([]SeasonCount, error) {
 	return s.repo.ListUsedSeasons(ctx)
 }
 
