@@ -8,22 +8,23 @@
  */
 import { useTranslations } from "next-intl";
 import { cn } from "@/components/desk/cn";
+import s from "./VoiceArt.module.css";
 
 export const voiceHue = (id: number) => (id * 47) % 360;
 
 export function VoiceArt({ id, title, series, big, className }: { id: number; title?: string; series?: string; big?: boolean; className?: string }) {
   const t = useTranslations("voice");
-  const bars = Array.from({ length: big ? 48 : 18 }, (_, i) => 18 + Math.round(Math.abs(Math.sin(i * 1.7 + id) * 62) + (i % 5) * 4));
+  const bars = Array.from({ length: big ? 36 : 9 }, (_, i) => 18 + Math.round(Math.abs(Math.sin(i * 1.7 + id) * 62) + (i % 5) * 4));
   return (
-    <div className={cn("voice-art", big && "big", className)} style={{ "--h": voiceHue(id) } as React.CSSProperties} aria-hidden={!big}>
-      <div className="va-wave">
+    <div className={cn(s.art, big && s.big, className)} style={{ "--h": voiceHue(id) } as React.CSSProperties} aria-hidden={!big}>
+      <div className={s.wave}>
         {bars.map((v, i) => (
           <i key={i} style={{ height: `${v}%` }} />
         ))}
       </div>
       {big && title && (
-        <div className="va-text">
-          <span className="va-eyebrow">{series ? `${t("label")} · ${series}` : t("label")}</span>
+        <div className={s.text}>
+          <span>{series ? `${t("label")} · ${series}` : t("label")}</span>
           <b>{title}</b>
         </div>
       )}

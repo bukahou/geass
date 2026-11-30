@@ -1,61 +1,42 @@
 /**
- * 全站的导航结构与地址 —— ⭐ 唯一一份, 顶栏 / 底栏 / 头像菜单 / 作品链接都从这里取。
+ * 全站的导航结构与地址 —— ⭐ 唯一一份, 顶栏 / 头像菜单 / 作品链接都从这里取。
  *
- * # 顶层按【内容领域】切 (2026-09-30 用户裁定方案 A)
- *   视频 / 音乐 / 私密 —— 三个领域的内容形态本来就不同 (海报网格 / 专辑与歌手 / 需要遮罩),
- *   各自有适合自己的首页, ⛔ 不在一个首页里硬凑。
- *   个人的东西 (历史 / 收藏 / 在追 / 片单 / 日记) 收在头像菜单里。
- * ⚠️ 与 iOS 不同: iOS 按用户意图切 (首页 / 片库 / 音乐 / 日记 / 我)。
- *   iOS 是风格的真理源, 不是版式的真理源。
+ * # 顶层按【内容类型】切 (2026-11 重新设计)
+ *   动漫 / 电影 / 剧集 / 音乐 (+ 有权限时的私密)。访客打开就是内容; 个人的东西 (历史 / 收藏 / 在追 /
+ *   片单 / 日记) 收在头像菜单里, ⛔ 不进主导航 (用户 2026-11-30: 网页先打开的是没有个人信息的状态)。
  *
  * # 地址按领域分前缀
  *   /video/{type}/{id}   /music/album/{id}   /private/{type}/{id}
- * ⭐ 网址本身就说明了它属于哪个领域; 私密内容全部落在 /private/* 下,
- *   将来做免登录浏览时, 整棵 /private 要求认证即可, 不必逐个类型判断。
+ * ⭐ 网址本身就说明了它属于哪个领域; 私密内容全部落在 /private/* 下, 整棵 /private 要求认证与权限。
  */
-import { Clapperboard, Lock, Music2, type LucideIcon } from "lucide-react";
 import type { MediaType } from "@/api/v2/generated/model";
 import { privateDomain } from "@/components/browse/domains";
 
 export const PERM_ADULT = "content:adult";
 
-export interface NavSection {
-  key: "video" | "music" | "private";
-  href: string;
-  icon: LucideIcon;
-  /** 需要的权限 —— 没有就【不显示入口】(入口本身也是信息: "这里有私密内容") */
-  requires?: string;
-  /** 当前路径是否属于这个领域 */
-  owns: (pathname: string) => boolean;
-}
-
-export const SECTIONS: NavSection[] = [
-  { key: "video", href: "/", icon: Clapperboard, owns: (p) => p === "/" || p.startsWith("/video") },
-  { key: "music", href: "/music", icon: Music2, owns: (p) => p.startsWith("/music") },
-  { key: "private", href: "/private", icon: Lock, requires: PERM_ADULT, owns: (p) => p.startsWith("/private") },
-];
-
 /**
- * 「我的」侧栏 / 头像菜单里的个人入口 (B7, 按设计稿)。
- * ⭐ 人员管理只放基础的、与 iOS 看齐 (用户 2026-10-10 裁定, 修正 09-30「Web 不放任何管理」), 接口是 v2 原生 /api/v2/admin/users*;
- *   只对持 user:manage 的账号出现 (渲染判断, 真正的门禁在网关)。
- * ⭐ 个人信息就是 /me 本身 (手机底栏的「我」落在这里)。
+ * 「我的」各页签 / 头像菜单里的个人入口 —— ⭐ 唯一一份, 两处都从这里取。
+ * ⭐ 先是作品 (历史 / 追番 / 收藏 / 片单 / 日记), 再是账号 (设备 / 个人信息 / 人员管理): 「我的」也以内容为主。
+ * ⭐ /me 本身落到历史 (见 app/me/page.tsx)。
+ * ⭐ 人员管理只放基础的、与 iOS 看齐 (用户 2026-10-10 裁定), 只对持 user:manage 的账号出现 (渲染判断, 门禁在网关)。
  */
 export interface MeLink {
-  key: "profile" | "history" | "favorites" | "follows" | "collections" | "diary" | "sessions" | "users";
+  key: "history" | "follows" | "favorites" | "collections" | "diary" | "sessions" | "profile" | "users";
   href: string;
   requires?: string;
+  /** 菜单里分组: 作品 / 账号 */
+  group: "works" | "account";
 }
 
 export const ME_LINKS: MeLink[] = [
-  { key: "profile", href: "/me" },
-  { key: "history", href: "/me/history" },
-  { key: "favorites", href: "/me/favorites" },
-  { key: "follows", href: "/me/follows" },
-  { key: "collections", href: "/me/collections" },
-  { key: "diary", href: "/me/diary" },
-  { key: "sessions", href: "/me/sessions" },
-  { key: "users", href: "/me/users", requires: "user:manage" },
+  { key: "history", href: "/me/history", group: "works" },
+  { key: "follows", href: "/me/follows", group: "works" },
+  { key: "favorites", href: "/me/favorites", group: "works" },
+  { key: "collections", href: "/me/collections", group: "works" },
+  { key: "diary", href: "/me/diary", group: "works" },
+  { key: "sessions", href: "/me/sessions", group: "account" },
+  { key: "profile", href: "/me/profile", group: "account" },
+  { key: "users", href: "/me/users", requires: "user:manage", group: "account" },
 ];
 
 /**

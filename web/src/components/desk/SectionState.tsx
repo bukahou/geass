@@ -1,48 +1,63 @@
 "use client";
 
 /**
- * 区块的三种非正常状态。真理源: iOS `DeskSectionPlaceholder / Empty / Failure`。
+ * 区块的三种非正常状态。
  *
- * ⭐ 失败只重试【这一段】, ⛔ 不整页报错 —— 首页五块各自取数, 一块挂了不该拖垮另外四块。
- * ⭐ 加载用骨架而不是转圈: 骨架预告了"这里会出现什么形状", 转圈只说"等着"。
+ * ⭐ 失败只重试【这一段】, ⛔ 不整页报错 —— 一块挂了不该拖垮别的块。
+ * ⭐ 加载用骨架而不是转圈: 骨架预告了"这里会出现什么形状"; 尺寸与真卡一致, 内容到来时不跳版。
+ * ⭐ 空要说清为什么空 —— 调用方传具体原因, ⛔ 不只写"暂无数据"。
  */
 import { useTranslations } from "next-intl";
 import type { MediaType } from "@/api/v2/generated/model";
-import { coverAspect, shelfCardWidth } from "./mediaType";
+import { Button } from "./Button";
+import { Shelf } from "./Shelf";
+import { coverAspect } from "./mediaType";
+import s from "./State.module.css";
 
-/** 骨架: 按真实卡片的尺寸画几块, 内容到来时不跳版 */
-export function SectionSkeleton({ mediaType = "anime", count = 6 }: { mediaType?: MediaType; count?: number }) {
-  const width = shelfCardWidth(mediaType);
+/** 一张卡的骨架 (封面 + 两行字) */
+export function CardSkeleton({ mediaType = "anime" }: { mediaType?: MediaType }) {
   return (
-    <div className="flex gap-2.5 overflow-hidden" aria-busy="true">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="shrink-0" style={{ width }}>
-          <div className="skeleton rounded-cover" style={{ aspectRatio: coverAspect(mediaType) }} />
-          <div className="skeleton mt-1.5 h-3 w-3/4 rounded" />
-        </div>
-      ))}
+    <div aria-hidden>
+      <i className={s.sk} style={{ aspectRatio: coverAspect(mediaType) }} />
+      <i className={`${s.sk} ${s.line}`} style={{ width: "80%" }} />
+      <i className={`${s.sk} ${s.line}`} style={{ width: "46%" }} />
     </div>
   );
 }
 
-/** 空: 一句话说清楚为什么空。⛔ 不要只写"暂无数据" —— 调用方传具体原因 */
-export function SectionEmpty({ children }: { children: React.ReactNode }) {
-  return <p className="py-6 text-center text-caption text-muted">{children}</p>;
+/** 货架骨架 */
+export function SectionSkeleton({ mediaType = "anime", count = 7 }: { mediaType?: MediaType; count?: number }) {
+  return (
+    <div aria-busy="true">
+      <Shelf items={Array.from({ length: count }, (_, i) => i)} mediaType={mediaType} itemKey={(i) => i} renderItem={() => <CardSkeleton mediaType={mediaType} />} />
+    </div>
+  );
 }
 
-/** 失败: 说明 + 只重试这一段 */
+/** 一块矩形骨架 (面板 / 播放器等非卡片的东西) */
+export function BlockSkeleton({ height, className }: { height: number | string; className?: string }) {
+  return <i className={`${s.sk} ${className ?? ""}`} style={{ height }} aria-busy="true" />;
+}
+
+export function SectionEmpty({ children, title }: { children?: React.ReactNode; title?: string }) {
+  if (!title) return <p className={s.plain}>{children}</p>;
+  return (
+    <div className={s.state}>
+      <b>{title}</b>
+      {children && <span>{children}</span>}
+    </div>
+  );
+}
+
 export function SectionFailure({ onRetry }: { onRetry: () => void }) {
   const t = useTranslations("state");
   return (
-    <div className="flex flex-col items-center gap-2 py-6">
-      <p className="text-caption text-muted">{t("failed")}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded-full border-[0.5px] border-line px-3 py-1 text-caption text-ink hover:bg-sunken"
-      >
+    <div className={s.state} role="alert">
+      <b>{t("failed")}</b>
+      <span>{t("failedHint")}</span>
+      <Button size="sm" onClick={onRetry}>
         {t("retry")}
-      </button>
+      </Button>
     </div>
   );
 }

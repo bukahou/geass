@@ -1,116 +1,137 @@
 "use client";
 
 /**
- * 一条横向货架。真理源: iOS `ShelfRow` + `ShelfMetrics`。
+ * 一条横向货架, 以及带段头的一整段 (ShelfRow)。
  *
- * ⭐ 卡宽按类型的封面朝向给 (shelfCardWidth), 让不同比例的卡高落在同一个带里。
- * ⚠️ 首页"最新入库"与片库的标签货架【共用这一个组件】—— 两条货架上下挨着,
- *   卡高差一点就看得出来, ⛔ 不要各写各的。
- *
- * # Web 比 iOS 多的一件事: 左右翻页按钮
- * 触屏手指一划就走, 但桌面鼠标没有横向滚轮 (只有 Shift+滚轮, 几乎没人知道)。
- * ⇒ ≥600px 且鼠标悬停时出现 ‹ › 按钮, 一次翻一屏。
- * ⚠️ 按钮在滚到头时隐藏 —— 一个点了没反应的按钮比没有更糟。
+ * ⭐ 列宽按封面朝向分两档 (竖版 / 方形一档, 横版一档), 让不同比例的卡高落在同一个带里;
+ *   右边露出半张, 告诉人"还有"。
+ * ⭐ 桌面鼠标没有横向滚轮: 段头有左右翻页钮, 一次翻 86% 一屏 (留一点上一屏的尾巴, 眼睛知道翻到了哪);
+ *   滚到头时那一侧的按钮变灰 —— 一个点了没反应的按钮比没有更糟。窄屏 (触屏为主) 不出按钮。
  */
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { MediaType } from "@/api/v2/generated/model";
-import { shelfCardWidth } from "./mediaType";
+import { smoothOrInstant } from "./reducedMotion";
+import { ASPECT, coverAspect } from "./mediaType";
 import { cn } from "./cn";
+import s from "./Shelf.module.css";
 
 interface ShelfProps<T> {
   items: T[];
-  /** 这条货架是哪一类 —— 决定卡宽。⛔ 混合类型的货架请按项传 mediaTypeOf */
+  /** 这条货架是哪一类 —— 决定列宽 (横版封面宽一档) */
   mediaType?: MediaType;
-  /** 混合类型货架 (如"正在看") 每一项自己的类型 */
-  mediaTypeOf?: (item: T) => MediaType;
   itemKey: (item: T) => string | number;
   renderItem: (item: T) => ReactNode;
-  posterWidth?: number;
   className?: string;
-  /** 给无障碍读屏用的货架名 */
+  /** 给读屏用的货架名 */
   label?: string;
 }
 
-export function Shelf<T>({
-  items,
-  mediaType,
-  mediaTypeOf,
-  itemKey,
-  renderItem,
-  posterWidth = 116,
-  className,
-  label,
-}: ShelfProps<T>) {
-  const scroller = useRef<HTMLUListElement>(null);
-  const [edges, setEdges] = useState({ atStart: true, atEnd: true });
-
-  const measure = useCallback(() => {
-    const el = scroller.current;
-    if (!el) return;
-    setEdges({
-      atStart: el.scrollLeft <= 1,
-      // ⚠️ 留 1px 容差: 高分屏上 scrollLeft 是小数, 严格相等会让"末尾"永远判不到
-      atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
-    });
-  }, []);
-
-  useEffect(() => {
-    measure();
-    const el = scroller.current;
-    if (!el) return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [measure, items.length]);
-
-  const page = (dir: 1 | -1) => {
-    const el = scroller.current;
-    if (!el) return;
-    // 翻 90% 一屏: 留一点上一屏的尾巴, 让眼睛知道自己翻到了哪
-    el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: "smooth" });
-  };
-
+export function Shelf<T>({ items, mediaType, itemKey, renderItem, className, label }: ShelfProps<T>) {
+  const wide = mediaType ? coverAspect(mediaType) > ASPECT.square : false;
   return (
-    <div className={cn("group/shelf relative", className)}>
-      <ul
-        ref={scroller}
-        onScroll={measure}
-        aria-label={label}
-        className="shelf-scroll flex snap-x gap-2.5 overflow-x-auto"
-      >
-        {items.map((item) => {
-          const type = mediaTypeOf ? mediaTypeOf(item) : mediaType;
-          const width = type ? shelfCardWidth(type, posterWidth) : posterWidth;
-          return (
-            <li key={itemKey(item)} className="shrink-0 snap-start" style={{ width }}>
-              {renderItem(item)}
-            </li>
-          );
-        })}
+    <div className={cn(s.wrap, className)}>
+      <ul className={cn(s.rail, wide && s.wide)} data-rail aria-label={label}>
+        {items.map((item) => (
+          <li key={itemKey(item)}>{renderItem(item)}</li>
+        ))}
       </ul>
-      {!edges.atStart && <PageButton side="left" onClick={() => page(-1)} />}
-      {!edges.atEnd && <PageButton side="right" onClick={() => page(1)} />}
     </div>
   );
 }
 
-function PageButton({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
-  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+interface ShelfRowProps {
+  title: ReactNode;
+  /** 段头标题后的一句说明 (窄屏不显示) */
+  sub?: ReactNode;
+  /** 「全部」入口 */
+  more?: { label: string; href: string };
+  /** 标题前的一个色点 (番剧季度) */
+  dot?: string;
+  /** 段头右侧再放的东西 (按钮等) */
+  actions?: ReactNode;
+  /** 不出翻页钮 (内容不是横向货架时) */
+  noArrows?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+export function ShelfRow({ title, sub, more, dot, actions, noArrows, className, children }: ShelfRowProps) {
+  const t = useTranslations("state");
+  const box = useRef<HTMLElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  const rail = () => box.current?.querySelector<HTMLElement>("[data-rail]") ?? null;
+
+  const measure = useCallback(() => {
+    const el = box.current?.querySelector<HTMLElement>("[data-rail]");
+    if (!el) return;
+    // ⚠️ 留 1px 容差: 高分屏上 scrollLeft 是小数, 严格相等会让"末尾"永远判不到
+    setEdges({ start: el.scrollLeft <= 1, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 });
+  }, []);
+
+  useEffect(() => {
+    if (noArrows) return;
+    const el = box.current;
+    if (!el) return;
+    // 货架里的内容是异步来的: 盯住整段的变化, 内容到了再量
+    const mo = new MutationObserver(() => {
+      const r = el.querySelector<HTMLElement>("[data-rail]");
+      if (r && !r.dataset.watched) {
+        r.dataset.watched = "1";
+        r.addEventListener("scroll", measure, { passive: true });
+      }
+      measure();
+    });
+    mo.observe(el, { childList: true, subtree: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const r = el.querySelector<HTMLElement>("[data-rail]");
+    if (r) {
+      r.dataset.watched = "1";
+      r.addEventListener("scroll", measure, { passive: true });
+    }
+    measure();
+    return () => {
+      mo.disconnect();
+      ro.disconnect();
+      el.querySelector<HTMLElement>("[data-rail]")?.removeEventListener("scroll", measure);
+    };
+  }, [measure, noArrows]);
+
+  const page = (dir: 1 | -1) => {
+    const el = rail();
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.86, behavior: smoothOrInstant() });
+  };
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={side === "left" ? "上一屏" : "下一屏"}
-      className={cn(
-        // ⚠️ 窄屏 (<600, 触屏为主) 不出按钮; 宽屏悬停或键盘聚焦时才出现
-        "absolute top-[calc(50%-1.5rem)] hidden size-8 -translate-y-1/2 items-center justify-center",
-        "rounded-full border-[0.5px] border-line bg-raised text-ink shadow-sm",
-        "opacity-0 transition-opacity focus-visible:opacity-100 group-hover/shelf:opacity-100 min-[600px]:flex",
-        side === "left" ? "left-1" : "right-1",
-      )}
-    >
-      <Icon className="size-4" />
-    </button>
+    <section ref={box} className={cn(s.row, className)}>
+      <div className={s.head}>
+        {dot && <i className={s.dot} style={{ background: dot }} aria-hidden />}
+        <h2>{title}</h2>
+        {sub && <span className={s.sub}>{sub}</span>}
+        {more ? (
+          <Link href={more.href} className={s.more}>
+            {more.label}
+            <ChevronRight />
+          </Link>
+        ) : (
+          <span className={s.spacer} />
+        )}
+        {actions}
+        {!noArrows && (
+          <span className={s.arrows}>
+            <button type="button" onClick={() => page(-1)} disabled={edges.start} aria-label={t("prev")}>
+              <ChevronLeft />
+            </button>
+            <button type="button" onClick={() => page(1)} disabled={edges.end} aria-label={t("next")}>
+              <ChevronRight />
+            </button>
+          </span>
+        )}
+      </div>
+      {children}
+    </section>
   );
 }

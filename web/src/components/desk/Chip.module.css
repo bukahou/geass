@@ -1,0 +1,22 @@
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--s2);
+  color: var(--tx);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.chip:hover { background: var(--s3); }
+.count { font-family: var(--f-mono); font-size: 11px; color: var(--tx3); }
+.on { background: var(--tx); color: var(--bg); }
+.on:hover { background: var(--tx); }
+.on .count { color: inherit; opacity: 0.7; }

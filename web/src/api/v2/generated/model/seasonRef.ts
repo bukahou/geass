@@ -14,5 +14,6 @@ import type { Season } from './season';
 export interface SeasonRef {
   year: number;
   season: Season;
+  /** 这一季的作品数 (与点进该季度后的总数同一口径)。 */
   count: number;
 }

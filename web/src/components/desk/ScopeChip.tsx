@@ -1,45 +1,47 @@
 /**
- * 范围胶囊 —— 片库的类型选择、音声的"全部 │ 音声 喊麦 │ 标签…"都是它。
- * 真理源: iOS `ScopeChip`。
- *
- * ⭐ 选中 = 墨底反色 (cta), 未选 = 描边。⛔ 选中态不用琥珀 ——
- *   琥珀只表达"正在进行", "选中了哪个筛选"不是进行中的事。
- * ⚠️ 用 aria-pressed 而不是只靠颜色表达选中: 读屏和色弱用户都要能分辨。
+ * 胶囊: 筛选项 (题材 / 类型 / 主演 …)。选中 = 反色。给 href 渲染成链接 (筛选写在网址里时)。
+ * ⭐ count 是后端给的作品数, 原样显示, ⛔ 前端不算。
  */
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import s from "./Chip.module.css";
 
 interface ScopeChipProps {
-  selected: boolean;
-  onClick: () => void;
-  children: ReactNode;
-  /** 计数 —— ⚠️ 私密入口【不显示】数量 (iOS 设计: 外层不暴露有多少) */
+  selected?: boolean;
+  onClick?: () => void;
+  href?: string;
   count?: number;
-  /** 前置小圆点 —— 目前只有私密入口用 (restricted 紫) */
-  dot?: "restricted";
+  children: ReactNode;
 }
 
-export function ScopeChip({ selected, onClick, children, count, dot }: ScopeChipProps) {
+export function ScopeChip({ selected = false, onClick, href, count, children }: ScopeChipProps) {
+  const body = (
+    <>
+      {children}
+      {count !== undefined && <span className={s.count}>{count}</span>}
+    </>
+  );
+  const cls = cn(s.chip, selected && s.on);
+  if (href !== undefined) {
+    return (
+      <Link href={href} scroll={false} className={cls} aria-current={selected ? "true" : undefined}>
+        {body}
+      </Link>
+    );
+  }
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full border-[0.5px] px-3 py-1 text-caption",
-        "transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        selected
-          ? "border-cta-fill bg-cta-fill text-cta-ink"
-          : "border-line bg-transparent text-muted hover:text-ink",
-      )}
-    >
-      {dot === "restricted" && <span aria-hidden className="size-1.5 rounded-full bg-restricted" />}
-      <span>{children}</span>
-      {count !== undefined && (
-        <span className={cn("font-mono text-numeric", selected ? "opacity-70" : "text-faint")}>
-          {count}
-        </span>
-      )}
+    <button type="button" onClick={onClick} className={cls} aria-pressed={selected}>
+      {body}
     </button>
+  );
+}
+
+/** 一排胶囊 (自动换行) */
+export function ChipRow({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <div className={s.chips} role="group" aria-label={label}>
+      {children}
+    </div>
   );
 }

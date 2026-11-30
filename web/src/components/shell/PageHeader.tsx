@@ -1,36 +1,58 @@
 /**
- * 页头: [头像] eyebrow + 衬线大标题 + 副标题 / 计数 …… 右侧动作。
- * ⭐ 改版 (B5, 按设计稿): 与页面内容同一容器宽度、无分隔线 —— 标题是页面的一部分, 不是一条工具栏。
+ * 页面容器与页头。
+ *
+ *   ‹ 返回        (可选)
+ *   页面标题 104  一句说明                 右侧: 分段切换 / 按钮
+ *
+ * ⭐ 标题是页面的一部分, 不是一条工具栏: 与内容同一容器宽度、没有分隔线。
+ * ⭐ count 是后端给的数量, 原样显示; 取不到就不显示, ⛔ 不显示 0。
  */
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
+import s from "./Page.module.css";
+
+/** 内容区的最大宽度容器 */
+export function Wrap({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={className ? `${s.wrap} ${className}` : s.wrap}>{children}</div>;
+}
 
 export function PageHeader({
-  eyebrow,
   title,
+  count,
   sub,
+  eyebrow,
+  back,
   leading,
   actions,
 }: {
-  eyebrow?: string;
-  title: string;
-  /** 标题右侧的说明或计数 (与标题基线对齐) */
+  title: ReactNode;
+  count?: number;
   sub?: ReactNode;
+  eyebrow?: ReactNode;
+  back?: { href: string; label: string };
   /** 标题左侧 (如歌手头像) */
   leading?: ReactNode;
   actions?: ReactNode;
 }) {
   return (
-    // ⚠️ flex-wrap + 标题最小宽度: 操作区 (如日记的月份按钮) 在窄屏上换到下一行, ⛔ 不把标题挤成一字一行
-    <header className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-3 px-4 pt-6 min-[900px]:px-8">
+    <header className={s.head}>
       {leading}
-      <div className="flex min-w-[min(100%,12rem)] flex-1 flex-col gap-1.5">
-        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 className="font-serif text-page font-black leading-tight text-ink">{title}</h1>
-          {sub && <span className="text-caption text-faint">{sub}</span>}
+      <div className={s.titles}>
+        {back && (
+          <Link href={back.href} className={s.back}>
+            <ChevronLeft />
+            {back.label}
+          </Link>
+        )}
+        {eyebrow && <span className={s.eyebrow}>{eyebrow}</span>}
+        <div className={s.line}>
+          <h1>{title}</h1>
+          {count !== undefined && <span className={s.count}>{count}</span>}
+          {sub && <span className={s.sub}>{sub}</span>}
         </div>
       </div>
-      {actions && <div className="flex items-center gap-1">{actions}</div>}
+      {actions && <div className={s.actions}>{actions}</div>}
     </header>
   );
 }

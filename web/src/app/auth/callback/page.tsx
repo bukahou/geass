@@ -16,6 +16,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Gate, Logo } from "@/components/auth/Gate";
+import { Button } from "@/components/desk";
 import { fetchProfileWithToken } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
@@ -76,21 +78,17 @@ export default function OIDCCallbackPage() {
   }, [login, router, t]);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface px-6 text-center">
+    <Gate bare>
+      <Logo />
       {error ? (
         <>
-          <p className="text-row-title text-ink">{error}</p>
-          <button
-            type="button"
-            onClick={() => router.replace("/login")}
-            className="rounded-full border-[0.5px] border-line px-4 py-1.5 text-caption text-ink hover:bg-sunken"
-          >
-            {t("backToLogin")}
-          </button>
+          <h1>{t("failedTitle")}</h1>
+          <p>{error}</p>
+          <Button onClick={() => router.replace("/login")}>{t("backToLogin")}</Button>
         </>
       ) : (
-        <p className="text-caption text-muted">{t("working")}</p>
+        <p>{t("working")}</p>
       )}
-    </main>
+    </Gate>
   );
 }

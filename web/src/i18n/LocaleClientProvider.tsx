@@ -25,6 +25,11 @@ export function LocaleClientProvider({ children }: { children: React.ReactNode }
     if (cookie === "zh" || cookie === "ja") setLocale(cookie);
   }, []);
 
+  // ⭐ <html lang> 跟着界面语言走: 读屏按它选发音, 日语界面的标题字体也按它换 (globals.css 的 :lang(ja))
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   const setLocaleAndPersist = (newLocale: Locale) => {
     document.cookie = `NEXT_LOCALE=${newLocale};path=/;max-age=31536000`;
     setLocale(newLocale);

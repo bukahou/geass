@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { DomainBrowse } from "@/components/browse/DomainBrowse";
 import { DomainHome } from "@/components/browse/DomainHome";
 import { privateDomain } from "@/components/browse/domains";
-import { ChannelArea } from "@/components/shell/ChannelArea";
+import { Wrap } from "@/components/shell/PageHeader";
 
 export default function Page() {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
@@ -21,10 +21,11 @@ export default function Page() {
 }
 
 function PrivateContent() {
-  return useSearchParams().get("type") ? <DomainBrowse domain={privateDomain} /> : (
-    <>
-      <ChannelArea domain="private" />
+  return useSearchParams().get("type") ? (
+    <DomainBrowse domain={privateDomain} />
+  ) : (
+    <Wrap>
       <DomainHome domain={privateDomain} />
-    </>
+    </Wrap>
   );
 }
