@@ -69,6 +69,9 @@ COPY --from=sharp --chown=node:node /sharp/node_modules/@img ./node_modules/@img
 
 ENV NODE_ENV=production
 ENV PORT=3000
+# 图片缩放要从容器里去 CDN 取原图。Node 的双栈择优连接缺省只给每个地址 250 ms, 握手慢一点 (丢一个 SYN 就要 1 秒)
+# 就放弃 IPv4 改试 IPv6; 集群没有 IPv6 出口 ⇒ 两个都失败, 这张图 500。放宽到 2.5 秒, 并先试 IPv4。
+ENV NODE_OPTIONS="--network-family-autoselection-attempt-timeout=2500 --dns-result-order=ipv4first"
 EXPOSE 3000
 
 USER node

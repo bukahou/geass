@@ -23,16 +23,17 @@ const nextConfig: NextConfig = {
    */
   images: {
     minimumCacheTTL: 604800,
+    // ⭐ 只放行媒体 CDN (https); ⛔ 不放 localhost —— 否则缩放接口会替请求者去取容器内部的地址
     remotePatterns: [
       {
         protocol: "https",
         hostname: "**.bukahou.com",
       },
-      {
-        protocol: "http",
-        hostname: "localhost",
-      },
     ],
+  },
+  experimental: {
+    // 取原图的超时 (缺省 7 秒): 4K 剧照原图有几 MB, CDN 未命中时从源站拉偶尔超过 7 秒, 超时就是一张 500 的图
+    imgOptTimeoutInSeconds: 20,
   },
 };
 
