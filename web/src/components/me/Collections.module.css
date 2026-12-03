@@ -1,4 +1,5 @@
 /* 片单: 一行四张的大卡 (拼图 + 名字 + 件数) */
+.list { margin-top: 30px; display: grid; gap: 18px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; list-style: none; margin: 0; padding: 0; }
 .card {
   position: relative;

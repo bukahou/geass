@@ -126,8 +126,9 @@ function HistoryRow({ state }: { state: PlayState }) {
   const card = state.card!;
   const where = state.isCompleted
     ? t("completed")
-    : state.watchedSeconds !== undefined
-      ? t("watchedAt", { pos: clockLabel(state.watchedSeconds) })
+    : // 看到 0 秒时后端省略 watchedSeconds (零值不出), 与「看到 0:00」是一回事
+      state.watchedSeconds !== undefined || !state.progressPercent
+      ? t("watchedAt", { pos: clockLabel(state.watchedSeconds ?? 0) })
       : `${Math.round(state.progressPercent)}%`;
   // ⭐ 集号只给分集的作品 (卡片带总集数的那几类); 电影后端也记成第 1 集, 不显示
   const meta = [typeLabel(state.mediaType), state.episode && card.totalEpisodes !== undefined ? t("episode", { ep: state.episode }) : null, where].filter(Boolean);

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 片单 (/me/collections) —— 视频片单 / 音乐歌单两段, 每张是一行四张的大卡: 拼图 + 名字 + 件数, 自动的标「自动」。
+ * 片单 (/me/collections) —— 视频片单与音乐歌单同一个网格, 每张是一行四张的大卡: 拼图 + 名字 + 件数, 自动的标「自动」。
  *
  * ⭐ 自动片单 (在追 / 收藏) 与手建片单都由后端给出, 顺序照后端 (内置的在前), 前端不区分着拼。
  * ⭐ 拼图用契约给的预览卡 (previewCards, 最多 3 张): 有几张排几张, ⛔ 不画注定空着的格子;
@@ -13,7 +13,7 @@ import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { listCollections } from "@/api/v2/generated/me/me";
 import type { Collection } from "@/api/v2/generated/model";
-import { Badge, SectionEmpty, SectionFailure, ShelfRow, SIZES, hueOf, imageAttrs, useSection, type SectionState } from "@/components/desk";
+import { Badge, SectionEmpty, SectionFailure, SIZES, hueOf, imageAttrs, useSection, type SectionState } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { useMeHero } from "./meHero";
 import { jstDay } from "./format";
@@ -30,40 +30,38 @@ export function CollectionsPage() {
   const videos = video.state.status === "loaded" ? video.state.data : [];
   const lead = videos.find((c) => c.kind === "manual" && c.previewCards?.length) ?? videos.find((c) => c.previewCards?.length);
   useMeHero({ count: both ? t("nLists", { n: both.length }) : undefined, feature: lead?.previewCards?.[0] ?? null });
+  // ⭐ 视频片单与音乐歌单排在同一个网格里 (视频在前), 不分段; 哪一边取失败只在下面说那一边、只重试那一边
+  const parts: { domain: Domain; state: SectionState<Collection[]>; reload: () => void }[] = [
+    { domain: "video", state: video.state, reload: video.reload },
+    { domain: "music", state: music.state, reload: music.reload },
+  ];
+  const items = parts.flatMap((x) => (x.state.status === "loaded" ? x.state.data.map((c) => ({ c, domain: x.domain })) : []));
+  const loading = parts.some((x) => x.state.status === "loading");
+  const failed = parts.filter((x) => x.state.status === "failed");
   return (
-    <>
-      <CollectionSection first domain="video" title={t("collectionsVideo")} state={video.state} onRetry={video.reload} />
-      <CollectionSection domain="music" title={t("collectionsMusic")} state={music.state} onRetry={music.reload} />
-      <p className={s.fine}>{t("collectionsReadonly")}</p>
-    </>
-  );
-}
-
-function CollectionSection({ title, domain, state, onRetry, first }: { title: string; domain: Domain; state: SectionState<Collection[]>; onRetry: () => void; first?: boolean }) {
-  const t = useTranslations("me");
-  return (
-    <ShelfRow first={first} title={title} sub={state.status === "loaded" ? t("nLists", { n: state.data.length }) : undefined} noArrows>
-      {state.status === "loading" && (
+    <div className={s.list}>
+      {items.length > 0 && (
+        <ul className={s.grid}>
+          {items.map(({ c, domain }) => (
+            <li key={`${domain}-${c.id}`}>
+              <CollectionCard collection={c} domain={domain} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {loading && items.length === 0 && (
         <ul className={s.grid} aria-busy="true">
           {[0, 1, 2, 3].map((i) => (
             <li key={i} className={s.sk} />
           ))}
         </ul>
       )}
-      {state.status === "failed" && <SectionFailure onRetry={onRetry} />}
-      {state.status === "loaded" &&
-        (state.data.length === 0 ? (
-          <SectionEmpty>{t("collectionsEmpty")}</SectionEmpty>
-        ) : (
-          <ul className={s.grid}>
-            {state.data.map((c) => (
-              <li key={c.id}>
-                <CollectionCard collection={c} domain={domain} />
-              </li>
-            ))}
-          </ul>
-        ))}
-    </ShelfRow>
+      {failed.map((x) => (
+        <SectionFailure key={x.domain} onRetry={x.reload} />
+      ))}
+      {both && both.length === 0 && <SectionEmpty>{t("collectionsEmpty")}</SectionEmpty>}
+      <p className={s.fine}>{t("collectionsReadonly")}</p>
+    </div>
   );
 }
 

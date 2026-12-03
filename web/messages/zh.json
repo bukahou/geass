@@ -107,16 +107,14 @@
     "loading": "加载中…",
     "completed": "看完",
     "historyEmpty": "还没有观看记录。",
-    "collectionsVideo": "视频片单",
-    "collectionsMusic": "音乐歌单",
     "collectionsEmpty": "还没有片单。",
     "itemCount": "{n} 件",
     "diary": {
       "empty": "这个月还没有观看记录。",
       "titles": "看了几部",
-      "episodes": "集数",
-      "time": "观看时长",
-      "streak": "连续观看",
+      "episodes": "多少集",
+      "time": "花了多久",
+      "streak": "连续",
       "dayTitle": "{date}: {n} 集",
       "dayHead": "{m} 月 {d} 日",
       "episodesN": "{n} 集",
@@ -139,7 +137,7 @@
       "unitTitles": "部",
       "unitEpisodes": "集",
       "unitDays": "天",
-      "busiestDay": "看得最多的一天",
+      "busiestDay": "最忙的一天",
       "heroSub": "{y} 年 {m} 月看了 {titles} 部、{episodes} 集"
     },
     "perm": {
@@ -149,7 +147,7 @@
       "user:manage": "人员管理"
     },
     "status": {
-      "active": "账号正常",
+      "active": "正常",
       "banned": "已封禁",
       "inactive": "已停用"
     },
@@ -158,7 +156,7 @@
       "email": "邮箱",
       "verified": "已验证",
       "unverified": "未验证",
-      "createdAt": "注册于",
+      "createdAt": "注册日期",
       "permissions": "权限",
       "noPermissions": "还没有被授予任何权限",
       "deviceCount": "{n} 台",
@@ -515,7 +513,7 @@
       "hanmai": "喊麦"
     },
     "typeHeading": "类型",
-    "tagHeading": "标签",
+    "tagHeading": "题材",
     "facet": {
       "actress": "主演"
     },
