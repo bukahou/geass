@@ -1,33 +1,17 @@
-"use client";
-
 /**
- * 视频作品页 /video/{type}/{id}。
+ * 视频作品页 /video/{type}/{id} (带 ?play=1 就是播放态)。
  *
- * ⚠️ 路由参数是用户可控的输入: type 不在视频领域里、id 不是正整数 ⇒ 直接显示"找不到",
- *   ⛔ 不拿去打接口。推荐端点与标签去处取自 videoDomain (与首页 / 浏览页同一份配置)。
+ * ⚠️ 路由参数是用户可控的输入: type 不在视频领域里、id 不是正整数 ⇒ 404, ⛔ 不拿去打接口。
+ * ⭐ 在服务端判: 返回真正的 404 状态码, 也不让客户端组件在服务端渲染时抛「找不到」(那样水合时会多一次报错)。
  */
-import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { SectionEmpty } from "@/components/desk";
+import { notFound } from "next/navigation";
 import { sourceOf } from "@/components/browse/domain";
 import { videoDomain } from "@/components/browse/domains";
-import { WorkView } from "@/components/work/WorkView";
+import { VideoWork } from "./VideoWork";
 
-export default function Page() {
-  const t = useTranslations("work");
-  const params = useParams<{ type: string; id: string }>();
-  const src = sourceOf(videoDomain, params.type);
-  const id = Number(params.id);
-  if (!src || !Number.isInteger(id) || id <= 0) {
-    return <SectionEmpty title={t("notFound")} />;
-  }
-  return (
-    <WorkView
-      mediaType={src.mediaType}
-      mediaId={id}
-      loadRelated={src.related}
-      tagHref={(tag) => videoDomain.browseHref(src.mediaType, { tag })}
-      backHref={videoDomain.browseHref(src.mediaType)}
-    />
-  );
+export default async function Page({ params }: { params: Promise<{ type: string; id: string }> }) {
+  const { type, id } = await params;
+  const mediaId = Number(id);
+  if (!sourceOf(videoDomain, type) || !Number.isInteger(mediaId) || mediaId <= 0) notFound();
+  return <VideoWork type={type} id={mediaId} />;
 }

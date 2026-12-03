@@ -1,0 +1,40 @@
+/* 观看历史「全部记录」: 按天分组的行 */
+.day { margin: 26px 0 8px; font-size: 14px; font-weight: 700; color: var(--tx2); }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1.7fr) minmax(120px, 1fr) 56px;
+  gap: 18px;
+  align-items: center;
+  padding: 8px 18px 8px 8px;
+  border-radius: 14px;
+  transition: background-color 0.2s;
+}
+.row:hover { background: var(--s1); }
+
+.thumb { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 9px; background: var(--s2); }
+.thumb > img { width: 100%; height: 100%; object-fit: cover; object-position: center 28%; }
+.po .back { position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px); object-fit: cover; filter: blur(12px) brightness(0.6); }
+.po .poster { position: absolute; left: 50%; top: 0; translate: -50% 0; width: auto; height: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
+
+.ht { display: grid; gap: 2px; min-width: 0; }
+.ht b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ht small { font-size: 13px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 4px; border-radius: 4px; background: var(--s3); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--ac); }
+.at { font: 400 12px/1 var(--f-mono); color: var(--tx3); text-align: right; }
+.note { padding: 22px 0; text-align: center; font-size: 13px; color: var(--tx3); }
+
+/* 占位: 与真实的行同形 */
+.skRow { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 18px; align-items: center; padding: 8px; }
+.sk { display: block; border-radius: 9px; background: var(--s2); }
+.sk:first-child { aspect-ratio: 16 / 9; }
+.sk:last-child { height: 14px; width: 42%; border-radius: 6px; }
+
+@media (max-width: 820px) {
+  .row { grid-template-columns: 104px minmax(0, 1fr) auto; gap: 12px; padding: 6px 8px 6px 6px; }
+  .bar { display: none; }
+  .ht b { font-size: 14px; }
+  .ht small { font-size: 12px; }
+  .skRow { grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+}

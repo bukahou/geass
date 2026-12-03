@@ -46,7 +46,11 @@ func (a *API) ListAlbumsByIDs(ctx context.Context, req *connect.Request[musicv1.
 }
 
 func (a *API) ListAlbumsByOrder(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByOrderRequest]) (*connect.Response[musicv1.ListAlbumsByOrderResponse], error) {
-	p, err := a.svc.ListAlbumsByOrder(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	group, err := albumGroupFromProto(req.Msg.GetGroup())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	p, err := a.svc.ListAlbumsByOrder(ctx, group, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -55,7 +59,11 @@ func (a *API) ListAlbumsByOrder(ctx context.Context, req *connect.Request[musicv
 
 func (a *API) ListAlbumsByArtist(ctx context.Context, req *connect.Request[musicv1.ListAlbumsByArtistRequest]) (*connect.Response[musicv1.ListAlbumsByArtistResponse], error) {
 	m := req.Msg
-	p, err := a.svc.ListAlbumsByArtist(ctx, m.GetArtist(), int(m.GetPage()), int(m.GetPageSize()))
+	group, err := albumGroupFromProto(m.GetGroup())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	p, err := a.svc.ListAlbumsByArtist(ctx, m.GetArtist(), group, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -100,6 +108,8 @@ func (a *API) ListArtists(ctx context.Context, req *connect.Request[musicv1.List
 	for _, v := range items {
 		out = append(out, &musicv1.ArtistSummary{
 			Id: v.ID, Name: v.Name, AlbumCount: int32(v.AlbumCount), CoverUrl: v.CoverURL,
+			SongCount: int32(v.SongCount), FirstYear: int32(v.FirstYear), LastYear: int32(v.LastYear),
+			Country: v.Country,
 		})
 	}
 	return connect.NewResponse(&musicv1.ListArtistsResponse{Items: out}), nil

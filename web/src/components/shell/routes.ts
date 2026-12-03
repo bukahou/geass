@@ -1,30 +1,31 @@
 /**
- * 全站的导航结构与地址 —— ⭐ 唯一一份, 顶栏 / 头像菜单 / 作品链接都从这里取。
+ * 全站的导航结构与地址 —— ⭐ 唯一一份, 左边栏 / 头像菜单 / 「我的」页签 / 作品链接都从这里取。
  *
- * # 顶层按【内容类型】切
- *   动漫 / 电影 / 剧集 / 音乐 (+ 有权限时的私密)。访客打开就是内容; 个人的东西 (历史 / 收藏 / 在追 /
- *   片单 / 日记) 收在头像菜单里, ⛔ 不进主导航: 网页打开时多半还没登录, 主导航只放内容。
+ * # 主导航按【内容类型】切
+ *   动画 / 电影 / 剧集 / 音乐 (+ 有权限时的私密)。访客打开就是内容; 个人的东西 (历史 / 在追 / 收藏 /
+ *   片单 / 日记) 登录后才出现 (左边栏「我的」一组、窄屏的头像菜单)。
  *
  * # 地址按领域分前缀
  *   /video/{type}/{id}   /music/album/{id}   /private/{type}/{id}
  * ⭐ 网址本身就说明了它属于哪个领域; 私密内容全部落在 /private/* 下, 整棵 /private 要求认证与权限。
  */
-import type { MediaType } from "@/api/v2/generated/model";
+import type { ContentDomain, MediaType } from "@/api/v2/generated/model";
 import { privateDomain } from "@/components/browse/domains";
 
 export const PERM_ADULT = "content:adult";
 
 /**
  * 「我的」各页签 / 头像菜单里的个人入口 —— ⭐ 唯一一份, 两处都从这里取。
- * ⭐ 先是作品 (历史 / 追番 / 收藏 / 片单 / 日记), 再是账号 (设备 / 个人信息 / 人员管理): 「我的」也以内容为主。
- * ⭐ /me 本身落到历史 (见 app/me/page.tsx)。
- * ⭐ 人员管理只放基础的、与 iOS 看齐, 只对持 user:manage 的账号出现 (渲染判断, 门禁在网关)。
+ * ⭐ 先是作品 (观看历史 / 在追 / 收藏 / 片单 / 日记), 再是账号 (个人信息 / 登录设备 / 人员管理)。
+ * ⭐ /me 本身落到观看历史 (见 app/me/page.tsx)。
+ * ⭐ 人员管理只对持 user:manage 的账号出现 (渲染判断, 门禁在网关)。
+ * ⭐ 头像菜单: 宽屏只放账号一组 (作品一组在左边栏); 窄屏没有左边栏, 两组都放。
  */
 export interface MeLink {
-  key: "history" | "follows" | "favorites" | "collections" | "diary" | "sessions" | "profile" | "users";
+  key: "history" | "follows" | "favorites" | "collections" | "diary" | "profile" | "sessions" | "users";
   href: string;
   requires?: string;
-  /** 菜单里分组: 作品 / 账号 */
+  /** 分组: 作品 / 账号 */
   group: "works" | "account";
 }
 
@@ -34,8 +35,8 @@ export const ME_LINKS: MeLink[] = [
   { key: "favorites", href: "/me/favorites", group: "works" },
   { key: "collections", href: "/me/collections", group: "works" },
   { key: "diary", href: "/me/diary", group: "works" },
-  { key: "sessions", href: "/me/sessions", group: "account" },
   { key: "profile", href: "/me/profile", group: "account" },
+  { key: "sessions", href: "/me/sessions", group: "account" },
   { key: "users", href: "/me/users", requires: "user:manage", group: "account" },
 ];
 
@@ -74,6 +75,12 @@ export function facetHref(mediaType: MediaType, field: string, value: string, la
  * ⭐ 在私密区里搜 = 私密搜索 (/private/search, 套着私密区的权限与隐私遮罩); 其余地方 = 公开搜索。
  *   ⛔ 公开搜索页上永远不会出现私密结果 (后端按 domain 分, 见契约 /api/v2/search)。
  */
+export function searchPageHref(domain: ContentDomain, q: string, type?: string): string {
+  const p = new URLSearchParams({ q });
+  if (type) p.set("type", type);
+  return `${domain === "private" ? "/private/search" : "/search"}?${p}`;
+}
+
 /**
  * 要登录才能进的页面 (免登录浏览, 用户 2026-10-11 裁定): 「我的」、私密区。
  * ⭐ 今天一部 (/today) 2026-10-11 起访客也能看: 接口搬到 /browse/today (可选登录), 访客按日期挑。

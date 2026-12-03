@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { BrowseByFacetAlbumGroup } from './browseByFacetAlbumGroup';
 import type { CursorParameter } from './cursorParameter';
 import type { FacetField } from './facetField';
 import type { LimitParameter } from './limitParameter';
@@ -46,4 +47,10 @@ export type BrowseByFacetParams = {
    * @maxLength 512
    */
   cursor?: CursorParameter;
+  /**
+   * ⛔ 【仅 mediaType=album 有效】, 其余类型传了返回 400。
+   * albums = 专辑 (album_type 为 album); singles = 其余全部 (单曲 / EP / 合辑 / 原声 / 其它)。
+   * 缺省 = 不分。⭐ 分组在服务端做, 每组各自分页 —— ⛔ 客户端不要拆已经取到的那一页。
+   */
+  albumGroup?: BrowseByFacetAlbumGroup;
 };

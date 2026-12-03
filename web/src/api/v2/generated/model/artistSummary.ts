@@ -23,4 +23,12 @@ export interface ArtistSummary {
      * ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
      */
   coverUrl: string;
+  /** 他作为主歌手的歌曲数 (与 /browse/song?artist= 同一口径)。 */
+  songCount?: number;
+  /** 他作为主歌手的专辑里最早的发行年份; 都不知道发行日时省略。 */
+  firstYear?: number;
+  /** 同上, 最晚的发行年份。 */
+  lastYear?: number;
+  /** ISO 3166 地区码 (如 CN); 不知道时省略。客户端按界面语言显示叫法。 */
+  country?: string;
 }

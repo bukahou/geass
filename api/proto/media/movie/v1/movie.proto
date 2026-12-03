@@ -153,8 +153,34 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下评分最高 (同分 id 最大) 那部的横版剧照, 没有横版剧照时取封面; 都没有时为空串。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
+
+// ListReleaseYearCounts: 按上映日 (release_date) 的年份统计作品数, 年份升序; 上映日未知的不计。
+message ListReleaseYearCountsRequest {}
+message YearCount {
+  int32 year = 1;
+  int32 count = 2;
+}
+message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
+
+// ListTopDirectors: 作品最多的几位导演, 顺序 (count DESC, director ASC)。
+//
+// ⭐ director 是逗号多值, 每位各算一次; 拆法与 ListUsedDirectors 相同,
+// 每个取值都能原样交给 ListByDirector (FIND_IN_SET) 查到同样多的作品。
+// image_url 是这些作品里评分最高 (同分 id 最大) 那部的横版剧照, 没有横版剧照时取封面; 都没有时为空串。
+message ListTopDirectorsRequest {
+  // limit 取前几个; <=0 时按 8。
+  int32 limit = 1;
+}
+message DirectorCount {
+  string director = 1;
+  int32 count = 2;
+  string image_url = 3;
+}
+message ListTopDirectorsResponse { repeated DirectorCount items = 1; }
 
 // ListByDirector / ListByActor: FIND_IN_SET 逗号 token 精确匹配。
 message ListByDirectorRequest {
@@ -239,6 +265,10 @@ service MovieService {
   rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
   rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);
+
+  // 统计
+  rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各上映年份的作品数
+  rpc ListTopDirectors(ListTopDirectorsRequest) returns (ListTopDirectorsResponse);                // 作品最多的导演 (带配图)
 
   // Tag ID
 

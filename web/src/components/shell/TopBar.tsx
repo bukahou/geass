@@ -1,58 +1,45 @@
 "use client";
 
 /**
- * 顶栏: 站名 · 按内容分的导航 (动漫 / 电影 / 剧集 / 音乐, 带数量) · 搜索 · 明暗 · 登录或头像。
+ * 顶栏。
  *
- * ⭐ 访客状态就是正稿: 导航只有内容, 没有个人入口; 登录后「登录」换成头像 (个人的东西都在头像菜单里)。
- * ⭐ 私密入口只对有 content:adult 的人显示 —— 入口本身也是信息 ("这里有私密内容")。
- * ⭐ 首页顶部透明, 压在主打位的封面氛围光上; 往下滚或在别的页面是磨砂实底。
+ * ≥821 宽: 左边是「现在在哪」(页面声明, 见 chrome.ts), 右边是搜索与登录 / 头像 —— 分类导航在左边栏。
+ * ≤820 宽: 没有左边栏, 顶栏两行: 站名 · 搜索 · 外观 · 登录, 第二行是可横滑的分类。
+ *
+ * ⭐ 页面顶端透明, 压在每页的深色头部上 (所以透明时字是浅色的, 浅色外观下也一样); 滚过 24px 换成毛玻璃实底。
+ * ⭐ 私密入口只对有 content:adult 的人显示 (窄屏第二行)。
  * ⚠️ 读了 useSearchParams (当前在哪一类), 外壳里用 <Suspense> 包着它。
  */
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Contrast, Moon, Search, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { MediaType } from "@/api/v2/generated/model";
 import { buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { useAuthStore } from "@/store/authStore";
 import { AccountMenu } from "./AccountMenu";
+import { useChrome } from "./chrome";
+import { CONTENT_NAV, useCurrentNav } from "./nav";
 import { PERM_ADULT, loginHref } from "./routes";
-import { videoDomain } from "@/components/browse/domains";
 import { useSearchUi } from "./searchUi";
 import { useTheme } from "./theme";
 import { useLibraryCounts } from "./useLibraryCounts";
 import { usePermissions } from "./usePermissions";
 import s from "./TopBar.module.css";
 
-const VIDEO_TYPES: MediaType[] = videoDomain.types.map((x) => x.mediaType);
-
-/** 当前在哪一项 —— /video?type=x、/video/x/123、/video/by?type=x 都算 x */
-function currentNav(pathname: string, type: string | null): string {
-  if (pathname.startsWith("/music")) return "music";
-  if (pathname.startsWith("/private")) return "private";
-  if (pathname.startsWith("/video")) {
-    const fromPath = pathname.split("/")[2];
-    return (VIDEO_TYPES as string[]).includes(fromPath) ? fromPath : (type ?? "");
-  }
-  return "";
-}
-
 export function TopBar() {
   const t = useTranslations("nav");
   const typeLabel = useMediaTypeLabel();
   const pathname = usePathname();
-  const type = useSearchParams().get("type");
+  const current = useCurrentNav();
   const counts = useLibraryCounts();
   const can = usePermissions();
   const authed = useAuthStore((st) => st.isAuthenticated);
+  const crumbs = useChrome((st) => st.crumbs);
   const openSearch = useSearchUi((st) => st.setOpen);
   const { choice, cycle } = useTheme();
-  const current = currentNav(pathname, type);
-  const home = pathname === "/";
 
-  // 首页顶部透明 (压在主打位上), 滚过一点就换成实底
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
@@ -61,26 +48,44 @@ export function TopBar() {
     return () => window.removeEventListener("scroll", on);
   }, []);
 
-  const items: { key: string; href: string; label: string; count?: number; priv?: boolean }[] = [
-    ...VIDEO_TYPES.map((mt) => ({ key: mt, href: `/video?type=${mt}`, label: typeLabel(mt), count: counts?.get(mt) })),
-    { key: "music", href: "/music", label: t("music"), count: counts?.get("album") },
-    ...(can(PERM_ADULT) ? [{ key: "private", href: "/private", label: t("private"), priv: true }] : []),
-  ];
+  // 窄屏第二行: 内容分类 (不含首页 —— 站名就是首页) + 有权限时的私密
+  const rowTwo = CONTENT_NAV.filter((it) => it.key !== "home");
   const ThemeIcon = choice === "light" ? Sun : choice === "dark" ? Moon : Contrast;
 
   return (
-    <header className={cn(s.top, (!home || scrolled) && s.solid)}>
+    <header className={cn(s.top, scrolled && s.solid)}>
       <div className={s.inner}>
         <Link href="/" className={s.logo} aria-label={t("home")}>
           geass<i aria-hidden />
         </Link>
+        <nav className={s.crumbs} aria-label={t("whereAmI")}>
+          {crumbs.map((c, i) =>
+            i === crumbs.length - 1 || !c.href ? (
+              <b key={i}>{c.label}</b>
+            ) : (
+              <span key={i}>
+                <Link href={c.href}>{c.label}</Link>
+                <i aria-hidden>/</i>
+              </span>
+            ),
+          )}
+        </nav>
         <nav className={s.nav} aria-label={t("label")}>
-          {items.map((it) => (
-            <Link key={it.key} href={it.href} className={it.priv ? s.priv : undefined} aria-current={it.key === current ? "page" : undefined}>
-              {it.label}
-              {it.count !== undefined && <small>{it.count}</small>}
+          {rowTwo.map((it) => {
+            const label = it.key === "music" ? t("music") : typeLabel(it.mediaType!);
+            const n = it.mediaType ? counts?.get(it.mediaType) : undefined;
+            return (
+              <Link key={it.key} href={it.href} aria-current={current === it.key ? "page" : undefined}>
+                {label}
+                {n !== undefined && <small>{n}</small>}
+              </Link>
+            );
+          })}
+          {authed && can(PERM_ADULT) && (
+            <Link href="/private" className={s.priv} aria-current={current === "private" ? "page" : undefined}>
+              {t("private")}
             </Link>
-          ))}
+          )}
         </nav>
         <div className={s.right}>
           <button type="button" className={s.search} onClick={() => openSearch(true)} title={t("searchHint")}>
@@ -94,7 +99,7 @@ export function TopBar() {
           {authed ? (
             <AccountMenu />
           ) : (
-            <Link href={loginHref(pathname)} className={buttonClass({ variant: "pri", size: "sm" })}>
+            <Link href={loginHref(pathname)} className={cn(buttonClass({ variant: "pri", size: "sm" }), s.login)}>
               {t("login")}
             </Link>
           )}

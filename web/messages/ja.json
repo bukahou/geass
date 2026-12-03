@@ -17,7 +17,23 @@
       "auto": "システム",
       "light": "ライト",
       "dark": "ダーク"
-    }
+    },
+    "whereAmI": "現在地",
+    "newN": "新着 {n}",
+    "afterLogin": "ログインすると",
+    "loginPerks": "どこまで観たかを覚え、フォロー中の作品に新しい話が来たら印が付きます。お気に入りとリストも使えます。",
+    "appearance": "外観",
+    "accountSub": "プロフィールと端末",
+    "guest": "ゲスト",
+    "guestSub": "公開ライブラリはすべて観られます",
+    "tagline": "自分のライブラリ：アニメ、映画、ドラマ、音楽。開けばすぐ観られて聴けます。",
+    "browse": "探す",
+    "perkResume": "どこまで観たかを覚える",
+    "perkFollow": "フォロー中の作品の新しい話に印",
+    "perkCollect": "お気に入りとリスト",
+    "display": "表示",
+    "keys": "<kbd>/</kbd> で検索 · <kbd>Esc</kbd> で閉じる",
+    "siteName": "geass ウェブ版"
   },
   "mediaType": {
     "anime": "アニメ",
@@ -51,11 +67,20 @@
         "profile": "ログインは成功しましたが、ユーザー情報を取得できませんでした。再試行してください",
         "unknown": "ログインが完了していません"
       },
-      "failedTitle": "ログインできませんでした"
+      "failedTitle": "ログインできませんでした",
+      "workingHint": "もうすぐ終わります。終わったら元のページに戻ります。"
     },
     "title": "ログイン",
-    "hint": "ログインしなくても視聴できます。ログインすると続きから再生でき、フォローやお気に入りも使えます。初回ログイン時にアカウントが作成されます。",
-    "later": "ログインせずに見る"
+    "hint": "公開ライブラリはログインしなくても観られ、聴けます。ログインすると次の 3 つが使えます：",
+    "later": "ログインせずに見て回る",
+    "headline1": "ログインすると",
+    "headline2": "続きから観られる",
+    "perks": {
+      "resume": { "title": "続きから再生", "text": "どの作品も何話の何分まで観たかを覚えます" },
+      "follow": { "title": "フォロー", "text": "フォロー中の作品に新しい話が出ると印が付きます" },
+      "collect": { "title": "お気に入りとリスト", "text": "また観たい作品をまとめておけます" }
+    },
+    "firstTime": "初回ログイン時にアカウントが作成されます。"
   },
   "video": {
     "relative": {
@@ -86,7 +111,6 @@
     "collectionsMusic": "音楽プレイリスト",
     "collectionsEmpty": "まだリストがありません。",
     "itemCount": "{n} 件",
-    "collectionNotFound": "このリストは見つかりません。",
     "diary": {
       "empty": "この月の視聴記録はまだありません。",
       "titles": "作品数",
@@ -115,7 +139,8 @@
       "unitTitles": "作品",
       "unitEpisodes": "話",
       "unitDays": "日",
-      "busiestDay": "いちばん観た日"
+      "busiestDay": "いちばん観た日",
+      "heroSub": "{y}年{m}月は {titles} 作品・{episodes} 話を視聴"
     },
     "perm": {
       "all": "スーパー管理者（全権限）",
@@ -154,10 +179,11 @@
       "lastActive": "最終利用 {when}",
       "signedIn": "ログイン {date}",
       "expires": "有効期限 {date}",
-      "showAll": "残り {n} 台をすべて表示"
+      "showAll": "残り {n} 台をすべて表示",
+      "countShort": "{n} 台",
+      "hint": "IP は先頭の 2 つだけ表示します。{n} 台を超えると折りたたみます。"
     },
-    "newEpisodes": "新着 {n} 話",
-    "updatedToEp": "{latest} 話まで更新",
+    "newEpisodes": "新着 +{n}",
     "autoCollection": "自動リスト（{name}）は自動で管理されるため、手動で外せません。",
     "remove": "外す",
     "removedFromCollection": "「{title}」をリストから外しました",
@@ -195,10 +221,10 @@
       "noteSelf": "自分の行には操作がありません —— 権限と状態は別の管理者が変更します。",
       "noteManager": "「ユーザー管理」を持つアカウントの状態はここでは変更しません —— 先に権限を外してください。",
       "noteStar": "「全権限」のアカウントは画面から権限を変更できません。",
-      "ban": "停止"
+      "ban": "停止",
+      "countShort": "{n} 人"
     },
     "privateMine": "マイプライベート",
-    "watchedEp": "EP {ep} まで",
     "unknownDay": "日付不明",
     "collectionsReadonly": "リストの作成・名前の変更・追加はアプリで行えます。Web では閲覧と、自分で作ったリストからの削除ができます。",
     "auto": "自動",
@@ -206,14 +232,34 @@
     "favoritesEmpty": "お気に入りはまだありません。作品ページで「お気に入り」を押すとここに表示されます。",
     "followsEmpty": "フォロー中の作品はまだありません。作品ページで「フォロー」を押すと、新しい話が出たときにここに表示されます。",
     "updates": "更新あり",
-    "updatedToOnly": "{latest} 話まで更新",
-    "updatedTo": "{latest} 話まで更新 · {watched} 話まで視聴",
-    "watchedUnknown": "進捗不明",
+    "updatedToOnly": "第 {latest} 話まで更新",
+    "updatedTo": "第 {latest} 話まで更新、第 {watched} 話まで視聴",
+    "watchedUnknown": "視聴話数不明",
     "confirmRemove": "削除しますか？",
     "unfinished": "途中まで観た作品",
     "allHistory": "すべての記録",
     "followingAll": "フォロー中の作品",
-    "theme": "テーマ"
+    "theme": "外観",
+    "themeHint": "この端末に保存されます",
+    "only": "表示",
+    "episode": "第 {ep} 話",
+    "episodeRange": "第 {from}–{to} 話",
+    "watchedAt": "{pos} まで視聴",
+    "leftTime": "残り {time}",
+    "dur": { "m": "{m} 分", "h": "{h} 時間", "hm": "{h} 時間 {m} 分" },
+    "today": "今日",
+    "yesterday": "昨日",
+    "nTitles": "{n} 作品",
+    "nLists": "{n} 件",
+    "unfinishedN": "途中の作品 {n} 本",
+    "lastPlayed": "最後に観たのは{when}",
+    "byDay": "日ごと・新しい順",
+    "updatesN": "{n} 作品に新しい話",
+    "updatesSub": "{n} 作品・新しい順",
+    "updatedOn": "{date} 更新",
+    "allCollections": "すべてのリスト",
+    "collectionEmpty": "このリストにはまだ作品がありません。",
+    "privateMineSub": "プライベートの記録はここだけに表示され、マイコンテンツには出ません"
   },
   "permission": {
     "title": "このページには追加の権限が必要です",
@@ -222,21 +268,77 @@
   },
   "work": {
     "play": "再生",
-    "resume": "続きを観る",
-    "resumeEp": "続きを観る EP {ep}",
-    "nowPlaying": "再生中 · EP {ep}",
+    "resumeEp": "第 {ep} 話の続きから",
+    "resumeEpAt": "第 {ep} 話の続きから · {time}",
+    "resumeFrom": "{time} から続きを観る",
     "favorite": "お気に入り",
     "favorited": "お気に入り済み",
     "follow": "フォロー",
     "following": "フォロー中",
-    "actionFailed": "うまくいきませんでした。もう一度お試しください。",
-    "episodes": "エピソード",
-    "stills": "スチル",
-    "notFound": "この作品は見つかりません。",
+    "actionFailed": "保存できなかったため、元に戻しました",
     "meta": {
-      "completedEps": "全 {n} 話",
-      "ongoingEps": "{n} 話まで更新",
-      "eps": "{n} 話"
+      "eps": "{n} 話",
+      "perEp": "1 話 {d}"
+    },
+    "tagline": "「{text}」",
+    "epN": "第 {ep} 話",
+    "epTitled": "第 {ep} 話 · {title}",
+    "nextEp": "次の話",
+    "closePlayer": "プレイヤーを閉じる",
+    "seen": "視聴済み",
+    "watchedTo": "{time} まで視聴",
+    "facts": "作品情報",
+    "listSep": "、",
+    "people": "{n} 人",
+    "stillsCount": "{n} 枚",
+    "nav": {
+      "label": "このページの内容",
+      "episodes": "エピソード",
+      "intro": "あらすじ",
+      "credits": "キャスト・スタッフ",
+      "production": "制作",
+      "cast": "出演",
+      "stills": "スチル",
+      "related": "関連作品"
+    },
+    "info": {
+      "titleOriginal": "原題",
+      "titleJp": "日本語タイトル",
+      "titleEn": "英語タイトル",
+      "format": "形式",
+      "animeSeason": "放送時期",
+      "seasonNumber": "シーズン",
+      "released": "公開",
+      "premiered": "放送開始",
+      "ended": "放送終了",
+      "episodes": "話数",
+      "episodeRuntime": "1 話",
+      "runtime": "上映時間",
+      "studio": "スタジオ",
+      "director": "監督",
+      "writer": "脚本",
+      "country": "国・地域",
+      "language": "言語",
+      "resolution": "画質",
+      "rating": "評価",
+      "imdb": "IMDb"
+    },
+    "count": {
+      "episodes": "{n} 話",
+      "seasonNumber": "シーズン {n}"
+    },
+    "role": {
+      "studio": "スタジオ",
+      "director": "監督",
+      "writer": "脚本",
+      "actor": "出演"
+    },
+    "season": {
+      "format": "{y}年{s}",
+      "winter": "冬",
+      "spring": "春",
+      "summer": "夏",
+      "autumn": "秋"
     },
     "duration": {
       "hm": "{h} 時間 {m} 分",
@@ -273,15 +375,13 @@
       "sameArtist": "同じアーティスト",
       "sameCategory": "同じカテゴリ"
     },
-    "unavailable": "再生できません（変換中）",
-    "progressUnavailable": "視聴位置を取得できません。今回は最初から再生し、視聴位置も記録しません",
-    "fromFirst": "第 1 話から",
+    "unavailable": "まだ再生できません",
+    "progressUnavailable": "視聴位置を取得できないため、今回は視聴位置を記録しません。再読み込みすると再試行します。",
+    "fromFirst": "第 1 話から再生",
     "collapse": "閉じる",
-    "expand": "開く",
-    "resumeAt": "EP {ep} まで視聴",
-    "gallery": "ギャラリー ›",
-    "stillN": "スチル {n}",
-    "expandAll": "全 {n} 枚を表示 ▾",
+    "expand": "続きを読む",
+    "stillN": "{n} 枚目",
+    "expandAll": "全 {n} 枚を表示",
     "close": "閉じる",
     "prevStill": "前へ",
     "nextStill": "次へ",
@@ -292,9 +392,7 @@
     "followed": "フォローしました",
     "favoritedToast": "お気に入りに追加しました",
     "crumb": "現在地",
-    "resumeBadge": "続きから",
-    "guestHint": "ログインすると続きから再生できます。",
-    "login": "ログイン",
+    "guestHint": "ログインしなくても観られます。フォロー・お気に入り・視聴位置の記録には<login>ログイン</login>が必要です。",
     "completed": "完結",
     "airing": "放送中"
   },
@@ -321,7 +419,16 @@
     "album": {
       "playAll": "すべて再生",
       "trackCount": "{n} 曲",
-      "notFound": "このアルバムは見つかりません。",
+      "lyrics": "歌詞",
+      "lyricsMark": "詞",
+      "hasLyrics": "歌詞あり",
+      "noLyrics": "この曲には歌詞がありません。",
+      "notPlayable": "このアルバムの曲はまだ変換が終わっていないため、再生できません。",
+      "related": {
+        "sameArtist": "同じアーティスト",
+        "sameCategory": "同じジャンル",
+        "artistPage": "アーティストページ"
+      },
       "types": {
         "album": "アルバム",
         "ep": "EP",
@@ -331,36 +438,66 @@
         "other": "その他"
       }
     },
+    "tabs": {
+      "home": "おすすめ",
+      "albums": "すべてのアルバム",
+      "songs": "すべての曲"
+    },
     "home": {
       "today": "今日の一枚",
-      "play": "再生",
+      "play": "このアルバムを聴く",
       "shuffle": "シャッフル再生",
       "artists": "アーティスト",
       "albumCount": "{n} 枚",
+      "albumN": "アルバム {n} 枚",
       "allAlbums": "すべてのアルバム",
       "allSongs": "すべての曲",
-      "albums": "アルバム",
       "playAll": "すべて再生",
       "reshuffle": "入れ替え",
       "title": "音楽",
-      "sub": "アルバム・アーティスト・曲",
+      "heroSub": "アーティスト {n} 組 · 1 曲選べばすぐ再生",
+      "heroSubPlain": "アルバム・アーティスト・曲 · 1 曲選べばすぐ再生",
+      "latest": "新しいアルバム",
+      "byRelease": "発売日の新しい順",
+      "artistAlbums": "{name} のアルバム",
+      "artistPage": "アーティストページ",
+      "peopleN": "{n} 組",
       "songs": "曲",
       "artistsN": "{n} 組のアーティスト",
       "playFailed": "再生できませんでした。もう一度お試しください。"
     },
     "artist": {
       "eyebrow": "アーティスト",
-      "albumCount": "{n} 枚のアルバム"
+      "eyebrowCountry": "アーティスト · {country}",
+      "albumCount": "{n} 枚のアルバム",
+      "statAlbums": "アルバム",
+      "statSongs": "曲",
+      "statYears": "発売年",
+      "playAll": "すべて再生",
+      "playFailed": "再生できませんでした。もう一度お試しください。",
+      "songs": "曲",
+      "songsN": "{n} 曲",
+      "allSongs": "全 {n} 曲",
+      "albums": "アルバム",
+      "singles": "シングル・EP",
+      "zhangN": "{n} 枚"
     },
     "albums": {
-      "title": "すべてのアルバム",
-      "byRelease": "発売日順"
+      "sub": "すべてのアルバム · 発売日の新しい順",
+      "only": "表示",
+      "all": "すべて",
+      "group": {
+        "albums": "アルバム",
+        "singles": "シングル・EP"
+      }
     },
     "songs": {
-      "title": "すべての曲",
       "empty": "まだ曲がありません。",
       "loadingMore": "読み込み中…",
-      "sub": "1 曲 1 行、収録アルバムを後ろに表示"
+      "sub": "すべての曲 · 選んだ曲から順に再生",
+      "subArtist": "{name} の曲 · 選んだ曲から順に再生",
+      "onlyArtist": "{name} のみ",
+      "playFromTop": "最初から再生"
     }
   },
   "browse": {
@@ -392,20 +529,53 @@
     },
     "dateUnknown": "発売日不明",
     "dateUnknownDivider": "ここから発売日不明",
-    "view": {
-      "season": "シーズン",
+    "views": {
+      "home": "おすすめ",
+      "season": "シーズン別",
       "rating": "評価順",
-      "tags": "タグ"
+      "tags": "ジャンル別",
+      "released": "最新公開",
+      "recent": "新着"
     },
     "viewHint": {
-      "season": "シーズン別、新しい順",
-      "rating": "評価の高い順",
-      "tags": "ジャンルから探す"
+      "anime": {
+        "season": "下へスクロールすると過去のシーズンへ",
+        "rating": "評価の高い順",
+        "tags": "ジャンルを選ぶ"
+      },
+      "movie": {
+        "released": "公開日の新しい順",
+        "recent": "ライブラリに追加した新しい順",
+        "rating": "評価の高い順"
+      },
+      "drama": {
+        "all": "ライブラリのドラマはすべてこのページに"
+      }
     },
     "sortHint": {
       "added": "追加日の新しい順",
       "released": "公開日の新しい順"
     },
+    "seasonFact": "{year}年{season}の新作は {n} 作品",
+    "releasedFact": "最新公開は『{title}』",
+    "seasonAll": "シーズン別にすべて見る",
+    "top10": "評価の高いトップ10",
+    "fullChart": "ランキング全体",
+    "timeline": "年とシーズン",
+    "seasonsN": "{n} シーズン",
+    "bySeason": "シーズン別に見る",
+    "timelineHint": "色のついたシーズンに作品があります。年を押すとその年へ",
+    "role": {
+      "studio": "制作会社",
+      "director": "監督"
+    },
+    "peopleSub": {
+      "studio": "作品数の多い順",
+      "director": "作品数の多い順"
+    },
+    "tileSub": "{kind} · {n} 作品",
+    "allTags": "すべてのジャンル",
+    "tagsN": "{n} 件",
     "completed": "完結",
     "airing": "放送中",
     "only": "絞り込み",
@@ -424,13 +594,17 @@
     "title": "プライベート",
     "home": "ホーム",
     "mine": "マイプライベート",
-    "search": "検索"
+    "search": "検索",
+    "onlyYou": "あなただけに表示",
+    "homeSub": "AV・成人アニメ・3D・ショート・音声作品。公開ライブラリとは別で、検索・履歴・お気に入りも別々に記録します"
   },
   "search": {
     "title": "検索",
-    "placeholder": "作品名、出演者、アーティスト …",
-    "hint": "キーワードを入力して検索します。どのページでも / キーでここに来られます。",
-    "empty": "「{q}」に一致する作品は見つかりませんでした。",
+    "placeholder": "作品名・曲名・アーティストで検索",
+    "hint": "作品名・曲名・アーティストを入力してください。どのページでも / キーで検索を開けます。",
+    "empty": "「{q}」は見つかりませんでした。別の言葉で探すか、カテゴリからシーズンやジャンルでたどってみてください。",
+    "orGo": "またはこちらへ",
+    "searching": "検索中…",
     "count": "{n} 件",
     "titlePrivate": "プライベート検索",
     "placeholderPrivate": "プライベートを検索 …",
@@ -438,43 +612,50 @@
     "allTypes": "すべての種類",
     "allN": "すべて {n} 件",
     "domain": "範囲",
-    "public": "公開",
+    "public": "公開ライブラリ",
     "private": "プライベート",
     "failed": "検索できませんでした。もう一度お試しください。"
   },
   "home": {
     "today": "今日の一本",
     "newest": "新着 · {type}",
-    "watchedEp": "EP {ep} まで視聴",
-    "eps": "{n} 話",
+    "watchedEp": "第 {ep} 話まで視聴",
     "play": "再生",
     "detail": "詳細",
-    "slide": "{n} 枚目",
+    "switch": "作品を切り替え",
     "continue": "続きから",
     "history": "すべての履歴",
-    "featured": "注目",
-    "todayShort": "今日",
-    "movies": "映画",
-    "moviesSub": "公開日の新しい順",
-    "allMovies": "すべての映画",
-    "topAnime": "高評価のアニメ",
+    "featured": "今日の一本と新着",
+    "tagChips": "ジャンル",
+    "movies": "最新公開の映画",
+    "moviesSub": "公開日順",
+    "topAnime": "評価の高いアニメ トップ10",
     "fullChart": "ランキング全体",
     "dramas": "ドラマ",
     "allDramas": "すべてのドラマ",
-    "seasonNew": "{year}年{season}の新作",
+    "seasonNew": "{year} {season}の新作",
     "seasonNewLoading": "今季の新作",
     "count": "{n} 作品",
-    "allAnime": "すべてのアニメ",
+    "all": "すべて",
+    "allN": "全 {n} 作品",
     "music": "音楽",
     "albumCount": "{n} 枚のアルバム",
     "toMusic": "音楽へ",
     "byTag": "ジャンルから探す",
-    "loginPerks": "ログインすると続きから再生でき、フォローやお気に入りも使えます。",
-    "login": "ログイン",
-    "unit": {
-      "works": "作品",
-      "albums": "枚"
-    }
+    "byTagSub": "ジャンルを選ぶとすべて表示",
+    "library": "ライブラリ",
+    "libWorks": "{type}",
+    "libAlbums": "アルバム",
+    "yearsLabel": "年ごとの作品数",
+    "yearsFailed": "年ごとの作品数を取得できませんでした。",
+    "retry": "再試行",
+    "earlier": "それ以前",
+    "earlyShort": "前",
+    "yearN": "{y}年",
+    "yearTip": "{year}：アニメ {anime} 作品、映画 {movie} 作品",
+    "legendAnime": "アニメ",
+    "legendMovie": "映画",
+    "yearsNote": "公開年別 · 左端の柱は {year} 年より前"
   },
   "mediaMutex": {
     "music": "音楽",
@@ -486,8 +667,8 @@
     "workPage": "作品ページ",
     "intro": "紹介",
     "noIntro": "この作品にはまだ紹介がありません。",
-    "author": "作者 {name}",
     "episodeNo": "第 {n} 話",
+    "episodeOf": "第 {n} 話 / 全 {total} 話",
     "playSeries": "再生（シリーズ順）",
     "enqueue": "再生リストに追加",
     "queued": "再生リストに追加しました",
@@ -497,9 +678,11 @@
     "introInPrivate": "紹介はプライベートエリアでプレイヤーを開くと表示されます。"
   },
   "notFound": {
-    "title": "ページが見つかりません",
-    "hint": "URL が間違っているか、公開が終了した可能性があります。",
-    "home": "ホームへ"
+    "title": "このアドレスには何もありません",
+    "hint": "リンクが間違っているか、その作品はもうライブラリにないのかもしれません。",
+    "home": "ホームへ",
+    "search": "検索する",
+    "crumb": "ページが見つかりません"
   },
   "marks": {
     "following": "フォロー中",
@@ -524,5 +707,9 @@
       "summer": "夏",
       "autumn": "秋"
     }
+  },
+  "hero": {
+    "imageFrom": "この画面の作品",
+    "views": "表示"
   }
 }

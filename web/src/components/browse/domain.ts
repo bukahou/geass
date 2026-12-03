@@ -1,8 +1,9 @@
 /**
- * 内容领域的【取数配置】—— 视频与私密两个领域共用同一套首页 / 浏览页组件, 差别全在这里。
+ * 内容领域的【取数配置】—— 视频与私密两个领域共用同一套卡片墙 / 维度页 / 作品页组件, 差别全在这里。
  *
- * ⭐ 为什么是配置而不是两份页面: 两个领域的页面结构完全相同 (首页按类型分段 → 查看全部 → 单类网格 + 标签),
- *   不同的只是"有哪些类型"和"每类怎么取数"。私密是第二个用到这套结构的领域, 复制一份就是两份必然漂移的代码。
+ * ⭐ 为什么是配置而不是两份页面: 两个领域的单类浏览完全相同 (筛选 + 卡片墙 + 维度页),
+ *   不同的只是"有哪些类型"、"每类怎么取数"和"卡长什么样"。私密是第二个用到这套结构的领域, 复制一份就是两份必然漂移的代码。
+ *   (视频分类页另有「推荐」等视图, 见 video/category; 它的墙仍是这里的 TypeWall。)
  * ⭐ 每类的取数方式是一条【固定的】端点调用 (与网关的静态路由表同一个思路), ⛔ 组件里没有 if (type === ...)。
  *   音声的特殊之处 (走 /browse/voice、多一组 音声/喊麦 子筛选) 也只在它自己那一条配置里。
  */
@@ -29,8 +30,18 @@ export interface FacetFilter {
   byValue: (p: { value: string; limit: number; cursor?: string }) => Promise<MediaCardPage>;
 }
 
+/**
+ * 这一类在片架 / 网格里用哪种卡 (纯展示, 按封面形状定):
+ *   poster     竖版 / 方形封面, 字在封面下面 (MediaCardTile)
+ *   landscape  16:9 横版卡, 有横版剧照就铺满, 没有就竖版封面立在左边 (LandscapeCard) —— 电影、剧集
+ *   cover      封面本身就是横的 (AV / 里番 3:2, 3D / 短片 16:9): 画框按封面原比例, 字压在图上 (WideCoverCard)
+ */
+export type CardShape = "poster" | "landscape" | "cover";
+
 export interface TypeSource {
   mediaType: MediaType;
+  /** 卡的样子; 缺省 poster */
+  card?: CardShape;
   /** 最新 —— 首页那一段, 以及浏览页不带标签时的网格 */
   latest: (p: { limit: number; cursor?: string; sub?: string }) => Promise<MediaCardPage>;
   /** 标签清单 (带子筛选时只统计那一档作品身上的标签) */
@@ -41,6 +52,8 @@ export interface TypeSource {
    *   (组件里不写 if (type === …), 用户 2026-11-09 裁定 D6)。短剧暂不配 (日期多为空, D4b), 音声没有发布日 (D4a)。
    */
   released?: (p: { limit: number; cursor?: string }) => Promise<MediaCardPage>;
+  /** 按评分从高到低 (/browse/{type}/rated) —— 只在后端支持的类型上配置 */
+  rated?: (p: { limit: number; cursor?: string }) => Promise<MediaCardPage>;
   /** 按标签筛选 */
   byTag: (p: { tagId: number; limit: number; cursor?: string }) => Promise<MediaCardPage>;
   /** 相关推荐 —— 每类是不同的端点 (契约: 每类推荐维度不同, ⛔ 不做 {mediaType} 分发) */

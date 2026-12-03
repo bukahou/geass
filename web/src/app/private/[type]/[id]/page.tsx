@@ -1,33 +1,17 @@
-"use client";
-
 /**
- * 私密作品页 /private/{type}/{id} —— 与视频作品页同一个 WorkView (详情与播放同页)。
- * ⭐ 音声例外: 纯音频, 走自己的 VoiceView (全站音频播放器, B6), ⛔ 不用视频播放器。
+ * 私密作品页 /private/{type}/{id} —— 与视频作品页同一个排法; 音声是自己的页 (纯音频)。
+ *
+ * ⚠️ 路由参数是用户可控的输入: type 不在私密领域里、id 不是正整数 ⇒ 404, ⛔ 不拿去打接口。
+ * ⭐ 在服务端判 (理由同视频作品页)。权限与隐私遮罩在 /private 的路由布局里, 这里不再套一次。
  */
-import { useParams } from "next/navigation";
-import { useTranslations } from "next-intl";
-import { SectionEmpty } from "@/components/desk";
+import { notFound } from "next/navigation";
 import { sourceOf } from "@/components/browse/domain";
 import { privateDomain } from "@/components/browse/domains";
-import { WorkView } from "@/components/work/WorkView";
-import { VoiceView } from "@/components/voice/VoiceView";
+import { PrivateWork } from "./PrivateWork";
 
-export default function Page() {
-  const t = useTranslations("work");
-  const params = useParams<{ type: string; id: string }>();
-  const src = sourceOf(privateDomain, params.type);
-  const id = Number(params.id);
-  if (!src || !Number.isInteger(id) || id <= 0) {
-    return <SectionEmpty title={t("notFound")} />;
-  }
-  if (src.mediaType === "voice") return <VoiceView mediaId={id} />;
-  return (
-    <WorkView
-      mediaType={src.mediaType}
-      mediaId={id}
-      loadRelated={src.related}
-      tagHref={(tag) => privateDomain.browseHref(src.mediaType, { tag })}
-      backHref={privateDomain.browseHref(src.mediaType)}
-    />
-  );
+export default async function Page({ params }: { params: Promise<{ type: string; id: string }> }) {
+  const { type, id } = await params;
+  const mediaId = Number(id);
+  if (!sourceOf(privateDomain, type) || !Number.isInteger(mediaId) || mediaId <= 0) notFound();
+  return <PrivateWork type={type} id={mediaId} />;
 }

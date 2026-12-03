@@ -1,0 +1,51 @@
+/* 歌曲行: 直接排在底色上 (不装框); 整行可点 —— 曲名按钮的 ::after 铺满整行, 专辑链接压在它上面 */
+.songs { list-style: none; margin: 0; padding: 0; }
+.two { columns: 2; column-gap: 28px; }
+.two .row { break-inside: avoid; }
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 44px minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) 48px;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  transition: background-color 0.2s;
+}
+.row:hover { background: var(--s2); }
+.off { opacity: 0.5; }
+.n { font-family: var(--f-mono); font-size: 12px; color: var(--tx3); text-align: right; }
+.cv > div { border-radius: 8px; }
+.tx { display: grid; min-width: 0; }
+.play {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.play::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.play:disabled { cursor: default; }
+.play:focus-visible { outline: none; }
+.play:focus-visible::after { outline: 2px solid var(--ac); outline-offset: -2px; }
+.sub { font-size: 13px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.al { position: relative; z-index: 1; }
+.al:hover { color: var(--tx); text-decoration: underline; }
+.du { font-family: var(--f-mono); font-size: 12px; color: var(--tx3); text-align: right; }
+.row[aria-current="true"] { background: var(--ac-soft); }
+.row[aria-current="true"] .play, .row[aria-current="true"] .n { color: var(--ac-tx); }
+.narrow { display: none; }
+@media (max-width: 1180px) {
+  .two { columns: 1; }
+}
+@media (max-width: 820px) {
+  .row { grid-template-columns: 22px 40px minmax(0, 1fr) 44px; gap: 12px; padding: 8px 6px; }
+  .wide { display: none; }
+  .narrow { display: block; font-size: 12px; }
+}

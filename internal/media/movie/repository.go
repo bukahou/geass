@@ -28,7 +28,14 @@ type Repository interface {
 
 	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// 每个标签带配图 (评分最高那部的横版剧照相对路径, 没有时取封面)。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+
+	// ListReleaseYearCounts 各上映年份 (release_date) 的作品数, 年份升序。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
+
+	// ListTopDirectors 作品最多的几位导演; 每位的作品数 = 拿他去 ListByDirector 查到的总数。
+	ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error)
 
 	// 主创 / 地区筛选: 三者都是逗号分隔多值列, 走 FIND_IN_SET 精确 token 匹配。
 	ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error)
@@ -233,11 +240,7 @@ func (r *repository) listUsedTokens(ctx context.Context, column string) ([]strin
 	seen := make(map[string]struct{})
 	tokens := make([]string, 0, len(raw))
 	for _, line := range raw {
-		for _, t := range strings.Split(line, ",") {
-			t = strings.TrimSpace(t)
-			if t == "" {
-				continue
-			}
+		for _, t := range splitTokens(line) {
 			if _, ok := seen[t]; ok {
 				continue
 			}
@@ -247,6 +250,30 @@ func (r *repository) listUsedTokens(ctx context.Context, column string) ([]strin
 	}
 	sort.Strings(tokens)
 	return tokens, nil
+}
+
+// splitTokens 把一格逗号分隔的多值拆成单值 (去两端空白、丢空项、同一格里的重复只留一个)。
+//
+// ⭐ used-* 清单与 ListTopDirectors 的计数共用这一个拆法 —— 两处拆得不一样,
+// 清单里点进去的人与排名里的人就对不上。
+// ⚠️ 下游筛选用 FIND_IN_SET (按逗号逐个精确比较, 不去空白): 只有库里逗号两侧没有空格时,
+// 拆出来的每个值才能原样查到同样多的作品。2026-12-03 devdb 实测 movie.director 0 行带空格。
+func splitTokens(line string) []string {
+	parts := strings.Split(line, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, t := range parts {
+		t = strings.TrimSpace(t)
+		if t == "" {
+			continue
+		}
+		if _, dup := seen[t]; dup {
+			continue
+		}
+		seen[t] = struct{}{}
+		out = append(out, t)
+	}
+	return out
 }
 
 // listAndCount 分页模板, 复用 base 的 WHERE。
@@ -268,9 +295,98 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	return items, total, nil
 }
 
-// ListUsedTagCounts 见接口注释。
+// tagImageSource 标签配图的取法: 横版剧照优先, 没有 (NULL 或空串) 时取封面。
 //
-// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "movie_tags", limit)
+// ⛔ 全是常量 —— 这几个名字会拼进 SQL。
+var tagImageSource = shared.TagImageSource{
+	JoinTable: "movie_tags", MediaTable: "movie", MediaFK: "movie_id",
+	ImageExpr: "COALESCE(NULLIF(m.backdrop_url, ''), m.cover_url)",
+}
+
+// ListUsedTagCounts 见接口注释。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.ListUsedTagCountsWithImage(ctx, r.db, tagImageSource, limit)
+}
+
+// ListReleaseYearCounts 见接口注释。⛔ 表名是常量。
+func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return shared.ListReleaseYearCounts(ctx, r.db, "movie")
+}
+
+// DirectorCount 一位导演、他的作品数、以及配图 (他评分最高那部的横版剧照相对路径, 没有时取封面)。
+type DirectorCount struct {
+	Director string
+	Count    int
+	Image    string
+}
+
+// directorRow 是 ListTopDirectors 取回的一行 —— 只取计数与挑图要用的列。
+type directorRow struct {
+	ID          int64   `gorm:"column:id"`
+	Director    string  `gorm:"column:director"`
+	Rating      float64 `gorm:"column:rating"`
+	BackdropURL string  `gorm:"column:backdrop_url"`
+	CoverURL    string  `gorm:"column:cover_url"`
+}
+
+// ListTopDirectors 见接口注释。
+//
+// # 为什么在 Go 里数而不在 SQL 里数
+//
+// director 是逗号分隔的多值 ("A,B" 要给 A、B 各算一部)。MySQL / TiDB 没有把一格拆成多行的
+// 内置函数 (没有 STRING_SPLIT / UNNEST, TiDB 也不支持 JSON_TABLE), 在 SQL 里拆要写递归 CTE
+// 或数字辅助表 —— 难读, 且拆法会和 used-* 清单 (Go 的 splitTokens) 分成两份。
+// 表很小 (实测 146 行), 取回来在 Go 里数更直白, 拆法也只有 splitTokens 一份。
+func (r *repository) ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error) {
+	var rows []directorRow
+	err := r.db.WithContext(ctx).Model(&Movie{}).
+		Select("id, director, rating, backdrop_url, cover_url").
+		Where("director IS NOT NULL AND director <> ''").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return topDirectors(rows, limit), nil
+}
+
+// topDirectors 按导演计数并挑配图, 顺序 (count DESC, director ASC), 取前 limit 个 (limit <= 0 不截)。
+//
+// 每位导演的配图 = 他的作品里评分最高 (同分 id 最大) 那部的横版剧照, 那部没有横版剧照时取封面 ——
+// 与 SQL 侧标签配图的 ORDER BY rating DESC, id DESC 同一个挑法。
+func topDirectors(rows []directorRow, limit int) []DirectorCount {
+	type acc struct {
+		count int
+		best  directorRow
+	}
+	byName := map[string]*acc{}
+	for _, row := range rows {
+		for _, name := range splitTokens(row.Director) {
+			a := byName[name]
+			if a == nil {
+				a = &acc{best: row}
+				byName[name] = a
+			} else if row.Rating > a.best.Rating || (row.Rating == a.best.Rating && row.ID > a.best.ID) {
+				a.best = row
+			}
+			a.count++
+		}
+	}
+	out := make([]DirectorCount, 0, len(byName))
+	for name, a := range byName {
+		img := a.best.BackdropURL
+		if img == "" {
+			img = a.best.CoverURL
+		}
+		out = append(out, DirectorCount{Director: name, Count: a.count, Image: img})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Director < out[j].Director
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
 }

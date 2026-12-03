@@ -17,7 +17,8 @@ import { useTranslations } from "next-intl";
 import { attachStream } from "./attachStream";
 import { usePlaybackReporter, type PlaybackTarget } from "./usePlaybackReporter";
 import { Button } from "@/components/desk";
-import s from "./Work.module.css";
+import a from "./WorkActions.module.css";
+import s from "./Player.module.css";
 
 interface VideoPlayerProps {
   src: string;
@@ -60,11 +61,11 @@ export function VideoPlayer({ src, target, startAt, onEnded }: VideoPlayerProps)
 
   return (
     <>
-      <video ref={video} controls playsInline onEnded={onEnded} />
+      <video ref={video} className={s.video} controls playsInline onEnded={onEnded} />
       {failed && (
         <div role="alert" className={s.fail}>
           <span>{t("playFailed")}</span>
-          <Button variant="glass" size="sm" onClick={() => setAttempt((n) => n + 1)}>
+          <Button variant="glass" size="sm" className={a.dark} onClick={() => setAttempt((n) => n + 1)}>
             <RotateCw />
             {t("retry")}
           </Button>

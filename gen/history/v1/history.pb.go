@@ -171,13 +171,26 @@ func (x *HistoryItem) GetMediaInfo() *MediaInfo {
 
 // MediaInfo 是 media 资源的轻量视图 (仅 enrich 用, 不重复 media 资源的完整字段)。
 type MediaInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	CoverUrl      string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
-	MediaType     string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title     string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	CoverUrl  string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	MediaType string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	// 横版剧照完整 URL; 只有 movie / drama 可能有, 其余类型与没有剧照时为空串。
+	BackdropUrl string `protobuf:"bytes,5,opt,name=backdrop_url,json=backdropUrl,proto3" json:"backdrop_url,omitempty"`
+	// 发行日的时刻 (库里是 JST 当天 00:00); 年份与 'YYYY-MM-DD' 由网关按站点时区取。
+	ReleaseDate *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=release_date,json=releaseDate,proto3" json:"release_date,omitempty"`
+	// 评分 0–10。
+	Rating float64 `protobuf:"fixed64,7,opt,name=rating,proto3" json:"rating,omitempty"`
+	// 总集数。
+	TotalEpisodes int32 `protobuf:"varint,8,opt,name=total_episodes,json=totalEpisodes,proto3" json:"total_episodes,omitempty"`
+	// 作品是否完结 (不是用户看没看完)。有 presence: 不给这项的类型不设;
+	// 设了的 false 表示连载中, 是有值, 网关照样输出。
+	IsCompleted *bool `protobuf:"varint,9,opt,name=is_completed,json=isCompleted,proto3,oneof" json:"is_completed,omitempty"`
+	// 片长, 单位秒 (下游的分钟已换算)。
+	DurationSeconds int32 `protobuf:"varint,10,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *MediaInfo) Reset() {
@@ -236,6 +249,48 @@ func (x *MediaInfo) GetMediaType() string {
 		return x.MediaType
 	}
 	return ""
+}
+
+func (x *MediaInfo) GetBackdropUrl() string {
+	if x != nil {
+		return x.BackdropUrl
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetReleaseDate() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReleaseDate
+	}
+	return nil
+}
+
+func (x *MediaInfo) GetRating() float64 {
+	if x != nil {
+		return x.Rating
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetTotalEpisodes() int32 {
+	if x != nil {
+		return x.TotalEpisodes
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetIsCompleted() bool {
+	if x != nil && x.IsCompleted != nil {
+		return *x.IsCompleted
+	}
+	return false
+}
+
+func (x *MediaInfo) GetDurationSeconds() int32 {
+	if x != nil {
+		return x.DurationSeconds
+	}
+	return 0
 }
 
 type Page struct {
@@ -1362,13 +1417,21 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\tplayed_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bplayedAt\x124\n" +
 	"\n" +
-	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"m\n" +
+	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\xf2\x02\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
 	"\tcover_url\x18\x03 \x01(\tR\bcoverUrl\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x04 \x01(\tR\tmediaType\"|\n" +
+	"media_type\x18\x04 \x01(\tR\tmediaType\x12!\n" +
+	"\fbackdrop_url\x18\x05 \x01(\tR\vbackdropUrl\x12=\n" +
+	"\frelease_date\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vreleaseDate\x12\x16\n" +
+	"\x06rating\x18\a \x01(\x01R\x06rating\x12%\n" +
+	"\x0etotal_episodes\x18\b \x01(\x05R\rtotalEpisodes\x12&\n" +
+	"\fis_completed\x18\t \x01(\bH\x00R\visCompleted\x88\x01\x01\x12)\n" +
+	"\x10duration_seconds\x18\n" +
+	" \x01(\x05R\x0fdurationSecondsB\x0f\n" +
+	"\r_is_completed\"|\n" +
 	"\x04Page\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
@@ -1506,33 +1569,34 @@ var file_history_v1_history_proto_goTypes = []any{
 var file_history_v1_history_proto_depIdxs = []int32{
 	20, // 0: history.v1.HistoryItem.played_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: history.v1.HistoryItem.media_info:type_name -> history.v1.MediaInfo
-	0,  // 2: history.v1.Page.items:type_name -> history.v1.HistoryItem
-	2,  // 3: history.v1.ListResponse.page:type_name -> history.v1.Page
-	0,  // 4: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
-	0,  // 5: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
-	1,  // 6: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
-	13, // 7: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
-	14, // 8: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
-	18, // 9: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
-	3,  // 10: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
-	5,  // 11: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
-	7,  // 12: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
-	9,  // 13: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
-	11, // 14: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
-	15, // 15: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
-	17, // 16: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
-	4,  // 17: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
-	6,  // 18: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
-	8,  // 19: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
-	10, // 20: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
-	12, // 21: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
-	16, // 22: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
-	19, // 23: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	20, // 2: history.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
+	0,  // 3: history.v1.Page.items:type_name -> history.v1.HistoryItem
+	2,  // 4: history.v1.ListResponse.page:type_name -> history.v1.Page
+	0,  // 5: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
+	0,  // 6: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
+	1,  // 7: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
+	13, // 8: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
+	14, // 9: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
+	18, // 10: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
+	3,  // 11: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
+	5,  // 12: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
+	7,  // 13: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
+	9,  // 14: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
+	11, // 15: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
+	15, // 16: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
+	17, // 17: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
+	4,  // 18: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
+	6,  // 19: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
+	8,  // 20: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
+	10, // 21: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
+	12, // 22: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
+	16, // 23: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
+	19, // 24: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
+	18, // [18:25] is the sub-list for method output_type
+	11, // [11:18] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_history_v1_history_proto_init() }
@@ -1540,6 +1604,7 @@ func file_history_v1_history_proto_init() {
 	if File_history_v1_history_proto != nil {
 		return
 	}
+	file_history_v1_history_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

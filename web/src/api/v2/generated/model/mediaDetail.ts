@@ -9,7 +9,9 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { Credit } from './credit';
 import type { DetailFacet } from './detailFacet';
+import type { DetailInfoRow } from './detailInfoRow';
 import type { Episode } from './episode';
 import type { MediaCard } from './mediaCard';
 import type { MyMediaState } from './myMediaState';
@@ -43,5 +45,20 @@ export interface MediaDetail {
      * ⛔ 不是播放流的码率档位, 是入库时源文件的分辨率。
      */
   sourceResolution?: string;
+  /** 别名行: 原名 / 日文名 / 英文名 (按这个顺序), 与主标题 (card.title) 相同的不放。没有就省略。 */
+  altTitles?: string[];
+  /** 宣传语 (目前只有 movie 有, 且不是每部都有)。没有就省略。 */
+  tagline?: string;
+  /**
+     * 作品页右侧「资料」的各行。⭐ 【顺序与有无都由后端定】, 客户端照着从上到下画,
+     * ⛔ 不自己挑、不排序。行名按 key 取本地化文案; 值按 kind 格式化。
+     * ⚠️ 客户端遇到不认识的 key 跳过这一行 (⛔ 不要整个响应失败)。没有任何行时省略。
+     */
+  info?: DetailInfoRow[];
+  /**
+     * 演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
+     * (工作室 → 导演 → 编剧 → 主演)。没有就省略。
+     */
+  credits?: Credit[];
   myState?: MyMediaState;
 }

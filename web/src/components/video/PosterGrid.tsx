@@ -1,24 +1,28 @@
 "use client";
 
 /**
- * 海报网格 —— 单类「全部」、题材、维度、收藏 / 在追等完整列表。滚到底自动加载。
+ * 卡片网格 (卡片墙) —— 单类「全部」、题材、维度、收藏 / 在追等完整列表。滚到底自动加载。
  *
  * ⭐ 列数跟着屏宽自动排 (auto-fill), ⛔ 不写死几列; 横版封套固定一行 4 张 (见 desk/mediaType 的 gridColumns)。
+ * ⭐ 卡的样子 (shape) 由调用方按领域配置给: 竖版卡 (缺省) / 16:9 横版卡 / 横版封面卡; 横的两种排成横版卡的墙。
  * ⭐ 滚到底前 800px 就开始取下一页 —— 等真滚到底才取, 用户会看到一截空白。
  */
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
-import { ASPECT, CardSkeleton, MediaCardTile, SectionEmpty, SectionFailure, coverAspect, useInfiniteCards, type LoadPage } from "@/components/desk";
+import { ASPECT, BlockSkeleton, CardSkeleton, SectionEmpty, SectionFailure, coverAspect, useInfiniteCards, type LoadPage } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { useCardMarks } from "@/components/me/useCardMarks";
+import type { CardShape } from "@/components/browse/domain";
+import { ShapedCard } from "@/components/browse/ShapedCard";
 import { cardStat, cardSubtitleParts, type SubtitlePart } from "./cardSubtitle";
 import s from "./PosterGrid.module.css";
 
 /** 这一类该用哪种网格 */
-function gridClass(mediaType: MediaType, columns?: 4): string {
+function gridClass(mediaType: MediaType, columns?: 4, shape: CardShape = "poster", big?: boolean): string {
+  if (shape !== "poster") return cn(s.grid, s.land, big && s.big);
   if (columns === 4) return cn(s.grid, s.four);
   const a = coverAspect(mediaType);
   if (a === ASPECT.square) return cn(s.grid, s.square);
@@ -35,7 +39,10 @@ function gridClass(mediaType: MediaType, columns?: 4): string {
  * @param subtitleFor 换一种副文案 (如「最新发布」把日期放第一段)
  * @param dividerBefore 在某张卡前插一行通栏分隔 (如「以下发布日期未知」)
  * @param columns 固定列数 (目前只有 4: 横版封套)
- * @param ranked 卡片带名次 (按评分排的列表): 名次 = 在列表里的位置
+ * @param shape 卡的样子 (缺省竖版卡)
+ * @param big 横版卡一行三张的大卡 (剧集)
+ * @param lead 列表最前面几张换一种画法 (如按评分的前十画成名次片架): 前 count 张交给 render, 网格从第 count + 1 张排起
+ * @param onFirst 第一张卡到手时报一次 (维度页的头部底图取最靠前的那部)
  */
 export function PosterGrid({
   loadPage,
@@ -48,7 +55,10 @@ export function PosterGrid({
   dividerBefore,
   columns,
   emptyText,
-  ranked,
+  shape = "poster",
+  big,
+  lead,
+  onFirst,
 }: {
   loadPage: LoadPage;
   skeletonType?: MediaType;
@@ -60,7 +70,10 @@ export function PosterGrid({
   dividerBefore?: (prev: MediaCard | undefined, card: MediaCard) => string | undefined;
   columns?: 4;
   emptyText?: string;
-  ranked?: boolean;
+  shape?: CardShape;
+  big?: boolean;
+  lead?: { count: number; render: (cards: MediaCard[]) => ReactNode };
+  onFirst?: (card: MediaCard) => void;
 }) {
   const t = useTranslations("browse");
   const { items: loaded, status, fetchNext } = useInfiniteCards(loadPage);
@@ -83,16 +96,27 @@ export function PosterGrid({
     if (status === "done") onTotal?.(items.length);
   }, [status, items.length, onTotal]);
 
+  const first = items[0];
+  useEffect(() => {
+    if (first) onFirst?.(first);
+  }, [first, onFirst]);
+
   // 网格形状以第一张卡的类型为准 (混合列表如收藏, 竖版居多); 还没有卡时用骨架的类型
   const shapeType = items[0]?.mediaType ?? skeletonType;
-  const cls = gridClass(shapeType, columns);
+  const cls = gridClass(shapeType, columns, shape, big);
 
   if (status === "loading" && items.length === 0)
     return (
-      <ul className={gridClass(skeletonType, columns)} aria-busy="true">
+      <ul className={gridClass(skeletonType, columns, shape, big)} aria-busy="true">
         {Array.from({ length: 14 }, (_, i) => (
           <li key={i}>
-            <CardSkeleton mediaType={skeletonType} />
+            {shape === "poster" ? (
+              <CardSkeleton mediaType={skeletonType} />
+            ) : (
+              <div style={{ aspectRatio: shape === "cover" ? coverAspect(skeletonType) : 16 / 9 }}>
+                <BlockSkeleton height="100%" />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -100,10 +124,13 @@ export function PosterGrid({
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
   if (status === "done" && items.length === 0) return <SectionEmpty title={emptyText ?? t("grid.empty")} />;
 
+  const skip = lead ? Math.min(lead.count, items.length) : 0;
   return (
     <>
+      {lead && skip > 0 && lead.render(items.slice(0, skip))}
       <ul className={cls}>
-        {items.map((card, i) => {
+        {items.slice(skip).map((card, j) => {
+          const i = j + skip;
           const divider = dividerBefore?.(items[i - 1], card);
           return (
             <Fragment key={keyOf(card)}>
@@ -114,13 +141,14 @@ export function PosterGrid({
               )}
               <li className={s.item}>
                 <Link href={workHref(card.mediaType, card.mediaId)}>
-                  <MediaCardTile
+                  <ShapedCard
+                    shape={shape}
                     card={card}
                     subtitle={subtitleFor ? subtitleFor(card) : cardSubtitleParts(card, t)}
                     stat={cardStat(card, t)}
                     badge={badgeFor ? badgeFor(card) : mark(card)}
                     highlight={highlightFor?.(card)}
-                    rank={ranked ? i + 1 : undefined}
+                    large={big}
                   />
                 </Link>
                 {action?.(card, () => setHidden((h) => new Set(h).add(keyOf(card))))}

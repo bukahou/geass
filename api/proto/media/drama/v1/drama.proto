@@ -219,8 +219,18 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下评分最高 (同分 id 最大) 那部的横版剧照, 没有横版剧照时取封面; 都没有时为空串。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
+
+// ListReleaseYearCounts: 按首播日 (release_date) 的年份统计作品数, 年份升序; 首播日未知的不计。
+message ListReleaseYearCountsRequest {}
+message YearCount {
+  int32 year = 1;
+  int32 count = 2;
+}
+message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
 
 // ListUsedCountries: 取所有【至少有一部 drama】的 country (去重)。
 // 用途: drama 地区筛选器 — 替代前端硬编码国家列表 (数据驱动)。
@@ -271,6 +281,9 @@ service DramaService {
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);   // 在用年份 (去重)
+
+  // 统计
+  rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各首播年份的作品数
 
   // 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
   rpc ListEpisodeURLs(ListEpisodeURLsRequest) returns (ListEpisodeURLsResponse);

@@ -1,46 +1,59 @@
 "use client";
 
 /**
- * 历史页顶上的「没看完的」—— 带进度条的一排卡片, 点了接着放。
+ * 历史页顶上的「没看完的」—— 一排横版卡, 底边进度线, 「第 9 集 · 还剩 11 分钟」, 点了接着放。
  *
  * ⭐ 「哪些算没看完」是后端 (history 的续看列表 /me/continue) 的规则, 前端只画。
  * ⭐ 续看列表只有公开内容, 所以只在「我的」(公开) 的历史页出现; 私密区的历史不放这一段。
- * ⭐ 数量不显示: 这里只取前一页, 数已加载的条数会是一个不准的数。
+ * ⭐ 数量只在一页就取完时显示 (有下一页时那是一个不准的数)。
+ * ⭐ 没有可接着看的就整排不出现; 加载中先出标题与同形的占位; 失败只在这一排说、只重试这一排。
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { listContinueWatching } from "@/api/v2/generated/me/me";
 import type { PlayState } from "@/api/v2/generated/model";
-import { MediaCardTile, SectionFailure, Shelf, useMediaTypeLabel, useSection } from "@/components/desk";
+import { BlockSkeleton, LandscapeCard, SectionFailure, Shelf, ShelfRow, type SectionState } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
-import { MeSection } from "./CardListPage";
+import { cardStat } from "@/components/video/cardSubtitle";
+import { useCardMarks } from "./useCardMarks";
+import { minutesLabel, remainingSeconds } from "./format";
+import s from "./Me.module.css";
 
-export function Unfinished() {
+export type ContinueItem = PlayState & { card: NonNullable<PlayState["card"]> };
+export type ContinueData = { items: ContinueItem[]; more: boolean };
+
+export function Unfinished({ state, onRetry }: { state: SectionState<ContinueData>; onRetry: () => void }) {
   const t = useTranslations("me");
-  const typeLabel = useMediaTypeLabel();
-  const { state, reload } = useSection(async () => ((await listContinueWatching({ limit: 20 }))?.items ?? []).filter((x): x is PlayState & { card: NonNullable<PlayState["card"]> } => !!x.card));
-  if (state.status === "loading" || (state.status === "loaded" && state.data.length === 0)) return null;
+  const tb = useTranslations("browse");
+  const items = state.status === "loaded" ? state.data.items : [];
+  const mark = useCardMarks(items.map((x) => x.card));
+  if (state.status === "loaded" && items.length === 0) return null;
+  const sub = state.status === "loaded" && !state.data.more ? t("nTitles", { n: items.length }) : undefined;
   return (
-    <MeSection title={t("unfinished")}>
-      {state.status === "failed" ? (
-        <SectionFailure onRetry={reload} />
-      ) : (
+    <ShelfRow first title={t("unfinished")} sub={sub} noArrows={state.status !== "loaded"}>
+      {state.status === "loading" && (
+        <Shelf landscape items={[0, 1, 2, 3, 4]} itemKey={(i) => i} renderItem={() => <BlockSkeleton height="auto" className={s.skWide} />} />
+      )}
+      {state.status === "failed" && (
+        <div className={s.rowFail}>
+          <SectionFailure onRetry={onRetry} />
+        </div>
+      )}
+      {state.status === "loaded" && (
         <Shelf
-          items={state.data}
-          mediaType={state.data[0]?.mediaType}
+          landscape
+          items={items}
           itemKey={(x) => `${x.mediaType}-${x.mediaId}`}
-          renderItem={(x) => (
-            <Link href={workHref(x.mediaType, x.mediaId, { play: true })}>
-              <MediaCardTile
-                card={x.card}
-                subtitle={[typeLabel(x.mediaType), x.episode ? t("watchedEp", { ep: String(x.episode).padStart(2, "0") }) : `${Math.round(x.progressPercent)}%`].join(" · ")}
-                progress={x.progressPercent / 100}
-                noPlay
-              />
-            </Link>
-          )}
+          renderItem={(x) => {
+            const left = remainingSeconds(x.watchedSeconds, x.totalSeconds);
+            const sub = [x.episode && x.card.totalEpisodes !== undefined ? t("episode", { ep: x.episode }) : null, left !== null ? t("leftTime", { time: minutesLabel(left, t) }) : null].filter(Boolean).join(" · ");
+            return (
+              <Link href={workHref(x.mediaType, x.mediaId, { play: true })}>
+                <LandscapeCard card={x.card} subtitle={sub || undefined} stat={cardStat(x.card, tb)} badge={mark(x.card)} progress={x.progressPercent / 100} />
+              </Link>
+            );
+          }}
         />
       )}
-    </MeSection>
+    </ShelfRow>
   );
 }

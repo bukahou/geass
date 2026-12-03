@@ -1,7 +1,10 @@
 /**
  * 作品页的展示格式 —— 把已有字段排成人读的样子。
- * ⭐ 只是格式, 不是计算: 进度百分比 / 是否看完这类判断由下游给, ⛔ 这里不算。
+ * ⭐ 只是格式, 不是计算: 进度百分比 / 是否看完 / 资料有哪几行、什么顺序都由后端给, ⛔ 这里不算、不挑、不排。
  */
+import { displayName } from "@/components/desk/displayName";
+import type { DetailInfoKind } from "@/api/v2/generated/model";
+
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /** 「2 小时 42 分」/「42 分钟」 */
@@ -30,7 +33,47 @@ export function formatReleaseDate(raw: string | undefined, t: Translate): string
   return t("date.y", { y });
 }
 
-/** 集号补两位: 3 → "03" */
+/** 选集格子里的集号: 补两位 (3 → "03")。⚠️ 句子里的「第 3 集」直接传数字, 不用它 */
 export function episodeLabel(num: number): string {
   return String(num).padStart(2, "0");
+}
+
+/** 秒 → "12:40" / "1:02:03" (续播位置) */
+export function clockText(sec: number): string {
+  const total = Math.max(0, Math.floor(sec));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/** 季度 'YYYY-summer' → 「2023 年夏季」; 认不出的原样 */
+export function formatSeason(raw: string, t: Translate): string {
+  const m = /^(\d{4})-(winter|spring|summer|autumn)$/.exec(raw);
+  return m ? t("season.format", { y: Number(m[1]), s: t(`season.${m[2]}`) }) : raw;
+}
+
+/**
+ * 「资料」一格的值按 kind 读成人话。count 的单位因行而异 (「28 集」「第 2 季」), 由调用方按 key 给。
+ * ⭐ 链接、可点与否不在这里 —— 这里只出文字。
+ */
+export function formatInfoValue(kind: DetailInfoKind, value: string, o: { t: Translate; locale: string; count?: (n: number) => string }): string {
+  switch (kind) {
+    case "date":
+      return formatReleaseDate(value, o.t) ?? value;
+    case "minutes":
+      return formatDuration(Number(value) * 60, o.t) ?? value;
+    case "count":
+      return o.count && Number.isFinite(Number(value)) ? o.count(Number(value)) : value;
+    case "season":
+      return formatSeason(value, o.t);
+    case "region":
+      return displayName(value, "region", o.locale);
+    case "language":
+      return displayName(value, "language", o.locale);
+    case "rating":
+      return Number.isFinite(Number(value)) ? Number(value).toFixed(1) : value;
+    default:
+      return value;
+  }
 }

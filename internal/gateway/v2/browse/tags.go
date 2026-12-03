@@ -68,15 +68,17 @@ func (h *Handler) ListMediaTags(ctx context.Context, req api.ListMediaTagsReques
 	for _, c := range counts {
 		// ⚠️ 取不到名字时【仍然给出这一项】(name 为空串) 而不是丢掉 ——
 		// 丢掉会让"前 10 段"变成 9 段且没有任何症状。契约里写明了客户端应跳过空名段。
-		items = append(items, api.TagCount{Id: c.id, Name: names[c.id], Count: c.n})
+		items = append(items, api.TagCount{Id: c.id, Name: names[c.id], Count: c.n, ImageUrl: shared.OptStr(c.image)})
 	}
 	return api.ListMediaTags200JSONResponse{Items: items}, nil
 }
 
 // tagCount 是网关内部的中间形状 (下游各类型的 TagCount 是不同的 Go 类型)。
+// image 是配图完整 URL, 只有 anime / movie / drama 的下游给; 空串 = 省略。
 type tagCount struct {
-	id int64
-	n  int
+	id    int64
+	n     int
+	image string
 }
 
 // fetchTagCounts 是那张静态路由表。
@@ -93,7 +95,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeMovie:
@@ -103,7 +105,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeDrama:
@@ -113,7 +115,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeAv:
@@ -123,7 +125,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
 		}
 		return out, nil
 	case api.MediaTypeUraanime:
@@ -133,7 +135,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
 		}
 		return out, nil
 	case api.MediaTypeThreed:
@@ -143,7 +145,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
 		}
 		return out, nil
 	case api.MediaTypeClip:
@@ -153,7 +155,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
 		}
 		return out, nil
 	case api.MediaTypeVoice:
@@ -164,7 +166,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{x.GetTagId(), int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
 		}
 		return out, nil
 	}

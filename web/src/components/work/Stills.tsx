@@ -1,19 +1,21 @@
 "use client";
 
 /**
- * 剧照: 网格 (默认两行, 多的「展开全部 N 张」) + 点开是图集 (左右翻页 / ← → / 缩略图条 / Esc / 点空白关闭)。
+ * 剧照: 网格 (默认两行, 多的「展开全部 N 张」) + 点开是大图 (左右翻页 / ← → / 缩略图条 / Esc / 点空白关闭)。
  *
- * ⚠️ 2026-10-10 用户反馈: 原来是隐藏滚动条的横向一排, 桌面鼠标翻不到后面 —— ⛔ 不要再用隐藏滚动条的横排。
- * ⭐ 网格里统一按横版比例裁 (剧照多为 16:10), 图集里完整显示 (竖版剧照也能看全)。
+ * ⚠️ 原来是隐藏滚动条的横向一排, 桌面鼠标翻不到后面 —— ⛔ 不要再用隐藏滚动条的横排。
+ * ⭐ 网格里统一按 16:9 裁, 大图里完整显示 (竖版剧照也能看全)。
+ * ⭐ 图都经图片缩放取合适的宽度 (见 desk/image.ts): 网格取卡片宽, 大图取整屏宽。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { Button } from "@/components/desk";
+import { SIZES, imageAttrs } from "@/components/desk";
+import w from "./WorkBody.module.css";
 import s from "./Stills.module.css";
 
-export function Stills({ urls }: { urls: string[] }) {
+export function Stills({ id, urls }: { id: string; urls: string[] }) {
   const t = useTranslations("work");
   const grid = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -33,18 +35,15 @@ export function Stills({ urls }: { urls: string[] }) {
   const shown = expanded ? urls : urls.slice(0, perTwoRows);
 
   return (
-    <section>
-      <header className={s.head}>
-        <h2>{t("stills")}</h2>
-        <span>{urls.length}</span>
-        <Button size="sm" onClick={() => setOpen(0)}>
-          {t("gallery")}
-        </Button>
-      </header>
+    <section id={id} className={w.blk}>
+      <div className={w.blkH}>
+        <h2>{t("nav.stills")}</h2>
+        <span>{t("stillsCount", { n: urls.length })}</span>
+      </div>
       <div ref={grid} className={s.grid}>
         {shown.map((u, i) => (
           <button key={u} type="button" className={s.still} onClick={() => setOpen(i)} aria-label={t("stillN", { n: i + 1 })}>
-            <img src={u} alt="" loading="lazy" />
+            <img {...imageAttrs(u, SIZES.landscape)} alt="" loading="lazy" decoding="async" />
           </button>
         ))}
       </div>
@@ -82,7 +81,7 @@ function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onCl
   }, [i]);
 
   return createPortal(
-    <div className={s.gallery} role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={s.gallery} role="dialog" aria-modal="true" aria-label={t("nav.stills")} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <button type="button" className={s.close} onClick={onClose} aria-label={t("close")}>
         <X />
       </button>
@@ -90,7 +89,7 @@ function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onCl
         <ChevronLeft />
       </button>
       <figure className={s.stage} onClick={(e) => e.target === e.currentTarget && onClose()}>
-        <img src={urls[i]} alt="" />
+        <img {...imageAttrs(urls[i], SIZES.full)} alt="" />
         <figcaption>
           {i + 1} / {urls.length}
         </figcaption>
@@ -100,8 +99,8 @@ function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onCl
       </button>
       <div ref={strip} className={s.strip}>
         {urls.map((u, k) => (
-          <button key={u} type="button" aria-current={k === i ? "true" : undefined} onClick={() => go(k)}>
-            <img src={u} alt="" loading="lazy" />
+          <button key={u} type="button" aria-current={k === i ? "true" : undefined} onClick={() => go(k)} aria-label={t("stillN", { n: k + 1 })}>
+            <img {...imageAttrs(u, SIZES.thumb)} alt="" loading="lazy" />
           </button>
         ))}
       </div>

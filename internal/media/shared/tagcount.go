@@ -46,3 +46,70 @@ func ListUsedTagCounts(ctx context.Context, db *gorm.DB, joinTable string, limit
 	}
 	return out, nil
 }
+
+// TagImageSource 说明「标签下评分最高那部的配图」去哪张表、取哪一列。
+//
+// ⛔ 四个字段都会拼进 SQL (表名 / 列名不能走绑定参数), 只能由各 repository 用【常量】给出,
+// ⛔ 永远不要接到外部输入上 —— 与 ListUsedTagCounts 的 joinTable 同一条约定。
+type TagImageSource struct {
+	JoinTable  string // 关联表, 如 "anime_tags"
+	MediaTable string // 主表, 如 "anime"
+	MediaFK    string // 关联表里指向主表的列, 如 "anime_id"
+	// ImageExpr 以主表别名 m 写的取图表达式, 结果是【相对路径】(如 "m.cover_url")。
+	ImageExpr string
+}
+
+// TagCountImage 一个标签、它的作品数、以及配图。
+//
+// Image 在仓储层是 DB 里的相对路径, service 用 URLBuilder 拼成完整 URL 后原地替换
+// (与各资源 model 的 CoverURL 同一做法); 那部作品没有图时为空串。
+type TagCountImage struct {
+	TagID int64  `gorm:"column:tag_id"`
+	Count int    `gorm:"column:n"`
+	Image string `gorm:"column:image_path"`
+}
+
+// ListUsedTagCountsWithImage 同 ListUsedTagCounts (计数口径、排序、limit 完全一样),
+// 每个标签再带一张配图: 这个标签下评分最高 (同分 id 最大) 那部作品的图。
+//
+// ⭐ 用窗口函数 ROW_NUMBER() 在一条 SQL 里为每个标签挑出第一名。
+// ⛔ 不写「WHERE m.id = (SELECT … ORDER BY rating DESC LIMIT 1)」这种关联子查询:
+// TiDB 对关联子查询的求值与 MySQL 不同 (music 的 LatestCoverPaths 注释里记过一次),
+// 窗口函数在两边语义一致。
+//
+// ⚠️ 挑的是【评分最高的那部】, 不是「有图的里评分最高的那部」: 那部没有图时 Image 为空串,
+// 调用方省略配图即可。rating 为 NULL 的在 DESC 下排在最后。
+func ListUsedTagCountsWithImage(ctx context.Context, db *gorm.DB, src TagImageSource, limit int) ([]TagCountImage, error) {
+	counts := db.Table(src.JoinTable).
+		Select("tag_id, COUNT(*) AS n").
+		Group("tag_id").
+		Order("n DESC, tag_id ASC")
+	if limit > 0 {
+		counts = counts.Limit(limit)
+	}
+	ranked := db.Table(src.JoinTable + " AS jt").
+		Select("jt.tag_id, " + src.ImageExpr + " AS image_path, " +
+			"ROW_NUMBER() OVER (PARTITION BY jt.tag_id ORDER BY m.rating DESC, m.id DESC) AS rn").
+		Joins("JOIN " + src.MediaTable + " AS m ON m.id = jt." + src.MediaFK)
+
+	var out []TagCountImage
+	err := db.WithContext(ctx).
+		Table("(?) AS c", counts).
+		Select("c.tag_id, c.n, COALESCE(p.image_path, '') AS image_path").
+		Joins("LEFT JOIN (?) AS p ON p.tag_id = c.tag_id AND p.rn = 1", ranked).
+		Order("c.n DESC, c.tag_id ASC").
+		Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// TagImagesToURLs 把 rows 里的配图相对路径原地拼成完整 URL (与封面同一个 URLBuilder) 并返回 rows。
+// 空路径保持空串 —— BuildCoverURL 对空串返回空串。
+func TagImagesToURLs(rows []TagCountImage, b *URLBuilder) []TagCountImage {
+	for i := range rows {
+		rows[i].Image = b.BuildCoverURL(rows[i].Image)
+	}
+	return rows
+}

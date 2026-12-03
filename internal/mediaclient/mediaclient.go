@@ -42,15 +42,22 @@ import (
 	"github.com/bukahou/geass/gen/media/threed/v1/threedv1connect"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
+	"github.com/bukahou/geass/internal/cardmeta"
+	"github.com/bukahou/geass/internal/mediatitle"
 )
 
-// MediaInfo 是 favorite 视图用的轻量 media 元数据。
+// MediaInfo 是个人层列表 (历史 / 收藏 / 日记) 补全用的轻量 media 元数据: 刚好够画一张卡。
 // 跟 media 资源原始 proto 解耦, 不重复完整字段。
 type MediaInfo struct {
 	ID        int64
 	Title     string
 	CoverURL  string
 	MediaType string
+	// BackdropURL 横版剧照完整 URL, 只有 movie / drama 填; 其余类型与没有剧照时为空串。
+	BackdropURL string
+	// Meta 卡片副标题字段 (发行日 / 评分 / 总集数 / 是否完结 / 片长)。
+	// 哪类型给哪几项由 cardmeta 决定, 与网关浏览卡片同一出处 —— ⛔ 不在这里挑字段。
+	Meta cardmeta.Meta
 }
 
 // MediaClient 是按 mediaType 路由到 4 个 media subservice 的统一门面。
@@ -204,9 +211,8 @@ func (c *mediaClient) batchGetClip(ctx context.Context, ids []int64) (map[int64]
 
 // ============ proto → MediaInfo 转换 ============
 //
-// 每个资源主标题不同 (业务约定):
-//   - anime: title_jp (日文优先)
-//   - drama: title_cn (中文优先)
+// 主标题:
+//   - anime / drama / movie: 走 mediatitle (与网关浏览卡片同一条回落规则, 中文优先)
 //   - av: code + title (番号 + 描述, 业务最有意义)
 //   - uraanime: title_jp
 
@@ -216,9 +222,10 @@ func animeToInfo(a *animev1.Anime) *MediaInfo {
 	}
 	return &MediaInfo{
 		ID:        a.GetId(),
-		Title:     a.GetTitleJp(),
+		Title:     mediatitle.Anime(a),
 		CoverURL:  a.GetCoverUrl(),
 		MediaType: "anime",
+		Meta:      cardmeta.Anime(a),
 	}
 }
 
@@ -227,10 +234,12 @@ func dramaToInfo(d *dramav1.Drama) *MediaInfo {
 		return nil
 	}
 	return &MediaInfo{
-		ID:        d.GetId(),
-		Title:     d.GetTitleCn(),
-		CoverURL:  d.GetCoverUrl(),
-		MediaType: "drama",
+		ID:          d.GetId(),
+		Title:       mediatitle.Drama(d),
+		CoverURL:    d.GetCoverUrl(),
+		MediaType:   "drama",
+		BackdropURL: d.GetBackdropUrl(),
+		Meta:        cardmeta.Drama(d),
 	}
 }
 
@@ -238,15 +247,12 @@ func avToInfo(a *avv1.AV) *MediaInfo {
 	if a == nil {
 		return nil
 	}
-	title := a.GetCode()
-	if a.GetTitle() != "" {
-		title = a.GetCode() + " " + a.GetTitle()
-	}
 	return &MediaInfo{
 		ID:        a.GetId(),
-		Title:     title,
+		Title:     mediatitle.AV(a),
 		CoverURL:  a.GetCoverUrl(),
 		MediaType: "av",
+		Meta:      cardmeta.AV(a),
 	}
 }
 
@@ -259,6 +265,7 @@ func uraAnimeToInfo(u *uraanimev1.UraAnime) *MediaInfo {
 		Title:     u.GetTitleJp(),
 		CoverURL:  u.GetCoverUrl(),
 		MediaType: "ura_anime",
+		Meta:      cardmeta.UraAnime(u),
 	}
 }
 
@@ -271,6 +278,7 @@ func threedToInfo(t *threedv1.Threed) *MediaInfo {
 		Title:     t.GetTitle(),
 		CoverURL:  t.GetCoverUrl(),
 		MediaType: "threed",
+		Meta:      cardmeta.Threed(t),
 	}
 }
 
@@ -283,6 +291,7 @@ func clipToInfo(c *clipv1.Clip) *MediaInfo {
 		Title:     c.GetTitle(),
 		CoverURL:  c.GetCoverUrl(),
 		MediaType: "clip",
+		Meta:      cardmeta.Clip(c),
 	}
 }
 
@@ -301,15 +310,17 @@ func (c *mediaClient) batchGetMovie(ctx context.Context, ids []int64) (map[int64
 	return result, nil
 }
 
-// movieToInfo 电影主标题取 title_cn (中文名; 原名在详情页才展示)。
+// movieToInfo 电影主标题走 mediatitle (中文名, 没有时回落原名)。
 func movieToInfo(m *moviev1.Movie) *MediaInfo {
 	if m == nil {
 		return nil
 	}
 	return &MediaInfo{
-		ID:        m.GetId(),
-		Title:     m.GetTitleCn(),
-		CoverURL:  m.GetCoverUrl(),
-		MediaType: "movie",
+		ID:          m.GetId(),
+		Title:       mediatitle.Movie(m),
+		CoverURL:    m.GetCoverUrl(),
+		MediaType:   "movie",
+		BackdropURL: m.GetBackdropUrl(),
+		Meta:        cardmeta.Movie(m),
 	}
 }

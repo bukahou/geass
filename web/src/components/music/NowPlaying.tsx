@@ -18,7 +18,7 @@
  * ⚠️ 歌词来源: 曲目自带或按 songId 取 (见 useLyrics)。没有时间轴的整篇静态显示, ⛔ 不假装能滚。
  * ⭐ 音声 (B6): 页签「简介」代替「歌词」; 背景用主视觉同色渐变 (没有封面可模糊); 副标题「音声 · 作者 · 作品页」。
  */
-import { smoothOrInstant } from "@/components/desk";
+import { SIZES, imageAttrs, smoothOrInstant } from "@/components/desk";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -34,6 +34,9 @@ import { cn } from "@/components/desk/cn";
 import s from "./NowPlaying.module.css";
 
 type View = "lyrics" | "queue";
+
+/** 大封面的显示宽度 (见 NowPlaying.module.css 的 .cover) */
+const COVER_SIZES = "(max-width: 820px) 62vw, 440px";
 
 export function NowPlaying({ onClose }: { onClose: () => void }) {
   const t = useTranslations("music.player");
@@ -74,7 +77,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
       {voice ? (
         <div className={cn(s.bg, s.voiceBg)} style={{ "--h": voiceHue(voice) } as React.CSSProperties} />
       ) : (
-        <div className={s.bg} style={track.coverUrl ? { backgroundImage: `url("${track.coverUrl}")` } : undefined} />
+        track.coverUrl && <img {...imageAttrs(track.coverUrl, SIZES.thumb)} alt="" aria-hidden className={s.bg} />
       )}
       <button type="button" className={s.close} onClick={onClose} aria-label={t("collapse")}>
         <ChevronDown />
@@ -85,7 +88,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
             {voice ? (
               <VoiceArt id={voice} title={masked ? undefined : track.title} series={masked ? undefined : track.series} big />
             ) : track.coverUrl ? (
-              <img src={track.coverUrl} alt="" />
+              <img {...imageAttrs(track.coverUrl, COVER_SIZES)} alt="" />
             ) : (
               <span className={s.ph}>{track.title}</span>
             )}

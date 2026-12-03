@@ -1,0 +1,61 @@
+/* ── 舞台: 播放器 + 选集, 深色, 背后是封面氛围光; 与头图一样顶到屏幕上沿 ── */
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: calc(-1 * (var(--top) + 28px)) calc(-1 * var(--pad)) 0;
+  padding: calc(var(--top) + 18px) var(--pad) 36px;
+  background: #07080b;
+  color: #f3f4f6;
+}
+.amb { position: absolute; inset: -90px; z-index: -2; width: calc(100% + 180px); height: calc(100% + 180px); object-fit: cover; object-position: center 30%; filter: blur(70px) saturate(1.6); opacity: 0.5; }
+.stage::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(7, 8, 11, 0.35), rgba(7, 8, 11, 0.82)); }
+.stageIn { max-width: var(--maxw); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 420px); gap: 20px; }
+.solo { grid-template-columns: minmax(0, 1400px); justify-content: center; }
+.player { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 40px 80px -40px #000; }
+.note { max-width: var(--maxw); margin: 14px auto 0; padding: 10px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); font-size: 13px; color: rgba(255, 255, 255, 0.85); }
+
+/* 下面一行: 片名 · 当前集 | 下一集 · 追番 · 收藏 · 收起 */
+.bar { max-width: var(--maxw); margin: 18px auto 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.what { min-width: 0; }
+.what b { font-size: 20px; font-weight: 800; margin-right: 12px; }
+.what span { font-size: 14px; color: rgba(255, 255, 255, 0.66); }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── 选集 (播放器右边) ── */
+.eps { position: relative; min-height: 260px; height: 100%; border-radius: 18px; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.epsH { display: flex; align-items: baseline; gap: 10px; padding: 16px 18px 12px; }
+.epsH b { font-size: 16px; font-weight: 800; }
+.epsH span { font: 500 13px/1 var(--f-mono); color: rgba(255, 255, 255, 0.6); }
+.epsH em { margin-left: auto; font-style: normal; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.list { position: absolute; inset: 50px 6px 6px; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; display: grid; gap: 2px; align-content: start; }
+.list button { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 12px; border: 0; border-radius: 10px; background: none; font-size: 13px; color: rgba(255, 255, 255, 0.78); text-align: left; cursor: pointer; }
+.list button:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.n { font: 500 13px/1 var(--f-mono); color: rgba(255, 255, 255, 0.5); }
+.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st { font-size: 11px; color: rgba(255, 255, 255, 0.45); }
+.list .seen { color: rgba(255, 255, 255, 0.4); }
+.list button[aria-current="true"] { background: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 600; }
+.list button[aria-current="true"] .n, .list button[aria-current="true"] .st { color: var(--ac-tx); font: 500 12px/1 var(--f-mono); }
+/* 没有分集标题: 数字格 */
+.grid { grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 4px 8px 8px; }
+.grid button { grid-template-columns: 1fr; place-items: center; aspect-ratio: 1 / 1; padding: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.08); font: 500 14px/1 var(--f-mono); color: rgba(255, 255, 255, 0.85); }
+.grid button:hover { background: rgba(255, 255, 255, 0.16); }
+.grid .n { color: inherit; font-size: 14px; }
+.grid .seen { color: rgba(255, 255, 255, 0.38); }
+.grid button[aria-current="true"] { background: var(--ac); color: #fff; }
+.grid button[aria-current="true"] .n { color: #fff; font-size: 14px; }
+
+@media (max-width: 1180px) {
+  .stageIn, .solo { grid-template-columns: 1fr; }
+  .eps { height: auto; min-height: 300px; max-height: 360px; }
+}
+@media (max-width: 820px) {
+  .stage { margin-top: calc(-1 * (var(--top) + 18px)); padding: var(--top) 0 18px; }
+  .stageIn { gap: 12px; }
+  .player { border-radius: 0; }
+  .eps { margin: 0 12px; }
+  .note { margin: 12px 16px 0; }
+  .bar { padding: 0 16px; }
+  .what b { display: block; font-size: 17px; }
+}

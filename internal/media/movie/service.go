@@ -51,8 +51,14 @@ type Service interface {
 
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图完整 URL。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+
+	// ListReleaseYearCounts 各上映年份的作品数 (年份升序)。无业务处理, 透传 repo。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
+
+	// ListTopDirectors 作品最多的几位导演 + 配图完整 URL; limit <= 0 时取 topDirectorsDefault 个。
+	ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -260,7 +266,33 @@ func (s *service) buildEpisodes(m *Movie) []Episode {
 	}}
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数; 配图路径拼成完整 URL (与封面同一个 URLBuilder)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	rows, err := s.repo.ListUsedTagCounts(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	return shared.TagImagesToURLs(rows, s.urlBuilder), nil
+}
+
+func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return s.repo.ListReleaseYearCounts(ctx)
+}
+
+// topDirectorsDefault 是 ListTopDirectors 未给 limit 时取的个数 (proto 约定 <=0 按 8)。
+const topDirectorsDefault = 8
+
+// ListTopDirectors 见接口注释。
+func (s *service) ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error) {
+	if limit <= 0 {
+		limit = topDirectorsDefault
+	}
+	rows, err := s.repo.ListTopDirectors(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Image = s.urlBuilder.BuildCoverURL(rows[i].Image)
+	}
+	return rows, nil
 }

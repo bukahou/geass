@@ -20,7 +20,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { ListMusic, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { currentTrack, setAudioElement, usePlayClock, usePlayerStore } from "@/store/playerStore";
-import { DeskCover } from "@/components/desk";
+import { DeskCover, SIZES } from "@/components/desk";
 import { VoiceArt } from "@/components/voice/VoiceArt";
 import { usePlaybackReporter } from "@/components/work/usePlaybackReporter";
 import { toast } from "@/store/toastStore";
@@ -159,7 +159,7 @@ export function PlayerBar() {
             {track.kind === "voice" && !track.coverUrl && track.voiceId ? (
               <VoiceArt id={track.voiceId} />
             ) : (
-              <DeskCover url={track.coverUrl} aspect={1} alt={masked ? "" : track.title} />
+              <DeskCover url={track.coverUrl} aspect={1} alt={masked ? "" : track.title} sizes={SIZES.thumb} />
             )}
           </span>
           <span style={{ minWidth: 0 }}>

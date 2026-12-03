@@ -50,7 +50,17 @@ func (h *Handler) BrowseByFacet(ctx context.Context, req api.BrowseByFacetReques
 
 	page, size := shared.PageParams(p.Limit, p.Cursor)
 
-	cards, err := h.fetchFacet(ctx, p.MediaType, p.Field, p.Value, page, size)
+	group, err := albumGroupOf(p.MediaType, p.AlbumGroup)
+	if err != nil {
+		return nil, err
+	}
+	// ⚠️ 下游只有「按歌手取专辑」能分组; 专辑按分类带了 albumGroup 也返回 400,
+	// ⛔ 不当作没带 (那样返回的是不分组的结果)。
+	if group != noAlbumGroup && p.Field != api.FacetFieldArtist {
+		return nil, shared.BadRequest("albumGroup 只支持按歌手 (field=artist) 筛选专辑")
+	}
+
+	cards, err := h.fetchFacet(ctx, p.MediaType, p.Field, p.Value, group, page, size)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +74,13 @@ func (h *Handler) BrowseByFacet(ctx context.Context, req api.BrowseByFacetReques
 //
 // ⚠️ 不支持的 (mediaType, field) 组合返回 400 而不是空列表 ——
 // 空列表会让客户端以为"这个维度确实没有作品", 而实际是这个组合根本不存在。
-func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetField, v string, page, size int32) ([]api.MediaCard, error) {
+// ⭐ 「支持哪些组合」以 shared.FacetSupported 那张表为准 (详情页决定哪些可点也读它);
+// 下面每个 case 与表一一对应, 由 facet_support_test 守着。
+// group 只有 album + artist 用到 (按 album_type 分组), 其余分支不看它。
+func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetField, v string, group musicv1.AlbumGroup, page, size int32) ([]api.MediaCard, error) {
+	if !shared.FacetSupported(mt, f) {
+		return nil, errFacetUnsupported(mt, f)
+	}
 	m := h.media
 	switch {
 	// ---- anime ----
@@ -191,14 +207,18 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 	// ⚠️ value 是【主歌手本名】(详情的 facet 给的就是它), ⛔ 不是 artist_display ——
 	// 后者是「许嵩 & 黄龄」, 拿它查会返回 200 + 空列表, 零报错。
 	case mt == api.MediaTypeAlbum && f == api.FacetFieldArtist:
-		r, err := m.Music.ListAlbumsByArtist(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByArtistRequest{Artist: v, Page: page, PageSize: size}))
+		r, err := m.Music.ListAlbumsByArtist(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByArtistRequest{Artist: v, Group: group, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeAlbum && f == api.FacetFieldCategory:
 		r, err := m.Music.ListAlbumsByCategory(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByCategoryRequest{Category: v, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) })
 	}
-	return nil, connect.NewError(connect.CodeInvalidArgument,
-		fmt.Errorf("不支持的筛选维度: %s 没有 %s", mt, f))
+	return nil, errFacetUnsupported(mt, f)
+}
+
+// errFacetUnsupported by-facet 不支持这个组合 (400)。
+func errFacetUnsupported(mt api.MediaType, f api.FacetField) error {
+	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("不支持的筛选维度: %s 没有 %s", mt, f))
 }
 
 // cardsOrErr 把 "先判 err 再取值" 收成一句, 避免每个 case 重复四行。

@@ -24,10 +24,15 @@ import type {
   ListAvActressesParams,
   ListMediaTags200,
   ListMediaTagsParams,
+  ListRatedByTypeParams,
   ListRecentByTypeParams,
   ListReleasedByTypeParams,
   ListSongsParams,
+  ListTopFacetValues200,
+  ListTopFacetValuesParams,
   ListVoiceParams,
+  ListYearCounts200,
+  MediaCard,
   MediaCardPage,
   MediaType,
   RandomAlbumsParams,
@@ -473,6 +478,65 @@ export const listReleasedByType = (
       options);
     }
   /**
+ * ⭐ 目前支持 movie / drama / anime; 其余类型 400。
+ * 排序 rating DESC, id DESC (⛔ 第二键不可省: 同分作品很多)。没有评分的排在最后。
+ * ⭐ 动画另有 /browse/anime/query (能叠加「已完结 / 连载中」筛选); 这里是不带筛选的那一种。
+ * @summary 某一类按评分从高到低 —— 游标翻页
+ */
+export const listRatedByType = (
+    mediaType: MediaType,
+    params?: ListRatedByTypeParams,
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
+      return orvalMutator<MediaCardPage>(
+      {url: `/api/v2/browse/${mediaType}/rated`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⭐ 首页片库那一条的柱图用。目前支持 anime / movie / drama; 其余类型 400。
+ * 年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
+ * @summary 某一类按发行年份的作品数 (年份升序)
+ */
+export const listYearCounts = (
+    mediaType: MediaType,
+ options?: SecondParameter<typeof orvalMutator<ListYearCounts200>>,) => {
+      return orvalMutator<ListYearCounts200>(
+      {url: `/api/v2/browse/${mediaType}/years`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⭐ 分类页「工作室」「导演」那排图块用。支持的组合: anime + studio、movie + director; 其余 400。
+ * 顺序 count DESC, value ASC。movie 的导演是逗号多值, 每位各算一次。
+ * @summary 某一类某个维度下作品最多的几个取值 (带配图)
+ */
+export const listTopFacetValues = (
+    mediaType: MediaType,
+    params: ListTopFacetValuesParams,
+ options?: SecondParameter<typeof orvalMutator<ListTopFacetValues200>>,) => {
+      return orvalMutator<ListTopFacetValues200>(
+      {url: `/api/v2/browse/${mediaType}/top-facets`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⭐ 目前支持 anime / movie / drama; 其余类型 400。
+ * 规则在服务端: 这一类评分最高、且有图 (movie / drama 要有横版剧照, anime 有封面即可) 的前若干部里,
+ * 按日期 (JST) 每天换一部, 同一天所有人看到同一部。客户端只管画。
+ * 这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
+ * @summary 某一类今天的代表作 (分类页头部的底图)
+ */
+export const getSpotlight = (
+    mediaType: MediaType,
+ options?: SecondParameter<typeof orvalMutator<MediaCard>>,) => {
+      return orvalMutator<MediaCard>(
+      {url: `/api/v2/browse/${mediaType}/spotlight`, method: 'GET'
+    },
+      options);
+    }
+  /**
  * ⭐ 片库内容页按标签分段, 段头是「异世界 23 全部 ›」—— 标签名 + 作品数,
  * 且段的顺序是【按作品数从多到少取前 N】。这个端点就是那份清单。
  *
@@ -542,5 +606,9 @@ export type GetClipRelatedResult = NonNullable<Awaited<ReturnType<typeof getClip
 export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAvActresses>>>
 export type ListRecentByTypeResult = NonNullable<Awaited<ReturnType<typeof listRecentByType>>>
 export type ListReleasedByTypeResult = NonNullable<Awaited<ReturnType<typeof listReleasedByType>>>
+export type ListRatedByTypeResult = NonNullable<Awaited<ReturnType<typeof listRatedByType>>>
+export type ListYearCountsResult = NonNullable<Awaited<ReturnType<typeof listYearCounts>>>
+export type ListTopFacetValuesResult = NonNullable<Awaited<ReturnType<typeof listTopFacetValues>>>
+export type GetSpotlightResult = NonNullable<Awaited<ReturnType<typeof getSpotlight>>>
 export type ListMediaTagsResult = NonNullable<Awaited<ReturnType<typeof listMediaTags>>>
 export type BrowseByFacetResult = NonNullable<Awaited<ReturnType<typeof browseByFacet>>>

@@ -112,6 +112,141 @@ func (e ContentDomain) Valid() bool {
 	}
 }
 
+// Defines values for CreditRole.
+const (
+	CreditRoleActor    CreditRole = "actor"
+	CreditRoleDirector CreditRole = "director"
+	CreditRoleStudio   CreditRole = "studio"
+	CreditRoleWriter   CreditRole = "writer"
+)
+
+// Valid indicates whether the value is a known member of the CreditRole enum.
+func (e CreditRole) Valid() bool {
+	switch e {
+	case CreditRoleActor:
+		return true
+	case CreditRoleDirector:
+		return true
+	case CreditRoleStudio:
+		return true
+	case CreditRoleWriter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetailInfoKey.
+const (
+	DetailInfoKeyAnimeSeason    DetailInfoKey = "animeSeason"
+	DetailInfoKeyCountry        DetailInfoKey = "country"
+	DetailInfoKeyDirector       DetailInfoKey = "director"
+	DetailInfoKeyEnded          DetailInfoKey = "ended"
+	DetailInfoKeyEpisodeRuntime DetailInfoKey = "episodeRuntime"
+	DetailInfoKeyEpisodes       DetailInfoKey = "episodes"
+	DetailInfoKeyFormat         DetailInfoKey = "format"
+	DetailInfoKeyImdb           DetailInfoKey = "imdb"
+	DetailInfoKeyLanguage       DetailInfoKey = "language"
+	DetailInfoKeyPremiered      DetailInfoKey = "premiered"
+	DetailInfoKeyRating         DetailInfoKey = "rating"
+	DetailInfoKeyReleased       DetailInfoKey = "released"
+	DetailInfoKeyResolution     DetailInfoKey = "resolution"
+	DetailInfoKeyRuntime        DetailInfoKey = "runtime"
+	DetailInfoKeySeasonNumber   DetailInfoKey = "seasonNumber"
+	DetailInfoKeyStudio         DetailInfoKey = "studio"
+	DetailInfoKeyTitleEn        DetailInfoKey = "titleEn"
+	DetailInfoKeyTitleJp        DetailInfoKey = "titleJp"
+	DetailInfoKeyTitleOriginal  DetailInfoKey = "titleOriginal"
+	DetailInfoKeyWriter         DetailInfoKey = "writer"
+)
+
+// Valid indicates whether the value is a known member of the DetailInfoKey enum.
+func (e DetailInfoKey) Valid() bool {
+	switch e {
+	case DetailInfoKeyAnimeSeason:
+		return true
+	case DetailInfoKeyCountry:
+		return true
+	case DetailInfoKeyDirector:
+		return true
+	case DetailInfoKeyEnded:
+		return true
+	case DetailInfoKeyEpisodeRuntime:
+		return true
+	case DetailInfoKeyEpisodes:
+		return true
+	case DetailInfoKeyFormat:
+		return true
+	case DetailInfoKeyImdb:
+		return true
+	case DetailInfoKeyLanguage:
+		return true
+	case DetailInfoKeyPremiered:
+		return true
+	case DetailInfoKeyRating:
+		return true
+	case DetailInfoKeyReleased:
+		return true
+	case DetailInfoKeyResolution:
+		return true
+	case DetailInfoKeyRuntime:
+		return true
+	case DetailInfoKeySeasonNumber:
+		return true
+	case DetailInfoKeyStudio:
+		return true
+	case DetailInfoKeyTitleEn:
+		return true
+	case DetailInfoKeyTitleJp:
+		return true
+	case DetailInfoKeyTitleOriginal:
+		return true
+	case DetailInfoKeyWriter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetailInfoKind.
+const (
+	DetailInfoKindCount    DetailInfoKind = "count"
+	DetailInfoKindDate     DetailInfoKind = "date"
+	DetailInfoKindLanguage DetailInfoKind = "language"
+	DetailInfoKindLink     DetailInfoKind = "link"
+	DetailInfoKindMinutes  DetailInfoKind = "minutes"
+	DetailInfoKindRating   DetailInfoKind = "rating"
+	DetailInfoKindRegion   DetailInfoKind = "region"
+	DetailInfoKindSeason   DetailInfoKind = "season"
+	DetailInfoKindText     DetailInfoKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the DetailInfoKind enum.
+func (e DetailInfoKind) Valid() bool {
+	switch e {
+	case DetailInfoKindCount:
+		return true
+	case DetailInfoKindDate:
+		return true
+	case DetailInfoKindLanguage:
+		return true
+	case DetailInfoKindLink:
+		return true
+	case DetailInfoKindMinutes:
+		return true
+	case DetailInfoKindRating:
+		return true
+	case DetailInfoKindRegion:
+		return true
+	case DetailInfoKindSeason:
+		return true
+	case DetailInfoKindText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FacetField.
 const (
 	FacetFieldActor    FacetField = "actor"
@@ -313,6 +448,24 @@ func (e UserStatus) Valid() bool {
 	}
 }
 
+// Defines values for BrowseByFacetParamsAlbumGroup.
+const (
+	BrowseByFacetParamsAlbumGroupAlbums  BrowseByFacetParamsAlbumGroup = "albums"
+	BrowseByFacetParamsAlbumGroupSingles BrowseByFacetParamsAlbumGroup = "singles"
+)
+
+// Valid indicates whether the value is a known member of the BrowseByFacetParamsAlbumGroup enum.
+func (e BrowseByFacetParamsAlbumGroup) Valid() bool {
+	switch e {
+	case BrowseByFacetParamsAlbumGroupAlbums:
+		return true
+	case BrowseByFacetParamsAlbumGroupSingles:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListVoiceParamsVoiceType.
 const (
 	ListVoiceParamsVoiceTypeAudioDrama ListVoiceParamsVoiceType = "audio_drama"
@@ -325,6 +478,24 @@ func (e ListVoiceParamsVoiceType) Valid() bool {
 	case ListVoiceParamsVoiceTypeAudioDrama:
 		return true
 	case ListVoiceParamsVoiceTypeHanmai:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRecentByTypeParamsAlbumGroup.
+const (
+	ListRecentByTypeParamsAlbumGroupAlbums  ListRecentByTypeParamsAlbumGroup = "albums"
+	ListRecentByTypeParamsAlbumGroupSingles ListRecentByTypeParamsAlbumGroup = "singles"
+)
+
+// Valid indicates whether the value is a known member of the ListRecentByTypeParamsAlbumGroup enum.
+func (e ListRecentByTypeParamsAlbumGroup) Valid() bool {
+	switch e {
+	case ListRecentByTypeParamsAlbumGroupAlbums:
+		return true
+	case ListRecentByTypeParamsAlbumGroupSingles:
 		return true
 	default:
 		return false
@@ -450,12 +621,24 @@ type ArtistSummary struct {
 	// AlbumCount 他作为主歌手的专辑数
 	AlbumCount int `json:"albumCount"`
 
+	// Country ISO 3166 地区码 (如 CN); 不知道时省略。客户端按界面语言显示叫法。
+	Country *string `json:"country,omitempty"`
+
 	// CoverUrl 他最新一张 (按发行日) 带封面的专辑的封面完整 URL。
 	// ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
 	CoverUrl string `json:"coverUrl"`
 
+	// FirstYear 他作为主歌手的专辑里最早的发行年份; 都不知道发行日时省略。
+	FirstYear *int `json:"firstYear,omitempty"`
+
+	// LastYear 同上, 最晚的发行年份。
+	LastYear *int `json:"lastYear,omitempty"`
+
 	// Name 歌手显示名, 如 许嵩
 	Name string `json:"name"`
+
+	// SongCount 他作为主歌手的歌曲数 (与 /browse/song?artist= 同一口径)。
+	SongCount *int `json:"songCount,omitempty"`
 }
 
 // AuthUser 用户信息 (登录/注册返回)
@@ -511,6 +694,31 @@ type CollectionDetail struct {
 // ContentDomain public = 视频与音乐; private = 成人类型
 type ContentDomain string
 
+// Credit defines model for Credit.
+type Credit struct {
+	// FacetField ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
+	FacetField *FacetField `json:"facetField,omitempty"`
+	Name       string      `json:"name"`
+
+	// Roles 这个人 (或工作室) 在这部作品里的身份; 一人多职时有多项, 顺序由后端定。
+	Roles []CreditRole `json:"roles"`
+}
+
+// CreditRole ⚠️ 加值规矩同 DetailInfoKey。
+type CreditRole string
+
 // DayCount defines model for DayCount.
 type DayCount struct {
 	Date     openapi_types.Date `json:"date"`
@@ -545,6 +753,66 @@ type DetailFacet struct {
 	Value string `json:"value"`
 
 	// Values 多值属性的全部取值 (主演/女优/标签 id); 单值属性不带
+	Values *[]string `json:"values,omitempty"`
+}
+
+// DetailInfoKey 资料行的身份 (客户端按它取行名)。⚠️ 加值与 FacetField 同一条规矩:
+// 先发认识新值的客户端, 后端才开始发 (iOS 生成的 enum 没有未知值兜底)。
+// · titleOriginal 原名 · titleJp 日文名 · titleEn 英文名
+// · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
+// · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
+// · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
+// · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
+// · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+type DetailInfoKey string
+
+// DetailInfoKind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
+// season 'YYYY-winter|spring|summer|autumn' · region ISO 3166 地区码 · language BCP 47 语言码 ·
+// rating '0–10 一位小数' · link 原样显示 + href。
+// ⭐ 地区 / 语言的叫法由客户端按界面语言显示 (浏览器的 Intl.DisplayNames、iOS 的 Locale) —— 那是纯展示。
+type DetailInfoKind string
+
+// DetailInfoRow defines model for DetailInfoRow.
+type DetailInfoRow struct {
+	// FacetField ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
+	FacetField *FacetField `json:"facetField,omitempty"`
+
+	// Href 站外链接 (目前只有 IMDb); 有它就链到外部。
+	Href *string `json:"href,omitempty"`
+
+	// Key 资料行的身份 (客户端按它取行名)。⚠️ 加值与 FacetField 同一条规矩:
+	// 先发认识新值的客户端, 后端才开始发 (iOS 生成的 enum 没有未知值兜底)。
+	// · titleOriginal 原名 · titleJp 日文名 · titleEn 英文名
+	// · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
+	// · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
+	// · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
+	// · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
+	// · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+	Key DetailInfoKey `json:"key"`
+
+	// Kind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
+	// season 'YYYY-winter|spring|summer|autumn' · region ISO 3166 地区码 · language BCP 47 语言码 ·
+	// rating '0–10 一位小数' · link 原样显示 + href。
+	// ⭐ 地区 / 语言的叫法由客户端按界面语言显示 (浏览器的 Intl.DisplayNames、iOS 的 Locale) —— 那是纯展示。
+	Kind DetailInfoKind `json:"kind"`
+
+	// Value 机器值, 由 kind 决定怎么读 (日期 'YYYY-MM-DD'、分钟数、ISO 3166 地区码、BCP 47 语言码、
+	// 评分 '8.5'、季度 'YYYY-season'…)。多值行 (多位导演 / 多个国家) 是第一个。
+	Value string `json:"value"`
+
+	// Values 多值行的全部取值 (同样是机器值); 单值行不带。
 	Values *[]string `json:"values,omitempty"`
 }
 
@@ -756,6 +1024,18 @@ type Facet struct {
 // ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
 
+// FacetValueCount defines model for FacetValueCount.
+type FacetValueCount struct {
+	// Count 这个取值下的作品数
+	Count int `json:"count"`
+
+	// ImageUrl 配图: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。都没有时省略 (客户端画纯色底)。
+	ImageUrl *string `json:"imageUrl,omitempty"`
+
+	// Value 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。
+	Value string `json:"value"`
+}
+
 // FeaturedItem defines model for FeaturedItem.
 type FeaturedItem struct {
 	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
@@ -865,6 +1145,12 @@ type MediaCard struct {
 	// ⚠️ 多人时是原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表, 客户端不要切分。
 	Author *string `json:"author,omitempty"`
 
+	// BackdropUrl 横版剧照 (16:9) 的完整 URL, 后端拼好。⭐ 只有 movie / drama 可能带; 没有就省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、相关作品、主打位、搜索、「我的」里的卡) ——
+	// 客户端据此决定横版卡怎么画: 有就铺满, 没有就用竖版封面那种排法。
+	// ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
+	BackdropUrl *string `json:"backdropUrl,omitempty"`
+
 	// CoverUrl 后端拼好的完整 URL。
 	// ⭐ 【空串 = 这一类没有封面】(目前只有 voice) —— 客户端画占位徽记。
 	// ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
@@ -968,14 +1254,26 @@ type MediaCardPage struct {
 
 // MediaDetail defines model for MediaDetail.
 type MediaDetail struct {
+	// AltTitles 别名行: 原名 / 日文名 / 英文名 (按这个顺序), 与主标题 (card.title) 相同的不放。没有就省略。
+	AltTitles *[]string `json:"altTitles,omitempty"`
+
 	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
 	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
-	Card        MediaCard `json:"card"`
+	Card MediaCard `json:"card"`
+
+	// Credits 演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
+	// (工作室 → 导演 → 编剧 → 主演)。没有就省略。
+	Credits     *[]Credit `json:"credits,omitempty"`
 	Description *string   `json:"description,omitempty"`
 
 	// Episodes ⚠️ 可能为空 (资源还没转码完) —— 此时客户端应显示"暂不可播"而不是空白播放器
 	Episodes []Episode     `json:"episodes"`
 	Facets   []DetailFacet `json:"facets"`
+
+	// Info 作品页右侧「资料」的各行。⭐ 【顺序与有无都由后端定】, 客户端照着从上到下画,
+	// ⛔ 不自己挑、不排序。行名按 key 取本地化文案; 值按 kind 格式化。
+	// ⚠️ 客户端遇到不认识的 key 跳过这一行 (⛔ 不要整个响应失败)。没有任何行时省略。
+	Info *[]DetailInfoRow `json:"info,omitempty"`
 
 	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 	// 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
@@ -1003,7 +1301,10 @@ type MediaDetail struct {
 
 	// Stills 剧照完整 URL; 目前 av / drama / uraanime / threed 有 (无剧照时省略)
 	Stills *[]string `json:"stills,omitempty"`
-	Tags   []TagRef  `json:"tags"`
+
+	// Tagline 宣传语 (目前只有 movie 有, 且不是每部都有)。没有就省略。
+	Tagline *string  `json:"tagline,omitempty"`
+	Tags    []TagRef `json:"tags"`
 }
 
 // MediaRef 指向一个作品。⭐ 全站唯一的"作品坐标", ⛔ 不要再发明第二种写法。
@@ -1406,6 +1707,10 @@ type TagCount struct {
 	Count int   `json:"count"`
 	Id    int64 `json:"id"`
 
+	// ImageUrl 配图: 这个标签下评分最高的那部的横版剧照, 没有横版图的取封面。
+	// ⭐ 目前只有 anime / movie / drama 给; 其余类型、或这个标签下都没有图时省略 (客户端画纯色底)。
+	ImageUrl *string `json:"imageUrl,omitempty"`
+
 	// Name ⚠️ 取不到名字时是空串 —— 客户端应跳过该段而不是渲染一个无名段头
 	Name string `json:"name"`
 }
@@ -1464,6 +1769,12 @@ type UpdateItem struct {
 
 // UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 type UserStatus string
+
+// YearCount defines model for YearCount.
+type YearCount struct {
+	Count int `json:"count"`
+	Year  int `json:"year"`
+}
 
 // CollectionId defines model for CollectionId.
 type CollectionId = int64
@@ -1576,10 +1887,22 @@ type BrowseByFacetParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// AlbumGroup ⛔ 【仅 mediaType=album 有效】, 其余类型传了返回 400。
+	// albums = 专辑 (album_type 为 album); singles = 其余全部 (单曲 / EP / 合辑 / 原声 / 其它)。
+	// 缺省 = 不分。⭐ 分组在服务端做, 每组各自分页 —— ⛔ 客户端不要拆已经取到的那一页。
+	AlbumGroup *BrowseByFacetParamsAlbumGroup `form:"albumGroup,omitempty" json:"albumGroup,omitempty"`
 }
+
+// BrowseByFacetParamsAlbumGroup defines parameters for BrowseByFacet.
+type BrowseByFacetParamsAlbumGroup string
 
 // ListSongsParams defines parameters for ListSongs.
 type ListSongsParams struct {
+	// Artist 只要这位歌手【作为主歌手】的歌 (按主歌手本名精确匹配, 与 /browse/album/artists 的 name 同一口径)。
+	// 缺省 = 全部歌曲。
+	Artist *string `form:"artist,omitempty" json:"artist,omitempty"`
+
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1615,6 +1938,16 @@ type ListVoiceParams struct {
 // ListVoiceParamsVoiceType defines parameters for ListVoice.
 type ListVoiceParamsVoiceType string
 
+// ListRatedByTypeParams defines parameters for ListRatedByType.
+type ListRatedByTypeParams struct {
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListRecentByTypeParams defines parameters for ListRecentByType.
 type ListRecentByTypeParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
@@ -1623,7 +1956,15 @@ type ListRecentByTypeParams struct {
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// AlbumGroup ⛔ 【仅 mediaType=album 有效】, 其余类型传了返回 400。
+	// albums = 专辑 (album_type 为 album); singles = 其余全部 (单曲 / EP / 合辑 / 原声 / 其它)。
+	// 缺省 = 不分。⭐ 分组在服务端做, 每组各自分页 —— ⛔ 客户端不要拆已经取到的那一页。
+	AlbumGroup *ListRecentByTypeParamsAlbumGroup `form:"albumGroup,omitempty" json:"albumGroup,omitempty"`
 }
+
+// ListRecentByTypeParamsAlbumGroup defines parameters for ListRecentByType.
+type ListRecentByTypeParamsAlbumGroup string
 
 // ListReleasedByTypeParams defines parameters for ListReleasedByType.
 type ListReleasedByTypeParams struct {
@@ -1654,6 +1995,14 @@ type ListMediaTagsParams struct {
 
 // ListMediaTagsParamsVoiceType defines parameters for ListMediaTags.
 type ListMediaTagsParamsVoiceType string
+
+// ListTopFacetValuesParams defines parameters for ListTopFacetValues.
+type ListTopFacetValuesParams struct {
+	Field FacetField `form:"field" json:"field"`
+
+	// Limit 取前几个; 缺省 8, 最大 24
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListCollectionsParams defines parameters for ListCollections.
 type ListCollectionsParams struct {
@@ -1927,15 +2276,27 @@ type ServerInterface interface {
 	// 相关 —— 同一系列 / 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 某一类按评分从高到低 —— 游标翻页
+	// (GET /api/v2/browse/{mediaType}/rated)
+	ListRatedByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRatedByTypeParams)
 	// 某一类的"最新入库"全量 —— 游标翻页
 	// (GET /api/v2/browse/{mediaType}/recent)
 	ListRecentByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRecentByTypeParams)
 	// 某一类的"最新发布"全量 —— 按发布日倒序, 游标翻页
 	// (GET /api/v2/browse/{mediaType}/released)
 	ListReleasedByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListReleasedByTypeParams)
+	// 某一类今天的代表作 (分类页头部的底图)
+	// (GET /api/v2/browse/{mediaType}/spotlight)
+	GetSpotlight(w http.ResponseWriter, r *http.Request, mediaType MediaType)
 	// 某类型的在用标签 + 作品数 (按作品数倒序)
 	// (GET /api/v2/browse/{mediaType}/tags)
 	ListMediaTags(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListMediaTagsParams)
+	// 某一类某个维度下作品最多的几个取值 (带配图)
+	// (GET /api/v2/browse/{mediaType}/top-facets)
+	ListTopFacetValues(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListTopFacetValuesParams)
+	// 某一类按发行年份的作品数 (年份升序)
+	// (GET /api/v2/browse/{mediaType}/years)
+	ListYearCounts(w http.ResponseWriter, r *http.Request, mediaType MediaType)
 	// 作品详情 —— 一次拿全, 打开即可播
 	// (GET /api/v2/detail/{mediaType}/{id})
 	GetMediaDetail(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
@@ -2675,6 +3036,19 @@ func (siw *ServerInterfaceWrapper) BrowseByFacet(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "albumGroup" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "albumGroup", r.URL.Query(), &params.AlbumGroup, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "albumGroup"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "albumGroup", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BrowseByFacet(w, r, params)
 	}))
@@ -2836,6 +3210,19 @@ func (siw *ServerInterfaceWrapper) ListSongs(w http.ResponseWriter, r *http.Requ
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListSongsParams
+
+	// ------------- Optional query parameter "artist" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "artist", r.URL.Query(), &params.Artist, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "artist"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artist", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "cursor" -------------
 
@@ -3126,6 +3513,67 @@ func (siw *ServerInterfaceWrapper) GetVoiceRelated(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListRatedByType operation middleware
+func (siw *ServerInterfaceWrapper) ListRatedByType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRatedByTypeParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRatedByType(w, r, mediaType, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRecentByType operation middleware
 func (siw *ServerInterfaceWrapper) ListRecentByType(w http.ResponseWriter, r *http.Request) {
 
@@ -3172,6 +3620,19 @@ func (siw *ServerInterfaceWrapper) ListRecentByType(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "albumGroup" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "albumGroup", r.URL.Query(), &params.AlbumGroup, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "albumGroup"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "albumGroup", Err: err})
 		}
 		return
 	}
@@ -3248,6 +3709,38 @@ func (siw *ServerInterfaceWrapper) ListReleasedByType(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetSpotlight operation middleware
+func (siw *ServerInterfaceWrapper) GetSpotlight(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSpotlight(w, r, mediaType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMediaTags operation middleware
 func (siw *ServerInterfaceWrapper) ListMediaTags(w http.ResponseWriter, r *http.Request) {
 
@@ -3300,6 +3793,99 @@ func (siw *ServerInterfaceWrapper) ListMediaTags(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMediaTags(w, r, mediaType, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTopFacetValues operation middleware
+func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTopFacetValuesParams
+
+	// ------------- Required query parameter "field" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "field", r.URL.Query(), &params.Field, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTopFacetValues(w, r, mediaType, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListYearCounts operation middleware
+func (siw *ServerInterfaceWrapper) ListYearCounts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListYearCounts(w, r, mediaType)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4707,9 +5293,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/rated", wrapper.ListRatedByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/recent", wrapper.ListRecentByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/released", wrapper.ListReleasedByType)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/spotlight", wrapper.GetSpotlight)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/tags", wrapper.ListMediaTags)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/top-facets", wrapper.ListTopFacetValues)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/years", wrapper.ListYearCounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/collections", wrapper.ListCollections)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/collections", wrapper.CreateCollection)
@@ -5971,6 +6561,46 @@ func (response GetVoiceRelateddefaultJSONResponse) VisitGetVoiceRelatedResponse(
 	return err
 }
 
+type ListRatedByTypeRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Params    ListRatedByTypeParams
+}
+
+type ListRatedByTypeResponseObject interface {
+	VisitListRatedByTypeResponse(w http.ResponseWriter) error
+}
+
+type ListRatedByType200JSONResponse MediaCardPage
+
+func (response ListRatedByType200JSONResponse) VisitListRatedByTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRatedByTypedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListRatedByTypedefaultJSONResponse) VisitListRatedByTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRecentByTypeRequestObject struct {
 	MediaType MediaType `json:"mediaType"`
 	Params    ListRecentByTypeParams
@@ -6051,6 +6681,45 @@ func (response ListReleasedByTypedefaultJSONResponse) VisitListReleasedByTypeRes
 	return err
 }
 
+type GetSpotlightRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+}
+
+type GetSpotlightResponseObject interface {
+	VisitGetSpotlightResponse(w http.ResponseWriter) error
+}
+
+type GetSpotlight200JSONResponse MediaCard
+
+func (response GetSpotlight200JSONResponse) VisitGetSpotlightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSpotlightdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSpotlightdefaultJSONResponse) VisitGetSpotlightResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMediaTagsRequestObject struct {
 	MediaType MediaType `json:"mediaType"`
 	Params    ListMediaTagsParams
@@ -6082,6 +6751,89 @@ type ListMediaTagsdefaultJSONResponse struct {
 }
 
 func (response ListMediaTagsdefaultJSONResponse) VisitListMediaTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTopFacetValuesRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Params    ListTopFacetValuesParams
+}
+
+type ListTopFacetValuesResponseObject interface {
+	VisitListTopFacetValuesResponse(w http.ResponseWriter) error
+}
+
+type ListTopFacetValues200JSONResponse struct {
+	Items []FacetValueCount `json:"items"`
+}
+
+func (response ListTopFacetValues200JSONResponse) VisitListTopFacetValuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTopFacetValuesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListTopFacetValuesdefaultJSONResponse) VisitListTopFacetValuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListYearCountsRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+}
+
+type ListYearCountsResponseObject interface {
+	VisitListYearCountsResponse(w http.ResponseWriter) error
+}
+
+type ListYearCounts200JSONResponse struct {
+	Items []YearCount `json:"items"`
+}
+
+func (response ListYearCounts200JSONResponse) VisitListYearCountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListYearCountsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListYearCountsdefaultJSONResponse) VisitListYearCountsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -7476,15 +8228,27 @@ type StrictServerInterface interface {
 	// 相关 —— 同一系列 / 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(ctx context.Context, request GetVoiceRelatedRequestObject) (GetVoiceRelatedResponseObject, error)
+	// 某一类按评分从高到低 —— 游标翻页
+	// (GET /api/v2/browse/{mediaType}/rated)
+	ListRatedByType(ctx context.Context, request ListRatedByTypeRequestObject) (ListRatedByTypeResponseObject, error)
 	// 某一类的"最新入库"全量 —— 游标翻页
 	// (GET /api/v2/browse/{mediaType}/recent)
 	ListRecentByType(ctx context.Context, request ListRecentByTypeRequestObject) (ListRecentByTypeResponseObject, error)
 	// 某一类的"最新发布"全量 —— 按发布日倒序, 游标翻页
 	// (GET /api/v2/browse/{mediaType}/released)
 	ListReleasedByType(ctx context.Context, request ListReleasedByTypeRequestObject) (ListReleasedByTypeResponseObject, error)
+	// 某一类今天的代表作 (分类页头部的底图)
+	// (GET /api/v2/browse/{mediaType}/spotlight)
+	GetSpotlight(ctx context.Context, request GetSpotlightRequestObject) (GetSpotlightResponseObject, error)
 	// 某类型的在用标签 + 作品数 (按作品数倒序)
 	// (GET /api/v2/browse/{mediaType}/tags)
 	ListMediaTags(ctx context.Context, request ListMediaTagsRequestObject) (ListMediaTagsResponseObject, error)
+	// 某一类某个维度下作品最多的几个取值 (带配图)
+	// (GET /api/v2/browse/{mediaType}/top-facets)
+	ListTopFacetValues(ctx context.Context, request ListTopFacetValuesRequestObject) (ListTopFacetValuesResponseObject, error)
+	// 某一类按发行年份的作品数 (年份升序)
+	// (GET /api/v2/browse/{mediaType}/years)
+	ListYearCounts(ctx context.Context, request ListYearCountsRequestObject) (ListYearCountsResponseObject, error)
 	// 作品详情 —— 一次拿全, 打开即可播
 	// (GET /api/v2/detail/{mediaType}/{id})
 	GetMediaDetail(ctx context.Context, request GetMediaDetailRequestObject) (GetMediaDetailResponseObject, error)
@@ -8333,6 +9097,33 @@ func (sh *strictHandler) GetVoiceRelated(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// ListRatedByType operation middleware
+func (sh *strictHandler) ListRatedByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRatedByTypeParams) {
+	var request ListRatedByTypeRequestObject
+
+	request.MediaType = mediaType
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListRatedByType(ctx, request.(ListRatedByTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRatedByType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRatedByTypeResponseObject); ok {
+		if err := validResponse.VisitListRatedByTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRecentByType operation middleware
 func (sh *strictHandler) ListRecentByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRecentByTypeParams) {
 	var request ListRecentByTypeRequestObject
@@ -8387,6 +9178,32 @@ func (sh *strictHandler) ListReleasedByType(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetSpotlight operation middleware
+func (sh *strictHandler) GetSpotlight(w http.ResponseWriter, r *http.Request, mediaType MediaType) {
+	var request GetSpotlightRequestObject
+
+	request.MediaType = mediaType
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSpotlight(ctx, request.(GetSpotlightRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSpotlight")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSpotlightResponseObject); ok {
+		if err := validResponse.VisitGetSpotlightResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMediaTags operation middleware
 func (sh *strictHandler) ListMediaTags(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListMediaTagsParams) {
 	var request ListMediaTagsRequestObject
@@ -8407,6 +9224,59 @@ func (sh *strictHandler) ListMediaTags(w http.ResponseWriter, r *http.Request, m
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMediaTagsResponseObject); ok {
 		if err := validResponse.VisitListMediaTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTopFacetValues operation middleware
+func (sh *strictHandler) ListTopFacetValues(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListTopFacetValuesParams) {
+	var request ListTopFacetValuesRequestObject
+
+	request.MediaType = mediaType
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListTopFacetValues(ctx, request.(ListTopFacetValuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTopFacetValues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTopFacetValuesResponseObject); ok {
+		if err := validResponse.VisitListTopFacetValuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListYearCounts operation middleware
+func (sh *strictHandler) ListYearCounts(w http.ResponseWriter, r *http.Request, mediaType MediaType) {
+	var request ListYearCountsRequestObject
+
+	request.MediaType = mediaType
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListYearCounts(ctx, request.(ListYearCountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListYearCounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListYearCountsResponseObject); ok {
+		if err := validResponse.VisitListYearCountsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
