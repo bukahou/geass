@@ -7,7 +7,7 @@
  *   └─────────────────────────────┘  │ 语言 [中文|日本語]                 [退出登录]
  *
  * ⭐ 资料取自 GET /me/profile (不读 store 里登录时的快照: 权限可能已被管理员改过), 取到就顺手写回 store。
- * ⭐ 明暗在顶栏切, 这里不重复放。
+ * ⭐ 外观三选一 (跟随系统 / 浅 / 深), 与左边栏、页脚同一个开关 (shell/theme 的 useTheme), 记在这台设备上。
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,14 +46,24 @@ export default function ProfilePage() {
     router.replace("/");
   }
 
-  if (state.status === "loading") return <BlockSkeleton height={260} />;
-  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
+  if (state.status === "loading")
+    return (
+      <div className={s.body}>
+        <BlockSkeleton height={260} />
+      </div>
+    );
+  if (state.status === "failed")
+    return (
+      <div className={s.body}>
+        <SectionFailure onRetry={reload} />
+      </div>
+    );
   const { profile: p, sessionCount } = state.data;
   const name = p.name || p.username;
   const permLabels = p.permissions.includes("*") ? [t("perm.all")] : PERMISSIONS.filter((k) => grants(p.permissions, k)).map((k) => t(`perm.${k}`));
 
   return (
-    <>
+    <div className={s.body}>
       <div className={s.prof}>
         <section className={`${s.tile} ${s.me}`}>
           <span className={s.avatar} aria-hidden>
@@ -88,6 +98,7 @@ export default function ProfilePage() {
             <dt>{t("theme")}</dt>
             <dd>
               <Seg label={t("theme")} value={theme.choice} items={THEME_CHOICES.map((c) => ({ key: c, label: nav(`themeShort.${c}`), onClick: () => theme.choose(c) }))} />
+              <span className={s.hint}>{t("themeHint")}</span>
             </dd>
           </dl>
           <div className={s.foot}>
@@ -98,6 +109,6 @@ export default function ProfilePage() {
         </section>
       </div>
       <p className={s.fine}>{t("profile.readonly")}</p>
-    </>
+    </div>
   );
 }

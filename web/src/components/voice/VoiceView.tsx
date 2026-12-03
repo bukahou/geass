@@ -1,42 +1,42 @@
 "use client";
 
 /**
- * 音声作品页 /private/voice/{id} —— 纯音频, ⛔ 不用视频播放器 (B6)。
+ * 音声作品页 /private/voice/{id} —— 纯音频, ⛔ 不用视频播放器。与专辑页同一个排法:
  *
- *   ┌──────────┐  音声 · 系列名
- *   │ 主视觉    │  作品名
- *   │ (按 id 着色)│  作者 · 第 2 集 · 33:33
- *   └──────────┘  [▶ 播放（按系列顺序）] [≡ 加入播放列表] [♡ 收藏]
- *                 #标签 #标签
- *   ┌ 简介 ───────────────┐ ┌ 同一系列 · 3 集 ───────┐
- *   │ (保留换行)           │ │ 1  上篇            33:33│
- *   └─────────────────────┘ │ 2  下篇 (本集, 强调色)    │
- *                           └────────────────────────┘
+ *   ┌ 深色头部 (强调色的一点光) ─────────────────────────────┐
+ *   │ ┌主视觉┐  音声 · 系列名                                   │
+ *   │ │(按 id)│  作品名                                          │
+ *   │ └──────┘  作者 · 第 2 集 / 共 3 集 · 31 分钟                │
+ *   │           [▶ 播放（按系列顺序）] [+ 加入播放列表]           │
+ *   └──────────────────────────────────────────────────────┘
+ *   同一系列 (本集高亮)                     ┌ 简介 + 标签 ┐
  *   其它相关组 (同题材 …)
  *
- * ⭐ 播放走全站音频播放器 (播放条 / 全屏页 / 媒体互斥 / 播放记录都现成)。
+ * ⭐ 播放走全站音频播放器 (播放条 / 全屏页 / 媒体互斥都现成)。
+ * ⭐ 不续播、不记播放记录、不能收藏 (收藏按钮看后端的 canFavorite, 音声恒为否)。
  * ⭐ 有系列就按系列顺序成队列, 从本集开始; 系列卡片不带播放地址 → 每一集轮到时才取 (Track.load),
  *   ⛔ 不为建队列把每一集的详情都拉一遍。
- * ⚠️ 系列顺序按集号; 缺集号的排最后 (实测「性感妈妈」有两集没有集号), 同号按 id。
+ * ⚠️ 系列顺序按集号; 缺集号的排最后 (实测有两集没有集号), 同号按 id。
  */
 import Link from "next/link";
 import { ListPlus, Play } from "lucide-react";
-import { Badge, BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, ShelfRow, useSection } from "@/components/desk";
-import { Wrap } from "@/components/shell/PageHeader";
-import { RowList } from "@/components/browse/VoiceRows";
 import { useTranslations } from "next-intl";
 import { getVoiceRelated } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard, MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
+import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, ShelfRow, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import s from "./Voice.module.css";
-import { facetHref } from "@/components/shell/routes";
+import { RowList } from "@/components/browse/VoiceRows";
 import { privateDomain } from "@/components/browse/domains";
-import { WorkActions } from "@/components/work/WorkActions";
-import { clock } from "@/components/music/clock";
+import { useCrumbs, type Crumb } from "@/components/shell/chrome";
+import { facetHref } from "@/components/shell/routes";
+import { WorkActions, useWorkToggles } from "@/components/work/WorkActions";
+import a from "@/components/work/WorkActions.module.css";
+import { clockText, formatDuration } from "@/components/work/format";
 import { currentTrack, usePlayerStore, type Track } from "@/store/playerStore";
 import { toast } from "@/store/toastStore";
 import { VoiceArt } from "./VoiceArt";
+import s from "./Voice.module.css";
 
 function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
   return {
@@ -50,8 +50,7 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
     voiceId: card.mediaId,
     series: card.series,
     description: detail?.description,
-    // ⛔ 不带 report / 不续播: 用户 2026-10-10 裁定音声暂不需要续播。
-    //   (另: history 服务的 mediaType 白名单本就没有 voice, 报上去必然 400 —— 旧视频播放器路径一直如此)
+    // ⛔ 不带 report / 不续播: 音声不记播放记录 (history 服务的类型白名单也没有 voice, 报上去必然 400)
     load: detail
       ? undefined
       : async () => {
@@ -66,70 +65,86 @@ function seriesOrder(here: MediaCard, related?: RelatedResponse): MediaCard[] {
   const group = related?.groups.find((g) => g.key === "sameSeries");
   if (!group?.items.length) return [];
   return [here, ...group.items.filter((c) => c.mediaId !== here.mediaId)].sort(
-    (a, b) => (a.episodeNo ?? 1e9) - (b.episodeNo ?? 1e9) || a.mediaId - b.mediaId,
+    (x, y) => (x.episodeNo ?? 1e9) - (y.episodeNo ?? 1e9) || x.mediaId - y.mediaId,
   );
 }
 
-export function VoiceView({ mediaId }: { mediaId: number }) {
+export function VoiceView({ mediaId, rootCrumb }: { mediaId: number; rootCrumb?: Crumb }) {
   const t = useTranslations("voice");
-  const tw = useTranslations("work");
   const { state, reload } = useSection(async () => {
     const [detail, related] = await Promise.all([getMediaDetail("voice", mediaId), getVoiceRelated(mediaId).catch(() => undefined)]);
     return { detail, related };
   }, mediaId);
-  const playQueue = usePlayerStore((st) => st.playQueue);
-  const enqueue = usePlayerStore((st) => st.enqueue);
-  const nowKey = usePlayerStore((st) => currentTrack(st)?.key);
+  const title = state.status === "loaded" ? state.data.detail.card.title : undefined;
+  useCrumbs([...(rootCrumb ? [rootCrumb] : []), { label: t("label"), href: privateDomain.browseHref("voice") }, ...(title ? [{ label: title }] : [])]);
 
   if (state.status === "loading")
     return (
-      <Wrap>
-        <BlockSkeleton height={320} />
-      </Wrap>
+      <div aria-busy="true">
+        <section className={s.hero}>
+          <div className={s.in}>
+            <i className={s.skArt} />
+          </div>
+        </section>
+        <div className={s.body}>
+          <BlockSkeleton height={240} />
+        </div>
+      </div>
     );
   if (state.status === "failed")
     return (
-      <Wrap>
+      <div className={s.body}>
         <SectionFailure onRetry={reload} />
-      </Wrap>
+      </div>
     );
-  const { detail, related } = state.data;
+  return <VoiceBody detail={state.data.detail} related={state.data.related} />;
+}
+
+function VoiceBody({ detail, related }: { detail: MediaDetail; related?: RelatedResponse }) {
+  const t = useTranslations("voice");
+  const tw = useTranslations("work");
+  const playQueue = usePlayerStore((st) => st.playQueue);
+  const enqueue = usePlayerStore((st) => st.enqueue);
+  const nowKey = usePlayerStore((st) => currentTrack(st)?.key);
   const { card } = detail;
+  const toggles = useWorkToggles("voice", card.mediaId, detail.myState);
   const playable = !!detail.episodes[0]?.url;
   const series = seriesOrder(card, related);
   const queue = (series.length ? series : [card]).map((c) => voiceTrack(c, c.mediaId === card.mediaId ? detail : undefined));
   const hereIndex = Math.max(0, queue.findIndex((tr) => tr.voiceId === card.mediaId));
   const others = related?.groups.filter((g) => g.key !== "sameSeries" && g.items.length) ?? [];
   const meta = [
-    card.author && t("author", { name: card.author }),
-    card.episodeNo && t("episodeNo", { n: card.episodeNo }),
-    card.durationSeconds && clock(card.durationSeconds),
+    card.author,
+    // 「第 2 集 / 共 3 集」: 集号是后端给的 episodeNo (⛔ 不拿排序位置冒充集号), 总数是同一系列的件数
+    card.episodeNo && series.length > 1 ? t("episodeOf", { n: card.episodeNo, total: series.length }) : card.episodeNo ? t("episodeNo", { n: card.episodeNo }) : null,
+    formatDuration(card.durationSeconds, tw),
   ].filter(Boolean) as string[];
 
   return (
-    <Wrap>
-      <section className={s.head}>
-        <VoiceArt id={card.mediaId} title={card.title} series={card.series} big />
-        <div className={s.info}>
-          <div className={s.crumb}>
-            <Link href={privateDomain.browseHref("voice")}>{t("label")}</Link>
-            {card.series && (
-              <>
-                {" · "}
-                <Link href={facetHref("voice", "series", card.series, tw("facet.series"))}>{card.series}</Link>
-              </>
-            )}
-          </div>
-          <h1>{card.title}</h1>
-          {meta.length > 0 && <div className={s.meta}>{meta.join(" · ")}</div>}
-          <div className={s.acts}>
-            {playable ? (
-              <>
-                <Button variant="pri" onClick={() => playQueue(queue, hereIndex)}>
-                  <Play fill="currentColor" strokeWidth={0} />
-                  {series.length > 1 ? t("playSeries") : tw("play")}
-                </Button>
+    <>
+      <section className={s.hero}>
+        <div className={s.in}>
+          <VoiceArt id={card.mediaId} title={card.title} series={card.series} big />
+          <div className={s.info}>
+            <span className={s.badge}>
+              <Link href={privateDomain.browseHref("voice")}>{t("label")}</Link>
+              {card.series && (
+                <>
+                  {" · "}
+                  <Link href={facetHref("voice", "series", card.series, tw("facet.series"))}>{card.series}</Link>
+                </>
+              )}
+            </span>
+            <h1>{card.title}</h1>
+            {meta.length > 0 && <div className={s.meta}>{meta.join(" · ")}</div>}
+            <div className={s.acts}>
+              <Button variant="pri" className={a.pri} disabled={!playable} onClick={() => playQueue(queue, hereIndex)}>
+                {playable && <Play fill="currentColor" strokeWidth={0} />}
+                {!playable ? tw("unavailable") : series.length > 1 ? t("playSeries") : tw("play")}
+              </Button>
+              {playable && (
                 <Button
+                  className={a.dark}
                   onClick={() => {
                     enqueue([queue[hereIndex]]);
                     toast(t("queued"));
@@ -138,51 +153,40 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
                   <ListPlus />
                   {t("enqueue")}
                 </Button>
-              </>
-            ) : (
-              <Badge tone="line">{tw("unavailable")}</Badge>
-            )}
-            <WorkActions mediaType="voice" mediaId={card.mediaId} myState={detail.myState} multiEpisode={false} />
+              )}
+              <WorkActions toggles={toggles} dark />
+            </div>
           </div>
-          {detail.tags.length > 0 && (
-            <ChipRow label={tw("tags")}>
-              {detail.tags.map((tag) => (
-                <ScopeChip key={tag.id} href={privateDomain.browseHref("voice", { tag: tag.id })}>
-                  {tag.name}
-                </ScopeChip>
-              ))}
-            </ChipRow>
-          )}
         </div>
       </section>
-      <div className={cn(s.cols, series.length > 1 && s.two)}>
-        <section className={s.tile}>
-          <h2>{t("intro")}</h2>
-          {detail.description ? <p className={s.pre}>{detail.description}</p> : <p className={s.none}>{t("noIntro")}</p>}
-        </section>
+
+      <div className={cn(s.body, series.length > 1 && s.two)}>
         {series.length > 1 && (
-          <section className={s.tile}>
-            <h2>
-              {t("sameSeries")} <span>{t("episodes", { n: series.length })}</span>
-            </h2>
-            <ol className={s.series}>
+          <section className={s.series}>
+            <div className={s.blkH}>
+              <h2>{t("sameSeries")}</h2>
+              <span>{t("episodes", { n: series.length })}</span>
+            </div>
+            <ol className={s.rows}>
               {series.map((c, i) => {
                 const here = c.mediaId === card.mediaId;
                 const playing = nowKey === `voice-${c.mediaId}`;
                 const row = (
                   <>
-                    <span className={s.no}>{c.episodeNo ?? "·"}</span>
-                    <span style={{ minWidth: 0 }}>
-                      <b className={cn((here || playing) && s.hl)}>{c.title}</b>
-                      <small>{here ? t("thisOne") : c.author}</small>
+                    <span className={s.art}>
+                      <VoiceArt id={c.mediaId} />
                     </span>
-                    <span className={s.no}>{c.durationSeconds ? clock(c.durationSeconds) : ""}</span>
+                    <span className={s.rowT}>
+                      <b className={cn(playing && s.hl)}>{c.title}</b>
+                      <small>{[c.episodeNo ? t("episodeNo", { n: c.episodeNo }) : null, here ? t("thisOne") : c.author].filter(Boolean).join(" · ")}</small>
+                    </span>
+                    <span className={s.du}>{c.durationSeconds ? clockText(c.durationSeconds) : ""}</span>
                   </>
                 );
                 return (
                   <li key={c.mediaId}>
                     {here ? (
-                      <button type="button" className={cn(s.row, s.here)} disabled={!playable} onClick={() => playQueue(queue, i)}>
+                      <button type="button" className={cn(s.row, s.here)} disabled={!playable} onClick={() => playQueue(queue, i)} aria-current="true">
                         {row}
                       </button>
                     ) : (
@@ -196,12 +200,29 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
             </ol>
           </section>
         )}
+        <aside className={s.intro}>
+          <h2>{t("intro")}</h2>
+          {detail.description ? <p className={s.pre}>{detail.description}</p> : <p className={s.none}>{t("noIntro")}</p>}
+          {detail.tags.length > 0 && (
+            <div className={s.tags}>
+              <ChipRow label={tw("tags")}>
+                {detail.tags.map((tag) => (
+                  <ScopeChip key={tag.id} href={privateDomain.browseHref("voice", { tag: tag.id })}>
+                    {tag.name}
+                  </ScopeChip>
+                ))}
+              </ChipRow>
+            </div>
+          )}
+        </aside>
       </div>
       {others.map((g) => (
-        <ShelfRow key={g.key} title={tw.has(`related.${g.key}`) ? tw(`related.${g.key}`) : g.label} sub={g.value} noArrows>
-          <RowList items={g.items} />
-        </ShelfRow>
+        <div key={g.key} className={s.more}>
+          <ShelfRow title={tw.has(`related.${g.key}`) ? tw(`related.${g.key}`) : g.label} sub={g.value} noArrows>
+            <RowList items={g.items} />
+          </ShelfRow>
+        </div>
       ))}
-    </Wrap>
+    </>
   );
 }

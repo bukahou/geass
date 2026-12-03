@@ -26,6 +26,7 @@ import { Badge, BlockSkeleton, Button, SectionEmpty, SectionFailure, useSection 
 import { cn } from "@/components/desk/cn";
 import { PERMISSIONS, grants, type Permission } from "@/components/me/permissions";
 import s from "@/components/me/Me.module.css";
+import { useMeHero } from "@/components/me/meHero";
 import { useAuthStore, useHasPermission } from "@/store/authStore";
 import { toast } from "@/store/toastStore";
 
@@ -47,11 +48,21 @@ export default function UsersPage() {
   const { state, reload } = useSection(loadAllUsers);
   // 本页改动的覆盖层 (乐观更新): 不重拉整张表
   const [patch, setPatch] = useState<Record<string, Partial<AdminUser>>>({});
-
-  if (!canManage) return <SectionEmpty title={t("forbidden")} />;
-
   const users = state.status === "loaded" ? state.data.map((u) => ({ ...u, ...patch[u.id] })) : [];
   const banned = users.filter((u) => u.status !== "active").length;
+  useMeHero(
+    state.status === "loaded" && canManage
+      ? { count: t("countShort", { n: users.length }), sub: banned ? t("bannedCount", { n: banned }) : t("allActive") }
+      : {},
+  );
+
+  if (!canManage)
+    return (
+      <div className={s.body}>
+        <SectionEmpty title={t("forbidden")} />
+      </div>
+    );
+
   const set = (id: string, p: Partial<AdminUser>) => setPatch((cur) => ({ ...cur, [id]: { ...cur[id], ...p } }));
 
   async function togglePerm(u: AdminUser, perm: Permission) {
@@ -80,10 +91,7 @@ export default function UsersPage() {
   }
 
   return (
-    <>
-      <div className={s.bar}>
-        <h2>{state.status === "loaded" ? `${t("count", { n: users.length })} · ${banned ? t("bannedCount", { n: banned }) : t("allActive")}` : t("title")}</h2>
-      </div>
+    <div className={s.body}>
       {state.status === "loading" && <BlockSkeleton height={300} />}
       {state.status === "failed" && <SectionFailure onRetry={reload} />}
       {state.status === "loaded" && (
@@ -113,7 +121,7 @@ export default function UsersPage() {
         <li>{t("noteManager")}</li>
         <li>{t("noteStar")}</li>
       </ul>
-    </>
+    </div>
   );
 }
 

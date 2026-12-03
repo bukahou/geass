@@ -612,6 +612,13 @@ paths:
         ⭐ 【按歌去重】: 同一首歌收在多张专辑里也只出现一次 (库里目前 1 首如此),
         出处在 albums 字段里给全。⛔ 去重是业务规则, 不放客户端。
       parameters:
+        - name: artist
+          in: query
+          required: false
+          description: |
+            只要这位歌手【作为主歌手】的歌 (按主歌手本名精确匹配, 与 /browse/album/artists 的 name 同一口径)。
+            缺省 = 全部歌曲。
+          schema: { type: string, minLength: 1 }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
@@ -864,6 +871,16 @@ paths:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
+        - name: albumGroup
+          in: query
+          required: false
+          description: |
+            ⛔ 【仅 mediaType=album 有效】, 其余类型传了返回 400。
+            albums = 专辑 (album_type 为 album); singles = 其余全部 (单曲 / EP / 合辑 / 原声 / 其它)。
+            缺省 = 不分。⭐ 分组在服务端做, 每组各自分页 —— ⛔ 客户端不要拆已经取到的那一页。
+          schema:
+            type: string
+            enum: [albums, singles]
       responses:
         '200':
           description: OK
@@ -911,6 +928,117 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/rated:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: listRatedByType
+      tags: [browse]
+      summary: 某一类按评分从高到低 —— 游标翻页
+      description: |
+        ⭐ 目前支持 movie / drama / anime; 其余类型 400。
+        排序 rating DESC, id DESC (⛔ 第二键不可省: 同分作品很多)。没有评分的排在最后。
+        ⭐ 动画另有 /browse/anime/query (能叠加「已完结 / 连载中」筛选); 这里是不带筛选的那一种。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/years:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: listYearCounts
+      tags: [browse]
+      summary: 某一类按发行年份的作品数 (年份升序)
+      description: |
+        ⭐ 首页片库那一条的柱图用。目前支持 anime / movie / drama; 其余类型 400。
+        年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/YearCount' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/top-facets:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: listTopFacetValues
+      tags: [browse]
+      summary: 某一类某个维度下作品最多的几个取值 (带配图)
+      description: |
+        ⭐ 分类页「工作室」「导演」那排图块用。支持的组合: anime + studio、movie + director; 其余 400。
+        顺序 count DESC, value ASC。movie 的导演是逗号多值, 每位各算一次。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { name: field, in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
+        - name: limit
+          in: query
+          required: false
+          description: '取前几个; 缺省 8, 最大 24'
+          schema: { type: integer, minimum: 1, maximum: 24, default: 8 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/FacetValueCount' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/spotlight:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: getSpotlight
+      tags: [browse]
+      summary: 某一类今天的代表作 (分类页头部的底图)
+      description: |
+        ⭐ 目前支持 anime / movie / drama; 其余类型 400。
+        规则在服务端: 这一类评分最高、且有图 (movie / drama 要有横版剧照, anime 有封面即可) 的前若干部里,
+        按日期 (JST) 每天换一部, 同一天所有人看到同一部。客户端只管画。
+        这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCard' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/{mediaType}/tags:
@@ -1012,6 +1140,16 @@ paths:
           schema: { type: string, minLength: 1, maxLength: 200 }
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
+        - name: albumGroup
+          in: query
+          required: false
+          description: |
+            ⛔ 【仅 mediaType=album 有效】, 其余类型传了返回 400。
+            albums = 专辑 (album_type 为 album); singles = 其余全部 (单曲 / EP / 合辑 / 原声 / 其它)。
+            缺省 = 不分。⭐ 分组在服务端做, 每组各自分页 —— ⛔ 客户端不要拆已经取到的那一页。
+          schema:
+            type: string
+            enum: [albums, singles]
       responses:
         '200':
           description: OK
@@ -2116,6 +2254,87 @@ components:
 
     # ===== 详情 =====
 
+    DetailInfoRow:
+      type: object
+      required: [key, kind, value]
+      properties:
+        key:   { $ref: '#/components/schemas/DetailInfoKey' }
+        kind:  { $ref: '#/components/schemas/DetailInfoKind' }
+        value:
+          type: string
+          description: |
+            机器值, 由 kind 决定怎么读 (日期 'YYYY-MM-DD'、分钟数、ISO 3166 地区码、BCP 47 语言码、
+            评分 '8.5'、季度 'YYYY-season'…)。多值行 (多位导演 / 多个国家) 是第一个。
+        values:
+          type: array
+          items: { type: string }
+          description: 多值行的全部取值 (同样是机器值); 单值行不带。
+        facetField:
+          $ref: '#/components/schemas/FacetField'
+          description: |
+            有值 = 这一行可点: 每个取值原样作为 /browse/by-facet 的 value。
+            ⭐ 只在 by-facet 真支持这个 (mediaType, field) 组合时才给 —— 客户端看到就可以放心做成链接。
+        href:
+          type: string
+          description: 站外链接 (目前只有 IMDb); 有它就链到外部。
+    DetailInfoKey:
+      type: string
+      description: |
+        资料行的身份 (客户端按它取行名)。⚠️ 加值与 FacetField 同一条规矩:
+        先发认识新值的客户端, 后端才开始发 (iOS 生成的 enum 没有未知值兜底)。
+        · titleOriginal 原名 · titleJp 日文名 · titleEn 英文名
+        · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
+        · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
+        · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
+        · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
+        · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+      enum: [titleOriginal, titleJp, titleEn, format, animeSeason, seasonNumber, released, premiered, ended,
+             episodes, episodeRuntime, runtime, studio, director, writer, country, language, resolution, rating, imdb]
+    DetailInfoKind:
+      type: string
+      description: |
+        值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
+        season 'YYYY-winter|spring|summer|autumn' · region ISO 3166 地区码 · language BCP 47 语言码 ·
+        rating '0–10 一位小数' · link 原样显示 + href。
+        ⭐ 地区 / 语言的叫法由客户端按界面语言显示 (浏览器的 Intl.DisplayNames、iOS 的 Locale) —— 那是纯展示。
+      enum: [text, date, count, minutes, season, region, language, rating, link]
+    Credit:
+      type: object
+      required: [name, roles]
+      properties:
+        name: { type: string }
+        roles:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/CreditRole' }
+          description: 这个人 (或工作室) 在这部作品里的身份; 一人多职时有多项, 顺序由后端定。
+        facetField:
+          $ref: '#/components/schemas/FacetField'
+          description: |
+            有值 = 可点, 用 name 作 value 去 /browse/by-facet。
+            ⭐ 只在 by-facet 真支持这个组合时才给 (例: 剧集的导演 / 主演目前不能跳, 就不给)。
+    CreditRole:
+      type: string
+      description: ⚠️ 加值规矩同 DetailInfoKey。
+      enum: [studio, director, writer, actor]
+    YearCount:
+      type: object
+      required: [year, count]
+      properties:
+        year:  { type: integer }
+        count: { type: integer, minimum: 1 }
+    FacetValueCount:
+      type: object
+      required: [value, count]
+      properties:
+        value:
+          type: string
+          description: 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。
+        count: { type: integer, minimum: 1, description: 这个取值下的作品数 }
+        imageUrl:
+          type: string
+          description: |
+            配图: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。都没有时省略 (客户端画纯色底)。
     TagCount:
       type: object
       description: 一个标签及其在该类型下的作品数。
@@ -2124,6 +2343,11 @@ components:
         id:    { type: integer, format: int64 }
         name:  { type: string, description: '⚠️ 取不到名字时是空串 —— 客户端应跳过该段而不是渲染一个无名段头' }
         count: { type: integer, minimum: 1 }
+        imageUrl:
+          type: string
+          description: |
+            配图: 这个标签下评分最高的那部的横版剧照, 没有横版图的取封面。
+            ⭐ 目前只有 anime / movie / drama 给; 其余类型、或这个标签下都没有图时省略 (客户端画纯色底)。
 
     ActressCount:
       type: object
@@ -2252,6 +2476,27 @@ components:
             源片画质, 如 1080p / 720p (ffprobe 实测)。目前只有 uraanime 提供, 未测时省略。
             ⛔ 不是播放流的码率档位, 是入库时源文件的分辨率。
           example: 1080p
+        altTitles:
+          type: array
+          items: { type: string }
+          description: |
+            别名行: 原名 / 日文名 / 英文名 (按这个顺序), 与主标题 (card.title) 相同的不放。没有就省略。
+        tagline:
+          type: string
+          description: 宣传语 (目前只有 movie 有, 且不是每部都有)。没有就省略。
+        info:
+          type: array
+          items: { $ref: '#/components/schemas/DetailInfoRow' }
+          description: |
+            作品页右侧「资料」的各行。⭐ 【顺序与有无都由后端定】, 客户端照着从上到下画,
+            ⛔ 不自己挑、不排序。行名按 key 取本地化文案; 值按 kind 格式化。
+            ⚠️ 客户端遇到不认识的 key 跳过这一行 (⛔ 不要整个响应失败)。没有任何行时省略。
+        credits:
+          type: array
+          items: { $ref: '#/components/schemas/Credit' }
+          description: |
+            演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
+            (工作室 → 导演 → 编剧 → 主演)。没有就省略。
         myState: { $ref: '#/components/schemas/MyMediaState' }
 
     # ===== 日记 (自动聚合) =====
@@ -2471,6 +2716,13 @@ components:
             后端拼好的完整 URL。
             ⭐ 【空串 = 这一类没有封面】(目前只有 voice) —— 客户端画占位徽记。
             ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
+        backdropUrl:
+          type: string
+          description: |
+            横版剧照 (16:9) 的完整 URL, 后端拼好。⭐ 只有 movie / drama 可能带; 没有就省略。
+            ⭐ 所有出卡片的地方一律带 (各列表、相关作品、主打位、搜索、「我的」里的卡) ——
+            客户端据此决定横版卡怎么画: 有就铺满, 没有就用竖版封面那种排法。
+            ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
         year:            { type: integer }
         releaseDate:
           type: string
@@ -2556,6 +2808,18 @@ components:
           description: |
             他最新一张 (按发行日) 带封面的专辑的封面完整 URL。
             ⭐ 空串 = 他的专辑都没有封面 —— 客户端画占位, ⛔ 不是数据缺失。
+        songCount:
+          type: integer
+          description: 他作为主歌手的歌曲数 (与 /browse/song?artist= 同一口径)。
+        firstYear:
+          type: integer
+          description: 他作为主歌手的专辑里最早的发行年份; 都不知道发行日时省略。
+        lastYear:
+          type: integer
+          description: 同上, 最晚的发行年份。
+        country:
+          type: string
+          description: ISO 3166 地区码 (如 CN); 不知道时省略。客户端按界面语言显示叫法。
     SongLyrics:
       type: object
       required: [format, lyrics]

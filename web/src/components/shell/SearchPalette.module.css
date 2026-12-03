@@ -9,7 +9,7 @@
   overflow: auto;
 }
 .pal {
-  max-width: 880px;
+  max-width: 1180px;
   margin: 0 auto;
   border-radius: 26px;
   background: var(--s1);
@@ -28,13 +28,17 @@
 .group { margin-top: 20px; }
 .gh { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 700; }
 .gh span { font: 500 12px/1 var(--f-mono); color: var(--tx3); }
-.gh a { margin-left: auto; font-weight: 600; color: var(--tx2); }
+.gh a { margin-left: auto; display: inline-flex; align-items: center; font-weight: 600; color: var(--tx2); }
 .gh a:hover { color: var(--tx); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 18px 14px; list-style: none; margin: 0; padding: 0; }
-.grid.wide { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.gh a svg { width: 14px; height: 14px; }
 .empty { padding: 28px 0 6px; color: var(--tx3); font-size: 14px; }
+/* 没输入时的四个去处 */
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0 4px; }
+.go b { margin-right: 6px; font-size: 13px; font-weight: 600; color: var(--tx3); }
+.qc { display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 8px 0 15px; border-radius: 999px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; font-weight: 600; color: var(--tx2); white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
+.qc:hover { background: var(--s3); color: var(--tx); }
+.qc small { margin-left: 4px; font: 500 11px/1 var(--f-mono); color: var(--tx3); }
+.qc svg { width: 15px; height: 15px; opacity: 0.55; }
 @media (max-width: 820px) {
   .scrim { padding-top: 16px; }
-  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

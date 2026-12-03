@@ -79,6 +79,9 @@ const (
 	// DramaServiceListUsedYearsProcedure is the fully-qualified name of the DramaService's
 	// ListUsedYears RPC.
 	DramaServiceListUsedYearsProcedure = "/media.drama.v1.DramaService/ListUsedYears"
+	// DramaServiceListReleaseYearCountsProcedure is the fully-qualified name of the DramaService's
+	// ListReleaseYearCounts RPC.
+	DramaServiceListReleaseYearCountsProcedure = "/media.drama.v1.DramaService/ListReleaseYearCounts"
 	// DramaServiceListEpisodeURLsProcedure is the fully-qualified name of the DramaService's
 	// ListEpisodeURLs RPC.
 	DramaServiceListEpisodeURLsProcedure = "/media.drama.v1.DramaService/ListEpisodeURLs"
@@ -117,6 +120,8 @@ type DramaServiceClient interface {
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
+	// 统计
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
 	ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error)
 	GetEpisodeURL(context.Context, *connect.Request[v1.GetEpisodeURLRequest]) (*connect.Response[v1.GetEpisodeURLResponse], error)
@@ -221,6 +226,12 @@ func NewDramaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(dramaServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
+		listReleaseYearCounts: connect.NewClient[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse](
+			httpClient,
+			baseURL+DramaServiceListReleaseYearCountsProcedure,
+			connect.WithSchema(dramaServiceMethods.ByName("ListReleaseYearCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		listEpisodeURLs: connect.NewClient[v1.ListEpisodeURLsRequest, v1.ListEpisodeURLsResponse](
 			httpClient,
 			baseURL+DramaServiceListEpisodeURLsProcedure,
@@ -270,6 +281,7 @@ type dramaServiceClient struct {
 	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	listUsedCountries      *connect.Client[v1.ListUsedCountriesRequest, v1.ListUsedCountriesResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
+	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	listEpisodeURLs        *connect.Client[v1.ListEpisodeURLsRequest, v1.ListEpisodeURLsResponse]
 	getEpisodeURL          *connect.Client[v1.GetEpisodeURLRequest, v1.GetEpisodeURLResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
@@ -347,6 +359,11 @@ func (c *dramaServiceClient) ListUsedYears(ctx context.Context, req *connect.Req
 	return c.listUsedYears.CallUnary(ctx, req)
 }
 
+// ListReleaseYearCounts calls media.drama.v1.DramaService.ListReleaseYearCounts.
+func (c *dramaServiceClient) ListReleaseYearCounts(ctx context.Context, req *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return c.listReleaseYearCounts.CallUnary(ctx, req)
+}
+
 // ListEpisodeURLs calls media.drama.v1.DramaService.ListEpisodeURLs.
 func (c *dramaServiceClient) ListEpisodeURLs(ctx context.Context, req *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error) {
 	return c.listEpisodeURLs.CallUnary(ctx, req)
@@ -393,6 +410,8 @@ type DramaServiceHandler interface {
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
+	// 统计
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
 	ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error)
 	GetEpisodeURL(context.Context, *connect.Request[v1.GetEpisodeURLRequest]) (*connect.Response[v1.GetEpisodeURLResponse], error)
@@ -493,6 +512,12 @@ func NewDramaServiceHandler(svc DramaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(dramaServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dramaServiceListReleaseYearCountsHandler := connect.NewUnaryHandler(
+		DramaServiceListReleaseYearCountsProcedure,
+		svc.ListReleaseYearCounts,
+		connect.WithSchema(dramaServiceMethods.ByName("ListReleaseYearCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	dramaServiceListEpisodeURLsHandler := connect.NewUnaryHandler(
 		DramaServiceListEpisodeURLsProcedure,
 		svc.ListEpisodeURLs,
@@ -553,6 +578,8 @@ func NewDramaServiceHandler(svc DramaServiceHandler, opts ...connect.HandlerOpti
 			dramaServiceListUsedCountriesHandler.ServeHTTP(w, r)
 		case DramaServiceListUsedYearsProcedure:
 			dramaServiceListUsedYearsHandler.ServeHTTP(w, r)
+		case DramaServiceListReleaseYearCountsProcedure:
+			dramaServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case DramaServiceListEpisodeURLsProcedure:
 			dramaServiceListEpisodeURLsHandler.ServeHTTP(w, r)
 		case DramaServiceGetEpisodeURLProcedure:
@@ -626,6 +653,10 @@ func (UnimplementedDramaServiceHandler) ListUsedCountries(context.Context, *conn
 
 func (UnimplementedDramaServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListUsedYears is not implemented"))
+}
+
+func (UnimplementedDramaServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListReleaseYearCounts is not implemented"))
 }
 
 func (UnimplementedDramaServiceHandler) ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error) {

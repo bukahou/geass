@@ -10,10 +10,10 @@
 # `--platform=$BUILDPLATFORM` 把构建阶段钉在 runner 的原生架构 (CI 上是 amd64),
 # 只有运行阶段按 TARGETPLATFORM 各出一份镜像 (仅 COPY 产物 + apk 装一个包)。
 #
-# 原生二进制排查 (2026-09-06): standalone 里唯一的 .node 是 sharp (x64 版), 但
-# next.config 是 images.unoptimized: true, 图片优化器不会加载它 —— arm64 镜像里
-# 它是死重量而非错误。arm64 真跑 (树莓派节点 / → 200) 已实测验证, 见 PR 记录。
-# ⚠️ 若将来把 unoptimized 关掉, 这个前提就破了, 需要为 TARGETPLATFORM 单独装 sharp。
+# 原生二进制: standalone 里唯一的 .node 是 sharp, 而构建阶段跑在 amd64 上, 只装了 x64 版。
+# 图片缩放 (next.config 的 images) 打开后运行时会真的加载 sharp ⇒ arm64 镜像必须带 arm64 版,
+# 否则缩放全部失败。下面单独一个 sharp 阶段: 仍在原生架构跑 (不进 QEMU), 用 npm 的
+# --os / --cpu / --libc 按 TARGETARCH 取对应平台的预编译包, 版本与 package-lock.json 一致。
 
 # ---------- 构建阶段 (原生架构, 只跑一次) ----------
 FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
@@ -42,16 +42,30 @@ ENV NEXT_PUBLIC_BUILD_SHA=${NEXT_PUBLIC_BUILD_SHA}
 ENV NEXT_SKIP_ESLINT=1
 RUN npm run build
 
+# ---------- sharp 预编译包 (原生架构跑, 按目标架构取) ----------
+# ⭐ 只下载预编译二进制, 不运行任何安装脚本 (--ignore-scripts); 版本取自锁文件, 不另起一个版本号。
+FROM --platform=$BUILDPLATFORM node:22-alpine AS sharp
+ARG TARGETARCH
+WORKDIR /sharp
+COPY package-lock.json ./lock.json
+RUN SHARP_VERSION=$(node -p "require('./lock.json').packages['node_modules/sharp'].version") \
+ && CPU=$([ "$TARGETARCH" = "arm64" ] && echo arm64 || echo x64) \
+ && npm install --no-save --no-package-lock --ignore-scripts --os=linux --libc=musl --cpu=$CPU "sharp@${SHARP_VERSION}" \
+ && ls node_modules/@img
+
 # ---------- 运行阶段 (按 TARGETPLATFORM 各一份) ----------
 FROM node:22-alpine
 WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
 
-# 以官方镜像自带的 node 用户运行 (不用 root); 文件归它所有。运行时不往 .next 写东西 (无 ISR、图片不做服务端优化)
+# 以官方镜像自带的 node 用户运行 (不用 root); 文件归它所有。
+# ⚠️ 运行时会往 .next/cache/images 写缩放后的图片缓存 —— .next 归 node 所有, 所以写得进去。
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
+# 目标架构的 sharp 二进制 (amd64 时与 standalone 里已有的那份相同)
+COPY --from=sharp --chown=node:node /sharp/node_modules/@img ./node_modules/@img
 
 ENV NODE_ENV=production
 ENV PORT=3000

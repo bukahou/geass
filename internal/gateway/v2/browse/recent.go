@@ -56,8 +56,17 @@ func pickOrder[T any](o listOrder, added, released T) T {
 // 那条写在「browse · 相关(推荐)」的段落标题上, 管的是【每类推荐维度都不同】的场景
 // (动漫同季度 / 里番同系列 / 专辑同歌手, 走的是不同的下游 RPC)。
 // 本端点每个值对应【一条固定的】ListByOrder, 与 /browse/{mediaType}/tags 同构 —— 静态路由表。
+//
+// ⭐ albumGroup (只对 album 有效) 把专辑分成「专辑 / 单曲与 EP」各自翻页, 分组在下游 SQL 里做。
 func (h *Handler) ListRecentByType(ctx context.Context, req api.ListRecentByTypeRequestObject) (api.ListRecentByTypeResponseObject, error) {
-	page, err := h.listPage(ctx, req.MediaType, orderAdded, req.Params.Limit, req.Params.Cursor)
+	mt := req.MediaType
+	page, err := h.listPage(ctx, mt, req.Params.Limit, req.Params.Cursor, func(ctx context.Context, page, size int32) ([]api.MediaCard, error) {
+		group, err := albumGroupOf(mt, req.Params.AlbumGroup)
+		if err != nil {
+			return nil, err
+		}
+		return h.fetchList(ctx, mt, orderAdded, group, page, size)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -69,21 +78,27 @@ func (h *Handler) ListRecentByType(ctx context.Context, req api.ListRecentByType
 // ⭐ 与 /recent 同一张路由表、同一套门禁与游标, 只换排序键 (release_date DESC, id DESC)。
 // 发布日未知的作品排在最后 (D2) —— 那是 MySQL/TiDB 里 NULL 在 DESC 下的自然位置, ⛔ 不过滤、不顶替。
 func (h *Handler) ListReleasedByType(ctx context.Context, req api.ListReleasedByTypeRequestObject) (api.ListReleasedByTypeResponseObject, error) {
-	page, err := h.listPage(ctx, req.MediaType, orderReleased, req.Params.Limit, req.Params.Cursor)
+	mt := req.MediaType
+	page, err := h.listPage(ctx, mt, req.Params.Limit, req.Params.Cursor, func(ctx context.Context, page, size int32) ([]api.MediaCard, error) {
+		return h.fetchList(ctx, mt, orderReleased, noAlbumGroup, page, size)
+	})
 	if err != nil {
 		return nil, err
 	}
 	return api.ListReleasedByType200JSONResponse(page), nil
 }
 
-// listPage 是两个端点的公共流程: 门禁 → 游标 → 取数 → 下一页游标。
-func (h *Handler) listPage(ctx context.Context, mt api.MediaType, order listOrder, limit *int, cursor *string) (api.MediaCardPage, error) {
+// pageFetcher 取某一类的第 page 页 (每页 size 条)。参数校验也放在它里面 —— 那样它一定在门禁之后。
+type pageFetcher func(ctx context.Context, page, size int32) ([]api.MediaCard, error)
+
+// listPage 是 /recent、/released、/rated 的公共流程: 门禁 → 游标 → 取数 → 下一页游标。
+func (h *Handler) listPage(ctx context.Context, mt api.MediaType, limit *int, cursor *string, fetch pageFetcher) (api.MediaCardPage, error) {
 	// ⛔⛔ 门禁必须在取数之前 —— 与 by-facet / tags / detail 同一处判据表。
 	if err := shared.RequireAdult(ctx, mt); err != nil {
 		return api.MediaCardPage{}, err
 	}
 	page, size := shared.PageParams(limit, cursor)
-	cards, err := h.fetchList(ctx, mt, order, page, size)
+	cards, err := fetch(ctx, page, size)
 	if err != nil {
 		return api.MediaCardPage{}, err
 	}
@@ -97,7 +112,8 @@ func (h *Handler) listPage(ctx context.Context, mt api.MediaType, order listOrde
 //
 // ⚠️ 不支持的 (类型, 顺序) 返回 400 而不是空列表 —— 空列表会让客户端以为"这一类确实没有作品",
 // 而实际是这个组合根本不走这里。
-func (h *Handler) fetchList(ctx context.Context, mt api.MediaType, order listOrder, page, size int32) ([]api.MediaCard, error) {
+// group 只有 album 分支用到 (按 album_type 分组), 其余分支不看它。
+func (h *Handler) fetchList(ctx context.Context, mt api.MediaType, order listOrder, group musicv1.AlbumGroup, page, size int32) ([]api.MediaCard, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAnime:
@@ -124,7 +140,7 @@ func (h *Handler) fetchList(ctx context.Context, mt api.MediaType, order listOrd
 	// ⇒ 正因为两边口径一致, "前 6 条对齐 recentCards"在 album 上同样成立。
 	case api.MediaTypeAlbum:
 		r, err := m.Music.ListAlbumsByOrder(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByOrderRequest{
-			Page: page, PageSize: size}))
+			Group: group, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromMusicAlbum(r.Msg.GetPage().GetItems()) })
 
 	case api.MediaTypeAv:

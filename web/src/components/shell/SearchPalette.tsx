@@ -1,46 +1,39 @@
 "use client";
 
 /**
- * 搜索面板 —— 顶栏的搜索框 / 任何页面按 "/" 都打开它, 不离开当前页面。
+ * 搜索面板 (宽 1180) —— 顶栏的搜索框 / 任何页面按 "/" 都打开它, 不离开当前页面。
  *
- *   [🔍 输入关键词…                       Esc]
+ *   [🔍 搜索片名、歌名、歌手                 Esc]
  *   [公开片库 | 私密空间]   ← 只对有私密权限的人出现
- *   动漫 2                         全部 2 个 ›
- *   [  ][  ]
+ *   电影 7                              全部 7 个 ›
+ *   [横版][横版][横版][横版]                ← 横版的类一行四张, 其余小封面一行八张 (search/ResultCards)
  *
- * ⭐ 公开与私密分开检索: 前端只传 domain, 哪些类型属于哪个领域由后端决定。
- *   默认按当前所在区域: 在私密区里打开 = 私密检索。
- * ⭐ 每组只放前几条, 「全部 N 个 ›」去完整的搜索页 (/search 或 /private/search, 单类无限滚动)。回车也去那里。
+ * ⭐ 公开与私密分开检索: 前端只传 domain, 哪些类型属于哪个领域由后端决定。默认按当前所在区域。
+ * ⭐ 没输入时给四个去处 (动画 / 电影 / 剧集 / 音乐, 带数量); 没结果一句话。
+ * ⭐ 每组只放一行, 「全部 N 个 ›」去完整的搜索页 (单类无限滚动)。回车也去那里。
  * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应不覆盖新结果。契约: q 长度 1–100, 超出的截断。
  * ⚠️ 关闭: Esc / 点空白处 / 跳转之后。打开时页面不滚动。
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
 import type { ContentDomain, SearchGroup } from "@/api/v2/generated/model";
-import { ASPECT, MediaCardTile, Seg, coverAspect, useMediaTypeLabel } from "@/components/desk";
-import { cn } from "@/components/desk/cn";
-import { SongRows } from "@/components/music/SongRows";
-import { cardStat, cardSubtitleParts } from "@/components/video/cardSubtitle";
+import { Seg, useMediaTypeLabel } from "@/components/desk";
+import { PER_ROW, ResultCards, cardShapeOf } from "@/components/search/ResultCards";
 import { useAuthStore } from "@/store/authStore";
-import { PERM_ADULT, workHref } from "./routes";
+import { CONTENT_NAV } from "./nav";
+import { PERM_ADULT, searchPageHref } from "./routes";
+import { useLibraryCounts } from "./useLibraryCounts";
 import { useSearchUi } from "./searchUi";
 import { usePermissions } from "./usePermissions";
 import s from "./SearchPalette.module.css";
 
 const MAX_Q = 100;
-const PER_GROUP = 7;
 
 type Result = { status: "idle" } | { status: "loading" } | { status: "loaded"; groups: SearchGroup[] } | { status: "failed" };
-
-export function searchPageHref(domain: ContentDomain, q: string, type?: string): string {
-  const p = new URLSearchParams({ q });
-  if (type) p.set("type", type);
-  return `${domain === "private" ? "/private/search" : "/search"}?${p}`;
-}
 
 export function SearchPalette() {
   const open = useSearchUi((st) => st.open);
@@ -50,7 +43,6 @@ export function SearchPalette() {
 
 function Panel() {
   const t = useTranslations("search");
-  const tb = useTranslations("browse");
   const typeLabel = useMediaTypeLabel();
   const setOpen = useSearchUi((st) => st.setOpen);
   const pathname = usePathname();
@@ -61,7 +53,10 @@ function Panel() {
   const [domain, setDomain] = useState<ContentDomain>(allowPrivate && pathname.startsWith("/private") ? "private" : "public");
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
-  const [result, setResult] = useState<Result>({ status: "idle" });
+  // 结果记着是哪个领域、哪个词的: 换了而新结果还没到 = 正在搜 (不必在 effect 里同步改状态)
+  const [answer, setAnswer] = useState<{ key: string; result: Result } | null>(null);
+  const askKey = `${domain}\u0000${q}`;
+  const result: Result = !q ? { status: "idle" } : answer?.key === askKey ? answer.result : { status: "loading" };
   const input = useRef<HTMLInputElement>(null);
   const opened = useRef(pathname);
 
@@ -92,15 +87,12 @@ function Panel() {
   }, [draft]);
 
   useEffect(() => {
-    if (!q) {
-      setResult({ status: "idle" });
-      return;
-    }
+    if (!q) return;
     let stale = false;
-    setResult({ status: "loading" });
-    searchAll({ q, domain, limit: PER_GROUP }).then(
-      (r) => !stale && setResult({ status: "loaded", groups: (r?.groups ?? []).filter((g) => g.items.length > 0) }),
-      () => !stale && setResult({ status: "failed" }),
+    const key = `${domain}\u0000${q}`;
+    searchAll({ q, domain, limit: PER_ROW.poster }).then(
+      (r) => !stale && setAnswer({ key, result: { status: "loaded", groups: (r?.groups ?? []).filter((g) => g.items.length > 0) } }),
+      () => !stale && setAnswer({ key, result: { status: "failed" } }),
     );
     return () => {
       stale = true;
@@ -151,40 +143,58 @@ function Panel() {
             />
           </div>
         )}
-        <div className={s.out}>
-          {result.status === "idle" && <p className={s.empty}>{domain === "private" ? t("hintPrivate") : t("hint")}</p>}
-          {result.status === "loading" && <p className={s.empty}>{tb("grid.loadingMore")}</p>}
+        <div className={s.out} aria-live="polite" aria-busy={result.status === "loading"}>
+          {result.status === "idle" && (domain === "private" ? <p className={s.empty}>{t("hintPrivate")}</p> : <Shortcuts onPick={close} />)}
+          {result.status === "loading" && <p className={s.empty}>{t("searching")}</p>}
           {result.status === "failed" && <p className={s.empty}>{t("failed")}</p>}
           {result.status === "loaded" && result.groups.length === 0 && <p className={s.empty}>{t("empty", { q })}</p>}
           {result.status === "loaded" &&
-            result.groups.map((g) => (
-              <section key={g.mediaType} className={s.group}>
-                <div className={s.gh}>
-                  {typeLabel(g.mediaType)}
-                  <span>{g.total}</span>
-                  {g.total > g.items.length && (
-                    <Link href={searchPageHref(domain, q, g.mediaType)} onClick={close}>
-                      {t("allN", { n: g.total })}
-                    </Link>
-                  )}
-                </div>
-                {g.mediaType === "song" ? (
-                  <SongRows songs={g.items} />
-                ) : (
-                  <ul className={cn(s.grid, coverAspect(g.mediaType) > ASPECT.square && s.wide)}>
-                    {g.items.map((c) => (
-                      <li key={`${c.mediaType}-${c.mediaId}`}>
-                        <Link href={workHref(c.mediaType, c.mediaId)} onClick={close}>
-                          <MediaCardTile card={c} subtitle={cardSubtitleParts(c, tb)} stat={cardStat(c, tb)} noPlay />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
+            result.groups.map((g) => {
+              const shown = g.mediaType === "song" ? g.items : g.items.slice(0, cardShapeOf(g.mediaType) === "poster" ? PER_ROW.poster : PER_ROW.wide);
+              return (
+                <section key={g.mediaType} className={s.group}>
+                  <div className={s.gh}>
+                    {typeLabel(g.mediaType)}
+                    <span>{g.total}</span>
+                    {g.total > shown.length && (
+                      <Link href={searchPageHref(domain, q, g.mediaType)} onClick={close}>
+                        {t("allN", { n: g.total })}
+                        <ChevronRight aria-hidden />
+                      </Link>
+                    )}
+                  </div>
+                  <ResultCards cards={shown} mediaType={g.mediaType} dense onPick={close} />
+                </section>
+              );
+            })}
         </div>
       </div>
     </div>
+  );
+}
+
+/** 没输入时: 一句提示 + 四个去处 (内容分类, 带数量) */
+function Shortcuts({ onPick }: { onPick: () => void }) {
+  const t = useTranslations("search");
+  const nav = useTranslations("nav");
+  const typeLabel = useMediaTypeLabel();
+  const counts = useLibraryCounts();
+  return (
+    <>
+      <p className={s.empty}>{t("hint")}</p>
+      <div className={s.go}>
+        <b>{t("orGo")}</b>
+        {CONTENT_NAV.filter((it) => it.mediaType).map((it) => {
+          const n = counts?.get(it.mediaType!);
+          return (
+            <Link key={it.key} href={it.href} className={s.qc} onClick={onPick}>
+              {it.key === "music" ? nav("music") : typeLabel(it.mediaType!)}
+              {n !== undefined && <small>{n}</small>}
+              <ChevronRight aria-hidden />
+            </Link>
+          );
+        })}
+      </div>
+    </>
   );
 }

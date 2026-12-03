@@ -1,0 +1,6 @@
+/* 压在深色头图 / 播放器上的按钮: 浅色外观下也是深底, 所以不跟外观变量走。
+   ⚠️ 类名重复三次是为了压过 Button 自己的 .btn.glass / .btn.pri (两个类): 两份 CSS 模块谁后加载不确定, 只能靠优先级 */
+.dark.dark.dark { background: rgba(255, 255, 255, 0.13); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.dark.dark.dark:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.darkOn.darkOn.darkOn { background: var(--ac); color: #fff; box-shadow: none; }
+.pri.pri.pri { background: #fff; color: #0d0f15; }

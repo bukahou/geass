@@ -60,8 +60,10 @@ type Service interface {
 	// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图完整 URL。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+	// ListReleaseYearCounts 各首播年份的作品数 (年份升序)。无业务处理, 透传 repo。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedCountries 取 drama 在用地区 (去重 country code)。
 	ListUsedCountries(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -373,7 +375,15 @@ func (s *service) enrichImageURLs(d *Drama) {
 	d.BackdropURL = s.urlBuilder.BuildCoverURL(d.BackdropURL)
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数; 配图路径拼成完整 URL (与封面同一个 URLBuilder)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	rows, err := s.repo.ListUsedTagCounts(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	return shared.TagImagesToURLs(rows, s.urlBuilder), nil
+}
+
+func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return s.repo.ListReleaseYearCounts(ctx)
 }

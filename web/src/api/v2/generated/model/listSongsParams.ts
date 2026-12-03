@@ -14,6 +14,12 @@ import type { LimitParameter } from './limitParameter';
 
 export type ListSongsParams = {
   /**
+   * 只要这位歌手【作为主歌手】的歌 (按主歌手本名精确匹配, 与 /browse/album/artists 的 name 同一口径)。
+   * 缺省 = 全部歌曲。
+   * @minLength 1
+   */
+  artist?: string;
+  /**
    * 不透明游标, 由服务端生成, 客户端原样带回。
    * ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
    * @maxLength 512

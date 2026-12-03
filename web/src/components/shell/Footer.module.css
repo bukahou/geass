@@ -1,0 +1,59 @@
+/* 页脚: 通栏 (负边距抵消主区的左右留白与底部留白), 面色底 */
+.foot {
+  margin: 96px calc(-1 * var(--pad)) -96px;
+  padding: 48px var(--pad) 26px;
+  border-top: 1px solid var(--line);
+  background: var(--s1);
+}
+.inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 32px clamp(24px, 4vw, 72px);
+}
+.logo { display: inline-flex; align-items: baseline; gap: 3px; font: 800 28px/1 var(--f-disp); letter-spacing: -0.05em; }
+.logo i { width: 8px; height: 8px; border-radius: 50%; background: var(--ac); }
+.about p { max-width: 26em; margin: 12px 0 0; font-size: 14px; color: var(--tx2); }
+.inner h3 { margin: 0 0 12px; font-family: var(--f); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--tx3); }
+.links { display: grid; align-content: start; gap: 9px; font-size: 14px; }
+.links a { font-weight: 600; }
+.links a:hover { color: var(--ac-tx); }
+.links a small { margin-left: 8px; font: 500 11px/1 var(--f-mono); color: var(--tx3); }
+.links span { color: var(--tx2); }
+.links a.go {
+  justify-self: start;
+  margin-top: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--cta);
+  color: var(--on-cta);
+  font-size: 13px;
+  line-height: 36px;
+}
+.links a.go:hover { color: var(--on-cta); opacity: 0.86; }
+.prefs { display: grid; align-content: start; gap: 12px; }
+.prefs > div { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.prefs > div > span:first-child { width: 36px; flex: none; font-size: 13px; color: var(--tx2); }
+.base {
+  max-width: var(--maxw);
+  margin: 36px auto 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  font-size: 12px;
+  color: var(--tx3);
+}
+.base kbd { padding: 3px 6px; border-radius: 6px; background: var(--s2); color: var(--tx2); font: 500 11px/1 var(--f-mono); }
+
+@media (max-width: 1180px) {
+  .inner { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 820px) {
+  .foot { margin: 64px -16px -110px; padding: 32px 16px 22px; }
+  .prefs { grid-column: 1 / -1; }
+}

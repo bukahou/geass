@@ -1,11 +1,12 @@
 .dock {
   position: fixed;
-  left: 0;
+  /* 以内容区为准居中 (不含左边栏) */
+  left: var(--side);
   right: 0;
   bottom: 18px;
   z-index: 35;
-  width: min(780px, calc(100% - 28px));
-  height: 68px;
+  width: min(900px, calc(100% - var(--side) - 28px));
+  height: 72px;
   margin-inline: auto;
   padding: 0 16px 0 12px;
   display: grid;

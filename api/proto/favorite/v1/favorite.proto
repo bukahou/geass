@@ -43,6 +43,23 @@ message MediaInfo {
   string title = 2;
   string cover_url = 3;
   string media_type = 4;
+  // 横版剧照完整 URL; 只有 movie / drama 可能有, 其余类型与没有剧照时为空串。
+  string backdrop_url = 5;
+
+  // ---- 卡片副标题字段: 哪类型给哪几项由 internal/cardmeta 决定 (与网关浏览卡片同一出处) ----
+  // 零值 = 没有, 网关映射成卡片时省略。
+
+  // 发行日的时刻 (库里是 JST 当天 00:00); 年份与 'YYYY-MM-DD' 由网关按站点时区取。
+  google.protobuf.Timestamp release_date = 6;
+  // 评分 0–10。
+  double rating = 7;
+  // 总集数。
+  int32 total_episodes = 8;
+  // 作品是否完结 (不是用户看没看完)。有 presence: 不给这项的类型不设;
+  // 设了的 false 表示连载中, 是有值, 网关照样输出。
+  optional bool is_completed = 9;
+  // 片长, 单位秒 (下游的分钟已换算)。
+  int32 duration_seconds = 10;
 }
 
 message Page {

@@ -19,4 +19,9 @@ export interface TagCount {
   name: string;
   /** @minimum 1 */
   count: number;
+  /**
+     * 配图: 这个标签下评分最高的那部的横版剧照, 没有横版图的取封面。
+     * ⭐ 目前只有 anime / movie / drama 给; 其余类型、或这个标签下都没有图时省略 (客户端画纯色底)。
+     */
+  imageUrl?: string;
 }

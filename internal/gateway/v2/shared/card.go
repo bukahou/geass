@@ -17,6 +17,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -28,6 +30,8 @@ import (
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/cardmeta"
+	"github.com/bukahou/geass/internal/mediatitle"
 )
 
 // ===== 可选字段的构造 =====
@@ -45,13 +49,16 @@ func strPtr(s string) *string {
 	return &s
 }
 
-func intPtr(v int32) *int {
+// OptInt 把 0 折成 nil (契约: 没有值就省略字段, ⛔ 不发 null)。各 feature 包也用它。
+func OptInt(v int32) *int {
 	if v == 0 {
 		return nil
 	}
 	n := int(v)
 	return &n
 }
+
+func intPtr(v int32) *int { return OptInt(v) }
 
 func ratingPtr(v float64) *float64 {
 	if v == 0 {
@@ -94,112 +101,94 @@ func DateOf(ts *timestamppb.Timestamp) *string {
 	return &v
 }
 
+// applyMeta 把副标题字段填进卡片。
+//
+// 哪个类型给哪几项在 cardmeta —— 浏览卡片 (下面的 CardFromXxx) 与「我的」里的卡
+// (CardFromHistoryInfo / CardFromFavoriteInfo) 都经这里, 这里只管零值省略与日期按站点时区取。
+func applyMeta(c *api.MediaCard, m cardmeta.Meta) {
+	c.Year = yearOf(m.ReleaseDate)
+	c.ReleaseDate = DateOf(m.ReleaseDate)
+	c.Rating = ratingPtr(m.Rating)
+	c.TotalEpisodes = intPtr(m.TotalEpisodes)
+	if m.IsCompleted != nil {
+		c.IsCompleted = boolPtr(*m.IsCompleted)
+	}
+	c.DurationSeconds = intPtr(m.DurationSeconds)
+}
+
 // ===== 各资源 → MediaCard =====
 
-// CardFromAnime 映射动漫。title 取中文标题, 空则回落日文再回落英文 ——
-// ⚠️ 回落顺序是产品决定 (界面是中文的), ⛔ 不要改成"取第一个非空"。
+// CardFromAnime 映射动漫。title 的回落规则 (中文 → 日文 → 英文) 在 mediatitle,
+// 与「我的」里的卡 (history / favorite 的作品补全) 同一出处。
 func CardFromAnime(a *animev1.Anime) api.MediaCard {
 	if a == nil {
 		return api.MediaCard{}
 	}
-	title := a.GetTitleCn()
-	if title == "" {
-		title = a.GetTitleJp()
-	}
-	if title == "" {
-		title = a.GetTitleEn()
-	}
 	c := api.MediaCard{
 		MediaType: api.MediaTypeAnime,
 		MediaId:   a.GetId(),
-		Title:     title,
+		Title:     mediatitle.Anime(a),
 		CoverUrl:  a.GetCoverUrl(),
 	}
-	c.Year = yearOf(a.GetReleaseDate())
-	c.ReleaseDate = DateOf(a.GetReleaseDate())
-	c.Rating = ratingPtr(a.GetRating())
-	c.TotalEpisodes = intPtr(a.GetTotalEpisodes())
-	c.IsCompleted = boolPtr(a.GetIsCompleted())
+	applyMeta(&c, cardmeta.Anime(a))
 	return c
 }
 
-// CardFromDrama 映射电视剧。
+// CardFromDrama 映射电视剧。title 回落规则 (中文 → 原名) 在 mediatitle。
+// backdropUrl 是下游拼好的横版剧照完整 URL, 没有就省略。
 func CardFromDrama(d *dramav1.Drama) api.MediaCard {
 	if d == nil {
 		return api.MediaCard{}
 	}
-	title := d.GetTitleCn()
-	if title == "" {
-		title = d.GetTitleOriginal()
-	}
 	c := api.MediaCard{
-		MediaType: api.MediaTypeDrama,
-		MediaId:   d.GetId(),
-		Title:     title,
-		CoverUrl:  d.GetCoverUrl(),
+		MediaType:   api.MediaTypeDrama,
+		MediaId:     d.GetId(),
+		Title:       mediatitle.Drama(d),
+		CoverUrl:    d.GetCoverUrl(),
+		BackdropUrl: strPtr(d.GetBackdropUrl()),
 	}
-	c.Year = yearOf(d.GetReleaseDate())
-	c.ReleaseDate = DateOf(d.GetReleaseDate())
-	c.Rating = ratingPtr(d.GetRating())
-	c.TotalEpisodes = intPtr(d.GetTotalEpisodes())
-	c.IsCompleted = boolPtr(d.GetIsCompleted())
+	applyMeta(&c, cardmeta.Drama(d))
 	return c
 }
 
-// CardFromMovie 映射电影。
-//
-// ⚠️ runtime 是【分钟】(DB 与 proto 都是), 而契约的 durationSeconds 是【秒】——
-// 这里换算。契约统一用秒是刻意的: 客户端不必按类型记单位。
+// CardFromMovie 映射电影。title 回落规则 (中文 → 原名) 在 mediatitle。
+// backdropUrl 是下游拼好的横版剧照完整 URL, 没有就省略。
+// 片长的分钟 → 秒换算在 cardmeta.Movie。
 func CardFromMovie(m *moviev1.Movie) api.MediaCard {
 	if m == nil {
 		return api.MediaCard{}
 	}
-	title := m.GetTitleCn()
-	if title == "" {
-		title = m.GetTitleOriginal()
-	}
 	c := api.MediaCard{
-		MediaType: api.MediaTypeMovie,
-		MediaId:   m.GetId(),
-		Title:     title,
-		CoverUrl:  m.GetCoverUrl(),
+		MediaType:   api.MediaTypeMovie,
+		MediaId:     m.GetId(),
+		Title:       mediatitle.Movie(m),
+		CoverUrl:    m.GetCoverUrl(),
+		BackdropUrl: strPtr(m.GetBackdropUrl()),
 	}
-	c.Year = yearOf(m.GetReleaseDate())
-	c.ReleaseDate = DateOf(m.GetReleaseDate())
-	c.Rating = ratingPtr(m.GetRating())
-	c.DurationSeconds = intPtr(m.GetRuntime() * 60)
+	applyMeta(&c, cardmeta.Movie(m))
 	return c
 }
 
 // CardFromAV 映射 AV。
 //
 // ⚠️ title 前缀番号 (code) —— 站内 av 的识别靠番号而非标题, iOS 现有实现同此。
-// duration 是分钟, 换算成秒。
+// 片长的分钟 → 秒换算在 cardmeta.AV。
 func CardFromAV(a *avv1.AV) api.MediaCard {
 	if a == nil {
 		return api.MediaCard{}
 	}
-	title := a.GetTitle()
-	if code := a.GetCode(); code != "" {
-		if title == "" {
-			title = code
-		} else {
-			title = code + " " + title
-		}
-	}
+	title := mediatitle.AV(a)
 	c := api.MediaCard{
 		MediaType: api.MediaTypeAv,
 		MediaId:   a.GetId(),
 		Title:     title,
 		CoverUrl:  a.GetCoverUrl(),
 	}
-	c.Year = yearOf(a.GetReleaseDate())
-	c.ReleaseDate = DateOf(a.GetReleaseDate())
-	c.DurationSeconds = intPtr(a.GetDuration() * 60)
+	applyMeta(&c, cardmeta.AV(a))
 	return c
 }
 
-// CardFromUraAnime 映射里番。
+// CardFromUraAnime 映射里番。不给 TotalEpisodes, 理由见 cardmeta.UraAnime。
 func CardFromUraAnime(u *uraanimev1.UraAnime) api.MediaCard {
 	if u == nil {
 		return api.MediaCard{}
@@ -210,16 +199,7 @@ func CardFromUraAnime(u *uraanimev1.UraAnime) api.MediaCard {
 		Title:     u.GetTitleJp(),
 		CoverUrl:  u.GetCoverUrl(),
 	}
-	c.Year = yearOf(u.GetReleaseDate())
-	c.ReleaseDate = DateOf(u.GetReleaseDate())
-	// ⛔ 里番【不给】TotalEpisodes —— 2026-09-12 起 DB 的 episodes 列已删除
-	// (重建前 186 行全是 1, 是个恒定值)。
-	//
-	// ⚠️⚠️ 谁想拿 volume 顶上先停一下: volume 是【第几卷】, TotalEpisodes 是【共几集】——
-	// 一个是序号一个是总数, 连量纲都不是一个。映过去的后果是界面上出现
-	// "看到 EP 01 / 3" 而那个 3 是第三卷 ⇒ 那不是不精确, 是【说了一件假的事】。
-	// ⭐ 省略是安全的: 客户端五处用它的地方全是 if total > 0 的展示文案。
-	c.DurationSeconds = intPtr(u.GetDuration() * 60)
+	applyMeta(&c, cardmeta.UraAnime(u))
 	return c
 }
 
@@ -234,9 +214,7 @@ func CardFromThreed(t *threedv1.Threed) api.MediaCard {
 		Title:     t.GetTitle(),
 		CoverUrl:  t.GetCoverUrl(),
 	}
-	c.Year = yearOf(t.GetReleaseDate())
-	c.ReleaseDate = DateOf(t.GetReleaseDate())
-	c.TotalEpisodes = intPtr(t.GetTotalEpisodes())
+	applyMeta(&c, cardmeta.Threed(t))
 	return c
 }
 
@@ -251,9 +229,7 @@ func CardFromClip(c0 *clipv1.Clip) api.MediaCard {
 		Title:     c0.GetTitle(),
 		CoverUrl:  c0.GetCoverUrl(),
 	}
-	c.Year = yearOf(c0.GetReleaseDate())
-	c.ReleaseDate = DateOf(c0.GetReleaseDate())
-	c.TotalEpisodes = intPtr(c0.GetTotalEpisodes())
+	applyMeta(&c, cardmeta.Clip(c0))
 	return c
 }
 
@@ -398,6 +374,60 @@ func CardFromVoice(v *voicev1.Voice) api.MediaCard {
 	c.Series = strPtr(v.GetSeries())
 	c.EpisodeNo = intPtr(v.GetEpisodeNo())
 	c.Description = strPtr(v.GetDescription())
+	return c
+}
+
+// mediaInfoView 是 history / favorite 两个下游各自的 MediaInfo 共有的读法 (两边 proto 同结构、不同类型)。
+//
+// ⚠️ is_completed 不在其中: 它是 proto3 optional, presence 只在生成代码的 *bool 字段上,
+// getter 会把「不给」和「连载中」都读成 false —— 所以由下面两个入口按具体类型取出字段再传入。
+type mediaInfoView interface {
+	GetTitle() string
+	GetCoverUrl() string
+	GetBackdropUrl() string
+	GetReleaseDate() *timestamppb.Timestamp
+	GetRating() float64
+	GetTotalEpisodes() int32
+	GetDurationSeconds() int32
+}
+
+// CardFromHistoryInfo 把 history 补全的作品信息映射成卡 (「我的」里的历史 / 接着看 / 日记)。
+//
+// mediaID 由调用方给 (关系表里的 media_id 比 MediaInfo.id 可靠)。
+// 副标题字段与浏览卡片同一出处 (下游按 cardmeta 取, 这里经 applyMeta 渲染)。
+func CardFromHistoryInfo(mt api.MediaType, mediaID int64, info *historyv1.MediaInfo) api.MediaCard {
+	if info == nil {
+		return api.MediaCard{MediaType: mt, MediaId: mediaID}
+	}
+	return cardFromMediaInfo(mt, mediaID, info, info.IsCompleted)
+}
+
+// CardFromFavoriteInfo 把 favorite 补全的作品信息映射成卡 (「我的」里的收藏)。规则同 CardFromHistoryInfo。
+func CardFromFavoriteInfo(mt api.MediaType, mediaID int64, info *favoritev1.MediaInfo) api.MediaCard {
+	if info == nil {
+		return api.MediaCard{MediaType: mt, MediaId: mediaID}
+	}
+	return cardFromMediaInfo(mt, mediaID, info, info.IsCompleted)
+}
+
+// cardFromMediaInfo 是两个入口的共同部分。
+//
+// ⛔ 不要在网关里为补齐字段对每条再打一次 media —— 要加字段就加在下游的 MediaInfo 与 cardmeta 里。
+func cardFromMediaInfo(mt api.MediaType, mediaID int64, info mediaInfoView, isCompleted *bool) api.MediaCard {
+	c := api.MediaCard{
+		MediaType:   mt,
+		MediaId:     mediaID,
+		Title:       info.GetTitle(),
+		CoverUrl:    info.GetCoverUrl(),
+		BackdropUrl: strPtr(info.GetBackdropUrl()),
+	}
+	applyMeta(&c, cardmeta.Meta{
+		ReleaseDate:     info.GetReleaseDate(),
+		Rating:          info.GetRating(),
+		TotalEpisodes:   info.GetTotalEpisodes(),
+		IsCompleted:     isCompleted,
+		DurationSeconds: info.GetDurationSeconds(),
+	})
 	return c
 }
 

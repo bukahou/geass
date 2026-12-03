@@ -13,26 +13,30 @@ import {
   getVoiceRelated,
   listAvActresses,
   listMediaTags,
+  listRatedByType,
   listRecentByType,
   listReleasedByType,
   listVoice,
 } from "@/api/v2/generated/browse/browse";
 import { ListMediaTagsVoiceType, ListVoiceVoiceType, type MediaType, type RelatedResponse } from "@/api/v2/generated/model";
-import type { BrowseOpts, Domain, TypeSource } from "./domain";
+import type { BrowseOpts, CardShape, Domain, TypeSource } from "./domain";
 
 /**
  * 普通类型: 最新 = /browse/{type}/recent, 标签 = /browse/{type}/tags, 按标签 = by-facet。
  * withReleased = 配上「最新发布」(/browse/{type}/released) —— 只给发布日数据撑得起的类型。
+ * withRated = 配上「按评分」(/browse/{type}/rated) —— 只给后端支持的类型 (anime / movie / drama)。
  */
 function standard(
   mediaType: MediaType,
   related: (id: number) => Promise<RelatedResponse>,
-  { withReleased = true }: { withReleased?: boolean } = {},
+  { withReleased = true, withRated = false, card = "poster" }: { withReleased?: boolean; withRated?: boolean; card?: CardShape } = {},
 ): TypeSource {
   return {
     mediaType,
+    card,
     latest: ({ limit, cursor }) => listRecentByType(mediaType, { limit, cursor }),
     released: withReleased ? ({ limit, cursor }) => listReleasedByType(mediaType, { limit, cursor }) : undefined,
+    rated: withRated ? ({ limit, cursor }) => listRatedByType(mediaType, { limit, cursor }) : undefined,
     tags: async ({ limit }) => (await listMediaTags(mediaType, { limit }))?.items ?? [],
     byTag: ({ tagId, limit, cursor }) => browseByFacet({ mediaType, field: "tag", value: String(tagId), limit, cursor }),
     related,
@@ -72,7 +76,11 @@ function browseHrefFor(base: string) {
 export const videoDomain: Domain = {
   key: "video",
   // ⭐ 视频类型的清单与顺序只在这里一份: 顶栏、首页片库统计都从这里读
-  types: [standard("anime", getAnimeRelated), standard("movie", getMovieRelated), standard("drama", getDramaRelated)],
+  types: [
+    standard("anime", getAnimeRelated, { withRated: true }),
+    standard("movie", getMovieRelated, { withRated: true, card: "landscape" }),
+    standard("drama", getDramaRelated, { withRated: true, card: "landscape" }),
+  ],
   homeHref: "/",
   browseHref: browseHrefFor("/video"),
 };
@@ -85,7 +93,7 @@ export const privateDomain: Domain = {
   key: "private",
   types: [
     {
-      ...standard("av", getAvRelated),
+      ...standard("av", getAvRelated, { card: "cover" }),
       // ⭐ 主演: 合演已在后端拆开, 按钮的数量与点进去的部数同一口径 (by-facet field=actress)
       facet: {
         key: "actress",
@@ -94,10 +102,10 @@ export const privateDomain: Domain = {
         byValue: ({ value, limit, cursor }) => browseByFacet({ mediaType: "av", field: "actress", value, limit, cursor }),
       },
     },
-    standard("uraanime", getUraanimeRelated),
-    standard("threed", getThreedRelated),
-    // ⚠️ 短剧暂不给「最新发布」: 大部分没有真实发布日 (用户 2026-11-09 裁定 D4b), 等有了再开
-    standard("clip", getClipRelated, { withReleased: false }),
+    standard("uraanime", getUraanimeRelated, { card: "cover" }),
+    standard("threed", getThreedRelated, { card: "cover" }),
+    // ⚠️ 短剧暂不给「最新发布」: 大部分没有真实发布日, 等有了再开
+    standard("clip", getClipRelated, { withReleased: false, card: "cover" }),
     voice,
   ],
   homeHref: "/private",

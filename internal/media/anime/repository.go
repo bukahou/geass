@@ -65,9 +65,16 @@ type Repository interface {
 	// 只扫 anime_tags 关联表, 不碰 anime 主表 / tags 字典表 (守模块边界)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
+	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC), 每个标签带配图
+	// (评分最高那部的封面相对路径)。
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+
+	// ListReleaseYearCounts 各发行年份 (release_date) 的作品数, 年份升序。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
+
+	// ListTopStudios 作品最多的几个工作室, 计数口径与 ListByStudio 相同 (LIKE 包含匹配)。
+	ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error)
 
 	// ListUsedSeasons 在用季度与每季作品数, 季度新到旧 (按字符串降序, 网关再按真实时间排)。
 	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
@@ -427,9 +434,67 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	return items, total, nil
 }
 
-// ListUsedTagCounts 见接口注释。
+// tagImageSource 标签配图的取法: 动画没有横版剧照, 取封面。
 //
-// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "anime_tags", limit)
+// ⛔ 全是常量 —— 这几个名字会拼进 SQL。
+var tagImageSource = shared.TagImageSource{
+	JoinTable: "anime_tags", MediaTable: "anime", MediaFK: "anime_id", ImageExpr: "m.cover_url",
+}
+
+// ListUsedTagCounts 见接口注释。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.ListUsedTagCountsWithImage(ctx, r.db, tagImageSource, limit)
+}
+
+// ListReleaseYearCounts 见接口注释。⛔ 表名是常量。
+func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return shared.ListReleaseYearCounts(ctx, r.db, "anime")
+}
+
+// StudioCount 一个工作室取值、它的作品数、以及配图 (评分最高那部的封面相对路径, 没有时为空串)。
+type StudioCount struct {
+	Studio string `gorm:"column:studio"`
+	Count  int    `gorm:"column:n"`
+	Image  string `gorm:"column:image_path"`
+}
+
+// studioMatch 是「作品 a 属于工作室取值 s」的判定, 与 ListByStudio 的 studio LIKE '%值%' 相同:
+// 把 s.studio 里的通配符转义后做包含匹配。
+//
+// ⚠️ 转义用 '!' 作 ESCAPE 字符而不是反斜杠: 反斜杠在 SQL 字符串字面量里本身就要转义,
+// 写进 REPLACE 的参数里很容易少一层; 换一个转义字符, 语义与 shared.LikeContains 一样 (按字面包含)。
+const studioMatch = `a.studio LIKE CONCAT('%', REPLACE(REPLACE(REPLACE(s.studio, '!', '!!'), '%', '!%'), '_', '!_'), '%') ESCAPE '!'`
+
+// ListTopStudios 见接口注释。
+//
+// 候选取值 = 表里出现过的每个 studio 原值 (联合制作 "A × B" 自己也是一个取值);
+// 每个取值的作品数 = 拿它去 ListByStudio 查到的总数 (LIKE 包含匹配), 所以 "A" 的数里含 "A × B"。
+// ⭐ 这样图块上的数字与点进 by-facet 看到的总数一致。
+//
+// 配图用窗口函数在同一条 SQL 里挑每个取值下评分最高 (同分 id 最大) 的那部 ——
+// ⛔ 不用关联子查询 (TiDB 与 MySQL 对它的求值不同, 见 shared.ListUsedTagCountsWithImage)。
+//
+// ⭐ 成本: 候选取值 × 作品 的笛卡尔匹配, 实测 68 × 104, 可以忽略。
+func (r *repository) ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error) {
+	studios := r.db.Model(&Anime{}).
+		Distinct("studio").
+		Where("studio IS NOT NULL AND studio <> ''")
+	matched := r.db.Table("(?) AS s", studios).
+		Select("s.studio, a.cover_url AS image_path, " +
+			"COUNT(*) OVER (PARTITION BY s.studio) AS n, " +
+			"ROW_NUMBER() OVER (PARTITION BY s.studio ORDER BY a.rating DESC, a.id DESC) AS rn").
+		Joins("JOIN anime AS a ON " + studioMatch)
+
+	var out []StudioCount
+	err := r.db.WithContext(ctx).
+		Table("(?) AS x", matched).
+		Select("x.studio, x.n, COALESCE(x.image_path, '') AS image_path").
+		Where("x.rn = 1").
+		Order("x.n DESC, x.studio ASC").
+		Limit(limit).
+		Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }

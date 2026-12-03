@@ -42,8 +42,8 @@ type SongPage struct {
 type Service interface {
 	GetAlbum(ctx context.Context, id int64) (*AlbumView, []*SongView, error)
 	ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*AlbumView, error)
-	ListAlbumsByOrder(ctx context.Context, page, pageSize int) (*AlbumPage, error)
-	ListAlbumsByArtist(ctx context.Context, artist string, page, pageSize int) (*AlbumPage, error)
+	ListAlbumsByOrder(ctx context.Context, group AlbumGroup, page, pageSize int) (*AlbumPage, error)
+	ListAlbumsByArtist(ctx context.Context, artist string, group AlbumGroup, page, pageSize int) (*AlbumPage, error)
 	ListAlbumsByCategory(ctx context.Context, category string, page, pageSize int) (*AlbumPage, error)
 	SearchAlbums(ctx context.Context, keyword string, page, pageSize int) (*AlbumPage, error)
 	RandomAlbums(ctx context.Context, category string, limit int) ([]*AlbumView, error)
@@ -96,15 +96,15 @@ func (s *service) ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*AlbumVie
 	return out, nil
 }
 
-func (s *service) ListAlbumsByOrder(ctx context.Context, page, pageSize int) (*AlbumPage, error) {
+func (s *service) ListAlbumsByOrder(ctx context.Context, group AlbumGroup, page, pageSize int) (*AlbumPage, error) {
 	return s.albumPage(ctx, page, pageSize, func(offset, limit int) ([]*MusicAlbum, int64, error) {
-		return s.repo.ListAlbumsByOrder(ctx, offset, limit)
+		return s.repo.ListAlbumsByOrder(ctx, group, offset, limit)
 	})
 }
 
-func (s *service) ListAlbumsByArtist(ctx context.Context, artist string, page, pageSize int) (*AlbumPage, error) {
+func (s *service) ListAlbumsByArtist(ctx context.Context, artist string, group AlbumGroup, page, pageSize int) (*AlbumPage, error) {
 	return s.albumPage(ctx, page, pageSize, func(offset, limit int) ([]*MusicAlbum, int64, error) {
-		return s.repo.ListAlbumsByArtist(ctx, artist, offset, limit)
+		return s.repo.ListAlbumsByArtist(ctx, artist, group, offset, limit)
 	})
 }
 
@@ -139,6 +139,10 @@ type ArtistView struct {
 	AlbumCount int
 	// CoverURL 空串 = 他的专辑都没有封面, 客户端画占位
 	CoverURL string
+	// SongCount 他作为主歌手的歌曲数; FirstYear / LastYear 为 0 = 不知道; Country 空串 = 不知道。
+	SongCount           int
+	FirstYear, LastYear int
+	Country             string
 }
 
 // artistLimit 缺省 50, 上限 200 —— 目前库里 7 位, 上限只是防御, 不是分页的替代。
@@ -165,12 +169,18 @@ func (s *service) ListArtists(ctx context.Context, limit int) ([]*ArtistView, er
 	if err != nil {
 		return nil, err
 	}
+	songs, err := s.repo.SongCountsByArtist(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*ArtistView, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, &ArtistView{
 			ID: r.ID, Name: r.Name, AlbumCount: r.AlbumCount,
 			// ⭐ 拼 URL 唯一来源是 URLBuilder; 路径为空时它返回空串
-			CoverURL: s.urlBuilder.BuildCoverURL(covers[r.ID]),
+			CoverURL:  s.urlBuilder.BuildCoverURL(covers[r.ID]),
+			SongCount: songs[r.ID],
+			FirstYear: r.FirstYear, LastYear: r.LastYear, Country: r.Country,
 		})
 	}
 	return out, nil

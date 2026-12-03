@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 全站外壳: 顶栏 + 内容 + 播放条 + 搜索面板 + 提示 + 登录门。
+ * 全站外壳: 左边栏 + 顶栏 + 内容 (+ 页脚) + 播放条 + 搜索面板 + 提示 + 登录门。
  *
  * ⭐ 以访客状态为准: 打开就是内容; 「我的」与私密区要登录, 其余访客都能看、能听
  *   (网关对浏览类接口是【可选登录】)。登录不换版面, 只在内容上多几个记号。
@@ -19,6 +19,9 @@ import { PlayerBar } from "@/components/music/PlayerBar";
 import { MediaMutex } from "./MediaMutex";
 import { SearchPalette } from "./SearchPalette";
 import { Toaster } from "./Toaster";
+import { useChrome } from "./chrome";
+import { Footer } from "./Footer";
+import { SideBar } from "./SideBar";
 import { TopBar } from "./TopBar";
 import { loginHref, requiresLogin } from "./routes";
 import { useSearchUi } from "./searchUi";
@@ -39,6 +42,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const needsLogin = requiresLogin(pathname);
   const playerOn = usePlayerStore((st) => st.queue.length > 0);
   const openSearch = useSearchUi((st) => st.setOpen);
+  const barePage = useChrome((st) => st.bare);
 
   // 私密区换强调色
   useEffect(() => {
@@ -73,9 +77,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <Suspense>
+        <SideBar />
         <TopBar />
       </Suspense>
-      <main className={cn(s.page, playerOn && s.withDock)}>{holding ? <div className={s.blank} /> : children}</main>
+      <main className={cn(s.page, playerOn && s.withDock)}>
+        {holding ? <div className={s.blank} /> : <div className={s.content}>{children}</div>}
+        {!holding && !barePage && <Footer />}
+      </main>
       <PlayerBar />
       <SearchPalette />
       <MediaMutex />

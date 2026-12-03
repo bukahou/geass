@@ -16,8 +16,13 @@ if (!process.env.NEXT_PUBLIC_API_URL) {
  */
 const nextConfig: NextConfig = {
   output: "standalone",
+  /**
+   * 图片缩放: 封面、剧照、头图经 /_next/image 按显示宽度取一档 (见 components/desk/image.ts)。
+   * ⚠️ 缩放在网页容器里用 sharp 做: 镜像要带上目标架构的 sharp 二进制 (见 Dockerfile 的 sharp 阶段)。
+   * ⭐ 封面与剧照换文件时会换地址的情况很少, 缓存一周; 真要立刻生效可以重启网页容器 (缓存在容器的 .next/cache 里)。
+   */
   images: {
-    unoptimized: true,
+    minimumCacheTTL: 604800,
     remotePatterns: [
       {
         protocol: "https",

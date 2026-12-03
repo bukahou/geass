@@ -12,7 +12,7 @@
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .np::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgba(7, 8, 11, 0.5); }
-.bg { position: absolute; inset: -90px; z-index: -2; background: center 30% / cover no-repeat; filter: blur(90px) saturate(1.4) brightness(0.55); transform: scale(1.15); }
+.bg { position: absolute; inset: -90px; z-index: -2; width: calc(100% + 180px); max-width: none; height: calc(100% + 180px); object-fit: cover; object-position: center 30%; filter: blur(90px) saturate(1.4) brightness(0.55); transform: scale(1.15); }
 .voiceBg { background: linear-gradient(140deg, hsl(var(--h) 56% 36%), hsl(calc(var(--h) + 44) 60% 14%)); filter: none; transform: none; }
 .close {
   position: absolute;

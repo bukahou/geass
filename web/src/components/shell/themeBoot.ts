@@ -4,5 +4,9 @@
  */
 export const THEME_KEY = "geass-theme";
 
-/** 首帧之前执行 (layout 的内联脚本): 只认 light / dark 两个值, 其余一律当跟随系统 */
-export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+/**
+ * 首帧之前执行 (layout 的内联脚本)。
+ * ⭐ 没选过 = 深色 (默认); 选过「跟随系统」存的是 auto, 不写 data-theme, 交给 prefers-color-scheme。
+ * ⚠️ 读不到本机存储 (隐私模式) 时也按默认深色。
+ */
+export const THEME_BOOT_SCRIPT = `(function(){var t=null;try{t=localStorage.getItem("${THEME_KEY}")}catch(e){}if(t==="auto")return;document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")})()`;

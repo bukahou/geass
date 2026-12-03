@@ -122,9 +122,20 @@ message GetAlbumResponse {
 message ListAlbumsByIDsRequest { repeated int64 ids = 1; }
 message ListAlbumsByIDsResponse { repeated Album items = 1; }
 
+// AlbumGroup 专辑列表的分组 (按 album_type)。分组在仓储里做, 每组各自分页。
+enum AlbumGroup {
+  // 不分组 —— 缺省, 与加这个字段之前完全相同。
+  ALBUM_GROUP_UNSPECIFIED = 0;
+  // 只要专辑: album_type = 'album'。
+  ALBUM_GROUP_ALBUMS = 1;
+  // 其余全部: album_type <> 'album' (单曲 / EP / 合辑 / 原声 / 其它)。
+  ALBUM_GROUP_SINGLES = 2;
+}
+
 message ListAlbumsByOrderRequest {
   int32 page = 1;
   int32 page_size = 2;
+  AlbumGroup group = 3;
 }
 message ListAlbumsByOrderResponse { AlbumPage page = 1; }
 
@@ -133,6 +144,7 @@ message ListAlbumsByArtistRequest {
   string artist = 1;
   int32 page = 2;
   int32 page_size = 3;
+  AlbumGroup group = 4;
 }
 message ListAlbumsByArtistResponse { AlbumPage page = 1; }
 
@@ -209,6 +221,14 @@ message ArtistSummary {
   int32 album_count = 3;
   // 他最新一张 (按发行日) 带封面的专辑的封面完整 URL; ⭐ 空串 = 他的专辑都没有封面。
   string cover_url = 4;
+  // 以下与 album_count 同一口径 (他作为主歌手):
+  // song_count 他作为主歌手的歌曲数 = ListSongsByArtist 的总数。
+  int32 song_count = 5;
+  // first_year / last_year 他作为主歌手的专辑里最早 / 最晚的发行年份; 都不知道发行日时为 0。
+  int32 first_year = 6;
+  int32 last_year = 7;
+  // country ISO 3166-1 地区码 (如 CN); 不知道时为空串。
+  string country = 8;
 }
 
 // ListArtists: 歌手目录, 按专辑数倒序 (同数按 id 升序, 保证是全序)。

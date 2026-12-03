@@ -1840,9 +1840,11 @@ func (x *ListUsedTagCountsRequest) GetLimit() int32 {
 }
 
 type TagCount struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagId         int64                  `protobuf:"varint,1,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
-	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	TagId int64                  `protobuf:"varint,1,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
+	Count int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// 配图完整 URL: 这个标签下评分最高 (同分 id 最大) 那部的封面; 那部没有封面时为空串。
+	ImageUrl      string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1891,6 +1893,13 @@ func (x *TagCount) GetCount() int32 {
 	return 0
 }
 
+func (x *TagCount) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
 type ListUsedTagCountsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*TagCount            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -1935,6 +1944,293 @@ func (x *ListUsedTagCountsResponse) GetItems() []*TagCount {
 	return nil
 }
 
+// ListReleaseYearCounts: 按发行日 (release_date) 的年份统计作品数, 年份升序; 发行日未知的不计。
+type ListReleaseYearCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleaseYearCountsRequest) Reset() {
+	*x = ListReleaseYearCountsRequest{}
+	mi := &file_media_anime_v1_anime_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleaseYearCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleaseYearCountsRequest) ProtoMessage() {}
+
+func (x *ListReleaseYearCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_anime_v1_anime_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleaseYearCountsRequest.ProtoReflect.Descriptor instead.
+func (*ListReleaseYearCountsRequest) Descriptor() ([]byte, []int) {
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{32}
+}
+
+type YearCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Year          int32                  `protobuf:"varint,1,opt,name=year,proto3" json:"year,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *YearCount) Reset() {
+	*x = YearCount{}
+	mi := &file_media_anime_v1_anime_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *YearCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*YearCount) ProtoMessage() {}
+
+func (x *YearCount) ProtoReflect() protoreflect.Message {
+	mi := &file_media_anime_v1_anime_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use YearCount.ProtoReflect.Descriptor instead.
+func (*YearCount) Descriptor() ([]byte, []int) {
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *YearCount) GetYear() int32 {
+	if x != nil {
+		return x.Year
+	}
+	return 0
+}
+
+func (x *YearCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type ListReleaseYearCountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*YearCount           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleaseYearCountsResponse) Reset() {
+	*x = ListReleaseYearCountsResponse{}
+	mi := &file_media_anime_v1_anime_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleaseYearCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleaseYearCountsResponse) ProtoMessage() {}
+
+func (x *ListReleaseYearCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_anime_v1_anime_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleaseYearCountsResponse.ProtoReflect.Descriptor instead.
+func (*ListReleaseYearCountsResponse) Descriptor() ([]byte, []int) {
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListReleaseYearCountsResponse) GetItems() []*YearCount {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// ListTopStudios: 作品最多的几个工作室, 顺序 (count DESC, studio ASC)。
+//
+// ⭐ 计数口径与 ListByStudio 相同 (studio LIKE '%<值>%'): 某个取值的作品数 = 拿它去
+// ListByStudio 查到的总数。联合制作 ("A × B") 因此同时计入 A 与 B。
+// image_url 是这些作品里评分最高 (同分 id 最大) 那部的封面完整 URL, 没有封面时为空串。
+type ListTopStudiosRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// limit 取前几个; <=0 时按 8。
+	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTopStudiosRequest) Reset() {
+	*x = ListTopStudiosRequest{}
+	mi := &file_media_anime_v1_anime_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTopStudiosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTopStudiosRequest) ProtoMessage() {}
+
+func (x *ListTopStudiosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_anime_v1_anime_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTopStudiosRequest.ProtoReflect.Descriptor instead.
+func (*ListTopStudiosRequest) Descriptor() ([]byte, []int) {
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ListTopStudiosRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type StudioCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Studio        string                 `protobuf:"bytes,1,opt,name=studio,proto3" json:"studio,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	ImageUrl      string                 `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StudioCount) Reset() {
+	*x = StudioCount{}
+	mi := &file_media_anime_v1_anime_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StudioCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StudioCount) ProtoMessage() {}
+
+func (x *StudioCount) ProtoReflect() protoreflect.Message {
+	mi := &file_media_anime_v1_anime_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StudioCount.ProtoReflect.Descriptor instead.
+func (*StudioCount) Descriptor() ([]byte, []int) {
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *StudioCount) GetStudio() string {
+	if x != nil {
+		return x.Studio
+	}
+	return ""
+}
+
+func (x *StudioCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *StudioCount) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
+type ListTopStudiosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*StudioCount         `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTopStudiosResponse) Reset() {
+	*x = ListTopStudiosResponse{}
+	mi := &file_media_anime_v1_anime_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTopStudiosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTopStudiosResponse) ProtoMessage() {}
+
+func (x *ListTopStudiosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_anime_v1_anime_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTopStudiosResponse.ProtoReflect.Descriptor instead.
+func (*ListTopStudiosResponse) Descriptor() ([]byte, []int) {
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ListTopStudiosResponse) GetItems() []*StudioCount {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
 type ListUsedSeasonsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1943,7 +2239,7 @@ type ListUsedSeasonsRequest struct {
 
 func (x *ListUsedSeasonsRequest) Reset() {
 	*x = ListUsedSeasonsRequest{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[32]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1955,7 +2251,7 @@ func (x *ListUsedSeasonsRequest) String() string {
 func (*ListUsedSeasonsRequest) ProtoMessage() {}
 
 func (x *ListUsedSeasonsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[32]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1968,7 +2264,7 @@ func (x *ListUsedSeasonsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedSeasonsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedSeasonsRequest) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{32}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{38}
 }
 
 // 在用季度与每季作品数, 一次返回 —— "跳到季度"目录要显示每季几部, ⛔ 不让调用方逐季再查。
@@ -1982,7 +2278,7 @@ type ListUsedSeasonsResponse struct {
 
 func (x *ListUsedSeasonsResponse) Reset() {
 	*x = ListUsedSeasonsResponse{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[33]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1994,7 +2290,7 @@ func (x *ListUsedSeasonsResponse) String() string {
 func (*ListUsedSeasonsResponse) ProtoMessage() {}
 
 func (x *ListUsedSeasonsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[33]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2007,7 +2303,7 @@ func (x *ListUsedSeasonsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedSeasonsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedSeasonsResponse) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{33}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListUsedSeasonsResponse) GetItems() []*SeasonCount {
@@ -2028,7 +2324,7 @@ type SeasonCount struct {
 
 func (x *SeasonCount) Reset() {
 	*x = SeasonCount{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[34]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2040,7 +2336,7 @@ func (x *SeasonCount) String() string {
 func (*SeasonCount) ProtoMessage() {}
 
 func (x *SeasonCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[34]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2053,7 +2349,7 @@ func (x *SeasonCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SeasonCount.ProtoReflect.Descriptor instead.
 func (*SeasonCount) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{34}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SeasonCount) GetSeason() string {
@@ -2079,7 +2375,7 @@ type ListUsedYearsRequest struct {
 
 func (x *ListUsedYearsRequest) Reset() {
 	*x = ListUsedYearsRequest{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[35]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2091,7 +2387,7 @@ func (x *ListUsedYearsRequest) String() string {
 func (*ListUsedYearsRequest) ProtoMessage() {}
 
 func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[35]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2104,7 +2400,7 @@ func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsRequest) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{35}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{41}
 }
 
 type ListUsedYearsResponse struct {
@@ -2116,7 +2412,7 @@ type ListUsedYearsResponse struct {
 
 func (x *ListUsedYearsResponse) Reset() {
 	*x = ListUsedYearsResponse{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[36]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2128,7 +2424,7 @@ func (x *ListUsedYearsResponse) String() string {
 func (*ListUsedYearsResponse) ProtoMessage() {}
 
 func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[36]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2141,7 +2437,7 @@ func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsResponse) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{36}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListUsedYearsResponse) GetYears() []string {
@@ -2161,7 +2457,7 @@ type IncrementViewCountRequest struct {
 
 func (x *IncrementViewCountRequest) Reset() {
 	*x = IncrementViewCountRequest{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[37]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2173,7 +2469,7 @@ func (x *IncrementViewCountRequest) String() string {
 func (*IncrementViewCountRequest) ProtoMessage() {}
 
 func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[37]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2186,7 +2482,7 @@ func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{37}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *IncrementViewCountRequest) GetId() int64 {
@@ -2204,7 +2500,7 @@ type IncrementViewCountResponse struct {
 
 func (x *IncrementViewCountResponse) Reset() {
 	*x = IncrementViewCountResponse{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[38]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2216,7 +2512,7 @@ func (x *IncrementViewCountResponse) String() string {
 func (*IncrementViewCountResponse) ProtoMessage() {}
 
 func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[38]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2229,7 +2525,7 @@ func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{38}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{44}
 }
 
 type IncrementFavoriteCountRequest struct {
@@ -2241,7 +2537,7 @@ type IncrementFavoriteCountRequest struct {
 
 func (x *IncrementFavoriteCountRequest) Reset() {
 	*x = IncrementFavoriteCountRequest{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[39]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2253,7 +2549,7 @@ func (x *IncrementFavoriteCountRequest) String() string {
 func (*IncrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[39]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2266,7 +2562,7 @@ func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{39}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *IncrementFavoriteCountRequest) GetId() int64 {
@@ -2284,7 +2580,7 @@ type IncrementFavoriteCountResponse struct {
 
 func (x *IncrementFavoriteCountResponse) Reset() {
 	*x = IncrementFavoriteCountResponse{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[40]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2296,7 +2592,7 @@ func (x *IncrementFavoriteCountResponse) String() string {
 func (*IncrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[40]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2309,7 +2605,7 @@ func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{40}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{46}
 }
 
 type DecrementFavoriteCountRequest struct {
@@ -2321,7 +2617,7 @@ type DecrementFavoriteCountRequest struct {
 
 func (x *DecrementFavoriteCountRequest) Reset() {
 	*x = DecrementFavoriteCountRequest{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[41]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2333,7 +2629,7 @@ func (x *DecrementFavoriteCountRequest) String() string {
 func (*DecrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[41]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2346,7 +2642,7 @@ func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{41}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DecrementFavoriteCountRequest) GetId() int64 {
@@ -2364,7 +2660,7 @@ type DecrementFavoriteCountResponse struct {
 
 func (x *DecrementFavoriteCountResponse) Reset() {
 	*x = DecrementFavoriteCountResponse{}
-	mi := &file_media_anime_v1_anime_proto_msgTypes[42]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2376,7 +2672,7 @@ func (x *DecrementFavoriteCountResponse) String() string {
 func (*DecrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_anime_v1_anime_proto_msgTypes[42]
+	mi := &file_media_anime_v1_anime_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2389,7 +2685,7 @@ func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{42}
+	return file_media_anime_v1_anime_proto_rawDescGZIP(), []int{48}
 }
 
 var File_media_anime_v1_anime_proto protoreflect.FileDescriptor
@@ -2513,12 +2809,27 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\x16ListUsedTagIDsResponse\x12\x17\n" +
 	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"0\n" +
 	"\x18ListUsedTagCountsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"7\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"T\n" +
 	"\bTagCount\x12\x15\n" +
 	"\x06tag_id\x18\x01 \x01(\x03R\x05tagId\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"K\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x1b\n" +
+	"\timage_url\x18\x03 \x01(\tR\bimageUrl\"K\n" +
 	"\x19ListUsedTagCountsResponse\x12.\n" +
-	"\x05items\x18\x01 \x03(\v2\x18.media.anime.v1.TagCountR\x05items\"\x18\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.media.anime.v1.TagCountR\x05items\"\x1e\n" +
+	"\x1cListReleaseYearCountsRequest\"5\n" +
+	"\tYearCount\x12\x12\n" +
+	"\x04year\x18\x01 \x01(\x05R\x04year\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"P\n" +
+	"\x1dListReleaseYearCountsResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.media.anime.v1.YearCountR\x05items\"-\n" +
+	"\x15ListTopStudiosRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"X\n" +
+	"\vStudioCount\x12\x16\n" +
+	"\x06studio\x18\x01 \x01(\tR\x06studio\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x1b\n" +
+	"\timage_url\x18\x03 \x01(\tR\bimageUrl\"K\n" +
+	"\x16ListTopStudiosResponse\x121\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.media.anime.v1.StudioCountR\x05items\"\x18\n" +
 	"\x16ListUsedSeasonsRequest\"[\n" +
 	"\x17ListUsedSeasonsResponse\x121\n" +
 	"\x05items\x18\x02 \x03(\v2\x1b.media.anime.v1.SeasonCountR\x05itemsJ\x04\b\x01\x10\x02R\aseasons\";\n" +
@@ -2544,7 +2855,7 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x16\n" +
 	"\x12ORDER_FIELD_RATING\x10\x04\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x052\x9b\r\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x052\xf2\x0e\n" +
 	"\fAnimeService\x12J\n" +
 	"\aGetByID\x12\x1e.media.anime.v1.GetByIDRequest\x1a\x1f.media.anime.v1.GetByIDResponse\x12P\n" +
 	"\tListByIDs\x12 .media.anime.v1.ListByIDsRequest\x1a!.media.anime.v1.ListByIDsResponse\x12J\n" +
@@ -2563,7 +2874,9 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\x0eListUsedTagIDs\x12%.media.anime.v1.ListUsedTagIDsRequest\x1a&.media.anime.v1.ListUsedTagIDsResponse\x12h\n" +
 	"\x11ListUsedTagCounts\x12(.media.anime.v1.ListUsedTagCountsRequest\x1a).media.anime.v1.ListUsedTagCountsResponse\x12b\n" +
 	"\x0fListUsedSeasons\x12&.media.anime.v1.ListUsedSeasonsRequest\x1a'.media.anime.v1.ListUsedSeasonsResponse\x12\\\n" +
-	"\rListUsedYears\x12$.media.anime.v1.ListUsedYearsRequest\x1a%.media.anime.v1.ListUsedYearsResponse\x12k\n" +
+	"\rListUsedYears\x12$.media.anime.v1.ListUsedYearsRequest\x1a%.media.anime.v1.ListUsedYearsResponse\x12t\n" +
+	"\x15ListReleaseYearCounts\x12,.media.anime.v1.ListReleaseYearCountsRequest\x1a-.media.anime.v1.ListReleaseYearCountsResponse\x12_\n" +
+	"\x0eListTopStudios\x12%.media.anime.v1.ListTopStudiosRequest\x1a&.media.anime.v1.ListTopStudiosResponse\x12k\n" +
 	"\x12IncrementViewCount\x12).media.anime.v1.IncrementViewCountRequest\x1a*.media.anime.v1.IncrementViewCountResponse\x12w\n" +
 	"\x16IncrementFavoriteCount\x12-.media.anime.v1.IncrementFavoriteCountRequest\x1a..media.anime.v1.IncrementFavoriteCountResponse\x12w\n" +
 	"\x16DecrementFavoriteCount\x12-.media.anime.v1.DecrementFavoriteCountRequest\x1a..media.anime.v1.DecrementFavoriteCountResponseB\xaf\x01\n" +
@@ -2583,7 +2896,7 @@ func file_media_anime_v1_anime_proto_rawDescGZIP() []byte {
 }
 
 var file_media_anime_v1_anime_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_anime_v1_anime_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_media_anime_v1_anime_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_media_anime_v1_anime_proto_goTypes = []any{
 	(OrderField)(0),                        // 0: media.anime.v1.OrderField
 	(*Anime)(nil),                          // 1: media.anime.v1.Anime
@@ -2618,24 +2931,30 @@ var file_media_anime_v1_anime_proto_goTypes = []any{
 	(*ListUsedTagCountsRequest)(nil),       // 30: media.anime.v1.ListUsedTagCountsRequest
 	(*TagCount)(nil),                       // 31: media.anime.v1.TagCount
 	(*ListUsedTagCountsResponse)(nil),      // 32: media.anime.v1.ListUsedTagCountsResponse
-	(*ListUsedSeasonsRequest)(nil),         // 33: media.anime.v1.ListUsedSeasonsRequest
-	(*ListUsedSeasonsResponse)(nil),        // 34: media.anime.v1.ListUsedSeasonsResponse
-	(*SeasonCount)(nil),                    // 35: media.anime.v1.SeasonCount
-	(*ListUsedYearsRequest)(nil),           // 36: media.anime.v1.ListUsedYearsRequest
-	(*ListUsedYearsResponse)(nil),          // 37: media.anime.v1.ListUsedYearsResponse
-	(*IncrementViewCountRequest)(nil),      // 38: media.anime.v1.IncrementViewCountRequest
-	(*IncrementViewCountResponse)(nil),     // 39: media.anime.v1.IncrementViewCountResponse
-	(*IncrementFavoriteCountRequest)(nil),  // 40: media.anime.v1.IncrementFavoriteCountRequest
-	(*IncrementFavoriteCountResponse)(nil), // 41: media.anime.v1.IncrementFavoriteCountResponse
-	(*DecrementFavoriteCountRequest)(nil),  // 42: media.anime.v1.DecrementFavoriteCountRequest
-	(*DecrementFavoriteCountResponse)(nil), // 43: media.anime.v1.DecrementFavoriteCountResponse
-	(*timestamppb.Timestamp)(nil),          // 44: google.protobuf.Timestamp
+	(*ListReleaseYearCountsRequest)(nil),   // 33: media.anime.v1.ListReleaseYearCountsRequest
+	(*YearCount)(nil),                      // 34: media.anime.v1.YearCount
+	(*ListReleaseYearCountsResponse)(nil),  // 35: media.anime.v1.ListReleaseYearCountsResponse
+	(*ListTopStudiosRequest)(nil),          // 36: media.anime.v1.ListTopStudiosRequest
+	(*StudioCount)(nil),                    // 37: media.anime.v1.StudioCount
+	(*ListTopStudiosResponse)(nil),         // 38: media.anime.v1.ListTopStudiosResponse
+	(*ListUsedSeasonsRequest)(nil),         // 39: media.anime.v1.ListUsedSeasonsRequest
+	(*ListUsedSeasonsResponse)(nil),        // 40: media.anime.v1.ListUsedSeasonsResponse
+	(*SeasonCount)(nil),                    // 41: media.anime.v1.SeasonCount
+	(*ListUsedYearsRequest)(nil),           // 42: media.anime.v1.ListUsedYearsRequest
+	(*ListUsedYearsResponse)(nil),          // 43: media.anime.v1.ListUsedYearsResponse
+	(*IncrementViewCountRequest)(nil),      // 44: media.anime.v1.IncrementViewCountRequest
+	(*IncrementViewCountResponse)(nil),     // 45: media.anime.v1.IncrementViewCountResponse
+	(*IncrementFavoriteCountRequest)(nil),  // 46: media.anime.v1.IncrementFavoriteCountRequest
+	(*IncrementFavoriteCountResponse)(nil), // 47: media.anime.v1.IncrementFavoriteCountResponse
+	(*DecrementFavoriteCountRequest)(nil),  // 48: media.anime.v1.DecrementFavoriteCountRequest
+	(*DecrementFavoriteCountResponse)(nil), // 49: media.anime.v1.DecrementFavoriteCountResponse
+	(*timestamppb.Timestamp)(nil),          // 50: google.protobuf.Timestamp
 }
 var file_media_anime_v1_anime_proto_depIdxs = []int32{
-	44, // 0: media.anime.v1.Anime.release_date:type_name -> google.protobuf.Timestamp
-	44, // 1: media.anime.v1.Anime.created_at:type_name -> google.protobuf.Timestamp
-	44, // 2: media.anime.v1.Anime.updated_at:type_name -> google.protobuf.Timestamp
-	44, // 3: media.anime.v1.Episode.created_at:type_name -> google.protobuf.Timestamp
+	50, // 0: media.anime.v1.Anime.release_date:type_name -> google.protobuf.Timestamp
+	50, // 1: media.anime.v1.Anime.created_at:type_name -> google.protobuf.Timestamp
+	50, // 2: media.anime.v1.Anime.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 3: media.anime.v1.Episode.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 4: media.anime.v1.EpisodeView.episode:type_name -> media.anime.v1.Episode
 	1,  // 5: media.anime.v1.AnimeDetail.anime:type_name -> media.anime.v1.Anime
 	3,  // 6: media.anime.v1.AnimeDetail.episodes:type_name -> media.anime.v1.EpisodeView
@@ -2654,48 +2973,54 @@ var file_media_anime_v1_anime_proto_depIdxs = []int32{
 	0,  // 19: media.anime.v1.QueryRequest.order_by:type_name -> media.anime.v1.OrderField
 	5,  // 20: media.anime.v1.QueryResponse.page:type_name -> media.anime.v1.Page
 	31, // 21: media.anime.v1.ListUsedTagCountsResponse.items:type_name -> media.anime.v1.TagCount
-	35, // 22: media.anime.v1.ListUsedSeasonsResponse.items:type_name -> media.anime.v1.SeasonCount
-	6,  // 23: media.anime.v1.AnimeService.GetByID:input_type -> media.anime.v1.GetByIDRequest
-	8,  // 24: media.anime.v1.AnimeService.ListByIDs:input_type -> media.anime.v1.ListByIDsRequest
-	10, // 25: media.anime.v1.AnimeService.ListAll:input_type -> media.anime.v1.ListAllRequest
-	12, // 26: media.anime.v1.AnimeService.ListByType:input_type -> media.anime.v1.ListByTypeRequest
-	14, // 27: media.anime.v1.AnimeService.ListByStudio:input_type -> media.anime.v1.ListByStudioRequest
-	16, // 28: media.anime.v1.AnimeService.ListBySeason:input_type -> media.anime.v1.ListBySeasonRequest
-	18, // 29: media.anime.v1.AnimeService.ListByYear:input_type -> media.anime.v1.ListByYearRequest
-	20, // 30: media.anime.v1.AnimeService.SearchByKeyword:input_type -> media.anime.v1.SearchByKeywordRequest
-	22, // 31: media.anime.v1.AnimeService.ListByOrder:input_type -> media.anime.v1.ListByOrderRequest
-	24, // 32: media.anime.v1.AnimeService.ListByTags:input_type -> media.anime.v1.ListByTagsRequest
-	26, // 33: media.anime.v1.AnimeService.Query:input_type -> media.anime.v1.QueryRequest
-	28, // 34: media.anime.v1.AnimeService.ListUsedTagIDs:input_type -> media.anime.v1.ListUsedTagIDsRequest
-	30, // 35: media.anime.v1.AnimeService.ListUsedTagCounts:input_type -> media.anime.v1.ListUsedTagCountsRequest
-	33, // 36: media.anime.v1.AnimeService.ListUsedSeasons:input_type -> media.anime.v1.ListUsedSeasonsRequest
-	36, // 37: media.anime.v1.AnimeService.ListUsedYears:input_type -> media.anime.v1.ListUsedYearsRequest
-	38, // 38: media.anime.v1.AnimeService.IncrementViewCount:input_type -> media.anime.v1.IncrementViewCountRequest
-	40, // 39: media.anime.v1.AnimeService.IncrementFavoriteCount:input_type -> media.anime.v1.IncrementFavoriteCountRequest
-	42, // 40: media.anime.v1.AnimeService.DecrementFavoriteCount:input_type -> media.anime.v1.DecrementFavoriteCountRequest
-	7,  // 41: media.anime.v1.AnimeService.GetByID:output_type -> media.anime.v1.GetByIDResponse
-	9,  // 42: media.anime.v1.AnimeService.ListByIDs:output_type -> media.anime.v1.ListByIDsResponse
-	11, // 43: media.anime.v1.AnimeService.ListAll:output_type -> media.anime.v1.ListAllResponse
-	13, // 44: media.anime.v1.AnimeService.ListByType:output_type -> media.anime.v1.ListByTypeResponse
-	15, // 45: media.anime.v1.AnimeService.ListByStudio:output_type -> media.anime.v1.ListByStudioResponse
-	17, // 46: media.anime.v1.AnimeService.ListBySeason:output_type -> media.anime.v1.ListBySeasonResponse
-	19, // 47: media.anime.v1.AnimeService.ListByYear:output_type -> media.anime.v1.ListByYearResponse
-	21, // 48: media.anime.v1.AnimeService.SearchByKeyword:output_type -> media.anime.v1.SearchByKeywordResponse
-	23, // 49: media.anime.v1.AnimeService.ListByOrder:output_type -> media.anime.v1.ListByOrderResponse
-	25, // 50: media.anime.v1.AnimeService.ListByTags:output_type -> media.anime.v1.ListByTagsResponse
-	27, // 51: media.anime.v1.AnimeService.Query:output_type -> media.anime.v1.QueryResponse
-	29, // 52: media.anime.v1.AnimeService.ListUsedTagIDs:output_type -> media.anime.v1.ListUsedTagIDsResponse
-	32, // 53: media.anime.v1.AnimeService.ListUsedTagCounts:output_type -> media.anime.v1.ListUsedTagCountsResponse
-	34, // 54: media.anime.v1.AnimeService.ListUsedSeasons:output_type -> media.anime.v1.ListUsedSeasonsResponse
-	37, // 55: media.anime.v1.AnimeService.ListUsedYears:output_type -> media.anime.v1.ListUsedYearsResponse
-	39, // 56: media.anime.v1.AnimeService.IncrementViewCount:output_type -> media.anime.v1.IncrementViewCountResponse
-	41, // 57: media.anime.v1.AnimeService.IncrementFavoriteCount:output_type -> media.anime.v1.IncrementFavoriteCountResponse
-	43, // 58: media.anime.v1.AnimeService.DecrementFavoriteCount:output_type -> media.anime.v1.DecrementFavoriteCountResponse
-	41, // [41:59] is the sub-list for method output_type
-	23, // [23:41] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	34, // 22: media.anime.v1.ListReleaseYearCountsResponse.items:type_name -> media.anime.v1.YearCount
+	37, // 23: media.anime.v1.ListTopStudiosResponse.items:type_name -> media.anime.v1.StudioCount
+	41, // 24: media.anime.v1.ListUsedSeasonsResponse.items:type_name -> media.anime.v1.SeasonCount
+	6,  // 25: media.anime.v1.AnimeService.GetByID:input_type -> media.anime.v1.GetByIDRequest
+	8,  // 26: media.anime.v1.AnimeService.ListByIDs:input_type -> media.anime.v1.ListByIDsRequest
+	10, // 27: media.anime.v1.AnimeService.ListAll:input_type -> media.anime.v1.ListAllRequest
+	12, // 28: media.anime.v1.AnimeService.ListByType:input_type -> media.anime.v1.ListByTypeRequest
+	14, // 29: media.anime.v1.AnimeService.ListByStudio:input_type -> media.anime.v1.ListByStudioRequest
+	16, // 30: media.anime.v1.AnimeService.ListBySeason:input_type -> media.anime.v1.ListBySeasonRequest
+	18, // 31: media.anime.v1.AnimeService.ListByYear:input_type -> media.anime.v1.ListByYearRequest
+	20, // 32: media.anime.v1.AnimeService.SearchByKeyword:input_type -> media.anime.v1.SearchByKeywordRequest
+	22, // 33: media.anime.v1.AnimeService.ListByOrder:input_type -> media.anime.v1.ListByOrderRequest
+	24, // 34: media.anime.v1.AnimeService.ListByTags:input_type -> media.anime.v1.ListByTagsRequest
+	26, // 35: media.anime.v1.AnimeService.Query:input_type -> media.anime.v1.QueryRequest
+	28, // 36: media.anime.v1.AnimeService.ListUsedTagIDs:input_type -> media.anime.v1.ListUsedTagIDsRequest
+	30, // 37: media.anime.v1.AnimeService.ListUsedTagCounts:input_type -> media.anime.v1.ListUsedTagCountsRequest
+	39, // 38: media.anime.v1.AnimeService.ListUsedSeasons:input_type -> media.anime.v1.ListUsedSeasonsRequest
+	42, // 39: media.anime.v1.AnimeService.ListUsedYears:input_type -> media.anime.v1.ListUsedYearsRequest
+	33, // 40: media.anime.v1.AnimeService.ListReleaseYearCounts:input_type -> media.anime.v1.ListReleaseYearCountsRequest
+	36, // 41: media.anime.v1.AnimeService.ListTopStudios:input_type -> media.anime.v1.ListTopStudiosRequest
+	44, // 42: media.anime.v1.AnimeService.IncrementViewCount:input_type -> media.anime.v1.IncrementViewCountRequest
+	46, // 43: media.anime.v1.AnimeService.IncrementFavoriteCount:input_type -> media.anime.v1.IncrementFavoriteCountRequest
+	48, // 44: media.anime.v1.AnimeService.DecrementFavoriteCount:input_type -> media.anime.v1.DecrementFavoriteCountRequest
+	7,  // 45: media.anime.v1.AnimeService.GetByID:output_type -> media.anime.v1.GetByIDResponse
+	9,  // 46: media.anime.v1.AnimeService.ListByIDs:output_type -> media.anime.v1.ListByIDsResponse
+	11, // 47: media.anime.v1.AnimeService.ListAll:output_type -> media.anime.v1.ListAllResponse
+	13, // 48: media.anime.v1.AnimeService.ListByType:output_type -> media.anime.v1.ListByTypeResponse
+	15, // 49: media.anime.v1.AnimeService.ListByStudio:output_type -> media.anime.v1.ListByStudioResponse
+	17, // 50: media.anime.v1.AnimeService.ListBySeason:output_type -> media.anime.v1.ListBySeasonResponse
+	19, // 51: media.anime.v1.AnimeService.ListByYear:output_type -> media.anime.v1.ListByYearResponse
+	21, // 52: media.anime.v1.AnimeService.SearchByKeyword:output_type -> media.anime.v1.SearchByKeywordResponse
+	23, // 53: media.anime.v1.AnimeService.ListByOrder:output_type -> media.anime.v1.ListByOrderResponse
+	25, // 54: media.anime.v1.AnimeService.ListByTags:output_type -> media.anime.v1.ListByTagsResponse
+	27, // 55: media.anime.v1.AnimeService.Query:output_type -> media.anime.v1.QueryResponse
+	29, // 56: media.anime.v1.AnimeService.ListUsedTagIDs:output_type -> media.anime.v1.ListUsedTagIDsResponse
+	32, // 57: media.anime.v1.AnimeService.ListUsedTagCounts:output_type -> media.anime.v1.ListUsedTagCountsResponse
+	40, // 58: media.anime.v1.AnimeService.ListUsedSeasons:output_type -> media.anime.v1.ListUsedSeasonsResponse
+	43, // 59: media.anime.v1.AnimeService.ListUsedYears:output_type -> media.anime.v1.ListUsedYearsResponse
+	35, // 60: media.anime.v1.AnimeService.ListReleaseYearCounts:output_type -> media.anime.v1.ListReleaseYearCountsResponse
+	38, // 61: media.anime.v1.AnimeService.ListTopStudios:output_type -> media.anime.v1.ListTopStudiosResponse
+	45, // 62: media.anime.v1.AnimeService.IncrementViewCount:output_type -> media.anime.v1.IncrementViewCountResponse
+	47, // 63: media.anime.v1.AnimeService.IncrementFavoriteCount:output_type -> media.anime.v1.IncrementFavoriteCountResponse
+	49, // 64: media.anime.v1.AnimeService.DecrementFavoriteCount:output_type -> media.anime.v1.DecrementFavoriteCountResponse
+	45, // [45:65] is the sub-list for method output_type
+	25, // [25:45] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_media_anime_v1_anime_proto_init() }
@@ -2709,7 +3034,7 @@ func file_media_anime_v1_anime_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_anime_v1_anime_proto_rawDesc), len(file_media_anime_v1_anime_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   43,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

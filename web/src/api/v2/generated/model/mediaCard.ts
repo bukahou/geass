@@ -27,6 +27,13 @@ export interface MediaCard {
      * ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
      */
   coverUrl: string;
+  /**
+     * 横版剧照 (16:9) 的完整 URL, 后端拼好。⭐ 只有 movie / drama 可能带; 没有就省略。
+     * ⭐ 所有出卡片的地方一律带 (各列表、相关作品、主打位、搜索、「我的」里的卡) ——
+     * 客户端据此决定横版卡怎么画: 有就铺满, 没有就用竖版封面那种排法。
+     * ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
+     */
+  backdropUrl?: string;
   year?: number;
   /**
      * 发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。

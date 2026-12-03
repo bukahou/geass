@@ -218,7 +218,7 @@ func notFound(resource string) error {
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。
 //
-// ⚠️ 出参只有 tag_id 与 count; 名字由网关经 tag 服务解析 (守模块边界)。
+// ⚠️ 出参是 tag_id、count 与配图 URL; 名字由网关经 tag 服务解析 (守模块边界)。
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[dramav1.ListUsedTagCountsRequest]) (*connect.Response[dramav1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
@@ -226,7 +226,20 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[dramav
 	}
 	items := make([]*dramav1.TagCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &dramav1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+		items = append(items, &dramav1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&dramav1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+// ListReleaseYearCounts 各首播年份的作品数, 年份升序 (首页片库的柱图)。
+func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[dramav1.ListReleaseYearCountsRequest]) (*connect.Response[dramav1.ListReleaseYearCountsResponse], error) {
+	rows, err := a.svc.ListReleaseYearCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	items := make([]*dramav1.YearCount, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &dramav1.YearCount{Year: int32(r.Year), Count: int32(r.Count)})
+	}
+	return connect.NewResponse(&dramav1.ListReleaseYearCountsResponse{Items: items}), nil
 }

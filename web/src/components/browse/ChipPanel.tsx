@@ -11,7 +11,8 @@ import { ChipRow } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import s from "./Browse.module.css";
 
-export function ChipPanel({ label, count, children }: { label: string; count: number; children: ReactNode }) {
+/** aside: 同一行最右边再放的东西 (如私密分类的「最新发布 / 最新入库」) */
+export function ChipPanel({ label, count, aside, children }: { label: string; count: number; aside?: ReactNode; children: ReactNode }) {
   const t = useTranslations("browse");
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -38,6 +39,7 @@ export function ChipPanel({ label, count, children }: { label: string; count: nu
           </button>
         )}
       </div>
+      {aside && <div className={s.aside}>{aside}</div>}
     </div>
   );
 }

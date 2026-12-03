@@ -14,8 +14,9 @@ import (
 type Repository interface {
 	GetAlbumByID(ctx context.Context, id int64) (*MusicAlbum, error)
 	ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*MusicAlbum, error)
-	ListAlbumsByOrder(ctx context.Context, offset, limit int) ([]*MusicAlbum, int64, error)
-	ListAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicAlbum, int64, error)
+	// ListAlbumsByOrder / ListAlbumsByArtist 的 group 是按 album_type 的分组, 零值 = 不分组。
+	ListAlbumsByOrder(ctx context.Context, group AlbumGroup, offset, limit int) ([]*MusicAlbum, int64, error)
+	ListAlbumsByArtist(ctx context.Context, artist string, group AlbumGroup, offset, limit int) ([]*MusicAlbum, int64, error)
 	ListAlbumsByCategory(ctx context.Context, category string, offset, limit int) ([]*MusicAlbum, int64, error)
 	SearchAlbums(ctx context.Context, keyword string, offset, limit int) ([]*MusicAlbum, int64, error)
 	RandomAlbums(ctx context.Context, category string, limit int) ([]*MusicAlbum, error)
@@ -24,6 +25,8 @@ type Repository interface {
 	ListArtists(ctx context.Context, limit int) ([]ArtistRow, error)
 	// LatestCoverPaths 每位歌手最新一张 (按发行日) 带封面的专辑的封面路径。
 	LatestCoverPaths(ctx context.Context, artistIDs []int64) (map[int64]string, error)
+	// SongCountsByArtist 每位歌手作为主歌手的歌曲数 (与 ListSongsByArtist 的总数同一口径)。
+	SongCountsByArtist(ctx context.Context, artistIDs []int64) (map[int64]int, error)
 
 	GetSongByID(ctx context.Context, id int64) (*MusicSong, error)
 	ListSongs(ctx context.Context, offset, limit int) ([]*MusicSong, int64, error)
@@ -44,6 +47,38 @@ type ArtistRow struct {
 	ID         int64  `gorm:"column:id"`
 	Name       string `gorm:"column:name"`
 	AlbumCount int    `gorm:"column:album_count"`
+	// FirstYear / LastYear 他作为主歌手的专辑里最早 / 最晚的发行年份; 都不知道发行日时为 0。
+	FirstYear int `gorm:"column:first_year"`
+	LastYear  int `gorm:"column:last_year"`
+	// Country ISO 3166-1 地区码; 不知道时为空串。
+	Country string `gorm:"column:country"`
+}
+
+// AlbumGroup 专辑列表按 album_type 的分组。零值 AlbumGroupAll = 不分组。
+type AlbumGroup int
+
+const (
+	AlbumGroupAll AlbumGroup = iota
+	// AlbumGroupAlbums 只要专辑: album_type = 'album'。
+	AlbumGroupAlbums
+	// AlbumGroupSingles 其余全部: album_type <> 'album' (单曲 / EP / 合辑 / 原声 / 其它)。
+	// ⭐ album_type 是 NOT NULL 的 enum, 所以两组加起来正好是全部。
+	AlbumGroupSingles
+)
+
+// albumTypeAlbum 是 music_album.album_type 里「专辑」的取值。
+const albumTypeAlbum = "album"
+
+// whereAlbumGroup 给专辑查询叠加分组条件。⭐ 分组在 SQL 里做, 每组各自分页、各自计总数 ——
+// ⛔ 不取回一页再在内存里拆 (那样一页会少于 pageSize, 而总数还是全部的)。
+func whereAlbumGroup(q *gorm.DB, g AlbumGroup) *gorm.DB {
+	switch g {
+	case AlbumGroupAlbums:
+		return q.Where("music_album.album_type = ?", albumTypeAlbum)
+	case AlbumGroupSingles:
+		return q.Where("music_album.album_type <> ?", albumTypeAlbum)
+	}
+	return q
 }
 
 // AlbumRefRow 是"这首歌收在哪张专辑的第几首" + 那张专辑的封面 (歌曲卡片取它当封面)。
@@ -135,16 +170,17 @@ func (r *repository) ListAlbumsByIDs(ctx context.Context, ids []int64) ([]*Music
 //
 // ⚠️ 第二键 id DESC 是必需的: 只知道年份的专辑全都落在 01-01, 同日密集,
 // 没有 tiebreaker 时翻页会跳行或重复。
-func (r *repository) ListAlbumsByOrder(ctx context.Context, offset, limit int) ([]*MusicAlbum, int64, error) {
-	return r.albumPage(r.selectAlbums(ctx), offset, limit, "music_album.release_date DESC, music_album.id DESC")
+func (r *repository) ListAlbumsByOrder(ctx context.Context, group AlbumGroup, offset, limit int) ([]*MusicAlbum, int64, error) {
+	base := whereAlbumGroup(r.selectAlbums(ctx), group)
+	return r.albumPage(base, offset, limit, "music_album.release_date DESC, music_album.id DESC")
 }
 
 // ListAlbumsByArtist 按【主歌手本名】精确匹配。
 //
 // ⚠️ ⛔ 不能拿 artist_display 匹配: 合唱专辑的 display 是「许嵩 & 黄龄」,
 // 用它去查会一张都查不到 —— 而那是【200 + 空列表】的静默失败。
-func (r *repository) ListAlbumsByArtist(ctx context.Context, artist string, offset, limit int) ([]*MusicAlbum, int64, error) {
-	base := r.selectAlbums(ctx).Where("music_artist.name = ?", artist)
+func (r *repository) ListAlbumsByArtist(ctx context.Context, artist string, group AlbumGroup, offset, limit int) ([]*MusicAlbum, int64, error) {
+	base := whereAlbumGroup(r.selectAlbums(ctx).Where("music_artist.name = ?", artist), group)
 	return r.albumPage(base, offset, limit, "music_album.release_date DESC, music_album.id DESC")
 }
 
@@ -298,18 +334,24 @@ func (r *repository) songPage(base *gorm.DB, offset, limit int, order string) ([
 // artistOrder 歌手目录的排序 —— 专辑数倒序, 同数按 id 升序 (⭐ 全序: 同数的歌手顺序固定)。
 const artistOrder = "album_count DESC, music_artist.id ASC"
 
-// ListArtists 按主歌手聚合专辑数。
+// ListArtists 按主歌手聚合专辑数, 同一次聚合带出发行年份的最早 / 最晚与地区。
 //
 // ⭐ JOIN (而不是 LEFT JOIN) 是刻意的: 没有主歌手专辑的歌手 (只在合唱署名里出现) 不进目录 ——
 //
 //	点进去是空页, 等于给了一个点不动的入口。
+//
+// ⭐ 年份与专辑数是同一组行 (他作为主歌手的专辑) 上的聚合, 口径天然一致;
+// 发行日为 NULL 的专辑不参与 MIN / MAX, 全部为 NULL 时 COALESCE 成 0 (= 不知道)。
 func (r *repository) ListArtists(ctx context.Context, limit int) ([]ArtistRow, error) {
 	var rows []ArtistRow
 	err := r.db.WithContext(ctx).
 		Table("music_artist").
-		Select("music_artist.id AS id, music_artist.name AS name, COUNT(music_album.id) AS album_count").
+		Select("music_artist.id AS id, music_artist.name AS name, COUNT(music_album.id) AS album_count, " +
+			"COALESCE(MIN(YEAR(music_album.release_date)), 0) AS first_year, " +
+			"COALESCE(MAX(YEAR(music_album.release_date)), 0) AS last_year, " +
+			"COALESCE(music_artist.country, '') AS country").
 		Joins("JOIN music_album ON music_album.primary_artist_id = music_artist.id").
-		Group("music_artist.id, music_artist.name").
+		Group("music_artist.id, music_artist.name, music_artist.country").
 		Order(artistOrder).
 		Limit(limit).
 		Find(&rows).Error
@@ -340,6 +382,35 @@ func (r *repository) LatestCoverPaths(ctx context.Context, artistIDs []int64) (m
 		return nil, err
 	}
 	return firstCoverPerArtist(rows), nil
+}
+
+// SongCountsByArtist 见接口注释。
+//
+// ⭐ 按 music_song.primary_artist_id 计数 —— 与 ListSongsByArtist (JOIN 主歌手后按名字筛) 是同一组行:
+// music_song 一首歌一行, 所以也是按歌去重的数。⛔ 不 JOIN music_album_song (那会把收在两张专辑里的歌数两次)。
+// 单独一条 GROUP BY 而不并进 ListArtists: 并进去要同时 JOIN 专辑与歌曲, 两边的行会互相乘。
+func (r *repository) SongCountsByArtist(ctx context.Context, artistIDs []int64) (map[int64]int, error) {
+	out := map[int64]int{}
+	if len(artistIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		ArtistID int64 `gorm:"column:primary_artist_id"`
+		N        int   `gorm:"column:n"`
+	}
+	err := r.db.WithContext(ctx).
+		Table("music_song").
+		Select("primary_artist_id, COUNT(*) AS n").
+		Where("primary_artist_id IN ?", artistIDs).
+		Group("primary_artist_id").
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.ArtistID] = row.N
+	}
+	return out, nil
 }
 
 // coverRow 是 LatestCoverPaths 查询的一行。

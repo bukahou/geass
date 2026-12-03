@@ -3,8 +3,8 @@
 /**
  * 一条横向货架, 以及带段头的一整段 (ShelfRow)。
  *
- * ⭐ 列宽按封面朝向分两档 (竖版 / 方形一档, 横版一档), 让不同比例的卡高落在同一个带里;
- *   右边露出半张, 告诉人"还有"。
+ * ⭐ 列宽按封面朝向分档 (竖版 / 方形一档, 横版封面一档, 16:9 的横版卡一档), 让不同比例的卡高落在同一个带里;
+ *   右边露出半张, 告诉人"还有"。一屏露几张跟着屏宽走 (见 Shelf.module.css)。
  * ⭐ 桌面鼠标没有横向滚轮: 段头有左右翻页钮, 一次翻 86% 一屏 (留一点上一屏的尾巴, 眼睛知道翻到了哪);
  *   滚到头时那一侧的按钮变灰 —— 一个点了没反应的按钮比没有更糟。窄屏 (触屏为主) 不出按钮。
  */
@@ -22,6 +22,8 @@ interface ShelfProps<T> {
   items: T[];
   /** 这条货架是哪一类 —— 决定列宽 (横版封面宽一档) */
   mediaType?: MediaType;
+  /** 放的是 16:9 的横版卡 (LandscapeCard) */
+  landscape?: boolean;
   itemKey: (item: T) => string | number;
   renderItem: (item: T) => ReactNode;
   className?: string;
@@ -29,11 +31,11 @@ interface ShelfProps<T> {
   label?: string;
 }
 
-export function Shelf<T>({ items, mediaType, itemKey, renderItem, className, label }: ShelfProps<T>) {
-  const wide = mediaType ? coverAspect(mediaType) > ASPECT.square : false;
+export function Shelf<T>({ items, mediaType, landscape, itemKey, renderItem, className, label }: ShelfProps<T>) {
+  const wide = !landscape && mediaType ? coverAspect(mediaType) > ASPECT.square : false;
   return (
     <div className={cn(s.wrap, className)}>
-      <ul className={cn(s.rail, wide && s.wide)} data-rail aria-label={label}>
+      <ul className={cn(s.rail, wide && s.wide, landscape && s.landscape)} data-rail aria-label={label}>
         {items.map((item) => (
           <li key={itemKey(item)}>{renderItem(item)}</li>
         ))}
@@ -54,11 +56,13 @@ interface ShelfRowProps {
   actions?: ReactNode;
   /** 不出翻页钮 (内容不是横向货架时) */
   noArrows?: boolean;
+  /** 紧接在页头下面的第一段: 上边距小一点 */
+  first?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-export function ShelfRow({ title, sub, more, dot, actions, noArrows, className, children }: ShelfRowProps) {
+export function ShelfRow({ title, sub, more, dot, actions, noArrows, first, className, children }: ShelfRowProps) {
   const t = useTranslations("state");
   const box = useRef<HTMLElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
@@ -106,7 +110,7 @@ export function ShelfRow({ title, sub, more, dot, actions, noArrows, className, 
   };
 
   return (
-    <section ref={box} className={cn(s.row, className)}>
+    <section ref={box} className={cn(s.row, first && s.first, className)}>
       <div className={s.head}>
         {dot && <i className={s.dot} style={{ background: dot }} aria-hidden />}
         <h2>{title}</h2>

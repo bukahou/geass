@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * 明暗: 跟随系统 / 浅 / 深 —— 手动选择记在本机 (localStorage), 写到 <html data-theme>。
+ * 明暗: 跟随系统 / 浅 / 深 —— 选择记在本机 (localStorage), 写到 <html data-theme>。
  *
- * ⭐ 「跟随系统」= 不写 data-theme, 只靠 CSS 的 prefers-color-scheme (globals.css)。
- * ⚠️ localStorage 可能不可用 (隐私模式 / 被禁用): 读写都兜住, 读不到就当「跟随系统」。
+ * ⭐ 默认深色: 没选过时首帧脚本写 data-theme="dark"。
+ * ⭐ 「跟随系统」= 存 auto、不写 data-theme, 只靠 CSS 的 prefers-color-scheme (globals.css)。
+ * ⚠️ localStorage 可能不可用 (隐私模式 / 被禁用): 读写都兜住, 读不到就当默认深色。
  */
 import { useEffect, useState } from "react";
 import { THEME_KEY as KEY } from "./themeBoot";
@@ -13,12 +14,13 @@ export type ThemeChoice = "auto" | "light" | "dark";
 
 const ORDER: ThemeChoice[] = ["auto", "light", "dark"];
 
+/** 没选过 = 深色 (默认, 与首帧脚本同一条规则); 「跟随系统」要显式存成 auto */
 function read(): ThemeChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return v === "light" || v === "dark" ? v : "auto";
+    return v === "light" || v === "auto" ? v : "dark";
   } catch {
-    return "auto";
+    return "dark";
   }
 }
 
@@ -40,8 +42,7 @@ function apply(choice: ThemeChoice) {
   else root.setAttribute("data-theme", choice);
   syncThemeColor(choice);
   try {
-    if (choice === "auto") localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, choice);
+    localStorage.setItem(KEY, choice);
   } catch {
     /* 存不了就只在这次打开里生效 */
   }
@@ -51,7 +52,7 @@ export const THEME_CHOICES = ORDER;
 
 /** 当前选择 + 「切到下一个」(跟随 → 浅 → 深 → 跟随) + 直接选一个 */
 export function useTheme(): { choice: ThemeChoice; cycle: () => void; choose: (c: ThemeChoice) => void } {
-  const [choice, setChoice] = useState<ThemeChoice>("auto");
+  const [choice, setChoice] = useState<ThemeChoice>("dark");
   useEffect(() => {
     const stored = read();
     setChoice(stored);

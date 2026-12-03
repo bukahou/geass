@@ -31,6 +31,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// AlbumGroup 专辑列表的分组 (按 album_type)。分组在仓储里做, 每组各自分页。
+type AlbumGroup int32
+
+const (
+	// 不分组 —— 缺省, 与加这个字段之前完全相同。
+	AlbumGroup_ALBUM_GROUP_UNSPECIFIED AlbumGroup = 0
+	// 只要专辑: album_type = 'album'。
+	AlbumGroup_ALBUM_GROUP_ALBUMS AlbumGroup = 1
+	// 其余全部: album_type <> 'album' (单曲 / EP / 合辑 / 原声 / 其它)。
+	AlbumGroup_ALBUM_GROUP_SINGLES AlbumGroup = 2
+)
+
+// Enum value maps for AlbumGroup.
+var (
+	AlbumGroup_name = map[int32]string{
+		0: "ALBUM_GROUP_UNSPECIFIED",
+		1: "ALBUM_GROUP_ALBUMS",
+		2: "ALBUM_GROUP_SINGLES",
+	}
+	AlbumGroup_value = map[string]int32{
+		"ALBUM_GROUP_UNSPECIFIED": 0,
+		"ALBUM_GROUP_ALBUMS":      1,
+		"ALBUM_GROUP_SINGLES":     2,
+	}
+)
+
+func (x AlbumGroup) Enum() *AlbumGroup {
+	p := new(AlbumGroup)
+	*p = x
+	return p
+}
+
+func (x AlbumGroup) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AlbumGroup) Descriptor() protoreflect.EnumDescriptor {
+	return file_media_music_v1_music_proto_enumTypes[0].Descriptor()
+}
+
+func (AlbumGroup) Type() protoreflect.EnumType {
+	return &file_media_music_v1_music_proto_enumTypes[0]
+}
+
+func (x AlbumGroup) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AlbumGroup.Descriptor instead.
+func (AlbumGroup) EnumDescriptor() ([]byte, []int) {
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{0}
+}
+
 // SongOrder 全部歌曲的排序。
 type SongOrder int32
 
@@ -64,11 +117,11 @@ func (x SongOrder) String() string {
 }
 
 func (SongOrder) Descriptor() protoreflect.EnumDescriptor {
-	return file_media_music_v1_music_proto_enumTypes[0].Descriptor()
+	return file_media_music_v1_music_proto_enumTypes[1].Descriptor()
 }
 
 func (SongOrder) Type() protoreflect.EnumType {
-	return &file_media_music_v1_music_proto_enumTypes[0]
+	return &file_media_music_v1_music_proto_enumTypes[1]
 }
 
 func (x SongOrder) Number() protoreflect.EnumNumber {
@@ -77,7 +130,7 @@ func (x SongOrder) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SongOrder.Descriptor instead.
 func (SongOrder) EnumDescriptor() ([]byte, []int) {
-	return file_media_music_v1_music_proto_rawDescGZIP(), []int{0}
+	return file_media_music_v1_music_proto_rawDescGZIP(), []int{1}
 }
 
 // ArtistCredit 是署名里的一位歌手。join 是【它后面】的连接符 (最后一位为空串)。
@@ -850,6 +903,7 @@ type ListAlbumsByOrderRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	Group         AlbumGroup             `protobuf:"varint,3,opt,name=group,proto3,enum=media.music.v1.AlbumGroup" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -896,6 +950,13 @@ func (x *ListAlbumsByOrderRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListAlbumsByOrderRequest) GetGroup() AlbumGroup {
+	if x != nil {
+		return x.Group
+	}
+	return AlbumGroup_ALBUM_GROUP_UNSPECIFIED
 }
 
 type ListAlbumsByOrderResponse struct {
@@ -948,6 +1009,7 @@ type ListAlbumsByArtistRequest struct {
 	Artist        string                 `protobuf:"bytes,1,opt,name=artist,proto3" json:"artist,omitempty"`
 	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	Group         AlbumGroup             `protobuf:"varint,4,opt,name=group,proto3,enum=media.music.v1.AlbumGroup" json:"group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1001,6 +1063,13 @@ func (x *ListAlbumsByArtistRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListAlbumsByArtistRequest) GetGroup() AlbumGroup {
+	if x != nil {
+		return x.Group
+	}
+	return AlbumGroup_ALBUM_GROUP_UNSPECIFIED
 }
 
 type ListAlbumsByArtistResponse struct {
@@ -1859,7 +1928,15 @@ type ArtistSummary struct {
 	Name       string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	AlbumCount int32                  `protobuf:"varint,3,opt,name=album_count,json=albumCount,proto3" json:"album_count,omitempty"`
 	// 他最新一张 (按发行日) 带封面的专辑的封面完整 URL; ⭐ 空串 = 他的专辑都没有封面。
-	CoverUrl      string `protobuf:"bytes,4,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	CoverUrl string `protobuf:"bytes,4,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	// 以下与 album_count 同一口径 (他作为主歌手):
+	// song_count 他作为主歌手的歌曲数 = ListSongsByArtist 的总数。
+	SongCount int32 `protobuf:"varint,5,opt,name=song_count,json=songCount,proto3" json:"song_count,omitempty"`
+	// first_year / last_year 他作为主歌手的专辑里最早 / 最晚的发行年份; 都不知道发行日时为 0。
+	FirstYear int32 `protobuf:"varint,6,opt,name=first_year,json=firstYear,proto3" json:"first_year,omitempty"`
+	LastYear  int32 `protobuf:"varint,7,opt,name=last_year,json=lastYear,proto3" json:"last_year,omitempty"`
+	// country ISO 3166-1 地区码 (如 CN); 不知道时为空串。
+	Country       string `protobuf:"bytes,8,opt,name=country,proto3" json:"country,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1918,6 +1995,34 @@ func (x *ArtistSummary) GetAlbumCount() int32 {
 func (x *ArtistSummary) GetCoverUrl() string {
 	if x != nil {
 		return x.CoverUrl
+	}
+	return ""
+}
+
+func (x *ArtistSummary) GetSongCount() int32 {
+	if x != nil {
+		return x.SongCount
+	}
+	return 0
+}
+
+func (x *ArtistSummary) GetFirstYear() int32 {
+	if x != nil {
+		return x.FirstYear
+	}
+	return 0
+}
+
+func (x *ArtistSummary) GetLastYear() int32 {
+	if x != nil {
+		return x.LastYear
+	}
+	return 0
+}
+
+func (x *ArtistSummary) GetCountry() string {
+	if x != nil {
+		return x.Country
 	}
 	return ""
 }
@@ -2079,16 +2184,18 @@ const file_media_music_v1_music_proto_rawDesc = "" +
 	"\x16ListAlbumsByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"F\n" +
 	"\x17ListAlbumsByIDsResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.media.music.v1.AlbumR\x05items\"K\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.media.music.v1.AlbumR\x05items\"}\n" +
 	"\x18ListAlbumsByOrderRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"J\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x120\n" +
+	"\x05group\x18\x03 \x01(\x0e2\x1a.media.music.v1.AlbumGroupR\x05group\"J\n" +
 	"\x19ListAlbumsByOrderResponse\x12-\n" +
-	"\x04page\x18\x01 \x01(\v2\x19.media.music.v1.AlbumPageR\x04page\"d\n" +
+	"\x04page\x18\x01 \x01(\v2\x19.media.music.v1.AlbumPageR\x04page\"\x96\x01\n" +
 	"\x19ListAlbumsByArtistRequest\x12\x16\n" +
 	"\x06artist\x18\x01 \x01(\tR\x06artist\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"K\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x120\n" +
+	"\x05group\x18\x04 \x01(\x0e2\x1a.media.music.v1.AlbumGroupR\x05group\"K\n" +
 	"\x1aListAlbumsByArtistResponse\x12-\n" +
 	"\x04page\x18\x01 \x01(\v2\x19.media.music.v1.AlbumPageR\x04page\"j\n" +
 	"\x1bListAlbumsByCategoryRequest\x12\x1a\n" +
@@ -2133,17 +2240,28 @@ const file_media_music_v1_music_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"I\n" +
 	"\x19ListSongsByArtistResponse\x12,\n" +
-	"\x04page\x18\x01 \x01(\v2\x18.media.music.v1.SongPageR\x04page\"q\n" +
+	"\x04page\x18\x01 \x01(\v2\x18.media.music.v1.SongPageR\x04page\"\xe6\x01\n" +
 	"\rArtistSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
 	"\valbum_count\x18\x03 \x01(\x05R\n" +
 	"albumCount\x12\x1b\n" +
-	"\tcover_url\x18\x04 \x01(\tR\bcoverUrl\"*\n" +
+	"\tcover_url\x18\x04 \x01(\tR\bcoverUrl\x12\x1d\n" +
+	"\n" +
+	"song_count\x18\x05 \x01(\x05R\tsongCount\x12\x1d\n" +
+	"\n" +
+	"first_year\x18\x06 \x01(\x05R\tfirstYear\x12\x1b\n" +
+	"\tlast_year\x18\a \x01(\x05R\blastYear\x12\x18\n" +
+	"\acountry\x18\b \x01(\tR\acountry\"*\n" +
 	"\x12ListArtistsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"J\n" +
 	"\x13ListArtistsResponse\x123\n" +
-	"\x05items\x18\x01 \x03(\v2\x1d.media.music.v1.ArtistSummaryR\x05items*D\n" +
+	"\x05items\x18\x01 \x03(\v2\x1d.media.music.v1.ArtistSummaryR\x05items*Z\n" +
+	"\n" +
+	"AlbumGroup\x12\x1b\n" +
+	"\x17ALBUM_GROUP_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12ALBUM_GROUP_ALBUMS\x10\x01\x12\x17\n" +
+	"\x13ALBUM_GROUP_SINGLES\x10\x02*D\n" +
 	"\tSongOrder\x12\x1a\n" +
 	"\x16SONG_ORDER_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17SONG_ORDER_RELEASE_DATE\x10\x012\xd1\t\n" +
@@ -2176,96 +2294,99 @@ func file_media_music_v1_music_proto_rawDescGZIP() []byte {
 	return file_media_music_v1_music_proto_rawDescData
 }
 
-var file_media_music_v1_music_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_media_music_v1_music_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_media_music_v1_music_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_media_music_v1_music_proto_goTypes = []any{
-	(SongOrder)(0),                       // 0: media.music.v1.SongOrder
-	(*ArtistCredit)(nil),                 // 1: media.music.v1.ArtistCredit
-	(*AlbumRef)(nil),                     // 2: media.music.v1.AlbumRef
-	(*Album)(nil),                        // 3: media.music.v1.Album
-	(*Song)(nil),                         // 4: media.music.v1.Song
-	(*AlbumPage)(nil),                    // 5: media.music.v1.AlbumPage
-	(*SongPage)(nil),                     // 6: media.music.v1.SongPage
-	(*GetAlbumRequest)(nil),              // 7: media.music.v1.GetAlbumRequest
-	(*GetAlbumResponse)(nil),             // 8: media.music.v1.GetAlbumResponse
-	(*ListAlbumsByIDsRequest)(nil),       // 9: media.music.v1.ListAlbumsByIDsRequest
-	(*ListAlbumsByIDsResponse)(nil),      // 10: media.music.v1.ListAlbumsByIDsResponse
-	(*ListAlbumsByOrderRequest)(nil),     // 11: media.music.v1.ListAlbumsByOrderRequest
-	(*ListAlbumsByOrderResponse)(nil),    // 12: media.music.v1.ListAlbumsByOrderResponse
-	(*ListAlbumsByArtistRequest)(nil),    // 13: media.music.v1.ListAlbumsByArtistRequest
-	(*ListAlbumsByArtistResponse)(nil),   // 14: media.music.v1.ListAlbumsByArtistResponse
-	(*ListAlbumsByCategoryRequest)(nil),  // 15: media.music.v1.ListAlbumsByCategoryRequest
-	(*ListAlbumsByCategoryResponse)(nil), // 16: media.music.v1.ListAlbumsByCategoryResponse
-	(*SearchAlbumsRequest)(nil),          // 17: media.music.v1.SearchAlbumsRequest
-	(*SearchAlbumsResponse)(nil),         // 18: media.music.v1.SearchAlbumsResponse
-	(*RandomAlbumsRequest)(nil),          // 19: media.music.v1.RandomAlbumsRequest
-	(*RandomAlbumsResponse)(nil),         // 20: media.music.v1.RandomAlbumsResponse
-	(*GetSongRequest)(nil),               // 21: media.music.v1.GetSongRequest
-	(*GetSongResponse)(nil),              // 22: media.music.v1.GetSongResponse
-	(*ListSongsRequest)(nil),             // 23: media.music.v1.ListSongsRequest
-	(*ListSongsResponse)(nil),            // 24: media.music.v1.ListSongsResponse
-	(*SearchSongsRequest)(nil),           // 25: media.music.v1.SearchSongsRequest
-	(*SearchSongsResponse)(nil),          // 26: media.music.v1.SearchSongsResponse
-	(*RandomSongsRequest)(nil),           // 27: media.music.v1.RandomSongsRequest
-	(*RandomSongsResponse)(nil),          // 28: media.music.v1.RandomSongsResponse
-	(*ListSongsByArtistRequest)(nil),     // 29: media.music.v1.ListSongsByArtistRequest
-	(*ListSongsByArtistResponse)(nil),    // 30: media.music.v1.ListSongsByArtistResponse
-	(*ArtistSummary)(nil),                // 31: media.music.v1.ArtistSummary
-	(*ListArtistsRequest)(nil),           // 32: media.music.v1.ListArtistsRequest
-	(*ListArtistsResponse)(nil),          // 33: media.music.v1.ListArtistsResponse
+	(AlbumGroup)(0),                      // 0: media.music.v1.AlbumGroup
+	(SongOrder)(0),                       // 1: media.music.v1.SongOrder
+	(*ArtistCredit)(nil),                 // 2: media.music.v1.ArtistCredit
+	(*AlbumRef)(nil),                     // 3: media.music.v1.AlbumRef
+	(*Album)(nil),                        // 4: media.music.v1.Album
+	(*Song)(nil),                         // 5: media.music.v1.Song
+	(*AlbumPage)(nil),                    // 6: media.music.v1.AlbumPage
+	(*SongPage)(nil),                     // 7: media.music.v1.SongPage
+	(*GetAlbumRequest)(nil),              // 8: media.music.v1.GetAlbumRequest
+	(*GetAlbumResponse)(nil),             // 9: media.music.v1.GetAlbumResponse
+	(*ListAlbumsByIDsRequest)(nil),       // 10: media.music.v1.ListAlbumsByIDsRequest
+	(*ListAlbumsByIDsResponse)(nil),      // 11: media.music.v1.ListAlbumsByIDsResponse
+	(*ListAlbumsByOrderRequest)(nil),     // 12: media.music.v1.ListAlbumsByOrderRequest
+	(*ListAlbumsByOrderResponse)(nil),    // 13: media.music.v1.ListAlbumsByOrderResponse
+	(*ListAlbumsByArtistRequest)(nil),    // 14: media.music.v1.ListAlbumsByArtistRequest
+	(*ListAlbumsByArtistResponse)(nil),   // 15: media.music.v1.ListAlbumsByArtistResponse
+	(*ListAlbumsByCategoryRequest)(nil),  // 16: media.music.v1.ListAlbumsByCategoryRequest
+	(*ListAlbumsByCategoryResponse)(nil), // 17: media.music.v1.ListAlbumsByCategoryResponse
+	(*SearchAlbumsRequest)(nil),          // 18: media.music.v1.SearchAlbumsRequest
+	(*SearchAlbumsResponse)(nil),         // 19: media.music.v1.SearchAlbumsResponse
+	(*RandomAlbumsRequest)(nil),          // 20: media.music.v1.RandomAlbumsRequest
+	(*RandomAlbumsResponse)(nil),         // 21: media.music.v1.RandomAlbumsResponse
+	(*GetSongRequest)(nil),               // 22: media.music.v1.GetSongRequest
+	(*GetSongResponse)(nil),              // 23: media.music.v1.GetSongResponse
+	(*ListSongsRequest)(nil),             // 24: media.music.v1.ListSongsRequest
+	(*ListSongsResponse)(nil),            // 25: media.music.v1.ListSongsResponse
+	(*SearchSongsRequest)(nil),           // 26: media.music.v1.SearchSongsRequest
+	(*SearchSongsResponse)(nil),          // 27: media.music.v1.SearchSongsResponse
+	(*RandomSongsRequest)(nil),           // 28: media.music.v1.RandomSongsRequest
+	(*RandomSongsResponse)(nil),          // 29: media.music.v1.RandomSongsResponse
+	(*ListSongsByArtistRequest)(nil),     // 30: media.music.v1.ListSongsByArtistRequest
+	(*ListSongsByArtistResponse)(nil),    // 31: media.music.v1.ListSongsByArtistResponse
+	(*ArtistSummary)(nil),                // 32: media.music.v1.ArtistSummary
+	(*ListArtistsRequest)(nil),           // 33: media.music.v1.ListArtistsRequest
+	(*ListArtistsResponse)(nil),          // 34: media.music.v1.ListArtistsResponse
 }
 var file_media_music_v1_music_proto_depIdxs = []int32{
-	1,  // 0: media.music.v1.Album.credits:type_name -> media.music.v1.ArtistCredit
-	1,  // 1: media.music.v1.Song.credits:type_name -> media.music.v1.ArtistCredit
-	2,  // 2: media.music.v1.Song.albums:type_name -> media.music.v1.AlbumRef
-	3,  // 3: media.music.v1.AlbumPage.items:type_name -> media.music.v1.Album
-	4,  // 4: media.music.v1.SongPage.items:type_name -> media.music.v1.Song
-	3,  // 5: media.music.v1.GetAlbumResponse.album:type_name -> media.music.v1.Album
-	4,  // 6: media.music.v1.GetAlbumResponse.songs:type_name -> media.music.v1.Song
-	3,  // 7: media.music.v1.ListAlbumsByIDsResponse.items:type_name -> media.music.v1.Album
-	5,  // 8: media.music.v1.ListAlbumsByOrderResponse.page:type_name -> media.music.v1.AlbumPage
-	5,  // 9: media.music.v1.ListAlbumsByArtistResponse.page:type_name -> media.music.v1.AlbumPage
-	5,  // 10: media.music.v1.ListAlbumsByCategoryResponse.page:type_name -> media.music.v1.AlbumPage
-	5,  // 11: media.music.v1.SearchAlbumsResponse.page:type_name -> media.music.v1.AlbumPage
-	3,  // 12: media.music.v1.RandomAlbumsResponse.items:type_name -> media.music.v1.Album
-	4,  // 13: media.music.v1.GetSongResponse.song:type_name -> media.music.v1.Song
-	0,  // 14: media.music.v1.ListSongsRequest.order:type_name -> media.music.v1.SongOrder
-	6,  // 15: media.music.v1.ListSongsResponse.page:type_name -> media.music.v1.SongPage
-	6,  // 16: media.music.v1.SearchSongsResponse.page:type_name -> media.music.v1.SongPage
-	4,  // 17: media.music.v1.RandomSongsResponse.items:type_name -> media.music.v1.Song
-	6,  // 18: media.music.v1.ListSongsByArtistResponse.page:type_name -> media.music.v1.SongPage
-	31, // 19: media.music.v1.ListArtistsResponse.items:type_name -> media.music.v1.ArtistSummary
-	7,  // 20: media.music.v1.MusicService.GetAlbum:input_type -> media.music.v1.GetAlbumRequest
-	9,  // 21: media.music.v1.MusicService.ListAlbumsByIDs:input_type -> media.music.v1.ListAlbumsByIDsRequest
-	11, // 22: media.music.v1.MusicService.ListAlbumsByOrder:input_type -> media.music.v1.ListAlbumsByOrderRequest
-	13, // 23: media.music.v1.MusicService.ListAlbumsByArtist:input_type -> media.music.v1.ListAlbumsByArtistRequest
-	15, // 24: media.music.v1.MusicService.ListAlbumsByCategory:input_type -> media.music.v1.ListAlbumsByCategoryRequest
-	17, // 25: media.music.v1.MusicService.SearchAlbums:input_type -> media.music.v1.SearchAlbumsRequest
-	19, // 26: media.music.v1.MusicService.RandomAlbums:input_type -> media.music.v1.RandomAlbumsRequest
-	32, // 27: media.music.v1.MusicService.ListArtists:input_type -> media.music.v1.ListArtistsRequest
-	21, // 28: media.music.v1.MusicService.GetSong:input_type -> media.music.v1.GetSongRequest
-	23, // 29: media.music.v1.MusicService.ListSongs:input_type -> media.music.v1.ListSongsRequest
-	25, // 30: media.music.v1.MusicService.SearchSongs:input_type -> media.music.v1.SearchSongsRequest
-	27, // 31: media.music.v1.MusicService.RandomSongs:input_type -> media.music.v1.RandomSongsRequest
-	29, // 32: media.music.v1.MusicService.ListSongsByArtist:input_type -> media.music.v1.ListSongsByArtistRequest
-	8,  // 33: media.music.v1.MusicService.GetAlbum:output_type -> media.music.v1.GetAlbumResponse
-	10, // 34: media.music.v1.MusicService.ListAlbumsByIDs:output_type -> media.music.v1.ListAlbumsByIDsResponse
-	12, // 35: media.music.v1.MusicService.ListAlbumsByOrder:output_type -> media.music.v1.ListAlbumsByOrderResponse
-	14, // 36: media.music.v1.MusicService.ListAlbumsByArtist:output_type -> media.music.v1.ListAlbumsByArtistResponse
-	16, // 37: media.music.v1.MusicService.ListAlbumsByCategory:output_type -> media.music.v1.ListAlbumsByCategoryResponse
-	18, // 38: media.music.v1.MusicService.SearchAlbums:output_type -> media.music.v1.SearchAlbumsResponse
-	20, // 39: media.music.v1.MusicService.RandomAlbums:output_type -> media.music.v1.RandomAlbumsResponse
-	33, // 40: media.music.v1.MusicService.ListArtists:output_type -> media.music.v1.ListArtistsResponse
-	22, // 41: media.music.v1.MusicService.GetSong:output_type -> media.music.v1.GetSongResponse
-	24, // 42: media.music.v1.MusicService.ListSongs:output_type -> media.music.v1.ListSongsResponse
-	26, // 43: media.music.v1.MusicService.SearchSongs:output_type -> media.music.v1.SearchSongsResponse
-	28, // 44: media.music.v1.MusicService.RandomSongs:output_type -> media.music.v1.RandomSongsResponse
-	30, // 45: media.music.v1.MusicService.ListSongsByArtist:output_type -> media.music.v1.ListSongsByArtistResponse
-	33, // [33:46] is the sub-list for method output_type
-	20, // [20:33] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	2,  // 0: media.music.v1.Album.credits:type_name -> media.music.v1.ArtistCredit
+	2,  // 1: media.music.v1.Song.credits:type_name -> media.music.v1.ArtistCredit
+	3,  // 2: media.music.v1.Song.albums:type_name -> media.music.v1.AlbumRef
+	4,  // 3: media.music.v1.AlbumPage.items:type_name -> media.music.v1.Album
+	5,  // 4: media.music.v1.SongPage.items:type_name -> media.music.v1.Song
+	4,  // 5: media.music.v1.GetAlbumResponse.album:type_name -> media.music.v1.Album
+	5,  // 6: media.music.v1.GetAlbumResponse.songs:type_name -> media.music.v1.Song
+	4,  // 7: media.music.v1.ListAlbumsByIDsResponse.items:type_name -> media.music.v1.Album
+	0,  // 8: media.music.v1.ListAlbumsByOrderRequest.group:type_name -> media.music.v1.AlbumGroup
+	6,  // 9: media.music.v1.ListAlbumsByOrderResponse.page:type_name -> media.music.v1.AlbumPage
+	0,  // 10: media.music.v1.ListAlbumsByArtistRequest.group:type_name -> media.music.v1.AlbumGroup
+	6,  // 11: media.music.v1.ListAlbumsByArtistResponse.page:type_name -> media.music.v1.AlbumPage
+	6,  // 12: media.music.v1.ListAlbumsByCategoryResponse.page:type_name -> media.music.v1.AlbumPage
+	6,  // 13: media.music.v1.SearchAlbumsResponse.page:type_name -> media.music.v1.AlbumPage
+	4,  // 14: media.music.v1.RandomAlbumsResponse.items:type_name -> media.music.v1.Album
+	5,  // 15: media.music.v1.GetSongResponse.song:type_name -> media.music.v1.Song
+	1,  // 16: media.music.v1.ListSongsRequest.order:type_name -> media.music.v1.SongOrder
+	7,  // 17: media.music.v1.ListSongsResponse.page:type_name -> media.music.v1.SongPage
+	7,  // 18: media.music.v1.SearchSongsResponse.page:type_name -> media.music.v1.SongPage
+	5,  // 19: media.music.v1.RandomSongsResponse.items:type_name -> media.music.v1.Song
+	7,  // 20: media.music.v1.ListSongsByArtistResponse.page:type_name -> media.music.v1.SongPage
+	32, // 21: media.music.v1.ListArtistsResponse.items:type_name -> media.music.v1.ArtistSummary
+	8,  // 22: media.music.v1.MusicService.GetAlbum:input_type -> media.music.v1.GetAlbumRequest
+	10, // 23: media.music.v1.MusicService.ListAlbumsByIDs:input_type -> media.music.v1.ListAlbumsByIDsRequest
+	12, // 24: media.music.v1.MusicService.ListAlbumsByOrder:input_type -> media.music.v1.ListAlbumsByOrderRequest
+	14, // 25: media.music.v1.MusicService.ListAlbumsByArtist:input_type -> media.music.v1.ListAlbumsByArtistRequest
+	16, // 26: media.music.v1.MusicService.ListAlbumsByCategory:input_type -> media.music.v1.ListAlbumsByCategoryRequest
+	18, // 27: media.music.v1.MusicService.SearchAlbums:input_type -> media.music.v1.SearchAlbumsRequest
+	20, // 28: media.music.v1.MusicService.RandomAlbums:input_type -> media.music.v1.RandomAlbumsRequest
+	33, // 29: media.music.v1.MusicService.ListArtists:input_type -> media.music.v1.ListArtistsRequest
+	22, // 30: media.music.v1.MusicService.GetSong:input_type -> media.music.v1.GetSongRequest
+	24, // 31: media.music.v1.MusicService.ListSongs:input_type -> media.music.v1.ListSongsRequest
+	26, // 32: media.music.v1.MusicService.SearchSongs:input_type -> media.music.v1.SearchSongsRequest
+	28, // 33: media.music.v1.MusicService.RandomSongs:input_type -> media.music.v1.RandomSongsRequest
+	30, // 34: media.music.v1.MusicService.ListSongsByArtist:input_type -> media.music.v1.ListSongsByArtistRequest
+	9,  // 35: media.music.v1.MusicService.GetAlbum:output_type -> media.music.v1.GetAlbumResponse
+	11, // 36: media.music.v1.MusicService.ListAlbumsByIDs:output_type -> media.music.v1.ListAlbumsByIDsResponse
+	13, // 37: media.music.v1.MusicService.ListAlbumsByOrder:output_type -> media.music.v1.ListAlbumsByOrderResponse
+	15, // 38: media.music.v1.MusicService.ListAlbumsByArtist:output_type -> media.music.v1.ListAlbumsByArtistResponse
+	17, // 39: media.music.v1.MusicService.ListAlbumsByCategory:output_type -> media.music.v1.ListAlbumsByCategoryResponse
+	19, // 40: media.music.v1.MusicService.SearchAlbums:output_type -> media.music.v1.SearchAlbumsResponse
+	21, // 41: media.music.v1.MusicService.RandomAlbums:output_type -> media.music.v1.RandomAlbumsResponse
+	34, // 42: media.music.v1.MusicService.ListArtists:output_type -> media.music.v1.ListArtistsResponse
+	23, // 43: media.music.v1.MusicService.GetSong:output_type -> media.music.v1.GetSongResponse
+	25, // 44: media.music.v1.MusicService.ListSongs:output_type -> media.music.v1.ListSongsResponse
+	27, // 45: media.music.v1.MusicService.SearchSongs:output_type -> media.music.v1.SearchSongsResponse
+	29, // 46: media.music.v1.MusicService.RandomSongs:output_type -> media.music.v1.RandomSongsResponse
+	31, // 47: media.music.v1.MusicService.ListSongsByArtist:output_type -> media.music.v1.ListSongsByArtistResponse
+	35, // [35:48] is the sub-list for method output_type
+	22, // [22:35] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_media_music_v1_music_proto_init() }
@@ -2278,7 +2399,7 @@ func file_media_music_v1_music_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_music_v1_music_proto_rawDesc), len(file_media_music_v1_music_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,

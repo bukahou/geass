@@ -6,7 +6,7 @@
  *   ‹ 2026 年 11 月 ›
  *   [看了几部] [多少集] [花了多久] [连续] [最忙的一天]
  *   日 一 二 三 四 五 六            11 月 23 日 周一 · 8 集
- *   ▢ ▢ ▣ ▢ ▣ …  (颜色深浅 = 当天集数)   20:28 [封面] 作品  EP 05–06  47 分钟
+ *   ▢ ▢ ▣ ▢ ▣ …  (颜色深浅 = 当天集数)   20:28 [封面] 作品  第 5 – 6 集  47 分钟
  *
  * ⭐ 聚合 (按天分组、合计、连续天数、最忙的一天) 全在后端 history 服务; 前端只排版。
  *   日历的深浅由接口给的「每天集数」决定 (只是分档上色)。
@@ -24,7 +24,9 @@ import { ASPECT, BlockSkeleton, DeskCover, SectionEmpty, SectionFailure, coverAs
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { formatDuration } from "@/components/work/format";
+import { useMeHero } from "./meHero";
 import s from "./Diary.module.css";
+import page from "./Me.module.css";
 
 const TZ = "Asia/Tokyo";
 const WEEK = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
@@ -64,7 +66,7 @@ function DiaryContent() {
   const go = (next: string) => router.push(next === now ? pathname : `${pathname}?month=${next}`, { scroll: false });
   const [y, m] = month.split("-").map(Number);
   return (
-    <>
+    <div className={page.body}>
       <div className={s.month}>
         <button type="button" className={s.arrow} onClick={() => go(shiftMonth(month, -1))} aria-label={t("diary.prevMonth")}>
           <ChevronLeft />
@@ -75,7 +77,7 @@ function DiaryContent() {
         </button>
       </div>
       <MonthView key={month} month={month} />
-    </>
+    </div>
   );
 }
 
@@ -88,6 +90,12 @@ function MonthView({ month }: { month: string }) {
   const latest = [...loadedDays].sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.date ?? null;
   const pick = picked ?? latest;
   const day = loadedDays.find((d) => d.date === pick);
+  const [y, m] = month.split("-").map(Number);
+  // 头部: 这个月看了几部、几集; 底图取选中那天最近看的那部
+  useMeHero({
+    sub: summary.state.status === "loaded" && summary.state.data.episodes > 0 ? t("diary.heroSub", { y, m, titles: summary.state.data.titles, episodes: summary.state.data.episodes }) : undefined,
+    feature: day?.entries.find((e) => e.card)?.card ?? null,
+  });
   return (
     <>
       {summary.state.status === "failed" && <SectionFailure onRetry={summary.reload} />}
@@ -190,6 +198,7 @@ function Calendar({ month, days, pick, onPick }: { month: string; days: DiaryDay
 function DayBlock({ day }: { day: DiaryDay }) {
   const t = useTranslations("me.diary");
   const tw = useTranslations("work");
+  const tm = useTranslations("me");
   const typeLabel = useMediaTypeLabel();
   const locale = useLocale();
   const [y, m, d] = day.date.split("-").map(Number);
@@ -203,7 +212,7 @@ function DayBlock({ day }: { day: DiaryDay }) {
       </h3>
       <ul className={s.entries}>
         {day.entries.map((e, i) => {
-          const ep = e.episodeFrom === e.episodeTo ? `EP ${pad(e.episodeFrom)}` : `EP ${pad(e.episodeFrom)}–${pad(e.episodeTo)}`;
+          const ep = e.episodeFrom === e.episodeTo ? tm("episode", { ep: e.episodeFrom }) : tm("episodeRange", { from: e.episodeFrom, to: e.episodeTo });
           return (
             <li key={`${e.mediaType}-${e.mediaId}-${i}`}>
               <Link href={workHref(e.mediaType, e.mediaId)}>
@@ -225,8 +234,4 @@ function DayBlock({ day }: { day: DiaryDay }) {
       </ul>
     </div>
   );
-}
-
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
 }

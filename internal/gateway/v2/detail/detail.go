@@ -35,6 +35,8 @@ type core struct {
 	releaseDate *string
 	// resolution 源片画质 (目前只有 uraanime 实测); 空串 = 未知。
 	resolution string
+	// profile 资料 / 别名 / 宣传语 / 演职员 (只有 anime / drama / movie 有, 见 profile.go)。
+	profile profile
 }
 
 // GetMediaDetail GET /api/v2/detail/{mediaType}/{id}。
@@ -73,6 +75,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	if len(tags) > 0 {
 		c.facets = append(c.facets, tagFacet(tags))
 	}
+	// ⭐ DetailFacet 是「点了去 by-facet」的 chip: by-facet 不支持的组合 (如动画的导演) 不发,
+	// 否则客户端画出一个点了就 400 的 chip。判据只有 shared.FacetSupported 那一张表。
+	c.facets = supportedFacets(req.MediaType, c.facets)
 
 	out := api.MediaDetail{
 		Card:     c.card,
@@ -91,7 +96,24 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	if c.resolution != "" {
 		out.SourceResolution = &c.resolution
 	}
+	setProfile(&out, c.profile)
 	return api.GetMediaDetail200JSONResponse(out), nil
+}
+
+// setProfile 把资料块填进响应; 每一项没有值就省略 (契约: ⛔ 不发空数组 / 空串)。
+func setProfile(out *api.MediaDetail, p profile) {
+	if len(p.altTitles) > 0 {
+		out.AltTitles = &p.altTitles
+	}
+	if p.tagline != "" {
+		out.Tagline = &p.tagline
+	}
+	if len(p.info) > 0 {
+		out.Info = &p.info
+	}
+	if len(p.credits) > 0 {
+		out.Credits = &p.credits
+	}
 }
 
 // fetchCore 是那张静态路由表。
@@ -105,8 +127,10 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		}
 		d := r.Msg.GetDetail()
 		a := d.GetAnime()
+		card := shared.CardFromAnime(a)
 		return core{
-			card: shared.CardFromAnime(a), releaseDate: shared.DateOf(a.GetReleaseDate()), desc: a.GetDescription(), tagIDs: d.GetTagIds(),
+			card: card, releaseDate: shared.DateOf(a.GetReleaseDate()), desc: a.GetDescription(), tagIDs: d.GetTagIds(),
+			profile:  animeProfile(a, card.Title),
 			episodes: episodesFromViews(d.GetEpisodes()),
 			facets: facets(
 				facet(api.FacetFieldStudio, "工作室", a.GetStudio()),
@@ -121,8 +145,10 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		}
 		d := r.Msg.GetDetail()
 		x := d.GetDrama()
+		card := shared.CardFromDrama(x)
 		return core{
-			card: shared.CardFromDrama(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			card: card, releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			profile:  dramaProfile(x, card.Title),
 			episodes: episodesFromDramaViews(d.GetEpisodes()), stills: d.GetStillUrls(),
 			facets: facets(facet(api.FacetFieldCountry, "国家/地区", x.GetCountry())),
 		}, nil
@@ -134,8 +160,10 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		}
 		d := r.Msg.GetDetail()
 		x := d.GetMovie()
+		card := shared.CardFromMovie(x)
 		return core{
-			card: shared.CardFromMovie(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			card: card, releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			profile:  movieProfile(x, card.Title),
 			episodes: episodesFromMovie(d.GetEpisodes()),
 			facets: facets(
 				// ⭐⭐ movie 的这三列【都是逗号分隔的多值】, 必须走 multiFacet。
@@ -355,6 +383,17 @@ func tagFacet(tags []api.TagRef) api.DetailFacet {
 		}
 	}
 	return api.DetailFacet{Field: api.FacetFieldTag, Label: "标签", Value: name, Values: &vals}
+}
+
+// supportedFacets 只留 by-facet 支持的 (mt, field) —— 见 GetMediaDetail 里的说明。
+func supportedFacets(mt api.MediaType, fs []api.DetailFacet) []api.DetailFacet {
+	out := make([]api.DetailFacet, 0, len(fs))
+	for _, f := range fs {
+		if shared.FacetSupported(mt, f.Field) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 func facets(items ...*api.DetailFacet) []api.DetailFacet {

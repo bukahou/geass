@@ -26,20 +26,32 @@
 }
 .rail::-webkit-scrollbar { display: none; }
 .rail > li { scroll-snap-align: start; min-width: 0; }
-.wide { grid-auto-columns: calc((100% - 3 * var(--gap)) / 4.35); }
+/* 一屏露几张: --n 是「整张数 + 露出的半张」, 列宽 = (宽 - 间距 × 整张数) / --n。
+   ⚠️ 横版两档用 .rail.xxx (更高优先级): 否则下面媒体查询里的 .rail 会把它们盖掉 */
+.rail { --n: 5.55; grid-auto-columns: calc((100% - (var(--n) - 0.55) * var(--gap)) / var(--n)); }
+.rail.wide { --n: 4.35; }
+.rail.landscape { --gap: 16px; --n: 3.5; }
+@media (min-width: 1500px) {
+  .rail { --n: 6.55; }
+  .rail.landscape { --n: 4.4; }
+}
+@media (min-width: 1800px) {
+  .rail { --n: 7.55; }
+}
 @media (max-width: 1180px) {
-  .rail { --gap: 16px; grid-auto-columns: calc((100% - 4 * var(--gap)) / 4.5); }
-  .wide { grid-auto-columns: calc((100% - 2 * var(--gap)) / 2.6); }
+  .rail { --gap: 16px; --n: 4.5; }
+  .rail.wide, .rail.landscape { --n: 2.6; }
 }
 @media (max-width: 820px) {
-  .rail { --gap: 12px; grid-auto-columns: calc((100% - 2 * var(--gap)) / 2.5); }
-  .wide { grid-auto-columns: calc((100% - var(--gap)) / 1.6); }
+  .rail { --gap: 12px; --n: 2.5; }
+  .rail.wide { --n: 1.6; }
+  .rail.landscape { --gap: 12px; --n: 1.5; }
 }
-
 /* 段头: 标题 + 说明 + 「全部」+ 左右翻页 */
-.row { margin-top: 56px; }
+.row { margin-top: 52px; }
+.first { margin-top: 30px; }
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; min-width: 0; }
-.head h2 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head h2 { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .sub { font-size: 13px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .more {
@@ -75,7 +87,8 @@
 .arrows button:disabled { opacity: 0.35; cursor: default; }
 .arrows svg { width: 16px; height: 16px; }
 @media (max-width: 820px) {
-  .row { margin-top: 40px; }
+  .row { margin-top: 36px; }
+  .first { margin-top: 22px; }
   .head h2 { font-size: 20px; }
   .sub, .arrows { display: none; }
 }
