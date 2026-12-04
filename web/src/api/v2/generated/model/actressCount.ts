@@ -18,4 +18,6 @@ export interface ActressCount {
   name: string;
   /** @minimum 1 */
   count: number;
+  /** 配图 —— 她最新发布那部的封面完整 URL (库里没有头像照片); 没有封面时省略。 */
+  imageUrl?: string;
 }

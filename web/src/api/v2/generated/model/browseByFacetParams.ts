@@ -53,4 +53,13 @@ export type BrowseByFacetParams = {
    * 缺省 = 不分。⭐ 分组在服务端做, 每组各自分页 —— ⛔ 客户端不要拆已经取到的那一页。
    */
   albumGroup?: BrowseByFacetAlbumGroup;
+  /**
+   * 可选。再按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 field=tag 的 value 相同 (最多 20 个)。
+   * ⛔ 【仅私密类型 (av / uraanime / threed / clip / voice) 有效】, 其余类型传了返回 400。
+   * field=tag 时与 value 合并成一组 AND。
+   * 可选的题材取自 /browse/facet-summary 的 tags (这个维度值的作品里有哪些题材)。
+   * @minLength 1
+   * @maxLength 200
+   */
+  tag?: string;
 };

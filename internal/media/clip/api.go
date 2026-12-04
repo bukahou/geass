@@ -8,6 +8,7 @@ import (
 
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 ClipService 的 gRPC handler 层。
@@ -92,7 +93,7 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[clipv1.Li
 // ============ 演员筛选 (clip 独有) ============
 
 func (a *API) ListByActor(ctx context.Context, req *connect.Request[clipv1.ListByActorRequest]) (*connect.Response[clipv1.ListByActorResponse], error) {
-	p, err := a.svc.ListByActor(ctx, req.Msg.GetActor(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	p, err := a.svc.ListByActor(ctx, req.Msg.GetActor(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -144,7 +145,7 @@ func notFound(resource string) error {
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。
 //
-// ⚠️ 出参只有 tag_id 与 count; 名字由网关经 tag 服务解析 (守模块边界)。
+// ⚠️ 出参是 tag_id、count 与配图; 名字由网关经 tag 服务解析 (守模块边界)。
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[clipv1.ListUsedTagCountsRequest]) (*connect.Response[clipv1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
@@ -152,7 +153,26 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[clipv1
 	}
 	items := make([]*clipv1.TagCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &clipv1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+		items = append(items, &clipv1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&clipv1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+// ============ 维度统计 ============
+
+func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[clipv1.ListFacetStatsRequest]) (*connect.Response[clipv1.ListFacetStatsResponse], error) {
+	m := req.Msg
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&clipv1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
+}
+
+func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[clipv1.GetFacetSummaryRequest]) (*connect.Response[clipv1.GetFacetSummaryResponse], error) {
+	sum, err := a.svc.GetFacetSummary(ctx, shared.DimFromProto(req.Msg.GetDim()), req.Msg.GetValue())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&clipv1.GetFacetSummaryResponse{Summary: shared.FacetSummaryToProto(sum)}), nil
 }

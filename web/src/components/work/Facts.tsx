@@ -4,7 +4,7 @@
  * 右列常驻的「资料」卡。
  *
  * ⭐ 行从后端的 detail.info 来, 【顺序与有无都照后端】, ⛔ 不自己挑行、不排序。
- *   行名按 key 取本地化文案 (认不出的 key 整行跳过, 契约要求); 值按 kind 读成人话 (见 format.ts);
+ *   行名按 key 取本地化文案 (认不出的 key 整行跳过, 契约要求; 同一个 key 在某一类下叫法不同的, 在 infoOf.<类型> 里另写); 值按 kind 读成人话 (见 format.ts);
  *   facetField 有值的行, 每个取值都能点进维度结果页; href 是站外链接 (IMDb)。
  * ⚠️ 过渡: 后端还没给 info 时用 detail.facets 画 (只有工作室 / 导演 / 主演 / 国家这类可点的维度), 标签不放这里 (在简介下面)。
  */
@@ -12,6 +12,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { DetailInfoRow, MediaDetail } from "@/api/v2/generated/model";
+import { useFacetName } from "@/components/browse/facetName";
 import { facetHref } from "@/components/shell/routes";
 import {formatInfoValue } from "./format";
 import { displayName } from "@/components/desk/displayName";
@@ -28,7 +29,8 @@ export function useFactRows(detail: MediaDetail): Row[] {
   const t = useTranslations("work");
   const locale = useLocale();
   const { card } = detail;
-  const facetLabel = (field: string, fallback?: string) => (t.has(`facet.${field}`) ? t(`facet.${field}`) : (fallback ?? field));
+  const facetName = useFacetName();
+  const facetLabel = (field: string, fallback?: string) => (t.has(`facet.${field}`) ? facetName(card.mediaType, field) : (fallback ?? field));
 
   if (!detail.info) {
     return detail.facets
@@ -77,7 +79,8 @@ export function useFactRows(detail: MediaDetail): Row[] {
       }
       // 集数的连载状态看卡片 (契约: episodes 行只给数, 状态在 card.isCompleted)
       if (r.key === "episodes" && card.isCompleted !== undefined) value = `${text(r, r.value)} · ${t(card.isCompleted ? "completed" : "airing")}`;
-      return { key: r.key, label: t(`info.${r.key}`), value };
+      const own = `infoOf.${card.mediaType}.${r.key}`;
+      return { key: r.key, label: t.has(own) ? t(own) : t(`info.${r.key}`), value };
     });
 }
 

@@ -8,15 +8,20 @@
  *
  * ⭐ 页面顶端透明, 压在每页的深色头部上 (所以透明时字是浅色的, 浅色外观下也一样); 滚过 24px 换成毛玻璃实底。
  * ⭐ 私密入口只对有 content:adult 的人显示 (窄屏第二行)。
+ * ⭐ 私密空间里 (有权限时): 站名回私密首页; 窄屏第二行换成「‹ 公开」+ 私密各类, 第一行多一个「遮住」;
+ *   搜索框写「在私密空间里搜」(点开的面板默认停在私密域, 见 SearchPalette)。
  * ⚠️ 读了 useSearchParams (当前在哪一类), 外壳里用 <Suspense> 包着它。
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Contrast, Moon, Search, Sun } from "lucide-react";
+import { ChevronLeft, Contrast, EyeOff, Moon, Search, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { PRIVATE_TYPE_NAV, usePrivateCurrent } from "@/components/private/shell/privateNav";
+import ps from "@/components/private/shell/PrivateShell.module.css";
+import { useVeil } from "@/components/private/veil";
 import { useAuthStore } from "@/store/authStore";
 import { AccountMenu } from "./AccountMenu";
 import { useChrome } from "./chrome";
@@ -39,6 +44,9 @@ export function TopBar() {
   const crumbs = useChrome((st) => st.crumbs);
   const openSearch = useSearchUi((st) => st.setOpen);
   const { choice, cycle } = useTheme();
+  const privateNow = usePrivateCurrent();
+  const coverVeil = useVeil((st) => st.cover);
+  const inPrivate = pathname.startsWith("/private") && authed && can(PERM_ADULT);
 
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -55,7 +63,7 @@ export function TopBar() {
   return (
     <header className={cn(s.top, scrolled && s.solid)}>
       <div className={s.inner}>
-        <Link href="/" className={s.logo} aria-label={t("home")}>
+        <Link href={inPrivate ? "/private" : "/"} className={s.logo} aria-label={t("home")}>
           geass<i aria-hidden />
         </Link>
         <nav className={s.crumbs} aria-label={t("whereAmI")}>
@@ -70,29 +78,52 @@ export function TopBar() {
             ),
           )}
         </nav>
-        <nav className={s.nav} aria-label={t("label")}>
-          {rowTwo.map((it) => {
-            const label = it.key === "music" ? t("music") : typeLabel(it.mediaType!);
-            const n = it.mediaType ? counts?.get(it.mediaType) : undefined;
-            return (
-              <Link key={it.key} href={it.href} aria-current={current === it.key ? "page" : undefined}>
-                {label}
-                {n !== undefined && <small>{n}</small>}
-              </Link>
-            );
-          })}
-          {authed && can(PERM_ADULT) && (
-            <Link href="/private" className={s.priv} aria-current={current === "private" ? "page" : undefined}>
-              {t("private")}
+        {inPrivate ? (
+          <nav className={s.nav} aria-label={t("label")}>
+            <Link href="/" className={ps.pub}>
+              <ChevronLeft aria-hidden />
+              {t("public")}
             </Link>
-          )}
-        </nav>
+            {PRIVATE_TYPE_NAV.map((it) => {
+              const n = counts?.get(it.mediaType);
+              return (
+                <Link key={it.mediaType} href={it.href} aria-current={privateNow === it.mediaType ? "page" : undefined}>
+                  {typeLabel(it.mediaType)}
+                  {n !== undefined && <small>{n}</small>}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : (
+          <nav className={s.nav} aria-label={t("label")}>
+            {rowTwo.map((it) => {
+              const label = it.key === "music" ? t("music") : typeLabel(it.mediaType!);
+              const n = it.mediaType ? counts?.get(it.mediaType) : undefined;
+              return (
+                <Link key={it.key} href={it.href} aria-current={current === it.key ? "page" : undefined}>
+                  {label}
+                  {n !== undefined && <small>{n}</small>}
+                </Link>
+              );
+            })}
+            {authed && can(PERM_ADULT) && (
+              <Link href="/private" className={s.priv} aria-current={current === "private" ? "page" : undefined}>
+                {t("private")}
+              </Link>
+            )}
+          </nav>
+        )}
         <div className={s.right}>
           <button type="button" className={s.search} onClick={() => openSearch(true)} title={t("searchHint")}>
             <Search aria-hidden />
-            <span>{t("searchPlaceholder")}</span>
+            <span>{t(inPrivate ? "searchPrivate" : "searchPlaceholder")}</span>
             <kbd>/</kbd>
           </button>
+          {inPrivate && (
+            <button type="button" className={s.icon} onClick={coverVeil} title={t("veil")} aria-label={t("veil")}>
+              <EyeOff />
+            </button>
+          )}
           <button type="button" className={s.icon} onClick={cycle} title={t(`theme.${choice}`)} aria-label={t(`theme.${choice}`)}>
             <ThemeIcon />
           </button>

@@ -176,7 +176,7 @@ type MediaInfo struct {
 	Title     string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	CoverUrl  string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
 	MediaType string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	// 横版剧照完整 URL; 只有 movie / drama 可能有, 其余类型与没有剧照时为空串。
+	// 横版图完整 URL: movie / drama 是横版剧照, av / uraanime / threed 是第一张剧照; 没有时为空串。
 	BackdropUrl string `protobuf:"bytes,5,opt,name=backdrop_url,json=backdropUrl,proto3" json:"backdrop_url,omitempty"`
 	// 发行日的时刻 (库里是 JST 当天 00:00); 年份与 'YYYY-MM-DD' 由网关按站点时区取。
 	ReleaseDate *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=release_date,json=releaseDate,proto3" json:"release_date,omitempty"`
@@ -189,8 +189,20 @@ type MediaInfo struct {
 	IsCompleted *bool `protobuf:"varint,9,opt,name=is_completed,json=isCompleted,proto3,oneof" json:"is_completed,omitempty"`
 	// 片长, 单位秒 (下游的分钟已换算)。
 	DurationSeconds int32 `protobuf:"varint,10,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// av 番号。
+	Code string `protobuf:"bytes,11,opt,name=code,proto3" json:"code,omitempty"`
+	// av 不带番号的片名 (title 仍是「番号 片名」)。
+	WorkTitle string `protobuf:"bytes,12,opt,name=work_title,json=workTitle,proto3" json:"work_title,omitempty"`
+	// av 主演 / clip 出演, 按库里的顺序, 最多 3 个。
+	Cast []string `protobuf:"bytes,13,rep,name=cast,proto3" json:"cast,omitempty"`
+	// 一共几位 (可能多于 cast 的个数)。
+	CastCount int32 `protobuf:"varint,14,opt,name=cast_count,json=castCount,proto3" json:"cast_count,omitempty"`
+	// av 厂牌 / uraanime 制作 / threed 工作室。
+	Maker string `protobuf:"bytes,15,opt,name=maker,proto3" json:"maker,omitempty"`
+	// uraanime / threed 的卷号; 0 = 无。
+	Volume        int32 `protobuf:"varint,16,opt,name=volume,proto3" json:"volume,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MediaInfo) Reset() {
@@ -289,6 +301,48 @@ func (x *MediaInfo) GetIsCompleted() bool {
 func (x *MediaInfo) GetDurationSeconds() int32 {
 	if x != nil {
 		return x.DurationSeconds
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetWorkTitle() string {
+	if x != nil {
+		return x.WorkTitle
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetCast() []string {
+	if x != nil {
+		return x.Cast
+	}
+	return nil
+}
+
+func (x *MediaInfo) GetCastCount() int32 {
+	if x != nil {
+		return x.CastCount
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetMaker() string {
+	if x != nil {
+		return x.Maker
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetVolume() int32 {
+	if x != nil {
+		return x.Volume
 	}
 	return 0
 }
@@ -1417,7 +1471,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\tplayed_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bplayedAt\x124\n" +
 	"\n" +
-	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\xf2\x02\n" +
+	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\x86\x04\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
@@ -1430,7 +1484,15 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x0etotal_episodes\x18\b \x01(\x05R\rtotalEpisodes\x12&\n" +
 	"\fis_completed\x18\t \x01(\bH\x00R\visCompleted\x88\x01\x01\x12)\n" +
 	"\x10duration_seconds\x18\n" +
-	" \x01(\x05R\x0fdurationSecondsB\x0f\n" +
+	" \x01(\x05R\x0fdurationSeconds\x12\x12\n" +
+	"\x04code\x18\v \x01(\tR\x04code\x12\x1d\n" +
+	"\n" +
+	"work_title\x18\f \x01(\tR\tworkTitle\x12\x12\n" +
+	"\x04cast\x18\r \x03(\tR\x04cast\x12\x1d\n" +
+	"\n" +
+	"cast_count\x18\x0e \x01(\x05R\tcastCount\x12\x14\n" +
+	"\x05maker\x18\x0f \x01(\tR\x05maker\x12\x16\n" +
+	"\x06volume\x18\x10 \x01(\x05R\x06volumeB\x0f\n" +
 	"\r_is_completed\"|\n" +
 	"\x04Page\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +

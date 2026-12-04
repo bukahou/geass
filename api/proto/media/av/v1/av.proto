@@ -7,6 +7,7 @@ syntax = "proto3";
 package media.av.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -37,6 +38,10 @@ message AV {
   string label = 16;     // レーベル (与 maker 是两个维度: 1 maker 多 label)
   string series = 17;    // シリーズ
   string director = 18;  // 監督
+
+  // 第一张剧照的完整 URL (卡片的横版图); 没有剧照时为空串。
+  // 剧照的路径约定只在本模块里 (与 AVDetail.still_urls 同一出处), 调用方只拿成品 URL。
+  string backdrop_url = 19;
 }
 
 // AVDetail 是详情视图: 主体 + 单集 URL + tag_ids + 剧照 URL 列表。
@@ -91,6 +96,8 @@ message ListByActressRequest {
   string actress = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND, 同时含全部); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListByActressResponse { Page page = 1; }
 
@@ -99,8 +106,23 @@ message ListByMakerRequest {
   string maker = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListByMakerResponse { Page page = 1; }
+
+// ListBySeries: series 【精确匹配】, 按发行日正序 (同日 id 正序) —— 系列有先后, 且 av 没有卷号。
+//
+// ⚠️ 精确而非 LIKE: 系列名是数据源给的完整串, 子串匹配会把一个系列与名字包含它的另一个系列混在一起
+// (devdb 实测有 2 组这样的系列名)。
+message ListBySeriesRequest {
+  string series = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
+}
+message ListBySeriesResponse { Page page = 1; }
 
 message ListByYearRequest {
   string year = 1;
@@ -109,7 +131,7 @@ message ListByYearRequest {
 }
 message ListByYearResponse { Page page = 1; }
 
-// SearchByKeyword: 跨 code / title / actress **三列** OR 模糊。
+// SearchByKeyword: 跨 code / title / actress / series / maker 五列 OR 模糊。
 message SearchByKeywordRequest {
   string keyword = 1;
   int32 page = 2;
@@ -137,7 +159,7 @@ message QueryRequest {
   string actress = 2;           // actress 模糊
   string maker = 3;             // maker 模糊
   string year = 4;              // YEAR(release_date) 精确
-  string keyword = 5;           // code/title/actress 多列模糊
+  string keyword = 5;           // 与 SearchByKeyword 同一组列模糊
   OrderField order_by = 6;      // 排序 (默认 release_date)
   int32 page = 7;
   int32 page_size = 8;
@@ -169,6 +191,8 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下最新发布 (同日 id 最大) 那部的第一张剧照, 没有剧照取封面; 都没有为空串。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
@@ -191,6 +215,8 @@ message ListActressCountsRequest {
 message ActressCount {
   string name = 1;
   int32 count = 2;
+  // 她最新发布那部的封面完整 URL; 没有封面为空串。
+  string image_url = 3;
 }
 message ListActressCountsResponse { repeated ActressCount items = 1; }
 
@@ -201,6 +227,28 @@ message ListUsedMakersResponse { repeated string makers = 1; }
 // 年份: 从 release_date 取 YEAR() (去重降序)。
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
+
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。
+// 支持 DIM_ACTRESS / DIM_MAKER / DIM_SERIES, 其余 InvalidArgument。
+message ListFacetStatsRequest {
+  media.facet.v1.Dim dim = 1;
+  // 取前几个; <=0 = 全部。
+  int32 limit = 2;
+  // 非空时只留取值包含它的 (不分大小写), 搜索用。
+  string keyword = 3;
+}
+message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
+
+// GetFacetSummary: 某个维度取值的说明 (部数 / 年份跨度 / 常在的厂牌 / 一起出演 / 题材)。
+message GetFacetSummaryRequest {
+  media.facet.v1.Dim dim = 1;
+  string value = 2;
+}
+message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
+
+// ListReleaseYearCounts: 按发行日的年份统计作品数, 年份升序; 发行日未知的不计。
+message ListReleaseYearCountsRequest {}
+message ListReleaseYearCountsResponse { repeated media.facet.v1.YearCount items = 1; }
 
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -224,6 +272,7 @@ service AVService {
   rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListByActress(ListByActressRequest) returns (ListByActressResponse);  // av 独有
   rpc ListByMaker(ListByMakerRequest) returns (ListByMakerResponse);        // av 独有
+  rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);     // 精确匹配, 发行日正序
   rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
@@ -241,6 +290,11 @@ service AVService {
   rpc ListActressCounts(ListActressCountsRequest) returns (ListActressCountsResponse); // av 独有: 主演 + 作品数 (合演已拆分)
   rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用厂牌 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (去重)
+
+  // 维度统计
+  rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);                      // 维度取值 + 作品数 + 配图
+  rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);                   // 维度取值的说明
+  rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各发行年份的作品数
 
   // 单集 URL (单集型, 无 episode_num)
   rpc GetURL(GetURLRequest) returns (GetURLResponse);

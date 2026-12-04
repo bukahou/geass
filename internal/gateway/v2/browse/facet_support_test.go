@@ -60,7 +60,7 @@ var allMediaTypes = []api.MediaType{
 var allFacetFields = []api.FacetField{
 	api.FacetFieldActor, api.FacetFieldActress, api.FacetFieldArtist, api.FacetFieldCategory,
 	api.FacetFieldCountry, api.FacetFieldDirector, api.FacetFieldMaker, api.FacetFieldSeason,
-	api.FacetFieldSeries, api.FacetFieldStudio, api.FacetFieldTag,
+	api.FacetFieldSeries, api.FacetFieldStudio, api.FacetFieldTag, api.FacetFieldAuthor,
 }
 
 // ⭐⭐ shared 里那张「by-facet 支持哪些组合」的表与 fetchFacet 的路由表必须一一对应 ——
@@ -75,7 +75,7 @@ func Test筛选维度表_与路由表一一对应(t *testing.T) {
 	supported := 0
 	for _, mt := range allMediaTypes {
 		for _, f := range allFacetFields {
-			_, err := h.fetchFacet(adultCtx(), mt, f, "1", noAlbumGroup, 1, 10)
+			_, err := h.fetchFacet(adultCtx(), mt, f, "1", nil, noAlbumGroup, 1, 10)
 			got := connect.CodeOf(err)
 			if shared.FacetSupported(mt, f) {
 				supported++
@@ -96,7 +96,7 @@ func Test筛选维度表_与路由表一一对应(t *testing.T) {
 }
 
 // ⭐ top-facets 的每个图块都要点得进 by-facet: 凡是 ListTopFacetValues 不 400 的组合, 必须在那张表里。
-// 阳性对照: anime+studio 与 movie+director 确实打到了下游 (unimplemented), 不是全都被拒。
+// 阳性对照: anime+studio、movie+director 与私密类型 privateFacetDims 里的组合确实打到了下游 (unimplemented), 不是全都被拒。
 func Test排名维度_每个都能点进byFacet(t *testing.T) {
 	h := &Handler{media: unimplementedMedia(t)}
 	reached := 0
@@ -117,32 +117,42 @@ func Test排名维度_每个都能点进byFacet(t *testing.T) {
 			}
 		}
 	}
-	if reached != 2 {
-		t.Fatalf("应只有 anime+studio、movie+director 两个排名维度打到下游, 实际 %d 个", reached)
+	want := 2
+	for _, fields := range privateFacetDims {
+		want += len(fields)
+	}
+	if reached != want {
+		t.Fatalf("应有 %d 个排名维度打到下游 (anime+studio、movie+director 与 privateFacetDims), 实际 %d 个", want, reached)
 	}
 }
 
 // ⭐ 新端点的顺序: 门禁先于类型判断 (与其它 {mediaType} 端点同一个顺序)。
 // 无权者问成人类型 → 403; 有权者问同一个 (不支持的) 类型 → 400。media 为 nil: 一旦打下游就 panic。
+// 用 voice: 它是成人类型, 且没有评分、发行年份、图, 也没有厂牌维度 —— 每个端点都该 400。
 func Test新端点_门禁先于类型判断(t *testing.T) {
 	h := &Handler{}
 	noAdult := shared.WithPermissionSet(context.Background())
 	calls := map[string]func(ctx context.Context) error{
 		"rated": func(ctx context.Context) error {
-			_, err := h.ListRatedByType(ctx, api.ListRatedByTypeRequestObject{MediaType: api.MediaTypeAv})
+			_, err := h.ListRatedByType(ctx, api.ListRatedByTypeRequestObject{MediaType: api.MediaTypeVoice})
 			return err
 		},
 		"years": func(ctx context.Context) error {
-			_, err := h.ListYearCounts(ctx, api.ListYearCountsRequestObject{MediaType: api.MediaTypeAv})
+			_, err := h.ListYearCounts(ctx, api.ListYearCountsRequestObject{MediaType: api.MediaTypeVoice})
 			return err
 		},
 		"top-facets": func(ctx context.Context) error {
 			_, err := h.ListTopFacetValues(ctx, api.ListTopFacetValuesRequestObject{
-				MediaType: api.MediaTypeAv, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldMaker}})
+				MediaType: api.MediaTypeVoice, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldMaker}})
 			return err
 		},
 		"spotlight": func(ctx context.Context) error {
-			_, err := h.GetSpotlight(ctx, api.GetSpotlightRequestObject{MediaType: api.MediaTypeAv})
+			_, err := h.GetSpotlight(ctx, api.GetSpotlightRequestObject{MediaType: api.MediaTypeVoice})
+			return err
+		},
+		"facet-summary": func(ctx context.Context) error {
+			_, err := h.GetFacetSummary(ctx, api.GetFacetSummaryRequestObject{Params: api.GetFacetSummaryParams{
+				MediaType: api.MediaTypeVoice, Field: api.FacetFieldMaker, Value: "x"}})
 			return err
 		},
 	}

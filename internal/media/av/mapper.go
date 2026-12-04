@@ -36,6 +36,7 @@ func avToProto(a *AV) *avv1.AV {
 		Label:         a.Label,
 		Series:        a.Series,
 		Director:      a.Director,
+		BackdropUrl:   a.BackdropURL,
 	}
 }
 

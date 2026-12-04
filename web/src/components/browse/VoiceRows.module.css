@@ -1,0 +1,14 @@
+/* 音声行列表: 声纹 · 标题 · 作者 / 第几集 · 时长 */
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; }
+.rows a { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 9px 16px 9px 9px; border-radius: 16px; }
+.rows a:hover { background: var(--s2); }
+.art { width: 52px; }
+.rows h4 { margin: 0; font-family: var(--f); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows p { margin: 0; font-size: 13px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.du { font-family: var(--f-mono); font-size: 12px; color: var(--tx3); }
+.grp { grid-column: 1 / -1; padding: 14px 12px 6px; font-size: 13px; font-weight: 700; color: var(--tx2); }
+.rows .on { background: var(--ac-soft); }
+@media (max-width: 820px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+}

@@ -45,6 +45,9 @@ func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 		CreatedAt:     timestampOrNil(u.CreatedAt),
 		UpdatedAt:     timestampOrNil(u.UpdatedAt),
 		Resolution:    u.Resolution,
+		Volume:        u.Volume,
+		Label:         u.Label,
+		BackdropUrl:   u.BackdropURL,
 	}
 }
 

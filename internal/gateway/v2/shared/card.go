@@ -114,6 +114,15 @@ func applyMeta(c *api.MediaCard, m cardmeta.Meta) {
 		c.IsCompleted = boolPtr(*m.IsCompleted)
 	}
 	c.DurationSeconds = intPtr(m.DurationSeconds)
+	c.Code = strPtr(m.Code)
+	c.WorkTitle = strPtr(m.WorkTitle)
+	if len(m.Cast) > 0 {
+		cast := append([]string(nil), m.Cast...)
+		c.Cast = &cast
+		c.CastCount = intPtr(m.CastCount)
+	}
+	c.Maker = strPtr(m.Maker)
+	c.Volume = intPtr(m.Volume)
 }
 
 // ===== 各资源 → MediaCard =====
@@ -172,47 +181,52 @@ func CardFromMovie(m *moviev1.Movie) api.MediaCard {
 // CardFromAV 映射 AV。
 //
 // ⚠️ title 前缀番号 (code) —— 站内 av 的识别靠番号而非标题, iOS 现有实现同此。
-// 片长的分钟 → 秒换算在 cardmeta.AV。
+// 番号与不带番号的片名另以 code / workTitle 单独给 (cardmeta.AV), 客户端不必拆 title。
+// backdropUrl 是下游拼好的第一张剧照, 没有剧照就省略。片长的分钟 → 秒换算在 cardmeta.AV。
 func CardFromAV(a *avv1.AV) api.MediaCard {
 	if a == nil {
 		return api.MediaCard{}
 	}
 	title := mediatitle.AV(a)
 	c := api.MediaCard{
-		MediaType: api.MediaTypeAv,
-		MediaId:   a.GetId(),
-		Title:     title,
-		CoverUrl:  a.GetCoverUrl(),
+		MediaType:   api.MediaTypeAv,
+		MediaId:     a.GetId(),
+		Title:       title,
+		CoverUrl:    a.GetCoverUrl(),
+		BackdropUrl: strPtr(a.GetBackdropUrl()),
 	}
 	applyMeta(&c, cardmeta.AV(a))
 	return c
 }
 
 // CardFromUraAnime 映射里番。不给 TotalEpisodes, 理由见 cardmeta.UraAnime。
+// backdropUrl 是下游拼好的第一张剧照, 没有剧照就省略。
 func CardFromUraAnime(u *uraanimev1.UraAnime) api.MediaCard {
 	if u == nil {
 		return api.MediaCard{}
 	}
 	c := api.MediaCard{
-		MediaType: api.MediaTypeUraanime,
-		MediaId:   u.GetId(),
-		Title:     u.GetTitleJp(),
-		CoverUrl:  u.GetCoverUrl(),
+		MediaType:   api.MediaTypeUraanime,
+		MediaId:     u.GetId(),
+		Title:       u.GetTitleJp(),
+		CoverUrl:    u.GetCoverUrl(),
+		BackdropUrl: strPtr(u.GetBackdropUrl()),
 	}
 	applyMeta(&c, cardmeta.UraAnime(u))
 	return c
 }
 
-// CardFromThreed 映射 3D。
+// CardFromThreed 映射 3D。backdropUrl 是下游拼好的第一张剧照, 没有剧照就省略。
 func CardFromThreed(t *threedv1.Threed) api.MediaCard {
 	if t == nil {
 		return api.MediaCard{}
 	}
 	c := api.MediaCard{
-		MediaType: api.MediaTypeThreed,
-		MediaId:   t.GetId(),
-		Title:     t.GetTitle(),
-		CoverUrl:  t.GetCoverUrl(),
+		MediaType:   api.MediaTypeThreed,
+		MediaId:     t.GetId(),
+		Title:       t.GetTitle(),
+		CoverUrl:    t.GetCoverUrl(),
+		BackdropUrl: strPtr(t.GetBackdropUrl()),
 	}
 	applyMeta(&c, cardmeta.Threed(t))
 	return c
@@ -389,6 +403,12 @@ type mediaInfoView interface {
 	GetRating() float64
 	GetTotalEpisodes() int32
 	GetDurationSeconds() int32
+	GetCode() string
+	GetWorkTitle() string
+	GetCast() []string
+	GetCastCount() int32
+	GetMaker() string
+	GetVolume() int32
 }
 
 // CardFromHistoryInfo 把 history 补全的作品信息映射成卡 (「我的」里的历史 / 接着看 / 日记)。
@@ -427,6 +447,12 @@ func cardFromMediaInfo(mt api.MediaType, mediaID int64, info mediaInfoView, isCo
 		TotalEpisodes:   info.GetTotalEpisodes(),
 		IsCompleted:     isCompleted,
 		DurationSeconds: info.GetDurationSeconds(),
+		Code:            info.GetCode(),
+		WorkTitle:       info.GetWorkTitle(),
+		Cast:            info.GetCast(),
+		CastCount:       info.GetCastCount(),
+		Maker:           info.GetMaker(),
+		Volume:          info.GetVolume(),
 	})
 	return c
 }

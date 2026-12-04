@@ -36,12 +36,22 @@ func hidePrivateFromFeed(mt api.MediaType) bool { return shared.IsAdultType(mt) 
 //
 // 「没看完」= 该作品最近播放的那一集 is_completed = false, 门槛只在 history 一处 (IsCompletedThreshold)。
 // ⚠️ 刚点开播 (进度 0) 也算"正在看": /me/playback/started 产出的正是这种记录, 它们要立刻浮到最前。
+//
+// domain=private: 私密首页 / 「我的私密」那一行 (需 content:adult) —— 只有私密类型, 在私密空间里出, 不是案头。
 func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinueWatchingRequestObject) (api.ListContinueWatchingResponseObject, error) {
+	// ⭐ 缺省 (案头): 私密空间的观看不进案头 (见 hidePrivateFromFeed)
+	types := shared.DownstreamTypesWhere(func(mt api.MediaType) bool { return !hidePrivateFromFeed(mt) })
+	if req.Params.Domain != nil && *req.Params.Domain == api.ContentDomainPrivate {
+		f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, nil)
+		if err != nil {
+			return nil, err
+		}
+		types = f.Set
+	}
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.history.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{
 		Page: page, PageSize: size,
-		// ⭐ 私密空间的观看不进案头 (见 hidePrivateFromFeed)
-		MediaTypes:     shared.DownstreamTypesWhere(func(mt api.MediaType) bool { return !hidePrivateFromFeed(mt) }),
+		MediaTypes:     types,
 		UnfinishedOnly: true,
 	}))
 	if err != nil {

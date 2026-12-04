@@ -13,7 +13,10 @@ import type {
   AnimeQueryV2Input,
   ArtistList,
   BrowseByFacetParams,
+  FacetSummary,
   FeaturedList,
+  GetFacetSummaryParams,
+  GetFeaturedParams,
   LibraryOverview,
   ListAlbumArtistsParams,
   ListAnimeAcrossSeasons200,
@@ -31,6 +34,8 @@ import type {
   ListTopFacetValues200,
   ListTopFacetValuesParams,
   ListVoiceParams,
+  ListVoiceSeries200,
+  ListVoiceSeriesParams,
   ListYearCounts200,
   MediaCard,
   MediaCardPage,
@@ -126,6 +131,23 @@ export const listVoice = (
       options);
     }
   /**
+ * ⚠️ 需登录 + content:adult
+ * ⭐ 分组、计数、总时长、第一集都在服务端算 —— ⛔ 客户端不要拿音声列表自己按系列分组。
+ * 顺序: 集数 DESC, 同数按系列名升序。不分页 (系列数很少, devdb 14 个)。
+ * 点一个系列: 用 firstEpisodeId 打开第一集, 或 by-facet (mediaType=voice&field=series&value=<series>) 看全部各集。
+ * 单篇 (不成系列的) 用 /browse/voice?singlesOnly=true。
+ * @summary 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
+ */
+export const listVoiceSeries = (
+    params?: ListVoiceSeriesParams,
+ options?: SecondParameter<typeof orvalMutator<ListVoiceSeries200>>,) => {
+      return orvalMutator<ListVoiceSeries200>(
+      {url: `/api/v2/browse/voice/series`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
  * ⭐ 为什么要随机: 音乐库是【静态】的, 不导入新歌时穷举清单每次打开一模一样。
  * 首页因此按"每天不一样"设计, 而它只有日期与随机两个变量 (用户 2026-09-16 裁定)。
  * ⚠️ 随机在服务端算, ⛔ 客户端不该把全库拉下来自己挑。
@@ -193,15 +215,22 @@ export const getToday = (
  * ⭐ 这里的卡片【带简介】(MediaCard.description) —— 主打位要显示它。
  * ⛔ 列表接口照旧不带 (见 MediaCard.description)。
  *
- * ⚠️ 候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
+ * ⚠️ 不传 domain 时候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
  * 某一张的简介取不到时照出卡片, 只是没有 description。
- * @summary 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介
+ *
+ * ⭐ domain=private (需 content:adult, 否则 403): 私密首页的主打位。
+ * 阵容: AV 2、里番 2、3D 1、短剧 1, 按 (AV, 里番, 3D, 短剧, AV, 里番) 交错; 音声没有图, 不进主打位。
+ * AV / 里番 / 3D 取最新发布的几部, 【有剧照的优先】; 短剧取最新入库 (发行日不可靠)。
+ * 每项 kind=released (短剧是 recent), 并带 stillUrls (最多 3 张剧照, 拼图用; 没有剧照的省略)。
+ * ⛔ 不自动轮换: 同一批数据同一个阵容。
+ * @summary 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介; domain=private 时是私密首页的主打位
  */
 export const getFeatured = (
-
+    params?: GetFeaturedParams,
  options?: SecondParameter<typeof orvalMutator<FeaturedList>>,) => {
       return orvalMutator<FeaturedList>(
-      {url: `/api/v2/browse/featured`, method: 'GET'
+      {url: `/api/v2/browse/featured`, method: 'GET',
+        params
     },
       options);
     }
@@ -494,8 +523,10 @@ export const listRatedByType = (
       options);
     }
   /**
- * ⭐ 首页片库那一条的柱图用。目前支持 anime / movie / drama; 其余类型 400。
+ * ⭐ 首页片库那一条的柱图用。支持 anime / movie / drama / av / uraanime / threed; 其余类型 400
+ * (clip 的发行日不可靠、voice 没有发行日, 不给)。
  * 年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
+ * ⚠️ 成人类型需 content:adult。
  * @summary 某一类按发行年份的作品数 (年份升序)
  */
 export const listYearCounts = (
@@ -507,8 +538,15 @@ export const listYearCounts = (
       options);
     }
   /**
- * ⭐ 分类页「工作室」「导演」那排图块用。支持的组合: anime + studio、movie + director; 其余 400。
- * 顺序 count DESC, value ASC。movie 的导演是逗号多值, 每位各算一次。
+ * ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
+ *   · anime + studio、movie + director
+ *   · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
+ *     voice + author / series
+ * 其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
+ * 计数: 多值列 (movie 导演、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每人各记一部。
+ * 配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
+ * 系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
+ * firstYear / lastYear (年份跨度)。
  * @summary 某一类某个维度下作品最多的几个取值 (带配图)
  */
 export const listTopFacetValues = (
@@ -522,10 +560,12 @@ export const listTopFacetValues = (
       options);
     }
   /**
- * ⭐ 目前支持 anime / movie / drama; 其余类型 400。
- * 规则在服务端: 这一类评分最高、且有图 (movie / drama 要有横版剧照, anime 有封面即可) 的前若干部里,
- * 按日期 (JST) 每天换一部, 同一天所有人看到同一部。客户端只管画。
- * 这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
+ * ⭐ 支持 anime / movie / drama / av / uraanime / threed / clip; voice 400 (没有图)。
+ * 规则在服务端, 按日期 (JST) 每天换一部, 同一天所有人看到同一部。客户端只管画。
+ *   · anime / movie / drama: 评分最高、且有图 (movie / drama 要有横版剧照, anime 有封面即可) 的前若干部里挑。
+ *   · av / uraanime / threed: 最新发布的前若干部里【有剧照】(卡片带 backdropUrl) 的挑一部。
+ *   · clip: 最新入库的前若干部里有封面的挑一部 (短剧的发行日不可靠, 也没有剧照)。
+ * 成人类型需 content:adult。这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
  * @summary 某一类今天的代表作 (分类页头部的底图)
  */
 export const getSpotlight = (
@@ -561,11 +601,15 @@ export const listMediaTags = (
       options);
     }
   /**
- * ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 只有 voice 是明确的:
- *   · voice + tag    → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
+ * ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 以下是明确的:
+ *   · voice + tag / author → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
  *   · voice + series → 组内集号正序 (本来就是一个系列)
+ *   · uraanime / threed + series → 卷号正序 (无卷号的排最后)
+ *   · av + series → 发行日正序 (av 没有卷号)
  * ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
  * ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
+ *
+ * ⭐ 私密类型的维度页可以再按题材筛: 带 tag 参数 (见下)。
  *
  * ⭐ 一个端点吃所有 facet, 但【不违反】一 URL 一操作:
  * field 决定的是"用哪个索引查同一张表", 不是"调哪个下游服务";
@@ -581,11 +625,30 @@ export const browseByFacet = (
     },
       options);
     }
+  /**
+ * ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
+ * 作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
+ * 支持的组合: 私密类型里 by-facet 支持的非 tag 维度 (av + actress / maker / series、uraanime + series / maker、
+ * threed + studio / series、clip + actor、voice + author / series); 其余 400。需 content:adult (访客 403)。
+ * 各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
+ * topMakers: 维度本身是厂牌 / 工作室时不给; coStars: 只有人名维度 actress / actor / author 给)。
+ * @summary 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列的部数、年份跨度、常在的厂牌、一起出演过的人、题材
+ */
+export const getFacetSummary = (
+    params: GetFacetSummaryParams,
+ options?: SecondParameter<typeof orvalMutator<FacetSummary>>,) => {
+      return orvalMutator<FacetSummary>(
+      {url: `/api/v2/browse/facet-summary`, method: 'GET',
+        params
+    },
+      options);
+    }
   export type GetLibraryOverviewResult = NonNullable<Awaited<ReturnType<typeof getLibraryOverview>>>
 export type ListAnimeSeasonsResult = NonNullable<Awaited<ReturnType<typeof listAnimeSeasons>>>
 export type ListAnimeBySeasonResult = NonNullable<Awaited<ReturnType<typeof listAnimeBySeason>>>
 export type ListAnimeAcrossSeasonsResult = NonNullable<Awaited<ReturnType<typeof listAnimeAcrossSeasons>>>
 export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
+export type ListVoiceSeriesResult = NonNullable<Awaited<ReturnType<typeof listVoiceSeries>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>
@@ -612,3 +675,4 @@ export type ListTopFacetValuesResult = NonNullable<Awaited<ReturnType<typeof lis
 export type GetSpotlightResult = NonNullable<Awaited<ReturnType<typeof getSpotlight>>>
 export type ListMediaTagsResult = NonNullable<Awaited<ReturnType<typeof listMediaTags>>>
 export type BrowseByFacetResult = NonNullable<Awaited<ReturnType<typeof browseByFacet>>>
+export type GetFacetSummaryResult = NonNullable<Awaited<ReturnType<typeof getFacetSummary>>>

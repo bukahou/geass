@@ -1,0 +1,68 @@
+package detail
+
+import (
+	"testing"
+
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
+)
+
+// ⭐ AV: 行的顺序、主演多值且可点 (actress)、厂牌 / 系列可点、品牌 / 导演不可点 (by-facet 不支持)、片长按分钟。
+// 演职员: 主演的身份是 actor, 跳转维度是 actress (av 的人名维度)。
+func Test资料_AV(t *testing.T) {
+	a := &avv1.AV{
+		Code: "SSIS-936", Title: "片名", Actress: "鷲尾めい, 凪ひかる", Maker: "S1", Label: "S1 NO.1 STYLE",
+		Series: "系列", Director: "導演", ReleaseDate: tsJST(2023, 11, 7), Duration: 120,
+	}
+	p := avProfile(a)
+	assertRows(t, p.info, []rowView{
+		{key: api.DetailInfoKeyCode, kind: api.DetailInfoKindText, value: "SSIS-936"},
+		{key: api.DetailInfoKeyActress, kind: api.DetailInfoKindText, value: "鷲尾めい", values: 2, facet: api.FacetFieldActress},
+		{key: api.DetailInfoKeyMaker, kind: api.DetailInfoKindText, value: "S1", facet: api.FacetFieldMaker},
+		{key: api.DetailInfoKeyLabel, kind: api.DetailInfoKindText, value: "S1 NO.1 STYLE"},
+		{key: api.DetailInfoKeySeries, kind: api.DetailInfoKindText, value: "系列", facet: api.FacetFieldSeries},
+		{key: api.DetailInfoKeyDirector, kind: api.DetailInfoKindText, value: "導演"},
+		{key: api.DetailInfoKeyReleased, kind: api.DetailInfoKindDate, value: "2023-11-07"},
+		{key: api.DetailInfoKeyRuntime, kind: api.DetailInfoKindMinutes, value: "120"},
+	})
+	if len(p.credits) != 2 || p.credits[1].Name != "凪ひかる" || p.credits[1].Roles[0] != api.CreditRoleActor ||
+		p.credits[1].FacetField == nil || *p.credits[1].FacetField != api.FacetFieldActress {
+		t.Fatalf("主演应可点去 actress, 实际 %+v", p.credits)
+	}
+	if p.altTitles != nil {
+		t.Fatalf("AV 不给别名, 实际 %v", p.altTitles)
+	}
+}
+
+// 里番: 制作 / 系列可点, 卷号是整数行, 没有演职员; 3D: 工作室 / 系列可点; 短剧: 出演可点、不给发行日。
+func Test资料_里番_3D_短剧(t *testing.T) {
+	u := uraAnimeProfile(&uraanimev1.UraAnime{Maker: "M", Label: "L", Series: "S", Volume: 2, Duration: 25, Resolution: "1080p"})
+	assertRows(t, u.info, []rowView{
+		{key: api.DetailInfoKeyMaker, kind: api.DetailInfoKindText, value: "M", facet: api.FacetFieldMaker},
+		{key: api.DetailInfoKeyLabel, kind: api.DetailInfoKindText, value: "L"},
+		{key: api.DetailInfoKeySeries, kind: api.DetailInfoKindText, value: "S", facet: api.FacetFieldSeries},
+		{key: api.DetailInfoKeyVolume, kind: api.DetailInfoKindCount, value: "2"},
+		{key: api.DetailInfoKeyRuntime, kind: api.DetailInfoKindMinutes, value: "25"},
+		{key: api.DetailInfoKeyResolution, kind: api.DetailInfoKindText, value: "1080p"},
+	})
+	if u.credits != nil {
+		t.Fatalf("里番没有演职员, 实际 %+v", u.credits)
+	}
+	th := threedProfile(&threedv1.Threed{Studio: "St", Series: "Se", TotalEpisodes: 3})
+	assertRows(t, th.info, []rowView{
+		{key: api.DetailInfoKeyStudio, kind: api.DetailInfoKindText, value: "St", facet: api.FacetFieldStudio},
+		{key: api.DetailInfoKeySeries, kind: api.DetailInfoKindText, value: "Se", facet: api.FacetFieldSeries},
+		{key: api.DetailInfoKeyEpisodes, kind: api.DetailInfoKindCount, value: "3"},
+	})
+	c := clipProfile(&clipv1.Clip{Actors: "甲", TotalEpisodes: 2, ReleaseDate: tsJST(2024, 1, 1)})
+	assertRows(t, c.info, []rowView{
+		{key: api.DetailInfoKeyActor, kind: api.DetailInfoKindText, value: "甲", facet: api.FacetFieldActor},
+		{key: api.DetailInfoKeyEpisodes, kind: api.DetailInfoKindCount, value: "2"},
+	})
+	if len(c.credits) != 1 || c.credits[0].FacetField == nil || *c.credits[0].FacetField != api.FacetFieldActor {
+		t.Fatalf("短剧出演应可点去 actor, 实际 %+v", c.credits)
+	}
+}

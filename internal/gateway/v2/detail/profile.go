@@ -7,13 +7,17 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// profile 是作品页右侧「资料」与「演职员」那一块 —— 目前只有 anime / drama / movie 给。
+// profile 是作品页右侧「资料」与「演职员」那一块 —— anime / drama / movie 与私密的 av / uraanime / threed / clip 给。
 //
 // ⭐ 行的顺序与有无由这里定 (契约: 客户端照着从上到下画, 不自己挑、不排序)。
 // 「哪一行 / 哪个人可点」只看 shared.FacetSupported 那张表, ⛔ 这里不另写一份。
@@ -95,6 +99,60 @@ func movieProfile(m *moviev1.Movie, title string) profile {
 			creditGroup{api.CreditRoleWriter, splitAll(m.GetWriters())},
 			creditGroup{api.CreditRoleActor, splitAll(m.GetActors())},
 		),
+	}
+}
+
+// ===== 私密类型 =====
+
+// avProfile AV: 番号、主演、厂牌、品牌、系列、导演、发行、片长; 演职员是主演 (可点去主演页)。
+// 没有别名 (title_en 是数据源的机翻英文, 不当别名)。
+func avProfile(a *avv1.AV) profile {
+	b := infoBuilder{mt: api.MediaTypeAv}
+	b.text(api.DetailInfoKeyCode, a.GetCode(), "")
+	b.multi(api.DetailInfoKeyActress, api.DetailInfoKindText, a.GetActress(), api.FacetFieldActress)
+	b.text(api.DetailInfoKeyMaker, a.GetMaker(), api.FacetFieldMaker)
+	b.text(api.DetailInfoKeyLabel, a.GetLabel(), "")
+	b.text(api.DetailInfoKeySeries, a.GetSeries(), api.FacetFieldSeries)
+	b.text(api.DetailInfoKeyDirector, a.GetDirector(), api.FacetFieldDirector)
+	b.date(api.DetailInfoKeyReleased, a.GetReleaseDate())
+	b.minutes(api.DetailInfoKeyRuntime, a.GetDuration())
+	return profile{
+		info:    b.rows,
+		credits: credits(api.MediaTypeAv, creditGroup{api.CreditRoleActor, splitAll(a.GetActress())}),
+	}
+}
+
+// uraAnimeProfile 里番: 制作、品牌、系列与卷号、发行、片长、清晰度; 没有演职员。
+func uraAnimeProfile(u *uraanimev1.UraAnime) profile {
+	b := infoBuilder{mt: api.MediaTypeUraanime}
+	b.text(api.DetailInfoKeyMaker, u.GetMaker(), api.FacetFieldMaker)
+	b.text(api.DetailInfoKeyLabel, u.GetLabel(), "")
+	b.text(api.DetailInfoKeySeries, u.GetSeries(), api.FacetFieldSeries)
+	b.count(api.DetailInfoKeyVolume, u.GetVolume())
+	b.date(api.DetailInfoKeyReleased, u.GetReleaseDate())
+	b.minutes(api.DetailInfoKeyRuntime, u.GetDuration())
+	b.text(api.DetailInfoKeyResolution, u.GetResolution(), "")
+	return profile{info: b.rows}
+}
+
+// threedProfile 3D: 工作室、系列、发行、集数; 没有演职员。
+func threedProfile(t *threedv1.Threed) profile {
+	b := infoBuilder{mt: api.MediaTypeThreed}
+	b.text(api.DetailInfoKeyStudio, t.GetStudio(), api.FacetFieldStudio)
+	b.text(api.DetailInfoKeySeries, t.GetSeries(), api.FacetFieldSeries)
+	b.date(api.DetailInfoKeyReleased, t.GetReleaseDate())
+	b.count(api.DetailInfoKeyEpisodes, t.GetTotalEpisodes())
+	return profile{info: b.rows}
+}
+
+// clipProfile 短剧: 出演、集数; 演职员是出演。⛔ 不给发行日 (短剧的发行日不可靠)。
+func clipProfile(c *clipv1.Clip) profile {
+	b := infoBuilder{mt: api.MediaTypeClip}
+	b.multi(api.DetailInfoKeyActor, api.DetailInfoKindText, c.GetActors(), api.FacetFieldActor)
+	b.count(api.DetailInfoKeyEpisodes, c.GetTotalEpisodes())
+	return profile{
+		info:    b.rows,
+		credits: credits(api.MediaTypeClip, creditGroup{api.CreditRoleActor, splitAll(c.GetActors())}),
 	}
 }
 
@@ -266,6 +324,21 @@ var roleFacet = map[api.CreditRole]api.FacetField{
 	api.CreditRoleActor:    api.FacetFieldActor,
 }
 
+// roleFacetByType 个别类型的身份落在另一个维度上: av 的主演按 actress 跳 (那是 av 的人名维度)。
+// ⭐ 身份仍是 actor —— CreditRole 里没有 actress, 加值要先发认识它的客户端 (见契约 CreditRole)。
+var roleFacetByType = map[api.MediaType]map[api.CreditRole]api.FacetField{
+	api.MediaTypeAv: {api.CreditRoleActor: api.FacetFieldActress},
+}
+
+// facetOfRole 这个类型里这个身份对应的 by-facet 维度。
+func facetOfRole(mt api.MediaType, r api.CreditRole) (api.FacetField, bool) {
+	if f, ok := roleFacetByType[mt][r]; ok {
+		return f, true
+	}
+	f, ok := roleFacet[r]
+	return f, ok
+}
+
 // credits 把各身份的名字合成演职员表。
 //
 // ⭐ 调用方按 工作室 → 导演 → 编剧 → 主演 的顺序给组; 同名合并成一条 (一人多职),
@@ -290,7 +363,7 @@ func credits(mt api.MediaType, groups ...creditGroup) []api.Credit {
 	}
 	for i := range out {
 		for _, r := range out[i].Roles {
-			if f, ok := roleFacet[r]; ok && shared.FacetSupported(mt, f) {
+			if f, ok := facetOfRole(mt, r); ok && shared.FacetSupported(mt, f) {
 				out[i].FacetField = &f
 				break
 			}

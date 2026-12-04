@@ -113,3 +113,74 @@ func TagImagesToURLs(rows []TagCountImage, b *URLBuilder) []TagCountImage {
 	}
 	return rows
 }
+
+// TagPickSource 说明「标签下最新那部」去哪张表、按什么排。⛔ 全部拼进 SQL, 只能是常量。
+type TagPickSource struct {
+	JoinTable  string // 关联表, 如 "av_tags"
+	MediaTable string // 主表, 如 "av"
+	MediaFK    string // 关联表里指向主表的列, 如 "av_id"
+	// OrderExpr 以主表别名 m 写的「新的在前」全序, 如 "m.release_date DESC, m.id DESC"。
+	OrderExpr string
+}
+
+// TagCountPick 一个标签、它的作品数、以及按 OrderExpr 排在最前的那部作品的 id。
+type TagCountPick struct {
+	TagID  int64 `gorm:"column:tag_id"`
+	Count  int   `gorm:"column:n"`
+	PickID int64 `gorm:"column:pick_id"`
+}
+
+// ListUsedTagCountsWithPick 同 ListUsedTagCounts (计数口径、排序、limit 完全一样),
+// 每个标签再带一部作品的 id: 这个标签下按 OrderExpr 排第一的那部。
+//
+// ⭐ 只挑 id、不在 SQL 里拼图: 私密类型的配图是「第一张剧照, 没有就封面」, 剧照的路径约定
+// 只在各 service 里 (BuildStillURLs 那一处), ⛔ 不在 SQL 里再写一份。调用方拿 id 一次 ListByIDs 取回作品再定图。
+// 与 ListUsedTagCountsWithImage 一样用 ROW_NUMBER() (TiDB 与 MySQL 语义一致), ⛔ 不用关联子查询。
+func ListUsedTagCountsWithPick(ctx context.Context, db *gorm.DB, src TagPickSource, limit int) ([]TagCountPick, error) {
+	counts := db.Table(src.JoinTable).
+		Select("tag_id, COUNT(*) AS n").
+		Group("tag_id").
+		Order("n DESC, tag_id ASC")
+	if limit > 0 {
+		counts = counts.Limit(limit)
+	}
+	ranked := db.Table(src.JoinTable + " AS jt").
+		Select("jt.tag_id, m.id AS pick_id, " +
+			"ROW_NUMBER() OVER (PARTITION BY jt.tag_id ORDER BY " + src.OrderExpr + ") AS rn").
+		Joins("JOIN " + src.MediaTable + " AS m ON m.id = jt." + src.MediaFK)
+
+	var out []TagCountPick
+	err := db.WithContext(ctx).
+		Table("(?) AS c", counts).
+		Select("c.tag_id, c.n, COALESCE(p.pick_id, 0) AS pick_id").
+		Joins("LEFT JOIN (?) AS p ON p.tag_id = c.tag_id AND p.rn = 1", ranked).
+		Order("c.n DESC, c.tag_id ASC").
+		Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// TagPickIDs 取出各标签挑中的作品 id (去掉 0 与重复), 给一次 ListByIDs 用。
+func TagPickIDs(rows []TagCountPick) []int64 {
+	seen := map[int64]bool{}
+	ids := make([]int64, 0, len(rows))
+	for _, r := range rows {
+		if r.PickID == 0 || seen[r.PickID] {
+			continue
+		}
+		seen[r.PickID] = true
+		ids = append(ids, r.PickID)
+	}
+	return ids
+}
+
+// TagPicksToImages 把挑中的作品换成配图: imageOf[id] 是那部的配图完整 URL; 取不到为空串。
+func TagPicksToImages(rows []TagCountPick, imageOf map[int64]string) []TagCountImage {
+	out := make([]TagCountImage, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, TagCountImage{TagID: r.TagID, Count: r.Count, Image: imageOf[r.PickID]})
+	}
+	return out
+}

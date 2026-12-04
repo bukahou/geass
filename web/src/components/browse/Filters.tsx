@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 卡片墙上方的筛选行: 题材胶囊、额外维度 (AV 的主演)、「只看 已完结 / 连载中」。
+ * 卡片墙上方的筛选行: 题材胶囊、额外维度 (私密各类的主演 / 制作 …)、「只看 已完结 / 连载中」。
  * ⭐ 选项与数量都是后端给的 (⛔ 前端不排、不拆、不算); 选中状态写在网址里 (可分享、后退回到上一个)。
  * ⭐ 取不到要说出来并能重试: 题材是这一页的主要入口, 静默消失会被当成「没有题材」。
  */
@@ -11,6 +11,7 @@ import type { Season } from "@/api/v2/generated/model";
 import { ChipRow, ScopeChip, SectionFailure, useSection } from "@/components/desk";
 import { SEASONS } from "@/components/video/season";
 import { ChipPanel } from "./ChipPanel";
+import { useFacetName } from "./facetName";
 import type { TypeSource } from "./domain";
 import s from "./Browse.module.css";
 
@@ -18,15 +19,15 @@ export type HrefPatch = (patch: Record<string, string | null>) => string;
 
 const TAG_LIMIT = 50;
 
-export function TagChips({ src, sub, tag, href, tagPatch, aside }: { src: TypeSource; sub: string | null; tag: number | null; href: HrefPatch; tagPatch?: Record<string, string | null>; aside?: ReactNode }) {
+export function TagChips({ src, tag, href, tagPatch }: { src: TypeSource; tag: number | null; href: HrefPatch; tagPatch?: Record<string, string | null> }) {
   const t = useTranslations("browse");
-  const { state, reload } = useSection(() => src.tags({ limit: TAG_LIMIT, sub: sub ?? undefined }));
+  const { state, reload } = useSection(() => src.tags({ limit: TAG_LIMIT }));
   if (state.status === "failed") return <FilterFailure label={t("tagHeading")} onRetry={reload} />;
   if (state.status !== "loaded") return null;
   const tags = state.data.filter((tc) => tc.name);
-  if (tags.length === 0) return aside ? <div className={s.bar}>{aside}</div> : null;
+  if (tags.length === 0) return null;
   return (
-    <ChipPanel label={t("tagHeading")} count={tags.length} aside={aside}>
+    <ChipPanel label={t("tagHeading")} count={tags.length}>
       <ScopeChip selected={tag === null} keepScroll href={href({ ...tagPatch, tag: null })}>
         {t("sub.all")}
       </ScopeChip>
@@ -39,20 +40,22 @@ export function TagChips({ src, sub, tag, href, tagPatch, aside }: { src: TypeSo
   );
 }
 
-/** 额外维度 (目前只有 AV 的主演): 后端按作品数排好, 前端不排、不拆、不算 */
+/** 额外维度 (私密各类的主演 / 制作 / 工作室 / 出演): 后端按作品数排好, 前端不排、不拆、不算 */
 export function FacetChips({ src, value, href }: { src: TypeSource; value: string | null; href: HrefPatch }) {
   const t = useTranslations("browse");
+  const facetName = useFacetName();
   const facet = src.facet!;
+  const label = facetName(src.mediaType, facet.field);
   const { state, reload } = useSection(facet.options);
-  if (state.status === "failed") return <FilterFailure label={t(`facet.${facet.key}`)} onRetry={reload} />;
+  if (state.status === "failed") return <FilterFailure label={label} onRetry={reload} />;
   if (state.status !== "loaded" || state.data.length === 0) return null;
   return (
-    <ChipPanel label={t(`facet.${facet.key}`)} count={state.data.length}>
-      <ScopeChip selected={value === null} keepScroll href={href({ [facet.key]: null })}>
+    <ChipPanel label={label} count={state.data.length}>
+      <ScopeChip selected={value === null} keepScroll href={href({ [facet.field]: null })}>
         {t("sub.all")}
       </ScopeChip>
       {state.data.map((o) => (
-        <ScopeChip key={o.value} selected={value === o.value} keepScroll href={href({ [facet.key]: o.value, tag: null })} count={o.count}>
+        <ScopeChip key={o.value} selected={value === o.value} keepScroll href={href({ [facet.field]: o.value, tag: null })} count={o.count}>
           {o.value}
         </ScopeChip>
       ))}

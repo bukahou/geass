@@ -16,5 +16,5 @@ export { BlockSkeleton, CardSkeleton, SectionSkeleton, SectionEmpty, SectionFail
 export { useMediaTypeLabel } from "./useMediaTypeLabel";
 export { useSection, type SectionState } from "./useSection";
 export { useInfiniteCards, type LoadPage } from "./useInfiniteCards";
-export { ASPECT, coverAspect, gridColumns } from "./mediaType";
+export { ASPECT, coverAspect } from "./mediaType";
 export { prefersReducedMotion, smoothOrInstant, useReducedMotion } from "./reducedMotion";

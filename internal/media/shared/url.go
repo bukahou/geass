@@ -126,6 +126,18 @@ func (b *URLBuilder) BuildStillURLs(folder, pattern string, count int32) []strin
 	return urls
 }
 
+// BuildFirstStillURL 第一张剧照的完整 URL (卡片的横版图); 没有剧照时返回空串。
+// 与 BuildStillURLs 同一套拼接, 结果等于 BuildStillURLs(...)[0]。
+func (b *URLBuilder) BuildFirstStillURL(folder, pattern string, count int32) string {
+	if count <= 0 {
+		return ""
+	}
+	if urls := b.BuildStillURLs(folder, pattern, 1); len(urls) > 0 {
+		return urls[0]
+	}
+	return ""
+}
+
 // normalizePath 规范化路径: 确保以 "/" 开头 + 以 "/" 结尾, 便于拼接。
 //
 //	"anime_hls/X"   → "/anime_hls/X/"

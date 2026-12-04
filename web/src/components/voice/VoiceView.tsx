@@ -1,16 +1,16 @@
 "use client";
 
 /**
- * 音声作品页 /private/voice/{id} —— 纯音频, ⛔ 不用视频播放器。与专辑页同一个排法:
+ * 音声作品页 /private/voice/{id} —— 纯音频, ⛔ 不用视频播放器:
  *
- *   ┌ 深色头部 (强调色的一点光) ─────────────────────────────┐
- *   │ ┌主视觉┐  音声 · 系列名                                   │
+ *   ┌ 深色头部 (一片声纹 + 强调色的光) ──────────────────────┐
+ *   │ ┌大声纹┐  音声 · 系列名                                   │
  *   │ │(按 id)│  作品名                                          │
  *   │ └──────┘  作者 · 第 2 集 / 共 3 集 · 31 分钟                │
  *   │           [▶ 播放（按系列顺序）] [+ 加入播放列表]           │
  *   └──────────────────────────────────────────────────────┘
- *   同一系列 (本集高亮)                     ┌ 简介 + 标签 ┐
- *   其它相关组 (同题材 …)
+ *   同一系列 (行, 本集高亮)                  ┌ 简介 + 题材 ┐
+ *   这位作者的其它单篇 · 其它相关组 (同题材 …)
  *
  * ⭐ 播放走全站音频播放器 (播放条 / 全屏页 / 媒体互斥都现成)。
  * ⭐ 不续播、不记播放记录、不能收藏 (收藏按钮看后端的 canFavorite, 音声恒为否)。
@@ -21,14 +21,15 @@
 import Link from "next/link";
 import { ListPlus, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { getVoiceRelated } from "@/api/v2/generated/browse/browse";
+import { getVoiceRelated, listVoice } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard, MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
-import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, ShelfRow, useSection } from "@/components/desk";
+import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { RowList } from "@/components/browse/VoiceRows";
 import { privateDomain } from "@/components/browse/domains";
-import { useCrumbs, type Crumb } from "@/components/shell/chrome";
+import { Wave } from "@/components/private/heads/PrivateHead";
+import { useCrumbs } from "@/components/shell/chrome";
 import { facetHref } from "@/components/shell/routes";
 import { WorkActions, useWorkToggles } from "@/components/work/WorkActions";
 import a from "@/components/work/WorkActions.module.css";
@@ -69,14 +70,15 @@ function seriesOrder(here: MediaCard, related?: RelatedResponse): MediaCard[] {
   );
 }
 
-export function VoiceView({ mediaId, rootCrumb }: { mediaId: number; rootCrumb?: Crumb }) {
+export function VoiceView({ mediaId }: { mediaId: number }) {
   const t = useTranslations("voice");
+  const tp = useTranslations("private");
   const { state, reload } = useSection(async () => {
     const [detail, related] = await Promise.all([getMediaDetail("voice", mediaId), getVoiceRelated(mediaId).catch(() => undefined)]);
     return { detail, related };
   }, mediaId);
   const title = state.status === "loaded" ? state.data.detail.card.title : undefined;
-  useCrumbs([...(rootCrumb ? [rootCrumb] : []), { label: t("label"), href: privateDomain.browseHref("voice") }, ...(title ? [{ label: title }] : [])]);
+  useCrumbs([{ label: tp("title"), href: privateDomain.homeHref }, { label: t("label"), href: privateDomain.browseHref("voice") }, ...(title ? [{ label: title }] : [])]);
 
   if (state.status === "loading")
     return (
@@ -123,19 +125,20 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
   return (
     <>
       <section className={s.hero}>
+        <Wave seed={card.mediaId} className={s.wave} />
         <div className={s.in}>
-          <VoiceArt id={card.mediaId} title={card.title} series={card.series} big />
+          <VoiceArt id={card.mediaId} big />
           <div className={s.info}>
-            <span className={s.badge}>
+            <span className={s.kind}>
               <Link href={privateDomain.browseHref("voice")}>{t("label")}</Link>
               {card.series && (
                 <>
-                  {" · "}
-                  <Link href={facetHref("voice", "series", card.series, tw("facet.series"))}>{card.series}</Link>
+                  <i className={s.sep} aria-hidden />
+                  <Link href={facetHref("voice", "series", card.series)}>{card.series}</Link>
                 </>
               )}
             </span>
-            <h1>{card.title}</h1>
+            <h1 className={cn([...card.title].length > LONG_TITLE && s.long)}>{card.title}</h1>
             {meta.length > 0 && <div className={s.meta}>{meta.join(" · ")}</div>}
             <div className={s.acts}>
               <Button variant="pri" className={a.pri} disabled={!playable} onClick={() => playQueue(queue, hereIndex)}>
@@ -160,15 +163,15 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
         </div>
       </section>
 
-      <div className={cn(s.body, series.length > 1 && s.two)}>
-        {series.length > 1 && (
-          <section className={s.series}>
+      <div className={s.body}>
+        <div className={s.lists}>
+          <section>
             <div className={s.blkH}>
-              <h2>{t("sameSeries")}</h2>
-              <span>{t("episodes", { n: series.length })}</span>
+              <h2>{series.length > 1 ? t("sameSeries") : t("thisEpisode")}</h2>
+              {series.length > 1 && <span>{t("episodes", { n: series.length })}</span>}
             </div>
             <ol className={s.rows}>
-              {series.map((c, i) => {
+              {(series.length > 1 ? series : [card]).map((c, i) => {
                 const here = c.mediaId === card.mediaId;
                 const playing = nowKey === `voice-${c.mediaId}`;
                 const row = (
@@ -178,7 +181,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
                     </span>
                     <span className={s.rowT}>
                       <b className={cn(playing && s.hl)}>{c.title}</b>
-                      <small>{[c.episodeNo ? t("episodeNo", { n: c.episodeNo }) : null, here ? t("thisOne") : c.author].filter(Boolean).join(" · ")}</small>
+                      <small>{[c.author, c.episodeNo ? t("episodeNo", { n: c.episodeNo }) : null, here ? t("thisOne") : null].filter(Boolean).join(" · ")}</small>
                     </span>
                     <span className={s.du}>{c.durationSeconds ? clockText(c.durationSeconds) : ""}</span>
                   </>
@@ -199,7 +202,17 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
               })}
             </ol>
           </section>
-        )}
+          {card.author && <AuthorSingles author={card.author} current={card.mediaId} />}
+          {others.map((g) => (
+            <section key={g.key}>
+              <div className={s.blkH}>
+                <h2>{tw.has(`related.${g.key}`) ? tw(`related.${g.key}`) : g.label}</h2>
+                <span>{g.value}</span>
+              </div>
+              <RowList items={g.items} two />
+            </section>
+          ))}
+        </div>
         <aside className={s.intro}>
           <h2>{t("intro")}</h2>
           {detail.description ? <p className={s.pre}>{detail.description}</p> : <p className={s.none}>{t("noIntro")}</p>}
@@ -207,7 +220,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
             <div className={s.tags}>
               <ChipRow label={tw("tags")}>
                 {detail.tags.map((tag) => (
-                  <ScopeChip key={tag.id} href={privateDomain.browseHref("voice", { tag: tag.id })}>
+                  <ScopeChip key={tag.id} href={facetHref("voice", "tag", String(tag.id), undefined, tag.name)}>
                     {tag.name}
                   </ScopeChip>
                 ))}
@@ -216,13 +229,29 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
           )}
         </aside>
       </div>
-      {others.map((g) => (
-        <div key={g.key} className={s.more}>
-          <ShelfRow title={tw.has(`related.${g.key}`) ? tw(`related.${g.key}`) : g.label} sub={g.value} noArrows>
-            <RowList items={g.items} />
-          </ShelfRow>
-        </div>
-      ))}
+      <p className={s.rule}>{t("rules")}</p>
     </>
+  );
+}
+
+/** 超过这么多字的标题小一档 */
+const LONG_TITLE = 22;
+
+/**
+ * 这位作者的单篇 (/browse/voice?author=&singlesOnly=true, 后端按作者拆开精确匹配)。
+ * ⚠️ 多人合作的作者串 (「小烟、小琳」) 不切分 (契约), 原样带去匹配不到 ⇒ 这一段不出现。
+ * ⭐ 本集若也是单篇会在列表里 (⛔ 前端不过滤), 用高亮标出; 只有本集一条时不出这一段。
+ */
+function AuthorSingles({ author, current }: { author: string; current: number }) {
+  const t = useTranslations("voice");
+  const { state } = useSection(async () => (await listVoice({ author, singlesOnly: true, limit: 12 }))?.items ?? []);
+  if (state.status !== "loaded" || state.data.length === 0 || (state.data.length === 1 && state.data[0].mediaId === current)) return null;
+  return (
+    <section>
+      <div className={s.blkH}>
+        <h2>{t("authorMore", { author })}</h2>
+      </div>
+      <RowList items={state.data} current={current} two />
+    </section>
   );
 }

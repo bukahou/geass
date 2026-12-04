@@ -64,6 +64,9 @@ type AV struct {
 	// 这条约定只存在于转码脚本 (写) 与 service.stillURLs (读) 两处, 前端永远拿完整 URL。
 	StillsCount int32 `gorm:"column:stills_count"`
 
+	// BackdropURL 第一张剧照的完整 URL (卡片的横版图), service 拼好; 不是表里的列。
+	BackdropURL string `gorm:"-"`
+
 	// 统计字段 (DB 是 bigint, 跟 drama 的 int 不同, 跟 anime 一致)。
 	ViewCount     int64 `gorm:"column:view_count"`
 	FavoriteCount int64 `gorm:"column:favorite_count"`

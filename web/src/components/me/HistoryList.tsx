@@ -12,14 +12,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { listHistory } from "@/api/v2/generated/me/me";
-import type { ContentDomain, PlayState } from "@/api/v2/generated/model";
+import type { ContentDomain, MediaCard, PlayState } from "@/api/v2/generated/model";
 import { ASPECT, SectionEmpty, SectionFailure, coverAspect, imageAttrs, SIZES, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { TZ, clockLabel, jstDay, jstTime } from "./format";
 import s from "./History.module.css";
 
-export function HistoryList({ type, domain, onFirst }: { type: string | null; domain: ContentDomain; onFirst?: (first: PlayState | null) => void }) {
+/** titleOf: 行的大字换一种写法 (私密: AV 写主演名); 缺省是片名 */
+export function HistoryList({ type, domain, onFirst, titleOf }: { type: string | null; domain: ContentDomain; onFirst?: (first: PlayState | null) => void; titleOf?: (card: MediaCard) => string }) {
   const t = useTranslations("me");
   const groupByDay = useDayGroups();
   const [items, setItems] = useState<PlayState[]>([]);
@@ -76,7 +77,7 @@ export function HistoryList({ type, domain, onFirst }: { type: string | null; do
           <h3 className={s.day}>{g.label}</h3>
           <ol className={s.rows}>
             {g.items.map((x) => (
-              <HistoryRow key={`${x.mediaType}-${x.mediaId}`} state={x} />
+              <HistoryRow key={`${x.mediaType}-${x.mediaId}`} state={x} titleOf={titleOf} />
             ))}
           </ol>
         </section>
@@ -119,7 +120,7 @@ function useDayGroups() {
   };
 }
 
-function HistoryRow({ state }: { state: PlayState }) {
+function HistoryRow({ state, titleOf }: { state: PlayState; titleOf?: (card: MediaCard) => string }) {
   const t = useTranslations("me");
   const locale = useLocale();
   const typeLabel = useMediaTypeLabel();
@@ -131,13 +132,13 @@ function HistoryRow({ state }: { state: PlayState }) {
       ? t("watchedAt", { pos: clockLabel(state.watchedSeconds ?? 0) })
       : `${Math.round(state.progressPercent)}%`;
   // ⭐ 集号只给分集的作品 (卡片带总集数的那几类); 电影后端也记成第 1 集, 不显示
-  const meta = [typeLabel(state.mediaType), state.episode && card.totalEpisodes !== undefined ? t("episode", { ep: state.episode }) : null, where].filter(Boolean);
+  const meta = [typeLabel(state.mediaType), card.code, state.episode && card.totalEpisodes !== undefined ? t("episode", { ep: state.episode }) : null, where].filter(Boolean);
   return (
     <li>
       <Link href={workHref(state.mediaType, state.mediaId, { play: !state.isCompleted })} className={s.row}>
         <HistoryThumb state={state} />
         <span className={s.ht}>
-          <b>{card.title}</b>
+          <b>{titleOf ? titleOf(card) : card.title}</b>
           <small>{meta.join(" · ")}</small>
         </span>
         <span className={s.bar} aria-hidden>

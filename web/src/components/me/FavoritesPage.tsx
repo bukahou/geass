@@ -1,13 +1,12 @@
 "use client";
 
-/** 收藏 —— 公开 (/me/favorites) 与私密 (/private/me/favorites) 同一个组件, 只差 domain */
+/** 收藏 (/me/favorites, 只有公开; 私密的收藏在私密区里: private/me/PrivateFavorites) */
 import { useTranslations } from "next-intl";
 import { listFavorites } from "@/api/v2/generated/me/me";
-import type { ContentDomain } from "@/api/v2/generated/model";
 import { CardListPage } from "./CardListPage";
 import { FAVORITE_TYPES } from "./meTypes";
 
-export function FavoritesPage({ domain = "public" }: { domain?: ContentDomain }) {
+export function FavoritesPage() {
   const t = useTranslations("me");
-  return <CardListPage types={FAVORITE_TYPES} domain={domain} emptyText={t("favoritesEmpty")} load={(p) => listFavorites(p)} />;
+  return <CardListPage types={FAVORITE_TYPES} emptyText={t("favoritesEmpty")} load={(p) => listFavorites(p)} />;
 }

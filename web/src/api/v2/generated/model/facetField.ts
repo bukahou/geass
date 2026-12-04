@@ -11,6 +11,9 @@
  */
 
 /**
+ * ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
+ * 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+ *
  * ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
  *
  * iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -40,4 +43,5 @@ export const FacetField = {
   artist: 'artist',
   category: 'category',
   season: 'season',
+  author: 'author',
 } as const;

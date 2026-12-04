@@ -15,7 +15,8 @@ import { SIZES, imageAttrs } from "@/components/desk";
 import w from "./WorkBody.module.css";
 import s from "./Stills.module.css";
 
-export function Stills({ id, urls }: { id: string; urls: string[] }) {
+/** gridClass: 换一种格子 (私密作品页: 3:2、一行四张) —— 两行能放几张照样按实际列数量 */
+export function Stills({ id, urls, gridClass }: { id: string; urls: string[]; gridClass?: string }) {
   const t = useTranslations("work");
   const grid = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -40,7 +41,7 @@ export function Stills({ id, urls }: { id: string; urls: string[] }) {
         <h2>{t("nav.stills")}</h2>
         <span>{t("stillsCount", { n: urls.length })}</span>
       </div>
-      <div ref={grid} className={s.grid}>
+      <div ref={grid} className={gridClass ?? s.grid}>
         {shown.map((u, i) => (
           <button key={u} type="button" className={s.still} onClick={() => setOpen(i)} aria-label={t("stillN", { n: i + 1 })}>
             <img {...imageAttrs(u, SIZES.landscape)} alt="" loading="lazy" decoding="async" />
@@ -57,7 +58,8 @@ export function Stills({ id, urls }: { id: string; urls: string[] }) {
   );
 }
 
-function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
+/** 大图 (私密作品页右栏的「完整封套」也用它) */
+export function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
   const t = useTranslations("work");
   const [i, setI] = useState(start);
   const strip = useRef<HTMLDivElement>(null);

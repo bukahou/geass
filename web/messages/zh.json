@@ -33,7 +33,10 @@
     "perkCollect": "收藏和片单",
     "display": "显示",
     "keys": "按 <kbd>/</kbd> 搜索 · <kbd>Esc</kbd> 关闭",
-    "siteName": "geass 网页版"
+    "siteName": "geass 网页版",
+    "public": "公开",
+    "searchPrivate": "在私密空间里搜",
+    "veil": "遮住内容"
   },
   "mediaType": {
     "anime": "动画",
@@ -222,7 +225,6 @@
       "ban": "封禁",
       "countShort": "{n} 人"
     },
-    "privateMine": "我的私密",
     "unknownDay": "日期未知",
     "collectionsReadonly": "片单的新建、改名和加入在 App 里做；网页上可以查看，也可以把作品移出手建的片单。",
     "auto": "自动",
@@ -319,7 +321,19 @@
       "language": "语言",
       "resolution": "清晰度",
       "rating": "评分",
-      "imdb": "IMDb"
+      "imdb": "IMDb",
+      "code": "番号",
+      "actress": "主演",
+      "actor": "出演",
+      "maker": "厂牌",
+      "label": "品牌",
+      "series": "系列",
+      "volume": "卷号"
+    },
+    "infoOf": {
+      "uraanime": {
+        "maker": "制作"
+      }
     },
     "count": {
       "episodes": "{n} 集",
@@ -351,27 +365,45 @@
       "studio": "工作室",
       "director": "导演",
       "actor": "主演",
-      "actress": "女优",
+      "actress": "主演",
       "series": "系列",
-      "maker": "厂商",
+      "maker": "厂牌",
       "country": "国家 / 地区",
       "tag": "标签",
       "artist": "歌手",
       "category": "分类",
-      "season": "季度"
+      "season": "季度",
+      "author": "作者",
+      "label": "品牌"
+    },
+    "facetOf": {
+      "uraanime": {
+        "maker": "制作"
+      },
+      "clip": {
+        "actor": "出演"
+      }
     },
     "related": {
       "sameSeason": "同一季度",
       "sameStudio": "同一工作室",
       "sameTags": "同题材",
       "sameActor": "同一主演",
-      "sameActress": "同一女优",
+      "sameActress": "同一主演",
       "sameDirector": "同一导演",
       "sameCountry": "同一国家 / 地区",
       "sameSeries": "同一系列",
-      "sameMaker": "同一厂商",
+      "sameMaker": "同一厂牌",
       "sameArtist": "同一歌手",
       "sameCategory": "同一分类"
+    },
+    "relatedOf": {
+      "uraanime": {
+        "sameMaker": "同一制作"
+      },
+      "clip": {
+        "sameActor": "同一出演"
+      }
     },
     "unavailable": "暂时不能播放",
     "progressUnavailable": "进度暂时取不到，这次播放不记进度。刷新后会再试。",
@@ -509,14 +541,10 @@
     },
     "sub": {
       "all": "全部",
-      "audio_drama": "音声",
+      "audio_drama": "有声剧",
       "hanmai": "喊麦"
     },
-    "typeHeading": "类型",
     "tagHeading": "题材",
-    "facet": {
-      "actress": "主演"
-    },
     "expand": "展开全部 {n} 个 ▾",
     "collapse": "收起 ▴",
     "minutes": "{n} 分钟",
@@ -550,10 +578,6 @@
         "all": "片库里的剧集都在这一页"
       }
     },
-    "sortHint": {
-      "added": "最近加入片库的在前",
-      "released": "按发布日，最新的在前"
-    },
     "seasonFact": "{year} 年{season}有 {n} 部新番",
     "releasedFact": "最新上映的是《{title}》",
     "seasonAll": "按季度看全部",
@@ -583,18 +607,117 @@
   },
   "private": {
     "veil": {
-      "title": "隐私遮罩",
-      "hint": "内容已模糊，防止旁人瞥到。离开 10 分钟后会重新模糊。",
+      "title": "内容先遮着",
+      "hint": "点一下才显示。离开超过 10 分钟再回来，或者点「遮住内容」，会重新遮上。",
       "reveal": "显示内容",
-      "notSecurity": "这只防旁人瞥到，不是安全措施。"
+      "notSecurity": "这只防旁边的人瞥到，不是安全措施：没有权限的账号拿不到这里的任何数据。",
+      "cover": "遮住内容"
     },
-    "label": "私密",
     "title": "私密空间",
-    "home": "首页",
+    "home": {
+      "continue": "接着看",
+      "allHistory": "全部历史",
+      "actress": "主演",
+      "byWorks": "作品多的在前",
+      "allActress": "全部主演",
+      "series": "里番的系列",
+      "byVolumes": "卷数多的在前",
+      "allSeries": "全部系列",
+      "byTag": "按题材逛",
+      "byTagSub": "点一个题材看全部",
+      "voice": "音声",
+      "voiceSub": "{n} 集 · {s} 个系列",
+      "allVoice": "全部音声",
+      "row": {
+        "released": "{kind} · 最新发布",
+        "recent": "{kind} · 最新入库"
+      },
+      "rowSub": {
+        "released": "按发布日",
+        "recent": "按放进片库的时间"
+      },
+      "namedSub": {
+        "released": "{n} 部",
+        "recent": "{n} 部 · 最新入库"
+      },
+      "allOf": "全部{kind}",
+      "allN": "全部 {n} 部",
+      "all": "全部"
+    },
     "mine": "我的私密",
-    "search": "搜索",
     "onlyYou": "只有你看得到",
-    "homeSub": "AV、里番、3D、短剧和音声；和公开片库分开，搜索、历史、收藏也各记各的"
+    "homeSub": "AV、里番、3D、短剧和音声；和公开片库分开，搜索、历史、收藏也各记各的",
+    "homeNav": "私密首页",
+    "homeLabel": "私密空间首页",
+    "backPublic": "回公开片库",
+    "newN": "新 {n}",
+    "footerTagline": "私密空间：只有你看得到。和公开片库分开，搜索、历史、收藏各记各的。",
+    "footerKeys": "按 <kbd>/</kbd> 在私密空间里搜 · <kbd>Esc</kbd> 关闭",
+    "footerSite": "geass 网页版 · 私密空间",
+    "card": {
+      "castMore": "{names} 等 {n} 人",
+      "epsN": "{n} 集",
+      "volumeN": "第 {n} 卷",
+      "episodeN": "第 {n} 集",
+      "volumesN": "{n} 卷"
+    },
+    "banner": {
+      "label": "今天的几部",
+      "pick": "换一部",
+      "detail": "详情",
+      "kind": {
+        "today": "今天",
+        "recent": "新入库",
+        "released": "最新发布"
+      }
+    },
+    "library": {
+      "worksOf": "部{kind}",
+      "episodesOf": "集{kind}",
+      "yearTip": "{year} 年：{detail}",
+      "byYear": "按发行年份"
+    },
+    "views": {
+      "home": "推荐",
+      "released": "最新发布",
+      "recent": "最新入库"
+    },
+    "viewsOf": {
+      "threed": {
+        "released": "全部"
+      }
+    },
+    "viewHint": {
+      "released": "按发布日，新的在前",
+      "recent": "按放进片库的时间，新的在前",
+      "all": "最新入库的在前",
+      "actress": "作品多的在前",
+      "series": "卷数多的在前",
+      "maker": "作品多的在前",
+      "studio": "作品多的在前"
+    },
+    "yearsSpan": "{span} 年",
+    "allOf": "全部{name}",
+    "seriesHeading": "系列",
+    "seriesSub": "系列 · {n} 部",
+    "listSep": "、",
+    "facet": {
+      "mostlyFrom": "多出自 {names}",
+      "coStars": "一起出演过",
+      "episodesN": "{n} 集"
+    },
+    "voice": {
+      "episodesN": "{n} 集",
+      "sub": "{s} 个系列 · {a} 位作者",
+      "series": "系列",
+      "seriesSub": "{n} 个 · 组内按集号",
+      "singles": "单篇"
+    },
+    "work": {
+      "volumes": "这一系列",
+      "volumesN": "{n} 卷",
+      "jacket": "完整封套"
+    }
   },
   "search": {
     "title": "搜索",
@@ -605,14 +728,16 @@
     "searching": "正在搜…",
     "count": "{n} 个结果",
     "titlePrivate": "私密搜索",
-    "placeholderPrivate": "搜索私密内容 …",
-    "hintPrivate": "在私密区里搜索，结果只包含私密内容，同样受隐私遮罩保护。",
+    "placeholderPrivate": "在私密空间里搜番号、片名、主演或系列",
+    "hintPrivate": "输入番号、片名、主演或系列。私密空间的结果只在这里出现，不和公开片库混在一页。",
     "allTypes": "全部类型",
     "allN": "全部 {n} 个",
     "domain": "范围",
     "public": "公开片库",
     "private": "私密空间",
-    "failed": "搜索没有成功，请再试一次。"
+    "failed": "搜索没有成功，请再试一次。",
+    "actresses": "主演",
+    "emptyPrivate": "私密空间里没有找到「{q}」。换个词，或者按主演、系列去翻。"
   },
   "home": {
     "today": "今日一影",
@@ -673,7 +798,10 @@
     "sameSeries": "同一系列",
     "episodes": "{n} 集",
     "thisOne": "本集",
-    "introInPrivate": "在私密区里打开播放器可查看简介。"
+    "introInPrivate": "在私密区里打开播放器可查看简介。",
+    "thisEpisode": "这一集",
+    "authorMore": "{author} 的单篇",
+    "rules": "音声不续播、不记播放记录、不能收藏。走全站的播放条；离开私密空间后，播放条上只显示「音声」两个字。"
   },
   "notFound": {
     "title": "这个地址下没有东西",

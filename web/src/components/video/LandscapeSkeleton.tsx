@@ -1,12 +1,10 @@
 /**
- * 横版卡片架的占位: 一排与真实横版卡同形同大的块 (字压在图上, 所以只有画框)。
- * mediaType 给了就按这一类封面的原比例 (横版封面卡), 不给就是 16:9。
+ * 横版卡片架的占位: 一排与真实横版卡 (16:9) 同形同大的块 (字压在图上, 所以只有画框)。
  */
-import type { MediaType } from "@/api/v2/generated/model";
-import { BlockSkeleton, Shelf, coverAspect } from "@/components/desk";
+import { BlockSkeleton, Shelf } from "@/components/desk";
 
-export function LandscapeSkeleton({ mediaType, count = 6 }: { mediaType?: MediaType; count?: number }) {
-  const aspect = mediaType ? coverAspect(mediaType) : 16 / 9;
+export function LandscapeSkeleton({ count = 6 }: { count?: number }) {
+  const aspect = 16 / 9;
   return (
     <div aria-busy="true">
       <Shelf

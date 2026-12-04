@@ -2,8 +2,6 @@ package av
 
 import (
 	"context"
-	"sort"
-	"strings"
 
 	"github.com/bukahou/geass/internal/media/shared"
 )
@@ -32,8 +30,10 @@ type Service interface {
 	ListByIDs(ctx context.Context, ids []int64) ([]*AV, error)
 
 	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
-	ListByActress(ctx context.Context, actress string, page, pageSize int) (*Page, error)
-	ListByMaker(ctx context.Context, maker string, page, pageSize int) (*Page, error)
+	// ListByActress / ListByMaker / ListBySeries: tagIDs 非空时再按标签 AND 筛。
+	ListByActress(ctx context.Context, actress string, tagIDs []int64, page, pageSize int) (*Page, error)
+	ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error)
+	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
@@ -49,8 +49,14 @@ type Service interface {
 	// ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新发布那部的第一张剧照, 没有取封面)。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+	// ListFacetStats 维度取值 + 作品数 + 配图 (见 shared.AggregateFacetStats)。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	// GetFacetSummary 维度取值的说明。
+	GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error)
+	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListActresses 取 av 演员列表 (去重)。
 	ListActresses(ctx context.Context) ([]string, error)
 	// ListActressCounts 主演 + 作品数: 合演按逗号拆开后各记 1 部, 作品数倒序、同数按名字升序。
@@ -137,9 +143,9 @@ func (s *service) ListAll(ctx context.Context, page, pageSize int) (*Page, error
 	return result, nil
 }
 
-func (s *service) ListByActress(ctx context.Context, actress string, page, pageSize int) (*Page, error) {
+func (s *service) ListByActress(ctx context.Context, actress string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
-		return s.repo.ListByActress(ctx, actress, offset, limit)
+		return s.repo.ListByActress(ctx, actress, tagIDs, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -149,9 +155,15 @@ func (s *service) ListByActress(ctx context.Context, actress string, page, pageS
 	return result, nil
 }
 
-func (s *service) ListByMaker(ctx context.Context, maker string, page, pageSize int) (*Page, error) {
+func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
+		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
+	})
+}
+
+func (s *service) ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
-		return s.repo.ListByMaker(ctx, maker, offset, limit)
+		return s.repo.ListByMaker(ctx, maker, tagIDs, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -250,54 +262,41 @@ func (s *service) ListActresses(ctx context.Context) ([]string, error) {
 
 // ActressCount 是一位主演及其作品数。
 type ActressCount struct {
-	Name  string
-	Count int
+	Name     string
+	Count    int
+	ImageURL string // 她最新发布那部的封面完整 URL; 没有为空串
 }
 
-// ListActressCounts 主演 + 作品数。
+// ListActressCounts 主演 + 作品数 + 配图。
 //
 // ⭐ 拆分合演是本模块的领域规则: 原串 "鷲尾めい, 凪ひかる" (逗号后带空格, 实测写法)
-// 拆成两位, 各记该原串的行数。⛔ 不交给网关 / 前端 —— 各拆一遍必然漂移。
+// 拆成两位, 各记一部。⛔ 不交给网关 / 前端 —— 各拆一遍必然漂移。
+// 计数、排序 (count DESC, name ASC)、配图与维度统计的 DimActress 是同一份实现 (shared.AggregateFacetStats)。
 func (s *service) ListActressCounts(ctx context.Context, limit int) ([]ActressCount, error) {
-	rows, err := s.repo.ListActressRowCounts(ctx)
+	stats, err := s.ListFacetStats(ctx, shared.DimActress, "", limit)
 	if err != nil {
 		return nil, err
 	}
-	return aggregateActressCounts(rows, limit), nil
+	out := make([]ActressCount, 0, len(stats))
+	for _, st := range stats {
+		out = append(out, ActressCount{Name: st.Value, Count: st.Count, ImageURL: st.Image})
+	}
+	return out, nil
 }
 
-// aggregateActressCounts 拆分合演 + 按人合计 + 排序 + 截断 (纯函数, 便于测试)。
-//
-// ⚠️ 排序是 (count DESC, name ASC) 全序: 只按 count 的话同数主演每次顺序可能不同,
-// 客户端"取前 N"会因此抖动 (与 ListUsedTagCounts 同一理由)。
-// ⚠️ 同一原串里重复的名字 ("A, A") 只记一次 —— 一部作品不能给同一人记两部。
-func aggregateActressCounts(rows []ActressRowCount, limit int) []ActressCount {
-	totals := map[string]int{}
-	for _, r := range rows {
-		seen := map[string]bool{}
-		for _, part := range strings.Split(r.Actress, ",") {
-			name := strings.TrimSpace(part)
-			if name == "" || seen[name] {
-				continue
-			}
-			seen[name] = true
-			totals[name] += r.Count
-		}
-	}
-	out := make([]ActressCount, 0, len(totals))
-	for name, n := range totals {
-		out = append(out, ActressCount{Name: name, Count: n})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Count != out[j].Count {
-			return out[i].Count > out[j].Count
-		}
-		return out[i].Name < out[j].Name
-	})
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
-	}
-	return out
+// ListFacetStats 见接口注释。
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
+
+// GetFacetSummary 见接口注释。
+func (s *service) GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, dim, value, summarySource.CastSep)
+}
+
+// ListReleaseYearCounts 透传 repo。
+func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return s.repo.ListReleaseYearCounts(ctx)
 }
 
 // ListUsedX 透传 repo, 取主表筛选维度在用值。
@@ -378,11 +377,26 @@ func (s *service) toDetail(ctx context.Context, a *AV) (*AVDetail, error) {
 // (媒体 URL 一律后端拼接)。drama 用的是不带 jp- 前缀的模板。
 const stillPattern = "stills/jp-%d.jpg"
 
+// enrichCoverURL 拼封面与横版图 (第一张剧照) 的完整 URL。
 func (s *service) enrichCoverURL(a *AV) {
 	if a == nil {
 		return
 	}
 	a.CoverURL = s.urlBuilder.BuildCoverURL(a.CoverURL)
+	a.BackdropURL = s.urlBuilder.BuildFirstStillURL(a.MediaFolder, stillPattern, a.StillsCount)
+}
+
+// imagesOf 一批作品的配图: 第一张剧照, 没有剧照取封面 (标签配图用)。
+func (s *service) imagesOf(ctx context.Context, ids []int64) (map[int64]string, error) {
+	items, err := s.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(items))
+	for _, a := range items {
+		out[a.ID] = shared.FirstNonEmpty(a.BackdropURL, a.CoverURL)
+	}
+	return out, nil
 }
 
 // buildURL: av 是单集型, 用 BuildSingleEpisodeURL (无 episode_num)。
@@ -393,7 +407,7 @@ func (s *service) buildURL(a *AV) string {
 	return s.urlBuilder.BuildSingleEpisodeURL(a.MediaFolder, a.MediaFormat)
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数 + 配图 (见 shared.TagCountsWithImages)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.TagCountsWithImages(ctx, s.repo, limit, s.imagesOf)
 }

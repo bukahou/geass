@@ -1,0 +1,428 @@
+package shared
+
+import (
+	"context"
+	"errors"
+	"sort"
+	"strings"
+
+	"gorm.io/gorm"
+
+	"github.com/bukahou/geass/internal/namelist"
+)
+
+// FacetDim 维度。与契约 facet.v1.Dim 一一对应 (翻译在 facetproto.go), 各类型的仓储用它查自己的列描述。
+type FacetDim int
+
+const (
+	DimActress FacetDim = iota + 1
+	DimActor
+	DimMaker
+	DimStudio
+	DimSeries
+	DimAuthor
+)
+
+// MatchMode 维度值怎么匹配。
+//
+// ⭐ 这是 ListBy<维度>、维度页说明、组合筛选共用的【唯一】匹配规则 —— 列表与说明各写一个 WHERE 时,
+// 说明里的「48 部」与点进去的列表迟早对不上。
+type MatchMode int
+
+const (
+	// MatchExact col = ? (系列名 / 工作室这类完整串)。
+	MatchExact MatchMode = iota
+	// MatchContains col LIKE '%v%' (沿用 av 主演 / 厂牌、里番系列 / 制作的既有口径)。
+	MatchContains
+	// MatchCommaSet FIND_IN_SET(?, col) —— 逗号多值列里精确等于某一项 (clip 出演)。
+	MatchCommaSet
+	// MatchSepList 按 Sep 拆开后精确等于某一项 (voice 作者, 分隔符是「、」, FIND_IN_SET 用不上)。
+	MatchSepList
+)
+
+// DimColumn 一个维度落在哪一列、怎么匹配、多值时怎么拆。
+//
+// ⛔ Column 会拼进 SQL (列名不能走绑定参数), 只能由各仓储用常量给出。
+type DimColumn struct {
+	Column string
+	Match  MatchMode
+	// Sep 多值列的分隔符; 空串 = 单值列。
+	Sep string
+	// Person 人名维度: 维度页说明给「一起出演过的人」。
+	Person bool
+}
+
+// Where 加上「这一列匹配 value」的条件。
+func (c DimColumn) Where(q *gorm.DB, value string) *gorm.DB {
+	switch c.Match {
+	case MatchContains:
+		return q.Where(c.Column+" LIKE ?", LikeContains(value))
+	case MatchCommaSet:
+		return q.Where("FIND_IN_SET(?, "+c.Column+")", value)
+	case MatchSepList:
+		// 两端补上分隔符后找「分隔符 + 名字 + 分隔符」, 只命中完整的一项。
+		return q.Where("CONCAT(?, "+c.Column+", ?) LIKE ?", c.Sep, c.Sep, "%"+c.Sep+likeEscaper.Replace(value)+c.Sep+"%")
+	default:
+		return q.Where(c.Column+" = ?", value)
+	}
+}
+
+// Values 一部作品在这一列上的取值: 多值列按 Sep 拆开 (namelist.Split), 单值列是去两侧空白的整串。
+func (c DimColumn) Values(raw string) []string {
+	if c.Sep != "" {
+		return namelist.Split(raw, c.Sep)
+	}
+	if v := strings.TrimSpace(raw); v != "" {
+		return []string{v}
+	}
+	return nil
+}
+
+// WhereHasAllTags 加「同时含全部这些标签」(AND) 的条件; ids 为空时原样返回。
+//
+// ⛔ joinTable / fk 会拼进 SQL, 只能是常量。主表的主键列名按 idColumn 给 (连表查询时要带表名)。
+func WhereHasAllTags(q, db *gorm.DB, joinTable, fk, idColumn string, ids []int64) *gorm.DB {
+	if len(ids) == 0 {
+		return q
+	}
+	sub := db.Table(joinTable).
+		Select(fk).
+		Where("tag_id IN ?", ids).
+		Group(fk).
+		Having("COUNT(DISTINCT tag_id) = ?", len(ids))
+	return q.Where(idColumn+" IN (?)", sub)
+}
+
+// ===== 维度取值统计 (排名带配图) =====
+
+// FacetSource 一张表取统计素材时各项用哪一列。⛔ 全部拼进 SQL, 只能是常量。
+type FacetSource struct {
+	Table string
+	// CoverExpr 封面相对路径的列 (没有封面的类型写 "''")。
+	CoverExpr string
+	// YearExpr 发行年 (没有可靠发行日的类型写 "0")。
+	YearExpr string
+	// VolumeExpr 卷号 (没有卷号的类型写 "0")。
+	VolumeExpr string
+	// MakerExpr 系列统计里「制作 / 工作室」取哪一列 (没有写 "''")。
+	MakerExpr string
+	// OrderExpr 新的在前的全序, 如 "release_date DESC, id DESC"。配图取排在最前且有封面的那部。
+	OrderExpr string
+}
+
+// FacetWork 统计用的一部作品 (窄行)。Cover 在仓储层是相对路径。
+type FacetWork struct {
+	ID     int64  `gorm:"column:id"`
+	Raw    string `gorm:"column:raw"`
+	Cover  string `gorm:"column:cover"`
+	Year   int    `gorm:"column:y"`
+	Volume int32  `gorm:"column:vol"`
+	Maker  string `gorm:"column:mk"`
+}
+
+// ListFacetWorks 取这一列有值的全部作品的窄行, 按 src.OrderExpr 排好 (新的在前)。
+//
+// ⭐ 一条 SQL, 只读六个短列; 私密各表都在千行以内, 拆分、计数、挑图在 Go 里做 (AggregateFacetStats)。
+// ⛔ 不按取值逐个回库 (N+1)。多值列 (逗号 / 顿号拼接) 在 SQL 里也拆不干净。
+func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimColumn) ([]FacetWork, error) {
+	var out []FacetWork
+	err := db.WithContext(ctx).
+		Table(src.Table).
+		Select("id, " + col.Column + " AS raw, COALESCE(" + src.CoverExpr + ", '') AS cover, " +
+			"COALESCE(" + src.YearExpr + ", 0) AS y, COALESCE(" + src.VolumeExpr + ", 0) AS vol, " +
+			"COALESCE(" + src.MakerExpr + ", '') AS mk").
+		Where(col.Column + " IS NOT NULL AND " + col.Column + " <> ''").
+		Order(src.OrderExpr).
+		Find(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// FacetStat 维度的一个取值。Image / Images 在 AggregateFacetStats 出来时是相对路径,
+// service 经 FacetStatImagesToURLs 拼成完整 URL。
+type FacetStat struct {
+	Value     string
+	Count     int
+	Image     string
+	Images    []string
+	Maker     string
+	FirstYear int
+	LastYear  int
+}
+
+// seriesImageMax 系列项带前几卷的封面 (客户端叠成一叠)。
+const seriesImageMax = 3
+
+// AggregateFacetStats 按取值计数并挑图。works 须是 ListFacetWorks 的顺序 (新的在前)。
+//
+// 规则:
+//   - 计数: 多值列拆开后每人各记一部, 单值列按整串 (DimColumn.Values)。
+//   - 配图: 最新一部有封面的那部的封面 (新的在前, 第一个有封面的)。
+//   - 年份跨度: 这些作品里已知发行年的最小 / 最大值。
+//   - 系列 (series=true) 另给: 卷号正序 (无卷号的排后、同卷号 id 正序) 的前三卷封面, 与最新一部的制作。
+//   - keyword 非空时只留取值包含它的 (不分大小写)。
+//   - 顺序 (count DESC, value ASC) —— 全序, 两次请求顺序一致; limit <= 0 = 全部。
+func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword string, limit int) []FacetStat {
+	kw := strings.ToLower(strings.TrimSpace(keyword))
+	type agg struct {
+		stat    FacetStat
+		members []FacetWork
+	}
+	index := map[string]*agg{}
+	var order []*agg
+	for _, w := range works {
+		for _, v := range col.Values(w.Raw) {
+			if kw != "" && !strings.Contains(strings.ToLower(v), kw) {
+				continue
+			}
+			a, ok := index[v]
+			if !ok {
+				a = &agg{stat: FacetStat{Value: v}}
+				index[v] = a
+				order = append(order, a)
+			}
+			s := &a.stat
+			s.Count++
+			if s.Image == "" && w.Cover != "" {
+				s.Image = w.Cover
+			}
+			if s.Maker == "" && w.Maker != "" {
+				s.Maker = w.Maker
+			}
+			if w.Year > 0 {
+				if s.FirstYear == 0 || w.Year < s.FirstYear {
+					s.FirstYear = w.Year
+				}
+				if w.Year > s.LastYear {
+					s.LastYear = w.Year
+				}
+			}
+			if series {
+				a.members = append(a.members, w)
+			}
+		}
+	}
+	out := make([]FacetStat, 0, len(order))
+	for _, a := range order {
+		s := a.stat
+		if series {
+			s.Images = firstVolumeCovers(a.members, seriesImageMax)
+		} else {
+			s.Maker = ""
+		}
+		out = append(out, s)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Value < out[j].Value
+	})
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out
+}
+
+// firstVolumeCovers 卷号正序的前 n 卷封面 (没有封面的跳过)。无卷号 (0) 的排在有卷号的后面, 同卷号按 id 正序。
+func firstVolumeCovers(members []FacetWork, n int) []string {
+	sorted := append([]FacetWork(nil), members...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		a, b := sorted[i], sorted[j]
+		if (a.Volume == 0) != (b.Volume == 0) {
+			return b.Volume == 0
+		}
+		if a.Volume != b.Volume {
+			return a.Volume < b.Volume
+		}
+		return a.ID < b.ID
+	})
+	var out []string
+	for _, w := range sorted {
+		if w.Cover == "" {
+			continue
+		}
+		out = append(out, w.Cover)
+		if len(out) == n {
+			break
+		}
+	}
+	return out
+}
+
+// FacetStatImagesToURLs 把配图相对路径原地拼成完整 URL 并返回 stats (空路径保持空串)。
+func FacetStatImagesToURLs(stats []FacetStat, b *URLBuilder) []FacetStat {
+	for i := range stats {
+		stats[i].Image = b.BuildCoverURL(stats[i].Image)
+		for j := range stats[i].Images {
+			stats[i].Images[j] = b.BuildCoverURL(stats[i].Images[j])
+		}
+	}
+	return stats
+}
+
+// ===== 维度取值的说明 (维度页头部) =====
+
+// SummarySource 维度页说明取哪几列。⛔ 全部拼进 SQL, 只能是常量。
+type SummarySource struct {
+	Table string
+	// IDColumn 主键列 (连表的表要带表名)。
+	IDColumn string
+	// YearExpr 发行年 (发行日不可靠或没有的类型写 "0", 说明里就不给年份跨度)。
+	YearExpr string
+	// MakerExpr 厂牌 / 制作 / 工作室 (没有写 "''")。
+	MakerExpr string
+	// CastExpr 人名列 (没有写 "''"), 按 CastSep 拆。
+	CastExpr string
+	CastSep  string
+}
+
+// SummaryWork 说明用的一部作品 (窄行)。
+type SummaryWork struct {
+	ID    int64  `gorm:"column:id"`
+	Year  int    `gorm:"column:y"`
+	Maker string `gorm:"column:mk"`
+	Cast  string `gorm:"column:cast"`
+}
+
+// ListSummaryWorks 取匹配 value 的全部作品的窄行 —— 匹配条件就是 ListBy<维度> 的那一个 (DimColumn.Where)。
+func ListSummaryWorks(ctx context.Context, db *gorm.DB, src SummarySource, col DimColumn, value string) ([]SummaryWork, error) {
+	q := db.WithContext(ctx).
+		Table(src.Table).
+		Select(src.IDColumn + " AS id, COALESCE(" + src.YearExpr + ", 0) AS y, " +
+			"COALESCE(" + src.MakerExpr + ", '') AS mk, COALESCE(" + src.CastExpr + ", '') AS cast")
+	var out []SummaryWork
+	if err := col.Where(q, value).Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// NameCount 一个名字与作品数。
+type NameCount struct {
+	Name  string
+	Count int
+}
+
+// FacetSummary 维度取值的说明。Tags 由调用方另取 (TagCountsOfIDs) 后填入。
+type FacetSummary struct {
+	Count     int
+	FirstYear int
+	LastYear  int
+	TopMakers []NameCount
+	CoStars   []NameCount
+	Tags      []TagCount
+}
+
+// 说明里各列表的上限。
+const (
+	summaryMakerMax  = 2
+	summaryCoStarMax = 8
+	// SummaryTagMax 说明里的标签上限 (调用方取标签时用)。
+	SummaryTagMax = 12
+)
+
+// Summarize 由作品窄行算出说明 (纯函数)。
+//
+//   - withMakers: 维度本身是厂牌 / 工作室时传 false (「常在的厂牌」就是它自己, 不给)。
+//   - 人名维度 (col.Person) 给一起出演过的人: 拆 Cast 后去掉 self, 每人记部数。
+//   - 两个名单的顺序都是 (count DESC, name ASC)。
+func Summarize(works []SummaryWork, col DimColumn, castSep, self string, withMakers bool) FacetSummary {
+	s := FacetSummary{Count: len(works)}
+	makers := map[string]int{}
+	cast := map[string]int{}
+	for _, w := range works {
+		if w.Year > 0 {
+			if s.FirstYear == 0 || w.Year < s.FirstYear {
+				s.FirstYear = w.Year
+			}
+			if w.Year > s.LastYear {
+				s.LastYear = w.Year
+			}
+		}
+		if m := strings.TrimSpace(w.Maker); withMakers && m != "" {
+			makers[m]++
+		}
+		if col.Person && castSep != "" {
+			for _, name := range namelist.Split(w.Cast, castSep) {
+				if name != self {
+					cast[name]++
+				}
+			}
+		}
+	}
+	s.TopMakers = topNames(makers, summaryMakerMax)
+	s.CoStars = topNames(cast, summaryCoStarMax)
+	return s
+}
+
+func topNames(counts map[string]int, n int) []NameCount {
+	out := make([]NameCount, 0, len(counts))
+	for name, c := range counts {
+		out = append(out, NameCount{Name: name, Count: c})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Name < out[j].Name
+	})
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
+}
+
+// TagCountsOfIDs 这些作品身上的标签与作品数, (count DESC, tag_id ASC), 最多 limit 个。
+// ⛔ joinTable / fk 会拼进 SQL, 只能是常量。
+func TagCountsOfIDs(ctx context.Context, db *gorm.DB, joinTable, fk string, ids []int64, limit int) ([]TagCount, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var out []TagCount
+	err := db.WithContext(ctx).
+		Table(joinTable).
+		Select("tag_id, COUNT(*) AS n").
+		Where(fk+" IN ?", ids).
+		Group("tag_id").
+		Order("n DESC, tag_id ASC").
+		Limit(limit).
+		Scan(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// SummaryWorkIDs 取作品 id (给 TagCountsOfIDs)。
+func SummaryWorkIDs(works []SummaryWork) []int64 {
+	ids := make([]int64, 0, len(works))
+	for _, w := range works {
+		ids = append(ids, w.ID)
+	}
+	return ids
+}
+
+// ErrDimUnsupported 这个类型没有这个维度 (api 层映射成 InvalidArgument)。
+var ErrDimUnsupported = errors.New("不支持的维度")
+
+// DimColumnOf 从各类型的维度表里取列描述; 表里没有 → ErrDimUnsupported。
+func DimColumnOf(table map[FacetDim]DimColumn, dim FacetDim) (DimColumn, error) {
+	c, ok := table[dim]
+	if !ok {
+		return DimColumn{}, ErrDimUnsupported
+	}
+	return c, nil
+}
+
+// FirstNonEmpty 返回第一个非空串; 都空返回空串。
+func FirstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}

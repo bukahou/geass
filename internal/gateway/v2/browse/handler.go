@@ -315,8 +315,9 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 
 // ===== uraanime =====
 
-// GetUraanimeRelated GET /api/v2/browse/uraanime/{id}/related — 同系列 / 同工作室 / 同题材。
+// GetUraanimeRelated GET /api/v2/browse/uraanime/{id}/related — 同片商 / 同题材。
 //
+// ⭐ 不出「同一系列」: 同系列的各卷由详情的 volumes 给 (卷号正序, 含本卷), 两处都出就是同一排作品出现两次。
 // ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 组 (整组省略, 见 buildGroups)。
 func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRelatedRequestObject) (api.GetUraanimeRelatedResponseObject, error) {
 	id := req.Id
@@ -325,23 +326,10 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 		return nil, err
 	}
 	d := self.Msg.GetDetail()
-	u := d.GetUraAnime()
-	series, maker := u.GetSeries(), u.GetMaker()
+	maker := d.GetUraAnime().GetMaker()
 	tagIDs := d.GetTagIds()
 
 	gs := []group{
-		{
-			key: "sameSeries", label: "同一系列", value: series,
-			field: api.FacetFieldSeries, typ: api.MediaTypeUraanime,
-			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.UraAnime.ListBySeries(ctx, client.NewMediaRequest(ctx,
-					&uraanimev1.ListBySeriesRequest{Series: series, Page: 1, PageSize: relatedPage}))
-				if err != nil {
-					return nil, err
-				}
-				return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()), nil
-			},
-		},
 		{
 			// ⭐ 2026-09-12 由 sameStudio 改为 sameMaker, 与 av 那一组对齐
 			// (av 早就是 sameMaker/「同一片商」) —— 里番这一列装的一直是发行商。
@@ -381,10 +369,11 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 
 // ===== threed =====
 
-// GetThreedRelated GET /api/v2/browse/threed/{id}/related — 同系列 / 同社团 / 同题材。
+// GetThreedRelated GET /api/v2/browse/threed/{id}/related — 同社团 / 同题材。
 //
 // ⭐ 2026-10-05 起 studio 全量有值 (网友作品写作者名), 下游补了 ListByStudio / ListBySeries。
-// 顺序: 同系列 (前後編, 最相关) → 同社团 → 同题材。
+// ⭐ 不出「同一系列」: 同系列的各卷 (前後編) 由详情的 volumes 给, 两处都出就是同一排作品出现两次。
+// 顺序: 同社团 → 同题材。
 func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelatedRequestObject) (api.GetThreedRelatedResponseObject, error) {
 	id := req.Id
 	self, err := h.media.Threed.GetByID(ctx, client.NewMediaRequest(ctx, &threedv1.GetByIDRequest{Id: id}))
@@ -393,21 +382,9 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 	}
 	d := self.Msg.GetDetail()
 	tagIDs := d.GetTagIds()
-	series, studio := d.GetThreed().GetSeries(), d.GetThreed().GetStudio()
+	studio := d.GetThreed().GetStudio()
 
 	gs := []group{
-		{
-			key: "sameSeries", label: "同一系列", value: series,
-			field: api.FacetFieldSeries, typ: api.MediaTypeThreed,
-			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx,
-					&threedv1.ListBySeriesRequest{Series: series, Page: 1, PageSize: relatedPage}))
-				if err != nil {
-					return nil, err
-				}
-				return shared.CardsFromThreed(r.Msg.GetPage().GetItems()), nil
-			},
-		},
 		{
 			key: "sameStudio", label: "同一社团", value: studio,
 			field: api.FacetFieldStudio, typ: api.MediaTypeThreed,

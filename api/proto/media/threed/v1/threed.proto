@@ -10,6 +10,7 @@ syntax = "proto3";
 package media.threed.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -37,6 +38,8 @@ message Threed {
   bool is_amateur = 14;                       // 派生: source = manual → true (前端别自己判)
   string series = 15;                         // 所属系列; 空 = 不属于系列
   int32 volume = 16;                          // 卷号 (前編=1 後編=2); 0 = 无。⛔ 不是集数
+  // 第一张剧照的完整 URL (卡片的横版图); 没有剧照时为空串。
+  string backdrop_url = 17;
 }
 
 // Episode 是一集的播放信息 (后端用 URLBuilder 拼好的成品 URL)。
@@ -124,6 +127,8 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下最新发布 (同日 id 最大) 那部的第一张剧照, 没有剧照取封面; 都没有为空串。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
@@ -143,6 +148,8 @@ message ListByStudioRequest {
   string studio = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListByStudioResponse { Page page = 1; }
 
@@ -150,8 +157,29 @@ message ListBySeriesRequest {
   string series = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListBySeriesResponse { Page page = 1; }
+
+// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_STUDIO / DIM_SERIES。
+message ListFacetStatsRequest {
+  media.facet.v1.Dim dim = 1;
+  int32 limit = 2;   // <=0 = 全部
+  string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
+}
+message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
+
+// GetFacetSummary: 维度取值的说明。
+message GetFacetSummaryRequest {
+  media.facet.v1.Dim dim = 1;
+  string value = 2;
+}
+message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
+
+// ListReleaseYearCounts: 按发行日的年份统计作品数, 年份升序; 发行日未知的不计。
+message ListReleaseYearCountsRequest {}
+message ListReleaseYearCountsResponse { repeated media.facet.v1.YearCount items = 1; }
 
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -185,6 +213,11 @@ service ThreedService {
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);            // AND 语义
   rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重)
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
+
+  // 维度统计
+  rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
+  rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
+  rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 
   // Tag ID
 

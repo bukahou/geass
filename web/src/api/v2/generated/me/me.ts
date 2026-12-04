@@ -56,6 +56,9 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  * 判据是"开始了但没看完", ⛔ 不是"进度大不大"。
  *
  * ⚠️ 最近一集已看完的作品不在这里, 即使它还有下一集。
+ *
+ * ⭐ domain 缺省 = 案头 (首页): 私密类型的观看【不进】案头 (与 public 等价)。
+ * domain=private (需 content:adult, 否则 403): 只有私密类型 —— 私密首页与「我的私密」那一行用。
  * @summary 继续观看 —— 看了一半、还没看完的
  */
 export const listContinueWatching = (

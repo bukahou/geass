@@ -3,7 +3,7 @@
 /**
  * 一条作品片架 (卡片 + 登录后的小记号), 以及"自己取数"的版本 (加载 / 空 / 失败三态各管各的)。
  *
- * ⭐ 卡的样子 (shape) 由调用方按领域配置给: 竖版卡 / 16:9 横版卡 / 横版封面卡; 横的两种用横版的列宽。
+ * ⭐ 卡的样子 (shape) 由调用方按领域配置给: 竖版卡 / 16:9 横版卡 / 私密的海报卡与横版卡; 列宽跟着卡的样子分档。
  * ⭐ 记号只有「在追」「已收藏」(useCardMarks); 进度线只在「接着看」那一排 (见 ContinueRow)。
  */
 import Link from "next/link";
@@ -13,7 +13,7 @@ import { SectionFailure, SectionSkeleton, Shelf, useSection } from "@/components
 import { useCardMarks } from "@/components/me/useCardMarks";
 import { workHref } from "@/components/shell/routes";
 import type { CardShape } from "@/components/browse/domain";
-import { ShapedCard } from "@/components/browse/ShapedCard";
+import { ShapedCard, ShapedSkeleton, railColsOf } from "@/components/browse/ShapedCard";
 import { LandscapeSkeleton } from "./LandscapeSkeleton";
 import { cardStat, cardSubtitleParts } from "./cardSubtitle";
 
@@ -34,7 +34,8 @@ export function CardRail({
     <Shelf
       items={cards}
       mediaType={mediaType ?? cards[0]?.mediaType}
-      landscape={shape !== "poster"}
+      landscape={shape === "landscape"}
+      cols={railColsOf(shape)}
       itemKey={(card) => `${card.mediaType}-${card.mediaId}`}
       label={label}
       renderItem={(card) => (
@@ -54,7 +55,13 @@ export function CardRail({
 
 /** 一排的占位: 与真实卡片同形 (竖版按这一类的封面比例, 横的按横版卡) */
 export function RailSkeleton({ mediaType, shape = "poster" }: { mediaType: MediaType; shape?: CardShape }) {
-  return shape === "poster" ? <SectionSkeleton mediaType={mediaType} /> : <LandscapeSkeleton mediaType={shape === "cover" ? mediaType : undefined} />;
+  if (shape === "poster") return <SectionSkeleton mediaType={mediaType} />;
+  if (shape === "landscape") return <LandscapeSkeleton />;
+  return (
+    <div aria-busy="true">
+      <Shelf items={[0, 1, 2, 3, 4, 5, 6, 7]} cols={railColsOf(shape)} itemKey={(i) => i} renderItem={() => <ShapedSkeleton shape={shape} mediaType={mediaType} />} />
+    </div>
+  );
 }
 
 /** 自己取数的片架 (段头另有别的东西时用; 整段自己取数用 LoadedShelf): 占位与真卡同形, 失败只重试这一排; 空了不出现 */

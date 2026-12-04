@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 
@@ -12,6 +13,7 @@ import (
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	facetv1 "github.com/bukahou/geass/gen/media/facet/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
@@ -137,6 +139,14 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 
 	results := make([]searchHit, len(types))
 	var wg sync.WaitGroup
+	var actresses []api.ActressCount
+	if offset == 0 && slices.Contains(types, api.MediaTypeAv) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			actresses = h.searchActresses(ctx, q)
+		}()
+	}
 	for i, mt := range types {
 		f := fetchers[mt]
 		if f == nil {
@@ -168,7 +178,31 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 		}
 		groups = append(groups, g)
 	}
-	return api.SearchAll200JSONResponse{Groups: groups}, nil
+	out := api.SearchResult{Groups: groups}
+	if len(actresses) > 0 {
+		out.Actresses = &actresses
+	}
+	return api.SearchAll200JSONResponse(out), nil
+}
+
+// searchActressMax 搜索里「主演」命中最多给几位。
+const searchActressMax = 20
+
+// searchActresses 名字包含关键词的 AV 主演 + 部数 + 配图 (只在私密域的第一页)。
+//
+// ⭐ 匹配、计数、排序都在下游 (av.ListFacetStats 带 keyword, 拆合演的规则与主演目录同一份);
+// 失败 = 这一组省略 (记降级日志), ⛔ 不让整个搜索失败 —— 与各类型分组的降级同一条规矩。
+func (h *Handler) searchActresses(ctx context.Context, q string) []api.ActressCount {
+	stats, err := h.listFacetStats(ctx, api.MediaTypeAv, facetv1.Dim_DIM_ACTRESS, q, searchActressMax)
+	if err != nil {
+		shared.LogDegraded(ctx, "search.actresses", err)
+		return nil
+	}
+	out := make([]api.ActressCount, 0, len(stats))
+	for _, s := range stats {
+		out = append(out, api.ActressCount{Name: s.GetValue(), Count: int(s.GetCount()), ImageUrl: shared.OptStr(s.GetImageUrl())})
+	}
+	return out
 }
 
 // parseTypes 解析 types 过滤器。返回 nil 表示"不过滤"(缺省 = 全部有权看的类型)。

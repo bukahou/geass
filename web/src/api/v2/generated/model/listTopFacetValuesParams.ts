@@ -14,9 +14,9 @@ import type { FacetField } from './facetField';
 export type ListTopFacetValuesParams = {
   field: FacetField;
   /**
-   * 取前几个; 缺省 8, 最大 24
+   * 取前几个; 缺省 8, 最大 200 (目录视图要全量: 主演 / 系列 / 厂牌都在 200 以内)
    * @minimum 1
-   * @maximum 24
+   * @maximum 200
    */
   limit?: number;
 };

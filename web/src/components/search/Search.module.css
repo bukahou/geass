@@ -28,3 +28,7 @@
   .wide, .dense.wide { grid-template-columns: 1fr; gap: 14px; }
   .poster, .dense.poster { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
 }
+
+/* 私密搜索的「主演」: 段头已在 ShelfRow 里, 这里不再出小标题 */
+.hits { margin: 0; }
+.hitsHead { display: none; }

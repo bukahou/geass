@@ -60,5 +60,10 @@ export interface MediaDetail {
      * (工作室 → 导演 → 编剧 → 主演)。没有就省略。
      */
   credits?: Credit[];
+  /**
+     * 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed、且这个系列有两卷以上时给。
+     * ⭐ 给了 volumes 时, /browse/{uraanime|threed}/{id}/related 不再出「同一系列」那一组。
+     */
+  volumes?: MediaCard[];
   myState?: MyMediaState;
 }
