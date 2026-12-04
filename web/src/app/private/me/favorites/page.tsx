@@ -1,5 +1,5 @@
-import { FavoritesPage } from "@/components/me/FavoritesPage";
+import { PrivateFavorites } from "@/components/private/me/PrivateFavorites";
 
 export default function Page() {
-  return <FavoritesPage domain="private" />;
+  return <PrivateFavorites />;
 }

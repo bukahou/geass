@@ -8,6 +8,7 @@ import (
 
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 AVService 的 gRPC handler 层 (实现 avv1connect.AVServiceHandler)。
@@ -65,7 +66,7 @@ func (a *API) ListAll(ctx context.Context, req *connect.Request[avv1.ListAllRequ
 }
 
 func (a *API) ListByActress(ctx context.Context, req *connect.Request[avv1.ListByActressRequest]) (*connect.Response[avv1.ListByActressResponse], error) {
-	p, err := a.svc.ListByActress(ctx, req.Msg.GetActress(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	p, err := a.svc.ListByActress(ctx, req.Msg.GetActress(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -73,11 +74,46 @@ func (a *API) ListByActress(ctx context.Context, req *connect.Request[avv1.ListB
 }
 
 func (a *API) ListByMaker(ctx context.Context, req *connect.Request[avv1.ListByMakerRequest]) (*connect.Response[avv1.ListByMakerResponse], error) {
-	p, err := a.svc.ListByMaker(ctx, req.Msg.GetMaker(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	p, err := a.svc.ListByMaker(ctx, req.Msg.GetMaker(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&avv1.ListByMakerResponse{Page: pageToProto(p)}), nil
+}
+
+func (a *API) ListBySeries(ctx context.Context, req *connect.Request[avv1.ListBySeriesRequest]) (*connect.Response[avv1.ListBySeriesResponse], error) {
+	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListBySeriesResponse{Page: pageToProto(p)}), nil
+}
+
+// ============ 维度统计 ============
+
+func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[avv1.ListFacetStatsRequest]) (*connect.Response[avv1.ListFacetStatsResponse], error) {
+	m := req.Msg
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&avv1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
+}
+
+func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[avv1.GetFacetSummaryRequest]) (*connect.Response[avv1.GetFacetSummaryResponse], error) {
+	sum, err := a.svc.GetFacetSummary(ctx, shared.DimFromProto(req.Msg.GetDim()), req.Msg.GetValue())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&avv1.GetFacetSummaryResponse{Summary: shared.FacetSummaryToProto(sum)}), nil
+}
+
+func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[avv1.ListReleaseYearCountsRequest]) (*connect.Response[avv1.ListReleaseYearCountsResponse], error) {
+	items, err := a.svc.ListReleaseYearCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListReleaseYearCountsResponse{Items: shared.YearCountsToProto(items)}), nil
 }
 
 func (a *API) ListByYear(ctx context.Context, req *connect.Request[avv1.ListByYearRequest]) (*connect.Response[avv1.ListByYearResponse], error) {
@@ -175,7 +211,7 @@ func (a *API) ListActressCounts(ctx context.Context, req *connect.Request[avv1.L
 	}
 	items := make([]*avv1.ActressCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &avv1.ActressCount{Name: r.Name, Count: int32(r.Count)})
+		items = append(items, &avv1.ActressCount{Name: r.Name, Count: int32(r.Count), ImageUrl: r.ImageURL})
 	}
 	return connect.NewResponse(&avv1.ListActressCountsResponse{Items: items}), nil
 }
@@ -233,7 +269,7 @@ func notFound(resource string) error {
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。
 //
-// ⚠️ 出参只有 tag_id 与 count; 名字由网关经 tag 服务解析 (守模块边界)。
+// ⚠️ 出参是 tag_id、count 与配图; 名字由网关经 tag 服务解析 (守模块边界)。
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[avv1.ListUsedTagCountsRequest]) (*connect.Response[avv1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
@@ -241,7 +277,7 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[avv1.L
 	}
 	items := make([]*avv1.TagCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &avv1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+		items = append(items, &avv1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&avv1.ListUsedTagCountsResponse{Items: items}), nil
 }

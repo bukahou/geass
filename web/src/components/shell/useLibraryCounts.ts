@@ -15,10 +15,10 @@ import { useAuthHydrated } from "@/store/useAuthHydrated";
 
 type Counts = Map<MediaType, number>;
 
-/** counts = 各类作品数; updates = 在追的作品里有新集的部数 (后端只对登录的人给, 访客为 null) */
+/** counts = 各类作品数; updates = 各类在追的作品里有新集的部数 (后端只对登录的人给, 访客没有) */
 interface Overview {
   counts: Counts;
-  updates: number | null;
+  updates: Counts;
 }
 
 let cache: { who: string; promise: Promise<Overview | null> } | null = null;
@@ -30,11 +30,9 @@ function load(who: string): Promise<Overview | null> {
       promise: getLibraryOverview().then(
         (o) => {
           const sections = o?.sections ?? [];
-          const withUpdates = sections.filter((x) => x.updates !== undefined);
           return {
             counts: new Map(sections.map((x) => [x.mediaType, x.count])),
-            // ⭐ 后端按段给「有新集的数量」, 这里只是把各段加起来 —— 纯展示用的合计
-            updates: withUpdates.length ? withUpdates.reduce((n, x) => n + (x.updates ?? 0), 0) : null,
+            updates: new Map(sections.filter((x) => x.updates !== undefined).map((x) => [x.mediaType, x.updates ?? 0])),
           };
         },
         () => {
@@ -67,7 +65,12 @@ export function useLibraryCounts(): Counts | null {
   return useOverview()?.counts ?? null;
 }
 
-/** 在追的作品里有新集的部数 —— 左边栏「在追」旁的记号。取不到 / 访客时为 null, 为 0 时调用方也不显示 */
-export function useUpdatesCount(): number | null {
-  return useOverview()?.updates ?? null;
+/**
+ * 在追的作品里有新集的部数 —— 左边栏「在追」旁的记号。只数这几类 (公开的左边栏数公开的, 私密空间数私密的: 两边的在追各记各的)。
+ * ⭐ 后端按类给「有新集的数量」, 这里只是把这几类加起来 —— 纯展示用的合计。取不到 / 访客时为 null, 为 0 时调用方也不显示。
+ */
+export function useUpdatesCount(types: MediaType[]): number | null {
+  const updates = useOverview()?.updates;
+  const hit = types.filter((mt) => updates?.has(mt));
+  return updates && hit.length ? hit.reduce((n, mt) => n + (updates.get(mt) ?? 0), 0) : null;
 }

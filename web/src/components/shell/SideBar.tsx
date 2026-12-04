@@ -10,11 +10,13 @@
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 import { Bookmark, CalendarDays, Clock, Contrast, Heart, List, Lock, Moon, Sun } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { useAuthStore } from "@/store/authStore";
+import { videoDomain } from "@/components/browse/domains";
 import { Avatar } from "./AccountMenu";
 import { CONTENT_NAV, useCurrentNav } from "./nav";
 import { ME_LINKS, PERM_ADULT, loginHref } from "./routes";
@@ -26,6 +28,8 @@ import s from "./SideBar.module.css";
 /** 「我的」那组的图标; 有哪些入口取自 ME_LINKS (路由清单只此一份) */
 const MINE_ICON: Record<string, typeof Clock> = { history: Clock, follows: Bookmark, favorites: Heart, collections: List, diary: CalendarDays };
 const MINE = ME_LINKS.filter((it) => it.group === "works");
+/** 公开的「在追」只数公开类型的新集 (私密的在私密空间里数) */
+const PUBLIC_TYPES = videoDomain.types.map((x) => x.mediaType);
 
 const THEME_ICON: Record<ThemeChoice, typeof Sun> = { auto: Contrast, light: Sun, dark: Moon };
 
@@ -36,11 +40,9 @@ export function SideBar() {
   const pathname = usePathname();
   const current = useCurrentNav();
   const counts = useLibraryCounts();
-  const updates = useUpdatesCount();
+  const updates = useUpdatesCount(PUBLIC_TYPES);
   const can = usePermissions();
   const authed = useAuthStore((st) => st.isAuthenticated);
-  const user = useAuthStore((st) => st.user);
-  const { choice, choose, cycle } = useTheme();
 
   return (
     <aside className={s.side} aria-label={t("label")}>
@@ -99,38 +101,50 @@ export function SideBar() {
         </>
       )}
 
-      <div className={s.bottom}>
-        {/* ⭐ 点当前那一项 = 换到下一种 —— 图标栏里只露出当前那一个, 靠它循环切换 */}
-        <div className={s.theme} role="group" aria-label={t("appearance")}>
-          {THEME_CHOICES.map((k) => {
-            const Icon = THEME_ICON[k];
-            return (
-              <button key={k} type="button" className={cn(choice === k && s.on)} onClick={() => (choice === k ? cycle() : choose(k))} title={t(`themeShort.${k}`)} aria-label={t(`themeShort.${k}`)} aria-pressed={choice === k}>
-                <Icon aria-hidden />
-              </button>
-            );
-          })}
-        </div>
-        {authed ? (
-          <Link href="/me/profile" className={s.user} title={user?.name || user?.username}>
-            <Avatar className={s.avatar} />
-            <span>
-              <b>{user?.name || user?.username}</b>
-              <small>{t("accountSub")}</small>
-            </span>
-          </Link>
-        ) : (
-          <div className={s.user}>
-            <span className={cn(s.avatar, s.guest)} aria-hidden>
-              {[...t("guest")][0]}
-            </span>
-            <span>
-              <b>{t("guest")}</b>
-              <small>{t("guestSub")}</small>
-            </span>
-          </div>
-        )}
-      </div>
+      <SideBottom />
     </aside>
+  );
+}
+
+/** 左边栏最下面: 外观三选一 + 账号 (私密空间的左边栏也用它, 上面再加一个「遮住内容」) */
+export function SideBottom({ before }: { before?: ReactNode }) {
+  const t = useTranslations("nav");
+  const authed = useAuthStore((st) => st.isAuthenticated);
+  const user = useAuthStore((st) => st.user);
+  const { choice, choose, cycle } = useTheme();
+  return (
+    <div className={s.bottom}>
+      {before}
+      {/* ⭐ 点当前那一项 = 换到下一种 —— 图标栏里只露出当前那一个, 靠它循环切换 */}
+      <div className={s.theme} role="group" aria-label={t("appearance")}>
+        {THEME_CHOICES.map((k) => {
+          const Icon = THEME_ICON[k];
+          return (
+            <button key={k} type="button" className={cn(choice === k && s.on)} onClick={() => (choice === k ? cycle() : choose(k))} title={t(`themeShort.${k}`)} aria-label={t(`themeShort.${k}`)} aria-pressed={choice === k}>
+              <Icon aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+      {authed ? (
+        <Link href="/me/profile" className={s.user} title={user?.name || user?.username}>
+          <Avatar className={s.avatar} />
+          <span>
+            <b>{user?.name || user?.username}</b>
+            <small>{t("accountSub")}</small>
+          </span>
+        </Link>
+      ) : (
+        <div className={s.user}>
+          <span className={cn(s.avatar, s.guest)} aria-hidden>
+            {[...t("guest")][0]}
+          </span>
+          <span>
+            <b>{t("guest")}</b>
+            <small>{t("guestSub")}</small>
+          </span>
+        </div>
+      )}
+    </div>
   );
 }

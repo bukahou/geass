@@ -13,7 +13,7 @@
  *   │         不登录就能看。追番、收藏和记住进度要先登录。                       │
  *   └──────────────────────────────────────────────────────────────────────┘
  *
- * ⭐ 封面按这一类的原比例 (视频竖版 2:3; AV / 里番 3:2、3D / 短片 16:9 时封面列放宽), 点它也是播放。
+ * ⭐ 封面按这一类的原比例 (视频竖版 2:3), 点它也是播放。
  * ⭐ 头图始终是深色的 (压暗的图), 浅色外观下也一样。
  * ⭐ 别名、宣传语、资料行都是后端给的字段, 没有就不画那一行。
  */
@@ -23,7 +23,7 @@ import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Play, Star } from "lucide-react";
 import type { DetailInfoRow, MediaDetail } from "@/api/v2/generated/model";
-import { ASPECT, Button, DeskCover, SIZES, coverAspect, imageAttrs, useMediaTypeLabel } from "@/components/desk";
+import { Button, DeskCover, SIZES, coverAspect, imageAttrs, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { loginHref } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
@@ -77,7 +77,6 @@ export function WorkHero({ detail, pb, toggles, backHref }: WorkHeroProps) {
   const playable = detail.episodes.length > 0;
   const backdrop = card.backdropUrl ?? "";
   const aspect = coverAspect(card.mediaType);
-  const wide = aspect > ASPECT.square;
   const fmt = (r?: DetailInfoRow) => (r ? formatInfoValue(r.kind, r.value, { t, locale }) : null);
 
   // 类别行: 类型 (· 形式) · 国家 · 语言 · 季度 —— 取自后端给的资料行; 没有资料行时国家取 facets (过渡)
@@ -118,9 +117,9 @@ export function WorkHero({ detail, pb, toggles, backHref }: WorkHeroProps) {
           <span aria-hidden>/</span>
           <span>{card.title}</span>
         </nav>
-        <div className={cn(s.main, wide && s.wide)}>
+        <div className={s.main}>
           <button type="button" className={s.poster} onClick={() => pb.play()} disabled={!playable} aria-label={label}>
-            <DeskCover url={card.coverUrl} aspect={aspect} alt={card.title} sizes={wide ? SIZES.heroWide : SIZES.heroPoster} />
+            <DeskCover url={card.coverUrl} aspect={aspect} alt={card.title} sizes={SIZES.heroPoster} />
             {playable && (
               <span className={s.go} aria-hidden>
                 <Play fill="currentColor" strokeWidth={0} />
@@ -134,7 +133,7 @@ export function WorkHero({ detail, pb, toggles, backHref }: WorkHeroProps) {
           </button>
           <div className={s.tx}>
             <div className={s.kind}>{dotted(kind)}</div>
-            {/* 很长的标题 (AV 的整句日文片名) 换小一号, 免得特大字压满半屏 */}
+            {/* 很长的标题换小一号, 免得特大字压满半屏 */}
             <h1 className={cn([...card.title].length > LONG_TITLE && s.long)}>{card.title}</h1>
             {detail.altTitles && detail.altTitles.length > 0 && (
               <div className={s.alt}>

@@ -235,7 +235,7 @@ func Test年份与排名_形状翻译与limit(t *testing.T) {
 	if items := y.(api.ListYearCounts200JSONResponse).Items; len(items) != 2 || items[1] != (api.YearCount{Year: 2023, Count: 12}) {
 		t.Fatalf("年份应原样翻译, 实际 %+v", items)
 	}
-	for in, want := range map[int]int32{0: 8, -1: 8, 5: 5, 24: 24, 100: 24} {
+	for in, want := range map[int]int32{0: 8, -1: 8, 5: 5, 200: 200, 1000: 200} {
 		in := in
 		limit := &in
 		resp, err := h.ListTopFacetValues(context.Background(), api.ListTopFacetValuesRequestObject{

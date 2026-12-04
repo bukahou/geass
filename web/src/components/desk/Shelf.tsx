@@ -24,6 +24,8 @@ interface ShelfProps<T> {
   mediaType?: MediaType;
   /** 放的是 16:9 的横版卡 (LandscapeCard) */
   landscape?: boolean;
+  /** 私密区的几档列宽: 竖版海报卡 / 横版卡 / 人像图块 (一屏多露几张) */
+  cols?: "jacket" | "screen" | "people";
   itemKey: (item: T) => string | number;
   renderItem: (item: T) => ReactNode;
   className?: string;
@@ -31,11 +33,11 @@ interface ShelfProps<T> {
   label?: string;
 }
 
-export function Shelf<T>({ items, mediaType, landscape, itemKey, renderItem, className, label }: ShelfProps<T>) {
-  const wide = !landscape && mediaType ? coverAspect(mediaType) > ASPECT.square : false;
+export function Shelf<T>({ items, mediaType, landscape, cols, itemKey, renderItem, className, label }: ShelfProps<T>) {
+  const wide = !landscape && !cols && mediaType ? coverAspect(mediaType) > ASPECT.square : false;
   return (
     <div className={cn(s.wrap, className)}>
-      <ul className={cn(s.rail, wide && s.wide, landscape && s.landscape)} data-rail aria-label={label}>
+      <ul className={cn(s.rail, wide && s.wide, landscape && s.landscape, cols && s[cols])} data-rail aria-label={label}>
         {items.map((item) => (
           <li key={itemKey(item)}>{renderItem(item)}</li>
         ))}

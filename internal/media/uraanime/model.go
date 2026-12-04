@@ -81,6 +81,9 @@ type UraAnime struct {
 	// 要做的话照 av 的 BuildStillURLs(folder, "stills/jp-%d.jpg", count) 搬。
 	StillsCount int32 `gorm:"column:stills_count"`
 
+	// BackdropURL 第一张剧照的完整 URL (卡片的横版图), service 拼好; 不是表里的列。
+	BackdropURL string `gorm:"-"`
+
 	DMMMakerID  string `gorm:"column:dmm_maker_id"`
 	DMMLabelID  string `gorm:"column:dmm_label_id"`
 	DMMSeriesID string `gorm:"column:dmm_series_id"`

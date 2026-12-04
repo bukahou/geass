@@ -5,11 +5,11 @@
  *   不同的只是"有哪些类型"、"每类怎么取数"和"卡长什么样"。私密是第二个用到这套结构的领域, 复制一份就是两份必然漂移的代码。
  *   (视频分类页另有「推荐」等视图, 见 video/category; 它的墙仍是这里的 TypeWall。)
  * ⭐ 每类的取数方式是一条【固定的】端点调用 (与网关的静态路由表同一个思路), ⛔ 组件里没有 if (type === ...)。
- *   音声的特殊之处 (走 /browse/voice、多一组 音声/喊麦 子筛选) 也只在它自己那一条配置里。
+ *   音声的特殊之处 (走 /browse/voice、多一组 有声剧 / 喊麦 子筛选、行列表) 也只在它自己那一条配置里。
  */
-import type { MediaCardPage, MediaType, RelatedResponse, TagCount } from "@/api/v2/generated/model";
+import type { FacetField, MediaCardPage, MediaType, RelatedResponse, TagCount } from "@/api/v2/generated/model";
 
-/** 子筛选 (目前只有音声的 音声 / 喊麦): 与标签同一排、互斥单选 */
+/** 子筛选 (目前只有音声的 有声剧 / 喊麦): 音声页「只看」那一排、互斥单选 */
 export interface SubFilter {
   /** 发给后端的字面量 (⛔ 前端不造值、不映射) */
   value: string;
@@ -18,12 +18,12 @@ export interface SubFilter {
 }
 
 /**
- * 额外筛选维度 (目前只有 av 的「主演」): 浏览页在「最新入库」上方给一块按钮, 点一个进完整网格。
+ * 额外筛选维度 (私密各类: AV 主演 / 里番制作 / 3D 工作室 / 短剧出演): 卡片墙上方一排胶囊, 点一个就地筛选。
  * ⭐ 只在需要它的那一类配置里出现 —— 组件里没有 if (type === "av")。
  */
 export interface FacetFilter {
-  /** 网址参数名, 也是翻译键 (browse.facet.*) */
-  key: "actress";
+  /** 维度 (by-facet 的 field), 也是网址参数名; 名字按类型取 (见 facetName.ts) */
+  field: FacetField;
   /** 候选值 + 作品数 (后端已排好序, ⛔ 前端不排、不拆、不算) */
   options: () => Promise<{ value: string; count: number }[]>;
   /** 按某个值筛选 */
@@ -34,18 +34,19 @@ export interface FacetFilter {
  * 这一类在片架 / 网格里用哪种卡 (纯展示, 按封面形状定):
  *   poster     竖版 / 方形封面, 字在封面下面 (MediaCardTile)
  *   landscape  16:9 横版卡, 有横版剧照就铺满, 没有就竖版封面立在左边 (LandscapeCard) —— 电影、剧集
- *   cover      封面本身就是横的 (AV / 里番 3:2, 3D / 短片 16:9): 画框按封面原比例, 字压在图上 (WideCoverCard)
+ *   jacket     竖版海报卡: 封套是「背面 + 书脊 + 正面」连成的横图, 卡片只露右边的正面, 字在下面 (private/cards/JacketCard) —— AV、里番
+ *   wide       横版卡: 封面本来就是 16:9 / 4:3, 字压在图的左下 (private/cards/WideCard) —— 3D、短剧
  */
-export type CardShape = "poster" | "landscape" | "cover";
+export type CardShape = "poster" | "landscape" | "jacket" | "wide";
 
 export interface TypeSource {
   mediaType: MediaType;
   /** 卡的样子; 缺省 poster */
   card?: CardShape;
-  /** 最新 —— 首页那一段, 以及浏览页不带标签时的网格 */
-  latest: (p: { limit: number; cursor?: string; sub?: string }) => Promise<MediaCardPage>;
-  /** 标签清单 (带子筛选时只统计那一档作品身上的标签) */
-  tags: (p: { limit: number; sub?: string }) => Promise<TagCount[]>;
+  /** 最新 —— 片架那一排, 以及浏览页不带筛选时的网格 */
+  latest: (p: { limit: number; cursor?: string }) => Promise<MediaCardPage>;
+  /** 标签清单 */
+  tags: (p: { limit: number }) => Promise<TagCount[]>;
   /**
    * 最新发布 —— 按发布日倒序的全量 (/browse/{type}/released, 发布日未知的排在最后)。
    * ⭐ 只在数据撑得起的类型上配置; 没有它, 「全部作品」网格就不出现「最新入库 / 最新发布」切换
@@ -60,8 +61,10 @@ export interface TypeSource {
   related: (id: number) => Promise<RelatedResponse>;
   subFilters?: SubFilter[];
   facet?: FacetFilter;
-  /** 浏览页的展示形态: 缺省 = 海报网格; "rows" = 行列表 (音声没有封面, 网格只会是一片灰块) */
+  /** 展示形态: 缺省 = 卡片; "rows" = 行列表 (音声没有封面, 网格只会是一片灰块) */
   homeAs?: "rows";
+  /** 卡片与作品页的大字写主演名 (片名常有 60 字以上; 没有主演资料时仍写片名) —— AV */
+  castHeadline?: boolean;
 }
 
 export interface BrowseOpts {

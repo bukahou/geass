@@ -27,9 +27,6 @@ export function Footer() {
   const pathname = usePathname();
   const counts = useLibraryCounts();
   const authed = useAuthStore((st) => st.isAuthenticated);
-  const { choice, choose } = useTheme();
-  const locale = useLocale() as Locale;
-  const setLocale = useSetLocale();
 
   return (
     <footer className={s.foot}>
@@ -72,22 +69,34 @@ export function Footer() {
             </Link>
           </div>
         )}
-        <div className={s.prefs}>
-          <h3>{t("display")}</h3>
-          <div>
-            <span>{t("appearance")}</span>
-            <Seg value={choice} label={t("appearance")} items={THEME_CHOICES.map((k) => ({ key: k, label: t(`themeShort.${k}`), onClick: () => choose(k) }))} />
-          </div>
-          <div>
-            <span>{me("language")}</span>
-            <Seg value={locale} label={me("language")} items={locales.map((l) => ({ key: l, label: localeNames[l], onClick: () => setLocale(l) }))} />
-          </div>
-        </div>
+        <FooterPrefs />
       </div>
       <div className={s.base}>
         <span>{t.rich("keys", { kbd: (c) => <kbd>{c}</kbd> })}</span>
         <span>{t("siteName")}</span>
       </div>
     </footer>
+  );
+}
+
+/** 外观与语言 (私密空间的页脚也用它) */
+export function FooterPrefs() {
+  const t = useTranslations("nav");
+  const me = useTranslations("me");
+  const { choice, choose } = useTheme();
+  const locale = useLocale() as Locale;
+  const setLocale = useSetLocale();
+  return (
+    <div className={s.prefs}>
+      <h3>{t("display")}</h3>
+      <div>
+        <span>{t("appearance")}</span>
+        <Seg value={choice} label={t("appearance")} items={THEME_CHOICES.map((k) => ({ key: k, label: t(`themeShort.${k}`), onClick: () => choose(k) }))} />
+      </div>
+      <div>
+        <span>{me("language")}</span>
+        <Seg value={locale} label={me("language")} items={locales.map((l) => ({ key: l, label: localeNames[l], onClick: () => setLocale(l) }))} />
+      </div>
+    </div>
   );
 }

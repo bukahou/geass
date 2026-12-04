@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 作品页 / 播放页 —— 详情与播放同一页 (视频与私密的视频作品共用)。
+ * 视频作品页 / 播放页 —— 详情与播放同一页 (私密作品页另有排法, 见 private/work; 两边共用这里的播放、进度、追 / 收藏几块)。
  *
  *   头图 (封面 · 类别 · 标题 · 别名 · 宣传语 · 评分等 · 播放 / 追番 / 收藏)   ← 点了播放换成播放器 (PlayStage)
  *   页内导航 (吸顶): 选集 · 简介 · 演职员 · 剧照 · 相关作品
@@ -26,7 +26,7 @@ import type { CardShape } from "@/components/browse/domain";
 import { ApiError } from "@/api/core/error";
 import { BlockSkeleton, ChipRow, ScopeChip, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import { useCrumbs, type Crumb } from "@/components/shell/chrome";
+import { useCrumbs } from "@/components/shell/chrome";
 import { Credits, creditsTitleKey } from "./Credits";
 import { EpisodeGrid } from "./EpisodeGrid";
 import { Facts, useFactRows } from "./Facts";
@@ -51,8 +51,6 @@ interface WorkViewProps {
   tagHref?: (tagId: number) => string;
   /** 这一类的浏览页 */
   backHref: string;
-  /** 「现在在哪」里类型前面的一级 (私密空间) */
-  rootCrumb?: Crumb;
 }
 
 /** not_found 是接口的稳定错误码 (⛔ 不比对报错文案) */
@@ -67,14 +65,14 @@ export function WorkView(props: WorkViewProps) {
   );
 }
 
-function WorkContent({ mediaType, mediaId, cardShape, loadRelated, tagHref, backHref, rootCrumb }: WorkViewProps) {
+function WorkContent({ mediaType, mediaId, cardShape, loadRelated, tagHref, backHref }: WorkViewProps) {
   const typeLabel = useMediaTypeLabel();
   const { state, reload } = useSection(
     () => getMediaDetail(mediaType, mediaId).catch((e: unknown) => (isNotFound(e) ? null : Promise.reject(e))),
     mediaId,
   );
   const title = state.status === "loaded" ? state.data?.card.title : undefined;
-  useCrumbs([...(rootCrumb ? [rootCrumb] : []), { label: typeLabel(mediaType), href: backHref }, ...(title ? [{ label: title }] : [])]);
+  useCrumbs([{ label: typeLabel(mediaType), href: backHref }, ...(title ? [{ label: title }] : [])]);
 
   if (state.status === "loading")
     return (

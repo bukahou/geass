@@ -5,8 +5,11 @@ import (
 	"fmt"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -15,7 +18,8 @@ import (
 // ListYearCounts GET /api/v2/browse/{mediaType}/years —— 各发行年份的作品数 (年份升序)。
 //
 // ⭐ 聚合在下游 (ListReleaseYearCounts), 网关只按类型路由与翻译形状。
-// 只有 anime / movie / drama; 其余 400。门禁先于类型判断, 与其它 {mediaType} 端点同一个顺序。
+// anime / movie / drama / av / uraanime / threed; 其余 400 (clip 发行日不可靠、voice 没有发行日)。
+// 门禁先于类型判断, 与其它 {mediaType} 端点同一个顺序。
 func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequestObject) (api.ListYearCountsResponseObject, error) {
 	mt := req.MediaType
 	if err := shared.RequireAdult(ctx, mt); err != nil {
@@ -41,8 +45,26 @@ func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequ
 			return nil, err
 		}
 		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+	case api.MediaTypeAv:
+		r, err := m.Av.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &avv1.ListReleaseYearCountsRequest{}))
+		if err != nil {
+			return nil, err
+		}
+		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+	case api.MediaTypeUraanime:
+		r, err := m.UraAnime.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListReleaseYearCountsRequest{}))
+		if err != nil {
+			return nil, err
+		}
+		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+	case api.MediaTypeThreed:
+		r, err := m.Threed.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &threedv1.ListReleaseYearCountsRequest{}))
+		if err != nil {
+			return nil, err
+		}
+		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
 	}
-	return nil, shared.BadRequest(fmt.Sprintf("%s 不支持按年份统计 (目前只有 anime / movie / drama)", mt))
+	return nil, shared.BadRequest(fmt.Sprintf("%s 不支持按年份统计 (目前只有 anime / movie / drama / av / uraanime / threed)", mt))
 }
 
 // yearCount 是三个下游各自的 YearCount 共有的读法 (同结构、不同 Go 类型)。
@@ -59,16 +81,18 @@ func yearCountsOf[T yearCount](items []T) []api.YearCount {
 	return out
 }
 
-// 契约: top-facets 的 limit 缺省 8, 最大 24 (超过按 24, 不报错)。
+// 契约: top-facets 的 limit 缺省 8, 最大 200 (超过按 200, 不报错)。
+// 200 是目录视图的全量 (devdb: 主演 111、系列 192、厂牌 72); 下游各表都在千行以内, 一次全给不翻页。
 const (
 	topFacetsDefault = 8
-	topFacetsMax     = 24
+	topFacetsMax     = 200
 )
 
 // ListTopFacetValues GET /api/v2/browse/{mediaType}/top-facets?field= —— 作品最多的几个工作室 / 导演 (带配图)。
 //
-// ⭐ 支持的组合只有下面两个分支 (anime + studio、movie + director), 其余 400。
-// 每个组合也必须是 by-facet 支持的 (图块点进去要能跳) —— stats_test 逐个核对 shared.FacetSupported。
+// ⭐ 支持的组合: anime + studio、movie + director, 以及私密类型 privateFacetDims 表里的组合; 其余 400。
+// 每个组合也必须是 by-facet 支持的 (图块点进去要能跳) —— 测试逐个核对 shared.FacetSupported。
+// 私密类型的计数、挑图、系列的前三卷与年份跨度都在下游 (ListFacetStats), 规则见 media/shared.AggregateFacetStats。
 // ⭐ 计数与挑图都在下游: anime 的工作室按 LIKE 包含计 (与 by-facet 的 ListByStudio 同口径),
 // movie 的导演按逗号多值每位各算一次 (与 by-facet 的 FIND_IN_SET 同口径) —— 图块上的数字等于点进去的总数。
 func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetValuesRequestObject) (api.ListTopFacetValuesResponseObject, error) {
@@ -92,7 +116,18 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 		}
 		return api.ListTopFacetValues200JSONResponse{Items: facetValueCountsOf(r.Msg.GetItems(), (*moviev1.DirectorCount).GetDirector)}, nil
 	}
-	return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s (目前只有 anime 的 studio、movie 的 director)", mt, field))
+	if dim, ok := privateFacetDim(mt, field); ok {
+		stats, err := h.listFacetStats(ctx, mt, dim, "", limit)
+		if err != nil {
+			return nil, err
+		}
+		items := make([]api.FacetValueCount, 0, len(stats))
+		for _, s := range stats {
+			items = append(items, facetValueCountOf(s))
+		}
+		return api.ListTopFacetValues200JSONResponse{Items: items}, nil
+	}
+	return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
 }
 
 // facetValueCount 是下游 StudioCount / DirectorCount 共有的读法。

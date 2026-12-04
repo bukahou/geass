@@ -33,7 +33,10 @@
     "perkCollect": "お気に入りとリスト",
     "display": "表示",
     "keys": "<kbd>/</kbd> で検索 · <kbd>Esc</kbd> で閉じる",
-    "siteName": "geass ウェブ版"
+    "siteName": "geass ウェブ版",
+    "public": "公開",
+    "searchPrivate": "プライベート内を検索",
+    "veil": "内容を隠す"
   },
   "mediaType": {
     "anime": "アニメ",
@@ -222,7 +225,6 @@
       "ban": "停止",
       "countShort": "{n} 人"
     },
-    "privateMine": "マイプライベート",
     "unknownDay": "日付不明",
     "collectionsReadonly": "リストの作成・名前の変更・追加はアプリで行えます。Web では閲覧と、自分で作ったリストからの削除ができます。",
     "auto": "自動",
@@ -319,7 +321,19 @@
       "language": "言語",
       "resolution": "画質",
       "rating": "評価",
-      "imdb": "IMDb"
+      "imdb": "IMDb",
+      "code": "品番",
+      "actress": "出演",
+      "actor": "出演",
+      "maker": "メーカー",
+      "label": "レーベル",
+      "series": "シリーズ",
+      "volume": "巻"
+    },
+    "infoOf": {
+      "uraanime": {
+        "maker": "制作"
+      }
     },
     "count": {
       "episodes": "{n} 話",
@@ -351,27 +365,45 @@
       "studio": "スタジオ",
       "director": "監督",
       "actor": "主演",
-      "actress": "女優",
+      "actress": "出演",
       "series": "シリーズ",
       "maker": "メーカー",
       "country": "国・地域",
       "tag": "タグ",
       "artist": "アーティスト",
       "category": "カテゴリ",
-      "season": "シーズン"
+      "season": "シーズン",
+      "author": "作者",
+      "label": "レーベル"
+    },
+    "facetOf": {
+      "uraanime": {
+        "maker": "制作"
+      },
+      "clip": {
+        "actor": "出演"
+      }
     },
     "related": {
       "sameSeason": "同じシーズン",
       "sameStudio": "同じスタジオ",
       "sameTags": "同じジャンル",
       "sameActor": "同じ主演",
-      "sameActress": "同じ女優",
+      "sameActress": "同じ出演者",
       "sameDirector": "同じ監督",
       "sameCountry": "同じ国・地域",
       "sameSeries": "同じシリーズ",
       "sameMaker": "同じメーカー",
       "sameArtist": "同じアーティスト",
       "sameCategory": "同じカテゴリ"
+    },
+    "relatedOf": {
+      "uraanime": {
+        "sameMaker": "同じ制作"
+      },
+      "clip": {
+        "sameActor": "同じ出演者"
+      }
     },
     "unavailable": "まだ再生できません",
     "progressUnavailable": "視聴位置を取得できないため、今回は視聴位置を記録しません。再読み込みすると再試行します。",
@@ -509,14 +541,10 @@
     },
     "sub": {
       "all": "すべて",
-      "audio_drama": "音声作品",
+      "audio_drama": "音声ドラマ",
       "hanmai": "喊麦"
     },
-    "typeHeading": "種類",
     "tagHeading": "ジャンル",
-    "facet": {
-      "actress": "出演"
-    },
     "expand": "全 {n} 件を表示 ▾",
     "collapse": "閉じる ▴",
     "minutes": "{n} 分",
@@ -550,10 +578,6 @@
         "all": "ライブラリのドラマはすべてこのページに"
       }
     },
-    "sortHint": {
-      "added": "追加日の新しい順",
-      "released": "公開日の新しい順"
-    },
     "seasonFact": "{year}年{season}の新作は {n} 作品",
     "releasedFact": "最新公開は『{title}』",
     "seasonAll": "シーズン別にすべて見る",
@@ -583,18 +607,117 @@
   },
   "private": {
     "veil": {
-      "title": "プライバシーフィルター",
-      "hint": "周りの人に見られないよう内容をぼかしています。10 分間離れると再びぼかします。",
+      "title": "内容は隠しています",
+      "hint": "クリックすると表示します。10 分以上離れてから戻ったときや「内容を隠す」を押したときは、また隠します。",
       "reveal": "内容を表示",
-      "notSecurity": "周りからの視線よけで、セキュリティ対策ではありません。"
+      "notSecurity": "周りからの視線よけで、セキュリティ対策ではありません。権限のないアカウントはここのデータを一切取得できません。",
+      "cover": "内容を隠す"
     },
-    "label": "プライベート",
     "title": "プライベート",
-    "home": "ホーム",
+    "home": {
+      "continue": "続きを観る",
+      "allHistory": "すべての履歴",
+      "actress": "出演",
+      "byWorks": "作品数の多い順",
+      "allActress": "すべての出演者",
+      "series": "成人アニメのシリーズ",
+      "byVolumes": "巻数の多い順",
+      "allSeries": "すべてのシリーズ",
+      "byTag": "ジャンルから探す",
+      "byTagSub": "ジャンルを選ぶとすべて表示します",
+      "voice": "音声",
+      "voiceSub": "{n} 話 · {s} シリーズ",
+      "allVoice": "すべての音声",
+      "row": {
+        "released": "{kind} · 最新リリース",
+        "recent": "{kind} · 新着"
+      },
+      "rowSub": {
+        "released": "リリース日順",
+        "recent": "ライブラリに追加した順"
+      },
+      "namedSub": {
+        "released": "{n} 本",
+        "recent": "{n} 本 · 新着"
+      },
+      "allOf": "すべての{kind}",
+      "allN": "すべて {n} 本",
+      "all": "すべて"
+    },
     "mine": "マイプライベート",
-    "search": "検索",
     "onlyYou": "あなただけに表示",
-    "homeSub": "AV・成人アニメ・3D・ショート・音声作品。公開ライブラリとは別で、検索・履歴・お気に入りも別々に記録します"
+    "homeSub": "AV・成人アニメ・3D・ショート・音声作品。公開ライブラリとは別で、検索・履歴・お気に入りも別々に記録します",
+    "homeNav": "ホーム",
+    "homeLabel": "プライベートのホーム",
+    "backPublic": "公開ライブラリへ戻る",
+    "newN": "新着 {n}",
+    "footerTagline": "プライベート：あなただけに表示されます。公開ライブラリとは別で、検索・履歴・お気に入りも別々に記録します。",
+    "footerKeys": "<kbd>/</kbd> でプライベート内を検索 · <kbd>Esc</kbd> で閉じる",
+    "footerSite": "geass Web 版 · プライベート",
+    "card": {
+      "castMore": "{names} ほか {n} 名",
+      "epsN": "{n} 話",
+      "volumeN": "第 {n} 巻",
+      "episodeN": "第 {n} 話",
+      "volumesN": "{n} 巻"
+    },
+    "banner": {
+      "label": "今日の作品",
+      "pick": "作品を切り替える",
+      "detail": "詳細",
+      "kind": {
+        "today": "今日",
+        "recent": "新着",
+        "released": "最新リリース"
+      }
+    },
+    "library": {
+      "worksOf": "本の{kind}",
+      "episodesOf": "話の{kind}",
+      "yearTip": "{year} 年：{detail}",
+      "byYear": "リリース年別"
+    },
+    "views": {
+      "home": "おすすめ",
+      "released": "最新リリース",
+      "recent": "新着"
+    },
+    "viewsOf": {
+      "threed": {
+        "released": "すべて"
+      }
+    },
+    "viewHint": {
+      "released": "リリース日の新しい順",
+      "recent": "ライブラリに追加した新しい順",
+      "all": "新着順",
+      "actress": "作品数の多い順",
+      "series": "巻数の多い順",
+      "maker": "作品数の多い順",
+      "studio": "作品数の多い順"
+    },
+    "yearsSpan": "{span} 年",
+    "allOf": "すべての{name}",
+    "seriesHeading": "シリーズ",
+    "seriesSub": "シリーズ · {n} 本",
+    "listSep": "、",
+    "facet": {
+      "mostlyFrom": "主に {names}",
+      "coStars": "共演者",
+      "episodesN": "{n} 話"
+    },
+    "voice": {
+      "episodesN": "{n} 話",
+      "sub": "{s} シリーズ · {a} 名の作者",
+      "series": "シリーズ",
+      "seriesSub": "{n} 件 · シリーズ内は話数順",
+      "singles": "単話"
+    },
+    "work": {
+      "volumes": "このシリーズ",
+      "volumesN": "{n} 巻",
+      "jacket": "ジャケット全体"
+    }
   },
   "search": {
     "title": "検索",
@@ -605,14 +728,16 @@
     "searching": "検索中…",
     "count": "{n} 件",
     "titlePrivate": "プライベート検索",
-    "placeholderPrivate": "プライベートを検索 …",
-    "hintPrivate": "プライベートエリア内の検索です。結果はプライベートのみで、プライバシーぼかしの対象です。",
+    "placeholderPrivate": "品番・作品名・出演者・シリーズで検索",
+    "hintPrivate": "品番・作品名・出演者・シリーズを入力してください。プライベートの結果はここだけに表示され、公開ライブラリとは混ざりません。",
     "allTypes": "すべての種類",
     "allN": "すべて {n} 件",
     "domain": "範囲",
     "public": "公開ライブラリ",
     "private": "プライベート",
-    "failed": "検索できませんでした。もう一度お試しください。"
+    "failed": "検索できませんでした。もう一度お試しください。",
+    "actresses": "出演",
+    "emptyPrivate": "プライベート内に「{q}」は見つかりませんでした。別の言葉で探すか、出演者・シリーズからたどってみてください。"
   },
   "home": {
     "today": "今日の一本",
@@ -673,7 +798,10 @@
     "sameSeries": "同じシリーズ",
     "episodes": "{n} 話",
     "thisOne": "この回",
-    "introInPrivate": "紹介はプライベートエリアでプレイヤーを開くと表示されます。"
+    "introInPrivate": "紹介はプライベートエリアでプレイヤーを開くと表示されます。",
+    "thisEpisode": "この回",
+    "authorMore": "{author} の単話",
+    "rules": "音声は続きから再生せず、再生履歴も残さず、お気に入りにも追加できません。再生はサイト共通のプレイヤーで行い、プライベートを離れるとプレイヤーには「音声」とだけ表示されます。"
   },
   "notFound": {
     "title": "このアドレスには何もありません",

@@ -60,7 +60,12 @@ func (h *Handler) BrowseByFacet(ctx context.Context, req api.BrowseByFacetReques
 		return nil, shared.BadRequest("albumGroup 只支持按歌手 (field=artist) 筛选专辑")
 	}
 
-	cards, err := h.fetchFacet(ctx, p.MediaType, p.Field, p.Value, group, page, size)
+	tags, err := facetTagFilter(p.MediaType, p.Tag)
+	if err != nil {
+		return nil, err
+	}
+
+	cards, err := h.fetchFacet(ctx, p.MediaType, p.Field, p.Value, tags, group, page, size)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +82,9 @@ func (h *Handler) BrowseByFacet(ctx context.Context, req api.BrowseByFacetReques
 // ⭐ 「支持哪些组合」以 shared.FacetSupported 那张表为准 (详情页决定哪些可点也读它);
 // 下面每个 case 与表一一对应, 由 facet_support_test 守着。
 // group 只有 album + artist 用到 (按 album_type 分组), 其余分支不看它。
-func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetField, v string, group musicv1.AlbumGroup, page, size int32) ([]api.MediaCard, error) {
+// tags 是可选的题材组合筛选 (只有私密类型会非空, 见 facetTagFilter), 原样交给各分支下游的 tag_ids;
+// tag 维度把它并进 value 的那组 id (同一个 AND)。
+func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetField, v string, tags []int64, group musicv1.AlbumGroup, page, size int32) ([]api.MediaCard, error) {
 	if !shared.FacetSupported(mt, f) {
 		return nil, errFacetUnsupported(mt, f)
 	}
@@ -133,13 +140,17 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 
 	// ---- av ----
 	case mt == api.MediaTypeAv && f == api.FacetFieldActress:
-		r, err := m.Av.ListByActress(ctx, client.NewMediaRequest(ctx, &avv1.ListByActressRequest{Actress: v, Page: page, PageSize: size}))
+		r, err := m.Av.ListByActress(ctx, client.NewMediaRequest(ctx, &avv1.ListByActressRequest{Actress: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeAv && f == api.FacetFieldMaker:
-		r, err := m.Av.ListByMaker(ctx, client.NewMediaRequest(ctx, &avv1.ListByMakerRequest{Maker: v, Page: page, PageSize: size}))
+		r, err := m.Av.ListByMaker(ctx, client.NewMediaRequest(ctx, &avv1.ListByMakerRequest{Maker: v, TagIds: tags, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) })
+	case mt == api.MediaTypeAv && f == api.FacetFieldSeries:
+		// ⭐ 精确匹配, 发行日正序 (av 没有卷号), 由下游排好
+		r, err := m.Av.ListBySeries(ctx, client.NewMediaRequest(ctx, &avv1.ListBySeriesRequest{Series: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeAv && f == api.FacetFieldTag:
-		ids, err := tagIDs(v)
+		ids, err := tagIDsWith(v, tags)
 		if err != nil {
 			return nil, err
 		}
@@ -148,13 +159,14 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 
 	// ---- uraanime ----
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldSeries:
-		r, err := m.UraAnime.ListBySeries(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListBySeriesRequest{Series: v, Page: page, PageSize: size}))
+		// ⭐ 卷号正序 (无卷号的排最后), 由下游排好
+		r, err := m.UraAnime.ListBySeries(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListBySeriesRequest{Series: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldMaker:
-		r, err := m.UraAnime.ListByMaker(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByMakerRequest{Maker: v, Page: page, PageSize: size}))
+		r, err := m.UraAnime.ListByMaker(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByMakerRequest{Maker: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldTag:
-		ids, err := tagIDs(v)
+		ids, err := tagIDsWith(v, tags)
 		if err != nil {
 			return nil, err
 		}
@@ -163,14 +175,14 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 
 	// ---- threed ----
 	case mt == api.MediaTypeThreed && f == api.FacetFieldStudio:
-		r, err := m.Threed.ListByStudio(ctx, client.NewMediaRequest(ctx, &threedv1.ListByStudioRequest{Studio: v, Page: page, PageSize: size}))
+		r, err := m.Threed.ListByStudio(ctx, client.NewMediaRequest(ctx, &threedv1.ListByStudioRequest{Studio: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromThreed(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeThreed && f == api.FacetFieldSeries:
 		// ⭐ 系列内按卷号升序 (前編在前), 由下游排好
-		r, err := m.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx, &threedv1.ListBySeriesRequest{Series: v, Page: page, PageSize: size}))
+		r, err := m.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx, &threedv1.ListBySeriesRequest{Series: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromThreed(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeThreed && f == api.FacetFieldTag:
-		ids, err := tagIDs(v)
+		ids, err := tagIDsWith(v, tags)
 		if err != nil {
 			return nil, err
 		}
@@ -179,10 +191,10 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 
 	// ---- clip ----
 	case mt == api.MediaTypeClip && f == api.FacetFieldActor:
-		r, err := m.Clip.ListByActor(ctx, client.NewMediaRequest(ctx, &clipv1.ListByActorRequest{Actor: v, Page: page, PageSize: size}))
+		r, err := m.Clip.ListByActor(ctx, client.NewMediaRequest(ctx, &clipv1.ListByActorRequest{Actor: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromClip(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeClip && f == api.FacetFieldTag:
-		ids, err := tagIDs(v)
+		ids, err := tagIDsWith(v, tags)
 		if err != nil {
 			return nil, err
 		}
@@ -193,10 +205,14 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 	// ⚠️ series 是【精确匹配】(下游 series = ?), 与里番的 LIKE 不同: 系列名是从文件名
 	// 解析出的完整串, 子串匹配会把「女友的露出和调教」与「…第七部」混成一个系列。
 	case mt == api.MediaTypeVoice && f == api.FacetFieldSeries:
-		r, err := m.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListBySeriesRequest{Series: v, Page: page, PageSize: size}))
+		r, err := m.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListBySeriesRequest{Series: v, TagIds: tags, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) })
+	// ⭐ author 是「、」拼接的多人串, 下游按拆开后的整名精确匹配 (不会命中名字相近的另一个人)。
+	case mt == api.MediaTypeVoice && f == api.FacetFieldAuthor:
+		r, err := m.Voice.ListByAuthor(ctx, client.NewMediaRequest(ctx, &voicev1.ListByAuthorRequest{Author: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromVoice(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeVoice && f == api.FacetFieldTag:
-		ids, err := tagIDs(v)
+		ids, err := tagIDsWith(v, tags)
 		if err != nil {
 			return nil, err
 		}
@@ -274,6 +290,42 @@ func tagIDs(v string) ([]int64, error) {
 		}
 		seen[id] = struct{}{}
 		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// facetTagFilter 解析 by-facet 的可选题材筛选 (tag 参数, 写法与 field=tag 的 value 相同)。
+//
+// ⛔ 只有私密类型支持: 公开类型的 ListBy<维度> 下游没有这个条件, 传了就 400 ——
+// 当作没带会返回不加筛选的结果, 客户端看不出筛选没生效。
+func facetTagFilter(mt api.MediaType, raw *string) ([]int64, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	if !shared.IsAdultType(mt) {
+		return nil, shared.BadRequest("tag 组合筛选只支持私密类型 (av / uraanime / threed / clip / voice)")
+	}
+	return tagIDs(*raw)
+}
+
+// tagIDsWith field=tag 时把 value 的 id 与组合筛选的 id 并成一组 (去重, 同一个 AND; 上限照 maxFacetTags)。
+func tagIDsWith(v string, extra []int64) ([]int64, error) {
+	ids, err := tagIDs(v)
+	if err != nil || len(extra) == 0 {
+		return ids, err
+	}
+	seen := make(map[int64]bool, len(ids)+len(extra))
+	for _, id := range ids {
+		seen[id] = true
+	}
+	for _, id := range extra {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > maxFacetTags {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("标签最多 %d 个, 收到 %d 个", maxFacetTags, len(ids)))
 	}
 	return ids, nil
 }

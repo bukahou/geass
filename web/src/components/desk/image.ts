@@ -30,7 +30,7 @@ export const SIZES = {
   half: "(max-width: 820px) 100vw, 50vw",
   /** 作品页 / 专辑页头部的竖版封面 (宽屏 190–270px, 窄屏 108px) */
   heroPoster: "(max-width: 820px) 108px, 270px",
-  /** 作品页头部的横版封面 (AV 等, 宽屏 280–460px, 窄屏整行) */
+  /** 私密作品页头部的横版封面 (3D / 短剧, 宽屏 300–480px, 窄屏整行) */
   heroWide: "(max-width: 820px) 100vw, 460px",
 } as const;
 

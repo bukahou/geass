@@ -53,7 +53,7 @@ type MediaInfo struct {
 	Title     string
 	CoverURL  string
 	MediaType string
-	// BackdropURL 横版剧照完整 URL, 只有 movie / drama 填; 其余类型与没有剧照时为空串。
+	// BackdropURL 横版图完整 URL: movie / drama 是横版剧照, av / uraanime / threed 是第一张剧照; 没有时为空串。
 	BackdropURL string
 	// Meta 卡片副标题字段 (发行日 / 评分 / 总集数 / 是否完结 / 片长)。
 	// 哪类型给哪几项由 cardmeta 决定, 与网关浏览卡片同一出处 —— ⛔ 不在这里挑字段。
@@ -248,11 +248,12 @@ func avToInfo(a *avv1.AV) *MediaInfo {
 		return nil
 	}
 	return &MediaInfo{
-		ID:        a.GetId(),
-		Title:     mediatitle.AV(a),
-		CoverURL:  a.GetCoverUrl(),
-		MediaType: "av",
-		Meta:      cardmeta.AV(a),
+		ID:          a.GetId(),
+		Title:       mediatitle.AV(a),
+		CoverURL:    a.GetCoverUrl(),
+		MediaType:   "av",
+		BackdropURL: a.GetBackdropUrl(),
+		Meta:        cardmeta.AV(a),
 	}
 }
 
@@ -261,11 +262,12 @@ func uraAnimeToInfo(u *uraanimev1.UraAnime) *MediaInfo {
 		return nil
 	}
 	return &MediaInfo{
-		ID:        u.GetId(),
-		Title:     u.GetTitleJp(),
-		CoverURL:  u.GetCoverUrl(),
-		MediaType: "ura_anime",
-		Meta:      cardmeta.UraAnime(u),
+		ID:          u.GetId(),
+		Title:       u.GetTitleJp(),
+		CoverURL:    u.GetCoverUrl(),
+		MediaType:   "ura_anime",
+		BackdropURL: u.GetBackdropUrl(),
+		Meta:        cardmeta.UraAnime(u),
 	}
 }
 
@@ -274,11 +276,12 @@ func threedToInfo(t *threedv1.Threed) *MediaInfo {
 		return nil
 	}
 	return &MediaInfo{
-		ID:        t.GetId(),
-		Title:     t.GetTitle(),
-		CoverURL:  t.GetCoverUrl(),
-		MediaType: "threed",
-		Meta:      cardmeta.Threed(t),
+		ID:          t.GetId(),
+		Title:       t.GetTitle(),
+		CoverURL:    t.GetCoverUrl(),
+		MediaType:   "threed",
+		BackdropURL: t.GetBackdropUrl(),
+		Meta:        cardmeta.Threed(t),
 	}
 }
 

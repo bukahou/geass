@@ -74,7 +74,7 @@ func (h *Handler) ListMediaTags(ctx context.Context, req api.ListMediaTagsReques
 }
 
 // tagCount 是网关内部的中间形状 (下游各类型的 TagCount 是不同的 Go 类型)。
-// image 是配图完整 URL, 只有 anime / movie / drama 的下游给; 空串 = 省略。
+// image 是配图完整 URL (规则在各下游, 见契约 TagCount.imageUrl); voice 不给; 空串 = 省略。
 type tagCount struct {
 	id    int64
 	n     int
@@ -125,7 +125,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeUraanime:
@@ -135,7 +135,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeThreed:
@@ -145,7 +145,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeClip:
@@ -155,7 +155,7 @@ func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit in
 		}
 		out := make([]tagCount, 0, len(r.Msg.GetItems()))
 		for _, x := range r.Msg.GetItems() {
-			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount())})
+			out = append(out, tagCount{id: x.GetTagId(), n: int(x.GetCount()), image: x.GetImageUrl()})
 		}
 		return out, nil
 	case api.MediaTypeVoice:

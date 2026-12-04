@@ -18,6 +18,18 @@ export interface FacetValueCount {
      * @minimum 1
      */
   count: number;
-  /** 配图: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。都没有时省略 (客户端画纯色底)。 */
+  /**
+     * 配图, 都没有时省略 (客户端画纯色底):
+     *   · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+     *   · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
+     */
   imageUrl?: string;
+  /** 仅 field=series —— 卷号正序的前三卷封面 (客户端叠成一叠); 没有封面的那卷跳过。没有就省略。 */
+  imageUrls?: string[];
+  /** 仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。 */
+  maker?: string;
+  /** 私密类型 —— 这些作品里最早的发行年; 都不知道发行日时省略 (clip / voice 恒省略)。 */
+  firstYear?: number;
+  /** 同上, 最晚的发行年。 */
+  lastYear?: number;
 }

@@ -428,12 +428,65 @@ paths:
           schema:
             type: string
             enum: [audio_drama, hanmai]
+        - name: singlesOnly
+          in: query
+          required: false
+          description: |
+            可选。true = 只要【不成系列的单篇】(没有系列名, 或它的系列只有这一集)。
+            ⭐ 与 /browse/voice/series 互补: 成系列 = 两集以上, 两边用同一个门槛, 不重不漏。
+            缺省 / false = 不过滤。排序不变。
+          schema: { type: boolean, default: false }
+        - name: author
+          in: query
+          required: false
+          description: |
+            可选。只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 by-facet 的 field=author 同一条件)。
+            值取自 /browse/voice/top-facets?field=author 的 value, 原样带回。
+          schema: { type: string, minLength: 1, maxLength: 100 }
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/voice/series:
+    get:
+      operationId: listVoiceSeries
+      tags: [browse]
+      summary: 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ 分组、计数、总时长、第一集都在服务端算 —— ⛔ 客户端不要拿音声列表自己按系列分组。
+        顺序: 集数 DESC, 同数按系列名升序。不分页 (系列数很少, devdb 14 个)。
+        点一个系列: 用 firstEpisodeId 打开第一集, 或 by-facet (mediaType=voice&field=series&value=<series>) 看全部各集。
+        单篇 (不成系列的) 用 /browse/voice?singlesOnly=true。
+      parameters:
+        - name: voiceType
+          in: query
+          required: false
+          description: '可选, 同 /browse/voice 的 voiceType; 系列按它【第一集】的类型判。'
+          schema:
+            type: string
+            enum: [audio_drama, hanmai]
+        - name: author
+          in: query
+          required: false
+          description: '可选。只要第一集的作者串 (按「、」拆开) 里有这个人的系列。'
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/VoiceSeries' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/album/random:
@@ -537,7 +590,7 @@ paths:
       - bearerAuth: []
       operationId: getFeatured
       tags: [browse]
-      summary: 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介
+      summary: 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介; domain=private 时是私密首页的主打位
       description: |
         ⭐ 阵容由后端定: 第一张是「今日一影」(与 /browse/today 的 video 同一部),
         其后是动画 / 电影 / 剧集各自最新入库的几部, 按类型交错; 同一部只出现一次。
@@ -545,8 +598,16 @@ paths:
         ⭐ 这里的卡片【带简介】(MediaCard.description) —— 主打位要显示它。
         ⛔ 列表接口照旧不带 (见 MediaCard.description)。
 
-        ⚠️ 候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
+        ⚠️ 不传 domain 时候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
         某一张的简介取不到时照出卡片, 只是没有 description。
+
+        ⭐ domain=private (需 content:adult, 否则 403): 私密首页的主打位。
+        阵容: AV 2、里番 2、3D 1、短剧 1, 按 (AV, 里番, 3D, 短剧, AV, 里番) 交错; 音声没有图, 不进主打位。
+        AV / 里番 / 3D 取最新发布的几部, 【有剧照的优先】; 短剧取最新入库 (发行日不可靠)。
+        每项 kind=released (短剧是 recent), 并带 stillUrls (最多 3 张剧照, 拼图用; 没有剧照的省略)。
+        ⛔ 不自动轮换: 同一批数据同一个阵容。
+      parameters:
+        - $ref: '#/components/parameters/Domain'
       responses:
         '200':
           description: OK
@@ -965,8 +1026,10 @@ paths:
       tags: [browse]
       summary: 某一类按发行年份的作品数 (年份升序)
       description: |
-        ⭐ 首页片库那一条的柱图用。目前支持 anime / movie / drama; 其余类型 400。
+        ⭐ 首页片库那一条的柱图用。支持 anime / movie / drama / av / uraanime / threed; 其余类型 400
+        (clip 的发行日不可靠、voice 没有发行日, 不给)。
         年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
+        ⚠️ 成人类型需 content:adult。
       parameters:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
       responses:
@@ -993,16 +1056,23 @@ paths:
       tags: [browse]
       summary: 某一类某个维度下作品最多的几个取值 (带配图)
       description: |
-        ⭐ 分类页「工作室」「导演」那排图块用。支持的组合: anime + studio、movie + director; 其余 400。
-        顺序 count DESC, value ASC。movie 的导演是逗号多值, 每位各算一次。
+        ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
+          · anime + studio、movie + director
+          · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
+            voice + author / series
+        其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
+        计数: 多值列 (movie 导演、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每人各记一部。
+        配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
+        系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
+        firstYear / lastYear (年份跨度)。
       parameters:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
         - { name: field, in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
         - name: limit
           in: query
           required: false
-          description: '取前几个; 缺省 8, 最大 24'
-          schema: { type: integer, minimum: 1, maximum: 24, default: 8 }
+          description: '取前几个; 缺省 8, 最大 200 (目录视图要全量: 主演 / 系列 / 厂牌都在 200 以内)'
+          schema: { type: integer, minimum: 1, maximum: 200, default: 8 }
       responses:
         '200':
           description: OK
@@ -1027,10 +1097,12 @@ paths:
       tags: [browse]
       summary: 某一类今天的代表作 (分类页头部的底图)
       description: |
-        ⭐ 目前支持 anime / movie / drama; 其余类型 400。
-        规则在服务端: 这一类评分最高、且有图 (movie / drama 要有横版剧照, anime 有封面即可) 的前若干部里,
-        按日期 (JST) 每天换一部, 同一天所有人看到同一部。客户端只管画。
-        这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
+        ⭐ 支持 anime / movie / drama / av / uraanime / threed / clip; voice 400 (没有图)。
+        规则在服务端, 按日期 (JST) 每天换一部, 同一天所有人看到同一部。客户端只管画。
+          · anime / movie / drama: 评分最高、且有图 (movie / drama 要有横版剧照, anime 有封面即可) 的前若干部里挑。
+          · av / uraanime / threed: 最新发布的前若干部里【有剧照】(卡片带 backdropUrl) 的挑一部。
+          · clip: 最新入库的前若干部里有封面的挑一部 (短剧的发行日不可靠, 也没有剧照)。
+        成人类型需 content:adult。这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
       parameters:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
       responses:
@@ -1109,11 +1181,15 @@ paths:
       tags: [browse]
       summary: 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
       description: |
-        ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 只有 voice 是明确的:
-          · voice + tag    → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
+        ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 以下是明确的:
+          · voice + tag / author → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
           · voice + series → 组内集号正序 (本来就是一个系列)
+          · uraanime / threed + series → 卷号正序 (无卷号的排最后)
+          · av + series → 发行日正序 (av 没有卷号)
         ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
         ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
+
+        ⭐ 私密类型的维度页可以再按题材筛: 带 tag 参数 (见下)。
 
         ⭐ 一个端点吃所有 facet, 但【不违反】一 URL 一操作:
         field 决定的是"用哪个索引查同一张表", 不是"调哪个下游服务";
@@ -1150,12 +1226,53 @@ paths:
           schema:
             type: string
             enum: [albums, singles]
+        - name: tag
+          in: query
+          required: false
+          description: |
+            可选。再按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 field=tag 的 value 相同 (最多 20 个)。
+            ⛔ 【仅私密类型 (av / uraanime / threed / clip / voice) 有效】, 其余类型传了返回 400。
+            field=tag 时与 value 合并成一组 AND。
+            可选的题材取自 /browse/facet-summary 的 tags (这个维度值的作品里有哪些题材)。
+          schema: { type: string, minLength: 1, maxLength: 200 }
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/facet-summary:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: getFacetSummary
+      tags: [browse]
+      summary: 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列的部数、年份跨度、常在的厂牌、一起出演过的人、题材
+      description: |
+        ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
+        作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
+        支持的组合: 私密类型里 by-facet 支持的非 tag 维度 (av + actress / maker / series、uraanime + series / maker、
+        threed + studio / series、clip + actor、voice + author / series); 其余 400。需 content:adult (访客 403)。
+        各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
+        topMakers: 维度本身是厂牌 / 工作室时不给; coStars: 只有人名维度 actress / actor / author 给)。
+      parameters:
+        - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+        - { name: field,     in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
+        - name: value
+          in: query
+          required: true
+          description: '与 by-facet 的 value 相同 (取值原样带回)。'
+          schema: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FacetSummary' }
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
@@ -1182,6 +1299,11 @@ paths:
 
         types 是领域内的【过滤器】(少调几个下游), 领域外的值忽略。
         ⭐ 【voice 额外搜简介】(title / author / description), 其余类型只搜标题 / 演员 / 作者。
+        私密类型的检索列: av = 番号 / 片名 / 主演 / 系列 / 厂牌; uraanime = 标题 / 系列 / 制作;
+        threed = 标题 / 工作室 / 系列; clip = 标题 / 出演 / 厂牌。
+
+        ⭐ domain=private 且 types 含 av (或缺省) 时, 第一页 (不带 cursor) 另给 actresses:
+        名字包含关键词 (不分大小写) 的 AV 主演 + 部数 + 配图, 最多 20 位, 顺序 count DESC, name ASC。
         ⛔ 不要"统一"掉这个差异: 音声没有封面、标题短、标签是 AI 生成的不准 ⇒
         简介是它唯一可靠的检索面。
       parameters:
@@ -1231,9 +1353,13 @@ paths:
         判据是"开始了但没看完", ⛔ 不是"进度大不大"。
 
         ⚠️ 最近一集已看完的作品不在这里, 即使它还有下一集。
+
+        ⭐ domain 缺省 = 案头 (首页): 私密类型的观看【不进】案头 (与 public 等价)。
+        domain=private (需 content:adult, 否则 403): 只有私密类型 —— 私密首页与「我的私密」那一行用。
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Domain'
       responses:
         '200':
           description: OK
@@ -2234,8 +2360,11 @@ components:
 
     FacetField:
       type: string
-      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season]
+      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season, author]
       description: |
+        ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
+        响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+
         ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 
         iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -2288,8 +2417,12 @@ components:
         · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
         · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
         · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+        · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
+        · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
+        ⚠️ 后面这 7 个只出现在私密类型的详情里。
       enum: [titleOriginal, titleJp, titleEn, format, animeSeason, seasonNumber, released, premiered, ended,
-             episodes, episodeRuntime, runtime, studio, director, writer, country, language, resolution, rating, imdb]
+             episodes, episodeRuntime, runtime, studio, director, writer, country, language, resolution, rating, imdb,
+             code, actress, actor, maker, label, series, volume]
     DetailInfoKind:
       type: string
       description: |
@@ -2334,7 +2467,22 @@ components:
         imageUrl:
           type: string
           description: |
-            配图: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。都没有时省略 (客户端画纯色底)。
+            配图, 都没有时省略 (客户端画纯色底):
+              · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+              · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
+        imageUrls:
+          type: array
+          items: { type: string }
+          description: '仅 field=series —— 卷号正序的前三卷封面 (客户端叠成一叠); 没有封面的那卷跳过。没有就省略。'
+        maker:
+          type: string
+          description: '仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。'
+        firstYear:
+          type: integer
+          description: '私密类型 —— 这些作品里最早的发行年; 都不知道发行日时省略 (clip / voice 恒省略)。'
+        lastYear:
+          type: integer
+          description: '同上, 最晚的发行年。'
     TagCount:
       type: object
       description: 一个标签及其在该类型下的作品数。
@@ -2346,8 +2494,11 @@ components:
         imageUrl:
           type: string
           description: |
-            配图: 这个标签下评分最高的那部的横版剧照, 没有横版图的取封面。
-            ⭐ 目前只有 anime / movie / drama 给; 其余类型、或这个标签下都没有图时省略 (客户端画纯色底)。
+            配图, 都没有图时省略 (客户端画纯色底):
+              · anime / movie / drama: 这个标签下评分最高的那部的横版剧照, 没有横版图的取封面。
+              · av / uraanime / threed: 这个标签下最新发布的那部的第一张剧照, 没有剧照取封面。
+              · clip: 这个标签下最新入库的那部的封面。
+              · voice / 其余: 不给。
 
     ActressCount:
       type: object
@@ -2356,6 +2507,53 @@ components:
       properties:
         name:  { type: string, description: '点按钮时原样作为 by-facet 的 value (field=actress)' }
         count: { type: integer, minimum: 1 }
+        imageUrl:
+          type: string
+          description: '配图 —— 她最新发布那部的封面完整 URL (库里没有头像照片); 没有封面时省略。'
+
+    NameCount:
+      type: object
+      description: 一个名字 (厂牌 / 一起出演的人) 与作品数。
+      required: [name, count]
+      properties:
+        name:  { type: string, description: 原样作为 by-facet 的 value (厂牌 → field=maker 等; 人 → 该类型的人名维度) }
+        count: { type: integer, minimum: 1 }
+
+    FacetSummary:
+      type: object
+      description: 维度页的说明 (见 /browse/facet-summary)。没有的项省略。
+      required: [count]
+      properties:
+        count: { type: integer, description: 作品数 (等于 by-facet 的总数) }
+        firstYear: { type: integer, description: 最早的发行年 }
+        lastYear:  { type: integer, description: 最晚的发行年 }
+        topMakers:
+          type: array
+          description: 作品最多的厂牌 / 制作 / 工作室 (最多 2 个, count DESC, name ASC)
+          items: { $ref: '#/components/schemas/NameCount' }
+        coStars:
+          type: array
+          description: 一起出演过的人 (最多 8 位, 不含自己, count DESC, name ASC)
+          items: { $ref: '#/components/schemas/NameCount' }
+        tags:
+          type: array
+          description: |
+            这些作品里的题材 (最多 12 个, count DESC, id ASC)。点一个: by-facet 带 tag=<id>。
+            ⚠️ name 取不到时是空串 —— 客户端跳过那一项。
+          items: { $ref: '#/components/schemas/TagCount' }
+
+    VoiceSeries:
+      type: object
+      description: 音声的一个系列 (两集以上)。
+      required: [series, author, episodeCount, totalDurationSeconds, firstEpisodeId]
+      properties:
+        series: { type: string, description: '系列名, 原样作为 by-facet 的 value (field=series)' }
+        author:
+          type: string
+          description: 第一集的作者串 (多人时原样拼接, 如「小烟、小琳」; ⛔ 客户端不要切分)。可能是空串。
+        episodeCount: { type: integer, minimum: 2 }
+        totalDurationSeconds: { type: integer, description: 各集时长之和 (秒) }
+        firstEpisodeId: { type: integer, format: int64, description: '第一集 (集号最小) 的 id, 可直接打开' }
 
     TagRef:
       type: object
@@ -2497,6 +2695,12 @@ components:
           description: |
             演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
             (工作室 → 导演 → 编剧 → 主演)。没有就省略。
+        volumes:
+          type: array
+          items: { $ref: '#/components/schemas/MediaCard' }
+          description: |
+            同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed、且这个系列有两卷以上时给。
+            ⭐ 给了 volumes 时, /browse/{uraanime|threed}/{id}/related 不再出「同一系列」那一组。
         myState: { $ref: '#/components/schemas/MyMediaState' }
 
     # ===== 日记 (自动聚合) =====
@@ -2719,7 +2923,8 @@ components:
         backdropUrl:
           type: string
           description: |
-            横版剧照 (16:9) 的完整 URL, 后端拼好。⭐ 只有 movie / drama 可能带; 没有就省略。
+            横版图的完整 URL, 后端拼好; 没有就省略。
+            ⭐ movie / drama 是横版剧照 (16:9); av / uraanime / threed 是【第一张剧照】(多为 3:2)。其余类型不带。
             ⭐ 所有出卡片的地方一律带 (各列表、相关作品、主打位、搜索、「我的」里的卡) ——
             客户端据此决定横版卡怎么画: 有就铺满, 没有就用竖版封面那种排法。
             ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
@@ -2775,6 +2980,30 @@ components:
             voice。作者 / CV。
             ⚠️ 多人时是原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表, 客户端不要切分。
         series:          { type: string, description: voice。系列名; 单作省略 }
+        code:
+          type: string
+          description: |
+            av 番号。⭐ 卡片要单独显示番号时用它, ⛔ 不要从 title 里拆 (title 仍是「番号 片名」)。
+        workTitle:
+          type: string
+          description: 'av 不带番号的片名。'
+        cast:
+          type: array
+          maxItems: 3
+          items: { type: string }
+          description: |
+            av 主演 / clip 出演, 按库里的顺序, 最多 3 位 (合演已拆开, 每个名字可作 by-facet 的 value)。没有就省略。
+        castCount:
+          type: integer
+          description: 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有主演时省略。
+        maker:
+          type: string
+          description: 'av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。'
+        volume:
+          type: integer
+          description: |
+            uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
+            ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
         episodeNo:       { type: integer, description: voice。系列内集号 (上=1 下=2); 单作省略 }
         description:
           type: string
@@ -2869,11 +3098,16 @@ components:
       properties:
         kind:
           type: string
-          enum: [today, recent]
+          enum: [today, recent, released]
           description: |
-            today = 今日一影; recent = 新入库。客户端按它写标签文案 (中 / 日),
-            ⛔ 后端不下发句子。
+            today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
+            客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
         card: { $ref: '#/components/schemas/MediaCard' }
+        stillUrls:
+          type: array
+          maxItems: 3
+          items: { type: string }
+          description: '只有 domain=private 给 —— 这部的前 3 张剧照完整 URL (拼图用); 没有剧照时省略。'
 
     AnimeSeasonCard:
       type: object
@@ -3014,6 +3248,12 @@ components:
           type: array
           description: 无结果的类型【整组不出现】
           items: { $ref: '#/components/schemas/SearchGroup' }
+        actresses:
+          type: array
+          description: |
+            只有 domain=private、types 含 av (或缺省)、且是第一页时给: 名字包含关键词的 AV 主演 + 部数 + 配图
+            (最多 20 位, count DESC, name ASC)。点一个: by-facet (mediaType=av&field=actress&value=<name>)。没有命中省略。
+          items: { $ref: '#/components/schemas/ActressCount' }
 
     # ===== admin —— 人员管理 =====
     UserStatus:

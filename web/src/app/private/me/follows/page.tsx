@@ -1,5 +1,5 @@
-import { FollowsPage } from "@/components/me/FollowsPage";
+import { PrivateFollows } from "@/components/private/me/PrivateFollows";
 
 export default function Page() {
-  return <FollowsPage domain="private" />;
+  return <PrivateFollows />;
 }

@@ -2,6 +2,7 @@ package clip
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/pkg/cache"
@@ -40,4 +41,10 @@ func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) 
 func (r *cachedRepository) ListUsedActors(ctx context.Context) ([]string, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_actors"), r.ttl,
 		func() ([]string, error) { return r.Repository.ListUsedActors(ctx) })
+}
+
+// ListFacetWorks 维度统计的素材 (全表按维度取窄行): 只随入库变化, 与筛选器选项同一档。
+func (r *cachedRepository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	return cache.Fetch(ctx, r.cache, cache.OptsKeyArg(resourceName, "facet_works", strconv.Itoa(int(dim))), r.ttl,
+		func() ([]shared.FacetWork, error) { return r.Repository.ListFacetWorks(ctx, dim) })
 }

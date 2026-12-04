@@ -61,12 +61,14 @@ export function workHref(mediaType: MediaType, mediaId: number, opts?: { play?: 
 
 /**
  * 维度结果页的地址 —— 作品页上可点的「工作室 X」「导演 X」、相关推荐的「全部 ›」都用它。
- * ⭐ label 带上后端下发的维度名 (同一 field 在不同类型下叫法不同), 结果页标题直接用。
+ * ⭐ label 带上维度名 (同一 field 在不同类型下叫法不同), 视频的结果页标题直接用 (私密的维度页按 facetName 自己取)。
+ * ⭐ name = 值的显示名: 题材组合的 value 是 id 串 ("1,5"), 页面标题要写题材名。
  */
-export function facetHref(mediaType: MediaType, field: string, value: string, label?: string): string {
+export function facetHref(mediaType: MediaType, field: string, value: string, label?: string, name?: string): string {
   const base = privateDomain.types.some((s) => s.mediaType === mediaType) ? "/private/by" : "/video/by";
   const q = new URLSearchParams({ type: mediaType, field, value });
   if (label) q.set("label", label);
+  if (name) q.set("name", name);
   return `${base}?${q}`;
 }
 

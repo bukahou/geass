@@ -68,6 +68,15 @@ const (
 	// ThreedServiceListUsedTagCountsProcedure is the fully-qualified name of the ThreedService's
 	// ListUsedTagCounts RPC.
 	ThreedServiceListUsedTagCountsProcedure = "/media.threed.v1.ThreedService/ListUsedTagCounts"
+	// ThreedServiceListFacetStatsProcedure is the fully-qualified name of the ThreedService's
+	// ListFacetStats RPC.
+	ThreedServiceListFacetStatsProcedure = "/media.threed.v1.ThreedService/ListFacetStats"
+	// ThreedServiceGetFacetSummaryProcedure is the fully-qualified name of the ThreedService's
+	// GetFacetSummary RPC.
+	ThreedServiceGetFacetSummaryProcedure = "/media.threed.v1.ThreedService/GetFacetSummary"
+	// ThreedServiceListReleaseYearCountsProcedure is the fully-qualified name of the ThreedService's
+	// ListReleaseYearCounts RPC.
+	ThreedServiceListReleaseYearCountsProcedure = "/media.threed.v1.ThreedService/ListReleaseYearCounts"
 	// ThreedServiceIncrementViewCountProcedure is the fully-qualified name of the ThreedService's
 	// IncrementViewCount RPC.
 	ThreedServiceIncrementViewCountProcedure = "/media.threed.v1.ThreedService/IncrementViewCount"
@@ -96,6 +105,10 @@ type ThreedServiceClient interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
+	// 维度统计
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -173,6 +186,24 @@ func NewThreedServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threedServiceMethods.ByName("ListUsedTagCounts")),
 			connect.WithClientOptions(opts...),
 		),
+		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
+			httpClient,
+			baseURL+ThreedServiceListFacetStatsProcedure,
+			connect.WithSchema(threedServiceMethods.ByName("ListFacetStats")),
+			connect.WithClientOptions(opts...),
+		),
+		getFacetSummary: connect.NewClient[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse](
+			httpClient,
+			baseURL+ThreedServiceGetFacetSummaryProcedure,
+			connect.WithSchema(threedServiceMethods.ByName("GetFacetSummary")),
+			connect.WithClientOptions(opts...),
+		),
+		listReleaseYearCounts: connect.NewClient[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse](
+			httpClient,
+			baseURL+ThreedServiceListReleaseYearCountsProcedure,
+			connect.WithSchema(threedServiceMethods.ByName("ListReleaseYearCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+ThreedServiceIncrementViewCountProcedure,
@@ -206,6 +237,9 @@ type threedServiceClient struct {
 	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
 	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
+	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
+	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -261,6 +295,21 @@ func (c *threedServiceClient) ListUsedTagCounts(ctx context.Context, req *connec
 	return c.listUsedTagCounts.CallUnary(ctx, req)
 }
 
+// ListFacetStats calls media.threed.v1.ThreedService.ListFacetStats.
+func (c *threedServiceClient) ListFacetStats(ctx context.Context, req *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return c.listFacetStats.CallUnary(ctx, req)
+}
+
+// GetFacetSummary calls media.threed.v1.ThreedService.GetFacetSummary.
+func (c *threedServiceClient) GetFacetSummary(ctx context.Context, req *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return c.getFacetSummary.CallUnary(ctx, req)
+}
+
+// ListReleaseYearCounts calls media.threed.v1.ThreedService.ListReleaseYearCounts.
+func (c *threedServiceClient) ListReleaseYearCounts(ctx context.Context, req *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return c.listReleaseYearCounts.CallUnary(ctx, req)
+}
+
 // IncrementViewCount calls media.threed.v1.ThreedService.IncrementViewCount.
 func (c *threedServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -293,6 +342,10 @@ type ThreedServiceHandler interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
+	// 维度统计
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -366,6 +419,24 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threedServiceMethods.ByName("ListUsedTagCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
+	threedServiceListFacetStatsHandler := connect.NewUnaryHandler(
+		ThreedServiceListFacetStatsProcedure,
+		svc.ListFacetStats,
+		connect.WithSchema(threedServiceMethods.ByName("ListFacetStats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threedServiceGetFacetSummaryHandler := connect.NewUnaryHandler(
+		ThreedServiceGetFacetSummaryProcedure,
+		svc.GetFacetSummary,
+		connect.WithSchema(threedServiceMethods.ByName("GetFacetSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	threedServiceListReleaseYearCountsHandler := connect.NewUnaryHandler(
+		ThreedServiceListReleaseYearCountsProcedure,
+		svc.ListReleaseYearCounts,
+		connect.WithSchema(threedServiceMethods.ByName("ListReleaseYearCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	threedServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		ThreedServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -406,6 +477,12 @@ func NewThreedServiceHandler(svc ThreedServiceHandler, opts ...connect.HandlerOp
 			threedServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case ThreedServiceListUsedTagCountsProcedure:
 			threedServiceListUsedTagCountsHandler.ServeHTTP(w, r)
+		case ThreedServiceListFacetStatsProcedure:
+			threedServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case ThreedServiceGetFacetSummaryProcedure:
+			threedServiceGetFacetSummaryHandler.ServeHTTP(w, r)
+		case ThreedServiceListReleaseYearCountsProcedure:
+			threedServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case ThreedServiceIncrementViewCountProcedure:
 			threedServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case ThreedServiceIncrementFavoriteCountProcedure:
@@ -459,6 +536,18 @@ func (UnimplementedThreedServiceHandler) ListUsedTagIDs(context.Context, *connec
 
 func (UnimplementedThreedServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListUsedTagCounts is not implemented"))
+}
+
+func (UnimplementedThreedServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedThreedServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.GetFacetSummary is not implemented"))
+}
+
+func (UnimplementedThreedServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.threed.v1.ThreedService.ListReleaseYearCounts is not implemented"))
 }
 
 func (UnimplementedThreedServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

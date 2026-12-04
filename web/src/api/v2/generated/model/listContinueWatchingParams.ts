@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { CursorParameter } from './cursorParameter';
+import type { DomainParameter } from './domainParameter';
 import type { LimitParameter } from './limitParameter';
 
 export type ListContinueWatchingParams = {
@@ -25,4 +26,6 @@ export type ListContinueWatchingParams = {
    * @maxLength 512
    */
   cursor?: CursorParameter;
+  /** public = 视频与音乐; private = 成人类型 */
+  domain?: DomainParameter;
 };

@@ -1,5 +1,5 @@
-// Package cardmeta 决定各类型媒体卡片的【副标题字段】—— 发行日、评分、总集数、是否完结、片长:
-// 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
+// Package cardmeta 决定各类型媒体卡片的【副标题字段】—— 发行日、评分、总集数、是否完结、片长,
+// 以及私密类型的番号、片名、主演 / 出演、厂牌、卷号: 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
 //
 // 网关的浏览卡片 (gateway/v2/shared 的 CardFromXxx) 与个人层服务的作品补全
 // (mediaclient → history / favorite 的 MediaInfo → 「我的」里的卡) 都从这里取。
@@ -20,6 +20,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	"github.com/bukahou/geass/internal/namelist"
 )
 
 // Meta 是一张卡片的副标题字段。
@@ -34,6 +35,34 @@ type Meta struct {
 	IsCompleted *bool
 	// DurationSeconds 片长 (秒); 0 = 没有或该类型不给。
 	DurationSeconds int32
+
+	// ---- 私密类型 (空串 / 0 / nil = 没有或该类型不给) ----
+
+	// Code av 番号。
+	Code string
+	// WorkTitle av 不带番号的片名 (卡片 title 仍是「番号 片名」)。
+	WorkTitle string
+	// Cast av 主演 / clip 出演, 按库里的顺序, 最多 CastMax 个。
+	Cast []string
+	// CastCount 一共几位 (可能多于 Cast 的个数)。
+	CastCount int32
+	// Maker av 厂牌 / uraanime 制作 / threed 工作室。
+	Maker string
+	// Volume uraanime / threed 的卷号。
+	Volume int32
+}
+
+// CastMax 卡片上最多列几位主演 (其余由 CastCount 体现)。
+const CastMax = 3
+
+// castOf 拆主演 / 出演 (拆法见 namelist), 取前 CastMax 个与总人数。
+func castOf(raw string) ([]string, int32) {
+	names := namelist.Split(raw, namelist.Comma)
+	n := int32(len(names))
+	if len(names) > CastMax {
+		names = names[:CastMax]
+	}
+	return names, n
 }
 
 // Anime 动画: 发行日、评分、总集数、是否完结。
@@ -77,18 +106,24 @@ func Movie(m *moviev1.Movie) Meta {
 	}
 }
 
-// AV: 发行日、片长 (duration 是分钟, 换算成秒)。
+// AV: 发行日、片长 (duration 是分钟, 换算成秒)、番号、片名、主演、厂牌。
 func AV(a *avv1.AV) Meta {
 	if a == nil {
 		return Meta{}
 	}
+	cast, n := castOf(a.GetActress())
 	return Meta{
 		ReleaseDate:     a.GetReleaseDate(),
 		DurationSeconds: a.GetDuration() * 60,
+		Code:            a.GetCode(),
+		WorkTitle:       a.GetTitle(),
+		Cast:            cast,
+		CastCount:       n,
+		Maker:           a.GetMaker(),
 	}
 }
 
-// UraAnime 里番: 发行日、片长 (duration 是分钟, 换算成秒)。
+// UraAnime 里番: 发行日、片长 (duration 是分钟, 换算成秒)、制作、卷号。
 //
 // ⛔ 不给 TotalEpisodes —— 里番表没有总集数这一列。
 // ⚠️ volume 是【第几卷】, TotalEpisodes 是【共几集】, 一个序号一个总数, ⛔ 不能拿来顶替:
@@ -100,10 +135,12 @@ func UraAnime(u *uraanimev1.UraAnime) Meta {
 	return Meta{
 		ReleaseDate:     u.GetReleaseDate(),
 		DurationSeconds: u.GetDuration() * 60,
+		Maker:           u.GetMaker(),
+		Volume:          u.GetVolume(),
 	}
 }
 
-// Threed 3D: 发行日、总集数。
+// Threed 3D: 发行日、总集数、工作室、卷号。
 func Threed(t *threedv1.Threed) Meta {
 	if t == nil {
 		return Meta{}
@@ -111,17 +148,22 @@ func Threed(t *threedv1.Threed) Meta {
 	return Meta{
 		ReleaseDate:   t.GetReleaseDate(),
 		TotalEpisodes: t.GetTotalEpisodes(),
+		Maker:         t.GetStudio(),
+		Volume:        t.GetVolume(),
 	}
 }
 
-// Clip 短剧: 发行日、总集数。
+// Clip 短剧: 发行日、总集数、出演。
 func Clip(c *clipv1.Clip) Meta {
 	if c == nil {
 		return Meta{}
 	}
+	cast, n := castOf(c.GetActors())
 	return Meta{
 		ReleaseDate:   c.GetReleaseDate(),
 		TotalEpisodes: c.GetTotalEpisodes(),
+		Cast:          cast,
+		CastCount:     n,
 	}
 }
 

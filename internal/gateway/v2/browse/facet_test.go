@@ -118,7 +118,7 @@ func Test推荐维度_byFacet支持季度(t *testing.T) {
 	// ⛔ 换成"没报 400 就算通过"的话, 路由表少一条时测试仍会绿。
 	supported := func(mt api.MediaType, f api.FacetField) (reached bool) {
 		defer func() { reached = recover() != nil }()
-		_, err := h.fetchFacet(ctx, mt, f, "2026夏", noAlbumGroup, 1, 10)
+		_, err := h.fetchFacet(ctx, mt, f, "2026夏", nil, noAlbumGroup, 1, 10)
 		_ = err
 		return false
 	}
@@ -130,7 +130,7 @@ func Test推荐维度_byFacet支持季度(t *testing.T) {
 	if supported(api.MediaTypeMovie, api.FacetFieldSeason) {
 		t.Fatal("movie 没有季度维度, 不该有下游路径")
 	}
-	if _, err := h.fetchFacet(ctx, api.MediaTypeMovie, api.FacetFieldSeason, "x", noAlbumGroup, 1, 10); err == nil ||
+	if _, err := h.fetchFacet(ctx, api.MediaTypeMovie, api.FacetFieldSeason, "x", nil, noAlbumGroup, 1, 10); err == nil ||
 		connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("movie + season 应报 invalid_argument, 实际 %v", err)
 	}

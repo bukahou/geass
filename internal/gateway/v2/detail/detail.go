@@ -35,8 +35,10 @@ type core struct {
 	releaseDate *string
 	// resolution 源片画质 (目前只有 uraanime 实测); 空串 = 未知。
 	resolution string
-	// profile 资料 / 别名 / 宣传语 / 演职员 (只有 anime / drama / movie 有, 见 profile.go)。
+	// profile 资料 / 别名 / 宣传语 / 演职员 (见 profile.go)。
 	profile profile
+	// volumes 同系列的各卷 (只有 uraanime / threed, 且系列有两卷以上), 见 seriesVolumes。
+	volumes []api.MediaCard
 }
 
 // GetMediaDetail GET /api/v2/detail/{mediaType}/{id}。
@@ -97,6 +99,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 		out.SourceResolution = &c.resolution
 	}
 	setProfile(&out, c.profile)
+	if len(c.volumes) > 0 {
+		out.Volumes = &c.volumes
+	}
 	return api.GetMediaDetail200JSONResponse(out), nil
 }
 
@@ -194,12 +199,14 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		return core{
 			// ⚠️ av 无简介字段 (DB 里就没有) —— ⛔ 不要拿 title_en 之类顶替。
 			card: shared.CardFromAV(x), releaseDate: shared.DateOf(x.GetReleaseDate()), tagIDs: d.GetTagIds(),
+			profile: avProfile(x),
 			// ⚠️ av 是单集: 下游给的是【一个 url】而不是列表。这里包成一条 num=1,
 			// 客户端因此永远只处理"一个列表"。
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(),
 			facets: facets(
 				multiFacet(api.FacetFieldActress, "演员", x.GetActress()),
 				facet(api.FacetFieldMaker, "片商", x.GetMaker()),
+				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
 			),
 		}, nil
 
@@ -212,6 +219,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetUraAnime()
 		return core{
 			card: shared.CardFromUraAnime(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			profile: uraAnimeProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries()),
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(), resolution: x.GetResolution(),
 			facets: facets(
 				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
@@ -231,6 +239,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetThreed()
 		return core{
 			card: shared.CardFromThreed(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			profile: threedProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries()),
 			episodes: episodesFromThreed(d.GetEpisodes()), stills: d.GetStillUrls(),
 			// ⭐ 2026-10-05 下游补了 ListByStudio / ListBySeries (精确匹配), chip 点得动了。
 			// studio 对网友作品是作者名, 所以标签写「社团 / 作者」而不是「工作室」。
@@ -249,6 +258,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetClip()
 		return core{
 			card: shared.CardFromClip(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			profile:  clipProfile(x),
 			episodes: episodesFromClip(d.GetEpisodes()),
 			facets:   facets(multiFacet(api.FacetFieldActor, "演员", x.GetActors())),
 		}, nil
@@ -433,4 +443,44 @@ func trimSpace(s string) string {
 		s = s[:len(s)-1]
 	}
 	return s
+}
+
+// volumesMax 「这一系列」最多列几卷 (实测最长的系列 9 卷)。
+const volumesMax = 50
+
+// seriesVolumes 同系列的全部各卷 (卷号正序, 含本卷) —— 与 by-facet 的 series 维度同一个下游、同一个顺序。
+//
+// 不到两卷 (只有本卷) 时不给: 一卷的「系列」没有可列的东西, 相关作品那边也不会出同系列一组。
+// ⚠️ 取不到时省略 (记降级日志), ⛔ 不让作品页失败 —— 与 myState 的降级同一条规矩。
+func (h *Handler) seriesVolumes(ctx context.Context, mt api.MediaType, series string) []api.MediaCard {
+	if series == "" {
+		return nil
+	}
+	var (
+		cards []api.MediaCard
+		err   error
+	)
+	m := h.media
+	switch mt {
+	case api.MediaTypeUraanime:
+		var r *connect.Response[uraanimev1.ListBySeriesResponse]
+		if r, err = m.UraAnime.ListBySeries(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListBySeriesRequest{Series: series, Page: 1, PageSize: volumesMax})); err == nil {
+			cards = shared.CardsFromUraAnime(r.Msg.GetPage().GetItems())
+		}
+	case api.MediaTypeThreed:
+		var r *connect.Response[threedv1.ListBySeriesResponse]
+		if r, err = m.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx, &threedv1.ListBySeriesRequest{Series: series, Page: 1, PageSize: volumesMax})); err == nil {
+			cards = shared.CardsFromThreed(r.Msg.GetPage().GetItems())
+		}
+	default:
+		return nil
+	}
+	if err != nil {
+		shared.LogDegraded(ctx, "detail.volumes", err, "media_type", string(mt))
+		return nil
+	}
+	if len(cards) < 2 {
+		return nil
+	}
+	return cards
 }

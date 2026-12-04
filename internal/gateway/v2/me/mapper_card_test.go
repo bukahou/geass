@@ -43,10 +43,12 @@ func cardCases() []cardCase {
 		Rating: 8.1, TotalEpisodes: 30, IsCompleted: true, EpisodeRuntime: 45, ReleaseDate: released}
 	movie := &moviev1.Movie{Id: 30046, TitleCn: "电影", CoverUrl: "https://cdn/m.jpg", BackdropUrl: "https://cdn/m-b.jpg",
 		Rating: 8.6, Runtime: 169, ReleaseDate: released}
-	av := &avv1.AV{Id: 40001, Code: "ABC-123", Title: "标题", CoverUrl: "https://cdn/v.jpg", Duration: 120, ReleaseDate: released}
-	ura := &uraanimev1.UraAnime{Id: 50001, TitleJp: "里番", CoverUrl: "https://cdn/u.jpg", Duration: 25, ReleaseDate: released}
-	threed := &threedv1.Threed{Id: 60001, Title: "3D", CoverUrl: "https://cdn/t.jpg", TotalEpisodes: 4, Volume: 2, ReleaseDate: released}
-	clip := &clipv1.Clip{Id: 70001, Title: "短剧", CoverUrl: "https://cdn/c.jpg", TotalEpisodes: 12, ReleaseDate: released}
+	av := &avv1.AV{Id: 40001, Code: "ABC-123", Title: "标题", CoverUrl: "https://cdn/v.jpg", BackdropUrl: "https://cdn/v-1.jpg",
+		Actress: "甲, 乙, 丙, 丁", Maker: "S1", Duration: 120, ReleaseDate: released}
+	ura := &uraanimev1.UraAnime{Id: 50001, TitleJp: "里番", CoverUrl: "https://cdn/u.jpg", BackdropUrl: "https://cdn/u-1.jpg",
+		Maker: "制作", Volume: 3, Duration: 25, ReleaseDate: released}
+	threed := &threedv1.Threed{Id: 60001, Title: "3D", CoverUrl: "https://cdn/t.jpg", Studio: "社团", TotalEpisodes: 4, Volume: 2, ReleaseDate: released}
+	clip := &clipv1.Clip{Id: 70001, Title: "短剧", CoverUrl: "https://cdn/c.jpg", Actors: "某人", TotalEpisodes: 12, ReleaseDate: released}
 	return []cardCase{
 		{"anime", "anime", shared.CardFromAnime(anime), cardmeta.Anime(anime)},
 		{"anime 连载中", "anime", shared.CardFromAnime(ongoing), cardmeta.Anime(ongoing)},
@@ -74,6 +76,8 @@ func historyInfoOf(c cardCase) *historyv1.MediaInfo {
 		MediaType: c.downstream, BackdropUrl: strOf(c.browse.BackdropUrl),
 		ReleaseDate: c.meta.ReleaseDate, Rating: c.meta.Rating, TotalEpisodes: c.meta.TotalEpisodes,
 		IsCompleted: c.meta.IsCompleted, DurationSeconds: c.meta.DurationSeconds,
+		Code: c.meta.Code, WorkTitle: c.meta.WorkTitle, Cast: c.meta.Cast, CastCount: c.meta.CastCount,
+		Maker: c.meta.Maker, Volume: c.meta.Volume,
 	}
 }
 
@@ -83,6 +87,8 @@ func favoriteInfoOf(c cardCase) *favoritev1.MediaInfo {
 		MediaType: c.downstream, BackdropUrl: strOf(c.browse.BackdropUrl),
 		ReleaseDate: c.meta.ReleaseDate, Rating: c.meta.Rating, TotalEpisodes: c.meta.TotalEpisodes,
 		IsCompleted: c.meta.IsCompleted, DurationSeconds: c.meta.DurationSeconds,
+		Code: c.meta.Code, WorkTitle: c.meta.WorkTitle, Cast: c.meta.Cast, CastCount: c.meta.CastCount,
+		Maker: c.meta.Maker, Volume: c.meta.Volume,
 	}
 }
 
@@ -169,9 +175,11 @@ func sameInt(got *int, want int) bool {
 }
 
 func cardString(c api.MediaCard) string {
-	return fmt.Sprintf("{type=%s title=%s year=%s date=%s rating=%s total=%s completed=%s duration=%s backdrop=%s}",
+	return fmt.Sprintf("{type=%s title=%s year=%s date=%s rating=%s total=%s completed=%s duration=%s backdrop=%s "+
+		"code=%s work=%s cast=%s castCount=%s maker=%s volume=%s}",
 		c.MediaType, c.Title, show(c.Year), show(c.ReleaseDate), show(c.Rating), show(c.TotalEpisodes),
-		show(c.IsCompleted), show(c.DurationSeconds), show(c.BackdropUrl))
+		show(c.IsCompleted), show(c.DurationSeconds), show(c.BackdropUrl),
+		show(c.Code), show(c.WorkTitle), show(c.Cast), show(c.CastCount), show(c.Maker), show(c.Volume))
 }
 
 // show 把可选字段打印成值, 省略的打印成 "-"。

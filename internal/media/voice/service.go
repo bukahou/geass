@@ -25,8 +25,15 @@ type Page struct {
 type Service interface {
 	GetByID(ctx context.Context, id int64) (*VoiceDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error)
-	ListByOrder(ctx context.Context, orderBy OrderField, voiceType string, page, pageSize int) (*Page, error)
-	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
+	ListByOrder(ctx context.Context, orderBy OrderField, f ListFilter, page, pageSize int) (*Page, error)
+	// ListBySeries / ListByAuthor: tagIDs 非空时再按标签 AND 筛。
+	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
+	ListByAuthor(ctx context.Context, author string, tagIDs []int64, page, pageSize int) (*Page, error)
+	// ListSeries 成系列 (两集以上) 的系列清单, 见 summarizeSeries。
+	ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error)
+	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法; 音声没有配图与年份)。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error)
 	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
@@ -57,16 +64,38 @@ func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error) 
 	return s.repo.ListByIDs(ctx, ids)
 }
 
-func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, voiceType string, page, pageSize int) (*Page, error) {
+func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, f ListFilter, page, pageSize int) (*Page, error) {
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListOrderBy(ctx, orderBy, voiceType, offset, limit)
+		return s.repo.ListOrderBy(ctx, orderBy, f, offset, limit)
 	})
 }
 
-func (s *service) ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error) {
+func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListBySeries(ctx, series, offset, limit)
+		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
 	})
+}
+
+func (s *service) ListByAuthor(ctx context.Context, author string, tagIDs []int64, page, pageSize int) (*Page, error) {
+	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
+		return s.repo.ListByAuthor(ctx, author, tagIDs, offset, limit)
+	})
+}
+
+func (s *service) ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error) {
+	eps, err := s.repo.ListSeriesEpisodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return summarizeSeries(eps, voiceType, author), nil
+}
+
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
+
+func (s *service) GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, dim, value, summarySource.CastSep)
 }
 
 func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error) {

@@ -34,11 +34,14 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	if p.VoiceType != nil {
 		voiceType = string(*p.VoiceType)
 	}
+	// singlesOnly / author 同理: 不传 = 零值 = 下游不加条件。成系列的门槛与作者的拆法都在下游。
 	r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
-		OrderBy:   voicev1.OrderField_ORDER_FIELD_CREATED_AT,
-		Page:      page,
-		PageSize:  size,
-		VoiceType: voiceType}))
+		OrderBy:     voicev1.OrderField_ORDER_FIELD_CREATED_AT,
+		Page:        page,
+		PageSize:    size,
+		VoiceType:   voiceType,
+		SinglesOnly: p.SinglesOnly != nil && *p.SinglesOnly,
+		Author:      derefStr(p.Author)}))
 	if err != nil {
 		return nil, err
 	}
@@ -47,6 +50,41 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 		Items:      cards,
 		NextCursor: shared.OptStr(shared.NextCursor(p.Limit, p.Cursor, len(cards))),
 	}), nil
+}
+
+// ListVoiceSeries GET /api/v2/browse/voice/series —— 成系列 (两集以上) 的系列清单。
+//
+// ⭐ 分组、计数、总时长、第一集都在下游 (voice.ListSeries); ⛔ 客户端不拿音声列表自己分组。
+// ⛔ 门禁在取数之前 (与 ListVoice 同理, 两道独立的防线)。
+func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRequestObject) (api.ListVoiceSeriesResponseObject, error) {
+	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
+		return nil, err
+	}
+	var voiceType string
+	if req.Params.VoiceType != nil {
+		voiceType = string(*req.Params.VoiceType)
+	}
+	r, err := h.media.Voice.ListSeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListSeriesRequest{
+		VoiceType: voiceType, Author: derefStr(req.Params.Author)}))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.VoiceSeries, 0, len(r.Msg.GetItems()))
+	for _, x := range r.Msg.GetItems() {
+		items = append(items, api.VoiceSeries{
+			Series: x.GetSeries(), Author: x.GetAuthor(), EpisodeCount: int(x.GetEpisodeCount()),
+			TotalDurationSeconds: int(x.GetTotalDurationSec()), FirstEpisodeId: x.GetFirstEpisodeId(),
+		})
+	}
+	return api.ListVoiceSeries200JSONResponse{Items: items}, nil
+}
+
+// derefStr 可选的字符串参数: 不传 = 空串 (下游的「不过滤」)。
+func derefStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }
 
 // GetVoiceRelated GET /api/v2/browse/voice/{id}/related — 同一系列 / 同题材。

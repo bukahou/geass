@@ -15,11 +15,11 @@ var facetSupport = map[api.MediaType][]api.FacetField{
 	api.MediaTypeAnime:    {api.FacetFieldStudio, api.FacetFieldSeason, api.FacetFieldTag},
 	api.MediaTypeMovie:    {api.FacetFieldActor, api.FacetFieldDirector, api.FacetFieldCountry, api.FacetFieldTag},
 	api.MediaTypeDrama:    {api.FacetFieldCountry, api.FacetFieldTag},
-	api.MediaTypeAv:       {api.FacetFieldActress, api.FacetFieldMaker, api.FacetFieldTag},
+	api.MediaTypeAv:       {api.FacetFieldActress, api.FacetFieldMaker, api.FacetFieldSeries, api.FacetFieldTag},
 	api.MediaTypeUraanime: {api.FacetFieldSeries, api.FacetFieldMaker, api.FacetFieldTag},
 	api.MediaTypeThreed:   {api.FacetFieldStudio, api.FacetFieldSeries, api.FacetFieldTag},
 	api.MediaTypeClip:     {api.FacetFieldActor, api.FacetFieldTag},
-	api.MediaTypeVoice:    {api.FacetFieldSeries, api.FacetFieldTag},
+	api.MediaTypeVoice:    {api.FacetFieldSeries, api.FacetFieldAuthor, api.FacetFieldTag},
 	api.MediaTypeAlbum:    {api.FacetFieldArtist, api.FacetFieldCategory},
 }
 

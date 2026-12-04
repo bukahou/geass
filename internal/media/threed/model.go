@@ -38,6 +38,9 @@ type Threed struct {
 	// NULL / 0 = 无剧照。
 	StillsCount int32 `gorm:"column:stills_count"`
 
+	// BackdropURL 第一张剧照的完整 URL (卡片的横版图), service 拼好; 不是表里的列。
+	BackdropURL string `gorm:"-"`
+
 	// FANZA 同人的商品号 / 社团 id / 系列 id —— 入库与对账用, ⛔ 不出 API。
 	// ⚠️ DMMCid 非唯一: 一个商品可对应多行 (分段 / 前後編)。
 	DMMCid      string `gorm:"column:dmm_cid"`

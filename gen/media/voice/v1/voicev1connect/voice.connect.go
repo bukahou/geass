@@ -48,6 +48,17 @@ const (
 	// VoiceServiceListBySeriesProcedure is the fully-qualified name of the VoiceService's ListBySeries
 	// RPC.
 	VoiceServiceListBySeriesProcedure = "/media.voice.v1.VoiceService/ListBySeries"
+	// VoiceServiceListByAuthorProcedure is the fully-qualified name of the VoiceService's ListByAuthor
+	// RPC.
+	VoiceServiceListByAuthorProcedure = "/media.voice.v1.VoiceService/ListByAuthor"
+	// VoiceServiceListSeriesProcedure is the fully-qualified name of the VoiceService's ListSeries RPC.
+	VoiceServiceListSeriesProcedure = "/media.voice.v1.VoiceService/ListSeries"
+	// VoiceServiceListFacetStatsProcedure is the fully-qualified name of the VoiceService's
+	// ListFacetStats RPC.
+	VoiceServiceListFacetStatsProcedure = "/media.voice.v1.VoiceService/ListFacetStats"
+	// VoiceServiceGetFacetSummaryProcedure is the fully-qualified name of the VoiceService's
+	// GetFacetSummary RPC.
+	VoiceServiceGetFacetSummaryProcedure = "/media.voice.v1.VoiceService/GetFacetSummary"
 	// VoiceServiceSearchByKeywordProcedure is the fully-qualified name of the VoiceService's
 	// SearchByKeyword RPC.
 	VoiceServiceSearchByKeywordProcedure = "/media.voice.v1.VoiceService/SearchByKeyword"
@@ -64,6 +75,10 @@ type VoiceServiceClient interface {
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
+	ListByAuthor(context.Context, *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error)
+	ListSeries(context.Context, *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error)
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
@@ -104,6 +119,30 @@ func NewVoiceServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(voiceServiceMethods.ByName("ListBySeries")),
 			connect.WithClientOptions(opts...),
 		),
+		listByAuthor: connect.NewClient[v1.ListByAuthorRequest, v1.ListByAuthorResponse](
+			httpClient,
+			baseURL+VoiceServiceListByAuthorProcedure,
+			connect.WithSchema(voiceServiceMethods.ByName("ListByAuthor")),
+			connect.WithClientOptions(opts...),
+		),
+		listSeries: connect.NewClient[v1.ListSeriesRequest, v1.ListSeriesResponse](
+			httpClient,
+			baseURL+VoiceServiceListSeriesProcedure,
+			connect.WithSchema(voiceServiceMethods.ByName("ListSeries")),
+			connect.WithClientOptions(opts...),
+		),
+		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
+			httpClient,
+			baseURL+VoiceServiceListFacetStatsProcedure,
+			connect.WithSchema(voiceServiceMethods.ByName("ListFacetStats")),
+			connect.WithClientOptions(opts...),
+		),
+		getFacetSummary: connect.NewClient[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse](
+			httpClient,
+			baseURL+VoiceServiceGetFacetSummaryProcedure,
+			connect.WithSchema(voiceServiceMethods.ByName("GetFacetSummary")),
+			connect.WithClientOptions(opts...),
+		),
 		searchByKeyword: connect.NewClient[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse](
 			httpClient,
 			baseURL+VoiceServiceSearchByKeywordProcedure,
@@ -131,6 +170,10 @@ type voiceServiceClient struct {
 	listByIDs         *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
 	listByOrder       *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	listBySeries      *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
+	listByAuthor      *connect.Client[v1.ListByAuthorRequest, v1.ListByAuthorResponse]
+	listSeries        *connect.Client[v1.ListSeriesRequest, v1.ListSeriesResponse]
+	listFacetStats    *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	getFacetSummary   *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
 	searchByKeyword   *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByTags        *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagCounts *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
@@ -156,6 +199,26 @@ func (c *voiceServiceClient) ListBySeries(ctx context.Context, req *connect.Requ
 	return c.listBySeries.CallUnary(ctx, req)
 }
 
+// ListByAuthor calls media.voice.v1.VoiceService.ListByAuthor.
+func (c *voiceServiceClient) ListByAuthor(ctx context.Context, req *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error) {
+	return c.listByAuthor.CallUnary(ctx, req)
+}
+
+// ListSeries calls media.voice.v1.VoiceService.ListSeries.
+func (c *voiceServiceClient) ListSeries(ctx context.Context, req *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error) {
+	return c.listSeries.CallUnary(ctx, req)
+}
+
+// ListFacetStats calls media.voice.v1.VoiceService.ListFacetStats.
+func (c *voiceServiceClient) ListFacetStats(ctx context.Context, req *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return c.listFacetStats.CallUnary(ctx, req)
+}
+
+// GetFacetSummary calls media.voice.v1.VoiceService.GetFacetSummary.
+func (c *voiceServiceClient) GetFacetSummary(ctx context.Context, req *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return c.getFacetSummary.CallUnary(ctx, req)
+}
+
 // SearchByKeyword calls media.voice.v1.VoiceService.SearchByKeyword.
 func (c *voiceServiceClient) SearchByKeyword(ctx context.Context, req *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
 	return c.searchByKeyword.CallUnary(ctx, req)
@@ -177,6 +240,10 @@ type VoiceServiceHandler interface {
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
+	ListByAuthor(context.Context, *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error)
+	ListSeries(context.Context, *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error)
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
@@ -213,6 +280,30 @@ func NewVoiceServiceHandler(svc VoiceServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(voiceServiceMethods.ByName("ListBySeries")),
 		connect.WithHandlerOptions(opts...),
 	)
+	voiceServiceListByAuthorHandler := connect.NewUnaryHandler(
+		VoiceServiceListByAuthorProcedure,
+		svc.ListByAuthor,
+		connect.WithSchema(voiceServiceMethods.ByName("ListByAuthor")),
+		connect.WithHandlerOptions(opts...),
+	)
+	voiceServiceListSeriesHandler := connect.NewUnaryHandler(
+		VoiceServiceListSeriesProcedure,
+		svc.ListSeries,
+		connect.WithSchema(voiceServiceMethods.ByName("ListSeries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	voiceServiceListFacetStatsHandler := connect.NewUnaryHandler(
+		VoiceServiceListFacetStatsProcedure,
+		svc.ListFacetStats,
+		connect.WithSchema(voiceServiceMethods.ByName("ListFacetStats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	voiceServiceGetFacetSummaryHandler := connect.NewUnaryHandler(
+		VoiceServiceGetFacetSummaryProcedure,
+		svc.GetFacetSummary,
+		connect.WithSchema(voiceServiceMethods.ByName("GetFacetSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
 	voiceServiceSearchByKeywordHandler := connect.NewUnaryHandler(
 		VoiceServiceSearchByKeywordProcedure,
 		svc.SearchByKeyword,
@@ -241,6 +332,14 @@ func NewVoiceServiceHandler(svc VoiceServiceHandler, opts ...connect.HandlerOpti
 			voiceServiceListByOrderHandler.ServeHTTP(w, r)
 		case VoiceServiceListBySeriesProcedure:
 			voiceServiceListBySeriesHandler.ServeHTTP(w, r)
+		case VoiceServiceListByAuthorProcedure:
+			voiceServiceListByAuthorHandler.ServeHTTP(w, r)
+		case VoiceServiceListSeriesProcedure:
+			voiceServiceListSeriesHandler.ServeHTTP(w, r)
+		case VoiceServiceListFacetStatsProcedure:
+			voiceServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case VoiceServiceGetFacetSummaryProcedure:
+			voiceServiceGetFacetSummaryHandler.ServeHTTP(w, r)
 		case VoiceServiceSearchByKeywordProcedure:
 			voiceServiceSearchByKeywordHandler.ServeHTTP(w, r)
 		case VoiceServiceListByTagsProcedure:
@@ -270,6 +369,22 @@ func (UnimplementedVoiceServiceHandler) ListByOrder(context.Context, *connect.Re
 
 func (UnimplementedVoiceServiceHandler) ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListBySeries is not implemented"))
+}
+
+func (UnimplementedVoiceServiceHandler) ListByAuthor(context.Context, *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListByAuthor is not implemented"))
+}
+
+func (UnimplementedVoiceServiceHandler) ListSeries(context.Context, *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListSeries is not implemented"))
+}
+
+func (UnimplementedVoiceServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedVoiceServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.GetFacetSummary is not implemented"))
 }
 
 func (UnimplementedVoiceServiceHandler) SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {

@@ -23,6 +23,12 @@ func Test补全转proto_副标题字段全部透传(t *testing.T) {
 		TotalEpisodes:   64,
 		IsCompleted:     &completed,
 		DurationSeconds: 1500,
+		Code:            "SSIS-936",
+		WorkTitle:       "片名",
+		Cast:            []string{"A", "B"},
+		CastCount:       4,
+		Maker:           "S1",
+		Volume:          2,
 	}
 	rv := reflect.ValueOf(meta)
 	for i := 0; i < rv.NumField(); i++ {
@@ -38,6 +44,12 @@ func Test补全转proto_副标题字段全部透传(t *testing.T) {
 		TotalEpisodes:   got.GetTotalEpisodes(),
 		IsCompleted:     got.IsCompleted,
 		DurationSeconds: got.GetDurationSeconds(),
+		Code:            got.GetCode(),
+		WorkTitle:       got.GetWorkTitle(),
+		Cast:            got.GetCast(),
+		CastCount:       got.GetCastCount(),
+		Maker:           got.GetMaker(),
+		Volume:          got.GetVolume(),
 	}
 	// 逐项按值比较 (换成新对象也算透传); 反射遍历, Meta 新加的项也逃不掉。
 	bv, mv := reflect.ValueOf(back), reflect.ValueOf(meta)

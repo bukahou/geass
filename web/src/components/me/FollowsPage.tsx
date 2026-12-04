@@ -5,14 +5,14 @@
  *
  * ⭐ 「什么算更新」是后端 (library) 的业务规则, 前端只画。数据来自 /me/updates, 顺序照后端给的。
  * ⭐ 「新 +N」只在这一排出现 —— 网格与别处的卡片上不放 (卡片上只有「在追」「已收藏」两种记号)。
- * ⭐ 公开 (/me/follows) 与私密 (/private/me/follows) 同一个组件, 只差 domain。
+ * ⭐ 只有公开; 私密的在追在私密区里 (private/me/PrivateFollows)。
  * ⚠️ watchedUnknown: 这次取不到看到第几集 —— 只说更新到第几集, 记号换成「已看集数未知」, ⛔ 不显示一个不可信的「新 N」。
  * ⚠️ 这一排取不到只在这一排说、只重试这一排, ⛔ 不拦着下面的网格。一次最多 50 部 (契约上限), 到上限时头部不报部数。
  */
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { listFollows, listUpdates } from "@/api/v2/generated/me/me";
-import type { ContentDomain, UpdateItem } from "@/api/v2/generated/model";
+import type { UpdateItem } from "@/api/v2/generated/model";
 import { BlockSkeleton, LandscapeCard, SectionFailure, Shelf, ShelfRow, useSection, type SectionState } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { cardStat } from "@/components/video/cardSubtitle";
@@ -23,15 +23,14 @@ import s from "./Me.module.css";
 
 const UPDATES_MAX = 50;
 
-export function FollowsPage({ domain = "public" }: { domain?: ContentDomain }) {
+export function FollowsPage() {
   const t = useTranslations("me");
-  const updates = useSection(async () => (await listUpdates({ domain, limit: UPDATES_MAX }))?.items ?? []);
+  const updates = useSection(async () => (await listUpdates({ limit: UPDATES_MAX }))?.items ?? []);
   const list = updates.state.status === "loaded" ? updates.state.data : [];
   const hasRow = updates.state.status !== "loaded" || list.length > 0;
   return (
     <CardListPage
       types={FOLLOW_TYPES}
-      domain={domain}
       emptyText={t("followsEmpty")}
       gridTitle={t("followingAll")}
       load={(p) => listFollows(p)}

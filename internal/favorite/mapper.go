@@ -61,6 +61,12 @@ func mediaInfoToProto(info *client.MediaInfo) *favoritev1.MediaInfo {
 		TotalEpisodes:   info.Meta.TotalEpisodes,
 		IsCompleted:     info.Meta.IsCompleted,
 		DurationSeconds: info.Meta.DurationSeconds,
+		Code:            info.Meta.Code,
+		WorkTitle:       info.Meta.WorkTitle,
+		Cast:            info.Meta.Cast,
+		CastCount:       info.Meta.CastCount,
+		Maker:           info.Meta.Maker,
+		Volume:          info.Meta.Volume,
 	}
 }
 

@@ -19,6 +19,9 @@
  * · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
  * · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
  * · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+ * · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
+ * · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
+ * ⚠️ 后面这 7 个只出现在私密类型的详情里。
  */
 export type DetailInfoKey = typeof DetailInfoKey[keyof typeof DetailInfoKey];
 
@@ -44,4 +47,11 @@ export const DetailInfoKey = {
   resolution: 'resolution',
   rating: 'rating',
   imdb: 'imdb',
+  code: 'code',
+  actress: 'actress',
+  actor: 'actor',
+  maker: 'maker',
+  label: 'label',
+  series: 'series',
+  volume: 'volume',
 } as const;

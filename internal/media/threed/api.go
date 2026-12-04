@@ -8,6 +8,7 @@ import (
 
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	"github.com/bukahou/geass/gen/media/threed/v1/threedv1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 ThreedService 的 gRPC handler 层。
@@ -74,7 +75,7 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[threedv1
 // ============ 维度筛选 ============
 
 func (a *API) ListByStudio(ctx context.Context, req *connect.Request[threedv1.ListByStudioRequest]) (*connect.Response[threedv1.ListByStudioResponse], error) {
-	p, err := a.svc.ListByStudio(ctx, req.Msg.GetStudio(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	p, err := a.svc.ListByStudio(ctx, req.Msg.GetStudio(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -82,7 +83,7 @@ func (a *API) ListByStudio(ctx context.Context, req *connect.Request[threedv1.Li
 }
 
 func (a *API) ListBySeries(ctx context.Context, req *connect.Request[threedv1.ListBySeriesRequest]) (*connect.Response[threedv1.ListBySeriesResponse], error) {
-	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -144,7 +145,7 @@ func notFound(resource string) error {
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。
 //
-// ⚠️ 出参只有 tag_id 与 count; 名字由网关经 tag 服务解析 (守模块边界)。
+// ⚠️ 出参是 tag_id、count 与配图; 名字由网关经 tag 服务解析 (守模块边界)。
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[threedv1.ListUsedTagCountsRequest]) (*connect.Response[threedv1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
@@ -152,7 +153,34 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[threed
 	}
 	items := make([]*threedv1.TagCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &threedv1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+		items = append(items, &threedv1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&threedv1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+// ============ 维度统计 ============
+
+func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[threedv1.ListFacetStatsRequest]) (*connect.Response[threedv1.ListFacetStatsResponse], error) {
+	m := req.Msg
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&threedv1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
+}
+
+func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[threedv1.GetFacetSummaryRequest]) (*connect.Response[threedv1.GetFacetSummaryResponse], error) {
+	sum, err := a.svc.GetFacetSummary(ctx, shared.DimFromProto(req.Msg.GetDim()), req.Msg.GetValue())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&threedv1.GetFacetSummaryResponse{Summary: shared.FacetSummaryToProto(sum)}), nil
+}
+
+func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[threedv1.ListReleaseYearCountsRequest]) (*connect.Response[threedv1.ListReleaseYearCountsResponse], error) {
+	items, err := a.svc.ListReleaseYearCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.ListReleaseYearCountsResponse{Items: shared.YearCountsToProto(items)}), nil
 }

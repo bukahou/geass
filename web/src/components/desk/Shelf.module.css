@@ -47,6 +47,29 @@
   .rail.wide { --n: 1.6; }
   .rail.landscape { --gap: 12px; --n: 1.5; }
 }
+/* 私密区的三档 (竖版海报卡 / 横版卡 / 人像图块): 一屏多露几张。⚠️ 两个类名 (.rail.xxx), 不被上面单类的媒体查询盖掉 */
+.rail.jacket { --gap: 16px; --n: 7.6; }
+.rail.screen { --gap: 16px; --n: 4.35; }
+.rail.people { --gap: 14px; --n: 8.6; }
+@media (min-width: 1800px) {
+  .rail.jacket { --n: 8.6; }
+  .rail.screen { --n: 4.4; }
+}
+@media (max-width: 1440px) {
+  .rail.jacket { --n: 6.6; }
+  .rail.screen { --n: 3.4; }
+  .rail.people { --n: 6.7; }
+}
+@media (max-width: 1180px) {
+  .rail.jacket { --gap: 14px; --n: 4.6; }
+  .rail.screen { --gap: 14px; --n: 2.5; }
+  .rail.people { --gap: 12px; --n: 4.7; }
+}
+@media (max-width: 820px) {
+  .rail.jacket { --gap: 12px; --n: 2.6; }
+  .rail.screen { --gap: 12px; --n: 1.5; }
+  .rail.people { --gap: 10px; --n: 2.7; }
+}
 /* 段头: 标题 + 说明 + 「全部」+ 左右翻页 */
 .row { margin-top: 52px; }
 .first { margin-top: 30px; }

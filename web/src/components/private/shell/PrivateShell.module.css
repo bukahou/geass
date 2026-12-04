@@ -1,0 +1,16 @@
+/* 私密空间的外壳: 左边栏多出的「回公开片库」「遮住内容」, 窄屏顶栏的「‹ 公开」与「遮住」 */
+.back { display: flex; align-items: center; gap: 4px; height: 34px; margin: -10px 0 10px; padding: 0 10px 0 6px; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--tx3); }
+.back:hover { color: var(--tx); background: var(--line); }
+.back svg { width: 16px; height: 16px; flex: none; }
+.hide { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border: 0; border-radius: 12px; font-size: 13.5px; font-weight: 600; color: var(--tx2); background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.hide:hover { color: var(--tx); background: var(--s3); }
+.hide svg { width: 17px; height: 17px; flex: none; }
+/* 窄屏顶栏 */
+.pub { display: inline-flex; align-items: center; gap: 2px; color: var(--tx3); }
+.pub svg { width: 14px; height: 14px; }
+@media (max-width: 1280px) {
+  .back { justify-content: center; padding: 0; }
+  .back span { display: none; }
+  .hide { justify-content: center; padding: 0; }
+  .hide span { display: none; }
+}

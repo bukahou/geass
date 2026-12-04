@@ -9,7 +9,7 @@
 import { Suspense, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { ContentDomain, MediaCard, MediaCardPage, MediaType } from "@/api/v2/generated/model";
+import type { MediaCard, MediaCardPage, MediaType } from "@/api/v2/generated/model";
 import { ShelfRow } from "@/components/desk";
 import { PosterGrid } from "@/components/video/PosterGrid";
 import { MeTypeChips, useMeTypes } from "./MeTypeChips";
@@ -19,9 +19,7 @@ import s from "./Me.module.css";
 
 interface CardListPageProps {
   types: MeTypeSet;
-  load: (p: { domain: ContentDomain; mediaType?: MediaType; limit: number; cursor?: string }) => Promise<MediaCardPage>;
-  /** 领域: 「我的」= public (缺省); 私密区的「我的私密」= private */
-  domain?: ContentDomain;
+  load: (p: { mediaType?: MediaType; limit: number; cursor?: string }) => Promise<MediaCardPage>;
   /** 空列表时说什么 */
   emptyText: string;
   /** 网格上方另放的东西 (在追: 「更新了」) */
@@ -43,9 +41,9 @@ export function CardListPage(props: CardListPageProps) {
   );
 }
 
-function CardListContent({ types, load, domain = "public", emptyText, top, gridTitle, heroSub, heroFeature }: CardListPageProps) {
+function CardListContent({ types, load, emptyText, top, gridTitle, heroSub, heroFeature }: CardListPageProps) {
   const t = useTranslations("me");
-  const allowed = useMeTypes(types, domain);
+  const allowed = useMeTypes(types);
   const raw = useSearchParams().get("type");
   const type = allowed.find((mt) => mt === raw) ?? null;
   const key = type ?? "all";
@@ -65,7 +63,7 @@ function CardListContent({ types, load, domain = "public", emptyText, top, gridT
         // ⚠️ 回调每次渲染都是新的, 网格的 effect 会反复报同一个数: 值没变就返回原对象, 不触发重渲染
         onTotal={(n) => setTotal((cur) => (cur?.key === key && cur.n === n ? cur : { key, n }))}
         loadPage={async (cursor) => {
-          const page = await load({ domain, mediaType: type ?? undefined, limit: 40, cursor });
+          const page = await load({ mediaType: type ?? undefined, limit: 40, cursor });
           if (!cursor && type === null) setFirst(page?.items?.[0] ?? null);
           return page;
         }}

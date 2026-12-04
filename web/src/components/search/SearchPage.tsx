@@ -27,6 +27,7 @@ import { SectionEmpty, SectionFailure, ShelfRow, buttonClass, useInfiniteCards, 
 import { PageHero } from "@/components/shell/PageHero";
 import { useCrumbs } from "@/components/shell/chrome";
 import { SongRows } from "@/components/music/SongRows";
+import { ActressHits } from "./ActressHits";
 import { ResultCards, ResultSkeleton } from "./ResultCards";
 import s from "./Search.module.css";
 
@@ -127,8 +128,11 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
 /** 分组总览: 每组前 PER_GROUP 条 + 该组命中总数 */
 function Results({ q, domain, onTotal }: { q: string; domain: ContentDomain; onTotal: (n: number | null) => void }) {
   const t = useTranslations("search");
-  const { state, reload } = useSection(async () => (await searchAll({ q, domain, limit: PER_GROUP }))?.groups ?? []);
-  const total = state.status === "loaded" ? state.data.reduce((n, g) => n + g.total, 0) : null;
+  const { state, reload } = useSection(async () => {
+    const r = await searchAll({ q, domain, limit: PER_GROUP });
+    return { groups: r?.groups ?? [], actresses: r?.actresses };
+  });
+  const total = state.status === "loaded" ? state.data.groups.reduce((n, g) => n + g.total, 0) : null;
   useEffect(() => onTotal(total), [total, onTotal]);
   if (state.status === "loading")
     return (
@@ -137,12 +141,18 @@ function Results({ q, domain, onTotal }: { q: string; domain: ContentDomain; onT
       </ShelfRow>
     );
   if (state.status === "failed") return <SectionFailure onRetry={reload} />;
-  const groups = state.data.filter((g) => g.items.length > 0);
-  if (groups.length === 0) return <SectionEmpty title={t("empty", { q })} />;
+  const groups = state.data.groups.filter((g) => g.items.length > 0);
+  const actresses = state.data.actresses;
+  if (groups.length === 0 && !actresses?.length) return <SectionEmpty title={t(domain === "private" ? "emptyPrivate" : "empty", { q })} />;
   return (
     <>
+      {actresses?.length ? (
+        <ShelfRow first title={t("actresses")} sub={String(actresses.length)} noArrows>
+          <ActressHits items={actresses} className={s.hits} headClass={s.hitsHead} />
+        </ShelfRow>
+      ) : null}
       {groups.map((g, i) => (
-        <GroupSection key={g.mediaType} q={q} group={g} first={i === 0} />
+        <GroupSection key={g.mediaType} q={q} group={g} first={i === 0 && !actresses?.length} />
       ))}
     </>
   );

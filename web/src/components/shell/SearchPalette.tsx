@@ -9,7 +9,8 @@
  *   [横版][横版][横版][横版]                ← 横版的类一行四张, 其余小封面一行八张 (search/ResultCards)
  *
  * ⭐ 公开与私密分开检索: 前端只传 domain, 哪些类型属于哪个领域由后端决定。默认按当前所在区域。
- * ⭐ 没输入时给四个去处 (动画 / 电影 / 剧集 / 音乐, 带数量); 没结果一句话。
+ * ⭐ 没输入时给几个去处 (公开: 动画 / 电影 / 剧集 / 音乐; 私密: 私密各类, 带数量); 没结果一句话。
+ * ⭐ 私密域的结果最上面多一组「主演」(后端给的命中, 见 search/ActressHits)。
  * ⭐ 每组只放一行, 「全部 N 个 ›」去完整的搜索页 (单类无限滚动)。回车也去那里。
  * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应不覆盖新结果。契约: q 长度 1–100, 超出的截断。
  * ⚠️ 关闭: Esc / 点空白处 / 跳转之后。打开时页面不滚动。
@@ -20,9 +21,11 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
-import type { ContentDomain, SearchGroup } from "@/api/v2/generated/model";
+import type { ActressCount, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
 import { Seg, useMediaTypeLabel } from "@/components/desk";
-import { PER_ROW, ResultCards, cardShapeOf } from "@/components/search/ResultCards";
+import { PRIVATE_TYPE_NAV } from "@/components/private/shell/privateNav";
+import { ActressHits } from "@/components/search/ActressHits";
+import { PER_ROW, ResultCards, perRowOf } from "@/components/search/ResultCards";
 import { useAuthStore } from "@/store/authStore";
 import { CONTENT_NAV } from "./nav";
 import { PERM_ADULT, searchPageHref } from "./routes";
@@ -33,7 +36,7 @@ import s from "./SearchPalette.module.css";
 
 const MAX_Q = 100;
 
-type Result = { status: "idle" } | { status: "loading" } | { status: "loaded"; groups: SearchGroup[] } | { status: "failed" };
+type Result = { status: "idle" } | { status: "loading" } | { status: "loaded"; groups: SearchGroup[]; actresses?: ActressCount[] } | { status: "failed" };
 
 export function SearchPalette() {
   const open = useSearchUi((st) => st.open);
@@ -91,7 +94,7 @@ function Panel() {
     let stale = false;
     const key = `${domain}\u0000${q}`;
     searchAll({ q, domain, limit: PER_ROW.poster }).then(
-      (r) => !stale && setAnswer({ key, result: { status: "loaded", groups: (r?.groups ?? []).filter((g) => g.items.length > 0) } }),
+      (r) => !stale && setAnswer({ key, result: { status: "loaded", groups: (r?.groups ?? []).filter((g) => g.items.length > 0), actresses: r?.actresses } }),
       () => !stale && setAnswer({ key, result: { status: "failed" } }),
     );
     return () => {
@@ -144,13 +147,14 @@ function Panel() {
           </div>
         )}
         <div className={s.out} aria-live="polite" aria-busy={result.status === "loading"}>
-          {result.status === "idle" && (domain === "private" ? <p className={s.empty}>{t("hintPrivate")}</p> : <Shortcuts onPick={close} />)}
+          {result.status === "idle" && <Shortcuts domain={domain} onPick={close} />}
           {result.status === "loading" && <p className={s.empty}>{t("searching")}</p>}
           {result.status === "failed" && <p className={s.empty}>{t("failed")}</p>}
-          {result.status === "loaded" && result.groups.length === 0 && <p className={s.empty}>{t("empty", { q })}</p>}
+          {result.status === "loaded" && result.groups.length === 0 && !result.actresses?.length && <p className={s.empty}>{t(domain === "private" ? "emptyPrivate" : "empty", { q })}</p>}
+          {result.status === "loaded" && <ActressHits items={result.actresses} onPick={close} className={s.group} headClass={s.gh} />}
           {result.status === "loaded" &&
             result.groups.map((g) => {
-              const shown = g.mediaType === "song" ? g.items : g.items.slice(0, cardShapeOf(g.mediaType) === "poster" ? PER_ROW.poster : PER_ROW.wide);
+              const shown = g.mediaType === "song" ? g.items : g.items.slice(0, perRowOf(g.mediaType));
               return (
                 <section key={g.mediaType} className={s.group}>
                   <div className={s.gh}>
@@ -173,22 +177,26 @@ function Panel() {
   );
 }
 
-/** 没输入时: 一句提示 + 四个去处 (内容分类, 带数量) */
-function Shortcuts({ onPick }: { onPick: () => void }) {
+/** 没输入时: 一句提示 + 几个去处 (这个领域的内容分类, 带数量) */
+function Shortcuts({ domain, onPick }: { domain: ContentDomain; onPick: () => void }) {
   const t = useTranslations("search");
   const nav = useTranslations("nav");
   const typeLabel = useMediaTypeLabel();
   const counts = useLibraryCounts();
+  const items =
+    domain === "private"
+      ? PRIVATE_TYPE_NAV.map((it) => ({ key: it.mediaType, href: it.href, label: typeLabel(it.mediaType), mediaType: it.mediaType }))
+      : CONTENT_NAV.filter((it) => it.mediaType).map((it) => ({ key: it.key, href: it.href, label: it.key === "music" ? nav("music") : typeLabel(it.mediaType!), mediaType: it.mediaType! }));
   return (
     <>
-      <p className={s.empty}>{t("hint")}</p>
+      <p className={s.empty}>{t(domain === "private" ? "hintPrivate" : "hint")}</p>
       <div className={s.go}>
         <b>{t("orGo")}</b>
-        {CONTENT_NAV.filter((it) => it.mediaType).map((it) => {
-          const n = counts?.get(it.mediaType!);
+        {items.map((it) => {
+          const n = counts?.get(it.mediaType);
           return (
             <Link key={it.key} href={it.href} className={s.qc} onClick={onPick}>
-              {it.key === "music" ? nav("music") : typeLabel(it.mediaType!)}
+              {it.label}
               {n !== undefined && <small>{n}</small>}
               <ChevronRight aria-hidden />
             </Link>

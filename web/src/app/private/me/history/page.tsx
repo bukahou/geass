@@ -1,5 +1,5 @@
-import { HistoryPage } from "@/components/me/HistoryPage";
+import { PrivateHistory } from "@/components/private/me/PrivateHistory";
 
 export default function Page() {
-  return <HistoryPage domain="private" />;
+  return <PrivateHistory />;
 }
