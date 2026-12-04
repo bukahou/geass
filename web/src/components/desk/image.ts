@@ -1,11 +1,11 @@
 /**
- * 远程图片的缩放地址 —— 封面、剧照、头图都经 Next 的图片缩放 (/_next/image) 取合适宽度的那一档。
+ * 远程图片的出图地址 —— 封面、剧照、头图都从这里取, 全站只此一处。
  *
- * ⭐ 为什么: 封面原图单张 130–660 KB, 横版剧照是 4K (约 1 MB); 一屏十几张时原图会让首屏明显变慢。
- *   这里按「这张图在页面上实际显示多宽」(sizes) 生成 srcset, 浏览器按屏幕密度挑一档。
+ * ⭐ 现在给的是媒体 CDN 的原图 (next.config 的 images.unoptimized): getImageProps 原样返回 src, 不生成 srcset。
+ * ⭐ 调用方照旧传 sizes (这张图在页面上实际显示多宽): 以后接入缩放 (CDN 边缘缩放或预生成小图) 时,
+ *   按它挑尺寸, 调用处不用改。
  * ⭐ 只生成属性, 不包组件: 调用方仍用原生 <img> —— 封面要读图片的原始宽高判断要不要铺满 (见 DeskCover),
  *   next/image 组件会把这层细节藏起来。
- * ⚠️ 缩放在网页容器里做 (sharp), 结果缓存在容器的 .next/cache/images; 远程来源只认 next.config 的 remotePatterns。
  * ⚠️ 空串 (这一类没有封面) 原样返回, 调用方自己画占位。
  */
 import { getImageProps } from "next/image";

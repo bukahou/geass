@@ -5,7 +5,7 @@
  *
  * ⚠️ 原来是隐藏滚动条的横向一排, 桌面鼠标翻不到后面 —— ⛔ 不要再用隐藏滚动条的横排。
  * ⭐ 网格里统一按 16:9 裁, 大图里完整显示 (竖版剧照也能看全)。
- * ⭐ 图都经图片缩放取合适的宽度 (见 desk/image.ts): 网格取卡片宽, 大图取整屏宽。
+ * ⭐ 图都经 desk/image.ts 取地址 (现在是 CDN 原图): 网格按卡片宽、大图按整屏宽传 sizes, 以后接入缩放时按它挑尺寸。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -17,23 +17,13 @@ if (!process.env.NEXT_PUBLIC_API_URL) {
 const nextConfig: NextConfig = {
   output: "standalone",
   /**
-   * 图片缩放: 封面、剧照、头图经 /_next/image 按显示宽度取一档 (见 components/desk/image.ts)。
-   * ⚠️ 缩放在网页容器里用 sharp 做: 镜像要带上目标架构的 sharp 二进制 (见 Dockerfile 的 sharp 阶段)。
-   * ⭐ 封面与剧照换文件时会换地址的情况很少, 缓存一周; 真要立刻生效可以重启网页容器 (缓存在容器的 .next/cache 里)。
+   * 图片一律直接用媒体 CDN 的原图 (浏览器 → CDN), 不经过网页容器。
+   * ⭐ 出图地址只在 components/desk/image.ts 一处生成; 以后做缩放 (CDN 边缘缩放或预生成小图) 只改那里与这里。
+   * ⚠️ 不要在这里打开 Next 自带的缩放: 它在网页容器里做, 容器 CPU 小, 一页几十张没缓存的图会排队超时,
+   *   且缓存在容器里、每次发版清空, 图片流量还要经隧道从集群出去。
    */
   images: {
-    minimumCacheTTL: 604800,
-    // ⭐ 只放行媒体 CDN (https); ⛔ 不放 localhost —— 否则缩放接口会替请求者去取容器内部的地址
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**.bukahou.com",
-      },
-    ],
-  },
-  experimental: {
-    // 取原图的超时 (缺省 7 秒): 4K 剧照原图有几 MB, CDN 未命中时从源站拉偶尔超过 7 秒, 超时就是一张 500 的图
-    imgOptTimeoutInSeconds: 20,
+    unoptimized: true,
   },
 };
 
