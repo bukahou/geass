@@ -60,10 +60,12 @@ type Config struct {
 	// 与"所有人的口令都很好"完全无法区分。所以启动日志会打出
 	// 当前实现名(见 register.go 的 "口令策略已装配"), 那是唯一的可见性。
 	//
-	//	"noop"   不检查 (默认)
+	//	"noop"   不检查
 	//	"pwned"  在线 HIBP Range API (k-anonymity, 只发 SHA-1 前 5 位)
 	//	"local"  离线数据集, 需同时配 BreachDataPath
-	BreachChecker string `env:"GEASS_USER_BREACH_CHECKER" envDefault:"noop"`
+	//
+	// ⛔ 无缺省值: 安全开关取哪一边由每个部署显式决定 (本地值在 geass.env), 缺了启动失败。
+	BreachChecker string `env:"GEASS_USER_BREACH_CHECKER,required,notEmpty"`
 
 	// BreachDataPath 离线数据集路径 (仅 BreachChecker=local 时用)。
 	BreachDataPath string `env:"GEASS_USER_BREACH_DATA_PATH"`
@@ -74,8 +76,8 @@ type Config struct {
 	// ⛔ 两侧的 Redis 与 key 前缀必须完全一致 —— 一边写一边读不到,
 	// 症状是"吊销永远不生效", 而两边各自看都健康。
 	//
-	//	"none" / "redis" / "redis-sentinel"
-	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE" envDefault:"none"`
+	//	"none" / "redis" / "redis-sentinel"  (⛔ 无缺省值, 每个部署显式设)
+	RevocationStore string `env:"GEASS_USER_REVOCATION_STORE,required,notEmpty"`
 
 	// ⚠️ 这两个与 gateway 的同名变量【共用一个环境变量名】(无服务前缀),
 	// 就是为了让"两侧必须一致"这件事在配置层面【难以写错】。
@@ -89,8 +91,8 @@ type Config struct {
 	// ⛔ 整段设计【适用于零行代码】, 一直走的是"每次查库"。
 	// 批次三接 Redis 时一并接上。
 	//
-	//	"none" (默认, 每次查库) / "redis" / "redis-sentinel"
-	PermCache string `env:"GEASS_USER_PERM_CACHE" envDefault:"none"`
+	//	"none" (每次查库) / "redis" / "redis-sentinel"  (⛔ 无缺省值, 每个部署显式设)
+	PermCache string `env:"GEASS_USER_PERM_CACHE,required,notEmpty"`
 
 	// ========== 邮件 ==========
 	// Mailer: "smtp" (默认, 真发邮件) / "noop" (console 输出, 本地开发用)
@@ -114,7 +116,22 @@ type Config struct {
 	// 顺手改变生产行为; 那种改动应当是一次显式的、单独的决定。
 	// ⛔ 所以这里的 "all" 不是「推荐值」, 只是「现状」。
 	RegisterAdmission string `env:"GEASS_USER_REGISTER_ADMISSION" envDefault:"all"`
+
+	// ========== 定期清理 (只增不减的表要有上限) ==========
+	//
+	// 由进程内的清理器按 RetentionInterval 跑 (见 internal/user/retention)。
+	// 保留期至少 24 小时 (LoadConfig 校验): 登录失败计数的保留期必须显著长于最长退避窗口,
+	// 否则清理等于替攻击者重置计数; 其余表太短会让用户刚看到的记录消失。
+	RetentionInterval      time.Duration `env:"GEASS_USER_RETENTION_INTERVAL"      envDefault:"6h"`
+	RetentionFailures      time.Duration `env:"GEASS_USER_RETENTION_FAILURES"      envDefault:"720h"`
+	RetentionVerifications time.Duration `env:"GEASS_USER_RETENTION_VERIFICATIONS" envDefault:"720h"`
+	RetentionSessions      time.Duration `env:"GEASS_USER_RETENTION_SESSIONS"      envDefault:"720h"`
+	// 登录历史用户在「登录记录」页看得到, 保留期单独定
+	RetentionLogins time.Duration `env:"GEASS_USER_RETENTION_LOGINS" envDefault:"4320h"`
 }
+
+// minRetention 是各表保留期的下限。
+const minRetention = 24 * time.Hour
 
 func LoadConfig() (Config, error) {
 	cfg := Config{}
@@ -125,6 +142,16 @@ func LoadConfig() (Config, error) {
 	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {
 		return cfg, fmt.Errorf("GEASS_REVOCATION_TTL (%s) 短于 access token TTL (%s): 纪元先过期, 被吊销的 token 会复活",
 			cfg.RevocationTTL, access)
+	}
+	for name, keep := range map[string]time.Duration{
+		"GEASS_USER_RETENTION_FAILURES":      cfg.RetentionFailures,
+		"GEASS_USER_RETENTION_VERIFICATIONS": cfg.RetentionVerifications,
+		"GEASS_USER_RETENTION_SESSIONS":      cfg.RetentionSessions,
+		"GEASS_USER_RETENTION_LOGINS":        cfg.RetentionLogins,
+	} {
+		if keep < minRetention {
+			return cfg, fmt.Errorf("%s (%s) 短于 %s", name, keep, minRetention)
+		}
 	}
 	return cfg, nil
 }

@@ -45,34 +45,3 @@ const COVER_ASPECT: Record<MediaType, number> = {
 export function coverAspect(mediaType: MediaType): number {
   return COVER_ASPECT[mediaType];
 }
-
-/**
- * 货架上一张卡有多宽 (px)。
- *
- * ⭐ 按朝向各给一档宽度, 让不同比例的卡高落在同一个带里 (约 150–175)。
- * ⛔ 两种"省事"的做法 iOS 都试过, 都不行:
- *   · 各类型一样宽 → 16:9 只有 65 高, 标题比封面还高, 看不清画面
- *   · 各类型一样高 → 16:9 有 309 宽, 一屏只剩三张半, 信息密度掉一半
- *
- * @param posterWidth 竖版那一档的宽度, 其余朝向由它推出来 (iOS: 96 / 108 / 116 / 124 按屏宽)
- */
-export function shelfCardWidth(mediaType: MediaType, posterWidth = 116): number {
-  const ratio = coverAspect(mediaType);
-  if (ratio <= ASPECT.poster) return posterWidth;
-  if (ratio <= ASPECT.square) return posterWidth * 1.5;
-  if (ratio < ASPECT.wide) return posterWidth * 2.0;
-  return posterWidth * 2.32;
-}
-
-/**
- * 单类完整网格 (「全部作品」/ 标签 / 主演) 的固定列数; undefined = 按最小列宽自动排 (竖版海报的默认)。
- *
- * ⭐ 为什么横版要固定列数 (用户 2026-11-14 反馈「打开的瞬间几乎看不到内容」):
- *   自动排时各类型列宽相同 (宽屏最小 150px), 3:2 封套只剩 100px 高, 画面看不清。
- *   先给 AV / 里番 (3:2) 宽屏一行 4 张 (约 310×207), 看效果再定其余类型。
- * ⚠️ 窄屏一行 2 张而不是 4 张: 375px 宽一行 4 张每张不到 90px, 比原来还小。
- * ⛔ 列数按【封面比例】定, 不按类型名写死 —— 与 shelfCardWidth 同一个判据。
- */
-export function gridColumns(mediaType: MediaType): 4 | undefined {
-  return coverAspect(mediaType) === ASPECT.sleeve ? 4 : undefined;
-}

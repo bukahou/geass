@@ -7,6 +7,7 @@ syntax = "proto3";
 package media.uraanime.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -50,6 +51,13 @@ message UraAnime {
   // 源片画质 480p/720p/1080p/2160p (ffprobe 实测, 按源片宽度归档)。空串 = 未测 (无原片)。
   // ⚠️ 与 movie 的同名列【口径不同】: 那边是人工默认填的 1080p, 不可信; 这里是实测值。
   string resolution = 16;
+
+  // 卷号 (第几卷); 0 = 无。⛔ 不是总集数。
+  int32 volume = 17;
+  // レーベル (品牌), 与 maker 是两个维度; 可空。
+  string label = 18;
+  // 第一张剧照的完整 URL (卡片的横版图); 没有剧照时为空串。
+  string backdrop_url = 19;
 }
 
 message UraAnimeDetail {
@@ -94,10 +102,13 @@ message ListAllRequest {
 }
 message ListAllResponse { Page page = 1; }
 
+// ListBySeries: series 模糊匹配, 按卷号正序 (无卷号的排最后, 同卷号按发行日正序、再按 id)。
 message ListBySeriesRequest {
   string series = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListBySeriesResponse { Page page = 1; }
 
@@ -105,6 +116,8 @@ message ListByMakerRequest {
   string maker = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListByMakerResponse { Page page = 1; }
 
@@ -174,6 +187,8 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下最新发布 (同日 id 最大) 那部的第一张剧照, 没有剧照取封面; 都没有为空串。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
@@ -187,6 +202,28 @@ message ListUsedMakersResponse { repeated string makers = 1; }
 // 年份: 从 release_date 取 YEAR() (去重降序)。
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
+
+// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER。
+message ListFacetStatsRequest {
+  media.facet.v1.Dim dim = 1;
+  int32 limit = 2;   // <=0 = 全部
+  string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
+}
+message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
+
+// GetFacetSummary: 维度取值的说明。
+message GetFacetSummaryRequest {
+  media.facet.v1.Dim dim = 1;
+  // 列维度的取值 (DIM_TAG 时不用)。
+  string value = 2;
+  // 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+  repeated int64 tag_ids = 3;
+}
+message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
+
+// ListReleaseYearCounts: 按发行日的年份统计作品数, 年份升序; 发行日未知的不计。
+message ListReleaseYearCountsRequest {}
+message ListReleaseYearCountsResponse { repeated media.facet.v1.YearCount items = 1; }
 
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -223,6 +260,11 @@ service UraAnimeService {
   rpc ListUsedSeries(ListUsedSeriesRequest) returns (ListUsedSeriesResponse);   // 在用系列 (去重)
   rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用发行商 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);     // 在用年份 (去重)
+
+  // 维度统计
+  rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
+  rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
+  rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 
   // 单集 URL
   rpc GetURL(GetURLRequest) returns (GetURLResponse);

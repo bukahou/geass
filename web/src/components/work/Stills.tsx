@@ -1,18 +1,22 @@
 "use client";
 
 /**
- * 剧照: 网格 (默认两行, 多的「展开全部 N 张」) + 点开是图集 (左右翻页 / ← → / 缩略图条 / Esc / 点空白关闭)。
+ * 剧照: 网格 (默认两行, 多的「展开全部 N 张」) + 点开是大图 (左右翻页 / ← → / 缩略图条 / Esc / 点空白关闭)。
  *
- * ⚠️ 2026-10-10 用户反馈: 原来是隐藏滚动条的横向一排, 桌面鼠标翻不到后面 —— ⛔ 不要再用隐藏滚动条的横排。
- * ⭐ 网格里统一按横版比例裁 (剧照多为 16:10), 图集里完整显示 (竖版剧照也能看全)。
+ * ⚠️ 原来是隐藏滚动条的横向一排, 桌面鼠标翻不到后面 —— ⛔ 不要再用隐藏滚动条的横排。
+ * ⭐ 网格里统一按 16:9 裁, 大图里完整显示 (竖版剧照也能看全)。
+ * ⭐ 图都经 desk/image.ts 取地址 (现在是 CDN 原图): 网格按卡片宽、大图按整屏宽传 sizes, 以后接入缩放时按它挑尺寸。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { cn } from "@/components/desk/cn";
+import { SIZES, imageAttrs } from "@/components/desk";
+import w from "./WorkBody.module.css";
+import s from "./Stills.module.css";
 
-export function Stills({ urls }: { urls: string[] }) {
+/** gridClass: 换一种格子 (私密作品页: 3:2、一行四张) —— 两行能放几张照样按实际列数量 */
+export function Stills({ id, urls, gridClass }: { id: string; urls: string[]; gridClass?: string }) {
   const t = useTranslations("work");
   const grid = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -32,24 +36,20 @@ export function Stills({ urls }: { urls: string[] }) {
   const shown = expanded ? urls : urls.slice(0, perTwoRows);
 
   return (
-    <section className="flex flex-col gap-3">
-      <header className="flex items-baseline gap-2">
-        <h2 className="font-serif text-section font-extrabold text-ink">{t("stills")}</h2>
-        <span className="font-mono text-numeric text-faint">{urls.length}</span>
-        <span className="flex-1" />
-        <button type="button" className="zone-tool" onClick={() => setOpen(0)}>
-          {t("gallery")}
-        </button>
-      </header>
-      <div ref={grid} className="stills-grid">
+    <section id={id} className={w.blk}>
+      <div className={w.blkH}>
+        <h2>{t("nav.stills")}</h2>
+        <span>{t("stillsCount", { n: urls.length })}</span>
+      </div>
+      <div ref={grid} className={gridClass ?? s.grid}>
         {shown.map((u, i) => (
-          <button key={u} type="button" className="still" onClick={() => setOpen(i)} aria-label={t("stillN", { n: i + 1 })}>
-            <img src={u} alt="" loading="lazy" />
+          <button key={u} type="button" className={s.still} onClick={() => setOpen(i)} aria-label={t("stillN", { n: i + 1 })}>
+            <img {...imageAttrs(u, SIZES.landscape)} alt="" loading="lazy" decoding="async" />
           </button>
         ))}
       </div>
       {urls.length > perTwoRows && (
-        <button type="button" className="w-fit text-more text-accent-text hover:underline" onClick={() => setExpanded((v) => !v)}>
+        <button type="button" className={s.toggle} onClick={() => setExpanded((v) => !v)}>
           {expanded ? t("collapse") : t("expandAll", { n: urls.length })}
         </button>
       )}
@@ -58,7 +58,8 @@ export function Stills({ urls }: { urls: string[] }) {
   );
 }
 
-function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
+/** 大图 (私密作品页右栏的「完整封套」也用它) */
+export function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
   const t = useTranslations("work");
   const [i, setI] = useState(start);
   const strip = useRef<HTMLDivElement>(null);
@@ -82,26 +83,26 @@ function Gallery({ urls, start, onClose }: { urls: string[]; start: number; onCl
   }, [i]);
 
   return createPortal(
-    <div className="gallery" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <button type="button" className="g-close" onClick={onClose} aria-label={t("close")}>
-        <X className="size-4" />
+    <div className={s.gallery} role="dialog" aria-modal="true" aria-label={t("nav.stills")} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <button type="button" className={s.close} onClick={onClose} aria-label={t("close")}>
+        <X />
       </button>
-      <button type="button" className="g-nav l" disabled={i === 0} onClick={() => go(i - 1)} aria-label={t("prevStill")}>
-        <ChevronLeft className="size-6" />
+      <button type="button" className={`${s.nav} ${s.l}`} disabled={i === 0} onClick={() => go(i - 1)} aria-label={t("prevStill")}>
+        <ChevronLeft />
       </button>
-      <figure className="g-stage" onClick={(e) => e.target === e.currentTarget && onClose()}>
-        <img src={urls[i]} alt="" />
-        <figcaption className="font-mono">
+      <figure className={s.stage} onClick={(e) => e.target === e.currentTarget && onClose()}>
+        <img {...imageAttrs(urls[i], SIZES.full)} alt="" />
+        <figcaption>
           {i + 1} / {urls.length}
         </figcaption>
       </figure>
-      <button type="button" className="g-nav r" disabled={i === urls.length - 1} onClick={() => go(i + 1)} aria-label={t("nextStill")}>
-        <ChevronRight className="size-6" />
+      <button type="button" className={`${s.nav} ${s.r}`} disabled={i === urls.length - 1} onClick={() => go(i + 1)} aria-label={t("nextStill")}>
+        <ChevronRight />
       </button>
-      <div ref={strip} className="g-strip">
+      <div ref={strip} className={s.strip}>
         {urls.map((u, k) => (
-          <button key={u} type="button" aria-current={k === i ? "true" : undefined} className={cn(k === i && "on")} onClick={() => go(k)}>
-            <img src={u} alt="" loading="lazy" />
+          <button key={u} type="button" aria-current={k === i ? "true" : undefined} onClick={() => go(k)} aria-label={t("stillN", { n: k + 1 })}>
+            <img {...imageAttrs(u, SIZES.thumb)} alt="" loading="lazy" />
           </button>
         ))}
       </div>

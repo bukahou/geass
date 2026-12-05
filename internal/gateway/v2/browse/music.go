@@ -47,7 +47,13 @@ func (h *Handler) ListAlbumArtists(ctx context.Context, req api.ListAlbumArtists
 	}
 	items := make([]api.ArtistSummary, 0, len(r.Msg.GetItems()))
 	for _, a := range r.Msg.GetItems() {
-		items = append(items, api.ArtistSummary{Name: a.GetName(), AlbumCount: int(a.GetAlbumCount()), CoverUrl: a.GetCoverUrl()})
+		items = append(items, api.ArtistSummary{
+			Name: a.GetName(), AlbumCount: int(a.GetAlbumCount()), CoverUrl: a.GetCoverUrl(),
+			// 0 / 空串 = 下游不知道 (或没有), 契约约定省略
+			SongCount: shared.OptInt(a.GetSongCount()),
+			FirstYear: shared.OptInt(a.GetFirstYear()), LastYear: shared.OptInt(a.GetLastYear()),
+			Country: shared.OptStr(a.GetCountry()),
+		})
 	}
 	return api.ListAlbumArtists200JSONResponse(api.ArtistList{Items: items}), nil
 }
@@ -91,21 +97,44 @@ func (h *Handler) RandomSongs(ctx context.Context, req api.RandomSongsRequestObj
 	}), nil
 }
 
-// ListSongs GET /api/v2/browse/song — 全部歌曲, 游标分页。
+// ListSongs GET /api/v2/browse/song — 全部歌曲, 游标分页; 带 artist 时只要这位歌手【作为主歌手】的歌。
 //
 // ⭐ 【按歌去重】在下游天然成立: music_song 一首歌一行, 挂几张专辑由关联表表达。
 // 出处在卡片的 albums 字段里给全 —— ⛔ 去重与出处都是业务规则, 不放客户端。
+// ⭐ 按歌手筛走下游 ListSongsByArtist: 按主歌手本名精确匹配, 与歌手目录的 songCount 同一组行。
 func (h *Handler) ListSongs(ctx context.Context, req api.ListSongsRequestObject) (api.ListSongsResponseObject, error) {
 	p := req.Params
 	page, size := shared.PageParams(p.Limit, p.Cursor)
-	r, err := h.media.Music.ListSongs(ctx, client.NewMediaRequest(ctx, &musicv1.ListSongsRequest{
-		Page: page, PageSize: size}))
+	songs, err := h.fetchSongs(ctx, p.Artist, page, size)
 	if err != nil {
 		return nil, err
 	}
-	cards := shared.CardsFromMusicSong(r.Msg.GetPage().GetItems())
+	cards := shared.CardsFromMusicSong(songs)
 	return api.ListSongs200JSONResponse(api.MediaCardPage{
 		Items:      cards,
 		NextCursor: shared.OptStr(shared.NextCursor(p.Limit, p.Cursor, len(cards))),
 	}), nil
+}
+
+// fetchSongs 取一页歌曲: artist 为 nil 时全部 (按 id 倒序), 否则只要这位主歌手的。
+//
+// ⚠️ 契约要求 artist 至少 1 个字符; 空串报 400 —— ⛔ 不当成「没带」(那会返回全部歌曲, 客户端以为是筛过的)。
+func (h *Handler) fetchSongs(ctx context.Context, artist *string, page, size int32) ([]*musicv1.Song, error) {
+	if artist == nil {
+		r, err := h.media.Music.ListSongs(ctx, client.NewMediaRequest(ctx, &musicv1.ListSongsRequest{
+			Page: page, PageSize: size}))
+		if err != nil {
+			return nil, err
+		}
+		return r.Msg.GetPage().GetItems(), nil
+	}
+	if *artist == "" {
+		return nil, shared.BadRequest("artist 不能为空; 不按歌手筛时不要带这个参数")
+	}
+	r, err := h.media.Music.ListSongsByArtist(ctx, client.NewMediaRequest(ctx, &musicv1.ListSongsByArtistRequest{
+		Artist: *artist, Page: page, PageSize: size}))
+	if err != nil {
+		return nil, err
+	}
+	return r.Msg.GetPage().GetItems(), nil
 }

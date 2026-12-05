@@ -16,6 +16,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { GateWall, Logo, gateStyles as g } from "@/components/auth/GateWall";
+import { cn } from "@/components/desk/cn";
 import { fetchProfileWithToken } from "@/api/auth";
 import { toUserMessage } from "@/api/core/error";
 import { useAuthStore } from "@/store/authStore";
@@ -75,22 +77,26 @@ export default function OIDCCallbackPage() {
     })();
   }, [login, router, t]);
 
+  // ⭐ 与登录页同一个整屏版式; 回调页在外壳之外 (AppShell 的 BARE_PATHS), 所以不抵消主区留白
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-surface px-6 text-center">
+    <GateWall standalone>
+      <Logo />
       {error ? (
         <>
-          <p className="text-row-title text-ink">{error}</p>
-          <button
-            type="button"
-            onClick={() => router.replace("/login")}
-            className="rounded-full border-[0.5px] border-line px-4 py-1.5 text-caption text-ink hover:bg-sunken"
-          >
-            {t("backToLogin")}
-          </button>
+          <h1>{t("failedTitle")}</h1>
+          <p>{error}</p>
+          <div className={g.acts}>
+            <button type="button" className={cn(g.btn, g.pri)} onClick={() => router.replace("/login")}>
+              {t("backToLogin")}
+            </button>
+          </div>
         </>
       ) : (
-        <p className="text-caption text-muted">{t("working")}</p>
+        <>
+          <h1 aria-live="polite">{t("working")}</h1>
+          <p>{t("workingHint")}</p>
+        </>
       )}
-    </main>
+    </GateWall>
   );
 }

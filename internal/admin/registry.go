@@ -19,8 +19,11 @@ type mediaTable struct {
 	// TitleCol 是展示用主标题列 (逐表核实: anime/drama/movie=title_cn,
 	// ura_anime=title_jp, av/threed/clip/albums=title)。
 	TitleCol string
-	// HasViewCount: albums 没有 view_count 列, SUM 它会直接 SQL 报错。
-	HasViewCount bool
+	// InHistory: 这一类的播放会记进 history。音乐不记, 没有「观看人数」可言,
+	// 观看 / 转化率两种排行对它回落到收藏排行。
+	InHistory bool
+	// CoverCol: 封面列 (各表存的都是相对路径, 音乐专辑的列名不同)。
+	CoverCol string
 	// TagTable / TagFK: 标签关联表与其外键列; albums 无标签表, 两者为空。
 	TagTable string
 	TagFK    string
@@ -31,14 +34,15 @@ type mediaTable struct {
 
 // mediaTables 的顺序即 Dashboard 展示顺序。
 var mediaTables = []mediaTable{
-	{Type: "anime", Table: "anime", TitleCol: "title_cn", HasViewCount: true, TagTable: "anime_tags", TagFK: "anime_id", CacheResource: cache.ResourceAnime},
-	{Type: "drama", Table: "drama", TitleCol: "title_cn", HasViewCount: true, TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama},
-	{Type: "av", Table: "av", TitleCol: "title", HasViewCount: true, TagTable: "av_tags", TagFK: "av_id", CacheResource: cache.ResourceAV},
-	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", HasViewCount: true, TagTable: "ura_anime_tags", TagFK: "ura_anime_id", CacheResource: cache.ResourceUraAnime},
-	{Type: "movie", Table: "movie", TitleCol: "title_cn", HasViewCount: true, TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},
-	{Type: "threed", Table: "threed", TitleCol: "title", HasViewCount: true, TagTable: "threed_tags", TagFK: "threed_id", CacheResource: cache.ResourceThreed},
-	{Type: "clip", Table: "clip", TitleCol: "title", HasViewCount: true, TagTable: "clip_tags", TagFK: "clip_id", CacheResource: cache.ResourceClip},
-	{Type: "album", Table: "albums", TitleCol: "title", HasViewCount: false, CacheResource: cache.ResourceAlbum},
+	{Type: "anime", Table: "anime", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "anime_tags", TagFK: "anime_id", CacheResource: cache.ResourceAnime},
+	{Type: "drama", Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama},
+	{Type: "av", Table: "av", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "av_tags", TagFK: "av_id", CacheResource: cache.ResourceAV},
+	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", InHistory: true, CoverCol: "cover_url", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", CacheResource: cache.ResourceUraAnime},
+	{Type: "movie", Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},
+	{Type: "threed", Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "threed_tags", TagFK: "threed_id", CacheResource: cache.ResourceThreed},
+	{Type: "clip", Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "clip_tags", TagFK: "clip_id", CacheResource: cache.ResourceClip},
+	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败)
+	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", CacheResource: cache.ResourceAlbum},
 }
 
 // lookupMediaTable 按类型名取注册项。

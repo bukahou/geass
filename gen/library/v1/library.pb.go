@@ -213,9 +213,13 @@ type FollowUpdate struct {
 	// latest_at 站内该作品最后一次更新的时间 (近似 "新集什么时候来的")。
 	// ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
 	// 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
-	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	LatestAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
+	// watched_unknown 这一次取不到已看集数 (history 调用失败)。
+	// ⚠️ 为兼容, 此时 watched_episode 按 0 填、new_episodes = latest_episode —— 两者都不是事实,
+	// 客户端只该显示 latest_episode。
+	WatchedUnknown bool `protobuf:"varint,6,opt,name=watched_unknown,json=watchedUnknown,proto3" json:"watched_unknown,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *FollowUpdate) Reset() {
@@ -281,6 +285,13 @@ func (x *FollowUpdate) GetLatestAt() *timestamppb.Timestamp {
 		return x.LatestAt
 	}
 	return nil
+}
+
+func (x *FollowUpdate) GetWatchedUnknown() bool {
+	if x != nil {
+		return x.WatchedUnknown
+	}
+	return false
 }
 
 type FollowRequest struct {
@@ -780,11 +791,8 @@ type Collection struct {
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Kind  CollectionKind         `protobuf:"varint,3,opt,name=kind,proto3,enum=library.v1.CollectionKind" json:"kind,omitempty"`
 	// auto_key: favorites | following | completed-this-year; manual 为空
-	AutoKey     string `protobuf:"bytes,4,opt,name=auto_key,json=autoKey,proto3" json:"auto_key,omitempty"`
-	ItemCount   int32  `protobuf:"varint,5,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
-	IsShareable bool   `protobuf:"varint,6,opt,name=is_shareable,json=isShareable,proto3" json:"is_shareable,omitempty"`
-	// share_token 仅在 is_shareable 时非空
-	ShareToken string `protobuf:"bytes,7,opt,name=share_token,json=shareToken,proto3" json:"share_token,omitempty"`
+	AutoKey   string `protobuf:"bytes,4,opt,name=auto_key,json=autoKey,proto3" json:"auto_key,omitempty"`
+	ItemCount int32  `protobuf:"varint,5,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
 	// preview 前几个成员的坐标, 供列表页画封面堆 (⚠️ 不含标题与封面 URL,
 	// 那要网关去 media 拿 —— library 不认识 media 的字段)
 	Preview       []*MediaRef            `protobuf:"bytes,8,rep,name=preview,proto3" json:"preview,omitempty"`
@@ -856,20 +864,6 @@ func (x *Collection) GetItemCount() int32 {
 		return x.ItemCount
 	}
 	return 0
-}
-
-func (x *Collection) GetIsShareable() bool {
-	if x != nil {
-		return x.IsShareable
-	}
-	return false
-}
-
-func (x *Collection) GetShareToken() string {
-	if x != nil {
-		return x.ShareToken
-	}
-	return ""
 }
 
 func (x *Collection) GetPreview() []*MediaRef {
@@ -1208,8 +1202,6 @@ type UpdateCollectionRequest struct {
 	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	// ⚠️ 只改传了的字段。空 name 表示不改 (⛔ 不是"改成空名")。
 	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	SetShareable  bool   `protobuf:"varint,3,opt,name=set_shareable,json=setShareable,proto3" json:"set_shareable,omitempty"`
-	IsShareable   bool   `protobuf:"varint,4,opt,name=is_shareable,json=isShareable,proto3" json:"is_shareable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1256,20 +1248,6 @@ func (x *UpdateCollectionRequest) GetName() string {
 		return x.Name
 	}
 	return ""
-}
-
-func (x *UpdateCollectionRequest) GetSetShareable() bool {
-	if x != nil {
-		return x.SetShareable
-	}
-	return false
-}
-
-func (x *UpdateCollectionRequest) GetIsShareable() bool {
-	if x != nil {
-		return x.IsShareable
-	}
-	return false
 }
 
 type UpdateCollectionResponse struct {
@@ -1584,13 +1562,14 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"f\n" +
 	"\x06Follow\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\x120\n" +
-	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xe6\x01\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x8f\x02\n" +
 	"\fFollowUpdate\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\x12'\n" +
 	"\x0fwatched_episode\x18\x02 \x01(\x05R\x0ewatchedEpisode\x12%\n" +
 	"\x0elatest_episode\x18\x03 \x01(\x05R\rlatestEpisode\x12!\n" +
 	"\fnew_episodes\x18\x04 \x01(\x05R\vnewEpisodes\x127\n" +
-	"\tlatest_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\";\n" +
+	"\tlatest_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\x12'\n" +
+	"\x0fwatched_unknown\x18\x06 \x01(\bR\x0ewatchedUnknown\";\n" +
 	"\rFollowRequest\x12*\n" +
 	"\x05media\x18\x01 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\x10\n" +
 	"\x0eFollowResponse\"=\n" +
@@ -1621,7 +1600,7 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +
 	"mediaTypes\"K\n" +
 	"\x19ListFollowUpdatesResponse\x12.\n" +
-	"\x05items\x18\x01 \x03(\v2\x18.library.v1.FollowUpdateR\x05items\"\xc9\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.library.v1.FollowUpdateR\x05items\"\xac\x02\n" +
 	"\n" +
 	"Collection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
@@ -1629,13 +1608,10 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x04kind\x18\x03 \x01(\x0e2\x1a.library.v1.CollectionKindR\x04kind\x12\x19\n" +
 	"\bauto_key\x18\x04 \x01(\tR\aautoKey\x12\x1d\n" +
 	"\n" +
-	"item_count\x18\x05 \x01(\x05R\titemCount\x12!\n" +
-	"\fis_shareable\x18\x06 \x01(\bR\visShareable\x12\x1f\n" +
-	"\vshare_token\x18\a \x01(\tR\n" +
-	"shareToken\x12.\n" +
+	"item_count\x18\x05 \x01(\x05R\titemCount\x12.\n" +
 	"\apreview\x18\b \x03(\v2\x14.library.v1.MediaRefR\apreview\x129\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"Q\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtJ\x04\b\x06\x10\aJ\x04\b\a\x10\bR\fis_shareableR\vshare_token\"Q\n" +
 	"\x16ListCollectionsRequest\x12\x16\n" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +
@@ -1659,12 +1635,10 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"collection\x18\x01 \x01(\v2\x16.library.v1.CollectionR\n" +
 	"collection\x12*\n" +
 	"\x05items\x18\x02 \x03(\v2\x14.library.v1.MediaRefR\x05items\x12\x14\n" +
-	"\x05total\x18\x03 \x01(\x03R\x05total\"\x85\x01\n" +
+	"\x05total\x18\x03 \x01(\x03R\x05total\"f\n" +
 	"\x17UpdateCollectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +
-	"\rset_shareable\x18\x03 \x01(\bR\fsetShareable\x12!\n" +
-	"\fis_shareable\x18\x04 \x01(\bR\visShareable\"R\n" +
+	"\x04name\x18\x02 \x01(\tR\x04nameJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\rset_shareableR\fis_shareable\"R\n" +
 	"\x18UpdateCollectionResponse\x126\n" +
 	"\n" +
 	"collection\x18\x01 \x01(\v2\x16.library.v1.CollectionR\n" +

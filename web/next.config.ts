@@ -16,18 +16,14 @@ if (!process.env.NEXT_PUBLIC_API_URL) {
  */
 const nextConfig: NextConfig = {
   output: "standalone",
+  /**
+   * 图片一律直接用媒体 CDN 的原图 (浏览器 → CDN), 不经过网页容器。
+   * ⭐ 出图地址只在 components/desk/image.ts 一处生成; 以后做缩放 (CDN 边缘缩放或预生成小图) 只改那里与这里。
+   * ⚠️ 不要在这里打开 Next 自带的缩放: 它在网页容器里做, 容器 CPU 小, 一页几十张没缓存的图会排队超时,
+   *   且缓存在容器里、每次发版清空, 图片流量还要经隧道从集群出去。
+   */
   images: {
     unoptimized: true,
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**.bukahou.com",
-      },
-      {
-        protocol: "http",
-        hostname: "localhost",
-      },
-    ],
   },
 };
 

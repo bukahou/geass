@@ -1,35 +1,84 @@
 "use client";
 
 /**
- * 在追 —— 出了新集的作品带「新 N 集」角标 (B7-07, 数据来自 /me/updates)。
- * ⭐ 公开 (/me/follows) 与私密 (/private/me/follows) 同一个组件, 只差 domain (2026-10-11 检索与「我的」分开)。
- * ⚠️ 角标取不到 (updates 失败) 只是不显示, ⛔ 不拦着列表本身。
- * ⚠️ updates 一次最多 50 部 (契约上限); 在追超过 50 部且都出了新集时, 排在后面的不带角标。
+ * 在追 —— 上面「更新了」(出了新集的, 横版卡, 左上「新 +N」), 下面在追的网格。
+ *
+ * ⭐ 「什么算更新」是后端 (library) 的业务规则, 前端只画。数据来自 /me/updates, 顺序照后端给的。
+ * ⭐ 「新 +N」只在这一排出现 —— 网格与别处的卡片上不放 (卡片上只有「在追」「已收藏」两种记号)。
+ * ⭐ 只有公开; 私密的在追在私密区里 (private/me/PrivateFollows)。
+ * ⚠️ watchedUnknown: 这次取不到看到第几集 —— 只说更新到第几集, 记号换成「已看集数未知」, ⛔ 不显示一个不可信的「新 N」。
+ * ⚠️ 这一排取不到只在这一排说、只重试这一排, ⛔ 不拦着下面的网格。一次最多 50 部 (契约上限), 到上限时头部不报部数。
  */
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { listFollows, listUpdates } from "@/api/v2/generated/me/me";
-import type { ContentDomain } from "@/api/v2/generated/model";
-import { useSection } from "@/components/desk";
+import type { UpdateItem } from "@/api/v2/generated/model";
+import { BlockSkeleton, LandscapeCard, SectionFailure, Shelf, ShelfRow, useSection, type SectionState } from "@/components/desk";
+import { workHref } from "@/components/shell/routes";
+import { cardStat } from "@/components/video/cardSubtitle";
 import { CardListPage } from "./CardListPage";
 import { FOLLOW_TYPES } from "./meTypes";
+import { TZ } from "./format";
+import s from "./Me.module.css";
 
-export function FollowsPage({ domain = "public" }: { domain?: ContentDomain }) {
+const UPDATES_MAX = 50;
+
+export function FollowsPage() {
   const t = useTranslations("me");
-  const { state } = useSection(async () => {
-    const r = await listUpdates({ domain, limit: 50 }).catch(() => null);
-    return new Map((r?.items ?? []).map((u) => [`${u.card.mediaType}-${u.card.mediaId}`, u.newEpisodes]));
-  });
-  const updates = state.status === "loaded" ? state.data : undefined;
+  const updates = useSection(async () => (await listUpdates({ limit: UPDATES_MAX }))?.items ?? []);
+  const list = updates.state.status === "loaded" ? updates.state.data : [];
+  const hasRow = updates.state.status !== "loaded" || list.length > 0;
   return (
     <CardListPage
-      titleKey="follows"
       types={FOLLOW_TYPES}
-      domain={domain}
+      emptyText={t("followsEmpty")}
+      gridTitle={t("followingAll")}
       load={(p) => listFollows(p)}
-      badgeFor={(c) => {
-        const n = updates?.get(`${c.mediaType}-${c.mediaId}`);
-        return n ? t("newEpisodes", { n }) : undefined;
-      }}
+      heroSub={updates.state.status === "loaded" && list.length > 0 && list.length < UPDATES_MAX ? t("updatesN", { n: list.length }) : undefined}
+      heroFeature={list[0]?.card}
+      top={hasRow ? <Updates state={updates.state} onRetry={updates.reload} /> : undefined}
     />
+  );
+}
+
+function Updates({ state, onRetry }: { state: SectionState<UpdateItem[]>; onRetry: () => void }) {
+  const t = useTranslations("me");
+  const tb = useTranslations("browse");
+  const locale = useLocale();
+  const day = new Intl.DateTimeFormat(locale, { timeZone: TZ, month: "numeric", day: "numeric" });
+  const items = state.status === "loaded" ? state.data : [];
+  return (
+    <ShelfRow first title={t("updates")} sub={items.length ? t("updatesSub", { n: items.length }) : undefined} noArrows={state.status !== "loaded"}>
+      {state.status === "loading" && (
+        <Shelf landscape items={[0, 1, 2, 3, 4]} itemKey={(i) => i} renderItem={() => <BlockSkeleton height="auto" className={s.skWide} />} />
+      )}
+      {state.status === "failed" && (
+        <div className={s.rowFail}>
+          <SectionFailure onRetry={onRetry} />
+        </div>
+      )}
+      {state.status === "loaded" && (
+        <Shelf
+          landscape
+          items={items}
+          itemKey={(u) => `${u.card.mediaType}-${u.card.mediaId}`}
+          renderItem={(u) => {
+            const known = !u.watchedUnknown && u.watchedEpisode > 0;
+            const what = known ? t("updatedTo", { latest: u.latestEpisode, watched: u.watchedEpisode }) : t("updatedToOnly", { latest: u.latestEpisode });
+            return (
+              <Link href={workHref(u.card.mediaType, u.card.mediaId, { play: true })}>
+                <LandscapeCard
+                  card={u.card}
+                  subtitle={[u.latestAt ? day.format(new Date(u.latestAt)) : null, what].filter(Boolean).join(" · ")}
+                  stat={cardStat(u.card, tb)}
+                  highlight={u.watchedUnknown ? undefined : t("newEpisodes", { n: u.newEpisodes })}
+                  badge={u.watchedUnknown ? t("watchedUnknown") : undefined}
+                />
+              </Link>
+            );
+          }}
+        />
+      )}
+    </ShelfRow>
   );
 }

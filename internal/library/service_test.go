@@ -234,6 +234,50 @@ func Test更新_history失败时降级而非消失(t *testing.T) {
 	if len(got) != 1 || got[0].NewCount != 8 {
 		t.Fatalf("应降级成'没看过', 实际 %+v", got)
 	}
+	if !got[0].WatchedUnknown {
+		t.Fatalf("取不到已看集数时应标 WatchedUnknown, 实际 %+v", got[0])
+	}
+}
+
+// typeFailWatched 只有指定类型取已看集数失败。
+type typeFailWatched struct {
+	fakeWatched
+	failType string
+}
+
+func (f typeFailWatched) WatchedEpisodes(ctx context.Context, mt string, ids []int64) (map[int64]int32, error) {
+	if mt == f.failType {
+		return nil, errors.New("history 挂了")
+	}
+	return f.fakeWatched.WatchedEpisodes(ctx, mt, ids)
+}
+
+// 已看集数未知的那一类排在已知的后面, 彼此按最新集号排 —— ⛔ 按 0 算出来的新集数不能决定排序。
+// 已知的那一类不带 WatchedUnknown (对照)。
+func Test更新_已看集数未知的排在后面(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{
+		{MediaType: "anime", MediaID: 1}, {MediaType: "anime", MediaID: 2}, {MediaType: "drama", MediaID: 9},
+	}
+	s := NewLibraryService(repo,
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8, 2: 20}, "drama": {9: 3}}},
+		typeFailWatched{fakeWatched: fakeWatched{m: map[string]map[int64]int32{"drama": {9: 1}}}, failType: "anime"}, nil)
+	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		id      int64
+		unknown bool
+	}{{9, false}, {2, true}, {1, true}}
+	if len(got) != len(want) {
+		t.Fatalf("期望 %d 条, 实际 %+v", len(want), got)
+	}
+	for i, w := range want {
+		if got[i].Media.MediaID != w.id || got[i].WatchedUnknown != w.unknown {
+			t.Fatalf("第 %d 条期望 id=%d unknown=%v, 实际 %+v", i, w.id, w.unknown, got)
+		}
+	}
 }
 
 // ⚠️ media 挂了则该类型没有更新可报, 但其余类型照常。
@@ -261,7 +305,7 @@ func Test片单_内置片单不可改(t *testing.T) {
 	// ⛔ 否则会退化成"片单不存在", 而那个错误说不清真正的原因。
 	auto := AutoIDFollowing
 
-	if _, err := s.UpdateCollection(context.Background(), u, auto, "改个名", false, false); !errors.Is(err, ErrAutoImmutable) {
+	if _, err := s.UpdateCollection(context.Background(), u, auto, "改个名"); !errors.Is(err, ErrAutoImmutable) {
 		t.Fatalf("改名应被拒, 实际 %v", err)
 	}
 	if err := s.DeleteCollection(context.Background(), u, auto); !errors.Is(err, ErrAutoImmutable) {
@@ -287,41 +331,11 @@ func Test片单_内置片单不可改(t *testing.T) {
 
 	// 对照: 手建片单这四件事都能做 —— 否则上面的拒绝可能只是"什么都不让做"。
 	repo.colls[8] = &Collection{ID: 8, Kind: KindManual, Name: "周末一口气"}
-	if _, err := s.UpdateCollection(context.Background(), u, 8, "改名", false, false); err != nil {
+	if _, err := s.UpdateCollection(context.Background(), u, 8, "改名"); err != nil {
 		t.Fatalf("对照失败: 手建片单应可改名, 实际 %v", err)
 	}
 	if err := s.AddItem(context.Background(), u, 8, "anime", 1); err != nil {
 		t.Fatalf("对照失败: 手建片单应可加成员, 实际 %v", err)
-	}
-}
-
-// ⚠️ 每次开启分享都换一个新 token —— 关掉再开等于作废旧链接。
-// ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
-func Test片单_开关分享时轮换token(t *testing.T) {
-	repo := newRepo()
-	repo.colls[1] = &Collection{ID: 1, Kind: KindManual, Name: "给朋友看的"}
-	s := NewLibraryService(repo, nil, nil, nil)
-	u := uid(t)
-
-	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, true); err != nil {
-		t.Fatal(err)
-	}
-	tok1, _ := repo.updated["share_token"].(string)
-	if tok1 == "" {
-		t.Fatal("开启分享应生成 token")
-	}
-	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, false); err != nil {
-		t.Fatal(err)
-	}
-	if repo.updated["share_token"] != nil {
-		t.Fatal("关闭分享应把 token 清成 NULL")
-	}
-	if _, err := s.UpdateCollection(context.Background(), u, 1, "", true, true); err != nil {
-		t.Fatal(err)
-	}
-	tok2, _ := repo.updated["share_token"].(string)
-	if tok2 == tok1 {
-		t.Fatal("重新开启应换一个新 token —— 否则旧链接又活了")
 	}
 }
 

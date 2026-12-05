@@ -1,55 +1,88 @@
 "use client";
 
 /**
- * 维度结果页 —— 点作品页上的「工作室 X」「导演 X」「社团 X」进来 (/video/by · /private/by)。
+ * 视频的维度结果页 —— 点作品页上的「工作室 X」「导演 X」、图块、相关片架的「全部」进来 (/video/by)。
+ * (私密的维度页另有说明、题材筛选与一起出演的人, 见 private/facet。)
+ *
+ *   矮头部: 小标签「导演 · 电影」+ 名字 (+ 翻完后的部数), 底图取结果里最靠前的那部
+ *   电影 / 剧集是横版卡的墙, 动画是竖版网格 (卡的样子按领域配置)
  *
  * 网址: ?type=anime&field=studio&value=MAPPA&label=工作室
- * ⭐ 直接打 GET /api/v2/browse/by-facet, 游标无限滚动 (设计稿里是从已导出的详情里本地筛的, ⛔ 那是假实现)。
- * ⭐ 标题用【后端下发的维度名】(label 参数, 来自作品详情的 facet.label);
- *   拿不到才用前端翻译兜底 —— 同一个维度在不同类型下叫法不同 (studio: 动漫「工作室」/ 3D「社团」),
- *   前端按 field 查表必然对不上 (iOS 2026-10-10 踩过)。
+ * ⭐ 直接打 GET /api/v2/browse/by-facet, 游标无限滚动。
+ * ⭐ 维度名用【后端下发的】(label 参数, 来自作品详情); 拿不到才用前端的叫法兜底 ——
+ *   同一个维度在不同类型下叫法不同 (studio: 动画「工作室」/ 3D「社团」)。
+ * ⭐ 数量: 接口不给总数, 全部翻完才显示张数 —— ⛔ 不报一个不准的数。
  */
+import { displayName } from "@/components/desk/displayName";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { browseByFacet } from "@/api/v2/generated/browse/browse";
-import type { FacetField, MediaType } from "@/api/v2/generated/model";
-import { useMediaTypeLabel } from "@/components/desk";
+import type { FacetField, MediaCard, MediaType } from "@/api/v2/generated/model";
+import { SectionEmpty, useMediaTypeLabel } from "@/components/desk";
+import { useCrumbs } from "@/components/shell/chrome";
+import { PageHero } from "@/components/shell/PageHero";
 import { PosterGrid } from "@/components/video/PosterGrid";
+import { useSeasonName } from "@/components/video/season";
+import { parseSeason } from "./Filters";
 import type { Domain } from "./domain";
+import s from "./Browse.module.css";
 
 const PAGE_SIZE = 40;
 
+/** 维度的值读成人话: 地区码按界面语言叫 (浏览器自带的 Intl.DisplayNames), 季度读成「2024 秋季」, 其余原样 */
+function useFacetValueLabel(): (field: string, value: string) => string {
+  const locale = useLocale();
+  const seasonName = useSeasonName();
+  return (field, value) => {
+    if (field === "country") return displayName(value, "region", locale);
+    if (field === "season") {
+      const x = parseSeason(value);
+      return x ? `${x.year} ${seasonName(x.season)}` : value;
+    }
+    return value;
+  };
+}
+
 export function FacetResults({ domain }: { domain: Domain }) {
   const q = useSearchParams();
-  const w = useTranslations("work");
-  const b = useTranslations("browse");
-  const typeLabel = useMediaTypeLabel();
-  const [total, setTotal] = useState<number | null>(null);
   const type = q.get("type") as MediaType | null;
   const field = q.get("field") as FacetField | null;
   const value = q.get("value");
-  if (!type || !field || !value || !domain.types.some((s) => s.mediaType === type)) {
-    return <p className="px-4 py-10 text-center text-caption text-muted">{b("grid.empty")}</p>;
-  }
-  const label = q.get("label") || (w.has(`facet.${field}`) ? w(`facet.${field}`) : field);
+  const src = domain.types.find((x) => x.mediaType === type);
+  if (!type || !field || !value || !src) return <Invalid />;
+  return <Results key={`${type}-${field}-${value}`} domain={domain} type={type} field={field} value={value} label={q.get("label")} />;
+}
+
+function Invalid() {
+  const b = useTranslations("browse");
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-4 py-6 min-[900px]:px-8">
-      <header className="flex flex-col gap-1.5">
-        <span className="eyebrow">
-          {label} · {typeLabel(type)}
-        </span>
-        <div className="flex items-baseline gap-2">
-          <h1 className="font-serif text-page font-black text-ink">{value}</h1>
-          {total !== null && <span className="font-mono text-numeric text-faint">{total}</span>}
-        </div>
-      </header>
-      <PosterGrid
-        key={`${type}-${field}-${value}`}
-        skeletonType={type}
-        loadPage={(cursor) => browseByFacet({ mediaType: type, field, value, limit: PAGE_SIZE, cursor })}
-        onTotal={setTotal}
-      />
+    <div className={s.wide}>
+      <SectionEmpty title={b("grid.empty")} />
     </div>
+  );
+}
+
+function Results({ domain, type, field, value, label }: { domain: Domain; type: MediaType; field: FacetField; value: string; label: string | null }) {
+  const w = useTranslations("work");
+  const b = useTranslations("browse");
+  const typeLabel = useMediaTypeLabel();
+  const valueLabel = useFacetValueLabel();
+  const [total, setTotal] = useState<number | undefined>(undefined);
+  const [feature, setFeature] = useState<MediaCard | null>(null);
+  const src = domain.types.find((x) => x.mediaType === type)!;
+  const fieldName = label || (w.has(`facet.${field}`) ? w(`facet.${field}`) : field);
+  const shown = valueLabel(field, value);
+  useCrumbs([{ label: typeLabel(type), href: domain.browseHref(type) }, { label: shown }]);
+  const loadPage = (cursor?: string) => browseByFacet({ mediaType: type, field, value, limit: PAGE_SIZE, cursor });
+  return (
+    <>
+      <PageHero small eyebrow={`${fieldName} · ${typeLabel(type)}`} title={shown} count={total !== undefined ? b("worksN", { n: total }) : undefined} feature={feature} />
+      <div className={s.wide}>
+        <div className={s.body}>
+          <PosterGrid skeletonType={type} shape={src.card} loadPage={loadPage} onTotal={setTotal} onFirst={setFeature} />
+        </div>
+      </div>
+    </>
   );
 }

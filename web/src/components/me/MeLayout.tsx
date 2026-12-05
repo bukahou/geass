@@ -1,78 +1,61 @@
 "use client";
 
 /**
- * 「我的」外框 (B7, 按设计稿): 宽屏左侧栏, 窄屏顶部页签。
+ * 「我的」外框: 矮的深色头部 (小标签「我的 · 用户名」、页名 + 数量、一句说明、页签) + 内容。
  *
- *   ┌──────────┐ ┌─────────────────────────────┐
- *   │ (武) 名字 │ │ 页面内容                     │
- *   │ @username│ │                             │
- *   │ 个人信息  │ │                             │
- *   │▌观看历史  │ │                             │
- *   │ 收藏 …   │ │                             │
- *   └──────────┘ └─────────────────────────────┘
- *
- * ⭐ 当前页: 琥珀左边线 + 底色。片单详情 (/me/collections/{id}) 也算在「片单」下。
+ * ⭐ 页签与头像菜单同一份清单 (routes.ts 的 ME_LINKS); 当前页签按路径判断 —— 片单详情也算在「片单」下。
+ * ⭐ 数量、说明、底图由各页声明 (meHero.ts): 底图取这一页最靠前的那部作品, 没有就是近黑 + 强调色的光。
+ * ⭐ 顶栏的「现在在哪」: 我的 / 页名 (片单详情: 我的 / 片单 / 片单名)。
  */
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { cn } from "@/components/desk/cn";
+import { PageHero } from "@/components/shell/PageHero";
+import { useCrumbs } from "@/components/shell/chrome";
 import { useAuthStore } from "@/store/authStore";
 import { useMeLinks } from "./useMeLinks";
+import { useMeHeroStore } from "./meHero";
+import s from "./Me.module.css";
 
 export function MeLayout({ children }: { children: ReactNode }) {
   const t = useTranslations("me");
   const pathname = usePathname();
-  const user = useAuthStore((s) => s.user);
+  const user = useAuthStore((st) => st.user);
   const links = useMeLinks();
-  const name = user?.name || user?.username || "";
-  const isCurrent = (href: string) => (href === "/me" ? pathname === "/me" : pathname === href || pathname.startsWith(`${href}/`));
-
+  const info = useMeHeroStore((st) => st.info);
+  const current = links.find((l) => pathname === l.href || pathname.startsWith(`${l.href}/`));
+  const page = current ? t(`links.${current.key}`) : "";
+  // 整屏的 404 (片单不存在): 不画头部与容器宽度。
+  // ⚠️ 内容外面那一层 div 始终在同一个位置: 换掉它会让页面重新挂载、重新取数, 又切回有头部 —— 来回打转
+  const hidden = !!info.hidden;
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] items-start gap-8 px-4 py-6 min-[900px]:px-8">
-      <nav aria-label={t("mine")} className="sticky top-20 hidden w-[200px] shrink-0 flex-col gap-0.5 min-[900px]:flex">
-        <div className="flex items-center gap-2.5 px-3 pb-4 pt-1.5">
-          <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sunken text-row-title font-semibold text-ink">
-            {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="size-full object-cover" /> : name.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <b className="truncate text-row-title text-ink">{name}</b>
-            <small className="truncate font-mono text-numeric text-faint">@{user?.username}</small>
-          </span>
-        </div>
-        {links.map((l) => (
-          <Link
-            key={l.key}
-            href={l.href}
-            aria-current={isCurrent(l.href) ? "page" : undefined}
-            className={cn(
-              "rounded-[10px] border-l-2 px-3 py-2 text-row-title",
-              isCurrent(l.href) ? "border-accent bg-sunken font-semibold text-ink" : "border-transparent text-muted hover:bg-sunken hover:text-ink",
-            )}
-          >
-            {t(`links.${l.key}`)}
-          </Link>
-        ))}
-      </nav>
-      <div className="me-main flex min-w-0 flex-1 flex-col gap-4">
-        <nav aria-label={t("mine")} className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 min-[900px]:hidden">
-          {links.map((l) => (
-            <Link
-              key={l.key}
-              href={l.href}
-              aria-current={isCurrent(l.href) ? "page" : undefined}
-              className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-caption",
-                isCurrent(l.href) ? "bg-cta-fill font-semibold text-cta-ink" : "bg-sunken text-muted",
-              )}
-            >
-              {t(`links.${l.key}`)}
-            </Link>
-          ))}
-        </nav>
-        {children}
-      </div>
-    </div>
+    <>
+      <MeCrumbs page={page} pageHref={current?.href} sub={info.title} missing={hidden} />
+      {!hidden && (
+        <PageHero
+          small
+          eyebrow={info.eyebrow ?? `${t("mine")} · ${user?.name || user?.username || ""}`}
+          title={info.title ?? page}
+          count={info.count}
+          sub={info.sub}
+          feature={info.feature}
+          tabs={links.map((l) => ({ key: l.key, label: t(`links.${l.key}`), href: l.href }))}
+          tab={current?.key}
+        />
+      )}
+      <div className={hidden ? undefined : s.wrap}>{children}</div>
+    </>
   );
+}
+
+/**
+ * 顶栏的「现在在哪」。
+ * ⚠️ 404 时也挂着、改报「找不到页面」: 若把它卸掉, 它卸载时清空的动作会晚于 404 页面自己的声明, 把那一条盖掉。
+ */
+function MeCrumbs({ page, pageHref, sub, missing }: { page: string; pageHref?: string; sub?: string; missing: boolean }) {
+  const t = useTranslations("me");
+  const nf = useTranslations("notFound");
+  const mine = { label: t("mine"), href: "/me" };
+  useCrumbs(missing ? [{ label: nf("crumb") }] : sub && sub.trim() ? [mine, { label: page, href: pageHref }, { label: sub }] : [mine, { label: page }]);
+  return null;
 }

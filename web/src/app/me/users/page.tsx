@@ -22,11 +22,11 @@ import { useState } from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { grantUserPermission, listAdminUsers, revokeUserPermission, updateUserStatus } from "@/api/v2/generated/admin/admin";
 import type { AdminUser } from "@/api/v2/generated/model";
-import { SectionFailure, useSection } from "@/components/desk";
+import { Badge, BlockSkeleton, Button, SectionEmpty, SectionFailure, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import { Badge } from "@/components/me/Badge";
 import { PERMISSIONS, grants, type Permission } from "@/components/me/permissions";
-import { PageHeader } from "@/components/shell/PageHeader";
+import s from "@/components/me/Me.module.css";
+import { useMeHero } from "@/components/me/meHero";
 import { useAuthStore, useHasPermission } from "@/store/authStore";
 import { toast } from "@/store/toastStore";
 
@@ -44,15 +44,25 @@ async function loadAllUsers(): Promise<AdminUser[]> {
 export default function UsersPage() {
   const t = useTranslations("me.users");
   const canManage = useHasPermission("user:manage");
-  const me = useAuthStore((s) => s.user?.id);
+  const me = useAuthStore((st) => st.user?.id);
   const { state, reload } = useSection(loadAllUsers);
   // 本页改动的覆盖层 (乐观更新): 不重拉整张表
   const [patch, setPatch] = useState<Record<string, Partial<AdminUser>>>({});
-
-  if (!canManage) return <p className="py-16 text-center text-row-title text-muted">{t("forbidden")}</p>;
-
   const users = state.status === "loaded" ? state.data.map((u) => ({ ...u, ...patch[u.id] })) : [];
   const banned = users.filter((u) => u.status !== "active").length;
+  useMeHero(
+    state.status === "loaded" && canManage
+      ? { count: t("countShort", { n: users.length }), sub: banned ? t("bannedCount", { n: banned }) : t("allActive") }
+      : {},
+  );
+
+  if (!canManage)
+    return (
+      <div className={s.body}>
+        <SectionEmpty title={t("forbidden")} />
+      </div>
+    );
+
   const set = (id: string, p: Partial<AdminUser>) => setPatch((cur) => ({ ...cur, [id]: { ...cur[id], ...p } }));
 
   async function togglePerm(u: AdminUser, perm: Permission) {
@@ -81,43 +91,37 @@ export default function UsersPage() {
   }
 
   return (
-    <>
-      <PageHeader
-        title={t("title")}
-        sub={state.status === "loaded" ? `${t("count", { n: users.length })} · ${banned ? t("bannedCount", { n: banned }) : t("allActive")}` : undefined}
-      />
-      <div className="flex flex-col gap-4">
-        {state.status === "loading" && <div className="skeleton h-64 rounded-card" aria-busy />}
-        {state.status === "failed" && <SectionFailure onRetry={reload} />}
-        {state.status === "loaded" && (
-          <section className="overflow-x-auto rounded-card border-[0.5px] border-line bg-raised">
-            <table className="w-full min-w-[720px] border-collapse text-row-title">
-              <thead>
-                <tr className="border-b-[0.5px] border-line text-left text-caption text-faint">
-                  <th className="px-4 py-3 font-normal">{t("account")}</th>
-                  {PERMISSIONS.map((p) => (
-                    <th key={p} className="px-3 py-3 text-center font-normal">
-                      {t(`perm.${p}`)}
-                    </th>
-                  ))}
-                  <th className="px-4 py-3 font-normal">{t("status")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <UserRow key={u.id} user={u} self={u.id === me} onToggle={(p) => togglePerm(u, p)} onStatus={(s) => setStatus(u, s)} />
+    <div className={s.body}>
+      {state.status === "loading" && <BlockSkeleton height={300} />}
+      {state.status === "failed" && <SectionFailure onRetry={reload} />}
+      {state.status === "loaded" && (
+        <div className={s.tableWrap}>
+          <table className={s.tbl}>
+            <thead>
+              <tr>
+                <th>{t("account")}</th>
+                {PERMISSIONS.map((p) => (
+                  <th key={p} className={s.c}>
+                    {t(`perm.${p}`)}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </section>
-        )}
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-caption text-faint">
-          <li>{t("noteSelf")}</li>
-          <li>{t("noteManager")}</li>
-          <li>{t("noteStar")}</li>
-        </ul>
-      </div>
-    </>
+                <th>{t("status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <UserRow key={u.id} user={u} self={u.id === me} onToggle={(p) => togglePerm(u, p)} onStatus={(x) => setStatus(u, x)} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ul className={s.notes}>
+        <li>{t("noteSelf")}</li>
+        <li>{t("noteManager")}</li>
+        <li>{t("noteStar")}</li>
+      </ul>
+    </div>
   );
 }
 
@@ -150,78 +154,57 @@ function UserRow({
   ].filter(Boolean);
 
   return (
-    <tr className={cn("border-b-[0.5px] border-hairline last:border-b-0", self && "bg-sunken/60")}>
-      <td className="px-4 py-3">
-        <span className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sunken text-caption font-semibold text-ink">
-            {u.avatarUrl ? <img src={u.avatarUrl} alt="" className="size-full object-cover" /> : name.slice(0, 1).toUpperCase()}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="flex items-center gap-1.5">
-              <b className="truncate font-semibold text-ink">{name}</b>
-              {self && <Badge>{t("you")}</Badge>}
-              {star && <Badge tone="accent">{t("all")}</Badge>}
-            </span>
-            <small className="truncate text-card-sub text-faint">{sub.join(" · ")}</small>
+    <tr className={cn(self && s.self)}>
+      <td>
+        <span className={s.user}>
+          <span className={s.av}>{u.avatarUrl ? <img src={u.avatarUrl} alt="" /> : name.slice(0, 1).toUpperCase()}</span>
+          <span style={{ minWidth: 0 }}>
+            <b>
+              <span>{name}</span>
+              {self && <Badge tone="line">{t("you")}</Badge>}
+              {star && <Badge tone="soft">{t("all")}</Badge>}
+            </b>
+            <small>{sub.join(" · ")}</small>
           </span>
         </span>
       </td>
       {PERMISSIONS.map((p) => {
         const on = grants(u.permissions, p);
         return (
-          <td key={p} className="px-3 py-3 text-center">
+          <td key={p} className={s.c}>
             {self || star ? (
-              <span
-                title={self ? t("noteSelf") : t("noteStar")}
-                className={cn("inline-block size-2.5 rounded-full", on ? "bg-cta-fill" : "border border-line")}
-                aria-label={on ? t("on") : t("off")}
-              />
+              <span title={self ? t("noteSelf") : t("noteStar")} className={cn(s.dot, on && s.on)} aria-label={on ? t("on") : t("off")} />
             ) : armedGrant === p ? (
-              <button
-                type="button"
-                autoFocus
-                onClick={() => (setArmedGrant(null), onToggle(p))}
-                onBlur={() => setArmedGrant(null)}
-                className="rounded-full border-[0.5px] border-warn bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-3 py-1 text-caption font-semibold text-warn"
-              >
+              <Button variant="danger" size="sm" autoFocus onBlur={() => setArmedGrant(null)} onClick={() => (setArmedGrant(null), onToggle(p))}>
                 {t("confirmGrant")}
-              </button>
+              </Button>
             ) : (
               <button
                 type="button"
                 role="switch"
                 aria-checked={on}
                 aria-label={t(`perm.${p}`)}
+                className={s.tgl}
                 onClick={() => (!on && p === "user:manage" ? setArmedGrant(p) : onToggle(p))}
-                // 开关用主操作色 (浅色黑 / 深色白, 设计稿), ⛔ 不用琥珀 —— 琥珀留给「正在进行」的事
-                className={cn("relative inline-flex h-5 w-9 items-center rounded-full transition-colors", on ? "bg-cta-fill" : "bg-line")}
-              >
-                <span className={cn("absolute size-4 rounded-full shadow transition-transform", on ? "translate-x-[18px] bg-cta-ink" : "translate-x-0.5 bg-white")} />
-              </button>
+              />
             )}
           </td>
         );
       })}
-      <td className="px-4 py-3">
+      <td>
         {self || manager ? (
-          <span className={active ? "text-muted" : "text-warn"}>{tm(`status.${u.status}`)}</span>
+          <Badge tone={active ? "ok" : "danger"}>{tm(`status.${u.status}`)}</Badge>
         ) : active ? (
-          <button
-            type="button"
-            onClick={() => (armed ? (setArmed(false), onStatus("banned")) : setArmed(true))}
-            onBlur={() => setArmed(false)}
-            className={cn(
-              "rounded-full border-[0.5px] px-3 py-1 text-caption",
-              armed ? "border-warn bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] font-semibold text-warn" : "border-line text-ink hover:bg-sunken",
-            )}
-          >
-            {armed ? t("confirmBan") : `${tm("status.active")} ▾`}
-          </button>
+          <Button variant={armed ? "danger" : "glass"} size="sm" onBlur={() => setArmed(false)} onClick={() => (armed ? (setArmed(false), onStatus("banned")) : setArmed(true))}>
+            {armed ? t("confirmBan") : t("ban")}
+          </Button>
         ) : (
-          // 解封不确认: 它是把人放回来, 点错了再封一次即可
-          <button type="button" onClick={() => onStatus("active")} className="rounded-full border-[0.5px] border-warn px-3 py-1 text-caption text-warn hover:bg-sunken">
-            {tm(`status.${u.status}`)} · {t("unban")}
-          </button>
+          <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+            <Badge tone="danger">{tm(`status.${u.status}`)}</Badge>
+            <Button size="sm" onClick={() => onStatus("active")}>
+              {t("unban")}
+            </Button>
+          </span>
         )}
       </td>
     </tr>

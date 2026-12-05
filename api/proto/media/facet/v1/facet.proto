@@ -1,0 +1,74 @@
+// 维度统计的公共消息: 私密类型 (av / uraanime / threed / clip / voice) 的
+// 「排名带配图」「维度页说明」「各年份作品数」共用这几个形状。
+//
+// ⭐ 只放消息不放服务: RPC 仍在各类型自己的 proto 里, 请求 / 响应也各自定义
+// (buf STANDARD 要求每个 RPC 的请求响应独占); 载荷共用这里, 网关因此只需一份翻译。
+syntax = "proto3";
+
+package media.facet.v1;
+
+// Dim 维度。哪个类型支持哪几个由该类型的服务决定, 不支持的组合返回 InvalidArgument。
+enum Dim {
+  DIM_UNSPECIFIED = 0;
+  DIM_ACTRESS = 1; // av 主演 (逗号多值)
+  DIM_ACTOR = 2;   // clip 出演 (逗号多值)
+  DIM_MAKER = 3;   // av 厂牌 / uraanime 制作
+  DIM_STUDIO = 4;  // threed 工作室
+  DIM_SERIES = 5;  // 系列
+  DIM_AUTHOR = 6;  // voice 作者 (「、」多值)
+  // 题材: 不落在某一列, 取值是请求里的 tag_ids (同时含全部 = AND, 与 ListByTags 同一条件), value 不用。
+  // 只有 GetFacetSummary 支持; ListFacetStats 回 InvalidArgument (题材的排名另有 ListUsedTagCounts)。
+  DIM_TAG = 7;
+}
+
+// FacetStat 维度的一个取值: 作品数 + 配图; 系列另带前三卷封面、制作与年份跨度。
+//
+// ⭐ 计数口径: 多值列按分隔符拆开后每人各记一部; 单值列按整串。
+// 每个 value 原样交给同一类型的 ListBy<维度> 能查到这些作品。
+message FacetStat {
+  string value = 1;
+  int32 count = 2;
+  // 这个取值下最新发布 (同日 id 最大) 那部的封面完整 URL; 那部没有封面时为空串。
+  string image_url = 3;
+  // 仅系列: 卷号正序的前三卷封面完整 URL (没有封面的那卷跳过)。
+  repeated string image_urls = 4;
+  // 仅系列: 最新一卷的制作 / 工作室; 不知道时为空串。
+  string maker = 5;
+  // 年份跨度 (发行年); 0 = 这些作品都不知道发行日。
+  int32 first_year = 6;
+  int32 last_year = 7;
+}
+
+// NameCount 一个名字 (厂牌 / 一起出演的人) 与作品数。
+message NameCount {
+  string name = 1;
+  int32 count = 2;
+}
+
+// TagIdCount 一个标签与作品数 (名字由网关经 tag 服务解析, 守模块边界)。
+message TagIdCount {
+  int64 tag_id = 1;
+  int32 count = 2;
+}
+
+// YearCount 某个发行年份与这一年的作品数。
+message YearCount {
+  int32 year = 1;
+  int32 count = 2;
+}
+
+// FacetSummary 某个维度取值 (一位主演 / 一家厂牌 / 一个系列) 的说明。
+//
+// ⭐ 作品集合与 ListBy<维度> 用同一个匹配条件取出, 所以 count 等于点进去的总数。
+message FacetSummary {
+  int32 count = 1;
+  // 年份跨度; 0 = 不知道 (这些作品都没有发行日, 或这一类的发行日不可靠而不给)。
+  int32 first_year = 2;
+  int32 last_year = 3;
+  // 作品最多的厂牌 / 制作 / 工作室 (count DESC, name ASC), 最多 2 个; 维度本身是厂牌时不给 (题材维度照给)。
+  repeated NameCount top_makers = 4;
+  // 一起出演过的人 (count DESC, name ASC), 最多 8 个, 不含自己; 只有人名维度给。
+  repeated NameCount co_stars = 5;
+  // 这些作品里的标签 (count DESC, tag_id ASC), 最多 12 个; 题材维度不含维度本身那几个。
+  repeated TagIdCount tags = 6;
+}

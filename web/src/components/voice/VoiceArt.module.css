@@ -1,0 +1,17 @@
+.art {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(140deg, hsl(var(--h) 56% 44%), hsl(calc(var(--h) + 44) 60% 22%));
+}
+.big { border-radius: 26px; box-shadow: var(--shadow); }
+.wave { display: flex; align-items: center; justify-content: center; gap: 3%; width: 78%; height: 62%; }
+.big .wave { gap: 1.4%; height: 46%; margin-bottom: 18%; }
+.wave i { flex: 1; max-width: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.82); }
+.text { position: absolute; left: 22px; right: 22px; bottom: 18px; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4); }
+.text span { display: block; font-size: 12px; font-weight: 600; opacity: 0.8; }
+.text b { display: block; margin-top: 4px; font-family: var(--f-head); font-size: 20px; font-weight: 900; line-height: 1.3; }

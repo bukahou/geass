@@ -2,9 +2,6 @@ package shared
 
 import (
 	"context"
-	"errors"
-
-	"connectrpc.com/connect"
 
 	api "github.com/bukahou/geass/gen/openapi/v2"
 )
@@ -32,14 +29,14 @@ type MeTypeFilter struct {
 //   - 传了 mediaType 不传 domain: 领域由 mediaType 决定 (点名查 av 就是私密, 意图明确)
 //   - 两者都传且矛盾 (domain=public + mediaType=av): 400
 //   - 都不传: 只有公开
-//   - 落在私密领域而无 content:adult: 403 (在取数之前)
+//   - 落在私密领域而无 content:adult: 访客 401 / 登录用户 403 (在取数之前, 见 RequirePrivate)
 func ResolveMeDomain(ctx context.Context, d *api.ContentDomain, mt *api.MediaType) (MeTypeFilter, error) {
 	if mt != nil {
 		private := IsAdultType(*mt)
 		if d != nil && (*d == api.ContentDomainPrivate) != private {
 			return MeTypeFilter{}, BadRequest("mediaType 不属于该领域")
 		}
-		if err := requireDomain(ctx, private); err != nil {
+		if err := RequirePrivate(ctx, private); err != nil {
 			return MeTypeFilter{}, err
 		}
 		single := DownstreamMediaType(*mt)
@@ -49,7 +46,7 @@ func ResolveMeDomain(ctx context.Context, d *api.ContentDomain, mt *api.MediaTyp
 		return MeTypeFilter{Single: single}, nil
 	}
 	private := d != nil && *d == api.ContentDomainPrivate
-	if err := requireDomain(ctx, private); err != nil {
+	if err := RequirePrivate(ctx, private); err != nil {
 		return MeTypeFilter{}, err
 	}
 	set := make([]string, 0, len(allMediaTypes))
@@ -61,12 +58,4 @@ func ResolveMeDomain(ctx context.Context, d *api.ContentDomain, mt *api.MediaTyp
 		}
 	}
 	return MeTypeFilter{Set: set}, nil
-}
-
-func requireDomain(ctx context.Context, private bool) error {
-	if private && !HasPermission(ctx, PermContentAdult) {
-		// ⚠️ 只说"权限不足", ⛔ 不说"这是成人内容" (与 RequireAdult 同一纪律)
-		return connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))
-	}
-	return nil
 }

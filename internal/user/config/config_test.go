@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 )
 
 // setRequiredEnv 提供 LoadConfig 的必填项。
@@ -16,6 +17,10 @@ func setRequiredEnv(t *testing.T) {
 	t.Setenv("GEASS_USER_DB_DSN", "user:pass@tcp(127.0.0.1:3306)/testdb?parseTime=true")
 	// 批次四: 验证码 pepper 也是凭证, required
 	t.Setenv("GEASS_USER_VERIFICATION_PEPPER", "test-pepper-at-least-16-bytes")
+	// 安全开关无缺省值, 每个部署 (包括测试) 显式设
+	t.Setenv("GEASS_USER_BREACH_CHECKER", "noop")
+	t.Setenv("GEASS_USER_REVOCATION_STORE", "none")
+	t.Setenv("GEASS_USER_PERM_CACHE", "none")
 }
 
 // GEASS_USER_REDIS_SENTINEL_ADDRS 必须按逗号切成多个地址。
@@ -103,5 +108,50 @@ func TestRevocationTTLMustCoverAccessTTL(t *testing.T) {
 	t.Setenv("GEASS_USER_REVOCATION_STORE", "none")
 	if _, err := LoadConfig(); err != nil {
 		t.Fatalf("吊销未启用时不校验 TTL: %v", err)
+	}
+}
+
+// 安全开关没有缺省值: 部署漏设任何一个都启动失败, ⛔ 不静默取弱的一边。
+// 阳性对照: 三个都设了能通过 (setRequiredEnv)。
+func TestSecuritySwitchesMustBeExplicit(t *testing.T) {
+	for _, key := range []string{"GEASS_USER_BREACH_CHECKER", "GEASS_USER_REVOCATION_STORE", "GEASS_USER_PERM_CACHE"} {
+		t.Run(key, func(t *testing.T) {
+			setRequiredEnv(t)
+			if _, err := LoadConfig(); err != nil {
+				t.Fatalf("全部显式设置时应通过: %v", err)
+			}
+			os.Unsetenv(key)
+			if _, err := LoadConfig(); err == nil {
+				t.Fatalf("没设 %s 应启动失败", key)
+			}
+			t.Setenv(key, "")
+			if _, err := LoadConfig(); err == nil {
+				t.Fatalf("%s 设成空串应启动失败", key)
+			}
+		})
+	}
+}
+
+// 各表保留期不得短于 24 小时: 登录失败计数短于退避窗口等于替攻击者重置计数。
+// 阳性对照: 缺省值 (30 天 / 180 天) 通过。
+func TestRetentionMustBeAtLeastADay(t *testing.T) {
+	setRequiredEnv(t)
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("缺省保留期应通过: %v", err)
+	}
+	if cfg.RetentionFailures != 720*time.Hour || cfg.RetentionLogins != 4320*time.Hour {
+		t.Fatalf("缺省保留期不对: failures=%s logins=%s", cfg.RetentionFailures, cfg.RetentionLogins)
+	}
+	for _, key := range []string{
+		"GEASS_USER_RETENTION_FAILURES", "GEASS_USER_RETENTION_VERIFICATIONS",
+		"GEASS_USER_RETENTION_SESSIONS", "GEASS_USER_RETENTION_LOGINS",
+	} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "1h")
+			if _, err := LoadConfig(); err == nil {
+				t.Fatalf("%s=1h 应拒绝", key)
+			}
+		})
 	}
 }

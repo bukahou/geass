@@ -83,6 +83,10 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 }
 
 func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
+	// 访客: 只回答「这个类型能不能追」(与人无关), ⛔ 不查库
+	if !identity.HasUser(req.Header()) {
+		return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: []int64{}, Followable: IsFollowable(req.Msg.GetMediaType())}), nil
+	}
 	uid, err := extractUserID(req)
 	if err != nil {
 		return nil, err
@@ -118,7 +122,7 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 		items = append(items, &libraryv1.FollowUpdate{
 			Media:          &libraryv1.MediaRef{MediaType: u.Media.MediaType, MediaId: u.Media.MediaID},
 			WatchedEpisode: u.Watched, LatestEpisode: u.Latest, NewEpisodes: u.NewCount,
-			LatestAt: tsOrNil(u.LatestAt),
+			LatestAt: tsOrNil(u.LatestAt), WatchedUnknown: u.WatchedUnknown,
 		})
 	}
 	return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: items}), nil
@@ -190,8 +194,7 @@ func (a *API) UpdateCollection(ctx context.Context, req *connect.Request[library
 	if err != nil {
 		return nil, err
 	}
-	v, err := a.svc.UpdateCollection(ctx, uid, req.Msg.GetId(), req.Msg.GetName(),
-		req.Msg.GetSetShareable(), req.Msg.GetIsShareable())
+	v, err := a.svc.UpdateCollection(ctx, uid, req.Msg.GetId(), req.Msg.GetName())
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -245,15 +248,11 @@ func collectionToProto(v *CollectionView) *libraryv1.Collection {
 	}
 	p := &libraryv1.Collection{
 		Id: v.ID, Name: v.Name, Kind: kind,
-		ItemCount: int32(v.ItemCount), IsShareable: v.IsShareable,
+		ItemCount: int32(v.ItemCount),
 		Preview: refsToProto(v.Preview), UpdatedAt: timestamppb.New(v.UpdatedAt),
 	}
 	if v.AutoKey != nil {
 		p.AutoKey = *v.AutoKey
-	}
-	// ⛔ 只在开了分享时才带 token —— 关掉分享后仍返回它, 等于分享其实没收回。
-	if v.IsShareable && v.ShareToken != nil {
-		p.ShareToken = *v.ShareToken
 	}
 	return p
 }

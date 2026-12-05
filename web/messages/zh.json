@@ -1,26 +1,45 @@
 {
   "nav": {
     "label": "主导航",
-    "video": "视频",
     "music": "音乐",
     "private": "私密",
     "me": "我",
-    "search": "搜索",
     "searchPlaceholder": "搜索作品名、演员、歌手",
-    "swap": "换一换",
-    "toTop": "顶部",
-    "tagline": {
-      "video": "视频 · 动漫 剧集 电影",
-      "music": "音乐 · 专辑 歌手 歌曲",
-      "private": "私密空间",
-      "me": "我的",
-      "search": "搜索"
+    "login": "登录",
+    "home": "首页",
+    "searchHint": "搜索（按 / 键）",
+    "theme": {
+      "auto": "明暗：跟随系统",
+      "light": "明暗：浅色",
+      "dark": "明暗：深色"
     },
-    "searchPlaceholderPrivate": "搜索私密内容",
-    "login": "登录"
+    "themeShort": {
+      "auto": "跟随系统",
+      "light": "浅色",
+      "dark": "深色"
+    },
+    "whereAmI": "当前位置",
+    "newN": "新 {n}",
+    "afterLogin": "登录以后",
+    "loginPerks": "记住看到哪一集，追的番出新集会标出来，还有收藏和片单。",
+    "appearance": "外观",
+    "accountSub": "个人信息与设备",
+    "guest": "访客",
+    "guestSub": "公开片库都能看",
+    "tagline": "自己的片库：动画、电影、剧集和音乐，打开就能看、能听。",
+    "browse": "逛",
+    "perkResume": "记住看到哪一集",
+    "perkFollow": "追的番出新集会标出来",
+    "perkCollect": "收藏和片单",
+    "display": "显示",
+    "keys": "按 <kbd>/</kbd> 搜索 · <kbd>Esc</kbd> 关闭",
+    "siteName": "geass 网页版",
+    "public": "公开",
+    "searchPrivate": "在私密空间里搜",
+    "veil": "遮住内容"
   },
   "mediaType": {
-    "anime": "动漫",
+    "anime": "动画",
     "drama": "剧集",
     "movie": "电影",
     "album": "专辑",
@@ -33,7 +52,10 @@
   },
   "state": {
     "failed": "这一块没取到。",
-    "retry": "重试"
+    "retry": "重试",
+    "failedHint": "检查网络后再试一次。",
+    "prev": "往前",
+    "next": "往后"
   },
   "auth": {
     "akasha": "第三方账号登录",
@@ -47,16 +69,23 @@
         "application": "登录处理失败，请稍后重试",
         "profile": "登录成功但获取用户信息失败，请重试",
         "unknown": "登录未完成"
-      }
+      },
+      "failedTitle": "登录没有完成",
+      "workingHint": "马上就好，完成后回到你刚才的页面。"
     },
     "title": "登录",
-    "hint": "用第三方账号登录，首次登录自动创建账号。"
+    "hint": "公开片库不用登录就能看、能听。登录以后多三样：",
+    "later": "先不登录，回去逛",
+    "headline1": "登录是为了",
+    "headline2": "记住你看到哪",
+    "perks": {
+      "resume": { "title": "续播", "text": "记住每一部看到第几集、第几分钟" },
+      "follow": { "title": "追番", "text": "追的番出了新集会标出来" },
+      "collect": { "title": "收藏和片单", "text": "想再看的放在一起" }
+    },
+    "firstTime": "第一次登录会自动建好账号。"
   },
   "video": {
-    "continue": {
-      "title": "继续看",
-      "history": "历史 ›"
-    },
     "relative": {
       "today": "今天",
       "yesterday": "昨天",
@@ -64,7 +93,6 @@
     }
   },
   "me": {
-    "account": "账号",
     "language": "语言",
     "logout": "退出登录",
     "mine": "我的",
@@ -82,19 +110,14 @@
     "loading": "加载中…",
     "completed": "看完",
     "historyEmpty": "还没有观看记录。",
-    "collectionsVideo": "视频片单",
-    "collectionsMusic": "音乐歌单",
     "collectionsEmpty": "还没有片单。",
-    "itemCount": "{n} 部",
-    "collectionNotFound": "找不到这个片单。",
+    "itemCount": "{n} 件",
     "diary": {
-      "month": "{y} 年 {m} 月",
       "empty": "这个月还没有观看记录。",
-      "titles": "部作品",
-      "episodes": "集",
-      "time": "观看时长",
-      "streak": "连续天数",
-      "busiest": "看得最多的一天: {date} ({n} 集)",
+      "titles": "看了几部",
+      "episodes": "多少集",
+      "time": "花了多久",
+      "streak": "连续",
       "dayTitle": "{date}: {n} 集",
       "dayHead": "{m} 月 {d} 日",
       "episodesN": "{n} 集",
@@ -107,8 +130,18 @@
         "sat": "六",
         "sun": "日"
       },
-      "monthPill": "{y} 年 {m} 月",
-      "titlesN": "{n} 部"
+      "prevMonth": "上个月",
+      "nextMonth": "下个月",
+      "monthTitle": "{y} 年 {m} 月",
+      "less": "少",
+      "more": "多",
+      "pickHint": "点一天看那天的记录",
+      "noneThatDay": "这天没有观看记录。",
+      "unitTitles": "部",
+      "unitEpisodes": "集",
+      "unitDays": "天",
+      "busiestDay": "最忙的一天",
+      "heroSub": "{y} 年 {m} 月看了 {titles} 部、{episodes} 集"
     },
     "perm": {
       "all": "超级管理员（全部权限）",
@@ -117,20 +150,18 @@
       "user:manage": "人员管理"
     },
     "status": {
-      "active": "账号正常",
+      "active": "正常",
       "banned": "已封禁",
       "inactive": "已停用"
     },
     "profile": {
-      "username": "用户名",
       "name": "显示名",
       "email": "邮箱",
       "verified": "已验证",
       "unverified": "未验证",
-      "createdAt": "注册于",
+      "createdAt": "注册日期",
       "permissions": "权限",
       "noPermissions": "还没有被授予任何权限",
-      "listSep": "、",
       "deviceCount": "{n} 台",
       "manage": "管理 ›",
       "readonly": "资料目前只读：还没有修改资料或头像的功能。"
@@ -138,20 +169,22 @@
     "sessions": {
       "title": "登录设备",
       "count": "{n} 台设备登着",
-      "revokeOthers": "登出其它设备",
-      "confirmOthers": "确认登出其它 {n} 台？",
-      "revoke": "登出",
-      "revoked": "已登出这台设备",
-      "revokedOthers": "已登出其它 {n} 台设备",
+      "revokeOthers": "退出其它设备",
+      "confirmOthers": "确认退出其它 {n} 台？",
+      "revoke": "退出",
+      "revoked": "已退出这台设备",
+      "revokedOthers": "已退出其它 {n} 台设备",
       "failed": "没有成功，请再试一次。",
       "thisDevice": "这台",
       "unknownDevice": "未知设备",
       "lastActive": "最近活跃 {when}",
       "signedIn": "登录 {date}",
       "expires": "到期 {date}",
-      "showAll": "还有 {n} 台，全部显示"
+      "showAll": "还有 {n} 台，全部显示",
+      "countShort": "{n} 台",
+      "hint": "IP 只显示前两段；超过 {n} 台时折叠。"
     },
-    "newEpisodes": "新 {n} 集",
+    "newEpisodes": "新 +{n}",
     "autoCollection": "这是自动片单（{name}），内容由系统维护，不能手动移出。",
     "remove": "移出",
     "removedFromCollection": "已从片单移出「{title}」",
@@ -172,7 +205,7 @@
       "granted": "已授予「{perm}」",
       "revoked": "已撤销「{perm}」",
       "failed": "没有成功，请再试一次。",
-      "banned": "已封禁 —— 他会立刻无法登录",
+      "banned": "已封禁 —— 对方会立刻无法登录",
       "unbanned": "已解封",
       "you": "你",
       "all": "全部",
@@ -187,37 +220,137 @@
       "confirmGrant": "确认授予？",
       "unban": "解封",
       "noteSelf": "你自己那一行没有开关 —— 权限与状态要另一个管理员来改。",
-      "noteManager": "持「人员管理」的账号不在这里改状态 —— 要停用他，先撤掉他的「人员管理」再封号。",
-      "noteStar": "标着「全部」的账号持有全部权限，权限不在界面上授予或撤销。"
+      "noteManager": "持「人员管理」的账号不在这里改状态 —— 要停用对方，先撤掉对方的「人员管理」再封号。",
+      "noteStar": "标着「全部」的账号持有全部权限，权限不在界面上授予或撤销。",
+      "ban": "封禁",
+      "countShort": "{n} 人"
     },
-    "privateMine": "我的私密",
-    "watchedEp": "看到 EP {ep}",
-    "unknownDay": "日期未知"
+    "unknownDay": "日期未知",
+    "collectionsReadonly": "片单的新建、改名和加入在 App 里做；网页上可以查看，也可以把作品移出手建的片单。",
+    "auto": "自动",
+    "filter": "筛选",
+    "favoritesEmpty": "还没有收藏。在作品页点「收藏」，就会出现在这里。",
+    "followsEmpty": "还没有在追的作品。在作品页点「在追」，有新集时会出现在这里。",
+    "updates": "更新了",
+    "updatedToOnly": "更新到第 {latest} 集",
+    "updatedTo": "更新到第 {latest} 集，你看到第 {watched} 集",
+    "watchedUnknown": "已看集数未知",
+    "confirmRemove": "确认移出？",
+    "unfinished": "没看完的",
+    "allHistory": "全部记录",
+    "followingAll": "在追的",
+    "theme": "外观",
+    "themeHint": "记在这台设备上",
+    "only": "只看",
+    "episode": "第 {ep} 集",
+    "episodeRange": "第 {from} – {to} 集",
+    "watchedAt": "看到 {pos}",
+    "leftTime": "还剩 {time}",
+    "dur": { "m": "{m} 分钟", "h": "{h} 小时", "hm": "{h} 小时 {m} 分钟" },
+    "today": "今天",
+    "yesterday": "昨天",
+    "nTitles": "{n} 部",
+    "nLists": "{n} 张",
+    "unfinishedN": "{n} 部没看完",
+    "lastPlayed": "最近一次是{when}",
+    "byDay": "按天分开，新的在前",
+    "updatesN": "{n} 部出了新集",
+    "updatesSub": "{n} 部 · 新的在前",
+    "updatedOn": "{date} 更新",
+    "allCollections": "全部片单",
+    "collectionEmpty": "这个片单里还没有作品。",
+    "privateMineSub": "私密的记录只在这里出现，「我的」里看不到"
   },
   "permission": {
     "title": "这里需要额外的权限",
-    "hint": "你的账号还没有被授予这部分内容的权限，请联系管理员。"
+    "hint": "你的账号还没有被授予这部分内容的权限，请联系管理员。",
+    "home": "回首页"
   },
   "work": {
     "play": "播放",
-    "resume": "继续看",
-    "resumeEp": "继续看 EP {ep}",
-    "nowPlaying": "正在播 · EP {ep}",
+    "resumeEp": "接着看第 {ep} 集",
+    "resumeEpAt": "接着看第 {ep} 集 · {time}",
+    "resumeFrom": "从 {time} 接着看",
     "favorite": "收藏",
     "favorited": "已收藏",
-    "follow": "在追",
-    "following": "追着",
-    "actionFailed": "没有成功，请再试一次。",
-    "episodes": "选集",
-    "stills": "剧照",
-    "released": "发售 {date}",
-    "notFound": "找不到这部作品。",
+    "follow": "追番",
+    "following": "在追",
+    "actionFailed": "没有保存成功，已改回去",
     "meta": {
+      "eps": "{n} 集",
+      "perEp": "单集 {d}"
+    },
+    "tagline": "「{text}」",
+    "epN": "第 {ep} 集",
+    "epTitled": "第 {ep} 集 · {title}",
+    "nextEp": "下一集",
+    "closePlayer": "收起播放器",
+    "seen": "看过",
+    "watchedTo": "看到 {time}",
+    "facts": "资料",
+    "listSep": "、",
+    "people": "{n} 人",
+    "stillsCount": "{n} 张",
+    "nav": {
+      "label": "这一页的内容",
+      "episodes": "选集",
+      "intro": "简介",
+      "credits": "演职员",
+      "production": "制作",
+      "cast": "演员",
+      "stills": "剧照",
+      "related": "相关作品"
+    },
+    "info": {
+      "titleOriginal": "原名",
+      "titleJp": "日文名",
+      "titleEn": "英文名",
+      "format": "类型",
+      "animeSeason": "季度",
+      "seasonNumber": "季",
+      "released": "上映",
+      "premiered": "首播",
+      "ended": "完结",
+      "episodes": "集数",
+      "episodeRuntime": "单集",
+      "runtime": "片长",
+      "studio": "工作室",
+      "director": "导演",
+      "writer": "编剧",
+      "country": "国家 / 地区",
+      "language": "语言",
+      "resolution": "清晰度",
+      "rating": "评分",
+      "imdb": "IMDb",
+      "code": "番号",
+      "actress": "主演",
+      "actor": "出演",
+      "maker": "厂牌",
+      "label": "品牌",
+      "series": "系列",
+      "volume": "卷号"
+    },
+    "infoOf": {
+      "uraanime": {
+        "maker": "制作"
+      }
+    },
+    "count": {
       "episodes": "{n} 集",
-      "completed": "完结",
-      "ongoing": "连载中",
-      "completedEps": "全 {n} 集",
-      "ongoingEps": "更新至 {n} 集"
+      "seasonNumber": "第 {n} 季"
+    },
+    "role": {
+      "studio": "工作室",
+      "director": "导演",
+      "writer": "编剧",
+      "actor": "主演"
+    },
+    "season": {
+      "format": "{y} 年{s}",
+      "winter": "冬季",
+      "spring": "春季",
+      "summer": "夏季",
+      "autumn": "秋季"
     },
     "duration": {
       "hm": "{h} 小时 {m} 分",
@@ -232,43 +365,66 @@
       "studio": "工作室",
       "director": "导演",
       "actor": "主演",
-      "actress": "女优",
+      "actress": "主演",
       "series": "系列",
-      "maker": "厂商",
+      "maker": "厂牌",
       "country": "国家 / 地区",
       "tag": "标签",
       "artist": "歌手",
       "category": "分类",
-      "season": "季度"
+      "season": "季度",
+      "author": "作者",
+      "label": "品牌"
+    },
+    "facetOf": {
+      "uraanime": {
+        "maker": "制作"
+      },
+      "clip": {
+        "actor": "出演"
+      }
     },
     "related": {
       "sameSeason": "同一季度",
       "sameStudio": "同一工作室",
       "sameTags": "同题材",
       "sameActor": "同一主演",
-      "sameActress": "同一女优",
+      "sameActress": "同一主演",
       "sameDirector": "同一导演",
       "sameCountry": "同一国家 / 地区",
       "sameSeries": "同一系列",
-      "sameMaker": "同一厂商",
+      "sameMaker": "同一厂牌",
       "sameArtist": "同一歌手",
       "sameCategory": "同一分类"
     },
-    "unavailable": "暂不可播（资源还没转码完）",
-    "fromFirst": "从第 1 集开始",
+    "relatedOf": {
+      "uraanime": {
+        "sameMaker": "同一制作"
+      },
+      "clip": {
+        "sameActor": "同一出演"
+      }
+    },
+    "unavailable": "暂时不能播放",
+    "progressUnavailable": "进度暂时取不到，这次播放不记进度。刷新后会再试。",
+    "fromFirst": "从第 1 集播放",
     "collapse": "收起",
     "expand": "展开",
-    "resumeAt": "看到 EP {ep}",
-    "gallery": "查看图集 ›",
-    "stillN": "剧照 {n}",
-    "expandAll": "展开全部 {n} 张 ▾",
+    "stillN": "第 {n} 张",
+    "expandAll": "展开全部 {n} 张",
     "close": "关闭",
     "prevStill": "上一张",
     "nextStill": "下一张",
-    "noRelated": "这部作品没有相关推荐。",
-    "all": "全部 ›",
+    "all": "全部",
     "playFailed": "视频加载失败",
-    "retry": "重试"
+    "retry": "重试",
+    "tags": "标签",
+    "followed": "已加入在追",
+    "favoritedToast": "已收藏",
+    "crumb": "所在位置",
+    "guestHint": "不登录就能看。追番、收藏和记住进度要先<login>登录</login>。",
+    "completed": "已完结",
+    "airing": "连载中"
   },
   "music": {
     "player": {
@@ -293,7 +449,16 @@
     "album": {
       "playAll": "播放全部",
       "trackCount": "{n} 首",
-      "notFound": "找不到这张专辑。",
+      "lyrics": "歌词",
+      "lyricsMark": "词",
+      "hasLyrics": "有歌词",
+      "noLyrics": "这首没有歌词。",
+      "notPlayable": "这张专辑的曲目还没有转码完，暂时不能播放。",
+      "related": {
+        "sameArtist": "同一歌手",
+        "sameCategory": "同一分类",
+        "artistPage": "歌手主页"
+      },
       "types": {
         "album": "专辑",
         "ep": "EP",
@@ -303,62 +468,84 @@
         "other": "其他"
       }
     },
+    "tabs": {
+      "home": "推荐",
+      "albums": "全部专辑",
+      "songs": "全部歌曲"
+    },
     "home": {
-      "today": "今天一张",
-      "tomorrow": "明天换",
-      "play": "播放",
-      "detail": "详情",
+      "today": "今日一专",
+      "play": "听这张",
       "shuffle": "随便听听",
       "artists": "歌手",
       "albumCount": "{n} 张",
-      "allAlbums": "全部专辑 ›",
-      "allSongs": "全部歌曲 ›",
-      "albums": "专辑",
-      "songCount": "{n} 首",
+      "albumN": "{n} 张专辑",
+      "allAlbums": "全部专辑",
+      "allSongs": "全部歌曲",
       "playAll": "全部播放",
-      "reshuffle": "换一批"
+      "reshuffle": "换一批",
+      "title": "音乐",
+      "heroSub": "{n} 位歌手 · 点一首就开始放",
+      "heroSubPlain": "专辑、歌手、歌曲 · 点一首就开始放",
+      "latest": "最新专辑",
+      "byRelease": "按发行日，新的在前",
+      "artistAlbums": "{name} 的专辑",
+      "artistPage": "歌手主页",
+      "peopleN": "{n} 位",
+      "songs": "歌曲",
+      "artistsN": "{n} 位歌手",
+      "playFailed": "没能播放，请再试一次。"
     },
     "artist": {
       "eyebrow": "歌手",
-      "albumCount": "{n} 张专辑"
+      "eyebrowCountry": "歌手 · {country}",
+      "albumCount": "{n} 张专辑",
+      "statAlbums": "张专辑",
+      "statSongs": "首歌",
+      "statYears": "发行年份",
+      "playAll": "播放全部",
+      "playFailed": "没能播放，请再试一次。",
+      "songs": "歌曲",
+      "songsN": "{n} 首",
+      "allSongs": "全部 {n} 首",
+      "albums": "专辑",
+      "singles": "单曲与 EP",
+      "zhangN": "{n} 张"
     },
     "albums": {
-      "title": "全部专辑",
-      "byRelease": "按发行日"
+      "sub": "全部专辑 · 按发行日，新的在前",
+      "only": "只看",
+      "all": "全部",
+      "group": {
+        "albums": "专辑",
+        "singles": "单曲与 EP"
+      }
     },
     "songs": {
-      "title": "全部歌曲",
       "empty": "还没有歌曲。",
       "loadingMore": "加载中…",
-      "sub": "一首歌一行，出处在后面列全"
+      "sub": "全部歌曲 · 点一首就从这首开始往下放",
+      "subArtist": "{name} 的歌曲 · 点一首就从这首开始往下放",
+      "onlyArtist": "只看 {name}",
+      "playFromTop": "从头播放"
     }
   },
   "browse": {
-    "viewAll": "查看全部 ›",
     "grid": {
       "empty": "这里还没有作品。",
       "loadingMore": "加载中…",
       "end": "已经到底了。"
     },
     "episodes": {
-      "total": "{n} 集",
-      "completed": "全 {n} 集",
-      "updating": "更新至 {n} 集"
+      "total": "{n} 集"
     },
     "sub": {
       "all": "全部",
-      "audio_drama": "音声",
+      "audio_drama": "有声剧",
       "hanmai": "喊麦"
     },
-    "typeHeading": "类型",
-    "tagHeading": "标签",
-    "latest": "最新入库",
-    "allWorks": "全部作品",
-    "more": "全部 ›",
-    "facet": {
-      "actress": "主演"
-    },
-    "expand": "展开全部 {n} 位 ▾",
+    "tagHeading": "题材",
+    "expand": "展开全部 {n} 个 ▾",
     "collapse": "收起 ▴",
     "minutes": "{n} 分钟",
     "sort": {
@@ -368,67 +555,226 @@
     },
     "dateUnknown": "日期未知",
     "dateUnknownDivider": "以下发布日期未知",
-    "byRelease": "按发布日 ›"
+    "views": {
+      "home": "推荐",
+      "season": "按季度",
+      "rating": "按评分",
+      "tags": "按题材",
+      "released": "最新上映",
+      "recent": "最新入库"
+    },
+    "viewHint": {
+      "anime": {
+        "season": "往下滚就是往回翻时间",
+        "rating": "按评分从高到低",
+        "tags": "挑一个题材"
+      },
+      "movie": {
+        "released": "按上映日期，新的在前",
+        "recent": "最近放进片库的在前",
+        "rating": "按评分从高到低"
+      },
+      "drama": {
+        "all": "片库里的剧集都在这一页"
+      }
+    },
+    "seasonFact": "{year} 年{season}有 {n} 部新番",
+    "releasedFact": "最新上映的是《{title}》",
+    "seasonAll": "按季度看全部",
+    "top10": "评分最高的十部",
+    "fullChart": "完整榜单",
+    "timeline": "哪一年、哪一季",
+    "seasonsN": "{n} 个季度",
+    "bySeason": "按季度看",
+    "timelineHint": "有颜色的季度片库里有番；点一年就翻到那一年",
+    "role": {
+      "studio": "工作室",
+      "director": "导演"
+    },
+    "peopleSub": {
+      "studio": "作品最多的几家",
+      "director": "作品最多的几位"
+    },
+    "tileSub": "{kind} · {n} 部",
+    "allTags": "全部题材",
+    "tagsN": "{n} 个",
+    "completed": "已完结",
+    "airing": "连载中",
+    "only": "只看",
+    "worksN": "{n} 部",
+    "all": "全部",
+    "jumpSeason": "跳到季度"
   },
   "private": {
     "veil": {
-      "title": "隐私遮罩",
-      "hint": "内容已模糊，防止旁人瞥到。这不是安全措施 —— 离开 10 分钟后会重新模糊。",
-      "reveal": "显示内容"
+      "title": "内容先遮着",
+      "hint": "点一下才显示。离开超过 10 分钟再回来，或者点「遮住内容」，会重新遮上。",
+      "reveal": "显示内容",
+      "notSecurity": "这只防旁边的人瞥到，不是安全措施：没有权限的账号拿不到这里的任何数据。",
+      "cover": "遮住内容"
+    },
+    "title": "私密空间",
+    "home": {
+      "continue": "接着看",
+      "allHistory": "全部历史",
+      "actress": "主演",
+      "byWorks": "作品多的在前",
+      "allActress": "全部主演",
+      "series": "里番的系列",
+      "byVolumes": "卷数多的在前",
+      "allSeries": "全部系列",
+      "byTag": "按题材逛",
+      "byTagSub": "点一个题材看全部",
+      "voice": "音声",
+      "voiceSub": "{n} 集 · {s} 个系列",
+      "allVoice": "全部音声",
+      "row": {
+        "released": "{kind} · 最新发布",
+        "recent": "{kind} · 最新入库"
+      },
+      "rowSub": {
+        "released": "按发布日",
+        "recent": "按放进片库的时间"
+      },
+      "namedSub": {
+        "released": "{n} 部",
+        "recent": "{n} 部 · 最新入库"
+      },
+      "allOf": "全部{kind}",
+      "allN": "全部 {n} 部",
+      "all": "全部"
+    },
+    "mine": "我的私密",
+    "onlyYou": "只有你看得到",
+    "homeSub": "AV、里番、3D、短剧和音声；和公开片库分开，搜索、历史、收藏也各记各的",
+    "homeNav": "私密首页",
+    "homeLabel": "私密空间首页",
+    "backPublic": "回公开片库",
+    "newN": "新 {n}",
+    "footerTagline": "私密空间：只有你看得到。和公开片库分开，搜索、历史、收藏各记各的。",
+    "footerKeys": "按 <kbd>/</kbd> 在私密空间里搜 · <kbd>Esc</kbd> 关闭",
+    "footerSite": "geass 网页版 · 私密空间",
+    "card": {
+      "castMore": "{names} 等 {n} 人",
+      "epsN": "{n} 集",
+      "volumeN": "第 {n} 卷",
+      "episodeN": "第 {n} 集",
+      "volumesN": "{n} 卷"
+    },
+    "banner": {
+      "label": "今天的几部",
+      "pick": "换一部",
+      "detail": "详情",
+      "kind": {
+        "today": "今天",
+        "recent": "新入库",
+        "released": "最新发布"
+      }
+    },
+    "library": {
+      "worksOf": "部{kind}",
+      "episodesOf": "集{kind}"
+    },
+    "views": {
+      "home": "推荐",
+      "released": "最新发布",
+      "recent": "最新入库"
+    },
+    "viewsOf": {
+      "threed": {
+        "released": "全部"
+      }
+    },
+    "viewHint": {
+      "released": "按发布日，新的在前",
+      "recent": "按放进片库的时间，新的在前",
+      "all": "最新入库的在前",
+      "actress": "作品多的在前",
+      "series": "卷数多的在前",
+      "maker": "作品多的在前",
+      "studio": "作品多的在前"
+    },
+    "yearsSpan": "{span} 年",
+    "facetTotal": {
+      "actress": "{n} 位{name}",
+      "actor": "{n} 位{name}",
+      "author": "{n} 位{name}",
+      "maker": "{n} 家{name}",
+      "series": "{n} 个{name}",
+      "studio": "{n} 个{name}"
+    },
+    "allOf": "全部{name}",
+    "seriesHeading": "系列",
+    "seriesSub": "系列 · {n} 部",
+    "listSep": "、",
+    "facet": {
+      "mostlyFrom": "多出自 {names}",
+      "coStars": "一起出演过",
+      "episodesN": "{n} 集"
+    },
+    "voice": {
+      "episodesN": "{n} 集",
+      "sub": "{s} 个系列 · {a} 位作者",
+      "series": "系列",
+      "seriesSub": "{n} 个 · 组内按集号",
+      "singles": "单篇"
+    },
+    "work": {
+      "volumes": "这一系列",
+      "volumesN": "{n} 卷",
+      "jacket": "完整封套"
     }
   },
   "search": {
     "title": "搜索",
-    "placeholder": "作品名、演员、歌手 …",
-    "hint": "输入关键词开始搜索。任何页面按 / 都能直接来到这里。",
-    "empty": "没有找到与「{q}」相关的内容。",
+    "placeholder": "搜索片名、歌名、歌手",
+    "hint": "输入片名、歌名或歌手。任何页面按 / 都能打开搜索。",
+    "empty": "没有找到「{q}」。换个词，或者去分类里按季度、题材翻。",
+    "orGo": "或者直接去",
+    "searching": "正在搜…",
     "count": "{n} 个结果",
     "titlePrivate": "私密搜索",
-    "placeholderPrivate": "搜索私密内容 …",
-    "hintPrivate": "在私密区里搜索，结果只包含私密内容，同样受隐私遮罩保护。",
-    "all": "全部 ›",
-    "allTypes": "全部类型"
-  },
-  "channel": {
-    "label": "频道",
-    "mine": "我的",
-    "continue": "继续观看",
-    "today": "今天一部",
-    "shuffle": "随便听听",
-    "allSongs": "全部歌曲",
-    "allAlbums": "全部专辑",
-    "actresses": "演员",
-    "voice": "音声",
-    "more": "更多 ▾",
-    "less": "收起 ▴"
+    "placeholderPrivate": "在私密空间里搜番号、片名、主演或系列",
+    "hintPrivate": "输入番号、片名、主演或系列。私密空间的结果只在这里出现，不和公开片库混在一页。",
+    "allTypes": "全部类型",
+    "allN": "全部 {n} 个",
+    "domain": "范围",
+    "public": "公开片库",
+    "private": "私密空间",
+    "failed": "搜索没有成功，请再试一次。",
+    "actresses": "主演",
+    "emptyPrivate": "私密空间里没有找到「{q}」。换个词，或者按主演、系列去翻。"
   },
   "home": {
-    "first": "首屏推荐",
-    "today": "今天一部",
-    "newest": "最新加入 · {type}",
-    "watchedEp": "看到 EP {ep}",
-    "newEps": "新 {n} 集",
-    "updatedTo": "更新至 {latest} 集 · 看到 {watched}",
-    "source": {
-      "continue": "继续",
-      "follow": "在追",
-      "recent": "新入库"
-    },
-    "eps": "{n} 集",
-    "completed": "完结",
-    "airing": "连载中",
+    "today": "今日一影",
+    "newest": "新到 · {type}",
+    "watchedEp": "看到第 {ep} 集",
     "play": "播放",
     "detail": "详情",
-    "slide": "第 {n} 张",
-    "prev": "上一张",
-    "next": "下一张",
-    "swap": "换一换",
-    "more": "更多 ›",
-    "todayTitle": "今天一部",
-    "todayHint": "同一天刷新多少次都是这一部，换一天才换",
-    "todayVideo": "今天的视频",
-    "todayAlbum": "今天的专辑",
-    "latestSide": "新入库"
+    "switch": "换一部",
+    "continue": "接着看",
+    "history": "全部历史",
+    "featured": "今日与新到",
+    "tagChips": "题材",
+    "movies": "最新上映的电影",
+    "moviesSub": "按上映日期",
+    "topAnime": "评分最高的十部动画",
+    "fullChart": "完整榜单",
+    "dramas": "剧集",
+    "allDramas": "全部剧集",
+    "seasonNew": "{year} {season}新番",
+    "seasonNewLoading": "本季新番",
+    "count": "{n} 部",
+    "all": "全部",
+    "allN": "全部 {n} 部",
+    "music": "音乐",
+    "albumCount": "{n} 张专辑",
+    "toMusic": "进音乐",
+    "byTag": "按题材逛",
+    "byTagSub": "点一个题材看全部",
+    "library": "片库",
+    "libWorks": "部{type}",
+    "libAlbums": "张专辑"
   },
   "mediaMutex": {
     "music": "音乐",
@@ -440,14 +786,63 @@
     "workPage": "作品页",
     "intro": "简介",
     "noIntro": "这部作品还没有简介。",
-    "author": "作者 {name}",
     "episodeNo": "第 {n} 集",
+    "episodeOf": "第 {n} 集 / 共 {total} 集",
     "playSeries": "播放（按系列顺序）",
     "enqueue": "加入播放列表",
     "queued": "已加入播放列表",
     "sameSeries": "同一系列",
     "episodes": "{n} 集",
     "thisOne": "本集",
-    "introInPrivate": "在私密区里打开播放器可查看简介。"
+    "introInPrivate": "在私密区里打开播放器可查看简介。",
+    "thisEpisode": "这一集",
+    "authorMore": "{author} 的其它音声",
+    "rules": "音声不续播、不记播放记录、不能收藏。走全站的播放条；离开私密空间后，播放条上只显示「音声」两个字。"
+  },
+  "notFound": {
+    "title": "这个地址下没有东西",
+    "hint": "可能是链接写错了，或者这部作品已经不在片库里。",
+    "home": "回首页",
+    "search": "搜一下",
+    "crumb": "找不到页面"
+  },
+  "marks": {
+    "following": "在追",
+    "favorited": "已收藏"
+  },
+  "season": {
+    "name": {
+      "winter": "冬季",
+      "spring": "春季",
+      "summer": "夏季",
+      "autumn": "秋季"
+    },
+    "months": {
+      "winter": "1 – 3 月",
+      "spring": "4 – 6 月",
+      "summer": "7 – 9 月",
+      "autumn": "10 – 12 月"
+    },
+    "short": {
+      "winter": "冬",
+      "spring": "春",
+      "summer": "夏",
+      "autumn": "秋"
+    }
+  },
+  "hero": {
+    "imageFrom": "画面来自",
+    "views": "视图"
+  },
+  "yearBars": {
+    "label": "各年份的作品数",
+    "yearN": "{y} 年",
+    "earlier": "更早",
+    "earlyShort": "早",
+    "tip": "{when}：{detail}",
+    "part": "{kind} {n} 部",
+    "sep": "，",
+    "byYear": "按发行年份",
+    "sinceNote": "按发行年份 · 最左一柱是 {year} 年以前"
   }
 }

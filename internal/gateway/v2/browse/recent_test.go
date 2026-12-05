@@ -181,7 +181,7 @@ func Test全量翻页_每类两种顺序送给下游的排序字段(t *testing.T
 			want  string
 		}{{orderAdded, c.added}, {orderReleased, c.released}} {
 			*got = gotOrder{}
-			if _, err := h.fetchList(adultCtx(), c.mt, o.order, 3, 40); err != nil {
+			if _, err := h.fetchList(adultCtx(), c.mt, o.order, noAlbumGroup, 3, 40); err != nil {
 				t.Fatalf("%s/%d: 不该出错: %v", c.mt, o.order, err)
 			}
 			if got.order != o.want {
@@ -197,14 +197,14 @@ func Test全量翻页_每类两种顺序送给下游的排序字段(t *testing.T
 // ⭐ 歌曲只在"最新发布"里 (借专辑发行日, D4c); "最新入库"走 /browse/song, 这里必须 400。
 func Test全量翻页_歌曲只支持最新发布(t *testing.T) {
 	h, got, _, _ := orderHandler()
-	if _, err := h.fetchList(adultCtx(), api.MediaTypeSong, orderReleased, 1, 20); err != nil {
+	if _, err := h.fetchList(adultCtx(), api.MediaTypeSong, orderReleased, noAlbumGroup, 1, 20); err != nil {
 		t.Fatalf("歌曲按发布日不该出错: %v", err)
 	}
 	if got.order != "SONG_ORDER_RELEASE_DATE" {
 		t.Fatalf("歌曲必须请求按发行日排, 实际 %q", got.order)
 	}
 	*got = gotOrder{}
-	_, err := h.fetchList(adultCtx(), api.MediaTypeSong, orderAdded, 1, 20)
+	_, err := h.fetchList(adultCtx(), api.MediaTypeSong, orderAdded, noAlbumGroup, 1, 20)
 	if code(t, err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "/api/v2/browse/song") {
 		t.Fatalf("歌曲的最新入库应 400 并指向 /browse/song, 实际 %v", err)
 	}
@@ -222,7 +222,7 @@ func Test全量翻页_音声被拒而不是空列表(t *testing.T) {
 		order listOrder
 		hint  string
 	}{{orderReleased, "没有发布日"}, {orderAdded, "系列聚合"}} {
-		cards, err := h.fetchList(adultCtx(), api.MediaTypeVoice, o.order, 1, 20)
+		cards, err := h.fetchList(adultCtx(), api.MediaTypeVoice, o.order, noAlbumGroup, 1, 20)
 		if err == nil {
 			t.Fatalf("音声/%d 应被拒绝, 实际返回了 %d 条", o.order, len(cards))
 		}
@@ -234,7 +234,7 @@ func Test全量翻页_音声被拒而不是空列表(t *testing.T) {
 		t.Fatal("被拒的请求不该打到下游")
 	}
 	// 阳性对照: 未知类型也必须 400 —— 否则"音声被拒"可能只是整张表都坏了。
-	if _, err := h.fetchList(adultCtx(), api.MediaType("nope"), orderReleased, 1, 20); code(t, err) != connect.CodeInvalidArgument {
+	if _, err := h.fetchList(adultCtx(), api.MediaType("nope"), orderReleased, noAlbumGroup, 1, 20); code(t, err) != connect.CodeInvalidArgument {
 		t.Fatal("对照失败: 未知类型没有返回 invalid_argument")
 	}
 }
@@ -293,7 +293,7 @@ func Test最新发布_歌曲日期按专辑精度截断(t *testing.T) {
 		{Id: 1, Title: "墨尔本，晴", ReleaseDate: "2006-01-01", DatePrecision: "year"},
 		{Id: 2, Title: "揽仙歌", ReleaseDate: "2025-04-14", DatePrecision: "day"},
 	}
-	cards, err := h.fetchList(adultCtx(), api.MediaTypeSong, orderReleased, 1, 20)
+	cards, err := h.fetchList(adultCtx(), api.MediaTypeSong, orderReleased, noAlbumGroup, 1, 20)
 	if err != nil {
 		t.Fatalf("不该出错: %v", err)
 	}

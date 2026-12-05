@@ -117,10 +117,8 @@ func dayOf(d *historyv1.DiaryDay) api.DiaryDay {
 		// ⚠️ card 可缺失: 下游 enrich 调 media 失败时 media_info 为 null。
 		// ⛔ 此时不伪造一张空卡 —— 日记正文 (你看了什么) 仍然有意义。
 		if info := e.GetMediaInfo(); info != nil {
-			en.Card = &api.MediaCard{
-				MediaType: mt, MediaId: e.GetMediaId(),
-				Title: info.GetTitle(), CoverUrl: info.GetCoverUrl(),
-			}
+			c := shared.CardFromHistoryInfo(mt, e.GetMediaId(), info)
+			en.Card = &c
 		}
 		entries = append(entries, en)
 	}

@@ -8,6 +8,7 @@ import (
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	"github.com/bukahou/geass/internal/media/shared"
 )
 
@@ -15,10 +16,12 @@ import (
 // ⚠️ 嵌入接口占位其余方法: 测试若意外调到别的方法会 nil panic, ⛔ 不会静默通过。
 type fakeArtistRepo struct {
 	Repository
-	rows     []ArtistRow
-	covers   map[int64]string
-	gotLimit int
-	gotIDs   []int64
+	rows       []ArtistRow
+	covers     map[int64]string
+	songs      map[int64]int
+	gotLimit   int
+	gotIDs     []int64
+	gotSongIDs []int64
 }
 
 func (f *fakeArtistRepo) ListArtists(_ context.Context, limit int) ([]ArtistRow, error) {
@@ -29,6 +32,11 @@ func (f *fakeArtistRepo) ListArtists(_ context.Context, limit int) ([]ArtistRow,
 func (f *fakeArtistRepo) LatestCoverPaths(_ context.Context, ids []int64) (map[int64]string, error) {
 	f.gotIDs = ids
 	return f.covers, nil
+}
+
+func (f *fakeArtistRepo) SongCountsByArtist(_ context.Context, ids []int64) (map[int64]int, error) {
+	f.gotSongIDs = ids
+	return f.songs, nil
 }
 
 // ⭐ 封面拼成完整 URL; 没有封面的歌手给空串 —— ⛔ 不能是 "https://cdn/" 这种拼坏的地址,
@@ -113,5 +121,114 @@ func Test歌手目录_SQL口径(t *testing.T) {
 	}
 	if !strings.Contains(sql, "ORDER BY album_count DESC, music_artist.id ASC") {
 		t.Fatalf("排序必须是 (专辑数 DESC, id ASC) 的全序, 实际: %s", sql)
+	}
+}
+
+// ⭐ 歌曲数、年份、地区原样带出; 歌曲数也是【按这批歌手的 id】一次取的。
+// 没有歌曲的歌手 (map 里没有他) 是 0, 由网关省略 —— ⛔ 不能因为查不到就丢掉这位歌手。
+func Test歌手目录_歌曲数年份地区(t *testing.T) {
+	repo := &fakeArtistRepo{
+		rows: []ArtistRow{
+			{ID: 1, Name: "许嵩", AlbumCount: 23, FirstYear: 2006, LastYear: 2024, Country: "CN"},
+			{ID: 9, Name: "黄龄", AlbumCount: 2},
+		},
+		songs: map[int64]int{1: 180},
+	}
+	got, err := NewService(repo, shared.NewURLBuilder("https://cdn")).ListArtists(context.Background(), 0)
+	if err != nil {
+		t.Fatalf("不该出错: %v", err)
+	}
+	if got[0].SongCount != 180 || got[0].FirstYear != 2006 || got[0].LastYear != 2024 || got[0].Country != "CN" {
+		t.Fatalf("许嵩的歌曲数 / 年份 / 地区应原样带出, 实际 %+v", got[0])
+	}
+	if got[1].SongCount != 0 || got[1].FirstYear != 0 || got[1].Country != "" {
+		t.Fatalf("黄龄没有这些信息时应为零值, 实际 %+v", got[1])
+	}
+	if len(repo.gotSongIDs) != 2 || repo.gotSongIDs[0] != 1 || repo.gotSongIDs[1] != 9 {
+		t.Fatalf("歌曲数应按这批歌手的 id 一次取, 实际 ids=%v", repo.gotSongIDs)
+	}
+}
+
+// captureSQL 用 DryRun 跑一次查询, 返回生成的 SQL (不连库)。
+func captureSQL(t *testing.T, run func(r *repository) error) string {
+	t.Helper()
+	var sql string
+	db := dryRunMusicDB(t)
+	// Explain 把绑定参数代回 SQL, 断言才能看到 'album' 这样的取值。
+	_ = db.Callback().Query().After("gorm:query").Register("capture", func(tx *gorm.DB) {
+		sql = tx.Dialector.Explain(tx.Statement.SQL.String(), tx.Statement.Vars...)
+	})
+	if err := run(&repository{db: db}); err != nil {
+		t.Fatalf("DryRun 不该出错: %v", err)
+	}
+	if sql == "" {
+		t.Fatal("没有生成 SQL, DryRun 没生效 —— 下面的断言全都不算数")
+	}
+	return sql
+}
+
+// ⚠️ 年份与专辑数必须是【同一组行】(他作为主歌手的专辑) 上的聚合, 且 NULL 发行日不让整行变 NULL。
+func Test歌手目录_年份与地区在同一次聚合里(t *testing.T) {
+	sql := captureSQL(t, func(r *repository) error { _, err := r.ListArtists(context.Background(), 50); return err })
+	for _, want := range []string{
+		"COALESCE(MIN(YEAR(music_album.release_date)), 0) AS first_year",
+		"COALESCE(MAX(YEAR(music_album.release_date)), 0) AS last_year",
+		"COALESCE(music_artist.country, '') AS country",
+	} {
+		if !strings.Contains(sql, want) {
+			t.Fatalf("应含 %q, 实际: %s", want, sql)
+		}
+	}
+}
+
+// ⭐ 歌曲数按 music_song 的主歌手计 —— 与 ListSongsByArtist 同一组行, 天然按歌去重。
+// ⛔ 不能 JOIN music_album_song: 收在两张专辑里的歌会被数两次。
+func Test歌手目录_歌曲数按主歌手且不连专辑关联表(t *testing.T) {
+	sql := captureSQL(t, func(r *repository) error {
+		_, err := r.SongCountsByArtist(context.Background(), []int64{1, 9})
+		return err
+	})
+	if !strings.Contains(sql, "FROM `music_song`") || !strings.Contains(sql, "primary_artist_id IN") {
+		t.Fatalf("应按 music_song.primary_artist_id 计数, 实际: %s", sql)
+	}
+	if strings.Contains(sql, "music_album_song") {
+		t.Fatalf("不该连 music_album_song (会重复计数), 实际: %s", sql)
+	}
+}
+
+// ⭐ 分组在 SQL 里: albums = album_type 'album', singles = 其余; 不分组时不加条件。
+// 阴性对照: 不分组的 SQL 里不能出现 album_type —— 否则「缺省 = 与加字段之前完全相同」不成立。
+func Test专辑分组_条件在SQL里(t *testing.T) {
+	byArtist := func(g AlbumGroup) string {
+		return captureSQL(t, func(r *repository) error {
+			_, _, err := r.ListAlbumsByArtist(context.Background(), "许嵩", g, 0, 20)
+			return err
+		})
+	}
+	if got := byArtist(AlbumGroupAlbums); !strings.Contains(got, "music_album.album_type = 'album'") {
+		t.Fatalf("albums 应限定 album_type = 'album', 实际: %s", got)
+	}
+	if got := byArtist(AlbumGroupSingles); !strings.Contains(got, "music_album.album_type <> 'album'") {
+		t.Fatalf("singles 应限定 album_type <> 'album', 实际: %s", got)
+	}
+	if got := byArtist(AlbumGroupAll); strings.Contains(got, "album_type") {
+		t.Fatalf("不分组时不该有 album_type 条件, 实际: %s", got)
+	}
+	order := captureSQL(t, func(r *repository) error {
+		_, _, err := r.ListAlbumsByOrder(context.Background(), AlbumGroupSingles, 0, 20)
+		return err
+	})
+	if !strings.Contains(order, "music_album.album_type <> 'album'") {
+		t.Fatalf("按发行日的全量列表也应支持分组, 实际: %s", order)
+	}
+}
+
+// 认不出的分组报错, ⛔ 不当成「不分组」(那样调用方拿到全部专辑还以为是筛过的)。
+func Test专辑分组_认不出的值报错(t *testing.T) {
+	if _, err := albumGroupFromProto(musicv1.AlbumGroup(99)); err == nil {
+		t.Fatal("未知分组应报错")
+	}
+	if g, err := albumGroupFromProto(musicv1.AlbumGroup_ALBUM_GROUP_UNSPECIFIED); err != nil || g != AlbumGroupAll {
+		t.Fatalf("缺省应为不分组, 实际 %v %v", g, err)
 	}
 }

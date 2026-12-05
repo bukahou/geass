@@ -1,9 +1,12 @@
 "use client";
 
 /**
- * 顶栏右上角的头像菜单 —— 个人入口 (历史 / 收藏 / 在追 / 片单 / 日记 / 设置 / 用户管理) + 退出。
+ * 顶栏右上角的头像菜单。
  *
- * ⭐ 个人的东西不占顶层: 顶层留给内容领域 (视频 / 音乐 / 私密), "我的"收在这里。
+ *   宽屏 (有左边栏):  个人信息 · 登录设备 · 人员管理 (有权限才有) · 退出登录
+ *   ≤820 (没有左边栏): 最上面再多「我的」作品一组 (观看历史 / 在追 / 收藏 / 片单 / 日记) 与私密
+ *
+ * ⭐ 条目取自 routes.ts 的 ME_LINKS (与「我的」页签同一份); 作品一组在宽屏由样式藏起 —— 左边栏已经有了。
  * ⚠️ 关闭时机: 点外面 / 按 Esc / 跳转之后 —— 少一个都会出现"菜单关不掉"或"跳走了菜单还开着"。
  */
 import Link from "next/link";
@@ -12,30 +15,44 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { revokeSession } from "@/api/auth";
 import { useAuthStore } from "@/store/authStore";
-import { cn } from "@/components/desk/cn";
 import { useMeLinks } from "@/components/me/useMeLinks";
+import { PERM_ADULT } from "./routes";
+import { usePermissions } from "./usePermissions";
+import s from "./AccountMenu.module.css";
+
+/** 头像: 有图用图, 没有用名字首字 */
+export function Avatar({ className, size }: { className?: string; size?: number }) {
+  const user = useAuthStore((st) => st.user);
+  const name = user?.name || user?.username || "?";
+  return (
+    <span className={className ?? s.avatar} style={size ? { width: size, height: size, fontSize: size * 0.4 } : undefined} aria-hidden>
+      {user?.avatarUrl ? <img src={user.avatarUrl} alt="" /> : [...name][0]?.toUpperCase()}
+    </span>
+  );
+}
 
 export function AccountMenu() {
   const t = useTranslations("me");
-  const links = useMeLinks();
   const nav = useTranslations("nav");
+  const links = useMeLinks();
+  const can = usePermissions();
   const router = useRouter();
   const pathname = usePathname();
-  const user = useAuthStore((s) => s.user);
-  const refreshToken = useAuthStore((s) => s.refreshToken);
-  const logout = useAuthStore((s) => s.logout);
-  const [open, setOpen] = useState(false);
+  const user = useAuthStore((st) => st.user);
+  const refreshToken = useAuthStore((st) => st.refreshToken);
+  const logout = useAuthStore((st) => st.logout);
+  // 记下在哪个地址打开的: 跳转之后地址变了, 菜单自然就收起
+  const [openedAt, setOpenedAt] = useState<string | null>(null);
+  const open = openedAt === pathname;
+  const setOpen = (v: boolean) => setOpenedAt(v ? pathname : null);
   const root = useRef<HTMLDivElement>(null);
-
-  // 跳转之后收起
-  useEffect(() => setOpen(false), [pathname]);
 
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+      if (root.current && !root.current.contains(e.target as Node)) setOpenedAt(null);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpenedAt(null);
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -47,51 +64,37 @@ export function AccountMenu() {
   async function onLogout() {
     await revokeSession(refreshToken);
     logout();
-    router.replace("/login");
+    router.replace("/");
   }
 
   const name = user?.name || user?.username || "";
+  const item = (href: string, label: string, className?: string) => (
+    <Link key={href} href={href} role="menuitem" className={className ? `${s.item} ${className}` : s.item} aria-current={pathname === href ? "page" : undefined}>
+      {label}
+    </Link>
+  );
   return (
-    <div ref={root} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={nav("me")}
-        className={cn(
-          "flex size-8 items-center justify-center rounded-full bg-sunken text-caption font-semibold text-ink",
-          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-          (open || pathname.startsWith("/me")) && "ring-2 ring-accent",
-        )}
-      >
-        {(name || "?").slice(0, 1).toUpperCase()}
+    <div ref={root} className={s.acct}>
+      <button type="button" className={s.avatar} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label={nav("me")}>
+        {user?.avatarUrl ? <img src={user.avatarUrl} alt="" /> : [...(name || "?")][0]?.toUpperCase()}
       </button>
       {open && (
-        <div
-          role="menu"
-          className="absolute right-0 top-10 z-30 w-56 overflow-hidden rounded-panel border-[0.5px] border-line bg-raised py-1 shadow-lg"
-        >
-          <div className="border-b-[0.5px] border-line px-3 py-2">
-            <p className="truncate text-row-title font-semibold text-ink">{name}</p>
-            <p className="truncate font-mono text-numeric text-faint">@{user?.username}</p>
+        <div role="menu" className={s.menu}>
+          <div className={s.hd}>
+            <Avatar />
+            <div>
+              <b>{name}</b>
+              <span>@{user?.username}</span>
+            </div>
           </div>
-          {links.map((l) => (
-            <Link
-              key={l.key}
-              href={l.href}
-              role="menuitem"
-              className="block px-3 py-2 text-caption text-ink hover:bg-sunken"
-            >
-              {t(`links.${l.key}`)}
-            </Link>
-          ))}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={onLogout}
-            className="block w-full border-t-[0.5px] border-line px-3 py-2 text-left text-caption text-warn hover:bg-sunken"
-          >
+          <div className={s.works}>
+            {links.filter((l) => l.group === "works").map((l) => item(l.href, t(`links.${l.key}`)))}
+            {can(PERM_ADULT) && item("/private", nav("private"), s.priv)}
+            <hr className={s.sep} />
+          </div>
+          {links.filter((l) => l.group === "account").map((l) => item(l.href, t(`links.${l.key}`)))}
+          <hr className={s.sep} />
+          <button type="button" role="menuitem" className={`${s.item} ${s.out}`} onClick={onLogout}>
             {t("logout")}
           </button>
         </div>

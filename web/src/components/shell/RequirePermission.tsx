@@ -9,16 +9,21 @@
  */
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/desk";
 import { usePermissions } from "./usePermissions";
+import s from "./Shell.module.css";
 
 export function RequirePermission({ perm, children }: { perm: string; children: ReactNode }) {
   const t = useTranslations("permission");
   const can = usePermissions();
   if (can(perm)) return <>{children}</>;
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-2 px-6 py-24 text-center">
-      <p className="font-serif text-section font-extrabold text-ink">{t("title")}</p>
-      <p className="text-caption text-muted">{t("hint")}</p>
+    <div className={s.gate}>
+      <b>{t("title")}</b>
+      <span>{t("hint")}</span>
+      <Button href="/" size="sm">
+        {t("home")}
+      </Button>
     </div>
   );
 }

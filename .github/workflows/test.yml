@@ -6,7 +6,8 @@
 ##   - pull_request to dev / main
 ##   - release.yml 调用 (workflow_call): dev / main 的每次发布先跑这里, 红了不建镜像
 ## 行为:
-##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务)
+##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务; 落库测试连 TiDB 服务容器)
+##   - 生成代码: buf lint + 重新生成 gen/ 与提交的比对
 ##   - 前端: web / web-admin 的类型检查, web 的文案对称检查与生成物比对
 ##   - 不推镜像, 不发包
 ##
@@ -39,6 +40,18 @@ jobs:
   test:
     name: build & vet
     runs-on: ubuntu-latest
+    # ⭐ 落库测试用与生产同引擎同版本的 TiDB (单机 unistore), 不连任何真实环境的库, 也不需要库凭证。
+    #    引擎不同的替身 (MySQL) 验不出 TiDB 特有的行为 (子查询提前求值、排序规则差异都踩过)。
+    services:
+      tidb:
+        image: pingcap/tidb:v8.5.3
+        ports:
+          - 4000:4000
+    env:
+      # DSN 参数与部署一致 (时区 +09:00 是必需的, 否则 timestamp 静默偏 9 小时)
+      GEASS_TEST_DB_DSN: "root:@tcp(127.0.0.1:4000)/geass_test?charset=utf8mb4&parseTime=True&loc=Asia%2FTokyo&time_zone=%27%2B09%3A00%27"
+      # ⛔ 落库测试在这里不许跳过: 没连上库就失败 (见 internal/testdb)
+      GEASS_TEST_DB_REQUIRED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -72,10 +85,66 @@ jobs:
       - name: Vet all
         run: go vet ./...
 
-      # 护栏在这里生效: gateway ACL 门禁、schema↔model 一致性、URL 拼接约定等。
-      # 不加 -race: 现有测试均为纯函数与 httptest, 无并发场景, 加了只是拖慢 CI。
+      # 按各服务的 schema.sql 建一个空的测试库 (TiDB 容器启动要十几秒, 先等它能连上)
+      - name: Prepare test database
+        run: |
+          for i in $(seq 1 90); do
+            mysql -h 127.0.0.1 -P 4000 -u root --protocol=TCP -e 'SELECT 1' >/dev/null 2>&1 && break
+            sleep 1
+          done
+          mysql -h 127.0.0.1 -P 4000 -u root --protocol=TCP -e 'SELECT VERSION()'
+          scripts/ci_test_schema.sh 127.0.0.1 4000 root geass_test
+
+      # 护栏在这里生效: gateway ACL 门禁、schema↔model 一致性、URL 拼接约定、
+      # 以及登录失败计数 / 会话 / 验证码等落库测试 (含 gokit 存储契约测试)。
       - name: Test all
         run: go test ./...
+
+  # 生成代码与契约一致: proto / OpenAPI 改了没重新生成, 或手改了 gen/, 都在这里失败; 顺带跑 buf lint。
+  # ⚠️ 生成器版本钉死且与 go.mod 对齐 (protoc-gen-go = google.golang.org/protobuf, protoc-gen-connect-go = connectrpc.com/connect),
+  #    版本一漂, 生成物头部的版本号就会变, 这一步会报「不一致」—— 那正是要升级时一起重新生成的提醒。
+  codegen:
+    name: codegen & proto lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache: true
+
+      - name: Setup buf
+        uses: bufbuild/buf-action@v1
+        with:
+          version: "1.72.0"
+          setup_only: true
+
+      - name: Install protoc plugins
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
+          go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.19.2
+
+      - name: buf lint
+        run: buf lint
+
+      # ⚠️ 两步连跑、顺序固定: buf.gen.yaml 的 clean: true 会清空整个 gen/ (连 gen/openapi 一起)
+      - name: Regenerate
+        run: |
+          buf generate
+          go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.7.0 -config api/openapi/oapi-codegen.yaml api/openapi/gateway.yaml
+          go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.7.0 -config api/openapi/oapi-codegen-v2.yaml api/openapi/gateway-v2.yaml
+
+      - name: gen/ matches contracts
+        run: |
+          if [ -n "$(git status --porcelain -- gen/)" ]; then
+            git status --short -- gen/
+            git diff --stat -- gen/
+            echo "::error::gen/ 与 proto / OpenAPI 不一致: 运行 buf generate 与两条 oapi-codegen 后提交"
+            exit 1
+          fi
 
   # 前端: 契约生成物、类型、文案 —— Go 侧检查覆盖不到的那一半。
   frontend:
@@ -102,6 +171,16 @@ jobs:
         working-directory: web
         run: npx tsc --noEmit
 
+      # Next 16 起由 eslint 直接跑 Next 官方规则集 (只有错误才让 CI 失败, 警告留在日志里)
+      - name: web — lint
+        working-directory: web
+        run: npm run lint
+
+      # 纯函数单测 (vitest): 跳转校验 safeNext 这类安全函数必须在这里真的跑
+      - name: web — unit tests
+        working-directory: web
+        run: npm test
+
       - name: web — i18n
         working-directory: web
         run: npm run check:i18n
@@ -117,6 +196,22 @@ jobs:
         working-directory: web-admin
         run: npm ci
 
+      # 后台的 API 类型同样从契约生成 (gateway.yaml 的 admin-console / auth 两个标签)
+      - name: web-admin — generated client matches contract
+        working-directory: web-admin
+        run: |
+          npm run gen:api
+          git diff --exit-code -- src/api/generated || { echo "::error::web-admin/src/api/generated 与契约不一致, 请运行 npm run gen:api 并提交"; exit 1; }
+          test -z "$(git status --porcelain -- src/api/generated)" || { git status --short -- src/api/generated; echo "::error::生成了未提交的文件"; exit 1; }
+
       - name: web-admin — typecheck
         working-directory: web-admin
         run: npx tsc --noEmit
+
+      - name: web-admin — lint
+        working-directory: web-admin
+        run: npm run lint
+
+      - name: web-admin — unit tests
+        working-directory: web-admin
+        run: npm test

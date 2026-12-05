@@ -50,6 +50,8 @@ const (
 	AVServiceListByActressProcedure = "/media.av.v1.AVService/ListByActress"
 	// AVServiceListByMakerProcedure is the fully-qualified name of the AVService's ListByMaker RPC.
 	AVServiceListByMakerProcedure = "/media.av.v1.AVService/ListByMaker"
+	// AVServiceListBySeriesProcedure is the fully-qualified name of the AVService's ListBySeries RPC.
+	AVServiceListBySeriesProcedure = "/media.av.v1.AVService/ListBySeries"
 	// AVServiceListByYearProcedure is the fully-qualified name of the AVService's ListByYear RPC.
 	AVServiceListByYearProcedure = "/media.av.v1.AVService/ListByYear"
 	// AVServiceSearchByKeywordProcedure is the fully-qualified name of the AVService's SearchByKeyword
@@ -77,6 +79,15 @@ const (
 	AVServiceListUsedMakersProcedure = "/media.av.v1.AVService/ListUsedMakers"
 	// AVServiceListUsedYearsProcedure is the fully-qualified name of the AVService's ListUsedYears RPC.
 	AVServiceListUsedYearsProcedure = "/media.av.v1.AVService/ListUsedYears"
+	// AVServiceListFacetStatsProcedure is the fully-qualified name of the AVService's ListFacetStats
+	// RPC.
+	AVServiceListFacetStatsProcedure = "/media.av.v1.AVService/ListFacetStats"
+	// AVServiceGetFacetSummaryProcedure is the fully-qualified name of the AVService's GetFacetSummary
+	// RPC.
+	AVServiceGetFacetSummaryProcedure = "/media.av.v1.AVService/GetFacetSummary"
+	// AVServiceListReleaseYearCountsProcedure is the fully-qualified name of the AVService's
+	// ListReleaseYearCounts RPC.
+	AVServiceListReleaseYearCountsProcedure = "/media.av.v1.AVService/ListReleaseYearCounts"
 	// AVServiceGetURLProcedure is the fully-qualified name of the AVService's GetURL RPC.
 	AVServiceGetURLProcedure = "/media.av.v1.AVService/GetURL"
 	// AVServiceIncrementViewCountProcedure is the fully-qualified name of the AVService's
@@ -100,6 +111,7 @@ type AVServiceClient interface {
 	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
+	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
@@ -114,6 +126,10 @@ type AVServiceClient interface {
 	ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error)
 	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
+	// 维度统计
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// 统计变更
@@ -167,6 +183,12 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AVServiceListByMakerProcedure,
 			connect.WithSchema(aVServiceMethods.ByName("ListByMaker")),
+			connect.WithClientOptions(opts...),
+		),
+		listBySeries: connect.NewClient[v1.ListBySeriesRequest, v1.ListBySeriesResponse](
+			httpClient,
+			baseURL+AVServiceListBySeriesProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListBySeries")),
 			connect.WithClientOptions(opts...),
 		),
 		listByYear: connect.NewClient[v1.ListByYearRequest, v1.ListByYearResponse](
@@ -235,6 +257,24 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
+		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
+			httpClient,
+			baseURL+AVServiceListFacetStatsProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListFacetStats")),
+			connect.WithClientOptions(opts...),
+		),
+		getFacetSummary: connect.NewClient[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse](
+			httpClient,
+			baseURL+AVServiceGetFacetSummaryProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("GetFacetSummary")),
+			connect.WithClientOptions(opts...),
+		),
+		listReleaseYearCounts: connect.NewClient[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse](
+			httpClient,
+			baseURL+AVServiceListReleaseYearCountsProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListReleaseYearCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		getURL: connect.NewClient[v1.GetURLRequest, v1.GetURLResponse](
 			httpClient,
 			baseURL+AVServiceGetURLProcedure,
@@ -270,6 +310,7 @@ type aVServiceClient struct {
 	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
 	listByActress          *connect.Client[v1.ListByActressRequest, v1.ListByActressResponse]
 	listByMaker            *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
+	listBySeries           *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
 	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
@@ -281,6 +322,9 @@ type aVServiceClient struct {
 	listActressCounts      *connect.Client[v1.ListActressCountsRequest, v1.ListActressCountsResponse]
 	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
+	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
+	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
@@ -315,6 +359,11 @@ func (c *aVServiceClient) ListByActress(ctx context.Context, req *connect.Reques
 // ListByMaker calls media.av.v1.AVService.ListByMaker.
 func (c *aVServiceClient) ListByMaker(ctx context.Context, req *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error) {
 	return c.listByMaker.CallUnary(ctx, req)
+}
+
+// ListBySeries calls media.av.v1.AVService.ListBySeries.
+func (c *aVServiceClient) ListBySeries(ctx context.Context, req *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
+	return c.listBySeries.CallUnary(ctx, req)
 }
 
 // ListByYear calls media.av.v1.AVService.ListByYear.
@@ -372,6 +421,21 @@ func (c *aVServiceClient) ListUsedYears(ctx context.Context, req *connect.Reques
 	return c.listUsedYears.CallUnary(ctx, req)
 }
 
+// ListFacetStats calls media.av.v1.AVService.ListFacetStats.
+func (c *aVServiceClient) ListFacetStats(ctx context.Context, req *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return c.listFacetStats.CallUnary(ctx, req)
+}
+
+// GetFacetSummary calls media.av.v1.AVService.GetFacetSummary.
+func (c *aVServiceClient) GetFacetSummary(ctx context.Context, req *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return c.getFacetSummary.CallUnary(ctx, req)
+}
+
+// ListReleaseYearCounts calls media.av.v1.AVService.ListReleaseYearCounts.
+func (c *aVServiceClient) ListReleaseYearCounts(ctx context.Context, req *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return c.listReleaseYearCounts.CallUnary(ctx, req)
+}
+
 // GetURL calls media.av.v1.AVService.GetURL.
 func (c *aVServiceClient) GetURL(ctx context.Context, req *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
 	return c.getURL.CallUnary(ctx, req)
@@ -402,6 +466,7 @@ type AVServiceHandler interface {
 	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
+	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
@@ -416,6 +481,10 @@ type AVServiceHandler interface {
 	ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error)
 	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
+	// 维度统计
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 单集 URL (单集型, 无 episode_num)
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// 统计变更
@@ -465,6 +534,12 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		AVServiceListByMakerProcedure,
 		svc.ListByMaker,
 		connect.WithSchema(aVServiceMethods.ByName("ListByMaker")),
+		connect.WithHandlerOptions(opts...),
+	)
+	aVServiceListBySeriesHandler := connect.NewUnaryHandler(
+		AVServiceListBySeriesProcedure,
+		svc.ListBySeries,
+		connect.WithSchema(aVServiceMethods.ByName("ListBySeries")),
 		connect.WithHandlerOptions(opts...),
 	)
 	aVServiceListByYearHandler := connect.NewUnaryHandler(
@@ -533,6 +608,24 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
+	aVServiceListFacetStatsHandler := connect.NewUnaryHandler(
+		AVServiceListFacetStatsProcedure,
+		svc.ListFacetStats,
+		connect.WithSchema(aVServiceMethods.ByName("ListFacetStats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	aVServiceGetFacetSummaryHandler := connect.NewUnaryHandler(
+		AVServiceGetFacetSummaryProcedure,
+		svc.GetFacetSummary,
+		connect.WithSchema(aVServiceMethods.ByName("GetFacetSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	aVServiceListReleaseYearCountsHandler := connect.NewUnaryHandler(
+		AVServiceListReleaseYearCountsProcedure,
+		svc.ListReleaseYearCounts,
+		connect.WithSchema(aVServiceMethods.ByName("ListReleaseYearCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	aVServiceGetURLHandler := connect.NewUnaryHandler(
 		AVServiceGetURLProcedure,
 		svc.GetURL,
@@ -571,6 +664,8 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListByActressHandler.ServeHTTP(w, r)
 		case AVServiceListByMakerProcedure:
 			aVServiceListByMakerHandler.ServeHTTP(w, r)
+		case AVServiceListBySeriesProcedure:
+			aVServiceListBySeriesHandler.ServeHTTP(w, r)
 		case AVServiceListByYearProcedure:
 			aVServiceListByYearHandler.ServeHTTP(w, r)
 		case AVServiceSearchByKeywordProcedure:
@@ -593,6 +688,12 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListUsedMakersHandler.ServeHTTP(w, r)
 		case AVServiceListUsedYearsProcedure:
 			aVServiceListUsedYearsHandler.ServeHTTP(w, r)
+		case AVServiceListFacetStatsProcedure:
+			aVServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case AVServiceGetFacetSummaryProcedure:
+			aVServiceGetFacetSummaryHandler.ServeHTTP(w, r)
+		case AVServiceListReleaseYearCountsProcedure:
+			aVServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case AVServiceGetURLProcedure:
 			aVServiceGetURLHandler.ServeHTTP(w, r)
 		case AVServiceIncrementViewCountProcedure:
@@ -632,6 +733,10 @@ func (UnimplementedAVServiceHandler) ListByActress(context.Context, *connect.Req
 
 func (UnimplementedAVServiceHandler) ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByMaker is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListBySeries is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
@@ -676,6 +781,18 @@ func (UnimplementedAVServiceHandler) ListUsedMakers(context.Context, *connect.Re
 
 func (UnimplementedAVServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedYears is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.GetFacetSummary is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListReleaseYearCounts is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {

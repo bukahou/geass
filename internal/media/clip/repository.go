@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/internal/namelist"
 
 	"gorm.io/gorm"
 )
@@ -27,12 +28,18 @@ type Repository interface {
 	// ListUsedTagIDs 取所有被【至少一部 clip 关联】过的 tag_id (去重)。题材筛选去死标签。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
-	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCountsWithPick 在用标签 + 作品数 (口径同 shared.ListUsedTagCounts), 每个标签再带最新入库 (同刻 id 最大)那部的 id (配图用)。
+	ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error)
+	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
+	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
 
 	// ListByActor: FIND_IN_SET 精确 token 匹配 (actors 逗号分隔, 不会子串误命中)。
-	ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Clip, int64, error)
+	// tagIDs 非空时再按标签 AND 筛。
+	ListByActor(ctx context.Context, actor string, tagIDs []int64, offset, limit int) ([]*Clip, int64, error)
 	// ListUsedActors 取所有在用演员名 (单个, 去重排序)。后端 split 逗号, 前端纯消费。
 	ListUsedActors(ctx context.Context) ([]string, error)
 
@@ -95,7 +102,7 @@ func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset
 	pattern := shared.LikeContains(keyword)
 	base := r.db.WithContext(ctx).
 		Model(&Clip{}).
-		Where("title LIKE ? OR actors LIKE ?", pattern, pattern)
+		Where("title LIKE ? OR actors LIKE ? OR maker LIKE ?", pattern, pattern, pattern)
 	return r.listAndCount(base, offset, limit, defaultOrder)
 }
 
@@ -148,11 +155,29 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 
 // ListByActor 用 FIND_IN_SET 做逗号 token 精确匹配 — actors='A,B,C' 选 'B' 命中,
 // 不会像 LIKE '%B%' 那样误命中 'Bob'。前端从 used-actors 下拉选确切名字。
-func (r *repository) ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Clip, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Clip{}).
-		Where("FIND_IN_SET(?, actors)", actor)
+func (r *repository) ListByActor(ctx context.Context, actor string, tagIDs []int64, offset, limit int) ([]*Clip, int64, error) {
+	base := dimColumns[shared.DimActor].Where(r.db.WithContext(ctx).Model(&Clip{}), actor)
+	base = shared.WhereHasAllTags(base, r.db, "clip_tags", "clip_id", "id", tagIDs)
 	return r.listAndCount(base, offset, limit, defaultOrder)
+}
+
+// dimColumns 各维度落在哪一列、怎么匹配 —— ListByActor、维度统计、维度页说明共用这一份。
+var dimColumns = map[shared.FacetDim]shared.DimColumn{
+	shared.DimActor: {Column: "actors", Match: shared.MatchCommaSet, Sep: namelist.Comma, Person: true},
+}
+
+// facetSource 维度统计的取数列。
+// ⚠️ 短剧的发行日不可靠: 「最新一部」按入库排, 年份写 0 (不给年份跨度)。
+var facetSource = shared.FacetSource{
+	Table: "clip", CoverExpr: "cover_url", YearExpr: "0",
+	VolumeExpr: "0", MakerExpr: "''", OrderExpr: defaultOrder,
+}
+
+// summarySource 维度页说明的取数列: 不给年份跨度 (理由同上); 一起出演的人从 actors 拆。
+var summarySource = shared.SummarySource{
+	Table: "clip", IDColumn: "id", YearExpr: "0",
+	MakerExpr: "maker", CastExpr: "actors", CastSep: namelist.Comma,
+	TagTable: "clip_tags", TagFK: "clip_id",
 }
 
 // ListUsedActors 取在用演员名 (单个, 去重排序)。
@@ -214,19 +239,49 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	var items []*Clip
 	var total int64
 
-	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).Count(&total).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	if err := base.Session(&gorm.Session{}).
+	// ⭐ Omit 加在取列表的这一条上 (计数用不到列清单): 列表卡片不显示简介, 见 shared.DetailOnlyColumns
+	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).
 		Order(order).Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil
 }
 
-// ListUsedTagCounts 见接口注释。
-//
-// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "clip_tags", limit)
+// ListUsedTagCountsWithPick 见接口注释。挑的是最新入库 (同刻 id 最大)那部。
+func (r *repository) ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error) {
+	return shared.ListUsedTagCountsWithPick(ctx, r.db, shared.TagPickSource{
+		JoinTable: "clip_tags", MediaTable: "clip", MediaFK: "clip_id",
+		OrderExpr: "m.created_at DESC, m.id DESC",
+	}, limit)
+}
+
+// ListFacetWorks 维度统计的素材。不支持的维度返回 shared.ErrDimUnsupported。
+func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
+}
+
+// ListSummaryWorks 维度页说明的素材 (条件与 ListBy<维度> 相同)。
+func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListSummaryWorks(ctx, r.db, summarySource, col, value)
+}
+
+// TagCountsOfIDs 这些作品身上的标签 + 作品数。
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
 }

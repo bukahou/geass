@@ -82,7 +82,7 @@ func playStateOf(it *historyv1.HistoryItem) (api.PlayState, bool) {
 	// ⚠️ card 可能缺失: 下游 enrich 调 media 失败时 media_info 为 null (刻意降级)。
 	// ⛔ 此时不要伪造一张标题为空的卡 —— 契约里 card 是可选的, 客户端跳过该条。
 	if info := it.GetMediaInfo(); info != nil {
-		c := cardFromInfo(mt, info.GetId(), info.GetTitle(), info.GetCoverUrl())
+		c := shared.CardFromHistoryInfo(mt, info.GetId(), info)
 		s.Card = &c
 	}
 	return s, true
@@ -90,10 +90,9 @@ func playStateOf(it *historyv1.HistoryItem) (api.PlayState, bool) {
 
 // cardFromFavorite 把下游的 FavoriteItem 映射成一张卡。ok=false 表示应跳过该条。
 //
-// ⚠️ 收藏列表里【只有】轻量 MediaInfo (id/标题/封面) —— 下游的 enrich 就只带这些。
-// ⛔ 不要为了补齐 rating / year 在网关里对每条再打一次 media ——
-// 一页 20 条就是 20 次往返, 而收藏列表并不需要那些字段。
-// 真需要时正确做法是给 favorite.List 的 enrich 加字段, 那是下游改动。
+// ⚠️ 卡片字段全部来自下游 enrich 的 MediaInfo (标题 / 封面 / 横版剧照 / 副标题字段)。
+// ⛔ 不要为了补齐字段在网关里对每条再打一次 media —— 一页 20 条就是 20 次往返;
+// 缺字段时加在下游的 MediaInfo 与 cardmeta 里。
 func cardFromFavorite(it *favoritev1.FavoriteItem) (api.MediaCard, bool) {
 	if it == nil {
 		return api.MediaCard{}, false
@@ -107,18 +106,7 @@ func cardFromFavorite(it *favoritev1.FavoriteItem) (api.MediaCard, bool) {
 		// 降级: 至少把类型与 id 给出去, 客户端仍能跳详情。
 		return api.MediaCard{MediaType: mt, MediaId: it.GetMediaId()}, true
 	}
-	return cardFromInfo(mt, it.GetMediaId(), info.GetTitle(), info.GetCoverUrl()), true
-}
-
-// cardFromInfo 是 MediaInfo → MediaCard 的唯一入口。
-//
-// ⚠️ mediaId 取【关系表里的 media_id】而不是 MediaInfo.id: enrich 失败或
-// 下游换实现时前者一定是对的, 后者可能是零值。
-func cardFromInfo(mt api.MediaType, mediaID int64, title, cover string) api.MediaCard {
-	return api.MediaCard{
-		MediaType: mt,
-		MediaId:   mediaID,
-		Title:     title,
-		CoverUrl:  cover,
-	}
+	// ⚠️ mediaId 取【关系表里的 media_id】而不是 MediaInfo.id: enrich 失败或
+	// 下游换实现时前者一定是对的, 后者可能是零值。
+	return shared.CardFromFavoriteInfo(mt, it.GetMediaId(), info), true
 }

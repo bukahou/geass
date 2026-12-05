@@ -73,3 +73,23 @@ func Test个人状态_进度取不到要留痕(t *testing.T) {
 		t.Fatalf("没看过 (NotFound) 是正常结果, 不该记 WARN, 实际 %v", rec.msgs)
 	}
 }
+
+// 进度取不到 (非 NotFound) 时要明说 progressUnavailable, 即使收藏 / 在追两块也都没拿到 ——
+// 客户端靠它暂停上报, 否则从头播放的位置会覆盖库里的真实进度。
+// 阳性对照: 没看过 (NotFound) 不带这个字段。
+func Test个人状态_进度取不到时明说(t *testing.T) {
+	captureWarnings(t)
+	h := &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeUnavailable, errors.New("history 挂了"))}}
+	s := h.myState(loggedIn(), api.MediaTypeAnime, 7)
+	if s == nil || s.ProgressUnavailable == nil || !*s.ProgressUnavailable {
+		t.Fatalf("history 故障时应带 progressUnavailable=true, 实际 %+v", s)
+	}
+	if s.WatchedSeconds != nil || s.ProgressPercent != nil {
+		t.Fatalf("取不到进度时不该带任何进度值, 实际 %+v", s)
+	}
+
+	h = &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeNotFound, errors.New("没有该作品的观看记录"))}}
+	if s := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.ProgressUnavailable != nil {
+		t.Fatalf("没看过不是故障, 不该带 progressUnavailable, 实际 %+v", s)
+	}
+}

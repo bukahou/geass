@@ -18,7 +18,7 @@
  * ⚠️ 歌词来源: 曲目自带或按 songId 取 (见 useLyrics)。没有时间轴的整篇静态显示, ⛔ 不假装能滚。
  * ⭐ 音声 (B6): 页签「简介」代替「歌词」; 背景用主视觉同色渐变 (没有封面可模糊); 副标题「音声 · 作者 · 作品页」。
  */
-import { smoothOrInstant } from "@/components/desk";
+import { SIZES, imageAttrs, smoothOrInstant } from "@/components/desk";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -30,15 +30,20 @@ import { useLyrics } from "./useLyrics";
 import { isVoice, useVoiceMasked } from "./voiceMask";
 import { clock } from "./clock";
 import { VoiceArt, voiceHue } from "@/components/voice/VoiceArt";
+import { cn } from "@/components/desk/cn";
+import s from "./NowPlaying.module.css";
 
 type View = "lyrics" | "queue";
+
+/** 大封面的显示宽度 (见 NowPlaying.module.css 的 .cover) */
+const COVER_SIZES = "(max-width: 820px) 62vw, 440px";
 
 export function NowPlaying({ onClose }: { onClose: () => void }) {
   const t = useTranslations("music.player");
   const track = usePlayerStore(currentTrack);
-  const playing = usePlayerStore((s) => s.playing);
-  const queue = usePlayerStore((s) => s.queue);
-  const index = usePlayerStore((s) => s.index);
+  const playing = usePlayerStore((st) => st.playing);
+  const queue = usePlayerStore((st) => st.queue);
+  const index = usePlayerStore((st) => st.index);
   const { toggle, next, prev, jumpTo } = usePlayerStore.getState();
   const { time, duration } = usePlayClock();
   const tv = useTranslations("voice");
@@ -68,28 +73,28 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   };
 
   return createPortal(
-    <div className="np" role="dialog" aria-modal="true" aria-label={t("nowPlaying")}>
+    <div className={s.np} role="dialog" aria-modal="true" aria-label={t("nowPlaying")}>
       {voice ? (
-        <div className="np-bg voice" style={{ "--h": voiceHue(voice) } as React.CSSProperties} />
+        <div className={cn(s.bg, s.voiceBg)} style={{ "--h": voiceHue(voice) } as React.CSSProperties} />
       ) : (
-        <div className="np-bg" style={track.coverUrl ? { backgroundImage: `url("${track.coverUrl}")` } : undefined} />
+        track.coverUrl && <img {...imageAttrs(track.coverUrl, SIZES.thumb)} alt="" aria-hidden className={s.bg} />
       )}
-      <button type="button" className="np-close" onClick={onClose} aria-label={t("collapse")}>
-        <ChevronDown className="size-6" />
+      <button type="button" className={s.close} onClick={onClose} aria-label={t("collapse")}>
+        <ChevronDown />
       </button>
-      <div className="np-in">
-        <section className="np-left">
-          <div className={playing ? "np-cover on" : "np-cover"}>
+      <div className={s.inner}>
+        <section className={s.left}>
+          <div className={cn(s.cover, playing && s.coverOn)}>
             {voice ? (
               <VoiceArt id={voice} title={masked ? undefined : track.title} series={masked ? undefined : track.series} big />
             ) : track.coverUrl ? (
-              <img src={track.coverUrl} alt="" />
+              <img {...imageAttrs(track.coverUrl, COVER_SIZES)} alt="" />
             ) : (
-              <span className="ph">{track.title}</span>
+              <span className={s.ph}>{track.title}</span>
             )}
           </div>
           <h2>{titleOf(track)}</h2>
-          <div className="np-sub">
+          <div className={s.sub}>
             {voice ? (
               <>
                 {[tv("label"), masked ? null : track.artist].filter(Boolean).join(" · ")}
@@ -110,7 +115,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
               </>
             )}
           </div>
-          <div className="np-prog">
+          <div className={s.prog}>
             <span>{clock(time)}</span>
             <input
               type="range"
@@ -123,52 +128,52 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
             />
             <span>{duration ? clock(duration) : "--:--"}</span>
           </div>
-          <div className="np-ctrl">
+          <div className={s.ctrl}>
             <button type="button" onClick={prev} aria-label={t("prev")}>
-              <SkipBack className="size-5 fill-current" />
+              <SkipBack fill="currentColor" />
             </button>
-            <button type="button" className="play" onClick={toggle} aria-label={playing ? t("pause") : t("play")}>
-              {playing ? <Pause className="size-6 fill-current" /> : <Play className="size-6 translate-x-0.5 fill-current" />}
+            <button type="button" className={s.play} onClick={toggle} aria-label={playing ? t("pause") : t("play")}>
+              {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" style={{ marginLeft: 3 }} />}
             </button>
             <button type="button" onClick={next} aria-label={t("next")}>
-              <SkipForward className="size-5 fill-current" />
+              <SkipForward fill="currentColor" />
             </button>
           </div>
         </section>
 
-        <section className="np-right">
-          <div className="np-tabs">
+        <section className={s.right}>
+          <div className={s.tabs}>
             <button type="button" aria-pressed={view === "lyrics"} onClick={() => setView("lyrics")}>
               {voice ? tv("intro") : t("lyrics")}
             </button>
             <button type="button" aria-pressed={view === "queue"} onClick={() => setView("queue")}>
-              {t("queue")} <span className="font-mono">{queue.length}</span>
+              {t("queue")} <span className={s.n}>{queue.length}</span>
             </button>
           </div>
           {view === "lyrics" ? (
             voice ? (
-              <div className="np-lyrics static">
+              <div className={cn(s.lyrics, s.static)}>
                 {masked ? (
-                  <p className="none">{tv("introInPrivate")}</p>
+                  <p className={s.none}>{tv("introInPrivate")}</p>
                 ) : track.description ? (
-                  <p className="voice-desc">{track.description}</p>
+                  <p className={s.voiceDesc}>{track.description}</p>
                 ) : (
-                  <p className="none">{tv("noIntro")}</p>
+                  <p className={s.none}>{tv("noIntro")}</p>
                 )}
               </div>
             ) : (
               <Lyrics key={track.key} time={time} />
             )
           ) : (
-            <div className="np-queue">
+            <div className={s.queue}>
               {queue.map((q, i) => (
                 <button type="button" key={`${q.key}-${i}`} aria-current={i === index} onClick={() => jumpTo(i)}>
-                  <span className="no">{i + 1}</span>
-                  <span className="t">
+                  <span className={s.no}>{i + 1}</span>
+                  <span className={s.qt}>
                     <b>{titleOf(q)}</b>
                     {q.artist && !(voiceMasked && isVoice(q)) && <span>{q.artist}</span>}
                   </span>
-                  <span className="m">{q.durationSeconds ? clock(q.durationSeconds) : ""}</span>
+                  <span className={s.qm}>{q.durationSeconds ? clock(q.durationSeconds) : ""}</span>
                 </button>
               ))}
             </div>
@@ -197,8 +202,8 @@ function Lyrics({ time }: { time: number }) {
     const top = row.offsetTop - el.clientHeight / 2 + row.clientHeight / 2;
     el.scrollTo({ top, behavior: force || Math.abs(el.scrollTop - top) > el.clientHeight ? "auto" : smoothOrInstant() });
   };
-  useEffect(() => center(false), [current]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => center(true), [lines]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => center(false), [current]);
+  useEffect(() => center(true), [lines]);
   // 手动滚动的 4 秒到期后回到当前行
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -208,7 +213,7 @@ function Lyrics({ time }: { time: number }) {
       }
     }, 500);
     return () => window.clearInterval(id);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // 逐字填充: 每帧按本行与下一行的时间算进度, 只写当前行的 --p
   useEffect(() => {
@@ -230,17 +235,17 @@ function Lyrics({ time }: { time: number }) {
     return () => cancelAnimationFrame(raf);
   }, [timed, lines]);
 
-  if (loading) return <div className="np-lyrics static" />;
+  if (loading) return <div className={cn(s.lyrics, s.static)} />;
   if (!lines.length)
     return (
-      <div className="np-lyrics static">
-        <p className="none">{t("noLyrics")}</p>
+      <div className={cn(s.lyrics, s.static)}>
+        <p className={s.none}>{t("noLyrics")}</p>
       </div>
     );
   if (!timed)
     return (
-      <div className="np-lyrics static">
-        <p className="none">{t("untimedLyrics")}</p>
+      <div className={cn(s.lyrics, s.static)}>
+        <p className={s.none}>{t("untimedLyrics")}</p>
         {lines.map((l, i) => (
           <p key={i}>{l.text}</p>
         ))}
@@ -249,7 +254,7 @@ function Lyrics({ time }: { time: number }) {
 
   const markScroll = () => (userScrollUntil.current = Date.now() + 4000);
   return (
-    <div ref={box} className="np-lyrics timed" onWheel={markScroll} onTouchMove={markScroll}>
+    <div ref={box} className={cn(s.lyrics, s.timed)} onWheel={markScroll} onTouchMove={markScroll}>
       {lines.map((l: LyricLine, i) => (
         <p
           key={i}

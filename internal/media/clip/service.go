@@ -41,13 +41,17 @@ type Service interface {
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
-	ListByActor(ctx context.Context, actor string, page, pageSize int) (*Page, error)
+	// ListByActor: tagIDs 非空时再按标签 AND 筛。
+	ListByActor(ctx context.Context, actor string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListUsedActors(ctx context.Context) ([]string, error)
 
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新入库那部的封面; 短剧没有剧照, 发行日也不可靠)。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法)。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -131,12 +135,12 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 
 // ============ 演员筛选 (clip 独有) ============
 
-func (s *service) ListByActor(ctx context.Context, actor string, page, pageSize int) (*Page, error) {
+func (s *service) ListByActor(ctx context.Context, actor string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	if actor == "" {
 		return s.ListAll(ctx, page, pageSize)
 	}
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Clip, int64, error) {
-		return s.repo.ListByActor(ctx, actor, offset, limit)
+		return s.repo.ListByActor(ctx, actor, tagIDs, offset, limit)
 	})
 }
 
@@ -194,6 +198,19 @@ func (s *service) enrichCoverURL(c *Clip) {
 	c.CoverURL = s.urlBuilder.BuildCoverURL(c.CoverURL)
 }
 
+// imagesOf 一批作品的配图: 封面 (短剧没有剧照; 标签配图用)。
+func (s *service) imagesOf(ctx context.Context, ids []int64) (map[int64]string, error) {
+	items, err := s.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(items))
+	for _, c := range items {
+		out[c.ID] = c.CoverURL
+	}
+	return out, nil
+}
+
 // buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费)。
 //
 // clip 转码脚本 process-clip.sh 永远把每集嵌入 <NN>/ 子目录 (跟 anime/threed 同模式),
@@ -220,7 +237,17 @@ func (s *service) buildEpisodes(c *Clip) []Episode {
 	return eps
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数 + 配图 (见 shared.TagCountsWithImages)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.TagCountsWithImages(ctx, s.repo, limit, s.imagesOf)
+}
+
+// ListFacetStats 维度取值 + 作品数 + 配图。
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
+
+// GetFacetSummary 维度取值的说明。
+func (s *service) GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, q, summarySource.CastSep)
 }

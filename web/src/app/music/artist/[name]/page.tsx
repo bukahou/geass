@@ -16,5 +16,5 @@ export default function Page() {
   } catch {
     name = raw;
   }
-  return <ArtistView name={name} />;
+  return <ArtistView key={name} name={name} />;
 }

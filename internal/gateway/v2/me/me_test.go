@@ -364,3 +364,22 @@ func itoa(i int) string {
 	}
 	return string(b)
 }
+
+// domain=private: 只有私密类型, 仍只要没看完的; 无 content:adult → 403, 且在调下游之前。
+func Test继续观看_私密域(t *testing.T) {
+	f := &fakeHistory{}
+	h := &Handler{history: f}
+	private := api.ContentDomainPrivate
+	req := api.ListContinueWatchingRequestObject{Params: api.ListContinueWatchingParams{Domain: &private}}
+	if _, err := h.ListContinueWatching(shared.WithPermissionSet(context.Background()), req); connect.CodeOf(err) != connect.CodePermissionDenied || f.last != nil {
+		t.Fatalf("无权者应 403 且不调下游, 实际 err=%v last=%v", err, f.last)
+	}
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	if _, err := h.ListContinueWatching(adult, req); err != nil {
+		t.Fatal(err)
+	}
+	set := f.last.GetMediaTypes()
+	if !f.last.GetUnfinishedOnly() || !slices.Contains(set, "av") || !slices.Contains(set, "ura_anime") || slices.Contains(set, "anime") {
+		t.Fatalf("私密域应只要私密类型且只要没看完的: unfinished=%v set=%v", f.last.GetUnfinishedOnly(), set)
+	}
+}

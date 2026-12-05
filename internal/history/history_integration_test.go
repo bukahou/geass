@@ -2,12 +2,11 @@ package history
 
 import (
 	"context"
-	"os"
 	"testing"
 
-	"gorm.io/driver/mysql"
+	"github.com/bukahou/geass/internal/testdb"
+
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/pkg/binuuid"
@@ -15,23 +14,12 @@ import (
 
 // 落库测试: 换集、按集查进度、列表按作品折叠, 都是 SQL 的行为 —— 内存假实现验不到 WHERE 写错这一类。
 //
-// 无 GEASS_TEST_DB_DSN 时跳过。DSN 指向的库里要有 history 表 (结构同线上)。
+// 连库方式见 internal/testdb (CI 用 TiDB 容器, 按 schema.sql 建表)。库里要有 history 表 (结构同线上)。
 // 每个测试用一个新生成的 user_id, 结束时只删这个 user_id 的行 (history 与 watch_log), 不碰库里其它数据。
-const historyTestDSNEnv = "GEASS_TEST_DB_DSN"
 
 func openHistoryTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := os.Getenv(historyTestDSNEnv)
-	if dsn == "" {
-		t.Skipf("未设置 %s, 跳过落库测试", historyTestDSNEnv)
-	}
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
-		Logger:         logger.Default.LogMode(logger.Silent),
-		TranslateError: true,
-	})
-	if err != nil {
-		t.Fatalf("连接测试库失败: %v", err)
-	}
+	db := testdb.Open(t)
 	if !db.Migrator().HasTable(&History{}) {
 		t.Fatalf("测试库里没有 history 表")
 	}

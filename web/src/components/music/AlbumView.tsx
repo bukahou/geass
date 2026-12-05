@@ -1,156 +1,115 @@
 "use client";
 
 /**
- * 专辑页 /music/album/{id} —— 封面 + 署名 + 曲目表, 点一首从那首开始放。
- *
- *   ┌──────┐  单曲
- *   │ 封面 │  揽仙歌                          ← 衬线大标题
- *   │      │  许嵩 · 2025 年 4 月 14 日 · 1 首 · 4 分钟 · 古风
- *   └──────┘  [▶ 播放全部]
- *   ┌ 01 [▣] 揽仙歌 / 许嵩            4:15 ┐   ← 曲目放在卡片里 (设计稿), 正在放的那一首用琥珀
- *   └──────────────────────────────────┘
- *   相关推荐 (后端分组)
+ * 专辑页 /music/album/{id}: 深色头部 (封面的氛围色) → 曲目 + 歌词 → 同一歌手 (及后端给的其它相关组)。
  *
  * ⭐ 歌手链接用详情属性里的【主歌手本名】(facet field=artist), ⛔ 不用卡片上的署名串:
- *   署名可能是"许嵩 & 黄龄", 拿它去按歌手筛选会一张都查不到 (契约写明)。
- * ⭐ 数据: 专辑详情一个端点给全 (曲目 = episodes, 带时长与 LRC 歌词); 推荐另起一次请求。
+ *   署名可能是"许嵩 & 黄龄", 拿它去按歌手筛选会一张都查不到 (契约写明)。署名旁的小头像取自歌手目录, 取不到就不画。
+ * ⭐ 数据: 专辑详情一个端点给全 (曲目 = episodes, 带时长与 LRC 歌词); 相关另起一次请求。
+ * ⭐ 不存在的专辑 (后端 not_found) 显示站内统一的「找不到」(与地址不存在同一个样子)。
+ * ⭐ 收藏不含音乐 (业务约定: 收藏接口不收 album), 所以这里没有收藏按钮。
  */
 import Link from "next/link";
+import { useMemo } from "react";
 import { Play } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ApiError } from "@/api/core/error";
+import { NotFoundView } from "@/components/auth/NotFoundView";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
-import { getAlbumRelated } from "@/api/v2/generated/browse/browse";
 import type { MediaDetail } from "@/api/v2/generated/model";
-import { DeskCover, SectionFailure, useSection } from "@/components/desk";
-import { cn } from "@/components/desk/cn";
-import { currentTrack, usePlayerStore, type Track } from "@/store/playerStore";
-import { RelatedGroups } from "@/components/work/RelatedGroups";
+import { Button, DeskCover, SIZES, SectionFailure, useSection } from "@/components/desk";
+import { useCrumbs } from "@/components/shell/chrome";
 import { formatDuration, formatReleaseDate } from "@/components/work/format";
+import { usePlayerStore } from "@/store/playerStore";
+import { albumTracks } from "./albumTracks";
+import { AlbumTracks } from "./AlbumTracks";
+import { AlbumRelated } from "./AlbumRelated";
+import { HeadKind, HeadMeta, MusicHead } from "./MusicHead";
+import { MusicHeadSkeleton } from "./MusicHeadSkeleton";
+import { findArtist } from "./musicData";
+import h from "./MusicHead.module.css";
+import s from "./Music.module.css";
 
 export function AlbumView({ albumId }: { albumId: number }) {
-  const { state, reload } = useSection(() => getMediaDetail("album", albumId));
+  const { state, reload } = useSection(async () => {
+    try {
+      return await getMediaDetail("album", albumId);
+    } catch (e) {
+      // 不存在 = 正常的结果, 其余失败照常重试
+      if (e instanceof ApiError && e.code === "not_found") return null;
+      throw e;
+    }
+  });
+  if (state.status === "loaded" && !state.data) return <NotFoundView />;
+  return <AlbumPage albumId={albumId} detail={state.status === "loaded" ? state.data : null} failed={state.status === "failed"} onRetry={reload} />;
+}
+
+function AlbumPage({ albumId, detail, failed, onRetry }: { albumId: number; detail: MediaDetail | null; failed: boolean; onRetry: () => void }) {
+  const t = useTranslations("music");
+  useCrumbs([{ label: t("home.title"), href: "/music" }, ...(detail ? [{ label: detail.card.title }] : [])]);
   return (
-    // 与其它页同宽 (设计稿全宽, 2026-10-11 验收)
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-10 px-4 py-6 min-[900px]:px-8">
-      {state.status === "loading" && <AlbumSkeleton />}
-      {state.status === "failed" && <SectionFailure onRetry={reload} />}
-      {state.status === "loaded" && <AlbumBody detail={state.data} />}
-      {state.status === "loaded" && <RelatedGroups mediaType="album" load={() => getAlbumRelated(albumId)} />}
-    </div>
+    <>
+      {detail ? <AlbumHead detail={detail} /> : <MusicHeadSkeleton />}
+      <div className={s.page}>
+        {failed && (
+          <div className={s.first}>
+            <SectionFailure onRetry={onRetry} />
+          </div>
+        )}
+        {detail && <AlbumBody detail={detail} />}
+        {detail && <AlbumRelated albumId={albumId} />}
+      </div>
+    </>
+  );
+}
+
+function AlbumHead({ detail }: { detail: MediaDetail }) {
+  const t = useTranslations("music.album");
+  const tw = useTranslations("work");
+  const { card, episodes } = detail;
+  const playQueue = usePlayerStore((st) => st.playQueue);
+  const primary = detail.facets.find((f) => f.field === "artist")?.value;
+  const category = detail.facets.find((f) => f.field === "category")?.value;
+  const { state } = useSection(async () => (primary ? (await findArtist(primary)).artist : undefined));
+  const face = state.status === "loaded" ? state.data?.coverUrl : undefined;
+  const total = episodes.reduce((sum, ep) => sum + (ep.durationSeconds ?? 0), 0);
+  const meta = [formatReleaseDate(detail.releaseDate, tw), episodes.length ? t("trackCount", { n: episodes.length }) : null, formatDuration(total, tw), category].filter(
+    (x): x is string => !!x,
+  );
+  const by = (
+    <>
+      {face && <DeskCover url={face} aspect={1} alt="" sizes={SIZES.thumb} />}
+      <b>{card.artist || primary}</b>
+    </>
+  );
+  return (
+    <MusicHead coverUrl={card.coverUrl} alt={card.title}>
+      {card.albumType && <HeadKind>{t(`types.${card.albumType}`)}</HeadKind>}
+      <h1>{card.title}</h1>
+      {primary ? (
+        <Link href={`/music/artist/${encodeURIComponent(primary)}`} className={h.by}>
+          {by}
+        </Link>
+      ) : (
+        card.artist && <div className={h.by}>{by}</div>
+      )}
+      <HeadMeta parts={meta} />
+      {detail.description && <p className={h.desc}>{detail.description}</p>}
+      {episodes.length > 0 && (
+        <div className={h.acts}>
+          <Button variant="pri" className={h.btn} onClick={() => playQueue(albumTracks(detail), 0)}>
+            <Play fill="currentColor" strokeWidth={0} />
+            {t("playAll")}
+          </Button>
+        </div>
+      )}
+    </MusicHead>
   );
 }
 
 function AlbumBody({ detail }: { detail: MediaDetail }) {
   const t = useTranslations("music.album");
-  const tw = useTranslations("work");
-  const { card, episodes } = detail;
-  const playQueue = usePlayerStore((s) => s.playQueue);
-  const nowKey = usePlayerStore((s) => currentTrack(s)?.key);
-
-  const tracks: Track[] = episodes.map((ep) => ({
-    key: `${card.mediaId}-${ep.num}`,
-    title: ep.title || card.title,
-    artist: card.artist,
-    coverUrl: card.coverUrl,
-    src: ep.url,
-    durationSeconds: ep.durationSeconds,
-    lyrics: ep.lyrics,
-    albumId: card.mediaId,
-    albumTitle: card.title,
-  }));
-  const total = episodes.reduce((sum, ep) => sum + (ep.durationSeconds ?? 0), 0);
-  const primaryArtist = detail.facets.find((f) => f.field === "artist")?.value;
-  const category = detail.facets.find((f) => f.field === "category")?.value;
-  const meta = [
-    formatReleaseDate(detail.releaseDate, tw),
-    t("trackCount", { n: episodes.length }),
-    formatDuration(total, tw),
-    category,
-  ].filter(Boolean);
-
-  return (
-    <>
-      <section className="flex flex-col gap-6 min-[640px]:flex-row min-[640px]:items-start">
-        <div className="w-48 shrink-0 overflow-hidden rounded-cover shadow-lg min-[640px]:w-56">
-          <DeskCover url={card.coverUrl} aspect={1} alt={card.title} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-2">
-          {card.albumType && <span className="eyebrow">{t(`types.${card.albumType}`)}</span>}
-          <h1 className="font-serif text-page font-black leading-tight text-ink">{card.title}</h1>
-          <p className="text-row-title text-ink">
-            {primaryArtist ? (
-              <Link href={`/music/artist/${encodeURIComponent(primaryArtist)}`} className="font-semibold hover:underline">
-                {card.artist || primaryArtist}
-              </Link>
-            ) : (
-              card.artist
-            )}
-          </p>
-          {meta.length > 0 && <p className="text-caption text-muted">{meta.join(" · ")}</p>}
-          {detail.description && (
-            <p className="max-w-[65ch] whitespace-pre-line text-caption leading-relaxed text-muted">{detail.description}</p>
-          )}
-          {tracks.length > 0 && (
-            <button
-              type="button"
-              onClick={() => playQueue(tracks, 0)}
-              className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-cta-fill px-5 py-2 text-row-title font-semibold text-cta-ink"
-            >
-              <Play className="size-4 fill-current" />
-              {t("playAll")}
-            </button>
-          )}
-        </div>
-      </section>
-
-      <ol className="lift flex flex-col rounded-card border-[0.5px] border-line bg-raised p-2">
-        {episodes.map((ep, i) => {
-          const playing = nowKey === tracks[i].key;
-          return (
-            <li key={ep.num}>
-              <button
-                type="button"
-                onClick={() => playQueue(tracks, i)}
-                aria-current={playing ? "true" : undefined}
-                className={cn(
-                  "grid w-full grid-cols-[2rem_auto_1fr_auto] items-center gap-3 rounded-panel px-3 py-2 text-left hover:bg-sunken",
-                  playing && "bg-accent-soft",
-                )}
-              >
-                <span className={cn("font-mono text-numeric", playing ? "text-accent-text" : "text-faint")}>
-                  {String(ep.num).padStart(2, "0")}
-                </span>
-                <span className="w-9 overflow-hidden rounded-[4px]">
-                  <DeskCover url={card.coverUrl} aspect={1} alt="" />
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  <span className={cn("truncate text-row-title", playing ? "font-semibold text-accent-text" : "text-ink")}>{ep.title || card.title}</span>
-                  {card.artist && <span className="truncate text-card-sub text-faint">{card.artist}</span>}
-                </span>
-                <span className="font-mono text-numeric text-faint">{clock(ep.durationSeconds)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </>
-  );
-}
-
-function clock(sec?: number): string {
-  if (!sec || sec <= 0) return "";
-  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
-}
-
-function AlbumSkeleton() {
-  return (
-    <div className="flex flex-col gap-6 min-[640px]:flex-row min-[640px]:items-start" aria-busy="true">
-      <div className="skeleton aspect-square w-48 shrink-0 rounded-cover min-[640px]:w-56" />
-      <div className="flex flex-1 flex-col gap-3">
-        <div className="skeleton h-3 w-16 rounded" />
-        <div className="skeleton h-8 w-2/3 rounded" />
-        <div className="skeleton h-4 w-1/3 rounded" />
-      </div>
-    </div>
-  );
+  const tracks = useMemo(() => albumTracks(detail), [detail]);
+  if (detail.episodes.length === 0) return <p className={s.note}>{t("notPlayable")}</p>;
+  return <AlbumTracks episodes={detail.episodes} tracks={tracks} fallbackTitle={detail.card.title} />;
 }

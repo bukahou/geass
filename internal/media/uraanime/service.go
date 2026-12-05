@@ -28,8 +28,9 @@ type Service interface {
 	ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error)
 
 	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
-	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
-	ListByMaker(ctx context.Context, maker string, page, pageSize int) (*Page, error)
+	// ListBySeries / ListByMaker: tagIDs 非空时再按标签 AND 筛。ListBySeries 按卷号正序。
+	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
+	ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
@@ -45,8 +46,12 @@ type Service interface {
 	// ListUsedTagIDs 取 uraanime 在用题材标签 (去重 tag_id)。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新发布那部的第一张剧照, 没有取封面)。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+	// ListFacetStats / GetFacetSummary / ListReleaseYearCounts: 维度统计 (见 av 同名方法)。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
 	ListUsedSeries(ctx context.Context) ([]string, error)
 	ListUsedMakers(ctx context.Context) ([]string, error)
@@ -126,9 +131,9 @@ func (s *service) ListAll(ctx context.Context, page, pageSize int) (*Page, error
 	return result, nil
 }
 
-func (s *service) ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error) {
+func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
-		return s.repo.ListBySeries(ctx, series, offset, limit)
+		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -138,9 +143,9 @@ func (s *service) ListBySeries(ctx context.Context, series string, page, pageSiz
 	return result, nil
 }
 
-func (s *service) ListByMaker(ctx context.Context, maker string, page, pageSize int) (*Page, error) {
+func (s *service) ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
-		return s.repo.ListByMaker(ctx, maker, offset, limit)
+		return s.repo.ListByMaker(ctx, maker, tagIDs, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -291,11 +296,26 @@ func (s *service) paginate(ctx context.Context, page, pageSize int, fn listFn) (
 	return result, nil
 }
 
+// enrichCoverURL 拼封面与横版图 (第一张剧照) 的完整 URL。
 func (s *service) enrichCoverURL(u *UraAnime) {
 	if u == nil {
 		return
 	}
 	u.CoverURL = s.urlBuilder.BuildCoverURL(u.CoverURL)
+	u.BackdropURL = s.urlBuilder.BuildFirstStillURL(u.MediaFolder, stillPattern, u.StillsCount)
+}
+
+// imagesOf 一批作品的配图: 第一张剧照, 没有剧照取封面 (标签配图用)。
+func (s *service) imagesOf(ctx context.Context, ids []int64) (map[int64]string, error) {
+	items, err := s.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(items))
+	for _, u := range items {
+		out[u.ID] = shared.FirstNonEmpty(u.BackdropURL, u.CoverURL)
+	}
+	return out, nil
 }
 
 // buildURL: 单集型, 用 BuildSingleEpisodeURL。
@@ -306,7 +326,22 @@ func (s *service) buildURL(u *UraAnime) string {
 	return s.urlBuilder.BuildSingleEpisodeURL(u.MediaFolder, u.MediaFormat)
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数 + 配图 (见 shared.TagCountsWithImages)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.TagCountsWithImages(ctx, s.repo, limit, s.imagesOf)
+}
+
+// ListFacetStats 见接口注释。
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
+
+// GetFacetSummary 见接口注释。
+func (s *service) GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, q, summarySource.CastSep)
+}
+
+// ListReleaseYearCounts 透传 repo。
+func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return s.repo.ListReleaseYearCounts(ctx)
 }

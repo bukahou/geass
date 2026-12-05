@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -44,15 +45,16 @@ type Config struct {
 	// AkashaCookieSecret 登录流程状态 cookie 的签名密钥 (会经 HKDF 派生)。
 	// 建议 32 字节以上随机串; 与 akasha 那边的 salt 无关, 各自独立。
 	AkashaCookieSecret string `env:"GEASS_AKASHA_COOKIE_SECRET"`
-	// AkashaCookieSecure 生产必须 true。
-	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE" envDefault:"false"`
+	// AkashaCookieSecure 生产必须 true。⛔ 无缺省值: 每个部署显式设 (本地 http 开发为 false, 见 geass.env)。
+	AkashaCookieSecure bool `env:"GEASS_AKASHA_COOKIE_SECURE,required"`
 	// FrontendBaseURL 登录完成后把浏览器送回哪个前端, 例如 https://geass.bukahou.com。
 	// token 以 URL fragment 形式带过去 —— fragment 永远不发给服务器。
 	FrontendBaseURL string `env:"GEASS_FRONTEND_BASE_URL" envDefault:"http://localhost:3000"`
 
 	// ========== CORS ==========
-	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,http://localhost:3000"
-	CORSAllowedOrigins string `env:"GEASS_GATEWAY_CORS_ORIGINS" envDefault:"*"`
+	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,https://cc.bukahou.com"
+	// ⛔ 无缺省值、不接受 "*": 原先缺省 "*" 等于对任何站点放行; 每个部署写清自己的前端 (LoadConfig 校验格式)。
+	CORSAllowedOrigins string `env:"GEASS_GATEWAY_CORS_ORIGINS,required,notEmpty"`
 
 	// ========== REST (/api/*) 鉴权分类 ==========
 	// 三类: 公开前缀 (放行) / 受限前缀 (登录 + 具备对应权限) / 其余默认需登录。
@@ -143,10 +145,12 @@ type Config struct {
 	// "Redis 抖动 = 全站掉线", 违反 pkg/cache 立的第一条约束。
 	// 降级会打 WARN event=session.revocation_check_unavailable, 可聚合告警。
 	//
-	//	"none"           不启用 (默认, 退化成只靠 access TTL 兜底)
+	//	"none"           不启用 (退化成只靠 access TTL 兜底)
 	//	"redis"          单实例
 	//	"redis-sentinel" Sentinel 高可用 (生产)
-	RevocationStore string `env:"GEASS_GATEWAY_REVOCATION_STORE" envDefault:"none"`
+	//
+	// ⛔ 无缺省值: 每个部署显式设, 缺了启动失败。
+	RevocationStore string `env:"GEASS_GATEWAY_REVOCATION_STORE,required,notEmpty"`
 
 	RevocationRedisURL       string   `env:"GEASS_GATEWAY_REVOCATION_REDIS_URL"       envDefault:"redis://localhost:6379/0"`
 	RevocationRedisMaster    string   `env:"GEASS_GATEWAY_REVOCATION_REDIS_MASTER_NAME" envDefault:"geass-redis"`
@@ -182,14 +186,30 @@ func LoadConfig() (Config, error) {
 	if cfg.MaxRequestBody <= 0 || cfg.RequestTimeout <= 0 {
 		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
 	}
+	if err := validateOrigins(cfg.CORSOrigins()); err != nil {
+		return cfg, fmt.Errorf("GEASS_GATEWAY_CORS_ORIGINS: %w", err)
+	}
 	return cfg, nil
 }
 
-// CORSOrigins 解析逗号分隔的 origin 配置。
-func (c Config) CORSOrigins() []string {
-	if c.CORSAllowedOrigins == "" || c.CORSAllowedOrigins == "*" {
-		return []string{"*"}
+// validateOrigins 要求每一项都是完整的 origin (scheme://host[:port]), 不接受 "*" 与带路径的写法:
+// 写错的 origin 不会报错, 只会让那个前端的跨域请求全部失败, 所以在启动时就拦下。
+func validateOrigins(origins []string) error {
+	if len(origins) == 0 {
+		return fmt.Errorf("至少要有一个 origin")
 	}
+	for _, o := range origins {
+		u, err := url.Parse(o)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" ||
+			u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			return fmt.Errorf("%q 不是合法的 origin (形如 https://geass.bukahou.com, 不能是 \"*\" 或带路径)", o)
+		}
+	}
+	return nil
+}
+
+// CORSOrigins 解析逗号分隔的 origin 配置 (合法性由 LoadConfig 校验)。
+func (c Config) CORSOrigins() []string {
 	parts := strings.Split(c.CORSAllowedOrigins, ",")
 	out := make([]string, 0, len(parts))
 	for _, p := range parts {

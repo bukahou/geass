@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/bukahou/geass/pkg/cache"
@@ -25,15 +26,16 @@ var ErrCacheUnavailable = errors.New("缓存未启用或不可达")
 // Service 承载分析口径 (转化率怎么算、完播怎么分档) 与参数归一化。
 type Service struct {
 	repo *Repository
-	// cache 指向 media 的 Redis; cacheReady=false 时为 noop (本地开发/Redis 挂)。
+	// cache 指向 media 的 Redis; cacheEnabled=false (没配 Redis) 时为 noop。
 	// 区分二者: noop 的 DeleteByPrefix 返回 (0, nil), 若不区分, 清缓存按钮会
 	// "成功地删了 0 个 key" —— 静默无效比报错更难排查。
-	cache      cache.Cache
-	cacheReady bool
+	// 配了但此刻连不上由每次操作的错误体现 (客户端在后台重连, 恢复后无需重启)。
+	cache        cache.Cache
+	cacheEnabled bool
 }
 
-func NewService(repo *Repository, c cache.Cache, cacheReady bool) *Service {
-	return &Service{repo: repo, cache: c, cacheReady: cacheReady}
+func NewService(repo *Repository, c cache.Cache, cacheEnabled bool) *Service {
+	return &Service{repo: repo, cache: c, cacheEnabled: cacheEnabled}
 }
 
 // ---- 总览 ----
@@ -155,7 +157,7 @@ type CacheStatus struct {
 }
 
 func (s *Service) CacheStatus(ctx context.Context) (CacheStatus, error) {
-	if !s.cacheReady {
+	if !s.cacheEnabled {
 		return CacheStatus{Available: false}, nil
 	}
 	sp, ok := s.cache.(cache.StatsProvider)
@@ -171,7 +173,7 @@ func (s *Service) CacheStatus(ctx context.Context) (CacheStatus, error) {
 }
 
 func (s *Service) PurgeMediaCache(ctx context.Context, resource string) (int64, error) {
-	if !s.cacheReady {
+	if !s.cacheEnabled {
 		return 0, ErrCacheUnavailable
 	}
 	// resource 是管理表里的类型名; 换成缓存 key 里的资源名再拼前缀 (空 = 整个 media 缓存)
@@ -187,7 +189,8 @@ func (s *Service) PurgeMediaCache(ctx context.Context, resource string) (int64, 
 	for _, prefix := range cache.PurgePrefixes(cacheResource) {
 		n, err := s.cache.DeleteByPrefix(ctx, prefix)
 		if err != nil {
-			return total, err
+			// Redis 此刻连不上: 与没配同属「清不了」, 让入口回 Unavailable 而不是参数错误
+			return total, fmt.Errorf("%w (已删 %d): %v", ErrCacheUnavailable, total, err)
 		}
 		total += int64(n)
 	}

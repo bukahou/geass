@@ -4,7 +4,7 @@
  * 错误处理沿用 web/ 修过的教训 (PR #37): 不把 axios 的英文技术文案当用户文案,
  * 只展示后端契约里的 message; 5xx 的 traceId 透出给管理员 (管理员正是能用它查链路的人)。
  */
-import axios from "axios";
+import axios, { type AxiosRequestConfig } from "axios";
 import { clearSession, getToken } from "@/lib/auth";
 
 // ⛔ 不给默认值: 缺了 next.config.ts 会让构建失败 (默认值会让本地开发悄悄打到生产接口)。
@@ -58,3 +58,7 @@ export function toErrorMessage(e: unknown): string {
   }
   return "网络错误，请稍后重试";
 }
+
+/** orval 生成函数的底层请求: 走同一个 http 实例 (token 注入与 401 处理只在上面一处), 返回响应体。 */
+export const orvalMutator = <T>(config: AxiosRequestConfig, options?: AxiosRequestConfig): Promise<T> =>
+  http.request<T>({ ...config, ...options }).then((r) => r.data);

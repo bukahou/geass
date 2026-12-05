@@ -202,11 +202,48 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下评分最高 (同分 id 最大) 那部的封面; 那部没有封面时为空串。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
+// ListReleaseYearCounts: 按发行日 (release_date) 的年份统计作品数, 年份升序; 发行日未知的不计。
+message ListReleaseYearCountsRequest {}
+message YearCount {
+  int32 year = 1;
+  int32 count = 2;
+}
+message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
+
+// ListTopStudios: 作品最多的几个工作室, 顺序 (count DESC, studio ASC)。
+//
+// ⭐ 计数口径与 ListByStudio 相同 (studio LIKE '%<值>%'): 某个取值的作品数 = 拿它去
+// ListByStudio 查到的总数。联合制作 ("A × B") 因此同时计入 A 与 B。
+// image_url 是这些作品里评分最高 (同分 id 最大) 那部的封面完整 URL, 没有封面时为空串。
+message ListTopStudiosRequest {
+  // limit 取前几个; <=0 时按 8。
+  int32 limit = 1;
+}
+message StudioCount {
+  string studio = 1;
+  int32 count = 2;
+  string image_url = 3;
+}
+message ListTopStudiosResponse { repeated StudioCount items = 1; }
+
 message ListUsedSeasonsRequest {}
-message ListUsedSeasonsResponse { repeated string seasons = 1; }
+// 在用季度与每季作品数, 一次返回 —— "跳到季度"目录要显示每季几部, ⛔ 不让调用方逐季再查。
+// ⚠️ 字段 1 (只有季度名的 seasons) 已由 items 取代; 编号保留, 不复用。
+message ListUsedSeasonsResponse {
+  reserved 1;
+  reserved "seasons";
+  repeated SeasonCount items = 2;
+}
+// season 形如 "2026夏" (DB 原值); count = 这一季的作品数。
+message SeasonCount {
+  string season = 1;
+  int32 count = 2;
+}
 
 // 年份: 从 season 前 4 位派生 (season 格式 "2025秋" → "2025")。
 message ListUsedYearsRequest {}
@@ -248,6 +285,10 @@ service AnimeService {
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListUsedSeasons(ListUsedSeasonsRequest) returns (ListUsedSeasonsResponse); // 在用季度 (去重)
   rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (season 前4位去重)
+
+  // 统计
+  rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各发行年份的作品数
+  rpc ListTopStudios(ListTopStudiosRequest) returns (ListTopStudiosResponse);                      // 作品最多的工作室 (带配图)
 
   // 统计字段变更 (原子自增/自减)
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

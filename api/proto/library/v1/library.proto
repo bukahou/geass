@@ -29,7 +29,8 @@ service LibraryService {
   rpc Follow(FollowRequest) returns (FollowResponse);
   rpc Unfollow(UnfollowRequest) returns (UnfollowResponse);
   rpc ListFollows(ListFollowsRequest) returns (ListFollowsResponse);
-  // CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)
+  // CheckFollows 批量查"这一批里我追了哪些" (列表页点亮用)。
+  // 不带调用者 (访客) 时只回答 followable, followed_ids 为空 —— 作品页给访客也显示「追番」(点了去登录)。
   rpc CheckFollows(CheckFollowsRequest) returns (CheckFollowsResponse);
   // ListFollowUpdates 我追的番里【出了新集】的 —— 案头"更新了"那一段
   rpc ListFollowUpdates(ListFollowUpdatesRequest) returns (ListFollowUpdatesResponse);
@@ -68,6 +69,10 @@ message FollowUpdate {
   // ⚠️ 它是作品记录的 updated_at, ⛔ 不是逐集的上架时间 —— 站内没有对全部
   // 类型都可用的逐集时间戳。里番的下游记录没有这个字段 ⇒ 该类型上为空。
   google.protobuf.Timestamp latest_at = 5;
+  // watched_unknown 这一次取不到已看集数 (history 调用失败)。
+  // ⚠️ 为兼容, 此时 watched_episode 按 0 填、new_episodes = latest_episode —— 两者都不是事实,
+  // 客户端只该显示 latest_episode。
+  bool watched_unknown = 6;
 }
 
 message FollowRequest { MediaRef media = 1; }
@@ -131,9 +136,9 @@ message Collection {
   // auto_key: favorites | following | completed-this-year; manual 为空
   string auto_key = 4;
   int32 item_count = 5;
-  bool is_shareable = 6;
-  // share_token 仅在 is_shareable 时非空
-  string share_token = 7;
+  // 6 / 7 曾是分享开关与分享串: 从来没有按分享串读片单的入口, 已下线
+  reserved 6, 7;
+  reserved "is_shareable", "share_token";
   // preview 前几个成员的坐标, 供列表页画封面堆 (⚠️ 不含标题与封面 URL,
   // 那要网关去 media 拿 —— library 不认识 media 的字段)
   repeated MediaRef preview = 8;
@@ -170,8 +175,8 @@ message UpdateCollectionRequest {
   int64 id = 1;
   // ⚠️ 只改传了的字段。空 name 表示不改 (⛔ 不是"改成空名")。
   string name = 2;
-  bool set_shareable = 3;
-  bool is_shareable = 4;
+  reserved 3, 4;
+  reserved "set_shareable", "is_shareable";
 }
 message UpdateCollectionResponse { Collection collection = 1; }
 

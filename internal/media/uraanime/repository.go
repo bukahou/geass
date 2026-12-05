@@ -15,8 +15,9 @@ type Repository interface {
 	ListByIDs(ctx context.Context, ids []int64) ([]*UraAnime, error)
 
 	ListAll(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error)
-	ListBySeries(ctx context.Context, series string, offset, limit int) ([]*UraAnime, int64, error)
-	ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*UraAnime, int64, error)
+	// ListBySeries / ListByMaker: tagIDs 非空时再按标签 AND 筛。ListBySeries 按卷号正序。
+	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
+	ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
 	ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error)
@@ -30,9 +31,16 @@ type Repository interface {
 	// ListUsedTagIDs 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。题材筛选器用。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
-	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCountsWithPick 在用标签 + 作品数 (口径同 shared.ListUsedTagCounts), 每个标签再带最新发布那部的 id (配图用)。
+	ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error)
+	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
+	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
+	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
 	ListUsedSeries(ctx context.Context) ([]string, error)
 	ListUsedMakers(ctx context.Context) ([]string, error)
@@ -102,28 +110,49 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*UraAnim
 	return items, total, nil
 }
 
-func (r *repository) ListBySeries(ctx context.Context, series string, offset, limit int) ([]*UraAnime, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&UraAnime{}).
-		Where("series LIKE ?", shared.LikeContains(series))
+// seriesOrder 系列内按卷号正序: 无卷号 (NULL) 排最后, 同卷号按发行日正序, 再按 id。
+const seriesOrder = "volume IS NULL, volume ASC, release_date ASC, id ASC"
 
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
+// dimColumns 各维度落在哪一列、怎么匹配 —— ListBy<维度>、维度统计、维度页说明共用这一份。
+// ⚠️ 两者都是 LIKE 包含 (沿用既有口径); 计数按整串, 只在一个取值是另一个取值的子串时与列表总数不同
+// (devdb 实测系列名、制作名都没有这种情况)。
+var dimColumns = map[shared.FacetDim]shared.DimColumn{
+	shared.DimSeries: {Column: "series", Match: shared.MatchContains},
+	shared.DimMaker:  {Column: "maker", Match: shared.MatchContains},
 }
 
-func (r *repository) ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*UraAnime, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&UraAnime{}).
-		Where("maker LIKE ?", shared.LikeContains(maker))
+// facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布; 系列项的「制作」取 maker。
+var facetSource = shared.FacetSource{
+	Table: "ura_anime", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
+	VolumeExpr: "volume", MakerExpr: "maker", OrderExpr: defaultOrder,
+}
 
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
+// summarySource 维度页说明的取数列: 里番没有人名列, 不给「一起出演」。
+var summarySource = shared.SummarySource{
+	Table: "ura_anime", IDColumn: "id", YearExpr: "YEAR(release_date)",
+	MakerExpr: "maker", CastExpr: "''",
+	TagTable: "ura_anime_tags", TagFK: "ura_anime_id",
+}
+
+// keywordWhere 搜索的匹配列: 标题 / 系列 / 制作 (SearchByKeyword 与 Query 共用)。
+func keywordWhere(q *gorm.DB, keyword string) *gorm.DB {
+	p := shared.LikeContains(keyword)
+	return q.Where("title_jp LIKE ? OR series LIKE ? OR maker LIKE ?", p, p, p)
+}
+
+// listByDim 维度筛选的分页模板: 维度条件 + 可选的标签 AND。
+func (r *repository) listByDim(ctx context.Context, dim shared.FacetDim, value string, tagIDs []int64, order string, offset, limit int) ([]*UraAnime, int64, error) {
+	base := dimColumns[dim].Where(r.db.WithContext(ctx).Model(&UraAnime{}), value)
+	base = shared.WhereHasAllTags(base, r.db, "ura_anime_tags", "ura_anime_id", "id", tagIDs)
+	return r.listAndCount(base, offset, limit, order)
+}
+
+func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
+	return r.listByDim(ctx, shared.DimSeries, series, tagIDs, seriesOrder, offset, limit)
+}
+
+func (r *repository) ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
+	return r.listByDim(ctx, shared.DimMaker, maker, tagIDs, defaultOrder, offset, limit)
 }
 
 func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error) {
@@ -139,9 +168,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&UraAnime{}).
-		Where("title_jp LIKE ?", shared.LikeContains(keyword))
+	base := keywordWhere(r.db.WithContext(ctx).Model(&UraAnime{}), keyword)
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -208,7 +235,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("YEAR(release_date) = ?", f.Year)
 	}
 	if f.Keyword != "" {
-		base = base.Where("title_jp LIKE ?", shared.LikeContains(f.Keyword))
+		base = keywordWhere(base, f.Keyword)
 	}
 	if len(f.TagIDs) > 0 {
 		subQuery := r.db.Table("ura_anime_tags").
@@ -342,9 +369,43 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	return items, total, nil
 }
 
-// ListUsedTagCounts 见接口注释。
-//
-// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "ura_anime_tags", limit)
+// ListUsedTagCountsWithPick 见接口注释。挑的是最新发布 (同日 id 最大) 那部。
+func (r *repository) ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error) {
+	return shared.ListUsedTagCountsWithPick(ctx, r.db, shared.TagPickSource{
+		JoinTable: "ura_anime_tags", MediaTable: "ura_anime", MediaFK: "ura_anime_id",
+		OrderExpr: "m.release_date DESC, m.id DESC",
+	}, limit)
+}
+
+// ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。
+func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
+}
+
+// ListSummaryWorks 见接口注释。
+func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListSummaryWorks(ctx, r.db, summarySource, col, value)
+}
+
+// TagCountsOfIDs 见接口注释。
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
+}
+
+// ListReleaseYearCounts 见接口注释。
+func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return shared.ListReleaseYearCounts(ctx, r.db, "ura_anime")
 }

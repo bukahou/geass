@@ -2,6 +2,7 @@ package music
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -134,4 +135,20 @@ func songPageToProto(p *SongPage) *musicv1.SongPage {
 		Items: songsToProto(p.Items), Total: p.Total,
 		Page: int32(p.Page), PageSize: int32(p.PageSize),
 	}
+}
+
+// albumGroupFromProto 把 proto 的分组枚举翻成仓储的 AlbumGroup。
+//
+// ⚠️ 认不出的值 (更新的调用方发来的新分组) 报错而不是当成「不分组」:
+// 当成不分组会把全部专辑当作那一组返回, 调用方看不出筛选没生效。
+func albumGroupFromProto(g musicv1.AlbumGroup) (AlbumGroup, error) {
+	switch g {
+	case musicv1.AlbumGroup_ALBUM_GROUP_UNSPECIFIED:
+		return AlbumGroupAll, nil
+	case musicv1.AlbumGroup_ALBUM_GROUP_ALBUMS:
+		return AlbumGroupAlbums, nil
+	case musicv1.AlbumGroup_ALBUM_GROUP_SINGLES:
+		return AlbumGroupSingles, nil
+	}
+	return AlbumGroupAll, fmt.Errorf("不认识的专辑分组: %d", int32(g))
 }

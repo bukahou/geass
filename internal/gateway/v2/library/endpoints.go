@@ -55,6 +55,10 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 			LatestEpisode:  int(u.GetLatestEpisode()),
 			NewEpisodes:    int(u.GetNewEpisodes()),
 		}
+		if u.GetWatchedUnknown() {
+			v := true
+			it.WatchedUnknown = &v
+		}
 		// ⚠️ 里番没有 updated_at ⇒ 该类型上本字段缺失, ⛔ 不发零值时间
 		// (客户端会把它渲染成 1970 年)。
 		if ts := u.GetLatestAt(); ts != nil && ts.IsValid() {
@@ -192,12 +196,6 @@ func (h *Handler) UpdateCollection(ctx context.Context, req api.UpdateCollection
 	if req.Body.Name != nil {
 		in.Name = *req.Body.Name
 	}
-	// ⚠️ setShareable 与 isShareable 是两个字段: 前者表示"这次要不要动它"。
-	// ⛔ 只传 isShareable 的话, 不传就等于 false, 会把已开的分享悄悄关掉。
-	if req.Body.IsShareable != nil {
-		in.SetShareable = true
-		in.IsShareable = *req.Body.IsShareable
-	}
 	resp, err := h.lib.UpdateCollection(ctx, client.NewMediaRequest(ctx, in))
 	if err != nil {
 		return nil, err
@@ -262,14 +260,6 @@ func (h *Handler) collectionOf(ctx context.Context, c *libraryv1.Collection) api
 	if k := c.GetAutoKey(); k != "" {
 		v := api.CollectionAutoKey(k)
 		out.AutoKey = &v
-	}
-	if c.GetIsShareable() {
-		b := true
-		out.IsShareable = &b
-		// ⛔ 只在开了分享时带 token —— 关掉后仍返回它等于分享没收回。
-		if t := c.GetShareToken(); t != "" {
-			out.ShareToken = &t
-		}
 	}
 	if pv := c.GetPreview(); len(pv) > 0 {
 		cards := h.cardsByRef(ctx, pv)
@@ -337,8 +327,11 @@ func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObj
 		refs = append(refs, f.GetMedia())
 	}
 	cards := h.cardsByRef(ctx, refs)
+	// total: 下游按同一组类型过滤数出的总数 (「我的私密」在追页头部的数, ⛔ 不让客户端累加各页)
+	total := int(resp.Msg.GetTotal())
 	return api.ListFollows200JSONResponse(api.MediaCardPage{
 		Items:      cards,
 		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
+		Total:      &total,
 	}), nil
 }

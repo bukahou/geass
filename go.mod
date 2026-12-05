@@ -4,6 +4,7 @@ go 1.26.6
 
 require (
 	connectrpc.com/connect v1.19.2
+	connectrpc.com/grpchealth v1.5.0
 	github.com/bukahou/akasha/pkg/oidcrp v0.1.0
 	github.com/bukahou/gokit/localauth v0.1.3
 	github.com/caarlos0/env/v11 v11.4.1
@@ -26,6 +27,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.45.0
 	go.opentelemetry.io/proto/otlp v1.11.0
 	golang.org/x/crypto v0.55.0
+	golang.org/x/sync v0.25.0
 	google.golang.org/grpc v1.83.0
 	google.golang.org/protobuf v1.36.11
 	gorm.io/driver/mysql v1.6.0

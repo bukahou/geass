@@ -157,18 +157,23 @@ func Kinds() []Kind {
 //  3. 若最终 server 为 nil (调用方既没 _ import 默认实现, 也没传 WithImpl) 返回错误
 //  4. 调用 server.Run 启动
 func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) error {
-	var srv Server
+	var chosen runOptions
 
 	// 尝试用默认 kind (即使失败也不要紧, 调用方可能用 WithImpl 覆盖)
 	if impl, err := New(DefaultKind); err == nil {
-		srv = impl
+		chosen.srv = impl
 	}
 
 	// Option 链应用
 	for _, opt := range opts {
-		opt(&srv)
+		opt(&chosen)
 	}
 
+	// 配了没注册的实现: 拒绝启动, ⛔ 不悄悄退回默认实现 —— 否则启动日志写着 echo, 实际跑的是 net/http
+	if chosen.err != nil {
+		return chosen.err
+	}
+	srv := chosen.srv
 	if srv == nil {
 		return fmt.Errorf("server: 未找到可用实现 (检查 _ import 实现子包, 已注册: %v)", Kinds())
 	}
@@ -183,11 +188,18 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 	// 若写成 withAccessLog(withTracing(h)), 访问日志位于外层, 读到的是尚未
 	// 注入 span 的旧 ctx, TraceId 恒为空。
 	// 这个错误上线过一次: 日志正常上报但 ClickHouse 里 with_trace 全是 0。
-	return srv.Run(ctx, cfg, withTracing(withAccessLog(handler)))
+	// 健康检查在最外层 (见 withHealth): 探针请求不进追踪与访问日志。
+	return srv.Run(ctx, cfg, withHealth(withTracing(withAccessLog(handler))))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。
-type Option func(*Server)
+type Option func(*runOptions)
+
+// runOptions 是 Option 链的累积结果: 选中的实现, 以及选择过程中的错误。
+type runOptions struct {
+	srv Server
+	err error
+}
 
 // WithKind 通过 kind 字符串从 Registry 选实现 (跟 database/sql.Open 一致)。
 //
@@ -196,12 +208,18 @@ type Option func(*Server)
 //	import _ "github.com/.../pkg/server/echo"   // 触发 init 注册
 //	server.Run(ctx, cfg, mux, server.WithKind("echo"))
 //
-// 如果 kind 未注册, 不覆盖 server (Run 函数末尾会检查 nil 报错)。
+// kind 为空表示用默认实现; kind 未注册时 Run 返回错误、不启动。
 func WithKind(kind Kind) Option {
-	return func(target *Server) {
-		if impl, err := New(kind); err == nil {
-			*target = impl
+	return func(target *runOptions) {
+		if kind == "" {
+			return
 		}
+		impl, err := New(kind)
+		if err != nil {
+			target.err = err
+			return
+		}
+		target.srv = impl
 	}
 }
 
@@ -212,5 +230,5 @@ func WithKind(kind Kind) Option {
 //	import echosrv "github.com/.../pkg/server/echo"
 //	server.Run(ctx, cfg, mux, server.WithImpl(echosrv.New()))
 func WithImpl(impl Server) Option {
-	return func(target *Server) { *target = impl }
+	return func(target *runOptions) { target.srv = impl }
 }

@@ -8,8 +8,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,6 +17,7 @@ import (
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/redistarget"
 	"github.com/bukahou/geass/pkg/server"
 
 	// _ import 触发 nethttp 实现注册到 Registry。
@@ -59,20 +58,21 @@ func run() int {
 		return 1
 	}
 
-	// 缓存运维是附属能力: Redis 挂了只失去"清缓存/状态页", 分析照常。
-	// 但配置写错要立刻炸 (跟 media 同一策略, 理由见 cmd/media/main.go)。
-	mediaCache, cacheReady, err := buildCache(cfg)
-	if errors.Is(err, cache.ErrUnavailable) {
-		slog.Error("Redis 连接失败, 缓存运维功能暂不可用 —— 分析功能不受影响", "err", err)
-	} else if err != nil {
-		slog.Error("缓存【配置错误】, 拒绝启动 (这不会自愈, 需修配置)", "cache", cfg.Cache, "err", err)
+	// 缓存运维是附属能力: 没配 / 连不上只影响「清缓存 / 状态页」, 分析照常。
+	// 配了连不上时带重连继续, Redis 恢复后无需重启即可清缓存; 配置写错拒绝启动。
+	mediaCache, cacheEnabled, err := cache.OpenOptional(redistarget.Target{
+		Kind: cfg.Cache, URL: cfg.RedisURL,
+		MasterName: cfg.RedisMasterName, SentinelAddrs: cfg.RedisSentinelAddrs, DB: cfg.RedisDB,
+	}, "admin 缓存运维")
+	if err != nil {
+		slog.Error("缓存配置错误, 拒绝启动", "cache", cfg.Cache, "err", err)
 		return 1
 	}
 	defer func() { _ = mediaCache.Close() }()
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	admin.Register(mux, gormDB, mediaCache, cacheReady)
+	admin.Register(mux, gormDB, mediaCache, cacheEnabled)
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(
@@ -85,27 +85,4 @@ func run() int {
 		return 1
 	}
 	return 0
-}
-
-// buildCache 返回 (cache, 是否真连上, err)。
-// ErrUnavailable 时返回 noop + false —— service 层据 false 区分"清了 0 个"与"清不了"。
-func buildCache(cfg config.Config) (cache.Cache, bool, error) {
-	switch cfg.Cache {
-	case "redis-sentinel":
-		c, err := cache.NewRedisSentinelCache(cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB)
-		if err != nil {
-			return cache.NewNoopCache(), false, err
-		}
-		return c, true, nil
-	case "redis":
-		c, err := cache.NewRedisCache(cfg.RedisURL)
-		if err != nil {
-			return cache.NewNoopCache(), false, err
-		}
-		return c, true, nil
-	case "noop", "":
-		return cache.NewNoopCache(), false, nil
-	default:
-		return cache.NewNoopCache(), false, fmt.Errorf("不支持的 cache 实现: %s", cfg.Cache)
-	}
 }

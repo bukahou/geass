@@ -52,7 +52,10 @@ type Repository interface {
 
 	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// 每个标签带配图 (评分最高那部的横版剧照相对路径, 没有时取封面)。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+	// ListReleaseYearCounts 各首播年份 (release_date) 的作品数, 年份升序。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedCountries 取所有【至少有一部 drama】的 country code (去重)。地区筛选器用。
 	ListUsedCountries(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -379,9 +382,20 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	return items, total, nil
 }
 
-// ListUsedTagCounts 见接口注释。
+// tagImageSource 标签配图的取法: 横版剧照优先, 没有 (NULL 或空串) 时取封面。
 //
-// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "drama_tags", limit)
+// ⛔ 全是常量 —— 这几个名字会拼进 SQL。
+var tagImageSource = shared.TagImageSource{
+	JoinTable: "drama_tags", MediaTable: "drama", MediaFK: "drama_id",
+	ImageExpr: "COALESCE(NULLIF(m.backdrop_url, ''), m.cover_url)",
+}
+
+// ListUsedTagCounts 见接口注释。
+func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.ListUsedTagCountsWithImage(ctx, r.db, tagImageSource, limit)
+}
+
+// ListReleaseYearCounts 见接口注释。⛔ 表名是常量。
+func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return shared.ListReleaseYearCounts(ctx, r.db, "drama")
 }

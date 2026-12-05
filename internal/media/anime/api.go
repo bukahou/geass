@@ -158,7 +158,11 @@ func (a *API) ListUsedSeasons(ctx context.Context, req *connect.Request[animev1.
 	if err != nil {
 		return nil, internalErr(err)
 	}
-	return connect.NewResponse(&animev1.ListUsedSeasonsResponse{Seasons: out}), nil
+	items := make([]*animev1.SeasonCount, 0, len(out))
+	for _, s := range out {
+		items = append(items, &animev1.SeasonCount{Season: s.Season, Count: s.Count})
+	}
+	return connect.NewResponse(&animev1.ListUsedSeasonsResponse{Items: items}), nil
 }
 
 func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[animev1.ListUsedYearsRequest]) (*connect.Response[animev1.ListUsedYearsResponse], error) {
@@ -208,7 +212,7 @@ func notFound(resource string) error {
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。
 //
-// ⚠️ 出参只有 tag_id 与 count; 名字由网关经 tag 服务解析 (守模块边界)。
+// ⚠️ 出参是 tag_id、count 与配图 URL; 名字由网关经 tag 服务解析 (守模块边界)。
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[animev1.ListUsedTagCountsRequest]) (*connect.Response[animev1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
@@ -216,7 +220,33 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[animev
 	}
 	items := make([]*animev1.TagCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &animev1.TagCount{TagId: r.TagID, Count: int32(r.Count)})
+		items = append(items, &animev1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&animev1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+// ListReleaseYearCounts 各发行年份的作品数, 年份升序 (首页片库的柱图)。
+func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[animev1.ListReleaseYearCountsRequest]) (*connect.Response[animev1.ListReleaseYearCountsResponse], error) {
+	rows, err := a.svc.ListReleaseYearCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	items := make([]*animev1.YearCount, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &animev1.YearCount{Year: int32(r.Year), Count: int32(r.Count)})
+	}
+	return connect.NewResponse(&animev1.ListReleaseYearCountsResponse{Items: items}), nil
+}
+
+// ListTopStudios 作品最多的几个工作室 (带配图)。
+func (a *API) ListTopStudios(ctx context.Context, req *connect.Request[animev1.ListTopStudiosRequest]) (*connect.Response[animev1.ListTopStudiosResponse], error) {
+	rows, err := a.svc.ListTopStudios(ctx, int(req.Msg.GetLimit()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	items := make([]*animev1.StudioCount, 0, len(rows))
+	for _, r := range rows {
+		items = append(items, &animev1.StudioCount{Studio: r.Studio, Count: int32(r.Count), ImageUrl: r.Image})
+	}
+	return connect.NewResponse(&animev1.ListTopStudiosResponse{Items: items}), nil
 }

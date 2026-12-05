@@ -80,6 +80,15 @@ const (
 	// UraAnimeServiceListUsedYearsProcedure is the fully-qualified name of the UraAnimeService's
 	// ListUsedYears RPC.
 	UraAnimeServiceListUsedYearsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedYears"
+	// UraAnimeServiceListFacetStatsProcedure is the fully-qualified name of the UraAnimeService's
+	// ListFacetStats RPC.
+	UraAnimeServiceListFacetStatsProcedure = "/media.uraanime.v1.UraAnimeService/ListFacetStats"
+	// UraAnimeServiceGetFacetSummaryProcedure is the fully-qualified name of the UraAnimeService's
+	// GetFacetSummary RPC.
+	UraAnimeServiceGetFacetSummaryProcedure = "/media.uraanime.v1.UraAnimeService/GetFacetSummary"
+	// UraAnimeServiceListReleaseYearCountsProcedure is the fully-qualified name of the
+	// UraAnimeService's ListReleaseYearCounts RPC.
+	UraAnimeServiceListReleaseYearCountsProcedure = "/media.uraanime.v1.UraAnimeService/ListReleaseYearCounts"
 	// UraAnimeServiceGetURLProcedure is the fully-qualified name of the UraAnimeService's GetURL RPC.
 	UraAnimeServiceGetURLProcedure = "/media.uraanime.v1.UraAnimeService/GetURL"
 	// UraAnimeServiceIncrementViewCountProcedure is the fully-qualified name of the UraAnimeService's
@@ -114,6 +123,10 @@ type UraAnimeServiceClient interface {
 	ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error)
 	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
+	// 维度统计
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 单集 URL
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// 统计变更
@@ -223,6 +236,24 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
+		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
+			httpClient,
+			baseURL+UraAnimeServiceListFacetStatsProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("ListFacetStats")),
+			connect.WithClientOptions(opts...),
+		),
+		getFacetSummary: connect.NewClient[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse](
+			httpClient,
+			baseURL+UraAnimeServiceGetFacetSummaryProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("GetFacetSummary")),
+			connect.WithClientOptions(opts...),
+		),
+		listReleaseYearCounts: connect.NewClient[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse](
+			httpClient,
+			baseURL+UraAnimeServiceListReleaseYearCountsProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("ListReleaseYearCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		getURL: connect.NewClient[v1.GetURLRequest, v1.GetURLResponse](
 			httpClient,
 			baseURL+UraAnimeServiceGetURLProcedure,
@@ -267,6 +298,9 @@ type uraAnimeServiceClient struct {
 	listUsedSeries         *connect.Client[v1.ListUsedSeriesRequest, v1.ListUsedSeriesResponse]
 	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
+	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
+	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
@@ -348,6 +382,21 @@ func (c *uraAnimeServiceClient) ListUsedYears(ctx context.Context, req *connect.
 	return c.listUsedYears.CallUnary(ctx, req)
 }
 
+// ListFacetStats calls media.uraanime.v1.UraAnimeService.ListFacetStats.
+func (c *uraAnimeServiceClient) ListFacetStats(ctx context.Context, req *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return c.listFacetStats.CallUnary(ctx, req)
+}
+
+// GetFacetSummary calls media.uraanime.v1.UraAnimeService.GetFacetSummary.
+func (c *uraAnimeServiceClient) GetFacetSummary(ctx context.Context, req *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return c.getFacetSummary.CallUnary(ctx, req)
+}
+
+// ListReleaseYearCounts calls media.uraanime.v1.UraAnimeService.ListReleaseYearCounts.
+func (c *uraAnimeServiceClient) ListReleaseYearCounts(ctx context.Context, req *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return c.listReleaseYearCounts.CallUnary(ctx, req)
+}
+
 // GetURL calls media.uraanime.v1.UraAnimeService.GetURL.
 func (c *uraAnimeServiceClient) GetURL(ctx context.Context, req *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
 	return c.getURL.CallUnary(ctx, req)
@@ -389,6 +438,10 @@ type UraAnimeServiceHandler interface {
 	ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error)
 	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
 	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
+	// 维度统计
+	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
+	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 单集 URL
 	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
 	// 统计变更
@@ -494,6 +547,24 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
+	uraAnimeServiceListFacetStatsHandler := connect.NewUnaryHandler(
+		UraAnimeServiceListFacetStatsProcedure,
+		svc.ListFacetStats,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("ListFacetStats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	uraAnimeServiceGetFacetSummaryHandler := connect.NewUnaryHandler(
+		UraAnimeServiceGetFacetSummaryProcedure,
+		svc.GetFacetSummary,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("GetFacetSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	uraAnimeServiceListReleaseYearCountsHandler := connect.NewUnaryHandler(
+		UraAnimeServiceListReleaseYearCountsProcedure,
+		svc.ListReleaseYearCounts,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("ListReleaseYearCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	uraAnimeServiceGetURLHandler := connect.NewUnaryHandler(
 		UraAnimeServiceGetURLProcedure,
 		svc.GetURL,
@@ -550,6 +621,12 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceListUsedMakersHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListUsedYearsProcedure:
 			uraAnimeServiceListUsedYearsHandler.ServeHTTP(w, r)
+		case UraAnimeServiceListFacetStatsProcedure:
+			uraAnimeServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case UraAnimeServiceGetFacetSummaryProcedure:
+			uraAnimeServiceGetFacetSummaryHandler.ServeHTTP(w, r)
+		case UraAnimeServiceListReleaseYearCountsProcedure:
+			uraAnimeServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceGetURLProcedure:
 			uraAnimeServiceGetURLHandler.ServeHTTP(w, r)
 		case UraAnimeServiceIncrementViewCountProcedure:
@@ -625,6 +702,18 @@ func (UnimplementedUraAnimeServiceHandler) ListUsedMakers(context.Context, *conn
 
 func (UnimplementedUraAnimeServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedYears is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.GetFacetSummary is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListReleaseYearCounts is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {

@@ -5,7 +5,7 @@
 //	HTTP 请求
 //	    ├─ /api/v2/*  →  CORS → REST 验签 → v2 BFF (Connect client 调下游 → 映射成契约 DTO)
 //	    ├─ /api/*     →  CORS → REST 验签 → v1 BFF (冻结)
-//	    ├─ /health
+//	    ├─ /health 与 /grpc.health.v1.Health/*  →  pkg/server 统一的健康检查
 //	    └─ 其余       →  404
 //
 // ⛔ 下游 RPC 不对外: 2026-09-30 删除了「旧 Connect 透传」(见 mux 装配处的说明)。
@@ -13,7 +13,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -25,9 +24,10 @@ import (
 	"github.com/bukahou/geass/internal/gateway/middleware"
 	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/redistarget"
+	"github.com/bukahou/geass/pkg/revocationstore"
 	"github.com/bukahou/geass/pkg/server"
 	"github.com/bukahou/gokit/localauth"
-	"github.com/bukahou/gokit/localauth/redisstore"
 
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
@@ -118,14 +118,17 @@ func run() int {
 	// ⚠️ 权限不在 token 里, 命中受限前缀时现查 (下游有 Redis 缓存)。
 	// ---- 吊销纪元 (批次三 D1) ----
 	//
-	// ⚠️ 构造失败【直接退出】而不是降级: 配了 redis 却连不上是部署错误。
-	// ⛔ 静默退化成"永远放行"的话, 改密/封禁会悄悄变回"最长 900 秒后生效",
-	// 而表现与一切正常完全一样。
-	//
-	// ⭐ 运行期故障才 fail-open —— 启动期配错要响。两个时刻, 两种责任人。
-	revocationStore, err := buildRevocationStore(cfg)
+	// Redis 可选 (见 pkg/revocationstore): 没配不启用; 配置写错拒绝启动;
+	// 配了但连不上 → 后台重连继续, 连上前判定放行并逐次留痕 (event=session.revocation_check_unavailable),
+	// 改密 / 封禁 / 登出对已签发 access token 退回「最长一个 access TTL 后生效」, 连上后自动恢复。
+	backgroundCtx, stopBackground := context.WithCancel(context.Background())
+	defer stopBackground()
+	revocationStore, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
+		Kind: cfg.RevocationStore, URL: cfg.RevocationRedisURL,
+		MasterName: cfg.RevocationRedisMaster, SentinelAddrs: cfg.RevocationRedisSentinels, DB: cfg.RevocationRedisDB,
+	}, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
 	if err != nil {
-		slog.Error("装配吊销纪元失败", "store", cfg.RevocationStore, "err", err)
+		slog.Error("吊销纪元配置错误, 拒绝启动", "store", cfg.RevocationStore, "err", err)
 		return 1
 	}
 	revocationChecker := localauth.NewRevocationChecker(revocationStore,
@@ -155,18 +158,15 @@ func run() int {
 		middleware.WithOptionalAuthPrefixes(cfg.RESTOptionalAuthPrefixList()),
 	)
 
-	// ---- 顶层 mux: 只有 /api/* (REST BFF) 与 /health ----
+	// ---- 顶层 mux: 只有 /api/* (REST BFF) ----
 	//
 	// ⛔ 2026-09-30 删除了「旧 Connect 透传」(原先挂在 "/" 上, 把下游 RPC 原样转发出去)。
 	// 它让 auth.v1.AuthService/Sign (任意签发 JWT)、user.v1.AuthService/LoginWithIdentity
 	// (凭第三方标识直接登录) 与 media.* (含成人内容) 在公网【不验签】可达 —— 规范检查实测 dev 可打通。
 	// 删除前确认过没有调用方: iOS 源码 / 契约 / 生成代码均无 Connect 路径, prod 近两天打到透传的请求全部失败。
 	// ⚠️ 不要再加回"兜底转发"路由: 对外只暴露契约里声明过的 REST 端点, 下游 RPC 只在集群内可达。
+	// 健康检查 (gRPC 健康协议与 GET /health) 由 pkg/server 统一挂在最外层, 这里不再单写。
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
 	// ⭐ v2 与 v1 并行。Go 1.22+ ServeMux 按【最长前缀】匹配,
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
@@ -190,26 +190,6 @@ func run() int {
 		return 1
 	}
 	return 0
-}
-
-// buildRevocationStore 按配置选实现 (Registry 风格, 与 media 的 buildCache 同构)。
-//
-// ⚠️ 返回 nil 是合法的("none") —— 那表示不启用, 退化成只靠 access TTL 兜底。
-// ⛔ 但它与"构造失败"是两回事: 前者是选择, 后者是错误。
-func buildRevocationStore(cfg config.Config) (localauth.RevocationStore, error) {
-	switch cfg.RevocationStore {
-	case "", "none":
-		return nil, nil
-	case "redis":
-		return redisstore.NewRedisRevocationStore(
-			cfg.RevocationRedisURL, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
-	case "redis-sentinel":
-		return redisstore.NewRedisSentinelRevocationStore(
-			cfg.RevocationRedisMaster, cfg.RevocationRedisSentinels, cfg.RevocationRedisDB,
-			cfg.RevocationKeyPrefix, cfg.RevocationTTL)
-	default:
-		return nil, fmt.Errorf("不支持的 RevocationStore: %s", cfg.RevocationStore)
-	}
 }
 
 // revocationAuditToSlog 把降级事件记成【可计数】的结构化日志。

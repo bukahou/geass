@@ -1,45 +1,60 @@
 "use client";
 
 /**
- * 作品页 / 播放页 (B 站番剧播放页式, 对照表 B4) —— 详情与播放同一页。
+ * 视频作品页 / 播放页 —— 详情与播放同一页 (私密作品页另有排法, 见 private/work; 两边共用这里的播放、进度、追 / 收藏几块)。
  *
- *   ┌──────────────────────────────┬──────────────┐
- *   │ 播放器 (未播放: 封面模糊 + ▶)  │ 选集 (可滚)   │
- *   │ 小海报 · 来源 · 标题 · 评分     │ 相关推荐      │
- *   │ 收藏 / 在追 · 简介 · 维度 · 标签│ (每组 6 张)   │
- *   │ 剧照 (网格 + 图集)             │              │
- *   └──────────────────────────────┴──────────────┘
+ *   头图 (封面 · 类别 · 标题 · 别名 · 宣传语 · 评分等 · 播放 / 追番 / 收藏)   ← 点了播放换成播放器 (PlayStage)
+ *   页内导航 (吸顶): 选集 · 简介 · 演职员 · 剧照 · 相关作品
+ *   ┌ 左列 ────────────────────────────────┐ ┌ 右列 ┐
+ *   │ 选集 (播放时不重复)                    │ │ 资料 │ (吸附)
+ *   │ 简介 + 标签        │ 演职员 / 制作     │ │      │
+ *   │ 剧照                                  │ └──────┘
+ *   └──────────────────────────────────────┘
+ *   相关作品 (各组并排)
  *
- * ⭐ 播放器始终在首屏 —— 这一页的主角是看片; 作品页不放横幅 (外壳按路径判断)。
- * ⭐ 播放状态在网址里 (?play=1&ep=3): 分享出去对方打开就是同一集; 换集用 replace, 后退回详情。
- * ⭐ 维度 (工作室 / 导演 / 社团 …) 可点 → 维度结果页; 标签可点 → 该类标签网格。
- * ⚠️ 详情一个端点一次给全; 推荐另起一次请求, 首屏不必等推荐算完。
+ * ⭐ 播放状态在网址里 (见 usePlayback); 播放器是浏览器原生控件 (见 VideoPlayer)。
+ * ⭐ 详情一个端点一次给全; 相关作品另起一次请求, 首屏不必等它。
+ * ⭐ 作品不存在 (接口回 not_found) ⇒ 全站的 404 页。
+ * ⚠️ 别名 / 宣传语 / 资料 / 演职员 / 横版剧照都是可选字段: 没有就不画那一块 (资料在没有 info 时用 facets 过渡)。
  */
-import Link from "next/link";
-import { Suspense, useCallback, useState } from "react";
-import { Play } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { notFound } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaDetail, MediaType, RelatedResponse } from "@/api/v2/generated/model";
-import { DeskCover, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
+import type { CardShape } from "@/components/browse/domain";
+import { ApiError } from "@/api/core/error";
+import { BlockSkeleton, ChipRow, ScopeChip, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import { facetHref } from "@/components/shell/routes";
-import { EpisodePanel } from "./EpisodePanel";
-import { RelatedPanel } from "./RelatedPanel";
+import { useCrumbs } from "@/components/shell/chrome";
+import { Credits, creditsTitleKey } from "./Credits";
+import { EpisodeGrid } from "./EpisodeGrid";
+import { Facts, useFactRows } from "./Facts";
+import { PlayStage } from "./PlayStage";
+import { RelatedFlow } from "./RelatedFlow";
 import { Stills } from "./Stills";
-import { VideoPlayer } from "./VideoPlayer";
-import { WorkActions } from "./WorkActions";
-import { episodeLabel, formatDuration, formatReleaseDate } from "./format";
+import { SubNav, type SubNavItem } from "./SubNav";
+import { usePlayback } from "./usePlayback";
+import { useWorkToggles } from "./WorkActions";
+import { WorkHero, WorkHeroSkeleton } from "./WorkHero";
+import { useOverflow } from "./useOverflow";
+import s from "./WorkBody.module.css";
 
 interface WorkViewProps {
   mediaType: MediaType;
   mediaId: number;
-  /** 取推荐的函数 —— 每类是不同的端点, 由路由层按类型给 */
+  /** 相关作品里这一类用哪种卡 (领域配置的 card) */
+  cardShape: CardShape;
+  /** 取相关作品的函数 —— 每类是不同的端点, 由路由层按类型给 */
   loadRelated?: (id: number) => Promise<RelatedResponse>;
   /** 标签点下去去哪 (视频: /video?type=&tag=) */
   tagHref?: (tagId: number) => string;
+  /** 这一类的浏览页 */
+  backHref: string;
 }
+
+/** not_found 是接口的稳定错误码 (⛔ 不比对报错文案) */
+const isNotFound = (e: unknown) => e instanceof ApiError && e.code === "not_found";
 
 export function WorkView(props: WorkViewProps) {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
@@ -50,191 +65,115 @@ export function WorkView(props: WorkViewProps) {
   );
 }
 
-function WorkContent({ mediaType, mediaId, loadRelated, tagHref }: WorkViewProps) {
-  const { state, reload } = useSection(() => getMediaDetail(mediaType, mediaId));
-  return (
-    <div className="watch">
-      <div className="w-main">
-        {state.status === "loading" && <WorkSkeleton mediaType={mediaType} />}
-        {state.status === "failed" && <SectionFailure onRetry={reload} />}
-        {state.status === "loaded" && <WorkBody detail={state.data} tagHref={tagHref} />}
-      </div>
-      <aside className="w-side">
-        {state.status === "loaded" && <EpisodeSlot detail={state.data} />}
-        {loadRelated && <RelatedPanel mediaType={mediaType} load={() => loadRelated(mediaId)} />}
-      </aside>
-    </div>
-  );
-}
-
-/** 当前集与换集 —— 左边的播放器与右边的选集面板共用同一份网址状态 */
-function usePlayback(detail: MediaDetail) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const { episodes, myState } = detail;
-  const playing = params.get("play") === "1";
-  const multi = episodes.length > 1;
-  const epParam = Number(params.get("ep"));
-  // 当前集: 网址指定的 → 上次看到的 → 第一集
-  const currentNum =
-    episodes.find((e) => e.num === epParam)?.num ?? episodes.find((e) => e.num === myState?.episode)?.num ?? episodes[0]?.num ?? null;
-  const play = useCallback(
-    (num: number | null) => {
-      const q = new URLSearchParams({ play: "1" });
-      if (multi && num !== null) q.set("ep", String(num));
-      // replace: 换集不该堆历史 (后退应回到详情而不是上一集); 不滚动 —— 播放器本来就在首屏
-      router.replace(`${pathname}?${q}`, { scroll: false });
-    },
-    [router, pathname, multi],
-  );
-  return { playing, multi, currentNum, play };
-}
-
-function EpisodeSlot({ detail }: { detail: MediaDetail }) {
-  const { playing, multi, currentNum, play } = usePlayback(detail);
-  if (!multi) return null;
-  return <EpisodePanel episodes={detail.episodes} current={currentNum} watched={detail.myState?.episode ?? null} playing={playing} onPick={play} />;
-}
-
-function WorkBody({ detail, tagHref }: { detail: MediaDetail; tagHref?: (tagId: number) => string }) {
-  const t = useTranslations("work");
+function WorkContent({ mediaType, mediaId, cardShape, loadRelated, tagHref, backHref }: WorkViewProps) {
   const typeLabel = useMediaTypeLabel();
+  const { state, reload } = useSection(
+    () => getMediaDetail(mediaType, mediaId).catch((e: unknown) => (isNotFound(e) ? null : Promise.reject(e))),
+    mediaId,
+  );
+  const title = state.status === "loaded" ? state.data?.card.title : undefined;
+  useCrumbs([{ label: typeLabel(mediaType), href: backHref }, ...(title ? [{ label: title }] : [])]);
+
+  if (state.status === "loading")
+    return (
+      <div aria-busy="true">
+        <WorkHeroSkeleton />
+        <div className={s.body}>
+          <BlockSkeleton height={220} />
+        </div>
+      </div>
+    );
+  if (state.status === "failed")
+    return (
+      <div className={s.failed}>
+        <SectionFailure onRetry={reload} />
+      </div>
+    );
+  if (!state.data) notFound();
+  return <WorkBody detail={state.data} cardShape={cardShape} loadRelated={loadRelated} tagHref={tagHref} backHref={backHref} />;
+}
+
+type WorkBodyProps = Pick<WorkViewProps, "cardShape" | "loadRelated" | "tagHref" | "backHref"> & { detail: MediaDetail };
+
+function WorkBody({ detail, cardShape, loadRelated, tagHref, backHref }: WorkBodyProps) {
+  const t = useTranslations("work");
   const { card, episodes, myState } = detail;
-  const { playing, multi, currentNum, play } = usePlayback(detail);
-  const current = episodes.find((e) => e.num === currentNum);
-  const next = episodes.find((e) => currentNum !== null && e.num > currentNum);
+  const pb = usePlayback(detail);
+  const toggles = useWorkToggles(card.mediaType, card.mediaId, myState);
+  const related = useSection<RelatedResponse | undefined>(() => (loadRelated ? loadRelated(card.mediaId) : Promise.resolve(undefined)), card.mediaId);
+  const facts = useFactRows(detail);
   const [descOpen, setDescOpen] = useState(false);
+  const [descRef, descOverflow] = useOverflow<HTMLParagraphElement>(detail.description);
 
-  // ⭐ 续播: 只有"正要播的就是上次那一集且没看完"才从上次的位置开始
-  const startAt =
-    myState && !myState.isCompleted && (!multi || myState.episode === currentNum) ? myState.watchedSeconds : undefined;
+  const watched = myState?.episode;
+  const seen = (num: number) => watched !== undefined && (num < watched || (num === watched && !!myState?.isCompleted));
+  const showEps = pb.multi && !pb.playing;
+  const credits = detail.credits ?? [];
+  const stills = detail.stills ?? [];
+  const hasIntro = !!detail.description || detail.tags.length > 0;
+  const hasRelated = related.state.status === "failed" || (related.state.status === "loaded" && !!related.state.data?.groups.some((g) => g.items.length));
+  const epsTotal = card.totalEpisodes && card.totalEpisodes > 1 ? card.totalEpisodes : episodes.length;
+  const epsSummary = [t("meta.eps", { n: epsTotal }), card.isCompleted === undefined ? null : t(card.isCompleted ? "completed" : "airing")].filter(Boolean).join(" · ");
 
-  const meta = [
-    card.year ? String(card.year) : null,
-    formatReleaseDate(detail.releaseDate, t),
-    card.totalEpisodes && card.totalEpisodes > 1 ? t(card.isCompleted ? "meta.completedEps" : "meta.ongoingEps", { n: card.totalEpisodes }) : null,
-    formatDuration(card.durationSeconds, t),
-    detail.sourceResolution ?? null,
-  ].filter(Boolean);
-  const facets = detail.facets.filter((f) => f.field !== "tag" && f.value);
-  const facetLabel = (f: (typeof facets)[number]) => (t.has(`facet.${f.field}`) ? t(`facet.${f.field}`) : f.label);
-  const cta = !episodes.length
-    ? t("unavailable")
-    : myState?.episode && !myState.isCompleted && myState.watchedSeconds
-      ? t("resumeEp", { ep: episodeLabel(myState.episode) })
-      : multi
-        ? t("fromFirst")
-        : t("play");
+  const nav: SubNavItem[] = [
+    showEps ? { id: "eps", label: t("nav.episodes"), count: episodes.length } : null,
+    hasIntro ? { id: "intro", label: t("nav.intro") } : null,
+    credits.length ? { id: "credits", label: t(`nav.${creditsTitleKey(credits)}`), count: credits.length } : null,
+    stills.length ? { id: "stills", label: t("nav.stills"), count: stills.length } : null,
+    hasRelated ? { id: "related", label: t("nav.related") } : null,
+  ].filter((x): x is SubNavItem => x !== null);
 
   return (
     <>
-      <div className="w-player">
-        {playing && current ? (
-          <VideoPlayer
-            key={current.url}
-            src={current.url}
-            target={{ mediaType: card.mediaType, mediaId: card.mediaId, episode: multi ? current.num : undefined }}
-            startAt={startAt}
-            onEnded={next ? () => play(next.num) : undefined}
-          />
-        ) : (
-          <button type="button" className="w-cta" disabled={!episodes.length} onClick={() => play(currentNum)}>
-            <span className="w-cta-bg" style={{ backgroundImage: card.coverUrl ? `url("${card.coverUrl}")` : undefined }} />
-            <span className="w-cta-ring">
-              <Play className="size-7 fill-current" />
-            </span>
-            <span className="relative">{cta}</span>
-          </button>
+      {pb.playing ? <PlayStage detail={detail} pb={pb} toggles={toggles} seen={seen} /> : <WorkHero detail={detail} pb={pb} toggles={toggles} backHref={backHref} />}
+      <SubNav items={nav} />
+      <div className={cn(s.body, facts.length === 0 && s.noSide)}>
+        <div className={s.left}>
+          {showEps && <EpisodeGrid id="eps" episodes={episodes} pb={pb} seen={seen} progressPercent={myState?.progressPercent} summary={epsSummary} />}
+          {(hasIntro || credits.length > 0) && (
+            <div className={cn(s.two, !(hasIntro && credits.length) && s.one)}>
+              {hasIntro && (
+                <section id="intro" className={s.blk}>
+                  <div className={s.blkH}>
+                    <h2>{t("nav.intro")}</h2>
+                  </div>
+                  {detail.description && (
+                    <>
+                      <p ref={descRef} className={cn(s.desc, !descOpen && s.clamp)}>
+                        {detail.description}
+                      </p>
+                      {(descOverflow || descOpen) && (
+                        <button type="button" className={s.more} onClick={() => setDescOpen((v) => !v)} aria-expanded={descOpen}>
+                          {t(descOpen ? "collapse" : "expand")}
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {detail.tags.length > 0 && (
+                    <div className={s.tags}>
+                      <ChipRow label={t("tags")}>
+                        {detail.tags.map((tag) => (
+                          <ScopeChip key={tag.id} href={tagHref?.(tag.id)}>
+                            {tag.name}
+                          </ScopeChip>
+                        ))}
+                      </ChipRow>
+                    </div>
+                  )}
+                </section>
+              )}
+              {credits.length > 0 && <Credits id="credits" credits={credits} mediaType={card.mediaType} />}
+            </div>
+          )}
+          {stills.length > 0 && <Stills id="stills" urls={stills} />}
+        </div>
+        {facts.length > 0 && (
+          <aside className={s.right}>
+            <Facts rows={facts} />
+          </aside>
         )}
       </div>
-
-      <section className="w-info">
-        <span className={cn("w-poster", coverAspect(card.mediaType) > 1 && "wide")}>
-          <DeskCover url={card.coverUrl} aspect={coverAspect(card.mediaType)} alt={card.title} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <div className="text-card-sub text-faint">
-            {typeLabel(card.mediaType)}
-            {facets[0] && (
-              <>
-                {" · "}
-                <Link href={facetHref(card.mediaType, facets[0].field, facets[0].value, facetLabel(facets[0]))} className="hover:text-accent-text">
-                  {facets[0].value}
-                </Link>
-              </>
-            )}
-          </div>
-          <h1 className="font-serif text-[26px] font-black leading-snug text-ink">{card.title}</h1>
-          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 text-caption text-muted">
-            {card.rating ? <span className="font-serif text-[20px] font-black text-accent-text">★ {card.rating.toFixed(1)}</span> : null}
-            {meta.map((m) => (
-              <span key={m}>{m}</span>
-            ))}
-          </div>
-          <WorkActions mediaType={card.mediaType} mediaId={card.mediaId} myState={myState} multiEpisode={multi} onPlay={() => play(currentNum)} showPlay={false} />
-          {detail.description && (
-            <p
-              className={cn("max-w-[80ch] cursor-pointer whitespace-pre-line text-caption leading-relaxed text-muted", !descOpen && "line-clamp-3")}
-              onClick={() => setDescOpen((v) => !v)}
-              title={t(descOpen ? "collapse" : "expand")}
-            >
-              {detail.description}
-            </p>
-          )}
-          {facets.length > 0 && (
-            <dl className="flex flex-wrap gap-x-6 gap-y-1.5 text-caption">
-              {facets.map((f) => (
-                <div key={`${f.field}-${f.value}`} className="flex gap-2">
-                  <dt className="text-faint">{facetLabel(f)}</dt>
-                  <dd className="text-ink">
-                    {(f.values?.length ? f.values : [f.value]).map((v, i) => (
-                      <span key={v}>
-                        {i > 0 && " / "}
-                        <Link href={facetHref(card.mediaType, f.field, v, facetLabel(f))} className="border-b-[0.5px] border-dashed border-line hover:text-accent-text">
-                          {v}
-                        </Link>
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {detail.tags.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
-              {detail.tags.map((tag) => (
-                <li key={tag.id}>
-                  {tagHref ? (
-                    <Link href={tagHref(tag.id)} className="inline-block rounded-full bg-sunken px-2.5 py-0.5 text-card-sub text-ink hover:bg-line">
-                      {tag.name}
-                    </Link>
-                  ) : (
-                    <span className="inline-block rounded-full bg-sunken px-2.5 py-0.5 text-card-sub text-ink">{tag.name}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      {detail.stills && detail.stills.length > 0 && <Stills urls={detail.stills} />}
+      <RelatedFlow id="related" shape={cardShape} state={related.state} onRetry={related.reload} />
     </>
-  );
-}
-
-function WorkSkeleton({ mediaType }: { mediaType: MediaType }) {
-  return (
-    <div className="flex flex-col gap-5" aria-busy="true">
-      <div className="skeleton aspect-video w-full rounded-card" />
-      <div className="flex gap-5">
-        <div className="skeleton w-28 shrink-0 rounded-cover" style={{ aspectRatio: coverAspect(mediaType) }} />
-        <div className="flex flex-1 flex-col gap-3">
-          <div className="skeleton h-7 w-2/3 rounded" />
-          <div className="skeleton h-4 w-1/2 rounded" />
-        </div>
-      </div>
-    </div>
   );
 }

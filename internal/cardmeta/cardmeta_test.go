@@ -1,0 +1,74 @@
+package cardmeta
+
+import (
+	"reflect"
+	"testing"
+
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
+	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+)
+
+// 逐类型取哪几项由 mediaclient 与网关的表驱动测试按两条路径各钉一遍; 这里只钉本包自己的约定。
+
+// nil 输入不崩, 也不凭空给出「未完结」—— 下游返回的切片里可能有 nil 元素。
+func Test副标题_nil输入是全零值(t *testing.T) {
+	cases := map[string]Meta{
+		"anime":     Anime(nil),
+		"drama":     Drama(nil),
+		"movie":     Movie(nil),
+		"av":        AV(nil),
+		"ura_anime": UraAnime(nil),
+		"threed":    Threed(nil),
+		"clip":      Clip(nil),
+	}
+	for name, m := range cases {
+		if !reflect.DeepEqual(m, Meta{}) {
+			t.Errorf("%s: nil 输入应得零值, 实际 %+v", name, m)
+		}
+	}
+}
+
+// IsCompleted 用 nil 表示「该类型不给」, false 表示「连载中」—— 两者必须分得开。
+func Test副标题_是否完结区分不给与连载中(t *testing.T) {
+	if m := Anime(&animev1.Anime{IsCompleted: false}); m.IsCompleted == nil || *m.IsCompleted {
+		t.Fatalf("连载中的动画应给出 false, 实际 %v", m.IsCompleted)
+	}
+	if m := Drama(&dramav1.Drama{IsCompleted: true}); m.IsCompleted == nil || !*m.IsCompleted {
+		t.Fatalf("完结的剧集应给出 true, 实际 %v", m.IsCompleted)
+	}
+	if m := Movie(&moviev1.Movie{Runtime: 100}); m.IsCompleted != nil {
+		t.Fatalf("电影不给是否完结, 实际 %v", *m.IsCompleted)
+	}
+}
+
+// 私密类型的卡片补充字段: 主演按库里的顺序拆开、最多 CastMax 个, castCount 是总人数; 番号与片名分开给。
+func Test私密补充字段(t *testing.T) {
+	m := AV(&avv1.AV{Code: "SSIS-936", Title: "片名", Actress: "A, B, A, C, D", Maker: "S1"})
+	if m.Code != "SSIS-936" || m.WorkTitle != "片名" || m.Maker != "S1" {
+		t.Fatalf("番号 / 片名 / 厂牌不符: %+v", m)
+	}
+	if !reflect.DeepEqual(m.Cast, []string{"A", "B", "C"}) || m.CastCount != 4 {
+		t.Fatalf("主演不符 (去重、保序、最多 %d 个): %v / %d", CastMax, m.Cast, m.CastCount)
+	}
+	if m := AV(&avv1.AV{Code: "X-1"}); m.Cast != nil || m.CastCount != 0 {
+		t.Fatalf("没有主演时不给: %+v", m)
+	}
+	if m := UraAnime(&uraanimev1.UraAnime{Maker: "M", Volume: 2, Series: "S"}); m.Maker != "M" || m.Volume != 2 || m.Series != "S" {
+		t.Fatalf("里番制作 / 卷号 / 系列不符: %+v", m)
+	}
+	if m := Threed(&threedv1.Threed{Studio: "St", Volume: 1, Series: "T"}); m.Maker != "St" || m.Volume != 1 || m.Series != "T" {
+		t.Fatalf("3D 工作室 / 卷号 / 系列不符: %+v", m)
+	}
+	// av 有系列列, 但卡片的 series 只给里番 / 3D (AV 的系列在资料行里, 卡片不写)
+	if m := AV(&avv1.AV{Code: "X-1", Series: "AVS"}); m.Series != "" {
+		t.Fatalf("AV 的卡片不给系列: %+v", m)
+	}
+	if m := Clip(&clipv1.Clip{Actors: "甲,乙"}); !reflect.DeepEqual(m.Cast, []string{"甲", "乙"}) || m.CastCount != 2 {
+		t.Fatalf("短剧出演不符: %+v", m)
+	}
+}

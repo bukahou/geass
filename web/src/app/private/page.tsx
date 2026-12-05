@@ -1,15 +1,14 @@
 "use client";
 
 /**
- * 私密首页 / 单类浏览 (/private 与 /private?type=)。
- * ⭐ 与视频领域用同一套通用组件, 差别只在 privateDomain 配置 (类型、取数、音声的子筛选)。
+ * 私密首页 / 分类页 (/private 与 /private?type=)。
+ *   首页  主打位 + 一排排 (private/home)
+ *   分类  头部 + 当前视图 (private/category; 音声是自己的一页)
  */
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { DomainBrowse } from "@/components/browse/DomainBrowse";
-import { DomainHome } from "@/components/browse/DomainHome";
-import { privateDomain } from "@/components/browse/domains";
-import { ChannelArea } from "@/components/shell/ChannelArea";
+import { PrivateCategory } from "@/components/private/category/PrivateCategory";
+import { PrivateHome } from "@/components/private/home/PrivateHome";
 
 export default function Page() {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
@@ -21,10 +20,5 @@ export default function Page() {
 }
 
 function PrivateContent() {
-  return useSearchParams().get("type") ? <DomainBrowse domain={privateDomain} /> : (
-    <>
-      <ChannelArea domain="private" />
-      <DomainHome domain={privateDomain} />
-    </>
-  );
+  return useSearchParams().get("type") ? <PrivateCategory /> : <PrivateHome />;
 }

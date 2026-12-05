@@ -9,7 +9,7 @@ import { toErrorMessage } from "@/api/client";
 import { fmtNum } from "@/lib/format";
 
 const ORDERS = [
-  { key: "view", label: "观看榜" },
+  { key: "view", label: "观看人数榜" },
   { key: "favorite", label: "收藏榜" },
   { key: "conversion", label: "转化率榜" },
 ] as const;
@@ -53,7 +53,7 @@ export default function RankingPage() {
               <thead>
                 <tr className="text-left text-xs" style={{ color: "var(--text-dim)" }}>
                   <th className="pb-2 w-10">#</th><th className="pb-2">标题</th>
-                  <th className="pb-2 text-right">观看</th><th className="pb-2 text-right">收藏</th>
+                  <th className="pb-2 text-right">观看人数</th><th className="pb-2 text-right">收藏</th>
                   <th className="pb-2 text-right">转化率</th>
                 </tr>
               </thead>

@@ -71,10 +71,16 @@ type Service interface {
 	// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 用于"在用标签"筛选器。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图完整 URL。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
 
-	ListUsedSeasons(ctx context.Context) ([]string, error)
+	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。无业务处理, 透传 repo。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
+
+	// ListTopStudios 作品最多的几个工作室 + 配图完整 URL; limit <= 0 时取 topStudiosDefault 个。
+	ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error)
+
+	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
@@ -281,7 +287,7 @@ func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 	return s.repo.ListUsedTagIDs(ctx)
 }
 
-func (s *service) ListUsedSeasons(ctx context.Context) ([]string, error) {
+func (s *service) ListUsedSeasons(ctx context.Context) ([]SeasonCount, error) {
 	return s.repo.ListUsedSeasons(ctx)
 }
 
@@ -373,7 +379,33 @@ func (s *service) buildEpisodeURL(a *Anime, episodeNum int32) string {
 	return s.urlBuilder.BuildMultiEpisodeURL(a.MediaFolder, a.MediaFormat, episodeNum)
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数; 配图路径拼成完整 URL (与封面同一个 URLBuilder)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	rows, err := s.repo.ListUsedTagCounts(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	return shared.TagImagesToURLs(rows, s.urlBuilder), nil
+}
+
+func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return s.repo.ListReleaseYearCounts(ctx)
+}
+
+// topStudiosDefault 是 ListTopStudios 未给 limit 时取的个数 (proto 约定 <=0 按 8)。
+const topStudiosDefault = 8
+
+// ListTopStudios 见接口注释。
+func (s *service) ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error) {
+	if limit <= 0 {
+		limit = topStudiosDefault
+	}
+	rows, err := s.repo.ListTopStudios(ctx, limit)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].Image = s.urlBuilder.BuildCoverURL(rows[i].Image)
+	}
+	return rows, nil
 }

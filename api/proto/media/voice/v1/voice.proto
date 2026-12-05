@@ -7,6 +7,7 @@ syntax = "proto3";
 package media.voice.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -72,16 +73,84 @@ message ListByOrderRequest {
   int32 page_size = 3;
   // 可选过滤: audio_drama / hanmai。空串 = 不过滤 (⭐ 向后兼容, 老调用方行为不变)。
   string voice_type = 4;
+  // 可选: 只要不成系列的单篇 (没有系列名, 或系列里只有这一集)。false = 不过滤。
+  bool singles_only = 5;
+  // 可选: 只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 ListByAuthor 同一条件)。空串 = 不过滤。
+  string author = 6;
 }
 message ListByOrderResponse { Page page = 1; }
 
-// ListBySeries: series 【精确匹配】, 按 episode_no 升序 —— 系列内是有先后的。
+// ListBySeries: series 【精确匹配】, 按 episode_no 升序 (没有集号的排最后, 同号 id 正序) —— 系列内是有先后的。
 message ListBySeriesRequest {
   string series = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListBySeriesResponse { Page page = 1; }
+
+// ListByAuthor: 这位作者参与的全部音声。
+//
+// ⭐ author 列是「、」拼接的多人串 (「小烟、小琳」), 匹配按「、」拆开后精确比较 ——
+// 子串匹配会让「小烟」命中名字里含「小烟」的另一个人。排序与 ListByOrder 相同 (系列聚合 + 组内集号正序)。
+message ListByAuthorRequest {
+  string author = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
+}
+message ListByAuthorResponse { Page page = 1; }
+
+// ListAuthorOthers: 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)。
+//
+// ⭐ 作者串按「、」拆开 (拆法与 ListByAuthor / 维度统计同一份), 与其中【任一位】相同即算;
+// 不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 ListByAuthor。
+// 这一集不存在或没有作者 → 空页。
+message ListAuthorOthersRequest {
+  int64 id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListAuthorOthersResponse { Page page = 1; }
+
+// ListSeries: 成系列 (两集以上) 的系列清单, 按集数从多到少 (同数按系列名升序)。
+message ListSeriesRequest {
+  // 可选过滤, 同 ListByOrderRequest; 系列按它【第一集】的类型判。
+  string voice_type = 1;
+  // 可选: 只要这位作者参与的系列 (按第一集的作者串判, 拆法同 ListByAuthor)。
+  string author = 2;
+}
+message SeriesSummary {
+  string series = 1;
+  // 第一集 (集号最小, 同集号 id 最小) 的作者串。
+  string author = 2;
+  int32 episode_count = 3;
+  // 各集时长之和 (秒)。
+  int32 total_duration_sec = 4;
+  int64 first_episode_id = 5;
+}
+message ListSeriesResponse { repeated SeriesSummary items = 1; }
+
+// ListFacetStats: 维度取值 + 作品数, (count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
+// ⚠️ 音声没有封面也没有发行日: image_url 恒为空串, 年份跨度恒为 0。
+message ListFacetStatsRequest {
+  media.facet.v1.Dim dim = 1;
+  int32 limit = 2;   // <=0 = 全部
+  string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
+}
+message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
+
+// GetFacetSummary: 维度取值的说明 (部数 / 一起合作的作者 / 题材; 没有年份与厂牌)。
+message GetFacetSummaryRequest {
+  media.facet.v1.Dim dim = 1;
+  // 列维度的取值 (DIM_TAG 时不用)。
+  string value = 2;
+  // 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+  repeated int64 tag_ids = 3;
+}
+message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 
 // SearchByKeyword: title / author / description 三列 LIKE。
 // ⭐ 搜简介是 voice 独有的: 没有封面、标题短、标签不准 ⇒ 简介是唯一可靠的检索面。
@@ -126,6 +195,11 @@ service VoiceService {
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
   rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
+  rpc ListByAuthor(ListByAuthorRequest) returns (ListByAuthorResponse);
+  rpc ListAuthorOthers(ListAuthorOthersRequest) returns (ListAuthorOthersResponse);
+  rpc ListSeries(ListSeriesRequest) returns (ListSeriesResponse);
+  rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
+  rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse);

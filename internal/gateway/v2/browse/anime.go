@@ -14,28 +14,23 @@ import (
 
 // ListAnimeSeasons GET /api/v2/browse/anime/seasons — 在用季度清单 (新到旧)。
 //
-// 下游 ListUsedSeasons 返回的是 "2026夏" 这样的中文串 (实测 46 个季度、零空值),
-// 这里翻译成契约的 (year, season)。⚠️ 翻译只在 shared 里发生。
-//
-// ⚠️ count 需要每季度一次查询才拿得到, 而这个端点只是"跳到季度"的目录 ——
-// 为一个目录打 46 次下游不值得。⇒ count 恒为 0, 契约里它是 required 但语义是
-// "未知"; 客户端不该用它做判断。⛔ 若将来真要 count, 应在 media 侧加一个
-// ListSeasonCounts 一次返回, 不是在网关循环。
+// 下游 ListUsedSeasons 返回 "2026夏" 这样的中文串与每季作品数 (一条 GROUP BY),
+// 这里翻译成契约的 (year, season, count)。⚠️ 翻译只在 shared 里发生。
 func (h *Handler) ListAnimeSeasons(ctx context.Context, _ api.ListAnimeSeasonsRequestObject) (api.ListAnimeSeasonsResponseObject, error) {
 	resp, err := h.media.Anime.ListUsedSeasons(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedSeasonsRequest{}))
 	if err != nil {
 		return nil, err
 	}
-	raw := resp.Msg.GetSeasons()
+	raw := resp.Msg.GetItems()
 	items := make([]api.SeasonRef, 0, len(raw))
-	for _, key := range raw {
-		y, s, ok := shared.ParseSeasonKey(key)
+	for _, sc := range raw {
+		y, s, ok := shared.ParseSeasonKey(sc.GetSeason())
 		if !ok {
 			// DB 里混进别的写法时跳过该条, ⛔ 不报错 ——
 			// 一条脏数据不该让整个季度目录打不开。
 			continue
 		}
-		items = append(items, api.SeasonRef{Year: y, Season: api.Season(s), Count: 0})
+		items = append(items, api.SeasonRef{Year: y, Season: api.Season(s), Count: int(sc.GetCount())})
 	}
 	// 新到旧。⚠️ 下游的顺序不做保证, 这里显式排。
 	sort.Slice(items, func(i, j int) bool {
@@ -164,10 +159,6 @@ func orderField(o *api.AnimeQueryV2InputOrder) animev1.OrderField {
 	switch *o {
 	case api.AnimeQueryV2InputOrderRatingDesc:
 		return animev1.OrderField_ORDER_FIELD_RATING
-	case api.AnimeQueryV2InputOrderViewDesc:
-		return animev1.OrderField_ORDER_FIELD_VIEW_COUNT
-	case api.AnimeQueryV2InputOrderFavoriteDesc:
-		return animev1.OrderField_ORDER_FIELD_FAVORITE_COUNT
 	default:
 		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
 	}

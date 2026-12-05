@@ -12,6 +12,7 @@
 package avv1
 
 import (
+	v1 "github.com/bukahou/geass/gen/media/facet/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -105,10 +106,13 @@ type AV struct {
 	// 2026-08-23 DB 扩列后新增 (JavBus / r18.dev 元数据)。
 	// dmm_cid / stills_count 是内部实现细节 (图片 URL 构造参数), 故意不出契约:
 	// 剧照以拼好的完整 URL 列表出现在 AVDetail.still_urls。
-	TitleEn       string `protobuf:"bytes,15,opt,name=title_en,json=titleEn,proto3" json:"title_en,omitempty"` // 英文标题 (r18.dev)
-	Label         string `protobuf:"bytes,16,opt,name=label,proto3" json:"label,omitempty"`                    // レーベル (与 maker 是两个维度: 1 maker 多 label)
-	Series        string `protobuf:"bytes,17,opt,name=series,proto3" json:"series,omitempty"`                  // シリーズ
-	Director      string `protobuf:"bytes,18,opt,name=director,proto3" json:"director,omitempty"`              // 監督
+	TitleEn  string `protobuf:"bytes,15,opt,name=title_en,json=titleEn,proto3" json:"title_en,omitempty"` // 英文标题 (r18.dev)
+	Label    string `protobuf:"bytes,16,opt,name=label,proto3" json:"label,omitempty"`                    // レーベル (与 maker 是两个维度: 1 maker 多 label)
+	Series   string `protobuf:"bytes,17,opt,name=series,proto3" json:"series,omitempty"`                  // シリーズ
+	Director string `protobuf:"bytes,18,opt,name=director,proto3" json:"director,omitempty"`              // 監督
+	// 第一张剧照的完整 URL (卡片的横版图); 没有剧照时为空串。
+	// 剧照的路径约定只在本模块里 (与 AVDetail.still_urls 同一出处), 调用方只拿成品 URL。
+	BackdropUrl   string `protobuf:"bytes,19,opt,name=backdrop_url,json=backdropUrl,proto3" json:"backdrop_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -251,6 +255,13 @@ func (x *AV) GetSeries() string {
 func (x *AV) GetDirector() string {
 	if x != nil {
 		return x.Director
+	}
+	return ""
+}
+
+func (x *AV) GetBackdropUrl() string {
+	if x != nil {
+		return x.BackdropUrl
 	}
 	return ""
 }
@@ -757,10 +768,12 @@ func (x *ListAllResponse) GetPage() *Page {
 
 // ListByActress: av 独有, 模糊匹配 (多演员场景)。
 type ListByActressRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Actress       string                 `protobuf:"bytes,1,opt,name=actress,proto3" json:"actress,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Actress  string                 `protobuf:"bytes,1,opt,name=actress,proto3" json:"actress,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 可选: 再按标签筛 (AND, 同时含全部); 空 = 不加这个条件。
+	TagIds        []int64 `protobuf:"varint,4,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -816,6 +829,13 @@ func (x *ListByActressRequest) GetPageSize() int32 {
 	return 0
 }
 
+func (x *ListByActressRequest) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
 type ListByActressResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
@@ -862,10 +882,12 @@ func (x *ListByActressResponse) GetPage() *Page {
 
 // ListByMaker: av 独有, 制造商筛选。
 type ListByMakerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Maker         string                 `protobuf:"bytes,1,opt,name=maker,proto3" json:"maker,omitempty"`
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Maker    string                 `protobuf:"bytes,1,opt,name=maker,proto3" json:"maker,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+	TagIds        []int64 `protobuf:"varint,4,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -921,6 +943,13 @@ func (x *ListByMakerRequest) GetPageSize() int32 {
 	return 0
 }
 
+func (x *ListByMakerRequest) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
 type ListByMakerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
@@ -965,6 +994,123 @@ func (x *ListByMakerResponse) GetPage() *Page {
 	return nil
 }
 
+// ListBySeries: series 【精确匹配】, 按发行日正序 (同日 id 正序) —— 系列有先后, 且 av 没有卷号。
+//
+// ⚠️ 精确而非 LIKE: 系列名是数据源给的完整串, 子串匹配会把一个系列与名字包含它的另一个系列混在一起
+// (devdb 实测有 2 组这样的系列名)。
+type ListBySeriesRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Series   string                 `protobuf:"bytes,1,opt,name=series,proto3" json:"series,omitempty"`
+	Page     int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+	TagIds        []int64 `protobuf:"varint,4,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBySeriesRequest) Reset() {
+	*x = ListBySeriesRequest{}
+	mi := &file_media_av_v1_av_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBySeriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBySeriesRequest) ProtoMessage() {}
+
+func (x *ListBySeriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBySeriesRequest.ProtoReflect.Descriptor instead.
+func (*ListBySeriesRequest) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListBySeriesRequest) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
+}
+
+func (x *ListBySeriesRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *ListBySeriesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListBySeriesRequest) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+type ListBySeriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBySeriesResponse) Reset() {
+	*x = ListBySeriesResponse{}
+	mi := &file_media_av_v1_av_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBySeriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBySeriesResponse) ProtoMessage() {}
+
+func (x *ListBySeriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBySeriesResponse.ProtoReflect.Descriptor instead.
+func (*ListBySeriesResponse) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListBySeriesResponse) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type ListByYearRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Year          string                 `protobuf:"bytes,1,opt,name=year,proto3" json:"year,omitempty"`
@@ -976,7 +1122,7 @@ type ListByYearRequest struct {
 
 func (x *ListByYearRequest) Reset() {
 	*x = ListByYearRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[15]
+	mi := &file_media_av_v1_av_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +1134,7 @@ func (x *ListByYearRequest) String() string {
 func (*ListByYearRequest) ProtoMessage() {}
 
 func (x *ListByYearRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[15]
+	mi := &file_media_av_v1_av_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +1147,7 @@ func (x *ListByYearRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByYearRequest.ProtoReflect.Descriptor instead.
 func (*ListByYearRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{15}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListByYearRequest) GetYear() string {
@@ -1034,7 +1180,7 @@ type ListByYearResponse struct {
 
 func (x *ListByYearResponse) Reset() {
 	*x = ListByYearResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[16]
+	mi := &file_media_av_v1_av_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1192,7 @@ func (x *ListByYearResponse) String() string {
 func (*ListByYearResponse) ProtoMessage() {}
 
 func (x *ListByYearResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[16]
+	mi := &file_media_av_v1_av_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1205,7 @@ func (x *ListByYearResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByYearResponse.ProtoReflect.Descriptor instead.
 func (*ListByYearResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{16}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListByYearResponse) GetPage() *Page {
@@ -1069,7 +1215,7 @@ func (x *ListByYearResponse) GetPage() *Page {
 	return nil
 }
 
-// SearchByKeyword: 跨 code / title / actress **三列** OR 模糊。
+// SearchByKeyword: 跨 code / title / actress / series / maker 五列 OR 模糊。
 type SearchByKeywordRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Keyword       string                 `protobuf:"bytes,1,opt,name=keyword,proto3" json:"keyword,omitempty"`
@@ -1081,7 +1227,7 @@ type SearchByKeywordRequest struct {
 
 func (x *SearchByKeywordRequest) Reset() {
 	*x = SearchByKeywordRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[17]
+	mi := &file_media_av_v1_av_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1093,7 +1239,7 @@ func (x *SearchByKeywordRequest) String() string {
 func (*SearchByKeywordRequest) ProtoMessage() {}
 
 func (x *SearchByKeywordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[17]
+	mi := &file_media_av_v1_av_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1106,7 +1252,7 @@ func (x *SearchByKeywordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchByKeywordRequest.ProtoReflect.Descriptor instead.
 func (*SearchByKeywordRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{17}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SearchByKeywordRequest) GetKeyword() string {
@@ -1139,7 +1285,7 @@ type SearchByKeywordResponse struct {
 
 func (x *SearchByKeywordResponse) Reset() {
 	*x = SearchByKeywordResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[18]
+	mi := &file_media_av_v1_av_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +1297,7 @@ func (x *SearchByKeywordResponse) String() string {
 func (*SearchByKeywordResponse) ProtoMessage() {}
 
 func (x *SearchByKeywordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[18]
+	mi := &file_media_av_v1_av_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,7 +1310,7 @@ func (x *SearchByKeywordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchByKeywordResponse.ProtoReflect.Descriptor instead.
 func (*SearchByKeywordResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{18}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SearchByKeywordResponse) GetPage() *Page {
@@ -1185,7 +1331,7 @@ type ListByOrderRequest struct {
 
 func (x *ListByOrderRequest) Reset() {
 	*x = ListByOrderRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[19]
+	mi := &file_media_av_v1_av_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1197,7 +1343,7 @@ func (x *ListByOrderRequest) String() string {
 func (*ListByOrderRequest) ProtoMessage() {}
 
 func (x *ListByOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[19]
+	mi := &file_media_av_v1_av_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1210,7 +1356,7 @@ func (x *ListByOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByOrderRequest.ProtoReflect.Descriptor instead.
 func (*ListByOrderRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{19}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListByOrderRequest) GetOrderBy() OrderField {
@@ -1243,7 +1389,7 @@ type ListByOrderResponse struct {
 
 func (x *ListByOrderResponse) Reset() {
 	*x = ListByOrderResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[20]
+	mi := &file_media_av_v1_av_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1255,7 +1401,7 @@ func (x *ListByOrderResponse) String() string {
 func (*ListByOrderResponse) ProtoMessage() {}
 
 func (x *ListByOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[20]
+	mi := &file_media_av_v1_av_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1268,7 +1414,7 @@ func (x *ListByOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByOrderResponse.ProtoReflect.Descriptor instead.
 func (*ListByOrderResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{20}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListByOrderResponse) GetPage() *Page {
@@ -1289,7 +1435,7 @@ type ListByTagsRequest struct {
 
 func (x *ListByTagsRequest) Reset() {
 	*x = ListByTagsRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[21]
+	mi := &file_media_av_v1_av_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +1447,7 @@ func (x *ListByTagsRequest) String() string {
 func (*ListByTagsRequest) ProtoMessage() {}
 
 func (x *ListByTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[21]
+	mi := &file_media_av_v1_av_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +1460,7 @@ func (x *ListByTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByTagsRequest.ProtoReflect.Descriptor instead.
 func (*ListByTagsRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{21}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListByTagsRequest) GetTagIds() []int64 {
@@ -1347,7 +1493,7 @@ type ListByTagsResponse struct {
 
 func (x *ListByTagsResponse) Reset() {
 	*x = ListByTagsResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[22]
+	mi := &file_media_av_v1_av_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1505,7 @@ func (x *ListByTagsResponse) String() string {
 func (*ListByTagsResponse) ProtoMessage() {}
 
 func (x *ListByTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[22]
+	mi := &file_media_av_v1_av_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1518,7 @@ func (x *ListByTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByTagsResponse.ProtoReflect.Descriptor instead.
 func (*ListByTagsResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{22}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListByTagsResponse) GetPage() *Page {
@@ -1389,7 +1535,7 @@ type QueryRequest struct {
 	Actress       string                 `protobuf:"bytes,2,opt,name=actress,proto3" json:"actress,omitempty"`                                             // actress 模糊
 	Maker         string                 `protobuf:"bytes,3,opt,name=maker,proto3" json:"maker,omitempty"`                                                 // maker 模糊
 	Year          string                 `protobuf:"bytes,4,opt,name=year,proto3" json:"year,omitempty"`                                                   // YEAR(release_date) 精确
-	Keyword       string                 `protobuf:"bytes,5,opt,name=keyword,proto3" json:"keyword,omitempty"`                                             // code/title/actress 多列模糊
+	Keyword       string                 `protobuf:"bytes,5,opt,name=keyword,proto3" json:"keyword,omitempty"`                                             // 与 SearchByKeyword 同一组列模糊
 	OrderBy       OrderField             `protobuf:"varint,6,opt,name=order_by,json=orderBy,proto3,enum=media.av.v1.OrderField" json:"order_by,omitempty"` // 排序 (默认 release_date)
 	Page          int32                  `protobuf:"varint,7,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,8,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -1399,7 +1545,7 @@ type QueryRequest struct {
 
 func (x *QueryRequest) Reset() {
 	*x = QueryRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[23]
+	mi := &file_media_av_v1_av_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1557,7 @@ func (x *QueryRequest) String() string {
 func (*QueryRequest) ProtoMessage() {}
 
 func (x *QueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[23]
+	mi := &file_media_av_v1_av_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1570,7 @@ func (x *QueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryRequest.ProtoReflect.Descriptor instead.
 func (*QueryRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{23}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *QueryRequest) GetTagIds() []int64 {
@@ -1492,7 +1638,7 @@ type QueryResponse struct {
 
 func (x *QueryResponse) Reset() {
 	*x = QueryResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[24]
+	mi := &file_media_av_v1_av_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1504,7 +1650,7 @@ func (x *QueryResponse) String() string {
 func (*QueryResponse) ProtoMessage() {}
 
 func (x *QueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[24]
+	mi := &file_media_av_v1_av_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1517,7 +1663,7 @@ func (x *QueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueryResponse.ProtoReflect.Descriptor instead.
 func (*QueryResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{24}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *QueryResponse) GetPage() *Page {
@@ -1537,7 +1683,7 @@ type GetURLRequest struct {
 
 func (x *GetURLRequest) Reset() {
 	*x = GetURLRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[25]
+	mi := &file_media_av_v1_av_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1549,7 +1695,7 @@ func (x *GetURLRequest) String() string {
 func (*GetURLRequest) ProtoMessage() {}
 
 func (x *GetURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[25]
+	mi := &file_media_av_v1_av_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1562,7 +1708,7 @@ func (x *GetURLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetURLRequest.ProtoReflect.Descriptor instead.
 func (*GetURLRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{25}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetURLRequest) GetId() int64 {
@@ -1581,7 +1727,7 @@ type GetURLResponse struct {
 
 func (x *GetURLResponse) Reset() {
 	*x = GetURLResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[26]
+	mi := &file_media_av_v1_av_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1593,7 +1739,7 @@ func (x *GetURLResponse) String() string {
 func (*GetURLResponse) ProtoMessage() {}
 
 func (x *GetURLResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[26]
+	mi := &file_media_av_v1_av_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1606,7 +1752,7 @@ func (x *GetURLResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetURLResponse.ProtoReflect.Descriptor instead.
 func (*GetURLResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{26}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetURLResponse) GetUrl() string {
@@ -1626,7 +1772,7 @@ type ListUsedTagIDsRequest struct {
 
 func (x *ListUsedTagIDsRequest) Reset() {
 	*x = ListUsedTagIDsRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[27]
+	mi := &file_media_av_v1_av_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1638,7 +1784,7 @@ func (x *ListUsedTagIDsRequest) String() string {
 func (*ListUsedTagIDsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[27]
+	mi := &file_media_av_v1_av_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1651,7 +1797,7 @@ func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagIDsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{27}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{29}
 }
 
 type ListUsedTagIDsResponse struct {
@@ -1663,7 +1809,7 @@ type ListUsedTagIDsResponse struct {
 
 func (x *ListUsedTagIDsResponse) Reset() {
 	*x = ListUsedTagIDsResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[28]
+	mi := &file_media_av_v1_av_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1821,7 @@ func (x *ListUsedTagIDsResponse) String() string {
 func (*ListUsedTagIDsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[28]
+	mi := &file_media_av_v1_av_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1834,7 @@ func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagIDsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{28}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListUsedTagIDsResponse) GetTagIds() []int64 {
@@ -1717,7 +1863,7 @@ type ListUsedTagCountsRequest struct {
 
 func (x *ListUsedTagCountsRequest) Reset() {
 	*x = ListUsedTagCountsRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[29]
+	mi := &file_media_av_v1_av_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1729,7 +1875,7 @@ func (x *ListUsedTagCountsRequest) String() string {
 func (*ListUsedTagCountsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[29]
+	mi := &file_media_av_v1_av_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1742,7 +1888,7 @@ func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{29}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListUsedTagCountsRequest) GetLimit() int32 {
@@ -1753,16 +1899,18 @@ func (x *ListUsedTagCountsRequest) GetLimit() int32 {
 }
 
 type TagCount struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagId         int64                  `protobuf:"varint,1,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
-	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	TagId int64                  `protobuf:"varint,1,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
+	Count int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// 配图完整 URL: 这个标签下最新发布 (同日 id 最大) 那部的第一张剧照, 没有剧照取封面; 都没有为空串。
+	ImageUrl      string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TagCount) Reset() {
 	*x = TagCount{}
-	mi := &file_media_av_v1_av_proto_msgTypes[30]
+	mi := &file_media_av_v1_av_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1774,7 +1922,7 @@ func (x *TagCount) String() string {
 func (*TagCount) ProtoMessage() {}
 
 func (x *TagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[30]
+	mi := &file_media_av_v1_av_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1787,7 +1935,7 @@ func (x *TagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagCount.ProtoReflect.Descriptor instead.
 func (*TagCount) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{30}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *TagCount) GetTagId() int64 {
@@ -1804,6 +1952,13 @@ func (x *TagCount) GetCount() int32 {
 	return 0
 }
 
+func (x *TagCount) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
 type ListUsedTagCountsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*TagCount            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -1813,7 +1968,7 @@ type ListUsedTagCountsResponse struct {
 
 func (x *ListUsedTagCountsResponse) Reset() {
 	*x = ListUsedTagCountsResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[31]
+	mi := &file_media_av_v1_av_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1825,7 +1980,7 @@ func (x *ListUsedTagCountsResponse) String() string {
 func (*ListUsedTagCountsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[31]
+	mi := &file_media_av_v1_av_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1838,7 +1993,7 @@ func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{31}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListUsedTagCountsResponse) GetItems() []*TagCount {
@@ -1858,7 +2013,7 @@ type ListActressesRequest struct {
 
 func (x *ListActressesRequest) Reset() {
 	*x = ListActressesRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[32]
+	mi := &file_media_av_v1_av_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2025,7 @@ func (x *ListActressesRequest) String() string {
 func (*ListActressesRequest) ProtoMessage() {}
 
 func (x *ListActressesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[32]
+	mi := &file_media_av_v1_av_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +2038,7 @@ func (x *ListActressesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActressesRequest.ProtoReflect.Descriptor instead.
 func (*ListActressesRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{32}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{34}
 }
 
 type ListActressesResponse struct {
@@ -1895,7 +2050,7 @@ type ListActressesResponse struct {
 
 func (x *ListActressesResponse) Reset() {
 	*x = ListActressesResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[33]
+	mi := &file_media_av_v1_av_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1907,7 +2062,7 @@ func (x *ListActressesResponse) String() string {
 func (*ListActressesResponse) ProtoMessage() {}
 
 func (x *ListActressesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[33]
+	mi := &file_media_av_v1_av_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1920,7 +2075,7 @@ func (x *ListActressesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActressesResponse.ProtoReflect.Descriptor instead.
 func (*ListActressesResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{33}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListActressesResponse) GetActresses() []string {
@@ -1947,7 +2102,7 @@ type ListActressCountsRequest struct {
 
 func (x *ListActressCountsRequest) Reset() {
 	*x = ListActressCountsRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[34]
+	mi := &file_media_av_v1_av_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1959,7 +2114,7 @@ func (x *ListActressCountsRequest) String() string {
 func (*ListActressCountsRequest) ProtoMessage() {}
 
 func (x *ListActressCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[34]
+	mi := &file_media_av_v1_av_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1972,7 +2127,7 @@ func (x *ListActressCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActressCountsRequest.ProtoReflect.Descriptor instead.
 func (*ListActressCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{34}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListActressCountsRequest) GetLimit() int32 {
@@ -1983,16 +2138,18 @@ func (x *ListActressCountsRequest) GetLimit() int32 {
 }
 
 type ActressCount struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Count int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	// 她最新发布那部的封面完整 URL; 没有封面为空串。
+	ImageUrl      string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ActressCount) Reset() {
 	*x = ActressCount{}
-	mi := &file_media_av_v1_av_proto_msgTypes[35]
+	mi := &file_media_av_v1_av_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2004,7 +2161,7 @@ func (x *ActressCount) String() string {
 func (*ActressCount) ProtoMessage() {}
 
 func (x *ActressCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[35]
+	mi := &file_media_av_v1_av_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2017,7 +2174,7 @@ func (x *ActressCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActressCount.ProtoReflect.Descriptor instead.
 func (*ActressCount) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{35}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ActressCount) GetName() string {
@@ -2034,6 +2191,13 @@ func (x *ActressCount) GetCount() int32 {
 	return 0
 }
 
+func (x *ActressCount) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
 type ListActressCountsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Items         []*ActressCount        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
@@ -2043,7 +2207,7 @@ type ListActressCountsResponse struct {
 
 func (x *ListActressCountsResponse) Reset() {
 	*x = ListActressCountsResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[36]
+	mi := &file_media_av_v1_av_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2055,7 +2219,7 @@ func (x *ListActressCountsResponse) String() string {
 func (*ListActressCountsResponse) ProtoMessage() {}
 
 func (x *ListActressCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[36]
+	mi := &file_media_av_v1_av_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2068,7 +2232,7 @@ func (x *ListActressCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActressCountsResponse.ProtoReflect.Descriptor instead.
 func (*ListActressCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{36}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListActressCountsResponse) GetItems() []*ActressCount {
@@ -2087,7 +2251,7 @@ type ListUsedMakersRequest struct {
 
 func (x *ListUsedMakersRequest) Reset() {
 	*x = ListUsedMakersRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[37]
+	mi := &file_media_av_v1_av_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +2263,7 @@ func (x *ListUsedMakersRequest) String() string {
 func (*ListUsedMakersRequest) ProtoMessage() {}
 
 func (x *ListUsedMakersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[37]
+	mi := &file_media_av_v1_av_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +2276,7 @@ func (x *ListUsedMakersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedMakersRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedMakersRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{37}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{39}
 }
 
 type ListUsedMakersResponse struct {
@@ -2124,7 +2288,7 @@ type ListUsedMakersResponse struct {
 
 func (x *ListUsedMakersResponse) Reset() {
 	*x = ListUsedMakersResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[38]
+	mi := &file_media_av_v1_av_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2300,7 @@ func (x *ListUsedMakersResponse) String() string {
 func (*ListUsedMakersResponse) ProtoMessage() {}
 
 func (x *ListUsedMakersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[38]
+	mi := &file_media_av_v1_av_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2313,7 @@ func (x *ListUsedMakersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedMakersResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedMakersResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{38}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListUsedMakersResponse) GetMakers() []string {
@@ -2168,7 +2332,7 @@ type ListUsedYearsRequest struct {
 
 func (x *ListUsedYearsRequest) Reset() {
 	*x = ListUsedYearsRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[39]
+	mi := &file_media_av_v1_av_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +2344,7 @@ func (x *ListUsedYearsRequest) String() string {
 func (*ListUsedYearsRequest) ProtoMessage() {}
 
 func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[39]
+	mi := &file_media_av_v1_av_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +2357,7 @@ func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{39}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{41}
 }
 
 type ListUsedYearsResponse struct {
@@ -2205,7 +2369,7 @@ type ListUsedYearsResponse struct {
 
 func (x *ListUsedYearsResponse) Reset() {
 	*x = ListUsedYearsResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[40]
+	mi := &file_media_av_v1_av_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2217,7 +2381,7 @@ func (x *ListUsedYearsResponse) String() string {
 func (*ListUsedYearsResponse) ProtoMessage() {}
 
 func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[40]
+	mi := &file_media_av_v1_av_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2230,12 +2394,308 @@ func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedYearsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedYearsResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{40}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListUsedYearsResponse) GetYears() []string {
 	if x != nil {
 		return x.Years
+	}
+	return nil
+}
+
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。
+// 支持 DIM_ACTRESS / DIM_MAKER / DIM_SERIES, 其余 InvalidArgument。
+type ListFacetStatsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Dim   v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	// 取前几个; <=0 = 全部。
+	Limit int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 非空时只留取值包含它的 (不分大小写), 搜索用。
+	Keyword       string `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFacetStatsRequest) Reset() {
+	*x = ListFacetStatsRequest{}
+	mi := &file_media_av_v1_av_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFacetStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFacetStatsRequest) ProtoMessage() {}
+
+func (x *ListFacetStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFacetStatsRequest.ProtoReflect.Descriptor instead.
+func (*ListFacetStatsRequest) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ListFacetStatsRequest) GetDim() v1.Dim {
+	if x != nil {
+		return x.Dim
+	}
+	return v1.Dim(0)
+}
+
+func (x *ListFacetStatsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListFacetStatsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+type ListFacetStatsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*v1.FacetStat        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFacetStatsResponse) Reset() {
+	*x = ListFacetStatsResponse{}
+	mi := &file_media_av_v1_av_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFacetStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFacetStatsResponse) ProtoMessage() {}
+
+func (x *ListFacetStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFacetStatsResponse.ProtoReflect.Descriptor instead.
+func (*ListFacetStatsResponse) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *ListFacetStatsResponse) GetItems() []*v1.FacetStat {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+// GetFacetSummary: 某个维度取值的说明 (部数 / 年份跨度 / 常在的厂牌 / 一起出演 / 题材)。
+type GetFacetSummaryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Dim   v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	// 列维度的取值 (DIM_TAG 时不用)。
+	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+	TagIds        []int64 `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFacetSummaryRequest) Reset() {
+	*x = GetFacetSummaryRequest{}
+	mi := &file_media_av_v1_av_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFacetSummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFacetSummaryRequest) ProtoMessage() {}
+
+func (x *GetFacetSummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFacetSummaryRequest.ProtoReflect.Descriptor instead.
+func (*GetFacetSummaryRequest) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *GetFacetSummaryRequest) GetDim() v1.Dim {
+	if x != nil {
+		return x.Dim
+	}
+	return v1.Dim(0)
+}
+
+func (x *GetFacetSummaryRequest) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *GetFacetSummaryRequest) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+type GetFacetSummaryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summary       *v1.FacetSummary       `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetFacetSummaryResponse) Reset() {
+	*x = GetFacetSummaryResponse{}
+	mi := &file_media_av_v1_av_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetFacetSummaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetFacetSummaryResponse) ProtoMessage() {}
+
+func (x *GetFacetSummaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetFacetSummaryResponse.ProtoReflect.Descriptor instead.
+func (*GetFacetSummaryResponse) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *GetFacetSummaryResponse) GetSummary() *v1.FacetSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+// ListReleaseYearCounts: 按发行日的年份统计作品数, 年份升序; 发行日未知的不计。
+type ListReleaseYearCountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleaseYearCountsRequest) Reset() {
+	*x = ListReleaseYearCountsRequest{}
+	mi := &file_media_av_v1_av_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleaseYearCountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleaseYearCountsRequest) ProtoMessage() {}
+
+func (x *ListReleaseYearCountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleaseYearCountsRequest.ProtoReflect.Descriptor instead.
+func (*ListReleaseYearCountsRequest) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{47}
+}
+
+type ListReleaseYearCountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*v1.YearCount        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReleaseYearCountsResponse) Reset() {
+	*x = ListReleaseYearCountsResponse{}
+	mi := &file_media_av_v1_av_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReleaseYearCountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReleaseYearCountsResponse) ProtoMessage() {}
+
+func (x *ListReleaseYearCountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_av_v1_av_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReleaseYearCountsResponse.ProtoReflect.Descriptor instead.
+func (*ListReleaseYearCountsResponse) Descriptor() ([]byte, []int) {
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ListReleaseYearCountsResponse) GetItems() []*v1.YearCount {
+	if x != nil {
+		return x.Items
 	}
 	return nil
 }
@@ -2249,7 +2709,7 @@ type IncrementViewCountRequest struct {
 
 func (x *IncrementViewCountRequest) Reset() {
 	*x = IncrementViewCountRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[41]
+	mi := &file_media_av_v1_av_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2261,7 +2721,7 @@ func (x *IncrementViewCountRequest) String() string {
 func (*IncrementViewCountRequest) ProtoMessage() {}
 
 func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[41]
+	mi := &file_media_av_v1_av_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2274,7 +2734,7 @@ func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{41}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *IncrementViewCountRequest) GetId() int64 {
@@ -2292,7 +2752,7 @@ type IncrementViewCountResponse struct {
 
 func (x *IncrementViewCountResponse) Reset() {
 	*x = IncrementViewCountResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[42]
+	mi := &file_media_av_v1_av_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2304,7 +2764,7 @@ func (x *IncrementViewCountResponse) String() string {
 func (*IncrementViewCountResponse) ProtoMessage() {}
 
 func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[42]
+	mi := &file_media_av_v1_av_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2317,7 +2777,7 @@ func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementViewCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementViewCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{42}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{50}
 }
 
 type IncrementFavoriteCountRequest struct {
@@ -2329,7 +2789,7 @@ type IncrementFavoriteCountRequest struct {
 
 func (x *IncrementFavoriteCountRequest) Reset() {
 	*x = IncrementFavoriteCountRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[43]
+	mi := &file_media_av_v1_av_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2341,7 +2801,7 @@ func (x *IncrementFavoriteCountRequest) String() string {
 func (*IncrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[43]
+	mi := &file_media_av_v1_av_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2354,7 +2814,7 @@ func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{43}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *IncrementFavoriteCountRequest) GetId() int64 {
@@ -2372,7 +2832,7 @@ type IncrementFavoriteCountResponse struct {
 
 func (x *IncrementFavoriteCountResponse) Reset() {
 	*x = IncrementFavoriteCountResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[44]
+	mi := &file_media_av_v1_av_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2384,7 +2844,7 @@ func (x *IncrementFavoriteCountResponse) String() string {
 func (*IncrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[44]
+	mi := &file_media_av_v1_av_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2397,7 +2857,7 @@ func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IncrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*IncrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{44}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{52}
 }
 
 type DecrementFavoriteCountRequest struct {
@@ -2409,7 +2869,7 @@ type DecrementFavoriteCountRequest struct {
 
 func (x *DecrementFavoriteCountRequest) Reset() {
 	*x = DecrementFavoriteCountRequest{}
-	mi := &file_media_av_v1_av_proto_msgTypes[45]
+	mi := &file_media_av_v1_av_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2421,7 +2881,7 @@ func (x *DecrementFavoriteCountRequest) String() string {
 func (*DecrementFavoriteCountRequest) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[45]
+	mi := &file_media_av_v1_av_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2434,7 +2894,7 @@ func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{45}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *DecrementFavoriteCountRequest) GetId() int64 {
@@ -2452,7 +2912,7 @@ type DecrementFavoriteCountResponse struct {
 
 func (x *DecrementFavoriteCountResponse) Reset() {
 	*x = DecrementFavoriteCountResponse{}
-	mi := &file_media_av_v1_av_proto_msgTypes[46]
+	mi := &file_media_av_v1_av_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2464,7 +2924,7 @@ func (x *DecrementFavoriteCountResponse) String() string {
 func (*DecrementFavoriteCountResponse) ProtoMessage() {}
 
 func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_av_v1_av_proto_msgTypes[46]
+	mi := &file_media_av_v1_av_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2477,14 +2937,14 @@ func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
 func (*DecrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_av_v1_av_proto_rawDescGZIP(), []int{46}
+	return file_media_av_v1_av_proto_rawDescGZIP(), []int{54}
 }
 
 var File_media_av_v1_av_proto protoreflect.FileDescriptor
 
 const file_media_av_v1_av_proto_rawDesc = "" +
 	"\n" +
-	"\x14media/av/v1/av.proto\x12\vmedia.av.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaf\x04\n" +
+	"\x14media/av/v1/av.proto\x12\vmedia.av.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1amedia/facet/v1/facet.proto\"\xd2\x04\n" +
 	"\x02AV\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
@@ -2504,7 +2964,8 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\btitle_en\x18\x0f \x01(\tR\atitleEn\x12\x14\n" +
 	"\x05label\x18\x10 \x01(\tR\x05label\x12\x16\n" +
 	"\x06series\x18\x11 \x01(\tR\x06series\x12\x1a\n" +
-	"\bdirector\x18\x12 \x01(\tR\bdirectorJ\x04\b\t\x10\n" +
+	"\bdirector\x18\x12 \x01(\tR\bdirector\x12!\n" +
+	"\fbackdrop_url\x18\x13 \x01(\tR\vbackdropUrlJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
 	"\x10\vR\fmedia_folderR\fmedia_format\"u\n" +
 	"\bAVDetail\x12\x1f\n" +
@@ -2534,18 +2995,27 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"8\n" +
 	"\x0fListAllResponse\x12%\n" +
-	"\x04page\x18\x01 \x01(\v2\x11.media.av.v1.PageR\x04page\"a\n" +
+	"\x04page\x18\x01 \x01(\v2\x11.media.av.v1.PageR\x04page\"z\n" +
 	"\x14ListByActressRequest\x12\x18\n" +
 	"\aactress\x18\x01 \x01(\tR\aactress\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\">\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x17\n" +
+	"\atag_ids\x18\x04 \x03(\x03R\x06tagIds\">\n" +
 	"\x15ListByActressResponse\x12%\n" +
-	"\x04page\x18\x01 \x01(\v2\x11.media.av.v1.PageR\x04page\"[\n" +
+	"\x04page\x18\x01 \x01(\v2\x11.media.av.v1.PageR\x04page\"t\n" +
 	"\x12ListByMakerRequest\x12\x14\n" +
 	"\x05maker\x18\x01 \x01(\tR\x05maker\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"<\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x17\n" +
+	"\atag_ids\x18\x04 \x03(\x03R\x06tagIds\"<\n" +
 	"\x13ListByMakerResponse\x12%\n" +
+	"\x04page\x18\x01 \x01(\v2\x11.media.av.v1.PageR\x04page\"w\n" +
+	"\x13ListBySeriesRequest\x12\x16\n" +
+	"\x06series\x18\x01 \x01(\tR\x06series\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x17\n" +
+	"\atag_ids\x18\x04 \x03(\x03R\x06tagIds\"=\n" +
+	"\x14ListBySeriesResponse\x12%\n" +
 	"\x04page\x18\x01 \x01(\v2\x11.media.av.v1.PageR\x04page\"X\n" +
 	"\x11ListByYearRequest\x12\x12\n" +
 	"\x04year\x18\x01 \x01(\tR\x04year\x12\x12\n" +
@@ -2590,20 +3060,22 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\x16ListUsedTagIDsResponse\x12\x17\n" +
 	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"0\n" +
 	"\x18ListUsedTagCountsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"7\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"T\n" +
 	"\bTagCount\x12\x15\n" +
 	"\x06tag_id\x18\x01 \x01(\x03R\x05tagId\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"H\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x1b\n" +
+	"\timage_url\x18\x03 \x01(\tR\bimageUrl\"H\n" +
 	"\x19ListUsedTagCountsResponse\x12+\n" +
 	"\x05items\x18\x01 \x03(\v2\x15.media.av.v1.TagCountR\x05items\"\x16\n" +
 	"\x14ListActressesRequest\"5\n" +
 	"\x15ListActressesResponse\x12\x1c\n" +
 	"\tactresses\x18\x01 \x03(\tR\tactresses\"0\n" +
 	"\x18ListActressCountsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"8\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"U\n" +
 	"\fActressCount\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"L\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x1b\n" +
+	"\timage_url\x18\x03 \x01(\tR\bimageUrl\"L\n" +
 	"\x19ListActressCountsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.av.v1.ActressCountR\x05items\"\x17\n" +
 	"\x15ListUsedMakersRequest\"0\n" +
@@ -2611,7 +3083,22 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\x06makers\x18\x01 \x03(\tR\x06makers\"\x16\n" +
 	"\x14ListUsedYearsRequest\"-\n" +
 	"\x15ListUsedYearsResponse\x12\x14\n" +
-	"\x05years\x18\x01 \x03(\tR\x05years\"+\n" +
+	"\x05years\x18\x01 \x03(\tR\x05years\"n\n" +
+	"\x15ListFacetStatsRequest\x12%\n" +
+	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
+	"\akeyword\x18\x03 \x01(\tR\akeyword\"I\n" +
+	"\x16ListFacetStatsResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
+	"\x16GetFacetSummaryRequest\x12%\n" +
+	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x17\n" +
+	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\"Q\n" +
+	"\x17GetFacetSummaryResponse\x126\n" +
+	"\asummary\x18\x01 \x01(\v2\x1c.media.facet.v1.FacetSummaryR\asummary\"\x1e\n" +
+	"\x1cListReleaseYearCountsRequest\"P\n" +
+	"\x1dListReleaseYearCountsResponse\x12/\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.YearCountR\x05items\"+\n" +
 	"\x19IncrementViewCountRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\"\x1c\n" +
 	"\x1aIncrementViewCountResponse\"/\n" +
@@ -2627,14 +3114,15 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\x1aORDER_FIELD_FAVORITE_COUNT\x10\x01\x12\x1a\n" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x042\xa5\x0e\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x042\xa3\x11\n" +
 	"\tAVService\x12D\n" +
 	"\aGetByID\x12\x1b.media.av.v1.GetByIDRequest\x1a\x1c.media.av.v1.GetByIDResponse\x12J\n" +
 	"\tGetByCode\x12\x1d.media.av.v1.GetByCodeRequest\x1a\x1e.media.av.v1.GetByCodeResponse\x12J\n" +
 	"\tListByIDs\x12\x1d.media.av.v1.ListByIDsRequest\x1a\x1e.media.av.v1.ListByIDsResponse\x12D\n" +
 	"\aListAll\x12\x1b.media.av.v1.ListAllRequest\x1a\x1c.media.av.v1.ListAllResponse\x12V\n" +
 	"\rListByActress\x12!.media.av.v1.ListByActressRequest\x1a\".media.av.v1.ListByActressResponse\x12P\n" +
-	"\vListByMaker\x12\x1f.media.av.v1.ListByMakerRequest\x1a .media.av.v1.ListByMakerResponse\x12M\n" +
+	"\vListByMaker\x12\x1f.media.av.v1.ListByMakerRequest\x1a .media.av.v1.ListByMakerResponse\x12S\n" +
+	"\fListBySeries\x12 .media.av.v1.ListBySeriesRequest\x1a!.media.av.v1.ListBySeriesResponse\x12M\n" +
 	"\n" +
 	"ListByYear\x12\x1e.media.av.v1.ListByYearRequest\x1a\x1f.media.av.v1.ListByYearResponse\x12\\\n" +
 	"\x0fSearchByKeyword\x12#.media.av.v1.SearchByKeywordRequest\x1a$.media.av.v1.SearchByKeywordResponse\x12P\n" +
@@ -2647,7 +3135,10 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\rListActresses\x12!.media.av.v1.ListActressesRequest\x1a\".media.av.v1.ListActressesResponse\x12b\n" +
 	"\x11ListActressCounts\x12%.media.av.v1.ListActressCountsRequest\x1a&.media.av.v1.ListActressCountsResponse\x12Y\n" +
 	"\x0eListUsedMakers\x12\".media.av.v1.ListUsedMakersRequest\x1a#.media.av.v1.ListUsedMakersResponse\x12V\n" +
-	"\rListUsedYears\x12!.media.av.v1.ListUsedYearsRequest\x1a\".media.av.v1.ListUsedYearsResponse\x12A\n" +
+	"\rListUsedYears\x12!.media.av.v1.ListUsedYearsRequest\x1a\".media.av.v1.ListUsedYearsResponse\x12Y\n" +
+	"\x0eListFacetStats\x12\".media.av.v1.ListFacetStatsRequest\x1a#.media.av.v1.ListFacetStatsResponse\x12\\\n" +
+	"\x0fGetFacetSummary\x12#.media.av.v1.GetFacetSummaryRequest\x1a$.media.av.v1.GetFacetSummaryResponse\x12n\n" +
+	"\x15ListReleaseYearCounts\x12).media.av.v1.ListReleaseYearCountsRequest\x1a*.media.av.v1.ListReleaseYearCountsResponse\x12A\n" +
 	"\x06GetURL\x12\x1a.media.av.v1.GetURLRequest\x1a\x1b.media.av.v1.GetURLResponse\x12e\n" +
 	"\x12IncrementViewCount\x12&.media.av.v1.IncrementViewCountRequest\x1a'.media.av.v1.IncrementViewCountResponse\x12q\n" +
 	"\x16IncrementFavoriteCount\x12*.media.av.v1.IncrementFavoriteCountRequest\x1a+.media.av.v1.IncrementFavoriteCountResponse\x12q\n" +
@@ -2667,7 +3158,7 @@ func file_media_av_v1_av_proto_rawDescGZIP() []byte {
 }
 
 var file_media_av_v1_av_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_av_v1_av_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_media_av_v1_av_proto_msgTypes = make([]protoimpl.MessageInfo, 55)
 var file_media_av_v1_av_proto_goTypes = []any{
 	(OrderField)(0),                        // 0: media.av.v1.OrderField
 	(*AV)(nil),                             // 1: media.av.v1.AV
@@ -2685,44 +3176,56 @@ var file_media_av_v1_av_proto_goTypes = []any{
 	(*ListByActressResponse)(nil),          // 13: media.av.v1.ListByActressResponse
 	(*ListByMakerRequest)(nil),             // 14: media.av.v1.ListByMakerRequest
 	(*ListByMakerResponse)(nil),            // 15: media.av.v1.ListByMakerResponse
-	(*ListByYearRequest)(nil),              // 16: media.av.v1.ListByYearRequest
-	(*ListByYearResponse)(nil),             // 17: media.av.v1.ListByYearResponse
-	(*SearchByKeywordRequest)(nil),         // 18: media.av.v1.SearchByKeywordRequest
-	(*SearchByKeywordResponse)(nil),        // 19: media.av.v1.SearchByKeywordResponse
-	(*ListByOrderRequest)(nil),             // 20: media.av.v1.ListByOrderRequest
-	(*ListByOrderResponse)(nil),            // 21: media.av.v1.ListByOrderResponse
-	(*ListByTagsRequest)(nil),              // 22: media.av.v1.ListByTagsRequest
-	(*ListByTagsResponse)(nil),             // 23: media.av.v1.ListByTagsResponse
-	(*QueryRequest)(nil),                   // 24: media.av.v1.QueryRequest
-	(*QueryResponse)(nil),                  // 25: media.av.v1.QueryResponse
-	(*GetURLRequest)(nil),                  // 26: media.av.v1.GetURLRequest
-	(*GetURLResponse)(nil),                 // 27: media.av.v1.GetURLResponse
-	(*ListUsedTagIDsRequest)(nil),          // 28: media.av.v1.ListUsedTagIDsRequest
-	(*ListUsedTagIDsResponse)(nil),         // 29: media.av.v1.ListUsedTagIDsResponse
-	(*ListUsedTagCountsRequest)(nil),       // 30: media.av.v1.ListUsedTagCountsRequest
-	(*TagCount)(nil),                       // 31: media.av.v1.TagCount
-	(*ListUsedTagCountsResponse)(nil),      // 32: media.av.v1.ListUsedTagCountsResponse
-	(*ListActressesRequest)(nil),           // 33: media.av.v1.ListActressesRequest
-	(*ListActressesResponse)(nil),          // 34: media.av.v1.ListActressesResponse
-	(*ListActressCountsRequest)(nil),       // 35: media.av.v1.ListActressCountsRequest
-	(*ActressCount)(nil),                   // 36: media.av.v1.ActressCount
-	(*ListActressCountsResponse)(nil),      // 37: media.av.v1.ListActressCountsResponse
-	(*ListUsedMakersRequest)(nil),          // 38: media.av.v1.ListUsedMakersRequest
-	(*ListUsedMakersResponse)(nil),         // 39: media.av.v1.ListUsedMakersResponse
-	(*ListUsedYearsRequest)(nil),           // 40: media.av.v1.ListUsedYearsRequest
-	(*ListUsedYearsResponse)(nil),          // 41: media.av.v1.ListUsedYearsResponse
-	(*IncrementViewCountRequest)(nil),      // 42: media.av.v1.IncrementViewCountRequest
-	(*IncrementViewCountResponse)(nil),     // 43: media.av.v1.IncrementViewCountResponse
-	(*IncrementFavoriteCountRequest)(nil),  // 44: media.av.v1.IncrementFavoriteCountRequest
-	(*IncrementFavoriteCountResponse)(nil), // 45: media.av.v1.IncrementFavoriteCountResponse
-	(*DecrementFavoriteCountRequest)(nil),  // 46: media.av.v1.DecrementFavoriteCountRequest
-	(*DecrementFavoriteCountResponse)(nil), // 47: media.av.v1.DecrementFavoriteCountResponse
-	(*timestamppb.Timestamp)(nil),          // 48: google.protobuf.Timestamp
+	(*ListBySeriesRequest)(nil),            // 16: media.av.v1.ListBySeriesRequest
+	(*ListBySeriesResponse)(nil),           // 17: media.av.v1.ListBySeriesResponse
+	(*ListByYearRequest)(nil),              // 18: media.av.v1.ListByYearRequest
+	(*ListByYearResponse)(nil),             // 19: media.av.v1.ListByYearResponse
+	(*SearchByKeywordRequest)(nil),         // 20: media.av.v1.SearchByKeywordRequest
+	(*SearchByKeywordResponse)(nil),        // 21: media.av.v1.SearchByKeywordResponse
+	(*ListByOrderRequest)(nil),             // 22: media.av.v1.ListByOrderRequest
+	(*ListByOrderResponse)(nil),            // 23: media.av.v1.ListByOrderResponse
+	(*ListByTagsRequest)(nil),              // 24: media.av.v1.ListByTagsRequest
+	(*ListByTagsResponse)(nil),             // 25: media.av.v1.ListByTagsResponse
+	(*QueryRequest)(nil),                   // 26: media.av.v1.QueryRequest
+	(*QueryResponse)(nil),                  // 27: media.av.v1.QueryResponse
+	(*GetURLRequest)(nil),                  // 28: media.av.v1.GetURLRequest
+	(*GetURLResponse)(nil),                 // 29: media.av.v1.GetURLResponse
+	(*ListUsedTagIDsRequest)(nil),          // 30: media.av.v1.ListUsedTagIDsRequest
+	(*ListUsedTagIDsResponse)(nil),         // 31: media.av.v1.ListUsedTagIDsResponse
+	(*ListUsedTagCountsRequest)(nil),       // 32: media.av.v1.ListUsedTagCountsRequest
+	(*TagCount)(nil),                       // 33: media.av.v1.TagCount
+	(*ListUsedTagCountsResponse)(nil),      // 34: media.av.v1.ListUsedTagCountsResponse
+	(*ListActressesRequest)(nil),           // 35: media.av.v1.ListActressesRequest
+	(*ListActressesResponse)(nil),          // 36: media.av.v1.ListActressesResponse
+	(*ListActressCountsRequest)(nil),       // 37: media.av.v1.ListActressCountsRequest
+	(*ActressCount)(nil),                   // 38: media.av.v1.ActressCount
+	(*ListActressCountsResponse)(nil),      // 39: media.av.v1.ListActressCountsResponse
+	(*ListUsedMakersRequest)(nil),          // 40: media.av.v1.ListUsedMakersRequest
+	(*ListUsedMakersResponse)(nil),         // 41: media.av.v1.ListUsedMakersResponse
+	(*ListUsedYearsRequest)(nil),           // 42: media.av.v1.ListUsedYearsRequest
+	(*ListUsedYearsResponse)(nil),          // 43: media.av.v1.ListUsedYearsResponse
+	(*ListFacetStatsRequest)(nil),          // 44: media.av.v1.ListFacetStatsRequest
+	(*ListFacetStatsResponse)(nil),         // 45: media.av.v1.ListFacetStatsResponse
+	(*GetFacetSummaryRequest)(nil),         // 46: media.av.v1.GetFacetSummaryRequest
+	(*GetFacetSummaryResponse)(nil),        // 47: media.av.v1.GetFacetSummaryResponse
+	(*ListReleaseYearCountsRequest)(nil),   // 48: media.av.v1.ListReleaseYearCountsRequest
+	(*ListReleaseYearCountsResponse)(nil),  // 49: media.av.v1.ListReleaseYearCountsResponse
+	(*IncrementViewCountRequest)(nil),      // 50: media.av.v1.IncrementViewCountRequest
+	(*IncrementViewCountResponse)(nil),     // 51: media.av.v1.IncrementViewCountResponse
+	(*IncrementFavoriteCountRequest)(nil),  // 52: media.av.v1.IncrementFavoriteCountRequest
+	(*IncrementFavoriteCountResponse)(nil), // 53: media.av.v1.IncrementFavoriteCountResponse
+	(*DecrementFavoriteCountRequest)(nil),  // 54: media.av.v1.DecrementFavoriteCountRequest
+	(*DecrementFavoriteCountResponse)(nil), // 55: media.av.v1.DecrementFavoriteCountResponse
+	(*timestamppb.Timestamp)(nil),          // 56: google.protobuf.Timestamp
+	(v1.Dim)(0),                            // 57: media.facet.v1.Dim
+	(*v1.FacetStat)(nil),                   // 58: media.facet.v1.FacetStat
+	(*v1.FacetSummary)(nil),                // 59: media.facet.v1.FacetSummary
+	(*v1.YearCount)(nil),                   // 60: media.facet.v1.YearCount
 }
 var file_media_av_v1_av_proto_depIdxs = []int32{
-	48, // 0: media.av.v1.AV.release_date:type_name -> google.protobuf.Timestamp
-	48, // 1: media.av.v1.AV.created_at:type_name -> google.protobuf.Timestamp
-	48, // 2: media.av.v1.AV.updated_at:type_name -> google.protobuf.Timestamp
+	56, // 0: media.av.v1.AV.release_date:type_name -> google.protobuf.Timestamp
+	56, // 1: media.av.v1.AV.created_at:type_name -> google.protobuf.Timestamp
+	56, // 2: media.av.v1.AV.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: media.av.v1.AVDetail.av:type_name -> media.av.v1.AV
 	1,  // 4: media.av.v1.Page.items:type_name -> media.av.v1.AV
 	2,  // 5: media.av.v1.GetByIDResponse.detail:type_name -> media.av.v1.AVDetail
@@ -2731,62 +3234,76 @@ var file_media_av_v1_av_proto_depIdxs = []int32{
 	3,  // 8: media.av.v1.ListAllResponse.page:type_name -> media.av.v1.Page
 	3,  // 9: media.av.v1.ListByActressResponse.page:type_name -> media.av.v1.Page
 	3,  // 10: media.av.v1.ListByMakerResponse.page:type_name -> media.av.v1.Page
-	3,  // 11: media.av.v1.ListByYearResponse.page:type_name -> media.av.v1.Page
-	3,  // 12: media.av.v1.SearchByKeywordResponse.page:type_name -> media.av.v1.Page
-	0,  // 13: media.av.v1.ListByOrderRequest.order_by:type_name -> media.av.v1.OrderField
-	3,  // 14: media.av.v1.ListByOrderResponse.page:type_name -> media.av.v1.Page
-	3,  // 15: media.av.v1.ListByTagsResponse.page:type_name -> media.av.v1.Page
-	0,  // 16: media.av.v1.QueryRequest.order_by:type_name -> media.av.v1.OrderField
-	3,  // 17: media.av.v1.QueryResponse.page:type_name -> media.av.v1.Page
-	31, // 18: media.av.v1.ListUsedTagCountsResponse.items:type_name -> media.av.v1.TagCount
-	36, // 19: media.av.v1.ListActressCountsResponse.items:type_name -> media.av.v1.ActressCount
-	4,  // 20: media.av.v1.AVService.GetByID:input_type -> media.av.v1.GetByIDRequest
-	6,  // 21: media.av.v1.AVService.GetByCode:input_type -> media.av.v1.GetByCodeRequest
-	8,  // 22: media.av.v1.AVService.ListByIDs:input_type -> media.av.v1.ListByIDsRequest
-	10, // 23: media.av.v1.AVService.ListAll:input_type -> media.av.v1.ListAllRequest
-	12, // 24: media.av.v1.AVService.ListByActress:input_type -> media.av.v1.ListByActressRequest
-	14, // 25: media.av.v1.AVService.ListByMaker:input_type -> media.av.v1.ListByMakerRequest
-	16, // 26: media.av.v1.AVService.ListByYear:input_type -> media.av.v1.ListByYearRequest
-	18, // 27: media.av.v1.AVService.SearchByKeyword:input_type -> media.av.v1.SearchByKeywordRequest
-	20, // 28: media.av.v1.AVService.ListByOrder:input_type -> media.av.v1.ListByOrderRequest
-	22, // 29: media.av.v1.AVService.ListByTags:input_type -> media.av.v1.ListByTagsRequest
-	24, // 30: media.av.v1.AVService.Query:input_type -> media.av.v1.QueryRequest
-	28, // 31: media.av.v1.AVService.ListUsedTagIDs:input_type -> media.av.v1.ListUsedTagIDsRequest
-	30, // 32: media.av.v1.AVService.ListUsedTagCounts:input_type -> media.av.v1.ListUsedTagCountsRequest
-	33, // 33: media.av.v1.AVService.ListActresses:input_type -> media.av.v1.ListActressesRequest
-	35, // 34: media.av.v1.AVService.ListActressCounts:input_type -> media.av.v1.ListActressCountsRequest
-	38, // 35: media.av.v1.AVService.ListUsedMakers:input_type -> media.av.v1.ListUsedMakersRequest
-	40, // 36: media.av.v1.AVService.ListUsedYears:input_type -> media.av.v1.ListUsedYearsRequest
-	26, // 37: media.av.v1.AVService.GetURL:input_type -> media.av.v1.GetURLRequest
-	42, // 38: media.av.v1.AVService.IncrementViewCount:input_type -> media.av.v1.IncrementViewCountRequest
-	44, // 39: media.av.v1.AVService.IncrementFavoriteCount:input_type -> media.av.v1.IncrementFavoriteCountRequest
-	46, // 40: media.av.v1.AVService.DecrementFavoriteCount:input_type -> media.av.v1.DecrementFavoriteCountRequest
-	5,  // 41: media.av.v1.AVService.GetByID:output_type -> media.av.v1.GetByIDResponse
-	7,  // 42: media.av.v1.AVService.GetByCode:output_type -> media.av.v1.GetByCodeResponse
-	9,  // 43: media.av.v1.AVService.ListByIDs:output_type -> media.av.v1.ListByIDsResponse
-	11, // 44: media.av.v1.AVService.ListAll:output_type -> media.av.v1.ListAllResponse
-	13, // 45: media.av.v1.AVService.ListByActress:output_type -> media.av.v1.ListByActressResponse
-	15, // 46: media.av.v1.AVService.ListByMaker:output_type -> media.av.v1.ListByMakerResponse
-	17, // 47: media.av.v1.AVService.ListByYear:output_type -> media.av.v1.ListByYearResponse
-	19, // 48: media.av.v1.AVService.SearchByKeyword:output_type -> media.av.v1.SearchByKeywordResponse
-	21, // 49: media.av.v1.AVService.ListByOrder:output_type -> media.av.v1.ListByOrderResponse
-	23, // 50: media.av.v1.AVService.ListByTags:output_type -> media.av.v1.ListByTagsResponse
-	25, // 51: media.av.v1.AVService.Query:output_type -> media.av.v1.QueryResponse
-	29, // 52: media.av.v1.AVService.ListUsedTagIDs:output_type -> media.av.v1.ListUsedTagIDsResponse
-	32, // 53: media.av.v1.AVService.ListUsedTagCounts:output_type -> media.av.v1.ListUsedTagCountsResponse
-	34, // 54: media.av.v1.AVService.ListActresses:output_type -> media.av.v1.ListActressesResponse
-	37, // 55: media.av.v1.AVService.ListActressCounts:output_type -> media.av.v1.ListActressCountsResponse
-	39, // 56: media.av.v1.AVService.ListUsedMakers:output_type -> media.av.v1.ListUsedMakersResponse
-	41, // 57: media.av.v1.AVService.ListUsedYears:output_type -> media.av.v1.ListUsedYearsResponse
-	27, // 58: media.av.v1.AVService.GetURL:output_type -> media.av.v1.GetURLResponse
-	43, // 59: media.av.v1.AVService.IncrementViewCount:output_type -> media.av.v1.IncrementViewCountResponse
-	45, // 60: media.av.v1.AVService.IncrementFavoriteCount:output_type -> media.av.v1.IncrementFavoriteCountResponse
-	47, // 61: media.av.v1.AVService.DecrementFavoriteCount:output_type -> media.av.v1.DecrementFavoriteCountResponse
-	41, // [41:62] is the sub-list for method output_type
-	20, // [20:41] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	3,  // 11: media.av.v1.ListBySeriesResponse.page:type_name -> media.av.v1.Page
+	3,  // 12: media.av.v1.ListByYearResponse.page:type_name -> media.av.v1.Page
+	3,  // 13: media.av.v1.SearchByKeywordResponse.page:type_name -> media.av.v1.Page
+	0,  // 14: media.av.v1.ListByOrderRequest.order_by:type_name -> media.av.v1.OrderField
+	3,  // 15: media.av.v1.ListByOrderResponse.page:type_name -> media.av.v1.Page
+	3,  // 16: media.av.v1.ListByTagsResponse.page:type_name -> media.av.v1.Page
+	0,  // 17: media.av.v1.QueryRequest.order_by:type_name -> media.av.v1.OrderField
+	3,  // 18: media.av.v1.QueryResponse.page:type_name -> media.av.v1.Page
+	33, // 19: media.av.v1.ListUsedTagCountsResponse.items:type_name -> media.av.v1.TagCount
+	38, // 20: media.av.v1.ListActressCountsResponse.items:type_name -> media.av.v1.ActressCount
+	57, // 21: media.av.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
+	58, // 22: media.av.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	57, // 23: media.av.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
+	59, // 24: media.av.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
+	60, // 25: media.av.v1.ListReleaseYearCountsResponse.items:type_name -> media.facet.v1.YearCount
+	4,  // 26: media.av.v1.AVService.GetByID:input_type -> media.av.v1.GetByIDRequest
+	6,  // 27: media.av.v1.AVService.GetByCode:input_type -> media.av.v1.GetByCodeRequest
+	8,  // 28: media.av.v1.AVService.ListByIDs:input_type -> media.av.v1.ListByIDsRequest
+	10, // 29: media.av.v1.AVService.ListAll:input_type -> media.av.v1.ListAllRequest
+	12, // 30: media.av.v1.AVService.ListByActress:input_type -> media.av.v1.ListByActressRequest
+	14, // 31: media.av.v1.AVService.ListByMaker:input_type -> media.av.v1.ListByMakerRequest
+	16, // 32: media.av.v1.AVService.ListBySeries:input_type -> media.av.v1.ListBySeriesRequest
+	18, // 33: media.av.v1.AVService.ListByYear:input_type -> media.av.v1.ListByYearRequest
+	20, // 34: media.av.v1.AVService.SearchByKeyword:input_type -> media.av.v1.SearchByKeywordRequest
+	22, // 35: media.av.v1.AVService.ListByOrder:input_type -> media.av.v1.ListByOrderRequest
+	24, // 36: media.av.v1.AVService.ListByTags:input_type -> media.av.v1.ListByTagsRequest
+	26, // 37: media.av.v1.AVService.Query:input_type -> media.av.v1.QueryRequest
+	30, // 38: media.av.v1.AVService.ListUsedTagIDs:input_type -> media.av.v1.ListUsedTagIDsRequest
+	32, // 39: media.av.v1.AVService.ListUsedTagCounts:input_type -> media.av.v1.ListUsedTagCountsRequest
+	35, // 40: media.av.v1.AVService.ListActresses:input_type -> media.av.v1.ListActressesRequest
+	37, // 41: media.av.v1.AVService.ListActressCounts:input_type -> media.av.v1.ListActressCountsRequest
+	40, // 42: media.av.v1.AVService.ListUsedMakers:input_type -> media.av.v1.ListUsedMakersRequest
+	42, // 43: media.av.v1.AVService.ListUsedYears:input_type -> media.av.v1.ListUsedYearsRequest
+	44, // 44: media.av.v1.AVService.ListFacetStats:input_type -> media.av.v1.ListFacetStatsRequest
+	46, // 45: media.av.v1.AVService.GetFacetSummary:input_type -> media.av.v1.GetFacetSummaryRequest
+	48, // 46: media.av.v1.AVService.ListReleaseYearCounts:input_type -> media.av.v1.ListReleaseYearCountsRequest
+	28, // 47: media.av.v1.AVService.GetURL:input_type -> media.av.v1.GetURLRequest
+	50, // 48: media.av.v1.AVService.IncrementViewCount:input_type -> media.av.v1.IncrementViewCountRequest
+	52, // 49: media.av.v1.AVService.IncrementFavoriteCount:input_type -> media.av.v1.IncrementFavoriteCountRequest
+	54, // 50: media.av.v1.AVService.DecrementFavoriteCount:input_type -> media.av.v1.DecrementFavoriteCountRequest
+	5,  // 51: media.av.v1.AVService.GetByID:output_type -> media.av.v1.GetByIDResponse
+	7,  // 52: media.av.v1.AVService.GetByCode:output_type -> media.av.v1.GetByCodeResponse
+	9,  // 53: media.av.v1.AVService.ListByIDs:output_type -> media.av.v1.ListByIDsResponse
+	11, // 54: media.av.v1.AVService.ListAll:output_type -> media.av.v1.ListAllResponse
+	13, // 55: media.av.v1.AVService.ListByActress:output_type -> media.av.v1.ListByActressResponse
+	15, // 56: media.av.v1.AVService.ListByMaker:output_type -> media.av.v1.ListByMakerResponse
+	17, // 57: media.av.v1.AVService.ListBySeries:output_type -> media.av.v1.ListBySeriesResponse
+	19, // 58: media.av.v1.AVService.ListByYear:output_type -> media.av.v1.ListByYearResponse
+	21, // 59: media.av.v1.AVService.SearchByKeyword:output_type -> media.av.v1.SearchByKeywordResponse
+	23, // 60: media.av.v1.AVService.ListByOrder:output_type -> media.av.v1.ListByOrderResponse
+	25, // 61: media.av.v1.AVService.ListByTags:output_type -> media.av.v1.ListByTagsResponse
+	27, // 62: media.av.v1.AVService.Query:output_type -> media.av.v1.QueryResponse
+	31, // 63: media.av.v1.AVService.ListUsedTagIDs:output_type -> media.av.v1.ListUsedTagIDsResponse
+	34, // 64: media.av.v1.AVService.ListUsedTagCounts:output_type -> media.av.v1.ListUsedTagCountsResponse
+	36, // 65: media.av.v1.AVService.ListActresses:output_type -> media.av.v1.ListActressesResponse
+	39, // 66: media.av.v1.AVService.ListActressCounts:output_type -> media.av.v1.ListActressCountsResponse
+	41, // 67: media.av.v1.AVService.ListUsedMakers:output_type -> media.av.v1.ListUsedMakersResponse
+	43, // 68: media.av.v1.AVService.ListUsedYears:output_type -> media.av.v1.ListUsedYearsResponse
+	45, // 69: media.av.v1.AVService.ListFacetStats:output_type -> media.av.v1.ListFacetStatsResponse
+	47, // 70: media.av.v1.AVService.GetFacetSummary:output_type -> media.av.v1.GetFacetSummaryResponse
+	49, // 71: media.av.v1.AVService.ListReleaseYearCounts:output_type -> media.av.v1.ListReleaseYearCountsResponse
+	29, // 72: media.av.v1.AVService.GetURL:output_type -> media.av.v1.GetURLResponse
+	51, // 73: media.av.v1.AVService.IncrementViewCount:output_type -> media.av.v1.IncrementViewCountResponse
+	53, // 74: media.av.v1.AVService.IncrementFavoriteCount:output_type -> media.av.v1.IncrementFavoriteCountResponse
+	55, // 75: media.av.v1.AVService.DecrementFavoriteCount:output_type -> media.av.v1.DecrementFavoriteCountResponse
+	51, // [51:76] is the sub-list for method output_type
+	26, // [26:51] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_media_av_v1_av_proto_init() }
@@ -2800,7 +3317,7 @@ func file_media_av_v1_av_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_av_v1_av_proto_rawDesc), len(file_media_av_v1_av_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   47,
+			NumMessages:   55,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

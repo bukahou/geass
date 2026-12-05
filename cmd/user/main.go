@@ -20,13 +20,15 @@ import (
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/config"
 	"github.com/bukahou/geass/internal/user/mailer"
+	"github.com/bukahou/geass/internal/user/retention"
 	"github.com/bukahou/geass/internal/user/service"
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/gormdb"
 	otelx "github.com/bukahou/geass/pkg/otel"
+	"github.com/bukahou/geass/pkg/redistarget"
+	"github.com/bukahou/geass/pkg/revocationstore"
 	"github.com/bukahou/geass/pkg/server"
 	"github.com/bukahou/gokit/localauth"
-	"github.com/bukahou/gokit/localauth/redisstore"
 
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
@@ -105,7 +107,14 @@ func run() int {
 	}
 
 	// ---- 吊销纪元 (批次三 D1) ----
-	revocationStore, err := buildUserRevocationStore(cfg)
+	// Redis 可选: 没配不启用; 配了连不上带后台重连继续; 配置写错拒绝启动 (见 pkg/revocationstore)。
+	// ⚠️ 与 gateway 必须选到同一个 Redis 与同一个 key 前缀 (GEASS_REVOCATION_KEY_PREFIX 两侧共用)。
+	backgroundCtx, stopBackground := context.WithCancel(context.Background())
+	defer stopBackground()
+	revocationStore, err := revocationstore.OpenOptional(backgroundCtx, redistarget.Target{
+		Kind: cfg.RevocationStore, URL: cfg.RedisURL,
+		MasterName: cfg.RedisMasterName, SentinelAddrs: cfg.RedisSentinelAddrs, DB: cfg.RedisDB,
+	}, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
 	if err != nil {
 		slog.Error("装配吊销纪元失败", "store", cfg.RevocationStore, "err", err)
 		return 1
@@ -130,12 +139,19 @@ func run() int {
 	//
 	// ⚠️ 这一段此前【从来没有存在过】—— Deps.PermCache 恒为 nil,
 	// 于是 permission_cache.go 那一大段设计论证适用于零行代码。
-	permCache, err := buildPermCache(cfg)
+	// Redis 可选: 没配时每次查库; 配了连不上带重连继续 (连上前按未命中查库); 配置写错拒绝启动。
+	permCache, permCacheEnabled, err := cache.OpenOptional(redistarget.Target{
+		Kind: cfg.PermCache, URL: cfg.RedisURL,
+		MasterName: cfg.RedisMasterName, SentinelAddrs: cfg.RedisSentinelAddrs, DB: cfg.RedisDB,
+	}, "user 权限缓存")
 	if err != nil {
-		slog.Error("装配权限缓存失败", "cache", cfg.PermCache, "err", err)
+		slog.Error("权限缓存配置错误, 拒绝启动", "cache", cfg.PermCache, "err", err)
 		return 1
 	}
-	slog.Info("权限缓存已装配", "cache", cfg.PermCache)
+	if !permCacheEnabled {
+		permCache = nil // userService 对 nil 的处置是每次查库, 失效也不必发
+	}
+	slog.Info("权限缓存已装配", "cache", cfg.PermCache, "enabled", permCacheEnabled)
 
 	if err := user.Register(mux, user.Deps{
 		DB:         gormDB,
@@ -155,6 +171,22 @@ func run() int {
 		slog.Error("业务装配失败", "err", err)
 		return 1
 	}
+
+	// ---- 定期清理 (登录失败计数 / 验证码 / 失效会话 / 登录历史) ----
+	sweeper, err := retention.NewSweeper(cfg.RetentionInterval, user.RetentionJobs(gormDB, user.RetentionKeep{
+		Failures: cfg.RetentionFailures, Verifications: cfg.RetentionVerifications,
+		Sessions: cfg.RetentionSessions, Logins: cfg.RetentionLogins,
+	})...)
+	if err != nil {
+		slog.Error("装配定期清理失败", "err", err)
+		return 1
+	}
+	sweeperCtx, stopSweeper := context.WithCancel(context.Background())
+	defer stopSweeper()
+	go sweeper.Run(sweeperCtx)
+	slog.Info("定期清理已装配", "interval", cfg.RetentionInterval.String(),
+		"failures", cfg.RetentionFailures.String(), "verifications", cfg.RetentionVerifications.String(),
+		"sessions", cfg.RetentionSessions.String(), "logins", cfg.RetentionLogins.String())
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(
@@ -248,42 +280,5 @@ func buildBreachChecker(cfg config.Config) (localauth.BreachChecker, error) {
 		return localauth.NewLocalBreachChecker(cfg.BreachDataPath)
 	default:
 		return nil, fmt.Errorf("不支持的 BreachChecker: %s", cfg.BreachChecker)
-	}
-}
-
-// buildUserRevocationStore 与 gateway 的 buildRevocationStore 同构。
-//
-// ⚠️ 两处必须选到【同一个 Redis 与同一个 key 前缀】——
-// 前缀共用一个无服务前缀的环境变量(GEASS_REVOCATION_KEY_PREFIX)正是为此。
-func buildUserRevocationStore(cfg config.Config) (localauth.RevocationStore, error) {
-	switch cfg.RevocationStore {
-	case "", "none":
-		return nil, nil
-	case "redis":
-		return redisstore.NewRedisRevocationStore(
-			cfg.RedisURL, cfg.RevocationKeyPrefix, cfg.RevocationTTL)
-	case "redis-sentinel":
-		return redisstore.NewRedisSentinelRevocationStore(
-			cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB,
-			cfg.RevocationKeyPrefix, cfg.RevocationTTL)
-	default:
-		return nil, fmt.Errorf("不支持的 RevocationStore: %s", cfg.RevocationStore)
-	}
-}
-
-// buildPermCache 权限缓存。
-//
-// ⚠️ 返回 nil 是合法的 —— userService 对 nil 的处置是"每次查库",
-// 那正是本特性接上之前一直在跑的路径。
-func buildPermCache(cfg config.Config) (cache.Cache, error) {
-	switch cfg.PermCache {
-	case "", "none":
-		return nil, nil
-	case "redis":
-		return cache.NewRedisCache(cfg.RedisURL)
-	case "redis-sentinel":
-		return cache.NewRedisSentinelCache(cfg.RedisMasterName, cfg.RedisSentinelAddrs, cfg.RedisDB)
-	default:
-		return nil, fmt.Errorf("不支持的 PermCache: %s", cfg.PermCache)
 	}
 }

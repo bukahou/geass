@@ -40,15 +40,21 @@ type Service interface {
 	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
-	ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error)
-	ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error)
+	// tagIDs 非空时再按标签 AND 筛。
+	ListByStudio(ctx context.Context, studio string, tagIDs []int64, page, pageSize int) (*Page, error)
+	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序)。无业务处理, 透传 repo。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
+	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新发布那部的第一张剧照, 没有取封面)。
+	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
+	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法)。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
+	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -125,15 +131,15 @@ func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pag
 
 // ============ 维度筛选 ============
 
-func (s *service) ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error) {
+func (s *service) ListByStudio(ctx context.Context, studio string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
-		return s.repo.ListByStudio(ctx, studio, offset, limit)
+		return s.repo.ListByStudio(ctx, studio, tagIDs, offset, limit)
 	})
 }
 
-func (s *service) ListBySeries(ctx context.Context, series string, page, pageSize int) (*Page, error) {
+func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
-		return s.repo.ListBySeries(ctx, series, offset, limit)
+		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
 	})
 }
 
@@ -196,6 +202,20 @@ func (s *service) enrichCoverURL(t *Threed) {
 		return
 	}
 	t.CoverURL = s.urlBuilder.BuildCoverURL(t.CoverURL)
+	t.BackdropURL = s.urlBuilder.BuildFirstStillURL(t.MediaFolder, stillPattern, t.StillsCount)
+}
+
+// imagesOf 一批作品的配图: 第一张剧照, 没有剧照取封面 (标签配图用)。
+func (s *service) imagesOf(ctx context.Context, ids []int64) (map[int64]string, error) {
+	items, err := s.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]string, len(items))
+	for _, t := range items {
+		out[t.ID] = shared.FirstNonEmpty(t.BackdropURL, t.CoverURL)
+	}
+	return out, nil
 }
 
 // buildEpisodes 多集嵌套拼分集 URL (后端拼, 前端纯消费)。
@@ -225,7 +245,22 @@ func (s *service) buildEpisodes(t *Threed) []Episode {
 	return eps
 }
 
-// ListUsedTagCounts 在用标签 + 作品数。无业务处理, 透传 repo。
-func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return s.repo.ListUsedTagCounts(ctx, limit)
+// ListUsedTagCounts 在用标签 + 作品数 + 配图 (见 shared.TagCountsWithImages)。
+func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
+	return shared.TagCountsWithImages(ctx, s.repo, limit, s.imagesOf)
+}
+
+// ListFacetStats 维度取值 + 作品数 + 配图。
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
+
+// GetFacetSummary 维度取值的说明。
+func (s *service) GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, q, summarySource.CastSep)
+}
+
+// ListReleaseYearCounts 透传 repo。
+func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return s.repo.ListReleaseYearCounts(ctx)
 }

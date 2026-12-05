@@ -64,17 +64,12 @@ func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObj
 func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, bool) {
 	now := at.In(shared.SiteZone)
 
-	// ⭐ 候选池【永远】不含私密内容 —— "今天一部"也在案头上, 与"正在看"同一条规则
-	// (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
-	// 被推一部 av。⛔ 不要把 HasPermission 加回来。
-	pool := h.candidates()
-
 	seed := todaySeed(userIDOf(ctx), now)
 
 	// ⭐ 设计稿是【两格】: 左一部影视, 右一张专辑。
 	// ⚠️ 两格各自可缺 —— 库里没有专辑时右格省略, ⛔ 不能因此让整段消失。
 	out := api.TodayPick{Date: openapi_types.Date{Time: now}}
-	if card, typ, ok := pickFrom(ctx, pool, seed); ok {
+	if card, typ, ok := h.todayVideo(ctx, now); ok {
 		out.Video = &card
 		r := reasonFor(typ)
 		out.Reason = &r
@@ -85,6 +80,16 @@ func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, b
 		out.Album = &card
 	}
 	return out, out.Video != nil || out.Album != nil
+}
+
+// todayVideo 今天的那一部影视 —— /browse/today 的左格与 /browse/featured 的第一张共用这一个函数,
+// ⛔ 不要在两处各挑一次: 两处结果一旦不同, 首页与"今天"就会说着不同的"今天一部"。
+//
+// ⭐ 候选池【永远】不含私密内容 —— "今天一部"也在案头上, 与"正在看"同一条规则
+// (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
+// 被推一部 av。⛔ 不要把 HasPermission 加回来。
+func (h *Handler) todayVideo(ctx context.Context, at time.Time) (api.MediaCard, api.MediaType, bool) {
+	return pickFrom(ctx, h.candidates(), todaySeed(userIDOf(ctx), at))
 }
 
 // todaySeed 是挑选的种子。

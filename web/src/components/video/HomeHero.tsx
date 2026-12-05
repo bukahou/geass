@@ -1,180 +1,164 @@
 "use client";
 
 /**
- * 视频首页首屏 (B 站式): 左 轮播 · 右 继续观看 4 张竖版海报。
+ * 首页主打位: 整屏剧照, 今日一影 + 各类新到 (阵容与简介都由后端 /browse/featured 给, 前端只按顺序摆)。
  *
- * 轮播 = 今天一部 (/browse/today, 访客也有) + 各类最新加入 (/browse/library 的 recentCards[0]); 简介按需取 /detail。
- *   6 秒自动切换, 悬停暂停; 圆点左下、方形箭头右下; 背景 = 当前作品封面的模糊放大。
- * 右侧 = /me/continue (服务端已过滤私密类型) → 不足用 /me/updates (在追有新集) → 再不足用各类最新。
- *   每张标来源 (继续 / 在追 / 新入库); 公开资源都是竖版海报, ⛔ 不裁成横图 (用户 2026-10-10 指出过)。
- * 访客 (免登录浏览): 不打 /me/*, 轮播 = 今天一部 (按日期挑) + 各类最新, 右侧标题换成「新入库」且不放历史链接。
+ *   ┌──────────────────── 横版剧照铺满 ─────────────────────┐
+ *   │ ● 今日一影                                              │
+ *   │ 窃听风云                                                │
+ *   │ ★ 6.9 · 2009 · 100 分钟                                │
+ *   │ 简介两行…                          [▭][▭][▭][▭][▭][▭]  │ ← 当前那张上浮, 底边走 6 秒
+ *   │ [▶ 播放] [详情]                                         │
+ *   └─────────────────────────────────────────────────────────┘
+ *
+ * ⭐ 没有横版图的作品 (动画): 封面放大模糊成氛围色, 竖版封面放大放在右半边 —— ⛔ 不把竖版封面硬铺成横的。
+ * ⭐ 底图两层交替淡入, 换片时不闪; 只挂当前与上一张, 不一次拉下全部大图。
+ * ⭐ 每 6 秒换下一部; 鼠标停在上面、页面在后台、或系统要求减少动效时不换 (缩略图底边的进度也不走)。
+ *   点后面的缩略图换到那一部; 点当前那张进作品页。
+ * ⚠️ 始终是深色的 (压暗的图), 浅色外观下也一样; 底边渐隐到 --bbfade。
  */
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
-import { ChevronLeft, ChevronRight, Play } from "lucide-react";
-import { getLibraryOverview, getToday } from "@/api/v2/generated/browse/browse";
-import { getMediaDetail } from "@/api/v2/generated/detail/detail";
-import { listContinueWatching, listUpdates } from "@/api/v2/generated/me/me";
-import type { MediaCard } from "@/api/v2/generated/model";
-import { DeskCover, SectionFailure, coverAspect, useMediaTypeLabel, useReducedMotion, useSection } from "@/components/desk";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Play, Star } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { getFeatured } from "@/api/v2/generated/browse/browse";
+import type { FeaturedItem, MediaCard } from "@/api/v2/generated/model";
+import { Button, SIZES, SectionFailure, imageAttrs, useMediaTypeLabel, useReducedMotion, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
-import { videoDomain } from "@/components/browse/domains";
-import { relativeDay } from "./time";
 import { useAuthStore } from "@/store/authStore";
+import { cardSubtitleParts } from "./cardSubtitle";
+import s from "./HomeHero.module.css";
 
-type Slide = { eyebrow: string; card: MediaCard };
-type Pick = { card: MediaCard; source: "continue" | "follow" | "recent"; progress?: number; line?: string; badge?: string };
+const AUTO_MS = 6000;
 
 export function HomeHero() {
-  const t = useTranslations("home");
-  const vt = useTranslations("video");
-  const locale = useLocale();
-  const typeLabel = useMediaTypeLabel();
-  const authed = useAuthStore((s) => s.isAuthenticated);
-  const { state, reload } = useSection(async () => {
-    // ⭐ 访客没有"我": 个人的两处不打 (打了也是 401); 今天一部访客也能取
-    const mine = <T,>(f: () => Promise<T>) => (authed ? f().catch(() => null) : Promise.resolve(null));
-    const [today, overview, cont, upd] = await Promise.all([
-      getToday().catch(() => null),
-      getLibraryOverview().catch(() => null),
-      mine(() => listContinueWatching({ limit: 12 })),
-      mine(() => listUpdates({ limit: 8 })),
-    ]);
-    // ⚠️ 轮播只来自这两处: 两处都取不到 ⇒ 当作失败给重试 (G-03), ⛔ 不让骨架一直转下去
-    if (!today && !overview) throw new Error("首屏数据取不到");
-    const recent = (m: string) => overview?.sections?.find((s) => s.mediaType === m)?.recentCards ?? [];
-    const slides: Slide[] = [];
-    if (today?.video) slides.push({ eyebrow: today.reason || t("today"), card: today.video });
-    for (const s of videoDomain.types) {
-      const c = recent(s.mediaType)[0];
-      if (c && !slides.some((x) => x.card.mediaType === c.mediaType && x.card.mediaId === c.mediaId))
-        slides.push({ eyebrow: t("newest", { type: typeLabel(s.mediaType) }), card: c });
-    }
-    const picks: Pick[] = [];
-    const seen = new Set<string>();
-    const add = (p: Pick) => {
-      const k = `${p.card.mediaType}-${p.card.mediaId}`;
-      if (!seen.has(k) && picks.length < 4) (seen.add(k), picks.push(p));
-    };
-    for (const s of cont?.items ?? [])
-      if (s.card)
-        add({ card: s.card, source: "continue", progress: s.progressPercent, line: [s.episode ? t("watchedEp", { ep: String(s.episode).padStart(2, "0") }) : "", relativeDay(s.playedAt, new Date(), locale, vt)].filter(Boolean).join(" · ") });
-    for (const u of upd?.items ?? []) add({ card: u.card, source: "follow", badge: t("newEps", { n: u.newEpisodes }), line: t("updatedTo", { latest: u.latestEpisode, watched: u.watchedEpisode }) });
-    for (const s of videoDomain.types) for (const c of recent(s.mediaType).slice(1, 4)) add({ card: c, source: "recent" });
-    return { slides, picks };
-  }, authed ? 1 : 0);
-  const data = state.status === "loaded" ? state.data : null;
-  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
-
-  return (
-    <section className="home-first" aria-label={t("first")}>
-      <Carousel slides={data?.slides ?? []} loading={state.status === "loading"} />
-      <div className="first-side">
-        <header className="flex items-baseline">
-          <h2 className="font-serif text-section font-extrabold text-ink">{authed ? vt("continue.title") : t("latestSide")}</h2>
-          <span className="flex-1" />
-          {authed && (
-            <Link href="/me/history" className="text-more text-accent-text hover:underline">
-              {vt("continue.history")}
-            </Link>
-          )}
-        </header>
-        <div className="first-cards">
-          {(data?.picks ?? []).map((p) => (
-            <Link key={`${p.card.mediaType}-${p.card.mediaId}`} href={workHref(p.card.mediaType, p.card.mediaId, { play: p.source === "continue" })} className="group flex min-w-0 flex-col gap-1.5">
-              <div className="relative">
-                <DeskCover url={p.card.coverUrl} aspect={coverAspect(p.card.mediaType)} alt={p.card.title} />
-                <span className="absolute right-1.5 top-1.5 rounded bg-black/55 px-1.5 py-0.5 text-card-sub text-white">{t(`source.${p.source}`)}</span>
-                {p.badge && <span className="absolute left-1.5 top-1.5 rounded bg-accent px-1.5 py-0.5 text-card-sub font-semibold text-white">{p.badge}</span>}
-                {p.progress != null && (
-                  <div className="absolute inset-x-0 bottom-0 h-[3px] overflow-hidden rounded-b-cover bg-white/30">
-                    <div className="h-full bg-accent" style={{ width: `${Math.min(Math.max(p.progress, 0), 100)}%` }} />
-                  </div>
-                )}
-              </div>
-              <span className="truncate text-card-title font-medium text-ink group-hover:text-accent-text">{p.card.title}</span>
-              <span className="truncate text-card-sub text-accent-text">{p.line || " "}</span>
-            </Link>
-          ))}
+  const authed = useAuthStore((st) => st.isAuthenticated);
+  // 登录状态一变就重取: 登录用户的「今日一影」按人挑
+  const { state, reload } = useSection(async () => (await getFeatured())?.items ?? [], authed ? 1 : 0);
+  if (state.status === "loading") return <section className={cn(s.bb, s.sk)} aria-busy="true" />;
+  if (state.status === "failed")
+    return (
+      <section className={cn(s.bb, s.failed)}>
+        <div className={s.failBox}>
+          <SectionFailure onRetry={reload} />
         </div>
-      </div>
-    </section>
+      </section>
+    );
+  if (state.data.length === 0) return null;
+  return <Billboard items={state.data} />;
+}
+
+/** 底图: 有横版剧照铺满; 只有竖版封面就放大放在右半边 */
+function Backdrop({ card, on }: { card: MediaCard; on: boolean }) {
+  const backdrop = card.backdropUrl ?? "";
+  if (backdrop) return <img {...imageAttrs(backdrop, SIZES.full)} alt="" className={cn(s.bg, on && s.on)} />;
+  if (!card.coverUrl) return null;
+  return (
+    <div className={cn(s.bg, s.po, on && s.on)}>
+      <img {...imageAttrs(card.coverUrl, SIZES.half)} alt="" />
+    </div>
   );
 }
 
-function Carousel({ slides, loading }: { slides: Slide[]; loading: boolean }) {
+function Billboard({ items }: { items: FeaturedItem[] }) {
   const t = useTranslations("home");
+  const tb = useTranslations("browse");
   const typeLabel = useMediaTypeLabel();
-  const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const descs = useRef(new Map<string, string>());
-  const [, bump] = useState(0);
-  const n = slides.length;
-  const go = useCallback((k: number) => n && setI(((k % n) + n) % n), [n]);
+  const reduced = useReducedMotion();
+  const router = useRouter();
+  const [current, setCurrent] = useState(0);
+  const [hover, setHover] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const n = items.length;
 
-  // ⚠️ 减少动态效果时不自动翻页 (G-06): 用户手动点圆点 / 箭头照常切
-  const reducedMotion = useReducedMotion();
+  // 两层底图交替: 新的一层淡入、旧的淡出 (layers 存的是第几部)
+  const [layers, setLayers] = useState<[number, number]>([0, -1]);
+  const [front, setFront] = useState(0);
+  const frontRef = useRef(0);
   useEffect(() => {
-    if (!n || paused || reducedMotion) return;
-    const id = setInterval(() => setI((x) => (x + 1) % n), 6000);
-    return () => clearInterval(id);
-  }, [n, paused, reducedMotion]);
+    const next = 1 - frontRef.current;
+    frontRef.current = next;
+    setLayers((l) => (next === 0 ? [current, l[1]] : [l[0], current]));
+    setFront(next);
+  }, [current]);
 
-  const cur = slides[i]?.card;
-  // 简介按需取, 取过的记住 (切回来不重取)
+  // 后台时不换: 回到前台从头计时
   useEffect(() => {
-    if (!cur) return;
-    const k = `${cur.mediaType}/${cur.mediaId}`;
-    if (descs.current.has(k)) return;
-    descs.current.set(k, "");
-    getMediaDetail(cur.mediaType, cur.mediaId)
-      .then((d) => (descs.current.set(k, d?.description ?? ""), bump((x) => x + 1)))
-      .catch(() => {});
-  }, [cur]);
+    const onVis = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
-  if (!cur) return loading ? <div className="hero-carousel skeleton" /> : null;
-  const tall = coverAspect(cur.mediaType) < 1;
-  const meta = [typeLabel(cur.mediaType), cur.year, cur.totalEpisodes && cur.totalEpisodes > 1 ? t("eps", { n: cur.totalEpisodes }) : null, cur.isCompleted == null ? null : cur.isCompleted ? t("completed") : t("airing"), cur.rating ? `★ ${cur.rating.toFixed(1)}` : null].filter(Boolean).join(" · ");
-  const href = workHref(cur.mediaType, cur.mediaId);
+  // ⭐ 计时跟着「这一张」走: 换片、移开鼠标、回到前台都从头计 6 秒, 与缩略图底边的进度同步
+  const auto = !reduced && !hover && !hidden && n > 1;
+  useEffect(() => {
+    if (!auto) return;
+    const id = window.setTimeout(() => setCurrent((c) => (c + 1) % n), AUTO_MS);
+    return () => window.clearTimeout(id);
+  }, [auto, current, n]);
+
+  const it = items[current];
+  const c = it.card;
+  const meta = cardSubtitleParts(c, tb).map((x) => x.text);
+
   return (
-    <div className="hero-carousel lift" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="hero-bg" style={{ backgroundImage: cur.coverUrl ? `url("${cur.coverUrl}")` : undefined }} />
-      <div className="hero-shade" />
-      <div className="hero-body">
-        <Link href={href} className={cn("hero-poster", !tall && "wide")}>
-          <DeskCover url={cur.coverUrl} aspect={coverAspect(cur.mediaType)} alt={cur.title} />
-        </Link>
-        <div className="min-w-0">
-          <div className="hero-eyebrow">{slides[i].eyebrow}</div>
-          <h2 className="hero-title">{cur.title}</h2>
-          <div className="hero-meta">{meta}</div>
-          <p className="hero-desc">{descs.current.get(`${cur.mediaType}/${cur.mediaId}`)}</p>
-          <div className="hero-acts">
-            <Link href={workHref(cur.mediaType, cur.mediaId, { play: true })} className="hero-play">
-              <Play className="size-4 fill-current" />
+    <section className={s.bb} aria-label={t("featured")} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      {c.coverUrl && <img key={`amb-${current}`} {...imageAttrs(c.coverUrl, SIZES.thumb)} alt="" aria-hidden className={s.amb} />}
+      {layers.map((idx, i) => (idx >= 0 ? <Backdrop key={`${i}-${idx}`} card={items[idx].card} on={i === front} /> : null))}
+      <div className={s.in}>
+        <div className={s.tx} key={current}>
+          <div className={s.eyebrow}>
+            <i aria-hidden />
+            {it.kind === "today" ? t("today") : t("newest", { type: typeLabel(c.mediaType) })}
+          </div>
+          <h1>{c.title}</h1>
+          <div className={s.meta}>
+            {c.rating ? (
+              <b>
+                <Star fill="currentColor" strokeWidth={0} />
+                {c.rating.toFixed(1)}
+              </b>
+            ) : null}
+            {meta.map((m, i) => (
+              <span key={`${i}-${m}`} className={s.bit}>
+                {(i > 0 || c.rating) && <i className={s.sep} aria-hidden />}
+                {m}
+              </span>
+            ))}
+          </div>
+          {c.description && <p className={s.desc}>{c.description}</p>}
+          <div className={s.acts}>
+            <Button variant="pri" href={workHref(c.mediaType, c.mediaId, { play: true })} className={s.btn}>
+              <Play fill="currentColor" strokeWidth={0} />
               {t("play")}
-            </Link>
-            <Link href={href} className="hero-more">
+            </Button>
+            <Button href={workHref(c.mediaType, c.mediaId)} className={cn(s.btn, s.glass)}>
               {t("detail")}
-            </Link>
+            </Button>
           </div>
         </div>
+        {n > 1 && (
+          <div className={s.pg} role="group" aria-label={t("switch")}>
+            {items.map((x, i) => {
+              const thumb = x.card.backdropUrl || x.card.coverUrl;
+              return (
+                <button
+                  key={`${x.card.mediaType}-${x.card.mediaId}`}
+                  type="button"
+                  className={cn(i === current && s.cur, i === current && auto && s.run)}
+                  aria-label={x.card.title}
+                  title={x.card.title}
+                  aria-current={i === current}
+                  onClick={() => (i === current ? router.push(workHref(x.card.mediaType, x.card.mediaId)) : setCurrent(i))}
+                >
+                  {thumb && <img {...imageAttrs(thumb, SIZES.thumb)} alt="" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
-      <div className="hero-dots">
-        {slides.map((_, k) => (
-          <button key={k} type="button" aria-label={t("slide", { n: k + 1 })} className={cn(k === i && "on")} onClick={() => go(k)} />
-        ))}
-      </div>
-      <div className="hero-pagers">
-        <button type="button" aria-label={t("prev")} onClick={() => go(i - 1)}>
-          <ChevronLeft className="size-4" />
-        </button>
-        <button type="button" aria-label={t("next")} onClick={() => go(i + 1)}>
-          <ChevronRight className="size-4" />
-        </button>
-      </div>
-    </div>
+    </section>
   );
 }

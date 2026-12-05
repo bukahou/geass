@@ -8,15 +8,14 @@ package account
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/http"
-	"strings"
 
 	"connectrpc.com/connect"
 
 	"github.com/bukahou/akasha/pkg/oidcrp"
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
 // providerAkasha 写进 identities.provider 的值。
@@ -52,7 +51,8 @@ func (s *OIDCService) Exchange(ctx context.Context, r *http.Request, id oidcrp.I
 		PreferredUsername: id.PreferredUsername,
 		AvatarUrl:         id.Picture,
 
-		ClientIp:   clientIP(r),
+		// 与密码登录同一来源 (只认 CF-Connecting-IP), 登录历史里不混进客户端可写的值
+		ClientIp:   shared.ClientIPOfRequest(ctx, r),
 		DeviceInfo: r.UserAgent(),
 		UserAgent:  r.UserAgent(),
 	}))
@@ -60,22 +60,4 @@ func (s *OIDCService) Exchange(ctx context.Context, r *http.Request, id oidcrp.I
 		return nil, fmt.Errorf("第三方身份换票失败: %w", err)
 	}
 	return resp.Msg, nil
-}
-
-// clientIP 取真实客户端 IP。
-//
-// 生产在 cloudflared → Gateway API 之后, RemoteAddr 永远是上一跳的地址,
-// 只有 X-Forwarded-For 才有真实来源。取【第一段】: 后面的是各级代理自己追加的。
-//
-// ⚠️ 这个值只进登录历史, 不参与任何安全判断 —— XFF 是客户端可伪造的头,
-// 拿它做限流或封禁会被轻易绕过。
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		return strings.TrimSpace(first)
-	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
-	}
-	return r.RemoteAddr
 }

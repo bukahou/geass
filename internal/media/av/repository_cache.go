@@ -2,6 +2,7 @@ package av
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/pkg/cache"
@@ -45,6 +46,18 @@ func (r *cachedRepository) ListActresses(ctx context.Context) ([]string, error) 
 func (r *cachedRepository) ListUsedMakers(ctx context.Context) ([]string, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_makers"), r.ttl,
 		func() ([]string, error) { return r.Repository.ListUsedMakers(ctx) })
+}
+
+// ListFacetWorks 维度统计的素材 (全表按维度取窄行): 只随入库变化, 与筛选器选项同一档。
+func (r *cachedRepository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	return cache.Fetch(ctx, r.cache, cache.OptsKeyArg(resourceName, "facet_works", strconv.Itoa(int(dim))), r.ttl,
+		func() ([]shared.FacetWork, error) { return r.Repository.ListFacetWorks(ctx, dim) })
+}
+
+// ListReleaseYearCounts 各年份作品数 (无入参的全表聚合)。
+func (r *cachedRepository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "release_year_counts"), r.ttl,
+		func() ([]shared.YearCount, error) { return r.Repository.ListReleaseYearCounts(ctx) })
 }
 
 func (r *cachedRepository) ListUsedYears(ctx context.Context) ([]string, error) {

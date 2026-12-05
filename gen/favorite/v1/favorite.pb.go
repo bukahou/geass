@@ -130,11 +130,38 @@ func (x *FavoriteItem) GetMediaInfo() *MediaInfo {
 
 // MediaInfo 是 media 资源的轻量视图 (跟 history.MediaInfo 同结构)。
 type MediaInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	CoverUrl      string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
-	MediaType     string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title     string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	CoverUrl  string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	MediaType string                 `protobuf:"bytes,4,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	// 横版图完整 URL: movie / drama 是横版剧照, av / uraanime / threed 是第一张剧照; 没有时为空串。
+	BackdropUrl string `protobuf:"bytes,5,opt,name=backdrop_url,json=backdropUrl,proto3" json:"backdrop_url,omitempty"`
+	// 发行日的时刻 (库里是 JST 当天 00:00); 年份与 'YYYY-MM-DD' 由网关按站点时区取。
+	ReleaseDate *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=release_date,json=releaseDate,proto3" json:"release_date,omitempty"`
+	// 评分 0–10。
+	Rating float64 `protobuf:"fixed64,7,opt,name=rating,proto3" json:"rating,omitempty"`
+	// 总集数。
+	TotalEpisodes int32 `protobuf:"varint,8,opt,name=total_episodes,json=totalEpisodes,proto3" json:"total_episodes,omitempty"`
+	// 作品是否完结 (不是用户看没看完)。有 presence: 不给这项的类型不设;
+	// 设了的 false 表示连载中, 是有值, 网关照样输出。
+	IsCompleted *bool `protobuf:"varint,9,opt,name=is_completed,json=isCompleted,proto3,oneof" json:"is_completed,omitempty"`
+	// 片长, 单位秒 (下游的分钟已换算)。
+	DurationSeconds int32 `protobuf:"varint,10,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
+	// av 番号。
+	Code string `protobuf:"bytes,11,opt,name=code,proto3" json:"code,omitempty"`
+	// av 不带番号的片名 (title 仍是「番号 片名」)。
+	WorkTitle string `protobuf:"bytes,12,opt,name=work_title,json=workTitle,proto3" json:"work_title,omitempty"`
+	// av 主演 / clip 出演, 按库里的顺序, 最多 3 个。
+	Cast []string `protobuf:"bytes,13,rep,name=cast,proto3" json:"cast,omitempty"`
+	// 一共几位 (可能多于 cast 的个数)。
+	CastCount int32 `protobuf:"varint,14,opt,name=cast_count,json=castCount,proto3" json:"cast_count,omitempty"`
+	// av 厂牌 / uraanime 制作 / threed 工作室。
+	Maker string `protobuf:"bytes,15,opt,name=maker,proto3" json:"maker,omitempty"`
+	// uraanime / threed 的卷号; 0 = 无。
+	Volume int32 `protobuf:"varint,16,opt,name=volume,proto3" json:"volume,omitempty"`
+	// uraanime / threed 的系列名; 空串 = 无。
+	Series        string `protobuf:"bytes,17,opt,name=series,proto3" json:"series,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -193,6 +220,97 @@ func (x *MediaInfo) GetCoverUrl() string {
 func (x *MediaInfo) GetMediaType() string {
 	if x != nil {
 		return x.MediaType
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetBackdropUrl() string {
+	if x != nil {
+		return x.BackdropUrl
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetReleaseDate() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReleaseDate
+	}
+	return nil
+}
+
+func (x *MediaInfo) GetRating() float64 {
+	if x != nil {
+		return x.Rating
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetTotalEpisodes() int32 {
+	if x != nil {
+		return x.TotalEpisodes
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetIsCompleted() bool {
+	if x != nil && x.IsCompleted != nil {
+		return *x.IsCompleted
+	}
+	return false
+}
+
+func (x *MediaInfo) GetDurationSeconds() int32 {
+	if x != nil {
+		return x.DurationSeconds
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetWorkTitle() string {
+	if x != nil {
+		return x.WorkTitle
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetCast() []string {
+	if x != nil {
+		return x.Cast
+	}
+	return nil
+}
+
+func (x *MediaInfo) GetCastCount() int32 {
+	if x != nil {
+		return x.CastCount
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetMaker() string {
+	if x != nil {
+		return x.Maker
+	}
+	return ""
+}
+
+func (x *MediaInfo) GetVolume() int32 {
+	if x != nil {
+		return x.Volume
+	}
+	return 0
+}
+
+func (x *MediaInfo) GetSeries() string {
+	if x != nil {
+		return x.Series
 	}
 	return ""
 }
@@ -947,13 +1065,30 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
 	"\n" +
-	"media_info\x18\x06 \x01(\v2\x16.favorite.v1.MediaInfoR\tmediaInfo\"m\n" +
+	"media_info\x18\x06 \x01(\v2\x16.favorite.v1.MediaInfoR\tmediaInfo\"\x9e\x04\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
 	"\tcover_url\x18\x03 \x01(\tR\bcoverUrl\x12\x1d\n" +
 	"\n" +
-	"media_type\x18\x04 \x01(\tR\tmediaType\"~\n" +
+	"media_type\x18\x04 \x01(\tR\tmediaType\x12!\n" +
+	"\fbackdrop_url\x18\x05 \x01(\tR\vbackdropUrl\x12=\n" +
+	"\frelease_date\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vreleaseDate\x12\x16\n" +
+	"\x06rating\x18\a \x01(\x01R\x06rating\x12%\n" +
+	"\x0etotal_episodes\x18\b \x01(\x05R\rtotalEpisodes\x12&\n" +
+	"\fis_completed\x18\t \x01(\bH\x00R\visCompleted\x88\x01\x01\x12)\n" +
+	"\x10duration_seconds\x18\n" +
+	" \x01(\x05R\x0fdurationSeconds\x12\x12\n" +
+	"\x04code\x18\v \x01(\tR\x04code\x12\x1d\n" +
+	"\n" +
+	"work_title\x18\f \x01(\tR\tworkTitle\x12\x12\n" +
+	"\x04cast\x18\r \x03(\tR\x04cast\x12\x1d\n" +
+	"\n" +
+	"cast_count\x18\x0e \x01(\x05R\tcastCount\x12\x14\n" +
+	"\x05maker\x18\x0f \x01(\tR\x05maker\x12\x16\n" +
+	"\x06volume\x18\x10 \x01(\x05R\x06volume\x12\x16\n" +
+	"\x06series\x18\x11 \x01(\tR\x06seriesB\x0f\n" +
+	"\r_is_completed\"~\n" +
 	"\x04Page\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.favorite.v1.FavoriteItemR\x05items\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +
@@ -1048,29 +1183,30 @@ var file_favorite_v1_favorite_proto_goTypes = []any{
 var file_favorite_v1_favorite_proto_depIdxs = []int32{
 	16, // 0: favorite.v1.FavoriteItem.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: favorite.v1.FavoriteItem.media_info:type_name -> favorite.v1.MediaInfo
-	0,  // 2: favorite.v1.Page.items:type_name -> favorite.v1.FavoriteItem
-	2,  // 3: favorite.v1.ListResponse.page:type_name -> favorite.v1.Page
-	3,  // 4: favorite.v1.AddResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 5: favorite.v1.RemoveResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 6: favorite.v1.ToggleResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 7: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
-	4,  // 8: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
-	6,  // 9: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
-	8,  // 10: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
-	10, // 11: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
-	12, // 12: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
-	14, // 13: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
-	5,  // 14: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
-	7,  // 15: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
-	9,  // 16: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
-	11, // 17: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
-	13, // 18: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
-	15, // 19: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
-	14, // [14:20] is the sub-list for method output_type
-	8,  // [8:14] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	16, // 2: favorite.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
+	0,  // 3: favorite.v1.Page.items:type_name -> favorite.v1.FavoriteItem
+	2,  // 4: favorite.v1.ListResponse.page:type_name -> favorite.v1.Page
+	3,  // 5: favorite.v1.AddResponse.status:type_name -> favorite.v1.FavoriteStatus
+	3,  // 6: favorite.v1.RemoveResponse.status:type_name -> favorite.v1.FavoriteStatus
+	3,  // 7: favorite.v1.ToggleResponse.status:type_name -> favorite.v1.FavoriteStatus
+	3,  // 8: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
+	4,  // 9: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
+	6,  // 10: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
+	8,  // 11: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
+	10, // 12: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
+	12, // 13: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
+	14, // 14: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
+	5,  // 15: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
+	7,  // 16: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
+	9,  // 17: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
+	11, // 18: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
+	13, // 19: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
+	15, // 20: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
+	15, // [15:21] is the sub-list for method output_type
+	9,  // [9:15] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_favorite_v1_favorite_proto_init() }
@@ -1078,6 +1214,7 @@ func file_favorite_v1_favorite_proto_init() {
 	if File_favorite_v1_favorite_proto != nil {
 		return
 	}
+	file_favorite_v1_favorite_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

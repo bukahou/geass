@@ -51,10 +51,23 @@ func mediaInfoToProto(info *client.MediaInfo) *favoritev1.MediaInfo {
 		return nil
 	}
 	return &favoritev1.MediaInfo{
-		Id:        info.ID,
-		Title:     info.Title,
-		CoverUrl:  info.CoverURL,
-		MediaType: info.MediaType,
+		Id:              info.ID,
+		Title:           info.Title,
+		CoverUrl:        info.CoverURL,
+		MediaType:       info.MediaType,
+		BackdropUrl:     info.BackdropURL,
+		ReleaseDate:     info.Meta.ReleaseDate,
+		Rating:          info.Meta.Rating,
+		TotalEpisodes:   info.Meta.TotalEpisodes,
+		IsCompleted:     info.Meta.IsCompleted,
+		DurationSeconds: info.Meta.DurationSeconds,
+		Code:            info.Meta.Code,
+		WorkTitle:       info.Meta.WorkTitle,
+		Cast:            info.Meta.Cast,
+		CastCount:       info.Meta.CastCount,
+		Maker:           info.Meta.Maker,
+		Volume:          info.Meta.Volume,
+		Series:          info.Meta.Series,
 	}
 }
 

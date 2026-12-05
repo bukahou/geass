@@ -10,6 +10,7 @@ syntax = "proto3";
 package media.clip.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -120,6 +121,9 @@ message ListUsedTagCountsRequest {
 message TagCount {
   int64 tag_id = 1;
   int32 count = 2;
+  // 配图完整 URL: 这个标签下最新入库 (同刻 id 最大) 那部的封面; 没有为空串。
+  // ⚠️ 按入库而不按发行日: 短剧的发行日不可靠。短剧没有剧照, 所以只有封面。
+  string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
@@ -129,6 +133,8 @@ message ListByActorRequest {
   string actor = 1;
   int32 page = 2;
   int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
 }
 message ListByActorResponse { Page page = 1; }
 
@@ -144,6 +150,25 @@ message SearchByKeywordRequest {
   int32 page_size = 3;
 }
 message SearchByKeywordResponse { Page page = 1; }
+
+// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_ACTOR。
+// ⚠️ 配图取最新入库那部的封面 (短剧的发行日不可靠), 年份跨度恒为 0。
+message ListFacetStatsRequest {
+  media.facet.v1.Dim dim = 1;
+  int32 limit = 2;   // <=0 = 全部
+  string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
+}
+message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
+
+// GetFacetSummary: 维度取值的说明 (不给年份跨度)。
+message GetFacetSummaryRequest {
+  media.facet.v1.Dim dim = 1;
+  // 列维度的取值 (DIM_TAG 时不用)。
+  string value = 2;
+  // 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+  repeated int64 tag_ids = 3;
+}
+message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 
 message IncrementViewCountRequest { int64 id = 1; }
 message IncrementViewCountResponse {}
@@ -178,6 +203,10 @@ service ClipService {
   // 演员筛选 (clip 独有)
   rpc ListByActor(ListByActorRequest) returns (ListByActorResponse);          // FIND_IN_SET 精确
   rpc ListUsedActors(ListUsedActorsRequest) returns (ListUsedActorsResponse); // 在用演员 (去重单名)
+
+  // 维度统计
+  rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
+  rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
 
   // Tag ID
 

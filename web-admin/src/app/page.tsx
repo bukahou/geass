@@ -31,7 +31,7 @@ export default function DashboardPage() {
             <StatCard label="内容总量"
               value={fmtNum(data.mediaStats.reduce((s, m) => s + m.totalItems, 0))}
               sub={`${data.mediaStats.length} 个类型`} />
-            <StatCard label="总观看" value={fmtNum(data.mediaStats.reduce((s, m) => s + m.viewCountSum, 0))} />
+            <StatCard label="观看人次" value={fmtNum(data.mediaStats.reduce((s, m) => s + m.viewCountSum, 0))} />
             <StatCard label="总收藏" value={fmtNum(data.favoriteTotal)} />
             <StatCard label="用户数" value={fmtNum(data.userTotal)} sub={`观看事件 ${fmtNum(data.historyTotal)}`} />
           </div>
@@ -56,7 +56,7 @@ export default function DashboardPage() {
                 <thead>
                   <tr className="text-left text-xs" style={{ color: "var(--text-dim)" }}>
                     <th className="pb-2">类型</th><th className="pb-2 text-right">条数</th>
-                    <th className="pb-2 text-right">观看</th><th className="pb-2 text-right">收藏</th>
+                    <th className="pb-2 text-right">观看人次</th><th className="pb-2 text-right">收藏</th>
                   </tr>
                 </thead>
                 <tbody>

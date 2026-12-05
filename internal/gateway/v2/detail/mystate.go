@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 
+	"connectrpc.com/connect"
+
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
@@ -12,7 +14,10 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// myState 并发取"我与这部作品的关系": 进度 + 收藏态。
+// myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态。
+//
+// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏」两项 (与人无关, 由 library / favorite 回答),
+// 作品页据此照常显示两个按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited。
 //
 // ⚠️ 两次调用【都可能失败】, 失败时整个 myState 省略而不是给默认值 ——
 // ⛔ 发一个"进度 0 / 未收藏"会把"查不到"显示成"没看过", 对用户是两件不同的事,
@@ -25,29 +30,29 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	if down == "" {
 		return nil
 	}
-	// ⭐ 访客 (免登录浏览): 没有"我", 整个 myState 省略 —— ⛔ 不去打三个注定失败的下游。
-	if client.ForwardedUserID(ctx) == "" {
-		return nil
-	}
+	visitor := client.ForwardedUserID(ctx) == ""
 
 	var (
-		wg     sync.WaitGroup
-		item   *historyv1.HistoryItem
-		fav    *bool
-		canFav *bool
-		follow *bool
-		canFol *bool
+		wg   sync.WaitGroup
+		item *historyv1.HistoryItem
+		// progressDown: 进度调用失败 (⛔ 不含 NotFound —— 那是「没看过」的正常结果)
+		progressDown bool
+		fav          *bool
+		canFav       *bool
+		follow       *bool
+		canFol       *bool
 	)
 	wg.Add(3)
 	go func() {
 		defer wg.Done()
-		if h.history == nil {
+		if h.history == nil || visitor {
 			return
 		}
 		r, err := h.history.GetProgress(ctx, client.NewMediaRequest(ctx,
 			&historyv1.GetProgressRequest{MediaType: down, MediaId: id}))
 		if err != nil {
 			shared.LogDegraded(ctx, "detail.myState.progress", err, "media_type", string(mt), "media_id", id)
+			progressDown = connect.CodeOf(err) != connect.CodeNotFound
 			return
 		}
 		item = r.Msg.GetItem()
@@ -67,7 +72,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		}
 		c := r.Msg.GetFavoritable()
 		canFav = &c
-		if c {
+		if c && !visitor {
 			v := r.Msg.GetStatus().GetIsFavorited()
 			fav = &v
 		}
@@ -89,18 +94,23 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 		}
 		c := r.Msg.GetFollowable()
 		canFol = &c
-		if c {
+		if c && !visitor {
 			v := len(r.Msg.GetFollowedIds()) > 0
 			follow = &v
 		}
 	}()
 	wg.Wait()
 
-	if item == nil && canFav == nil && canFol == nil {
-		// 三边都没拿到 → 整个省略。
+	if item == nil && canFav == nil && canFol == nil && !progressDown {
+		// 三边都没拿到、也没有要告诉客户端的故障 → 整个省略。
 		return nil
 	}
 	s := &api.MyMediaState{}
+	// ⭐ 进度取不到要明说: 客户端据此暂停上报, ⛔ 否则从头播放的位置会覆盖库里的真实进度
+	if progressDown {
+		v := true
+		s.ProgressUnavailable = &v
+	}
 	if canFav != nil {
 		s.CanFavorite = canFav
 	}

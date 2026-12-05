@@ -10,6 +10,7 @@ import (
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
+	facetv1 "github.com/bukahou/geass/gen/media/facet/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -34,7 +35,14 @@ func (f *fakeAnimeSearch) SearchByKeyword(_ context.Context, r *connect.Request[
 
 type fakeAVSearch struct {
 	avv1connect.AVServiceClient
-	calls int
+	calls      int
+	facetCalls []*avv1.ListFacetStatsRequest
+}
+
+// ListFacetStats 搜索里的「主演」命中: 记下收到的维度 / 关键词 / 上限, 回一位主演。
+func (f *fakeAVSearch) ListFacetStats(_ context.Context, r *connect.Request[avv1.ListFacetStatsRequest]) (*connect.Response[avv1.ListFacetStatsResponse], error) {
+	f.facetCalls = append(f.facetCalls, r.Msg)
+	return connect.NewResponse(&avv1.ListFacetStatsResponse{Items: []*facetv1.FacetStat{{Value: "神木麗", Count: 48, ImageUrl: "https://cdn/x.jpg"}}}), nil
 }
 
 func (f *fakeAVSearch) SearchByKeyword(_ context.Context, _ *connect.Request[avv1.SearchByKeywordRequest]) (*connect.Response[avv1.SearchByKeywordResponse], error) {
@@ -113,5 +121,33 @@ func Test搜索_多类型带游标报400(t *testing.T) {
 	}
 	if _, err := search(t, searchHandler(&fakeAnimeSearch{total: 9}, nil), ctx, api.SearchAllParams{Q: "x", Types: ptrOf("anime"), Cursor: &cur}); err != nil {
 		t.Fatalf("单类型 + cursor 不应报错: %v", err)
+	}
+}
+
+// ⭐ 私密域第一页另给「主演」命中: 关键词原样交给下游的 ListFacetStats (维度 = 主演), 结果带部数与配图;
+// 公开域、翻页 (带 cursor) 都不给 —— 阳性对照: 第一页确实给了。
+func Test搜索_私密域给主演命中(t *testing.T) {
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	av := &fakeAVSearch{}
+	h := searchHandler(&fakeAnimeSearch{total: 1}, av)
+	resp, err := h.SearchAll(adult, api.SearchAllRequestObject{Params: api.SearchAllParams{Q: "神木", Types: ptrOf("av"), Domain: ptrOf(api.ContentDomainPrivate)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := resp.(api.SearchAll200JSONResponse).Actresses
+	if got == nil || len(*got) != 1 || (*got)[0].Name != "神木麗" || (*got)[0].Count != 48 || (*got)[0].ImageUrl == nil {
+		t.Fatalf("私密域第一页应带主演命中, 实际 %+v", got)
+	}
+	if c := av.facetCalls[0]; c.GetDim() != facetv1.Dim_DIM_ACTRESS || c.GetKeyword() != "神木" || c.GetLimit() != searchActressMax {
+		t.Fatalf("下游参数不符: %+v", c)
+	}
+	cur := shared.EncodeOffsetCursor(5)
+	resp, err = h.SearchAll(adult, api.SearchAllRequestObject{Params: api.SearchAllParams{Q: "神木", Types: ptrOf("av"), Domain: ptrOf(api.ContentDomainPrivate), Cursor: &cur}})
+	if err != nil || resp.(api.SearchAll200JSONResponse).Actresses != nil {
+		t.Fatalf("翻页不该再给主演命中: %+v %v", resp, err)
+	}
+	resp, err = h.SearchAll(adult, api.SearchAllRequestObject{Params: api.SearchAllParams{Q: "神木", Types: ptrOf("anime,av")}})
+	if err != nil || resp.(api.SearchAll200JSONResponse).Actresses != nil || len(av.facetCalls) != 1 {
+		t.Fatalf("公开域不该给主演命中: %+v %v calls=%d", resp, err, len(av.facetCalls))
 	}
 }

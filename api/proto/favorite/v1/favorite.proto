@@ -43,6 +43,40 @@ message MediaInfo {
   string title = 2;
   string cover_url = 3;
   string media_type = 4;
+  // 横版图完整 URL: movie / drama 是横版剧照, av / uraanime / threed 是第一张剧照; 没有时为空串。
+  string backdrop_url = 5;
+
+  // ---- 卡片副标题字段: 哪类型给哪几项由 internal/cardmeta 决定 (与网关浏览卡片同一出处) ----
+  // 零值 = 没有, 网关映射成卡片时省略。
+
+  // 发行日的时刻 (库里是 JST 当天 00:00); 年份与 'YYYY-MM-DD' 由网关按站点时区取。
+  google.protobuf.Timestamp release_date = 6;
+  // 评分 0–10。
+  double rating = 7;
+  // 总集数。
+  int32 total_episodes = 8;
+  // 作品是否完结 (不是用户看没看完)。有 presence: 不给这项的类型不设;
+  // 设了的 false 表示连载中, 是有值, 网关照样输出。
+  optional bool is_completed = 9;
+  // 片长, 单位秒 (下游的分钟已换算)。
+  int32 duration_seconds = 10;
+
+  // ---- 私密类型的卡片补充字段 (同样由 internal/cardmeta 决定) ----
+
+  // av 番号。
+  string code = 11;
+  // av 不带番号的片名 (title 仍是「番号 片名」)。
+  string work_title = 12;
+  // av 主演 / clip 出演, 按库里的顺序, 最多 3 个。
+  repeated string cast = 13;
+  // 一共几位 (可能多于 cast 的个数)。
+  int32 cast_count = 14;
+  // av 厂牌 / uraanime 制作 / threed 工作室。
+  string maker = 15;
+  // uraanime / threed 的卷号; 0 = 无。
+  int32 volume = 16;
+  // uraanime / threed 的系列名; 空串 = 无。
+  string series = 17;
 }
 
 message Page {
@@ -74,7 +108,8 @@ service FavoriteService {
   // Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
   rpc Toggle(ToggleRequest) returns (ToggleResponse);
 
-  // Check 单条检查
+  // Check 单条检查。
+  // 不带调用者 (访客) 时只回答 favoritable, status 缺失 —— 作品页给访客也显示「收藏」(点了去登录)。
   rpc Check(CheckRequest) returns (CheckResponse);
 
   // BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)

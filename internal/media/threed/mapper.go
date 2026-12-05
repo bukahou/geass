@@ -32,9 +32,10 @@ func threedToProto(t *Threed) *threedv1.Threed {
 		UpdatedAt:     timestampOrNil(t.UpdatedAt),
 		// 派生: source = manual 即网友作品。⚠️ 2026-10-05 前按 "studio 空" 判, 数据整理后网友作品也填了作者名,
 		// 按旧判据会全部变成 false。
-		IsAmateur: t.Source == sourceManual,
-		Series:    t.Series,
-		Volume:    t.Volume,
+		IsAmateur:   t.Source == sourceManual,
+		Series:      t.Series,
+		Volume:      t.Volume,
+		BackdropUrl: t.BackdropURL,
 	}
 }
 

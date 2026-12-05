@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/internal/namelist"
 
 	"gorm.io/gorm"
 )
@@ -16,8 +17,10 @@ type Repository interface {
 	ListByIDs(ctx context.Context, ids []int64) ([]*AV, error)
 
 	ListAll(ctx context.Context, offset, limit int) ([]*AV, int64, error)
-	ListByActress(ctx context.Context, actress string, offset, limit int) ([]*AV, int64, error)
-	ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*AV, int64, error)
+	// ListByActress / ListByMaker / ListBySeries: tagIDs 非空时再按标签 AND 筛。
+	ListByActress(ctx context.Context, actress string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
+	ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
+	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
 	ListByYear(ctx context.Context, year string, offset, limit int) ([]*AV, int64, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*AV, int64, error)
@@ -31,14 +34,20 @@ type Repository interface {
 	// ListUsedTagIDs 取所有被【至少一部 av 关联】过的 tag_id (去重)。题材筛选器用。
 	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
-	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
-	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
-	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error)
 	// ListActresses 取所有 av 的演员名 (去重)。演员筛选器用。
 	ListActresses(ctx context.Context) ([]string, error)
-	// ListActressRowCounts 按 actress 列【原串】分组计数 (合演行是一个原串)。
-	// 拆分合演是 service 层的事, 这里只做聚合。
-	ListActressRowCounts(ctx context.Context) ([]ActressRowCount, error)
+	// ListUsedTagCountsWithPick 在用标签 + 作品数 (口径同 shared.ListUsedTagCounts), 每个标签再带最新发布那部的 id (配图用)。
+	ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error)
+	// ListFacetWorks 维度统计的素材: 这一维度有值的全部作品的窄行, 最新发布在前。
+	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListSummaryWorks 匹配 value 的全部作品的窄行 (条件与 ListBy<维度> 相同)。
+	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
+	// TagCountsOfIDs 这些作品身上的标签 + 作品数 (count DESC, tag_id ASC)。
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
+	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
+	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
 	ListUsedMakers(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -62,6 +71,45 @@ func NewRepository(db *gorm.DB) Repository {
 // (2026-11-09 prod: AV 659 部只有 403 个不同日期), 只按一列排时同值行顺序任意,
 // 翻页会跳行或重复, 且零报错。
 var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
+
+// seriesOrder 系列内的顺序: 发行日正序 (av 没有卷号), 发行日为空的排最后, 同日按 id 正序。
+const seriesOrder = "release_date IS NULL, release_date ASC, id ASC"
+
+// dimColumns 各维度落在哪一列、怎么匹配 —— ListBy<维度>、维度统计、维度页说明共用这一份。
+//
+// ⚠️ actress / maker 是 LIKE 包含 (沿用既有口径); 计数按拆开后的整名, 两者只在一个名字是另一个名字的子串时不同。
+// ⭐ series 是精确匹配: 系列名是数据源给的完整串, devdb 实测有 2 组系列名互为子串。
+var dimColumns = map[shared.FacetDim]shared.DimColumn{
+	shared.DimActress: {Column: "actress", Match: shared.MatchContains, Sep: namelist.Comma, Person: true},
+	shared.DimMaker:   {Column: "maker", Match: shared.MatchContains},
+	shared.DimSeries:  {Column: "series", Match: shared.MatchExact},
+}
+
+// facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布。
+var facetSource = shared.FacetSource{
+	Table: "av", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
+	VolumeExpr: "0", MakerExpr: "maker", OrderExpr: defaultOrder,
+}
+
+// summarySource 维度页说明的取数列: 厂牌是 maker, 一起出演的人从 actress 拆。
+var summarySource = shared.SummarySource{
+	Table: "av", IDColumn: "id", YearExpr: "YEAR(release_date)",
+	MakerExpr: "maker", CastExpr: "actress", CastSep: namelist.Comma,
+	TagTable: "av_tags", TagFK: "av_id",
+}
+
+// keywordWhere 搜索的匹配列: 番号 / 片名 / 主演 / 系列 / 厂牌 (SearchByKeyword 与 Query 共用)。
+func keywordWhere(q *gorm.DB, keyword string) *gorm.DB {
+	p := shared.LikeContains(keyword)
+	return q.Where("code LIKE ? OR title LIKE ? OR actress LIKE ? OR series LIKE ? OR maker LIKE ?", p, p, p, p, p)
+}
+
+// listByDim 维度筛选的分页模板: 维度条件 + 可选的标签 AND。
+func (r *repository) listByDim(ctx context.Context, dim shared.FacetDim, value string, tagIDs []int64, order string, offset, limit int) ([]*AV, int64, error) {
+	base := dimColumns[dim].Where(r.db.WithContext(ctx).Model(&AV{}), value)
+	base = shared.WhereHasAllTags(base, r.db, "av_tags", "av_id", "id", tagIDs)
+	return r.listAndCount(base, offset, limit, order)
+}
 
 // ============ 单条查询 ============
 
@@ -123,28 +171,16 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*AV, int
 	return items, total, nil
 }
 
-func (r *repository) ListByActress(ctx context.Context, actress string, offset, limit int) ([]*AV, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&AV{}).
-		Where("actress LIKE ?", shared.LikeContains(actress))
-
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
+func (r *repository) ListByActress(ctx context.Context, actress string, tagIDs []int64, offset, limit int) ([]*AV, int64, error) {
+	return r.listByDim(ctx, shared.DimActress, actress, tagIDs, defaultOrder, offset, limit)
 }
 
-func (r *repository) ListByMaker(ctx context.Context, maker string, offset, limit int) ([]*AV, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&AV{}).
-		Where("maker LIKE ?", shared.LikeContains(maker))
+func (r *repository) ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*AV, int64, error) {
+	return r.listByDim(ctx, shared.DimMaker, maker, tagIDs, defaultOrder, offset, limit)
+}
 
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
+func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*AV, int64, error) {
+	return r.listByDim(ctx, shared.DimSeries, series, tagIDs, seriesOrder, offset, limit)
 }
 
 func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*AV, int64, error) {
@@ -160,11 +196,7 @@ func (r *repository) ListByYear(ctx context.Context, year string, offset, limit 
 }
 
 func (r *repository) SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*AV, int64, error) {
-	pattern := shared.LikeContains(keyword)
-
-	base := r.db.WithContext(ctx).
-		Model(&AV{}).
-		Where("code LIKE ? OR title LIKE ? OR actress LIKE ?", pattern, pattern, pattern)
+	base := keywordWhere(r.db.WithContext(ctx).Model(&AV{}), keyword)
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -213,7 +245,7 @@ type QueryFilter struct {
 	Actress string     // actress 模糊
 	Maker   string     // maker 模糊
 	Year    string     // YEAR(release_date) 精确
-	Keyword string     // code/title/actress 多列模糊
+	Keyword string     // 与 SearchByKeyword 同一组列模糊 (keywordWhere)
 	OrderBy OrderField // 排序 (空=release_date)
 }
 
@@ -233,8 +265,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("YEAR(release_date) = ?", f.Year)
 	}
 	if f.Keyword != "" {
-		p := shared.LikeContains(f.Keyword)
-		base = base.Where("code LIKE ? OR title LIKE ? OR actress LIKE ?", p, p, p)
+		base = keywordWhere(base, f.Keyword)
 	}
 	if len(f.TagIDs) > 0 {
 		subQuery := r.db.Table("av_tags").
@@ -294,27 +325,6 @@ func (r *repository) ListActresses(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	return actresses, nil
-}
-
-// ActressRowCount 是 actress 列一个原串及其行数。
-type ActressRowCount struct {
-	Actress string
-	Count   int
-}
-
-// ListActressRowCounts 按 actress 原串 GROUP BY 计数, 空值不计。
-func (r *repository) ListActressRowCounts(ctx context.Context) ([]ActressRowCount, error) {
-	var rows []ActressRowCount
-	err := r.db.WithContext(ctx).
-		Model(&AV{}).
-		Select("actress, COUNT(*) AS count").
-		Where("actress IS NOT NULL AND actress <> ''").
-		Group("actress").
-		Scan(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	return rows, nil
 }
 
 // ListUsedMakers 取 av 在用厂牌 (去重排序)。
@@ -393,9 +403,43 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	return items, total, nil
 }
 
-// ListUsedTagCounts 见接口注释。
-//
-// ⛔ 表名是【常量】—— GORM 的 Table() 不转义表名, 接到外部输入上就是 SQL 注入。
-func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCount, error) {
-	return shared.ListUsedTagCounts(ctx, r.db, "av_tags", limit)
+// ListUsedTagCountsWithPick 见接口注释。挑的是最新发布 (同日 id 最大) 那部。
+func (r *repository) ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error) {
+	return shared.ListUsedTagCountsWithPick(ctx, r.db, shared.TagPickSource{
+		JoinTable: "av_tags", MediaTable: "av", MediaFK: "av_id",
+		OrderExpr: "m.release_date DESC, m.id DESC",
+	}, limit)
+}
+
+// ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。
+func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
+}
+
+// ListSummaryWorks 见接口注释。
+func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListSummaryWorks(ctx, r.db, summarySource, col, value)
+}
+
+// TagCountsOfIDs 见接口注释。
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
+}
+
+// ListReleaseYearCounts 见接口注释。
+func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
+	return shared.ListReleaseYearCounts(ctx, r.db, "av")
 }

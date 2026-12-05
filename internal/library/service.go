@@ -2,8 +2,6 @@ package library
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -80,6 +78,8 @@ type FollowUpdate struct {
 	NewCount int32
 	// LatestAt 站内该作品最后一次更新的时间 (RFC3339); 取不到为空串。
 	LatestAt string
+	// WatchedUnknown 这一次取不到已看集数: Watched 按 0、NewCount = Latest 填 (为兼容), 都不是事实。
+	WatchedUnknown bool
 }
 
 // Service 是 library 的业务层。
@@ -95,7 +95,7 @@ type Service interface {
 	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string) ([]CollectionView, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
 	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error)
-	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error)
+	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error)
 	DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error
 	AddItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
 	RemoveItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
@@ -191,14 +191,16 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 			continue
 		}
 		seen := map[int64]int32{}
+		unknown := false
 		if s.watched != nil {
 			w, err := s.watched.WatchedEpisodes(ctx, mt, ids)
 			if err == nil {
 				seen = w
 			} else {
-				// ⚠️ 查不到已看集数时当作 0 而不是跳过 —— 那样至少还能提醒"有内容" (跳过会让整段消失);
-				// 代价是新集数偏大, 所以必须留痕。
-				slog.WarnContext(ctx, "「更新了」取已看集数失败, 按没看过计算", "media_type", mt, "count", len(ids), "err", err)
+				// ⚠️ 查不到已看集数时仍列出 (跳过会让整段消失), 但明说 WatchedUnknown ——
+				// 客户端只显示「更新到第 X 集」, ⛔ 不显示按 0 算出来的新集数。
+				unknown = true
+				slog.WarnContext(ctx, "「更新了」取已看集数失败, 这一类标为已看集数未知", "media_type", mt, "count", len(ids), "err", err)
 			}
 		}
 		for _, id := range ids {
@@ -207,14 +209,20 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 			if l > w {
 				out = append(out, FollowUpdate{
 					Media: MediaRef{MediaType: mt, MediaID: id}, Watched: w, Latest: l,
-					NewCount: l - w, LatestAt: m.UpdatedAt,
+					NewCount: l - w, LatestAt: m.UpdatedAt, WatchedUnknown: unknown,
 				})
 			}
 		}
 	}
-	// ⚠️ 顺序固定: 新集数多的在前, 同数按类型+id —— ⛔ map 迭代顺序随机,
-	// 不排的话同一份数据每次刷新顺序都不同。
+	// ⚠️ 顺序固定: 已看集数已知的在前 (新集数多的在前), 未知的在后 (最新集号大的在前), 再按类型+id ——
+	// ⛔ 未知的那批新集数是按 0 算的, 不能让它决定排序; map 迭代顺序随机, 不排的话每次刷新顺序都不同。
 	sort.Slice(out, func(i, j int) bool {
+		if out[i].WatchedUnknown != out[j].WatchedUnknown {
+			return !out[i].WatchedUnknown
+		}
+		if out[i].WatchedUnknown && out[i].Latest != out[j].Latest {
+			return out[i].Latest > out[j].Latest
+		}
 		if out[i].NewCount != out[j].NewCount {
 			return out[i].NewCount > out[j].NewCount
 		}
@@ -388,7 +396,7 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 	return &CollectionView{Collection: c, ItemCount: int(total)}, toRefs(items), total, nil
 }
 
-func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string, setShare, share bool) (*CollectionView, error) {
+func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error) {
 	// ⛔ 内置片单不可改 —— 在查库【之前】挡住, 否则负 id 查不到会退化成
 	// "片单不存在", 而那个错误信息说不清真正的原因。
 	if AutoKeyByID(id) != "" {
@@ -410,20 +418,6 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 			return nil, ErrNameTooLong
 		}
 		fields["name"] = name
-	}
-	if setShare {
-		fields["is_shareable"] = share
-		if share {
-			// ⚠️ 每次开启都换一个新 token —— 关掉再开等于"作废旧链接",
-			// ⛔ 复用旧 token 会让用户以为收回了分享其实没有。
-			tok, err := newShareToken()
-			if err != nil {
-				return nil, err
-			}
-			fields["share_token"] = tok
-		} else {
-			fields["share_token"] = nil
-		}
 	}
 	if len(fields) == 0 {
 		return &CollectionView{Collection: c}, nil
@@ -562,18 +556,6 @@ func matchesDomain(refs []MediaRef, domain string) bool {
 		return domain == DomainVideo
 	}
 	return DomainOf(refs[0].MediaType) == domain
-}
-
-// newShareToken 生成不可猜的分享串。
-//
-// ⚠️ 用 crypto/rand, ⛔ 不用 math/rand —— 后者可预测, 而这个 token
-// 就是分享链接的【全部】凭证。
-func newShareToken() (string, error) {
-	b := make([]byte, 18) // 24 个 base64url 字符
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 func paging(page, size int) (offset, limit int) {
