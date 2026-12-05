@@ -18,20 +18,15 @@ openapi: 3.0.3
 # 跑通后批量复制到 drama/av/uraanime/album/tag。
 #
 # ----------------------------------------------------------------------------
-# ⚠️ 本文件【不包含】的两个端点 (2026-08-19 定)
+# ⚠️ 第三方登录 (akasha) 的两个端点是【浏览器导航】而不是 JSON API:
+# 用户点击 → 302 去 akasha → 转一圈回来 → 302 去前端 / App。
+# 实现都在 internal/gateway/account/oidc_handler.go, 手工挂在网关的 mux 上
+# (响应是 302 + Set-Cookie, 回调还要读 cookie —— strict-server 的 (ctx, RequestObject) 拿不到 *http.Request)。
 #
-#   GET /api/auth/oidc/start      发起 akasha (身份中枢) 第三方登录
-#   GET /api/auth/oidc/callback   akasha 回调落点
-#
-# 它们是【浏览器导航】而不是 JSON API: 用户点击 → 302 去 akasha → 转一圈回来
-# → 302 去前端。前端永远不会用生成的 client 调它们, 而是 window.location 过去。
-#
-# 之所以不写进 paths, 是因为 strict-server 表达不了它们:
-# StrictServerInterface 的方法签名是 (ctx, RequestObject), 拿不到 *http.Request,
-# 因此【读不了 cookie】—— 而 OIDC 回调必须读 cookie (state 就在里面)。
-#
-# 写进 paths 只会得到一条"所有工具都得特殊对待"的条目, 比不写更容易误导。
-# 实现见 internal/gateway/account/oidc_handler.go, 手工挂载在 BaseRouter 上。
+#   GET /api/auth/oidc/start      ✅ 写进了 paths (operationId startOidcLogin): 客户端要知道怎么发起、
+#                                   回调里带什么。⭐ Go 侧不生成它 (oapi-codegen.yaml 的 exclude-operation-ids),
+#                                   真实 handler 仍是唯一的路由。
+#   GET /api/auth/oidc/callback   ⛔ 不写进 paths: 它由 akasha 把浏览器送回来, 客户端从不直接请求它。
 # ============================================================================
 
 info:
@@ -1104,6 +1099,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefreshResult'
+        '401':
+          description: |
+            refresh token 不再有效 —— ⭐ 客户端应清掉登录态、回到未登录 (这是唯一该登出的情形)。
+            包括: 无效 / 未知的 token、已过期、已登出 (本机或被别的设备登出)、
+            被判定重复使用 (⚠️ 此时服务端已吊销该用户的全部会话)、账号已停用、改密后的旧会话。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: |
+            其它失败 (400 请求体格式不对、5xx 服务端或存储故障、网关超时等)。
+            ⭐ 不代表 token 失效: 客户端应【保留登录态】稍后重试, ⛔ 不要据此登出。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/auth/sessions:
     get:
@@ -1163,6 +1175,41 @@ paths:
       responses:
         '204':
           description: 已登出 (无响应体)
+
+  /api/auth/oidc/start:
+    get:
+      operationId: startOidcLogin
+      tags: [auth]
+      summary: 发起第三方 (akasha) 登录 —— 浏览器导航, ⛔ 不是 JSON API
+      description: |
+        客户端【打开】这个地址 (Web: window.location; iOS: ASWebAuthenticationSession), ⛔ 不用生成的 client 去请求。
+        服务端设置一个短期的状态 cookie 后 302 到 akasha 授权页; 用户在那边完成登录后由 akasha 送回
+        /api/auth/oidc/callback (不在契约里), 网关换出 geass 自己的 token, 再 302 到 next 指定的终点。
+
+        回到终点时:
+          - 成功: URL fragment (#) 带 `access_token`、`refresh_token`、`expires_in` (access token 剩余秒数)。
+            Web 终点是 `<站点>/auth/callback#…&next=<next>`; 原生终点是 `<next>#…`。
+          - 失败: query 带 `oidc_error`, 取值 cancelled (用户在上游取消 / 被拒) · state (状态校验失败) ·
+            upstream (akasha 不可用或换票失败) · application (本站建号 / 签发失败)。
+            原生终点固定是 `geass://auth/callback?oidc_error=…` (next 自带的 query 不带回)。
+            ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调。
+        ⚠️ 网关未配置 akasha 时这条路径不注册 (404)。
+      security: []
+      parameters:
+        - name: next
+          in: query
+          required: false
+          schema: { type: string }
+          description: |
+            登录后回到哪里。只认两种, 其它值【静默丢弃】(不报错, 登录照常但回到 Web 的 /auth/callback):
+              - 原生回调 `geass://auth/callback`, 或它带 query 的形式 `geass://auth/callback?…`
+              - 本站的绝对路径 (如 `/anime/123`)
+      responses:
+        '302':
+          description: 跳到 akasha 授权页 (或在 akasha 不可用时直接跳回终点并带 oidc_error=upstream)
+          headers:
+            Location:
+              schema: { type: string }
 
   # ==========================================================================
   # user 资源: 当前用户资料 (需登录, user_id 从 x-user-id metadata)。

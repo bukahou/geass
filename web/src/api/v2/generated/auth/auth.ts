@@ -20,7 +20,8 @@ import type {
   ResetPasswordInput,
   RevokeResult,
   SendRegisterCodeInput,
-  SessionList
+  SessionList,
+  StartOidcLoginParams
 } from '../model';
 
 import { orvalMutator } from '../../../core/request';
@@ -159,6 +160,30 @@ export const logout = (
     },
       options);
     }
+  /**
+ * 客户端【打开】这个地址 (Web: window.location; iOS: ASWebAuthenticationSession), ⛔ 不用生成的 client 去请求。
+ * 服务端设置一个短期的状态 cookie 后 302 到 akasha 授权页; 用户在那边完成登录后由 akasha 送回
+ * /api/auth/oidc/callback (不在契约里), 网关换出 geass 自己的 token, 再 302 到 next 指定的终点。
+ *
+ * 回到终点时:
+ *   - 成功: URL fragment (#) 带 `access_token`、`refresh_token`、`expires_in` (access token 剩余秒数)。
+ *     Web 终点是 `<站点>/auth/callback#…&next=<next>`; 原生终点是 `<next>#…`。
+ *   - 失败: query 带 `oidc_error`, 取值 cancelled (用户在上游取消 / 被拒) · state (状态校验失败) ·
+ *     upstream (akasha 不可用或换票失败) · application (本站建号 / 签发失败)。
+ *     原生终点固定是 `geass://auth/callback?oidc_error=…` (next 自带的 query 不带回)。
+ *     ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调。
+ * ⚠️ 网关未配置 akasha 时这条路径不注册 (404)。
+ * @summary 发起第三方 (akasha) 登录 —— 浏览器导航, ⛔ 不是 JSON API
+ */
+export const startOidcLogin = (
+    params?: StartOidcLoginParams,
+ options?: SecondParameter<typeof orvalMutator<unknown>>,) => {
+      return orvalMutator<unknown>(
+      {url: `/api/auth/oidc/start`, method: 'GET',
+        params
+    },
+      options);
+    }
   export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>
 export type SendRegisterCodeResult = NonNullable<Awaited<ReturnType<typeof sendRegisterCode>>>
 export type RegisterResult = NonNullable<Awaited<ReturnType<typeof register>>>
@@ -169,3 +194,4 @@ export type ListSessionsResult = NonNullable<Awaited<ReturnType<typeof listSessi
 export type RevokeOtherSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeOtherSessions>>>
 export type RevokeSessionResult = NonNullable<Awaited<ReturnType<typeof revokeSession>>>
 export type LogoutResult = NonNullable<Awaited<ReturnType<typeof logout>>>
+export type StartOidcLoginResult = NonNullable<Awaited<ReturnType<typeof startOidcLogin>>>

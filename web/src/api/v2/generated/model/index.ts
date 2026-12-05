@@ -138,6 +138,7 @@ export * from './sessionItem';
 export * from './sessionList';
 export * from './songLyrics';
 export * from './spotlightCard';
+export * from './startOidcLoginParams';
 export * from './tagCount';
 export * from './tagRef';
 export * from './todayPick';

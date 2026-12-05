@@ -217,6 +217,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefreshResult'
+        '401':
+          description: 'refresh token 不再有效 —— ⭐ 客户端应清掉登录态、回到未登录 (这是唯一该登出的情形)。
+
+            包括: 无效 / 未知的 token、已过期、已登出 (本机或被别的设备登出)、
+
+            被判定重复使用 (⚠️ 此时服务端已吊销该用户的全部会话)、账号已停用、改密后的旧会话。
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: '其它失败 (400 请求体格式不对、5xx 服务端或存储故障、网关超时等)。
+
+            ⭐ 不代表 token 失效: 客户端应【保留登录态】稍后重试, ⛔ 不要据此登出。
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security: []
   /api/auth/sessions:
     get:
@@ -291,6 +313,36 @@ paths:
         '204':
           description: 已登出 (无响应体)
       security: []
+  /api/auth/oidc/start:
+    get:
+      operationId: startOidcLogin
+      tags:
+      - auth
+      summary: 发起第三方 (akasha) 登录 —— 浏览器导航, ⛔ 不是 JSON API
+      description: "客户端【打开】这个地址 (Web: window.location; iOS: ASWebAuthenticationSession), ⛔ 不用生成的 client\
+        \ 去请求。\n服务端设置一个短期的状态 cookie 后 302 到 akasha 授权页; 用户在那边完成登录后由 akasha 送回\n/api/auth/oidc/callback (不在契约里),\
+        \ 网关换出 geass 自己的 token, 再 302 到 next 指定的终点。\n\n回到终点时:\n  - 成功: URL fragment (#) 带 `access_token`、`refresh_token`、`expires_in`\
+        \ (access token 剩余秒数)。\n    Web 终点是 `<站点>/auth/callback#…&next=<next>`; 原生终点是 `<next>#…`。\n  - 失败:\
+        \ query 带 `oidc_error`, 取值 cancelled (用户在上游取消 / 被拒) · state (状态校验失败) ·\n    upstream (akasha 不可用或换票失败)\
+        \ · application (本站建号 / 签发失败)。\n    原生终点固定是 `geass://auth/callback?oidc_error=…` (next 自带的 query\
+        \ 不带回)。\n    ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调。\n⚠️ 网关未配置 akasha\
+        \ 时这条路径不注册 (404)。\n"
+      security: []
+      parameters:
+      - name: next
+        in: query
+        required: false
+        schema:
+          type: string
+        description: "登录后回到哪里。只认两种, 其它值【静默丢弃】(不报错, 登录照常但回到 Web 的 /auth/callback):\n  - 原生回调 `geass://auth/callback`,\
+          \ 或它带 query 的形式 `geass://auth/callback?…`\n  - 本站的绝对路径 (如 `/anime/123`)\n"
+      responses:
+        '302':
+          description: 跳到 akasha 授权页 (或在 akasha 不可用时直接跳回终点并带 oidc_error=upstream)
+          headers:
+            Location:
+              schema:
+                type: string
   # <<< /AUTH-PATHS >>>
 
   # ==========================================================================

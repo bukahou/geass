@@ -20,3 +20,7 @@ generate:
 output-options:
   # 生成代码里带 OpenAPI operation 注释, 便于追溯
   skip-prune: false
+  # ⭐ 第三方登录入口只为客户端写进契约, Go 侧不生成: 真实 handler 是 account.OIDCHandler 手挂在 mux 上的那一个
+  # (302 + Set-Cookie, strict-server 表达不了)。不排除的话 StrictServerInterface 多一个方法, 生成的路由还会与手挂的撞上。
+  exclude-operation-ids:
+    - startOidcLogin
