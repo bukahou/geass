@@ -2257,6 +2257,9 @@ type UserId = openapi_types.UUID
 // Related defines model for Related.
 type Related = RelatedResult
 
+// Unauthorized defines model for Unauthorized.
+type Unauthorized = Error
+
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
@@ -6112,6 +6115,8 @@ type ErrorJSONResponse Error
 
 type RelatedJSONResponse RelatedResult
 
+type UnauthorizedJSONResponse Error
+
 type ListAdminUsersRequestObject struct {
 	Params ListAdminUsersParams
 }
@@ -8402,6 +8407,20 @@ func (response AddFavorite204Response) VisitAddFavoriteResponse(w http.ResponseW
 	return nil
 }
 
+type AddFavorite401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AddFavorite401JSONResponse) VisitAddFavoriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddFavoritedefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -8475,6 +8494,20 @@ type RemoveFavorite204Response struct {
 func (response RemoveFavorite204Response) VisitRemoveFavoriteResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type RemoveFavorite401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RemoveFavorite401JSONResponse) VisitRemoveFavoriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type RemoveFavoritedefaultJSONResponse struct {
@@ -8605,6 +8638,20 @@ func (response UnfollowMedia204Response) VisitUnfollowMediaResponse(w http.Respo
 	return nil
 }
 
+type UnfollowMedia401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UnfollowMedia401JSONResponse) VisitUnfollowMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UnfollowMediadefaultJSONResponse struct {
 	Body       Error
 	StatusCode int
@@ -8637,6 +8684,20 @@ type FollowMedia204Response struct {
 func (response FollowMedia204Response) VisitFollowMediaResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type FollowMedia401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response FollowMedia401JSONResponse) VisitFollowMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type FollowMediadefaultJSONResponse struct {

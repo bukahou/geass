@@ -143,6 +143,7 @@ export * from './tagCount';
 export * from './tagRef';
 export * from './todayPick';
 export * from './typeCount';
+export * from './unauthorizedResponse';
 export * from './updateCollectionBody';
 export * from './updateItem';
 export * from './updateUserStatusBody';

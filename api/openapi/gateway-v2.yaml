@@ -1578,6 +1578,7 @@ paths:
             schema: { $ref: '#/components/schemas/MediaRef' }
       responses:
         '204': { description: '已收藏 (重复添加也是 204, 幂等)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/favorites/{mediaType}/{id}:
@@ -1591,6 +1592,7 @@ paths:
         - $ref: '#/components/parameters/MediaId'
       responses:
         '204': { description: 已取消 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/favorites/status:
@@ -1714,6 +1716,7 @@ paths:
         - $ref: '#/components/parameters/MediaId'
       responses:
         '204': { description: 已追 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: unfollowMedia
@@ -1725,6 +1728,7 @@ paths:
         - $ref: '#/components/parameters/MediaId'
       responses:
         '204': { description: 已取消 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/collections:
@@ -2166,6 +2170,13 @@ components:
   responses:
     Error:
       description: 错误 —— 与 v1 同形状, 客户端一套处理走两版
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: |
+        未登录, 或 access token 无效 / 过期 (网关在调下游之前就拒绝)。
+        客户端: 有 refresh token 先续期再重试; 访客点了写操作 → 引导去登录。
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
