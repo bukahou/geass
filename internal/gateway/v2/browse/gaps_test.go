@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
-	"reflect"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -40,25 +39,6 @@ func Test代表作响应_卡片字段摊平并带剧照(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &bare)
 	if _, has := bare["stillUrls"]; has {
 		t.Fatalf("没有剧照时省略 stillUrls, 实际 %v", bare)
-	}
-}
-
-// 私密年份柱图: 年份升序且连续 (空年份各项为 0), 每年 counts 按 av → uraanime → threed 固定顺序, total 是各项之和。
-func Test私密年份柱图_连续且顺序固定(t *testing.T) {
-	got := yearStacks(map[api.MediaType][]api.YearCount{
-		api.MediaTypeAv:     {{Year: 2019, Count: 2}, {Year: 2021, Count: 5}},
-		api.MediaTypeThreed: {{Year: 2021, Count: 1}},
-	})
-	want := []api.YearStack{
-		{Year: 2019, Total: 2, Counts: []api.TypeCount{{MediaType: api.MediaTypeAv, Count: 2}, {MediaType: api.MediaTypeUraanime}, {MediaType: api.MediaTypeThreed}}},
-		{Year: 2020, Total: 0, Counts: []api.TypeCount{{MediaType: api.MediaTypeAv}, {MediaType: api.MediaTypeUraanime}, {MediaType: api.MediaTypeThreed}}},
-		{Year: 2021, Total: 6, Counts: []api.TypeCount{{MediaType: api.MediaTypeAv, Count: 5}, {MediaType: api.MediaTypeUraanime}, {MediaType: api.MediaTypeThreed, Count: 1}}},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("柱图不符\ngot  %+v\nwant %+v", got, want)
-	}
-	if yearStacks(nil) != nil {
-		t.Fatal("三类都没有数据时应省略")
 	}
 }
 

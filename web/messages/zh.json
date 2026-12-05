@@ -673,9 +673,7 @@
     },
     "library": {
       "worksOf": "部{kind}",
-      "episodesOf": "集{kind}",
-      "yearTip": "{year} 年：{detail}",
-      "byYear": "按发行年份"
+      "episodesOf": "集{kind}"
     },
     "views": {
       "home": "推荐",
@@ -776,17 +774,7 @@
     "byTagSub": "点一个题材看全部",
     "library": "片库",
     "libWorks": "部{type}",
-    "libAlbums": "张专辑",
-    "yearsLabel": "各年份的作品数",
-    "yearsFailed": "各年份的作品数没取到。",
-    "retry": "重试",
-    "earlier": "更早",
-    "earlyShort": "早",
-    "yearN": "{y} 年",
-    "yearTip": "{year}：动画 {anime} 部，电影 {movie} 部",
-    "legendAnime": "动画",
-    "legendMovie": "电影",
-    "yearsNote": "按发行年份 · 最左一柱是 {year} 年以前"
+    "libAlbums": "张专辑"
   },
   "mediaMutex": {
     "music": "音乐",
@@ -845,5 +833,16 @@
   "hero": {
     "imageFrom": "画面来自",
     "views": "视图"
+  },
+  "yearBars": {
+    "label": "各年份的作品数",
+    "yearN": "{y} 年",
+    "earlier": "更早",
+    "earlyShort": "早",
+    "tip": "{when}：{detail}",
+    "part": "{kind} {n} 部",
+    "sep": "，",
+    "byYear": "按发行年份",
+    "sinceNote": "按发行年份 · 最左一柱是 {year} 年以前"
   }
 }

@@ -107,9 +107,20 @@ func WithPermissions(ctx context.Context, h http.Header, src PermissionSource) c
 	})
 }
 
-// WithPermissionSet 直接给定权限集 (单元测试用)。
+// WithPermissionSet 一个【已登录】、权限恰为 perms 的调用者 (单元测试用; 不给 perms = 登录了但没有任何权限)。
+// 访客用 WithPermissions(ctx, http.Header{}, nil) —— 与线上同一条装配路径。
 func WithPermissionSet(ctx context.Context, perms ...string) context.Context {
-	return context.WithValue(ctx, permKey{}, &permResolver{header: strings.Join(perms, ",")})
+	return context.WithValue(ctx, permKey{}, &permResolver{header: strings.Join(perms, ","), userID: "test-user"})
+}
+
+// IsAuthenticated 报告当前调用者是否已登录 (网关验签后注入了 X-User-Id)。
+//
+// ⭐ 判据与权限解析同一个来源 (WithPermissions 读到的身份头), ⛔ 不另读一次头:
+// 可选登录路径上没带 token 的访客, 身份头在网关第 0 步已被剥离, 这里看到的就是空。
+// 没装解析器 (未经 forwardMetadata) 也按未登录算。
+func IsAuthenticated(ctx context.Context) bool {
+	r, ok := ctx.Value(permKey{}).(*permResolver)
+	return ok && r.userID != ""
 }
 
 // HasPermission 报告当前调用者是否具备某权限。

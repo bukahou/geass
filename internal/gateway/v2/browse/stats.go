@@ -33,7 +33,7 @@ func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequ
 }
 
 // fetchYearCounts 各发行年份的作品数 (年份升序) —— 静态路由表, 每个类型一条固定的 ListReleaseYearCounts;
-// 不支持的类型 400。/years 与片库目录的私密年份柱图 (library) 共用。⛔ 不在这里判门禁 (调用方先判)。
+// 不支持的类型 400。/years 与片库目录的两张年份柱图 (library_years.go) 共用。⛔ 不在这里判门禁 (调用方先判)。
 func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]api.YearCount, error) {
 	m := h.media
 	switch mt {

@@ -12,8 +12,11 @@
 import type { TypeCount } from './typeCount';
 
 export interface YearStack {
+  /** 这一柱的年份; earlier 柱是 since - 1 (这一柱含这一年及以前的全部年份) */
   year: number;
-  /** 这一年各类之和 */
+  /** true = 合并柱 (since 以前的全部作品), 只可能是第一柱; 普通的一年省略。 */
+  earlier?: boolean;
+  /** 这一柱各类之和 */
   total: number;
   counts: TypeCount[];
 }

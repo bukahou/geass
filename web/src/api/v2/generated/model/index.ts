@@ -148,5 +148,6 @@ export * from './updateItem';
 export * from './updateUserStatusBody';
 export * from './userStatus';
 export * from './voiceSeries';
+export * from './yearChart';
 export * from './yearCount';
 export * from './yearStack';

@@ -1256,12 +1256,15 @@ type FeaturedList struct {
 
 // LibraryOverview defines model for LibraryOverview.
 type LibraryOverview struct {
-	// PrivateYears 私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av / uraanime / threed) 各年份的作品数, 年份升序且【连续】
-	// (中间没有作品的年份也给, counts 各项为 0), 每年的 counts 按 av → uraanime → threed 固定顺序。
-	// ⭐ 叠法与补空年份都在服务端, 客户端只画。clip 发布日不可靠、voice 没有发布日, 不进来。
-	// 无 content:adult 时省略 (与私密的 section 同一规矩)。
-	PrivateYears *[]YearStack     `json:"privateYears,omitempty"`
-	Sections     []LibrarySection `json:"sections"`
+	// PrivateYears 私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av → uraanime → threed) 各年份的作品数, 没有 since (从最早有作品的年份逐年画)。
+	// clip 发布日不可靠、voice 没有发布日, 不进来。
+	// 无 content:adult 时省略 (与私密的 section 同一规矩); 某一类取不到时整张省略。
+	PrivateYears *YearChart `json:"privateYears,omitempty"`
+
+	// PublicYears 公开首页「片库一条」的柱图: 动画与电影 (anime → movie) 各年份的作品数, 带 since (更早的并成第一柱; 从哪一年起由服务端定)。
+	// 对谁都给 (访客也有)。某一类取不到时整张省略 (⛔ 不把取不到的那类画成 0)。
+	PublicYears *YearChart       `json:"publicYears,omitempty"`
+	Sections    []LibrarySection `json:"sections"`
 }
 
 // LibrarySection defines model for LibrarySection.
@@ -2249,6 +2252,21 @@ type VoiceSeries struct {
 	TotalDurationSeconds int `json:"totalDurationSeconds"`
 }
 
+// YearChart 一张「各年份作品数」的叠柱图 —— 公开 / 私密两张同一个结构。⭐ 分柱、叠法、补空年份、哪几类、从哪一年画起都在服务端定, 客户端只画:
+// 柱高 = 这一柱 total / 所有柱里最大的 total; 每柱按 counts 的顺序自下而上叠。
+type YearChart struct {
+	// Columns 年份升序且【连续】(中间没有作品的年份也给, counts 各项为 0)。
+	Columns []YearStack `json:"columns"`
+
+	// MediaTypes 进这张图的类型 —— 也是每柱 counts 的固定顺序 (自下而上叠) 与图例顺序。
+	MediaTypes []MediaType `json:"mediaTypes"`
+
+	// Since 有它时: 逐年的柱从这一年画起 (到最晚有作品的那年), 更早的作品并成第一柱 (earlier = true; 没有更早的作品就没有这一柱)。
+	// 省略时: 从最早有作品的那年逐年画起, 没有合并柱。
+	// ⭐ 为什么要合并: 早年作品零星, 逐年排会把图拉成一长条空白 —— 这是分柱的取舍, 不改变任何一个数。
+	Since *int `json:"since,omitempty"`
+}
+
 // YearCount defines model for YearCount.
 type YearCount struct {
 	Count int `json:"count"`
@@ -2259,9 +2277,14 @@ type YearCount struct {
 type YearStack struct {
 	Counts []TypeCount `json:"counts"`
 
-	// Total 这一年各类之和
+	// Earlier true = 合并柱 (since 以前的全部作品), 只可能是第一柱; 普通的一年省略。
+	Earlier *bool `json:"earlier,omitempty"`
+
+	// Total 这一柱各类之和
 	Total int `json:"total"`
-	Year  int `json:"year"`
+
+	// Year 这一柱的年份; earlier 柱是 since - 1 (这一柱含这一年及以前的全部年份)
+	Year int `json:"year"`
 }
 
 // CollectionId defines model for CollectionId.
@@ -2403,7 +2426,7 @@ type GetFacetSummaryParams struct {
 // GetFeaturedParams defines parameters for GetFeatured.
 type GetFeaturedParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 }
@@ -2584,7 +2607,7 @@ type ListContinueWatchingParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 }
@@ -2592,7 +2615,7 @@ type ListContinueWatchingParams struct {
 // GetDiaryParams defines parameters for GetDiary.
 type GetDiaryParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 
@@ -2603,7 +2626,7 @@ type GetDiaryParams struct {
 // GetDiarySummaryParams defines parameters for GetDiarySummary.
 type GetDiarySummaryParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 
@@ -2614,7 +2637,7 @@ type GetDiarySummaryParams struct {
 // ListFavoritesParams defines parameters for ListFavorites.
 type ListFavoritesParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain    *Domain    `form:"domain,omitempty" json:"domain,omitempty"`
 	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
@@ -2638,7 +2661,7 @@ type CheckFavoritesParams struct {
 // ListFollowsParams defines parameters for ListFollows.
 type ListFollowsParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain    *Domain    `form:"domain,omitempty" json:"domain,omitempty"`
 	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
@@ -2662,7 +2685,7 @@ type CheckFollowsParams struct {
 // ListHistoryParams defines parameters for ListHistory.
 type ListHistoryParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 
@@ -2690,7 +2713,7 @@ type GetPlaybackProgressParams struct {
 // ListUpdatesParams defines parameters for ListUpdates.
 type ListUpdatesParams struct {
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2701,7 +2724,7 @@ type SearchAllParams struct {
 	Q string `form:"q" json:"q"`
 
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-	// private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+	// private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
 	// 「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
 	Domain *Domain `form:"domain,omitempty" json:"domain,omitempty"`
 

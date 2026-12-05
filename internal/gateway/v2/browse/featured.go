@@ -2,11 +2,8 @@ package browse
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"time"
-
-	"connectrpc.com/connect"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -39,8 +36,8 @@ var featuredTypes = []api.MediaType{api.MediaTypeAnime, api.MediaTypeMovie, api.
 // domain=private: 私密首页的主打位 (需 content:adult), 见 featuredPrivate。
 func (h *Handler) GetFeatured(ctx context.Context, req api.GetFeaturedRequestObject) (api.GetFeaturedResponseObject, error) {
 	if req.Params.Domain != nil && *req.Params.Domain == api.ContentDomainPrivate {
-		if !shared.HasPermission(ctx, shared.PermContentAdult) {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))
+		if err := shared.RequirePrivate(ctx, true); err != nil {
+			return nil, err
 		}
 		return api.GetFeatured200JSONResponse(api.FeaturedList{Items: h.featuredPrivate(ctx)}), nil
 	}

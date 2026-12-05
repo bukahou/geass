@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
-import type { LibrarySection, MediaType, YearStack } from "@/api/v2/generated/model";
+import type { ContentDomain, LibrarySection, MediaType, YearChart } from "@/api/v2/generated/model";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 
@@ -17,13 +17,13 @@ type Counts = Map<MediaType, number>;
 
 /**
  * counts = 各类作品数; updates = 各类在追的作品里有新集的部数 (后端只对登录的人给, 访客没有);
- * sections = 各类的整段 (私密分类页头部的维度计数与年份跨度); privateYears = 私密首页的年份柱图 (后端叠好、补好空年份)
+ * sections = 各类的整段 (私密分类页头部的维度计数与年份跨度); years = 公开 / 私密首页的年份柱图 (后端分好柱、补好空年份; 没给就是 null)
  */
 interface Overview {
   counts: Counts;
   updates: Counts;
   sections: Map<MediaType, LibrarySection>;
-  privateYears: YearStack[];
+  years: Record<ContentDomain, YearChart | null>;
 }
 
 let cache: { who: string; promise: Promise<Overview | null> } | null = null;
@@ -39,7 +39,7 @@ function load(who: string): Promise<Overview | null> {
             counts: new Map(sections.map((x) => [x.mediaType, x.count])),
             updates: new Map(sections.filter((x) => x.updates !== undefined).map((x) => [x.mediaType, x.updates ?? 0])),
             sections: new Map(sections.map((x) => [x.mediaType, x])),
-            privateYears: o?.privateYears ?? [],
+            years: { public: o?.publicYears ?? null, private: o?.privateYears ?? null },
           };
         },
         () => {
@@ -77,9 +77,9 @@ export function useLibrarySection(type: MediaType): LibrarySection | null {
   return useOverview()?.sections.get(type) ?? null;
 }
 
-/** 私密首页「片库一条」的年份柱图 (同一次 /browse/library; 年份连续、各类按固定顺序, 后端算好)。取不到时 null。 */
-export function usePrivateYears(): YearStack[] | null {
-  return useOverview()?.privateYears ?? null;
+/** 公开 / 私密首页「片库一条」的年份柱图 (同一次 /browse/library; 分柱、补空年份、叠的顺序都由后端定)。取不到 / 没给时 null。 */
+export function useYearChart(domain: ContentDomain): YearChart | null {
+  return useOverview()?.years[domain] ?? null;
 }
 
 /**
