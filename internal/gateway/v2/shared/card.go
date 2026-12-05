@@ -289,7 +289,7 @@ func CardFromMusicAlbum(a *musicv1.Album) api.MediaCard {
 	c.Artist = strPtr(a.GetArtistDisplay())
 	c.TotalEpisodes = intPtr(a.GetTrackCount())
 	if t := a.GetAlbumType(); t != "" {
-		v := api.MediaCardAlbumType(t)
+		v := api.AlbumType(t)
 		c.AlbumType = &v
 	}
 	c.Year = yearFromDate(a.GetReleaseDate())
@@ -396,7 +396,7 @@ func CardFromVoice(v *voicev1.Voice) api.MediaCard {
 	c.Description = strPtr(v.GetDescription())
 	// 取值直接用下游字面量 (契约枚举与库里的取值同一组); 空串省略。
 	if t := v.GetVoiceType(); t != "" {
-		vt := api.MediaCardVoiceType(t)
+		vt := api.VoiceType(t)
 		c.VoiceType = &vt
 	}
 	return c

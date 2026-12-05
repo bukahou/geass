@@ -10,11 +10,14 @@
  * OpenAPI spec version: 2.0.0
  */
 
-export type SongLyricsFormat = typeof SongLyricsFormat[keyof typeof SongLyricsFormat];
+/**
+ * MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+ * 取值与 /browse/voice 的 voiceType 参数相同。
+ */
+export type VoiceType = typeof VoiceType[keyof typeof VoiceType];
 
 
-export const SongLyricsFormat = {
-  lrc: 'lrc',
-  plain: 'plain',
-  none: 'none',
+export const VoiceType = {
+  audio_drama: 'audio_drama',
+  hanmai: 'hanmai',
 } as const;

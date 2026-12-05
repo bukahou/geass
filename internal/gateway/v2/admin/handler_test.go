@@ -98,7 +98,7 @@ func TestList_零权限是空数组且authType空值当作password(t *testing.T)
 	}
 	// 阳性对照: federated 与已有权限照原样带出
 	got = list(t, &fakeUser{users: []*userv1.User{{Id: uid, AuthType: "federated", Permissions: []string{"content:adult"}}}, total: 1}, api.ListAdminUsersParams{})
-	if got.Items[0].AuthType != api.AdminUserAuthTypeFederated || got.Items[0].Permissions[0] != "content:adult" {
+	if got.Items[0].AuthType != api.AuthTypeFederated || got.Items[0].Permissions[0] != "content:adult" {
 		t.Fatalf("federated / 权限应原样带出, 实际 %+v", got.Items[0])
 	}
 }

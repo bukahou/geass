@@ -22,18 +22,30 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
 )
 
-// Defines values for AdminUserAuthType.
+// Defines values for AlbumType.
 const (
-	AdminUserAuthTypeFederated AdminUserAuthType = "federated"
-	AdminUserAuthTypePassword  AdminUserAuthType = "password"
+	AlbumTypeAlbum       AlbumType = "album"
+	AlbumTypeCompilation AlbumType = "compilation"
+	AlbumTypeEp          AlbumType = "ep"
+	AlbumTypeOther       AlbumType = "other"
+	AlbumTypeSingle      AlbumType = "single"
+	AlbumTypeSoundtrack  AlbumType = "soundtrack"
 )
 
-// Valid indicates whether the value is a known member of the AdminUserAuthType enum.
-func (e AdminUserAuthType) Valid() bool {
+// Valid indicates whether the value is a known member of the AlbumType enum.
+func (e AlbumType) Valid() bool {
 	switch e {
-	case AdminUserAuthTypeFederated:
+	case AlbumTypeAlbum:
 		return true
-	case AdminUserAuthTypePassword:
+	case AlbumTypeCompilation:
+		return true
+	case AlbumTypeEp:
+		return true
+	case AlbumTypeOther:
+		return true
+	case AlbumTypeSingle:
+		return true
+	case AlbumTypeSoundtrack:
 		return true
 	default:
 		return false
@@ -52,6 +64,24 @@ func (e AnimeQueryV2InputOrder) Valid() bool {
 	case AnimeQueryV2InputOrderRatingDesc:
 		return true
 	case AnimeQueryV2InputOrderReleaseDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuthType.
+const (
+	AuthTypeFederated AuthType = "federated"
+	AuthTypePassword  AuthType = "password"
+)
+
+// Valid indicates whether the value is a known member of the AuthType enum.
+func (e AuthType) Valid() bool {
+	switch e {
+	case AuthTypeFederated:
+		return true
+	case AuthTypePassword:
 		return true
 	default:
 		return false
@@ -316,69 +346,42 @@ func (e FacetField) Valid() bool {
 	}
 }
 
-// Defines values for FeaturedItemKind.
+// Defines values for FeaturedKind.
 const (
-	FeaturedItemKindRecent   FeaturedItemKind = "recent"
-	FeaturedItemKindReleased FeaturedItemKind = "released"
-	FeaturedItemKindToday    FeaturedItemKind = "today"
+	FeaturedKindRecent   FeaturedKind = "recent"
+	FeaturedKindReleased FeaturedKind = "released"
+	FeaturedKindToday    FeaturedKind = "today"
 )
 
-// Valid indicates whether the value is a known member of the FeaturedItemKind enum.
-func (e FeaturedItemKind) Valid() bool {
+// Valid indicates whether the value is a known member of the FeaturedKind enum.
+func (e FeaturedKind) Valid() bool {
 	switch e {
-	case FeaturedItemKindRecent:
+	case FeaturedKindRecent:
 		return true
-	case FeaturedItemKindReleased:
+	case FeaturedKindReleased:
 		return true
-	case FeaturedItemKindToday:
+	case FeaturedKindToday:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for MediaCardAlbumType.
+// Defines values for LyricsFormat.
 const (
-	MediaCardAlbumTypeAlbum       MediaCardAlbumType = "album"
-	MediaCardAlbumTypeCompilation MediaCardAlbumType = "compilation"
-	MediaCardAlbumTypeEp          MediaCardAlbumType = "ep"
-	MediaCardAlbumTypeOther       MediaCardAlbumType = "other"
-	MediaCardAlbumTypeSingle      MediaCardAlbumType = "single"
-	MediaCardAlbumTypeSoundtrack  MediaCardAlbumType = "soundtrack"
+	LyricsFormatLrc   LyricsFormat = "lrc"
+	LyricsFormatNone  LyricsFormat = "none"
+	LyricsFormatPlain LyricsFormat = "plain"
 )
 
-// Valid indicates whether the value is a known member of the MediaCardAlbumType enum.
-func (e MediaCardAlbumType) Valid() bool {
+// Valid indicates whether the value is a known member of the LyricsFormat enum.
+func (e LyricsFormat) Valid() bool {
 	switch e {
-	case MediaCardAlbumTypeAlbum:
+	case LyricsFormatLrc:
 		return true
-	case MediaCardAlbumTypeCompilation:
+	case LyricsFormatNone:
 		return true
-	case MediaCardAlbumTypeEp:
-		return true
-	case MediaCardAlbumTypeOther:
-		return true
-	case MediaCardAlbumTypeSingle:
-		return true
-	case MediaCardAlbumTypeSoundtrack:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for MediaCardVoiceType.
-const (
-	MediaCardVoiceTypeAudioDrama MediaCardVoiceType = "audio_drama"
-	MediaCardVoiceTypeHanmai     MediaCardVoiceType = "hanmai"
-)
-
-// Valid indicates whether the value is a known member of the MediaCardVoiceType enum.
-func (e MediaCardVoiceType) Valid() bool {
-	switch e {
-	case MediaCardVoiceTypeAudioDrama:
-		return true
-	case MediaCardVoiceTypeHanmai:
+	case LyricsFormatPlain:
 		return true
 	default:
 		return false
@@ -451,75 +454,6 @@ func (e Season) Valid() bool {
 	}
 }
 
-// Defines values for SongLyricsFormat.
-const (
-	SongLyricsFormatLrc   SongLyricsFormat = "lrc"
-	SongLyricsFormatNone  SongLyricsFormat = "none"
-	SongLyricsFormatPlain SongLyricsFormat = "plain"
-)
-
-// Valid indicates whether the value is a known member of the SongLyricsFormat enum.
-func (e SongLyricsFormat) Valid() bool {
-	switch e {
-	case SongLyricsFormatLrc:
-		return true
-	case SongLyricsFormatNone:
-		return true
-	case SongLyricsFormatPlain:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SpotlightCardAlbumType.
-const (
-	SpotlightCardAlbumTypeAlbum       SpotlightCardAlbumType = "album"
-	SpotlightCardAlbumTypeCompilation SpotlightCardAlbumType = "compilation"
-	SpotlightCardAlbumTypeEp          SpotlightCardAlbumType = "ep"
-	SpotlightCardAlbumTypeOther       SpotlightCardAlbumType = "other"
-	SpotlightCardAlbumTypeSingle      SpotlightCardAlbumType = "single"
-	SpotlightCardAlbumTypeSoundtrack  SpotlightCardAlbumType = "soundtrack"
-)
-
-// Valid indicates whether the value is a known member of the SpotlightCardAlbumType enum.
-func (e SpotlightCardAlbumType) Valid() bool {
-	switch e {
-	case SpotlightCardAlbumTypeAlbum:
-		return true
-	case SpotlightCardAlbumTypeCompilation:
-		return true
-	case SpotlightCardAlbumTypeEp:
-		return true
-	case SpotlightCardAlbumTypeOther:
-		return true
-	case SpotlightCardAlbumTypeSingle:
-		return true
-	case SpotlightCardAlbumTypeSoundtrack:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SpotlightCardVoiceType.
-const (
-	SpotlightCardVoiceTypeAudioDrama SpotlightCardVoiceType = "audio_drama"
-	SpotlightCardVoiceTypeHanmai     SpotlightCardVoiceType = "hanmai"
-)
-
-// Valid indicates whether the value is a known member of the SpotlightCardVoiceType enum.
-func (e SpotlightCardVoiceType) Valid() bool {
-	switch e {
-	case SpotlightCardVoiceTypeAudioDrama:
-		return true
-	case SpotlightCardVoiceTypeHanmai:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for UserStatus.
 const (
 	UserStatusActive   UserStatus = "active"
@@ -535,6 +469,24 @@ func (e UserStatus) Valid() bool {
 	case UserStatusBanned:
 		return true
 	case UserStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceType.
+const (
+	VoiceTypeAudioDrama VoiceType = "audio_drama"
+	VoiceTypeHanmai     VoiceType = "hanmai"
+)
+
+// Valid indicates whether the value is a known member of the VoiceType enum.
+func (e VoiceType) Valid() bool {
+	switch e {
+	case VoiceTypeAudioDrama:
+		return true
+	case VoiceTypeHanmai:
 		return true
 	default:
 		return false
@@ -662,8 +614,8 @@ type ActressCount struct {
 
 // AdminUser 人员管理视图里的一个账号 (⛔ 不含任何凭证)
 type AdminUser struct {
-	// AuthType password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
-	AuthType      AdminUserAuthType  `json:"authType"`
+	// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+	AuthType      AuthType           `json:"authType"`
 	AvatarUrl     *string            `json:"avatarUrl,omitempty"`
 	CreatedAt     *time.Time         `json:"createdAt,omitempty"`
 	Email         *string            `json:"email,omitempty"`
@@ -680,9 +632,6 @@ type AdminUser struct {
 	Status   UserStatus `json:"status"`
 	Username string     `json:"username"`
 }
-
-// AdminUserAuthType password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
-type AdminUserAuthType string
 
 // AdminUserPage defines model for AdminUserPage.
 type AdminUserPage struct {
@@ -701,6 +650,11 @@ type AlbumRef struct {
 	MediaId int64  `json:"mediaId"`
 	Title   string `json:"title"`
 }
+
+// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+type AlbumType string
 
 // AnimeQueryV2Input ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关
 type AnimeQueryV2Input struct {
@@ -755,6 +709,9 @@ type ArtistSummary struct {
 	SongCount *int `json:"songCount,omitempty"`
 }
 
+// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+type AuthType string
+
 // AuthUser 用户信息 (登录/注册返回)
 type AuthUser struct {
 	AvatarUrl     *string    `json:"avatarUrl,omitempty"`
@@ -776,27 +733,26 @@ type AuthUser struct {
 
 // Collection defines model for Collection.
 type Collection struct {
-	// AutoKey 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
+	// AutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
 	AutoKey *CollectionAutoKey `json:"autoKey,omitempty"`
 
 	// Id ⭐ 唯一且可寻址。内置片单用【固定负 id】(-1 = favorites, -2 = following),
 	// 自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
 	// ⛔ 不需要为内置片单写任何特判。
-	Id        int64          `json:"id"`
-	ItemCount int            `json:"itemCount"`
-	Kind      CollectionKind `json:"kind"`
-	Name      string         `json:"name"`
+	Id        int64 `json:"id"`
+	ItemCount int   `json:"itemCount"`
+
+	// Kind Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)
+	Kind CollectionKind `json:"kind"`
+	Name string         `json:"name"`
 
 	// PreviewCards 前 3 张封面, 供列表页画封面堆
 	PreviewCards *[]MediaCard `json:"previewCards,omitempty"`
 	UpdatedAt    *time.Time   `json:"updatedAt,omitempty"`
 }
 
-// CollectionAutoKey 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
+// CollectionAutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
 type CollectionAutoKey string
-
-// CollectionKind defines model for Collection.Kind.
-type CollectionKind string
 
 // CollectionDetail defines model for CollectionDetail.
 type CollectionDetail struct {
@@ -804,6 +760,9 @@ type CollectionDetail struct {
 	Items      []MediaCard `json:"items"`
 	NextCursor *string     `json:"nextCursor,omitempty"`
 }
+
+// CollectionKind Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)
+type CollectionKind string
 
 // ContentDomain public = 视频与音乐; private = 成人类型
 type ContentDomain string
@@ -1237,17 +1196,17 @@ type FeaturedItem struct {
 	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 	Card MediaCard `json:"card"`
 
-	// Kind today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
+	// Kind FeaturedItem.kind —— today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
 	// 客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
-	Kind FeaturedItemKind `json:"kind"`
+	Kind FeaturedKind `json:"kind"`
 
 	// StillUrls 只有 domain=private 给 —— 这部的前 3 张剧照完整 URL (拼图用); 没有剧照时省略。
 	StillUrls *[]string `json:"stillUrls,omitempty"`
 }
 
-// FeaturedItemKind today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
+// FeaturedKind FeaturedItem.kind —— today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
 // 客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
-type FeaturedItemKind string
+type FeaturedKind string
 
 // FeaturedList defines model for FeaturedList.
 type FeaturedList struct {
@@ -1341,13 +1300,16 @@ type LibrarySection struct {
 	Updates *int `json:"updates,omitempty"`
 }
 
+// LyricsFormat SongLyrics.format: lrc = 带时间轴; plain = 纯文本; none = 没有歌词 (lyrics 为空串)
+type LyricsFormat string
+
 // MediaCard ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
 // 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 type MediaCard struct {
-	// AlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+	// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
 	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
 	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
-	AlbumType *MediaCardAlbumType `json:"albumType,omitempty"`
+	AlbumType *AlbumType `json:"albumType,omitempty"`
 
 	// Albums ⛔ 【仅 song】这首歌的出处 —— ⭐ 可能【多张】(同一首歌可收在单曲与专辑里)。
 	// 客户端显示第一个即可; 多于一个时说明它还有别的出处。
@@ -1468,9 +1430,9 @@ type MediaCard struct {
 	// 那不是不精确, 是说了一件假的事。
 	TotalEpisodes *int `json:"totalEpisodes,omitempty"`
 
-	// VoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-	// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
-	VoiceType *MediaCardVoiceType `json:"voiceType,omitempty"`
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType *VoiceType `json:"voiceType,omitempty"`
 
 	// Volume uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
 	// ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
@@ -1480,15 +1442,6 @@ type MediaCard struct {
 	WorkTitle *string `json:"workTitle,omitempty"`
 	Year      *int    `json:"year,omitempty"`
 }
-
-// MediaCardAlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
-// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
-// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
-type MediaCardAlbumType string
-
-// MediaCardVoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
-type MediaCardVoiceType string
 
 // MediaCardPage defines model for MediaCardPage.
 type MediaCardPage struct {
@@ -1961,21 +1914,19 @@ type SeasonRef struct {
 
 // SongLyrics defines model for SongLyrics.
 type SongLyrics struct {
-	Format SongLyricsFormat `json:"format"`
+	// Format SongLyrics.format: lrc = 带时间轴; plain = 纯文本; none = 没有歌词 (lyrics 为空串)
+	Format LyricsFormat `json:"format"`
 
 	// Lyrics format=none 时为空串
 	Lyrics string `json:"lyrics"`
 }
 
-// SongLyricsFormat defines model for SongLyrics.Format.
-type SongLyricsFormat string
-
 // SpotlightCard defines model for SpotlightCard.
 type SpotlightCard struct {
-	// AlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+	// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
 	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
 	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
-	AlbumType *SpotlightCardAlbumType `json:"albumType,omitempty"`
+	AlbumType *AlbumType `json:"albumType,omitempty"`
 
 	// Albums ⛔ 【仅 song】这首歌的出处 —— ⭐ 可能【多张】(同一首歌可收在单曲与专辑里)。
 	// 客户端显示第一个即可; 多于一个时说明它还有别的出处。
@@ -2099,9 +2050,9 @@ type SpotlightCard struct {
 	// 那不是不精确, 是说了一件假的事。
 	TotalEpisodes *int `json:"totalEpisodes,omitempty"`
 
-	// VoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-	// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
-	VoiceType *SpotlightCardVoiceType `json:"voiceType,omitempty"`
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType *VoiceType `json:"voiceType,omitempty"`
 
 	// Volume uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
 	// ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
@@ -2111,15 +2062,6 @@ type SpotlightCard struct {
 	WorkTitle *string `json:"workTitle,omitempty"`
 	Year      *int    `json:"year,omitempty"`
 }
-
-// SpotlightCardAlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
-// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
-// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
-type SpotlightCardAlbumType string
-
-// SpotlightCardVoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
-type SpotlightCardVoiceType string
 
 // TagCount 一个标签及其在该类型下的作品数。
 type TagCount struct {
@@ -2251,6 +2193,10 @@ type VoiceSeries struct {
 	// TotalDurationSeconds 各集时长之和 (秒)
 	TotalDurationSeconds int `json:"totalDurationSeconds"`
 }
+
+// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+// 取值与 /browse/voice 的 voiceType 参数相同。
+type VoiceType string
 
 // YearChart 一张「各年份作品数」的叠柱图 —— 公开 / 私密两张同一个结构。⭐ 分柱、叠法、补空年份、哪几类、从哪一年画起都在服务端定, 客户端只画:
 // 柱高 = 这一柱 total / 所有柱里最大的 total; 每柱按 counts 的顺序自下而上叠。

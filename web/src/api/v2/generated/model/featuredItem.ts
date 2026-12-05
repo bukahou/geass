@@ -9,15 +9,11 @@
  *
  * OpenAPI spec version: 2.0.0
  */
-import type { FeaturedItemKind } from './featuredItemKind';
+import type { FeaturedKind } from './featuredKind';
 import type { MediaCard } from './mediaCard';
 
 export interface FeaturedItem {
-  /**
-     * today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
-     * 客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
-     */
-  kind: FeaturedItemKind;
+  kind: FeaturedKind;
   card: MediaCard;
   /**
      * 只有 domain=private 给 —— 这部的前 3 张剧照完整 URL (拼图用); 没有剧照时省略。

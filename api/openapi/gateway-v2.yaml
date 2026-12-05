@@ -2344,6 +2344,52 @@ components:
         message: { type: string, description: '中文文案, 可直接展示' }
         traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
 
+    # ---- 响应里用到的枚举一律单独命名 (⛔ 不内联在属性上) ----
+    # 客户端 (iOS 生成器) 对命名枚举能统一加「没见过的值」兜底; 内联枚举散在各属性里, 每处都要单独处理。
+    # ⚠️ 往这些枚举加值要先发认识新值的客户端 (iOS 的生成枚举收到没见过的值会让整个对象解码失败)。
+
+    CollectionKind:
+      type: string
+      enum: [manual, auto]
+      description: 'Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)'
+
+    CollectionAutoKey:
+      type: string
+      enum: [following, favorites]
+      description: 'Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员'
+
+    AlbumType:
+      type: string
+      enum: [album, ep, single, compilation, soundtrack, other]
+      description: |
+        MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+        ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+        但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+
+    VoiceType:
+      type: string
+      enum: [audio_drama, hanmai]
+      description: |
+        MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+        取值与 /browse/voice 的 voiceType 参数相同。
+
+    LyricsFormat:
+      type: string
+      enum: [lrc, plain, none]
+      description: 'SongLyrics.format: lrc = 带时间轴; plain = 纯文本; none = 没有歌词 (lyrics 为空串)'
+
+    FeaturedKind:
+      type: string
+      enum: [today, recent, released]
+      description: |
+        FeaturedItem.kind —— today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
+        客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
+
+    AuthType:
+      type: string
+      enum: [password, federated]
+      description: 'AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码'
+
     MediaType:
       type: string
       enum: [anime, drama, movie, album, av, uraanime, threed, clip, voice, song]
@@ -2840,11 +2886,8 @@ components:
             自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
             ⛔ 不需要为内置片单写任何特判。
         name: { type: string }
-        kind: { type: string, enum: [manual, auto] }
-        autoKey:
-          type: string
-          enum: [following, favorites]
-          description: '仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员'
+        kind: { $ref: '#/components/schemas/CollectionKind' }
+        autoKey: { $ref: '#/components/schemas/CollectionAutoKey' }
         itemCount:   { type: integer }
         previewCards:
           type: array
@@ -2990,13 +3033,7 @@ components:
           description: |
             album / song。⭐ 是【署名字符串】(可能是「许嵩 & 黄龄」)。
             ⛔ 不要拿它去 by-facet 跳转 —— 跳转要用主歌手本名, 那个在详情的 facet 里给。
-        albumType:
-          type: string
-          enum: [album, ep, single, compilation, soundtrack, other]
-          description: |
-            ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
-            ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
-            但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+        albumType: { $ref: '#/components/schemas/AlbumType' }
         streamUrl:
           type: string
           description: |
@@ -3018,12 +3055,7 @@ components:
           description: |
             voice / uraanime / threed 的系列名; 没有系列的省略。
             ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
-        voiceType:
-          type: string
-          enum: [audio_drama, hanmai]
-          description: |
-            ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-            ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+        voiceType: { $ref: '#/components/schemas/VoiceType' }
         code:
           type: string
           description: |
@@ -3098,7 +3130,7 @@ components:
       type: object
       required: [format, lyrics]
       properties:
-        format: { type: string, enum: [lrc, plain, none] }
+        format: { $ref: '#/components/schemas/LyricsFormat' }
         lyrics: { type: string, description: 'format=none 时为空串' }
 
     ArtistList:
@@ -3146,12 +3178,7 @@ components:
       type: object
       required: [kind, card]
       properties:
-        kind:
-          type: string
-          enum: [today, recent, released]
-          description: |
-            today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
-            客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
+        kind: { $ref: '#/components/schemas/FeaturedKind' }
         card: { $ref: '#/components/schemas/MediaCard' }
         stillUrls:
           type: array
@@ -3412,10 +3439,7 @@ components:
           type: array
           items: { type: string }
           description: '空数组 = 没有任何权限 (普通账号的正常状态), ⛔ 不是"没拿到"'
-        authType:
-          type: string
-          enum: [password, federated]
-          description: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+        authType: { $ref: '#/components/schemas/AuthType' }
         lastLoginAt: { type: string, format: date-time, nullable: true }
         loginCount: { type: integer, format: int32 }
         emailVerified: { type: boolean }

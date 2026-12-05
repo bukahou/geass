@@ -121,7 +121,7 @@ func Test主打位_第一张与今天的左格一致(t *testing.T) {
 	h := featuredHandler()
 	pick, _, ok := h.todayVideo(context.Background(), todayAt)
 	items := h.featured(context.Background(), todayAt)
-	if !ok || len(items) == 0 || items[0].Kind != api.FeaturedItemKindToday {
+	if !ok || len(items) == 0 || items[0].Kind != api.FeaturedKindToday {
 		t.Fatalf("应有今日一影且排第一, 实际 ok=%v %v", ok, keysOf(items))
 	}
 	if items[0].Card.MediaType != pick.MediaType || items[0].Card.MediaId != pick.MediaId {

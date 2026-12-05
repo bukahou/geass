@@ -22,7 +22,6 @@ export interface Collection {
   id: number;
   name: string;
   kind: CollectionKind;
-  /** 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员 */
   autoKey?: CollectionAutoKey;
   itemCount: number;
   /** 前 3 张封面, 供列表页画封面堆 */

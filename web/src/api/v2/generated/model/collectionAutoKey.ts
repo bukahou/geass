@@ -11,7 +11,7 @@
  */
 
 /**
- * 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
+ * Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
  */
 export type CollectionAutoKey = typeof CollectionAutoKey[keyof typeof CollectionAutoKey];
 

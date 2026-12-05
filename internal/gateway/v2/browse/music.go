@@ -71,14 +71,14 @@ func (h *Handler) GetSongLyrics(ctx context.Context, req api.GetSongLyricsReques
 	return api.GetSongLyrics200JSONResponse(api.SongLyrics{Format: lyricsFormat(s.GetLyricsFormat(), s.GetLyrics()), Lyrics: s.GetLyrics()}), nil
 }
 
-func lyricsFormat(format, lyrics string) api.SongLyricsFormat {
+func lyricsFormat(format, lyrics string) api.LyricsFormat {
 	switch {
 	case lyrics == "":
-		return api.SongLyricsFormatNone
+		return api.LyricsFormatNone
 	case format == "lrc":
-		return api.SongLyricsFormatLrc
+		return api.LyricsFormatLrc
 	default:
-		return api.SongLyricsFormatPlain
+		return api.LyricsFormatPlain
 	}
 }
 
