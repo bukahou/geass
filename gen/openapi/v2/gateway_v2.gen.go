@@ -2213,12 +2213,6 @@ type YearChart struct {
 	Since *int `json:"since,omitempty"`
 }
 
-// YearCount defines model for YearCount.
-type YearCount struct {
-	Count int `json:"count"`
-	Year  int `json:"year"`
-}
-
 // YearStack defines model for YearStack.
 type YearStack struct {
 	Counts []TypeCount `json:"counts"`
@@ -2421,10 +2415,6 @@ type ListVoiceParams struct {
 	// ⭐ 与 /browse/voice/series 互补: 成系列 = 两集以上, 两边用同一个门槛, 不重不漏。
 	// 缺省 / false = 不过滤。排序不变。
 	SinglesOnly *bool `form:"singlesOnly,omitempty" json:"singlesOnly,omitempty"`
-
-	// Author 可选。只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 by-facet 的 field=author 同一条件)。
-	// 值取自 /browse/voice/top-facets?field=author 的 value, 原样带回。
-	Author *string `form:"author,omitempty" json:"author,omitempty"`
 }
 
 // ListVoiceParamsVoiceType defines parameters for ListVoice.
@@ -2434,9 +2424,6 @@ type ListVoiceParamsVoiceType string
 type ListVoiceSeriesParams struct {
 	// VoiceType 可选, 同 /browse/voice 的 voiceType; 系列按它【第一集】的类型判。
 	VoiceType *ListVoiceSeriesParamsVoiceType `form:"voiceType,omitempty" json:"voiceType,omitempty"`
-
-	// Author 可选。只要第一集的作者串 (按「、」拆开) 里有这个人的系列。
-	Author *string `form:"author,omitempty" json:"author,omitempty"`
 }
 
 // ListVoiceSeriesParamsVoiceType defines parameters for ListVoiceSeries.
@@ -2822,9 +2809,6 @@ type ServerInterface interface {
 	// 某一类某个维度下作品最多的几个取值 (带配图)
 	// (GET /api/v2/browse/{mediaType}/top-facets)
 	ListTopFacetValues(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListTopFacetValuesParams)
-	// 某一类按发行年份的作品数 (年份升序)
-	// (GET /api/v2/browse/{mediaType}/years)
-	ListYearCounts(w http.ResponseWriter, r *http.Request, mediaType MediaType)
 	// 作品详情 —— 一次拿全, 打开即可播
 	// (GET /api/v2/detail/{mediaType}/{id})
 	GetMediaDetail(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
@@ -2897,9 +2881,6 @@ type ServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
-	// 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
-	// (GET /api/v2/me/today)
-	GetTodayPick(w http.ResponseWriter, r *http.Request)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request, params ListUpdatesParams)
@@ -4108,19 +4089,6 @@ func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// ------------- Optional query parameter "author" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoice(w, r, params)
 	}))
@@ -4156,19 +4124,6 @@ func (siw *ServerInterfaceWrapper) ListVoiceSeries(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "author" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
 		}
 		return
 	}
@@ -4618,38 +4573,6 @@ func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListTopFacetValues(w, r, mediaType, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListYearCounts operation middleware
-func (siw *ServerInterfaceWrapper) ListYearCounts(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "mediaType" -------------
-	var mediaType MediaType
-
-	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
-		return
-	}
-
-	ctx := r.Context()
-
-	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
-
-	r = r.WithContext(ctx)
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListYearCounts(w, r, mediaType)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5759,26 +5682,6 @@ func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// GetTodayPick operation middleware
-func (siw *ServerInterfaceWrapper) GetTodayPick(w http.ResponseWriter, r *http.Request) {
-
-	ctx := r.Context()
-
-	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
-
-	r = r.WithContext(ctx)
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetTodayPick(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListUpdates operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdates(w http.ResponseWriter, r *http.Request) {
 
@@ -6079,7 +5982,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/spotlight", wrapper.GetSpotlight)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/tags", wrapper.ListMediaTags)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/top-facets", wrapper.ListTopFacetValues)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/years", wrapper.ListYearCounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/detail/{mediaType}/{id}", wrapper.GetMediaDetail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/collections", wrapper.ListCollections)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/collections", wrapper.CreateCollection)
@@ -6104,7 +6006,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/profile", wrapper.GetMyProfile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/today", wrapper.GetTodayPick)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/updates", wrapper.ListUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
 
@@ -7707,47 +7608,6 @@ func (response ListTopFacetValuesdefaultJSONResponse) VisitListTopFacetValuesRes
 	return err
 }
 
-type ListYearCountsRequestObject struct {
-	MediaType MediaType `json:"mediaType"`
-}
-
-type ListYearCountsResponseObject interface {
-	VisitListYearCountsResponse(w http.ResponseWriter) error
-}
-
-type ListYearCounts200JSONResponse struct {
-	Items []YearCount `json:"items"`
-}
-
-func (response ListYearCounts200JSONResponse) VisitListYearCountsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListYearCountsdefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response ListYearCountsdefaultJSONResponse) VisitListYearCountsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetMediaDetailRequestObject struct {
 	MediaType MediaType `json:"mediaType"`
 	Id        MediaId   `json:"id"`
@@ -8933,52 +8793,6 @@ func (response GetMyProfiledefaultJSONResponse) VisitGetMyProfileResponse(w http
 	return err
 }
 
-type GetTodayPickRequestObject struct {
-}
-
-type GetTodayPickResponseObject interface {
-	VisitGetTodayPickResponse(w http.ResponseWriter) error
-}
-
-type GetTodayPick200JSONResponse TodayPick
-
-func (response GetTodayPick200JSONResponse) VisitGetTodayPickResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTodayPick204Response struct {
-}
-
-func (response GetTodayPick204Response) VisitGetTodayPickResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type GetTodayPickdefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response GetTodayPickdefaultJSONResponse) VisitGetTodayPickResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListUpdatesRequestObject struct {
 	Params ListUpdatesParams
 }
@@ -9214,9 +9028,6 @@ type StrictServerInterface interface {
 	// 某一类某个维度下作品最多的几个取值 (带配图)
 	// (GET /api/v2/browse/{mediaType}/top-facets)
 	ListTopFacetValues(ctx context.Context, request ListTopFacetValuesRequestObject) (ListTopFacetValuesResponseObject, error)
-	// 某一类按发行年份的作品数 (年份升序)
-	// (GET /api/v2/browse/{mediaType}/years)
-	ListYearCounts(ctx context.Context, request ListYearCountsRequestObject) (ListYearCountsResponseObject, error)
 	// 作品详情 —— 一次拿全, 打开即可播
 	// (GET /api/v2/detail/{mediaType}/{id})
 	GetMediaDetail(ctx context.Context, request GetMediaDetailRequestObject) (GetMediaDetailResponseObject, error)
@@ -9289,9 +9100,6 @@ type StrictServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
-	// 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
-	// (GET /api/v2/me/today)
-	GetTodayPick(ctx context.Context, request GetTodayPickRequestObject) (GetTodayPickResponseObject, error)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(ctx context.Context, request ListUpdatesRequestObject) (ListUpdatesResponseObject, error)
@@ -10307,32 +10115,6 @@ func (sh *strictHandler) ListTopFacetValues(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// ListYearCounts operation middleware
-func (sh *strictHandler) ListYearCounts(w http.ResponseWriter, r *http.Request, mediaType MediaType) {
-	var request ListYearCountsRequestObject
-
-	request.MediaType = mediaType
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListYearCounts(ctx, request.(ListYearCountsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListYearCounts")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListYearCountsResponseObject); ok {
-		if err := validResponse.VisitListYearCountsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // GetMediaDetail operation middleware
 func (sh *strictHandler) GetMediaDetail(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
 	var request GetMediaDetailRequestObject
@@ -10984,30 +10766,6 @@ func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
 		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetTodayPick operation middleware
-func (sh *strictHandler) GetTodayPick(w http.ResponseWriter, r *http.Request) {
-	var request GetTodayPickRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetTodayPick(ctx, request.(GetTodayPickRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetTodayPick")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetTodayPickResponseObject); ok {
-		if err := validResponse.VisitGetTodayPickResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -206,7 +206,7 @@ func Test代表作_端点取评分前12且无合格时404(t *testing.T) {
 	}
 }
 
-// ===== /years 与 /top-facets =====
+// ===== 年份柱图的取数 与 /top-facets =====
 
 type statsFakeAnime struct {
 	animev1connect.AnimeServiceClient
@@ -228,11 +228,11 @@ func (f *statsFakeAnime) ListTopStudios(_ context.Context, r *connect.Request[an
 func Test年份与排名_形状翻译与limit(t *testing.T) {
 	fake := &statsFakeAnime{}
 	h := &Handler{media: &client.MediaClients{Anime: fake}}
-	y, err := h.ListYearCounts(context.Background(), api.ListYearCountsRequestObject{MediaType: api.MediaTypeAnime})
+	items, err := h.fetchYearCounts(context.Background(), api.MediaTypeAnime)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if items := y.(api.ListYearCounts200JSONResponse).Items; len(items) != 2 || items[1] != (api.YearCount{Year: 2023, Count: 12}) {
+	if len(items) != 2 || items[1] != (releaseYearCount{Year: 2023, Count: 12}) {
 		t.Fatalf("年份应原样翻译, 实际 %+v", items)
 	}
 	for in, want := range map[int]int32{0: 8, -1: 8, 5: 5, 200: 200, 1000: 200} {

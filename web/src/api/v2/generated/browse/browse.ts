@@ -37,7 +37,6 @@ import type {
   ListVoiceParams,
   ListVoiceSeries200,
   ListVoiceSeriesParams,
-  ListYearCounts200,
   MediaCardPage,
   MediaType,
   RandomAlbumsParams,
@@ -193,7 +192,7 @@ export const listAlbumArtists = (
  * 首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
  *
  * ⭐ 访客 (不带 token) 也能调: 种子退化成只按日期 ⇒ 全站访客同一天同一部、同一张 (预期内)。
- * 登录用户带 token 调, 结果与旧的 /me/today 一致 (每人每天各不相同)。
+ * 登录用户带 token 调, 每人每天各不相同。
  *
  * ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
  * (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
@@ -375,7 +374,7 @@ export const getUraanimeRelated = (
     }
   /**
  * ⚠️ 需登录 + content:adult
- * ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets、author= 筛选同一拆法), 与其中【任一位】相同即算;
+ * ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets 同一拆法), 与其中【任一位】相同即算;
  * 不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 /browse/voice (系列聚合 + 组内集号正序)。
  * total = 符合的总集数。这一集没有作者时 items 为空、total = 0。
  * @summary 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
@@ -541,21 +540,6 @@ export const listRatedByType = (
       options);
     }
   /**
- * ⭐ 首页片库那一条的柱图用。支持 anime / movie / drama / av / uraanime / threed; 其余类型 400
- * (clip 的发行日不可靠、voice 没有发行日, 不给)。
- * 年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
- * ⚠️ 成人类型需 content:adult。
- * @summary 某一类按发行年份的作品数 (年份升序)
- */
-export const listYearCounts = (
-    mediaType: MediaType,
- options?: SecondParameter<typeof orvalMutator<ListYearCounts200>>,) => {
-      return orvalMutator<ListYearCounts200>(
-      {url: `/api/v2/browse/${mediaType}/years`, method: 'GET'
-    },
-      options);
-    }
-  /**
  * ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
  *   · anime + studio、movie + director
  *   · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
@@ -692,7 +676,6 @@ export type ListAvActressesResult = NonNullable<Awaited<ReturnType<typeof listAv
 export type ListRecentByTypeResult = NonNullable<Awaited<ReturnType<typeof listRecentByType>>>
 export type ListReleasedByTypeResult = NonNullable<Awaited<ReturnType<typeof listReleasedByType>>>
 export type ListRatedByTypeResult = NonNullable<Awaited<ReturnType<typeof listRatedByType>>>
-export type ListYearCountsResult = NonNullable<Awaited<ReturnType<typeof listYearCounts>>>
 export type ListTopFacetValuesResult = NonNullable<Awaited<ReturnType<typeof listTopFacetValues>>>
 export type GetSpotlightResult = NonNullable<Awaited<ReturnType<typeof getSpotlight>>>
 export type ListMediaTagsResult = NonNullable<Awaited<ReturnType<typeof listMediaTags>>>

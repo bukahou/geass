@@ -15,26 +15,9 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// ListYearCounts GET /api/v2/browse/{mediaType}/years —— 各发行年份的作品数 (年份升序)。
-//
-// ⭐ 聚合在下游 (ListReleaseYearCounts), 网关只按类型路由与翻译形状。
-// anime / movie / drama / av / uraanime / threed; 其余 400 (clip 发行日不可靠、voice 没有发行日)。
-// 门禁先于类型判断, 与其它 {mediaType} 端点同一个顺序。
-func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequestObject) (api.ListYearCountsResponseObject, error) {
-	mt := req.MediaType
-	if err := shared.RequireAdult(ctx, mt); err != nil {
-		return nil, err
-	}
-	items, err := h.fetchYearCounts(ctx, mt)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListYearCounts200JSONResponse{Items: items}, nil
-}
-
 // fetchYearCounts 各发行年份的作品数 (年份升序) —— 静态路由表, 每个类型一条固定的 ListReleaseYearCounts;
-// 不支持的类型 400。/years 与片库目录的两张年份柱图 (library_years.go) 共用。⛔ 不在这里判门禁 (调用方先判)。
-func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]api.YearCount, error) {
+// 不支持的类型 400。片库目录的两张年份柱图 (library_years.go) 用它。⛔ 不在这里判门禁 (调用方先判)。
+func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]releaseYearCount, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAnime:
@@ -77,16 +60,22 @@ func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]api.
 	return nil, shared.BadRequest(fmt.Sprintf("%s 不支持按年份统计 (目前只有 anime / movie / drama / av / uraanime / threed)", mt))
 }
 
+// releaseYearCount 某一发行年份的作品数 —— 年份柱图 (library_years.go) 的原料, 不直接出现在响应里。
+type releaseYearCount struct {
+	Year  int
+	Count int
+}
+
 // yearCount 是三个下游各自的 YearCount 共有的读法 (同结构、不同 Go 类型)。
 type yearCount interface {
 	GetYear() int32
 	GetCount() int32
 }
 
-func yearCountsOf[T yearCount](items []T) []api.YearCount {
-	out := make([]api.YearCount, 0, len(items))
+func yearCountsOf[T yearCount](items []T) []releaseYearCount {
+	out := make([]releaseYearCount, 0, len(items))
 	for _, x := range items {
-		out = append(out, api.YearCount{Year: int(x.GetYear()), Count: int(x.GetCount())})
+		out = append(out, releaseYearCount{Year: int(x.GetYear()), Count: int(x.GetCount())})
 	}
 	return out
 }

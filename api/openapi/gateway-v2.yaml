@@ -491,13 +491,6 @@ paths:
             ⭐ 与 /browse/voice/series 互补: 成系列 = 两集以上, 两边用同一个门槛, 不重不漏。
             缺省 / false = 不过滤。排序不变。
           schema: { type: boolean, default: false }
-        - name: author
-          in: query
-          required: false
-          description: |
-            可选。只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 by-facet 的 field=author 同一条件)。
-            值取自 /browse/voice/top-facets?field=author 的 value, 原样带回。
-          schema: { type: string, minLength: 1, maxLength: 100 }
       responses:
         '200':
           description: OK
@@ -525,11 +518,6 @@ paths:
           schema:
             type: string
             enum: [audio_drama, hanmai]
-        - name: author
-          in: query
-          required: false
-          description: '可选。只要第一集的作者串 (按「、」拆开) 里有这个人的系列。'
-          schema: { type: string, minLength: 1, maxLength: 100 }
       responses:
         '200':
           description: OK
@@ -622,7 +610,7 @@ paths:
         首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
 
         ⭐ 访客 (不带 token) 也能调: 种子退化成只按日期 ⇒ 全站访客同一天同一部、同一张 (预期内)。
-        登录用户带 token 调, 结果与旧的 /me/today 一致 (每人每天各不相同)。
+        登录用户带 token 调, 每人每天各不相同。
 
         ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
         (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
@@ -875,7 +863,7 @@ paths:
       summary: 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
       description: |
         ⚠️ 需登录 + content:adult
-        ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets、author= 筛选同一拆法), 与其中【任一位】相同即算;
+        ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets 同一拆法), 与其中【任一位】相同即算;
         不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 /browse/voice (系列聚合 + 组内集号正序)。
         total = 符合的总集数。这一集没有作者时 items 为空、total = 0。
       parameters:
@@ -1091,36 +1079,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
-        default: { $ref: '#/components/responses/Error' }
-
-  /api/v2/browse/{mediaType}/years:
-    get:
-      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
-      security:
-      - {}
-      - bearerAuth: []
-      operationId: listYearCounts
-      tags: [browse]
-      summary: 某一类按发行年份的作品数 (年份升序)
-      description: |
-        ⭐ 首页片库那一条的柱图用。支持 anime / movie / drama / av / uraanime / threed; 其余类型 400
-        (clip 的发行日不可靠、voice 没有发行日, 不给)。
-        年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
-        ⚠️ 成人类型需 content:adult。
-      parameters:
-        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: '#/components/schemas/YearCount' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/{mediaType}/top-facets:
@@ -1864,27 +1822,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
-  /api/v2/me/today:
-    get:
-      operationId: getTodayPick
-      deprecated: true
-      tags: [me]
-      summary: 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
-      description: |
-        ⚠️ 已弃用: 与 `GET /api/v2/browse/today` 是【同一份实现】, 结果完全相同, 仅要求登录。
-        保留到 iOS / Web 都切到新路径后删除。
-        ⭐ 为什么搬家: 它不是个人数据 (候选池固定、只含公开内容、用户 id 只用来打散种子),
-        放在 /me 下会让访客拿不到; 而「/me 下全是个人数据」这条规则让网关只按前缀判断登录 ——
-        ⛔ 不在 /me 下开例外 (用户 2026-10-11 裁定 a)。
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TodayPick' }
-        '204': { description: 两格都空 (库里一部作品、一张专辑都没有) }
-        default: { $ref: '#/components/responses/Error' }
-
   /api/v2/me/profile:
     get:
       operationId: getMyProfile
@@ -2591,12 +2528,6 @@ components:
       type: string
       description: ⚠️ 加值规矩同 DetailInfoKey。
       enum: [studio, director, writer, actor]
-    YearCount:
-      type: object
-      required: [year, count]
-      properties:
-        year:  { type: integer }
-        count: { type: integer, minimum: 1 }
     FacetValueCount:
       type: object
       required: [value, count]

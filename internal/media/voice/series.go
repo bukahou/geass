@@ -1,10 +1,7 @@
 package voice
 
 import (
-	"slices"
 	"sort"
-
-	"github.com/bukahou/geass/internal/namelist"
 )
 
 // seriesMinEpisodes 成系列的门槛: 两集以上。系列清单与「只要单篇」(singlesOnlyWhere) 共用, 两边互补。
@@ -24,9 +21,8 @@ type SeriesSummary struct {
 // 规则:
 //   - 两集以上才算系列 (seriesMinEpisodes); 作者与类型都看第一集 (集号最小、同集号 id 最小)。
 //   - voiceType 非空: 只留第一集是这个类型的系列。
-//   - author 非空: 只留第一集的作者串 (按「、」拆开) 里有这个人的系列 —— 与 ListByAuthor 同一拆法。
 //   - 顺序 (集数 DESC, 系列名 ASC)。
-func summarizeSeries(eps []SeriesEpisode, voiceType, author string) []SeriesSummary {
+func summarizeSeries(eps []SeriesEpisode, voiceType string) []SeriesSummary {
 	type group struct {
 		sum   SeriesSummary
 		first SeriesEpisode
@@ -49,9 +45,6 @@ func summarizeSeries(eps []SeriesEpisode, voiceType, author string) []SeriesSumm
 			continue
 		}
 		if voiceType != "" && g.first.VoiceType != voiceType {
-			continue
-		}
-		if author != "" && !slices.Contains(namelist.Split(g.first.Author, namelist.IdeographicComma), author) {
 			continue
 		}
 		out = append(out, g.sum)

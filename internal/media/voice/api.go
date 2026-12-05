@@ -43,7 +43,7 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[voicev1.ListBy
 
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[voicev1.ListByOrderRequest]) (*connect.Response[voicev1.ListByOrderResponse], error) {
 	m := req.Msg
-	f := ListFilter{VoiceType: m.GetVoiceType(), SinglesOnly: m.GetSinglesOnly(), Author: m.GetAuthor()}
+	f := ListFilter{VoiceType: m.GetVoiceType(), SinglesOnly: m.GetSinglesOnly()}
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), f, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
@@ -79,7 +79,7 @@ func (a *API) ListAuthorOthers(ctx context.Context, req *connect.Request[voicev1
 }
 
 func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListSeriesRequest]) (*connect.Response[voicev1.ListSeriesResponse], error) {
-	items, err := a.svc.ListSeries(ctx, req.Msg.GetVoiceType(), req.Msg.GetAuthor())
+	items, err := a.svc.ListSeries(ctx, req.Msg.GetVoiceType())
 	if err != nil {
 		return nil, internalErr(err)
 	}

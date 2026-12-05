@@ -507,9 +507,7 @@ type ListByOrderRequest struct {
 	// 可选过滤: audio_drama / hanmai。空串 = 不过滤 (⭐ 向后兼容, 老调用方行为不变)。
 	VoiceType string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	// 可选: 只要不成系列的单篇 (没有系列名, 或系列里只有这一集)。false = 不过滤。
-	SinglesOnly bool `protobuf:"varint,5,opt,name=singles_only,json=singlesOnly,proto3" json:"singles_only,omitempty"`
-	// 可选: 只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 ListByAuthor 同一条件)。空串 = 不过滤。
-	Author        string `protobuf:"bytes,6,opt,name=author,proto3" json:"author,omitempty"`
+	SinglesOnly   bool `protobuf:"varint,5,opt,name=singles_only,json=singlesOnly,proto3" json:"singles_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -577,13 +575,6 @@ func (x *ListByOrderRequest) GetSinglesOnly() bool {
 		return x.SinglesOnly
 	}
 	return false
-}
-
-func (x *ListByOrderRequest) GetAuthor() string {
-	if x != nil {
-		return x.Author
-	}
-	return ""
 }
 
 type ListByOrderResponse struct {
@@ -974,9 +965,7 @@ func (x *ListAuthorOthersResponse) GetPage() *Page {
 type ListSeriesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 可选过滤, 同 ListByOrderRequest; 系列按它【第一集】的类型判。
-	VoiceType string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
-	// 可选: 只要这位作者参与的系列 (按第一集的作者串判, 拆法同 ListByAuthor)。
-	Author        string `protobuf:"bytes,2,opt,name=author,proto3" json:"author,omitempty"`
+	VoiceType     string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1014,13 +1003,6 @@ func (*ListSeriesRequest) Descriptor() ([]byte, []int) {
 func (x *ListSeriesRequest) GetVoiceType() string {
 	if x != nil {
 		return x.VoiceType
-	}
-	return ""
-}
-
-func (x *ListSeriesRequest) GetAuthor() string {
-	if x != nil {
-		return x.Author
 	}
 	return ""
 }
@@ -1769,15 +1751,14 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x10ListByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"@\n" +
 	"\x11ListByIDsResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\"\xd6\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\"\xcc\x01\n" +
 	"\x12ListByOrderRequest\x125\n" +
 	"\border_by\x18\x01 \x01(\x0e2\x1a.media.voice.v1.OrderFieldR\aorderBy\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
 	"voice_type\x18\x04 \x01(\tR\tvoiceType\x12!\n" +
-	"\fsingles_only\x18\x05 \x01(\bR\vsinglesOnly\x12\x16\n" +
-	"\x06author\x18\x06 \x01(\tR\x06author\"?\n" +
+	"\fsingles_only\x18\x05 \x01(\bR\vsinglesOnlyJ\x04\b\x06\x10\aR\x06author\"?\n" +
 	"\x13ListByOrderResponse\x12(\n" +
 	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"w\n" +
 	"\x13ListBySeriesRequest\x12\x16\n" +
@@ -1799,11 +1780,10 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"D\n" +
 	"\x18ListAuthorOthersResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"J\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"@\n" +
 	"\x11ListSeriesRequest\x12\x1d\n" +
 	"\n" +
-	"voice_type\x18\x01 \x01(\tR\tvoiceType\x12\x16\n" +
-	"\x06author\x18\x02 \x01(\tR\x06author\"\xbc\x01\n" +
+	"voice_type\x18\x01 \x01(\tR\tvoiceTypeJ\x04\b\x02\x10\x03R\x06author\"\xbc\x01\n" +
 	"\rSeriesSummary\x12\x16\n" +
 	"\x06series\x18\x01 \x01(\tR\x06series\x12\x16\n" +
 	"\x06author\x18\x02 \x01(\tR\x06author\x12#\n" +

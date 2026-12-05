@@ -37,18 +37,6 @@ func (h *Handler) GetToday(ctx context.Context, _ api.GetTodayRequestObject) (ap
 	return api.GetToday200JSONResponse(out), nil
 }
 
-// GetTodayPick GET /api/v2/me/today —— ⚠️ 已弃用的旧路径, 与 GetToday 同一份实现。
-//
-// ⛔ 不要在这里加任何差异: 两条路径结果不同, 客户端切换时就会"今天那部变了"。
-// iOS / Web 都切到 /browse/today 后连同契约一起删掉。
-func (h *Handler) GetTodayPick(ctx context.Context, _ api.GetTodayPickRequestObject) (api.GetTodayPickResponseObject, error) {
-	out, ok := h.todayPick(ctx, time.Now())
-	if !ok {
-		return api.GetTodayPick204Response{}, nil
-	}
-	return api.GetTodayPick200JSONResponse(out), nil
-}
-
 // todayPick 挑出今天的一影一专; 两格都空时 ok=false。
 //
 // # ⭐ 确定性挑选, 不是推荐
