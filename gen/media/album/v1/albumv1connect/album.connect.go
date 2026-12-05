@@ -76,18 +76,9 @@ const (
 	// AlbumServiceDecrementFavoriteCountProcedure is the fully-qualified name of the AlbumService's
 	// DecrementFavoriteCount RPC.
 	AlbumServiceDecrementFavoriteCountProcedure = "/media.album.v1.AlbumService/DecrementFavoriteCount"
-	// AlbumServiceGetTrackByIDProcedure is the fully-qualified name of the AlbumService's GetTrackByID
-	// RPC.
-	AlbumServiceGetTrackByIDProcedure = "/media.album.v1.AlbumService/GetTrackByID"
 	// AlbumServiceListTracksByAlbumIDProcedure is the fully-qualified name of the AlbumService's
 	// ListTracksByAlbumID RPC.
 	AlbumServiceListTracksByAlbumIDProcedure = "/media.album.v1.AlbumService/ListTracksByAlbumID"
-	// AlbumServiceSearchTracksByTitleProcedure is the fully-qualified name of the AlbumService's
-	// SearchTracksByTitle RPC.
-	AlbumServiceSearchTracksByTitleProcedure = "/media.album.v1.AlbumService/SearchTracksByTitle"
-	// AlbumServiceRandomTracksProcedure is the fully-qualified name of the AlbumService's RandomTracks
-	// RPC.
-	AlbumServiceRandomTracksProcedure = "/media.album.v1.AlbumService/RandomTracks"
 	// AlbumServiceIncrementTrackPlayCountProcedure is the fully-qualified name of the AlbumService's
 	// IncrementTrackPlayCount RPC.
 	AlbumServiceIncrementTrackPlayCountProcedure = "/media.album.v1.AlbumService/IncrementTrackPlayCount"
@@ -116,11 +107,8 @@ type AlbumServiceClient interface {
 	IncrementPlayCount(context.Context, *connect.Request[v1.IncrementPlayCountRequest]) (*connect.Response[v1.IncrementPlayCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
 	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
-	// Track: 查询
-	GetTrackByID(context.Context, *connect.Request[v1.GetTrackByIDRequest]) (*connect.Response[v1.GetTrackByIDResponse], error)
+	// Track: 查询 (单曲详情 / 搜索 / 随机已删, 只剩专辑详情要的按专辑列曲目)
 	ListTracksByAlbumID(context.Context, *connect.Request[v1.ListTracksByAlbumIDRequest]) (*connect.Response[v1.ListTracksByAlbumIDResponse], error)
-	SearchTracksByTitle(context.Context, *connect.Request[v1.SearchTracksByTitleRequest]) (*connect.Response[v1.SearchTracksByTitleResponse], error)
-	RandomTracks(context.Context, *connect.Request[v1.RandomTracksRequest]) (*connect.Response[v1.RandomTracksResponse], error)
 	// Track: 统计变更
 	IncrementTrackPlayCount(context.Context, *connect.Request[v1.IncrementTrackPlayCountRequest]) (*connect.Response[v1.IncrementTrackPlayCountResponse], error)
 	IncrementTrackFavoriteCount(context.Context, *connect.Request[v1.IncrementTrackFavoriteCountRequest]) (*connect.Response[v1.IncrementTrackFavoriteCountResponse], error)
@@ -216,28 +204,10 @@ func NewAlbumServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(albumServiceMethods.ByName("DecrementFavoriteCount")),
 			connect.WithClientOptions(opts...),
 		),
-		getTrackByID: connect.NewClient[v1.GetTrackByIDRequest, v1.GetTrackByIDResponse](
-			httpClient,
-			baseURL+AlbumServiceGetTrackByIDProcedure,
-			connect.WithSchema(albumServiceMethods.ByName("GetTrackByID")),
-			connect.WithClientOptions(opts...),
-		),
 		listTracksByAlbumID: connect.NewClient[v1.ListTracksByAlbumIDRequest, v1.ListTracksByAlbumIDResponse](
 			httpClient,
 			baseURL+AlbumServiceListTracksByAlbumIDProcedure,
 			connect.WithSchema(albumServiceMethods.ByName("ListTracksByAlbumID")),
-			connect.WithClientOptions(opts...),
-		),
-		searchTracksByTitle: connect.NewClient[v1.SearchTracksByTitleRequest, v1.SearchTracksByTitleResponse](
-			httpClient,
-			baseURL+AlbumServiceSearchTracksByTitleProcedure,
-			connect.WithSchema(albumServiceMethods.ByName("SearchTracksByTitle")),
-			connect.WithClientOptions(opts...),
-		),
-		randomTracks: connect.NewClient[v1.RandomTracksRequest, v1.RandomTracksResponse](
-			httpClient,
-			baseURL+AlbumServiceRandomTracksProcedure,
-			connect.WithSchema(albumServiceMethods.ByName("RandomTracks")),
 			connect.WithClientOptions(opts...),
 		),
 		incrementTrackPlayCount: connect.NewClient[v1.IncrementTrackPlayCountRequest, v1.IncrementTrackPlayCountResponse](
@@ -276,10 +246,7 @@ type albumServiceClient struct {
 	incrementPlayCount          *connect.Client[v1.IncrementPlayCountRequest, v1.IncrementPlayCountResponse]
 	incrementFavoriteCount      *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount      *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
-	getTrackByID                *connect.Client[v1.GetTrackByIDRequest, v1.GetTrackByIDResponse]
 	listTracksByAlbumID         *connect.Client[v1.ListTracksByAlbumIDRequest, v1.ListTracksByAlbumIDResponse]
-	searchTracksByTitle         *connect.Client[v1.SearchTracksByTitleRequest, v1.SearchTracksByTitleResponse]
-	randomTracks                *connect.Client[v1.RandomTracksRequest, v1.RandomTracksResponse]
 	incrementTrackPlayCount     *connect.Client[v1.IncrementTrackPlayCountRequest, v1.IncrementTrackPlayCountResponse]
 	incrementTrackFavoriteCount *connect.Client[v1.IncrementTrackFavoriteCountRequest, v1.IncrementTrackFavoriteCountResponse]
 	decrementTrackFavoriteCount *connect.Client[v1.DecrementTrackFavoriteCountRequest, v1.DecrementTrackFavoriteCountResponse]
@@ -350,24 +317,9 @@ func (c *albumServiceClient) DecrementFavoriteCount(ctx context.Context, req *co
 	return c.decrementFavoriteCount.CallUnary(ctx, req)
 }
 
-// GetTrackByID calls media.album.v1.AlbumService.GetTrackByID.
-func (c *albumServiceClient) GetTrackByID(ctx context.Context, req *connect.Request[v1.GetTrackByIDRequest]) (*connect.Response[v1.GetTrackByIDResponse], error) {
-	return c.getTrackByID.CallUnary(ctx, req)
-}
-
 // ListTracksByAlbumID calls media.album.v1.AlbumService.ListTracksByAlbumID.
 func (c *albumServiceClient) ListTracksByAlbumID(ctx context.Context, req *connect.Request[v1.ListTracksByAlbumIDRequest]) (*connect.Response[v1.ListTracksByAlbumIDResponse], error) {
 	return c.listTracksByAlbumID.CallUnary(ctx, req)
-}
-
-// SearchTracksByTitle calls media.album.v1.AlbumService.SearchTracksByTitle.
-func (c *albumServiceClient) SearchTracksByTitle(ctx context.Context, req *connect.Request[v1.SearchTracksByTitleRequest]) (*connect.Response[v1.SearchTracksByTitleResponse], error) {
-	return c.searchTracksByTitle.CallUnary(ctx, req)
-}
-
-// RandomTracks calls media.album.v1.AlbumService.RandomTracks.
-func (c *albumServiceClient) RandomTracks(ctx context.Context, req *connect.Request[v1.RandomTracksRequest]) (*connect.Response[v1.RandomTracksResponse], error) {
-	return c.randomTracks.CallUnary(ctx, req)
 }
 
 // IncrementTrackPlayCount calls media.album.v1.AlbumService.IncrementTrackPlayCount.
@@ -402,11 +354,8 @@ type AlbumServiceHandler interface {
 	IncrementPlayCount(context.Context, *connect.Request[v1.IncrementPlayCountRequest]) (*connect.Response[v1.IncrementPlayCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
 	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
-	// Track: 查询
-	GetTrackByID(context.Context, *connect.Request[v1.GetTrackByIDRequest]) (*connect.Response[v1.GetTrackByIDResponse], error)
+	// Track: 查询 (单曲详情 / 搜索 / 随机已删, 只剩专辑详情要的按专辑列曲目)
 	ListTracksByAlbumID(context.Context, *connect.Request[v1.ListTracksByAlbumIDRequest]) (*connect.Response[v1.ListTracksByAlbumIDResponse], error)
-	SearchTracksByTitle(context.Context, *connect.Request[v1.SearchTracksByTitleRequest]) (*connect.Response[v1.SearchTracksByTitleResponse], error)
-	RandomTracks(context.Context, *connect.Request[v1.RandomTracksRequest]) (*connect.Response[v1.RandomTracksResponse], error)
 	// Track: 统计变更
 	IncrementTrackPlayCount(context.Context, *connect.Request[v1.IncrementTrackPlayCountRequest]) (*connect.Response[v1.IncrementTrackPlayCountResponse], error)
 	IncrementTrackFavoriteCount(context.Context, *connect.Request[v1.IncrementTrackFavoriteCountRequest]) (*connect.Response[v1.IncrementTrackFavoriteCountResponse], error)
@@ -498,28 +447,10 @@ func NewAlbumServiceHandler(svc AlbumServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(albumServiceMethods.ByName("DecrementFavoriteCount")),
 		connect.WithHandlerOptions(opts...),
 	)
-	albumServiceGetTrackByIDHandler := connect.NewUnaryHandler(
-		AlbumServiceGetTrackByIDProcedure,
-		svc.GetTrackByID,
-		connect.WithSchema(albumServiceMethods.ByName("GetTrackByID")),
-		connect.WithHandlerOptions(opts...),
-	)
 	albumServiceListTracksByAlbumIDHandler := connect.NewUnaryHandler(
 		AlbumServiceListTracksByAlbumIDProcedure,
 		svc.ListTracksByAlbumID,
 		connect.WithSchema(albumServiceMethods.ByName("ListTracksByAlbumID")),
-		connect.WithHandlerOptions(opts...),
-	)
-	albumServiceSearchTracksByTitleHandler := connect.NewUnaryHandler(
-		AlbumServiceSearchTracksByTitleProcedure,
-		svc.SearchTracksByTitle,
-		connect.WithSchema(albumServiceMethods.ByName("SearchTracksByTitle")),
-		connect.WithHandlerOptions(opts...),
-	)
-	albumServiceRandomTracksHandler := connect.NewUnaryHandler(
-		AlbumServiceRandomTracksProcedure,
-		svc.RandomTracks,
-		connect.WithSchema(albumServiceMethods.ByName("RandomTracks")),
 		connect.WithHandlerOptions(opts...),
 	)
 	albumServiceIncrementTrackPlayCountHandler := connect.NewUnaryHandler(
@@ -568,14 +499,8 @@ func NewAlbumServiceHandler(svc AlbumServiceHandler, opts ...connect.HandlerOpti
 			albumServiceIncrementFavoriteCountHandler.ServeHTTP(w, r)
 		case AlbumServiceDecrementFavoriteCountProcedure:
 			albumServiceDecrementFavoriteCountHandler.ServeHTTP(w, r)
-		case AlbumServiceGetTrackByIDProcedure:
-			albumServiceGetTrackByIDHandler.ServeHTTP(w, r)
 		case AlbumServiceListTracksByAlbumIDProcedure:
 			albumServiceListTracksByAlbumIDHandler.ServeHTTP(w, r)
-		case AlbumServiceSearchTracksByTitleProcedure:
-			albumServiceSearchTracksByTitleHandler.ServeHTTP(w, r)
-		case AlbumServiceRandomTracksProcedure:
-			albumServiceRandomTracksHandler.ServeHTTP(w, r)
 		case AlbumServiceIncrementTrackPlayCountProcedure:
 			albumServiceIncrementTrackPlayCountHandler.ServeHTTP(w, r)
 		case AlbumServiceIncrementTrackFavoriteCountProcedure:
@@ -643,20 +568,8 @@ func (UnimplementedAlbumServiceHandler) DecrementFavoriteCount(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.DecrementFavoriteCount is not implemented"))
 }
 
-func (UnimplementedAlbumServiceHandler) GetTrackByID(context.Context, *connect.Request[v1.GetTrackByIDRequest]) (*connect.Response[v1.GetTrackByIDResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.GetTrackByID is not implemented"))
-}
-
 func (UnimplementedAlbumServiceHandler) ListTracksByAlbumID(context.Context, *connect.Request[v1.ListTracksByAlbumIDRequest]) (*connect.Response[v1.ListTracksByAlbumIDResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.ListTracksByAlbumID is not implemented"))
-}
-
-func (UnimplementedAlbumServiceHandler) SearchTracksByTitle(context.Context, *connect.Request[v1.SearchTracksByTitleRequest]) (*connect.Response[v1.SearchTracksByTitleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.SearchTracksByTitle is not implemented"))
-}
-
-func (UnimplementedAlbumServiceHandler) RandomTracks(context.Context, *connect.Request[v1.RandomTracksRequest]) (*connect.Response[v1.RandomTracksResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.album.v1.AlbumService.RandomTracks is not implemented"))
 }
 
 func (UnimplementedAlbumServiceHandler) IncrementTrackPlayCount(context.Context, *connect.Request[v1.IncrementTrackPlayCountRequest]) (*connect.Response[v1.IncrementTrackPlayCountResponse], error) {

@@ -41,11 +41,4 @@ export type ListVoiceParams = {
    * 缺省 / false = 不过滤。排序不变。
    */
   singlesOnly?: boolean;
-  /**
-   * 可选。只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 by-facet 的 field=author 同一条件)。
-   * 值取自 /browse/voice/top-facets?field=author 的 value, 原样带回。
-   * @minLength 1
-   * @maxLength 100
-   */
-  author?: string;
 };

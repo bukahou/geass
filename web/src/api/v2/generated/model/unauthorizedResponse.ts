@@ -9,9 +9,10 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { Error } from './error';
 
-export interface YearCount {
-  year: number;
-  /** @minimum 1 */
-  count: number;
-}
+/**
+ * 未登录, 或 access token 无效 / 过期 (网关在调下游之前就拒绝)。
+ * 客户端: 有 refresh token 先续期再重试; 访客点了写操作 → 引导去登录。
+ */
+export type UnauthorizedResponse = Error;

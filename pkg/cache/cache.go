@@ -32,6 +32,10 @@ type Cache interface {
 	// 这是唯一允许返回 error 的方法 —— 它由管理端点显式调用, 调用方需要知道结果。
 	DeleteByPrefix(ctx context.Context, prefix string) (int, error)
 
+	// Incr 把计数器加一并返回新值 (key 不存在时从 0 起算, 不设过期)。用于失效用的代次号。
+	// 与 DeleteByPrefix 一样返回 error —— 调用方靠它保证正确性, 需要知道它没成功。
+	Incr(ctx context.Context, key string) (int64, error)
+
 	// Close 释放连接。
 	Close() error
 }

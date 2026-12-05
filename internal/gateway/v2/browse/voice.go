@@ -34,14 +34,13 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	if p.VoiceType != nil {
 		voiceType = string(*p.VoiceType)
 	}
-	// singlesOnly / author 同理: 不传 = 零值 = 下游不加条件。成系列的门槛与作者的拆法都在下游。
+	// singlesOnly 同理: 不传 = 零值 = 下游不加条件。成系列的门槛在下游。
 	r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
 		OrderBy:     voicev1.OrderField_ORDER_FIELD_CREATED_AT,
 		Page:        page,
 		PageSize:    size,
 		VoiceType:   voiceType,
-		SinglesOnly: p.SinglesOnly != nil && *p.SinglesOnly,
-		Author:      derefStr(p.Author)}))
+		SinglesOnly: p.SinglesOnly != nil && *p.SinglesOnly}))
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +64,7 @@ func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRe
 		voiceType = string(*req.Params.VoiceType)
 	}
 	r, err := h.media.Voice.ListSeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListSeriesRequest{
-		VoiceType: voiceType, Author: derefStr(req.Params.Author)}))
+		VoiceType: voiceType}))
 	if err != nil {
 		return nil, err
 	}
@@ -77,14 +76,6 @@ func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRe
 		})
 	}
 	return api.ListVoiceSeries200JSONResponse{Items: items}, nil
-}
-
-// derefStr 可选的字符串参数: 不传 = 空串 (下游的「不过滤」)。
-func derefStr(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // ListVoiceAuthorWorks GET /api/v2/browse/voice/{id}/author-works —— 作品页「这位作者的其它音声」。

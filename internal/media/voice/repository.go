@@ -126,9 +126,6 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, erro
 // ⛔ 谁要加第二种排序, 请在 proto 里加枚举值并在这里分支, 不要悄悄改这一条的含义。
 func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, f ListFilter, offset, limit int) ([]*Voice, int64, error) {
 	q := applyVoiceType(r.selectVoice(ctx), f.VoiceType)
-	if f.Author != "" {
-		q = dimColumns[shared.DimAuthor].Where(q, f.Author)
-	}
 	if f.SinglesOnly {
 		q = q.Where(singlesOnlyWhere)
 	}
@@ -139,7 +136,6 @@ func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, f ListFilter
 type ListFilter struct {
 	VoiceType   string // audio_drama / hanmai
 	SinglesOnly bool   // 只要不成系列的单篇
-	Author      string // 只要这位作者参与的 (匹配同 ListByAuthor)
 }
 
 // singlesOnlyWhere 不成系列的单篇: 没有系列名, 或它的系列只有这一集。

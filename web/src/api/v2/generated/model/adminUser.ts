@@ -9,7 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
-import type { AdminUserAuthType } from './adminUserAuthType';
+import type { AuthType } from './authType';
 import type { UserStatus } from './userStatus';
 
 /**
@@ -24,8 +24,7 @@ export interface AdminUser {
   status: UserStatus;
   /** 空数组 = 没有任何权限 (普通账号的正常状态), ⛔ 不是"没拿到" */
   permissions: string[];
-  /** password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码 */
-  authType: AdminUserAuthType;
+  authType: AuthType;
   /** @nullable */
   lastLoginAt?: string | null;
   loginCount?: number;

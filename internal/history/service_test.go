@@ -271,9 +271,10 @@ func Test列表_每部作品一条且按作品分页(t *testing.T) {
 	}
 }
 
-// 「没看过」对外是 NotFound (网关据此回 404, 客户端据此显示「未看过」而不是「看了 0%」)。
-// 阳性对照: 有记录时同一请求返回 200 且带上这一集。
-func Test接口_没有记录回NotFound(t *testing.T) {
+// 「没看过」与「此类型没有进度」都是正常结果: 成功返回、item 缺失 —— ⛔ 不报 NotFound / InvalidArgument。
+// (报错会让网关的调用 span 标成错误、作品页误报「进度不可用」; 对外的 404 / 400 由网关按这两个结果自己给。)
+// 阳性对照: 有记录时同一请求带上这一集, trackable=true。
+func Test接口_没有记录回空而不是报错(t *testing.T) {
 	repo := newMemRepo()
 	api := NewAPI(NewService(repo, emptyMediaClient{}, nil))
 	ctx, user := context.Background(), uid(t)
@@ -283,30 +284,79 @@ func Test接口_没有记录回NotFound(t *testing.T) {
 	episodeReq := connect.NewRequest(&historyv1.GetAnimeEpisodeProgressRequest{AnimeId: 11, Episode: 2})
 	episodeReq.Header().Set(MetadataKeyUserID, user.String())
 
-	_, err := api.GetProgress(ctx, progressReq)
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("没看过的作品应回 NotFound, 实际 %v", err)
+	got, err := api.GetProgress(ctx, progressReq)
+	if err != nil {
+		t.Fatalf("没看过的作品不该报错, 实际 %v", err)
 	}
-	_, err = api.GetAnimeEpisodeProgress(ctx, episodeReq)
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("没看过的那一集应回 NotFound, 实际 %v", err)
+	if got.Msg.GetItem() != nil || !got.Msg.GetTrackable() {
+		t.Fatalf("没看过的作品应是 item 缺失 + trackable=true, 实际 %+v", got.Msg)
+	}
+	ep, err := api.GetAnimeEpisodeProgress(ctx, episodeReq)
+	if err != nil || ep.Msg.GetItem() != nil {
+		t.Fatalf("没看过的那一集应成功且 item 缺失, 实际 %+v err=%v", ep, err)
 	}
 
 	if _, err := NewService(repo, emptyMediaClient{}, nil).UpdateProgress(ctx, user, MediaTypeAnime, 11, 2, 60, 1440); err != nil {
 		t.Fatal(err)
 	}
-	got, err := api.GetProgress(ctx, progressReq)
-	if err != nil || got.Msg.GetItem().GetEpisode() != 2 {
+	got, err = api.GetProgress(ctx, progressReq)
+	if err != nil || got.Msg.GetItem().GetEpisode() != 2 || !got.Msg.GetTrackable() {
 		t.Fatalf("有记录后应返回第 2 集, 实际 %v err=%v", got, err)
 	}
-	if _, err := api.GetAnimeEpisodeProgress(ctx, episodeReq); err != nil {
-		t.Fatalf("有记录后按集查应成功, 实际 %v", err)
+	if ep, err := api.GetAnimeEpisodeProgress(ctx, episodeReq); err != nil || ep.Msg.GetItem().GetEpisode() != 2 {
+		t.Fatalf("有记录后按集查应带回第 2 集, 实际 %v err=%v", ep, err)
 	}
 
 	// 存储层的其它错误不能被当成「没看过」
 	if errors.Is(asHistoryNotFound(errors.New("连接断开")), ErrHistoryNotFound) {
 		t.Fatal("非「没查到」的错误不该映射成 ErrHistoryNotFound")
 	}
+}
+
+// 没有进度的类型 (音声 / 专辑 / 单曲) 照实回答 trackable=false, ⛔ 不报错、不查库 ——
+// 与 favorite.Check 的 favoritable 同一个模式。
+func Test接口_没有进度的类型回答不可记录(t *testing.T) {
+	api := NewAPI(progressFailSvc{err: errors.New("不该查库")})
+	for _, mt := range []string{"voice", "album", "song"} {
+		req := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: mt, MediaId: 1})
+		req.Header().Set(MetadataKeyUserID, uid(t).String())
+		got, err := api.GetProgress(context.Background(), req)
+		if err != nil {
+			t.Fatalf("%s: 没有进度的类型不该报错, 实际 %v", mt, err)
+		}
+		if got.Msg.GetTrackable() || got.Msg.GetItem() != nil {
+			t.Fatalf("%s: 应是 trackable=false 且 item 缺失, 实际 %+v", mt, got.Msg)
+		}
+	}
+}
+
+// 「查失败」仍然是错误 (Internal), ⛔ 不能落成「没看过」—— 三种结果 (有 / 没有 / 查失败) 要分得开。
+func Test接口_查进度失败仍报错(t *testing.T) {
+	api := NewAPI(progressFailSvc{err: errors.New("连接断开")})
+	req := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: MediaTypeAnime, MediaId: 1})
+	req.Header().Set(MetadataKeyUserID, uid(t).String())
+	if _, err := api.GetProgress(context.Background(), req); connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("查库失败应回 Internal, 实际 %v", err)
+	}
+	epReq := connect.NewRequest(&historyv1.GetAnimeEpisodeProgressRequest{AnimeId: 1, Episode: 1})
+	epReq.Header().Set(MetadataKeyUserID, uid(t).String())
+	if _, err := api.GetAnimeEpisodeProgress(context.Background(), epReq); connect.CodeOf(err) != connect.CodeInternal {
+		t.Fatalf("按集查库失败应回 Internal, 实际 %v", err)
+	}
+}
+
+// progressFailSvc 的两个进度查询固定返回给定错误。
+type progressFailSvc struct {
+	Service
+	err error
+}
+
+func (s progressFailSvc) GetProgress(context.Context, binuuid.ID, string, int64) (*HistoryView, error) {
+	return nil, s.err
+}
+
+func (s progressFailSvc) GetAnimeEpisodeProgress(context.Context, binuuid.ID, int64, int32) (*HistoryView, error) {
+	return nil, s.err
 }
 
 // 写入口缺作品 id (落成 0) 或给负数时一律 400, ⛔ 不写进库 —— 写操作的参数缺了不能按零值执行。

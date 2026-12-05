@@ -172,4 +172,10 @@ func (c *redisCache) DeleteByPrefix(ctx context.Context, prefix string) (int, er
 	}
 }
 
+func (c *redisCache) Incr(ctx context.Context, key string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.opTimeout)
+	defer cancel()
+	return c.client.Incr(ctx, key).Result()
+}
+
 func (c *redisCache) Close() error { return c.client.Close() }

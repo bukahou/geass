@@ -21,7 +21,7 @@ var privateFacetTotals = map[api.MediaType][]api.FacetField{
 // privateExtras 片库目录里只给有 content:adult 的人的那部分: 每类的维度计数与年份跨度、私密年份柱图的原始数。
 type privateExtras struct {
 	facetTotals map[api.MediaType][]api.FacetTotal
-	years       map[api.MediaType][]api.YearCount // privateYearChart.types 各类; 取不到的那类不在里面
+	years       map[api.MediaType][]releaseYearCount // privateYearChart.types 各类; 取不到的那类不在里面
 }
 
 // fetchPrivateExtras 并发取: 每类每个维度一次 ListFacetStats (全量, 只用条数)、私密柱图的几类各一次 ListReleaseYearCounts。

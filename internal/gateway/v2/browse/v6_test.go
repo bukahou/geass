@@ -206,7 +206,7 @@ func Test代表作_端点取评分前12且无合格时404(t *testing.T) {
 	}
 }
 
-// ===== /years 与 /top-facets =====
+// ===== 年份柱图的取数 与 /top-facets =====
 
 type statsFakeAnime struct {
 	animev1connect.AnimeServiceClient
@@ -228,11 +228,11 @@ func (f *statsFakeAnime) ListTopStudios(_ context.Context, r *connect.Request[an
 func Test年份与排名_形状翻译与limit(t *testing.T) {
 	fake := &statsFakeAnime{}
 	h := &Handler{media: &client.MediaClients{Anime: fake}}
-	y, err := h.ListYearCounts(context.Background(), api.ListYearCountsRequestObject{MediaType: api.MediaTypeAnime})
+	items, err := h.fetchYearCounts(context.Background(), api.MediaTypeAnime)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if items := y.(api.ListYearCounts200JSONResponse).Items; len(items) != 2 || items[1] != (api.YearCount{Year: 2023, Count: 12}) {
+	if len(items) != 2 || items[1] != (releaseYearCount{Year: 2023, Count: 12}) {
 		t.Fatalf("年份应原样翻译, 实际 %+v", items)
 	}
 	for in, want := range map[int]int32{0: 8, -1: 8, 5: 5, 200: 200, 1000: 200} {
@@ -243,8 +243,9 @@ func Test年份与排名_形状翻译与limit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fake.gotLimit != want {
-			t.Errorf("limit=%d 应送 %d, 实际 %d", in, want, fake.gotLimit)
+		// 下游多取一个 (判断有没有下一页), 见 ListTopFacetValues
+		if fake.gotLimit != want+1 {
+			t.Errorf("limit=%d 应送 %d+1, 实际 %d", in, want, fake.gotLimit)
 		}
 		items := resp.(api.ListTopFacetValues200JSONResponse).Items
 		if items[0].Value != "A-1 Pictures" || items[0].ImageUrl == nil || items[1].ImageUrl != nil {
@@ -252,8 +253,8 @@ func Test年份与排名_形状翻译与limit(t *testing.T) {
 		}
 	}
 	if _, err := h.ListTopFacetValues(context.Background(), api.ListTopFacetValuesRequestObject{
-		MediaType: api.MediaTypeAnime, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldStudio}}); err != nil || fake.gotLimit != 8 {
-		t.Fatalf("不给 limit 应按 8, 实际 %d err=%v", fake.gotLimit, err)
+		MediaType: api.MediaTypeAnime, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldStudio}}); err != nil || fake.gotLimit != 8+1 {
+		t.Fatalf("不给 limit 应按 8 (下游 8+1), 实际 %d err=%v", fake.gotLimit, err)
 	}
 }
 

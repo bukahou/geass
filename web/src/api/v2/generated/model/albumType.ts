@@ -11,14 +11,14 @@
  */
 
 /**
- * ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+ * MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
  * ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
  * 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
  */
-export type MediaCardAlbumType = typeof MediaCardAlbumType[keyof typeof MediaCardAlbumType];
+export type AlbumType = typeof AlbumType[keyof typeof AlbumType];
 
 
-export const MediaCardAlbumType = {
+export const AlbumType = {
   album: 'album',
   ep: 'ep',
   single: 'single',

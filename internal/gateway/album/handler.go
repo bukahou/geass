@@ -1,4 +1,4 @@
-// handler.go 是 album BFF 的 api 层: 实现 StrictServerInterface 的 album+track 方法。
+// handler.go 是 album BFF 的 api 层: 实现 StrictServerInterface 的 album 方法 (旧表 albums)。
 package album
 
 import (
@@ -28,36 +28,6 @@ func (h *Handler) RandomAlbums(ctx context.Context, request api.RandomAlbumsRequ
 		return nil, err
 	}
 	return api.RandomAlbums200JSONResponse(toAlbumDTOs(albums)), nil
-}
-
-// SearchTracks GET /api/tracks/search
-func (h *Handler) SearchTracks(ctx context.Context, request api.SearchTracksRequestObject) (api.SearchTracksResponseObject, error) {
-	page, err := h.svc.SearchTracks(ctx, request.Params.Keyword, request.Params.Page, request.Params.PageSize)
-	if err != nil {
-		return nil, err
-	}
-	return api.SearchTracks200JSONResponse(toTrackPageDTO(page)), nil
-}
-
-// RandomTracks GET /api/tracks/random
-func (h *Handler) RandomTracks(ctx context.Context, request api.RandomTracksRequestObject) (api.RandomTracksResponseObject, error) {
-	tracks, err := h.svc.RandomTracks(ctx, request.Params.Limit)
-	if err != nil {
-		return nil, err
-	}
-	return api.RandomTracks200JSONResponse(toTrackDTOs(tracks)), nil
-}
-
-// GetTrackById GET /api/tracks/{id}
-func (h *Handler) GetTrackById(ctx context.Context, request api.GetTrackByIdRequestObject) (api.GetTrackByIdResponseObject, error) {
-	detail, err := h.svc.GetTrack(ctx, request.Id)
-	if err != nil {
-		if connect.CodeOf(err) == connect.CodeNotFound {
-			return api.GetTrackById404JSONResponse{NotFoundJSONResponse: notFound("音轨未找到")}, nil
-		}
-		return nil, err
-	}
-	return api.GetTrackById200JSONResponse(toTrackDetailDTO(detail)), nil
 }
 
 // ===== 重构端点 (全 POST + body) =====

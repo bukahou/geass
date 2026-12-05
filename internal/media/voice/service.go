@@ -33,7 +33,7 @@ type Service interface {
 	// ListAuthorOthers 这一集的作者们 (按「、」拆开, 任一位) 的其它音声, 不含本集与同系列各集; 没有这一集或没有作者 → 空页。
 	ListAuthorOthers(ctx context.Context, id int64, page, pageSize int) (*Page, error)
 	// ListSeries 成系列 (两集以上) 的系列清单, 见 summarizeSeries。
-	ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error)
+	ListSeries(ctx context.Context, voiceType string) ([]SeriesSummary, error)
 	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法; 音声没有配图与年份)。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
 	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
@@ -102,12 +102,12 @@ func (s *service) ListByAuthor(ctx context.Context, author string, tagIDs []int6
 	})
 }
 
-func (s *service) ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error) {
+func (s *service) ListSeries(ctx context.Context, voiceType string) ([]SeriesSummary, error) {
 	eps, err := s.repo.ListSeriesEpisodes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return summarizeSeries(eps, voiceType, author), nil
+	return summarizeSeries(eps, voiceType), nil
 }
 
 func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {

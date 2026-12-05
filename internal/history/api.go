@@ -24,8 +24,8 @@ const MetadataKeyUserID = identity.HeaderUserID
 //
 // 关键设计:
 //   - user_id 从 metadata (HTTP header `x-user-id`) 取, 不在请求体
-//   - 所有 mediaType (除 List 留空) 必须在白名单 (anime / av / ura_anime / drama)
-//   - ErrHistoryNotFound → connect.CodeNotFound
+//   - 写入口的 mediaType 必须在白名单 (见 model.go 的 validMediaTypes), 否则 InvalidArgument
+//   - 查进度: 白名单外的类型回 trackable=false、没有记录回 item 缺失 —— 都是成功, ⛔ 不报错
 //   - DB 错误 → connect.CodeInternal
 type API struct {
 	svc Service
@@ -72,20 +72,23 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 		return nil, err
 	}
 
+	// ⭐ 白名单外的类型 = 没有进度, 照实回答而【不报错】(见 proto 的 GetProgressResponse.trackable)。
+	// ⛔ 不查库: 不可能有这类记录。
 	mediaType := req.Msg.GetMediaType()
 	if !IsValidMediaType(mediaType) {
-		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
+		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: false}), nil
 	}
 
 	view, err := a.svc.GetProgress(ctx, userID, mediaType, req.Msg.GetMediaId())
 	if errors.Is(err, ErrHistoryNotFound) {
-		return nil, notFound("history")
+		// 没看过是正常结果: item 缺失, ⛔ 不报 NotFound
+		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true}), nil
 	}
 	if err != nil {
 		return nil, internalErr(err)
 	}
 
-	resp := connect.NewResponse(&historyv1.GetProgressResponse{Item: historyViewToProto(view)})
+	resp := connect.NewResponse(&historyv1.GetProgressResponse{Item: historyViewToProto(view), Trackable: true})
 	return resp, nil
 }
 
@@ -97,7 +100,8 @@ func (a *API) GetAnimeEpisodeProgress(ctx context.Context, req *connect.Request[
 
 	view, err := a.svc.GetAnimeEpisodeProgress(ctx, userID, req.Msg.GetAnimeId(), req.Msg.GetEpisode())
 	if errors.Is(err, ErrHistoryNotFound) {
-		return nil, notFound("history")
+		// 这一集没看过是正常结果: item 缺失, ⛔ 不报 NotFound
+		return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
 	}
 	if err != nil {
 		return nil, internalErr(err)
@@ -174,10 +178,6 @@ func internalErr(err error) error {
 
 func invalidArg(err error) error {
 	return connect.NewError(connect.CodeInvalidArgument, err)
-}
-
-func notFound(resource string) error {
-	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
 }
 
 // ---- 日记 ----

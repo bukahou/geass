@@ -604,8 +604,16 @@ func (x *GetProgressRequest) GetMediaId() int64 {
 }
 
 type GetProgressResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *HistoryItem           `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 该作品最近播放的那一集。没有记录 (没看过) 时缺失 ——
+	// ⭐ 「没看过」是正常结果, 【不报】NotFound; 对外要不要回 404 由网关按各自契约决定。
+	Item *HistoryItem `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 这个类型有没有播放进度 (业务规则在本服务: 类型白名单)。
+	// ⚠️ 没有进度的类型 (音声 / 专辑 / 单曲) 【不报错】: trackable=false、item 缺失。
+	//
+	//	与 favorite.CheckResponse.favoritable / library.CheckFollowsResponse.followable 同一个模式。
+	//	三种结果分得开: 有记录 (item 非空) / 没有记录 (item 缺失, trackable=true) / 查失败 (错误)。
+	Trackable     bool `protobuf:"varint,2,opt,name=trackable,proto3" json:"trackable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -645,6 +653,13 @@ func (x *GetProgressResponse) GetItem() *HistoryItem {
 		return x.Item
 	}
 	return nil
+}
+
+func (x *GetProgressResponse) GetTrackable() bool {
+	if x != nil {
+		return x.Trackable
+	}
+	return false
 }
 
 type GetAnimeEpisodeProgressRequest struct {
@@ -700,8 +715,9 @@ func (x *GetAnimeEpisodeProgressRequest) GetEpisode() int32 {
 }
 
 type GetAnimeEpisodeProgressResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *HistoryItem           `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 这一集的进度; 没有记录时缺失 (⭐ 不报 NotFound, 同 GetProgressResponse.item)
+	Item          *HistoryItem `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1522,9 +1538,10 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x12GetProgressRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
-	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"B\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"`\n" +
 	"\x13GetProgressResponse\x12+\n" +
-	"\x04item\x18\x01 \x01(\v2\x17.history.v1.HistoryItemR\x04item\"U\n" +
+	"\x04item\x18\x01 \x01(\v2\x17.history.v1.HistoryItemR\x04item\x12\x1c\n" +
+	"\ttrackable\x18\x02 \x01(\bR\ttrackable\"U\n" +
 	"\x1eGetAnimeEpisodeProgressRequest\x12\x19\n" +
 	"\banime_id\x18\x01 \x01(\x03R\aanimeId\x12\x18\n" +
 	"\aepisode\x18\x02 \x01(\x05R\aepisode\"N\n" +

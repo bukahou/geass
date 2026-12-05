@@ -49,7 +49,7 @@ func (s *Service) GetProgress(ctx context.Context, mediaType string, mediaID int
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg.Item, nil
+	return client.ProgressItemOrError(mediaType, resp.Msg)
 }
 
 func (s *Service) GetAnimeEpisodeProgress(ctx context.Context, animeID int64, episode int32) (*historyv1.HistoryItem, error) {
@@ -57,5 +57,5 @@ func (s *Service) GetAnimeEpisodeProgress(ctx context.Context, animeID int64, ep
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg.Item, nil
+	return client.EpisodeProgressItemOrError(resp.Msg)
 }

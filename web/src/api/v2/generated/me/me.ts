@@ -36,7 +36,6 @@ import type {
   PlaybackRef,
   ProgressInput,
   ProgressResult,
-  TodayPick,
   UpdateCollectionBody
 } from '../model';
 
@@ -365,23 +364,6 @@ export const removeCollectionItem = (
       options);
     }
   /**
- * ⚠️ 已弃用: 与 `GET /api/v2/browse/today` 是【同一份实现】, 结果完全相同, 仅要求登录。
- * 保留到 iOS / Web 都切到新路径后删除。
- * ⭐ 为什么搬家: 它不是个人数据 (候选池固定、只含公开内容、用户 id 只用来打散种子),
- * 放在 /me 下会让访客拿不到; 而「/me 下全是个人数据」这条规则让网关只按前缀判断登录 ——
- * ⛔ 不在 /me 下开例外 (用户 2026-10-11 裁定 a)。
- * @deprecated
- * @summary 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
- */
-export const getTodayPick = (
-
- options?: SecondParameter<typeof orvalMutator<TodayPick | void>>,) => {
-      return orvalMutator<TodayPick | void>(
-      {url: `/api/v2/me/today`, method: 'GET'
-    },
-      options);
-    }
-  /**
  * ⭐ v2 第一个【账号】端点 (2026-09-30 Web 改版补入)。此前"当前用户"只在 v1
  * (POST /api/user/info), 于是 Web 与 iOS 都得为这一个接口带着两份契约 ——
  * Web 改版裁定"不留 v1 残留", 所以在这里补齐。
@@ -426,5 +408,4 @@ export type UpdateCollectionResult = NonNullable<Awaited<ReturnType<typeof updat
 export type DeleteCollectionResult = NonNullable<Awaited<ReturnType<typeof deleteCollection>>>
 export type AddCollectionItemResult = NonNullable<Awaited<ReturnType<typeof addCollectionItem>>>
 export type RemoveCollectionItemResult = NonNullable<Awaited<ReturnType<typeof removeCollectionItem>>>
-export type GetTodayPickResult = NonNullable<Awaited<ReturnType<typeof getTodayPick>>>
 export type GetMyProfileResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>

@@ -11,12 +11,12 @@
  */
 
 /**
- * password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+ * AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
  */
-export type AdminUserAuthType = typeof AdminUserAuthType[keyof typeof AdminUserAuthType];
+export type AuthType = typeof AuthType[keyof typeof AuthType];
 
 
-export const AdminUserAuthType = {
+export const AuthType = {
   password: 'password',
   federated: 'federated',
 } as const;

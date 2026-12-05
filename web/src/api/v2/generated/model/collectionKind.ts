@@ -10,6 +10,9 @@
  * OpenAPI spec version: 2.0.0
  */
 
+/**
+ * Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)
+ */
 export type CollectionKind = typeof CollectionKind[keyof typeof CollectionKind];
 
 

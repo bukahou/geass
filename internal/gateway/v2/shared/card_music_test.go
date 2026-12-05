@@ -15,7 +15,7 @@ func Test专辑卡片_类型来自下游而不是曲目数(t *testing.T) {
 		Id: 847, Title: "半城烟沙", ArtistDisplay: "许嵩", AlbumType: "album",
 		TrackCount: 1, ReleaseDate: "2011-01-05", CoverUrl: "https://cdn.invalid/a.jpg",
 	})
-	if c.AlbumType == nil || *c.AlbumType != api.MediaCardAlbumType("album") {
+	if c.AlbumType == nil || *c.AlbumType != api.AlbumType("album") {
 		t.Fatalf("只收 1 首的真专辑不该被当成单曲, 实际 %v", c.AlbumType)
 	}
 	if c.Year == nil || *c.Year != 2011 {

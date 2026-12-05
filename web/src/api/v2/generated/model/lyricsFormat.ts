@@ -11,14 +11,13 @@
  */
 
 /**
- * today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
- * 客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
+ * SongLyrics.format: lrc = 带时间轴; plain = 纯文本; none = 没有歌词 (lyrics 为空串)
  */
-export type FeaturedItemKind = typeof FeaturedItemKind[keyof typeof FeaturedItemKind];
+export type LyricsFormat = typeof LyricsFormat[keyof typeof LyricsFormat];
 
 
-export const FeaturedItemKind = {
-  today: 'today',
-  recent: 'recent',
-  released: 'released',
+export const LyricsFormat = {
+  lrc: 'lrc',
+  plain: 'plain',
+  none: 'none',
 } as const;

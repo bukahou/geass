@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -18,6 +19,8 @@ type fakeHistory struct {
 	historyv1connect.HistoryServiceClient
 	calls    int
 	lastList *historyv1.ListRequest
+	// progress 非空时 GetProgress 回它 (模拟「没有记录」「此类型没有进度」)
+	progress *historyv1.GetProgressResponse
 }
 
 func (f *fakeHistory) List(_ context.Context, r *connect.Request[historyv1.ListRequest]) (*connect.Response[historyv1.ListResponse], error) {
@@ -35,7 +38,14 @@ func (f *fakeHistory) UpdateProgress(context.Context, *connect.Request[historyv1
 }
 func (f *fakeHistory) GetProgress(context.Context, *connect.Request[historyv1.GetProgressRequest]) (*connect.Response[historyv1.GetProgressResponse], error) {
 	f.calls++
-	return connect.NewResponse(&historyv1.GetProgressResponse{Item: &historyv1.HistoryItem{}}), nil
+	if f.progress != nil {
+		return connect.NewResponse(f.progress), nil
+	}
+	return connect.NewResponse(&historyv1.GetProgressResponse{Item: &historyv1.HistoryItem{}, Trackable: true}), nil
+}
+func (f *fakeHistory) GetAnimeEpisodeProgress(context.Context, *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
+	f.calls++
+	return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
 }
 
 var (
@@ -114,5 +124,34 @@ func Test成人门禁_v1历史列表(t *testing.T) {
 	_, err := h.QueryHistory(noPerm, api.QueryHistoryRequestObject{Body: &api.QueryHistoryJSONRequestBody{MediaType: &av}})
 	if connect.CodeOf(err) != connect.CodePermissionDenied || f.calls != before {
 		t.Errorf("无权限点名 av 应 403 且不调下游, 实际 err=%v 调用 %d 次", err, f.calls-before)
+	}
+}
+
+// v1 按作品查进度: history 把「没有记录」「此类型没有进度」当正常结果回来,
+// 对外仍照旧是 404 / 400 + 原来的文案 (⛔ 不能变成 200 空对象)。
+func Test进度_v1没有记录与没有进度的类型照旧(t *testing.T) {
+	cases := []struct {
+		name    string
+		mt      string
+		resp    *historyv1.GetProgressResponse
+		code    connect.Code
+		message string
+	}{
+		{"没有记录", "movie", &historyv1.GetProgressResponse{Trackable: true}, connect.CodeNotFound, "history 未找到"},
+		{"没有进度的类型", "voice", &historyv1.GetProgressResponse{}, connect.CodeInvalidArgument, "mediaType 'voice' 不在白名单"},
+	}
+	for _, c := range cases {
+		h := NewHandler(&fakeHistory{progress: c.resp})
+		_, err := h.GetProgressPost(withPerm, api.GetProgressPostRequestObject{Body: &api.GetProgressPostJSONRequestBody{MediaType: c.mt, MediaId: 1}})
+		var ce *connect.Error
+		if !errors.As(err, &ce) || ce.Code() != c.code || ce.Message() != c.message {
+			t.Fatalf("%s: 期望 %v「%s」, 实际 %v", c.name, c.code, c.message, err)
+		}
+	}
+	h := NewHandler(&fakeHistory{})
+	_, err := h.GetAnimeEpisodeProgressPost(noPerm, api.GetAnimeEpisodeProgressPostRequestObject{Body: &api.GetAnimeEpisodeProgressPostJSONRequestBody{AnimeId: 1, Episode: 1}})
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound || ce.Message() != "history 未找到" {
+		t.Fatalf("按集查没有记录: 期望 not_found「history 未找到」, 实际 %v", err)
 	}
 }

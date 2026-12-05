@@ -18,4 +18,5 @@ func NewNoopCache() Cache { return noopCache{} }
 func (noopCache) Get(context.Context, string) ([]byte, bool)          { return nil, false }
 func (noopCache) Set(context.Context, string, []byte, time.Duration)  {}
 func (noopCache) DeleteByPrefix(context.Context, string) (int, error) { return 0, nil }
+func (noopCache) Incr(context.Context, string) (int64, error)         { return 0, nil }
 func (noopCache) Close() error                                        { return nil }

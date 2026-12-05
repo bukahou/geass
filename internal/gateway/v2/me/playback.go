@@ -189,21 +189,22 @@ func (h *Handler) GetPlaybackProgress(ctx context.Context, req api.GetPlaybackPr
 		if err != nil {
 			return nil, err
 		}
-		item = r.Msg.GetItem()
+		// ⭐ "没看过"是 404 而不是一个进度为 0 的对象 ——
+		// 后者会让客户端把"从没打开过"渲染成"看了 0%", 两者在 UI 上不同。
+		if item, err = client.EpisodeProgressItemOrError(r.Msg); err != nil {
+			return nil, err
+		}
 	} else {
 		r, err := h.history.GetProgress(ctx, client.NewMediaRequest(ctx,
 			&historyv1.GetProgressRequest{MediaType: mt, MediaId: req.Params.MediaId}))
 		if err != nil {
 			return nil, err
 		}
-		item = r.Msg.GetItem()
+		if item, err = client.ProgressItemOrError(mt, r.Msg); err != nil {
+			return nil, err
+		}
 	}
 
-	if item == nil {
-		// ⭐ "没看过"是 404 而不是一个进度为 0 的对象 ——
-		// 后者会让客户端把"从没打开过"渲染成"看了 0%", 两者在 UI 上不同。
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("没有该作品的观看记录"))
-	}
 	s, ok := playStateOf(item)
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("没有该作品的观看记录"))

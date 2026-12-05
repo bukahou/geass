@@ -98,7 +98,7 @@ service HistoryService {
   // List 分页取历史: 每部作品一条 (最近播放的那一集), total 是作品数; mediaType 留空 = 全部类型
   rpc List(ListRequest) returns (ListResponse);
 
-  // GetProgress 取某作品最近播放的那一集的进度
+  // GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应)
   rpc GetProgress(GetProgressRequest) returns (GetProgressResponse);
 
   // GetAnimeEpisodeProgress 取 anime 某一集的独立进度
@@ -151,7 +151,14 @@ message GetProgressRequest {
 }
 
 message GetProgressResponse {
+  // 该作品最近播放的那一集。没有记录 (没看过) 时缺失 ——
+  // ⭐ 「没看过」是正常结果, 【不报】NotFound; 对外要不要回 404 由网关按各自契约决定。
   HistoryItem item = 1;
+  // 这个类型有没有播放进度 (业务规则在本服务: 类型白名单)。
+  // ⚠️ 没有进度的类型 (音声 / 专辑 / 单曲) 【不报错】: trackable=false、item 缺失。
+  //    与 favorite.CheckResponse.favoritable / library.CheckFollowsResponse.followable 同一个模式。
+  //    三种结果分得开: 有记录 (item 非空) / 没有记录 (item 缺失, trackable=true) / 查失败 (错误)。
+  bool trackable = 2;
 }
 
 message GetAnimeEpisodeProgressRequest {
@@ -160,6 +167,7 @@ message GetAnimeEpisodeProgressRequest {
 }
 
 message GetAnimeEpisodeProgressResponse {
+  // 这一集的进度; 没有记录时缺失 (⭐ 不报 NotFound, 同 GetProgressResponse.item)
   HistoryItem item = 1;
 }
 

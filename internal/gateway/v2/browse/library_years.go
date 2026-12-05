@@ -28,7 +28,7 @@ var (
 
 // libraryYearCharts 片库目录的两张年份柱图。⭐ 私密那张只给有 content:adult 的调用者 (与私密 section 同一规矩),
 // ⛔ 不靠"没取数所以是空的"来保证 —— 在这里显式判。
-func libraryYearCharts(canAdult bool, public, private map[api.MediaType][]api.YearCount) (pub, priv *api.YearChart) {
+func libraryYearCharts(canAdult bool, public, private map[api.MediaType][]releaseYearCount) (pub, priv *api.YearChart) {
 	pub = publicYearChart.build(public)
 	if canAdult {
 		priv = privateYearChart.build(private)
@@ -41,7 +41,7 @@ func libraryYearCharts(canAdult bool, public, private map[api.MediaType][]api.Ye
 //   - 某一类没取到 (不在 years 里) → nil (整张省略): ⛔ 不把取不到的那类画成 0, 那是编出来的数
 //   - 所有类都没有作品 → nil
 //   - since > 0: 早于 since 的作品并成第一柱 (earlier, year = since-1); 一部都没有就没有这一柱
-func (sp yearChartSpec) build(years map[api.MediaType][]api.YearCount) *api.YearChart {
+func (sp yearChartSpec) build(years map[api.MediaType][]releaseYearCount) *api.YearChart {
 	at := make([]map[int]int, len(sp.types))
 	first, last := 0, 0
 	for k, mt := range sp.types {
@@ -104,8 +104,8 @@ func (sp yearChartSpec) build(years map[api.MediaType][]api.YearCount) *api.Year
 
 // fetchYearCountsOf 并发取这几类各年份的作品数 (每类一次 ListReleaseYearCounts)。
 // ⚠️ 取不到的那类【不在】结果里 (记降级日志) —— build 据此整张省略; 取到了但没有作品的是空切片, 不是缺失。
-func (h *Handler) fetchYearCountsOf(ctx context.Context, types []api.MediaType) map[api.MediaType][]api.YearCount {
-	out := make(map[api.MediaType][]api.YearCount, len(types))
+func (h *Handler) fetchYearCountsOf(ctx context.Context, types []api.MediaType) map[api.MediaType][]releaseYearCount {
+	out := make(map[api.MediaType][]releaseYearCount, len(types))
 	var (
 		mu sync.Mutex
 		wg sync.WaitGroup
@@ -120,7 +120,7 @@ func (h *Handler) fetchYearCountsOf(ctx context.Context, types []api.MediaType) 
 				return
 			}
 			if items == nil {
-				items = []api.YearCount{}
+				items = []releaseYearCount{}
 			}
 			mu.Lock()
 			out[mt] = items

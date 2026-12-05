@@ -14,10 +14,4 @@ import type { ListVoiceSeriesVoiceType } from './listVoiceSeriesVoiceType';
 export type ListVoiceSeriesParams = {
   /** 可选, 同 /browse/voice 的 voiceType; 系列按它【第一集】的类型判。 */
   voiceType?: ListVoiceSeriesVoiceType;
-  /**
-   * 可选。只要第一集的作者串 (按「、」拆开) 里有这个人的系列。
-   * @minLength 1
-   * @maxLength 100
-   */
-  author?: string;
 };

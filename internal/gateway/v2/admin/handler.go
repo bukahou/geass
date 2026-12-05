@@ -123,11 +123,11 @@ func toAdminUser(u *userv1.User) api.AdminUser {
 
 // authType 空值当作 password: 存量账号建于 auth_type 列之前 —— "本地密码账号"是唯一安全的假设
 // (它不会让客户端误以为某个账号没有密码)。
-func authType(v string) api.AdminUserAuthType {
-	if v == string(api.AdminUserAuthTypeFederated) {
-		return api.AdminUserAuthTypeFederated
+func authType(v string) api.AuthType {
+	if v == string(api.AuthTypeFederated) {
+		return api.AuthTypeFederated
 	}
-	return api.AdminUserAuthTypePassword
+	return api.AuthTypePassword
 }
 
 func ptr[T any](v T) *T { return &v }
