@@ -33,6 +33,7 @@ func (s *stubCache) Set(_ context.Context, k string, v []byte, ttl time.Duration
 }
 func (s *stubCache) DeleteByPrefix(context.Context, string) (int, error) { return 0, nil }
 func (s *stubCache) Close() error                                        { return nil }
+func (s *stubCache) Incr(context.Context, string) (int64, error)         { return 0, nil }
 
 func TestFetchMissThenHit(t *testing.T) {
 	c := newStub()

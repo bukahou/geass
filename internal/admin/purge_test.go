@@ -24,6 +24,7 @@ type prefixCache struct {
 func (c *prefixCache) Get(context.Context, string) ([]byte, bool)         { return nil, false }
 func (c *prefixCache) Set(context.Context, string, []byte, time.Duration) {}
 func (c *prefixCache) Close() error                                       { return nil }
+func (c *prefixCache) Incr(context.Context, string) (int64, error)        { return 0, nil }
 func (c *prefixCache) DeleteByPrefix(_ context.Context, prefix string) (int, error) {
 	c.deleted = append(c.deleted, prefix)
 	n := 0

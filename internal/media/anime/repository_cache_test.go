@@ -47,6 +47,7 @@ func (c *memCache) Get(_ context.Context, k string) ([]byte, bool)             {
 func (c *memCache) Set(_ context.Context, k string, v []byte, _ time.Duration) { c.m[k] = v }
 func (c *memCache) DeleteByPrefix(context.Context, string) (int, error)        { return 0, nil }
 func (c *memCache) Close() error                                               { return nil }
+func (c *memCache) Incr(context.Context, string) (int64, error)                { return 0, nil }
 
 // 被覆盖的方法: 第二次调用必须命中缓存, 不再回源。
 func TestCachedRepositoryServesFromCache(t *testing.T) {
