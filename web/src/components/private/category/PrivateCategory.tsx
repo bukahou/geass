@@ -52,7 +52,7 @@ function TypePage({ src, params }: { src: TypeSource; params: URLSearchParams })
   let body: ReactNode;
   const look = DIRECTORY_LOOK[view];
   if (view === "home") body = <Recommend src={src} />;
-  else if (look) body = <FacetDirectory mediaType={type} field={view as Exclude<PrivateView, "home" | WallView>} look={look} />;
+  else if (look) body = <FacetDirectory key={`${type}:${view}`} mediaType={type} field={view as Exclude<PrivateView, "home" | WallView>} look={look} />;
   else {
     const facetValue = src.facet ? params.get(src.facet.field) || null : null;
     const tag = parseTag(params.get("tag"));

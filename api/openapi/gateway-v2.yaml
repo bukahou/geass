@@ -1106,8 +1106,9 @@ paths:
         - name: limit
           in: query
           required: false
-          description: '取前几个; 缺省 8, 最大 200 (目录视图要全量: 主演 / 系列 / 厂牌都在 200 以内)'
+          description: '这一页取几个; 缺省 8, 最大 200'
           schema: { type: integer, minimum: 1, maximum: 200, default: 8 }
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: OK
@@ -1120,6 +1121,11 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/FacetValueCount' }
+                  nextCursor:
+                    type: string
+                    description: |
+                      还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
+                      ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/{mediaType}/spotlight:

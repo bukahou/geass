@@ -2501,8 +2501,12 @@ type ListMediaTagsParamsVoiceType string
 type ListTopFacetValuesParams struct {
 	Field FacetField `form:"field" json:"field"`
 
-	// Limit 取前几个; 缺省 8, 最大 200 (目录视图要全量: 主演 / 系列 / 厂牌都在 200 以内)
+	// Limit 这一页取几个; 缺省 8, 最大 200
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListCollectionsParams defines parameters for ListCollections.
@@ -4567,6 +4571,19 @@ func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}
@@ -7577,6 +7594,10 @@ type ListTopFacetValuesResponseObject interface {
 
 type ListTopFacetValues200JSONResponse struct {
 	Items []FacetValueCount `json:"items"`
+
+	// NextCursor 还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
+	// ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
+	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
 func (response ListTopFacetValues200JSONResponse) VisitListTopFacetValuesResponse(w http.ResponseWriter) error {

@@ -243,8 +243,9 @@ func Test年份与排名_形状翻译与limit(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if fake.gotLimit != want {
-			t.Errorf("limit=%d 应送 %d, 实际 %d", in, want, fake.gotLimit)
+		// 下游多取一个 (判断有没有下一页), 见 ListTopFacetValues
+		if fake.gotLimit != want+1 {
+			t.Errorf("limit=%d 应送 %d+1, 实际 %d", in, want, fake.gotLimit)
 		}
 		items := resp.(api.ListTopFacetValues200JSONResponse).Items
 		if items[0].Value != "A-1 Pictures" || items[0].ImageUrl == nil || items[1].ImageUrl != nil {
@@ -252,8 +253,8 @@ func Test年份与排名_形状翻译与limit(t *testing.T) {
 		}
 	}
 	if _, err := h.ListTopFacetValues(context.Background(), api.ListTopFacetValuesRequestObject{
-		MediaType: api.MediaTypeAnime, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldStudio}}); err != nil || fake.gotLimit != 8 {
-		t.Fatalf("不给 limit 应按 8, 实际 %d err=%v", fake.gotLimit, err)
+		MediaType: api.MediaTypeAnime, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldStudio}}); err != nil || fake.gotLimit != 8+1 {
+		t.Fatalf("不给 limit 应按 8 (下游 8+1), 实际 %d err=%v", fake.gotLimit, err)
 	}
 }
 

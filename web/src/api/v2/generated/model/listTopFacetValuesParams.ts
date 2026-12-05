@@ -9,14 +9,21 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { CursorParameter } from './cursorParameter';
 import type { FacetField } from './facetField';
 
 export type ListTopFacetValuesParams = {
   field: FacetField;
   /**
-   * 取前几个; 缺省 8, 最大 200 (目录视图要全量: 主演 / 系列 / 厂牌都在 200 以内)
+   * 这一页取几个; 缺省 8, 最大 200
    * @minimum 1
    * @maximum 200
    */
   limit?: number;
+  /**
+   * 不透明游标, 由服务端生成, 客户端原样带回。
+   * ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+   * @maxLength 512
+   */
+  cursor?: CursorParameter;
 };
