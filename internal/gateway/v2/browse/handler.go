@@ -255,6 +255,10 @@ func (h *Handler) GetDramaRelated(ctx context.Context, req api.GetDramaRelatedRe
 // ⛔ 无"同系列": 实测 62 部有 series 值却分布在 61 个系列里 (平均 1.0),
 // 该字段在站内实际是"作品别名"而非系列, 做成维度只会得到空列表。
 func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestObject) (api.GetAvRelatedResponseObject, error) {
+	// ⛔ 门禁在取数之前, 不只靠网关的前缀门禁 (两道独立的防线, 与 voice related 同理)
+	if err := shared.RequireAdult(ctx, api.MediaTypeAv); err != nil {
+		return nil, err
+	}
 	id := req.Id
 	self, err := h.media.Av.GetByID(ctx, client.NewMediaRequest(ctx, &avv1.GetByIDRequest{Id: id}))
 	if err != nil {
@@ -320,6 +324,10 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 // ⭐ 不出「同一系列」: 同系列的各卷由详情的 volumes 给 (卷号正序, 含本卷), 两处都出就是同一排作品出现两次。
 // ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 组 (整组省略, 见 buildGroups)。
 func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRelatedRequestObject) (api.GetUraanimeRelatedResponseObject, error) {
+	// ⛔ 门禁在取数之前, 不只靠网关的前缀门禁 (两道独立的防线, 与 voice related 同理)
+	if err := shared.RequireAdult(ctx, api.MediaTypeUraanime); err != nil {
+		return nil, err
+	}
 	id := req.Id
 	self, err := h.media.UraAnime.GetByID(ctx, client.NewMediaRequest(ctx, &uraanimev1.GetByIDRequest{Id: id}))
 	if err != nil {
@@ -375,6 +383,10 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 // ⭐ 不出「同一系列」: 同系列的各卷 (前後編) 由详情的 volumes 给, 两处都出就是同一排作品出现两次。
 // 顺序: 同社团 → 同题材。
 func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelatedRequestObject) (api.GetThreedRelatedResponseObject, error) {
+	// ⛔ 门禁在取数之前, 不只靠网关的前缀门禁 (两道独立的防线, 与 voice related 同理)
+	if err := shared.RequireAdult(ctx, api.MediaTypeThreed); err != nil {
+		return nil, err
+	}
 	id := req.Id
 	self, err := h.media.Threed.GetByID(ctx, client.NewMediaRequest(ctx, &threedv1.GetByIDRequest{Id: id}))
 	if err != nil {
@@ -433,6 +445,10 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 // ⚠️ 上一版实现了它 (v1 有 listClipByActor 这个端点, 我照着做了),
 // 是本次量分布才发现的 —— ⛔ 端点存在不等于维度可用。
 func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequestObject) (api.GetClipRelatedResponseObject, error) {
+	// ⛔ 门禁在取数之前, 不只靠网关的前缀门禁 (两道独立的防线, 与 voice related 同理)
+	if err := shared.RequireAdult(ctx, api.MediaTypeClip); err != nil {
+		return nil, err
+	}
 	id := req.Id
 	self, err := h.media.Clip.GetByID(ctx, client.NewMediaRequest(ctx, &clipv1.GetByIDRequest{Id: id}))
 	if err != nil {
