@@ -6,22 +6,23 @@
  *   ┌ 深色头部 (一片声纹 + 强调色的光) ──────────────────────┐
  *   │ ┌大声纹┐  音声 · 系列名                                   │
  *   │ │(按 id)│  作品名                                          │
- *   │ └──────┘  作者 · 第 2 集 / 共 3 集 · 31 分钟                │
+ *   │ └──────┘  作者 · 第 2 集 / 共 3 集 · 31 分钟 · 有声剧         │
  *   │           [▶ 播放（按系列顺序）] [+ 加入播放列表]           │
  *   └──────────────────────────────────────────────────────┘
  *   同一系列 (行, 本集高亮)                  ┌ 简介 + 题材 ┐
- *   这位作者的其它单篇 · 其它相关组 (同题材 …)
+ *   这位作者的其它音声 · 其它相关组 (同题材 …)
  *
  * ⭐ 播放走全站音频播放器 (播放条 / 全屏页 / 媒体互斥都现成)。
  * ⭐ 不续播、不记播放记录、不能收藏 (收藏按钮看后端的 canFavorite, 音声恒为否)。
  * ⭐ 有系列就按系列顺序成队列, 从本集开始; 系列卡片不带播放地址 → 每一集轮到时才取 (Track.load),
  *   ⛔ 不为建队列把每一集的详情都拉一遍。
- * ⚠️ 系列顺序按集号; 缺集号的排最后 (实测有两集没有集号), 同号按 id。
+ * ⭐ 同一系列 = 详情的 volumes (后端排好: 集号正序, 缺集号的排最后, 含本集), ⛔ 前端不重排。
+ * ⭐ 作者一个名字一个链接 (卡片的 cast = 后端按「、」拆开的名字; author 是原样的拼接串, ⛔ 不在前端切)。
  */
 import Link from "next/link";
 import { ListPlus, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { getVoiceRelated, listVoice } from "@/api/v2/generated/browse/browse";
+import { getVoiceRelated, listVoiceAuthorWorks } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard, MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
 import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, useSection } from "@/components/desk";
@@ -61,15 +62,6 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
   };
 }
 
-/** 本集 + 同系列, 按集号排 (缺集号的最后) */
-function seriesOrder(here: MediaCard, related?: RelatedResponse): MediaCard[] {
-  const group = related?.groups.find((g) => g.key === "sameSeries");
-  if (!group?.items.length) return [];
-  return [here, ...group.items.filter((c) => c.mediaId !== here.mediaId)].sort(
-    (x, y) => (x.episodeNo ?? 1e9) - (y.episodeNo ?? 1e9) || x.mediaId - y.mediaId,
-  );
-}
-
 export function VoiceView({ mediaId }: { mediaId: number }) {
   const t = useTranslations("voice");
   const tp = useTranslations("private");
@@ -105,21 +97,25 @@ export function VoiceView({ mediaId }: { mediaId: number }) {
 function VoiceBody({ detail, related }: { detail: MediaDetail; related?: RelatedResponse }) {
   const t = useTranslations("voice");
   const tw = useTranslations("work");
+  const tb = useTranslations("browse");
+  const tp = useTranslations("private");
   const playQueue = usePlayerStore((st) => st.playQueue);
   const enqueue = usePlayerStore((st) => st.enqueue);
   const nowKey = usePlayerStore((st) => currentTrack(st)?.key);
   const { card } = detail;
   const toggles = useWorkToggles("voice", card.mediaId, detail.myState);
   const playable = !!detail.episodes[0]?.url;
-  const series = seriesOrder(card, related);
+  const series = detail.volumes ?? [];
   const queue = (series.length ? series : [card]).map((c) => voiceTrack(c, c.mediaId === card.mediaId ? detail : undefined));
   const hereIndex = Math.max(0, queue.findIndex((tr) => tr.voiceId === card.mediaId));
+  // 同一系列由详情的 volumes 给, related 里的 sameSeries 那组 (给旧客户端留着) 不再重复列
   const others = related?.groups.filter((g) => g.key !== "sameSeries" && g.items.length) ?? [];
+  const authors = card.cast ?? [];
   const meta = [
-    card.author,
     // 「第 2 集 / 共 3 集」: 集号是后端给的 episodeNo (⛔ 不拿排序位置冒充集号), 总数是同一系列的件数
     card.episodeNo && series.length > 1 ? t("episodeOf", { n: card.episodeNo, total: series.length }) : card.episodeNo ? t("episodeNo", { n: card.episodeNo }) : null,
     formatDuration(card.durationSeconds, tw),
+    card.voiceType ? tb(`sub.${card.voiceType}`) : null,
   ].filter(Boolean) as string[];
 
   return (
@@ -139,7 +135,20 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
               )}
             </span>
             <h1 className={cn([...card.title].length > LONG_TITLE && s.long)}>{card.title}</h1>
-            {meta.length > 0 && <div className={s.meta}>{meta.join(" · ")}</div>}
+            {(card.author || meta.length > 0) && (
+              <div className={s.meta}>
+                {authors.length > 0
+                  ? authors.map((name, i) => (
+                      <span key={name}>
+                        {i > 0 && tp("listSep")}
+                        <Link href={facetHref("voice", "author", name)}>{name}</Link>
+                      </span>
+                    ))
+                  : card.author}
+                {card.author && meta.length > 0 && " · "}
+                {meta.join(" · ")}
+              </div>
+            )}
             <div className={s.acts}>
               <Button variant="pri" className={a.pri} disabled={!playable} onClick={() => playQueue(queue, hereIndex)}>
                 {playable && <Play fill="currentColor" strokeWidth={0} />}
@@ -202,7 +211,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
               })}
             </ol>
           </section>
-          {card.author && <AuthorSingles author={card.author} current={card.mediaId} />}
+          {card.author && <AuthorWorks author={card.author} id={card.mediaId} />}
           {others.map((g) => (
             <section key={g.key}>
               <div className={s.blkH}>
@@ -238,20 +247,23 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
 const LONG_TITLE = 22;
 
 /**
- * 这位作者的单篇 (/browse/voice?author=&singlesOnly=true, 后端按作者拆开精确匹配)。
- * ⚠️ 多人合作的作者串 (「小烟、小琳」) 不切分 (契约), 原样带去匹配不到 ⇒ 这一段不出现。
- * ⭐ 本集若也是单篇会在列表里 (⛔ 前端不过滤), 用高亮标出; 只有本集一条时不出这一段。
+ * 这位作者的其它音声 (/browse/voice/{id}/author-works): 后端按拆开的名字任一位匹配, 已去掉本集与同系列各集。
+ * ⭐ 标题写原样的作者串, 旁边的集数是后端给的 total; 列表取前 8 集 (两栏的行)。没有就整段不出现。
  */
-function AuthorSingles({ author, current }: { author: string; current: number }) {
+function AuthorWorks({ author, id }: { author: string; id: number }) {
   const t = useTranslations("voice");
-  const { state } = useSection(async () => (await listVoice({ author, singlesOnly: true, limit: 12 }))?.items ?? []);
-  if (state.status !== "loaded" || state.data.length === 0 || (state.data.length === 1 && state.data[0].mediaId === current)) return null;
+  const { state } = useSection(() => listVoiceAuthorWorks(id, { limit: AUTHOR_WORKS }), id);
+  if (state.status !== "loaded" || !state.data?.items.length) return null;
   return (
     <section>
       <div className={s.blkH}>
         <h2>{t("authorMore", { author })}</h2>
+        {state.data.total !== undefined && <span>{t("episodes", { n: state.data.total })}</span>}
       </div>
-      <RowList items={state.data} current={current} two />
+      <RowList items={state.data.items} two />
     </section>
   );
 }
+
+/** 「其它音声」列几集 */
+const AUTHOR_WORKS = 8;

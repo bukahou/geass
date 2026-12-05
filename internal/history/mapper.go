@@ -73,6 +73,7 @@ func mediaInfoToProto(info *client.MediaInfo) *historyv1.MediaInfo {
 		CastCount:       info.Meta.CastCount,
 		Maker:           info.Meta.Maker,
 		Volume:          info.Meta.Volume,
+		Series:          info.Meta.Series,
 	}
 }
 

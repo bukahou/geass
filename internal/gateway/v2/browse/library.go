@@ -130,7 +130,18 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		ok    bool
 	}
 	out := make([]res, len(jobs))
-	var wg sync.WaitGroup
+	var (
+		wg     sync.WaitGroup
+		extras privateExtras
+	)
+	if canAdult {
+		// ⭐ 与各段并行: 私密分类页头部的数与首页的年份柱图 (见 library_private.go)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			extras = h.fetchPrivateExtras(ctx)
+		}()
+	}
 	for i, j := range jobs {
 		if shared.IsAdultType(j.typ) && !canAdult {
 			continue // ⭐ 整段不返回, ⛔ 不是"返回空 count"
@@ -176,10 +187,15 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			n := updates[j.typ]
 			sec.Updates = &n
 		}
+		extras.applyTo(&sec)
 		sections = append(sections, sec)
 	}
+	body := api.LibraryOverview{Sections: sections}
+	if ys := yearStacks(extras.years); len(ys) > 0 {
+		body.PrivateYears = &ys
+	}
 	return api.GetLibraryOverview200JSONResponse{
-		Body: api.LibraryOverview{Sections: sections},
+		Body: body,
 		// ⚠️ private 而非 public: 本响应【按调用者权限过滤】——
 		// 有 content:adult 的人看到 8 段, 没有的看到 4 段。
 		// 若给 public, CDN / 共享缓存会把某一方的结果发给另一方。

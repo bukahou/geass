@@ -69,6 +69,15 @@ func (a *API) ListByAuthor(ctx context.Context, req *connect.Request[voicev1.Lis
 	return connect.NewResponse(&voicev1.ListByAuthorResponse{Page: pageToProto(p)}), nil
 }
 
+func (a *API) ListAuthorOthers(ctx context.Context, req *connect.Request[voicev1.ListAuthorOthersRequest]) (*connect.Response[voicev1.ListAuthorOthersResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListAuthorOthers(ctx, m.GetId(), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ListAuthorOthersResponse{Page: pageToProto(p)}), nil
+}
+
 func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListSeriesRequest]) (*connect.Response[voicev1.ListSeriesResponse], error) {
 	items, err := a.svc.ListSeries(ctx, req.Msg.GetVoiceType(), req.Msg.GetAuthor())
 	if err != nil {
@@ -130,7 +139,7 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[voicev1.L
 }
 
 func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[voicev1.GetFacetSummaryRequest]) (*connect.Response[voicev1.GetFacetSummaryResponse], error) {
-	sum, err := a.svc.GetFacetSummary(ctx, shared.DimFromProto(req.Msg.GetDim()), req.Msg.GetValue())
+	sum, err := a.svc.GetFacetSummary(ctx, shared.SummaryQuery{Dim: shared.DimFromProto(req.Msg.GetDim()), Value: req.Msg.GetValue(), TagIDs: req.Msg.GetTagIds()})
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

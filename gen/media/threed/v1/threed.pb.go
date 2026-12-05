@@ -1610,9 +1610,12 @@ func (x *ListFacetStatsResponse) GetItems() []*v1.FacetStat {
 
 // GetFacetSummary: 维度取值的说明。
 type GetFacetSummaryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Dim           v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
-	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Dim   v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	// 列维度的取值 (DIM_TAG 时不用)。
+	Value string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	// 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+	TagIds        []int64 `protobuf:"varint,3,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1659,6 +1662,13 @@ func (x *GetFacetSummaryRequest) GetValue() string {
 		return x.Value
 	}
 	return ""
+}
+
+func (x *GetFacetSummaryRequest) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
 }
 
 type GetFacetSummaryResponse struct {
@@ -2127,10 +2137,11 @@ const file_media_threed_v1_threed_proto_rawDesc = "" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
 	"\akeyword\x18\x03 \x01(\tR\akeyword\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
-	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"U\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
 	"\x16GetFacetSummaryRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"Q\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x17\n" +
+	"\atag_ids\x18\x03 \x03(\x03R\x06tagIds\"Q\n" +
 	"\x17GetFacetSummaryResponse\x126\n" +
 	"\asummary\x18\x01 \x01(\v2\x1c.media.facet.v1.FacetSummaryR\asummary\"\x1e\n" +
 	"\x1cListReleaseYearCountsRequest\"P\n" +

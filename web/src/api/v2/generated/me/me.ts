@@ -136,6 +136,8 @@ export const getPlaybackProgress = (
   /**
  * ⇒ favorite.List。mediaType 是过滤器 (下游原生支持)。
  * ⛔ 【不接受 album】—— 收藏不含音乐 (业务约定), 传了返回 400。
+ * ⭐ 带 total: 这个领域 (或 mediaType 那一类) 的收藏总数 (2026-12-05 加)。
+ * ⚠️ 作品已从片库删掉的收藏不出卡片, 但仍计入 total (收藏关系还在)。
  * @summary 收藏列表
  */
 export const listFavorites = (
@@ -208,6 +210,7 @@ export const listUpdates = (
     }
   /**
  * ⇒ library.ListFollows。mediaType 是过滤器。
+ * ⭐ 带 total: 这个领域 (或 mediaType 那一类) 在追的总数 (2026-12-05 加)。
  * @summary 追番列表
  */
 export const listFollows = (

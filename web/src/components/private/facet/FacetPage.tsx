@@ -4,7 +4,7 @@
  * 私密的维度页 (/private/by?type=&field=&value=[&tag=]) —— 某位主演 / 某个系列 / 某家厂牌 / 某个题材:
  *   矮头部: 小标签「主演 · AV」+ 名字 + 部数 + 一句 (年份跨度 · 多出自哪两家), 右边一排结果里最靠前几部的封面
  *   → 题材筛选 (这些作品里有哪些题材, 再按题材筛) →〔有才出〕一起出演过 → 墙 (滚动加载)
- * ⭐ 说明里的数字、题材、一起出演的人都由后端聚合 (/browse/facet-summary); 系列按卷号正序也是后端排的。⛔ 前端不拿列表自己数。
+ * ⭐ 说明里的数字、题材、一起出演的人都由后端聚合 (/browse/facet-summary, 题材维度也支持); 系列按卷号正序也是后端排的。⛔ 前端不拿列表自己数。
  * ⭐ 主演页的卡片写片名 (这一页全是她的作品, 不重复写主演名); 系列页的卡片标出第几卷 (cardMode)。
  * ⭐ 音声的维度页 (作者 / 系列) 是行列表。
  */
@@ -58,12 +58,12 @@ function FacetBody({ src, field, value, params }: { src: TypeSource; field: Face
   const typeLabel = useMediaTypeLabel();
   const facetName = useFacetName();
   const type: MediaType = src.mediaType;
-  const tag = field === "tag" ? null : parseTag(params.get("tag"));
+  // 题材筛选: 主演 / 厂牌 / 系列页是「这些作品里的题材」, 题材页是「这些作品里的其它题材」(后端已去掉本身那几个), 一样再按一个题材筛
+  const tag = parseTag(params.get("tag"));
   const title = field === "tag" ? (params.get("name") ?? value) : value;
   const href = patchHref("/private/by", params);
   const [lead, setLead] = useState<MediaCard[]>([]);
-  // ⚠️ 说明只给人名 / 厂牌 / 系列这类维度 (契约: 题材维度回 400), 题材页不取
-  const summary = useSection(() => (field === "tag" ? Promise.resolve(null) : getFacetSummary({ mediaType: type, field, value })));
+  const summary = useSection(() => getFacetSummary({ mediaType: type, field, value }));
   const sm = summary.state.status === "loaded" ? summary.state.data : null;
   useCrumbs([{ label: tp("title"), href: privateDomain.homeHref }, { label: typeLabel(type), href: privateDomain.browseHref(type) }, { label: title }]);
 

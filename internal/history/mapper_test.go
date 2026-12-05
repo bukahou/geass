@@ -29,6 +29,7 @@ func Test补全转proto_副标题字段全部透传(t *testing.T) {
 		CastCount:       4,
 		Maker:           "S1",
 		Volume:          2,
+		Series:          "系列",
 	}
 	rv := reflect.ValueOf(meta)
 	for i := 0; i < rv.NumField(); i++ {
@@ -50,6 +51,7 @@ func Test补全转proto_副标题字段全部透传(t *testing.T) {
 		CastCount:       got.GetCastCount(),
 		Maker:           got.GetMaker(),
 		Volume:          got.GetVolume(),
+		Series:          got.GetSeries(),
 	}
 	// 逐项按值比较 (换成新对象也算透传); 反射遍历, Meta 新加的项也逃不掉。
 	bv, mv := reflect.ValueOf(back), reflect.ValueOf(meta)

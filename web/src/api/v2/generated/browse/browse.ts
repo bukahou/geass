@@ -33,11 +33,11 @@ import type {
   ListSongsParams,
   ListTopFacetValues200,
   ListTopFacetValuesParams,
+  ListVoiceAuthorWorksParams,
   ListVoiceParams,
   ListVoiceSeries200,
   ListVoiceSeriesParams,
   ListYearCounts200,
-  MediaCard,
   MediaCardPage,
   MediaType,
   RandomAlbumsParams,
@@ -45,6 +45,7 @@ import type {
   RelatedResponse,
   Season,
   SongLyrics,
+  SpotlightCard,
   TodayPick
 } from '../model';
 
@@ -374,6 +375,23 @@ export const getUraanimeRelated = (
     }
   /**
  * ⚠️ 需登录 + content:adult
+ * ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets、author= 筛选同一拆法), 与其中【任一位】相同即算;
+ * 不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 /browse/voice (系列聚合 + 组内集号正序)。
+ * total = 符合的总集数。这一集没有作者时 items 为空、total = 0。
+ * @summary 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
+ */
+export const listVoiceAuthorWorks = (
+    id: number,
+    params?: ListVoiceAuthorWorksParams,
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
+      return orvalMutator<MediaCardPage>(
+      {url: `/api/v2/browse/voice/${id}/author-works`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult
  * ⭐ sameSeries 按集号升序 (系列内有先后), 只有一集时整组省略 (去掉自己后为空)。
  * ⛔ 【无"同作者"】: author 是多人拼接串, 不是可匹配的维度。
  * @summary 相关 —— 同一系列 / 同题材
@@ -566,12 +584,13 @@ export const listTopFacetValues = (
  *   · av / uraanime / threed: 最新发布的前若干部里【有剧照】(卡片带 backdropUrl) 的挑一部。
  *   · clip: 最新入库的前若干部里有封面的挑一部 (短剧的发行日不可靠, 也没有剧照)。
  * 成人类型需 content:adult。这一类一部合格的都没有时返回 404 (客户端画没有图的头部)。
+ * ⭐ 响应就是这部的 MediaCard, 私密类型 (av / uraanime / threed) 另带 stillUrls (2026-12-05 加, 头部那一条剧照)。
  * @summary 某一类今天的代表作 (分类页头部的底图)
  */
 export const getSpotlight = (
     mediaType: MediaType,
- options?: SecondParameter<typeof orvalMutator<MediaCard>>,) => {
-      return orvalMutator<MediaCard>(
+ options?: SecondParameter<typeof orvalMutator<SpotlightCard>>,) => {
+      return orvalMutator<SpotlightCard>(
       {url: `/api/v2/browse/${mediaType}/spotlight`, method: 'GET'
     },
       options);
@@ -628,11 +647,13 @@ export const browseByFacet = (
   /**
  * ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
  * 作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
- * 支持的组合: 私密类型里 by-facet 支持的非 tag 维度 (av + actress / maker / series、uraanime + series / maker、
- * threed + studio / series、clip + actor、voice + author / series); 其余 400。需 content:adult (访客 403)。
+ * 支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
+ * threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 403)。
+ * ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
+ * tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
  * 各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
- * topMakers: 维度本身是厂牌 / 工作室时不给; coStars: 只有人名维度 actress / actor / author 给)。
- * @summary 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列的部数、年份跨度、常在的厂牌、一起出演过的人、题材
+ * topMakers: 维度本身是厂牌 / 工作室时不给 (tag 维度照给); coStars: 只有人名维度 actress / actor / author 给)。
+ * @summary 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
  */
 export const getFacetSummary = (
     params: GetFacetSummaryParams,
@@ -663,6 +684,7 @@ export type GetDramaRelatedResult = NonNullable<Awaited<ReturnType<typeof getDra
 export type GetAlbumRelatedResult = NonNullable<Awaited<ReturnType<typeof getAlbumRelated>>>
 export type GetAvRelatedResult = NonNullable<Awaited<ReturnType<typeof getAvRelated>>>
 export type GetUraanimeRelatedResult = NonNullable<Awaited<ReturnType<typeof getUraanimeRelated>>>
+export type ListVoiceAuthorWorksResult = NonNullable<Awaited<ReturnType<typeof listVoiceAuthorWorks>>>
 export type GetVoiceRelatedResult = NonNullable<Awaited<ReturnType<typeof getVoiceRelated>>>
 export type GetThreedRelatedResult = NonNullable<Awaited<ReturnType<typeof getThreedRelated>>>
 export type GetClipRelatedResult = NonNullable<Awaited<ReturnType<typeof getClipRelated>>>

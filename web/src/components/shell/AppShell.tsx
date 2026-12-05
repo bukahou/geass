@@ -16,7 +16,9 @@ import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 import { usePlayerStore } from "@/store/playerStore";
 import { cn } from "@/components/desk/cn";
+import { CardShapesProvider } from "@/components/browse/ShapedCard";
 import { PlayerBar } from "@/components/music/PlayerBar";
+import { privateCardShapes } from "@/components/private/cards/shapes";
 import { PrivateFooter } from "@/components/private/shell/PrivateFooter";
 import { PrivateSideNav } from "@/components/private/shell/PrivateSideNav";
 import { MediaMutex } from "./MediaMutex";
@@ -81,7 +83,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   // ⚠️ 要登录的页面: 读回完成前 / 正在跳登录页时内容区什么都不画 —— 画了就是一闪而过的空页面
   const holding = needsLogin && (!hydrated || !isAuthenticated);
   return (
-    <>
+    // ⭐ 外壳是组装点: 私密的两种卡在这里注入给通用的 ShapedCard (搜索面板也在外壳里, 所以包在最外层);
+    //   公开的领域用不到这两种样子, 注入了也不影响。
+    <CardShapesProvider value={privateCardShapes}>
       <Suspense>
         {privateRoom ? <PrivateSideNav /> : <SideBar />}
         <TopBar />
@@ -94,6 +98,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SearchPalette />
       <MediaMutex />
       <Toaster />
-    </>
+    </CardShapesProvider>
   );
 }

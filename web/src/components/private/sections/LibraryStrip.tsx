@@ -1,29 +1,26 @@
 "use client";
 
 /**
- * 首页最下面的片库一条: 各类的数量 (与左边栏同一次 /browse/library) + 各年份作品数的柱图。
- * ⭐ 年份的数都是后端算的 (/browse/{type}/years, 只给发布日靠得住的类型 = 配了「最新发布」的那几类);
- *   这里只把几类按年份叠成一根柱子画出来 (排版), ⛔ 不拿列表自己数。缺的年份画空柱, 让时间轴连续。
+ * 首页最下面的片库一条: 各类的数量 + 各年份作品数的柱图 —— 都来自同一次 /browse/library。
+ * ⭐ 柱图的数后端已叠好 (privateYears: 年份连续、每年各类按固定顺序、带合计), 这里只画: 柱高 = 这一年合计 / 最高那年的合计。
+ *   ⛔ 前端不拿列表自己数, 也不自己补空年份、不按年份合并几类。
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { listYearCounts } from "@/api/v2/generated/browse/browse";
-import type { MediaType, YearCount } from "@/api/v2/generated/model";
-import { useMediaTypeLabel, useSection } from "@/components/desk";
+import type { MediaType, YearStack } from "@/api/v2/generated/model";
+import { useMediaTypeLabel } from "@/components/desk";
 import { privateDomain } from "@/components/browse/domains";
-import { useLibraryCounts } from "@/components/shell/useLibraryCounts";
+import { useLibraryCounts, usePrivateYears } from "@/components/shell/useLibraryCounts";
 import s from "./Sections.module.css";
 
-/** 柱子从下往上的颜色 (按类型的顺序) */
+/** 柱子从下往上的颜色 (按每年 counts 的位置, 后端的顺序固定) */
 const TONES = [s.y0, s.y1, s.y2];
-const DATED: MediaType[] = privateDomain.types.filter((x) => x.released).map((x) => x.mediaType);
 
 export function LibraryStrip() {
   const t = useTranslations("private.library");
   const typeLabel = useMediaTypeLabel();
   const counts = useLibraryCounts();
-  const { state } = useSection(() => Promise.all(DATED.map((mt) => listYearCounts(mt).then((r) => r?.items ?? []))));
-  const series = state.status === "loaded" ? state.data : null;
+  const years = usePrivateYears();
   return (
     <section className={s.lib}>
       <div className={s.libN}>
@@ -37,39 +34,32 @@ export function LibraryStrip() {
           );
         })}
       </div>
-      {series && <YearBars series={series} labels={DATED.map((mt) => typeLabel(mt))} />}
+      {years && years.length > 0 && <YearBars years={years} label={typeLabel} />}
     </section>
   );
 }
 
-function YearBars({ series, labels }: { series: YearCount[][]; labels: string[] }) {
+function YearBars({ years, label }: { years: YearStack[]; label: (mt: MediaType) => string }) {
   const t = useTranslations("private.library");
-  const years = series.flat().map((x) => x.year);
-  if (!years.length) return null;
-  const first = Math.min(...years);
-  const last = Math.max(...years);
-  const at = (k: number, y: number) => series[k].find((x) => x.year === y)?.count ?? 0;
-  const cols = Array.from({ length: last - first + 1 }, (_, i) => first + i).map((y) => ({ y, v: series.map((_, k) => at(k, y)) }));
-  const max = Math.max(1, ...cols.map((c) => c.v.reduce((a, b) => a + b, 0)));
+  const max = Math.max(1, ...years.map((y) => y.total));
+  const legend = years[0].counts.map((c) => c.mediaType);
   return (
     <div className={s.libH}>
       <div className={s.bars}>
-        {cols.map(({ y, v }) => (
-          <div key={y} title={t("yearTip", { year: y, detail: v.map((n, k) => `${labels[k]} ${n}`).join(" · ") })}>
-            <span style={{ height: `${((v.reduce((a, b) => a + b, 0) / max) * 100).toFixed(1)}%` }}>
-              {v
-                .map((n, k) => (n ? <i key={k} className={TONES[k]} style={{ flex: n }} /> : null))
-                .reverse()}
+        {years.map(({ year, total, counts }) => (
+          <div key={year} title={t("yearTip", { year, detail: counts.map((c) => `${label(c.mediaType)} ${c.count}`).join(" · ") })}>
+            <span style={{ height: `${((total / max) * 100).toFixed(1)}%` }}>
+              {counts.map((c, k) => (c.count ? <i key={c.mediaType} className={TONES[k]} style={{ flex: c.count }} /> : null)).reverse()}
             </span>
-            <small>{y % 5 === 0 ? String(y).slice(2) : ""}</small>
+            <small>{year % 5 === 0 ? String(year).slice(2) : ""}</small>
           </div>
         ))}
       </div>
       <div className={s.legend}>
-        {labels.map((l, k) => (
-          <span key={l}>
+        {legend.map((mt, k) => (
+          <span key={mt}>
             <i className={TONES[k]} />
-            {l}
+            {label(mt)}
           </span>
         ))}
         <em>{t("byYear")}</em>

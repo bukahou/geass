@@ -81,6 +81,8 @@ message MediaInfo {
   string maker = 15;
   // uraanime / threed 的卷号; 0 = 无。
   int32 volume = 16;
+  // uraanime / threed 的系列名; 空串 = 无。
+  string series = 17;
 }
 
 message Page {

@@ -25,6 +25,16 @@ func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequ
 	if err := shared.RequireAdult(ctx, mt); err != nil {
 		return nil, err
 	}
+	items, err := h.fetchYearCounts(ctx, mt)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListYearCounts200JSONResponse{Items: items}, nil
+}
+
+// fetchYearCounts 各发行年份的作品数 (年份升序) —— 静态路由表, 每个类型一条固定的 ListReleaseYearCounts;
+// 不支持的类型 400。/years 与片库目录的私密年份柱图 (library) 共用。⛔ 不在这里判门禁 (调用方先判)。
+func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]api.YearCount, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAnime:
@@ -32,37 +42,37 @@ func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequ
 		if err != nil {
 			return nil, err
 		}
-		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+		return yearCountsOf(r.Msg.GetItems()), nil
 	case api.MediaTypeMovie:
 		r, err := m.Movie.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &moviev1.ListReleaseYearCountsRequest{}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+		return yearCountsOf(r.Msg.GetItems()), nil
 	case api.MediaTypeDrama:
 		r, err := m.Drama.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &dramav1.ListReleaseYearCountsRequest{}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+		return yearCountsOf(r.Msg.GetItems()), nil
 	case api.MediaTypeAv:
 		r, err := m.Av.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &avv1.ListReleaseYearCountsRequest{}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+		return yearCountsOf(r.Msg.GetItems()), nil
 	case api.MediaTypeUraanime:
 		r, err := m.UraAnime.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListReleaseYearCountsRequest{}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+		return yearCountsOf(r.Msg.GetItems()), nil
 	case api.MediaTypeThreed:
 		r, err := m.Threed.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &threedv1.ListReleaseYearCountsRequest{}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListYearCounts200JSONResponse{Items: yearCountsOf(r.Msg.GetItems())}, nil
+		return yearCountsOf(r.Msg.GetItems()), nil
 	}
 	return nil, shared.BadRequest(fmt.Sprintf("%s 不支持按年份统计 (目前只有 anime / movie / drama / av / uraanime / threed)", mt))
 }

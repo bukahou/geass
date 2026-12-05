@@ -117,7 +117,7 @@ function WorkBody({ src, detail }: { src: TypeSource; detail: MediaDetail }) {
       <SubNav items={nav} />
       <div className={cn(w.body, facts.length === 0 && !jacket && w.noSide)}>
         <div className={w.left}>
-          {showVols && <VolumeRow id="vols" series={detail.info?.find((r) => r.key === "series")?.value} volumes={volumes} current={card.mediaId} shape={src.card} />}
+          {showVols && <VolumeRow id="vols" series={card.series} volumes={volumes} current={card.mediaId} shape={src.card} />}
           {showEps && <EpisodeGrid id="eps" episodes={episodes} pb={pb} seen={seen} progressPercent={myState?.progressPercent} summary={t("meta.eps", { n: episodes.length })} />}
           {hasIntro && (
             <section id="intro" className={w.blk}>

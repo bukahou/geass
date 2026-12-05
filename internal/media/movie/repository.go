@@ -285,10 +285,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	var items []*Movie
 	var total int64
 
-	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).Count(&total).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	if err := base.Session(&gorm.Session{}).
+	// ⭐ Omit 加在取列表的这一条上 (计数用不到列清单): 列表卡片不显示简介, 见 shared.DetailOnlyColumns
+	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).
 		Order(order).Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}

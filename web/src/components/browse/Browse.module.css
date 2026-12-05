@@ -14,3 +14,6 @@
 .toggle:hover { color: var(--tx); }
 
 .note { padding: 20px 0; text-align: center; font-size: 13px; color: var(--tx3); }
+
+/* 横版卡 (landscape) 的占位: 只有 16:9 的画框 (ShapedSkeleton) */
+.landSk { display: block; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--s2); }

@@ -50,3 +50,21 @@ func Test卡片_非音声类型不带简介(t *testing.T) {
 		t.Fatal("专辑卡片不应带 description")
 	}
 }
+
+// 音声卡片的类型与逐个名字: voiceType 原样给下游字面量; cast 是作者按「、」拆开的名字 (author 仍是拼接串); 没有就省略。
+func Test音声卡片_类型与拆开的作者(t *testing.T) {
+	c := CardFromVoice(&voicev1.Voice{Id: 51, Title: "放浪的岳母4", Author: "点心、沙拉、小瑶", VoiceType: "audio_drama"})
+	if c.VoiceType == nil || string(*c.VoiceType) != "audio_drama" {
+		t.Fatalf("voiceType 应为 audio_drama, 实际 %v", c.VoiceType)
+	}
+	if c.Cast == nil || len(*c.Cast) != 3 || (*c.Cast)[2] != "小瑶" || c.CastCount == nil || *c.CastCount != 3 {
+		t.Fatalf("cast 应是拆开的三个名字, 实际 %v / %v", c.Cast, c.CastCount)
+	}
+	if c.Author == nil || *c.Author != "点心、沙拉、小瑶" {
+		t.Fatalf("author 仍是原样的拼接串, 实际 %v", c.Author)
+	}
+	bare := CardFromVoice(&voicev1.Voice{Id: 8, Title: "无名"})
+	if bare.VoiceType != nil || bare.Cast != nil || bare.CastCount != nil {
+		t.Fatalf("没有类型 / 作者时省略, 实际 %+v", bare)
+	}
+}

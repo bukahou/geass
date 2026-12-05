@@ -51,6 +51,9 @@ const (
 	// VoiceServiceListByAuthorProcedure is the fully-qualified name of the VoiceService's ListByAuthor
 	// RPC.
 	VoiceServiceListByAuthorProcedure = "/media.voice.v1.VoiceService/ListByAuthor"
+	// VoiceServiceListAuthorOthersProcedure is the fully-qualified name of the VoiceService's
+	// ListAuthorOthers RPC.
+	VoiceServiceListAuthorOthersProcedure = "/media.voice.v1.VoiceService/ListAuthorOthers"
 	// VoiceServiceListSeriesProcedure is the fully-qualified name of the VoiceService's ListSeries RPC.
 	VoiceServiceListSeriesProcedure = "/media.voice.v1.VoiceService/ListSeries"
 	// VoiceServiceListFacetStatsProcedure is the fully-qualified name of the VoiceService's
@@ -76,6 +79,7 @@ type VoiceServiceClient interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByAuthor(context.Context, *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error)
+	ListAuthorOthers(context.Context, *connect.Request[v1.ListAuthorOthersRequest]) (*connect.Response[v1.ListAuthorOthersResponse], error)
 	ListSeries(context.Context, *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
@@ -125,6 +129,12 @@ func NewVoiceServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(voiceServiceMethods.ByName("ListByAuthor")),
 			connect.WithClientOptions(opts...),
 		),
+		listAuthorOthers: connect.NewClient[v1.ListAuthorOthersRequest, v1.ListAuthorOthersResponse](
+			httpClient,
+			baseURL+VoiceServiceListAuthorOthersProcedure,
+			connect.WithSchema(voiceServiceMethods.ByName("ListAuthorOthers")),
+			connect.WithClientOptions(opts...),
+		),
 		listSeries: connect.NewClient[v1.ListSeriesRequest, v1.ListSeriesResponse](
 			httpClient,
 			baseURL+VoiceServiceListSeriesProcedure,
@@ -171,6 +181,7 @@ type voiceServiceClient struct {
 	listByOrder       *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
 	listBySeries      *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
 	listByAuthor      *connect.Client[v1.ListByAuthorRequest, v1.ListByAuthorResponse]
+	listAuthorOthers  *connect.Client[v1.ListAuthorOthersRequest, v1.ListAuthorOthersResponse]
 	listSeries        *connect.Client[v1.ListSeriesRequest, v1.ListSeriesResponse]
 	listFacetStats    *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
 	getFacetSummary   *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
@@ -202,6 +213,11 @@ func (c *voiceServiceClient) ListBySeries(ctx context.Context, req *connect.Requ
 // ListByAuthor calls media.voice.v1.VoiceService.ListByAuthor.
 func (c *voiceServiceClient) ListByAuthor(ctx context.Context, req *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error) {
 	return c.listByAuthor.CallUnary(ctx, req)
+}
+
+// ListAuthorOthers calls media.voice.v1.VoiceService.ListAuthorOthers.
+func (c *voiceServiceClient) ListAuthorOthers(ctx context.Context, req *connect.Request[v1.ListAuthorOthersRequest]) (*connect.Response[v1.ListAuthorOthersResponse], error) {
+	return c.listAuthorOthers.CallUnary(ctx, req)
 }
 
 // ListSeries calls media.voice.v1.VoiceService.ListSeries.
@@ -241,6 +257,7 @@ type VoiceServiceHandler interface {
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByAuthor(context.Context, *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error)
+	ListAuthorOthers(context.Context, *connect.Request[v1.ListAuthorOthersRequest]) (*connect.Response[v1.ListAuthorOthersResponse], error)
 	ListSeries(context.Context, *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
@@ -284,6 +301,12 @@ func NewVoiceServiceHandler(svc VoiceServiceHandler, opts ...connect.HandlerOpti
 		VoiceServiceListByAuthorProcedure,
 		svc.ListByAuthor,
 		connect.WithSchema(voiceServiceMethods.ByName("ListByAuthor")),
+		connect.WithHandlerOptions(opts...),
+	)
+	voiceServiceListAuthorOthersHandler := connect.NewUnaryHandler(
+		VoiceServiceListAuthorOthersProcedure,
+		svc.ListAuthorOthers,
+		connect.WithSchema(voiceServiceMethods.ByName("ListAuthorOthers")),
 		connect.WithHandlerOptions(opts...),
 	)
 	voiceServiceListSeriesHandler := connect.NewUnaryHandler(
@@ -334,6 +357,8 @@ func NewVoiceServiceHandler(svc VoiceServiceHandler, opts ...connect.HandlerOpti
 			voiceServiceListBySeriesHandler.ServeHTTP(w, r)
 		case VoiceServiceListByAuthorProcedure:
 			voiceServiceListByAuthorHandler.ServeHTTP(w, r)
+		case VoiceServiceListAuthorOthersProcedure:
+			voiceServiceListAuthorOthersHandler.ServeHTTP(w, r)
 		case VoiceServiceListSeriesProcedure:
 			voiceServiceListSeriesHandler.ServeHTTP(w, r)
 		case VoiceServiceListFacetStatsProcedure:
@@ -373,6 +398,10 @@ func (UnimplementedVoiceServiceHandler) ListBySeries(context.Context, *connect.R
 
 func (UnimplementedVoiceServiceHandler) ListByAuthor(context.Context, *connect.Request[v1.ListByAuthorRequest]) (*connect.Response[v1.ListByAuthorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListByAuthor is not implemented"))
+}
+
+func (UnimplementedVoiceServiceHandler) ListAuthorOthers(context.Context, *connect.Request[v1.ListAuthorOthersRequest]) (*connect.Response[v1.ListAuthorOthersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListAuthorOthers is not implemented"))
 }
 
 func (UnimplementedVoiceServiceHandler) ListSeries(context.Context, *connect.Request[v1.ListSeriesRequest]) (*connect.Response[v1.ListSeriesResponse], error) {

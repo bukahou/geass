@@ -8,6 +8,7 @@ import (
 
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
+	facetv1 "github.com/bukahou/geass/gen/media/facet/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -129,5 +130,41 @@ func Test代表作_私密类型的图(t *testing.T) {
 		if got := hasSpotlightImage(c.c); got != c.want {
 			t.Errorf("%s backdrop=%v: 应 %v, 实际 %v", c.c.MediaType, c.c.BackdropUrl != nil, c.want, got)
 		}
+	}
+}
+
+// 假 av 下游: 记下维度页说明送下去的请求。
+type fakeAVSummary struct {
+	avv1connect.AVServiceClient
+	got *avv1.GetFacetSummaryRequest
+}
+
+func (f *fakeAVSummary) GetFacetSummary(_ context.Context, r *connect.Request[avv1.GetFacetSummaryRequest]) (*connect.Response[avv1.GetFacetSummaryResponse], error) {
+	f.got = r.Msg
+	return connect.NewResponse(&avv1.GetFacetSummaryResponse{Summary: &facetv1.FacetSummary{Count: 4}}), nil
+}
+
+// 题材维度的说明: value 按 by-facet 的 tag 写法解析 (去重), 以 DIM_TAG + tag_ids 送下去; 公开类型的题材仍 400。
+func Test维度说明_题材维度(t *testing.T) {
+	av := &fakeAVSummary{}
+	h := &Handler{media: &client.MediaClients{Av: av}}
+	resp, err := h.GetFacetSummary(adultCtx(), api.GetFacetSummaryRequestObject{Params: api.GetFacetSummaryParams{
+		MediaType: api.MediaTypeAv, Field: api.FacetFieldTag, Value: "3,1,3"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if av.got.GetDim() != facetv1.Dim_DIM_TAG || len(av.got.GetTagIds()) != 2 || av.got.GetTagIds()[0] != 3 || av.got.GetTagIds()[1] != 1 {
+		t.Fatalf("下游应收到 DIM_TAG + [3 1], 实际 %+v", av.got)
+	}
+	if out, ok := resp.(api.GetFacetSummary200JSONResponse); !ok || out.Count != 4 {
+		t.Fatalf("应原样翻译下游的说明, 实际 %+v", resp)
+	}
+	if _, err := h.GetFacetSummary(adultCtx(), api.GetFacetSummaryRequestObject{Params: api.GetFacetSummaryParams{
+		MediaType: api.MediaTypeAv, Field: api.FacetFieldTag, Value: "abc"}}); code(t, err) != connect.CodeInvalidArgument {
+		t.Fatalf("题材 value 不是数字应 400, 实际 %v", err)
+	}
+	if _, err := h.GetFacetSummary(adultCtx(), api.GetFacetSummaryRequestObject{Params: api.GetFacetSummaryParams{
+		MediaType: api.MediaTypeAnime, Field: api.FacetFieldTag, Value: "1"}}); code(t, err) != connect.CodeInvalidArgument {
+		t.Fatalf("公开类型的题材说明应 400, 实际 %v", err)
 	}
 }

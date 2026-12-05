@@ -43,7 +43,9 @@ type Repository interface {
 	// ListSummaryWorks 匹配 value 的全部作品的窄行 (条件与 ListBy<维度> 相同)。
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
 	// TagCountsOfIDs 这些作品身上的标签 + 作品数 (count DESC, tag_id ASC)。
-	TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error)
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
 	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重排序), 喂前端筛选下拉。
@@ -93,6 +95,7 @@ var facetSource = shared.FacetSource{
 var summarySource = shared.SummarySource{
 	Table: "av", IDColumn: "id", YearExpr: "YEAR(release_date)",
 	MakerExpr: "maker", CastExpr: "actress", CastSep: namelist.Comma,
+	TagTable: "av_tags", TagFK: "av_id",
 }
 
 // keywordWhere 搜索的匹配列: 番号 / 片名 / 主演 / 系列 / 厂牌 (SearchByKeyword 与 Query 共用)。
@@ -427,8 +430,13 @@ func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, 
 }
 
 // TagCountsOfIDs 见接口注释。
-func (r *repository) TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error) {
-	return shared.TagCountsOfIDs(ctx, r.db, "av_tags", "av_id", ids, limit)
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
 }
 
 // ListReleaseYearCounts 见接口注释。

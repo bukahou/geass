@@ -54,7 +54,7 @@ type Service interface {
 	// ListFacetStats 维度取值 + 作品数 + 配图 (见 shared.AggregateFacetStats)。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
 	// GetFacetSummary 维度取值的说明。
-	GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error)
+	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListActresses 取 av 演员列表 (去重)。
@@ -290,8 +290,8 @@ func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keywo
 }
 
 // GetFacetSummary 见接口注释。
-func (s *service) GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error) {
-	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, dim, value, summarySource.CastSep)
+func (s *service) GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, q, summarySource.CastSep)
 }
 
 // ListReleaseYearCounts 透传 repo。

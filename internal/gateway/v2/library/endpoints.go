@@ -327,8 +327,11 @@ func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObj
 		refs = append(refs, f.GetMedia())
 	}
 	cards := h.cardsByRef(ctx, refs)
+	// total: 下游按同一组类型过滤数出的总数 (「我的私密」在追页头部的数, ⛔ 不让客户端累加各页)
+	total := int(resp.Msg.GetTotal())
 	return api.ListFollows200JSONResponse(api.MediaCardPage{
 		Items:      cards,
 		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
+		Total:      &total,
 	}), nil
 }

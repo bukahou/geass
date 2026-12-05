@@ -80,7 +80,7 @@ message ListByOrderRequest {
 }
 message ListByOrderResponse { Page page = 1; }
 
-// ListBySeries: series 【精确匹配】, 按 episode_no 升序 —— 系列内是有先后的。
+// ListBySeries: series 【精确匹配】, 按 episode_no 升序 (没有集号的排最后, 同号 id 正序) —— 系列内是有先后的。
 message ListBySeriesRequest {
   string series = 1;
   int32 page = 2;
@@ -102,6 +102,18 @@ message ListByAuthorRequest {
   repeated int64 tag_ids = 4;
 }
 message ListByAuthorResponse { Page page = 1; }
+
+// ListAuthorOthers: 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)。
+//
+// ⭐ 作者串按「、」拆开 (拆法与 ListByAuthor / 维度统计同一份), 与其中【任一位】相同即算;
+// 不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 ListByAuthor。
+// 这一集不存在或没有作者 → 空页。
+message ListAuthorOthersRequest {
+  int64 id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListAuthorOthersResponse { Page page = 1; }
 
 // ListSeries: 成系列 (两集以上) 的系列清单, 按集数从多到少 (同数按系列名升序)。
 message ListSeriesRequest {
@@ -133,7 +145,10 @@ message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 // GetFacetSummary: 维度取值的说明 (部数 / 一起合作的作者 / 题材; 没有年份与厂牌)。
 message GetFacetSummaryRequest {
   media.facet.v1.Dim dim = 1;
+  // 列维度的取值 (DIM_TAG 时不用)。
   string value = 2;
+  // 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+  repeated int64 tag_ids = 3;
 }
 message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 
@@ -181,6 +196,7 @@ service VoiceService {
   rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
   rpc ListByAuthor(ListByAuthorRequest) returns (ListByAuthorResponse);
+  rpc ListAuthorOthers(ListAuthorOthersRequest) returns (ListAuthorOthersResponse);
   rpc ListSeries(ListSeriesRequest) returns (ListSeriesResponse);
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);

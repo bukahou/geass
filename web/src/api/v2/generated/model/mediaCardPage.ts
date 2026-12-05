@@ -15,4 +15,9 @@ export interface MediaCardPage {
   items: MediaCard[];
   /** 没有下一页时【省略】本字段 */
   nextCursor?: string;
+  /**
+     * 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
+     * ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
+     */
+  total?: number;
 }

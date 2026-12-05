@@ -30,22 +30,48 @@ func FacetStats(ctx context.Context, r FacetWorksReader, cols map[FacetDim]DimCo
 // SummaryReader 取维度页说明素材的仓储能力。
 type SummaryReader interface {
 	ListSummaryWorks(ctx context.Context, dim FacetDim, value string) ([]SummaryWork, error)
-	TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]TagCount, error)
+	// ListSummaryWorksByTags 题材维度: 同时含全部 tagIDs 的作品 (条件与 ListByTags 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]SummaryWork, error)
+	// TagCountsOfIDs 这些作品身上的标签 + 作品数 (count DESC, tag_id ASC), exclude 里的不计。
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]TagCount, error)
+}
+
+// SummaryQuery 要说明的是哪个维度取值: 列维度看 Value, 题材维度 (DimTag) 看 TagIDs (同时含全部 = AND)。
+type SummaryQuery struct {
+	Dim    FacetDim
+	Value  string
+	TagIDs []int64
 }
 
 // FacetSummaryOf 维度取值的说明: 作品集合按 ListBy<维度> 的条件取, 再一次聚合标签 (共两条 SQL)。
-// 维度本身是厂牌 / 工作室时不给「常在的厂牌」。
-func FacetSummaryOf(ctx context.Context, r SummaryReader, cols map[FacetDim]DimColumn, dim FacetDim, value, castSep string) (FacetSummary, error) {
-	col, err := DimColumnOf(cols, dim)
+//
+//   - 维度本身是厂牌 / 工作室时不给「常在的厂牌」。
+//   - 题材维度: 作品集合与 ListByTags 同一条件; 给常在的厂牌 / 制作 / 工作室, 不给一起出演 (不是人名维度);
+//     「这些作品里的题材」不含维度本身那几个。
+func FacetSummaryOf(ctx context.Context, r SummaryReader, cols map[FacetDim]DimColumn, q SummaryQuery, castSep string) (FacetSummary, error) {
+	var (
+		works   []SummaryWork
+		col     DimColumn
+		exclude []int64
+		err     error
+	)
+	if q.Dim == DimTag {
+		if len(q.TagIDs) == 0 {
+			return FacetSummary{}, ErrTagIDsRequired
+		}
+		works, err = r.ListSummaryWorksByTags(ctx, q.TagIDs)
+		exclude = q.TagIDs
+	} else {
+		if col, err = DimColumnOf(cols, q.Dim); err != nil {
+			return FacetSummary{}, err
+		}
+		works, err = r.ListSummaryWorks(ctx, q.Dim, q.Value)
+	}
 	if err != nil {
 		return FacetSummary{}, err
 	}
-	works, err := r.ListSummaryWorks(ctx, dim, value)
-	if err != nil {
-		return FacetSummary{}, err
-	}
-	s := Summarize(works, col, castSep, value, dim != DimMaker && dim != DimStudio)
-	if s.Tags, err = r.TagCountsOfIDs(ctx, SummaryWorkIDs(works), SummaryTagMax); err != nil {
+	s := Summarize(works, col, castSep, q.Value, q.Dim != DimMaker && q.Dim != DimStudio)
+	if s.Tags, err = r.TagCountsOfIDs(ctx, SummaryWorkIDs(works), exclude, SummaryTagMax); err != nil {
 		return FacetSummary{}, err
 	}
 	return s, nil
@@ -72,7 +98,7 @@ func TagCountsWithImages(ctx context.Context, r TagPickReader, limit int, images
 
 // FacetRPCError 维度统计 RPC 的错误映射: 不支持的维度 → InvalidArgument, 其余交给 internal。
 func FacetRPCError(err error, internal func(error) error) error {
-	if errors.Is(err, ErrDimUnsupported) {
+	if errors.Is(err, ErrDimUnsupported) || errors.Is(err, ErrTagIDsRequired) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return internal(err)

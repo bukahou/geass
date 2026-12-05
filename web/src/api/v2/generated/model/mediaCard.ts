@@ -11,6 +11,7 @@
  */
 import type { AlbumRef } from './albumRef';
 import type { MediaCardAlbumType } from './mediaCardAlbumType';
+import type { MediaCardVoiceType } from './mediaCardVoiceType';
 import type { MediaType } from './mediaType';
 
 /**
@@ -86,18 +87,27 @@ export interface MediaCard {
      * ⚠️ 多人时是原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表, 客户端不要切分。
      */
   author?: string;
-  /** voice。系列名; 单作省略 */
+  /**
+     * voice / uraanime / threed 的系列名; 没有系列的省略。
+     * ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
+     */
   series?: string;
+  /**
+     * ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
+     * ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+     */
+  voiceType?: MediaCardVoiceType;
   /** av 番号。⭐ 卡片要单独显示番号时用它, ⛔ 不要从 title 里拆 (title 仍是「番号 片名」)。 */
   code?: string;
   /** av 不带番号的片名。 */
   workTitle?: string;
   /**
-     * av 主演 / clip 出演, 按库里的顺序, 最多 3 位 (合演已拆开, 每个名字可作 by-facet 的 value)。没有就省略。
+     * av 主演 / clip 出演 / voice 作者 (CV), 按库里的顺序, 最多 3 位 (合演已拆开, 每个名字可作 by-facet 的 value:
+     * av = actress、clip = actor、voice = author)。没有就省略。⭐ voice 的 author 仍是原样的拼接串, 要逐个名字时用这里。
      * @maxItems 3
      */
   cast?: string[];
-  /** 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有主演时省略。 */
+  /** 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。 */
   castCount?: number;
   /** av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。 */
   maker?: string;

@@ -9,16 +9,21 @@
  */
 import { useEffect, useState } from "react";
 import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
-import type { MediaType } from "@/api/v2/generated/model";
+import type { LibrarySection, MediaType, YearStack } from "@/api/v2/generated/model";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 
 type Counts = Map<MediaType, number>;
 
-/** counts = 各类作品数; updates = 各类在追的作品里有新集的部数 (后端只对登录的人给, 访客没有) */
+/**
+ * counts = 各类作品数; updates = 各类在追的作品里有新集的部数 (后端只对登录的人给, 访客没有);
+ * sections = 各类的整段 (私密分类页头部的维度计数与年份跨度); privateYears = 私密首页的年份柱图 (后端叠好、补好空年份)
+ */
 interface Overview {
   counts: Counts;
   updates: Counts;
+  sections: Map<MediaType, LibrarySection>;
+  privateYears: YearStack[];
 }
 
 let cache: { who: string; promise: Promise<Overview | null> } | null = null;
@@ -33,6 +38,8 @@ function load(who: string): Promise<Overview | null> {
           return {
             counts: new Map(sections.map((x) => [x.mediaType, x.count])),
             updates: new Map(sections.filter((x) => x.updates !== undefined).map((x) => [x.mediaType, x.updates ?? 0])),
+            sections: new Map(sections.map((x) => [x.mediaType, x])),
+            privateYears: o?.privateYears ?? [],
           };
         },
         () => {
@@ -63,6 +70,16 @@ function useOverview(): Overview | null {
 
 export function useLibraryCounts(): Counts | null {
   return useOverview()?.counts ?? null;
+}
+
+/** 某一类的整段 (同一次 /browse/library): 私密分类页头部那一句的维度计数与年份跨度。取不到时 null。 */
+export function useLibrarySection(type: MediaType): LibrarySection | null {
+  return useOverview()?.sections.get(type) ?? null;
+}
+
+/** 私密首页「片库一条」的年份柱图 (同一次 /browse/library; 年份连续、各类按固定顺序, 后端算好)。取不到时 null。 */
+export function usePrivateYears(): YearStack[] | null {
+  return useOverview()?.privateYears ?? null;
 }
 
 /**

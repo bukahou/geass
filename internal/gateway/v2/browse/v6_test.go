@@ -201,8 +201,8 @@ func Test代表作_端点取评分前12且无合格时404(t *testing.T) {
 	if err != nil {
 		t.Fatalf("不该出错: %v", err)
 	}
-	if card := resp.(api.GetSpotlight200JSONResponse); card.MediaId != 2 || card.BackdropUrl == nil {
-		t.Fatalf("应挑有剧照的那部且卡片带 backdropUrl, 实际 %+v", card)
+	if card := resp.(spotlightResponse); card.MediaId != 2 || card.BackdropUrl == nil || card.StillUrls != nil {
+		t.Fatalf("应挑有剧照的那部且卡片带 backdropUrl (电影不带 stillUrls), 实际 %+v", card)
 	}
 }
 

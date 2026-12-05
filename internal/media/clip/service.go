@@ -51,7 +51,7 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
 	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法)。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
-	GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error)
+	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -248,6 +248,6 @@ func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keywo
 }
 
 // GetFacetSummary 维度取值的说明。
-func (s *service) GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error) {
-	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, dim, value, summarySource.CastSep)
+func (s *service) GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, q, summarySource.CastSep)
 }

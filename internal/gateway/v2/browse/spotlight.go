@@ -1,8 +1,11 @@
 package browse
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -35,7 +38,55 @@ func (h *Handler) GetSpotlight(ctx context.Context, req api.GetSpotlightRequestO
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("这一类还没有可作代表作的作品"))
 	}
-	return api.GetSpotlight200JSONResponse(card), nil
+	return spotlightResponse{MediaCard: card, StillUrls: h.spotlightStills(ctx, card)}, nil
+}
+
+// spotlightStillMax 代表作带几张剧照 (私密分类页头部右边那一条: 竖版海报类排 5 张, 横版类封面 + 2 张)。
+const spotlightStillMax = 5
+
+// spotlightStills 私密类型 (av / uraanime / threed) 代表作的前几张剧照; 其余类型与取不到时 nil (省略, 记降级日志)。
+// ⭐ 剧照只在详情里有, 一次 GetByID (与私密主打位 fillPrivateDetails 同一个取法)。
+func (h *Handler) spotlightStills(ctx context.Context, c api.MediaCard) *[]string {
+	switch c.MediaType {
+	case api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed:
+	default:
+		return nil
+	}
+	_, stills, err := h.privateDetailOf(ctx, c.MediaType, c.MediaId)
+	if err != nil {
+		shared.LogDegraded(ctx, "browse.spotlight.stills", err, "media_type", string(c.MediaType), "media_id", c.MediaId)
+		return nil
+	}
+	if len(stills) > spotlightStillMax {
+		stills = stills[:spotlightStillMax]
+	}
+	if len(stills) == 0 {
+		return nil
+	}
+	return &stills
+}
+
+// spotlightResponse 代表作的响应: MediaCard 的全部字段 + stillUrls (契约 SpotlightCard = allOf [MediaCard, {stillUrls}])。
+//
+// ⭐ 不用生成的 api.SpotlightCard: oapi-codegen 把 allOf 展开成一份【另抄的】结构体 (连枚举类型都另起名字),
+// 用它就得逐字段从 MediaCard 抄过去, MediaCard 以后加字段这里会静默漏掉。嵌入 MediaCard 后 JSON 字段原样摊平,
+// 线上形状与契约一致, 且卡片字段只有 shared.CardFromXxx 一个出处。
+type spotlightResponse struct {
+	api.MediaCard
+	StillUrls *[]string `json:"stillUrls,omitempty"`
+}
+
+// VisitGetSpotlightResponse 照生成的 200 JSON 响应的写法输出。
+// 先编码进缓冲再写头: 编码失败时不会已经发出 200。
+func (r spotlightResponse) VisitGetSpotlightResponse(w http.ResponseWriter) error {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(r); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 // spotlightCandidates 代表作的候选 (前 spotlightPool 部, 下游给的是全序, 同一批数据同一个顺序)。
