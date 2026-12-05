@@ -24,8 +24,10 @@ import (
 
 type fakeHistory struct {
 	items []*historyv1.HistoryItem
-	last  *historyv1.ListRequest
-	prog  *historyv1.UpdateProgressResponse
+	// untrackable: 模拟 history 对没有进度的类型 (音声等) 回答 trackable=false
+	untrackable bool
+	last        *historyv1.ListRequest
+	prog        *historyv1.UpdateProgressResponse
 }
 
 func (f *fakeHistory) List(_ context.Context, req *connect.Request[historyv1.ListRequest]) (*connect.Response[historyv1.ListResponse], error) {
@@ -35,10 +37,13 @@ func (f *fakeHistory) List(_ context.Context, req *connect.Request[historyv1.Lis
 	}), nil
 }
 func (f *fakeHistory) GetProgress(context.Context, *connect.Request[historyv1.GetProgressRequest]) (*connect.Response[historyv1.GetProgressResponse], error) {
-	if len(f.items) == 0 {
+	if f.untrackable {
 		return connect.NewResponse(&historyv1.GetProgressResponse{}), nil
 	}
-	return connect.NewResponse(&historyv1.GetProgressResponse{Item: f.items[0]}), nil
+	if len(f.items) == 0 {
+		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true}), nil
+	}
+	return connect.NewResponse(&historyv1.GetProgressResponse{Item: f.items[0], Trackable: true}), nil
 }
 func (f *fakeHistory) GetAnimeEpisodeProgress(context.Context, *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
 	return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
@@ -272,6 +277,32 @@ func Test进度_没有记录返回404(t *testing.T) {
 	})
 	if err == nil || connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("期望 not_found, 实际 %v", err)
+	}
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Message() != "history 未找到" {
+		t.Fatalf("对外文案应与 history 直接回 NotFound 时一致, 实际 %v", err)
+	}
+
+	// 按集查: history 回空 item 同样是 404
+	ep := 2
+	_, err = h.GetPlaybackProgress(context.Background(), api.GetPlaybackProgressRequestObject{
+		Params: api.GetPlaybackProgressParams{MediaType: api.MediaTypeAnime, MediaId: 9, Episode: &ep},
+	})
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("按集查没有记录期望 not_found, 实际 %v", err)
+	}
+}
+
+// 没有进度的类型: history 照实回答 trackable=false (不报错), 对外仍是 400 + 原来的文案。
+func Test进度_没有进度的类型回400(t *testing.T) {
+	h := &Handler{history: &fakeHistory{untrackable: true}}
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	_, err := h.GetPlaybackProgress(adult, api.GetPlaybackProgressRequestObject{
+		Params: api.GetPlaybackProgressParams{MediaType: api.MediaTypeVoice, MediaId: 9},
+	})
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument || ce.Message() != "mediaType 'voice' 不在白名单" {
+		t.Fatalf("期望 invalid_argument「mediaType 'voice' 不在白名单」, 实际 %v", err)
 	}
 }
 
