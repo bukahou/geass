@@ -200,7 +200,9 @@ type MediaInfo struct {
 	// av 厂牌 / uraanime 制作 / threed 工作室。
 	Maker string `protobuf:"bytes,15,opt,name=maker,proto3" json:"maker,omitempty"`
 	// uraanime / threed 的卷号; 0 = 无。
-	Volume        int32 `protobuf:"varint,16,opt,name=volume,proto3" json:"volume,omitempty"`
+	Volume int32 `protobuf:"varint,16,opt,name=volume,proto3" json:"volume,omitempty"`
+	// uraanime / threed 的系列名; 空串 = 无。
+	Series        string `protobuf:"bytes,17,opt,name=series,proto3" json:"series,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -345,6 +347,13 @@ func (x *MediaInfo) GetVolume() int32 {
 		return x.Volume
 	}
 	return 0
+}
+
+func (x *MediaInfo) GetSeries() string {
+	if x != nil {
+		return x.Series
+	}
+	return ""
 }
 
 type Page struct {
@@ -1471,7 +1480,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\tplayed_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bplayedAt\x124\n" +
 	"\n" +
-	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\x86\x04\n" +
+	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\"\x9e\x04\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
@@ -1492,7 +1501,8 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\n" +
 	"cast_count\x18\x0e \x01(\x05R\tcastCount\x12\x14\n" +
 	"\x05maker\x18\x0f \x01(\tR\x05maker\x12\x16\n" +
-	"\x06volume\x18\x10 \x01(\x05R\x06volumeB\x0f\n" +
+	"\x06volume\x18\x10 \x01(\x05R\x06volume\x12\x16\n" +
+	"\x06series\x18\x11 \x01(\tR\x06seriesB\x0f\n" +
 	"\r_is_completed\"|\n" +
 	"\x04Page\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +

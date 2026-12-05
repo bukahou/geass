@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { FacetTotal } from './facetTotal';
 import type { MediaCard } from './mediaCard';
 import type { MediaType } from './mediaType';
 
@@ -18,6 +19,15 @@ export interface LibrarySection {
   count: number;
   /** 我在追的数量 (未登录时省略) */
   following?: number;
+  /**
+     * 仅私密类型: 分类页头部那一句的数 (av: 主演 / 厂牌; uraanime: 系列 / 制作; threed: 工作室 / 系列; clip: 出演),
+     * 顺序即显示顺序。计数口径与 /browse/{type}/top-facets 相同 (合演拆开, 每人一位)。取不到时省略。
+     */
+  facetTotals?: FacetTotal[];
+  /** 仅 av / uraanime / threed —— 已知发行日的作品里最早的发行年 (与 /browse/{type}/years 同一口径); 取不到时省略。 */
+  firstYear?: number;
+  /** 同上, 最晚的发行年。 */
+  lastYear?: number;
   /** 有新集的数量 (未登录时省略) */
   updates?: number;
   /**

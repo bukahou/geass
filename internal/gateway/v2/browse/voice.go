@@ -87,9 +87,35 @@ func derefStr(p *string) string {
 	return *p
 }
 
+// ListVoiceAuthorWorks GET /api/v2/browse/voice/{id}/author-works —— 作品页「这位作者的其它音声」。
+//
+// ⭐ 拆作者、任一位匹配、去掉本集与同系列都在下游 (voice.ListAuthorOthers); 网关只做门禁、分页与形状翻译。
+// ⛔ 门禁在取数之前 (与 ListVoice 同理)。
+func (h *Handler) ListVoiceAuthorWorks(ctx context.Context, req api.ListVoiceAuthorWorksRequestObject) (api.ListVoiceAuthorWorksResponseObject, error) {
+	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
+		return nil, err
+	}
+	p := req.Params
+	page, size := shared.PageParams(p.Limit, p.Cursor)
+	r, err := h.media.Voice.ListAuthorOthers(ctx, client.NewMediaRequest(ctx, &voicev1.ListAuthorOthersRequest{
+		Id: req.Id, Page: page, PageSize: size}))
+	if err != nil {
+		return nil, err
+	}
+	pg := r.Msg.GetPage()
+	cards := shared.CardsFromVoice(pg.GetItems())
+	total := int(pg.GetTotal())
+	return api.ListVoiceAuthorWorks200JSONResponse(api.MediaCardPage{
+		Items:      cards,
+		NextCursor: shared.OptStr(shared.NextCursor(p.Limit, p.Cursor, len(cards))),
+		Total:      &total,
+	}), nil
+}
+
 // GetVoiceRelated GET /api/v2/browse/voice/{id}/related — 同一系列 / 同题材。
 //
-// ⛔ 无"同作者": author 是多人拼接串 (「小烟、小琳」), 不是可匹配的维度。
+// ⛔ 无"同作者" (要的是「这位作者的其它音声」时用 ListVoiceAuthorWorks, 它按拆开的名字匹配)。
+// ⚠️ sameSeries 与详情的 volumes 重复 (Web 用 volumes), 留着给还在用这一组的客户端。
 func (h *Handler) GetVoiceRelated(ctx context.Context, req api.GetVoiceRelatedRequestObject) (api.GetVoiceRelatedResponseObject, error) {
 	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
 		return nil, err

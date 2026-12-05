@@ -170,7 +170,7 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[threedv1.
 }
 
 func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[threedv1.GetFacetSummaryRequest]) (*connect.Response[threedv1.GetFacetSummaryResponse], error) {
-	sum, err := a.svc.GetFacetSummary(ctx, shared.DimFromProto(req.Msg.GetDim()), req.Msg.GetValue())
+	sum, err := a.svc.GetFacetSummary(ctx, shared.SummaryQuery{Dim: shared.DimFromProto(req.Msg.GetDim()), Value: req.Msg.GetValue(), TagIDs: req.Msg.GetTagIds()})
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

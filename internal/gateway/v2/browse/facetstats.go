@@ -89,35 +89,36 @@ func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim face
 }
 
 // fetchFacetSummary 私密类型某个维度取值的说明 —— 静态路由表, 每个类型一条固定的 GetFacetSummary。
-func (h *Handler) fetchFacetSummary(ctx context.Context, mt api.MediaType, dim facetv1.Dim, value string) (*facetv1.FacetSummary, error) {
+// tagIDs 只有题材维度 (DIM_TAG) 用, 其余维度为空。
+func (h *Handler) fetchFacetSummary(ctx context.Context, mt api.MediaType, dim facetv1.Dim, value string, tagIDs []int64) (*facetv1.FacetSummary, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAv:
-		r, err := m.Av.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &avv1.GetFacetSummaryRequest{Dim: dim, Value: value}))
+		r, err := m.Av.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &avv1.GetFacetSummaryRequest{Dim: dim, Value: value, TagIds: tagIDs}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetSummary(), nil
 	case api.MediaTypeUraanime:
-		r, err := m.UraAnime.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &uraanimev1.GetFacetSummaryRequest{Dim: dim, Value: value}))
+		r, err := m.UraAnime.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &uraanimev1.GetFacetSummaryRequest{Dim: dim, Value: value, TagIds: tagIDs}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetSummary(), nil
 	case api.MediaTypeThreed:
-		r, err := m.Threed.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &threedv1.GetFacetSummaryRequest{Dim: dim, Value: value}))
+		r, err := m.Threed.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &threedv1.GetFacetSummaryRequest{Dim: dim, Value: value, TagIds: tagIDs}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetSummary(), nil
 	case api.MediaTypeClip:
-		r, err := m.Clip.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &clipv1.GetFacetSummaryRequest{Dim: dim, Value: value}))
+		r, err := m.Clip.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &clipv1.GetFacetSummaryRequest{Dim: dim, Value: value, TagIds: tagIDs}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetSummary(), nil
 	case api.MediaTypeVoice:
-		r, err := m.Voice.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &voicev1.GetFacetSummaryRequest{Dim: dim, Value: value}))
+		r, err := m.Voice.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &voicev1.GetFacetSummaryRequest{Dim: dim, Value: value, TagIds: tagIDs}))
 		if err != nil {
 			return nil, err
 		}
@@ -152,15 +153,35 @@ func (h *Handler) GetFacetSummary(ctx context.Context, req api.GetFacetSummaryRe
 	if err := shared.RequireAdult(ctx, p.MediaType); err != nil {
 		return nil, err
 	}
-	dim, ok := privateFacetDim(p.MediaType, p.Field)
-	if !ok {
-		return nil, shared.BadRequest(fmt.Sprintf("不支持的维度说明: %s 没有 %s (只有私密类型的人名 / 厂牌 / 系列维度)", p.MediaType, p.Field))
+	dim, tagIDs, err := summaryDim(p.MediaType, p.Field, p.Value)
+	if err != nil {
+		return nil, err
 	}
-	s, err := h.fetchFacetSummary(ctx, p.MediaType, dim, p.Value)
+	s, err := h.fetchFacetSummary(ctx, p.MediaType, dim, p.Value, tagIDs)
 	if err != nil {
 		return nil, err
 	}
 	return api.GetFacetSummary200JSONResponse(h.facetSummaryOf(ctx, s)), nil
+}
+
+// summaryDim (类型, 维度) → 下游的说明维度。
+//
+//   - 题材 (tag): 私密类型且 by-facet 支持的才收; value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部),
+//     解析与上限沿用 tagIDs —— 两边各解析一遍时, 说明里的「N 部」与点进去的列表迟早对不上。
+//   - 其余: 查 privateFacetDims (与排名同一张表)。
+func summaryDim(mt api.MediaType, f api.FacetField, value string) (facetv1.Dim, []int64, error) {
+	if f == api.FacetFieldTag && shared.IsAdultType(mt) && shared.FacetSupported(mt, f) {
+		ids, err := tagIDs(value)
+		if err != nil {
+			return 0, nil, err
+		}
+		return facetv1.Dim_DIM_TAG, ids, nil
+	}
+	dim, ok := privateFacetDim(mt, f)
+	if !ok {
+		return 0, nil, shared.BadRequest(fmt.Sprintf("不支持的维度说明: %s 没有 %s (只有私密类型的人名 / 厂牌 / 系列 / 题材维度)", mt, f))
+	}
+	return dim, nil, nil
 }
 
 // facetSummaryOf 下游的说明 → 契约; 标签名取不到时是空串 (契约写明客户端跳过), ⛔ 不丢这一项。

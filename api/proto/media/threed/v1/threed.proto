@@ -173,7 +173,10 @@ message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 // GetFacetSummary: 维度取值的说明。
 message GetFacetSummaryRequest {
   media.facet.v1.Dim dim = 1;
+  // 列维度的取值 (DIM_TAG 时不用)。
   string value = 2;
+  // 仅 DIM_TAG: 同时含全部这些标签的作品 (AND); 空 = InvalidArgument。
+  repeated int64 tag_ids = 3;
 }
 message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 

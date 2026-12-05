@@ -33,7 +33,9 @@ type Repository interface {
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
-	TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error)
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
 
 	// ListByActor: FIND_IN_SET 精确 token 匹配 (actors 逗号分隔, 不会子串误命中)。
 	// tagIDs 非空时再按标签 AND 筛。
@@ -175,6 +177,7 @@ var facetSource = shared.FacetSource{
 var summarySource = shared.SummarySource{
 	Table: "clip", IDColumn: "id", YearExpr: "0",
 	MakerExpr: "maker", CastExpr: "actors", CastSep: namelist.Comma,
+	TagTable: "clip_tags", TagFK: "clip_id",
 }
 
 // ListUsedActors 取在用演员名 (单个, 去重排序)。
@@ -236,10 +239,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	var items []*Clip
 	var total int64
 
-	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).Count(&total).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	if err := base.Session(&gorm.Session{}).
+	// ⭐ Omit 加在取列表的这一条上 (计数用不到列清单): 列表卡片不显示简介, 见 shared.DetailOnlyColumns
+	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).
 		Order(order).Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
@@ -273,6 +277,11 @@ func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, 
 }
 
 // TagCountsOfIDs 这些作品身上的标签 + 作品数。
-func (r *repository) TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error) {
-	return shared.TagCountsOfIDs(ctx, r.db, "clip_tags", "clip_id", ids, limit)
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
 }

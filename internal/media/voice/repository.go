@@ -20,12 +20,16 @@ type Repository interface {
 	// ListBySeries / ListByAuthor: tagIDs 非空时再按标签 AND 筛。
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
 	ListByAuthor(ctx context.Context, author string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
+	// ListByAnyAuthor 作者串里含 names 任一位的, 去掉 excludeID 与系列 excludeSeries 的各集 (作品页「其它音声」)。
+	ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, excludeSeries string, offset, limit int) ([]*Voice, int64, error)
 	// ListSeriesEpisodes 有系列名的全部音声的窄行 (系列清单的素材), 按 (series, episode_no, id) 排。
 	ListSeriesEpisodes(ctx context.Context) ([]SeriesEpisode, error)
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
-	TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error)
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Voice, int64, error)
 	ListByTagIDs(ctx context.Context, tagIDs []int64, voiceType string, offset, limit int) ([]*Voice, int64, error)
 	ListTagIDsByVoiceID(ctx context.Context, voiceID int64) ([]int64, error)
@@ -60,8 +64,14 @@ var orderLatest = shared.StableOrder(string(OrderByCreatedAt))
 const seriesGroupJoin = "LEFT JOIN (SELECT series, MAX(created_at) AS mx, MAX(id) AS mid " +
 	"FROM voice WHERE series IS NOT NULL AND series <> '' GROUP BY series) g ON g.series = voice.series"
 
-const seriesGroupedOrder = "IFNULL(g.mx, voice.created_at) DESC, IFNULL(g.mid, voice.id) DESC, " +
-	"voice.episode_no ASC, voice.id ASC"
+const seriesGroupedOrder = "IFNULL(g.mx, voice.created_at) DESC, IFNULL(g.mid, voice.id) DESC, " + episodeOrder
+
+// episodeOrder 系列内的先后: 集号正序, 没有集号的排最后, 同号按 id 正序。
+//
+// ⭐ 系列内的顺序只这一份 —— 全部音声 (组内)、ListBySeries (作品页的「同一系列」与维度页)、系列清单的「第一集」都用它。
+// ⚠️ MySQL 的 ASC 把 NULL 排在最前: 不写 IS NULL 那一键, 两集没有集号的 (devdb「性感妈妈」) 会排在第 1 集前面,
+// 系列清单也会把它当成第一集。
+const episodeOrder = "voice.episode_no IS NULL, voice.episode_no ASC, voice.id ASC"
 
 type repository struct {
 	db *gorm.DB
@@ -156,6 +166,7 @@ var facetSource = shared.FacetSource{
 var summarySource = shared.SummarySource{
 	Table: "voice", IDColumn: "voice.id", YearExpr: "0",
 	MakerExpr: "''", CastExpr: "voice.author", CastSep: namelist.IdeographicComma,
+	TagTable: "voice_tags", TagFK: "voice_id",
 }
 
 // ListBySeries 精确匹配 series, 按集号升序 —— 系列内是有先后的, ⛔ 不按入库时间。
@@ -165,13 +176,23 @@ var summarySource = shared.SummarySource{
 func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error) {
 	base := dimColumns[shared.DimSeries].Where(r.selectVoice(ctx), series)
 	base = shared.WhereHasAllTags(base, r.db, "voice_tags", "voice_id", "voice.id", tagIDs)
-	return r.listAndCount(base, offset, limit, "episode_no ASC, id ASC")
+	return r.listAndCount(base, offset, limit, episodeOrder)
 }
 
 // ListByAuthor 这位作者参与的全部音声, 排序与全部音声相同 (系列聚合 + 组内集号正序)。
 func (r *repository) ListByAuthor(ctx context.Context, author string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error) {
 	base := dimColumns[shared.DimAuthor].Where(r.selectVoice(ctx), author)
 	base = shared.WhereHasAllTags(base, r.db, "voice_tags", "voice_id", "voice.id", tagIDs)
+	return r.listAndCountGrouped(base, offset, limit)
+}
+
+// ListByAnyAuthor 作者串里含 names 任一位的音声, 不含 excludeID 与系列 excludeSeries 的各集 (excludeSeries 空 = 只排除 excludeID);
+// 排序同全部音声。匹配每个名字的方式与 ListByAuthor 同一个 (dimColumns 的作者列)。
+func (r *repository) ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, excludeSeries string, offset, limit int) ([]*Voice, int64, error) {
+	base := dimColumns[shared.DimAuthor].WhereAny(r.selectVoice(ctx), names).Where("voice.id <> ?", excludeID)
+	if excludeSeries != "" {
+		base = base.Where("(voice.series IS NULL OR voice.series <> ?)", excludeSeries)
+	}
 	return r.listAndCountGrouped(base, offset, limit)
 }
 
@@ -193,7 +214,7 @@ func (r *repository) ListSeriesEpisodes(ctx context.Context) ([]SeriesEpisode, e
 		Select("id, series, COALESCE(episode_no, 0) AS episode_no, COALESCE(author, '') AS author, " +
 			"COALESCE(duration_sec, 0) AS duration_sec, COALESCE(voice_type, '') AS voice_type").
 		Where("series IS NOT NULL AND series <> ''").
-		Order("series ASC, episode_no ASC, id ASC").
+		Order("voice.series ASC, " + episodeOrder).
 		Find(&out).Error
 	return out, err
 }
@@ -217,8 +238,13 @@ func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, 
 }
 
 // TagCountsOfIDs 见接口注释。
-func (r *repository) TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error) {
-	return shared.TagCountsOfIDs(ctx, r.db, "voice_tags", "voice_id", ids, limit)
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
 }
 
 // SearchByKeyword title / author / description 三列 LIKE。

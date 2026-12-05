@@ -697,6 +697,14 @@
       "studio": "作品多的在前"
     },
     "yearsSpan": "{span} 年",
+    "facetTotal": {
+      "actress": "{n} 位{name}",
+      "actor": "{n} 位{name}",
+      "author": "{n} 位{name}",
+      "maker": "{n} 家{name}",
+      "series": "{n} 个{name}",
+      "studio": "{n} 个{name}"
+    },
     "allOf": "全部{name}",
     "seriesHeading": "系列",
     "seriesSub": "系列 · {n} 部",
@@ -800,7 +808,7 @@
     "thisOne": "本集",
     "introInPrivate": "在私密区里打开播放器可查看简介。",
     "thisEpisode": "这一集",
-    "authorMore": "{author} 的单篇",
+    "authorMore": "{author} 的其它音声",
     "rules": "音声不续播、不记播放记录、不能收藏。走全站的播放条；离开私密空间后，播放条上只显示「音声」两个字。"
   },
   "notFound": {

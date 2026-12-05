@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/internal/namelist"
 )
 
 // VoiceDetail 详情视图: 主体 + 播放 URL + tag IDs。
@@ -29,11 +30,13 @@ type Service interface {
 	// ListBySeries / ListByAuthor: tagIDs 非空时再按标签 AND 筛。
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByAuthor(ctx context.Context, author string, tagIDs []int64, page, pageSize int) (*Page, error)
+	// ListAuthorOthers 这一集的作者们 (按「、」拆开, 任一位) 的其它音声, 不含本集与同系列各集; 没有这一集或没有作者 → 空页。
+	ListAuthorOthers(ctx context.Context, id int64, page, pageSize int) (*Page, error)
 	// ListSeries 成系列 (两集以上) 的系列清单, 见 summarizeSeries。
 	ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error)
 	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法; 音声没有配图与年份)。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
-	GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error)
+	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error)
 	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
@@ -76,6 +79,23 @@ func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int6
 	})
 }
 
+func (s *service) ListAuthorOthers(ctx context.Context, id int64, page, pageSize int) (*Page, error) {
+	v, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	if v != nil {
+		names = namelist.Split(v.Author, dimColumns[shared.DimAuthor].Sep)
+	}
+	if len(names) == 0 {
+		return paginate(ctx, page, pageSize, func(context.Context, int, int) ([]*Voice, int64, error) { return nil, 0, nil })
+	}
+	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
+		return s.repo.ListByAnyAuthor(ctx, names, v.ID, v.Series, offset, limit)
+	})
+}
+
 func (s *service) ListByAuthor(ctx context.Context, author string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
 		return s.repo.ListByAuthor(ctx, author, tagIDs, offset, limit)
@@ -94,8 +114,8 @@ func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keywo
 	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
 }
 
-func (s *service) GetFacetSummary(ctx context.Context, dim shared.FacetDim, value string) (shared.FacetSummary, error) {
-	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, dim, value, summarySource.CastSep)
+func (s *service) GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error) {
+	return shared.FacetSummaryOf(ctx, s.repo, dimColumns, q, summarySource.CastSep)
 }
 
 func (s *service) SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error) {

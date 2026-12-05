@@ -38,6 +38,9 @@ const (
 	Dim_DIM_STUDIO      Dim = 4 // threed 工作室
 	Dim_DIM_SERIES      Dim = 5 // 系列
 	Dim_DIM_AUTHOR      Dim = 6 // voice 作者 (「、」多值)
+	// 题材: 不落在某一列, 取值是请求里的 tag_ids (同时含全部 = AND, 与 ListByTags 同一条件), value 不用。
+	// 只有 GetFacetSummary 支持; ListFacetStats 回 InvalidArgument (题材的排名另有 ListUsedTagCounts)。
+	Dim_DIM_TAG Dim = 7
 )
 
 // Enum value maps for Dim.
@@ -50,6 +53,7 @@ var (
 		4: "DIM_STUDIO",
 		5: "DIM_SERIES",
 		6: "DIM_AUTHOR",
+		7: "DIM_TAG",
 	}
 	Dim_value = map[string]int32{
 		"DIM_UNSPECIFIED": 0,
@@ -59,6 +63,7 @@ var (
 		"DIM_STUDIO":      4,
 		"DIM_SERIES":      5,
 		"DIM_AUTHOR":      6,
+		"DIM_TAG":         7,
 	}
 )
 
@@ -357,11 +362,11 @@ type FacetSummary struct {
 	// 年份跨度; 0 = 不知道 (这些作品都没有发行日, 或这一类的发行日不可靠而不给)。
 	FirstYear int32 `protobuf:"varint,2,opt,name=first_year,json=firstYear,proto3" json:"first_year,omitempty"`
 	LastYear  int32 `protobuf:"varint,3,opt,name=last_year,json=lastYear,proto3" json:"last_year,omitempty"`
-	// 作品最多的厂牌 / 制作 / 工作室 (count DESC, name ASC), 最多 2 个; 维度本身是厂牌时不给。
+	// 作品最多的厂牌 / 制作 / 工作室 (count DESC, name ASC), 最多 2 个; 维度本身是厂牌时不给 (题材维度照给)。
 	TopMakers []*NameCount `protobuf:"bytes,4,rep,name=top_makers,json=topMakers,proto3" json:"top_makers,omitempty"`
 	// 一起出演过的人 (count DESC, name ASC), 最多 8 个, 不含自己; 只有人名维度给。
 	CoStars []*NameCount `protobuf:"bytes,5,rep,name=co_stars,json=coStars,proto3" json:"co_stars,omitempty"`
-	// 这些作品里的标签 (count DESC, tag_id ASC), 最多 12 个。
+	// 这些作品里的标签 (count DESC, tag_id ASC), 最多 12 个; 题材维度不含维度本身那几个。
 	Tags          []*TagIdCount `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -472,7 +477,7 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
 	"top_makers\x18\x04 \x03(\v2\x19.media.facet.v1.NameCountR\ttopMakers\x124\n" +
 	"\bco_stars\x18\x05 \x03(\v2\x19.media.facet.v1.NameCountR\acoStars\x12.\n" +
-	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags*y\n" +
+	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags*\x86\x01\n" +
 	"\x03Dim\x12\x13\n" +
 	"\x0fDIM_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vDIM_ACTRESS\x10\x01\x12\r\n" +
@@ -483,7 +488,8 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
 	"DIM_SERIES\x10\x05\x12\x0e\n" +
 	"\n" +
-	"DIM_AUTHOR\x10\x06B\xaf\x01\n" +
+	"DIM_AUTHOR\x10\x06\x12\v\n" +
+	"\aDIM_TAG\x10\aB\xaf\x01\n" +
 	"\x12com.media.facet.v1B\n" +
 	"FacetProtoP\x01Z3github.com/bukahou/geass/gen/media/facet/v1;facetv1\xa2\x02\x03MFX\xaa\x02\x0eMedia.Facet.V1\xca\x02\x0eMedia\\Facet\\V1\xe2\x02\x1aMedia\\Facet\\V1\\GPBMetadata\xea\x02\x10Media::Facet::V1b\x06proto3"
 

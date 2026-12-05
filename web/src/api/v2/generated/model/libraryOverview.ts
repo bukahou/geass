@@ -10,7 +10,15 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { LibrarySection } from './librarySection';
+import type { YearStack } from './yearStack';
 
 export interface LibraryOverview {
   sections: LibrarySection[];
+  /**
+     * 私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av / uraanime / threed) 各年份的作品数, 年份升序且【连续】
+     * (中间没有作品的年份也给, counts 各项为 0), 每年的 counts 按 av → uraanime → threed 固定顺序。
+     * ⭐ 叠法与补空年份都在服务端, 客户端只画。clip 发布日不可靠、voice 没有发布日, 不进来。
+     * 无 content:adult 时省略 (与私密的 section 同一规矩)。
+     */
+  privateYears?: YearStack[];
 }

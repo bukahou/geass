@@ -697,6 +697,14 @@
       "studio": "作品数の多い順"
     },
     "yearsSpan": "{span} 年",
+    "facetTotal": {
+      "actress": "{name} {n} 人",
+      "actor": "{name} {n} 人",
+      "author": "{name} {n} 人",
+      "maker": "{name} {n} 社",
+      "series": "{name} {n}",
+      "studio": "{name} {n}"
+    },
     "allOf": "すべての{name}",
     "seriesHeading": "シリーズ",
     "seriesSub": "シリーズ · {n} 本",
@@ -800,7 +808,7 @@
     "thisOne": "この回",
     "introInPrivate": "紹介はプライベートエリアでプレイヤーを開くと表示されます。",
     "thisEpisode": "この回",
-    "authorMore": "{author} の単話",
+    "authorMore": "{author} のほかの音声",
     "rules": "音声は続きから再生せず、再生履歴も残さず、お気に入りにも追加できません。再生はサイト共通のプレイヤーで行い、プライベートを離れるとプレイヤーには「音声」とだけ表示されます。"
   },
   "notFound": {

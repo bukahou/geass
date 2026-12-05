@@ -367,6 +367,24 @@ func (e MediaCardAlbumType) Valid() bool {
 	}
 }
 
+// Defines values for MediaCardVoiceType.
+const (
+	MediaCardVoiceTypeAudioDrama MediaCardVoiceType = "audio_drama"
+	MediaCardVoiceTypeHanmai     MediaCardVoiceType = "hanmai"
+)
+
+// Valid indicates whether the value is a known member of the MediaCardVoiceType enum.
+func (e MediaCardVoiceType) Valid() bool {
+	switch e {
+	case MediaCardVoiceTypeAudioDrama:
+		return true
+	case MediaCardVoiceTypeHanmai:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MediaType.
 const (
 	MediaTypeAlbum    MediaType = "album"
@@ -448,6 +466,54 @@ func (e SongLyricsFormat) Valid() bool {
 	case SongLyricsFormatNone:
 		return true
 	case SongLyricsFormatPlain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpotlightCardAlbumType.
+const (
+	SpotlightCardAlbumTypeAlbum       SpotlightCardAlbumType = "album"
+	SpotlightCardAlbumTypeCompilation SpotlightCardAlbumType = "compilation"
+	SpotlightCardAlbumTypeEp          SpotlightCardAlbumType = "ep"
+	SpotlightCardAlbumTypeOther       SpotlightCardAlbumType = "other"
+	SpotlightCardAlbumTypeSingle      SpotlightCardAlbumType = "single"
+	SpotlightCardAlbumTypeSoundtrack  SpotlightCardAlbumType = "soundtrack"
+)
+
+// Valid indicates whether the value is a known member of the SpotlightCardAlbumType enum.
+func (e SpotlightCardAlbumType) Valid() bool {
+	switch e {
+	case SpotlightCardAlbumTypeAlbum:
+		return true
+	case SpotlightCardAlbumTypeCompilation:
+		return true
+	case SpotlightCardAlbumTypeEp:
+		return true
+	case SpotlightCardAlbumTypeOther:
+		return true
+	case SpotlightCardAlbumTypeSingle:
+		return true
+	case SpotlightCardAlbumTypeSoundtrack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SpotlightCardVoiceType.
+const (
+	SpotlightCardVoiceTypeAudioDrama SpotlightCardVoiceType = "audio_drama"
+	SpotlightCardVoiceTypeHanmai     SpotlightCardVoiceType = "hanmai"
+)
+
+// Valid indicates whether the value is a known member of the SpotlightCardVoiceType enum.
+func (e SpotlightCardVoiceType) Valid() bool {
+	switch e {
+	case SpotlightCardVoiceTypeAudioDrama:
+		return true
+	case SpotlightCardVoiceTypeHanmai:
 		return true
 	default:
 		return false
@@ -1115,6 +1181,30 @@ type FacetSummary struct {
 	TopMakers *[]NameCount `json:"topMakers,omitempty"`
 }
 
+// FacetTotal defines model for FacetTotal.
+type FacetTotal struct {
+	// Count 这一类在这个维度上有几个不同的取值 (几位主演 / 几家厂牌 / 几个系列)
+	Count int `json:"count"`
+
+	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
+	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
+	Field FacetField `json:"field"`
+}
+
 // FacetValueCount defines model for FacetValueCount.
 type FacetValueCount struct {
 	// Count 这个取值下的作品数
@@ -1166,7 +1256,12 @@ type FeaturedList struct {
 
 // LibraryOverview defines model for LibraryOverview.
 type LibraryOverview struct {
-	Sections []LibrarySection `json:"sections"`
+	// PrivateYears 私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av / uraanime / threed) 各年份的作品数, 年份升序且【连续】
+	// (中间没有作品的年份也给, counts 各项为 0), 每年的 counts 按 av → uraanime → threed 固定顺序。
+	// ⭐ 叠法与补空年份都在服务端, 客户端只画。clip 发布日不可靠、voice 没有发布日, 不进来。
+	// 无 content:adult 时省略 (与私密的 section 同一规矩)。
+	PrivateYears *[]YearStack     `json:"privateYears,omitempty"`
+	Sections     []LibrarySection `json:"sections"`
 }
 
 // LibrarySection defines model for LibrarySection.
@@ -1174,8 +1269,18 @@ type LibrarySection struct {
 	// Count 该类型的作品总数
 	Count int `json:"count"`
 
+	// FacetTotals 仅私密类型: 分类页头部那一句的数 (av: 主演 / 厂牌; uraanime: 系列 / 制作; threed: 工作室 / 系列; clip: 出演),
+	// 顺序即显示顺序。计数口径与 /browse/{type}/top-facets 相同 (合演拆开, 每人一位)。取不到时省略。
+	FacetTotals *[]FacetTotal `json:"facetTotals,omitempty"`
+
+	// FirstYear 仅 av / uraanime / threed —— 已知发行日的作品里最早的发行年 (与 /browse/{type}/years 同一口径); 取不到时省略。
+	FirstYear *int `json:"firstYear,omitempty"`
+
 	// Following 我在追的数量 (未登录时省略)
 	Following *int `json:"following,omitempty"`
+
+	// LastYear 同上, 最晚的发行年。
+	LastYear *int `json:"lastYear,omitempty"`
 
 	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
 	//
@@ -1260,10 +1365,11 @@ type MediaCard struct {
 	// ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
 	BackdropUrl *string `json:"backdropUrl,omitempty"`
 
-	// Cast av 主演 / clip 出演, 按库里的顺序, 最多 3 位 (合演已拆开, 每个名字可作 by-facet 的 value)。没有就省略。
+	// Cast av 主演 / clip 出演 / voice 作者 (CV), 按库里的顺序, 最多 3 位 (合演已拆开, 每个名字可作 by-facet 的 value:
+	// av = actress、clip = actor、voice = author)。没有就省略。⭐ voice 的 author 仍是原样的拼接串, 要逐个名字时用这里。
 	Cast *[]string `json:"cast,omitempty"`
 
-	// CastCount 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有主演时省略。
+	// CastCount 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。
 	CastCount *int `json:"castCount,omitempty"`
 
 	// Code av 番号。⭐ 卡片要单独显示番号时用它, ⛔ 不要从 title 里拆 (title 仍是「番号 片名」)。
@@ -1342,7 +1448,8 @@ type MediaCard struct {
 	// (2026-11-09 加, 配合 /browse/{mediaType}/released)
 	ReleaseDate *string `json:"releaseDate,omitempty"`
 
-	// Series voice。系列名; 单作省略
+	// Series voice / uraanime / threed 的系列名; 没有系列的省略。
+	// ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
 	Series *string `json:"series,omitempty"`
 
 	// StreamUrl ⛔ 【仅 song】后端拼好的完整播放地址。
@@ -1358,6 +1465,10 @@ type MediaCard struct {
 	// 那不是不精确, 是说了一件假的事。
 	TotalEpisodes *int `json:"totalEpisodes,omitempty"`
 
+	// VoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
+	// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+	VoiceType *MediaCardVoiceType `json:"voiceType,omitempty"`
+
 	// Volume uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
 	// ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
 	Volume *int `json:"volume,omitempty"`
@@ -1372,12 +1483,20 @@ type MediaCard struct {
 // 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
 type MediaCardAlbumType string
 
+// MediaCardVoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
+// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+type MediaCardVoiceType string
+
 // MediaCardPage defines model for MediaCardPage.
 type MediaCardPage struct {
 	Items []MediaCard `json:"items"`
 
 	// NextCursor 没有下一页时【省略】本字段
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Total 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
+	// ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
+	Total *int `json:"total,omitempty"`
 }
 
 // MediaDetail defines model for MediaDetail.
@@ -1434,8 +1553,10 @@ type MediaDetail struct {
 	Tagline *string  `json:"tagline,omitempty"`
 	Tags    []TagRef `json:"tags"`
 
-	// Volumes 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed、且这个系列有两卷以上时给。
+	// Volumes 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
 	// ⭐ 给了 volumes 时, /browse/{uraanime|threed}/{id}/related 不再出「同一系列」那一组。
+	// ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
+	// (/browse/voice/{id}/related 仍保留 sameSeries 一组, 给尚未改用 volumes 的客户端。)
 	Volumes *[]MediaCard `json:"volumes,omitempty"`
 }
 
@@ -1846,6 +1967,157 @@ type SongLyrics struct {
 // SongLyricsFormat defines model for SongLyrics.Format.
 type SongLyricsFormat string
 
+// SpotlightCard defines model for SpotlightCard.
+type SpotlightCard struct {
+	// AlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+	AlbumType *SpotlightCardAlbumType `json:"albumType,omitempty"`
+
+	// Albums ⛔ 【仅 song】这首歌的出处 —— ⭐ 可能【多张】(同一首歌可收在单曲与专辑里)。
+	// 客户端显示第一个即可; 多于一个时说明它还有别的出处。
+	Albums *[]AlbumRef `json:"albums,omitempty"`
+
+	// Artist album / song。⭐ 是【署名字符串】(可能是「许嵩 & 黄龄」)。
+	// ⛔ 不要拿它去 by-facet 跳转 —— 跳转要用主歌手本名, 那个在详情的 facet 里给。
+	Artist *string `json:"artist,omitempty"`
+
+	// Author voice。作者 / CV。
+	// ⚠️ 多人时是原样的拼接串 (如「小烟、小琳」), ⛔ 不是列表, 客户端不要切分。
+	Author *string `json:"author,omitempty"`
+
+	// BackdropUrl 横版图的完整 URL, 后端拼好; 没有就省略。
+	// ⭐ movie / drama 是横版剧照 (16:9); av / uraanime / threed 是【第一张剧照】(多为 3:2)。其余类型不带。
+	// ⭐ 所有出卡片的地方一律带 (各列表、相关作品、主打位、搜索、「我的」里的卡) ——
+	// 客户端据此决定横版卡怎么画: 有就铺满, 没有就用竖版封面那种排法。
+	// ⛔ 客户端不要按 coverUrl 推这个地址 (目录结构是后端的实现细节)。
+	BackdropUrl *string `json:"backdropUrl,omitempty"`
+
+	// Cast av 主演 / clip 出演 / voice 作者 (CV), 按库里的顺序, 最多 3 位 (合演已拆开, 每个名字可作 by-facet 的 value:
+	// av = actress、clip = actor、voice = author)。没有就省略。⭐ voice 的 author 仍是原样的拼接串, 要逐个名字时用这里。
+	Cast *[]string `json:"cast,omitempty"`
+
+	// CastCount 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。
+	CastCount *int `json:"castCount,omitempty"`
+
+	// Code av 番号。⭐ 卡片要单独显示番号时用它, ⛔ 不要从 title 里拆 (title 仍是「番号 片名」)。
+	Code *string `json:"code,omitempty"`
+
+	// CoverUrl 后端拼好的完整 URL。
+	// ⭐ 【空串 = 这一类没有封面】(目前只有 voice) —— 客户端画占位徽记。
+	// ⛔ 不是数据缺失, 不要当 bug 修, 也不要为它造占位图。
+	CoverUrl string `json:"coverUrl"`
+
+	// Description ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
+	// ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
+	// ⭐ 例外: /browse/featured (首页主打位) 的卡片带简介 —— 那里要显示它, 且只有几张。
+	Description *string `json:"description,omitempty"`
+
+	// DurationSeconds movie / track / av
+	DurationSeconds *int `json:"durationSeconds,omitempty"`
+
+	// EpisodeNo voice。系列内集号 (上=1 下=2); 单作省略
+	EpisodeNo *int `json:"episodeNo,omitempty"`
+
+	// IsCompleted anime / drama
+	IsCompleted *bool `json:"isCompleted,omitempty"`
+
+	// Maker av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。
+	Maker   *string `json:"maker,omitempty"`
+	MediaId int64   `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+
+	// Rating 0–10, 一位小数
+	Rating *float64 `json:"rating,omitempty"`
+
+	// ReleaseDate 发售 / 首播 / 发行日期 —— 与 MediaDetail.releaseDate【同一格式】: 'YYYY-MM-DD' (按 JST 解释)。
+	// 未知时省略 (voice 恒省略: 没有这个数据)。
+	// ⚠️ album / song 长度可变: 只知到年 / 月的给 'YYYY' / 'YYYY-MM' (2026-09-16 用户裁定),
+	// 客户端【按段渲染】, ⛔ 不要假设一定能解析成完整日期。song 的日期借自所在专辑里最早那张。
+	// ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
+	// (2026-11-09 加, 配合 /browse/{mediaType}/released)
+	ReleaseDate *string `json:"releaseDate,omitempty"`
+
+	// Series voice / uraanime / threed 的系列名; 没有系列的省略。
+	// ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
+	Series *string `json:"series,omitempty"`
+
+	// StillUrls 只有 av / uraanime / threed 给 —— 这部的前 5 张剧照完整 URL (分类页头部右边那一条); 没有剧照时省略。
+	StillUrls *[]string `json:"stillUrls,omitempty"`
+
+	// StreamUrl ⛔ 【仅 song】后端拼好的完整播放地址。
+	// ⭐ 列表就给, 这样「随机 N 首」一次请求即可成播放队列, 不必逐首打详情。
+	StreamUrl *string `json:"streamUrl,omitempty"`
+	Title     string  `json:"title"`
+
+	// TotalEpisodes anime / drama / threed / clip。
+	// ⛔ uraanime 【不给】—— 2026-09-12 起 DB 的 episodes 列已删除
+	// (重建前 186 行全是 1, 是个恒定值)。
+	// ⚠️ 库里现在有 volume(第几卷), ⛔ 它【不能】顶替这个字段:
+	// 一个是序号一个是总数, 映过去会让界面显示 "看到 EP 01 / 3" 而那个 3 是第三卷 ——
+	// 那不是不精确, 是说了一件假的事。
+	TotalEpisodes *int `json:"totalEpisodes,omitempty"`
+
+	// VoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
+	// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+	VoiceType *SpotlightCardVoiceType `json:"voiceType,omitempty"`
+
+	// Volume uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
+	// ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
+	Volume *int `json:"volume,omitempty"`
+
+	// WorkTitle av 不带番号的片名。
+	WorkTitle *string `json:"workTitle,omitempty"`
+	Year      *int    `json:"year,omitempty"`
+}
+
+// SpotlightCardAlbumType ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+type SpotlightCardAlbumType string
+
+// SpotlightCardVoiceType ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
+// ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+type SpotlightCardVoiceType string
+
 // TagCount 一个标签及其在该类型下的作品数。
 type TagCount struct {
 	Count int   `json:"count"`
@@ -1883,6 +2155,50 @@ type TodayPick struct {
 
 	// Video 左格 —— 影视
 	Video *MediaCard `json:"video,omitempty"`
+}
+
+// TypeCount defines model for TypeCount.
+type TypeCount struct {
+	Count int `json:"count"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
+	//   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
+	//                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
+	//                 media_type 枚举里没有 voice)。要做时再一次性放开。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
 }
 
 // UpdateItem 一部"出了新集"的作品。
@@ -1936,6 +2252,15 @@ type VoiceSeries struct {
 // YearCount defines model for YearCount.
 type YearCount struct {
 	Count int `json:"count"`
+	Year  int `json:"year"`
+}
+
+// YearStack defines model for YearStack.
+type YearStack struct {
+	Counts []TypeCount `json:"counts"`
+
+	// Total 这一年各类之和
+	Total int `json:"total"`
 	Year  int `json:"year"`
 }
 
@@ -2144,6 +2469,16 @@ type ListVoiceSeriesParams struct {
 
 // ListVoiceSeriesParamsVoiceType defines parameters for ListVoiceSeries.
 type ListVoiceSeriesParamsVoiceType string
+
+// ListVoiceAuthorWorksParams defines parameters for ListVoiceAuthorWorks.
+type ListVoiceAuthorWorksParams struct {
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListRatedByTypeParams defines parameters for ListRatedByType.
 type ListRatedByTypeParams struct {
@@ -2455,7 +2790,7 @@ type ServerInterface interface {
 	// 相关 —— 同国家 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列的部数、年份跨度、常在的厂牌、一起出演过的人、题材
+	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
 	// (GET /api/v2/browse/facet-summary)
 	GetFacetSummary(w http.ResponseWriter, r *http.Request, params GetFacetSummaryParams)
 	// 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介; domain=private 时是私密首页的主打位
@@ -2491,6 +2826,9 @@ type ServerInterface interface {
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(w http.ResponseWriter, r *http.Request, params ListVoiceSeriesParams)
+	// 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
+	// (GET /api/v2/browse/voice/{id}/author-works)
+	ListVoiceAuthorWorks(w http.ResponseWriter, r *http.Request, id MediaId, params ListVoiceAuthorWorksParams)
 	// 相关 —— 同一系列 / 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -3865,6 +4203,67 @@ func (siw *ServerInterfaceWrapper) ListVoiceSeries(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoiceSeries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListVoiceAuthorWorks operation middleware
+func (siw *ServerInterfaceWrapper) ListVoiceAuthorWorks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVoiceAuthorWorksParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVoiceAuthorWorks(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5700,6 +6099,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/series", wrapper.ListVoiceSeries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/author-works", wrapper.ListVoiceAuthorWorks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/rated", wrapper.ListRatedByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/recent", wrapper.ListRecentByType)
@@ -7011,6 +7411,46 @@ func (response ListVoiceSeriesdefaultJSONResponse) VisitListVoiceSeriesResponse(
 	return err
 }
 
+type ListVoiceAuthorWorksRequestObject struct {
+	Id     MediaId `json:"id"`
+	Params ListVoiceAuthorWorksParams
+}
+
+type ListVoiceAuthorWorksResponseObject interface {
+	VisitListVoiceAuthorWorksResponse(w http.ResponseWriter) error
+}
+
+type ListVoiceAuthorWorks200JSONResponse MediaCardPage
+
+func (response ListVoiceAuthorWorks200JSONResponse) VisitListVoiceAuthorWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoiceAuthorWorksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListVoiceAuthorWorksdefaultJSONResponse) VisitListVoiceAuthorWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVoiceRelatedRequestObject struct {
 	Id MediaId `json:"id"`
 }
@@ -7178,7 +7618,7 @@ type GetSpotlightResponseObject interface {
 	VisitGetSpotlightResponse(w http.ResponseWriter) error
 }
 
-type GetSpotlight200JSONResponse MediaCard
+type GetSpotlight200JSONResponse SpotlightCard
 
 func (response GetSpotlight200JSONResponse) VisitGetSpotlightResponse(w http.ResponseWriter) error {
 
@@ -8684,7 +9124,7 @@ type StrictServerInterface interface {
 	// 相关 —— 同国家 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(ctx context.Context, request GetDramaRelatedRequestObject) (GetDramaRelatedResponseObject, error)
-	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列的部数、年份跨度、常在的厂牌、一起出演过的人、题材
+	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
 	// (GET /api/v2/browse/facet-summary)
 	GetFacetSummary(ctx context.Context, request GetFacetSummaryRequestObject) (GetFacetSummaryResponseObject, error)
 	// 首页主打位 —— 今日一影 + 各类新入库, 卡片带简介; domain=private 时是私密首页的主打位
@@ -8720,6 +9160,9 @@ type StrictServerInterface interface {
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(ctx context.Context, request ListVoiceSeriesRequestObject) (ListVoiceSeriesResponseObject, error)
+	// 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
+	// (GET /api/v2/browse/voice/{id}/author-works)
+	ListVoiceAuthorWorks(ctx context.Context, request ListVoiceAuthorWorksRequestObject) (ListVoiceAuthorWorksResponseObject, error)
 	// 相关 —— 同一系列 / 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(ctx context.Context, request GetVoiceRelatedRequestObject) (GetVoiceRelatedResponseObject, error)
@@ -9613,6 +10056,33 @@ func (sh *strictHandler) ListVoiceSeries(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListVoiceSeriesResponseObject); ok {
 		if err := validResponse.VisitListVoiceSeriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVoiceAuthorWorks operation middleware
+func (sh *strictHandler) ListVoiceAuthorWorks(w http.ResponseWriter, r *http.Request, id MediaId, params ListVoiceAuthorWorksParams) {
+	var request ListVoiceAuthorWorksRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListVoiceAuthorWorks(ctx, request.(ListVoiceAuthorWorksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVoiceAuthorWorks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVoiceAuthorWorksResponseObject); ok {
+		if err := validResponse.VisitListVoiceAuthorWorksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

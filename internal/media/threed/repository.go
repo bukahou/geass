@@ -33,7 +33,9 @@ type Repository interface {
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
-	TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error)
+	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
+	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
+	ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error)
 	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 
@@ -121,6 +123,7 @@ var defaultReleasedOrder = shared.StableOrder("release_date")
 var summarySource = shared.SummarySource{
 	Table: "threed", IDColumn: "id", YearExpr: "YEAR(release_date)",
 	MakerExpr: "studio", CastExpr: "''",
+	TagTable: "threed_tags", TagFK: "threed_id",
 }
 
 // listByDim 维度筛选的分页模板: 维度条件 + 可选的标签 AND。
@@ -214,10 +217,11 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	var items []*Threed
 	var total int64
 
-	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).Count(&total).Error; err != nil {
+	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
-	if err := base.Session(&gorm.Session{}).
+	// ⭐ Omit 加在取列表的这一条上 (计数用不到列清单): 列表卡片不显示简介, 见 shared.DetailOnlyColumns
+	if err := shared.OmitDetailOnly(base.Session(&gorm.Session{})).
 		Order(order).Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
@@ -251,8 +255,13 @@ func (r *repository) ListSummaryWorks(ctx context.Context, dim shared.FacetDim, 
 }
 
 // TagCountsOfIDs 这些作品身上的标签 + 作品数。
-func (r *repository) TagCountsOfIDs(ctx context.Context, ids []int64, limit int) ([]shared.TagCount, error) {
-	return shared.TagCountsOfIDs(ctx, r.db, "threed_tags", "threed_id", ids, limit)
+func (r *repository) TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error) {
+	return shared.TagCountsOfIDs(ctx, r.db, summarySource.TagTable, summarySource.TagFK, ids, exclude, limit)
+}
+
+// ListSummaryWorksByTags 见接口注释。
+func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64) ([]shared.SummaryWork, error) {
+	return shared.ListSummaryWorksByTags(ctx, r.db, summarySource, tagIDs)
 }
 
 // ListReleaseYearCounts 各发行年份的作品数 (年份升序)。

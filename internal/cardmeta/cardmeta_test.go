@@ -58,11 +58,15 @@ func Test私密补充字段(t *testing.T) {
 	if m := AV(&avv1.AV{Code: "X-1"}); m.Cast != nil || m.CastCount != 0 {
 		t.Fatalf("没有主演时不给: %+v", m)
 	}
-	if m := UraAnime(&uraanimev1.UraAnime{Maker: "M", Volume: 2}); m.Maker != "M" || m.Volume != 2 {
-		t.Fatalf("里番制作 / 卷号不符: %+v", m)
+	if m := UraAnime(&uraanimev1.UraAnime{Maker: "M", Volume: 2, Series: "S"}); m.Maker != "M" || m.Volume != 2 || m.Series != "S" {
+		t.Fatalf("里番制作 / 卷号 / 系列不符: %+v", m)
 	}
-	if m := Threed(&threedv1.Threed{Studio: "St", Volume: 1}); m.Maker != "St" || m.Volume != 1 {
-		t.Fatalf("3D 工作室 / 卷号不符: %+v", m)
+	if m := Threed(&threedv1.Threed{Studio: "St", Volume: 1, Series: "T"}); m.Maker != "St" || m.Volume != 1 || m.Series != "T" {
+		t.Fatalf("3D 工作室 / 卷号 / 系列不符: %+v", m)
+	}
+	// av 有系列列, 但卡片的 series 只给里番 / 3D (AV 的系列在资料行里, 卡片不写)
+	if m := AV(&avv1.AV{Code: "X-1", Series: "AVS"}); m.Series != "" {
+		t.Fatalf("AV 的卡片不给系列: %+v", m)
 	}
 	if m := Clip(&clipv1.Clip{Actors: "甲,乙"}); !reflect.DeepEqual(m.Cast, []string{"甲", "乙"}) || m.CastCount != 2 {
 		t.Fatalf("短剧出演不符: %+v", m)

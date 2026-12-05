@@ -1,5 +1,5 @@
 // Package cardmeta 决定各类型媒体卡片的【副标题字段】—— 发行日、评分、总集数、是否完结、片长,
-// 以及私密类型的番号、片名、主演 / 出演、厂牌、卷号: 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
+// 以及私密类型的番号、片名、主演 / 出演、厂牌、卷号、系列: 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
 //
 // 网关的浏览卡片 (gateway/v2/shared 的 CardFromXxx) 与个人层服务的作品补全
 // (mediaclient → history / favorite 的 MediaInfo → 「我的」里的卡) 都从这里取。
@@ -20,6 +20,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	"github.com/bukahou/geass/internal/namelist"
 )
 
@@ -50,14 +51,29 @@ type Meta struct {
 	Maker string
 	// Volume uraanime / threed 的卷号。
 	Volume int32
+	// Series uraanime / threed 的系列名 (作品页「这一系列」的标题、卡片上的系列都用它)。
+	Series string
 }
 
 // CastMax 卡片上最多列几位主演 (其余由 CastCount 体现)。
 const CastMax = 3
 
-// castOf 拆主演 / 出演 (拆法见 namelist), 取前 CastMax 个与总人数。
-func castOf(raw string) ([]string, int32) {
-	names := namelist.Split(raw, namelist.Comma)
+// castOf 拆主演 / 出演 (逗号, 拆法见 namelist), 取前 CastMax 个与总人数。
+func castOf(raw string) ([]string, int32) { return castOfSep(raw, namelist.Comma) }
+
+// VoiceCast 音声的作者 (CV) 按「、」拆开, 取前 CastMax 个与总人数 —— 卡片的 cast / castCount。
+//
+// ⭐ 拆法与 media 的作者维度 (by-facet author、top-facets、author= 筛选) 同一份 namelist,
+// 所以卡片上每个名字原样拿去作 author 的 value 都查得到。音声不在「我的」里, 所以不进 Meta。
+func VoiceCast(v *voicev1.Voice) ([]string, int32) {
+	if v == nil {
+		return nil, 0
+	}
+	return castOfSep(v.GetAuthor(), namelist.IdeographicComma)
+}
+
+func castOfSep(raw, sep string) ([]string, int32) {
+	names := namelist.Split(raw, sep)
 	n := int32(len(names))
 	if len(names) > CastMax {
 		names = names[:CastMax]
@@ -123,7 +139,7 @@ func AV(a *avv1.AV) Meta {
 	}
 }
 
-// UraAnime 里番: 发行日、片长 (duration 是分钟, 换算成秒)、制作、卷号。
+// UraAnime 里番: 发行日、片长 (duration 是分钟, 换算成秒)、制作、卷号、系列。
 //
 // ⛔ 不给 TotalEpisodes —— 里番表没有总集数这一列。
 // ⚠️ volume 是【第几卷】, TotalEpisodes 是【共几集】, 一个序号一个总数, ⛔ 不能拿来顶替:
@@ -137,10 +153,11 @@ func UraAnime(u *uraanimev1.UraAnime) Meta {
 		DurationSeconds: u.GetDuration() * 60,
 		Maker:           u.GetMaker(),
 		Volume:          u.GetVolume(),
+		Series:          u.GetSeries(),
 	}
 }
 
-// Threed 3D: 发行日、总集数、工作室、卷号。
+// Threed 3D: 发行日、总集数、工作室、卷号、系列。
 func Threed(t *threedv1.Threed) Meta {
 	if t == nil {
 		return Meta{}
@@ -150,6 +167,7 @@ func Threed(t *threedv1.Threed) Meta {
 		TotalEpisodes: t.GetTotalEpisodes(),
 		Maker:         t.GetStudio(),
 		Volume:        t.GetVolume(),
+		Series:        t.GetSeries(),
 	}
 }
 

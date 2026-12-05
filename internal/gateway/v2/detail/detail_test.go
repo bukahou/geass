@@ -298,6 +298,16 @@ func (f fakeVoiceClient) GetByID(context.Context, *connect.Request[voicev1.GetBy
 	return connect.NewResponse(&voicev1.GetByIDResponse{Detail: f.detail}), nil
 }
 
+// ListBySeries 同系列各集: 下游已按集号排好 (第 2 集、本集), 网关原样给 volumes。
+func (f fakeVoiceClient) ListBySeries(_ context.Context, r *connect.Request[voicev1.ListBySeriesRequest]) (*connect.Response[voicev1.ListBySeriesResponse], error) {
+	if r.Msg.GetSeries() != f.detail.GetVoice().GetSeries() {
+		return connect.NewResponse(&voicev1.ListBySeriesResponse{Page: &voicev1.Page{}}), nil
+	}
+	return connect.NewResponse(&voicev1.ListBySeriesResponse{Page: &voicev1.Page{Items: []*voicev1.Voice{
+		f.detail.GetVoice(), {Id: 7, Title: "（下）", Series: f.detail.GetVoice().GetSeries(), EpisodeNo: 2},
+	}}}), nil
+}
+
 func Test详情接线_音声(t *testing.T) {
 	h := &Handler{media: &client.MediaClients{Voice: fakeVoiceClient{detail: &voicev1.VoiceDetail{
 		Voice: &voicev1.Voice{Id: 6, Title: "出轨公公的寂寞儿媳（上）", Series: "出轨公公的寂寞儿媳",
@@ -317,6 +327,10 @@ func Test详情接线_音声(t *testing.T) {
 	}
 	if len(c.facets) != 1 || c.facets[0].Field != api.FacetFieldSeries {
 		t.Errorf("只应有系列 facet (作者是拼接串不做维度), 实际 %+v", c.facets)
+	}
+	// 同系列各集: 下游的顺序原样给, 含本集
+	if len(c.volumes) != 2 || c.volumes[0].MediaId != 6 || c.volumes[1].MediaId != 7 {
+		t.Errorf("volumes 应是同系列两集 [6 7], 实际 %+v", c.volumes)
 	}
 }
 

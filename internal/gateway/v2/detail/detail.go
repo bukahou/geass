@@ -37,7 +37,7 @@ type core struct {
 	resolution string
 	// profile 资料 / 别名 / 宣传语 / 演职员 (见 profile.go)。
 	profile profile
-	// volumes 同系列的各卷 (只有 uraanime / threed, 且系列有两卷以上), 见 seriesVolumes。
+	// volumes 同系列的各卷 (只有 uraanime / threed / voice, 且系列有两卷以上), 见 seriesVolumes。
 	volumes []api.MediaCard
 }
 
@@ -297,6 +297,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetVoice()
 		return core{
 			card: shared.CardFromVoice(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
+			volumes:  h.seriesVolumes(ctx, mt, x.GetSeries()),
 			episodes: singleEpisode(d.GetUrl()),
 			// ⛔ 无 author facet: 多人拼接串, 点进去匹配不到任何东西。
 			// ⚠️ series 用 facet() 单值: 下游精确匹配整串。
@@ -445,7 +446,7 @@ func trimSpace(s string) string {
 	return s
 }
 
-// volumesMax 「这一系列」最多列几卷 (实测最长的系列 9 卷)。
+// volumesMax 「这一系列」最多列几卷 (实测最长的系列: 里番 9 卷, 音声 12 集)。
 const volumesMax = 50
 
 // seriesVolumes 同系列的全部各卷 (卷号正序, 含本卷) —— 与 by-facet 的 series 维度同一个下游、同一个顺序。
@@ -471,6 +472,12 @@ func (h *Handler) seriesVolumes(ctx context.Context, mt api.MediaType, series st
 		var r *connect.Response[threedv1.ListBySeriesResponse]
 		if r, err = m.Threed.ListBySeries(ctx, client.NewMediaRequest(ctx, &threedv1.ListBySeriesRequest{Series: series, Page: 1, PageSize: volumesMax})); err == nil {
 			cards = shared.CardsFromThreed(r.Msg.GetPage().GetItems())
+		}
+	case api.MediaTypeVoice:
+		// 集号正序、没有集号的排最后 —— 下游排好 (voice.episodeOrder), 客户端照这个顺序列与成播放队列
+		var r *connect.Response[voicev1.ListBySeriesResponse]
+		if r, err = m.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListBySeriesRequest{Series: series, Page: 1, PageSize: volumesMax})); err == nil {
+			cards = shared.CardsFromVoice(r.Msg.GetPage().GetItems())
 		}
 	default:
 		return nil

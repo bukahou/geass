@@ -21,6 +21,9 @@ const (
 	DimStudio
 	DimSeries
 	DimAuthor
+	// DimTag 题材: 不落在某一列, 作品集合 = 同时含全部这些标签 (与 ListByTags 同一条件, 见 WhereHasAllTags)。
+	// 只有维度页说明用它 (FacetSummaryOf); 维度取值统计 (排名) 不支持 —— 题材的排名是 /tags。
+	DimTag
 )
 
 // MatchMode 维度值怎么匹配。
@@ -65,6 +68,20 @@ func (c DimColumn) Where(q *gorm.DB, value string) *gorm.DB {
 	default:
 		return q.Where(c.Column+" = ?", value)
 	}
+}
+
+// WhereAny 加上「这一列匹配 values 里任一个」的条件 (每个值的匹配方式同 Where, 之间是 OR, 整体加括号)。
+// values 为空时加一个永假条件 (没有可匹配的名字 = 一部都不算), ⛔ 不是不加条件。
+func (c DimColumn) WhereAny(q *gorm.DB, values []string) *gorm.DB {
+	if len(values) == 0 {
+		return q.Where("1 = 0")
+	}
+	fresh := func() *gorm.DB { return q.Session(&gorm.Session{NewDB: true}) }
+	group := c.Where(fresh(), values[0])
+	for _, v := range values[1:] {
+		group = group.Or(c.Where(fresh(), v))
+	}
+	return q.Where(group)
 }
 
 // Values 一部作品在这一列上的取值: 多值列按 Sep 拆开 (namelist.Split), 单值列是去两侧空白的整串。
@@ -277,6 +294,9 @@ type SummarySource struct {
 	// CastExpr 人名列 (没有写 "''"), 按 CastSep 拆。
 	CastExpr string
 	CastSep  string
+	// TagTable / TagFK 标签关联表与它指向主表的外键列 (题材维度的作品集合与「这些作品里的题材」都用它)。
+	TagTable string
+	TagFK    string
 }
 
 // SummaryWork 说明用的一部作品 (窄行)。
@@ -295,6 +315,19 @@ func ListSummaryWorks(ctx context.Context, db *gorm.DB, src SummarySource, col D
 			"COALESCE(" + src.MakerExpr + ", '') AS mk, COALESCE(" + src.CastExpr + ", '') AS cast")
 	var out []SummaryWork
 	if err := col.Where(q, value).Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListSummaryWorksByTags 题材维度的作品集合: 同时含全部 tagIDs 的作品的窄行 —— 条件就是 ListByTags 的那一个 (WhereHasAllTags)。
+func ListSummaryWorksByTags(ctx context.Context, db *gorm.DB, src SummarySource, tagIDs []int64) ([]SummaryWork, error) {
+	q := db.WithContext(ctx).
+		Table(src.Table).
+		Select(src.IDColumn + " AS id, COALESCE(" + src.YearExpr + ", 0) AS y, " +
+			"COALESCE(" + src.MakerExpr + ", '') AS mk, COALESCE(" + src.CastExpr + ", '') AS cast")
+	var out []SummaryWork
+	if err := WhereHasAllTags(q, db, src.TagTable, src.TagFK, src.IDColumn, tagIDs).Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -375,17 +408,22 @@ func topNames(counts map[string]int, n int) []NameCount {
 	return out
 }
 
-// TagCountsOfIDs 这些作品身上的标签与作品数, (count DESC, tag_id ASC), 最多 limit 个。
-// ⛔ joinTable / fk 会拼进 SQL, 只能是常量。
-func TagCountsOfIDs(ctx context.Context, db *gorm.DB, joinTable, fk string, ids []int64, limit int) ([]TagCount, error) {
+// TagCountsOfIDs 这些作品身上的标签与作品数, (count DESC, tag_id ASC), 最多 limit 个; exclude 里的标签不计
+// (题材维度的说明: 「这些作品里的【其它】题材」, 维度本身那几个每部都有, 列出来没有信息)。
+// ⛔ joinTable / fk 会拼进 SQL, 只能是常量 (各仓储取自自己的 SummarySource)。
+func TagCountsOfIDs(ctx context.Context, db *gorm.DB, joinTable, fk string, ids, exclude []int64, limit int) ([]TagCount, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
 	var out []TagCount
-	err := db.WithContext(ctx).
+	q := db.WithContext(ctx).
 		Table(joinTable).
 		Select("tag_id, COUNT(*) AS n").
-		Where(fk+" IN ?", ids).
+		Where(fk+" IN ?", ids)
+	if len(exclude) > 0 {
+		q = q.Where("tag_id NOT IN ?", exclude)
+	}
+	err := q.
 		Group("tag_id").
 		Order("n DESC, tag_id ASC").
 		Limit(limit).
@@ -407,6 +445,9 @@ func SummaryWorkIDs(works []SummaryWork) []int64 {
 
 // ErrDimUnsupported 这个类型没有这个维度 (api 层映射成 InvalidArgument)。
 var ErrDimUnsupported = errors.New("不支持的维度")
+
+// ErrTagIDsRequired 题材维度没带标签 id (api 层映射成 InvalidArgument)。
+var ErrTagIDsRequired = errors.New("题材维度需要至少一个标签 id")
 
 // DimColumnOf 从各类型的维度表里取列描述; 表里没有 → ErrDimUnsupported。
 func DimColumnOf(table map[FacetDim]DimColumn, dim FacetDim) (DimColumn, error) {
