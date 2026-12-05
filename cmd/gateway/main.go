@@ -172,8 +172,10 @@ func run() int {
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
 		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
-	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2))) // v2 BFF
-	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))      // v1 BFF (冻结)
+	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
+	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
+	mux.Handle("/api/v2/", corsMW(noStore(restAuthMW.Handler(bffV2)))) // v2 BFF
+	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))               // v1 BFF (冻结)
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
