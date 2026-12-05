@@ -1,4 +1,4 @@
-// service.go 是 album BFF 的编排层 (Album + Track 两组下游调用)。
+// service.go 是 album BFF 的编排层 (专辑列表 / 详情的下游调用)。
 package album
 
 import (
@@ -69,37 +69,6 @@ func albumOrderFromStr(s string) albumv1.OrderField {
 	default:
 		return albumv1.OrderField_ORDER_FIELD_PLAY_COUNT
 	}
-}
-
-// ===== Track 级 =====
-
-func (s *Service) SearchTracks(ctx context.Context, keyword string, page, pageSize *int32) (*albumv1.TrackPage, error) {
-	p, ps := shared.ResolvePage(page, pageSize)
-	resp, err := s.media.Album.SearchTracksByTitle(ctx, client.NewMediaRequest(ctx, &albumv1.SearchTracksByTitleRequest{
-		Title:    keyword,
-		Page:     p,
-		PageSize: ps,
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Page, nil
-}
-
-func (s *Service) RandomTracks(ctx context.Context, limit *int32) ([]*albumv1.Track, error) {
-	resp, err := s.media.Album.RandomTracks(ctx, client.NewMediaRequest(ctx, &albumv1.RandomTracksRequest{Limit: resolveLimit(limit)}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Tracks, nil
-}
-
-func (s *Service) GetTrack(ctx context.Context, id int64) (*albumv1.TrackDetail, error) {
-	resp, err := s.media.Album.GetTrackByID(ctx, client.NewMediaRequest(ctx, &albumv1.GetTrackByIDRequest{Id: id}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.Detail, nil
 }
 
 // ===== 工具 =====

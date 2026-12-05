@@ -33,10 +33,7 @@ type Repository interface {
 	DecrementAlbumFavoriteCount(ctx context.Context, id int64) error
 
 	// Track: 单条 + 列表
-	GetTrackByID(ctx context.Context, id int64) (*Track, error)
 	ListTracksByAlbumID(ctx context.Context, albumID int64) ([]*Track, error)
-	SearchTracksByTitle(ctx context.Context, title string, offset, limit int) ([]*Track, int64, error)
-	RandomTracks(ctx context.Context, limit int) ([]*Track, error)
 
 	// Track: 统计变更
 	IncrementTrackPlayCount(ctx context.Context, id int64) error
@@ -223,22 +220,7 @@ func (r *repository) DecrementAlbumFavoriteCount(ctx context.Context, id int64) 
 	return query.UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
 }
 
-// ============ Track: 单条查询 ============
-
-func (r *repository) GetTrackByID(ctx context.Context, id int64) (*Track, error) {
-	var t Track
-
-	query := r.db.WithContext(ctx).Where("id = ?", id)
-	err := query.Take(&t).Error
-
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &t, nil
-}
+// ============ Track: 按专辑列曲目 (专辑详情用) ============
 
 func (r *repository) ListTracksByAlbumID(ctx context.Context, albumID int64) ([]*Track, error) {
 	var items []*Track
@@ -246,38 +228,6 @@ func (r *repository) ListTracksByAlbumID(ctx context.Context, albumID int64) ([]
 	query := r.db.WithContext(ctx).
 		Where("album_id = ?", albumID).
 		Order("track_num ASC")
-	err := query.Find(&items).Error
-	if err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-// ============ Track: 分页列表 ============
-
-func (r *repository) SearchTracksByTitle(ctx context.Context, title string, offset, limit int) ([]*Track, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Track{}).
-		Where("title LIKE ?", shared.LikeContains(title))
-
-	items, total, err := r.listTracksAndCount(base, offset, limit, "play_count DESC")
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
-// RandomTracks: ORDER BY RAND() 在小表 (~300 条) 性能足够。
-func (r *repository) RandomTracks(ctx context.Context, limit int) ([]*Track, error) {
-	if limit < 1 {
-		limit = 10
-	}
-
-	var items []*Track
-
-	query := r.db.WithContext(ctx).
-		Order("RAND()").
-		Limit(limit)
 	err := query.Find(&items).Error
 	if err != nil {
 		return nil, err
@@ -328,31 +278,6 @@ func (r *repository) listAlbumsAndCount(base *gorm.DB, offset, limit int, order 
 	}
 
 	// 第 2 次 SQL: 当前页 (复用 base + Order/Offset/Limit)
-	findErr := base.Session(&gorm.Session{}).
-		Order(order).
-		Offset(offset).
-		Limit(limit).
-		Find(&items).Error
-	if findErr != nil {
-		return nil, 0, findErr
-	}
-
-	return items, total, nil
-}
-
-// listTracksAndCount 分页 + 总数模板, Track 专用 (Go 泛型 1.18+ 可重构但当前用类型直拷)。
-func (r *repository) listTracksAndCount(base *gorm.DB, offset, limit int, order string) ([]*Track, int64, error) {
-	// 追加唯一 tiebreaker: play_count 大量为 0 (同值密集), 无 id 兜底会导致 OFFSET 翻页重复+跳行
-	order += ", id DESC"
-
-	var items []*Track
-	var total int64
-
-	countErr := base.Session(&gorm.Session{}).Count(&total).Error
-	if countErr != nil {
-		return nil, 0, countErr
-	}
-
 	findErr := base.Session(&gorm.Session{}).
 		Order(order).
 		Offset(offset).

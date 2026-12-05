@@ -106,7 +106,7 @@ func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
 func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMiddleware {
 	paths := []string{"/api/auth/login", "/api/auth/register", "/api/auth/register/send-code",
 		"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout"}
-	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/albums", "/api/tracks", "/api/auth/oidc"}
+	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/albums", "/api/auth/oidc"}
 	role := []string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}
 	admin := []string{"/api/admin"}
 	if t != nil {
@@ -179,7 +179,7 @@ func TestRESTAuth_豁免表与生产默认值一致(t *testing.T) {
 	// ⭐ 资源族前缀是【正当用法】, 必须保留: 它们下面整族只读查询都该公开。
 	for _, p := range []string{
 		"/api/anime/query", "/api/anime/used-tags", "/api/movie/ranking",
-		"/api/drama/detail", "/api/tracks/random", "/api/albums/query",
+		"/api/drama/detail", "/api/albums/query",
 	} {
 		if !mw.isPublic(p) {
 			t.Errorf("%s 应当公开 (资源族前缀), 却被拒 —— 前端首页会全线 401", p)

@@ -18,12 +18,6 @@ type AlbumDetail struct {
 	Tracks []*TrackView
 }
 
-// TrackDetail = 单曲 + 所属专辑。
-type TrackDetail struct {
-	*TrackView
-	Album *Album
-}
-
 type AlbumPage struct {
 	Items    []*Album
 	Total    int64
@@ -31,14 +25,7 @@ type AlbumPage struct {
 	PageSize int
 }
 
-type TrackPage struct {
-	Items    []*TrackView
-	Total    int64
-	Page     int
-	PageSize int
-}
-
-// Service: album + track 业务接口 (17 个方法)。
+// Service: album + track 业务接口 (旧表 albums / tracks)。
 type Service interface {
 	// Album 查询
 	GetByID(ctx context.Context, id int64) (*AlbumDetail, error)
@@ -60,10 +47,7 @@ type Service interface {
 	DecrementFavoriteCount(ctx context.Context, id int64) error
 
 	// Track 查询
-	GetTrackByID(ctx context.Context, id int64) (*TrackDetail, error)
 	ListTracksByAlbumID(ctx context.Context, albumID int64) ([]*TrackView, error)
-	SearchTracksByTitle(ctx context.Context, title string, page, pageSize int) (*TrackPage, error)
-	RandomTracks(ctx context.Context, limit int) ([]*TrackView, error)
 
 	// Track 统计
 	IncrementTrackPlayCount(ctx context.Context, id int64) error
@@ -222,68 +206,8 @@ func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
 
 // ============ Track: 单条 / 列表 ============
 
-func (s *service) GetTrackByID(ctx context.Context, id int64) (*TrackDetail, error) {
-	t, err := s.repo.GetTrackByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if t == nil {
-		return nil, nil
-	}
-
-	a, err := s.repo.GetAlbumByID(ctx, t.AlbumID)
-	if err != nil {
-		return nil, err
-	}
-	if a != nil {
-		s.enrichAlbumCover(a)
-	}
-
-	detail := &TrackDetail{
-		TrackView: s.toTrackView(t),
-		Album:     a,
-	}
-	return detail, nil
-}
-
 func (s *service) ListTracksByAlbumID(ctx context.Context, albumID int64) ([]*TrackView, error) {
 	items, err := s.repo.ListTracksByAlbumID(ctx, albumID)
-	if err != nil {
-		return nil, err
-	}
-
-	views := s.toTrackViews(items)
-	return views, nil
-}
-
-// ============ Track: 分页列表 ============
-
-func (s *service) SearchTracksByTitle(ctx context.Context, title string, page, pageSize int) (*TrackPage, error) {
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 20
-	}
-
-	offset := (page - 1) * pageSize
-
-	items, total, err := s.repo.SearchTracksByTitle(ctx, title, offset, pageSize)
-	if err != nil {
-		return nil, err
-	}
-
-	result := &TrackPage{
-		Items:    s.toTrackViews(items),
-		Total:    total,
-		Page:     page,
-		PageSize: pageSize,
-	}
-	return result, nil
-}
-
-func (s *service) RandomTracks(ctx context.Context, limit int) ([]*TrackView, error) {
-	items, err := s.repo.RandomTracks(ctx, limit)
 	if err != nil {
 		return nil, err
 	}

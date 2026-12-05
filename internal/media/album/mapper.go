@@ -75,34 +75,12 @@ func albumDetailToProto(d *AlbumDetail) *albumv1.AlbumDetail {
 	}
 }
 
-func trackDetailToProto(d *TrackDetail) *albumv1.TrackDetail {
-	if d == nil {
-		return nil
-	}
-	return &albumv1.TrackDetail{
-		Track: trackViewToProto(d.TrackView),
-		Album: albumToProto(d.Album),
-	}
-}
-
 func albumPageToProto(p *AlbumPage) *albumv1.AlbumPage {
 	if p == nil {
 		return nil
 	}
 	return &albumv1.AlbumPage{
 		Items:    albumsToProto(p.Items),
-		Total:    p.Total,
-		Page:     int32(p.Page),
-		PageSize: int32(p.PageSize),
-	}
-}
-
-func trackPageToProto(p *TrackPage) *albumv1.TrackPage {
-	if p == nil {
-		return nil
-	}
-	return &albumv1.TrackPage{
-		Items:    trackViewsToProto(p.Items),
 		Total:    p.Total,
 		Page:     int32(p.Page),
 		PageSize: int32(p.PageSize),

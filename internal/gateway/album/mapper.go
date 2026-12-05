@@ -94,37 +94,12 @@ func toAlbumDetailDTO(p *albumv1.AlbumDetail) api.AlbumDetail {
 	}
 }
 
-func toTrackDetailDTO(p *albumv1.TrackDetail) api.TrackDetail {
-	if p == nil {
-		return api.TrackDetail{}
-	}
-	d := api.TrackDetail{Track: toTrackDTO(p.Track)}
-	if p.Album != nil {
-		a := toAlbumDTO(p.Album)
-		d.Album = &a
-	}
-	return d
-}
-
 func toAlbumPageDTO(p *albumv1.AlbumPage) api.AlbumPage {
 	if p == nil {
 		return api.AlbumPage{List: []api.Album{}}
 	}
 	return api.AlbumPage{
 		List:       toAlbumDTOs(p.Items),
-		Total:      p.Total,
-		Page:       p.Page,
-		PageSize:   p.PageSize,
-		TotalPages: totalPages(p.Total, p.PageSize),
-	}
-}
-
-func toTrackPageDTO(p *albumv1.TrackPage) api.TrackPage {
-	if p == nil {
-		return api.TrackPage{List: []api.Track{}}
-	}
-	return api.TrackPage{
-		List:       toTrackDTOs(p.Items),
 		Total:      p.Total,
 		Page:       p.Page,
 		PageSize:   p.PageSize,

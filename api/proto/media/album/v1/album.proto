@@ -53,21 +53,8 @@ message AlbumDetail {
   repeated Track tracks = 2;
 }
 
-// TrackDetail = 单曲 + 所属专辑信息 (前端单曲页用)。
-message TrackDetail {
-  Track track = 1;
-  Album album = 2;
-}
-
 message AlbumPage {
   repeated Album items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
-}
-
-message TrackPage {
-  repeated Track items = 1;
   int64 total = 2;
   int32 page = 3;
   int32 page_size = 4;
@@ -155,21 +142,8 @@ message DecrementFavoriteCountResponse {}
 
 // ============ Track Request / Response ============
 
-message GetTrackByIDRequest { int64 id = 1; }
-message GetTrackByIDResponse { TrackDetail detail = 1; }
-
 message ListTracksByAlbumIDRequest { int64 album_id = 1; }
 message ListTracksByAlbumIDResponse { repeated Track tracks = 1; }
-
-message SearchTracksByTitleRequest {
-  string title = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message SearchTracksByTitleResponse { TrackPage page = 1; }
-
-message RandomTracksRequest { int32 limit = 1; }
-message RandomTracksResponse { repeated Track tracks = 1; }
 
 message IncrementTrackPlayCountRequest { int64 id = 1; }
 message IncrementTrackPlayCountResponse {}
@@ -182,7 +156,7 @@ message DecrementTrackFavoriteCountResponse {}
 
 // ============ Service ============
 
-// AlbumService: 17 个 RPC (Album 10 + Track 7)。
+// AlbumService: 17 个 RPC (Album 13 + Track 4)。⚠️ 读旧表 albums / tracks; v2 的音乐走 music 服务 (music_* 表)。
 service AlbumService {
   // Album: 单条 + 列表
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
@@ -201,11 +175,8 @@ service AlbumService {
   rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
   rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
 
-  // Track: 查询
-  rpc GetTrackByID(GetTrackByIDRequest) returns (GetTrackByIDResponse);
+  // Track: 查询 (单曲详情 / 搜索 / 随机已删, 只剩专辑详情要的按专辑列曲目)
   rpc ListTracksByAlbumID(ListTracksByAlbumIDRequest) returns (ListTracksByAlbumIDResponse);
-  rpc SearchTracksByTitle(SearchTracksByTitleRequest) returns (SearchTracksByTitleResponse);
-  rpc RandomTracks(RandomTracksRequest) returns (RandomTracksResponse);
 
   // Track: 统计变更
   rpc IncrementTrackPlayCount(IncrementTrackPlayCountRequest) returns (IncrementTrackPlayCountResponse);

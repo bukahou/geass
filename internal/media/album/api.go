@@ -147,39 +147,12 @@ func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[a
 
 // ============ Track: 查询 ============
 
-func (a *API) GetTrackByID(ctx context.Context, req *connect.Request[albumv1.GetTrackByIDRequest]) (*connect.Response[albumv1.GetTrackByIDResponse], error) {
-	detail, err := a.svc.GetTrackByID(ctx, req.Msg.GetId())
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	if detail == nil {
-		return nil, notFound("track")
-	}
-	return connect.NewResponse(&albumv1.GetTrackByIDResponse{Detail: trackDetailToProto(detail)}), nil
-}
-
 func (a *API) ListTracksByAlbumID(ctx context.Context, req *connect.Request[albumv1.ListTracksByAlbumIDRequest]) (*connect.Response[albumv1.ListTracksByAlbumIDResponse], error) {
 	tracks, err := a.svc.ListTracksByAlbumID(ctx, req.Msg.GetAlbumId())
 	if err != nil {
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&albumv1.ListTracksByAlbumIDResponse{Tracks: trackViewsToProto(tracks)}), nil
-}
-
-func (a *API) SearchTracksByTitle(ctx context.Context, req *connect.Request[albumv1.SearchTracksByTitleRequest]) (*connect.Response[albumv1.SearchTracksByTitleResponse], error) {
-	page, err := a.svc.SearchTracksByTitle(ctx, req.Msg.GetTitle(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&albumv1.SearchTracksByTitleResponse{Page: trackPageToProto(page)}), nil
-}
-
-func (a *API) RandomTracks(ctx context.Context, req *connect.Request[albumv1.RandomTracksRequest]) (*connect.Response[albumv1.RandomTracksResponse], error) {
-	tracks, err := a.svc.RandomTracks(ctx, int(req.Msg.GetLimit()))
-	if err != nil {
-		return nil, internalErr(err)
-	}
-	return connect.NewResponse(&albumv1.RandomTracksResponse{Tracks: trackViewsToProto(tracks)}), nil
 }
 
 // ============ Track: 统计 ============
