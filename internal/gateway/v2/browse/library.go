@@ -131,9 +131,16 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	}
 	out := make([]res, len(jobs))
 	var (
-		wg     sync.WaitGroup
-		extras privateExtras
+		wg          sync.WaitGroup
+		extras      privateExtras
+		publicYears map[api.MediaType][]api.YearCount
 	)
+	// ⭐ 公开年份柱图对谁都给, 与各段并行 (见 library_years.go)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		publicYears = h.fetchYearCountsOf(ctx, publicYearChart.types)
+	}()
 	if canAdult {
 		// ⭐ 与各段并行: 私密分类页头部的数与首页的年份柱图 (见 library_private.go)
 		wg.Add(1)
@@ -191,9 +198,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		sections = append(sections, sec)
 	}
 	body := api.LibraryOverview{Sections: sections}
-	if ys := yearStacks(extras.years); len(ys) > 0 {
-		body.PrivateYears = &ys
-	}
+	body.PublicYears, body.PrivateYears = libraryYearCharts(canAdult, publicYears, extras.years)
 	return api.GetLibraryOverview200JSONResponse{
 		Body: body,
 		// ⚠️ private 而非 public: 本响应【按调用者权限过滤】——

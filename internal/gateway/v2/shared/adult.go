@@ -35,15 +35,27 @@ func IsAdultType(mt api.MediaType) bool { return adultTypes[mt] }
 // 那条测试会失败。
 func AdultTypeCount() int { return len(adultTypes) }
 
-// RequireAdult 成人类型的门禁: 无权限时返回 permission_denied。
-//
-// ⚠️ 错误文案刻意只说"权限不足", ⛔ 不说"这是成人内容" ——
-// 后者等于告诉无权者"这个 id 确实存在且是成人内容"。
+// RequireAdult 成人类型的门禁 (见 RequirePrivate): 没登录 unauthenticated, 登录了但无权限 permission_denied。
 func RequireAdult(ctx context.Context, mt api.MediaType) error {
-	if adultTypes[mt] && !HasPermission(ctx, PermContentAdult) {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))
+	return RequirePrivate(ctx, adultTypes[mt])
+}
+
+// RequirePrivate 私密内容的门禁 —— handler 内全部私密分支 (成人类型、domain=private) 都经这里, ⛔ 不在各 handler 里另判。
+// private 为假时放行。
+//
+//   - 没登录 (访客) → unauthenticated (401): 与路径前缀那一层 (/browse/av/… 访客 401) 同一口径, 客户端据此引导登录
+//   - 登录了但没有 content:adult → permission_denied (403)
+//
+// ⚠️ 错误文案刻意只说"需要登录 / 权限不足", ⛔ 不说"这是成人内容" ——
+// 后者等于告诉无权者"这个 id 确实存在且是成人内容"。
+func RequirePrivate(ctx context.Context, private bool) error {
+	if !private || HasPermission(ctx, PermContentAdult) {
+		return nil
 	}
-	return nil
+	if !IsAuthenticated(ctx) {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("需要登录"))
+	}
+	return connect.NewError(connect.CodePermissionDenied, errors.New("权限不足"))
 }
 
 // RequireAdultDownstream 同 RequireAdult, 入参是下游类型名 (v1 接口直接收这种写法, 如 "ura_anime")。

@@ -673,9 +673,7 @@
     },
     "library": {
       "worksOf": "本の{kind}",
-      "episodesOf": "話の{kind}",
-      "yearTip": "{year} 年：{detail}",
-      "byYear": "リリース年別"
+      "episodesOf": "話の{kind}"
     },
     "views": {
       "home": "おすすめ",
@@ -776,17 +774,7 @@
     "byTagSub": "ジャンルを選ぶとすべて表示",
     "library": "ライブラリ",
     "libWorks": "{type}",
-    "libAlbums": "アルバム",
-    "yearsLabel": "年ごとの作品数",
-    "yearsFailed": "年ごとの作品数を取得できませんでした。",
-    "retry": "再試行",
-    "earlier": "それ以前",
-    "earlyShort": "前",
-    "yearN": "{y}年",
-    "yearTip": "{year}：アニメ {anime} 作品、映画 {movie} 作品",
-    "legendAnime": "アニメ",
-    "legendMovie": "映画",
-    "yearsNote": "公開年別 · 左端の柱は {year} 年より前"
+    "libAlbums": "アルバム"
   },
   "mediaMutex": {
     "music": "音楽",
@@ -845,5 +833,16 @@
   "hero": {
     "imageFrom": "この画面の作品",
     "views": "表示"
+  },
+  "yearBars": {
+    "label": "年ごとの作品数",
+    "yearN": "{y}年",
+    "earlier": "それ以前",
+    "earlyShort": "前",
+    "tip": "{when}：{detail}",
+    "part": "{kind} {n} 作品",
+    "sep": "、",
+    "byYear": "リリース年別",
+    "sinceNote": "公開年別 · 左端の柱は {year} 年より前"
   }
 }

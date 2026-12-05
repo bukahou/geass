@@ -21,18 +21,15 @@
 .yh { display: flex; align-items: flex-end; gap: 3px; height: 108px; padding-bottom: 18px; }
 .yh > div { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
 .st { display: flex; flex-direction: column; min-height: 2px; border-radius: 3px 3px 0 0; overflow: hidden; background: var(--s2); }
-.st i { background: var(--tx3); opacity: 0.6; }
-.st b { background: var(--tx); }
 .yh > div:hover .st { outline: 1px solid var(--ac); }
 .yh small { position: absolute; bottom: -16px; left: 50%; translate: -50% 0; font: 500 10px/1 var(--f-mono); color: var(--tx3); white-space: nowrap; }
 .yhL { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 22px; font-size: 12px; color: var(--tx2); }
 .yhL span { display: inline-flex; align-items: center; }
 .yhL i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
-.la { background: var(--tx); }
-.lm { background: var(--tx3); opacity: 0.6; }
+/* 第 k 类的颜色 (柱子与图例共用): 动画 / 电影 */
+.t0 { background: var(--tx); }
+.t1 { background: var(--tx3); opacity: 0.6; }
 .yhL em { margin-left: auto; font-style: normal; color: var(--tx3); }
-.yhFail { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--tx3); }
-.yhFail button { border: 0; padding: 0; background: none; font: inherit; font-weight: 600; color: var(--tx); cursor: pointer; }
 
 @media (max-width: 1180px) {
   .lib { grid-template-columns: 1fr; }

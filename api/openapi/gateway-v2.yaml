@@ -64,6 +64,9 @@ servers:
 #     · 带了 token → 与其它端点一样验签; ⛔ 过期 / 无效仍 401 (不悄悄降级成访客 ——
 #       那会让登录用户在 token 过期的一刻丢掉收藏态 / 私密内容而没有任何报错)
 #   成人路径 (/browse/av、/uraanime、/threed、/clip、/voice …) 与 /me、/admin 仍【必须登录】。
+#   ⭐ 私密内容的拒绝一律分两种 (路径前缀那一层与 handler 内的判断同一口径):
+#     没登录 → 401 unauthenticated; 登录了但没有 content:adult → 403 permission_denied。
+#     handler 内判的私密分支 = mediaType 写在查询参数 / 路径参数里的 (by-facet、facet-summary、detail) 与 domain=private (featured、search)。
 #
 # ⭐ 网关侧对应 GEASS_GATEWAY_REST_OPTIONAL_AUTH_PREFIXES (成人 / admin 前缀优先)。
 #    ⚠️ 只改一处 = 契约与行为不一致。新加的端点不标就默认要登录 —— 失败方向是安全的那一侧。
@@ -601,7 +604,7 @@ paths:
         ⚠️ 不传 domain 时候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
         某一张的简介取不到时照出卡片, 只是没有 description。
 
-        ⭐ domain=private (需 content:adult, 否则 403): 私密首页的主打位。
+        ⭐ domain=private (需 content:adult; 访客 401, 登录无权限 403): 私密首页的主打位。
         阵容: AV 2、里番 2、3D 1、短剧 1, 按 (AV, 里番, 3D, 短剧, AV, 里番) 交错; 音声没有图, 不进主打位。
         AV / 里番 / 3D 取最新发布的几部, 【有剧照的优先】; 短剧取最新入库 (发行日不可靠)。
         每项 kind=released (短剧是 recent), 并带 stillUrls (最多 3 张剧照, 拼图用; 没有剧照的省略)。
@@ -1279,7 +1282,7 @@ paths:
         ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
         作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
         支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
-        threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 403)。
+        threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 401, 登录无权限 403)。
         ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
         tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
         各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
@@ -2063,7 +2066,7 @@ components:
       required: false
       description: |
         内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
-        private = 成人类型, 需 content:adult, 否则 403。哪个类型属于哪个领域由服务端决定。
+        private = 成人类型, 需 content:adult (访客 401, 登录无权限 403)。哪个类型属于哪个领域由服务端决定。
         「我的」系列端点: 传了 mediaType 而不传 domain 时, 领域由 mediaType 决定; 两者矛盾 ⇒ 400。
       schema: { $ref: '#/components/schemas/ContentDomain' }
     Limit:
@@ -3301,21 +3304,49 @@ components:
         sections:
           type: array
           items: { $ref: '#/components/schemas/LibrarySection' }
+        publicYears:
+          allOf: [{ $ref: '#/components/schemas/YearChart' }]
+          description: |
+            公开首页「片库一条」的柱图: 动画与电影 (anime → movie) 各年份的作品数, 带 since (更早的并成第一柱; 从哪一年起由服务端定)。
+            对谁都给 (访客也有)。某一类取不到时整张省略 (⛔ 不把取不到的那类画成 0)。
         privateYears:
+          allOf: [{ $ref: '#/components/schemas/YearChart' }]
+          description: |
+            私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av → uraanime → threed) 各年份的作品数, 没有 since (从最早有作品的年份逐年画)。
+            clip 发布日不可靠、voice 没有发布日, 不进来。
+            无 content:adult 时省略 (与私密的 section 同一规矩); 某一类取不到时整张省略。
+
+    YearChart:
+      type: object
+      required: [mediaTypes, columns]
+      description: |
+        一张「各年份作品数」的叠柱图 —— 公开 / 私密两张同一个结构。⭐ 分柱、叠法、补空年份、哪几类、从哪一年画起都在服务端定, 客户端只画:
+        柱高 = 这一柱 total / 所有柱里最大的 total; 每柱按 counts 的顺序自下而上叠。
+      properties:
+        mediaTypes:
+          type: array
+          items: { $ref: '#/components/schemas/MediaType' }
+          description: 进这张图的类型 —— 也是每柱 counts 的固定顺序 (自下而上叠) 与图例顺序。
+        since:
+          type: integer
+          description: |
+            有它时: 逐年的柱从这一年画起 (到最晚有作品的那年), 更早的作品并成第一柱 (earlier = true; 没有更早的作品就没有这一柱)。
+            省略时: 从最早有作品的那年逐年画起, 没有合并柱。
+            ⭐ 为什么要合并: 早年作品零星, 逐年排会把图拉成一长条空白 —— 这是分柱的取舍, 不改变任何一个数。
+        columns:
           type: array
           items: { $ref: '#/components/schemas/YearStack' }
-          description: |
-            私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av / uraanime / threed) 各年份的作品数, 年份升序且【连续】
-            (中间没有作品的年份也给, counts 各项为 0), 每年的 counts 按 av → uraanime → threed 固定顺序。
-            ⭐ 叠法与补空年份都在服务端, 客户端只画。clip 发布日不可靠、voice 没有发布日, 不进来。
-            无 content:adult 时省略 (与私密的 section 同一规矩)。
+          description: 年份升序且【连续】(中间没有作品的年份也给, counts 各项为 0)。
 
     YearStack:
       type: object
       required: [year, total, counts]
       properties:
-        year:  { type: integer }
-        total: { type: integer, description: 这一年各类之和 }
+        year:  { type: integer, description: '这一柱的年份; earlier 柱是 since - 1 (这一柱含这一年及以前的全部年份)' }
+        earlier:
+          type: boolean
+          description: 'true = 合并柱 (since 以前的全部作品), 只可能是第一柱; 普通的一年省略。'
+        total: { type: integer, description: 这一柱各类之和 }
         counts:
           type: array
           items: { $ref: '#/components/schemas/TypeCount' }

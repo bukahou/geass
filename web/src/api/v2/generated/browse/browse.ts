@@ -219,7 +219,7 @@ export const getToday = (
  * ⚠️ 不传 domain 时候选永不含私密内容, 与调用者权限无关。某一类取不到时少几张, ⛔ 不让整段失败;
  * 某一张的简介取不到时照出卡片, 只是没有 description。
  *
- * ⭐ domain=private (需 content:adult, 否则 403): 私密首页的主打位。
+ * ⭐ domain=private (需 content:adult; 访客 401, 登录无权限 403): 私密首页的主打位。
  * 阵容: AV 2、里番 2、3D 1、短剧 1, 按 (AV, 里番, 3D, 短剧, AV, 里番) 交错; 音声没有图, 不进主打位。
  * AV / 里番 / 3D 取最新发布的几部, 【有剧照的优先】; 短剧取最新入库 (发行日不可靠)。
  * 每项 kind=released (短剧是 recent), 并带 stillUrls (最多 3 张剧照, 拼图用; 没有剧照的省略)。
@@ -648,7 +648,7 @@ export const browseByFacet = (
  * ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
  * 作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
  * 支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
- * threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 403)。
+ * threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 401, 登录无权限 403)。
  * ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
  * tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
  * 各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
