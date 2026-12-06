@@ -23,6 +23,9 @@ const (
 // ErrCacheUnavailable: 缓存运维操作在 Redis 未接通时的统一错误。
 var ErrCacheUnavailable = errors.New("缓存未启用或不可达")
 
+// ErrNoMediaCache: 按类型清缓存时, 该类型没有查询缓存 (注册表里 CacheResource 为空)。
+var ErrNoMediaCache = errors.New("该类型没有查询缓存")
+
 // Service 承载分析口径 (转化率怎么算、完播怎么分档) 与参数归一化。
 type Service struct {
 	repo *Repository
@@ -182,6 +185,10 @@ func (s *Service) PurgeMediaCache(ctx context.Context, resource string) (int64, 
 		t, err := lookupMediaTable(resource)
 		if err != nil {
 			return 0, err
+		}
+		// ⛔ 空资源名拼出的是整个 media 缓存的前缀: 没有缓存的类型必须在这里拒绝, 不能落到「清全部」
+		if t.CacheResource == "" {
+			return 0, fmt.Errorf("%w: %s", ErrNoMediaCache, resource)
 		}
 		cacheResource = t.CacheResource
 	}
