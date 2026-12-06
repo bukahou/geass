@@ -33,20 +33,20 @@ func (s *Service) Toggle(ctx context.Context, mediaType string, mediaID int64) (
 	return resp.Msg.Status, nil
 }
 
-func (s *Service) Add(ctx context.Context, mediaType string, mediaID int64) (*favoritev1.FavoriteStatus, error) {
+func (s *Service) Add(ctx context.Context, mediaType string, mediaID int64) (*favoritev1.AddResponse, error) {
 	resp, err := s.fav.Add(ctx, client.NewMediaRequest(ctx, &favoritev1.AddRequest{MediaType: mediaType, MediaId: mediaID}))
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg.Status, nil
+	return resp.Msg, nil
 }
 
-func (s *Service) Remove(ctx context.Context, mediaType string, mediaID int64) (*favoritev1.FavoriteStatus, error) {
+func (s *Service) Remove(ctx context.Context, mediaType string, mediaID int64) (*favoritev1.RemoveResponse, error) {
 	resp, err := s.fav.Remove(ctx, client.NewMediaRequest(ctx, &favoritev1.RemoveRequest{MediaType: mediaType, MediaId: mediaID}))
 	if err != nil {
 		return nil, err
 	}
-	return resp.Msg.Status, nil
+	return resp.Msg, nil
 }
 
 func (s *Service) Check(ctx context.Context, mediaType string, mediaID int64) (*favoritev1.FavoriteStatus, error) {
