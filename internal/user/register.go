@@ -86,31 +86,11 @@ func Register(mux *http.ServeMux, d Deps) error {
 	//
 	// ⚠️ AccountStatusFunc 是【必填】的: 缺它 §7.7"刷新时复查账号状态"
 	// 会静默失效, 而失效的表现是"被封禁的用户还能刷新", 没有任何症状。
+	// ⭐ 同一个存储也交给 AuthService 做续期预查 (只读), 两边看的是同一张表。
+	sessionStore := repository.NewSessionStore(d.DB)
 	sessionGuard, err := localauth.NewSessionGuard(
-		repository.NewSessionStore(d.DB),
-		func(ctx context.Context, userID string) (localauth.AccountStatus, error) {
-			uid, perr := binuuid.Parse(userID)
-			if perr != nil {
-				return localauth.AccountStatus{}, perr
-			}
-			u, uerr := userRepo.GetByID(ctx, uid)
-			if uerr != nil {
-				return localauth.AccountStatus{}, uerr
-			}
-			if u == nil {
-				// ⚠️ 用户没了 → 会话当然失效。⛔ 这【不是】错误 ——
-				// 报错会让它走上"存储故障"那条分支, 而两者处置相反。
-				return localauth.AccountStatus{Active: false}, nil
-			}
-			var changedAt time.Time
-			if u.PasswordChangedAt != nil {
-				changedAt = *u.PasswordChangedAt
-			}
-			return localauth.AccountStatus{
-				Active:            u.Status.CanLogin(),
-				PasswordChangedAt: changedAt,
-			}, nil
-		},
+		sessionStore,
+		service.NewAccountStatusFunc(userRepo),
 		// ⚠️ 这里【显式兜底】—— NewAuthService 内部也有一份默认值,
 		// 但它在本函数之后才跑。不兜的话配置缺失时会话守卫直接拒绝构造,
 		// 而 AuthService 却会静默用上默认值 —— 两个地方对同一个配置
@@ -185,7 +165,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	// Service 层
 	authSvc, err := service.NewAuthService(
 		d.AuthSvcCfg, userRepo, identityRepo, sessionRepo, loginRepo,
-		d.AuthClient, registration, permRepo, d.Admission, guard, sessionGuard,
+		d.AuthClient, registration, permRepo, d.Admission, guard, sessionGuard, sessionStore,
 	)
 	if err != nil {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
