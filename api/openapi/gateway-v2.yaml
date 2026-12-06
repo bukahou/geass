@@ -884,7 +884,7 @@ paths:
     get:
       operationId: getUraanimeRelated
       tags: [browse]
-      summary: 相关 —— 同系列 / 同工作室 / 同题材
+      summary: 相关 —— 同一片商 / 同题材
       description: |
         ⚠️ 需登录 + content:adult
         ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
@@ -919,11 +919,11 @@ paths:
     get:
       operationId: getVoiceRelated
       tags: [browse]
-      summary: 相关 —— 同一系列 / 同题材
+      summary: 相关 —— 同题材
       description: |
         ⚠️ 需登录 + content:adult
-        ⭐ sameSeries 按集号升序 (系列内有先后), 只有一集时整组省略 (去掉自己后为空)。
-        ⛔ 【无"同作者"】: author 是多人拼接串, 不是可匹配的维度。
+        ⭐ 不出「同一系列」: 同系列各集由详情的 volumes 给 (与 uraanime / threed 一致)。
+        ⛔ 【无"同作者"】: author 是多人拼接串, 不是可匹配的维度 (这位作者的其它音声见 /browse/voice/{id}/author-works)。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -933,12 +933,11 @@ paths:
     get:
       operationId: getThreedRelated
       tags: [browse]
-      summary: 相关 —— 同系列 / 同社团 / 同题材
+      summary: 相关 —— 同社团 / 同题材
       description: |
         ⚠️ 需登录 + content:adult
-        ⭐ 2026-10-05 补齐「同一系列」(sameSeries) 与「同一社团」(sameStudio):
-        数据整理后 studio 全量有值 (网友作品写作者名), 下游补了 ListBySeries / ListByStudio。
-        同系列按卷号升序 (前編在前)。对应维度无值的作品, 该组不出现 (与其余类型一致)。
+        ⭐ 组: 同一社团 (sameStudio) → 同题材 (sameTags)。studio 全量有值 (网友作品写作者名)。
+        ⭐ 不出「同一系列」: 同系列各卷 (前後編) 由详情的 volumes 给。对应维度无值的作品, 该组不出现 (与其余类型一致)。
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -2900,9 +2899,8 @@ components:
           items: { $ref: '#/components/schemas/MediaCard' }
           description: |
             同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
-            ⭐ 给了 volumes 时, /browse/{uraanime|threed}/{id}/related 不再出「同一系列」那一组。
+            ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
             ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
-            (/browse/voice/{id}/related 仍保留 sameSeries 一组, 给尚未改用 volumes 的客户端。)
         myState: { $ref: '#/components/schemas/MyMediaState' }
 
     # ===== 日记 (自动聚合) =====

@@ -380,7 +380,7 @@ export const getAvRelated = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
- * @summary 相关 —— 同系列 / 同工作室 / 同题材
+ * @summary 相关 —— 同一片商 / 同题材
  */
 export const getUraanimeRelated = (
     id: number,
@@ -409,9 +409,9 @@ export const listVoiceAuthorWorks = (
     }
   /**
  * ⚠️ 需登录 + content:adult
- * ⭐ sameSeries 按集号升序 (系列内有先后), 只有一集时整组省略 (去掉自己后为空)。
- * ⛔ 【无"同作者"】: author 是多人拼接串, 不是可匹配的维度。
- * @summary 相关 —— 同一系列 / 同题材
+ * ⭐ 不出「同一系列」: 同系列各集由详情的 volumes 给 (与 uraanime / threed 一致)。
+ * ⛔ 【无"同作者"】: author 是多人拼接串, 不是可匹配的维度 (这位作者的其它音声见 /browse/voice/{id}/author-works)。
+ * @summary 相关 —— 同题材
  */
 export const getVoiceRelated = (
     id: number,
@@ -423,10 +423,9 @@ export const getVoiceRelated = (
     }
   /**
  * ⚠️ 需登录 + content:adult
- * ⭐ 2026-10-05 补齐「同一系列」(sameSeries) 与「同一社团」(sameStudio):
- * 数据整理后 studio 全量有值 (网友作品写作者名), 下游补了 ListBySeries / ListByStudio。
- * 同系列按卷号升序 (前編在前)。对应维度无值的作品, 该组不出现 (与其余类型一致)。
- * @summary 相关 —— 同系列 / 同社团 / 同题材
+ * ⭐ 组: 同一社团 (sameStudio) → 同题材 (sameTags)。studio 全量有值 (网友作品写作者名)。
+ * ⭐ 不出「同一系列」: 同系列各卷 (前後編) 由详情的 volumes 给。对应维度无值的作品, 该组不出现 (与其余类型一致)。
+ * @summary 相关 —— 同社团 / 同题材
  */
 export const getThreedRelated = (
     id: number,

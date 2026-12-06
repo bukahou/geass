@@ -111,8 +111,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
   const series = detail.volumes ?? [];
   const queue = (series.length ? series : [card]).map((c) => voiceTrack(c, c.mediaId === card.mediaId ? detail : undefined));
   const hereIndex = Math.max(0, queue.findIndex((tr) => tr.voiceId === card.mediaId));
-  // 同一系列由详情的 volumes 给, related 里的 sameSeries 那组 (给旧客户端留着) 不再重复列
-  const others = related?.groups.filter((g) => g.key !== "sameSeries" && g.items.length) ?? [];
+  const others = related?.groups.filter((g) => g.items.length) ?? [];
   const authors = card.cast ?? [];
   const meta = [
     // 「第 2 集 / 共 3 集」: 集号是后端给的 episodeNo (⛔ 不拿排序位置冒充集号), 总数是同一系列的件数

@@ -174,10 +174,10 @@ func (h *Handler) ListVoiceAuthorWorks(ctx context.Context, req api.ListVoiceAut
 	}), nil
 }
 
-// GetVoiceRelated GET /api/v2/browse/voice/{id}/related — 同一系列 / 同题材。
+// GetVoiceRelated GET /api/v2/browse/voice/{id}/related — 同题材。
 //
 // ⛔ 无"同作者" (要的是「这位作者的其它音声」时用 ListVoiceAuthorWorks, 它按拆开的名字匹配)。
-// ⚠️ sameSeries 与详情的 volumes 重复 (Web 用 volumes), 留着给还在用这一组的客户端。
+// ⭐ 不出「同一系列」: 同系列各集由详情的 volumes 给 (与 uraanime / threed 一致), 两处都出就是同一排作品出现两次。
 func (h *Handler) GetVoiceRelated(ctx context.Context, req api.GetVoiceRelatedRequestObject) (api.GetVoiceRelatedResponseObject, error) {
 	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
 		return nil, err
@@ -187,25 +187,9 @@ func (h *Handler) GetVoiceRelated(ctx context.Context, req api.GetVoiceRelatedRe
 	if err != nil {
 		return nil, err
 	}
-	d := self.Msg.GetDetail()
-	series := d.GetVoice().GetSeries()
-	// 系列 = (出品方, 系列名): 没有出品方也照样带空串 —— 只和没有出品方的同名系列一组 (与详情的 volumes 同一条)
-	studio := d.GetVoice().GetStudio()
-	tagIDs := d.GetTagIds()
+	tagIDs := self.Msg.GetDetail().GetTagIds()
 
 	gs := []group{
-		{
-			key: "sameSeries", label: "同一系列", value: series,
-			field: api.FacetFieldSeries, typ: api.MediaTypeVoice,
-			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
-				r, err := h.media.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx,
-					&voicev1.ListBySeriesRequest{Series: series, Studio: &studio, Page: 1, PageSize: relatedPage}))
-				if err != nil {
-					return nil, err
-				}
-				return shared.CardsFromVoice(r.Msg.GetPage().GetItems()), nil
-			},
-		},
 		{
 			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeVoice, values: int64sToStrs(tagIDs),

@@ -155,18 +155,23 @@ func Test音声出品方清单_门禁与计数(t *testing.T) {
 	}
 }
 
-// related 的「同一系列」按 (出品方, 系列名) 认: 没有出品方也要显式带上空串 (只和没有出品方的同名系列一组)。
-// by-facet 的 series 维度不带出品方 (只按名字, 给旧客户端)。
-func Test音声同一系列_related带出品方而byfacet不带(t *testing.T) {
+// related 不出「同一系列」(同系列各集由详情的 volumes 给), 也就不该去查同系列;
+// by-facet 的 series 维度照旧只按名字、不带出品方 (给旧客户端) —— 同时是 fake 确实记得到调用的对照。
+func Test音声相关_不出同一系列而byfacet照旧(t *testing.T) {
 	v := &fakeVoiceStudio{}
 	h := &Handler{media: &client.MediaClients{Voice: v}}
-	if _, err := h.GetVoiceRelated(adultCtx(), api.GetVoiceRelatedRequestObject{Id: 60}); err != nil {
+	resp, err := h.GetVoiceRelated(adultCtx(), api.GetVoiceRelatedRequestObject{Id: 60})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if v.bySeries == nil || v.bySeries.Studio == nil || v.bySeries.GetStudio() != "" || v.bySeries.GetSeries() != "教师妈妈" {
-		t.Fatalf("related 的同一系列应带出品方 (此处为空串), 实际 %+v", v.bySeries)
+	for _, g := range resp.(api.GetVoiceRelated200JSONResponse).Groups {
+		if g.Key == "sameSeries" {
+			t.Fatalf("related 不该再有 sameSeries 组, 实际 %+v", g)
+		}
 	}
-	v.bySeries = nil
+	if v.bySeries != nil {
+		t.Fatalf("related 不该再查同一系列, 实际查了 %+v", v.bySeries)
+	}
 	req := facetReq(api.MediaTypeVoice, api.FacetFieldSeries)
 	req.Params.Value = "教师妈妈"
 	if _, err := h.BrowseByFacet(adultCtx(), req); err != nil {
