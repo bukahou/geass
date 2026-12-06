@@ -65,20 +65,36 @@ func shouldObserve(r *http.Request) bool {
 //
 // 未初始化 TracerProvider 时 (pkg/otel.Init 未调用或未配 endpoint),
 // otelhttp 读到的是全局 no-op provider, 此处等价于透明转发。
-func withTracing(handler http.Handler) http.Handler {
-	return otelhttp.NewHandler(handler, "",
+//
+// routeNames 为 true 时 span 按路由模板命名 (网关), 见 route.go。
+func withTracing(handler http.Handler, routeNames bool) http.Handler {
+	traced := otelhttp.NewHandler(handler, "",
 		// span name 必须由 formatter 生成 —— otelhttp 的第二个参数是固定字符串,
 		// 直接用会导致【所有 span 同名】, 在 APM 里完全无法区分接口。
-		//
-		// Connect 的 URL 路径天然是 /geass.media.anime.v1.AnimeService/GetByID,
-		// 所以 "Method + Path" 得到的 span name 本身就带完整的服务与方法语义,
-		// 无需额外的 RPC instrumentation 就已可读。
-		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
-			return r.Method + " " + r.URL.Path
-		}),
+		otelhttp.WithSpanNameFormatter(spanName),
 		// 与访问日志共用同一判断, 见 shouldObserve
 		otelhttp.WithFilter(shouldObserve),
 	)
+	if !routeNames {
+		return traced
+	}
+	return withRouteSlot(traced)
+}
+
+// spanName 生成服务端 span 名。
+//
+//   - 按路由模板命名时 (ctx 里有槽, 见 route.go): 方法 + 模板; 还没 / 没有匹配到路由时只用方法。
+//   - 其余 (内部 Connect 服务): 方法 + 路径。Connect 的 URL 路径天然是
+//     /geass.media.anime.v1.AnimeService/GetByID, 本身就带完整的服务与方法语义、不带编号,
+//     无需额外的 RPC instrumentation 就已可读。
+//
+// ⚠️ otelhttp 在分发后若发现请求带了 Pattern 会再调一次本函数重算名字, 所以两种情况都⛔不能读 r.Pattern:
+// 内部服务的 mux 模式只是服务前缀, 网关外层 mux 的模式只是 /api/v2/。
+func spanName(_ string, r *http.Request) string {
+	if slot, ok := routeSlotFrom(r.Context()); ok {
+		return spanNameByRoute(r.Method, slot.route)
+	}
+	return r.Method + " " + r.URL.Path
 }
 
 // Server 是 types.Server 的别名 (调用方用 server.Server 即可)。
@@ -189,16 +205,23 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 	// 注入 span 的旧 ctx, TraceId 恒为空。
 	// 这个错误上线过一次: 日志正常上报但 ClickHouse 里 with_trace 全是 0。
 	// 健康检查在最外层 (见 withHealth): 探针请求不进追踪与访问日志。
-	return srv.Run(ctx, cfg, withHealth(withTracing(withAccessLog(handler))))
+	return srv.Run(ctx, cfg, withHealth(withTracing(withAccessLog(handler), chosen.routeNames)))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。
 type Option func(*runOptions)
 
-// runOptions 是 Option 链的累积结果: 选中的实现, 以及选择过程中的错误。
+// runOptions 是 Option 链的累积结果: 选中的实现, 选择过程中的错误, 以及 span 是否按路由模板命名。
 type runOptions struct {
-	srv Server
-	err error
+	srv        Server
+	err        error
+	routeNames bool
+}
+
+// WithRouteNames 让服务端 span 按路由模板命名 (方法 + 模板, 并设 http.route)。
+// 只对在路由前挂了 RecordRoute 的请求生效; 其余请求 (没匹配到路由) 的 span 名只用方法。见 route.go。
+func WithRouteNames() Option {
+	return func(target *runOptions) { target.routeNames = true }
 }
 
 // WithKind 通过 kind 字符串从 Registry 选实现 (跟 database/sql.Open 一致)。

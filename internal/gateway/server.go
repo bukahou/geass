@@ -79,7 +79,10 @@ type bffServer struct {
 // 与"配置错了但端点还在"相比, 这个失败更直白。
 //
 // perms 用来在 ctx 里装权限解析器: v1 收藏 / 历史按调用者有没有 content:adult 决定门禁与列表范围。
-func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, perms v2shared.PermissionSource, oidc *account.OIDCHandler, logger *slog.Logger) http.Handler {
+//
+// 返回按完整路径模板注册了全部 v1 路由 (含手挂的第三方登录两条) 的 ServeMux ——
+// 上层还拿它查请求落在哪条模板上, 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
+func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, perms v2shared.PermissionSource, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -150,10 +153,11 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		oidc.Register(mux)
 	}
 
-	return gatewayapi.HandlerWithOptions(strictSI, gatewayapi.StdHTTPServerOptions{
+	gatewayapi.HandlerWithOptions(strictSI, gatewayapi.StdHTTPServerOptions{
 		BaseRouter:       mux,
 		ErrorHandlerFunc: bindErr,
 	})
+	return mux
 }
 
 // forwardMetadata 是 strict 中间件: 把 gateway 验签注入的 X-User-Id 等 header
