@@ -45,7 +45,8 @@ import type {
   Season,
   SongLyrics,
   SpotlightCard,
-  TodayPick
+  TodayPick,
+  VoiceStudioList
 } from '../model';
 
 import { orvalMutator } from '../../../core/request';
@@ -133,9 +134,11 @@ export const listVoice = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⭐ 分组、计数、总时长、第一集都在服务端算 —— ⛔ 客户端不要拿音声列表自己按系列分组。
- * 顺序: 集数 DESC, 同数按系列名升序。不分页 (系列数很少, devdb 14 个)。
- * 点一个系列: 用 firstEpisodeId 打开第一集, 或 by-facet (mediaType=voice&field=series&value=<series>) 看全部各集。
- * 单篇 (不成系列的) 用 /browse/voice?singlesOnly=true。
+ * ⭐ 一个系列 = (出品方, 系列名): 不同出品方的同名系列是两个系列。系列的季与类型都看它【第一集】。
+ * 顺序: 集数 DESC, 同数按系列名升序 (再按出品方)。不分页 (系列数很少)。
+ * 点一个系列: 用 firstEpisodeId 打开第一集 (作品页的「同一系列」列出全部各集)。
+ * ⚠️ by-facet (mediaType=voice&field=series) 只按系列名匹配、不分出品方 (给旧客户端), 同名系列会混在一起。
+ * 单篇 (不成系列的) 用 /browse/voice?singlesOnly=true (筛选参数同本端点)。
  * @summary 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
  */
 export const listVoiceSeries = (
@@ -144,6 +147,21 @@ export const listVoiceSeries = (
       return orvalMutator<ListVoiceSeries200>(
       {url: `/api/v2/browse/voice/series`, method: 'GET',
         params
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult
+ * ⭐ 计数与排序都在服务端: 作品数 = 音声的件数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按系列第一集。
+ * 选了某个出品方 / 季之后取数: /browse/voice 与 /browse/voice/series 带 studio / seasonNo;
+ * 没有出品方的那一档 (「其他」) 带 noStudio=true。
+ * @summary 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
+ */
+export const listVoiceStudios = (
+
+ options?: SecondParameter<typeof orvalMutator<VoiceStudioList>>,) => {
+      return orvalMutator<VoiceStudioList>(
+      {url: `/api/v2/browse/voice/studios`, method: 'GET'
     },
       options);
     }
@@ -607,6 +625,8 @@ export const listMediaTags = (
  * ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 以下是明确的:
  *   · voice + tag / author → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
  *   · voice + series → 组内集号正序 (本来就是一个系列)
+ *     ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
+ *       音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
  *   · uraanime / threed + series → 卷号正序 (无卷号的排最后)
  *   · av + series → 发行日正序 (av 没有卷号)
  * ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
@@ -654,6 +674,7 @@ export type ListAnimeBySeasonResult = NonNullable<Awaited<ReturnType<typeof list
 export type ListAnimeAcrossSeasonsResult = NonNullable<Awaited<ReturnType<typeof listAnimeAcrossSeasons>>>
 export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type ListVoiceSeriesResult = NonNullable<Awaited<ReturnType<typeof listVoiceSeries>>>
+export type ListVoiceStudiosResult = NonNullable<Awaited<ReturnType<typeof listVoiceStudios>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>

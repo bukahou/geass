@@ -100,7 +100,7 @@ export interface MediaCard {
   cast?: string[];
   /** 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。 */
   castCount?: number;
-  /** av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。 */
+  /** av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。没有就省略。 */
   maker?: string;
   /**
      * uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
@@ -109,6 +109,11 @@ export interface MediaCard {
   volume?: number;
   /** voice。系列内集号 (上=1 下=2); 单作省略 */
   episodeNo?: number;
+  /**
+     * voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+     * ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
+     */
+  seasonNo?: number;
   /**
      * ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
      * ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。

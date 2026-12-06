@@ -34,7 +34,8 @@ export function VoiceSeriesCard({ item }: { item: VoiceSeries }) {
 export function VoiceSeriesGrid({ items }: { items: VoiceSeries[] | null }) {
   return (
     <div className={s.vgrid}>
-      {items ? items.map((x) => <VoiceSeriesCard key={x.series} item={x} />) : Array.from({ length: 4 }, (_, i) => <BlockSkeleton key={i} height={104} />)}
+      {/* 系列 = (出品方, 系列名): 不同出品方可以有同名系列, key 两者都带 */}
+      {items ? items.map((x) => <VoiceSeriesCard key={`${x.studio ?? ""}#${x.series}`} item={x} />) : Array.from({ length: 4 }, (_, i) => <BlockSkeleton key={i} height={104} />)}
     </div>
   );
 }

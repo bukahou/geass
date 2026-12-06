@@ -717,7 +717,9 @@
       "sub": "{s} シリーズ · {a} 名の作者",
       "series": "シリーズ",
       "seriesSub": "{n} 件 · シリーズ内は話数順",
-      "singles": "単話"
+      "singles": "単話",
+      "studio": "制作元",
+      "otherStudio": "その他"
     },
     "work": {
       "volumes": "このシリーズ",
