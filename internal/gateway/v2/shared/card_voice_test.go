@@ -3,7 +3,7 @@ package shared
 import (
 	"testing"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 )
@@ -46,7 +46,7 @@ func Test卡片_非音声类型不带简介(t *testing.T) {
 	if c := CardFromUraAnime(&uraanimev1.UraAnime{Id: 1, TitleJp: "x", Description: "简介"}); c.Description != nil {
 		t.Fatal("里番卡片不应带 description")
 	}
-	if c := CardFromAlbum(&albumv1.Album{Id: 1, Title: "x", Description: "简介"}); c.Description != nil {
+	if c := CardFromMusicAlbum(&musicv1.Album{Id: 1, Title: "x", Description: "简介"}); c.Description != nil {
 		t.Fatal("专辑卡片不应带 description")
 	}
 }

@@ -6,7 +6,6 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
@@ -130,21 +129,6 @@ func TestCard_AV标题前缀番号(t *testing.T) {
 	}
 }
 
-func TestCard_专辑带歌手(t *testing.T) {
-	c := CardFromAlbum(&albumv1.Album{Id: 1, Title: "止伤雪", Artist: "许嵩"})
-	if c.Artist == nil || *c.Artist != "许嵩" {
-		t.Errorf("artist: want 许嵩, got %v", c.Artist)
-	}
-	if c.MediaType != api.MediaTypeAlbum {
-		t.Errorf("mediaType: want album, got %v", c.MediaType)
-	}
-	// 无歌手时省略, ⛔ 不发空串
-	no := CardFromAlbum(&albumv1.Album{Id: 2, Title: "无名"})
-	if no.Artist != nil {
-		t.Errorf("⛔ artist 为空串时必须省略; 实际 = %q", *no.Artist)
-	}
-}
-
 // nil 输入不得 panic —— 下游返回的切片里可能有 nil 元素。
 func TestCard_nil输入不panic(t *testing.T) {
 	_ = CardFromAnime(nil)
@@ -154,7 +138,7 @@ func TestCard_nil输入不panic(t *testing.T) {
 	_ = CardFromUraAnime(nil)
 	_ = CardFromThreed(nil)
 	_ = CardFromClip(nil)
-	_ = CardFromAlbum(nil)
+	_ = CardFromMusicAlbum(nil)
 	if got := len(CardsFromAnime([]*animev1.Anime{nil, {Id: 1}, nil})); got != 1 {
 		t.Errorf("批量映射应跳过 nil: want 1, got %d", got)
 	}

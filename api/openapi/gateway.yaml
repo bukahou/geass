@@ -49,8 +49,6 @@ tags:
     description: 影视剧资源 (电视剧/电影, 按国家分类)
   - name: tag
     description: 标签字典 (按资源类型分组, 供各资源页面的标签过滤)
-  - name: album
-    description: "音乐专辑 (旧表; album 列表/详情, 详情带音轨)"
   - name: av
     description: AV 资源 (番号 code, 单视频, 按 actress/tag 过滤)
   - name: uraanime
@@ -244,66 +242,6 @@ paths:
       responses:
         '204':
           description: 已记录 (无响应体)
-
-  # ==========================================================================
-  # tag 资源: 标签字典。tag_type 即资源分组 (anime/drama/av/lifan)
-  # ==========================================================================
-
-  /api/albums/random:
-    get:
-      operationId: randomAlbums
-      tags: [album]
-      summary: 随机专辑
-      parameters:
-        - name: limit
-          in: query
-          description: 数量 (默认 12)
-          schema: { type: integer, format: int32, default: 12 }
-      responses:
-        '200':
-          description: 随机专辑列表
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Album'
-
-  /api/albums/query:
-    post:
-      operationId: queryAlbums
-      tags: [album]
-      summary: 专辑可组合筛选 (统一入口)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AlbumQueryInput' }
-      responses:
-        '200':
-          description: 分页列表
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AlbumPage' }
-
-  /api/albums/detail:
-    post:
-      operationId: getAlbumDetailPost
-      tags: [album]
-      summary: 专辑详情 (POST body 版)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AlbumDetailInput' }
-      responses:
-        '200':
-          description: 专辑详情
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AlbumDetail' }
-        '404':
-          $ref: '#/components/responses/NotFound'
 
   # ==========================================================================
   # av 资源: 番号 code, 单视频 (AvDetail 含单 url 无 episodes)。
@@ -2007,83 +1945,6 @@ components:
         id: { type: integer, format: int64 }
 
     AnimeViewInput:
-      type: object
-      required: [id]
-      properties:
-        id: { type: integer, format: int64 }
-
-    Album:
-      type: object
-      description: 音乐专辑元数据
-      required: [id, title, artist, totalTracks, playCount, favoriteCount]
-      properties:
-        id:            { type: integer, format: int64 }
-        title:         { type: string }
-        artist:        { type: string }
-        category:      { type: string }
-        coverUrl:      { type: string, description: 完整 CDN URL }
-        releaseDate:   { type: string, format: date-time, nullable: true }
-        totalTracks:   { type: integer, format: int32 }
-        description:   { type: string }
-        playCount:     { type: integer, format: int64 }
-        favoriteCount: { type: integer, format: int64 }
-        createdAt:     { type: string, format: date-time, nullable: true }
-        updatedAt:     { type: string, format: date-time, nullable: true }
-
-    Track:
-      type: object
-      description: 音轨 (含后端拼好的完整可播放音频 URL)
-      required: [id, albumId, title, url, playCount, favoriteCount]
-      properties:
-        id:            { type: integer, format: int64 }
-        albumId:       { type: integer, format: int64 }
-        title:         { type: string }
-        url:           { type: string, description: 完整音频 URL (后端已拼接) }
-        duration:      { type: integer, format: int32, description: 秒 }
-        trackNum:      { type: integer, format: int32 }
-        lyrics:        { type: string }
-        playCount:     { type: integer, format: int64 }
-        favoriteCount: { type: integer, format: int64 }
-        createdAt:     { type: string, format: date-time, nullable: true }
-
-    AlbumDetail:
-      type: object
-      description: 专辑详情 = 专辑 + 所有音轨
-      required: [album, tracks]
-      properties:
-        album:
-          $ref: '#/components/schemas/Album'
-        tracks:
-          type: array
-          items:
-            $ref: '#/components/schemas/Track'
-
-    AlbumPage:
-      type: object
-      description: 专辑分页列表
-      required: [list, total, page, pageSize, totalPages]
-      properties:
-        list:
-          type: array
-          items:
-            $ref: '#/components/schemas/Album'
-        total:      { type: integer, format: int64 }
-        page:       { type: integer, format: int32 }
-        pageSize:   { type: integer, format: int32 }
-        totalPages: { type: integer, format: int32 }
-
-    # ===== album 重构 Input =====
-    AlbumQueryInput:
-      type: object
-      description: "专辑可组合筛选 (全字段可选, album 无 tag)"
-      properties:
-        category: { type: string, description: 分类 精确 }
-        keyword:  { type: string, description: artist/title 多列模糊 }
-        order:    { type: string, enum: [play, favorite, release] }
-        page:     { type: integer, format: int32 }
-        pageSize: { type: integer, format: int32 }
-
-    AlbumDetailInput:
       type: object
       required: [id]
       properties:

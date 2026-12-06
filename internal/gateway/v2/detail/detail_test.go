@@ -13,11 +13,11 @@ import (
 	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
 	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -97,12 +97,12 @@ func Test分集_单集资源包成一条(t *testing.T) {
 	}
 }
 
-// ⚠️ 曲目号取 track_num 而不是数组下标: 缺号时用下标会让第 5 首显示成第 4 首,
+// ⚠️ 曲目号取专辑里的 position 而不是数组下标: 缺号时用下标会让第 5 首显示成第 4 首,
 // 而那种错没有任何报错。
 func Test分集_曲目用曲目号而非下标(t *testing.T) {
-	got := episodesFromTracks([]*albumv1.Track{
-		{TrackNum: 1, Title: "A", Url: "http://x/1.mp3", Duration: 200},
-		{TrackNum: 5, Title: "E", Url: "http://x/5.mp3", Duration: 300, Lyrics: "词"},
+	got := episodesFromSongs([]*musicv1.Song{
+		{Title: "A", Url: "http://x/1.mp3", Duration: 200, Albums: []*musicv1.AlbumRef{{AlbumId: 9, Position: 1}}},
+		{Title: "E", Url: "http://x/5.mp3", Duration: 300, Lyrics: "词", Albums: []*musicv1.AlbumRef{{AlbumId: 9, Position: 5}}},
 	})
 	if len(got) != 2 {
 		t.Fatalf("应有 2 首, 实际 %d", len(got))

@@ -106,7 +106,7 @@ func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
 func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMiddleware {
 	paths := []string{"/api/auth/login", "/api/auth/register", "/api/auth/register/send-code",
 		"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout"}
-	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/albums", "/api/auth/oidc"}
+	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/auth/oidc"}
 	role := []string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}
 	admin := []string{"/api/admin"}
 	if t != nil {
@@ -179,7 +179,7 @@ func TestRESTAuth_豁免表与生产默认值一致(t *testing.T) {
 	// ⭐ 资源族前缀是【正当用法】, 必须保留: 它们下面整族只读查询都该公开。
 	for _, p := range []string{
 		"/api/anime/query", "/api/anime/used-tags", "/api/movie/ranking",
-		"/api/drama/detail", "/api/albums/query",
+		"/api/drama/detail",
 	} {
 		if !mw.isPublic(p) {
 			t.Errorf("%s 应当公开 (资源族前缀), 却被拒 —— 前端首页会全线 401", p)
@@ -245,7 +245,6 @@ func TestRESTAuth_PublicPrefixes(t *testing.T) {
 	// 真正的 tag 端点是 /api/anime/used-tags、/api/movie/by-tags 等, 由资源族前缀覆盖。
 	for _, p := range []string{
 		"/api/anime/query", "/api/drama/detail", "/api/movie/ranking",
-		"/api/albums/query",    // ⭐ 段边界匹配后, 它必须靠 "/api/albums" 而非蒙对 "/api/album"
 		"/api/anime/used-tags", // 真实的 tag 端点长这样
 		"/api/auth/login",
 	} {
@@ -257,9 +256,8 @@ func TestRESTAuth_PublicPrefixes(t *testing.T) {
 
 // TestRESTAuth_前缀命中必须落在路径段边界 钉住 hasAnyPrefix 的边界语义。
 //
-// ⛔ 纯文本前缀会让 "/api/album" 蒙对 "/api/albums/query" —— 实测那条豁免的
-// 3 个命中【全部】靠这个巧合。它今天不开洞(专辑端点本就该公开), 但反过来
-// 一条本意只覆盖 /api/x 的前缀会悄悄覆盖 /api/xyz 整棵子树。
+// ⛔ 纯文本前缀会让 "/api/x" 蒙对 "/api/xyz/query" —— 一条本意只覆盖 /api/x 的
+// 前缀会悄悄覆盖 /api/xyz 整棵子树。
 func TestRESTAuth_前缀命中必须落在路径段边界(t *testing.T) {
 	mw := NewRESTAuth(stubAuth{}, stubPerms{},
 		nil, []string{"/api/anime"}, nil, nil, nil)

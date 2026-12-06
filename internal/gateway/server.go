@@ -24,7 +24,6 @@ import (
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/admin"
-	"github.com/bukahou/geass/internal/gateway/album"
 	"github.com/bukahou/geass/internal/gateway/anime"
 	"github.com/bukahou/geass/internal/gateway/av"
 	"github.com/bukahou/geass/internal/gateway/client"
@@ -47,7 +46,6 @@ type (
 	animeAPI    = anime.Handler
 	dramaAPI    = drama.Handler
 	tagAPI      = tag.Handler
-	albumAPI    = album.Handler
 	avAPI       = av.Handler
 	uraanimeAPI = uraanime.Handler
 	threedAPI   = threed.Handler
@@ -65,7 +63,6 @@ type bffServer struct {
 	*animeAPI
 	*dramaAPI
 	*tagAPI
-	*albumAPI
 	*avAPI
 	*uraanimeAPI
 	*threedAPI
@@ -91,7 +88,6 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 		animeAPI:    anime.NewHandler(media),
 		dramaAPI:    drama.NewHandler(media),
 		tagAPI:      tag.NewHandler(media),
-		albumAPI:    album.NewHandler(media),
 		avAPI:       av.NewHandler(media),
 		uraanimeAPI: uraanime.NewHandler(media),
 		threedAPI:   threed.NewHandler(media),
