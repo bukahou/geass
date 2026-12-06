@@ -174,8 +174,11 @@ func run() int {
 		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
-	mux.Handle("/api/v2/", corsMW(noStore(restAuthMW.Handler(bffV2)))) // v2 BFF
-	mux.Handle("/api/", corsMW(restAuthMW.Handler(bff)))               // v1 BFF (冻结)
+	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
+	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
+	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
+	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(bffV2))))) // v2 BFF
+	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                 // v1 BFF (冻结)
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
@@ -187,6 +190,7 @@ func run() int {
 		server.Config{Addr: cfg.HTTPPort},
 		limits(mux),
 		server.WithKind(server.Kind(cfg.ServerKind)),
+		server.WithRouteNames(),
 	); err != nil {
 		slog.Error("服务运行失败", "err", err)
 		return 1

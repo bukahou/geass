@@ -55,9 +55,10 @@ func (h *Handler) listFavorites(ctx context.Context, f shared.MeTypeFilter, limi
 
 // AddFavorite POST /api/v2/me/favorites。
 //
-// ⭐ 幂等: 下游对"已收藏"返回 AlreadyExists, 这里吞掉当作成功。
-// ⛔ 不把它透成 409 —— 客户端弱网重试时收到 409 只能再写一遍判断,
+// ⭐ 幂等: 重复收藏同样回 204。favorite 服务本身已幂等 (已收藏时回成功 + already_favorited)。
+// ⛔ 不把"已收藏"透成 409 —— 客户端弱网重试时收到 409 只能再写一遍判断,
 // 而"收藏"这个动作的期望结果是"收藏了", 重复请求的结果完全一样。
+// ⚠️ 仍容忍下游的 AlreadyExists: 滚动发布期间旧版 favorite 还会对"已收藏"报这个错。
 func (h *Handler) AddFavorite(ctx context.Context, req api.AddFavoriteRequestObject) (api.AddFavoriteResponseObject, error) {
 	if req.Body == nil {
 		return nil, badRequest("缺少请求体")
@@ -80,8 +81,9 @@ func (h *Handler) AddFavorite(ctx context.Context, req api.AddFavoriteRequestObj
 
 // RemoveFavorite DELETE /api/v2/me/favorites/{mediaType}/{id}。
 //
-// ⭐ 同样幂等: 下游对"本来就没收藏"返回 NotFound, 这里吞掉。
-// 删除的期望结果是"它不在收藏里", 而重复删除后这一点依然成立。
+// ⭐ 同样幂等: 删除的期望结果是"它不在收藏里", 而重复删除后这一点依然成立。
+// favorite 服务对"本来就没收藏"回成功 + not_favorited;
+// ⚠️ 仍容忍下游的 NotFound: 滚动发布期间旧版 favorite 还会对"本来就没收藏"报这个错。
 func (h *Handler) RemoveFavorite(ctx context.Context, req api.RemoveFavoriteRequestObject) (api.RemoveFavoriteResponseObject, error) {
 	mt, err := downstreamType(req.MediaType)
 	if err != nil {

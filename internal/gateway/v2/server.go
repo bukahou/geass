@@ -78,6 +78,9 @@ type ErrorWriter interface {
 }
 
 // NewHandler 构造 v2 BFF handler。
+//
+// 返回按完整路径模板注册了全部 v2 路由的 ServeMux —— 上层还拿它查请求落在哪条模板上,
+// 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
 func NewHandler(
 	media *client.MediaClients,
 	history historyv1connect.HistoryServiceClient,
@@ -87,7 +90,7 @@ func NewHandler(
 	perms shared.PermissionSource,
 	ew ErrorWriter,
 	logger *slog.Logger,
-) http.Handler {
+) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -109,9 +112,12 @@ func NewHandler(
 			ResponseErrorHandlerFunc: ew.WriteError,
 		},
 	)
-	return api.HandlerWithOptions(strictSI, api.StdHTTPServerOptions{
+	mux := http.NewServeMux()
+	api.HandlerWithOptions(strictSI, api.StdHTTPServerOptions{
+		BaseRouter:       mux,
 		ErrorHandlerFunc: ew.WriteBindError,
 	})
+	return mux
 }
 
 // forwardMetadata 把网关验签注入的 header 存进 ctx。

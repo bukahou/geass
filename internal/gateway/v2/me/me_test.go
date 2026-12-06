@@ -69,6 +69,7 @@ type fakeFavorite struct {
 	last    *favoritev1.ListRequest
 	addErr  error
 	remErr  error
+	noop    bool // 新版下游: 重复操作回成功并带 already_favorited / not_favorited
 	checked []int64
 }
 
@@ -82,13 +83,13 @@ func (f *fakeFavorite) Add(context.Context, *connect.Request[favoritev1.AddReque
 	if f.addErr != nil {
 		return nil, f.addErr
 	}
-	return connect.NewResponse(&favoritev1.AddResponse{}), nil
+	return connect.NewResponse(&favoritev1.AddResponse{AlreadyFavorited: f.noop}), nil
 }
 func (f *fakeFavorite) Remove(context.Context, *connect.Request[favoritev1.RemoveRequest]) (*connect.Response[favoritev1.RemoveResponse], error) {
 	if f.remErr != nil {
 		return nil, f.remErr
 	}
-	return connect.NewResponse(&favoritev1.RemoveResponse{}), nil
+	return connect.NewResponse(&favoritev1.RemoveResponse{NotFavorited: f.noop}), nil
 }
 func (f *fakeFavorite) Toggle(context.Context, *connect.Request[favoritev1.ToggleRequest]) (*connect.Response[favoritev1.ToggleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试不该走到 Toggle"))
@@ -323,18 +324,28 @@ func Test进度_非动漫带集号被拒(t *testing.T) {
 
 // ⭐ 幂等: 重复收藏 / 重复取消都必须是 204。
 // 弱网重试是常态, 让客户端为 409/404 写分支只会到处漏。
+// 新版下游 (成功 + 没有改动的布尔字段) 与旧版下游 (AlreadyExists / NotFound, 滚动发布期间) 都要是 204。
 func Test收藏_重复操作是幂等的(t *testing.T) {
-	h := &Handler{favorite: &fakeFavorite{
-		addErr: connect.NewError(connect.CodeAlreadyExists, errors.New("已收藏")),
-		remErr: connect.NewError(connect.CodeNotFound, errors.New("未收藏")),
-	}}
-	if _, err := h.AddFavorite(context.Background(), api.AddFavoriteRequestObject{
-		Body: &api.MediaRef{MediaType: api.MediaTypeAnime, MediaId: 1}}); err != nil {
-		t.Fatalf("重复收藏应当作成功, 实际 %v", err)
-	}
-	if _, err := h.RemoveFavorite(context.Background(), api.RemoveFavoriteRequestObject{
-		MediaType: api.MediaTypeAnime, Id: 1}); err != nil {
-		t.Fatalf("重复取消应当作成功, 实际 %v", err)
+	for name, f := range map[string]*fakeFavorite{
+		"旧版下游": {
+			addErr: connect.NewError(connect.CodeAlreadyExists, errors.New("已收藏")),
+			remErr: connect.NewError(connect.CodeNotFound, errors.New("未收藏")),
+		},
+		"新版下游": {noop: true},
+	} {
+		h := &Handler{favorite: f}
+		if resp, err := h.AddFavorite(context.Background(), api.AddFavoriteRequestObject{
+			Body: &api.MediaRef{MediaType: api.MediaTypeAnime, MediaId: 1}}); err != nil {
+			t.Fatalf("%s: 重复收藏应当作成功, 实际 %v", name, err)
+		} else if _, ok := resp.(api.AddFavorite204Response); !ok {
+			t.Fatalf("%s: 重复收藏应 204, 实际 %T", name, resp)
+		}
+		if resp, err := h.RemoveFavorite(context.Background(), api.RemoveFavoriteRequestObject{
+			MediaType: api.MediaTypeAnime, Id: 1}); err != nil {
+			t.Fatalf("%s: 重复取消应当作成功, 实际 %v", name, err)
+		} else if _, ok := resp.(api.RemoveFavorite204Response); !ok {
+			t.Fatalf("%s: 重复取消应 204, 实际 %T", name, resp)
+		}
 	}
 	// 对照: 别的错误必须照常抛出 —— 否则上面的"吞掉"会把真故障也吞了。
 	h2 := &Handler{favorite: &fakeFavorite{addErr: connect.NewError(connect.CodeUnavailable, errors.New("下游挂了"))}}

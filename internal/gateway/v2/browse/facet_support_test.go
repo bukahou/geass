@@ -8,7 +8,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass/gen/media/album/v1/albumv1connect"
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
 	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
@@ -41,7 +40,6 @@ func unimplementedMedia(t *testing.T) *client.MediaClients {
 	mux.Handle(voicev1connect.NewVoiceServiceHandler(voicev1connect.UnimplementedVoiceServiceHandler{}))
 	mux.Handle(musicv1connect.NewMusicServiceHandler(musicv1connect.UnimplementedMusicServiceHandler{}))
 	mux.Handle(tagv1connect.NewTagServiceHandler(tagv1connect.UnimplementedTagServiceHandler{}))
-	mux.Handle(albumv1connect.NewAlbumServiceHandler(albumv1connect.UnimplementedAlbumServiceHandler{}))
 	// 网关的下游 client 走 h2c (明文 HTTP/2), 测试服务端也要开着它。
 	srv := httptest.NewUnstartedServer(mux)
 	srv.Config.Protocols = new(http.Protocols)

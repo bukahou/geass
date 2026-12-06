@@ -99,10 +99,10 @@ service FavoriteService {
   // List 分页取收藏, mediaType 留空 = 全部类型
   rpc List(ListRequest) returns (ListResponse);
 
-  // Add 添加收藏 (已存在 → CodeAlreadyExists)
+  // Add 添加收藏。幂等: 已收藏时同样成功, 由 AddResponse.already_favorited 说明这次没有改动。
   rpc Add(AddRequest) returns (AddResponse);
 
-  // Remove 移除收藏 (不存在 → CodeNotFound)
+  // Remove 移除收藏。幂等: 本来就没收藏时同样成功, 由 RemoveResponse.not_favorited 说明这次没有改动。
   rpc Remove(RemoveRequest) returns (RemoveResponse);
 
   // Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
@@ -140,6 +140,10 @@ message AddRequest {
 
 message AddResponse {
   FavoriteStatus status = 1;
+  // true = 调用前就已收藏, 这次没有写入。
+  // ⚠️ 取反向语义是为了零值兼容: 旧版服务不填这个字段, 而它只在真正写入时才回成功,
+  // 所以零值 false (= 这次写入了) 对新旧两版都成立。
+  bool already_favorited = 2;
 }
 
 message RemoveRequest {
@@ -149,6 +153,8 @@ message RemoveRequest {
 
 message RemoveResponse {
   FavoriteStatus status = 1;
+  // true = 调用前就没有这条收藏, 这次没有删除。零值语义与 AddResponse.already_favorited 同理。
+  bool not_favorited = 2;
 }
 
 message ToggleRequest {

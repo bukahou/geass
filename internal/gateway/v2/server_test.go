@@ -67,3 +67,18 @@ func Test未知路径_404(t *testing.T) {
 		t.Fatalf("期望 404, 实际 %d", rec.Code)
 	}
 }
+
+// 给服务端 span 命名用的路由查询 (pkg/server.RecordRoute) 走的就是这张路由表:
+// 带编号的路径查得到完整的路径模板, 表外路径查不到 (span 名只用方法)。
+func Test路由表_可按请求查出路径模板(t *testing.T) {
+	h := NewHandler(nil, nil, nil, nil, nil, nil, &stubErrWriter{}, nil)
+	for path, want := range map[string]string{
+		"/api/v2/browse/movie/30023/related":  "GET /api/v2/browse/movie/{id}/related",
+		"/api/v2/browse/movie/150001/related": "GET /api/v2/browse/movie/{id}/related",
+		"/api/v2/browse/nope":                 "",
+	} {
+		if _, got := h.Handler(httptest.NewRequest(http.MethodGet, path, nil)); got != want {
+			t.Errorf("%s: 模板应为 %q, 实际 %q", path, want, got)
+		}
+	}
+}

@@ -386,12 +386,7 @@ func (s *authService) Logout(ctx context.Context, refreshToken string) error {
 func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error) {
 	out, err := s.sessions.Refresh(ctx, refreshToken)
 	if err != nil {
-		if localauth.CodeOf(err) == localauth.CodeLookupUnavailable {
-			// ⛔ 存储故障不得伪装成凭据失败 —— 否则一次 DB 抖动在监控里
-			// 长得像一大批用户同时重放。
-			return nil, fmt.Errorf("刷新会话失败: %w", err)
-		}
-		return nil, ErrInvalidRefreshToken
+		return nil, refreshFailure(err)
 	}
 
 	uid, perr := binuuid.Parse(out.Session.UserID)
@@ -434,6 +429,20 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 		RefreshToken:     out.NewRefreshToken,
 		RefreshExpiresAt: out.Session.ExpiresAt,
 	}, nil
+}
+
+// refreshFailure 把会话轮换的失败分成「令牌问题」(→ ErrInvalidRefreshToken, 对外 401) 与其它 (内部错误)。
+//
+// 令牌问题 = localauth 的 CodeInvalidCredentials: 令牌无效 / 过期 / 被判定重复使用 / 账号状态不允许续期
+// 都是这一个码 (按类型取码, ⛔ 不比较文案)。
+// ⛔ 其余一律不算令牌问题: 客户端收到 401 会清掉登录, 内部故障 (生成新令牌的随机数失败、存储故障、
+// 模块将来新增的错误) 报成 401 就是把人误登出; 存储故障报成 401 还会让一次 DB 抖动
+// 在监控里长得像一大批用户同时重放。
+func refreshFailure(err error) error {
+	if localauth.CodeOf(err) == localauth.CodeInvalidCredentials {
+		return ErrInvalidRefreshToken
+	}
+	return fmt.Errorf("刷新会话失败: %w", err)
 }
 
 // signRetryDelays 是签发失败后、下一次尝试前的等待 —— 共 len+1 次尝试。

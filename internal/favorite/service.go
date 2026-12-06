@@ -29,15 +29,10 @@ type StatusResult struct {
 	// Status 取值: "added" / "removed" / "" (Check 不返 status)
 	Status      string
 	IsFavorited bool
+	// Unchanged Add / Remove 专用: 调用前就已是目标状态 (已收藏 / 本来没收藏), 这次没有写库。
+	// Add / Remove 是幂等的: 这种情况同样回成功, ⛔ 不靠报错传递「没有改动」。
+	Unchanged bool
 }
-
-// 业务错误 (api 层映射到 connect.Code*)。
-var (
-	// ErrAlreadyFavorited Add 时该 media 已被收藏
-	ErrAlreadyFavorited = errors.New("已收藏, 不可重复添加")
-	// ErrNotFavorited Remove 时该 media 未被收藏
-	ErrNotFavorited = errors.New("收藏不存在")
-)
 
 // Service 是 favorite 资源的业务层接口。
 type Service interface {
@@ -112,7 +107,7 @@ func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, 
 		return nil, err
 	}
 	if existing != nil {
-		return nil, ErrAlreadyFavorited
+		return &StatusResult{Status: "added", IsFavorited: true, Unchanged: true}, nil
 	}
 
 	f := &Favorite{
@@ -123,7 +118,7 @@ func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, 
 	if err := s.repo.Insert(ctx, f); err != nil {
 		// 查完到写入之间被另一个请求抢先写进 (唯一键冲突) = 已经收藏, ⛔ 不是内部错误
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return nil, ErrAlreadyFavorited
+			return &StatusResult{Status: "added", IsFavorited: true, Unchanged: true}, nil
 		}
 		return nil, err
 	}
@@ -141,7 +136,7 @@ func (s *service) Remove(ctx context.Context, userID binuuid.ID, mediaType strin
 		return nil, err
 	}
 	if rows == 0 {
-		return nil, ErrNotFavorited
+		return &StatusResult{Status: "removed", IsFavorited: false, Unchanged: true}, nil
 	}
 
 	result := &StatusResult{

@@ -21,9 +21,9 @@ const MetadataKeyUserID = identity.HeaderUserID
 
 // API 是 FavoriteService 的 gRPC handler 层。
 //
+// Add / Remove 幂等: 已收藏 / 本来没收藏时同样成功, 响应的 already_favorited / not_favorited 说明这次没有改动。
+//
 // 错误映射约定:
-//   - service.ErrAlreadyFavorited → CodeAlreadyExists (HTTP 409)
-//   - service.ErrNotFavorited → CodeNotFound (HTTP 404)
 //   - mediaType 不在白名单 → CodeInvalidArgument (HTTP 400)
 //   - metadata 缺 user_id → CodeUnauthenticated (HTTP 401)
 //   - DB 错误 → CodeInternal (HTTP 500)
@@ -80,14 +80,11 @@ func (a *API) Add(ctx context.Context, req *connect.Request[favoritev1.AddReques
 	}
 
 	result, err := a.svc.Add(ctx, userID, mediaType, req.Msg.GetMediaId())
-	if errors.Is(err, ErrAlreadyFavorited) {
-		return nil, connect.NewError(connect.CodeAlreadyExists, err)
-	}
 	if err != nil {
 		return nil, internalErr(err)
 	}
 
-	resp := connect.NewResponse(&favoritev1.AddResponse{Status: statusToProto(result)})
+	resp := connect.NewResponse(&favoritev1.AddResponse{Status: statusToProto(result), AlreadyFavorited: result.Unchanged})
 	return resp, nil
 }
 
@@ -103,14 +100,11 @@ func (a *API) Remove(ctx context.Context, req *connect.Request[favoritev1.Remove
 	}
 
 	result, err := a.svc.Remove(ctx, userID, mediaType, req.Msg.GetMediaId())
-	if errors.Is(err, ErrNotFavorited) {
-		return nil, connect.NewError(connect.CodeNotFound, err)
-	}
 	if err != nil {
 		return nil, internalErr(err)
 	}
 
-	resp := connect.NewResponse(&favoritev1.RemoveResponse{Status: statusToProto(result)})
+	resp := connect.NewResponse(&favoritev1.RemoveResponse{Status: statusToProto(result), NotFavorited: result.Unchanged})
 	return resp, nil
 }
 

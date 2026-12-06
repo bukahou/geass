@@ -19,7 +19,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass/gen/media/album/v1/albumv1connect"
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
 	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
@@ -39,15 +38,13 @@ type MediaClients struct {
 	Anime    animev1connect.AnimeServiceClient
 	Drama    dramav1connect.DramaServiceClient
 	Tag      tagv1connect.TagServiceClient
-	Album    albumv1connect.AlbumServiceClient
 	Av       avv1connect.AVServiceClient
 	UraAnime uraanimev1connect.UraAnimeServiceClient
 	Threed   threedv1connect.ThreedServiceClient
 	Clip     clipv1connect.ClipServiceClient
 	Movie    moviev1connect.MovieServiceClient
 	Voice    voicev1connect.VoiceServiceClient
-	// Music 读【新表】music_* (2026-09-16 起 v2 的音乐走它)。
-	// ⚠️ Album 仍在, 读旧表 albums/tracks, 只给 v1 (web)。旧表以后随 web 重构一起退役。
+	// Music 读 music_* 表 (音乐的唯一来源)。
 	Music musicv1connect.MusicServiceClient
 }
 
@@ -58,7 +55,6 @@ func NewMediaClients(baseURL string) *MediaClients {
 		Anime:    animev1connect.NewAnimeServiceClient(httpClient, baseURL),
 		Drama:    dramav1connect.NewDramaServiceClient(httpClient, baseURL),
 		Tag:      tagv1connect.NewTagServiceClient(httpClient, baseURL),
-		Album:    albumv1connect.NewAlbumServiceClient(httpClient, baseURL),
 		Av:       avv1connect.NewAVServiceClient(httpClient, baseURL),
 		UraAnime: uraanimev1connect.NewUraAnimeServiceClient(httpClient, baseURL),
 		Threed:   threedv1connect.NewThreedServiceClient(httpClient, baseURL),
