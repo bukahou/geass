@@ -372,6 +372,9 @@ func CardFromVoice(v *voicev1.Voice) api.MediaCard {
 	}
 	c.Series = strPtr(v.GetSeries())
 	c.EpisodeNo = intPtr(v.GetEpisodeNo())
+	// 出品方放 maker (与 threed 的工作室同一个字段); 季号的显示名由客户端本地化。没有就省略。
+	c.Maker = strPtr(v.GetStudio())
+	c.SeasonNo = intPtr(v.GetSeason())
 	c.Description = strPtr(v.GetDescription())
 	// 取值直接用下游字面量 (契约枚举与库里的取值同一组); 空串省略。
 	if t := v.GetVoiceType(); t != "" {

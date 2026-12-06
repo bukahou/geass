@@ -43,17 +43,24 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[voicev1.ListBy
 
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[voicev1.ListByOrderRequest]) (*connect.Response[voicev1.ListByOrderResponse], error) {
 	m := req.Msg
-	f := ListFilter{VoiceType: m.GetVoiceType(), SinglesOnly: m.GetSinglesOnly()}
+	f := ListFilter{VoiceType: m.GetVoiceType(), SinglesOnly: m.GetSinglesOnly(),
+		Scope: Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()}}
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), f, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, scopeErr(err)
 	}
 	return connect.NewResponse(&voicev1.ListByOrderResponse{Page: pageToProto(p)}), nil
 }
 
 func (a *API) ListBySeries(ctx context.Context, req *connect.Request[voicev1.ListBySeriesRequest]) (*connect.Response[voicev1.ListBySeriesResponse], error) {
 	m := req.Msg
-	p, err := a.svc.ListBySeries(ctx, m.GetSeries(), m.GetTagIds(), int(m.GetPage()), int(m.GetPageSize()))
+	// studio 是 proto3 optional: 给了 (含空串) 才按 (出品方, 系列名) 认, 不给只按名字
+	var studio *string
+	if m.Studio != nil {
+		v := m.GetStudio()
+		studio = &v
+	}
+	p, err := a.svc.ListBySeries(ctx, m.GetSeries(), studio, m.GetTagIds(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(err)
 	}
@@ -79,18 +86,25 @@ func (a *API) ListAuthorOthers(ctx context.Context, req *connect.Request[voicev1
 }
 
 func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListSeriesRequest]) (*connect.Response[voicev1.ListSeriesResponse], error) {
-	items, err := a.svc.ListSeries(ctx, req.Msg.GetVoiceType())
+	m := req.Msg
+	list, err := a.svc.ListSeries(ctx, SeriesFilter{VoiceType: m.GetVoiceType(),
+		Scope: Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()}})
+	if err != nil {
+		return nil, scopeErr(err)
+	}
+	groups := make([]*voicev1.SeriesGroup, 0, len(list.Groups))
+	for _, g := range list.Groups {
+		groups = append(groups, &voicev1.SeriesGroup{Studio: g.Studio, Season: g.Season, Items: seriesToProto(g.Items)})
+	}
+	return connect.NewResponse(&voicev1.ListSeriesResponse{Items: seriesToProto(list.Items), Groups: groups}), nil
+}
+
+func (a *API) ListStudios(ctx context.Context, _ *connect.Request[voicev1.ListStudiosRequest]) (*connect.Response[voicev1.ListStudiosResponse], error) {
+	list, err := a.svc.ListStudios(ctx)
 	if err != nil {
 		return nil, internalErr(err)
 	}
-	out := make([]*voicev1.SeriesSummary, 0, len(items))
-	for _, x := range items {
-		out = append(out, &voicev1.SeriesSummary{
-			Series: x.Series, Author: x.Author, EpisodeCount: int32(x.EpisodeCount),
-			TotalDurationSec: int32(x.TotalDurationSec), FirstEpisodeId: x.FirstEpisodeID,
-		})
-	}
-	return connect.NewResponse(&voicev1.ListSeriesResponse{Items: out}), nil
+	return connect.NewResponse(studioListToProto(list)), nil
 }
 
 func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[voicev1.SearchByKeywordRequest]) (*connect.Response[voicev1.SearchByKeywordResponse], error) {
@@ -125,6 +139,14 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[voicev
 
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
+}
+
+// scopeErr 筛选不合法 → InvalidArgument, 其余 → Internal。
+func scopeErr(err error) error {
+	if errors.Is(err, ErrInvalidScope) {
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	return internalErr(err)
 }
 
 // ============ 维度统计 ============

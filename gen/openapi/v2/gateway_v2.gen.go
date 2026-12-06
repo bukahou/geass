@@ -1359,7 +1359,7 @@ type MediaCard struct {
 	// IsCompleted anime / drama
 	IsCompleted *bool `json:"isCompleted,omitempty"`
 
-	// Maker av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。
+	// Maker av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。没有就省略。
 	Maker   *string `json:"maker,omitempty"`
 	MediaId int64   `json:"mediaId"`
 
@@ -1412,6 +1412,10 @@ type MediaCard struct {
 	// ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
 	// (2026-11-09 加, 配合 /browse/{mediaType}/released)
 	ReleaseDate *string `json:"releaseDate,omitempty"`
+
+	// SeasonNo voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+	// ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
+	SeasonNo *int `json:"seasonNo,omitempty"`
 
 	// Series voice / uraanime / threed 的系列名; 没有系列的省略。
 	// ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
@@ -1976,7 +1980,7 @@ type SpotlightCard struct {
 	// IsCompleted anime / drama
 	IsCompleted *bool `json:"isCompleted,omitempty"`
 
-	// Maker av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。
+	// Maker av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。没有就省略。
 	Maker   *string `json:"maker,omitempty"`
 	MediaId int64   `json:"mediaId"`
 
@@ -2029,6 +2033,10 @@ type SpotlightCard struct {
 	// ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
 	// (2026-11-09 加, 配合 /browse/{mediaType}/released)
 	ReleaseDate *string `json:"releaseDate,omitempty"`
+
+	// SeasonNo voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+	// ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
+	SeasonNo *int `json:"seasonNo,omitempty"`
 
 	// Series voice / uraanime / threed 的系列名; 没有系列的省略。
 	// ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
@@ -2178,7 +2186,17 @@ type UpdateItem struct {
 // UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 type UserStatus string
 
-// VoiceSeries 音声的一个系列 (两集以上)。
+// VoiceSeasonCount defines model for VoiceSeasonCount.
+type VoiceSeasonCount struct {
+	// SeasonNo 季号 (出品方内), 原样作为 seasonNo 参数
+	SeasonNo int `json:"seasonNo"`
+
+	// SeriesCount 第一集在这一季的系列个数
+	SeriesCount int `json:"seriesCount"`
+	WorkCount   int `json:"workCount"`
+}
+
+// VoiceSeries 音声的一个系列 (两集以上)。⭐ 系列 = (出品方, 系列名): 不同出品方可能有同名系列, 客户端区分两个系列时两者都要看。
 type VoiceSeries struct {
 	// Author 第一集的作者串 (多人时原样拼接, 如「小烟、小琳」; ⛔ 客户端不要切分)。可能是空串。
 	Author       string `json:"author"`
@@ -2187,11 +2205,59 @@ type VoiceSeries struct {
 	// FirstEpisodeId 第一集 (集号最小) 的 id, 可直接打开
 	FirstEpisodeId int64 `json:"firstEpisodeId"`
 
-	// Series 系列名, 原样作为 by-facet 的 value (field=series)
+	// SeasonNo 第一集的季号 (出品方内); 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+	SeasonNo *int `json:"seasonNo,omitempty"`
+
+	// Series 系列名, 原样作为 by-facet 的 value (field=series)。
+	// ⚠️ by-facet 只按系列名匹配、不分出品方 (见 /browse/by-facet)。
 	Series string `json:"series"`
+
+	// Studio 出品方; 没有就省略。
+	Studio *string `json:"studio,omitempty"`
 
 	// TotalDurationSeconds 各集时长之和 (秒)
 	TotalDurationSeconds int `json:"totalDurationSeconds"`
+}
+
+// VoiceSeriesGroup 音声系列清单按「出品方 · 季」分的一组。
+type VoiceSeriesGroup struct {
+	Items []VoiceSeries `json:"items"`
+
+	// SeasonNo 季号; 没有季的组省略。
+	SeasonNo *int `json:"seasonNo,omitempty"`
+
+	// Studio 出品方; 没有出品方的组省略。
+	Studio *string `json:"studio,omitempty"`
+}
+
+// VoiceStudio defines model for VoiceStudio.
+type VoiceStudio struct {
+	// Seasons 季从小到大, 只列有季号的; 这个出品方没有分季时为空数组。
+	Seasons []VoiceSeasonCount `json:"seasons"`
+
+	// SeriesCount 成系列 (两集以上) 的个数
+	SeriesCount int `json:"seriesCount"`
+
+	// Studio 出品方名, 原样作为 /browse/voice 与 /browse/voice/series 的 studio 参数
+	Studio string `json:"studio"`
+
+	// WorkCount 作品数 (成系列与单篇都算)
+	WorkCount int `json:"workCount"`
+}
+
+// VoiceStudioCount 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
+type VoiceStudioCount struct {
+	SeriesCount int `json:"seriesCount"`
+	WorkCount   int `json:"workCount"`
+}
+
+// VoiceStudioList 音声的出品方清单 (分类页的出品方 / 季胶囊)。
+type VoiceStudioList struct {
+	// Items 有出品方的, 作品数从多到少 (同数按名字)。
+	Items []VoiceStudio `json:"items"`
+
+	// NoStudio 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
+	NoStudio VoiceStudioCount `json:"noStudio"`
 }
 
 // VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
@@ -2247,6 +2313,15 @@ type Permission = string
 
 // UserId defines model for UserId.
 type UserId = openapi_types.UUID
+
+// VoiceNoStudioFilter defines model for VoiceNoStudioFilter.
+type VoiceNoStudioFilter = bool
+
+// VoiceSeasonFilter defines model for VoiceSeasonFilter.
+type VoiceSeasonFilter = int
+
+// VoiceStudioFilter defines model for VoiceStudioFilter.
+type VoiceStudioFilter = string
 
 // Related defines model for Related.
 type Related = RelatedResult
@@ -2415,6 +2490,18 @@ type ListVoiceParams struct {
 	// ⭐ 与 /browse/voice/series 互补: 成系列 = 两集以上, 两边用同一个门槛, 不重不漏。
 	// 缺省 / false = 不过滤。排序不变。
 	SinglesOnly *bool `form:"singlesOnly,omitempty" json:"singlesOnly,omitempty"`
+
+	// Studio 可选。只要这个出品方的 (精确匹配, 取值用 /browse/voice/studios 给的 studio 原样)。⭐ 不传 = 不过滤。
+	// ⛔ 与 noStudio=true 同时给 → 400。
+	Studio *VoiceStudioFilter `form:"studio,omitempty" json:"studio,omitempty"`
+
+	// SeasonNo 可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+	// 单篇按自己的季, 系列按它【第一集】的季。
+	SeasonNo *VoiceSeasonFilter `form:"seasonNo,omitempty" json:"seasonNo,omitempty"`
+
+	// NoStudio 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
+	// ⛔ 与 studio 同时给 → 400。
+	NoStudio *VoiceNoStudioFilter `form:"noStudio,omitempty" json:"noStudio,omitempty"`
 }
 
 // ListVoiceParamsVoiceType defines parameters for ListVoice.
@@ -2424,6 +2511,18 @@ type ListVoiceParamsVoiceType string
 type ListVoiceSeriesParams struct {
 	// VoiceType 可选, 同 /browse/voice 的 voiceType; 系列按它【第一集】的类型判。
 	VoiceType *ListVoiceSeriesParamsVoiceType `form:"voiceType,omitempty" json:"voiceType,omitempty"`
+
+	// Studio 可选。只要这个出品方的 (精确匹配, 取值用 /browse/voice/studios 给的 studio 原样)。⭐ 不传 = 不过滤。
+	// ⛔ 与 noStudio=true 同时给 → 400。
+	Studio *VoiceStudioFilter `form:"studio,omitempty" json:"studio,omitempty"`
+
+	// SeasonNo 可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+	// 单篇按自己的季, 系列按它【第一集】的季。
+	SeasonNo *VoiceSeasonFilter `form:"seasonNo,omitempty" json:"seasonNo,omitempty"`
+
+	// NoStudio 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
+	// ⛔ 与 studio 同时给 → 400。
+	NoStudio *VoiceNoStudioFilter `form:"noStudio,omitempty" json:"noStudio,omitempty"`
 }
 
 // ListVoiceSeriesParamsVoiceType defines parameters for ListVoiceSeries.
@@ -2789,6 +2888,9 @@ type ServerInterface interface {
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(w http.ResponseWriter, r *http.Request, params ListVoiceSeriesParams)
+	// 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
+	// (GET /api/v2/browse/voice/studios)
+	ListVoiceStudios(w http.ResponseWriter, r *http.Request)
 	// 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
 	// (GET /api/v2/browse/voice/{id}/author-works)
 	ListVoiceAuthorWorks(w http.ResponseWriter, r *http.Request, id MediaId, params ListVoiceAuthorWorksParams)
@@ -4093,6 +4195,45 @@ func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "studio" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "studio", r.URL.Query(), &params.Studio, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "studio"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "studio", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seasonNo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "seasonNo", r.URL.Query(), &params.SeasonNo, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seasonNo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seasonNo", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "noStudio" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "noStudio", r.URL.Query(), &params.NoStudio, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "noStudio"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noStudio", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoice(w, r, params)
 	}))
@@ -4132,8 +4273,67 @@ func (siw *ServerInterfaceWrapper) ListVoiceSeries(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "studio" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "studio", r.URL.Query(), &params.Studio, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "studio"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "studio", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seasonNo" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "seasonNo", r.URL.Query(), &params.SeasonNo, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seasonNo"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seasonNo", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "noStudio" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "noStudio", r.URL.Query(), &params.NoStudio, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "noStudio"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noStudio", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoiceSeries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListVoiceStudios operation middleware
+func (siw *ServerInterfaceWrapper) ListVoiceStudios(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVoiceStudios(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5991,6 +6191,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/series", wrapper.ListVoiceSeries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/studios", wrapper.ListVoiceStudios)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/author-works", wrapper.ListVoiceAuthorWorks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/rated", wrapper.ListRatedByType)
@@ -7271,6 +7472,13 @@ type ListVoiceSeriesResponseObject interface {
 }
 
 type ListVoiceSeries200JSONResponse struct {
+	// Groups 同一批系列按「出品方 · 季」分组, 分组与顺序都由服务端定, ⛔ 客户端不要自己分组或重排:
+	//   · 出品方按作品数从多到少 (同数按名字), 没有出品方的组最后
+	//   · 同一出品方内季从小到大, 没有季的组最后
+	//   · 组内顺序同 items
+	Groups []VoiceSeriesGroup `json:"groups"`
+
+	// Items 平铺清单 (顺序见上)。
 	Items []VoiceSeries `json:"items"`
 }
 
@@ -7292,6 +7500,44 @@ type ListVoiceSeriesdefaultJSONResponse struct {
 }
 
 func (response ListVoiceSeriesdefaultJSONResponse) VisitListVoiceSeriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoiceStudiosRequestObject struct {
+}
+
+type ListVoiceStudiosResponseObject interface {
+	VisitListVoiceStudiosResponse(w http.ResponseWriter) error
+}
+
+type ListVoiceStudios200JSONResponse VoiceStudioList
+
+func (response ListVoiceStudios200JSONResponse) VisitListVoiceStudiosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVoiceStudiosdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListVoiceStudiosdefaultJSONResponse) VisitListVoiceStudiosResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -9025,6 +9271,9 @@ type StrictServerInterface interface {
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(ctx context.Context, request ListVoiceSeriesRequestObject) (ListVoiceSeriesResponseObject, error)
+	// 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
+	// (GET /api/v2/browse/voice/studios)
+	ListVoiceStudios(ctx context.Context, request ListVoiceStudiosRequestObject) (ListVoiceStudiosResponseObject, error)
 	// 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
 	// (GET /api/v2/browse/voice/{id}/author-works)
 	ListVoiceAuthorWorks(ctx context.Context, request ListVoiceAuthorWorksRequestObject) (ListVoiceAuthorWorksResponseObject, error)
@@ -9915,6 +10164,30 @@ func (sh *strictHandler) ListVoiceSeries(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListVoiceSeriesResponseObject); ok {
 		if err := validResponse.VisitListVoiceSeriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVoiceStudios operation middleware
+func (sh *strictHandler) ListVoiceStudios(w http.ResponseWriter, r *http.Request) {
+	var request ListVoiceStudiosRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListVoiceStudios(ctx, request.(ListVoiceStudiosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVoiceStudios")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVoiceStudiosResponseObject); ok {
+		if err := validResponse.VisitListVoiceStudiosResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

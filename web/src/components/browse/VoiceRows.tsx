@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 行列表 (音声): 声纹 · 标题 · 作者 / 第几集 · 时长。two = 两栏 (单篇、作者的作品); groups = 同一系列连在一起时上面一行系列名。
+ * 行列表 (音声): 声纹 · 标题 · 作者 / 第几集 · 时长。two = 两栏 (单篇、作者的作品); groups = 同一系列连在一起时上面一行系列名;
+ * studio = 副标题再带「出品方 · 第 N 季」(有就带; 音声分类页的单篇)。
  *
  * ⭐ 音声没有封面, 用海报网格只会是一排空白 —— 哪个类型用行列表由分区配置 (TypeSource.homeAs) 决定, 这里只管画。
  * ⭐ 顺序是后端给的, 这里只在系列变化处插一行标题, ⛔ 不重排。
@@ -17,13 +18,16 @@ import { VoiceArt } from "@/components/voice/VoiceArt";
 import b from "./Browse.module.css";
 import s from "./VoiceRows.module.css";
 
-export function RowList({ items, current, two, groups }: { items: MediaCard[] | null; current?: number; two?: boolean; groups?: boolean }) {
+export function RowList({ items, current, two, groups, studio }: { items: MediaCard[] | null; current?: number; two?: boolean; groups?: boolean; studio?: boolean }) {
   const t = useTranslations("voice");
+  const tw = useTranslations("work");
   if (!items) return <BlockSkeleton height={260} />;
   return (
     <ol className={cn(s.rows, two && s.two)}>
       {items.map((v, i) => {
-        const newGroup = groups && v.series && v.series !== items[i - 1]?.series;
+        // 系列 = (出品方, 系列名): 出品方 (maker) 变了也算换组
+        const prev = items[i - 1];
+        const newGroup = groups && v.series && (v.series !== prev?.series || v.maker !== prev?.maker);
         return (
           <Fragment key={v.mediaId}>
             {newGroup && <li className={s.grp}>{v.series}</li>}
@@ -34,7 +38,16 @@ export function RowList({ items, current, two, groups }: { items: MediaCard[] | 
                 </span>
                 <span style={{ minWidth: 0 }}>
                   <h4>{v.title}</h4>
-                  <p>{[v.author, v.episodeNo ? t("episodeNo", { n: v.episodeNo }) : null].filter(Boolean).join(" · ")}</p>
+                  <p>
+                    {[
+                      v.author,
+                      v.episodeNo ? t("episodeNo", { n: v.episodeNo }) : null,
+                      studio ? v.maker : null,
+                      studio && v.seasonNo ? tw("count.seasonNumber", { n: v.seasonNo }) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                 </span>
                 <span className={s.du}>{clock(v.durationSeconds)}</span>
               </Link>
@@ -47,7 +60,7 @@ export function RowList({ items, current, two, groups }: { items: MediaCard[] | 
 }
 
 /** 无限滚动的行列表 (单篇 / 某位作者 / 某个系列) */
-export function InfiniteRows({ loadPage, two, groups }: { loadPage: LoadPage; two?: boolean; groups?: boolean }) {
+export function InfiniteRows({ loadPage, two, groups, studio }: { loadPage: LoadPage; two?: boolean; groups?: boolean; studio?: boolean }) {
   const t = useTranslations("browse");
   const { items, status, fetchNext } = useInfiniteCards(loadPage);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -63,7 +76,7 @@ export function InfiniteRows({ loadPage, two, groups }: { loadPage: LoadPage; tw
   if (status === "done" && items.length === 0) return <SectionEmpty title={t("grid.empty")} />;
   return (
     <>
-      <RowList items={items} two={two} groups={groups} />
+      <RowList items={items} two={two} groups={groups} studio={studio} />
       <div ref={sentinel} aria-hidden style={{ height: 1 }} />
       {status === "failed" && <SectionFailure onRetry={fetchNext} />}
       {status === "done" && <p className={b.note}>{t("grid.end")}</p>}

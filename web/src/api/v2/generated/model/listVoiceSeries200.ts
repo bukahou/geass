@@ -10,7 +10,16 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { VoiceSeries } from './voiceSeries';
+import type { VoiceSeriesGroup } from './voiceSeriesGroup';
 
 export type ListVoiceSeries200 = {
+  /** 平铺清单 (顺序见上)。 */
   items: VoiceSeries[];
+  /**
+     * 同一批系列按「出品方 · 季」分组, 分组与顺序都由服务端定, ⛔ 客户端不要自己分组或重排:
+     *   · 出品方按作品数从多到少 (同数按名字), 没有出品方的组最后
+     *   · 同一出品方内季从小到大, 没有季的组最后
+     *   · 组内顺序同 items
+     */
+  groups: VoiceSeriesGroup[];
 };

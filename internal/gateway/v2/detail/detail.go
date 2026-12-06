@@ -219,7 +219,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetUraAnime()
 		return core{
 			card: shared.CardFromUraAnime(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
-			profile: uraAnimeProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries()),
+			profile: uraAnimeProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries(), ""),
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(), resolution: x.GetResolution(),
 			facets: facets(
 				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
@@ -239,7 +239,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetThreed()
 		return core{
 			card: shared.CardFromThreed(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
-			profile: threedProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries()),
+			profile: threedProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries(), ""),
 			episodes: episodesFromThreed(d.GetEpisodes()), stills: d.GetStillUrls(),
 			// ⭐ 2026-10-05 下游补了 ListByStudio / ListBySeries (精确匹配), chip 点得动了。
 			// studio 对网友作品是作者名, 所以标签写「社团 / 作者」而不是「工作室」。
@@ -297,7 +297,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		x := d.GetVoice()
 		return core{
 			card: shared.CardFromVoice(x), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
-			volumes:  h.seriesVolumes(ctx, mt, x.GetSeries()),
+			volumes:  h.seriesVolumes(ctx, mt, x.GetSeries(), x.GetStudio()),
 			episodes: singleEpisode(d.GetUrl()),
 			// ⛔ 无 author facet: 多人拼接串, 点进去匹配不到任何东西。
 			// ⚠️ series 用 facet() 单值: 下游精确匹配整串。
@@ -453,7 +453,9 @@ const volumesMax = 50
 //
 // 不到两卷 (只有本卷) 时不给: 一卷的「系列」没有可列的东西, 相关作品那边也不会出同系列一组。
 // ⚠️ 取不到时省略 (记降级日志), ⛔ 不让作品页失败 —— 与 myState 的降级同一条规矩。
-func (h *Handler) seriesVolumes(ctx context.Context, mt api.MediaType, series string) []api.MediaCard {
+// voiceStudio 只对 voice 有意义: 音声的系列 = (出品方, 系列名), 空串 = 没有出品方 (照样作为条件带下去);
+// 这一点与 by-facet 不同 (那边只按名字)。
+func (h *Handler) seriesVolumes(ctx context.Context, mt api.MediaType, series, voiceStudio string) []api.MediaCard {
 	if series == "" {
 		return nil
 	}
@@ -476,7 +478,8 @@ func (h *Handler) seriesVolumes(ctx context.Context, mt api.MediaType, series st
 	case api.MediaTypeVoice:
 		// 集号正序、没有集号的排最后 —— 下游排好 (voice.episodeOrder), 客户端照这个顺序列与成播放队列
 		var r *connect.Response[voicev1.ListBySeriesResponse]
-		if r, err = m.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListBySeriesRequest{Series: series, Page: 1, PageSize: volumesMax})); err == nil {
+		if r, err = m.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListBySeriesRequest{
+			Series: series, Studio: &voiceStudio, Page: 1, PageSize: volumesMax})); err == nil {
 			cards = shared.CardsFromVoice(r.Msg.GetPage().GetItems())
 		}
 	default:

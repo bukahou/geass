@@ -18,12 +18,15 @@ type Repository interface {
 	// ⚠️ 过滤条件全为零值 = 不过滤 (向后兼容)。
 	ListOrderBy(ctx context.Context, orderBy OrderField, f ListFilter, offset, limit int) ([]*Voice, int64, error)
 	// ListBySeries / ListByAuthor: tagIDs 非空时再按标签 AND 筛。
-	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
+	// ListBySeries 的 studio: 非 nil (含空串 = 没有出品方) 时按 (出品方, 系列名) 认; nil = 只按系列名。
+	ListBySeries(ctx context.Context, series string, studio *string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
 	ListByAuthor(ctx context.Context, author string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
-	// ListByAnyAuthor 作者串里含 names 任一位的, 去掉 excludeID 与系列 excludeSeries 的各集 (作品页「其它音声」)。
-	ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, excludeSeries string, offset, limit int) ([]*Voice, int64, error)
-	// ListSeriesEpisodes 有系列名的全部音声的窄行 (系列清单的素材), 按 (series, episode_no, id) 排。
+	// ListByAnyAuthor 作者串里含 names 任一位的, 去掉 excludeID 与系列 exclude 的各集 (作品页「其它音声」)。
+	ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, int64, error)
+	// ListSeriesEpisodes 有系列名的全部音声的窄行 (系列清单的素材), 按 (出品方, 系列名, 集号, id) 排。
 	ListSeriesEpisodes(ctx context.Context) ([]SeriesEpisode, error)
+	// ListStudioSeasonCounts 每个 (出品方, 季) 的作品数 (出品方清单与系列分组的素材)。
+	ListStudioSeasonCounts(ctx context.Context) ([]StudioSeasonCount, error)
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
@@ -55,14 +58,25 @@ var orderLatest = shared.StableOrder(string(OrderByCreatedAt))
 //
 // ⭐ 解法: 排序单位从「一集」换成「一个系列」——
 // 最近加的那个系列排最前, 但你从第 1 集开始读。单作视为只有一件的组, 自然混在组序里。
+// ⭐ 系列 = (出品方, 系列名) (见 SeriesKey): 别家的同名系列是另一组。
 //
 // ⚠️⚠️ 末尾那个 voice.id ASC 是【第二稳定键】, ⛔ 不能省:
 // 没有它, 同刻导入的行在组内顺序任意, 而本端点是 offset 游标分页 ⇒ 翻页会跳行或重复。
 // (与当初给 recentCards 补 id DESC 是同一件事。)
 //
 // ⛔ JOIN 只挂在【取数】那一侧, ⛔ 不挂在 Count 上: 计数不需要它, 挂上去白算一次聚合。
-const seriesGroupJoin = "LEFT JOIN (SELECT series, MAX(created_at) AS mx, MAX(id) AS mid " +
-	"FROM voice WHERE series IS NOT NULL AND series <> '' GROUP BY series) g ON g.series = voice.series"
+const seriesGroupJoin = "LEFT JOIN (SELECT " + studioKeyInner + " AS studio_key, series, MAX(created_at) AS mx, MAX(id) AS mid " +
+	"FROM voice WHERE series IS NOT NULL AND series <> '' GROUP BY " + seriesKeyInner + ") g " +
+	"ON g.series = voice.series AND g.studio_key = " + studioKey
+
+// 小系列身份 (出品方, 系列名) 在 SQL 里的写法 —— 分组、门槛、同一系列、「其它音声」共用这一份。
+// ⭐ NULL 与空串都算「没有出品方」, 归成同一个空串键 (Go 侧读出来也都是空串)。
+// studioKey 用于主查询 (带表名, 防 JOIN 下歧义); *Inner 用于子查询 (只指子查询自己的 voice)。
+const (
+	studioKey      = "COALESCE(voice.studio, '')"
+	studioKeyInner = "COALESCE(studio, '')"
+	seriesKeyInner = studioKeyInner + ", series"
+)
 
 const seriesGroupedOrder = "IFNULL(g.mx, voice.created_at) DESC, IFNULL(g.mid, voice.id) DESC, " + episodeOrder
 
@@ -125,7 +139,7 @@ func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, erro
 // ⚠️ orderBy 入参【当前被忽略】: 契约上只有"最新入库在前"这一种, 而它现在的单位是系列。
 // ⛔ 谁要加第二种排序, 请在 proto 里加枚举值并在这里分支, 不要悄悄改这一条的含义。
 func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, f ListFilter, offset, limit int) ([]*Voice, int64, error) {
-	q := applyVoiceType(r.selectVoice(ctx), f.VoiceType)
+	q := applyScope(applyVoiceType(r.selectVoice(ctx), f.VoiceType), f.Scope)
 	if f.SinglesOnly {
 		q = q.Where(singlesOnlyWhere)
 	}
@@ -136,13 +150,28 @@ func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, f ListFilter
 type ListFilter struct {
 	VoiceType   string // audio_drama / hanmai
 	SinglesOnly bool   // 只要不成系列的单篇
+	Scope              // 出品方 / 季
 }
 
-// singlesOnlyWhere 不成系列的单篇: 没有系列名, 或它的系列只有这一集。
+// applyScope 挂上出品方 / 季过滤 (每集按自己的列)。零值 = 不加任何条件。⚠️ 调用前已 Validate。
+func applyScope(q *gorm.DB, sc Scope) *gorm.DB {
+	if sc.Studio != "" {
+		q = q.Where("voice.studio = ?", sc.Studio)
+	}
+	if sc.NoStudio {
+		q = q.Where("(voice.studio IS NULL OR voice.studio = '')")
+	}
+	if sc.Season != 0 {
+		q = q.Where("voice.season = ?", sc.Season)
+	}
+	return q
+}
+
+// singlesOnlyWhere 不成系列的单篇: 没有系列名, 或它的系列 (出品方, 系列名) 只有这一集。
 // ⭐ 「成系列 = 两集以上」与 ListSeries 的门槛是同一条 (seriesMinEpisodes), 两边互补、不重不漏。
-var singlesOnlyWhere = "voice.series IS NULL OR voice.series = '' OR voice.series IN " +
-	"(SELECT series FROM voice WHERE series IS NOT NULL AND series <> '' GROUP BY series HAVING COUNT(*) < " +
-	strconv.Itoa(seriesMinEpisodes) + ")"
+var singlesOnlyWhere = "voice.series IS NULL OR voice.series = '' OR (" + studioKey + ", voice.series) IN " +
+	"(SELECT " + seriesKeyInner + " FROM voice WHERE series IS NOT NULL AND series <> '' GROUP BY " + seriesKeyInner +
+	" HAVING COUNT(*) < " + strconv.Itoa(seriesMinEpisodes) + ")"
 
 // dimColumns 各维度落在哪一列、怎么匹配 —— ListBy<维度>、维度统计、维度页说明共用这一份。
 //
@@ -169,8 +198,12 @@ var summarySource = shared.SummarySource{
 //
 // ⚠️ 精确而非 LIKE: 系列名是从文件名解析出来的完整串, 子串匹配会把
 // 「女友的露出和调教」与「女友的露出和调教 第七部」混成一个系列。
-func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error) {
+// studio 非 nil 时再对上出品方 (小系列的身份); nil 只按名字 —— by-facet 的 series 维度要这个旧行为。
+func (r *repository) ListBySeries(ctx context.Context, series string, studio *string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error) {
 	base := dimColumns[shared.DimSeries].Where(r.selectVoice(ctx), series)
+	if studio != nil {
+		base = base.Where(studioKey+" = ?", *studio)
+	}
 	base = shared.WhereHasAllTags(base, r.db, "voice_tags", "voice_id", "voice.id", tagIDs)
 	return r.listAndCount(base, offset, limit, episodeOrder)
 }
@@ -182,19 +215,21 @@ func (r *repository) ListByAuthor(ctx context.Context, author string, tagIDs []i
 	return r.listAndCountGrouped(base, offset, limit)
 }
 
-// ListByAnyAuthor 作者串里含 names 任一位的音声, 不含 excludeID 与系列 excludeSeries 的各集 (excludeSeries 空 = 只排除 excludeID);
+// ListByAnyAuthor 作者串里含 names 任一位的音声, 不含 excludeID 与系列 exclude (出品方, 系列名) 的各集 (系列名空 = 只排除 excludeID);
 // 排序同全部音声。匹配每个名字的方式与 ListByAuthor 同一个 (dimColumns 的作者列)。
-func (r *repository) ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, excludeSeries string, offset, limit int) ([]*Voice, int64, error) {
+func (r *repository) ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, int64, error) {
 	base := dimColumns[shared.DimAuthor].WhereAny(r.selectVoice(ctx), names).Where("voice.id <> ?", excludeID)
-	if excludeSeries != "" {
-		base = base.Where("(voice.series IS NULL OR voice.series <> ?)", excludeSeries)
+	if exclude.Series != "" {
+		base = base.Where("(voice.series IS NULL OR voice.series <> ? OR "+studioKey+" <> ?)", exclude.Series, exclude.Studio)
 	}
 	return r.listAndCountGrouped(base, offset, limit)
 }
 
-// SeriesEpisode 系列清单用的一集 (窄行)。
+// SeriesEpisode 系列清单用的一集 (窄行)。出品方 NULL 读成空串、季 NULL 读成 0。
 type SeriesEpisode struct {
 	ID          int64  `gorm:"column:id"`
+	Studio      string `gorm:"column:studio"`
+	Season      int32  `gorm:"column:season"`
 	Series      string `gorm:"column:series"`
 	EpisodeNo   int32  `gorm:"column:episode_no"`
 	Author      string `gorm:"column:author"`
@@ -202,16 +237,35 @@ type SeriesEpisode struct {
 	VoiceType   string `gorm:"column:voice_type"`
 }
 
-// ListSeriesEpisodes 见接口注释。一条 SQL 读六个短列 (音声全表百余行), 分组在 service 里做。
+// ListSeriesEpisodes 见接口注释。一条 SQL 读八个短列 (音声全表百余行), 分组在 service 里做。
 func (r *repository) ListSeriesEpisodes(ctx context.Context) ([]SeriesEpisode, error) {
 	var out []SeriesEpisode
 	err := r.db.WithContext(ctx).
 		Table("voice").
-		Select("id, series, COALESCE(episode_no, 0) AS episode_no, COALESCE(author, '') AS author, " +
+		Select("id, " + studioKey + " AS studio, COALESCE(season, 0) AS season, series, " +
+			"COALESCE(episode_no, 0) AS episode_no, COALESCE(author, '') AS author, " +
 			"COALESCE(duration_sec, 0) AS duration_sec, COALESCE(voice_type, '') AS voice_type").
 		Where("series IS NOT NULL AND series <> ''").
-		Order("voice.series ASC, " + episodeOrder).
+		Order(studioKey + " ASC, voice.series ASC, " + episodeOrder).
 		Find(&out).Error
+	return out, err
+}
+
+// StudioSeasonCount 一个 (出品方, 季) 的作品数。出品方空串 = 没有出品方, 季 0 = 没有季。
+type StudioSeasonCount struct {
+	Studio string `gorm:"column:studio"`
+	Season int32  `gorm:"column:season"`
+	Works  int    `gorm:"column:works"`
+}
+
+// ListStudioSeasonCounts 见接口注释。全表一次聚合 (几百行), 排序在 service 里做。
+func (r *repository) ListStudioSeasonCounts(ctx context.Context) ([]StudioSeasonCount, error) {
+	var out []StudioSeasonCount
+	err := r.db.WithContext(ctx).
+		Table("voice").
+		Select(studioKey + " AS studio, COALESCE(voice.season, 0) AS season, COUNT(*) AS works").
+		Group(studioKey + ", COALESCE(voice.season, 0)").
+		Scan(&out).Error
 	return out, err
 }
 

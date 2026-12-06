@@ -17,7 +17,7 @@ func TestSummarizeSeries(t *testing.T) {
 		{ID: 41, Series: "D", EpisodeNo: 1, Author: "小烟儿", DurationSec: 10, VoiceType: "hanmai"},
 		{ID: 42, Series: "D", EpisodeNo: 2, Author: "小烟儿", DurationSec: 10, VoiceType: "hanmai"},
 	}
-	got := summarizeSeries(eps, "")
+	got := summarizeSeries(eps, SeriesFilter{})
 	want := []SeriesSummary{
 		{Series: "B", Author: "点心", EpisodeCount: 3, TotalDurationSec: 300, FirstEpisodeID: 21},
 		{Series: "A", Author: "小烟、小琳", EpisodeCount: 2, TotalDurationSec: 900, FirstEpisodeID: 11},
@@ -26,7 +26,7 @@ func TestSummarizeSeries(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("系列清单不符\ngot  %+v\nwant %+v", got, want)
 	}
-	if got := summarizeSeries(eps, "hanmai"); len(got) != 1 || got[0].Series != "D" {
+	if got := summarizeSeries(eps, SeriesFilter{VoiceType: "hanmai"}); len(got) != 1 || got[0].Series != "D" {
 		t.Fatalf("类型过滤不符: %+v", got)
 	}
 }

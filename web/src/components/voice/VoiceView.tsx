@@ -4,7 +4,7 @@
  * 音声作品页 /private/voice/{id} —— 纯音频, ⛔ 不用视频播放器:
  *
  *   ┌ 深色头部 (一片声纹 + 强调色的光) ──────────────────────┐
- *   │ ┌大声纹┐  音声 · 系列名                                   │
+ *   │ ┌大声纹┐  音声 · 出品方 · 第 N 季 · 系列名                  │
  *   │ │(按 id)│  作品名                                          │
  *   │ └──────┘  作者 · 第 2 集 / 共 3 集 · 31 分钟 · 有声剧         │
  *   │           [▶ 播放（按系列顺序）] [+ 加入播放列表]           │
@@ -18,6 +18,8 @@
  *   ⛔ 不为建队列把每一集的详情都拉一遍。
  * ⭐ 同一系列 = 详情的 volumes (后端排好: 集号正序, 缺集号的排最后, 含本集), ⛔ 前端不重排。
  * ⭐ 作者一个名字一个链接 (卡片的 cast = 后端按「、」拆开的名字; author 是原样的拼接串, ⛔ 不在前端切)。
+ * ⭐ 出品方 (卡片的 maker) 与季链接到音声分类页并选好筛选 (见 private/voice/voiceScope);
+ *   系列名不是链接 —— 同页下方就列着整个系列 (按出品方 + 系列名认的, 见详情的 volumes)。
  */
 import Link from "next/link";
 import { ListPlus, Play } from "lucide-react";
@@ -30,6 +32,7 @@ import { cn } from "@/components/desk/cn";
 import { RowList } from "@/components/browse/VoiceRows";
 import { privateDomain } from "@/components/browse/domains";
 import { Wave } from "@/components/private/heads/PrivateHead";
+import { voiceScopeHref } from "@/components/private/voice/voiceScope";
 import { useCrumbs } from "@/components/shell/chrome";
 import { facetHref } from "@/components/shell/routes";
 import { WorkActions, useWorkToggles } from "@/components/work/WorkActions";
@@ -127,10 +130,26 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
           <div className={s.info}>
             <span className={s.kind}>
               <Link href={privateDomain.browseHref("voice")}>{t("label")}</Link>
+              {card.maker && (
+                <>
+                  <i className={s.sep} aria-hidden />
+                  <Link href={voiceScopeHref({ studio: card.maker })}>{card.maker}</Link>
+                </>
+              )}
+              {card.seasonNo && (
+                <>
+                  <i className={s.sep} aria-hidden />
+                  {card.maker ? (
+                    <Link href={voiceScopeHref({ studio: card.maker, seasonNo: card.seasonNo })}>{tw("count.seasonNumber", { n: card.seasonNo })}</Link>
+                  ) : (
+                    <span>{tw("count.seasonNumber", { n: card.seasonNo })}</span>
+                  )}
+                </>
+              )}
               {card.series && (
                 <>
                   <i className={s.sep} aria-hidden />
-                  <Link href={facetHref("voice", "series", card.series)}>{card.series}</Link>
+                  <span>{card.series}</span>
                 </>
               )}
             </span>
