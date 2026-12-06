@@ -2,6 +2,9 @@ package browse
 
 import (
 	"context"
+	"errors"
+
+	"connectrpc.com/connect"
 
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
@@ -34,13 +37,18 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	if p.VoiceType != nil {
 		voiceType = string(*p.VoiceType)
 	}
+	sc, err := voiceScopeOf(p.Studio, p.SeasonNo, p.NoStudio)
+	if err != nil {
+		return nil, err
+	}
 	// singlesOnly 同理: 不传 = 零值 = 下游不加条件。成系列的门槛在下游。
 	r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
 		OrderBy:     voicev1.OrderField_ORDER_FIELD_CREATED_AT,
 		Page:        page,
 		PageSize:    size,
 		VoiceType:   voiceType,
-		SinglesOnly: p.SinglesOnly != nil && *p.SinglesOnly}))
+		SinglesOnly: p.SinglesOnly != nil && *p.SinglesOnly,
+		Studio:      sc.studio, Season: sc.season, NoStudio: sc.noStudio}))
 	if err != nil {
 		return nil, err
 	}
@@ -51,31 +59,94 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	}), nil
 }
 
-// ListVoiceSeries GET /api/v2/browse/voice/series —— 成系列 (两集以上) 的系列清单。
+// ListVoiceSeries GET /api/v2/browse/voice/series —— 成系列 (两集以上) 的系列清单与「出品方 · 季」分组。
 //
-// ⭐ 分组、计数、总时长、第一集都在下游 (voice.ListSeries); ⛔ 客户端不拿音声列表自己分组。
+// ⭐ 分组、排序、计数、总时长、第一集都在下游 (voice.ListSeries); ⛔ 客户端不拿音声列表自己分组。
 // ⛔ 门禁在取数之前 (与 ListVoice 同理, 两道独立的防线)。
 func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRequestObject) (api.ListVoiceSeriesResponseObject, error) {
 	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
 		return nil, err
 	}
+	p := req.Params
 	var voiceType string
-	if req.Params.VoiceType != nil {
-		voiceType = string(*req.Params.VoiceType)
+	if p.VoiceType != nil {
+		voiceType = string(*p.VoiceType)
 	}
-	r, err := h.media.Voice.ListSeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListSeriesRequest{
-		VoiceType: voiceType}))
+	sc, err := voiceScopeOf(p.Studio, p.SeasonNo, p.NoStudio)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]api.VoiceSeries, 0, len(r.Msg.GetItems()))
-	for _, x := range r.Msg.GetItems() {
-		items = append(items, api.VoiceSeries{
+	r, err := h.media.Voice.ListSeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListSeriesRequest{
+		VoiceType: voiceType, Studio: sc.studio, Season: sc.season, NoStudio: sc.noStudio}))
+	if err != nil {
+		return nil, err
+	}
+	groups := make([]api.VoiceSeriesGroup, 0, len(r.Msg.GetGroups()))
+	for _, g := range r.Msg.GetGroups() {
+		groups = append(groups, api.VoiceSeriesGroup{
+			Studio: shared.OptStr(g.GetStudio()), SeasonNo: shared.OptInt(g.GetSeason()), Items: voiceSeriesOf(g.GetItems())})
+	}
+	return api.ListVoiceSeries200JSONResponse{Items: voiceSeriesOf(r.Msg.GetItems()), Groups: groups}, nil
+}
+
+func voiceSeriesOf(xs []*voicev1.SeriesSummary) []api.VoiceSeries {
+	out := make([]api.VoiceSeries, 0, len(xs))
+	for _, x := range xs {
+		out = append(out, api.VoiceSeries{
 			Series: x.GetSeries(), Author: x.GetAuthor(), EpisodeCount: int(x.GetEpisodeCount()),
 			TotalDurationSeconds: int(x.GetTotalDurationSec()), FirstEpisodeId: x.GetFirstEpisodeId(),
+			Studio: shared.OptStr(x.GetStudio()), SeasonNo: shared.OptInt(x.GetSeason()),
 		})
 	}
-	return api.ListVoiceSeries200JSONResponse{Items: items}, nil
+	return out
+}
+
+// ListVoiceStudios GET /api/v2/browse/voice/studios —— 出品方 → 季的清单与计数 (分类页的出品方 / 季胶囊)。
+//
+// ⭐ 计数与排序都在下游 (voice.ListStudios); 网关只做门禁与形状翻译。⛔ 门禁在取数之前。
+func (h *Handler) ListVoiceStudios(ctx context.Context, _ api.ListVoiceStudiosRequestObject) (api.ListVoiceStudiosResponseObject, error) {
+	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
+		return nil, err
+	}
+	r, err := h.media.Voice.ListStudios(ctx, client.NewMediaRequest(ctx, &voicev1.ListStudiosRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.VoiceStudio, 0, len(r.Msg.GetItems()))
+	for _, st := range r.Msg.GetItems() {
+		seasons := make([]api.VoiceSeasonCount, 0, len(st.GetSeasons()))
+		for _, se := range st.GetSeasons() {
+			seasons = append(seasons, api.VoiceSeasonCount{SeasonNo: int(se.GetSeason()), WorkCount: int(se.GetWorkCount()), SeriesCount: int(se.GetSeriesCount())})
+		}
+		items = append(items, api.VoiceStudio{Studio: st.GetStudio(), WorkCount: int(st.GetWorkCount()), SeriesCount: int(st.GetSeriesCount()), Seasons: seasons})
+	}
+	return api.ListVoiceStudios200JSONResponse{Items: items, NoStudio: api.VoiceStudioCount{
+		WorkCount: int(r.Msg.GetNoStudioWorkCount()), SeriesCount: int(r.Msg.GetNoStudioSeriesCount())}}, nil
+}
+
+// voiceScope 出品方 / 季筛选的下游形状。
+type voiceScope struct {
+	studio   string
+	season   int32
+	noStudio bool
+}
+
+// voiceScopeOf 把查询参数翻成下游字段。不传 = 零值 = 下游不加条件。
+// ⭐ seasonNo < 1 在这里就挡掉 (契约的 minimum: 1; 下游的 0 表示「不过滤」, 传下去会被当成没给);
+// studio 与 noStudio 同时给由下游判 (InvalidArgument, 执行方自己守门)。
+func voiceScopeOf(studio *string, seasonNo *int, noStudio *bool) (voiceScope, error) {
+	var sc voiceScope
+	if studio != nil {
+		sc.studio = *studio
+	}
+	if seasonNo != nil {
+		if *seasonNo < 1 {
+			return voiceScope{}, connect.NewError(connect.CodeInvalidArgument, errors.New("seasonNo 必须 ≥ 1"))
+		}
+		sc.season = int32(*seasonNo)
+	}
+	sc.noStudio = noStudio != nil && *noStudio
+	return sc, nil
 }
 
 // ListVoiceAuthorWorks GET /api/v2/browse/voice/{id}/author-works —— 作品页「这位作者的其它音声」。
@@ -118,6 +189,8 @@ func (h *Handler) GetVoiceRelated(ctx context.Context, req api.GetVoiceRelatedRe
 	}
 	d := self.Msg.GetDetail()
 	series := d.GetVoice().GetSeries()
+	// 系列 = (出品方, 系列名): 没有出品方也照样带空串 —— 只和没有出品方的同名系列一组 (与详情的 volumes 同一条)
+	studio := d.GetVoice().GetStudio()
 	tagIDs := d.GetTagIds()
 
 	gs := []group{
@@ -126,7 +199,7 @@ func (h *Handler) GetVoiceRelated(ctx context.Context, req api.GetVoiceRelatedRe
 			field: api.FacetFieldSeries, typ: api.MediaTypeVoice,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Voice.ListBySeries(ctx, client.NewMediaRequest(ctx,
-					&voicev1.ListBySeriesRequest{Series: series, Page: 1, PageSize: relatedPage}))
+					&voicev1.ListBySeriesRequest{Series: series, Studio: &studio, Page: 1, PageSize: relatedPage}))
 				if err != nil {
 					return nil, err
 				}

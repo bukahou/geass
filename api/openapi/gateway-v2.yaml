@@ -491,6 +491,9 @@ paths:
             ⭐ 与 /browse/voice/series 互补: 成系列 = 两集以上, 两边用同一个门槛, 不重不漏。
             缺省 / false = 不过滤。排序不变。
           schema: { type: boolean, default: false }
+        - { $ref: '#/components/parameters/VoiceStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceSeasonFilter' }
+        - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
       responses:
         '200':
           description: OK
@@ -507,9 +510,11 @@ paths:
       description: |
         ⚠️ 需登录 + content:adult
         ⭐ 分组、计数、总时长、第一集都在服务端算 —— ⛔ 客户端不要拿音声列表自己按系列分组。
-        顺序: 集数 DESC, 同数按系列名升序。不分页 (系列数很少, devdb 14 个)。
-        点一个系列: 用 firstEpisodeId 打开第一集, 或 by-facet (mediaType=voice&field=series&value=<series>) 看全部各集。
-        单篇 (不成系列的) 用 /browse/voice?singlesOnly=true。
+        ⭐ 一个系列 = (出品方, 系列名): 不同出品方的同名系列是两个系列。系列的季与类型都看它【第一集】。
+        顺序: 集数 DESC, 同数按系列名升序 (再按出品方)。不分页 (系列数很少)。
+        点一个系列: 用 firstEpisodeId 打开第一集 (作品页的「同一系列」列出全部各集)。
+        ⚠️ by-facet (mediaType=voice&field=series) 只按系列名匹配、不分出品方 (给旧客户端), 同名系列会混在一起。
+        单篇 (不成系列的) 用 /browse/voice?singlesOnly=true (筛选参数同本端点)。
       parameters:
         - name: voiceType
           in: query
@@ -518,6 +523,9 @@ paths:
           schema:
             type: string
             enum: [audio_drama, hanmai]
+        - { $ref: '#/components/parameters/VoiceStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceSeasonFilter' }
+        - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
       responses:
         '200':
           description: OK
@@ -525,11 +533,38 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, groups]
                 properties:
                   items:
                     type: array
+                    description: 平铺清单 (顺序见上)。
                     items: { $ref: '#/components/schemas/VoiceSeries' }
+                  groups:
+                    type: array
+                    description: |
+                      同一批系列按「出品方 · 季」分组, 分组与顺序都由服务端定, ⛔ 客户端不要自己分组或重排:
+                        · 出品方按作品数从多到少 (同数按名字), 没有出品方的组最后
+                        · 同一出品方内季从小到大, 没有季的组最后
+                        · 组内顺序同 items
+                    items: { $ref: '#/components/schemas/VoiceSeriesGroup' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/voice/studios:
+    get:
+      operationId: listVoiceStudios
+      tags: [browse]
+      summary: 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ 计数与排序都在服务端: 作品数 = 音声的件数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按系列第一集。
+        选了某个出品方 / 季之后取数: /browse/voice 与 /browse/voice/series 带 studio / seasonNo;
+        没有出品方的那一档 (「其他」) 带 noStudio=true。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceStudioList' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/album/random:
@@ -1226,6 +1261,8 @@ paths:
         ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 以下是明确的:
           · voice + tag / author → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
           · voice + series → 组内集号正序 (本来就是一个系列)
+            ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
+              音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
           · uraanime / threed + series → 卷号正序 (无卷号的排最后)
           · av + series → 发行日正序 (av 没有卷号)
         ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
@@ -2082,6 +2119,30 @@ components:
         不透明游标, 由服务端生成, 客户端原样带回。
         ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
       schema: { type: string, maxLength: 512 }
+    VoiceStudioFilter:
+      name: studio
+      in: query
+      required: false
+      description: |
+        可选。只要这个出品方的 (精确匹配, 取值用 /browse/voice/studios 给的 studio 原样)。⭐ 不传 = 不过滤。
+        ⛔ 与 noStudio=true 同时给 → 400。
+      schema: { type: string, maxLength: 64 }
+    VoiceSeasonFilter:
+      name: seasonNo
+      in: query
+      required: false
+      description: |
+        可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+        单篇按自己的季, 系列按它【第一集】的季。
+      schema: { type: integer, minimum: 1 }
+    VoiceNoStudioFilter:
+      name: noStudio
+      in: query
+      required: false
+      description: |
+        可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
+        ⛔ 与 studio 同时给 → 400。
+      schema: { type: boolean, default: false }
     MediaId:
       name: id
       in: path
@@ -2622,16 +2683,75 @@ components:
 
     VoiceSeries:
       type: object
-      description: 音声的一个系列 (两集以上)。
+      description: |
+        音声的一个系列 (两集以上)。⭐ 系列 = (出品方, 系列名): 不同出品方可能有同名系列, 客户端区分两个系列时两者都要看。
       required: [series, author, episodeCount, totalDurationSeconds, firstEpisodeId]
       properties:
-        series: { type: string, description: '系列名, 原样作为 by-facet 的 value (field=series)' }
+        series:
+          type: string
+          description: |
+            系列名, 原样作为 by-facet 的 value (field=series)。
+            ⚠️ by-facet 只按系列名匹配、不分出品方 (见 /browse/by-facet)。
         author:
           type: string
           description: 第一集的作者串 (多人时原样拼接, 如「小烟、小琳」; ⛔ 客户端不要切分)。可能是空串。
         episodeCount: { type: integer, minimum: 2 }
         totalDurationSeconds: { type: integer, description: 各集时长之和 (秒) }
         firstEpisodeId: { type: integer, format: int64, description: '第一集 (集号最小) 的 id, 可直接打开' }
+        studio: { type: string, description: '出品方; 没有就省略。' }
+        seasonNo: { type: integer, description: '第一集的季号 (出品方内); 没有就省略。显示名 (「第 N 季」) 由客户端本地化。' }
+
+    VoiceSeriesGroup:
+      type: object
+      description: 音声系列清单按「出品方 · 季」分的一组。
+      required: [items]
+      properties:
+        studio: { type: string, description: '出品方; 没有出品方的组省略。' }
+        seasonNo: { type: integer, description: '季号; 没有季的组省略。' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VoiceSeries' }
+
+    VoiceStudioList:
+      type: object
+      description: 音声的出品方清单 (分类页的出品方 / 季胶囊)。
+      required: [items, noStudio]
+      properties:
+        items:
+          type: array
+          description: 有出品方的, 作品数从多到少 (同数按名字)。
+          items: { $ref: '#/components/schemas/VoiceStudio' }
+        noStudio:
+          $ref: '#/components/schemas/VoiceStudioCount'
+          # 描述写在这里会被 $ref 吞掉 (OpenAPI 3.0), 见 VoiceStudioCount
+
+    VoiceStudioCount:
+      type: object
+      description: 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
+      required: [workCount, seriesCount]
+      properties:
+        workCount: { type: integer }
+        seriesCount: { type: integer }
+
+    VoiceStudio:
+      type: object
+      required: [studio, workCount, seriesCount, seasons]
+      properties:
+        studio: { type: string, description: '出品方名, 原样作为 /browse/voice 与 /browse/voice/series 的 studio 参数' }
+        workCount: { type: integer, description: '作品数 (成系列与单篇都算)' }
+        seriesCount: { type: integer, description: '成系列 (两集以上) 的个数' }
+        seasons:
+          type: array
+          description: 季从小到大, 只列有季号的; 这个出品方没有分季时为空数组。
+          items: { $ref: '#/components/schemas/VoiceSeasonCount' }
+
+    VoiceSeasonCount:
+      type: object
+      required: [seasonNo, workCount, seriesCount]
+      properties:
+        seasonNo: { type: integer, description: '季号 (出品方内), 原样作为 seasonNo 参数' }
+        workCount: { type: integer }
+        seriesCount: { type: integer, description: '第一集在这一季的系列个数' }
 
     TagRef:
       type: object
@@ -3075,13 +3195,18 @@ components:
           description: 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。
         maker:
           type: string
-          description: 'av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。'
+          description: 'av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。没有就省略。'
         volume:
           type: integer
           description: |
             uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
             ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
         episodeNo:       { type: integer, description: voice。系列内集号 (上=1 下=2); 单作省略 }
+        seasonNo:
+          type: integer
+          description: |
+            voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+            ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
         description:
           type: string
           description: |
