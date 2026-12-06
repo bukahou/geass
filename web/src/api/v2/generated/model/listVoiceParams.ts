@@ -12,6 +12,9 @@
 import type { CursorParameter } from './cursorParameter';
 import type { LimitParameter } from './limitParameter';
 import type { ListVoiceVoiceType } from './listVoiceVoiceType';
+import type { VoiceNoStudioFilterParameter } from './voiceNoStudioFilterParameter';
+import type { VoiceSeasonFilterParameter } from './voiceSeasonFilterParameter';
+import type { VoiceStudioFilterParameter } from './voiceStudioFilterParameter';
 
 export type ListVoiceParams = {
   /**
@@ -42,10 +45,20 @@ export type ListVoiceParams = {
    */
   singlesOnly?: boolean;
   /**
-   * 可选。只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 by-facet 的 field=author 同一条件)。
-   * 值取自 /browse/voice/top-facets?field=author 的 value, 原样带回。
-   * @minLength 1
-   * @maxLength 100
+   * 可选。只要这个出品方的 (精确匹配, 取值用 /browse/voice/studios 给的 studio 原样)。⭐ 不传 = 不过滤。
+   * ⛔ 与 noStudio=true 同时给 → 400。
+   * @maxLength 64
    */
-  author?: string;
+  studio?: VoiceStudioFilterParameter;
+  /**
+   * 可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+   * 单篇按自己的季, 系列按它【第一集】的季。
+   * @minimum 1
+   */
+  seasonNo?: VoiceSeasonFilterParameter;
+  /**
+   * 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
+   * ⛔ 与 studio 同时给 → 400。
+   */
+  noStudio?: VoiceNoStudioFilterParameter;
 };

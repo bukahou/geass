@@ -17,6 +17,14 @@ import (
 // 列表不带类型时只查调用者能看到的类型; 取消收藏与是否已收藏的查询不设门 (不暴露作品内容)。
 // 冻结的 v1 入口门禁与 v2 同级。
 
+// v1 的重复收藏 / 取消不存在的收藏对外是 409 / 404 (冻结的 v1 契约行为)。
+// favorite 服务本身是幂等的 (回成功 + already_favorited / not_favorited), 由这里映射回 v1 的错误;
+// 下游直接回 AlreadyExists / NotFound 的情形 (滚动发布期间的旧版 favorite) 原样透出, 结果相同。
+var (
+	errAlreadyFavorited = errors.New("已收藏, 不可重复添加")
+	errNotFavorited     = errors.New("收藏不存在")
+)
+
 type Handler struct {
 	svc *Service
 }
@@ -46,22 +54,28 @@ func (h *Handler) AddFavorite(ctx context.Context, request api.AddFavoriteReques
 	if err := v2shared.RequireAdultDownstream(ctx, request.Body.MediaType); err != nil {
 		return nil, err
 	}
-	st, err := h.svc.Add(ctx, request.Body.MediaType, request.Body.MediaId)
+	resp, err := h.svc.Add(ctx, request.Body.MediaType, request.Body.MediaId)
 	if err != nil {
 		return nil, err
 	}
-	return api.AddFavorite200JSONResponse(toStatusDTO(st)), nil
+	if resp.GetAlreadyFavorited() {
+		return nil, connect.NewError(connect.CodeAlreadyExists, errAlreadyFavorited)
+	}
+	return api.AddFavorite200JSONResponse(toStatusDTO(resp.GetStatus())), nil
 }
 
 func (h *Handler) RemoveFavorite(ctx context.Context, request api.RemoveFavoriteRequestObject) (api.RemoveFavoriteResponseObject, error) {
 	if request.Body == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("缺少请求体"))
 	}
-	st, err := h.svc.Remove(ctx, request.Body.MediaType, request.Body.MediaId)
+	resp, err := h.svc.Remove(ctx, request.Body.MediaType, request.Body.MediaId)
 	if err != nil {
 		return nil, err
 	}
-	return api.RemoveFavorite200JSONResponse(toStatusDTO(st)), nil
+	if resp.GetNotFavorited() {
+		return nil, connect.NewError(connect.CodeNotFound, errNotFavorited)
+	}
+	return api.RemoveFavorite200JSONResponse(toStatusDTO(resp.GetStatus())), nil
 }
 
 func (h *Handler) CheckFavorite(ctx context.Context, request api.CheckFavoriteRequestObject) (api.CheckFavoriteResponseObject, error) {

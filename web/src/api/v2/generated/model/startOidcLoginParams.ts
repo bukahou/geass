@@ -9,8 +9,12 @@
  *
  * OpenAPI spec version: 2.0.0
  */
-import type { YearCount } from './yearCount';
 
-export type ListYearCounts200 = {
-  items: YearCount[];
+export type StartOidcLoginParams = {
+  /**
+   * 登录后回到哪里。只认两种, 其它值【静默丢弃】(不报错, 登录照常但回到 Web 的 /auth/callback):
+   *   - 原生回调 `geass://auth/callback`, 或它带 query 的形式 `geass://auth/callback?…`
+   *   - 本站的绝对路径 (如 `/anime/123`)
+   */
+  next?: string;
 };

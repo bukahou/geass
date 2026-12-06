@@ -27,19 +27,30 @@ type Service interface {
 	GetByID(ctx context.Context, id int64) (*VoiceDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, f ListFilter, page, pageSize int) (*Page, error)
+	// ListByOrder: f.Scope 不合法 → ErrInvalidScope。
 	// ListBySeries / ListByAuthor: tagIDs 非空时再按标签 AND 筛。
-	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
+	// ListBySeries 的 studio: 非 nil 按 (出品方, 系列名) 认系列, nil 只按系列名 (见 Repository.ListBySeries)。
+	ListBySeries(ctx context.Context, series string, studio *string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByAuthor(ctx context.Context, author string, tagIDs []int64, page, pageSize int) (*Page, error)
-	// ListAuthorOthers 这一集的作者们 (按「、」拆开, 任一位) 的其它音声, 不含本集与同系列各集; 没有这一集或没有作者 → 空页。
+	// ListAuthorOthers 这一集的作者们 (按「、」拆开, 任一位) 的其它音声, 不含本集与同系列 (出品方, 系列名) 各集; 没有这一集或没有作者 → 空页。
 	ListAuthorOthers(ctx context.Context, id int64, page, pageSize int) (*Page, error)
-	// ListSeries 成系列 (两集以上) 的系列清单, 见 summarizeSeries。
-	ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error)
+	// ListSeries 成系列 (两集以上) 的系列清单与它的「出品方 · 季」分组, 见 summarizeSeries / groupSeries。
+	// f.Scope 不合法 → ErrInvalidScope。
+	ListSeries(ctx context.Context, f SeriesFilter) (*SeriesList, error)
+	// ListStudios 出品方 → 季的清单与计数, 见 buildStudioList。
+	ListStudios(ctx context.Context) (StudioList, error)
 	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法; 音声没有配图与年份)。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
 	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error)
 	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
+}
+
+// SeriesList 系列清单: 平铺 (集数从多到少) 与按「出品方 · 季」分组的同一批系列。
+type SeriesList struct {
+	Items  []SeriesSummary
+	Groups []SeriesGroup
 }
 
 type service struct {
@@ -68,14 +79,17 @@ func (s *service) ListByIDs(ctx context.Context, ids []int64) ([]*Voice, error) 
 }
 
 func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, f ListFilter, page, pageSize int) (*Page, error) {
+	if err := f.Scope.Validate(); err != nil {
+		return nil, err
+	}
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
 		return s.repo.ListOrderBy(ctx, orderBy, f, offset, limit)
 	})
 }
 
-func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
+func (s *service) ListBySeries(ctx context.Context, series string, studio *string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
+		return s.repo.ListBySeries(ctx, series, studio, tagIDs, offset, limit)
 	})
 }
 
@@ -92,7 +106,7 @@ func (s *service) ListAuthorOthers(ctx context.Context, id int64, page, pageSize
 		return paginate(ctx, page, pageSize, func(context.Context, int, int) ([]*Voice, int64, error) { return nil, 0, nil })
 	}
 	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListByAnyAuthor(ctx, names, v.ID, v.Series, offset, limit)
+		return s.repo.ListByAnyAuthor(ctx, names, v.ID, SeriesKey{Studio: v.Studio, Series: v.Series}, offset, limit)
 	})
 }
 
@@ -102,12 +116,32 @@ func (s *service) ListByAuthor(ctx context.Context, author string, tagIDs []int6
 	})
 }
 
-func (s *service) ListSeries(ctx context.Context, voiceType, author string) ([]SeriesSummary, error) {
+func (s *service) ListSeries(ctx context.Context, f SeriesFilter) (*SeriesList, error) {
+	if err := f.Scope.Validate(); err != nil {
+		return nil, err
+	}
 	eps, err := s.repo.ListSeriesEpisodes(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return summarizeSeries(eps, voiceType, author), nil
+	works, err := s.repo.ListStudioSeasonCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	items := summarizeSeries(eps, f)
+	return &SeriesList{Items: items, Groups: groupSeries(items, works)}, nil
+}
+
+func (s *service) ListStudios(ctx context.Context) (StudioList, error) {
+	eps, err := s.repo.ListSeriesEpisodes(ctx)
+	if err != nil {
+		return StudioList{}, err
+	}
+	works, err := s.repo.ListStudioSeasonCounts(ctx)
+	if err != nil {
+		return StudioList{}, err
+	}
+	return buildStudioList(works, summarizeSeries(eps, SeriesFilter{})), nil
 }
 
 func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {

@@ -8,7 +8,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass/gen/media/album/v1/albumv1connect"
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
 	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
@@ -41,7 +40,6 @@ func unimplementedMedia(t *testing.T) *client.MediaClients {
 	mux.Handle(voicev1connect.NewVoiceServiceHandler(voicev1connect.UnimplementedVoiceServiceHandler{}))
 	mux.Handle(musicv1connect.NewMusicServiceHandler(musicv1connect.UnimplementedMusicServiceHandler{}))
 	mux.Handle(tagv1connect.NewTagServiceHandler(tagv1connect.UnimplementedTagServiceHandler{}))
-	mux.Handle(albumv1connect.NewAlbumServiceHandler(albumv1connect.UnimplementedAlbumServiceHandler{}))
 	// 网关的下游 client 走 h2c (明文 HTTP/2), 测试服务端也要开着它。
 	srv := httptest.NewUnstartedServer(mux)
 	srv.Config.Protocols = new(http.Protocols)
@@ -137,10 +135,6 @@ func Test新端点_门禁先于类型判断(t *testing.T) {
 			_, err := h.ListRatedByType(ctx, api.ListRatedByTypeRequestObject{MediaType: api.MediaTypeVoice})
 			return err
 		},
-		"years": func(ctx context.Context) error {
-			_, err := h.ListYearCounts(ctx, api.ListYearCountsRequestObject{MediaType: api.MediaTypeVoice})
-			return err
-		},
 		"top-facets": func(ctx context.Context) error {
 			_, err := h.ListTopFacetValues(ctx, api.ListTopFacetValuesRequestObject{
 				MediaType: api.MediaTypeVoice, Params: api.ListTopFacetValuesParams{Field: api.FacetFieldMaker}})
@@ -166,15 +160,15 @@ func Test新端点_门禁先于类型判断(t *testing.T) {
 	}
 }
 
-// 公开类型里不支持的也 400 (album / song / voice 没有评分、年份统计、代表作)。
+// 公开类型里不支持的也 400 (album / song / voice 没有评分、年份统计、代表作; 年份统计现在只供片库柱图取数)。
 func Test新端点_不支持的公开类型400(t *testing.T) {
 	h := &Handler{}
 	for _, mt := range []api.MediaType{api.MediaTypeAlbum, api.MediaTypeSong} {
 		if _, err := h.ListRatedByType(context.Background(), api.ListRatedByTypeRequestObject{MediaType: mt}); code(t, err) != connect.CodeInvalidArgument {
 			t.Errorf("rated %s 应 400, 实际 %v", mt, err)
 		}
-		if _, err := h.ListYearCounts(context.Background(), api.ListYearCountsRequestObject{MediaType: mt}); code(t, err) != connect.CodeInvalidArgument {
-			t.Errorf("years %s 应 400, 实际 %v", mt, err)
+		if _, err := h.fetchYearCounts(context.Background(), mt); code(t, err) != connect.CodeInvalidArgument {
+			t.Errorf("年份取数 %s 应 400, 实际 %v", mt, err)
 		}
 		if _, err := h.GetSpotlight(context.Background(), api.GetSpotlightRequestObject{MediaType: mt}); code(t, err) != connect.CodeInvalidArgument {
 			t.Errorf("spotlight %s 应 400, 实际 %v", mt, err)

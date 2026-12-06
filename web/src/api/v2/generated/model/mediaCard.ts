@@ -10,9 +10,9 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { AlbumRef } from './albumRef';
-import type { MediaCardAlbumType } from './mediaCardAlbumType';
-import type { MediaCardVoiceType } from './mediaCardVoiceType';
+import type { AlbumType } from './albumType';
 import type { MediaType } from './mediaType';
+import type { VoiceType } from './voiceType';
 
 /**
  * ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
@@ -66,12 +66,7 @@ export interface MediaCard {
      * ⛔ 不要拿它去 by-facet 跳转 —— 跳转要用主歌手本名, 那个在详情的 facet 里给。
      */
   artist?: string;
-  /**
-     * ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
-     * ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
-     * 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
-     */
-  albumType?: MediaCardAlbumType;
+  albumType?: AlbumType;
   /**
      * ⛔ 【仅 song】后端拼好的完整播放地址。
      * ⭐ 列表就给, 这样「随机 N 首」一次请求即可成播放队列, 不必逐首打详情。
@@ -92,11 +87,7 @@ export interface MediaCard {
      * ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
      */
   series?: string;
-  /**
-     * ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-     * ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
-     */
-  voiceType?: MediaCardVoiceType;
+  voiceType?: VoiceType;
   /** av 番号。⭐ 卡片要单独显示番号时用它, ⛔ 不要从 title 里拆 (title 仍是「番号 片名」)。 */
   code?: string;
   /** av 不带番号的片名。 */
@@ -109,7 +100,7 @@ export interface MediaCard {
   cast?: string[];
   /** 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。 */
   castCount?: number;
-  /** av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。 */
+  /** av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。没有就省略。 */
   maker?: string;
   /**
      * uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
@@ -118,6 +109,11 @@ export interface MediaCard {
   volume?: number;
   /** voice。系列内集号 (上=1 下=2); 单作省略 */
   episodeNo?: number;
+  /**
+     * voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+     * ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
+     */
+  seasonNo?: number;
   /**
      * ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
      * ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。

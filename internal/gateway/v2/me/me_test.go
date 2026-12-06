@@ -24,8 +24,10 @@ import (
 
 type fakeHistory struct {
 	items []*historyv1.HistoryItem
-	last  *historyv1.ListRequest
-	prog  *historyv1.UpdateProgressResponse
+	// untrackable: 模拟 history 对没有进度的类型 (音声等) 回答 trackable=false
+	untrackable bool
+	last        *historyv1.ListRequest
+	prog        *historyv1.UpdateProgressResponse
 }
 
 func (f *fakeHistory) List(_ context.Context, req *connect.Request[historyv1.ListRequest]) (*connect.Response[historyv1.ListResponse], error) {
@@ -35,10 +37,13 @@ func (f *fakeHistory) List(_ context.Context, req *connect.Request[historyv1.Lis
 	}), nil
 }
 func (f *fakeHistory) GetProgress(context.Context, *connect.Request[historyv1.GetProgressRequest]) (*connect.Response[historyv1.GetProgressResponse], error) {
-	if len(f.items) == 0 {
+	if f.untrackable {
 		return connect.NewResponse(&historyv1.GetProgressResponse{}), nil
 	}
-	return connect.NewResponse(&historyv1.GetProgressResponse{Item: f.items[0]}), nil
+	if len(f.items) == 0 {
+		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true}), nil
+	}
+	return connect.NewResponse(&historyv1.GetProgressResponse{Item: f.items[0], Trackable: true}), nil
 }
 func (f *fakeHistory) GetAnimeEpisodeProgress(context.Context, *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
 	return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
@@ -64,6 +69,7 @@ type fakeFavorite struct {
 	last    *favoritev1.ListRequest
 	addErr  error
 	remErr  error
+	noop    bool // 新版下游: 重复操作回成功并带 already_favorited / not_favorited
 	checked []int64
 }
 
@@ -77,13 +83,13 @@ func (f *fakeFavorite) Add(context.Context, *connect.Request[favoritev1.AddReque
 	if f.addErr != nil {
 		return nil, f.addErr
 	}
-	return connect.NewResponse(&favoritev1.AddResponse{}), nil
+	return connect.NewResponse(&favoritev1.AddResponse{AlreadyFavorited: f.noop}), nil
 }
 func (f *fakeFavorite) Remove(context.Context, *connect.Request[favoritev1.RemoveRequest]) (*connect.Response[favoritev1.RemoveResponse], error) {
 	if f.remErr != nil {
 		return nil, f.remErr
 	}
-	return connect.NewResponse(&favoritev1.RemoveResponse{}), nil
+	return connect.NewResponse(&favoritev1.RemoveResponse{NotFavorited: f.noop}), nil
 }
 func (f *fakeFavorite) Toggle(context.Context, *connect.Request[favoritev1.ToggleRequest]) (*connect.Response[favoritev1.ToggleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试不该走到 Toggle"))
@@ -273,6 +279,32 @@ func Test进度_没有记录返回404(t *testing.T) {
 	if err == nil || connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("期望 not_found, 实际 %v", err)
 	}
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Message() != "history 未找到" {
+		t.Fatalf("对外文案应与 history 直接回 NotFound 时一致, 实际 %v", err)
+	}
+
+	// 按集查: history 回空 item 同样是 404
+	ep := 2
+	_, err = h.GetPlaybackProgress(context.Background(), api.GetPlaybackProgressRequestObject{
+		Params: api.GetPlaybackProgressParams{MediaType: api.MediaTypeAnime, MediaId: 9, Episode: &ep},
+	})
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("按集查没有记录期望 not_found, 实际 %v", err)
+	}
+}
+
+// 没有进度的类型: history 照实回答 trackable=false (不报错), 对外仍是 400 + 原来的文案。
+func Test进度_没有进度的类型回400(t *testing.T) {
+	h := &Handler{history: &fakeHistory{untrackable: true}}
+	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
+	_, err := h.GetPlaybackProgress(adult, api.GetPlaybackProgressRequestObject{
+		Params: api.GetPlaybackProgressParams{MediaType: api.MediaTypeVoice, MediaId: 9},
+	})
+	var ce *connect.Error
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument || ce.Message() != "mediaType 'voice' 不在白名单" {
+		t.Fatalf("期望 invalid_argument「mediaType 'voice' 不在白名单」, 实际 %v", err)
+	}
 }
 
 // episode 只对 anime 有意义 —— 别的类型带它进来会拿到空结果, 而空结果与
@@ -292,18 +324,28 @@ func Test进度_非动漫带集号被拒(t *testing.T) {
 
 // ⭐ 幂等: 重复收藏 / 重复取消都必须是 204。
 // 弱网重试是常态, 让客户端为 409/404 写分支只会到处漏。
+// 新版下游 (成功 + 没有改动的布尔字段) 与旧版下游 (AlreadyExists / NotFound, 滚动发布期间) 都要是 204。
 func Test收藏_重复操作是幂等的(t *testing.T) {
-	h := &Handler{favorite: &fakeFavorite{
-		addErr: connect.NewError(connect.CodeAlreadyExists, errors.New("已收藏")),
-		remErr: connect.NewError(connect.CodeNotFound, errors.New("未收藏")),
-	}}
-	if _, err := h.AddFavorite(context.Background(), api.AddFavoriteRequestObject{
-		Body: &api.MediaRef{MediaType: api.MediaTypeAnime, MediaId: 1}}); err != nil {
-		t.Fatalf("重复收藏应当作成功, 实际 %v", err)
-	}
-	if _, err := h.RemoveFavorite(context.Background(), api.RemoveFavoriteRequestObject{
-		MediaType: api.MediaTypeAnime, Id: 1}); err != nil {
-		t.Fatalf("重复取消应当作成功, 实际 %v", err)
+	for name, f := range map[string]*fakeFavorite{
+		"旧版下游": {
+			addErr: connect.NewError(connect.CodeAlreadyExists, errors.New("已收藏")),
+			remErr: connect.NewError(connect.CodeNotFound, errors.New("未收藏")),
+		},
+		"新版下游": {noop: true},
+	} {
+		h := &Handler{favorite: f}
+		if resp, err := h.AddFavorite(context.Background(), api.AddFavoriteRequestObject{
+			Body: &api.MediaRef{MediaType: api.MediaTypeAnime, MediaId: 1}}); err != nil {
+			t.Fatalf("%s: 重复收藏应当作成功, 实际 %v", name, err)
+		} else if _, ok := resp.(api.AddFavorite204Response); !ok {
+			t.Fatalf("%s: 重复收藏应 204, 实际 %T", name, resp)
+		}
+		if resp, err := h.RemoveFavorite(context.Background(), api.RemoveFavoriteRequestObject{
+			MediaType: api.MediaTypeAnime, Id: 1}); err != nil {
+			t.Fatalf("%s: 重复取消应当作成功, 实际 %v", name, err)
+		} else if _, ok := resp.(api.RemoveFavorite204Response); !ok {
+			t.Fatalf("%s: 重复取消应 204, 实际 %T", name, resp)
+		}
 	}
 	// 对照: 别的错误必须照常抛出 —— 否则上面的"吞掉"会把真故障也吞了。
 	h2 := &Handler{favorite: &fakeFavorite{addErr: connect.NewError(connect.CodeUnavailable, errors.New("下游挂了"))}}

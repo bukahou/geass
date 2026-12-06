@@ -47,3 +47,4 @@ export * from './revokeResult';
 export * from './sendRegisterCodeInput';
 export * from './sessionItem';
 export * from './sessionList';
+export * from './startOidcLoginParams';

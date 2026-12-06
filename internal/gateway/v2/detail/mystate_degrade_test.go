@@ -93,3 +93,48 @@ func Test个人状态_进度取不到时明说(t *testing.T) {
 		t.Fatalf("没看过不是故障, 不该带 progressUnavailable, 实际 %+v", s)
 	}
 }
+
+// fakeHistoryResp 的 GetProgress 固定返回给定的成功响应。
+type fakeHistoryResp struct {
+	historyv1connect.HistoryServiceClient
+	resp *historyv1.GetProgressResponse
+}
+
+func (f fakeHistoryResp) GetProgress(context.Context, *connect.Request[historyv1.GetProgressRequest]) (*connect.Response[historyv1.GetProgressResponse], error) {
+	return connect.NewResponse(f.resp), nil
+}
+
+// ⭐ 没有进度的类型 (音声 / 专辑 / 单曲): history 照实回答 trackable=false ——
+// 那不是故障, ⛔ 不带 progressUnavailable (否则客户端会以为进度服务挂了), ⛔ 不记 WARN。
+// 阳性对照: 同一个 handler 遇到真故障仍带 progressUnavailable (见上一个测试)。
+func Test个人状态_没有进度的类型不是故障(t *testing.T) {
+	rec := captureWarnings(t)
+	h := &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: false}}}
+	s := h.myState(loggedIn(), api.MediaTypeVoice, 7)
+	if s != nil && (s.ProgressUnavailable != nil || s.ProgressPercent != nil || s.WatchedSeconds != nil) {
+		t.Fatalf("没有进度的类型不该带进度或 progressUnavailable, 实际 %+v", s)
+	}
+	if len(rec.msgs) != 0 {
+		t.Fatalf("没有进度的类型不是降级, 不该记 WARN, 实际 %v", rec.msgs)
+	}
+}
+
+// 没看过: history 成功返回、item 缺失 —— 不带进度、不带 progressUnavailable、不记 WARN。
+// 阳性对照: 有记录时带上进度。
+func Test个人状态_没看过不带进度(t *testing.T) {
+	rec := captureWarnings(t)
+	h := &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: true}}}
+	if s := h.myState(loggedIn(), api.MediaTypeMovie, 7); s != nil {
+		t.Fatalf("没看过且其余两块也没接 ⇒ 整个省略, 实际 %+v", s)
+	}
+	if len(rec.msgs) != 0 {
+		t.Fatalf("没看过不是降级, 不该记 WARN, 实际 %v", rec.msgs)
+	}
+
+	h = &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: true,
+		Item: &historyv1.HistoryItem{ProgressPercent: 40, WatchDuration: 600}}}}
+	s := h.myState(loggedIn(), api.MediaTypeMovie, 7)
+	if s == nil || s.ProgressPercent == nil || *s.ProgressPercent != 40 || s.WatchedSeconds == nil || *s.WatchedSeconds != 600 {
+		t.Fatalf("有记录时应带进度, 实际 %+v", s)
+	}
+}

@@ -13,11 +13,11 @@ import (
 	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
 	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -97,12 +97,12 @@ func Test分集_单集资源包成一条(t *testing.T) {
 	}
 }
 
-// ⚠️ 曲目号取 track_num 而不是数组下标: 缺号时用下标会让第 5 首显示成第 4 首,
+// ⚠️ 曲目号取专辑里的 position 而不是数组下标: 缺号时用下标会让第 5 首显示成第 4 首,
 // 而那种错没有任何报错。
 func Test分集_曲目用曲目号而非下标(t *testing.T) {
-	got := episodesFromTracks([]*albumv1.Track{
-		{TrackNum: 1, Title: "A", Url: "http://x/1.mp3", Duration: 200},
-		{TrackNum: 5, Title: "E", Url: "http://x/5.mp3", Duration: 300, Lyrics: "词"},
+	got := episodesFromSongs([]*musicv1.Song{
+		{Title: "A", Url: "http://x/1.mp3", Duration: 200, Albums: []*musicv1.AlbumRef{{AlbumId: 9, Position: 1}}},
+		{Title: "E", Url: "http://x/5.mp3", Duration: 300, Lyrics: "词", Albums: []*musicv1.AlbumRef{{AlbumId: 9, Position: 5}}},
 	})
 	if len(got) != 2 {
 		t.Fatalf("应有 2 首, 实际 %d", len(got))
@@ -299,8 +299,9 @@ func (f fakeVoiceClient) GetByID(context.Context, *connect.Request[voicev1.GetBy
 }
 
 // ListBySeries 同系列各集: 下游已按集号排好 (第 2 集、本集), 网关原样给 volumes。
+// ⭐ 系列 = (出品方, 系列名): 网关必须带上本集的出品方, 不带 (只按名字) 时回空, 让断言失败。
 func (f fakeVoiceClient) ListBySeries(_ context.Context, r *connect.Request[voicev1.ListBySeriesRequest]) (*connect.Response[voicev1.ListBySeriesResponse], error) {
-	if r.Msg.GetSeries() != f.detail.GetVoice().GetSeries() {
+	if r.Msg.GetSeries() != f.detail.GetVoice().GetSeries() || r.Msg.Studio == nil || r.Msg.GetStudio() != f.detail.GetVoice().GetStudio() {
 		return connect.NewResponse(&voicev1.ListBySeriesResponse{Page: &voicev1.Page{}}), nil
 	}
 	return connect.NewResponse(&voicev1.ListBySeriesResponse{Page: &voicev1.Page{Items: []*voicev1.Voice{
@@ -310,7 +311,7 @@ func (f fakeVoiceClient) ListBySeries(_ context.Context, r *connect.Request[voic
 
 func Test详情接线_音声(t *testing.T) {
 	h := &Handler{media: &client.MediaClients{Voice: fakeVoiceClient{detail: &voicev1.VoiceDetail{
-		Voice: &voicev1.Voice{Id: 6, Title: "出轨公公的寂寞儿媳（上）", Series: "出轨公公的寂寞儿媳",
+		Voice: &voicev1.Voice{Id: 6, Title: "出轨公公的寂寞儿媳（上）", Series: "出轨公公的寂寞儿媳", Studio: "步非烟", Season: 2,
 			EpisodeNo: 1, Author: "小烟、小琳", Description: "简介全文", DurationSec: 2048},
 		Url:    "https://example.invalid/videos/voice_hls/x/index.m3u8",
 		TagIds: []int64{120100},
@@ -328,9 +329,12 @@ func Test详情接线_音声(t *testing.T) {
 	if len(c.facets) != 1 || c.facets[0].Field != api.FacetFieldSeries {
 		t.Errorf("只应有系列 facet (作者是拼接串不做维度), 实际 %+v", c.facets)
 	}
-	// 同系列各集: 下游的顺序原样给, 含本集
+	// 同系列各集: 按 (出品方, 系列名) 取, 下游的顺序原样给, 含本集
 	if len(c.volumes) != 2 || c.volumes[0].MediaId != 6 || c.volumes[1].MediaId != 7 {
-		t.Errorf("volumes 应是同系列两集 [6 7], 实际 %+v", c.volumes)
+		t.Errorf("volumes 应是同系列 (同出品方) 两集 [6 7], 实际 %+v", c.volumes)
+	}
+	if c.card.Maker == nil || *c.card.Maker != "步非烟" || c.card.SeasonNo == nil || *c.card.SeasonNo != 2 {
+		t.Errorf("卡片应带出品方 (maker) 与季号, 实际 maker=%v seasonNo=%v", c.card.Maker, c.card.SeasonNo)
 	}
 }
 

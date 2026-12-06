@@ -606,10 +606,14 @@ func (x *AddRequest) GetMediaId() int64 {
 }
 
 type AddResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	// true = 调用前就已收藏, 这次没有写入。
+	// ⚠️ 取反向语义是为了零值兼容: 旧版服务不填这个字段, 而它只在真正写入时才回成功,
+	// 所以零值 false (= 这次写入了) 对新旧两版都成立。
+	AlreadyFavorited bool `protobuf:"varint,2,opt,name=already_favorited,json=alreadyFavorited,proto3" json:"already_favorited,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AddResponse) Reset() {
@@ -647,6 +651,13 @@ func (x *AddResponse) GetStatus() *FavoriteStatus {
 		return x.Status
 	}
 	return nil
+}
+
+func (x *AddResponse) GetAlreadyFavorited() bool {
+	if x != nil {
+		return x.AlreadyFavorited
+	}
+	return false
 }
 
 type RemoveRequest struct {
@@ -702,8 +713,10 @@ func (x *RemoveRequest) GetMediaId() int64 {
 }
 
 type RemoveResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
+	// true = 调用前就没有这条收藏, 这次没有删除。零值语义与 AddResponse.already_favorited 同理。
+	NotFavorited  bool `protobuf:"varint,2,opt,name=not_favorited,json=notFavorited,proto3" json:"not_favorited,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -743,6 +756,13 @@ func (x *RemoveResponse) GetStatus() *FavoriteStatus {
 		return x.Status
 	}
 	return nil
+}
+
+func (x *RemoveResponse) GetNotFavorited() bool {
+	if x != nil {
+		return x.NotFavorited
+	}
+	return false
 }
 
 type ToggleRequest struct {
@@ -1110,15 +1130,17 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"AddRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
-	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"B\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"o\n" +
 	"\vAddResponse\x123\n" +
-	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\"I\n" +
+	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\x12+\n" +
+	"\x11already_favorited\x18\x02 \x01(\bR\x10alreadyFavorited\"I\n" +
 	"\rRemoveRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
-	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"E\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"j\n" +
 	"\x0eRemoveResponse\x123\n" +
-	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\"I\n" +
+	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\x12#\n" +
+	"\rnot_favorited\x18\x02 \x01(\bR\fnotFavorited\"I\n" +
 	"\rToggleRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +

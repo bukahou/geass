@@ -1,7 +1,6 @@
 package detail
 
 import (
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
@@ -13,7 +12,7 @@ import (
 
 // 分集映射。
 //
-// ⭐ 八种资源在下游有【四种不同形状】(EpisodeView / Episode / 单个 url / Track),
+// ⭐ 八种资源在下游有【四种不同形状】(EpisodeView / Episode / 单个 url / Song),
 // 全部收敛成契约里的一个 Episode 列表 —— 客户端因此永远只处理"一个列表",
 // ⛔ 不判断单集还是多集 (单/多集自适应在后端兜)。
 //
@@ -97,11 +96,7 @@ func singleEpisode(url string) []api.Episode {
 	return []api.Episode{{Num: 1, Url: url}}
 }
 
-// episodesFromTracks 专辑的曲目 —— 同一个 Episode 形状, 多带时长与歌词。
-//
-// ⚠️ num 用 track_num 而不是数组下标: 曲目可能缺号 (漏转码), 用下标会让
-// 第 5 首显示成第 4 首, 而那种错没有任何报错。
-// episodesFromSongs 新表的专辑曲目 —— 与 episodesFromTracks 同形, 数据源不同。
+// episodesFromSongs 专辑的曲目 —— 同一个 Episode 形状, 多带时长与歌词。
 //
 // ⚠️ num 取关联表的 position (下游已按它排好序), ⛔ 不用数组下标:
 // 曲序可能缺号, 用下标会让第 5 首显示成第 4 首, 而那种错没有任何报错。
@@ -143,29 +138,4 @@ func songToEpisode(s *musicv1.Song, num int) api.Episode {
 		e.Lyrics = &l
 	}
 	return e
-}
-
-func episodesFromTracks(tracks []*albumv1.Track) []api.Episode {
-	out := make([]api.Episode, 0, len(tracks))
-	for _, t := range tracks {
-		if t == nil || t.GetUrl() == "" {
-			continue
-		}
-		e := api.Episode{Num: int(t.GetTrackNum()), Url: t.GetUrl()}
-		if e.Num < 1 {
-			e.Num = 1
-		}
-		if title := t.GetTitle(); title != "" {
-			e.Title = &title
-		}
-		if d := t.GetDuration(); d > 0 {
-			v := int(d)
-			e.DurationSeconds = &v
-		}
-		if l := t.GetLyrics(); l != "" {
-			e.Lyrics = &l
-		}
-		out = append(out, e)
-	}
-	return out
 }

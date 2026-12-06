@@ -31,8 +31,23 @@ import (
 // 只是换了个位置。
 //
 // ⚠️ 谁要加，必须先回答：漏掉一次失效之后，靠什么发现？
+//
+// # ⭐ 失效用「代次号」而不是只删 key（撤权竞态）
+//
+// 只删 key 有一个窗口: 读者未命中 → 读库拿到旧权限 → 撤权 (改库 + 删 key) → 读者把旧权限写回。
+// 写回的旧值会一直被命中到 TTL 过期 —— 撤掉的权限最长 5 分钟仍有效。
+//
+// 所以每个用户有一个代次号 (permGenKeyPrefix, Redis INCR), 数据 key 带上代次:
+//   - 读: 先读代次 g, 再读库, 写回 geass:perm:<uid>:<g>
+//   - 撤 / 授: 改库之后 INCR 代次 (再顺手删掉旧代次的数据)
+// 读者在撤权之前读的库, 就一定在 INCR 之前读的代次 ⇒ 它写回的是旧代次的 key, 之后没人再读它。
+// (业界同一个做法的其它名字: generation key / versioned cache key。)
+//
+// ⚠️ 代次号本身不设过期: 一个用户一个整数, 量级是用户数。被淘汰掉 (Redis 内存满) 时退回代次 0,
+// 最坏是窗口内一次竞态写回的旧值再被读到 —— 与改造前的失效形状相同, 不会更差。
 const (
 	permCacheKeyPrefix = "geass:perm:"
+	permGenKeyPrefix   = "geass:permgen:"
 
 	// permCacheTTL 是兜底而非主要失效手段。
 	//
@@ -42,8 +57,21 @@ const (
 	permCacheTTL = 5 * time.Minute
 )
 
-func permCacheKey(userID binuuid.ID) string {
-	return permCacheKeyPrefix + userID.String()
+// permCacheKey 某个代次下的权限数据 key。
+func permCacheKey(userID binuuid.ID, gen string) string {
+	return permCacheKeyPrefix + userID.String() + ":" + gen
+}
+
+func permGenKey(userID binuuid.ID) string {
+	return permGenKeyPrefix + userID.String()
+}
+
+// permGeneration 读该用户当前的代次; 没有 (从没变更过权限, 或读失败) 时为 "0"。
+func (s *userService) permGeneration(ctx context.Context, userID binuuid.ID) string {
+	if raw, hit := s.cache.Get(ctx, permGenKey(userID)); hit && len(raw) > 0 {
+		return string(raw)
+	}
+	return "0"
 }
 
 // cachedPermissions 读权限，优先走缓存。
@@ -55,7 +83,8 @@ func (s *userService) cachedPermissions(ctx context.Context, userID binuuid.ID) 
 		return s.permRepo.ListByUserID(ctx, userID)
 	}
 
-	key := permCacheKey(userID)
+	// ⚠️ 代次必须在读库【之前】读 —— 竞态安全全靠这个先后 (见文件头)
+	key := permCacheKey(userID, s.permGeneration(ctx, userID))
 	if raw, hit := s.cache.Get(ctx, key); hit {
 		var perms []string
 		if err := json.Unmarshal(raw, &perms); err == nil {
@@ -88,10 +117,15 @@ func (s *userService) invalidatePermissions(ctx context.Context, userID binuuid.
 	if s.cache == nil {
 		return
 	}
-	// DeleteByPrefix 用完整 key 作前缀 —— 精确匹配一个 key。
-	if _, err := s.cache.DeleteByPrefix(ctx, permCacheKey(userID)); err != nil {
-		slog.WarnContext(ctx, "权限缓存失效失败, 变更可能要等 TTL 才生效",
+	// ⭐ 换代是正确性所在: 此后的读者落到新代次的 key, 竞态里写回的旧值留在旧代次, 不再被读到。
+	if _, err := s.cache.Incr(ctx, permGenKey(userID)); err != nil {
+		slog.WarnContext(ctx, "权限缓存换代失败, 变更可能要等 TTL 才生效",
 			"err", err, "user_id", userID.String(), "ttl", permCacheTTL)
+	}
+	// 再删掉该用户各代次的数据 (含改造前不带代次的旧 key) —— 只为腾地方, 不影响正确性。
+	if _, err := s.cache.DeleteByPrefix(ctx, permCacheKeyPrefix+userID.String()); err != nil {
+		slog.WarnContext(ctx, "权限缓存清理旧代次失败 (不影响正确性, 旧值等 TTL 过期)",
+			"err", err, "user_id", userID.String())
 	}
 }
 

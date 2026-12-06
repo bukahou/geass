@@ -13,4 +13,9 @@ import type { FacetValueCount } from './facetValueCount';
 
 export type ListTopFacetValues200 = {
   items: FacetValueCount[];
+  /**
+     * 还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
+     * ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
+     */
+  nextCursor?: string;
 };

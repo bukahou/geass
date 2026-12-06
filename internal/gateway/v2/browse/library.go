@@ -133,7 +133,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	var (
 		wg          sync.WaitGroup
 		extras      privateExtras
-		publicYears map[api.MediaType][]api.YearCount
+		publicYears map[api.MediaType][]releaseYearCount
 	)
 	// ⭐ 公开年份柱图对谁都给, 与各段并行 (见 library_years.go)
 	wg.Add(1)

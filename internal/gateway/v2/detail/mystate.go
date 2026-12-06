@@ -35,7 +35,9 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	var (
 		wg   sync.WaitGroup
 		item *historyv1.HistoryItem
-		// progressDown: 进度调用失败 (⛔ 不含 NotFound —— 那是「没看过」的正常结果)
+		// progressDown: 进度调用【真的失败】才置真。
+		// 「没看过」(item 缺失) 与「此类型没有进度」(trackable=false) 是 history 的成功结果, 不算;
+		// NotFound 也不算 —— 那是旧版 history 表达「没看过」的方式 (滚动发布期间仍可能遇到)。
 		progressDown bool
 		fav          *bool
 		canFav       *bool

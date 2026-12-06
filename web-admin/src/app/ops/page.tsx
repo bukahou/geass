@@ -65,6 +65,7 @@ export default function OpsPage() {
                 style={{ background: "var(--accent)", color: "#fff" }}>
                 {busy === "__all__" ? "清除中…" : "清除全部"}
               </button>
+              {/* 音乐专辑没有查询缓存, 后端按类型清会拒绝, 所以不出按钮 */}
               {Object.entries(mediaTypeNames).filter(([k]) => k !== "album").map(([k, name]) => (
                 <button key={k} onClick={() => doPurge(k)} disabled={!!busy || !status.available}
                   className="px-3 py-1.5 rounded-lg text-xs border disabled:opacity-50"

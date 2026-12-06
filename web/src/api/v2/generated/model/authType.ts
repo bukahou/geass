@@ -11,14 +11,12 @@
  */
 
 /**
- * today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
- * 客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
+ * AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
  */
-export type FeaturedItemKind = typeof FeaturedItemKind[keyof typeof FeaturedItemKind];
+export type AuthType = typeof AuthType[keyof typeof AuthType];
 
 
-export const FeaturedItemKind = {
-  today: 'today',
-  recent: 'recent',
-  released: 'released',
+export const AuthType = {
+  password: 'password',
+  federated: 'federated',
 } as const;

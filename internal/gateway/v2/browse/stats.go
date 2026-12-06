@@ -15,26 +15,9 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// ListYearCounts GET /api/v2/browse/{mediaType}/years —— 各发行年份的作品数 (年份升序)。
-//
-// ⭐ 聚合在下游 (ListReleaseYearCounts), 网关只按类型路由与翻译形状。
-// anime / movie / drama / av / uraanime / threed; 其余 400 (clip 发行日不可靠、voice 没有发行日)。
-// 门禁先于类型判断, 与其它 {mediaType} 端点同一个顺序。
-func (h *Handler) ListYearCounts(ctx context.Context, req api.ListYearCountsRequestObject) (api.ListYearCountsResponseObject, error) {
-	mt := req.MediaType
-	if err := shared.RequireAdult(ctx, mt); err != nil {
-		return nil, err
-	}
-	items, err := h.fetchYearCounts(ctx, mt)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListYearCounts200JSONResponse{Items: items}, nil
-}
-
 // fetchYearCounts 各发行年份的作品数 (年份升序) —— 静态路由表, 每个类型一条固定的 ListReleaseYearCounts;
-// 不支持的类型 400。/years 与片库目录的两张年份柱图 (library_years.go) 共用。⛔ 不在这里判门禁 (调用方先判)。
-func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]api.YearCount, error) {
+// 不支持的类型 400。片库目录的两张年份柱图 (library_years.go) 用它。⛔ 不在这里判门禁 (调用方先判)。
+func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]releaseYearCount, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAnime:
@@ -77,22 +60,27 @@ func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]api.
 	return nil, shared.BadRequest(fmt.Sprintf("%s 不支持按年份统计 (目前只有 anime / movie / drama / av / uraanime / threed)", mt))
 }
 
+// releaseYearCount 某一发行年份的作品数 —— 年份柱图 (library_years.go) 的原料, 不直接出现在响应里。
+type releaseYearCount struct {
+	Year  int
+	Count int
+}
+
 // yearCount 是三个下游各自的 YearCount 共有的读法 (同结构、不同 Go 类型)。
 type yearCount interface {
 	GetYear() int32
 	GetCount() int32
 }
 
-func yearCountsOf[T yearCount](items []T) []api.YearCount {
-	out := make([]api.YearCount, 0, len(items))
+func yearCountsOf[T yearCount](items []T) []releaseYearCount {
+	out := make([]releaseYearCount, 0, len(items))
 	for _, x := range items {
-		out = append(out, api.YearCount{Year: int(x.GetYear()), Count: int(x.GetCount())})
+		out = append(out, releaseYearCount{Year: int(x.GetYear()), Count: int(x.GetCount())})
 	}
 	return out
 }
 
-// 契约: top-facets 的 limit 缺省 8, 最大 200 (超过按 200, 不报错)。
-// 200 是目录视图的全量 (devdb: 主演 111、系列 192、厂牌 72); 下游各表都在千行以内, 一次全给不翻页。
+// 契约: top-facets 的 limit 缺省 8, 最大 200 (超过按 200, 不报错); 更多的取值按 cursor 翻页 (目录视图要全部)。
 const (
 	topFacetsDefault = 8
 	topFacetsMax     = 200
@@ -110,34 +98,57 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 	if err := shared.RequireAdult(ctx, mt); err != nil {
 		return nil, err
 	}
-	limit := shared.ClampLimit(req.Params.Limit, topFacetsDefault, topFacetsMax)
+	limit := int(shared.ClampLimit(req.Params.Limit, topFacetsDefault, topFacetsMax))
+	offset := 0
+	if req.Params.Cursor != nil {
+		offset = shared.DecodeOffsetCursor(*req.Params.Cursor)
+	}
+	// ⭐ 翻页: 下游按 (count DESC, value ASC) 全序给前 N 个 —— 取到这一页末尾再多一个, 多出来的那个说明还有下一页。
+	// 下游本来就把全部作品读进内存再聚合 (limit 只是截断), 所以不必为 offset 改五个下游的契约。
+	fetch := int32(offset + limit + 1)
 	m := h.media
+	var items []api.FacetValueCount
 	switch {
 	case mt == api.MediaTypeAnime && field == api.FacetFieldStudio:
-		r, err := m.Anime.ListTopStudios(ctx, client.NewMediaRequest(ctx, &animev1.ListTopStudiosRequest{Limit: limit}))
+		r, err := m.Anime.ListTopStudios(ctx, client.NewMediaRequest(ctx, &animev1.ListTopStudiosRequest{Limit: fetch}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListTopFacetValues200JSONResponse{Items: facetValueCountsOf(r.Msg.GetItems(), (*animev1.StudioCount).GetStudio)}, nil
+		items = facetValueCountsOf(r.Msg.GetItems(), (*animev1.StudioCount).GetStudio)
 	case mt == api.MediaTypeMovie && field == api.FacetFieldDirector:
-		r, err := m.Movie.ListTopDirectors(ctx, client.NewMediaRequest(ctx, &moviev1.ListTopDirectorsRequest{Limit: limit}))
+		r, err := m.Movie.ListTopDirectors(ctx, client.NewMediaRequest(ctx, &moviev1.ListTopDirectorsRequest{Limit: fetch}))
 		if err != nil {
 			return nil, err
 		}
-		return api.ListTopFacetValues200JSONResponse{Items: facetValueCountsOf(r.Msg.GetItems(), (*moviev1.DirectorCount).GetDirector)}, nil
-	}
-	if dim, ok := privateFacetDim(mt, field); ok {
-		stats, err := h.listFacetStats(ctx, mt, dim, "", limit)
+		items = facetValueCountsOf(r.Msg.GetItems(), (*moviev1.DirectorCount).GetDirector)
+	default:
+		dim, ok := privateFacetDim(mt, field)
+		if !ok {
+			return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
+		}
+		stats, err := h.listFacetStats(ctx, mt, dim, "", fetch)
 		if err != nil {
 			return nil, err
 		}
-		items := make([]api.FacetValueCount, 0, len(stats))
+		items = make([]api.FacetValueCount, 0, len(stats))
 		for _, s := range stats {
 			items = append(items, facetValueCountOf(s))
 		}
-		return api.ListTopFacetValues200JSONResponse{Items: items}, nil
 	}
-	return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
+	page, next := pageOfFacetValues(items, offset, limit)
+	return api.ListTopFacetValues200JSONResponse{Items: page, NextCursor: shared.OptStr(next)}, nil
+}
+
+// pageOfFacetValues 从下游给的前 offset+limit+1 个里切出这一页; 还有剩余时给下一页的游标。
+func pageOfFacetValues(items []api.FacetValueCount, offset, limit int) ([]api.FacetValueCount, string) {
+	if offset >= len(items) {
+		return []api.FacetValueCount{}, ""
+	}
+	end := offset + limit
+	if end >= len(items) {
+		return items[offset:], ""
+	}
+	return items[offset:end], shared.EncodeOffsetCursor(end)
 }
 
 // facetValueCount 是下游 StudioCount / DirectorCount 共有的读法。

@@ -24,6 +24,7 @@ type prefixCache struct {
 func (c *prefixCache) Get(context.Context, string) ([]byte, bool)         { return nil, false }
 func (c *prefixCache) Set(context.Context, string, []byte, time.Duration) {}
 func (c *prefixCache) Close() error                                       { return nil }
+func (c *prefixCache) Incr(context.Context, string) (int64, error)        { return 0, nil }
 func (c *prefixCache) DeleteByPrefix(_ context.Context, prefix string) (int, error) {
 	c.deleted = append(c.deleted, prefix)
 	n := 0
@@ -57,6 +58,32 @@ func Test清缓存_按类型清到真实的key(t *testing.T) {
 		if n != tc.want {
 			t.Errorf("清 %s 应删 %d 个 key, 实际 %d (请求的前缀 %v)", tc.adminType, tc.want, n, c.deleted)
 		}
+	}
+}
+
+// 没有查询缓存的类型 (音乐) 按类型清: 报 ErrNoMediaCache, 一个前缀都不删 ——
+// 空资源名拼出的是整个 media 缓存的前缀, 落下去就成了「清全部」。
+// 阳性对照: 同一个缓存上清 anime 照常删到。
+func Test清缓存_没有缓存的类型拒绝且不删(t *testing.T) {
+	c := &prefixCache{keys: []string{cache.OptsKey("anime", "used_seasons")}}
+	s := NewService(nil, c, true)
+	n, err := s.PurgeMediaCache(context.Background(), "album")
+	if !errors.Is(err, ErrNoMediaCache) {
+		t.Fatalf("清 album 期望 ErrNoMediaCache, 得到 %v", err)
+	}
+	if n != 0 || len(c.deleted) != 0 {
+		t.Fatalf("清 album 不应删任何前缀, 实际删了 %v (n=%d)", c.deleted, n)
+	}
+	if n, err := s.PurgeMediaCache(context.Background(), "anime"); err != nil || n != 1 {
+		t.Fatalf("阳性对照: 清 anime 应删 1 个, 得到 n=%d err=%v", n, err)
+	}
+
+	api := NewAPI(s)
+	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "album"})
+	req.Header().Set(MetadataKeyPermissions, "user:manage")
+	req.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")
+	if _, err := api.PurgeMediaCache(context.Background(), req); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("清 album 期望 InvalidArgument, 得到 %v (%v)", connect.CodeOf(err), err)
 	}
 }
 

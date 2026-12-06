@@ -9,10 +9,10 @@
  *
  * OpenAPI spec version: 2.0.0
  */
-import type { SongLyricsFormat } from './songLyricsFormat';
+import type { LyricsFormat } from './lyricsFormat';
 
 export interface SongLyrics {
-  format: SongLyricsFormat;
+  format: LyricsFormat;
   /** format=none 时为空串 */
   lyrics: string;
 }

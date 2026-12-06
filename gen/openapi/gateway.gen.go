@@ -58,27 +58,6 @@ func (e AdminUserAuthType) Valid() bool {
 	}
 }
 
-// Defines values for AlbumQueryInputOrder.
-const (
-	AlbumQueryInputOrderFavorite AlbumQueryInputOrder = "favorite"
-	AlbumQueryInputOrderPlay     AlbumQueryInputOrder = "play"
-	AlbumQueryInputOrderRelease  AlbumQueryInputOrder = "release"
-)
-
-// Valid indicates whether the value is a known member of the AlbumQueryInputOrder enum.
-func (e AlbumQueryInputOrder) Valid() bool {
-	switch e {
-	case AlbumQueryInputOrderFavorite:
-		return true
-	case AlbumQueryInputOrderPlay:
-		return true
-	case AlbumQueryInputOrderRelease:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AnimeQueryInputOrder.
 const (
 	AnimeQueryInputOrderFavorite AnimeQueryInputOrder = "favorite"
@@ -216,19 +195,19 @@ func (e ThreedRankingInputOrder) Valid() bool {
 
 // Defines values for UraAnimeQueryInputOrder.
 const (
-	Favorite UraAnimeQueryInputOrder = "favorite"
-	Release  UraAnimeQueryInputOrder = "release"
-	View     UraAnimeQueryInputOrder = "view"
+	UraAnimeQueryInputOrderFavorite UraAnimeQueryInputOrder = "favorite"
+	UraAnimeQueryInputOrderRelease  UraAnimeQueryInputOrder = "release"
+	UraAnimeQueryInputOrderView     UraAnimeQueryInputOrder = "view"
 )
 
 // Valid indicates whether the value is a known member of the UraAnimeQueryInputOrder enum.
 func (e UraAnimeQueryInputOrder) Valid() bool {
 	switch e {
-	case Favorite:
+	case UraAnimeQueryInputOrderFavorite:
 		return true
-	case Release:
+	case UraAnimeQueryInputOrderRelease:
 		return true
-	case View:
+	case UraAnimeQueryInputOrderView:
 		return true
 	default:
 		return false
@@ -461,60 +440,6 @@ type AdminWatchTrendInput struct {
 	// MediaType 空 = 全部类型
 	MediaType *string `json:"mediaType,omitempty"`
 }
-
-// Album 音乐专辑元数据
-type Album struct {
-	Artist   string  `json:"artist"`
-	Category *string `json:"category,omitempty"`
-
-	// CoverUrl 完整 CDN URL
-	CoverUrl      *string    `json:"coverUrl,omitempty"`
-	CreatedAt     *time.Time `json:"createdAt,omitempty"`
-	Description   *string    `json:"description,omitempty"`
-	FavoriteCount int64      `json:"favoriteCount"`
-	Id            int64      `json:"id"`
-	PlayCount     int64      `json:"playCount"`
-	ReleaseDate   *time.Time `json:"releaseDate,omitempty"`
-	Title         string     `json:"title"`
-	TotalTracks   int32      `json:"totalTracks"`
-	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
-}
-
-// AlbumDetail 专辑详情 = 专辑 + 所有音轨
-type AlbumDetail struct {
-	// Album 音乐专辑元数据
-	Album  Album   `json:"album"`
-	Tracks []Track `json:"tracks"`
-}
-
-// AlbumDetailInput defines model for AlbumDetailInput.
-type AlbumDetailInput struct {
-	Id int64 `json:"id"`
-}
-
-// AlbumPage 专辑分页列表
-type AlbumPage struct {
-	List       []Album `json:"list"`
-	Page       int32   `json:"page"`
-	PageSize   int32   `json:"pageSize"`
-	Total      int64   `json:"total"`
-	TotalPages int32   `json:"totalPages"`
-}
-
-// AlbumQueryInput 专辑可组合筛选 (全字段可选, album 无 tag)
-type AlbumQueryInput struct {
-	// Category 分类 精确
-	Category *string `json:"category,omitempty"`
-
-	// Keyword artist/title 多列模糊
-	Keyword  *string               `json:"keyword,omitempty"`
-	Order    *AlbumQueryInputOrder `json:"order,omitempty"`
-	Page     *int32                `json:"page,omitempty"`
-	PageSize *int32                `json:"pageSize,omitempty"`
-}
-
-// AlbumQueryInputOrder defines model for AlbumQueryInput.Order.
-type AlbumQueryInputOrder string
 
 // Anime 动漫元数据 (列表项)。int64 字段为 number, 时间为 ISO8601 string。
 type Anime struct {
@@ -1464,42 +1389,6 @@ type ThreedViewInput struct {
 	Id int64 `json:"id"`
 }
 
-// Track 音轨 (含后端拼好的完整可播放音频 URL)
-type Track struct {
-	AlbumId   int64      `json:"albumId"`
-	CreatedAt *time.Time `json:"createdAt,omitempty"`
-
-	// Duration 秒
-	Duration      *int32  `json:"duration,omitempty"`
-	FavoriteCount int64   `json:"favoriteCount"`
-	Id            int64   `json:"id"`
-	Lyrics        *string `json:"lyrics,omitempty"`
-	PlayCount     int64   `json:"playCount"`
-	Title         string  `json:"title"`
-	TrackNum      *int32  `json:"trackNum,omitempty"`
-
-	// Url 完整音频 URL (后端已拼接)
-	Url string `json:"url"`
-}
-
-// TrackDetail 音轨详情 = 音轨 + 所属专辑
-type TrackDetail struct {
-	// Album 音乐专辑元数据
-	Album *Album `json:"album,omitempty"`
-
-	// Track 音轨 (含后端拼好的完整可播放音频 URL)
-	Track Track `json:"track"`
-}
-
-// TrackPage 音轨分页列表
-type TrackPage struct {
-	List       []Track `json:"list"`
-	Page       int32   `json:"page"`
-	PageSize   int32   `json:"pageSize"`
-	Total      int64   `json:"total"`
-	TotalPages int32   `json:"totalPages"`
-}
-
 // UpdateProgressInput defines model for UpdateProgressInput.
 type UpdateProgressInput struct {
 	Episode       *int32 `json:"episode,omitempty"`
@@ -1599,12 +1488,6 @@ type PathID = int64
 // PathUserID defines model for PathUserID.
 type PathUserID = openapi_types.UUID
 
-// QueryPage defines model for QueryPage.
-type QueryPage = int32
-
-// QueryPageSize defines model for QueryPageSize.
-type QueryPageSize = int32
-
 // QueryPermission defines model for QueryPermission.
 type QueryPermission = string
 
@@ -1617,33 +1500,10 @@ type RevokeUserPermissionParams struct {
 	Permission QueryPermission `form:"permission" json:"permission"`
 }
 
-// RandomAlbumsParams defines parameters for RandomAlbums.
-type RandomAlbumsParams struct {
-	// Limit 数量 (默认 12)
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // CheckFavoriteParams defines parameters for CheckFavorite.
 type CheckFavoriteParams struct {
 	MediaType string `form:"mediaType" json:"mediaType"`
 	MediaId   int64  `form:"mediaId" json:"mediaId"`
-}
-
-// RandomTracksParams defines parameters for RandomTracks.
-type RandomTracksParams struct {
-	// Limit 数量 (默认 12)
-	Limit *int32 `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// SearchTracksParams defines parameters for SearchTracks.
-type SearchTracksParams struct {
-	Keyword string `form:"keyword" json:"keyword"`
-
-	// Page 页码 (从 1 开始, 默认 1)
-	Page *QueryPage `form:"page,omitempty" json:"page,omitempty"`
-
-	// PageSize 每页条数 (默认 20)
-	PageSize *QueryPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
 // PurgeMediaCacheJSONRequestBody defines body for PurgeMediaCache for application/json ContentType.
@@ -1672,12 +1532,6 @@ type UpdateUserStatusJSONRequestBody = UpdateStatusInput
 
 // AdminWatchTrendJSONRequestBody defines body for AdminWatchTrend for application/json ContentType.
 type AdminWatchTrendJSONRequestBody = AdminWatchTrendInput
-
-// GetAlbumDetailPostJSONRequestBody defines body for GetAlbumDetailPost for application/json ContentType.
-type GetAlbumDetailPostJSONRequestBody = AlbumDetailInput
-
-// QueryAlbumsJSONRequestBody defines body for QueryAlbums for application/json ContentType.
-type QueryAlbumsJSONRequestBody = AlbumQueryInput
 
 // GetAnimeDetailPostJSONRequestBody defines body for GetAnimeDetailPost for application/json ContentType.
 type GetAnimeDetailPostJSONRequestBody = AnimeDetailInput
@@ -1879,15 +1733,6 @@ type ServerInterface interface {
 	// 观看趋势 — history.played_at 按日聚合 — admin only
 	// (POST /api/admin/watch-trend)
 	AdminWatchTrend(w http.ResponseWriter, r *http.Request)
-	// 专辑详情 (POST body 版)
-	// (POST /api/albums/detail)
-	GetAlbumDetailPost(w http.ResponseWriter, r *http.Request)
-	// 专辑可组合筛选 (统一入口)
-	// (POST /api/albums/query)
-	QueryAlbums(w http.ResponseWriter, r *http.Request)
-	// 随机专辑
-	// (GET /api/albums/random)
-	RandomAlbums(w http.ResponseWriter, r *http.Request, params RandomAlbumsParams)
 	// anime 详情 (含 episodes + tagIds, POST 版)
 	// (POST /api/anime/detail)
 	GetAnimeDetailPost(w http.ResponseWriter, r *http.Request)
@@ -2086,15 +1931,6 @@ type ServerInterface interface {
 	// 3D 观看数 +1
 	// (POST /api/threed/view)
 	IncrementThreedView(w http.ResponseWriter, r *http.Request)
-	// 随机音轨
-	// (GET /api/tracks/random)
-	RandomTracks(w http.ResponseWriter, r *http.Request, params RandomTracksParams)
-	// 搜索音轨 (按标题)
-	// (GET /api/tracks/search)
-	SearchTracks(w http.ResponseWriter, r *http.Request, params SearchTracksParams)
-	// 音轨详情 (含所属专辑)
-	// (GET /api/tracks/{id})
-	GetTrackById(w http.ResponseWriter, r *http.Request, id PathID)
 	// lifan 详情 (POST body 版)
 	// (POST /api/uraanime/detail)
 	GetUraAnimeDetailPost(w http.ResponseWriter, r *http.Request)
@@ -2347,67 +2183,6 @@ func (siw *ServerInterfaceWrapper) AdminWatchTrend(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminWatchTrend(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetAlbumDetailPost operation middleware
-func (siw *ServerInterfaceWrapper) GetAlbumDetailPost(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAlbumDetailPost(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// QueryAlbums operation middleware
-func (siw *ServerInterfaceWrapper) QueryAlbums(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.QueryAlbums(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RandomAlbums operation middleware
-func (siw *ServerInterfaceWrapper) RandomAlbums(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RandomAlbumsParams
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RandomAlbums(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3385,124 +3160,6 @@ func (siw *ServerInterfaceWrapper) IncrementThreedView(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
-// RandomTracks operation middleware
-func (siw *ServerInterfaceWrapper) RandomTracks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RandomTracksParams
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RandomTracks(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SearchTracks operation middleware
-func (siw *ServerInterfaceWrapper) SearchTracks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SearchTracksParams
-
-	// ------------- Required query parameter "keyword" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "keyword", r.URL.Query(), &params.Keyword, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "keyword"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyword", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "page" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "pageSize" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SearchTracks(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetTrackById operation middleware
-func (siw *ServerInterfaceWrapper) GetTrackById(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id PathID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetTrackById(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetUraAnimeDetailPost operation middleware
 func (siw *ServerInterfaceWrapper) GetUraAnimeDetailPost(w http.ResponseWriter, r *http.Request) {
 
@@ -3775,9 +3432,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/users/{id}/permissions", wrapper.GrantUserPermission)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/users/{id}/status", wrapper.UpdateUserStatus)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/watch-trend", wrapper.AdminWatchTrend)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/albums/detail", wrapper.GetAlbumDetailPost)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/albums/query", wrapper.QueryAlbums)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/albums/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/anime/detail", wrapper.GetAnimeDetailPost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/anime/query", wrapper.QueryAnime)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/anime/used-tags", wrapper.QueryAnimeUsedTags)
@@ -3844,9 +3498,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/search", wrapper.SearchThreed)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/used-tags", wrapper.ListThreedUsedTags)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/threed/view", wrapper.IncrementThreedView)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/random", wrapper.RandomTracks)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/search", wrapper.SearchTracks)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/tracks/{id}", wrapper.GetTrackById)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/detail", wrapper.GetUraAnimeDetailPost)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/query", wrapper.QueryUraAnime)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/uraanime/used-tags", wrapper.QueryUraAnimeUsedTags)
@@ -4110,86 +3761,6 @@ func (response AdminWatchTrend200JSONResponse) VisitAdminWatchTrendResponse(w ht
 	return err
 }
 
-type GetAlbumDetailPostRequestObject struct {
-	Body *GetAlbumDetailPostJSONRequestBody
-}
-
-type GetAlbumDetailPostResponseObject interface {
-	VisitGetAlbumDetailPostResponse(w http.ResponseWriter) error
-}
-
-type GetAlbumDetailPost200JSONResponse AlbumDetail
-
-func (response GetAlbumDetailPost200JSONResponse) VisitGetAlbumDetailPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAlbumDetailPost404JSONResponse struct{ NotFoundJSONResponse }
-
-func (response GetAlbumDetailPost404JSONResponse) VisitGetAlbumDetailPostResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type QueryAlbumsRequestObject struct {
-	Body *QueryAlbumsJSONRequestBody
-}
-
-type QueryAlbumsResponseObject interface {
-	VisitQueryAlbumsResponse(w http.ResponseWriter) error
-}
-
-type QueryAlbums200JSONResponse AlbumPage
-
-func (response QueryAlbums200JSONResponse) VisitQueryAlbumsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RandomAlbumsRequestObject struct {
-	Params RandomAlbumsParams
-}
-
-type RandomAlbumsResponseObject interface {
-	VisitRandomAlbumsResponse(w http.ResponseWriter) error
-}
-
-type RandomAlbums200JSONResponse []Album
-
-func (response RandomAlbums200JSONResponse) VisitRandomAlbumsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetAnimeDetailPostRequestObject struct {
 	Body *GetAnimeDetailPostJSONRequestBody
 }
@@ -4392,6 +3963,37 @@ func (response RefreshToken200JSONResponse) VisitRefreshTokenResponse(w http.Res
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshToken401JSONResponse Error
+
+func (response RefreshToken401JSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RefreshTokendefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RefreshTokendefaultJSONResponse) VisitRefreshTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5637,86 +5239,6 @@ func (response IncrementThreedView204Response) VisitIncrementThreedViewResponse(
 	return nil
 }
 
-type RandomTracksRequestObject struct {
-	Params RandomTracksParams
-}
-
-type RandomTracksResponseObject interface {
-	VisitRandomTracksResponse(w http.ResponseWriter) error
-}
-
-type RandomTracks200JSONResponse []Track
-
-func (response RandomTracks200JSONResponse) VisitRandomTracksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SearchTracksRequestObject struct {
-	Params SearchTracksParams
-}
-
-type SearchTracksResponseObject interface {
-	VisitSearchTracksResponse(w http.ResponseWriter) error
-}
-
-type SearchTracks200JSONResponse TrackPage
-
-func (response SearchTracks200JSONResponse) VisitSearchTracksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTrackByIdRequestObject struct {
-	Id PathID `json:"id"`
-}
-
-type GetTrackByIdResponseObject interface {
-	VisitGetTrackByIdResponse(w http.ResponseWriter) error
-}
-
-type GetTrackById200JSONResponse TrackDetail
-
-func (response GetTrackById200JSONResponse) VisitGetTrackByIdResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetTrackById404JSONResponse struct{ NotFoundJSONResponse }
-
-func (response GetTrackById404JSONResponse) VisitGetTrackByIdResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetUraAnimeDetailPostRequestObject struct {
 	Body *GetUraAnimeDetailPostJSONRequestBody
 }
@@ -5982,15 +5504,6 @@ type StrictServerInterface interface {
 	// 观看趋势 — history.played_at 按日聚合 — admin only
 	// (POST /api/admin/watch-trend)
 	AdminWatchTrend(ctx context.Context, request AdminWatchTrendRequestObject) (AdminWatchTrendResponseObject, error)
-	// 专辑详情 (POST body 版)
-	// (POST /api/albums/detail)
-	GetAlbumDetailPost(ctx context.Context, request GetAlbumDetailPostRequestObject) (GetAlbumDetailPostResponseObject, error)
-	// 专辑可组合筛选 (统一入口)
-	// (POST /api/albums/query)
-	QueryAlbums(ctx context.Context, request QueryAlbumsRequestObject) (QueryAlbumsResponseObject, error)
-	// 随机专辑
-	// (GET /api/albums/random)
-	RandomAlbums(ctx context.Context, request RandomAlbumsRequestObject) (RandomAlbumsResponseObject, error)
 	// anime 详情 (含 episodes + tagIds, POST 版)
 	// (POST /api/anime/detail)
 	GetAnimeDetailPost(ctx context.Context, request GetAnimeDetailPostRequestObject) (GetAnimeDetailPostResponseObject, error)
@@ -6189,15 +5702,6 @@ type StrictServerInterface interface {
 	// 3D 观看数 +1
 	// (POST /api/threed/view)
 	IncrementThreedView(ctx context.Context, request IncrementThreedViewRequestObject) (IncrementThreedViewResponseObject, error)
-	// 随机音轨
-	// (GET /api/tracks/random)
-	RandomTracks(ctx context.Context, request RandomTracksRequestObject) (RandomTracksResponseObject, error)
-	// 搜索音轨 (按标题)
-	// (GET /api/tracks/search)
-	SearchTracks(ctx context.Context, request SearchTracksRequestObject) (SearchTracksResponseObject, error)
-	// 音轨详情 (含所属专辑)
-	// (GET /api/tracks/{id})
-	GetTrackById(ctx context.Context, request GetTrackByIdRequestObject) (GetTrackByIdResponseObject, error)
 	// lifan 详情 (POST body 版)
 	// (POST /api/uraanime/detail)
 	GetUraAnimeDetailPost(ctx context.Context, request GetUraAnimeDetailPostRequestObject) (GetUraAnimeDetailPostResponseObject, error)
@@ -6625,94 +6129,6 @@ func (sh *strictHandler) AdminWatchTrend(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminWatchTrendResponseObject); ok {
 		if err := validResponse.VisitAdminWatchTrendResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetAlbumDetailPost operation middleware
-func (sh *strictHandler) GetAlbumDetailPost(w http.ResponseWriter, r *http.Request) {
-	var request GetAlbumDetailPostRequestObject
-
-	var body GetAlbumDetailPostJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetAlbumDetailPost(ctx, request.(GetAlbumDetailPostRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetAlbumDetailPost")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetAlbumDetailPostResponseObject); ok {
-		if err := validResponse.VisitGetAlbumDetailPostResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// QueryAlbums operation middleware
-func (sh *strictHandler) QueryAlbums(w http.ResponseWriter, r *http.Request) {
-	var request QueryAlbumsRequestObject
-
-	var body QueryAlbumsJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.QueryAlbums(ctx, request.(QueryAlbumsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "QueryAlbums")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(QueryAlbumsResponseObject); ok {
-		if err := validResponse.VisitQueryAlbumsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RandomAlbums operation middleware
-func (sh *strictHandler) RandomAlbums(w http.ResponseWriter, r *http.Request, params RandomAlbumsParams) {
-	var request RandomAlbumsRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RandomAlbums(ctx, request.(RandomAlbumsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RandomAlbums")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RandomAlbumsResponseObject); ok {
-		if err := validResponse.VisitRandomAlbumsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8636,84 +8052,6 @@ func (sh *strictHandler) IncrementThreedView(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(IncrementThreedViewResponseObject); ok {
 		if err := validResponse.VisitIncrementThreedViewResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RandomTracks operation middleware
-func (sh *strictHandler) RandomTracks(w http.ResponseWriter, r *http.Request, params RandomTracksParams) {
-	var request RandomTracksRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RandomTracks(ctx, request.(RandomTracksRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RandomTracks")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RandomTracksResponseObject); ok {
-		if err := validResponse.VisitRandomTracksResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SearchTracks operation middleware
-func (sh *strictHandler) SearchTracks(w http.ResponseWriter, r *http.Request, params SearchTracksParams) {
-	var request SearchTracksRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SearchTracks(ctx, request.(SearchTracksRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SearchTracks")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SearchTracksResponseObject); ok {
-		if err := validResponse.VisitSearchTracksResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetTrackById operation middleware
-func (sh *strictHandler) GetTrackById(w http.ResponseWriter, r *http.Request, id PathID) {
-	var request GetTrackByIdRequestObject
-
-	request.Id = id
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetTrackById(ctx, request.(GetTrackByIdRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetTrackById")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetTrackByIdResponseObject); ok {
-		if err := validResponse.VisitGetTrackByIdResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

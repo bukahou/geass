@@ -4,16 +4,20 @@
 -- 音声作品: 中文个人录音 / 有声作品, 纯音频, 【没有封面】。
 -- 数据由 voice-info skill (阶段一) + process-voice.sh (阶段二) 入库。
 --
--- ⚠️ 2026-09-14 只存在于 raspidb (dev)。TiDB 尚无此表 —— 上 prod 前要先建表。
+-- devdb 与 TiDB Cloud 都有这两张表。
 -- ⭐ 2026-09-17 加第 20 列 voice_type（数据侧先改的 DB，后端随后跟进）。
 --   ⚠️ 这一列【不建索引】（用户已裁）：表几百行，过滤走全表扫描足够。
 --   ⚠️ 喊麦与剧情音声的差别是"是什么"而不是"讲什么" ⇒ 它与 tags 分层，
 --   ⛔ 不做成一个叫「喊麦」的标签，也⛔不提成第 6 个 mediaType（那要动全站枚举与所有客户端）。
--- ⚠️ media_folder 实际是 /videos/voice_hls/<name>/ (S3 实测), ⛔ 不是 /audio/…。
+-- ⭐ studio / season: 四层「出品方 → 季 → 小系列 → 集」的上两层 (数据侧先改的 DB, 后端随后跟进)。
+--   小系列的身份 = (studio, series): 不同出品方可有同名系列; studio 为 NULL 也是身份的一部分。不建索引 (理由同 voice_type)。
+-- ⚠️ media_folder 是 /voice/<name>/ (B2 上 voice/<name>/index.m3u8), ⛔ 不是 /audio/…。
 
 CREATE TABLE `voice` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
   `title` varchar(255) COLLATE utf8mb4_general_ci NOT NULL COMMENT '单集标题（文件名解析，如 人妻律师的出轨1）',
+  `studio` varchar(64) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '出品方（如 步非烟 / 小苮儿）；不知道 = NULL',
+  `season` tinyint unsigned DEFAULT NULL COMMENT '季：出品方内的季号（步非烟 1–4）；没有 = NULL。显示名「第N季」由后端生成',
   `series` varchar(255) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '所属系列',
   `episode_no` int DEFAULT NULL COMMENT '集号',
   `author` varchar(100) COLLATE utf8mb4_general_ci DEFAULT NULL COMMENT '作者/CV（文件名解析）',

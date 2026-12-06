@@ -3,7 +3,7 @@ package shared
 import (
 	"testing"
 
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
+	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 )
@@ -32,6 +32,17 @@ func Test音声卡片_空封面且带简介全文(t *testing.T) {
 	}
 }
 
+// 出品方放进 maker (与 threed 的工作室同一个字段), 季号放进 seasonNo; 没有就省略。
+func Test音声卡片_出品方与季号(t *testing.T) {
+	c := CardFromVoice(&voicev1.Voice{Id: 15, Title: "舅妈的诱惑2", Studio: "步非烟", Season: 2})
+	if c.Maker == nil || *c.Maker != "步非烟" || c.SeasonNo == nil || *c.SeasonNo != 2 {
+		t.Fatalf("应带 maker=步非烟 seasonNo=2, 实际 maker=%v seasonNo=%v", c.Maker, c.SeasonNo)
+	}
+	if c := CardFromVoice(&voicev1.Voice{Id: 60, Title: "x"}); c.Maker != nil || c.SeasonNo != nil {
+		t.Fatalf("没有出品方 / 季时应省略, 实际 maker=%v seasonNo=%v", c.Maker, c.SeasonNo)
+	}
+}
+
 // 单作: 系列与集号整个省略, ⛔ 不发 0 或空串。
 func Test音声卡片_单作省略系列与集号(t *testing.T) {
 	c := CardFromVoice(&voicev1.Voice{Id: 7, Title: "电话ntr"})
@@ -46,7 +57,7 @@ func Test卡片_非音声类型不带简介(t *testing.T) {
 	if c := CardFromUraAnime(&uraanimev1.UraAnime{Id: 1, TitleJp: "x", Description: "简介"}); c.Description != nil {
 		t.Fatal("里番卡片不应带 description")
 	}
-	if c := CardFromAlbum(&albumv1.Album{Id: 1, Title: "x", Description: "简介"}); c.Description != nil {
+	if c := CardFromMusicAlbum(&musicv1.Album{Id: 1, Title: "x", Description: "简介"}); c.Description != nil {
 		t.Fatal("专辑卡片不应带 description")
 	}
 }

@@ -19,7 +19,6 @@ import (
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
-	albumv1 "github.com/bukahou/geass/gen/media/album/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
@@ -248,31 +247,11 @@ func CardFromClip(c0 *clipv1.Clip) api.MediaCard {
 	return c
 }
 
-// CardFromAlbum 映射专辑。
-func CardFromAlbum(a *albumv1.Album) api.MediaCard {
-	if a == nil {
-		return api.MediaCard{}
-	}
-	c := api.MediaCard{
-		MediaType: api.MediaTypeAlbum,
-		MediaId:   a.GetId(),
-		Title:     a.GetTitle(),
-		CoverUrl:  a.GetCoverUrl(),
-	}
-	c.Year = yearOf(a.GetReleaseDate())
-	c.ReleaseDate = DateOf(a.GetReleaseDate())
-	c.Artist = strPtr(a.GetArtist())
-	return c
-}
-
-// CardFromMusicAlbum 映射专辑 —— ⭐ 读【新表】的那一套 (music_album)。
+// CardFromMusicAlbum 映射专辑 (music_album)。
 //
-// ⚠️ 与 CardFromAlbum (旧表 albums) 并存: 那个只给 v1 (web 在用), 本函数只给 v2。
-// 旧表以后要删, 那时两者一并收敛。⛔ 在那之前不要把它们合并。
+// 三处要注意:
 //
-// 三处与旧表不同:
-//
-//	· albumType —— 旧表根本没有这一列。⛔ 不可用 trackCount 推断:
+//	· albumType —— 来自下游那一列。⛔ 不可用 trackCount 推断:
 //	  single 的 trackCount 全是 1, 但另有 19 张真专辑也只收了 1 首。
 //	· artist 给 artist_display (「许嵩 & 黄龄」), 而【跳转】要用主歌手本名 —— 见 detail 的 facet。
 //	· coverUrl 允许空串 = 这张没有封面 (24 张单曲), 客户端画占位徽记, ⛔ 不是数据缺失。
@@ -289,7 +268,7 @@ func CardFromMusicAlbum(a *musicv1.Album) api.MediaCard {
 	c.Artist = strPtr(a.GetArtistDisplay())
 	c.TotalEpisodes = intPtr(a.GetTrackCount())
 	if t := a.GetAlbumType(); t != "" {
-		v := api.MediaCardAlbumType(t)
+		v := api.AlbumType(t)
 		c.AlbumType = &v
 	}
 	c.Year = yearFromDate(a.GetReleaseDate())
@@ -393,10 +372,13 @@ func CardFromVoice(v *voicev1.Voice) api.MediaCard {
 	}
 	c.Series = strPtr(v.GetSeries())
 	c.EpisodeNo = intPtr(v.GetEpisodeNo())
+	// 出品方放 maker (与 threed 的工作室同一个字段); 季号的显示名由客户端本地化。没有就省略。
+	c.Maker = strPtr(v.GetStudio())
+	c.SeasonNo = intPtr(v.GetSeason())
 	c.Description = strPtr(v.GetDescription())
 	// 取值直接用下游字面量 (契约枚举与库里的取值同一组); 空串省略。
 	if t := v.GetVoiceType(); t != "" {
-		vt := api.MediaCardVoiceType(t)
+		vt := api.VoiceType(t)
 		c.VoiceType = &vt
 	}
 	return c
@@ -544,17 +526,6 @@ func CardsFromClip(in []*clipv1.Clip) []api.MediaCard {
 	for _, x := range in {
 		if x != nil {
 			out = append(out, CardFromClip(x))
-		}
-	}
-	return out
-}
-
-// CardsFromAlbum 批量映射。
-func CardsFromAlbum(in []*albumv1.Album) []api.MediaCard {
-	out := make([]api.MediaCard, 0, len(in))
-	for _, x := range in {
-		if x != nil {
-			out = append(out, CardFromAlbum(x))
 		}
 	}
 	return out

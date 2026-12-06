@@ -1,7 +1,9 @@
 // VoiceService 提供音声 (voice) 资源的查询能力。
 //
 // 资源特性: 纯音频、单集型 (一部 = 一个 HLS), 【没有封面】。
-// 同系列的多集是各自独立的一行, 用 series + episode_no 串起来。
+// 四层: 出品方 (studio) → 季 (season) → 小系列 (series) → 集 (episode_no); 每集是独立的一行。
+// ⭐ 小系列的身份 = (出品方, 系列名): 不同出品方可以有同名系列, 分组 / 「同一系列」/ 门槛都按这一对认;
+//   出品方为空也是身份的一部分 (空只和空归一组)。
 syntax = "proto3";
 
 package media.voice.v1;
@@ -33,6 +35,11 @@ message Voice {
   // ⛔ 不做成一个叫「喊麦」的标签; 也⛔不提成独立 mediaType ——
   // 那要动全站枚举、网关路由表、权限判据表与所有客户端的 @frozen 解码。
   string voice_type = 9;
+
+  // 出品方 (如「步非烟」); 不知道为空串。
+  string studio = 10;
+  // 出品方内的季号 (步非烟 1–4); 没有为 0。显示名 (「第 N 季」) 由客户端本地化。
+  int32 season = 11;
 
   // ⛔ 刻意不暴露: audio_fingerprint (单行约 115KB, 查重内部用) · source / source_code /
   // source_md5 (采集内部字段) · play_count / favorite_count (没有任何写入方, 恒 0) ·
@@ -75,8 +82,15 @@ message ListByOrderRequest {
   string voice_type = 4;
   // 可选: 只要不成系列的单篇 (没有系列名, 或系列里只有这一集)。false = 不过滤。
   bool singles_only = 5;
-  // 可选: 只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 ListByAuthor 同一条件)。空串 = 不过滤。
-  string author = 6;
+  // 6 曾是 author (按作者过滤), 已删; 按作者取用 ListByAuthor。
+  reserved 6;
+  reserved "author";
+  // 可选: 只要这个出品方的 (精确匹配); 空串 = 不过滤。
+  string studio = 7;
+  // 可选: 只要这一季的 (单集按自己的季); 0 = 不过滤, 负数 = InvalidArgument。
+  int32 season = 8;
+  // 可选: 只要没有出品方的。与 studio 同时给 = InvalidArgument。
+  bool no_studio = 9;
 }
 message ListByOrderResponse { Page page = 1; }
 
@@ -87,6 +101,9 @@ message ListBySeriesRequest {
   int32 page_size = 3;
   // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
   repeated int64 tag_ids = 4;
+  // 系列所属的出品方。⭐ 给了 (含空串 = 没有出品方) 才按 (出品方, 系列名) 认一个系列;
+  // 不给 = 只按系列名, 跨出品方 (by-facet 的 series 维度为旧客户端保持这一行为)。
+  optional string studio = 5;
 }
 message ListBySeriesResponse { Page page = 1; }
 
@@ -106,7 +123,7 @@ message ListByAuthorResponse { Page page = 1; }
 // ListAuthorOthers: 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)。
 //
 // ⭐ 作者串按「、」拆开 (拆法与 ListByAuthor / 维度统计同一份), 与其中【任一位】相同即算;
-// 不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 ListByAuthor。
+// 不含这一集, 也不含它所在系列 (同一出品方的同名系列) 的各集 (那些在作品页的「同一系列」里)。排序同 ListByAuthor。
 // 这一集不存在或没有作者 → 空页。
 message ListAuthorOthersRequest {
   int64 id = 1;
@@ -115,12 +132,18 @@ message ListAuthorOthersRequest {
 }
 message ListAuthorOthersResponse { Page page = 1; }
 
-// ListSeries: 成系列 (两集以上) 的系列清单, 按集数从多到少 (同数按系列名升序)。
+// ListSeries: 成系列 (两集以上) 的系列清单。
+// ⭐ 系列 = (出品方, 系列名); 系列的季与类型都看它【第一集】(集号最小, 同集号 id 最小)。
 message ListSeriesRequest {
   // 可选过滤, 同 ListByOrderRequest; 系列按它【第一集】的类型判。
   string voice_type = 1;
-  // 可选: 只要这位作者参与的系列 (按第一集的作者串判, 拆法同 ListByAuthor)。
-  string author = 2;
+  // 2 曾是 author (按第一集的作者过滤系列), 已删。
+  reserved 2;
+  reserved "author";
+  // 可选过滤, 语义同 ListByOrderRequest 的同名字段 (季按第一集的季判)。
+  string studio = 3;
+  int32 season = 4;
+  bool no_studio = 5;
 }
 message SeriesSummary {
   string series = 1;
@@ -130,8 +153,50 @@ message SeriesSummary {
   // 各集时长之和 (秒)。
   int32 total_duration_sec = 4;
   int64 first_episode_id = 5;
+  // 出品方; 没有为空串。
+  string studio = 6;
+  // 第一集的季号; 没有为 0。
+  int32 season = 7;
 }
-message ListSeriesResponse { repeated SeriesSummary items = 1; }
+// SeriesGroup 按「出品方 · 季」分的一组。
+message SeriesGroup {
+  // 没有出品方为空串。
+  string studio = 1;
+  // 没有季为 0。
+  int32 season = 2;
+  // 组内顺序同 ListSeriesResponse.items。
+  repeated SeriesSummary items = 3;
+}
+message ListSeriesResponse {
+  // 平铺清单: 集数 DESC, 同数按系列名升序 (再按出品方升序)。
+  repeated SeriesSummary items = 1;
+  // 同一批系列按「出品方 · 季」分组: 出品方按作品数从多到少 (同数按名字), 没有出品方的组最后;
+  // 同一出品方内季从小到大, 没有季的组最后。
+  repeated SeriesGroup groups = 2;
+}
+
+// ListStudios: 出品方 → 季的清单与计数 (分类页的出品方 / 季胶囊)。
+// 作品数 = 音声的行数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按第一集判。
+message ListStudiosRequest {}
+message SeasonStat {
+  int32 season = 1;
+  int32 work_count = 2;
+  int32 series_count = 3;
+}
+message StudioStat {
+  string studio = 1;
+  int32 work_count = 2;
+  int32 series_count = 3;
+  // 季从小到大; 只列有季号的 (这个出品方没有分季时为空)。
+  repeated SeasonStat seasons = 4;
+}
+message ListStudiosResponse {
+  // 有出品方的, 作品数从多到少 (同数按名字升序)。
+  repeated StudioStat items = 1;
+  // 没有出品方的作品数与系列数 (分类页的「其他」)。
+  int32 no_studio_work_count = 2;
+  int32 no_studio_series_count = 3;
+}
 
 // ListFacetStats: 维度取值 + 作品数, (count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
 // ⚠️ 音声没有封面也没有发行日: image_url 恒为空串, 年份跨度恒为 0。
@@ -198,6 +263,7 @@ service VoiceService {
   rpc ListByAuthor(ListByAuthorRequest) returns (ListByAuthorResponse);
   rpc ListAuthorOthers(ListAuthorOthersRequest) returns (ListAuthorOthersResponse);
   rpc ListSeries(ListSeriesRequest) returns (ListSeriesResponse);
+  rpc ListStudios(ListStudiosRequest) returns (ListStudiosResponse);
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);

@@ -217,6 +217,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefreshResult'
+        '401':
+          description: 'refresh token 不再有效 —— ⭐ 客户端应清掉登录态、回到未登录 (这是唯一该登出的情形)。
+
+            包括: 无效 / 未知的 token、已过期、已登出 (本机或被别的设备登出)、
+
+            被判定重复使用 (⚠️ 此时服务端已吊销该用户的全部会话)、账号已停用、改密后的旧会话。
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: '其它失败 (400 请求体格式不对、5xx 服务端或存储故障、网关超时等)。
+
+            ⭐ 不代表 token 失效: 客户端应【保留登录态】稍后重试, ⛔ 不要据此登出。
+
+            '
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security: []
   /api/auth/sessions:
     get:
@@ -291,6 +313,36 @@ paths:
         '204':
           description: 已登出 (无响应体)
       security: []
+  /api/auth/oidc/start:
+    get:
+      operationId: startOidcLogin
+      tags:
+      - auth
+      summary: 发起第三方 (akasha) 登录 —— 浏览器导航, ⛔ 不是 JSON API
+      description: "客户端【打开】这个地址 (Web: window.location; iOS: ASWebAuthenticationSession), ⛔ 不用生成的 client\
+        \ 去请求。\n服务端设置一个短期的状态 cookie 后 302 到 akasha 授权页; 用户在那边完成登录后由 akasha 送回\n/api/auth/oidc/callback (不在契约里),\
+        \ 网关换出 geass 自己的 token, 再 302 到 next 指定的终点。\n\n回到终点时:\n  - 成功: URL fragment (#) 带 `access_token`、`refresh_token`、`expires_in`\
+        \ (access token 剩余秒数)。\n    Web 终点是 `<站点>/auth/callback#…&next=<next>`; 原生终点是 `<next>#…`。\n  - 失败:\
+        \ query 带 `oidc_error`, 取值 cancelled (用户在上游取消 / 被拒) · state (状态校验失败) ·\n    upstream (akasha 不可用或换票失败)\
+        \ · application (本站建号 / 签发失败)。\n    原生终点固定是 `geass://auth/callback?oidc_error=…` (next 自带的 query\
+        \ 不带回)。\n    ⚠️ state 失败时服务端拿不到 next, 一律落到 Web 的 /auth/callback —— 原生客户端收不到这一次回调。\n⚠️ 网关未配置 akasha\
+        \ 时这条路径不注册 (404)。\n"
+      security: []
+      parameters:
+      - name: next
+        in: query
+        required: false
+        schema:
+          type: string
+        description: "登录后回到哪里。只认两种, 其它值【静默丢弃】(不报错, 登录照常但回到 Web 的 /auth/callback):\n  - 原生回调 `geass://auth/callback`,\
+          \ 或它带 query 的形式 `geass://auth/callback?…`\n  - 本站的绝对路径 (如 `/anime/123`)\n"
+      responses:
+        '302':
+          description: 跳到 akasha 授权页 (或在 akasha 不可用时直接跳回终点并带 oidc_error=upstream)
+          headers:
+            Location:
+              schema:
+                type: string
   # <<< /AUTH-PATHS >>>
 
   # ==========================================================================
@@ -439,13 +491,9 @@ paths:
             ⭐ 与 /browse/voice/series 互补: 成系列 = 两集以上, 两边用同一个门槛, 不重不漏。
             缺省 / false = 不过滤。排序不变。
           schema: { type: boolean, default: false }
-        - name: author
-          in: query
-          required: false
-          description: |
-            可选。只要这位作者参与的 (作者串按「、」拆开后精确匹配, 与 by-facet 的 field=author 同一条件)。
-            值取自 /browse/voice/top-facets?field=author 的 value, 原样带回。
-          schema: { type: string, minLength: 1, maxLength: 100 }
+        - { $ref: '#/components/parameters/VoiceStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceSeasonFilter' }
+        - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
       responses:
         '200':
           description: OK
@@ -462,9 +510,11 @@ paths:
       description: |
         ⚠️ 需登录 + content:adult
         ⭐ 分组、计数、总时长、第一集都在服务端算 —— ⛔ 客户端不要拿音声列表自己按系列分组。
-        顺序: 集数 DESC, 同数按系列名升序。不分页 (系列数很少, devdb 14 个)。
-        点一个系列: 用 firstEpisodeId 打开第一集, 或 by-facet (mediaType=voice&field=series&value=<series>) 看全部各集。
-        单篇 (不成系列的) 用 /browse/voice?singlesOnly=true。
+        ⭐ 一个系列 = (出品方, 系列名): 不同出品方的同名系列是两个系列。系列的季与类型都看它【第一集】。
+        顺序: 集数 DESC, 同数按系列名升序 (再按出品方)。不分页 (系列数很少)。
+        点一个系列: 用 firstEpisodeId 打开第一集 (作品页的「同一系列」列出全部各集)。
+        ⚠️ by-facet (mediaType=voice&field=series) 只按系列名匹配、不分出品方 (给旧客户端), 同名系列会混在一起。
+        单篇 (不成系列的) 用 /browse/voice?singlesOnly=true (筛选参数同本端点)。
       parameters:
         - name: voiceType
           in: query
@@ -473,11 +523,9 @@ paths:
           schema:
             type: string
             enum: [audio_drama, hanmai]
-        - name: author
-          in: query
-          required: false
-          description: '可选。只要第一集的作者串 (按「、」拆开) 里有这个人的系列。'
-          schema: { type: string, minLength: 1, maxLength: 100 }
+        - { $ref: '#/components/parameters/VoiceStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceSeasonFilter' }
+        - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
       responses:
         '200':
           description: OK
@@ -489,7 +537,36 @@ paths:
                 properties:
                   items:
                     type: array
+                    description: 平铺清单 (顺序见上)。
                     items: { $ref: '#/components/schemas/VoiceSeries' }
+                  groups:
+                    type: array
+                    description: |
+                      同一批系列按「出品方 · 季」分组, 分组与顺序都由服务端定, ⛔ 客户端不要自己分组或重排:
+                        · 服务端总是给出 (没有系列时是空数组); 契约上设为可选, 是为了让按本契约生成的客户端
+                          仍能解码不带这个字段的旧版服务端响应 —— 缺省时按平铺的 items 显示
+                        · 出品方按作品数从多到少 (同数按名字), 没有出品方的组最后
+                        · 同一出品方内季从小到大, 没有季的组最后
+                        · 组内顺序同 items
+                    items: { $ref: '#/components/schemas/VoiceSeriesGroup' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/voice/studios:
+    get:
+      operationId: listVoiceStudios
+      tags: [browse]
+      summary: 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ 计数与排序都在服务端: 作品数 = 音声的件数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按系列第一集。
+        选了某个出品方 / 季之后取数: /browse/voice 与 /browse/voice/series 带 studio / seasonNo;
+        没有出品方的那一档 (「其他」) 带 noStudio=true。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceStudioList' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/album/random:
@@ -570,7 +647,7 @@ paths:
         首页"今天一部"的语义要求它稳定, ⛔ 随机会让用户觉得内容在闪。
 
         ⭐ 访客 (不带 token) 也能调: 种子退化成只按日期 ⇒ 全站访客同一天同一部、同一张 (预期内)。
-        登录用户带 token 调, 结果与旧的 /me/today 一致 (每人每天各不相同)。
+        登录用户带 token 调, 每人每天各不相同。
 
         ⚠️ 不是推荐: 它不看你的历史、不算相似度。真要推荐是另一件事
         (需要算法与离线计算), ⛔ 不要把这个端点当成推荐位的雏形往上加逻辑。
@@ -823,7 +900,7 @@ paths:
       summary: 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
       description: |
         ⚠️ 需登录 + content:adult
-        ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets、author= 筛选同一拆法), 与其中【任一位】相同即算;
+        ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets 同一拆法), 与其中【任一位】相同即算;
         不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 /browse/voice (系列聚合 + 组内集号正序)。
         total = 符合的总集数。这一集没有作者时 items 为空、total = 0。
       parameters:
@@ -1041,36 +1118,6 @@ paths:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
         default: { $ref: '#/components/responses/Error' }
 
-  /api/v2/browse/{mediaType}/years:
-    get:
-      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
-      security:
-      - {}
-      - bearerAuth: []
-      operationId: listYearCounts
-      tags: [browse]
-      summary: 某一类按发行年份的作品数 (年份升序)
-      description: |
-        ⭐ 首页片库那一条的柱图用。支持 anime / movie / drama / av / uraanime / threed; 其余类型 400
-        (clip 的发行日不可靠、voice 没有发行日, 不给)。
-        年份按发行日 (release_date) 取; 发行日未知的不计。⛔ 聚合在服务端, 客户端不拿列表自己数。
-        ⚠️ 成人类型需 content:adult。
-      parameters:
-        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: '#/components/schemas/YearCount' }
-        default: { $ref: '#/components/responses/Error' }
-
   /api/v2/browse/{mediaType}/top-facets:
     get:
       # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
@@ -1096,8 +1143,9 @@ paths:
         - name: limit
           in: query
           required: false
-          description: '取前几个; 缺省 8, 最大 200 (目录视图要全量: 主演 / 系列 / 厂牌都在 200 以内)'
+          description: '这一页取几个; 缺省 8, 最大 200'
           schema: { type: integer, minimum: 1, maximum: 200, default: 8 }
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: OK
@@ -1110,6 +1158,11 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/FacetValueCount' }
+                  nextCursor:
+                    type: string
+                    description: |
+                      还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
+                      ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/{mediaType}/spotlight:
@@ -1210,6 +1263,8 @@ paths:
         ⚠️ 【排序】本端点各类型的排序【尚未在契约里统一说明】, 以下是明确的:
           · voice + tag / author → 与 /browse/voice 同一排序 (系列聚合 + 组内集号正序)
           · voice + series → 组内集号正序 (本来就是一个系列)
+            ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
+              音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
           · uraanime / threed + series → 卷号正序 (无卷号的排最后)
           · av + series → 发行日正序 (av 没有卷号)
         ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
@@ -1526,6 +1581,7 @@ paths:
             schema: { $ref: '#/components/schemas/MediaRef' }
       responses:
         '204': { description: '已收藏 (重复添加也是 204, 幂等)' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/favorites/{mediaType}/{id}:
@@ -1539,6 +1595,7 @@ paths:
         - $ref: '#/components/parameters/MediaId'
       responses:
         '204': { description: 已取消 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/favorites/status:
@@ -1662,6 +1719,7 @@ paths:
         - $ref: '#/components/parameters/MediaId'
       responses:
         '204': { description: 已追 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: unfollowMedia
@@ -1673,6 +1731,7 @@ paths:
         - $ref: '#/components/parameters/MediaId'
       responses:
         '204': { description: 已取消 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/collections:
@@ -1806,27 +1865,6 @@ paths:
         '204': { description: 已移出 }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-
-  /api/v2/me/today:
-    get:
-      operationId: getTodayPick
-      deprecated: true
-      tags: [me]
-      summary: 今天一部 (旧路径, 已由 /api/v2/browse/today 取代)
-      description: |
-        ⚠️ 已弃用: 与 `GET /api/v2/browse/today` 是【同一份实现】, 结果完全相同, 仅要求登录。
-        保留到 iOS / Web 都切到新路径后删除。
-        ⭐ 为什么搬家: 它不是个人数据 (候选池固定、只含公开内容、用户 id 只用来打散种子),
-        放在 /me 下会让访客拿不到; 而「/me 下全是个人数据」这条规则让网关只按前缀判断登录 ——
-        ⛔ 不在 /me 下开例外 (用户 2026-10-11 裁定 a)。
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/TodayPick' }
-        '204': { description: 两格都空 (库里一部作品、一张专辑都没有) }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/me/profile:
@@ -2083,6 +2121,30 @@ components:
         不透明游标, 由服务端生成, 客户端原样带回。
         ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
       schema: { type: string, maxLength: 512 }
+    VoiceStudioFilter:
+      name: studio
+      in: query
+      required: false
+      description: |
+        可选。只要这个出品方的 (精确匹配, 取值用 /browse/voice/studios 给的 studio 原样)。⭐ 不传 = 不过滤。
+        ⛔ 与 noStudio=true 同时给 → 400。
+      schema: { type: string, maxLength: 64 }
+    VoiceSeasonFilter:
+      name: seasonNo
+      in: query
+      required: false
+      description: |
+        可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+        单篇按自己的季, 系列按它【第一集】的季。
+      schema: { type: integer, minimum: 1 }
+    VoiceNoStudioFilter:
+      name: noStudio
+      in: query
+      required: false
+      description: |
+        可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
+        ⛔ 与 studio 同时给 → 400。
+      schema: { type: boolean, default: false }
     MediaId:
       name: id
       in: path
@@ -2114,6 +2176,13 @@ components:
   responses:
     Error:
       description: 错误 —— 与 v1 同形状, 客户端一套处理走两版
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: |
+        未登录, 或 access token 无效 / 过期 (网关在调下游之前就拒绝)。
+        客户端: 有 refresh token 先续期再重试; 访客点了写操作 → 引导去登录。
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -2344,6 +2413,52 @@ components:
         message: { type: string, description: '中文文案, 可直接展示' }
         traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
 
+    # ---- 响应里用到的枚举一律单独命名 (⛔ 不内联在属性上) ----
+    # 客户端 (iOS 生成器) 对命名枚举能统一加「没见过的值」兜底; 内联枚举散在各属性里, 每处都要单独处理。
+    # ⚠️ 往这些枚举加值要先发认识新值的客户端 (iOS 的生成枚举收到没见过的值会让整个对象解码失败)。
+
+    CollectionKind:
+      type: string
+      enum: [manual, auto]
+      description: 'Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)'
+
+    CollectionAutoKey:
+      type: string
+      enum: [following, favorites]
+      description: 'Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员'
+
+    AlbumType:
+      type: string
+      enum: [album, ep, single, compilation, soundtrack, other]
+      description: |
+        MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
+        ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
+        但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+
+    VoiceType:
+      type: string
+      enum: [audio_drama, hanmai]
+      description: |
+        MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+        取值与 /browse/voice 的 voiceType 参数相同。
+
+    LyricsFormat:
+      type: string
+      enum: [lrc, plain, none]
+      description: 'SongLyrics.format: lrc = 带时间轴; plain = 纯文本; none = 没有歌词 (lyrics 为空串)'
+
+    FeaturedKind:
+      type: string
+      enum: [today, recent, released]
+      description: |
+        FeaturedItem.kind —— today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
+        客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
+
+    AuthType:
+      type: string
+      enum: [password, federated]
+      description: 'AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码'
+
     MediaType:
       type: string
       enum: [anime, drama, movie, album, av, uraanime, threed, clip, voice, song]
@@ -2482,12 +2597,6 @@ components:
       type: string
       description: ⚠️ 加值规矩同 DetailInfoKey。
       enum: [studio, director, writer, actor]
-    YearCount:
-      type: object
-      required: [year, count]
-      properties:
-        year:  { type: integer }
-        count: { type: integer, minimum: 1 }
     FacetValueCount:
       type: object
       required: [value, count]
@@ -2576,16 +2685,75 @@ components:
 
     VoiceSeries:
       type: object
-      description: 音声的一个系列 (两集以上)。
+      description: |
+        音声的一个系列 (两集以上)。⭐ 系列 = (出品方, 系列名): 不同出品方可能有同名系列, 客户端区分两个系列时两者都要看。
       required: [series, author, episodeCount, totalDurationSeconds, firstEpisodeId]
       properties:
-        series: { type: string, description: '系列名, 原样作为 by-facet 的 value (field=series)' }
+        series:
+          type: string
+          description: |
+            系列名, 原样作为 by-facet 的 value (field=series)。
+            ⚠️ by-facet 只按系列名匹配、不分出品方 (见 /browse/by-facet)。
         author:
           type: string
           description: 第一集的作者串 (多人时原样拼接, 如「小烟、小琳」; ⛔ 客户端不要切分)。可能是空串。
         episodeCount: { type: integer, minimum: 2 }
         totalDurationSeconds: { type: integer, description: 各集时长之和 (秒) }
         firstEpisodeId: { type: integer, format: int64, description: '第一集 (集号最小) 的 id, 可直接打开' }
+        studio: { type: string, description: '出品方; 没有就省略。' }
+        seasonNo: { type: integer, description: '第一集的季号 (出品方内); 没有就省略。显示名 (「第 N 季」) 由客户端本地化。' }
+
+    VoiceSeriesGroup:
+      type: object
+      description: 音声系列清单按「出品方 · 季」分的一组。
+      required: [items]
+      properties:
+        studio: { type: string, description: '出品方; 没有出品方的组省略。' }
+        seasonNo: { type: integer, description: '季号; 没有季的组省略。' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/VoiceSeries' }
+
+    VoiceStudioList:
+      type: object
+      description: 音声的出品方清单 (分类页的出品方 / 季胶囊)。
+      required: [items, noStudio]
+      properties:
+        items:
+          type: array
+          description: 有出品方的, 作品数从多到少 (同数按名字)。
+          items: { $ref: '#/components/schemas/VoiceStudio' }
+        noStudio:
+          $ref: '#/components/schemas/VoiceStudioCount'
+          # 描述写在这里会被 $ref 吞掉 (OpenAPI 3.0), 见 VoiceStudioCount
+
+    VoiceStudioCount:
+      type: object
+      description: 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
+      required: [workCount, seriesCount]
+      properties:
+        workCount: { type: integer }
+        seriesCount: { type: integer }
+
+    VoiceStudio:
+      type: object
+      required: [studio, workCount, seriesCount, seasons]
+      properties:
+        studio: { type: string, description: '出品方名, 原样作为 /browse/voice 与 /browse/voice/series 的 studio 参数' }
+        workCount: { type: integer, description: '作品数 (成系列与单篇都算)' }
+        seriesCount: { type: integer, description: '成系列 (两集以上) 的个数' }
+        seasons:
+          type: array
+          description: 季从小到大, 只列有季号的; 这个出品方没有分季时为空数组。
+          items: { $ref: '#/components/schemas/VoiceSeasonCount' }
+
+    VoiceSeasonCount:
+      type: object
+      required: [seasonNo, workCount, seriesCount]
+      properties:
+        seasonNo: { type: integer, description: '季号 (出品方内), 原样作为 seasonNo 参数' }
+        workCount: { type: integer }
+        seriesCount: { type: integer, description: '第一集在这一季的系列个数' }
 
     TagRef:
       type: object
@@ -2840,11 +3008,8 @@ components:
             自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
             ⛔ 不需要为内置片单写任何特判。
         name: { type: string }
-        kind: { type: string, enum: [manual, auto] }
-        autoKey:
-          type: string
-          enum: [following, favorites]
-          description: '仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员'
+        kind: { $ref: '#/components/schemas/CollectionKind' }
+        autoKey: { $ref: '#/components/schemas/CollectionAutoKey' }
         itemCount:   { type: integer }
         previewCards:
           type: array
@@ -2990,13 +3155,7 @@ components:
           description: |
             album / song。⭐ 是【署名字符串】(可能是「许嵩 & 黄龄」)。
             ⛔ 不要拿它去 by-facet 跳转 —— 跳转要用主歌手本名, 那个在详情的 facet 里给。
-        albumType:
-          type: string
-          enum: [album, ep, single, compilation, soundtrack, other]
-          description: |
-            ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
-            ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
-            但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
+        albumType: { $ref: '#/components/schemas/AlbumType' }
         streamUrl:
           type: string
           description: |
@@ -3018,12 +3177,7 @@ components:
           description: |
             voice / uraanime / threed 的系列名; 没有系列的省略。
             ⭐ 作品页「这一系列」的标题用它, ⛔ 不要从详情的资料行 (info) 里翻。(uraanime / threed 2026-12-05 加)
-        voiceType:
-          type: string
-          enum: [audio_drama, hanmai]
-          description: |
-            ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。取值与 /browse/voice 的 voiceType 参数相同。
-            ⚠️ 往这个 enum 加值要先发认识新值的客户端 (iOS 的生成枚举没有兜底, 收到没见过的值整张卡解码失败)。
+        voiceType: { $ref: '#/components/schemas/VoiceType' }
         code:
           type: string
           description: |
@@ -3043,13 +3197,18 @@ components:
           description: 一共几位 (可能多于 cast 的个数, 客户端据此写「等 N 人」)。没有 cast 时省略。
         maker:
           type: string
-          description: 'av 厂牌 / uraanime 制作 / threed 工作室。没有就省略。'
+          description: 'av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。没有就省略。'
         volume:
           type: integer
           description: |
             uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
             ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
         episodeNo:       { type: integer, description: voice。系列内集号 (上=1 下=2); 单作省略 }
+        seasonNo:
+          type: integer
+          description: |
+            voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
+            ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
         description:
           type: string
           description: |
@@ -3098,7 +3257,7 @@ components:
       type: object
       required: [format, lyrics]
       properties:
-        format: { type: string, enum: [lrc, plain, none] }
+        format: { $ref: '#/components/schemas/LyricsFormat' }
         lyrics: { type: string, description: 'format=none 时为空串' }
 
     ArtistList:
@@ -3146,12 +3305,7 @@ components:
       type: object
       required: [kind, card]
       properties:
-        kind:
-          type: string
-          enum: [today, recent, released]
-          description: |
-            today = 今日一影; recent = 新入库; released = 最新发布 (只出现在 domain=private)。
-            客户端按它写标签文案 (中 / 日), ⛔ 后端不下发句子。
+        kind: { $ref: '#/components/schemas/FeaturedKind' }
         card: { $ref: '#/components/schemas/MediaCard' }
         stillUrls:
           type: array
@@ -3412,10 +3566,7 @@ components:
           type: array
           items: { type: string }
           description: '空数组 = 没有任何权限 (普通账号的正常状态), ⛔ 不是"没拿到"'
-        authType:
-          type: string
-          enum: [password, federated]
-          description: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+        authType: { $ref: '#/components/schemas/AuthType' }
         lastLoginAt: { type: string, format: date-time, nullable: true }
         loginCount: { type: integer, format: int32 }
         emailVerified: { type: boolean }

@@ -716,8 +716,10 @@
       "episodesN": "{n} 集",
       "sub": "{s} 个系列 · {a} 位作者",
       "series": "系列",
-      "seriesSub": "{n} 个 · 组内按集号",
-      "singles": "单篇"
+      "seriesSub": "{n} 个 · 系列内按集号",
+      "singles": "单篇",
+      "studio": "出品方",
+      "otherStudio": "其他"
     },
     "work": {
       "volumes": "这一系列",

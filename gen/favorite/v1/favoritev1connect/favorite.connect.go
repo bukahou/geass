@@ -71,9 +71,9 @@ const (
 type FavoriteServiceClient interface {
 	// List 分页取收藏, mediaType 留空 = 全部类型
 	List(context.Context, *connect.Request[v1.ListRequest]) (*connect.Response[v1.ListResponse], error)
-	// Add 添加收藏 (已存在 → CodeAlreadyExists)
+	// Add 添加收藏。幂等: 已收藏时同样成功, 由 AddResponse.already_favorited 说明这次没有改动。
 	Add(context.Context, *connect.Request[v1.AddRequest]) (*connect.Response[v1.AddResponse], error)
-	// Remove 移除收藏 (不存在 → CodeNotFound)
+	// Remove 移除收藏。幂等: 本来就没收藏时同样成功, 由 RemoveResponse.not_favorited 说明这次没有改动。
 	Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error)
 	// Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
 	Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error)
@@ -178,9 +178,9 @@ func (c *favoriteServiceClient) BatchCheck(ctx context.Context, req *connect.Req
 type FavoriteServiceHandler interface {
 	// List 分页取收藏, mediaType 留空 = 全部类型
 	List(context.Context, *connect.Request[v1.ListRequest]) (*connect.Response[v1.ListResponse], error)
-	// Add 添加收藏 (已存在 → CodeAlreadyExists)
+	// Add 添加收藏。幂等: 已收藏时同样成功, 由 AddResponse.already_favorited 说明这次没有改动。
 	Add(context.Context, *connect.Request[v1.AddRequest]) (*connect.Response[v1.AddResponse], error)
-	// Remove 移除收藏 (不存在 → CodeNotFound)
+	// Remove 移除收藏。幂等: 本来就没收藏时同样成功, 由 RemoveResponse.not_favorited 说明这次没有改动。
 	Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error)
 	// Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
 	Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error)

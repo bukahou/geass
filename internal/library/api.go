@@ -83,22 +83,24 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 }
 
 func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.CheckFollowsRequest]) (*connect.Response[libraryv1.CheckFollowsResponse], error) {
-	// 访客: 只回答「这个类型能不能追」(与人无关), ⛔ 不查库
-	if !identity.HasUser(req.Header()) {
-		return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: []int64{}, Followable: IsFollowable(req.Msg.GetMediaType())}), nil
+	// 访客, 或不可追的类型 (含本服务白名单外的音声 / 单曲): 只回答「这个类型能不能追」, ⛔ 不报错、不查库 ——
+	// 不可追的类型不可能有追番记录 (Follow 挡在写入前)。与 favorite.Check 的 favoritable 同一个模式。
+	mt := req.Msg.GetMediaType()
+	if !IsFollowable(mt) || !identity.HasUser(req.Header()) {
+		return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: []int64{}, Followable: IsFollowable(mt)}), nil
 	}
 	uid, err := extractUserID(req)
 	if err != nil {
 		return nil, err
 	}
-	ids, err := a.svc.CheckFollows(ctx, uid, req.Msg.GetMediaType(), req.Msg.GetMediaIds())
+	ids, err := a.svc.CheckFollows(ctx, uid, mt, req.Msg.GetMediaIds())
 	if err != nil {
 		return nil, mapErr(err)
 	}
 	if ids == nil {
 		ids = []int64{}
 	}
-	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: ids, Followable: IsFollowable(req.Msg.GetMediaType())}), nil
+	return connect.NewResponse(&libraryv1.CheckFollowsResponse{FollowedIds: ids, Followable: true}), nil
 }
 
 func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[libraryv1.ListFollowUpdatesRequest]) (*connect.Response[libraryv1.ListFollowUpdatesResponse], error) {

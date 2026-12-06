@@ -13,13 +13,22 @@ import type { MediaCard, MediaCardPage } from "@/api/v2/generated/model";
 
 export type LoadPage = (cursor?: string) => Promise<MediaCardPage>;
 
-interface InfiniteState {
-  items: MediaCard[];
+/** 任意一页的形状: 这一页的项 + 下一页的游标 (没有更多时缺省) */
+export type CursorPage<T> = { items: T[]; nextCursor?: string };
+
+interface InfiniteState<T> {
+  items: T[];
   status: "loading" | "idle" | "failed" | "done";
 }
 
+/** 卡片列表 (MediaCardPage) —— useInfinitePages 的常用形 */
 export function useInfiniteCards(loadPage: LoadPage) {
-  const [state, setState] = useState<InfiniteState>({ items: [], status: "loading" });
+  return useInfinitePages<MediaCard>(loadPage);
+}
+
+/** 通用版: 一页是什么项都行, 翻页规则同上 (以服务端的 nextCursor 为准、同一时刻只有一次在飞的请求) */
+export function useInfinitePages<T>(loadPage: (cursor?: string) => Promise<CursorPage<T>>) {
+  const [state, setState] = useState<InfiniteState<T>>({ items: [], status: "loading" });
   const cursor = useRef<string | undefined>(undefined);
   const inFlight = useRef(false);
   // ⚠️ 用 ref 持有最新的 loadPage: 调用方每次渲染都传新函数, 放进依赖会反复重置列表。
@@ -39,7 +48,7 @@ export function useInfiniteCards(loadPage: LoadPage) {
         status: cursor.current ? "idle" : "done",
       }));
     } catch {
-      // ⭐ 失败不清空已有的卡片, 只在底部给一个重试 —— 翻到第 5 页出错不该让前 4 页消失
+      // ⭐ 失败不清空已有的项, 只在底部给一个重试 —— 翻到第 5 页出错不该让前 4 页消失
       setState((s) => ({ ...s, status: "failed" }));
     } finally {
       inFlight.current = false;

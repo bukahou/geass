@@ -48,7 +48,7 @@ func TestTracingPropagation(t *testing.T) {
 	// 这不是测试的毛病, 恰恰是它在忠实反映生产的协议约束。
 	downstream := httptest.NewUnstartedServer(withTracing(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) },
-	)))
+	), false))
 	downstreamProtocols := new(http.Protocols)
 	downstreamProtocols.SetUnencryptedHTTP2(true)
 	downstream.Config.Protocols = downstreamProtocols
@@ -114,7 +114,7 @@ func TestHealthCheckFiltered(t *testing.T) {
 
 	srv := httptest.NewServer(withTracing(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) },
-	)))
+	), false))
 	t.Cleanup(srv.Close)
 
 	for _, path := range []string{healthPath, "/api/anime/detail"} {

@@ -361,7 +361,7 @@ func TestAccessLogCarriesTraceContext(t *testing.T) {
 	// 与生产完全一致的包裹方式 (见 server.go 的 Run)
 	srv := httptest.NewServer(withTracing(probe(http.HandlerFunc(
 		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
-	))))
+	)), false))
 	t.Cleanup(srv.Close)
 
 	resp, err := srv.Client().Get(srv.URL + "/api/anime/query")

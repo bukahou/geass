@@ -10,13 +10,13 @@ import (
 func TestLyricsFormat(t *testing.T) {
 	cases := []struct {
 		format, lyrics string
-		want           api.SongLyricsFormat
+		want           api.LyricsFormat
 	}{
-		{"lrc", "[00:01.00] a", api.SongLyricsFormatLrc},
-		{"plain", "a", api.SongLyricsFormatPlain},
-		{"", "a", api.SongLyricsFormatPlain},
-		{"lrc", "", api.SongLyricsFormatNone},
-		{"none", "", api.SongLyricsFormatNone},
+		{"lrc", "[00:01.00] a", api.LyricsFormatLrc},
+		{"plain", "a", api.LyricsFormatPlain},
+		{"", "a", api.LyricsFormatPlain},
+		{"lrc", "", api.LyricsFormatNone},
+		{"none", "", api.LyricsFormatNone},
 	}
 	for _, c := range cases {
 		if got := lyricsFormat(c.format, c.lyrics); got != c.want {

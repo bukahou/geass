@@ -5,11 +5,11 @@
  *   people  人像图块 (主演)          series  系列的一叠 (里番)          tiles  图块 (厂牌 / 制作 / 工作室)
  * 片架 (FacetRail) 与目录视图 (FacetDirectory) 共用同一份取数与画法; 加载出同形占位, 失败只重试这一段, 空了整段不出现。
  */
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { listTopFacetValues } from "@/api/v2/generated/browse/browse";
 import type { FacetField, FacetValueCount, MediaType } from "@/api/v2/generated/model";
-import { BlockSkeleton, ChipRow, ImageTile, ImageTileGrid, ScopeChip, SectionFailure, Shelf, ShelfRow, useSection } from "@/components/desk";
+import { BlockSkeleton, ChipRow, ImageTile, ImageTileGrid, ScopeChip, SectionFailure, Shelf, ShelfRow, useInfinitePages, useSection } from "@/components/desk";
 import { facetHref } from "@/components/shell/routes";
 import { useFacetName } from "@/components/browse/facetName";
 import { PersonTile, SeriesStack } from "../cards/Tiles";
@@ -17,7 +17,7 @@ import s from "./Sections.module.css";
 
 export type FacetLook = "people" | "series" | "tiles";
 
-/** 目录视图要全量 (主演 111、系列 192、厂牌 72, 都在后端上限 200 以内) */
+/** 目录视图一页取多少 (后端一页上限 200); 取值多于一页时按 nextCursor 滚到底续取 */
 export const DIRECTORY_LIMIT = 200;
 
 export const loadFacetValues = (mediaType: MediaType, field: FacetField, limit: number) =>
@@ -48,18 +48,39 @@ export function FacetRail({ mediaType, field, look, limit, head }: { mediaType: 
   );
 }
 
-/** 目录视图: 全部的人像图块 / 系列 (网格), 或 图块 24 + 其余胶囊 */
+/**
+ * 目录视图: 全部的人像图块 / 系列 (网格), 或 图块 24 + 其余胶囊。
+ * ⭐ 取值可能多于一页 (系列已近 200): 按服务端的 nextCursor 滚到底续取 (与卡片列表的无限滚动同一套规则)。
+ * ⚠️ 换类型 / 维度要换 key 重建 (调用方负责), 列表不会自己重置。
+ */
 export function FacetDirectory({ mediaType, field, look }: { mediaType: MediaType; field: FacetField; look: FacetLook }) {
-  const { state, reload } = useSection(() => loadFacetValues(mediaType, field, DIRECTORY_LIMIT));
-  if (state.status === "failed") return <SectionFailure onRetry={reload} />;
-  const items = state.status === "loaded" ? state.data : null;
-  if (look === "tiles") return <TilesAndChips mediaType={mediaType} field={field} items={items} />;
+  const { items, status, fetchNext } = useInfinitePages<FacetValueCount>((cursor) =>
+    listTopFacetValues(mediaType, { field, limit: DIRECTORY_LIMIT, cursor }).then((r) => ({ items: r?.items ?? [], nextCursor: r?.nextCursor })),
+  );
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || status !== "idle") return;
+    const io = new IntersectionObserver((e) => e[0]?.isIntersecting && fetchNext(), { rootMargin: "800px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [status, fetchNext]);
+  if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
+  const shown = status === "loading" && items.length === 0 ? null : items;
   return (
-    <div className={look === "people" ? s.people : s.jackets}>
-      {(items ?? Array.from({ length: 16 }, (_, i) => i)).map((x) =>
-        typeof x === "number" ? <TileSkeleton key={x} look={look} /> : <FacetItem key={x.value} mediaType={mediaType} field={field} look={look} item={x} />,
+    <>
+      {look === "tiles" ? (
+        <TilesAndChips mediaType={mediaType} field={field} items={shown} />
+      ) : (
+        <div className={look === "people" ? s.people : s.jackets}>
+          {(shown ?? Array.from({ length: 16 }, (_, i) => i)).map((x) =>
+            typeof x === "number" ? <TileSkeleton key={x} look={look} /> : <FacetItem key={x.value} mediaType={mediaType} field={field} look={look} item={x} />,
+          )}
+        </div>
       )}
-    </div>
+      <div ref={sentinel} aria-hidden style={{ height: 1 }} />
+      {status === "failed" && <SectionFailure onRetry={fetchNext} />}
+    </>
   );
 }
 

@@ -1,7 +1,8 @@
 // Package voice 实现音声资源的三层架构。
 //
 // 资源特性: 纯音频、单集型 (BuildSingleEpisodeURL), 【没有封面】;
-// 同系列的多集是独立的行, 由 series + episode_no 串起来。
+// 四层: 出品方 (studio) → 季 (season) → 小系列 (series) → 集 (episode_no), 每集是独立的一行。
+// 小系列的身份 = (出品方, 系列名), 见 SeriesKey。
 package voice
 
 import "time"
@@ -13,7 +14,11 @@ import "time"
 type Voice struct {
 	ID int64 `gorm:"column:id;primaryKey"`
 
-	Title  string `gorm:"column:title"`
+	Title string `gorm:"column:title"`
+	// Studio 出品方 (如「步非烟」); 不知道在库里是 NULL, 读出来是空串。
+	Studio string `gorm:"column:studio"`
+	// Season 出品方内的季号 (tinyint unsigned); 没有在库里是 NULL, 读出来是 0。
+	Season int32  `gorm:"column:season"`
 	Series string `gorm:"column:series"`
 	// EpisodeNo 集号; 单作在库里是 NULL, 读出来是 0。
 	EpisodeNo int32 `gorm:"column:episode_no"`

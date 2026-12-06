@@ -10,14 +10,28 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { ListVoiceSeriesVoiceType } from './listVoiceSeriesVoiceType';
+import type { VoiceNoStudioFilterParameter } from './voiceNoStudioFilterParameter';
+import type { VoiceSeasonFilterParameter } from './voiceSeasonFilterParameter';
+import type { VoiceStudioFilterParameter } from './voiceStudioFilterParameter';
 
 export type ListVoiceSeriesParams = {
   /** 可选, 同 /browse/voice 的 voiceType; 系列按它【第一集】的类型判。 */
   voiceType?: ListVoiceSeriesVoiceType;
   /**
-   * 可选。只要第一集的作者串 (按「、」拆开) 里有这个人的系列。
-   * @minLength 1
-   * @maxLength 100
+   * 可选。只要这个出品方的 (精确匹配, 取值用 /browse/voice/studios 给的 studio 原样)。⭐ 不传 = 不过滤。
+   * ⛔ 与 noStudio=true 同时给 → 400。
+   * @maxLength 64
    */
-  author?: string;
+  studio?: VoiceStudioFilterParameter;
+  /**
+   * 可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+   * 单篇按自己的季, 系列按它【第一集】的季。
+   * @minimum 1
+   */
+  seasonNo?: VoiceSeasonFilterParameter;
+  /**
+   * 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
+   * ⛔ 与 studio 同时给 → 400。
+   */
+  noStudio?: VoiceNoStudioFilterParameter;
 };

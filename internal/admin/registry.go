@@ -29,6 +29,7 @@ type mediaTable struct {
 	TagFK    string
 	// CacheResource 是 media 缓存 key 里的资源名 (取自 pkg/cache), 按类型清缓存时用它。
 	// ⚠️ 与 Type 不一定相同: 里番的 Type 是 ura_anime, 缓存里是 uraanime。
+	// 空 = 这一类没有查询缓存 (音乐由 music 包直查 DB): 按类型清时拒绝, 不报「清了 0 个」。
 	CacheResource string
 }
 
@@ -41,8 +42,8 @@ var mediaTables = []mediaTable{
 	{Type: "movie", Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},
 	{Type: "threed", Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "threed_tags", TagFK: "threed_id", CacheResource: cache.ResourceThreed},
 	{Type: "clip", Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "clip_tags", TagFK: "clip_id", CacheResource: cache.ResourceClip},
-	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败)
-	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", CacheResource: cache.ResourceAlbum},
+	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败); 没有查询缓存, CacheResource 留空
+	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path"},
 }
 
 // lookupMediaTable 按类型名取注册项。

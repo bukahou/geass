@@ -11,10 +11,13 @@
  */
 
 /**
- * 音声的一个系列 (两集以上)。
+ * 音声的一个系列 (两集以上)。⭐ 系列 = (出品方, 系列名): 不同出品方可能有同名系列, 客户端区分两个系列时两者都要看。
  */
 export interface VoiceSeries {
-  /** 系列名, 原样作为 by-facet 的 value (field=series) */
+  /**
+     * 系列名, 原样作为 by-facet 的 value (field=series)。
+     * ⚠️ by-facet 只按系列名匹配、不分出品方 (见 /browse/by-facet)。
+     */
   series: string;
   /** 第一集的作者串 (多人时原样拼接, 如「小烟、小琳」; ⛔ 客户端不要切分)。可能是空串。 */
   author: string;
@@ -24,4 +27,8 @@ export interface VoiceSeries {
   totalDurationSeconds: number;
   /** 第一集 (集号最小) 的 id, 可直接打开 */
   firstEpisodeId: number;
+  /** 出品方; 没有就省略。 */
+  studio?: string;
+  /** 第一集的季号 (出品方内); 没有就省略。显示名 (「第 N 季」) 由客户端本地化。 */
+  seasonNo?: number;
 }

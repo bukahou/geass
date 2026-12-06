@@ -11,12 +11,7 @@
  */
 
 /**
- * password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
+ * 可选。只要这一季的 (出品方内的季号, 一般与 studio 一起给)。⭐ 不传 = 不过滤; 小于 1 → 400。
+ * 单篇按自己的季, 系列按它【第一集】的季。
  */
-export type AdminUserAuthType = typeof AdminUserAuthType[keyof typeof AdminUserAuthType];
-
-
-export const AdminUserAuthType = {
-  password: 'password',
-  federated: 'federated',
-} as const;
+export type VoiceSeasonFilterParameter = number;

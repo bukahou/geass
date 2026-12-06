@@ -15,7 +15,6 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
-	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 )
 
@@ -94,28 +93,6 @@ func Test今天_登录用户仍按人打散(t *testing.T) {
 	}
 	// 种子串与旧实现逐字一致 (旧: hashOf(userID + "|" + date)) —— 变了所有人的「今天」都会跳。
 	if todaySeed(uid, todayAt) != hashOf(uid+"|2026-10-11") {
-		t.Fatal("登录用户的种子串变了, 与 /me/today 旧实现不再一致")
-	}
-}
-
-// ⭐ 新旧两条路径必须给出【同一结果】: 客户端从 /me/today 切到 /browse/today 时「今天那部」不能变。
-func Test今天_新旧路径结果相同(t *testing.T) {
-	h := todayHandler()
-	ctx := withUser("u-42")
-	nr, err := h.GetToday(ctx, api.GetTodayRequestObject{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	or, err := h.GetTodayPick(ctx, api.GetTodayPickRequestObject{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	n, ok1 := nr.(api.GetToday200JSONResponse)
-	o, ok2 := or.(api.GetTodayPick200JSONResponse)
-	if !ok1 || !ok2 {
-		t.Fatalf("两条路径都应 200, 实际 %T / %T", nr, or)
-	}
-	if n.Video.MediaId != o.Video.MediaId || n.Album.MediaId != o.Album.MediaId {
-		t.Fatalf("新旧路径结果不同: 新 %d/%d 旧 %d/%d", n.Video.MediaId, n.Album.MediaId, o.Video.MediaId, o.Album.MediaId)
+		t.Fatal("登录用户的种子串变了, 与旧实现不再一致")
 	}
 }

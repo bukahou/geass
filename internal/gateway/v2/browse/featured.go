@@ -47,7 +47,7 @@ func (h *Handler) GetFeatured(ctx context.Context, req api.GetFeaturedRequestObj
 func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem {
 	items := make([]api.FeaturedItem, 0, 1+len(featuredTypes)*featuredPerType)
 	seen := map[string]bool{}
-	add := func(kind api.FeaturedItemKind, c api.MediaCard) {
+	add := func(kind api.FeaturedKind, c api.MediaCard) {
 		key := string(c.MediaType) + ":" + itoa64(c.MediaId)
 		if seen[key] {
 			return
@@ -57,13 +57,13 @@ func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem
 	}
 
 	if card, _, ok := h.todayVideo(ctx, at); ok {
-		add(api.FeaturedItemKindToday, card)
+		add(api.FeaturedKindToday, card)
 	}
 	recent := h.featuredRecent(ctx)
 	for i := 0; i < featuredPerType; i++ {
 		for _, cards := range recent {
 			if i < len(cards) {
-				add(api.FeaturedItemKindRecent, cards[i])
+				add(api.FeaturedKindRecent, cards[i])
 			}
 		}
 	}
@@ -169,7 +169,7 @@ type privateFeaturedSlot struct {
 	mt    api.MediaType
 	n     int
 	order listOrder
-	kind  api.FeaturedItemKind
+	kind  api.FeaturedKind
 }
 
 // privateFeaturedLineup 私密主打位的阵容, 也是交错顺序 (AV, 里番, 3D, 短剧, AV, 里番)。
@@ -177,10 +177,10 @@ type privateFeaturedSlot struct {
 // ⭐ AV / 里番 / 3D 取最新发布 (私密内容没有评分, 主打位要新); 短剧取最新入库 (发行日不可靠)。
 // 音声没有图, 不进主打位。⛔ 不按天轮换: 主打位不自动换 (私密内容不该自己动), 同一批数据同一个阵容。
 var privateFeaturedLineup = []privateFeaturedSlot{
-	{api.MediaTypeAv, 2, orderReleased, api.FeaturedItemKindReleased},
-	{api.MediaTypeUraanime, 2, orderReleased, api.FeaturedItemKindReleased},
-	{api.MediaTypeThreed, 1, orderReleased, api.FeaturedItemKindReleased},
-	{api.MediaTypeClip, 1, orderAdded, api.FeaturedItemKindRecent},
+	{api.MediaTypeAv, 2, orderReleased, api.FeaturedKindReleased},
+	{api.MediaTypeUraanime, 2, orderReleased, api.FeaturedKindReleased},
+	{api.MediaTypeThreed, 1, orderReleased, api.FeaturedKindReleased},
+	{api.MediaTypeClip, 1, orderAdded, api.FeaturedKindRecent},
 }
 
 // privateFeaturedPool 每一类从最新的前几部里挑 (有剧照的优先)。

@@ -9,12 +9,15 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { VoiceSeries } from './voiceSeries';
 
-export type SongLyricsFormat = typeof SongLyricsFormat[keyof typeof SongLyricsFormat];
-
-
-export const SongLyricsFormat = {
-  lrc: 'lrc',
-  plain: 'plain',
-  none: 'none',
-} as const;
+/**
+ * 音声系列清单按「出品方 · 季」分的一组。
+ */
+export interface VoiceSeriesGroup {
+  /** 出品方; 没有出品方的组省略。 */
+  studio?: string;
+  /** 季号; 没有季的组省略。 */
+  seasonNo?: number;
+  items: VoiceSeries[];
+}
