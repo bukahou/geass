@@ -260,8 +260,15 @@ func Test筛选_出品方与没有出品方同时给或季为负报参数错(t *
 	if _, err := NewAPI(&service{repo: repo}).ListByOrder(context.Background(), connect.NewRequest(&voicev1.ListByOrderRequest{Studio: "步非烟", Season: 2})); err != nil || !repo.listed {
 		t.Fatalf("合法筛选应照常查库, 实际 %v listed=%v", err, repo.listed)
 	}
-	if !errors.Is((Scope{Studio: "x", NoStudio: true}).Validate(), ErrInvalidScope) {
-		t.Fatal("Validate 应返回 ErrInvalidScope")
+	for _, sc := range []Scope{{Studio: "x", NoStudio: true}, {Season: -1}} {
+		err := sc.Validate()
+		if !errors.Is(err, ErrInvalidScope) {
+			t.Fatalf("Validate(%+v) 应返回 ErrInvalidScope, 实际 %v", sc, err)
+		}
+		// 文案原样进 400 响应体: 必须是一行
+		if strings.Contains(err.Error(), "\n") {
+			t.Errorf("Validate(%+v) 的文案含换行: %q", sc, err.Error())
+		}
 	}
 }
 
