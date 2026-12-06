@@ -26,10 +26,16 @@ func Test系列聚合排序_必须带第二稳定键(t *testing.T) {
 // ⚠️ ORDER BY 里引用的别名必须真的由 JOIN 提供, 否则是运行时 SQL 错误
 // (编译期看不出来, 单测若不连库也看不出来 —— 所以至少把"名字对得上"钉住)。
 func Test系列聚合排序_引用的别名由JOIN提供(t *testing.T) {
-	if !strings.Contains(seriesGroupJoin, ") g ON g.series = voice.series") {
+	if !strings.Contains(seriesGroupJoin, ") g ON g.series = voice.series AND g.studio_key = ") {
 		t.Fatalf("JOIN 的别名不是 g 或关联列不对: %s", seriesGroupJoin)
 	}
-	for _, col := range []string{"g.mx", "g.mid"} {
+	for _, col := range []string{"g.mx", "g.mid", "g.studio_key"} {
+		if col == "g.studio_key" {
+			if !strings.Contains(seriesGroupJoin, "AS studio_key") {
+				t.Errorf("ON 用了 g.studio_key, 但子查询里没有 AS studio_key")
+			}
+			continue
+		}
 		if !strings.Contains(seriesGroupedOrder, col) {
 			continue
 		}
