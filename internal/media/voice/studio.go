@@ -2,6 +2,7 @@ package voice
 
 import (
 	"errors"
+	"fmt"
 	"sort"
 )
 
@@ -15,14 +16,14 @@ type Scope struct {
 	Season   int32  // 只要这一季的; 0 = 不过滤
 }
 
-// Validate 出品方与「没有出品方」同时给、季为负 → ErrInvalidScope。
+// Validate 出品方与「没有出品方」同时给、季为负 → ErrInvalidScope (包一层说明, 文案一行: 它原样进 400 响应)。
 // ⭐ 执行方自己守门: 矛盾的条件查出空集看起来像「这一类是空的」, 比报错更难查。
 func (sc Scope) Validate() error {
 	if sc.Studio != "" && sc.NoStudio {
-		return errors.Join(ErrInvalidScope, errors.New("studio 与 no_studio 不能同时给"))
+		return fmt.Errorf("%w: studio 与 no_studio 不能同时给", ErrInvalidScope)
 	}
 	if sc.Season < 0 {
-		return errors.Join(ErrInvalidScope, errors.New("season 不能为负"))
+		return fmt.Errorf("%w: season 不能为负", ErrInvalidScope)
 	}
 	return nil
 }

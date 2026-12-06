@@ -33,7 +33,6 @@ const (
 	ResourceUraAnime = "uraanime"
 	ResourceThreed   = "threed"
 	ResourceClip     = "clip"
-	ResourceAlbum    = "album"
 	ResourceTag      = "tag"
 )
 

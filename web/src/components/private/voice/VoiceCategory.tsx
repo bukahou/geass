@@ -151,6 +151,7 @@ function StudioChips({ list, scope, href }: { list: VoiceStudioList; scope: Voic
 /**
  * 系列 (卡片网格): 换「只看」或出品方 / 季时整段重建。
  * 选到具体某一季 = 一整片网格; 否则按后端给的「出品方 · 季」分组, 每组一个小标题。
+ * 响应不带 groups (契约上可选, 不带分组的旧服务端) 时退回一整片网格。
  */
 function SeriesSection({ sub, scope }: { sub?: ListVoiceVoiceType; scope: VoiceScope }) {
   const t = useTranslations("private.voice");
@@ -161,7 +162,7 @@ function SeriesSection({ sub, scope }: { sub?: ListVoiceVoiceType; scope: VoiceS
     <ShelfRow first title={t("series")} sub={data ? t("seriesSub", { n: data.items.length }) : undefined} noArrows>
       {state.status === "failed" ? (
         <SectionFailure onRetry={reload} />
-      ) : !data || scope.seasonNo ? (
+      ) : !data || scope.seasonNo || !data.groups ? (
         <VoiceSeriesGrid items={data?.items ?? null} />
       ) : (
         <div className={s.vgroups}>

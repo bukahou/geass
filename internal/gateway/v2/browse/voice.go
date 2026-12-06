@@ -86,7 +86,7 @@ func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRe
 		groups = append(groups, api.VoiceSeriesGroup{
 			Studio: shared.OptStr(g.GetStudio()), SeasonNo: shared.OptInt(g.GetSeason()), Items: voiceSeriesOf(g.GetItems())})
 	}
-	return api.ListVoiceSeries200JSONResponse{Items: voiceSeriesOf(r.Msg.GetItems()), Groups: groups}, nil
+	return api.ListVoiceSeries200JSONResponse{Items: voiceSeriesOf(r.Msg.GetItems()), Groups: &groups}, nil
 }
 
 func voiceSeriesOf(xs []*voicev1.SeriesSummary) []api.VoiceSeries {

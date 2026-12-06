@@ -121,10 +121,11 @@ func Test音声系列清单_分组照下游给(t *testing.T) {
 	if out.Items[0].Studio != nil || out.Items[0].SeasonNo != nil || out.Items[1].Studio == nil || *out.Items[1].Studio != "步非烟" || *out.Items[1].SeasonNo != 2 {
 		t.Fatalf("没有出品方 / 季的系列省略这两个字段, 有的照给, 实际 %+v", out.Items)
 	}
-	if len(out.Groups) != 2 {
+	// groups 在契约上可选 (兼容旧服务端), 但本服务端总是给
+	if out.Groups == nil || len(*out.Groups) != 2 {
 		t.Fatalf("应有两组, 实际 %+v", out.Groups)
 	}
-	g0, g1 := out.Groups[0], out.Groups[1]
+	g0, g1 := (*out.Groups)[0], (*out.Groups)[1]
 	if g0.Studio == nil || *g0.Studio != "步非烟" || g0.SeasonNo == nil || *g0.SeasonNo != 2 || len(g0.Items) != 1 || g0.Items[0].FirstEpisodeId != 34 {
 		t.Fatalf("第一组应是 步非烟 · 2, 实际 %+v", g0)
 	}

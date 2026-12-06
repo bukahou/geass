@@ -17,9 +17,11 @@ export type ListVoiceSeries200 = {
   items: VoiceSeries[];
   /**
      * 同一批系列按「出品方 · 季」分组, 分组与顺序都由服务端定, ⛔ 客户端不要自己分组或重排:
+     *   · 服务端总是给出 (没有系列时是空数组); 契约上设为可选, 是为了让按本契约生成的客户端
+     *     仍能解码不带这个字段的旧版服务端响应 —— 缺省时按平铺的 items 显示
      *   · 出品方按作品数从多到少 (同数按名字), 没有出品方的组最后
      *   · 同一出品方内季从小到大, 没有季的组最后
      *   · 组内顺序同 items
      */
-  groups: VoiceSeriesGroup[];
+  groups?: VoiceSeriesGroup[];
 };
