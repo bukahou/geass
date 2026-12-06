@@ -143,11 +143,10 @@ func (a *AuthAPI) Logout(ctx context.Context, req *connect.Request[userv1.Logout
 
 func (a *AuthAPI) Refresh(ctx context.Context, req *connect.Request[userv1.RefreshRequest]) (*connect.Response[userv1.RefreshResponse], error) {
 	result, err := a.svc.Refresh(ctx, req.Msg.GetRefreshToken(), req.Msg.GetUserAgent())
+	// ⭐ 续期只有两类失败: 令牌问题 (含账号停用、改密后的旧会话) → 401, 其余 → 内部错误。
+	// 账号不可用由会话守卫判定并归入令牌问题, 所以这里没有 403。
 	if errors.Is(err, service.ErrInvalidRefreshToken) {
 		return nil, unauthenticated(err)
-	}
-	if errors.Is(err, service.ErrUserBanned) {
-		return nil, permissionDenied(err)
 	}
 	if err != nil {
 		return nil, internalErr(err)

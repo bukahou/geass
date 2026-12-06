@@ -1514,9 +1514,8 @@ type MediaDetail struct {
 	Tags    []TagRef `json:"tags"`
 
 	// Volumes 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
-	// ⭐ 给了 volumes 时, /browse/{uraanime|threed}/{id}/related 不再出「同一系列」那一组。
+	// ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
 	// ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
-	// (/browse/voice/{id}/related 仍保留 sameSeries 一组, 给尚未改用 volumes 的客户端。)
 	Volumes *[]MediaCard `json:"volumes,omitempty"`
 }
 
@@ -2873,13 +2872,13 @@ type ServerInterface interface {
 	// 一首歌的歌词 —— 播放时按需取
 	// (GET /api/v2/browse/song/{id}/lyrics)
 	GetSongLyrics(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 相关 —— 同系列 / 同社团 / 同题材
+	// 相关 —— 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 今天 —— 案头 / 音乐页那一影一专
 	// (GET /api/v2/browse/today)
 	GetToday(w http.ResponseWriter, r *http.Request)
-	// 相关 —— 同系列 / 同工作室 / 同题材
+	// 相关 —— 同一片商 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 全部音声 —— 系列聚合, 游标分页
@@ -2894,7 +2893,7 @@ type ServerInterface interface {
 	// 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
 	// (GET /api/v2/browse/voice/{id}/author-works)
 	ListVoiceAuthorWorks(w http.ResponseWriter, r *http.Request, id MediaId, params ListVoiceAuthorWorksParams)
-	// 相关 —— 同一系列 / 同题材
+	// 相关 —— 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 某一类按评分从高到低 —— 游标翻页
@@ -9258,13 +9257,13 @@ type StrictServerInterface interface {
 	// 一首歌的歌词 —— 播放时按需取
 	// (GET /api/v2/browse/song/{id}/lyrics)
 	GetSongLyrics(ctx context.Context, request GetSongLyricsRequestObject) (GetSongLyricsResponseObject, error)
-	// 相关 —— 同系列 / 同社团 / 同题材
+	// 相关 —— 同社团 / 同题材
 	// (GET /api/v2/browse/threed/{id}/related)
 	GetThreedRelated(ctx context.Context, request GetThreedRelatedRequestObject) (GetThreedRelatedResponseObject, error)
 	// 今天 —— 案头 / 音乐页那一影一专
 	// (GET /api/v2/browse/today)
 	GetToday(ctx context.Context, request GetTodayRequestObject) (GetTodayResponseObject, error)
-	// 相关 —— 同系列 / 同工作室 / 同题材
+	// 相关 —— 同一片商 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
 	// 全部音声 —— 系列聚合, 游标分页
@@ -9279,7 +9278,7 @@ type StrictServerInterface interface {
 	// 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
 	// (GET /api/v2/browse/voice/{id}/author-works)
 	ListVoiceAuthorWorks(ctx context.Context, request ListVoiceAuthorWorksRequestObject) (ListVoiceAuthorWorksResponseObject, error)
-	// 相关 —— 同一系列 / 同题材
+	// 相关 —— 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(ctx context.Context, request GetVoiceRelatedRequestObject) (GetVoiceRelatedResponseObject, error)
 	// 某一类按评分从高到低 —— 游标翻页

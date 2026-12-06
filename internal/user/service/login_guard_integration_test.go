@@ -95,7 +95,7 @@ func buildGuardedService(t *testing.T, db *gorm.DB, threshold int, user *model.U
 	}
 	svc, err := NewAuthService(AuthServiceConfig{},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
-		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db))
+		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db), repository.NewSessionStore(db))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -97,6 +97,13 @@ type AuthService interface {
 	Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error)
 }
 
+// SessionLookup 按 refresh 哈希查一条有效会话 —— localauth.SessionStore 的只读子集。
+//
+// 续期用它在轮换【之前】预查会话归属, 好把会失败的读库与签发都挪到写库之前。⛔ 不经它写任何东西。
+type SessionLookup interface {
+	FindByHash(ctx context.Context, hash []byte) (localauth.SessionRecord, bool, error)
+}
+
 // AuthServiceConfig 是 AuthService 的运行时参数。
 type AuthServiceConfig struct {
 	AccessTokenTTL  time.Duration // 短 token, 默认 1h
@@ -104,14 +111,16 @@ type AuthServiceConfig struct {
 }
 
 type authService struct {
-	sessions     *localauth.SessionGuard
-	permRepo     repository.PermissionRepository
-	cfg          AuthServiceConfig
-	userRepo     repository.UserRepository
-	identityRepo repository.IdentityRepository
-	sessionRepo  repository.SessionRepository
-	loginRepo    repository.LoginRepository
-	authClient   client.AuthClient
+	sessions *localauth.SessionGuard
+	// sessionLookup 是续期预查用的只读口, 与 sessions 背后是同一个存储。
+	sessionLookup SessionLookup
+	permRepo      repository.PermissionRepository
+	cfg           AuthServiceConfig
+	userRepo      repository.UserRepository
+	identityRepo  repository.IdentityRepository
+	sessionRepo   repository.SessionRepository
+	loginRepo     repository.LoginRepository
+	authClient    client.AuthClient
 	// registration 编排「发码 → 验码 → 建号」(批次四 ③, 进模块)。
 	registration *localauth.RegistrationGuard
 
@@ -140,6 +149,7 @@ func NewAuthService(
 	admission localauth.Admission,
 	guard *localauth.Guard,
 	sessions *localauth.SessionGuard,
+	sessionLookup SessionLookup,
 ) (AuthService, error) {
 	if cfg.AccessTokenTTL <= 0 {
 		cfg.AccessTokenTTL = time.Hour
@@ -172,19 +182,24 @@ func NewAuthService(
 	if sessions == nil {
 		return nil, errors.New("必须显式传入 *localauth.SessionGuard")
 	}
+	// ⛔ 缺它续期就做不了预查 —— 只能退回「先轮换、后签发」, 签发失败时旧 refresh 已作废。
+	if sessionLookup == nil {
+		return nil, errors.New("必须显式传入 SessionLookup (续期预查)")
+	}
 
 	return &authService{
-		cfg:          cfg,
-		userRepo:     userRepo,
-		identityRepo: identityRepo,
-		sessionRepo:  sessionRepo,
-		loginRepo:    loginRepo,
-		authClient:   authClient,
-		registration: registration,
-		permRepo:     permRepo,
-		admission:    admission,
-		guard:        guard,
-		sessions:     sessions,
+		cfg:           cfg,
+		userRepo:      userRepo,
+		identityRepo:  identityRepo,
+		sessionRepo:   sessionRepo,
+		loginRepo:     loginRepo,
+		authClient:    authClient,
+		registration:  registration,
+		permRepo:      permRepo,
+		admission:     admission,
+		guard:         guard,
+		sessions:      sessions,
+		sessionLookup: sessionLookup,
 	}, nil
 }
 
@@ -383,52 +398,101 @@ func (s *authService) Logout(ctx context.Context, refreshToken string) error {
 //
 // ⛔ 客户端必须存下新的 refresh。不存的话下一次刷新必然失败 ——
 // 这是 web 端在 2026-09-05 先行上线的那个改动的理由。
+//
+// # 顺序: 会失败的事先做完, 最后才轮换
+//
+// 轮换一提交, 旧 refresh 就进了 prev 列: 之后任何一步失败都只能回 5xx,
+// 而客户端照约定拿旧 refresh 重试会被判成重放, 全部会话被吊销。所以:
+//
+//	① 只读预备 (prepareRefresh): 查会话 → 查用户 → 签 access。失败 = 没写过库, 旧 refresh 原样有效
+//	② 轮换 (localauth): 校验 + 作废旧的 + 重放 / 失效分类 + 复查账号状态与改密 —— 判定仍全在这里
+//	③ 对账: 轮换出的会话必须就是预查的那一条, 才交出预先签好的 access
+//
+// ⚠️ 没有拆 localauth 的原子轮换 (校验与作废是同一条语句), 只是在它之前加了只读预查与签发。
+// 预查【不做判定】: 查不到会话、账号不可用时照样交给轮换, 由它给出与以前相同的结果 (401 / 吊销)。
+// 剩下的提交后窗口在 localauth 内部 (轮换之后才复查账号状态), 以及「已提交但驱动报错」与回包丢失。
 func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error) {
+	prep, err := s.prepareRefresh(ctx, refreshToken)
+	if err != nil {
+		return nil, err
+	}
+
 	out, err := s.sessions.Refresh(ctx, refreshToken)
 	if err != nil {
+		// 预先签好的 access 从没交出去, 直接丢弃。
 		return nil, refreshFailure(err)
 	}
 
-	uid, perr := binuuid.Parse(out.Session.UserID)
-	if perr != nil {
-		return nil, fmt.Errorf("会话里的 user_id 非法: %w", perr)
+	if prep == nil || out.Session.ID != prep.sessionID || out.Session.UserID != prep.userID {
+		// 契约上不会发生 (预查与轮换用同一组条件查同一张表); 发生了就是存储或编排出错。
+		// ⛔ 不交出预先签好的 access —— 它的 sid / userId 对不上这条会话。
+		// 轮换出的会话没人持有, 吊销它 (⭐ 脱离取消的 ctx: 调用方走了, 清理也得做完)。
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		if lerr := s.sessions.Logout(cleanupCtx, out.NewRefreshToken); lerr != nil {
+			slog.WarnContext(ctx, "吊销对不上的会话失败", "session_id", out.Session.ID, "err", lerr)
+		}
+		slog.ErrorContext(ctx, "续期预查与轮换结果不一致",
+			"session_id", out.Session.ID, "prepared", prep != nil)
+		return nil, errors.New("续期预查与轮换结果不一致")
 	}
-	user, err := s.loadActiveUser(ctx, uid)
+
+	s.backfillDeviceInfo(ctx, out.Session.ID, userAgent)
+
+	return &RefreshResult{
+		AccessToken:     prep.access.Token,
+		AccessExpiresAt: prep.access.ExpiresAt,
+		// ⭐ 轮换出的新 refresh。客户端【必须】用它替换旧的。
+		RefreshToken:     out.NewRefreshToken,
+		RefreshExpiresAt: out.Session.ExpiresAt,
+	}, nil
+}
+
+// preparedRefresh 是轮换之前就备好的: 预查到的会话归属, 与按它签好的 access。
+type preparedRefresh struct {
+	sessionID string
+	userID    string
+	access    *client.SignResult
+}
+
+// prepareRefresh 在轮换之前做完续期里会失败的读库与签发 (只读, 不写库)。
+//
+// 返回 (nil, nil) = 预查到的会话或账号不能续期 —— ⛔ 不在这里拒绝, 交给轮换判定:
+// 重放 / 已登出 / 过期的区分、被封账号吊销这条会话, 都只在 localauth 里有。
+// 返回 error = 基础设施故障 (对外 500), 此时没写过库。
+func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (*preparedRefresh, error) {
+	rec, found, err := s.sessionLookup.FindByHash(ctx, localauth.HashRefreshToken(refreshToken))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("预查会话失败: %w", err)
+	}
+	if !found {
+		return nil, nil
+	}
+	uid, err := binuuid.Parse(rec.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("会话里的 user_id 非法: %w", err)
+	}
+	user, err := s.userRepo.GetByID(ctx, uid)
+	if err != nil {
+		return nil, fmt.Errorf("查询用户失败: %w", err)
+	}
+	if user == nil || !user.Status.CanLogin() {
+		// ⭐ 不签: 这次轮换必被拒 (同一个 CanLogin 判据), 签了也交不出去;
+		// 而 auth 不可用时去签只会把本该的 401 变成 500。
+		return nil, nil
 	}
 
 	claims := map[string]any{
 		"userId":   user.ID.String(),
 		"username": user.Username,
 		// ⭐ 轮换后 sid 不变 —— 会话是同一条, 变的只是凭证。
-		"sid": out.Session.ID,
+		"sid": rec.ID,
 	}
-	// ⚠️ 走到这里轮换【已经发生】: 旧 refresh 已作废, 新的只在 out 里。签发失败 = 新凭证交不出去,
-	// 客户端只能重新登录 —— 所以这一步要尽量扛住 auth 的短暂抖动 (滚动发布 / Pod 被驱逐)。
-	// ⛔ 不能改成"先签发再轮换": 轮换在 localauth 里是一条原子语句 (校验与作废同时完成),
-	// 拆开要动 gokit 的设计, 另议。
-	signResult, err := s.signWithRetry(ctx, claims)
+	access, err := s.signWithRetry(ctx, claims)
 	if err != nil {
-		// 刚轮换出的会话没人持有 —— 留着就是「登录设备」里一条谁也用不了的记录, 吊销它。
-		// ⭐ 用脱离取消的 ctx: 调用方走了, 清理也得做完。
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		defer cancel()
-		if lerr := s.sessions.Logout(cleanupCtx, out.NewRefreshToken); lerr != nil {
-			slog.WarnContext(ctx, "签发失败后吊销会话失败", "session_id", out.Session.ID, "err", lerr)
-		}
 		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
-
-	s.backfillDeviceInfo(ctx, out.Session.ID, userAgent)
-
-	return &RefreshResult{
-		AccessToken:     signResult.Token,
-		AccessExpiresAt: signResult.ExpiresAt,
-		// ⭐ 轮换出的新 refresh。客户端【必须】用它替换旧的。
-		RefreshToken:     out.NewRefreshToken,
-		RefreshExpiresAt: out.Session.ExpiresAt,
-	}, nil
+	return &preparedRefresh{sessionID: rec.ID, userID: rec.UserID, access: access}, nil
 }
 
 // refreshFailure 把会话轮换的失败分成「令牌问题」(→ ErrInvalidRefreshToken, 对外 401) 与其它 (内部错误)。

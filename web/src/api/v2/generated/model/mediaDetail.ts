@@ -62,9 +62,8 @@ export interface MediaDetail {
   credits?: Credit[];
   /**
      * 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
-     * ⭐ 给了 volumes 时, /browse/{uraanime|threed}/{id}/related 不再出「同一系列」那一组。
+     * ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
      * ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
-     * (/browse/voice/{id}/related 仍保留 sameSeries 一组, 给尚未改用 volumes 的客户端。)
      */
   volumes?: MediaCard[];
   myState?: MyMediaState;

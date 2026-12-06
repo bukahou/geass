@@ -50,44 +50,61 @@ func (s *sessionStore) Create(ctx context.Context, rec localauth.SessionRecord, 
 
 // Rotate 用旧哈希换新哈希。
 //
-// ⭐ 核心是【单条 UPDATE + 受影响行数】：
+// ⭐ 判定靠【带条件的单条 UPDATE + 受影响行数】:
 //
 //	UPDATE ... SET prev_refresh_hash = refresh_hash, refresh_hash = ?
-//	WHERE refresh_hash = ? AND is_valid = 1 AND expires_at > NOW()
+//	WHERE id = ? AND refresh_hash = ? AND is_valid = 1 AND expires_at > ?
 //
-// ⛔ 绝不能写成「先 SELECT 查有没有，再 UPDATE」——
+// ⛔ 绝不能改成「先 SELECT 判断有没有, 再无条件 UPDATE」——
 // 那是 TOCTOU：两个并发刷新都会查到有效，然后各自签出一个新 token，
 // 于是一条会话分裂成两条，而重放检测从此对这条会话失去意义。
+// UPDATE 之前那次 SELECT 只用来取出返回值要的字段, ⛔ 不参与判定:
+// 两个并发刷新都会读到有效, 但条件里仍带着旧哈希, 只有一方受影响行数为 1,
+// 另一方落到下面的失配分类 (判成重放)。
+//
+// ⭐ 为什么先读而不是提交后读回: 读回失败时 UPDATE 已提交, 旧哈希已进 prev 列,
+// 却只能报存储故障 —— 客户端拿旧 token 重试会命中 prev 被判成重放, 全部会话被吊销。
+// 先读则会失败的读都在写之前, 失败时旧 token 原样有效。
 //
 // ⚠️⚠️ 失配时【必须分清 Replayed 与 Revoked】—— 两者处置相反,
 // 见 localauth.RotateOutcome。搞混的代价是"登出其它设备"变成全员掉线。
 func (s *sessionStore) Rotate(
 	ctx context.Context, oldHash, newHash []byte, newExpiry time.Time,
 ) (localauth.SessionRecord, localauth.RotateOutcome, error) {
-	res := s.db.WithContext(ctx).
-		Model(&model.Session{}).
-		Where("refresh_hash = ? AND is_valid = 1 AND expires_at > ?", oldHash, time.Now()).
-		Updates(map[string]any{
-			// ⚠️ 用 gorm.Expr 引用列自身 —— 必须在同一条语句里完成
-			// 「把当前哈希挪到 prev、写入新哈希」，⛔ 不能分两步。
-			"prev_refresh_hash": gorm.Expr("refresh_hash"),
-			"refresh_hash":      newHash,
-			"expires_at":        newExpiry,
-			"last_active_at":    time.Now(),
-		})
-	if res.Error != nil {
-		return localauth.SessionRecord{}, localauth.RotateUnknown,
-			fmt.Errorf("轮换会话失败: %w", res.Error)
-	}
-
-	if res.RowsAffected == 1 {
-		var row model.Session
-		if err := s.db.WithContext(ctx).
-			Where("refresh_hash = ?", newHash).Take(&row).Error; err != nil {
+	now := time.Now()
+	var row model.Session
+	err := s.db.WithContext(ctx).
+		Where("refresh_hash = ? AND is_valid = 1 AND expires_at > ?", oldHash, now).
+		Take(&row).Error
+	switch {
+	case err == nil:
+		res := s.db.WithContext(ctx).
+			Model(&model.Session{}).
+			Where("id = ? AND refresh_hash = ? AND is_valid = 1 AND expires_at > ?", row.ID, oldHash, now).
+			Updates(map[string]any{
+				// ⚠️ 用 gorm.Expr 引用列自身 —— 必须在同一条语句里完成
+				// 「把当前哈希挪到 prev、写入新哈希」，⛔ 不能分两步。
+				"prev_refresh_hash": gorm.Expr("refresh_hash"),
+				"refresh_hash":      newHash,
+				"expires_at":        newExpiry,
+				"last_active_at":    now,
+			})
+		if res.Error != nil {
 			return localauth.SessionRecord{}, localauth.RotateUnknown,
-				fmt.Errorf("读回轮换后的会话失败: %w", err)
+				fmt.Errorf("轮换会话失败: %w", res.Error)
 		}
-		return toSessionRecord(row), localauth.RotateRotated, nil
+		if res.RowsAffected == 1 {
+			// ⭐ 用先读出的行加上刚写入的值组装 —— 其余列 (id / user_id / created_at / 设备) 轮换不改。
+			row.PrevRefreshHash = row.RefreshHash
+			row.RefreshHash = newHash
+			row.ExpiresAt = newExpiry
+			row.LastActiveAt = now
+			return toSessionRecord(row), localauth.RotateRotated, nil
+		}
+		// 读到之后被并发的轮换 / 吊销抢先 —— 与没读到一样, 交给下面分类。
+	case !errors.Is(err, gorm.ErrRecordNotFound):
+		return localauth.SessionRecord{}, localauth.RotateUnknown,
+			fmt.Errorf("读取待轮换的会话失败: %w", err)
 	}
 
 	// ⭐ 没轮换到。先查【上一个】哈希 —— 命中它说明这个 token 已经被换走过,
@@ -99,7 +116,7 @@ func (s *sessionStore) Rotate(
 	// ⚠️ 顺序不能反 —— 必须先 prev 后当前。两列在 256 bit 随机下不会撞,
 	// 但把"被换走过"判在前面, 保证了歧义时倒向更保守的那一侧。
 	var replayed model.Session
-	err := s.db.WithContext(ctx).
+	err = s.db.WithContext(ctx).
 		Where("prev_refresh_hash = ?", oldHash).Take(&replayed).Error
 	if err == nil {
 		return localauth.SessionRecord{UserID: replayed.UserID.String()},
