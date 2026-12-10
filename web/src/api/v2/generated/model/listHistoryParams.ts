@@ -18,8 +18,8 @@ export type ListHistoryParams = {
   /** public = 视频与音乐; private = 成人类型 */
   domain?: DomainParameter;
   /**
-   * ⛔ 【不接受 album】—— 历史不含音乐 (业务约定), 传了返回 400。
-   * 其余 7 个取值都可用。
+   * ⛔ 【不接受 album / song】—— 历史不含音乐 (业务约定), 传了返回 400。
+   * 其余取值都可用 (含 voice)。
    */
   mediaType?: MediaType;
   /**

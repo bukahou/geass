@@ -6,6 +6,8 @@
  *   只看一类: 那一类的整墙, 滚动加载
  * ⭐ 分类型取数在后端 (mediaType 参数), ⛔ 前端不拿混排的列表自己分组。
  * ⭐ 数量都是后端给的 total: 头部 = 整个私密领域的总数 (一次 limit=1 的请求), 段头 = 那一类的总数。⛔ 前端不累加各段 / 各页的张数。
+ * ⭐ 音声没有封面: 用行列表 (与音声分类页同一个 RowList, 哪一类用行列表看领域配置的 homeAs), ⛔ 不画一排空白海报;
+ *   头部底图也只从有图的卡里取。
  */
 import Link from "next/link";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
@@ -14,6 +16,7 @@ import { useTranslations } from "next-intl";
 import type { MediaCard, MediaCardPage, MediaType } from "@/api/v2/generated/model";
 import { SectionFailure, ShelfRow, useMediaTypeLabel, useSection } from "@/components/desk";
 import { ShapedCard } from "@/components/browse/ShapedCard";
+import { InfiniteRows, RowList } from "@/components/browse/VoiceRows";
 import { sourceOf } from "@/components/browse/domain";
 import { privateDomain } from "@/components/browse/domains";
 import { MeTypeChips, useMeTypes } from "@/components/me/MeTypeChips";
@@ -65,7 +68,11 @@ function Content({ types, load, emptyText, top, hero }: TypeSectionsProps) {
         <MeTypeChips types={allowed} current={type} />
       </div>
       {type !== null ? (
-        <PosterGrid key={type} skeletonType={type} shape={sourceOf(privateDomain, type)?.card} emptyText={emptyText} loadPage={(cursor) => load({ domain: "private", mediaType: type, limit: 40, cursor })} />
+        sourceOf(privateDomain, type)?.homeAs === "rows" ? (
+          <InfiniteRows key={type} two loadPage={(cursor) => load({ domain: "private", mediaType: type, limit: 40, cursor })} />
+        ) : (
+          <PosterGrid key={type} skeletonType={type} shape={sourceOf(privateDomain, type)?.card} emptyText={emptyText} loadPage={(cursor) => load({ domain: "private", mediaType: type, limit: 40, cursor })} />
+        )
       ) : (
         allowed.map((mt) => <Section
             key={mt}
@@ -73,7 +80,8 @@ function Content({ types, load, emptyText, top, hero }: TypeSectionsProps) {
             load={load}
             onDone={(n, c) => {
               setDone((d) => (d[mt] === n ? d : { ...d, [mt]: n }));
-              if (c) setLead((x) => x ?? c);
+              // 头部底图只取有图的卡 (音声没有封面)
+              if (c && (c.coverUrl || c.backdropUrl)) setLead((x) => x ?? c);
             }}
             first={mt === firstType}
           />)
@@ -88,7 +96,8 @@ function Section({ mediaType, load, onDone, first }: { mediaType: MediaType; loa
   const t = useTranslations("me");
   const typeLabel = useMediaTypeLabel();
   const pathname = usePathname();
-  const shape = sourceOf(privateDomain, mediaType)?.card ?? "poster";
+  const src = sourceOf(privateDomain, mediaType);
+  const shape = src?.card ?? "poster";
   const { state, reload } = useSection(() => load({ domain: "private", mediaType, limit: SECTION }));
   const cards = state.status === "loaded" ? (state.data?.items ?? []) : [];
   const more = state.status === "loaded" && !!state.data?.nextCursor;
@@ -109,6 +118,8 @@ function Section({ mediaType, load, onDone, first }: { mediaType: MediaType; loa
     >
       {state.status === "failed" ? (
         <SectionFailure onRetry={reload} />
+      ) : src?.homeAs === "rows" ? (
+        <RowList items={cards} two />
       ) : (
         <ul className={cn(g.grid, shape === "jacket" ? g.jacket : g.land)}>
           {cards.map((c) => (

@@ -16,10 +16,18 @@
  * ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
  * (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
  *   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
- *                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library
- *   ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
- *                 /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
- *                 media_type 枚举里没有 voice)。要做时再一次性放开。
+ *                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+ *                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+ *                 /me/collections/{id}/items/{mediaType}/{mediaId}
+ *     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+ *     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+ *       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+ *     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+ *       音声成员在那里不出现, 与 av 等私密类型相同。
+ *     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+ *       maker / seasonNo / voiceType / description / durationSeconds)。
+ *   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+ *                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
  *
  * ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
  * 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。

@@ -13,15 +13,19 @@
  *   这位作者的其它音声 · 其它相关组 (同题材 …)
  *
  * ⭐ 播放走全站音频播放器 (播放条 / 全屏页 / 媒体互斥都现成)。
- * ⭐ 不续播、不记播放记录、不能收藏 (收藏按钮看后端的 canFavorite, 音声恒为否)。
- * ⭐ 有系列就按系列顺序成队列, 从本集开始; 系列卡片不带播放地址 → 每一集轮到时才取 (Track.load),
+ * ⭐ 记播放记录、续播 (每集一条, 与视频的单集作品同一套: 开始播放 / 进度经播放条上报; 没听完的从上次的位置接着放,
+ *   按钮写「从 mm:ss 接着听」), 收藏 (按钮只看后端的 canFavorite)。进度这次取不到 (progressUnavailable) ⇒ 不续播、不上报。
+ * ⭐ 有系列就按系列顺序成队列, 从本集开始; 系列卡片不带播放地址 → 每一集轮到时才取 (Track.load, 连同那一集的续播位置),
  *   ⛔ 不为建队列把每一集的详情都拉一遍。
+ * ⭐ 带 ?play=1 进来 (「接着看」/ 观看历史的行) 直接开始放, 与视频作品页相同; 放起来后把参数去掉 (刷新不会再放一遍)。
  * ⭐ 同一系列 = 详情的 volumes (后端排好: 集号正序, 缺集号的排最后, 含本集), ⛔ 前端不重排。
  * ⭐ 作者一个名字一个链接 (卡片的 cast = 后端按「、」拆开的名字; author 是原样的拼接串, ⛔ 不在前端切)。
  * ⭐ 出品方 (卡片的 maker) 与季链接到音声分类页并选好筛选 (见 private/voice/voiceScope);
  *   系列名不是链接 —— 同页下方就列着整个系列 (按出品方 + 系列名认的, 见详情的 volumes)。
  */
 import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ListPlus, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getVoiceRelated, listVoiceAuthorWorks } from "@/api/v2/generated/browse/browse";
@@ -41,6 +45,7 @@ import { clockText, formatDuration } from "@/components/work/format";
 import { currentTrack, usePlayerStore, type Track } from "@/store/playerStore";
 import { toast } from "@/store/toastStore";
 import { VoiceArt } from "./VoiceArt";
+import { reportOf, resumeAtOf } from "./voiceResume";
 import s from "./Voice.module.css";
 
 function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
@@ -55,12 +60,13 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
     voiceId: card.mediaId,
     series: card.series,
     description: detail?.description,
-    // ⛔ 不带 report / 不续播: 音声不记播放记录 (history 服务的类型白名单也没有 voice, 报上去必然 400)
+    report: reportOf(card.mediaId, detail?.myState),
+    startAt: resumeAtOf(detail?.myState),
     load: detail
       ? undefined
       : async () => {
           const d = await getMediaDetail("voice", card.mediaId);
-          return { src: d.episodes[0]?.url ?? "", description: d.description };
+          return { src: d.episodes[0]?.url ?? "", description: d.description, report: reportOf(card.mediaId, d.myState), startAt: resumeAtOf(d.myState) };
         },
   };
 }
@@ -111,6 +117,9 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
   const series = detail.volumes ?? [];
   const queue = (series.length ? series : [card]).map((c) => voiceTrack(c, c.mediaId === card.mediaId ? detail : undefined));
   const hereIndex = Math.max(0, queue.findIndex((tr) => tr.voiceId === card.mediaId));
+  const resumeAt = resumeAtOf(detail.myState);
+  const playLabel = !playable ? tw("unavailable") : resumeAt ? t("resumeFrom", { time: clockText(resumeAt) }) : series.length > 1 ? t("playSeries") : tw("play");
+  useAutoPlay(playable, () => playQueue(queue, hereIndex), nowKey === `voice-${card.mediaId}`);
   const others = related?.groups.filter((g) => g.items.length) ?? [];
   const authors = card.cast ?? [];
   const meta = [
@@ -170,7 +179,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
             <div className={s.acts}>
               <Button variant="pri" className={a.pri} disabled={!playable} onClick={() => playQueue(queue, hereIndex)}>
                 {playable && <Play fill="currentColor" strokeWidth={0} />}
-                {!playable ? tw("unavailable") : series.length > 1 ? t("playSeries") : tw("play")}
+                {playLabel}
               </Button>
               {playable && (
                 <Button
@@ -263,6 +272,24 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
 
 /** 超过这么多字的标题小一档 */
 const LONG_TITLE = 22;
+
+/**
+ * 带 ?play=1 进来就开始放 (「接着看」/ 观看历史的行都这样链过来, 与视频作品页相同), 然后把参数去掉。
+ * ⚠️ 读 window.location 而不是 useSearchParams: 后者要求整页包一层 Suspense, 这里只在挂载后读一次。
+ * ⚠️ 这一集已经在放 (从播放条点回来) 就不重放, 只去掉参数。
+ */
+function useAutoPlay(playable: boolean, start: () => void, alreadyPlaying: boolean) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || new URLSearchParams(window.location.search).get("play") !== "1") return;
+    done.current = true;
+    if (playable && !alreadyPlaying) start();
+    router.replace(pathname, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在挂载后看一次
+  }, []);
+}
 
 /**
  * 这位作者的其它音声 (/browse/voice/{id}/author-works): 后端按拆开的名字任一位匹配, 已去掉本集与同系列各集。

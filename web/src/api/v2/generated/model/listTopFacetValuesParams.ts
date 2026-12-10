@@ -11,6 +11,7 @@
  */
 import type { CursorParameter } from './cursorParameter';
 import type { FacetField } from './facetField';
+import type { VoiceType } from './voiceType';
 
 export type ListTopFacetValuesParams = {
   field: FacetField;
@@ -26,4 +27,11 @@ export type ListTopFacetValuesParams = {
    * @maxLength 512
    */
   cursor?: CursorParameter;
+  /**
+   * 可选。⛔ 【仅 mediaType=voice 且 field=author 有效】, 其余组合传了返回 400 (当作没带会给出不分类的计数, 客户端看不出筛选没生效)。
+   * 计数只算这一类的作品 (如作者页「喊麦」那一栏只数喊麦); 在这一类没有作品的作者不出现。
+   * ⭐ 不传 = 全部类型, 与加这个参数之前一致。
+   * ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+   */
+  voiceType?: VoiceType;
 };

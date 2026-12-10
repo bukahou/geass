@@ -43,9 +43,11 @@ import type {
   RandomSongsParams,
   RelatedResponse,
   Season,
+  ShuffleVoiceParams,
   SongLyrics,
   SpotlightCard,
   TodayPick,
+  VoiceShufflePage,
   VoiceStudioList
 } from '../model';
 
@@ -109,7 +111,8 @@ export const listAnimeAcrossSeasons = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⭐ 为什么单开: /browse/by-facet 必须带 field + value, 拿不到"不加筛选的全量"。
- * 按系列 / 标签筛选仍走 /browse/by-facet (mediaType=voice, field=series|tag)。
+ * ⭐ 作者 (author) 与题材 (tag) 可以直接在这里筛, 且能与 voiceType / 出品方 / 季 / noStudio / singlesOnly 组合
+ * (条件之间都是"且"); 按系列取一整部仍走作品详情的 volumes (或 /browse/by-facet field=series)。
  * 卡片带 author / series / episodeNo / description (全文), coverUrl 为空串。
  *
  * ⭐⭐ 排序 (2026-09-16 用户裁定): **系列聚合 + 组内按集号正序**。
@@ -162,6 +165,30 @@ export const listVoiceStudios = (
  options?: SecondParameter<typeof orvalMutator<VoiceStudioList>>,) => {
       return orvalMutator<VoiceStudioList>(
       {url: `/api/v2/browse/voice/studios`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult
+ * ⭐ 范围: 整个库里【这一类】(voiceType) 的全部作品, 与列表上选的作者 / 题材 / 出品方 / 季等筛选【无关】;
+ *   音声 (audio_drama) 与喊麦 (hanmai) 不混。
+ * ⭐ 随机的单位是【作品】:
+ *   · 系列 = (出品方, 系列名) 且两集以上, 与 /browse/voice/series 同一口径, 类型看它第一集;
+ *     抽到系列就整部连着放完, 集的顺序与作品详情的 volumes 相同 (集号正序, 没有集号的排最后), 再接下一个作品
+ *   · 单篇 = 不成系列的 (与 /browse/voice?singlesOnly=true 同一口径), 各算一个作品
+ * ⭐ items 就是播放顺序, 卡片与 /browse/voice 相同 —— ⛔ 客户端不要重排, 也不要自己按系列归组。
+ * ⭐ seed 决定顺序: 第一页不传就由服务端生成, 在响应里给回; 同一 seed 的同一轮, 翻页稳定、不重不漏。
+ * ⭐ 作品集合固定在【第一页】那一刻: 翻页途中新入库的 (包括已有系列的新一集) 不进入本轮。
+ * 一轮放完 (响应没有 nextCursor) 后要再来一轮: 不带 cursor 与 seed 重新请求 (会得到新的 seed)。
+ * 坏游标 (解不开 / 版本换代) 按没带处理, 从头开始新的一轮 (与其它端点一致); 游标是另一类的 → 400。
+ * @summary 随机播放 —— 按作品随机、系列整部连放的播放队列, 游标分页
+ */
+export const shuffleVoice = (
+    params: ShuffleVoiceParams,
+ options?: SecondParameter<typeof orvalMutator<VoiceShufflePage>>,) => {
+      return orvalMutator<VoiceShufflePage>(
+      {url: `/api/v2/browse/voice/shuffle`, method: 'GET',
+        params
     },
       options);
     }
@@ -674,6 +701,7 @@ export type ListAnimeAcrossSeasonsResult = NonNullable<Awaited<ReturnType<typeof
 export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type ListVoiceSeriesResult = NonNullable<Awaited<ReturnType<typeof listVoiceSeries>>>
 export type ListVoiceStudiosResult = NonNullable<Awaited<ReturnType<typeof listVoiceStudios>>>
+export type ShuffleVoiceResult = NonNullable<Awaited<ReturnType<typeof shuffleVoice>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>

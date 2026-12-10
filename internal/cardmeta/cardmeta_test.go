@@ -11,6 +11,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 )
 
 // 逐类型取哪几项由 mediaclient 与网关的表驱动测试按两条路径各钉一遍; 这里只钉本包自己的约定。
@@ -25,6 +26,7 @@ func Test副标题_nil输入是全零值(t *testing.T) {
 		"ura_anime": UraAnime(nil),
 		"threed":    Threed(nil),
 		"clip":      Clip(nil),
+		"voice":     Voice(nil),
 	}
 	for name, m := range cases {
 		if !reflect.DeepEqual(m, Meta{}) {
@@ -70,5 +72,25 @@ func Test私密补充字段(t *testing.T) {
 	}
 	if m := Clip(&clipv1.Clip{Actors: "甲,乙"}); !reflect.DeepEqual(m.Cast, []string{"甲", "乙"}) || m.CastCount != 2 {
 		t.Fatalf("短剧出演不符: %+v", m)
+	}
+}
+
+// 音声的卡片字段: 作者原样 + 拆开的名字、集号、出品方 (maker) 与季、系列、作品类型、简介全文、时长 (秒)。
+// 「我的」里的音声卡与浏览卡片都从这里取, 少一项「我的」里那一行就少一段字。
+func Test音声补充字段(t *testing.T) {
+	m := Voice(&voicev1.Voice{
+		Title: "第一夜", Author: "小烟、小琳", DurationSec: 1834, Series: "夜话", EpisodeNo: 2,
+		Studio: "步非烟", Season: 3, VoiceType: "audio_drama", Description: "简介全文",
+	})
+	want := Meta{
+		DurationSeconds: 1834, Cast: []string{"小烟", "小琳"}, CastCount: 2, Maker: "步非烟", Series: "夜话",
+		Author: "小烟、小琳", EpisodeNo: 2, SeasonNo: 3, VoiceType: "audio_drama", Description: "简介全文",
+	}
+	if !reflect.DeepEqual(m, want) {
+		t.Fatalf("音声字段不符:\n 期望 %+v\n 实际 %+v", want, m)
+	}
+	// 单篇: 没有系列 / 集号 / 出品方 / 季 —— 全是零值, 不编
+	if m := Voice(&voicev1.Voice{Title: "单篇", Author: "某人", DurationSec: 300, VoiceType: "hanmai"}); m.Series != "" || m.EpisodeNo != 0 || m.Maker != "" || m.SeasonNo != 0 {
+		t.Fatalf("单篇不该带系列 / 集号 / 出品方 / 季: %+v", m)
 	}
 }

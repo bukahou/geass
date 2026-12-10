@@ -141,7 +141,8 @@ type FacetWork struct {
 //
 // ⭐ 一条 SQL, 只读六个短列; 私密各表都在千行以内, 拆分、计数、挑图在 Go 里做 (AggregateFacetStats)。
 // ⛔ 不按取值逐个回库 (N+1)。多值列 (逗号 / 顿号拼接) 在 SQL 里也拆不干净。
-func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimColumn) ([]FacetWork, error) {
+// scopes 是类型自己的附加条件 (如音声只数某一类), 原样挂在这条 SQL 上; 不给 = 不加。
+func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimColumn, scopes ...func(*gorm.DB) *gorm.DB) ([]FacetWork, error) {
 	var out []FacetWork
 	err := db.WithContext(ctx).
 		Table(src.Table).
@@ -149,6 +150,7 @@ func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimCo
 			"COALESCE(" + src.YearExpr + ", 0) AS y, COALESCE(" + src.VolumeExpr + ", 0) AS vol, " +
 			"COALESCE(" + src.MakerExpr + ", '') AS mk").
 		Where(col.Column + " IS NOT NULL AND " + col.Column + " <> ''").
+		Scopes(scopes...).
 		Order(src.OrderExpr).
 		Find(&out).Error
 	if err != nil {

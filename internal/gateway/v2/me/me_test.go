@@ -299,11 +299,11 @@ func Test进度_没有进度的类型回400(t *testing.T) {
 	h := &Handler{history: &fakeHistory{untrackable: true}}
 	adult := shared.WithPermissionSet(context.Background(), shared.PermContentAdult)
 	_, err := h.GetPlaybackProgress(adult, api.GetPlaybackProgressRequestObject{
-		Params: api.GetPlaybackProgressParams{MediaType: api.MediaTypeVoice, MediaId: 9},
+		Params: api.GetPlaybackProgressParams{MediaType: api.MediaTypeSong, MediaId: 9},
 	})
 	var ce *connect.Error
-	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument || ce.Message() != "mediaType 'voice' 不在白名单" {
-		t.Fatalf("期望 invalid_argument「mediaType 'voice' 不在白名单」, 实际 %v", err)
+	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument || ce.Message() != "mediaType 'song' 不在白名单" {
+		t.Fatalf("期望 invalid_argument「mediaType 'song' 不在白名单」, 实际 %v", err)
 	}
 }
 

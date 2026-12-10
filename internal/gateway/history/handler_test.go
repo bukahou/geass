@@ -138,7 +138,7 @@ func Test进度_v1没有记录与没有进度的类型照旧(t *testing.T) {
 		message string
 	}{
 		{"没有记录", "movie", &historyv1.GetProgressResponse{Trackable: true}, connect.CodeNotFound, "history 未找到"},
-		{"没有进度的类型", "voice", &historyv1.GetProgressResponse{}, connect.CodeInvalidArgument, "mediaType 'voice' 不在白名单"},
+		{"没有进度的类型", "album", &historyv1.GetProgressResponse{}, connect.CodeInvalidArgument, "mediaType 'album' 不在白名单"},
 	}
 	for _, c := range cases {
 		h := NewHandler(&fakeHistory{progress: c.resp})

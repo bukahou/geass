@@ -13,8 +13,8 @@
 --   - progress / duration: 老字段, Go 不映射 (DB default 0)
 --   - played_at: 这一集最近一次操作时间 (insert / update progress / record play 都更新)
 --
--- mediaType enum 取值 (2026-09-08 对 DB 实测): anime / av / ura_anime /
---   threed / clip / album / drama / movie
+-- mediaType enum 取值 (dev 库实测): anime / av / ura_anime /
+--   threed / clip / album / drama / movie / voice   (voice 追加在末尾, 只能往末尾加)
 --   Go 服务白名单: 上述【除 album 外全部】(见 model.go 的 validMediaTypes)
 --   ⚠️ 本文件曾漏记 clip 与 movie, 而白名单里一直有它们 —— 照这份过期
 --   注释会判断出"收藏 movie 会失败", 那是错的。以 DB 为准。
@@ -25,7 +25,7 @@
 CREATE TABLE IF NOT EXISTS `history` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` binary(16) NOT NULL,
-  `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie') COLLATE utf8mb4_general_ci NOT NULL,
+  `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie','voice') COLLATE utf8mb4_general_ci NOT NULL,
   `media_id` bigint NOT NULL,
   `episode` int DEFAULT '1' COMMENT '集数/曲目',
   `watch_duration` int DEFAULT '0',

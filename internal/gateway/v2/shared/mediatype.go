@@ -31,10 +31,9 @@ var toDownstream = map[api.MediaType]string{
 	api.MediaTypeUraanime: "ura_anime",
 	api.MediaTypeThreed:   "threed",
 	api.MediaTypeClip:     "clip",
-	// ⚠️ voice 有翻译但下游 history / favorite / library 的白名单里【没有】它 ⇒
-	// /me/* 传 voice 由下游拒绝 (400)。这一版不做收藏与续播, 是有意的。
+	// voice: 收藏 / 播放历史 (续播) / 片单都收它 (各服务的类型白名单里有), 不可追 (单集资源)。
 	api.MediaTypeVoice: "voice",
-	// ⚠️ song 同 voice: 有翻译但下游 history / favorite 白名单里没有它 ⇒ /me/* 传 song
+	// ⚠️ song 有翻译但下游 history / favorite 白名单里没有它 ⇒ /me/* 传 song
 	// 由下游拒绝 (400)。音乐没有播放历史是既有的业务约定, 与 album 一致。
 	api.MediaTypeSong: "song",
 }

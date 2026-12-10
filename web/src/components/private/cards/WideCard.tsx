@@ -3,10 +3,12 @@
 /**
  * 横版卡 (3D / 短剧: 封面本来就是 16:9 / 4:3; 「接着看」「没看完的」用横版剧照) —— 标题压在左下, 可带左上记号与进度线。
  * ⭐ 外层的链接由调用方包; still = 用横版剧照 (backdropUrl, 后端给的第一张剧照), 没有就用封面。
+ * ⭐ 音声没有封面 (「接着看」里会出现): 画音声主视觉 (按 id 配色的声纹), 与播放条 / 作品页同一张。
  */
 import { Play } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Badge, SIZES, imageAttrs } from "@/components/desk";
+import { VoiceArt } from "@/components/voice/VoiceArt";
 import { cn } from "@/components/desk/cn";
 import { headlineOf, wideMeta } from "./cardText";
 import { useCardMode } from "./cardMode";
@@ -28,7 +30,11 @@ export function WideCard({ card, badge, highlight, progress, still, sub }: WideC
   return (
     <div className={s.wide}>
       <span className={s.wframe}>
-        {img && <img {...imageAttrs(img, SIZES.landscape)} alt="" loading="lazy" decoding="async" />}
+        {img ? (
+          <img {...imageAttrs(img, SIZES.landscape)} alt="" loading="lazy" decoding="async" />
+        ) : (
+          card.mediaType === "voice" && <VoiceArt id={card.mediaId} bars={30} className={s.vart} />
+        )}
         <span className={s.go} aria-hidden>
           <Play fill="currentColor" strokeWidth={0} />
         </span>

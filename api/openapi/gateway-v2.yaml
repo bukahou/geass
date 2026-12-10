@@ -456,7 +456,8 @@ paths:
       description: |
         ⚠️ 需登录 + content:adult
         ⭐ 为什么单开: /browse/by-facet 必须带 field + value, 拿不到"不加筛选的全量"。
-        按系列 / 标签筛选仍走 /browse/by-facet (mediaType=voice, field=series|tag)。
+        ⭐ 作者 (author) 与题材 (tag) 可以直接在这里筛, 且能与 voiceType / 出品方 / 季 / noStudio / singlesOnly 组合
+        (条件之间都是"且"); 按系列取一整部仍走作品详情的 volumes (或 /browse/by-facet field=series)。
         卡片带 author / series / episodeNo / description (全文), coverUrl 为空串。
 
         ⭐⭐ 排序 (2026-09-16 用户裁定): **系列聚合 + 组内按集号正序**。
@@ -494,6 +495,15 @@ paths:
         - { $ref: '#/components/parameters/VoiceStudioFilter' }
         - { $ref: '#/components/parameters/VoiceSeasonFilter' }
         - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceAuthorFilter' }
+        - name: tag
+          in: query
+          required: false
+          description: |
+            可选。按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 /browse/by-facet 的 tag 参数相同
+            (最多 20 个, 重复的去掉, 不是数字 → 400)。⭐ 不传 = 不过滤。排序不变。
+            可选的题材取自 /browse/voice/tags (可带 voiceType)。
+          schema: { type: string, minLength: 1, maxLength: 200 }
       responses:
         '200':
           description: OK
@@ -526,6 +536,7 @@ paths:
         - { $ref: '#/components/parameters/VoiceStudioFilter' }
         - { $ref: '#/components/parameters/VoiceSeasonFilter' }
         - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceAuthorFilter' }
       responses:
         '200':
           description: OK
@@ -567,6 +578,51 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VoiceStudioList' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/voice/shuffle:
+    get:
+      operationId: shuffleVoice
+      tags: [browse]
+      summary: 随机播放 —— 按作品随机、系列整部连放的播放队列, 游标分页
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ 范围: 整个库里【这一类】(voiceType) 的全部作品, 与列表上选的作者 / 题材 / 出品方 / 季等筛选【无关】;
+          音声 (audio_drama) 与喊麦 (hanmai) 不混。
+        ⭐ 随机的单位是【作品】:
+          · 系列 = (出品方, 系列名) 且两集以上, 与 /browse/voice/series 同一口径, 类型看它第一集;
+            抽到系列就整部连着放完, 集的顺序与作品详情的 volumes 相同 (集号正序, 没有集号的排最后), 再接下一个作品
+          · 单篇 = 不成系列的 (与 /browse/voice?singlesOnly=true 同一口径), 各算一个作品
+        ⭐ items 就是播放顺序, 卡片与 /browse/voice 相同 —— ⛔ 客户端不要重排, 也不要自己按系列归组。
+        ⭐ seed 决定顺序: 第一页不传就由服务端生成, 在响应里给回; 同一 seed 的同一轮, 翻页稳定、不重不漏。
+        ⭐ 作品集合固定在【第一页】那一刻: 翻页途中新入库的 (包括已有系列的新一集) 不进入本轮。
+        一轮放完 (响应没有 nextCursor) 后要再来一轮: 不带 cursor 与 seed 重新请求 (会得到新的 seed)。
+        坏游标 (解不开 / 版本换代) 按没带处理, 从头开始新的一轮 (与其它端点一致); 游标是另一类的 → 400。
+      parameters:
+        - name: voiceType
+          in: query
+          required: true
+          description: |
+            必填。在哪一类里随机: audio_drama = 音声 / hanmai = 喊麦。
+            ⭐ 为什么必填: 两类不混放, 没有「全部」这一档; 缺省值会让客户端以为放的是它选中的那一类。
+            ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+          schema: { $ref: '#/components/schemas/VoiceType' }
+        - name: seed
+          in: query
+          required: false
+          description: |
+            可选。随机种子, 不透明字符串 —— 原样带回响应里的 seed 即可, ⛔ 客户端不要解析。
+            第一页不传: 服务端生成。翻页时可以不传 (沿用 cursor 里的); 传了必须与 cursor 里的相同, 否则 400。
+            第一页传一个以前的 seed: 按那个 seed 的顺序重新放一轮 (作品集合是这一刻的)。
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceShufflePage' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/album/random:
@@ -1145,6 +1201,15 @@ paths:
           description: '这一页取几个; 缺省 8, 最大 200'
           schema: { type: integer, minimum: 1, maximum: 200, default: 8 }
         - $ref: '#/components/parameters/Cursor'
+        - name: voiceType
+          in: query
+          required: false
+          description: |
+            可选。⛔ 【仅 mediaType=voice 且 field=author 有效】, 其余组合传了返回 400 (当作没带会给出不分类的计数, 客户端看不出筛选没生效)。
+            计数只算这一类的作品 (如作者页「喊麦」那一栏只数喊麦); 在这一类没有作品的作者不出现。
+            ⭐ 不传 = 全部类型, 与加这个参数之前一致。
+            ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+          schema: { $ref: '#/components/schemas/VoiceType' }
       responses:
         '200':
           description: OK
@@ -1462,8 +1527,8 @@ paths:
           in: query
           required: false
           description: |
-            ⛔ 【不接受 album】—— 历史不含音乐 (业务约定), 传了返回 400。
-            其余 7 个取值都可用。
+            ⛔ 【不接受 album / song】—— 历史不含音乐 (业务约定), 传了返回 400。
+            其余取值都可用 (含 voice)。
           schema: { $ref: '#/components/schemas/MediaType' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -2144,6 +2209,17 @@ components:
         可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
         ⛔ 与 studio 同时给 → 400。
       schema: { type: boolean, default: false }
+    VoiceAuthorFilter:
+      name: author
+      in: query
+      required: false
+      description: |
+        可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+        「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+        · /browse/voice: 这一集的作者里有这位
+        · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+        ⭐ 不传 = 不过滤; 空串 → 400。
+      schema: { type: string, minLength: 1, maxLength: 100 }
     MediaId:
       name: id
       in: path
@@ -2467,10 +2543,18 @@ components:
         ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
         (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
           ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
-                        /browse/voice · /browse/voice/{id}/related · /search · /browse/library
-          ⛔ 拒绝 voice (400): /me/history · /me/favorites · /me/playback/* · /me/collections/* ·
-                        /me/follows/* —— 这一版不做收藏与续播 (favorites / history 表的
-                        media_type 枚举里没有 voice)。要做时再一次性放开。
+                        /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+                        /me/favorites · /me/history · /me/continue · /me/playback/* ·
+                        /me/collections/{id}/items/{mediaType}/{mediaId}
+            · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+            · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+              续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+            · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+              音声成员在那里不出现, 与 av 等私密类型相同。
+            · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+              maker / seasonNo / voiceType / description / durationSeconds)。
+          ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+                        (checkFollows / myState 回 canFollow=false, 追它返回 400)。
 
         ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
         网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
@@ -2806,7 +2890,7 @@ components:
         canFavorite:
           type: boolean
           description: |
-            这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 目前音声不可收藏)。
+            这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 专辑 / 歌曲不可收藏)。
             ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。
             取不到 (favorite 调用失败) 时缺失 —— 客户端按「不显示」处理。与 canFollow 同一模式。
         isFavorited:
@@ -3280,6 +3364,22 @@ components:
           description: |
             符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
             ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
+
+    VoiceShufflePage:
+      type: object
+      description: 音声随机播放的一页 (/browse/voice/shuffle)。
+      required: [items, seed]
+      properties:
+        items:
+          type: array
+          description: 按播放顺序的单集卡片 (与 /browse/voice 同一种 MediaCard); 系列的各集连在一起、集号正序。
+          items: { $ref: '#/components/schemas/MediaCard' }
+        nextCursor:
+          type: string
+          description: 还有下一页时给 (原样作为 cursor 带回); 这一轮放完时【省略】。
+        seed:
+          type: string
+          description: 这一轮的随机种子 (第一页没传时由服务端生成)。翻页可原样带回, 也可以不带。
 
     SeasonRef:
       type: object

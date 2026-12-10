@@ -104,13 +104,13 @@ func (f fakeHistoryResp) GetProgress(context.Context, *connect.Request[historyv1
 	return connect.NewResponse(f.resp), nil
 }
 
-// ⭐ 没有进度的类型 (音声 / 专辑 / 单曲): history 照实回答 trackable=false ——
+// ⭐ 没有进度的类型 (专辑 / 单曲): history 照实回答 trackable=false ——
 // 那不是故障, ⛔ 不带 progressUnavailable (否则客户端会以为进度服务挂了), ⛔ 不记 WARN。
 // 阳性对照: 同一个 handler 遇到真故障仍带 progressUnavailable (见上一个测试)。
 func Test个人状态_没有进度的类型不是故障(t *testing.T) {
 	rec := captureWarnings(t)
 	h := &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: false}}}
-	s := h.myState(loggedIn(), api.MediaTypeVoice, 7)
+	s := h.myState(loggedIn(), api.MediaTypeSong, 7)
 	if s != nil && (s.ProgressUnavailable != nil || s.ProgressPercent != nil || s.WatchedSeconds != nil) {
 		t.Fatalf("没有进度的类型不该带进度或 progressUnavailable, 实际 %+v", s)
 	}

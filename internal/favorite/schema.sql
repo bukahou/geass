@@ -4,8 +4,8 @@
 --   - UNIQUE KEY (user_id, media_type, media_id) ← 跟 history 不同, DB 强制防重复
 --   - 业务层 isFavorited 查重是双保险, DB 是兜底
 --
--- mediaType enum 取值 (2026-09-08 对 DB 实测): anime / av / ura_anime /
---   threed / clip / album / drama / movie
+-- mediaType enum 取值 (dev 库实测): anime / av / ura_anime /
+--   threed / clip / album / drama / movie / voice   (voice 追加在末尾, 只能往末尾加)
 --   Go 服务白名单: 上述【除 album 外全部】(见 model.go 的 validMediaTypes)
 --   ⚠️ 本文件曾漏记 clip 与 movie, 而白名单里一直有它们 —— 照这份过期
 --   注释会判断出"收藏 movie 会失败", 那是错的。以 DB 为准。
@@ -21,7 +21,7 @@
 CREATE TABLE IF NOT EXISTS `favorites` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` binary(16) NOT NULL,
-  `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie') COLLATE utf8mb4_general_ci NOT NULL,
+  `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie','voice') COLLATE utf8mb4_general_ci NOT NULL,
   `media_id` bigint NOT NULL,
   `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

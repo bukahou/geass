@@ -26,12 +26,12 @@ func (f fakeFav) Check(context.Context, *connect.Request[favoritev1.CheckRequest
 }
 
 // ⭐ 「能不能收藏」原样取自 favorite, ⛔ 网关不按自己的类型表判断 ——
-// 以前没有这个字段, 作品页对音声也显示「收藏」, 点了必报 400 (2026-10-20 修)。
+// 以前没有这个字段, 作品页对不可收藏的类型也显示「收藏」, 点了必报 400 (2026-10-20 修)。
 // 阴性对照: 网关若忽略 favoritable (恒为 true), 第一段断言失败。
 func Test收藏态_能不能收藏取自favorite(t *testing.T) {
 	ctx := loggedIn()
 
-	s := (&Handler{favorite: fakeFav{favoritable: false}}).myState(ctx, api.MediaTypeVoice, 1)
+	s := (&Handler{favorite: fakeFav{favoritable: false}}).myState(ctx, api.MediaTypeAlbum, 1)
 	if s == nil || s.CanFavorite == nil || *s.CanFavorite {
 		t.Fatalf("favorite 说不可收藏 ⇒ canFavorite=false, 实际 %+v", s)
 	}

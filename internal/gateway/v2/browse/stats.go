@@ -98,6 +98,10 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 	if err := shared.RequireAdult(ctx, mt); err != nil {
 		return nil, err
 	}
+	voiceType, err := topFacetVoiceType(mt, field, req.Params.VoiceType)
+	if err != nil {
+		return nil, err
+	}
 	limit := int(shared.ClampLimit(req.Params.Limit, topFacetsDefault, topFacetsMax))
 	offset := 0
 	if req.Params.Cursor != nil {
@@ -126,7 +130,7 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 		if !ok {
 			return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
 		}
-		stats, err := h.listFacetStats(ctx, mt, dim, "", fetch)
+		stats, err := h.listFacetStats(ctx, mt, dim, "", fetch, voiceType)
 		if err != nil {
 			return nil, err
 		}
@@ -137,6 +141,18 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 	}
 	page, next := pageOfFacetValues(items, offset, limit)
 	return api.ListTopFacetValues200JSONResponse{Items: page, NextCursor: shared.OptStr(next)}, nil
+}
+
+// topFacetVoiceType 排名的 voiceType 参数: 只有 voice + author 认 (计数只算这一类), 不传 = 空串 = 全部。
+// ⛔ 其余组合带了 → 400, 不当作没带: 那样返回的是不分类的计数, 客户端看不出筛选没生效 (与 by-facet 的 tag / albumGroup 同一约定)。
+func topFacetVoiceType(mt api.MediaType, field api.FacetField, vt *api.VoiceType) (string, error) {
+	if vt == nil {
+		return "", nil
+	}
+	if mt != api.MediaTypeVoice || field != api.FacetFieldAuthor {
+		return "", shared.BadRequest("voiceType 只支持 mediaType=voice 且 field=author")
+	}
+	return string(*vt), nil
 }
 
 // pageOfFacetValues 从下游给的前 offset+limit+1 个里切出这一页; 还有剩余时给下一页的游标。

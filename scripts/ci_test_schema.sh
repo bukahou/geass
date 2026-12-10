@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 mysql_cmd=(mysql -h "$host" -P "$port" -u "$user" --protocol=TCP)
 
 "${mysql_cmd[@]}" -e "DROP DATABASE IF EXISTS \`$db\`; CREATE DATABASE \`$db\` DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_general_ci;"
-for f in internal/user/schema.sql internal/history/schema.sql internal/favorite/schema.sql internal/library/schema.sql; do
+for f in internal/user/schema.sql internal/history/schema.sql internal/favorite/schema.sql internal/library/schema.sql internal/media/voice/schema.sql; do
   "${mysql_cmd[@]}" "$db" < "$f"
   echo "已建表: $f"
 done
