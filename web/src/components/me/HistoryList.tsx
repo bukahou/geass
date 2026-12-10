@@ -16,6 +16,7 @@ import type { ContentDomain, MediaCard, PlayState } from "@/api/v2/generated/mod
 import { ASPECT, SectionEmpty, SectionFailure, coverAspect, imageAttrs, SIZES, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
+import { VoiceArt } from "@/components/voice/VoiceArt";
 import { TZ, clockLabel, jstDay, jstTime } from "./format";
 import s from "./History.module.css";
 
@@ -153,9 +154,17 @@ function HistoryRow({ state, titleOf }: { state: PlayState; titleOf?: (card: Med
 /**
  * 16:9 的小缩略图: 有横版剧照就铺满; 封面本来就是横的 (AV / 3D …) 也铺满;
  * 竖版封面 ⛔ 不硬裁: 模糊铺底 + 完整的封面立在中间。
+ * 音声没有封面 (coverUrl 空串): 画音声主视觉 (按 id 配色的声纹), 与播放条 / 作品页同一张。
  */
 function HistoryThumb({ state }: { state: PlayState }) {
   const card = state.card!;
+  if (state.mediaType === "voice" && !card.coverUrl) {
+    return (
+      <span className={s.thumb}>
+        <VoiceArt id={state.mediaId} bars={24} className={s.vart} />
+      </span>
+    );
+  }
   const fill = card.backdropUrl || (coverAspect(state.mediaType) > ASPECT.square ? card.coverUrl : "");
   if (fill) {
     return (

@@ -791,6 +791,7 @@
     "episodeNo": "第 {n} 集",
     "episodeOf": "第 {n} 集 / 共 {total} 集",
     "playSeries": "播放（按系列顺序）",
+    "resumeFrom": "从 {time} 接着听",
     "enqueue": "加入播放列表",
     "queued": "已加入播放列表",
     "sameSeries": "同一系列",
@@ -799,7 +800,7 @@
     "introInPrivate": "在私密区里打开播放器可查看简介。",
     "thisEpisode": "这一集",
     "authorMore": "{author} 的其它音声",
-    "rules": "音声不续播、不记播放记录、不能收藏。走全站的播放条；离开私密空间后，播放条上只显示「音声」两个字。"
+    "rules": "音声走全站的播放条，记播放记录，没听完的从上次停下的地方接着放；离开私密空间后，播放条上只显示「音声」两个字。"
   },
   "notFound": {
     "title": "这个地址下没有东西",
