@@ -123,6 +123,15 @@ func applyMeta(c *api.MediaCard, m cardmeta.Meta) {
 	c.Maker = strPtr(m.Maker)
 	c.Volume = intPtr(m.Volume)
 	c.Series = strPtr(m.Series)
+	c.Author = strPtr(m.Author)
+	c.EpisodeNo = intPtr(m.EpisodeNo)
+	c.SeasonNo = intPtr(m.SeasonNo)
+	c.Description = strPtr(m.Description)
+	// 取值直接用下游字面量 (契约枚举与库里的取值同一组); 空串省略。
+	if m.VoiceType != "" {
+		vt := api.VoiceType(m.VoiceType)
+		c.VoiceType = &vt
+	}
 }
 
 // ===== 各资源 → MediaCard =====
@@ -351,7 +360,8 @@ func DateByPrecision(date, precision string) *string {
 // ⭐ CoverUrl 【恒为空串】: 音声没有封面, 契约规定空串 = "这一类没有封面",
 // 客户端画占位徽记。⛔ 不要为它造占位图 URL —— 那是用假数据满足一个本不该由数据满足的约束。
 //
-// ⭐ cast = 作者按「、」拆开的名字 (author 仍是原样的拼接串); voiceType = 有声剧 / 喊麦。
+// ⭐ 其余字段 (作者、cast、系列、集号、出品方 maker、季、简介、作品类型、时长) 取自 cardmeta.Voice ——
+// 与「我的」里的音声卡 (收藏 / 历史经下游补全) 同一出处。
 // ⭐ Description 【只有 voice 带】且是全文: 没有封面, 简介是列表上唯一能说清"这是什么"的东西。
 // ⛔ 其余类型不要跟着加 —— 片库一次 8 段 × 6 张, 每张多几百字就是几十 KB, 而卡片不显示它。
 func CardFromVoice(v *voicev1.Voice) api.MediaCard {
@@ -364,23 +374,7 @@ func CardFromVoice(v *voicev1.Voice) api.MediaCard {
 		Title:     v.GetTitle(),
 		CoverUrl:  "",
 	}
-	c.DurationSeconds = intPtr(v.GetDurationSec())
-	c.Author = strPtr(v.GetAuthor())
-	if cast, n := cardmeta.VoiceCast(v); len(cast) > 0 {
-		c.Cast = &cast
-		c.CastCount = intPtr(n)
-	}
-	c.Series = strPtr(v.GetSeries())
-	c.EpisodeNo = intPtr(v.GetEpisodeNo())
-	// 出品方放 maker (与 threed 的工作室同一个字段); 季号的显示名由客户端本地化。没有就省略。
-	c.Maker = strPtr(v.GetStudio())
-	c.SeasonNo = intPtr(v.GetSeason())
-	c.Description = strPtr(v.GetDescription())
-	// 取值直接用下游字面量 (契约枚举与库里的取值同一组); 空串省略。
-	if t := v.GetVoiceType(); t != "" {
-		vt := api.VoiceType(t)
-		c.VoiceType = &vt
-	}
+	applyMeta(&c, cardmeta.Voice(v))
 	return c
 }
 
@@ -403,6 +397,11 @@ type mediaInfoView interface {
 	GetMaker() string
 	GetVolume() int32
 	GetSeries() string
+	GetAuthor() string
+	GetEpisodeNo() int32
+	GetSeasonNo() int32
+	GetVoiceType() string
+	GetDescription() string
 }
 
 // CardFromHistoryInfo 把 history 补全的作品信息映射成卡 (「我的」里的历史 / 接着看 / 日记)。
@@ -448,6 +447,11 @@ func cardFromMediaInfo(mt api.MediaType, mediaID int64, info mediaInfoView, isCo
 		Maker:           info.GetMaker(),
 		Volume:          info.GetVolume(),
 		Series:          info.GetSeries(),
+		Author:          info.GetAuthor(),
+		EpisodeNo:       info.GetEpisodeNo(),
+		SeasonNo:        info.GetSeasonNo(),
+		VoiceType:       info.GetVoiceType(),
+		Description:     info.GetDescription(),
 	})
 	return c
 }

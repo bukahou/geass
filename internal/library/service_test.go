@@ -564,3 +564,26 @@ func Test更新_降级要留痕(t *testing.T) {
 		t.Fatalf("都成功时不该记 WARN, 实际 %d", rec.n)
 	}
 }
+
+// ⭐ 音声能加入片单 (片单成员与收藏同一套类型), 按领域取私密成员时出现; 但不可追 (单集资源没有"下一集")。
+// 阴性对照: 公开领域里看不到它 (片单 A: 片单的公开视图只算公开作品)。
+func Test片单_音声可加入但不可追(t *testing.T) {
+	repo := newRepo()
+	s := NewLibraryService(repo, nil, nil, nil)
+	ctx, user := context.Background(), uid(t)
+	repo.colls[1] = &Collection{ID: 1, UserID: user, Kind: KindManual, Name: "片单"}
+
+	if err := s.AddItem(ctx, user, 1, "voice", 604); err != nil {
+		t.Fatalf("音声应能加入片单, 实际 %v", err)
+	}
+	if err := s.Follow(ctx, user, "voice", 604); !errors.Is(err, ErrNotFollowable) {
+		t.Fatalf("音声是单集资源, 追它应报 ErrNotFollowable, 实际 %v", err)
+	}
+	_, items, total, err := s.GetCollection(ctx, user, 1, []string{"av", "ura_anime", "threed", "clip", "voice"}, 1, 10)
+	if err != nil || total != 1 || len(items) != 1 || items[0].MediaType != "voice" || items[0].MediaID != 604 {
+		t.Fatalf("私密领域的片单详情应有这一集音声, 实际 total=%d items=%+v err=%v", total, items, err)
+	}
+	if _, items, _, _ := s.GetCollection(ctx, user, 1, []string{"anime", "drama", "movie", "album"}, 1, 10); len(items) != 0 {
+		t.Fatalf("公开领域不该出现音声, 实际 %+v", items)
+	}
+}

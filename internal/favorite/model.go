@@ -7,7 +7,7 @@
 //
 // 跟 history 共享:
 //   - user_id 走 metadata
-//   - mediaType 白名单 (anime / av / ura_anime / drama / threed / clip)
+//   - mediaType 白名单 (见下面的 validMediaTypes; 不含音乐)
 //   - Service-side enrich (调 media 各 subservice)
 //   - Layer 派目录布局
 package favorite
@@ -30,7 +30,8 @@ type Favorite struct {
 // TableName 显式指定 DB 表名 (复数 favorites)。
 func (Favorite) TableName() string { return "favorites" }
 
-// MediaType 白名单 (跟 history 一致, 业务约定剔除 album)。
+// MediaType 白名单 (跟 history 一致, 业务约定剔除音乐 album / song)。
+// 音声 (voice) 收藏的单位是单集 (一个 voice id); ⛔ 不做系列收藏, 也不拿第一集冒充系列。
 const (
 	MediaTypeAnime    = "anime"
 	MediaTypeAV       = "av"
@@ -39,6 +40,7 @@ const (
 	MediaTypeThreed   = "threed"
 	MediaTypeClip     = "clip"
 	MediaTypeMovie    = "movie"
+	MediaTypeVoice    = "voice"
 )
 
 var validMediaTypes = map[string]bool{
@@ -49,6 +51,7 @@ var validMediaTypes = map[string]bool{
 	MediaTypeThreed:   true,
 	MediaTypeClip:     true,
 	MediaTypeMovie:    true,
+	MediaTypeVoice:    true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单。

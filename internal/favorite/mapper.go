@@ -68,6 +68,11 @@ func mediaInfoToProto(info *client.MediaInfo) *favoritev1.MediaInfo {
 		Maker:           info.Meta.Maker,
 		Volume:          info.Meta.Volume,
 		Series:          info.Meta.Series,
+		Author:          info.Meta.Author,
+		EpisodeNo:       info.Meta.EpisodeNo,
+		SeasonNo:        info.Meta.SeasonNo,
+		VoiceType:       info.Meta.VoiceType,
+		Description:     info.Meta.Description,
 	}
 }
 

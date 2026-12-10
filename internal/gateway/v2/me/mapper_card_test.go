@@ -17,6 +17,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/cardmeta"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -49,6 +50,9 @@ func cardCases() []cardCase {
 		Maker: "制作", Volume: 3, Duration: 25, ReleaseDate: released}
 	threed := &threedv1.Threed{Id: 60001, Title: "3D", CoverUrl: "https://cdn/t.jpg", Studio: "社团", TotalEpisodes: 4, Volume: 2, ReleaseDate: released}
 	clip := &clipv1.Clip{Id: 70001, Title: "短剧", CoverUrl: "https://cdn/c.jpg", Actors: "某人", TotalEpisodes: 12, ReleaseDate: released}
+	voice := &voicev1.Voice{Id: 604, Title: "第一夜", Author: "小烟、小琳", DurationSec: 1834, Series: "夜话", EpisodeNo: 2,
+		Studio: "步非烟", Season: 3, VoiceType: "audio_drama", Description: "简介全文"}
+	single := &voicev1.Voice{Id: 605, Title: "单篇", Author: "某人", DurationSec: 300, VoiceType: "hanmai"}
 	return []cardCase{
 		{"anime", "anime", shared.CardFromAnime(anime), cardmeta.Anime(anime)},
 		{"anime 连载中", "anime", shared.CardFromAnime(ongoing), cardmeta.Anime(ongoing)},
@@ -58,6 +62,8 @@ func cardCases() []cardCase {
 		{"ura_anime", "ura_anime", shared.CardFromUraAnime(ura), cardmeta.UraAnime(ura)},
 		{"threed", "threed", shared.CardFromThreed(threed), cardmeta.Threed(threed)},
 		{"clip", "clip", shared.CardFromClip(clip), cardmeta.Clip(clip)},
+		{"voice", "voice", shared.CardFromVoice(voice), cardmeta.Voice(voice)},
+		{"voice 单篇", "voice", shared.CardFromVoice(single), cardmeta.Voice(single)},
 	}
 }
 
@@ -77,7 +83,9 @@ func historyInfoOf(c cardCase) *historyv1.MediaInfo {
 		ReleaseDate: c.meta.ReleaseDate, Rating: c.meta.Rating, TotalEpisodes: c.meta.TotalEpisodes,
 		IsCompleted: c.meta.IsCompleted, DurationSeconds: c.meta.DurationSeconds,
 		Code: c.meta.Code, WorkTitle: c.meta.WorkTitle, Cast: c.meta.Cast, CastCount: c.meta.CastCount,
-		Maker: c.meta.Maker, Volume: c.meta.Volume,
+		Maker: c.meta.Maker, Volume: c.meta.Volume, Series: c.meta.Series,
+		Author: c.meta.Author, EpisodeNo: c.meta.EpisodeNo, SeasonNo: c.meta.SeasonNo,
+		VoiceType: c.meta.VoiceType, Description: c.meta.Description,
 	}
 }
 
@@ -88,7 +96,9 @@ func favoriteInfoOf(c cardCase) *favoritev1.MediaInfo {
 		ReleaseDate: c.meta.ReleaseDate, Rating: c.meta.Rating, TotalEpisodes: c.meta.TotalEpisodes,
 		IsCompleted: c.meta.IsCompleted, DurationSeconds: c.meta.DurationSeconds,
 		Code: c.meta.Code, WorkTitle: c.meta.WorkTitle, Cast: c.meta.Cast, CastCount: c.meta.CastCount,
-		Maker: c.meta.Maker, Volume: c.meta.Volume,
+		Maker: c.meta.Maker, Volume: c.meta.Volume, Series: c.meta.Series,
+		Author: c.meta.Author, EpisodeNo: c.meta.EpisodeNo, SeasonNo: c.meta.SeasonNo,
+		VoiceType: c.meta.VoiceType, Description: c.meta.Description,
 	}
 }
 
@@ -176,10 +186,12 @@ func sameInt(got *int, want int) bool {
 
 func cardString(c api.MediaCard) string {
 	return fmt.Sprintf("{type=%s title=%s year=%s date=%s rating=%s total=%s completed=%s duration=%s backdrop=%s "+
-		"code=%s work=%s cast=%s castCount=%s maker=%s volume=%s}",
+		"code=%s work=%s cast=%s castCount=%s maker=%s volume=%s series=%s "+
+		"author=%s ep=%s season=%s voiceType=%s desc=%s}",
 		c.MediaType, c.Title, show(c.Year), show(c.ReleaseDate), show(c.Rating), show(c.TotalEpisodes),
 		show(c.IsCompleted), show(c.DurationSeconds), show(c.BackdropUrl),
-		show(c.Code), show(c.WorkTitle), show(c.Cast), show(c.CastCount), show(c.Maker), show(c.Volume))
+		show(c.Code), show(c.WorkTitle), show(c.Cast), show(c.CastCount), show(c.Maker), show(c.Volume), show(c.Series),
+		show(c.Author), show(c.EpisodeNo), show(c.SeasonNo), show(c.VoiceType), show(c.Description))
 }
 
 // show 把可选字段打印成值, 省略的打印成 "-"。

@@ -1,9 +1,9 @@
 // Package history 实现用户播放历史的三层架构。
 //
 // 跟其他服务的核心差异:
-//   - 跨服务调用 (调 media 4 个 subservice 拼装 mediaInfo)
+//   - 跨服务调用 (调 media 各 subservice 拼装 mediaInfo, 见 internal/mediaclient)
 //   - user_id 从 gRPC metadata 取, 不在请求体
-//   - mediaType 白名单 (剔除 album)
+//   - mediaType 白名单 (剔除音乐)
 //   - 单文件 service (Layer 派), 跟 anime 同款
 package history
 
@@ -32,7 +32,8 @@ type History struct {
 // TableName 显式指定 DB 表名 (跟 Java 表名一致, 单数 history)。
 func (History) TableName() string { return "history" }
 
-// MediaType 白名单 (业务约定, 剔除 album)。
+// MediaType 白名单 (业务约定, 剔除音乐 album / song)。
+// 音声 (voice) 每集一条: 一个 voice id 就是一部作品, 集号按单集资源的约定记 1。
 const (
 	MediaTypeAnime    = "anime"
 	MediaTypeAV       = "av"
@@ -41,6 +42,7 @@ const (
 	MediaTypeThreed   = "threed"
 	MediaTypeClip     = "clip"
 	MediaTypeMovie    = "movie"
+	MediaTypeVoice    = "voice"
 )
 
 // validMediaTypes 用于 service 层校验。
@@ -52,6 +54,7 @@ var validMediaTypes = map[string]bool{
 	MediaTypeThreed:   true,
 	MediaTypeClip:     true,
 	MediaTypeMovie:    true,
+	MediaTypeVoice:    true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单 (空字符串视为无效, 单独走 List 全部分支)。
