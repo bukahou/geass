@@ -208,3 +208,103 @@ func TestDB_系列清单按作者(t *testing.T) {
 		}
 	}
 }
+
+// shuffleRound 用真库翻完一轮随机播放。
+func shuffleRound(t *testing.T, svc Service, voiceType, seed string, limit int, between func()) []int64 {
+	t.Helper()
+	var (
+		out    []int64
+		cursor string
+	)
+	for pages := 0; pages < 100; pages++ {
+		p, err := svc.Shuffle(context.Background(), ShuffleQuery{VoiceType: voiceType, Seed: &seed, Cursor: cursor, Limit: limit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range p.Items {
+			out = append(out, v.ID)
+		}
+		if p.NextCursor == "" {
+			return out
+		}
+		if pages == 0 && between != nil {
+			between()
+		}
+		cursor = p.NextCursor
+	}
+	t.Fatal("翻页停不下来")
+	return nil
+}
+
+// ⭐ 随机播放的作品口径与列表 / 系列清单是同一个: 一轮放完的各集 = 单篇 (singlesOnly 的 SQL) + 这一类系列的全部各集;
+// 系列内顺序与详情的「同一系列」(ListBySeries) 相同; 第一页之后新入库的不进入本轮。
+func TestDB_随机播放与列表系列同一口径且集合固定(t *testing.T) {
+	db := openVoiceDB(t)
+	insertVoices(t, db, filterFixture...)
+	insertVoices(t, db,
+		voiceRow{id: 201, series: "性感妈妈", author: "千媚", typ: "hanmai"}, // 没有集号: 排在系列最后
+		voiceRow{id: 202, studio: "小苮儿", series: "混合", ep: 1, author: "a"},
+		voiceRow{id: 203, studio: "小苮儿", series: "混合", ep: 2, author: "a", typ: "hanmai"}, // 类型看第一集: 整部算音声
+	)
+	svc := NewService(NewRepository(db), shared.NewURLBuilder("https://cdn.example.invalid"))
+	ctx := context.Background()
+	for _, typ := range []string{"audio_drama", "hanmai"} {
+		got := shuffleRound(t, svc, typ, "seed", 3, nil)
+
+		singles, err := svc.ListByOrder(ctx, OrderByCreatedAt, ListFilter{VoiceType: typ, SinglesOnly: true}, 1, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []int64{}
+		for _, v := range singles.Items {
+			want = append(want, v.ID)
+		}
+		list, err := svc.ListSeries(ctx, SeriesFilter{VoiceType: typ})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, x := range list.Items {
+			studio := x.Studio
+			eps, err := svc.ListBySeries(ctx, x.Series, &studio, nil, 1, 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []int64
+			for _, v := range eps.Items {
+				ids = append(ids, v.ID)
+			}
+			// 系列整部连着、顺序同详情
+			i := slices.Index(got, ids[0])
+			if i < 0 || i+len(ids) > len(got) || !slices.Equal(got[i:i+len(ids)], ids) {
+				t.Errorf("%s: 系列 %s 应按详情的顺序 %v 连放, 实际 %v", typ, x.Series, ids, got)
+			}
+			want = append(want, ids...)
+		}
+		slices.Sort(want)
+		sorted := slices.Clone(got)
+		slices.Sort(sorted)
+		if !slices.Equal(sorted, want) {
+			t.Errorf("%s: 一轮应 = 单篇 + 系列各集\ngot  %v\nwant %v", typ, sorted, want)
+		}
+	}
+
+	// 集合固定: 第一页之后插入新单篇、已有系列的新一集、id 更小但入库更晚的一篇, 本轮都不出现
+	before := shuffleRound(t, svc, "hanmai", "fixed", 2, nil)
+	got := shuffleRound(t, svc, "hanmai", "fixed", 2, func() {
+		insertVoices(t, db,
+			voiceRow{id: 900, author: "新", typ: "hanmai", created: "2026-12-10 12:00:00"},
+			voiceRow{id: 901, series: "性感妈妈", ep: 3, author: "千媚", typ: "hanmai", created: "2026-12-10 12:00:01"},
+			voiceRow{id: 150, author: "新", typ: "hanmai", created: "2026-12-10 12:00:02"},
+		)
+	})
+	if !slices.Equal(got, before) {
+		t.Fatalf("翻页途中新入库的不该进入本轮\ngot  %v\nwant %v", got, before)
+	}
+	// 阳性对照: 新的一轮就有了
+	after := shuffleRound(t, svc, "hanmai", "fixed", 50, nil)
+	for _, id := range []int64{150, 900, 901} {
+		if !slices.Contains(after, id) {
+			t.Errorf("新的一轮应包含 %d, 实际 %v", id, after)
+		}
+	}
+}

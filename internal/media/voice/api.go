@@ -138,6 +138,18 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[voicev
 	return connect.NewResponse(&voicev1.ListUsedTagCountsResponse{Items: items}), nil
 }
 
+func (a *API) Shuffle(ctx context.Context, req *connect.Request[voicev1.ShuffleRequest]) (*connect.Response[voicev1.ShuffleResponse], error) {
+	m := req.Msg
+	p, err := a.svc.Shuffle(ctx, ShuffleQuery{VoiceType: m.GetVoiceType(), Seed: m.Seed, Cursor: m.GetCursor(), Limit: int(m.GetLimit())})
+	if err != nil {
+		if errors.Is(err, ErrInvalidShuffle) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ShuffleResponse{Items: voicesToProto(p.Items), NextCursor: p.NextCursor, Seed: p.Seed}), nil
+}
+
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }

@@ -139,6 +139,32 @@ func (h *Handler) ListVoiceStudios(ctx context.Context, _ api.ListVoiceStudiosRe
 		WorkCount: int(r.Msg.GetNoStudioWorkCount()), SeriesCount: int(r.Msg.GetNoStudioSeriesCount())}}, nil
 }
 
+// ShuffleVoice GET /api/v2/browse/voice/shuffle —— 随机播放的播放队列 (一页)。
+//
+// ⭐ 作品怎么分、怎么排、seed、游标与作品集合的快照全在下游 (voice.Shuffle); 网关只做门禁、limit 收口与形状翻译,
+// seed / cursor 原样转发 (对网关也不透明)。⛔ 门禁在取数之前 (与 ListVoice 同理)。
+func (h *Handler) ShuffleVoice(ctx context.Context, req api.ShuffleVoiceRequestObject) (api.ShuffleVoiceResponseObject, error) {
+	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
+		return nil, err
+	}
+	p := req.Params
+	var cursor string
+	if p.Cursor != nil {
+		cursor = *p.Cursor
+	}
+	r, err := h.media.Voice.Shuffle(ctx, client.NewMediaRequest(ctx, &voicev1.ShuffleRequest{
+		VoiceType: string(p.VoiceType), Seed: p.Seed, Cursor: cursor, Limit: int32(shared.ResolveLimit(p.Limit))}))
+	if err != nil {
+		return nil, err
+	}
+	m := r.Msg
+	return api.ShuffleVoice200JSONResponse{
+		Items:      shared.CardsFromVoice(m.GetItems()),
+		NextCursor: shared.OptStr(m.GetNextCursor()),
+		Seed:       m.GetSeed(),
+	}, nil
+}
+
 // voiceScope 出品方 / 季筛选的下游形状。
 type voiceScope struct {
 	studio   string

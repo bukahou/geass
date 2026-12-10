@@ -580,6 +580,51 @@ paths:
               schema: { $ref: '#/components/schemas/VoiceStudioList' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/voice/shuffle:
+    get:
+      operationId: shuffleVoice
+      tags: [browse]
+      summary: 随机播放 —— 按作品随机、系列整部连放的播放队列, 游标分页
+      description: |
+        ⚠️ 需登录 + content:adult
+        ⭐ 范围: 整个库里【这一类】(voiceType) 的全部作品, 与列表上选的作者 / 题材 / 出品方 / 季等筛选【无关】;
+          音声 (audio_drama) 与喊麦 (hanmai) 不混。
+        ⭐ 随机的单位是【作品】:
+          · 系列 = (出品方, 系列名) 且两集以上, 与 /browse/voice/series 同一口径, 类型看它第一集;
+            抽到系列就整部连着放完, 集的顺序与作品详情的 volumes 相同 (集号正序, 没有集号的排最后), 再接下一个作品
+          · 单篇 = 不成系列的 (与 /browse/voice?singlesOnly=true 同一口径), 各算一个作品
+        ⭐ items 就是播放顺序, 卡片与 /browse/voice 相同 —— ⛔ 客户端不要重排, 也不要自己按系列归组。
+        ⭐ seed 决定顺序: 第一页不传就由服务端生成, 在响应里给回; 同一 seed 的同一轮, 翻页稳定、不重不漏。
+        ⭐ 作品集合固定在【第一页】那一刻: 翻页途中新入库的 (包括已有系列的新一集) 不进入本轮。
+        一轮放完 (响应没有 nextCursor) 后要再来一轮: 不带 cursor 与 seed 重新请求 (会得到新的 seed)。
+        坏游标 (解不开 / 版本换代) 按没带处理, 从头开始新的一轮 (与其它端点一致); 游标是另一类的 → 400。
+      parameters:
+        - name: voiceType
+          in: query
+          required: true
+          description: |
+            必填。在哪一类里随机: audio_drama = 音声 / hanmai = 喊麦。
+            ⭐ 为什么必填: 两类不混放, 没有「全部」这一档; 缺省值会让客户端以为放的是它选中的那一类。
+            ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+          schema: { $ref: '#/components/schemas/VoiceType' }
+        - name: seed
+          in: query
+          required: false
+          description: |
+            可选。随机种子, 不透明字符串 —— 原样带回响应里的 seed 即可, ⛔ 客户端不要解析。
+            第一页不传: 服务端生成。翻页时可以不传 (沿用 cursor 里的); 传了必须与 cursor 里的相同, 否则 400。
+            第一页传一个以前的 seed: 按那个 seed 的顺序重新放一轮 (作品集合是这一刻的)。
+          schema: { type: string, minLength: 1, maxLength: 64 }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceShufflePage' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/browse/album/random:
     get:
       # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
@@ -3311,6 +3356,22 @@ components:
           description: |
             符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
             ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
+
+    VoiceShufflePage:
+      type: object
+      description: 音声随机播放的一页 (/browse/voice/shuffle)。
+      required: [items, seed]
+      properties:
+        items:
+          type: array
+          description: 按播放顺序的单集卡片 (与 /browse/voice 同一种 MediaCard); 系列的各集连在一起、集号正序。
+          items: { $ref: '#/components/schemas/MediaCard' }
+        nextCursor:
+          type: string
+          description: 还有下一页时给 (原样作为 cursor 带回); 这一轮放完时【省略】。
+        seed:
+          type: string
+          description: 这一轮的随机种子 (第一页没传时由服务端生成)。翻页可原样带回, 也可以不带。
 
     SeasonRef:
       type: object
