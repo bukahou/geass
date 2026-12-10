@@ -44,7 +44,8 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[voicev1.ListBy
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[voicev1.ListByOrderRequest]) (*connect.Response[voicev1.ListByOrderResponse], error) {
 	m := req.Msg
 	f := ListFilter{VoiceType: m.GetVoiceType(), SinglesOnly: m.GetSinglesOnly(),
-		Scope: Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()}}
+		Scope:  Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()},
+		Author: m.GetAuthorName(), TagIDs: m.GetTagIds()}
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), f, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
 		return nil, scopeErr(err)
@@ -88,7 +89,7 @@ func (a *API) ListAuthorOthers(ctx context.Context, req *connect.Request[voicev1
 func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListSeriesRequest]) (*connect.Response[voicev1.ListSeriesResponse], error) {
 	m := req.Msg
 	list, err := a.svc.ListSeries(ctx, SeriesFilter{VoiceType: m.GetVoiceType(),
-		Scope: Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()}})
+		Scope: Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()}, Author: m.GetAuthorName()})
 	if err != nil {
 		return nil, scopeErr(err)
 	}
@@ -137,6 +138,18 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[voicev
 	return connect.NewResponse(&voicev1.ListUsedTagCountsResponse{Items: items}), nil
 }
 
+func (a *API) Shuffle(ctx context.Context, req *connect.Request[voicev1.ShuffleRequest]) (*connect.Response[voicev1.ShuffleResponse], error) {
+	m := req.Msg
+	p, err := a.svc.Shuffle(ctx, ShuffleQuery{VoiceType: m.GetVoiceType(), Seed: m.Seed, Cursor: m.GetCursor(), Limit: int(m.GetLimit())})
+	if err != nil {
+		if errors.Is(err, ErrInvalidShuffle) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&voicev1.ShuffleResponse{Items: voicesToProto(p.Items), NextCursor: p.NextCursor, Seed: p.Seed}), nil
+}
+
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
@@ -153,7 +166,7 @@ func scopeErr(err error) error {
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[voicev1.ListFacetStatsRequest]) (*connect.Response[voicev1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), m.GetVoiceType())
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

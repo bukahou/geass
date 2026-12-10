@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -15,7 +16,7 @@ import (
 // ListVoice GET /api/v2/browse/voice — 全部音声, 最新入库在前。
 //
 // ⭐ 为什么单开这个端点: by-facet 必须带 field + value, 拿不到"不加筛选的全量";
-// 而片库目录只给前 6 张。按系列 / 标签筛选仍走 by-facet。
+// 而片库目录只给前 6 张。作者 / 题材可以在这里与类型、出品方、季、单篇一起筛 (匹配规则都在下游)。
 //
 // ⛔ 门禁必须在取数之前。路径前缀 /api/v2/browse/voice 也在网关的
 // REST_ROLE_PREFIXES 里, 这里再判一次与 by-facet / detail 同一张表 —— 两道独立的防线。
@@ -41,6 +42,15 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 	if err != nil {
 		return nil, err
 	}
+	author, err := voiceAuthorOf(p.Author)
+	if err != nil {
+		return nil, err
+	}
+	// 题材: 写法与 by-facet 的 tag 参数同一个解析 (逗号分隔、去重、上限), 两处各解析一遍迟早不一致。
+	tags, err := facetTagFilter(api.MediaTypeVoice, p.Tag)
+	if err != nil {
+		return nil, err
+	}
 	// singlesOnly 同理: 不传 = 零值 = 下游不加条件。成系列的门槛在下游。
 	r, err := h.media.Voice.ListByOrder(ctx, client.NewMediaRequest(ctx, &voicev1.ListByOrderRequest{
 		OrderBy:     voicev1.OrderField_ORDER_FIELD_CREATED_AT,
@@ -48,7 +58,8 @@ func (h *Handler) ListVoice(ctx context.Context, req api.ListVoiceRequestObject)
 		PageSize:    size,
 		VoiceType:   voiceType,
 		SinglesOnly: p.SinglesOnly != nil && *p.SinglesOnly,
-		Studio:      sc.studio, Season: sc.season, NoStudio: sc.noStudio}))
+		Studio:      sc.studio, Season: sc.season, NoStudio: sc.noStudio,
+		AuthorName: author, TagIds: tags}))
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +87,12 @@ func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRe
 	if err != nil {
 		return nil, err
 	}
+	author, err := voiceAuthorOf(p.Author)
+	if err != nil {
+		return nil, err
+	}
 	r, err := h.media.Voice.ListSeries(ctx, client.NewMediaRequest(ctx, &voicev1.ListSeriesRequest{
-		VoiceType: voiceType, Studio: sc.studio, Season: sc.season, NoStudio: sc.noStudio}))
+		VoiceType: voiceType, Studio: sc.studio, Season: sc.season, NoStudio: sc.noStudio, AuthorName: author}))
 	if err != nil {
 		return nil, err
 	}
@@ -124,6 +139,32 @@ func (h *Handler) ListVoiceStudios(ctx context.Context, _ api.ListVoiceStudiosRe
 		WorkCount: int(r.Msg.GetNoStudioWorkCount()), SeriesCount: int(r.Msg.GetNoStudioSeriesCount())}}, nil
 }
 
+// ShuffleVoice GET /api/v2/browse/voice/shuffle —— 随机播放的播放队列 (一页)。
+//
+// ⭐ 作品怎么分、怎么排、seed、游标与作品集合的快照全在下游 (voice.Shuffle); 网关只做门禁、limit 收口与形状翻译,
+// seed / cursor 原样转发 (对网关也不透明)。⛔ 门禁在取数之前 (与 ListVoice 同理)。
+func (h *Handler) ShuffleVoice(ctx context.Context, req api.ShuffleVoiceRequestObject) (api.ShuffleVoiceResponseObject, error) {
+	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
+		return nil, err
+	}
+	p := req.Params
+	var cursor string
+	if p.Cursor != nil {
+		cursor = *p.Cursor
+	}
+	r, err := h.media.Voice.Shuffle(ctx, client.NewMediaRequest(ctx, &voicev1.ShuffleRequest{
+		VoiceType: string(p.VoiceType), Seed: p.Seed, Cursor: cursor, Limit: int32(shared.ResolveLimit(p.Limit))}))
+	if err != nil {
+		return nil, err
+	}
+	m := r.Msg
+	return api.ShuffleVoice200JSONResponse{
+		Items:      shared.CardsFromVoice(m.GetItems()),
+		NextCursor: shared.OptStr(m.GetNextCursor()),
+		Seed:       m.GetSeed(),
+	}, nil
+}
+
 // voiceScope 出品方 / 季筛选的下游形状。
 type voiceScope struct {
 	studio   string
@@ -147,6 +188,19 @@ func voiceScopeOf(studio *string, seasonNo *int, noStudio *bool) (voiceScope, er
 	}
 	sc.noStudio = noStudio != nil && *noStudio
 	return sc, nil
+}
+
+// voiceAuthorOf 作者筛选参数 → 下游字段。不传 = 空串 = 不过滤。
+// ⭐ 给了却是空白 → 400: 下游把空串当成「不过滤」, 原样传下去会静默返回全量, 客户端看不出筛选没生效。
+// 名字原样送下游 (拆名与匹配规则只在下游一处)。
+func voiceAuthorOf(author *string) (string, error) {
+	if author == nil {
+		return "", nil
+	}
+	if strings.TrimSpace(*author) == "" {
+		return "", shared.BadRequest("author 不能为空")
+	}
+	return *author, nil
 }
 
 // ListVoiceAuthorWorks GET /api/v2/browse/voice/{id}/author-works —— 作品页「这位作者的其它音声」。

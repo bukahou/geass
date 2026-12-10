@@ -12,6 +12,7 @@
 import type { CursorParameter } from './cursorParameter';
 import type { LimitParameter } from './limitParameter';
 import type { ListVoiceVoiceType } from './listVoiceVoiceType';
+import type { VoiceAuthorFilterParameter } from './voiceAuthorFilterParameter';
 import type { VoiceNoStudioFilterParameter } from './voiceNoStudioFilterParameter';
 import type { VoiceSeasonFilterParameter } from './voiceSeasonFilterParameter';
 import type { VoiceStudioFilterParameter } from './voiceStudioFilterParameter';
@@ -61,4 +62,22 @@ export type ListVoiceParams = {
    * ⛔ 与 studio 同时给 → 400。
    */
   noStudio?: VoiceNoStudioFilterParameter;
+  /**
+   * 可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+   * 「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+   * · /browse/voice: 这一集的作者里有这位
+   * · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+   * ⭐ 不传 = 不过滤; 空串 → 400。
+   * @minLength 1
+   * @maxLength 100
+   */
+  author?: VoiceAuthorFilterParameter;
+  /**
+   * 可选。按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 /browse/by-facet 的 tag 参数相同
+   * (最多 20 个, 重复的去掉, 不是数字 → 400)。⭐ 不传 = 不过滤。排序不变。
+   * 可选的题材取自 /browse/voice/tags (可带 voiceType)。
+   * @minLength 1
+   * @maxLength 200
+   */
+  tag?: string;
 };

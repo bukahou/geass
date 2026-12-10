@@ -2229,6 +2229,18 @@ type VoiceSeriesGroup struct {
 	Studio *string `json:"studio,omitempty"`
 }
 
+// VoiceShufflePage 音声随机播放的一页 (/browse/voice/shuffle)。
+type VoiceShufflePage struct {
+	// Items 按播放顺序的单集卡片 (与 /browse/voice 同一种 MediaCard); 系列的各集连在一起、集号正序。
+	Items []MediaCard `json:"items"`
+
+	// NextCursor 还有下一页时给 (原样作为 cursor 带回); 这一轮放完时【省略】。
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Seed 这一轮的随机种子 (第一页没传时由服务端生成)。翻页可原样带回, 也可以不带。
+	Seed string `json:"seed"`
+}
+
 // VoiceStudio defines model for VoiceStudio.
 type VoiceStudio struct {
 	// Seasons 季从小到大, 只列有季号的; 这个出品方没有分季时为空数组。
@@ -2312,6 +2324,9 @@ type Permission = string
 
 // UserId defines model for UserId.
 type UserId = openapi_types.UUID
+
+// VoiceAuthorFilter defines model for VoiceAuthorFilter.
+type VoiceAuthorFilter = string
 
 // VoiceNoStudioFilter defines model for VoiceNoStudioFilter.
 type VoiceNoStudioFilter = bool
@@ -2501,6 +2516,18 @@ type ListVoiceParams struct {
 	// NoStudio 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
 	// ⛔ 与 studio 同时给 → 400。
 	NoStudio *VoiceNoStudioFilter `form:"noStudio,omitempty" json:"noStudio,omitempty"`
+
+	// Author 可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+	// 「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+	// · /browse/voice: 这一集的作者里有这位
+	// · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+	// ⭐ 不传 = 不过滤; 空串 → 400。
+	Author *VoiceAuthorFilter `form:"author,omitempty" json:"author,omitempty"`
+
+	// Tag 可选。按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 /browse/by-facet 的 tag 参数相同
+	// (最多 20 个, 重复的去掉, 不是数字 → 400)。⭐ 不传 = 不过滤。排序不变。
+	// 可选的题材取自 /browse/voice/tags (可带 voiceType)。
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
 // ListVoiceParamsVoiceType defines parameters for ListVoice.
@@ -2522,10 +2549,37 @@ type ListVoiceSeriesParams struct {
 	// NoStudio 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
 	// ⛔ 与 studio 同时给 → 400。
 	NoStudio *VoiceNoStudioFilter `form:"noStudio,omitempty" json:"noStudio,omitempty"`
+
+	// Author 可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+	// 「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+	// · /browse/voice: 这一集的作者里有这位
+	// · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+	// ⭐ 不传 = 不过滤; 空串 → 400。
+	Author *VoiceAuthorFilter `form:"author,omitempty" json:"author,omitempty"`
 }
 
 // ListVoiceSeriesParamsVoiceType defines parameters for ListVoiceSeries.
 type ListVoiceSeriesParamsVoiceType string
+
+// ShuffleVoiceParams defines parameters for ShuffleVoice.
+type ShuffleVoiceParams struct {
+	// VoiceType 必填。在哪一类里随机: audio_drama = 音声 / hanmai = 喊麦。
+	// ⭐ 为什么必填: 两类不混放, 没有「全部」这一档; 缺省值会让客户端以为放的是它选中的那一类。
+	// ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+	VoiceType VoiceType `form:"voiceType" json:"voiceType"`
+
+	// Seed 可选。随机种子, 不透明字符串 —— 原样带回响应里的 seed 即可, ⛔ 客户端不要解析。
+	// 第一页不传: 服务端生成。翻页时可以不传 (沿用 cursor 里的); 传了必须与 cursor 里的相同, 否则 400。
+	// 第一页传一个以前的 seed: 按那个 seed 的顺序重新放一轮 (作品集合是这一刻的)。
+	Seed *string `form:"seed,omitempty" json:"seed,omitempty"`
+
+	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
+	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListVoiceAuthorWorksParams defines parameters for ListVoiceAuthorWorks.
 type ListVoiceAuthorWorksParams struct {
@@ -2605,6 +2659,12 @@ type ListTopFacetValuesParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// VoiceType 可选。⛔ 【仅 mediaType=voice 且 field=author 有效】, 其余组合传了返回 400 (当作没带会给出不分类的计数, 客户端看不出筛选没生效)。
+	// 计数只算这一类的作品 (如作者页「喊麦」那一栏只数喊麦); 在这一类没有作品的作者不出现。
+	// ⭐ 不传 = 全部类型, 与加这个参数之前一致。
+	// ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+	VoiceType *VoiceType `form:"voiceType,omitempty" json:"voiceType,omitempty"`
 }
 
 // ListCollectionsParams defines parameters for ListCollections.
@@ -2887,6 +2947,9 @@ type ServerInterface interface {
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(w http.ResponseWriter, r *http.Request, params ListVoiceSeriesParams)
+	// 随机播放 —— 按作品随机、系列整部连放的播放队列, 游标分页
+	// (GET /api/v2/browse/voice/shuffle)
+	ShuffleVoice(w http.ResponseWriter, r *http.Request, params ShuffleVoiceParams)
 	// 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
 	// (GET /api/v2/browse/voice/studios)
 	ListVoiceStudios(w http.ResponseWriter, r *http.Request)
@@ -4233,6 +4296,32 @@ func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoice(w, r, params)
 	}))
@@ -4311,8 +4400,99 @@ func (siw *ServerInterfaceWrapper) ListVoiceSeries(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoiceSeries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShuffleVoice operation middleware
+func (siw *ServerInterfaceWrapper) ShuffleVoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ShuffleVoiceParams
+
+	// ------------- Required query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "seed", r.URL.Query(), &params.Seed, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seed", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShuffleVoice(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4783,6 +4963,19 @@ func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
 		}
 		return
 	}
@@ -6190,6 +6383,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/series", wrapper.ListVoiceSeries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/shuffle", wrapper.ShuffleVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/studios", wrapper.ListVoiceStudios)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/author-works", wrapper.ListVoiceAuthorWorks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
@@ -7501,6 +7695,45 @@ type ListVoiceSeriesdefaultJSONResponse struct {
 }
 
 func (response ListVoiceSeriesdefaultJSONResponse) VisitListVoiceSeriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShuffleVoiceRequestObject struct {
+	Params ShuffleVoiceParams
+}
+
+type ShuffleVoiceResponseObject interface {
+	VisitShuffleVoiceResponse(w http.ResponseWriter) error
+}
+
+type ShuffleVoice200JSONResponse VoiceShufflePage
+
+func (response ShuffleVoice200JSONResponse) VisitShuffleVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShuffleVoicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ShuffleVoicedefaultJSONResponse) VisitShuffleVoiceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -9272,6 +9505,9 @@ type StrictServerInterface interface {
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(ctx context.Context, request ListVoiceSeriesRequestObject) (ListVoiceSeriesResponseObject, error)
+	// 随机播放 —— 按作品随机、系列整部连放的播放队列, 游标分页
+	// (GET /api/v2/browse/voice/shuffle)
+	ShuffleVoice(ctx context.Context, request ShuffleVoiceRequestObject) (ShuffleVoiceResponseObject, error)
 	// 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
 	// (GET /api/v2/browse/voice/studios)
 	ListVoiceStudios(ctx context.Context, request ListVoiceStudiosRequestObject) (ListVoiceStudiosResponseObject, error)
@@ -10165,6 +10401,32 @@ func (sh *strictHandler) ListVoiceSeries(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListVoiceSeriesResponseObject); ok {
 		if err := validResponse.VisitListVoiceSeriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ShuffleVoice operation middleware
+func (sh *strictHandler) ShuffleVoice(w http.ResponseWriter, r *http.Request, params ShuffleVoiceParams) {
+	var request ShuffleVoiceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ShuffleVoice(ctx, request.(ShuffleVoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ShuffleVoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShuffleVoiceResponseObject); ok {
+		if err := validResponse.VisitShuffleVoiceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

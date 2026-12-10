@@ -43,7 +43,7 @@ func (h *Handler) fetchPrivateExtras(ctx context.Context) privateExtras {
 			wg.Add(1)
 			go func(mt api.MediaType, i int, f api.FacetField) {
 				defer wg.Done()
-				stats, err := h.listFacetStats(ctx, mt, dim, "", 0)
+				stats, err := h.listFacetStats(ctx, mt, dim, "", 0, "")
 				if err != nil {
 					shared.LogDegraded(ctx, "browse.library.facetTotal", err, "media_type", string(mt), "field", string(f))
 					return

@@ -1,7 +1,10 @@
 package voice
 
 import (
+	"slices"
 	"sort"
+
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // seriesMinEpisodes 成系列的门槛: 两集以上。系列清单与「只要单篇」(singlesOnlyWhere) 共用, 两边互补。
@@ -32,6 +35,53 @@ type SeriesSummary struct {
 type SeriesFilter struct {
 	VoiceType string // 按第一集的类型
 	Scope            // 出品方 / 季 (季按第一集)
+	// Author 单个名字: 系列里任一集的作者串 (拆法同 ListByAuthor) 含这位就算。
+	Author string
+}
+
+// seriesGroup 一个小系列 (出品方, 系列名) 的各集, 顺序同输入 (集号正序, 见 episodeOrder)。
+type seriesGroup struct {
+	key SeriesKey
+	eps []SeriesEpisode
+}
+
+// isSeries 成系列 = 两集以上 (seriesMinEpisodes)。不到的是单篇。
+func (g *seriesGroup) isSeries() bool { return len(g.eps) >= seriesMinEpisodes }
+
+// first 第一集 (集号最小、同集号 id 最小): 系列的作者、类型、季都看它。
+func (g *seriesGroup) first() SeriesEpisode { return g.eps[0] }
+
+// hasAuthor 任一集的作者串里有这个名字 (按「、」拆开后整名, 与 dimColumns 的作者列同一拆法)。
+func (g *seriesGroup) hasAuthor(name string) bool {
+	col := dimColumns[shared.DimAuthor]
+	for _, e := range g.eps {
+		if slices.Contains(col.Values(e.Author), name) {
+			return true
+		}
+	}
+	return false
+}
+
+// groupBySeries 把按 (出品方, 系列名, 集号, id) 排好的各集按 SeriesKey 归组 (纯函数)。
+// 组的先后是首次出现的顺序, 组内保持输入顺序; 没有系列名的不归组 (单篇)。
+// ⭐ 系列清单与随机播放都用这一份归组, 「几集算系列、第一集是哪集」只在这里与 isSeries / first 定。
+func groupBySeries(eps []SeriesEpisode) []*seriesGroup {
+	var groups []*seriesGroup
+	index := map[SeriesKey]*seriesGroup{}
+	for _, e := range eps {
+		if e.Series == "" {
+			continue
+		}
+		k := SeriesKey{Studio: e.Studio, Series: e.Series}
+		g, ok := index[k]
+		if !ok {
+			g = &seriesGroup{key: k}
+			index[k] = g
+			groups = append(groups, g)
+		}
+		g.eps = append(g.eps, e)
+	}
+	return groups
 }
 
 // summarizeSeries 把按 (出品方, 系列名, 集号, id) 排好的各集归成系列 (纯函数)。
@@ -39,38 +89,31 @@ type SeriesFilter struct {
 // 规则:
 //   - 系列 = (出品方, 系列名) (SeriesKey); 两集以上才算系列 (seriesMinEpisodes)。
 //   - 作者、类型、季都看第一集 (集号最小、同集号 id 最小) —— 跨季的系列整体算第一集那一季。
-//   - 过滤: 类型 / 出品方 / 没有出品方 / 季。
+//   - 过滤: 类型 / 出品方 / 没有出品方 / 季 / 作者 (任一集含这位)。
 //   - 顺序 (集数 DESC, 系列名 ASC, 出品方 ASC)。
 func summarizeSeries(eps []SeriesEpisode, f SeriesFilter) []SeriesSummary {
-	type group struct {
-		sum   SeriesSummary
-		first SeriesEpisode
-	}
-	var groups []*group
-	index := map[SeriesKey]*group{}
-	for _, e := range eps {
-		k := SeriesKey{Studio: e.Studio, Series: e.Series}
-		g, ok := index[k]
-		if !ok {
-			g = &group{sum: SeriesSummary{Series: e.Series, Studio: e.Studio, Season: e.Season, Author: e.Author, FirstEpisodeID: e.ID}, first: e}
-			index[k] = g
-			groups = append(groups, g)
-		}
-		g.sum.EpisodeCount++
-		g.sum.TotalDurationSec += int(e.DurationSec)
-	}
+	groups := groupBySeries(eps)
 	out := make([]SeriesSummary, 0, len(groups))
 	for _, g := range groups {
-		if g.sum.EpisodeCount < seriesMinEpisodes {
+		if !g.isSeries() {
 			continue
 		}
-		if f.VoiceType != "" && g.first.VoiceType != f.VoiceType {
+		first := g.first()
+		if f.VoiceType != "" && first.VoiceType != f.VoiceType {
 			continue
 		}
-		if !f.Scope.matches(g.sum.Studio, g.sum.Season) {
+		if !f.Scope.matches(first.Studio, first.Season) {
 			continue
 		}
-		out = append(out, g.sum)
+		if f.Author != "" && !g.hasAuthor(f.Author) {
+			continue
+		}
+		sum := SeriesSummary{Series: first.Series, Studio: first.Studio, Season: first.Season, Author: first.Author,
+			EpisodeCount: len(g.eps), FirstEpisodeID: first.ID}
+		for _, e := range g.eps {
+			sum.TotalDurationSec += int(e.DurationSec)
+		}
+		out = append(out, sum)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]

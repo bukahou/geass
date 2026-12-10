@@ -62,6 +62,7 @@ func TestRESTAuth_可选登录_带token照常验签(t *testing.T) {
 func TestRESTAuth_可选登录_不放宽受限路径(t *testing.T) {
 	for _, p := range []string{
 		"/api/v2/browse/voice",
+		"/api/v2/browse/voice/shuffle",
 		"/api/v2/browse/av/actresses",
 		"/api/v2/browse/uraanime/1/related",
 		"/api/v2/admin/users",

@@ -91,6 +91,11 @@ message ListByOrderRequest {
   int32 season = 8;
   // 可选: 只要没有出品方的。与 studio 同时给 = InvalidArgument。
   bool no_studio = 9;
+  // 可选: 只要这位作者的 (单个名字, 匹配同 ListByAuthor: 作者串按「、」拆开后整名精确); 空串 = 不过滤。
+  // ⚠️ 名字 author 已随 6 号保留, 这里用 author_name。
+  string author_name = 10;
+  // 可选: 再按标签筛 (AND, 同 ListByTags); 空 = 不加这个条件。
+  repeated int64 tag_ids = 11;
 }
 message ListByOrderResponse { Page page = 1; }
 
@@ -144,6 +149,9 @@ message ListSeriesRequest {
   string studio = 3;
   int32 season = 4;
   bool no_studio = 5;
+  // 可选: 系列里【任一集】的作者串 (按「、」拆开) 含这位就算 —— 拆法同 ListByAuthor; 空串 = 不过滤。
+  // ⚠️ 名字 author 已随 2 号保留 (那是按第一集过滤, 语义不同), 这里用 author_name。
+  string author_name = 6;
 }
 message SeriesSummary {
   string series = 1;
@@ -204,6 +212,8 @@ message ListFacetStatsRequest {
   media.facet.v1.Dim dim = 1;
   int32 limit = 2;   // <=0 = 全部
   string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
+  // 可选: 只数这一类的作品 (每集按自己的类型); 空串 = 不过滤。值不校验, 不存在的类型得到空列表。
+  string voice_type = 4;
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 
@@ -253,6 +263,32 @@ message TagCount {
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
 
+// Shuffle: 随机播放的一页 —— 这一类的全部作品随机排, 系列整部连放。
+//
+// ⭐ 作品 = 成系列的一整部 ((出品方, 系列名) 两集以上, 类型看第一集, 与 ListSeries 同一份归组) 或一篇单篇
+// (与 ListByOrderRequest.singles_only 同一口径); 系列内按集号正序、没有集号的排最后 (与 ListBySeries 相同)。
+// ⭐ 作品集合固定在第一页那一刻 (快照记在 cursor 里), 翻页途中新入库的不进入本轮。
+message ShuffleRequest {
+  // 必填: audio_drama / hanmai (音声与喊麦不混, 没有「全部」); 空串 = InvalidArgument。不存在的类型得到空页。
+  string voice_type = 1;
+  // 可选随机种子 (1–64 字节)。不给: 有 cursor 用 cursor 里的, 没有则服务端生成。
+  // 给了空串 / 超长 / 与 cursor 里的不同 = InvalidArgument。
+  optional string seed = 2;
+  // 上一页的 next_cursor, 第一页为空串。解不开 (被改过 / 版本换代) 按没给处理, 从头开始新的一轮;
+  // 是另一类的 = InvalidArgument。
+  string cursor = 3;
+  // 这一页几集; <= 0 取 20, 超过 100 按 100。
+  int32 limit = 4;
+}
+message ShuffleResponse {
+  // 按播放顺序。
+  repeated Voice items = 1;
+  // 还有下一页时给; 这一轮放完为空串。
+  string next_cursor = 2;
+  // 这一轮的种子。
+  string seed = 3;
+}
+
 // ============ Service ============
 
 service VoiceService {
@@ -269,4 +305,5 @@ service VoiceService {
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse);
+  rpc Shuffle(ShuffleRequest) returns (ShuffleResponse);
 }
