@@ -51,7 +51,8 @@ func privateFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 
 // listFacetStats 私密类型某个维度的取值统计 —— 静态路由表, 每个类型一条固定的 ListFacetStats。
 // keyword 非空时下游只留取值包含它的; limit <= 0 = 全部。
-func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim facetv1.Dim, keyword string, limit int32) ([]*facetv1.FacetStat, error) {
+// voiceType 只有 voice 用 (只数这一类的作品), 其余类型的调用方传空串。
+func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim facetv1.Dim, keyword string, limit int32, voiceType string) ([]*facetv1.FacetStat, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeAv:
@@ -79,7 +80,7 @@ func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim face
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeVoice:
-		r, err := m.Voice.ListFacetStats(ctx, client.NewMediaRequest(ctx, &voicev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.Voice.ListFacetStats(ctx, client.NewMediaRequest(ctx, &voicev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, VoiceType: voiceType}))
 		if err != nil {
 			return nil, err
 		}

@@ -456,7 +456,8 @@ paths:
       description: |
         ⚠️ 需登录 + content:adult
         ⭐ 为什么单开: /browse/by-facet 必须带 field + value, 拿不到"不加筛选的全量"。
-        按系列 / 标签筛选仍走 /browse/by-facet (mediaType=voice, field=series|tag)。
+        ⭐ 作者 (author) 与题材 (tag) 可以直接在这里筛, 且能与 voiceType / 出品方 / 季 / noStudio / singlesOnly 组合
+        (条件之间都是"且"); 按系列取一整部仍走作品详情的 volumes (或 /browse/by-facet field=series)。
         卡片带 author / series / episodeNo / description (全文), coverUrl 为空串。
 
         ⭐⭐ 排序 (2026-09-16 用户裁定): **系列聚合 + 组内按集号正序**。
@@ -494,6 +495,15 @@ paths:
         - { $ref: '#/components/parameters/VoiceStudioFilter' }
         - { $ref: '#/components/parameters/VoiceSeasonFilter' }
         - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceAuthorFilter' }
+        - name: tag
+          in: query
+          required: false
+          description: |
+            可选。按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 /browse/by-facet 的 tag 参数相同
+            (最多 20 个, 重复的去掉, 不是数字 → 400)。⭐ 不传 = 不过滤。排序不变。
+            可选的题材取自 /browse/voice/tags (可带 voiceType)。
+          schema: { type: string, minLength: 1, maxLength: 200 }
       responses:
         '200':
           description: OK
@@ -526,6 +536,7 @@ paths:
         - { $ref: '#/components/parameters/VoiceStudioFilter' }
         - { $ref: '#/components/parameters/VoiceSeasonFilter' }
         - { $ref: '#/components/parameters/VoiceNoStudioFilter' }
+        - { $ref: '#/components/parameters/VoiceAuthorFilter' }
       responses:
         '200':
           description: OK
@@ -1145,6 +1156,15 @@ paths:
           description: '这一页取几个; 缺省 8, 最大 200'
           schema: { type: integer, minimum: 1, maximum: 200, default: 8 }
         - $ref: '#/components/parameters/Cursor'
+        - name: voiceType
+          in: query
+          required: false
+          description: |
+            可选。⛔ 【仅 mediaType=voice 且 field=author 有效】, 其余组合传了返回 400 (当作没带会给出不分类的计数, 客户端看不出筛选没生效)。
+            计数只算这一类的作品 (如作者页「喊麦」那一栏只数喊麦); 在这一类没有作品的作者不出现。
+            ⭐ 不传 = 全部类型, 与加这个参数之前一致。
+            ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+          schema: { $ref: '#/components/schemas/VoiceType' }
       responses:
         '200':
           description: OK
@@ -2144,6 +2164,17 @@ components:
         可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
         ⛔ 与 studio 同时给 → 400。
       schema: { type: boolean, default: false }
+    VoiceAuthorFilter:
+      name: author
+      in: query
+      required: false
+      description: |
+        可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+        「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+        · /browse/voice: 这一集的作者里有这位
+        · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+        ⭐ 不传 = 不过滤; 空串 → 400。
+      schema: { type: string, minLength: 1, maxLength: 100 }
     MediaId:
       name: id
       in: path

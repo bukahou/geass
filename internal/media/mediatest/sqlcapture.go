@@ -46,11 +46,12 @@ func CaptureSQL(t *testing.T) (*gorm.DB, func() []string) {
 	}
 }
 
-// ListQuery 从记下的 SQL 里挑出取列表的那一条 (带 LIMIT 的 SELECT, 不是 COUNT)。没有时测试失败。
+// ListQuery 从记下的 SQL 里挑出取列表的那一条 (带 LIMIT 的 SELECT, 本身不是 COUNT)。没有时测试失败。
+// ⚠️ 只看语句开头是不是计数: 列表的条件里可能有带 COUNT 的子查询 (题材 AND、单篇门槛)。
 func ListQuery(t *testing.T, sqls []string) string {
 	t.Helper()
 	for _, s := range sqls {
-		if strings.Contains(s, "LIMIT") && !strings.Contains(s, "count(") && !strings.Contains(s, "COUNT(") {
+		if strings.Contains(s, "LIMIT") && !strings.HasPrefix(strings.ToUpper(s), "SELECT COUNT(") {
 			return s
 		}
 	}

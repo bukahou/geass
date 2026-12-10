@@ -28,7 +28,8 @@ type Repository interface {
 	// ListStudioSeasonCounts 每个 (出品方, 季) 的作品数 (出品方清单与系列分组的素材)。
 	ListStudioSeasonCounts(ctx context.Context) ([]StudioSeasonCount, error)
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
-	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListFacetWorks 的 voiceType 非空时只取这一类的 (每集按自己的类型); 空串 = 不过滤。
+	ListFacetWorks(ctx context.Context, dim shared.FacetDim, voiceType string) ([]shared.FacetWork, error)
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
 	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
 	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
@@ -143,14 +144,22 @@ func (r *repository) ListOrderBy(ctx context.Context, _ OrderField, f ListFilter
 	if f.SinglesOnly {
 		q = q.Where(singlesOnlyWhere)
 	}
+	if f.Author != "" {
+		q = dimColumns[shared.DimAuthor].Where(q, f.Author)
+	}
+	q = shared.WhereHasAllTags(q, r.db, "voice_tags", "voice_id", "voice.id", f.TagIDs)
 	return r.listAndCountGrouped(q, offset, limit)
 }
 
-// ListFilter 全部音声的可选过滤; 零值 = 不过滤。
+// ListFilter 全部音声的可选过滤; 零值 = 不过滤, 各条件之间是 AND。
 type ListFilter struct {
 	VoiceType   string // audio_drama / hanmai
 	SinglesOnly bool   // 只要不成系列的单篇
 	Scope              // 出品方 / 季
+	// Author 单个名字, 匹配同 ListByAuthor (作者串按「、」拆开后整名精确, dimColumns 的作者列)。
+	Author string
+	// TagIDs 同时含全部这些标签 (AND, 同 ListByTagIDs)。
+	TagIDs []int64
 }
 
 // applyScope 挂上出品方 / 季过滤 (每集按自己的列)。零值 = 不加任何条件。⚠️ 调用前已 Validate。
@@ -270,12 +279,12 @@ func (r *repository) ListStudioSeasonCounts(ctx context.Context) ([]StudioSeason
 }
 
 // ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。
-func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim, voiceType string) ([]shared.FacetWork, error) {
 	col, err := shared.DimColumnOf(dimColumns, dim)
 	if err != nil {
 		return nil, err
 	}
-	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
+	return shared.ListFacetWorks(ctx, r.db, facetSource, col, func(q *gorm.DB) *gorm.DB { return applyVoiceType(q, voiceType) })
 }
 
 // ListSummaryWorks 见接口注释。

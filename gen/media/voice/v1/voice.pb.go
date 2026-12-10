@@ -533,7 +533,12 @@ type ListByOrderRequest struct {
 	// 可选: 只要这一季的 (单集按自己的季); 0 = 不过滤, 负数 = InvalidArgument。
 	Season int32 `protobuf:"varint,8,opt,name=season,proto3" json:"season,omitempty"`
 	// 可选: 只要没有出品方的。与 studio 同时给 = InvalidArgument。
-	NoStudio      bool `protobuf:"varint,9,opt,name=no_studio,json=noStudio,proto3" json:"no_studio,omitempty"`
+	NoStudio bool `protobuf:"varint,9,opt,name=no_studio,json=noStudio,proto3" json:"no_studio,omitempty"`
+	// 可选: 只要这位作者的 (单个名字, 匹配同 ListByAuthor: 作者串按「、」拆开后整名精确); 空串 = 不过滤。
+	// ⚠️ 名字 author 已随 6 号保留, 这里用 author_name。
+	AuthorName string `protobuf:"bytes,10,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
+	// 可选: 再按标签筛 (AND, 同 ListByTags); 空 = 不加这个条件。
+	TagIds        []int64 `protobuf:"varint,11,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -622,6 +627,20 @@ func (x *ListByOrderRequest) GetNoStudio() bool {
 		return x.NoStudio
 	}
 	return false
+}
+
+func (x *ListByOrderRequest) GetAuthorName() string {
+	if x != nil {
+		return x.AuthorName
+	}
+	return ""
+}
+
+func (x *ListByOrderRequest) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
 }
 
 type ListByOrderResponse struct {
@@ -1025,9 +1044,12 @@ type ListSeriesRequest struct {
 	// 可选过滤, 同 ListByOrderRequest; 系列按它【第一集】的类型判。
 	VoiceType string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	// 可选过滤, 语义同 ListByOrderRequest 的同名字段 (季按第一集的季判)。
-	Studio        string `protobuf:"bytes,3,opt,name=studio,proto3" json:"studio,omitempty"`
-	Season        int32  `protobuf:"varint,4,opt,name=season,proto3" json:"season,omitempty"`
-	NoStudio      bool   `protobuf:"varint,5,opt,name=no_studio,json=noStudio,proto3" json:"no_studio,omitempty"`
+	Studio   string `protobuf:"bytes,3,opt,name=studio,proto3" json:"studio,omitempty"`
+	Season   int32  `protobuf:"varint,4,opt,name=season,proto3" json:"season,omitempty"`
+	NoStudio bool   `protobuf:"varint,5,opt,name=no_studio,json=noStudio,proto3" json:"no_studio,omitempty"`
+	// 可选: 系列里【任一集】的作者串 (按「、」拆开) 含这位就算 —— 拆法同 ListByAuthor; 空串 = 不过滤。
+	// ⚠️ 名字 author 已随 2 号保留 (那是按第一集过滤, 语义不同), 这里用 author_name。
+	AuthorName    string `protobuf:"bytes,6,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1088,6 +1110,13 @@ func (x *ListSeriesRequest) GetNoStudio() bool {
 		return x.NoStudio
 	}
 	return false
+}
+
+func (x *ListSeriesRequest) GetAuthorName() string {
+	if x != nil {
+		return x.AuthorName
+	}
+	return ""
 }
 
 type SeriesSummary struct {
@@ -1537,10 +1566,12 @@ func (x *ListStudiosResponse) GetNoStudioSeriesCount() int32 {
 // ListFacetStats: 维度取值 + 作品数, (count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
 // ⚠️ 音声没有封面也没有发行日: image_url 恒为空串, 年份跨度恒为 0。
 type ListFacetStatsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Dim           v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`    // <=0 = 全部
-	Keyword       string                 `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"` // 非空时只留取值包含它的 (不分大小写)
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Dim     v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	Limit   int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`    // <=0 = 全部
+	Keyword string                 `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"` // 非空时只留取值包含它的 (不分大小写)
+	// 可选: 只数这一类的作品 (每集按自己的类型); 空串 = 不过滤。值不校验, 不存在的类型得到空列表。
+	VoiceType     string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1592,6 +1623,13 @@ func (x *ListFacetStatsRequest) GetLimit() int32 {
 func (x *ListFacetStatsRequest) GetKeyword() string {
 	if x != nil {
 		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListFacetStatsRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
 	}
 	return ""
 }
@@ -2159,7 +2197,7 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x10ListByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"@\n" +
 	"\x11ListByIDsResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\"\x99\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\"\xd3\x02\n" +
 	"\x12ListByOrderRequest\x125\n" +
 	"\border_by\x18\x01 \x01(\x0e2\x1a.media.voice.v1.OrderFieldR\aorderBy\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
@@ -2169,7 +2207,11 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\fsingles_only\x18\x05 \x01(\bR\vsinglesOnly\x12\x16\n" +
 	"\x06studio\x18\a \x01(\tR\x06studio\x12\x16\n" +
 	"\x06season\x18\b \x01(\x05R\x06season\x12\x1b\n" +
-	"\tno_studio\x18\t \x01(\bR\bnoStudioJ\x04\b\x06\x10\aR\x06author\"?\n" +
+	"\tno_studio\x18\t \x01(\bR\bnoStudio\x12\x1f\n" +
+	"\vauthor_name\x18\n" +
+	" \x01(\tR\n" +
+	"authorName\x12\x17\n" +
+	"\atag_ids\x18\v \x03(\x03R\x06tagIdsJ\x04\b\x06\x10\aR\x06author\"?\n" +
 	"\x13ListByOrderResponse\x12(\n" +
 	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"\x9f\x01\n" +
 	"\x13ListBySeriesRequest\x12\x16\n" +
@@ -2193,13 +2235,15 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"D\n" +
 	"\x18ListAuthorOthersResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"\x8d\x01\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.voice.v1.PageR\x04page\"\xae\x01\n" +
 	"\x11ListSeriesRequest\x12\x1d\n" +
 	"\n" +
 	"voice_type\x18\x01 \x01(\tR\tvoiceType\x12\x16\n" +
 	"\x06studio\x18\x03 \x01(\tR\x06studio\x12\x16\n" +
 	"\x06season\x18\x04 \x01(\x05R\x06season\x12\x1b\n" +
-	"\tno_studio\x18\x05 \x01(\bR\bnoStudioJ\x04\b\x02\x10\x03R\x06author\"\xec\x01\n" +
+	"\tno_studio\x18\x05 \x01(\bR\bnoStudio\x12\x1f\n" +
+	"\vauthor_name\x18\x06 \x01(\tR\n" +
+	"authorNameJ\x04\b\x02\x10\x03R\x06author\"\xec\x01\n" +
 	"\rSeriesSummary\x12\x16\n" +
 	"\x06series\x18\x01 \x01(\tR\x06series\x12\x16\n" +
 	"\x06author\x18\x02 \x01(\tR\x06author\x12#\n" +
@@ -2232,11 +2276,13 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x13ListStudiosResponse\x120\n" +
 	"\x05items\x18\x01 \x03(\v2\x1a.media.voice.v1.StudioStatR\x05items\x12/\n" +
 	"\x14no_studio_work_count\x18\x02 \x01(\x05R\x11noStudioWorkCount\x123\n" +
-	"\x16no_studio_series_count\x18\x03 \x01(\x05R\x13noStudioSeriesCount\"n\n" +
+	"\x16no_studio_series_count\x18\x03 \x01(\x05R\x13noStudioSeriesCount\"\x8d\x01\n" +
 	"\x15ListFacetStatsRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
-	"\akeyword\x18\x03 \x01(\tR\akeyword\"I\n" +
+	"\akeyword\x18\x03 \x01(\tR\akeyword\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x04 \x01(\tR\tvoiceType\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
 	"\x16GetFacetSummaryRequest\x12%\n" +

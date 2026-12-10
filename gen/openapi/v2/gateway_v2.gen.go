@@ -2313,6 +2313,9 @@ type Permission = string
 // UserId defines model for UserId.
 type UserId = openapi_types.UUID
 
+// VoiceAuthorFilter defines model for VoiceAuthorFilter.
+type VoiceAuthorFilter = string
+
 // VoiceNoStudioFilter defines model for VoiceNoStudioFilter.
 type VoiceNoStudioFilter = bool
 
@@ -2501,6 +2504,18 @@ type ListVoiceParams struct {
 	// NoStudio 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
 	// ⛔ 与 studio 同时给 → 400。
 	NoStudio *VoiceNoStudioFilter `form:"noStudio,omitempty" json:"noStudio,omitempty"`
+
+	// Author 可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+	// 「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+	// · /browse/voice: 这一集的作者里有这位
+	// · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+	// ⭐ 不传 = 不过滤; 空串 → 400。
+	Author *VoiceAuthorFilter `form:"author,omitempty" json:"author,omitempty"`
+
+	// Tag 可选。按题材筛: 逗号分隔的 tag id, AND 语义 (同时含全部), 规则与 /browse/by-facet 的 tag 参数相同
+	// (最多 20 个, 重复的去掉, 不是数字 → 400)。⭐ 不传 = 不过滤。排序不变。
+	// 可选的题材取自 /browse/voice/tags (可带 voiceType)。
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
 // ListVoiceParamsVoiceType defines parameters for ListVoice.
@@ -2522,6 +2537,13 @@ type ListVoiceSeriesParams struct {
 	// NoStudio 可选。true = 只要【没有出品方】的 (分类页的「其他」)。缺省 / false = 不过滤。
 	// ⛔ 与 studio 同时给 → 400。
 	NoStudio *VoiceNoStudioFilter `form:"noStudio,omitempty" json:"noStudio,omitempty"`
+
+	// Author 可选。只要这位作者的: 【单个名字】, 作者串按「、」拆开后整名精确匹配 (拆法与 /browse/by-facet 的 field=author 相同,
+	// 「小烟」不会命中「小烟儿」)。取值用 top-facets (field=author) 的 value 或卡片 people 里的名字原样。
+	// · /browse/voice: 这一集的作者里有这位
+	// · /browse/voice/series: 系列里【任一集】的作者里有这位, 这个系列就算 (系列卡片上的 author 仍是第一集的)
+	// ⭐ 不传 = 不过滤; 空串 → 400。
+	Author *VoiceAuthorFilter `form:"author,omitempty" json:"author,omitempty"`
 }
 
 // ListVoiceSeriesParamsVoiceType defines parameters for ListVoiceSeries.
@@ -2605,6 +2627,12 @@ type ListTopFacetValuesParams struct {
 	// Cursor 不透明游标, 由服务端生成, 客户端原样带回。
 	// ⛔ 客户端不得解析或构造。含排序键 + 主键, 保证翻页稳定。
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// VoiceType 可选。⛔ 【仅 mediaType=voice 且 field=author 有效】, 其余组合传了返回 400 (当作没带会给出不分类的计数, 客户端看不出筛选没生效)。
+	// 计数只算这一类的作品 (如作者页「喊麦」那一栏只数喊麦); 在这一类没有作品的作者不出现。
+	// ⭐ 不传 = 全部类型, 与加这个参数之前一致。
+	// ⚠️ 传一个不在 enum 里的值【不会报 400】, 而是返回空列表 (enum 是文档性的, 服务端不做运行时校验)。
+	VoiceType *VoiceType `form:"voiceType,omitempty" json:"voiceType,omitempty"`
 }
 
 // ListCollectionsParams defines parameters for ListCollections.
@@ -4233,6 +4261,32 @@ func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVoice(w, r, params)
 	}))
@@ -4307,6 +4361,19 @@ func (siw *ServerInterfaceWrapper) ListVoiceSeries(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "noStudio"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noStudio", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "author" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "author", r.URL.Query(), &params.Author, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "author"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "author", Err: err})
 		}
 		return
 	}
@@ -4783,6 +4850,19 @@ func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
 		}
 		return
 	}

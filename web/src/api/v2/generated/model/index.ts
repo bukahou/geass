@@ -147,6 +147,7 @@ export * from './updateCollectionBody';
 export * from './updateItem';
 export * from './updateUserStatusBody';
 export * from './userStatus';
+export * from './voiceAuthorFilterParameter';
 export * from './voiceNoStudioFilterParameter';
 export * from './voiceSeasonCount';
 export * from './voiceSeasonFilterParameter';

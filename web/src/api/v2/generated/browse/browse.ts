@@ -109,7 +109,8 @@ export const listAnimeAcrossSeasons = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⭐ 为什么单开: /browse/by-facet 必须带 field + value, 拿不到"不加筛选的全量"。
- * 按系列 / 标签筛选仍走 /browse/by-facet (mediaType=voice, field=series|tag)。
+ * ⭐ 作者 (author) 与题材 (tag) 可以直接在这里筛, 且能与 voiceType / 出品方 / 季 / noStudio / singlesOnly 组合
+ * (条件之间都是"且"); 按系列取一整部仍走作品详情的 volumes (或 /browse/by-facet field=series)。
  * 卡片带 author / series / episodeNo / description (全文), coverUrl 为空串。
  *
  * ⭐⭐ 排序 (2026-09-16 用户裁定): **系列聚合 + 组内按集号正序**。
