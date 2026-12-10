@@ -4,7 +4,7 @@
 // # ⭐ 为什么它在这里而不是各服务自己一份
 //
 // 三个服务都要做同一件事: 拿到一批 (mediaType, id), 换回标题与封面, 用来给
-// 列表 enrich。这段路由 (8 个 media subservice) 曾被【逐字复制两遍】——
+// 列表 enrich。这段路由 (按类型到各 media subservice) 曾被【逐字复制两遍】——
 // 原文件顶部留着一句"第 3 次复制时考虑上提到 internal/mediaclient/"。
 // diary 就是第三次, 所以现在提上来 (全局约定: 复制 3 次必抽象)。
 //
@@ -42,6 +42,8 @@ import (
 	"github.com/bukahou/geass/gen/media/threed/v1/threedv1connect"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
+	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
 	"github.com/bukahou/geass/internal/cardmeta"
 	"github.com/bukahou/geass/internal/mediatitle"
 )
@@ -60,7 +62,7 @@ type MediaInfo struct {
 	Meta cardmeta.Meta
 }
 
-// MediaClient 是按 mediaType 路由到 4 个 media subservice 的统一门面。
+// MediaClient 是按 mediaType 路由到各 media subservice 的统一门面。
 type MediaClient interface {
 	// BatchGetByType 按 mediaType + ids 批量取 MediaInfo。
 	// 找不到的 ID 在返回 map 中缺失 (不报错)。
@@ -75,6 +77,7 @@ type mediaClient struct {
 	threed   threedv1connect.ThreedServiceClient
 	clip     clipv1connect.ClipServiceClient
 	movie    moviev1connect.MovieServiceClient
+	voice    voicev1connect.VoiceServiceClient
 }
 
 // NewMediaClient 工厂构造。baseURL 是 media 服务 HTTP/2 地址 (本地 http://localhost:9002)。
@@ -89,6 +92,7 @@ func NewMediaClient(baseURL string) MediaClient {
 		threed:   threedv1connect.NewThreedServiceClient(httpClient, baseURL),
 		clip:     clipv1connect.NewClipServiceClient(httpClient, baseURL),
 		movie:    moviev1connect.NewMovieServiceClient(httpClient, baseURL),
+		voice:    voicev1connect.NewVoiceServiceClient(httpClient, baseURL),
 	}
 }
 
@@ -112,6 +116,8 @@ func (c *mediaClient) BatchGetByType(ctx context.Context, mediaType string, ids 
 		return c.batchGetMovie(ctx, ids)
 	case "clip":
 		return c.batchGetClip(ctx, ids)
+	case "voice":
+		return c.batchGetVoice(ctx, ids)
 	default:
 		return nil, fmt.Errorf("不支持的 mediaType: %s", mediaType)
 	}
@@ -215,6 +221,7 @@ func (c *mediaClient) batchGetClip(ctx context.Context, ids []int64) (map[int64]
 //   - anime / drama / movie: 走 mediatitle (与网关浏览卡片同一条回落规则, 中文优先)
 //   - av: code + title (番号 + 描述, 业务最有意义)
 //   - uraanime: title_jp
+//   - voice: title (没有封面)
 
 func animeToInfo(a *animev1.Anime) *MediaInfo {
 	if a == nil {
@@ -325,5 +332,34 @@ func movieToInfo(m *moviev1.Movie) *MediaInfo {
 		MediaType:   "movie",
 		BackdropURL: m.GetBackdropUrl(),
 		Meta:        cardmeta.Movie(m),
+	}
+}
+
+func (c *mediaClient) batchGetVoice(ctx context.Context, ids []int64) (map[int64]*MediaInfo, error) {
+	req := connect.NewRequest(&voicev1.ListByIDsRequest{Ids: ids})
+
+	resp, err := c.voice.ListByIDs(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("调 voice.ListByIDs 失败: %w", err)
+	}
+
+	result := make(map[int64]*MediaInfo, len(resp.Msg.Items))
+	for _, v := range resp.Msg.Items {
+		result[v.GetId()] = voiceToInfo(v)
+	}
+	return result, nil
+}
+
+// voiceToInfo 音声【没有封面】: CoverURL 留空串 (契约: 空串 = 这一类没有封面, 客户端画徽记);
+// 卡片字段整份取 cardmeta.Voice, 与浏览卡片同一出处。
+func voiceToInfo(v *voicev1.Voice) *MediaInfo {
+	if v == nil {
+		return nil
+	}
+	return &MediaInfo{
+		ID:        v.GetId(),
+		Title:     v.GetTitle(),
+		MediaType: "voice",
+		Meta:      cardmeta.Voice(v),
 	}
 }

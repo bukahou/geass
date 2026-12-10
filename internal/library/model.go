@@ -65,13 +65,13 @@ const (
 // 再复制三份 ENUM 就意味着加一个媒体类型要改五处 DDL, 而白名单只有一处。
 var validMediaTypes = map[string]bool{
 	"anime": true, "av": true, "ura_anime": true, "drama": true,
-	"threed": true, "clip": true, "movie": true, "album": true,
+	"threed": true, "clip": true, "movie": true, "album": true, "voice": true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单。
 func IsValidMediaType(mt string) bool { return validMediaTypes[mt] }
 
-// 追番只对【多集资源】有意义 —— 电影、专辑没有"下一集"可追。
+// 追番只对【多集资源】有意义 —— 电影、专辑、音声 (每集是独立的一部) 没有"下一集"可追。
 //
 // ⚠️ 挡在这里而不是让它写进去: 追一部电影之后, 案头的"更新了"永远不会
 // 为它出现任何东西 —— 那是一个静默失效的按钮, 比报错难查得多。

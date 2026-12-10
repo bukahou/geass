@@ -639,7 +639,7 @@ type CheckFollowsResponse struct {
 	FollowedIds []int64 `protobuf:"varint,1,rep,packed,name=followed_ids,json=followedIds,proto3" json:"followed_ids,omitempty"`
 	// 这个类型能不能追 (业务规则在 library: 只有多集资源可追)。
 	// ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
-	// ⚠️ 不可追的类型 (含本服务不存的音声 / 单曲) 【不报错】: 返回 followable=false + 空的 followed_ids。
+	// ⚠️ 不可追的类型 (电影 / 专辑 / 音声等单集资源, 以及本服务不存的单曲) 【不报错】: 返回 followable=false + 空的 followed_ids。
 	Followable    bool `protobuf:"varint,2,opt,name=followable,proto3" json:"followable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

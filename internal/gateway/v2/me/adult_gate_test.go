@@ -70,26 +70,29 @@ func Test成人门禁_播放上报收藏与进度查询(t *testing.T) {
 		},
 	}
 
-	for name, run := range calls {
-		hist := &countingHistory{fakeHistory: &fakeHistory{}}
-		fav := &countingFavorite{fakeFavorite: &fakeFavorite{}}
-		h := &Handler{history: hist, favorite: fav}
-		downstream := func() int { return hist.calls + fav.calls }
+	// voice 也是私密类型: 收藏与播放记录放开后, 门禁与 av 相同
+	for _, adult := range []api.MediaType{api.MediaTypeAv, api.MediaTypeVoice} {
+		for name, run := range calls {
+			hist := &countingHistory{fakeHistory: &fakeHistory{}}
+			fav := &countingFavorite{fakeFavorite: &fakeFavorite{}}
+			h := &Handler{history: hist, favorite: fav}
+			downstream := func() int { return hist.calls + fav.calls }
 
-		if err := run(noPerm, h, api.MediaTypeAv); connect.CodeOf(err) != connect.CodePermissionDenied {
-			t.Errorf("%s: 无权限写 av 应 403, 实际 %v", name, err)
-		}
-		if downstream() != 0 {
-			t.Errorf("%s: 被拒时不该调下游, 实际调了 %d 次", name, downstream())
-		}
-		if err := run(withPerm, h, api.MediaTypeAv); connect.CodeOf(err) == connect.CodePermissionDenied {
-			t.Errorf("%s: 有权限时不该被拒: %v", name, err)
-		}
-		if err := run(noPerm, h, api.MediaTypeAnime); connect.CodeOf(err) == connect.CodePermissionDenied {
-			t.Errorf("%s: 公开类型不该被拒: %v", name, err)
-		}
-		if downstream() != 2 {
-			t.Errorf("%s: 有权限与公开类型两次都应调到下游, 实际 %d 次", name, downstream())
+			if err := run(noPerm, h, adult); connect.CodeOf(err) != connect.CodePermissionDenied {
+				t.Errorf("%s: 无权限写 %s 应 403, 实际 %v", name, adult, err)
+			}
+			if downstream() != 0 {
+				t.Errorf("%s: 被拒时不该调下游, 实际调了 %d 次", name, downstream())
+			}
+			if err := run(withPerm, h, adult); connect.CodeOf(err) == connect.CodePermissionDenied {
+				t.Errorf("%s: 有权限时 %s 不该被拒: %v", name, adult, err)
+			}
+			if err := run(noPerm, h, api.MediaTypeAnime); connect.CodeOf(err) == connect.CodePermissionDenied {
+				t.Errorf("%s: 公开类型不该被拒: %v", name, err)
+			}
+			if downstream() != 2 {
+				t.Errorf("%s: 有权限与公开类型两次都应调到下游, 实际 %d 次", name, downstream())
+			}
 		}
 	}
 }

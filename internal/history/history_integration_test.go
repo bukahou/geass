@@ -288,3 +288,53 @@ func Test落库_只要没看完的按每部作品最近那一集判(t *testing.T
 		t.Fatalf("anime 里没看完的只有 A, 实际 %+v err=%v", animeOnly, err)
 	}
 }
+
+// ⭐ 音声: 每集一条 (单集资源记第 1 集), 写进库、读得回续播位置、出现在只看音声的历史与「没听完」里。
+// 历史表的 media_type 是 ENUM —— 白名单放开而库里的枚举没跟上, 只有真写一次才看得见。
+// 阳性对照: 同一个用户的电影 (另一种单集资源) 照常记录, 互不干扰。
+func Test落库_音声每集一条且续播位置读得回来(t *testing.T) {
+	db := openHistoryTestDB(t)
+	ctx := context.Background()
+	user := newHistoryTestUser(t, db)
+	svc := NewService(NewRepository(db), emptyMediaClient{}, nil)
+	const voiceID, movieID = 990604, 990001
+
+	if err := svc.RecordPlay(ctx, user, MediaTypeVoice, voiceID, 0); err != nil {
+		t.Fatalf("音声开始播放应写入成功: %v", err)
+	}
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeVoice, voiceID, 0, 900, 2400); err != nil {
+		t.Fatalf("音声上报进度应写入成功: %v", err)
+	}
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeMovie, movieID, 0, 60, 6000); err != nil {
+		t.Fatalf("对照: 电影上报进度应成功: %v", err)
+	}
+
+	rows := historyRowsOf(t, db, user, MediaTypeVoice, voiceID)
+	if len(rows) != 1 {
+		t.Fatalf("音声应只有一行 (每集一条), 实际 %d 行", len(rows))
+	}
+	if r, ok := rows[1]; !ok || r.WatchDuration != 900 || r.TotalDuration != 2400 || r.IsCompleted {
+		t.Fatalf("音声应记在第 1 集、900/2400 秒、没听完, 实际 %+v", rows)
+	}
+
+	view, err := svc.GetProgress(ctx, user, MediaTypeVoice, voiceID)
+	if err != nil || view.WatchDuration != 900 || view.Episode != 1 {
+		t.Fatalf("续播位置应读回 900 秒, 实际 %+v err=%v", view, err)
+	}
+
+	page, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeVoice}}, 1, 20)
+	if err != nil || page.Total != 1 || len(page.Items) != 1 || page.Items[0].MediaID != voiceID {
+		t.Fatalf("只看音声的历史应有这 1 条, 实际 %+v err=%v", page, err)
+	}
+	unfinished, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeVoice, MediaTypeMovie}, UnfinishedOnly: true}, 1, 20)
+	if err != nil || unfinished.Total != 2 {
+		t.Fatalf("「没看完」应有音声与电影 2 部, 实际 %+v err=%v", unfinished, err)
+	}
+
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeVoice, voiceID, 0, 2390, 2400); err != nil {
+		t.Fatal(err)
+	}
+	if rows := historyRowsOf(t, db, user, MediaTypeVoice, voiceID); len(rows) != 1 || !rows[1].IsCompleted {
+		t.Fatalf("听到 99%% 应标为听完且仍是一行, 实际 %+v", rows)
+	}
+}

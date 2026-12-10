@@ -313,11 +313,11 @@ func Test接口_没有记录回空而不是报错(t *testing.T) {
 	}
 }
 
-// 没有进度的类型 (音声 / 专辑 / 单曲) 照实回答 trackable=false, ⛔ 不报错、不查库 ——
+// 没有进度的类型 (专辑 / 单曲) 照实回答 trackable=false, ⛔ 不报错、不查库 ——
 // 与 favorite.Check 的 favoritable 同一个模式。
 func Test接口_没有进度的类型回答不可记录(t *testing.T) {
 	api := NewAPI(progressFailSvc{err: errors.New("不该查库")})
-	for _, mt := range []string{"voice", "album", "song"} {
+	for _, mt := range []string{"album", "song"} {
 		req := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: mt, MediaId: 1})
 		req.Header().Set(MetadataKeyUserID, uid(t).String())
 		got, err := api.GetProgress(context.Background(), req)
@@ -441,5 +441,53 @@ func Test列表_单页上限(t *testing.T) {
 	page, err := svc.List(context.Background(), uid(t), ListFilter{}, 1, 100000)
 	if err != nil || page.PageSize != 200 {
 		t.Fatalf("单页应截到 200, 实际 %+v err=%v", page, err)
+	}
+}
+
+// ⭐ 音声: 每集一条 (一个 voice id 就是一部作品, 集号按单集资源的约定记在第 1 集),
+// 经接口写进度、读回续播位置、出现在只看音声的历史列表里。
+// 阴性对照: 同一个接口对专辑仍回 400 (白名单不是全放开)。
+func Test接口_音声记录进度并读回续播位置(t *testing.T) {
+	repo := newMemRepo()
+	api := NewAPI(NewService(repo, emptyMediaClient{}, nil))
+	ctx, user := context.Background(), uid(t)
+	withUser := func(r connect.AnyRequest) { r.Header().Set(MetadataKeyUserID, user.String()) }
+
+	play := connect.NewRequest(&historyv1.RecordPlayRequest{MediaType: "voice", MediaId: 604})
+	withUser(play)
+	if _, err := api.RecordPlay(ctx, play); err != nil {
+		t.Fatalf("音声开始播放应能记录, 实际 %v", err)
+	}
+	upd := connect.NewRequest(&historyv1.UpdateProgressRequest{MediaType: "voice", MediaId: 604, WatchDuration: 900, TotalDuration: 2400})
+	withUser(upd)
+	got, err := api.UpdateProgress(ctx, upd)
+	if err != nil {
+		t.Fatalf("音声上报进度应成功, 实际 %v", err)
+	}
+	if got.Msg.GetIsCompleted() || got.Msg.GetProgressPercent() != 37.5 {
+		t.Fatalf("900/2400 应是 37.5%% 且没听完, 实际 %+v", got.Msg)
+	}
+
+	pr := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: "voice", MediaId: 604})
+	withUser(pr)
+	p, err := api.GetProgress(ctx, pr)
+	if err != nil || !p.Msg.GetTrackable() {
+		t.Fatalf("音声应可记录进度, 实际 %+v err=%v", p, err)
+	}
+	if it := p.Msg.GetItem(); it.GetWatchDuration() != 900 || it.GetEpisode() != 1 {
+		t.Fatalf("续播位置应是第 1 集 900 秒, 实际 %+v", it)
+	}
+
+	lr := connect.NewRequest(&historyv1.ListRequest{MediaType: "voice", Page: 1, PageSize: 20})
+	withUser(lr)
+	l, err := api.List(ctx, lr)
+	if err != nil || len(l.Msg.GetPage().GetItems()) != 1 || l.Msg.GetPage().GetItems()[0].GetMediaId() != 604 {
+		t.Fatalf("只看音声的历史应有这一条, 实际 %+v err=%v", l, err)
+	}
+
+	bad := connect.NewRequest(&historyv1.UpdateProgressRequest{MediaType: "album", MediaId: 1, WatchDuration: 1, TotalDuration: 2})
+	withUser(bad)
+	if _, err := api.UpdateProgress(ctx, bad); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("对照: 专辑不记历史, 应回 invalid_argument, 实际 %v", err)
 	}
 }

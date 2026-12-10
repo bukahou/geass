@@ -1,6 +1,7 @@
 package mediaclient
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	"github.com/bukahou/geass/internal/cardmeta"
 )
 
@@ -113,5 +115,22 @@ func Test补全_各类型副标题字段(t *testing.T) {
 				t.Fatalf("副标题字段不对:\n 期望 %+v\n 实际 %+v", c.want, c.info.Meta)
 			}
 		})
+	}
+}
+
+// ⭐ 音声: 没有封面 (coverUrl 空串, 客户端画徽记), 卡片字段整份取 cardmeta.Voice —— 与浏览卡片同一出处。
+func Test补全_音声(t *testing.T) {
+	v := &voicev1.Voice{Id: 604, Title: "第一夜", Author: "小烟、小琳", DurationSec: 1834, Series: "夜话",
+		EpisodeNo: 2, Studio: "步非烟", Season: 3, VoiceType: "audio_drama", Description: "简介"}
+	got := voiceToInfo(v)
+	if got.ID != 604 || got.Title != "第一夜" || got.MediaType != "voice" || got.CoverURL != "" || got.BackdropURL != "" {
+		t.Fatalf("音声的基本字段不对: %+v", got)
+	}
+	want := cardmeta.Voice(v)
+	if !reflect.DeepEqual(got.Meta, want) {
+		t.Fatalf("音声的卡片字段应整份取 cardmeta.Voice:\n 期望 %+v\n 实际 %+v", want, got.Meta)
+	}
+	if voiceToInfo(nil) != nil {
+		t.Fatal("nil 输入应得 nil")
 	}
 }

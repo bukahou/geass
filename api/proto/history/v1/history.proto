@@ -6,7 +6,7 @@
 //   - 进度 >= 90% 算"完成"
 //
 // 跨服务依赖:
-//   - 调 media 服务 (4 个 subservice: anime/drama/av/uraanime) 批量取 mediaInfo
+//   - 调 media 服务 (按类型到各 subservice 的 ListByIDs, 见 internal/mediaclient) 批量取 mediaInfo
 //   - **不调** user 服务 (user_id 来自 gateway metadata, 表里只存 ID)
 //   - **不调** auth 服务 (gateway 已验签)
 //
@@ -14,9 +14,8 @@
 //   - 不在请求体, 从 gRPC metadata 取 (header `x-user-id`)
 //   - gateway middleware 解析 JWT 后注入, history 服务 trust
 //
-// mediaType 白名单 (业务约定, 跟 Java 旧版差异):
-//   - 允许: anime / av / ura_anime / drama (4 种)
-//   - 剔除: album (收藏/历史不含音乐) / threed (Java 历史值无业务)
+// mediaType 白名单: 只有一份, 在 internal/history/model.go 的 validMediaTypes (⛔ 这里不再抄一份清单)。
+//   业务约定: 不含音乐 (album / song); 音声 (voice) 每集一条, 单集资源 episode = 1。
 syntax = "proto3";
 
 package history.v1;
@@ -73,16 +72,29 @@ message MediaInfo {
   string code = 11;
   // av 不带番号的片名 (title 仍是「番号 片名」)。
   string work_title = 12;
-  // av 主演 / clip 出演, 按库里的顺序, 最多 3 个。
+  // av 主演 / clip 出演 / voice 作者拆开的名字, 按库里的顺序, 最多 3 个。
   repeated string cast = 13;
   // 一共几位 (可能多于 cast 的个数)。
   int32 cast_count = 14;
-  // av 厂牌 / uraanime 制作 / threed 工作室。
+  // av 厂牌 / uraanime 制作 / threed 工作室 / voice 出品方。
   string maker = 15;
   // uraanime / threed 的卷号; 0 = 无。
   int32 volume = 16;
-  // uraanime / threed 的系列名; 空串 = 无。
+  // uraanime / threed / voice 的系列名; 空串 = 无。
   string series = 17;
+
+  // ---- 音声的卡片字段 (同样由 internal/cardmeta 决定; 其余类型恒为零值) ----
+
+  // 作者 / CV, 库里原样的拼接串 (如「小烟、小琳」); 拆开的名字在 cast。
+  string author = 18;
+  // 系列里的集号; 0 = 单篇。
+  int32 episode_no = 19;
+  // 出品方内的季号; 0 = 无。
+  int32 season_no = 20;
+  // 作品类型: audio_drama / hanmai; 空串 = 无。
+  string voice_type = 21;
+  // 简介全文 (音声没有封面, 卡片带简介); 空串 = 无。
+  string description = 22;
 }
 
 message Page {
@@ -127,7 +139,7 @@ service HistoryService {
 // ============ Request / Response ============
 
 message ListRequest {
-  // mediaType 留空 = 全部类型; 否则限定 anime / av / ura_anime / drama
+  // mediaType 留空 = 全部类型; 否则必须在白名单里 (internal/history/model.go)
   string media_type = 1;
   int32 page = 2;
   int32 page_size = 3;
@@ -155,7 +167,7 @@ message GetProgressResponse {
   // ⭐ 「没看过」是正常结果, 【不报】NotFound; 对外要不要回 404 由网关按各自契约决定。
   HistoryItem item = 1;
   // 这个类型有没有播放进度 (业务规则在本服务: 类型白名单)。
-  // ⚠️ 没有进度的类型 (音声 / 专辑 / 单曲) 【不报错】: trackable=false、item 缺失。
+  // ⚠️ 没有进度的类型 (专辑 / 单曲) 【不报错】: trackable=false、item 缺失。
   //    与 favorite.CheckResponse.favoritable / library.CheckFollowsResponse.followable 同一个模式。
   //    三种结果分得开: 有记录 (item 非空) / 没有记录 (item 缺失, trackable=true) / 查失败 (错误)。
   bool trackable = 2;

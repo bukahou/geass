@@ -1,5 +1,6 @@
 // Package cardmeta 决定各类型媒体卡片的【副标题字段】—— 发行日、评分、总集数、是否完结、片长,
-// 以及私密类型的番号、片名、主演 / 出演、厂牌、卷号、系列: 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
+// 私密类型的番号、片名、主演 / 出演、厂牌、卷号、系列, 以及音声的作者、集号、季、作品类型与简介:
+// 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
 //
 // 网关的浏览卡片 (gateway/v2/shared 的 CardFromXxx) 与个人层服务的作品补全
 // (mediaclient → history / favorite 的 MediaInfo → 「我的」里的卡) 都从这里取。
@@ -51,8 +52,21 @@ type Meta struct {
 	Maker string
 	// Volume uraanime / threed 的卷号。
 	Volume int32
-	// Series uraanime / threed 的系列名 (作品页「这一系列」的标题、卡片上的系列都用它)。
+	// Series uraanime / threed / voice 的系列名 (作品页「这一系列」的标题、卡片上的系列都用它)。
 	Series string
+
+	// ---- 音声 (空串 / 0 = 没有或该类型不给) ----
+
+	// Author 音声作者 / CV, 库里原样的拼接串 (拆开的名字在 Cast)。
+	Author string
+	// EpisodeNo 音声在系列里的集号; 单篇为 0。
+	EpisodeNo int32
+	// SeasonNo 音声在出品方内的季号。
+	SeasonNo int32
+	// VoiceType 音声的作品类型 (audio_drama / hanmai)。
+	VoiceType string
+	// Description 音声简介全文: 音声没有封面, 简介是卡片上唯一能说清"这是什么"的东西 —— 其余类型不给。
+	Description string
 }
 
 // CastMax 卡片上最多列几位主演 (其余由 CastCount 体现)。
@@ -64,7 +78,7 @@ func castOf(raw string) ([]string, int32) { return castOfSep(raw, namelist.Comma
 // VoiceCast 音声的作者 (CV) 按「、」拆开, 取前 CastMax 个与总人数 —— 卡片的 cast / castCount。
 //
 // ⭐ 拆法与 media 的作者维度 (by-facet author、top-facets、author= 筛选) 同一份 namelist,
-// 所以卡片上每个名字原样拿去作 author 的 value 都查得到。音声不在「我的」里, 所以不进 Meta。
+// 所以卡片上每个名字原样拿去作 author 的 value 都查得到。
 func VoiceCast(v *voicev1.Voice) ([]string, int32) {
 	if v == nil {
 		return nil, 0
@@ -182,6 +196,28 @@ func Clip(c *clipv1.Clip) Meta {
 		TotalEpisodes: c.GetTotalEpisodes(),
 		Cast:          cast,
 		CastCount:     n,
+	}
+}
+
+// Voice 音声: 片长 (秒)、作者 (原样 + 拆开的名字)、出品方 (maker)、季、系列、集号、作品类型、简介全文。
+//
+// ⛔ 不给发行日 / 评分 / 总集数: 音声没有这些数据。「第 2 集 / 共 3 集」的总数是作品页的同一系列件数, 不在卡片上。
+func Voice(v *voicev1.Voice) Meta {
+	if v == nil {
+		return Meta{}
+	}
+	cast, n := VoiceCast(v)
+	return Meta{
+		DurationSeconds: v.GetDurationSec(),
+		Cast:            cast,
+		CastCount:       n,
+		Maker:           v.GetStudio(),
+		Series:          v.GetSeries(),
+		Author:          v.GetAuthor(),
+		EpisodeNo:       v.GetEpisodeNo(),
+		SeasonNo:        v.GetSeason(),
+		VoiceType:       v.GetVoiceType(),
+		Description:     v.GetDescription(),
 	}
 }
 

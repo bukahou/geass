@@ -22,6 +22,7 @@ import (
 	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -153,6 +154,12 @@ func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) 
 			return nil
 		}
 		return put(shared.CardsFromClip(r.Msg.GetItems()))
+	case "voice":
+		r, err := m.Voice.ListByIDs(ctx, client.NewMediaRequest(ctx, &voicev1.ListByIDsRequest{Ids: ids}))
+		if err != nil {
+			return nil
+		}
+		return put(shared.CardsFromVoice(r.Msg.GetItems()))
 	case "album":
 		// ⭐ 2026-09-16 补上: 新表有 ListAlbumsByIDs 了, 片单里的专辑不再是空缺。
 		r, err := m.Music.ListAlbumsByIDs(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByIDsRequest{Ids: ids}))
