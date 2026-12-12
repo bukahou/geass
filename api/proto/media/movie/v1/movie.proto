@@ -15,6 +15,7 @@ syntax = "proto3";
 package media.movie.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -166,23 +167,22 @@ message YearCount {
 }
 message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
 
-// ListTopDirectors: 作品最多的几位导演, 顺序 (count DESC, director ASC)。
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。
+// 支持 DIM_DIRECTOR / DIM_ACTOR / DIM_COUNTRY, 其余 InvalidArgument。
 //
-// ⭐ director 是逗号多值, 每位各算一次; 拆法与 ListUsedDirectors 相同,
-// 每个取值都能原样交给 ListByDirector (FIND_IN_SET) 查到同样多的作品。
-// image_url 是这些作品里评分最高 (同分 id 最大) 那部的横版剧照, 没有横版剧照时取封面; 都没有时为空串。
-message ListTopDirectorsRequest {
-  // limit 取前几个; <=0 时按 8。
-  int32 limit = 1;
+// ⭐ 三列都是逗号多值, 拆开 (去两侧空白、同一格重复的只算一次) 后每个取值各记一部;
+// 每个取值原样交给 ListByDirector / ListByActor / ListByCountry 查到的总数就是这里的 count (两边共用同一份匹配规则)。
+// 配图是这些作品里评分最高 (同分 id 最大) 且有图的那部的横版剧照, 没有横版剧照时取封面; 不给年份跨度。
+message ListFacetStatsRequest {
+  media.facet.v1.Dim dim = 1;
+  // 取前几个; <=0 = 全部。
+  int32 limit = 2;
+  // 非空时只留取值包含它的 (不分大小写), 搜索用。
+  string keyword = 3;
 }
-message DirectorCount {
-  string director = 1;
-  int32 count = 2;
-  string image_url = 3;
-}
-message ListTopDirectorsResponse { repeated DirectorCount items = 1; }
+message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 
-// ListByDirector / ListByActor: FIND_IN_SET 逗号 token 精确匹配。
+// ListByDirector / ListByActor / ListByCountry: 逗号多值里有一项与之相等 (逗号两侧的空白不计)。
 message ListByDirectorRequest {
   string director = 1;
   int32 page = 2;
@@ -268,7 +268,7 @@ service MovieService {
 
   // 统计
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各上映年份的作品数
-  rpc ListTopDirectors(ListTopDirectorsRequest) returns (ListTopDirectorsResponse);                // 作品最多的导演 (带配图)
+  rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);                      // 维度取值 + 作品数 + 配图
 
   // Tag ID
 

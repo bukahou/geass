@@ -324,6 +324,7 @@ export const listSongs = (
     }
   /**
  * ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
+ * ⭐ 响应带 total (符合全部条件的总数, 含 isCompleted); 每页都是筛完的结果, 不会因 isCompleted 变短。
  * ⚠️ body 只能是【过滤器】, 1:1 映射到 media.Anime.Query 一条 RPC。
  * ⛔ 服务端不得按"填了哪个字段"选择调用哪个下游 RPC。
  * @summary 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
@@ -585,12 +586,18 @@ export const listRatedByType = (
     }
   /**
  * ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
- *   · anime + studio、movie + director
- *   · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
+ *   · anime + studio、movie + director / actor / country、drama + country
+ *   · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
  *     voice + author / series
  * 其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
- * 计数: 多值列 (movie 导演、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每人各记一部。
+ * 计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
+ * (去两侧空白, 同一部里写了两次的只算一次)。
+ * ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。
+ * ⭐ field=country 的 value 是 ISO 3166 地区码 (US / CN …), 与详情资料行 kind=region 同一种机器值,
+ *   叫法由客户端按界面语言显示 (浏览器 Intl.DisplayNames、iOS Locale)。
+ * ⭐ field=label 按整串精确匹配、区分大小写: 只差大小写的两种写法是两个取值。
  * 配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
+ * 配图 (anime / movie / drama): 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
  * 系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
  * firstYear / lastYear (年份跨度)。
  * @summary 某一类某个维度下作品最多的几个取值 (带配图)
@@ -677,7 +684,7 @@ export const browseByFacet = (
   /**
  * ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
  * 作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
- * 支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
+ * 支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / label / tag、uraanime + series / maker / label / tag、
  * threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 401, 登录无权限 403)。
  * ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
  * tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。

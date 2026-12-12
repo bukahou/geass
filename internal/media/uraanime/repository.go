@@ -18,6 +18,8 @@ type Repository interface {
 	// ListBySeries / ListByMaker: tagIDs 非空时再按标签 AND 筛。ListBySeries 按卷号正序。
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
 	ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
+	// ListByLabel 品牌按字节精确匹配 (见 dimColumns), 最新发布在前; tagIDs 非空时再按标签 AND 筛。
+	ListByLabel(ctx context.Context, label string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
 	ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error)
@@ -116,9 +118,12 @@ const seriesOrder = "volume IS NULL, volume ASC, release_date ASC, id ASC"
 // dimColumns 各维度落在哪一列、怎么匹配 —— ListBy<维度>、维度统计、维度页说明共用这一份。
 // ⚠️ 两者都是 LIKE 包含 (沿用既有口径); 计数按整串, 只在一个取值是另一个取值的子串时与列表总数不同
 // (devdb 实测系列名、制作名都没有这种情况)。
+// ⭐ label 按字节精确匹配: 品牌名有互为子串的 (devdb 实测 2 组), LIKE 会混在一起; 列的排序规则不分大小写,
+// 而计数按原串分组 —— 匹配也按原串, 排名上的部数才等于列表总数。
 var dimColumns = map[shared.FacetDim]shared.DimColumn{
 	shared.DimSeries: {Column: "series", Match: shared.MatchContains},
 	shared.DimMaker:  {Column: "maker", Match: shared.MatchContains},
+	shared.DimLabel:  {Column: "label", Match: shared.MatchExactBinary},
 }
 
 // facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布; 系列项的「制作」取 maker。
@@ -153,6 +158,10 @@ func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []i
 
 func (r *repository) ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
 	return r.listByDim(ctx, shared.DimMaker, maker, tagIDs, defaultOrder, offset, limit)
+}
+
+func (r *repository) ListByLabel(ctx context.Context, label string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
+	return r.listByDim(ctx, shared.DimLabel, label, tagIDs, defaultOrder, offset, limit)
 }
 
 func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error) {

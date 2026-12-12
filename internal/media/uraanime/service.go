@@ -31,6 +31,8 @@ type Service interface {
 	// ListBySeries / ListByMaker: tagIDs 非空时再按标签 AND 筛。ListBySeries 按卷号正序。
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error)
+	// ListByLabel 品牌 (按字节精确匹配), tagIDs 非空时再按标签 AND 筛。
+	ListByLabel(ctx context.Context, label string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
@@ -141,6 +143,12 @@ func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int6
 		return nil, err
 	}
 	return result, nil
+}
+
+func (s *service) ListByLabel(ctx context.Context, label string, tagIDs []int64, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*UraAnime, int64, error) {
+		return s.repo.ListByLabel(ctx, label, tagIDs, offset, limit)
+	})
 }
 
 func (s *service) ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error) {

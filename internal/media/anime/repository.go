@@ -256,6 +256,8 @@ type QueryFilter struct {
 	Year    string     // 年份 (season 前缀)
 	Keyword string     // title 多列模糊
 	OrderBy OrderField // 排序 (空=release_date)
+	// IsCompleted 是否完结; nil = 不加这个条件。在 WHERE 里筛 (分页与总数都是筛完的)。
+	IsCompleted *bool
 }
 
 // Query 按 QueryFilter 非空字段动态拼 WHERE (AND 组合)。
@@ -279,6 +281,9 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	if f.Keyword != "" {
 		p := shared.LikeContains(f.Keyword)
 		base = base.Where("title_cn LIKE ? OR title_jp LIKE ? OR title_en LIKE ?", p, p, p)
+	}
+	if f.IsCompleted != nil {
+		base = base.Where("is_completed = ?", *f.IsCompleted)
 	}
 	if len(f.TagIDs) > 0 {
 		subQuery := r.db.Table("anime_tags").

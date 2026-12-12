@@ -130,6 +130,8 @@ func (a *API) Query(ctx context.Context, req *connect.Request[animev1.QueryReque
 		Season:  m.GetSeason(),
 		Year:    m.GetYear(),
 		Keyword: m.GetKeyword(),
+		// optional: 没设时是 nil (不加条件), ⛔ 不用 GetIsCompleted (没设也返回 false)
+		IsCompleted: m.IsCompleted,
 	}
 	// order_by 仅在显式指定时设置 (UNSPECIFIED → 空 → repo 用默认 release_date)。
 	if m.GetOrderBy() != animev1.OrderField_ORDER_FIELD_UNSPECIFIED {

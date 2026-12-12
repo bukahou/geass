@@ -1,5 +1,5 @@
 // 维度统计的公共消息: 私密类型 (av / uraanime / threed / clip / voice) 的
-// 「排名带配图」「维度页说明」「各年份作品数」共用这几个形状。
+// 「排名带配图」「维度页说明」「各年份作品数」共用这几个形状; movie / drama 的排名也用 FacetStat。
 //
 // ⭐ 只放消息不放服务: RPC 仍在各类型自己的 proto 里, 请求 / 响应也各自定义
 // (buf STANDARD 要求每个 RPC 的请求响应独占); 载荷共用这里, 网关因此只需一份翻译。
@@ -33,27 +33,33 @@ type Dim int32
 const (
 	Dim_DIM_UNSPECIFIED Dim = 0
 	Dim_DIM_ACTRESS     Dim = 1 // av 主演 (逗号多值)
-	Dim_DIM_ACTOR       Dim = 2 // clip 出演 (逗号多值)
+	Dim_DIM_ACTOR       Dim = 2 // clip 出演 / movie 演员 (逗号多值)
 	Dim_DIM_MAKER       Dim = 3 // av 厂牌 / uraanime 制作
 	Dim_DIM_STUDIO      Dim = 4 // threed 工作室
 	Dim_DIM_SERIES      Dim = 5 // 系列
 	Dim_DIM_AUTHOR      Dim = 6 // voice 作者 (「、」多值)
 	// 题材: 不落在某一列, 取值是请求里的 tag_ids (同时含全部 = AND, 与 ListByTags 同一条件), value 不用。
 	// 只有 GetFacetSummary 支持; ListFacetStats 回 InvalidArgument (题材的排名另有 ListUsedTagCounts)。
-	Dim_DIM_TAG Dim = 7
+	Dim_DIM_TAG      Dim = 7
+	Dim_DIM_DIRECTOR Dim = 8  // movie 导演 (逗号多值)
+	Dim_DIM_COUNTRY  Dim = 9  // movie 国家 / 地区 (逗号多值, ISO 3166 码) / drama 国家 / 地区 (单值)
+	Dim_DIM_LABEL    Dim = 10 // av / uraanime 品牌 (レーベル, 与厂牌 / 制作是两个维度)
 )
 
 // Enum value maps for Dim.
 var (
 	Dim_name = map[int32]string{
-		0: "DIM_UNSPECIFIED",
-		1: "DIM_ACTRESS",
-		2: "DIM_ACTOR",
-		3: "DIM_MAKER",
-		4: "DIM_STUDIO",
-		5: "DIM_SERIES",
-		6: "DIM_AUTHOR",
-		7: "DIM_TAG",
+		0:  "DIM_UNSPECIFIED",
+		1:  "DIM_ACTRESS",
+		2:  "DIM_ACTOR",
+		3:  "DIM_MAKER",
+		4:  "DIM_STUDIO",
+		5:  "DIM_SERIES",
+		6:  "DIM_AUTHOR",
+		7:  "DIM_TAG",
+		8:  "DIM_DIRECTOR",
+		9:  "DIM_COUNTRY",
+		10: "DIM_LABEL",
 	}
 	Dim_value = map[string]int32{
 		"DIM_UNSPECIFIED": 0,
@@ -64,6 +70,9 @@ var (
 		"DIM_SERIES":      5,
 		"DIM_AUTHOR":      6,
 		"DIM_TAG":         7,
+		"DIM_DIRECTOR":    8,
+		"DIM_COUNTRY":     9,
+		"DIM_LABEL":       10,
 	}
 )
 
@@ -102,7 +111,10 @@ type FacetStat struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	Count int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	// 这个取值下最新发布 (同日 id 最大) 那部的封面完整 URL; 那部没有封面时为空串。
+	// 配图完整 URL; 都没有时为空串。
+	//
+	//	· 私密类型: 这个取值下最新发布 (同日 id 最大) 且有封面的那部的封面。
+	//	· movie / drama: 这个取值下评分最高 (同分 id 最大) 且有图的那部的横版剧照, 没有横版剧照取封面。
 	ImageUrl string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	// 仅系列: 卷号正序的前三卷封面完整 URL (没有封面的那卷跳过)。
 	ImageUrls []string `protobuf:"bytes,4,rep,name=image_urls,json=imageUrls,proto3" json:"image_urls,omitempty"`
@@ -477,7 +489,7 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
 	"top_makers\x18\x04 \x03(\v2\x19.media.facet.v1.NameCountR\ttopMakers\x124\n" +
 	"\bco_stars\x18\x05 \x03(\v2\x19.media.facet.v1.NameCountR\acoStars\x12.\n" +
-	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags*\x86\x01\n" +
+	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags*\xb8\x01\n" +
 	"\x03Dim\x12\x13\n" +
 	"\x0fDIM_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vDIM_ACTRESS\x10\x01\x12\r\n" +
@@ -489,7 +501,11 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"DIM_SERIES\x10\x05\x12\x0e\n" +
 	"\n" +
 	"DIM_AUTHOR\x10\x06\x12\v\n" +
-	"\aDIM_TAG\x10\aB\xaf\x01\n" +
+	"\aDIM_TAG\x10\a\x12\x10\n" +
+	"\fDIM_DIRECTOR\x10\b\x12\x0f\n" +
+	"\vDIM_COUNTRY\x10\t\x12\r\n" +
+	"\tDIM_LABEL\x10\n" +
+	"B\xaf\x01\n" +
 	"\x12com.media.facet.v1B\n" +
 	"FacetProtoP\x01Z3github.com/bukahou/geass/gen/media/facet/v1;facetv1\xa2\x02\x03MFX\xaa\x02\x0eMedia.Facet.V1\xca\x02\x0eMedia\\Facet\\V1\xe2\x02\x1aMedia\\Facet\\V1\\GPBMetadata\xea\x02\x10Media::Facet::V1b\x06proto3"
 

@@ -111,7 +111,8 @@ func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestO
 		in = &api.AnimeQueryV2Input{}
 	}
 	page, size := shared.PageParams(in.Limit, in.Cursor)
-	q := &animev1.QueryRequest{Page: page, PageSize: size, OrderBy: orderField(in.Order)}
+	// isCompleted 也是下游 Query 的条件 (在 WHERE 里筛): 每页是筛完的、total 是筛完的总数。
+	q := &animev1.QueryRequest{Page: page, PageSize: size, OrderBy: orderField(in.Order), IsCompleted: in.IsCompleted}
 	if in.TagIds != nil {
 		q.TagIds = *in.TagIds
 	}
@@ -129,23 +130,12 @@ func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestO
 	if err != nil {
 		return nil, err
 	}
-	cards := shared.CardsFromAnime(r.Msg.GetPage().GetItems())
-	// isCompleted 下游 Query 不支持, 在网关侧过滤。
-	// ⚠️ 这【不是】分发 —— 无论传不传它, 调的都是同一条 Query;
-	// 它只是把结果集缩小, 是过滤器的定义。
-	if in.IsCompleted != nil {
-		want := *in.IsCompleted
-		kept := cards[:0]
-		for _, c := range cards {
-			if c.IsCompleted != nil && *c.IsCompleted == want {
-				kept = append(kept, c)
-			}
-		}
-		cards = kept
-	}
+	p := r.Msg.GetPage()
+	total := int(p.GetTotal())
 	return api.QueryAnimeV2200JSONResponse(api.MediaCardPage{
-		Items:      cards,
-		NextCursor: shared.OptStr(shared.NextCursor(in.Limit, in.Cursor, len(r.Msg.GetPage().GetItems()))),
+		Items:      shared.CardsFromAnime(p.GetItems()),
+		NextCursor: shared.OptStr(shared.NextCursor(in.Limit, in.Cursor, len(p.GetItems()))),
+		Total:      &total,
 	}), nil
 }
 
@@ -159,6 +149,8 @@ func orderField(o *api.AnimeQueryV2InputOrder) animev1.OrderField {
 	switch *o {
 	case api.AnimeQueryV2InputOrderRatingDesc:
 		return animev1.OrderField_ORDER_FIELD_RATING
+	case api.AnimeQueryV2InputOrderAddedDesc:
+		return animev1.OrderField_ORDER_FIELD_CREATED_AT
 	default:
 		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
 	}

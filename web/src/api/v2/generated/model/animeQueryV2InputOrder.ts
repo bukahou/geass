@@ -10,10 +10,15 @@
  * OpenAPI spec version: 2.0.0
  */
 
+/**
+ * rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
+ * 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
+ */
 export type AnimeQueryV2InputOrder = typeof AnimeQueryV2InputOrder[keyof typeof AnimeQueryV2InputOrder];
 
 
 export const AnimeQueryV2InputOrder = {
   rating_desc: 'rating_desc',
   release_desc: 'release_desc',
+  added_desc: 'added_desc',
 } as const;

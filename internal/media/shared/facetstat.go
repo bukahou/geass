@@ -24,6 +24,10 @@ const (
 	// DimTag 题材: 不落在某一列, 作品集合 = 同时含全部这些标签 (与 ListByTags 同一条件, 见 WhereHasAllTags)。
 	// 只有维度页说明用它 (FacetSummaryOf); 维度取值统计 (排名) 不支持 —— 题材的排名是 /tags。
 	DimTag
+	// ⚠️ 以下只能往后加: 值会进缓存 key (各仓储的 facet_works), 插在中间会让已缓存的素材对错维度。
+	DimDirector
+	DimCountry
+	DimLabel
 )
 
 // MatchMode 维度值怎么匹配。
@@ -37,10 +41,15 @@ const (
 	MatchExact MatchMode = iota
 	// MatchContains col LIKE '%v%' (沿用 av 主演 / 厂牌、里番系列 / 制作的既有口径)。
 	MatchContains
-	// MatchCommaSet FIND_IN_SET(?, col) —— 逗号多值列里精确等于某一项 (clip 出演)。
+	// MatchCommaSet 逗号多值列里有一项精确等于它 (clip 出演、movie 导演 / 演员 / 国家)。
+	// 逗号两侧与整串两端的空白不计 —— 计数按 namelist.Split 拆 (去两侧空白), 匹配必须同样不计,
+	// 否则「A, B」里的 B 有计数却查不到。
 	MatchCommaSet
 	// MatchSepList 按 Sep 拆开后精确等于某一项 (voice 作者, 分隔符是「、」, FIND_IN_SET 用不上)。
 	MatchSepList
+	// MatchExactBinary 按字节精确相等 (区分大小写)。列的排序规则不分大小写时, MatchExact 会把只差大小写的
+	// 两个取值当成同一个, 而计数按原串分组 —— 两边的「相等」不同, 排名上的部数就不等于列表总数。
+	MatchExactBinary
 )
 
 // DimColumn 一个维度落在哪一列、怎么匹配、多值时怎么拆。
@@ -61,13 +70,22 @@ func (c DimColumn) Where(q *gorm.DB, value string) *gorm.DB {
 	case MatchContains:
 		return q.Where(c.Column+" LIKE ?", LikeContains(value))
 	case MatchCommaSet:
-		return q.Where("FIND_IN_SET(?, "+c.Column+")", value)
+		return q.Where("FIND_IN_SET(?, "+commaSetNormalized(c.Column)+")", value)
 	case MatchSepList:
 		// 两端补上分隔符后找「分隔符 + 名字 + 分隔符」, 只命中完整的一项。
 		return q.Where("CONCAT(?, "+c.Column+", ?) LIKE ?", c.Sep, c.Sep, "%"+c.Sep+likeEscaper.Replace(value)+c.Sep+"%")
+	case MatchExactBinary:
+		// 前半走列上的索引 (按列的排序规则), 后半按字节再筛一次。
+		return q.Where(c.Column+" = ? AND "+c.Column+" COLLATE utf8mb4_bin = ?", value, value)
 	default:
 		return q.Where(c.Column+" = ?", value)
 	}
+}
+
+// commaSetNormalized 去掉逗号两侧与整串两端的空白后的列表达式 (FIND_IN_SET 按原样逐项比较, 不去空白)。
+// [[:space:]] 只认 ASCII 空白; 全角空格不在其中 (namelist.Split 会去掉它) —— 库里目前没有这种写法。
+func commaSetNormalized(column string) string {
+	return "REGEXP_REPLACE(REGEXP_REPLACE(" + column + ", '^[[:space:]]+|[[:space:]]+$', ''), '[[:space:]]*,[[:space:]]*', ',')"
 }
 
 // WhereAny 加上「这一列匹配 values 里任一个」的条件 (每个值的匹配方式同 Where, 之间是 OR, 整体加括号)。

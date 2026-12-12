@@ -54,6 +54,7 @@ func (e AlbumType) Valid() bool {
 
 // Defines values for AnimeQueryV2InputOrder.
 const (
+	AnimeQueryV2InputOrderAddedDesc   AnimeQueryV2InputOrder = "added_desc"
 	AnimeQueryV2InputOrderRatingDesc  AnimeQueryV2InputOrder = "rating_desc"
 	AnimeQueryV2InputOrderReleaseDesc AnimeQueryV2InputOrder = "release_desc"
 )
@@ -61,6 +62,8 @@ const (
 // Valid indicates whether the value is a known member of the AnimeQueryV2InputOrder enum.
 func (e AnimeQueryV2InputOrder) Valid() bool {
 	switch e {
+	case AnimeQueryV2InputOrderAddedDesc:
+		return true
 	case AnimeQueryV2InputOrderRatingDesc:
 		return true
 	case AnimeQueryV2InputOrderReleaseDesc:
@@ -307,6 +310,7 @@ const (
 	FacetFieldCategory FacetField = "category"
 	FacetFieldCountry  FacetField = "country"
 	FacetFieldDirector FacetField = "director"
+	FacetFieldLabel    FacetField = "label"
 	FacetFieldMaker    FacetField = "maker"
 	FacetFieldSeason   FacetField = "season"
 	FacetFieldSeries   FacetField = "series"
@@ -330,6 +334,8 @@ func (e FacetField) Valid() bool {
 	case FacetFieldCountry:
 		return true
 	case FacetFieldDirector:
+		return true
+	case FacetFieldLabel:
 		return true
 	case FacetFieldMaker:
 		return true
@@ -658,16 +664,20 @@ type AlbumType string
 
 // AnimeQueryV2Input ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关
 type AnimeQueryV2Input struct {
-	Cursor      *string                 `json:"cursor,omitempty"`
-	IsCompleted *bool                   `json:"isCompleted,omitempty"`
-	Limit       *int                    `json:"limit,omitempty"`
-	Order       *AnimeQueryV2InputOrder `json:"order,omitempty"`
-	Studios     *[]string               `json:"studios,omitempty"`
-	TagIds      *[]int64                `json:"tagIds,omitempty"`
-	Years       *[]int                  `json:"years,omitempty"`
+	Cursor      *string `json:"cursor,omitempty"`
+	IsCompleted *bool   `json:"isCompleted,omitempty"`
+	Limit       *int    `json:"limit,omitempty"`
+
+	// Order rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
+	// 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
+	Order   *AnimeQueryV2InputOrder `json:"order,omitempty"`
+	Studios *[]string               `json:"studios,omitempty"`
+	TagIds  *[]int64                `json:"tagIds,omitempty"`
+	Years   *[]int                  `json:"years,omitempty"`
 }
 
-// AnimeQueryV2InputOrder defines model for AnimeQueryV2Input.Order.
+// AnimeQueryV2InputOrder rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
+// 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
 type AnimeQueryV2InputOrder string
 
 // AnimeSeasonCard defines model for AnimeSeasonCard.
@@ -772,6 +782,11 @@ type Credit struct {
 	// FacetField ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
 	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -809,6 +824,11 @@ type DayCount struct {
 type DetailFacet struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
@@ -858,6 +878,11 @@ type DetailInfoKind string
 type DetailInfoRow struct {
 	// FacetField ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
@@ -1042,6 +1067,11 @@ type Facet struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
 	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -1118,6 +1148,11 @@ type Facet struct {
 // FacetField ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 // 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 //
+// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+// 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+//
 // ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 //
 // iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -1164,6 +1199,11 @@ type FacetTotal struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
 	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -1189,7 +1229,7 @@ type FacetValueCount struct {
 	FirstYear *int `json:"firstYear,omitempty"`
 
 	// ImageUrl 配图, 都没有时省略 (客户端画纯色底):
-	//   · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+	//   · anime / movie / drama: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
 	//   · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
 	ImageUrl *string `json:"imageUrl,omitempty"`
 
@@ -1202,7 +1242,7 @@ type FacetValueCount struct {
 	// Maker 仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。
 	Maker *string `json:"maker,omitempty"`
 
-	// Value 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。
+	// Value 维度的取值 (工作室名 / 导演名 / 地区码 …), 原样作为 /browse/by-facet 的 value。
 	Value string `json:"value"`
 }
 
@@ -1486,7 +1526,8 @@ type MediaCardPage struct {
 	// NextCursor 没有下一页时【省略】本字段
 	NextCursor *string `json:"nextCursor,omitempty"`
 
-	// Total 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
+	// Total 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works、
+	// /browse/anime/query), 其余省略。
 	// ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
 	Total *int `json:"total,omitempty"`
 }
@@ -2517,7 +2558,9 @@ type BrowseByFacetParams struct {
 	// 重复的 id 会被去掉 —— 下游按 COUNT(DISTINCT tag_id) = N 判 AND,
 	// 不去重的话 "1,1" 会安静地返回空集。
 	//
-	// 其余维度 (studio / director / actor / country / season / …) 是单个字面值。
+	// 其余维度 (studio / director / actor / country / season / label / …) 是单个字面值。
+	// movie 的 director / actor / country 是逗号多值列: 有一项与 value 相等即算 (逗号两侧空白不计)。
+	// label (av / uraanime 品牌) 按整串精确匹配、区分大小写 (取值用 top-facets 的 value 原样)。
 	Value string `form:"value" json:"value"`
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错

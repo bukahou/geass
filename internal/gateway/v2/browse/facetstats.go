@@ -6,7 +6,9 @@ import (
 
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	facetv1 "github.com/bukahou/geass/gen/media/facet/v1"
+	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -25,10 +27,12 @@ var privateFacetDims = map[api.MediaType]map[api.FacetField]facetv1.Dim{
 		api.FacetFieldActress: facetv1.Dim_DIM_ACTRESS,
 		api.FacetFieldMaker:   facetv1.Dim_DIM_MAKER,
 		api.FacetFieldSeries:  facetv1.Dim_DIM_SERIES,
+		api.FacetFieldLabel:   facetv1.Dim_DIM_LABEL,
 	},
 	api.MediaTypeUraanime: {
 		api.FacetFieldSeries: facetv1.Dim_DIM_SERIES,
 		api.FacetFieldMaker:  facetv1.Dim_DIM_MAKER,
+		api.FacetFieldLabel:  facetv1.Dim_DIM_LABEL,
 	},
 	api.MediaTypeThreed: {
 		api.FacetFieldStudio: facetv1.Dim_DIM_STUDIO,
@@ -49,12 +53,48 @@ func privateFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 	return d, ok
 }
 
-// listFacetStats 私密类型某个维度的取值统计 —— 静态路由表, 每个类型一条固定的 ListFacetStats。
+// publicFacetDims 公开类型里走 ListFacetStats 的排名维度 (anime + studio 另走 ListTopStudios)。
+//
+// ⭐ 只给排名 (top-facets) 用, 维度页说明 (facet-summary) 不查它 —— 说明只有私密类型有。
+// 表里每个组合也必须是 by-facet 支持的 (facet_support_test 逐个核对)。
+var publicFacetDims = map[api.MediaType]map[api.FacetField]facetv1.Dim{
+	api.MediaTypeMovie: {
+		api.FacetFieldDirector: facetv1.Dim_DIM_DIRECTOR,
+		api.FacetFieldActor:    facetv1.Dim_DIM_ACTOR,
+		api.FacetFieldCountry:  facetv1.Dim_DIM_COUNTRY,
+	},
+	api.MediaTypeDrama: {
+		api.FacetFieldCountry: facetv1.Dim_DIM_COUNTRY,
+	},
+}
+
+// topFacetDim 排名维度: 私密类型查 privateFacetDims, 公开类型查 publicFacetDims; 表外的组合 ok=false。
+func topFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
+	if d, ok := privateFacetDim(mt, f); ok {
+		return d, true
+	}
+	d, ok := publicFacetDims[mt][f]
+	return d, ok
+}
+
+// listFacetStats 某一类某个维度的取值统计 (私密类型与 movie / drama) —— 静态路由表, 每个类型一条固定的 ListFacetStats。
 // keyword 非空时下游只留取值包含它的; limit <= 0 = 全部。
 // voiceType 只有 voice 用 (只数这一类的作品), 其余类型的调用方传空串。
 func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim facetv1.Dim, keyword string, limit int32, voiceType string) ([]*facetv1.FacetStat, error) {
 	m := h.media
 	switch mt {
+	case api.MediaTypeMovie:
+		r, err := m.Movie.ListFacetStats(ctx, client.NewMediaRequest(ctx, &moviev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		if err != nil {
+			return nil, err
+		}
+		return r.Msg.GetItems(), nil
+	case api.MediaTypeDrama:
+		r, err := m.Drama.ListFacetStats(ctx, client.NewMediaRequest(ctx, &dramav1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		if err != nil {
+			return nil, err
+		}
+		return r.Msg.GetItems(), nil
 	case api.MediaTypeAv:
 		r, err := m.Av.ListFacetStats(ctx, client.NewMediaRequest(ctx, &avv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
 		if err != nil {

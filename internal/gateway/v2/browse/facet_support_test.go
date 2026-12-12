@@ -58,7 +58,7 @@ var allMediaTypes = []api.MediaType{
 var allFacetFields = []api.FacetField{
 	api.FacetFieldActor, api.FacetFieldActress, api.FacetFieldArtist, api.FacetFieldCategory,
 	api.FacetFieldCountry, api.FacetFieldDirector, api.FacetFieldMaker, api.FacetFieldSeason,
-	api.FacetFieldSeries, api.FacetFieldStudio, api.FacetFieldTag, api.FacetFieldAuthor,
+	api.FacetFieldSeries, api.FacetFieldStudio, api.FacetFieldTag, api.FacetFieldAuthor, api.FacetFieldLabel,
 }
 
 // ⭐⭐ shared 里那张「by-facet 支持哪些组合」的表与 fetchFacet 的路由表必须一一对应 ——
@@ -94,7 +94,7 @@ func Test筛选维度表_与路由表一一对应(t *testing.T) {
 }
 
 // ⭐ top-facets 的每个图块都要点得进 by-facet: 凡是 ListTopFacetValues 不 400 的组合, 必须在那张表里。
-// 阳性对照: anime+studio、movie+director 与私密类型 privateFacetDims 里的组合确实打到了下游 (unimplemented), 不是全都被拒。
+// 阳性对照: anime+studio 与 privateFacetDims / publicFacetDims 里的组合确实打到了下游 (unimplemented), 不是全都被拒。
 func Test排名维度_每个都能点进byFacet(t *testing.T) {
 	h := &Handler{media: unimplementedMedia(t)}
 	reached := 0
@@ -115,12 +115,15 @@ func Test排名维度_每个都能点进byFacet(t *testing.T) {
 			}
 		}
 	}
-	want := 2
+	want := 1
 	for _, fields := range privateFacetDims {
 		want += len(fields)
 	}
-	if reached != want {
-		t.Fatalf("应有 %d 个排名维度打到下游 (anime+studio、movie+director 与 privateFacetDims), 实际 %d 个", want, reached)
+	for _, fields := range publicFacetDims {
+		want += len(fields)
+	}
+	if reached != want || want < 15 {
+		t.Fatalf("应有 %d 个排名维度打到下游 (anime+studio 与两张表), 实际 %d 个", want, reached)
 	}
 }
 

@@ -121,6 +121,19 @@ message ListByMakerRequest {
 }
 message ListByMakerResponse { Page page = 1; }
 
+// ListByLabel: 品牌 (label) 【按字节精确匹配】(区分大小写), 最新发布在前。
+//
+// ⚠️ 精确而非 LIKE: 品牌名互为子串的存在 (devdb 实测 2 组); 区分大小写: 列的排序规则不分大小写,
+// 而 ListFacetStats 按原串分组计数 —— 只有两边用同一种「相等」, 排名上的部数才等于这里的总数。
+message ListByLabelRequest {
+  string label = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
+}
+message ListByLabelResponse { Page page = 1; }
+
 message ListByYearRequest {
   string year = 1;
   int32 page = 2;
@@ -203,7 +216,7 @@ message ListUsedMakersResponse { repeated string makers = 1; }
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
 
-// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER。
+// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER / DIM_LABEL。
 message ListFacetStatsRequest {
   media.facet.v1.Dim dim = 1;
   int32 limit = 2;   // <=0 = 全部
@@ -246,6 +259,7 @@ service UraAnimeService {
   rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
   rpc ListByMaker(ListByMakerRequest) returns (ListByMakerResponse);
+  rpc ListByLabel(ListByLabelRequest) returns (ListByLabelResponse); // 品牌, 按字节精确匹配
   rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序

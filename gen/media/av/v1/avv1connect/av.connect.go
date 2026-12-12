@@ -52,6 +52,8 @@ const (
 	AVServiceListByMakerProcedure = "/media.av.v1.AVService/ListByMaker"
 	// AVServiceListBySeriesProcedure is the fully-qualified name of the AVService's ListBySeries RPC.
 	AVServiceListBySeriesProcedure = "/media.av.v1.AVService/ListBySeries"
+	// AVServiceListByLabelProcedure is the fully-qualified name of the AVService's ListByLabel RPC.
+	AVServiceListByLabelProcedure = "/media.av.v1.AVService/ListByLabel"
 	// AVServiceListByYearProcedure is the fully-qualified name of the AVService's ListByYear RPC.
 	AVServiceListByYearProcedure = "/media.av.v1.AVService/ListByYear"
 	// AVServiceSearchByKeywordProcedure is the fully-qualified name of the AVService's SearchByKeyword
@@ -112,6 +114,7 @@ type AVServiceClient interface {
 	ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
+	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
@@ -189,6 +192,12 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+AVServiceListBySeriesProcedure,
 			connect.WithSchema(aVServiceMethods.ByName("ListBySeries")),
+			connect.WithClientOptions(opts...),
+		),
+		listByLabel: connect.NewClient[v1.ListByLabelRequest, v1.ListByLabelResponse](
+			httpClient,
+			baseURL+AVServiceListByLabelProcedure,
+			connect.WithSchema(aVServiceMethods.ByName("ListByLabel")),
 			connect.WithClientOptions(opts...),
 		),
 		listByYear: connect.NewClient[v1.ListByYearRequest, v1.ListByYearResponse](
@@ -311,6 +320,7 @@ type aVServiceClient struct {
 	listByActress          *connect.Client[v1.ListByActressRequest, v1.ListByActressResponse]
 	listByMaker            *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
 	listBySeries           *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
+	listByLabel            *connect.Client[v1.ListByLabelRequest, v1.ListByLabelResponse]
 	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
@@ -364,6 +374,11 @@ func (c *aVServiceClient) ListByMaker(ctx context.Context, req *connect.Request[
 // ListBySeries calls media.av.v1.AVService.ListBySeries.
 func (c *aVServiceClient) ListBySeries(ctx context.Context, req *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
 	return c.listBySeries.CallUnary(ctx, req)
+}
+
+// ListByLabel calls media.av.v1.AVService.ListByLabel.
+func (c *aVServiceClient) ListByLabel(ctx context.Context, req *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error) {
+	return c.listByLabel.CallUnary(ctx, req)
 }
 
 // ListByYear calls media.av.v1.AVService.ListByYear.
@@ -467,6 +482,7 @@ type AVServiceHandler interface {
 	ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
+	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
@@ -540,6 +556,12 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		AVServiceListBySeriesProcedure,
 		svc.ListBySeries,
 		connect.WithSchema(aVServiceMethods.ByName("ListBySeries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	aVServiceListByLabelHandler := connect.NewUnaryHandler(
+		AVServiceListByLabelProcedure,
+		svc.ListByLabel,
+		connect.WithSchema(aVServiceMethods.ByName("ListByLabel")),
 		connect.WithHandlerOptions(opts...),
 	)
 	aVServiceListByYearHandler := connect.NewUnaryHandler(
@@ -666,6 +688,8 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListByMakerHandler.ServeHTTP(w, r)
 		case AVServiceListBySeriesProcedure:
 			aVServiceListBySeriesHandler.ServeHTTP(w, r)
+		case AVServiceListByLabelProcedure:
+			aVServiceListByLabelHandler.ServeHTTP(w, r)
 		case AVServiceListByYearProcedure:
 			aVServiceListByYearHandler.ServeHTTP(w, r)
 		case AVServiceSearchByKeywordProcedure:
@@ -737,6 +761,10 @@ func (UnimplementedAVServiceHandler) ListByMaker(context.Context, *connect.Reque
 
 func (UnimplementedAVServiceHandler) ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListBySeries is not implemented"))
+}
+
+func (UnimplementedAVServiceHandler) ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByLabel is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
