@@ -51,6 +51,9 @@ func Test维度叫法_已定的名字(t *testing.T) {
 		{api.MediaTypeAv, api.FacetFieldLabel, "品牌"},
 		{api.MediaTypeUraanime, api.FacetFieldLabel, "品牌"},
 		{api.MediaTypeAnime, api.FacetFieldStudio, "工作室"},
+		{api.MediaTypeThreed, api.FacetFieldStudio, "社团"},
+		{api.MediaTypeMovie, api.FacetFieldCountry, "国家/地区"},
+		{api.MediaTypeDrama, api.FacetFieldCountry, "国家/地区"},
 		{api.MediaTypeMovie, api.FacetFieldActor, "主演"},
 		{api.MediaTypeClip, api.FacetFieldActor, "出演"},
 	} {
