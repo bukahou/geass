@@ -118,6 +118,47 @@ func PageParams(limit *int, cursor *string) (page, pageSize int32) {
 	return int32(off/size) + 1, int32(size)
 }
 
+// StrictPageParams 同 PageParams, 但不合法的 limit / cursor 返回 400 (中文说明), ⛔ 不回落到默认值:
+//   - limit 不给 = 20; 给了必须在 1–50 之间
+//   - cursor 不给 = 第一页; 给了必须是 NextCursor 生成的 (能解开、offset > 0), 且 offset 是 limit 的整数倍
+//     (翻页时换了 limit, offset 换算成页码会落到别的位置, 那一页静默错开)
+//
+// ⚠️ 只给明确要求严格校验的端点用; 其余端点仍走 PageParams 的宽松约定 (坏游标从头开始、limit 越界按边界)。
+func StrictPageParams(limit *int, cursor *string) (page, pageSize int32, err error) {
+	size := defaultLimit
+	if limit != nil {
+		if *limit < 1 || *limit > maxLimit {
+			return 0, 0, BadRequest(fmt.Sprintf("limit 应在 1–%d 之间, 收到 %d", maxLimit, *limit))
+		}
+		size = *limit
+	}
+	off := 0
+	if cursor != nil {
+		o, ok := decodeOffsetCursorStrict(*cursor)
+		if !ok {
+			return 0, 0, BadRequest("cursor 无效: 只能用上一页响应里的 nextCursor")
+		}
+		if o%size != 0 {
+			return 0, 0, BadRequest("cursor 与 limit 不匹配: 翻页时 limit 要与取上一页时相同")
+		}
+		off = o
+	}
+	return int32(off/size) + 1, int32(size), nil
+}
+
+// decodeOffsetCursorStrict 解出 offset; 不是 EncodeOffsetCursor 生成的 (解不开、带别的字段、offset 越界) 时 ok=false。
+func decodeOffsetCursorStrict(cursor string) (int, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return 0, false
+	}
+	var p cursorPayload
+	if json.Unmarshal(b, &p) != nil || p.Key != "" || p.ID != 0 || p.Offset <= 0 || p.Offset > maxCursorOffset {
+		return 0, false
+	}
+	return p.Offset, true
+}
+
 // NextCursor 在"本页拿满了"时给出下一页游标; 否则返回空 (契约: 省略字段)。
 //
 // ⚠️ 判据是 got == limit 而不是 got > 0 —— 后者会在最后一页也给出游标,

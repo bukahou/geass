@@ -37,6 +37,10 @@ type Repository interface {
 	// ListFacetWorks 维度统计的素材: 这一维度有值的全部作品的窄行, 评分最高在前 (配图取最前且有图的那部)。
 	// 每个取值的作品数 = 拿它去对应的 ListBy<维度> 查到的总数 (两边共用 dimColumns 的匹配规则)。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListByFilter 组合筛选 (条件见 filterSource, 维度匹配同 dimColumns); 调用方先 filterSource.Validate。
+	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Movie, int64, error)
+	// CountFilterOptions 组合筛选各选项的作品数。⛔ 不缓存: 要与 ListByFilter 的总数实时一致。
+	CountFilterOptions(ctx context.Context) (shared.FilterCounts, error)
 
 	// 主创 / 地区筛选: 三者都是逗号分隔多值列, 有一项相等即算 (匹配规则见 dimColumns)。
 	ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error)
@@ -314,4 +318,20 @@ func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared
 // ListReleaseYearCounts 见接口注释。⛔ 表名是常量。
 func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
 	return shared.ListReleaseYearCounts(ctx, r.db, "movie")
+}
+
+// ============ 组合筛选 ============
+
+// filterSource 组合筛选的表与列 (有评分列, 可按评分排)。⛔ 全是常量 —— 会拼进 SQL。
+var filterSource = shared.FilterSource{Table: "movie", TagTable: "movie_tags", TagFK: "movie_id", Rating: true}
+
+// ListByFilter 见接口注释。
+func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Movie, int64, error) {
+	base := filterSource.Where(r.db.WithContext(ctx).Model(&Movie{}), r.db, dimColumns, f)
+	return r.listAndCount(base, offset, limit, filterSource.Order(f.Sort))
+}
+
+// CountFilterOptions 见接口注释。
+func (r *repository) CountFilterOptions(ctx context.Context) (shared.FilterCounts, error) {
+	return filterSource.CountFilterOptions(ctx, r.db)
 }

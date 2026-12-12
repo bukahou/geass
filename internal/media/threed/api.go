@@ -184,3 +184,24 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[thre
 	}
 	return connect.NewResponse(&threedv1.ListReleaseYearCountsResponse{Items: shared.YearCountsToProto(items)}), nil
 }
+
+// ============ 组合筛选 ============
+
+// ListByFilter 组合筛选: 条件在本类做不到 → InvalidArgument。
+func (a *API) ListByFilter(ctx context.Context, req *connect.Request[threedv1.ListByFilterRequest]) (*connect.Response[threedv1.ListByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&threedv1.ListByFilterResponse{Page: pageToProto(p)}), nil
+}
+
+// GetFilterCounts 组合筛选各选项的作品数。
+func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[threedv1.GetFilterCountsRequest]) (*connect.Response[threedv1.GetFilterCountsResponse], error) {
+	c, err := a.svc.GetFilterCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&threedv1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
+}

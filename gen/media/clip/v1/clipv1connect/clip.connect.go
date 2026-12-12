@@ -68,6 +68,12 @@ const (
 	// ClipServiceListFacetStatsProcedure is the fully-qualified name of the ClipService's
 	// ListFacetStats RPC.
 	ClipServiceListFacetStatsProcedure = "/media.clip.v1.ClipService/ListFacetStats"
+	// ClipServiceListByFilterProcedure is the fully-qualified name of the ClipService's ListByFilter
+	// RPC.
+	ClipServiceListByFilterProcedure = "/media.clip.v1.ClipService/ListByFilter"
+	// ClipServiceGetFilterCountsProcedure is the fully-qualified name of the ClipService's
+	// GetFilterCounts RPC.
+	ClipServiceGetFilterCountsProcedure = "/media.clip.v1.ClipService/GetFilterCounts"
 	// ClipServiceGetFacetSummaryProcedure is the fully-qualified name of the ClipService's
 	// GetFacetSummary RPC.
 	ClipServiceGetFacetSummaryProcedure = "/media.clip.v1.ClipService/GetFacetSummary"
@@ -101,6 +107,8 @@ type ClipServiceClient interface {
 	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
@@ -185,6 +193,18 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("ListFacetStats")),
 			connect.WithClientOptions(opts...),
 		),
+		listByFilter: connect.NewClient[v1.ListByFilterRequest, v1.ListByFilterResponse](
+			httpClient,
+			baseURL+ClipServiceListByFilterProcedure,
+			connect.WithSchema(clipServiceMethods.ByName("ListByFilter")),
+			connect.WithClientOptions(opts...),
+		),
+		getFilterCounts: connect.NewClient[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse](
+			httpClient,
+			baseURL+ClipServiceGetFilterCountsProcedure,
+			connect.WithSchema(clipServiceMethods.ByName("GetFilterCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		getFacetSummary: connect.NewClient[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse](
 			httpClient,
 			baseURL+ClipServiceGetFacetSummaryProcedure,
@@ -225,6 +245,8 @@ type clipServiceClient struct {
 	listByActor            *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
 	listUsedActors         *connect.Client[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse]
 	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
 	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
@@ -286,6 +308,16 @@ func (c *clipServiceClient) ListFacetStats(ctx context.Context, req *connect.Req
 	return c.listFacetStats.CallUnary(ctx, req)
 }
 
+// ListByFilter calls media.clip.v1.ClipService.ListByFilter.
+func (c *clipServiceClient) ListByFilter(ctx context.Context, req *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return c.listByFilter.CallUnary(ctx, req)
+}
+
+// GetFilterCounts calls media.clip.v1.ClipService.GetFilterCounts.
+func (c *clipServiceClient) GetFilterCounts(ctx context.Context, req *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return c.getFilterCounts.CallUnary(ctx, req)
+}
+
 // GetFacetSummary calls media.clip.v1.ClipService.GetFacetSummary.
 func (c *clipServiceClient) GetFacetSummary(ctx context.Context, req *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
 	return c.getFacetSummary.CallUnary(ctx, req)
@@ -325,6 +357,8 @@ type ClipServiceHandler interface {
 	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
@@ -405,6 +439,18 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("ListFacetStats")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clipServiceListByFilterHandler := connect.NewUnaryHandler(
+		ClipServiceListByFilterProcedure,
+		svc.ListByFilter,
+		connect.WithSchema(clipServiceMethods.ByName("ListByFilter")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clipServiceGetFilterCountsHandler := connect.NewUnaryHandler(
+		ClipServiceGetFilterCountsProcedure,
+		svc.GetFilterCounts,
+		connect.WithSchema(clipServiceMethods.ByName("GetFilterCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	clipServiceGetFacetSummaryHandler := connect.NewUnaryHandler(
 		ClipServiceGetFacetSummaryProcedure,
 		svc.GetFacetSummary,
@@ -453,6 +499,10 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 			clipServiceListUsedActorsHandler.ServeHTTP(w, r)
 		case ClipServiceListFacetStatsProcedure:
 			clipServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case ClipServiceListByFilterProcedure:
+			clipServiceListByFilterHandler.ServeHTTP(w, r)
+		case ClipServiceGetFilterCountsProcedure:
+			clipServiceGetFilterCountsHandler.ServeHTTP(w, r)
 		case ClipServiceGetFacetSummaryProcedure:
 			clipServiceGetFacetSummaryHandler.ServeHTTP(w, r)
 		case ClipServiceIncrementViewCountProcedure:
@@ -512,6 +562,14 @@ func (UnimplementedClipServiceHandler) ListUsedActors(context.Context, *connect.
 
 func (UnimplementedClipServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedClipServiceHandler) ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListByFilter is not implemented"))
+}
+
+func (UnimplementedClipServiceHandler) GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.GetFilterCounts is not implemented"))
 }
 
 func (UnimplementedClipServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {

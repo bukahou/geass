@@ -10,6 +10,7 @@ import (
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
 // fakeAnimeQuery 记下 Query 送下去的请求; 回一页「完结与连载混在一起」的结果与总数 37。
@@ -74,5 +75,38 @@ func TestAnime组合筛选_完结交给下游且带总数(t *testing.T) {
 	}
 	if page.Total == nil || *page.Total != 37 {
 		t.Fatalf("不带筛选也给 total, 实际 %v", page.Total)
+	}
+}
+
+// ⛔ 不认识的 order、越界的 limit、不是 nextCursor 的 cursor、超过上限的数组一律 400, 不回落到默认值;
+// 都在取数之前 (media 为 nil, 打下游就 panic)。
+func TestAnime组合筛选_不合法参数400(t *testing.T) {
+	h := &Handler{}
+	popular := api.AnimeQueryV2InputOrder("popular")
+	other := shared.EncodeOffsetCursor(20)
+	many := make([]int64, maxAnimeQueryItems+1)
+	manyYears := make([]int, maxAnimeQueryItems+1)
+	for name, in := range map[string]api.AnimeQueryV2Input{
+		"不认识的 order":  {Order: &popular},
+		"limit 0":     {Limit: ptr(0)},
+		"limit 51":    {Limit: ptr(51)},
+		"乱写的 cursor":  {Cursor: ptr("abc")},
+		"翻页时换了 limit": {Limit: ptr(30), Cursor: &other},
+		"tagIds 超过上限": {TagIds: &many},
+		"years 超过上限":  {Years: &manyYears},
+	} {
+		in := in
+		if _, err := h.QueryAnimeV2(context.Background(), api.QueryAnimeV2RequestObject{Body: &in}); code(t, err) != connect.CodeInvalidArgument {
+			t.Errorf("%s 应 400, 实际 %v", name, err)
+		}
+	}
+}
+
+// 合法的翻页照常: 上一页的 nextCursor 原样带回 = 下一页 (page 2)。
+func TestAnime组合筛选_合法翻页(t *testing.T) {
+	cur := shared.EncodeOffsetCursor(20)
+	fake, _ := queryAnime(t, api.AnimeQueryV2Input{Limit: ptr(20), Cursor: &cur})
+	if fake.got.GetPage() != 2 || fake.got.GetPageSize() != 20 {
+		t.Fatalf("应取第 2 页 (每页 20), 实际 page=%d size=%d", fake.got.GetPage(), fake.got.GetPageSize())
 	}
 }

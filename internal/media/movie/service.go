@@ -59,6 +59,10 @@ type Service interface {
 
 	// ListFacetStats 维度取值 + 作品数 + 配图完整 URL (见 shared.AggregateFacetStats); limit <= 0 = 全部。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	// ListByFilter 组合筛选; 条件在本类做不到 (矛盾 / 没有的维度或排序) 返回 shared.ErrFilterInvalid / ErrDimUnsupported。
+	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
+	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
+	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -282,4 +286,21 @@ func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount
 // ListFacetStats 见接口注释。
 func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
 	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
+
+// ============ 组合筛选 ============
+
+// ListByFilter 见接口注释: 先判条件, 再走统一分页。
+func (s *service) ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error) {
+	if err := filterSource.Validate(dimColumns, f); err != nil {
+		return nil, err
+	}
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Movie, int64, error) {
+		return s.repo.ListByFilter(ctx, f, offset, limit)
+	})
+}
+
+// GetFilterCounts 透传 repo。
+func (s *service) GetFilterCounts(ctx context.Context) (shared.FilterCounts, error) {
+	return s.repo.CountFilterOptions(ctx)
 }

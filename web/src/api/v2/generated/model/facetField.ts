@@ -15,7 +15,8 @@
  * 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
  *
  * ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
- * 同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+ * 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
+ * 响应里只有 filter-options 的 facets 会给它, 详情页不给。
  * 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
  * (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
  *

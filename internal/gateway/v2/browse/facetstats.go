@@ -220,7 +220,7 @@ func summaryDim(mt api.MediaType, f api.FacetField, value string) (facetv1.Dim, 
 	}
 	dim, ok := privateFacetDim(mt, f)
 	if !ok {
-		return 0, nil, shared.BadRequest(fmt.Sprintf("不支持的维度说明: %s 没有 %s (只有私密类型的人名 / 厂牌 / 系列 / 题材维度)", mt, f))
+		return 0, nil, shared.BadRequest(fmt.Sprintf("不支持的维度说明: %s 没有 %s (只有私密类型的人名 / 厂牌 / 品牌 / 系列 / 题材维度)", mt, f))
 	}
 	return dim, nil, nil
 }

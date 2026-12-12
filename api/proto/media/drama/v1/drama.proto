@@ -270,6 +270,19 @@ message DecrementFavoriteCountResponse {}
 // DramaService 是 drama 资源的 gRPC 服务定义, 跟 Go internal/media/drama.Service 1:1 映射。
 //
 // 16 个 RPC (anime 的 17 减 ListByStudio/ListBySeason, 加 ListByCountry):
+// ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
+// 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
+message ListByFilterRequest {
+  media.facet.v1.Filter filter = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByFilterResponse { Page page = 1; }
+
+// GetFilterCounts: 组合筛选各选项的作品数 (按全部作品算, 不随筛选条件变; 每个数等于同一条件下 ListByFilter 的总数)。
+message GetFilterCountsRequest {}
+message GetFilterCountsResponse { media.facet.v1.FilterCounts counts = 1; }
+
 service DramaService {
   // 单条 (含详情) 与批量主体
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
@@ -298,6 +311,8 @@ service DramaService {
   // 统计
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各首播年份的作品数
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);                      // 维度取值 + 作品数 + 配图
+  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
+  rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
 
   // 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
   rpc ListEpisodeURLs(ListEpisodeURLsRequest) returns (ListEpisodeURLsResponse);

@@ -250,6 +250,19 @@ message DecrementFavoriteCountResponse {}
 // ============ Service ============
 
 // UraAnimeService 15 个 RPC (跟 Go internal/media/uraanime.Service 1:1 映射)。
+// ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
+// 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
+message ListByFilterRequest {
+  media.facet.v1.Filter filter = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByFilterResponse { Page page = 1; }
+
+// GetFilterCounts: 组合筛选各选项的作品数 (按全部作品算, 不随筛选条件变; 每个数等于同一条件下 ListByFilter 的总数)。
+message GetFilterCountsRequest {}
+message GetFilterCountsResponse { media.facet.v1.FilterCounts counts = 1; }
+
 service UraAnimeService {
   // 单条
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
@@ -277,6 +290,8 @@ service UraAnimeService {
 
   // 维度统计
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
+  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
+  rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 

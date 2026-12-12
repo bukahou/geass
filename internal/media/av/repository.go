@@ -42,6 +42,10 @@ type Repository interface {
 	ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error)
 	// ListFacetWorks 维度统计的素材: 这一维度有值的全部作品的窄行, 最新发布在前。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListByFilter 组合筛选 (条件见 filterSource, 维度匹配同 dimColumns); 调用方先 filterSource.Validate。
+	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*AV, int64, error)
+	// CountFilterOptions 组合筛选各选项的作品数。⛔ 不缓存: 要与 ListByFilter 的总数实时一致。
+	CountFilterOptions(ctx context.Context) (shared.FilterCounts, error)
 	// ListSummaryWorks 匹配 value 的全部作品的窄行 (条件与 ListBy<维度> 相同)。
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
 	// TagCountsOfIDs 这些作品身上的标签 + 作品数 (count DESC, tag_id ASC)。
@@ -451,4 +455,20 @@ func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64)
 // ListReleaseYearCounts 见接口注释。
 func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
 	return shared.ListReleaseYearCounts(ctx, r.db, "av")
+}
+
+// ============ 组合筛选 ============
+
+// filterSource 组合筛选的表与列 (没有评分列)。⛔ 全是常量 —— 会拼进 SQL。
+var filterSource = shared.FilterSource{Table: "av", TagTable: "av_tags", TagFK: "av_id", Rating: false}
+
+// ListByFilter 见接口注释。
+func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*AV, int64, error) {
+	base := filterSource.Where(r.db.WithContext(ctx).Model(&AV{}), r.db, dimColumns, f)
+	return r.listAndCount(base, offset, limit, filterSource.Order(f.Sort))
+}
+
+// CountFilterOptions 见接口注释。
+func (r *repository) CountFilterOptions(ctx context.Context) (shared.FilterCounts, error) {
+	return filterSource.CountFilterOptions(ctx, r.db)
 }

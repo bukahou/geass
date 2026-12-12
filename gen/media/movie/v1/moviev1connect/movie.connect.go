@@ -95,6 +95,12 @@ const (
 	// MovieServiceListFacetStatsProcedure is the fully-qualified name of the MovieService's
 	// ListFacetStats RPC.
 	MovieServiceListFacetStatsProcedure = "/media.movie.v1.MovieService/ListFacetStats"
+	// MovieServiceListByFilterProcedure is the fully-qualified name of the MovieService's ListByFilter
+	// RPC.
+	MovieServiceListByFilterProcedure = "/media.movie.v1.MovieService/ListByFilter"
+	// MovieServiceGetFilterCountsProcedure is the fully-qualified name of the MovieService's
+	// GetFilterCounts RPC.
+	MovieServiceGetFilterCountsProcedure = "/media.movie.v1.MovieService/GetFilterCounts"
 	// MovieServiceIncrementViewCountProcedure is the fully-qualified name of the MovieService's
 	// IncrementViewCount RPC.
 	MovieServiceIncrementViewCountProcedure = "/media.movie.v1.MovieService/IncrementViewCount"
@@ -133,6 +139,8 @@ type MovieServiceClient interface {
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -258,6 +266,18 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(movieServiceMethods.ByName("ListFacetStats")),
 			connect.WithClientOptions(opts...),
 		),
+		listByFilter: connect.NewClient[v1.ListByFilterRequest, v1.ListByFilterResponse](
+			httpClient,
+			baseURL+MovieServiceListByFilterProcedure,
+			connect.WithSchema(movieServiceMethods.ByName("ListByFilter")),
+			connect.WithClientOptions(opts...),
+		),
+		getFilterCounts: connect.NewClient[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse](
+			httpClient,
+			baseURL+MovieServiceGetFilterCountsProcedure,
+			connect.WithSchema(movieServiceMethods.ByName("GetFilterCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+MovieServiceIncrementViewCountProcedure,
@@ -299,6 +319,8 @@ type movieServiceClient struct {
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -394,6 +416,16 @@ func (c *movieServiceClient) ListFacetStats(ctx context.Context, req *connect.Re
 	return c.listFacetStats.CallUnary(ctx, req)
 }
 
+// ListByFilter calls media.movie.v1.MovieService.ListByFilter.
+func (c *movieServiceClient) ListByFilter(ctx context.Context, req *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return c.listByFilter.CallUnary(ctx, req)
+}
+
+// GetFilterCounts calls media.movie.v1.MovieService.GetFilterCounts.
+func (c *movieServiceClient) GetFilterCounts(ctx context.Context, req *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return c.getFilterCounts.CallUnary(ctx, req)
+}
+
 // IncrementViewCount calls media.movie.v1.MovieService.IncrementViewCount.
 func (c *movieServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -436,6 +468,8 @@ type MovieServiceHandler interface {
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	// 统计变更
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -557,6 +591,18 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(movieServiceMethods.ByName("ListFacetStats")),
 		connect.WithHandlerOptions(opts...),
 	)
+	movieServiceListByFilterHandler := connect.NewUnaryHandler(
+		MovieServiceListByFilterProcedure,
+		svc.ListByFilter,
+		connect.WithSchema(movieServiceMethods.ByName("ListByFilter")),
+		connect.WithHandlerOptions(opts...),
+	)
+	movieServiceGetFilterCountsHandler := connect.NewUnaryHandler(
+		MovieServiceGetFilterCountsProcedure,
+		svc.GetFilterCounts,
+		connect.WithSchema(movieServiceMethods.ByName("GetFilterCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	movieServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		MovieServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -613,6 +659,10 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 			movieServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case MovieServiceListFacetStatsProcedure:
 			movieServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case MovieServiceListByFilterProcedure:
+			movieServiceListByFilterHandler.ServeHTTP(w, r)
+		case MovieServiceGetFilterCountsProcedure:
+			movieServiceGetFilterCountsHandler.ServeHTTP(w, r)
 		case MovieServiceIncrementViewCountProcedure:
 			movieServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case MovieServiceIncrementFavoriteCountProcedure:
@@ -698,6 +748,14 @@ func (UnimplementedMovieServiceHandler) ListReleaseYearCounts(context.Context, *
 
 func (UnimplementedMovieServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedMovieServiceHandler) ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByFilter is not implemented"))
+}
+
+func (UnimplementedMovieServiceHandler) GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.GetFilterCounts is not implemented"))
 }
 
 func (UnimplementedMovieServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
