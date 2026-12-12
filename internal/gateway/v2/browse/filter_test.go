@@ -213,7 +213,7 @@ func Test筛选项_由计数拼出(t *testing.T) {
 		return o
 	}
 	movie := options(api.MediaTypeMovie, counts)
-	if movie.Years == nil || movie.Years.Unit != api.BrowseYearOptionsUnitDecade {
+	if movie.Years == nil || movie.Years.Unit != api.BrowseYearUnitDecade {
 		t.Fatalf("movie 应按年代, 实际 %+v", movie.Years)
 	}
 	wantDecades := []api.BrowseYearOption{{Value: 1970, Count: 1}, {Value: 1990, Count: 3}, {Value: 2020, Count: 19}}
@@ -226,7 +226,7 @@ func Test筛选项_由计数拼出(t *testing.T) {
 	if movie.UntaggedCount != 4 || len(movie.Orders) != 3 || movie.Orders[2].Label != "评分最高" {
 		t.Errorf("没有题材 / 排序不对: %+v", movie)
 	}
-	if len(movie.Facets) != 3 || movie.Facets[0].Selection != api.BrowseFacetOptionSelectionSingle || movie.Facets[0].Label != "导演" {
+	if len(movie.Facets) != 3 || movie.Facets[0].Selection != api.BrowseFacetSelectionSingle || movie.Facets[0].Label != "导演" {
 		t.Errorf("维度不对: %+v", movie.Facets)
 	}
 
@@ -234,7 +234,7 @@ func Test筛选项_由计数拼出(t *testing.T) {
 		t.Errorf("movie 不该有完结状态项, 实际 %+v", movie.Completion)
 	}
 	av := options(api.MediaTypeAv, counts)
-	if av.Years == nil || av.Years.Unit != api.BrowseYearOptionsUnitYear || len(av.Years.Items) != 5 || av.Years.Items[4] != (api.BrowseYearOption{Value: 2026, Count: 15}) {
+	if av.Years == nil || av.Years.Unit != api.BrowseYearUnitYear || len(av.Years.Items) != 5 || av.Years.Items[4] != (api.BrowseYearOption{Value: 2026, Count: 15}) {
 		t.Errorf("av 应按单年原样给, 实际 %+v", av.Years)
 	}
 	clip := options(api.MediaTypeClip, counts)
@@ -261,7 +261,7 @@ func Test筛选项_由计数拼出(t *testing.T) {
 			t.Errorf("%s: 下游没给完结部数时应报错", mt)
 		}
 	}
-	if o := options(api.MediaTypeAnime, withDone); len(o.Facets) != 1 || o.Facets[0].Label != "工作室" || o.Years == nil || o.Years.Unit != api.BrowseYearOptionsUnitYear {
+	if o := options(api.MediaTypeAnime, withDone); len(o.Facets) != 1 || o.Facets[0].Label != "工作室" || o.Years == nil || o.Years.Unit != api.BrowseYearUnitYear {
 		t.Errorf("anime: 维度只有工作室、按单年, 实际 %+v", o)
 	}
 }

@@ -10,14 +10,13 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { BrowseYearOption } from './browseYearOption';
-import type { BrowseYearOptionsUnit } from './browseYearOptionsUnit';
+import type { BrowseYearUnit } from './browseYearUnit';
 
 /**
  * 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
  */
 export interface BrowseYearOptions {
-  /** year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。 */
-  unit: BrowseYearOptionsUnit;
+  unit: BrowseYearUnit;
   /** 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。 */
   items: BrowseYearOption[];
   /** 没有发行日的部数 (0 也给)。 */

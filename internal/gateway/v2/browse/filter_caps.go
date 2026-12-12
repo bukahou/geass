@@ -296,7 +296,7 @@ func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, name
 	}
 	for _, f := range c.facets {
 		out.Facets = append(out.Facets, api.BrowseFacetOption{
-			Field: f, Label: shared.FacetLabel(mt, f), Selection: api.BrowseFacetOptionSelectionSingle,
+			Field: f, Label: shared.FacetLabel(mt, f), Selection: api.BrowseFacetSelectionSingle,
 		})
 	}
 	return out, nil
@@ -304,9 +304,9 @@ func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, name
 
 // yearOptions 年份或年代的部数 (升序, 只列有作品的)。年代 = 这十年各年部数之和, 与请求里年代的展开同一个规则。
 func (c filterCaps) yearOptions(counts *facetv1.FilterCounts) *api.BrowseYearOptions {
-	unit := api.BrowseYearOptionsUnitYear
+	unit := api.BrowseYearUnitYear
 	if c.years == yearsByDecade {
-		unit = api.BrowseYearOptionsUnitDecade
+		unit = api.BrowseYearUnitDecade
 	}
 	items := []api.BrowseYearOption{}
 	for _, y := range counts.GetYears() {
