@@ -111,7 +111,7 @@ func avProfile(a *avv1.AV) profile {
 	b.text(api.DetailInfoKeyCode, a.GetCode(), "")
 	b.multi(api.DetailInfoKeyActress, api.DetailInfoKindText, a.GetActress(), api.FacetFieldActress)
 	b.text(api.DetailInfoKeyMaker, a.GetMaker(), api.FacetFieldMaker)
-	b.text(api.DetailInfoKeyLabel, a.GetLabel(), "")
+	b.text(api.DetailInfoKeyLabel, a.GetLabel(), api.FacetFieldLabel)
 	b.text(api.DetailInfoKeySeries, a.GetSeries(), api.FacetFieldSeries)
 	b.text(api.DetailInfoKeyDirector, a.GetDirector(), api.FacetFieldDirector)
 	b.date(api.DetailInfoKeyReleased, a.GetReleaseDate())
@@ -126,7 +126,7 @@ func avProfile(a *avv1.AV) profile {
 func uraAnimeProfile(u *uraanimev1.UraAnime) profile {
 	b := infoBuilder{mt: api.MediaTypeUraanime}
 	b.text(api.DetailInfoKeyMaker, u.GetMaker(), api.FacetFieldMaker)
-	b.text(api.DetailInfoKeyLabel, u.GetLabel(), "")
+	b.text(api.DetailInfoKeyLabel, u.GetLabel(), api.FacetFieldLabel)
 	b.text(api.DetailInfoKeySeries, u.GetSeries(), api.FacetFieldSeries)
 	b.count(api.DetailInfoKeyVolume, u.GetVolume())
 	b.date(api.DetailInfoKeyReleased, u.GetReleaseDate())

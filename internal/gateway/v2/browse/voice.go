@@ -245,7 +245,7 @@ func (h *Handler) GetVoiceRelated(ctx context.Context, req api.GetVoiceRelatedRe
 
 	gs := []group{
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeVoice, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
