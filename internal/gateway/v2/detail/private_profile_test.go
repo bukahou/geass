@@ -10,7 +10,7 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 )
 
-// ⭐ AV: 行的顺序、主演多值且可点 (actress)、厂牌 / 系列可点、品牌 / 导演不可点 (by-facet 不支持)、片长按分钟。
+// ⭐ AV: 行的顺序、主演多值且可点 (actress)、厂牌 / 品牌 / 系列可点、导演不可点 (by-facet 不支持)、片长按分钟。
 // 演职员: 主演的身份是 actor, 跳转维度是 actress (av 的人名维度)。
 func Test资料_AV(t *testing.T) {
 	a := &avv1.AV{
@@ -22,7 +22,7 @@ func Test资料_AV(t *testing.T) {
 		{key: api.DetailInfoKeyCode, kind: api.DetailInfoKindText, value: "SSIS-936"},
 		{key: api.DetailInfoKeyActress, kind: api.DetailInfoKindText, value: "鷲尾めい", values: 2, facet: api.FacetFieldActress},
 		{key: api.DetailInfoKeyMaker, kind: api.DetailInfoKindText, value: "S1", facet: api.FacetFieldMaker},
-		{key: api.DetailInfoKeyLabel, kind: api.DetailInfoKindText, value: "S1 NO.1 STYLE"},
+		{key: api.DetailInfoKeyLabel, kind: api.DetailInfoKindText, value: "S1 NO.1 STYLE", facet: api.FacetFieldLabel},
 		{key: api.DetailInfoKeySeries, kind: api.DetailInfoKindText, value: "系列", facet: api.FacetFieldSeries},
 		{key: api.DetailInfoKeyDirector, kind: api.DetailInfoKindText, value: "導演"},
 		{key: api.DetailInfoKeyReleased, kind: api.DetailInfoKindDate, value: "2023-11-07"},
@@ -37,12 +37,12 @@ func Test资料_AV(t *testing.T) {
 	}
 }
 
-// 里番: 制作 / 系列可点, 卷号是整数行, 没有演职员; 3D: 工作室 / 系列可点; 短剧: 出演可点、不给发行日。
+// 里番: 制作 / 品牌 / 系列可点, 卷号是整数行, 没有演职员; 3D: 工作室 / 系列可点; 短剧: 出演可点、不给发行日。
 func Test资料_里番_3D_短剧(t *testing.T) {
 	u := uraAnimeProfile(&uraanimev1.UraAnime{Maker: "M", Label: "L", Series: "S", Volume: 2, Duration: 25, Resolution: "1080p"})
 	assertRows(t, u.info, []rowView{
 		{key: api.DetailInfoKeyMaker, kind: api.DetailInfoKindText, value: "M", facet: api.FacetFieldMaker},
-		{key: api.DetailInfoKeyLabel, kind: api.DetailInfoKindText, value: "L"},
+		{key: api.DetailInfoKeyLabel, kind: api.DetailInfoKindText, value: "L", facet: api.FacetFieldLabel},
 		{key: api.DetailInfoKeySeries, kind: api.DetailInfoKindText, value: "S", facet: api.FacetFieldSeries},
 		{key: api.DetailInfoKeyVolume, kind: api.DetailInfoKindCount, value: "2"},
 		{key: api.DetailInfoKeyRuntime, kind: api.DetailInfoKindMinutes, value: "25"},

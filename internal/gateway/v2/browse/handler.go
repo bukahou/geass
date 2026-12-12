@@ -71,7 +71,7 @@ func (h *Handler) GetAnimeRelated(ctx context.Context, req api.GetAnimeRelatedRe
 
 	gs := []group{
 		{
-			key: "sameSeason", label: "同一季度", value: season,
+			key: "sameSeason", value: season,
 			field: api.FacetFieldSeason, typ: api.MediaTypeAnime,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if season == "" {
@@ -86,7 +86,7 @@ func (h *Handler) GetAnimeRelated(ctx context.Context, req api.GetAnimeRelatedRe
 			},
 		},
 		{
-			key: "sameStudio", label: "同一工作室", value: studio,
+			key: "sameStudio", value: studio,
 			field: api.FacetFieldStudio, typ: api.MediaTypeAnime,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Anime.ListByStudio(ctx, client.NewMediaRequest(ctx,
@@ -98,7 +98,7 @@ func (h *Handler) GetAnimeRelated(ctx context.Context, req api.GetAnimeRelatedRe
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeAnime, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -139,7 +139,7 @@ func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRe
 
 	gs := []group{
 		{
-			key: "sameActor", label: "同一主演", value: actor,
+			key: "sameActor", value: actor,
 			field: api.FacetFieldActor, typ: api.MediaTypeMovie,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Movie.ListByActor(ctx, client.NewMediaRequest(ctx,
@@ -151,7 +151,7 @@ func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRe
 			},
 		},
 		{
-			key: "sameDirector", label: "同一导演", value: director,
+			key: "sameDirector", value: director,
 			field: api.FacetFieldDirector, typ: api.MediaTypeMovie,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Movie.ListByDirector(ctx, client.NewMediaRequest(ctx,
@@ -163,7 +163,7 @@ func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRe
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeMovie, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -178,7 +178,7 @@ func (h *Handler) GetMovieRelated(ctx context.Context, req api.GetMovieRelatedRe
 			},
 		},
 		{
-			key: "sameCountry", label: "同一国家", value: country,
+			key: "sameCountry", value: country,
 			field: api.FacetFieldCountry, typ: api.MediaTypeMovie,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Movie.ListByCountry(ctx, client.NewMediaRequest(ctx,
@@ -214,7 +214,7 @@ func (h *Handler) GetDramaRelated(ctx context.Context, req api.GetDramaRelatedRe
 
 	gs := []group{
 		{
-			key: "sameCountry", label: "同一国家", value: country,
+			key: "sameCountry", value: country,
 			field: api.FacetFieldCountry, typ: api.MediaTypeDrama,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Drama.ListByCountry(ctx, client.NewMediaRequest(ctx,
@@ -226,7 +226,7 @@ func (h *Handler) GetDramaRelated(ctx context.Context, req api.GetDramaRelatedRe
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeDrama, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -271,7 +271,7 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 
 	gs := []group{
 		{
-			key: "sameActress", label: "同一演员", value: actress,
+			key: "sameActress", value: actress,
 			field: api.FacetFieldActress, typ: api.MediaTypeAv,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Av.ListByActress(ctx, client.NewMediaRequest(ctx,
@@ -283,7 +283,7 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 			},
 		},
 		{
-			key: "sameMaker", label: "同一片商", value: maker,
+			key: "sameMaker", value: maker,
 			field: api.FacetFieldMaker, typ: api.MediaTypeAv,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Av.ListByMaker(ctx, client.NewMediaRequest(ctx,
@@ -295,7 +295,7 @@ func (h *Handler) GetAvRelated(ctx context.Context, req api.GetAvRelatedRequestO
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeAv, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -340,8 +340,8 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 	gs := []group{
 		{
 			// ⭐ 2026-09-12 由 sameStudio 改为 sameMaker, 与 av 那一组对齐
-			// (av 早就是 sameMaker/「同一片商」) —— 里番这一列装的一直是发行商。
-			key: "sameMaker", label: "同一片商", value: maker,
+			// (av 早就是 sameMaker) —— 里番这一列装的一直是发行商。
+			key: "sameMaker", value: maker,
 			field: api.FacetFieldMaker, typ: api.MediaTypeUraanime,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.UraAnime.ListByMaker(ctx, client.NewMediaRequest(ctx,
@@ -353,7 +353,7 @@ func (h *Handler) GetUraanimeRelated(ctx context.Context, req api.GetUraanimeRel
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeUraanime, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -398,7 +398,7 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 
 	gs := []group{
 		{
-			key: "sameStudio", label: "同一社团", value: studio,
+			key: "sameStudio", value: studio,
 			field: api.FacetFieldStudio, typ: api.MediaTypeThreed,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Threed.ListByStudio(ctx, client.NewMediaRequest(ctx,
@@ -410,7 +410,7 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 			},
 		},
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeThreed, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -459,7 +459,7 @@ func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequ
 
 	gs := []group{
 		{
-			key: "sameTags", label: "同题材", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
+			key: "sameTags", value: tagLabel(h.tagNames(ctx, tagIDs), len(tagIDs)),
 			field: api.FacetFieldTag, typ: api.MediaTypeClip, values: int64sToStrs(tagIDs),
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				if len(tagIDs) == 0 {
@@ -496,7 +496,7 @@ func (h *Handler) GetAlbumRelated(ctx context.Context, req api.GetAlbumRelatedRe
 
 	gs := []group{
 		{
-			key: "sameArtist", label: "同一歌手", value: artist,
+			key: "sameArtist", value: artist,
 			field: api.FacetFieldArtist, typ: api.MediaTypeAlbum,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Music.ListAlbumsByArtist(ctx, client.NewMediaRequest(ctx,
@@ -508,7 +508,7 @@ func (h *Handler) GetAlbumRelated(ctx context.Context, req api.GetAlbumRelatedRe
 			},
 		},
 		{
-			key: "sameCategory", label: "同一分类", value: category,
+			key: "sameCategory", value: category,
 			field: api.FacetFieldCategory, typ: api.MediaTypeAlbum,
 			fetch: func(ctx context.Context) ([]api.MediaCard, error) {
 				r, err := h.media.Music.ListAlbumsByCategory(ctx, client.NewMediaRequest(ctx,

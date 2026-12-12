@@ -994,7 +994,7 @@ paths:
       - bearerAuth: []
       operationId: getMovieRelated
       tags: [browse]
-      summary: 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+      summary: 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -1008,7 +1008,7 @@ paths:
       - bearerAuth: []
       operationId: getDramaRelated
       tags: [browse]
-      summary: 相关 —— 同国家 / 同题材
+      summary: 相关 —— 同一国家/地区 / 同题材
       description: |
         ⛔ 【无"同主演 / 同导演"】: 站内仅 4 部剧、3 个导演, 样本太小,
         且下游无对应 RPC。⇒ 等剧集数量上来再补, ⛔ 不为 4 部作品加两个 RPC。
@@ -1035,7 +1035,7 @@ paths:
     get:
       operationId: getAvRelated
       tags: [browse]
-      summary: 相关 —— 同女优 / 同片商 / 同题材
+      summary: 相关 —— 同一主演 / 同一厂牌 / 同题材
       description: |
         ⚠️ 需登录 + content:adult
         ⛔ 【无"同系列"】: 实测 62 部有系列值, 却分布在 61 个不同系列里
@@ -1050,7 +1050,7 @@ paths:
     get:
       operationId: getUraanimeRelated
       tags: [browse]
-      summary: 相关 —— 同一片商 / 同题材
+      summary: 相关 —— 同一制作 / 同题材
       description: |
         ⚠️ 需登录 + content:adult
         ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
@@ -2734,8 +2734,9 @@ components:
         响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 
         ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-        出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-        响应里只有 filter-options 的 facets 会给它, 详情页不给。
+        出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+        响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+        (value 是库里的原串, 原样交给 by-facet field=label)。
         它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
         (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 
@@ -3883,7 +3884,12 @@ components:
       required: [key, label, value, facet, items]
       properties:
         key:   { type: string, description: 'sameStudio | sameActor | sameTags …' }
-        label: { type: string, description: '展示名: 同一工作室' }
+        label:
+          type: string
+          description: |
+            展示名。维度组 = 「同一」+ 这一类下这个维度的叫法 (与详情 DetailFacet.label、filter-options 的 facets[].label 同一张表),
+            如 anime 同一工作室、av 同一主演 / 同一厂牌、uraanime 同一制作、threed 同一社团、movie / drama 同一国家/地区;
+            题材组 (sameTags) 是「同题材」。
         value:
           type: string
           description: |

@@ -41,10 +41,9 @@ import (
 // relatedMax 每组最多给多少张卡。10 张够铺满一屏横向货架, 再多客户端也不滚。
 const relatedMax = 10
 
-// group 是构造中的一个维度组。
+// group 是构造中的一个维度组。组名不在这里写, 由 relatedGroupLabel 按 (typ, field) 派生。
 type group struct {
 	key   string // sameStudio / sameActor / …
-	label string // 同一工作室
 	value string // WHITE FOX
 	field api.FacetField
 	typ   api.MediaType
@@ -115,10 +114,19 @@ func buildGroups(ctx context.Context, self int64, gs []group) (api.RelatedResult
 			facet.Value = strings.Join(g.values, ",")
 		}
 		out.Groups = append(out.Groups, api.RelatedGroup{
-			Key: g.key, Label: g.label, Value: g.value, Facet: facet, Items: cards,
+			Key: g.key, Label: relatedGroupLabel(g.typ, g.field), Value: g.value, Facet: facet, Items: cards,
 		})
 	}
 	return out, nil
+}
+
+// relatedGroupLabel 组名: 维度组 = 「同一」+ 这一类下维度的叫法 (shared.FacetLabel, 与详情 chip、筛选项同一张表);
+// 题材组叫「同题材」(它是一组标签的交集, 不是某一个取值)。
+func relatedGroupLabel(mt api.MediaType, f api.FacetField) string {
+	if f == api.FacetFieldTag {
+		return "同题材"
+	}
+	return "同一" + shared.FacetLabel(mt, f)
 }
 
 // excludeSelf 从结果里剔除当前作品自身 —— "相关"里出现自己是没有意义的。

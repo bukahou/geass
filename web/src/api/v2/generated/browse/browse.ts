@@ -440,7 +440,7 @@ export const getAnimeRelated = (
       options);
     }
   /**
- * @summary 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+ * @summary 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
  */
 export const getMovieRelated = (
     id: number,
@@ -453,7 +453,7 @@ export const getMovieRelated = (
   /**
  * ⛔ 【无"同主演 / 同导演"】: 站内仅 4 部剧、3 个导演, 样本太小,
  * 且下游无对应 RPC。⇒ 等剧集数量上来再补, ⛔ 不为 4 部作品加两个 RPC。
- * @summary 相关 —— 同国家 / 同题材
+ * @summary 相关 —— 同一国家/地区 / 同题材
  */
 export const getDramaRelated = (
     id: number,
@@ -479,7 +479,7 @@ export const getAlbumRelated = (
  * ⛔ 【无"同系列"】: 实测 62 部有系列值, 却分布在 61 个不同系列里
  * (平均 1.0 部) —— 这个字段在站内实际上是"作品别名"而不是"系列",
  * 做成维度只会得到空列表。
- * @summary 相关 —— 同女优 / 同片商 / 同题材
+ * @summary 相关 —— 同一主演 / 同一厂牌 / 同题材
  */
 export const getAvRelated = (
     id: number,
@@ -492,7 +492,7 @@ export const getAvRelated = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
- * @summary 相关 —— 同一片商 / 同题材
+ * @summary 相关 —— 同一制作 / 同题材
  */
 export const getUraanimeRelated = (
     id: number,

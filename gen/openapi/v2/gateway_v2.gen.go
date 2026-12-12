@@ -814,8 +814,9 @@ type BrowseFacetFilter struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -844,8 +845,9 @@ type BrowseFacetOption struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -1077,8 +1079,9 @@ type Credit struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -1121,8 +1124,9 @@ type DetailFacet struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -1178,8 +1182,9 @@ type DetailInfoRow struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -1393,8 +1398,9 @@ type Facet struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -1475,8 +1481,9 @@ type Facet struct {
 // 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 //
 // ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+// (value 是库里的原串, 原样交给 by-facet field=label)。
 // 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 // (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 //
@@ -1527,8 +1534,9 @@ type FacetTotal struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
-	// 响应里只有 filter-options 的 facets 会给它, 详情页不给。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
 	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
@@ -2273,7 +2281,9 @@ type RelatedGroup struct {
 	// Key sameStudio | sameActor | sameTags …
 	Key string `json:"key"`
 
-	// Label 展示名: 同一工作室
+	// Label 展示名。维度组 = 「同一」+ 这一类下这个维度的叫法 (与详情 DetailFacet.label、filter-options 的 facets[].label 同一张表),
+	// 如 anime 同一工作室、av 同一主演 / 同一厂牌、uraanime 同一制作、threed 同一社团、movie / drama 同一国家/地区;
+	// 题材组 (sameTags) 是「同题材」。
 	Label string `json:"label"`
 
 	// Value 展示用的组标题, 如 "WHITE FOX"。⛔ 不要拿它去查 —— 查用 facet.value。
@@ -3444,7 +3454,7 @@ type ServerInterface interface {
 	// av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
 	// (GET /api/v2/browse/av/actresses)
 	ListAvActresses(w http.ResponseWriter, r *http.Request, params ListAvActressesParams)
-	// 相关 —— 同女优 / 同片商 / 同题材
+	// 相关 —— 同一主演 / 同一厂牌 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -3453,7 +3463,7 @@ type ServerInterface interface {
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 相关 —— 同国家 / 同题材
+	// 相关 —— 同一国家/地区 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
@@ -3465,7 +3475,7 @@ type ServerInterface interface {
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
 	// (GET /api/v2/browse/library)
 	GetLibraryOverview(w http.ResponseWriter, r *http.Request)
-	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+	// 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 全部歌曲 —— 游标分页
@@ -3486,7 +3496,7 @@ type ServerInterface interface {
 	// 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
 	// (POST /api/v2/browse/uraanime/series-query)
 	QueryUraanimeSeries(w http.ResponseWriter, r *http.Request)
-	// 相关 —— 同一片商 / 同题材
+	// 相关 —— 同一制作 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 全部音声 —— 系列聚合, 游标分页
@@ -10256,7 +10266,7 @@ type StrictServerInterface interface {
 	// av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
 	// (GET /api/v2/browse/av/actresses)
 	ListAvActresses(ctx context.Context, request ListAvActressesRequestObject) (ListAvActressesResponseObject, error)
-	// 相关 —— 同女优 / 同片商 / 同题材
+	// 相关 —— 同一主演 / 同一厂牌 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(ctx context.Context, request GetAvRelatedRequestObject) (GetAvRelatedResponseObject, error)
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -10265,7 +10275,7 @@ type StrictServerInterface interface {
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(ctx context.Context, request GetClipRelatedRequestObject) (GetClipRelatedResponseObject, error)
-	// 相关 —— 同国家 / 同题材
+	// 相关 —— 同一国家/地区 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(ctx context.Context, request GetDramaRelatedRequestObject) (GetDramaRelatedResponseObject, error)
 	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
@@ -10277,7 +10287,7 @@ type StrictServerInterface interface {
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
 	// (GET /api/v2/browse/library)
 	GetLibraryOverview(ctx context.Context, request GetLibraryOverviewRequestObject) (GetLibraryOverviewResponseObject, error)
-	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+	// 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(ctx context.Context, request GetMovieRelatedRequestObject) (GetMovieRelatedResponseObject, error)
 	// 全部歌曲 —— 游标分页
@@ -10298,7 +10308,7 @@ type StrictServerInterface interface {
 	// 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
 	// (POST /api/v2/browse/uraanime/series-query)
 	QueryUraanimeSeries(ctx context.Context, request QueryUraanimeSeriesRequestObject) (QueryUraanimeSeriesResponseObject, error)
-	// 相关 —— 同一片商 / 同题材
+	// 相关 —— 同一制作 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
 	// 全部音声 —— 系列聚合, 游标分页

@@ -209,6 +209,8 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			facets: facets(
 				multiFacet(api.FacetFieldActress, x.GetActress()),
 				facet(api.FacetFieldMaker, x.GetMaker()),
+				// 品牌单值 (库里没有含逗号的), by-facet 按整串精确匹配, 原样带过去。
+				facet(api.FacetFieldLabel, x.GetLabel()),
 				facet(api.FacetFieldSeries, x.GetSeries()),
 			),
 		}, nil
@@ -228,6 +230,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 				facet(api.FacetFieldSeries, x.GetSeries()),
 				// ⭐ 维度是 maker 不是 studio: 这一列装的是发行商 (FANZA メーカー)。
 				facet(api.FacetFieldMaker, x.GetMaker()),
+				facet(api.FacetFieldLabel, x.GetLabel()),
 			),
 		}, nil
 
