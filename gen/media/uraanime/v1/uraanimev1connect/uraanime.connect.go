@@ -92,6 +92,9 @@ const (
 	// UraAnimeServiceGetFilterCountsProcedure is the fully-qualified name of the UraAnimeService's
 	// GetFilterCounts RPC.
 	UraAnimeServiceGetFilterCountsProcedure = "/media.uraanime.v1.UraAnimeService/GetFilterCounts"
+	// UraAnimeServiceListSeriesByFilterProcedure is the fully-qualified name of the UraAnimeService's
+	// ListSeriesByFilter RPC.
+	UraAnimeServiceListSeriesByFilterProcedure = "/media.uraanime.v1.UraAnimeService/ListSeriesByFilter"
 	// UraAnimeServiceGetFacetSummaryProcedure is the fully-qualified name of the UraAnimeService's
 	// GetFacetSummary RPC.
 	UraAnimeServiceGetFacetSummaryProcedure = "/media.uraanime.v1.UraAnimeService/GetFacetSummary"
@@ -137,6 +140,7 @@ type UraAnimeServiceClient interface {
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
+	ListSeriesByFilter(context.Context, *connect.Request[v1.ListSeriesByFilterRequest]) (*connect.Response[v1.ListSeriesByFilterResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 单集 URL
@@ -272,6 +276,12 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("GetFilterCounts")),
 			connect.WithClientOptions(opts...),
 		),
+		listSeriesByFilter: connect.NewClient[v1.ListSeriesByFilterRequest, v1.ListSeriesByFilterResponse](
+			httpClient,
+			baseURL+UraAnimeServiceListSeriesByFilterProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("ListSeriesByFilter")),
+			connect.WithClientOptions(opts...),
+		),
 		getFacetSummary: connect.NewClient[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse](
 			httpClient,
 			baseURL+UraAnimeServiceGetFacetSummaryProcedure,
@@ -332,6 +342,7 @@ type uraAnimeServiceClient struct {
 	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
 	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
 	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
+	listSeriesByFilter     *connect.Client[v1.ListSeriesByFilterRequest, v1.ListSeriesByFilterResponse]
 	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
 	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
@@ -435,6 +446,11 @@ func (c *uraAnimeServiceClient) GetFilterCounts(ctx context.Context, req *connec
 	return c.getFilterCounts.CallUnary(ctx, req)
 }
 
+// ListSeriesByFilter calls media.uraanime.v1.UraAnimeService.ListSeriesByFilter.
+func (c *uraAnimeServiceClient) ListSeriesByFilter(ctx context.Context, req *connect.Request[v1.ListSeriesByFilterRequest]) (*connect.Response[v1.ListSeriesByFilterResponse], error) {
+	return c.listSeriesByFilter.CallUnary(ctx, req)
+}
+
 // GetFacetSummary calls media.uraanime.v1.UraAnimeService.GetFacetSummary.
 func (c *uraAnimeServiceClient) GetFacetSummary(ctx context.Context, req *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
 	return c.getFacetSummary.CallUnary(ctx, req)
@@ -491,6 +507,7 @@ type UraAnimeServiceHandler interface {
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
+	ListSeriesByFilter(context.Context, *connect.Request[v1.ListSeriesByFilterRequest]) (*connect.Response[v1.ListSeriesByFilterResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	// 单集 URL
@@ -622,6 +639,12 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("GetFilterCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
+	uraAnimeServiceListSeriesByFilterHandler := connect.NewUnaryHandler(
+		UraAnimeServiceListSeriesByFilterProcedure,
+		svc.ListSeriesByFilter,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("ListSeriesByFilter")),
+		connect.WithHandlerOptions(opts...),
+	)
 	uraAnimeServiceGetFacetSummaryHandler := connect.NewUnaryHandler(
 		UraAnimeServiceGetFacetSummaryProcedure,
 		svc.GetFacetSummary,
@@ -698,6 +721,8 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceListByFilterHandler.ServeHTTP(w, r)
 		case UraAnimeServiceGetFilterCountsProcedure:
 			uraAnimeServiceGetFilterCountsHandler.ServeHTTP(w, r)
+		case UraAnimeServiceListSeriesByFilterProcedure:
+			uraAnimeServiceListSeriesByFilterHandler.ServeHTTP(w, r)
 		case UraAnimeServiceGetFacetSummaryProcedure:
 			uraAnimeServiceGetFacetSummaryHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListReleaseYearCountsProcedure:
@@ -793,6 +818,10 @@ func (UnimplementedUraAnimeServiceHandler) ListByFilter(context.Context, *connec
 
 func (UnimplementedUraAnimeServiceHandler) GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.GetFilterCounts is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) ListSeriesByFilter(context.Context, *connect.Request[v1.ListSeriesByFilterRequest]) (*connect.Response[v1.ListSeriesByFilterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListSeriesByFilter is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {

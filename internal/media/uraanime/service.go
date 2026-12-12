@@ -2,6 +2,7 @@ package uraanime
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/bukahou/geass/internal/media/shared"
 )
@@ -20,6 +21,19 @@ type Page struct {
 	Total    int64
 	Page     int
 	PageSize int
+}
+
+// SeriesPage 系列合并列表的一页。每一项 Series 与 Single 恰好有一个。
+type SeriesPage struct {
+	Items       []SeriesPageItem
+	SeriesTotal int
+	SingleTotal int
+}
+
+// SeriesPageItem 一项: 系列 (封面已是完整 URL) 或单卷 (与 ListByFilter 同一种卡片)。
+type SeriesPageItem struct {
+	Series *SeriesCard
+	Single *UraAnime
 }
 
 // Service 是 ura_anime 资源的业务层接口 (13 个方法)。
@@ -56,6 +70,8 @@ type Service interface {
 	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
 	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
 	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
+	// ListSeriesByFilter 组合筛选按系列合并 (规则见 buildSeriesList); 条件不成立的错误同 ListByFilter。
+	ListSeriesByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*SeriesPage, error)
 	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedX 取主表筛选维度在用值 (去重), 喂前端筛选下拉。
@@ -373,4 +389,70 @@ func (s *service) ListByFilter(ctx context.Context, f shared.Filter, page, pageS
 // GetFilterCounts 透传 repo。
 func (s *service) GetFilterCounts(ctx context.Context) (shared.FilterCounts, error) {
 	return s.repo.CountFilterOptions(ctx)
+}
+
+// ListSeriesByFilter 见接口注释: 判条件 → 取两份窄行合并 (全部项) → 切出这一页 → 单卷取回整行、系列封面拼 URL。
+func (s *service) ListSeriesByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*SeriesPage, error) {
+	if err := filterSource.Validate(dimColumns, f); err != nil {
+		return nil, err
+	}
+	matches, err := s.repo.ListFilterMatches(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	vols, err := s.repo.ListSeriesVolumes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := buildSeriesList(vols, matches)
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	items := pageOf(all.Items, (page-1)*pageSize, pageSize)
+
+	var singleIDs []int64
+	for _, it := range items {
+		if it.Series == nil {
+			singleIDs = append(singleIDs, it.SingleID)
+		}
+	}
+	singles, err := s.ListByIDs(ctx, singleIDs)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*UraAnime, len(singles))
+	for _, u := range singles {
+		byID[u.ID] = u
+	}
+
+	out := &SeriesPage{Items: make([]SeriesPageItem, 0, len(items)), SeriesTotal: all.SeriesTotal, SingleTotal: all.SingleTotal}
+	for _, it := range items {
+		if it.Series != nil {
+			c := *it.Series
+			c.CoverURLs = make([]string, 0, len(it.Series.CoverURLs))
+			for _, p := range it.Series.CoverURLs {
+				c.CoverURLs = append(c.CoverURLs, s.urlBuilder.BuildCoverURL(p))
+			}
+			out.Items = append(out.Items, SeriesPageItem{Series: &c})
+			continue
+		}
+		u, ok := byID[it.SingleID]
+		if !ok {
+			// 两次读之间被删了: 报错而不是少一项 (少一项会让这一页短一截, 客户端以为到底了)。
+			return nil, fmt.Errorf("里番 %d 在取整行时已不存在", it.SingleID)
+		}
+		out.Items = append(out.Items, SeriesPageItem{Single: u})
+	}
+	return out, nil
+}
+
+// pageOf 切出 [offset, offset+limit) (越界给空)。
+func pageOf[T any](all []T, offset, limit int) []T {
+	if offset >= len(all) {
+		return nil
+	}
+	return all[offset:min(offset+limit, len(all))]
 }

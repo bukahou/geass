@@ -925,6 +925,44 @@ paths:
               schema: { $ref: '#/components/schemas/BrowseFilterOptions' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/uraanime/series-query:
+    post:
+      operationId: queryUraanimeSeries
+      tags: [browse]
+      summary: 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+      description: |
+        ⭐ 请求体 = BrowseQueryInput, 字段、校验、语义与 /browse/{mediaType}/query (mediaType=uraanime) 完全相同,
+          可用的条件以 /browse/uraanime/filter-options 为准; 不合法 → 400 (同那边)。
+        ⭐ 系列 = 系列名在里番【全部作品】里有两卷以上 (按全部卷算, ⛔ 不按命中的卷算); 系列名的认法与
+          /browse/uraanime/top-facets?field=series 相同 (series.volumeCount = 那里的 count)。
+          不到两卷的系列、没有系列名的作品都是单卷。
+        ⭐ 筛选条件按卷判断 (每一卷是否命中与 query 相同): 系列里只要有一卷命中, 这个系列就出现,
+          卡片给整个系列的信息 (按全部卷算), 另带 matchedCount (命中几卷); 单卷按它自己是否命中。
+        ⭐ 位置: 每一项取它【命中卷里排在最前的那一卷】在 query 同一排序下的位置 (单卷就是它自己):
+          · added_desc: 命中卷里入库最晚的那一卷
+          · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
+          · 同值时按那一卷的 id 倒序 —— 全序, 翻页不跳不重
+        ⭐ 卷内顺序 (series.coverUrls 的前三卷、series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
+          没有卷号 / 没有发布日的排在同级最后; 与 /browse/by-facet (mediaType=uraanime, field=series) 列出各卷的顺序相同 ——
+          点进系列后按返回顺序列卷即可, ⛔ 客户端不要自己排。
+        ⭐ 响应带 seriesTotal (系列数)、singleTotal (单卷数)、total (= 项数 = 两者之和), 都是符合条件的全部, 不只是本页。
+        ⛔ cursor 只能是【这个端点】同一查询上一页给的 nextCursor: 拿 /browse/{mediaType}/query 的 cursor 来、
+          或把这里的 cursor 拿去 query → 400 (两边条件相同也一样: 一页的项不是同一种东西)。
+        ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+      x-read-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrowseQueryInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UraanimeSeriesPage' }
+        default: { $ref: '#/components/responses/Error' }
+
   # ==========================================================================
   # browse · 相关 (推荐) —— 按类型各一个端点, ⛔ 不做 {mediaType} 分发
   # ==========================================================================
@@ -1407,7 +1445,9 @@ paths:
           · voice + series → 组内集号正序 (本来就是一个系列)
             ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
               音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
-          · uraanime / threed + series → 卷号正序 (无卷号的排最后)
+          · uraanime + series → 卷内顺序: 卷号正序 → 发布日正序 → id 正序, 没有卷号 / 没有发布日的排在同级最后
+            (与 /browse/uraanime/series-query 的 coverUrls / firstVolumeId 同一顺序)
+          · threed + series → 卷号正序 (无卷号的排最后)
           · av + series → 发行日正序 (av 没有卷号)
         ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
         ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
@@ -3646,6 +3686,70 @@ components:
           type: string
           maxLength: 512
           description: 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
+    UraanimeSeriesPage:
+      type: object
+      description: 里番按系列合并的一页 (/browse/uraanime/series-query)。
+      required: [items, seriesTotal, singleTotal, total]
+      properties:
+        items:
+          type: array
+          description: 排好的项; 每一项 series 与 card 恰好给一个。
+          items: { $ref: '#/components/schemas/UraanimeSeriesEntry' }
+        nextCursor:
+          type: string
+          description: 没有下一页时【省略】本字段。
+        seriesTotal: { type: integer, minimum: 0, description: '符合条件的系列数 (全部, 不只是本页)' }
+        singleTotal: { type: integer, minimum: 0, description: '符合条件的单卷数 (全部, 不只是本页)' }
+        total: { type: integer, minimum: 0, description: '项数 = seriesTotal + singleTotal; ⛔ 不要把各页的项数加起来' }
+    UraanimeSeriesEntry:
+      type: object
+      description: |
+        合并列表的一项: series (一个系列) 与 card (一部单卷) 恰好给一个, 另一个省略。
+        ⭐ 用「哪个字段在」区分, 没有类别字段。
+      properties:
+        series: { $ref: '#/components/schemas/UraanimeSeriesCard' }
+        card: { $ref: '#/components/schemas/MediaCard' }
+    UraanimeSeriesCard:
+      type: object
+      description: 一个系列 —— 按全部卷算的信息 + 命中几卷。
+      required: [series, volumeCount, matchedCount, coverUrls, firstVolumeId]
+      properties:
+        series:
+          type: string
+          description: |
+            系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
+            或作为 query 的 facet {field: series} 的 value。
+        volumeCount:
+          type: integer
+          minimum: 2
+          description: 全部卷数 (与 /browse/uraanime/top-facets?field=series 的 count 同一口径)。
+        matchedCount:
+          type: integer
+          minimum: 1
+          description: 命中当前筛选条件的卷数 (1..volumeCount); 不加条件时 = volumeCount。
+        coverUrls:
+          type: array
+          maxItems: 3
+          items: { type: string }
+          description: 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+        maker:
+          type: string
+          description: 最新一卷的制作 (与 top-facets 系列项的 maker 相同); 不知道时省略。
+        latestReleaseDate:
+          type: string
+          description: |
+            全部卷里最晚的发布日, 'YYYY-MM-DD' (按 JST 解释, 与 MediaCard.releaseDate 同一格式); 都不知道时省略。
+          example: '2026-07-10'
+        firstYear:
+          type: integer
+          description: 全部卷里最早的发布年 (与 top-facets 系列项相同); 都不知道发布日时省略。
+        lastYear:
+          type: integer
+          description: 同上, 最晚的发布年。
+        firstVolumeId:
+          type: integer
+          format: int64
+          description: 卷内顺序的第一卷 (可直接打 /detail/uraanime/ 加这个 id)。
     BrowseFacetFilter:
       type: object
       description: 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。

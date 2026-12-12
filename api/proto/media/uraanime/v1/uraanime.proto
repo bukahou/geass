@@ -102,7 +102,7 @@ message ListAllRequest {
 }
 message ListAllResponse { Page page = 1; }
 
-// ListBySeries: series 模糊匹配, 按卷号正序 (无卷号的排最后, 同卷号按发行日正序、再按 id)。
+// ListBySeries: series 模糊匹配, 按卷内顺序: 卷号正序 → 发行日正序 → id 正序 (无卷号 / 无发行日的排在同级最后)。
 message ListBySeriesRequest {
   string series = 1;
   int32 page = 2;
@@ -263,6 +263,55 @@ message ListByFilterResponse { Page page = 1; }
 message GetFilterCountsRequest {}
 message GetFilterCountsResponse { media.facet.v1.FilterCounts counts = 1; }
 
+// ListSeriesByFilter: 组合筛选的结果按系列合并 —— 条件与 ListByFilter 相同 (同一组条件函数, 按卷判断)。
+//
+//   · 系列 = 系列名 (去两侧空白后整串) 在全表有两卷以上; 不到两卷的、没有系列名的是单卷。
+//     系列名的认法与 ListFacetStats(DIM_SERIES) 相同, 卷数 = 那里的 count。
+//   · 一个系列只要有一卷命中就出现, 卡片是整个系列的信息 (按全部卷算) + 命中几卷。
+//   · 位置: 每一项取它命中卷里在 ListByFilter 同一排序下排在最前的那一卷 (单卷就是它自己) ——
+//     added_desc 看 created_at、release_desc 看 release_date (空值排最后), 同值按那一卷的 id 倒序。
+//   · 卷内顺序 (cover_urls 的前三卷、first_volume_id) 与 ListBySeries 相同。
+message ListSeriesByFilterRequest {
+  media.facet.v1.Filter filter = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListSeriesByFilterResponse {
+  repeated SeriesListItem items = 1;
+  // 符合条件的系列数 / 单卷数 (全部, 不只是本页)。
+  int32 series_total = 2;
+  int32 single_total = 3;
+}
+
+// SeriesListItem 合并列表的一项: 一个系列或一部单卷。
+message SeriesListItem {
+  oneof item {
+    SeriesCard series = 1;
+    UraAnime single = 2;
+  }
+}
+
+// SeriesCard 一个系列 (按全部卷算) + 命中几卷。
+message SeriesCard {
+  // 系列名 (去两侧空白), 原样可作 ListBySeries 的 series。
+  string series = 1;
+  // 全部卷数 (>= 2)。
+  int32 volume_count = 2;
+  // 命中筛选条件的卷数 (1..volume_count)。
+  int32 matched_count = 3;
+  // 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过)。
+  repeated string cover_urls = 4;
+  // 最新一卷 (发行日倒序, 空值最后, 同日 id 大的) 的制作, 与 ListFacetStats 的 maker 相同; 不知道时为空串。
+  string maker = 5;
+  // 全部卷里最晚的发行日; 都不知道时不设。
+  google.protobuf.Timestamp latest_release_date = 6;
+  // 年份跨度 (发行年), 与 ListFacetStats 的 first_year / last_year 相同; 0 = 都不知道发行日。
+  int32 first_year = 7;
+  int32 last_year = 8;
+  // 卷内顺序的第一卷。
+  int64 first_volume_id = 9;
+}
+
 service UraAnimeService {
   // 单条
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
@@ -292,6 +341,7 @@ service UraAnimeService {
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
   rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
   rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
+  rpc ListSeriesByFilter(ListSeriesByFilterRequest) returns (ListSeriesByFilterResponse);          // 组合筛选按系列合并
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 

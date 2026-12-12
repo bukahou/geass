@@ -37,23 +37,7 @@ func (h *Handler) QueryBrowseByType(ctx context.Context, req api.QueryBrowseByTy
 
 // queryFiltered 组合筛选的一页: 门禁 → 按能力表校验并翻成下游条件 → 严格分页 (游标带查询摘要) → 取数。
 func (h *Handler) queryFiltered(ctx context.Context, mt api.MediaType, in *api.BrowseQueryInput) (api.MediaCardPage, error) {
-	// ⛔ 门禁先于一切校验与取数 (与 by-facet / tags 同一处判据表)。
-	if err := shared.RequireAdult(ctx, mt); err != nil {
-		return api.MediaCardPage{}, err
-	}
-	caps, err := filterCapsOf(mt)
-	if err != nil {
-		return api.MediaCardPage{}, err
-	}
-	f, err := caps.filterOf(mt, in)
-	if err != nil {
-		return api.MediaCardPage{}, err
-	}
-	key, err := queryKey(mt, f)
-	if err != nil {
-		return api.MediaCardPage{}, err
-	}
-	pg, err := shared.StrictPageParams(in.Limit, in.Cursor, key)
+	f, pg, err := filteredParams(ctx, mt, string(mt), in)
 	if err != nil {
 		return api.MediaCardPage{}, err
 	}
@@ -62,6 +46,32 @@ func (h *Handler) queryFiltered(ctx context.Context, mt api.MediaType, in *api.B
 		return api.MediaCardPage{}, err
 	}
 	return api.MediaCardPage{Items: cards, NextCursor: pg.NextCursor(len(cards)), Total: &total}, nil
+}
+
+// filteredParams 组合筛选类端点共用的前半段: 门禁 → 按能力表校验并翻成下游条件 → 严格分页 (游标带查询摘要)。
+// scope 是端点在查询摘要里的名字 (/query 用类型名本身): 同一组条件在不同端点上是不同的查询, 游标不互通。
+func filteredParams(ctx context.Context, mt api.MediaType, scope string, in *api.BrowseQueryInput) (*facetv1.Filter, shared.StrictPage, error) {
+	// ⛔ 门禁先于一切校验与取数 (与 by-facet / tags 同一处判据表)。
+	if err := shared.RequireAdult(ctx, mt); err != nil {
+		return nil, shared.StrictPage{}, err
+	}
+	caps, err := filterCapsOf(mt)
+	if err != nil {
+		return nil, shared.StrictPage{}, err
+	}
+	f, err := caps.filterOf(mt, in)
+	if err != nil {
+		return nil, shared.StrictPage{}, err
+	}
+	key, err := queryKey(scope, f)
+	if err != nil {
+		return nil, shared.StrictPage{}, err
+	}
+	pg, err := shared.StrictPageParams(in.Limit, in.Cursor, key)
+	if err != nil {
+		return nil, shared.StrictPage{}, err
+	}
+	return f, pg, nil
 }
 
 // GetBrowseFilterOptions GET /api/v2/browse/{mediaType}/filter-options —— 某一类的筛选项。

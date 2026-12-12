@@ -104,3 +104,24 @@ func timestampOrNil(t time.Time) *timestamppb.Timestamp {
 	}
 	return timestamppb.New(t)
 }
+
+// seriesPageToProto 系列合并列表的一页 → proto (每一项是 oneof: 系列或单卷)。
+func seriesPageToProto(p *SeriesPage) *uraanimev1.ListSeriesByFilterResponse {
+	out := &uraanimev1.ListSeriesByFilterResponse{
+		Items:       make([]*uraanimev1.SeriesListItem, 0, len(p.Items)),
+		SeriesTotal: int32(p.SeriesTotal),
+		SingleTotal: int32(p.SingleTotal),
+	}
+	for _, it := range p.Items {
+		if c := it.Series; c != nil {
+			out.Items = append(out.Items, &uraanimev1.SeriesListItem{Item: &uraanimev1.SeriesListItem_Series{Series: &uraanimev1.SeriesCard{
+				Series: c.Series, VolumeCount: int32(c.VolumeCount), MatchedCount: int32(c.MatchedCount),
+				CoverUrls: c.CoverURLs, Maker: c.Maker, LatestReleaseDate: timestampOrNil(c.LatestRelease),
+				FirstYear: int32(c.FirstYear), LastYear: int32(c.LastYear), FirstVolumeId: c.FirstVolumeID,
+			}}})
+			continue
+		}
+		out.Items = append(out.Items, &uraanimev1.SeriesListItem{Item: &uraanimev1.SeriesListItem_Single{Single: uraAnimeToProto(it.Single)}})
+	}
+	return out
+}

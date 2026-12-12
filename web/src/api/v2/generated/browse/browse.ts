@@ -49,6 +49,7 @@ import type {
   SongLyrics,
   SpotlightCard,
   TodayPick,
+  UraanimeSeriesPage,
   VoiceShufflePage,
   VoiceStudioList
 } from '../model';
@@ -392,6 +393,37 @@ export const getBrowseFilterOptions = (
       options);
     }
   /**
+ * ⭐ 请求体 = BrowseQueryInput, 字段、校验、语义与 /browse/{mediaType}/query (mediaType=uraanime) 完全相同,
+ *   可用的条件以 /browse/uraanime/filter-options 为准; 不合法 → 400 (同那边)。
+ * ⭐ 系列 = 系列名在里番【全部作品】里有两卷以上 (按全部卷算, ⛔ 不按命中的卷算); 系列名的认法与
+ *   /browse/uraanime/top-facets?field=series 相同 (series.volumeCount = 那里的 count)。
+ *   不到两卷的系列、没有系列名的作品都是单卷。
+ * ⭐ 筛选条件按卷判断 (每一卷是否命中与 query 相同): 系列里只要有一卷命中, 这个系列就出现,
+ *   卡片给整个系列的信息 (按全部卷算), 另带 matchedCount (命中几卷); 单卷按它自己是否命中。
+ * ⭐ 位置: 每一项取它【命中卷里排在最前的那一卷】在 query 同一排序下的位置 (单卷就是它自己):
+ *   · added_desc: 命中卷里入库最晚的那一卷
+ *   · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
+ *   · 同值时按那一卷的 id 倒序 —— 全序, 翻页不跳不重
+ * ⭐ 卷内顺序 (series.coverUrls 的前三卷、series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
+ *   没有卷号 / 没有发布日的排在同级最后; 与 /browse/by-facet (mediaType=uraanime, field=series) 列出各卷的顺序相同 ——
+ *   点进系列后按返回顺序列卷即可, ⛔ 客户端不要自己排。
+ * ⭐ 响应带 seriesTotal (系列数)、singleTotal (单卷数)、total (= 项数 = 两者之和), 都是符合条件的全部, 不只是本页。
+ * ⛔ cursor 只能是【这个端点】同一查询上一页给的 nextCursor: 拿 /browse/{mediaType}/query 的 cursor 来、
+ *   或把这里的 cursor 拿去 query → 400 (两边条件相同也一样: 一页的项不是同一种东西)。
+ * ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+ * @summary 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+ */
+export const queryUraanimeSeries = (
+    browseQueryInput: BrowseQueryInput,
+ options?: SecondParameter<typeof orvalMutator<UraanimeSeriesPage>>,) => {
+      return orvalMutator<UraanimeSeriesPage>(
+      {url: `/api/v2/browse/uraanime/series-query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: browseQueryInput
+    },
+      options);
+    }
+  /**
  * ⭐ 【"同季度"排第一】: 2026-09-09 实测它是本类型分布最好的维度 ——
  * 46 个季度平均 2.3 部、覆盖 86/105; 而"同工作室"是 58 个平均 1.8 部、覆盖 66/105。
  * 追番的人最想问的本来就是"这一季还有什么"。
@@ -712,7 +744,9 @@ export const listMediaTags = (
  *   · voice + series → 组内集号正序 (本来就是一个系列)
  *     ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
  *       音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
- *   · uraanime / threed + series → 卷号正序 (无卷号的排最后)
+ *   · uraanime + series → 卷内顺序: 卷号正序 → 发布日正序 → id 正序, 没有卷号 / 没有发布日的排在同级最后
+ *     (与 /browse/uraanime/series-query 的 coverUrls / firstVolumeId 同一顺序)
+ *   · threed + series → 卷号正序 (无卷号的排最后)
  *   · av + series → 发行日正序 (av 没有卷号)
  * ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
  * ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
@@ -771,6 +805,7 @@ export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>
 export type QueryAnimeV2Result = NonNullable<Awaited<ReturnType<typeof queryAnimeV2>>>
 export type QueryBrowseByTypeResult = NonNullable<Awaited<ReturnType<typeof queryBrowseByType>>>
 export type GetBrowseFilterOptionsResult = NonNullable<Awaited<ReturnType<typeof getBrowseFilterOptions>>>
+export type QueryUraanimeSeriesResult = NonNullable<Awaited<ReturnType<typeof queryUraanimeSeries>>>
 export type GetAnimeRelatedResult = NonNullable<Awaited<ReturnType<typeof getAnimeRelated>>>
 export type GetMovieRelatedResult = NonNullable<Awaited<ReturnType<typeof getMovieRelated>>>
 export type GetDramaRelatedResult = NonNullable<Awaited<ReturnType<typeof getDramaRelated>>>

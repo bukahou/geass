@@ -269,6 +269,16 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[uraanimev1.
 	return connect.NewResponse(&uraanimev1.ListByFilterResponse{Page: pageToProto(p)}), nil
 }
 
+// ListSeriesByFilter 组合筛选按系列合并: 条件在本类做不到 → InvalidArgument (同 ListByFilter)。
+func (a *API) ListSeriesByFilter(ctx context.Context, req *connect.Request[uraanimev1.ListSeriesByFilterRequest]) (*connect.Response[uraanimev1.ListSeriesByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListSeriesByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(seriesPageToProto(p)), nil
+}
+
 // GetFilterCounts 组合筛选各选项的作品数。
 func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[uraanimev1.GetFilterCountsRequest]) (*connect.Response[uraanimev1.GetFilterCountsResponse], error) {
 	c, err := a.svc.GetFilterCounts(ctx)
