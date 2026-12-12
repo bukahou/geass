@@ -37,6 +37,9 @@ type Repository interface {
 	// PreviewItems 每个片单取前几条, 供列表页画封面堆
 	PreviewItems(ctx context.Context, collectionIDs []int64, perCollection int, types []string) (map[int64][]*CollectionItem, error)
 	CountItems(ctx context.Context, collectionIDs []int64, types []string) (map[int64]int, error)
+	// CollectionsContaining 这些片单里哪些收了 (mediaType, mediaID); 结果只含收了的片单 id。
+	// ⚠️ collectionIDs 必须是调用者自己的片单 (由 ListCollections 按 user_id 取出) —— 本方法不再核对归属。
+	CollectionsContaining(ctx context.Context, collectionIDs []int64, mediaType string, mediaID int64) (map[int64]bool, error)
 	InsertItem(ctx context.Context, it *CollectionItem) error
 	DeleteItem(ctx context.Context, collectionID int64, mediaType string, mediaID int64) (int64, error)
 }
@@ -211,6 +214,25 @@ func (r *repository) CountItems(ctx context.Context, ids []int64, types []string
 	}
 	for _, x := range rows {
 		out[x.CollectionID] = x.N
+	}
+	return out, nil
+}
+
+func (r *repository) CollectionsContaining(ctx context.Context, ids []int64, mediaType string, mediaID int64) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	// 一条查询走主键 (collection_id, media_type, media_id), ⛔ 不逐个片单查
+	var hit []int64
+	err := r.db.WithContext(ctx).Model(&CollectionItem{}).
+		Where("collection_id IN ? AND media_type = ? AND media_id = ?", ids, mediaType, mediaID).
+		Pluck("collection_id", &hit).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range hit {
+		out[id] = true
 	}
 	return out, nil
 }

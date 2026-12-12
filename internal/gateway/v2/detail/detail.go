@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
@@ -56,19 +57,21 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	}
 
 	var (
-		wg    sync.WaitGroup
-		c     core
-		cErr  error
-		state *api.MyMediaState
+		wg        sync.WaitGroup
+		c         core
+		cErr      error
+		state     *api.MyMediaState
+		byEpisode map[int32]*historyv1.EpisodeProgress
 	)
 	wg.Add(2)
 	go func() { defer wg.Done(); c, cErr = h.fetchCore(ctx, req.MediaType, req.Id) }()
-	go func() { defer wg.Done(); state = h.myState(ctx, req.MediaType, req.Id) }()
+	go func() { defer wg.Done(); state, byEpisode = h.myState(ctx, req.MediaType, req.Id) }()
 	wg.Wait()
 
 	if cErr != nil {
 		return nil, cErr
 	}
+	attachEpisodeProgress(c.episodes, byEpisode)
 
 	// 标签名单独取 —— 取不到就只给 id, ⛔ 不让详情整个失败:
 	// 少几个可点的标签, 比作品打不开轻得多。

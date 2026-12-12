@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sort"
 	"time"
 
 	"gorm.io/gorm"
@@ -42,6 +43,8 @@ type Service interface {
 	List(ctx context.Context, userID binuuid.ID, filter ListFilter, page, pageSize int) (*Page, error)
 	// GetProgress 取某作品最近播放的那一集; 没有记录返回 ErrHistoryNotFound
 	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
+	// GetProgressWithEpisodes 同 GetProgress, 另给出这部作品每一集的进度 (每集一条, 集号升序); 没有记录返回 ErrHistoryNotFound
+	GetProgressWithEpisodes(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, []*History, error)
 	// GetAnimeEpisodeProgress 取 anime 某一集; 没有记录返回 ErrHistoryNotFound
 	GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error)
 
@@ -116,6 +119,38 @@ func (s *service) GetProgress(ctx context.Context, userID binuuid.ID, mediaType 
 		return nil, asHistoryNotFound(err)
 	}
 	return s.enrichSingle(ctx, h)
+}
+
+func (s *service) GetProgressWithEpisodes(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, []*History, error) {
+	// 作品级进度与各集进度取自同一次查询: 分两次查的话, 中间插进一次上报会让两者对不上
+	rows, err := s.repo.ListByUserAndMedia(ctx, userID, mediaType, mediaID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil, ErrHistoryNotFound
+	}
+	view, err := s.enrichSingle(ctx, rows[0])
+	if err != nil {
+		return nil, nil, err
+	}
+	return view, latestPerEpisode(rows), nil
+}
+
+// latestPerEpisode 每集留一行 (rows 已按 latestFirst 排序, 同一集的重复行取最近播放的那行,
+// 与 GetByUserMediaEpisode 的取法一致), 按集号升序返回。
+func latestPerEpisode(rows []*History) []*History {
+	seen := make(map[int32]bool, len(rows))
+	out := make([]*History, 0, len(rows))
+	for _, h := range rows {
+		if seen[h.Episode] {
+			continue
+		}
+		seen[h.Episode] = true
+		out = append(out, h)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Episode < out[j].Episode })
+	return out
 }
 
 func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error) {

@@ -78,7 +78,8 @@ const (
 type HistoryServiceClient interface {
 	// List 分页取历史: 每部作品一条 (最近播放的那一集), total 是作品数; mediaType 留空 = 全部类型
 	List(context.Context, *connect.Request[v1.ListRequest]) (*connect.Response[v1.ListResponse], error)
-	// GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应)
+	// GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应);
+	// include_episodes 时一并给出每一集的进度 (作品页按集渲染)
 	GetProgress(context.Context, *connect.Request[v1.GetProgressRequest]) (*connect.Response[v1.GetProgressResponse], error)
 	// GetAnimeEpisodeProgress 取 anime 某一集的独立进度
 	GetAnimeEpisodeProgress(context.Context, *connect.Request[v1.GetAnimeEpisodeProgressRequest]) (*connect.Response[v1.GetAnimeEpisodeProgressResponse], error)
@@ -198,7 +199,8 @@ func (c *historyServiceClient) DiarySummary(ctx context.Context, req *connect.Re
 type HistoryServiceHandler interface {
 	// List 分页取历史: 每部作品一条 (最近播放的那一集), total 是作品数; mediaType 留空 = 全部类型
 	List(context.Context, *connect.Request[v1.ListRequest]) (*connect.Response[v1.ListResponse], error)
-	// GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应)
+	// GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应);
+	// include_episodes 时一并给出每一集的进度 (作品页按集渲染)
 	GetProgress(context.Context, *connect.Request[v1.GetProgressRequest]) (*connect.Response[v1.GetProgressResponse], error)
 	// GetAnimeEpisodeProgress 取 anime 某一集的独立进度
 	GetAnimeEpisodeProgress(context.Context, *connect.Request[v1.GetAnimeEpisodeProgressRequest]) (*connect.Response[v1.GetAnimeEpisodeProgressResponse], error)

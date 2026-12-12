@@ -1014,6 +1014,10 @@ type Collection struct {
 	// AutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
 	AutoKey *CollectionAutoKey `json:"autoKey,omitempty"`
 
+	// ContainsMedia 这个片单有没有收请求里 mediaType + mediaId 指的那部作品 (见 GET /me/collections)。
+	// 仅请求带了这两个参数且是手建片单 (kind=manual) 时出现; 内置片单与其它端点返回的片单都不带。
+	ContainsMedia *bool `json:"containsMedia,omitempty"`
+
 	// Id ⭐ 唯一且可寻址。内置片单用【固定负 id】(-1 = favorites, -2 = following),
 	// 自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
 	// ⛔ 不需要为内置片单写任何特判。
@@ -1310,13 +1314,39 @@ type Episode struct {
 
 	// Lyrics 歌词; 仅曲目
 	Lyrics *string `json:"lyrics,omitempty"`
-	Num    int     `json:"num"`
+
+	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+	// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+	MyProgress *EpisodeProgress `json:"myProgress,omitempty"`
+	Num        int              `json:"num"`
 
 	// Title 有标题的才带 (动漫分集名 / 曲名)
 	Title *string `json:"title,omitempty"`
 
 	// Url ⭐ 后端拼好的完整播放 URL, ⛔ 客户端不得自己拼
 	Url string `json:"url"`
+}
+
+// EpisodeProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+type EpisodeProgress struct {
+	// IsCompleted 这一集是否看完 (history 服务按进度 ≥ 90% 判定; ⛔ 客户端不按百分比自己重算)
+	IsCompleted bool `json:"isCompleted"`
+
+	// ProgressPercent 0–100
+	ProgressPercent float64 `json:"progressPercent"`
+
+	// RemainingSeconds 这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失
+	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
+
+	// WatchedSeconds 这一集看到第几秒 (续播位置)
+	WatchedSeconds int `json:"watchedSeconds"`
 }
 
 // Error defines model for Error.
@@ -1998,6 +2028,10 @@ type MyMediaState struct {
 	// ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
 	// ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。
 	ProgressUnavailable *bool `json:"progressUnavailable,omitempty"`
+
+	// RemainingSeconds 续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
+	// 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
+	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
 
 	// WatchedSeconds ⭐ 续播位置, 客户端据此 seek
 	WatchedSeconds *int `json:"watchedSeconds,omitempty"`
@@ -3083,6 +3117,12 @@ type ListTopFacetValuesParams struct {
 // ListCollectionsParams defines parameters for ListCollections.
 type ListCollectionsParams struct {
 	Domain *ListCollectionsParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
+
+	// MediaType 可选, 与 mediaId 一起给: 要查片单归属的作品类型 (只接受公开类型)
+	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
+
+	// MediaId 可选, 与 mediaType 一起给: 要查片单归属的作品 id
+	MediaId *int64 `form:"mediaId,omitempty" json:"mediaId,omitempty"`
 }
 
 // ListCollectionsParamsDomain defines parameters for ListCollections.
@@ -5542,6 +5582,32 @@ func (siw *ServerInterfaceWrapper) ListCollections(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mediaType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mediaId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaId", r.URL.Query(), &params.MediaId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
 		}
 		return
 	}
@@ -8750,6 +8816,20 @@ func (response ListCollections200JSONResponse) VisitListCollectionsResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCollections400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListCollections400JSONResponse) VisitListCollectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }

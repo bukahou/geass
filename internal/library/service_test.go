@@ -105,6 +105,17 @@ func (f *fakeRepo) InsertItem(_ context.Context, it *CollectionItem) error {
 	return nil
 }
 func (f *fakeRepo) DeleteItem(context.Context, int64, string, int64) (int64, error) { return 1, nil }
+func (f *fakeRepo) CollectionsContaining(_ context.Context, ids []int64, mt string, mediaID int64) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	for _, id := range ids {
+		for _, it := range f.items[id] {
+			if it.MediaType == mt && it.MediaID == mediaID {
+				out[id] = true
+			}
+		}
+	}
+	return out, nil
+}
 
 type fakeEpisodes struct {
 	m   map[string]map[int64]int32
@@ -366,7 +377,7 @@ func Test片单_内置片单排在最前且不入库(t *testing.T) {
 	repo.colls[5] = &Collection{ID: 5, Kind: KindManual, Name: "手建的"}
 	s := NewLibraryService(repo, nil, nil, nil)
 
-	got, err := s.ListCollections(context.Background(), uid(t), "", nil)
+	got, err := s.ListCollections(context.Background(), uid(t), "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +480,7 @@ func Test片单_按领域过滤成员(t *testing.T) {
 		return m
 	}
 
-	pub, err := s.ListCollections(context.Background(), uid(t), "", public)
+	pub, err := s.ListCollections(context.Background(), uid(t), "", public, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +498,7 @@ func Test片单_按领域过滤成员(t *testing.T) {
 		t.Fatalf("公开: 内置「我的收藏」应只算 anime 1 部, 实际 %d", v.ItemCount)
 	}
 
-	priv, _ := s.ListCollections(context.Background(), uid(t), "", private)
+	priv, _ := s.ListCollections(context.Background(), uid(t), "", private, nil)
 	m = byName(priv)
 	if v, ok := m["全私密"]; !ok || v.ItemCount != 1 {
 		t.Fatalf("私密: 全私密片单应出现且 1 部, 实际 %+v ok=%v", v, ok)

@@ -59,6 +59,7 @@ export * from './diaryEntry';
 export * from './diarySummary';
 export * from './domainParameter';
 export * from './episode';
+export * from './episodeProgress';
 export * from './error';
 export * from './errorResponse';
 export * from './facet';

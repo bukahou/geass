@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -131,14 +132,17 @@ func (h *Handler) ListCollections(ctx context.Context, req api.ListCollectionsRe
 	if req.Params.Domain != nil {
 		domain = string(*req.Params.Domain)
 	}
-	// ⭐ 片单只算公开作品 (用户 2026-10-11 裁定 片单 A): 固定传公开类型集合。
 	// ⚠️ 这里没有内容领域参数 —— 本端点的 domain 已被 video / music 占用; 将来要私密片单再另起名字。
-	pub, err := shared.ResolveMeDomain(ctx, nil, nil)
+	types, err := collectionTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	contains, err := containsMediaParam(req.Params.MediaType, req.Params.MediaId, types)
 	if err != nil {
 		return nil, err
 	}
 	resp, err := h.lib.ListCollections(ctx, client.NewMediaRequest(ctx,
-		&libraryv1.ListCollectionsRequest{Domain: domain, MediaTypes: pub.Set}))
+		&libraryv1.ListCollectionsRequest{Domain: domain, MediaTypes: types, ContainsMedia: contains}))
 	if err != nil {
 		return nil, err
 	}
@@ -166,13 +170,12 @@ func (h *Handler) CreateCollection(ctx context.Context, req api.CreateCollection
 // GetCollection GET /api/v2/me/collections/{id}。
 func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionRequestObject) (api.GetCollectionResponseObject, error) {
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
-	// ⭐ 成员只算公开作品 (片单 A), 同 ListCollections
-	pub, err := shared.ResolveMeDomain(ctx, nil, nil)
+	types, err := collectionTypes(ctx)
 	if err != nil {
 		return nil, err
 	}
 	resp, err := h.lib.GetCollection(ctx, client.NewMediaRequest(ctx,
-		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size, MediaTypes: pub.Set}))
+		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size, MediaTypes: types}))
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +246,35 @@ func (h *Handler) RemoveCollectionItem(ctx context.Context, req api.RemoveCollec
 	return api.RemoveCollectionItem204Response{}, nil
 }
 
+// collectionTypes 片单算哪些类型的成员: 只算公开作品。
+// ⭐ 片单的列表 / 详情 / 归属查询都从这里取, 「片单只展示公开作品」只有这一处表达。
+func collectionTypes(ctx context.Context) ([]string, error) {
+	pub, err := shared.ResolveMeDomain(ctx, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	return pub.Set, nil
+}
+
+// containsMediaParam 片单归属查询的作品 (mediaType + mediaId 一起给; 都不给 = 不查)。
+// 类型必须在片单算的类型里: 私密作品不进片单的列表, 也就没有归属可查 ⇒ 400, ⛔ 不静默回 false。
+func containsMediaParam(mt *api.MediaType, id *int64, types []string) (*libraryv1.MediaRef, error) {
+	if mt == nil && id == nil {
+		return nil, nil
+	}
+	if mt == nil || id == nil {
+		return nil, shared.BadRequest("mediaType 与 mediaId 要一起给")
+	}
+	d, err := downType(*mt)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(types, d) {
+		return nil, shared.BadRequest("片单只展示公开作品, " + string(*mt) + " 不能查片单归属")
+	}
+	return &libraryv1.MediaRef{MediaType: d, MediaId: *id}, nil
+}
+
 // ---- 映射 ----
 
 // collectionOf 把下游片单换成契约形状, 并把 preview 坐标补成卡片。
@@ -269,6 +301,7 @@ func (h *Handler) collectionOf(ctx context.Context, c *libraryv1.Collection) api
 		t := ts.AsTime()
 		out.UpdatedAt = &t
 	}
+	out.ContainsMedia = c.ContainsMedia
 	return out
 }
 

@@ -40,6 +40,23 @@ message HistoryItem {
 
   // mediaInfo 由 service 层 enrich, 调 media 服务失败时为 null (降级)
   MediaInfo media_info = 11;
+
+  // 这一集还剩几秒 = total_duration − watch_duration (不小于 0), 由本服务算。
+  // total_duration 未知 (≤ 0) 时不设 —— ⛔ 不按 0 或别的值填。
+  optional int32 remaining_seconds = 12;
+}
+
+// EpisodeProgress 某部作品某一集的进度 (作品页按集渲染「看完 / 看到哪 / 还剩多少」用)。
+// 字段语义与 HistoryItem 的同名字段相同; is_completed 由本服务按进度阈值算出, 调用方 ⛔ 不重算。
+message EpisodeProgress {
+  int32 episode = 1;
+  int32 watch_duration = 2;
+  // 0 = 这一集的时长未知
+  int32 total_duration = 3;
+  double progress_percent = 4;
+  bool is_completed = 5;
+  // 语义同 HistoryItem.remaining_seconds: 时长未知时不设
+  optional int32 remaining_seconds = 6;
 }
 
 // MediaInfo 是 media 资源的轻量视图 (仅 enrich 用, 不重复 media 资源的完整字段)。
@@ -110,7 +127,8 @@ service HistoryService {
   // List 分页取历史: 每部作品一条 (最近播放的那一集), total 是作品数; mediaType 留空 = 全部类型
   rpc List(ListRequest) returns (ListResponse);
 
-  // GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应)
+  // GetProgress 取某作品最近播放的那一集的进度 (没看过 / 此类型没有进度都是成功返回, 见响应);
+  // include_episodes 时一并给出每一集的进度 (作品页按集渲染)
   rpc GetProgress(GetProgressRequest) returns (GetProgressResponse);
 
   // GetAnimeEpisodeProgress 取 anime 某一集的独立进度
@@ -160,6 +178,9 @@ message ListResponse {
 message GetProgressRequest {
   string media_type = 1;
   int64 media_id = 2;
+  // 同时返回这部作品【每一集】的进度 (见 GetProgressResponse.episodes)。
+  // 与 item 出自同一次查询, 两者不会因为中间插进一次写入而对不上。
+  bool include_episodes = 3;
 }
 
 message GetProgressResponse {
@@ -171,6 +192,9 @@ message GetProgressResponse {
   //    与 favorite.CheckResponse.favoritable / library.CheckFollowsResponse.followable 同一个模式。
   //    三种结果分得开: 有记录 (item 非空) / 没有记录 (item 缺失, trackable=true) / 查失败 (错误)。
   bool trackable = 2;
+  // 仅 include_episodes 时给: 有记录的各集, 每集一条 (同一集有重复行时取最近播放的那行), 按集号升序。
+  // ⭐ 没有记录的集【不出现】—— ⛔ 不补「进度 0」的条目: 没看过与看了 0 秒是两件事。
+  repeated EpisodeProgress episodes = 3;
 }
 
 message GetAnimeEpisodeProgressRequest {

@@ -1884,8 +1884,25 @@ paths:
         domain 是过滤器: 歌单在音乐 tab、片单在片库 tab, 是两个页面。
         ⭐ 内容领域 (2026-10-11 用户裁定 片单 A): 片单【只算公开作品】—— 计数 / 预览 / 内置片单都只含公开类型,
         成员全是私密作品的手建片单不出现。⚠️ 这里的 domain 是 video / music (哪个页面), 与其它端点的内容领域参数不是一回事。
+
+        ⭐ 片单归属 (作品页的片单选择面板): 带上 mediaType + mediaId, 每个【手建】片单多一个 containsMedia,
+        表示这部作品在不在里面 —— 面板一次请求就能画出全部片单并给收了它的打勾。
+        · 两个参数要一起给, 只给一个 ⇒ 400。
+        · 只管公开类型: 私密类型 (av / uraanime / threed / clip / voice) ⇒ 400 —— 片单只展示公开作品,
+          私密作品页不放片单入口 (⛔ 不是静默回 false)。
+        · 内置片单 (kind=auto) 不带 containsMedia: 它们的成员不能手动增删; 在不在收藏 / 在追看详情的 myState。
       parameters:
         - { name: domain, in: query, required: false, schema: { type: string, enum: [video, music] } }
+        - name: mediaType
+          in: query
+          required: false
+          description: '可选, 与 mediaId 一起给: 要查片单归属的作品类型 (只接受公开类型)'
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: mediaId
+          in: query
+          required: false
+          description: '可选, 与 mediaType 一起给: 要查片单归属的作品 id'
+          schema: { type: integer, format: int64, minimum: 1 }
       responses:
         '200':
           description: OK
@@ -1898,6 +1915,7 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createCollection
@@ -2938,6 +2956,27 @@ components:
         url:   { type: string, description: '⭐ 后端拼好的完整播放 URL, ⛔ 客户端不得自己拼' }
         durationSeconds: { type: integer, description: 曲目时长; 视频类不带 }
         lyrics: { type: string, description: 歌词; 仅曲目 }
+        myProgress:
+          $ref: '#/components/schemas/EpisodeProgress'
+
+    EpisodeProgress:
+      type: object
+      description: |
+        我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+        ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+        访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+        有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+        ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+      required: [isCompleted, watchedSeconds, progressPercent]
+      properties:
+        isCompleted:
+          type: boolean
+          description: '这一集是否看完 (history 服务按进度 ≥ 90% 判定; ⛔ 客户端不按百分比自己重算)'
+        watchedSeconds: { type: integer, description: 这一集看到第几秒 (续播位置) }
+        progressPercent: { type: number, format: double, description: '0–100' }
+        remainingSeconds:
+          type: integer
+          description: '这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失'
 
     DetailFacet:
       type: object
@@ -2988,6 +3027,11 @@ components:
         isCompleted:     { type: boolean }
         episode:         { type: integer, description: 上次看到第几集 }
         watchedSeconds:  { type: integer, description: '⭐ 续播位置, 客户端据此 seek' }
+        remainingSeconds:
+          type: integer
+          description: |
+            续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
+            那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
         progressUnavailable:
           type: boolean
           description: |
@@ -3177,6 +3221,11 @@ components:
           description: 前 3 张封面, 供列表页画封面堆
           items: { $ref: '#/components/schemas/MediaCard' }
         updatedAt: { type: string, format: date-time }
+        containsMedia:
+          type: boolean
+          description: |
+            这个片单有没有收请求里 mediaType + mediaId 指的那部作品 (见 GET /me/collections)。
+            仅请求带了这两个参数且是手建片单 (kind=manual) 时出现; 内置片单与其它端点返回的片单都不带。
 
     CollectionDetail:
       type: object

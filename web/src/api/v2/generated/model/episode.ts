@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { EpisodeProgress } from './episodeProgress';
 
 /**
  * 一个可播放单元 —— 动漫/剧集的一集、电影的正片、专辑的一首曲目。
@@ -26,4 +27,5 @@ export interface Episode {
   durationSeconds?: number;
   /** 歌词; 仅曲目 */
   lyrics?: string;
+  myProgress?: EpisodeProgress;
 }

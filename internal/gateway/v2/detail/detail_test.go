@@ -164,7 +164,7 @@ func (f fakeLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckF
 func Test追番态_能不能追取自library(t *testing.T) {
 	ctx := loggedIn()
 	h := &Handler{lib: fakeLib{followable: false}}
-	s := h.myState(ctx, api.MediaTypeMovie, 1)
+	s, _ := h.myState(ctx, api.MediaTypeMovie, 1)
 	if s == nil || s.CanFollow == nil || *s.CanFollow {
 		t.Fatalf("library 说不可追 ⇒ canFollow=false, 实际 %+v", s)
 	}
@@ -173,7 +173,7 @@ func Test追番态_能不能追取自library(t *testing.T) {
 	}
 
 	h = &Handler{lib: fakeLib{followable: true, followed: []int64{1}}}
-	s = h.myState(ctx, api.MediaTypeAnime, 1)
+	s, _ = h.myState(ctx, api.MediaTypeAnime, 1)
 	if s == nil || s.CanFollow == nil || !*s.CanFollow || s.IsFollowing == nil || !*s.IsFollowing {
 		t.Fatalf("library 说可追且已追 ⇒ canFollow=true, isFollowing=true, 实际 %+v", s)
 	}
@@ -183,7 +183,7 @@ func Test追番态_能不能追取自library(t *testing.T) {
 // 那会把"查不到"显示成"没看过", 而续播位置错了会直接从头开始放。
 func Test追番态_全部下游为空时省略myState(t *testing.T) {
 	h := &Handler{} // history / favorite / lib 全 nil
-	if s := h.myState(loggedIn(), api.MediaTypeAnime, 1); s != nil {
+	if s, _ := h.myState(loggedIn(), api.MediaTypeAnime, 1); s != nil {
 		t.Fatalf("下游全不可用时应省略 myState, 实际 %+v", s)
 	}
 }
@@ -350,7 +350,7 @@ func loggedIn() context.Context {
 // panicHistory 的 GetProgress 一旦被调到就判失败 (去掉 mystate.go 对访客跳过进度即可复现)。
 func Test追番态_访客只带能不能追与能不能收藏(t *testing.T) {
 	h := &Handler{lib: fakeLib{followable: true, followed: []int64{1}}, history: panicHistory{t: t}}
-	s := h.myState(context.Background(), api.MediaTypeAnime, 1)
+	s, _ := h.myState(context.Background(), api.MediaTypeAnime, 1)
 	if s == nil || s.CanFollow == nil || !*s.CanFollow {
 		t.Fatalf("访客也应拿到 canFollow=true, 实际 %+v", s)
 	}

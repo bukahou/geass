@@ -94,6 +94,18 @@ func (m *memRepo) GetLatestByUserAndMedia(_ context.Context, userID binuuid.ID, 
 	return &c, nil
 }
 
+func (m *memRepo) ListByUserAndMedia(_ context.Context, userID binuuid.ID, mediaType string, mediaID int64) ([]*History, error) {
+	hits := []*History{}
+	for _, r := range m.rows {
+		if r.UserID == userID && r.MediaType == mediaType && r.MediaID == mediaID {
+			c := *r
+			hits = append(hits, &c)
+		}
+	}
+	m.latestFirst(hits)
+	return hits, nil
+}
+
 func (m *memRepo) GetByUserMediaEpisode(_ context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error) {
 	for _, r := range m.rows {
 		if r.UserID == userID && r.MediaType == mediaType && r.MediaID == mediaID && r.Episode == episode {

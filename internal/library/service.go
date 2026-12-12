@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,9 +23,11 @@ var (
 	ErrBadMediaType  = errors.New("媒体类型不在白名单")
 	ErrNotFollowable = errors.New("这个类型没有分集, 不能追")
 	// ErrBadMediaID 写入时作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
-	ErrBadMediaID  = errors.New("作品 id 必须为正整数")
-	ErrEmptyName   = errors.New("片单名不能为空")
-	ErrNameTooLong = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
+	ErrBadMediaID = errors.New("作品 id 必须为正整数")
+	ErrEmptyName  = errors.New("片单名不能为空")
+	// ErrMediaOutOfTypes 查片单归属的作品类型不在这次的类型集合里 —— 列表不算这类成员, 归属也不回答。
+	ErrMediaOutOfTypes = errors.New("这部作品的类型不在片单的类型范围内, 不能查片单归属")
+	ErrNameTooLong     = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
 )
 
 // MediaMeta 一部作品的轻量元信息。
@@ -66,6 +69,8 @@ type CollectionView struct {
 	*Collection
 	ItemCount int
 	Preview   []MediaRef
+	// ContainsMedia 有没有收这部作品 (ListCollections 带了 contains 时); nil = 没问或内置片单。
+	ContainsMedia *bool
 	// allRefs 仅内置片单有 —— 它的成员是算出来的, 顺手带出来免得再算一次。
 	allRefs []MediaRef
 }
@@ -91,8 +96,9 @@ type Service interface {
 	// ListFollowUpdates mediaTypes 为空 = 全部类型
 	ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error)
 
-	// ListCollections domain = video / music (哪个页面); types = 内容领域的类型集合 (公开 / 私密, 空 = 不过滤)
-	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string) ([]CollectionView, error)
+	// ListCollections domain = video / music (哪个页面); types = 内容领域的类型集合 (公开 / 私密, 空 = 不过滤);
+	// contains 非 nil 时同时回答各手建片单有没有收这部作品 (CollectionView.ContainsMedia)
+	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) ([]CollectionView, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
 	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error)
 	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error)
@@ -252,9 +258,12 @@ var autoSpecs = []struct {
 	{AutoIDFavorites, AutoFavorites, "我的收藏"},
 }
 
-func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string) ([]CollectionView, error) {
+func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) ([]CollectionView, error) {
 	if domain != "" && domain != DomainVideo && domain != DomainMusic {
 		domain = "" // ⚠️ 不认识的 domain 当"不过滤", ⛔ 不报错 —— 客户端版本不同步时不该整页失败
+	}
+	if err := validateContains(contains, types); err != nil {
+		return nil, err
 	}
 	rows, err := s.repo.ListCollections(ctx, userID)
 	if err != nil {
@@ -280,6 +289,13 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 			return nil, err
 		}
 	}
+	// ids 全部来自上面按 user_id 取出的片单 ⇒ 只在调用者自己的片单里查归属
+	var containing map[int64]bool
+	if contains != nil {
+		if containing, err = s.repo.CollectionsContaining(ctx, ids, contains.MediaType, contains.MediaID); err != nil {
+			return nil, err
+		}
+	}
 
 	out := []CollectionView{}
 	// ⭐ 内置片单排最前 —— 它们是"我在追 / 我收藏的", 使用频率远高于手建的。
@@ -300,9 +316,31 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 		if domain != "" && !matchesDomain(pv, domain) {
 			continue
 		}
-		out = append(out, CollectionView{Collection: c, ItemCount: counts[c.ID], Preview: pv})
+		v := CollectionView{Collection: c, ItemCount: counts[c.ID], Preview: pv}
+		if contains != nil && c.Kind != KindAuto {
+			in := containing[c.ID]
+			v.ContainsMedia = &in
+		}
+		out = append(out, v)
 	}
 	return out, nil
+}
+
+// validateContains 查归属的作品: 类型在白名单、id 为正, 且类型落在这次的类型集合里 (集合非空时)。
+func validateContains(m *MediaRef, types []string) error {
+	if m == nil {
+		return nil
+	}
+	if !IsValidMediaType(m.MediaType) {
+		return ErrBadMediaType
+	}
+	if m.MediaID <= 0 {
+		return ErrBadMediaID
+	}
+	if len(types) > 0 && !slices.Contains(types, m.MediaType) {
+		return ErrMediaOutOfTypes
+	}
+	return nil
 }
 
 // autoView 合成一个内置片单 (不入库)。types 非空时只留这些类型的成员 (内容领域)。
