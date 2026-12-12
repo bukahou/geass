@@ -12,7 +12,7 @@
 import type { FacetField } from './facetField';
 
 /**
- * ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 片商 / 国家…
+ * ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 厂牌 / 国家 / 地区…
  * 客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
  * 去打 /browse/by-facet。
  * ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
@@ -20,7 +20,10 @@ import type { FacetField } from './facetField';
  */
 export interface DetailFacet {
   field: FacetField;
-  /** 展示用中文标签, 如"工作室" */
+  /**
+     * 展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
+     * (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」)。
+     */
   label: string;
   /** 展示用文本; 多值时是第一个 */
   value: string;

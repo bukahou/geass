@@ -8,6 +8,7 @@ import (
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 AnimeService 的 gRPC handler 层 (实现 animev1connect.AnimeServiceHandler)。
@@ -251,4 +252,25 @@ func (a *API) ListTopStudios(ctx context.Context, req *connect.Request[animev1.L
 		items = append(items, &animev1.StudioCount{Studio: r.Studio, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&animev1.ListTopStudiosResponse{Items: items}), nil
+}
+
+// ============ 组合筛选 ============
+
+// ListByFilter 组合筛选: 条件在本类做不到 → InvalidArgument。
+func (a *API) ListByFilter(ctx context.Context, req *connect.Request[animev1.ListByFilterRequest]) (*connect.Response[animev1.ListByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&animev1.ListByFilterResponse{Page: pageToProto(p)}), nil
+}
+
+// GetFilterCounts 组合筛选各选项的作品数。
+func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[animev1.GetFilterCountsRequest]) (*connect.Response[animev1.GetFilterCountsResponse], error) {
+	c, err := a.svc.GetFilterCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&animev1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

@@ -429,8 +429,8 @@ func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCo
 
 // ============ 组合筛选 ============
 
-// filterSource 组合筛选的表与列 (有评分列, 可按评分排)。⛔ 全是常量 —— 会拼进 SQL。
-var filterSource = shared.FilterSource{Table: "drama", TagTable: "drama_tags", TagFK: "drama_id", Rating: true}
+// filterSource 组合筛选的表与列 (有评分列, 可按评分排; 有完结状态列)。⛔ 全是常量 —— 会拼进 SQL。
+var filterSource = shared.FilterSource{Table: "drama", TagTable: "drama_tags", TagFK: "drama_id", Rating: true, Completion: true}
 
 // ListByFilter 见接口注释。
 func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Drama, int64, error) {

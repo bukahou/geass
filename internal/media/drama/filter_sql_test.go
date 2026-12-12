@@ -9,8 +9,8 @@ import (
 	"github.com/bukahou/geass/internal/media/shared"
 )
 
-// drama 的组合筛选走 shared.FilterSource 的同一组条件 (落库核对在其它类型上做; drama 的 schema.sql 建不进测试库)。
-// 这里只核对接线: 关联表 / 外键 / 地区列 / 评分排序都是 drama 自己的。
+// drama 的组合筛选走 shared.FilterSource 的同一组条件 (落库核对见 filter_db_test.go)。
+// 这里核对生成的 SQL: 关联表 / 外键 / 地区列 / 评分排序都是 drama 自己的。
 func TestListByFilter_SQL(t *testing.T) {
 	db, sqls := mediatest.CaptureSQL(t)
 	r := &repository{db: db}

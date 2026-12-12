@@ -76,6 +76,11 @@ type Repository interface {
 	// ListTopStudios 作品最多的几个工作室, 计数口径与 ListByStudio 相同 (LIKE 包含匹配)。
 	ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error)
 
+	// ListByFilter 组合筛选 (条件见 filterSource, 工作室匹配同 dimColumns); 调用方先 filterSource.Validate。
+	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Anime, int64, error)
+	// CountFilterOptions 组合筛选各选项的作品数。⛔ 不缓存: 要与 ListByFilter 的总数实时一致。
+	CountFilterOptions(ctx context.Context) (shared.FilterCounts, error)
+
 	// ListUsedSeasons 在用季度与每季作品数, 季度新到旧 (按字符串降序, 网关再按真实时间排)。
 	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -163,9 +168,7 @@ func (r *repository) ListByType(ctx context.Context, animeType string, offset, l
 }
 
 func (r *repository) ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*Anime, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("studio LIKE ?", shared.LikeContains(studio))
+	base := dimColumns[shared.DimStudio].Where(r.db.WithContext(ctx).Model(&Anime{}), studio)
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -270,7 +273,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("anime_type = ?", f.Type)
 	}
 	if f.Studio != "" {
-		base = base.Where("studio LIKE ?", shared.LikeContains(f.Studio))
+		base = dimColumns[shared.DimStudio].Where(base, f.Studio)
 	}
 	if f.Season != "" {
 		base = base.Where("season = ?", f.Season)
@@ -495,4 +498,27 @@ func (r *repository) ListTopStudios(ctx context.Context, limit int) ([]StudioCou
 		return nil, err
 	}
 	return out, nil
+}
+
+// ============ 组合筛选 ============
+
+// dimColumns 各维度落在哪一列、怎么匹配 —— ListByStudio、Query 的工作室条件、组合筛选共用这一份。
+// studio 是按字面包含 (联合制作 "A × B" 同时命中 A 与 B), 与 ListTopStudios 的计数口径相同。
+var dimColumns = map[shared.FacetDim]shared.DimColumn{
+	shared.DimStudio: {Column: "studio", Match: shared.MatchContains},
+}
+
+// filterSource 组合筛选的表与列 (有评分列、有完结状态列)。⛔ 全是常量 —— 会拼进 SQL。
+// 年份是 release_date 的年份 (与其余类型同一个表达式), ⛔ 不是 season 前缀。
+var filterSource = shared.FilterSource{Table: "anime", TagTable: "anime_tags", TagFK: "anime_id", Rating: true, Completion: true}
+
+// ListByFilter 见接口注释。
+func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Anime, int64, error) {
+	base := filterSource.Where(r.db.WithContext(ctx).Model(&Anime{}), r.db, dimColumns, f)
+	return r.listAndCount(base, offset, limit, filterSource.Order(f.Sort))
+}
+
+// CountFilterOptions 见接口注释。
+func (r *repository) CountFilterOptions(ctx context.Context) (shared.FilterCounts, error) {
+	return filterSource.CountFilterOptions(ctx, r.db)
 }

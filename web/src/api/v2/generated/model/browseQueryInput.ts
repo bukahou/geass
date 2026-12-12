@@ -16,6 +16,8 @@ import type { BrowseOrder } from './browseOrder';
  * 某一类的组合筛选条件 (全部 AND) + 翻页。⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
  * ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
  * (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
+ * ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+ * ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
  */
 export interface BrowseQueryInput {
   order?: BrowseOrder;
@@ -39,11 +41,16 @@ export interface BrowseQueryInput {
   /** true = 只要没有发行日的作品。false 与不给相同。 */
   yearUnknown?: boolean;
   facet?: BrowseFacetFilter;
+  /** true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。 */
+  isCompleted?: boolean;
   /**
      * @minimum 1
      * @maximum 50
      */
   limit?: number;
-  /** @maxLength 512 */
+  /**
+     * 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
+     * @maxLength 512
+     */
   cursor?: string;
 }

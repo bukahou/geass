@@ -9,29 +9,20 @@
  *
  * OpenAPI spec version: 2.0.0
  */
-import type { AnimeQueryV2InputOrder } from './animeQueryV2InputOrder';
+import type { BrowseQueryInput } from './browseQueryInput';
 
 /**
- * ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关
+ * 动漫的组合筛选 = BrowseQueryInput 的全部字段 (同一套校验与语义) + 旧字段 studios。
+ * ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
  */
-export interface AnimeQueryV2Input {
-  /** @maxItems 20 */
-  tagIds?: number[];
-  /** @maxItems 20 */
-  years?: number[];
-  /** @maxItems 20 */
+export type AnimeQueryV2Input = BrowseQueryInput & {
+  /**
+     * ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
+     * 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+     * @deprecated
+     * @maxItems 1
+     * @items.minLength 1
+     * @items.maxLength 255
+     */
   studios?: string[];
-  isCompleted?: boolean;
-  /**
-     * rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
-     * 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
-     */
-  order?: AnimeQueryV2InputOrder;
-  /**
-     * @minimum 1
-     * @maximum 50
-     */
-  limit?: number;
-  /** @maxLength 512 */
-  cursor?: string;
-}
+};
