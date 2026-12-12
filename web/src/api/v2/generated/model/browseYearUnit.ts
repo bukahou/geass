@@ -12,11 +12,12 @@
 
 /**
  * year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+ * ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
  */
-export type BrowseYearOptionsUnit = typeof BrowseYearOptionsUnit[keyof typeof BrowseYearOptionsUnit];
+export type BrowseYearUnit = typeof BrowseYearUnit[keyof typeof BrowseYearUnit];
 
 
-export const BrowseYearOptionsUnit = {
+export const BrowseYearUnit = {
   year: 'year',
   decade: 'decade',
 } as const;

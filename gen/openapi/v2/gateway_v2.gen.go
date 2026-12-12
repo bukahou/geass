@@ -70,18 +70,18 @@ func (e AuthType) Valid() bool {
 	}
 }
 
-// Defines values for BrowseFacetOptionSelection.
+// Defines values for BrowseFacetSelection.
 const (
-	BrowseFacetOptionSelectionMulti  BrowseFacetOptionSelection = "multi"
-	BrowseFacetOptionSelectionSingle BrowseFacetOptionSelection = "single"
+	BrowseFacetSelectionMulti  BrowseFacetSelection = "multi"
+	BrowseFacetSelectionSingle BrowseFacetSelection = "single"
 )
 
-// Valid indicates whether the value is a known member of the BrowseFacetOptionSelection enum.
-func (e BrowseFacetOptionSelection) Valid() bool {
+// Valid indicates whether the value is a known member of the BrowseFacetSelection enum.
+func (e BrowseFacetSelection) Valid() bool {
 	switch e {
-	case BrowseFacetOptionSelectionMulti:
+	case BrowseFacetSelectionMulti:
 		return true
-	case BrowseFacetOptionSelectionSingle:
+	case BrowseFacetSelectionSingle:
 		return true
 	default:
 		return false
@@ -109,18 +109,18 @@ func (e BrowseOrder) Valid() bool {
 	}
 }
 
-// Defines values for BrowseYearOptionsUnit.
+// Defines values for BrowseYearUnit.
 const (
-	BrowseYearOptionsUnitDecade BrowseYearOptionsUnit = "decade"
-	BrowseYearOptionsUnitYear   BrowseYearOptionsUnit = "year"
+	BrowseYearUnitDecade BrowseYearUnit = "decade"
+	BrowseYearUnitYear   BrowseYearUnit = "year"
 )
 
-// Valid indicates whether the value is a known member of the BrowseYearOptionsUnit enum.
-func (e BrowseYearOptionsUnit) Valid() bool {
+// Valid indicates whether the value is a known member of the BrowseYearUnit enum.
+func (e BrowseYearUnit) Valid() bool {
 	switch e {
-	case BrowseYearOptionsUnitDecade:
+	case BrowseYearUnitDecade:
 		return true
-	case BrowseYearOptionsUnitYear:
+	case BrowseYearUnitYear:
 		return true
 	default:
 		return false
@@ -871,11 +871,13 @@ type BrowseFacetOption struct {
 	Label string `json:"label"`
 
 	// Selection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
-	Selection BrowseFacetOptionSelection `json:"selection"`
+	// ⭐ 命名 schema 的理由同 BrowseYearUnit。
+	Selection BrowseFacetSelection `json:"selection"`
 }
 
-// BrowseFacetOptionSelection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
-type BrowseFacetOptionSelection string
+// BrowseFacetSelection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+// ⭐ 命名 schema 的理由同 BrowseYearUnit。
+type BrowseFacetSelection string
 
 // BrowseFilterOptions 某一类的筛选条怎么画。⭐ 部数都按这一类全部作品算, ⛔ 不随当前筛选条件变;
 // 每个部数等于只用那一个条件调 query 的 total (tags[i].count = {tagIds:[id]}、untaggedCount = {noTags:true}、
@@ -1024,14 +1026,16 @@ type BrowseYearOptions struct {
 	Items []BrowseYearOption `json:"items"`
 
 	// Unit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
-	Unit BrowseYearOptionsUnit `json:"unit"`
+	// ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
+	Unit BrowseYearUnit `json:"unit"`
 
 	// UnknownYearCount 没有发行日的部数 (0 也给)。
 	UnknownYearCount int `json:"unknownYearCount"`
 }
 
-// BrowseYearOptionsUnit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
-type BrowseYearOptionsUnit string
+// BrowseYearUnit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+// ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
+type BrowseYearUnit string
 
 // Collection defines model for Collection.
 type Collection struct {

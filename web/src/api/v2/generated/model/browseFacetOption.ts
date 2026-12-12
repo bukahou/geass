@@ -9,7 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
-import type { BrowseFacetOptionSelection } from './browseFacetOptionSelection';
+import type { BrowseFacetSelection } from './browseFacetSelection';
 import type { FacetField } from './facetField';
 
 export interface BrowseFacetOption {
@@ -19,6 +19,5 @@ export interface BrowseFacetOption {
      * ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
      */
   label: string;
-  /** single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。 */
-  selection: BrowseFacetOptionSelection;
+  selection: BrowseFacetSelection;
 }

@@ -3823,10 +3823,7 @@ components:
       description: 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
       required: [unit, items, unknownYearCount]
       properties:
-        unit:
-          type: string
-          description: year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
-          enum: [year, decade]
+        unit: { $ref: '#/components/schemas/BrowseYearUnit' }
         items:
           type: array
           description: 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
@@ -3834,6 +3831,18 @@ components:
         unknownYearCount:
           type: integer
           description: 没有发行日的部数 (0 也给)。
+    BrowseYearUnit:
+      type: string
+      description: |
+        year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+        ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
+      enum: [year, decade]
+    BrowseFacetSelection:
+      type: string
+      description: |
+        single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+        ⭐ 命名 schema 的理由同 BrowseYearUnit。
+      enum: [single, multi]
     BrowseYearOption:
       type: object
       required: [value, count]
@@ -3850,10 +3859,7 @@ components:
           description: |
             展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)。
             ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
-        selection:
-          type: string
-          description: single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
-          enum: [single, multi]
+        selection: { $ref: '#/components/schemas/BrowseFacetSelection' }
 
     Facet:
       type: object
