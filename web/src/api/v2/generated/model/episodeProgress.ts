@@ -22,7 +22,7 @@ export interface EpisodeProgress {
   isCompleted: boolean;
   /** 这一集看到第几秒 (续播位置) */
   watchedSeconds: number;
-  /** 0–100 */
+  /** 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶 */
   progressPercent: number;
   /** 这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失 */
   remainingSeconds?: number;
