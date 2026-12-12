@@ -13,6 +13,8 @@ import type {
   AnimeQueryV2Input,
   ArtistList,
   BrowseByFacetParams,
+  BrowseFilterOptions,
+  BrowseQueryInput,
   FacetSummary,
   FeaturedList,
   GetFacetSummaryParams,
@@ -336,6 +338,49 @@ export const queryAnimeV2 = (
       {url: `/api/v2/browse/anime/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: animeQueryV2Input
+    },
+      options);
+    }
+  /**
+ * ⭐ mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400 (anime 有自己的 /browse/anime/query)。
+ * ⭐ 这一类能用哪些排序、能不能按年份筛 (单年还是年代)、有哪几个维度, 以 /browse/{mediaType}/filter-options 为准 ——
+ *   客户端照它画筛选条, ⛔ 不按类型写死。不在那里的条件一律 400。
+ * ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
+ *   · tagIds 同 by-facet 的 field=tag (同时含全部); noTags = 一个题材都没挂
+ *   · years / decades 是发行年之一 (decades 的 1990 = 1990–1999); yearUnknown = 没有发行日
+ *   · facet 同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品
+ * ⛔ 互斥的字段同传 (tagIds 与 noTags、years / decades 与 yearUnknown)、这一类没有的排序 / 年份方式 / 维度 → 400,
+ *   ⛔ 不静默取一边。
+ * ⛔ order、facet.field 不认识, limit 不在 1–50, cursor 不是上一页给的 nextCursor (或翻页时换了 limit) → 400,
+ *   ⛔ 不回落到默认值。
+ * ⭐ 响应带 total (符合全部条件的总数)。
+ * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+ * @summary 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+ */
+export const queryBrowseByType = (
+    mediaType: MediaType,
+    browseQueryInput: BrowseQueryInput,
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
+      return orvalMutator<MediaCardPage>(
+      {url: `/api/v2/browse/${mediaType}/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: browseQueryInput
+    },
+      options);
+    }
+  /**
+ * ⭐ /browse/{mediaType}/query 的全部可选条件都由这里给出 (同一张表), 客户端照它画筛选条, ⛔ 不按类型写死。
+ * ⭐ 部数都按这一类【全部作品】算, ⛔ 不随当前筛选条件变。
+ * ⭐ 每个部数等于只用那一个条件调 query 得到的 total。
+ * mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400。
+ * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+ * @summary 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
+ */
+export const getBrowseFilterOptions = (
+    mediaType: MediaType,
+ options?: SecondParameter<typeof orvalMutator<BrowseFilterOptions>>,) => {
+      return orvalMutator<BrowseFilterOptions>(
+      {url: `/api/v2/browse/${mediaType}/filter-options`, method: 'GET'
     },
       options);
     }
@@ -717,6 +762,8 @@ export type RandomSongsResult = NonNullable<Awaited<ReturnType<typeof randomSong
 export type GetSongLyricsResult = NonNullable<Awaited<ReturnType<typeof getSongLyrics>>>
 export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>
 export type QueryAnimeV2Result = NonNullable<Awaited<ReturnType<typeof queryAnimeV2>>>
+export type QueryBrowseByTypeResult = NonNullable<Awaited<ReturnType<typeof queryBrowseByType>>>
+export type GetBrowseFilterOptionsResult = NonNullable<Awaited<ReturnType<typeof getBrowseFilterOptions>>>
 export type GetAnimeRelatedResult = NonNullable<Awaited<ReturnType<typeof getAnimeRelated>>>
 export type GetMovieRelatedResult = NonNullable<Awaited<ReturnType<typeof getMovieRelated>>>
 export type GetDramaRelatedResult = NonNullable<Awaited<ReturnType<typeof getDramaRelated>>>

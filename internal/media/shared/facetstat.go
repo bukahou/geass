@@ -113,10 +113,12 @@ func (c DimColumn) Values(raw string) []string {
 	return nil
 }
 
-// WhereHasAllTags 加「同时含全部这些标签」(AND) 的条件; ids 为空时原样返回。
+// WhereHasAllTags 加「同时含全部这些标签」(AND) 的条件; ids 为空时原样返回。重复的 id 只算一次
+// (按「命中的不同标签数 = 给的个数」判 AND, 不去重的话重复的 id 会让每部作品都凑不够数)。
 //
 // ⛔ joinTable / fk 会拼进 SQL, 只能是常量。主表的主键列名按 idColumn 给 (连表查询时要带表名)。
 func WhereHasAllTags(q, db *gorm.DB, joinTable, fk, idColumn string, ids []int64) *gorm.DB {
+	ids = dedupeIDs(ids)
 	if len(ids) == 0 {
 		return q
 	}

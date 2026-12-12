@@ -22,7 +22,7 @@ var (
 	// publicYearChart 公开首页: 动画与电影 (剧集不进这张图)。
 	// ⭐ since 2000: 早年作品零星, 逐年排会把图拉成一长条空白 —— 这是分柱的取舍, 不改变任何一个数。
 	publicYearChart = yearChartSpec{types: []api.MediaType{api.MediaTypeAnime, api.MediaTypeMovie}, since: 2000}
-	// privateYearChart 私密首页: clip 的发布日不可靠、voice 没有发布日 (与 /years 的支持范围同一条理由)。
+	// privateYearChart 私密首页: clip 的发布日不可靠 (shared.ReleaseDateReliable, 测试核对)、voice 没有发布日。
 	privateYearChart = yearChartSpec{types: []api.MediaType{api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed}}
 )
 

@@ -2,6 +2,7 @@ package browse
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	"connectrpc.com/connect"
@@ -110,7 +111,23 @@ func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestO
 	if in == nil {
 		in = &api.AnimeQueryV2Input{}
 	}
-	page, size := shared.PageParams(in.Limit, in.Cursor)
+	// ⛔ 不认识的 order、越界的 limit、不是 nextCursor 的 cursor、超过上限的数组一律 400,
+	// 不回落到默认值 —— 回落会让客户端分不出「这个值没生效」与「生效了」。
+	if in.Order != nil && !in.Order.Valid() {
+		return nil, shared.BadRequest(fmt.Sprintf("order 不认识: %q (可选 rating_desc / release_desc / added_desc)", *in.Order))
+	}
+	for _, arr := range []struct {
+		name string
+		n    int
+	}{{"tagIds", len(deref(in.TagIds))}, {"years", len(deref(in.Years))}, {"studios", len(deref(in.Studios))}} {
+		if arr.n > maxAnimeQueryItems {
+			return nil, shared.BadRequest(fmt.Sprintf("%s 最多 %d 个, 收到 %d 个", arr.name, maxAnimeQueryItems, arr.n))
+		}
+	}
+	page, size, err := shared.StrictPageParams(in.Limit, in.Cursor)
+	if err != nil {
+		return nil, err
+	}
 	// isCompleted 也是下游 Query 的条件 (在 WHERE 里筛): 每页是筛完的、total 是筛完的总数。
 	q := &animev1.QueryRequest{Page: page, PageSize: size, OrderBy: orderField(in.Order), IsCompleted: in.IsCompleted}
 	if in.TagIds != nil {
@@ -138,6 +155,9 @@ func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestO
 		Total:      &total,
 	}), nil
 }
+
+// maxAnimeQueryItems 动漫组合筛选各数组的上限 (与契约的 maxItems 相同)。
+const maxAnimeQueryItems = 20
 
 // orderField 把契约的排序枚举翻译成下游的 OrderField。
 //

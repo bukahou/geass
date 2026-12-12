@@ -285,14 +285,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 	if f.IsCompleted != nil {
 		base = base.Where("is_completed = ?", *f.IsCompleted)
 	}
-	if len(f.TagIDs) > 0 {
-		subQuery := r.db.Table("anime_tags").
-			Select("anime_id").
-			Where("tag_id IN ?", f.TagIDs).
-			Group("anime_id").
-			Having("COUNT(DISTINCT tag_id) = ?", len(f.TagIDs))
-		base = base.Where("id IN (?)", subQuery)
-	}
+	base = shared.WhereHasAllTags(base, r.db, "anime_tags", "anime_id", "id", f.TagIDs)
 
 	order := defaultOrder
 	if f.OrderBy != "" {

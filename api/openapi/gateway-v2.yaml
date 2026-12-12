@@ -854,6 +854,70 @@ paths:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/browse/{mediaType}/query:
+    post:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: queryBrowseByType
+      tags: [browse]
+      summary: 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+      description: |
+        ⭐ mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400 (anime 有自己的 /browse/anime/query)。
+        ⭐ 这一类能用哪些排序、能不能按年份筛 (单年还是年代)、有哪几个维度, 以 /browse/{mediaType}/filter-options 为准 ——
+          客户端照它画筛选条, ⛔ 不按类型写死。不在那里的条件一律 400。
+        ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
+          · tagIds 同 by-facet 的 field=tag (同时含全部); noTags = 一个题材都没挂
+          · years / decades 是发行年之一 (decades 的 1990 = 1990–1999); yearUnknown = 没有发行日
+          · facet 同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品
+        ⛔ 互斥的字段同传 (tagIds 与 noTags、years / decades 与 yearUnknown)、这一类没有的排序 / 年份方式 / 维度 → 400,
+          ⛔ 不静默取一边。
+        ⛔ order、facet.field 不认识, limit 不在 1–50, cursor 不是上一页给的 nextCursor (或翻页时换了 limit) → 400,
+          ⛔ 不回落到默认值。
+        ⭐ 响应带 total (符合全部条件的总数)。
+        ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+      x-read-only: true
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrowseQueryInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/filter-options:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: getBrowseFilterOptions
+      tags: [browse]
+      summary: 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
+      description: |
+        ⭐ /browse/{mediaType}/query 的全部可选条件都由这里给出 (同一张表), 客户端照它画筛选条, ⛔ 不按类型写死。
+        ⭐ 部数都按这一类【全部作品】算, ⛔ 不随当前筛选条件变。
+        ⭐ 每个部数等于只用那一个条件调 query 得到的 total。
+        mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400。
+        ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BrowseFilterOptions' }
+        default: { $ref: '#/components/responses/Error' }
+
   # ==========================================================================
   # browse · 相关 (推荐) —— 按类型各一个端点, ⛔ 不做 {mediaType} 分发
   # ==========================================================================
@@ -2605,7 +2669,8 @@ components:
         响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 
         ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-        同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+        出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field),
+        响应里只有 filter-options 的 facets 会给它, 详情页不给。
         它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
         (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 
@@ -3474,6 +3539,133 @@ components:
           default: release_desc
         limit:  { type: integer, minimum: 1, maximum: 50, default: 20 }
         cursor: { type: string, maxLength: 512 }
+
+    BrowseOrder:
+      type: string
+      description: |
+        组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+        added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+        这一类能用哪几种以 filter-options 的 orders 为准。
+      enum: [added_desc, release_desc, rating_desc]
+    BrowseQueryInput:
+      type: object
+      description: |
+        某一类的组合筛选条件 (全部 AND) + 翻页。⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
+        ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
+        (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
+      properties:
+        order:
+          $ref: '#/components/schemas/BrowseOrder'
+        tagIds:
+          type: array
+          description: 题材 id, 同时含全部 (AND); 重复的 id 只算一次。
+          items: { type: integer, format: int64 }
+          maxItems: 20
+        noTags:
+          type: boolean
+          description: true = 只要一个题材都没挂的作品。false 与不给相同 (不加这个条件)。
+        years:
+          type: array
+          description: 发行年, 命中任一年即可 (OR)。
+          items: { type: integer }
+          maxItems: 50
+        decades:
+          type: array
+          description: 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
+          items: { type: integer }
+          maxItems: 20
+        yearUnknown:
+          type: boolean
+          description: true = 只要没有发行日的作品。false 与不给相同。
+        facet:
+          $ref: '#/components/schemas/BrowseFacetFilter'
+        limit:  { type: integer, minimum: 1, maximum: 50, default: 20 }
+        cursor: { type: string, maxLength: 512 }
+    BrowseFacetFilter:
+      type: object
+      description: 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+      required: [field, value]
+      properties:
+        field: { $ref: '#/components/schemas/FacetField' }
+        value:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: 维度值, 原样用 /browse/{mediaType}/top-facets 的 value (与 by-facet 的 value 同一种)。
+    BrowseFilterOptions:
+      type: object
+      description: |
+        某一类的筛选条怎么画。⭐ 部数都按这一类全部作品算, ⛔ 不随当前筛选条件变;
+        每个部数等于只用那一个条件调 query 的 total (tags[i].count = {tagIds:[id]}、untaggedCount = {noTags:true}、
+        years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true})。
+      required: [mediaType, orders, tags, untaggedCount, facets]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        orders:
+          type: array
+          description: 可选排序 (显示顺序); 第一个是默认 (= query 不带 order 时)。
+          minItems: 1
+          items: { $ref: '#/components/schemas/BrowseOrderOption' }
+        tags:
+          type: array
+          description: 在用的题材与部数 (部数倒序, 同数 id 正序), 多选 (AND)。
+          items: { $ref: '#/components/schemas/BrowseTagOption' }
+        untaggedCount:
+          type: integer
+          description: 一个题材都没挂的部数 (0 也给)。
+        years:
+          $ref: '#/components/schemas/BrowseYearOptions'
+        facets:
+          type: array
+          description: |
+            可选的维度 (显示顺序)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
+            ⚠️ field 可能是 label (av / uraanime 的品牌): FacetField 在 iOS 侧是开放枚举, 不影响解码。
+          items: { $ref: '#/components/schemas/BrowseFacetOption' }
+    BrowseOrderOption:
+      type: object
+      required: [key, label]
+      properties:
+        key:   { $ref: '#/components/schemas/BrowseOrder' }
+        label: { type: string, description: '展示用中文名, 如「最新入库」' }
+    BrowseTagOption:
+      type: object
+      required: [id, name, count]
+      properties:
+        id:    { type: integer, format: int64 }
+        name:  { type: string, description: '⚠️ 取不到名字时是空串 —— 客户端应跳过这一项' }
+        count: { type: integer, minimum: 1 }
+    BrowseYearOptions:
+      type: object
+      description: 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
+      required: [unit, items, unknownYearCount]
+      properties:
+        unit:
+          type: string
+          description: year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+          enum: [year, decade]
+        items:
+          type: array
+          description: 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
+          items: { $ref: '#/components/schemas/BrowseYearOption' }
+        unknownYearCount:
+          type: integer
+          description: 没有发行日的部数 (0 也给)。
+    BrowseYearOption:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: integer }
+        count: { type: integer, minimum: 1 }
+    BrowseFacetOption:
+      type: object
+      required: [field, label, selection]
+      properties:
+        field: { $ref: '#/components/schemas/FacetField' }
+        label: { type: string, description: '展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)' }
+        selection:
+          type: string
+          description: single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+          enum: [single, multi]
 
     Facet:
       type: object

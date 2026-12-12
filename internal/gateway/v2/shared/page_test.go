@@ -1,6 +1,11 @@
 package shared
 
-import "testing"
+import (
+	"encoding/base64"
+	"testing"
+
+	"connectrpc.com/connect"
+)
 
 func TestLimit_归一化(t *testing.T) {
 	n := func(v int) *int { return &v }
@@ -152,5 +157,53 @@ func TestSeason_排序键(t *testing.T) {
 	c := SeasonSortKey(2025, "autumn")
 	if !(a > b && b > c) {
 		t.Errorf("排序应为 2026夏 > 2026春 > 2025秋, got %d %d %d", a, b, c)
+	}
+}
+
+// 严格版: 不合法的 limit / cursor 返回 400, ⛔ 不回落默认值; 合法的与 PageParams 同一换算。
+func TestStrictPageParams(t *testing.T) {
+	n := func(v int) *int { return &v }
+	s := func(v string) *string { return &v }
+	ok := []struct {
+		limit      *int
+		cursor     *string
+		page, size int32
+	}{
+		{nil, nil, 1, 20},
+		{n(1), nil, 1, 1},
+		{n(50), nil, 1, 50},
+		{n(20), s(EncodeOffsetCursor(40)), 3, 20},
+		{nil, s(EncodeOffsetCursor(20)), 2, 20},
+	}
+	for _, c := range ok {
+		p, z, err := StrictPageParams(c.limit, c.cursor)
+		if err != nil || p != c.page || z != c.size {
+			t.Errorf("%v/%v: 应 (%d,%d), 实际 (%d,%d) %v", c.limit, c.cursor, c.page, c.size, p, z, err)
+		}
+		// 与宽松版同一换算
+		if lp, lz := PageParams(c.limit, c.cursor); lp != p || lz != z {
+			t.Errorf("%v/%v: 严格版 (%d,%d) 与宽松版 (%d,%d) 不一致", c.limit, c.cursor, p, z, lp, lz)
+		}
+	}
+	keyed := base64.RawURLEncoding.EncodeToString([]byte(`{"k":"x","i":3}`))
+	zero := base64.RawURLEncoding.EncodeToString([]byte(`{"o":0}`))
+	bad := []struct {
+		name   string
+		limit  *int
+		cursor *string
+	}{
+		{"limit 0", n(0), nil},
+		{"limit -1", n(-1), nil},
+		{"limit 51", n(51), nil},
+		{"乱写", nil, s("abc")},
+		{"空串", nil, s("")},
+		{"别的端点的游标", nil, s(keyed)},
+		{"offset 0", nil, s(zero)},
+		{"翻页时换了 limit", n(30), s(EncodeOffsetCursor(20))},
+	}
+	for _, c := range bad {
+		if _, _, err := StrictPageParams(c.limit, c.cursor); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s 应 400, 实际 %v", c.name, err)
+		}
 	}
 }

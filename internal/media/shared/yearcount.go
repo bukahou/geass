@@ -18,11 +18,12 @@ type YearCount struct {
 // ⛔ table 会拼进 SQL (GORM 的 Table() 不转义), 只能由各 repository 用常量给出。
 //
 // ⭐ release_date 是 DATE 列, YEAR() 不受会话时区影响 (不像 TIMESTAMP 列)。
+// 年份表达式与组合筛选的「年份之一」共用 (releaseYearExpr): 某年的部数等于按这一年筛的总数。
 func ListReleaseYearCounts(ctx context.Context, db *gorm.DB, table string) ([]YearCount, error) {
 	var out []YearCount
 	err := db.WithContext(ctx).
 		Table(table).
-		Select("YEAR(release_date) AS y, COUNT(*) AS n").
+		Select(releaseYearExpr + " AS y, COUNT(*) AS n").
 		Where("release_date IS NOT NULL").
 		Group("y").
 		Order("y ASC").

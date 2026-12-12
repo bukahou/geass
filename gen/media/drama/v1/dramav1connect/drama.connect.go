@@ -85,6 +85,12 @@ const (
 	// DramaServiceListFacetStatsProcedure is the fully-qualified name of the DramaService's
 	// ListFacetStats RPC.
 	DramaServiceListFacetStatsProcedure = "/media.drama.v1.DramaService/ListFacetStats"
+	// DramaServiceListByFilterProcedure is the fully-qualified name of the DramaService's ListByFilter
+	// RPC.
+	DramaServiceListByFilterProcedure = "/media.drama.v1.DramaService/ListByFilter"
+	// DramaServiceGetFilterCountsProcedure is the fully-qualified name of the DramaService's
+	// GetFilterCounts RPC.
+	DramaServiceGetFilterCountsProcedure = "/media.drama.v1.DramaService/GetFilterCounts"
 	// DramaServiceListEpisodeURLsProcedure is the fully-qualified name of the DramaService's
 	// ListEpisodeURLs RPC.
 	DramaServiceListEpisodeURLsProcedure = "/media.drama.v1.DramaService/ListEpisodeURLs"
@@ -126,6 +132,8 @@ type DramaServiceClient interface {
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	// 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
 	ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error)
 	GetEpisodeURL(context.Context, *connect.Request[v1.GetEpisodeURLRequest]) (*connect.Response[v1.GetEpisodeURLResponse], error)
@@ -242,6 +250,18 @@ func NewDramaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(dramaServiceMethods.ByName("ListFacetStats")),
 			connect.WithClientOptions(opts...),
 		),
+		listByFilter: connect.NewClient[v1.ListByFilterRequest, v1.ListByFilterResponse](
+			httpClient,
+			baseURL+DramaServiceListByFilterProcedure,
+			connect.WithSchema(dramaServiceMethods.ByName("ListByFilter")),
+			connect.WithClientOptions(opts...),
+		),
+		getFilterCounts: connect.NewClient[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse](
+			httpClient,
+			baseURL+DramaServiceGetFilterCountsProcedure,
+			connect.WithSchema(dramaServiceMethods.ByName("GetFilterCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		listEpisodeURLs: connect.NewClient[v1.ListEpisodeURLsRequest, v1.ListEpisodeURLsResponse](
 			httpClient,
 			baseURL+DramaServiceListEpisodeURLsProcedure,
@@ -293,6 +313,8 @@ type dramaServiceClient struct {
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
 	listEpisodeURLs        *connect.Client[v1.ListEpisodeURLsRequest, v1.ListEpisodeURLsResponse]
 	getEpisodeURL          *connect.Client[v1.GetEpisodeURLRequest, v1.GetEpisodeURLResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
@@ -380,6 +402,16 @@ func (c *dramaServiceClient) ListFacetStats(ctx context.Context, req *connect.Re
 	return c.listFacetStats.CallUnary(ctx, req)
 }
 
+// ListByFilter calls media.drama.v1.DramaService.ListByFilter.
+func (c *dramaServiceClient) ListByFilter(ctx context.Context, req *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return c.listByFilter.CallUnary(ctx, req)
+}
+
+// GetFilterCounts calls media.drama.v1.DramaService.GetFilterCounts.
+func (c *dramaServiceClient) GetFilterCounts(ctx context.Context, req *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return c.getFilterCounts.CallUnary(ctx, req)
+}
+
 // ListEpisodeURLs calls media.drama.v1.DramaService.ListEpisodeURLs.
 func (c *dramaServiceClient) ListEpisodeURLs(ctx context.Context, req *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error) {
 	return c.listEpisodeURLs.CallUnary(ctx, req)
@@ -429,6 +461,8 @@ type DramaServiceHandler interface {
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	// 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
 	ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error)
 	GetEpisodeURL(context.Context, *connect.Request[v1.GetEpisodeURLRequest]) (*connect.Response[v1.GetEpisodeURLResponse], error)
@@ -541,6 +575,18 @@ func NewDramaServiceHandler(svc DramaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(dramaServiceMethods.ByName("ListFacetStats")),
 		connect.WithHandlerOptions(opts...),
 	)
+	dramaServiceListByFilterHandler := connect.NewUnaryHandler(
+		DramaServiceListByFilterProcedure,
+		svc.ListByFilter,
+		connect.WithSchema(dramaServiceMethods.ByName("ListByFilter")),
+		connect.WithHandlerOptions(opts...),
+	)
+	dramaServiceGetFilterCountsHandler := connect.NewUnaryHandler(
+		DramaServiceGetFilterCountsProcedure,
+		svc.GetFilterCounts,
+		connect.WithSchema(dramaServiceMethods.ByName("GetFilterCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	dramaServiceListEpisodeURLsHandler := connect.NewUnaryHandler(
 		DramaServiceListEpisodeURLsProcedure,
 		svc.ListEpisodeURLs,
@@ -605,6 +651,10 @@ func NewDramaServiceHandler(svc DramaServiceHandler, opts ...connect.HandlerOpti
 			dramaServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case DramaServiceListFacetStatsProcedure:
 			dramaServiceListFacetStatsHandler.ServeHTTP(w, r)
+		case DramaServiceListByFilterProcedure:
+			dramaServiceListByFilterHandler.ServeHTTP(w, r)
+		case DramaServiceGetFilterCountsProcedure:
+			dramaServiceGetFilterCountsHandler.ServeHTTP(w, r)
 		case DramaServiceListEpisodeURLsProcedure:
 			dramaServiceListEpisodeURLsHandler.ServeHTTP(w, r)
 		case DramaServiceGetEpisodeURLProcedure:
@@ -686,6 +736,14 @@ func (UnimplementedDramaServiceHandler) ListReleaseYearCounts(context.Context, *
 
 func (UnimplementedDramaServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListFacetStats is not implemented"))
+}
+
+func (UnimplementedDramaServiceHandler) ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.ListByFilter is not implemented"))
+}
+
+func (UnimplementedDramaServiceHandler) GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.drama.v1.DramaService.GetFilterCounts is not implemented"))
 }
 
 func (UnimplementedDramaServiceHandler) ListEpisodeURLs(context.Context, *connect.Request[v1.ListEpisodeURLsRequest]) (*connect.Response[v1.ListEpisodeURLsResponse], error) {
