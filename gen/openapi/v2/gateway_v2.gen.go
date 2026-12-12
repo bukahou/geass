@@ -2653,6 +2653,66 @@ type UpdateItem struct {
 	WatchedUnknown *bool `json:"watchedUnknown,omitempty"`
 }
 
+// UraanimeSeriesCard 一个系列 —— 按全部卷算的信息 + 命中几卷。
+type UraanimeSeriesCard struct {
+	// CoverUrls 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+	CoverUrls []string `json:"coverUrls"`
+
+	// FirstVolumeId 卷内顺序的第一卷 (可直接打 /detail/uraanime/ 加这个 id)。
+	FirstVolumeId int64 `json:"firstVolumeId"`
+
+	// FirstYear 全部卷里最早的发布年 (与 top-facets 系列项相同); 都不知道发布日时省略。
+	FirstYear *int `json:"firstYear,omitempty"`
+
+	// LastYear 同上, 最晚的发布年。
+	LastYear *int `json:"lastYear,omitempty"`
+
+	// LatestReleaseDate 全部卷里最晚的发布日, 'YYYY-MM-DD' (按 JST 解释, 与 MediaCard.releaseDate 同一格式); 都不知道时省略。
+	LatestReleaseDate *string `json:"latestReleaseDate,omitempty"`
+
+	// Maker 最新一卷的制作 (与 top-facets 系列项的 maker 相同); 不知道时省略。
+	Maker *string `json:"maker,omitempty"`
+
+	// MatchedCount 命中当前筛选条件的卷数 (1..volumeCount); 不加条件时 = volumeCount。
+	MatchedCount int `json:"matchedCount"`
+
+	// Series 系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
+	// 或作为 query 的 facet {field: series} 的 value。
+	Series string `json:"series"`
+
+	// VolumeCount 全部卷数 (与 /browse/uraanime/top-facets?field=series 的 count 同一口径)。
+	VolumeCount int `json:"volumeCount"`
+}
+
+// UraanimeSeriesEntry 合并列表的一项: series (一个系列) 与 card (一部单卷) 恰好给一个, 另一个省略。
+// ⭐ 用「哪个字段在」区分, 没有类别字段。
+type UraanimeSeriesEntry struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card *MediaCard `json:"card,omitempty"`
+
+	// Series 一个系列 —— 按全部卷算的信息 + 命中几卷。
+	Series *UraanimeSeriesCard `json:"series,omitempty"`
+}
+
+// UraanimeSeriesPage 里番按系列合并的一页 (/browse/uraanime/series-query)。
+type UraanimeSeriesPage struct {
+	// Items 排好的项; 每一项 series 与 card 恰好给一个。
+	Items []UraanimeSeriesEntry `json:"items"`
+
+	// NextCursor 没有下一页时【省略】本字段。
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// SeriesTotal 符合条件的系列数 (全部, 不只是本页)
+	SeriesTotal int `json:"seriesTotal"`
+
+	// SingleTotal 符合条件的单卷数 (全部, 不只是本页)
+	SingleTotal int `json:"singleTotal"`
+
+	// Total 项数 = seriesTotal + singleTotal; ⛔ 不要把各页的项数加起来
+	Total int `json:"total"`
+}
+
 // UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 type UserStatus string
 
@@ -3322,6 +3382,9 @@ type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
 // QueryAnimeV2JSONRequestBody defines body for QueryAnimeV2 for application/json ContentType.
 type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
 
+// QueryUraanimeSeriesJSONRequestBody defines body for QueryUraanimeSeries for application/json ContentType.
+type QueryUraanimeSeriesJSONRequestBody = BrowseQueryInput
+
 // QueryBrowseByTypeJSONRequestBody defines body for QueryBrowseByType for application/json ContentType.
 type QueryBrowseByTypeJSONRequestBody = BrowseQueryInput
 
@@ -3420,6 +3483,9 @@ type ServerInterface interface {
 	// 今天 —— 案头 / 音乐页那一影一专
 	// (GET /api/v2/browse/today)
 	GetToday(w http.ResponseWriter, r *http.Request)
+	// 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+	// (POST /api/v2/browse/uraanime/series-query)
+	QueryUraanimeSeries(w http.ResponseWriter, r *http.Request)
 	// 相关 —— 同一片商 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
@@ -4637,6 +4703,26 @@ func (siw *ServerInterfaceWrapper) GetToday(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetToday(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// QueryUraanimeSeries operation middleware
+func (siw *ServerInterfaceWrapper) QueryUraanimeSeries(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QueryUraanimeSeries(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6958,6 +7044,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/{id}/lyrics", wrapper.GetSongLyrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/today", wrapper.GetToday)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/browse/uraanime/series-query", wrapper.QueryUraanimeSeries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/series", wrapper.ListVoiceSeries)
@@ -8147,6 +8234,45 @@ type GetTodaydefaultJSONResponse struct {
 }
 
 func (response GetTodaydefaultJSONResponse) VisitGetTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryUraanimeSeriesRequestObject struct {
+	Body *QueryUraanimeSeriesJSONRequestBody
+}
+
+type QueryUraanimeSeriesResponseObject interface {
+	VisitQueryUraanimeSeriesResponse(w http.ResponseWriter) error
+}
+
+type QueryUraanimeSeries200JSONResponse UraanimeSeriesPage
+
+func (response QueryUraanimeSeries200JSONResponse) VisitQueryUraanimeSeriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryUraanimeSeriesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response QueryUraanimeSeriesdefaultJSONResponse) VisitQueryUraanimeSeriesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -10169,6 +10295,9 @@ type StrictServerInterface interface {
 	// 今天 —— 案头 / 音乐页那一影一专
 	// (GET /api/v2/browse/today)
 	GetToday(ctx context.Context, request GetTodayRequestObject) (GetTodayResponseObject, error)
+	// 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+	// (POST /api/v2/browse/uraanime/series-query)
+	QueryUraanimeSeries(ctx context.Context, request QueryUraanimeSeriesRequestObject) (QueryUraanimeSeriesResponseObject, error)
 	// 相关 —— 同一片商 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
@@ -11002,6 +11131,37 @@ func (sh *strictHandler) GetToday(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTodayResponseObject); ok {
 		if err := validResponse.VisitGetTodayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// QueryUraanimeSeries operation middleware
+func (sh *strictHandler) QueryUraanimeSeries(w http.ResponseWriter, r *http.Request) {
+	var request QueryUraanimeSeriesRequestObject
+
+	var body QueryUraanimeSeriesJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.QueryUraanimeSeries(ctx, request.(QueryUraanimeSeriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "QueryUraanimeSeries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(QueryUraanimeSeriesResponseObject); ok {
+		if err := validResponse.VisitQueryUraanimeSeriesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -163,14 +163,17 @@ func (c filterCaps) filterOf(mt api.MediaType, in *api.BrowseQueryInput) (*facet
 	return out, nil
 }
 
-// queryKey 这一次查询的规范串 (类型 + 归一化后的下游条件), 交给 shared.StrictPageParams 算翻页游标里的查询摘要。
+// queryKey 这一次查询的规范串 (端点 + 归一化后的下游条件), 交给 shared.StrictPageParams 算翻页游标里的查询摘要。
+//
+// scope 区分端点: /query 用类型名本身 (string(mt)), 系列合并列表用 seriesQueryScope —— 同一组条件在两个端点上
+// 一页的项不是同一种东西, 游标不能互通。
 //
 // 归一化 = 只要是同一个结果集就是同一个串:
 //   - 用 filterOf 翻好的下游条件 (不给 order 与给默认排序、studios[X] 与 facet{studio:X}、年代与展开后的年份都已一致)
 //   - tagIds (全部 AND)、years (任一 OR) 排序去重: 顺序与重复不改变结果
 //
 // ⚠️ 只用来比对, ⛔ 不从游标里读回条件。
-func queryKey(mt api.MediaType, f *facetv1.Filter) (string, error) {
+func queryKey(scope string, f *facetv1.Filter) (string, error) {
 	n := proto.Clone(f).(*facetv1.Filter)
 	slices.Sort(n.TagIds)
 	n.TagIds = slices.Compact(n.TagIds)
@@ -180,7 +183,7 @@ func queryKey(mt api.MediaType, f *facetv1.Filter) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("算查询摘要失败: %w", err)
 	}
-	return string(mt) + "|" + string(b), nil
+	return scope + "|" + string(b), nil
 }
 
 // yearsOf 校验年份条件并给出下游的年份清单 (年代已展开)。
