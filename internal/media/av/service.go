@@ -34,6 +34,8 @@ type Service interface {
 	ListByActress(ctx context.Context, actress string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
+	// ListByLabel 品牌 (按字节精确匹配), tagIDs 非空时再按标签 AND 筛。
+	ListByLabel(ctx context.Context, label string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
@@ -158,6 +160,12 @@ func (s *service) ListByActress(ctx context.Context, actress string, tagIDs []in
 func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
 		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
+	})
+}
+
+func (s *service) ListByLabel(ctx context.Context, label string, tagIDs []int64, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
+		return s.repo.ListByLabel(ctx, label, tagIDs, offset, limit)
 	})
 }
 

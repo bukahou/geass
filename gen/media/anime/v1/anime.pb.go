@@ -1551,16 +1551,18 @@ func (x *ListByTagsResponse) GetPage() *Page {
 // 所有筛选字段可选, 传哪个就叠加哪个 WHERE 条件; 全空 = 列表全部。
 // 吃掉旧的 list/ranking/by-tags/by-type/by-studio/by-season/by-year/search。
 type QueryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagIds        []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`                            // AND: 同时含全部 tag
-	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`                                                      // anime_type 精确
-	Studio        string                 `protobuf:"bytes,3,opt,name=studio,proto3" json:"studio,omitempty"`                                                  // studio 模糊
-	Season        string                 `protobuf:"bytes,4,opt,name=season,proto3" json:"season,omitempty"`                                                  // season 精确 (如 "2025秋")
-	Year          string                 `protobuf:"bytes,5,opt,name=year,proto3" json:"year,omitempty"`                                                      // 年份 (season 前缀, 如 "2025")
-	Keyword       string                 `protobuf:"bytes,6,opt,name=keyword,proto3" json:"keyword,omitempty"`                                                // title_cn/jp/en 多列模糊
-	OrderBy       OrderField             `protobuf:"varint,7,opt,name=order_by,json=orderBy,proto3,enum=media.anime.v1.OrderField" json:"order_by,omitempty"` // 排序维度 (默认 release_date)
-	Page          int32                  `protobuf:"varint,8,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,9,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	TagIds   []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`                            // AND: 同时含全部 tag
+	Type     string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`                                                      // anime_type 精确
+	Studio   string                 `protobuf:"bytes,3,opt,name=studio,proto3" json:"studio,omitempty"`                                                  // studio 模糊
+	Season   string                 `protobuf:"bytes,4,opt,name=season,proto3" json:"season,omitempty"`                                                  // season 精确 (如 "2025秋")
+	Year     string                 `protobuf:"bytes,5,opt,name=year,proto3" json:"year,omitempty"`                                                      // 年份 (season 前缀, 如 "2025")
+	Keyword  string                 `protobuf:"bytes,6,opt,name=keyword,proto3" json:"keyword,omitempty"`                                                // title_cn/jp/en 多列模糊
+	OrderBy  OrderField             `protobuf:"varint,7,opt,name=order_by,json=orderBy,proto3,enum=media.anime.v1.OrderField" json:"order_by,omitempty"` // 排序维度 (默认 release_date)
+	Page     int32                  `protobuf:"varint,8,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize int32                  `protobuf:"varint,9,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// 是否完结; 不设 = 不加这个条件。在 WHERE 里筛, page.total 因此是筛完的总数。
+	IsCompleted   *bool `protobuf:"varint,10,opt,name=is_completed,json=isCompleted,proto3,oneof" json:"is_completed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1656,6 +1658,13 @@ func (x *QueryRequest) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *QueryRequest) GetIsCompleted() bool {
+	if x != nil && x.IsCompleted != nil {
+		return *x.IsCompleted
+	}
+	return false
 }
 
 type QueryResponse struct {
@@ -2792,7 +2801,7 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\">\n" +
 	"\x12ListByTagsResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.anime.v1.PageR\x04page\"\x81\x02\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.anime.v1.PageR\x04page\"\xba\x02\n" +
 	"\fQueryRequest\x12\x17\n" +
 	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x16\n" +
@@ -2802,7 +2811,10 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\akeyword\x18\x06 \x01(\tR\akeyword\x125\n" +
 	"\border_by\x18\a \x01(\x0e2\x1a.media.anime.v1.OrderFieldR\aorderBy\x12\x12\n" +
 	"\x04page\x18\b \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\t \x01(\x05R\bpageSize\"9\n" +
+	"\tpage_size\x18\t \x01(\x05R\bpageSize\x12&\n" +
+	"\fis_completed\x18\n" +
+	" \x01(\bH\x00R\visCompleted\x88\x01\x01B\x0f\n" +
+	"\r_is_completed\"9\n" +
 	"\rQueryResponse\x12(\n" +
 	"\x04page\x18\x01 \x01(\v2\x14.media.anime.v1.PageR\x04page\"\x17\n" +
 	"\x15ListUsedTagIDsRequest\"1\n" +
@@ -3028,6 +3040,7 @@ func file_media_anime_v1_anime_proto_init() {
 	if File_media_anime_v1_anime_proto != nil {
 		return
 	}
+	file_media_anime_v1_anime_proto_msgTypes[25].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

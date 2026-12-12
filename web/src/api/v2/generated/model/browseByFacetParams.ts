@@ -30,7 +30,9 @@ export type BrowseByFacetParams = {
    * 重复的 id 会被去掉 —— 下游按 COUNT(DISTINCT tag_id) = N 判 AND,
    * 不去重的话 "1,1" 会安静地返回空集。
    *
-   * 其余维度 (studio / director / actor / country / season / …) 是单个字面值。
+   * 其余维度 (studio / director / actor / country / season / label / …) 是单个字面值。
+   * movie 的 director / actor / country 是逗号多值列: 有一项与 value 相等即算 (逗号两侧空白不计)。
+   * label (av / uraanime 品牌) 按整串精确匹配、区分大小写 (取值用 top-facets 的 value 原样)。
    * @minLength 1
    * @maxLength 200
    */

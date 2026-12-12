@@ -8,6 +8,7 @@ import (
 
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	"github.com/bukahou/geass/gen/media/drama/v1/dramav1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 DramaService 的 gRPC handler 层 (实现 dramav1connect.DramaServiceHandler)。
@@ -229,6 +230,16 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[dramav
 		items = append(items, &dramav1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&dramav1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+// ListFacetStats 维度取值 + 作品数 + 配图 (国家 / 地区)。
+func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[dramav1.ListFacetStatsRequest]) (*connect.Response[dramav1.ListFacetStatsResponse], error) {
+	m := req.Msg
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&dramav1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
 }
 
 // ListReleaseYearCounts 各首播年份的作品数, 年份升序 (首页片库的柱图)。

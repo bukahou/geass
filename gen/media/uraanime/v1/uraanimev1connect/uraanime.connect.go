@@ -51,6 +51,9 @@ const (
 	// UraAnimeServiceListByMakerProcedure is the fully-qualified name of the UraAnimeService's
 	// ListByMaker RPC.
 	UraAnimeServiceListByMakerProcedure = "/media.uraanime.v1.UraAnimeService/ListByMaker"
+	// UraAnimeServiceListByLabelProcedure is the fully-qualified name of the UraAnimeService's
+	// ListByLabel RPC.
+	UraAnimeServiceListByLabelProcedure = "/media.uraanime.v1.UraAnimeService/ListByLabel"
 	// UraAnimeServiceListByYearProcedure is the fully-qualified name of the UraAnimeService's
 	// ListByYear RPC.
 	UraAnimeServiceListByYearProcedure = "/media.uraanime.v1.UraAnimeService/ListByYear"
@@ -111,6 +114,7 @@ type UraAnimeServiceClient interface {
 	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
+	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
@@ -174,6 +178,12 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+UraAnimeServiceListByMakerProcedure,
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByMaker")),
+			connect.WithClientOptions(opts...),
+		),
+		listByLabel: connect.NewClient[v1.ListByLabelRequest, v1.ListByLabelResponse](
+			httpClient,
+			baseURL+UraAnimeServiceListByLabelProcedure,
+			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByLabel")),
 			connect.WithClientOptions(opts...),
 		),
 		listByYear: connect.NewClient[v1.ListByYearRequest, v1.ListByYearResponse](
@@ -288,6 +298,7 @@ type uraAnimeServiceClient struct {
 	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
 	listBySeries           *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
 	listByMaker            *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
+	listByLabel            *connect.Client[v1.ListByLabelRequest, v1.ListByLabelResponse]
 	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
 	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
 	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
@@ -330,6 +341,11 @@ func (c *uraAnimeServiceClient) ListBySeries(ctx context.Context, req *connect.R
 // ListByMaker calls media.uraanime.v1.UraAnimeService.ListByMaker.
 func (c *uraAnimeServiceClient) ListByMaker(ctx context.Context, req *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error) {
 	return c.listByMaker.CallUnary(ctx, req)
+}
+
+// ListByLabel calls media.uraanime.v1.UraAnimeService.ListByLabel.
+func (c *uraAnimeServiceClient) ListByLabel(ctx context.Context, req *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error) {
+	return c.listByLabel.CallUnary(ctx, req)
 }
 
 // ListByYear calls media.uraanime.v1.UraAnimeService.ListByYear.
@@ -426,6 +442,7 @@ type UraAnimeServiceHandler interface {
 	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
+	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
 	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
@@ -485,6 +502,12 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		UraAnimeServiceListByMakerProcedure,
 		svc.ListByMaker,
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByMaker")),
+		connect.WithHandlerOptions(opts...),
+	)
+	uraAnimeServiceListByLabelHandler := connect.NewUnaryHandler(
+		UraAnimeServiceListByLabelProcedure,
+		svc.ListByLabel,
+		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByLabel")),
 		connect.WithHandlerOptions(opts...),
 	)
 	uraAnimeServiceListByYearHandler := connect.NewUnaryHandler(
@@ -601,6 +624,8 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceListBySeriesHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByMakerProcedure:
 			uraAnimeServiceListByMakerHandler.ServeHTTP(w, r)
+		case UraAnimeServiceListByLabelProcedure:
+			uraAnimeServiceListByLabelHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByYearProcedure:
 			uraAnimeServiceListByYearHandler.ServeHTTP(w, r)
 		case UraAnimeServiceSearchByKeywordProcedure:
@@ -662,6 +687,10 @@ func (UnimplementedUraAnimeServiceHandler) ListBySeries(context.Context, *connec
 
 func (UnimplementedUraAnimeServiceHandler) ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByMaker is not implemented"))
+}
+
+func (UnimplementedUraAnimeServiceHandler) ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByLabel is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {

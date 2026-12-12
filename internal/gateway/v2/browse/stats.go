@@ -88,11 +88,11 @@ const (
 
 // ListTopFacetValues GET /api/v2/browse/{mediaType}/top-facets?field= —— 作品最多的几个工作室 / 导演 (带配图)。
 //
-// ⭐ 支持的组合: anime + studio、movie + director, 以及私密类型 privateFacetDims 表里的组合; 其余 400。
+// ⭐ 支持的组合: anime + studio, 以及 privateFacetDims / publicFacetDims 表里的组合 (topFacetDim); 其余 400。
 // 每个组合也必须是 by-facet 支持的 (图块点进去要能跳) —— 测试逐个核对 shared.FacetSupported。
-// 私密类型的计数、挑图、系列的前三卷与年份跨度都在下游 (ListFacetStats), 规则见 media/shared.AggregateFacetStats。
-// ⭐ 计数与挑图都在下游: anime 的工作室按 LIKE 包含计 (与 by-facet 的 ListByStudio 同口径),
-// movie 的导演按逗号多值每位各算一次 (与 by-facet 的 FIND_IN_SET 同口径) —— 图块上的数字等于点进去的总数。
+// 计数、挑图、系列的前三卷与年份跨度都在下游 (ListFacetStats), 规则见 media/shared.AggregateFacetStats;
+// anime 的工作室按 LIKE 包含计 (与 by-facet 的 ListByStudio 同口径)。
+// ⭐ 各类型的下游用同一份匹配规则做计数与 ListBy<维度> —— 图块上的数字等于点进去的总数。
 func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetValuesRequestObject) (api.ListTopFacetValuesResponseObject, error) {
 	mt, field := req.MediaType, req.Params.Field
 	if err := shared.RequireAdult(ctx, mt); err != nil {
@@ -119,14 +119,8 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 			return nil, err
 		}
 		items = facetValueCountsOf(r.Msg.GetItems(), (*animev1.StudioCount).GetStudio)
-	case mt == api.MediaTypeMovie && field == api.FacetFieldDirector:
-		r, err := m.Movie.ListTopDirectors(ctx, client.NewMediaRequest(ctx, &moviev1.ListTopDirectorsRequest{Limit: fetch}))
-		if err != nil {
-			return nil, err
-		}
-		items = facetValueCountsOf(r.Msg.GetItems(), (*moviev1.DirectorCount).GetDirector)
 	default:
-		dim, ok := privateFacetDim(mt, field)
+		dim, ok := topFacetDim(mt, field)
 		if !ok {
 			return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
 		}
@@ -167,7 +161,7 @@ func pageOfFacetValues(items []api.FacetValueCount, offset, limit int) ([]api.Fa
 	return items[offset:end], shared.EncodeOffsetCursor(end)
 }
 
-// facetValueCount 是下游 StudioCount / DirectorCount 共有的读法。
+// facetValueCount 是下游 StudioCount 的读法。
 type facetValueCount interface {
 	GetCount() int32
 	GetImageUrl() string

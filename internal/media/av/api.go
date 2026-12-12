@@ -81,6 +81,14 @@ func (a *API) ListByMaker(ctx context.Context, req *connect.Request[avv1.ListByM
 	return connect.NewResponse(&avv1.ListByMakerResponse{Page: pageToProto(p)}), nil
 }
 
+func (a *API) ListByLabel(ctx context.Context, req *connect.Request[avv1.ListByLabelRequest]) (*connect.Response[avv1.ListByLabelResponse], error) {
+	p, err := a.svc.ListByLabel(ctx, req.Msg.GetLabel(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByLabelResponse{Page: pageToProto(p)}), nil
+}
+
 func (a *API) ListBySeries(ctx context.Context, req *connect.Request[avv1.ListBySeriesRequest]) (*connect.Response[avv1.ListBySeriesResponse], error) {
 	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {

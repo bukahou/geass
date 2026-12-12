@@ -106,7 +106,8 @@ func TestDimColumnWhere(t *testing.T) {
 	}{
 		{DimColumn{Column: "series"}, "series = ?", []any{"S"}},
 		{DimColumn{Column: "maker", Match: MatchContains}, "maker LIKE ?", []any{"%S%"}},
-		{DimColumn{Column: "actors", Match: MatchCommaSet}, "FIND_IN_SET(?, actors)", []any{"S"}},
+		{DimColumn{Column: "actors", Match: MatchCommaSet}, "FIND_IN_SET(?, REGEXP_REPLACE(REGEXP_REPLACE(actors, '^[[:space:]]+|[[:space:]]+$', ''), '[[:space:]]*,[[:space:]]*', ','))", []any{"S"}},
+		{DimColumn{Column: "label", Match: MatchExactBinary}, "label = ? AND label COLLATE utf8mb4_bin = ?", []any{"S", "S"}},
 		{DimColumn{Column: "voice.author", Match: MatchSepList, Sep: "、"}, "CONCAT(?, voice.author, ?) LIKE ?", []any{"、", "、", "%、S、%"}},
 	}
 	for _, c := range cases {

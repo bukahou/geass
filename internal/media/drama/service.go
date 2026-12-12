@@ -64,6 +64,8 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
 	// ListReleaseYearCounts 各首播年份的作品数 (年份升序)。无业务处理, 透传 repo。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
+	// ListFacetStats 维度取值 + 作品数 + 配图完整 URL (见 shared.AggregateFacetStats); limit <= 0 = 全部。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
 	// ListUsedCountries 取 drama 在用地区 (去重 country code)。
 	ListUsedCountries(ctx context.Context) ([]string, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -386,4 +388,9 @@ func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.Ta
 
 func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
 	return s.repo.ListReleaseYearCounts(ctx)
+}
+
+// ListFacetStats 见接口注释。
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
 }

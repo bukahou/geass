@@ -177,6 +177,8 @@ message QueryRequest {
   OrderField order_by = 7;      // 排序维度 (默认 release_date)
   int32 page = 8;
   int32 page_size = 9;
+  // 是否完结; 不设 = 不加这个条件。在 WHERE 里筛, page.total 因此是筛完的总数。
+  optional bool is_completed = 10;
 }
 message QueryResponse { Page page = 1; }
 

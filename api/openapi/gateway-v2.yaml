@@ -837,6 +837,7 @@ paths:
       summary: 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
       description: |
         ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
+        ⭐ 响应带 total (符合全部条件的总数, 含 isCompleted); 每页都是筛完的结果, 不会因 isCompleted 变短。
         ⚠️ body 只能是【过滤器】, 1:1 映射到 media.Anime.Query 一条 RPC。
         ⛔ 服务端不得按"填了哪个字段"选择调用哪个下游 RPC。
       x-read-only: true
@@ -1184,12 +1185,18 @@ paths:
       summary: 某一类某个维度下作品最多的几个取值 (带配图)
       description: |
         ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
-          · anime + studio、movie + director
-          · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
+          · anime + studio、movie + director / actor / country、drama + country
+          · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
             voice + author / series
         其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
-        计数: 多值列 (movie 导演、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每人各记一部。
+        计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
+        (去两侧空白, 同一部里写了两次的只算一次)。
+        ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。
+        ⭐ field=country 的 value 是 ISO 3166 地区码 (US / CN …), 与详情资料行 kind=region 同一种机器值,
+          叫法由客户端按界面语言显示 (浏览器 Intl.DisplayNames、iOS Locale)。
+        ⭐ field=label 按整串精确匹配、区分大小写: 只差大小写的两种写法是两个取值。
         配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
+        配图 (anime / movie / drama): 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
         系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
         firstYear / lastYear (年份跨度)。
       parameters:
@@ -1357,7 +1364,9 @@ paths:
             重复的 id 会被去掉 —— 下游按 COUNT(DISTINCT tag_id) = N 判 AND,
             不去重的话 "1,1" 会安静地返回空集。
 
-            其余维度 (studio / director / actor / country / season / …) 是单个字面值。
+            其余维度 (studio / director / actor / country / season / label / …) 是单个字面值。
+            movie 的 director / actor / country 是逗号多值列: 有一项与 value 相等即算 (逗号两侧空白不计)。
+            label (av / uraanime 品牌) 按整串精确匹配、区分大小写 (取值用 top-facets 的 value 原样)。
           schema: { type: string, minLength: 1, maxLength: 200 }
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -1400,7 +1409,7 @@ paths:
       description: |
         ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
         作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
-        支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
+        支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / label / tag、uraanime + series / maker / label / tag、
         threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 401, 登录无权限 403)。
         ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
         tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
@@ -2590,10 +2599,15 @@ components:
 
     FacetField:
       type: string
-      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season, author]
+      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season, author, label]
       description: |
         ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
         响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+
+        ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+        同样只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field), 详情页不给它。
+        它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+        (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 
         ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 
@@ -2686,13 +2700,13 @@ components:
       properties:
         value:
           type: string
-          description: 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。
+          description: 维度的取值 (工作室名 / 导演名 / 地区码 …), 原样作为 /browse/by-facet 的 value。
         count: { type: integer, minimum: 1, description: 这个取值下的作品数 }
         imageUrl:
           type: string
           description: |
             配图, 都没有时省略 (客户端画纯色底):
-              · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+              · anime / movie / drama: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
               · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
         imageUrls:
           type: array
@@ -3362,7 +3376,8 @@ components:
         total:
           type: integer
           description: |
-            符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
+            符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works、
+            /browse/anime/query), 其余省略。
             ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
 
     VoiceShufflePage:
@@ -3452,7 +3467,10 @@ components:
         isCompleted: { type: boolean }
         order:
           type: string
-          enum: [rating_desc, release_desc]
+          description: |
+            rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
+            三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
+          enum: [rating_desc, release_desc, added_desc]
           default: release_desc
         limit:  { type: integer, minimum: 1, maximum: 50, default: 20 }
         cursor: { type: string, maxLength: 512 }

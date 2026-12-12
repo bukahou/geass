@@ -8,6 +8,7 @@ import (
 
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 MovieService 的 gRPC handler 层 (瘦转发: 解包 → 调 service → 包响应)。
@@ -220,15 +221,12 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[movi
 	return connect.NewResponse(&moviev1.ListReleaseYearCountsResponse{Items: items}), nil
 }
 
-// ListTopDirectors 作品最多的几位导演 (带配图)。
-func (a *API) ListTopDirectors(ctx context.Context, req *connect.Request[moviev1.ListTopDirectorsRequest]) (*connect.Response[moviev1.ListTopDirectorsResponse], error) {
-	rows, err := a.svc.ListTopDirectors(ctx, int(req.Msg.GetLimit()))
+// ListFacetStats 维度取值 + 作品数 + 配图 (导演 / 演员 / 国家)。
+func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[moviev1.ListFacetStatsRequest]) (*connect.Response[moviev1.ListFacetStatsResponse], error) {
+	m := req.Msg
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, shared.FacetRPCError(err, internalErr)
 	}
-	items := make([]*moviev1.DirectorCount, 0, len(rows))
-	for _, r := range rows {
-		items = append(items, &moviev1.DirectorCount{Director: r.Director, Count: int32(r.Count), ImageUrl: r.Image})
-	}
-	return connect.NewResponse(&moviev1.ListTopDirectorsResponse{Items: items}), nil
+	return connect.NewResponse(&moviev1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
 }

@@ -21,6 +21,8 @@ type Repository interface {
 	ListByActress(ctx context.Context, actress string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
 	ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
+	// ListByLabel 品牌按字节精确匹配 (见 dimColumns), 最新发布在前; tagIDs 非空时再按标签 AND 筛。
+	ListByLabel(ctx context.Context, label string, tagIDs []int64, offset, limit int) ([]*AV, int64, error)
 	ListByYear(ctx context.Context, year string, offset, limit int) ([]*AV, int64, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*AV, int64, error)
@@ -79,10 +81,13 @@ const seriesOrder = "release_date IS NULL, release_date ASC, id ASC"
 //
 // ⚠️ actress / maker 是 LIKE 包含 (沿用既有口径); 计数按拆开后的整名, 两者只在一个名字是另一个名字的子串时不同。
 // ⭐ series 是精确匹配: 系列名是数据源给的完整串, devdb 实测有 2 组系列名互为子串。
+// ⭐ label 按字节精确匹配: 品牌名也有互为子串的; 且有只差大小写的两种写法, 而列的排序规则不分大小写 ——
+// 计数按原串分组, 匹配也必须按原串, 排名上的部数才等于列表总数。
 var dimColumns = map[shared.FacetDim]shared.DimColumn{
 	shared.DimActress: {Column: "actress", Match: shared.MatchContains, Sep: namelist.Comma, Person: true},
 	shared.DimMaker:   {Column: "maker", Match: shared.MatchContains},
 	shared.DimSeries:  {Column: "series", Match: shared.MatchExact},
+	shared.DimLabel:   {Column: "label", Match: shared.MatchExactBinary},
 }
 
 // facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布。
@@ -181,6 +186,10 @@ func (r *repository) ListByMaker(ctx context.Context, maker string, tagIDs []int
 
 func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*AV, int64, error) {
 	return r.listByDim(ctx, shared.DimSeries, series, tagIDs, seriesOrder, offset, limit)
+}
+
+func (r *repository) ListByLabel(ctx context.Context, label string, tagIDs []int64, offset, limit int) ([]*AV, int64, error) {
+	return r.listByDim(ctx, shared.DimLabel, label, tagIDs, defaultOrder, offset, limit)
 }
 
 func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*AV, int64, error) {
