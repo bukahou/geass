@@ -516,8 +516,9 @@ func (x *FacetSummary) GetTags() []*TagIdCount {
 //	· tag_ids 同 ListByTags (同时含全部 = AND); no_tags = 关联表里一行都没有
 //	· years 是发行年 (release_date 的年份) 之一; year_unknown = release_date 为空
 //	· dim + value 同 ListBy<维度> (同一份列描述, 维度页的部数因此等于这里的总数)
+//	· is_completed 是 is_completed 列 (只有有这一列的类型: anime / drama)
 //
-// ⛔ 矛盾的组合 (tag_ids 与 no_tags 同给、years 与 year_unknown 同给)、本类没有的维度 / 排序、
+// ⛔ 矛盾的组合 (tag_ids 与 no_tags 同给、years 与 year_unknown 同给)、本类没有的维度 / 排序 / 完结状态、
 //
 //	sort 不给 → InvalidArgument, 不静默取一边。
 type Filter struct {
@@ -528,8 +529,10 @@ type Filter struct {
 	Years       []int32                `protobuf:"varint,4,rep,packed,name=years,proto3" json:"years,omitempty"`
 	YearUnknown bool                   `protobuf:"varint,5,opt,name=year_unknown,json=yearUnknown,proto3" json:"year_unknown,omitempty"`
 	// 一个维度值; DIM_UNSPECIFIED = 不按维度筛 (此时 value 不用)。DIM_TAG 不收 (题材走 tag_ids)。
-	Dim           Dim    `protobuf:"varint,6,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
-	Value         string `protobuf:"bytes,7,opt,name=value,proto3" json:"value,omitempty"`
+	Dim   Dim    `protobuf:"varint,6,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	Value string `protobuf:"bytes,7,opt,name=value,proto3" json:"value,omitempty"`
+	// 完结状态: true = 已完结, false = 连载中, 不设 = 不加这个条件。
+	IsCompleted   *bool `protobuf:"varint,8,opt,name=is_completed,json=isCompleted,proto3,oneof" json:"is_completed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -613,6 +616,13 @@ func (x *Filter) GetValue() string {
 	return ""
 }
 
+func (x *Filter) GetIsCompleted() bool {
+	if x != nil && x.IsCompleted != nil {
+		return *x.IsCompleted
+	}
+	return false
+}
+
 // FilterCounts 组合筛选各选项的作品数 —— 按这一类全部作品算, 不随筛选条件变。
 //
 // ⭐ 每个数都等于拿对应的单个条件调 ListByFilter 得到的 page.total (同一组条件函数算出)。
@@ -626,8 +636,11 @@ type FilterCounts struct {
 	Years []*YearCount `protobuf:"bytes,3,rep,name=years,proto3" json:"years,omitempty"`
 	// 没有发行日的作品数。
 	UnknownYearCount int32 `protobuf:"varint,4,opt,name=unknown_year_count,json=unknownYearCount,proto3" json:"unknown_year_count,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 已完结 / 连载中的作品数; 只有有完结状态的类型 (anime / drama) 给, 其余不设。
+	CompletedCount *int32 `protobuf:"varint,5,opt,name=completed_count,json=completedCount,proto3,oneof" json:"completed_count,omitempty"`
+	OngoingCount   *int32 `protobuf:"varint,6,opt,name=ongoing_count,json=ongoingCount,proto3,oneof" json:"ongoing_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *FilterCounts) Reset() {
@@ -688,6 +701,20 @@ func (x *FilterCounts) GetUnknownYearCount() int32 {
 	return 0
 }
 
+func (x *FilterCounts) GetCompletedCount() int32 {
+	if x != nil && x.CompletedCount != nil {
+		return *x.CompletedCount
+	}
+	return 0
+}
+
+func (x *FilterCounts) GetOngoingCount() int32 {
+	if x != nil && x.OngoingCount != nil {
+		return *x.OngoingCount
+	}
+	return 0
+}
+
 var File_media_facet_v1_facet_proto protoreflect.FileDescriptor
 
 const file_media_facet_v1_facet_proto_rawDesc = "" +
@@ -721,7 +748,7 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
 	"top_makers\x18\x04 \x03(\v2\x19.media.facet.v1.NameCountR\ttopMakers\x124\n" +
 	"\bco_stars\x18\x05 \x03(\v2\x19.media.facet.v1.NameCountR\acoStars\x12.\n" +
-	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\"\xda\x01\n" +
+	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\"\x93\x02\n" +
 	"\x06Filter\x12(\n" +
 	"\x04sort\x18\x01 \x01(\x0e2\x14.media.facet.v1.SortR\x04sort\x12\x17\n" +
 	"\atag_ids\x18\x02 \x03(\x03R\x06tagIds\x12\x17\n" +
@@ -729,12 +756,18 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\x05years\x18\x04 \x03(\x05R\x05years\x12!\n" +
 	"\fyear_unknown\x18\x05 \x01(\bR\vyearUnknown\x12%\n" +
 	"\x03dim\x18\x06 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
-	"\x05value\x18\a \x01(\tR\x05value\"\xc4\x01\n" +
+	"\x05value\x18\a \x01(\tR\x05value\x12&\n" +
+	"\fis_completed\x18\b \x01(\bH\x00R\visCompleted\x88\x01\x01B\x0f\n" +
+	"\r_is_completed\"\xc2\x02\n" +
 	"\fFilterCounts\x12.\n" +
 	"\x04tags\x18\x01 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\x12%\n" +
 	"\x0euntagged_count\x18\x02 \x01(\x05R\runtaggedCount\x12/\n" +
 	"\x05years\x18\x03 \x03(\v2\x19.media.facet.v1.YearCountR\x05years\x12,\n" +
-	"\x12unknown_year_count\x18\x04 \x01(\x05R\x10unknownYearCount*\xb8\x01\n" +
+	"\x12unknown_year_count\x18\x04 \x01(\x05R\x10unknownYearCount\x12,\n" +
+	"\x0fcompleted_count\x18\x05 \x01(\x05H\x00R\x0ecompletedCount\x88\x01\x01\x12(\n" +
+	"\rongoing_count\x18\x06 \x01(\x05H\x01R\fongoingCount\x88\x01\x01B\x12\n" +
+	"\x10_completed_countB\x10\n" +
+	"\x0e_ongoing_count*\xb8\x01\n" +
 	"\x03Dim\x12\x13\n" +
 	"\x0fDIM_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vDIM_ACTRESS\x10\x01\x12\r\n" +
@@ -804,6 +837,8 @@ func file_media_facet_v1_facet_proto_init() {
 	if File_media_facet_v1_facet_proto != nil {
 		return
 	}
+	file_media_facet_v1_facet_proto_msgTypes[5].OneofWrappers = []any{}
+	file_media_facet_v1_facet_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { BrowseCompletionOption } from './browseCompletionOption';
 import type { BrowseFacetOption } from './browseFacetOption';
 import type { BrowseOrderOption } from './browseOrderOption';
 import type { BrowseTagOption } from './browseTagOption';
@@ -18,7 +19,8 @@ import type { MediaType } from './mediaType';
 /**
  * 某一类的筛选条怎么画。⭐ 部数都按这一类全部作品算, ⛔ 不随当前筛选条件变;
  * 每个部数等于只用那一个条件调 query 的 total (tags[i].count = {tagIds:[id]}、untaggedCount = {noTags:true}、
- * years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true})。
+ * years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true}、
+ * completion[i].count = {isCompleted: completion[i].isCompleted})。
  */
 export interface BrowseFilterOptions {
   mediaType: MediaType;
@@ -33,8 +35,13 @@ export interface BrowseFilterOptions {
   untaggedCount: number;
   years?: BrowseYearOptions;
   /**
-     * 可选的维度 (显示顺序)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
+     * 可选的维度 (显示顺序); 这一类没有可选维度时是空数组 (如 clip)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
      * ⚠️ field 可能是 label (av / uraanime 的品牌): FacetField 在 iOS 侧是开放枚举, 不影响解码。
      */
   facets: BrowseFacetOption[];
+  /**
+     * 完结状态筛选项 (已完结 / 连载中, 固定这两项、这个顺序, 部数 0 也给), 单选 (query 的 isCompleted)。
+     * 整个字段省略 = 这一类不能按完结状态筛 (query 带 isCompleted → 400); 目前只有 anime / drama 给。
+     */
+  completion?: BrowseCompletionOption[];
 }

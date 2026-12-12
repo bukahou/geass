@@ -100,80 +100,45 @@ func (h *Handler) ListAnimeAcrossSeasons(ctx context.Context, req api.ListAnimeA
 	}, nil
 }
 
-// QueryAnimeV2 POST /api/v2/browse/anime/query — 可组合筛选。
+// QueryAnimeV2 POST /api/v2/browse/anime/query —— 动漫的组合筛选。
 //
-// ⭐ 唯一的 POST 查询体端点 (参数是一个对象: 数组 + 枚举组合)。
-// ⚠️ body 【1:1】映射到 media.Anime.Query 一条 RPC, 每个字段都是那条 RPC 的过滤器。
-// ⛔ 这里没有、也不得有"填了哪个字段就调哪个 RPC"的分支 —— 那正是 v1
-// /api/anime/query 的病 (它的注释写着"按 query 分发到 6 个下游 RPC 之一")。
+// ⭐ 与 /browse/{mediaType}/query 同一套请求体、同一张能力表、同一条下游 ListByFilter (queryFiltered);
+// 动漫单独一个 handler 只因为这个字面路径先于 {mediaType} 匹配。
+// 唯一多出的是旧字段 studios (见 animeQueryInput)。
 func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestObject) (api.QueryAnimeV2ResponseObject, error) {
-	in := req.Body
-	if in == nil {
-		in = &api.AnimeQueryV2Input{}
-	}
-	// ⛔ 不认识的 order、越界的 limit、不是 nextCursor 的 cursor、超过上限的数组一律 400,
-	// 不回落到默认值 —— 回落会让客户端分不出「这个值没生效」与「生效了」。
-	if in.Order != nil && !in.Order.Valid() {
-		return nil, shared.BadRequest(fmt.Sprintf("order 不认识: %q (可选 rating_desc / release_desc / added_desc)", *in.Order))
-	}
-	for _, arr := range []struct {
-		name string
-		n    int
-	}{{"tagIds", len(deref(in.TagIds))}, {"years", len(deref(in.Years))}, {"studios", len(deref(in.Studios))}} {
-		if arr.n > maxAnimeQueryItems {
-			return nil, shared.BadRequest(fmt.Sprintf("%s 最多 %d 个, 收到 %d 个", arr.name, maxAnimeQueryItems, arr.n))
-		}
-	}
-	page, size, err := shared.StrictPageParams(in.Limit, in.Cursor)
+	in, err := animeQueryInput(req.Body)
 	if err != nil {
 		return nil, err
 	}
-	// isCompleted 也是下游 Query 的条件 (在 WHERE 里筛): 每页是筛完的、total 是筛完的总数。
-	q := &animev1.QueryRequest{Page: page, PageSize: size, OrderBy: orderField(in.Order), IsCompleted: in.IsCompleted}
-	if in.TagIds != nil {
-		q.TagIds = *in.TagIds
-	}
-	// ⚠️ 下游 Query 的 studio / year 都是【单值】, 而契约收的是数组 ——
-	// 取第一个。⛔ 不在网关里循环调多次再合并: 那会让一个 URL 背后
-	// 出现"调几次下游取决于输入", 正是硬规则禁止的形状。
-	// ⇒ 真要多值 OR, 应在 media.Query 里支持 repeated, 而不是在这里绕。
-	if in.Studios != nil && len(*in.Studios) > 0 {
-		q.Studio = (*in.Studios)[0]
-	}
-	if in.Years != nil && len(*in.Years) > 0 {
-		q.Year = itoa64(int64((*in.Years)[0]))
-	}
-	r, err := h.media.Anime.Query(ctx, client.NewMediaRequest(ctx, q))
+	page, err := h.queryFiltered(ctx, api.MediaTypeAnime, in)
 	if err != nil {
 		return nil, err
 	}
-	p := r.Msg.GetPage()
-	total := int(p.GetTotal())
-	return api.QueryAnimeV2200JSONResponse(api.MediaCardPage{
-		Items:      shared.CardsFromAnime(p.GetItems()),
-		NextCursor: shared.OptStr(shared.NextCursor(in.Limit, in.Cursor, len(p.GetItems()))),
-		Total:      &total,
-	}), nil
+	return api.QueryAnimeV2200JSONResponse(page), nil
 }
 
-// maxAnimeQueryItems 动漫组合筛选各数组的上限 (与契约的 maxItems 相同)。
-const maxAnimeQueryItems = 20
-
-// orderField 把契约的排序枚举翻译成下游的 OrderField。
-//
-// ⚠️ 这是【值映射】不是分发: 无论哪个值, 调的都是同一条 Query RPC。
-func orderField(o *api.AnimeQueryV2InputOrder) animev1.OrderField {
-	if o == nil {
-		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
+// animeQueryInput 把动漫的请求体翻成 BrowseQueryInput: 旧字段 studios 只收一个, 等价于 facet {studio}。
+// 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个); 空数组 = 没给。
+func animeQueryInput(body *api.AnimeQueryV2Input) (*api.BrowseQueryInput, error) {
+	if body == nil {
+		return &api.BrowseQueryInput{}, nil
 	}
-	switch *o {
-	case api.AnimeQueryV2InputOrderRatingDesc:
-		return animev1.OrderField_ORDER_FIELD_RATING
-	case api.AnimeQueryV2InputOrderAddedDesc:
-		return animev1.OrderField_ORDER_FIELD_CREATED_AT
+	in := &api.BrowseQueryInput{
+		Order: body.Order, TagIds: body.TagIds, NoTags: body.NoTags,
+		Years: body.Years, Decades: body.Decades, YearUnknown: body.YearUnknown,
+		Facet: body.Facet, IsCompleted: body.IsCompleted, Limit: body.Limit, Cursor: body.Cursor,
+	}
+	studios := deref(body.Studios)
+	switch {
+	case len(studios) == 0:
+	case len(studios) > 1:
+		return nil, shared.BadRequest(fmt.Sprintf("studios 只收一个工作室 (收到 %d 个); 新客户端用 facet {field: studio}", len(studios)))
+	case in.Facet != nil:
+		return nil, shared.BadRequest("studios 与 facet 不能同时给 (只能按一个维度值筛)")
 	default:
-		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
+		in.Facet = &api.BrowseFacetFilter{Field: api.FacetFieldStudio, Value: studios[0]}
 	}
+	return in, nil
 }
 
 var _ = context.Background

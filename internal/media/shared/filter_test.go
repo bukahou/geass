@@ -14,6 +14,7 @@ func TestFilterValidate(t *testing.T) {
 	cols := map[FacetDim]DimColumn{DimMaker: {Column: "maker", Match: MatchContains}}
 	noRating := FilterSource{Table: "av", TagTable: "av_tags", TagFK: "av_id"}
 	withRating := FilterSource{Table: "movie", TagTable: "movie_tags", TagFK: "movie_id", Rating: true}
+	withCompletion := FilterSource{Table: "drama", TagTable: "drama_tags", TagFK: "drama_id", Rating: true, Completion: true}
 	bad := []struct {
 		name string
 		src  FilterSource
@@ -27,6 +28,8 @@ func TestFilterValidate(t *testing.T) {
 		{"本类没有的维度", noRating, Filter{Sort: SortAdded, Dim: DimActress, Value: "x"}, ErrDimUnsupported},
 		{"题材当维度", noRating, Filter{Sort: SortAdded, Dim: DimTag, Value: "1"}, ErrFilterInvalid},
 		{"维度值为空", noRating, Filter{Sort: SortAdded, Dim: DimMaker}, ErrFilterInvalid},
+		{"没有完结状态列按完结筛", noRating, Filter{Sort: SortAdded, Completed: ptrBool(true)}, ErrFilterInvalid},
+		{"没有完结状态列按连载筛", withRating, Filter{Sort: SortAdded, Completed: ptrBool(false)}, ErrFilterInvalid},
 	}
 	for _, c := range bad {
 		err := c.src.Validate(cols, c.f)
@@ -45,6 +48,7 @@ func TestFilterValidate(t *testing.T) {
 		{noRating, Filter{Sort: SortReleased, TagIDs: []int64{1, 2}, Years: []int{2023, 2024}, Dim: DimMaker, Value: "S1"}},
 		{noRating, Filter{Sort: SortAdded, NoTags: true, YearUnknown: true}},
 		{withRating, Filter{Sort: SortRating}},
+		{withCompletion, Filter{Sort: SortAdded, Completed: ptrBool(false)}},
 	}
 	for _, c := range good {
 		if err := c.src.Validate(cols, c.f); err != nil {
@@ -66,5 +70,29 @@ func TestFilterFromProto(t *testing.T) {
 		if got := FilterFromProto(&facetv1.Filter{Sort: s}).Sort; got != want {
 			t.Errorf("%v → %v, 应 %v", s, got, want)
 		}
+	}
+}
+
+func ptrBool(b bool) *bool { return &b }
+
+// 完结状态是 optional: 没设 = 不加条件 (nil), 设了 false = 只要连载中 —— 两者不能混。
+func TestFilterFromProto_完结状态(t *testing.T) {
+	if f := FilterFromProto(&facetv1.Filter{}); f.Completed != nil {
+		t.Errorf("没设完结状态应为 nil, 实际 %v", *f.Completed)
+	}
+	f := FilterFromProto(&facetv1.Filter{IsCompleted: ptrBool(false)})
+	if f.Completed == nil || *f.Completed {
+		t.Errorf("设了 false 应为 &false, 实际 %v", f.Completed)
+	}
+}
+
+// 完结 / 连载的部数只在有完结状态的表上给; 没有时 proto 里不设 (⛔ 不是 0)。
+func TestFilterCountsToProto_完结状态(t *testing.T) {
+	if p := FilterCountsToProto(FilterCounts{}); p.CompletedCount != nil || p.OngoingCount != nil {
+		t.Errorf("没有完结状态时不应设部数: %v", p)
+	}
+	p := FilterCountsToProto(FilterCounts{Completion: &CompletionCounts{Completed: 3, Ongoing: 0}})
+	if p.CompletedCount == nil || p.GetCompletedCount() != 3 || p.OngoingCount == nil || p.GetOngoingCount() != 0 {
+		t.Errorf("部数不对: %v", p)
 	}
 }

@@ -122,8 +122,8 @@ func Test分集_曲目用曲目号而非下标(t *testing.T) {
 
 func Test属性_空值不出chip(t *testing.T) {
 	got := facets(
-		facet(api.FacetFieldStudio, "工作室", "WHITE FOX"),
-		facet(api.FacetFieldDirector, "导演", ""), // 空 → 不出
+		facet(api.FacetFieldStudio, "WHITE FOX"),
+		facet(api.FacetFieldDirector, ""), // 空 → 不出
 	)
 	if len(got) != 1 || got[0].Field != api.FacetFieldStudio {
 		t.Fatalf("空值属性不该出 chip, 实际 %+v", got)
@@ -132,7 +132,7 @@ func Test属性_空值不出chip(t *testing.T) {
 
 // 多值属性: value 给第一个 (展示), values 给全部 (客户端可渲染多个 chip)。
 func Test属性_多值拆开(t *testing.T) {
-	got := multiFacet(api.FacetFieldActor, "主演", " 甲, 乙 ,, 丙 ")
+	got := multiFacet(api.FacetFieldActor, " 甲, 乙 ,, 丙 ")
 	if got == nil {
 		t.Fatal("有值时不该返回 nil")
 	}
@@ -142,7 +142,7 @@ func Test属性_多值拆开(t *testing.T) {
 	if got.Values == nil || len(*got.Values) != 3 {
 		t.Fatalf("应拆出 3 个 (空项丢弃), 实际 %v", got.Values)
 	}
-	if multiFacet(api.FacetFieldActor, "主演", " , ") != nil {
+	if multiFacet(api.FacetFieldActor, " , ") != nil {
 		t.Fatal("全是空项时应返回 nil")
 	}
 }

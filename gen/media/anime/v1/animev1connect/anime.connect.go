@@ -87,6 +87,12 @@ const (
 	// AnimeServiceListTopStudiosProcedure is the fully-qualified name of the AnimeService's
 	// ListTopStudios RPC.
 	AnimeServiceListTopStudiosProcedure = "/media.anime.v1.AnimeService/ListTopStudios"
+	// AnimeServiceListByFilterProcedure is the fully-qualified name of the AnimeService's ListByFilter
+	// RPC.
+	AnimeServiceListByFilterProcedure = "/media.anime.v1.AnimeService/ListByFilter"
+	// AnimeServiceGetFilterCountsProcedure is the fully-qualified name of the AnimeService's
+	// GetFilterCounts RPC.
+	AnimeServiceGetFilterCountsProcedure = "/media.anime.v1.AnimeService/GetFilterCounts"
 	// AnimeServiceIncrementViewCountProcedure is the fully-qualified name of the AnimeService's
 	// IncrementViewCount RPC.
 	AnimeServiceIncrementViewCountProcedure = "/media.anime.v1.AnimeService/IncrementViewCount"
@@ -122,6 +128,8 @@ type AnimeServiceClient interface {
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListTopStudios(context.Context, *connect.Request[v1.ListTopStudiosRequest]) (*connect.Response[v1.ListTopStudiosResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	// 统计字段变更 (原子自增/自减)
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -241,6 +249,18 @@ func NewAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(animeServiceMethods.ByName("ListTopStudios")),
 			connect.WithClientOptions(opts...),
 		),
+		listByFilter: connect.NewClient[v1.ListByFilterRequest, v1.ListByFilterResponse](
+			httpClient,
+			baseURL+AnimeServiceListByFilterProcedure,
+			connect.WithSchema(animeServiceMethods.ByName("ListByFilter")),
+			connect.WithClientOptions(opts...),
+		),
+		getFilterCounts: connect.NewClient[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse](
+			httpClient,
+			baseURL+AnimeServiceGetFilterCountsProcedure,
+			connect.WithSchema(animeServiceMethods.ByName("GetFilterCounts")),
+			connect.WithClientOptions(opts...),
+		),
 		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
 			httpClient,
 			baseURL+AnimeServiceIncrementViewCountProcedure,
@@ -281,6 +301,8 @@ type animeServiceClient struct {
 	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
 	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 	listTopStudios         *connect.Client[v1.ListTopStudiosRequest, v1.ListTopStudiosResponse]
+	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
 	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
 	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
 	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
@@ -371,6 +393,16 @@ func (c *animeServiceClient) ListTopStudios(ctx context.Context, req *connect.Re
 	return c.listTopStudios.CallUnary(ctx, req)
 }
 
+// ListByFilter calls media.anime.v1.AnimeService.ListByFilter.
+func (c *animeServiceClient) ListByFilter(ctx context.Context, req *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return c.listByFilter.CallUnary(ctx, req)
+}
+
+// GetFilterCounts calls media.anime.v1.AnimeService.GetFilterCounts.
+func (c *animeServiceClient) GetFilterCounts(ctx context.Context, req *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return c.getFilterCounts.CallUnary(ctx, req)
+}
+
 // IncrementViewCount calls media.anime.v1.AnimeService.IncrementViewCount.
 func (c *animeServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
 	return c.incrementViewCount.CallUnary(ctx, req)
@@ -410,6 +442,8 @@ type AnimeServiceHandler interface {
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListTopStudios(context.Context, *connect.Request[v1.ListTopStudiosRequest]) (*connect.Response[v1.ListTopStudiosResponse], error)
+	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
+	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	// 统计字段变更 (原子自增/自减)
 	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
 	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
@@ -525,6 +559,18 @@ func NewAnimeServiceHandler(svc AnimeServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(animeServiceMethods.ByName("ListTopStudios")),
 		connect.WithHandlerOptions(opts...),
 	)
+	animeServiceListByFilterHandler := connect.NewUnaryHandler(
+		AnimeServiceListByFilterProcedure,
+		svc.ListByFilter,
+		connect.WithSchema(animeServiceMethods.ByName("ListByFilter")),
+		connect.WithHandlerOptions(opts...),
+	)
+	animeServiceGetFilterCountsHandler := connect.NewUnaryHandler(
+		AnimeServiceGetFilterCountsProcedure,
+		svc.GetFilterCounts,
+		connect.WithSchema(animeServiceMethods.ByName("GetFilterCounts")),
+		connect.WithHandlerOptions(opts...),
+	)
 	animeServiceIncrementViewCountHandler := connect.NewUnaryHandler(
 		AnimeServiceIncrementViewCountProcedure,
 		svc.IncrementViewCount,
@@ -579,6 +625,10 @@ func NewAnimeServiceHandler(svc AnimeServiceHandler, opts ...connect.HandlerOpti
 			animeServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case AnimeServiceListTopStudiosProcedure:
 			animeServiceListTopStudiosHandler.ServeHTTP(w, r)
+		case AnimeServiceListByFilterProcedure:
+			animeServiceListByFilterHandler.ServeHTTP(w, r)
+		case AnimeServiceGetFilterCountsProcedure:
+			animeServiceGetFilterCountsHandler.ServeHTTP(w, r)
 		case AnimeServiceIncrementViewCountProcedure:
 			animeServiceIncrementViewCountHandler.ServeHTTP(w, r)
 		case AnimeServiceIncrementFavoriteCountProcedure:
@@ -660,6 +710,14 @@ func (UnimplementedAnimeServiceHandler) ListReleaseYearCounts(context.Context, *
 
 func (UnimplementedAnimeServiceHandler) ListTopStudios(context.Context, *connect.Request[v1.ListTopStudiosRequest]) (*connect.Response[v1.ListTopStudiosResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.ListTopStudios is not implemented"))
+}
+
+func (UnimplementedAnimeServiceHandler) ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.ListByFilter is not implemented"))
+}
+
+func (UnimplementedAnimeServiceHandler) GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.anime.v1.AnimeService.GetFilterCounts is not implemented"))
 }
 
 func (UnimplementedAnimeServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {

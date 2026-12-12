@@ -52,27 +52,6 @@ func (e AlbumType) Valid() bool {
 	}
 }
 
-// Defines values for AnimeQueryV2InputOrder.
-const (
-	AnimeQueryV2InputOrderAddedDesc   AnimeQueryV2InputOrder = "added_desc"
-	AnimeQueryV2InputOrderRatingDesc  AnimeQueryV2InputOrder = "rating_desc"
-	AnimeQueryV2InputOrderReleaseDesc AnimeQueryV2InputOrder = "release_desc"
-)
-
-// Valid indicates whether the value is a known member of the AnimeQueryV2InputOrder enum.
-func (e AnimeQueryV2InputOrder) Valid() bool {
-	switch e {
-	case AnimeQueryV2InputOrderAddedDesc:
-		return true
-	case AnimeQueryV2InputOrderRatingDesc:
-		return true
-	case AnimeQueryV2InputOrderReleaseDesc:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AuthType.
 const (
 	AuthTypeFederated AuthType = "federated"
@@ -719,23 +698,43 @@ type AlbumRef struct {
 // 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
 type AlbumType string
 
-// AnimeQueryV2Input ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关
+// AnimeQueryV2Input defines model for AnimeQueryV2Input.
 type AnimeQueryV2Input struct {
-	Cursor      *string `json:"cursor,omitempty"`
-	IsCompleted *bool   `json:"isCompleted,omitempty"`
-	Limit       *int    `json:"limit,omitempty"`
+	// Cursor 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
+	Cursor *string `json:"cursor,omitempty"`
 
-	// Order rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
-	// 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
-	Order   *AnimeQueryV2InputOrder `json:"order,omitempty"`
-	Studios *[]string               `json:"studios,omitempty"`
-	TagIds  *[]int64                `json:"tagIds,omitempty"`
-	Years   *[]int                  `json:"years,omitempty"`
+	// Decades 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
+	Decades *[]int `json:"decades,omitempty"`
+
+	// Facet 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+	Facet *BrowseFacetFilter `json:"facet,omitempty"`
+
+	// IsCompleted true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
+	IsCompleted *bool `json:"isCompleted,omitempty"`
+	Limit       *int  `json:"limit,omitempty"`
+
+	// NoTags true = 只要一个题材都没挂的作品。false 与不给相同 (不加这个条件)。
+	NoTags *bool `json:"noTags,omitempty"`
+
+	// Order 组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+	// added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+	// 这一类能用哪几种以 filter-options 的 orders 为准。
+	Order *BrowseOrder `json:"order,omitempty"`
+
+	// Studios ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
+	// 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	Studios *[]string `json:"studios,omitempty"`
+
+	// TagIds 题材 id, 同时含全部 (AND); 重复的 id 只算一次。
+	TagIds *[]int64 `json:"tagIds,omitempty"`
+
+	// YearUnknown true = 只要没有发行日的作品。false 与不给相同。
+	YearUnknown *bool `json:"yearUnknown,omitempty"`
+
+	// Years 发行年, 命中任一年即可 (OR)。
+	Years *[]int `json:"years,omitempty"`
 }
-
-// AnimeQueryV2InputOrder rating_desc 评分倒序 · release_desc 首播 / 发布倒序 · added_desc 入库倒序 (最新入库在前)。
-// 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
-type AnimeQueryV2InputOrder string
 
 // AnimeSeasonCard defines model for AnimeSeasonCard.
 type AnimeSeasonCard struct {
@@ -798,6 +797,17 @@ type AuthUser struct {
 	Username string  `json:"username"`
 }
 
+// BrowseCompletionOption defines model for BrowseCompletionOption.
+type BrowseCompletionOption struct {
+	Count int `json:"count"`
+
+	// IsCompleted 原样作为 query 的 isCompleted
+	IsCompleted bool `json:"isCompleted"`
+
+	// Label 展示用中文名 (「已完结」/「连载中」)
+	Label string `json:"label"`
+}
+
 // BrowseFacetFilter 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
 type BrowseFacetFilter struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
@@ -854,7 +864,8 @@ type BrowseFacetOption struct {
 	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
-	// Label 展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)
+	// Label 展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)。
+	// ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
 	Label string `json:"label"`
 
 	// Selection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
@@ -866,9 +877,14 @@ type BrowseFacetOptionSelection string
 
 // BrowseFilterOptions 某一类的筛选条怎么画。⭐ 部数都按这一类全部作品算, ⛔ 不随当前筛选条件变;
 // 每个部数等于只用那一个条件调 query 的 total (tags[i].count = {tagIds:[id]}、untaggedCount = {noTags:true}、
-// years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true})。
+// years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true}、
+// completion[i].count = {isCompleted: completion[i].isCompleted})。
 type BrowseFilterOptions struct {
-	// Facets 可选的维度 (显示顺序)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
+	// Completion 完结状态筛选项 (已完结 / 连载中, 固定这两项、这个顺序, 部数 0 也给), 单选 (query 的 isCompleted)。
+	// 整个字段省略 = 这一类不能按完结状态筛 (query 带 isCompleted → 400); 目前只有 anime / drama 给。
+	Completion *[]BrowseCompletionOption `json:"completion,omitempty"`
+
+	// Facets 可选的维度 (显示顺序); 这一类没有可选维度时是空数组 (如 clip)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
 	// ⚠️ field 可能是 label (av / uraanime 的品牌): FacetField 在 iOS 侧是开放枚举, 不影响解码。
 	Facets []BrowseFacetOption `json:"facets"`
 
@@ -951,7 +967,10 @@ type BrowseOrderOption struct {
 // BrowseQueryInput 某一类的组合筛选条件 (全部 AND) + 翻页。⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
 // ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
 // (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
+// ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+// ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
 type BrowseQueryInput struct {
+	// Cursor 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
 	Cursor *string `json:"cursor,omitempty"`
 
 	// Decades 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
@@ -959,7 +978,10 @@ type BrowseQueryInput struct {
 
 	// Facet 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
 	Facet *BrowseFacetFilter `json:"facet,omitempty"`
-	Limit *int               `json:"limit,omitempty"`
+
+	// IsCompleted true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
+	IsCompleted *bool `json:"isCompleted,omitempty"`
+	Limit       *int  `json:"limit,omitempty"`
 
 	// NoTags true = 只要一个题材都没挂的作品。false 与不给相同 (不加这个条件)。
 	NoTags *bool `json:"noTags,omitempty"`
@@ -1089,7 +1111,7 @@ type DayCount struct {
 	Episodes int                `json:"episodes"`
 }
 
-// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 片商 / 国家…
+// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 厂牌 / 国家 / 地区…
 // 客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
 // 去打 /browse/by-facet。
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
@@ -1119,7 +1141,8 @@ type DetailFacet struct {
 	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
-	// Label 展示用中文标签, 如"工作室"
+	// Label 展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
+	// (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」)。
 	Label string `json:"label"`
 
 	// Value 展示用文本; 多值时是第一个
@@ -1135,11 +1158,12 @@ type DetailFacet struct {
 // · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
 // · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
 // · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
-// · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
-// · resolution 清晰度 · rating 评分 · imdb IMDb 编号
-// · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
-// · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
-// ⚠️ 后面这 7 个只出现在私密类型的详情里。
+// · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+// · code 番号 (av) · volume 卷号 (uraanime)
+// · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
+//
+//	同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
+//	studio 工作室 (anime / threed) · director 导演 (anime / drama / movie / av) · country 国家 / 地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 type DetailInfoKey string
 
 // DetailInfoKind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -1183,11 +1207,11 @@ type DetailInfoRow struct {
 	// · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
 	// · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
 	// · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
-	// · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
-	// · resolution 清晰度 · rating 评分 · imdb IMDb 编号
-	// · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
-	// · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
-	// ⚠️ 后面这 7 个只出现在私密类型的详情里。
+	// · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+	// · code 番号 (av) · volume 卷号 (uraanime)
+	// · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
+	//   同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
+	//   studio 工作室 (anime / threed) · director 导演 (anime / drama / movie / av) · country 国家 / 地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 	Key DetailInfoKey `json:"key"`
 
 	// Kind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -1831,7 +1855,7 @@ type MediaCardPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 
 	// Total 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works、
-	// /browse/anime/query), 其余省略。
+	// /browse/anime/query、/browse/{mediaType}/query), 其余省略。
 	// ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
 	Total *int `json:"total,omitempty"`
 }
@@ -2232,7 +2256,9 @@ type ProgressInput struct {
 
 // ProgressResult ⭐ 百分比与"是否看完"由下游算, 网关原样透出 —— ⛔ 客户端不要自己算。
 type ProgressResult struct {
-	IsCompleted     bool    `json:"isCompleted"`
+	IsCompleted bool `json:"isCompleted"`
+
+	// ProgressPercent 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶
 	ProgressPercent float64 `json:"progressPercent"`
 }
 
@@ -3340,7 +3366,7 @@ type ServerInterface interface {
 	// 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
 	// (GET /api/v2/browse/anime/by-season)
 	ListAnimeAcrossSeasons(w http.ResponseWriter, r *http.Request, params ListAnimeAcrossSeasonsParams)
-	// 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+	// 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
 	// (POST /api/v2/browse/anime/query)
 	QueryAnimeV2(w http.ResponseWriter, r *http.Request)
 	// 在用季度清单 (新到旧) —— 供"跳到季度"
@@ -10089,7 +10115,7 @@ type StrictServerInterface interface {
 	// 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
 	// (GET /api/v2/browse/anime/by-season)
 	ListAnimeAcrossSeasons(ctx context.Context, request ListAnimeAcrossSeasonsRequestObject) (ListAnimeAcrossSeasonsResponseObject, error)
-	// 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+	// 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
 	// (POST /api/v2/browse/anime/query)
 	QueryAnimeV2(ctx context.Context, request QueryAnimeV2RequestObject) (QueryAnimeV2ResponseObject, error)
 	// 在用季度清单 (新到旧) —— 供"跳到季度"

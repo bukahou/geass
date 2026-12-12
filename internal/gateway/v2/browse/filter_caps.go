@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	facetv1 "github.com/bukahou/geass/gen/media/facet/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -27,24 +29,34 @@ type filterCaps struct {
 	// orders 可选排序 (显示顺序), 第一个是默认。
 	orders []api.BrowseOrder
 	years  yearUnit
-	// facets 可选维度 (显示顺序); 每个都必须在 topFacetDim 的表里 (取值清单走 top-facets, 匹配走同一个下游维度)。
+	// facets 可选维度 (显示顺序); 每个都必须有 filterFacetDim (取值清单走 top-facets, 匹配走同一个下游维度)。
 	facets []api.FacetField
+	// completion 能按完结状态筛 (下游表有 is_completed 列)。
+	completion bool
 }
 
-// browseFilterCaps 组合筛选每类开放什么 —— 唯一一份: /query 的校验与 /filter-options 的输出都读它 (测试逐个核对)。
+// browseFilterCaps 组合筛选每类开放什么 —— 唯一一份: /query (含 anime 的 /browse/anime/query) 的校验与
+// /filter-options 的输出都读它 (测试逐个核对)。
 //
-// ⭐ 不在表里的类型 /query 与 /filter-options 都 400 (anime 有自己的 /browse/anime/query)。
+// ⭐ 不在表里的类型 /query 与 /filter-options 都 400。
 // ⭐ 发行日靠不住的类型 (shared.ReleaseDateReliable) 不给年份筛选、不给发布排序。
 var browseFilterCaps = map[api.MediaType]filterCaps{
+	api.MediaTypeAnime: {
+		orders:     []api.BrowseOrder{api.BrowseOrderAddedDesc, api.BrowseOrderReleaseDesc, api.BrowseOrderRatingDesc},
+		years:      yearsByYear,
+		facets:     []api.FacetField{api.FacetFieldStudio},
+		completion: true,
+	},
 	api.MediaTypeMovie: {
 		orders: []api.BrowseOrder{api.BrowseOrderAddedDesc, api.BrowseOrderReleaseDesc, api.BrowseOrderRatingDesc},
 		years:  yearsByDecade,
 		facets: []api.FacetField{api.FacetFieldDirector, api.FacetFieldActor, api.FacetFieldCountry},
 	},
 	api.MediaTypeDrama: {
-		orders: []api.BrowseOrder{api.BrowseOrderAddedDesc, api.BrowseOrderReleaseDesc, api.BrowseOrderRatingDesc},
-		years:  yearsByYear,
-		facets: []api.FacetField{api.FacetFieldCountry},
+		orders:     []api.BrowseOrder{api.BrowseOrderAddedDesc, api.BrowseOrderReleaseDesc, api.BrowseOrderRatingDesc},
+		years:      yearsByYear,
+		facets:     []api.FacetField{api.FacetFieldCountry},
+		completion: true,
 	},
 	api.MediaTypeAv: {
 		orders: []api.BrowseOrder{api.BrowseOrderAddedDesc, api.BrowseOrderReleaseDesc},
@@ -61,11 +73,20 @@ var browseFilterCaps = map[api.MediaType]filterCaps{
 		years:  yearsByYear,
 		facets: []api.FacetField{api.FacetFieldStudio, api.FacetFieldSeries},
 	},
+	// clip 不给维度: 出演几乎都是同一个人, 按它筛没有区分度 (by-facet 与作品页的出演链接照旧)。
 	api.MediaTypeClip: {
 		orders: []api.BrowseOrder{api.BrowseOrderAddedDesc},
 		years:  yearsNone,
-		facets: []api.FacetField{api.FacetFieldActor},
 	},
+}
+
+// completionOptions 完结状态的两个选项 (顺序即显示顺序); 名字与 Web 的筛选条相同。
+var completionOptions = []struct {
+	completed bool
+	label     string
+}{
+	{true, "已完结"},
+	{false, "连载中"},
 }
 
 // browseOrderLabels 排序的中文名。
@@ -73,29 +94,6 @@ var browseOrderLabels = map[api.BrowseOrder]string{
 	api.BrowseOrderAddedDesc:   "最新入库",
 	api.BrowseOrderReleaseDesc: "最新发布",
 	api.BrowseOrderRatingDesc:  "评分最高",
-}
-
-// filterFacetLabels 维度的中文名 (与资料行 DetailInfoKey 的叫法相同); 个别类型的叫法不同, 见 filterFacetLabelOf。
-var filterFacetLabels = map[api.FacetField]string{
-	api.FacetFieldStudio:   "工作室",
-	api.FacetFieldDirector: "导演",
-	api.FacetFieldActor:    "主演",
-	api.FacetFieldActress:  "主演",
-	api.FacetFieldSeries:   "系列",
-	api.FacetFieldMaker:    "厂牌",
-	api.FacetFieldLabel:    "品牌",
-	api.FacetFieldCountry:  "国家 / 地区",
-}
-
-// filterFacetLabelOf 维度在这一类下的中文名: uraanime 的 maker 是「制作」(av 是「厂牌」, 两者不同名), clip 的 actor 是「出演」。
-func filterFacetLabelOf(mt api.MediaType, f api.FacetField) string {
-	switch {
-	case mt == api.MediaTypeUraanime && f == api.FacetFieldMaker:
-		return "制作"
-	case mt == api.MediaTypeClip && f == api.FacetFieldActor:
-		return "出演"
-	}
-	return filterFacetLabels[f]
 }
 
 // 组合筛选请求的数量上限 (与契约的 maxItems 相同)。
@@ -109,7 +107,7 @@ const (
 func filterCapsOf(mt api.MediaType) (filterCaps, error) {
 	c, ok := browseFilterCaps[mt]
 	if !ok {
-		return filterCaps{}, shared.BadRequest(fmt.Sprintf("%s 没有组合筛选 (支持 movie / drama / av / uraanime / threed / clip; anime 用 /browse/anime/query)", mt))
+		return filterCaps{}, shared.BadRequest(fmt.Sprintf("%s 没有组合筛选 (支持 anime / movie / drama / av / uraanime / threed / clip)", mt))
 	}
 	return c, nil
 }
@@ -154,7 +152,35 @@ func (c filterCaps) filterOf(mt api.MediaType, in *api.BrowseQueryInput) (*facet
 		}
 		out.Dim, out.Value = dim, value
 	}
+
+	if in.IsCompleted != nil {
+		if !c.completion {
+			return nil, shared.BadRequest(fmt.Sprintf("%s 不能按完结状态筛 (isCompleted 只有 anime / drama 收)", mt))
+		}
+		v := *in.IsCompleted
+		out.IsCompleted = &v
+	}
 	return out, nil
+}
+
+// queryKey 这一次查询的规范串 (类型 + 归一化后的下游条件), 交给 shared.StrictPageParams 算翻页游标里的查询摘要。
+//
+// 归一化 = 只要是同一个结果集就是同一个串:
+//   - 用 filterOf 翻好的下游条件 (不给 order 与给默认排序、studios[X] 与 facet{studio:X}、年代与展开后的年份都已一致)
+//   - tagIds (全部 AND)、years (任一 OR) 排序去重: 顺序与重复不改变结果
+//
+// ⚠️ 只用来比对, ⛔ 不从游标里读回条件。
+func queryKey(mt api.MediaType, f *facetv1.Filter) (string, error) {
+	n := proto.Clone(f).(*facetv1.Filter)
+	slices.Sort(n.TagIds)
+	n.TagIds = slices.Compact(n.TagIds)
+	slices.Sort(n.Years)
+	n.Years = slices.Compact(n.Years)
+	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(n)
+	if err != nil {
+		return "", fmt.Errorf("算查询摘要失败: %w", err)
+	}
+	return string(mt) + "|" + string(b), nil
 }
 
 // yearsOf 校验年份条件并给出下游的年份清单 (年代已展开)。
@@ -213,7 +239,7 @@ func (c filterCaps) facetOf(mt api.MediaType, f api.BrowseFacetFilter) (facetv1.
 	if strings.TrimSpace(f.Value) == "" || len(f.Value) > maxFilterValue {
 		return 0, "", shared.BadRequest(fmt.Sprintf("facet.value 不能为空, 最长 %d 字节", maxFilterValue))
 	}
-	dim, ok := topFacetDim(mt, f.Field)
+	dim, ok := filterFacetDim(mt, f.Field)
 	if !ok {
 		// 表与 topFacetDim 的对应由测试守着; 走到这里是表写错了, 按不支持处理。
 		return 0, "", errFacetUnsupported(mt, f.Field)
@@ -221,14 +247,38 @@ func (c filterCaps) facetOf(mt api.MediaType, f api.BrowseFacetFilter) (facetv1.
 	return dim, f.Value, nil
 }
 
+// filterFacetDim 组合筛选的维度 → 下游维度: 与 top-facets 同一张表 (topFacetDim)。
+// 唯一例外 anime + studio: 它的排名走 ListTopStudios (不在表里), 筛选用下游的 DIM_STUDIO (匹配同 ListByStudio)。
+func filterFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
+	if mt == api.MediaTypeAnime && f == api.FacetFieldStudio {
+		return facetv1.Dim_DIM_STUDIO, true
+	}
+	return topFacetDim(mt, f)
+}
+
 // options 由下游的计数拼出筛选项 (纯函数)。names 是 tag id → 名字, 取不到的是空串。
-func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, names map[int64]string) api.BrowseFilterOptions {
+// 这一类能按完结状态筛而下游没给完结 / 连载的部数时返回错误 (⛔ 不当成 0 部)。
+func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, names map[int64]string) (api.BrowseFilterOptions, error) {
 	out := api.BrowseFilterOptions{
 		MediaType:     mt,
 		Orders:        make([]api.BrowseOrderOption, 0, len(c.orders)),
 		Tags:          make([]api.BrowseTagOption, 0, len(counts.GetTags())),
 		UntaggedCount: int(counts.GetUntaggedCount()),
 		Facets:        make([]api.BrowseFacetOption, 0, len(c.facets)),
+	}
+	if c.completion {
+		if counts.CompletedCount == nil || counts.OngoingCount == nil {
+			return api.BrowseFilterOptions{}, fmt.Errorf("%s 的筛选项缺完结 / 连载的部数 (下游没给)", mt)
+		}
+		items := make([]api.BrowseCompletionOption, 0, len(completionOptions))
+		for _, o := range completionOptions {
+			n := counts.GetOngoingCount()
+			if o.completed {
+				n = counts.GetCompletedCount()
+			}
+			items = append(items, api.BrowseCompletionOption{IsCompleted: o.completed, Label: o.label, Count: int(n)})
+		}
+		out.Completion = &items
 	}
 	for _, o := range c.orders {
 		out.Orders = append(out.Orders, api.BrowseOrderOption{Key: o, Label: browseOrderLabels[o]})
@@ -243,10 +293,10 @@ func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, name
 	}
 	for _, f := range c.facets {
 		out.Facets = append(out.Facets, api.BrowseFacetOption{
-			Field: f, Label: filterFacetLabelOf(mt, f), Selection: api.BrowseFacetOptionSelectionSingle,
+			Field: f, Label: shared.FacetLabel(mt, f), Selection: api.BrowseFacetOptionSelectionSingle,
 		})
 	}
-	return out
+	return out, nil
 }
 
 // yearOptions 年份或年代的部数 (升序, 只列有作品的)。年代 = 这十年各年部数之和, 与请求里年代的展开同一个规则。

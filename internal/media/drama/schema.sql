@@ -43,19 +43,19 @@ CREATE TABLE `drama` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `tmdb_id` int DEFAULT NULL COMMENT 'TMDb 剧集 ID (外部稳定键)',
   `season_number` tinyint DEFAULT NULL COMMENT 'TMDb 季号 (一条目多季, 本行对应第几季)',
-  `title_cn` varchar(255) utf8mb4_unicode_ci NOT NULL COMMENT '中文名',
-  `title_original` varchar(255) utf8mb4_unicode_ci DEFAULT NULL COMMENT '原名（其他语言）',
-  `description` text utf8mb4_unicode_ci DEFAULT NULL COMMENT '简介',
-  `director` varchar(255) utf8mb4_unicode_ci DEFAULT NULL COMMENT '导演, 逗号分隔',
-  `actors` varchar(500) utf8mb4_unicode_ci DEFAULT NULL COMMENT '主演前 5 位, 逗号分隔',
+  `title_cn` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '中文名',
+  `title_original` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '原名（其他语言）',
+  `description` text COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '简介',
+  `director` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '导演, 逗号分隔',
+  `actors` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '主演前 5 位, 逗号分隔',
   `rating` decimal(3,1) DEFAULT NULL COMMENT 'TMDb 评分 0-10 (中文剧样本量小, 仅供参考)',
-  `cover_url` varchar(512) utf8mb4_unicode_ci NOT NULL COMMENT '封面图片路径',
-  `backdrop_url` varchar(512) utf8mb4_unicode_ci DEFAULT NULL COMMENT '横版剧照 16:9 (相对路径, service 拼 CDN)',
+  `cover_url` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '封面图片路径',
+  `backdrop_url` varchar(512) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '横版剧照 16:9 (相对路径, service 拼 CDN)',
   `stills_count` int NOT NULL DEFAULT '0' COMMENT '剧照张数, 路径约定 <media_folder>stills/N.jpg',
-  `media_folder` varchar(512) utf8mb4_unicode_ci NOT NULL COMMENT '视频文件夹路径',
-  `media_format` varchar(20) utf8mb4_unicode_ci DEFAULT 'hls' COMMENT '视频格式: hls/mp4',
-  `drama_type` varchar(50) utf8mb4_unicode_ci DEFAULT 'TV' COMMENT '类型: TV/Web/Movie',
-  `country` varchar(10) utf8mb4_unicode_ci DEFAULT 'CN' COMMENT '国家: CN/JP/KR/US/UK/TW/HK等',
+  `media_folder` varchar(512) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '视频文件夹路径',
+  `media_format` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT 'hls' COMMENT '视频格式: hls/mp4',
+  `drama_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT 'TV' COMMENT '类型: TV/Web/Movie',
+  `country` varchar(10) COLLATE utf8mb4_unicode_ci DEFAULT 'CN' COMMENT '国家: CN/JP/KR/US/UK/TW/HK等',
   `total_episodes` int DEFAULT '1' COMMENT '总集数',
   `episode_runtime` int DEFAULT NULL COMMENT '单集时长 (分钟)',
   `is_completed` tinyint(1) DEFAULT '1' COMMENT '是否完结',
@@ -72,8 +72,7 @@ CREATE TABLE `drama` (
   KEY `idx_favorite_count` (`favorite_count`),
   UNIQUE KEY `uk_tmdb_season` (`tmdb_id`,`season_number`),
   KEY `idx_rating` (`rating`)
-)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='电视剧表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='电视剧表';
 
 
 -- ============================================================
@@ -112,24 +111,8 @@ CREATE TABLE `drama_tags` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
--- ============================================================
--- 表 3: tags (跨资源共享的标签字典)
--- ============================================================
--- 业务说明:
---   - 多个资源类型共享同一张 tags 表 (anime / drama / av / uraanime)
---   - tag_type 区分用途 (如 "genre" / "studio" / "country" 等)
---   - 删除 drama 后 tag 仍然存在 (因为其他资源可能引用)
---   - drama 包查 tag 详情时不要直接 SELECT tags 表 (跨资源耦合),
---     应该只返回 tag_ids, 让 caller (gateway / 前端) 调 tag service 拿名字
-
-CREATE TABLE `tags` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `name` varchar(50) NOT NULL,
-  `tag_type` varchar(20) NOT NULL COMMENT '标签类型 (genre / country / ...)',
-  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_name_type` (`name`, `tag_type`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- tags (跨资源共享的标签字典) 的定义只在 internal/media/tag/schema.sql 一处。
+-- drama 包只返回 tag_ids, 名字由 caller (gateway) 调 tag service 取。
 
 
 -- ============================================================

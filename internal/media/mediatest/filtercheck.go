@@ -31,6 +31,8 @@ type FilterWork struct {
 	Tags   []int64
 	// Dims 维度列的原始值 (空串 = NULL), 由各类型的测试按自己的列名写入。
 	Dims map[shared.FacetDim]string
+	// Completed 是否完结 (只有有 is_completed 列的表写)。
+	Completed bool
 }
 
 // ReleaseDate 落库用的发行日; Year 为 0 时返回 nil (NULL)。
@@ -61,9 +63,10 @@ func FilterFixture(dims map[shared.FacetDim][]string) []FilterWork {
 	added := []int{5, 3, 9, 1, 7, 2, 9, 4, 6, 10, 8, 3}
 	ratings := []float64{8.5, 9, 7, 8.5, 0, 6, 9, 0, 7.5, 8, 0, 6}
 	tags := [][]int64{{1, 2}, {1}, nil, {2, 3}, {1}, nil, {3}, nil, {1, 2, 3}, {2}, {1}, nil}
+	completed := []bool{true, false, true, true, false, true, false, true, true, false, true, true}
 	out := make([]FilterWork, 0, len(years))
 	for i := range years {
-		w := FilterWork{ID: int64(i + 1), Year: years[i], Added: added[i], Rating: ratings[i], Tags: tags[i], Dims: map[shared.FacetDim]string{}}
+		w := FilterWork{ID: int64(i + 1), Year: years[i], Added: added[i], Rating: ratings[i], Tags: tags[i], Completed: completed[i], Dims: map[shared.FacetDim]string{}}
 		for d, vals := range dims {
 			if len(vals) != len(years) {
 				panic(fmt.Sprintf("维度 %d 的取值应有 %d 个, 实际 %d", d, len(years), len(vals)))
@@ -87,6 +90,8 @@ type FilterCase struct {
 	// ByFacet 维度值 → 单项接口 (ListBy<维度>) 命中的全部作品 id; Probes 是每个维度要核对的取值。
 	ByFacet map[shared.FacetDim]func(ctx context.Context, value string) ([]int64, error)
 	Probes  map[shared.FacetDim][]string
+	// Completion 这一类有完结状态 (表有 is_completed 列, 装置写了 FilterWork.Completed)。
+	Completion bool
 }
 
 // CheckFilter 逐项核对 (见文件头)。
@@ -214,6 +219,8 @@ func CheckFilter(t *testing.T, c FilterCase) {
 		}
 	}
 
+	checkCompletion(t, c, counts, total)
+
 	// 排序与翻页: 每页 5 条翻到底, 顺序 = 装置算出的全序, 张数 = 去重数 = 总数
 	for _, s := range c.Sorts {
 		got := allIDs(t, c, shared.Filter{Sort: s})
@@ -221,6 +228,49 @@ func CheckFilter(t *testing.T, c FilterCase) {
 		if !slices.Equal(got, want) {
 			t.Errorf("排序 %d: 应 %v, 实际 %v", s, want, got)
 		}
+	}
+}
+
+// checkCompletion 完结 / 连载: 部数 = 只按它筛的总数 = 装置数出来的 (两边都 > 0), 两者之和 = 全部;
+// 叠题材 = 交集; 翻页不跳不重。没有完结状态的类型不给这两个数。
+func checkCompletion(t *testing.T, c FilterCase, counts shared.FilterCounts, total func(shared.Filter) int) {
+	t.Helper()
+	if !c.Completion {
+		if counts.Completion != nil {
+			t.Errorf("这一类没有完结状态, 不该给完结 / 连载部数: %+v", counts.Completion)
+		}
+		return
+	}
+	if counts.Completion == nil {
+		t.Fatal("这一类有完结状态, 应给完结 / 连载部数")
+	}
+	yes, no := true, false
+	want := map[bool]int{}
+	wantTag1 := map[bool][]int64{}
+	for _, w := range c.Works {
+		want[w.Completed]++
+		if slices.Contains(w.Tags, 1) {
+			wantTag1[w.Completed] = append(wantTag1[w.Completed], w.ID)
+		}
+	}
+	for _, x := range []struct {
+		v    *bool
+		name string
+		n    int
+	}{{&yes, "已完结", counts.Completion.Completed}, {&no, "连载中", counts.Completion.Ongoing}} {
+		if want[*x.v] == 0 || x.n != want[*x.v] {
+			t.Errorf("%s: 应 %d (装置里须 > 0), 实际 %d", x.name, want[*x.v], x.n)
+		}
+		if n := total(shared.Filter{Completed: x.v}); n != x.n {
+			t.Errorf("%s: 部数 %d, 但按它筛出 %d", x.name, x.n, n)
+		}
+		got := allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Completed: x.v, TagIDs: []int64{1}})
+		if !sameSet(got, wantTag1[*x.v]) {
+			t.Errorf("%s + 题材 1: 应 %v, 实际 %v", x.name, wantTag1[*x.v], got)
+		}
+	}
+	if counts.Completion.Completed+counts.Completion.Ongoing != len(c.Works) {
+		t.Errorf("已完结 %d + 连载中 %d 应等于全部 %d", counts.Completion.Completed, counts.Completion.Ongoing, len(c.Works))
 	}
 }
 

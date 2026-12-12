@@ -14,7 +14,10 @@ import type { FacetField } from './facetField';
 
 export interface BrowseFacetOption {
   field: FacetField;
-  /** 展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」) */
+  /**
+     * 展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)。
+     * ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
+     */
   label: string;
   /** single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。 */
   selection: BrowseFacetOptionSelection;
