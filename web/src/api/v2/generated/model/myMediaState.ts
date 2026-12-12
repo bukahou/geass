@@ -41,6 +41,11 @@ export interface MyMediaState {
   /** ⭐ 续播位置, 客户端据此 seek */
   watchedSeconds?: number;
   /**
+     * 续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
+     * 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
+     */
+  remainingSeconds?: number;
+  /**
      * 进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
      * ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
      * ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。

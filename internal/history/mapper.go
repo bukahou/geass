@@ -29,7 +29,33 @@ func historyViewToProto(v *HistoryView) *historyv1.HistoryItem {
 		PlayedAt:        timestampOrNil(v.PlayedAt),
 		MediaInfo:       mediaInfoToProto(v.MediaInfo),
 	}
+	if r, ok := v.RemainingSeconds(); ok {
+		item.RemainingSeconds = &r
+	}
 	return item
+}
+
+// episodeProgressToProto 各集进度; 空切片返回 nil (没要各集或没有记录时 episodes 字段为空)。
+func episodeProgressToProto(rows []*History) []*historyv1.EpisodeProgress {
+	if len(rows) == 0 {
+		return nil
+	}
+	out := make([]*historyv1.EpisodeProgress, 0, len(rows))
+	for _, h := range rows {
+		ep := &historyv1.EpisodeProgress{
+			Episode:       h.Episode,
+			WatchDuration: h.WatchDuration,
+			// 契约里 0 = 未知; 负值同样是不知道
+			TotalDuration:   max(h.TotalDuration, 0),
+			ProgressPercent: h.ProgressPercent,
+			IsCompleted:     h.IsCompleted,
+		}
+		if r, ok := h.RemainingSeconds(); ok {
+			ep.RemainingSeconds = &r
+		}
+		out = append(out, ep)
+	}
+	return out
 }
 
 func historyViewsToProto(views []*HistoryView) []*historyv1.HistoryItem {

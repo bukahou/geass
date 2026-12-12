@@ -25,16 +25,20 @@ import (
 //
 // ⚠️ 详情本身【不等】这两个调用的成功与否: 看不到自己看到第几分钟,
 // 不该让作品打不开。
-func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.MyMediaState {
+//
+// 第二个返回值是各集的进度 (按集号), 由 attachEpisodeProgress 挂到 episodes[] 上;
+// 与作品级进度出自同一次 history 调用 (include_episodes), 不另打一次。
+func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api.MyMediaState, map[int32]*historyv1.EpisodeProgress) {
 	down := shared.DownstreamMediaType(mt)
 	if down == "" {
-		return nil
+		return nil, nil
 	}
 	visitor := client.ForwardedUserID(ctx) == ""
 
 	var (
-		wg   sync.WaitGroup
-		item *historyv1.HistoryItem
+		wg       sync.WaitGroup
+		item     *historyv1.HistoryItem
+		episodes []*historyv1.EpisodeProgress
 		// progressDown: 进度调用【真的失败】才置真。
 		// 「没看过」(item 缺失) 与「此类型没有进度」(trackable=false) 是 history 的成功结果, 不算;
 		// NotFound 也不算 —— 那是旧版 history 表达「没看过」的方式 (滚动发布期间仍可能遇到)。
@@ -51,13 +55,14 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 			return
 		}
 		r, err := h.history.GetProgress(ctx, client.NewMediaRequest(ctx,
-			&historyv1.GetProgressRequest{MediaType: down, MediaId: id}))
+			&historyv1.GetProgressRequest{MediaType: down, MediaId: id, IncludeEpisodes: true}))
 		if err != nil {
 			shared.LogDegraded(ctx, "detail.myState.progress", err, "media_type", string(mt), "media_id", id)
 			progressDown = connect.CodeOf(err) != connect.CodeNotFound
 			return
 		}
 		item = r.Msg.GetItem()
+		episodes = r.Msg.GetEpisodes()
 	}()
 	// ⭐ 收藏态 + 能不能收藏 —— 与下面的追番同一个模式: 「哪些类型可收藏」只问 favorite,
 	//   ⛔ 网关不另抄类型清单。(以前没有这个字段, 音声页显示了一个点了必报 400 的「收藏」)
@@ -103,9 +108,17 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 	}()
 	wg.Wait()
 
+	var byEpisode map[int32]*historyv1.EpisodeProgress
+	if len(episodes) > 0 {
+		byEpisode = make(map[int32]*historyv1.EpisodeProgress, len(episodes))
+		for _, e := range episodes {
+			byEpisode[e.GetEpisode()] = e
+		}
+	}
+
 	if item == nil && canFav == nil && canFol == nil && !progressDown {
 		// 三边都没拿到、也没有要告诉客户端的故障 → 整个省略。
-		return nil
+		return nil, byEpisode
 	}
 	s := &api.MyMediaState{}
 	// ⭐ 进度取不到要明说: 客户端据此暂停上报, ⛔ 否则从头播放的位置会覆盖库里的真实进度
@@ -138,6 +151,35 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) *api.
 			v := int(w)
 			s.WatchedSeconds = &v
 		}
+		// 剩余秒数由 history 算; 时长未知时下游不设, 这里照样省略
+		if item.RemainingSeconds != nil {
+			v := int(item.GetRemainingSeconds())
+			s.RemainingSeconds = &v
+		}
 	}
-	return s
+	return s, byEpisode
+}
+
+// attachEpisodeProgress 把各集的进度挂到对应的那一集上 (按集号对上); 没有记录的集不挂。
+// 只做形状映射: 是否看完、剩余秒数都是 history 算好的, ⛔ 这里不重算。
+func attachEpisodeProgress(eps []api.Episode, byEpisode map[int32]*historyv1.EpisodeProgress) {
+	if len(byEpisode) == 0 {
+		return
+	}
+	for i := range eps {
+		p := byEpisode[int32(eps[i].Num)]
+		if p == nil {
+			continue
+		}
+		mp := &api.EpisodeProgress{
+			IsCompleted:     p.GetIsCompleted(),
+			WatchedSeconds:  int(p.GetWatchDuration()),
+			ProgressPercent: p.GetProgressPercent(),
+		}
+		if p.RemainingSeconds != nil {
+			v := int(p.GetRemainingSeconds())
+			mp.RemainingSeconds = &v
+		}
+		eps[i].MyProgress = mp
+	}
 }

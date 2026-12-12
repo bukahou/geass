@@ -59,7 +59,7 @@ func captureWarnings(t *testing.T) *recordingHandler {
 func Test个人状态_进度取不到要留痕(t *testing.T) {
 	rec := captureWarnings(t)
 	h := &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeUnavailable, errors.New("history 挂了"))}}
-	if s := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.WatchedSeconds != nil {
+	if s, _ := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.WatchedSeconds != nil {
 		t.Fatalf("取不到进度时不该编一个续播位置, 实际 %+v", s)
 	}
 	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0], "where=detail.myState.progress") || !strings.Contains(rec.msgs[0], "unavailable") {
@@ -80,7 +80,7 @@ func Test个人状态_进度取不到要留痕(t *testing.T) {
 func Test个人状态_进度取不到时明说(t *testing.T) {
 	captureWarnings(t)
 	h := &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeUnavailable, errors.New("history 挂了"))}}
-	s := h.myState(loggedIn(), api.MediaTypeAnime, 7)
+	s, _ := h.myState(loggedIn(), api.MediaTypeAnime, 7)
 	if s == nil || s.ProgressUnavailable == nil || !*s.ProgressUnavailable {
 		t.Fatalf("history 故障时应带 progressUnavailable=true, 实际 %+v", s)
 	}
@@ -89,7 +89,7 @@ func Test个人状态_进度取不到时明说(t *testing.T) {
 	}
 
 	h = &Handler{history: fakeHistoryErr{err: connect.NewError(connect.CodeNotFound, errors.New("没有该作品的观看记录"))}}
-	if s := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.ProgressUnavailable != nil {
+	if s, _ := h.myState(loggedIn(), api.MediaTypeAnime, 7); s != nil && s.ProgressUnavailable != nil {
 		t.Fatalf("没看过不是故障, 不该带 progressUnavailable, 实际 %+v", s)
 	}
 }
@@ -110,7 +110,7 @@ func (f fakeHistoryResp) GetProgress(context.Context, *connect.Request[historyv1
 func Test个人状态_没有进度的类型不是故障(t *testing.T) {
 	rec := captureWarnings(t)
 	h := &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: false}}}
-	s := h.myState(loggedIn(), api.MediaTypeSong, 7)
+	s, _ := h.myState(loggedIn(), api.MediaTypeSong, 7)
 	if s != nil && (s.ProgressUnavailable != nil || s.ProgressPercent != nil || s.WatchedSeconds != nil) {
 		t.Fatalf("没有进度的类型不该带进度或 progressUnavailable, 实际 %+v", s)
 	}
@@ -124,7 +124,7 @@ func Test个人状态_没有进度的类型不是故障(t *testing.T) {
 func Test个人状态_没看过不带进度(t *testing.T) {
 	rec := captureWarnings(t)
 	h := &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: true}}}
-	if s := h.myState(loggedIn(), api.MediaTypeMovie, 7); s != nil {
+	if s, _ := h.myState(loggedIn(), api.MediaTypeMovie, 7); s != nil {
 		t.Fatalf("没看过且其余两块也没接 ⇒ 整个省略, 实际 %+v", s)
 	}
 	if len(rec.msgs) != 0 {
@@ -133,7 +133,7 @@ func Test个人状态_没看过不带进度(t *testing.T) {
 
 	h = &Handler{history: fakeHistoryResp{resp: &historyv1.GetProgressResponse{Trackable: true,
 		Item: &historyv1.HistoryItem{ProgressPercent: 40, WatchDuration: 600}}}}
-	s := h.myState(loggedIn(), api.MediaTypeMovie, 7)
+	s, _ := h.myState(loggedIn(), api.MediaTypeMovie, 7)
 	if s == nil || s.ProgressPercent == nil || *s.ProgressPercent != 40 || s.WatchedSeconds == nil || *s.WatchedSeconds != 600 {
 		t.Fatalf("有记录时应带进度, 实际 %+v", s)
 	}

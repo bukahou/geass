@@ -270,6 +270,13 @@ export const unfollowMedia = (
  * domain 是过滤器: 歌单在音乐 tab、片单在片库 tab, 是两个页面。
  * ⭐ 内容领域 (2026-10-11 用户裁定 片单 A): 片单【只算公开作品】—— 计数 / 预览 / 内置片单都只含公开类型,
  * 成员全是私密作品的手建片单不出现。⚠️ 这里的 domain 是 video / music (哪个页面), 与其它端点的内容领域参数不是一回事。
+ *
+ * ⭐ 片单归属 (作品页的片单选择面板): 带上 mediaType + mediaId, 每个【手建】片单多一个 containsMedia,
+ * 表示这部作品在不在里面 —— 面板一次请求就能画出全部片单并给收了它的打勾。
+ * · 两个参数要一起给, 只给一个 ⇒ 400。
+ * · 只管公开类型: 私密类型 (av / uraanime / threed / clip / voice) ⇒ 400 —— 片单只展示公开作品,
+ *   私密作品页不放片单入口 (⛔ 不是静默回 false)。
+ * · 内置片单 (kind=auto) 不带 containsMedia: 它们的成员不能手动增删; 在不在收藏 / 在追看详情的 myState。
  * @summary 片单 / 歌单
  */
 export const listCollections = (

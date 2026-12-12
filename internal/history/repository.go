@@ -24,6 +24,9 @@ type Repository interface {
 	// GetLatestByUserAndMedia 取某作品最近播放的那一集。
 	GetLatestByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*History, error)
 
+	// ListByUserAndMedia 取某作品的全部行 (各集), 按 latestFirst 排序; 没有记录返回空切片。
+	ListByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) ([]*History, error)
+
 	// GetByUserMediaEpisode 取某作品某一集。
 	GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error)
 
@@ -93,6 +96,18 @@ func (r *repository) GetLatestByUserAndMedia(ctx context.Context, userID binuuid
 		return nil, err
 	}
 	return &h, nil
+}
+
+func (r *repository) ListByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) ([]*History, error) {
+	var rows []*History
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID).
+		Order(latestFirst).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
 }
 
 func (r *repository) GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error) {

@@ -31,7 +31,7 @@ func (f fakeFav) Check(context.Context, *connect.Request[favoritev1.CheckRequest
 func Test收藏态_能不能收藏取自favorite(t *testing.T) {
 	ctx := loggedIn()
 
-	s := (&Handler{favorite: fakeFav{favoritable: false}}).myState(ctx, api.MediaTypeAlbum, 1)
+	s, _ := (&Handler{favorite: fakeFav{favoritable: false}}).myState(ctx, api.MediaTypeAlbum, 1)
 	if s == nil || s.CanFavorite == nil || *s.CanFavorite {
 		t.Fatalf("favorite 说不可收藏 ⇒ canFavorite=false, 实际 %+v", s)
 	}
@@ -39,7 +39,7 @@ func Test收藏态_能不能收藏取自favorite(t *testing.T) {
 		t.Fatalf("不可收藏时不该带 isFavorited, 实际 %v", *s.IsFavorited)
 	}
 
-	s = (&Handler{favorite: fakeFav{favoritable: true, favorited: true}}).myState(ctx, api.MediaTypeAnime, 1)
+	s, _ = (&Handler{favorite: fakeFav{favoritable: true, favorited: true}}).myState(ctx, api.MediaTypeAnime, 1)
 	if s == nil || s.CanFavorite == nil || !*s.CanFavorite || s.IsFavorited == nil || !*s.IsFavorited {
 		t.Fatalf("可收藏且已收藏 ⇒ canFavorite=true, isFavorited=true, 实际 %+v", s)
 	}

@@ -144,7 +144,11 @@ func (a *API) ListCollections(ctx context.Context, req *connect.Request[libraryv
 	if filter.Empty {
 		return connect.NewResponse(&libraryv1.ListCollectionsResponse{Items: []*libraryv1.Collection{}}), nil
 	}
-	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain(), filter.Types)
+	var contains *MediaRef
+	if m := req.Msg.GetContainsMedia(); m != nil {
+		contains = &MediaRef{MediaType: m.GetMediaType(), MediaID: m.GetMediaId()}
+	}
+	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain(), filter.Types, contains)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -251,11 +255,12 @@ func collectionToProto(v *CollectionView) *libraryv1.Collection {
 	p := &libraryv1.Collection{
 		Id: v.ID, Name: v.Name, Kind: kind,
 		ItemCount: int32(v.ItemCount),
-		Preview: refsToProto(v.Preview), UpdatedAt: timestamppb.New(v.UpdatedAt),
+		Preview:   refsToProto(v.Preview), UpdatedAt: timestamppb.New(v.UpdatedAt),
 	}
 	if v.AutoKey != nil {
 		p.AutoKey = *v.AutoKey
 	}
+	p.ContainsMedia = v.ContainsMedia
 	return p
 }
 
@@ -274,7 +279,7 @@ func mapErr(err error) error {
 	case errors.Is(err, ErrAutoImmutable):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable), errors.Is(err, ErrBadMediaID),
-		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong):
+		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong), errors.Is(err, ErrMediaOutOfTypes):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	// ⚠️ 未知错误不透出原文 —— DB 报错里可能带表名与 SQL 片段。
