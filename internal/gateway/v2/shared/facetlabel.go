@@ -14,7 +14,7 @@ var facetLabels = map[api.FacetField]string{
 	api.FacetFieldSeries:   "系列",
 	api.FacetFieldMaker:    "厂牌",
 	api.FacetFieldLabel:    "品牌",
-	api.FacetFieldCountry:  "国家 / 地区",
+	api.FacetFieldCountry:  "国家/地区",
 	api.FacetFieldTag:      "标签",
 	api.FacetFieldArtist:   "歌手",
 	api.FacetFieldCategory: "分类",
@@ -28,8 +28,8 @@ var facetLabelsOf = map[api.MediaType]map[api.FacetField]string{
 	api.MediaTypeUraanime: {api.FacetFieldMaker: "制作"},
 	// clip 的 actor 是出镜的人, 不分主次。
 	api.MediaTypeClip: {api.FacetFieldActor: "出演"},
-	// threed 的 studio 对网友作品是作者名 (日本社团作品才是社团 / 工作室)。
-	api.MediaTypeThreed: {api.FacetFieldStudio: "工作室"},
+	// threed 的 studio 对网友作品是作者名, 不是公司, 所以不叫「工作室」。
+	api.MediaTypeThreed: {api.FacetFieldStudio: "社团"},
 }
 
 // FacetLabel 维度 f 在类型 mt 下的中文名; 表里没有时是空串。

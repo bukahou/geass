@@ -1111,7 +1111,7 @@ type DayCount struct {
 	Episodes int                `json:"episodes"`
 }
 
-// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 厂牌 / 国家 / 地区…
+// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室、导演、主演、厂牌、国家/地区…
 // 客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
 // 去打 /browse/by-facet。
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
@@ -1142,7 +1142,7 @@ type DetailFacet struct {
 	Field FacetField `json:"field"`
 
 	// Label 展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
-	// (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」)。
+	// (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」, studio: anime「工作室」/ threed「社团」)。
 	Label string `json:"label"`
 
 	// Value 展示用文本; 多值时是第一个
@@ -1163,7 +1163,7 @@ type DetailFacet struct {
 // · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
 //
 //	同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
-//	studio 工作室 (anime / threed) · director 导演 (anime / drama / movie / av) · country 国家 / 地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
+//	studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 type DetailInfoKey string
 
 // DetailInfoKind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -1211,7 +1211,7 @@ type DetailInfoRow struct {
 	// · code 番号 (av) · volume 卷号 (uraanime)
 	// · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
 	//   同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
-	//   studio 工作室 (anime / threed) · director 导演 (anime / drama / movie / av) · country 国家 / 地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
+	//   studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 	Key DetailInfoKey `json:"key"`
 
 	// Kind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
