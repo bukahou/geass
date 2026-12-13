@@ -3,6 +3,8 @@ package browse
 import (
 	"context"
 
+	"golang.org/x/sync/errgroup"
+
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
@@ -77,7 +79,8 @@ func filteredParams(ctx context.Context, mt api.MediaType, scope string, in *api
 // GetBrowseFilterOptions GET /api/v2/browse/{mediaType}/filter-options —— 某一类的筛选项。
 //
 // 排序 / 年份方式 / 维度来自 browseFilterCaps (与 /query 的校验同一张表); 部数来自下游 GetFilterCounts
-// (与 ListByFilter 同一组条件函数), 题材名经 tag 服务解析。
+// (与 ListByFilter 同一组条件函数), 题材名经 tag 服务解析; 维度的取值个数经 facetValueCount (与 top-facets 同一个下游调用)。
+// 任何一项取不到都整个报错 (⛔ 不给缺了个数或名字的筛选项)。
 func (h *Handler) GetBrowseFilterOptions(ctx context.Context, req api.GetBrowseFilterOptionsRequestObject) (api.GetBrowseFilterOptionsResponseObject, error) {
 	mt := req.MediaType
 	if err := shared.RequireAdult(ctx, mt); err != nil {
@@ -95,11 +98,36 @@ func (h *Handler) GetBrowseFilterOptions(ctx context.Context, req api.GetBrowseF
 	if err != nil {
 		return nil, err
 	}
-	out, err := caps.options(mt, counts, names)
+	valueCounts, err := h.facetValueCounts(ctx, mt, caps.facets)
+	if err != nil {
+		return nil, err
+	}
+	out, err := caps.options(mt, counts, names, valueCounts)
 	if err != nil {
 		return nil, err
 	}
 	return api.GetBrowseFilterOptions200JSONResponse(out), nil
+}
+
+// facetValueCounts 这一类各个可选维度的取值个数, 并发取; 一个失败就整个失败。
+func (h *Handler) facetValueCounts(ctx context.Context, mt api.MediaType, fields []api.FacetField) (map[api.FacetField]int, error) {
+	n := make([]int, len(fields))
+	g, gctx := errgroup.WithContext(ctx)
+	for i, f := range fields {
+		g.Go(func() error {
+			c, err := h.facetValueCount(gctx, mt, f)
+			n[i] = c
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	out := make(map[api.FacetField]int, len(fields))
+	for i, f := range fields {
+		out[f] = n[i]
+	}
+	return out, nil
 }
 
 // tagNamesOf 题材 id → 名字。tag 服务出错时返回错误 (⛔ 不给一排没有名字的题材); 个别 id 没有名字时是空串。

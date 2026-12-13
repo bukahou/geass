@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // mapper.go: GORM model ↔ proto message 双向转换。
@@ -42,7 +43,7 @@ func uraAnimeToProto(u *UraAnime) *uraanimev1.UraAnime {
 		Duration:      u.Duration,
 		ViewCount:     u.ViewCount,
 		FavoriteCount: u.FavoriteCount,
-		CreatedAt:     timestampOrNil(u.CreatedAt),
+		CreatedAt:     timestampOrNil(shared.DatetimeUTC(u.CreatedAt)),
 		UpdatedAt:     timestampOrNil(u.UpdatedAt),
 		Resolution:    u.Resolution,
 		Volume:        u.Volume,

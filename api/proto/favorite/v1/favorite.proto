@@ -89,6 +89,9 @@ message MediaInfo {
   string voice_type = 21;
   // 简介全文 (音声没有封面, 卡片带简介); 空串 = 无。
   string description = 22;
+
+  // 入库时刻 (七类视频的 created_at, 已换算成正确的时刻); 不给这项的类型不设。
+  google.protobuf.Timestamp added_at = 23;
 }
 
 message Page {

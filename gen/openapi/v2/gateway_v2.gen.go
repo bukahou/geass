@@ -870,9 +870,17 @@ type BrowseFacetOption struct {
 	// ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
 	Label string `json:"label"`
 
+	// MeasureWord 这个维度的量词, 用来拼「共 111 位主演」这类文案: 主演 / 导演 / 出演 =「位」, 厂牌 / 制作 / 工作室 =「家」,
+	// 品牌 / 社团 / 系列 / 国家/地区 =「个」。⭐ 与 label 同一张叫法表 (服务端), 客户端照用, ⛔ 不按 field 自己配。
+	MeasureWord string `json:"measureWord"`
+
 	// Selection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
 	// ⭐ 命名 schema 的理由同 BrowseYearUnit。
 	Selection BrowseFacetSelection `json:"selection"`
+
+	// ValueCount 这一类在这个维度上一共有几个取值 (几位主演 / 几家厂牌 / 几个系列), 按这一类全部作品算, ⛔ 不随当前筛选条件变。
+	// ⭐ 等于把 /browse/{mediaType}/top-facets (同一 field) 按 nextCursor 一页页取完的条数 —— 目录页标题与列表一致。
+	ValueCount int `json:"valueCount"`
 }
 
 // BrowseFacetSelection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
@@ -1022,14 +1030,14 @@ type BrowseYearOption struct {
 
 // BrowseYearOptions 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
 type BrowseYearOptions struct {
-	// Items 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
+	// Items 从新到旧 (value 降序), 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
 	Items []BrowseYearOption `json:"items"`
 
 	// Unit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
 	// ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
 	Unit BrowseYearUnit `json:"unit"`
 
-	// UnknownYearCount 没有发行日的部数 (0 也给)。
+	// UnknownYearCount 没有发行日的部数 (0 也给); 「年份不明」单列, 不在 items 里。
 	UnknownYearCount int `json:"unknownYearCount"`
 }
 
@@ -1710,6 +1718,15 @@ type LyricsFormat string
 // MediaCard ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
 // 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 type MediaCard struct {
+	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
+	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
+	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
+	// ⚠️ 与 releaseDate 不同: releaseDate 是纯日期 (按 JST 解释), 这里是带时区的时刻。
+	AddedAt *time.Time `json:"addedAt,omitempty"`
+
 	// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
 	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
 	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
@@ -2395,6 +2412,15 @@ type SongLyrics struct {
 
 // SpotlightCard defines model for SpotlightCard.
 type SpotlightCard struct {
+	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
+	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
+	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
+	// ⚠️ 与 releaseDate 不同: releaseDate 是纯日期 (按 JST 解释), 这里是带时区的时刻。
+	AddedAt *time.Time `json:"addedAt,omitempty"`
+
 	// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
 	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
 	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。

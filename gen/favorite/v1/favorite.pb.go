@@ -170,7 +170,9 @@ type MediaInfo struct {
 	// 作品类型: audio_drama / hanmai; 空串 = 无。
 	VoiceType string `protobuf:"bytes,21,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	// 简介全文 (音声没有封面, 卡片带简介); 空串 = 无。
-	Description   string `protobuf:"bytes,22,opt,name=description,proto3" json:"description,omitempty"`
+	Description string `protobuf:"bytes,22,opt,name=description,proto3" json:"description,omitempty"`
+	// 入库时刻 (七类视频的 created_at, 已换算成正确的时刻); 不给这项的类型不设。
+	AddedAt       *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -357,6 +359,13 @@ func (x *MediaInfo) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *MediaInfo) GetAddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AddedAt
+	}
+	return nil
 }
 
 type Page struct {
@@ -1129,7 +1138,7 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
 	"\n" +
-	"media_info\x18\x06 \x01(\v2\x16.favorite.v1.MediaInfoR\tmediaInfo\"\xb3\x05\n" +
+	"media_info\x18\x06 \x01(\v2\x16.favorite.v1.MediaInfoR\tmediaInfo\"\xea\x05\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
@@ -1158,7 +1167,8 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\tseason_no\x18\x14 \x01(\x05R\bseasonNo\x12\x1d\n" +
 	"\n" +
 	"voice_type\x18\x15 \x01(\tR\tvoiceType\x12 \n" +
-	"\vdescription\x18\x16 \x01(\tR\vdescriptionB\x0f\n" +
+	"\vdescription\x18\x16 \x01(\tR\vdescription\x125\n" +
+	"\badded_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAtB\x0f\n" +
 	"\r_is_completed\"~\n" +
 	"\x04Page\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.favorite.v1.FavoriteItemR\x05items\x12\x14\n" +
@@ -1257,29 +1267,30 @@ var file_favorite_v1_favorite_proto_depIdxs = []int32{
 	16, // 0: favorite.v1.FavoriteItem.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: favorite.v1.FavoriteItem.media_info:type_name -> favorite.v1.MediaInfo
 	16, // 2: favorite.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
-	0,  // 3: favorite.v1.Page.items:type_name -> favorite.v1.FavoriteItem
-	2,  // 4: favorite.v1.ListResponse.page:type_name -> favorite.v1.Page
-	3,  // 5: favorite.v1.AddResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 6: favorite.v1.RemoveResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 7: favorite.v1.ToggleResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 8: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
-	4,  // 9: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
-	6,  // 10: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
-	8,  // 11: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
-	10, // 12: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
-	12, // 13: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
-	14, // 14: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
-	5,  // 15: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
-	7,  // 16: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
-	9,  // 17: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
-	11, // 18: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
-	13, // 19: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
-	15, // 20: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	16, // 3: favorite.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: favorite.v1.Page.items:type_name -> favorite.v1.FavoriteItem
+	2,  // 5: favorite.v1.ListResponse.page:type_name -> favorite.v1.Page
+	3,  // 6: favorite.v1.AddResponse.status:type_name -> favorite.v1.FavoriteStatus
+	3,  // 7: favorite.v1.RemoveResponse.status:type_name -> favorite.v1.FavoriteStatus
+	3,  // 8: favorite.v1.ToggleResponse.status:type_name -> favorite.v1.FavoriteStatus
+	3,  // 9: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
+	4,  // 10: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
+	6,  // 11: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
+	8,  // 12: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
+	10, // 13: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
+	12, // 14: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
+	14, // 15: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
+	5,  // 16: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
+	7,  // 17: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
+	9,  // 18: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
+	11, // 19: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
+	13, // 20: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
+	15, // 21: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
+	16, // [16:22] is the sub-list for method output_type
+	10, // [10:16] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_favorite_v1_favorite_proto_init() }
