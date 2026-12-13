@@ -4046,15 +4046,15 @@ components:
       type: string
       description: |
         unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
-        tag = 某个标签 (前几条不够时补上)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
-      enum: [unplayedShort, highlyRated, unfinishedSeries, tag]
+        tag = 某个标签 · author = 某位作者 (前三种有内容才出现; 不够 3 条时从标签与作者里随机补)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+      enum: [unplayedShort, highlyRated, unfinishedSeries, tag, author]
     VoiceHomeShelf:
       type: object
       description: 一条随机栏目。按集的栏目用 items, 「没听完的系列」用 series (另一个为空数组)。
       required: [kind, title, items, series, total]
       properties:
         kind: { $ref: '#/components/schemas/VoiceHomeShelfKind' }
-        title: { type: string, description: '标题, 照用 (如「没听过 · 30 分钟以内」)' }
+        title: { type: string, description: '标题, 照用 (如「没听过 · 30 分钟以内」「标签 · 纯爱」「作者 · 小烟」)' }
         items:
           type: array
           description: 按集的栏目抽出的几集 (= 用 all 调 /browse/voice/query 第一页的开头); 系列栏目为空数组。

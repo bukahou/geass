@@ -493,7 +493,7 @@ message VoiceHomeEntry {
   VoiceHomeTarget target = 3;
 }
 
-// VoiceHomeShelfKind 随机栏目的种类。
+// VoiceHomeShelfKind 随机栏目的种类。固定的三条有内容才出现, 不够 3 条时从标签与作者里随机补。
 enum VoiceHomeShelfKind {
   VOICE_HOME_SHELF_KIND_UNSPECIFIED = 0;
   // 没听过、时长不超过 max_duration_sec 的。
@@ -504,6 +504,8 @@ enum VoiceHomeShelfKind {
   VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES = 3;
   // 某个标签 (栏目不足时补上, 标签见 tag_id)。
   VOICE_HOME_SHELF_KIND_TAG = 4;
+  // 某位作者 (栏目不足时补上, 与标签一起随机挑; 作者见 author)。
+  VOICE_HOME_SHELF_KIND_AUTHOR = 5;
 }
 
 // VoiceSeriesProgress 一个系列 + 我听到哪。
@@ -535,6 +537,8 @@ message VoiceHomeShelf {
   int64 tag_id = 6;
   // kind = UNPLAYED_SHORT 时: 时长上限 (秒, 不含)。叫法由网关按它格式化。
   int32 max_duration_sec = 7;
+  // kind = AUTHOR 时: 哪位作者 (拆开后的整名, 同 VoiceFilter.author)。
+  string author = 8;
 }
 
 message GetVoiceHomeResponse {

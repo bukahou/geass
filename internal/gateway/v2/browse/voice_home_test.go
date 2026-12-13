@@ -104,6 +104,9 @@ func homeLibFixture() *libraryv1.GetVoiceHomeResponse {
 			{Kind: libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG, TagId: 5, Total: 6, Items: []*libraryv1.VoiceItem{item(11, 0, false, false)},
 				All: &libraryv1.VoiceHomeTarget{Kind: libraryv1.VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_QUERY, Query: &libraryv1.VoiceQueryTarget{
 					Filter: &libraryv1.VoiceFilter{VoiceType: ad, TagIds: []int64{5}}, Order: libraryv1.VoiceOrder_VOICE_ORDER_RANDOM, Seed: &seed}}},
+			{Kind: libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_AUTHOR, Author: "小烟", Total: 7, Items: []*libraryv1.VoiceItem{item(12, 0, false, false)},
+				All: &libraryv1.VoiceHomeTarget{Kind: libraryv1.VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_QUERY, Query: &libraryv1.VoiceQueryTarget{
+					Filter: &libraryv1.VoiceFilter{VoiceType: ad, Author: "小烟"}, Order: libraryv1.VoiceOrder_VOICE_ORDER_RANDOM, Seed: &seed}}},
 		},
 	}
 }
@@ -193,10 +196,13 @@ func TestVoiceHome_转发参数_拼卡片_挂叫法(t *testing.T) {
 	for _, s := range home.Shelves {
 		titles = append(titles, s.Title)
 	}
-	if !slices.Equal(titles, []string{"没听过 · 30 分钟以内", "没听完的系列", "纯爱"}) {
+	if !slices.Equal(titles, []string{"没听过 · 30 分钟以内", "没听完的系列", "标签 · 纯爱", "作者 · 小烟"}) {
 		t.Fatalf("栏目标题不对: %v", titles)
 	}
 	short := home.Shelves[0]
+	if a := home.Shelves[3]; a.Kind != api.VoiceHomeShelfKindAuthor || a.All == nil || a.All.Query.Author == nil || *a.All.Query.Author != "小烟" {
+		t.Fatalf("作者栏目的全部条件应是那一位: %+v", a.All)
+	}
 	if short.All == nil || short.All.Query == nil || short.All.Query.Durations == nil ||
 		!slices.Equal(*short.All.Query.Durations, []api.VoiceDurationRange{api.VoiceDurationRangeShort, api.VoiceDurationRangeMedium}) ||
 		short.All.Query.Seed == nil || *short.All.Query.Seed != "shelf-seed" || *short.All.Query.Order != api.VoiceQueryOrderRandom || short.Series == nil || short.Total != 190 {

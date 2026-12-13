@@ -12,7 +12,7 @@
 
 /**
  * unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
- * tag = 某个标签 (前几条不够时补上)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+ * tag = 某个标签 · author = 某位作者 (前三种有内容才出现; 不够 3 条时从标签与作者里随机补)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
  */
 export type VoiceHomeShelfKind = typeof VoiceHomeShelfKind[keyof typeof VoiceHomeShelfKind];
 
@@ -22,4 +22,5 @@ export const VoiceHomeShelfKind = {
   highlyRated: 'highlyRated',
   unfinishedSeries: 'unfinishedSeries',
   tag: 'tag',
+  author: 'author',
 } as const;

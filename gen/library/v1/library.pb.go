@@ -619,7 +619,7 @@ func (VoiceHomeEntryKey) EnumDescriptor() ([]byte, []int) {
 	return file_library_v1_library_proto_rawDescGZIP(), []int{9}
 }
 
-// VoiceHomeShelfKind 随机栏目的种类。
+// VoiceHomeShelfKind 随机栏目的种类。固定的三条有内容才出现, 不够 3 条时从标签与作者里随机补。
 type VoiceHomeShelfKind int32
 
 const (
@@ -632,6 +632,8 @@ const (
 	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES VoiceHomeShelfKind = 3
 	// 某个标签 (栏目不足时补上, 标签见 tag_id)。
 	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG VoiceHomeShelfKind = 4
+	// 某位作者 (栏目不足时补上, 与标签一起随机挑; 作者见 author)。
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_AUTHOR VoiceHomeShelfKind = 5
 )
 
 // Enum value maps for VoiceHomeShelfKind.
@@ -642,6 +644,7 @@ var (
 		2: "VOICE_HOME_SHELF_KIND_HIGHLY_RATED",
 		3: "VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES",
 		4: "VOICE_HOME_SHELF_KIND_TAG",
+		5: "VOICE_HOME_SHELF_KIND_AUTHOR",
 	}
 	VoiceHomeShelfKind_value = map[string]int32{
 		"VOICE_HOME_SHELF_KIND_UNSPECIFIED":       0,
@@ -649,6 +652,7 @@ var (
 		"VOICE_HOME_SHELF_KIND_HIGHLY_RATED":      2,
 		"VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES": 3,
 		"VOICE_HOME_SHELF_KIND_TAG":               4,
+		"VOICE_HOME_SHELF_KIND_AUTHOR":            5,
 	}
 )
 
@@ -3569,8 +3573,10 @@ type VoiceHomeShelf struct {
 	TagId int64 `protobuf:"varint,6,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
 	// kind = UNPLAYED_SHORT 时: 时长上限 (秒, 不含)。叫法由网关按它格式化。
 	MaxDurationSec int32 `protobuf:"varint,7,opt,name=max_duration_sec,json=maxDurationSec,proto3" json:"max_duration_sec,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// kind = AUTHOR 时: 哪位作者 (拆开后的整名, 同 VoiceFilter.author)。
+	Author        string `protobuf:"bytes,8,opt,name=author,proto3" json:"author,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VoiceHomeShelf) Reset() {
@@ -3650,6 +3656,13 @@ func (x *VoiceHomeShelf) GetMaxDurationSec() int32 {
 		return x.MaxDurationSec
 	}
 	return 0
+}
+
+func (x *VoiceHomeShelf) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
 }
 
 type GetVoiceHomeResponse struct {
@@ -3966,7 +3979,7 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x06author\x18\x03 \x01(\tR\x06author\x121\n" +
 	"\bepisodes\x18\x04 \x03(\v2\x15.library.v1.VoiceItemR\bepisodes\x12'\n" +
 	"\x0fcompleted_count\x18\x05 \x01(\x05R\x0ecompletedCount\x12\"\n" +
-	"\rnext_media_id\x18\x06 \x01(\x03R\vnextMediaId\"\xb0\x02\n" +
+	"\rnext_media_id\x18\x06 \x01(\x03R\vnextMediaId\"\xc8\x02\n" +
 	"\x0eVoiceHomeShelf\x122\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1e.library.v1.VoiceHomeShelfKindR\x04kind\x12+\n" +
 	"\x05items\x18\x02 \x03(\v2\x15.library.v1.VoiceItemR\x05items\x127\n" +
@@ -3974,7 +3987,8 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x05total\x18\x04 \x01(\x03R\x05total\x12-\n" +
 	"\x03all\x18\x05 \x01(\v2\x1b.library.v1.VoiceHomeTargetR\x03all\x12\x15\n" +
 	"\x06tag_id\x18\x06 \x01(\x03R\x05tagId\x12(\n" +
-	"\x10max_duration_sec\x18\a \x01(\x05R\x0emaxDurationSec\"\xc4\x02\n" +
+	"\x10max_duration_sec\x18\a \x01(\x05R\x0emaxDurationSec\x12\x16\n" +
+	"\x06author\x18\b \x01(\tR\x06author\"\xc4\x02\n" +
 	"\x14GetVoiceHomeResponse\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1b\n" +
 	"\ttime_zone\x18\x02 \x01(\tR\btimeZone\x12\x12\n" +
@@ -4040,13 +4054,14 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"!VOICE_HOME_ENTRY_KEY_HIGHLY_RATED\x10\x04\x12\x1f\n" +
 	"\x1bVOICE_HOME_ENTRY_KEY_SERIES\x10\x05\x12 \n" +
 	"\x1cVOICE_HOME_ENTRY_KEY_AUTHORS\x10\x06\x12\x1d\n" +
-	"\x19VOICE_HOME_ENTRY_KEY_TAGS\x10\a*\xd9\x01\n" +
+	"\x19VOICE_HOME_ENTRY_KEY_TAGS\x10\a*\xfb\x01\n" +
 	"\x12VoiceHomeShelfKind\x12%\n" +
 	"!VOICE_HOME_SHELF_KIND_UNSPECIFIED\x10\x00\x12(\n" +
 	"$VOICE_HOME_SHELF_KIND_UNPLAYED_SHORT\x10\x01\x12&\n" +
 	"\"VOICE_HOME_SHELF_KIND_HIGHLY_RATED\x10\x02\x12+\n" +
 	"'VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES\x10\x03\x12\x1d\n" +
-	"\x19VOICE_HOME_SHELF_KIND_TAG\x10\x042\x8e\n" +
+	"\x19VOICE_HOME_SHELF_KIND_TAG\x10\x04\x12 \n" +
+	"\x1cVOICE_HOME_SHELF_KIND_AUTHOR\x10\x052\x8e\n" +
 	"\n" +
 	"\x0eLibraryService\x12?\n" +
 	"\x06Follow\x12\x19.library.v1.FollowRequest\x1a\x1a.library.v1.FollowResponse\x12E\n" +

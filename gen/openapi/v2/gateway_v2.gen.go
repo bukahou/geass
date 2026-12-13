@@ -594,6 +594,7 @@ func (e VoiceHomePicker) Valid() bool {
 
 // Defines values for VoiceHomeShelfKind.
 const (
+	VoiceHomeShelfKindAuthor           VoiceHomeShelfKind = "author"
 	VoiceHomeShelfKindHighlyRated      VoiceHomeShelfKind = "highlyRated"
 	VoiceHomeShelfKindTag              VoiceHomeShelfKind = "tag"
 	VoiceHomeShelfKindUnfinishedSeries VoiceHomeShelfKind = "unfinishedSeries"
@@ -603,6 +604,8 @@ const (
 // Valid indicates whether the value is a known member of the VoiceHomeShelfKind enum.
 func (e VoiceHomeShelfKind) Valid() bool {
 	switch e {
+	case VoiceHomeShelfKindAuthor:
+		return true
 	case VoiceHomeShelfKindHighlyRated:
 		return true
 	case VoiceHomeShelfKindTag:
@@ -3214,13 +3217,13 @@ type VoiceHomeShelf struct {
 	Items []VoiceQueryItem `json:"items"`
 
 	// Kind unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
-	// tag = 某个标签 (前几条不够时补上)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+	// tag = 某个标签 · author = 某位作者 (前三种有内容才出现; 不够 3 条时从标签与作者里随机补)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
 	Kind VoiceHomeShelfKind `json:"kind"`
 
 	// Series 「没听完的系列」抽出的几个系列; 别的栏目为空数组。
 	Series []VoiceSeriesProgress `json:"series"`
 
-	// Title 标题, 照用 (如「没听过 · 30 分钟以内」)
+	// Title 标题, 照用 (如「没听过 · 30 分钟以内」「标签 · 纯爱」「作者 · 小烟」)
 	Title string `json:"title"`
 
 	// Total 符合这条栏目的一共几集 (系列栏目: 几个系列)
@@ -3228,7 +3231,7 @@ type VoiceHomeShelf struct {
 }
 
 // VoiceHomeShelfKind unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
-// tag = 某个标签 (前几条不够时补上)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+// tag = 某个标签 · author = 某位作者 (前三种有内容才出现; 不够 3 条时从标签与作者里随机补)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
 type VoiceHomeShelfKind string
 
 // VoiceHomeTarget 一格 / 一条「全部」点进去去哪。voiceType 恒给 (= 这一页的库)。

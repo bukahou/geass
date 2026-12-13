@@ -194,9 +194,9 @@ var homeEntryOrder = []libraryv1.VoiceHomeEntryKey{
 // ---- 随机栏目 ----
 
 const (
-	// shelfMax 最多几条栏目; 固定的几条不够时用标签栏目补到这个数。
+	// shelfMax 最多几条栏目; 固定的几条不够时用标签 / 作者栏目补到这个数。
 	shelfMax = 3
-	// shelfItemLimit 按集的栏目抽几集; 标签栏目只挑至少有这么多集的标签。
+	// shelfItemLimit 按集的栏目抽几集; 补位只挑至少有这么多集的标签 / 作者。
 	shelfItemLimit = 6
 	// shelfSeriesLimit 系列栏目抽几个系列。
 	shelfSeriesLimit = 6
@@ -226,6 +226,8 @@ func shelfSeed(seed, name string) string {
 }
 
 func tagShelfName(tagID int64) string { return "tag:" + strconv.FormatInt(tagID, 10) }
+
+func authorShelfName(author string) string { return "author:" + author }
 
 // seriesProgress 一个系列 + 我听到哪 (各集的状态取自我的全部音声记录, 含别的库的集)。
 type seriesProgress struct {
