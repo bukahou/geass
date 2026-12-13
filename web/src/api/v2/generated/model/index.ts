@@ -135,6 +135,7 @@ export * from './progressResult';
 export * from './randomAlbumsParams';
 export * from './randomSongsParams';
 export * from './ratingInput';
+export * from './ratingLevel';
 export * from './ratingStars';
 export * from './refreshInput';
 export * from './refreshResult';

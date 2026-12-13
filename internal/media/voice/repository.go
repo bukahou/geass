@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -199,7 +200,7 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 var facetSource = shared.FacetSource{
 	Table: "voice", CoverExpr: "''", YearExpr: "0", VolumeExpr: "0", MakerExpr: "''", OrderExpr: orderLatest,
 	// 最近更新按入库日: 音声没有发行日。
-	LatestExpr: "created_at",
+	LatestExpr: shared.CreatedAtSiteDateSQL,
 }
 
 // summarySource 维度页说明的取数列: 一起合作的作者从 author 拆。
@@ -250,8 +251,10 @@ type SeriesEpisode struct {
 	Author      string `gorm:"column:author"`
 	DurationSec int32  `gorm:"column:duration_sec"`
 	VoiceType   string `gorm:"column:voice_type"`
-	// CreatedUnix 入库时刻 (Unix 秒); NULL 读成 0。随机播放的快照用。
-	CreatedUnix int64 `gorm:"column:created_unix"`
+	// CreatedAt created_at 原值 (datetime, UTC 墙上时间); NULL = nil。只在仓储层读, 换算成 CreatedUnix。
+	CreatedAt *time.Time `gorm:"column:created_at"`
+	// CreatedUnix 入库时刻 (Unix 秒, 按 shared.DatetimeUTC 解读 created_at); NULL 读成 0。随机播放的快照、目录的入库时刻用。
+	CreatedUnix int64 `gorm:"-"`
 }
 
 // ListSeriesEpisodes 见接口注释。一条 SQL 读九个短列 (音声全表几百行), 分组在 service 里做。
@@ -271,14 +274,21 @@ func (r *repository) listEpisodeRows(ctx context.Context, seriesOnly bool) ([]Se
 		Table("voice").
 		Select("id, " + studioKey + " AS studio, COALESCE(season, 0) AS season, COALESCE(series, '') AS series, " +
 			"COALESCE(episode_no, 0) AS episode_no, COALESCE(author, '') AS author, " +
-			"COALESCE(duration_sec, 0) AS duration_sec, COALESCE(voice_type, '') AS voice_type, " +
-			"COALESCE(UNIX_TIMESTAMP(created_at), 0) AS created_unix")
+			"COALESCE(duration_sec, 0) AS duration_sec, COALESCE(voice_type, '') AS voice_type, created_at")
 	if seriesOnly {
 		q = q.Where("series IS NOT NULL AND series <> ''")
 	}
 	var out []SeriesEpisode
-	err := q.Order(studioKey + " ASC, COALESCE(voice.series, '') ASC, " + episodeOrder).Find(&out).Error
-	return out, err
+	if err := q.Order(studioKey + " ASC, COALESCE(voice.series, '') ASC, " + episodeOrder).Find(&out).Error; err != nil {
+		return nil, err
+	}
+	// ⚠️ 不用 SQL 的 UNIX_TIMESTAMP: 它按会话时区 (+09:00) 解读 UTC 墙上时间, 早 9 小时; 统一经 DatetimeUTC。
+	for i := range out {
+		if t := out[i].CreatedAt; t != nil && !t.IsZero() {
+			out[i].CreatedUnix = shared.DatetimeUTC(*t).Unix()
+		}
+	}
+	return out, nil
 }
 
 // StudioSeasonCount 一个 (出品方, 季) 的作品数。出品方空串 = 没有出品方, 季 0 = 没有季。

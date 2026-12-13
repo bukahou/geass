@@ -119,7 +119,7 @@ var facetSource = shared.FacetSource{
 	Table: "threed", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
 	VolumeExpr: "volume", MakerExpr: "studio", OrderExpr: defaultReleasedOrder,
 	// 最近更新按入库日: 3D 的发行日不可靠 (网友作品大多没有)。
-	LatestExpr: "created_at",
+	LatestExpr: shared.CreatedAtSiteDateSQL,
 }
 
 // defaultReleasedOrder 最新发布在前 (发行日为空的沉底, 同日 id 大的在前)。

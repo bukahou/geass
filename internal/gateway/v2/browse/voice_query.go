@@ -45,7 +45,7 @@ var voiceRatingRangeLabels = map[api.VoiceRatingRange]string{
 	api.VoiceRatingRangeUnrated:  "没打分",
 }
 
-// 条件名与量词。标签 / 作者的名字与量词取 facetlabel (与作品页同一个叫法)。
+// 条件名。标签 / 作者的名字与量词取 facetlabel (与作品页同一个叫法); 集数的量词按库取 shared.VoiceMeasureWord。
 const (
 	voiceSeriesKindGroupLabel   = "系列"
 	voiceListenStatusGroupLabel = "状态"
@@ -53,7 +53,6 @@ const (
 	voiceDurationGroupLabel     = "时长"
 	voiceFavoriteGroupLabel     = "收藏"
 	voiceFavoriteOptionLabel    = "只看收藏"
-	voiceCountMeasureWord       = "集"
 )
 
 // voiceDurationLabel 时长档的叫法, 由 library 给的边界格式化 (边界只在 library 一处):
@@ -338,7 +337,7 @@ func voiceFilterOptionsOf(vt api.VoiceType, m *libraryv1.GetVoiceFilterOptionsRe
 	out := api.VoiceFilterOptions{
 		VoiceType:        vt,
 		Total:            int(m.GetTotal()),
-		CountMeasureWord: voiceCountMeasureWord,
+		CountMeasureWord: shared.VoiceMeasureWord(vt),
 		Tags: api.VoiceTagChoices{
 			Label: tagLabel, MeasureWord: shared.FacetMeasureWord(api.MediaTypeVoice, api.FacetFieldTag),
 			Items:    []api.VoiceTagOption{},

@@ -1797,7 +1797,7 @@ type FacetOrderOption struct {
 	// ⭐ 命名 schema 的理由同 BrowseYearUnit (iOS 生成器只对命名枚举做未知值兜底)。
 	Key FacetOrder `json:"key"`
 
-	// Label 展示用中文名, 如「部数最多」「最近更新」
+	// Label 展示用中文名, 如「部数最多」(音声「集数最多」、喊麦「首数最多」)「最近更新」
 	Label string `json:"label"`
 }
 
@@ -1875,6 +1875,7 @@ type FacetValueCount struct {
 
 	// LatestDate 这个取值下最新一部的日期, 'YYYY-MM-DD' (JST 日期; 与 count 是同一批作品)。两种顺序都给; 这些作品都没有这个日期时省略。
 	// 哪一列由类型定: anime / movie / drama / av / uraanime 是发布日, threed / clip / voice 是入库日 (见 top-facets 的说明)。
+	// 入库日 = 入库时刻 (卡片的 addedAt) 按 JST 取的日期 —— 与客户端按 JST 显示 addedAt 的日期一致; 按日比较也用它。
 	// ⚠️ 与 releaseDate 同一个理由刻意用普通字符串而不是 format: date。
 	LatestDate *string `json:"latestDate,omitempty"`
 
@@ -2010,8 +2011,10 @@ type LyricsFormat string
 // 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 type MediaCard struct {
 	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
-	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
-	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 与 voice (按集, 一集一个时刻) 一律给;
+	// 其余类型 (album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡;
+	// 音声另含 /browse/voice/query、/browse/voice/home 各块)。
 	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
 	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
 	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
@@ -2217,6 +2220,7 @@ type MediaDetail struct {
 	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
 	// 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
 	// ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
+	// ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
 	MyState *MyMediaState `json:"myState,omitempty"`
 
 	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
@@ -2358,6 +2362,7 @@ type MediaType string
 // ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
 // 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
 // ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
+// ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
 type MyMediaState struct {
 	// CanFavorite 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 专辑 / 歌曲不可收藏)。
 	// ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。
@@ -2393,6 +2398,14 @@ type MyMediaState struct {
 	// ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
 	// ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。
 	ProgressUnavailable *bool `json:"progressUnavailable,omitempty"`
+
+	// RatingLevels 评分控件的每一星 (从低到高, 一星一项), 仅 canRate 为 true 时出现。
+	// ⭐ 选到几星就显示那一项的 note (没有 note 的不显示说明); 星数范围与哪几档带说明都由服务端定,
+	// ⛔ 客户端不写死门槛、不为显示说明再发请求。
+	// 规则只在 favorite 服务一处: 带 note 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
+	// 音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它; 筛选里明确选了评分档、或别的顺序时照常出现。
+	// 取不到 (favorite 调用失败, 或下游没给档位) 时缺失, 客户端不显示说明。
+	RatingLevels *[]RatingLevel `json:"ratingLevels,omitempty"`
 
 	// RemainingSeconds 续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
 	// 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
@@ -2610,6 +2623,16 @@ type RatingInput struct {
 	Stars RatingStars `json:"stars"`
 }
 
+// RatingLevel 评分控件的一星 (myState.ratingLevels 的一项)。
+type RatingLevel struct {
+	// Note 选到这一星时显示的说明, 照用 (如「以后不再推荐这一集」); 这一星没有说明时省略。
+	Note *string `json:"note,omitempty"`
+
+	// Stars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	Stars RatingStars `json:"stars"`
+}
+
 // RatingStars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
 // ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
 type RatingStars = int
@@ -2736,8 +2759,10 @@ type SongLyrics struct {
 // SpotlightCard defines model for SpotlightCard.
 type SpotlightCard struct {
 	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
-	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
-	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 与 voice (按集, 一集一个时刻) 一律给;
+	// 其余类型 (album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡;
+	// 音声另含 /browse/voice/query、/browse/voice/home 各块)。
 	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
 	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
 	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
@@ -3164,7 +3189,7 @@ type VoiceFilterOptions struct {
 	// Authors 作者条件 (单选)。
 	Authors VoiceAuthorChoices `json:"authors"`
 
-	// CountMeasureWord 各 count 的量词 (拼「共 12 集」), 目前是「集」。
+	// CountMeasureWord 各 count 的量词 (拼「共 12 集」), 按库 —— 音声「集」、喊麦「首」(与 /browse/voice/home 的量词同一来源)。
 	CountMeasureWord string `json:"countMeasureWord"`
 
 	// Durations 时长档 (单选; 由短到长, count 0 也给)。
@@ -3205,6 +3230,7 @@ type VoiceHome struct {
 	Date string `json:"date"`
 
 	// Entries 入口条, 显示顺序 (全部 · 没听过 · 收藏 · 高分 · 系列 · 作者 · 标签)。
+	// ⭐ 「标签」那一格按数据出: 这个库至少一半的集挂了标签才有 (目前喊麦没有); 没有时整格不出现, 客户端照数组画, ⛔ 不补空格。
 	Entries []VoiceHomeEntry `json:"entries"`
 
 	// Seed 这一次随机栏目的种子; 「换一批」时原样带回, 栏目就不变。
@@ -3232,7 +3258,7 @@ type VoiceHomeEntry struct {
 	Key   VoiceHomeEntryKey `json:"key"`
 	Label string            `json:"label"`
 
-	// MeasureWord 量词: 集数格「集」、系列「个」、作者「位」、标签「个」
+	// MeasureWord 量词: 按集数的格 (全部 / 没听过 / 收藏 / 高分) 按库 —— 音声「集」、喊麦「首」(与今天的一批同一来源); 系列「个」、作者「位」、标签「个」
 	MeasureWord string `json:"measureWord"`
 
 	// Target 一格 / 一条「全部」点进去去哪。voiceType 恒给 (= 这一页的库)。
@@ -3594,6 +3620,9 @@ type VoiceTodayBatch struct {
 
 	// Items 这一批, 显示顺序 (⛔ 客户端不重排); 候选不够时少于每批的数量, 库里一个都挑不出时为空。
 	Items []VoiceTodayItem `json:"items"`
+
+	// MeasureWord 这个库的各集按什么量词数: 音声「集」、喊麦「首」(拼「8 首 · 52 分钟」= items 个数 + measureWord + 总时长)。
+	MeasureWord string `json:"measureWord"`
 
 	// NextBatch 「换一批」时带的 batch; 到上限 (999) 时省略 —— 省略时不显示「换一批」。
 	NextBatch *int `json:"nextBatch,omitempty"`
@@ -4052,7 +4081,7 @@ type ListMediaTagsParamsVoiceType string
 type ListTopFacetValuesParams struct {
 	Field FacetField `form:"field" json:"field"`
 
-	// Order 顺序, 不传 = count (部数最多)。取值见 FacetOrder, 可选项与叫法在响应的 orders。不认识的值 → 400。
+	// Order 顺序, 不传 = count (部数最多; 音声叫「集数最多」/「首数最多」)。取值见 FacetOrder, 可选项与叫法在响应的 orders。不认识的值 → 400。
 	// ⚠️ 翻页时 order 要与取上一页时相同: 一种顺序的 nextCursor 拿到另一种顺序上用 → 400。
 	Order *FacetOrder `form:"order,omitempty" json:"order,omitempty"`
 
@@ -10105,13 +10134,19 @@ type ListTopFacetValuesResponseObject interface {
 type ListTopFacetValues200JSONResponse struct {
 	Items []FacetValueCount `json:"items"`
 
+	// MeasureWord items[].count 的量词 (拼「最新 2026-11-27 · 6 部」的「部」;「最新」二字客户端写): 一般「部」,
+	// voice「集」, 带 voiceType=hanmai 时「首」。与 orders 默认顺序叫法里的量词同一个来源。
+	// ⭐ 放在顶层而不是每项: 一次请求是同一类 / 同一个库, 每项都一样。
+	MeasureWord string `json:"measureWord"`
+
 	// NextCursor 还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
 	// ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
 	// ⚠️ 只能用在同一个 mediaType / field / voiceType / order 的下一页 (order=latest 的游标用到别处 → 400)。
 	NextCursor *string `json:"nextCursor,omitempty"`
 
 	// Orders 可选的顺序 (显示顺序), 第一个是默认 (= 不带 order 时)。每一页都给, 与 order 无关。
-	// ⭐ 叫法由服务端给 (「部数最多」「最近更新」), 客户端照用。
+	// ⭐ 叫法由服务端给, 客户端照用: 默认顺序按这一类的量词叫 (「部数最多」; voice「集数最多」, 带 voiceType=hanmai 时「首数最多」),
+	// 另一个是「最近更新」。
 	Orders []FacetOrderOption `json:"orders"`
 }
 

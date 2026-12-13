@@ -58,6 +58,15 @@ type VoiceProgress struct {
 type VoiceMarks struct {
 	Favorited map[int64]bool
 	Stars     map[int64]int32
+	// NotRecommendedStars 打了这些星数的不再推荐 (favorite 的评分档位给的, ⛔ 本服务不写这个门槛)。
+	NotRecommendedStars map[int32]bool
+}
+
+// notRecommended 我给这一集打的分是不是「不再推荐」的那几档 (没打分 = 否)。
+// ⭐ 随机顺序、今天的一批、没听完的系列都经这里 (voiceRow.notRecommended), 门槛只有 favorite 一份。
+func (m VoiceMarks) notRecommended(id int64) bool {
+	s := m.Stars[id]
+	return s > 0 && m.NotRecommendedStars[s]
 }
 
 // VoiceCatalogSource 这一库的全部各集与系列清单 (media)。
@@ -144,9 +153,6 @@ func ratingInRange(r libraryv1.VoiceRatingRange, stars int32) bool {
 	return false
 }
 
-// randomMinStars 随机顺序在没选评分档时只放没打分的与不低于这个星数的 (不出 1–2 星)。
-const randomMinStars = 3
-
 // voiceListenStatuses / voiceSeriesKinds 显示顺序。
 var voiceListenStatuses = []libraryv1.VoiceListenStatus{
 	libraryv1.VoiceListenStatus_VOICE_LISTEN_STATUS_UNPLAYED,
@@ -166,6 +172,8 @@ type voiceRow struct {
 	progress  *VoiceProgress // nil = 没有播放记录
 	stars     int32          // 0 = 没打分
 	favorited bool
+	// notRecommended 我打的分在「不再推荐」的档位里 (VoiceMarks.notRecommended)。
+	notRecommended bool
 }
 
 // listenStatus 没有记录 = 没听过; 有记录按 history 的判定分听完 / 听了一半 (⛔ 这里不看百分比)。
@@ -184,9 +192,15 @@ func joinVoiceRows(entries []VoiceEntry, progress []VoiceProgress, marks VoiceMa
 	byID := progressByID(progress)
 	rows := make([]voiceRow, 0, len(entries))
 	for _, e := range entries {
-		rows = append(rows, voiceRow{VoiceEntry: e, progress: byID[e.ID], stars: marks.Stars[e.ID], favorited: marks.Favorited[e.ID]})
+		rows = append(rows, voiceRowOf(e, byID[e.ID], marks))
 	}
 	return rows
+}
+
+// voiceRowOf 一集 + 我的播放记录 + 我的标记。
+func voiceRowOf(e VoiceEntry, p *VoiceProgress, marks VoiceMarks) voiceRow {
+	return voiceRow{VoiceEntry: e, progress: p, stars: marks.Stars[e.ID], favorited: marks.Favorited[e.ID],
+		notRecommended: marks.notRecommended(e.ID)}
 }
 
 func progressByID(progress []VoiceProgress) map[int64]*VoiceProgress {
@@ -219,11 +233,11 @@ func (c VoiceCriteria) admits(r voiceRow, order libraryv1.VoiceOrder) bool {
 	return c.matches(r) && !c.excludedBy(order, r)
 }
 
-// excludedBy 随机顺序在没选评分档时不出 1–2 星; 别的顺序不排除。
+// excludedBy 随机顺序在没选评分档时不出「不再推荐」的 (1–2 星, 档位由 favorite 给); 别的顺序不排除。
 func (c VoiceCriteria) excludedBy(order libraryv1.VoiceOrder, r voiceRow) bool {
 	return order == libraryv1.VoiceOrder_VOICE_ORDER_RANDOM &&
 		c.Rating == libraryv1.VoiceRatingRange_VOICE_RATING_RANGE_UNSPECIFIED &&
-		r.stars > 0 && r.stars < randomMinStars
+		r.notRecommended
 }
 
 func (c VoiceCriteria) matches(r voiceRow) bool {

@@ -76,8 +76,8 @@ func Test排名顺序_参数与清单(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(p.Orders, wantOrders) {
-			t.Fatalf("orders 应为 %v, 实际 %v", wantOrders, p.Orders)
+		if !reflect.DeepEqual(p.Orders, wantOrders) || p.MeasureWord != "部" {
+			t.Fatalf("orders 应为 %v、量词「部」, 实际 %v %q", wantOrders, p.Orders, p.MeasureWord)
 		}
 		if p.Items[0].LatestDate == nil || *p.Items[0].LatestDate != "2026-11-27" {
 			t.Fatalf("latestDate 应按 JST 取日期 2026-11-27, 实际 %v", p.Items[0].LatestDate)
@@ -284,5 +284,39 @@ func Test排名顺序_取值个数按部数(t *testing.T) {
 	}
 	if len(got) != 1 || got[0] != facetv1.FacetOrder_FACET_ORDER_COUNT {
 		t.Fatalf("取值个数应按部数取, 实际 %v", got)
+	}
+}
+
+// 默认顺序的叫法与量词按类型 / 库: 一般「部数最多 · 部」, voice「集数最多 · 集」(不带 voiceType 也是集), 喊麦「首数最多 · 首」;
+// 「最近更新」不变。量词与叫法同一来源 (shared.WorkMeasureWord)。
+func Test排名顺序_叫法与量词按类型和库(t *testing.T) {
+	var got *voicev1.ListFacetStatsRequest
+	var gotOrders []facetv1.FacetOrder
+	h := &Handler{media: &client.MediaClients{Voice: recordingVoice{got: &got}, UraAnime: orderedUraanime{total: 3, got: &gotOrders},
+		Anime: recordingAnime{got: &gotOrders}}}
+	hanmai, ad := api.VoiceTypeHanmai, api.VoiceTypeAudioDrama
+	cases := []struct {
+		name  string
+		mt    api.MediaType
+		field api.FacetField
+		vt    *api.VoiceType
+		mw    string
+	}{
+		{"里番系列", api.MediaTypeUraanime, api.FacetFieldSeries, nil, "部"},
+		{"动画工作室", api.MediaTypeAnime, api.FacetFieldStudio, nil, "部"},
+		{"音声系列 (不分库)", api.MediaTypeVoice, api.FacetFieldSeries, nil, "集"},
+		{"音声作者 (不分库)", api.MediaTypeVoice, api.FacetFieldAuthor, nil, "集"},
+		{"音声作者 · 剧情", api.MediaTypeVoice, api.FacetFieldAuthor, &ad, "集"},
+		{"音声作者 · 喊麦", api.MediaTypeVoice, api.FacetFieldAuthor, &hanmai, "首"},
+	}
+	for _, c := range cases {
+		p, err := topFacetsPage(t, h, c.mt, c.field, api.ListTopFacetValuesParams{VoiceType: c.vt})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		want := []api.FacetOrderOption{{Key: api.FacetOrderCount, Label: c.mw + "数最多"}, {Key: api.FacetOrderLatest, Label: "最近更新"}}
+		if p.MeasureWord != c.mw || !reflect.DeepEqual(p.Orders, want) {
+			t.Errorf("%s: 应量词 %q、清单 %v, 实际 %q %v", c.name, c.mw, want, p.MeasureWord, p.Orders)
+		}
 	}
 }

@@ -94,12 +94,23 @@ func NewVoiceMarkClient(baseURL string) *VoiceMarkClient {
 
 var _ library.VoiceMarkSource = (*VoiceMarkClient)(nil)
 
+// errVoiceNoRatingLevels favorite 说音声能打分却没给档位 —— 报错而不是当成「哪一档都照常推荐」, 否则 1–2 星会静默回到随机里。
+var errVoiceNoRatingLevels = errors.New("favorite 没给评分档位, 无法判断哪些评分不再推荐")
+
 func (c *VoiceMarkClient) ListVoiceMarks(ctx context.Context) (library.VoiceMarks, error) {
 	r, err := c.favorite.ListMarks(ctx, withCaller(ctx, &favoritev1.ListMarksRequest{MediaType: library.MediaTypeVoice}))
 	if err != nil {
 		return library.VoiceMarks{}, err
 	}
-	m := library.VoiceMarks{Favorited: map[int64]bool{}, Stars: map[int64]int32{}}
+	m := library.VoiceMarks{Favorited: map[int64]bool{}, Stars: map[int64]int32{}, NotRecommendedStars: map[int32]bool{}}
+	if r.Msg.GetRateable() && len(r.Msg.GetLevels()) == 0 {
+		return library.VoiceMarks{}, errVoiceNoRatingLevels
+	}
+	for _, l := range r.Msg.GetLevels() {
+		if l.GetNotRecommended() {
+			m.NotRecommendedStars[l.GetStars()] = true
+		}
+	}
 	for _, id := range r.Msg.GetFavoritedIds() {
 		m.Favorited[id] = true
 	}

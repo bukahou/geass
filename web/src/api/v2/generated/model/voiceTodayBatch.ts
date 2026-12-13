@@ -34,4 +34,6 @@ export interface VoiceTodayBatch {
      * @minimum 0
      */
   totalDurationSeconds: number;
+  /** 这个库的各集按什么量词数: 音声「集」、喊麦「首」(拼「8 首 · 52 分钟」= items 个数 + measureWord + 总时长)。 */
+  measureWord: string;
 }

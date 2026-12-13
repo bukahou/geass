@@ -2,6 +2,7 @@ package detail
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -49,6 +50,7 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		canFol       *bool
 		canRate      *bool
 		myRating     *int
+		ratingLevels *[]api.RatingLevel
 	)
 	wg.Add(4)
 	go func() {
@@ -123,7 +125,16 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		}
 		c := r.Msg.GetRateable()
 		canRate = &c
-		if !c || visitor {
+		if !c {
+			return
+		}
+		if lv := ratingLevelsOf(r.Msg.GetLevels()); lv != nil {
+			ratingLevels = lv
+		} else {
+			// 能打分却没给档位 (下游版本不一致): 省略星级说明, ⛔ 不在这里补一份门槛。
+			shared.LogDegraded(ctx, "detail.myState.ratingLevels", errNoRatingLevels, "media_type", string(mt), "media_id", id)
+		}
+		if visitor {
 			return
 		}
 		for _, x := range r.Msg.GetRatings() {
@@ -171,6 +182,9 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	if myRating != nil {
 		s.MyRating = myRating
 	}
+	if ratingLevels != nil {
+		s.RatingLevels = ratingLevels
+	}
 	if item != nil {
 		p := item.GetProgressPercent()
 		c := item.GetIsCompleted()
@@ -193,6 +207,28 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	return s, byEpisode
 }
 
+// ratingNotRecommendedNote 打了「不再推荐」那几档时的说明。哪几档由 favorite 定 (RatingLevel.not_recommended), 这里只给叫法。
+const ratingNotRecommendedNote = "以后不再推荐这一集"
+
+var errNoRatingLevels = errors.New("favorite 说能打分却没给评分档位")
+
+// ratingLevelsOf favorite 的评分档位 → 契约 (原样翻译, 挂上叫法); 没给档位时 nil。
+func ratingLevelsOf(levels []*favoritev1.RatingLevel) *[]api.RatingLevel {
+	if len(levels) == 0 {
+		return nil
+	}
+	out := make([]api.RatingLevel, 0, len(levels))
+	for _, l := range levels {
+		lv := api.RatingLevel{Stars: int(l.GetStars())}
+		if l.GetNotRecommended() {
+			note := ratingNotRecommendedNote
+			lv.Note = &note
+		}
+		out = append(out, lv)
+	}
+	return &out
+}
+
 // attachEpisodeProgress 把各集的进度挂到对应的那一集上 (按集号对上); 没有记录的集不挂。
 // 只做形状映射: 是否看完、剩余秒数都是 history 算好的, ⛔ 这里不重算。
 func attachEpisodeProgress(eps []api.Episode, byEpisode map[int32]*historyv1.EpisodeProgress) {
@@ -205,4 +241,3 @@ func attachEpisodeProgress(eps []api.Episode, byEpisode map[int32]*historyv1.Epi
 		}
 	}
 }
-

@@ -27,6 +27,28 @@ const (
 	MaxStars = 5
 )
 
+// recommendMinStars 打分低于这个星数 (1–2 星) 的作品不再被推荐。
+//
+// ⭐ 全仓只有这一处: 经 RatingLevels → proto RatingLevel.not_recommended 下发,
+// library 的推荐规则 (随机顺序、今天的一批、随机栏目) 与网关作品页的星级说明读的是同一份。
+// ⛔ 别处不写这个数, 也不写「< 3」这样的比较。
+const recommendMinStars = 3
+
+// RatingLevel 评分的一档: 星数 + 打了这一档的作品还推不推荐。
+type RatingLevel struct {
+	Stars          int32
+	NotRecommended bool
+}
+
+// RatingLevels 全部档位, 星数从低到高 (MinStars–MaxStars)。
+func RatingLevels() []RatingLevel {
+	out := make([]RatingLevel, 0, MaxStars-MinStars+1)
+	for s := int32(MinStars); s <= MaxStars; s++ {
+		out = append(out, RatingLevel{Stars: s, NotRecommended: s < recommendMinStars})
+	}
+	return out
+}
+
 // rateableTypes 能打分的类型 —— ⭐ 全仓只有这一处。
 //
 // 网关的作品页 myState.canRate、客户端显不显示评分控件都经 CheckRatings 的 rateable 取自这里,

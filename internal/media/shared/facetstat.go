@@ -146,8 +146,9 @@ type FacetSource struct {
 	MakerExpr string
 	// OrderExpr 新的在前的全序, 如 "release_date DESC, id DESC"。配图取排在最前且有封面的那部。
 	OrderExpr string
-	// LatestExpr 「最近更新」顺序用的日期列: 发布日靠得住的类型用发布日, 发布日不可靠或没有的用入库日 (created_at)。
-	// 取 DATE() 后按日比较 —— created_at 是 datetime, 存的是 JST 墙钟 (连接串 loc=Asia/Tokyo 按 JST 解释, 与卡片的入库时刻同一读法)。
+	// LatestExpr 「最近更新」顺序用的日期 (SQL 表达式, 取 DATE() 后按日比较): 发布日靠得住的类型用发布日列 (date 类型,
+	// 本身就是 JST 日期), 发布日不可靠或没有的用入库日 —— 写 CreatedAtSiteDateSQL (created_at 存的是 UTC 墙上时间,
+	// 要换成 JST 再取日, 与卡片 addedAt 按 JST 显示的日期一致)。⛔ 不写裸的 "created_at": DATE() 之后是 UTC 日期。
 	LatestExpr string
 }
 
@@ -159,14 +160,14 @@ type FacetWork struct {
 	Year   int    `gorm:"column:y"`
 	Volume int32  `gorm:"column:vol"`
 	Maker  string `gorm:"column:mk"`
-	// Latest 这部的 LatestExpr 的日期 (当天 00:00); nil = 没有这个日期。
+	// Latest 这部的 LatestExpr 的日期 (JST 当天 00:00); nil = 没有这个日期。
 	Latest *time.Time `gorm:"column:latest"`
 }
 
 // FacetWorksCacheMethod 维度统计素材 (FacetWork 列表) 在查询缓存里的方法名, 六个类型的缓存装饰器共用。
-// ⚠️ FacetWork 加列时要换这个名字: 缓存值是 JSON, 旧形状的值照样解得开 (缺的列是零值),
-// 不换名的话上线后要等 TTL 过期, 期间新列一直是空的。
-const FacetWorksCacheMethod = "facet_works_v2"
+// ⚠️ FacetWork 加列、或某列的取法变了 (如 Latest 改成按 JST 取日) 时要换这个名字: 缓存值是 JSON, 旧形状 / 旧取法的值
+// 照样解得开, 不换名的话上线后要等 TTL 过期, 期间读到的是旧值。
+const FacetWorksCacheMethod = "facet_works_v3"
 
 // ListFacetWorks 取这一列有值的全部作品的窄行, 按 src.OrderExpr 排好 (新的在前)。
 //

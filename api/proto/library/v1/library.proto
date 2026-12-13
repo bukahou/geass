@@ -482,7 +482,7 @@ enum VoiceHomeEntryKey {
   VOICE_HOME_ENTRY_KEY_SERIES = 5;
   // 作者人数。
   VOICE_HOME_ENTRY_KEY_AUTHORS = 6;
-  // 标签个数。
+  // 标签个数 (这个库至少一半的集挂了标签才有这一格)。
   VOICE_HOME_ENTRY_KEY_TAGS = 7;
 }
 
@@ -550,7 +550,7 @@ message GetVoiceHomeResponse {
   string seed = 3;
   VoiceTodayBatch today = 4;
   VoiceContinue continue_listening = 5;
-  // 入口条, 显示顺序。
+  // 入口条, 显示顺序。标签那一格只在这个库至少一半的集挂了标签时出现 (规则在 library 的 libraryShowsTags)。
   repeated VoiceHomeEntry entries = 6;
   // 随机栏目, 显示顺序。
   repeated VoiceHomeShelf shelves = 7;

@@ -40,7 +40,7 @@ func (a *API) ListMarks(ctx context.Context, req *connect.Request[favoritev1.Lis
 	for _, r := range rows {
 		ratings = append(ratings, &favoritev1.MediaRating{MediaId: r.MediaID, Stars: r.Stars})
 	}
-	return connect.NewResponse(&favoritev1.ListMarksResponse{FavoritedIds: ids, Ratings: ratings, Rateable: IsRateable(mt)}), nil
+	return connect.NewResponse(&favoritev1.ListMarksResponse{FavoritedIds: ids, Ratings: ratings, Rateable: IsRateable(mt), Levels: ratingLevelsOf(mt)}), nil
 }
 
 func marksErr(err error) error {

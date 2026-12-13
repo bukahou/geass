@@ -219,7 +219,7 @@ func TestVoiceFilterOptions_叫法与形状(t *testing.T) {
 		t.Fatalf("库应原样转发, 实际 %q", lib.optVT)
 	}
 	o := resp.(api.GetVoiceFilterOptions200JSONResponse)
-	if o.VoiceType != api.VoiceTypeHanmai || o.Total != 12 || o.CountMeasureWord != "集" {
+	if o.VoiceType != api.VoiceTypeHanmai || o.Total != 12 || o.CountMeasureWord != "首" {
 		t.Fatalf("头部不对: %+v", o)
 	}
 	if len(o.Orders) != 2 || o.Orders[0].Key != api.VoiceQueryOrderRandom || o.Orders[0].Label != "随机" || o.Orders[1].Label != "最近听过" {

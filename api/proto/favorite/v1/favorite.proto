@@ -259,6 +259,18 @@ message CheckRatingsRequest {
   repeated int64 media_ids = 2;
 }
 
+// RatingLevel 评分的一档 (一个星数) 及其后果。
+// ⭐ 档位与「哪几档不再推荐」只定义在本服务 (internal/favorite/rating.go 的 RatingLevels);
+//   library 的推荐规则 (经 ListMarksResponse.levels) 与网关作品页的星级说明 (经 CheckRatingsResponse.levels) 读的是同一份,
+//   ⛔ 两边都不另写门槛。
+message RatingLevel {
+  // 星数 (1–5)。
+  int32 stars = 1;
+  // true = 打了这一档的作品不再被推荐: 音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它;
+  // 筛选里明确选了评分档、或别的顺序时照常出现。
+  bool not_recommended = 2;
+}
+
 // MediaRating 调用者对一部作品的评分。
 message MediaRating {
   int64 media_id = 1;
@@ -273,6 +285,8 @@ message CheckRatingsResponse {
   bool rateable = 1;
   // 输入 media_ids 中【打过分】的那些 (顺序不定); 没打分的不出现。访客恒为空。
   repeated MediaRating ratings = 2;
+  // 全部档位, 星数从低到高 (与人无关, 访客也给); 不可打分的类型为空。
+  repeated RatingLevel levels = 3;
 }
 
 message ListMarksRequest {
@@ -286,4 +300,6 @@ message ListMarksResponse {
   repeated MediaRating ratings = 2;
   // 同 CheckRatingsResponse.rateable。
   bool rateable = 3;
+  // 同 CheckRatingsResponse.levels。
+  repeated RatingLevel levels = 4;
 }

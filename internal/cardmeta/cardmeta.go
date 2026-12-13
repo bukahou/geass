@@ -29,7 +29,7 @@ import (
 type Meta struct {
 	// ReleaseDate 发行日的时刻; nil = 没有。
 	ReleaseDate *timestamppb.Timestamp
-	// AddedAt 入库时刻 (下游的 created_at, media 已换算成正确的时刻); nil = 没有或该类型不给 (七类视频以外)。
+	// AddedAt 入库时刻 (下游的 created_at, media 已换算成正确的时刻); nil = 没有或该类型不给 (七类视频与音声以外)。
 	AddedAt *timestamppb.Timestamp
 	// Rating 评分 0–10; 0 = 没有 (站内没有 0 分作品)。
 	Rating float64
@@ -208,7 +208,7 @@ func Clip(c *clipv1.Clip) Meta {
 	}
 }
 
-// Voice 音声: 片长 (秒)、作者 (原样 + 拆开的名字)、出品方 (maker)、季、系列、集号、作品类型、简介全文。
+// Voice 音声: 入库时刻、片长 (秒)、作者 (原样 + 拆开的名字)、出品方 (maker)、季、系列、集号、作品类型、简介全文。
 //
 // ⛔ 不给发行日 / 评分 / 总集数: 音声没有这些数据。「第 2 集 / 共 3 集」的总数是作品页的同一系列件数, 不在卡片上。
 func Voice(v *voicev1.Voice) Meta {
@@ -217,6 +217,7 @@ func Voice(v *voicev1.Voice) Meta {
 	}
 	cast, n := VoiceCast(v)
 	return Meta{
+		AddedAt:         v.GetCreatedAt(),
 		DurationSeconds: v.GetDurationSec(),
 		Cast:            cast,
 		CastCount:       n,
