@@ -14,12 +14,12 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态。
+// myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态 + 评分。
 //
-// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏」两项 (与人无关, 由 library / favorite 回答),
-// 作品页据此照常显示两个按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited。
+// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏 / 能不能打分」三项 (与人无关, 由 library / favorite 回答),
+// 作品页据此照常显示这些按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited / myRating。
 //
-// ⚠️ 两次调用【都可能失败】, 失败时整个 myState 省略而不是给默认值 ——
+// ⚠️ 每次调用【都可能失败】, 失败的那一块省略、全都取不到时整个 myState 省略, 而不是给默认值 ——
 // ⛔ 发一个"进度 0 / 未收藏"会把"查不到"显示成"没看过", 对用户是两件不同的事,
 // 而且续播位置错了会直接从头开始放。
 //
@@ -47,8 +47,10 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		canFav       *bool
 		follow       *bool
 		canFol       *bool
+		canRate      *bool
+		myRating     *int
 	)
-	wg.Add(3)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		if h.history == nil || visitor {
@@ -106,6 +108,31 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 			follow = &v
 		}
 	}()
+	// ⭐ 能不能打分 + 我的评分 —— 同一个模式: 「哪些类型可打分」只问 favorite (CheckRatings.rateable),
+	//   ⛔ 网关不另抄类型清单。访客由 favorite 只回答 rateable。
+	go func() {
+		defer wg.Done()
+		if h.favorite == nil {
+			return
+		}
+		r, err := h.favorite.CheckRatings(ctx, client.NewMediaRequest(ctx,
+			&favoritev1.CheckRatingsRequest{MediaType: down, MediaIds: []int64{id}}))
+		if err != nil {
+			shared.LogDegraded(ctx, "detail.myState.rating", err, "media_type", string(mt), "media_id", id)
+			return
+		}
+		c := r.Msg.GetRateable()
+		canRate = &c
+		if !c || visitor {
+			return
+		}
+		for _, x := range r.Msg.GetRatings() {
+			if x.GetMediaId() == id {
+				v := int(x.GetStars())
+				myRating = &v
+			}
+		}
+	}()
 	wg.Wait()
 
 	var byEpisode map[int32]*historyv1.EpisodeProgress
@@ -116,8 +143,8 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		}
 	}
 
-	if item == nil && canFav == nil && canFol == nil && !progressDown {
-		// 三边都没拿到、也没有要告诉客户端的故障 → 整个省略。
+	if item == nil && canFav == nil && canFol == nil && canRate == nil && !progressDown {
+		// 各块都没拿到、也没有要告诉客户端的故障 → 整个省略。
 		return nil, byEpisode
 	}
 	s := &api.MyMediaState{}
@@ -137,6 +164,12 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	}
 	if follow != nil {
 		s.IsFollowing = follow
+	}
+	if canRate != nil {
+		s.CanRate = canRate
+	}
+	if myRating != nil {
+		s.MyRating = myRating
 	}
 	if item != nil {
 		p := item.GetProgressPercent()

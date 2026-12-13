@@ -1,6 +1,6 @@
 // Package me 实现 API v2 的个人层 —— 我与内容的关系。
 //
-// ⭐ 全部落在【现有】history / favorite 两张表上: 零 DDL、零新下游 RPC。
+// ⭐ 全部落在 history / favorite 两个服务上 (收藏与评分都在 favorite)。
 // 每个端点对应一条固定的下游 RPC —— ⛔ 没有"看请求里有什么再决定调谁"的分发。
 //
 // ⚠️ 本包【不做】任何认证: 调用者身份由网关 rest_auth 验签后注入 header,

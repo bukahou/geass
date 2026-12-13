@@ -74,6 +74,10 @@ type fakeFavorite struct {
 	remErr  error
 	noop    bool // 新版下游: 重复操作回成功并带 already_favorited / not_favorited
 	checked []int64
+	// 评分: 记下下游收到的请求; rateErr 模拟下游的拒绝 (如 invalid_argument)
+	setRating   *favoritev1.SetRatingRequest
+	clearRating *favoritev1.ClearRatingRequest
+	rateErr     error
 }
 
 func (f *fakeFavorite) List(_ context.Context, req *connect.Request[favoritev1.ListRequest]) (*connect.Response[favoritev1.ListResponse], error) {
@@ -103,6 +107,23 @@ func (f *fakeFavorite) Check(context.Context, *connect.Request[favoritev1.CheckR
 func (f *fakeFavorite) BatchCheck(_ context.Context, req *connect.Request[favoritev1.BatchCheckRequest]) (*connect.Response[favoritev1.BatchCheckResponse], error) {
 	f.checked = req.Msg.GetMediaIds()
 	return connect.NewResponse(&favoritev1.BatchCheckResponse{FavoritedIds: req.Msg.GetMediaIds()}), nil
+}
+func (f *fakeFavorite) SetRating(_ context.Context, req *connect.Request[favoritev1.SetRatingRequest]) (*connect.Response[favoritev1.SetRatingResponse], error) {
+	f.setRating = req.Msg
+	if f.rateErr != nil {
+		return nil, f.rateErr
+	}
+	return connect.NewResponse(&favoritev1.SetRatingResponse{Stars: req.Msg.GetStars(), Unchanged: f.noop}), nil
+}
+func (f *fakeFavorite) ClearRating(_ context.Context, req *connect.Request[favoritev1.ClearRatingRequest]) (*connect.Response[favoritev1.ClearRatingResponse], error) {
+	f.clearRating = req.Msg
+	if f.rateErr != nil {
+		return nil, f.rateErr
+	}
+	return connect.NewResponse(&favoritev1.ClearRatingResponse{NotRated: f.noop}), nil
+}
+func (f *fakeFavorite) CheckRatings(context.Context, *connect.Request[favoritev1.CheckRatingsRequest]) (*connect.Response[favoritev1.CheckRatingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("me 包不该走到 CheckRatings"))
 }
 
 func hist(id int64, mt string, pct float64, done bool) *historyv1.HistoryItem {

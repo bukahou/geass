@@ -130,6 +130,8 @@ export * from './progressInput';
 export * from './progressResult';
 export * from './randomAlbumsParams';
 export * from './randomSongsParams';
+export * from './ratingInput';
+export * from './ratingStars';
 export * from './refreshInput';
 export * from './refreshResult';
 export * from './registerInput';

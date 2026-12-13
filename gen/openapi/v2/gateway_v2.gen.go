@@ -1937,8 +1937,9 @@ type MediaDetail struct {
 	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 	// 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 	// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
-	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow 两项 (与人无关): 作品页照常显示「收藏」「追番」,
-	// 点了去登录; 进度、isFavorited、isFollowing 对访客一律缺失。
+	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
+	// 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
+	// ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
 	MyState *MyMediaState `json:"myState,omitempty"`
 
 	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
@@ -2077,8 +2078,9 @@ type MediaType string
 // MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 // 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
-// ⭐ 访客 (未登录) 只有 canFavorite / canFollow 两项 (与人无关): 作品页照常显示「收藏」「追番」,
-// 点了去登录; 进度、isFavorited、isFollowing 对访客一律缺失。
+// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
+// 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
+// ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
 type MyMediaState struct {
 	// CanFavorite 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 专辑 / 歌曲不可收藏)。
 	// ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。
@@ -2090,6 +2092,11 @@ type MyMediaState struct {
 	// 取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
 	CanFollow *bool `json:"canFollow,omitempty"`
 
+	// CanRate 这部作品能不能「打分」(规则在 favorite 服务; 目前只有 voice 可打分)。
+	// ⭐ 客户端据此决定显不显示评分控件, ⛔ 不要自己维护一份可打分类型清单。
+	// 访客也带 (点了去登录)。取不到 (favorite 调用失败) 时缺失 —— 客户端按「不显示」处理。
+	CanRate *bool `json:"canRate,omitempty"`
+
 	// Episode 上次看到第几集
 	Episode     *int  `json:"episode,omitempty"`
 	IsCompleted *bool `json:"isCompleted,omitempty"`
@@ -2098,8 +2105,12 @@ type MyMediaState struct {
 	IsFavorited *bool `json:"isFavorited,omitempty"`
 
 	// IsFollowing 仅 canFollow 为 true 时出现
-	IsFollowing     *bool    `json:"isFollowing,omitempty"`
-	ProgressPercent *float64 `json:"progressPercent,omitempty"`
+	IsFollowing *bool `json:"isFollowing,omitempty"`
+
+	// MyRating 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	MyRating        *RatingStars `json:"myRating,omitempty"`
+	ProgressPercent *float64     `json:"progressPercent,omitempty"`
 
 	// ProgressUnavailable 进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
 	// ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
@@ -2314,6 +2325,17 @@ type ProgressResult struct {
 	// ProgressPercent 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶
 	ProgressPercent float64 `json:"progressPercent"`
 }
+
+// RatingInput PUT /me/ratings/{mediaType}/{id} 的请求体
+type RatingInput struct {
+	// Stars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	Stars RatingStars `json:"stars"`
+}
+
+// RatingStars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+type RatingStars = int
 
 // RelatedGroup defines model for RelatedGroup.
 type RelatedGroup struct {
@@ -3475,6 +3497,9 @@ type UpdatePlaybackProgressJSONRequestBody = ProgressInput
 // RecordPlaybackStartedJSONRequestBody defines body for RecordPlaybackStarted for application/json ContentType.
 type RecordPlaybackStartedJSONRequestBody = PlaybackRef
 
+// SetRatingJSONRequestBody defines body for SetRating for application/json ContentType.
+type SetRatingJSONRequestBody = RatingInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// 用户列表 —— 按注册时间
@@ -3675,6 +3700,12 @@ type ServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
+	// 清掉评分
+	// (DELETE /api/v2/me/ratings/{mediaType}/{id})
+	ClearRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
+	// 打分 / 改分
+	// (PUT /api/v2/me/ratings/{mediaType}/{id})
+	SetRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request, params ListUpdatesParams)
@@ -6827,6 +6858,88 @@ func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ClearRating operation middleware
+func (siw *ServerInterfaceWrapper) ClearRating(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearRating(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRating operation middleware
+func (siw *ServerInterfaceWrapper) SetRating(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRating(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpdates operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdates(w http.ResponseWriter, r *http.Request) {
 
@@ -7156,6 +7269,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/profile", wrapper.GetMyProfile)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.ClearRating)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.SetRating)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/updates", wrapper.ListUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
 
@@ -10165,6 +10280,145 @@ func (response GetMyProfiledefaultJSONResponse) VisitGetMyProfileResponse(w http
 	return err
 }
 
+type ClearRatingRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Id        MediaId   `json:"id"`
+}
+
+type ClearRatingResponseObject interface {
+	VisitClearRatingResponse(w http.ResponseWriter) error
+}
+
+type ClearRating204Response struct {
+}
+
+func (response ClearRating204Response) VisitClearRatingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ClearRating400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ClearRating400JSONResponse) VisitClearRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearRating401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ClearRating401JSONResponse) VisitClearRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearRatingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ClearRatingdefaultJSONResponse) VisitClearRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRatingRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Id        MediaId   `json:"id"`
+	Body      *SetRatingJSONRequestBody
+}
+
+type SetRatingResponseObject interface {
+	VisitSetRatingResponse(w http.ResponseWriter) error
+}
+
+type SetRating204Response struct {
+}
+
+func (response SetRating204Response) VisitSetRatingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetRating400JSONResponse struct{ ErrorJSONResponse }
+
+func (response SetRating400JSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRating401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetRating401JSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRating403JSONResponse Error
+
+func (response SetRating403JSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRatingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetRatingdefaultJSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUpdatesRequestObject struct {
 	Params ListUpdatesParams
 }
@@ -10487,6 +10741,12 @@ type StrictServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
+	// 清掉评分
+	// (DELETE /api/v2/me/ratings/{mediaType}/{id})
+	ClearRating(ctx context.Context, request ClearRatingRequestObject) (ClearRatingResponseObject, error)
+	// 打分 / 改分
+	// (PUT /api/v2/me/ratings/{mediaType}/{id})
+	SetRating(ctx context.Context, request SetRatingRequestObject) (SetRatingResponseObject, error)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(ctx context.Context, request ListUpdatesRequestObject) (ListUpdatesResponseObject, error)
@@ -12293,6 +12553,67 @@ func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
 		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClearRating operation middleware
+func (sh *strictHandler) ClearRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
+	var request ClearRatingRequestObject
+
+	request.MediaType = mediaType
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ClearRating(ctx, request.(ClearRatingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearRating")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearRatingResponseObject); ok {
+		if err := validResponse.VisitClearRatingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetRating operation middleware
+func (sh *strictHandler) SetRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
+	var request SetRatingRequestObject
+
+	request.MediaType = mediaType
+	request.Id = id
+
+	var body SetRatingJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetRating(ctx, request.(SetRatingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetRating")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetRatingResponseObject); ok {
+		if err := validResponse.VisitSetRatingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
