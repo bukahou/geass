@@ -82,7 +82,7 @@ func TestDB_排名部数等于点进去的总数(t *testing.T) {
 	}
 	got := map[string]shared.FacetStat{}
 	for dim, list := range listBy {
-		stats, err := svc.ListFacetStats(ctx, dim, "", 0)
+		stats, err := svc.ListFacetStats(ctx, dim, "", 0, shared.FacetOrderCount)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +126,7 @@ func TestDB_排名部数等于点进去的总数(t *testing.T) {
 			t.Errorf("清单里的 %q 不在排名里", a)
 		}
 	}
-	if _, err := svc.ListFacetStats(ctx, shared.DimMaker, "", 0); err == nil {
+	if _, err := svc.ListFacetStats(ctx, shared.DimMaker, "", 0, shared.FacetOrderCount); err == nil {
 		t.Fatal("movie 没有厂牌维度, 应报不支持")
 	}
 }

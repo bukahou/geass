@@ -36,6 +36,7 @@ import type {
   PlaybackRef,
   ProgressInput,
   ProgressResult,
+  RatingInput,
   UpdateCollectionBody
 } from '../model';
 
@@ -187,6 +188,43 @@ export const checkFavorites = (
       return orvalMutator<CheckFavorites200>(
       {url: `/api/v2/me/favorites/status`, method: 'GET',
         params
+    },
+      options);
+    }
+  /**
+ * ⇒ favorite.SetRating。给这部作品打 1–5 星; 已有分数时覆盖。
+ * ⭐ 幂等: 已是同一分数时同样返回 204 (库里不变)。⛔ 不做 toggle。
+ * ⚠️ 400 invalid_argument: stars 缺失 / 不是 1–5 的整数 (0、6、3.5、"4" 都算);
+ *   这个类型不能打分 (myState.canRate = false, 目前除 voice 外全部)。
+ * ⚠️ 401: 未登录 (访客点了评分 → 引导去登录)。
+ * ⚠️ 403: 私密类型 (voice 等) 没有 content:adult 权限。
+ * 只改调用者自己的评分。
+ * @summary 打分 / 改分
+ */
+export const setRating = (
+    mediaType: MediaType,
+    id: number,
+    ratingInput: RatingInput,
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
+      return orvalMutator<void>(
+      {url: `/api/v2/me/ratings/${mediaType}/${id}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: ratingInput
+    },
+      options);
+    }
+  /**
+ * ⇒ favorite.ClearRating。⭐ 幂等: 没打过分也返回 204。
+ * ⚠️ 400 invalid_argument: 这个类型不能打分 (myState.canRate = false)。
+ * ⚠️ 401: 未登录。与取消收藏相同, 不要求 content:adult (只删调用者自己的记录)。
+ * @summary 清掉评分
+ */
+export const clearRating = (
+    mediaType: MediaType,
+    id: number,
+ options?: SecondParameter<typeof orvalMutator<void>>,) => {
+      return orvalMutator<void>(
+      {url: `/api/v2/me/ratings/${mediaType}/${id}`, method: 'DELETE'
     },
       options);
     }
@@ -406,6 +444,8 @@ export type ListFavoritesResult = NonNullable<Awaited<ReturnType<typeof listFavo
 export type AddFavoriteResult = NonNullable<Awaited<ReturnType<typeof addFavorite>>>
 export type RemoveFavoriteResult = NonNullable<Awaited<ReturnType<typeof removeFavorite>>>
 export type CheckFavoritesResult = NonNullable<Awaited<ReturnType<typeof checkFavorites>>>
+export type SetRatingResult = NonNullable<Awaited<ReturnType<typeof setRating>>>
+export type ClearRatingResult = NonNullable<Awaited<ReturnType<typeof clearRating>>>
 export type ListUpdatesResult = NonNullable<Awaited<ReturnType<typeof listUpdates>>>
 export type ListFollowsResult = NonNullable<Awaited<ReturnType<typeof listFollows>>>
 export type CheckFollowsResult = NonNullable<Awaited<ReturnType<typeof checkFollows>>>

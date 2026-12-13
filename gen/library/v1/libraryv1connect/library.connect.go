@@ -87,6 +87,15 @@ const (
 	// LibraryServiceRemoveItemProcedure is the fully-qualified name of the LibraryService's RemoveItem
 	// RPC.
 	LibraryServiceRemoveItemProcedure = "/library.v1.LibraryService/RemoveItem"
+	// LibraryServiceQueryVoicesProcedure is the fully-qualified name of the LibraryService's
+	// QueryVoices RPC.
+	LibraryServiceQueryVoicesProcedure = "/library.v1.LibraryService/QueryVoices"
+	// LibraryServiceGetVoiceFilterOptionsProcedure is the fully-qualified name of the LibraryService's
+	// GetVoiceFilterOptions RPC.
+	LibraryServiceGetVoiceFilterOptionsProcedure = "/library.v1.LibraryService/GetVoiceFilterOptions"
+	// LibraryServiceGetVoiceHomeProcedure is the fully-qualified name of the LibraryService's
+	// GetVoiceHome RPC.
+	LibraryServiceGetVoiceHomeProcedure = "/library.v1.LibraryService/GetVoiceHome"
 )
 
 // LibraryServiceClient is a client for the library.v1.LibraryService service.
@@ -108,6 +117,16 @@ type LibraryServiceClient interface {
 	DeleteCollection(context.Context, *connect.Request[v1.DeleteCollectionRequest]) (*connect.Response[v1.DeleteCollectionResponse], error)
 	AddItem(context.Context, *connect.Request[v1.AddItemRequest]) (*connect.Response[v1.AddItemResponse], error)
 	RemoveItem(context.Context, *connect.Request[v1.RemoveItemRequest]) (*connect.Response[v1.RemoveItemResponse], error)
+	// ---- 音声组合筛选 (带个人记录的筛选 / 排序) ----
+	// ⭐ 素材三路: media (这一库的全部各集) · history (我的播放记录) · favorite (我的收藏与评分),
+	// 在本服务合并、筛、排、分页。⭐ 规则 (时长档、随机不出低分、各顺序的并列与空值位置) 只在本服务。
+	// 都需要调用者 (缺 ⇒ unauthenticated); 素材取不到 ⇒ 整个失败 (⛔ 不拿缺了个人记录的结果冒充)。
+	QueryVoices(context.Context, *connect.Request[v1.QueryVoicesRequest]) (*connect.Response[v1.QueryVoicesResponse], error)
+	GetVoiceFilterOptions(context.Context, *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error)
+	// GetVoiceHome 音声页一次给全: 今天的一批、接着听、入口条的数字、随机栏目。
+	// ⭐ 挑选、计数与栏目的规则只在本服务, 素材同 QueryVoices (三路, 一路取不到整个失败);
+	// 入口条与栏目「全部」给的是 QueryVoices 的条件, 各数字 = 用那个条件调 QueryVoices 的 total (同一个判定函数)。
+	GetVoiceHome(context.Context, *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error)
 }
 
 // NewLibraryServiceClient constructs a client for the library.v1.LibraryService service. By
@@ -193,23 +212,44 @@ func NewLibraryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(libraryServiceMethods.ByName("RemoveItem")),
 			connect.WithClientOptions(opts...),
 		),
+		queryVoices: connect.NewClient[v1.QueryVoicesRequest, v1.QueryVoicesResponse](
+			httpClient,
+			baseURL+LibraryServiceQueryVoicesProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("QueryVoices")),
+			connect.WithClientOptions(opts...),
+		),
+		getVoiceFilterOptions: connect.NewClient[v1.GetVoiceFilterOptionsRequest, v1.GetVoiceFilterOptionsResponse](
+			httpClient,
+			baseURL+LibraryServiceGetVoiceFilterOptionsProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("GetVoiceFilterOptions")),
+			connect.WithClientOptions(opts...),
+		),
+		getVoiceHome: connect.NewClient[v1.GetVoiceHomeRequest, v1.GetVoiceHomeResponse](
+			httpClient,
+			baseURL+LibraryServiceGetVoiceHomeProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("GetVoiceHome")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // libraryServiceClient implements LibraryServiceClient.
 type libraryServiceClient struct {
-	follow            *connect.Client[v1.FollowRequest, v1.FollowResponse]
-	unfollow          *connect.Client[v1.UnfollowRequest, v1.UnfollowResponse]
-	listFollows       *connect.Client[v1.ListFollowsRequest, v1.ListFollowsResponse]
-	checkFollows      *connect.Client[v1.CheckFollowsRequest, v1.CheckFollowsResponse]
-	listFollowUpdates *connect.Client[v1.ListFollowUpdatesRequest, v1.ListFollowUpdatesResponse]
-	listCollections   *connect.Client[v1.ListCollectionsRequest, v1.ListCollectionsResponse]
-	createCollection  *connect.Client[v1.CreateCollectionRequest, v1.CreateCollectionResponse]
-	getCollection     *connect.Client[v1.GetCollectionRequest, v1.GetCollectionResponse]
-	updateCollection  *connect.Client[v1.UpdateCollectionRequest, v1.UpdateCollectionResponse]
-	deleteCollection  *connect.Client[v1.DeleteCollectionRequest, v1.DeleteCollectionResponse]
-	addItem           *connect.Client[v1.AddItemRequest, v1.AddItemResponse]
-	removeItem        *connect.Client[v1.RemoveItemRequest, v1.RemoveItemResponse]
+	follow                *connect.Client[v1.FollowRequest, v1.FollowResponse]
+	unfollow              *connect.Client[v1.UnfollowRequest, v1.UnfollowResponse]
+	listFollows           *connect.Client[v1.ListFollowsRequest, v1.ListFollowsResponse]
+	checkFollows          *connect.Client[v1.CheckFollowsRequest, v1.CheckFollowsResponse]
+	listFollowUpdates     *connect.Client[v1.ListFollowUpdatesRequest, v1.ListFollowUpdatesResponse]
+	listCollections       *connect.Client[v1.ListCollectionsRequest, v1.ListCollectionsResponse]
+	createCollection      *connect.Client[v1.CreateCollectionRequest, v1.CreateCollectionResponse]
+	getCollection         *connect.Client[v1.GetCollectionRequest, v1.GetCollectionResponse]
+	updateCollection      *connect.Client[v1.UpdateCollectionRequest, v1.UpdateCollectionResponse]
+	deleteCollection      *connect.Client[v1.DeleteCollectionRequest, v1.DeleteCollectionResponse]
+	addItem               *connect.Client[v1.AddItemRequest, v1.AddItemResponse]
+	removeItem            *connect.Client[v1.RemoveItemRequest, v1.RemoveItemResponse]
+	queryVoices           *connect.Client[v1.QueryVoicesRequest, v1.QueryVoicesResponse]
+	getVoiceFilterOptions *connect.Client[v1.GetVoiceFilterOptionsRequest, v1.GetVoiceFilterOptionsResponse]
+	getVoiceHome          *connect.Client[v1.GetVoiceHomeRequest, v1.GetVoiceHomeResponse]
 }
 
 // Follow calls library.v1.LibraryService.Follow.
@@ -272,6 +312,21 @@ func (c *libraryServiceClient) RemoveItem(ctx context.Context, req *connect.Requ
 	return c.removeItem.CallUnary(ctx, req)
 }
 
+// QueryVoices calls library.v1.LibraryService.QueryVoices.
+func (c *libraryServiceClient) QueryVoices(ctx context.Context, req *connect.Request[v1.QueryVoicesRequest]) (*connect.Response[v1.QueryVoicesResponse], error) {
+	return c.queryVoices.CallUnary(ctx, req)
+}
+
+// GetVoiceFilterOptions calls library.v1.LibraryService.GetVoiceFilterOptions.
+func (c *libraryServiceClient) GetVoiceFilterOptions(ctx context.Context, req *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error) {
+	return c.getVoiceFilterOptions.CallUnary(ctx, req)
+}
+
+// GetVoiceHome calls library.v1.LibraryService.GetVoiceHome.
+func (c *libraryServiceClient) GetVoiceHome(ctx context.Context, req *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error) {
+	return c.getVoiceHome.CallUnary(ctx, req)
+}
+
 // LibraryServiceHandler is an implementation of the library.v1.LibraryService service.
 type LibraryServiceHandler interface {
 	// ---- 追番 ----
@@ -291,6 +346,16 @@ type LibraryServiceHandler interface {
 	DeleteCollection(context.Context, *connect.Request[v1.DeleteCollectionRequest]) (*connect.Response[v1.DeleteCollectionResponse], error)
 	AddItem(context.Context, *connect.Request[v1.AddItemRequest]) (*connect.Response[v1.AddItemResponse], error)
 	RemoveItem(context.Context, *connect.Request[v1.RemoveItemRequest]) (*connect.Response[v1.RemoveItemResponse], error)
+	// ---- 音声组合筛选 (带个人记录的筛选 / 排序) ----
+	// ⭐ 素材三路: media (这一库的全部各集) · history (我的播放记录) · favorite (我的收藏与评分),
+	// 在本服务合并、筛、排、分页。⭐ 规则 (时长档、随机不出低分、各顺序的并列与空值位置) 只在本服务。
+	// 都需要调用者 (缺 ⇒ unauthenticated); 素材取不到 ⇒ 整个失败 (⛔ 不拿缺了个人记录的结果冒充)。
+	QueryVoices(context.Context, *connect.Request[v1.QueryVoicesRequest]) (*connect.Response[v1.QueryVoicesResponse], error)
+	GetVoiceFilterOptions(context.Context, *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error)
+	// GetVoiceHome 音声页一次给全: 今天的一批、接着听、入口条的数字、随机栏目。
+	// ⭐ 挑选、计数与栏目的规则只在本服务, 素材同 QueryVoices (三路, 一路取不到整个失败);
+	// 入口条与栏目「全部」给的是 QueryVoices 的条件, 各数字 = 用那个条件调 QueryVoices 的 total (同一个判定函数)。
+	GetVoiceHome(context.Context, *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error)
 }
 
 // NewLibraryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -372,6 +437,24 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 		connect.WithSchema(libraryServiceMethods.ByName("RemoveItem")),
 		connect.WithHandlerOptions(opts...),
 	)
+	libraryServiceQueryVoicesHandler := connect.NewUnaryHandler(
+		LibraryServiceQueryVoicesProcedure,
+		svc.QueryVoices,
+		connect.WithSchema(libraryServiceMethods.ByName("QueryVoices")),
+		connect.WithHandlerOptions(opts...),
+	)
+	libraryServiceGetVoiceFilterOptionsHandler := connect.NewUnaryHandler(
+		LibraryServiceGetVoiceFilterOptionsProcedure,
+		svc.GetVoiceFilterOptions,
+		connect.WithSchema(libraryServiceMethods.ByName("GetVoiceFilterOptions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	libraryServiceGetVoiceHomeHandler := connect.NewUnaryHandler(
+		LibraryServiceGetVoiceHomeProcedure,
+		svc.GetVoiceHome,
+		connect.WithSchema(libraryServiceMethods.ByName("GetVoiceHome")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/library.v1.LibraryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LibraryServiceFollowProcedure:
@@ -398,6 +481,12 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 			libraryServiceAddItemHandler.ServeHTTP(w, r)
 		case LibraryServiceRemoveItemProcedure:
 			libraryServiceRemoveItemHandler.ServeHTTP(w, r)
+		case LibraryServiceQueryVoicesProcedure:
+			libraryServiceQueryVoicesHandler.ServeHTTP(w, r)
+		case LibraryServiceGetVoiceFilterOptionsProcedure:
+			libraryServiceGetVoiceFilterOptionsHandler.ServeHTTP(w, r)
+		case LibraryServiceGetVoiceHomeProcedure:
+			libraryServiceGetVoiceHomeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -453,4 +542,16 @@ func (UnimplementedLibraryServiceHandler) AddItem(context.Context, *connect.Requ
 
 func (UnimplementedLibraryServiceHandler) RemoveItem(context.Context, *connect.Request[v1.RemoveItemRequest]) (*connect.Response[v1.RemoveItemResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.RemoveItem is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) QueryVoices(context.Context, *connect.Request[v1.QueryVoicesRequest]) (*connect.Response[v1.QueryVoicesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.QueryVoices is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) GetVoiceFilterOptions(context.Context, *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.GetVoiceFilterOptions is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) GetVoiceHome(context.Context, *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.GetVoiceHome is not implemented"))
 }

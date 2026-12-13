@@ -65,7 +65,7 @@ type Service interface {
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新发布那部的第一张剧照, 没有取封面)。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
 	// ListFacetStats / GetFacetSummary / ListReleaseYearCounts: 维度统计 (见 av 同名方法)。
-	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, order shared.FacetOrder) ([]shared.FacetStat, error)
 	// ListByFilter 组合筛选; 条件在本类做不到 (矛盾 / 没有的维度或排序) 返回 shared.ErrFilterInvalid / ErrDimUnsupported。
 	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
 	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
@@ -360,8 +360,8 @@ func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.Ta
 }
 
 // ListFacetStats 见接口注释。
-func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
-	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, order shared.FacetOrder) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, order, s.urlBuilder)
 }
 
 // GetFacetSummary 见接口注释。

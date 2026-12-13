@@ -32,4 +32,11 @@ export interface FacetValueCount {
   firstYear?: number;
   /** 同上, 最晚的发行年。 */
   lastYear?: number;
+  /**
+     * 这个取值下最新一部的日期, 'YYYY-MM-DD' (JST 日期; 与 count 是同一批作品)。两种顺序都给; 这些作品都没有这个日期时省略。
+     * 哪一列由类型定: anime / movie / drama / av / uraanime 是发布日, threed / clip / voice 是入库日 (见 top-facets 的说明)。
+     * 入库日 = 入库时刻 (卡片的 addedAt) 按 JST 取的日期 —— 与客户端按 JST 显示 addedAt 的日期一致; 按日比较也用它。
+     * ⚠️ 与 releaseDate 同一个理由刻意用普通字符串而不是 format: date。
+     */
+  latestDate?: string;
 }

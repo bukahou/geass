@@ -50,7 +50,7 @@ func TestFacetMatch_计数等于匹配到的行数(t *testing.T) {
 			for i, r := range c.rows {
 				works = append(works, FacetWork{ID: int64(i + 1), Raw: r})
 			}
-			stats := AggregateFacetStats(works, c.col, false, "", 0)
+			stats := AggregateFacetStats(works, c.col, false, "", 0, FacetOrderCount)
 			got := map[string]int{}
 			for _, s := range stats {
 				got[s.Value] = s.Count

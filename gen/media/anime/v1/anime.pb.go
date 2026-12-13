@@ -2087,7 +2087,7 @@ func (x *ListReleaseYearCountsResponse) GetItems() []*YearCount {
 	return nil
 }
 
-// ListTopStudios: 作品最多的几个工作室, 顺序 (count DESC, studio ASC)。
+// ListTopStudios: 作品最多的几个工作室, 顺序按 order (默认 count DESC, studio ASC; 见 media.facet.v1.FacetOrder)。
 //
 // ⭐ 计数口径与 ListByStudio 相同 (studio LIKE '%<值>%'): 某个取值的作品数 = 拿它去
 // ListByStudio 查到的总数。联合制作 ("A × B") 因此同时计入 A 与 B。
@@ -2095,7 +2095,9 @@ func (x *ListReleaseYearCountsResponse) GetItems() []*YearCount {
 type ListTopStudiosRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// limit 取前几个; <=0 时按 8。
-	Limit         int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// 顺序; 不给 = 部数。
+	Order         v1.FacetOrder `protobuf:"varint,2,opt,name=order,proto3,enum=media.facet.v1.FacetOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2137,11 +2139,20 @@ func (x *ListTopStudiosRequest) GetLimit() int32 {
 	return 0
 }
 
+func (x *ListTopStudiosRequest) GetOrder() v1.FacetOrder {
+	if x != nil {
+		return x.Order
+	}
+	return v1.FacetOrder(0)
+}
+
 type StudioCount struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Studio        string                 `protobuf:"bytes,1,opt,name=studio,proto3" json:"studio,omitempty"`
-	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	ImageUrl      string                 `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Studio   string                 `protobuf:"bytes,1,opt,name=studio,proto3" json:"studio,omitempty"`
+	Count    int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	ImageUrl string                 `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	// 与 count 同一批作品里最新的首播日 (release_date, JST 当天 00:00); 都没有时不给。
+	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2195,6 +2206,13 @@ func (x *StudioCount) GetImageUrl() string {
 		return x.ImageUrl
 	}
 	return ""
+}
+
+func (x *StudioCount) GetLatestAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LatestAt
+	}
+	return nil
 }
 
 type ListTopStudiosResponse struct {
@@ -3021,13 +3039,15 @@ const file_media_anime_v1_anime_proto_rawDesc = "" +
 	"\x04year\x18\x01 \x01(\x05R\x04year\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"P\n" +
 	"\x1dListReleaseYearCountsResponse\x12/\n" +
-	"\x05items\x18\x01 \x03(\v2\x19.media.anime.v1.YearCountR\x05items\"-\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.media.anime.v1.YearCountR\x05items\"_\n" +
 	"\x15ListTopStudiosRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\x05R\x05limit\"X\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x120\n" +
+	"\x05order\x18\x02 \x01(\x0e2\x1a.media.facet.v1.FacetOrderR\x05order\"\x91\x01\n" +
 	"\vStudioCount\x12\x16\n" +
 	"\x06studio\x18\x01 \x01(\tR\x06studio\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x1b\n" +
-	"\timage_url\x18\x03 \x01(\tR\bimageUrl\"K\n" +
+	"\timage_url\x18\x03 \x01(\tR\bimageUrl\x127\n" +
+	"\tlatest_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\"K\n" +
 	"\x16ListTopStudiosResponse\x121\n" +
 	"\x05items\x18\x01 \x03(\v2\x1b.media.anime.v1.StudioCountR\x05items\"v\n" +
 	"\x13ListByFilterRequest\x12.\n" +
@@ -3164,8 +3184,9 @@ var file_media_anime_v1_anime_proto_goTypes = []any{
 	(*DecrementFavoriteCountRequest)(nil),  // 52: media.anime.v1.DecrementFavoriteCountRequest
 	(*DecrementFavoriteCountResponse)(nil), // 53: media.anime.v1.DecrementFavoriteCountResponse
 	(*timestamppb.Timestamp)(nil),          // 54: google.protobuf.Timestamp
-	(*v1.Filter)(nil),                      // 55: media.facet.v1.Filter
-	(*v1.FilterCounts)(nil),                // 56: media.facet.v1.FilterCounts
+	(v1.FacetOrder)(0),                     // 55: media.facet.v1.FacetOrder
+	(*v1.Filter)(nil),                      // 56: media.facet.v1.Filter
+	(*v1.FilterCounts)(nil),                // 57: media.facet.v1.FilterCounts
 }
 var file_media_anime_v1_anime_proto_depIdxs = []int32{
 	54, // 0: media.anime.v1.Anime.release_date:type_name -> google.protobuf.Timestamp
@@ -3191,60 +3212,62 @@ var file_media_anime_v1_anime_proto_depIdxs = []int32{
 	5,  // 20: media.anime.v1.QueryResponse.page:type_name -> media.anime.v1.Page
 	31, // 21: media.anime.v1.ListUsedTagCountsResponse.items:type_name -> media.anime.v1.TagCount
 	34, // 22: media.anime.v1.ListReleaseYearCountsResponse.items:type_name -> media.anime.v1.YearCount
-	37, // 23: media.anime.v1.ListTopStudiosResponse.items:type_name -> media.anime.v1.StudioCount
-	55, // 24: media.anime.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
-	5,  // 25: media.anime.v1.ListByFilterResponse.page:type_name -> media.anime.v1.Page
-	56, // 26: media.anime.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
-	45, // 27: media.anime.v1.ListUsedSeasonsResponse.items:type_name -> media.anime.v1.SeasonCount
-	6,  // 28: media.anime.v1.AnimeService.GetByID:input_type -> media.anime.v1.GetByIDRequest
-	8,  // 29: media.anime.v1.AnimeService.ListByIDs:input_type -> media.anime.v1.ListByIDsRequest
-	10, // 30: media.anime.v1.AnimeService.ListAll:input_type -> media.anime.v1.ListAllRequest
-	12, // 31: media.anime.v1.AnimeService.ListByType:input_type -> media.anime.v1.ListByTypeRequest
-	14, // 32: media.anime.v1.AnimeService.ListByStudio:input_type -> media.anime.v1.ListByStudioRequest
-	16, // 33: media.anime.v1.AnimeService.ListBySeason:input_type -> media.anime.v1.ListBySeasonRequest
-	18, // 34: media.anime.v1.AnimeService.ListByYear:input_type -> media.anime.v1.ListByYearRequest
-	20, // 35: media.anime.v1.AnimeService.SearchByKeyword:input_type -> media.anime.v1.SearchByKeywordRequest
-	22, // 36: media.anime.v1.AnimeService.ListByOrder:input_type -> media.anime.v1.ListByOrderRequest
-	24, // 37: media.anime.v1.AnimeService.ListByTags:input_type -> media.anime.v1.ListByTagsRequest
-	26, // 38: media.anime.v1.AnimeService.Query:input_type -> media.anime.v1.QueryRequest
-	28, // 39: media.anime.v1.AnimeService.ListUsedTagIDs:input_type -> media.anime.v1.ListUsedTagIDsRequest
-	30, // 40: media.anime.v1.AnimeService.ListUsedTagCounts:input_type -> media.anime.v1.ListUsedTagCountsRequest
-	43, // 41: media.anime.v1.AnimeService.ListUsedSeasons:input_type -> media.anime.v1.ListUsedSeasonsRequest
-	46, // 42: media.anime.v1.AnimeService.ListUsedYears:input_type -> media.anime.v1.ListUsedYearsRequest
-	33, // 43: media.anime.v1.AnimeService.ListReleaseYearCounts:input_type -> media.anime.v1.ListReleaseYearCountsRequest
-	36, // 44: media.anime.v1.AnimeService.ListTopStudios:input_type -> media.anime.v1.ListTopStudiosRequest
-	39, // 45: media.anime.v1.AnimeService.ListByFilter:input_type -> media.anime.v1.ListByFilterRequest
-	41, // 46: media.anime.v1.AnimeService.GetFilterCounts:input_type -> media.anime.v1.GetFilterCountsRequest
-	48, // 47: media.anime.v1.AnimeService.IncrementViewCount:input_type -> media.anime.v1.IncrementViewCountRequest
-	50, // 48: media.anime.v1.AnimeService.IncrementFavoriteCount:input_type -> media.anime.v1.IncrementFavoriteCountRequest
-	52, // 49: media.anime.v1.AnimeService.DecrementFavoriteCount:input_type -> media.anime.v1.DecrementFavoriteCountRequest
-	7,  // 50: media.anime.v1.AnimeService.GetByID:output_type -> media.anime.v1.GetByIDResponse
-	9,  // 51: media.anime.v1.AnimeService.ListByIDs:output_type -> media.anime.v1.ListByIDsResponse
-	11, // 52: media.anime.v1.AnimeService.ListAll:output_type -> media.anime.v1.ListAllResponse
-	13, // 53: media.anime.v1.AnimeService.ListByType:output_type -> media.anime.v1.ListByTypeResponse
-	15, // 54: media.anime.v1.AnimeService.ListByStudio:output_type -> media.anime.v1.ListByStudioResponse
-	17, // 55: media.anime.v1.AnimeService.ListBySeason:output_type -> media.anime.v1.ListBySeasonResponse
-	19, // 56: media.anime.v1.AnimeService.ListByYear:output_type -> media.anime.v1.ListByYearResponse
-	21, // 57: media.anime.v1.AnimeService.SearchByKeyword:output_type -> media.anime.v1.SearchByKeywordResponse
-	23, // 58: media.anime.v1.AnimeService.ListByOrder:output_type -> media.anime.v1.ListByOrderResponse
-	25, // 59: media.anime.v1.AnimeService.ListByTags:output_type -> media.anime.v1.ListByTagsResponse
-	27, // 60: media.anime.v1.AnimeService.Query:output_type -> media.anime.v1.QueryResponse
-	29, // 61: media.anime.v1.AnimeService.ListUsedTagIDs:output_type -> media.anime.v1.ListUsedTagIDsResponse
-	32, // 62: media.anime.v1.AnimeService.ListUsedTagCounts:output_type -> media.anime.v1.ListUsedTagCountsResponse
-	44, // 63: media.anime.v1.AnimeService.ListUsedSeasons:output_type -> media.anime.v1.ListUsedSeasonsResponse
-	47, // 64: media.anime.v1.AnimeService.ListUsedYears:output_type -> media.anime.v1.ListUsedYearsResponse
-	35, // 65: media.anime.v1.AnimeService.ListReleaseYearCounts:output_type -> media.anime.v1.ListReleaseYearCountsResponse
-	38, // 66: media.anime.v1.AnimeService.ListTopStudios:output_type -> media.anime.v1.ListTopStudiosResponse
-	40, // 67: media.anime.v1.AnimeService.ListByFilter:output_type -> media.anime.v1.ListByFilterResponse
-	42, // 68: media.anime.v1.AnimeService.GetFilterCounts:output_type -> media.anime.v1.GetFilterCountsResponse
-	49, // 69: media.anime.v1.AnimeService.IncrementViewCount:output_type -> media.anime.v1.IncrementViewCountResponse
-	51, // 70: media.anime.v1.AnimeService.IncrementFavoriteCount:output_type -> media.anime.v1.IncrementFavoriteCountResponse
-	53, // 71: media.anime.v1.AnimeService.DecrementFavoriteCount:output_type -> media.anime.v1.DecrementFavoriteCountResponse
-	50, // [50:72] is the sub-list for method output_type
-	28, // [28:50] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	55, // 23: media.anime.v1.ListTopStudiosRequest.order:type_name -> media.facet.v1.FacetOrder
+	54, // 24: media.anime.v1.StudioCount.latest_at:type_name -> google.protobuf.Timestamp
+	37, // 25: media.anime.v1.ListTopStudiosResponse.items:type_name -> media.anime.v1.StudioCount
+	56, // 26: media.anime.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
+	5,  // 27: media.anime.v1.ListByFilterResponse.page:type_name -> media.anime.v1.Page
+	57, // 28: media.anime.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
+	45, // 29: media.anime.v1.ListUsedSeasonsResponse.items:type_name -> media.anime.v1.SeasonCount
+	6,  // 30: media.anime.v1.AnimeService.GetByID:input_type -> media.anime.v1.GetByIDRequest
+	8,  // 31: media.anime.v1.AnimeService.ListByIDs:input_type -> media.anime.v1.ListByIDsRequest
+	10, // 32: media.anime.v1.AnimeService.ListAll:input_type -> media.anime.v1.ListAllRequest
+	12, // 33: media.anime.v1.AnimeService.ListByType:input_type -> media.anime.v1.ListByTypeRequest
+	14, // 34: media.anime.v1.AnimeService.ListByStudio:input_type -> media.anime.v1.ListByStudioRequest
+	16, // 35: media.anime.v1.AnimeService.ListBySeason:input_type -> media.anime.v1.ListBySeasonRequest
+	18, // 36: media.anime.v1.AnimeService.ListByYear:input_type -> media.anime.v1.ListByYearRequest
+	20, // 37: media.anime.v1.AnimeService.SearchByKeyword:input_type -> media.anime.v1.SearchByKeywordRequest
+	22, // 38: media.anime.v1.AnimeService.ListByOrder:input_type -> media.anime.v1.ListByOrderRequest
+	24, // 39: media.anime.v1.AnimeService.ListByTags:input_type -> media.anime.v1.ListByTagsRequest
+	26, // 40: media.anime.v1.AnimeService.Query:input_type -> media.anime.v1.QueryRequest
+	28, // 41: media.anime.v1.AnimeService.ListUsedTagIDs:input_type -> media.anime.v1.ListUsedTagIDsRequest
+	30, // 42: media.anime.v1.AnimeService.ListUsedTagCounts:input_type -> media.anime.v1.ListUsedTagCountsRequest
+	43, // 43: media.anime.v1.AnimeService.ListUsedSeasons:input_type -> media.anime.v1.ListUsedSeasonsRequest
+	46, // 44: media.anime.v1.AnimeService.ListUsedYears:input_type -> media.anime.v1.ListUsedYearsRequest
+	33, // 45: media.anime.v1.AnimeService.ListReleaseYearCounts:input_type -> media.anime.v1.ListReleaseYearCountsRequest
+	36, // 46: media.anime.v1.AnimeService.ListTopStudios:input_type -> media.anime.v1.ListTopStudiosRequest
+	39, // 47: media.anime.v1.AnimeService.ListByFilter:input_type -> media.anime.v1.ListByFilterRequest
+	41, // 48: media.anime.v1.AnimeService.GetFilterCounts:input_type -> media.anime.v1.GetFilterCountsRequest
+	48, // 49: media.anime.v1.AnimeService.IncrementViewCount:input_type -> media.anime.v1.IncrementViewCountRequest
+	50, // 50: media.anime.v1.AnimeService.IncrementFavoriteCount:input_type -> media.anime.v1.IncrementFavoriteCountRequest
+	52, // 51: media.anime.v1.AnimeService.DecrementFavoriteCount:input_type -> media.anime.v1.DecrementFavoriteCountRequest
+	7,  // 52: media.anime.v1.AnimeService.GetByID:output_type -> media.anime.v1.GetByIDResponse
+	9,  // 53: media.anime.v1.AnimeService.ListByIDs:output_type -> media.anime.v1.ListByIDsResponse
+	11, // 54: media.anime.v1.AnimeService.ListAll:output_type -> media.anime.v1.ListAllResponse
+	13, // 55: media.anime.v1.AnimeService.ListByType:output_type -> media.anime.v1.ListByTypeResponse
+	15, // 56: media.anime.v1.AnimeService.ListByStudio:output_type -> media.anime.v1.ListByStudioResponse
+	17, // 57: media.anime.v1.AnimeService.ListBySeason:output_type -> media.anime.v1.ListBySeasonResponse
+	19, // 58: media.anime.v1.AnimeService.ListByYear:output_type -> media.anime.v1.ListByYearResponse
+	21, // 59: media.anime.v1.AnimeService.SearchByKeyword:output_type -> media.anime.v1.SearchByKeywordResponse
+	23, // 60: media.anime.v1.AnimeService.ListByOrder:output_type -> media.anime.v1.ListByOrderResponse
+	25, // 61: media.anime.v1.AnimeService.ListByTags:output_type -> media.anime.v1.ListByTagsResponse
+	27, // 62: media.anime.v1.AnimeService.Query:output_type -> media.anime.v1.QueryResponse
+	29, // 63: media.anime.v1.AnimeService.ListUsedTagIDs:output_type -> media.anime.v1.ListUsedTagIDsResponse
+	32, // 64: media.anime.v1.AnimeService.ListUsedTagCounts:output_type -> media.anime.v1.ListUsedTagCountsResponse
+	44, // 65: media.anime.v1.AnimeService.ListUsedSeasons:output_type -> media.anime.v1.ListUsedSeasonsResponse
+	47, // 66: media.anime.v1.AnimeService.ListUsedYears:output_type -> media.anime.v1.ListUsedYearsResponse
+	35, // 67: media.anime.v1.AnimeService.ListReleaseYearCounts:output_type -> media.anime.v1.ListReleaseYearCountsResponse
+	38, // 68: media.anime.v1.AnimeService.ListTopStudios:output_type -> media.anime.v1.ListTopStudiosResponse
+	40, // 69: media.anime.v1.AnimeService.ListByFilter:output_type -> media.anime.v1.ListByFilterResponse
+	42, // 70: media.anime.v1.AnimeService.GetFilterCounts:output_type -> media.anime.v1.GetFilterCountsResponse
+	49, // 71: media.anime.v1.AnimeService.IncrementViewCount:output_type -> media.anime.v1.IncrementViewCountResponse
+	51, // 72: media.anime.v1.AnimeService.IncrementFavoriteCount:output_type -> media.anime.v1.IncrementFavoriteCountResponse
+	53, // 73: media.anime.v1.AnimeService.DecrementFavoriteCount:output_type -> media.anime.v1.DecrementFavoriteCountResponse
+	52, // [52:74] is the sub-list for method output_type
+	30, // [30:52] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_media_anime_v1_anime_proto_init() }

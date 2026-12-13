@@ -175,6 +175,8 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 var facetSource = shared.FacetSource{
 	Table: "clip", CoverExpr: "cover_url", YearExpr: "0",
 	VolumeExpr: "0", MakerExpr: "''", OrderExpr: defaultOrder,
+	// 最近更新按入库日: 短剧的发行日不可靠 (与配图按最新入库同一理由)。
+	LatestExpr: shared.CreatedAtSiteDateSQL,
 }
 
 // summarySource 维度页说明的取数列: 不给年份跨度 (理由同上); 一起出演的人从 actors 拆。

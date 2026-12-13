@@ -34,7 +34,7 @@ func checkReq(mediaType string) *connect.Request[favoritev1.CheckRequest] {
 // 显示了一个点了必报 400 的「收藏」。
 func TestCheck_白名单外回答不可收藏而不是报错(t *testing.T) {
 	called := false
-	api := NewAPI(checkOnlyService{called: &called})
+	api := NewAPI(checkOnlyService{called: &called}, nil)
 
 	for _, mt := range []string{"album", "song"} {
 		resp, err := api.Check(context.Background(), checkReq(mt))
@@ -53,7 +53,7 @@ func TestCheck_白名单外回答不可收藏而不是报错(t *testing.T) {
 // 阴性对照: 白名单内照常查库, favoritable=true 并带回真实收藏态。
 func TestCheck_白名单内照常查询(t *testing.T) {
 	called := false
-	api := NewAPI(checkOnlyService{called: &called, favorited: true})
+	api := NewAPI(checkOnlyService{called: &called, favorited: true}, nil)
 
 	resp, err := api.Check(context.Background(), checkReq(MediaTypeAnime))
 	if err != nil {
@@ -68,7 +68,7 @@ func TestCheck_白名单内照常查询(t *testing.T) {
 // 阴性对照: 白名单外的类型对访客同样回答 false (规则只有一处)。
 func TestCheck_访客只回答能不能收藏(t *testing.T) {
 	called := false
-	api := NewAPI(checkOnlyService{called: &called, favorited: true})
+	api := NewAPI(checkOnlyService{called: &called, favorited: true}, nil)
 
 	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: MediaTypeAnime, MediaId: 7})
 	resp, err := api.Check(context.Background(), req)
@@ -91,7 +91,7 @@ func TestCheck_访客只回答能不能收藏(t *testing.T) {
 // ⭐ 音声可收藏 (单位是单集: 一个 voice id), 与其它可收藏类型同一条路: 查库并带回收藏态。
 func TestCheck_音声可收藏(t *testing.T) {
 	called := false
-	api := NewAPI(checkOnlyService{called: &called, favorited: true})
+	api := NewAPI(checkOnlyService{called: &called, favorited: true}, nil)
 
 	resp, err := api.Check(context.Background(), checkReq("voice"))
 	if err != nil {
@@ -105,7 +105,7 @@ func TestCheck_音声可收藏(t *testing.T) {
 // 带了头但值不合法: 仍按 unauthenticated 拒绝 —— 「访客」只指没有头, ⛔ 不把坏头当访客放行。
 func TestCheck_坏用户头仍拒绝(t *testing.T) {
 	called := false
-	api := NewAPI(checkOnlyService{called: &called})
+	api := NewAPI(checkOnlyService{called: &called}, nil)
 	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: MediaTypeAnime, MediaId: 7})
 	req.Header().Set(MetadataKeyUserID, "not-a-uuid")
 	if _, err := api.Check(context.Background(), req); connect.CodeOf(err) != connect.CodeUnauthenticated {

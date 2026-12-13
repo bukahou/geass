@@ -2,6 +2,7 @@ package detail
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -14,12 +15,12 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态。
+// myState 并发取"我与这部作品的关系": 进度 + 收藏态 + 追番态 + 评分。
 //
-// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏」两项 (与人无关, 由 library / favorite 回答),
-// 作品页据此照常显示两个按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited。
+// ⭐ 访客 (免登录浏览) 没有"我": 只带「能不能追 / 能不能收藏 / 能不能打分」三项 (与人无关, 由 library / favorite 回答),
+// 作品页据此照常显示这些按钮, 访客点了去登录。⛔ 不查进度, 也不带 isFollowing / isFavorited / myRating。
 //
-// ⚠️ 两次调用【都可能失败】, 失败时整个 myState 省略而不是给默认值 ——
+// ⚠️ 每次调用【都可能失败】, 失败的那一块省略、全都取不到时整个 myState 省略, 而不是给默认值 ——
 // ⛔ 发一个"进度 0 / 未收藏"会把"查不到"显示成"没看过", 对用户是两件不同的事,
 // 而且续播位置错了会直接从头开始放。
 //
@@ -47,8 +48,11 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		canFav       *bool
 		follow       *bool
 		canFol       *bool
+		canRate      *bool
+		myRating     *int
+		ratingLevels *[]api.RatingLevel
 	)
-	wg.Add(3)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		if h.history == nil || visitor {
@@ -106,6 +110,41 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 			follow = &v
 		}
 	}()
+	// ⭐ 能不能打分 + 我的评分 —— 同一个模式: 「哪些类型可打分」只问 favorite (CheckRatings.rateable),
+	//   ⛔ 网关不另抄类型清单。访客由 favorite 只回答 rateable。
+	go func() {
+		defer wg.Done()
+		if h.favorite == nil {
+			return
+		}
+		r, err := h.favorite.CheckRatings(ctx, client.NewMediaRequest(ctx,
+			&favoritev1.CheckRatingsRequest{MediaType: down, MediaIds: []int64{id}}))
+		if err != nil {
+			shared.LogDegraded(ctx, "detail.myState.rating", err, "media_type", string(mt), "media_id", id)
+			return
+		}
+		c := r.Msg.GetRateable()
+		canRate = &c
+		if !c {
+			return
+		}
+		// 量词先按类型给 (音声「集」); 分库的量词要等作品资料, 由 relabelRatingNotes 补。
+		if lv := ratingLevelsOf(r.Msg.GetLevels(), shared.WorkMeasureWord(mt, "")); lv != nil {
+			ratingLevels = lv
+		} else {
+			// 能打分却没给档位 (下游版本不一致): 省略星级说明, ⛔ 不在这里补一份门槛。
+			shared.LogDegraded(ctx, "detail.myState.ratingLevels", errNoRatingLevels, "media_type", string(mt), "media_id", id)
+		}
+		if visitor {
+			return
+		}
+		for _, x := range r.Msg.GetRatings() {
+			if x.GetMediaId() == id {
+				v := int(x.GetStars())
+				myRating = &v
+			}
+		}
+	}()
 	wg.Wait()
 
 	var byEpisode map[int32]*historyv1.EpisodeProgress
@@ -116,8 +155,8 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		}
 	}
 
-	if item == nil && canFav == nil && canFol == nil && !progressDown {
-		// 三边都没拿到、也没有要告诉客户端的故障 → 整个省略。
+	if item == nil && canFav == nil && canFol == nil && canRate == nil && !progressDown {
+		// 各块都没拿到、也没有要告诉客户端的故障 → 整个省略。
 		return nil, byEpisode
 	}
 	s := &api.MyMediaState{}
@@ -137,6 +176,15 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	}
 	if follow != nil {
 		s.IsFollowing = follow
+	}
+	if canRate != nil {
+		s.CanRate = canRate
+	}
+	if myRating != nil {
+		s.MyRating = myRating
+	}
+	if ratingLevels != nil {
+		s.RatingLevels = ratingLevels
 	}
 	if item != nil {
 		p := item.GetProgressPercent()
@@ -160,6 +208,46 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	return s, byEpisode
 }
 
+// ratingNotRecommendedNote 打了「不再推荐」那几档时的说明, 量词随作品 (音声「这一集」、喊麦「这一首」)。
+// 哪几档由 favorite 定 (RatingLevel.not_recommended), 这里只给叫法; 量词只从 shared.WorkMeasureWord 取。
+func ratingNotRecommendedNote(measureWord string) string {
+	return "以后不再推荐这一" + measureWord
+}
+
+var errNoRatingLevels = errors.New("favorite 说能打分却没给评分档位")
+
+// ratingLevelsOf favorite 的评分档位 → 契约 (原样翻译, 挂上叫法, 量词 measureWord); 没给档位时 nil。
+func ratingLevelsOf(levels []*favoritev1.RatingLevel, measureWord string) *[]api.RatingLevel {
+	if len(levels) == 0 {
+		return nil
+	}
+	out := make([]api.RatingLevel, 0, len(levels))
+	for _, l := range levels {
+		lv := api.RatingLevel{Stars: int(l.GetStars())}
+		if l.GetNotRecommended() {
+			note := ratingNotRecommendedNote(measureWord)
+			lv.Note = &note
+		}
+		out = append(out, lv)
+	}
+	return &out
+}
+
+// relabelRatingNotes 按作品所在的库重写说明里的量词 (喊麦「这一首」)。
+// myState 与作品资料并发取, 取 myState 时还不知道是哪个库, 所以在两者都回来后补这一步。
+// 只改已带说明的档 (= favorite 说不再推荐的那几档), ⛔ 不在这里判断哪几档该带。
+func relabelRatingNotes(s *api.MyMediaState, measureWord string) {
+	if s == nil || s.RatingLevels == nil {
+		return
+	}
+	for i := range *s.RatingLevels {
+		if (*s.RatingLevels)[i].Note != nil {
+			note := ratingNotRecommendedNote(measureWord)
+			(*s.RatingLevels)[i].Note = &note
+		}
+	}
+}
+
 // attachEpisodeProgress 把各集的进度挂到对应的那一集上 (按集号对上); 没有记录的集不挂。
 // 只做形状映射: 是否看完、剩余秒数都是 history 算好的, ⛔ 这里不重算。
 func attachEpisodeProgress(eps []api.Episode, byEpisode map[int32]*historyv1.EpisodeProgress) {
@@ -168,22 +256,7 @@ func attachEpisodeProgress(eps []api.Episode, byEpisode map[int32]*historyv1.Epi
 	}
 	for i := range eps {
 		if p := byEpisode[int32(eps[i].Num)]; p != nil {
-			eps[i].MyProgress = episodeProgressOf(p)
+			eps[i].MyProgress = shared.EpisodeProgressOf(p)
 		}
 	}
-}
-
-// episodeProgressOf history 的一集进度 → 契约 (各集的 myProgress 与各卷卡片的 myProgress 同一个形状)。
-// 只做形状映射: 是否看完、剩余秒数都是 history 算好的, ⛔ 这里不重算; 时长未知时下游不设剩余, 这里照样省略。
-func episodeProgressOf(p *historyv1.EpisodeProgress) *api.EpisodeProgress {
-	mp := &api.EpisodeProgress{
-		IsCompleted:     p.GetIsCompleted(),
-		WatchedSeconds:  int(p.GetWatchDuration()),
-		ProgressPercent: p.GetProgressPercent(),
-	}
-	if p.RemainingSeconds != nil {
-		v := int(p.GetRemainingSeconds())
-		mp.RemainingSeconds = &v
-	}
-	return mp
 }

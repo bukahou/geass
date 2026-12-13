@@ -4,6 +4,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // mapper.go: GORM model → proto message。
@@ -24,8 +25,9 @@ func voiceToProto(v *Voice) *voicev1.Voice {
 		DurationSec: v.DurationSec,
 		VoiceType:   v.VoiceType,
 	}
+	// created_at 是 datetime, 存的是 UTC 墙上时间 (与视频各表同一约定, 见 shared.DatetimeUTC); 按 JST 直接转会早 9 小时。
 	if !v.CreatedAt.IsZero() {
-		out.CreatedAt = timestamppb.New(v.CreatedAt)
+		out.CreatedAt = timestamppb.New(shared.DatetimeUTC(v.CreatedAt))
 	}
 	return out
 }

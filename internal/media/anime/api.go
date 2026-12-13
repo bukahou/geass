@@ -243,13 +243,17 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[anim
 
 // ListTopStudios 作品最多的几个工作室 (带配图)。
 func (a *API) ListTopStudios(ctx context.Context, req *connect.Request[animev1.ListTopStudiosRequest]) (*connect.Response[animev1.ListTopStudiosResponse], error) {
-	rows, err := a.svc.ListTopStudios(ctx, int(req.Msg.GetLimit()))
+	order, err := shared.FacetOrderFromProto(req.Msg.GetOrder())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	rows, err := a.svc.ListTopStudios(ctx, int(req.Msg.GetLimit()), order)
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
 	}
 	items := make([]*animev1.StudioCount, 0, len(rows))
 	for _, r := range rows {
-		items = append(items, &animev1.StudioCount{Studio: r.Studio, Count: int32(r.Count), ImageUrl: r.Image})
+		items = append(items, &animev1.StudioCount{Studio: r.Studio, Count: int32(r.Count), ImageUrl: r.Image, LatestAt: shared.OptTimestamp(r.Latest)})
 	}
 	return connect.NewResponse(&animev1.ListTopStudiosResponse{Items: items}), nil
 }

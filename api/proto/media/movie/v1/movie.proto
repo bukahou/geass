@@ -167,7 +167,7 @@ message YearCount {
 }
 message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
 
-// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。
 // 支持 DIM_DIRECTOR / DIM_ACTOR / DIM_COUNTRY, 其余 InvalidArgument。
 //
 // ⭐ 三列都是逗号多值, 拆开 (去两侧空白、同一格重复的只算一次) 后每个取值各记一部;
@@ -179,6 +179,8 @@ message ListFacetStatsRequest {
   int32 limit = 2;
   // 非空时只留取值包含它的 (不分大小写), 搜索用。
   string keyword = 3;
+  // 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+  media.facet.v1.FacetOrder order = 4;
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 

@@ -7,6 +7,8 @@ syntax = "proto3";
 
 package media.facet.v1;
 
+import "google/protobuf/timestamp.proto";
+
 // Dim 维度。哪个类型支持哪几个由该类型的服务决定, 不支持的组合返回 InvalidArgument。
 enum Dim {
   DIM_UNSPECIFIED = 0;
@@ -22,6 +24,17 @@ enum Dim {
   DIM_DIRECTOR = 8; // movie 导演 (逗号多值)
   DIM_COUNTRY = 9;  // movie 国家 / 地区 (逗号多值, ISO 3166 码) / drama 国家 / 地区 (单值)
   DIM_LABEL = 10;   // av / uraanime 品牌 (レーベル, 与厂牌 / 制作是两个维度)
+}
+
+// FacetOrder 维度取值统计 (ListFacetStats / anime ListTopStudios) 的顺序。都是全序, 两次请求顺序一致。
+// 不认识的值 → InvalidArgument (⛔ 不当成默认顺序, 那样调用方看不出顺序没生效)。
+enum FacetOrder {
+  // 不给 = COUNT (加这个字段之前的调用方)。
+  FACET_ORDER_UNSPECIFIED = 0;
+  // 部数从多到少: count DESC, value ASC。
+  FACET_ORDER_COUNT = 1;
+  // 最近更新: latest_at DESC (这个取值下一部有日期的都没有 → 排最后), 同日 count DESC, 再 value ASC。
+  FACET_ORDER_LATEST = 2;
 }
 
 // FacetStat 维度的一个取值: 作品数 + 配图; 系列另带前三卷封面、制作与年份跨度。
@@ -42,6 +55,10 @@ message FacetStat {
   // 年份跨度 (发行年); 0 = 这些作品都不知道发行日。
   int32 first_year = 6;
   int32 last_year = 7;
+  // 这个取值下最新一部的日期 (与 count 同一批作品; 精确到日, 是 JST 当天 00:00)。哪一列由类型定:
+  // 发布日靠得住的 (anime / movie / drama / av / uraanime) 用发布日, threed / clip (发布日不可靠) 与 voice (没有发布日) 用入库日。
+  // 不给 = 这些作品都没有这个日期。
+  google.protobuf.Timestamp latest_at = 8;
 }
 
 // NameCount 一个名字 (厂牌 / 一起出演的人) 与作品数。

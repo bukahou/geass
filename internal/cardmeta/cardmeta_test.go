@@ -38,8 +38,8 @@ func Test副标题_nil输入是全零值(t *testing.T) {
 	}
 }
 
-// 七类视频的入库时刻都取自下游的 created_at (原样, 换算在 media); 音声不给。
-func Test入库时刻_七类视频给音声不给(t *testing.T) {
+// 七类视频与音声的入库时刻都取自下游的 created_at (原样, 换算在 media)。
+func Test入库时刻_七类视频与音声都给(t *testing.T) {
 	at := timestamppb.New(time.Date(2026, 12, 7, 5, 36, 23, 0, time.UTC))
 	cases := map[string]Meta{
 		"anime":     Anime(&animev1.Anime{CreatedAt: at}),
@@ -49,14 +49,12 @@ func Test入库时刻_七类视频给音声不给(t *testing.T) {
 		"ura_anime": UraAnime(&uraanimev1.UraAnime{CreatedAt: at}),
 		"threed":    Threed(&threedv1.Threed{CreatedAt: at}),
 		"clip":      Clip(&clipv1.Clip{CreatedAt: at}),
+		"voice":     Voice(&voicev1.Voice{CreatedAt: at}),
 	}
 	for name, m := range cases {
 		if m.AddedAt == nil || !m.AddedAt.AsTime().Equal(at.AsTime()) {
 			t.Errorf("%s: 入库时刻应为 %v, 实际 %v", name, at.AsTime(), m.AddedAt)
 		}
-	}
-	if m := Voice(&voicev1.Voice{CreatedAt: at}); m.AddedAt != nil {
-		t.Errorf("音声不给入库时刻, 实际 %v", m.AddedAt)
 	}
 }
 

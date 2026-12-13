@@ -1563,7 +1563,7 @@ func (x *ListStudiosResponse) GetNoStudioSeriesCount() int32 {
 	return 0
 }
 
-// ListFacetStats: 维度取值 + 作品数, (count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
+// ListFacetStats: 维度取值 + 作品数, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
 // ⚠️ 音声没有封面也没有发行日: image_url 恒为空串, 年份跨度恒为 0。
 type ListFacetStatsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -1571,7 +1571,9 @@ type ListFacetStatsRequest struct {
 	Limit   int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`    // <=0 = 全部
 	Keyword string                 `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"` // 非空时只留取值包含它的 (不分大小写)
 	// 可选: 只数这一类的作品 (每集按自己的类型); 空串 = 不过滤。值不校验, 不存在的类型得到空列表。
-	VoiceType     string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	VoiceType string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	// 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+	Order         v1.FacetOrder `protobuf:"varint,5,opt,name=order,proto3,enum=media.facet.v1.FacetOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1632,6 +1634,13 @@ func (x *ListFacetStatsRequest) GetVoiceType() string {
 		return x.VoiceType
 	}
 	return ""
+}
+
+func (x *ListFacetStatsRequest) GetOrder() v1.FacetOrder {
+	if x != nil {
+		return x.Order
+	}
+	return v1.FacetOrder(0)
 }
 
 type ListFacetStatsResponse struct {
@@ -2302,6 +2311,270 @@ func (x *ShuffleResponse) GetSeed() string {
 	return ""
 }
 
+// ListCatalog: 一类音声【全部各集】的筛选素材, 每集一条, 按 id 正序 (library 的组合筛选在内存里合并个人记录用)。
+//
+// ⭐ 匹配规则留在本服务, 只把结果交出去: 作者已按「、」拆开 (拆法同 ListByAuthor), 成系列已按 /series 的门槛判好
+// (in_series 与 ListByOrderRequest.singles_only 互补)。调用方只做集合比较, ⛔ 不另写拆法或门槛。
+type ListCatalogRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 必填: audio_drama / hanmai (每集按自己的类型, 同 ListByOrderRequest.voice_type); 空串 = InvalidArgument。
+	// 值不校验, 不存在的类型得到空列表。
+	VoiceType     string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogRequest) Reset() {
+	*x = ListCatalogRequest{}
+	mi := &file_media_voice_v1_voice_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogRequest) ProtoMessage() {}
+
+func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_media_voice_v1_voice_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogRequest.ProtoReflect.Descriptor instead.
+func (*ListCatalogRequest) Descriptor() ([]byte, []int) {
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ListCatalogRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
+}
+
+type CatalogEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 时长 (秒); 0 = 不知道。
+	DurationSec int32 `protobuf:"varint,2,opt,name=duration_sec,json=durationSec,proto3" json:"duration_sec,omitempty"`
+	// 入库时刻; 库里没有时缺失。
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// 作者串按「、」拆开的各位 (按库里的顺序, 去掉空名); 没有作者为空。
+	Authors []string `protobuf:"bytes,4,rep,name=authors,proto3" json:"authors,omitempty"`
+	// 挂的标签 id, 升序; 一个都没挂为空。
+	TagIds []int64 `protobuf:"varint,5,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	// 是不是成系列 (所在的 (出品方, 系列名) 有两集以上, 各集不论类型都算 —— 同 singles_only 的口径)。
+	InSeries      bool `protobuf:"varint,6,opt,name=in_series,json=inSeries,proto3" json:"in_series,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogEntry) Reset() {
+	*x = CatalogEntry{}
+	mi := &file_media_voice_v1_voice_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogEntry) ProtoMessage() {}
+
+func (x *CatalogEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_media_voice_v1_voice_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogEntry.ProtoReflect.Descriptor instead.
+func (*CatalogEntry) Descriptor() ([]byte, []int) {
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *CatalogEntry) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *CatalogEntry) GetDurationSec() int32 {
+	if x != nil {
+		return x.DurationSec
+	}
+	return 0
+}
+
+func (x *CatalogEntry) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *CatalogEntry) GetAuthors() []string {
+	if x != nil {
+		return x.Authors
+	}
+	return nil
+}
+
+func (x *CatalogEntry) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+func (x *CatalogEntry) GetInSeries() bool {
+	if x != nil {
+		return x.InSeries
+	}
+	return false
+}
+
+// CatalogSeries 这一类的一个系列 —— 与 ListSeries(voice_type) 同一份清单 (成系列 = 两集以上, 类型看第一集, 顺序同 ListSeries)。
+type CatalogSeries struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 出品方; 没有为空串。系列的身份 = (出品方, 系列名)。
+	Studio string `protobuf:"bytes,2,opt,name=studio,proto3" json:"studio,omitempty"`
+	// 第一集的作者串 (原样, 同 ListSeries 的 author)。
+	Author string `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
+	// 各集 id, 顺序同作品页「同一系列」(集号正序, 没有集号的排最后, 同集号按 id); 含别的类型的集。
+	EpisodeIds    []int64 `protobuf:"varint,4,rep,packed,name=episode_ids,json=episodeIds,proto3" json:"episode_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogSeries) Reset() {
+	*x = CatalogSeries{}
+	mi := &file_media_voice_v1_voice_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogSeries) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogSeries) ProtoMessage() {}
+
+func (x *CatalogSeries) ProtoReflect() protoreflect.Message {
+	mi := &file_media_voice_v1_voice_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogSeries.ProtoReflect.Descriptor instead.
+func (*CatalogSeries) Descriptor() ([]byte, []int) {
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *CatalogSeries) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CatalogSeries) GetStudio() string {
+	if x != nil {
+		return x.Studio
+	}
+	return ""
+}
+
+func (x *CatalogSeries) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *CatalogSeries) GetEpisodeIds() []int64 {
+	if x != nil {
+		return x.EpisodeIds
+	}
+	return nil
+}
+
+type ListCatalogResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*CatalogEntry        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 这一类的系列清单 (个数 = /browse/voice/series?voiceType= 的条数)。
+	Series        []*CatalogSeries `protobuf:"bytes,2,rep,name=series,proto3" json:"series,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCatalogResponse) Reset() {
+	*x = ListCatalogResponse{}
+	mi := &file_media_voice_v1_voice_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCatalogResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCatalogResponse) ProtoMessage() {}
+
+func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_media_voice_v1_voice_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCatalogResponse.ProtoReflect.Descriptor instead.
+func (*ListCatalogResponse) Descriptor() ([]byte, []int) {
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListCatalogResponse) GetItems() []*CatalogEntry {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListCatalogResponse) GetSeries() []*CatalogSeries {
+	if x != nil {
+		return x.Series
+	}
+	return nil
+}
+
 var File_media_voice_v1_voice_proto protoreflect.FileDescriptor
 
 const file_media_voice_v1_voice_proto_rawDesc = "" +
@@ -2418,13 +2691,14 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x13ListStudiosResponse\x120\n" +
 	"\x05items\x18\x01 \x03(\v2\x1a.media.voice.v1.StudioStatR\x05items\x12/\n" +
 	"\x14no_studio_work_count\x18\x02 \x01(\x05R\x11noStudioWorkCount\x123\n" +
-	"\x16no_studio_series_count\x18\x03 \x01(\x05R\x13noStudioSeriesCount\"\x8d\x01\n" +
+	"\x16no_studio_series_count\x18\x03 \x01(\x05R\x13noStudioSeriesCount\"\xbf\x01\n" +
 	"\x15ListFacetStatsRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
 	"\akeyword\x18\x03 \x01(\tR\akeyword\x12\x1d\n" +
 	"\n" +
-	"voice_type\x18\x04 \x01(\tR\tvoiceType\"I\n" +
+	"voice_type\x18\x04 \x01(\tR\tvoiceType\x120\n" +
+	"\x05order\x18\x05 \x01(\x0e2\x1a.media.facet.v1.FacetOrderR\x05order\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
 	"\x16GetFacetSummaryRequest\x12%\n" +
@@ -2467,11 +2741,31 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
 	"nextCursor\x12\x12\n" +
-	"\x04seed\x18\x03 \x01(\tR\x04seed*E\n" +
+	"\x04seed\x18\x03 \x01(\tR\x04seed\"3\n" +
+	"\x12ListCatalogRequest\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x01 \x01(\tR\tvoiceType\"\xcc\x01\n" +
+	"\fCatalogEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12!\n" +
+	"\fduration_sec\x18\x02 \x01(\x05R\vdurationSec\x129\n" +
+	"\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x18\n" +
+	"\aauthors\x18\x04 \x03(\tR\aauthors\x12\x17\n" +
+	"\atag_ids\x18\x05 \x03(\x03R\x06tagIds\x12\x1b\n" +
+	"\tin_series\x18\x06 \x01(\bR\binSeries\"t\n" +
+	"\rCatalogSeries\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06studio\x18\x02 \x01(\tR\x06studio\x12\x16\n" +
+	"\x06author\x18\x03 \x01(\tR\x06author\x12\x1f\n" +
+	"\vepisode_ids\x18\x04 \x03(\x03R\n" +
+	"episodeIds\"\x80\x01\n" +
+	"\x13ListCatalogResponse\x122\n" +
+	"\x05items\x18\x01 \x03(\v2\x1c.media.voice.v1.CatalogEntryR\x05items\x125\n" +
+	"\x06series\x18\x02 \x03(\v2\x1d.media.voice.v1.CatalogSeriesR\x06series*E\n" +
 	"\n" +
 	"OrderField\x12\x1b\n" +
 	"\x17ORDER_FIELD_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x012\x82\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x012\xda\n" +
 	"\n" +
 	"\fVoiceService\x12J\n" +
 	"\aGetByID\x12\x1e.media.voice.v1.GetByIDRequest\x1a\x1f.media.voice.v1.GetByIDResponse\x12P\n" +
@@ -2489,7 +2783,8 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\n" +
 	"ListByTags\x12!.media.voice.v1.ListByTagsRequest\x1a\".media.voice.v1.ListByTagsResponse\x12h\n" +
 	"\x11ListUsedTagCounts\x12(.media.voice.v1.ListUsedTagCountsRequest\x1a).media.voice.v1.ListUsedTagCountsResponse\x12J\n" +
-	"\aShuffle\x12\x1e.media.voice.v1.ShuffleRequest\x1a\x1f.media.voice.v1.ShuffleResponseB\xaf\x01\n" +
+	"\aShuffle\x12\x1e.media.voice.v1.ShuffleRequest\x1a\x1f.media.voice.v1.ShuffleResponse\x12V\n" +
+	"\vListCatalog\x12\".media.voice.v1.ListCatalogRequest\x1a#.media.voice.v1.ListCatalogResponseB\xaf\x01\n" +
 	"\x12com.media.voice.v1B\n" +
 	"VoiceProtoP\x01Z3github.com/bukahou/geass/gen/media/voice/v1;voicev1\xa2\x02\x03MVX\xaa\x02\x0eMedia.Voice.V1\xca\x02\x0eMedia\\Voice\\V1\xe2\x02\x1aMedia\\Voice\\V1\\GPBMetadata\xea\x02\x10Media::Voice::V1b\x06proto3"
 
@@ -2506,7 +2801,7 @@ func file_media_voice_v1_voice_proto_rawDescGZIP() []byte {
 }
 
 var file_media_voice_v1_voice_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_voice_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_media_voice_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
 var file_media_voice_v1_voice_proto_goTypes = []any{
 	(OrderField)(0),                   // 0: media.voice.v1.OrderField
 	(*Voice)(nil),                     // 1: media.voice.v1.Voice
@@ -2545,13 +2840,18 @@ var file_media_voice_v1_voice_proto_goTypes = []any{
 	(*ListUsedTagCountsResponse)(nil), // 34: media.voice.v1.ListUsedTagCountsResponse
 	(*ShuffleRequest)(nil),            // 35: media.voice.v1.ShuffleRequest
 	(*ShuffleResponse)(nil),           // 36: media.voice.v1.ShuffleResponse
-	(*timestamppb.Timestamp)(nil),     // 37: google.protobuf.Timestamp
-	(v1.Dim)(0),                       // 38: media.facet.v1.Dim
-	(*v1.FacetStat)(nil),              // 39: media.facet.v1.FacetStat
-	(*v1.FacetSummary)(nil),           // 40: media.facet.v1.FacetSummary
+	(*ListCatalogRequest)(nil),        // 37: media.voice.v1.ListCatalogRequest
+	(*CatalogEntry)(nil),              // 38: media.voice.v1.CatalogEntry
+	(*CatalogSeries)(nil),             // 39: media.voice.v1.CatalogSeries
+	(*ListCatalogResponse)(nil),       // 40: media.voice.v1.ListCatalogResponse
+	(*timestamppb.Timestamp)(nil),     // 41: google.protobuf.Timestamp
+	(v1.Dim)(0),                       // 42: media.facet.v1.Dim
+	(v1.FacetOrder)(0),                // 43: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),              // 44: media.facet.v1.FacetStat
+	(*v1.FacetSummary)(nil),           // 45: media.facet.v1.FacetSummary
 }
 var file_media_voice_v1_voice_proto_depIdxs = []int32{
-	37, // 0: media.voice.v1.Voice.created_at:type_name -> google.protobuf.Timestamp
+	41, // 0: media.voice.v1.Voice.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: media.voice.v1.VoiceDetail.voice:type_name -> media.voice.v1.Voice
 	1,  // 2: media.voice.v1.Page.items:type_name -> media.voice.v1.Voice
 	2,  // 3: media.voice.v1.GetByIDResponse.detail:type_name -> media.voice.v1.VoiceDetail
@@ -2566,47 +2866,53 @@ var file_media_voice_v1_voice_proto_depIdxs = []int32{
 	18, // 12: media.voice.v1.ListSeriesResponse.groups:type_name -> media.voice.v1.SeriesGroup
 	21, // 13: media.voice.v1.StudioStat.seasons:type_name -> media.voice.v1.SeasonStat
 	22, // 14: media.voice.v1.ListStudiosResponse.items:type_name -> media.voice.v1.StudioStat
-	38, // 15: media.voice.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	39, // 16: media.voice.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	38, // 17: media.voice.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
-	40, // 18: media.voice.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
-	3,  // 19: media.voice.v1.SearchByKeywordResponse.page:type_name -> media.voice.v1.Page
-	3,  // 20: media.voice.v1.ListByTagsResponse.page:type_name -> media.voice.v1.Page
-	33, // 21: media.voice.v1.ListUsedTagCountsResponse.items:type_name -> media.voice.v1.TagCount
-	1,  // 22: media.voice.v1.ShuffleResponse.items:type_name -> media.voice.v1.Voice
-	4,  // 23: media.voice.v1.VoiceService.GetByID:input_type -> media.voice.v1.GetByIDRequest
-	6,  // 24: media.voice.v1.VoiceService.ListByIDs:input_type -> media.voice.v1.ListByIDsRequest
-	8,  // 25: media.voice.v1.VoiceService.ListByOrder:input_type -> media.voice.v1.ListByOrderRequest
-	10, // 26: media.voice.v1.VoiceService.ListBySeries:input_type -> media.voice.v1.ListBySeriesRequest
-	12, // 27: media.voice.v1.VoiceService.ListByAuthor:input_type -> media.voice.v1.ListByAuthorRequest
-	14, // 28: media.voice.v1.VoiceService.ListAuthorOthers:input_type -> media.voice.v1.ListAuthorOthersRequest
-	16, // 29: media.voice.v1.VoiceService.ListSeries:input_type -> media.voice.v1.ListSeriesRequest
-	20, // 30: media.voice.v1.VoiceService.ListStudios:input_type -> media.voice.v1.ListStudiosRequest
-	24, // 31: media.voice.v1.VoiceService.ListFacetStats:input_type -> media.voice.v1.ListFacetStatsRequest
-	26, // 32: media.voice.v1.VoiceService.GetFacetSummary:input_type -> media.voice.v1.GetFacetSummaryRequest
-	28, // 33: media.voice.v1.VoiceService.SearchByKeyword:input_type -> media.voice.v1.SearchByKeywordRequest
-	30, // 34: media.voice.v1.VoiceService.ListByTags:input_type -> media.voice.v1.ListByTagsRequest
-	32, // 35: media.voice.v1.VoiceService.ListUsedTagCounts:input_type -> media.voice.v1.ListUsedTagCountsRequest
-	35, // 36: media.voice.v1.VoiceService.Shuffle:input_type -> media.voice.v1.ShuffleRequest
-	5,  // 37: media.voice.v1.VoiceService.GetByID:output_type -> media.voice.v1.GetByIDResponse
-	7,  // 38: media.voice.v1.VoiceService.ListByIDs:output_type -> media.voice.v1.ListByIDsResponse
-	9,  // 39: media.voice.v1.VoiceService.ListByOrder:output_type -> media.voice.v1.ListByOrderResponse
-	11, // 40: media.voice.v1.VoiceService.ListBySeries:output_type -> media.voice.v1.ListBySeriesResponse
-	13, // 41: media.voice.v1.VoiceService.ListByAuthor:output_type -> media.voice.v1.ListByAuthorResponse
-	15, // 42: media.voice.v1.VoiceService.ListAuthorOthers:output_type -> media.voice.v1.ListAuthorOthersResponse
-	19, // 43: media.voice.v1.VoiceService.ListSeries:output_type -> media.voice.v1.ListSeriesResponse
-	23, // 44: media.voice.v1.VoiceService.ListStudios:output_type -> media.voice.v1.ListStudiosResponse
-	25, // 45: media.voice.v1.VoiceService.ListFacetStats:output_type -> media.voice.v1.ListFacetStatsResponse
-	27, // 46: media.voice.v1.VoiceService.GetFacetSummary:output_type -> media.voice.v1.GetFacetSummaryResponse
-	29, // 47: media.voice.v1.VoiceService.SearchByKeyword:output_type -> media.voice.v1.SearchByKeywordResponse
-	31, // 48: media.voice.v1.VoiceService.ListByTags:output_type -> media.voice.v1.ListByTagsResponse
-	34, // 49: media.voice.v1.VoiceService.ListUsedTagCounts:output_type -> media.voice.v1.ListUsedTagCountsResponse
-	36, // 50: media.voice.v1.VoiceService.Shuffle:output_type -> media.voice.v1.ShuffleResponse
-	37, // [37:51] is the sub-list for method output_type
-	23, // [23:37] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	42, // 15: media.voice.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
+	43, // 16: media.voice.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	44, // 17: media.voice.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	42, // 18: media.voice.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
+	45, // 19: media.voice.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
+	3,  // 20: media.voice.v1.SearchByKeywordResponse.page:type_name -> media.voice.v1.Page
+	3,  // 21: media.voice.v1.ListByTagsResponse.page:type_name -> media.voice.v1.Page
+	33, // 22: media.voice.v1.ListUsedTagCountsResponse.items:type_name -> media.voice.v1.TagCount
+	1,  // 23: media.voice.v1.ShuffleResponse.items:type_name -> media.voice.v1.Voice
+	41, // 24: media.voice.v1.CatalogEntry.created_at:type_name -> google.protobuf.Timestamp
+	38, // 25: media.voice.v1.ListCatalogResponse.items:type_name -> media.voice.v1.CatalogEntry
+	39, // 26: media.voice.v1.ListCatalogResponse.series:type_name -> media.voice.v1.CatalogSeries
+	4,  // 27: media.voice.v1.VoiceService.GetByID:input_type -> media.voice.v1.GetByIDRequest
+	6,  // 28: media.voice.v1.VoiceService.ListByIDs:input_type -> media.voice.v1.ListByIDsRequest
+	8,  // 29: media.voice.v1.VoiceService.ListByOrder:input_type -> media.voice.v1.ListByOrderRequest
+	10, // 30: media.voice.v1.VoiceService.ListBySeries:input_type -> media.voice.v1.ListBySeriesRequest
+	12, // 31: media.voice.v1.VoiceService.ListByAuthor:input_type -> media.voice.v1.ListByAuthorRequest
+	14, // 32: media.voice.v1.VoiceService.ListAuthorOthers:input_type -> media.voice.v1.ListAuthorOthersRequest
+	16, // 33: media.voice.v1.VoiceService.ListSeries:input_type -> media.voice.v1.ListSeriesRequest
+	20, // 34: media.voice.v1.VoiceService.ListStudios:input_type -> media.voice.v1.ListStudiosRequest
+	24, // 35: media.voice.v1.VoiceService.ListFacetStats:input_type -> media.voice.v1.ListFacetStatsRequest
+	26, // 36: media.voice.v1.VoiceService.GetFacetSummary:input_type -> media.voice.v1.GetFacetSummaryRequest
+	28, // 37: media.voice.v1.VoiceService.SearchByKeyword:input_type -> media.voice.v1.SearchByKeywordRequest
+	30, // 38: media.voice.v1.VoiceService.ListByTags:input_type -> media.voice.v1.ListByTagsRequest
+	32, // 39: media.voice.v1.VoiceService.ListUsedTagCounts:input_type -> media.voice.v1.ListUsedTagCountsRequest
+	35, // 40: media.voice.v1.VoiceService.Shuffle:input_type -> media.voice.v1.ShuffleRequest
+	37, // 41: media.voice.v1.VoiceService.ListCatalog:input_type -> media.voice.v1.ListCatalogRequest
+	5,  // 42: media.voice.v1.VoiceService.GetByID:output_type -> media.voice.v1.GetByIDResponse
+	7,  // 43: media.voice.v1.VoiceService.ListByIDs:output_type -> media.voice.v1.ListByIDsResponse
+	9,  // 44: media.voice.v1.VoiceService.ListByOrder:output_type -> media.voice.v1.ListByOrderResponse
+	11, // 45: media.voice.v1.VoiceService.ListBySeries:output_type -> media.voice.v1.ListBySeriesResponse
+	13, // 46: media.voice.v1.VoiceService.ListByAuthor:output_type -> media.voice.v1.ListByAuthorResponse
+	15, // 47: media.voice.v1.VoiceService.ListAuthorOthers:output_type -> media.voice.v1.ListAuthorOthersResponse
+	19, // 48: media.voice.v1.VoiceService.ListSeries:output_type -> media.voice.v1.ListSeriesResponse
+	23, // 49: media.voice.v1.VoiceService.ListStudios:output_type -> media.voice.v1.ListStudiosResponse
+	25, // 50: media.voice.v1.VoiceService.ListFacetStats:output_type -> media.voice.v1.ListFacetStatsResponse
+	27, // 51: media.voice.v1.VoiceService.GetFacetSummary:output_type -> media.voice.v1.GetFacetSummaryResponse
+	29, // 52: media.voice.v1.VoiceService.SearchByKeyword:output_type -> media.voice.v1.SearchByKeywordResponse
+	31, // 53: media.voice.v1.VoiceService.ListByTags:output_type -> media.voice.v1.ListByTagsResponse
+	34, // 54: media.voice.v1.VoiceService.ListUsedTagCounts:output_type -> media.voice.v1.ListUsedTagCountsResponse
+	36, // 55: media.voice.v1.VoiceService.Shuffle:output_type -> media.voice.v1.ShuffleResponse
+	40, // 56: media.voice.v1.VoiceService.ListCatalog:output_type -> media.voice.v1.ListCatalogResponse
+	42, // [42:57] is the sub-list for method output_type
+	27, // [27:42] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_media_voice_v1_voice_proto_init() }
@@ -2622,7 +2928,7 @@ func file_media_voice_v1_voice_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_voice_v1_voice_proto_rawDesc), len(file_media_voice_v1_voice_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   36,
+			NumMessages:   40,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

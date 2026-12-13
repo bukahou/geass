@@ -388,6 +388,24 @@ func (e FacetField) Valid() bool {
 	}
 }
 
+// Defines values for FacetOrder.
+const (
+	FacetOrderCount  FacetOrder = "count"
+	FacetOrderLatest FacetOrder = "latest"
+)
+
+// Valid indicates whether the value is a known member of the FacetOrder enum.
+func (e FacetOrder) Valid() bool {
+	switch e {
+	case FacetOrderCount:
+		return true
+	case FacetOrderLatest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FeaturedKind.
 const (
 	FeaturedKindRecent   FeaturedKind = "recent"
@@ -511,6 +529,246 @@ func (e UserStatus) Valid() bool {
 	case UserStatusBanned:
 		return true
 	case UserStatusInactive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceDurationRange.
+const (
+	VoiceDurationRangeLong     VoiceDurationRange = "long"
+	VoiceDurationRangeMedium   VoiceDurationRange = "medium"
+	VoiceDurationRangeShort    VoiceDurationRange = "short"
+	VoiceDurationRangeVeryLong VoiceDurationRange = "veryLong"
+)
+
+// Valid indicates whether the value is a known member of the VoiceDurationRange enum.
+func (e VoiceDurationRange) Valid() bool {
+	switch e {
+	case VoiceDurationRangeLong:
+		return true
+	case VoiceDurationRangeMedium:
+		return true
+	case VoiceDurationRangeShort:
+		return true
+	case VoiceDurationRangeVeryLong:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceHomeEntryKey.
+const (
+	VoiceHomeEntryKeyAll         VoiceHomeEntryKey = "all"
+	VoiceHomeEntryKeyAuthors     VoiceHomeEntryKey = "authors"
+	VoiceHomeEntryKeyFavorites   VoiceHomeEntryKey = "favorites"
+	VoiceHomeEntryKeyHighlyRated VoiceHomeEntryKey = "highlyRated"
+	VoiceHomeEntryKeySeries      VoiceHomeEntryKey = "series"
+	VoiceHomeEntryKeyTags        VoiceHomeEntryKey = "tags"
+	VoiceHomeEntryKeyUnplayed    VoiceHomeEntryKey = "unplayed"
+)
+
+// Valid indicates whether the value is a known member of the VoiceHomeEntryKey enum.
+func (e VoiceHomeEntryKey) Valid() bool {
+	switch e {
+	case VoiceHomeEntryKeyAll:
+		return true
+	case VoiceHomeEntryKeyAuthors:
+		return true
+	case VoiceHomeEntryKeyFavorites:
+		return true
+	case VoiceHomeEntryKeyHighlyRated:
+		return true
+	case VoiceHomeEntryKeySeries:
+		return true
+	case VoiceHomeEntryKeyTags:
+		return true
+	case VoiceHomeEntryKeyUnplayed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceHomePicker.
+const (
+	VoiceHomePickerAuthor VoiceHomePicker = "author"
+	VoiceHomePickerTag    VoiceHomePicker = "tag"
+)
+
+// Valid indicates whether the value is a known member of the VoiceHomePicker enum.
+func (e VoiceHomePicker) Valid() bool {
+	switch e {
+	case VoiceHomePickerAuthor:
+		return true
+	case VoiceHomePickerTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceHomeShelfKind.
+const (
+	VoiceHomeShelfKindAuthor           VoiceHomeShelfKind = "author"
+	VoiceHomeShelfKindHighlyRated      VoiceHomeShelfKind = "highlyRated"
+	VoiceHomeShelfKindTag              VoiceHomeShelfKind = "tag"
+	VoiceHomeShelfKindUnfinishedSeries VoiceHomeShelfKind = "unfinishedSeries"
+	VoiceHomeShelfKindUnplayedShort    VoiceHomeShelfKind = "unplayedShort"
+)
+
+// Valid indicates whether the value is a known member of the VoiceHomeShelfKind enum.
+func (e VoiceHomeShelfKind) Valid() bool {
+	switch e {
+	case VoiceHomeShelfKindAuthor:
+		return true
+	case VoiceHomeShelfKindHighlyRated:
+		return true
+	case VoiceHomeShelfKindTag:
+		return true
+	case VoiceHomeShelfKindUnfinishedSeries:
+		return true
+	case VoiceHomeShelfKindUnplayedShort:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceHomeTargetKind.
+const (
+	VoiceHomeTargetKindPicker     VoiceHomeTargetKind = "picker"
+	VoiceHomeTargetKindQuery      VoiceHomeTargetKind = "query"
+	VoiceHomeTargetKindSeriesList VoiceHomeTargetKind = "seriesList"
+)
+
+// Valid indicates whether the value is a known member of the VoiceHomeTargetKind enum.
+func (e VoiceHomeTargetKind) Valid() bool {
+	switch e {
+	case VoiceHomeTargetKindPicker:
+		return true
+	case VoiceHomeTargetKindQuery:
+		return true
+	case VoiceHomeTargetKindSeriesList:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceListenStatus.
+const (
+	VoiceListenStatusCompleted  VoiceListenStatus = "completed"
+	VoiceListenStatusInProgress VoiceListenStatus = "inProgress"
+	VoiceListenStatusUnplayed   VoiceListenStatus = "unplayed"
+)
+
+// Valid indicates whether the value is a known member of the VoiceListenStatus enum.
+func (e VoiceListenStatus) Valid() bool {
+	switch e {
+	case VoiceListenStatusCompleted:
+		return true
+	case VoiceListenStatusInProgress:
+		return true
+	case VoiceListenStatusUnplayed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceQueryOrder.
+const (
+	VoiceQueryOrderAddedDesc      VoiceQueryOrder = "addedDesc"
+	VoiceQueryOrderDurationAsc    VoiceQueryOrder = "durationAsc"
+	VoiceQueryOrderLastPlayedDesc VoiceQueryOrder = "lastPlayedDesc"
+	VoiceQueryOrderMyRatingDesc   VoiceQueryOrder = "myRatingDesc"
+	VoiceQueryOrderRandom         VoiceQueryOrder = "random"
+)
+
+// Valid indicates whether the value is a known member of the VoiceQueryOrder enum.
+func (e VoiceQueryOrder) Valid() bool {
+	switch e {
+	case VoiceQueryOrderAddedDesc:
+		return true
+	case VoiceQueryOrderDurationAsc:
+		return true
+	case VoiceQueryOrderLastPlayedDesc:
+		return true
+	case VoiceQueryOrderMyRatingDesc:
+		return true
+	case VoiceQueryOrderRandom:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceRatingRange.
+const (
+	VoiceRatingRangeStars3Up VoiceRatingRange = "stars3Up"
+	VoiceRatingRangeStars4Up VoiceRatingRange = "stars4Up"
+	VoiceRatingRangeStars5   VoiceRatingRange = "stars5"
+	VoiceRatingRangeUnrated  VoiceRatingRange = "unrated"
+)
+
+// Valid indicates whether the value is a known member of the VoiceRatingRange enum.
+func (e VoiceRatingRange) Valid() bool {
+	switch e {
+	case VoiceRatingRangeStars3Up:
+		return true
+	case VoiceRatingRangeStars4Up:
+		return true
+	case VoiceRatingRangeStars5:
+		return true
+	case VoiceRatingRangeUnrated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceSeriesKind.
+const (
+	VoiceSeriesKindSeries VoiceSeriesKind = "series"
+	VoiceSeriesKindSingle VoiceSeriesKind = "single"
+)
+
+// Valid indicates whether the value is a known member of the VoiceSeriesKind enum.
+func (e VoiceSeriesKind) Valid() bool {
+	switch e {
+	case VoiceSeriesKindSeries:
+		return true
+	case VoiceSeriesKindSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VoiceTodayReason.
+const (
+	VoiceTodayReasonHeardBefore VoiceTodayReason = "heardBefore"
+	VoiceTodayReasonPlayedToday VoiceTodayReason = "playedToday"
+	VoiceTodayReasonRated       VoiceTodayReason = "rated"
+	VoiceTodayReasonUnfinished  VoiceTodayReason = "unfinished"
+	VoiceTodayReasonUnplayed    VoiceTodayReason = "unplayed"
+)
+
+// Valid indicates whether the value is a known member of the VoiceTodayReason enum.
+func (e VoiceTodayReason) Valid() bool {
+	switch e {
+	case VoiceTodayReasonHeardBefore:
+		return true
+	case VoiceTodayReasonPlayedToday:
+		return true
+	case VoiceTodayReasonRated:
+		return true
+	case VoiceTodayReasonUnfinished:
+		return true
+	case VoiceTodayReasonUnplayed:
 		return true
 	default:
 		return false
@@ -1529,6 +1787,20 @@ type Facet struct {
 // ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
 
+// FacetOrder top-facets 的顺序。count = 部数从多到少 (默认) · latest = 最近更新 (最新一部的日期从新到旧)。
+// ⭐ 命名 schema 的理由同 BrowseYearUnit (iOS 生成器只对命名枚举做未知值兜底)。
+type FacetOrder string
+
+// FacetOrderOption defines model for FacetOrderOption.
+type FacetOrderOption struct {
+	// Key top-facets 的顺序。count = 部数从多到少 (默认) · latest = 最近更新 (最新一部的日期从新到旧)。
+	// ⭐ 命名 schema 的理由同 BrowseYearUnit (iOS 生成器只对命名枚举做未知值兜底)。
+	Key FacetOrder `json:"key"`
+
+	// Label 展示用中文名, 如「部数最多」(音声「集数最多」、喊麦「首数最多」)「最近更新」
+	Label string `json:"label"`
+}
+
 // FacetSummary 维度页的说明 (见 /browse/facet-summary)。没有的项省略。
 type FacetSummary struct {
 	// CoStars 一起出演过的人 (最多 8 位, 不含自己, count DESC, name ASC)
@@ -1600,6 +1872,12 @@ type FacetValueCount struct {
 
 	// LastYear 同上, 最晚的发行年。
 	LastYear *int `json:"lastYear,omitempty"`
+
+	// LatestDate 这个取值下最新一部的日期, 'YYYY-MM-DD' (JST 日期; 与 count 是同一批作品)。两种顺序都给; 这些作品都没有这个日期时省略。
+	// 哪一列由类型定: anime / movie / drama / av / uraanime 是发布日, threed / clip / voice 是入库日 (见 top-facets 的说明)。
+	// 入库日 = 入库时刻 (卡片的 addedAt) 按 JST 取的日期 —— 与客户端按 JST 显示 addedAt 的日期一致; 按日比较也用它。
+	// ⚠️ 与 releaseDate 同一个理由刻意用普通字符串而不是 format: date。
+	LatestDate *string `json:"latestDate,omitempty"`
 
 	// Maker 仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。
 	Maker *string `json:"maker,omitempty"`
@@ -1733,8 +2011,10 @@ type LyricsFormat string
 // 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 type MediaCard struct {
 	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
-	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
-	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 与 voice (按集, 一集一个时刻) 一律给;
+	// 其余类型 (album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡;
+	// 音声另含 /browse/voice/query、/browse/voice/home 各块)。
 	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
 	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
 	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
@@ -1937,8 +2217,10 @@ type MediaDetail struct {
 	// MyState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 	// 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 	// 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
-	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow 两项 (与人无关): 作品页照常显示「收藏」「追番」,
-	// 点了去登录; 进度、isFavorited、isFollowing 对访客一律缺失。
+	// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
+	// 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
+	// ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
+	// ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
 	MyState *MyMediaState `json:"myState,omitempty"`
 
 	// ReleaseDate 发售 / 首播日期, 'YYYY-MM-DD' (按 JST 解释)。未知时省略。
@@ -2077,8 +2359,10 @@ type MediaType string
 // MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 // 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
-// ⭐ 访客 (未登录) 只有 canFavorite / canFollow 两项 (与人无关): 作品页照常显示「收藏」「追番」,
-// 点了去登录; 进度、isFavorited、isFollowing 对访客一律缺失。
+// ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
+// 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
+// ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
+// ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
 type MyMediaState struct {
 	// CanFavorite 这部作品能不能「收藏」(规则在 favorite 服务: 白名单; 专辑 / 歌曲不可收藏)。
 	// ⭐ 客户端据此决定显不显示「收藏」按钮, ⛔ 不要自己维护一份可收藏类型清单。
@@ -2090,6 +2374,11 @@ type MyMediaState struct {
 	// 取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
 	CanFollow *bool `json:"canFollow,omitempty"`
 
+	// CanRate 这部作品能不能「打分」(规则在 favorite 服务; 目前只有 voice 可打分)。
+	// ⭐ 客户端据此决定显不显示评分控件, ⛔ 不要自己维护一份可打分类型清单。
+	// 访客也带 (点了去登录)。取不到 (favorite 调用失败) 时缺失 —— 客户端按「不显示」处理。
+	CanRate *bool `json:"canRate,omitempty"`
+
 	// Episode 上次看到第几集
 	Episode     *int  `json:"episode,omitempty"`
 	IsCompleted *bool `json:"isCompleted,omitempty"`
@@ -2098,13 +2387,25 @@ type MyMediaState struct {
 	IsFavorited *bool `json:"isFavorited,omitempty"`
 
 	// IsFollowing 仅 canFollow 为 true 时出现
-	IsFollowing     *bool    `json:"isFollowing,omitempty"`
-	ProgressPercent *float64 `json:"progressPercent,omitempty"`
+	IsFollowing *bool `json:"isFollowing,omitempty"`
+
+	// MyRating 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	MyRating        *RatingStars `json:"myRating,omitempty"`
+	ProgressPercent *float64     `json:"progressPercent,omitempty"`
 
 	// ProgressUnavailable 进度这一次取不到 (history 调用失败) 时为 true, 其余情况缺失。
 	// ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
 	// ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。
 	ProgressUnavailable *bool `json:"progressUnavailable,omitempty"`
+
+	// RatingLevels 评分控件的每一星 (从低到高, 一星一项), 仅 canRate 为 true 时出现。
+	// ⭐ 选到几星就显示那一项的 note (没有 note 的不显示说明); 星数范围与哪几档带说明都由服务端定,
+	// ⛔ 客户端不写死门槛、不为显示说明再发请求。
+	// 规则只在 favorite 服务一处: 带 note 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
+	// 音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它; 筛选里明确选了评分档、或别的顺序时照常出现。
+	// 取不到 (favorite 调用失败, 或下游没给档位) 时缺失, 客户端不显示说明。
+	RatingLevels *[]RatingLevel `json:"ratingLevels,omitempty"`
 
 	// RemainingSeconds 续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
 	// 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
@@ -2315,6 +2616,27 @@ type ProgressResult struct {
 	ProgressPercent float64 `json:"progressPercent"`
 }
 
+// RatingInput PUT /me/ratings/{mediaType}/{id} 的请求体
+type RatingInput struct {
+	// Stars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	Stars RatingStars `json:"stars"`
+}
+
+// RatingLevel 评分控件的一星 (myState.ratingLevels 的一项)。
+type RatingLevel struct {
+	// Note 选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。
+	Note *string `json:"note,omitempty"`
+
+	// Stars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	Stars RatingStars `json:"stars"`
+}
+
+// RatingStars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+type RatingStars = int
+
 // RelatedGroup defines model for RelatedGroup.
 type RelatedGroup struct {
 	// Facet 点 chip 时把它原样交给 /browse/by-facet, 客户端不用自己拼。
@@ -2437,8 +2759,10 @@ type SongLyrics struct {
 // SpotlightCard defines model for SpotlightCard.
 type SpotlightCard struct {
 	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
-	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
-	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 与 voice (按集, 一集一个时刻) 一律给;
+	// 其余类型 (album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡;
+	// 音声另含 /browse/voice/query、/browse/voice/home 各块)。
 	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
 	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
 	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
@@ -2788,6 +3112,355 @@ type UraanimeSeriesPage struct {
 // UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 type UserStatus string
 
+// VoiceAuthorChoices 作者条件 (单选)。
+type VoiceAuthorChoices struct {
+	// Items 这一库的作者 (按全部各集算), count 倒序、同数按名字正序; count 可以是 0。
+	Items []VoiceAuthorOption `json:"items"`
+
+	// Label 条件名 (与作品页同一个叫法)
+	Label string `json:"label"`
+
+	// MeasureWord 作者人数的量词 (拼「共 12 位作者」)
+	MeasureWord string `json:"measureWord"`
+}
+
+// VoiceAuthorOption defines model for VoiceAuthorOption.
+type VoiceAuthorOption struct {
+	Count int `json:"count"`
+
+	// Name 原样作为 query 的 author
+	Name string `json:"name"`
+}
+
+// VoiceContinueListening 接着听 —— 这个库里听了一半的, 最近听过在前。
+type VoiceContinueListening struct {
+	// All /browse/voice/query 的条件 (全部 AND) + 顺序 + 翻页。语义与 400 条件见该端点。
+	All VoiceQueryInput `json:"all"`
+
+	// Items 前几集 (数量由服务端定); 没有听了一半的时为空数组。每项的 myProgress 必有。
+	Items []VoiceQueryItem `json:"items"`
+
+	// Title 标题, 如「接着听」
+	Title string `json:"title"`
+
+	// Total 听了一半的一共几集 (= 用 all 调 /browse/voice/query 的 total)
+	Total int `json:"total"`
+}
+
+// VoiceDurationChoices 时长档 (单选; 由短到长, count 0 也给)。
+type VoiceDurationChoices struct {
+	Items []VoiceDurationRangeOption `json:"items"`
+	Label string                     `json:"label"`
+}
+
+// VoiceDurationRange 时长档, 由短到长; 边界 (秒) 与叫法以 /browse/voice/filter-options 的 durations 为准, ⛔ 客户端不按名字推边界。
+// 命名 schema 的理由同 BrowseYearUnit。
+type VoiceDurationRange string
+
+// VoiceDurationRangeOption 一个时长档 = 时长落在 [minSeconds, maxSeconds) 里的集 (没有 maxSeconds = 没有上限); 时长未知的不落任何一档。
+type VoiceDurationRangeOption struct {
+	Count int `json:"count"`
+
+	// Key 时长档, 由短到长; 边界 (秒) 与叫法以 /browse/voice/filter-options 的 durations 为准, ⛔ 客户端不按名字推边界。
+	// 命名 schema 的理由同 BrowseYearUnit。
+	Key VoiceDurationRange `json:"key"`
+
+	// Label 展示用, 由边界生成 (如「15–30 分钟」)
+	Label string `json:"label"`
+
+	// MaxSeconds 不含; 最长那一档省略
+	MaxSeconds *int `json:"maxSeconds,omitempty"`
+	MinSeconds int  `json:"minSeconds"`
+}
+
+// VoiceFavoriteChoice 「只看收藏」(开关; query 的 favoritesOnly)。
+type VoiceFavoriteChoice struct {
+	Count int `json:"count"`
+
+	// Label 条件名
+	Label string `json:"label"`
+
+	// OptionLabel 开关上的字, 如「只看收藏」
+	OptionLabel string `json:"optionLabel"`
+}
+
+// VoiceFilterOptions /browse/voice/query 的筛选条怎么画。各 count 的口径见 /browse/voice/filter-options; label / measureWord 是服务端给的叫法, 客户端照用。
+type VoiceFilterOptions struct {
+	// Authors 作者条件 (单选)。
+	Authors VoiceAuthorChoices `json:"authors"`
+
+	// CountMeasureWord 各 count 的量词 (拼「共 12 集」), 按库 —— 音声「集」、喊麦「首」(与 /browse/voice/home 的量词同一来源)。
+	CountMeasureWord string `json:"countMeasureWord"`
+
+	// Durations 时长档 (单选; 由短到长, count 0 也给)。
+	Durations VoiceDurationChoices `json:"durations"`
+
+	// Favorites 「只看收藏」(开关; query 的 favoritesOnly)。
+	Favorites VoiceFavoriteChoice `json:"favorites"`
+
+	// ListenStatuses 收听状态 (单选; 固定三项、这个顺序, count 0 也给)。
+	ListenStatuses VoiceListenStatusChoices `json:"listenStatuses"`
+
+	// Orders 可选顺序 (显示顺序); 第一个是默认 (= query 不带 order 时)。
+	Orders []VoiceOrderOption `json:"orders"`
+
+	// Ratings 评分档 (单选; 固定四项、这个顺序, count 0 也给)。
+	Ratings VoiceRatingChoices `json:"ratings"`
+
+	// SeriesKinds 系列里的 / 单篇 (单选; 固定这两项、这个顺序, count 0 也给)。
+	SeriesKinds VoiceSeriesKindChoices `json:"seriesKinds"`
+
+	// Tags 标签条件 (多选 AND, 与「没有标签」互斥)。
+	Tags VoiceTagChoices `json:"tags"`
+
+	// Total 不加任何条件、按默认顺序 (随机) 时 query 的 total。
+	Total int `json:"total"`
+
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType VoiceType `json:"voiceType"`
+}
+
+// VoiceHome 音声页的四块 (/browse/voice/home)。各块的口径见该端点。
+type VoiceHome struct {
+	// ContinueListening 接着听 —— 这个库里听了一半的, 最近听过在前。
+	ContinueListening VoiceContinueListening `json:"continueListening"`
+
+	// Date 「今天」的当地日期 YYYY-MM-DD (按 timeZone)。
+	Date string `json:"date"`
+
+	// Entries 入口条, 显示顺序 (全部 · 没听过 · 收藏 · 高分 · 系列 · 作者 · 标签)。
+	// ⭐ 「标签」那一格按数据出: 这个库至少一半的集挂了标签才有 (目前喊麦没有); 没有时整格不出现, 客户端照数组画, ⛔ 不补空格。
+	Entries []VoiceHomeEntry `json:"entries"`
+
+	// Seed 这一次随机栏目的种子; 「换一批」时原样带回, 栏目就不变。
+	Seed string `json:"seed"`
+
+	// Shelves 随机栏目, 显示顺序 (目前最多 3 条; 有内容的才出现)。
+	Shelves []VoiceHomeShelf `json:"shelves"`
+
+	// TimeZone 实际用的时区 (IANA 名; 请求没传时是 Asia/Tokyo)。
+	TimeZone string `json:"timeZone"`
+
+	// Today 今天的一批。
+	Today VoiceTodayBatch `json:"today"`
+
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType VoiceType `json:"voiceType"`
+}
+
+// VoiceHomeEntry 入口条的一格 (拼「全部 584 集」= label + count + measureWord)。count 的口径见 /browse/voice/home。
+type VoiceHomeEntry struct {
+	Count int `json:"count"`
+
+	// Key all = 全部 · unplayed = 没听过 · favorites = 收藏 · highlyRated = 高分 (4 星以上) · series = 系列 · authors = 作者 · tags = 标签。命名 schema 的理由同 BrowseYearUnit。
+	Key   VoiceHomeEntryKey `json:"key"`
+	Label string            `json:"label"`
+
+	// MeasureWord 量词: 按集数的格 (全部 / 没听过 / 收藏 / 高分) 按库 —— 音声「集」、喊麦「首」(与今天的一批同一来源); 系列「个」、作者「位」、标签「个」
+	MeasureWord string `json:"measureWord"`
+
+	// Target 一格 / 一条「全部」点进去去哪。voiceType 恒给 (= 这一页的库)。
+	Target VoiceHomeTarget `json:"target"`
+}
+
+// VoiceHomeEntryKey all = 全部 · unplayed = 没听过 · favorites = 收藏 · highlyRated = 高分 (4 星以上) · series = 系列 · authors = 作者 · tags = 标签。命名 schema 的理由同 BrowseYearUnit。
+type VoiceHomeEntryKey string
+
+// VoiceHomePicker author = 作者 (filter-options 的 authors) · tag = 标签 (filter-options 的 tags)。命名 schema 的理由同 BrowseYearUnit。
+type VoiceHomePicker string
+
+// VoiceHomeShelf 一条随机栏目。按集的栏目用 items, 「没听完的系列」用 series (另一个为空数组)。
+type VoiceHomeShelf struct {
+	// All 「全部」点进去去哪; 省略 = 这条栏目没有「全部」(目前只有「没听完的系列」)。
+	All *VoiceHomeTarget `json:"all,omitempty"`
+
+	// Items 按集的栏目抽出的几集 (= 用 all 调 /browse/voice/query 第一页的开头); 系列栏目为空数组。
+	Items []VoiceQueryItem `json:"items"`
+
+	// Kind unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
+	// tag = 某个标签 · author = 某位作者 (前三种有内容才出现; 不够 3 条时从标签与作者里随机补)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+	Kind VoiceHomeShelfKind `json:"kind"`
+
+	// Series 「没听完的系列」抽出的几个系列; 别的栏目为空数组。
+	Series []VoiceSeriesProgress `json:"series"`
+
+	// Title 标题, 照用 (如「没听过 · 30 分钟以内」「标签 · 纯爱」「作者 · 小烟」)
+	Title string `json:"title"`
+
+	// Total 符合这条栏目的一共几集 (系列栏目: 几个系列)
+	Total int `json:"total"`
+}
+
+// VoiceHomeShelfKind unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
+// tag = 某个标签 · author = 某位作者 (前三种有内容才出现; 不够 3 条时从标签与作者里随机补)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+type VoiceHomeShelfKind string
+
+// VoiceHomeTarget 一格 / 一条「全部」点进去去哪。voiceType 恒给 (= 这一页的库)。
+type VoiceHomeTarget struct {
+	// Kind 点进去去哪: query = 「全部音声」(/browse/voice/query) 带上 query 的条件 ·
+	// picker = 「全部音声」并打开 picker 那一维的选择 (选项来自 /browse/voice/filter-options) ·
+	// seriesList = 系列清单 (/browse/voice/series?voiceType=)。命名 schema 的理由同 BrowseYearUnit。
+	Kind VoiceHomeTargetKind `json:"kind"`
+
+	// Picker author = 作者 (filter-options 的 authors) · tag = 标签 (filter-options 的 tags)。命名 schema 的理由同 BrowseYearUnit。
+	Picker *VoiceHomePicker `json:"picker,omitempty"`
+
+	// Query kind = query 时给 —— 原样作为 /browse/voice/query 的请求体 (第一页; 没有 cursor / limit)。
+	Query *VoiceQueryInput `json:"query,omitempty"`
+
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType VoiceType `json:"voiceType"`
+}
+
+// VoiceHomeTargetKind 点进去去哪: query = 「全部音声」(/browse/voice/query) 带上 query 的条件 ·
+// picker = 「全部音声」并打开 picker 那一维的选择 (选项来自 /browse/voice/filter-options) ·
+// seriesList = 系列清单 (/browse/voice/series?voiceType=)。命名 schema 的理由同 BrowseYearUnit。
+type VoiceHomeTargetKind string
+
+// VoiceListenStatus unplayed = 没听过 (没有播放记录) · inProgress = 听了一半 (有记录没听完) · completed = 听完 (history 判定)。命名 schema 的理由同 BrowseYearUnit。
+type VoiceListenStatus string
+
+// VoiceListenStatusChoices 收听状态 (单选; 固定三项、这个顺序, count 0 也给)。
+type VoiceListenStatusChoices struct {
+	Items []VoiceListenStatusOption `json:"items"`
+	Label string                    `json:"label"`
+}
+
+// VoiceListenStatusOption defines model for VoiceListenStatusOption.
+type VoiceListenStatusOption struct {
+	Count int `json:"count"`
+
+	// Key unplayed = 没听过 (没有播放记录) · inProgress = 听了一半 (有记录没听完) · completed = 听完 (history 判定)。命名 schema 的理由同 BrowseYearUnit。
+	Key   VoiceListenStatus `json:"key"`
+	Label string            `json:"label"`
+}
+
+// VoiceOrderOption defines model for VoiceOrderOption.
+type VoiceOrderOption struct {
+	// Key /browse/voice/query 的顺序 (语义见该端点): random = 随机 · addedDesc = 最近入库 · durationAsc = 时长从短到长 ·
+	// myRatingDesc = 我的评分 · lastPlayedDesc = 最近听过。可选项、默认与叫法以 /browse/voice/filter-options 的 orders 为准。
+	// ⭐ 响应里的枚举一律是命名 schema (理由同 BrowseYearUnit)。
+	Key VoiceQueryOrder `json:"key"`
+
+	// Label 展示用中文名, 如「随机」
+	Label string `json:"label"`
+}
+
+// VoiceQueryInput /browse/voice/query 的条件 (全部 AND) + 顺序 + 翻页。语义与 400 条件见该端点。
+type VoiceQueryInput struct {
+	// Author 作者 (一位), 原样用 filter-options 的 authors[].name。
+	Author *string `json:"author,omitempty"`
+
+	// Cursor 上一页响应的 nextCursor, 原样带回; 翻页时 voiceType、条件与 order 要与取上一页时相同 (limit 可以换)。
+	Cursor *string `json:"cursor,omitempty"`
+
+	// Duration 时长档, 由短到长; 边界 (秒) 与叫法以 /browse/voice/filter-options 的 durations 为准, ⛔ 客户端不按名字推边界。
+	// 命名 schema 的理由同 BrowseYearUnit。
+	Duration *VoiceDurationRange `json:"duration,omitempty"`
+
+	// Durations 时长档多选, 落在其中任一档 (OR); 重复的只算一次。与 duration 二选一 (同时给 → 400)。
+	Durations *[]VoiceDurationRange `json:"durations,omitempty"`
+
+	// FavoritesOnly true = 只看我收藏了的。false 与不给相同。
+	FavoritesOnly *bool `json:"favoritesOnly,omitempty"`
+	Limit         *int  `json:"limit,omitempty"`
+
+	// ListenStatus unplayed = 没听过 (没有播放记录) · inProgress = 听了一半 (有记录没听完) · completed = 听完 (history 判定)。命名 schema 的理由同 BrowseYearUnit。
+	ListenStatus *VoiceListenStatus `json:"listenStatus,omitempty"`
+
+	// NoTags true = 只要一个标签都没挂的。false 与不给相同。
+	NoTags *bool `json:"noTags,omitempty"`
+
+	// Order /browse/voice/query 的顺序 (语义见该端点): random = 随机 · addedDesc = 最近入库 · durationAsc = 时长从短到长 ·
+	// myRatingDesc = 我的评分 · lastPlayedDesc = 最近听过。可选项、默认与叫法以 /browse/voice/filter-options 的 orders 为准。
+	// ⭐ 响应里的枚举一律是命名 schema (理由同 BrowseYearUnit)。
+	Order *VoiceQueryOrder `json:"order,omitempty"`
+
+	// Rating stars5 = 5 星 · stars4Up = 4 星以上 · stars3Up = 3 星以上 · unrated = 没打分 (按我的评分)。命名 schema 的理由同 BrowseYearUnit。
+	Rating *VoiceRatingRange `json:"rating,omitempty"`
+
+	// Seed 随机种子, 只有 order = random (或不给 order) 时收。不透明字符串, 原样带回响应里的 seed, ⛔ 客户端不要解析。
+	Seed *string `json:"seed,omitempty"`
+
+	// SeriesKind series = 系列里的 (所在系列两集以上) · single = 单篇。命名 schema 的理由同 BrowseYearUnit。
+	SeriesKind *VoiceSeriesKind `json:"seriesKind,omitempty"`
+
+	// TagIds 标签 id, 同时挂着全部这些 (AND); 重复的只算一次。与 noTags 互斥。
+	TagIds *[]int64 `json:"tagIds,omitempty"`
+
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType VoiceType `json:"voiceType"`
+}
+
+// VoiceQueryItem 组合筛选的一行 = 一集的卡片 + 我的状态。
+type VoiceQueryItem struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card MediaCard `json:"card"`
+
+	// IsFavorited 我收藏了没有
+	IsFavorited bool `json:"isFavorited"`
+
+	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
+	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+	// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+	MyProgress *EpisodeProgress `json:"myProgress,omitempty"`
+
+	// MyRating 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	MyRating *RatingStars `json:"myRating,omitempty"`
+}
+
+// VoiceQueryOrder /browse/voice/query 的顺序 (语义见该端点): random = 随机 · addedDesc = 最近入库 · durationAsc = 时长从短到长 ·
+// myRatingDesc = 我的评分 · lastPlayedDesc = 最近听过。可选项、默认与叫法以 /browse/voice/filter-options 的 orders 为准。
+// ⭐ 响应里的枚举一律是命名 schema (理由同 BrowseYearUnit)。
+type VoiceQueryOrder string
+
+// VoiceQueryPage /browse/voice/query 的一页。items[].myProgress 只在这一集有播放记录时出现 (⛔ 不是「进度 0」); myRating 只在打过分时出现。
+type VoiceQueryPage struct {
+	// Items 按 order 排好的各集 (⛔ 客户端不重排)。
+	Items []VoiceQueryItem `json:"items"`
+
+	// NextCursor 还有下一页时给 (原样作为 cursor 带回); 没有下一页时【省略】。
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Order /browse/voice/query 的顺序 (语义见该端点): random = 随机 · addedDesc = 最近入库 · durationAsc = 时长从短到长 ·
+	// myRatingDesc = 我的评分 · lastPlayedDesc = 最近听过。可选项、默认与叫法以 /browse/voice/filter-options 的 orders 为准。
+	// ⭐ 响应里的枚举一律是命名 schema (理由同 BrowseYearUnit)。
+	Order VoiceQueryOrder `json:"order"`
+
+	// Seed 随机顺序时这一轮的种子 (第一页没传时由服务端生成); 其余顺序省略。
+	Seed *string `json:"seed,omitempty"`
+
+	// Total 符合全部条件的集数 (随机顺序按不出 1–2 星之后算 = 这一轮实际会翻到的集数); ⛔ 不要把各页的条数加起来。
+	Total int `json:"total"`
+}
+
+// VoiceRatingChoices 评分档 (单选; 固定四项、这个顺序, count 0 也给)。
+type VoiceRatingChoices struct {
+	Items []VoiceRatingRangeOption `json:"items"`
+	Label string                   `json:"label"`
+}
+
+// VoiceRatingRange stars5 = 5 星 · stars4Up = 4 星以上 · stars3Up = 3 星以上 · unrated = 没打分 (按我的评分)。命名 schema 的理由同 BrowseYearUnit。
+type VoiceRatingRange string
+
+// VoiceRatingRangeOption defines model for VoiceRatingRangeOption.
+type VoiceRatingRangeOption struct {
+	Count int `json:"count"`
+
+	// Key stars5 = 5 星 · stars4Up = 4 星以上 · stars3Up = 3 星以上 · unrated = 没打分 (按我的评分)。命名 schema 的理由同 BrowseYearUnit。
+	Key   VoiceRatingRange `json:"key"`
+	Label string           `json:"label"`
+}
+
 // VoiceSeasonCount defines model for VoiceSeasonCount.
 type VoiceSeasonCount struct {
 	// SeasonNo 季号 (出品方内), 原样作为 seasonNo 参数
@@ -2829,6 +3502,48 @@ type VoiceSeriesGroup struct {
 	SeasonNo *int `json:"seasonNo,omitempty"`
 
 	// Studio 出品方; 没有出品方的组省略。
+	Studio *string `json:"studio,omitempty"`
+}
+
+// VoiceSeriesKind series = 系列里的 (所在系列两集以上) · single = 单篇。命名 schema 的理由同 BrowseYearUnit。
+type VoiceSeriesKind string
+
+// VoiceSeriesKindChoices 系列里的 / 单篇 (单选; 固定这两项、这个顺序, count 0 也给)。
+type VoiceSeriesKindChoices struct {
+	Items []VoiceSeriesKindOption `json:"items"`
+	Label string                  `json:"label"`
+}
+
+// VoiceSeriesKindOption defines model for VoiceSeriesKindOption.
+type VoiceSeriesKindOption struct {
+	Count int `json:"count"`
+
+	// Key series = 系列里的 (所在系列两集以上) · single = 单篇。命名 schema 的理由同 BrowseYearUnit。
+	Key   VoiceSeriesKind `json:"key"`
+	Label string          `json:"label"`
+}
+
+// VoiceSeriesProgress 一个系列 + 我听到哪 (听了几集 / 共几集、各集是否听完)。
+type VoiceSeriesProgress struct {
+	// Author 第一集的作者 (原样的拼接串, ⛔ 客户端不切分); 没有就省略
+	Author *string `json:"author,omitempty"`
+
+	// CompletedCount 听完了几集 (听完由 history 判定)
+	CompletedCount int `json:"completedCount"`
+
+	// EpisodeCount 一共几集
+	EpisodeCount int `json:"episodeCount"`
+
+	// Episodes 各集, 顺序同作品页「同一系列」; 每项的 myProgress 有无 / isCompleted 即「是否听完」。
+	Episodes []VoiceQueryItem `json:"episodes"`
+
+	// Name 系列名
+	Name string `json:"name"`
+
+	// NextMediaId 接着听哪一集 (按集的顺序第一集没听完的); 都听完时省略。
+	NextMediaId *int64 `json:"nextMediaId,omitempty"`
+
+	// Studio 出品方; 没有就省略
 	Studio *string `json:"studio,omitempty"`
 }
 
@@ -2874,9 +3589,94 @@ type VoiceStudioList struct {
 	NoStudio VoiceStudioCount `json:"noStudio"`
 }
 
+// VoiceTagChoices 标签条件 (多选 AND, 与「没有标签」互斥)。
+type VoiceTagChoices struct {
+	// Items 这一库在用的标签 (按全部各集算), count 倒序、同数 id 正序; count 可以是 0 (挂着它的都被默认顺序排除了)。
+	Items []VoiceTagOption `json:"items"`
+
+	// Label 条件名 (与作品页同一个叫法)
+	Label string `json:"label"`
+
+	// MeasureWord 标签个数的量词 (拼「共 30 个标签」)
+	MeasureWord string `json:"measureWord"`
+
+	// Untagged 「没有标签」这一项 (query 的 noTags)。
+	Untagged VoiceUntaggedOption `json:"untagged"`
+}
+
+// VoiceTagOption defines model for VoiceTagOption.
+type VoiceTagOption struct {
+	Count int   `json:"count"`
+	Id    int64 `json:"id"`
+
+	// Name ⚠️ 取不到名字时是空串 —— 客户端应跳过这一项
+	Name string `json:"name"`
+}
+
+// VoiceTodayBatch 今天的一批。
+type VoiceTodayBatch struct {
+	// Batch 这一批的序号 (= 请求的 batch)
+	Batch int `json:"batch"`
+
+	// Items 这一批, 显示顺序 (⛔ 客户端不重排); 候选不够时少于每批的数量, 库里一个都挑不出时为空。
+	Items []VoiceTodayItem `json:"items"`
+
+	// MeasureWord 这个库的各集按什么量词数: 音声「集」、喊麦「首」(拼「8 首 · 52 分钟」= items 个数 + measureWord + 总时长)。
+	MeasureWord string `json:"measureWord"`
+
+	// NextBatch 「换一批」时带的 batch; 到上限 (999) 时省略 —— 省略时不显示「换一批」。
+	NextBatch *int `json:"nextBatch,omitempty"`
+
+	// Title 标题, 如「今天的一批」
+	Title string `json:"title"`
+
+	// TotalDurationSeconds 这一批的总时长 (秒) = 这一批各集的时长之和
+	TotalDurationSeconds int `json:"totalDurationSeconds"`
+}
+
+// VoiceTodayItem 今天的一批里的一集 = 卡片 (标题、作者、时长、系列名与第几集、简介) + 标签 + 我的状态 + 为什么选它。
+type VoiceTodayItem struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card        MediaCard `json:"card"`
+	IsFavorited bool      `json:"isFavorited"`
+
+	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
+	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+	// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+	MyProgress *EpisodeProgress `json:"myProgress,omitempty"`
+
+	// MyRating 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
+	// ⚠️ 范围由 favorite 服务在运行时校验 (超出 ⇒ 400), 不只是文档。
+	MyRating *RatingStars `json:"myRating,omitempty"`
+
+	// Reason 今天的一批里为什么选它: unplayed = 没听过 · playedToday = 今天才听的 (选它时还没听过) · rated = 以前听过、你打了 4–5 星 ·
+	// unfinished = 以前听过没听完 · heardBefore = 以前听过 (后两种是没听过的用完之后才轮到)。显示用 reasonLabel。命名 schema 的理由同 BrowseYearUnit。
+	Reason VoiceTodayReason `json:"reason"`
+
+	// ReasonLabel 眉题文字, 照用 (如「没听过」「你打过 5 星」)
+	ReasonLabel string `json:"reasonLabel"`
+
+	// Tags 挂的标签 (id 升序); 没挂为空数组。取不到名字的标签不出现。
+	Tags []TagRef `json:"tags"`
+}
+
+// VoiceTodayReason 今天的一批里为什么选它: unplayed = 没听过 · playedToday = 今天才听的 (选它时还没听过) · rated = 以前听过、你打了 4–5 星 ·
+// unfinished = 以前听过没听完 · heardBefore = 以前听过 (后两种是没听过的用完之后才轮到)。显示用 reasonLabel。命名 schema 的理由同 BrowseYearUnit。
+type VoiceTodayReason string
+
 // VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
 // 取值与 /browse/voice 的 voiceType 参数相同。
 type VoiceType string
+
+// VoiceUntaggedOption 「没有标签」这一项 (query 的 noTags)。
+type VoiceUntaggedOption struct {
+	Count int    `json:"count"`
+	Label string `json:"label"`
+}
 
 // YearChart 一张「各年份作品数」的叠柱图 —— 公开 / 私密两张同一个结构。⭐ 分柱、叠法、补空年份、哪几类、从哪一年画起都在服务端定, 客户端只画:
 // 柱高 = 这一柱 total / 所有柱里最大的 total; 每柱按 counts 的顺序自下而上叠。
@@ -3138,6 +3938,29 @@ type ListVoiceParams struct {
 // ListVoiceParamsVoiceType defines parameters for ListVoice.
 type ListVoiceParamsVoiceType string
 
+// GetVoiceFilterOptionsParams defines parameters for GetVoiceFilterOptions.
+type GetVoiceFilterOptionsParams struct {
+	// VoiceType 必填。哪一个库 (audio_drama / hanmai)。
+	VoiceType VoiceType `form:"voiceType" json:"voiceType"`
+}
+
+// GetVoiceHomeParams defines parameters for GetVoiceHome.
+type GetVoiceHomeParams struct {
+	// VoiceType 必填。哪一个库 (audio_drama / hanmai)。
+	VoiceType VoiceType `form:"voiceType" json:"voiceType"`
+
+	// TimeZone 「今天」按哪个时区算 —— IANA 时区名 (如 Asia/Tokyo、America/Los_Angeles), 客户端传设备当前的时区。
+	// 不传 = Asia/Tokyo。认不出 (含 Local、缩写如 JST) → 400。
+	TimeZone *string `form:"timeZone,omitempty" json:"timeZone,omitempty"`
+
+	// Batch 今天的第几批, 0 起; 「换一批」= 上一次的 batch + 1 (today.nextBatch)。不传 = 0。
+	Batch *int `form:"batch,omitempty" json:"batch,omitempty"`
+
+	// Seed 随机栏目的种子, 不透明字符串 —— 原样带回响应里的 seed 即可, ⛔ 客户端不要解析。
+	// 不传: 服务端生成 (每次打开换一组); 传了: 同一种子 + 同样的记录 ⇒ 同一组栏目 (「换一批」时带回, 栏目就不跟着变)。
+	Seed *string `form:"seed,omitempty" json:"seed,omitempty"`
+}
+
 // ListVoiceSeriesParams defines parameters for ListVoiceSeries.
 type ListVoiceSeriesParams struct {
 	// VoiceType 可选, 同 /browse/voice 的 voiceType; 系列按它【第一集】的类型判。
@@ -3257,6 +4080,10 @@ type ListMediaTagsParamsVoiceType string
 // ListTopFacetValuesParams defines parameters for ListTopFacetValues.
 type ListTopFacetValuesParams struct {
 	Field FacetField `form:"field" json:"field"`
+
+	// Order 顺序, 不传 = count (部数最多; 音声叫「集数最多」/「首数最多」)。取值见 FacetOrder, 可选项与叫法在响应的 orders。不认识的值 → 400。
+	// ⚠️ 翻页时 order 要与取上一页时相同: 一种顺序的 nextCursor 拿到另一种顺序上用 → 400。
+	Order *FacetOrder `form:"order,omitempty" json:"order,omitempty"`
 
 	// Limit 这一页取几个; 缺省 8, 最大 200
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3457,6 +4284,9 @@ type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
 // QueryUraanimeSeriesJSONRequestBody defines body for QueryUraanimeSeries for application/json ContentType.
 type QueryUraanimeSeriesJSONRequestBody = BrowseQueryInput
 
+// QueryVoiceJSONRequestBody defines body for QueryVoice for application/json ContentType.
+type QueryVoiceJSONRequestBody = VoiceQueryInput
+
 // QueryBrowseByTypeJSONRequestBody defines body for QueryBrowseByType for application/json ContentType.
 type QueryBrowseByTypeJSONRequestBody = BrowseQueryInput
 
@@ -3474,6 +4304,9 @@ type UpdatePlaybackProgressJSONRequestBody = ProgressInput
 
 // RecordPlaybackStartedJSONRequestBody defines body for RecordPlaybackStarted for application/json ContentType.
 type RecordPlaybackStartedJSONRequestBody = PlaybackRef
+
+// SetRatingJSONRequestBody defines body for SetRating for application/json ContentType.
+type SetRatingJSONRequestBody = RatingInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -3564,6 +4397,15 @@ type ServerInterface interface {
 	// 全部音声 —— 系列聚合, 游标分页
 	// (GET /api/v2/browse/voice)
 	ListVoice(w http.ResponseWriter, r *http.Request, params ListVoiceParams)
+	// 全部音声组合筛选的筛选项 —— 顺序、各条件的选项、叫法与集数 (含我的记录)
+	// (GET /api/v2/browse/voice/filter-options)
+	GetVoiceFilterOptions(w http.ResponseWriter, r *http.Request, params GetVoiceFilterOptionsParams)
+	// 音声页一次给全 —— 今天的一批、接着听、入口条的数字、随机栏目 (一个库一次请求)
+	// (GET /api/v2/browse/voice/home)
+	GetVoiceHome(w http.ResponseWriter, r *http.Request, params GetVoiceHomeParams)
+	// 全部音声的组合筛选 —— 标签 / 作者 / 系列 / 收听状态 / 评分 / 时长 / 收藏, 五种顺序, 每一行带我的状态
+	// (POST /api/v2/browse/voice/query)
+	QueryVoice(w http.ResponseWriter, r *http.Request)
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(w http.ResponseWriter, r *http.Request, params ListVoiceSeriesParams)
@@ -3675,6 +4517,12 @@ type ServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
+	// 清掉评分
+	// (DELETE /api/v2/me/ratings/{mediaType}/{id})
+	ClearRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
+	// 打分 / 改分
+	// (PUT /api/v2/me/ratings/{mediaType}/{id})
+	SetRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request, params ListUpdatesParams)
@@ -4979,6 +5827,143 @@ func (siw *ServerInterfaceWrapper) ListVoice(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetVoiceFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetVoiceFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVoiceFilterOptionsParams
+
+	// ------------- Required query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoiceFilterOptions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVoiceHome operation middleware
+func (siw *ServerInterfaceWrapper) GetVoiceHome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVoiceHomeParams
+
+	// ------------- Required query parameter "voiceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "voiceType", r.URL.Query(), &params.VoiceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "voiceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "voiceType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "timeZone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timeZone", r.URL.Query(), &params.TimeZone, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeZone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeZone", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "batch" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "batch", r.URL.Query(), &params.Batch, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "batch"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "batch", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "seed", r.URL.Query(), &params.Seed, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seed", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVoiceHome(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// QueryVoice operation middleware
+func (siw *ServerInterfaceWrapper) QueryVoice(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QueryVoice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVoiceSeries operation middleware
 func (siw *ServerInterfaceWrapper) ListVoiceSeries(w http.ResponseWriter, r *http.Request) {
 
@@ -5647,6 +6632,19 @@ func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
 		}
 		return
 	}
@@ -6827,6 +7825,88 @@ func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ClearRating operation middleware
+func (siw *ServerInterfaceWrapper) ClearRating(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearRating(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRating operation middleware
+func (siw *ServerInterfaceWrapper) SetRating(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id MediaId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRating(w, r, mediaType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpdates operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdates(w http.ResponseWriter, r *http.Request) {
 
@@ -7119,6 +8199,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/browse/uraanime/series-query", wrapper.QueryUraanimeSeries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/filter-options", wrapper.GetVoiceFilterOptions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/home", wrapper.GetVoiceHome)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/browse/voice/query", wrapper.QueryVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/series", wrapper.ListVoiceSeries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/shuffle", wrapper.ShuffleVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/studios", wrapper.ListVoiceStudios)
@@ -7156,6 +8239,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/playback/progress", wrapper.UpdatePlaybackProgress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/me/playback/started", wrapper.RecordPlaybackStarted)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/profile", wrapper.GetMyProfile)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.ClearRating)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/me/ratings/{mediaType}/{id}", wrapper.SetRating)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/me/updates", wrapper.ListUpdates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/search", wrapper.SearchAll)
 
@@ -8434,6 +9519,123 @@ func (response ListVoicedefaultJSONResponse) VisitListVoiceResponse(w http.Respo
 	return err
 }
 
+type GetVoiceFilterOptionsRequestObject struct {
+	Params GetVoiceFilterOptionsParams
+}
+
+type GetVoiceFilterOptionsResponseObject interface {
+	VisitGetVoiceFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetVoiceFilterOptions200JSONResponse VoiceFilterOptions
+
+func (response GetVoiceFilterOptions200JSONResponse) VisitGetVoiceFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceFilterOptionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVoiceFilterOptionsdefaultJSONResponse) VisitGetVoiceFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceHomeRequestObject struct {
+	Params GetVoiceHomeParams
+}
+
+type GetVoiceHomeResponseObject interface {
+	VisitGetVoiceHomeResponse(w http.ResponseWriter) error
+}
+
+type GetVoiceHome200JSONResponse VoiceHome
+
+func (response GetVoiceHome200JSONResponse) VisitGetVoiceHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVoiceHomedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVoiceHomedefaultJSONResponse) VisitGetVoiceHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryVoiceRequestObject struct {
+	Body *QueryVoiceJSONRequestBody
+}
+
+type QueryVoiceResponseObject interface {
+	VisitQueryVoiceResponse(w http.ResponseWriter) error
+}
+
+type QueryVoice200JSONResponse VoiceQueryPage
+
+func (response QueryVoice200JSONResponse) VisitQueryVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryVoicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response QueryVoicedefaultJSONResponse) VisitQueryVoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVoiceSeriesRequestObject struct {
 	Params ListVoiceSeriesParams
 }
@@ -8932,9 +10134,20 @@ type ListTopFacetValuesResponseObject interface {
 type ListTopFacetValues200JSONResponse struct {
 	Items []FacetValueCount `json:"items"`
 
+	// MeasureWord items[].count 的量词 (拼「最新 2026-11-27 · 6 部」的「部」;「最新」二字客户端写): 一般「部」,
+	// voice「集」, 带 voiceType=hanmai 时「首」。与 orders 默认顺序叫法里的量词同一个来源。
+	// ⭐ 放在顶层而不是每项: 一次请求是同一类 / 同一个库, 每项都一样。
+	MeasureWord string `json:"measureWord"`
+
 	// NextCursor 还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
 	// ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
+	// ⚠️ 只能用在同一个 mediaType / field / voiceType / order 的下一页 (order=latest 的游标用到别处 → 400)。
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Orders 可选的顺序 (显示顺序), 第一个是默认 (= 不带 order 时)。每一页都给, 与 order 无关。
+	// ⭐ 叫法由服务端给, 客户端照用: 默认顺序按这一类的量词叫 (「部数最多」; voice「集数最多」, 带 voiceType=hanmai 时「首数最多」),
+	// 另一个是「最近更新」。
+	Orders []FacetOrderOption `json:"orders"`
 }
 
 func (response ListTopFacetValues200JSONResponse) VisitListTopFacetValuesResponse(w http.ResponseWriter) error {
@@ -10165,6 +11378,145 @@ func (response GetMyProfiledefaultJSONResponse) VisitGetMyProfileResponse(w http
 	return err
 }
 
+type ClearRatingRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Id        MediaId   `json:"id"`
+}
+
+type ClearRatingResponseObject interface {
+	VisitClearRatingResponse(w http.ResponseWriter) error
+}
+
+type ClearRating204Response struct {
+}
+
+func (response ClearRating204Response) VisitClearRatingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ClearRating400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ClearRating400JSONResponse) VisitClearRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearRating401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ClearRating401JSONResponse) VisitClearRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearRatingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ClearRatingdefaultJSONResponse) VisitClearRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRatingRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Id        MediaId   `json:"id"`
+	Body      *SetRatingJSONRequestBody
+}
+
+type SetRatingResponseObject interface {
+	VisitSetRatingResponse(w http.ResponseWriter) error
+}
+
+type SetRating204Response struct {
+}
+
+func (response SetRating204Response) VisitSetRatingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetRating400JSONResponse struct{ ErrorJSONResponse }
+
+func (response SetRating400JSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRating401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetRating401JSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRating403JSONResponse Error
+
+func (response SetRating403JSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRatingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetRatingdefaultJSONResponse) VisitSetRatingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUpdatesRequestObject struct {
 	Params ListUpdatesParams
 }
@@ -10376,6 +11728,15 @@ type StrictServerInterface interface {
 	// 全部音声 —— 系列聚合, 游标分页
 	// (GET /api/v2/browse/voice)
 	ListVoice(ctx context.Context, request ListVoiceRequestObject) (ListVoiceResponseObject, error)
+	// 全部音声组合筛选的筛选项 —— 顺序、各条件的选项、叫法与集数 (含我的记录)
+	// (GET /api/v2/browse/voice/filter-options)
+	GetVoiceFilterOptions(ctx context.Context, request GetVoiceFilterOptionsRequestObject) (GetVoiceFilterOptionsResponseObject, error)
+	// 音声页一次给全 —— 今天的一批、接着听、入口条的数字、随机栏目 (一个库一次请求)
+	// (GET /api/v2/browse/voice/home)
+	GetVoiceHome(ctx context.Context, request GetVoiceHomeRequestObject) (GetVoiceHomeResponseObject, error)
+	// 全部音声的组合筛选 —— 标签 / 作者 / 系列 / 收听状态 / 评分 / 时长 / 收藏, 五种顺序, 每一行带我的状态
+	// (POST /api/v2/browse/voice/query)
+	QueryVoice(ctx context.Context, request QueryVoiceRequestObject) (QueryVoiceResponseObject, error)
 	// 音声的系列清单 (成系列 = 两集以上, 按集数从多到少)
 	// (GET /api/v2/browse/voice/series)
 	ListVoiceSeries(ctx context.Context, request ListVoiceSeriesRequestObject) (ListVoiceSeriesResponseObject, error)
@@ -10487,6 +11848,12 @@ type StrictServerInterface interface {
 	// 我是谁 —— 当前登录用户的资料
 	// (GET /api/v2/me/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
+	// 清掉评分
+	// (DELETE /api/v2/me/ratings/{mediaType}/{id})
+	ClearRating(ctx context.Context, request ClearRatingRequestObject) (ClearRatingResponseObject, error)
+	// 打分 / 改分
+	// (PUT /api/v2/me/ratings/{mediaType}/{id})
+	SetRating(ctx context.Context, request SetRatingRequestObject) (SetRatingResponseObject, error)
 	// 更新了 —— 我追的番出了新集
 	// (GET /api/v2/me/updates)
 	ListUpdates(ctx context.Context, request ListUpdatesRequestObject) (ListUpdatesResponseObject, error)
@@ -11286,6 +12653,89 @@ func (sh *strictHandler) ListVoice(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListVoiceResponseObject); ok {
 		if err := validResponse.VisitListVoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoiceFilterOptions operation middleware
+func (sh *strictHandler) GetVoiceFilterOptions(w http.ResponseWriter, r *http.Request, params GetVoiceFilterOptionsParams) {
+	var request GetVoiceFilterOptionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVoiceFilterOptions(ctx, request.(GetVoiceFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoiceFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoiceFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetVoiceFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVoiceHome operation middleware
+func (sh *strictHandler) GetVoiceHome(w http.ResponseWriter, r *http.Request, params GetVoiceHomeParams) {
+	var request GetVoiceHomeRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetVoiceHome(ctx, request.(GetVoiceHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVoiceHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVoiceHomeResponseObject); ok {
+		if err := validResponse.VisitGetVoiceHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// QueryVoice operation middleware
+func (sh *strictHandler) QueryVoice(w http.ResponseWriter, r *http.Request) {
+	var request QueryVoiceRequestObject
+
+	var body QueryVoiceJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.QueryVoice(ctx, request.(QueryVoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "QueryVoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(QueryVoiceResponseObject); ok {
+		if err := validResponse.VisitQueryVoiceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -12293,6 +13743,67 @@ func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
 		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClearRating operation middleware
+func (sh *strictHandler) ClearRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
+	var request ClearRatingRequestObject
+
+	request.MediaType = mediaType
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ClearRating(ctx, request.(ClearRatingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearRating")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearRatingResponseObject); ok {
+		if err := validResponse.VisitClearRatingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetRating operation middleware
+func (sh *strictHandler) SetRating(w http.ResponseWriter, r *http.Request, mediaType MediaType, id MediaId) {
+	var request SetRatingRequestObject
+
+	request.MediaType = mediaType
+	request.Id = id
+
+	var body SetRatingJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetRating(ctx, request.(SetRatingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetRating")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetRatingResponseObject); ok {
+		if err := validResponse.VisitSetRatingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

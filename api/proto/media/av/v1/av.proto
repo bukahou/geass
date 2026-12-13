@@ -241,7 +241,7 @@ message ListUsedMakersResponse { repeated string makers = 1; }
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
 
-// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。
 // 支持 DIM_ACTRESS / DIM_MAKER / DIM_SERIES / DIM_LABEL, 其余 InvalidArgument。
 message ListFacetStatsRequest {
   media.facet.v1.Dim dim = 1;
@@ -249,6 +249,8 @@ message ListFacetStatsRequest {
   int32 limit = 2;
   // 非空时只留取值包含它的 (不分大小写), 搜索用。
   string keyword = 3;
+  // 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+  media.facet.v1.FacetOrder order = 4;
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 

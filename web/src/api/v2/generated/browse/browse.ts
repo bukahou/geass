@@ -19,6 +19,8 @@ import type {
   FeaturedList,
   GetFacetSummaryParams,
   GetFeaturedParams,
+  GetVoiceFilterOptionsParams,
+  GetVoiceHomeParams,
   LibraryOverview,
   ListAlbumArtistsParams,
   ListAnimeAcrossSeasons200,
@@ -50,6 +52,10 @@ import type {
   SpotlightCard,
   TodayPick,
   UraanimeSeriesPage,
+  VoiceFilterOptions,
+  VoiceHome,
+  VoiceQueryInput,
+  VoiceQueryPage,
   VoiceShufflePage,
   VoiceStudioList
 } from '../model';
@@ -191,6 +197,96 @@ export const shuffleVoice = (
  options?: SecondParameter<typeof orvalMutator<VoiceShufflePage>>,) => {
       return orvalMutator<VoiceShufflePage>(
       {url: `/api/v2/browse/voice/shuffle`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+ * ⭐ 可选的条件、顺序与各自的叫法、各选项的集数都由 /browse/voice/filter-options 给出, 客户端照它画筛选条, ⛔ 不写死。
+ * ⭐ 单位是【集】(不按系列成组); 条件全部 AND, 不给 = 不加这个条件:
+ *   · voiceType 必填, 一次只在一个库里筛 (audio_drama / hanmai 不混)
+ *   · tagIds 同时挂着全部这些标签; noTags = 一个标签都没挂
+ *   · author 作者整名匹配 (多人合作的作者串拆开后任一位相同即算, 拆法同 /browse/voice 的 author)
+ *   · seriesKind: series = 系列里的 (所在系列两集以上, 与 /browse/voice/series 同一门槛) / single = 单篇 (与 singlesOnly 同一口径)
+ *   · listenStatus 按我的播放记录: unplayed = 没有记录 / inProgress = 有记录没听完 (开始播放还没上报进度的也算) /
+ *     completed = 听完 (听完由 history 按进度判定, 与作品页的 isCompleted 同一个判定)
+ *   · rating 按我的评分: stars5 = 5 星 / stars4Up = 4 星以上 / stars3Up = 3 星以上 / unrated = 没打分
+ *   · duration 时长档, 边界以 filter-options 的 durations 为准 (下限含、上限不含); 时长未知的不落任何一档
+ *   · durations 时长档多选: 落在其中任一档 (OR); 与 duration 二选一 (/browse/voice/home 的栏目「全部」会用到)
+ *   · favoritesOnly = 只看我收藏了的
+ * ⭐ 顺序 (order, 不给 = 随机):
+ *   · random 随机: 按 seed 打乱; ⭐ 没选评分档时不出 1–2 星 (选了评分档就按那一档), total 也按排除后的算 ——
+ *     即「随机播放这 N 集」的 N, 一页页取完恰好是 total 集
+ *   · addedDesc 最近入库: 入库时刻倒序, 同一时刻 id 倒序
+ *   · durationAsc 时长从短到长: 时长未知的排最后; 同样长按最近入库
+ *   · myRatingDesc 我的评分: 星数从高到低; 没打分的排最后; 同分按最近入库
+ *   · lastPlayedDesc 最近听过: 最近一次播放倒序; 没听过的排最后 (彼此按最近入库)
+ *   除随机外的顺序照常列出 1–2 星的。
+ * ⭐ 随机连播 = 按 random 一页页取: 第一页不传 seed → 服务端生成并在响应里给回; 同一 seed + 同一条件 ⇒ 顺序稳定、翻页不重不漏;
+ *   下拉刷新 = 不带 seed 与 cursor 重新取 (得到新的 seed)。翻页时可以不带 seed (沿用 cursor 里的)。
+ * ⭐ 翻页按「上一页最后一集的位置」接着取: 翻页途中我的记录变了 (打分 / 收藏 / 听了), 没翻到的不会被跳过、
+ *   已翻过的不会在随机顺序里再出现; ⚠️ 非随机顺序下把已翻过的一集挪到后面 (如改分、刚听过) 时它会再出现一次。
+ *   每页的 total 按取这一页时的记录重算。
+ * ⭐ items 的每一项: card (与 /browse/voice 同一种卡片) + myProgress / myRating / isFavorited —— ⛔ 客户端不重排、不自己筛。
+ * ⛔ 400: voiceType 缺失或不认识; tagIds 与 noTags 同时给、tagIds 超过 20 个或不是正整数; author 为空白或超过 255 字节;
+ *   order / seriesKind / listenStatus / rating / duration / durations[] 不认识; duration 与 durations 同时给; durations 超过 4 个;
+ *   seed 用在非随机顺序、长度不在 1–64、与 cursor 里的不同;
+ *   limit 不在 1–50; cursor 不是【同一查询】(库 / 条件 / 顺序) 上一页给的 nextCursor (只换 limit 不算换查询)。
+ * @summary 全部音声的组合筛选 —— 标签 / 作者 / 系列 / 收听状态 / 评分 / 时长 / 收藏, 五种顺序, 每一行带我的状态
+ */
+export const queryVoice = (
+    voiceQueryInput: VoiceQueryInput,
+ options?: SecondParameter<typeof orvalMutator<VoiceQueryPage>>,) => {
+      return orvalMutator<VoiceQueryPage>(
+      {url: `/api/v2/browse/voice/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: voiceQueryInput
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+ * ⭐ /browse/voice/query 的全部顺序与条件选项都由这里给出: 叫法 (带量词)、时长档的边界、各选项的集数, 客户端照用, ⛔ 不写死、不自己算。
+ * ⭐ 每个集数 = 只用那一个条件、不给 order (= 默认的随机) 调 query 得到的 total, ⛔ 不随当前已选的别的条件变 (与 /browse/{mediaType}/filter-options 同一口径);
+ *   ⚠️ 默认是随机, 所以除评分档外的各项都不算 1–2 星的 (换成别的顺序后 total 可能更大)。
+ * ⭐ 状态 / 评分 / 收藏的集数按调用者自己的记录算。
+ * ⛔ voiceType 缺失或不认识 → 400。
+ * @summary 全部音声组合筛选的筛选项 —— 顺序、各条件的选项、叫法与集数 (含我的记录)
+ */
+export const getVoiceFilterOptions = (
+    params: GetVoiceFilterOptionsParams,
+ options?: SecondParameter<typeof orvalMutator<VoiceFilterOptions>>,) => {
+      return orvalMutator<VoiceFilterOptions>(
+      {url: `/api/v2/browse/voice/filter-options`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+ * ⭐ 一个库 (voiceType) 一次请求给全四块; 叫法、数量、档位、默认值都由服务端给, ⛔ 客户端不写死、不自己算、不重排。
+ * ⭐ 今天的一批 (today): 同一用户、同一当地日期 (按 timeZone)、同一库、同一 batch ⇒ 同一批。
+ *   · 「换一批」= 同样的参数、batch + 1 (把响应的 seed 一起带回, 其余三块就不变); 同一天里各批先把没听过的轮一遍才重复, 都用完了从头循环
+ *   · 挑法: 优先今天开始时没听过的 (今天才听的仍算, 所以听了这一批里的一集, 这一批不会换掉);
+ *     约三批里有一批混进一集以前听过、你打了 4–5 星的; 没听过的用完了才轮到以前听过的; 你打了 1–2 星的不出
+ *   · 每批几集按库 (音声 5、喊麦 8), 候选不够时更少; totalDurationSeconds 是这一批的总时长, measureWord 是这个库的量词 (音声「集」、喊麦「首」)
+ *   · reason / reasonLabel = 为什么选它 (眉题文字照用)
+ * ⭐ 接着听 (continueListening): 这个库里听了一半的, 最近听过在前; all = 进「全部音声」的条件 (原样作为 /browse/voice/query 的请求体)。
+ * ⭐ 入口条 (entries): 按集数的格 (全部 / 没听过 / 收藏 / 高分) 的 count = 用 target.query 调 /browse/voice/query 的 total
+ *   (不给 order = 随机, 不出 1–2 星; 「高分」按评分筛, 不排除); 系列格数的是系列个数 (= /browse/voice/series?voiceType= 的条数),
+ *   作者 / 标签格数的是人数 / 个数 (= /browse/voice/filter-options 那一组的项数), 它们的 target 不是 query, 见 VoiceHomeTarget。
+ *   「标签」格只在这个库至少一半的集挂了标签时出现 (喊麦目前没有这一格)。
+ * ⭐ 随机栏目 (shelves): 有哪些、叫什么、抽几个都由服务端定, 每次请求换一组 (seed 原样带回可复现同一组);
+ *   按集的栏目带 all (带着它的 seed 进「全部音声」, 第一页的开头就是栏目里那几集); 「没听完的系列」按系列, 没有 all。
+ * ⛔ 400: voiceType 缺失或不认识; timeZone 不是 IANA 时区名; batch 不在 0–999; seed 长度不在 1–64。
+ * @summary 音声页一次给全 —— 今天的一批、接着听、入口条的数字、随机栏目 (一个库一次请求)
+ */
+export const getVoiceHome = (
+    params: GetVoiceHomeParams,
+ options?: SecondParameter<typeof orvalMutator<VoiceHome>>,) => {
+      return orvalMutator<VoiceHome>(
+      {url: `/api/v2/browse/voice/home`, method: 'GET',
         params
     },
       options);
@@ -347,7 +443,7 @@ export const queryAnimeV2 = (
     }
   /**
  * ⭐ mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400
- *   (anime 走字面路径 /browse/anime/query, 同一套请求体与语义)。
+ *   (anime 走字面路径 /browse/anime/query, 同一套请求体与语义; voice 走字面路径 /browse/voice/query, 请求体与语义不同)。
  * ⭐ 这一类能用哪些排序、能不能按年份筛 (单年还是年代)、有哪几个维度、能不能按完结状态筛, 以 /browse/{mediaType}/filter-options 为准 ——
  *   客户端照它画筛选条, ⛔ 不按类型写死。不在那里的条件一律 400。
  * ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
@@ -383,7 +479,7 @@ export const queryBrowseByType = (
  * ⭐ 部数都按这一类【全部作品】算, ⛔ 不随当前筛选条件变。
  * ⭐ 每个部数等于只用那一个条件调 query 得到的 total。
  * mediaType 只收 anime / movie / drama / av / uraanime / threed / clip, 其余 400
- * (anime 的 query 是 /browse/anime/query)。
+ * (anime 的 query 是 /browse/anime/query; voice 的筛选项走字面路径 /browse/voice/filter-options, 形状不同)。
  * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
  * @summary 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
  */
@@ -678,7 +774,14 @@ export const listRatedByType = (
  *   · anime + studio、movie + director / actor / country、drama + country
  *   · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
  *     voice + author / series
- * 其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
+ * 其余 400。成人类型需 content:adult。
+ * 顺序看 order (可选的顺序与叫法在响应的 orders 里, 客户端照着画, ⛔ 不自己写死):
+ *   · count (默认, 不带 order 时) —— 部数从多到少: count DESC, value ASC (全序)。
+ *   · latest —— 最近更新: latestDate DESC (日期都不知道的取值排最后), 同日 count DESC, 再 value ASC (全序)。
+ * ⭐ 不带 order 的请求与加这个参数之前一样 (顺序、取值、计数、配图、游标都不变), 响应只多了 orders、measureWord 与每项的 latestDate。
+ * 最新日期 (latestDate) = 与 count 同一批作品里最晚的那个日期, 哪一列由类型定 (服务端):
+ *   · anime / movie / drama / av / uraanime: 发布日 (首播 / 上映 / 发行)
+ *   · threed / clip: 入库日 (这两类的发布日不可靠) · voice: 入库日 (没有发布日)
  * 计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
  * (去两侧空白, 同一部里写了两次的只算一次)。
  * ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。
@@ -800,6 +903,9 @@ export type ListVoiceResult = NonNullable<Awaited<ReturnType<typeof listVoice>>>
 export type ListVoiceSeriesResult = NonNullable<Awaited<ReturnType<typeof listVoiceSeries>>>
 export type ListVoiceStudiosResult = NonNullable<Awaited<ReturnType<typeof listVoiceStudios>>>
 export type ShuffleVoiceResult = NonNullable<Awaited<ReturnType<typeof shuffleVoice>>>
+export type QueryVoiceResult = NonNullable<Awaited<ReturnType<typeof queryVoice>>>
+export type GetVoiceFilterOptionsResult = NonNullable<Awaited<ReturnType<typeof getVoiceFilterOptions>>>
+export type GetVoiceHomeResult = NonNullable<Awaited<ReturnType<typeof getVoiceHome>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>

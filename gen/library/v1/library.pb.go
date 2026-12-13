@@ -28,6 +28,7 @@
 package libraryv1
 
 import (
+	v1 "github.com/bukahou/geass/gen/history/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -93,6 +94,593 @@ func (x CollectionKind) Number() protoreflect.EnumNumber {
 // Deprecated: Use CollectionKind.Descriptor instead.
 func (CollectionKind) EnumDescriptor() ([]byte, []int) {
 	return file_library_v1_library_proto_rawDescGZIP(), []int{0}
+}
+
+// VoiceOrder 列表的顺序。
+type VoiceOrder int32
+
+const (
+	// 不给 = 默认顺序 (GetVoiceFilterOptionsResponse.orders 的第一个, 即随机)。
+	VoiceOrder_VOICE_ORDER_UNSPECIFIED VoiceOrder = 0
+	// 随机: 按种子打乱各集 (单位是集, 不按系列成组); 同一种子 + 同一条件 ⇒ 顺序稳定、翻页不重不漏。
+	// ⭐ 没选评分档时不出 1–2 星 (选了任一评分档就按那一档, 不再排除), total 也按排除后的算。
+	VoiceOrder_VOICE_ORDER_RANDOM VoiceOrder = 1
+	// 最近入库: 入库时刻倒序, 同一时刻 id 倒序。
+	VoiceOrder_VOICE_ORDER_ADDED_DESC VoiceOrder = 2
+	// 时长从短到长; 时长未知的排最后; 同样长按最近入库。
+	VoiceOrder_VOICE_ORDER_DURATION_ASC VoiceOrder = 3
+	// 我的评分: 星数从高到低; 没打分的排最后; 同分按最近入库。
+	VoiceOrder_VOICE_ORDER_MY_RATING_DESC VoiceOrder = 4
+	// 最近听过: 最近一次播放倒序; 没听过的排最后; 同一时刻 (与没听过的之间) 按最近入库。
+	VoiceOrder_VOICE_ORDER_LAST_PLAYED_DESC VoiceOrder = 5
+)
+
+// Enum value maps for VoiceOrder.
+var (
+	VoiceOrder_name = map[int32]string{
+		0: "VOICE_ORDER_UNSPECIFIED",
+		1: "VOICE_ORDER_RANDOM",
+		2: "VOICE_ORDER_ADDED_DESC",
+		3: "VOICE_ORDER_DURATION_ASC",
+		4: "VOICE_ORDER_MY_RATING_DESC",
+		5: "VOICE_ORDER_LAST_PLAYED_DESC",
+	}
+	VoiceOrder_value = map[string]int32{
+		"VOICE_ORDER_UNSPECIFIED":      0,
+		"VOICE_ORDER_RANDOM":           1,
+		"VOICE_ORDER_ADDED_DESC":       2,
+		"VOICE_ORDER_DURATION_ASC":     3,
+		"VOICE_ORDER_MY_RATING_DESC":   4,
+		"VOICE_ORDER_LAST_PLAYED_DESC": 5,
+	}
+)
+
+func (x VoiceOrder) Enum() *VoiceOrder {
+	p := new(VoiceOrder)
+	*p = x
+	return p
+}
+
+func (x VoiceOrder) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceOrder) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[1].Descriptor()
+}
+
+func (VoiceOrder) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[1]
+}
+
+func (x VoiceOrder) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceOrder.Descriptor instead.
+func (VoiceOrder) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{1}
+}
+
+// VoiceSeriesKind 系列里的 / 单篇 (成系列的门槛在 media, 见 voice.CatalogEntry.in_series)。
+type VoiceSeriesKind int32
+
+const (
+	VoiceSeriesKind_VOICE_SERIES_KIND_UNSPECIFIED VoiceSeriesKind = 0
+	VoiceSeriesKind_VOICE_SERIES_KIND_IN_SERIES   VoiceSeriesKind = 1
+	VoiceSeriesKind_VOICE_SERIES_KIND_SINGLE      VoiceSeriesKind = 2
+)
+
+// Enum value maps for VoiceSeriesKind.
+var (
+	VoiceSeriesKind_name = map[int32]string{
+		0: "VOICE_SERIES_KIND_UNSPECIFIED",
+		1: "VOICE_SERIES_KIND_IN_SERIES",
+		2: "VOICE_SERIES_KIND_SINGLE",
+	}
+	VoiceSeriesKind_value = map[string]int32{
+		"VOICE_SERIES_KIND_UNSPECIFIED": 0,
+		"VOICE_SERIES_KIND_IN_SERIES":   1,
+		"VOICE_SERIES_KIND_SINGLE":      2,
+	}
+)
+
+func (x VoiceSeriesKind) Enum() *VoiceSeriesKind {
+	p := new(VoiceSeriesKind)
+	*p = x
+	return p
+}
+
+func (x VoiceSeriesKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceSeriesKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[2].Descriptor()
+}
+
+func (VoiceSeriesKind) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[2]
+}
+
+func (x VoiceSeriesKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceSeriesKind.Descriptor instead.
+func (VoiceSeriesKind) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{2}
+}
+
+// VoiceListenStatus 按我的播放记录 (「听完」由 history 判定, 本服务 ⛔ 不另设阈值)。
+type VoiceListenStatus int32
+
+const (
+	VoiceListenStatus_VOICE_LISTEN_STATUS_UNSPECIFIED VoiceListenStatus = 0
+	// 没有播放记录。
+	VoiceListenStatus_VOICE_LISTEN_STATUS_UNPLAYED VoiceListenStatus = 1
+	// 有记录但 history 判定没听完 (开始播放但没上报进度的也算)。
+	VoiceListenStatus_VOICE_LISTEN_STATUS_IN_PROGRESS VoiceListenStatus = 2
+	// history 判定听完。
+	VoiceListenStatus_VOICE_LISTEN_STATUS_COMPLETED VoiceListenStatus = 3
+)
+
+// Enum value maps for VoiceListenStatus.
+var (
+	VoiceListenStatus_name = map[int32]string{
+		0: "VOICE_LISTEN_STATUS_UNSPECIFIED",
+		1: "VOICE_LISTEN_STATUS_UNPLAYED",
+		2: "VOICE_LISTEN_STATUS_IN_PROGRESS",
+		3: "VOICE_LISTEN_STATUS_COMPLETED",
+	}
+	VoiceListenStatus_value = map[string]int32{
+		"VOICE_LISTEN_STATUS_UNSPECIFIED": 0,
+		"VOICE_LISTEN_STATUS_UNPLAYED":    1,
+		"VOICE_LISTEN_STATUS_IN_PROGRESS": 2,
+		"VOICE_LISTEN_STATUS_COMPLETED":   3,
+	}
+)
+
+func (x VoiceListenStatus) Enum() *VoiceListenStatus {
+	p := new(VoiceListenStatus)
+	*p = x
+	return p
+}
+
+func (x VoiceListenStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceListenStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[3].Descriptor()
+}
+
+func (VoiceListenStatus) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[3]
+}
+
+func (x VoiceListenStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceListenStatus.Descriptor instead.
+func (VoiceListenStatus) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{3}
+}
+
+// VoiceRatingRange 评分档。
+type VoiceRatingRange int32
+
+const (
+	VoiceRatingRange_VOICE_RATING_RANGE_UNSPECIFIED    VoiceRatingRange = 0
+	VoiceRatingRange_VOICE_RATING_RANGE_FIVE           VoiceRatingRange = 1
+	VoiceRatingRange_VOICE_RATING_RANGE_AT_LEAST_FOUR  VoiceRatingRange = 2
+	VoiceRatingRange_VOICE_RATING_RANGE_AT_LEAST_THREE VoiceRatingRange = 3
+	VoiceRatingRange_VOICE_RATING_RANGE_UNRATED        VoiceRatingRange = 4
+)
+
+// Enum value maps for VoiceRatingRange.
+var (
+	VoiceRatingRange_name = map[int32]string{
+		0: "VOICE_RATING_RANGE_UNSPECIFIED",
+		1: "VOICE_RATING_RANGE_FIVE",
+		2: "VOICE_RATING_RANGE_AT_LEAST_FOUR",
+		3: "VOICE_RATING_RANGE_AT_LEAST_THREE",
+		4: "VOICE_RATING_RANGE_UNRATED",
+	}
+	VoiceRatingRange_value = map[string]int32{
+		"VOICE_RATING_RANGE_UNSPECIFIED":    0,
+		"VOICE_RATING_RANGE_FIVE":           1,
+		"VOICE_RATING_RANGE_AT_LEAST_FOUR":  2,
+		"VOICE_RATING_RANGE_AT_LEAST_THREE": 3,
+		"VOICE_RATING_RANGE_UNRATED":        4,
+	}
+)
+
+func (x VoiceRatingRange) Enum() *VoiceRatingRange {
+	p := new(VoiceRatingRange)
+	*p = x
+	return p
+}
+
+func (x VoiceRatingRange) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceRatingRange) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[4].Descriptor()
+}
+
+func (VoiceRatingRange) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[4]
+}
+
+func (x VoiceRatingRange) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceRatingRange.Descriptor instead.
+func (VoiceRatingRange) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{4}
+}
+
+// VoiceDurationRange 时长档 (边界见 GetVoiceFilterOptionsResponse.durations)。
+type VoiceDurationRange int32
+
+const (
+	VoiceDurationRange_VOICE_DURATION_RANGE_UNSPECIFIED VoiceDurationRange = 0
+	VoiceDurationRange_VOICE_DURATION_RANGE_SHORT       VoiceDurationRange = 1
+	VoiceDurationRange_VOICE_DURATION_RANGE_MEDIUM      VoiceDurationRange = 2
+	VoiceDurationRange_VOICE_DURATION_RANGE_LONG        VoiceDurationRange = 3
+	VoiceDurationRange_VOICE_DURATION_RANGE_VERY_LONG   VoiceDurationRange = 4
+)
+
+// Enum value maps for VoiceDurationRange.
+var (
+	VoiceDurationRange_name = map[int32]string{
+		0: "VOICE_DURATION_RANGE_UNSPECIFIED",
+		1: "VOICE_DURATION_RANGE_SHORT",
+		2: "VOICE_DURATION_RANGE_MEDIUM",
+		3: "VOICE_DURATION_RANGE_LONG",
+		4: "VOICE_DURATION_RANGE_VERY_LONG",
+	}
+	VoiceDurationRange_value = map[string]int32{
+		"VOICE_DURATION_RANGE_UNSPECIFIED": 0,
+		"VOICE_DURATION_RANGE_SHORT":       1,
+		"VOICE_DURATION_RANGE_MEDIUM":      2,
+		"VOICE_DURATION_RANGE_LONG":        3,
+		"VOICE_DURATION_RANGE_VERY_LONG":   4,
+	}
+)
+
+func (x VoiceDurationRange) Enum() *VoiceDurationRange {
+	p := new(VoiceDurationRange)
+	*p = x
+	return p
+}
+
+func (x VoiceDurationRange) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceDurationRange) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[5].Descriptor()
+}
+
+func (VoiceDurationRange) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[5]
+}
+
+func (x VoiceDurationRange) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceDurationRange.Descriptor instead.
+func (VoiceDurationRange) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{5}
+}
+
+// VoiceTodayReason 今天的一批里为什么选它 (按选它的那一池)。
+type VoiceTodayReason int32
+
+const (
+	VoiceTodayReason_VOICE_TODAY_REASON_UNSPECIFIED VoiceTodayReason = 0
+	// 没有播放记录。
+	VoiceTodayReason_VOICE_TODAY_REASON_UNPLAYED VoiceTodayReason = 1
+	// 今天 (按请求的时区) 才有的播放记录: 仍按「今天开始时没听过」留在原位, 一批不因为听了一集而换掉。
+	VoiceTodayReason_VOICE_TODAY_REASON_PLAYED_TODAY VoiceTodayReason = 2
+	// 今天以前听过、我打了 4–5 星 (星数见 item.my_rating)。
+	VoiceTodayReason_VOICE_TODAY_REASON_RATED VoiceTodayReason = 3
+	// 今天以前听过、没听完 (没听过的不够时的退路)。
+	VoiceTodayReason_VOICE_TODAY_REASON_UNFINISHED VoiceTodayReason = 4
+	// 今天以前听过、听完了 (没听过的不够时的退路)。
+	VoiceTodayReason_VOICE_TODAY_REASON_HEARD_BEFORE VoiceTodayReason = 5
+)
+
+// Enum value maps for VoiceTodayReason.
+var (
+	VoiceTodayReason_name = map[int32]string{
+		0: "VOICE_TODAY_REASON_UNSPECIFIED",
+		1: "VOICE_TODAY_REASON_UNPLAYED",
+		2: "VOICE_TODAY_REASON_PLAYED_TODAY",
+		3: "VOICE_TODAY_REASON_RATED",
+		4: "VOICE_TODAY_REASON_UNFINISHED",
+		5: "VOICE_TODAY_REASON_HEARD_BEFORE",
+	}
+	VoiceTodayReason_value = map[string]int32{
+		"VOICE_TODAY_REASON_UNSPECIFIED":  0,
+		"VOICE_TODAY_REASON_UNPLAYED":     1,
+		"VOICE_TODAY_REASON_PLAYED_TODAY": 2,
+		"VOICE_TODAY_REASON_RATED":        3,
+		"VOICE_TODAY_REASON_UNFINISHED":   4,
+		"VOICE_TODAY_REASON_HEARD_BEFORE": 5,
+	}
+)
+
+func (x VoiceTodayReason) Enum() *VoiceTodayReason {
+	p := new(VoiceTodayReason)
+	*p = x
+	return p
+}
+
+func (x VoiceTodayReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceTodayReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[6].Descriptor()
+}
+
+func (VoiceTodayReason) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[6]
+}
+
+func (x VoiceTodayReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceTodayReason.Descriptor instead.
+func (VoiceTodayReason) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{6}
+}
+
+// VoiceHomeTargetKind 点进去去哪。
+type VoiceHomeTargetKind int32
+
+const (
+	VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_UNSPECIFIED VoiceHomeTargetKind = 0
+	// 「全部音声」带上 query 的条件。
+	VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_QUERY VoiceHomeTargetKind = 1
+	// 「全部音声」并打开某一维的选择 (picker)。
+	VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_PICKER VoiceHomeTargetKind = 2
+	// 系列清单 (/browse/voice/series 这一库)。
+	VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_SERIES_LIST VoiceHomeTargetKind = 3
+)
+
+// Enum value maps for VoiceHomeTargetKind.
+var (
+	VoiceHomeTargetKind_name = map[int32]string{
+		0: "VOICE_HOME_TARGET_KIND_UNSPECIFIED",
+		1: "VOICE_HOME_TARGET_KIND_QUERY",
+		2: "VOICE_HOME_TARGET_KIND_PICKER",
+		3: "VOICE_HOME_TARGET_KIND_SERIES_LIST",
+	}
+	VoiceHomeTargetKind_value = map[string]int32{
+		"VOICE_HOME_TARGET_KIND_UNSPECIFIED": 0,
+		"VOICE_HOME_TARGET_KIND_QUERY":       1,
+		"VOICE_HOME_TARGET_KIND_PICKER":      2,
+		"VOICE_HOME_TARGET_KIND_SERIES_LIST": 3,
+	}
+)
+
+func (x VoiceHomeTargetKind) Enum() *VoiceHomeTargetKind {
+	p := new(VoiceHomeTargetKind)
+	*p = x
+	return p
+}
+
+func (x VoiceHomeTargetKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceHomeTargetKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[7].Descriptor()
+}
+
+func (VoiceHomeTargetKind) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[7]
+}
+
+func (x VoiceHomeTargetKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceHomeTargetKind.Descriptor instead.
+func (VoiceHomeTargetKind) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{7}
+}
+
+// VoiceHomePicker 「全部音声」里要打开的那一维选择 (选项同 GetVoiceFilterOptions 的那一组)。
+type VoiceHomePicker int32
+
+const (
+	VoiceHomePicker_VOICE_HOME_PICKER_UNSPECIFIED VoiceHomePicker = 0
+	VoiceHomePicker_VOICE_HOME_PICKER_AUTHOR      VoiceHomePicker = 1
+	VoiceHomePicker_VOICE_HOME_PICKER_TAG         VoiceHomePicker = 2
+)
+
+// Enum value maps for VoiceHomePicker.
+var (
+	VoiceHomePicker_name = map[int32]string{
+		0: "VOICE_HOME_PICKER_UNSPECIFIED",
+		1: "VOICE_HOME_PICKER_AUTHOR",
+		2: "VOICE_HOME_PICKER_TAG",
+	}
+	VoiceHomePicker_value = map[string]int32{
+		"VOICE_HOME_PICKER_UNSPECIFIED": 0,
+		"VOICE_HOME_PICKER_AUTHOR":      1,
+		"VOICE_HOME_PICKER_TAG":         2,
+	}
+)
+
+func (x VoiceHomePicker) Enum() *VoiceHomePicker {
+	p := new(VoiceHomePicker)
+	*p = x
+	return p
+}
+
+func (x VoiceHomePicker) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceHomePicker) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[8].Descriptor()
+}
+
+func (VoiceHomePicker) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[8]
+}
+
+func (x VoiceHomePicker) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceHomePicker.Descriptor instead.
+func (VoiceHomePicker) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{8}
+}
+
+// VoiceHomeEntryKey 入口条的一格。
+type VoiceHomeEntryKey int32
+
+const (
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_UNSPECIFIED VoiceHomeEntryKey = 0
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_ALL         VoiceHomeEntryKey = 1
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_UNPLAYED    VoiceHomeEntryKey = 2
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_FAVORITES   VoiceHomeEntryKey = 3
+	// 我打了 4 星以上的。
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_HIGHLY_RATED VoiceHomeEntryKey = 4
+	// 系列个数 (不是集数)。
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_SERIES VoiceHomeEntryKey = 5
+	// 作者人数。
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_AUTHORS VoiceHomeEntryKey = 6
+	// 标签个数 (这个库至少一半的集挂了标签才有这一格)。
+	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_TAGS VoiceHomeEntryKey = 7
+)
+
+// Enum value maps for VoiceHomeEntryKey.
+var (
+	VoiceHomeEntryKey_name = map[int32]string{
+		0: "VOICE_HOME_ENTRY_KEY_UNSPECIFIED",
+		1: "VOICE_HOME_ENTRY_KEY_ALL",
+		2: "VOICE_HOME_ENTRY_KEY_UNPLAYED",
+		3: "VOICE_HOME_ENTRY_KEY_FAVORITES",
+		4: "VOICE_HOME_ENTRY_KEY_HIGHLY_RATED",
+		5: "VOICE_HOME_ENTRY_KEY_SERIES",
+		6: "VOICE_HOME_ENTRY_KEY_AUTHORS",
+		7: "VOICE_HOME_ENTRY_KEY_TAGS",
+	}
+	VoiceHomeEntryKey_value = map[string]int32{
+		"VOICE_HOME_ENTRY_KEY_UNSPECIFIED":  0,
+		"VOICE_HOME_ENTRY_KEY_ALL":          1,
+		"VOICE_HOME_ENTRY_KEY_UNPLAYED":     2,
+		"VOICE_HOME_ENTRY_KEY_FAVORITES":    3,
+		"VOICE_HOME_ENTRY_KEY_HIGHLY_RATED": 4,
+		"VOICE_HOME_ENTRY_KEY_SERIES":       5,
+		"VOICE_HOME_ENTRY_KEY_AUTHORS":      6,
+		"VOICE_HOME_ENTRY_KEY_TAGS":         7,
+	}
+)
+
+func (x VoiceHomeEntryKey) Enum() *VoiceHomeEntryKey {
+	p := new(VoiceHomeEntryKey)
+	*p = x
+	return p
+}
+
+func (x VoiceHomeEntryKey) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceHomeEntryKey) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[9].Descriptor()
+}
+
+func (VoiceHomeEntryKey) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[9]
+}
+
+func (x VoiceHomeEntryKey) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceHomeEntryKey.Descriptor instead.
+func (VoiceHomeEntryKey) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{9}
+}
+
+// VoiceHomeShelfKind 随机栏目的种类。固定的三条有内容才出现, 不够 3 条时从标签与作者里随机补。
+type VoiceHomeShelfKind int32
+
+const (
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_UNSPECIFIED VoiceHomeShelfKind = 0
+	// 没听过、时长不超过 max_duration_sec 的。
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_UNPLAYED_SHORT VoiceHomeShelfKind = 1
+	// 我打了 4 星以上的 (有才出现)。
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_HIGHLY_RATED VoiceHomeShelfKind = 2
+	// 开始听了但没听完的系列 (有才出现; 按系列)。
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES VoiceHomeShelfKind = 3
+	// 某个标签 (栏目不足时补上, 标签见 tag_id)。
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG VoiceHomeShelfKind = 4
+	// 某位作者 (栏目不足时补上, 与标签一起随机挑; 作者见 author)。
+	VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_AUTHOR VoiceHomeShelfKind = 5
+)
+
+// Enum value maps for VoiceHomeShelfKind.
+var (
+	VoiceHomeShelfKind_name = map[int32]string{
+		0: "VOICE_HOME_SHELF_KIND_UNSPECIFIED",
+		1: "VOICE_HOME_SHELF_KIND_UNPLAYED_SHORT",
+		2: "VOICE_HOME_SHELF_KIND_HIGHLY_RATED",
+		3: "VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES",
+		4: "VOICE_HOME_SHELF_KIND_TAG",
+		5: "VOICE_HOME_SHELF_KIND_AUTHOR",
+	}
+	VoiceHomeShelfKind_value = map[string]int32{
+		"VOICE_HOME_SHELF_KIND_UNSPECIFIED":       0,
+		"VOICE_HOME_SHELF_KIND_UNPLAYED_SHORT":    1,
+		"VOICE_HOME_SHELF_KIND_HIGHLY_RATED":      2,
+		"VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES": 3,
+		"VOICE_HOME_SHELF_KIND_TAG":               4,
+		"VOICE_HOME_SHELF_KIND_AUTHOR":            5,
+	}
+)
+
+func (x VoiceHomeShelfKind) Enum() *VoiceHomeShelfKind {
+	p := new(VoiceHomeShelfKind)
+	*p = x
+	return p
+}
+
+func (x VoiceHomeShelfKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VoiceHomeShelfKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_library_v1_library_proto_enumTypes[10].Descriptor()
+}
+
+func (VoiceHomeShelfKind) Type() protoreflect.EnumType {
+	return &file_library_v1_library_proto_enumTypes[10]
+}
+
+func (x VoiceHomeShelfKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VoiceHomeShelfKind.Descriptor instead.
+func (VoiceHomeShelfKind) EnumDescriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{10}
 }
 
 // MediaRef 作品坐标。mediaType 走应用层白名单, 与 favorite / history 同一套取值。
@@ -1571,12 +2159,1615 @@ func (*RemoveItemResponse) Descriptor() ([]byte, []int) {
 	return file_library_v1_library_proto_rawDescGZIP(), []int{27}
 }
 
+// VoiceFilter 条件, 全部 AND; 零值 = 不加这个条件。
+type VoiceFilter struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 必填: audio_drama / hanmai; 其余 ⇒ invalid_argument。
+	VoiceType string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	// 同时挂着全部这些标签 (重复的只算一次); 最多 20 个。与 no_tags 同时给 ⇒ invalid_argument。
+	TagIds []int64 `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	// 一个标签都没挂。
+	NoTags bool `protobuf:"varint,3,opt,name=no_tags,json=noTags,proto3" json:"no_tags,omitempty"`
+	// 作者 (一位, 整名精确匹配拆开后的作者); 最长 255 字节。
+	Author       string             `protobuf:"bytes,4,opt,name=author,proto3" json:"author,omitempty"`
+	SeriesKind   VoiceSeriesKind    `protobuf:"varint,5,opt,name=series_kind,json=seriesKind,proto3,enum=library.v1.VoiceSeriesKind" json:"series_kind,omitempty"`
+	ListenStatus VoiceListenStatus  `protobuf:"varint,6,opt,name=listen_status,json=listenStatus,proto3,enum=library.v1.VoiceListenStatus" json:"listen_status,omitempty"`
+	Rating       VoiceRatingRange   `protobuf:"varint,7,opt,name=rating,proto3,enum=library.v1.VoiceRatingRange" json:"rating,omitempty"`
+	Duration     VoiceDurationRange `protobuf:"varint,8,opt,name=duration,proto3,enum=library.v1.VoiceDurationRange" json:"duration,omitempty"`
+	// 只看收藏了的。
+	FavoritesOnly bool `protobuf:"varint,9,opt,name=favorites_only,json=favoritesOnly,proto3" json:"favorites_only,omitempty"`
+	// 时长落在其中任一档 (多选 OR; 重复的只算一次)。与 duration 同时给 ⇒ invalid_argument; 不给 = 不加这个条件。
+	Durations     []VoiceDurationRange `protobuf:"varint,10,rep,packed,name=durations,proto3,enum=library.v1.VoiceDurationRange" json:"durations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceFilter) Reset() {
+	*x = VoiceFilter{}
+	mi := &file_library_v1_library_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceFilter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceFilter) ProtoMessage() {}
+
+func (x *VoiceFilter) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceFilter.ProtoReflect.Descriptor instead.
+func (*VoiceFilter) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *VoiceFilter) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
+}
+
+func (x *VoiceFilter) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+func (x *VoiceFilter) GetNoTags() bool {
+	if x != nil {
+		return x.NoTags
+	}
+	return false
+}
+
+func (x *VoiceFilter) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *VoiceFilter) GetSeriesKind() VoiceSeriesKind {
+	if x != nil {
+		return x.SeriesKind
+	}
+	return VoiceSeriesKind_VOICE_SERIES_KIND_UNSPECIFIED
+}
+
+func (x *VoiceFilter) GetListenStatus() VoiceListenStatus {
+	if x != nil {
+		return x.ListenStatus
+	}
+	return VoiceListenStatus_VOICE_LISTEN_STATUS_UNSPECIFIED
+}
+
+func (x *VoiceFilter) GetRating() VoiceRatingRange {
+	if x != nil {
+		return x.Rating
+	}
+	return VoiceRatingRange_VOICE_RATING_RANGE_UNSPECIFIED
+}
+
+func (x *VoiceFilter) GetDuration() VoiceDurationRange {
+	if x != nil {
+		return x.Duration
+	}
+	return VoiceDurationRange_VOICE_DURATION_RANGE_UNSPECIFIED
+}
+
+func (x *VoiceFilter) GetFavoritesOnly() bool {
+	if x != nil {
+		return x.FavoritesOnly
+	}
+	return false
+}
+
+func (x *VoiceFilter) GetDurations() []VoiceDurationRange {
+	if x != nil {
+		return x.Durations
+	}
+	return nil
+}
+
+type QueryVoicesRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Filter *VoiceFilter           `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	Order  VoiceOrder             `protobuf:"varint,2,opt,name=order,proto3,enum=library.v1.VoiceOrder" json:"order,omitempty"`
+	// 随机种子 (1–64 字节), 只有随机顺序收 (其余顺序给了 ⇒ invalid_argument)。
+	// 不给: 有 cursor 用 cursor 里的, 没有则本服务生成; 给了且与 cursor 里的不同 ⇒ invalid_argument。
+	Seed *string `protobuf:"bytes,3,opt,name=seed,proto3,oneof" json:"seed,omitempty"`
+	// 上一页的 next_cursor; 第一页为空串。解不开、或不是同一查询 (库 / 条件 / 顺序) 的 ⇒ invalid_argument。
+	Cursor string `protobuf:"bytes,4,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	// 这一页几集: 0 = 20; 1–50; 其余 ⇒ invalid_argument。
+	Limit         int32 `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryVoicesRequest) Reset() {
+	*x = QueryVoicesRequest{}
+	mi := &file_library_v1_library_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryVoicesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryVoicesRequest) ProtoMessage() {}
+
+func (x *QueryVoicesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryVoicesRequest.ProtoReflect.Descriptor instead.
+func (*QueryVoicesRequest) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *QueryVoicesRequest) GetFilter() *VoiceFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+func (x *QueryVoicesRequest) GetOrder() VoiceOrder {
+	if x != nil {
+		return x.Order
+	}
+	return VoiceOrder_VOICE_ORDER_UNSPECIFIED
+}
+
+func (x *QueryVoicesRequest) GetSeed() string {
+	if x != nil && x.Seed != nil {
+		return *x.Seed
+	}
+	return ""
+}
+
+func (x *QueryVoicesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *QueryVoicesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+// VoiceItem 一集 + 我的状态 (卡片字段由网关向 media 取)。
+type VoiceItem struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	MediaId int64                  `protobuf:"varint,1,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
+	// 我的播放进度 (history 给的那一行); 没有记录时缺失。
+	Progress *v1.EpisodeProgress `protobuf:"bytes,2,opt,name=progress,proto3" json:"progress,omitempty"`
+	// 我的评分 1–5; 0 = 没打分。
+	MyRating      int32 `protobuf:"varint,3,opt,name=my_rating,json=myRating,proto3" json:"my_rating,omitempty"`
+	Favorited     bool  `protobuf:"varint,4,opt,name=favorited,proto3" json:"favorited,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceItem) Reset() {
+	*x = VoiceItem{}
+	mi := &file_library_v1_library_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceItem) ProtoMessage() {}
+
+func (x *VoiceItem) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceItem.ProtoReflect.Descriptor instead.
+func (*VoiceItem) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *VoiceItem) GetMediaId() int64 {
+	if x != nil {
+		return x.MediaId
+	}
+	return 0
+}
+
+func (x *VoiceItem) GetProgress() *v1.EpisodeProgress {
+	if x != nil {
+		return x.Progress
+	}
+	return nil
+}
+
+func (x *VoiceItem) GetMyRating() int32 {
+	if x != nil {
+		return x.MyRating
+	}
+	return 0
+}
+
+func (x *VoiceItem) GetFavorited() bool {
+	if x != nil {
+		return x.Favorited
+	}
+	return false
+}
+
+type QueryVoicesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*VoiceItem           `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 符合全部条件的集数 (随机顺序按排除 1–2 星之后算 = 这一轮实际会翻到的集数)。
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 还有下一页时给; 没有为空串。
+	NextCursor string `protobuf:"bytes,3,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	// 随机顺序时这一轮的种子; 其余顺序为空串。
+	Seed string `protobuf:"bytes,4,opt,name=seed,proto3" json:"seed,omitempty"`
+	// 实际用的顺序 (请求没给时 = 默认顺序)。
+	Order         VoiceOrder `protobuf:"varint,5,opt,name=order,proto3,enum=library.v1.VoiceOrder" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryVoicesResponse) Reset() {
+	*x = QueryVoicesResponse{}
+	mi := &file_library_v1_library_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryVoicesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryVoicesResponse) ProtoMessage() {}
+
+func (x *QueryVoicesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryVoicesResponse.ProtoReflect.Descriptor instead.
+func (*QueryVoicesResponse) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *QueryVoicesResponse) GetItems() []*VoiceItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *QueryVoicesResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *QueryVoicesResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+func (x *QueryVoicesResponse) GetSeed() string {
+	if x != nil {
+		return x.Seed
+	}
+	return ""
+}
+
+func (x *QueryVoicesResponse) GetOrder() VoiceOrder {
+	if x != nil {
+		return x.Order
+	}
+	return VoiceOrder_VOICE_ORDER_UNSPECIFIED
+}
+
+type GetVoiceFilterOptionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 必填, 同 VoiceFilter.voice_type。
+	VoiceType     string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoiceFilterOptionsRequest) Reset() {
+	*x = GetVoiceFilterOptionsRequest{}
+	mi := &file_library_v1_library_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoiceFilterOptionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoiceFilterOptionsRequest) ProtoMessage() {}
+
+func (x *GetVoiceFilterOptionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoiceFilterOptionsRequest.ProtoReflect.Descriptor instead.
+func (*GetVoiceFilterOptionsRequest) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetVoiceFilterOptionsRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
+}
+
+type VoiceTagCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TagId         int64                  `protobuf:"varint,1,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceTagCount) Reset() {
+	*x = VoiceTagCount{}
+	mi := &file_library_v1_library_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceTagCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceTagCount) ProtoMessage() {}
+
+func (x *VoiceTagCount) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceTagCount.ProtoReflect.Descriptor instead.
+func (*VoiceTagCount) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *VoiceTagCount) GetTagId() int64 {
+	if x != nil {
+		return x.TagId
+	}
+	return 0
+}
+
+func (x *VoiceTagCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type VoiceAuthorCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceAuthorCount) Reset() {
+	*x = VoiceAuthorCount{}
+	mi := &file_library_v1_library_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceAuthorCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceAuthorCount) ProtoMessage() {}
+
+func (x *VoiceAuthorCount) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceAuthorCount.ProtoReflect.Descriptor instead.
+func (*VoiceAuthorCount) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *VoiceAuthorCount) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *VoiceAuthorCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type VoiceSeriesKindCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          VoiceSeriesKind        `protobuf:"varint,1,opt,name=kind,proto3,enum=library.v1.VoiceSeriesKind" json:"kind,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceSeriesKindCount) Reset() {
+	*x = VoiceSeriesKindCount{}
+	mi := &file_library_v1_library_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceSeriesKindCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceSeriesKindCount) ProtoMessage() {}
+
+func (x *VoiceSeriesKindCount) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceSeriesKindCount.ProtoReflect.Descriptor instead.
+func (*VoiceSeriesKindCount) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *VoiceSeriesKindCount) GetKind() VoiceSeriesKind {
+	if x != nil {
+		return x.Kind
+	}
+	return VoiceSeriesKind_VOICE_SERIES_KIND_UNSPECIFIED
+}
+
+func (x *VoiceSeriesKindCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type VoiceListenStatusCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Status        VoiceListenStatus      `protobuf:"varint,1,opt,name=status,proto3,enum=library.v1.VoiceListenStatus" json:"status,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceListenStatusCount) Reset() {
+	*x = VoiceListenStatusCount{}
+	mi := &file_library_v1_library_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceListenStatusCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceListenStatusCount) ProtoMessage() {}
+
+func (x *VoiceListenStatusCount) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceListenStatusCount.ProtoReflect.Descriptor instead.
+func (*VoiceListenStatusCount) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *VoiceListenStatusCount) GetStatus() VoiceListenStatus {
+	if x != nil {
+		return x.Status
+	}
+	return VoiceListenStatus_VOICE_LISTEN_STATUS_UNSPECIFIED
+}
+
+func (x *VoiceListenStatusCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type VoiceRatingRangeCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Range         VoiceRatingRange       `protobuf:"varint,1,opt,name=range,proto3,enum=library.v1.VoiceRatingRange" json:"range,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceRatingRangeCount) Reset() {
+	*x = VoiceRatingRangeCount{}
+	mi := &file_library_v1_library_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceRatingRangeCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceRatingRangeCount) ProtoMessage() {}
+
+func (x *VoiceRatingRangeCount) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceRatingRangeCount.ProtoReflect.Descriptor instead.
+func (*VoiceRatingRangeCount) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *VoiceRatingRangeCount) GetRange() VoiceRatingRange {
+	if x != nil {
+		return x.Range
+	}
+	return VoiceRatingRange_VOICE_RATING_RANGE_UNSPECIFIED
+}
+
+func (x *VoiceRatingRangeCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// VoiceDurationRangeOption 一个时长档: 落在 [min_seconds, max_seconds) 里的 (max_seconds = 0 表示没有上限);
+// 时长未知 (0) 的不落任何一档。
+type VoiceDurationRangeOption struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Range         VoiceDurationRange     `protobuf:"varint,1,opt,name=range,proto3,enum=library.v1.VoiceDurationRange" json:"range,omitempty"`
+	MinSeconds    int32                  `protobuf:"varint,2,opt,name=min_seconds,json=minSeconds,proto3" json:"min_seconds,omitempty"`
+	MaxSeconds    int32                  `protobuf:"varint,3,opt,name=max_seconds,json=maxSeconds,proto3" json:"max_seconds,omitempty"`
+	Count         int32                  `protobuf:"varint,4,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceDurationRangeOption) Reset() {
+	*x = VoiceDurationRangeOption{}
+	mi := &file_library_v1_library_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceDurationRangeOption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceDurationRangeOption) ProtoMessage() {}
+
+func (x *VoiceDurationRangeOption) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceDurationRangeOption.ProtoReflect.Descriptor instead.
+func (*VoiceDurationRangeOption) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *VoiceDurationRangeOption) GetRange() VoiceDurationRange {
+	if x != nil {
+		return x.Range
+	}
+	return VoiceDurationRange_VOICE_DURATION_RANGE_UNSPECIFIED
+}
+
+func (x *VoiceDurationRangeOption) GetMinSeconds() int32 {
+	if x != nil {
+		return x.MinSeconds
+	}
+	return 0
+}
+
+func (x *VoiceDurationRangeOption) GetMaxSeconds() int32 {
+	if x != nil {
+		return x.MaxSeconds
+	}
+	return 0
+}
+
+func (x *VoiceDurationRangeOption) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// GetVoiceFilterOptionsResponse 筛选项。⭐ 每个 count = 只用那一个条件、按默认顺序调 QueryVoices 得到的 total
+// (⛔ 不随别的已选条件变); 默认顺序是随机, 所以除评分档外的各项都不算 1–2 星的。
+type GetVoiceFilterOptionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 不加任何条件、按默认顺序的 total。
+	Total int32 `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	// 可选顺序 (显示顺序); 第一个是默认。
+	Orders []VoiceOrder `protobuf:"varint,2,rep,packed,name=orders,proto3,enum=library.v1.VoiceOrder" json:"orders,omitempty"`
+	// 这一库在用的标签 (按全部各集算是否在用, count 按上面的口径, 可以是 0); count 倒序, 同数 tag_id 正序。
+	Tags          []*VoiceTagCount `protobuf:"bytes,3,rep,name=tags,proto3" json:"tags,omitempty"`
+	UntaggedCount int32            `protobuf:"varint,4,opt,name=untagged_count,json=untaggedCount,proto3" json:"untagged_count,omitempty"`
+	// 这一库的作者 (同上, count 可以是 0); count 倒序, 同数按名字正序。
+	Authors []*VoiceAuthorCount `protobuf:"bytes,5,rep,name=authors,proto3" json:"authors,omitempty"`
+	// 固定两项: 系列里的、单篇。
+	SeriesKinds []*VoiceSeriesKindCount `protobuf:"bytes,6,rep,name=series_kinds,json=seriesKinds,proto3" json:"series_kinds,omitempty"`
+	// 固定三项: 没听过、听了一半、听完。
+	ListenStatuses []*VoiceListenStatusCount `protobuf:"bytes,7,rep,name=listen_statuses,json=listenStatuses,proto3" json:"listen_statuses,omitempty"`
+	// 固定四项: 5 星、4 星以上、3 星以上、没打分。
+	Ratings []*VoiceRatingRangeCount `protobuf:"bytes,8,rep,name=ratings,proto3" json:"ratings,omitempty"`
+	// 时长档 (短到长)。
+	Durations []*VoiceDurationRangeOption `protobuf:"bytes,9,rep,name=durations,proto3" json:"durations,omitempty"`
+	// 只看收藏。
+	FavoriteCount int32 `protobuf:"varint,10,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoiceFilterOptionsResponse) Reset() {
+	*x = GetVoiceFilterOptionsResponse{}
+	mi := &file_library_v1_library_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoiceFilterOptionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoiceFilterOptionsResponse) ProtoMessage() {}
+
+func (x *GetVoiceFilterOptionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoiceFilterOptionsResponse.ProtoReflect.Descriptor instead.
+func (*GetVoiceFilterOptionsResponse) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetOrders() []VoiceOrder {
+	if x != nil {
+		return x.Orders
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetTags() []*VoiceTagCount {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetUntaggedCount() int32 {
+	if x != nil {
+		return x.UntaggedCount
+	}
+	return 0
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetAuthors() []*VoiceAuthorCount {
+	if x != nil {
+		return x.Authors
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetSeriesKinds() []*VoiceSeriesKindCount {
+	if x != nil {
+		return x.SeriesKinds
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetListenStatuses() []*VoiceListenStatusCount {
+	if x != nil {
+		return x.ListenStatuses
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetRatings() []*VoiceRatingRangeCount {
+	if x != nil {
+		return x.Ratings
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetDurations() []*VoiceDurationRangeOption {
+	if x != nil {
+		return x.Durations
+	}
+	return nil
+}
+
+func (x *GetVoiceFilterOptionsResponse) GetFavoriteCount() int32 {
+	if x != nil {
+		return x.FavoriteCount
+	}
+	return 0
+}
+
+type GetVoiceHomeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 必填, 同 VoiceFilter.voice_type。
+	VoiceType string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	// 「今天」按哪个时区算 (IANA 名, 如 Asia/Tokyo); 空串 = Asia/Tokyo; 认不出 (含 Local) ⇒ invalid_argument。
+	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// 今天的第几批 (0 起; 「换一批」= +1); 0–999, 其余 ⇒ invalid_argument。
+	Batch int32 `protobuf:"varint,3,opt,name=batch,proto3" json:"batch,omitempty"`
+	// 随机栏目的种子 (1–64 字节): 给了 ⇒ 栏目按它抽 (同一种子 + 同样的记录 ⇒ 同一组); 不给 ⇒ 本服务生成。
+	Seed          *string `protobuf:"bytes,4,opt,name=seed,proto3,oneof" json:"seed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoiceHomeRequest) Reset() {
+	*x = GetVoiceHomeRequest{}
+	mi := &file_library_v1_library_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoiceHomeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoiceHomeRequest) ProtoMessage() {}
+
+func (x *GetVoiceHomeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoiceHomeRequest.ProtoReflect.Descriptor instead.
+func (*GetVoiceHomeRequest) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *GetVoiceHomeRequest) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
+}
+
+func (x *GetVoiceHomeRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *GetVoiceHomeRequest) GetBatch() int32 {
+	if x != nil {
+		return x.Batch
+	}
+	return 0
+}
+
+func (x *GetVoiceHomeRequest) GetSeed() string {
+	if x != nil && x.Seed != nil {
+		return *x.Seed
+	}
+	return ""
+}
+
+type VoiceTodayItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Item  *VoiceItem             `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// 挂的标签 id, 升序 (名字由网关查)。
+	TagIds        []int64          `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	Reason        VoiceTodayReason `protobuf:"varint,3,opt,name=reason,proto3,enum=library.v1.VoiceTodayReason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceTodayItem) Reset() {
+	*x = VoiceTodayItem{}
+	mi := &file_library_v1_library_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceTodayItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceTodayItem) ProtoMessage() {}
+
+func (x *VoiceTodayItem) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceTodayItem.ProtoReflect.Descriptor instead.
+func (*VoiceTodayItem) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *VoiceTodayItem) GetItem() *VoiceItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *VoiceTodayItem) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+func (x *VoiceTodayItem) GetReason() VoiceTodayReason {
+	if x != nil {
+		return x.Reason
+	}
+	return VoiceTodayReason_VOICE_TODAY_REASON_UNSPECIFIED
+}
+
+type VoiceTodayBatch struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 这一批的序号 (= 请求的 batch)。
+	Batch int32 `protobuf:"varint,1,opt,name=batch,proto3" json:"batch,omitempty"`
+	// 这一批 (顺序即显示顺序); 候选不够时少于每批的数量, 一个都没有时为空。
+	Items []*VoiceTodayItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	// 这一批的总时长 (秒, 各集时长之和; 时长未知的按 0)。
+	TotalDurationSec int64 `protobuf:"varint,3,opt,name=total_duration_sec,json=totalDurationSec,proto3" json:"total_duration_sec,omitempty"`
+	// 还能不能「换一批」(batch 没到上限)。
+	HasNext       bool `protobuf:"varint,4,opt,name=has_next,json=hasNext,proto3" json:"has_next,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceTodayBatch) Reset() {
+	*x = VoiceTodayBatch{}
+	mi := &file_library_v1_library_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceTodayBatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceTodayBatch) ProtoMessage() {}
+
+func (x *VoiceTodayBatch) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceTodayBatch.ProtoReflect.Descriptor instead.
+func (*VoiceTodayBatch) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *VoiceTodayBatch) GetBatch() int32 {
+	if x != nil {
+		return x.Batch
+	}
+	return 0
+}
+
+func (x *VoiceTodayBatch) GetItems() []*VoiceTodayItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *VoiceTodayBatch) GetTotalDurationSec() int64 {
+	if x != nil {
+		return x.TotalDurationSec
+	}
+	return 0
+}
+
+func (x *VoiceTodayBatch) GetHasNext() bool {
+	if x != nil {
+		return x.HasNext
+	}
+	return false
+}
+
+// VoiceQueryTarget 进「全部音声」时带的条件 —— 原样作为 QueryVoices 的 filter / order / seed。
+type VoiceQueryTarget struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Filter *VoiceFilter           `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
+	// 零值 = 默认顺序 (随机)。
+	Order VoiceOrder `protobuf:"varint,2,opt,name=order,proto3,enum=library.v1.VoiceOrder" json:"order,omitempty"`
+	// 随机顺序时给: 带着它进「全部音声」, 第一页的开头就是栏目里那几集。
+	Seed          *string `protobuf:"bytes,3,opt,name=seed,proto3,oneof" json:"seed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceQueryTarget) Reset() {
+	*x = VoiceQueryTarget{}
+	mi := &file_library_v1_library_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceQueryTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceQueryTarget) ProtoMessage() {}
+
+func (x *VoiceQueryTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceQueryTarget.ProtoReflect.Descriptor instead.
+func (*VoiceQueryTarget) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *VoiceQueryTarget) GetFilter() *VoiceFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return nil
+}
+
+func (x *VoiceQueryTarget) GetOrder() VoiceOrder {
+	if x != nil {
+		return x.Order
+	}
+	return VoiceOrder_VOICE_ORDER_UNSPECIFIED
+}
+
+func (x *VoiceQueryTarget) GetSeed() string {
+	if x != nil && x.Seed != nil {
+		return *x.Seed
+	}
+	return ""
+}
+
+type VoiceHomeTarget struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  VoiceHomeTargetKind    `protobuf:"varint,1,opt,name=kind,proto3,enum=library.v1.VoiceHomeTargetKind" json:"kind,omitempty"`
+	// kind = QUERY 时给。
+	Query *VoiceQueryTarget `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	// kind = PICKER 时给。
+	Picker        VoiceHomePicker `protobuf:"varint,3,opt,name=picker,proto3,enum=library.v1.VoiceHomePicker" json:"picker,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceHomeTarget) Reset() {
+	*x = VoiceHomeTarget{}
+	mi := &file_library_v1_library_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceHomeTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceHomeTarget) ProtoMessage() {}
+
+func (x *VoiceHomeTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceHomeTarget.ProtoReflect.Descriptor instead.
+func (*VoiceHomeTarget) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *VoiceHomeTarget) GetKind() VoiceHomeTargetKind {
+	if x != nil {
+		return x.Kind
+	}
+	return VoiceHomeTargetKind_VOICE_HOME_TARGET_KIND_UNSPECIFIED
+}
+
+func (x *VoiceHomeTarget) GetQuery() *VoiceQueryTarget {
+	if x != nil {
+		return x.Query
+	}
+	return nil
+}
+
+func (x *VoiceHomeTarget) GetPicker() VoiceHomePicker {
+	if x != nil {
+		return x.Picker
+	}
+	return VoiceHomePicker_VOICE_HOME_PICKER_UNSPECIFIED
+}
+
+type VoiceContinue struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 没听完的, 最近听过在前 (= target 的条件调 QueryVoices 的前几集)。
+	Items []*VoiceItem `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 没听完的一共几集 (= 用 all 的条件调 QueryVoices 的 total)。
+	Total         int64             `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	All           *VoiceQueryTarget `protobuf:"bytes,3,opt,name=all,proto3" json:"all,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceContinue) Reset() {
+	*x = VoiceContinue{}
+	mi := &file_library_v1_library_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceContinue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceContinue) ProtoMessage() {}
+
+func (x *VoiceContinue) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceContinue.ProtoReflect.Descriptor instead.
+func (*VoiceContinue) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *VoiceContinue) GetItems() []*VoiceItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *VoiceContinue) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *VoiceContinue) GetAll() *VoiceQueryTarget {
+	if x != nil {
+		return x.All
+	}
+	return nil
+}
+
+type VoiceHomeEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Key   VoiceHomeEntryKey      `protobuf:"varint,1,opt,name=key,proto3,enum=library.v1.VoiceHomeEntryKey" json:"key,omitempty"`
+	// 集数格 = 用 target.query 调 QueryVoices 的 total; 系列格 = 系列清单的条数; 作者 / 标签格 = GetVoiceFilterOptions 那一组的项数。
+	Count         int64            `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	Target        *VoiceHomeTarget `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceHomeEntry) Reset() {
+	*x = VoiceHomeEntry{}
+	mi := &file_library_v1_library_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceHomeEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceHomeEntry) ProtoMessage() {}
+
+func (x *VoiceHomeEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceHomeEntry.ProtoReflect.Descriptor instead.
+func (*VoiceHomeEntry) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *VoiceHomeEntry) GetKey() VoiceHomeEntryKey {
+	if x != nil {
+		return x.Key
+	}
+	return VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_UNSPECIFIED
+}
+
+func (x *VoiceHomeEntry) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *VoiceHomeEntry) GetTarget() *VoiceHomeTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+// VoiceSeriesProgress 一个系列 + 我听到哪。
+type VoiceSeriesProgress struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 出品方; 没有为空串。
+	Studio string `protobuf:"bytes,2,opt,name=studio,proto3" json:"studio,omitempty"`
+	// 第一集的作者串 (原样)。
+	Author string `protobuf:"bytes,3,opt,name=author,proto3" json:"author,omitempty"`
+	// 各集 + 我的状态, 顺序同作品页「同一系列」。
+	Episodes []*VoiceItem `protobuf:"bytes,4,rep,name=episodes,proto3" json:"episodes,omitempty"`
+	// 听完了几集 (「听完」由 history 判定)。
+	CompletedCount int32 `protobuf:"varint,5,opt,name=completed_count,json=completedCount,proto3" json:"completed_count,omitempty"`
+	// 接着听哪一集: 按顺序第一集没听完的; 0 = 没有。
+	NextMediaId   int64 `protobuf:"varint,6,opt,name=next_media_id,json=nextMediaId,proto3" json:"next_media_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceSeriesProgress) Reset() {
+	*x = VoiceSeriesProgress{}
+	mi := &file_library_v1_library_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceSeriesProgress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceSeriesProgress) ProtoMessage() {}
+
+func (x *VoiceSeriesProgress) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceSeriesProgress.ProtoReflect.Descriptor instead.
+func (*VoiceSeriesProgress) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *VoiceSeriesProgress) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *VoiceSeriesProgress) GetStudio() string {
+	if x != nil {
+		return x.Studio
+	}
+	return ""
+}
+
+func (x *VoiceSeriesProgress) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *VoiceSeriesProgress) GetEpisodes() []*VoiceItem {
+	if x != nil {
+		return x.Episodes
+	}
+	return nil
+}
+
+func (x *VoiceSeriesProgress) GetCompletedCount() int32 {
+	if x != nil {
+		return x.CompletedCount
+	}
+	return 0
+}
+
+func (x *VoiceSeriesProgress) GetNextMediaId() int64 {
+	if x != nil {
+		return x.NextMediaId
+	}
+	return 0
+}
+
+type VoiceHomeShelf struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  VoiceHomeShelfKind     `protobuf:"varint,1,opt,name=kind,proto3,enum=library.v1.VoiceHomeShelfKind" json:"kind,omitempty"`
+	// 按集的栏目: 抽出的几集 (= all 的条件调 QueryVoices 的第一页开头); 系列栏目为空。
+	Items []*VoiceItem `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
+	// 系列栏目: 抽出的几个系列; 别的栏目为空。
+	Series []*VoiceSeriesProgress `protobuf:"bytes,3,rep,name=series,proto3" json:"series,omitempty"`
+	// 符合这个栏目的一共几集 (系列栏目: 几个系列)。
+	Total int64 `protobuf:"varint,4,opt,name=total,proto3" json:"total,omitempty"`
+	// 「全部」进哪里; 缺失 = 这个栏目没有「全部」。
+	All *VoiceHomeTarget `protobuf:"bytes,5,opt,name=all,proto3" json:"all,omitempty"`
+	// kind = TAG 时: 哪个标签。
+	TagId int64 `protobuf:"varint,6,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
+	// kind = UNPLAYED_SHORT 时: 时长上限 (秒, 不含)。叫法由网关按它格式化。
+	MaxDurationSec int32 `protobuf:"varint,7,opt,name=max_duration_sec,json=maxDurationSec,proto3" json:"max_duration_sec,omitempty"`
+	// kind = AUTHOR 时: 哪位作者 (拆开后的整名, 同 VoiceFilter.author)。
+	Author        string `protobuf:"bytes,8,opt,name=author,proto3" json:"author,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceHomeShelf) Reset() {
+	*x = VoiceHomeShelf{}
+	mi := &file_library_v1_library_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceHomeShelf) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceHomeShelf) ProtoMessage() {}
+
+func (x *VoiceHomeShelf) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceHomeShelf.ProtoReflect.Descriptor instead.
+func (*VoiceHomeShelf) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *VoiceHomeShelf) GetKind() VoiceHomeShelfKind {
+	if x != nil {
+		return x.Kind
+	}
+	return VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_UNSPECIFIED
+}
+
+func (x *VoiceHomeShelf) GetItems() []*VoiceItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *VoiceHomeShelf) GetSeries() []*VoiceSeriesProgress {
+	if x != nil {
+		return x.Series
+	}
+	return nil
+}
+
+func (x *VoiceHomeShelf) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *VoiceHomeShelf) GetAll() *VoiceHomeTarget {
+	if x != nil {
+		return x.All
+	}
+	return nil
+}
+
+func (x *VoiceHomeShelf) GetTagId() int64 {
+	if x != nil {
+		return x.TagId
+	}
+	return 0
+}
+
+func (x *VoiceHomeShelf) GetMaxDurationSec() int32 {
+	if x != nil {
+		return x.MaxDurationSec
+	}
+	return 0
+}
+
+func (x *VoiceHomeShelf) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+type GetVoiceHomeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 「今天」的当地日期 YYYY-MM-DD。
+	Date string `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	// 实际用的时区 (IANA 名)。
+	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// 这一次随机栏目的种子 (原样带回可复现同一组)。
+	Seed              string           `protobuf:"bytes,3,opt,name=seed,proto3" json:"seed,omitempty"`
+	Today             *VoiceTodayBatch `protobuf:"bytes,4,opt,name=today,proto3" json:"today,omitempty"`
+	ContinueListening *VoiceContinue   `protobuf:"bytes,5,opt,name=continue_listening,json=continueListening,proto3" json:"continue_listening,omitempty"`
+	// 入口条, 显示顺序。标签那一格只在这个库至少一半的集挂了标签时出现 (规则在 library 的 libraryShowsTags)。
+	Entries []*VoiceHomeEntry `protobuf:"bytes,6,rep,name=entries,proto3" json:"entries,omitempty"`
+	// 随机栏目, 显示顺序。
+	Shelves       []*VoiceHomeShelf `protobuf:"bytes,7,rep,name=shelves,proto3" json:"shelves,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetVoiceHomeResponse) Reset() {
+	*x = GetVoiceHomeResponse{}
+	mi := &file_library_v1_library_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetVoiceHomeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetVoiceHomeResponse) ProtoMessage() {}
+
+func (x *GetVoiceHomeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_library_v1_library_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetVoiceHomeResponse.ProtoReflect.Descriptor instead.
+func (*GetVoiceHomeResponse) Descriptor() ([]byte, []int) {
+	return file_library_v1_library_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *GetVoiceHomeResponse) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *GetVoiceHomeResponse) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *GetVoiceHomeResponse) GetSeed() string {
+	if x != nil {
+		return x.Seed
+	}
+	return ""
+}
+
+func (x *GetVoiceHomeResponse) GetToday() *VoiceTodayBatch {
+	if x != nil {
+		return x.Today
+	}
+	return nil
+}
+
+func (x *GetVoiceHomeResponse) GetContinueListening() *VoiceContinue {
+	if x != nil {
+		return x.ContinueListening
+	}
+	return nil
+}
+
+func (x *GetVoiceHomeResponse) GetEntries() []*VoiceHomeEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *GetVoiceHomeResponse) GetShelves() []*VoiceHomeShelf {
+	if x != nil {
+		return x.Shelves
+	}
+	return nil
+}
+
 var File_library_v1_library_proto protoreflect.FileDescriptor
 
 const file_library_v1_library_proto_rawDesc = "" +
 	"\n" +
 	"\x18library/v1/library.proto\x12\n" +
-	"library.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"D\n" +
+	"library.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18history/v1/history.proto\"D\n" +
 	"\bMediaRef\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
@@ -1678,11 +3869,200 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x11RemoveItemRequest\x12#\n" +
 	"\rcollection_id\x18\x01 \x01(\x03R\fcollectionId\x12*\n" +
 	"\x05media\x18\x02 \x01(\v2\x14.library.v1.MediaRefR\x05media\"\x14\n" +
-	"\x12RemoveItemResponse*g\n" +
+	"\x12RemoveItemResponse\"\xcf\x03\n" +
+	"\vVoiceFilter\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x01 \x01(\tR\tvoiceType\x12\x17\n" +
+	"\atag_ids\x18\x02 \x03(\x03R\x06tagIds\x12\x17\n" +
+	"\ano_tags\x18\x03 \x01(\bR\x06noTags\x12\x16\n" +
+	"\x06author\x18\x04 \x01(\tR\x06author\x12<\n" +
+	"\vseries_kind\x18\x05 \x01(\x0e2\x1b.library.v1.VoiceSeriesKindR\n" +
+	"seriesKind\x12B\n" +
+	"\rlisten_status\x18\x06 \x01(\x0e2\x1d.library.v1.VoiceListenStatusR\flistenStatus\x124\n" +
+	"\x06rating\x18\a \x01(\x0e2\x1c.library.v1.VoiceRatingRangeR\x06rating\x12:\n" +
+	"\bduration\x18\b \x01(\x0e2\x1e.library.v1.VoiceDurationRangeR\bduration\x12%\n" +
+	"\x0efavorites_only\x18\t \x01(\bR\rfavoritesOnly\x12<\n" +
+	"\tdurations\x18\n" +
+	" \x03(\x0e2\x1e.library.v1.VoiceDurationRangeR\tdurations\"\xc3\x01\n" +
+	"\x12QueryVoicesRequest\x12/\n" +
+	"\x06filter\x18\x01 \x01(\v2\x17.library.v1.VoiceFilterR\x06filter\x12,\n" +
+	"\x05order\x18\x02 \x01(\x0e2\x16.library.v1.VoiceOrderR\x05order\x12\x17\n" +
+	"\x04seed\x18\x03 \x01(\tH\x00R\x04seed\x88\x01\x01\x12\x16\n" +
+	"\x06cursor\x18\x04 \x01(\tR\x06cursor\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limitB\a\n" +
+	"\x05_seed\"\x9a\x01\n" +
+	"\tVoiceItem\x12\x19\n" +
+	"\bmedia_id\x18\x01 \x01(\x03R\amediaId\x127\n" +
+	"\bprogress\x18\x02 \x01(\v2\x1b.history.v1.EpisodeProgressR\bprogress\x12\x1b\n" +
+	"\tmy_rating\x18\x03 \x01(\x05R\bmyRating\x12\x1c\n" +
+	"\tfavorited\x18\x04 \x01(\bR\tfavorited\"\xbb\x01\n" +
+	"\x13QueryVoicesResponse\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.library.v1.VoiceItemR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x1f\n" +
+	"\vnext_cursor\x18\x03 \x01(\tR\n" +
+	"nextCursor\x12\x12\n" +
+	"\x04seed\x18\x04 \x01(\tR\x04seed\x12,\n" +
+	"\x05order\x18\x05 \x01(\x0e2\x16.library.v1.VoiceOrderR\x05order\"=\n" +
+	"\x1cGetVoiceFilterOptionsRequest\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x01 \x01(\tR\tvoiceType\"<\n" +
+	"\rVoiceTagCount\x12\x15\n" +
+	"\x06tag_id\x18\x01 \x01(\x03R\x05tagId\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"<\n" +
+	"\x10VoiceAuthorCount\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"]\n" +
+	"\x14VoiceSeriesKindCount\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.library.v1.VoiceSeriesKindR\x04kind\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"e\n" +
+	"\x16VoiceListenStatusCount\x125\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x1d.library.v1.VoiceListenStatusR\x06status\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"a\n" +
+	"\x15VoiceRatingRangeCount\x122\n" +
+	"\x05range\x18\x01 \x01(\x0e2\x1c.library.v1.VoiceRatingRangeR\x05range\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xa8\x01\n" +
+	"\x18VoiceDurationRangeOption\x124\n" +
+	"\x05range\x18\x01 \x01(\x0e2\x1e.library.v1.VoiceDurationRangeR\x05range\x12\x1f\n" +
+	"\vmin_seconds\x18\x02 \x01(\x05R\n" +
+	"minSeconds\x12\x1f\n" +
+	"\vmax_seconds\x18\x03 \x01(\x05R\n" +
+	"maxSeconds\x12\x14\n" +
+	"\x05count\x18\x04 \x01(\x05R\x05count\"\xad\x04\n" +
+	"\x1dGetVoiceFilterOptionsResponse\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x05R\x05total\x12.\n" +
+	"\x06orders\x18\x02 \x03(\x0e2\x16.library.v1.VoiceOrderR\x06orders\x12-\n" +
+	"\x04tags\x18\x03 \x03(\v2\x19.library.v1.VoiceTagCountR\x04tags\x12%\n" +
+	"\x0euntagged_count\x18\x04 \x01(\x05R\runtaggedCount\x126\n" +
+	"\aauthors\x18\x05 \x03(\v2\x1c.library.v1.VoiceAuthorCountR\aauthors\x12C\n" +
+	"\fseries_kinds\x18\x06 \x03(\v2 .library.v1.VoiceSeriesKindCountR\vseriesKinds\x12K\n" +
+	"\x0flisten_statuses\x18\a \x03(\v2\".library.v1.VoiceListenStatusCountR\x0elistenStatuses\x12;\n" +
+	"\aratings\x18\b \x03(\v2!.library.v1.VoiceRatingRangeCountR\aratings\x12B\n" +
+	"\tdurations\x18\t \x03(\v2$.library.v1.VoiceDurationRangeOptionR\tdurations\x12%\n" +
+	"\x0efavorite_count\x18\n" +
+	" \x01(\x05R\rfavoriteCount\"\x89\x01\n" +
+	"\x13GetVoiceHomeRequest\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\x01 \x01(\tR\tvoiceType\x12\x1b\n" +
+	"\ttime_zone\x18\x02 \x01(\tR\btimeZone\x12\x14\n" +
+	"\x05batch\x18\x03 \x01(\x05R\x05batch\x12\x17\n" +
+	"\x04seed\x18\x04 \x01(\tH\x00R\x04seed\x88\x01\x01B\a\n" +
+	"\x05_seed\"\x8a\x01\n" +
+	"\x0eVoiceTodayItem\x12)\n" +
+	"\x04item\x18\x01 \x01(\v2\x15.library.v1.VoiceItemR\x04item\x12\x17\n" +
+	"\atag_ids\x18\x02 \x03(\x03R\x06tagIds\x124\n" +
+	"\x06reason\x18\x03 \x01(\x0e2\x1c.library.v1.VoiceTodayReasonR\x06reason\"\xa2\x01\n" +
+	"\x0fVoiceTodayBatch\x12\x14\n" +
+	"\x05batch\x18\x01 \x01(\x05R\x05batch\x120\n" +
+	"\x05items\x18\x02 \x03(\v2\x1a.library.v1.VoiceTodayItemR\x05items\x12,\n" +
+	"\x12total_duration_sec\x18\x03 \x01(\x03R\x10totalDurationSec\x12\x19\n" +
+	"\bhas_next\x18\x04 \x01(\bR\ahasNext\"\x93\x01\n" +
+	"\x10VoiceQueryTarget\x12/\n" +
+	"\x06filter\x18\x01 \x01(\v2\x17.library.v1.VoiceFilterR\x06filter\x12,\n" +
+	"\x05order\x18\x02 \x01(\x0e2\x16.library.v1.VoiceOrderR\x05order\x12\x17\n" +
+	"\x04seed\x18\x03 \x01(\tH\x00R\x04seed\x88\x01\x01B\a\n" +
+	"\x05_seed\"\xaf\x01\n" +
+	"\x0fVoiceHomeTarget\x123\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1f.library.v1.VoiceHomeTargetKindR\x04kind\x122\n" +
+	"\x05query\x18\x02 \x01(\v2\x1c.library.v1.VoiceQueryTargetR\x05query\x123\n" +
+	"\x06picker\x18\x03 \x01(\x0e2\x1b.library.v1.VoiceHomePickerR\x06picker\"\x82\x01\n" +
+	"\rVoiceContinue\x12+\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.library.v1.VoiceItemR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x12.\n" +
+	"\x03all\x18\x03 \x01(\v2\x1c.library.v1.VoiceQueryTargetR\x03all\"\x8c\x01\n" +
+	"\x0eVoiceHomeEntry\x12/\n" +
+	"\x03key\x18\x01 \x01(\x0e2\x1d.library.v1.VoiceHomeEntryKeyR\x03key\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\x123\n" +
+	"\x06target\x18\x03 \x01(\v2\x1b.library.v1.VoiceHomeTargetR\x06target\"\xd9\x01\n" +
+	"\x13VoiceSeriesProgress\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06studio\x18\x02 \x01(\tR\x06studio\x12\x16\n" +
+	"\x06author\x18\x03 \x01(\tR\x06author\x121\n" +
+	"\bepisodes\x18\x04 \x03(\v2\x15.library.v1.VoiceItemR\bepisodes\x12'\n" +
+	"\x0fcompleted_count\x18\x05 \x01(\x05R\x0ecompletedCount\x12\"\n" +
+	"\rnext_media_id\x18\x06 \x01(\x03R\vnextMediaId\"\xc8\x02\n" +
+	"\x0eVoiceHomeShelf\x122\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1e.library.v1.VoiceHomeShelfKindR\x04kind\x12+\n" +
+	"\x05items\x18\x02 \x03(\v2\x15.library.v1.VoiceItemR\x05items\x127\n" +
+	"\x06series\x18\x03 \x03(\v2\x1f.library.v1.VoiceSeriesProgressR\x06series\x12\x14\n" +
+	"\x05total\x18\x04 \x01(\x03R\x05total\x12-\n" +
+	"\x03all\x18\x05 \x01(\v2\x1b.library.v1.VoiceHomeTargetR\x03all\x12\x15\n" +
+	"\x06tag_id\x18\x06 \x01(\x03R\x05tagId\x12(\n" +
+	"\x10max_duration_sec\x18\a \x01(\x05R\x0emaxDurationSec\x12\x16\n" +
+	"\x06author\x18\b \x01(\tR\x06author\"\xc4\x02\n" +
+	"\x14GetVoiceHomeResponse\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1b\n" +
+	"\ttime_zone\x18\x02 \x01(\tR\btimeZone\x12\x12\n" +
+	"\x04seed\x18\x03 \x01(\tR\x04seed\x121\n" +
+	"\x05today\x18\x04 \x01(\v2\x1b.library.v1.VoiceTodayBatchR\x05today\x12H\n" +
+	"\x12continue_listening\x18\x05 \x01(\v2\x19.library.v1.VoiceContinueR\x11continueListening\x124\n" +
+	"\aentries\x18\x06 \x03(\v2\x1a.library.v1.VoiceHomeEntryR\aentries\x124\n" +
+	"\ashelves\x18\a \x03(\v2\x1a.library.v1.VoiceHomeShelfR\ashelves*g\n" +
 	"\x0eCollectionKind\x12\x1f\n" +
 	"\x1bCOLLECTION_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16COLLECTION_KIND_MANUAL\x10\x01\x12\x18\n" +
-	"\x14COLLECTION_KIND_AUTO\x10\x022\xfd\a\n" +
+	"\x14COLLECTION_KIND_AUTO\x10\x02*\xbd\x01\n" +
+	"\n" +
+	"VoiceOrder\x12\x1b\n" +
+	"\x17VOICE_ORDER_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12VOICE_ORDER_RANDOM\x10\x01\x12\x1a\n" +
+	"\x16VOICE_ORDER_ADDED_DESC\x10\x02\x12\x1c\n" +
+	"\x18VOICE_ORDER_DURATION_ASC\x10\x03\x12\x1e\n" +
+	"\x1aVOICE_ORDER_MY_RATING_DESC\x10\x04\x12 \n" +
+	"\x1cVOICE_ORDER_LAST_PLAYED_DESC\x10\x05*s\n" +
+	"\x0fVoiceSeriesKind\x12!\n" +
+	"\x1dVOICE_SERIES_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bVOICE_SERIES_KIND_IN_SERIES\x10\x01\x12\x1c\n" +
+	"\x18VOICE_SERIES_KIND_SINGLE\x10\x02*\xa2\x01\n" +
+	"\x11VoiceListenStatus\x12#\n" +
+	"\x1fVOICE_LISTEN_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cVOICE_LISTEN_STATUS_UNPLAYED\x10\x01\x12#\n" +
+	"\x1fVOICE_LISTEN_STATUS_IN_PROGRESS\x10\x02\x12!\n" +
+	"\x1dVOICE_LISTEN_STATUS_COMPLETED\x10\x03*\xc0\x01\n" +
+	"\x10VoiceRatingRange\x12\"\n" +
+	"\x1eVOICE_RATING_RANGE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17VOICE_RATING_RANGE_FIVE\x10\x01\x12$\n" +
+	" VOICE_RATING_RANGE_AT_LEAST_FOUR\x10\x02\x12%\n" +
+	"!VOICE_RATING_RANGE_AT_LEAST_THREE\x10\x03\x12\x1e\n" +
+	"\x1aVOICE_RATING_RANGE_UNRATED\x10\x04*\xbe\x01\n" +
+	"\x12VoiceDurationRange\x12$\n" +
+	" VOICE_DURATION_RANGE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aVOICE_DURATION_RANGE_SHORT\x10\x01\x12\x1f\n" +
+	"\x1bVOICE_DURATION_RANGE_MEDIUM\x10\x02\x12\x1d\n" +
+	"\x19VOICE_DURATION_RANGE_LONG\x10\x03\x12\"\n" +
+	"\x1eVOICE_DURATION_RANGE_VERY_LONG\x10\x04*\xe2\x01\n" +
+	"\x10VoiceTodayReason\x12\"\n" +
+	"\x1eVOICE_TODAY_REASON_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bVOICE_TODAY_REASON_UNPLAYED\x10\x01\x12#\n" +
+	"\x1fVOICE_TODAY_REASON_PLAYED_TODAY\x10\x02\x12\x1c\n" +
+	"\x18VOICE_TODAY_REASON_RATED\x10\x03\x12!\n" +
+	"\x1dVOICE_TODAY_REASON_UNFINISHED\x10\x04\x12#\n" +
+	"\x1fVOICE_TODAY_REASON_HEARD_BEFORE\x10\x05*\xaa\x01\n" +
+	"\x13VoiceHomeTargetKind\x12&\n" +
+	"\"VOICE_HOME_TARGET_KIND_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cVOICE_HOME_TARGET_KIND_QUERY\x10\x01\x12!\n" +
+	"\x1dVOICE_HOME_TARGET_KIND_PICKER\x10\x02\x12&\n" +
+	"\"VOICE_HOME_TARGET_KIND_SERIES_LIST\x10\x03*m\n" +
+	"\x0fVoiceHomePicker\x12!\n" +
+	"\x1dVOICE_HOME_PICKER_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18VOICE_HOME_PICKER_AUTHOR\x10\x01\x12\x19\n" +
+	"\x15VOICE_HOME_PICKER_TAG\x10\x02*\xa7\x02\n" +
+	"\x11VoiceHomeEntryKey\x12$\n" +
+	" VOICE_HOME_ENTRY_KEY_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18VOICE_HOME_ENTRY_KEY_ALL\x10\x01\x12!\n" +
+	"\x1dVOICE_HOME_ENTRY_KEY_UNPLAYED\x10\x02\x12\"\n" +
+	"\x1eVOICE_HOME_ENTRY_KEY_FAVORITES\x10\x03\x12%\n" +
+	"!VOICE_HOME_ENTRY_KEY_HIGHLY_RATED\x10\x04\x12\x1f\n" +
+	"\x1bVOICE_HOME_ENTRY_KEY_SERIES\x10\x05\x12 \n" +
+	"\x1cVOICE_HOME_ENTRY_KEY_AUTHORS\x10\x06\x12\x1d\n" +
+	"\x19VOICE_HOME_ENTRY_KEY_TAGS\x10\a*\xfb\x01\n" +
+	"\x12VoiceHomeShelfKind\x12%\n" +
+	"!VOICE_HOME_SHELF_KIND_UNSPECIFIED\x10\x00\x12(\n" +
+	"$VOICE_HOME_SHELF_KIND_UNPLAYED_SHORT\x10\x01\x12&\n" +
+	"\"VOICE_HOME_SHELF_KIND_HIGHLY_RATED\x10\x02\x12+\n" +
+	"'VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES\x10\x03\x12\x1d\n" +
+	"\x19VOICE_HOME_SHELF_KIND_TAG\x10\x04\x12 \n" +
+	"\x1cVOICE_HOME_SHELF_KIND_AUTHOR\x10\x052\x8e\n" +
+	"\n" +
 	"\x0eLibraryService\x12?\n" +
 	"\x06Follow\x12\x19.library.v1.FollowRequest\x1a\x1a.library.v1.FollowResponse\x12E\n" +
 	"\bUnfollow\x12\x1b.library.v1.UnfollowRequest\x1a\x1c.library.v1.UnfollowResponse\x12N\n" +
@@ -1696,7 +4076,10 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x10DeleteCollection\x12#.library.v1.DeleteCollectionRequest\x1a$.library.v1.DeleteCollectionResponse\x12B\n" +
 	"\aAddItem\x12\x1a.library.v1.AddItemRequest\x1a\x1b.library.v1.AddItemResponse\x12K\n" +
 	"\n" +
-	"RemoveItem\x12\x1d.library.v1.RemoveItemRequest\x1a\x1e.library.v1.RemoveItemResponseB\x9a\x01\n" +
+	"RemoveItem\x12\x1d.library.v1.RemoveItemRequest\x1a\x1e.library.v1.RemoveItemResponse\x12N\n" +
+	"\vQueryVoices\x12\x1e.library.v1.QueryVoicesRequest\x1a\x1f.library.v1.QueryVoicesResponse\x12l\n" +
+	"\x15GetVoiceFilterOptions\x12(.library.v1.GetVoiceFilterOptionsRequest\x1a).library.v1.GetVoiceFilterOptionsResponse\x12Q\n" +
+	"\fGetVoiceHome\x12\x1f.library.v1.GetVoiceHomeRequest\x1a .library.v1.GetVoiceHomeResponseB\x9a\x01\n" +
 	"\x0ecom.library.v1B\fLibraryProtoP\x01Z1github.com/bukahou/geass/gen/library/v1;libraryv1\xa2\x02\x03LXX\xaa\x02\n" +
 	"Library.V1\xca\x02\n" +
 	"Library\\V1\xe2\x02\x16Library\\V1\\GPBMetadata\xea\x02\vLibrary::V1b\x06proto3"
@@ -1713,89 +4096,170 @@ func file_library_v1_library_proto_rawDescGZIP() []byte {
 	return file_library_v1_library_proto_rawDescData
 }
 
-var file_library_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_library_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_library_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
+var file_library_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_library_v1_library_proto_goTypes = []any{
-	(CollectionKind)(0),               // 0: library.v1.CollectionKind
-	(*MediaRef)(nil),                  // 1: library.v1.MediaRef
-	(*Follow)(nil),                    // 2: library.v1.Follow
-	(*FollowUpdate)(nil),              // 3: library.v1.FollowUpdate
-	(*FollowRequest)(nil),             // 4: library.v1.FollowRequest
-	(*FollowResponse)(nil),            // 5: library.v1.FollowResponse
-	(*UnfollowRequest)(nil),           // 6: library.v1.UnfollowRequest
-	(*UnfollowResponse)(nil),          // 7: library.v1.UnfollowResponse
-	(*ListFollowsRequest)(nil),        // 8: library.v1.ListFollowsRequest
-	(*ListFollowsResponse)(nil),       // 9: library.v1.ListFollowsResponse
-	(*CheckFollowsRequest)(nil),       // 10: library.v1.CheckFollowsRequest
-	(*CheckFollowsResponse)(nil),      // 11: library.v1.CheckFollowsResponse
-	(*ListFollowUpdatesRequest)(nil),  // 12: library.v1.ListFollowUpdatesRequest
-	(*ListFollowUpdatesResponse)(nil), // 13: library.v1.ListFollowUpdatesResponse
-	(*Collection)(nil),                // 14: library.v1.Collection
-	(*ListCollectionsRequest)(nil),    // 15: library.v1.ListCollectionsRequest
-	(*ListCollectionsResponse)(nil),   // 16: library.v1.ListCollectionsResponse
-	(*CreateCollectionRequest)(nil),   // 17: library.v1.CreateCollectionRequest
-	(*CreateCollectionResponse)(nil),  // 18: library.v1.CreateCollectionResponse
-	(*GetCollectionRequest)(nil),      // 19: library.v1.GetCollectionRequest
-	(*GetCollectionResponse)(nil),     // 20: library.v1.GetCollectionResponse
-	(*UpdateCollectionRequest)(nil),   // 21: library.v1.UpdateCollectionRequest
-	(*UpdateCollectionResponse)(nil),  // 22: library.v1.UpdateCollectionResponse
-	(*DeleteCollectionRequest)(nil),   // 23: library.v1.DeleteCollectionRequest
-	(*DeleteCollectionResponse)(nil),  // 24: library.v1.DeleteCollectionResponse
-	(*AddItemRequest)(nil),            // 25: library.v1.AddItemRequest
-	(*AddItemResponse)(nil),           // 26: library.v1.AddItemResponse
-	(*RemoveItemRequest)(nil),         // 27: library.v1.RemoveItemRequest
-	(*RemoveItemResponse)(nil),        // 28: library.v1.RemoveItemResponse
-	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
+	(CollectionKind)(0),                   // 0: library.v1.CollectionKind
+	(VoiceOrder)(0),                       // 1: library.v1.VoiceOrder
+	(VoiceSeriesKind)(0),                  // 2: library.v1.VoiceSeriesKind
+	(VoiceListenStatus)(0),                // 3: library.v1.VoiceListenStatus
+	(VoiceRatingRange)(0),                 // 4: library.v1.VoiceRatingRange
+	(VoiceDurationRange)(0),               // 5: library.v1.VoiceDurationRange
+	(VoiceTodayReason)(0),                 // 6: library.v1.VoiceTodayReason
+	(VoiceHomeTargetKind)(0),              // 7: library.v1.VoiceHomeTargetKind
+	(VoiceHomePicker)(0),                  // 8: library.v1.VoiceHomePicker
+	(VoiceHomeEntryKey)(0),                // 9: library.v1.VoiceHomeEntryKey
+	(VoiceHomeShelfKind)(0),               // 10: library.v1.VoiceHomeShelfKind
+	(*MediaRef)(nil),                      // 11: library.v1.MediaRef
+	(*Follow)(nil),                        // 12: library.v1.Follow
+	(*FollowUpdate)(nil),                  // 13: library.v1.FollowUpdate
+	(*FollowRequest)(nil),                 // 14: library.v1.FollowRequest
+	(*FollowResponse)(nil),                // 15: library.v1.FollowResponse
+	(*UnfollowRequest)(nil),               // 16: library.v1.UnfollowRequest
+	(*UnfollowResponse)(nil),              // 17: library.v1.UnfollowResponse
+	(*ListFollowsRequest)(nil),            // 18: library.v1.ListFollowsRequest
+	(*ListFollowsResponse)(nil),           // 19: library.v1.ListFollowsResponse
+	(*CheckFollowsRequest)(nil),           // 20: library.v1.CheckFollowsRequest
+	(*CheckFollowsResponse)(nil),          // 21: library.v1.CheckFollowsResponse
+	(*ListFollowUpdatesRequest)(nil),      // 22: library.v1.ListFollowUpdatesRequest
+	(*ListFollowUpdatesResponse)(nil),     // 23: library.v1.ListFollowUpdatesResponse
+	(*Collection)(nil),                    // 24: library.v1.Collection
+	(*ListCollectionsRequest)(nil),        // 25: library.v1.ListCollectionsRequest
+	(*ListCollectionsResponse)(nil),       // 26: library.v1.ListCollectionsResponse
+	(*CreateCollectionRequest)(nil),       // 27: library.v1.CreateCollectionRequest
+	(*CreateCollectionResponse)(nil),      // 28: library.v1.CreateCollectionResponse
+	(*GetCollectionRequest)(nil),          // 29: library.v1.GetCollectionRequest
+	(*GetCollectionResponse)(nil),         // 30: library.v1.GetCollectionResponse
+	(*UpdateCollectionRequest)(nil),       // 31: library.v1.UpdateCollectionRequest
+	(*UpdateCollectionResponse)(nil),      // 32: library.v1.UpdateCollectionResponse
+	(*DeleteCollectionRequest)(nil),       // 33: library.v1.DeleteCollectionRequest
+	(*DeleteCollectionResponse)(nil),      // 34: library.v1.DeleteCollectionResponse
+	(*AddItemRequest)(nil),                // 35: library.v1.AddItemRequest
+	(*AddItemResponse)(nil),               // 36: library.v1.AddItemResponse
+	(*RemoveItemRequest)(nil),             // 37: library.v1.RemoveItemRequest
+	(*RemoveItemResponse)(nil),            // 38: library.v1.RemoveItemResponse
+	(*VoiceFilter)(nil),                   // 39: library.v1.VoiceFilter
+	(*QueryVoicesRequest)(nil),            // 40: library.v1.QueryVoicesRequest
+	(*VoiceItem)(nil),                     // 41: library.v1.VoiceItem
+	(*QueryVoicesResponse)(nil),           // 42: library.v1.QueryVoicesResponse
+	(*GetVoiceFilterOptionsRequest)(nil),  // 43: library.v1.GetVoiceFilterOptionsRequest
+	(*VoiceTagCount)(nil),                 // 44: library.v1.VoiceTagCount
+	(*VoiceAuthorCount)(nil),              // 45: library.v1.VoiceAuthorCount
+	(*VoiceSeriesKindCount)(nil),          // 46: library.v1.VoiceSeriesKindCount
+	(*VoiceListenStatusCount)(nil),        // 47: library.v1.VoiceListenStatusCount
+	(*VoiceRatingRangeCount)(nil),         // 48: library.v1.VoiceRatingRangeCount
+	(*VoiceDurationRangeOption)(nil),      // 49: library.v1.VoiceDurationRangeOption
+	(*GetVoiceFilterOptionsResponse)(nil), // 50: library.v1.GetVoiceFilterOptionsResponse
+	(*GetVoiceHomeRequest)(nil),           // 51: library.v1.GetVoiceHomeRequest
+	(*VoiceTodayItem)(nil),                // 52: library.v1.VoiceTodayItem
+	(*VoiceTodayBatch)(nil),               // 53: library.v1.VoiceTodayBatch
+	(*VoiceQueryTarget)(nil),              // 54: library.v1.VoiceQueryTarget
+	(*VoiceHomeTarget)(nil),               // 55: library.v1.VoiceHomeTarget
+	(*VoiceContinue)(nil),                 // 56: library.v1.VoiceContinue
+	(*VoiceHomeEntry)(nil),                // 57: library.v1.VoiceHomeEntry
+	(*VoiceSeriesProgress)(nil),           // 58: library.v1.VoiceSeriesProgress
+	(*VoiceHomeShelf)(nil),                // 59: library.v1.VoiceHomeShelf
+	(*GetVoiceHomeResponse)(nil),          // 60: library.v1.GetVoiceHomeResponse
+	(*timestamppb.Timestamp)(nil),         // 61: google.protobuf.Timestamp
+	(*v1.EpisodeProgress)(nil),            // 62: history.v1.EpisodeProgress
 }
 var file_library_v1_library_proto_depIdxs = []int32{
-	1,  // 0: library.v1.Follow.media:type_name -> library.v1.MediaRef
-	29, // 1: library.v1.Follow.since:type_name -> google.protobuf.Timestamp
-	1,  // 2: library.v1.FollowUpdate.media:type_name -> library.v1.MediaRef
-	29, // 3: library.v1.FollowUpdate.latest_at:type_name -> google.protobuf.Timestamp
-	1,  // 4: library.v1.FollowRequest.media:type_name -> library.v1.MediaRef
-	1,  // 5: library.v1.UnfollowRequest.media:type_name -> library.v1.MediaRef
-	2,  // 6: library.v1.ListFollowsResponse.items:type_name -> library.v1.Follow
-	3,  // 7: library.v1.ListFollowUpdatesResponse.items:type_name -> library.v1.FollowUpdate
+	11, // 0: library.v1.Follow.media:type_name -> library.v1.MediaRef
+	61, // 1: library.v1.Follow.since:type_name -> google.protobuf.Timestamp
+	11, // 2: library.v1.FollowUpdate.media:type_name -> library.v1.MediaRef
+	61, // 3: library.v1.FollowUpdate.latest_at:type_name -> google.protobuf.Timestamp
+	11, // 4: library.v1.FollowRequest.media:type_name -> library.v1.MediaRef
+	11, // 5: library.v1.UnfollowRequest.media:type_name -> library.v1.MediaRef
+	12, // 6: library.v1.ListFollowsResponse.items:type_name -> library.v1.Follow
+	13, // 7: library.v1.ListFollowUpdatesResponse.items:type_name -> library.v1.FollowUpdate
 	0,  // 8: library.v1.Collection.kind:type_name -> library.v1.CollectionKind
-	1,  // 9: library.v1.Collection.preview:type_name -> library.v1.MediaRef
-	29, // 10: library.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 11: library.v1.ListCollectionsRequest.contains_media:type_name -> library.v1.MediaRef
-	14, // 12: library.v1.ListCollectionsResponse.items:type_name -> library.v1.Collection
-	14, // 13: library.v1.CreateCollectionResponse.collection:type_name -> library.v1.Collection
-	14, // 14: library.v1.GetCollectionResponse.collection:type_name -> library.v1.Collection
-	1,  // 15: library.v1.GetCollectionResponse.items:type_name -> library.v1.MediaRef
-	14, // 16: library.v1.UpdateCollectionResponse.collection:type_name -> library.v1.Collection
-	1,  // 17: library.v1.AddItemRequest.media:type_name -> library.v1.MediaRef
-	1,  // 18: library.v1.RemoveItemRequest.media:type_name -> library.v1.MediaRef
-	4,  // 19: library.v1.LibraryService.Follow:input_type -> library.v1.FollowRequest
-	6,  // 20: library.v1.LibraryService.Unfollow:input_type -> library.v1.UnfollowRequest
-	8,  // 21: library.v1.LibraryService.ListFollows:input_type -> library.v1.ListFollowsRequest
-	10, // 22: library.v1.LibraryService.CheckFollows:input_type -> library.v1.CheckFollowsRequest
-	12, // 23: library.v1.LibraryService.ListFollowUpdates:input_type -> library.v1.ListFollowUpdatesRequest
-	15, // 24: library.v1.LibraryService.ListCollections:input_type -> library.v1.ListCollectionsRequest
-	17, // 25: library.v1.LibraryService.CreateCollection:input_type -> library.v1.CreateCollectionRequest
-	19, // 26: library.v1.LibraryService.GetCollection:input_type -> library.v1.GetCollectionRequest
-	21, // 27: library.v1.LibraryService.UpdateCollection:input_type -> library.v1.UpdateCollectionRequest
-	23, // 28: library.v1.LibraryService.DeleteCollection:input_type -> library.v1.DeleteCollectionRequest
-	25, // 29: library.v1.LibraryService.AddItem:input_type -> library.v1.AddItemRequest
-	27, // 30: library.v1.LibraryService.RemoveItem:input_type -> library.v1.RemoveItemRequest
-	5,  // 31: library.v1.LibraryService.Follow:output_type -> library.v1.FollowResponse
-	7,  // 32: library.v1.LibraryService.Unfollow:output_type -> library.v1.UnfollowResponse
-	9,  // 33: library.v1.LibraryService.ListFollows:output_type -> library.v1.ListFollowsResponse
-	11, // 34: library.v1.LibraryService.CheckFollows:output_type -> library.v1.CheckFollowsResponse
-	13, // 35: library.v1.LibraryService.ListFollowUpdates:output_type -> library.v1.ListFollowUpdatesResponse
-	16, // 36: library.v1.LibraryService.ListCollections:output_type -> library.v1.ListCollectionsResponse
-	18, // 37: library.v1.LibraryService.CreateCollection:output_type -> library.v1.CreateCollectionResponse
-	20, // 38: library.v1.LibraryService.GetCollection:output_type -> library.v1.GetCollectionResponse
-	22, // 39: library.v1.LibraryService.UpdateCollection:output_type -> library.v1.UpdateCollectionResponse
-	24, // 40: library.v1.LibraryService.DeleteCollection:output_type -> library.v1.DeleteCollectionResponse
-	26, // 41: library.v1.LibraryService.AddItem:output_type -> library.v1.AddItemResponse
-	28, // 42: library.v1.LibraryService.RemoveItem:output_type -> library.v1.RemoveItemResponse
-	31, // [31:43] is the sub-list for method output_type
-	19, // [19:31] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	11, // 9: library.v1.Collection.preview:type_name -> library.v1.MediaRef
+	61, // 10: library.v1.Collection.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 11: library.v1.ListCollectionsRequest.contains_media:type_name -> library.v1.MediaRef
+	24, // 12: library.v1.ListCollectionsResponse.items:type_name -> library.v1.Collection
+	24, // 13: library.v1.CreateCollectionResponse.collection:type_name -> library.v1.Collection
+	24, // 14: library.v1.GetCollectionResponse.collection:type_name -> library.v1.Collection
+	11, // 15: library.v1.GetCollectionResponse.items:type_name -> library.v1.MediaRef
+	24, // 16: library.v1.UpdateCollectionResponse.collection:type_name -> library.v1.Collection
+	11, // 17: library.v1.AddItemRequest.media:type_name -> library.v1.MediaRef
+	11, // 18: library.v1.RemoveItemRequest.media:type_name -> library.v1.MediaRef
+	2,  // 19: library.v1.VoiceFilter.series_kind:type_name -> library.v1.VoiceSeriesKind
+	3,  // 20: library.v1.VoiceFilter.listen_status:type_name -> library.v1.VoiceListenStatus
+	4,  // 21: library.v1.VoiceFilter.rating:type_name -> library.v1.VoiceRatingRange
+	5,  // 22: library.v1.VoiceFilter.duration:type_name -> library.v1.VoiceDurationRange
+	5,  // 23: library.v1.VoiceFilter.durations:type_name -> library.v1.VoiceDurationRange
+	39, // 24: library.v1.QueryVoicesRequest.filter:type_name -> library.v1.VoiceFilter
+	1,  // 25: library.v1.QueryVoicesRequest.order:type_name -> library.v1.VoiceOrder
+	62, // 26: library.v1.VoiceItem.progress:type_name -> history.v1.EpisodeProgress
+	41, // 27: library.v1.QueryVoicesResponse.items:type_name -> library.v1.VoiceItem
+	1,  // 28: library.v1.QueryVoicesResponse.order:type_name -> library.v1.VoiceOrder
+	2,  // 29: library.v1.VoiceSeriesKindCount.kind:type_name -> library.v1.VoiceSeriesKind
+	3,  // 30: library.v1.VoiceListenStatusCount.status:type_name -> library.v1.VoiceListenStatus
+	4,  // 31: library.v1.VoiceRatingRangeCount.range:type_name -> library.v1.VoiceRatingRange
+	5,  // 32: library.v1.VoiceDurationRangeOption.range:type_name -> library.v1.VoiceDurationRange
+	1,  // 33: library.v1.GetVoiceFilterOptionsResponse.orders:type_name -> library.v1.VoiceOrder
+	44, // 34: library.v1.GetVoiceFilterOptionsResponse.tags:type_name -> library.v1.VoiceTagCount
+	45, // 35: library.v1.GetVoiceFilterOptionsResponse.authors:type_name -> library.v1.VoiceAuthorCount
+	46, // 36: library.v1.GetVoiceFilterOptionsResponse.series_kinds:type_name -> library.v1.VoiceSeriesKindCount
+	47, // 37: library.v1.GetVoiceFilterOptionsResponse.listen_statuses:type_name -> library.v1.VoiceListenStatusCount
+	48, // 38: library.v1.GetVoiceFilterOptionsResponse.ratings:type_name -> library.v1.VoiceRatingRangeCount
+	49, // 39: library.v1.GetVoiceFilterOptionsResponse.durations:type_name -> library.v1.VoiceDurationRangeOption
+	41, // 40: library.v1.VoiceTodayItem.item:type_name -> library.v1.VoiceItem
+	6,  // 41: library.v1.VoiceTodayItem.reason:type_name -> library.v1.VoiceTodayReason
+	52, // 42: library.v1.VoiceTodayBatch.items:type_name -> library.v1.VoiceTodayItem
+	39, // 43: library.v1.VoiceQueryTarget.filter:type_name -> library.v1.VoiceFilter
+	1,  // 44: library.v1.VoiceQueryTarget.order:type_name -> library.v1.VoiceOrder
+	7,  // 45: library.v1.VoiceHomeTarget.kind:type_name -> library.v1.VoiceHomeTargetKind
+	54, // 46: library.v1.VoiceHomeTarget.query:type_name -> library.v1.VoiceQueryTarget
+	8,  // 47: library.v1.VoiceHomeTarget.picker:type_name -> library.v1.VoiceHomePicker
+	41, // 48: library.v1.VoiceContinue.items:type_name -> library.v1.VoiceItem
+	54, // 49: library.v1.VoiceContinue.all:type_name -> library.v1.VoiceQueryTarget
+	9,  // 50: library.v1.VoiceHomeEntry.key:type_name -> library.v1.VoiceHomeEntryKey
+	55, // 51: library.v1.VoiceHomeEntry.target:type_name -> library.v1.VoiceHomeTarget
+	41, // 52: library.v1.VoiceSeriesProgress.episodes:type_name -> library.v1.VoiceItem
+	10, // 53: library.v1.VoiceHomeShelf.kind:type_name -> library.v1.VoiceHomeShelfKind
+	41, // 54: library.v1.VoiceHomeShelf.items:type_name -> library.v1.VoiceItem
+	58, // 55: library.v1.VoiceHomeShelf.series:type_name -> library.v1.VoiceSeriesProgress
+	55, // 56: library.v1.VoiceHomeShelf.all:type_name -> library.v1.VoiceHomeTarget
+	53, // 57: library.v1.GetVoiceHomeResponse.today:type_name -> library.v1.VoiceTodayBatch
+	56, // 58: library.v1.GetVoiceHomeResponse.continue_listening:type_name -> library.v1.VoiceContinue
+	57, // 59: library.v1.GetVoiceHomeResponse.entries:type_name -> library.v1.VoiceHomeEntry
+	59, // 60: library.v1.GetVoiceHomeResponse.shelves:type_name -> library.v1.VoiceHomeShelf
+	14, // 61: library.v1.LibraryService.Follow:input_type -> library.v1.FollowRequest
+	16, // 62: library.v1.LibraryService.Unfollow:input_type -> library.v1.UnfollowRequest
+	18, // 63: library.v1.LibraryService.ListFollows:input_type -> library.v1.ListFollowsRequest
+	20, // 64: library.v1.LibraryService.CheckFollows:input_type -> library.v1.CheckFollowsRequest
+	22, // 65: library.v1.LibraryService.ListFollowUpdates:input_type -> library.v1.ListFollowUpdatesRequest
+	25, // 66: library.v1.LibraryService.ListCollections:input_type -> library.v1.ListCollectionsRequest
+	27, // 67: library.v1.LibraryService.CreateCollection:input_type -> library.v1.CreateCollectionRequest
+	29, // 68: library.v1.LibraryService.GetCollection:input_type -> library.v1.GetCollectionRequest
+	31, // 69: library.v1.LibraryService.UpdateCollection:input_type -> library.v1.UpdateCollectionRequest
+	33, // 70: library.v1.LibraryService.DeleteCollection:input_type -> library.v1.DeleteCollectionRequest
+	35, // 71: library.v1.LibraryService.AddItem:input_type -> library.v1.AddItemRequest
+	37, // 72: library.v1.LibraryService.RemoveItem:input_type -> library.v1.RemoveItemRequest
+	40, // 73: library.v1.LibraryService.QueryVoices:input_type -> library.v1.QueryVoicesRequest
+	43, // 74: library.v1.LibraryService.GetVoiceFilterOptions:input_type -> library.v1.GetVoiceFilterOptionsRequest
+	51, // 75: library.v1.LibraryService.GetVoiceHome:input_type -> library.v1.GetVoiceHomeRequest
+	15, // 76: library.v1.LibraryService.Follow:output_type -> library.v1.FollowResponse
+	17, // 77: library.v1.LibraryService.Unfollow:output_type -> library.v1.UnfollowResponse
+	19, // 78: library.v1.LibraryService.ListFollows:output_type -> library.v1.ListFollowsResponse
+	21, // 79: library.v1.LibraryService.CheckFollows:output_type -> library.v1.CheckFollowsResponse
+	23, // 80: library.v1.LibraryService.ListFollowUpdates:output_type -> library.v1.ListFollowUpdatesResponse
+	26, // 81: library.v1.LibraryService.ListCollections:output_type -> library.v1.ListCollectionsResponse
+	28, // 82: library.v1.LibraryService.CreateCollection:output_type -> library.v1.CreateCollectionResponse
+	30, // 83: library.v1.LibraryService.GetCollection:output_type -> library.v1.GetCollectionResponse
+	32, // 84: library.v1.LibraryService.UpdateCollection:output_type -> library.v1.UpdateCollectionResponse
+	34, // 85: library.v1.LibraryService.DeleteCollection:output_type -> library.v1.DeleteCollectionResponse
+	36, // 86: library.v1.LibraryService.AddItem:output_type -> library.v1.AddItemResponse
+	38, // 87: library.v1.LibraryService.RemoveItem:output_type -> library.v1.RemoveItemResponse
+	42, // 88: library.v1.LibraryService.QueryVoices:output_type -> library.v1.QueryVoicesResponse
+	50, // 89: library.v1.LibraryService.GetVoiceFilterOptions:output_type -> library.v1.GetVoiceFilterOptionsResponse
+	60, // 90: library.v1.LibraryService.GetVoiceHome:output_type -> library.v1.GetVoiceHomeResponse
+	76, // [76:91] is the sub-list for method output_type
+	61, // [61:76] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_library_v1_library_proto_init() }
@@ -1804,13 +4268,16 @@ func file_library_v1_library_proto_init() {
 		return
 	}
 	file_library_v1_library_proto_msgTypes[13].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[29].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[40].OneofWrappers = []any{}
+	file_library_v1_library_proto_msgTypes[43].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_library_v1_library_proto_rawDesc), len(file_library_v1_library_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   28,
+			NumEnums:      11,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

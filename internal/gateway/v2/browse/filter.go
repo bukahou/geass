@@ -132,13 +132,18 @@ func (h *Handler) facetValueCounts(ctx context.Context, mt api.MediaType, fields
 
 // tagNamesOf 题材 id → 名字。tag 服务出错时返回错误 (⛔ 不给一排没有名字的题材); 个别 id 没有名字时是空串。
 func (h *Handler) tagNamesOf(ctx context.Context, tags []*facetv1.TagIdCount) (map[int64]string, error) {
-	out := map[int64]string{}
-	if len(tags) == 0 {
-		return out, nil
-	}
 	ids := make([]int64, 0, len(tags))
 	for _, t := range tags {
 		ids = append(ids, t.GetTagId())
+	}
+	return h.tagNamesByIDs(ctx, ids)
+}
+
+// tagNamesByIDs 同 tagNamesOf, 直接给 id。
+func (h *Handler) tagNamesByIDs(ctx context.Context, ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	if len(ids) == 0 {
+		return out, nil
 	}
 	resp, err := h.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
 	if err != nil {

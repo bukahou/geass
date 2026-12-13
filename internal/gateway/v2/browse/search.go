@@ -193,7 +193,7 @@ const searchActressMax = 20
 // ⭐ 匹配、计数、排序都在下游 (av.ListFacetStats 带 keyword, 拆合演的规则与主演目录同一份);
 // 失败 = 这一组省略 (记降级日志), ⛔ 不让整个搜索失败 —— 与各类型分组的降级同一条规矩。
 func (h *Handler) searchActresses(ctx context.Context, q string) []api.ActressCount {
-	stats, err := h.listFacetStats(ctx, api.MediaTypeAv, facetv1.Dim_DIM_ACTRESS, q, searchActressMax, "")
+	stats, err := h.listFacetStats(ctx, api.MediaTypeAv, facetv1.Dim_DIM_ACTRESS, q, searchActressMax, "", facetv1.FacetOrder_FACET_ORDER_COUNT)
 	if err != nil {
 		shared.LogDegraded(ctx, "search.actresses", err)
 		return nil

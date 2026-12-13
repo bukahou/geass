@@ -9,13 +9,28 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { FacetOrderOption } from './facetOrderOption';
 import type { FacetValueCount } from './facetValueCount';
 
 export type ListTopFacetValues200 = {
   items: FacetValueCount[];
   /**
+     * 可选的顺序 (显示顺序), 第一个是默认 (= 不带 order 时)。每一页都给, 与 order 无关。
+     * ⭐ 叫法由服务端给, 客户端照用: 默认顺序按这一类的量词叫 (「部数最多」; voice「集数最多」, 带 voiceType=hanmai 时「首数最多」),
+     * 另一个是「最近更新」。
+     * @minItems 1
+     */
+  orders: FacetOrderOption[];
+  /**
+     * items[].count 的量词 (拼「最新 2026-11-27 · 6 部」的「部」;「最新」二字客户端写): 一般「部」,
+     * voice「集」, 带 voiceType=hanmai 时「首」。与 orders 默认顺序叫法里的量词同一个来源。
+     * ⭐ 放在顶层而不是每项: 一次请求是同一类 / 同一个库, 每项都一样。
+     */
+  measureWord: string;
+  /**
      * 还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
      * ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
+     * ⚠️ 只能用在同一个 mediaType / field / voiceType / order 的下一页 (order=latest 的游标用到别处 → 400)。
      */
   nextCursor?: string;
 };

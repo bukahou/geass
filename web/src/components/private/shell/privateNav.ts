@@ -6,7 +6,7 @@
  */
 import { usePathname, useSearchParams } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Bookmark, Box, Clock, Film, Heart, Mic, Tv, Video } from "lucide-react";
+import { Box, Clock, Film, Heart, Mic, Tv, Video } from "lucide-react";
 import type { MediaType } from "@/api/v2/generated/model";
 import { privateDomain } from "@/components/browse/domains";
 
@@ -16,11 +16,10 @@ export const PRIVATE_TYPES: MediaType[] = privateDomain.types.map((x) => x.media
 
 export const PRIVATE_TYPE_NAV = PRIVATE_TYPES.map((mt) => ({ mediaType: mt, href: privateDomain.browseHref(mt), icon: ICONS[mt] ?? Film }));
 
-/** 「我的私密」三页 (历史 / 收藏 / 在追) */
+/** 「我的私密」两页 (历史 / 收藏)。私密类型都不可追 (library 的可追类型只有 anime / drama), 所以没有在追。 */
 export const PRIVATE_ME = [
   { key: "history", href: "/private/me/history", icon: Clock },
   { key: "favorites", href: "/private/me/favorites", icon: Heart },
-  { key: "follows", href: "/private/me/follows", icon: Bookmark },
 ] as const;
 
 /** 当前在哪一项: home / 某一类 (分类页、作品页、维度页都算那一类) / me:history … / "" (搜索) */

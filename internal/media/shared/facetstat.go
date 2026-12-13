@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -145,6 +146,10 @@ type FacetSource struct {
 	MakerExpr string
 	// OrderExpr 新的在前的全序, 如 "release_date DESC, id DESC"。配图取排在最前且有封面的那部。
 	OrderExpr string
+	// LatestExpr 「最近更新」顺序用的日期 (SQL 表达式, 取 DATE() 后按日比较): 发布日靠得住的类型用发布日列 (date 类型,
+	// 本身就是 JST 日期), 发布日不可靠或没有的用入库日 —— 写 CreatedAtSiteDateSQL (created_at 存的是 UTC 墙上时间,
+	// 要换成 JST 再取日, 与卡片 addedAt 按 JST 显示的日期一致)。⛔ 不写裸的 "created_at": DATE() 之后是 UTC 日期。
+	LatestExpr string
 }
 
 // FacetWork 统计用的一部作品 (窄行)。Cover 在仓储层是相对路径。
@@ -155,7 +160,14 @@ type FacetWork struct {
 	Year   int    `gorm:"column:y"`
 	Volume int32  `gorm:"column:vol"`
 	Maker  string `gorm:"column:mk"`
+	// Latest 这部的 LatestExpr 的日期 (JST 当天 00:00); nil = 没有这个日期。
+	Latest *time.Time `gorm:"column:latest"`
 }
+
+// FacetWorksCacheMethod 维度统计素材 (FacetWork 列表) 在查询缓存里的方法名, 六个类型的缓存装饰器共用。
+// ⚠️ FacetWork 加列、或某列的取法变了 (如 Latest 改成按 JST 取日) 时要换这个名字: 缓存值是 JSON, 旧形状 / 旧取法的值
+// 照样解得开, 不换名的话上线后要等 TTL 过期, 期间读到的是旧值。
+const FacetWorksCacheMethod = "facet_works_v3"
 
 // ListFacetWorks 取这一列有值的全部作品的窄行, 按 src.OrderExpr 排好 (新的在前)。
 //
@@ -168,7 +180,7 @@ func ListFacetWorks(ctx context.Context, db *gorm.DB, src FacetSource, col DimCo
 		Table(src.Table).
 		Select("id, " + col.Column + " AS raw, COALESCE(" + src.CoverExpr + ", '') AS cover, " +
 			"COALESCE(" + src.YearExpr + ", 0) AS y, COALESCE(" + src.VolumeExpr + ", 0) AS vol, " +
-			"COALESCE(" + src.MakerExpr + ", '') AS mk").
+			"COALESCE(" + src.MakerExpr + ", '') AS mk, DATE(" + src.LatestExpr + ") AS latest").
 		Where(col.Column + " IS NOT NULL AND " + col.Column + " <> ''").
 		Scopes(scopes...).
 		Order(src.OrderExpr).
@@ -189,6 +201,36 @@ type FacetStat struct {
 	Maker     string
 	FirstYear int
 	LastYear  int
+	// Latest 与 Count 同一批作品里最新的 LatestExpr 日期; nil = 这些作品都没有。
+	Latest *time.Time
+}
+
+// FacetOrder 维度取值统计的顺序 (与契约 facet.v1.FacetOrder 一一对应, 翻译在 facetproto.go)。
+type FacetOrder int
+
+const (
+	// FacetOrderCount 部数从多到少: count DESC, value ASC。
+	FacetOrderCount FacetOrder = iota
+	// FacetOrderLatest 最近更新: Latest DESC (没有日期的排最后), 同日 count DESC, 再 value ASC。
+	FacetOrderLatest
+)
+
+// facetStatBefore a 是否排在 b 前面 —— 两种顺序都是全序 (最后一键 value 不会相同), 两次请求顺序一致。
+func facetStatBefore(order FacetOrder, a, b FacetStat) bool {
+	if order == FacetOrderLatest {
+		switch {
+		case a.Latest == nil && b.Latest != nil:
+			return false
+		case a.Latest != nil && b.Latest == nil:
+			return true
+		case a.Latest != nil && !a.Latest.Equal(*b.Latest):
+			return a.Latest.After(*b.Latest)
+		}
+	}
+	if a.Count != b.Count {
+		return a.Count > b.Count
+	}
+	return a.Value < b.Value
 }
 
 // seriesImageMax 系列项带前几卷的封面 (客户端叠成一叠)。
@@ -200,17 +242,18 @@ const seriesImageMax = 3
 //   - 计数: 多值列拆开后每人各记一部, 单值列按整串 (DimColumn.Values)。
 //   - 配图: 最新一部有封面的那部的封面 (新的在前, 第一个有封面的)。
 //   - 年份跨度: 这些作品里已知发行年的最小 / 最大值。
+//   - 最新日期 (Latest): 这些作品里最晚的 LatestExpr 日期 —— 与计数同一批作品 (同一次拆分)。
 //   - 系列 (series=true) 另给: 卷号正序 (无卷号的排后、同卷号 id 正序) 的前三卷封面, 与最新一部的制作。
 //   - keyword 非空时只留取值包含它的 (不分大小写)。
-//   - 顺序 (count DESC, value ASC) —— 全序, 两次请求顺序一致; limit <= 0 = 全部。
-func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword string, limit int) []FacetStat {
+//   - 顺序按 order (见 FacetOrder) —— 全序, 两次请求顺序一致; limit <= 0 = 全部。
+func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword string, limit int, order FacetOrder) []FacetStat {
 	kw := strings.ToLower(strings.TrimSpace(keyword))
 	type agg struct {
 		stat    FacetStat
 		members []FacetWork
 	}
 	index := map[string]*agg{}
-	var order []*agg
+	var firstSeen []*agg // 按第一次出现的顺序, 排序前的稳定底序
 	for _, w := range works {
 		for _, v := range col.Values(w.Raw) {
 			if kw != "" && !strings.Contains(strings.ToLower(v), kw) {
@@ -220,7 +263,7 @@ func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword 
 			if !ok {
 				a = &agg{stat: FacetStat{Value: v}}
 				index[v] = a
-				order = append(order, a)
+				firstSeen = append(firstSeen, a)
 			}
 			s := &a.stat
 			s.Count++
@@ -238,13 +281,16 @@ func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword 
 					s.LastYear = w.Year
 				}
 			}
+			if w.Latest != nil && (s.Latest == nil || w.Latest.After(*s.Latest)) {
+				s.Latest = w.Latest
+			}
 			if series {
 				a.members = append(a.members, w)
 			}
 		}
 	}
-	out := make([]FacetStat, 0, len(order))
-	for _, a := range order {
+	out := make([]FacetStat, 0, len(firstSeen))
+	for _, a := range firstSeen {
 		s := a.stat
 		if series {
 			s.Images = firstVolumeCovers(a.members, seriesImageMax)
@@ -253,12 +299,7 @@ func AggregateFacetStats(works []FacetWork, col DimColumn, series bool, keyword 
 		}
 		out = append(out, s)
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Count != out[j].Count {
-			return out[i].Count > out[j].Count
-		}
-		return out[i].Value < out[j].Value
-	})
+	sort.SliceStable(out, func(i, j int) bool { return facetStatBefore(order, out[i], out[j]) })
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}

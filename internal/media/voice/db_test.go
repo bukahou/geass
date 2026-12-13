@@ -152,7 +152,7 @@ func TestDB_作者排名按类型计数(t *testing.T) {
 	insertVoices(t, db, filterFixture...)
 	svc := NewService(NewRepository(db), shared.NewURLBuilder("https://cdn.example.invalid"))
 	counts := func(voiceType string) map[string]int {
-		stats, err := svc.ListFacetStats(context.Background(), shared.DimAuthor, "", 0, voiceType)
+		stats, err := svc.ListFacetStats(context.Background(), shared.DimAuthor, "", 0, voiceType, shared.FacetOrderCount)
 		if err != nil {
 			t.Fatal(err)
 		}

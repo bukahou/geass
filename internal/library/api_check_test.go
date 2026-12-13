@@ -16,7 +16,7 @@ type noCallSvc struct{ Service }
 // ⭐ 访客 (不带用户头): 只回答「这个类型能不能追」, ⛔ 不报 unauthenticated、不查库。
 // 阴性对照: 不可追的类型对访客同样回答 false —— 规则只在 IsFollowable 一处。
 func TestCheckFollows_访客只回答能不能追(t *testing.T) {
-	api := NewLibraryAPI(noCallSvc{})
+	api := NewLibraryAPI(noCallSvc{}, nil)
 	for mt, want := range map[string]bool{"anime": true, "movie": false} {
 		resp, err := api.CheckFollows(context.Background(), connect.NewRequest(&libraryv1.CheckFollowsRequest{MediaType: mt, MediaIds: []int64{1}}))
 		if err != nil {
@@ -33,7 +33,7 @@ func TestCheckFollows_访客只回答能不能追(t *testing.T) {
 // (音声 / 单曲不在本服务的类型白名单里, 以前在这里回 InvalidArgument: 作品页拿不到「能不能追」, 网关记降级。)
 // 阳性对照: 可追的类型照常查库并带回已追的 id。
 func TestCheckFollows_登录用户问不可追类型回答false(t *testing.T) {
-	api := NewLibraryAPI(noCallSvc{})
+	api := NewLibraryAPI(noCallSvc{}, nil)
 	for _, mt := range []string{"voice", "song", "album", "movie"} {
 		req := connect.NewRequest(&libraryv1.CheckFollowsRequest{MediaType: mt, MediaIds: []int64{1}})
 		req.Header().Set(MetadataKeyUserID, "00000000-0000-0000-0000-000000000001")
@@ -46,7 +46,7 @@ func TestCheckFollows_登录用户问不可追类型回答false(t *testing.T) {
 		}
 	}
 
-	api = NewLibraryAPI(followedSvc{ids: []int64{1}})
+	api = NewLibraryAPI(followedSvc{ids: []int64{1}}, nil)
 	req := connect.NewRequest(&libraryv1.CheckFollowsRequest{MediaType: "anime", MediaIds: []int64{1, 2}})
 	req.Header().Set(MetadataKeyUserID, "00000000-0000-0000-0000-000000000001")
 	resp, err := api.CheckFollows(context.Background(), req)

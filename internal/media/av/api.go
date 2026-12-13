@@ -101,7 +101,11 @@ func (a *API) ListBySeries(ctx context.Context, req *connect.Request[avv1.ListBy
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[avv1.ListFacetStatsRequest]) (*connect.Response[avv1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

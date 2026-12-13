@@ -3,8 +3,10 @@ package voice
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
@@ -150,6 +152,30 @@ func (a *API) Shuffle(ctx context.Context, req *connect.Request[voicev1.ShuffleR
 	return connect.NewResponse(&voicev1.ShuffleResponse{Items: voicesToProto(p.Items), NextCursor: p.NextCursor, Seed: p.Seed}), nil
 }
 
+// ListCatalog 一类的全部各集的筛选素材 (library 的组合筛选用)。
+func (a *API) ListCatalog(ctx context.Context, req *connect.Request[voicev1.ListCatalogRequest]) (*connect.Response[voicev1.ListCatalogResponse], error) {
+	cat, err := a.svc.ListCatalog(ctx, req.Msg.GetVoiceType())
+	if err != nil {
+		if errors.Is(err, ErrCatalogVoiceType) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return nil, internalErr(err)
+	}
+	items := make([]*voicev1.CatalogEntry, 0, len(cat.Entries))
+	for _, e := range cat.Entries {
+		ce := &voicev1.CatalogEntry{Id: e.ID, DurationSec: e.DurationSec, Authors: e.Authors, TagIds: e.TagIDs, InSeries: e.InSeries}
+		if e.CreatedUnix > 0 {
+			ce.CreatedAt = timestamppb.New(time.Unix(e.CreatedUnix, 0))
+		}
+		items = append(items, ce)
+	}
+	series := make([]*voicev1.CatalogSeries, 0, len(cat.Series))
+	for _, g := range cat.Series {
+		series = append(series, &voicev1.CatalogSeries{Name: g.Name, Studio: g.Studio, Author: g.Author, EpisodeIds: g.EpisodeIDs})
+	}
+	return connect.NewResponse(&voicev1.ListCatalogResponse{Items: items, Series: series}), nil
+}
+
 func internalErr(err error) error {
 	return connect.NewError(connect.CodeInternal, err)
 }
@@ -166,7 +192,11 @@ func scopeErr(err error) error {
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[voicev1.ListFacetStatsRequest]) (*connect.Response[voicev1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), m.GetVoiceType())
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), m.GetVoiceType(), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

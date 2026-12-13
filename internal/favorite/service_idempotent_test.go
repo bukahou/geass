@@ -50,7 +50,7 @@ func (m *memRepo) Delete(_ context.Context, _ binuuid.ID, mediaType string, medi
 // 「这次有没有改动」由响应里的布尔字段说明。首次收藏 / 首次取消是对照: 布尔字段为 false。
 func Test收藏_重复操作直接成功并说明没有改动(t *testing.T) {
 	repo := newMemRepo()
-	api := NewAPI(NewService(repo, nil))
+	api := NewAPI(NewService(repo, nil), nil)
 	user, _ := binuuid.New()
 	ctx := context.Background()
 

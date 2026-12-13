@@ -98,6 +98,8 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 var facetSource = shared.FacetSource{
 	Table: "av", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
 	VolumeExpr: "0", MakerExpr: "maker", OrderExpr: defaultOrder,
+	// 最近更新按发布日 (发行日来自片商, 靠得住)。
+	LatestExpr: "release_date",
 }
 
 // summarySource 维度页说明的取数列: 厂牌是 maker, 一起出演的人从 actress 拆。

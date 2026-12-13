@@ -132,6 +132,27 @@ func (a *API) ListProgressByMedia(ctx context.Context, req *connect.Request[hist
 	return connect.NewResponse(&historyv1.ListProgressByMediaResponse{Items: mediaProgressToProto(rows), Trackable: true}), nil
 }
 
+// ListProgressByType 这一类里有记录的全部作品各自的观看状态 (library 的组合筛选用)。
+func (a *API) ListProgressByType(ctx context.Context, req *connect.Request[historyv1.ListProgressByTypeRequest]) (*connect.Response[historyv1.ListProgressByTypeResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	// 白名单外的类型 = 没有进度, 照实回答而不报错 (同 ListProgressByMedia); ⛔ 不查库
+	mediaType := req.Msg.GetMediaType()
+	if !IsValidMediaType(mediaType) {
+		return connect.NewResponse(&historyv1.ListProgressByTypeResponse{Items: []*historyv1.MediaProgress{}, Trackable: false}), nil
+	}
+	rows, err := a.svc.ListLatestOfType(ctx, userID, mediaType)
+	if err != nil {
+		if errors.Is(err, ErrTooManyProgress) {
+			return nil, connect.NewError(connect.CodeResourceExhausted, err)
+		}
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&historyv1.ListProgressByTypeResponse{Items: mediaProgressToProto(rows), Trackable: true}), nil
+}
+
 func (a *API) GetAnimeEpisodeProgress(ctx context.Context, req *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {
