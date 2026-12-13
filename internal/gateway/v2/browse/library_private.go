@@ -10,7 +10,7 @@ import (
 
 // privateFacetTotals 私密分类页头部那一句数的维度, 按显示顺序 (「111 位主演 · 72 家厂牌」)。
 //
-// ⭐ 每个组合都必须在 privateFacetDims 里 (计数口径与 top-facets 同一份 ListFacetStats) —— 测试逐个核对。
+// ⭐ 每个组合都必须在 privateFacetDims 里; 个数经 facetValueCount (与 top-facets、筛选项的取值个数同一处) —— 测试逐个核对。
 var privateFacetTotals = map[api.MediaType][]api.FacetField{
 	api.MediaTypeAv:       {api.FacetFieldActress, api.FacetFieldMaker},
 	api.MediaTypeUraanime: {api.FacetFieldSeries, api.FacetFieldMaker},
@@ -24,7 +24,7 @@ type privateExtras struct {
 	years       map[api.MediaType][]releaseYearCount // privateYearChart.types 各类; 取不到的那类不在里面
 }
 
-// fetchPrivateExtras 并发取: 每类每个维度一次 ListFacetStats (全量, 只用条数)、私密柱图的几类各一次 ListReleaseYearCounts。
+// fetchPrivateExtras 并发取: 每类每个维度的取值个数 (facetValueCount)、私密柱图的几类各一次 ListReleaseYearCounts。
 // ⚠️ 单项失败 = 那一项省略 (记降级日志), ⛔ 不拖累目录 —— 与 section 的降级同一条规矩。
 func (h *Handler) fetchPrivateExtras(ctx context.Context) privateExtras {
 	out := privateExtras{facetTotals: map[api.MediaType][]api.FacetTotal{}}
@@ -36,20 +36,19 @@ func (h *Handler) fetchPrivateExtras(ctx context.Context) privateExtras {
 	for mt, fields := range privateFacetTotals {
 		totals[mt] = make([]*api.FacetTotal, len(fields))
 		for i, f := range fields {
-			dim, ok := privateFacetDim(mt, f)
-			if !ok {
+			if _, ok := privateFacetDim(mt, f); !ok {
 				continue
 			}
 			wg.Add(1)
 			go func(mt api.MediaType, i int, f api.FacetField) {
 				defer wg.Done()
-				stats, err := h.listFacetStats(ctx, mt, dim, "", 0, "")
+				n, err := h.facetValueCount(ctx, mt, f)
 				if err != nil {
 					shared.LogDegraded(ctx, "browse.library.facetTotal", err, "media_type", string(mt), "field", string(f))
 					return
 				}
 				mu.Lock()
-				totals[mt][i] = &api.FacetTotal{Field: f, Count: len(stats)}
+				totals[mt][i] = &api.FacetTotal{Field: f, Count: n}
 				mu.Unlock()
 			}(mt, i, f)
 		}

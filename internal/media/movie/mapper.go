@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	moviev1 "github.com/bukahou/geass/gen/media/movie/v1"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // mapper.go: GORM model ↔ proto message 转换。
@@ -36,7 +37,7 @@ func movieToProto(m *Movie) *moviev1.Movie {
 		Resolution:    m.Resolution,
 		ViewCount:     m.ViewCount,
 		FavoriteCount: m.FavoriteCount,
-		CreatedAt:     timestampOrNil(m.CreatedAt),
+		CreatedAt:     timestampOrNil(shared.DatetimeUTC(m.CreatedAt)),
 		UpdatedAt:     timestampOrNil(m.UpdatedAt),
 	}
 }

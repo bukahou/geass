@@ -46,6 +46,16 @@ export interface MediaCard {
      * (2026-11-09 加, 配合 /browse/{mediaType}/released)
      */
   releaseDate?: string;
+  /**
+     * 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
+     * ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
+     * ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+     * ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
+     * (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
+     * 它们真正的入库日已不可考。要不要显示由设计稿决定。
+     * ⚠️ 与 releaseDate 不同: releaseDate 是纯日期 (按 JST 解释), 这里是带时区的时刻。
+     */
+  addedAt?: string;
   /** 0–10, 一位小数 */
   rating?: number;
   /**

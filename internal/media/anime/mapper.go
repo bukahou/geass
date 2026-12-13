@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // mapper.go: GORM model ↔ proto message 双向转换。
@@ -40,7 +41,7 @@ func animeToProto(a *Anime) *animev1.Anime {
 		ViewCount:     a.ViewCount,
 		FavoriteCount: a.FavoriteCount,
 		Rating:        a.Rating,
-		CreatedAt:     timestampOrNil(a.CreatedAt),
+		CreatedAt:     timestampOrNil(shared.DatetimeUTC(a.CreatedAt)),
 		UpdatedAt:     timestampOrNil(a.UpdatedAt),
 	}
 }
@@ -62,7 +63,7 @@ func episodeToProto(e *Episode) *animev1.Episode {
 		AnimeId:    e.AnimeID,
 		EpisodeNum: e.EpisodeNum,
 		Title:      e.Title,
-		CreatedAt:  timestampOrNil(e.CreatedAt),
+		CreatedAt:  timestampOrNil(shared.DatetimeUTC(e.CreatedAt)),
 	}
 }
 

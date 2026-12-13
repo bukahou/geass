@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 	"fmt"
+	"math"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -109,32 +110,52 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 	}
 	// ⭐ 翻页: 下游按 (count DESC, value ASC) 全序给前 N 个 —— 取到这一页末尾再多一个, 多出来的那个说明还有下一页。
 	// 下游本来就把全部作品读进内存再聚合 (limit 只是截断), 所以不必为 offset 改五个下游的契约。
-	fetch := int32(offset + limit + 1)
-	m := h.media
-	var items []api.FacetValueCount
-	switch {
-	case mt == api.MediaTypeAnime && field == api.FacetFieldStudio:
-		r, err := m.Anime.ListTopStudios(ctx, client.NewMediaRequest(ctx, &animev1.ListTopStudiosRequest{Limit: fetch}))
-		if err != nil {
-			return nil, err
-		}
-		items = facetValueCountsOf(r.Msg.GetItems(), (*animev1.StudioCount).GetStudio)
-	default:
-		dim, ok := topFacetDim(mt, field)
-		if !ok {
-			return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
-		}
-		stats, err := h.listFacetStats(ctx, mt, dim, "", fetch, voiceType)
-		if err != nil {
-			return nil, err
-		}
-		items = make([]api.FacetValueCount, 0, len(stats))
-		for _, s := range stats {
-			items = append(items, facetValueCountOf(s))
-		}
+	items, err := h.facetValues(ctx, mt, field, int32(offset+limit+1), voiceType)
+	if err != nil {
+		return nil, err
 	}
 	page, next := pageOfFacetValues(items, offset, limit)
 	return api.ListTopFacetValues200JSONResponse{Items: page, NextCursor: shared.OptStr(next)}, nil
+}
+
+// facetValues 某一类某个维度的取值, 按排名顺序 (count DESC, value ASC) 取前 fetch 个。
+// ⭐ top-facets 的每一页与筛选项的取值个数 (facetValueCount) 都经这里 —— 同一个下游调用, 列表与个数是同一个事实。
+// 不支持的组合 400。
+func (h *Handler) facetValues(ctx context.Context, mt api.MediaType, field api.FacetField, fetch int32, voiceType string) ([]api.FacetValueCount, error) {
+	if mt == api.MediaTypeAnime && field == api.FacetFieldStudio {
+		r, err := h.media.Anime.ListTopStudios(ctx, client.NewMediaRequest(ctx, &animev1.ListTopStudiosRequest{Limit: fetch}))
+		if err != nil {
+			return nil, err
+		}
+		return facetValueCountsOf(r.Msg.GetItems(), (*animev1.StudioCount).GetStudio), nil
+	}
+	dim, ok := topFacetDim(mt, field)
+	if !ok {
+		return nil, shared.BadRequest(fmt.Sprintf("不支持的排名维度: %s 没有 %s", mt, field))
+	}
+	stats, err := h.listFacetStats(ctx, mt, dim, "", fetch, voiceType)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.FacetValueCount, 0, len(stats))
+	for _, s := range stats {
+		items = append(items, facetValueCountOf(s))
+	}
+	return items, nil
+}
+
+// allFacetValues 要全部取值时给下游的条数。下游的 ListFacetStats 把 <=0 当全部, 而 anime 的 ListTopStudios
+// 把 <=0 当 8 —— 两边统一给上限值, 都是「全部」。
+const allFacetValues = math.MaxInt32
+
+// facetValueCount 某一类某个维度一共有几个取值 = top-facets 按 nextCursor 一页页取完的条数 (不分 voiceType)。
+// 取的是与 top-facets 同一个下游调用的全部取值再数条数, ⛔ 不另写一套计数。
+func (h *Handler) facetValueCount(ctx context.Context, mt api.MediaType, field api.FacetField) (int, error) {
+	items, err := h.facetValues(ctx, mt, field, allFacetValues, "")
+	if err != nil {
+		return 0, err
+	}
+	return len(items), nil
 }
 
 // topFacetVoiceType 排名的 voiceType 参数: 只有 voice + author 认 (计数只算这一类), 不传 = 空串 = 全部。

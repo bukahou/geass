@@ -3407,6 +3407,18 @@ components:
             ⚠️ 刻意用普通字符串而不是 format: date, 理由同 MediaDetail.releaseDate。
             (2026-11-09 加, 配合 /browse/{mediaType}/released)
           example: '2026-07-10'
+        addedAt:
+          type: string
+          format: date-time
+          description: |
+            入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
+            ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
+            ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+            ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
+            (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
+            它们真正的入库日已不可考。要不要显示由设计稿决定。
+            ⚠️ 与 releaseDate 不同: releaseDate 是纯日期 (按 JST 解释), 这里是带时区的时刻。
+          example: '2026-12-07T05:36:23Z'
         rating:          { type: number, format: double, description: '0–10, 一位小数' }
         totalEpisodes:
           type: integer
@@ -3826,11 +3838,11 @@ components:
         unit: { $ref: '#/components/schemas/BrowseYearUnit' }
         items:
           type: array
-          description: 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
+          description: 从新到旧 (value 降序), 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
           items: { $ref: '#/components/schemas/BrowseYearOption' }
         unknownYearCount:
           type: integer
-          description: 没有发行日的部数 (0 也给)。
+          description: 没有发行日的部数 (0 也给); 「年份不明」单列, 不在 items 里。
     BrowseYearUnit:
       type: string
       description: |
@@ -3851,7 +3863,7 @@ components:
         count: { type: integer, minimum: 1 }
     BrowseFacetOption:
       type: object
-      required: [field, label, selection]
+      required: [field, label, selection, valueCount, measureWord]
       properties:
         field: { $ref: '#/components/schemas/FacetField' }
         label:
@@ -3860,6 +3872,18 @@ components:
             展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)。
             ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
         selection: { $ref: '#/components/schemas/BrowseFacetSelection' }
+        valueCount:
+          type: integer
+          minimum: 0
+          description: |
+            这一类在这个维度上一共有几个取值 (几位主演 / 几家厂牌 / 几个系列), 按这一类全部作品算, ⛔ 不随当前筛选条件变。
+            ⭐ 等于把 /browse/{mediaType}/top-facets (同一 field) 按 nextCursor 一页页取完的条数 —— 目录页标题与列表一致。
+        measureWord:
+          type: string
+          description: |
+            这个维度的量词, 用来拼「共 111 位主演」这类文案: 主演 / 导演 / 出演 =「位」, 厂牌 / 制作 / 工作室 =「家」,
+            品牌 / 社团 / 系列 / 国家/地区 =「个」。⭐ 与 label 同一张叫法表 (服务端), 客户端照用, ⛔ 不按 field 自己配。
+          example: 位
 
     Facet:
       type: object

@@ -14,6 +14,7 @@ package shared
 
 import (
 	"strconv"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -100,6 +101,20 @@ func DateOf(ts *timestamppb.Timestamp) *string {
 	return &v
 }
 
+// TimeOf 把 protobuf Timestamp 转成 UTC 时刻 (序列化成以 Z 结尾的 RFC3339)。取不到返回 nil。
+//
+// ⚠️ 与 DateOf 不同: 这里是真正的时刻 (如入库时刻), 时区换算交给客户端, ⛔ 不按站点时区截成日期。
+func TimeOf(ts *timestamppb.Timestamp) *time.Time {
+	if ts == nil || !ts.IsValid() {
+		return nil
+	}
+	t := ts.AsTime().UTC()
+	if t.Year() <= 1 {
+		return nil
+	}
+	return &t
+}
+
 // applyMeta 把副标题字段填进卡片。
 //
 // 哪个类型给哪几项在 cardmeta —— 浏览卡片 (下面的 CardFromXxx) 与「我的」里的卡
@@ -107,6 +122,7 @@ func DateOf(ts *timestamppb.Timestamp) *string {
 func applyMeta(c *api.MediaCard, m cardmeta.Meta) {
 	c.Year = yearOf(m.ReleaseDate)
 	c.ReleaseDate = DateOf(m.ReleaseDate)
+	c.AddedAt = TimeOf(m.AddedAt)
 	c.Rating = ratingPtr(m.Rating)
 	c.TotalEpisodes = intPtr(m.TotalEpisodes)
 	if m.IsCompleted != nil {
@@ -387,6 +403,7 @@ type mediaInfoView interface {
 	GetCoverUrl() string
 	GetBackdropUrl() string
 	GetReleaseDate() *timestamppb.Timestamp
+	GetAddedAt() *timestamppb.Timestamp
 	GetRating() float64
 	GetTotalEpisodes() int32
 	GetDurationSeconds() int32
@@ -436,6 +453,7 @@ func cardFromMediaInfo(mt api.MediaType, mediaID int64, info mediaInfoView, isCo
 	}
 	applyMeta(&c, cardmeta.Meta{
 		ReleaseDate:     info.GetReleaseDate(),
+		AddedAt:         info.GetAddedAt(),
 		Rating:          info.GetRating(),
 		TotalEpisodes:   info.GetTotalEpisodes(),
 		IsCompleted:     isCompleted,

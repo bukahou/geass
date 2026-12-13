@@ -204,9 +204,13 @@ func Test筛选项_由计数拼出(t *testing.T) {
 		UnknownYearCount: 3,
 	}
 	names := map[int64]string{5: "犯罪"}
+	valueCounts := map[api.FacetField]int{
+		api.FacetFieldDirector: 114, api.FacetFieldActor: 557, api.FacetFieldCountry: 15, api.FacetFieldStudio: 70,
+		api.FacetFieldActress: 300, api.FacetFieldMaker: 40, api.FacetFieldLabel: 30, api.FacetFieldSeries: 20,
+	}
 	options := func(mt api.MediaType, counts *facetv1.FilterCounts) api.BrowseFilterOptions {
 		t.Helper()
-		o, err := browseFilterCaps[mt].options(mt, counts, names)
+		o, err := browseFilterCaps[mt].options(mt, counts, names, valueCounts)
 		if err != nil {
 			t.Fatalf("%s: %v", mt, err)
 		}
@@ -216,7 +220,8 @@ func Test筛选项_由计数拼出(t *testing.T) {
 	if movie.Years == nil || movie.Years.Unit != api.BrowseYearUnitDecade {
 		t.Fatalf("movie 应按年代, 实际 %+v", movie.Years)
 	}
-	wantDecades := []api.BrowseYearOption{{Value: 1970, Count: 1}, {Value: 1990, Count: 3}, {Value: 2020, Count: 19}}
+	// 从新到旧
+	wantDecades := []api.BrowseYearOption{{Value: 2020, Count: 19}, {Value: 1990, Count: 3}, {Value: 1970, Count: 1}}
 	if !slices.Equal(movie.Years.Items, wantDecades) || movie.Years.UnknownYearCount != 3 {
 		t.Errorf("年代应 %v (未知 3), 实际 %v (未知 %d)", wantDecades, movie.Years.Items, movie.Years.UnknownYearCount)
 	}
@@ -229,13 +234,35 @@ func Test筛选项_由计数拼出(t *testing.T) {
 	if len(movie.Facets) != 3 || movie.Facets[0].Selection != api.BrowseFacetSelectionSingle || movie.Facets[0].Label != "导演" {
 		t.Errorf("维度不对: %+v", movie.Facets)
 	}
+	wantMovieFacets := []api.BrowseFacetOption{
+		{Field: api.FacetFieldDirector, Label: "导演", Selection: api.BrowseFacetSelectionSingle, ValueCount: 114, MeasureWord: "位"},
+		{Field: api.FacetFieldActor, Label: "主演", Selection: api.BrowseFacetSelectionSingle, ValueCount: 557, MeasureWord: "位"},
+		{Field: api.FacetFieldCountry, Label: "国家/地区", Selection: api.BrowseFacetSelectionSingle, ValueCount: 15, MeasureWord: "个"},
+	}
+	if !slices.Equal(movie.Facets, wantMovieFacets) {
+		t.Errorf("维度的取值个数 / 量词应 %+v, 实际 %+v", wantMovieFacets, movie.Facets)
+	}
+	// 缺某个维度的取值个数时报错 (⛔ 不当成 0 个)
+	if _, err := browseFilterCaps[api.MediaTypeMovie].options(api.MediaTypeMovie, counts, names, map[api.FacetField]int{api.FacetFieldDirector: 1}); err == nil {
+		t.Error("缺维度取值个数时应报错")
+	}
 
 	if movie.Completion != nil {
 		t.Errorf("movie 不该有完结状态项, 实际 %+v", movie.Completion)
 	}
 	av := options(api.MediaTypeAv, counts)
-	if av.Years == nil || av.Years.Unit != api.BrowseYearUnitYear || len(av.Years.Items) != 5 || av.Years.Items[4] != (api.BrowseYearOption{Value: 2026, Count: 15}) {
-		t.Errorf("av 应按单年原样给, 实际 %+v", av.Years)
+	wantYears := []api.BrowseYearOption{{Value: 2026, Count: 15}, {Value: 2020, Count: 4}, {Value: 1999, Count: 2}, {Value: 1990, Count: 1}, {Value: 1972, Count: 1}}
+	if av.Years == nil || av.Years.Unit != api.BrowseYearUnitYear || !slices.Equal(av.Years.Items, wantYears) {
+		t.Errorf("av 应按单年从新到旧给 %v, 实际 %+v", wantYears, av.Years)
+	}
+	// 下游给的年份顺序不影响结果 (倒着给也是从新到旧)
+	reversed := proto.Clone(counts).(*facetv1.FilterCounts)
+	slices.Reverse(reversed.Years)
+	if o := options(api.MediaTypeAv, reversed); !slices.Equal(o.Years.Items, wantYears) {
+		t.Errorf("下游年份倒序时也应从新到旧, 实际 %+v", o.Years.Items)
+	}
+	if o := options(api.MediaTypeMovie, reversed); !slices.Equal(o.Years.Items, wantDecades) {
+		t.Errorf("下游年份倒序时年代也应从新到旧, 实际 %+v", o.Years.Items)
 	}
 	clip := options(api.MediaTypeClip, counts)
 	if clip.Years != nil {
@@ -257,7 +284,7 @@ func Test筛选项_由计数拼出(t *testing.T) {
 		if o.Completion == nil || !slices.Equal(*o.Completion, want) {
 			t.Errorf("%s 完结状态应 %v, 实际 %v", mt, want, o.Completion)
 		}
-		if _, err := browseFilterCaps[mt].options(mt, counts, names); err == nil {
+		if _, err := browseFilterCaps[mt].options(mt, counts, names, valueCounts); err == nil {
 			t.Errorf("%s: 下游没给完结部数时应报错", mt)
 		}
 	}

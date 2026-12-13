@@ -20,4 +20,15 @@ export interface BrowseFacetOption {
      */
   label: string;
   selection: BrowseFacetSelection;
+  /**
+     * 这一类在这个维度上一共有几个取值 (几位主演 / 几家厂牌 / 几个系列), 按这一类全部作品算, ⛔ 不随当前筛选条件变。
+     * ⭐ 等于把 /browse/{mediaType}/top-facets (同一 field) 按 nextCursor 一页页取完的条数 —— 目录页标题与列表一致。
+     * @minimum 0
+     */
+  valueCount: number;
+  /**
+     * 这个维度的量词, 用来拼「共 111 位主演」这类文案: 主演 / 导演 / 出演 =「位」, 厂牌 / 制作 / 工作室 =「家」,
+     * 品牌 / 社团 / 系列 / 国家/地区 =「个」。⭐ 与 label 同一张叫法表 (服务端), 客户端照用, ⛔ 不按 field 自己配。
+     */
+  measureWord: string;
 }

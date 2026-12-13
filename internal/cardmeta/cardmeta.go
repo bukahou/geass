@@ -1,4 +1,4 @@
-// Package cardmeta 决定各类型媒体卡片的【副标题字段】—— 发行日、评分、总集数、是否完结、片长,
+// Package cardmeta 决定各类型媒体卡片的【副标题字段】—— 发行日、入库时刻、评分、总集数、是否完结、片长,
 // 私密类型的番号、片名、主演 / 出演、厂牌、卷号、系列, 以及音声的作者、集号、季、作品类型与简介:
 // 哪个类型给哪几项、各取自完整对象的哪一列、单位怎么换。
 //
@@ -29,6 +29,8 @@ import (
 type Meta struct {
 	// ReleaseDate 发行日的时刻; nil = 没有。
 	ReleaseDate *timestamppb.Timestamp
+	// AddedAt 入库时刻 (下游的 created_at, media 已换算成正确的时刻); nil = 没有或该类型不给 (七类视频以外)。
+	AddedAt *timestamppb.Timestamp
 	// Rating 评分 0–10; 0 = 没有 (站内没有 0 分作品)。
 	Rating float64
 	// TotalEpisodes 总集数; 0 = 没有或该类型不给。
@@ -102,6 +104,7 @@ func Anime(a *animev1.Anime) Meta {
 	}
 	return Meta{
 		ReleaseDate:   a.GetReleaseDate(),
+		AddedAt:       a.GetCreatedAt(),
 		Rating:        a.GetRating(),
 		TotalEpisodes: a.GetTotalEpisodes(),
 		IsCompleted:   boolPtr(a.GetIsCompleted()),
@@ -115,6 +118,7 @@ func Drama(d *dramav1.Drama) Meta {
 	}
 	return Meta{
 		ReleaseDate:   d.GetReleaseDate(),
+		AddedAt:       d.GetCreatedAt(),
 		Rating:        d.GetRating(),
 		TotalEpisodes: d.GetTotalEpisodes(),
 		IsCompleted:   boolPtr(d.GetIsCompleted()),
@@ -131,6 +135,7 @@ func Movie(m *moviev1.Movie) Meta {
 	}
 	return Meta{
 		ReleaseDate:     m.GetReleaseDate(),
+		AddedAt:         m.GetCreatedAt(),
 		Rating:          m.GetRating(),
 		DurationSeconds: m.GetRuntime() * 60,
 	}
@@ -144,6 +149,7 @@ func AV(a *avv1.AV) Meta {
 	cast, n := castOf(a.GetActress())
 	return Meta{
 		ReleaseDate:     a.GetReleaseDate(),
+		AddedAt:         a.GetCreatedAt(),
 		DurationSeconds: a.GetDuration() * 60,
 		Code:            a.GetCode(),
 		WorkTitle:       a.GetTitle(),
@@ -164,6 +170,7 @@ func UraAnime(u *uraanimev1.UraAnime) Meta {
 	}
 	return Meta{
 		ReleaseDate:     u.GetReleaseDate(),
+		AddedAt:         u.GetCreatedAt(),
 		DurationSeconds: u.GetDuration() * 60,
 		Maker:           u.GetMaker(),
 		Volume:          u.GetVolume(),
@@ -178,6 +185,7 @@ func Threed(t *threedv1.Threed) Meta {
 	}
 	return Meta{
 		ReleaseDate:   t.GetReleaseDate(),
+		AddedAt:       t.GetCreatedAt(),
 		TotalEpisodes: t.GetTotalEpisodes(),
 		Maker:         t.GetStudio(),
 		Volume:        t.GetVolume(),
@@ -193,6 +201,7 @@ func Clip(c *clipv1.Clip) Meta {
 	cast, n := castOf(c.GetActors())
 	return Meta{
 		ReleaseDate:   c.GetReleaseDate(),
+		AddedAt:       c.GetCreatedAt(),
 		TotalEpisodes: c.GetTotalEpisodes(),
 		Cast:          cast,
 		CastCount:     n,

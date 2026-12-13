@@ -259,9 +259,10 @@ func filterFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 	return topFacetDim(mt, f)
 }
 
-// options 由下游的计数拼出筛选项 (纯函数)。names 是 tag id → 名字, 取不到的是空串。
-// 这一类能按完结状态筛而下游没给完结 / 连载的部数时返回错误 (⛔ 不当成 0 部)。
-func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, names map[int64]string) (api.BrowseFilterOptions, error) {
+// options 由下游的计数拼出筛选项 (纯函数)。names 是 tag id → 名字, 取不到的是空串;
+// valueCounts 是各个可选维度的取值个数 (facetValueCount)。
+// 这一类能按完结状态筛而下游没给完结 / 连载的部数、或缺某个维度的取值个数时返回错误 (⛔ 不当成 0)。
+func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, names map[int64]string, valueCounts map[api.FacetField]int) (api.BrowseFilterOptions, error) {
 	out := api.BrowseFilterOptions{
 		MediaType:     mt,
 		Orders:        make([]api.BrowseOrderOption, 0, len(c.orders)),
@@ -295,20 +296,26 @@ func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, name
 		out.Years = c.yearOptions(counts)
 	}
 	for _, f := range c.facets {
+		n, ok := valueCounts[f]
+		if !ok {
+			return api.BrowseFilterOptions{}, fmt.Errorf("%s 的筛选项缺维度 %s 的取值个数", mt, f)
+		}
 		out.Facets = append(out.Facets, api.BrowseFacetOption{
 			Field: f, Label: shared.FacetLabel(mt, f), Selection: api.BrowseFacetSelectionSingle,
+			ValueCount: n, MeasureWord: shared.FacetMeasureWord(mt, f),
 		})
 	}
 	return out, nil
 }
 
-// yearOptions 年份或年代的部数 (升序, 只列有作品的)。年代 = 这十年各年部数之和, 与请求里年代的展开同一个规则。
+// yearOptions 年份或年代的部数 (从新到旧, 只列有作品的)。年代 = 这十年各年部数之和, 与请求里年代的展开同一个规则。
+// 先按值汇总再排序, 不依赖下游给的年份顺序。
 func (c filterCaps) yearOptions(counts *facetv1.FilterCounts) *api.BrowseYearOptions {
 	unit := api.BrowseYearUnitYear
 	if c.years == yearsByDecade {
 		unit = api.BrowseYearUnitDecade
 	}
-	items := []api.BrowseYearOption{}
+	sum := map[int]int{}
 	for _, y := range counts.GetYears() {
 		v, n := int(y.GetYear()), int(y.GetCount())
 		if v <= 0 || n <= 0 {
@@ -317,12 +324,13 @@ func (c filterCaps) yearOptions(counts *facetv1.FilterCounts) *api.BrowseYearOpt
 		if c.years == yearsByDecade {
 			v = decadeOf(v)
 		}
-		if k := len(items) - 1; k >= 0 && items[k].Value == v {
-			items[k].Count += n
-			continue
-		}
+		sum[v] += n
+	}
+	items := make([]api.BrowseYearOption, 0, len(sum))
+	for v, n := range sum {
 		items = append(items, api.BrowseYearOption{Value: v, Count: n})
 	}
+	slices.SortFunc(items, func(a, b api.BrowseYearOption) int { return b.Value - a.Value })
 	return &api.BrowseYearOptions{Unit: unit, Items: items, UnknownYearCount: int(counts.GetUnknownYearCount())}
 }
 

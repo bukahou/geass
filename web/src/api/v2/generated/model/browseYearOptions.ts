@@ -17,8 +17,8 @@ import type { BrowseYearUnit } from './browseYearUnit';
  */
 export interface BrowseYearOptions {
   unit: BrowseYearUnit;
-  /** 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。 */
+  /** 从新到旧 (value 降序), 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。 */
   items: BrowseYearOption[];
-  /** 没有发行日的部数 (0 也给)。 */
+  /** 没有发行日的部数 (0 也给); 「年份不明」单列, 不在 items 里。 */
   unknownYearCount: number;
 }

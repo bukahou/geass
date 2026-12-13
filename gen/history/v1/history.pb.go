@@ -309,7 +309,9 @@ type MediaInfo struct {
 	// 作品类型: audio_drama / hanmai; 空串 = 无。
 	VoiceType string `protobuf:"bytes,21,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	// 简介全文 (音声没有封面, 卡片带简介); 空串 = 无。
-	Description   string `protobuf:"bytes,22,opt,name=description,proto3" json:"description,omitempty"`
+	Description string `protobuf:"bytes,22,opt,name=description,proto3" json:"description,omitempty"`
+	// 入库时刻 (七类视频的 created_at, 已换算成正确的时刻); 不给这项的类型不设。
+	AddedAt       *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -496,6 +498,13 @@ func (x *MediaInfo) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *MediaInfo) GetAddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AddedAt
+	}
+	return nil
 }
 
 type Page struct {
@@ -1668,7 +1677,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x10progress_percent\x18\x04 \x01(\x01R\x0fprogressPercent\x12!\n" +
 	"\fis_completed\x18\x05 \x01(\bR\visCompleted\x120\n" +
 	"\x11remaining_seconds\x18\x06 \x01(\x05H\x00R\x10remainingSeconds\x88\x01\x01B\x14\n" +
-	"\x12_remaining_seconds\"\xb3\x05\n" +
+	"\x12_remaining_seconds\"\xea\x05\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
@@ -1697,7 +1706,8 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\tseason_no\x18\x14 \x01(\x05R\bseasonNo\x12\x1d\n" +
 	"\n" +
 	"voice_type\x18\x15 \x01(\tR\tvoiceType\x12 \n" +
-	"\vdescription\x18\x16 \x01(\tR\vdescriptionB\x0f\n" +
+	"\vdescription\x18\x16 \x01(\tR\vdescription\x125\n" +
+	"\badded_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAtB\x0f\n" +
 	"\r_is_completed\"|\n" +
 	"\x04Page\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.history.v1.HistoryItemR\x05items\x12\x14\n" +
@@ -1841,34 +1851,35 @@ var file_history_v1_history_proto_depIdxs = []int32{
 	21, // 0: history.v1.HistoryItem.played_at:type_name -> google.protobuf.Timestamp
 	2,  // 1: history.v1.HistoryItem.media_info:type_name -> history.v1.MediaInfo
 	21, // 2: history.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
-	0,  // 3: history.v1.Page.items:type_name -> history.v1.HistoryItem
-	3,  // 4: history.v1.ListResponse.page:type_name -> history.v1.Page
-	0,  // 5: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
-	1,  // 6: history.v1.GetProgressResponse.episodes:type_name -> history.v1.EpisodeProgress
-	0,  // 7: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
-	2,  // 8: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
-	14, // 9: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
-	15, // 10: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
-	19, // 11: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
-	4,  // 12: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
-	6,  // 13: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
-	8,  // 14: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
-	10, // 15: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
-	12, // 16: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
-	16, // 17: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
-	18, // 18: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
-	5,  // 19: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
-	7,  // 20: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
-	9,  // 21: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
-	11, // 22: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
-	13, // 23: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
-	17, // 24: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
-	20, // 25: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
-	19, // [19:26] is the sub-list for method output_type
-	12, // [12:19] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	21, // 3: history.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: history.v1.Page.items:type_name -> history.v1.HistoryItem
+	3,  // 5: history.v1.ListResponse.page:type_name -> history.v1.Page
+	0,  // 6: history.v1.GetProgressResponse.item:type_name -> history.v1.HistoryItem
+	1,  // 7: history.v1.GetProgressResponse.episodes:type_name -> history.v1.EpisodeProgress
+	0,  // 8: history.v1.GetAnimeEpisodeProgressResponse.item:type_name -> history.v1.HistoryItem
+	2,  // 9: history.v1.DiaryEntry.media_info:type_name -> history.v1.MediaInfo
+	14, // 10: history.v1.DiaryDay.entries:type_name -> history.v1.DiaryEntry
+	15, // 11: history.v1.DiaryByMonthResponse.days:type_name -> history.v1.DiaryDay
+	19, // 12: history.v1.DiarySummaryResponse.days:type_name -> history.v1.DayCount
+	4,  // 13: history.v1.HistoryService.List:input_type -> history.v1.ListRequest
+	6,  // 14: history.v1.HistoryService.GetProgress:input_type -> history.v1.GetProgressRequest
+	8,  // 15: history.v1.HistoryService.GetAnimeEpisodeProgress:input_type -> history.v1.GetAnimeEpisodeProgressRequest
+	10, // 16: history.v1.HistoryService.RecordPlay:input_type -> history.v1.RecordPlayRequest
+	12, // 17: history.v1.HistoryService.UpdateProgress:input_type -> history.v1.UpdateProgressRequest
+	16, // 18: history.v1.HistoryService.DiaryByMonth:input_type -> history.v1.DiaryByMonthRequest
+	18, // 19: history.v1.HistoryService.DiarySummary:input_type -> history.v1.DiarySummaryRequest
+	5,  // 20: history.v1.HistoryService.List:output_type -> history.v1.ListResponse
+	7,  // 21: history.v1.HistoryService.GetProgress:output_type -> history.v1.GetProgressResponse
+	9,  // 22: history.v1.HistoryService.GetAnimeEpisodeProgress:output_type -> history.v1.GetAnimeEpisodeProgressResponse
+	11, // 23: history.v1.HistoryService.RecordPlay:output_type -> history.v1.RecordPlayResponse
+	13, // 24: history.v1.HistoryService.UpdateProgress:output_type -> history.v1.UpdateProgressResponse
+	17, // 25: history.v1.HistoryService.DiaryByMonth:output_type -> history.v1.DiaryByMonthResponse
+	20, // 26: history.v1.HistoryService.DiarySummary:output_type -> history.v1.DiarySummaryResponse
+	20, // [20:27] is the sub-list for method output_type
+	13, // [13:20] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_history_v1_history_proto_init() }

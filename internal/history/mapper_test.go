@@ -19,6 +19,7 @@ func Test补全转proto_副标题字段全部透传(t *testing.T) {
 	completed := true
 	meta := cardmeta.Meta{
 		ReleaseDate:     timestamppb.New(time.Date(2019, 12, 16, 15, 0, 0, 0, time.UTC)),
+		AddedAt:         timestamppb.New(time.Date(2026, 12, 7, 5, 36, 23, 0, time.UTC)),
 		Rating:          7.4,
 		TotalEpisodes:   64,
 		IsCompleted:     &completed,
@@ -46,6 +47,7 @@ func Test补全转proto_副标题字段全部透传(t *testing.T) {
 	got := mediaInfoToProto(&client.MediaInfo{ID: 810065, Title: "T", CoverURL: "c", MediaType: "anime", Meta: meta})
 	back := cardmeta.Meta{
 		ReleaseDate:     got.GetReleaseDate(),
+		AddedAt:         got.GetAddedAt(),
 		Rating:          got.GetRating(),
 		TotalEpisodes:   got.GetTotalEpisodes(),
 		IsCompleted:     got.IsCompleted,
