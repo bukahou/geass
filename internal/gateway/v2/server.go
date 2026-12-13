@@ -116,6 +116,8 @@ func NewHandler(
 	api.HandlerWithOptions(strictSI, api.StdHTTPServerOptions{
 		BaseRouter:       mux,
 		ErrorHandlerFunc: ew.WriteBindError,
+		// 解码请求体之前: 组合筛选的请求带了已拿掉的字段 → 400 (生成代码会静默忽略它)
+		Middlewares: []api.MiddlewareFunc{browse.RejectRemovedQueryFields(ew.WriteError)},
 	})
 	return mux
 }

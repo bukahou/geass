@@ -134,6 +134,10 @@ service HistoryService {
   // include_episodes 时一并给出每一集的进度 (作品页按集渲染)
   rpc GetProgress(GetProgressRequest) returns (GetProgressResponse);
 
+  // ListProgressByMedia 同一类型几部作品各自的观看状态 (作品页「这一系列」各卷): 每部取最近播放的那一行
+  // (与 GetProgress 的 item 同一取法), 只给有记录的作品, 不补媒体信息。没有进度的类型同 GetProgress: trackable=false。
+  rpc ListProgressByMedia(ListProgressByMediaRequest) returns (ListProgressByMediaResponse);
+
   // GetAnimeEpisodeProgress 取 anime 某一集的独立进度
   rpc GetAnimeEpisodeProgress(GetAnimeEpisodeProgressRequest) returns (GetAnimeEpisodeProgressResponse);
 
@@ -198,6 +202,25 @@ message GetProgressResponse {
   // 仅 include_episodes 时给: 有记录的各集, 每集一条 (同一集有重复行时取最近播放的那行), 按集号升序。
   // ⭐ 没有记录的集【不出现】—— ⛔ 不补「进度 0」的条目: 没看过与看了 0 秒是两件事。
   repeated EpisodeProgress episodes = 3;
+}
+
+message ListProgressByMediaRequest {
+  string media_type = 1;
+  // 1..100 个; 空 = 空结果, 多于 100 个 ⇒ invalid_argument。重复的 id 只算一次。
+  repeated int64 media_ids = 2;
+}
+
+// MediaProgress 一部作品的观看状态 = 它最近播放的那一行 (progress.episode 是那一行的集号)。
+message MediaProgress {
+  int64 media_id = 1;
+  EpisodeProgress progress = 2;
+}
+
+message ListProgressByMediaResponse {
+  // 有记录的作品, 每部一条, 顺序同请求里的 media_ids。⭐ 没有记录的作品【不出现】(⛔ 不补「进度 0」)。
+  repeated MediaProgress items = 1;
+  // 同 GetProgressResponse.trackable: 没有进度的类型不报错, trackable=false、items 为空。
+  bool trackable = 2;
 }
 
 message GetAnimeEpisodeProgressRequest {

@@ -104,8 +104,8 @@ func TestDB_系列合并_手算期望(t *testing.T) {
 		{"题材 1, 发布倒序 (丙只命中无发行日的一卷 → 最后)", shared.Filter{Sort: shared.SortReleased, TagIDs: []int64{1}}, []string{"乙×2", "#41", "甲×1", "丙×1"}, 3, 1},
 		{"题材 1, 入库倒序", shared.Filter{Sort: shared.SortAdded, TagIDs: []int64{1}}, []string{"丙×1", "#41", "乙×2", "甲×1"}, 3, 1},
 		{"年份 2018 / 2020", shared.Filter{Sort: shared.SortAdded, Years: []int{2018, 2020}}, []string{"丙×1", "甲×1"}, 2, 0},
-		{"维度: 制作 M甲旧", shared.Filter{Sort: shared.SortAdded, Dim: shared.DimMaker, Value: "M甲旧"}, []string{"甲×2"}, 1, 0},
-		{"维度: 一卷的系列 丁 → 单卷", shared.Filter{Sort: shared.SortAdded, Dim: shared.DimSeries, Value: "丁"}, []string{"#41"}, 0, 1},
+		{"维度: 制作 M甲旧", shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: shared.DimMaker, Value: "M甲旧"}}}, []string{"甲×2"}, 1, 0},
+		{"维度: 一卷的系列 丁 → 单卷", shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: shared.DimSeries, Value: "丁"}}}, []string{"#41"}, 0, 1},
 		{"年份未知, 发布倒序", shared.Filter{Sort: shared.SortReleased, YearUnknown: true}, []string{"#52", "丙×2"}, 1, 1},
 		{"没有题材", shared.Filter{Sort: shared.SortAdded, NoTags: true}, []string{"甲×1", "丙×1"}, 2, 0},
 	}
@@ -214,7 +214,7 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 
 	filters := []shared.Filter{
 		{}, {TagIDs: []int64{1}}, {TagIDs: []int64{3}}, {NoTags: true}, {Years: []int{2018, 2020, 2024}},
-		{YearUnknown: true}, {Dim: shared.DimMaker, Value: "M"}, {Dim: shared.DimSeries, Value: "乙"}, {TagIDs: []int64{1, 2}},
+		{YearUnknown: true}, {Facets: []shared.FacetCond{{Dim: shared.DimMaker, Value: "M"}}}, {Facets: []shared.FacetCond{{Dim: shared.DimSeries, Value: "乙"}}}, {TagIDs: []int64{1, 2}},
 	}
 	for _, base := range filters {
 		for _, sort := range []shared.FilterSort{shared.SortAdded, shared.SortReleased} {
@@ -288,7 +288,7 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 			if all.SeriesTotal != wantSeries || all.SingleTotal != wantSingles {
 				t.Errorf("%s: 系列 / 单卷应 %d / %d, 实际 %d / %d", name, wantSeries, wantSingles, all.SeriesTotal, all.SingleTotal)
 			}
-			if len(base.TagIDs) == 0 && !base.NoTags && len(base.Years) == 0 && !base.YearUnknown && base.Dim == 0 &&
+			if len(base.TagIDs) == 0 && !base.NoTags && len(base.Years) == 0 && !base.YearUnknown && len(base.Facets) == 0 &&
 				(int64(all.SeriesTotal) != seriesSQL || int64(all.SingleTotal) != singlesSQL) {
 				t.Errorf("%s: 不筛时系列 / 单卷应与 SQL 另算的 %d / %d 一致, 实际 %d / %d", name, seriesSQL, singlesSQL, all.SeriesTotal, all.SingleTotal)
 			}
@@ -355,6 +355,52 @@ func TestDB_卷内顺序_ListBySeries(t *testing.T) {
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: 卷内顺序应 %v, 实际 %v", series, want, got)
+		}
+	}
+}
+
+// ⭐ 多个维度要【同一卷】同时满足: 戊的卷 61 只满足制作、卷 62 只满足品牌, 没有一卷两个都满足 ⇒ 戊不出现;
+// 己的卷 71 两个都满足 ⇒ 己出现且命中 1 卷。
+// 阳性对照: 两个条件单独用时戊都出现 —— 按「系列里各有一卷满足」合并的实现会让戊也出现。
+func TestDB_系列合并_多个维度要同一卷满足(t *testing.T) {
+	db := mediatest.OpenCleanTables(t, "ura_anime_tags", "ura_anime")
+	for _, w := range []struct {
+		id                   int64
+		series, maker, label string
+	}{
+		{61, "戊", "MA", "LA"}, {62, "戊", "MB", "LB"},
+		{71, "己", "MA", "LB"}, {72, "己", "MC", "LC"},
+	} {
+		if err := db.Table("ura_anime").Create(map[string]any{
+			"id": w.id, "title_jp": fmt.Sprintf("s%03d", w.id), "cover_url": "/u/c.jpg", "media_folder": "/u/",
+			"series": w.series, "maker": w.maker, "label": w.label,
+			"created_at": fmt.Sprintf("2026-01-01 %02d:00:00", w.id%24),
+		}).Error; err != nil {
+			t.Fatalf("插入 %d 失败: %v", w.id, err)
+		}
+	}
+	svc := NewService(NewRepository(db), shared.NewURLBuilder(seriesTestCDN))
+	ctx := context.Background()
+	maker := shared.FacetCond{Dim: shared.DimMaker, Value: "MA"}
+	label := shared.FacetCond{Dim: shared.DimLabel, Value: "LB"}
+	for _, c := range []struct {
+		name   string
+		facets []shared.FacetCond
+		want   []string
+	}{
+		{"只按制作 (对照)", []shared.FacetCond{maker}, []string{"己×1", "戊×1"}},
+		{"只按品牌 (对照)", []shared.FacetCond{label}, []string{"己×1", "戊×1"}},
+		{"制作且品牌", []shared.FacetCond{maker, label}, []string{"己×1"}},
+		{"品牌且制作 (先后不影响)", []shared.FacetCond{label, maker}, []string{"己×1"}},
+	} {
+		p, err := svc.ListSeriesByFilter(ctx, shared.Filter{Sort: shared.SortAdded, Facets: c.facets}, 1, 100)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got := keysOf(p)
+		slices.Sort(got)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: 应 %v, 实际 %v", c.name, c.want, got)
 		}
 	}
 }

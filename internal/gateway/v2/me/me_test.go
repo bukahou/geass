@@ -45,6 +45,9 @@ func (f *fakeHistory) GetProgress(context.Context, *connect.Request[historyv1.Ge
 	}
 	return connect.NewResponse(&historyv1.GetProgressResponse{Item: f.items[0], Trackable: true}), nil
 }
+func (f *fakeHistory) ListProgressByMedia(context.Context, *connect.Request[historyv1.ListProgressByMediaRequest]) (*connect.Response[historyv1.ListProgressByMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
 func (f *fakeHistory) GetAnimeEpisodeProgress(context.Context, *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
 	return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
 }

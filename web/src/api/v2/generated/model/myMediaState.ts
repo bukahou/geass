@@ -27,7 +27,7 @@ export interface MyMediaState {
   /** 仅 canFavorite 为 true 时出现 */
   isFavorited?: boolean;
   /**
-     * 这部作品能不能「追」(只有多集资源可追, 规则在 library 服务)。
+     * 这部作品能不能「追」(规则在 library 服务: 目前只有 anime / drama 可追; 私密类型只收藏不追)。
      * ⭐ 客户端据此决定显不显示「在追」按钮, ⛔ 不要自己维护一份可追类型清单。
      * 取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
      */

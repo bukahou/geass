@@ -39,11 +39,18 @@ type Filter struct {
 	Years []int
 	// YearUnknown release_date 为空; 与 Years 互斥。
 	YearUnknown bool
-	// Dim + Value 一个维度值, 匹配同 ListBy<维度> (dimColumns); Dim 为 0 = 不按维度筛。
-	Dim   FacetDim
-	Value string
+	// Facets 维度值, 全部 AND; 每一项的匹配同 ListBy<维度> (dimColumns)。空 = 不按维度筛; 同一维度只能出现一次。
+	Facets []FacetCond
 	// Completed 完结状态 (true 已完结 / false 连载中); nil = 不加这个条件。只有 FilterSource.Completion 的表能用。
 	Completed *bool
+	// unknownFields 契约的条件里有本服务不认识的字段 (调用方与本服务的契约版本不一致); Validate 判为不合法。
+	unknownFields bool
+}
+
+// FacetCond 一个维度值。
+type FacetCond struct {
+	Dim   FacetDim
+	Value string
 }
 
 // FilterSource 一张表做组合筛选要用的表与列。⛔ 全部拼进 SQL, 只能由各仓储用常量给出。
@@ -91,14 +98,25 @@ func (src FilterSource) Validate(cols map[FacetDim]DimColumn, f Filter) error {
 	if f.Completed != nil && !src.Completion {
 		return filterInvalid("%s 没有完结状态, 不能按完结 / 连载筛", src.Table)
 	}
-	if f.Dim != 0 {
-		if f.Dim == DimTag {
+	if f.unknownFields {
+		// ⛔ 不当成没给: 认不出的多半是一个条件 (如旧写法的单个维度值), 忽略它等于静默少一个条件
+		return filterInvalid("条件里有本服务不认识的字段 (调用方与本服务的契约版本不一致)")
+	}
+	seen := make(map[FacetDim]bool, len(f.Facets))
+	for _, c := range f.Facets {
+		switch {
+		case c.Dim == 0:
+			return filterInvalid("维度条件缺维度")
+		case c.Dim == DimTag:
 			return filterInvalid("题材不走维度条件, 用题材 id")
+		case seen[c.Dim]:
+			return filterInvalid("同一个维度只能给一个值")
 		}
-		if _, err := DimColumnOf(cols, f.Dim); err != nil {
+		seen[c.Dim] = true
+		if _, err := DimColumnOf(cols, c.Dim); err != nil {
 			return err
 		}
-		if f.Value == "" {
+		if c.Value == "" {
 			return filterInvalid("维度值不能为空")
 		}
 	}
@@ -108,6 +126,7 @@ func (src FilterSource) Validate(cols map[FacetDim]DimColumn, f Filter) error {
 // Where 在 q (主表的查询) 上加 f 的全部条件。调用方先 Validate。
 //
 // 每个条件与单项接口同一个函数: 题材 WhereHasAllTags (同 ListByTags)、维度 DimColumn.Where (同 ListBy<维度>)。
+// ⭐ 全部条件加在同一行上: 多个维度要同一部 (同一卷) 同时满足。
 func (src FilterSource) Where(q, db *gorm.DB, cols map[FacetDim]DimColumn, f Filter) *gorm.DB {
 	q = WhereHasAllTags(q, db, src.TagTable, src.TagFK, src.Table+".id", f.TagIDs)
 	if f.NoTags {
@@ -119,8 +138,8 @@ func (src FilterSource) Where(q, db *gorm.DB, cols map[FacetDim]DimColumn, f Fil
 	if f.YearUnknown {
 		q = q.Where("release_date IS NULL")
 	}
-	if f.Dim != 0 {
-		q = cols[f.Dim].Where(q, f.Value)
+	for _, c := range f.Facets {
+		q = cols[c.Dim].Where(q, c.Value)
 	}
 	if f.Completed != nil {
 		q = q.Where(src.Table+".is_completed = ?", *f.Completed)
@@ -224,16 +243,22 @@ func (src FilterSource) CountFilterOptions(ctx context.Context, db *gorm.DB) (Fi
 
 // ===== 契约翻译 =====
 
-// FilterFromProto 契约的条件 → 本模块的条件。未指定 / 认不出的排序为 0 (Validate 判为缺少排序)。
+// FilterFromProto 契约的条件 → 本模块的条件。未指定 / 认不出的排序为 0 (Validate 判为缺少排序);
+// 未指定 / 认不出的维度为 0 (Validate 判为缺维度); 带了本服务不认识的字段时 Validate 判为不合法。
 func FilterFromProto(f *facetv1.Filter) Filter {
 	out := Filter{
 		TagIDs:      f.GetTagIds(),
 		NoTags:      f.GetNoTags(),
 		YearUnknown: f.GetYearUnknown(),
-		Dim:         DimFromProto(f.GetDim()),
-		Value:       f.GetValue(),
 		// optional: 没设时是 nil (不加条件), ⛔ 不用 GetIsCompleted (没设也返回 false)
-		Completed: f.IsCompleted,
+		Completed:     f.IsCompleted,
+		unknownFields: len(f.ProtoReflect().GetUnknown()) > 0,
+	}
+	for _, c := range f.GetFacets() {
+		if len(c.ProtoReflect().GetUnknown()) > 0 {
+			out.unknownFields = true
+		}
+		out.Facets = append(out.Facets, FacetCond{Dim: DimFromProto(c.GetDim()), Value: c.GetValue()})
 	}
 	switch f.GetSort() {
 	case facetv1.Sort_SORT_ADDED_DESC:

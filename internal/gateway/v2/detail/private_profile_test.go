@@ -3,8 +3,10 @@ package detail
 import (
 	"testing"
 
+	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
@@ -37,7 +39,7 @@ func Test资料_AV(t *testing.T) {
 	}
 }
 
-// 里番: 制作 / 品牌 / 系列可点, 卷号是整数行, 没有演职员; 3D: 工作室 / 系列可点; 短剧: 出演可点、不给发行日。
+// 里番: 制作 / 品牌 / 系列可点, 卷号是整数行, 没有演职员; 3D: 工作室 / 系列可点; 短剧: 不给出演 (资料行与演职员都没有)、不给发行日。
 func Test资料_里番_3D_短剧(t *testing.T) {
 	u := uraAnimeProfile(&uraanimev1.UraAnime{Maker: "M", Label: "L", Series: "S", Volume: 2, Duration: 25, Resolution: "1080p"})
 	assertRows(t, u.info, []rowView{
@@ -57,12 +59,36 @@ func Test资料_里番_3D_短剧(t *testing.T) {
 		{key: api.DetailInfoKeySeries, kind: api.DetailInfoKindText, value: "Se", facet: api.FacetFieldSeries},
 		{key: api.DetailInfoKeyEpisodes, kind: api.DetailInfoKindCount, value: "3"},
 	})
+	// 阳性对照: 装置里有出演 (甲) —— 不出是规则, 不是没有数据
 	c := clipProfile(&clipv1.Clip{Actors: "甲", TotalEpisodes: 2, ReleaseDate: tsJST(2024, 1, 1)})
 	assertRows(t, c.info, []rowView{
-		{key: api.DetailInfoKeyActor, kind: api.DetailInfoKindText, value: "甲", facet: api.FacetFieldActor},
 		{key: api.DetailInfoKeyEpisodes, kind: api.DetailInfoKindCount, value: "2"},
 	})
-	if len(c.credits) != 1 || c.credits[0].FacetField == nil || *c.credits[0].FacetField != api.FacetFieldActor {
-		t.Fatalf("短剧出演应可点去 actor, 实际 %+v", c.credits)
+	if c.credits != nil {
+		t.Fatalf("短剧不给演职员 (出演), 实际 %+v", c.credits)
+	}
+}
+
+// ⭐ 集数行: 两集以上才出, 所有类型同一规则 (1 集、0 / 不知道都不出)。
+func Test资料_只有一集不出集数(t *testing.T) {
+	hasEpisodes := func(rows []api.DetailInfoRow) bool {
+		for _, r := range rows {
+			if r.Key == api.DetailInfoKeyEpisodes {
+				return true
+			}
+		}
+		return false
+	}
+	for n, want := range map[int32]bool{0: false, 1: false, 2: true, 12: true} {
+		for name, rows := range map[string][]api.DetailInfoRow{
+			"anime":  animeProfile(&animev1.Anime{TotalEpisodes: n}, "").info,
+			"drama":  dramaProfile(&dramav1.Drama{TotalEpisodes: n}, "").info,
+			"threed": threedProfile(&threedv1.Threed{TotalEpisodes: n}).info,
+			"clip":   clipProfile(&clipv1.Clip{TotalEpisodes: n}).info,
+		} {
+			if got := hasEpisodes(rows); got != want {
+				t.Errorf("%s 共 %d 集: 集数行应 %v, 实际 %v (%+v)", name, n, want, got, rows)
+			}
+		}
 	}
 }

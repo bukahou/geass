@@ -195,6 +195,7 @@ export const checkFavorites = (
  * (最新集号 > 我看到的集号), ⛔ 不在网关 —— 网关只做扇出与拼装。
  * ⚠️ 追了但【从没看过】的也会出现 (新集数 = 全部集数) —— 那正是最该被
  * 提醒的情况, ⛔ 不是 bug。
+ * ⭐ 只算现在可追的类型 (与 myState.canFollow 同一条规则): 以前追过、现在不可追的类型留下的记录不出现。
  * ⚠️ 顺序固定: 新集数多的在前。⛔ 客户端不要重排。
  * @summary 更新了 —— 我追的番出了新集
  */
@@ -210,6 +211,8 @@ export const listUpdates = (
   /**
  * ⇒ library.ListFollows。mediaType 是过滤器。
  * ⭐ 带 total: 这个领域 (或 mediaType 那一类) 在追的总数 (2026-12-05 加)。
+ * ⭐ 只列现在可追的类型 (与 myState.canFollow 同一条规则; 目前 anime / drama): 以前追过、现在不可追的类型
+ *   (私密类型) 留下的记录不列、不计入 total —— 私密领域因此恒为空。
  * @summary 追番列表
  */
 export const listFollows = (
@@ -237,7 +240,7 @@ export const checkFollows = (
   /**
  * ⇒ library.Follow。⭐ 幂等: 重复 PUT 返回 204。
  * ⛔ 不做 toggle —— 结果取决于当前状态的写操作在弱网重试下会翻转。
- * ⚠️ 电影 / 专辑返回 400 (没有分集可追)。
+ * ⚠️ 不可追的类型 (myState.canFollow = false: 电影 / 专辑 / 音声 / 私密类型) 返回 400。
  * @summary 追一部
  */
 export const followMedia = (

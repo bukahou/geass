@@ -32,7 +32,7 @@ func queryPage(t *testing.T, h *Handler, mt api.MediaType, in api.BrowseQueryInp
 func animeBodyOf(in api.BrowseQueryInput) *api.AnimeQueryV2Input {
 	return &api.AnimeQueryV2Input{
 		Order: in.Order, TagIds: in.TagIds, NoTags: in.NoTags, Years: in.Years, Decades: in.Decades,
-		YearUnknown: in.YearUnknown, Facet: in.Facet, IsCompleted: in.IsCompleted, Limit: in.Limit, Cursor: in.Cursor,
+		YearUnknown: in.YearUnknown, Facets: in.Facets, IsCompleted: in.IsCompleted, Limit: in.Limit, Cursor: in.Cursor,
 	}
 }
 
@@ -50,7 +50,7 @@ func nextOf(t *testing.T, h *Handler, mt api.MediaType, in api.BrowseQueryInput)
 }
 
 // ⭐ 游标只能接着【同一查询】翻: 换类型、换条件、换排序、换 limit 再带旧游标 → 400;
-// 同一组条件的不同写法 (tagIds / years 的顺序与重复、不给 order 与给默认排序、动漫的 studios 与 facet) 算同一查询。
+// 同一组条件的不同写法 (tagIds / years 的顺序与重复、facets 的顺序、不给 order 与给默认排序、动漫的 studios 与 facets) 算同一查询。
 // 阳性对照: 同条件续翻 200 且送下游第 2 页。
 func Test组合筛选_游标带查询摘要(t *testing.T) {
 	spy := &filterSpy{}
@@ -92,7 +92,7 @@ func Test组合筛选_游标带查询摘要(t *testing.T) {
 		"加了一个年份":              {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(2), TagIds: &[]int64{3, 1}, Years: &[]int{2024, 2023, 2022}}},
 		"少了题材":                {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(2), Years: &[]int{2024, 2023}}},
 		"换了排序":                {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(2), TagIds: &[]int64{3, 1}, Years: &[]int{2024, 2023}, Order: ptr(api.BrowseOrderReleaseDesc)}},
-		"加了维度":                {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(2), TagIds: &[]int64{3, 1}, Years: &[]int{2024, 2023}, Facet: &api.BrowseFacetFilter{Field: api.FacetFieldMaker, Value: "S1"}}},
+		"加了维度":                {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(2), TagIds: &[]int64{3, 1}, Years: &[]int{2024, 2023}, Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "S1"}}}},
 		"换了 limit (整除)":       {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(1), TagIds: &[]int64{3, 1}, Years: &[]int{2024, 2023}}},
 		"换了 limit":            {api.MediaTypeAv, api.BrowseQueryInput{Limit: ptr(3), TagIds: &[]int64{3, 1}, Years: &[]int{2024, 2023}}},
 	} {
@@ -104,13 +104,36 @@ func Test组合筛选_游标带查询摘要(t *testing.T) {
 	}
 
 	// 维度值不同 = 不同查询
-	withMaker := api.BrowseQueryInput{Limit: ptr(2), Facet: &api.BrowseFacetFilter{Field: api.FacetFieldMaker, Value: "S1"}}
+	withMaker := api.BrowseQueryInput{Limit: ptr(2), Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "S1"}}}
 	makerCur := nextOf(t, h, api.MediaTypeAv, withMaker)
 	other := withMaker
-	other.Facet = &api.BrowseFacetFilter{Field: api.FacetFieldMaker, Value: "S2"}
+	other.Facets = &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "S2"}}
 	other.Cursor = makerCur
 	if _, err := queryPage(t, h, api.MediaTypeAv, other); code(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("换了维度值应 400, 实际 %v", err)
+	}
+
+	// 多个维度: 换顺序 = 同一查询 (照常翻); 少一个、多一个、换一个值 = 不同查询 (400)
+	two := api.BrowseQueryInput{Limit: ptr(2), Facets: &[]api.BrowseFacetFilter{
+		{Field: api.FacetFieldActress, Value: "A"}, {Field: api.FacetFieldMaker, Value: "S1"}}}
+	twoCur := nextOf(t, h, api.MediaTypeAv, two)
+	swapped := api.BrowseQueryInput{Limit: ptr(2), Cursor: twoCur, Facets: &[]api.BrowseFacetFilter{
+		{Field: api.FacetFieldMaker, Value: "S1"}, {Field: api.FacetFieldActress, Value: "A"}}}
+	if _, err := queryPage(t, h, api.MediaTypeAv, swapped); err != nil {
+		t.Errorf("维度换顺序是同一查询, 应 200, 实际 %v", err)
+	}
+	for name, fs := range map[string][]api.BrowseFacetFilter{
+		"少一个维度": {{Field: api.FacetFieldMaker, Value: "S1"}},
+		"多一个维度": {{Field: api.FacetFieldActress, Value: "A"}, {Field: api.FacetFieldMaker, Value: "S1"}, {Field: api.FacetFieldLabel, Value: "L"}},
+		"换一个值":  {{Field: api.FacetFieldActress, Value: "B"}, {Field: api.FacetFieldMaker, Value: "S1"}},
+		// 两个维度的值互换: 每个维度的值都变了, 不能只比较值的集合
+		"两个值互换": {{Field: api.FacetFieldActress, Value: "S1"}, {Field: api.FacetFieldMaker, Value: "A"}},
+	} {
+		fs := fs
+		in := api.BrowseQueryInput{Limit: ptr(2), Cursor: twoCur, Facets: &fs}
+		if _, err := queryPage(t, h, api.MediaTypeAv, in); code(t, err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: 应 400, 实际 %v", name, err)
+		}
 	}
 
 	// 完结状态: 不给 / true / false 是三个查询
@@ -127,7 +150,7 @@ func Test组合筛选_游标带查询摘要(t *testing.T) {
 	}
 }
 
-// 动漫: 旧字段 studios[X] 与 facet {studio: X} 是同一查询 (游标互通); 换了工作室 → 400。
+// 动漫: 旧字段 studios[X] 与 facets [{studio: X}] 是同一查询 (游标互通); 换了工作室 → 400。
 func TestAnime组合筛选_游标与studios(t *testing.T) {
 	h := filterHandler(&filterSpy{})
 	viaStudios := &api.AnimeQueryV2Input{Limit: ptr(2), Studios: &[]string{"MAPPA"}}
@@ -139,9 +162,9 @@ func TestAnime组合筛选_游标与studios(t *testing.T) {
 	if cur == nil {
 		t.Fatal("应有 nextCursor")
 	}
-	viaFacet := api.BrowseQueryInput{Limit: ptr(2), Facet: &api.BrowseFacetFilter{Field: api.FacetFieldStudio, Value: "MAPPA"}, Cursor: cur}
+	viaFacet := api.BrowseQueryInput{Limit: ptr(2), Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldStudio, Value: "MAPPA"}}, Cursor: cur}
 	if _, err := queryPage(t, h, api.MediaTypeAnime, viaFacet); err != nil {
-		t.Errorf("studios[MAPPA] 与 facet{studio: MAPPA} 是同一查询, 应 200, 实际 %v", err)
+		t.Errorf("studios[MAPPA] 与 facets[{studio: MAPPA}] 是同一查询, 应 200, 实际 %v", err)
 	}
 	if _, err := h.QueryAnimeV2(adultCtx(), api.QueryAnimeV2RequestObject{Body: &api.AnimeQueryV2Input{Limit: ptr(2), Studios: &[]string{"WIT"}, Cursor: cur}}); code(t, err) != connect.CodeInvalidArgument {
 		t.Errorf("换了工作室应 400, 实际 %v", err)

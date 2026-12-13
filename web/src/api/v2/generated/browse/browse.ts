@@ -330,7 +330,7 @@ export const listSongs = (
  *   /browse/anime/filter-options 为准) + 旧字段 studios (只为已有客户端保留)。
  *   (动漫走这个字面路径, 是因为它先于 /browse/{mediaType}/query 匹配。)
  * ⭐ years 多选: 首播年 (release_date 的年份) 命中任一年即可 (OR), ⛔ 不再只取第一个。
- * ⭐ studios: 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个)。
+ * ⭐ studios: 等价于 facets: [{field: studio, value: studios[0]}]; 多于一个、或 facets 里也有 studio → 400 (⛔ 不静默只取第一个)。
  * ⭐ 响应带 total (符合全部条件的总数, 含 isCompleted); 每页都是筛完的结果, 不会因 isCompleted 变短。
  * ⛔ 不认识的 order、这一类没有的条件、互斥字段同传、limit 不在 1–50、cursor 不是同一查询上一页给的 nextCursor → 400。
  * @summary 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
@@ -353,16 +353,19 @@ export const queryAnimeV2 = (
  * ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
  *   · tagIds 同 by-facet 的 field=tag (同时含全部); noTags = 一个题材都没挂
  *   · years / decades 是发行年之一 (decades 的 1990 = 1990–1999); yearUnknown = 没有发行日
- *   · facet 同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品
+ *   · facets 的每一项同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品;
+ *     不同维度同时满足 (例: av 的主演 X 且厂牌 Y)
  *   · isCompleted: true = 已完结, false = 连载中 (只有 anime / drama)
  * ⛔ 互斥的字段同传 (tagIds 与 noTags、years / decades 与 yearUnknown)、这一类没有的排序 / 年份方式 / 维度 / 完结状态 → 400,
  *   ⛔ 不静默取一边。
- * ⛔ order、facet.field 不认识, limit 不在 1–50 → 400, ⛔ 不回落到默认值。
+ * ⛔ facets 里同一个 field 出现两次 → 400 (一个维度只选一个值)。
+ * ⛔ 旧字段 facet (单个维度值) → 400: 已改为 facets, ⛔ 不静默忽略。
+ * ⛔ order、facets[].field 不认识, limit 不在 1–50 → 400, ⛔ 不回落到默认值。
  * ⛔ cursor 只能是【同一查询】上一页给的 nextCursor: 换了类型、条件、排序或 limit 再带旧 cursor → 400
- *   (cursor 里带着查询摘要; 同一组条件的不同写法 —— tagIds / years 的顺序与重复、不给 order 与给默认排序 —— 算同一查询)。
+ *   (cursor 里带着查询摘要; 同一组条件的不同写法 —— tagIds / years 的顺序与重复、facets 的顺序、不给 order 与给默认排序 —— 算同一查询)。
  * ⭐ 响应带 total (符合全部条件的总数)。
  * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
- * @summary 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+ * @summary 某一类的组合筛选 (排序 / 题材 / 年份 / 维度值) —— 类型页、全部页
  */
 export const queryBrowseByType = (
     mediaType: MediaType,
@@ -400,6 +403,8 @@ export const getBrowseFilterOptions = (
  *   不到两卷的系列、没有系列名的作品都是单卷。
  * ⭐ 筛选条件按卷判断 (每一卷是否命中与 query 相同): 系列里只要有一卷命中, 这个系列就出现,
  *   卡片给整个系列的信息 (按全部卷算), 另带 matchedCount (命中几卷); 单卷按它自己是否命中。
+ * ⭐ 多个条件 (含 facets 的多个维度) 要【同一卷】全部满足才算这一卷命中: 卷 A 只满足条件 1、卷 B 只满足条件 2、
+ *   没有一卷两个都满足的系列不出现。
  * ⭐ 位置: 每一项取它【命中卷里排在最前的那一卷】在 query 同一排序下的位置 (单卷就是它自己):
  *   · added_desc: 命中卷里入库最晚的那一卷
  *   · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后

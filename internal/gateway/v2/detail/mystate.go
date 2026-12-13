@@ -167,19 +167,23 @@ func attachEpisodeProgress(eps []api.Episode, byEpisode map[int32]*historyv1.Epi
 		return
 	}
 	for i := range eps {
-		p := byEpisode[int32(eps[i].Num)]
-		if p == nil {
-			continue
+		if p := byEpisode[int32(eps[i].Num)]; p != nil {
+			eps[i].MyProgress = episodeProgressOf(p)
 		}
-		mp := &api.EpisodeProgress{
-			IsCompleted:     p.GetIsCompleted(),
-			WatchedSeconds:  int(p.GetWatchDuration()),
-			ProgressPercent: p.GetProgressPercent(),
-		}
-		if p.RemainingSeconds != nil {
-			v := int(p.GetRemainingSeconds())
-			mp.RemainingSeconds = &v
-		}
-		eps[i].MyProgress = mp
 	}
+}
+
+// episodeProgressOf history 的一集进度 → 契约 (各集的 myProgress 与各卷卡片的 myProgress 同一个形状)。
+// 只做形状映射: 是否看完、剩余秒数都是 history 算好的, ⛔ 这里不重算; 时长未知时下游不设剩余, 这里照样省略。
+func episodeProgressOf(p *historyv1.EpisodeProgress) *api.EpisodeProgress {
+	mp := &api.EpisodeProgress{
+		IsCompleted:     p.GetIsCompleted(),
+		WatchedSeconds:  int(p.GetWatchDuration()),
+		ProgressPercent: p.GetProgressPercent(),
+	}
+	if p.RemainingSeconds != nil {
+		v := int(p.GetRemainingSeconds())
+		mp.RemainingSeconds = &v
+	}
+	return mp
 }

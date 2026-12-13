@@ -840,7 +840,7 @@ paths:
           /browse/anime/filter-options 为准) + 旧字段 studios (只为已有客户端保留)。
           (动漫走这个字面路径, 是因为它先于 /browse/{mediaType}/query 匹配。)
         ⭐ years 多选: 首播年 (release_date 的年份) 命中任一年即可 (OR), ⛔ 不再只取第一个。
-        ⭐ studios: 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个)。
+        ⭐ studios: 等价于 facets: [{field: studio, value: studios[0]}]; 多于一个、或 facets 里也有 studio → 400 (⛔ 不静默只取第一个)。
         ⭐ 响应带 total (符合全部条件的总数, 含 isCompleted); 每页都是筛完的结果, 不会因 isCompleted 变短。
         ⛔ 不认识的 order、这一类没有的条件、互斥字段同传、limit 不在 1–50、cursor 不是同一查询上一页给的 nextCursor → 400。
       x-read-only: true
@@ -865,7 +865,7 @@ paths:
       - bearerAuth: []
       operationId: queryBrowseByType
       tags: [browse]
-      summary: 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+      summary: 某一类的组合筛选 (排序 / 题材 / 年份 / 维度值) —— 类型页、全部页
       description: |
         ⭐ mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400
           (anime 走字面路径 /browse/anime/query, 同一套请求体与语义)。
@@ -874,13 +874,16 @@ paths:
         ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
           · tagIds 同 by-facet 的 field=tag (同时含全部); noTags = 一个题材都没挂
           · years / decades 是发行年之一 (decades 的 1990 = 1990–1999); yearUnknown = 没有发行日
-          · facet 同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品
+          · facets 的每一项同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品;
+            不同维度同时满足 (例: av 的主演 X 且厂牌 Y)
           · isCompleted: true = 已完结, false = 连载中 (只有 anime / drama)
         ⛔ 互斥的字段同传 (tagIds 与 noTags、years / decades 与 yearUnknown)、这一类没有的排序 / 年份方式 / 维度 / 完结状态 → 400,
           ⛔ 不静默取一边。
-        ⛔ order、facet.field 不认识, limit 不在 1–50 → 400, ⛔ 不回落到默认值。
+        ⛔ facets 里同一个 field 出现两次 → 400 (一个维度只选一个值)。
+        ⛔ 旧字段 facet (单个维度值) → 400: 已改为 facets, ⛔ 不静默忽略。
+        ⛔ order、facets[].field 不认识, limit 不在 1–50 → 400, ⛔ 不回落到默认值。
         ⛔ cursor 只能是【同一查询】上一页给的 nextCursor: 换了类型、条件、排序或 limit 再带旧 cursor → 400
-          (cursor 里带着查询摘要; 同一组条件的不同写法 —— tagIds / years 的顺序与重复、不给 order 与给默认排序 —— 算同一查询)。
+          (cursor 里带着查询摘要; 同一组条件的不同写法 —— tagIds / years 的顺序与重复、facets 的顺序、不给 order 与给默认排序 —— 算同一查询)。
         ⭐ 响应带 total (符合全部条件的总数)。
         ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
       x-read-only: true
@@ -938,6 +941,8 @@ paths:
           不到两卷的系列、没有系列名的作品都是单卷。
         ⭐ 筛选条件按卷判断 (每一卷是否命中与 query 相同): 系列里只要有一卷命中, 这个系列就出现,
           卡片给整个系列的信息 (按全部卷算), 另带 matchedCount (命中几卷); 单卷按它自己是否命中。
+        ⭐ 多个条件 (含 facets 的多个维度) 要【同一卷】全部满足才算这一卷命中: 卷 A 只满足条件 1、卷 B 只满足条件 2、
+          没有一卷两个都满足的系列不出现。
         ⭐ 位置: 每一项取它【命中卷里排在最前的那一卷】在 query 同一排序下的位置 (单卷就是它自己):
           · added_desc: 命中卷里入库最晚的那一卷
           · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
@@ -1814,8 +1819,8 @@ paths:
   # me · 追番与片单 (library 服务)
   #
   # ⭐ 追番【不再是 favorites 的别名】—— 2026-09-08 建了独立的 follows 表。
-  # ⚠️ 只有多集资源可追 (anime/drama/uraanime/threed/clip); 电影与专辑没有
-  #    "下一集", 追了之后"更新了"永远不会为它出现任何东西 ⇒ 服务端 400。
+  # ⚠️ 只有 anime / drama 可追 (规则在 library 服务, 作品页看 myState.canFollow);
+  #    电影与专辑没有"下一集", 私密类型只收藏不追 ⇒ 追它们服务端 400。
   # ==========================================================================
   /api/v2/me/updates:
     get:
@@ -1827,6 +1832,7 @@ paths:
         (最新集号 > 我看到的集号), ⛔ 不在网关 —— 网关只做扇出与拼装。
         ⚠️ 追了但【从没看过】的也会出现 (新集数 = 全部集数) —— 那正是最该被
         提醒的情况, ⛔ 不是 bug。
+        ⭐ 只算现在可追的类型 (与 myState.canFollow 同一条规则): 以前追过、现在不可追的类型留下的记录不出现。
         ⚠️ 顺序固定: 新集数多的在前。⛔ 客户端不要重排。
       parameters:
         - $ref: '#/components/parameters/Domain'
@@ -1854,6 +1860,8 @@ paths:
       description: |
         ⇒ library.ListFollows。mediaType 是过滤器。
         ⭐ 带 total: 这个领域 (或 mediaType 那一类) 在追的总数 (2026-12-05 加)。
+        ⭐ 只列现在可追的类型 (与 myState.canFollow 同一条规则; 目前 anime / drama): 以前追过、现在不可追的类型
+          (私密类型) 留下的记录不列、不计入 total —— 私密领域因此恒为空。
       parameters:
         - $ref: '#/components/parameters/Domain'
         - { name: mediaType, in: query, required: false, schema: { $ref: '#/components/schemas/MediaType' } }
@@ -1897,7 +1905,7 @@ paths:
       description: |
         ⇒ library.Follow。⭐ 幂等: 重复 PUT 返回 204。
         ⛔ 不做 toggle —— 结果取决于当前状态的写操作在弱网重试下会翻转。
-        ⚠️ 电影 / 专辑返回 400 (没有分集可追)。
+        ⚠️ 不可追的类型 (myState.canFollow = false: 电影 / 专辑 / 音声 / 私密类型) 返回 400。
       parameters:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
         - $ref: '#/components/parameters/MediaId'
@@ -2734,7 +2742,7 @@ components:
         响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 
         ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-        出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+        出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
         响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
         (value 是库里的原串, 原样交给 by-facet field=label)。
         它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -2789,12 +2797,13 @@ components:
         · titleOriginal 原名 · titleJp 日文名 · titleEn 英文名
         · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
         · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
-        · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
+        · episodes 集数 (两集以上才出, 所有类型同一规则; 连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
         · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
         · code 番号 (av) · volume 卷号 (uraanime)
+        · actor 目前没有类型出这一行 (短剧不再给出演; 取值保留, 已装的客户端认得它)
         · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
           同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
-          studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
+          studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
       enum: [titleOriginal, titleJp, titleEn, format, animeSeason, seasonNumber, released, premiered, ended,
              episodes, episodeRuntime, runtime, studio, director, writer, country, language, resolution, rating, imdb,
              code, actress, actor, maker, label, series, volume]
@@ -3011,6 +3020,7 @@ components:
       type: object
       description: |
         我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+        ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
         ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
         访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
         有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
@@ -3037,6 +3047,9 @@ components:
         去打 /browse/by-facet。
         ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
         新类型上线时客户端零改动。
+        ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 详情里可点的维度 —— facets[].field、
+          info[].facetField、credits[].facetField (tag 走 tagIds, 另算) —— 都是这一类组合筛选 (query) 收的 field
+          (filter-options 的 facets[].field; 服务端测试核对): 点了也可以直接带进 query 的 facets。
       required: [field, label, value]
       properties:
         field:  { $ref: '#/components/schemas/FacetField' }
@@ -3044,7 +3057,7 @@ components:
           type: string
           description: |
             展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
-            (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」, studio: anime「工作室」/ threed「社团」)。
+            (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, studio: anime「工作室」/ threed「社团」)。
         value:  { type: string, description: 展示用文本; 多值时是第一个 }
         values:
           type: array
@@ -3072,7 +3085,7 @@ components:
         canFollow:
           type: boolean
           description: |
-            这部作品能不能「追」(只有多集资源可追, 规则在 library 服务)。
+            这部作品能不能「追」(规则在 library 服务: 目前只有 anime / drama 可追; 私密类型只收藏不追)。
             ⭐ 客户端据此决定显不显示「在追」按钮, ⛔ 不要自己维护一份可追类型清单。
             取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
         isFollowing:
@@ -3155,7 +3168,7 @@ components:
           items: { $ref: '#/components/schemas/Credit' }
           description: |
             演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
-            (工作室 → 导演 → 编剧 → 主演)。没有就省略。
+            (工作室 → 导演 → 编剧 → 主演)。没有就省略 (clip 不给: 短剧不显示出演)。
         volumes:
           type: array
           items: { $ref: '#/components/schemas/MediaCard' }
@@ -3163,6 +3176,8 @@ components:
             同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
             ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
             ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
+            ⭐ uraanime 的每一卷带 myProgress (我看这一卷的观看状态, 形状同 episodes[].myProgress): 只在登录且这一卷有观看记录时带;
+              访客、取不到观看记录时每一卷都不带 (⛔ 不是「进度 0」)。threed / voice 的各卷不带。
         myState: { $ref: '#/components/schemas/MyMediaState' }
 
     # ===== 日记 (自动聚合) =====
@@ -3496,6 +3511,12 @@ components:
             ⛔ 列表接口里【仅 voice】带 —— 其余类型的卡片不带简介 (列表不显示, 带上会让片库响应大几十 KB)。
             ⭐ voice 在列表里就给【全文不截断】: 没有封面, 简介是判断"这是什么"的唯一依据。
             ⭐ 例外: /browse/featured (首页主打位) 的卡片带简介 —— 那里要显示它, 且只有几张。
+        myProgress:
+          $ref: '#/components/schemas/EpisodeProgress'
+          description: |
+            我看这一部 (这一卷) 的观看状态, 形状与详情 episodes[].myProgress 相同 (取这一卷最近播放的那一条记录)。
+            ⭐ 只出现在 uraanime 详情的 volumes[] 卡上 (作品页「选卷」), 且只在登录、这一卷有观看记录时给;
+            其余接口的卡片恒不带 —— 列表里的观看状态另有接口 (/me/history 等)。
 
     AlbumRef:
       type: object
@@ -3645,8 +3666,8 @@ components:
               type: array
               deprecated: true
               description: |
-                ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
-                等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+                ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facets 里的 {field: studio}。
+                等价于 facets: [{field: studio, value: studios[0]}]; 多于一个、或 facets 里也有 studio → 400。空数组 = 不给。
               items: { type: string, minLength: 1, maxLength: 255 }
               maxItems: 1
 
@@ -3664,6 +3685,8 @@ components:
         ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
         (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
         ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+        ⛔ facets 里同一个 field 只能出现一次 (重复 → 400); 能用哪些 field 以 filter-options 的 facets[].field 为准。
+        ⛔ 旧字段 facet (单个维度值) 已改为 facets (维度值列表): 请求体带 facet → 400 (⛔ 不静默忽略)。
         ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
       properties:
         order:
@@ -3689,8 +3712,14 @@ components:
         yearUnknown:
           type: boolean
           description: true = 只要没有发行日的作品。false 与不给相同。
-        facet:
-          $ref: '#/components/schemas/BrowseFacetFilter'
+        facets:
+          type: array
+          description: |
+            维度值, 不同字段同时满足 (AND); 每一项的匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+            同一个 field 只能出现一次 (一个维度选一个值, 见 filter-options 的 facets[].selection), 重复 → 400。
+            顺序不影响结果, 也不影响 cursor 的查询摘要。空数组与不给相同 (不按维度筛)。
+          items: { $ref: '#/components/schemas/BrowseFacetFilter' }
+          maxItems: 8
         isCompleted:
           type: boolean
           description: true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
@@ -3731,7 +3760,7 @@ components:
           type: string
           description: |
             系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
-            或作为 query 的 facet {field: series} 的 value。
+            或作为 query 的 facets 里 {field: series} 的 value。
         volumeCount:
           type: integer
           minimum: 2
@@ -3765,7 +3794,7 @@ components:
           description: 卷内顺序的第一卷 (可直接打 /detail/uraanime/ 加这个 id)。
     BrowseFacetFilter:
       type: object
-      description: 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+      description: 一个维度值 (BrowseQueryInput.facets 的一项), 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
       required: [field, value]
       properties:
         field: { $ref: '#/components/schemas/FacetField' }
@@ -3852,7 +3881,7 @@ components:
     BrowseFacetSelection:
       type: string
       description: |
-        single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+        single = 这个维度只能选一个值 (query 的 facets 里这个 field 只能出现一次; 不同维度可以同时选) · multi = 可多选 (目前没有维度是多选)。
         ⭐ 命名 schema 的理由同 BrowseYearUnit。
       enum: [single, multi]
     BrowseYearOption:

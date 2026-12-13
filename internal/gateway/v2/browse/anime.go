@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	"connectrpc.com/connect"
@@ -117,8 +118,8 @@ func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestO
 	return api.QueryAnimeV2200JSONResponse(page), nil
 }
 
-// animeQueryInput 把动漫的请求体翻成 BrowseQueryInput: 旧字段 studios 只收一个, 等价于 facet {studio}。
-// 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个); 空数组 = 没给。
+// animeQueryInput 把动漫的请求体翻成 BrowseQueryInput: 旧字段 studios 只收一个, 等价于 facets 里加一项 {studio}。
+// 多于一个、或 facets 里也有 studio → 400 (⛔ 不静默只取第一个); 空数组 = 没给。
 func animeQueryInput(body *api.AnimeQueryV2Input) (*api.BrowseQueryInput, error) {
 	if body == nil {
 		return &api.BrowseQueryInput{}, nil
@@ -126,17 +127,19 @@ func animeQueryInput(body *api.AnimeQueryV2Input) (*api.BrowseQueryInput, error)
 	in := &api.BrowseQueryInput{
 		Order: body.Order, TagIds: body.TagIds, NoTags: body.NoTags,
 		Years: body.Years, Decades: body.Decades, YearUnknown: body.YearUnknown,
-		Facet: body.Facet, IsCompleted: body.IsCompleted, Limit: body.Limit, Cursor: body.Cursor,
+		Facets: body.Facets, IsCompleted: body.IsCompleted, Limit: body.Limit, Cursor: body.Cursor,
 	}
 	studios := deref(body.Studios)
+	facets := deref(body.Facets)
 	switch {
 	case len(studios) == 0:
 	case len(studios) > 1:
-		return nil, shared.BadRequest(fmt.Sprintf("studios 只收一个工作室 (收到 %d 个); 新客户端用 facet {field: studio}", len(studios)))
-	case in.Facet != nil:
-		return nil, shared.BadRequest("studios 与 facet 不能同时给 (只能按一个维度值筛)")
+		return nil, shared.BadRequest(fmt.Sprintf("studios 只收一个工作室 (收到 %d 个); 新客户端用 facets 里的 {field: studio}", len(studios)))
+	case slices.ContainsFunc(facets, func(f api.BrowseFacetFilter) bool { return f.Field == api.FacetFieldStudio }):
+		return nil, shared.BadRequest("studios 与 facets 里的 studio 不能同时给 (一个维度只能选一个值)")
 	default:
-		in.Facet = &api.BrowseFacetFilter{Field: api.FacetFieldStudio, Value: studios[0]}
+		merged := append(slices.Clone(facets), api.BrowseFacetFilter{Field: api.FacetFieldStudio, Value: studios[0]})
+		in.Facets = &merged
 	}
 	return in, nil
 }

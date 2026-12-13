@@ -11,6 +11,7 @@
  */
 import type { AlbumRef } from './albumRef';
 import type { AlbumType } from './albumType';
+import type { EpisodeProgress } from './episodeProgress';
 import type { MediaType } from './mediaType';
 import type { VoiceType } from './voiceType';
 
@@ -130,4 +131,10 @@ export interface MediaCard {
      * ⭐ 例外: /browse/featured (首页主打位) 的卡片带简介 —— 那里要显示它, 且只有几张。
      */
   description?: string;
+  /**
+     * 我看这一部 (这一卷) 的观看状态, 形状与详情 episodes[].myProgress 相同 (取这一卷最近播放的那一条记录)。
+     * ⭐ 只出现在 uraanime 详情的 volumes[] 卡上 (作品页「选卷」), 且只在登录、这一卷有观看记录时给;
+     * 其余接口的卡片恒不带 —— 列表里的观看状态另有接口 (/me/history 等)。
+     */
+  myProgress?: EpisodeProgress;
 }

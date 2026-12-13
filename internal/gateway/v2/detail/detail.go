@@ -72,6 +72,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 		return nil, cErr
 	}
 	attachEpisodeProgress(c.episodes, byEpisode)
+	if volumeProgressTypes[req.MediaType] {
+		h.attachVolumeProgress(ctx, req.MediaType, c.volumes)
+	}
 
 	// 标签名单独取 —— 取不到就只给 id, ⛔ 不让详情整个失败:
 	// 少几个可点的标签, 比作品打不开轻得多。
@@ -263,7 +266,8 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			card: shared.CardFromClip(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			profile:  clipProfile(x),
 			episodes: episodesFromClip(d.GetEpisodes()),
-			facets:   facets(multiFacet(api.FacetFieldActor, x.GetActors())),
+			// ⛔ 没有出演 chip: 理由见 clipProfile。题材 chip 照常 (GetMediaDetail 里追加)。
+			facets: []api.DetailFacet{},
 		}, nil
 
 	case api.MediaTypeAlbum:
@@ -454,7 +458,40 @@ func trimSpace(s string) string {
 }
 
 // volumesMax 「这一系列」最多列几卷 (实测最长的系列: 里番 9 卷, 音声 12 集)。
+// ⚠️ 不超过 history.ListProgressByMedia 一次能查的个数 (100): 各卷的观看状态一次取齐。
 const volumesMax = 50
+
+// volumeProgressTypes 「这一系列」各卷的卡带我的观看状态 (MediaCard.myProgress) 的类型 ——
+// 作品页按卷选集的类型 (里番一卷一部, 作品页的「选卷」要标出看过哪几卷)。
+var volumeProgressTypes = map[api.MediaType]bool{api.MediaTypeUraanime: true}
+
+// attachVolumeProgress 把我看各卷的观看状态挂到 volumes 的卡上: 一次批量调用 history.ListProgressByMedia,
+// 只挂有记录的卷 (⛔ 不补「进度 0」)。访客不查; 取不到时都不挂 (记降级日志), ⛔ 不让作品页失败 ——
+// 与 myState 的降级同一条规矩。
+func (h *Handler) attachVolumeProgress(ctx context.Context, mt api.MediaType, vols []api.MediaCard) {
+	if len(vols) == 0 || h.history == nil || client.ForwardedUserID(ctx) == "" {
+		return
+	}
+	ids := make([]int64, 0, len(vols))
+	for _, v := range vols {
+		ids = append(ids, v.MediaId)
+	}
+	r, err := h.history.ListProgressByMedia(ctx, client.NewMediaRequest(ctx, &historyv1.ListProgressByMediaRequest{
+		MediaType: shared.DownstreamMediaType(mt), MediaIds: ids}))
+	if err != nil {
+		shared.LogDegraded(ctx, "detail.volumes.progress", err, "media_type", string(mt), "count", len(ids))
+		return
+	}
+	byID := make(map[int64]*historyv1.EpisodeProgress, len(r.Msg.GetItems()))
+	for _, it := range r.Msg.GetItems() {
+		byID[it.GetMediaId()] = it.GetProgress()
+	}
+	for i := range vols {
+		if p := byID[vols[i].MediaId]; p != nil {
+			vols[i].MyProgress = episodeProgressOf(p)
+		}
+	}
+}
 
 // seriesVolumes 同系列的全部各卷 (卷号正序, 含本卷) —— 与 by-facet 的 series 维度同一个下游、同一个顺序。
 //
