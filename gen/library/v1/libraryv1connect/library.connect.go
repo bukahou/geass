@@ -93,6 +93,9 @@ const (
 	// LibraryServiceGetVoiceFilterOptionsProcedure is the fully-qualified name of the LibraryService's
 	// GetVoiceFilterOptions RPC.
 	LibraryServiceGetVoiceFilterOptionsProcedure = "/library.v1.LibraryService/GetVoiceFilterOptions"
+	// LibraryServiceGetVoiceHomeProcedure is the fully-qualified name of the LibraryService's
+	// GetVoiceHome RPC.
+	LibraryServiceGetVoiceHomeProcedure = "/library.v1.LibraryService/GetVoiceHome"
 )
 
 // LibraryServiceClient is a client for the library.v1.LibraryService service.
@@ -120,6 +123,10 @@ type LibraryServiceClient interface {
 	// 都需要调用者 (缺 ⇒ unauthenticated); 素材取不到 ⇒ 整个失败 (⛔ 不拿缺了个人记录的结果冒充)。
 	QueryVoices(context.Context, *connect.Request[v1.QueryVoicesRequest]) (*connect.Response[v1.QueryVoicesResponse], error)
 	GetVoiceFilterOptions(context.Context, *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error)
+	// GetVoiceHome 音声页一次给全: 今天的一批、接着听、入口条的数字、随机栏目。
+	// ⭐ 挑选、计数与栏目的规则只在本服务, 素材同 QueryVoices (三路, 一路取不到整个失败);
+	// 入口条与栏目「全部」给的是 QueryVoices 的条件, 各数字 = 用那个条件调 QueryVoices 的 total (同一个判定函数)。
+	GetVoiceHome(context.Context, *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error)
 }
 
 // NewLibraryServiceClient constructs a client for the library.v1.LibraryService service. By
@@ -217,6 +224,12 @@ func NewLibraryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(libraryServiceMethods.ByName("GetVoiceFilterOptions")),
 			connect.WithClientOptions(opts...),
 		),
+		getVoiceHome: connect.NewClient[v1.GetVoiceHomeRequest, v1.GetVoiceHomeResponse](
+			httpClient,
+			baseURL+LibraryServiceGetVoiceHomeProcedure,
+			connect.WithSchema(libraryServiceMethods.ByName("GetVoiceHome")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -236,6 +249,7 @@ type libraryServiceClient struct {
 	removeItem            *connect.Client[v1.RemoveItemRequest, v1.RemoveItemResponse]
 	queryVoices           *connect.Client[v1.QueryVoicesRequest, v1.QueryVoicesResponse]
 	getVoiceFilterOptions *connect.Client[v1.GetVoiceFilterOptionsRequest, v1.GetVoiceFilterOptionsResponse]
+	getVoiceHome          *connect.Client[v1.GetVoiceHomeRequest, v1.GetVoiceHomeResponse]
 }
 
 // Follow calls library.v1.LibraryService.Follow.
@@ -308,6 +322,11 @@ func (c *libraryServiceClient) GetVoiceFilterOptions(ctx context.Context, req *c
 	return c.getVoiceFilterOptions.CallUnary(ctx, req)
 }
 
+// GetVoiceHome calls library.v1.LibraryService.GetVoiceHome.
+func (c *libraryServiceClient) GetVoiceHome(ctx context.Context, req *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error) {
+	return c.getVoiceHome.CallUnary(ctx, req)
+}
+
 // LibraryServiceHandler is an implementation of the library.v1.LibraryService service.
 type LibraryServiceHandler interface {
 	// ---- 追番 ----
@@ -333,6 +352,10 @@ type LibraryServiceHandler interface {
 	// 都需要调用者 (缺 ⇒ unauthenticated); 素材取不到 ⇒ 整个失败 (⛔ 不拿缺了个人记录的结果冒充)。
 	QueryVoices(context.Context, *connect.Request[v1.QueryVoicesRequest]) (*connect.Response[v1.QueryVoicesResponse], error)
 	GetVoiceFilterOptions(context.Context, *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error)
+	// GetVoiceHome 音声页一次给全: 今天的一批、接着听、入口条的数字、随机栏目。
+	// ⭐ 挑选、计数与栏目的规则只在本服务, 素材同 QueryVoices (三路, 一路取不到整个失败);
+	// 入口条与栏目「全部」给的是 QueryVoices 的条件, 各数字 = 用那个条件调 QueryVoices 的 total (同一个判定函数)。
+	GetVoiceHome(context.Context, *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error)
 }
 
 // NewLibraryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -426,6 +449,12 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 		connect.WithSchema(libraryServiceMethods.ByName("GetVoiceFilterOptions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	libraryServiceGetVoiceHomeHandler := connect.NewUnaryHandler(
+		LibraryServiceGetVoiceHomeProcedure,
+		svc.GetVoiceHome,
+		connect.WithSchema(libraryServiceMethods.ByName("GetVoiceHome")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/library.v1.LibraryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LibraryServiceFollowProcedure:
@@ -456,6 +485,8 @@ func NewLibraryServiceHandler(svc LibraryServiceHandler, opts ...connect.Handler
 			libraryServiceQueryVoicesHandler.ServeHTTP(w, r)
 		case LibraryServiceGetVoiceFilterOptionsProcedure:
 			libraryServiceGetVoiceFilterOptionsHandler.ServeHTTP(w, r)
+		case LibraryServiceGetVoiceHomeProcedure:
+			libraryServiceGetVoiceHomeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -519,4 +550,8 @@ func (UnimplementedLibraryServiceHandler) QueryVoices(context.Context, *connect.
 
 func (UnimplementedLibraryServiceHandler) GetVoiceFilterOptions(context.Context, *connect.Request[v1.GetVoiceFilterOptionsRequest]) (*connect.Response[v1.GetVoiceFilterOptionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.GetVoiceFilterOptions is not implemented"))
+}
+
+func (UnimplementedLibraryServiceHandler) GetVoiceHome(context.Context, *connect.Request[v1.GetVoiceHomeRequest]) (*connect.Response[v1.GetVoiceHomeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("library.v1.LibraryService.GetVoiceHome is not implemented"))
 }

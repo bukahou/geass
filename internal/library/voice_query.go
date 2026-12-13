@@ -33,6 +33,20 @@ type VoiceEntry struct {
 	InSeries    bool
 }
 
+// VoiceSeries 这一库的一个系列 (media 给的, 与系列清单同一份: 成系列门槛、类型看第一集、各集顺序都在 media)。
+type VoiceSeries struct {
+	Name   string
+	Studio string
+	Author string  // 第一集的作者串
+	IDs    []int64 // 各集, 顺序同作品页「同一系列」; 可含别的库的集
+}
+
+// VoiceCatalog 这一库的目录素材: 各集 + 系列清单。
+type VoiceCatalog struct {
+	Entries []VoiceEntry
+	Series  []VoiceSeries
+}
+
 // VoiceProgress 我对一集的播放记录 (history 给的那一行; 是否听完由 history 判定, 这里原样转交)。
 type VoiceProgress struct {
 	MediaID  int64
@@ -46,9 +60,9 @@ type VoiceMarks struct {
 	Stars     map[int64]int32
 }
 
-// VoiceCatalogSource 这一库的全部各集 (media)。
+// VoiceCatalogSource 这一库的全部各集与系列清单 (media)。
 type VoiceCatalogSource interface {
-	ListVoiceCatalog(ctx context.Context, voiceType string) ([]VoiceEntry, error)
+	ListVoiceCatalog(ctx context.Context, voiceType string) (VoiceCatalog, error)
 }
 
 // VoiceProgressSource 调用者的全部音声播放记录 (history; 身份经 ctx 透传)。
@@ -167,15 +181,20 @@ func (r voiceRow) listenStatus() libraryv1.VoiceListenStatus {
 
 // joinVoiceRows 目录 × 播放记录 × 收藏评分 (只留目录里的各集; 别的库的记录不进来)。
 func joinVoiceRows(entries []VoiceEntry, progress []VoiceProgress, marks VoiceMarks) []voiceRow {
-	byID := make(map[int64]*VoiceProgress, len(progress))
-	for i := range progress {
-		byID[progress[i].MediaID] = &progress[i]
-	}
+	byID := progressByID(progress)
 	rows := make([]voiceRow, 0, len(entries))
 	for _, e := range entries {
 		rows = append(rows, voiceRow{VoiceEntry: e, progress: byID[e.ID], stars: marks.Stars[e.ID], favorited: marks.Favorited[e.ID]})
 	}
 	return rows
+}
+
+func progressByID(progress []VoiceProgress) map[int64]*VoiceProgress {
+	byID := make(map[int64]*VoiceProgress, len(progress))
+	for i := range progress {
+		byID[progress[i].MediaID] = &progress[i]
+	}
+	return byID
 }
 
 // ---- 条件 ----
@@ -190,6 +209,7 @@ type VoiceCriteria struct {
 	ListenStatus  libraryv1.VoiceListenStatus
 	Rating        libraryv1.VoiceRatingRange
 	Duration      libraryv1.VoiceDurationRange
+	Durations     []libraryv1.VoiceDurationRange // 任一档 (OR); 去重、升序; 与 Duration 不同时给
 	FavoritesOnly bool
 }
 
@@ -240,10 +260,22 @@ func (c VoiceCriteria) matches(r voiceRow) bool {
 			return false
 		}
 	}
+	if len(c.Durations) > 0 && !inAnyDurationRange(c.Durations, r.DurationSec) {
+		return false
+	}
 	if c.FavoritesOnly && !r.favorited {
 		return false
 	}
 	return true
+}
+
+func inAnyDurationRange(keys []libraryv1.VoiceDurationRange, sec int32) bool {
+	for _, k := range keys {
+		if d, ok := durationRangeOf(k); ok && d.contains(sec) {
+			return true
+		}
+	}
+	return false
 }
 
 func containsInt64(xs []int64, v int64) bool {

@@ -25,16 +25,32 @@ type CatalogEntry struct {
 	InSeries bool
 }
 
+// CatalogSeries 这一类的一个系列 (selectSeries 按类型挑出的, 与 ListSeries 同一份清单与顺序)。
+type CatalogSeries struct {
+	Name   string
+	Studio string
+	// Author 第一集的作者串 (原样)。
+	Author string
+	// EpisodeIDs 各集 id, 顺序同作品页「同一系列」(episodeOrder); 含别的类型的集。
+	EpisodeIDs []int64
+}
+
+// Catalog 一类音声的组合筛选素材: 各集 + 系列清单。
+type Catalog struct {
+	Entries []CatalogEntry
+	Series  []CatalogSeries
+}
+
 // TagPair voice_tags 的一行。
 type TagPair struct {
 	VoiceID int64 `gorm:"column:voice_id"`
 	TagID   int64 `gorm:"column:tag_id"`
 }
 
-// ListCatalog voiceType 这一类的全部各集 (每集按自己的类型), 按 id 正序。
+// ListCatalog voiceType 这一类的全部各集 (每集按自己的类型, 按 id 正序) 与这一类的系列清单 (类型看第一集)。
 //
 // 成系列要看同一 (出品方, 系列名) 的【全部】各集 (含别的类型), 所以归组用全表窄行, 归完再按类型挑。
-func (s *service) ListCatalog(ctx context.Context, voiceType string) ([]CatalogEntry, error) {
+func (s *service) ListCatalog(ctx context.Context, voiceType string) (*Catalog, error) {
 	if voiceType == "" {
 		return nil, ErrCatalogVoiceType
 	}
@@ -46,7 +62,21 @@ func (s *service) ListCatalog(ctx context.Context, voiceType string) ([]CatalogE
 	if err != nil {
 		return nil, err
 	}
-	return buildCatalog(eps, pairs, voiceType), nil
+	return &Catalog{Entries: buildCatalog(eps, pairs, voiceType), Series: buildCatalogSeries(eps, voiceType)}, nil
+}
+
+// buildCatalogSeries 纯函数: 全部窄行 (按 listEpisodeRows 的顺序) → 这一类的系列清单。挑法与顺序全在 selectSeries。
+func buildCatalogSeries(eps []SeriesEpisode, voiceType string) []CatalogSeries {
+	groups := selectSeries(eps, SeriesFilter{VoiceType: voiceType})
+	out := make([]CatalogSeries, 0, len(groups))
+	for _, g := range groups {
+		ids := make([]int64, 0, len(g.eps))
+		for _, e := range g.eps {
+			ids = append(ids, e.ID)
+		}
+		out = append(out, CatalogSeries{Name: g.key.Series, Studio: g.key.Studio, Author: g.first().Author, EpisodeIDs: ids})
+	}
+	return out
 }
 
 // buildCatalog 纯函数: 全部窄行 + 这一类的标签行 → 这一类的素材 (按 id 正序)。

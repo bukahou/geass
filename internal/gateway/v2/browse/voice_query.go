@@ -177,6 +177,13 @@ func voiceQueryRequestOf(in *api.VoiceQueryInput) (*libraryv1.QueryVoicesRequest
 	if f.Duration, err = enumToProto("duration", in.Duration, voiceDurationRangeToProto); err != nil {
 		return nil, err
 	}
+	for _, d := range deref(in.Durations) {
+		p, err := enumToProto("durations[]", &d, voiceDurationRangeToProto)
+		if err != nil {
+			return nil, err
+		}
+		f.Durations = append(f.Durations, p)
+	}
 	out := &libraryv1.QueryVoicesRequest{Filter: f, Seed: in.Seed}
 	if out.Order, err = enumToProto("order", in.Order, voiceOrderToProto); err != nil {
 		return nil, err
@@ -233,37 +240,66 @@ func (h *Handler) QueryVoice(ctx context.Context, req api.QueryVoiceRequestObjec
 // voiceQueryItems 按 library 给的顺序拼每一行: 卡片向 media 一次取齐, 我的状态原样翻译。
 // 两次读之间被删掉的那集取不到卡片, 跳过 (与随机播放同一处理, ⛔ 不出没有卡片的行)。
 func (h *Handler) voiceQueryItems(ctx context.Context, rows []*libraryv1.VoiceItem) ([]api.VoiceQueryItem, error) {
-	out := make([]api.VoiceQueryItem, 0, len(rows))
-	if len(rows) == 0 {
-		return out, nil
-	}
 	ids := make([]int64, 0, len(rows))
 	for _, it := range rows {
 		ids = append(ids, it.GetMediaId())
 	}
-	resp, err := h.media.Voice.ListByIDs(ctx, client.NewMediaRequest(ctx, &voicev1.ListByIDsRequest{Ids: ids}))
+	cards, err := h.voiceCards(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
+	return voiceQueryItemsOf(rows, cards), nil
+}
+
+// voiceCards 一批音声的卡片 (一次 ListByIDs; 重复的 id 只问一次)。取不到的 (已删) 不在结果里。
+func (h *Handler) voiceCards(ctx context.Context, ids []int64) (map[int64]api.MediaCard, error) {
 	cards := map[int64]api.MediaCard{}
+	uniq := make([]int64, 0, len(ids))
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			uniq = append(uniq, id)
+		}
+	}
+	if len(uniq) == 0 {
+		return cards, nil
+	}
+	resp, err := h.media.Voice.ListByIDs(ctx, client.NewMediaRequest(ctx, &voicev1.ListByIDsRequest{Ids: uniq}))
+	if err != nil {
+		return nil, err
+	}
 	for _, c := range shared.CardsFromVoice(resp.Msg.GetItems()) {
 		cards[c.MediaId] = c
 	}
+	return cards, nil
+}
+
+// voiceQueryItemsOf 按顺序拼行; 没有卡片的跳过。
+func voiceQueryItemsOf(rows []*libraryv1.VoiceItem, cards map[int64]api.MediaCard) []api.VoiceQueryItem {
+	out := make([]api.VoiceQueryItem, 0, len(rows))
 	for _, it := range rows {
-		card, ok := cards[it.GetMediaId()]
-		if !ok {
-			continue
+		if item, ok := voiceQueryItemOf(it, cards); ok {
+			out = append(out, item)
 		}
-		item := api.VoiceQueryItem{Card: card, IsFavorited: it.GetFavorited()}
-		if it.GetProgress() != nil {
-			item.MyProgress = shared.EpisodeProgressOf(it.GetProgress())
-		}
-		if s := int(it.GetMyRating()); s > 0 {
-			item.MyRating = &s
-		}
-		out = append(out, item)
 	}
-	return out, nil
+	return out
+}
+
+// voiceQueryItemOf 一行 = 卡片 + 我的状态 (原样翻译); 没有卡片时 ok=false。
+func voiceQueryItemOf(it *libraryv1.VoiceItem, cards map[int64]api.MediaCard) (api.VoiceQueryItem, bool) {
+	card, ok := cards[it.GetMediaId()]
+	if !ok {
+		return api.VoiceQueryItem{}, false
+	}
+	item := api.VoiceQueryItem{Card: card, IsFavorited: it.GetFavorited()}
+	if it.GetProgress() != nil {
+		item.MyProgress = shared.EpisodeProgressOf(it.GetProgress())
+	}
+	if s := int(it.GetMyRating()); s > 0 {
+		item.MyRating = &s
+	}
+	return item, true
 }
 
 // GetVoiceFilterOptions GET /api/v2/browse/voice/filter-options —— 组合筛选的筛选项。

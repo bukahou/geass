@@ -17,16 +17,17 @@ import (
 
 type fakeVoiceSources struct {
 	entries  []VoiceEntry
+	series   []VoiceSeries // 原样作为这一库的系列清单 (测试只用 audio_drama)
 	progress []VoiceProgress
 	marks    VoiceMarks
 	err      error
 	asked    string
 }
 
-func (f *fakeVoiceSources) ListVoiceCatalog(_ context.Context, vt string) ([]VoiceEntry, error) {
+func (f *fakeVoiceSources) ListVoiceCatalog(_ context.Context, vt string) (VoiceCatalog, error) {
 	f.asked = vt
 	if f.err != nil {
-		return nil, f.err
+		return VoiceCatalog{}, f.err
 	}
 	// 真实的 media 只给这一库的; 假实现照样按库筛 (测试数据里 id 9xx 是另一库)
 	var out []VoiceEntry
@@ -35,7 +36,11 @@ func (f *fakeVoiceSources) ListVoiceCatalog(_ context.Context, vt string) ([]Voi
 			out = append(out, e)
 		}
 	}
-	return out, nil
+	var series []VoiceSeries
+	if vt == "audio_drama" {
+		series = f.series
+	}
+	return VoiceCatalog{Entries: out, Series: series}, nil
 }
 func (f *fakeVoiceSources) ListVoiceProgress(context.Context) ([]VoiceProgress, error) {
 	return f.progress, nil

@@ -86,15 +86,32 @@ func groupBySeries(eps []SeriesEpisode) []*seriesGroup {
 
 // summarizeSeries 把按 (出品方, 系列名, 集号, id) 排好的各集归成系列 (纯函数)。
 //
+// 规则 (挑哪些系列、什么顺序) 见 selectSeries; 这里只把每个系列汇总成一项。
+func summarizeSeries(eps []SeriesEpisode, f SeriesFilter) []SeriesSummary {
+	groups := selectSeries(eps, f)
+	out := make([]SeriesSummary, 0, len(groups))
+	for _, g := range groups {
+		first := g.first()
+		sum := SeriesSummary{Series: first.Series, Studio: first.Studio, Season: first.Season, Author: first.Author,
+			EpisodeCount: len(g.eps), FirstEpisodeID: first.ID}
+		for _, e := range g.eps {
+			sum.TotalDurationSec += int(e.DurationSec)
+		}
+		out = append(out, sum)
+	}
+	return out
+}
+
+// selectSeries 系列清单挑哪些、什么顺序 —— 系列清单 (ListSeries) 与组合筛选素材 (ListCatalog) 共用这一份 (纯函数)。
+//
 // 规则:
 //   - 系列 = (出品方, 系列名) (SeriesKey); 两集以上才算系列 (seriesMinEpisodes)。
 //   - 作者、类型、季都看第一集 (集号最小、同集号 id 最小) —— 跨季的系列整体算第一集那一季。
 //   - 过滤: 类型 / 出品方 / 没有出品方 / 季 / 作者 (任一集含这位)。
 //   - 顺序 (集数 DESC, 系列名 ASC, 出品方 ASC)。
-func summarizeSeries(eps []SeriesEpisode, f SeriesFilter) []SeriesSummary {
-	groups := groupBySeries(eps)
-	out := make([]SeriesSummary, 0, len(groups))
-	for _, g := range groups {
+func selectSeries(eps []SeriesEpisode, f SeriesFilter) []*seriesGroup {
+	var out []*seriesGroup
+	for _, g := range groupBySeries(eps) {
 		if !g.isSeries() {
 			continue
 		}
@@ -108,22 +125,17 @@ func summarizeSeries(eps []SeriesEpisode, f SeriesFilter) []SeriesSummary {
 		if f.Author != "" && !g.hasAuthor(f.Author) {
 			continue
 		}
-		sum := SeriesSummary{Series: first.Series, Studio: first.Studio, Season: first.Season, Author: first.Author,
-			EpisodeCount: len(g.eps), FirstEpisodeID: first.ID}
-		for _, e := range g.eps {
-			sum.TotalDurationSec += int(e.DurationSec)
-		}
-		out = append(out, sum)
+		out = append(out, g)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if a.EpisodeCount != b.EpisodeCount {
-			return a.EpisodeCount > b.EpisodeCount
+		if len(a.eps) != len(b.eps) {
+			return len(a.eps) > len(b.eps)
 		}
-		if a.Series != b.Series {
-			return a.Series < b.Series
+		if a.key.Series != b.key.Series {
+			return a.key.Series < b.key.Series
 		}
-		return a.Studio < b.Studio
+		return a.key.Studio < b.key.Studio
 	})
 	return out
 }

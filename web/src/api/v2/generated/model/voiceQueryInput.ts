@@ -38,6 +38,11 @@ export interface VoiceQueryInput {
   listenStatus?: VoiceListenStatus;
   rating?: VoiceRatingRange;
   duration?: VoiceDurationRange;
+  /**
+     * 时长档多选, 落在其中任一档 (OR); 重复的只算一次。与 duration 二选一 (同时给 → 400)。
+     * @maxItems 4
+     */
+  durations?: VoiceDurationRange[];
   /** true = 只看我收藏了的。false 与不给相同。 */
   favoritesOnly?: boolean;
   order?: VoiceQueryOrder;

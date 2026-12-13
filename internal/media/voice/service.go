@@ -48,8 +48,8 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
 	// Shuffle 随机播放的一页, 见 shuffle.go。参数不合法 → ErrInvalidShuffle。
 	Shuffle(ctx context.Context, q ShuffleQuery) (*ShufflePage, error)
-	// ListCatalog 一类的全部各集的筛选素材, 见 catalog.go。voiceType 空 → ErrCatalogVoiceType。
-	ListCatalog(ctx context.Context, voiceType string) ([]CatalogEntry, error)
+	// ListCatalog 一类的全部各集的筛选素材与这一类的系列清单, 见 catalog.go。voiceType 空 → ErrCatalogVoiceType。
+	ListCatalog(ctx context.Context, voiceType string) (*Catalog, error)
 }
 
 // SeriesList 系列清单: 平铺 (集数从多到少) 与按「出品方 · 季」分组的同一批系列。
