@@ -202,7 +202,7 @@ func CheckFilter(t *testing.T, c FilterCase) {
 			if len(want) == 0 {
 				t.Errorf("维度 %d 值 %q: 单项接口一部都没命中, 探针没有意义", dim, v)
 			}
-			got := allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Dim: dim, Value: v})
+			got := allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: dim, Value: v}}})
 			if !sameSet(got, want) {
 				t.Errorf("维度 %d 值 %q: 组合筛选命中 %v, 单项接口命中 %v", dim, v, got, want)
 			}
@@ -212,13 +212,14 @@ func CheckFilter(t *testing.T, c FilterCase) {
 					both = append(both, id)
 				}
 			}
-			got = allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Dim: dim, Value: v, TagIDs: []int64{1}, Years: []int{2024}})
+			got = allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: dim, Value: v}}, TagIDs: []int64{1}, Years: []int{2024}})
 			if !sameSet(got, both) {
 				t.Errorf("维度 %d 值 %q + 题材 1 + 2024: 应 %v, 实际 %v", dim, v, both, got)
 			}
 		}
 	}
 
+	checkFacetPairs(t, c)
 	checkCompletion(t, c, counts, total)
 
 	// 排序与翻页: 每页 5 条翻到底, 顺序 = 装置算出的全序, 张数 = 去重数 = 总数
@@ -228,6 +229,59 @@ func CheckFilter(t *testing.T, c FilterCase) {
 		if !slices.Equal(got, want) {
 			t.Errorf("排序 %d: 应 %v, 实际 %v", s, want, got)
 		}
+	}
+}
+
+// checkFacetPairs 两个不同维度同时筛 = 两边单项接口命中的交集 (同一部同时满足); 条件的先后不影响结果。
+// 阳性对照: 有两个以上维度的类型, 装置里至少要有一对取值的交集非空、且比两边都小 ——
+// 否则「只取其中一个条件」或「两个都不管」的实现也会通过。
+func checkFacetPairs(t *testing.T, c FilterCase) {
+	t.Helper()
+	ctx := context.Background()
+	dims := make([]shared.FacetDim, 0, len(c.Probes))
+	for d := range c.Probes {
+		dims = append(dims, d)
+	}
+	if len(dims) < 2 {
+		return
+	}
+	slices.Sort(dims)
+	hit := func(d shared.FacetDim, v string) []int64 {
+		ids, err := c.ByFacet[d](ctx, v)
+		if err != nil {
+			t.Fatalf("ListBy 维度 %d 值 %q 失败: %v", d, v, err)
+		}
+		return ids
+	}
+	discriminating := false
+	for i, d1 := range dims {
+		for _, d2 := range dims[i+1:] {
+			for _, v1 := range c.Probes[d1] {
+				for _, v2 := range c.Probes[d2] {
+					a, b := hit(d1, v1), hit(d2, v2)
+					var want []int64
+					for _, id := range a {
+						if slices.Contains(b, id) {
+							want = append(want, id)
+						}
+					}
+					if len(want) > 0 && len(want) < len(a) && len(want) < len(b) {
+						discriminating = true
+					}
+					got := allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: d1, Value: v1}, {Dim: d2, Value: v2}}})
+					if !sameSet(got, want) {
+						t.Errorf("维度 %d=%q 且 %d=%q: 应是两边的交集 %v, 实际 %v", d1, v1, d2, v2, want, got)
+					}
+					swapped := allIDs(t, c, shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: d2, Value: v2}, {Dim: d1, Value: v1}}})
+					if !slices.Equal(got, swapped) {
+						t.Errorf("维度 %d=%q 且 %d=%q: 换了条件的先后结果不同 %v / %v", d1, v1, d2, v2, got, swapped)
+					}
+				}
+			}
+		}
+	}
+	if !discriminating {
+		t.Error("装置里没有一对维度值的交集非空且比两边都小: 多维度同时筛验不到 (补装置)")
 	}
 }
 

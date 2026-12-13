@@ -14,7 +14,7 @@ import (
 func TestListByFilter_SQL(t *testing.T) {
 	db, sqls := mediatest.CaptureSQL(t)
 	r := &repository{db: db}
-	f := shared.Filter{Sort: shared.SortRating, TagIDs: []int64{4}, Years: []int{2019}, Dim: shared.DimCountry, Value: "JP"}
+	f := shared.Filter{Sort: shared.SortRating, TagIDs: []int64{4}, Years: []int{2019}, Facets: []shared.FacetCond{{Dim: shared.DimCountry, Value: "JP"}}}
 	if err := filterSource.Validate(dimColumns, f); err != nil {
 		t.Fatal(err)
 	}

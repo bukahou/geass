@@ -80,20 +80,20 @@ func TestAnime组合筛选_Web现有请求(t *testing.T) {
 	}
 }
 
-// 旧字段 studios: 一个 = facet {studio}; 空数组 = 没给; 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个)。
+// 旧字段 studios: 一个 = facets 里一项 {studio}; 空数组 = 没给; 多于一个、或 facets 里也有 studio → 400 (⛔ 不静默只取第一个)。
 func TestAnime组合筛选_旧字段studios(t *testing.T) {
 	spy, _ := queryAnime(t, api.AnimeQueryV2Input{Studios: &[]string{"MAPPA"}})
-	if spy.got.GetDim() != facetv1.Dim_DIM_STUDIO || spy.got.GetValue() != "MAPPA" {
-		t.Errorf("studios 一个应等于 facet studio, 实际 %+v", spy.got)
+	if fs := spy.got.GetFacets(); len(fs) != 1 || fs[0].GetDim() != facetv1.Dim_DIM_STUDIO || fs[0].GetValue() != "MAPPA" {
+		t.Errorf("studios 一个应等于 facets [studio], 实际 %+v", spy.got)
 	}
 	spy, _ = queryAnime(t, api.AnimeQueryV2Input{Studios: &[]string{}})
-	if spy.got.GetDim() != facetv1.Dim_DIM_UNSPECIFIED {
+	if len(spy.got.GetFacets()) != 0 {
 		t.Errorf("空数组应是没给, 实际 %+v", spy.got)
 	}
 	h := &Handler{} // 400 都在取数之前 (media 为 nil, 打下游就 panic)
 	for name, in := range map[string]api.AnimeQueryV2Input{
-		"两个工作室":           {Studios: &[]string{"MAPPA", "WIT"}},
-		"studios 与 facet": {Studios: &[]string{"MAPPA"}, Facet: &api.BrowseFacetFilter{Field: api.FacetFieldStudio, Value: "WIT"}},
+		"两个工作室":                      {Studios: &[]string{"MAPPA", "WIT"}},
+		"studios 与 facets 里的 studio": {Studios: &[]string{"MAPPA"}, Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldStudio, Value: "WIT"}}},
 	} {
 		in := in
 		if _, err := h.QueryAnimeV2(context.Background(), api.QueryAnimeV2RequestObject{Body: &in}); code(t, err) != connect.CodeInvalidArgument {
@@ -121,7 +121,8 @@ func TestAnime组合筛选_不合法参数400(t *testing.T) {
 		"年代":          {Decades: &[]int{1990}},
 		"题材与没有题材同给":   {TagIds: &[]int64{1}, NoTags: ptr(true)},
 		"年份与年份未知同给":   {Years: &[]int{2024}, YearUnknown: ptr(true)},
-		"导演维度":        {Facet: &api.BrowseFacetFilter{Field: api.FacetFieldDirector, Value: "x"}},
+		"导演维度":        {Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldDirector, Value: "x"}}},
+		"工作室两次":       {Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldStudio, Value: "MAPPA"}, {Field: api.FacetFieldStudio, Value: "WIT"}}},
 	} {
 		in := in
 		if _, err := h.QueryAnimeV2(context.Background(), api.QueryAnimeV2RequestObject{Body: &in}); code(t, err) != connect.CodeInvalidArgument {

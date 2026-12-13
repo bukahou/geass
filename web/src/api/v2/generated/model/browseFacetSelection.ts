@@ -11,7 +11,7 @@
  */
 
 /**
- * single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+ * single = 这个维度只能选一个值 (query 的 facets 里这个 field 只能出现一次; 不同维度可以同时选) · multi = 可多选 (目前没有维度是多选)。
  * ⭐ 命名 schema 的理由同 BrowseYearUnit。
  */
 export type BrowseFacetSelection = typeof BrowseFacetSelection[keyof typeof BrowseFacetSelection];

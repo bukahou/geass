@@ -179,3 +179,69 @@ func Test落库_续播那一集的剩余秒数(t *testing.T) {
 }
 
 func ptr32(v int32) *int32 { return &v }
+
+// 落库测试: 作品页「这一系列」各卷的观看状态 (ListProgressByMedia)。
+// 期望值从库里另算 (每部取 played_at 最近的那一行), 与接口逐卷比对; 别人的行、没请求的卷、没看过的卷都不出现。
+func Test落库_各卷观看状态与库里每部最近一行一致(t *testing.T) {
+	db := openHistoryTestDB(t)
+	ctx := context.Background()
+	user := newHistoryTestUser(t, db)
+	other := newHistoryTestUser(t, db)
+	svc := NewService(NewRepository(db), emptyMediaClient{}, nil)
+	api := NewAPI(svc)
+	const v1, v2, v3, v4 = 990301, 990302, 990303, 990304
+
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeUraAnime, v1, 1, 1500, 1600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeUraAnime, v2, 1, 300, 1600); err != nil {
+		t.Fatal(err)
+	}
+	// v2 多一行更早的重复行 (并发写出过重复行的情形): 应取最近播放的那行
+	if err := db.Exec(`INSERT INTO history (user_id, media_type, media_id, episode, watch_duration, total_duration,
+		progress_percent, is_completed, played_at) VALUES (?, ?, ?, 1, 1600, 1600, 100, 1, NOW() - INTERVAL 1 DAY)`,
+		user, MediaTypeUraAnime, v2).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.UpdateProgress(ctx, other, MediaTypeUraAnime, v3, 1, 10, 1600); err != nil {
+		t.Fatal(err)
+	}
+	// 同一个 id 的别的类型不算
+	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, v3, 1, 10, 1600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := listProgressAPI(t, api, user, MediaTypeUraAnime, v1, v2, v3, v4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []int64
+	for _, id := range []int64{v1, v2, v3, v4} {
+		rows := expectedEpisodes(t, db, user, MediaTypeUraAnime, id)
+		if len(rows) > 0 {
+			want = append(want, id)
+		}
+	}
+	if len(got.GetItems()) != len(want) || len(want) != 2 {
+		t.Fatalf("应只有有记录的 %v (阳性对照: 装置里须是 2 卷), 实际 %+v", want, got.GetItems())
+	}
+	for i, it := range got.GetItems() {
+		if it.GetMediaId() != want[i] {
+			t.Errorf("第 %d 项应是 %d (顺序同请求), 实际 %d", i, want[i], it.GetMediaId())
+		}
+		var latest History
+		if err := db.Raw(`SELECT * FROM history WHERE user_id = ? AND media_type = ? AND media_id = ?
+			ORDER BY played_at DESC, id DESC LIMIT 1`, user, MediaTypeUraAnime, it.GetMediaId()).Scan(&latest).Error; err != nil {
+			t.Fatal(err)
+		}
+		p := it.GetProgress()
+		if p.GetWatchDuration() != latest.WatchDuration || p.GetIsCompleted() != latest.IsCompleted ||
+			p.GetProgressPercent() != latest.ProgressPercent || p.GetEpisode() != latest.Episode {
+			t.Errorf("%d 与库里最近一行不一致: 返回 %+v, 库里 watch=%d done=%v pct=%v ep=%d",
+				it.GetMediaId(), p, latest.WatchDuration, latest.IsCompleted, latest.ProgressPercent, latest.Episode)
+		}
+	}
+	if p := got.GetItems()[1].GetProgress(); p.GetWatchDuration() != 300 || p.GetIsCompleted() {
+		t.Errorf("v2 应取最近的那行 (300 秒, 没看完), 不是更早的重复行, 实际 %+v", p)
+	}
+}

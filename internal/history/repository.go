@@ -27,6 +27,9 @@ type Repository interface {
 	// ListByUserAndMedia 取某作品的全部行 (各集), 按 latestFirst 排序; 没有记录返回空切片。
 	ListByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) ([]*History, error)
 
+	// ListByUserAndMedias 同一类型几部作品的全部行 (各集), 按 latestFirst 排序; ids 为空或都没有记录时返回空切片。
+	ListByUserAndMedias(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*History, error)
+
 	// GetByUserMediaEpisode 取某作品某一集。
 	GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error)
 
@@ -102,6 +105,21 @@ func (r *repository) ListByUserAndMedia(ctx context.Context, userID binuuid.ID, 
 	var rows []*History
 	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID).
+		Order(latestFirst).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (r *repository) ListByUserAndMedias(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*History, error) {
+	if len(mediaIDs) == 0 {
+		return nil, nil
+	}
+	var rows []*History
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND media_type = ? AND media_id IN ?", userID, mediaType, mediaIDs).
 		Order(latestFirst).
 		Find(&rows).Error
 	if err != nil {

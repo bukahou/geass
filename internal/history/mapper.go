@@ -42,18 +42,32 @@ func episodeProgressToProto(rows []*History) []*historyv1.EpisodeProgress {
 	}
 	out := make([]*historyv1.EpisodeProgress, 0, len(rows))
 	for _, h := range rows {
-		ep := &historyv1.EpisodeProgress{
-			Episode:       h.Episode,
-			WatchDuration: h.WatchDuration,
-			// 契约里 0 = 未知; 负值同样是不知道
-			TotalDuration:   max(h.TotalDuration, 0),
-			ProgressPercent: h.ProgressPercent,
-			IsCompleted:     h.IsCompleted,
-		}
-		if r, ok := h.RemainingSeconds(); ok {
-			ep.RemainingSeconds = &r
-		}
-		out = append(out, ep)
+		out = append(out, episodeProgressOf(h))
+	}
+	return out
+}
+
+// episodeProgressOf 一行 (一集) 的进度 → 契约。
+func episodeProgressOf(h *History) *historyv1.EpisodeProgress {
+	ep := &historyv1.EpisodeProgress{
+		Episode:       h.Episode,
+		WatchDuration: h.WatchDuration,
+		// 契约里 0 = 未知; 负值同样是不知道
+		TotalDuration:   max(h.TotalDuration, 0),
+		ProgressPercent: h.ProgressPercent,
+		IsCompleted:     h.IsCompleted,
+	}
+	if r, ok := h.RemainingSeconds(); ok {
+		ep.RemainingSeconds = &r
+	}
+	return ep
+}
+
+// mediaProgressToProto 几部作品各自最近播放的那一行 → 契约 (顺序不变)。
+func mediaProgressToProto(rows []*History) []*historyv1.MediaProgress {
+	out := make([]*historyv1.MediaProgress, 0, len(rows))
+	for _, h := range rows {
+		out = append(out, &historyv1.MediaProgress{MediaId: h.MediaID, Progress: episodeProgressOf(h)})
 	}
 	return out
 }

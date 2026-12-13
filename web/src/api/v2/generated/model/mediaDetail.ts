@@ -57,13 +57,15 @@ export interface MediaDetail {
   info?: DetailInfoRow[];
   /**
      * 演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
-     * (工作室 → 导演 → 编剧 → 主演)。没有就省略。
+     * (工作室 → 导演 → 编剧 → 主演)。没有就省略 (clip 不给: 短剧不显示出演)。
      */
   credits?: Credit[];
   /**
      * 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
      * ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
      * ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
+     * ⭐ uraanime 的每一卷带 myProgress (我看这一卷的观看状态, 形状同 episodes[].myProgress): 只在登录且这一卷有观看记录时带;
+     *   访客、取不到观看记录时每一卷都不带 (⛔ 不是「进度 0」)。threed / voice 的各卷不带。
      */
   volumes?: MediaCard[];
   myState?: MyMediaState;

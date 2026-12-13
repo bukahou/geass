@@ -14,12 +14,14 @@ import (
 // ---- 假下游 ----
 
 type fakeRepo struct {
-	follows  []*Follow
-	colls    map[int64]*Collection
-	items    map[int64][]*CollectionItem
-	updated  map[string]any
-	inserted *Collection
-	delCalls int
+	follows []*Follow
+	// listTypes 最近一次 ListFollows 收到的类型集合 (nil = 没调过或不过滤)
+	listTypes []string
+	colls     map[int64]*Collection
+	items     map[int64][]*CollectionItem
+	updated   map[string]any
+	inserted  *Collection
+	delCalls  int
 }
 
 func newRepo() *fakeRepo {
@@ -33,8 +35,21 @@ func (f *fakeRepo) InsertFollow(_ context.Context, x *Follow) error {
 func (f *fakeRepo) DeleteFollow(context.Context, binuuid.ID, string, int64) (int64, error) {
 	return 0, nil
 }
-func (f *fakeRepo) ListFollows(context.Context, binuuid.ID, []string, int, int) ([]*Follow, int64, error) {
-	return f.follows, int64(len(f.follows)), nil
+
+// ListFollows 与真实实现一样按类型集合过滤 (空 = 不过滤), 分页与 total 都只算过滤后的。
+func (f *fakeRepo) ListFollows(_ context.Context, _ binuuid.ID, types []string, offset, limit int) ([]*Follow, int64, error) {
+	f.listTypes = types
+	var kept []*Follow
+	for _, x := range f.follows {
+		if len(types) == 0 || slices.Contains(types, x.MediaType) {
+			kept = append(kept, x)
+		}
+	}
+	total := int64(len(kept))
+	if offset >= len(kept) {
+		return []*Follow{}, total, nil
+	}
+	return kept[offset:min(offset+limit, len(kept))], total, nil
 }
 func (f *fakeRepo) SelectFollowedIDs(context.Context, binuuid.ID, string, []int64) ([]int64, error) {
 	return nil, nil
@@ -163,16 +178,20 @@ func uid(t *testing.T) binuuid.ID {
 
 // ⛔ 电影/专辑没有"下一集" —— 让它追进去会造出一个静默失效的按钮:
 // 案头的"更新了"永远不会为它出现任何东西。
+// 私密类型 (av / 里番 / 3D / 短剧) 只收藏不追。
 func Test追番_不可追的类型被拒(t *testing.T) {
 	repo := newRepo()
 	s := NewLibraryService(repo, nil, nil, nil)
-	for _, mt := range []string{"movie", "album"} {
+	for _, mt := range []string{"movie", "album", "voice", "av", "ura_anime", "threed", "clip"} {
 		if err := s.Follow(context.Background(), uid(t), mt, 1); !errors.Is(err, ErrNotFollowable) {
-			t.Fatalf("%s 应被拒 (无分集), 实际 %v", mt, err)
+			t.Fatalf("%s 应被拒, 实际 %v", mt, err)
 		}
 	}
-	// 对照: 多集类型必须能追 —— 否则上面的拒绝可能只是因为"全都拒"。
-	for _, mt := range []string{"anime", "drama", "ura_anime", "threed", "clip"} {
+	if len(repo.follows) != 0 {
+		t.Fatalf("被拒的不该写进去, 实际写了 %+v", repo.follows)
+	}
+	// 对照: 动画 / 剧集必须能追 —— 否则上面的拒绝可能只是因为"全都拒"。
+	for _, mt := range []string{"anime", "drama"} {
 		if err := s.Follow(context.Background(), uid(t), mt, 1); err != nil {
 			t.Fatalf("%s 应可追, 实际 %v", mt, err)
 		}
@@ -442,15 +461,15 @@ func Test更新_带出更新时间且缺失时为空(t *testing.T) {
 // ⭐ 领域过滤 (2026-10-11): 只要公开类型时, 私密类型的追番即使有新集也不报 —— 公开的首页 / 在追角标不露私密作品。
 func Test更新_按类型集合过滤(t *testing.T) {
 	repo := newRepo()
-	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}, {MediaType: "threed", MediaID: 2}}
+	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}, {MediaType: "drama", MediaID: 2}}
 	s := NewLibraryService(repo,
-		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}, "threed": {2: 3}}},
+		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}, "drama": {2: 3}}},
 		fakeWatched{m: map[string]map[int64]int32{}}, nil)
-	got, _ := s.ListFollowUpdates(context.Background(), uid(t), []string{"anime", "drama"}, 0)
+	got, _ := s.ListFollowUpdates(context.Background(), uid(t), []string{"anime", "movie"}, 0)
 	if len(got) != 1 || got[0].Media.MediaType != "anime" {
-		t.Fatalf("只要 anime/drama 时应只报 anime, 实际 %+v", got)
+		t.Fatalf("只要 anime/movie 时应只报 anime, 实际 %+v", got)
 	}
-	// 阳性对照: 不过滤时两部都报 (否则上面可能是 threed 本来就没被算出更新)
+	// 阳性对照: 不过滤时两部都报 (否则上面可能是 drama 本来就没被算出更新)
 	if all, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0); len(all) != 2 {
 		t.Fatalf("不过滤时应报 2 部, 实际 %+v", all)
 	}
@@ -596,5 +615,71 @@ func Test片单_音声可加入但不可追(t *testing.T) {
 	}
 	if _, items, _, _ := s.GetCollection(ctx, user, 1, []string{"anime", "drama", "movie", "album"}, 1, 10); len(items) != 0 {
 		t.Fatalf("公开领域不该出现音声, 实际 %+v", items)
+	}
+}
+
+// ⭐ 规则收紧前追的私密类型 (遗留记录) 不再出现在任何从 follows 派生的清单里: 在追列表 (分页与 total)、
+// 更新了、内置「在追」片单。⛔ 不删数据; 取消追照常成功 (Unfollow 不要求可追)。
+// 阳性对照: 假仓储把五行全返回 —— 过滤发生在业务层, 去掉过滤这条测试就红。
+func Test追番_不可追类型的遗留记录不列(t *testing.T) {
+	repo := newRepo()
+	repo.follows = []*Follow{
+		{MediaType: "anime", MediaID: 1}, {MediaType: "ura_anime", MediaID: 2}, {MediaType: "threed", MediaID: 3},
+		{MediaType: "clip", MediaID: 4}, {MediaType: "drama", MediaID: 5},
+	}
+	latest := map[string]map[int64]int32{"anime": {1: 3}, "ura_anime": {2: 1}, "threed": {3: 2}, "clip": {4: 1}, "drama": {5: 4}}
+	s := NewLibraryService(repo, fakeEpisodes{m: latest}, fakeWatched{m: map[string]map[int64]int32{}}, nil)
+	ctx, user := context.Background(), uid(t)
+	typesOf := func(fs []*Follow) []string {
+		out := []string{}
+		for _, f := range fs {
+			out = append(out, f.MediaType)
+		}
+		slices.Sort(out)
+		return out
+	}
+
+	rows, total, err := s.ListFollows(ctx, user, nil, 1, 20)
+	if err != nil || total != 2 || !slices.Equal(typesOf(rows), []string{"anime", "drama"}) {
+		t.Fatalf("在追 (全部): 应只有 anime / drama, total 2, 实际 %v total=%d err=%v", typesOf(rows), total, err)
+	}
+	rows, total, err = s.ListFollows(ctx, user, []string{"av", "ura_anime", "threed", "clip", "voice"}, 1, 20)
+	if err != nil || total != 0 || len(rows) != 0 {
+		t.Fatalf("在追 (私密领域): 应为空, 实际 %v total=%d err=%v", typesOf(rows), total, err)
+	}
+	rows, total, _ = s.ListFollows(ctx, user, []string{"anime", "ura_anime"}, 1, 20)
+	if total != 1 || !slices.Equal(typesOf(rows), []string{"anime"}) || !slices.Equal(repo.listTypes, []string{"anime"}) {
+		t.Fatalf("在追 (anime + ura_anime): 应只查 anime, 实际 %v total=%d 查的类型 %v", typesOf(rows), total, repo.listTypes)
+	}
+
+	ups, err := s.ListFollowUpdates(ctx, user, nil, 0)
+	if err != nil || len(ups) != 2 {
+		t.Fatalf("更新了: 应只有 anime / drama 两部, 实际 %+v err=%v", ups, err)
+	}
+	for _, u := range ups {
+		if !IsFollowable(u.Media.MediaType) {
+			t.Errorf("更新了里出现了不可追的 %+v", u.Media)
+		}
+	}
+
+	views, err := s.ListCollections(ctx, user, "", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range views {
+		if v.AutoKey != nil && *v.AutoKey == AutoFollowing && v.ItemCount != 2 {
+			t.Errorf("内置「在追」片单应只算 2 部, 实际 %d (%+v)", v.ItemCount, v.Preview)
+		}
+	}
+	_, items, n, err := s.GetCollection(ctx, user, AutoIDFollowing, nil, 1, 10)
+	if err != nil || n != 2 || len(items) != 2 {
+		t.Fatalf("内置「在追」片单详情应只有 2 部, 实际 %+v n=%d err=%v", items, n, err)
+	}
+
+	if err := s.Unfollow(ctx, user, "ura_anime", 2); err != nil {
+		t.Fatalf("遗留记录照常能取消追, 实际 %v", err)
+	}
+	if len(repo.follows) != 5 {
+		t.Fatalf("列表过滤不该删数据, 实际剩 %d 行", len(repo.follows))
 	}
 }

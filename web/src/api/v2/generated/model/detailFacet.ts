@@ -17,12 +17,15 @@ import type { FacetField } from './facetField';
  * 去打 /browse/by-facet。
  * ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
  * 新类型上线时客户端零改动。
+ * ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 详情里可点的维度 —— facets[].field、
+ *   info[].facetField、credits[].facetField (tag 走 tagIds, 另算) —— 都是这一类组合筛选 (query) 收的 field
+ *   (filter-options 的 facets[].field; 服务端测试核对): 点了也可以直接带进 query 的 facets。
  */
 export interface DetailFacet {
   field: FacetField;
   /**
      * 展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
-     * (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」, studio: anime「工作室」/ threed「社团」)。
+     * (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, studio: anime「工作室」/ threed「社团」)。
      */
   label: string;
   /** 展示用文本; 多值时是第一个 */

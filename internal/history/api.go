@@ -102,6 +102,36 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 	return resp, nil
 }
 
+// listProgressMax ListProgressByMedia 一次最多查几部 (契约)。
+const listProgressMax = 100
+
+// ListProgressByMedia 几部作品各自的观看状态 (作品页「这一系列」各卷)。
+func (a *API) ListProgressByMedia(ctx context.Context, req *connect.Request[historyv1.ListProgressByMediaRequest]) (*connect.Response[historyv1.ListProgressByMediaResponse], error) {
+	userID, err := extractUserID(req)
+	if err != nil {
+		return nil, err
+	}
+	// 白名单外的类型 = 没有进度, 照实回答而不报错 (同 GetProgress); ⛔ 不查库
+	mediaType := req.Msg.GetMediaType()
+	if !IsValidMediaType(mediaType) {
+		return connect.NewResponse(&historyv1.ListProgressByMediaResponse{Items: []*historyv1.MediaProgress{}, Trackable: false}), nil
+	}
+	ids := req.Msg.GetMediaIds()
+	if len(ids) > listProgressMax {
+		return nil, invalidArg(fmt.Errorf("media_ids 最多 %d 个, 收到 %d 个", listProgressMax, len(ids)))
+	}
+	for _, id := range ids {
+		if id <= 0 {
+			return nil, invalidArg(errMediaIDRequired)
+		}
+	}
+	rows, err := a.svc.ListLatestByMedias(ctx, userID, mediaType, ids)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&historyv1.ListProgressByMediaResponse{Items: mediaProgressToProto(rows), Trackable: true}), nil
+}
+
 func (a *API) GetAnimeEpisodeProgress(ctx context.Context, req *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
 	userID, err := extractUserID(req)
 	if err != nil {

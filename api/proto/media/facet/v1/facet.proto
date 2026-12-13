@@ -93,21 +93,32 @@ enum Sort {
 // ⭐ 每个条件与对应的单项接口同一个匹配规则:
 //   · tag_ids 同 ListByTags (同时含全部 = AND); no_tags = 关联表里一行都没有
 //   · years 是发行年 (release_date 的年份) 之一; year_unknown = release_date 为空
-//   · dim + value 同 ListBy<维度> (同一份列描述, 维度页的部数因此等于这里的总数)
+//   · facets 的每一项同 ListBy<维度> (同一份列描述, 维度页的部数因此等于只给这一项时的总数); 多项之间 AND
 //   · is_completed 是 is_completed 列 (只有有这一列的类型: anime / drama)
 // ⛔ 矛盾的组合 (tag_ids 与 no_tags 同给、years 与 year_unknown 同给)、本类没有的维度 / 排序 / 完结状态、
-//    sort 不给 → InvalidArgument, 不静默取一边。
+//    facets 里同一个维度出现两次、sort 不给 → InvalidArgument, 不静默取一边。
+// ⛔ 带了本服务不认识的字段 (调用方的契约比本服务新或旧, 如已停用的 6 / 7 号字段) → InvalidArgument,
+//    ⛔ 不当成没给 (那会静默少一个条件)。
 message Filter {
+  // 6 / 7 是单个维度值 (dim + value) 的旧写法, 已由 facets 取代。
+  reserved 6, 7;
+  reserved "dim", "value";
+
   Sort sort = 1;
   repeated int64 tag_ids = 2;
   bool no_tags = 3;
   repeated int32 years = 4;
   bool year_unknown = 5;
-  // 一个维度值; DIM_UNSPECIFIED = 不按维度筛 (此时 value 不用)。DIM_TAG 不收 (题材走 tag_ids)。
-  Dim dim = 6;
-  string value = 7;
   // 完结状态: true = 已完结, false = 连载中, 不设 = 不加这个条件。
   optional bool is_completed = 8;
+  // 维度值, 全部 AND; 空 = 不按维度筛。同一个维度只能出现一次。DIM_UNSPECIFIED 与 DIM_TAG 不收 (题材走 tag_ids)。
+  repeated FacetCondition facets = 9;
+}
+
+// FacetCondition 一个维度值。value 不能为空。
+message FacetCondition {
+  Dim dim = 1;
+  string value = 2;
 }
 
 // FilterCounts 组合筛选各选项的作品数 —— 按这一类全部作品算, 不随筛选条件变。

@@ -38,7 +38,7 @@ func animeProfile(a *animev1.Anime, title string) profile {
 	b.text(api.DetailInfoKeyFormat, a.GetAnimeType(), "")
 	b.season(a.GetSeason())
 	b.date(api.DetailInfoKeyPremiered, a.GetReleaseDate())
-	b.count(api.DetailInfoKeyEpisodes, a.GetTotalEpisodes())
+	b.episodes(a.GetTotalEpisodes())
 	b.text(api.DetailInfoKeyStudio, a.GetStudio(), api.FacetFieldStudio)
 	// by-facet 不支持 anime + director, 所以这一行不可点 (FacetFieldIfSupported 返回 nil)。
 	b.text(api.DetailInfoKeyDirector, a.GetDirector(), api.FacetFieldDirector)
@@ -61,7 +61,7 @@ func dramaProfile(d *dramav1.Drama, title string) profile {
 	b.count(api.DetailInfoKeySeasonNumber, d.GetSeasonNumber())
 	b.date(api.DetailInfoKeyPremiered, d.GetReleaseDate())
 	b.date(api.DetailInfoKeyEnded, d.GetEndDate())
-	b.count(api.DetailInfoKeyEpisodes, d.GetTotalEpisodes())
+	b.episodes(d.GetTotalEpisodes())
 	b.minutes(api.DetailInfoKeyEpisodeRuntime, d.GetEpisodeRuntime())
 	b.multi(api.DetailInfoKeyDirector, api.DetailInfoKindText, d.GetDirector(), api.FacetFieldDirector)
 	b.multi(api.DetailInfoKeyCountry, api.DetailInfoKindRegion, d.GetCountry(), api.FacetFieldCountry)
@@ -141,19 +141,17 @@ func threedProfile(t *threedv1.Threed) profile {
 	b.text(api.DetailInfoKeyStudio, t.GetStudio(), api.FacetFieldStudio)
 	b.text(api.DetailInfoKeySeries, t.GetSeries(), api.FacetFieldSeries)
 	b.date(api.DetailInfoKeyReleased, t.GetReleaseDate())
-	b.count(api.DetailInfoKeyEpisodes, t.GetTotalEpisodes())
+	b.episodes(t.GetTotalEpisodes())
 	return profile{info: b.rows}
 }
 
-// clipProfile 短剧: 出演、集数; 演职员是出演。⛔ 不给发行日 (短剧的发行日不可靠)。
+// clipProfile 短剧: 集数; 没有演职员。⛔ 不给发行日 (短剧的发行日不可靠)。
+// ⛔ 不给出演 (资料行与演职员都不给): 出演几乎都是同一个人, 组合筛选不收这个维度 (browse 的能力表),
+// 作品页上可点的维度要能带进组合筛选。
 func clipProfile(c *clipv1.Clip) profile {
 	b := infoBuilder{mt: api.MediaTypeClip}
-	b.multi(api.DetailInfoKeyActor, api.DetailInfoKindText, c.GetActors(), api.FacetFieldActor)
-	b.count(api.DetailInfoKeyEpisodes, c.GetTotalEpisodes())
-	return profile{
-		info:    b.rows,
-		credits: credits(api.MediaTypeClip, creditGroup{api.CreditRoleActor, splitAll(c.GetActors())}),
-	}
+	b.episodes(c.GetTotalEpisodes())
+	return profile{info: b.rows}
 }
 
 // ===== 别名 =====
@@ -223,7 +221,15 @@ func (b *infoBuilder) facetField(field api.FacetField) *api.FacetField {
 	return shared.FacetFieldIfSupported(b.mt, field)
 }
 
-// count 整数行 (集数 / 第几季), <= 0 = 不知道, 不出。
+// episodes 集数行: 两集以上才出 —— 只有一集的作品写「1 集」不提供任何信息 (所有类型同一规则)。
+func (b *infoBuilder) episodes(n int32) {
+	if n <= 1 {
+		return
+	}
+	b.count(api.DetailInfoKeyEpisodes, n)
+}
+
+// count 整数行 (第几季 / 卷号 / 集数), <= 0 = 不知道, 不出。
 func (b *infoBuilder) count(key api.DetailInfoKey, n int32) {
 	if n <= 0 {
 		return

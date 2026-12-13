@@ -54,7 +54,7 @@ func Test系列合并_形状与总数(t *testing.T) {
 	spy := &filterSpy{}
 	h := filterHandler(spy)
 	in := api.BrowseQueryInput{Limit: ptr(2), TagIds: &[]int64{3}, Order: ptr(api.BrowseOrderReleaseDesc),
-		Facet: &api.BrowseFacetFilter{Field: api.FacetFieldMaker, Value: "Queen Bee"}}
+		Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "Queen Bee"}}}
 	page, err := seriesPage(t, h, adultCtx(), in)
 	if err != nil {
 		t.Fatal(err)
@@ -127,8 +127,8 @@ func Test系列合并_不合法400(t *testing.T) {
 	for name, in := range map[string]api.BrowseQueryInput{
 		"评分排序 (里番没有)":         {Order: ptr(api.BrowseOrderRatingDesc)},
 		"不认识的排序":              {Order: ptr(api.BrowseOrder("hot"))},
-		"维度 actress (里番没有)":   {Facet: &api.BrowseFacetFilter{Field: api.FacetFieldActress, Value: "x"}},
-		"维度值为空":               {Facet: &api.BrowseFacetFilter{Field: api.FacetFieldSeries, Value: " "}},
+		"维度 actress (里番没有)":   {Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldActress, Value: "x"}}},
+		"维度值为空":               {Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldSeries, Value: " "}}},
 		"按年代筛 (里番按单年)":        {Decades: &[]int{2010}},
 		"完结状态 (里番没有)":         {IsCompleted: ptr(true)},
 		"tagIds 与 noTags":     {TagIds: &[]int64{1}, NoTags: ptr(true)},

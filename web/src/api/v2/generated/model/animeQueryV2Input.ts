@@ -17,8 +17,8 @@ import type { BrowseQueryInput } from './browseQueryInput';
  */
 export type AnimeQueryV2Input = BrowseQueryInput & {
   /**
-     * ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
-     * 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+     * ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facets 里的 {field: studio}。
+     * 等价于 facets: [{field: studio, value: studios[0]}]; 多于一个、或 facets 里也有 studio → 400。空数组 = 不给。
      * @deprecated
      * @maxItems 1
      * @items.minLength 1
