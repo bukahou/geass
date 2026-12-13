@@ -54,7 +54,7 @@ type Service interface {
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新发布那部的第一张剧照, 没有取封面)。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
 	// ListFacetStats 维度取值 + 作品数 + 配图 (见 shared.AggregateFacetStats)。
-	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, order shared.FacetOrder) ([]shared.FacetStat, error)
 	// ListByFilter 组合筛选; 条件在本类做不到 (矛盾 / 没有的维度或排序) 返回 shared.ErrFilterInvalid / ErrDimUnsupported。
 	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
 	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
@@ -285,7 +285,7 @@ type ActressCount struct {
 // 拆成两位, 各记一部。⛔ 不交给网关 / 前端 —— 各拆一遍必然漂移。
 // 计数、排序 (count DESC, name ASC)、配图与维度统计的 DimActress 是同一份实现 (shared.AggregateFacetStats)。
 func (s *service) ListActressCounts(ctx context.Context, limit int) ([]ActressCount, error) {
-	stats, err := s.ListFacetStats(ctx, shared.DimActress, "", limit)
+	stats, err := s.ListFacetStats(ctx, shared.DimActress, "", limit, shared.FacetOrderCount)
 	if err != nil {
 		return nil, err
 	}
@@ -297,8 +297,8 @@ func (s *service) ListActressCounts(ctx context.Context, limit int) ([]ActressCo
 }
 
 // ListFacetStats 见接口注释。
-func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
-	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, order shared.FacetOrder) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, order, s.urlBuilder)
 }
 
 // GetFacetSummary 见接口注释。

@@ -216,11 +216,13 @@ message ListUsedMakersResponse { repeated string makers = 1; }
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
 
-// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER / DIM_LABEL。
+// ListFacetStats: 维度取值 + 作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER / DIM_LABEL。
 message ListFacetStatsRequest {
   media.facet.v1.Dim dim = 1;
   int32 limit = 2;   // <=0 = 全部
   string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
+  // 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+  media.facet.v1.FacetOrder order = 4;
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 

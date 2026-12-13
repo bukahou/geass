@@ -162,7 +162,11 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[clipv1
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[clipv1.ListFacetStatsRequest]) (*connect.Response[clipv1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

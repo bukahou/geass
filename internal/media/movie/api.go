@@ -224,7 +224,11 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[movi
 // ListFacetStats 维度取值 + 作品数 + 配图 (导演 / 演员 / 国家)。
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[moviev1.ListFacetStatsRequest]) (*connect.Response[moviev1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

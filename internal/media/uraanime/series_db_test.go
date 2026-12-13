@@ -203,7 +203,7 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 		cover[w.id] = w.cover
 	}
 
-	stats, err := svc.ListFacetStats(ctx, shared.DimSeries, "", 0)
+	stats, err := svc.ListFacetStats(ctx, shared.DimSeries, "", 0, shared.FacetOrderCount)
 	if err != nil {
 		t.Fatal(err)
 	}

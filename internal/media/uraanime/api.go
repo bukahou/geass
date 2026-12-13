@@ -234,7 +234,11 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[uraani
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[uraanimev1.ListFacetStatsRequest]) (*connect.Response[uraanimev1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

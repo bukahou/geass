@@ -156,6 +156,8 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 var facetSource = shared.FacetSource{
 	Table: "drama", CoverExpr: "COALESCE(NULLIF(backdrop_url, ''), cover_url)", YearExpr: "0",
 	VolumeExpr: "0", MakerExpr: "''", OrderExpr: "rating DESC, id DESC",
+	// 最近更新按首播日 (来自 TMDb, 靠得住)。
+	LatestExpr: "release_date",
 }
 
 // ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。

@@ -218,7 +218,7 @@ message YearCount {
 }
 message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
 
-// ListTopStudios: 作品最多的几个工作室, 顺序 (count DESC, studio ASC)。
+// ListTopStudios: 作品最多的几个工作室, 顺序按 order (默认 count DESC, studio ASC; 见 media.facet.v1.FacetOrder)。
 //
 // ⭐ 计数口径与 ListByStudio 相同 (studio LIKE '%<值>%'): 某个取值的作品数 = 拿它去
 // ListByStudio 查到的总数。联合制作 ("A × B") 因此同时计入 A 与 B。
@@ -226,11 +226,15 @@ message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
 message ListTopStudiosRequest {
   // limit 取前几个; <=0 时按 8。
   int32 limit = 1;
+  // 顺序; 不给 = 部数。
+  media.facet.v1.FacetOrder order = 2;
 }
 message StudioCount {
   string studio = 1;
   int32 count = 2;
   string image_url = 3;
+  // 与 count 同一批作品里最新的首播日 (release_date, JST 当天 00:00); 都没有时不给。
+  google.protobuf.Timestamp latest_at = 4;
 }
 message ListTopStudiosResponse { repeated StudioCount items = 1; }
 

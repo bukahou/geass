@@ -773,7 +773,14 @@ export const listRatedByType = (
  *   · anime + studio、movie + director / actor / country、drama + country
  *   · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
  *     voice + author / series
- * 其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
+ * 其余 400。成人类型需 content:adult。
+ * 顺序看 order (可选的顺序与叫法在响应的 orders 里, 客户端照着画, ⛔ 不自己写死):
+ *   · count (默认, 不带 order 时) —— 部数从多到少: count DESC, value ASC (全序)。
+ *   · latest —— 最近更新: latestDate DESC (日期都不知道的取值排最后), 同日 count DESC, 再 value ASC (全序)。
+ * ⭐ 不带 order 的请求与加这个参数之前一样 (顺序、取值、计数、配图、游标都不变), 响应只多了 orders 与每项的 latestDate。
+ * 最新日期 (latestDate) = 与 count 同一批作品里最晚的那个日期, 哪一列由类型定 (服务端):
+ *   · anime / movie / drama / av / uraanime: 发布日 (首播 / 上映 / 发行)
+ *   · threed / clip: 入库日 (这两类的发布日不可靠) · voice: 入库日 (没有发布日)
  * 计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
  * (去两侧空白, 同一部里写了两次的只算一次)。
  * ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。

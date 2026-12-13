@@ -64,6 +64,8 @@ export * from './error';
 export * from './errorResponse';
 export * from './facet';
 export * from './facetField';
+export * from './facetOrder';
+export * from './facetOrderOption';
 export * from './facetSummary';
 export * from './facetTotal';
 export * from './facetValueCount';

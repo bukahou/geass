@@ -143,6 +143,8 @@ var dimColumns = map[shared.FacetDim]shared.DimColumn{
 var facetSource = shared.FacetSource{
 	Table: "ura_anime", CoverExpr: "cover_url", YearExpr: "YEAR(release_date)",
 	VolumeExpr: "volume", MakerExpr: "maker", OrderExpr: defaultOrder,
+	// 最近更新按发布日 (发行日来自片商, 靠得住; 个别没有发行日的不参与)。
+	LatestExpr: "release_date",
 }
 
 // summarySource 维度页说明的取数列: 里番没有人名列, 不给「一起出演」。

@@ -162,7 +162,11 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[threed
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[threedv1.ListFacetStatsRequest]) (*connect.Response[threedv1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}
