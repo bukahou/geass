@@ -21,7 +21,7 @@ var (
 	// ErrAutoImmutable auto 片单不可改。
 	ErrAutoImmutable = errors.New("内置片单不能改名、删除或增删成员")
 	ErrBadMediaType  = errors.New("媒体类型不在白名单")
-	ErrNotFollowable = errors.New("这个类型没有分集, 不能追")
+	ErrNotFollowable = errors.New("这个类型不能追")
 	// ErrBadMediaID 写入时作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
 	ErrBadMediaID = errors.New("作品 id 必须为正整数")
 	ErrEmptyName  = errors.New("片单名不能为空")
@@ -145,10 +145,15 @@ func (s *service) Unfollow(ctx context.Context, userID binuuid.ID, mt string, id
 	return err
 }
 
-// ListFollows mediaTypes 已由 API 层按白名单归一 (pkg/typefilter)。
+// ListFollows mediaTypes 已由 API 层按白名单归一 (pkg/typefilter); 再收窄到可追的类型 (见 followableTypes),
+// 在数据库里过滤 —— 分页与 total 只算可追的。一个可追的都不剩时直接回空页。
 func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error) {
+	types := followableOf(mediaTypes)
+	if len(types) == 0 {
+		return []*Follow{}, 0, nil
+	}
 	off, lim := paging(page, size)
-	return s.repo.ListFollows(ctx, userID, mediaTypes, off, lim)
+	return s.repo.ListFollows(ctx, userID, types, off, lim)
 }
 
 func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error) {
@@ -182,7 +187,8 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	}
 	byType := map[string][]int64{}
 	for _, f := range all {
-		if len(allow) > 0 && !allow[f.MediaType] {
+		// 规则收紧前追的、现在不可追的类型不报更新 (见 followableTypes)
+		if !IsFollowable(f.MediaType) || (len(allow) > 0 && !allow[f.MediaType]) {
 			continue
 		}
 		byType[f.MediaType] = append(byType[f.MediaType], f.MediaID)
@@ -353,7 +359,10 @@ func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key
 			return nil, err
 		}
 		for _, f := range rows {
-			refs = append(refs, MediaRef{MediaType: f.MediaType, MediaID: f.MediaID})
+			// 只列可追的类型, 与「在追」列表同一条规则 (见 followableTypes)
+			if IsFollowable(f.MediaType) {
+				refs = append(refs, MediaRef{MediaType: f.MediaType, MediaID: f.MediaID})
+			}
 		}
 	case AutoFavorites:
 		if s.favs == nil {

@@ -57,7 +57,7 @@ func TestDB_组合筛选(t *testing.T) {
 	})
 	// 工作室按字面包含: MAPPA 命中联合制作那部 (3); 通配符按字面 (100%_Studio 只命中自己)
 	for v, want := range map[string]int64{"MAPPA": 4, "100%_Studio": 1, "WIT": 3} {
-		_, n, err := repo.ListByFilter(context.Background(), shared.Filter{Sort: shared.SortAdded, Dim: shared.DimStudio, Value: v}, 0, 100)
+		_, n, err := repo.ListByFilter(context.Background(), shared.Filter{Sort: shared.SortAdded, Facets: []shared.FacetCond{{Dim: shared.DimStudio, Value: v}}}, 0, 100)
 		if err != nil || n != want {
 			t.Errorf("工作室 %q 应命中 %d 部, 实际 %d (%v)", v, want, n, err)
 		}

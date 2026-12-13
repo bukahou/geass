@@ -16,7 +16,7 @@
 export interface UraanimeSeriesCard {
   /**
      * 系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
-     * 或作为 query 的 facet {field: series} 的 value。
+     * 或作为 query 的 facets 里 {field: series} 的 value。
      */
   series: string;
   /**

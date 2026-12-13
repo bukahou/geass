@@ -3,6 +3,9 @@ package cardmeta
 import (
 	"reflect"
 	"testing"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
@@ -32,6 +35,28 @@ func Test副标题_nil输入是全零值(t *testing.T) {
 		if !reflect.DeepEqual(m, Meta{}) {
 			t.Errorf("%s: nil 输入应得零值, 实际 %+v", name, m)
 		}
+	}
+}
+
+// 七类视频的入库时刻都取自下游的 created_at (原样, 换算在 media); 音声不给。
+func Test入库时刻_七类视频给音声不给(t *testing.T) {
+	at := timestamppb.New(time.Date(2026, 12, 7, 5, 36, 23, 0, time.UTC))
+	cases := map[string]Meta{
+		"anime":     Anime(&animev1.Anime{CreatedAt: at}),
+		"drama":     Drama(&dramav1.Drama{CreatedAt: at}),
+		"movie":     Movie(&moviev1.Movie{CreatedAt: at}),
+		"av":        AV(&avv1.AV{CreatedAt: at}),
+		"ura_anime": UraAnime(&uraanimev1.UraAnime{CreatedAt: at}),
+		"threed":    Threed(&threedv1.Threed{CreatedAt: at}),
+		"clip":      Clip(&clipv1.Clip{CreatedAt: at}),
+	}
+	for name, m := range cases {
+		if m.AddedAt == nil || !m.AddedAt.AsTime().Equal(at.AsTime()) {
+			t.Errorf("%s: 入库时刻应为 %v, 实际 %v", name, at.AsTime(), m.AddedAt)
+		}
+	}
+	if m := Voice(&voicev1.Voice{CreatedAt: at}); m.AddedAt != nil {
+		t.Errorf("音声不给入库时刻, 实际 %v", m.AddedAt)
 	}
 }
 

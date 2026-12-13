@@ -129,7 +129,7 @@ func infoKeyLabelLine(t *testing.T) string {
 	var parts []string
 	for _, k := range []api.DetailInfoKey{
 		api.DetailInfoKeyStudio, api.DetailInfoKeyDirector, api.DetailInfoKeyCountry, api.DetailInfoKeyActress,
-		api.DetailInfoKeyActor, api.DetailInfoKeyMaker, api.DetailInfoKeyLabel, api.DetailInfoKeySeries,
+		api.DetailInfoKeyMaker, api.DetailInfoKeyLabel, api.DetailInfoKeySeries,
 	} {
 		gs := byKey[k]
 		if len(gs) == 0 {
@@ -148,7 +148,8 @@ func infoKeyLabelLine(t *testing.T) string {
 	return strings.Join(parts, " · ")
 }
 
-// filled 每个标量字段填一个不为空的值 (字符串 "x"、数 1、时间 2020-01-01), 让资料块把每一行都出出来。
+// filled 每个标量字段填一个不为空的值 (字符串 "x"、整数 2、小数 1、时间 2020-01-01), 让资料块把每一行都出出来
+// (整数取 2: 集数行两集以上才出)。
 func filled[T proto.Message](m T) T {
 	r := m.ProtoReflect()
 	fields := r.Descriptor().Fields()
@@ -161,9 +162,9 @@ func filled[T proto.Message](m T) T {
 		case protoreflect.StringKind:
 			r.Set(fd, protoreflect.ValueOfString("x"))
 		case protoreflect.Int32Kind:
-			r.Set(fd, protoreflect.ValueOfInt32(1))
+			r.Set(fd, protoreflect.ValueOfInt32(2))
 		case protoreflect.Int64Kind:
-			r.Set(fd, protoreflect.ValueOfInt64(1))
+			r.Set(fd, protoreflect.ValueOfInt64(2))
 		case protoreflect.DoubleKind:
 			r.Set(fd, protoreflect.ValueOfFloat64(1))
 		case protoreflect.FloatKind:

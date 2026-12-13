@@ -30,6 +30,7 @@ type filterCaps struct {
 	orders []api.BrowseOrder
 	years  yearUnit
 	// facets 可选维度 (显示顺序); 每个都必须有 filterFacetDim (取值清单走 top-facets, 匹配走同一个下游维度)。
+	// ⭐ 详情页可点的维度必须都在这里 (detail 包的测试按 FilterFacetFields 核对)。
 	facets []api.FacetField
 	// completion 能按完结状态筛 (下游表有 is_completed 列)。
 	completion bool
@@ -73,7 +74,7 @@ var browseFilterCaps = map[api.MediaType]filterCaps{
 		years:  yearsByYear,
 		facets: []api.FacetField{api.FacetFieldStudio, api.FacetFieldSeries},
 	},
-	// clip 不给维度: 出演几乎都是同一个人, 按它筛没有区分度 (by-facet 与作品页的出演链接照旧)。
+	// clip 不给维度: 出演几乎都是同一个人, 按它筛没有区分度 (作品页也因此不出出演; by-facet 照旧收)。
 	api.MediaTypeClip: {
 		orders: []api.BrowseOrder{api.BrowseOrderAddedDesc},
 		years:  yearsNone,
@@ -96,10 +97,11 @@ var browseOrderLabels = map[api.BrowseOrder]string{
 	api.BrowseOrderRatingDesc:  "评分最高",
 }
 
-// 组合筛选请求的数量上限 (与契约的 maxItems 相同)。
+// 组合筛选请求的数量上限 (与契约的 maxItems / maxLength 相同)。
 const (
 	maxFilterYears   = 50
 	maxFilterDecades = 20
+	maxFilterFacets  = 8
 	maxFilterValue   = 255
 )
 
@@ -110,6 +112,13 @@ func filterCapsOf(mt api.MediaType) (filterCaps, error) {
 		return filterCaps{}, shared.BadRequest(fmt.Sprintf("%s 没有组合筛选 (支持 anime / movie / drama / av / uraanime / threed / clip)", mt))
 	}
 	return c, nil
+}
+
+// FilterFacetFields 这一类的组合筛选收哪些维度 (browseFilterCaps 的 facets, 显示顺序); 没有组合筛选的类型 ok = false。
+// 给别的包核对「可点的维度都能带进组合筛选」用 (详情页的测试), ⛔ 不另抄一份清单。
+func FilterFacetFields(mt api.MediaType) ([]api.FacetField, bool) {
+	c, ok := browseFilterCaps[mt]
+	return slices.Clone(c.facets), ok
 }
 
 // filterOf 校验请求并翻成下游的条件。不合法一律 400, ⛔ 不静默取一边、不回落默认值。
@@ -145,12 +154,8 @@ func (c filterCaps) filterOf(mt api.MediaType, in *api.BrowseQueryInput) (*facet
 	}
 	out.Years, out.YearUnknown = years, isTrue(in.YearUnknown)
 
-	if in.Facet != nil {
-		dim, value, err := c.facetOf(mt, *in.Facet)
-		if err != nil {
-			return nil, err
-		}
-		out.Dim, out.Value = dim, value
+	if out.Facets, err = c.facetsOf(mt, deref(in.Facets)); err != nil {
+		return nil, err
 	}
 
 	if in.IsCompleted != nil {
@@ -169,8 +174,9 @@ func (c filterCaps) filterOf(mt api.MediaType, in *api.BrowseQueryInput) (*facet
 // 一页的项不是同一种东西, 游标不能互通。
 //
 // 归一化 = 只要是同一个结果集就是同一个串:
-//   - 用 filterOf 翻好的下游条件 (不给 order 与给默认排序、studios[X] 与 facet{studio:X}、年代与展开后的年份都已一致)
+//   - 用 filterOf 翻好的下游条件 (不给 order 与给默认排序、studios[X] 与 facets[{studio:X}]、年代与展开后的年份都已一致)
 //   - tagIds (全部 AND)、years (任一 OR) 排序去重: 顺序与重复不改变结果
+//   - facets (全部 AND, 同一维度只有一个) 按维度排序: 顺序不改变结果
 //
 // ⚠️ 只用来比对, ⛔ 不从游标里读回条件。
 func queryKey(scope string, f *facetv1.Filter) (string, error) {
@@ -179,6 +185,12 @@ func queryKey(scope string, f *facetv1.Filter) (string, error) {
 	n.TagIds = slices.Compact(n.TagIds)
 	slices.Sort(n.Years)
 	n.Years = slices.Compact(n.Years)
+	slices.SortFunc(n.Facets, func(a, b *facetv1.FacetCondition) int {
+		if a.GetDim() != b.GetDim() {
+			return int(a.GetDim()) - int(b.GetDim())
+		}
+		return strings.Compare(a.GetValue(), b.GetValue())
+	})
 	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(n)
 	if err != nil {
 		return "", fmt.Errorf("算查询摘要失败: %w", err)
@@ -231,16 +243,38 @@ func (c filterCaps) yearsOf(mt api.MediaType, years, decades []int, unknown bool
 	return out, nil
 }
 
-// facetOf 校验维度条件, 翻成下游维度 (与 top-facets / by-facet 同一张 topFacetDim 表)。
+// facetsOf 校验维度条件列表, 翻成下游的条件 (顺序同请求; 归一化在 queryKey)。
+// 不同维度 AND; 同一维度出现两次 → 400 (一个维度只选一个值, ⛔ 不静默取一个)。
+func (c filterCaps) facetsOf(mt api.MediaType, fs []api.BrowseFacetFilter) ([]*facetv1.FacetCondition, error) {
+	if len(fs) > maxFilterFacets {
+		return nil, shared.BadRequest(fmt.Sprintf("facets 最多 %d 个, 收到 %d 个", maxFilterFacets, len(fs)))
+	}
+	out := make([]*facetv1.FacetCondition, 0, len(fs))
+	seen := make(map[api.FacetField]bool, len(fs))
+	for _, f := range fs {
+		dim, value, err := c.facetOf(mt, f)
+		if err != nil {
+			return nil, err
+		}
+		if seen[f.Field] {
+			return nil, shared.BadRequest(fmt.Sprintf("facets 里 %s 出现了不止一次 (一个维度只能选一个值)", f.Field))
+		}
+		seen[f.Field] = true
+		out = append(out, &facetv1.FacetCondition{Dim: dim, Value: value})
+	}
+	return out, nil
+}
+
+// facetOf 校验一个维度条件, 翻成下游维度 (与 top-facets / by-facet 同一张 topFacetDim 表)。
 func (c filterCaps) facetOf(mt api.MediaType, f api.BrowseFacetFilter) (facetv1.Dim, string, error) {
 	if !f.Field.Valid() {
-		return 0, "", shared.BadRequest(fmt.Sprintf("facet.field 不认识: %q (可选 %s)", f.Field, joinFields(c.facets)))
+		return 0, "", shared.BadRequest(fmt.Sprintf("facets[].field 不认识: %q (可选 %s)", f.Field, joinFields(c.facets)))
 	}
 	if !slices.Contains(c.facets, f.Field) {
 		return 0, "", shared.BadRequest(fmt.Sprintf("%s 不能按 %s 筛 (可选 %s)", mt, f.Field, joinFields(c.facets)))
 	}
 	if strings.TrimSpace(f.Value) == "" || len(f.Value) > maxFilterValue {
-		return 0, "", shared.BadRequest(fmt.Sprintf("facet.value 不能为空, 最长 %d 字节", maxFilterValue))
+		return 0, "", shared.BadRequest(fmt.Sprintf("facets[].value 不能为空, 最长 %d 字节", maxFilterValue))
 	}
 	dim, ok := filterFacetDim(mt, f.Field)
 	if !ok {
@@ -259,9 +293,10 @@ func filterFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 	return topFacetDim(mt, f)
 }
 
-// options 由下游的计数拼出筛选项 (纯函数)。names 是 tag id → 名字, 取不到的是空串。
-// 这一类能按完结状态筛而下游没给完结 / 连载的部数时返回错误 (⛔ 不当成 0 部)。
-func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, names map[int64]string) (api.BrowseFilterOptions, error) {
+// options 由下游的计数拼出筛选项 (纯函数)。names 是 tag id → 名字, 取不到的是空串;
+// valueCounts 是各个可选维度的取值个数 (facetValueCount)。
+// 这一类能按完结状态筛而下游没给完结 / 连载的部数、或缺某个维度的取值个数时返回错误 (⛔ 不当成 0)。
+func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, names map[int64]string, valueCounts map[api.FacetField]int) (api.BrowseFilterOptions, error) {
 	out := api.BrowseFilterOptions{
 		MediaType:     mt,
 		Orders:        make([]api.BrowseOrderOption, 0, len(c.orders)),
@@ -295,20 +330,26 @@ func (c filterCaps) options(mt api.MediaType, counts *facetv1.FilterCounts, name
 		out.Years = c.yearOptions(counts)
 	}
 	for _, f := range c.facets {
+		n, ok := valueCounts[f]
+		if !ok {
+			return api.BrowseFilterOptions{}, fmt.Errorf("%s 的筛选项缺维度 %s 的取值个数", mt, f)
+		}
 		out.Facets = append(out.Facets, api.BrowseFacetOption{
 			Field: f, Label: shared.FacetLabel(mt, f), Selection: api.BrowseFacetSelectionSingle,
+			ValueCount: n, MeasureWord: shared.FacetMeasureWord(mt, f),
 		})
 	}
 	return out, nil
 }
 
-// yearOptions 年份或年代的部数 (升序, 只列有作品的)。年代 = 这十年各年部数之和, 与请求里年代的展开同一个规则。
+// yearOptions 年份或年代的部数 (从新到旧, 只列有作品的)。年代 = 这十年各年部数之和, 与请求里年代的展开同一个规则。
+// 先按值汇总再排序, 不依赖下游给的年份顺序。
 func (c filterCaps) yearOptions(counts *facetv1.FilterCounts) *api.BrowseYearOptions {
 	unit := api.BrowseYearUnitYear
 	if c.years == yearsByDecade {
 		unit = api.BrowseYearUnitDecade
 	}
-	items := []api.BrowseYearOption{}
+	sum := map[int]int{}
 	for _, y := range counts.GetYears() {
 		v, n := int(y.GetYear()), int(y.GetCount())
 		if v <= 0 || n <= 0 {
@@ -317,12 +358,13 @@ func (c filterCaps) yearOptions(counts *facetv1.FilterCounts) *api.BrowseYearOpt
 		if c.years == yearsByDecade {
 			v = decadeOf(v)
 		}
-		if k := len(items) - 1; k >= 0 && items[k].Value == v {
-			items[k].Count += n
-			continue
-		}
+		sum[v] += n
+	}
+	items := make([]api.BrowseYearOption, 0, len(sum))
+	for v, n := range sum {
 		items = append(items, api.BrowseYearOption{Value: v, Count: n})
 	}
+	slices.SortFunc(items, func(a, b api.BrowseYearOption) int { return b.Value - a.Value })
 	return &api.BrowseYearOptions{Unit: unit, Items: items, UnknownYearCount: int(counts.GetUnknownYearCount())}
 }
 

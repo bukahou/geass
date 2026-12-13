@@ -1,10 +1,18 @@
 package shared
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
+	api "github.com/bukahou/geass/gen/openapi/v2"
 )
 
 // ⭐ 发售日是日期语义, DB 存 JST 当天 00:00, 转成 Timestamp 后是 UTC 前一天 15:00。
@@ -31,4 +39,32 @@ func deref(p *string) string {
 		return "<nil>"
 	}
 	return *p
+}
+
+// ⭐ 入库时刻是时刻语义: 原样给 UTC (序列化以 Z 结尾), 客户端按设备时区显示; ⛔ 不按站点时区截成日期。
+// 浏览卡片与「我的」里的卡 (history / favorite 补全) 同一出处, 两条路径都要带。
+func TestCard_入库时刻给UTC时刻(t *testing.T) {
+	at := time.Date(2026, 12, 7, 5, 36, 23, 0, time.UTC)
+	ts := timestamppb.New(at)
+	browse := CardFromClip(&clipv1.Clip{Id: 1, CreatedAt: ts})
+	mine := CardFromHistoryInfo(api.MediaTypeClip, 1, &historyv1.MediaInfo{AddedAt: ts})
+	fav := CardFromFavoriteInfo(api.MediaTypeClip, 1, &favoritev1.MediaInfo{AddedAt: ts})
+	for name, c := range map[string]api.MediaCard{"浏览": browse, "历史": mine, "收藏": fav} {
+		if c.AddedAt == nil || !c.AddedAt.Equal(at) {
+			t.Fatalf("%s: addedAt 应为 %v, 实际 %v", name, at, c.AddedAt)
+		}
+		b, err := json.Marshal(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `"addedAt":"2026-12-07T05:36:23Z"`) {
+			t.Errorf("%s: 应序列化成 UTC 的 RFC3339, 实际 %s", name, b)
+		}
+	}
+	if c := CardFromVoice(&voicev1.Voice{Id: 1, CreatedAt: ts}); c.AddedAt != nil {
+		t.Errorf("音声不给入库时刻, 实际 %v", c.AddedAt)
+	}
+	if c := CardFromClip(&clipv1.Clip{Id: 1}); c.AddedAt != nil {
+		t.Errorf("没有入库时刻时应省略, 实际 %v", c.AddedAt)
+	}
 }

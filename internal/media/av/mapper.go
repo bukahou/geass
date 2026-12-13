@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // mapper.go: GORM model ↔ proto message 双向转换。
@@ -30,7 +31,7 @@ func avToProto(a *AV) *avv1.AV {
 		// dmmCID / stillsCount 同理是内部细节, 不出契约。
 		ViewCount:     a.ViewCount,
 		FavoriteCount: a.FavoriteCount,
-		CreatedAt:     timestampOrNil(a.CreatedAt),
+		CreatedAt:     timestampOrNil(shared.DatetimeUTC(a.CreatedAt)),
 		UpdatedAt:     timestampOrNil(a.UpdatedAt),
 		TitleEn:       a.TitleEN,
 		Label:         a.Label,

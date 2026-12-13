@@ -17,6 +17,8 @@ import type { BrowseOrder } from './browseOrder';
  * ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
  * (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
  * ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+ * ⛔ facets 里同一个 field 只能出现一次 (重复 → 400); 能用哪些 field 以 filter-options 的 facets[].field 为准。
+ * ⛔ 旧字段 facet (单个维度值) 已改为 facets (维度值列表): 请求体带 facet → 400 (⛔ 不静默忽略)。
  * ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
  */
 export interface BrowseQueryInput {
@@ -40,7 +42,13 @@ export interface BrowseQueryInput {
   decades?: number[];
   /** true = 只要没有发行日的作品。false 与不给相同。 */
   yearUnknown?: boolean;
-  facet?: BrowseFacetFilter;
+  /**
+     * 维度值, 不同字段同时满足 (AND); 每一项的匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+     * 同一个 field 只能出现一次 (一个维度选一个值, 见 filter-options 的 facets[].selection), 重复 → 400。
+     * 顺序不影响结果, 也不影响 cursor 的查询摘要。空数组与不给相同 (不按维度筛)。
+     * @maxItems 8
+     */
+  facets?: BrowseFacetFilter[];
   /** true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。 */
   isCompleted?: boolean;
   /**

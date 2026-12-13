@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -110,6 +111,10 @@ func ptr[T any](v T) *T { return &v }
 // 不合法的一律 400, ⛔ 不静默取一边、不回落默认值。
 func Test组合筛选_不合法的条件400(t *testing.T) {
 	many := make([]int64, maxFacetTags+1)
+	manyFacets := make([]api.BrowseFacetFilter, maxFilterFacets+1)
+	for i := range manyFacets {
+		manyFacets[i] = api.BrowseFacetFilter{Field: api.FacetFieldMaker, Value: "x"}
+	}
 	cases := []struct {
 		name string
 		mt   api.MediaType
@@ -128,15 +133,20 @@ func Test组合筛选_不合法的条件400(t *testing.T) {
 		{"年份不合法", api.MediaTypeAv, api.BrowseQueryInput{Years: &[]int{0}}},
 		{"clip 不能按年份筛", api.MediaTypeClip, api.BrowseQueryInput{Years: &[]int{2026}}},
 		{"clip 不能按年份未知筛", api.MediaTypeClip, api.BrowseQueryInput{YearUnknown: ptr(true)}},
-		{"不认识的维度", api.MediaTypeAv, api.BrowseQueryInput{Facet: &api.BrowseFacetFilter{Field: "brand", Value: "x"}}},
-		{"这一类没有的维度", api.MediaTypeAv, api.BrowseQueryInput{Facet: &api.BrowseFacetFilter{Field: api.FacetFieldDirector, Value: "x"}}},
-		{"题材不走维度", api.MediaTypeAv, api.BrowseQueryInput{Facet: &api.BrowseFacetFilter{Field: api.FacetFieldTag, Value: "1"}}},
-		{"维度值为空", api.MediaTypeAv, api.BrowseQueryInput{Facet: &api.BrowseFacetFilter{Field: api.FacetFieldMaker, Value: " "}}},
-		{"clip 不再收出演", api.MediaTypeClip, api.BrowseQueryInput{Facet: &api.BrowseFacetFilter{Field: api.FacetFieldActor, Value: "x"}}},
+		{"不认识的维度", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: "brand", Value: "x"}}}},
+		{"这一类没有的维度", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldDirector, Value: "x"}}}},
+		{"题材不走维度", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldTag, Value: "1"}}}},
+		{"维度值为空", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: " "}}}},
+		{"clip 不再收出演", api.MediaTypeClip, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldActor, Value: "x"}}}},
 		{"av 不能按完结状态筛", api.MediaTypeAv, api.BrowseQueryInput{IsCompleted: ptr(true)}},
 		{"movie 不能按完结状态筛 (false 也不行)", api.MediaTypeMovie, api.BrowseQueryInput{IsCompleted: ptr(false)}},
 		{"anime 按单年筛, 不收年代", api.MediaTypeAnime, api.BrowseQueryInput{Decades: &[]int{1990}}},
-		{"anime 没有导演维度", api.MediaTypeAnime, api.BrowseQueryInput{Facet: &api.BrowseFacetFilter{Field: api.FacetFieldDirector, Value: "x"}}},
+		{"anime 没有导演维度", api.MediaTypeAnime, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldDirector, Value: "x"}}}},
+		{"同一维度两次", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "S1"}, {Field: api.FacetFieldActress, Value: "a"}, {Field: api.FacetFieldMaker, Value: "S2"}}}},
+		{"同一维度两次 (值相同也不行)", api.MediaTypeMovie, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldCountry, Value: "US"}, {Field: api.FacetFieldCountry, Value: "US"}}}},
+		{"第二个维度这一类没有", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "S1"}, {Field: api.FacetFieldStudio, Value: "x"}}}},
+		{"第二个维度值为空", api.MediaTypeAv, api.BrowseQueryInput{Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldMaker, Value: "S1"}, {Field: api.FacetFieldLabel, Value: ""}}}},
+		{"维度超过上限", api.MediaTypeAv, api.BrowseQueryInput{Facets: &manyFacets}},
 	}
 	for _, c := range cases {
 		_, err := browseFilterCaps[c.mt].filterOf(c.mt, &c.in)
@@ -150,7 +160,7 @@ func Test组合筛选_不合法的条件400(t *testing.T) {
 func Test组合筛选_条件送下游(t *testing.T) {
 	f, err := browseFilterCaps[api.MediaTypeMovie].filterOf(api.MediaTypeMovie, &api.BrowseQueryInput{
 		Decades: &[]int{1990, 2020}, TagIds: &[]int64{3, 3, 5},
-		Facet: &api.BrowseFacetFilter{Field: api.FacetFieldCountry, Value: "US"},
+		Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldCountry, Value: "US"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -161,18 +171,36 @@ func Test组合筛选_条件送下游(t *testing.T) {
 	if len(f.GetYears()) != 20 || f.GetYears()[0] != 1990 || f.GetYears()[9] != 1999 || f.GetYears()[19] != 2029 {
 		t.Errorf("年代应展开成 1990–1999 与 2020–2029, 实际 %v", f.GetYears())
 	}
-	if f.GetDim() != facetv1.Dim_DIM_COUNTRY || f.GetValue() != "US" || len(f.GetTagIds()) != 3 {
+	if fs := f.GetFacets(); len(fs) != 1 || fs[0].GetDim() != facetv1.Dim_DIM_COUNTRY || fs[0].GetValue() != "US" || len(f.GetTagIds()) != 3 {
 		t.Errorf("维度 / 题材送错: %+v", f)
 	}
 	f, err = browseFilterCaps[api.MediaTypeAv].filterOf(api.MediaTypeAv, &api.BrowseQueryInput{
 		Order: ptr(api.BrowseOrderReleaseDesc), NoTags: ptr(true), YearUnknown: ptr(true),
-		Facet: &api.BrowseFacetFilter{Field: api.FacetFieldLabel, Value: "SODstar"},
+		Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldLabel, Value: "SODstar"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.GetSort() != facetv1.Sort_SORT_RELEASE_DESC || !f.GetNoTags() || !f.GetYearUnknown() || f.GetDim() != facetv1.Dim_DIM_LABEL || f.GetValue() != "SODstar" {
+	if fs := f.GetFacets(); f.GetSort() != facetv1.Sort_SORT_RELEASE_DESC || !f.GetNoTags() || !f.GetYearUnknown() ||
+		len(fs) != 1 || fs[0].GetDim() != facetv1.Dim_DIM_LABEL || fs[0].GetValue() != "SODstar" {
 		t.Errorf("条件送错: %+v", f)
+	}
+	// 不同维度同时给: 全部送下游 (顺序同请求), 每个翻成下游维度
+	f, err = browseFilterCaps[api.MediaTypeAv].filterOf(api.MediaTypeAv, &api.BrowseQueryInput{
+		Facets: &[]api.BrowseFacetFilter{{Field: api.FacetFieldActress, Value: "A"}, {Field: api.FacetFieldMaker, Value: "S1"}, {Field: api.FacetFieldLabel, Value: "L"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFacets := []*facetv1.FacetCondition{{Dim: facetv1.Dim_DIM_ACTRESS, Value: "A"}, {Dim: facetv1.Dim_DIM_MAKER, Value: "S1"}, {Dim: facetv1.Dim_DIM_LABEL, Value: "L"}}
+	if fs := f.GetFacets(); len(fs) != len(wantFacets) {
+		t.Errorf("三个维度应全部送下游, 实际 %+v", fs)
+	} else {
+		for i := range fs {
+			if !proto.Equal(fs[i], wantFacets[i]) {
+				t.Errorf("第 %d 个维度应 %+v, 实际 %+v", i, wantFacets[i], fs[i])
+			}
+		}
 	}
 	// false 与不给相同 (不加条件), 不算与另一边互斥
 	if _, err := browseFilterCaps[api.MediaTypeAv].filterOf(api.MediaTypeAv, &api.BrowseQueryInput{
@@ -204,9 +232,13 @@ func Test筛选项_由计数拼出(t *testing.T) {
 		UnknownYearCount: 3,
 	}
 	names := map[int64]string{5: "犯罪"}
+	valueCounts := map[api.FacetField]int{
+		api.FacetFieldDirector: 114, api.FacetFieldActor: 557, api.FacetFieldCountry: 15, api.FacetFieldStudio: 70,
+		api.FacetFieldActress: 300, api.FacetFieldMaker: 40, api.FacetFieldLabel: 30, api.FacetFieldSeries: 20,
+	}
 	options := func(mt api.MediaType, counts *facetv1.FilterCounts) api.BrowseFilterOptions {
 		t.Helper()
-		o, err := browseFilterCaps[mt].options(mt, counts, names)
+		o, err := browseFilterCaps[mt].options(mt, counts, names, valueCounts)
 		if err != nil {
 			t.Fatalf("%s: %v", mt, err)
 		}
@@ -216,7 +248,8 @@ func Test筛选项_由计数拼出(t *testing.T) {
 	if movie.Years == nil || movie.Years.Unit != api.BrowseYearUnitDecade {
 		t.Fatalf("movie 应按年代, 实际 %+v", movie.Years)
 	}
-	wantDecades := []api.BrowseYearOption{{Value: 1970, Count: 1}, {Value: 1990, Count: 3}, {Value: 2020, Count: 19}}
+	// 从新到旧
+	wantDecades := []api.BrowseYearOption{{Value: 2020, Count: 19}, {Value: 1990, Count: 3}, {Value: 1970, Count: 1}}
 	if !slices.Equal(movie.Years.Items, wantDecades) || movie.Years.UnknownYearCount != 3 {
 		t.Errorf("年代应 %v (未知 3), 实际 %v (未知 %d)", wantDecades, movie.Years.Items, movie.Years.UnknownYearCount)
 	}
@@ -229,13 +262,35 @@ func Test筛选项_由计数拼出(t *testing.T) {
 	if len(movie.Facets) != 3 || movie.Facets[0].Selection != api.BrowseFacetSelectionSingle || movie.Facets[0].Label != "导演" {
 		t.Errorf("维度不对: %+v", movie.Facets)
 	}
+	wantMovieFacets := []api.BrowseFacetOption{
+		{Field: api.FacetFieldDirector, Label: "导演", Selection: api.BrowseFacetSelectionSingle, ValueCount: 114, MeasureWord: "位"},
+		{Field: api.FacetFieldActor, Label: "主演", Selection: api.BrowseFacetSelectionSingle, ValueCount: 557, MeasureWord: "位"},
+		{Field: api.FacetFieldCountry, Label: "国家/地区", Selection: api.BrowseFacetSelectionSingle, ValueCount: 15, MeasureWord: "个"},
+	}
+	if !slices.Equal(movie.Facets, wantMovieFacets) {
+		t.Errorf("维度的取值个数 / 量词应 %+v, 实际 %+v", wantMovieFacets, movie.Facets)
+	}
+	// 缺某个维度的取值个数时报错 (⛔ 不当成 0 个)
+	if _, err := browseFilterCaps[api.MediaTypeMovie].options(api.MediaTypeMovie, counts, names, map[api.FacetField]int{api.FacetFieldDirector: 1}); err == nil {
+		t.Error("缺维度取值个数时应报错")
+	}
 
 	if movie.Completion != nil {
 		t.Errorf("movie 不该有完结状态项, 实际 %+v", movie.Completion)
 	}
 	av := options(api.MediaTypeAv, counts)
-	if av.Years == nil || av.Years.Unit != api.BrowseYearUnitYear || len(av.Years.Items) != 5 || av.Years.Items[4] != (api.BrowseYearOption{Value: 2026, Count: 15}) {
-		t.Errorf("av 应按单年原样给, 实际 %+v", av.Years)
+	wantYears := []api.BrowseYearOption{{Value: 2026, Count: 15}, {Value: 2020, Count: 4}, {Value: 1999, Count: 2}, {Value: 1990, Count: 1}, {Value: 1972, Count: 1}}
+	if av.Years == nil || av.Years.Unit != api.BrowseYearUnitYear || !slices.Equal(av.Years.Items, wantYears) {
+		t.Errorf("av 应按单年从新到旧给 %v, 实际 %+v", wantYears, av.Years)
+	}
+	// 下游给的年份顺序不影响结果 (倒着给也是从新到旧)
+	reversed := proto.Clone(counts).(*facetv1.FilterCounts)
+	slices.Reverse(reversed.Years)
+	if o := options(api.MediaTypeAv, reversed); !slices.Equal(o.Years.Items, wantYears) {
+		t.Errorf("下游年份倒序时也应从新到旧, 实际 %+v", o.Years.Items)
+	}
+	if o := options(api.MediaTypeMovie, reversed); !slices.Equal(o.Years.Items, wantDecades) {
+		t.Errorf("下游年份倒序时年代也应从新到旧, 实际 %+v", o.Years.Items)
 	}
 	clip := options(api.MediaTypeClip, counts)
 	if clip.Years != nil {
@@ -257,7 +312,7 @@ func Test筛选项_由计数拼出(t *testing.T) {
 		if o.Completion == nil || !slices.Equal(*o.Completion, want) {
 			t.Errorf("%s 完结状态应 %v, 实际 %v", mt, want, o.Completion)
 		}
-		if _, err := browseFilterCaps[mt].options(mt, counts, names); err == nil {
+		if _, err := browseFilterCaps[mt].options(mt, counts, names, valueCounts); err == nil {
 			t.Errorf("%s: 下游没给完结部数时应报错", mt)
 		}
 	}
@@ -458,18 +513,27 @@ func Test组合筛选_每类走自己的下游(t *testing.T) {
 	h := filterHandler(spy)
 	for mt, c := range browseFilterCaps {
 		spy.got = nil
+		// 这一类的全部维度同时给 (每个一个值): 都要送到下游
 		in := api.BrowseQueryInput{Limit: ptr(2)}
-		want := ""
-		if len(c.facets) > 0 {
-			in.Facet, want = &api.BrowseFacetFilter{Field: c.facets[0], Value: "v"}, "v"
+		fs := make([]api.BrowseFacetFilter, 0, len(c.facets))
+		for i, f := range c.facets {
+			fs = append(fs, api.BrowseFacetFilter{Field: f, Value: fmt.Sprintf("v%d", i)})
 		}
+		in.Facets = &fs
 		resp, err := h.QueryBrowseByType(adultCtx(), api.QueryBrowseByTypeRequestObject{MediaType: mt, Body: &in})
 		if err != nil {
 			t.Fatalf("%s: %v", mt, err)
 		}
 		page := api.MediaCardPage(resp.(api.QueryBrowseByType200JSONResponse))
-		if spy.got == nil || spy.got.GetValue() != want {
-			t.Errorf("%s: 下游没收到条件 %+v", mt, spy.got)
+		if spy.got == nil || len(spy.got.GetFacets()) != len(c.facets) {
+			t.Errorf("%s: 下游应收到 %d 个维度条件, 实际 %+v", mt, len(c.facets), spy.got)
+		} else {
+			for i, got := range spy.got.GetFacets() {
+				dim, _ := filterFacetDim(mt, c.facets[i])
+				if got.GetDim() != dim || got.GetValue() != fmt.Sprintf("v%d", i) {
+					t.Errorf("%s: 第 %d 个维度应是 %v=v%d, 实际 %+v", mt, i, dim, i, got)
+				}
+			}
 		}
 		if len(page.Items) != 2 || page.Total == nil || *page.Total != 37 || page.NextCursor == nil {
 			t.Errorf("%s: 应 2 张、total 37、有下一页, 实际 %+v", mt, page)

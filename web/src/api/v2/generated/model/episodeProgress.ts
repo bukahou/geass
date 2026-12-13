@@ -12,6 +12,7 @@
 
 /**
  * 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+ * ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
  * ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
  * 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
  * 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。

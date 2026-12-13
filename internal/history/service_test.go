@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"sort"
 	"testing"
 	"time"
@@ -98,6 +99,18 @@ func (m *memRepo) ListByUserAndMedia(_ context.Context, userID binuuid.ID, media
 	hits := []*History{}
 	for _, r := range m.rows {
 		if r.UserID == userID && r.MediaType == mediaType && r.MediaID == mediaID {
+			c := *r
+			hits = append(hits, &c)
+		}
+	}
+	m.latestFirst(hits)
+	return hits, nil
+}
+
+func (m *memRepo) ListByUserAndMedias(_ context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*History, error) {
+	hits := []*History{}
+	for _, r := range m.rows {
+		if r.UserID == userID && r.MediaType == mediaType && slices.Contains(mediaIDs, r.MediaID) {
 			c := *r
 			hits = append(hits, &c)
 		}

@@ -11,6 +11,7 @@
 package library
 
 import (
+	"slices"
 	"time"
 
 	"github.com/bukahou/geass/pkg/binuuid"
@@ -71,16 +72,39 @@ var validMediaTypes = map[string]bool{
 // IsValidMediaType 检查 mediaType 是否在白名单。
 func IsValidMediaType(mt string) bool { return validMediaTypes[mt] }
 
-// 追番只对【多集资源】有意义 —— 电影、专辑、音声 (每集是独立的一部) 没有"下一集"可追。
+// 追番只对【会出新一集】的资源有意义 —— 动画、剧集。
+//   - 电影、专辑、音声 (每集是独立的一部) 没有"下一集"可追
+//   - 私密类型只收藏不追: 里番一卷一部、短剧几乎全是单集、3D 只有极少数多集, 没有可提醒的「新一集」
 //
 // ⚠️ 挡在这里而不是让它写进去: 追一部电影之后, 案头的"更新了"永远不会
 // 为它出现任何东西 —— 那是一个静默失效的按钮, 比报错难查得多。
+// ⭐ 列表 (在追 / 更新了 / 内置「在追」片单) 也按这一条过滤: 规则收紧前写进去的记录不再出现,
+// 否则作品页不给「在追」按钮 (canFollow=false), 它们会一直挂在清单里、在作品页上取消不掉。
 var followableTypes = map[string]bool{
-	"anime": true, "drama": true, "ura_anime": true, "threed": true, "clip": true,
+	"anime": true, "drama": true,
 }
 
 // IsFollowable 报告某类型能否被"追"。
 func IsFollowable(mt string) bool { return followableTypes[mt] }
+
+// followableOf 类型集合里可追的那些 (顺序不变); types 为空 (= 不按类型过滤) 时给全部可追类型 (按名字排序)。
+func followableOf(types []string) []string {
+	if len(types) == 0 {
+		out := make([]string, 0, len(followableTypes))
+		for t := range followableTypes {
+			out = append(out, t)
+		}
+		slices.Sort(out)
+		return out
+	}
+	out := make([]string, 0, len(types))
+	for _, t := range types {
+		if IsFollowable(t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
 
 // 片单的两个域 —— 歌单在音乐 tab, 片单在片库 tab, 是两个页面。
 const (

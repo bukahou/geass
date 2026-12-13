@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // mapper.go: GORM model ↔ proto message 转换。
@@ -26,7 +27,7 @@ func clipToProto(c *Clip) *clipv1.Clip {
 		ReleaseDate:   timestampOrNil(c.ReleaseDate),
 		ViewCount:     c.ViewCount,
 		FavoriteCount: c.FavoriteCount,
-		CreatedAt:     timestampOrNil(c.CreatedAt),
+		CreatedAt:     timestampOrNil(shared.DatetimeUTC(c.CreatedAt)),
 		UpdatedAt:     timestampOrNil(c.UpdatedAt),
 		IsAmateur:     c.Maker == "", // 派生: maker 空 = 网友自制
 	}

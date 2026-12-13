@@ -57,6 +57,7 @@ func mediaInfoToProto(info *client.MediaInfo) *favoritev1.MediaInfo {
 		MediaType:       info.MediaType,
 		BackdropUrl:     info.BackdropURL,
 		ReleaseDate:     info.Meta.ReleaseDate,
+		AddedAt:         info.Meta.AddedAt,
 		Rating:          info.Meta.Rating,
 		TotalEpisodes:   info.Meta.TotalEpisodes,
 		IsCompleted:     info.Meta.IsCompleted,

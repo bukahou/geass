@@ -45,6 +45,9 @@ type Service interface {
 	GetProgress(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, error)
 	// GetProgressWithEpisodes 同 GetProgress, 另给出这部作品每一集的进度 (每集一条, 集号升序); 没有记录返回 ErrHistoryNotFound
 	GetProgressWithEpisodes(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*HistoryView, []*History, error)
+	// ListLatestByMedias 几部作品各自最近播放的那一行 (与 GetProgress 同一取法), 顺序同 mediaIDs (重复的只算一次);
+	// 没有记录的作品不在结果里。不补媒体信息。
+	ListLatestByMedias(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*History, error)
 	// GetAnimeEpisodeProgress 取 anime 某一集; 没有记录返回 ErrHistoryNotFound
 	GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error)
 
@@ -135,6 +138,28 @@ func (s *service) GetProgressWithEpisodes(ctx context.Context, userID binuuid.ID
 		return nil, nil, err
 	}
 	return view, latestPerEpisode(rows), nil
+}
+
+func (s *service) ListLatestByMedias(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*History, error) {
+	rows, err := s.repo.ListByUserAndMedias(ctx, userID, mediaType, mediaIDs)
+	if err != nil {
+		return nil, err
+	}
+	// rows 已按 latestFirst 排序: 每部作品第一次出现的那行就是它最近播放的那一行
+	latest := make(map[int64]*History, len(mediaIDs))
+	for _, h := range rows {
+		if _, ok := latest[h.MediaID]; !ok {
+			latest[h.MediaID] = h
+		}
+	}
+	out := make([]*History, 0, len(latest))
+	for _, id := range mediaIDs {
+		if h, ok := latest[id]; ok {
+			out = append(out, h)
+			delete(latest, id) // 请求里重复的 id 只出一次
+		}
+	}
+	return out, nil
 }
 
 // latestPerEpisode 每集留一行 (rows 已按 latestFirst 排序, 同一集的重复行取最近播放的那行,

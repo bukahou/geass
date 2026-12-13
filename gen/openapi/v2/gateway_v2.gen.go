@@ -706,8 +706,10 @@ type AnimeQueryV2Input struct {
 	// Decades 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
 	Decades *[]int `json:"decades,omitempty"`
 
-	// Facet 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
-	Facet *BrowseFacetFilter `json:"facet,omitempty"`
+	// Facets 维度值, 不同字段同时满足 (AND); 每一项的匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+	// 同一个 field 只能出现一次 (一个维度选一个值, 见 filter-options 的 facets[].selection), 重复 → 400。
+	// 顺序不影响结果, 也不影响 cursor 的查询摘要。空数组与不给相同 (不按维度筛)。
+	Facets *[]BrowseFacetFilter `json:"facets,omitempty"`
 
 	// IsCompleted true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
 	IsCompleted *bool `json:"isCompleted,omitempty"`
@@ -721,8 +723,8 @@ type AnimeQueryV2Input struct {
 	// 这一类能用哪几种以 filter-options 的 orders 为准。
 	Order *BrowseOrder `json:"order,omitempty"`
 
-	// Studios ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
-	// 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+	// Studios ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facets 里的 {field: studio}。
+	// 等价于 facets: [{field: studio, value: studios[0]}]; 多于一个、或 facets 里也有 studio → 400。空数组 = 不给。
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Studios *[]string `json:"studios,omitempty"`
 
@@ -808,13 +810,13 @@ type BrowseCompletionOption struct {
 	Label string `json:"label"`
 }
 
-// BrowseFacetFilter 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+// BrowseFacetFilter 一个维度值 (BrowseQueryInput.facets 的一项), 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
 type BrowseFacetFilter struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -845,7 +847,7 @@ type BrowseFacetOption struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -870,12 +872,20 @@ type BrowseFacetOption struct {
 	// ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
 	Label string `json:"label"`
 
-	// Selection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+	// MeasureWord 这个维度的量词, 用来拼「共 111 位主演」这类文案: 主演 / 导演 / 出演 =「位」, 厂牌 / 制作 / 工作室 =「家」,
+	// 品牌 / 社团 / 系列 / 国家/地区 =「个」。⭐ 与 label 同一张叫法表 (服务端), 客户端照用, ⛔ 不按 field 自己配。
+	MeasureWord string `json:"measureWord"`
+
+	// Selection single = 这个维度只能选一个值 (query 的 facets 里这个 field 只能出现一次; 不同维度可以同时选) · multi = 可多选 (目前没有维度是多选)。
 	// ⭐ 命名 schema 的理由同 BrowseYearUnit。
 	Selection BrowseFacetSelection `json:"selection"`
+
+	// ValueCount 这一类在这个维度上一共有几个取值 (几位主演 / 几家厂牌 / 几个系列), 按这一类全部作品算, ⛔ 不随当前筛选条件变。
+	// ⭐ 等于把 /browse/{mediaType}/top-facets (同一 field) 按 nextCursor 一页页取完的条数 —— 目录页标题与列表一致。
+	ValueCount int `json:"valueCount"`
 }
 
-// BrowseFacetSelection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+// BrowseFacetSelection single = 这个维度只能选一个值 (query 的 facets 里这个 field 只能出现一次; 不同维度可以同时选) · multi = 可多选 (目前没有维度是多选)。
 // ⭐ 命名 schema 的理由同 BrowseYearUnit。
 type BrowseFacetSelection string
 
@@ -972,6 +982,8 @@ type BrowseOrderOption struct {
 // ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
 // (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
 // ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+// ⛔ facets 里同一个 field 只能出现一次 (重复 → 400); 能用哪些 field 以 filter-options 的 facets[].field 为准。
+// ⛔ 旧字段 facet (单个维度值) 已改为 facets (维度值列表): 请求体带 facet → 400 (⛔ 不静默忽略)。
 // ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
 type BrowseQueryInput struct {
 	// Cursor 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
@@ -980,8 +992,10 @@ type BrowseQueryInput struct {
 	// Decades 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
 	Decades *[]int `json:"decades,omitempty"`
 
-	// Facet 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
-	Facet *BrowseFacetFilter `json:"facet,omitempty"`
+	// Facets 维度值, 不同字段同时满足 (AND); 每一项的匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+	// 同一个 field 只能出现一次 (一个维度选一个值, 见 filter-options 的 facets[].selection), 重复 → 400。
+	// 顺序不影响结果, 也不影响 cursor 的查询摘要。空数组与不给相同 (不按维度筛)。
+	Facets *[]BrowseFacetFilter `json:"facets,omitempty"`
 
 	// IsCompleted true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
 	IsCompleted *bool `json:"isCompleted,omitempty"`
@@ -1022,14 +1036,14 @@ type BrowseYearOption struct {
 
 // BrowseYearOptions 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
 type BrowseYearOptions struct {
-	// Items 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
+	// Items 从新到旧 (value 降序), 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
 	Items []BrowseYearOption `json:"items"`
 
 	// Unit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
 	// ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
 	Unit BrowseYearUnit `json:"unit"`
 
-	// UnknownYearCount 没有发行日的部数 (0 也给)。
+	// UnknownYearCount 没有发行日的部数 (0 也给); 「年份不明」单列, 不在 items 里。
 	UnknownYearCount int `json:"unknownYearCount"`
 }
 
@@ -1083,7 +1097,7 @@ type Credit struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -1123,12 +1137,16 @@ type DayCount struct {
 // 去打 /browse/by-facet。
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
 // 新类型上线时客户端零改动。
+// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 详情里可点的维度 —— facets[].field、
+//
+//	info[].facetField、credits[].facetField (tag 走 tagIds, 另算) —— 都是这一类组合筛选 (query) 收的 field
+//	(filter-options 的 facets[].field; 服务端测试核对): 点了也可以直接带进 query 的 facets。
 type DetailFacet struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -1150,7 +1168,7 @@ type DetailFacet struct {
 	Field FacetField `json:"field"`
 
 	// Label 展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
-	// (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」, studio: anime「工作室」/ threed「社团」)。
+	// (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, studio: anime「工作室」/ threed「社团」)。
 	Label string `json:"label"`
 
 	// Value 展示用文本; 多值时是第一个
@@ -1165,13 +1183,14 @@ type DetailFacet struct {
 // · titleOriginal 原名 · titleJp 日文名 · titleEn 英文名
 // · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
 // · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
-// · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
+// · episodes 集数 (两集以上才出, 所有类型同一规则; 连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
 // · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
 // · code 番号 (av) · volume 卷号 (uraanime)
+// · actor 目前没有类型出这一行 (短剧不再给出演; 取值保留, 已装的客户端认得它)
 // · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
 //
 //	同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
-//	studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
+//	studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 type DetailInfoKey string
 
 // DetailInfoKind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -1186,7 +1205,7 @@ type DetailInfoRow struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -1215,12 +1234,13 @@ type DetailInfoRow struct {
 	// · titleOriginal 原名 · titleJp 日文名 · titleEn 英文名
 	// · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
 	// · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
-	// · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
+	// · episodes 集数 (两集以上才出, 所有类型同一规则; 连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
 	// · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
 	// · code 番号 (av) · volume 卷号 (uraanime)
+	// · actor 目前没有类型出这一行 (短剧不再给出演; 取值保留, 已装的客户端认得它)
 	// · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
 	//   同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
-	//   studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
+	//   studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 	Key DetailInfoKey `json:"key"`
 
 	// Kind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -1349,6 +1369,7 @@ type Episode struct {
 	Lyrics *string `json:"lyrics,omitempty"`
 
 	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
 	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
 	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
 	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
@@ -1364,6 +1385,7 @@ type Episode struct {
 }
 
 // EpisodeProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+// ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
 // ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
 // 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
 // 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
@@ -1402,7 +1424,7 @@ type Facet struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -1485,7 +1507,7 @@ type Facet struct {
 // 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 //
 // ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 // 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 // (value 是库里的原串, 原样交给 by-facet field=label)。
 // 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -1538,7 +1560,7 @@ type FacetTotal struct {
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
 	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
-	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facets[].field);
 	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
 	// (value 是库里的原串, 原样交给 by-facet field=label)。
 	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
@@ -1710,6 +1732,15 @@ type LyricsFormat string
 // MediaCard ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
 // 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
 type MediaCard struct {
+	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
+	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
+	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
+	// ⚠️ 与 releaseDate 不同: releaseDate 是纯日期 (按 JST 解释), 这里是带时区的时刻。
+	AddedAt *time.Time `json:"addedAt,omitempty"`
+
 	// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
 	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
 	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
@@ -1814,6 +1845,14 @@ type MediaCard struct {
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
 
+	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
+	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+	// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+	MyProgress *EpisodeProgress `json:"myProgress,omitempty"`
+
 	// Rating 0–10, 一位小数
 	Rating *float64 `json:"rating,omitempty"`
 
@@ -1882,7 +1921,7 @@ type MediaDetail struct {
 	Card MediaCard `json:"card"`
 
 	// Credits 演职员 (动画是工作室与导演)。⭐ 一人多职由后端合成一条, 顺序由后端定
-	// (工作室 → 导演 → 编剧 → 主演)。没有就省略。
+	// (工作室 → 导演 → 编剧 → 主演)。没有就省略 (clip 不给: 短剧不显示出演)。
 	Credits     *[]Credit `json:"credits,omitempty"`
 	Description *string   `json:"description,omitempty"`
 
@@ -1929,6 +1968,8 @@ type MediaDetail struct {
 	// Volumes 同一系列的全部各卷 (卷号正序, 含本卷), 卡片同列表。只有 uraanime / threed / voice、且这个系列有两卷 (集) 以上时给。
 	// ⭐ /browse/{uraanime|threed|voice}/{id}/related 都不出「同一系列」那一组 —— 同系列只在这里给。
 	// ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
+	// ⭐ uraanime 的每一卷带 myProgress (我看这一卷的观看状态, 形状同 episodes[].myProgress): 只在登录且这一卷有观看记录时带;
+	//   访客、取不到观看记录时每一卷都不带 (⛔ 不是「进度 0」)。threed / voice 的各卷不带。
 	Volumes *[]MediaCard `json:"volumes,omitempty"`
 }
 
@@ -2044,7 +2085,7 @@ type MyMediaState struct {
 	// 取不到 (favorite 调用失败) 时缺失 —— 客户端按「不显示」处理。与 canFollow 同一模式。
 	CanFavorite *bool `json:"canFavorite,omitempty"`
 
-	// CanFollow 这部作品能不能「追」(只有多集资源可追, 规则在 library 服务)。
+	// CanFollow 这部作品能不能「追」(规则在 library 服务: 目前只有 anime / drama 可追; 私密类型只收藏不追)。
 	// ⭐ 客户端据此决定显不显示「在追」按钮, ⛔ 不要自己维护一份可追类型清单。
 	// 取不到 (library 调用失败) 时缺失 —— 客户端按「不显示」处理。
 	CanFollow *bool `json:"canFollow,omitempty"`
@@ -2395,6 +2436,15 @@ type SongLyrics struct {
 
 // SpotlightCard defines model for SpotlightCard.
 type SpotlightCard struct {
+	// AddedAt 入库时刻 (写进库的那一刻), RFC3339, 后端统一给 UTC (以 Z 结尾); 客户端按设备时区格式化 (如「12-07 入库」)。
+	// ⭐ 七类视频 (anime / movie / drama / av / uraanime / threed / clip) 一律给; 其余类型 (voice / album / song …) 省略。
+	// ⭐ 所有出卡片的地方一律带 (各列表、作品页 card、相关作品、主打位、搜索、「我的」里的卡)。
+	// ⚠️ 不是真实入库时间的一批: anime 42 部、av 108 部、uraanime 176 部的值是同一次批量导入的时刻
+	// (anime / uraanime 2025-12-31T15:37–15:40Z、av 2025-12-31T18:30Z, 按 JST 显示是 2026-01-01 凌晨),
+	// 它们真正的入库日已不可考。要不要显示由设计稿决定。
+	// ⚠️ 与 releaseDate 不同: releaseDate 是纯日期 (按 JST 解释), 这里是带时区的时刻。
+	AddedAt *time.Time `json:"addedAt,omitempty"`
+
 	// AlbumType MediaCard.albumType —— ⛔ 【仅 album】。single 是"一首歌"而不是专辑, 客户端据此区分展示。
 	// ⚠️ ⛔ 不可用 totalEpisodes 推断: single 的曲目数全是 1,
 	// 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
@@ -2498,6 +2548,14 @@ type SpotlightCard struct {
 	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
+
+	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 同一形状也用在 uraanime 详情 volumes[] 的卡片上 (MediaCard.myProgress: 一卷的观看状态)。
+	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+	// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+	MyProgress *EpisodeProgress `json:"myProgress,omitempty"`
 
 	// Rating 0–10, 一位小数
 	Rating *float64 `json:"rating,omitempty"`
@@ -2691,7 +2749,7 @@ type UraanimeSeriesCard struct {
 	MatchedCount int `json:"matchedCount"`
 
 	// Series 系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
-	// 或作为 query 的 facet {field: series} 的 value。
+	// 或作为 query 的 facets 里 {field: series} 的 value。
 	Series string `json:"series"`
 
 	// VolumeCount 全部卷数 (与 /browse/uraanime/top-facets?field=series 的 count 同一口径)。
@@ -3524,7 +3582,7 @@ type ServerInterface interface {
 	// 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
 	// (GET /api/v2/browse/{mediaType}/filter-options)
 	GetBrowseFilterOptions(w http.ResponseWriter, r *http.Request, mediaType MediaType)
-	// 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+	// 某一类的组合筛选 (排序 / 题材 / 年份 / 维度值) —— 类型页、全部页
 	// (POST /api/v2/browse/{mediaType}/query)
 	QueryBrowseByType(w http.ResponseWriter, r *http.Request, mediaType MediaType)
 	// 某一类按评分从高到低 —— 游标翻页
@@ -10336,7 +10394,7 @@ type StrictServerInterface interface {
 	// 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
 	// (GET /api/v2/browse/{mediaType}/filter-options)
 	GetBrowseFilterOptions(ctx context.Context, request GetBrowseFilterOptionsRequestObject) (GetBrowseFilterOptionsResponseObject, error)
-	// 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+	// 某一类的组合筛选 (排序 / 题材 / 年份 / 维度值) —— 类型页、全部页
 	// (POST /api/v2/browse/{mediaType}/query)
 	QueryBrowseByType(ctx context.Context, request QueryBrowseByTypeRequestObject) (QueryBrowseByTypeResponseObject, error)
 	// 某一类按评分从高到低 —— 游标翻页

@@ -12,7 +12,7 @@
 import type { FacetField } from './facetField';
 
 /**
- * 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+ * 一个维度值 (BrowseQueryInput.facets 的一项), 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
  */
 export interface BrowseFacetFilter {
   field: FacetField;
