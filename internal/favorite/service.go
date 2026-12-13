@@ -43,6 +43,8 @@ type Service interface {
 	Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	BatchCheck(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]int64, error)
+	// ListIDsOfType 某类型里收藏了的全部作品 id; 超过 maxMarksOfType 个 → ErrTooManyMarks (⛔ 不截断)。
+	ListIDsOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]int64, error)
 }
 
 type service struct {
@@ -216,4 +218,16 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*Favorite) ([
 		views[i] = &FavoriteView{Favorite: f, MediaInfo: infos[f.MediaType][f.MediaID]}
 	}
 	return views, nil
+}
+
+func (s *service) ListIDsOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]int64, error) {
+	// 多取一个: 取满 max+1 个才说明超了
+	ids, err := s.repo.ListMediaIDsByType(ctx, userID, mediaType, maxMarksOfType+1)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) > maxMarksOfType {
+		return nil, ErrTooManyMarks
+	}
+	return ids, nil
 }

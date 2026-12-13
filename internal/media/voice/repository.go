@@ -40,6 +40,8 @@ type Repository interface {
 	ListByTagIDs(ctx context.Context, tagIDs []int64, voiceType string, offset, limit int) ([]*Voice, int64, error)
 	ListTagIDsByVoiceID(ctx context.Context, voiceID int64) ([]int64, error)
 	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
+	// ListTagPairs 这一类 (每集按自己的类型) 各集挂的标签, 每个 (集, 标签) 一行 (组合筛选的素材)。
+	ListTagPairs(ctx context.Context, voiceType string) ([]TagPair, error)
 }
 
 // omitColumns 任何查询都不读的列。
@@ -421,4 +423,17 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 		return nil, 0, err
 	}
 	return items, total, nil
+}
+
+// ListTagPairs 见接口注释。
+func (r *repository) ListTagPairs(ctx context.Context, voiceType string) ([]TagPair, error) {
+	var out []TagPair
+	err := r.db.WithContext(ctx).
+		Table("voice_tags").
+		Select("voice_tags.voice_id AS voice_id, voice_tags.tag_id AS tag_id").
+		Joins("JOIN voice ON voice.id = voice_tags.voice_id").
+		Where("voice.voice_type = ?", voiceType).
+		Order("voice_tags.voice_id ASC, voice_tags.tag_id ASC").
+		Find(&out).Error
+	return out, err
 }

@@ -13,7 +13,8 @@ type facetNaming struct {
 // 契约里 DetailInfoKey 的行名由 detail 包的测试对着这张表核对。
 // ⛔ 不要在别处再写维度的中文名或量词: 两份必然有一天不一致, 同一个维度在作品页和筛选条上叫两个名字。
 //
-// 量词空着的维度 (标签 / 歌手 / 分类 / 季度 / 作者) 不在任何一类的筛选项里, 用不到; 加进筛选项时先补上 (测试守着)。
+// 量词空着的维度 (歌手 / 分类 / 季度) 不在任何一类的筛选项里, 用不到; 加进筛选项时先补上 (测试守着)。
+// 标签与作者的量词给音声组合筛选的筛选项用 (/browse/voice/filter-options)。
 var facetNames = map[api.FacetField]facetNaming{
 	api.FacetFieldStudio:   {"工作室", "家"},
 	api.FacetFieldDirector: {"导演", "位"},
@@ -23,11 +24,11 @@ var facetNames = map[api.FacetField]facetNaming{
 	api.FacetFieldMaker:    {"厂牌", "家"},
 	api.FacetFieldLabel:    {"品牌", "个"},
 	api.FacetFieldCountry:  {"国家/地区", "个"},
-	api.FacetFieldTag:      {label: "标签"},
+	api.FacetFieldTag:      {"标签", "个"},
 	api.FacetFieldArtist:   {label: "歌手"},
 	api.FacetFieldCategory: {label: "分类"},
 	api.FacetFieldSeason:   {label: "季度"},
-	api.FacetFieldAuthor:   {label: "作者"},
+	api.FacetFieldAuthor:   {"作者", "位"},
 }
 
 // facetNamesOf 个别类型下叫法不同的维度 (整条覆盖 facetNames: 名字换了, 量词跟着名字走)。

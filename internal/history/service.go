@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sort"
 	"time"
@@ -48,6 +49,9 @@ type Service interface {
 	// ListLatestByMedias 几部作品各自最近播放的那一行 (与 GetProgress 同一取法), 顺序同 mediaIDs (重复的只算一次);
 	// 没有记录的作品不在结果里。不补媒体信息。
 	ListLatestByMedias(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*History, error)
+	// ListLatestOfType 这一类里有记录的全部作品各自最近播放的那一行 (同一取法), 最近播放在前; 不补媒体信息。
+	// 超过 maxLatestOfType 部 → ErrTooManyProgress (⛔ 不截断)。
+	ListLatestOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]*History, error)
 	// GetAnimeEpisodeProgress 取 anime 某一集; 没有记录返回 ErrHistoryNotFound
 	GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error)
 
@@ -160,6 +164,24 @@ func (s *service) ListLatestByMedias(ctx context.Context, userID binuuid.ID, med
 		}
 	}
 	return out, nil
+}
+
+// maxLatestOfType ListLatestOfType 一次最多给几部: 一类作品的全部记录一次读进内存, 要有上限 (音声全库不到一千集)。
+const maxLatestOfType = 5000
+
+// ErrTooManyProgress 这一类的记录超过 maxLatestOfType 部。
+var ErrTooManyProgress = fmt.Errorf("这一类的观看记录超过 %d 部, 不能一次全部给出", maxLatestOfType)
+
+func (s *service) ListLatestOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]*History, error) {
+	// 多取一行: 取满 max+1 行才说明超了 (与「恰好 max 部」分得开), ⛔ 不靠 total 再查一次
+	rows, _, err := s.repo.ListLatestPerMedia(ctx, userID, ListFilter{MediaTypes: []string{mediaType}}, 0, maxLatestOfType+1)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) > maxLatestOfType {
+		return nil, ErrTooManyProgress
+	}
+	return rows, nil
 }
 
 // latestPerEpisode 每集留一行 (rows 已按 latestFirst 排序, 同一集的重复行取最近播放的那行,

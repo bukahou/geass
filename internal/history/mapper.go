@@ -67,7 +67,7 @@ func episodeProgressOf(h *History) *historyv1.EpisodeProgress {
 func mediaProgressToProto(rows []*History) []*historyv1.MediaProgress {
 	out := make([]*historyv1.MediaProgress, 0, len(rows))
 	for _, h := range rows {
-		out = append(out, &historyv1.MediaProgress{MediaId: h.MediaID, Progress: episodeProgressOf(h)})
+		out = append(out, &historyv1.MediaProgress{MediaId: h.MediaID, Progress: episodeProgressOf(h), PlayedAt: timestamppb.New(h.PlayedAt)})
 	}
 	return out
 }

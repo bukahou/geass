@@ -19,6 +19,9 @@ type RatingRepository interface {
 
 	// SelectRatings 取 mediaIDs 中打过分的那些 (没打分的不返回)。
 	SelectRatings(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*Rating, error)
+
+	// ListRatingsByType 某类型里打过分的全部作品, 最多 limit 条 (顺序不定)。
+	ListRatingsByType(ctx context.Context, userID binuuid.ID, mediaType string, limit int) ([]*Rating, error)
 }
 
 type ratingRepository struct {
@@ -61,6 +64,19 @@ func (r *ratingRepository) SelectRatings(ctx context.Context, userID binuuid.ID,
 	var rows []*Rating
 	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND media_type = ? AND media_id IN ?", userID, mediaType, mediaIDs).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// ListRatingsByType 走 idx_user_type_stars (user_id, media_type 是它的前缀)。
+func (r *ratingRepository) ListRatingsByType(ctx context.Context, userID binuuid.ID, mediaType string, limit int) ([]*Rating, error) {
+	var rows []*Rating
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND media_type = ?", userID, mediaType).
+		Limit(limit).
 		Find(&rows).Error
 	if err != nil {
 		return nil, err

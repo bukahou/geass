@@ -56,6 +56,17 @@ func (m *memRatingRepo) SelectRatings(_ context.Context, u binuuid.ID, mt string
 	return out, nil
 }
 
+func (m *memRatingRepo) ListRatingsByType(_ context.Context, u binuuid.ID, mt string, limit int) ([]*Rating, error) {
+	m.calls++
+	var out []*Rating
+	for k, s := range m.rows {
+		if k.user == u && k.mt == mt && len(out) < limit {
+			out = append(out, &Rating{UserID: u, MediaType: mt, MediaID: k.id, Stars: s})
+		}
+	}
+	return out, nil
+}
+
 const testRatingUser = "00000000-0000-0000-0000-000000000001"
 
 func withUser[T any](msg *T) *connect.Request[T] {
