@@ -2,7 +2,7 @@
 
 /**
  * 私密空间里的左边栏 (≥821 宽) —— 整个换成私密的导航:
- *   站名 (回私密首页) →「‹ 回公开片库」→ 私密首页 / 各类 (带数量) →「我的私密」三项 (在追带「新 N」)
+ *   站名 (回私密首页) →「‹ 回公开片库」→ 私密首页 / 各类 (带数量) →「我的私密」两项 (历史 / 收藏)
  *   → 最下面「遮住内容」+ 外观 + 账号。821–1280 宽收成图标栏 (样式沿用公开的左边栏)。
  * ⭐ 只对有私密权限的人出现 (外壳判断); 遮罩不遮它 —— 只有分区名和数量, 遮着也能换分区。
  */
@@ -12,10 +12,10 @@ import { useTranslations } from "next-intl";
 import { useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { SideBottom } from "@/components/shell/SideBar";
-import { useLibraryCounts, useUpdatesCount } from "@/components/shell/useLibraryCounts";
+import { useLibraryCounts } from "@/components/shell/useLibraryCounts";
 import side from "@/components/shell/SideBar.module.css";
 import { useVeil } from "../veil";
-import { PRIVATE_ME, PRIVATE_TYPES, PRIVATE_TYPE_NAV, usePrivateCurrent } from "./privateNav";
+import { PRIVATE_ME, PRIVATE_TYPE_NAV, usePrivateCurrent } from "./privateNav";
 import s from "./PrivateShell.module.css";
 
 export function PrivateSideNav() {
@@ -24,7 +24,6 @@ export function PrivateSideNav() {
   const typeLabel = useMediaTypeLabel();
   const current = usePrivateCurrent();
   const counts = useLibraryCounts();
-  const updates = useUpdatesCount(PRIVATE_TYPES);
   const cover = useVeil((st) => st.cover);
   const page = (key: string) => (current === key ? "page" : undefined);
   return (
@@ -62,7 +61,6 @@ export function PrivateSideNav() {
             <Link key={it.key} href={it.href} title={me(`links.${it.key}`)} aria-current={page(`me:${it.key}`)}>
               <Icon aria-hidden />
               <span>{me(`links.${it.key}`)}</span>
-              {it.key === "follows" && !!updates && <em>{t("newN", { n: updates })}</em>}
             </Link>
           );
         })}

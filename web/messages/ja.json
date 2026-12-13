@@ -650,7 +650,6 @@
     "homeNav": "ホーム",
     "homeLabel": "プライベートのホーム",
     "backPublic": "公開ライブラリへ戻る",
-    "newN": "新着 {n}",
     "footerTagline": "プライベート：あなただけに表示されます。公開ライブラリとは別で、検索・履歴・お気に入りも別々に記録します。",
     "footerKeys": "<kbd>/</kbd> でプライベート内を検索 · <kbd>Esc</kbd> で閉じる",
     "footerSite": "geass Web 版 · プライベート",
