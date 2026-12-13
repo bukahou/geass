@@ -16,6 +16,6 @@ import type { RatingStars } from './ratingStars';
  */
 export interface RatingLevel {
   stars: RatingStars;
-  /** 选到这一星时显示的说明, 照用 (如「以后不再推荐这一集」); 这一星没有说明时省略。 */
+  /** 选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。 */
   note?: string;
 }
