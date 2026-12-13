@@ -28,11 +28,13 @@ const MetadataKeyUserID = identity.HeaderUserID
 //   - metadata 缺 user_id → CodeUnauthenticated (HTTP 401)
 //   - DB 错误 → CodeInternal (HTTP 500)
 type API struct {
-	svc Service
+	svc     Service
+	ratings RatingService
 }
 
-func NewAPI(svc Service) *API {
-	return &API{svc: svc}
+// NewAPI 构造 FavoriteService handler: svc 管收藏, ratings 管评分 (两张表, 同一个服务)。
+func NewAPI(svc Service, ratings RatingService) *API {
+	return &API{svc: svc, ratings: ratings}
 }
 
 // 编译期断言: API 必须实现完整 FavoriteServiceHandler 契约。

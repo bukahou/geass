@@ -28,7 +28,7 @@ func (s writeOnlyService) Toggle(context.Context, binuuid.ID, string, int64) (*S
 // 收藏的写入口缺作品 id (落成 0) 或给负数时一律 400 且不调 service; 正常 id 照常写入 (对照)。
 func Test收藏写入_缺作品id被拒(t *testing.T) {
 	calls := 0
-	api := NewAPI(writeOnlyService{calls: &calls})
+	api := NewAPI(writeOnlyService{calls: &calls}, nil)
 	add := func(id int64) error {
 		r := connect.NewRequest(&favoritev1.AddRequest{MediaType: "anime", MediaId: id})
 		r.Header().Set(MetadataKeyUserID, "00000000-0000-0000-0000-000000000001")

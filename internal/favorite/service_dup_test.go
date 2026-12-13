@@ -33,7 +33,7 @@ func Test收藏_并发撞唯一键按已收藏处理(t *testing.T) {
 		t.Fatalf("Toggle 撞唯一键应视为已收藏, 实际 %+v err=%v", st, err)
 	}
 
-	api := NewAPI(svc)
+	api := NewAPI(svc, nil)
 	req := connect.NewRequest(&favoritev1.AddRequest{MediaType: "anime", MediaId: 1})
 	req.Header().Set(MetadataKeyUserID, user.String())
 	if resp, err := api.Add(ctx, req); err != nil || !resp.Msg.GetAlreadyFavorited() {

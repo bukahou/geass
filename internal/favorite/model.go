@@ -1,4 +1,4 @@
-// Package favorite 实现用户收藏的三层架构。
+// Package favorite 实现用户收藏与评分的三层架构 (收藏: favorites 表; 评分 1–5 星: ratings 表, 见 rating*.go)。
 //
 // 跟 history 服务的核心差异:
 //   - 表无进度字段 (只存收藏关系)

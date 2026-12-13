@@ -15,6 +15,10 @@
 //
 // mediaType 白名单: 只有一份, 在 internal/favorite/model.go 的 validMediaTypes (⛔ 这里不再抄一份清单)。
 //   业务约定: 不含音乐 (album / song); 音声 (voice) 收藏的单位是单集 (一个 voice id), 不做系列收藏。
+//
+// 评分 (1–5 星) 同在本服务: 与收藏同属「某人对某部作品的标记」, 存 ratings 表。
+//   可打分的类型只有一份, 在 internal/favorite/rating.go 的 rateableTypes (⛔ 网关与客户端都不另抄清单,
+//   作品页看 CheckRatingsResponse.rateable)。
 syntax = "proto3";
 
 package favorite.v1;
@@ -129,6 +133,20 @@ service FavoriteService {
 
   // BatchCheck 批量检查, 返已收藏的 mediaId 子集 (前端列表卡片心形)
   rpc BatchCheck(BatchCheckRequest) returns (BatchCheckResponse);
+
+  // SetRating 打分 / 改分。幂等: 已是同一分数时同样成功, 由 SetRatingResponse.unchanged 说明这次没有改动。
+  // 不可打分的类型 (见 CheckRatingsResponse.rateable)、stars 不在 1–5、media_id 不是正整数 ⇒ invalid_argument;
+  // 缺调用者 ⇒ unauthenticated。只写调用者自己的评分 (user_id 取自 metadata)。
+  rpc SetRating(SetRatingRequest) returns (SetRatingResponse);
+
+  // ClearRating 清掉评分。幂等: 本来没打分时同样成功, 由 ClearRatingResponse.not_rated 说明。
+  // 不可打分的类型、media_id 不是正整数 ⇒ invalid_argument; 缺调用者 ⇒ unauthenticated。
+  rpc ClearRating(ClearRatingRequest) returns (ClearRatingResponse);
+
+  // CheckRatings 批量取调用者的评分, 并回答这个类型能不能打分。
+  // 不带调用者 (访客) 或不可打分的类型: 只回答 rateable, ratings 为空 —— ⛔ 不报错、不查库
+  // (与 CheckResponse.favoritable 同一个模式)。media_ids 超过上限 ⇒ invalid_argument。
+  rpc CheckRatings(CheckRatingsRequest) returns (CheckRatingsResponse);
 }
 
 // ============ Request / Response ============
@@ -205,4 +223,49 @@ message BatchCheckRequest {
 message BatchCheckResponse {
   // 输入 media_ids 中已收藏的子集
   repeated int64 favorited_ids = 1;
+}
+
+message SetRatingRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+  // 1–5 星 (整数)。缺字段落成 0 ⇒ invalid_argument, ⛔ 不按零值写库。
+  int32 stars = 3;
+}
+
+message SetRatingResponse {
+  // 写入后的分数 (= 请求的 stars)。
+  int32 stars = 1;
+  // true = 调用前就是这个分数, 这次没有改动 (updated_at 也不变)。
+  bool unchanged = 2;
+}
+
+message ClearRatingRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+}
+
+message ClearRatingResponse {
+  // true = 调用前就没有评分, 这次没有删除。
+  bool not_rated = 1;
+}
+
+message CheckRatingsRequest {
+  string media_type = 1;
+  repeated int64 media_ids = 2;
+}
+
+// MediaRating 调用者对一部作品的评分。
+message MediaRating {
+  int64 media_id = 1;
+  // 1–5 星。
+  int32 stars = 2;
+}
+
+message CheckRatingsResponse {
+  // 这个类型能不能打分 (业务规则在本服务: rateableTypes)。
+  // ⭐ 客户端据此决定显不显示评分控件 —— 规则只在这一处, ⛔ 网关与前端都不另抄类型清单。
+  // ⚠️ 不可打分的类型【不报错】: 返回 rateable=false + 空 ratings。
+  bool rateable = 1;
+  // 输入 media_ids 中【打过分】的那些 (顺序不定); 没打分的不出现。访客恒为空。
+  repeated MediaRating ratings = 2;
 }

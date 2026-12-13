@@ -29,3 +29,27 @@ CREATE TABLE IF NOT EXISTS `favorites` (
   KEY `idx_user` (`user_id`),
   KEY `idx_type` (`media_type`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户收藏';
+
+-- ratings 表: 用户评分 (1–5 星), 与收藏同属「某人对某部作品的标记」, 由 favorite 服务读写
+--
+--   - 主键 (user_id, media_type, media_id): 同一用户同一作品只有一个分数, 改分 = 覆盖
+--   - media_type 用 varchar(16) + 应用层白名单 (可打分的类型只在 internal/favorite/rating.go 定义一处),
+--     ⛔ 不用 ENUM —— 与 follows / collection_items 同一约定; DB 不兜底非法值, service 层校验是必须的
+--   - stars 的 1–5 范围由 service 层校验: TiDB 默认不执行 CHECK 约束 (tidb_enable_check_constraint=OFF),
+--     ⛔ 不写一个不生效的 CHECK
+--   - idx_user_type_stars: 按「某用户某类型的分数档」取 media_id (聚簇主键的列随二级索引存, 覆盖查询)
+--   - updated_at 由 DB 维护: 改分时自动更新; 同一分数重复设不改行 ⇒ 不变
+--   - user_id 是 BINARY(16) UUID, 与 users.id / favorites 同型
+
+CREATE TABLE IF NOT EXISTS `ratings` (
+  `user_id`    binary(16)  NOT NULL,
+  `media_type` varchar(16) COLLATE utf8mb4_general_ci NOT NULL COMMENT '应用层白名单校验, ⛔ 不用 ENUM',
+  `media_id`   bigint      NOT NULL,
+  `stars`      tinyint     NOT NULL COMMENT '1–5 星, 范围由应用层校验',
+  `created_at` datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`, `media_type`, `media_id`),
+  KEY `idx_user_type_stars` (`user_id`, `media_type`, `stars`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户评分';
+
+-- 回滚: DROP TABLE `ratings`;
