@@ -19,7 +19,7 @@ import type { VoiceSeriesProgress } from './voiceSeriesProgress';
  */
 export interface VoiceHomeShelf {
   kind: VoiceHomeShelfKind;
-  /** 标题, 照用 (如「没听过 · 30 分钟以内」) */
+  /** 标题, 照用 (如「没听过 · 30 分钟以内」「标签 · 纯爱」「作者 · 小烟」) */
   title: string;
   /** 按集的栏目抽出的几集 (= 用 all 调 /browse/voice/query 第一页的开头); 系列栏目为空数组。 */
   items: VoiceQueryItem[];

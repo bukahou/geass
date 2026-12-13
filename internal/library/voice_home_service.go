@@ -151,7 +151,7 @@ func homeShelvesOf(d voiceData, vt, seed string) []*libraryv1.VoiceHomeShelf {
 		out = append(out, sh)
 	}
 	if need := shelfMax - len(out); need > 0 {
-		out = append(out, tagShelves(d.rows, vt, shelfSeed(seed, "tags"), seed, need)...)
+		out = append(out, fillerShelves(d.rows, vt, shelfSeed(seed, "fillers"), seed, need)...)
 	}
 	return out
 }
@@ -209,30 +209,43 @@ func unfinishedSeriesShelf(d voiceData, seed string) *libraryv1.VoiceHomeShelf {
 	return sh
 }
 
-// tagShelves 补位的标签栏目: 在默认顺序下至少有 shelfItemLimit 集的标签里按种子随机挑 need 个。
-func tagShelves(rows []voiceRow, vt, pickSeed, seed string, need int) []*libraryv1.VoiceHomeShelf {
-	tagSet, _ := voiceDimensionSets(rows)
-	type keyed struct {
-		tag int64
-		key int64
+// fillerShelves 补位栏目: 在默认顺序下至少有 shelfItemLimit 集的标签与作者里 (两种混在一起) 按种子随机挑 need 个。
+func fillerShelves(rows []voiceRow, vt, pickSeed, seed string, need int) []*libraryv1.VoiceHomeShelf {
+	tagSet, authorSet := voiceDimensionSets(rows)
+	type cand struct {
+		crit VoiceCriteria
+		name string // 栏目名 (定这条栏目自己的种子)
+		key  int64
 	}
-	var cands []keyed
-	for t := range tagSet {
-		if countByDefaultOrder(rows, VoiceCriteria{VoiceType: vt, TagIDs: []int64{t}}) >= shelfItemLimit {
-			cands = append(cands, keyed{t, randomKey(pickSeed, t)})
+	var cands []cand
+	add := func(c VoiceCriteria, name string) {
+		if countByDefaultOrder(rows, c) >= shelfItemLimit {
+			cands = append(cands, cand{c, name, randomKey(pickSeed+"|"+name, 0)})
 		}
+	}
+	for t := range tagSet {
+		add(VoiceCriteria{VoiceType: vt, TagIDs: []int64{t}}, tagShelfName(t))
+	}
+	for a := range authorSet {
+		add(VoiceCriteria{VoiceType: vt, Author: a}, authorShelfName(a))
 	}
 	sort.Slice(cands, func(i, j int) bool {
 		if cands[i].key != cands[j].key {
 			return cands[i].key < cands[j].key
 		}
-		return cands[i].tag < cands[j].tag
+		return cands[i].name < cands[j].name
 	})
 	var out []*libraryv1.VoiceHomeShelf
 	for _, c := range cands[:min(need, len(cands))] {
-		crit := VoiceCriteria{VoiceType: vt, TagIDs: []int64{c.tag}}
-		if sh := episodeShelf(rows, libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG, crit, shelfSeed(seed, tagShelfName(c.tag))); sh != nil {
-			sh.TagId = c.tag
+		kind := libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG
+		if c.crit.Author != "" {
+			kind = libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_AUTHOR
+		}
+		if sh := episodeShelf(rows, kind, c.crit, shelfSeed(seed, c.name)); sh != nil {
+			if len(c.crit.TagIDs) == 1 {
+				sh.TagId = c.crit.TagIDs[0]
+			}
+			sh.Author = c.crit.Author
 			out = append(out, sh)
 		}
 	}

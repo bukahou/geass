@@ -591,3 +591,28 @@ func TestVoiceHomeAPI_缺调用者与参数错误(t *testing.T) {
 		t.Fatalf("坏时区应 invalid_argument, 实际 %v", err)
 	}
 }
+
+func TestGetVoiceHome_补位也挑作者_条件是那一位(t *testing.T) {
+	f := homeFixture()
+	f.progress, f.marks = nil, VoiceMarks{}
+	for id := int64(40); id < 47; id++ { // 作者 D 有 7 集; 没有哪个标签够 6 集
+		f.entries = append(f.entries, VoiceEntry{ID: id, DurationSec: 2400, Authors: []string{"D"}})
+	}
+	home, err := homeService(f).GetVoiceHome(context.Background(), "u1", &libraryv1.GetVoiceHomeRequest{VoiceType: "audio_drama"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var authors []*libraryv1.VoiceHomeShelf
+	for _, sh := range home.GetShelves() {
+		switch sh.GetKind() {
+		case libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_AUTHOR:
+			authors = append(authors, sh)
+		case libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG:
+			t.Fatalf("没有够 6 集的标签, 不该补标签栏目: %v", sh)
+		}
+	}
+	if len(authors) != 1 || authors[0].GetAuthor() != "D" || authors[0].GetAll().GetQuery().GetFilter().GetAuthor() != "D" ||
+		authors[0].GetTotal() != 7 || len(authors[0].GetItems()) != shelfItemLimit {
+		t.Fatalf("应补一条作者 D 的栏目 (7 集, 抽 %d 集), 实际 %v", shelfItemLimit, authors)
+	}
+}

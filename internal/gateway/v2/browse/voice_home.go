@@ -100,6 +100,7 @@ var voiceHomeShelfKindFromProto = map[libraryv1.VoiceHomeShelfKind]api.VoiceHome
 	libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_HIGHLY_RATED:      api.VoiceHomeShelfKindHighlyRated,
 	libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES: api.VoiceHomeShelfKindUnfinishedSeries,
 	libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_TAG:               api.VoiceHomeShelfKindTag,
+	libraryv1.VoiceHomeShelfKind_VOICE_HOME_SHELF_KIND_AUTHOR:            api.VoiceHomeShelfKindAuthor,
 }
 
 // voiceHomeMaxBatch 契约里 batch 的上限 (与 library 的 todayMaxBatch 相同; 超了在这里按契约挡, library 也会挡)。
@@ -280,10 +281,13 @@ func voiceShelfOf(vt api.VoiceType, sh *libraryv1.VoiceHomeShelf, cards map[int6
 	case api.VoiceHomeShelfKindUnfinishedSeries:
 		out.Title = voiceShelfSeriesTitle
 	case api.VoiceHomeShelfKindTag:
-		out.Title = tagNames[sh.GetTagId()]
-		if out.Title == "" {
+		name := tagNames[sh.GetTagId()]
+		if name == "" {
 			return api.VoiceHomeShelf{}, false, nil
 		}
+		out.Title = shared.FacetLabel(api.MediaTypeVoice, api.FacetFieldTag) + voiceShelfTitleJoiner + name
+	case api.VoiceHomeShelfKindAuthor:
+		out.Title = shared.FacetLabel(api.MediaTypeVoice, api.FacetFieldAuthor) + voiceShelfTitleJoiner + sh.GetAuthor()
 	}
 	for _, s := range sh.GetSeries() {
 		sp := api.VoiceSeriesProgress{Name: s.GetName(), Author: shared.OptStr(s.GetAuthor()), Studio: shared.OptStr(s.GetStudio()),
