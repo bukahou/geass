@@ -60,6 +60,9 @@ const (
 	// HistoryServiceListProgressByMediaProcedure is the fully-qualified name of the HistoryService's
 	// ListProgressByMedia RPC.
 	HistoryServiceListProgressByMediaProcedure = "/history.v1.HistoryService/ListProgressByMedia"
+	// HistoryServiceListProgressByTypeProcedure is the fully-qualified name of the HistoryService's
+	// ListProgressByType RPC.
+	HistoryServiceListProgressByTypeProcedure = "/history.v1.HistoryService/ListProgressByType"
 	// HistoryServiceGetAnimeEpisodeProgressProcedure is the fully-qualified name of the
 	// HistoryService's GetAnimeEpisodeProgress RPC.
 	HistoryServiceGetAnimeEpisodeProgressProcedure = "/history.v1.HistoryService/GetAnimeEpisodeProgress"
@@ -87,6 +90,9 @@ type HistoryServiceClient interface {
 	// ListProgressByMedia 同一类型几部作品各自的观看状态 (作品页「这一系列」各卷): 每部取最近播放的那一行
 	// (与 GetProgress 的 item 同一取法), 只给有记录的作品, 不补媒体信息。没有进度的类型同 GetProgress: trackable=false。
 	ListProgressByMedia(context.Context, *connect.Request[v1.ListProgressByMediaRequest]) (*connect.Response[v1.ListProgressByMediaResponse], error)
+	// ListProgressByType 调用者在一个类型里【有记录的全部作品】各自的观看状态 (library 的组合筛选用):
+	// 每部取最近播放的那一行 (取法同 ListProgressByMedia), 最近播放在前。没有进度的类型同 GetProgress: trackable=false。
+	ListProgressByType(context.Context, *connect.Request[v1.ListProgressByTypeRequest]) (*connect.Response[v1.ListProgressByTypeResponse], error)
 	// GetAnimeEpisodeProgress 取 anime 某一集的独立进度
 	GetAnimeEpisodeProgress(context.Context, *connect.Request[v1.GetAnimeEpisodeProgressRequest]) (*connect.Response[v1.GetAnimeEpisodeProgressResponse], error)
 	// RecordPlay 记录开始播放某一集: 这一集已有记录 → 仅更新 played_at; 没有 → 新建这一集的记录
@@ -128,6 +134,12 @@ func NewHistoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(historyServiceMethods.ByName("ListProgressByMedia")),
 			connect.WithClientOptions(opts...),
 		),
+		listProgressByType: connect.NewClient[v1.ListProgressByTypeRequest, v1.ListProgressByTypeResponse](
+			httpClient,
+			baseURL+HistoryServiceListProgressByTypeProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("ListProgressByType")),
+			connect.WithClientOptions(opts...),
+		),
 		getAnimeEpisodeProgress: connect.NewClient[v1.GetAnimeEpisodeProgressRequest, v1.GetAnimeEpisodeProgressResponse](
 			httpClient,
 			baseURL+HistoryServiceGetAnimeEpisodeProgressProcedure,
@@ -166,6 +178,7 @@ type historyServiceClient struct {
 	list                    *connect.Client[v1.ListRequest, v1.ListResponse]
 	getProgress             *connect.Client[v1.GetProgressRequest, v1.GetProgressResponse]
 	listProgressByMedia     *connect.Client[v1.ListProgressByMediaRequest, v1.ListProgressByMediaResponse]
+	listProgressByType      *connect.Client[v1.ListProgressByTypeRequest, v1.ListProgressByTypeResponse]
 	getAnimeEpisodeProgress *connect.Client[v1.GetAnimeEpisodeProgressRequest, v1.GetAnimeEpisodeProgressResponse]
 	recordPlay              *connect.Client[v1.RecordPlayRequest, v1.RecordPlayResponse]
 	updateProgress          *connect.Client[v1.UpdateProgressRequest, v1.UpdateProgressResponse]
@@ -186,6 +199,11 @@ func (c *historyServiceClient) GetProgress(ctx context.Context, req *connect.Req
 // ListProgressByMedia calls history.v1.HistoryService.ListProgressByMedia.
 func (c *historyServiceClient) ListProgressByMedia(ctx context.Context, req *connect.Request[v1.ListProgressByMediaRequest]) (*connect.Response[v1.ListProgressByMediaResponse], error) {
 	return c.listProgressByMedia.CallUnary(ctx, req)
+}
+
+// ListProgressByType calls history.v1.HistoryService.ListProgressByType.
+func (c *historyServiceClient) ListProgressByType(ctx context.Context, req *connect.Request[v1.ListProgressByTypeRequest]) (*connect.Response[v1.ListProgressByTypeResponse], error) {
+	return c.listProgressByType.CallUnary(ctx, req)
 }
 
 // GetAnimeEpisodeProgress calls history.v1.HistoryService.GetAnimeEpisodeProgress.
@@ -223,6 +241,9 @@ type HistoryServiceHandler interface {
 	// ListProgressByMedia 同一类型几部作品各自的观看状态 (作品页「这一系列」各卷): 每部取最近播放的那一行
 	// (与 GetProgress 的 item 同一取法), 只给有记录的作品, 不补媒体信息。没有进度的类型同 GetProgress: trackable=false。
 	ListProgressByMedia(context.Context, *connect.Request[v1.ListProgressByMediaRequest]) (*connect.Response[v1.ListProgressByMediaResponse], error)
+	// ListProgressByType 调用者在一个类型里【有记录的全部作品】各自的观看状态 (library 的组合筛选用):
+	// 每部取最近播放的那一行 (取法同 ListProgressByMedia), 最近播放在前。没有进度的类型同 GetProgress: trackable=false。
+	ListProgressByType(context.Context, *connect.Request[v1.ListProgressByTypeRequest]) (*connect.Response[v1.ListProgressByTypeResponse], error)
 	// GetAnimeEpisodeProgress 取 anime 某一集的独立进度
 	GetAnimeEpisodeProgress(context.Context, *connect.Request[v1.GetAnimeEpisodeProgressRequest]) (*connect.Response[v1.GetAnimeEpisodeProgressResponse], error)
 	// RecordPlay 记录开始播放某一集: 这一集已有记录 → 仅更新 played_at; 没有 → 新建这一集的记录
@@ -258,6 +279,12 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 		HistoryServiceListProgressByMediaProcedure,
 		svc.ListProgressByMedia,
 		connect.WithSchema(historyServiceMethods.ByName("ListProgressByMedia")),
+		connect.WithHandlerOptions(opts...),
+	)
+	historyServiceListProgressByTypeHandler := connect.NewUnaryHandler(
+		HistoryServiceListProgressByTypeProcedure,
+		svc.ListProgressByType,
+		connect.WithSchema(historyServiceMethods.ByName("ListProgressByType")),
 		connect.WithHandlerOptions(opts...),
 	)
 	historyServiceGetAnimeEpisodeProgressHandler := connect.NewUnaryHandler(
@@ -298,6 +325,8 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 			historyServiceGetProgressHandler.ServeHTTP(w, r)
 		case HistoryServiceListProgressByMediaProcedure:
 			historyServiceListProgressByMediaHandler.ServeHTTP(w, r)
+		case HistoryServiceListProgressByTypeProcedure:
+			historyServiceListProgressByTypeHandler.ServeHTTP(w, r)
 		case HistoryServiceGetAnimeEpisodeProgressProcedure:
 			historyServiceGetAnimeEpisodeProgressHandler.ServeHTTP(w, r)
 		case HistoryServiceRecordPlayProcedure:
@@ -327,6 +356,10 @@ func (UnimplementedHistoryServiceHandler) GetProgress(context.Context, *connect.
 
 func (UnimplementedHistoryServiceHandler) ListProgressByMedia(context.Context, *connect.Request[v1.ListProgressByMediaRequest]) (*connect.Response[v1.ListProgressByMediaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("history.v1.HistoryService.ListProgressByMedia is not implemented"))
+}
+
+func (UnimplementedHistoryServiceHandler) ListProgressByType(context.Context, *connect.Request[v1.ListProgressByTypeRequest]) (*connect.Response[v1.ListProgressByTypeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("history.v1.HistoryService.ListProgressByType is not implemented"))
 }
 
 func (UnimplementedHistoryServiceHandler) GetAnimeEpisodeProgress(context.Context, *connect.Request[v1.GetAnimeEpisodeProgressRequest]) (*connect.Response[v1.GetAnimeEpisodeProgressResponse], error) {

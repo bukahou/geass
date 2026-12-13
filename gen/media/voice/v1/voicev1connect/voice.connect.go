@@ -77,6 +77,9 @@ const (
 	VoiceServiceListUsedTagCountsProcedure = "/media.voice.v1.VoiceService/ListUsedTagCounts"
 	// VoiceServiceShuffleProcedure is the fully-qualified name of the VoiceService's Shuffle RPC.
 	VoiceServiceShuffleProcedure = "/media.voice.v1.VoiceService/Shuffle"
+	// VoiceServiceListCatalogProcedure is the fully-qualified name of the VoiceService's ListCatalog
+	// RPC.
+	VoiceServiceListCatalogProcedure = "/media.voice.v1.VoiceService/ListCatalog"
 )
 
 // VoiceServiceClient is a client for the media.voice.v1.VoiceService service.
@@ -95,6 +98,7 @@ type VoiceServiceClient interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	Shuffle(context.Context, *connect.Request[v1.ShuffleRequest]) (*connect.Response[v1.ShuffleResponse], error)
+	ListCatalog(context.Context, *connect.Request[v1.ListCatalogRequest]) (*connect.Response[v1.ListCatalogResponse], error)
 }
 
 // NewVoiceServiceClient constructs a client for the media.voice.v1.VoiceService service. By
@@ -192,6 +196,12 @@ func NewVoiceServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(voiceServiceMethods.ByName("Shuffle")),
 			connect.WithClientOptions(opts...),
 		),
+		listCatalog: connect.NewClient[v1.ListCatalogRequest, v1.ListCatalogResponse](
+			httpClient,
+			baseURL+VoiceServiceListCatalogProcedure,
+			connect.WithSchema(voiceServiceMethods.ByName("ListCatalog")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -211,6 +221,7 @@ type voiceServiceClient struct {
 	listByTags        *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
 	listUsedTagCounts *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
 	shuffle           *connect.Client[v1.ShuffleRequest, v1.ShuffleResponse]
+	listCatalog       *connect.Client[v1.ListCatalogRequest, v1.ListCatalogResponse]
 }
 
 // GetByID calls media.voice.v1.VoiceService.GetByID.
@@ -283,6 +294,11 @@ func (c *voiceServiceClient) Shuffle(ctx context.Context, req *connect.Request[v
 	return c.shuffle.CallUnary(ctx, req)
 }
 
+// ListCatalog calls media.voice.v1.VoiceService.ListCatalog.
+func (c *voiceServiceClient) ListCatalog(ctx context.Context, req *connect.Request[v1.ListCatalogRequest]) (*connect.Response[v1.ListCatalogResponse], error) {
+	return c.listCatalog.CallUnary(ctx, req)
+}
+
 // VoiceServiceHandler is an implementation of the media.voice.v1.VoiceService service.
 type VoiceServiceHandler interface {
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
@@ -299,6 +315,7 @@ type VoiceServiceHandler interface {
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	Shuffle(context.Context, *connect.Request[v1.ShuffleRequest]) (*connect.Response[v1.ShuffleResponse], error)
+	ListCatalog(context.Context, *connect.Request[v1.ListCatalogRequest]) (*connect.Response[v1.ListCatalogResponse], error)
 }
 
 // NewVoiceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -392,6 +409,12 @@ func NewVoiceServiceHandler(svc VoiceServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(voiceServiceMethods.ByName("Shuffle")),
 		connect.WithHandlerOptions(opts...),
 	)
+	voiceServiceListCatalogHandler := connect.NewUnaryHandler(
+		VoiceServiceListCatalogProcedure,
+		svc.ListCatalog,
+		connect.WithSchema(voiceServiceMethods.ByName("ListCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/media.voice.v1.VoiceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case VoiceServiceGetByIDProcedure:
@@ -422,6 +445,8 @@ func NewVoiceServiceHandler(svc VoiceServiceHandler, opts ...connect.HandlerOpti
 			voiceServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case VoiceServiceShuffleProcedure:
 			voiceServiceShuffleHandler.ServeHTTP(w, r)
+		case VoiceServiceListCatalogProcedure:
+			voiceServiceListCatalogHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -485,4 +510,8 @@ func (UnimplementedVoiceServiceHandler) ListUsedTagCounts(context.Context, *conn
 
 func (UnimplementedVoiceServiceHandler) Shuffle(context.Context, *connect.Request[v1.ShuffleRequest]) (*connect.Response[v1.ShuffleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.Shuffle is not implemented"))
+}
+
+func (UnimplementedVoiceServiceHandler) ListCatalog(context.Context, *connect.Request[v1.ListCatalogRequest]) (*connect.Response[v1.ListCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.voice.v1.VoiceService.ListCatalog is not implemented"))
 }

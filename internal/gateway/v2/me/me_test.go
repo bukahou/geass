@@ -48,6 +48,9 @@ func (f *fakeHistory) GetProgress(context.Context, *connect.Request[historyv1.Ge
 func (f *fakeHistory) ListProgressByMedia(context.Context, *connect.Request[historyv1.ListProgressByMediaRequest]) (*connect.Response[historyv1.ListProgressByMediaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, nil)
 }
+func (f *fakeHistory) ListProgressByType(context.Context, *connect.Request[historyv1.ListProgressByTypeRequest]) (*connect.Response[historyv1.ListProgressByTypeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
 func (f *fakeHistory) GetAnimeEpisodeProgress(context.Context, *connect.Request[historyv1.GetAnimeEpisodeProgressRequest]) (*connect.Response[historyv1.GetAnimeEpisodeProgressResponse], error) {
 	return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
 }
@@ -124,6 +127,9 @@ func (f *fakeFavorite) ClearRating(_ context.Context, req *connect.Request[favor
 }
 func (f *fakeFavorite) CheckRatings(context.Context, *connect.Request[favoritev1.CheckRatingsRequest]) (*connect.Response[favoritev1.CheckRatingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("me 包不该走到 CheckRatings"))
+}
+func (f *fakeFavorite) ListMarks(context.Context, *connect.Request[favoritev1.ListMarksRequest]) (*connect.Response[favoritev1.ListMarksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("me 包不该走到 ListMarks"))
 }
 
 func hist(id int64, mt string, pct float64, done bool) *historyv1.HistoryItem {

@@ -289,6 +289,30 @@ message ShuffleResponse {
   string seed = 3;
 }
 
+// ListCatalog: 一类音声【全部各集】的筛选素材, 每集一条, 按 id 正序 (library 的组合筛选在内存里合并个人记录用)。
+//
+// ⭐ 匹配规则留在本服务, 只把结果交出去: 作者已按「、」拆开 (拆法同 ListByAuthor), 成系列已按 /series 的门槛判好
+// (in_series 与 ListByOrderRequest.singles_only 互补)。调用方只做集合比较, ⛔ 不另写拆法或门槛。
+message ListCatalogRequest {
+  // 必填: audio_drama / hanmai (每集按自己的类型, 同 ListByOrderRequest.voice_type); 空串 = InvalidArgument。
+  // 值不校验, 不存在的类型得到空列表。
+  string voice_type = 1;
+}
+message CatalogEntry {
+  int64 id = 1;
+  // 时长 (秒); 0 = 不知道。
+  int32 duration_sec = 2;
+  // 入库时刻; 库里没有时缺失。
+  google.protobuf.Timestamp created_at = 3;
+  // 作者串按「、」拆开的各位 (按库里的顺序, 去掉空名); 没有作者为空。
+  repeated string authors = 4;
+  // 挂的标签 id, 升序; 一个都没挂为空。
+  repeated int64 tag_ids = 5;
+  // 是不是成系列 (所在的 (出品方, 系列名) 有两集以上, 各集不论类型都算 —— 同 singles_only 的口径)。
+  bool in_series = 6;
+}
+message ListCatalogResponse { repeated CatalogEntry items = 1; }
+
 // ============ Service ============
 
 service VoiceService {
@@ -306,4 +330,5 @@ service VoiceService {
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse);
   rpc Shuffle(ShuffleRequest) returns (ShuffleResponse);
+  rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
 }

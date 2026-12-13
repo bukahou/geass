@@ -69,10 +69,16 @@ func run() int {
 	episodes := libclient.NewEpisodeClient(cfg.MediaGRPCURL)
 	watched := libclient.NewWatchedClient(cfg.HistoryGRPCURL)
 	favorites := libclient.NewFavoriteClient(cfg.FavoriteGRPCURL)
+	// ⭐ 音声组合筛选的三路素材: 目录 / 播放记录 / 收藏与评分。
+	voice := library.VoiceSources{
+		Catalog:  libclient.NewVoiceCatalogClient(cfg.MediaGRPCURL),
+		Progress: libclient.NewVoiceProgressClient(cfg.HistoryGRPCURL),
+		Marks:    libclient.NewVoiceMarkClient(cfg.FavoriteGRPCURL),
+	}
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	library.Register(mux, gormDB, episodes, watched, favorites)
+	library.Register(mux, gormDB, episodes, watched, favorites, voice)
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

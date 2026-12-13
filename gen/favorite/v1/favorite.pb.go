@@ -1502,6 +1502,113 @@ func (x *CheckRatingsResponse) GetRatings() []*MediaRating {
 	return nil
 }
 
+type ListMarksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMarksRequest) Reset() {
+	*x = ListMarksRequest{}
+	mi := &file_favorite_v1_favorite_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMarksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMarksRequest) ProtoMessage() {}
+
+func (x *ListMarksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_favorite_v1_favorite_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMarksRequest.ProtoReflect.Descriptor instead.
+func (*ListMarksRequest) Descriptor() ([]byte, []int) {
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListMarksRequest) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+type ListMarksResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 收藏了的作品 id (顺序不定)。
+	FavoritedIds []int64 `protobuf:"varint,1,rep,packed,name=favorited_ids,json=favoritedIds,proto3" json:"favorited_ids,omitempty"`
+	// 打过分的作品 (顺序不定); 没打分的不出现。
+	Ratings []*MediaRating `protobuf:"bytes,2,rep,name=ratings,proto3" json:"ratings,omitempty"`
+	// 同 CheckRatingsResponse.rateable。
+	Rateable      bool `protobuf:"varint,3,opt,name=rateable,proto3" json:"rateable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMarksResponse) Reset() {
+	*x = ListMarksResponse{}
+	mi := &file_favorite_v1_favorite_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMarksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMarksResponse) ProtoMessage() {}
+
+func (x *ListMarksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_favorite_v1_favorite_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMarksResponse.ProtoReflect.Descriptor instead.
+func (*ListMarksResponse) Descriptor() ([]byte, []int) {
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListMarksResponse) GetFavoritedIds() []int64 {
+	if x != nil {
+		return x.FavoritedIds
+	}
+	return nil
+}
+
+func (x *ListMarksResponse) GetRatings() []*MediaRating {
+	if x != nil {
+		return x.Ratings
+	}
+	return nil
+}
+
+func (x *ListMarksResponse) GetRateable() bool {
+	if x != nil {
+		return x.Rateable
+	}
+	return false
+}
+
 var File_favorite_v1_favorite_proto protoreflect.FileDescriptor
 
 const file_favorite_v1_favorite_proto_rawDesc = "" +
@@ -1622,7 +1729,14 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\x05stars\x18\x02 \x01(\x05R\x05stars\"f\n" +
 	"\x14CheckRatingsResponse\x12\x1a\n" +
 	"\brateable\x18\x01 \x01(\bR\brateable\x122\n" +
-	"\aratings\x18\x02 \x03(\v2\x18.favorite.v1.MediaRatingR\aratings2\x90\x05\n" +
+	"\aratings\x18\x02 \x03(\v2\x18.favorite.v1.MediaRatingR\aratings\"1\n" +
+	"\x10ListMarksRequest\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\"\x88\x01\n" +
+	"\x11ListMarksResponse\x12#\n" +
+	"\rfavorited_ids\x18\x01 \x03(\x03R\ffavoritedIds\x122\n" +
+	"\aratings\x18\x02 \x03(\v2\x18.favorite.v1.MediaRatingR\aratings\x12\x1a\n" +
+	"\brateable\x18\x03 \x01(\bR\brateable2\xdc\x05\n" +
 	"\x0fFavoriteService\x12;\n" +
 	"\x04List\x12\x18.favorite.v1.ListRequest\x1a\x19.favorite.v1.ListResponse\x128\n" +
 	"\x03Add\x12\x17.favorite.v1.AddRequest\x1a\x18.favorite.v1.AddResponse\x12A\n" +
@@ -1633,7 +1747,8 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"BatchCheck\x12\x1e.favorite.v1.BatchCheckRequest\x1a\x1f.favorite.v1.BatchCheckResponse\x12J\n" +
 	"\tSetRating\x12\x1d.favorite.v1.SetRatingRequest\x1a\x1e.favorite.v1.SetRatingResponse\x12P\n" +
 	"\vClearRating\x12\x1f.favorite.v1.ClearRatingRequest\x1a .favorite.v1.ClearRatingResponse\x12S\n" +
-	"\fCheckRatings\x12 .favorite.v1.CheckRatingsRequest\x1a!.favorite.v1.CheckRatingsResponseB\xa2\x01\n" +
+	"\fCheckRatings\x12 .favorite.v1.CheckRatingsRequest\x1a!.favorite.v1.CheckRatingsResponse\x12J\n" +
+	"\tListMarks\x12\x1d.favorite.v1.ListMarksRequest\x1a\x1e.favorite.v1.ListMarksResponseB\xa2\x01\n" +
 	"\x0fcom.favorite.v1B\rFavoriteProtoP\x01Z3github.com/bukahou/geass/gen/favorite/v1;favoritev1\xa2\x02\x03FXX\xaa\x02\vFavorite.V1\xca\x02\vFavorite\\V1\xe2\x02\x17Favorite\\V1\\GPBMetadata\xea\x02\fFavorite::V1b\x06proto3"
 
 var (
@@ -1648,7 +1763,7 @@ func file_favorite_v1_favorite_proto_rawDescGZIP() []byte {
 	return file_favorite_v1_favorite_proto_rawDescData
 }
 
-var file_favorite_v1_favorite_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_favorite_v1_favorite_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_favorite_v1_favorite_proto_goTypes = []any{
 	(*FavoriteItem)(nil),          // 0: favorite.v1.FavoriteItem
 	(*MediaInfo)(nil),             // 1: favorite.v1.MediaInfo
@@ -1673,13 +1788,15 @@ var file_favorite_v1_favorite_proto_goTypes = []any{
 	(*CheckRatingsRequest)(nil),   // 20: favorite.v1.CheckRatingsRequest
 	(*MediaRating)(nil),           // 21: favorite.v1.MediaRating
 	(*CheckRatingsResponse)(nil),  // 22: favorite.v1.CheckRatingsResponse
-	(*timestamppb.Timestamp)(nil), // 23: google.protobuf.Timestamp
+	(*ListMarksRequest)(nil),      // 23: favorite.v1.ListMarksRequest
+	(*ListMarksResponse)(nil),     // 24: favorite.v1.ListMarksResponse
+	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
 }
 var file_favorite_v1_favorite_proto_depIdxs = []int32{
-	23, // 0: favorite.v1.FavoriteItem.created_at:type_name -> google.protobuf.Timestamp
+	25, // 0: favorite.v1.FavoriteItem.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: favorite.v1.FavoriteItem.media_info:type_name -> favorite.v1.MediaInfo
-	23, // 2: favorite.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
-	23, // 3: favorite.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
+	25, // 2: favorite.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
+	25, // 3: favorite.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: favorite.v1.Page.items:type_name -> favorite.v1.FavoriteItem
 	2,  // 5: favorite.v1.ListResponse.page:type_name -> favorite.v1.Page
 	3,  // 6: favorite.v1.AddResponse.status:type_name -> favorite.v1.FavoriteStatus
@@ -1687,29 +1804,32 @@ var file_favorite_v1_favorite_proto_depIdxs = []int32{
 	3,  // 8: favorite.v1.ToggleResponse.status:type_name -> favorite.v1.FavoriteStatus
 	3,  // 9: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
 	21, // 10: favorite.v1.CheckRatingsResponse.ratings:type_name -> favorite.v1.MediaRating
-	4,  // 11: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
-	6,  // 12: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
-	8,  // 13: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
-	10, // 14: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
-	12, // 15: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
-	14, // 16: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
-	16, // 17: favorite.v1.FavoriteService.SetRating:input_type -> favorite.v1.SetRatingRequest
-	18, // 18: favorite.v1.FavoriteService.ClearRating:input_type -> favorite.v1.ClearRatingRequest
-	20, // 19: favorite.v1.FavoriteService.CheckRatings:input_type -> favorite.v1.CheckRatingsRequest
-	5,  // 20: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
-	7,  // 21: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
-	9,  // 22: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
-	11, // 23: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
-	13, // 24: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
-	15, // 25: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
-	17, // 26: favorite.v1.FavoriteService.SetRating:output_type -> favorite.v1.SetRatingResponse
-	19, // 27: favorite.v1.FavoriteService.ClearRating:output_type -> favorite.v1.ClearRatingResponse
-	22, // 28: favorite.v1.FavoriteService.CheckRatings:output_type -> favorite.v1.CheckRatingsResponse
-	20, // [20:29] is the sub-list for method output_type
-	11, // [11:20] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	21, // 11: favorite.v1.ListMarksResponse.ratings:type_name -> favorite.v1.MediaRating
+	4,  // 12: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
+	6,  // 13: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
+	8,  // 14: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
+	10, // 15: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
+	12, // 16: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
+	14, // 17: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
+	16, // 18: favorite.v1.FavoriteService.SetRating:input_type -> favorite.v1.SetRatingRequest
+	18, // 19: favorite.v1.FavoriteService.ClearRating:input_type -> favorite.v1.ClearRatingRequest
+	20, // 20: favorite.v1.FavoriteService.CheckRatings:input_type -> favorite.v1.CheckRatingsRequest
+	23, // 21: favorite.v1.FavoriteService.ListMarks:input_type -> favorite.v1.ListMarksRequest
+	5,  // 22: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
+	7,  // 23: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
+	9,  // 24: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
+	11, // 25: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
+	13, // 26: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
+	15, // 27: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
+	17, // 28: favorite.v1.FavoriteService.SetRating:output_type -> favorite.v1.SetRatingResponse
+	19, // 29: favorite.v1.FavoriteService.ClearRating:output_type -> favorite.v1.ClearRatingResponse
+	22, // 30: favorite.v1.FavoriteService.CheckRatings:output_type -> favorite.v1.CheckRatingsResponse
+	24, // 31: favorite.v1.FavoriteService.ListMarks:output_type -> favorite.v1.ListMarksResponse
+	22, // [22:32] is the sub-list for method output_type
+	12, // [12:22] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_favorite_v1_favorite_proto_init() }
@@ -1724,7 +1844,7 @@ func file_favorite_v1_favorite_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_favorite_v1_favorite_proto_rawDesc), len(file_favorite_v1_favorite_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

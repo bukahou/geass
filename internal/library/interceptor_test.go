@@ -44,7 +44,7 @@ func (s *stubSvc) GetCollection(ctx context.Context, u binuuid.ID, id int64, typ
 func Test内置收藏片单_经完整栈能拿到调用者身份(t *testing.T) {
 	favs := &recordingFavs{}
 	repo := newRepo()
-	api := NewLibraryAPI(&stubSvc{favs: favs, repo: repo})
+	api := NewLibraryAPI(&stubSvc{favs: favs, repo: repo}, nil)
 
 	// ⭐ 走【生产同一个构造函数】—— ⛔ 不要在测试里自己 new 一个带拦截器的 handler,
 	// 那样验证的是"拦截器逻辑对不对", 而不是"生产有没有装上它"。
@@ -81,7 +81,7 @@ func Test内置收藏片单_经完整栈能拿到调用者身份(t *testing.T) {
 // ⛔ 而不是"碰巧 ctx 里有值"。
 func Test没有拦截器时下游拿不到身份(t *testing.T) {
 	favs := &recordingFavs{}
-	api := NewLibraryAPI(&stubSvc{favs: favs, repo: newRepo()})
+	api := NewLibraryAPI(&stubSvc{favs: favs, repo: newRepo()}, nil)
 
 	path, h := libraryv1connect.NewLibraryServiceHandler(api) // ⛔ 故意不装拦截器
 	mux := http.NewServeMux()

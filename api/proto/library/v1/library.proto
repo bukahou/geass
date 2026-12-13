@@ -23,6 +23,7 @@ syntax = "proto3";
 package library.v1;
 
 import "google/protobuf/timestamp.proto";
+import "history/v1/history.proto";
 
 service LibraryService {
   // ---- 追番 ----
@@ -43,6 +44,13 @@ service LibraryService {
   rpc DeleteCollection(DeleteCollectionRequest) returns (DeleteCollectionResponse);
   rpc AddItem(AddItemRequest) returns (AddItemResponse);
   rpc RemoveItem(RemoveItemRequest) returns (RemoveItemResponse);
+
+  // ---- 音声组合筛选 (带个人记录的筛选 / 排序) ----
+  // ⭐ 素材三路: media (这一库的全部各集) · history (我的播放记录) · favorite (我的收藏与评分),
+  // 在本服务合并、筛、排、分页。⭐ 规则 (时长档、随机不出低分、各顺序的并列与空值位置) 只在本服务。
+  // 都需要调用者 (缺 ⇒ unauthenticated); 素材取不到 ⇒ 整个失败 (⛔ 不拿缺了个人记录的结果冒充)。
+  rpc QueryVoices(QueryVoicesRequest) returns (QueryVoicesResponse);
+  rpc GetVoiceFilterOptions(GetVoiceFilterOptionsRequest) returns (GetVoiceFilterOptionsResponse);
 }
 
 // MediaRef 作品坐标。mediaType 走应用层白名单, 与 favorite / history 同一套取值。
@@ -201,3 +209,168 @@ message RemoveItemRequest {
   MediaRef media = 2;
 }
 message RemoveItemResponse {}
+
+// ---- 音声组合筛选 ----
+
+// VoiceOrder 列表的顺序。
+enum VoiceOrder {
+  // 不给 = 默认顺序 (GetVoiceFilterOptionsResponse.orders 的第一个, 即随机)。
+  VOICE_ORDER_UNSPECIFIED = 0;
+  // 随机: 按种子打乱各集 (单位是集, 不按系列成组); 同一种子 + 同一条件 ⇒ 顺序稳定、翻页不重不漏。
+  // ⭐ 没选评分档时不出 1–2 星 (选了任一评分档就按那一档, 不再排除), total 也按排除后的算。
+  VOICE_ORDER_RANDOM = 1;
+  // 最近入库: 入库时刻倒序, 同一时刻 id 倒序。
+  VOICE_ORDER_ADDED_DESC = 2;
+  // 时长从短到长; 时长未知的排最后; 同样长按最近入库。
+  VOICE_ORDER_DURATION_ASC = 3;
+  // 我的评分: 星数从高到低; 没打分的排最后; 同分按最近入库。
+  VOICE_ORDER_MY_RATING_DESC = 4;
+  // 最近听过: 最近一次播放倒序; 没听过的排最后; 同一时刻 (与没听过的之间) 按最近入库。
+  VOICE_ORDER_LAST_PLAYED_DESC = 5;
+}
+
+// VoiceSeriesKind 系列里的 / 单篇 (成系列的门槛在 media, 见 voice.CatalogEntry.in_series)。
+enum VoiceSeriesKind {
+  VOICE_SERIES_KIND_UNSPECIFIED = 0;
+  VOICE_SERIES_KIND_IN_SERIES = 1;
+  VOICE_SERIES_KIND_SINGLE = 2;
+}
+
+// VoiceListenStatus 按我的播放记录 (「听完」由 history 判定, 本服务 ⛔ 不另设阈值)。
+enum VoiceListenStatus {
+  VOICE_LISTEN_STATUS_UNSPECIFIED = 0;
+  // 没有播放记录。
+  VOICE_LISTEN_STATUS_UNPLAYED = 1;
+  // 有记录但 history 判定没听完 (开始播放但没上报进度的也算)。
+  VOICE_LISTEN_STATUS_IN_PROGRESS = 2;
+  // history 判定听完。
+  VOICE_LISTEN_STATUS_COMPLETED = 3;
+}
+
+// VoiceRatingRange 评分档。
+enum VoiceRatingRange {
+  VOICE_RATING_RANGE_UNSPECIFIED = 0;
+  VOICE_RATING_RANGE_FIVE = 1;
+  VOICE_RATING_RANGE_AT_LEAST_FOUR = 2;
+  VOICE_RATING_RANGE_AT_LEAST_THREE = 3;
+  VOICE_RATING_RANGE_UNRATED = 4;
+}
+
+// VoiceDurationRange 时长档 (边界见 GetVoiceFilterOptionsResponse.durations)。
+enum VoiceDurationRange {
+  VOICE_DURATION_RANGE_UNSPECIFIED = 0;
+  VOICE_DURATION_RANGE_SHORT = 1;
+  VOICE_DURATION_RANGE_MEDIUM = 2;
+  VOICE_DURATION_RANGE_LONG = 3;
+  VOICE_DURATION_RANGE_VERY_LONG = 4;
+}
+
+// VoiceFilter 条件, 全部 AND; 零值 = 不加这个条件。
+message VoiceFilter {
+  // 必填: audio_drama / hanmai; 其余 ⇒ invalid_argument。
+  string voice_type = 1;
+  // 同时挂着全部这些标签 (重复的只算一次); 最多 20 个。与 no_tags 同时给 ⇒ invalid_argument。
+  repeated int64 tag_ids = 2;
+  // 一个标签都没挂。
+  bool no_tags = 3;
+  // 作者 (一位, 整名精确匹配拆开后的作者); 最长 255 字节。
+  string author = 4;
+  VoiceSeriesKind series_kind = 5;
+  VoiceListenStatus listen_status = 6;
+  VoiceRatingRange rating = 7;
+  VoiceDurationRange duration = 8;
+  // 只看收藏了的。
+  bool favorites_only = 9;
+}
+
+message QueryVoicesRequest {
+  VoiceFilter filter = 1;
+  VoiceOrder order = 2;
+  // 随机种子 (1–64 字节), 只有随机顺序收 (其余顺序给了 ⇒ invalid_argument)。
+  // 不给: 有 cursor 用 cursor 里的, 没有则本服务生成; 给了且与 cursor 里的不同 ⇒ invalid_argument。
+  optional string seed = 3;
+  // 上一页的 next_cursor; 第一页为空串。解不开、或不是同一查询 (库 / 条件 / 顺序) 的 ⇒ invalid_argument。
+  string cursor = 4;
+  // 这一页几集: 0 = 20; 1–50; 其余 ⇒ invalid_argument。
+  int32 limit = 5;
+}
+
+// VoiceItem 一集 + 我的状态 (卡片字段由网关向 media 取)。
+message VoiceItem {
+  int64 media_id = 1;
+  // 我的播放进度 (history 给的那一行); 没有记录时缺失。
+  history.v1.EpisodeProgress progress = 2;
+  // 我的评分 1–5; 0 = 没打分。
+  int32 my_rating = 3;
+  bool favorited = 4;
+}
+
+message QueryVoicesResponse {
+  repeated VoiceItem items = 1;
+  // 符合全部条件的集数 (随机顺序按排除 1–2 星之后算 = 这一轮实际会翻到的集数)。
+  int64 total = 2;
+  // 还有下一页时给; 没有为空串。
+  string next_cursor = 3;
+  // 随机顺序时这一轮的种子; 其余顺序为空串。
+  string seed = 4;
+  // 实际用的顺序 (请求没给时 = 默认顺序)。
+  VoiceOrder order = 5;
+}
+
+message GetVoiceFilterOptionsRequest {
+  // 必填, 同 VoiceFilter.voice_type。
+  string voice_type = 1;
+}
+
+message VoiceTagCount {
+  int64 tag_id = 1;
+  int32 count = 2;
+}
+message VoiceAuthorCount {
+  string name = 1;
+  int32 count = 2;
+}
+message VoiceSeriesKindCount {
+  VoiceSeriesKind kind = 1;
+  int32 count = 2;
+}
+message VoiceListenStatusCount {
+  VoiceListenStatus status = 1;
+  int32 count = 2;
+}
+message VoiceRatingRangeCount {
+  VoiceRatingRange range = 1;
+  int32 count = 2;
+}
+// VoiceDurationRangeOption 一个时长档: 落在 [min_seconds, max_seconds) 里的 (max_seconds = 0 表示没有上限);
+// 时长未知 (0) 的不落任何一档。
+message VoiceDurationRangeOption {
+  VoiceDurationRange range = 1;
+  int32 min_seconds = 2;
+  int32 max_seconds = 3;
+  int32 count = 4;
+}
+
+// GetVoiceFilterOptionsResponse 筛选项。⭐ 每个 count = 只用那一个条件、按默认顺序调 QueryVoices 得到的 total
+// (⛔ 不随别的已选条件变); 默认顺序是随机, 所以除评分档外的各项都不算 1–2 星的。
+message GetVoiceFilterOptionsResponse {
+  // 不加任何条件、按默认顺序的 total。
+  int32 total = 1;
+  // 可选顺序 (显示顺序); 第一个是默认。
+  repeated VoiceOrder orders = 2;
+  // 这一库在用的标签 (按全部各集算是否在用, count 按上面的口径, 可以是 0); count 倒序, 同数 tag_id 正序。
+  repeated VoiceTagCount tags = 3;
+  int32 untagged_count = 4;
+  // 这一库的作者 (同上, count 可以是 0); count 倒序, 同数按名字正序。
+  repeated VoiceAuthorCount authors = 5;
+  // 固定两项: 系列里的、单篇。
+  repeated VoiceSeriesKindCount series_kinds = 6;
+  // 固定三项: 没听过、听了一半、听完。
+  repeated VoiceListenStatusCount listen_statuses = 7;
+  // 固定四项: 5 星、4 星以上、3 星以上、没打分。
+  repeated VoiceRatingRangeCount ratings = 8;
+  // 时长档 (短到长)。
+  repeated VoiceDurationRangeOption durations = 9;
+  // 只看收藏。
+  int32 favorite_count = 10;
+}

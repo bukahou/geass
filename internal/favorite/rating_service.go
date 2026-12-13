@@ -32,6 +32,8 @@ type RatingService interface {
 	ClearRating(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (notRated bool, err error)
 	// CheckRatings 取 mediaIDs 中打过分的那些; 不可打分的类型返回空 (不查库)。
 	CheckRatings(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*Rating, error)
+	// ListRatingsOfType 某类型里打过分的全部作品; 不可打分的类型返回空 (不查库); 超过 maxMarksOfType 条 → ErrTooManyMarks。
+	ListRatingsOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]*Rating, error)
 }
 
 type ratingService struct {
@@ -77,6 +79,20 @@ func (s *ratingService) CheckRatings(ctx context.Context, userID binuuid.ID, med
 		return []*Rating{}, nil
 	}
 	return s.repo.SelectRatings(ctx, userID, mediaType, mediaIDs)
+}
+
+func (s *ratingService) ListRatingsOfType(ctx context.Context, userID binuuid.ID, mediaType string) ([]*Rating, error) {
+	if !IsRateable(mediaType) {
+		return []*Rating{}, nil
+	}
+	rows, err := s.repo.ListRatingsByType(ctx, userID, mediaType, maxMarksOfType+1)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) > maxMarksOfType {
+		return nil, ErrTooManyMarks
+	}
+	return rows, nil
 }
 
 // checkRatingTarget 写入口的共同校验: 类型可打分、作品 id 为正 (缺字段落成 0 ⇒ 拒绝, ⛔ 不按零值写库)。

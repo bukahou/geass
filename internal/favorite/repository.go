@@ -32,6 +32,9 @@ type Repository interface {
 
 	// Delete 移除收藏, 返回受影响行数 (0 表示不存在)
 	Delete(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (rowsAffected int64, err error)
+
+	// ListMediaIDsByType 某类型里收藏了的全部 media_id, 最多 limit 个 (顺序不定)
+	ListMediaIDsByType(ctx context.Context, userID binuuid.ID, mediaType string, limit int) ([]int64, error)
 }
 
 type repository struct {
@@ -138,4 +141,16 @@ func (r *repository) listAndCount(base *gorm.DB, offset, limit int, order string
 	}
 
 	return items, total, nil
+}
+
+func (r *repository) ListMediaIDsByType(ctx context.Context, userID binuuid.ID, mediaType string, limit int) ([]int64, error) {
+	var ids []int64
+	err := r.db.WithContext(ctx).Model(&Favorite{}).
+		Where("user_id = ? AND media_type = ?", userID, mediaType).
+		Limit(limit).
+		Pluck("media_id", &ids).Error
+	if err != nil {
+		return nil, err
+	}
+	return ids, nil
 }

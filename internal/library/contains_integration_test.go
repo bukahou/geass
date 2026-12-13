@@ -160,7 +160,7 @@ func Test落库_类型集合外的作品不查归属(t *testing.T) {
 		t.Fatalf("私密类型查归属应报 ErrMediaOutOfTypes, 实际 %v", err)
 	}
 
-	api := NewLibraryAPI(svc)
+	api := NewLibraryAPI(svc, nil)
 	req := connect.NewRequest(&libraryv1.ListCollectionsRequest{
 		MediaTypes: public, ContainsMedia: &libraryv1.MediaRef{MediaType: "av", MediaId: 990301},
 	})

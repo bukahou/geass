@@ -21,10 +21,13 @@ import (
 const MetadataKeyUserID = identity.HeaderUserID
 
 // API 是 LibraryService 的 gRPC handler 层。
-type API struct{ svc Service }
+type API struct {
+	svc   Service
+	voice *VoiceQueryService
+}
 
-// NewLibraryAPI 构造 handler 层。
-func NewLibraryAPI(svc Service) *API { return &API{svc: svc} }
+// NewLibraryAPI 构造 handler 层。voice 是音声组合筛选 (只测追番 / 片单的单测可传 nil)。
+func NewLibraryAPI(svc Service, voice *VoiceQueryService) *API { return &API{svc: svc, voice: voice} }
 
 var _ libraryv1connect.LibraryServiceHandler = (*API)(nil)
 
@@ -279,7 +282,8 @@ func mapErr(err error) error {
 	case errors.Is(err, ErrAutoImmutable):
 		return connect.NewError(connect.CodePermissionDenied, err)
 	case errors.Is(err, ErrBadMediaType), errors.Is(err, ErrNotFollowable), errors.Is(err, ErrBadMediaID),
-		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong), errors.Is(err, ErrMediaOutOfTypes):
+		errors.Is(err, ErrEmptyName), errors.Is(err, ErrNameTooLong), errors.Is(err, ErrMediaOutOfTypes),
+		errors.Is(err, ErrBadVoiceQuery):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	// ⚠️ 未知错误不透出原文 —— DB 报错里可能带表名与 SQL 片段。

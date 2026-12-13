@@ -147,6 +147,11 @@ service FavoriteService {
   // 不带调用者 (访客) 或不可打分的类型: 只回答 rateable, ratings 为空 —— ⛔ 不报错、不查库
   // (与 CheckResponse.favoritable 同一个模式)。media_ids 超过上限 ⇒ invalid_argument。
   rpc CheckRatings(CheckRatingsRequest) returns (CheckRatingsResponse);
+
+  // ListMarks 调用者在一个类型里的【全部】收藏与评分 (library 的组合筛选用: 只看收藏、评分档、按我的评分排)。
+  // 缺调用者 ⇒ unauthenticated; 类型不在白名单 ⇒ invalid_argument; 不可打分的类型 ratings 为空、rateable=false。
+  // ⚠️ 收藏与评分各最多 5000 条: 超过 ⇒ resource_exhausted (⛔ 不截断 —— 截掉的那些会被调用方当成没收藏 / 没打分)。
+  rpc ListMarks(ListMarksRequest) returns (ListMarksResponse);
 }
 
 // ============ Request / Response ============
@@ -268,4 +273,17 @@ message CheckRatingsResponse {
   bool rateable = 1;
   // 输入 media_ids 中【打过分】的那些 (顺序不定); 没打分的不出现。访客恒为空。
   repeated MediaRating ratings = 2;
+}
+
+message ListMarksRequest {
+  string media_type = 1;
+}
+
+message ListMarksResponse {
+  // 收藏了的作品 id (顺序不定)。
+  repeated int64 favorited_ids = 1;
+  // 打过分的作品 (顺序不定); 没打分的不出现。
+  repeated MediaRating ratings = 2;
+  // 同 CheckRatingsResponse.rateable。
+  bool rateable = 3;
 }

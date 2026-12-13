@@ -77,6 +77,9 @@ const (
 	// FavoriteServiceCheckRatingsProcedure is the fully-qualified name of the FavoriteService's
 	// CheckRatings RPC.
 	FavoriteServiceCheckRatingsProcedure = "/favorite.v1.FavoriteService/CheckRatings"
+	// FavoriteServiceListMarksProcedure is the fully-qualified name of the FavoriteService's ListMarks
+	// RPC.
+	FavoriteServiceListMarksProcedure = "/favorite.v1.FavoriteService/ListMarks"
 )
 
 // FavoriteServiceClient is a client for the favorite.v1.FavoriteService service.
@@ -105,6 +108,10 @@ type FavoriteServiceClient interface {
 	// 不带调用者 (访客) 或不可打分的类型: 只回答 rateable, ratings 为空 —— ⛔ 不报错、不查库
 	// (与 CheckResponse.favoritable 同一个模式)。media_ids 超过上限 ⇒ invalid_argument。
 	CheckRatings(context.Context, *connect.Request[v1.CheckRatingsRequest]) (*connect.Response[v1.CheckRatingsResponse], error)
+	// ListMarks 调用者在一个类型里的【全部】收藏与评分 (library 的组合筛选用: 只看收藏、评分档、按我的评分排)。
+	// 缺调用者 ⇒ unauthenticated; 类型不在白名单 ⇒ invalid_argument; 不可打分的类型 ratings 为空、rateable=false。
+	// ⚠️ 收藏与评分各最多 5000 条: 超过 ⇒ resource_exhausted (⛔ 不截断 —— 截掉的那些会被调用方当成没收藏 / 没打分)。
+	ListMarks(context.Context, *connect.Request[v1.ListMarksRequest]) (*connect.Response[v1.ListMarksResponse], error)
 }
 
 // NewFavoriteServiceClient constructs a client for the favorite.v1.FavoriteService service. By
@@ -172,6 +179,12 @@ func NewFavoriteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(favoriteServiceMethods.ByName("CheckRatings")),
 			connect.WithClientOptions(opts...),
 		),
+		listMarks: connect.NewClient[v1.ListMarksRequest, v1.ListMarksResponse](
+			httpClient,
+			baseURL+FavoriteServiceListMarksProcedure,
+			connect.WithSchema(favoriteServiceMethods.ByName("ListMarks")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -186,6 +199,7 @@ type favoriteServiceClient struct {
 	setRating    *connect.Client[v1.SetRatingRequest, v1.SetRatingResponse]
 	clearRating  *connect.Client[v1.ClearRatingRequest, v1.ClearRatingResponse]
 	checkRatings *connect.Client[v1.CheckRatingsRequest, v1.CheckRatingsResponse]
+	listMarks    *connect.Client[v1.ListMarksRequest, v1.ListMarksResponse]
 }
 
 // List calls favorite.v1.FavoriteService.List.
@@ -233,6 +247,11 @@ func (c *favoriteServiceClient) CheckRatings(ctx context.Context, req *connect.R
 	return c.checkRatings.CallUnary(ctx, req)
 }
 
+// ListMarks calls favorite.v1.FavoriteService.ListMarks.
+func (c *favoriteServiceClient) ListMarks(ctx context.Context, req *connect.Request[v1.ListMarksRequest]) (*connect.Response[v1.ListMarksResponse], error) {
+	return c.listMarks.CallUnary(ctx, req)
+}
+
 // FavoriteServiceHandler is an implementation of the favorite.v1.FavoriteService service.
 type FavoriteServiceHandler interface {
 	// List 分页取收藏, mediaType 留空 = 全部类型
@@ -259,6 +278,10 @@ type FavoriteServiceHandler interface {
 	// 不带调用者 (访客) 或不可打分的类型: 只回答 rateable, ratings 为空 —— ⛔ 不报错、不查库
 	// (与 CheckResponse.favoritable 同一个模式)。media_ids 超过上限 ⇒ invalid_argument。
 	CheckRatings(context.Context, *connect.Request[v1.CheckRatingsRequest]) (*connect.Response[v1.CheckRatingsResponse], error)
+	// ListMarks 调用者在一个类型里的【全部】收藏与评分 (library 的组合筛选用: 只看收藏、评分档、按我的评分排)。
+	// 缺调用者 ⇒ unauthenticated; 类型不在白名单 ⇒ invalid_argument; 不可打分的类型 ratings 为空、rateable=false。
+	// ⚠️ 收藏与评分各最多 5000 条: 超过 ⇒ resource_exhausted (⛔ 不截断 —— 截掉的那些会被调用方当成没收藏 / 没打分)。
+	ListMarks(context.Context, *connect.Request[v1.ListMarksRequest]) (*connect.Response[v1.ListMarksResponse], error)
 }
 
 // NewFavoriteServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -322,6 +345,12 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 		connect.WithSchema(favoriteServiceMethods.ByName("CheckRatings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	favoriteServiceListMarksHandler := connect.NewUnaryHandler(
+		FavoriteServiceListMarksProcedure,
+		svc.ListMarks,
+		connect.WithSchema(favoriteServiceMethods.ByName("ListMarks")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/favorite.v1.FavoriteService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FavoriteServiceListProcedure:
@@ -342,6 +371,8 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 			favoriteServiceClearRatingHandler.ServeHTTP(w, r)
 		case FavoriteServiceCheckRatingsProcedure:
 			favoriteServiceCheckRatingsHandler.ServeHTTP(w, r)
+		case FavoriteServiceListMarksProcedure:
+			favoriteServiceListMarksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -385,4 +416,8 @@ func (UnimplementedFavoriteServiceHandler) ClearRating(context.Context, *connect
 
 func (UnimplementedFavoriteServiceHandler) CheckRatings(context.Context, *connect.Request[v1.CheckRatingsRequest]) (*connect.Response[v1.CheckRatingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("favorite.v1.FavoriteService.CheckRatings is not implemented"))
+}
+
+func (UnimplementedFavoriteServiceHandler) ListMarks(context.Context, *connect.Request[v1.ListMarksRequest]) (*connect.Response[v1.ListMarksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("favorite.v1.FavoriteService.ListMarks is not implemented"))
 }

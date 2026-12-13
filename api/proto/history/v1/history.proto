@@ -138,6 +138,10 @@ service HistoryService {
   // (与 GetProgress 的 item 同一取法), 只给有记录的作品, 不补媒体信息。没有进度的类型同 GetProgress: trackable=false。
   rpc ListProgressByMedia(ListProgressByMediaRequest) returns (ListProgressByMediaResponse);
 
+  // ListProgressByType 调用者在一个类型里【有记录的全部作品】各自的观看状态 (library 的组合筛选用):
+  // 每部取最近播放的那一行 (取法同 ListProgressByMedia), 最近播放在前。没有进度的类型同 GetProgress: trackable=false。
+  rpc ListProgressByType(ListProgressByTypeRequest) returns (ListProgressByTypeResponse);
+
   // GetAnimeEpisodeProgress 取 anime 某一集的独立进度
   rpc GetAnimeEpisodeProgress(GetAnimeEpisodeProgressRequest) returns (GetAnimeEpisodeProgressResponse);
 
@@ -214,12 +218,26 @@ message ListProgressByMediaRequest {
 message MediaProgress {
   int64 media_id = 1;
   EpisodeProgress progress = 2;
+  // 那一行最近一次播放 / 上报进度的时刻。
+  google.protobuf.Timestamp played_at = 3;
 }
 
 message ListProgressByMediaResponse {
   // 有记录的作品, 每部一条, 顺序同请求里的 media_ids。⭐ 没有记录的作品【不出现】(⛔ 不补「进度 0」)。
   repeated MediaProgress items = 1;
   // 同 GetProgressResponse.trackable: 没有进度的类型不报错, trackable=false、items 为空。
+  bool trackable = 2;
+}
+
+message ListProgressByTypeRequest {
+  string media_type = 1;
+}
+
+message ListProgressByTypeResponse {
+  // 有记录的作品, 每部一条, 最近播放在前 (同一时刻按记录 id 倒序)。⭐ 没有记录的作品【不出现】。
+  // ⚠️ 上限 5000 部: 超过 ⇒ resource_exhausted (⛔ 不截断 —— 截掉的那些会被调用方当成「没看过」)。
+  repeated MediaProgress items = 1;
+  // 同 GetProgressResponse.trackable。
   bool trackable = 2;
 }
 

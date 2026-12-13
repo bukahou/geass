@@ -14,10 +14,10 @@ import (
 //
 // ⚠️ 三个下游依赖以接口注入 —— 单测里给假实现即可,
 // ⛔ 不必为了测"什么算更新"而起 media 与 history 两个服务。
-func Register(mux *http.ServeMux, db *gorm.DB, ep EpisodeSource, w WatchedSource, f FavoriteSource) {
+func Register(mux *http.ServeMux, db *gorm.DB, ep EpisodeSource, w WatchedSource, f FavoriteSource, voice VoiceSources) {
 	repo := NewLibraryRepository(db)
 	svc := NewLibraryService(repo, ep, w, f)
-	api := NewLibraryAPI(svc)
+	api := NewLibraryAPI(svc, NewVoiceQueryService(voice))
 
 	path, handler := NewLibraryHandler(api)
 	mux.Handle(path, handler)
