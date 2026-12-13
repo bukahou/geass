@@ -72,6 +72,9 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 		return nil, cErr
 	}
 	attachEpisodeProgress(c.episodes, byEpisode)
+	if c.card.VoiceType != nil {
+		relabelRatingNotes(state, shared.WorkMeasureWord(req.MediaType, *c.card.VoiceType))
+	}
 	if volumeProgressTypes[req.MediaType] {
 		h.attachVolumeProgress(ctx, req.MediaType, c.volumes)
 	}

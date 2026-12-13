@@ -128,7 +128,8 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 		if !c {
 			return
 		}
-		if lv := ratingLevelsOf(r.Msg.GetLevels()); lv != nil {
+		// 量词先按类型给 (音声「集」); 分库的量词要等作品资料, 由 relabelRatingNotes 补。
+		if lv := ratingLevelsOf(r.Msg.GetLevels(), shared.WorkMeasureWord(mt, "")); lv != nil {
 			ratingLevels = lv
 		} else {
 			// 能打分却没给档位 (下游版本不一致): 省略星级说明, ⛔ 不在这里补一份门槛。
@@ -207,13 +208,16 @@ func (h *Handler) myState(ctx context.Context, mt api.MediaType, id int64) (*api
 	return s, byEpisode
 }
 
-// ratingNotRecommendedNote 打了「不再推荐」那几档时的说明。哪几档由 favorite 定 (RatingLevel.not_recommended), 这里只给叫法。
-const ratingNotRecommendedNote = "以后不再推荐这一集"
+// ratingNotRecommendedNote 打了「不再推荐」那几档时的说明, 量词随作品 (音声「这一集」、喊麦「这一首」)。
+// 哪几档由 favorite 定 (RatingLevel.not_recommended), 这里只给叫法; 量词只从 shared.WorkMeasureWord 取。
+func ratingNotRecommendedNote(measureWord string) string {
+	return "以后不再推荐这一" + measureWord
+}
 
 var errNoRatingLevels = errors.New("favorite 说能打分却没给评分档位")
 
-// ratingLevelsOf favorite 的评分档位 → 契约 (原样翻译, 挂上叫法); 没给档位时 nil。
-func ratingLevelsOf(levels []*favoritev1.RatingLevel) *[]api.RatingLevel {
+// ratingLevelsOf favorite 的评分档位 → 契约 (原样翻译, 挂上叫法, 量词 measureWord); 没给档位时 nil。
+func ratingLevelsOf(levels []*favoritev1.RatingLevel, measureWord string) *[]api.RatingLevel {
 	if len(levels) == 0 {
 		return nil
 	}
@@ -221,12 +225,27 @@ func ratingLevelsOf(levels []*favoritev1.RatingLevel) *[]api.RatingLevel {
 	for _, l := range levels {
 		lv := api.RatingLevel{Stars: int(l.GetStars())}
 		if l.GetNotRecommended() {
-			note := ratingNotRecommendedNote
+			note := ratingNotRecommendedNote(measureWord)
 			lv.Note = &note
 		}
 		out = append(out, lv)
 	}
 	return &out
+}
+
+// relabelRatingNotes 按作品所在的库重写说明里的量词 (喊麦「这一首」)。
+// myState 与作品资料并发取, 取 myState 时还不知道是哪个库, 所以在两者都回来后补这一步。
+// 只改已带说明的档 (= favorite 说不再推荐的那几档), ⛔ 不在这里判断哪几档该带。
+func relabelRatingNotes(s *api.MyMediaState, measureWord string) {
+	if s == nil || s.RatingLevels == nil {
+		return
+	}
+	for i := range *s.RatingLevels {
+		if (*s.RatingLevels)[i].Note != nil {
+			note := ratingNotRecommendedNote(measureWord)
+			(*s.RatingLevels)[i].Note = &note
+		}
+	}
 }
 
 // attachEpisodeProgress 把各集的进度挂到对应的那一集上 (按集号对上); 没有记录的集不挂。

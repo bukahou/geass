@@ -2625,7 +2625,7 @@ type RatingInput struct {
 
 // RatingLevel 评分控件的一星 (myState.ratingLevels 的一项)。
 type RatingLevel struct {
-	// Note 选到这一星时显示的说明, 照用 (如「以后不再推荐这一集」); 这一星没有说明时省略。
+	// Note 选到这一星时显示的说明, 照用 (如音声「以后不再推荐这一集」、喊麦「以后不再推荐这一首」); 这一星没有说明时省略。
 	Note *string `json:"note,omitempty"`
 
 	// Stars 评分, 1–5 星 (整数)。请求 (RatingInput.stars) 与响应 (myState.myRating) 共用这一个定义。
