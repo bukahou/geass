@@ -126,21 +126,24 @@ func (h *Handler) ListTopFacetValues(ctx context.Context, req api.ListTopFacetVa
 		return nil, err
 	}
 	page, nextOffset := pageOfFacetValues(items, offset, limit)
-	return api.ListTopFacetValues200JSONResponse{Items: page, Orders: facetOrderOptions(), NextCursor: shared.OptStr(cursors.encode(nextOffset))}, nil
+	measure := shared.WorkMeasureWord(mt, api.VoiceType(voiceType))
+	return api.ListTopFacetValues200JSONResponse{Items: page, Orders: facetOrderOptions(measure), MeasureWord: measure,
+		NextCursor: shared.OptStr(cursors.encode(nextOffset))}, nil
 }
 
-// facetOrder top-facets 的一种顺序: 契约里的名字与叫法、交给下游的顺序。
+// facetOrder top-facets 的一种顺序: 契约里的名字、叫法 (按这一类的量词)、交给下游的顺序。
 type facetOrder struct {
 	key   api.FacetOrder
-	label string
+	label func(measureWord string) string
 	proto facetv1.FacetOrder
 }
 
 // facetOrders top-facets 可选的顺序 (显示顺序, 第一个是默认 = 不带 order 时)。
 // ⭐ 响应里的 orders 清单、参数校验、交给下游的顺序都查这一张表; 顺序的定义 (怎么排) 在下游 (facet.v1.FacetOrder)。
+// 默认顺序的叫法跟着量词走 (shared.WorkMeasureWord): 「部数最多」/ 音声「集数最多」/ 喊麦「首数最多」。
 var facetOrders = []facetOrder{
-	{key: api.FacetOrderCount, label: "部数最多", proto: facetv1.FacetOrder_FACET_ORDER_COUNT},
-	{key: api.FacetOrderLatest, label: "最近更新", proto: facetv1.FacetOrder_FACET_ORDER_LATEST},
+	{key: api.FacetOrderCount, label: func(mw string) string { return mw + "数最多" }, proto: facetv1.FacetOrder_FACET_ORDER_COUNT},
+	{key: api.FacetOrderLatest, label: func(string) string { return "最近更新" }, proto: facetv1.FacetOrder_FACET_ORDER_LATEST},
 }
 
 // facetOrderOf 参数 → 顺序; 不带 = 默认 (表里第一个), 表外的值 400 (生成代码不校验枚举, ⛔ 不当成默认)。
@@ -156,11 +159,11 @@ func facetOrderOf(o *api.FacetOrder) (facetOrder, error) {
 	return facetOrder{}, shared.BadRequest(fmt.Sprintf("order 不认识: %q (可选 count / latest)", *o))
 }
 
-// facetOrderOptions 响应里的顺序清单 (每次新建, 调用方改了也不影响表)。
-func facetOrderOptions() []api.FacetOrderOption {
+// facetOrderOptions 响应里的顺序清单 (每次新建, 调用方改了也不影响表); measureWord = 这一类 (库) 的作品量词。
+func facetOrderOptions(measureWord string) []api.FacetOrderOption {
 	out := make([]api.FacetOrderOption, 0, len(facetOrders))
 	for _, o := range facetOrders {
-		out = append(out, api.FacetOrderOption{Key: o.key, Label: o.label})
+		out = append(out, api.FacetOrderOption{Key: o.key, Label: o.label(measureWord)})
 	}
 	return out
 }

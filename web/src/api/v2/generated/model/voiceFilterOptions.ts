@@ -29,7 +29,7 @@ export interface VoiceFilterOptions {
      * @minimum 0
      */
   total: number;
-  /** 各 count 的量词 (拼「共 12 集」), 目前是「集」。 */
+  /** 各 count 的量词 (拼「共 12 集」), 按库 —— 音声「集」、喊麦「首」(与 /browse/voice/home 的量词同一来源)。 */
   countMeasureWord: string;
   /**
      * 可选顺序 (显示顺序); 第一个是默认 (= query 不带 order 时)。

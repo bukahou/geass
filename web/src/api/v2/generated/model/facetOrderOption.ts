@@ -13,6 +13,6 @@ import type { FacetOrder } from './facetOrder';
 
 export interface FacetOrderOption {
   key: FacetOrder;
-  /** 展示用中文名, 如「部数最多」「最近更新」 */
+  /** 展示用中文名, 如「部数最多」(音声「集数最多」、喊麦「首数最多」)「最近更新」 */
   label: string;
 }

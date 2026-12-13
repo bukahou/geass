@@ -51,10 +51,10 @@ const (
 	poolRest
 )
 
-// todayPoolOf ok=false = 今天不出 (1–2 星, 与随机顺序同一个门槛 randomMinStars)。
+// todayPoolOf ok=false = 今天不出 (「不再推荐」的 1–2 星, 与随机顺序同一个判定 voiceRow.notRecommended)。
 func todayPoolOf(r voiceRow, dayStart time.Time) (todayPool, bool) {
 	switch {
-	case r.stars > 0 && r.stars < randomMinStars:
+	case r.notRecommended:
 		return 0, false
 	case r.progress == nil || !r.progress.PlayedAt.Before(dayStart):
 		return poolFresh, true
@@ -180,7 +180,25 @@ func homeEntryCriteria(voiceType string) map[libraryv1.VoiceHomeEntryKey]VoiceCr
 	}
 }
 
-// homeEntryOrder 入口条的显示顺序。
+// tagsShownMinPercent 一个库里挂了标签的集至少占百分之几, 才出「标签」(入口条那一格)。
+//
+// 大部分集都挂了标签时, 按标签找才找得全; 大部分没挂的库 (喊麦几乎全空) 出这一格, 点进去只能找到零星几集,
+// 而它占着入口条的位置 —— 所以按数据定, 不按库名写死 (哪个库标全了, 这一格自然出现)。
+const tagsShownMinPercent = 50
+
+// libraryShowsTags 这个库要不要出「标签」: rows = 这个库的全部各集, 至少 tagsShownMinPercent% 挂了标签才出; 一集都没有时不出。
+// ⭐ 用到「这个库出不出标签」的地方都经这里, ⛔ 不另写比例。
+func libraryShowsTags(rows []voiceRow) bool {
+	tagged := 0
+	for _, r := range rows {
+		if len(r.TagIDs) > 0 {
+			tagged++
+		}
+	}
+	return len(rows) > 0 && tagged*100 >= len(rows)*tagsShownMinPercent
+}
+
+// homeEntryOrder 入口条的显示顺序 (标签那一格只在 libraryShowsTags 时出)。
 var homeEntryOrder = []libraryv1.VoiceHomeEntryKey{
 	libraryv1.VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_ALL,
 	libraryv1.VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_UNPLAYED,
@@ -235,16 +253,16 @@ type seriesProgress struct {
 	items     []*libraryv1.VoiceItem
 	completed int
 	started   bool
-	disliked  bool // 有一集我打了 1–2 星
+	disliked  bool // 有一集我打的分在「不再推荐」的档位里 (1–2 星)
 	next      int64
 }
 
 func seriesProgressOf(s VoiceSeries, progress map[int64]*VoiceProgress, marks VoiceMarks) seriesProgress {
 	sp := seriesProgress{series: s}
 	for _, id := range s.IDs {
-		r := voiceRow{VoiceEntry: VoiceEntry{ID: id}, progress: progress[id], stars: marks.Stars[id], favorited: marks.Favorited[id]}
+		r := voiceRowOf(VoiceEntry{ID: id}, progress[id], marks)
 		sp.items = append(sp.items, voiceItemOf(r))
-		if r.stars > 0 && r.stars < randomMinStars {
+		if r.notRecommended {
 			sp.disliked = true
 		}
 		if r.progress != nil {

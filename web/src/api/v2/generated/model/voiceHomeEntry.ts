@@ -20,7 +20,7 @@ export interface VoiceHomeEntry {
   label: string;
   /** @minimum 0 */
   count: number;
-  /** 量词: 集数格「集」、系列「个」、作者「位」、标签「个」 */
+  /** 量词: 按集数的格 (全部 / 没听过 / 收藏 / 高分) 按库 —— 音声「集」、喊麦「首」(与今天的一批同一来源); 系列「个」、作者「位」、标签「个」 */
   measureWord: string;
   target: VoiceHomeTarget;
 }

@@ -28,7 +28,10 @@ export interface VoiceHome {
   seed: string;
   today: VoiceTodayBatch;
   continueListening: VoiceContinueListening;
-  /** 入口条, 显示顺序 (全部 · 没听过 · 收藏 · 高分 · 系列 · 作者 · 标签)。 */
+  /**
+     * 入口条, 显示顺序 (全部 · 没听过 · 收藏 · 高分 · 系列 · 作者 · 标签)。
+     * ⭐ 「标签」那一格按数据出: 这个库至少一半的集挂了标签才有 (目前喊麦没有); 没有时整格不出现, 客户端照数组画, ⛔ 不补空格。
+     */
   entries: VoiceHomeEntry[];
   /** 随机栏目, 显示顺序 (目前最多 3 条; 有内容的才出现)。 */
   shelves: VoiceHomeShelf[];

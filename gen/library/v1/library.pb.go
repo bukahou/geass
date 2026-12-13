@@ -564,7 +564,7 @@ const (
 	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_SERIES VoiceHomeEntryKey = 5
 	// 作者人数。
 	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_AUTHORS VoiceHomeEntryKey = 6
-	// 标签个数。
+	// 标签个数 (这个库至少一半的集挂了标签才有这一格)。
 	VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_TAGS VoiceHomeEntryKey = 7
 )
 
@@ -3675,7 +3675,7 @@ type GetVoiceHomeResponse struct {
 	Seed              string           `protobuf:"bytes,3,opt,name=seed,proto3" json:"seed,omitempty"`
 	Today             *VoiceTodayBatch `protobuf:"bytes,4,opt,name=today,proto3" json:"today,omitempty"`
 	ContinueListening *VoiceContinue   `protobuf:"bytes,5,opt,name=continue_listening,json=continueListening,proto3" json:"continue_listening,omitempty"`
-	// 入口条, 显示顺序。
+	// 入口条, 显示顺序。标签那一格只在这个库至少一半的集挂了标签时出现 (规则在 library 的 libraryShowsTags)。
 	Entries []*VoiceHomeEntry `protobuf:"bytes,6,rep,name=entries,proto3" json:"entries,omitempty"`
 	// 随机栏目, 显示顺序。
 	Shelves       []*VoiceHomeShelf `protobuf:"bytes,7,rep,name=shelves,proto3" json:"shelves,omitempty"`

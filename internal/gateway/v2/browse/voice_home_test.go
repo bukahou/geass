@@ -130,7 +130,7 @@ func TestVoiceHome_转发参数_拼卡片_挂叫法(t *testing.T) {
 
 	// 今天的一批
 	tb := home.Today
-	if tb.Title != "今天的一批" || tb.Batch != 2 || tb.NextBatch == nil || *tb.NextBatch != 3 || tb.TotalDurationSeconds != 3600 {
+	if tb.Title != "今天的一批" || tb.Batch != 2 || tb.NextBatch == nil || *tb.NextBatch != 3 || tb.TotalDurationSeconds != 3600 || tb.MeasureWord != "集" {
 		t.Fatalf("今天的一批头部不对: %+v", tb)
 	}
 	var ids []int64
@@ -268,7 +268,7 @@ func TestVoiceHome_枚举对照与叫法齐全(t *testing.T) {
 	}
 	for v, name := range libraryv1.VoiceHomeEntryKey_name {
 		k, ok := voiceHomeEntryKeyFromProto[libraryv1.VoiceHomeEntryKey(v)]
-		if label, mw := voiceEntryNaming(k); v != 0 && (!ok || !k.Valid() || label == "" || mw == "") {
+		if label, mw := voiceEntryNaming(api.VoiceTypeHanmai, k); v != 0 && (!ok || !k.Valid() || label == "" || mw == "") {
 			t.Errorf("入口格 %s 没有对照、名字或量词", name)
 		}
 	}
@@ -291,5 +291,34 @@ func TestVoiceHome_枚举对照与叫法齐全(t *testing.T) {
 		len(voiceHomeTargetKindFromProto) != len(libraryv1.VoiceHomeTargetKind_name)-1 || len(voiceHomePickerFromProto) != len(libraryv1.VoiceHomePicker_name)-1 ||
 		len(voiceHomeShelfKindFromProto) != len(libraryv1.VoiceHomeShelfKind_name)-1 {
 		t.Error("对照表与 proto 枚举的个数不一致")
+	}
+}
+
+// 量词按库 (shared.VoiceMeasureWord): 喊麦的今天的一批与按集数的格是「首」, 系列 / 作者 / 标签格的量词不变; 音声是「集」。
+func TestVoiceHome_量词按库(t *testing.T) {
+	cards := map[int64]api.MediaCard{}
+	for id := int64(1); id <= 20; id++ {
+		cards[id] = api.MediaCard{MediaType: api.MediaTypeVoice, MediaId: id}
+	}
+	byCount := map[api.VoiceHomeEntryKey]bool{api.VoiceHomeEntryKeyAll: true, api.VoiceHomeEntryKeyUnplayed: true,
+		api.VoiceHomeEntryKeyFavorites: true, api.VoiceHomeEntryKeyHighlyRated: true}
+	dims := map[api.VoiceHomeEntryKey]string{api.VoiceHomeEntryKeySeries: "个", api.VoiceHomeEntryKeyAuthors: "位", api.VoiceHomeEntryKeyTags: "个"}
+	for vt, mw := range map[api.VoiceType]string{api.VoiceTypeHanmai: "首", api.VoiceTypeAudioDrama: "集"} {
+		home, err := voiceHomeOf(vt, homeLibFixture(), cards, map[int64]string{5: "纯爱"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if home.Today.MeasureWord != mw {
+			t.Errorf("%s: 今天的一批的量词应 %q, 实际 %q", vt, mw, home.Today.MeasureWord)
+		}
+		for _, e := range home.Entries {
+			want := dims[e.Key]
+			if byCount[e.Key] {
+				want = mw
+			}
+			if e.MeasureWord != want {
+				t.Errorf("%s: %s 格的量词应 %q, 实际 %q", vt, e.Key, want, e.MeasureWord)
+			}
+		}
 	}
 }

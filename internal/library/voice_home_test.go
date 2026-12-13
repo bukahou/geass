@@ -122,7 +122,7 @@ func todayRows() []voiceRow {
 		progress = append(progress, playedAt(id, id%2 == 0, dayStart.Add(-time.Duration(id)*time.Hour)))
 	}
 	progress = append(progress, playedAt(11, true, dayStart.Add(time.Hour)), playedAt(12, false, dayStart))
-	marks := VoiceMarks{Stars: map[int64]int32{3: 5, 4: 4, 5: 2, 6: 3, 13: 1, 14: 5}}
+	marks := VoiceMarks{Stars: map[int64]int32{3: 5, 4: 4, 5: 2, 6: 3, 13: 1, 14: 5}, NotRecommendedStars: favoriteNotRecommended()}
 	return joinVoiceRows(entries, progress, marks)
 }
 
@@ -238,10 +238,11 @@ func TestPickTodayBatch_听了这一批里的一集_这一批不变_理由换成
 			t.Fatalf("%d 的理由应是今天听过, 实际 %v", target, p.reason)
 		}
 	}
-	// 阳性对照: 打 1 星的就从这一批里去掉
+	// 阳性对照: 打 1 星的就从这一批里去掉 (经 voiceRowOf 重建这一行, 与线上同一个判定)
+	marks := VoiceMarks{Stars: map[int64]int32{target: 1}, NotRecommendedStars: favoriteNotRecommended()}
 	for i := range rows {
 		if rows[i].ID == target {
-			rows[i].stars = 1
+			rows[i] = voiceRowOf(rows[i].VoiceEntry, rows[i].progress, marks)
 		}
 	}
 	if slices.Contains(pickIDs(pickTodayBatch(rows, dayStart, seed, 0, 5)), target) {

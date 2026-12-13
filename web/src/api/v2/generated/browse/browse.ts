@@ -270,12 +270,13 @@ export const getVoiceFilterOptions = (
  *   · 「换一批」= 同样的参数、batch + 1 (把响应的 seed 一起带回, 其余三块就不变); 同一天里各批先把没听过的轮一遍才重复, 都用完了从头循环
  *   · 挑法: 优先今天开始时没听过的 (今天才听的仍算, 所以听了这一批里的一集, 这一批不会换掉);
  *     约三批里有一批混进一集以前听过、你打了 4–5 星的; 没听过的用完了才轮到以前听过的; 你打了 1–2 星的不出
- *   · 每批几集按库 (音声 5、喊麦 8), 候选不够时更少; totalDurationSeconds 是这一批的总时长
+ *   · 每批几集按库 (音声 5、喊麦 8), 候选不够时更少; totalDurationSeconds 是这一批的总时长, measureWord 是这个库的量词 (音声「集」、喊麦「首」)
  *   · reason / reasonLabel = 为什么选它 (眉题文字照用)
  * ⭐ 接着听 (continueListening): 这个库里听了一半的, 最近听过在前; all = 进「全部音声」的条件 (原样作为 /browse/voice/query 的请求体)。
  * ⭐ 入口条 (entries): 按集数的格 (全部 / 没听过 / 收藏 / 高分) 的 count = 用 target.query 调 /browse/voice/query 的 total
  *   (不给 order = 随机, 不出 1–2 星; 「高分」按评分筛, 不排除); 系列格数的是系列个数 (= /browse/voice/series?voiceType= 的条数),
  *   作者 / 标签格数的是人数 / 个数 (= /browse/voice/filter-options 那一组的项数), 它们的 target 不是 query, 见 VoiceHomeTarget。
+ *   「标签」格只在这个库至少一半的集挂了标签时出现 (喊麦目前没有这一格)。
  * ⭐ 随机栏目 (shelves): 有哪些、叫什么、抽几个都由服务端定, 每次请求换一组 (seed 原样带回可复现同一组);
  *   按集的栏目带 all (带着它的 seed 进「全部音声」, 第一页的开头就是栏目里那几集); 「没听完的系列」按系列, 没有 all。
  * ⛔ 400: voiceType 缺失或不认识; timeZone 不是 IANA 时区名; batch 不在 0–999; seed 长度不在 1–64。
@@ -777,7 +778,7 @@ export const listRatedByType = (
  * 顺序看 order (可选的顺序与叫法在响应的 orders 里, 客户端照着画, ⛔ 不自己写死):
  *   · count (默认, 不带 order 时) —— 部数从多到少: count DESC, value ASC (全序)。
  *   · latest —— 最近更新: latestDate DESC (日期都不知道的取值排最后), 同日 count DESC, 再 value ASC (全序)。
- * ⭐ 不带 order 的请求与加这个参数之前一样 (顺序、取值、计数、配图、游标都不变), 响应只多了 orders 与每项的 latestDate。
+ * ⭐ 不带 order 的请求与加这个参数之前一样 (顺序、取值、计数、配图、游标都不变), 响应只多了 orders、measureWord 与每项的 latestDate。
  * 最新日期 (latestDate) = 与 count 同一批作品里最晚的那个日期, 哪一列由类型定 (服务端):
  *   · anime / movie / drama / av / uraanime: 发布日 (首播 / 上映 / 发行)
  *   · threed / clip: 入库日 (这两类的发布日不可靠) · voice: 入库日 (没有发布日)

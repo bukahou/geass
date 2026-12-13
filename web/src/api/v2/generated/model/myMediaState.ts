@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { RatingLevel } from './ratingLevel';
 import type { RatingStars } from './ratingStars';
 
 /**
@@ -18,6 +19,7 @@ import type { RatingStars } from './ratingStars';
  * ⭐ 访客 (未登录) 只有 canFavorite / canFollow / canRate 三项 (与人无关): 作品页照常显示「收藏」「追番」「评分」,
  * 点了去登录; 进度、isFavorited、isFollowing、myRating 对访客一律缺失。
  * ⭐ myRating = 我的评分 (1–5 星): 仅 canRate 为 true、已登录且打过分时出现; 没打分、访客、取不到时都缺失。
+ * ⭐ ratingLevels = 每个星级及其说明: 仅 canRate 为 true 时出现 (访客也带, 与人无关)。
  */
 export interface MyMediaState {
   /**
@@ -43,6 +45,15 @@ export interface MyMediaState {
      */
   canRate?: boolean;
   myRating?: RatingStars;
+  /**
+     * 评分控件的每一星 (从低到高, 一星一项), 仅 canRate 为 true 时出现。
+     * ⭐ 选到几星就显示那一项的 note (没有 note 的不显示说明); 星数范围与哪几档带说明都由服务端定,
+     * ⛔ 客户端不写死门槛、不为显示说明再发请求。
+     * 规则只在 favorite 服务一处: 带 note 的档 (目前 1–2 星) = 打了这一档的那一集不再被推荐 ——
+     * 音声的随机顺序 (筛选里没选评分档时)、今天的一批、随机栏目都不出它; 筛选里明确选了评分档、或别的顺序时照常出现。
+     * 取不到 (favorite 调用失败, 或下游没给档位) 时缺失, 客户端不显示说明。
+     */
+  ratingLevels?: RatingLevel[];
   progressPercent?: number;
   isCompleted?: boolean;
   /** 上次看到第几集 */

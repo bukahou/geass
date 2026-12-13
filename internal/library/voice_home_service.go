@@ -91,8 +91,12 @@ func continueOf(rows []voiceRow, vt string) *libraryv1.VoiceContinue {
 func homeEntriesOf(d voiceData, vt string) []*libraryv1.VoiceHomeEntry {
 	byCount := homeEntryCriteria(vt)
 	tagSet, authorSet := voiceDimensionSets(d.rows)
+	showTags := libraryShowsTags(d.rows)
 	out := make([]*libraryv1.VoiceHomeEntry, 0, len(homeEntryOrder))
 	for _, key := range homeEntryOrder {
+		if key == libraryv1.VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_TAGS && !showTags {
+			continue
+		}
 		e := &libraryv1.VoiceHomeEntry{Key: key}
 		switch key {
 		case libraryv1.VoiceHomeEntryKey_VOICE_HOME_ENTRY_KEY_SERIES:

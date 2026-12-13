@@ -44,7 +44,7 @@ func (a *API) CheckRatings(ctx context.Context, req *connect.Request[favoritev1.
 	// 作品页给访客也显示评分控件 (点了去登录), 与 Check 的 favoritable 同一个模式。
 	mt := req.Msg.GetMediaType()
 	if !IsRateable(mt) || !identity.HasUser(req.Header()) {
-		return connect.NewResponse(&favoritev1.CheckRatingsResponse{Rateable: IsRateable(mt), Ratings: []*favoritev1.MediaRating{}}), nil
+		return connect.NewResponse(&favoritev1.CheckRatingsResponse{Rateable: IsRateable(mt), Ratings: []*favoritev1.MediaRating{}, Levels: ratingLevelsOf(mt)}), nil
 	}
 	userID, err := extractUserID(req)
 	if err != nil {
@@ -58,7 +58,20 @@ func (a *API) CheckRatings(ctx context.Context, req *connect.Request[favoritev1.
 	for _, r := range rows {
 		out = append(out, &favoritev1.MediaRating{MediaId: r.MediaID, Stars: r.Stars})
 	}
-	return connect.NewResponse(&favoritev1.CheckRatingsResponse{Rateable: true, Ratings: out}), nil
+	return connect.NewResponse(&favoritev1.CheckRatingsResponse{Rateable: true, Ratings: out, Levels: ratingLevelsOf(mt)}), nil
+}
+
+// ratingLevelsOf 这个类型的评分档位 (proto 形状); 不可打分的类型为空。档位规则在 RatingLevels。
+func ratingLevelsOf(mt string) []*favoritev1.RatingLevel {
+	if !IsRateable(mt) {
+		return []*favoritev1.RatingLevel{}
+	}
+	levels := RatingLevels()
+	out := make([]*favoritev1.RatingLevel, 0, len(levels))
+	for _, l := range levels {
+		out = append(out, &favoritev1.RatingLevel{Stars: l.Stars, NotRecommended: l.NotRecommended})
+	}
+	return out
 }
 
 // ratingErr 业务层的参数错误 → invalid_argument (按 sentinel 判断, ⛔ 不比对文案); 其余按内部错误。

@@ -19,6 +19,7 @@ type fakeFav struct {
 	favorited                               bool
 	rateable                                bool
 	ratings                                 map[int64]int32
+	levels                                  []*favoritev1.RatingLevel // 可打分时给的档位 (与人无关, 访客也给)
 	rateErr                                 error
 }
 
@@ -27,6 +28,9 @@ func (f fakeFav) CheckRatings(_ context.Context, req *connect.Request[favoritev1
 		return nil, f.rateErr
 	}
 	out := &favoritev1.CheckRatingsResponse{Rateable: f.rateable}
+	if f.rateable {
+		out.Levels = f.levels
+	}
 	if f.rateable && req.Header().Get("X-User-Id") != "" {
 		for _, id := range req.Msg.GetMediaIds() {
 			if s, ok := f.ratings[id]; ok {
@@ -110,3 +114,52 @@ func Test评分态_取不到时省略这一块(t *testing.T) {
 	}
 }
 
+
+// favoriteLevels favorite 现行档位的替身: 1–2 星不再推荐。
+func favoriteLevels() []*favoritev1.RatingLevel {
+	return []*favoritev1.RatingLevel{{Stars: 1, NotRecommended: true}, {Stars: 2, NotRecommended: true}, {Stars: 3}, {Stars: 4}, {Stars: 5}}
+}
+
+// ⭐ 星级清单原样取自 favorite 的档位: 每星一项、从低到高, 「不再推荐」的档带说明, 其余不带; 访客也给。
+// 换一组档位 (只有 1 星) 说明跟着变 —— 门槛不在网关。不可打分不给; 能打分却没给档位 ⇒ 省略清单 (canRate 照给)。
+func Test评分态_星级清单与说明取自favorite的档位(t *testing.T) {
+	notesOf := func(s *api.MyMediaState) map[int]string {
+		t.Helper()
+		if s == nil || s.RatingLevels == nil {
+			t.Fatalf("应有 ratingLevels, 实际 %+v", s)
+		}
+		out := map[int]string{}
+		for i, l := range *s.RatingLevels {
+			if l.Stars != i+1 {
+				t.Fatalf("第 %d 项应是 %d 星, 实际 %d", i, i+1, l.Stars)
+			}
+			if l.Note != nil {
+				out[l.Stars] = *l.Note
+			}
+		}
+		return out
+	}
+	for name, ctx := range map[string]context.Context{"登录": loggedIn(), "访客": context.Background()} {
+		s, _ := (&Handler{favorite: fakeFav{favoritable: true, rateable: true, levels: favoriteLevels()}}).myState(ctx, api.MediaTypeVoice, 7)
+		notes := notesOf(s)
+		if len(*s.RatingLevels) != 5 || len(notes) != 2 || notes[1] != "以后不再推荐这一集" || notes[2] != "以后不再推荐这一集" {
+			t.Fatalf("%s: 应 5 档且只有 1、2 星带「以后不再推荐这一集」, 实际 %v", name, notes)
+		}
+	}
+
+	only1 := []*favoritev1.RatingLevel{{Stars: 1, NotRecommended: true}, {Stars: 2}, {Stars: 3}}
+	s, _ := (&Handler{favorite: fakeFav{favoritable: true, rateable: true, levels: only1}}).myState(loggedIn(), api.MediaTypeVoice, 7)
+	if notes := notesOf(s); len(*s.RatingLevels) != 3 || len(notes) != 1 || notes[1] == "" {
+		t.Fatalf("favorite 只标 1 星 ⇒ 只有 1 星带说明, 实际 %v", notes)
+	}
+
+	s, _ = (&Handler{favorite: fakeFav{favoritable: true, rateable: false, levels: favoriteLevels()}}).myState(loggedIn(), api.MediaTypeAnime, 1)
+	if s == nil || s.RatingLevels != nil {
+		t.Fatalf("不可打分不给星级清单, 实际 %+v", s)
+	}
+
+	s, _ = (&Handler{favorite: fakeFav{favoritable: true, rateable: true}}).myState(loggedIn(), api.MediaTypeVoice, 7)
+	if s == nil || s.CanRate == nil || !*s.CanRate || s.RatingLevels != nil {
+		t.Fatalf("能打分却没给档位 ⇒ canRate=true、省略清单, 实际 %+v", s)
+	}
+}

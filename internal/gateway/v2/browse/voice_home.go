@@ -43,17 +43,18 @@ func voiceReasonLabel(r api.VoiceTodayReason, stars int32) string {
 	return voiceTodayReasonLabels[r]
 }
 
-// voiceEntryNaming 入口条各格的名字与量词 (维度格取 facetlabel, 与作品页、筛选条同一个叫法)。
-func voiceEntryNaming(k api.VoiceHomeEntryKey) (label, measure string) {
+// voiceEntryNaming 入口条各格的名字与量词: 按集数的格用这个库的量词 (shared.VoiceMeasureWord, 与今天的一批同一来源),
+// 维度格取 facetlabel (与作品页、筛选条同一个叫法)。
+func voiceEntryNaming(vt api.VoiceType, k api.VoiceHomeEntryKey) (label, measure string) {
 	switch k {
 	case api.VoiceHomeEntryKeyAll:
-		return voiceEntryAllLabel, voiceCountMeasureWord
+		return voiceEntryAllLabel, shared.VoiceMeasureWord(vt)
 	case api.VoiceHomeEntryKeyUnplayed:
-		return voiceListenStatusLabels[api.VoiceListenStatusUnplayed], voiceCountMeasureWord
+		return voiceListenStatusLabels[api.VoiceListenStatusUnplayed], shared.VoiceMeasureWord(vt)
 	case api.VoiceHomeEntryKeyFavorites:
-		return voiceFavoriteGroupLabel, voiceCountMeasureWord
+		return voiceFavoriteGroupLabel, shared.VoiceMeasureWord(vt)
 	case api.VoiceHomeEntryKeyHighlyRated:
-		return voiceEntryHighLabel, voiceCountMeasureWord
+		return voiceEntryHighLabel, shared.VoiceMeasureWord(vt)
 	case api.VoiceHomeEntryKeySeries:
 		return shared.FacetLabel(api.MediaTypeVoice, api.FacetFieldSeries), shared.FacetMeasureWord(api.MediaTypeVoice, api.FacetFieldSeries)
 	case api.VoiceHomeEntryKeyAuthors:
@@ -199,7 +200,7 @@ func voiceHomeOf(vt api.VoiceType, m *libraryv1.GetVoiceHomeResponse, cards map[
 	out := api.VoiceHome{VoiceType: vt, Date: m.GetDate(), TimeZone: m.GetTimeZone(), Seed: m.GetSeed(),
 		Entries: []api.VoiceHomeEntry{}, Shelves: []api.VoiceHomeShelf{}}
 
-	today, err := voiceTodayOf(m.GetToday(), cards, tagNames)
+	today, err := voiceTodayOf(vt, m.GetToday(), cards, tagNames)
 	if err != nil {
 		return api.VoiceHome{}, err
 	}
@@ -222,7 +223,7 @@ func voiceHomeOf(vt api.VoiceType, m *libraryv1.GetVoiceHomeResponse, cards map[
 		if err != nil {
 			return api.VoiceHome{}, err
 		}
-		label, measure := voiceEntryNaming(k)
+		label, measure := voiceEntryNaming(vt, k)
 		out.Entries = append(out.Entries, api.VoiceHomeEntry{Key: k, Label: label, Count: int(e.GetCount()), MeasureWord: measure, Target: tg})
 	}
 
@@ -238,9 +239,9 @@ func voiceHomeOf(vt api.VoiceType, m *libraryv1.GetVoiceHomeResponse, cards map[
 	return out, nil
 }
 
-func voiceTodayOf(b *libraryv1.VoiceTodayBatch, cards map[int64]api.MediaCard, tagNames map[int64]string) (api.VoiceTodayBatch, error) {
+func voiceTodayOf(vt api.VoiceType, b *libraryv1.VoiceTodayBatch, cards map[int64]api.MediaCard, tagNames map[int64]string) (api.VoiceTodayBatch, error) {
 	// 总时长取 library 算好的 (这一批各集时长之和), ⛔ 这里不再按卡片加一遍。
-	out := api.VoiceTodayBatch{Title: voiceTodayTitle, Batch: int(b.GetBatch()), Items: []api.VoiceTodayItem{}}
+	out := api.VoiceTodayBatch{Title: voiceTodayTitle, Batch: int(b.GetBatch()), Items: []api.VoiceTodayItem{}, MeasureWord: shared.VoiceMeasureWord(vt)}
 	if b.GetHasNext() {
 		next := int(b.GetBatch()) + 1
 		out.NextBatch = &next

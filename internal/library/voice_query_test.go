@@ -91,11 +91,16 @@ func voiceFixture() *fakeVoiceSources {
 		},
 		progress: []VoiceProgress{played(1, true, 5), played(2, false, 1), played(4, false, 9), played(6, true, 3), played(901, true, 0)},
 		marks: VoiceMarks{
-			Favorited: map[int64]bool{1: true, 3: true, 6: true, 901: true},
-			Stars:     map[int64]int32{1: 5, 2: 2, 3: 4, 4: 1, 5: 3, 8: 5, 10: 2, 901: 5},
+			Favorited:           map[int64]bool{1: true, 3: true, 6: true, 901: true},
+			Stars:               map[int64]int32{1: 5, 2: 2, 3: 4, 4: 1, 5: 3, 8: 5, 10: 2, 901: 5},
+			NotRecommendedStars: favoriteNotRecommended(),
 		},
 	}
 }
+
+// favoriteNotRecommended favorite 现行的「不再推荐」档位 (1–2 星) 的替身。档位来自 favorite 的 ListMarks.levels,
+// library 只照用; 换一组档位行为跟着变由 TestNotRecommended_档位来自favorite_不写死 守着。
+func favoriteNotRecommended() map[int32]bool { return map[int32]bool{1: true, 2: true} }
 
 func adFilter() *libraryv1.VoiceFilter { return &libraryv1.VoiceFilter{VoiceType: "audio_drama"} }
 
