@@ -2521,7 +2521,7 @@ func (x *ListUsedYearsResponse) GetYears() []string {
 	return nil
 }
 
-// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。
 // 支持 DIM_ACTRESS / DIM_MAKER / DIM_SERIES / DIM_LABEL, 其余 InvalidArgument。
 type ListFacetStatsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2529,7 +2529,9 @@ type ListFacetStatsRequest struct {
 	// 取前几个; <=0 = 全部。
 	Limit int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	// 非空时只留取值包含它的 (不分大小写), 搜索用。
-	Keyword       string `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	Keyword string `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+	Order         v1.FacetOrder `protobuf:"varint,4,opt,name=order,proto3,enum=media.facet.v1.FacetOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2583,6 +2585,13 @@ func (x *ListFacetStatsRequest) GetKeyword() string {
 		return x.Keyword
 	}
 	return ""
+}
+
+func (x *ListFacetStatsRequest) GetOrder() v1.FacetOrder {
+	if x != nil {
+		return x.Order
+	}
+	return v1.FacetOrder(0)
 }
 
 type ListFacetStatsResponse struct {
@@ -3395,11 +3404,12 @@ const file_media_av_v1_av_proto_rawDesc = "" +
 	"\x06makers\x18\x01 \x03(\tR\x06makers\"\x16\n" +
 	"\x14ListUsedYearsRequest\"-\n" +
 	"\x15ListUsedYearsResponse\x12\x14\n" +
-	"\x05years\x18\x01 \x03(\tR\x05years\"n\n" +
+	"\x05years\x18\x01 \x03(\tR\x05years\"\xa0\x01\n" +
 	"\x15ListFacetStatsRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
-	"\akeyword\x18\x03 \x01(\tR\akeyword\"I\n" +
+	"\akeyword\x18\x03 \x01(\tR\akeyword\x120\n" +
+	"\x05order\x18\x04 \x01(\x0e2\x1a.media.facet.v1.FacetOrderR\x05order\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
 	"\x16GetFacetSummaryRequest\x12%\n" +
@@ -3548,11 +3558,12 @@ var file_media_av_v1_av_proto_goTypes = []any{
 	(*GetFilterCountsResponse)(nil),        // 61: media.av.v1.GetFilterCountsResponse
 	(*timestamppb.Timestamp)(nil),          // 62: google.protobuf.Timestamp
 	(v1.Dim)(0),                            // 63: media.facet.v1.Dim
-	(*v1.FacetStat)(nil),                   // 64: media.facet.v1.FacetStat
-	(*v1.FacetSummary)(nil),                // 65: media.facet.v1.FacetSummary
-	(*v1.YearCount)(nil),                   // 66: media.facet.v1.YearCount
-	(*v1.Filter)(nil),                      // 67: media.facet.v1.Filter
-	(*v1.FilterCounts)(nil),                // 68: media.facet.v1.FilterCounts
+	(v1.FacetOrder)(0),                     // 64: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),                   // 65: media.facet.v1.FacetStat
+	(*v1.FacetSummary)(nil),                // 66: media.facet.v1.FacetSummary
+	(*v1.YearCount)(nil),                   // 67: media.facet.v1.YearCount
+	(*v1.Filter)(nil),                      // 68: media.facet.v1.Filter
+	(*v1.FilterCounts)(nil),                // 69: media.facet.v1.FilterCounts
 }
 var file_media_av_v1_av_proto_depIdxs = []int32{
 	62, // 0: media.av.v1.AV.release_date:type_name -> google.protobuf.Timestamp
@@ -3578,74 +3589,75 @@ var file_media_av_v1_av_proto_depIdxs = []int32{
 	35, // 20: media.av.v1.ListUsedTagCountsResponse.items:type_name -> media.av.v1.TagCount
 	40, // 21: media.av.v1.ListActressCountsResponse.items:type_name -> media.av.v1.ActressCount
 	63, // 22: media.av.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	64, // 23: media.av.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	63, // 24: media.av.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
-	65, // 25: media.av.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
-	66, // 26: media.av.v1.ListReleaseYearCountsResponse.items:type_name -> media.facet.v1.YearCount
-	67, // 27: media.av.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
-	3,  // 28: media.av.v1.ListByFilterResponse.page:type_name -> media.av.v1.Page
-	68, // 29: media.av.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
-	4,  // 30: media.av.v1.AVService.GetByID:input_type -> media.av.v1.GetByIDRequest
-	6,  // 31: media.av.v1.AVService.GetByCode:input_type -> media.av.v1.GetByCodeRequest
-	8,  // 32: media.av.v1.AVService.ListByIDs:input_type -> media.av.v1.ListByIDsRequest
-	10, // 33: media.av.v1.AVService.ListAll:input_type -> media.av.v1.ListAllRequest
-	12, // 34: media.av.v1.AVService.ListByActress:input_type -> media.av.v1.ListByActressRequest
-	14, // 35: media.av.v1.AVService.ListByMaker:input_type -> media.av.v1.ListByMakerRequest
-	16, // 36: media.av.v1.AVService.ListBySeries:input_type -> media.av.v1.ListBySeriesRequest
-	18, // 37: media.av.v1.AVService.ListByLabel:input_type -> media.av.v1.ListByLabelRequest
-	20, // 38: media.av.v1.AVService.ListByYear:input_type -> media.av.v1.ListByYearRequest
-	22, // 39: media.av.v1.AVService.SearchByKeyword:input_type -> media.av.v1.SearchByKeywordRequest
-	24, // 40: media.av.v1.AVService.ListByOrder:input_type -> media.av.v1.ListByOrderRequest
-	26, // 41: media.av.v1.AVService.ListByTags:input_type -> media.av.v1.ListByTagsRequest
-	28, // 42: media.av.v1.AVService.Query:input_type -> media.av.v1.QueryRequest
-	32, // 43: media.av.v1.AVService.ListUsedTagIDs:input_type -> media.av.v1.ListUsedTagIDsRequest
-	34, // 44: media.av.v1.AVService.ListUsedTagCounts:input_type -> media.av.v1.ListUsedTagCountsRequest
-	37, // 45: media.av.v1.AVService.ListActresses:input_type -> media.av.v1.ListActressesRequest
-	39, // 46: media.av.v1.AVService.ListActressCounts:input_type -> media.av.v1.ListActressCountsRequest
-	42, // 47: media.av.v1.AVService.ListUsedMakers:input_type -> media.av.v1.ListUsedMakersRequest
-	44, // 48: media.av.v1.AVService.ListUsedYears:input_type -> media.av.v1.ListUsedYearsRequest
-	46, // 49: media.av.v1.AVService.ListFacetStats:input_type -> media.av.v1.ListFacetStatsRequest
-	58, // 50: media.av.v1.AVService.ListByFilter:input_type -> media.av.v1.ListByFilterRequest
-	60, // 51: media.av.v1.AVService.GetFilterCounts:input_type -> media.av.v1.GetFilterCountsRequest
-	48, // 52: media.av.v1.AVService.GetFacetSummary:input_type -> media.av.v1.GetFacetSummaryRequest
-	50, // 53: media.av.v1.AVService.ListReleaseYearCounts:input_type -> media.av.v1.ListReleaseYearCountsRequest
-	30, // 54: media.av.v1.AVService.GetURL:input_type -> media.av.v1.GetURLRequest
-	52, // 55: media.av.v1.AVService.IncrementViewCount:input_type -> media.av.v1.IncrementViewCountRequest
-	54, // 56: media.av.v1.AVService.IncrementFavoriteCount:input_type -> media.av.v1.IncrementFavoriteCountRequest
-	56, // 57: media.av.v1.AVService.DecrementFavoriteCount:input_type -> media.av.v1.DecrementFavoriteCountRequest
-	5,  // 58: media.av.v1.AVService.GetByID:output_type -> media.av.v1.GetByIDResponse
-	7,  // 59: media.av.v1.AVService.GetByCode:output_type -> media.av.v1.GetByCodeResponse
-	9,  // 60: media.av.v1.AVService.ListByIDs:output_type -> media.av.v1.ListByIDsResponse
-	11, // 61: media.av.v1.AVService.ListAll:output_type -> media.av.v1.ListAllResponse
-	13, // 62: media.av.v1.AVService.ListByActress:output_type -> media.av.v1.ListByActressResponse
-	15, // 63: media.av.v1.AVService.ListByMaker:output_type -> media.av.v1.ListByMakerResponse
-	17, // 64: media.av.v1.AVService.ListBySeries:output_type -> media.av.v1.ListBySeriesResponse
-	19, // 65: media.av.v1.AVService.ListByLabel:output_type -> media.av.v1.ListByLabelResponse
-	21, // 66: media.av.v1.AVService.ListByYear:output_type -> media.av.v1.ListByYearResponse
-	23, // 67: media.av.v1.AVService.SearchByKeyword:output_type -> media.av.v1.SearchByKeywordResponse
-	25, // 68: media.av.v1.AVService.ListByOrder:output_type -> media.av.v1.ListByOrderResponse
-	27, // 69: media.av.v1.AVService.ListByTags:output_type -> media.av.v1.ListByTagsResponse
-	29, // 70: media.av.v1.AVService.Query:output_type -> media.av.v1.QueryResponse
-	33, // 71: media.av.v1.AVService.ListUsedTagIDs:output_type -> media.av.v1.ListUsedTagIDsResponse
-	36, // 72: media.av.v1.AVService.ListUsedTagCounts:output_type -> media.av.v1.ListUsedTagCountsResponse
-	38, // 73: media.av.v1.AVService.ListActresses:output_type -> media.av.v1.ListActressesResponse
-	41, // 74: media.av.v1.AVService.ListActressCounts:output_type -> media.av.v1.ListActressCountsResponse
-	43, // 75: media.av.v1.AVService.ListUsedMakers:output_type -> media.av.v1.ListUsedMakersResponse
-	45, // 76: media.av.v1.AVService.ListUsedYears:output_type -> media.av.v1.ListUsedYearsResponse
-	47, // 77: media.av.v1.AVService.ListFacetStats:output_type -> media.av.v1.ListFacetStatsResponse
-	59, // 78: media.av.v1.AVService.ListByFilter:output_type -> media.av.v1.ListByFilterResponse
-	61, // 79: media.av.v1.AVService.GetFilterCounts:output_type -> media.av.v1.GetFilterCountsResponse
-	49, // 80: media.av.v1.AVService.GetFacetSummary:output_type -> media.av.v1.GetFacetSummaryResponse
-	51, // 81: media.av.v1.AVService.ListReleaseYearCounts:output_type -> media.av.v1.ListReleaseYearCountsResponse
-	31, // 82: media.av.v1.AVService.GetURL:output_type -> media.av.v1.GetURLResponse
-	53, // 83: media.av.v1.AVService.IncrementViewCount:output_type -> media.av.v1.IncrementViewCountResponse
-	55, // 84: media.av.v1.AVService.IncrementFavoriteCount:output_type -> media.av.v1.IncrementFavoriteCountResponse
-	57, // 85: media.av.v1.AVService.DecrementFavoriteCount:output_type -> media.av.v1.DecrementFavoriteCountResponse
-	58, // [58:86] is the sub-list for method output_type
-	30, // [30:58] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	64, // 23: media.av.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	65, // 24: media.av.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	63, // 25: media.av.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
+	66, // 26: media.av.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
+	67, // 27: media.av.v1.ListReleaseYearCountsResponse.items:type_name -> media.facet.v1.YearCount
+	68, // 28: media.av.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
+	3,  // 29: media.av.v1.ListByFilterResponse.page:type_name -> media.av.v1.Page
+	69, // 30: media.av.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
+	4,  // 31: media.av.v1.AVService.GetByID:input_type -> media.av.v1.GetByIDRequest
+	6,  // 32: media.av.v1.AVService.GetByCode:input_type -> media.av.v1.GetByCodeRequest
+	8,  // 33: media.av.v1.AVService.ListByIDs:input_type -> media.av.v1.ListByIDsRequest
+	10, // 34: media.av.v1.AVService.ListAll:input_type -> media.av.v1.ListAllRequest
+	12, // 35: media.av.v1.AVService.ListByActress:input_type -> media.av.v1.ListByActressRequest
+	14, // 36: media.av.v1.AVService.ListByMaker:input_type -> media.av.v1.ListByMakerRequest
+	16, // 37: media.av.v1.AVService.ListBySeries:input_type -> media.av.v1.ListBySeriesRequest
+	18, // 38: media.av.v1.AVService.ListByLabel:input_type -> media.av.v1.ListByLabelRequest
+	20, // 39: media.av.v1.AVService.ListByYear:input_type -> media.av.v1.ListByYearRequest
+	22, // 40: media.av.v1.AVService.SearchByKeyword:input_type -> media.av.v1.SearchByKeywordRequest
+	24, // 41: media.av.v1.AVService.ListByOrder:input_type -> media.av.v1.ListByOrderRequest
+	26, // 42: media.av.v1.AVService.ListByTags:input_type -> media.av.v1.ListByTagsRequest
+	28, // 43: media.av.v1.AVService.Query:input_type -> media.av.v1.QueryRequest
+	32, // 44: media.av.v1.AVService.ListUsedTagIDs:input_type -> media.av.v1.ListUsedTagIDsRequest
+	34, // 45: media.av.v1.AVService.ListUsedTagCounts:input_type -> media.av.v1.ListUsedTagCountsRequest
+	37, // 46: media.av.v1.AVService.ListActresses:input_type -> media.av.v1.ListActressesRequest
+	39, // 47: media.av.v1.AVService.ListActressCounts:input_type -> media.av.v1.ListActressCountsRequest
+	42, // 48: media.av.v1.AVService.ListUsedMakers:input_type -> media.av.v1.ListUsedMakersRequest
+	44, // 49: media.av.v1.AVService.ListUsedYears:input_type -> media.av.v1.ListUsedYearsRequest
+	46, // 50: media.av.v1.AVService.ListFacetStats:input_type -> media.av.v1.ListFacetStatsRequest
+	58, // 51: media.av.v1.AVService.ListByFilter:input_type -> media.av.v1.ListByFilterRequest
+	60, // 52: media.av.v1.AVService.GetFilterCounts:input_type -> media.av.v1.GetFilterCountsRequest
+	48, // 53: media.av.v1.AVService.GetFacetSummary:input_type -> media.av.v1.GetFacetSummaryRequest
+	50, // 54: media.av.v1.AVService.ListReleaseYearCounts:input_type -> media.av.v1.ListReleaseYearCountsRequest
+	30, // 55: media.av.v1.AVService.GetURL:input_type -> media.av.v1.GetURLRequest
+	52, // 56: media.av.v1.AVService.IncrementViewCount:input_type -> media.av.v1.IncrementViewCountRequest
+	54, // 57: media.av.v1.AVService.IncrementFavoriteCount:input_type -> media.av.v1.IncrementFavoriteCountRequest
+	56, // 58: media.av.v1.AVService.DecrementFavoriteCount:input_type -> media.av.v1.DecrementFavoriteCountRequest
+	5,  // 59: media.av.v1.AVService.GetByID:output_type -> media.av.v1.GetByIDResponse
+	7,  // 60: media.av.v1.AVService.GetByCode:output_type -> media.av.v1.GetByCodeResponse
+	9,  // 61: media.av.v1.AVService.ListByIDs:output_type -> media.av.v1.ListByIDsResponse
+	11, // 62: media.av.v1.AVService.ListAll:output_type -> media.av.v1.ListAllResponse
+	13, // 63: media.av.v1.AVService.ListByActress:output_type -> media.av.v1.ListByActressResponse
+	15, // 64: media.av.v1.AVService.ListByMaker:output_type -> media.av.v1.ListByMakerResponse
+	17, // 65: media.av.v1.AVService.ListBySeries:output_type -> media.av.v1.ListBySeriesResponse
+	19, // 66: media.av.v1.AVService.ListByLabel:output_type -> media.av.v1.ListByLabelResponse
+	21, // 67: media.av.v1.AVService.ListByYear:output_type -> media.av.v1.ListByYearResponse
+	23, // 68: media.av.v1.AVService.SearchByKeyword:output_type -> media.av.v1.SearchByKeywordResponse
+	25, // 69: media.av.v1.AVService.ListByOrder:output_type -> media.av.v1.ListByOrderResponse
+	27, // 70: media.av.v1.AVService.ListByTags:output_type -> media.av.v1.ListByTagsResponse
+	29, // 71: media.av.v1.AVService.Query:output_type -> media.av.v1.QueryResponse
+	33, // 72: media.av.v1.AVService.ListUsedTagIDs:output_type -> media.av.v1.ListUsedTagIDsResponse
+	36, // 73: media.av.v1.AVService.ListUsedTagCounts:output_type -> media.av.v1.ListUsedTagCountsResponse
+	38, // 74: media.av.v1.AVService.ListActresses:output_type -> media.av.v1.ListActressesResponse
+	41, // 75: media.av.v1.AVService.ListActressCounts:output_type -> media.av.v1.ListActressCountsResponse
+	43, // 76: media.av.v1.AVService.ListUsedMakers:output_type -> media.av.v1.ListUsedMakersResponse
+	45, // 77: media.av.v1.AVService.ListUsedYears:output_type -> media.av.v1.ListUsedYearsResponse
+	47, // 78: media.av.v1.AVService.ListFacetStats:output_type -> media.av.v1.ListFacetStatsResponse
+	59, // 79: media.av.v1.AVService.ListByFilter:output_type -> media.av.v1.ListByFilterResponse
+	61, // 80: media.av.v1.AVService.GetFilterCounts:output_type -> media.av.v1.GetFilterCountsResponse
+	49, // 81: media.av.v1.AVService.GetFacetSummary:output_type -> media.av.v1.GetFacetSummaryResponse
+	51, // 82: media.av.v1.AVService.ListReleaseYearCounts:output_type -> media.av.v1.ListReleaseYearCountsResponse
+	31, // 83: media.av.v1.AVService.GetURL:output_type -> media.av.v1.GetURLResponse
+	53, // 84: media.av.v1.AVService.IncrementViewCount:output_type -> media.av.v1.IncrementViewCountResponse
+	55, // 85: media.av.v1.AVService.IncrementFavoriteCount:output_type -> media.av.v1.IncrementFavoriteCountResponse
+	57, // 86: media.av.v1.AVService.DecrementFavoriteCount:output_type -> media.av.v1.DecrementFavoriteCountResponse
+	59, // [59:87] is the sub-list for method output_type
+	31, // [31:59] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_media_av_v1_av_proto_init() }

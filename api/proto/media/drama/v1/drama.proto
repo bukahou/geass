@@ -233,7 +233,7 @@ message YearCount {
 }
 message ListReleaseYearCountsResponse { repeated YearCount items = 1; }
 
-// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。支持 DIM_COUNTRY, 其余 InvalidArgument。
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_COUNTRY, 其余 InvalidArgument。
 // country 是单值 (ISO 3166 码), 每个取值原样交给 ListByCountry 查到的总数就是这里的 count (两边共用同一份匹配规则)。
 // 配图是这些作品里评分最高 (同分 id 最大) 且有图的那部的横版剧照, 没有横版剧照时取封面; 不给年份跨度。
 message ListFacetStatsRequest {
@@ -242,6 +242,8 @@ message ListFacetStatsRequest {
   int32 limit = 2;
   // 非空时只留取值包含它的 (不分大小写), 搜索用。
   string keyword = 3;
+  // 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+  media.facet.v1.FacetOrder order = 4;
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 

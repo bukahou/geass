@@ -79,48 +79,48 @@ func topFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 
 // listFacetStats 某一类某个维度的取值统计 (私密类型与 movie / drama) —— 静态路由表, 每个类型一条固定的 ListFacetStats。
 // keyword 非空时下游只留取值包含它的; limit <= 0 = 全部。
-// voiceType 只有 voice 用 (只数这一类的作品), 其余类型的调用方传空串。
-func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim facetv1.Dim, keyword string, limit int32, voiceType string) ([]*facetv1.FacetStat, error) {
+// voiceType 只有 voice 用 (只数这一类的作品), 其余类型的调用方传空串。order 是下游的顺序 (定义在 facet.v1.FacetOrder)。
+func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim facetv1.Dim, keyword string, limit int32, voiceType string, order facetv1.FacetOrder) ([]*facetv1.FacetStat, error) {
 	m := h.media
 	switch mt {
 	case api.MediaTypeMovie:
-		r, err := m.Movie.ListFacetStats(ctx, client.NewMediaRequest(ctx, &moviev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.Movie.ListFacetStats(ctx, client.NewMediaRequest(ctx, &moviev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeDrama:
-		r, err := m.Drama.ListFacetStats(ctx, client.NewMediaRequest(ctx, &dramav1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.Drama.ListFacetStats(ctx, client.NewMediaRequest(ctx, &dramav1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeAv:
-		r, err := m.Av.ListFacetStats(ctx, client.NewMediaRequest(ctx, &avv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.Av.ListFacetStats(ctx, client.NewMediaRequest(ctx, &avv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeUraanime:
-		r, err := m.UraAnime.ListFacetStats(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.UraAnime.ListFacetStats(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeThreed:
-		r, err := m.Threed.ListFacetStats(ctx, client.NewMediaRequest(ctx, &threedv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.Threed.ListFacetStats(ctx, client.NewMediaRequest(ctx, &threedv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeClip:
-		r, err := m.Clip.ListFacetStats(ctx, client.NewMediaRequest(ctx, &clipv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword}))
+		r, err := m.Clip.ListFacetStats(ctx, client.NewMediaRequest(ctx, &clipv1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
 		if err != nil {
 			return nil, err
 		}
 		return r.Msg.GetItems(), nil
 	case api.MediaTypeVoice:
-		r, err := m.Voice.ListFacetStats(ctx, client.NewMediaRequest(ctx, &voicev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, VoiceType: voiceType}))
+		r, err := m.Voice.ListFacetStats(ctx, client.NewMediaRequest(ctx, &voicev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, VoiceType: voiceType, Order: order}))
 		if err != nil {
 			return nil, err
 		}
@@ -171,12 +171,13 @@ func (h *Handler) fetchFacetSummary(ctx context.Context, mt api.MediaType, dim f
 // facetValueCountOf 下游的取值统计 → 契约。没有的项省略 (契约: ⛔ 不发空串 / 空数组 / 0 年)。
 func facetValueCountOf(s *facetv1.FacetStat) api.FacetValueCount {
 	out := api.FacetValueCount{
-		Value:     s.GetValue(),
-		Count:     int(s.GetCount()),
-		ImageUrl:  shared.OptStr(s.GetImageUrl()),
-		Maker:     shared.OptStr(s.GetMaker()),
-		FirstYear: shared.OptInt(s.GetFirstYear()),
-		LastYear:  shared.OptInt(s.GetLastYear()),
+		Value:      s.GetValue(),
+		Count:      int(s.GetCount()),
+		ImageUrl:   shared.OptStr(s.GetImageUrl()),
+		Maker:      shared.OptStr(s.GetMaker()),
+		FirstYear:  shared.OptInt(s.GetFirstYear()),
+		LastYear:   shared.OptInt(s.GetLastYear()),
+		LatestDate: shared.DateOf(s.GetLatestAt()),
 	}
 	if imgs := s.GetImageUrls(); len(imgs) > 0 {
 		out.ImageUrls = &imgs

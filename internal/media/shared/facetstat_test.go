@@ -29,14 +29,14 @@ func TestAggregateFacetStatsSplitsCast(t *testing.T) {
 		{Value: "鷲尾めい", Count: 2, Image: "c9", FirstYear: 2018, LastYear: 2024},
 		{Value: "JULIA", Count: 1, Image: "c5"},
 	}
-	if got := AggregateFacetStats(works, actressCol, false, "", 0); !reflect.DeepEqual(got, want) {
+	if got := AggregateFacetStats(works, actressCol, false, "", 0, FacetOrderCount); !reflect.DeepEqual(got, want) {
 		t.Fatalf("拆分 / 计数 / 排序 / 配图不符\ngot  %+v\nwant %+v", got, want)
 	}
-	if got := AggregateFacetStats(works, actressCol, false, "", 2); !reflect.DeepEqual(got, want[:2]) {
+	if got := AggregateFacetStats(works, actressCol, false, "", 2, FacetOrderCount); !reflect.DeepEqual(got, want[:2]) {
 		t.Fatalf("limit 截断不符\ngot  %+v", got)
 	}
 	// keyword 不分大小写, 只留包含它的取值
-	if got := AggregateFacetStats(works, actressCol, false, "juli", 0); len(got) != 1 || got[0].Value != "JULIA" {
+	if got := AggregateFacetStats(works, actressCol, false, "juli", 0, FacetOrderCount); len(got) != 1 || got[0].Value != "JULIA" {
 		t.Fatalf("keyword 过滤不符: %+v", got)
 	}
 }
@@ -51,7 +51,7 @@ func TestAggregateFacetStatsSeries(t *testing.T) {
 		{ID: 10, Raw: "S", Cover: "v1", Volume: 1, Year: 2020},
 		{ID: 11, Raw: "T", Cover: "t1", Volume: 1},
 	}
-	got := AggregateFacetStats(works, col, true, "", 0)
+	got := AggregateFacetStats(works, col, true, "", 0, FacetOrderCount)
 	want := []FacetStat{
 		{Value: "S", Count: 4, Image: "v0", Images: []string{"v1", "v3", "v0"}, Maker: "新社", FirstYear: 2020, LastYear: 2024},
 		{Value: "T", Count: 1, Image: "t1", Images: []string{"t1"}},
@@ -60,7 +60,7 @@ func TestAggregateFacetStatsSeries(t *testing.T) {
 		t.Fatalf("系列聚合不符\ngot  %+v\nwant %+v", got, want)
 	}
 	// 非系列维度不带卷封面与制作
-	if got := AggregateFacetStats(works, col, false, "", 1); got[0].Images != nil || got[0].Maker != "" {
+	if got := AggregateFacetStats(works, col, false, "", 1, FacetOrderCount); got[0].Images != nil || got[0].Maker != "" {
 		t.Fatalf("非系列维度不该带 images / maker: %+v", got[0])
 	}
 }

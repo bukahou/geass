@@ -120,7 +120,7 @@ func seriesStatsOf(vols []SeriesVolume) map[string]shared.FacetStat {
 		works = append(works, shared.FacetWork{ID: v.ID, Raw: v.Raw, Cover: v.Cover, Year: v.Year, Maker: v.Maker})
 	}
 	out := map[string]shared.FacetStat{}
-	for _, s := range shared.AggregateFacetStats(works, dimColumns[shared.DimSeries], true, "", 0) {
+	for _, s := range shared.AggregateFacetStats(works, dimColumns[shared.DimSeries], true, "", 0, shared.FacetOrderCount) {
 		out[s.Value] = s
 	}
 	return out

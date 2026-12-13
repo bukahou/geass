@@ -50,7 +50,7 @@ func (r *cachedRepository) ListUsedMakers(ctx context.Context) ([]string, error)
 
 // ListFacetWorks 维度统计的素材 (全表按维度取窄行): 只随入库变化, 与筛选器选项同一档。
 func (r *cachedRepository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKeyArg(resourceName, "facet_works", strconv.Itoa(int(dim))), r.ttl,
+	return cache.Fetch(ctx, r.cache, cache.OptsKeyArg(resourceName, shared.FacetWorksCacheMethod, strconv.Itoa(int(dim))), r.ttl,
 		func() ([]shared.FacetWork, error) { return r.Repository.ListFacetWorks(ctx, dim) })
 }
 

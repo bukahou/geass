@@ -83,7 +83,7 @@ func TestDB_品牌排名部数等于点进去的总数(t *testing.T) {
 	svc := NewService(NewRepository(db), shared.NewURLBuilder("https://cdn.example.invalid"))
 	ctx := context.Background()
 
-	stats, err := svc.ListFacetStats(ctx, shared.DimLabel, "", 0)
+	stats, err := svc.ListFacetStats(ctx, shared.DimLabel, "", 0, shared.FacetOrderCount)
 	if err != nil {
 		t.Fatal(err)
 	}

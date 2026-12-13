@@ -388,6 +388,24 @@ func (e FacetField) Valid() bool {
 	}
 }
 
+// Defines values for FacetOrder.
+const (
+	FacetOrderCount  FacetOrder = "count"
+	FacetOrderLatest FacetOrder = "latest"
+)
+
+// Valid indicates whether the value is a known member of the FacetOrder enum.
+func (e FacetOrder) Valid() bool {
+	switch e {
+	case FacetOrderCount:
+		return true
+	case FacetOrderLatest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FeaturedKind.
 const (
 	FeaturedKindRecent   FeaturedKind = "recent"
@@ -1769,6 +1787,20 @@ type Facet struct {
 // ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 type FacetField string
 
+// FacetOrder top-facets 的顺序。count = 部数从多到少 (默认) · latest = 最近更新 (最新一部的日期从新到旧)。
+// ⭐ 命名 schema 的理由同 BrowseYearUnit (iOS 生成器只对命名枚举做未知值兜底)。
+type FacetOrder string
+
+// FacetOrderOption defines model for FacetOrderOption.
+type FacetOrderOption struct {
+	// Key top-facets 的顺序。count = 部数从多到少 (默认) · latest = 最近更新 (最新一部的日期从新到旧)。
+	// ⭐ 命名 schema 的理由同 BrowseYearUnit (iOS 生成器只对命名枚举做未知值兜底)。
+	Key FacetOrder `json:"key"`
+
+	// Label 展示用中文名, 如「部数最多」「最近更新」
+	Label string `json:"label"`
+}
+
 // FacetSummary 维度页的说明 (见 /browse/facet-summary)。没有的项省略。
 type FacetSummary struct {
 	// CoStars 一起出演过的人 (最多 8 位, 不含自己, count DESC, name ASC)
@@ -1840,6 +1872,11 @@ type FacetValueCount struct {
 
 	// LastYear 同上, 最晚的发行年。
 	LastYear *int `json:"lastYear,omitempty"`
+
+	// LatestDate 这个取值下最新一部的日期, 'YYYY-MM-DD' (JST 日期; 与 count 是同一批作品)。两种顺序都给; 这些作品都没有这个日期时省略。
+	// 哪一列由类型定: anime / movie / drama / av / uraanime 是发布日, threed / clip / voice 是入库日 (见 top-facets 的说明)。
+	// ⚠️ 与 releaseDate 同一个理由刻意用普通字符串而不是 format: date。
+	LatestDate *string `json:"latestDate,omitempty"`
 
 	// Maker 仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。
 	Maker *string `json:"maker,omitempty"`
@@ -4014,6 +4051,10 @@ type ListMediaTagsParamsVoiceType string
 // ListTopFacetValuesParams defines parameters for ListTopFacetValues.
 type ListTopFacetValuesParams struct {
 	Field FacetField `form:"field" json:"field"`
+
+	// Order 顺序, 不传 = count (部数最多)。取值见 FacetOrder, 可选项与叫法在响应的 orders。不认识的值 → 400。
+	// ⚠️ 翻页时 order 要与取上一页时相同: 一种顺序的 nextCursor 拿到另一种顺序上用 → 400。
+	Order *FacetOrder `form:"order,omitempty" json:"order,omitempty"`
 
 	// Limit 这一页取几个; 缺省 8, 最大 200
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -6562,6 +6603,19 @@ func (siw *ServerInterfaceWrapper) ListTopFacetValues(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
 		}
 		return
 	}
@@ -10053,7 +10107,12 @@ type ListTopFacetValues200JSONResponse struct {
 
 	// NextCursor 还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
 	// ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
+	// ⚠️ 只能用在同一个 mediaType / field / voiceType / order 的下一页 (order=latest 的游标用到别处 → 400)。
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Orders 可选的顺序 (显示顺序), 第一个是默认 (= 不带 order 时)。每一页都给, 与 order 无关。
+	// ⭐ 叫法由服务端给 (「部数最多」「最近更新」), 客户端照用。
+	Orders []FacetOrderOption `json:"orders"`
 }
 
 func (response ListTopFacetValues200JSONResponse) VisitListTopFacetValuesResponse(w http.ResponseWriter) error {

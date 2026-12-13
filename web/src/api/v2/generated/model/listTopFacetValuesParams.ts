@@ -11,10 +11,16 @@
  */
 import type { CursorParameter } from './cursorParameter';
 import type { FacetField } from './facetField';
+import type { FacetOrder } from './facetOrder';
 import type { VoiceType } from './voiceType';
 
 export type ListTopFacetValuesParams = {
   field: FacetField;
+  /**
+   * 顺序, 不传 = count (部数最多)。取值见 FacetOrder, 可选项与叫法在响应的 orders。不认识的值 → 400。
+   * ⚠️ 翻页时 order 要与取上一页时相同: 一种顺序的 nextCursor 拿到另一种顺序上用 → 400。
+   */
+  order?: FacetOrder;
   /**
    * 这一页取几个; 缺省 8, 最大 200
    * @minimum 1

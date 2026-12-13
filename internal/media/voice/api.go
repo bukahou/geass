@@ -192,7 +192,11 @@ func scopeErr(err error) error {
 
 func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[voicev1.ListFacetStatsRequest]) (*connect.Response[voicev1.ListFacetStatsResponse], error) {
 	m := req.Msg
-	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), m.GetVoiceType())
+	order, err := shared.FacetOrderFromProto(m.GetOrder())
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), m.GetVoiceType(), order)
 	if err != nil {
 		return nil, shared.FacetRPCError(err, internalErr)
 	}

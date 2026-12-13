@@ -15,6 +15,7 @@ package facetv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -103,6 +104,60 @@ func (Dim) EnumDescriptor() ([]byte, []int) {
 	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{0}
 }
 
+// FacetOrder 维度取值统计 (ListFacetStats / anime ListTopStudios) 的顺序。都是全序, 两次请求顺序一致。
+// 不认识的值 → InvalidArgument (⛔ 不当成默认顺序, 那样调用方看不出顺序没生效)。
+type FacetOrder int32
+
+const (
+	// 不给 = COUNT (加这个字段之前的调用方)。
+	FacetOrder_FACET_ORDER_UNSPECIFIED FacetOrder = 0
+	// 部数从多到少: count DESC, value ASC。
+	FacetOrder_FACET_ORDER_COUNT FacetOrder = 1
+	// 最近更新: latest_at DESC (这个取值下一部有日期的都没有 → 排最后), 同日 count DESC, 再 value ASC。
+	FacetOrder_FACET_ORDER_LATEST FacetOrder = 2
+)
+
+// Enum value maps for FacetOrder.
+var (
+	FacetOrder_name = map[int32]string{
+		0: "FACET_ORDER_UNSPECIFIED",
+		1: "FACET_ORDER_COUNT",
+		2: "FACET_ORDER_LATEST",
+	}
+	FacetOrder_value = map[string]int32{
+		"FACET_ORDER_UNSPECIFIED": 0,
+		"FACET_ORDER_COUNT":       1,
+		"FACET_ORDER_LATEST":      2,
+	}
+)
+
+func (x FacetOrder) Enum() *FacetOrder {
+	p := new(FacetOrder)
+	*p = x
+	return p
+}
+
+func (x FacetOrder) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FacetOrder) Descriptor() protoreflect.EnumDescriptor {
+	return file_media_facet_v1_facet_proto_enumTypes[1].Descriptor()
+}
+
+func (FacetOrder) Type() protoreflect.EnumType {
+	return &file_media_facet_v1_facet_proto_enumTypes[1]
+}
+
+func (x FacetOrder) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FacetOrder.Descriptor instead.
+func (FacetOrder) EnumDescriptor() ([]byte, []int) {
+	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{1}
+}
+
 // Sort 组合筛选的排序。三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
 type Sort int32
 
@@ -140,11 +195,11 @@ func (x Sort) String() string {
 }
 
 func (Sort) Descriptor() protoreflect.EnumDescriptor {
-	return file_media_facet_v1_facet_proto_enumTypes[1].Descriptor()
+	return file_media_facet_v1_facet_proto_enumTypes[2].Descriptor()
 }
 
 func (Sort) Type() protoreflect.EnumType {
-	return &file_media_facet_v1_facet_proto_enumTypes[1]
+	return &file_media_facet_v1_facet_proto_enumTypes[2]
 }
 
 func (x Sort) Number() protoreflect.EnumNumber {
@@ -153,7 +208,7 @@ func (x Sort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Sort.Descriptor instead.
 func (Sort) EnumDescriptor() ([]byte, []int) {
-	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{1}
+	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{2}
 }
 
 // FacetStat 维度的一个取值: 作品数 + 配图; 系列另带前三卷封面、制作与年份跨度。
@@ -174,8 +229,12 @@ type FacetStat struct {
 	// 仅系列: 最新一卷的制作 / 工作室; 不知道时为空串。
 	Maker string `protobuf:"bytes,5,opt,name=maker,proto3" json:"maker,omitempty"`
 	// 年份跨度 (发行年); 0 = 这些作品都不知道发行日。
-	FirstYear     int32 `protobuf:"varint,6,opt,name=first_year,json=firstYear,proto3" json:"first_year,omitempty"`
-	LastYear      int32 `protobuf:"varint,7,opt,name=last_year,json=lastYear,proto3" json:"last_year,omitempty"`
+	FirstYear int32 `protobuf:"varint,6,opt,name=first_year,json=firstYear,proto3" json:"first_year,omitempty"`
+	LastYear  int32 `protobuf:"varint,7,opt,name=last_year,json=lastYear,proto3" json:"last_year,omitempty"`
+	// 这个取值下最新一部的日期 (与 count 同一批作品; 精确到日, 是 JST 当天 00:00)。哪一列由类型定:
+	// 发布日靠得住的 (anime / movie / drama / av / uraanime) 用发布日, threed / clip (发布日不可靠) 与 voice (没有发布日) 用入库日。
+	// 不给 = 这些作品都没有这个日期。
+	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -257,6 +316,13 @@ func (x *FacetStat) GetLastYear() int32 {
 		return x.LastYear
 	}
 	return 0
+}
+
+func (x *FacetStat) GetLatestAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LatestAt
+	}
+	return nil
 }
 
 // NameCount 一个名字 (厂牌 / 一起出演的人) 与作品数。
@@ -768,7 +834,7 @@ var File_media_facet_v1_facet_proto protoreflect.FileDescriptor
 
 const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
-	"\x1amedia/facet/v1/facet.proto\x12\x0emedia.facet.v1\"\xc5\x01\n" +
+	"\x1amedia/facet/v1/facet.proto\x12\x0emedia.facet.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfe\x01\n" +
 	"\tFacetStat\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x1b\n" +
@@ -778,7 +844,8 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\x05maker\x18\x05 \x01(\tR\x05maker\x12\x1d\n" +
 	"\n" +
 	"first_year\x18\x06 \x01(\x05R\tfirstYear\x12\x1b\n" +
-	"\tlast_year\x18\a \x01(\x05R\blastYear\"5\n" +
+	"\tlast_year\x18\a \x01(\x05R\blastYear\x127\n" +
+	"\tlatest_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt\"5\n" +
 	"\tNameCount\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"9\n" +
@@ -834,7 +901,12 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\fDIM_DIRECTOR\x10\b\x12\x0f\n" +
 	"\vDIM_COUNTRY\x10\t\x12\r\n" +
 	"\tDIM_LABEL\x10\n" +
-	"*^\n" +
+	"*X\n" +
+	"\n" +
+	"FacetOrder\x12\x1b\n" +
+	"\x17FACET_ORDER_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11FACET_ORDER_COUNT\x10\x01\x12\x16\n" +
+	"\x12FACET_ORDER_LATEST\x10\x02*^\n" +
 	"\x04Sort\x12\x14\n" +
 	"\x10SORT_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSORT_ADDED_DESC\x10\x01\x12\x15\n" +
@@ -855,34 +927,37 @@ func file_media_facet_v1_facet_proto_rawDescGZIP() []byte {
 	return file_media_facet_v1_facet_proto_rawDescData
 }
 
-var file_media_facet_v1_facet_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_media_facet_v1_facet_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_media_facet_v1_facet_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_media_facet_v1_facet_proto_goTypes = []any{
-	(Dim)(0),               // 0: media.facet.v1.Dim
-	(Sort)(0),              // 1: media.facet.v1.Sort
-	(*FacetStat)(nil),      // 2: media.facet.v1.FacetStat
-	(*NameCount)(nil),      // 3: media.facet.v1.NameCount
-	(*TagIdCount)(nil),     // 4: media.facet.v1.TagIdCount
-	(*YearCount)(nil),      // 5: media.facet.v1.YearCount
-	(*FacetSummary)(nil),   // 6: media.facet.v1.FacetSummary
-	(*Filter)(nil),         // 7: media.facet.v1.Filter
-	(*FacetCondition)(nil), // 8: media.facet.v1.FacetCondition
-	(*FilterCounts)(nil),   // 9: media.facet.v1.FilterCounts
+	(Dim)(0),                      // 0: media.facet.v1.Dim
+	(FacetOrder)(0),               // 1: media.facet.v1.FacetOrder
+	(Sort)(0),                     // 2: media.facet.v1.Sort
+	(*FacetStat)(nil),             // 3: media.facet.v1.FacetStat
+	(*NameCount)(nil),             // 4: media.facet.v1.NameCount
+	(*TagIdCount)(nil),            // 5: media.facet.v1.TagIdCount
+	(*YearCount)(nil),             // 6: media.facet.v1.YearCount
+	(*FacetSummary)(nil),          // 7: media.facet.v1.FacetSummary
+	(*Filter)(nil),                // 8: media.facet.v1.Filter
+	(*FacetCondition)(nil),        // 9: media.facet.v1.FacetCondition
+	(*FilterCounts)(nil),          // 10: media.facet.v1.FilterCounts
+	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
 }
 var file_media_facet_v1_facet_proto_depIdxs = []int32{
-	3, // 0: media.facet.v1.FacetSummary.top_makers:type_name -> media.facet.v1.NameCount
-	3, // 1: media.facet.v1.FacetSummary.co_stars:type_name -> media.facet.v1.NameCount
-	4, // 2: media.facet.v1.FacetSummary.tags:type_name -> media.facet.v1.TagIdCount
-	1, // 3: media.facet.v1.Filter.sort:type_name -> media.facet.v1.Sort
-	8, // 4: media.facet.v1.Filter.facets:type_name -> media.facet.v1.FacetCondition
-	0, // 5: media.facet.v1.FacetCondition.dim:type_name -> media.facet.v1.Dim
-	4, // 6: media.facet.v1.FilterCounts.tags:type_name -> media.facet.v1.TagIdCount
-	5, // 7: media.facet.v1.FilterCounts.years:type_name -> media.facet.v1.YearCount
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	8, // [8:8] is the sub-list for extension type_name
-	8, // [8:8] is the sub-list for extension extendee
-	0, // [0:8] is the sub-list for field type_name
+	11, // 0: media.facet.v1.FacetStat.latest_at:type_name -> google.protobuf.Timestamp
+	4,  // 1: media.facet.v1.FacetSummary.top_makers:type_name -> media.facet.v1.NameCount
+	4,  // 2: media.facet.v1.FacetSummary.co_stars:type_name -> media.facet.v1.NameCount
+	5,  // 3: media.facet.v1.FacetSummary.tags:type_name -> media.facet.v1.TagIdCount
+	2,  // 4: media.facet.v1.Filter.sort:type_name -> media.facet.v1.Sort
+	9,  // 5: media.facet.v1.Filter.facets:type_name -> media.facet.v1.FacetCondition
+	0,  // 6: media.facet.v1.FacetCondition.dim:type_name -> media.facet.v1.Dim
+	5,  // 7: media.facet.v1.FilterCounts.tags:type_name -> media.facet.v1.TagIdCount
+	6,  // 8: media.facet.v1.FilterCounts.years:type_name -> media.facet.v1.YearCount
+	9,  // [9:9] is the sub-list for method output_type
+	9,  // [9:9] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_media_facet_v1_facet_proto_init() }
@@ -897,7 +972,7 @@ func file_media_facet_v1_facet_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_facet_v1_facet_proto_rawDesc), len(file_media_facet_v1_facet_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,

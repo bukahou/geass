@@ -1563,7 +1563,7 @@ func (x *ListStudiosResponse) GetNoStudioSeriesCount() int32 {
 	return 0
 }
 
-// ListFacetStats: 维度取值 + 作品数, (count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
+// ListFacetStats: 维度取值 + 作品数, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
 // ⚠️ 音声没有封面也没有发行日: image_url 恒为空串, 年份跨度恒为 0。
 type ListFacetStatsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -1571,7 +1571,9 @@ type ListFacetStatsRequest struct {
 	Limit   int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`    // <=0 = 全部
 	Keyword string                 `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"` // 非空时只留取值包含它的 (不分大小写)
 	// 可选: 只数这一类的作品 (每集按自己的类型); 空串 = 不过滤。值不校验, 不存在的类型得到空列表。
-	VoiceType     string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	VoiceType string `protobuf:"bytes,4,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
+	// 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+	Order         v1.FacetOrder `protobuf:"varint,5,opt,name=order,proto3,enum=media.facet.v1.FacetOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1632,6 +1634,13 @@ func (x *ListFacetStatsRequest) GetVoiceType() string {
 		return x.VoiceType
 	}
 	return ""
+}
+
+func (x *ListFacetStatsRequest) GetOrder() v1.FacetOrder {
+	if x != nil {
+		return x.Order
+	}
+	return v1.FacetOrder(0)
 }
 
 type ListFacetStatsResponse struct {
@@ -2682,13 +2691,14 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x13ListStudiosResponse\x120\n" +
 	"\x05items\x18\x01 \x03(\v2\x1a.media.voice.v1.StudioStatR\x05items\x12/\n" +
 	"\x14no_studio_work_count\x18\x02 \x01(\x05R\x11noStudioWorkCount\x123\n" +
-	"\x16no_studio_series_count\x18\x03 \x01(\x05R\x13noStudioSeriesCount\"\x8d\x01\n" +
+	"\x16no_studio_series_count\x18\x03 \x01(\x05R\x13noStudioSeriesCount\"\xbf\x01\n" +
 	"\x15ListFacetStatsRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
 	"\akeyword\x18\x03 \x01(\tR\akeyword\x12\x1d\n" +
 	"\n" +
-	"voice_type\x18\x04 \x01(\tR\tvoiceType\"I\n" +
+	"voice_type\x18\x04 \x01(\tR\tvoiceType\x120\n" +
+	"\x05order\x18\x05 \x01(\x0e2\x1a.media.facet.v1.FacetOrderR\x05order\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
 	"\x16GetFacetSummaryRequest\x12%\n" +
@@ -2836,8 +2846,9 @@ var file_media_voice_v1_voice_proto_goTypes = []any{
 	(*ListCatalogResponse)(nil),       // 40: media.voice.v1.ListCatalogResponse
 	(*timestamppb.Timestamp)(nil),     // 41: google.protobuf.Timestamp
 	(v1.Dim)(0),                       // 42: media.facet.v1.Dim
-	(*v1.FacetStat)(nil),              // 43: media.facet.v1.FacetStat
-	(*v1.FacetSummary)(nil),           // 44: media.facet.v1.FacetSummary
+	(v1.FacetOrder)(0),                // 43: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),              // 44: media.facet.v1.FacetStat
+	(*v1.FacetSummary)(nil),           // 45: media.facet.v1.FacetSummary
 }
 var file_media_voice_v1_voice_proto_depIdxs = []int32{
 	41, // 0: media.voice.v1.Voice.created_at:type_name -> google.protobuf.Timestamp
@@ -2856,51 +2867,52 @@ var file_media_voice_v1_voice_proto_depIdxs = []int32{
 	21, // 13: media.voice.v1.StudioStat.seasons:type_name -> media.voice.v1.SeasonStat
 	22, // 14: media.voice.v1.ListStudiosResponse.items:type_name -> media.voice.v1.StudioStat
 	42, // 15: media.voice.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	43, // 16: media.voice.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	42, // 17: media.voice.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
-	44, // 18: media.voice.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
-	3,  // 19: media.voice.v1.SearchByKeywordResponse.page:type_name -> media.voice.v1.Page
-	3,  // 20: media.voice.v1.ListByTagsResponse.page:type_name -> media.voice.v1.Page
-	33, // 21: media.voice.v1.ListUsedTagCountsResponse.items:type_name -> media.voice.v1.TagCount
-	1,  // 22: media.voice.v1.ShuffleResponse.items:type_name -> media.voice.v1.Voice
-	41, // 23: media.voice.v1.CatalogEntry.created_at:type_name -> google.protobuf.Timestamp
-	38, // 24: media.voice.v1.ListCatalogResponse.items:type_name -> media.voice.v1.CatalogEntry
-	39, // 25: media.voice.v1.ListCatalogResponse.series:type_name -> media.voice.v1.CatalogSeries
-	4,  // 26: media.voice.v1.VoiceService.GetByID:input_type -> media.voice.v1.GetByIDRequest
-	6,  // 27: media.voice.v1.VoiceService.ListByIDs:input_type -> media.voice.v1.ListByIDsRequest
-	8,  // 28: media.voice.v1.VoiceService.ListByOrder:input_type -> media.voice.v1.ListByOrderRequest
-	10, // 29: media.voice.v1.VoiceService.ListBySeries:input_type -> media.voice.v1.ListBySeriesRequest
-	12, // 30: media.voice.v1.VoiceService.ListByAuthor:input_type -> media.voice.v1.ListByAuthorRequest
-	14, // 31: media.voice.v1.VoiceService.ListAuthorOthers:input_type -> media.voice.v1.ListAuthorOthersRequest
-	16, // 32: media.voice.v1.VoiceService.ListSeries:input_type -> media.voice.v1.ListSeriesRequest
-	20, // 33: media.voice.v1.VoiceService.ListStudios:input_type -> media.voice.v1.ListStudiosRequest
-	24, // 34: media.voice.v1.VoiceService.ListFacetStats:input_type -> media.voice.v1.ListFacetStatsRequest
-	26, // 35: media.voice.v1.VoiceService.GetFacetSummary:input_type -> media.voice.v1.GetFacetSummaryRequest
-	28, // 36: media.voice.v1.VoiceService.SearchByKeyword:input_type -> media.voice.v1.SearchByKeywordRequest
-	30, // 37: media.voice.v1.VoiceService.ListByTags:input_type -> media.voice.v1.ListByTagsRequest
-	32, // 38: media.voice.v1.VoiceService.ListUsedTagCounts:input_type -> media.voice.v1.ListUsedTagCountsRequest
-	35, // 39: media.voice.v1.VoiceService.Shuffle:input_type -> media.voice.v1.ShuffleRequest
-	37, // 40: media.voice.v1.VoiceService.ListCatalog:input_type -> media.voice.v1.ListCatalogRequest
-	5,  // 41: media.voice.v1.VoiceService.GetByID:output_type -> media.voice.v1.GetByIDResponse
-	7,  // 42: media.voice.v1.VoiceService.ListByIDs:output_type -> media.voice.v1.ListByIDsResponse
-	9,  // 43: media.voice.v1.VoiceService.ListByOrder:output_type -> media.voice.v1.ListByOrderResponse
-	11, // 44: media.voice.v1.VoiceService.ListBySeries:output_type -> media.voice.v1.ListBySeriesResponse
-	13, // 45: media.voice.v1.VoiceService.ListByAuthor:output_type -> media.voice.v1.ListByAuthorResponse
-	15, // 46: media.voice.v1.VoiceService.ListAuthorOthers:output_type -> media.voice.v1.ListAuthorOthersResponse
-	19, // 47: media.voice.v1.VoiceService.ListSeries:output_type -> media.voice.v1.ListSeriesResponse
-	23, // 48: media.voice.v1.VoiceService.ListStudios:output_type -> media.voice.v1.ListStudiosResponse
-	25, // 49: media.voice.v1.VoiceService.ListFacetStats:output_type -> media.voice.v1.ListFacetStatsResponse
-	27, // 50: media.voice.v1.VoiceService.GetFacetSummary:output_type -> media.voice.v1.GetFacetSummaryResponse
-	29, // 51: media.voice.v1.VoiceService.SearchByKeyword:output_type -> media.voice.v1.SearchByKeywordResponse
-	31, // 52: media.voice.v1.VoiceService.ListByTags:output_type -> media.voice.v1.ListByTagsResponse
-	34, // 53: media.voice.v1.VoiceService.ListUsedTagCounts:output_type -> media.voice.v1.ListUsedTagCountsResponse
-	36, // 54: media.voice.v1.VoiceService.Shuffle:output_type -> media.voice.v1.ShuffleResponse
-	40, // 55: media.voice.v1.VoiceService.ListCatalog:output_type -> media.voice.v1.ListCatalogResponse
-	41, // [41:56] is the sub-list for method output_type
-	26, // [26:41] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	43, // 16: media.voice.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	44, // 17: media.voice.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	42, // 18: media.voice.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
+	45, // 19: media.voice.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
+	3,  // 20: media.voice.v1.SearchByKeywordResponse.page:type_name -> media.voice.v1.Page
+	3,  // 21: media.voice.v1.ListByTagsResponse.page:type_name -> media.voice.v1.Page
+	33, // 22: media.voice.v1.ListUsedTagCountsResponse.items:type_name -> media.voice.v1.TagCount
+	1,  // 23: media.voice.v1.ShuffleResponse.items:type_name -> media.voice.v1.Voice
+	41, // 24: media.voice.v1.CatalogEntry.created_at:type_name -> google.protobuf.Timestamp
+	38, // 25: media.voice.v1.ListCatalogResponse.items:type_name -> media.voice.v1.CatalogEntry
+	39, // 26: media.voice.v1.ListCatalogResponse.series:type_name -> media.voice.v1.CatalogSeries
+	4,  // 27: media.voice.v1.VoiceService.GetByID:input_type -> media.voice.v1.GetByIDRequest
+	6,  // 28: media.voice.v1.VoiceService.ListByIDs:input_type -> media.voice.v1.ListByIDsRequest
+	8,  // 29: media.voice.v1.VoiceService.ListByOrder:input_type -> media.voice.v1.ListByOrderRequest
+	10, // 30: media.voice.v1.VoiceService.ListBySeries:input_type -> media.voice.v1.ListBySeriesRequest
+	12, // 31: media.voice.v1.VoiceService.ListByAuthor:input_type -> media.voice.v1.ListByAuthorRequest
+	14, // 32: media.voice.v1.VoiceService.ListAuthorOthers:input_type -> media.voice.v1.ListAuthorOthersRequest
+	16, // 33: media.voice.v1.VoiceService.ListSeries:input_type -> media.voice.v1.ListSeriesRequest
+	20, // 34: media.voice.v1.VoiceService.ListStudios:input_type -> media.voice.v1.ListStudiosRequest
+	24, // 35: media.voice.v1.VoiceService.ListFacetStats:input_type -> media.voice.v1.ListFacetStatsRequest
+	26, // 36: media.voice.v1.VoiceService.GetFacetSummary:input_type -> media.voice.v1.GetFacetSummaryRequest
+	28, // 37: media.voice.v1.VoiceService.SearchByKeyword:input_type -> media.voice.v1.SearchByKeywordRequest
+	30, // 38: media.voice.v1.VoiceService.ListByTags:input_type -> media.voice.v1.ListByTagsRequest
+	32, // 39: media.voice.v1.VoiceService.ListUsedTagCounts:input_type -> media.voice.v1.ListUsedTagCountsRequest
+	35, // 40: media.voice.v1.VoiceService.Shuffle:input_type -> media.voice.v1.ShuffleRequest
+	37, // 41: media.voice.v1.VoiceService.ListCatalog:input_type -> media.voice.v1.ListCatalogRequest
+	5,  // 42: media.voice.v1.VoiceService.GetByID:output_type -> media.voice.v1.GetByIDResponse
+	7,  // 43: media.voice.v1.VoiceService.ListByIDs:output_type -> media.voice.v1.ListByIDsResponse
+	9,  // 44: media.voice.v1.VoiceService.ListByOrder:output_type -> media.voice.v1.ListByOrderResponse
+	11, // 45: media.voice.v1.VoiceService.ListBySeries:output_type -> media.voice.v1.ListBySeriesResponse
+	13, // 46: media.voice.v1.VoiceService.ListByAuthor:output_type -> media.voice.v1.ListByAuthorResponse
+	15, // 47: media.voice.v1.VoiceService.ListAuthorOthers:output_type -> media.voice.v1.ListAuthorOthersResponse
+	19, // 48: media.voice.v1.VoiceService.ListSeries:output_type -> media.voice.v1.ListSeriesResponse
+	23, // 49: media.voice.v1.VoiceService.ListStudios:output_type -> media.voice.v1.ListStudiosResponse
+	25, // 50: media.voice.v1.VoiceService.ListFacetStats:output_type -> media.voice.v1.ListFacetStatsResponse
+	27, // 51: media.voice.v1.VoiceService.GetFacetSummary:output_type -> media.voice.v1.GetFacetSummaryResponse
+	29, // 52: media.voice.v1.VoiceService.SearchByKeyword:output_type -> media.voice.v1.SearchByKeywordResponse
+	31, // 53: media.voice.v1.VoiceService.ListByTags:output_type -> media.voice.v1.ListByTagsResponse
+	34, // 54: media.voice.v1.VoiceService.ListUsedTagCounts:output_type -> media.voice.v1.ListUsedTagCountsResponse
+	36, // 55: media.voice.v1.VoiceService.Shuffle:output_type -> media.voice.v1.ShuffleResponse
+	40, // 56: media.voice.v1.VoiceService.ListCatalog:output_type -> media.voice.v1.ListCatalogResponse
+	42, // [42:57] is the sub-list for method output_type
+	27, // [27:42] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_media_voice_v1_voice_proto_init() }

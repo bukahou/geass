@@ -14,8 +14,8 @@ type FacetWorksReader interface {
 	ListFacetWorks(ctx context.Context, dim FacetDim) ([]FacetWork, error)
 }
 
-// FacetStats 维度取值 + 作品数 + 配图 (完整 URL)。规则见 AggregateFacetStats; 系列维度另带前三卷封面。
-func FacetStats(ctx context.Context, r FacetWorksReader, cols map[FacetDim]DimColumn, dim FacetDim, keyword string, limit int, b *URLBuilder) ([]FacetStat, error) {
+// FacetStats 维度取值 + 作品数 + 配图 (完整 URL)。规则与顺序见 AggregateFacetStats; 系列维度另带前三卷封面。
+func FacetStats(ctx context.Context, r FacetWorksReader, cols map[FacetDim]DimColumn, dim FacetDim, keyword string, limit int, order FacetOrder, b *URLBuilder) ([]FacetStat, error) {
 	col, err := DimColumnOf(cols, dim)
 	if err != nil {
 		return nil, err
@@ -24,7 +24,7 @@ func FacetStats(ctx context.Context, r FacetWorksReader, cols map[FacetDim]DimCo
 	if err != nil {
 		return nil, err
 	}
-	return FacetStatImagesToURLs(AggregateFacetStats(works, col, dim == DimSeries, keyword, limit), b), nil
+	return FacetStatImagesToURLs(AggregateFacetStats(works, col, dim == DimSeries, keyword, limit, order), b), nil
 }
 
 // SummaryReader 取维度页说明素材的仓储能力。
@@ -96,9 +96,9 @@ func TagCountsWithImages(ctx context.Context, r TagPickReader, limit int, images
 	return TagPicksToImages(rows, images), nil
 }
 
-// FacetRPCError 维度统计 RPC 的错误映射: 不支持的维度 → InvalidArgument, 其余交给 internal。
+// FacetRPCError 维度统计 RPC 的错误映射: 不支持的维度 / 不认识的顺序 → InvalidArgument, 其余交给 internal。
 func FacetRPCError(err error, internal func(error) error) error {
-	if errors.Is(err, ErrDimUnsupported) || errors.Is(err, ErrTagIDsRequired) {
+	if errors.Is(err, ErrDimUnsupported) || errors.Is(err, ErrTagIDsRequired) || errors.Is(err, ErrFacetOrderUnknown) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return internal(err)

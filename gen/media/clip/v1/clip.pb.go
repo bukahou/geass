@@ -1442,13 +1442,15 @@ func (x *SearchByKeywordResponse) GetPage() *Page {
 	return nil
 }
 
-// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_ACTOR。
+// ListFacetStats: 维度取值 + 作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_ACTOR。
 // ⚠️ 配图取最新入库那部的封面 (短剧的发行日不可靠), 年份跨度恒为 0。
 type ListFacetStatsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Dim           v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`    // <=0 = 全部
-	Keyword       string                 `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"` // 非空时只留取值包含它的 (不分大小写)
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Dim     v1.Dim                 `protobuf:"varint,1,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	Limit   int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`    // <=0 = 全部
+	Keyword string                 `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"` // 非空时只留取值包含它的 (不分大小写)
+	// 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+	Order         v1.FacetOrder `protobuf:"varint,4,opt,name=order,proto3,enum=media.facet.v1.FacetOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1502,6 +1504,13 @@ func (x *ListFacetStatsRequest) GetKeyword() string {
 		return x.Keyword
 	}
 	return ""
+}
+
+func (x *ListFacetStatsRequest) GetOrder() v1.FacetOrder {
+	if x != nil {
+		return x.Order
+	}
+	return v1.FacetOrder(0)
 }
 
 type ListFacetStatsResponse struct {
@@ -2172,11 +2181,12 @@ const file_media_clip_v1_clip_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"B\n" +
 	"\x17SearchByKeywordResponse\x12'\n" +
-	"\x04page\x18\x01 \x01(\v2\x13.media.clip.v1.PageR\x04page\"n\n" +
+	"\x04page\x18\x01 \x01(\v2\x13.media.clip.v1.PageR\x04page\"\xa0\x01\n" +
 	"\x15ListFacetStatsRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
-	"\akeyword\x18\x03 \x01(\tR\akeyword\"I\n" +
+	"\akeyword\x18\x03 \x01(\tR\akeyword\x120\n" +
+	"\x05order\x18\x04 \x01(\x0e2\x1a.media.facet.v1.FacetOrderR\x05order\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"n\n" +
 	"\x16GetFacetSummaryRequest\x12%\n" +
@@ -2288,10 +2298,11 @@ var file_media_clip_v1_clip_proto_goTypes = []any{
 	(*GetFilterCountsResponse)(nil),        // 39: media.clip.v1.GetFilterCountsResponse
 	(*timestamppb.Timestamp)(nil),          // 40: google.protobuf.Timestamp
 	(v1.Dim)(0),                            // 41: media.facet.v1.Dim
-	(*v1.FacetStat)(nil),                   // 42: media.facet.v1.FacetStat
-	(*v1.FacetSummary)(nil),                // 43: media.facet.v1.FacetSummary
-	(*v1.Filter)(nil),                      // 44: media.facet.v1.Filter
-	(*v1.FilterCounts)(nil),                // 45: media.facet.v1.FilterCounts
+	(v1.FacetOrder)(0),                     // 42: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),                   // 43: media.facet.v1.FacetStat
+	(*v1.FacetSummary)(nil),                // 44: media.facet.v1.FacetSummary
+	(*v1.Filter)(nil),                      // 45: media.facet.v1.Filter
+	(*v1.FilterCounts)(nil),                // 46: media.facet.v1.FilterCounts
 }
 var file_media_clip_v1_clip_proto_depIdxs = []int32{
 	40, // 0: media.clip.v1.Clip.release_date:type_name -> google.protobuf.Timestamp
@@ -2310,51 +2321,52 @@ var file_media_clip_v1_clip_proto_depIdxs = []int32{
 	4,  // 13: media.clip.v1.ListByActorResponse.page:type_name -> media.clip.v1.Page
 	4,  // 14: media.clip.v1.SearchByKeywordResponse.page:type_name -> media.clip.v1.Page
 	41, // 15: media.clip.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	42, // 16: media.clip.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	41, // 17: media.clip.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
-	43, // 18: media.clip.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
-	44, // 19: media.clip.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
-	4,  // 20: media.clip.v1.ListByFilterResponse.page:type_name -> media.clip.v1.Page
-	45, // 21: media.clip.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
-	5,  // 22: media.clip.v1.ClipService.GetByID:input_type -> media.clip.v1.GetByIDRequest
-	7,  // 23: media.clip.v1.ClipService.ListByIDs:input_type -> media.clip.v1.ListByIDsRequest
-	9,  // 24: media.clip.v1.ClipService.ListAll:input_type -> media.clip.v1.ListAllRequest
-	11, // 25: media.clip.v1.ClipService.ListByOrder:input_type -> media.clip.v1.ListByOrderRequest
-	24, // 26: media.clip.v1.ClipService.SearchByKeyword:input_type -> media.clip.v1.SearchByKeywordRequest
-	13, // 27: media.clip.v1.ClipService.ListByTags:input_type -> media.clip.v1.ListByTagsRequest
-	15, // 28: media.clip.v1.ClipService.ListUsedTagIDs:input_type -> media.clip.v1.ListUsedTagIDsRequest
-	17, // 29: media.clip.v1.ClipService.ListUsedTagCounts:input_type -> media.clip.v1.ListUsedTagCountsRequest
-	20, // 30: media.clip.v1.ClipService.ListByActor:input_type -> media.clip.v1.ListByActorRequest
-	22, // 31: media.clip.v1.ClipService.ListUsedActors:input_type -> media.clip.v1.ListUsedActorsRequest
-	26, // 32: media.clip.v1.ClipService.ListFacetStats:input_type -> media.clip.v1.ListFacetStatsRequest
-	36, // 33: media.clip.v1.ClipService.ListByFilter:input_type -> media.clip.v1.ListByFilterRequest
-	38, // 34: media.clip.v1.ClipService.GetFilterCounts:input_type -> media.clip.v1.GetFilterCountsRequest
-	28, // 35: media.clip.v1.ClipService.GetFacetSummary:input_type -> media.clip.v1.GetFacetSummaryRequest
-	30, // 36: media.clip.v1.ClipService.IncrementViewCount:input_type -> media.clip.v1.IncrementViewCountRequest
-	32, // 37: media.clip.v1.ClipService.IncrementFavoriteCount:input_type -> media.clip.v1.IncrementFavoriteCountRequest
-	34, // 38: media.clip.v1.ClipService.DecrementFavoriteCount:input_type -> media.clip.v1.DecrementFavoriteCountRequest
-	6,  // 39: media.clip.v1.ClipService.GetByID:output_type -> media.clip.v1.GetByIDResponse
-	8,  // 40: media.clip.v1.ClipService.ListByIDs:output_type -> media.clip.v1.ListByIDsResponse
-	10, // 41: media.clip.v1.ClipService.ListAll:output_type -> media.clip.v1.ListAllResponse
-	12, // 42: media.clip.v1.ClipService.ListByOrder:output_type -> media.clip.v1.ListByOrderResponse
-	25, // 43: media.clip.v1.ClipService.SearchByKeyword:output_type -> media.clip.v1.SearchByKeywordResponse
-	14, // 44: media.clip.v1.ClipService.ListByTags:output_type -> media.clip.v1.ListByTagsResponse
-	16, // 45: media.clip.v1.ClipService.ListUsedTagIDs:output_type -> media.clip.v1.ListUsedTagIDsResponse
-	19, // 46: media.clip.v1.ClipService.ListUsedTagCounts:output_type -> media.clip.v1.ListUsedTagCountsResponse
-	21, // 47: media.clip.v1.ClipService.ListByActor:output_type -> media.clip.v1.ListByActorResponse
-	23, // 48: media.clip.v1.ClipService.ListUsedActors:output_type -> media.clip.v1.ListUsedActorsResponse
-	27, // 49: media.clip.v1.ClipService.ListFacetStats:output_type -> media.clip.v1.ListFacetStatsResponse
-	37, // 50: media.clip.v1.ClipService.ListByFilter:output_type -> media.clip.v1.ListByFilterResponse
-	39, // 51: media.clip.v1.ClipService.GetFilterCounts:output_type -> media.clip.v1.GetFilterCountsResponse
-	29, // 52: media.clip.v1.ClipService.GetFacetSummary:output_type -> media.clip.v1.GetFacetSummaryResponse
-	31, // 53: media.clip.v1.ClipService.IncrementViewCount:output_type -> media.clip.v1.IncrementViewCountResponse
-	33, // 54: media.clip.v1.ClipService.IncrementFavoriteCount:output_type -> media.clip.v1.IncrementFavoriteCountResponse
-	35, // 55: media.clip.v1.ClipService.DecrementFavoriteCount:output_type -> media.clip.v1.DecrementFavoriteCountResponse
-	39, // [39:56] is the sub-list for method output_type
-	22, // [22:39] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	42, // 16: media.clip.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	43, // 17: media.clip.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	41, // 18: media.clip.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
+	44, // 19: media.clip.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
+	45, // 20: media.clip.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
+	4,  // 21: media.clip.v1.ListByFilterResponse.page:type_name -> media.clip.v1.Page
+	46, // 22: media.clip.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
+	5,  // 23: media.clip.v1.ClipService.GetByID:input_type -> media.clip.v1.GetByIDRequest
+	7,  // 24: media.clip.v1.ClipService.ListByIDs:input_type -> media.clip.v1.ListByIDsRequest
+	9,  // 25: media.clip.v1.ClipService.ListAll:input_type -> media.clip.v1.ListAllRequest
+	11, // 26: media.clip.v1.ClipService.ListByOrder:input_type -> media.clip.v1.ListByOrderRequest
+	24, // 27: media.clip.v1.ClipService.SearchByKeyword:input_type -> media.clip.v1.SearchByKeywordRequest
+	13, // 28: media.clip.v1.ClipService.ListByTags:input_type -> media.clip.v1.ListByTagsRequest
+	15, // 29: media.clip.v1.ClipService.ListUsedTagIDs:input_type -> media.clip.v1.ListUsedTagIDsRequest
+	17, // 30: media.clip.v1.ClipService.ListUsedTagCounts:input_type -> media.clip.v1.ListUsedTagCountsRequest
+	20, // 31: media.clip.v1.ClipService.ListByActor:input_type -> media.clip.v1.ListByActorRequest
+	22, // 32: media.clip.v1.ClipService.ListUsedActors:input_type -> media.clip.v1.ListUsedActorsRequest
+	26, // 33: media.clip.v1.ClipService.ListFacetStats:input_type -> media.clip.v1.ListFacetStatsRequest
+	36, // 34: media.clip.v1.ClipService.ListByFilter:input_type -> media.clip.v1.ListByFilterRequest
+	38, // 35: media.clip.v1.ClipService.GetFilterCounts:input_type -> media.clip.v1.GetFilterCountsRequest
+	28, // 36: media.clip.v1.ClipService.GetFacetSummary:input_type -> media.clip.v1.GetFacetSummaryRequest
+	30, // 37: media.clip.v1.ClipService.IncrementViewCount:input_type -> media.clip.v1.IncrementViewCountRequest
+	32, // 38: media.clip.v1.ClipService.IncrementFavoriteCount:input_type -> media.clip.v1.IncrementFavoriteCountRequest
+	34, // 39: media.clip.v1.ClipService.DecrementFavoriteCount:input_type -> media.clip.v1.DecrementFavoriteCountRequest
+	6,  // 40: media.clip.v1.ClipService.GetByID:output_type -> media.clip.v1.GetByIDResponse
+	8,  // 41: media.clip.v1.ClipService.ListByIDs:output_type -> media.clip.v1.ListByIDsResponse
+	10, // 42: media.clip.v1.ClipService.ListAll:output_type -> media.clip.v1.ListAllResponse
+	12, // 43: media.clip.v1.ClipService.ListByOrder:output_type -> media.clip.v1.ListByOrderResponse
+	25, // 44: media.clip.v1.ClipService.SearchByKeyword:output_type -> media.clip.v1.SearchByKeywordResponse
+	14, // 45: media.clip.v1.ClipService.ListByTags:output_type -> media.clip.v1.ListByTagsResponse
+	16, // 46: media.clip.v1.ClipService.ListUsedTagIDs:output_type -> media.clip.v1.ListUsedTagIDsResponse
+	19, // 47: media.clip.v1.ClipService.ListUsedTagCounts:output_type -> media.clip.v1.ListUsedTagCountsResponse
+	21, // 48: media.clip.v1.ClipService.ListByActor:output_type -> media.clip.v1.ListByActorResponse
+	23, // 49: media.clip.v1.ClipService.ListUsedActors:output_type -> media.clip.v1.ListUsedActorsResponse
+	27, // 50: media.clip.v1.ClipService.ListFacetStats:output_type -> media.clip.v1.ListFacetStatsResponse
+	37, // 51: media.clip.v1.ClipService.ListByFilter:output_type -> media.clip.v1.ListByFilterResponse
+	39, // 52: media.clip.v1.ClipService.GetFilterCounts:output_type -> media.clip.v1.GetFilterCountsResponse
+	29, // 53: media.clip.v1.ClipService.GetFacetSummary:output_type -> media.clip.v1.GetFacetSummaryResponse
+	31, // 54: media.clip.v1.ClipService.IncrementViewCount:output_type -> media.clip.v1.IncrementViewCountResponse
+	33, // 55: media.clip.v1.ClipService.IncrementFavoriteCount:output_type -> media.clip.v1.IncrementFavoriteCountResponse
+	35, // 56: media.clip.v1.ClipService.DecrementFavoriteCount:output_type -> media.clip.v1.DecrementFavoriteCountResponse
+	40, // [40:57] is the sub-list for method output_type
+	23, // [23:40] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_media_clip_v1_clip_proto_init() }

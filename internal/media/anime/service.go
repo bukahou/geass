@@ -78,7 +78,7 @@ type Service interface {
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 
 	// ListTopStudios 作品最多的几个工作室 + 配图完整 URL; limit <= 0 时取 topStudiosDefault 个。
-	ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error)
+	ListTopStudios(ctx context.Context, limit int, order shared.FacetOrder) ([]StudioCount, error)
 
 	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
@@ -401,11 +401,11 @@ func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount
 const topStudiosDefault = 8
 
 // ListTopStudios 见接口注释。
-func (s *service) ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error) {
+func (s *service) ListTopStudios(ctx context.Context, limit int, order shared.FacetOrder) ([]StudioCount, error) {
 	if limit <= 0 {
 		limit = topStudiosDefault
 	}
-	rows, err := s.repo.ListTopStudios(ctx, limit)
+	rows, err := s.repo.ListTopStudios(ctx, limit, order)
 	if err != nil {
 		return nil, err
 	}

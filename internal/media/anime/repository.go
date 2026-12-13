@@ -3,6 +3,7 @@ package anime
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/bukahou/geass/internal/media/shared"
 
@@ -73,8 +74,8 @@ type Repository interface {
 	// ListReleaseYearCounts 各发行年份 (release_date) 的作品数, 年份升序。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 
-	// ListTopStudios 作品最多的几个工作室, 计数口径与 ListByStudio 相同 (LIKE 包含匹配)。
-	ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error)
+	// ListTopStudios 作品最多的几个工作室, 计数口径与 ListByStudio 相同 (LIKE 包含匹配); 顺序见 studioRankOrders。
+	ListTopStudios(ctx context.Context, limit int, order shared.FacetOrder) ([]StudioCount, error)
 
 	// ListByFilter 组合筛选 (条件见 filterSource, 工作室匹配同 dimColumns); 调用方先 filterSource.Validate。
 	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Anime, int64, error)
@@ -457,6 +458,16 @@ type StudioCount struct {
 	Studio string `gorm:"column:studio"`
 	Count  int    `gorm:"column:n"`
 	Image  string `gorm:"column:image_path"`
+	// Latest 与 Count 同一批作品里最新的首播日 (release_date); nil = 都没有。
+	Latest *time.Time `gorm:"column:latest"`
+}
+
+// studioRankOrders 两种顺序在 SQL 上的写法 —— 与 shared.FacetOrder 的定义相同 (其余类型在 Go 里排, 见 shared.AggregateFacetStats)。
+// anime 的工作室排名留在 SQL: 计数是 LIKE 包含口径 (联合制作同时计入各家), 不是按值拆分; 同数时按列的排序规则比 studio。
+// 最近更新按首播日 (release_date, 来自 Bangumi / AniList, 靠得住); 一部都没有首播日的排最后。
+var studioRankOrders = map[shared.FacetOrder]string{
+	shared.FacetOrderCount:  "x.n DESC, x.studio ASC",
+	shared.FacetOrderLatest: "x.latest IS NULL, x.latest DESC, x.n DESC, x.studio ASC",
 }
 
 // studioMatch 是「作品 a 属于工作室取值 s」的判定, 与 ListByStudio 的 studio LIKE '%值%' 相同:
@@ -476,22 +487,27 @@ const studioMatch = `a.studio LIKE CONCAT('%', REPLACE(REPLACE(REPLACE(s.studio,
 // ⛔ 不用关联子查询 (TiDB 与 MySQL 对它的求值不同, 见 shared.ListUsedTagCountsWithImage)。
 //
 // ⭐ 成本: 候选取值 × 作品 的笛卡尔匹配, 实测 68 × 104, 可以忽略。
-func (r *repository) ListTopStudios(ctx context.Context, limit int) ([]StudioCount, error) {
+func (r *repository) ListTopStudios(ctx context.Context, limit int, order shared.FacetOrder) ([]StudioCount, error) {
+	orderBy, ok := studioRankOrders[order]
+	if !ok {
+		return nil, shared.ErrFacetOrderUnknown
+	}
 	studios := r.db.Model(&Anime{}).
 		Distinct("studio").
 		Where("studio IS NOT NULL AND studio <> ''")
 	matched := r.db.Table("(?) AS s", studios).
 		Select("s.studio, a.cover_url AS image_path, " +
 			"COUNT(*) OVER (PARTITION BY s.studio) AS n, " +
+			"MAX(a.release_date) OVER (PARTITION BY s.studio) AS latest, " +
 			"ROW_NUMBER() OVER (PARTITION BY s.studio ORDER BY a.rating DESC, a.id DESC) AS rn").
 		Joins("JOIN anime AS a ON " + studioMatch)
 
 	var out []StudioCount
 	err := r.db.WithContext(ctx).
 		Table("(?) AS x", matched).
-		Select("x.studio, x.n, COALESCE(x.image_path, '') AS image_path").
+		Select("x.studio, x.n, COALESCE(x.image_path, '') AS image_path, x.latest").
 		Where("x.rn = 1").
-		Order("x.n DESC, x.studio ASC").
+		Order(orderBy).
 		Limit(limit).
 		Find(&out).Error
 	if err != nil {

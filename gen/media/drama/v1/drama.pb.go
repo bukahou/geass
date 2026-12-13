@@ -2128,7 +2128,7 @@ func (x *ListReleaseYearCountsResponse) GetItems() []*YearCount {
 	return nil
 }
 
-// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序 (count DESC, value ASC)。支持 DIM_COUNTRY, 其余 InvalidArgument。
+// ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_COUNTRY, 其余 InvalidArgument。
 // country 是单值 (ISO 3166 码), 每个取值原样交给 ListByCountry 查到的总数就是这里的 count (两边共用同一份匹配规则)。
 // 配图是这些作品里评分最高 (同分 id 最大) 且有图的那部的横版剧照, 没有横版剧照时取封面; 不给年份跨度。
 type ListFacetStatsRequest struct {
@@ -2137,7 +2137,9 @@ type ListFacetStatsRequest struct {
 	// 取前几个; <=0 = 全部。
 	Limit int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	// 非空时只留取值包含它的 (不分大小写), 搜索用。
-	Keyword       string `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	Keyword string `protobuf:"bytes,3,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	// 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+	Order         v1.FacetOrder `protobuf:"varint,4,opt,name=order,proto3,enum=media.facet.v1.FacetOrder" json:"order,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2191,6 +2193,13 @@ func (x *ListFacetStatsRequest) GetKeyword() string {
 		return x.Keyword
 	}
 	return ""
+}
+
+func (x *ListFacetStatsRequest) GetOrder() v1.FacetOrder {
+	if x != nil {
+		return x.Order
+	}
+	return v1.FacetOrder(0)
 }
 
 type ListFacetStatsResponse struct {
@@ -2967,11 +2976,12 @@ const file_media_drama_v1_drama_proto_rawDesc = "" +
 	"\x04year\x18\x01 \x01(\x05R\x04year\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"P\n" +
 	"\x1dListReleaseYearCountsResponse\x12/\n" +
-	"\x05items\x18\x01 \x03(\v2\x19.media.drama.v1.YearCountR\x05items\"n\n" +
+	"\x05items\x18\x01 \x03(\v2\x19.media.drama.v1.YearCountR\x05items\"\xa0\x01\n" +
 	"\x15ListFacetStatsRequest\x12%\n" +
 	"\x03dim\x18\x01 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x18\n" +
-	"\akeyword\x18\x03 \x01(\tR\akeyword\"I\n" +
+	"\akeyword\x18\x03 \x01(\tR\akeyword\x120\n" +
+	"\x05order\x18\x04 \x01(\x0e2\x1a.media.facet.v1.FacetOrderR\x05order\"I\n" +
 	"\x16ListFacetStatsResponse\x12/\n" +
 	"\x05items\x18\x01 \x03(\v2\x19.media.facet.v1.FacetStatR\x05items\"\x1a\n" +
 	"\x18ListUsedCountriesRequest\"9\n" +
@@ -3106,9 +3116,10 @@ var file_media_drama_v1_drama_proto_goTypes = []any{
 	(*GetFilterCountsResponse)(nil),        // 52: media.drama.v1.GetFilterCountsResponse
 	(*timestamppb.Timestamp)(nil),          // 53: google.protobuf.Timestamp
 	(v1.Dim)(0),                            // 54: media.facet.v1.Dim
-	(*v1.FacetStat)(nil),                   // 55: media.facet.v1.FacetStat
-	(*v1.Filter)(nil),                      // 56: media.facet.v1.Filter
-	(*v1.FilterCounts)(nil),                // 57: media.facet.v1.FilterCounts
+	(v1.FacetOrder)(0),                     // 55: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),                   // 56: media.facet.v1.FacetStat
+	(*v1.Filter)(nil),                      // 57: media.facet.v1.Filter
+	(*v1.FilterCounts)(nil),                // 58: media.facet.v1.FilterCounts
 }
 var file_media_drama_v1_drama_proto_depIdxs = []int32{
 	53, // 0: media.drama.v1.Drama.release_date:type_name -> google.protobuf.Timestamp
@@ -3135,61 +3146,62 @@ var file_media_drama_v1_drama_proto_depIdxs = []int32{
 	32, // 21: media.drama.v1.ListUsedTagCountsResponse.items:type_name -> media.drama.v1.TagCount
 	35, // 22: media.drama.v1.ListReleaseYearCountsResponse.items:type_name -> media.drama.v1.YearCount
 	54, // 23: media.drama.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	55, // 24: media.drama.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	56, // 25: media.drama.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
-	4,  // 26: media.drama.v1.ListByFilterResponse.page:type_name -> media.drama.v1.Page
-	57, // 27: media.drama.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
-	5,  // 28: media.drama.v1.DramaService.GetByID:input_type -> media.drama.v1.GetByIDRequest
-	7,  // 29: media.drama.v1.DramaService.ListByIDs:input_type -> media.drama.v1.ListByIDsRequest
-	9,  // 30: media.drama.v1.DramaService.ListAll:input_type -> media.drama.v1.ListAllRequest
-	11, // 31: media.drama.v1.DramaService.ListByType:input_type -> media.drama.v1.ListByTypeRequest
-	13, // 32: media.drama.v1.DramaService.ListByCountry:input_type -> media.drama.v1.ListByCountryRequest
-	15, // 33: media.drama.v1.DramaService.ListByYear:input_type -> media.drama.v1.ListByYearRequest
-	17, // 34: media.drama.v1.DramaService.SearchByKeyword:input_type -> media.drama.v1.SearchByKeywordRequest
-	19, // 35: media.drama.v1.DramaService.ListByOrder:input_type -> media.drama.v1.ListByOrderRequest
-	21, // 36: media.drama.v1.DramaService.ListByTags:input_type -> media.drama.v1.ListByTagsRequest
-	23, // 37: media.drama.v1.DramaService.Query:input_type -> media.drama.v1.QueryRequest
-	29, // 38: media.drama.v1.DramaService.ListUsedTagIDs:input_type -> media.drama.v1.ListUsedTagIDsRequest
-	31, // 39: media.drama.v1.DramaService.ListUsedTagCounts:input_type -> media.drama.v1.ListUsedTagCountsRequest
-	39, // 40: media.drama.v1.DramaService.ListUsedCountries:input_type -> media.drama.v1.ListUsedCountriesRequest
-	41, // 41: media.drama.v1.DramaService.ListUsedYears:input_type -> media.drama.v1.ListUsedYearsRequest
-	34, // 42: media.drama.v1.DramaService.ListReleaseYearCounts:input_type -> media.drama.v1.ListReleaseYearCountsRequest
-	37, // 43: media.drama.v1.DramaService.ListFacetStats:input_type -> media.drama.v1.ListFacetStatsRequest
-	49, // 44: media.drama.v1.DramaService.ListByFilter:input_type -> media.drama.v1.ListByFilterRequest
-	51, // 45: media.drama.v1.DramaService.GetFilterCounts:input_type -> media.drama.v1.GetFilterCountsRequest
-	25, // 46: media.drama.v1.DramaService.ListEpisodeURLs:input_type -> media.drama.v1.ListEpisodeURLsRequest
-	27, // 47: media.drama.v1.DramaService.GetEpisodeURL:input_type -> media.drama.v1.GetEpisodeURLRequest
-	43, // 48: media.drama.v1.DramaService.IncrementViewCount:input_type -> media.drama.v1.IncrementViewCountRequest
-	45, // 49: media.drama.v1.DramaService.IncrementFavoriteCount:input_type -> media.drama.v1.IncrementFavoriteCountRequest
-	47, // 50: media.drama.v1.DramaService.DecrementFavoriteCount:input_type -> media.drama.v1.DecrementFavoriteCountRequest
-	6,  // 51: media.drama.v1.DramaService.GetByID:output_type -> media.drama.v1.GetByIDResponse
-	8,  // 52: media.drama.v1.DramaService.ListByIDs:output_type -> media.drama.v1.ListByIDsResponse
-	10, // 53: media.drama.v1.DramaService.ListAll:output_type -> media.drama.v1.ListAllResponse
-	12, // 54: media.drama.v1.DramaService.ListByType:output_type -> media.drama.v1.ListByTypeResponse
-	14, // 55: media.drama.v1.DramaService.ListByCountry:output_type -> media.drama.v1.ListByCountryResponse
-	16, // 56: media.drama.v1.DramaService.ListByYear:output_type -> media.drama.v1.ListByYearResponse
-	18, // 57: media.drama.v1.DramaService.SearchByKeyword:output_type -> media.drama.v1.SearchByKeywordResponse
-	20, // 58: media.drama.v1.DramaService.ListByOrder:output_type -> media.drama.v1.ListByOrderResponse
-	22, // 59: media.drama.v1.DramaService.ListByTags:output_type -> media.drama.v1.ListByTagsResponse
-	24, // 60: media.drama.v1.DramaService.Query:output_type -> media.drama.v1.QueryResponse
-	30, // 61: media.drama.v1.DramaService.ListUsedTagIDs:output_type -> media.drama.v1.ListUsedTagIDsResponse
-	33, // 62: media.drama.v1.DramaService.ListUsedTagCounts:output_type -> media.drama.v1.ListUsedTagCountsResponse
-	40, // 63: media.drama.v1.DramaService.ListUsedCountries:output_type -> media.drama.v1.ListUsedCountriesResponse
-	42, // 64: media.drama.v1.DramaService.ListUsedYears:output_type -> media.drama.v1.ListUsedYearsResponse
-	36, // 65: media.drama.v1.DramaService.ListReleaseYearCounts:output_type -> media.drama.v1.ListReleaseYearCountsResponse
-	38, // 66: media.drama.v1.DramaService.ListFacetStats:output_type -> media.drama.v1.ListFacetStatsResponse
-	50, // 67: media.drama.v1.DramaService.ListByFilter:output_type -> media.drama.v1.ListByFilterResponse
-	52, // 68: media.drama.v1.DramaService.GetFilterCounts:output_type -> media.drama.v1.GetFilterCountsResponse
-	26, // 69: media.drama.v1.DramaService.ListEpisodeURLs:output_type -> media.drama.v1.ListEpisodeURLsResponse
-	28, // 70: media.drama.v1.DramaService.GetEpisodeURL:output_type -> media.drama.v1.GetEpisodeURLResponse
-	44, // 71: media.drama.v1.DramaService.IncrementViewCount:output_type -> media.drama.v1.IncrementViewCountResponse
-	46, // 72: media.drama.v1.DramaService.IncrementFavoriteCount:output_type -> media.drama.v1.IncrementFavoriteCountResponse
-	48, // 73: media.drama.v1.DramaService.DecrementFavoriteCount:output_type -> media.drama.v1.DecrementFavoriteCountResponse
-	51, // [51:74] is the sub-list for method output_type
-	28, // [28:51] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	55, // 24: media.drama.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	56, // 25: media.drama.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	57, // 26: media.drama.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
+	4,  // 27: media.drama.v1.ListByFilterResponse.page:type_name -> media.drama.v1.Page
+	58, // 28: media.drama.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
+	5,  // 29: media.drama.v1.DramaService.GetByID:input_type -> media.drama.v1.GetByIDRequest
+	7,  // 30: media.drama.v1.DramaService.ListByIDs:input_type -> media.drama.v1.ListByIDsRequest
+	9,  // 31: media.drama.v1.DramaService.ListAll:input_type -> media.drama.v1.ListAllRequest
+	11, // 32: media.drama.v1.DramaService.ListByType:input_type -> media.drama.v1.ListByTypeRequest
+	13, // 33: media.drama.v1.DramaService.ListByCountry:input_type -> media.drama.v1.ListByCountryRequest
+	15, // 34: media.drama.v1.DramaService.ListByYear:input_type -> media.drama.v1.ListByYearRequest
+	17, // 35: media.drama.v1.DramaService.SearchByKeyword:input_type -> media.drama.v1.SearchByKeywordRequest
+	19, // 36: media.drama.v1.DramaService.ListByOrder:input_type -> media.drama.v1.ListByOrderRequest
+	21, // 37: media.drama.v1.DramaService.ListByTags:input_type -> media.drama.v1.ListByTagsRequest
+	23, // 38: media.drama.v1.DramaService.Query:input_type -> media.drama.v1.QueryRequest
+	29, // 39: media.drama.v1.DramaService.ListUsedTagIDs:input_type -> media.drama.v1.ListUsedTagIDsRequest
+	31, // 40: media.drama.v1.DramaService.ListUsedTagCounts:input_type -> media.drama.v1.ListUsedTagCountsRequest
+	39, // 41: media.drama.v1.DramaService.ListUsedCountries:input_type -> media.drama.v1.ListUsedCountriesRequest
+	41, // 42: media.drama.v1.DramaService.ListUsedYears:input_type -> media.drama.v1.ListUsedYearsRequest
+	34, // 43: media.drama.v1.DramaService.ListReleaseYearCounts:input_type -> media.drama.v1.ListReleaseYearCountsRequest
+	37, // 44: media.drama.v1.DramaService.ListFacetStats:input_type -> media.drama.v1.ListFacetStatsRequest
+	49, // 45: media.drama.v1.DramaService.ListByFilter:input_type -> media.drama.v1.ListByFilterRequest
+	51, // 46: media.drama.v1.DramaService.GetFilterCounts:input_type -> media.drama.v1.GetFilterCountsRequest
+	25, // 47: media.drama.v1.DramaService.ListEpisodeURLs:input_type -> media.drama.v1.ListEpisodeURLsRequest
+	27, // 48: media.drama.v1.DramaService.GetEpisodeURL:input_type -> media.drama.v1.GetEpisodeURLRequest
+	43, // 49: media.drama.v1.DramaService.IncrementViewCount:input_type -> media.drama.v1.IncrementViewCountRequest
+	45, // 50: media.drama.v1.DramaService.IncrementFavoriteCount:input_type -> media.drama.v1.IncrementFavoriteCountRequest
+	47, // 51: media.drama.v1.DramaService.DecrementFavoriteCount:input_type -> media.drama.v1.DecrementFavoriteCountRequest
+	6,  // 52: media.drama.v1.DramaService.GetByID:output_type -> media.drama.v1.GetByIDResponse
+	8,  // 53: media.drama.v1.DramaService.ListByIDs:output_type -> media.drama.v1.ListByIDsResponse
+	10, // 54: media.drama.v1.DramaService.ListAll:output_type -> media.drama.v1.ListAllResponse
+	12, // 55: media.drama.v1.DramaService.ListByType:output_type -> media.drama.v1.ListByTypeResponse
+	14, // 56: media.drama.v1.DramaService.ListByCountry:output_type -> media.drama.v1.ListByCountryResponse
+	16, // 57: media.drama.v1.DramaService.ListByYear:output_type -> media.drama.v1.ListByYearResponse
+	18, // 58: media.drama.v1.DramaService.SearchByKeyword:output_type -> media.drama.v1.SearchByKeywordResponse
+	20, // 59: media.drama.v1.DramaService.ListByOrder:output_type -> media.drama.v1.ListByOrderResponse
+	22, // 60: media.drama.v1.DramaService.ListByTags:output_type -> media.drama.v1.ListByTagsResponse
+	24, // 61: media.drama.v1.DramaService.Query:output_type -> media.drama.v1.QueryResponse
+	30, // 62: media.drama.v1.DramaService.ListUsedTagIDs:output_type -> media.drama.v1.ListUsedTagIDsResponse
+	33, // 63: media.drama.v1.DramaService.ListUsedTagCounts:output_type -> media.drama.v1.ListUsedTagCountsResponse
+	40, // 64: media.drama.v1.DramaService.ListUsedCountries:output_type -> media.drama.v1.ListUsedCountriesResponse
+	42, // 65: media.drama.v1.DramaService.ListUsedYears:output_type -> media.drama.v1.ListUsedYearsResponse
+	36, // 66: media.drama.v1.DramaService.ListReleaseYearCounts:output_type -> media.drama.v1.ListReleaseYearCountsResponse
+	38, // 67: media.drama.v1.DramaService.ListFacetStats:output_type -> media.drama.v1.ListFacetStatsResponse
+	50, // 68: media.drama.v1.DramaService.ListByFilter:output_type -> media.drama.v1.ListByFilterResponse
+	52, // 69: media.drama.v1.DramaService.GetFilterCounts:output_type -> media.drama.v1.GetFilterCountsResponse
+	26, // 70: media.drama.v1.DramaService.ListEpisodeURLs:output_type -> media.drama.v1.ListEpisodeURLsResponse
+	28, // 71: media.drama.v1.DramaService.GetEpisodeURL:output_type -> media.drama.v1.GetEpisodeURLResponse
+	44, // 72: media.drama.v1.DramaService.IncrementViewCount:output_type -> media.drama.v1.IncrementViewCountResponse
+	46, // 73: media.drama.v1.DramaService.IncrementFavoriteCount:output_type -> media.drama.v1.IncrementFavoriteCountResponse
+	48, // 74: media.drama.v1.DramaService.DecrementFavoriteCount:output_type -> media.drama.v1.DecrementFavoriteCountResponse
+	52, // [52:75] is the sub-list for method output_type
+	29, // [29:52] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_media_drama_v1_drama_proto_init() }

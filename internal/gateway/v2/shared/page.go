@@ -81,6 +81,43 @@ func DecodeOffsetCursor(cursor string) int {
 	return p.Offset
 }
 
+// ===== 分顺序的 offset 游标 =====
+//
+// 按 offset 切片、有几种顺序的端点 (top-facets): 默认顺序沿用不带摘要的 offset 游标 (已发出去的游标照常可用),
+// 其余顺序的游标带上「是哪个查询」的摘要。一种顺序的游标拿到另一种顺序上, 翻到的是另一份列表的第 N 项 ——
+// 客户端看到的是重复或漏掉, 所以报 400 而不是静默翻错。
+// 摘要不含页大小: 这些端点按 offset 切片, 中途换 limit 不会翻错。
+
+// EncodeScopedOffsetCursor 带 scope 摘要的 offset 游标; offset<=0 返回空串 (没有下一页)。
+func EncodeScopedOffsetCursor(offset int, scope string) string {
+	return encodeCursor(cursorPayload{Offset: offset, Query: queryDigest(scope, 0)})
+}
+
+// DecodeScopedOffsetCursor 解出 EncodeScopedOffsetCursor(…, scope) 发出的游标的 offset;
+// 解不开、不带摘要 (默认顺序的游标) 或摘要不是这个 scope → 400。
+func DecodeScopedOffsetCursor(cursor, scope string) (int, error) {
+	p, ok := decodeCursorStrict(cursor)
+	if !ok || p.Query == "" {
+		return 0, BadRequest("cursor 无效: 只能用同一顺序上一页响应里的 nextCursor")
+	}
+	if p.Query != queryDigest(scope, 0) {
+		return 0, BadRequest("cursor 与这一次的查询不符: 翻页时类型、维度、顺序都要与取上一页时相同")
+	}
+	return p.Offset, nil
+}
+
+// DecodeUnscopedOffsetCursor 默认顺序的游标: 与 DecodeOffsetCursor 相同 (解不开的从头开始),
+// 只是带摘要的游标 (别的顺序或别的查询发出的) → 400, ⛔ 不把它的 offset 当成这份列表的。
+func DecodeUnscopedOffsetCursor(cursor string) (int, error) {
+	if b, err := base64.RawURLEncoding.DecodeString(cursor); err == nil {
+		var p cursorPayload
+		if json.Unmarshal(b, &p) == nil && p.Query != "" {
+			return 0, BadRequest("cursor 与这一次的查询不符: 这是别的顺序的游标, 翻页时顺序要与取上一页时相同")
+		}
+	}
+	return DecodeOffsetCursor(cursor), nil
+}
+
 // maxCursorOffset 游标里 offset 的上限。游标客户端可改, 超出的按坏游标处理 (从头开始);
 // 上限远大于任何目录的规模, 同时保证 offset / pageSize 换算成 int32 页码不会溢出。
 const maxCursorOffset = 1_000_000

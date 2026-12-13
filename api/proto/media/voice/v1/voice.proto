@@ -206,7 +206,7 @@ message ListStudiosResponse {
   int32 no_studio_series_count = 3;
 }
 
-// ListFacetStats: 维度取值 + 作品数, (count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
+// ListFacetStats: 维度取值 + 作品数, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
 // ⚠️ 音声没有封面也没有发行日: image_url 恒为空串, 年份跨度恒为 0。
 message ListFacetStatsRequest {
   media.facet.v1.Dim dim = 1;
@@ -214,6 +214,8 @@ message ListFacetStatsRequest {
   string keyword = 3; // 非空时只留取值包含它的 (不分大小写)
   // 可选: 只数这一类的作品 (每集按自己的类型); 空串 = 不过滤。值不校验, 不存在的类型得到空列表。
   string voice_type = 4;
+  // 顺序; 不给 = 部数 (见 media.facet.v1.FacetOrder)。
+  media.facet.v1.FacetOrder order = 5;
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 

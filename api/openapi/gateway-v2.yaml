@@ -1434,7 +1434,14 @@ paths:
           · anime + studio、movie + director / actor / country、drama + country
           · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
             voice + author / series
-        其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
+        其余 400。成人类型需 content:adult。
+        顺序看 order (可选的顺序与叫法在响应的 orders 里, 客户端照着画, ⛔ 不自己写死):
+          · count (默认, 不带 order 时) —— 部数从多到少: count DESC, value ASC (全序)。
+          · latest —— 最近更新: latestDate DESC (日期都不知道的取值排最后), 同日 count DESC, 再 value ASC (全序)。
+        ⭐ 不带 order 的请求与加这个参数之前一样 (顺序、取值、计数、配图、游标都不变), 响应只多了 orders 与每项的 latestDate。
+        最新日期 (latestDate) = 与 count 同一批作品里最晚的那个日期, 哪一列由类型定 (服务端):
+          · anime / movie / drama / av / uraanime: 发布日 (首播 / 上映 / 发行)
+          · threed / clip: 入库日 (这两类的发布日不可靠) · voice: 入库日 (没有发布日)
         计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
         (去两侧空白, 同一部里写了两次的只算一次)。
         ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。
@@ -1448,6 +1455,13 @@ paths:
       parameters:
         - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
         - { name: field, in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
+        - name: order
+          in: query
+          required: false
+          description: |
+            顺序, 不传 = count (部数最多)。取值见 FacetOrder, 可选项与叫法在响应的 orders。不认识的值 → 400。
+            ⚠️ 翻页时 order 要与取上一页时相同: 一种顺序的 nextCursor 拿到另一种顺序上用 → 400。
+          schema: { $ref: '#/components/schemas/FacetOrder' }
         - name: limit
           in: query
           required: false
@@ -1470,16 +1484,24 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, orders]
                 properties:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/FacetValueCount' }
+                  orders:
+                    type: array
+                    minItems: 1
+                    description: |
+                      可选的顺序 (显示顺序), 第一个是默认 (= 不带 order 时)。每一页都给, 与 order 无关。
+                      ⭐ 叫法由服务端给 (「部数最多」「最近更新」), 客户端照用。
+                    items: { $ref: '#/components/schemas/FacetOrderOption' }
                   nextCursor:
                     type: string
                     description: |
                       还有下一页时给 (原样作为 cursor 带回); 没有更多时省略。
                       ⭐ 目录视图 (要全部取值) 按它一页页取, ⛔ 不要靠一次取满 limit 上限 —— 取值数会超过上限。
+                      ⚠️ 只能用在同一个 mediaType / field / voiceType / order 的下一页 (order=latest 的游标用到别处 → 400)。
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/{mediaType}/spotlight:
@@ -3043,6 +3065,25 @@ components:
         lastYear:
           type: integer
           description: '同上, 最晚的发行年。'
+        latestDate:
+          type: string
+          description: |
+            这个取值下最新一部的日期, 'YYYY-MM-DD' (JST 日期; 与 count 是同一批作品)。两种顺序都给; 这些作品都没有这个日期时省略。
+            哪一列由类型定: anime / movie / drama / av / uraanime 是发布日, threed / clip / voice 是入库日 (见 top-facets 的说明)。
+            ⚠️ 与 releaseDate 同一个理由刻意用普通字符串而不是 format: date。
+          example: '2026-11-27'
+    FacetOrder:
+      type: string
+      description: |
+        top-facets 的顺序。count = 部数从多到少 (默认) · latest = 最近更新 (最新一部的日期从新到旧)。
+        ⭐ 命名 schema 的理由同 BrowseYearUnit (iOS 生成器只对命名枚举做未知值兜底)。
+      enum: [count, latest]
+    FacetOrderOption:
+      type: object
+      required: [key, label]
+      properties:
+        key:   { $ref: '#/components/schemas/FacetOrder' }
+        label: { type: string, description: '展示用中文名, 如「部数最多」「最近更新」' }
     TagCount:
       type: object
       description: 一个标签及其在该类型下的作品数。

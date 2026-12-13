@@ -41,7 +41,7 @@ type Service interface {
 	ListStudios(ctx context.Context) (StudioList, error)
 	// ListFacetStats / GetFacetSummary: 维度统计 (见 av 同名方法; 音声没有配图与年份)。
 	// ListFacetStats 的 voiceType 非空时只数这一类的作品 (每集按自己的类型); 空串 = 全部。
-	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, voiceType string) ([]shared.FacetStat, error)
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, voiceType string, order shared.FacetOrder) ([]shared.FacetStat, error)
 	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error)
@@ -149,8 +149,8 @@ func (s *service) ListStudios(ctx context.Context) (StudioList, error) {
 	return buildStudioList(works, summarizeSeries(eps, SeriesFilter{})), nil
 }
 
-func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, voiceType string) ([]shared.FacetStat, error) {
-	return shared.FacetStats(ctx, facetWorksOfType{repo: s.repo, voiceType: voiceType}, dimColumns, dim, keyword, limit, s.urlBuilder)
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int, voiceType string, order shared.FacetOrder) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, facetWorksOfType{repo: s.repo, voiceType: voiceType}, dimColumns, dim, keyword, limit, order, s.urlBuilder)
 }
 
 // facetWorksOfType 把类型过滤绑进 shared 的统计流程 (那边的取素材接口只有 (ctx, dim))。
