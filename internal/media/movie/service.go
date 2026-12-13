@@ -57,8 +57,12 @@ type Service interface {
 	// ListReleaseYearCounts 各上映年份的作品数 (年份升序)。无业务处理, 透传 repo。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 
-	// ListTopDirectors 作品最多的几位导演 + 配图完整 URL; limit <= 0 时取 topDirectorsDefault 个。
-	ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error)
+	// ListFacetStats 维度取值 + 作品数 + 配图完整 URL (见 shared.AggregateFacetStats); limit <= 0 = 全部。
+	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	// ListByFilter 组合筛选; 条件在本类做不到 (矛盾 / 没有的维度或排序) 返回 shared.ErrFilterInvalid / ErrDimUnsupported。
+	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
+	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
+	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
 
 	IncrementViewCount(ctx context.Context, id int64) error
 	IncrementFavoriteCount(ctx context.Context, id int64) error
@@ -279,20 +283,24 @@ func (s *service) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount
 	return s.repo.ListReleaseYearCounts(ctx)
 }
 
-// topDirectorsDefault 是 ListTopDirectors 未给 limit 时取的个数 (proto 约定 <=0 按 8)。
-const topDirectorsDefault = 8
+// ListFacetStats 见接口注释。
+func (s *service) ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error) {
+	return shared.FacetStats(ctx, s.repo, dimColumns, dim, keyword, limit, s.urlBuilder)
+}
 
-// ListTopDirectors 见接口注释。
-func (s *service) ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error) {
-	if limit <= 0 {
-		limit = topDirectorsDefault
-	}
-	rows, err := s.repo.ListTopDirectors(ctx, limit)
-	if err != nil {
+// ============ 组合筛选 ============
+
+// ListByFilter 见接口注释: 先判条件, 再走统一分页。
+func (s *service) ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error) {
+	if err := filterSource.Validate(dimColumns, f); err != nil {
 		return nil, err
 	}
-	for i := range rows {
-		rows[i].Image = s.urlBuilder.BuildCoverURL(rows[i].Image)
-	}
-	return rows, nil
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Movie, int64, error) {
+		return s.repo.ListByFilter(ctx, f, offset, limit)
+	})
+}
+
+// GetFilterCounts 透传 repo。
+func (s *service) GetFilterCounts(ctx context.Context) (shared.FilterCounts, error) {
+	return s.repo.CountFilterOptions(ctx)
 }

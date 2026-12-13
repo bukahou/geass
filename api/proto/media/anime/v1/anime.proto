@@ -12,6 +12,7 @@ syntax = "proto3";
 package media.anime.v1;
 
 import "google/protobuf/timestamp.proto";
+import "media/facet/v1/facet.proto";
 
 // ============ Entity Messages ============
 
@@ -177,6 +178,8 @@ message QueryRequest {
   OrderField order_by = 7;      // 排序维度 (默认 release_date)
   int32 page = 8;
   int32 page_size = 9;
+  // 是否完结; 不设 = 不加这个条件。在 WHERE 里筛, page.total 因此是筛完的总数。
+  optional bool is_completed = 10;
 }
 message QueryResponse { Page page = 1; }
 
@@ -230,6 +233,19 @@ message StudioCount {
   string image_url = 3;
 }
 message ListTopStudiosResponse { repeated StudioCount items = 1; }
+
+// ListByFilter: 组合筛选 (题材 / 年份 / 工作室 / 完结状态 + 排序), 条件见 media.facet.v1.Filter; 带总数。
+// 工作室的匹配同 ListByStudio (studio LIKE '%<值>%'); 年份是 release_date 的年份 (⛔ 不是 season 前缀)。
+message ListByFilterRequest {
+  media.facet.v1.Filter filter = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByFilterResponse { Page page = 1; }
+
+// GetFilterCounts: 组合筛选各选项的作品数 (按全部作品算, 不随筛选条件变; 每个数等于同一条件下 ListByFilter 的总数)。
+message GetFilterCountsRequest {}
+message GetFilterCountsResponse { media.facet.v1.FilterCounts counts = 1; }
 
 message ListUsedSeasonsRequest {}
 // 在用季度与每季作品数, 一次返回 —— "跳到季度"目录要显示每季几部, ⛔ 不让调用方逐季再查。
@@ -289,6 +305,8 @@ service AnimeService {
   // 统计
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各发行年份的作品数
   rpc ListTopStudios(ListTopStudiosRequest) returns (ListTopStudiosResponse);                      // 作品最多的工作室 (带配图)
+  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
+  rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
 
   // 统计字段变更 (原子自增/自减)
   rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);

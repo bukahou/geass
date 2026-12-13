@@ -149,6 +149,10 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 		// ⭐ 精确匹配, 发行日正序 (av 没有卷号), 由下游排好
 		r, err := m.Av.ListBySeries(ctx, client.NewMediaRequest(ctx, &avv1.ListBySeriesRequest{Series: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) })
+	case mt == api.MediaTypeAv && f == api.FacetFieldLabel:
+		// ⭐ 按字节精确匹配 (区分大小写), 与排名的计数同一个「相等」, 由下游判
+		r, err := m.Av.ListByLabel(ctx, client.NewMediaRequest(ctx, &avv1.ListByLabelRequest{Label: v, TagIds: tags, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromAV(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeAv && f == api.FacetFieldTag:
 		ids, err := tagIDsWith(v, tags)
 		if err != nil {
@@ -164,6 +168,9 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldMaker:
 		r, err := m.UraAnime.ListByMaker(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByMakerRequest{Maker: v, TagIds: tags, Page: page, PageSize: size}))
+		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
+	case mt == api.MediaTypeUraanime && f == api.FacetFieldLabel:
+		r, err := m.UraAnime.ListByLabel(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByLabelRequest{Label: v, TagIds: tags, Page: page, PageSize: size}))
 		return cardsOrErr(err, func() []api.MediaCard { return shared.CardsFromUraAnime(r.Msg.GetPage().GetItems()) })
 	case mt == api.MediaTypeUraanime && f == api.FacetFieldTag:
 		ids, err := tagIDsWith(v, tags)

@@ -72,3 +72,13 @@ type ListFilter struct {
 
 // IsCompletedThreshold 进度阈值 (>=90% 视为完成播放)。
 const IsCompletedThreshold = 90.0
+
+// RemainingSeconds 这一集还剩几秒 = 时长 − 看到的位置 (不小于 0)。
+// 时长未知 (≤ 0) 时 ok = false: 剩余时长算不出来, 调用方省略这一项, ⛔ 不按 0 填。
+func (h *History) RemainingSeconds() (seconds int32, ok bool) {
+	if h.TotalDuration <= 0 {
+		return 0, false
+	}
+	// 上报的位置可能越过时长 (客户端取到的时长偏短), 剩余按 0 计
+	return max(h.TotalDuration-h.WatchDuration, 0), true
+}

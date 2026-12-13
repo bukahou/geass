@@ -1,7 +1,9 @@
 package shared
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -37,14 +39,21 @@ type cursorPayload struct {
 	Key string `json:"k,omitempty"`
 	// ID 主键, 与 Key 组成稳定的定位对 (同值行的 tiebreaker)。
 	ID int64 `json:"i,omitempty"`
+	// Query 严格分页的查询摘要 (见 StrictPageParams): 只用来比对「是不是同一查询的下一页」, ⛔ 不从这里读条件。
+	Query string `json:"q,omitempty"`
 }
 
 // EncodeOffsetCursor 把 offset 编成不透明游标。offset<=0 返回空串 (契约: 无下一页则省略)。
 func EncodeOffsetCursor(offset int) string {
-	if offset <= 0 {
+	return encodeCursor(cursorPayload{Offset: offset})
+}
+
+// encodeCursor 把游标内容编成不透明串; offset<=0 返回空串 (没有下一页)。
+func encodeCursor(p cursorPayload) string {
+	if p.Offset <= 0 {
 		return ""
 	}
-	b, err := json.Marshal(cursorPayload{Offset: offset})
+	b, err := json.Marshal(p)
 	if err != nil {
 		// 结构是固定的, 编不出来只可能是运行时坏了; 返回空串 = 没有下一页,
 		// 比返回一个坏游标好 —— 后者会让客户端下一次请求 400。
@@ -116,6 +125,73 @@ func PageParams(limit *int, cursor *string) (page, pageSize int32) {
 		off = DecodeOffsetCursor(*cursor)
 	}
 	return int32(off/size) + 1, int32(size)
+}
+
+// StrictPage 严格分页的一页: 下游的 (Page, PageSize) 与生成下一页游标要用的东西。
+type StrictPage struct {
+	Page, PageSize int32
+	offset         int
+	digest         string
+}
+
+// StrictPageParams 同 PageParams, 但不合法的 limit / cursor 返回 400 (中文说明), ⛔ 不回落到默认值:
+//   - limit 不给 = 20; 给了必须在 1–50 之间
+//   - cursor 不给 = 第一页; 给了必须是【同一查询】上一页的 NextCursor 生成的:
+//     能解开、offset > 0, 且里面的查询摘要与这一次的相同
+//
+// query 是这一次查询的规范串 (类型 + 归一化后的条件 + 排序), 由调用方给出; 摘要 = 它与页大小一起的哈希。
+// 换了类型、条件、排序或 limit 再带旧游标, offset 就落到另一个结果集上, 那一页静默错开 —— 所以对不上就 400。
+//
+// ⚠️ 只给明确要求严格校验的端点用; 其余端点仍走 PageParams 的宽松约定 (坏游标从头开始、limit 越界按边界)。
+func StrictPageParams(limit *int, cursor *string, query string) (StrictPage, error) {
+	size := defaultLimit
+	if limit != nil {
+		if *limit < 1 || *limit > maxLimit {
+			return StrictPage{}, BadRequest(fmt.Sprintf("limit 应在 1–%d 之间, 收到 %d", maxLimit, *limit))
+		}
+		size = *limit
+	}
+	digest := queryDigest(query, size)
+	off := 0
+	if cursor != nil {
+		p, ok := decodeCursorStrict(*cursor)
+		if !ok {
+			return StrictPage{}, BadRequest("cursor 无效: 只能用上一页响应里的 nextCursor")
+		}
+		if p.Query != digest {
+			return StrictPage{}, BadRequest("cursor 与这一次的查询不符: 翻页时类型、筛选条件、排序、limit 都要与取上一页时相同")
+		}
+		off = p.Offset
+	}
+	return StrictPage{Page: int32(off/size) + 1, PageSize: int32(size), offset: off, digest: digest}, nil
+}
+
+// NextCursor 本页拿满了 (got == PageSize) 时给出下一页游标 (带同一个查询摘要), 否则 nil (契约: 省略字段)。
+func (p StrictPage) NextCursor(got int) *string {
+	if got < int(p.PageSize) {
+		return nil
+	}
+	return OptStr(encodeCursor(cursorPayload{Offset: p.offset + int(p.PageSize), Query: p.digest}))
+}
+
+// queryDigest 查询摘要: 规范串与页大小的 SHA-256 前 8 字节 (16 位十六进制)。
+// 只用来认出「同一查询」, 不防伪造 —— 游标本来就是客户端可改的, 伪造的后果只是翻到同一查询的另一页。
+func queryDigest(query string, size int) string {
+	sum := sha256.Sum256([]byte(query + "\x00" + strconv.Itoa(size)))
+	return hex.EncodeToString(sum[:8])
+}
+
+// decodeCursorStrict 解出游标; 不是 encodeCursor 生成的 (解不开、带 Key / ID、offset 越界) 时 ok=false。
+func decodeCursorStrict(cursor string) (cursorPayload, bool) {
+	b, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return cursorPayload{}, false
+	}
+	var p cursorPayload
+	if json.Unmarshal(b, &p) != nil || p.Key != "" || p.ID != 0 || p.Offset <= 0 || p.Offset > maxCursorOffset {
+		return cursorPayload{}, false
+	}
+	return p, true
 }
 
 // NextCursor 在"本页拿满了"时给出下一页游标; 否则返回空 (契约: 省略字段)。

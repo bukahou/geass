@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
@@ -56,19 +57,21 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	}
 
 	var (
-		wg    sync.WaitGroup
-		c     core
-		cErr  error
-		state *api.MyMediaState
+		wg        sync.WaitGroup
+		c         core
+		cErr      error
+		state     *api.MyMediaState
+		byEpisode map[int32]*historyv1.EpisodeProgress
 	)
 	wg.Add(2)
 	go func() { defer wg.Done(); c, cErr = h.fetchCore(ctx, req.MediaType, req.Id) }()
-	go func() { defer wg.Done(); state = h.myState(ctx, req.MediaType, req.Id) }()
+	go func() { defer wg.Done(); state, byEpisode = h.myState(ctx, req.MediaType, req.Id) }()
 	wg.Wait()
 
 	if cErr != nil {
 		return nil, cErr
 	}
+	attachEpisodeProgress(c.episodes, byEpisode)
 
 	// 标签名单独取 —— 取不到就只给 id, ⛔ 不让详情整个失败:
 	// 少几个可点的标签, 比作品打不开轻得多。
@@ -138,8 +141,8 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			profile:  animeProfile(a, card.Title),
 			episodes: episodesFromViews(d.GetEpisodes()),
 			facets: facets(
-				facet(api.FacetFieldStudio, "工作室", a.GetStudio()),
-				facet(api.FacetFieldDirector, "导演", a.GetDirector()),
+				facet(api.FacetFieldStudio, a.GetStudio()),
+				facet(api.FacetFieldDirector, a.GetDirector()),
 			),
 		}, nil
 
@@ -155,7 +158,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			card: card, releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			profile:  dramaProfile(x, card.Title),
 			episodes: episodesFromDramaViews(d.GetEpisodes()), stills: d.GetStillUrls(),
-			facets: facets(facet(api.FacetFieldCountry, "国家/地区", x.GetCountry())),
+			facets: facets(facet(api.FacetFieldCountry, x.GetCountry())),
 		}, nil
 
 	case api.MediaTypeMovie:
@@ -183,9 +186,9 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 				// ⚠️ actors 当初用对了 (related.go 的 firstOf 注释早就记了
 				// "movie.actors 是 56/56 全多值"), 但同一批列里的另外两个没跟上
 				// —— 同一个仓里对同一件事做过一次正确判断, 第二处没沿用。
-				multiFacet(api.FacetFieldActor, "主演", x.GetActors()),
-				multiFacet(api.FacetFieldDirector, "导演", x.GetDirector()),
-				multiFacet(api.FacetFieldCountry, "国家/地区", x.GetCountry()),
+				multiFacet(api.FacetFieldActor, x.GetActors()),
+				multiFacet(api.FacetFieldDirector, x.GetDirector()),
+				multiFacet(api.FacetFieldCountry, x.GetCountry()),
 			),
 		}, nil
 
@@ -204,9 +207,11 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			// 客户端因此永远只处理"一个列表"。
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(),
 			facets: facets(
-				multiFacet(api.FacetFieldActress, "演员", x.GetActress()),
-				facet(api.FacetFieldMaker, "片商", x.GetMaker()),
-				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
+				multiFacet(api.FacetFieldActress, x.GetActress()),
+				facet(api.FacetFieldMaker, x.GetMaker()),
+				// 品牌单值 (库里没有含逗号的), by-facet 按整串精确匹配, 原样带过去。
+				facet(api.FacetFieldLabel, x.GetLabel()),
+				facet(api.FacetFieldSeries, x.GetSeries()),
 			),
 		}, nil
 
@@ -222,11 +227,10 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			profile: uraAnimeProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries(), ""),
 			episodes: singleEpisode(d.GetUrl()), stills: d.GetStillUrls(), resolution: x.GetResolution(),
 			facets: facets(
-				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
-				// ⭐ 2026-09-12 studio → maker: 这一列装的一直是发行商 (FANZA メーカー),
-				// 只是名字起错了。maker 本来就在 FacetField 枚举里且已映成「片商」,
-				// ⇒ 客户端零改动, chip 自动从「工作室 X」变成「片商 X」。
-				facet(api.FacetFieldMaker, "片商", x.GetMaker()),
+				facet(api.FacetFieldSeries, x.GetSeries()),
+				// ⭐ 维度是 maker 不是 studio: 这一列装的是发行商 (FANZA メーカー)。
+				facet(api.FacetFieldMaker, x.GetMaker()),
+				facet(api.FacetFieldLabel, x.GetLabel()),
 			),
 		}, nil
 
@@ -241,11 +245,10 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			card: shared.CardFromThreed(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			profile: threedProfile(x), volumes: h.seriesVolumes(ctx, mt, x.GetSeries(), ""),
 			episodes: episodesFromThreed(d.GetEpisodes()), stills: d.GetStillUrls(),
-			// ⭐ 2026-10-05 下游补了 ListByStudio / ListBySeries (精确匹配), chip 点得动了。
-			// studio 对网友作品是作者名, 所以标签写「社团 / 作者」而不是「工作室」。
+			// 下游 ListByStudio / ListBySeries 是精确匹配。维度的中文名见 shared.FacetLabel。
 			facets: facets(
-				facet(api.FacetFieldStudio, "社团", x.GetStudio()),
-				facet(api.FacetFieldSeries, "系列", x.GetSeries()),
+				facet(api.FacetFieldStudio, x.GetStudio()),
+				facet(api.FacetFieldSeries, x.GetSeries()),
 			),
 		}, nil
 
@@ -260,7 +263,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			card: shared.CardFromClip(x), releaseDate: shared.DateOf(x.GetReleaseDate()), desc: x.GetDescription(), tagIDs: d.GetTagIds(),
 			profile:  clipProfile(x),
 			episodes: episodesFromClip(d.GetEpisodes()),
-			facets:   facets(multiFacet(api.FacetFieldActor, "演员", x.GetActors())),
+			facets:   facets(multiFacet(api.FacetFieldActor, x.GetActors())),
 		}, nil
 
 	case api.MediaTypeAlbum:
@@ -283,8 +286,8 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			facets: facets(
 				// ⭐ 跳转用【主歌手本名】, ⛔ 不是 artist_display —— 后者是「许嵩 & 黄龄」,
 				// 拿它去 by-facet 一张都查不到, 而那是 200 + 空列表的静默失败。
-				facet(api.FacetFieldArtist, "歌手", x.GetPrimaryArtistName()),
-				facet(api.FacetFieldCategory, "分类", x.GetCategory()),
+				facet(api.FacetFieldArtist, x.GetPrimaryArtistName()),
+				facet(api.FacetFieldCategory, x.GetCategory()),
 			),
 		}, nil
 
@@ -301,7 +304,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 			episodes: singleEpisode(d.GetUrl()),
 			// ⛔ 无 author facet: 多人拼接串, 点进去匹配不到任何东西。
 			// ⚠️ series 用 facet() 单值: 下游精确匹配整串。
-			facets: facets(facet(api.FacetFieldSeries, "系列", x.GetSeries())),
+			facets: facets(facet(api.FacetFieldSeries, x.GetSeries())),
 		}, nil
 
 	case api.MediaTypeSong:
@@ -314,7 +317,7 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 		return core{
 			card: shared.CardFromMusicSong(x), episodes: songEpisode(x),
 			// ⛔ 无简介 (用户裁定歌曲不设), 无分类 (分类挂在专辑上)。
-			facets: facets(facet(api.FacetFieldArtist, "歌手", x.GetPrimaryArtistName())),
+			facets: facets(facet(api.FacetFieldArtist, x.GetPrimaryArtistName())),
 		}, nil
 	}
 	return core{}, connect.NewError(connect.CodeInvalidArgument,
@@ -367,21 +370,23 @@ func (h *Handler) tagRefs(ctx context.Context, ids []int64) []api.TagRef {
 // 且它下游走 LIKE '%…%' 子串匹配, 整串传下去本来就对。
 // ⛔ 谁把它改成 multiFacet 会把系列名截断成"ばくあね"。
 // ⇒ ⭐ 扫描只负责【提名】, 判定要看每一条: 含逗号 ≠ 多值。
-func facet(f api.FacetField, label, v string) *api.DetailFacet {
+//
+// ⭐ 不收中文名: 名字在出口按 shared.FacetLabel 统一填 (supportedFacets), ⛔ 不在这里写。
+func facet(f api.FacetField, v string) *api.DetailFacet {
 	if v == "" {
 		return nil
 	}
-	return &api.DetailFacet{Field: f, Label: label, Value: v}
+	return &api.DetailFacet{Field: f, Value: v}
 }
 
 // multiFacet 多值属性 (逗号分隔的主演 / 女优)。
 // value 取第一个用于展示, values 带全部 —— 客户端可以渲染成多个 chip。
-func multiFacet(f api.FacetField, label, raw string) *api.DetailFacet {
+func multiFacet(f api.FacetField, raw string) *api.DetailFacet {
 	vals := splitAll(raw)
 	if len(vals) == 0 {
 		return nil
 	}
-	return &api.DetailFacet{Field: f, Label: label, Value: vals[0], Values: &vals}
+	return &api.DetailFacet{Field: f, Value: vals[0], Values: &vals}
 }
 
 func tagFacet(tags []api.TagRef) api.DetailFacet {
@@ -393,14 +398,16 @@ func tagFacet(tags []api.TagRef) api.DetailFacet {
 			name = t.Name
 		}
 	}
-	return api.DetailFacet{Field: api.FacetFieldTag, Label: "标签", Value: name, Values: &vals}
+	return api.DetailFacet{Field: api.FacetFieldTag, Value: name, Values: &vals}
 }
 
-// supportedFacets 只留 by-facet 支持的 (mt, field) —— 见 GetMediaDetail 里的说明。
+// supportedFacets 只留 by-facet 支持的 (mt, field) —— 见 GetMediaDetail 里的说明;
+// 并按 shared.FacetLabel 填中文名 (与 filter-options 同一张表, 同一 (类型, 维度) 只有一个叫法)。
 func supportedFacets(mt api.MediaType, fs []api.DetailFacet) []api.DetailFacet {
 	out := make([]api.DetailFacet, 0, len(fs))
 	for _, f := range fs {
 		if shared.FacetSupported(mt, f.Field) {
+			f.Label = shared.FacetLabel(mt, f.Field)
 			out = append(out, f)
 		}
 	}

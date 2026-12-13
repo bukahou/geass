@@ -834,11 +834,15 @@ paths:
       - bearerAuth: []
       operationId: queryAnimeV2
       tags: [browse]
-      summary: 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+      summary: 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
       description: |
-        ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
-        ⚠️ body 只能是【过滤器】, 1:1 映射到 media.Anime.Query 一条 RPC。
-        ⛔ 服务端不得按"填了哪个字段"选择调用哪个下游 RPC。
+        ⭐ 请求体 = BrowseQueryInput (字段、校验、语义与 /browse/{mediaType}/query 完全相同, 动漫开放哪些条件以
+          /browse/anime/filter-options 为准) + 旧字段 studios (只为已有客户端保留)。
+          (动漫走这个字面路径, 是因为它先于 /browse/{mediaType}/query 匹配。)
+        ⭐ years 多选: 首播年 (release_date 的年份) 命中任一年即可 (OR), ⛔ 不再只取第一个。
+        ⭐ studios: 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个)。
+        ⭐ 响应带 total (符合全部条件的总数, 含 isCompleted); 每页都是筛完的结果, 不会因 isCompleted 变短。
+        ⛔ 不认识的 order、这一类没有的条件、互斥字段同传、limit 不在 1–50、cursor 不是同一查询上一页给的 nextCursor → 400。
       x-read-only: true
       requestBody:
         required: true
@@ -851,6 +855,112 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/query:
+    post:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: queryBrowseByType
+      tags: [browse]
+      summary: 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+      description: |
+        ⭐ mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400
+          (anime 走字面路径 /browse/anime/query, 同一套请求体与语义)。
+        ⭐ 这一类能用哪些排序、能不能按年份筛 (单年还是年代)、有哪几个维度、能不能按完结状态筛, 以 /browse/{mediaType}/filter-options 为准 ——
+          客户端照它画筛选条, ⛔ 不按类型写死。不在那里的条件一律 400。
+        ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
+          · tagIds 同 by-facet 的 field=tag (同时含全部); noTags = 一个题材都没挂
+          · years / decades 是发行年之一 (decades 的 1990 = 1990–1999); yearUnknown = 没有发行日
+          · facet 同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品
+          · isCompleted: true = 已完结, false = 连载中 (只有 anime / drama)
+        ⛔ 互斥的字段同传 (tagIds 与 noTags、years / decades 与 yearUnknown)、这一类没有的排序 / 年份方式 / 维度 / 完结状态 → 400,
+          ⛔ 不静默取一边。
+        ⛔ order、facet.field 不认识, limit 不在 1–50 → 400, ⛔ 不回落到默认值。
+        ⛔ cursor 只能是【同一查询】上一页给的 nextCursor: 换了类型、条件、排序或 limit 再带旧 cursor → 400
+          (cursor 里带着查询摘要; 同一组条件的不同写法 —— tagIds / years 的顺序与重复、不给 order 与给默认排序 —— 算同一查询)。
+        ⭐ 响应带 total (符合全部条件的总数)。
+        ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+      x-read-only: true
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrowseQueryInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaCardPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/{mediaType}/filter-options:
+    get:
+      # 可选登录: 不带 token = 访客 (只看公开内容, 无个人状态); 带了照常验签, 过期 / 无效 → 401
+      security:
+      - {}
+      - bearerAuth: []
+      operationId: getBrowseFilterOptions
+      tags: [browse]
+      summary: 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
+      description: |
+        ⭐ /browse/{mediaType}/query 的全部可选条件都由这里给出 (同一张表), 客户端照它画筛选条, ⛔ 不按类型写死。
+        ⭐ 部数都按这一类【全部作品】算, ⛔ 不随当前筛选条件变。
+        ⭐ 每个部数等于只用那一个条件调 query 得到的 total。
+        mediaType 只收 anime / movie / drama / av / uraanime / threed / clip, 其余 400
+        (anime 的 query 是 /browse/anime/query)。
+        ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BrowseFilterOptions' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/uraanime/series-query:
+    post:
+      operationId: queryUraanimeSeries
+      tags: [browse]
+      summary: 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+      description: |
+        ⭐ 请求体 = BrowseQueryInput, 字段、校验、语义与 /browse/{mediaType}/query (mediaType=uraanime) 完全相同,
+          可用的条件以 /browse/uraanime/filter-options 为准; 不合法 → 400 (同那边)。
+        ⭐ 系列 = 系列名在里番【全部作品】里有两卷以上 (按全部卷算, ⛔ 不按命中的卷算); 系列名的认法与
+          /browse/uraanime/top-facets?field=series 相同 (series.volumeCount = 那里的 count)。
+          不到两卷的系列、没有系列名的作品都是单卷。
+        ⭐ 筛选条件按卷判断 (每一卷是否命中与 query 相同): 系列里只要有一卷命中, 这个系列就出现,
+          卡片给整个系列的信息 (按全部卷算), 另带 matchedCount (命中几卷); 单卷按它自己是否命中。
+        ⭐ 位置: 每一项取它【命中卷里排在最前的那一卷】在 query 同一排序下的位置 (单卷就是它自己):
+          · added_desc: 命中卷里入库最晚的那一卷
+          · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
+          · 同值时按那一卷的 id 倒序 —— 全序, 翻页不跳不重
+        ⭐ 卷内顺序 (series.coverUrls 的前三卷、series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
+          没有卷号 / 没有发布日的排在同级最后; 与 /browse/by-facet (mediaType=uraanime, field=series) 列出各卷的顺序相同 ——
+          点进系列后按返回顺序列卷即可, ⛔ 客户端不要自己排。
+        ⭐ 响应带 seriesTotal (系列数)、singleTotal (单卷数)、total (= 项数 = 两者之和), 都是符合条件的全部, 不只是本页。
+        ⛔ cursor 只能是【这个端点】同一查询上一页给的 nextCursor: 拿 /browse/{mediaType}/query 的 cursor 来、
+          或把这里的 cursor 拿去 query → 400 (两边条件相同也一样: 一页的项不是同一种东西)。
+        ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+      x-read-only: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BrowseQueryInput' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UraanimeSeriesPage' }
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
@@ -884,7 +994,7 @@ paths:
       - bearerAuth: []
       operationId: getMovieRelated
       tags: [browse]
-      summary: 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+      summary: 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
       parameters: [{ $ref: '#/components/parameters/MediaId' }]
       responses:
         '200': { $ref: '#/components/responses/Related' }
@@ -898,7 +1008,7 @@ paths:
       - bearerAuth: []
       operationId: getDramaRelated
       tags: [browse]
-      summary: 相关 —— 同国家 / 同题材
+      summary: 相关 —— 同一国家/地区 / 同题材
       description: |
         ⛔ 【无"同主演 / 同导演"】: 站内仅 4 部剧、3 个导演, 样本太小,
         且下游无对应 RPC。⇒ 等剧集数量上来再补, ⛔ 不为 4 部作品加两个 RPC。
@@ -925,7 +1035,7 @@ paths:
     get:
       operationId: getAvRelated
       tags: [browse]
-      summary: 相关 —— 同女优 / 同片商 / 同题材
+      summary: 相关 —— 同一主演 / 同一厂牌 / 同题材
       description: |
         ⚠️ 需登录 + content:adult
         ⛔ 【无"同系列"】: 实测 62 部有系列值, 却分布在 61 个不同系列里
@@ -940,7 +1050,7 @@ paths:
     get:
       operationId: getUraanimeRelated
       tags: [browse]
-      summary: 相关 —— 同一片商 / 同题材
+      summary: 相关 —— 同一制作 / 同题材
       description: |
         ⚠️ 需登录 + content:adult
         ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
@@ -1184,12 +1294,18 @@ paths:
       summary: 某一类某个维度下作品最多的几个取值 (带配图)
       description: |
         ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
-          · anime + studio、movie + director
-          · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
+          · anime + studio、movie + director / actor / country、drama + country
+          · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
             voice + author / series
         其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
-        计数: 多值列 (movie 导演、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每人各记一部。
+        计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
+        (去两侧空白, 同一部里写了两次的只算一次)。
+        ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。
+        ⭐ field=country 的 value 是 ISO 3166 地区码 (US / CN …), 与详情资料行 kind=region 同一种机器值,
+          叫法由客户端按界面语言显示 (浏览器 Intl.DisplayNames、iOS Locale)。
+        ⭐ field=label 按整串精确匹配、区分大小写: 只差大小写的两种写法是两个取值。
         配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
+        配图 (anime / movie / drama): 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
         系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
         firstYear / lastYear (年份跨度)。
       parameters:
@@ -1329,7 +1445,9 @@ paths:
           · voice + series → 组内集号正序 (本来就是一个系列)
             ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
               音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
-          · uraanime / threed + series → 卷号正序 (无卷号的排最后)
+          · uraanime + series → 卷内顺序: 卷号正序 → 发布日正序 → id 正序, 没有卷号 / 没有发布日的排在同级最后
+            (与 /browse/uraanime/series-query 的 coverUrls / firstVolumeId 同一顺序)
+          · threed + series → 卷号正序 (无卷号的排最后)
           · av + series → 发行日正序 (av 没有卷号)
         ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
         ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
@@ -1357,7 +1475,9 @@ paths:
             重复的 id 会被去掉 —— 下游按 COUNT(DISTINCT tag_id) = N 判 AND,
             不去重的话 "1,1" 会安静地返回空集。
 
-            其余维度 (studio / director / actor / country / season / …) 是单个字面值。
+            其余维度 (studio / director / actor / country / season / label / …) 是单个字面值。
+            movie 的 director / actor / country 是逗号多值列: 有一项与 value 相等即算 (逗号两侧空白不计)。
+            label (av / uraanime 品牌) 按整串精确匹配、区分大小写 (取值用 top-facets 的 value 原样)。
           schema: { type: string, minLength: 1, maxLength: 200 }
         - { $ref: '#/components/parameters/Limit' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -1400,7 +1520,7 @@ paths:
       description: |
         ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
         作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
-        支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
+        支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / label / tag、uraanime + series / maker / label / tag、
         threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 401, 登录无权限 403)。
         ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
         tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
@@ -1811,8 +1931,25 @@ paths:
         domain 是过滤器: 歌单在音乐 tab、片单在片库 tab, 是两个页面。
         ⭐ 内容领域 (2026-10-11 用户裁定 片单 A): 片单【只算公开作品】—— 计数 / 预览 / 内置片单都只含公开类型,
         成员全是私密作品的手建片单不出现。⚠️ 这里的 domain 是 video / music (哪个页面), 与其它端点的内容领域参数不是一回事。
+
+        ⭐ 片单归属 (作品页的片单选择面板): 带上 mediaType + mediaId, 每个【手建】片单多一个 containsMedia,
+        表示这部作品在不在里面 —— 面板一次请求就能画出全部片单并给收了它的打勾。
+        · 两个参数要一起给, 只给一个 ⇒ 400。
+        · 只管公开类型: 私密类型 (av / uraanime / threed / clip / voice) ⇒ 400 —— 片单只展示公开作品,
+          私密作品页不放片单入口 (⛔ 不是静默回 false)。
+        · 内置片单 (kind=auto) 不带 containsMedia: 它们的成员不能手动增删; 在不在收藏 / 在追看详情的 myState。
       parameters:
         - { name: domain, in: query, required: false, schema: { type: string, enum: [video, music] } }
+        - name: mediaType
+          in: query
+          required: false
+          description: '可选, 与 mediaId 一起给: 要查片单归属的作品类型 (只接受公开类型)'
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: mediaId
+          in: query
+          required: false
+          description: '可选, 与 mediaType 一起给: 要查片单归属的作品 id'
+          schema: { type: integer, format: int64, minimum: 1 }
       responses:
         '200':
           description: OK
@@ -1825,6 +1962,7 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
     post:
       operationId: createCollection
@@ -2590,10 +2728,17 @@ components:
 
     FacetField:
       type: string
-      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season, author]
+      enum: [studio, director, actor, actress, series, maker, country, tag, artist, category, season, author, label]
       description: |
         ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
         响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+
+        ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+        出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+        响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+        (value 是库里的原串, 原样交给 by-facet field=label)。
+        它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+        (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 
         ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 
@@ -2645,11 +2790,11 @@ components:
         · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
         · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
         · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
-        · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
-        · resolution 清晰度 · rating 评分 · imdb IMDb 编号
-        · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
-        · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
-        ⚠️ 后面这 7 个只出现在私密类型的详情里。
+        · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+        · code 番号 (av) · volume 卷号 (uraanime)
+        · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
+          同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
+          studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
       enum: [titleOriginal, titleJp, titleEn, format, animeSeason, seasonNumber, released, premiered, ended,
              episodes, episodeRuntime, runtime, studio, director, writer, country, language, resolution, rating, imdb,
              code, actress, actor, maker, label, series, volume]
@@ -2686,13 +2831,13 @@ components:
       properties:
         value:
           type: string
-          description: 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。
+          description: 维度的取值 (工作室名 / 导演名 / 地区码 …), 原样作为 /browse/by-facet 的 value。
         count: { type: integer, minimum: 1, description: 这个取值下的作品数 }
         imageUrl:
           type: string
           description: |
             配图, 都没有时省略 (客户端画纯色底):
-              · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+              · anime / movie / drama: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
               · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
         imageUrls:
           type: array
@@ -2859,11 +3004,35 @@ components:
         url:   { type: string, description: '⭐ 后端拼好的完整播放 URL, ⛔ 客户端不得自己拼' }
         durationSeconds: { type: integer, description: 曲目时长; 视频类不带 }
         lyrics: { type: string, description: 歌词; 仅曲目 }
+        myProgress:
+          $ref: '#/components/schemas/EpisodeProgress'
+
+    EpisodeProgress:
+      type: object
+      description: |
+        我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+        ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+        访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+        有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+        ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+      required: [isCompleted, watchedSeconds, progressPercent]
+      properties:
+        isCompleted:
+          type: boolean
+          description: '这一集是否看完 (history 服务按进度 ≥ 90% 判定; ⛔ 客户端不按百分比自己重算)'
+        watchedSeconds: { type: integer, description: 这一集看到第几秒 (续播位置) }
+        progressPercent:
+          type: number
+          format: double
+          description: '百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶'
+        remainingSeconds:
+          type: integer
+          description: '这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失'
 
     DetailFacet:
       type: object
       description: |
-        ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 片商 / 国家…
+        ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室、导演、主演、厂牌、国家/地区…
         客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
         去打 /browse/by-facet。
         ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
@@ -2871,7 +3040,11 @@ components:
       required: [field, label, value]
       properties:
         field:  { $ref: '#/components/schemas/FacetField' }
-        label:  { type: string, description: '展示用中文标签, 如"工作室"' }
+        label:
+          type: string
+          description: |
+            展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
+            (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」, studio: anime「工作室」/ threed「社团」)。
         value:  { type: string, description: 展示用文本; 多值时是第一个 }
         values:
           type: array
@@ -2909,6 +3082,11 @@ components:
         isCompleted:     { type: boolean }
         episode:         { type: integer, description: 上次看到第几集 }
         watchedSeconds:  { type: integer, description: '⭐ 续播位置, 客户端据此 seek' }
+        remainingSeconds:
+          type: integer
+          description: |
+            续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
+            那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
         progressUnavailable:
           type: boolean
           description: |
@@ -3098,6 +3276,11 @@ components:
           description: 前 3 张封面, 供列表页画封面堆
           items: { $ref: '#/components/schemas/MediaCard' }
         updatedAt: { type: string, format: date-time }
+        containsMedia:
+          type: boolean
+          description: |
+            这个片单有没有收请求里 mediaType + mediaId 指的那部作品 (见 GET /me/collections)。
+            仅请求带了这两个参数且是手建片单 (kind=manual) 时出现; 内置片单与其它端点返回的片单都不带。
 
     CollectionDetail:
       type: object
@@ -3141,7 +3324,11 @@ components:
       description: '⭐ 百分比与"是否看完"由下游算, 网关原样透出 —— ⛔ 客户端不要自己算。'
       required: [progressPercent, isCompleted]
       properties:
-        progressPercent: { type: number, format: double, minimum: 0, maximum: 100 }
+        progressPercent:
+          type: number
+          format: double
+          minimum: 0
+          description: '百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶'
         isCompleted:     { type: boolean }
 
     PlayState:
@@ -3362,7 +3549,8 @@ components:
         total:
           type: integer
           description: |
-            符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
+            符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works、
+            /browse/anime/query、/browse/{mediaType}/query), 其余省略。
             ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
 
     VoiceShufflePage:
@@ -3434,28 +3622,244 @@ components:
         season: { $ref: '#/components/schemas/Season' }
 
     AnimeQueryV2Input:
+      description: |
+        动漫的组合筛选 = BrowseQueryInput 的全部字段 (同一套校验与语义) + 旧字段 studios。
+        ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
+      allOf:
+        - $ref: '#/components/schemas/BrowseQueryInput'
+        - type: object
+          properties:
+            studios:
+              type: array
+              deprecated: true
+              description: |
+                ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
+                等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+              items: { type: string, minLength: 1, maxLength: 255 }
+              maxItems: 1
+
+    BrowseOrder:
+      type: string
+      description: |
+        组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+        added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+        这一类能用哪几种以 filter-options 的 orders 为准。
+      enum: [added_desc, release_desc, rating_desc]
+    BrowseQueryInput:
       type: object
-      description: '⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关'
+      description: |
+        某一类的组合筛选条件 (全部 AND) + 翻页。⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
+        ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
+        (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
+        ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+        ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
       properties:
+        order:
+          $ref: '#/components/schemas/BrowseOrder'
         tagIds:
           type: array
+          description: 题材 id, 同时含全部 (AND); 重复的 id 只算一次。
           items: { type: integer, format: int64 }
           maxItems: 20
+        noTags:
+          type: boolean
+          description: true = 只要一个题材都没挂的作品。false 与不给相同 (不加这个条件)。
         years:
           type: array
+          description: 发行年, 命中任一年即可 (OR)。
+          items: { type: integer }
+          maxItems: 50
+        decades:
+          type: array
+          description: 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
           items: { type: integer }
           maxItems: 20
-        studios:
-          type: array
-          items: { type: string }
-          maxItems: 20
-        isCompleted: { type: boolean }
-        order:
-          type: string
-          enum: [rating_desc, release_desc]
-          default: release_desc
+        yearUnknown:
+          type: boolean
+          description: true = 只要没有发行日的作品。false 与不给相同。
+        facet:
+          $ref: '#/components/schemas/BrowseFacetFilter'
+        isCompleted:
+          type: boolean
+          description: true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
         limit:  { type: integer, minimum: 1, maximum: 50, default: 20 }
-        cursor: { type: string, maxLength: 512 }
+        cursor:
+          type: string
+          maxLength: 512
+          description: 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
+    UraanimeSeriesPage:
+      type: object
+      description: 里番按系列合并的一页 (/browse/uraanime/series-query)。
+      required: [items, seriesTotal, singleTotal, total]
+      properties:
+        items:
+          type: array
+          description: 排好的项; 每一项 series 与 card 恰好给一个。
+          items: { $ref: '#/components/schemas/UraanimeSeriesEntry' }
+        nextCursor:
+          type: string
+          description: 没有下一页时【省略】本字段。
+        seriesTotal: { type: integer, minimum: 0, description: '符合条件的系列数 (全部, 不只是本页)' }
+        singleTotal: { type: integer, minimum: 0, description: '符合条件的单卷数 (全部, 不只是本页)' }
+        total: { type: integer, minimum: 0, description: '项数 = seriesTotal + singleTotal; ⛔ 不要把各页的项数加起来' }
+    UraanimeSeriesEntry:
+      type: object
+      description: |
+        合并列表的一项: series (一个系列) 与 card (一部单卷) 恰好给一个, 另一个省略。
+        ⭐ 用「哪个字段在」区分, 没有类别字段。
+      properties:
+        series: { $ref: '#/components/schemas/UraanimeSeriesCard' }
+        card: { $ref: '#/components/schemas/MediaCard' }
+    UraanimeSeriesCard:
+      type: object
+      description: 一个系列 —— 按全部卷算的信息 + 命中几卷。
+      required: [series, volumeCount, matchedCount, coverUrls, firstVolumeId]
+      properties:
+        series:
+          type: string
+          description: |
+            系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
+            或作为 query 的 facet {field: series} 的 value。
+        volumeCount:
+          type: integer
+          minimum: 2
+          description: 全部卷数 (与 /browse/uraanime/top-facets?field=series 的 count 同一口径)。
+        matchedCount:
+          type: integer
+          minimum: 1
+          description: 命中当前筛选条件的卷数 (1..volumeCount); 不加条件时 = volumeCount。
+        coverUrls:
+          type: array
+          maxItems: 3
+          items: { type: string }
+          description: 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+        maker:
+          type: string
+          description: 最新一卷的制作 (与 top-facets 系列项的 maker 相同); 不知道时省略。
+        latestReleaseDate:
+          type: string
+          description: |
+            全部卷里最晚的发布日, 'YYYY-MM-DD' (按 JST 解释, 与 MediaCard.releaseDate 同一格式); 都不知道时省略。
+          example: '2026-07-10'
+        firstYear:
+          type: integer
+          description: 全部卷里最早的发布年 (与 top-facets 系列项相同); 都不知道发布日时省略。
+        lastYear:
+          type: integer
+          description: 同上, 最晚的发布年。
+        firstVolumeId:
+          type: integer
+          format: int64
+          description: 卷内顺序的第一卷 (可直接打 /detail/uraanime/ 加这个 id)。
+    BrowseFacetFilter:
+      type: object
+      description: 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+      required: [field, value]
+      properties:
+        field: { $ref: '#/components/schemas/FacetField' }
+        value:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: 维度值, 原样用 /browse/{mediaType}/top-facets 的 value (与 by-facet 的 value 同一种)。
+    BrowseFilterOptions:
+      type: object
+      description: |
+        某一类的筛选条怎么画。⭐ 部数都按这一类全部作品算, ⛔ 不随当前筛选条件变;
+        每个部数等于只用那一个条件调 query 的 total (tags[i].count = {tagIds:[id]}、untaggedCount = {noTags:true}、
+        years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true}、
+        completion[i].count = {isCompleted: completion[i].isCompleted})。
+      required: [mediaType, orders, tags, untaggedCount, facets]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        orders:
+          type: array
+          description: 可选排序 (显示顺序); 第一个是默认 (= query 不带 order 时)。
+          minItems: 1
+          items: { $ref: '#/components/schemas/BrowseOrderOption' }
+        tags:
+          type: array
+          description: 在用的题材与部数 (部数倒序, 同数 id 正序), 多选 (AND)。
+          items: { $ref: '#/components/schemas/BrowseTagOption' }
+        untaggedCount:
+          type: integer
+          description: 一个题材都没挂的部数 (0 也给)。
+        years:
+          $ref: '#/components/schemas/BrowseYearOptions'
+        facets:
+          type: array
+          description: |
+            可选的维度 (显示顺序); 这一类没有可选维度时是空数组 (如 clip)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
+            ⚠️ field 可能是 label (av / uraanime 的品牌): FacetField 在 iOS 侧是开放枚举, 不影响解码。
+          items: { $ref: '#/components/schemas/BrowseFacetOption' }
+        completion:
+          type: array
+          description: |
+            完结状态筛选项 (已完结 / 连载中, 固定这两项、这个顺序, 部数 0 也给), 单选 (query 的 isCompleted)。
+            整个字段省略 = 这一类不能按完结状态筛 (query 带 isCompleted → 400); 目前只有 anime / drama 给。
+          items: { $ref: '#/components/schemas/BrowseCompletionOption' }
+    BrowseCompletionOption:
+      type: object
+      required: [isCompleted, label, count]
+      properties:
+        isCompleted: { type: boolean, description: '原样作为 query 的 isCompleted' }
+        label:       { type: string, description: '展示用中文名 (「已完结」/「连载中」)' }
+        count:       { type: integer, minimum: 0 }
+    BrowseOrderOption:
+      type: object
+      required: [key, label]
+      properties:
+        key:   { $ref: '#/components/schemas/BrowseOrder' }
+        label: { type: string, description: '展示用中文名, 如「最新入库」' }
+    BrowseTagOption:
+      type: object
+      required: [id, name, count]
+      properties:
+        id:    { type: integer, format: int64 }
+        name:  { type: string, description: '⚠️ 取不到名字时是空串 —— 客户端应跳过这一项' }
+        count: { type: integer, minimum: 1 }
+    BrowseYearOptions:
+      type: object
+      description: 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
+      required: [unit, items, unknownYearCount]
+      properties:
+        unit: { $ref: '#/components/schemas/BrowseYearUnit' }
+        items:
+          type: array
+          description: 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
+          items: { $ref: '#/components/schemas/BrowseYearOption' }
+        unknownYearCount:
+          type: integer
+          description: 没有发行日的部数 (0 也给)。
+    BrowseYearUnit:
+      type: string
+      description: |
+        year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+        ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
+      enum: [year, decade]
+    BrowseFacetSelection:
+      type: string
+      description: |
+        single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+        ⭐ 命名 schema 的理由同 BrowseYearUnit。
+      enum: [single, multi]
+    BrowseYearOption:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: integer }
+        count: { type: integer, minimum: 1 }
+    BrowseFacetOption:
+      type: object
+      required: [field, label, selection]
+      properties:
+        field: { $ref: '#/components/schemas/FacetField' }
+        label:
+          type: string
+          description: |
+            展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)。
+            ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
+        selection: { $ref: '#/components/schemas/BrowseFacetSelection' }
 
     Facet:
       type: object
@@ -3486,7 +3890,12 @@ components:
       required: [key, label, value, facet, items]
       properties:
         key:   { type: string, description: 'sameStudio | sameActor | sameTags …' }
-        label: { type: string, description: '展示名: 同一工作室' }
+        label:
+          type: string
+          description: |
+            展示名。维度组 = 「同一」+ 这一类下这个维度的叫法 (与详情 DetailFacet.label、filter-options 的 facets[].label 同一张表),
+            如 anime 同一工作室、av 同一主演 / 同一厂牌、uraanime 同一制作、threed 同一社团、movie / drama 同一国家/地区;
+            题材组 (sameTags) 是「同题材」。
         value:
           type: string
           description: |

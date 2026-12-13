@@ -144,6 +144,9 @@ message Collection {
   // 那要网关去 media 拿 —— library 不认识 media 的字段)
   repeated MediaRef preview = 8;
   google.protobuf.Timestamp updated_at = 9;
+  // 这个片单里有没有 ListCollectionsRequest.contains_media 指的那部作品。
+  // 仅请求带了 contains_media 且是手建片单 (manual) 时设; 内置片单不设 (成员是算出来的, 不能手动增删)。
+  optional bool contains_media = 10;
 }
 
 message ListCollectionsRequest {
@@ -153,6 +156,9 @@ message ListCollectionsRequest {
   // 内容领域过滤 (公开 / 私密, 2026-10-11): 成员按类型集合过滤 —— 计数 / 预览 / 内置片单都只算集合内的类型;
   // 手建片单里成员全在集合外的 (有成员但一个都不算) 整条不出现。空 = 不过滤。
   repeated string media_types = 2;
+  // 可选: 同时回答「这部作品在我的哪些片单里」(片单选择面板打勾用), 结果在各 Collection.contains_media。
+  // ⚠️ 它的类型必须落在 media_types 之内 (media_types 非空时): 列表不算的类型, 归属也不回答 ⇒ invalid_argument。
+  MediaRef contains_media = 3;
 }
 message ListCollectionsResponse { repeated Collection items = 1; }
 

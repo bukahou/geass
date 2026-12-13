@@ -122,8 +122,8 @@ func Test分集_曲目用曲目号而非下标(t *testing.T) {
 
 func Test属性_空值不出chip(t *testing.T) {
 	got := facets(
-		facet(api.FacetFieldStudio, "工作室", "WHITE FOX"),
-		facet(api.FacetFieldDirector, "导演", ""), // 空 → 不出
+		facet(api.FacetFieldStudio, "WHITE FOX"),
+		facet(api.FacetFieldDirector, ""), // 空 → 不出
 	)
 	if len(got) != 1 || got[0].Field != api.FacetFieldStudio {
 		t.Fatalf("空值属性不该出 chip, 实际 %+v", got)
@@ -132,7 +132,7 @@ func Test属性_空值不出chip(t *testing.T) {
 
 // 多值属性: value 给第一个 (展示), values 给全部 (客户端可渲染多个 chip)。
 func Test属性_多值拆开(t *testing.T) {
-	got := multiFacet(api.FacetFieldActor, "主演", " 甲, 乙 ,, 丙 ")
+	got := multiFacet(api.FacetFieldActor, " 甲, 乙 ,, 丙 ")
 	if got == nil {
 		t.Fatal("有值时不该返回 nil")
 	}
@@ -142,7 +142,7 @@ func Test属性_多值拆开(t *testing.T) {
 	if got.Values == nil || len(*got.Values) != 3 {
 		t.Fatalf("应拆出 3 个 (空项丢弃), 实际 %v", got.Values)
 	}
-	if multiFacet(api.FacetFieldActor, "主演", " , ") != nil {
+	if multiFacet(api.FacetFieldActor, " , ") != nil {
 		t.Fatal("全是空项时应返回 nil")
 	}
 }
@@ -164,7 +164,7 @@ func (f fakeLib) CheckFollows(context.Context, *connect.Request[libraryv1.CheckF
 func Test追番态_能不能追取自library(t *testing.T) {
 	ctx := loggedIn()
 	h := &Handler{lib: fakeLib{followable: false}}
-	s := h.myState(ctx, api.MediaTypeMovie, 1)
+	s, _ := h.myState(ctx, api.MediaTypeMovie, 1)
 	if s == nil || s.CanFollow == nil || *s.CanFollow {
 		t.Fatalf("library 说不可追 ⇒ canFollow=false, 实际 %+v", s)
 	}
@@ -173,7 +173,7 @@ func Test追番态_能不能追取自library(t *testing.T) {
 	}
 
 	h = &Handler{lib: fakeLib{followable: true, followed: []int64{1}}}
-	s = h.myState(ctx, api.MediaTypeAnime, 1)
+	s, _ = h.myState(ctx, api.MediaTypeAnime, 1)
 	if s == nil || s.CanFollow == nil || !*s.CanFollow || s.IsFollowing == nil || !*s.IsFollowing {
 		t.Fatalf("library 说可追且已追 ⇒ canFollow=true, isFollowing=true, 实际 %+v", s)
 	}
@@ -183,7 +183,7 @@ func Test追番态_能不能追取自library(t *testing.T) {
 // 那会把"查不到"显示成"没看过", 而续播位置错了会直接从头开始放。
 func Test追番态_全部下游为空时省略myState(t *testing.T) {
 	h := &Handler{} // history / favorite / lib 全 nil
-	if s := h.myState(loggedIn(), api.MediaTypeAnime, 1); s != nil {
+	if s, _ := h.myState(loggedIn(), api.MediaTypeAnime, 1); s != nil {
 		t.Fatalf("下游全不可用时应省略 myState, 实际 %+v", s)
 	}
 }
@@ -350,7 +350,7 @@ func loggedIn() context.Context {
 // panicHistory 的 GetProgress 一旦被调到就判失败 (去掉 mystate.go 对访客跳过进度即可复现)。
 func Test追番态_访客只带能不能追与能不能收藏(t *testing.T) {
 	h := &Handler{lib: fakeLib{followable: true, followed: []int64{1}}, history: panicHistory{t: t}}
-	s := h.myState(context.Background(), api.MediaTypeAnime, 1)
+	s, _ := h.myState(context.Background(), api.MediaTypeAnime, 1)
 	if s == nil || s.CanFollow == nil || !*s.CanFollow {
 		t.Fatalf("访客也应拿到 canFollow=true, 实际 %+v", s)
 	}

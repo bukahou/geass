@@ -21,6 +21,12 @@ func DimFromProto(d facetv1.Dim) FacetDim {
 		return DimAuthor
 	case facetv1.Dim_DIM_TAG:
 		return DimTag
+	case facetv1.Dim_DIM_DIRECTOR:
+		return DimDirector
+	case facetv1.Dim_DIM_COUNTRY:
+		return DimCountry
+	case facetv1.Dim_DIM_LABEL:
+		return DimLabel
 	}
 	return 0
 }

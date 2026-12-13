@@ -14,6 +14,13 @@
  * ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
  * 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
  *
+ * ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+ * 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+ * 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+ * (value 是库里的原串, 原样交给 by-facet field=label)。
+ * 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+ * (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+ *
  * ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
  *
  * iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -44,4 +51,5 @@ export const FacetField = {
   category: 'category',
   season: 'season',
   author: 'author',
+  label: 'label',
 } as const;

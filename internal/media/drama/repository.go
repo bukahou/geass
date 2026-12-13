@@ -58,6 +58,13 @@ type Repository interface {
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 	// ListUsedCountries 取所有【至少有一部 drama】的 country code (去重)。地区筛选器用。
 	ListUsedCountries(ctx context.Context) ([]string, error)
+	// ListFacetWorks 维度统计的素材: 这一维度有值的全部作品的窄行, 评分最高在前 (配图取最前且有图的那部)。
+	// 每个取值的作品数 = 拿它去 ListByCountry 查到的总数 (两边共用 dimColumns 的匹配规则)。
+	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListByFilter 组合筛选 (条件见 filterSource, 维度匹配同 dimColumns); 调用方先 filterSource.Validate。
+	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Drama, int64, error)
+	// CountFilterOptions 组合筛选各选项的作品数。⛔ 不缓存: 要与 ListByFilter 的总数实时一致。
+	CountFilterOptions(ctx context.Context) (shared.FilterCounts, error)
 	ListUsedYears(ctx context.Context) ([]string, error)
 
 	// 统计变更 (原子自增/自减)
@@ -138,10 +145,30 @@ func (r *repository) ListByType(ctx context.Context, dramaType string, offset, l
 	return items, total, nil
 }
 
+// dimColumns 各维度落在哪一列、怎么匹配 —— ListByCountry、Query 的地区条件、维度统计共用这一份。
+// country 是单值的 ISO 3166 码, 整串相等。
+var dimColumns = map[shared.FacetDim]shared.DimColumn{
+	shared.DimCountry: {Column: "country", Match: shared.MatchExact},
+}
+
+// facetSource 维度统计的取数列: 配图是横版剧照 (没有时取封面), 挑评分最高 (同分 id 最大) 且有图的那部;
+// 年份跨度不给 (契约里只有私密类型给)。
+var facetSource = shared.FacetSource{
+	Table: "drama", CoverExpr: "COALESCE(NULLIF(backdrop_url, ''), cover_url)", YearExpr: "0",
+	VolumeExpr: "0", MakerExpr: "''", OrderExpr: "rating DESC, id DESC",
+}
+
+// ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。
+func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
+}
+
 func (r *repository) ListByCountry(ctx context.Context, country string, offset, limit int) ([]*Drama, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Drama{}).
-		Where("country = ?", country)
+	base := dimColumns[shared.DimCountry].Where(r.db.WithContext(ctx).Model(&Drama{}), country)
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -230,7 +257,7 @@ func (r *repository) Query(ctx context.Context, f QueryFilter, offset, limit int
 		base = base.Where("drama_type = ?", f.Type)
 	}
 	if f.Country != "" {
-		base = base.Where("country = ?", f.Country)
+		base = dimColumns[shared.DimCountry].Where(base, f.Country)
 	}
 	if f.Year != "" {
 		base = base.Where("YEAR(release_date) = ?", f.Year)
@@ -398,4 +425,20 @@ func (r *repository) ListUsedTagCounts(ctx context.Context, limit int) ([]shared
 // ListReleaseYearCounts 见接口注释。⛔ 表名是常量。
 func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
 	return shared.ListReleaseYearCounts(ctx, r.db, "drama")
+}
+
+// ============ 组合筛选 ============
+
+// filterSource 组合筛选的表与列 (有评分列, 可按评分排; 有完结状态列)。⛔ 全是常量 —— 会拼进 SQL。
+var filterSource = shared.FilterSource{Table: "drama", TagTable: "drama_tags", TagFK: "drama_id", Rating: true, Completion: true}
+
+// ListByFilter 见接口注释。
+func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Drama, int64, error) {
+	base := filterSource.Where(r.db.WithContext(ctx).Model(&Drama{}), r.db, dimColumns, f)
+	return r.listAndCount(base, offset, limit, filterSource.Order(f.Sort))
+}
+
+// CountFilterOptions 见接口注释。
+func (r *repository) CountFilterOptions(ctx context.Context) (shared.FilterCounts, error) {
+	return filterSource.CountFilterOptions(ctx, r.db)
 }

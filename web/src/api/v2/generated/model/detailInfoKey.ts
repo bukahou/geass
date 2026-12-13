@@ -17,11 +17,11 @@
  * · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
  * · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
  * · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
- * · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
- * · resolution 清晰度 · rating 评分 · imdb IMDb 编号
- * · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
- * · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
- * ⚠️ 后面这 7 个只出现在私密类型的详情里。
+ * · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+ * · code 番号 (av) · volume 卷号 (uraanime)
+ * · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
+ *   同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
+ *   studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
  */
 export type DetailInfoKey = typeof DetailInfoKey[keyof typeof DetailInfoKey];
 

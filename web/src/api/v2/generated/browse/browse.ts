@@ -13,6 +13,8 @@ import type {
   AnimeQueryV2Input,
   ArtistList,
   BrowseByFacetParams,
+  BrowseFilterOptions,
+  BrowseQueryInput,
   FacetSummary,
   FeaturedList,
   GetFacetSummaryParams,
@@ -47,6 +49,7 @@ import type {
   SongLyrics,
   SpotlightCard,
   TodayPick,
+  UraanimeSeriesPage,
   VoiceShufflePage,
   VoiceStudioList
 } from '../model';
@@ -323,10 +326,14 @@ export const listSongs = (
       options);
     }
   /**
- * ⭐ 唯一的 POST 查询体端点 —— 参数是一个对象 (数组 + 枚举组合)。
- * ⚠️ body 只能是【过滤器】, 1:1 映射到 media.Anime.Query 一条 RPC。
- * ⛔ 服务端不得按"填了哪个字段"选择调用哪个下游 RPC。
- * @summary 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+ * ⭐ 请求体 = BrowseQueryInput (字段、校验、语义与 /browse/{mediaType}/query 完全相同, 动漫开放哪些条件以
+ *   /browse/anime/filter-options 为准) + 旧字段 studios (只为已有客户端保留)。
+ *   (动漫走这个字面路径, 是因为它先于 /browse/{mediaType}/query 匹配。)
+ * ⭐ years 多选: 首播年 (release_date 的年份) 命中任一年即可 (OR), ⛔ 不再只取第一个。
+ * ⭐ studios: 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个)。
+ * ⭐ 响应带 total (符合全部条件的总数, 含 isCompleted); 每页都是筛完的结果, 不会因 isCompleted 变短。
+ * ⛔ 不认识的 order、这一类没有的条件、互斥字段同传、limit 不在 1–50、cursor 不是同一查询上一页给的 nextCursor → 400。
+ * @summary 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
  */
 export const queryAnimeV2 = (
     animeQueryV2Input: AnimeQueryV2Input,
@@ -335,6 +342,84 @@ export const queryAnimeV2 = (
       {url: `/api/v2/browse/anime/query`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: animeQueryV2Input
+    },
+      options);
+    }
+  /**
+ * ⭐ mediaType 只收 movie / drama / av / uraanime / threed / clip, 其余 400
+ *   (anime 走字面路径 /browse/anime/query, 同一套请求体与语义)。
+ * ⭐ 这一类能用哪些排序、能不能按年份筛 (单年还是年代)、有哪几个维度、能不能按完结状态筛, 以 /browse/{mediaType}/filter-options 为准 ——
+ *   客户端照它画筛选条, ⛔ 不按类型写死。不在那里的条件一律 400。
+ * ⭐ 条件全部 AND, 每个条件的匹配与单项接口相同:
+ *   · tagIds 同 by-facet 的 field=tag (同时含全部); noTags = 一个题材都没挂
+ *   · years / decades 是发行年之一 (decades 的 1990 = 1990–1999); yearUnknown = 没有发行日
+ *   · facet 同 by-facet 的同一个 (field, value) —— 同一个维度值在两处命中同一批作品
+ *   · isCompleted: true = 已完结, false = 连载中 (只有 anime / drama)
+ * ⛔ 互斥的字段同传 (tagIds 与 noTags、years / decades 与 yearUnknown)、这一类没有的排序 / 年份方式 / 维度 / 完结状态 → 400,
+ *   ⛔ 不静默取一边。
+ * ⛔ order、facet.field 不认识, limit 不在 1–50 → 400, ⛔ 不回落到默认值。
+ * ⛔ cursor 只能是【同一查询】上一页给的 nextCursor: 换了类型、条件、排序或 limit 再带旧 cursor → 400
+ *   (cursor 里带着查询摘要; 同一组条件的不同写法 —— tagIds / years 的顺序与重复、不给 order 与给默认排序 —— 算同一查询)。
+ * ⭐ 响应带 total (符合全部条件的总数)。
+ * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+ * @summary 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+ */
+export const queryBrowseByType = (
+    mediaType: MediaType,
+    browseQueryInput: BrowseQueryInput,
+ options?: SecondParameter<typeof orvalMutator<MediaCardPage>>,) => {
+      return orvalMutator<MediaCardPage>(
+      {url: `/api/v2/browse/${mediaType}/query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: browseQueryInput
+    },
+      options);
+    }
+  /**
+ * ⭐ /browse/{mediaType}/query 的全部可选条件都由这里给出 (同一张表), 客户端照它画筛选条, ⛔ 不按类型写死。
+ * ⭐ 部数都按这一类【全部作品】算, ⛔ 不随当前筛选条件变。
+ * ⭐ 每个部数等于只用那一个条件调 query 得到的 total。
+ * mediaType 只收 anime / movie / drama / av / uraanime / threed / clip, 其余 400
+ * (anime 的 query 是 /browse/anime/query)。
+ * ⚠️ 权限: 成人类型 (av / uraanime / threed / clip) 需 content:adult (访客 401, 无权限 403)。
+ * @summary 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
+ */
+export const getBrowseFilterOptions = (
+    mediaType: MediaType,
+ options?: SecondParameter<typeof orvalMutator<BrowseFilterOptions>>,) => {
+      return orvalMutator<BrowseFilterOptions>(
+      {url: `/api/v2/browse/${mediaType}/filter-options`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⭐ 请求体 = BrowseQueryInput, 字段、校验、语义与 /browse/{mediaType}/query (mediaType=uraanime) 完全相同,
+ *   可用的条件以 /browse/uraanime/filter-options 为准; 不合法 → 400 (同那边)。
+ * ⭐ 系列 = 系列名在里番【全部作品】里有两卷以上 (按全部卷算, ⛔ 不按命中的卷算); 系列名的认法与
+ *   /browse/uraanime/top-facets?field=series 相同 (series.volumeCount = 那里的 count)。
+ *   不到两卷的系列、没有系列名的作品都是单卷。
+ * ⭐ 筛选条件按卷判断 (每一卷是否命中与 query 相同): 系列里只要有一卷命中, 这个系列就出现,
+ *   卡片给整个系列的信息 (按全部卷算), 另带 matchedCount (命中几卷); 单卷按它自己是否命中。
+ * ⭐ 位置: 每一项取它【命中卷里排在最前的那一卷】在 query 同一排序下的位置 (单卷就是它自己):
+ *   · added_desc: 命中卷里入库最晚的那一卷
+ *   · release_desc: 命中卷里发布日最晚的那一卷; 命中卷都没有发布日的系列与没有发布日的单卷排在最后
+ *   · 同值时按那一卷的 id 倒序 —— 全序, 翻页不跳不重
+ * ⭐ 卷内顺序 (series.coverUrls 的前三卷、series.firstVolumeId) = 卷号正序 → 发布日正序 → id 正序,
+ *   没有卷号 / 没有发布日的排在同级最后; 与 /browse/by-facet (mediaType=uraanime, field=series) 列出各卷的顺序相同 ——
+ *   点进系列后按返回顺序列卷即可, ⛔ 客户端不要自己排。
+ * ⭐ 响应带 seriesTotal (系列数)、singleTotal (单卷数)、total (= 项数 = 两者之和), 都是符合条件的全部, 不只是本页。
+ * ⛔ cursor 只能是【这个端点】同一查询上一页给的 nextCursor: 拿 /browse/{mediaType}/query 的 cursor 来、
+ *   或把这里的 cursor 拿去 query → 400 (两边条件相同也一样: 一页的项不是同一种东西)。
+ * ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+ * @summary 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+ */
+export const queryUraanimeSeries = (
+    browseQueryInput: BrowseQueryInput,
+ options?: SecondParameter<typeof orvalMutator<UraanimeSeriesPage>>,) => {
+      return orvalMutator<UraanimeSeriesPage>(
+      {url: `/api/v2/browse/uraanime/series-query`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: browseQueryInput
     },
       options);
     }
@@ -355,7 +440,7 @@ export const getAnimeRelated = (
       options);
     }
   /**
- * @summary 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+ * @summary 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
  */
 export const getMovieRelated = (
     id: number,
@@ -368,7 +453,7 @@ export const getMovieRelated = (
   /**
  * ⛔ 【无"同主演 / 同导演"】: 站内仅 4 部剧、3 个导演, 样本太小,
  * 且下游无对应 RPC。⇒ 等剧集数量上来再补, ⛔ 不为 4 部作品加两个 RPC。
- * @summary 相关 —— 同国家 / 同题材
+ * @summary 相关 —— 同一国家/地区 / 同题材
  */
 export const getDramaRelated = (
     id: number,
@@ -394,7 +479,7 @@ export const getAlbumRelated = (
  * ⛔ 【无"同系列"】: 实测 62 部有系列值, 却分布在 61 个不同系列里
  * (平均 1.0 部) —— 这个字段在站内实际上是"作品别名"而不是"系列",
  * 做成维度只会得到空列表。
- * @summary 相关 —— 同女优 / 同片商 / 同题材
+ * @summary 相关 —— 同一主演 / 同一厂牌 / 同题材
  */
 export const getAvRelated = (
     id: number,
@@ -407,7 +492,7 @@ export const getAvRelated = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⚠️ 标签覆盖仅 76/186 —— 110 部没有 sameTags 这一组 (整组省略, 不返回空数组)。
- * @summary 相关 —— 同一片商 / 同题材
+ * @summary 相关 —— 同一制作 / 同题材
  */
 export const getUraanimeRelated = (
     id: number,
@@ -585,12 +670,18 @@ export const listRatedByType = (
     }
   /**
  * ⭐ 分类页「工作室」「导演」「主演」「厂牌」「系列」那排图块与目录视图用。支持的组合:
- *   · anime + studio、movie + director
- *   · av + actress / maker / series、uraanime + series / maker、threed + studio / series、clip + actor、
+ *   · anime + studio、movie + director / actor / country、drama + country
+ *   · av + actress / maker / series / label、uraanime + series / maker / label、threed + studio / series、clip + actor、
  *     voice + author / series
  * 其余 400。成人类型需 content:adult。顺序 count DESC, value ASC (全序)。
- * 计数: 多值列 (movie 导演、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每人各记一部。
+ * 计数: 多值列 (movie 导演 / 演员 / 国家、av 主演、clip 出演用逗号, voice 作者用「、」) 拆开后每个取值各记一部
+ * (去两侧空白, 同一部里写了两次的只算一次)。
+ * ⭐ count 等于把 value 原样交给 /browse/by-facet (同一 mediaType / field) 查到的总数。
+ * ⭐ field=country 的 value 是 ISO 3166 地区码 (US / CN …), 与详情资料行 kind=region 同一种机器值,
+ *   叫法由客户端按界面语言显示 (浏览器 Intl.DisplayNames、iOS Locale)。
+ * ⭐ field=label 按整串精确匹配、区分大小写: 只差大小写的两种写法是两个取值。
  * 配图 (私密类型): 这个取值下【最新一部】有封面的那部的封面 (clip 按最新入库; voice 没有封面, 省略)。
+ * 配图 (anime / movie / drama): 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
  * 系列项 (field=series) 另给 imageUrls (卷号正序的前三卷封面)、maker (最新一卷的制作 / 工作室)、
  * firstYear / lastYear (年份跨度)。
  * @summary 某一类某个维度下作品最多的几个取值 (带配图)
@@ -653,7 +744,9 @@ export const listMediaTags = (
  *   · voice + series → 组内集号正序 (本来就是一个系列)
  *     ⚠️ voice + series 只按【系列名】匹配、不分出品方 (给旧客户端保持原行为): 不同出品方的同名系列会混在一起。
  *       音声的「同一系列」以作品页 (详情的 volumes) 为准, 它按 (出品方, 系列名) 认系列。
- *   · uraanime / threed + series → 卷号正序 (无卷号的排最后)
+ *   · uraanime + series → 卷内顺序: 卷号正序 → 发布日正序 → id 正序, 没有卷号 / 没有发布日的排在同级最后
+ *     (与 /browse/uraanime/series-query 的 coverUrls / firstVolumeId 同一顺序)
+ *   · threed + series → 卷号正序 (无卷号的排最后)
  *   · av + series → 发行日正序 (av 没有卷号)
  * ⇒ 同一个列表换个筛选条件不会换一种顺序 (用户 2026-09-16 裁定两处一致)。
  * ⛔ 其余类型的排序说明待补 —— ⚠️ 在补上之前, 客户端【不要】假设它们的顺序。
@@ -677,7 +770,7 @@ export const browseByFacet = (
   /**
  * ⭐ 私密维度页 (/private/by) 头部那一句说明与题材筛选用。数字都在服务端算 ——
  * 作品集合与 /browse/by-facet 同一个匹配条件, 所以 count 等于点进去的总数。
- * 支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / tag、uraanime + series / maker / tag、
+ * 支持的组合: 私密类型里 by-facet 支持的维度 (av + actress / maker / series / label / tag、uraanime + series / maker / label / tag、
  * threed + studio / series / tag、clip + actor / tag、voice + author / series / tag); 其余 400。需 content:adult (访客 401, 登录无权限 403)。
  * ⭐ tag 维度 (2026-12-05 加): value 与 by-facet 的 tag 维度同一写法 (逗号分隔的 id, 同时含全部);
  * tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
@@ -710,6 +803,9 @@ export type RandomSongsResult = NonNullable<Awaited<ReturnType<typeof randomSong
 export type GetSongLyricsResult = NonNullable<Awaited<ReturnType<typeof getSongLyrics>>>
 export type ListSongsResult = NonNullable<Awaited<ReturnType<typeof listSongs>>>
 export type QueryAnimeV2Result = NonNullable<Awaited<ReturnType<typeof queryAnimeV2>>>
+export type QueryBrowseByTypeResult = NonNullable<Awaited<ReturnType<typeof queryBrowseByType>>>
+export type GetBrowseFilterOptionsResult = NonNullable<Awaited<ReturnType<typeof getBrowseFilterOptions>>>
+export type QueryUraanimeSeriesResult = NonNullable<Awaited<ReturnType<typeof queryUraanimeSeries>>>
 export type GetAnimeRelatedResult = NonNullable<Awaited<ReturnType<typeof getAnimeRelated>>>
 export type GetMovieRelatedResult = NonNullable<Awaited<ReturnType<typeof getMovieRelated>>>
 export type GetDramaRelatedResult = NonNullable<Awaited<ReturnType<typeof getDramaRelated>>>

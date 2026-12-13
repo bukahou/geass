@@ -70,6 +70,14 @@ func (a *API) ListByMaker(ctx context.Context, req *connect.Request[uraanimev1.L
 	return connect.NewResponse(&uraanimev1.ListByMakerResponse{Page: pageToProto(p)}), nil
 }
 
+func (a *API) ListByLabel(ctx context.Context, req *connect.Request[uraanimev1.ListByLabelRequest]) (*connect.Response[uraanimev1.ListByLabelResponse], error) {
+	p, err := a.svc.ListByLabel(ctx, req.Msg.GetLabel(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.ListByLabelResponse{Page: pageToProto(p)}), nil
+}
+
 func (a *API) ListByYear(ctx context.Context, req *connect.Request[uraanimev1.ListByYearRequest]) (*connect.Response[uraanimev1.ListByYearResponse], error) {
 	p, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -247,4 +255,35 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[uraa
 		return nil, internalErr(err)
 	}
 	return connect.NewResponse(&uraanimev1.ListReleaseYearCountsResponse{Items: shared.YearCountsToProto(items)}), nil
+}
+
+// ============ 组合筛选 ============
+
+// ListByFilter 组合筛选: 条件在本类做不到 → InvalidArgument。
+func (a *API) ListByFilter(ctx context.Context, req *connect.Request[uraanimev1.ListByFilterRequest]) (*connect.Response[uraanimev1.ListByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&uraanimev1.ListByFilterResponse{Page: pageToProto(p)}), nil
+}
+
+// ListSeriesByFilter 组合筛选按系列合并: 条件在本类做不到 → InvalidArgument (同 ListByFilter)。
+func (a *API) ListSeriesByFilter(ctx context.Context, req *connect.Request[uraanimev1.ListSeriesByFilterRequest]) (*connect.Response[uraanimev1.ListSeriesByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListSeriesByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(seriesPageToProto(p)), nil
+}
+
+// GetFilterCounts 组合筛选各选项的作品数。
+func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[uraanimev1.GetFilterCountsRequest]) (*connect.Response[uraanimev1.GetFilterCountsResponse], error) {
+	c, err := a.svc.GetFilterCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&uraanimev1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

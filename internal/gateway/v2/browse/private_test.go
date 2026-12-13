@@ -28,6 +28,25 @@ func Test私密维度表_都能点进byFacet(t *testing.T) {
 	}
 }
 
+// 公开类型的排名表: 只放公开类型 (说明只有私密类型有, 它不进 privateFacetDims), 且每个组合都能点进 by-facet。
+func Test公开排名表_都能点进byFacet(t *testing.T) {
+	n := 0
+	for mt, fields := range publicFacetDims {
+		if shared.IsAdultType(mt) {
+			t.Errorf("%s 是私密类型, 应放在 privateFacetDims", mt)
+		}
+		for f := range fields {
+			n++
+			if !shared.FacetSupported(mt, f) || f == api.FacetFieldTag {
+				t.Errorf("%s+%s 有排名, 但 by-facet 不支持 (或是 tag) —— 点了会 400", mt, f)
+			}
+		}
+	}
+	if n != 4 {
+		t.Fatalf("应是 movie 导演 / 演员 / 国家与 drama 国家 4 个组合, 实际 %d", n)
+	}
+}
+
 // tag 组合筛选: 公开类型 400 (下游没有这个条件, 当作没带会返回不加筛选的结果); 私密类型照 field=tag 的写法解析。
 func Test组合筛选_只认私密类型(t *testing.T) {
 	raw := "3,1,3"

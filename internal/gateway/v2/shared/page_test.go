@@ -1,6 +1,11 @@
 package shared
 
-import "testing"
+import (
+	"encoding/base64"
+	"testing"
+
+	"connectrpc.com/connect"
+)
 
 func TestLimit_归一化(t *testing.T) {
 	n := func(v int) *int { return &v }
@@ -152,5 +157,83 @@ func TestSeason_排序键(t *testing.T) {
 	c := SeasonSortKey(2025, "autumn")
 	if !(a > b && b > c) {
 		t.Errorf("排序应为 2026夏 > 2026春 > 2025秋, got %d %d %d", a, b, c)
+	}
+}
+
+// 严格版: 不合法的 limit / cursor 返回 400, ⛔ 不回落默认值; 合法的与 PageParams 同一换算。
+// 游标只能接着同一查询 (同一规范串 + 同一页大小) 用。
+func TestStrictPageParams(t *testing.T) {
+	n := func(v int) *int { return &v }
+	const q = "av|filter-a"
+	// next 取一页 (拿满) 后给出的下一页游标
+	next := func(limit *int, cursor *string, query string) *string {
+		t.Helper()
+		p, err := StrictPageParams(limit, cursor, query)
+		if err != nil {
+			t.Fatalf("取页失败: %v", err)
+		}
+		c := p.NextCursor(int(p.PageSize))
+		if c == nil {
+			t.Fatal("拿满一页应给出下一页游标")
+		}
+		return c
+	}
+	first := next(nil, nil, q)
+	second := next(nil, first, q)
+	ok := []struct {
+		limit      *int
+		cursor     *string
+		page, size int32
+	}{
+		{nil, nil, 1, 20},
+		{n(1), nil, 1, 1},
+		{n(50), nil, 1, 50},
+		{nil, first, 2, 20},
+		{n(20), second, 3, 20}, // limit 不给与给默认值是同一查询
+	}
+	for _, c := range ok {
+		p, err := StrictPageParams(c.limit, c.cursor, q)
+		if err != nil || p.Page != c.page || p.PageSize != c.size {
+			t.Errorf("%v/%v: 应 (%d,%d), 实际 (%d,%d) %v", c.limit, c.cursor, c.page, c.size, p.Page, p.PageSize, err)
+		}
+		// 与宽松版同一换算
+		if lp, lz := PageParams(c.limit, c.cursor); lp != p.Page || lz != p.PageSize {
+			t.Errorf("%v/%v: 严格版 (%d,%d) 与宽松版 (%d,%d) 不一致", c.limit, c.cursor, p.Page, p.PageSize, lp, lz)
+		}
+	}
+	// 没拿满 = 最后一页, 不给游标
+	if p, _ := StrictPageParams(nil, nil, q); p.NextCursor(19) != nil {
+		t.Error("没拿满一页不应给下一页游标")
+	}
+
+	s := func(v string) *string { return &v }
+	keyed := base64.RawURLEncoding.EncodeToString([]byte(`{"k":"x","i":3}`))
+	zero := base64.RawURLEncoding.EncodeToString([]byte(`{"o":0}`))
+	bad := []struct {
+		name   string
+		limit  *int
+		cursor *string
+		query  string
+	}{
+		{"limit 0", n(0), nil, q},
+		{"limit -1", n(-1), nil, q},
+		{"limit 51", n(51), nil, q},
+		{"乱写", nil, s("abc"), q},
+		{"空串", nil, s(""), q},
+		{"带排序键的游标", nil, s(keyed), q},
+		{"offset 0", nil, s(zero), q},
+		{"宽松端点的游标 (没有查询摘要)", nil, s(EncodeOffsetCursor(20)), q},
+		{"换了查询", nil, first, "av|filter-b"},
+		{"翻页时换了 limit (整除也不行)", n(10), first, q},
+		{"翻页时换了 limit", n(30), first, q},
+	}
+	for _, c := range bad {
+		if _, err := StrictPageParams(c.limit, c.cursor, c.query); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s 应 400, 实际 %v", c.name, err)
+		}
+	}
+	// 严格游标拿到宽松端点照旧按 offset 读 (宽松端点不改)
+	if p, z := PageParams(nil, first); p != 2 || z != 20 {
+		t.Errorf("宽松端点读严格游标: 应 (2,20), 实际 (%d,%d)", p, z)
 	}
 }

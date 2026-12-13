@@ -8,6 +8,7 @@ import (
 
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	"github.com/bukahou/geass/gen/media/drama/v1/dramav1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 )
 
 // API 是 DramaService 的 gRPC handler 层 (实现 dramav1connect.DramaServiceHandler)。
@@ -231,6 +232,16 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[dramav
 	return connect.NewResponse(&dramav1.ListUsedTagCountsResponse{Items: items}), nil
 }
 
+// ListFacetStats 维度取值 + 作品数 + 配图 (国家 / 地区)。
+func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[dramav1.ListFacetStatsRequest]) (*connect.Response[dramav1.ListFacetStatsResponse], error) {
+	m := req.Msg
+	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()))
+	if err != nil {
+		return nil, shared.FacetRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&dramav1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
+}
+
 // ListReleaseYearCounts 各首播年份的作品数, 年份升序 (首页片库的柱图)。
 func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[dramav1.ListReleaseYearCountsRequest]) (*connect.Response[dramav1.ListReleaseYearCountsResponse], error) {
 	rows, err := a.svc.ListReleaseYearCounts(ctx)
@@ -242,4 +253,25 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[dram
 		items = append(items, &dramav1.YearCount{Year: int32(r.Year), Count: int32(r.Count)})
 	}
 	return connect.NewResponse(&dramav1.ListReleaseYearCountsResponse{Items: items}), nil
+}
+
+// ============ 组合筛选 ============
+
+// ListByFilter 组合筛选: 条件在本类做不到 → InvalidArgument。
+func (a *API) ListByFilter(ctx context.Context, req *connect.Request[dramav1.ListByFilterRequest]) (*connect.Response[dramav1.ListByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&dramav1.ListByFilterResponse{Page: pageToProto(p)}), nil
+}
+
+// GetFilterCounts 组合筛选各选项的作品数。
+func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[dramav1.GetFilterCountsRequest]) (*connect.Response[dramav1.GetFilterCountsResponse], error) {
+	c, err := a.svc.GetFilterCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&dramav1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

@@ -79,7 +79,15 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: false}), nil
 	}
 
-	view, err := a.svc.GetProgress(ctx, userID, mediaType, req.Msg.GetMediaId())
+	var (
+		view     *HistoryView
+		episodes []*History
+	)
+	if req.Msg.GetIncludeEpisodes() {
+		view, episodes, err = a.svc.GetProgressWithEpisodes(ctx, userID, mediaType, req.Msg.GetMediaId())
+	} else {
+		view, err = a.svc.GetProgress(ctx, userID, mediaType, req.Msg.GetMediaId())
+	}
 	if errors.Is(err, ErrHistoryNotFound) {
 		// 没看过是正常结果: item 缺失, ⛔ 不报 NotFound
 		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true}), nil
@@ -88,7 +96,9 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 		return nil, internalErr(err)
 	}
 
-	resp := connect.NewResponse(&historyv1.GetProgressResponse{Item: historyViewToProto(view), Trackable: true})
+	resp := connect.NewResponse(&historyv1.GetProgressResponse{
+		Item: historyViewToProto(view), Trackable: true, Episodes: episodeProgressToProto(episodes),
+	})
 	return resp, nil
 }
 

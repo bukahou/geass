@@ -10,10 +10,11 @@
  * OpenAPI spec version: 2.0.0
  */
 
-export type AnimeQueryV2InputOrder = typeof AnimeQueryV2InputOrder[keyof typeof AnimeQueryV2InputOrder];
-
-
-export const AnimeQueryV2InputOrder = {
-  rating_desc: 'rating_desc',
-  release_desc: 'release_desc',
-} as const;
+export interface BrowseCompletionOption {
+  /** 原样作为 query 的 isCompleted */
+  isCompleted: boolean;
+  /** 展示用中文名 (「已完结」/「连载中」) */
+  label: string;
+  /** @minimum 0 */
+  count: number;
+}

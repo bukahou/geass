@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"sort"
-	"strings"
 
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/internal/namelist"
 
 	"gorm.io/gorm"
 )
@@ -34,10 +34,15 @@ type Repository interface {
 	// ListReleaseYearCounts 各上映年份 (release_date) 的作品数, 年份升序。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
 
-	// ListTopDirectors 作品最多的几位导演; 每位的作品数 = 拿他去 ListByDirector 查到的总数。
-	ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error)
+	// ListFacetWorks 维度统计的素材: 这一维度有值的全部作品的窄行, 评分最高在前 (配图取最前且有图的那部)。
+	// 每个取值的作品数 = 拿它去对应的 ListBy<维度> 查到的总数 (两边共用 dimColumns 的匹配规则)。
+	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListByFilter 组合筛选 (条件见 filterSource, 维度匹配同 dimColumns); 调用方先 filterSource.Validate。
+	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Movie, int64, error)
+	// CountFilterOptions 组合筛选各选项的作品数。⛔ 不缓存: 要与 ListByFilter 的总数实时一致。
+	CountFilterOptions(ctx context.Context) (shared.FilterCounts, error)
 
-	// 主创 / 地区筛选: 三者都是逗号分隔多值列, 走 FIND_IN_SET 精确 token 匹配。
+	// 主创 / 地区筛选: 三者都是逗号分隔多值列, 有一项相等即算 (匹配规则见 dimColumns)。
 	ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error)
 	ListUsedDirectors(ctx context.Context) ([]string, error)
 	ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Movie, int64, error)
@@ -59,6 +64,24 @@ type repository struct {
 
 func NewRepository(db *gorm.DB) Repository {
 	return &repository{db: db}
+}
+
+// dimColumns 各维度落在哪一列、怎么匹配 —— ListBy<维度>、维度统计、used-* 清单共用这一份。
+//
+// ⭐ 三列都是逗号多值: 匹配是「有一项相等」(逗号两侧空白不计), 计数与清单按 namelist.Split 拆 (去两侧空白、
+// 同一格重复的只算一次) —— 拆出来的每个值原样查回去, 查到的部数就是计数。
+// 「相等」按字节比 (表的排序规则是 utf8mb4_bin), 与按原串分组的计数一致。
+var dimColumns = map[shared.FacetDim]shared.DimColumn{
+	shared.DimDirector: {Column: "director", Match: shared.MatchCommaSet, Sep: namelist.Comma, Person: true},
+	shared.DimActor:    {Column: "actors", Match: shared.MatchCommaSet, Sep: namelist.Comma, Person: true},
+	shared.DimCountry:  {Column: "country", Match: shared.MatchCommaSet, Sep: namelist.Comma},
+}
+
+// facetSource 维度统计的取数列: 配图是横版剧照 (没有时取封面), 挑评分最高 (同分 id 最大) 且有图的那部;
+// 年份跨度不给 (契约里只有私密类型给)。
+var facetSource = shared.FacetSource{
+	Table: "movie", CoverExpr: "COALESCE(NULLIF(backdrop_url, ''), cover_url)", YearExpr: "0",
+	VolumeExpr: "0", MakerExpr: "''", OrderExpr: "rating DESC, id DESC",
 }
 
 // 默认排序: 上映日期倒序 (电影的天然序), 同一天按 id 倒序。
@@ -146,29 +169,38 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 // ============ 主创 / 地区筛选 (三列同构: 逗号分隔多值) ============
 
 func (r *repository) ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error) {
-	return r.listByToken(ctx, "director", director, offset, limit)
+	return r.listByDim(ctx, shared.DimDirector, director, offset, limit)
 }
 
 func (r *repository) ListUsedDirectors(ctx context.Context) ([]string, error) {
-	return r.listUsedTokens(ctx, "director")
+	return r.listUsedTokens(ctx, shared.DimDirector)
 }
 
 func (r *repository) ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Movie, int64, error) {
-	return r.listByToken(ctx, "actors", actor, offset, limit)
+	return r.listByDim(ctx, shared.DimActor, actor, offset, limit)
 }
 
 func (r *repository) ListUsedActors(ctx context.Context) ([]string, error) {
-	return r.listUsedTokens(ctx, "actors")
+	return r.listUsedTokens(ctx, shared.DimActor)
 }
 
 // 地区同样按 token 处理 —— 合拍片的 country 是 "US,GB" 这种多值,
 // 选 "GB" 必须也能命中, LIKE 又会让 "US" 误命中 "USSR"。
 func (r *repository) ListByCountry(ctx context.Context, country string, offset, limit int) ([]*Movie, int64, error) {
-	return r.listByToken(ctx, "country", country, offset, limit)
+	return r.listByDim(ctx, shared.DimCountry, country, offset, limit)
 }
 
 func (r *repository) ListUsedCountries(ctx context.Context) ([]string, error) {
-	return r.listUsedTokens(ctx, "country")
+	return r.listUsedTokens(ctx, shared.DimCountry)
+}
+
+// ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。
+func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
+	col, err := shared.DimColumnOf(dimColumns, dim)
+	if err != nil {
+		return nil, err
+	}
+	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
 }
 
 // ============ 年份筛选 ============
@@ -211,28 +243,26 @@ func (r *repository) base(ctx context.Context) *gorm.DB {
 	return r.db.WithContext(ctx).Model(&Movie{})
 }
 
-// listByToken 逗号分隔列的精确 token 筛选。
+// listByDim 维度筛选的分页模板 (匹配规则见 dimColumns)。
 //
-// 用 FIND_IN_SET 而非 LIKE '%x%': 后者会让 "张艺" 命中 "张艺谋"、"US" 命中 "USSR"。
-// 前端的候选项来自对应的 used-* 接口, 传来的必然是完整 token。
-func (r *repository) listByToken(ctx context.Context, column, token string, offset, limit int) ([]*Movie, int64, error) {
-	base := r.base(ctx).Where("FIND_IN_SET(?, "+column+")", token)
-	return r.listAndCount(base, offset, limit, defaultOrder)
+// 用「有一项相等」而非 LIKE '%x%': 后者会让 "张艺" 命中 "张艺谋"、"US" 命中 "USSR"。
+// 前端的候选项来自对应的 used-* 接口或维度统计, 传来的必然是完整的一项。
+func (r *repository) listByDim(ctx context.Context, dim shared.FacetDim, value string, offset, limit int) ([]*Movie, int64, error) {
+	return r.listAndCount(dimColumns[dim].Where(r.base(ctx), value), offset, limit, defaultOrder)
 }
 
 // listUsedTokens 取某个逗号分隔列的全部在用单值 (去重排序)。
 //
 // DB 存的是 "克里斯托弗·诺兰,乔纳森·诺兰" 这样的串, 这里 SELECT DISTINCT 拿到原始串后
-// 在 Go 里 split + 去重 + 排序, 返回干净的单值列表 —— 大后端小前端, 前端直接渲染下拉。
-//
-// column 只来自本文件的固定字面量 (director/actors/country), 不接受外部输入,
-// 故拼进 SQL 无注入面。
-func (r *repository) listUsedTokens(ctx context.Context, column string) ([]string, error) {
+// 在 Go 里拆开 + 去重 + 排序, 返回干净的单值列表 —— 大后端小前端, 前端直接渲染下拉。
+// ⭐ 拆法是 dimColumns 的 Values (与维度统计的计数同一个), 清单里点进去的人与排名里的人对得上。
+func (r *repository) listUsedTokens(ctx context.Context, dim shared.FacetDim) ([]string, error) {
+	col := dimColumns[dim]
 	var raw []string
 	err := r.db.WithContext(ctx).Model(&Movie{}).
-		Where(column+" IS NOT NULL AND "+column+" <> ''").
-		Distinct(column).
-		Pluck(column, &raw).Error
+		Where(col.Column+" IS NOT NULL AND "+col.Column+" <> ''").
+		Distinct(col.Column).
+		Pluck(col.Column, &raw).Error
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +270,7 @@ func (r *repository) listUsedTokens(ctx context.Context, column string) ([]strin
 	seen := make(map[string]struct{})
 	tokens := make([]string, 0, len(raw))
 	for _, line := range raw {
-		for _, t := range splitTokens(line) {
+		for _, t := range col.Values(line) {
 			if _, ok := seen[t]; ok {
 				continue
 			}
@@ -250,30 +280,6 @@ func (r *repository) listUsedTokens(ctx context.Context, column string) ([]strin
 	}
 	sort.Strings(tokens)
 	return tokens, nil
-}
-
-// splitTokens 把一格逗号分隔的多值拆成单值 (去两端空白、丢空项、同一格里的重复只留一个)。
-//
-// ⭐ used-* 清单与 ListTopDirectors 的计数共用这一个拆法 —— 两处拆得不一样,
-// 清单里点进去的人与排名里的人就对不上。
-// ⚠️ 下游筛选用 FIND_IN_SET (按逗号逐个精确比较, 不去空白): 只有库里逗号两侧没有空格时,
-// 拆出来的每个值才能原样查到同样多的作品。2026-12-03 devdb 实测 movie.director 0 行带空格。
-func splitTokens(line string) []string {
-	parts := strings.Split(line, ",")
-	out := make([]string, 0, len(parts))
-	seen := make(map[string]struct{}, len(parts))
-	for _, t := range parts {
-		t = strings.TrimSpace(t)
-		if t == "" {
-			continue
-		}
-		if _, dup := seen[t]; dup {
-			continue
-		}
-		seen[t] = struct{}{}
-		out = append(out, t)
-	}
-	return out
 }
 
 // listAndCount 分页模板, 复用 base 的 WHERE。
@@ -314,80 +320,18 @@ func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCo
 	return shared.ListReleaseYearCounts(ctx, r.db, "movie")
 }
 
-// DirectorCount 一位导演、他的作品数、以及配图 (他评分最高那部的横版剧照相对路径, 没有时取封面)。
-type DirectorCount struct {
-	Director string
-	Count    int
-	Image    string
+// ============ 组合筛选 ============
+
+// filterSource 组合筛选的表与列 (有评分列, 可按评分排)。⛔ 全是常量 —— 会拼进 SQL。
+var filterSource = shared.FilterSource{Table: "movie", TagTable: "movie_tags", TagFK: "movie_id", Rating: true}
+
+// ListByFilter 见接口注释。
+func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*Movie, int64, error) {
+	base := filterSource.Where(r.db.WithContext(ctx).Model(&Movie{}), r.db, dimColumns, f)
+	return r.listAndCount(base, offset, limit, filterSource.Order(f.Sort))
 }
 
-// directorRow 是 ListTopDirectors 取回的一行 —— 只取计数与挑图要用的列。
-type directorRow struct {
-	ID          int64   `gorm:"column:id"`
-	Director    string  `gorm:"column:director"`
-	Rating      float64 `gorm:"column:rating"`
-	BackdropURL string  `gorm:"column:backdrop_url"`
-	CoverURL    string  `gorm:"column:cover_url"`
-}
-
-// ListTopDirectors 见接口注释。
-//
-// # 为什么在 Go 里数而不在 SQL 里数
-//
-// director 是逗号分隔的多值 ("A,B" 要给 A、B 各算一部)。MySQL / TiDB 没有把一格拆成多行的
-// 内置函数 (没有 STRING_SPLIT / UNNEST, TiDB 也不支持 JSON_TABLE), 在 SQL 里拆要写递归 CTE
-// 或数字辅助表 —— 难读, 且拆法会和 used-* 清单 (Go 的 splitTokens) 分成两份。
-// 表很小 (实测 146 行), 取回来在 Go 里数更直白, 拆法也只有 splitTokens 一份。
-func (r *repository) ListTopDirectors(ctx context.Context, limit int) ([]DirectorCount, error) {
-	var rows []directorRow
-	err := r.db.WithContext(ctx).Model(&Movie{}).
-		Select("id, director, rating, backdrop_url, cover_url").
-		Where("director IS NOT NULL AND director <> ''").
-		Find(&rows).Error
-	if err != nil {
-		return nil, err
-	}
-	return topDirectors(rows, limit), nil
-}
-
-// topDirectors 按导演计数并挑配图, 顺序 (count DESC, director ASC), 取前 limit 个 (limit <= 0 不截)。
-//
-// 每位导演的配图 = 他的作品里评分最高 (同分 id 最大) 那部的横版剧照, 那部没有横版剧照时取封面 ——
-// 与 SQL 侧标签配图的 ORDER BY rating DESC, id DESC 同一个挑法。
-func topDirectors(rows []directorRow, limit int) []DirectorCount {
-	type acc struct {
-		count int
-		best  directorRow
-	}
-	byName := map[string]*acc{}
-	for _, row := range rows {
-		for _, name := range splitTokens(row.Director) {
-			a := byName[name]
-			if a == nil {
-				a = &acc{best: row}
-				byName[name] = a
-			} else if row.Rating > a.best.Rating || (row.Rating == a.best.Rating && row.ID > a.best.ID) {
-				a.best = row
-			}
-			a.count++
-		}
-	}
-	out := make([]DirectorCount, 0, len(byName))
-	for name, a := range byName {
-		img := a.best.BackdropURL
-		if img == "" {
-			img = a.best.CoverURL
-		}
-		out = append(out, DirectorCount{Director: name, Count: a.count, Image: img})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Count != out[j].Count {
-			return out[i].Count > out[j].Count
-		}
-		return out[i].Director < out[j].Director
-	})
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
-	}
-	return out
+// CountFilterOptions 见接口注释。
+func (r *repository) CountFilterOptions(ctx context.Context) (shared.FilterCounts, error) {
+	return filterSource.CountFilterOptions(ctx, r.db)
 }

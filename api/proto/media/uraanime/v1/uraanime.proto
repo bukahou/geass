@@ -102,7 +102,7 @@ message ListAllRequest {
 }
 message ListAllResponse { Page page = 1; }
 
-// ListBySeries: series 模糊匹配, 按卷号正序 (无卷号的排最后, 同卷号按发行日正序、再按 id)。
+// ListBySeries: series 模糊匹配, 按卷内顺序: 卷号正序 → 发行日正序 → id 正序 (无卷号 / 无发行日的排在同级最后)。
 message ListBySeriesRequest {
   string series = 1;
   int32 page = 2;
@@ -120,6 +120,19 @@ message ListByMakerRequest {
   repeated int64 tag_ids = 4;
 }
 message ListByMakerResponse { Page page = 1; }
+
+// ListByLabel: 品牌 (label) 【按字节精确匹配】(区分大小写), 最新发布在前。
+//
+// ⚠️ 精确而非 LIKE: 品牌名互为子串的存在 (devdb 实测 2 组); 区分大小写: 列的排序规则不分大小写,
+// 而 ListFacetStats 按原串分组计数 —— 只有两边用同一种「相等」, 排名上的部数才等于这里的总数。
+message ListByLabelRequest {
+  string label = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  // 可选: 再按标签筛 (AND); 空 = 不加这个条件。
+  repeated int64 tag_ids = 4;
+}
+message ListByLabelResponse { Page page = 1; }
 
 message ListByYearRequest {
   string year = 1;
@@ -203,7 +216,7 @@ message ListUsedMakersResponse { repeated string makers = 1; }
 message ListUsedYearsRequest {}
 message ListUsedYearsResponse { repeated string years = 1; }
 
-// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER。
+// ListFacetStats: 维度取值 + 作品数 + 配图, (count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER / DIM_LABEL。
 message ListFacetStatsRequest {
   media.facet.v1.Dim dim = 1;
   int32 limit = 2;   // <=0 = 全部
@@ -237,6 +250,68 @@ message DecrementFavoriteCountResponse {}
 // ============ Service ============
 
 // UraAnimeService 15 个 RPC (跟 Go internal/media/uraanime.Service 1:1 映射)。
+// ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
+// 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
+message ListByFilterRequest {
+  media.facet.v1.Filter filter = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListByFilterResponse { Page page = 1; }
+
+// GetFilterCounts: 组合筛选各选项的作品数 (按全部作品算, 不随筛选条件变; 每个数等于同一条件下 ListByFilter 的总数)。
+message GetFilterCountsRequest {}
+message GetFilterCountsResponse { media.facet.v1.FilterCounts counts = 1; }
+
+// ListSeriesByFilter: 组合筛选的结果按系列合并 —— 条件与 ListByFilter 相同 (同一组条件函数, 按卷判断)。
+//
+//   · 系列 = 系列名 (去两侧空白后整串) 在全表有两卷以上; 不到两卷的、没有系列名的是单卷。
+//     系列名的认法与 ListFacetStats(DIM_SERIES) 相同, 卷数 = 那里的 count。
+//   · 一个系列只要有一卷命中就出现, 卡片是整个系列的信息 (按全部卷算) + 命中几卷。
+//   · 位置: 每一项取它命中卷里在 ListByFilter 同一排序下排在最前的那一卷 (单卷就是它自己) ——
+//     added_desc 看 created_at、release_desc 看 release_date (空值排最后), 同值按那一卷的 id 倒序。
+//   · 卷内顺序 (cover_urls 的前三卷、first_volume_id) 与 ListBySeries 相同。
+message ListSeriesByFilterRequest {
+  media.facet.v1.Filter filter = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+message ListSeriesByFilterResponse {
+  repeated SeriesListItem items = 1;
+  // 符合条件的系列数 / 单卷数 (全部, 不只是本页)。
+  int32 series_total = 2;
+  int32 single_total = 3;
+}
+
+// SeriesListItem 合并列表的一项: 一个系列或一部单卷。
+message SeriesListItem {
+  oneof item {
+    SeriesCard series = 1;
+    UraAnime single = 2;
+  }
+}
+
+// SeriesCard 一个系列 (按全部卷算) + 命中几卷。
+message SeriesCard {
+  // 系列名 (去两侧空白), 原样可作 ListBySeries 的 series。
+  string series = 1;
+  // 全部卷数 (>= 2)。
+  int32 volume_count = 2;
+  // 命中筛选条件的卷数 (1..volume_count)。
+  int32 matched_count = 3;
+  // 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过)。
+  repeated string cover_urls = 4;
+  // 最新一卷 (发行日倒序, 空值最后, 同日 id 大的) 的制作, 与 ListFacetStats 的 maker 相同; 不知道时为空串。
+  string maker = 5;
+  // 全部卷里最晚的发行日; 都不知道时不设。
+  google.protobuf.Timestamp latest_release_date = 6;
+  // 年份跨度 (发行年), 与 ListFacetStats 的 first_year / last_year 相同; 0 = 都不知道发行日。
+  int32 first_year = 7;
+  int32 last_year = 8;
+  // 卷内顺序的第一卷。
+  int64 first_volume_id = 9;
+}
+
 service UraAnimeService {
   // 单条
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
@@ -246,6 +321,7 @@ service UraAnimeService {
   rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
   rpc ListByMaker(ListByMakerRequest) returns (ListByMakerResponse);
+  rpc ListByLabel(ListByLabelRequest) returns (ListByLabelResponse); // 品牌, 按字节精确匹配
   rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
@@ -263,6 +339,9 @@ service UraAnimeService {
 
   // 维度统计
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
+  rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
+  rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
+  rpc ListSeriesByFilter(ListSeriesByFilterRequest) returns (ListSeriesByFilterResponse);          // 组合筛选按系列合并
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 

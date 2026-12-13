@@ -34,6 +34,8 @@ type Service interface {
 	ListByActress(ctx context.Context, actress string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByMaker(ctx context.Context, maker string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
+	// ListByLabel 品牌 (按字节精确匹配), tagIDs 非空时再按标签 AND 筛。
+	ListByLabel(ctx context.Context, label string, tagIDs []int64, page, pageSize int) (*Page, error)
 	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
@@ -53,6 +55,10 @@ type Service interface {
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
 	// ListFacetStats 维度取值 + 作品数 + 配图 (见 shared.AggregateFacetStats)。
 	ListFacetStats(ctx context.Context, dim shared.FacetDim, keyword string, limit int) ([]shared.FacetStat, error)
+	// ListByFilter 组合筛选; 条件在本类做不到 (矛盾 / 没有的维度或排序) 返回 shared.ErrFilterInvalid / ErrDimUnsupported。
+	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
+	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
+	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
 	// GetFacetSummary 维度取值的说明。
 	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
@@ -158,6 +164,12 @@ func (s *service) ListByActress(ctx context.Context, actress string, tagIDs []in
 func (s *service) ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error) {
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
 		return s.repo.ListBySeries(ctx, series, tagIDs, offset, limit)
+	})
+}
+
+func (s *service) ListByLabel(ctx context.Context, label string, tagIDs []int64, page, pageSize int) (*Page, error) {
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
+		return s.repo.ListByLabel(ctx, label, tagIDs, offset, limit)
 	})
 }
 
@@ -410,4 +422,21 @@ func (s *service) buildURL(a *AV) string {
 // ListUsedTagCounts 在用标签 + 作品数 + 配图 (见 shared.TagCountsWithImages)。
 func (s *service) ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error) {
 	return shared.TagCountsWithImages(ctx, s.repo, limit, s.imagesOf)
+}
+
+// ============ 组合筛选 ============
+
+// ListByFilter 见接口注释: 先判条件, 再走统一分页。
+func (s *service) ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error) {
+	if err := filterSource.Validate(dimColumns, f); err != nil {
+		return nil, err
+	}
+	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*AV, int64, error) {
+		return s.repo.ListByFilter(ctx, f, offset, limit)
+	})
+}
+
+// GetFilterCounts 透传 repo。
+func (s *service) GetFilterCounts(ctx context.Context) (shared.FilterCounts, error) {
+	return s.repo.CountFilterOptions(ctx)
 }

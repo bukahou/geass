@@ -11,7 +11,7 @@
  */
 
 export interface FacetValueCount {
-  /** 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。 */
+  /** 维度的取值 (工作室名 / 导演名 / 地区码 …), 原样作为 /browse/by-facet 的 value。 */
   value: string;
   /**
      * 这个取值下的作品数
@@ -20,7 +20,7 @@ export interface FacetValueCount {
   count: number;
   /**
      * 配图, 都没有时省略 (客户端画纯色底):
-     *   · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+     *   · anime / movie / drama: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
      *   · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
      */
   imageUrl?: string;

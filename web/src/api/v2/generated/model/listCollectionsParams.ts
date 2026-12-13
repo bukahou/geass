@@ -10,7 +10,15 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { ListCollectionsDomain } from './listCollectionsDomain';
+import type { MediaType } from './mediaType';
 
 export type ListCollectionsParams = {
   domain?: ListCollectionsDomain;
+  /** 可选, 与 mediaId 一起给: 要查片单归属的作品类型 (只接受公开类型) */
+  mediaType?: MediaType;
+  /**
+   * 可选, 与 mediaType 一起给: 要查片单归属的作品 id
+   * @minimum 1
+   */
+  mediaId?: number;
 };

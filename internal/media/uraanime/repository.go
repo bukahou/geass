@@ -18,6 +18,8 @@ type Repository interface {
 	// ListBySeries / ListByMaker: tagIDs 非空时再按标签 AND 筛。ListBySeries 按卷号正序。
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
 	ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
+	// ListByLabel 品牌按字节精确匹配 (见 dimColumns), 最新发布在前; tagIDs 非空时再按标签 AND 筛。
+	ListByLabel(ctx context.Context, label string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error)
 	ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*UraAnime, int64, error)
@@ -35,6 +37,15 @@ type Repository interface {
 	ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error)
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
 	ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error)
+	// ListByFilter 组合筛选 (条件见 filterSource, 维度匹配同 dimColumns); 调用方先 filterSource.Validate。
+	ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*UraAnime, int64, error)
+	// CountFilterOptions 组合筛选各选项的作品数。⛔ 不缓存: 要与 ListByFilter 的总数实时一致。
+	CountFilterOptions(ctx context.Context) (shared.FilterCounts, error)
+	// ListFilterMatches 组合筛选命中的全部卷 (窄行), 顺序与 ListByFilter 相同; 调用方先 filterSource.Validate。
+	// ListSeriesVolumes 有系列名的全部卷 (窄行), 按卷内顺序 (seriesOrder) 排。
+	// 两者是系列合并列表的素材。⛔ 不缓存: 与 ListByFilter 同理, 要实时一致。
+	ListFilterMatches(ctx context.Context, f shared.Filter) ([]FilterMatch, error)
+	ListSeriesVolumes(ctx context.Context) ([]SeriesVolume, error)
 	ListSummaryWorks(ctx context.Context, dim shared.FacetDim, value string) ([]shared.SummaryWork, error)
 	TagCountsOfIDs(ctx context.Context, ids, exclude []int64, limit int) ([]shared.TagCount, error)
 	// ListSummaryWorksByTags 题材维度的说明素材: 同时含全部 tagIDs 的作品 (条件与 ListByTagIDs 相同)。
@@ -110,15 +121,22 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*UraAnim
 	return items, total, nil
 }
 
-// seriesOrder 系列内按卷号正序: 无卷号 (NULL) 排最后, 同卷号按发行日正序, 再按 id。
-const seriesOrder = "volume IS NULL, volume ASC, release_date ASC, id ASC"
+// seriesOrder 卷内顺序: 卷号正序 → 发行日正序 → id 正序; 无卷号 / 无发行日的排在同级最后。
+//
+// ⭐ 卷内顺序只这一份: ListBySeries (维度页、作品页的「这一系列」) 与系列合并列表 (ListSeriesVolumes:
+// 前三卷封面、第一卷) 都用它。
+// ⚠️ MySQL / TiDB 的 ASC 把 NULL 排在最前: 两个 IS NULL 键不能省 (库里有系列卷没有卷号)。
+const seriesOrder = "volume IS NULL, volume ASC, release_date IS NULL, release_date ASC, id ASC"
 
 // dimColumns 各维度落在哪一列、怎么匹配 —— ListBy<维度>、维度统计、维度页说明共用这一份。
 // ⚠️ 两者都是 LIKE 包含 (沿用既有口径); 计数按整串, 只在一个取值是另一个取值的子串时与列表总数不同
 // (devdb 实测系列名、制作名都没有这种情况)。
+// ⭐ label 按字节精确匹配: 品牌名有互为子串的 (devdb 实测 2 组), LIKE 会混在一起; 列的排序规则不分大小写,
+// 而计数按原串分组 —— 匹配也按原串, 排名上的部数才等于列表总数。
 var dimColumns = map[shared.FacetDim]shared.DimColumn{
 	shared.DimSeries: {Column: "series", Match: shared.MatchContains},
 	shared.DimMaker:  {Column: "maker", Match: shared.MatchContains},
+	shared.DimLabel:  {Column: "label", Match: shared.MatchExactBinary},
 }
 
 // facetSource 维度统计的取数列: 配图是封面, 新的 = 最新发布; 系列项的「制作」取 maker。
@@ -153,6 +171,10 @@ func (r *repository) ListBySeries(ctx context.Context, series string, tagIDs []i
 
 func (r *repository) ListByMaker(ctx context.Context, maker string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
 	return r.listByDim(ctx, shared.DimMaker, maker, tagIDs, defaultOrder, offset, limit)
+}
+
+func (r *repository) ListByLabel(ctx context.Context, label string, tagIDs []int64, offset, limit int) ([]*UraAnime, int64, error) {
+	return r.listByDim(ctx, shared.DimLabel, label, tagIDs, defaultOrder, offset, limit)
 }
 
 func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*UraAnime, int64, error) {
@@ -408,4 +430,47 @@ func (r *repository) ListSummaryWorksByTags(ctx context.Context, tagIDs []int64)
 // ListReleaseYearCounts 见接口注释。
 func (r *repository) ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error) {
 	return shared.ListReleaseYearCounts(ctx, r.db, "ura_anime")
+}
+
+// ============ 组合筛选 ============
+
+// filterSource 组合筛选的表与列 (没有评分列)。⛔ 全是常量 —— 会拼进 SQL。
+var filterSource = shared.FilterSource{Table: "ura_anime", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", Rating: false}
+
+// ListByFilter 见接口注释。
+func (r *repository) ListByFilter(ctx context.Context, f shared.Filter, offset, limit int) ([]*UraAnime, int64, error) {
+	base := filterSource.Where(r.db.WithContext(ctx).Model(&UraAnime{}), r.db, dimColumns, f)
+	return r.listAndCount(base, offset, limit, filterSource.Order(f.Sort))
+}
+
+// CountFilterOptions 见接口注释。
+func (r *repository) CountFilterOptions(ctx context.Context) (shared.FilterCounts, error) {
+	return filterSource.CountFilterOptions(ctx, r.db)
+}
+
+// ListFilterMatches 见接口注释。条件与排序都与 ListByFilter 同一处 (filterSource.Where / Order, 再加 listAndCount 的 id 兜底)。
+func (r *repository) ListFilterMatches(ctx context.Context, f shared.Filter) ([]FilterMatch, error) {
+	var out []FilterMatch
+	err := filterSource.Where(r.db.WithContext(ctx).Table("ura_anime"), r.db, dimColumns, f).
+		Select("id, COALESCE(series, '') AS raw").
+		Order(filterSource.Order(f.Sort) + ", id DESC").
+		Find(&out).Error
+	return out, err
+}
+
+// seriesNewestRank 「最新一卷」的名次: 与维度统计挑最新一部同一个排序 (facetSource.OrderExpr = defaultOrder)。
+var seriesNewestRank = "ROW_NUMBER() OVER (ORDER BY " + defaultOrder + ") AS newest"
+
+// ListSeriesVolumes 见接口注释。一条 SQL 读几个短列 (全表几百行), 归组在 service 里做;
+// 「最新一卷」的名次用窗口函数在同一条 SQL 里排出 (只数有系列名的卷, 名次只在同一系列里比较)。
+func (r *repository) ListSeriesVolumes(ctx context.Context) ([]SeriesVolume, error) {
+	var out []SeriesVolume
+	err := r.db.WithContext(ctx).
+		Table("ura_anime").
+		Select("id, series AS raw, COALESCE(cover_url, '') AS cover, COALESCE(maker, '') AS mk, " +
+			"COALESCE(YEAR(release_date), 0) AS y, release_date, " + seriesNewestRank).
+		Where("series IS NOT NULL AND series <> ''").
+		Order(seriesOrder).
+		Find(&out).Error
+	return out, err
 }

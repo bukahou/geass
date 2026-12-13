@@ -15,7 +15,11 @@ import type { MediaCard } from './mediaCard';
 export interface RelatedGroup {
   /** sameStudio | sameActor | sameTags … */
   key: string;
-  /** 展示名: 同一工作室 */
+  /**
+     * 展示名。维度组 = 「同一」+ 这一类下这个维度的叫法 (与详情 DetailFacet.label、filter-options 的 facets[].label 同一张表),
+     * 如 anime 同一工作室、av 同一主演 / 同一厂牌、uraanime 同一制作、threed 同一社团、movie / drama 同一国家/地区;
+     * 题材组 (sameTags) 是「同题材」。
+     */
   label: string;
   /**
      * 展示用的组标题, 如 "WHITE FOX"。⛔ 不要拿它去查 —— 查用 facet.value。

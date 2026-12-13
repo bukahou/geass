@@ -81,6 +81,14 @@ func (a *API) ListByMaker(ctx context.Context, req *connect.Request[avv1.ListByM
 	return connect.NewResponse(&avv1.ListByMakerResponse{Page: pageToProto(p)}), nil
 }
 
+func (a *API) ListByLabel(ctx context.Context, req *connect.Request[avv1.ListByLabelRequest]) (*connect.Response[avv1.ListByLabelResponse], error) {
+	p, err := a.svc.ListByLabel(ctx, req.Msg.GetLabel(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.ListByLabelResponse{Page: pageToProto(p)}), nil
+}
+
 func (a *API) ListBySeries(ctx context.Context, req *connect.Request[avv1.ListBySeriesRequest]) (*connect.Response[avv1.ListBySeriesResponse], error) {
 	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -280,4 +288,25 @@ func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[avv1.L
 		items = append(items, &avv1.TagCount{TagId: r.TagID, Count: int32(r.Count), ImageUrl: r.Image})
 	}
 	return connect.NewResponse(&avv1.ListUsedTagCountsResponse{Items: items}), nil
+}
+
+// ============ 组合筛选 ============
+
+// ListByFilter 组合筛选: 条件在本类做不到 → InvalidArgument。
+func (a *API) ListByFilter(ctx context.Context, req *connect.Request[avv1.ListByFilterRequest]) (*connect.Response[avv1.ListByFilterResponse], error) {
+	m := req.Msg
+	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
+	if err != nil {
+		return nil, shared.FilterRPCError(err, internalErr)
+	}
+	return connect.NewResponse(&avv1.ListByFilterResponse{Page: pageToProto(p)}), nil
+}
+
+// GetFilterCounts 组合筛选各选项的作品数。
+func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[avv1.GetFilterCountsRequest]) (*connect.Response[avv1.GetFilterCountsResponse], error) {
+	c, err := a.svc.GetFilterCounts(ctx)
+	if err != nil {
+		return nil, internalErr(err)
+	}
+	return connect.NewResponse(&avv1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

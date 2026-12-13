@@ -27,4 +27,9 @@ export interface Collection {
   /** 前 3 张封面, 供列表页画封面堆 */
   previewCards?: MediaCard[];
   updatedAt?: string;
+  /**
+     * 这个片单有没有收请求里 mediaType + mediaId 指的那部作品 (见 GET /me/collections)。
+     * 仅请求带了这两个参数且是手建片单 (kind=manual) 时出现; 内置片单与其它端点返回的片单都不带。
+     */
+  containsMedia?: boolean;
 }

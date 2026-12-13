@@ -2,6 +2,7 @@ package browse
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	"connectrpc.com/connect"
@@ -99,69 +100,45 @@ func (h *Handler) ListAnimeAcrossSeasons(ctx context.Context, req api.ListAnimeA
 	}, nil
 }
 
-// QueryAnimeV2 POST /api/v2/browse/anime/query — 可组合筛选。
+// QueryAnimeV2 POST /api/v2/browse/anime/query —— 动漫的组合筛选。
 //
-// ⭐ 唯一的 POST 查询体端点 (参数是一个对象: 数组 + 枚举组合)。
-// ⚠️ body 【1:1】映射到 media.Anime.Query 一条 RPC, 每个字段都是那条 RPC 的过滤器。
-// ⛔ 这里没有、也不得有"填了哪个字段就调哪个 RPC"的分支 —— 那正是 v1
-// /api/anime/query 的病 (它的注释写着"按 query 分发到 6 个下游 RPC 之一")。
+// ⭐ 与 /browse/{mediaType}/query 同一套请求体、同一张能力表、同一条下游 ListByFilter (queryFiltered);
+// 动漫单独一个 handler 只因为这个字面路径先于 {mediaType} 匹配。
+// 唯一多出的是旧字段 studios (见 animeQueryInput)。
 func (h *Handler) QueryAnimeV2(ctx context.Context, req api.QueryAnimeV2RequestObject) (api.QueryAnimeV2ResponseObject, error) {
-	in := req.Body
-	if in == nil {
-		in = &api.AnimeQueryV2Input{}
-	}
-	page, size := shared.PageParams(in.Limit, in.Cursor)
-	q := &animev1.QueryRequest{Page: page, PageSize: size, OrderBy: orderField(in.Order)}
-	if in.TagIds != nil {
-		q.TagIds = *in.TagIds
-	}
-	// ⚠️ 下游 Query 的 studio / year 都是【单值】, 而契约收的是数组 ——
-	// 取第一个。⛔ 不在网关里循环调多次再合并: 那会让一个 URL 背后
-	// 出现"调几次下游取决于输入", 正是硬规则禁止的形状。
-	// ⇒ 真要多值 OR, 应在 media.Query 里支持 repeated, 而不是在这里绕。
-	if in.Studios != nil && len(*in.Studios) > 0 {
-		q.Studio = (*in.Studios)[0]
-	}
-	if in.Years != nil && len(*in.Years) > 0 {
-		q.Year = itoa64(int64((*in.Years)[0]))
-	}
-	r, err := h.media.Anime.Query(ctx, client.NewMediaRequest(ctx, q))
+	in, err := animeQueryInput(req.Body)
 	if err != nil {
 		return nil, err
 	}
-	cards := shared.CardsFromAnime(r.Msg.GetPage().GetItems())
-	// isCompleted 下游 Query 不支持, 在网关侧过滤。
-	// ⚠️ 这【不是】分发 —— 无论传不传它, 调的都是同一条 Query;
-	// 它只是把结果集缩小, 是过滤器的定义。
-	if in.IsCompleted != nil {
-		want := *in.IsCompleted
-		kept := cards[:0]
-		for _, c := range cards {
-			if c.IsCompleted != nil && *c.IsCompleted == want {
-				kept = append(kept, c)
-			}
-		}
-		cards = kept
+	page, err := h.queryFiltered(ctx, api.MediaTypeAnime, in)
+	if err != nil {
+		return nil, err
 	}
-	return api.QueryAnimeV2200JSONResponse(api.MediaCardPage{
-		Items:      cards,
-		NextCursor: shared.OptStr(shared.NextCursor(in.Limit, in.Cursor, len(r.Msg.GetPage().GetItems()))),
-	}), nil
+	return api.QueryAnimeV2200JSONResponse(page), nil
 }
 
-// orderField 把契约的排序枚举翻译成下游的 OrderField。
-//
-// ⚠️ 这是【值映射】不是分发: 无论哪个值, 调的都是同一条 Query RPC。
-func orderField(o *api.AnimeQueryV2InputOrder) animev1.OrderField {
-	if o == nil {
-		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
+// animeQueryInput 把动漫的请求体翻成 BrowseQueryInput: 旧字段 studios 只收一个, 等价于 facet {studio}。
+// 多于一个、或与 facet 同给 → 400 (⛔ 不静默只取第一个); 空数组 = 没给。
+func animeQueryInput(body *api.AnimeQueryV2Input) (*api.BrowseQueryInput, error) {
+	if body == nil {
+		return &api.BrowseQueryInput{}, nil
 	}
-	switch *o {
-	case api.AnimeQueryV2InputOrderRatingDesc:
-		return animev1.OrderField_ORDER_FIELD_RATING
+	in := &api.BrowseQueryInput{
+		Order: body.Order, TagIds: body.TagIds, NoTags: body.NoTags,
+		Years: body.Years, Decades: body.Decades, YearUnknown: body.YearUnknown,
+		Facet: body.Facet, IsCompleted: body.IsCompleted, Limit: body.Limit, Cursor: body.Cursor,
+	}
+	studios := deref(body.Studios)
+	switch {
+	case len(studios) == 0:
+	case len(studios) > 1:
+		return nil, shared.BadRequest(fmt.Sprintf("studios 只收一个工作室 (收到 %d 个); 新客户端用 facet {field: studio}", len(studios)))
+	case in.Facet != nil:
+		return nil, shared.BadRequest("studios 与 facet 不能同时给 (只能按一个维度值筛)")
 	default:
-		return animev1.OrderField_ORDER_FIELD_RELEASE_DATE
+		in.Facet = &api.BrowseFacetFilter{Field: api.FacetFieldStudio, Value: studios[0]}
 	}
+	return in, nil
 }
 
 var _ = context.Background

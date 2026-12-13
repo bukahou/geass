@@ -52,24 +52,6 @@ func (e AlbumType) Valid() bool {
 	}
 }
 
-// Defines values for AnimeQueryV2InputOrder.
-const (
-	AnimeQueryV2InputOrderRatingDesc  AnimeQueryV2InputOrder = "rating_desc"
-	AnimeQueryV2InputOrderReleaseDesc AnimeQueryV2InputOrder = "release_desc"
-)
-
-// Valid indicates whether the value is a known member of the AnimeQueryV2InputOrder enum.
-func (e AnimeQueryV2InputOrder) Valid() bool {
-	switch e {
-	case AnimeQueryV2InputOrderRatingDesc:
-		return true
-	case AnimeQueryV2InputOrderReleaseDesc:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AuthType.
 const (
 	AuthTypeFederated AuthType = "federated"
@@ -82,6 +64,63 @@ func (e AuthType) Valid() bool {
 	case AuthTypeFederated:
 		return true
 	case AuthTypePassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BrowseFacetSelection.
+const (
+	BrowseFacetSelectionMulti  BrowseFacetSelection = "multi"
+	BrowseFacetSelectionSingle BrowseFacetSelection = "single"
+)
+
+// Valid indicates whether the value is a known member of the BrowseFacetSelection enum.
+func (e BrowseFacetSelection) Valid() bool {
+	switch e {
+	case BrowseFacetSelectionMulti:
+		return true
+	case BrowseFacetSelectionSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BrowseOrder.
+const (
+	BrowseOrderAddedDesc   BrowseOrder = "added_desc"
+	BrowseOrderRatingDesc  BrowseOrder = "rating_desc"
+	BrowseOrderReleaseDesc BrowseOrder = "release_desc"
+)
+
+// Valid indicates whether the value is a known member of the BrowseOrder enum.
+func (e BrowseOrder) Valid() bool {
+	switch e {
+	case BrowseOrderAddedDesc:
+		return true
+	case BrowseOrderRatingDesc:
+		return true
+	case BrowseOrderReleaseDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BrowseYearUnit.
+const (
+	BrowseYearUnitDecade BrowseYearUnit = "decade"
+	BrowseYearUnitYear   BrowseYearUnit = "year"
+)
+
+// Valid indicates whether the value is a known member of the BrowseYearUnit enum.
+func (e BrowseYearUnit) Valid() bool {
+	switch e {
+	case BrowseYearUnitDecade:
+		return true
+	case BrowseYearUnitYear:
 		return true
 	default:
 		return false
@@ -307,6 +346,7 @@ const (
 	FacetFieldCategory FacetField = "category"
 	FacetFieldCountry  FacetField = "country"
 	FacetFieldDirector FacetField = "director"
+	FacetFieldLabel    FacetField = "label"
 	FacetFieldMaker    FacetField = "maker"
 	FacetFieldSeason   FacetField = "season"
 	FacetFieldSeries   FacetField = "series"
@@ -330,6 +370,8 @@ func (e FacetField) Valid() bool {
 	case FacetFieldCountry:
 		return true
 	case FacetFieldDirector:
+		return true
+	case FacetFieldLabel:
 		return true
 	case FacetFieldMaker:
 		return true
@@ -656,19 +698,43 @@ type AlbumRef struct {
 // 但另有 19 张真专辑也只收了 1 首 —— 按曲目数判断会把它们误标成单曲。
 type AlbumType string
 
-// AnimeQueryV2Input ⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关
+// AnimeQueryV2Input defines model for AnimeQueryV2Input.
 type AnimeQueryV2Input struct {
-	Cursor      *string                 `json:"cursor,omitempty"`
-	IsCompleted *bool                   `json:"isCompleted,omitempty"`
-	Limit       *int                    `json:"limit,omitempty"`
-	Order       *AnimeQueryV2InputOrder `json:"order,omitempty"`
-	Studios     *[]string               `json:"studios,omitempty"`
-	TagIds      *[]int64                `json:"tagIds,omitempty"`
-	Years       *[]int                  `json:"years,omitempty"`
-}
+	// Cursor 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
+	Cursor *string `json:"cursor,omitempty"`
 
-// AnimeQueryV2InputOrder defines model for AnimeQueryV2Input.Order.
-type AnimeQueryV2InputOrder string
+	// Decades 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
+	Decades *[]int `json:"decades,omitempty"`
+
+	// Facet 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+	Facet *BrowseFacetFilter `json:"facet,omitempty"`
+
+	// IsCompleted true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
+	IsCompleted *bool `json:"isCompleted,omitempty"`
+	Limit       *int  `json:"limit,omitempty"`
+
+	// NoTags true = 只要一个题材都没挂的作品。false 与不给相同 (不加这个条件)。
+	NoTags *bool `json:"noTags,omitempty"`
+
+	// Order 组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+	// added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+	// 这一类能用哪几种以 filter-options 的 orders 为准。
+	Order *BrowseOrder `json:"order,omitempty"`
+
+	// Studios ⚠️ 旧字段, 只为已有客户端保留; 新客户端用 facet {field: studio}。
+	// 等价于 facet {field: studio, value: studios[0]}; 多于一个、或与 facet 同给 → 400。空数组 = 不给。
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	Studios *[]string `json:"studios,omitempty"`
+
+	// TagIds 题材 id, 同时含全部 (AND); 重复的 id 只算一次。
+	TagIds *[]int64 `json:"tagIds,omitempty"`
+
+	// YearUnknown true = 只要没有发行日的作品。false 与不给相同。
+	YearUnknown *bool `json:"yearUnknown,omitempty"`
+
+	// Years 发行年, 命中任一年即可 (OR)。
+	Years *[]int `json:"years,omitempty"`
+}
 
 // AnimeSeasonCard defines model for AnimeSeasonCard.
 type AnimeSeasonCard struct {
@@ -731,10 +797,254 @@ type AuthUser struct {
 	Username string  `json:"username"`
 }
 
+// BrowseCompletionOption defines model for BrowseCompletionOption.
+type BrowseCompletionOption struct {
+	Count int `json:"count"`
+
+	// IsCompleted 原样作为 query 的 isCompleted
+	IsCompleted bool `json:"isCompleted"`
+
+	// Label 展示用中文名 (「已完结」/「连载中」)
+	Label string `json:"label"`
+}
+
+// BrowseFacetFilter 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+type BrowseFacetFilter struct {
+	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
+	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
+	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
+	Field FacetField `json:"field"`
+
+	// Value 维度值, 原样用 /browse/{mediaType}/top-facets 的 value (与 by-facet 的 value 同一种)。
+	Value string `json:"value"`
+}
+
+// BrowseFacetOption defines model for BrowseFacetOption.
+type BrowseFacetOption struct {
+	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
+	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
+	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
+	//
+	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
+	// ⇒ 老客户端一旦收到没见过的值, 不是"忽略这一条", 是【整个响应解码失败】。
+	// 而 FacetField 出现在 DetailFacet 与 Facet 里 ⇒ 一条带新值的 facet 会让
+	// 【整个 detail 响应解不开, 那一页直接空白】。
+	// ✅ 正确顺序: 先发认识新值的客户端 → 上线 → 后端才开始发这个值。
+	// ⭐ 用【已有】的值不受此限 (如 2026-09-12 把 uraanime 的维度从 studio 换成 maker,
+	//   maker 早就在枚举里, 所以零发布风险)。
+	//
+	// ⚠️ season 的 value 是【下游那种中文季度串】(如 "2026夏"), ⛔ 不是 "2026-summer"。
+	// 它由服务端在 RelatedGroup.facet 里原样给出, 客户端【原样带回】即可 ——
+	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
+	Field FacetField `json:"field"`
+
+	// Label 展示用中文名 (同一个 field 在不同类型下叫法可能不同, 如 maker: av「厂牌」/ uraanime「制作」)。
+	// ⭐ 与同一类详情 DetailFacet.label、DetailInfoKey 的行名同一个叫法 (服务端同一张表)。
+	Label string `json:"label"`
+
+	// Selection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+	// ⭐ 命名 schema 的理由同 BrowseYearUnit。
+	Selection BrowseFacetSelection `json:"selection"`
+}
+
+// BrowseFacetSelection single = 只能选一个值 (query 的 facet 只收一个) · multi = 可多选 (目前没有维度是多选)。
+// ⭐ 命名 schema 的理由同 BrowseYearUnit。
+type BrowseFacetSelection string
+
+// BrowseFilterOptions 某一类的筛选条怎么画。⭐ 部数都按这一类全部作品算, ⛔ 不随当前筛选条件变;
+// 每个部数等于只用那一个条件调 query 的 total (tags[i].count = {tagIds:[id]}、untaggedCount = {noTags:true}、
+// years.items[i].count = {years:[value]} 或 {decades:[value]}、years.unknownYearCount = {yearUnknown:true}、
+// completion[i].count = {isCompleted: completion[i].isCompleted})。
+type BrowseFilterOptions struct {
+	// Completion 完结状态筛选项 (已完结 / 连载中, 固定这两项、这个顺序, 部数 0 也给), 单选 (query 的 isCompleted)。
+	// 整个字段省略 = 这一类不能按完结状态筛 (query 带 isCompleted → 400); 目前只有 anime / drama 给。
+	Completion *[]BrowseCompletionOption `json:"completion,omitempty"`
+
+	// Facets 可选的维度 (显示顺序); 这一类没有可选维度时是空数组 (如 clip)。取值清单用 /browse/{mediaType}/top-facets 的同一个 field。
+	// ⚠️ field 可能是 label (av / uraanime 的品牌): FacetField 在 iOS 侧是开放枚举, 不影响解码。
+	Facets []BrowseFacetOption `json:"facets"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+
+	// Orders 可选排序 (显示顺序); 第一个是默认 (= query 不带 order 时)。
+	Orders []BrowseOrderOption `json:"orders"`
+
+	// Tags 在用的题材与部数 (部数倒序, 同数 id 正序), 多选 (AND)。
+	Tags []BrowseTagOption `json:"tags"`
+
+	// UntaggedCount 一个题材都没挂的部数 (0 也给)。
+	UntaggedCount int `json:"untaggedCount"`
+
+	// Years 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
+	Years *BrowseYearOptions `json:"years,omitempty"`
+}
+
+// BrowseOrder 组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+// added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+// 这一类能用哪几种以 filter-options 的 orders 为准。
+type BrowseOrder string
+
+// BrowseOrderOption defines model for BrowseOrderOption.
+type BrowseOrderOption struct {
+	// Key 组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+	// added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+	// 这一类能用哪几种以 filter-options 的 orders 为准。
+	Key BrowseOrder `json:"key"`
+
+	// Label 展示用中文名, 如「最新入库」
+	Label string `json:"label"`
+}
+
+// BrowseQueryInput 某一类的组合筛选条件 (全部 AND) + 翻页。⚠️ 全部字段都是【过滤器】; ⛔ 无模式开关。
+// ⛔ 互斥: tagIds 与 noTags; years / decades 与 yearUnknown。years 与 decades 只能用这一类的那一种
+// (filter-options 的 years.unit: year → years, decade → decades); 这一类不能按年份筛时三个都不能给。
+// ⛔ isCompleted 只有 filter-options 给了 completion 的类型 (anime / drama) 能用, 其余带了 → 400。
+// ⛔ cursor 只能接着同一查询用 (见 /browse/{mediaType}/query 的说明)。
+type BrowseQueryInput struct {
+	// Cursor 上一页响应的 nextCursor, 原样带回; 翻页时其余字段要与取上一页时相同。
+	Cursor *string `json:"cursor,omitempty"`
+
+	// Decades 年代的起始年 (10 的整数倍, 1990 = 1990–1999), 命中任一年代即可 (OR)。
+	Decades *[]int `json:"decades,omitempty"`
+
+	// Facet 一个维度值, 匹配与 /browse/by-facet 的同一个 (field, value) 相同。
+	Facet *BrowseFacetFilter `json:"facet,omitempty"`
+
+	// IsCompleted true = 只要已完结的, false = 只要连载中的; 不给 = 不加这个条件。
+	IsCompleted *bool `json:"isCompleted,omitempty"`
+	Limit       *int  `json:"limit,omitempty"`
+
+	// NoTags true = 只要一个题材都没挂的作品。false 与不给相同 (不加这个条件)。
+	NoTags *bool `json:"noTags,omitempty"`
+
+	// Order 组合筛选的排序, 三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复):
+	// added_desc 入库倒序 (最新入库在前) · release_desc 发布倒序 (发布日未知的排在最后) · rating_desc 评分倒序。
+	// 这一类能用哪几种以 filter-options 的 orders 为准。
+	Order *BrowseOrder `json:"order,omitempty"`
+
+	// TagIds 题材 id, 同时含全部 (AND); 重复的 id 只算一次。
+	TagIds *[]int64 `json:"tagIds,omitempty"`
+
+	// YearUnknown true = 只要没有发行日的作品。false 与不给相同。
+	YearUnknown *bool `json:"yearUnknown,omitempty"`
+
+	// Years 发行年, 命中任一年即可 (OR)。
+	Years *[]int `json:"years,omitempty"`
+}
+
+// BrowseTagOption defines model for BrowseTagOption.
+type BrowseTagOption struct {
+	Count int   `json:"count"`
+	Id    int64 `json:"id"`
+
+	// Name ⚠️ 取不到名字时是空串 —— 客户端应跳过这一项
+	Name string `json:"name"`
+}
+
+// BrowseYearOption defines model for BrowseYearOption.
+type BrowseYearOption struct {
+	Count int `json:"count"`
+	Value int `json:"value"`
+}
+
+// BrowseYearOptions 年份筛选项; 整个对象省略 = 这一类不能按年份筛 (query 带 years / decades / yearUnknown 都 400)。
+type BrowseYearOptions struct {
+	// Items 升序, 只列有作品的; decade 时 value 是年代的起始年 (1990 = 1990–1999)。多选 (OR)。
+	Items []BrowseYearOption `json:"items"`
+
+	// Unit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+	// ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
+	Unit BrowseYearUnit `json:"unit"`
+
+	// UnknownYearCount 没有发行日的部数 (0 也给)。
+	UnknownYearCount int `json:"unknownYearCount"`
+}
+
+// BrowseYearUnit year = 按单年 (query 用 years) · decade = 按年代 (query 用 decades)。
+// ⭐ 响应里的枚举一律是命名 schema: iOS 的生成器只对命名枚举做未知值兜底, 内联枚举加值会让整份响应解码失败。
+type BrowseYearUnit string
+
 // Collection defines model for Collection.
 type Collection struct {
 	// AutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员
 	AutoKey *CollectionAutoKey `json:"autoKey,omitempty"`
+
+	// ContainsMedia 这个片单有没有收请求里 mediaType + mediaId 指的那部作品 (见 GET /me/collections)。
+	// 仅请求带了这两个参数且是手建片单 (kind=manual) 时出现; 内置片单与其它端点返回的片单都不带。
+	ContainsMedia *bool `json:"containsMedia,omitempty"`
 
 	// Id ⭐ 唯一且可寻址。内置片单用【固定负 id】(-1 = favorites, -2 = following),
 	// 自增主键从 1 开始, 永不相撞 ⇒ 客户端可以照常按 id 建索引、按 id 打开,
@@ -772,6 +1082,13 @@ type Credit struct {
 	// FacetField ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
 	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -801,7 +1118,7 @@ type DayCount struct {
 	Episodes int                `json:"episodes"`
 }
 
-// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室 / 导演 / 主演 / 片商 / 国家…
+// DetailFacet ⭐ 详情页上【可点击跳筛选】的属性 —— 工作室、导演、主演、厂牌、国家/地区…
 // 客户端把它渲染成一排 chip, 点一下就带着 (mediaType, field, value)
 // 去打 /browse/by-facet。
 // ⛔ 客户端不要自己判断"哪个类型有哪些属性" —— 后端给什么就显示什么,
@@ -809,6 +1126,13 @@ type DayCount struct {
 type DetailFacet struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
@@ -825,7 +1149,8 @@ type DetailFacet struct {
 	// ⛔ 不要自己按 year+season 拼, 那个格式是下游的实现细节。
 	Field FacetField `json:"field"`
 
-	// Label 展示用中文标签, 如"工作室"
+	// Label 展示用中文名, 如「工作室」。⭐ 同一 (类型, 维度) 与 filter-options 的 facets[].label、DetailInfoKey 的行名同一个叫法
+	// (服务端同一张表; 如 maker: av「厂牌」/ uraanime「制作」, actor: movie「主演」/ clip「出演」, studio: anime「工作室」/ threed「社团」)。
 	Label string `json:"label"`
 
 	// Value 展示用文本; 多值时是第一个
@@ -841,11 +1166,12 @@ type DetailFacet struct {
 // · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
 // · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
 // · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
-// · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
-// · resolution 清晰度 · rating 评分 · imdb IMDb 编号
-// · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
-// · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
-// ⚠️ 后面这 7 个只出现在私密类型的详情里。
+// · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+// · code 番号 (av) · volume 卷号 (uraanime)
+// · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
+//
+//	同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
+//	studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 type DetailInfoKey string
 
 // DetailInfoKind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -858,6 +1184,13 @@ type DetailInfoKind string
 type DetailInfoRow struct {
 	// FacetField ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
@@ -883,11 +1216,11 @@ type DetailInfoRow struct {
 	// · format 形式 (动画 TV / 剧场版 / OVA…, 剧集 TV) · animeSeason 首播季度 · seasonNumber 剧集第几季
 	// · released 上映 (电影) · premiered 首播 (动画 / 剧集) · ended 完结日
 	// · episodes 集数 (连载状态看 card.isCompleted) · episodeRuntime 单集时长 · runtime 片长
-	// · studio 工作室 · director 导演 · writer 编剧 · country 国家 / 地区 · language 语言
-	// · resolution 清晰度 · rating 评分 · imdb IMDb 编号
-	// · code 番号 (av) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime)
-	// · label 品牌 (av / uraanime) · series 系列 · volume 卷号 (uraanime)
-	// ⚠️ 后面这 7 个只出现在私密类型的详情里。
+	// · writer 编剧 · language 语言 · resolution 清晰度 · rating 评分 · imdb IMDb 编号
+	// · code 番号 (av) · volume 卷号 (uraanime)
+	// · 下面这一行的 key 也是维度 (FacetField 同名), 行名与同一类的 DetailFacet.label、filter-options 的 facets[].label
+	//   同一个叫法 (服务端同一张表, 测试核对这一行; 括号里是出这一行的类型):
+	//   studio 工作室 (anime) / 社团 (threed) · director 导演 (anime / drama / movie / av) · country 国家/地区 (drama / movie) · actress 主演 (av) · actor 出演 (clip) · maker 厂牌 (av) / 制作 (uraanime) · label 品牌 (av / uraanime) · series 系列 (av / uraanime / threed)
 	Key DetailInfoKey `json:"key"`
 
 	// Kind 值的读法: text 原样 · date 'YYYY-MM-DD' (JST 日期) · count 整数 · minutes 分钟数 ·
@@ -1014,13 +1347,39 @@ type Episode struct {
 
 	// Lyrics 歌词; 仅曲目
 	Lyrics *string `json:"lyrics,omitempty"`
-	Num    int     `json:"num"`
+
+	// MyProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+	// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+	// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+	// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+	// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+	MyProgress *EpisodeProgress `json:"myProgress,omitempty"`
+	Num        int              `json:"num"`
 
 	// Title 有标题的才带 (动漫分集名 / 曲名)
 	Title *string `json:"title,omitempty"`
 
 	// Url ⭐ 后端拼好的完整播放 URL, ⛔ 客户端不得自己拼
 	Url string `json:"url"`
+}
+
+// EpisodeProgress 我看这一集的进度 (详情 episodes[] 的每一项上, 客户端按集直接渲染「看完 / 看到哪 / 还剩多少」, ⛔ 不二次计算)。
+// ⭐ 只在登录且这一集【有观看记录】时出现: 没有记录的集不带 (⛔ 不是「进度 0」—— 没看过与看了 0 秒是两件事)。
+// 访客、进度取不到 (myState.progressUnavailable = true) 时每一集都不带。
+// 有这一项的类型: anime / drama / movie / av / uraanime / threed / clip / voice (会记播放进度的类型); album / song 不记进度, 恒不带。
+// ⚠️ 较早的观看记录可能一部作品只有一行 (只留了最后看的那一集): 那之前看过的集没有记录, 也就不带。
+type EpisodeProgress struct {
+	// IsCompleted 这一集是否看完 (history 服务按进度 ≥ 90% 判定; ⛔ 客户端不按百分比自己重算)
+	IsCompleted bool `json:"isCompleted"`
+
+	// ProgressPercent 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶
+	ProgressPercent float64 `json:"progressPercent"`
+
+	// RemainingSeconds 这一集还剩几秒 (时长 − 看到的位置, 不小于 0); 这一集的时长未知时缺失
+	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
+
+	// WatchedSeconds 这一集看到第几秒 (续播位置)
+	WatchedSeconds int `json:"watchedSeconds"`
 }
 
 // Error defines model for Error.
@@ -1041,6 +1400,13 @@ type Error struct {
 type Facet struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
+	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
 	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
@@ -1118,6 +1484,13 @@ type Facet struct {
 // FacetField ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 // 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 //
+// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+// (value 是库里的原串, 原样交给 by-facet field=label)。
+// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+//
 // ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 //
 // iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -1164,6 +1537,13 @@ type FacetTotal struct {
 	// Field ⭐ author (voice 作者) 目前只出现在【请求】里 (by-facet / facet-summary / top-facets 的 field),
 	// 响应里的 DetailFacet / Facet / facetField 不会给它 —— 老客户端解码不受影响。
 	//
+	// ⭐ label = 品牌 (av / uraanime 的 label 列, レーベル; 与 maker 厂牌 / 制作是两个维度)。
+	// 出现在【请求】里 (by-facet / facet-summary / top-facets 的 field、query 的 facet.field);
+	// 响应里 filter-options 的 facets、av / uraanime 详情的 DetailFacet (品牌 chip) 与资料行「品牌」的 facetField 会给它
+	// (value 是库里的原串, 原样交给 by-facet field=label)。
+	// 它可以由后端先发 (不必等下面那条「先发客户端」): iOS 的 FacetField 已是开放枚举
+	// (iOS 仓 4bd3454 起, 生成代码对未知值有兜底, 不再整份解码失败), 在用的 iOS 客户端都在这个版本之后。
+	//
 	// ⛔⛔ 往这个 enum 加值【不是纯后端动作】, 它需要一次【有顺序的联合发布】。
 	//
 	// iOS 侧 swift-openapi-generator 把它生成成 `@frozen enum` 且【没有 unknown 兜底】
@@ -1189,7 +1569,7 @@ type FacetValueCount struct {
 	FirstYear *int `json:"firstYear,omitempty"`
 
 	// ImageUrl 配图, 都没有时省略 (客户端画纯色底):
-	//   · anime / movie: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
+	//   · anime / movie / drama: 这个取值下评分最高的那部的横版剧照, 没有横版图的取封面。
 	//   · 私密类型: 这个取值下最新一部有封面的那部的封面 (clip 按最新入库; voice 不给)。
 	ImageUrl *string `json:"imageUrl,omitempty"`
 
@@ -1202,7 +1582,7 @@ type FacetValueCount struct {
 	// Maker 仅 field=series —— 最新一卷的制作 (uraanime) / 工作室 (threed); 不知道时省略。
 	Maker *string `json:"maker,omitempty"`
 
-	// Value 维度的取值 (工作室名 / 导演名), 原样作为 /browse/by-facet 的 value。
+	// Value 维度的取值 (工作室名 / 导演名 / 地区码 …), 原样作为 /browse/by-facet 的 value。
 	Value string `json:"value"`
 }
 
@@ -1486,7 +1866,8 @@ type MediaCardPage struct {
 	// NextCursor 没有下一页时【省略】本字段
 	NextCursor *string `json:"nextCursor,omitempty"`
 
-	// Total 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works), 其余省略。
+	// Total 符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works、
+	// /browse/anime/query、/browse/{mediaType}/query), 其余省略。
 	// ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
 	Total *int `json:"total,omitempty"`
 }
@@ -1683,6 +2064,10 @@ type MyMediaState struct {
 	// ⚠️ 此时进度各字段缺失【不代表没看过】: 客户端应提示用户, 并暂停这次播放的进度上报 ——
 	// ⛔ 照常上报会用从头播放的位置覆盖库里的真实进度。没看过的作品不带这个字段。
 	ProgressUnavailable *bool `json:"progressUnavailable,omitempty"`
+
+	// RemainingSeconds 续播那一集 (episode) 还剩几秒 = 那一集的时长 − 续播位置 (不小于 0), 由 history 服务算。
+	// 那一集的时长未知时缺失。⭐ 各集各自的进度在 episodes[].myProgress。
+	RemainingSeconds *int `json:"remainingSeconds,omitempty"`
 
 	// WatchedSeconds ⭐ 续播位置, 客户端据此 seek
 	WatchedSeconds *int `json:"watchedSeconds,omitempty"`
@@ -1883,7 +2268,9 @@ type ProgressInput struct {
 
 // ProgressResult ⭐ 百分比与"是否看完"由下游算, 网关原样透出 —— ⛔ 客户端不要自己算。
 type ProgressResult struct {
-	IsCompleted     bool    `json:"isCompleted"`
+	IsCompleted bool `json:"isCompleted"`
+
+	// ProgressPercent 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶
 	ProgressPercent float64 `json:"progressPercent"`
 }
 
@@ -1898,7 +2285,9 @@ type RelatedGroup struct {
 	// Key sameStudio | sameActor | sameTags …
 	Key string `json:"key"`
 
-	// Label 展示名: 同一工作室
+	// Label 展示名。维度组 = 「同一」+ 这一类下这个维度的叫法 (与详情 DetailFacet.label、filter-options 的 facets[].label 同一张表),
+	// 如 anime 同一工作室、av 同一主演 / 同一厂牌、uraanime 同一制作、threed 同一社团、movie / drama 同一国家/地区;
+	// 题材组 (sameTags) 是「同题材」。
 	Label string `json:"label"`
 
 	// Value 展示用的组标题, 如 "WHITE FOX"。⛔ 不要拿它去查 —— 查用 facet.value。
@@ -2278,6 +2667,66 @@ type UpdateItem struct {
 	WatchedUnknown *bool `json:"watchedUnknown,omitempty"`
 }
 
+// UraanimeSeriesCard 一个系列 —— 按全部卷算的信息 + 命中几卷。
+type UraanimeSeriesCard struct {
+	// CoverUrls 卷内顺序的前三卷封面完整 URL (没有封面的那卷跳过), 客户端叠成一叠。
+	CoverUrls []string `json:"coverUrls"`
+
+	// FirstVolumeId 卷内顺序的第一卷 (可直接打 /detail/uraanime/ 加这个 id)。
+	FirstVolumeId int64 `json:"firstVolumeId"`
+
+	// FirstYear 全部卷里最早的发布年 (与 top-facets 系列项相同); 都不知道发布日时省略。
+	FirstYear *int `json:"firstYear,omitempty"`
+
+	// LastYear 同上, 最晚的发布年。
+	LastYear *int `json:"lastYear,omitempty"`
+
+	// LatestReleaseDate 全部卷里最晚的发布日, 'YYYY-MM-DD' (按 JST 解释, 与 MediaCard.releaseDate 同一格式); 都不知道时省略。
+	LatestReleaseDate *string `json:"latestReleaseDate,omitempty"`
+
+	// Maker 最新一卷的制作 (与 top-facets 系列项的 maker 相同); 不知道时省略。
+	Maker *string `json:"maker,omitempty"`
+
+	// MatchedCount 命中当前筛选条件的卷数 (1..volumeCount); 不加条件时 = volumeCount。
+	MatchedCount int `json:"matchedCount"`
+
+	// Series 系列名, 原样作为 /browse/by-facet (mediaType=uraanime, field=series) 的 value 列出全部卷,
+	// 或作为 query 的 facet {field: series} 的 value。
+	Series string `json:"series"`
+
+	// VolumeCount 全部卷数 (与 /browse/uraanime/top-facets?field=series 的 count 同一口径)。
+	VolumeCount int `json:"volumeCount"`
+}
+
+// UraanimeSeriesEntry 合并列表的一项: series (一个系列) 与 card (一部单卷) 恰好给一个, 另一个省略。
+// ⭐ 用「哪个字段在」区分, 没有类别字段。
+type UraanimeSeriesEntry struct {
+	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
+	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
+	Card *MediaCard `json:"card,omitempty"`
+
+	// Series 一个系列 —— 按全部卷算的信息 + 命中几卷。
+	Series *UraanimeSeriesCard `json:"series,omitempty"`
+}
+
+// UraanimeSeriesPage 里番按系列合并的一页 (/browse/uraanime/series-query)。
+type UraanimeSeriesPage struct {
+	// Items 排好的项; 每一项 series 与 card 恰好给一个。
+	Items []UraanimeSeriesEntry `json:"items"`
+
+	// NextCursor 没有下一页时【省略】本字段。
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// SeriesTotal 符合条件的系列数 (全部, 不只是本页)
+	SeriesTotal int `json:"seriesTotal"`
+
+	// SingleTotal 符合条件的单卷数 (全部, 不只是本页)
+	SingleTotal int `json:"singleTotal"`
+
+	// Total 项数 = seriesTotal + singleTotal; ⛔ 不要把各页的项数加起来
+	Total int `json:"total"`
+}
+
 // UserStatus 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 type UserStatus string
 
@@ -2517,7 +2966,9 @@ type BrowseByFacetParams struct {
 	// 重复的 id 会被去掉 —— 下游按 COUNT(DISTINCT tag_id) = N 判 AND,
 	// 不去重的话 "1,1" 会安静地返回空集。
 	//
-	// 其余维度 (studio / director / actor / country / season / …) 是单个字面值。
+	// 其余维度 (studio / director / actor / country / season / label / …) 是单个字面值。
+	// movie 的 director / actor / country 是逗号多值列: 有一项与 value 相等即算 (逗号两侧空白不计)。
+	// label (av / uraanime 品牌) 按整串精确匹配、区分大小写 (取值用 top-facets 的 value 原样)。
 	Value string `form:"value" json:"value"`
 
 	// Limit 默认 20, 最大 50; 超过按 50 处理, 不报错
@@ -2766,6 +3217,12 @@ type ListTopFacetValuesParams struct {
 // ListCollectionsParams defines parameters for ListCollections.
 type ListCollectionsParams struct {
 	Domain *ListCollectionsParamsDomain `form:"domain,omitempty" json:"domain,omitempty"`
+
+	// MediaType 可选, 与 mediaId 一起给: 要查片单归属的作品类型 (只接受公开类型)
+	MediaType *MediaType `form:"mediaType,omitempty" json:"mediaType,omitempty"`
+
+	// MediaId 可选, 与 mediaType 一起给: 要查片单归属的作品 id
+	MediaId *int64 `form:"mediaId,omitempty" json:"mediaId,omitempty"`
 }
 
 // ListCollectionsParamsDomain defines parameters for ListCollections.
@@ -2939,6 +3396,12 @@ type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
 // QueryAnimeV2JSONRequestBody defines body for QueryAnimeV2 for application/json ContentType.
 type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
 
+// QueryUraanimeSeriesJSONRequestBody defines body for QueryUraanimeSeries for application/json ContentType.
+type QueryUraanimeSeriesJSONRequestBody = BrowseQueryInput
+
+// QueryBrowseByTypeJSONRequestBody defines body for QueryBrowseByType for application/json ContentType.
+type QueryBrowseByTypeJSONRequestBody = BrowseQueryInput
+
 // CreateCollectionJSONRequestBody defines body for CreateCollection for application/json ContentType.
 type CreateCollectionJSONRequestBody CreateCollectionJSONBody
 
@@ -2980,7 +3443,7 @@ type ServerInterface interface {
 	// 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
 	// (GET /api/v2/browse/anime/by-season)
 	ListAnimeAcrossSeasons(w http.ResponseWriter, r *http.Request, params ListAnimeAcrossSeasonsParams)
-	// 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+	// 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
 	// (POST /api/v2/browse/anime/query)
 	QueryAnimeV2(w http.ResponseWriter, r *http.Request)
 	// 在用季度清单 (新到旧) —— 供"跳到季度"
@@ -2995,7 +3458,7 @@ type ServerInterface interface {
 	// av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
 	// (GET /api/v2/browse/av/actresses)
 	ListAvActresses(w http.ResponseWriter, r *http.Request, params ListAvActressesParams)
-	// 相关 —— 同女优 / 同片商 / 同题材
+	// 相关 —— 同一主演 / 同一厂牌 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -3004,7 +3467,7 @@ type ServerInterface interface {
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(w http.ResponseWriter, r *http.Request, id MediaId)
-	// 相关 —— 同国家 / 同题材
+	// 相关 —— 同一国家/地区 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
@@ -3016,7 +3479,7 @@ type ServerInterface interface {
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
 	// (GET /api/v2/browse/library)
 	GetLibraryOverview(w http.ResponseWriter, r *http.Request)
-	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+	// 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 全部歌曲 —— 游标分页
@@ -3034,7 +3497,10 @@ type ServerInterface interface {
 	// 今天 —— 案头 / 音乐页那一影一专
 	// (GET /api/v2/browse/today)
 	GetToday(w http.ResponseWriter, r *http.Request)
-	// 相关 —— 同一片商 / 同题材
+	// 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+	// (POST /api/v2/browse/uraanime/series-query)
+	QueryUraanimeSeries(w http.ResponseWriter, r *http.Request)
+	// 相关 —— 同一制作 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId)
 	// 全部音声 —— 系列聚合, 游标分页
@@ -3055,6 +3521,12 @@ type ServerInterface interface {
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(w http.ResponseWriter, r *http.Request, id MediaId)
+	// 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
+	// (GET /api/v2/browse/{mediaType}/filter-options)
+	GetBrowseFilterOptions(w http.ResponseWriter, r *http.Request, mediaType MediaType)
+	// 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+	// (POST /api/v2/browse/{mediaType}/query)
+	QueryBrowseByType(w http.ResponseWriter, r *http.Request, mediaType MediaType)
 	// 某一类按评分从高到低 —— 游标翻页
 	// (GET /api/v2/browse/{mediaType}/rated)
 	ListRatedByType(w http.ResponseWriter, r *http.Request, mediaType MediaType, params ListRatedByTypeParams)
@@ -4254,6 +4726,26 @@ func (siw *ServerInterfaceWrapper) GetToday(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// QueryUraanimeSeries operation middleware
+func (siw *ServerInterfaceWrapper) QueryUraanimeSeries(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QueryUraanimeSeries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetUraanimeRelated operation middleware
 func (siw *ServerInterfaceWrapper) GetUraanimeRelated(w http.ResponseWriter, r *http.Request) {
 
@@ -4711,6 +5203,70 @@ func (siw *ServerInterfaceWrapper) GetVoiceRelated(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetBrowseFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetBrowseFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBrowseFilterOptions(w, r, mediaType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// QueryBrowseByType operation middleware
+func (siw *ServerInterfaceWrapper) QueryBrowseByType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.QueryBrowseByType(w, r, mediaType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRatedByType operation middleware
 func (siw *ServerInterfaceWrapper) ListRatedByType(w http.ResponseWriter, r *http.Request) {
 
@@ -5152,6 +5708,32 @@ func (siw *ServerInterfaceWrapper) ListCollections(w http.ResponseWriter, r *htt
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "domain"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mediaType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaType", r.URL.Query(), &params.MediaType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mediaId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mediaId", r.URL.Query(), &params.MediaId, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mediaId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
 		}
 		return
 	}
@@ -6476,6 +7058,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/song/{id}/lyrics", wrapper.GetSongLyrics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/threed/{id}/related", wrapper.GetThreedRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/today", wrapper.GetToday)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/browse/uraanime/series-query", wrapper.QueryUraanimeSeries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/uraanime/{id}/related", wrapper.GetUraanimeRelated)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice", wrapper.ListVoice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/series", wrapper.ListVoiceSeries)
@@ -6483,6 +7066,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/studios", wrapper.ListVoiceStudios)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/author-works", wrapper.ListVoiceAuthorWorks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/voice/{id}/related", wrapper.GetVoiceRelated)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/filter-options", wrapper.GetBrowseFilterOptions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/browse/{mediaType}/query", wrapper.QueryBrowseByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/rated", wrapper.ListRatedByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/recent", wrapper.ListRecentByType)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/{mediaType}/released", wrapper.ListReleasedByType)
@@ -7674,6 +8259,45 @@ func (response GetTodaydefaultJSONResponse) VisitGetTodayResponse(w http.Respons
 	return err
 }
 
+type QueryUraanimeSeriesRequestObject struct {
+	Body *QueryUraanimeSeriesJSONRequestBody
+}
+
+type QueryUraanimeSeriesResponseObject interface {
+	VisitQueryUraanimeSeriesResponse(w http.ResponseWriter) error
+}
+
+type QueryUraanimeSeries200JSONResponse UraanimeSeriesPage
+
+func (response QueryUraanimeSeries200JSONResponse) VisitQueryUraanimeSeriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryUraanimeSeriesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response QueryUraanimeSeriesdefaultJSONResponse) VisitQueryUraanimeSeriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetUraanimeRelatedRequestObject struct {
 	Id MediaId `json:"id"`
 }
@@ -7947,6 +8571,85 @@ type GetVoiceRelateddefaultJSONResponse struct {
 }
 
 func (response GetVoiceRelateddefaultJSONResponse) VisitGetVoiceRelatedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBrowseFilterOptionsRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+}
+
+type GetBrowseFilterOptionsResponseObject interface {
+	VisitGetBrowseFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetBrowseFilterOptions200JSONResponse BrowseFilterOptions
+
+func (response GetBrowseFilterOptions200JSONResponse) VisitGetBrowseFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBrowseFilterOptionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBrowseFilterOptionsdefaultJSONResponse) VisitGetBrowseFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryBrowseByTypeRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	Body      *QueryBrowseByTypeJSONRequestBody
+}
+
+type QueryBrowseByTypeResponseObject interface {
+	VisitQueryBrowseByTypeResponse(w http.ResponseWriter) error
+}
+
+type QueryBrowseByType200JSONResponse MediaCardPage
+
+func (response QueryBrowseByType200JSONResponse) VisitQueryBrowseByTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryBrowseByTypedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response QueryBrowseByTypedefaultJSONResponse) VisitQueryBrowseByTypeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -8279,6 +8982,20 @@ func (response ListCollections200JSONResponse) VisitListCollectionsResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCollections400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListCollections400JSONResponse) VisitListCollectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -9538,7 +10255,7 @@ type StrictServerInterface interface {
 	// 跨季度连续游标 (新到旧) —— 供"往下滚就是往回翻时间"
 	// (GET /api/v2/browse/anime/by-season)
 	ListAnimeAcrossSeasons(ctx context.Context, request ListAnimeAcrossSeasonsRequestObject) (ListAnimeAcrossSeasonsResponseObject, error)
-	// 动漫可组合筛选 (在追 / 评分 / 题材 三个视角)
+	// 动漫的组合筛选 (排序 / 题材 / 年份 / 工作室 / 完结状态) —— 与 /browse/{mediaType}/query 同一套请求体与语义
 	// (POST /api/v2/browse/anime/query)
 	QueryAnimeV2(ctx context.Context, request QueryAnimeV2RequestObject) (QueryAnimeV2ResponseObject, error)
 	// 在用季度清单 (新到旧) —— 供"跳到季度"
@@ -9553,7 +10270,7 @@ type StrictServerInterface interface {
 	// av 主演 + 作品数 (按作品数倒序) —— 浏览页的主演筛选按钮
 	// (GET /api/v2/browse/av/actresses)
 	ListAvActresses(ctx context.Context, request ListAvActressesRequestObject) (ListAvActressesResponseObject, error)
-	// 相关 —— 同女优 / 同片商 / 同题材
+	// 相关 —— 同一主演 / 同一厂牌 / 同题材
 	// (GET /api/v2/browse/av/{id}/related)
 	GetAvRelated(ctx context.Context, request GetAvRelatedRequestObject) (GetAvRelatedResponseObject, error)
 	// 按维度跳转 —— 点"同一工作室 WHITE FOX"到该工作室全部作品
@@ -9562,7 +10279,7 @@ type StrictServerInterface interface {
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/clip/{id}/related)
 	GetClipRelated(ctx context.Context, request GetClipRelatedRequestObject) (GetClipRelatedResponseObject, error)
-	// 相关 —— 同国家 / 同题材
+	// 相关 —— 同一国家/地区 / 同题材
 	// (GET /api/v2/browse/drama/{id}/related)
 	GetDramaRelated(ctx context.Context, request GetDramaRelatedRequestObject) (GetDramaRelatedResponseObject, error)
 	// 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
@@ -9574,7 +10291,7 @@ type StrictServerInterface interface {
 	// 片库目录 —— 各媒体类型的概览, 一次拿全
 	// (GET /api/v2/browse/library)
 	GetLibraryOverview(ctx context.Context, request GetLibraryOverviewRequestObject) (GetLibraryOverviewResponseObject, error)
-	// 相关 —— 同主演 / 同导演 / 同题材 / 同国家
+	// 相关 —— 同一主演 / 同一导演 / 同题材 / 同一国家/地区
 	// (GET /api/v2/browse/movie/{id}/related)
 	GetMovieRelated(ctx context.Context, request GetMovieRelatedRequestObject) (GetMovieRelatedResponseObject, error)
 	// 全部歌曲 —— 游标分页
@@ -9592,7 +10309,10 @@ type StrictServerInterface interface {
 	// 今天 —— 案头 / 音乐页那一影一专
 	// (GET /api/v2/browse/today)
 	GetToday(ctx context.Context, request GetTodayRequestObject) (GetTodayResponseObject, error)
-	// 相关 —— 同一片商 / 同题材
+	// 里番的组合筛选, 结果按系列合并 —— 一项是一个系列或一部单卷
+	// (POST /api/v2/browse/uraanime/series-query)
+	QueryUraanimeSeries(ctx context.Context, request QueryUraanimeSeriesRequestObject) (QueryUraanimeSeriesResponseObject, error)
+	// 相关 —— 同一制作 / 同题材
 	// (GET /api/v2/browse/uraanime/{id}/related)
 	GetUraanimeRelated(ctx context.Context, request GetUraanimeRelatedRequestObject) (GetUraanimeRelatedResponseObject, error)
 	// 全部音声 —— 系列聚合, 游标分页
@@ -9613,6 +10333,12 @@ type StrictServerInterface interface {
 	// 相关 —— 同题材
 	// (GET /api/v2/browse/voice/{id}/related)
 	GetVoiceRelated(ctx context.Context, request GetVoiceRelatedRequestObject) (GetVoiceRelatedResponseObject, error)
+	// 某一类的筛选项 —— 可选排序、题材与部数、年份 / 年代与部数、可选维度
+	// (GET /api/v2/browse/{mediaType}/filter-options)
+	GetBrowseFilterOptions(ctx context.Context, request GetBrowseFilterOptionsRequestObject) (GetBrowseFilterOptionsResponseObject, error)
+	// 某一类的组合筛选 (排序 / 题材 / 年份 / 一个维度值) —— 类型页、全部页
+	// (POST /api/v2/browse/{mediaType}/query)
+	QueryBrowseByType(ctx context.Context, request QueryBrowseByTypeRequestObject) (QueryBrowseByTypeResponseObject, error)
 	// 某一类按评分从高到低 —— 游标翻页
 	// (GET /api/v2/browse/{mediaType}/rated)
 	ListRatedByType(ctx context.Context, request ListRatedByTypeRequestObject) (ListRatedByTypeResponseObject, error)
@@ -10426,6 +11152,37 @@ func (sh *strictHandler) GetToday(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// QueryUraanimeSeries operation middleware
+func (sh *strictHandler) QueryUraanimeSeries(w http.ResponseWriter, r *http.Request) {
+	var request QueryUraanimeSeriesRequestObject
+
+	var body QueryUraanimeSeriesJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.QueryUraanimeSeries(ctx, request.(QueryUraanimeSeriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "QueryUraanimeSeries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(QueryUraanimeSeriesResponseObject); ok {
+		if err := validResponse.VisitQueryUraanimeSeriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetUraanimeRelated operation middleware
 func (sh *strictHandler) GetUraanimeRelated(w http.ResponseWriter, r *http.Request, id MediaId) {
 	var request GetUraanimeRelatedRequestObject
@@ -10600,6 +11357,65 @@ func (sh *strictHandler) GetVoiceRelated(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVoiceRelatedResponseObject); ok {
 		if err := validResponse.VisitGetVoiceRelatedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBrowseFilterOptions operation middleware
+func (sh *strictHandler) GetBrowseFilterOptions(w http.ResponseWriter, r *http.Request, mediaType MediaType) {
+	var request GetBrowseFilterOptionsRequestObject
+
+	request.MediaType = mediaType
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetBrowseFilterOptions(ctx, request.(GetBrowseFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBrowseFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBrowseFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetBrowseFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// QueryBrowseByType operation middleware
+func (sh *strictHandler) QueryBrowseByType(w http.ResponseWriter, r *http.Request, mediaType MediaType) {
+	var request QueryBrowseByTypeRequestObject
+
+	request.MediaType = mediaType
+
+	var body QueryBrowseByTypeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.QueryBrowseByType(ctx, request.(QueryBrowseByTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "QueryBrowseByType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(QueryBrowseByTypeResponseObject); ok {
+		if err := validResponse.VisitQueryBrowseByTypeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

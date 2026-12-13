@@ -1,5 +1,5 @@
 // 维度统计的公共消息: 私密类型 (av / uraanime / threed / clip / voice) 的
-// 「排名带配图」「维度页说明」「各年份作品数」共用这几个形状。
+// 「排名带配图」「维度页说明」「各年份作品数」共用这几个形状; movie / drama 的排名也用 FacetStat。
 //
 // ⭐ 只放消息不放服务: RPC 仍在各类型自己的 proto 里, 请求 / 响应也各自定义
 // (buf STANDARD 要求每个 RPC 的请求响应独占); 载荷共用这里, 网关因此只需一份翻译。
@@ -33,27 +33,33 @@ type Dim int32
 const (
 	Dim_DIM_UNSPECIFIED Dim = 0
 	Dim_DIM_ACTRESS     Dim = 1 // av 主演 (逗号多值)
-	Dim_DIM_ACTOR       Dim = 2 // clip 出演 (逗号多值)
+	Dim_DIM_ACTOR       Dim = 2 // clip 出演 / movie 演员 (逗号多值)
 	Dim_DIM_MAKER       Dim = 3 // av 厂牌 / uraanime 制作
 	Dim_DIM_STUDIO      Dim = 4 // threed 工作室
 	Dim_DIM_SERIES      Dim = 5 // 系列
 	Dim_DIM_AUTHOR      Dim = 6 // voice 作者 (「、」多值)
 	// 题材: 不落在某一列, 取值是请求里的 tag_ids (同时含全部 = AND, 与 ListByTags 同一条件), value 不用。
 	// 只有 GetFacetSummary 支持; ListFacetStats 回 InvalidArgument (题材的排名另有 ListUsedTagCounts)。
-	Dim_DIM_TAG Dim = 7
+	Dim_DIM_TAG      Dim = 7
+	Dim_DIM_DIRECTOR Dim = 8  // movie 导演 (逗号多值)
+	Dim_DIM_COUNTRY  Dim = 9  // movie 国家 / 地区 (逗号多值, ISO 3166 码) / drama 国家 / 地区 (单值)
+	Dim_DIM_LABEL    Dim = 10 // av / uraanime 品牌 (レーベル, 与厂牌 / 制作是两个维度)
 )
 
 // Enum value maps for Dim.
 var (
 	Dim_name = map[int32]string{
-		0: "DIM_UNSPECIFIED",
-		1: "DIM_ACTRESS",
-		2: "DIM_ACTOR",
-		3: "DIM_MAKER",
-		4: "DIM_STUDIO",
-		5: "DIM_SERIES",
-		6: "DIM_AUTHOR",
-		7: "DIM_TAG",
+		0:  "DIM_UNSPECIFIED",
+		1:  "DIM_ACTRESS",
+		2:  "DIM_ACTOR",
+		3:  "DIM_MAKER",
+		4:  "DIM_STUDIO",
+		5:  "DIM_SERIES",
+		6:  "DIM_AUTHOR",
+		7:  "DIM_TAG",
+		8:  "DIM_DIRECTOR",
+		9:  "DIM_COUNTRY",
+		10: "DIM_LABEL",
 	}
 	Dim_value = map[string]int32{
 		"DIM_UNSPECIFIED": 0,
@@ -64,6 +70,9 @@ var (
 		"DIM_SERIES":      5,
 		"DIM_AUTHOR":      6,
 		"DIM_TAG":         7,
+		"DIM_DIRECTOR":    8,
+		"DIM_COUNTRY":     9,
+		"DIM_LABEL":       10,
 	}
 )
 
@@ -94,6 +103,59 @@ func (Dim) EnumDescriptor() ([]byte, []int) {
 	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{0}
 }
 
+// Sort 组合筛选的排序。三种都以 id 倒序作第二键 (同值时顺序固定, 翻页不跳行不重复)。
+type Sort int32
+
+const (
+	Sort_SORT_UNSPECIFIED  Sort = 0
+	Sort_SORT_ADDED_DESC   Sort = 1 // 入库倒序 (created_at)
+	Sort_SORT_RELEASE_DESC Sort = 2 // 发布倒序 (release_date); 发布日未知的排在最后
+	Sort_SORT_RATING_DESC  Sort = 3 // 评分倒序 (rating); 只有有评分列的类型 (movie / drama), 其余回 InvalidArgument
+)
+
+// Enum value maps for Sort.
+var (
+	Sort_name = map[int32]string{
+		0: "SORT_UNSPECIFIED",
+		1: "SORT_ADDED_DESC",
+		2: "SORT_RELEASE_DESC",
+		3: "SORT_RATING_DESC",
+	}
+	Sort_value = map[string]int32{
+		"SORT_UNSPECIFIED":  0,
+		"SORT_ADDED_DESC":   1,
+		"SORT_RELEASE_DESC": 2,
+		"SORT_RATING_DESC":  3,
+	}
+)
+
+func (x Sort) Enum() *Sort {
+	p := new(Sort)
+	*p = x
+	return p
+}
+
+func (x Sort) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Sort) Descriptor() protoreflect.EnumDescriptor {
+	return file_media_facet_v1_facet_proto_enumTypes[1].Descriptor()
+}
+
+func (Sort) Type() protoreflect.EnumType {
+	return &file_media_facet_v1_facet_proto_enumTypes[1]
+}
+
+func (x Sort) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Sort.Descriptor instead.
+func (Sort) EnumDescriptor() ([]byte, []int) {
+	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{1}
+}
+
 // FacetStat 维度的一个取值: 作品数 + 配图; 系列另带前三卷封面、制作与年份跨度。
 //
 // ⭐ 计数口径: 多值列按分隔符拆开后每人各记一部; 单值列按整串。
@@ -102,7 +164,10 @@ type FacetStat struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Value string                 `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	Count int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
-	// 这个取值下最新发布 (同日 id 最大) 那部的封面完整 URL; 那部没有封面时为空串。
+	// 配图完整 URL; 都没有时为空串。
+	//
+	//	· 私密类型: 这个取值下最新发布 (同日 id 最大) 且有封面的那部的封面。
+	//	· movie / drama: 这个取值下评分最高 (同分 id 最大) 且有图的那部的横版剧照, 没有横版剧照取封面。
 	ImageUrl string `protobuf:"bytes,3,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
 	// 仅系列: 卷号正序的前三卷封面完整 URL (没有封面的那卷跳过)。
 	ImageUrls []string `protobuf:"bytes,4,rep,name=image_urls,json=imageUrls,proto3" json:"image_urls,omitempty"`
@@ -444,6 +509,212 @@ func (x *FacetSummary) GetTags() []*TagIdCount {
 	return nil
 }
 
+// Filter 组合筛选条件, 全部 AND。哪一类开放哪些条件由调用方 (网关) 决定; 服务只判自己做不做得到。
+//
+// ⭐ 每个条件与对应的单项接口同一个匹配规则:
+//
+//	· tag_ids 同 ListByTags (同时含全部 = AND); no_tags = 关联表里一行都没有
+//	· years 是发行年 (release_date 的年份) 之一; year_unknown = release_date 为空
+//	· dim + value 同 ListBy<维度> (同一份列描述, 维度页的部数因此等于这里的总数)
+//	· is_completed 是 is_completed 列 (只有有这一列的类型: anime / drama)
+//
+// ⛔ 矛盾的组合 (tag_ids 与 no_tags 同给、years 与 year_unknown 同给)、本类没有的维度 / 排序 / 完结状态、
+//
+//	sort 不给 → InvalidArgument, 不静默取一边。
+type Filter struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Sort        Sort                   `protobuf:"varint,1,opt,name=sort,proto3,enum=media.facet.v1.Sort" json:"sort,omitempty"`
+	TagIds      []int64                `protobuf:"varint,2,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
+	NoTags      bool                   `protobuf:"varint,3,opt,name=no_tags,json=noTags,proto3" json:"no_tags,omitempty"`
+	Years       []int32                `protobuf:"varint,4,rep,packed,name=years,proto3" json:"years,omitempty"`
+	YearUnknown bool                   `protobuf:"varint,5,opt,name=year_unknown,json=yearUnknown,proto3" json:"year_unknown,omitempty"`
+	// 一个维度值; DIM_UNSPECIFIED = 不按维度筛 (此时 value 不用)。DIM_TAG 不收 (题材走 tag_ids)。
+	Dim   Dim    `protobuf:"varint,6,opt,name=dim,proto3,enum=media.facet.v1.Dim" json:"dim,omitempty"`
+	Value string `protobuf:"bytes,7,opt,name=value,proto3" json:"value,omitempty"`
+	// 完结状态: true = 已完结, false = 连载中, 不设 = 不加这个条件。
+	IsCompleted   *bool `protobuf:"varint,8,opt,name=is_completed,json=isCompleted,proto3,oneof" json:"is_completed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Filter) Reset() {
+	*x = Filter{}
+	mi := &file_media_facet_v1_facet_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Filter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Filter) ProtoMessage() {}
+
+func (x *Filter) ProtoReflect() protoreflect.Message {
+	mi := &file_media_facet_v1_facet_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Filter.ProtoReflect.Descriptor instead.
+func (*Filter) Descriptor() ([]byte, []int) {
+	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Filter) GetSort() Sort {
+	if x != nil {
+		return x.Sort
+	}
+	return Sort_SORT_UNSPECIFIED
+}
+
+func (x *Filter) GetTagIds() []int64 {
+	if x != nil {
+		return x.TagIds
+	}
+	return nil
+}
+
+func (x *Filter) GetNoTags() bool {
+	if x != nil {
+		return x.NoTags
+	}
+	return false
+}
+
+func (x *Filter) GetYears() []int32 {
+	if x != nil {
+		return x.Years
+	}
+	return nil
+}
+
+func (x *Filter) GetYearUnknown() bool {
+	if x != nil {
+		return x.YearUnknown
+	}
+	return false
+}
+
+func (x *Filter) GetDim() Dim {
+	if x != nil {
+		return x.Dim
+	}
+	return Dim_DIM_UNSPECIFIED
+}
+
+func (x *Filter) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *Filter) GetIsCompleted() bool {
+	if x != nil && x.IsCompleted != nil {
+		return *x.IsCompleted
+	}
+	return false
+}
+
+// FilterCounts 组合筛选各选项的作品数 —— 按这一类全部作品算, 不随筛选条件变。
+//
+// ⭐ 每个数都等于拿对应的单个条件调 ListByFilter 得到的 page.total (同一组条件函数算出)。
+type FilterCounts struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 在用的题材与作品数 (count DESC, tag_id ASC)。名字由网关经 tag 服务解析。
+	Tags []*TagIdCount `protobuf:"bytes,1,rep,name=tags,proto3" json:"tags,omitempty"`
+	// 一个题材都没挂的作品数。
+	UntaggedCount int32 `protobuf:"varint,2,opt,name=untagged_count,json=untaggedCount,proto3" json:"untagged_count,omitempty"`
+	// 各发行年份的作品数 (年份升序), 只列有作品的年份。
+	Years []*YearCount `protobuf:"bytes,3,rep,name=years,proto3" json:"years,omitempty"`
+	// 没有发行日的作品数。
+	UnknownYearCount int32 `protobuf:"varint,4,opt,name=unknown_year_count,json=unknownYearCount,proto3" json:"unknown_year_count,omitempty"`
+	// 已完结 / 连载中的作品数; 只有有完结状态的类型 (anime / drama) 给, 其余不设。
+	CompletedCount *int32 `protobuf:"varint,5,opt,name=completed_count,json=completedCount,proto3,oneof" json:"completed_count,omitempty"`
+	OngoingCount   *int32 `protobuf:"varint,6,opt,name=ongoing_count,json=ongoingCount,proto3,oneof" json:"ongoing_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *FilterCounts) Reset() {
+	*x = FilterCounts{}
+	mi := &file_media_facet_v1_facet_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilterCounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilterCounts) ProtoMessage() {}
+
+func (x *FilterCounts) ProtoReflect() protoreflect.Message {
+	mi := &file_media_facet_v1_facet_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilterCounts.ProtoReflect.Descriptor instead.
+func (*FilterCounts) Descriptor() ([]byte, []int) {
+	return file_media_facet_v1_facet_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *FilterCounts) GetTags() []*TagIdCount {
+	if x != nil {
+		return x.Tags
+	}
+	return nil
+}
+
+func (x *FilterCounts) GetUntaggedCount() int32 {
+	if x != nil {
+		return x.UntaggedCount
+	}
+	return 0
+}
+
+func (x *FilterCounts) GetYears() []*YearCount {
+	if x != nil {
+		return x.Years
+	}
+	return nil
+}
+
+func (x *FilterCounts) GetUnknownYearCount() int32 {
+	if x != nil {
+		return x.UnknownYearCount
+	}
+	return 0
+}
+
+func (x *FilterCounts) GetCompletedCount() int32 {
+	if x != nil && x.CompletedCount != nil {
+		return *x.CompletedCount
+	}
+	return 0
+}
+
+func (x *FilterCounts) GetOngoingCount() int32 {
+	if x != nil && x.OngoingCount != nil {
+		return *x.OngoingCount
+	}
+	return 0
+}
+
 var File_media_facet_v1_facet_proto protoreflect.FileDescriptor
 
 const file_media_facet_v1_facet_proto_rawDesc = "" +
@@ -477,7 +748,26 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
 	"top_makers\x18\x04 \x03(\v2\x19.media.facet.v1.NameCountR\ttopMakers\x124\n" +
 	"\bco_stars\x18\x05 \x03(\v2\x19.media.facet.v1.NameCountR\acoStars\x12.\n" +
-	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags*\x86\x01\n" +
+	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\"\x93\x02\n" +
+	"\x06Filter\x12(\n" +
+	"\x04sort\x18\x01 \x01(\x0e2\x14.media.facet.v1.SortR\x04sort\x12\x17\n" +
+	"\atag_ids\x18\x02 \x03(\x03R\x06tagIds\x12\x17\n" +
+	"\ano_tags\x18\x03 \x01(\bR\x06noTags\x12\x14\n" +
+	"\x05years\x18\x04 \x03(\x05R\x05years\x12!\n" +
+	"\fyear_unknown\x18\x05 \x01(\bR\vyearUnknown\x12%\n" +
+	"\x03dim\x18\x06 \x01(\x0e2\x13.media.facet.v1.DimR\x03dim\x12\x14\n" +
+	"\x05value\x18\a \x01(\tR\x05value\x12&\n" +
+	"\fis_completed\x18\b \x01(\bH\x00R\visCompleted\x88\x01\x01B\x0f\n" +
+	"\r_is_completed\"\xc2\x02\n" +
+	"\fFilterCounts\x12.\n" +
+	"\x04tags\x18\x01 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\x12%\n" +
+	"\x0euntagged_count\x18\x02 \x01(\x05R\runtaggedCount\x12/\n" +
+	"\x05years\x18\x03 \x03(\v2\x19.media.facet.v1.YearCountR\x05years\x12,\n" +
+	"\x12unknown_year_count\x18\x04 \x01(\x05R\x10unknownYearCount\x12,\n" +
+	"\x0fcompleted_count\x18\x05 \x01(\x05H\x00R\x0ecompletedCount\x88\x01\x01\x12(\n" +
+	"\rongoing_count\x18\x06 \x01(\x05H\x01R\fongoingCount\x88\x01\x01B\x12\n" +
+	"\x10_completed_countB\x10\n" +
+	"\x0e_ongoing_count*\xb8\x01\n" +
 	"\x03Dim\x12\x13\n" +
 	"\x0fDIM_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vDIM_ACTRESS\x10\x01\x12\r\n" +
@@ -489,7 +779,16 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"DIM_SERIES\x10\x05\x12\x0e\n" +
 	"\n" +
 	"DIM_AUTHOR\x10\x06\x12\v\n" +
-	"\aDIM_TAG\x10\aB\xaf\x01\n" +
+	"\aDIM_TAG\x10\a\x12\x10\n" +
+	"\fDIM_DIRECTOR\x10\b\x12\x0f\n" +
+	"\vDIM_COUNTRY\x10\t\x12\r\n" +
+	"\tDIM_LABEL\x10\n" +
+	"*^\n" +
+	"\x04Sort\x12\x14\n" +
+	"\x10SORT_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fSORT_ADDED_DESC\x10\x01\x12\x15\n" +
+	"\x11SORT_RELEASE_DESC\x10\x02\x12\x14\n" +
+	"\x10SORT_RATING_DESC\x10\x03B\xaf\x01\n" +
 	"\x12com.media.facet.v1B\n" +
 	"FacetProtoP\x01Z3github.com/bukahou/geass/gen/media/facet/v1;facetv1\xa2\x02\x03MFX\xaa\x02\x0eMedia.Facet.V1\xca\x02\x0eMedia\\Facet\\V1\xe2\x02\x1aMedia\\Facet\\V1\\GPBMetadata\xea\x02\x10Media::Facet::V1b\x06proto3"
 
@@ -505,25 +804,32 @@ func file_media_facet_v1_facet_proto_rawDescGZIP() []byte {
 	return file_media_facet_v1_facet_proto_rawDescData
 }
 
-var file_media_facet_v1_facet_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_facet_v1_facet_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_media_facet_v1_facet_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_media_facet_v1_facet_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_media_facet_v1_facet_proto_goTypes = []any{
 	(Dim)(0),             // 0: media.facet.v1.Dim
-	(*FacetStat)(nil),    // 1: media.facet.v1.FacetStat
-	(*NameCount)(nil),    // 2: media.facet.v1.NameCount
-	(*TagIdCount)(nil),   // 3: media.facet.v1.TagIdCount
-	(*YearCount)(nil),    // 4: media.facet.v1.YearCount
-	(*FacetSummary)(nil), // 5: media.facet.v1.FacetSummary
+	(Sort)(0),            // 1: media.facet.v1.Sort
+	(*FacetStat)(nil),    // 2: media.facet.v1.FacetStat
+	(*NameCount)(nil),    // 3: media.facet.v1.NameCount
+	(*TagIdCount)(nil),   // 4: media.facet.v1.TagIdCount
+	(*YearCount)(nil),    // 5: media.facet.v1.YearCount
+	(*FacetSummary)(nil), // 6: media.facet.v1.FacetSummary
+	(*Filter)(nil),       // 7: media.facet.v1.Filter
+	(*FilterCounts)(nil), // 8: media.facet.v1.FilterCounts
 }
 var file_media_facet_v1_facet_proto_depIdxs = []int32{
-	2, // 0: media.facet.v1.FacetSummary.top_makers:type_name -> media.facet.v1.NameCount
-	2, // 1: media.facet.v1.FacetSummary.co_stars:type_name -> media.facet.v1.NameCount
-	3, // 2: media.facet.v1.FacetSummary.tags:type_name -> media.facet.v1.TagIdCount
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	3, // 0: media.facet.v1.FacetSummary.top_makers:type_name -> media.facet.v1.NameCount
+	3, // 1: media.facet.v1.FacetSummary.co_stars:type_name -> media.facet.v1.NameCount
+	4, // 2: media.facet.v1.FacetSummary.tags:type_name -> media.facet.v1.TagIdCount
+	1, // 3: media.facet.v1.Filter.sort:type_name -> media.facet.v1.Sort
+	0, // 4: media.facet.v1.Filter.dim:type_name -> media.facet.v1.Dim
+	4, // 5: media.facet.v1.FilterCounts.tags:type_name -> media.facet.v1.TagIdCount
+	5, // 6: media.facet.v1.FilterCounts.years:type_name -> media.facet.v1.YearCount
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_media_facet_v1_facet_proto_init() }
@@ -531,13 +837,15 @@ func file_media_facet_v1_facet_proto_init() {
 	if File_media_facet_v1_facet_proto != nil {
 		return
 	}
+	file_media_facet_v1_facet_proto_msgTypes[5].OneofWrappers = []any{}
+	file_media_facet_v1_facet_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_facet_v1_facet_proto_rawDesc), len(file_media_facet_v1_facet_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   5,
+			NumEnums:      2,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

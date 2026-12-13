@@ -15,8 +15,8 @@
  */
 export interface ProgressResult {
   /**
+     * 百分比 = 看到的位置 ÷ 时长 × 100 (history 算); 上报的位置越过时长时会大于 100, 画进度条时按 100 封顶
      * @minimum 0
-     * @maximum 100
      */
   progressPercent: number;
   isCompleted: boolean;
