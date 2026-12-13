@@ -20,6 +20,7 @@ import type {
   GetFacetSummaryParams,
   GetFeaturedParams,
   GetVoiceFilterOptionsParams,
+  GetVoiceHomeParams,
   LibraryOverview,
   ListAlbumArtistsParams,
   ListAnimeAcrossSeasons200,
@@ -52,6 +53,7 @@ import type {
   TodayPick,
   UraanimeSeriesPage,
   VoiceFilterOptions,
+  VoiceHome,
   VoiceQueryInput,
   VoiceQueryPage,
   VoiceShufflePage,
@@ -211,6 +213,7 @@ export const shuffleVoice = (
  *     completed = 听完 (听完由 history 按进度判定, 与作品页的 isCompleted 同一个判定)
  *   · rating 按我的评分: stars5 = 5 星 / stars4Up = 4 星以上 / stars3Up = 3 星以上 / unrated = 没打分
  *   · duration 时长档, 边界以 filter-options 的 durations 为准 (下限含、上限不含); 时长未知的不落任何一档
+ *   · durations 时长档多选: 落在其中任一档 (OR); 与 duration 二选一 (/browse/voice/home 的栏目「全部」会用到)
  *   · favoritesOnly = 只看我收藏了的
  * ⭐ 顺序 (order, 不给 = 随机):
  *   · random 随机: 按 seed 打乱; ⭐ 没选评分档时不出 1–2 星 (选了评分档就按那一档), total 也按排除后的算 ——
@@ -227,7 +230,8 @@ export const shuffleVoice = (
  *   每页的 total 按取这一页时的记录重算。
  * ⭐ items 的每一项: card (与 /browse/voice 同一种卡片) + myProgress / myRating / isFavorited —— ⛔ 客户端不重排、不自己筛。
  * ⛔ 400: voiceType 缺失或不认识; tagIds 与 noTags 同时给、tagIds 超过 20 个或不是正整数; author 为空白或超过 255 字节;
- *   order / seriesKind / listenStatus / rating / duration 不认识; seed 用在非随机顺序、长度不在 1–64、与 cursor 里的不同;
+ *   order / seriesKind / listenStatus / rating / duration / durations[] 不认识; duration 与 durations 同时给; durations 超过 4 个;
+ *   seed 用在非随机顺序、长度不在 1–64、与 cursor 里的不同;
  *   limit 不在 1–50; cursor 不是【同一查询】(库 / 条件 / 顺序) 上一页给的 nextCursor (只换 limit 不算换查询)。
  * @summary 全部音声的组合筛选 —— 标签 / 作者 / 系列 / 收听状态 / 评分 / 时长 / 收藏, 五种顺序, 每一行带我的状态
  */
@@ -255,6 +259,33 @@ export const getVoiceFilterOptions = (
  options?: SecondParameter<typeof orvalMutator<VoiceFilterOptions>>,) => {
       return orvalMutator<VoiceFilterOptions>(
       {url: `/api/v2/browse/voice/filter-options`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+ * ⭐ 一个库 (voiceType) 一次请求给全四块; 叫法、数量、档位、默认值都由服务端给, ⛔ 客户端不写死、不自己算、不重排。
+ * ⭐ 今天的一批 (today): 同一用户、同一当地日期 (按 timeZone)、同一库、同一 batch ⇒ 同一批。
+ *   · 「换一批」= 同样的参数、batch + 1 (把响应的 seed 一起带回, 其余三块就不变); 同一天里各批先把没听过的轮一遍才重复, 都用完了从头循环
+ *   · 挑法: 优先今天开始时没听过的 (今天才听的仍算, 所以听了这一批里的一集, 这一批不会换掉);
+ *     约三批里有一批混进一集以前听过、你打了 4–5 星的; 没听过的用完了才轮到以前听过的; 你打了 1–2 星的不出
+ *   · 每批几集按库 (音声 5、喊麦 8), 候选不够时更少; totalDurationSeconds 是这一批的总时长
+ *   · reason / reasonLabel = 为什么选它 (眉题文字照用)
+ * ⭐ 接着听 (continueListening): 这个库里听了一半的, 最近听过在前; all = 进「全部音声」的条件 (原样作为 /browse/voice/query 的请求体)。
+ * ⭐ 入口条 (entries): 按集数的格 (全部 / 没听过 / 收藏 / 高分) 的 count = 用 target.query 调 /browse/voice/query 的 total
+ *   (不给 order = 随机, 不出 1–2 星; 「高分」按评分筛, 不排除); 系列格数的是系列个数 (= /browse/voice/series?voiceType= 的条数),
+ *   作者 / 标签格数的是人数 / 个数 (= /browse/voice/filter-options 那一组的项数), 它们的 target 不是 query, 见 VoiceHomeTarget。
+ * ⭐ 随机栏目 (shelves): 有哪些、叫什么、抽几个都由服务端定, 每次请求换一组 (seed 原样带回可复现同一组);
+ *   按集的栏目带 all (带着它的 seed 进「全部音声」, 第一页的开头就是栏目里那几集); 「没听完的系列」按系列, 没有 all。
+ * ⛔ 400: voiceType 缺失或不认识; timeZone 不是 IANA 时区名; batch 不在 0–999; seed 长度不在 1–64。
+ * @summary 音声页一次给全 —— 今天的一批、接着听、入口条的数字、随机栏目 (一个库一次请求)
+ */
+export const getVoiceHome = (
+    params: GetVoiceHomeParams,
+ options?: SecondParameter<typeof orvalMutator<VoiceHome>>,) => {
+      return orvalMutator<VoiceHome>(
+      {url: `/api/v2/browse/voice/home`, method: 'GET',
         params
     },
       options);
@@ -866,6 +897,7 @@ export type ListVoiceStudiosResult = NonNullable<Awaited<ReturnType<typeof listV
 export type ShuffleVoiceResult = NonNullable<Awaited<ReturnType<typeof shuffleVoice>>>
 export type QueryVoiceResult = NonNullable<Awaited<ReturnType<typeof queryVoice>>>
 export type GetVoiceFilterOptionsResult = NonNullable<Awaited<ReturnType<typeof getVoiceFilterOptions>>>
+export type GetVoiceHomeResult = NonNullable<Awaited<ReturnType<typeof getVoiceHome>>>
 export type RandomAlbumsResult = NonNullable<Awaited<ReturnType<typeof randomAlbums>>>
 export type ListAlbumArtistsResult = NonNullable<Awaited<ReturnType<typeof listAlbumArtists>>>
 export type GetTodayResult = NonNullable<Awaited<ReturnType<typeof getToday>>>

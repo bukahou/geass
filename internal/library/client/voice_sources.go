@@ -32,10 +32,10 @@ func NewVoiceCatalogClient(baseURL string) *VoiceCatalogClient {
 
 var _ library.VoiceCatalogSource = (*VoiceCatalogClient)(nil)
 
-func (c *VoiceCatalogClient) ListVoiceCatalog(ctx context.Context, voiceType string) ([]library.VoiceEntry, error) {
+func (c *VoiceCatalogClient) ListVoiceCatalog(ctx context.Context, voiceType string) (library.VoiceCatalog, error) {
 	r, err := c.voice.ListCatalog(ctx, connect.NewRequest(&voicev1.ListCatalogRequest{VoiceType: voiceType}))
 	if err != nil {
-		return nil, err
+		return library.VoiceCatalog{}, err
 	}
 	out := make([]library.VoiceEntry, 0, len(r.Msg.GetItems()))
 	for _, e := range r.Msg.GetItems() {
@@ -45,7 +45,11 @@ func (c *VoiceCatalogClient) ListVoiceCatalog(ctx context.Context, voiceType str
 		}
 		out = append(out, ve)
 	}
-	return out, nil
+	series := make([]library.VoiceSeries, 0, len(r.Msg.GetSeries()))
+	for _, g := range r.Msg.GetSeries() {
+		series = append(series, library.VoiceSeries{Name: g.GetName(), Studio: g.GetStudio(), Author: g.GetAuthor(), IDs: g.GetEpisodeIds()})
+	}
+	return library.VoiceCatalog{Entries: out, Series: series}, nil
 }
 
 // VoiceProgressClient 调用者的全部音声播放记录 (history)。

@@ -642,6 +642,7 @@ paths:
             completed = 听完 (听完由 history 按进度判定, 与作品页的 isCompleted 同一个判定)
           · rating 按我的评分: stars5 = 5 星 / stars4Up = 4 星以上 / stars3Up = 3 星以上 / unrated = 没打分
           · duration 时长档, 边界以 filter-options 的 durations 为准 (下限含、上限不含); 时长未知的不落任何一档
+          · durations 时长档多选: 落在其中任一档 (OR); 与 duration 二选一 (/browse/voice/home 的栏目「全部」会用到)
           · favoritesOnly = 只看我收藏了的
         ⭐ 顺序 (order, 不给 = 随机):
           · random 随机: 按 seed 打乱; ⭐ 没选评分档时不出 1–2 星 (选了评分档就按那一档), total 也按排除后的算 ——
@@ -658,7 +659,8 @@ paths:
           每页的 total 按取这一页时的记录重算。
         ⭐ items 的每一项: card (与 /browse/voice 同一种卡片) + myProgress / myRating / isFavorited —— ⛔ 客户端不重排、不自己筛。
         ⛔ 400: voiceType 缺失或不认识; tagIds 与 noTags 同时给、tagIds 超过 20 个或不是正整数; author 为空白或超过 255 字节;
-          order / seriesKind / listenStatus / rating / duration 不认识; seed 用在非随机顺序、长度不在 1–64、与 cursor 里的不同;
+          order / seriesKind / listenStatus / rating / duration / durations[] 不认识; duration 与 durations 同时给; durations 超过 4 个;
+          seed 用在非随机顺序、长度不在 1–64、与 cursor 里的不同;
           limit 不在 1–50; cursor 不是【同一查询】(库 / 条件 / 顺序) 上一页给的 nextCursor (只换 limit 不算换查询)。
       x-read-only: true
       requestBody:
@@ -698,6 +700,61 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/VoiceFilterOptions' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/browse/voice/home:
+    get:
+      operationId: getVoiceHome
+      tags: [browse]
+      summary: 音声页一次给全 —— 今天的一批、接着听、入口条的数字、随机栏目 (一个库一次请求)
+      description: |
+        ⚠️ 需登录 + content:adult (访客 401, 无权限 403)。
+        ⭐ 一个库 (voiceType) 一次请求给全四块; 叫法、数量、档位、默认值都由服务端给, ⛔ 客户端不写死、不自己算、不重排。
+        ⭐ 今天的一批 (today): 同一用户、同一当地日期 (按 timeZone)、同一库、同一 batch ⇒ 同一批。
+          · 「换一批」= 同样的参数、batch + 1 (把响应的 seed 一起带回, 其余三块就不变); 同一天里各批先把没听过的轮一遍才重复, 都用完了从头循环
+          · 挑法: 优先今天开始时没听过的 (今天才听的仍算, 所以听了这一批里的一集, 这一批不会换掉);
+            约三批里有一批混进一集以前听过、你打了 4–5 星的; 没听过的用完了才轮到以前听过的; 你打了 1–2 星的不出
+          · 每批几集按库 (音声 5、喊麦 8), 候选不够时更少; totalDurationSeconds 是这一批的总时长
+          · reason / reasonLabel = 为什么选它 (眉题文字照用)
+        ⭐ 接着听 (continueListening): 这个库里听了一半的, 最近听过在前; all = 进「全部音声」的条件 (原样作为 /browse/voice/query 的请求体)。
+        ⭐ 入口条 (entries): 按集数的格 (全部 / 没听过 / 收藏 / 高分) 的 count = 用 target.query 调 /browse/voice/query 的 total
+          (不给 order = 随机, 不出 1–2 星; 「高分」按评分筛, 不排除); 系列格数的是系列个数 (= /browse/voice/series?voiceType= 的条数),
+          作者 / 标签格数的是人数 / 个数 (= /browse/voice/filter-options 那一组的项数), 它们的 target 不是 query, 见 VoiceHomeTarget。
+        ⭐ 随机栏目 (shelves): 有哪些、叫什么、抽几个都由服务端定, 每次请求换一组 (seed 原样带回可复现同一组);
+          按集的栏目带 all (带着它的 seed 进「全部音声」, 第一页的开头就是栏目里那几集); 「没听完的系列」按系列, 没有 all。
+        ⛔ 400: voiceType 缺失或不认识; timeZone 不是 IANA 时区名; batch 不在 0–999; seed 长度不在 1–64。
+      x-read-only: true
+      parameters:
+        - name: voiceType
+          in: query
+          required: true
+          description: 必填。哪一个库 (audio_drama / hanmai)。
+          schema: { $ref: '#/components/schemas/VoiceType' }
+        - name: timeZone
+          in: query
+          required: false
+          description: |
+            「今天」按哪个时区算 —— IANA 时区名 (如 Asia/Tokyo、America/Los_Angeles), 客户端传设备当前的时区。
+            不传 = Asia/Tokyo。认不出 (含 Local、缩写如 JST) → 400。
+          schema: { type: string, minLength: 1, maxLength: 64, example: Asia/Tokyo }
+        - name: batch
+          in: query
+          required: false
+          description: 今天的第几批, 0 起; 「换一批」= 上一次的 batch + 1 (today.nextBatch)。不传 = 0。
+          schema: { type: integer, minimum: 0, maximum: 999, default: 0 }
+        - name: seed
+          in: query
+          required: false
+          description: |
+            随机栏目的种子, 不透明字符串 —— 原样带回响应里的 seed 即可, ⛔ 客户端不要解析。
+            不传: 服务端生成 (每次打开换一组); 传了: 同一种子 + 同样的记录 ⇒ 同一组栏目 (「换一批」时带回, 栏目就不跟着变)。
+          schema: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoiceHome' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/browse/album/random:
@@ -3800,6 +3857,11 @@ components:
         listenStatus: { $ref: '#/components/schemas/VoiceListenStatus' }
         rating: { $ref: '#/components/schemas/VoiceRatingRange' }
         duration: { $ref: '#/components/schemas/VoiceDurationRange' }
+        durations:
+          type: array
+          description: 时长档多选, 落在其中任一档 (OR); 重复的只算一次。与 duration 二选一 (同时给 → 400)。
+          items: { $ref: '#/components/schemas/VoiceDurationRange' }
+          maxItems: 4
         favoritesOnly:
           type: boolean
           description: true = 只看我收藏了的。false 与不给相同。
@@ -3873,6 +3935,156 @@ components:
         ratings: { $ref: '#/components/schemas/VoiceRatingChoices' }
         durations: { $ref: '#/components/schemas/VoiceDurationChoices' }
         favorites: { $ref: '#/components/schemas/VoiceFavoriteChoice' }
+    VoiceHome:
+      type: object
+      description: 音声页的四块 (/browse/voice/home)。各块的口径见该端点。
+      required: [voiceType, date, timeZone, seed, today, continueListening, entries, shelves]
+      properties:
+        voiceType: { $ref: '#/components/schemas/VoiceType' }
+        date:
+          type: string
+          description: '「今天」的当地日期 YYYY-MM-DD (按 timeZone)。'
+          example: '2026-12-13'
+        timeZone: { type: string, description: '实际用的时区 (IANA 名; 请求没传时是 Asia/Tokyo)。', example: Asia/Tokyo }
+        seed: { type: string, description: '这一次随机栏目的种子; 「换一批」时原样带回, 栏目就不变。' }
+        today: { $ref: '#/components/schemas/VoiceTodayBatch' }
+        continueListening: { $ref: '#/components/schemas/VoiceContinueListening' }
+        entries:
+          type: array
+          description: 入口条, 显示顺序 (全部 · 没听过 · 收藏 · 高分 · 系列 · 作者 · 标签)。
+          items: { $ref: '#/components/schemas/VoiceHomeEntry' }
+        shelves:
+          type: array
+          description: 随机栏目, 显示顺序 (目前最多 3 条; 有内容的才出现)。
+          items: { $ref: '#/components/schemas/VoiceHomeShelf' }
+    VoiceTodayBatch:
+      type: object
+      description: 今天的一批。
+      required: [title, batch, items, totalDurationSeconds]
+      properties:
+        title: { type: string, description: '标题, 如「今天的一批」' }
+        batch: { type: integer, minimum: 0, description: '这一批的序号 (= 请求的 batch)' }
+        nextBatch:
+          type: integer
+          minimum: 1
+          description: '「换一批」时带的 batch; 到上限 (999) 时省略 —— 省略时不显示「换一批」。'
+        items:
+          type: array
+          description: 这一批, 显示顺序 (⛔ 客户端不重排); 候选不够时少于每批的数量, 库里一个都挑不出时为空。
+          items: { $ref: '#/components/schemas/VoiceTodayItem' }
+        totalDurationSeconds: { type: integer, minimum: 0, description: '这一批的总时长 (秒) = 这一批各集的时长之和' }
+    VoiceTodayReason:
+      type: string
+      description: |
+        今天的一批里为什么选它: unplayed = 没听过 · playedToday = 今天才听的 (选它时还没听过) · rated = 以前听过、你打了 4–5 星 ·
+        unfinished = 以前听过没听完 · heardBefore = 以前听过 (后两种是没听过的用完之后才轮到)。显示用 reasonLabel。命名 schema 的理由同 BrowseYearUnit。
+      enum: [unplayed, playedToday, rated, unfinished, heardBefore]
+    VoiceTodayItem:
+      type: object
+      description: 今天的一批里的一集 = 卡片 (标题、作者、时长、系列名与第几集、简介) + 标签 + 我的状态 + 为什么选它。
+      required: [card, isFavorited, tags, reason, reasonLabel]
+      properties:
+        card: { $ref: '#/components/schemas/MediaCard' }
+        myProgress: { $ref: '#/components/schemas/EpisodeProgress' }
+        myRating: { $ref: '#/components/schemas/RatingStars' }
+        isFavorited: { type: boolean }
+        tags:
+          type: array
+          description: 挂的标签 (id 升序); 没挂为空数组。取不到名字的标签不出现。
+          items: { $ref: '#/components/schemas/TagRef' }
+        reason: { $ref: '#/components/schemas/VoiceTodayReason' }
+        reasonLabel: { type: string, description: '眉题文字, 照用 (如「没听过」「你打过 5 星」)' }
+    VoiceContinueListening:
+      type: object
+      description: 接着听 —— 这个库里听了一半的, 最近听过在前。
+      required: [title, items, total, all]
+      properties:
+        title: { type: string, description: '标题, 如「接着听」' }
+        items:
+          type: array
+          description: 前几集 (数量由服务端定); 没有听了一半的时为空数组。每项的 myProgress 必有。
+          items: { $ref: '#/components/schemas/VoiceQueryItem' }
+        total: { type: integer, minimum: 0, description: '听了一半的一共几集 (= 用 all 调 /browse/voice/query 的 total)' }
+        all: { $ref: '#/components/schemas/VoiceQueryInput' }
+    VoiceHomeEntryKey:
+      type: string
+      description: 'all = 全部 · unplayed = 没听过 · favorites = 收藏 · highlyRated = 高分 (4 星以上) · series = 系列 · authors = 作者 · tags = 标签。命名 schema 的理由同 BrowseYearUnit。'
+      enum: [all, unplayed, favorites, highlyRated, series, authors, tags]
+    VoiceHomeEntry:
+      type: object
+      description: '入口条的一格 (拼「全部 584 集」= label + count + measureWord)。count 的口径见 /browse/voice/home。' 
+      required: [key, label, count, measureWord, target]
+      properties:
+        key: { $ref: '#/components/schemas/VoiceHomeEntryKey' }
+        label: { type: string }
+        count: { type: integer, minimum: 0 }
+        measureWord: { type: string, description: '量词: 集数格「集」、系列「个」、作者「位」、标签「个」' }
+        target: { $ref: '#/components/schemas/VoiceHomeTarget' }
+    VoiceHomeTargetKind:
+      type: string
+      description: |
+        点进去去哪: query = 「全部音声」(/browse/voice/query) 带上 query 的条件 ·
+        picker = 「全部音声」并打开 picker 那一维的选择 (选项来自 /browse/voice/filter-options) ·
+        seriesList = 系列清单 (/browse/voice/series?voiceType=)。命名 schema 的理由同 BrowseYearUnit。
+      enum: [query, picker, seriesList]
+    VoiceHomePicker:
+      type: string
+      description: 'author = 作者 (filter-options 的 authors) · tag = 标签 (filter-options 的 tags)。命名 schema 的理由同 BrowseYearUnit。'
+      enum: [author, tag]
+    VoiceHomeTarget:
+      type: object
+      description: 一格 / 一条「全部」点进去去哪。voiceType 恒给 (= 这一页的库)。
+      required: [kind, voiceType]
+      properties:
+        kind: { $ref: '#/components/schemas/VoiceHomeTargetKind' }
+        voiceType: { $ref: '#/components/schemas/VoiceType' }
+        query:
+          description: kind = query 时给 —— 原样作为 /browse/voice/query 的请求体 (第一页; 没有 cursor / limit)。
+          allOf: [{ $ref: '#/components/schemas/VoiceQueryInput' }]
+        picker: { $ref: '#/components/schemas/VoiceHomePicker' }
+    VoiceHomeShelfKind:
+      type: string
+      description: |
+        unplayedShort = 没听过的短音声 · highlyRated = 你打过高分的 · unfinishedSeries = 没听完的系列 ·
+        tag = 某个标签 (前几条不够时补上)。标题用 title。命名 schema 的理由同 BrowseYearUnit。
+      enum: [unplayedShort, highlyRated, unfinishedSeries, tag]
+    VoiceHomeShelf:
+      type: object
+      description: 一条随机栏目。按集的栏目用 items, 「没听完的系列」用 series (另一个为空数组)。
+      required: [kind, title, items, series, total]
+      properties:
+        kind: { $ref: '#/components/schemas/VoiceHomeShelfKind' }
+        title: { type: string, description: '标题, 照用 (如「没听过 · 30 分钟以内」)' }
+        items:
+          type: array
+          description: 按集的栏目抽出的几集 (= 用 all 调 /browse/voice/query 第一页的开头); 系列栏目为空数组。
+          items: { $ref: '#/components/schemas/VoiceQueryItem' }
+        series:
+          type: array
+          description: 「没听完的系列」抽出的几个系列; 别的栏目为空数组。
+          items: { $ref: '#/components/schemas/VoiceSeriesProgress' }
+        total: { type: integer, minimum: 0, description: '符合这条栏目的一共几集 (系列栏目: 几个系列)' }
+        all:
+          description: 「全部」点进去去哪; 省略 = 这条栏目没有「全部」(目前只有「没听完的系列」)。
+          allOf: [{ $ref: '#/components/schemas/VoiceHomeTarget' }]
+    VoiceSeriesProgress:
+      type: object
+      description: 一个系列 + 我听到哪 (听了几集 / 共几集、各集是否听完)。
+      required: [name, completedCount, episodeCount, episodes]
+      properties:
+        name: { type: string, description: 系列名 }
+        author: { type: string, description: '第一集的作者 (原样的拼接串, ⛔ 客户端不切分); 没有就省略' }
+        studio: { type: string, description: '出品方; 没有就省略' }
+        completedCount: { type: integer, minimum: 0, description: '听完了几集 (听完由 history 判定)' }
+        episodeCount: { type: integer, minimum: 2, description: '一共几集' }
+        nextMediaId:
+          type: integer
+          format: int64
+          description: 接着听哪一集 (按集的顺序第一集没听完的); 都听完时省略。
+        episodes:
+          type: array
+          description: 各集, 顺序同作品页「同一系列」; 每项的 myProgress 有无 / isCompleted 即「是否听完」。
+          items: { $ref: '#/components/schemas/VoiceQueryItem' }
     VoiceOrderOption:
       type: object
       required: [key, label]

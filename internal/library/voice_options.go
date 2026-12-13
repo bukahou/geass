@@ -13,16 +13,9 @@ import (
 // ⭐ 标签与作者的「有哪些」按这一库全部各集算 (不受默认顺序的排除影响), 部数可以是 0:
 // 否则全是低分的那个标签会从筛选条上消失, 换成别的顺序时也选不到它。
 func voiceFilterOptions(voiceType string, rows []voiceRow) *libraryv1.GetVoiceFilterOptionsResponse {
-	def := voiceOrders[0]
 	count := func(c VoiceCriteria) int32 {
 		c.VoiceType = voiceType
-		var n int32
-		for _, r := range rows {
-			if c.admits(r, def) {
-				n++
-			}
-		}
-		return n
+		return int32(countByDefaultOrder(rows, c))
 	}
 
 	out := &libraryv1.GetVoiceFilterOptionsResponse{
@@ -30,16 +23,7 @@ func voiceFilterOptions(voiceType string, rows []voiceRow) *libraryv1.GetVoiceFi
 		Orders: append([]libraryv1.VoiceOrder(nil), voiceOrders...),
 	}
 
-	tagSet := map[int64]bool{}
-	authorSet := map[string]bool{}
-	for _, r := range rows {
-		for _, t := range r.TagIDs {
-			tagSet[t] = true
-		}
-		for _, a := range r.Authors {
-			authorSet[a] = true
-		}
-	}
+	tagSet, authorSet := voiceDimensionSets(rows)
 	for t := range tagSet {
 		out.Tags = append(out.Tags, &libraryv1.VoiceTagCount{TagId: t, Count: count(VoiceCriteria{TagIDs: []int64{t}})})
 	}
@@ -79,4 +63,32 @@ func voiceFilterOptions(voiceType string, rows []voiceRow) *libraryv1.GetVoiceFi
 	}
 	out.FavoriteCount = count(VoiceCriteria{FavoritesOnly: true})
 	return out
+}
+
+// countByDefaultOrder 只用条件 c、按默认顺序 (voiceOrders[0]) 时列表的 total —— 筛选项的部数与音声页入口条的数字都用它。
+func countByDefaultOrder(rows []voiceRow, c VoiceCriteria) int {
+	def := voiceOrders[0]
+	n := 0
+	for _, r := range rows {
+		if c.admits(r, def) {
+			n++
+		}
+	}
+	return n
+}
+
+// voiceDimensionSets 这一库在用的标签与作者 (按全部各集算, 不受默认顺序的排除影响) ——
+// 筛选项列出的就是这两组, 音声页入口条的「作者 / 标签」个数也数它们。
+func voiceDimensionSets(rows []voiceRow) (map[int64]bool, map[string]bool) {
+	tagSet := map[int64]bool{}
+	authorSet := map[string]bool{}
+	for _, r := range rows {
+		for _, t := range r.TagIDs {
+			tagSet[t] = true
+		}
+		for _, a := range r.Authors {
+			authorSet[a] = true
+		}
+	}
+	return tagSet, authorSet
 }

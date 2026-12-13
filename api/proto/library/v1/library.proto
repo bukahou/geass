@@ -51,6 +51,10 @@ service LibraryService {
   // 都需要调用者 (缺 ⇒ unauthenticated); 素材取不到 ⇒ 整个失败 (⛔ 不拿缺了个人记录的结果冒充)。
   rpc QueryVoices(QueryVoicesRequest) returns (QueryVoicesResponse);
   rpc GetVoiceFilterOptions(GetVoiceFilterOptionsRequest) returns (GetVoiceFilterOptionsResponse);
+  // GetVoiceHome 音声页一次给全: 今天的一批、接着听、入口条的数字、随机栏目。
+  // ⭐ 挑选、计数与栏目的规则只在本服务, 素材同 QueryVoices (三路, 一路取不到整个失败);
+  // 入口条与栏目「全部」给的是 QueryVoices 的条件, 各数字 = 用那个条件调 QueryVoices 的 total (同一个判定函数)。
+  rpc GetVoiceHome(GetVoiceHomeRequest) returns (GetVoiceHomeResponse);
 }
 
 // MediaRef 作品坐标。mediaType 走应用层白名单, 与 favorite / history 同一套取值。
@@ -281,6 +285,8 @@ message VoiceFilter {
   VoiceDurationRange duration = 8;
   // 只看收藏了的。
   bool favorites_only = 9;
+  // 时长落在其中任一档 (多选 OR; 重复的只算一次)。与 duration 同时给 ⇒ invalid_argument; 不给 = 不加这个条件。
+  repeated VoiceDurationRange durations = 10;
 }
 
 message QueryVoicesRequest {
@@ -373,4 +379,175 @@ message GetVoiceFilterOptionsResponse {
   repeated VoiceDurationRangeOption durations = 9;
   // 只看收藏。
   int32 favorite_count = 10;
+}
+
+// ---- 音声页 (GetVoiceHome) ----
+
+message GetVoiceHomeRequest {
+  // 必填, 同 VoiceFilter.voice_type。
+  string voice_type = 1;
+  // 「今天」按哪个时区算 (IANA 名, 如 Asia/Tokyo); 空串 = Asia/Tokyo; 认不出 (含 Local) ⇒ invalid_argument。
+  string time_zone = 2;
+  // 今天的第几批 (0 起; 「换一批」= +1); 0–999, 其余 ⇒ invalid_argument。
+  int32 batch = 3;
+  // 随机栏目的种子 (1–64 字节): 给了 ⇒ 栏目按它抽 (同一种子 + 同样的记录 ⇒ 同一组); 不给 ⇒ 本服务生成。
+  optional string seed = 4;
+}
+
+// VoiceTodayReason 今天的一批里为什么选它 (按选它的那一池)。
+enum VoiceTodayReason {
+  VOICE_TODAY_REASON_UNSPECIFIED = 0;
+  // 没有播放记录。
+  VOICE_TODAY_REASON_UNPLAYED = 1;
+  // 今天 (按请求的时区) 才有的播放记录: 仍按「今天开始时没听过」留在原位, 一批不因为听了一集而换掉。
+  VOICE_TODAY_REASON_PLAYED_TODAY = 2;
+  // 今天以前听过、我打了 4–5 星 (星数见 item.my_rating)。
+  VOICE_TODAY_REASON_RATED = 3;
+  // 今天以前听过、没听完 (没听过的不够时的退路)。
+  VOICE_TODAY_REASON_UNFINISHED = 4;
+  // 今天以前听过、听完了 (没听过的不够时的退路)。
+  VOICE_TODAY_REASON_HEARD_BEFORE = 5;
+}
+
+message VoiceTodayItem {
+  VoiceItem item = 1;
+  // 挂的标签 id, 升序 (名字由网关查)。
+  repeated int64 tag_ids = 2;
+  VoiceTodayReason reason = 3;
+}
+
+message VoiceTodayBatch {
+  // 这一批的序号 (= 请求的 batch)。
+  int32 batch = 1;
+  // 这一批 (顺序即显示顺序); 候选不够时少于每批的数量, 一个都没有时为空。
+  repeated VoiceTodayItem items = 2;
+  // 这一批的总时长 (秒, 各集时长之和; 时长未知的按 0)。
+  int64 total_duration_sec = 3;
+  // 还能不能「换一批」(batch 没到上限)。
+  bool has_next = 4;
+}
+
+// VoiceQueryTarget 进「全部音声」时带的条件 —— 原样作为 QueryVoices 的 filter / order / seed。
+message VoiceQueryTarget {
+  VoiceFilter filter = 1;
+  // 零值 = 默认顺序 (随机)。
+  VoiceOrder order = 2;
+  // 随机顺序时给: 带着它进「全部音声」, 第一页的开头就是栏目里那几集。
+  optional string seed = 3;
+}
+
+// VoiceHomeTargetKind 点进去去哪。
+enum VoiceHomeTargetKind {
+  VOICE_HOME_TARGET_KIND_UNSPECIFIED = 0;
+  // 「全部音声」带上 query 的条件。
+  VOICE_HOME_TARGET_KIND_QUERY = 1;
+  // 「全部音声」并打开某一维的选择 (picker)。
+  VOICE_HOME_TARGET_KIND_PICKER = 2;
+  // 系列清单 (/browse/voice/series 这一库)。
+  VOICE_HOME_TARGET_KIND_SERIES_LIST = 3;
+}
+
+// VoiceHomePicker 「全部音声」里要打开的那一维选择 (选项同 GetVoiceFilterOptions 的那一组)。
+enum VoiceHomePicker {
+  VOICE_HOME_PICKER_UNSPECIFIED = 0;
+  VOICE_HOME_PICKER_AUTHOR = 1;
+  VOICE_HOME_PICKER_TAG = 2;
+}
+
+message VoiceHomeTarget {
+  VoiceHomeTargetKind kind = 1;
+  // kind = QUERY 时给。
+  VoiceQueryTarget query = 2;
+  // kind = PICKER 时给。
+  VoiceHomePicker picker = 3;
+}
+
+message VoiceContinue {
+  // 没听完的, 最近听过在前 (= target 的条件调 QueryVoices 的前几集)。
+  repeated VoiceItem items = 1;
+  // 没听完的一共几集 (= 用 all 的条件调 QueryVoices 的 total)。
+  int64 total = 2;
+  VoiceQueryTarget all = 3;
+}
+
+// VoiceHomeEntryKey 入口条的一格。
+enum VoiceHomeEntryKey {
+  VOICE_HOME_ENTRY_KEY_UNSPECIFIED = 0;
+  VOICE_HOME_ENTRY_KEY_ALL = 1;
+  VOICE_HOME_ENTRY_KEY_UNPLAYED = 2;
+  VOICE_HOME_ENTRY_KEY_FAVORITES = 3;
+  // 我打了 4 星以上的。
+  VOICE_HOME_ENTRY_KEY_HIGHLY_RATED = 4;
+  // 系列个数 (不是集数)。
+  VOICE_HOME_ENTRY_KEY_SERIES = 5;
+  // 作者人数。
+  VOICE_HOME_ENTRY_KEY_AUTHORS = 6;
+  // 标签个数。
+  VOICE_HOME_ENTRY_KEY_TAGS = 7;
+}
+
+message VoiceHomeEntry {
+  VoiceHomeEntryKey key = 1;
+  // 集数格 = 用 target.query 调 QueryVoices 的 total; 系列格 = 系列清单的条数; 作者 / 标签格 = GetVoiceFilterOptions 那一组的项数。
+  int64 count = 2;
+  VoiceHomeTarget target = 3;
+}
+
+// VoiceHomeShelfKind 随机栏目的种类。
+enum VoiceHomeShelfKind {
+  VOICE_HOME_SHELF_KIND_UNSPECIFIED = 0;
+  // 没听过、时长不超过 max_duration_sec 的。
+  VOICE_HOME_SHELF_KIND_UNPLAYED_SHORT = 1;
+  // 我打了 4 星以上的 (有才出现)。
+  VOICE_HOME_SHELF_KIND_HIGHLY_RATED = 2;
+  // 开始听了但没听完的系列 (有才出现; 按系列)。
+  VOICE_HOME_SHELF_KIND_UNFINISHED_SERIES = 3;
+  // 某个标签 (栏目不足时补上, 标签见 tag_id)。
+  VOICE_HOME_SHELF_KIND_TAG = 4;
+}
+
+// VoiceSeriesProgress 一个系列 + 我听到哪。
+message VoiceSeriesProgress {
+  string name = 1;
+  // 出品方; 没有为空串。
+  string studio = 2;
+  // 第一集的作者串 (原样)。
+  string author = 3;
+  // 各集 + 我的状态, 顺序同作品页「同一系列」。
+  repeated VoiceItem episodes = 4;
+  // 听完了几集 (「听完」由 history 判定)。
+  int32 completed_count = 5;
+  // 接着听哪一集: 按顺序第一集没听完的; 0 = 没有。
+  int64 next_media_id = 6;
+}
+
+message VoiceHomeShelf {
+  VoiceHomeShelfKind kind = 1;
+  // 按集的栏目: 抽出的几集 (= all 的条件调 QueryVoices 的第一页开头); 系列栏目为空。
+  repeated VoiceItem items = 2;
+  // 系列栏目: 抽出的几个系列; 别的栏目为空。
+  repeated VoiceSeriesProgress series = 3;
+  // 符合这个栏目的一共几集 (系列栏目: 几个系列)。
+  int64 total = 4;
+  // 「全部」进哪里; 缺失 = 这个栏目没有「全部」。
+  VoiceHomeTarget all = 5;
+  // kind = TAG 时: 哪个标签。
+  int64 tag_id = 6;
+  // kind = UNPLAYED_SHORT 时: 时长上限 (秒, 不含)。叫法由网关按它格式化。
+  int32 max_duration_sec = 7;
+}
+
+message GetVoiceHomeResponse {
+  // 「今天」的当地日期 YYYY-MM-DD。
+  string date = 1;
+  // 实际用的时区 (IANA 名)。
+  string time_zone = 2;
+  // 这一次随机栏目的种子 (原样带回可复现同一组)。
+  string seed = 3;
+  VoiceTodayBatch today = 4;
+  VoiceContinue continue_listening = 5;
+  // 入口条, 显示顺序。
+  repeated VoiceHomeEntry entries = 6;
+  // 随机栏目, 显示顺序。
+  repeated VoiceHomeShelf shelves = 7;
 }

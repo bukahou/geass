@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -29,15 +30,16 @@ const (
 	voiceCursorVersion = 1
 )
 
-// VoiceQueryService 音声组合筛选: 取三路素材 → 合并 → 筛 → 排 → 键集分页。
+// VoiceQueryService 音声组合筛选与音声页: 取三路素材 → 合并 → 筛 → 排 → 键集分页 / 挑选。
 type VoiceQueryService struct {
 	src     VoiceSources
 	newSeed func() string
+	now     func() time.Time
 }
 
-// NewVoiceQueryService 构造组合筛选。
+// NewVoiceQueryService 构造组合筛选与音声页。
 func NewVoiceQueryService(src VoiceSources) *VoiceQueryService {
-	return &VoiceQueryService{src: src, newSeed: rand.Text}
+	return &VoiceQueryService{src: src, newSeed: rand.Text, now: time.Now}
 }
 
 func badVoiceQuery(format string, args ...any) error {
@@ -87,6 +89,21 @@ func criteriaOf(f *libraryv1.VoiceFilter) (VoiceCriteria, error) {
 			return VoiceCriteria{}, badVoiceQuery("duration 不认识: %d", c.Duration)
 		}
 	}
+	if len(f.GetDurations()) > len(voiceDurationRanges) {
+		return VoiceCriteria{}, badVoiceQuery("durations 最多 %d 个, 收到 %d 个", len(voiceDurationRanges), len(f.GetDurations()))
+	}
+	for _, d := range f.GetDurations() {
+		if _, ok := durationRangeOf(d); !ok {
+			return VoiceCriteria{}, badVoiceQuery("durations 里有不认识的档: %d", d)
+		}
+		if !slices.Contains(c.Durations, d) {
+			c.Durations = append(c.Durations, d)
+		}
+	}
+	slices.Sort(c.Durations)
+	if len(c.Durations) > 0 && c.Duration != libraryv1.VoiceDurationRange_VOICE_DURATION_RANGE_UNSPECIFIED {
+		return VoiceCriteria{}, badVoiceQuery("duration 与 durations 不能同时给")
+	}
 	return c, nil
 }
 
@@ -101,6 +118,14 @@ func (c VoiceCriteria) digest(order libraryv1.VoiceOrder) string {
 		c.SeriesKind.String(), c.ListenStatus.String(), c.Rating.String(), c.Duration.String(),
 		strconv.FormatBool(c.FavoritesOnly), order.String(),
 	}, "|")
+	// 多选时长档追加在末尾, 只在给了时出现: 不带它的查询摘要与加这个条件之前相同 (翻页途中的游标不失效)。
+	if len(c.Durations) > 0 {
+		ds := make([]string, len(c.Durations))
+		for i, d := range c.Durations {
+			ds[i] = d.String()
+		}
+		canon += "|durations=" + strings.Join(ds, ",")
+	}
 	sum := sha256.Sum256([]byte(canon))
 	return hex.EncodeToString(sum[:8])
 }
@@ -185,17 +210,7 @@ func (s *VoiceQueryService) QueryVoices(ctx context.Context, req *libraryv1.Quer
 	if err != nil {
 		return nil, err
 	}
-	type keyed struct {
-		row voiceRow
-		key voiceSortKey
-	}
-	var list []keyed
-	for _, r := range rows {
-		if c.admits(r, order) {
-			list = append(list, keyed{r, sortKeyOf(order, seed, r)})
-		}
-	}
-	sort.Slice(list, func(i, j int) bool { return list[i].key.less(list[j].key) })
+	list := admittedSorted(rows, c, order, seed)
 
 	start := 0
 	if cur != nil {
@@ -213,6 +228,24 @@ func (s *VoiceQueryService) QueryVoices(ctx context.Context, req *libraryv1.Quer
 		}
 	}
 	return resp, nil
+}
+
+// keyedRow 列表里的一行与它的排序键。
+type keyedRow struct {
+	row voiceRow
+	key voiceSortKey
+}
+
+// admittedSorted 符合条件、不被这个顺序排除的各行, 按顺序排好 —— 列表与音声页的「前几集」都走它。
+func admittedSorted(rows []voiceRow, c VoiceCriteria, order libraryv1.VoiceOrder, seed string) []keyedRow {
+	var list []keyedRow
+	for _, r := range rows {
+		if c.admits(r, order) {
+			list = append(list, keyedRow{r, sortKeyOf(order, seed, r)})
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].key.less(list[j].key) })
+	return list
 }
 
 // seedOf 随机顺序的种子: cursor 里的 > 请求给的 > 新生成; 两者都有且不同 → 不合法。别的顺序不收种子。
@@ -261,16 +294,32 @@ func (s *VoiceQueryService) GetVoiceFilterOptions(ctx context.Context, voiceType
 	return voiceFilterOptions(voiceType, rows), nil
 }
 
+// voiceData 一次请求取到的全部素材: 这一库的各行 (目录 × 我的记录) + 系列清单 + 我的全部音声记录 (系列里别的库的集要用)。
+type voiceData struct {
+	rows     []voiceRow
+	series   []VoiceSeries
+	progress map[int64]*VoiceProgress
+	marks    VoiceMarks
+}
+
 // load 三路素材并发取, 一路失败整个失败。
 func (s *VoiceQueryService) load(ctx context.Context, voiceType string) ([]voiceRow, error) {
+	d, err := s.loadData(ctx, voiceType)
+	if err != nil {
+		return nil, err
+	}
+	return d.rows, nil
+}
+
+func (s *VoiceQueryService) loadData(ctx context.Context, voiceType string) (voiceData, error) {
 	var (
-		entries  []VoiceEntry
+		catalog  VoiceCatalog
 		progress []VoiceProgress
 		marks    VoiceMarks
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) {
-		entries, err = s.src.Catalog.ListVoiceCatalog(gctx, voiceType)
+		catalog, err = s.src.Catalog.ListVoiceCatalog(gctx, voiceType)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -282,7 +331,10 @@ func (s *VoiceQueryService) load(ctx context.Context, voiceType string) ([]voice
 		return err
 	})
 	if err := g.Wait(); err != nil {
-		return nil, err
+		return voiceData{}, err
 	}
-	return joinVoiceRows(entries, progress, marks), nil
+	return voiceData{
+		rows: joinVoiceRows(catalog.Entries, progress, marks), series: catalog.Series,
+		progress: progressByID(progress), marks: marks,
+	}, nil
 }
