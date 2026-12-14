@@ -88,14 +88,14 @@ func TestVoiceQuery_契约层面的取值不合法直接400(t *testing.T) {
 	lib := &fakeVoiceLib{}
 	h := &Handler{lib: lib}
 	cases := map[string]*api.VoiceQueryInput{
-		"库不认识":   {VoiceType: "nope"},
-		"库没给":    {},
-		"顺序不认识":  {VoiceType: api.VoiceTypeAudioDrama, Order: ptr(api.VoiceQueryOrder("hot"))},
-		"系列不认识":  {VoiceType: api.VoiceTypeAudioDrama, SeriesKind: ptr(api.VoiceSeriesKind("x"))},
-		"状态不认识":  {VoiceType: api.VoiceTypeAudioDrama, ListenStatus: ptr(api.VoiceListenStatus("x"))},
-		"评分档不认识": {VoiceType: api.VoiceTypeAudioDrama, Rating: ptr(api.VoiceRatingRange("x"))},
-		"时长档不认识": {VoiceType: api.VoiceTypeAudioDrama, Duration: ptr(api.VoiceDurationRange("x"))},
-		"作者空白":   {VoiceType: api.VoiceTypeAudioDrama, Author: ptr("  ")},
+		"库不认识":    {VoiceType: "nope"},
+		"库没给":     {},
+		"顺序不认识":   {VoiceType: api.VoiceTypeAudioDrama, Order: ptr(api.VoiceQueryOrder("hot"))},
+		"系列不认识":   {VoiceType: api.VoiceTypeAudioDrama, SeriesKind: ptr(api.VoiceSeriesKind("x"))},
+		"状态不认识":   {VoiceType: api.VoiceTypeAudioDrama, ListenStatus: ptr(api.VoiceListenStatus("x"))},
+		"评分档不认识":  {VoiceType: api.VoiceTypeAudioDrama, Rating: ptr(api.VoiceRatingRange("x"))},
+		"时长档不认识":  {VoiceType: api.VoiceTypeAudioDrama, Duration: ptr(api.VoiceDurationRange("x"))},
+		"作者空白":    {VoiceType: api.VoiceTypeAudioDrama, Author: ptr("  ")},
 		"limit 0": {VoiceType: api.VoiceTypeAudioDrama, Limit: ptr(0)},
 	}
 	for name, body := range cases {
@@ -192,10 +192,10 @@ func (f fakeVoiceTagNames) ListByIDs(context.Context, *connect.Request[tagv1.Lis
 func voiceOptionsFixture() *libraryv1.GetVoiceFilterOptionsResponse {
 	return &libraryv1.GetVoiceFilterOptionsResponse{
 		Total: 12, Orders: []libraryv1.VoiceOrder{libraryv1.VoiceOrder_VOICE_ORDER_RANDOM, libraryv1.VoiceOrder_VOICE_ORDER_LAST_PLAYED_DESC},
-		Tags:          []*libraryv1.VoiceTagCount{{TagId: 5, Count: 3}, {TagId: 6, Count: 0}},
-		UntaggedCount: 2,
-		Authors:       []*libraryv1.VoiceAuthorCount{{Name: "小烟", Count: 4}},
-		SeriesKinds:   []*libraryv1.VoiceSeriesKindCount{{Kind: libraryv1.VoiceSeriesKind_VOICE_SERIES_KIND_IN_SERIES, Count: 5}},
+		Tags:           []*libraryv1.VoiceTagCount{{TagId: 5, Count: 3}, {TagId: 6, Count: 0}},
+		UntaggedCount:  2,
+		Authors:        []*libraryv1.VoiceAuthorCount{{Name: "小烟", Count: 4}},
+		SeriesKinds:    []*libraryv1.VoiceSeriesKindCount{{Kind: libraryv1.VoiceSeriesKind_VOICE_SERIES_KIND_IN_SERIES, Count: 5}},
 		ListenStatuses: []*libraryv1.VoiceListenStatusCount{{Status: libraryv1.VoiceListenStatus_VOICE_LISTEN_STATUS_COMPLETED, Count: 1}},
 		Ratings:        []*libraryv1.VoiceRatingRangeCount{{Range: libraryv1.VoiceRatingRange_VOICE_RATING_RANGE_UNRATED, Count: 7}},
 		Durations: []*libraryv1.VoiceDurationRangeOption{

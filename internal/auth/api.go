@@ -11,6 +11,7 @@ import (
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
 	"github.com/bukahou/geass/internal/auth/jwt"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // API 是 AuthService 的 gRPC handler 层。
@@ -19,7 +20,7 @@ import (
 //   - jwt.ErrInvalidToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_INVALID}
 //   - jwt.ErrExpiredToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_EXPIRED}
 //   - claims 转 proto.Struct 失败 → CodeInvalidArgument (400)
-//   - 其他 → CodeInternal (500)
+//   - 其他 → CodeInternal (500; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc Service
 }
@@ -37,7 +38,7 @@ func (a *API) Sign(ctx context.Context, req *connect.Request[authv1.SignRequest]
 
 	result, err := a.svc.Sign(ctx, claims, ttl)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	claimsProto, err := claimsToProto(result.Claims)
@@ -63,7 +64,7 @@ func (a *API) Verify(ctx context.Context, req *connect.Request[authv1.VerifyRequ
 		return nil, verifyFailure(err, authv1.VerifyFailure_REASON_INVALID)
 	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	claimsProto, err := claimsToProto(result.Claims)
@@ -81,8 +82,10 @@ func (a *API) Verify(ctx context.Context, req *connect.Request[authv1.VerifyRequ
 
 // ============ 错误辅助 ============
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	return rpcerror.Internal(ctx, err)
 }
 
 func invalidArg(err error) error {

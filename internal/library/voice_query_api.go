@@ -17,7 +17,7 @@ func (a *API) QueryVoices(ctx context.Context, req *connect.Request[libraryv1.Qu
 	}
 	resp, err := a.voice.QueryVoices(ctx, req.Msg)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(resp), nil
 }
@@ -28,7 +28,7 @@ func (a *API) GetVoiceFilterOptions(ctx context.Context, req *connect.Request[li
 	}
 	resp, err := a.voice.GetVoiceFilterOptions(ctx, req.Msg.GetVoiceType())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(resp), nil
 }
@@ -40,7 +40,7 @@ func (a *API) GetVoiceHome(ctx context.Context, req *connect.Request[libraryv1.G
 	}
 	resp, err := a.voice.GetVoiceHome(ctx, uid.String(), req.Msg)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(resp), nil
 }

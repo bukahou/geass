@@ -39,16 +39,20 @@ SHARED = ["pkg/*", "go.mod", "go.sum", "deploy/docker/*", ".github/workflows/rel
 CARD_RULES = ["internal/cardmeta/*", "internal/mediatitle/*", "internal/namelist/*"]
 
 # 服务 → (是否吃 SHARED, 自己的路径)。fnmatch 的 * 跨目录匹配, 所以 "cmd/auth/*" 覆盖整棵子树。
+# ⭐ 以 `go list -deps ./cmd/<服务>` 为准: test_plan_release.py 逐个服务核对 (依赖到的包都在规则里、
+#    自己的规则都对应实际依赖), 新增 import 后规则没跟上, 测试会红。
 FILTERS: dict[str, tuple[bool, list[str]]] = {
     "auth": (True, ["cmd/auth/*", "internal/auth/*", "gen/auth/*"]),
-    "user": (True, ["cmd/user/*", "internal/user/*", "gen/user/*"]),
+    # user 登录时调 auth 签 token, 编译期依赖 gen/auth
+    "user": (True, ["cmd/user/*", "internal/user/*", "gen/user/*", "gen/auth/*"]),
     "media": (True, ["cmd/media/*", "internal/media/*", "gen/media/*", "internal/namelist/*"]),
-    # mediaclient 是 history / favorite / library 共用的拼作品信息门面, 改它三个服务都要重建;
-    # 漏了的后果是只有一个服务拿到新版本, 三者行为不一致时很难想到是这里。
+    # mediaclient 是 history / favorite 共用的拼作品信息门面 (经它依赖 gen/media), 改它两个服务都要重建;
+    # 漏了的后果是只有一个服务拿到新版本, 两者行为不一致时很难想到是这里。
     # cardmeta / mediatitle / namelist 是 mediaclient 与网关卡片共用的卡片字段规则 (go list -deps 可查), 同理。
-    "history": (True, ["cmd/history/*", "internal/history/*", "gen/history/*", "internal/mediaclient/*", *CARD_RULES]),
-    "favorite": (True, ["cmd/favorite/*", "internal/favorite/*", "gen/favorite/*", "internal/mediaclient/*", *CARD_RULES]),
-    "library": (True, ["cmd/library/*", "internal/library/*", "gen/library/*", "internal/mediaclient/*"]),
+    "history": (True, ["cmd/history/*", "internal/history/*", "gen/history/*", "gen/media/*", "internal/mediaclient/*", *CARD_RULES]),
+    "favorite": (True, ["cmd/favorite/*", "internal/favorite/*", "gen/favorite/*", "gen/media/*", "internal/mediaclient/*", *CARD_RULES]),
+    # library 自己的 client 直接调 media / history / favorite (不经 mediaclient)
+    "library": (True, ["cmd/library/*", "internal/library/*", "gen/library/*", "gen/media/*", "gen/history/*", "gen/favorite/*"]),
     "admin": (True, ["cmd/admin/*", "internal/admin/*", "gen/admin/*"]),
     # gateway 是 BFF, 编译期依赖全部下游的 gen 包与自己的 gen/openapi;
     # gen/openapi 只有它消费, 所以不放进 SHARED (否则改 OpenAPI 会重建全部 Go 服务)。

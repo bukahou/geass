@@ -102,7 +102,7 @@ func Test片单归属_私密类型与半套参数拒绝(t *testing.T) {
 	}
 	h := &Handler{lib: &recordingLib{}}
 	for name, p := range map[string]api.ListCollectionsParams{
-		"只给类型": {MediaType: ptrMT(api.MediaTypeAnime)},
+		"只给类型":  {MediaType: ptrMT(api.MediaTypeAnime)},
 		"只给 id": {MediaId: ptrID(1)},
 	} {
 		if _, err := h.ListCollections(ctx, api.ListCollectionsRequestObject{Params: p}); connect.CodeOf(err) != connect.CodeInvalidArgument {

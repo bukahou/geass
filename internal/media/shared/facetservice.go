@@ -97,9 +97,9 @@ func TagCountsWithImages(ctx context.Context, r TagPickReader, limit int, images
 }
 
 // FacetRPCError 维度统计 RPC 的错误映射: 不支持的维度 / 不认识的顺序 → InvalidArgument, 其余交给 internal。
-func FacetRPCError(err error, internal func(error) error) error {
+func FacetRPCError(ctx context.Context, err error, internal func(context.Context, error) error) error {
 	if errors.Is(err, ErrDimUnsupported) || errors.Is(err, ErrTagIDsRequired) || errors.Is(err, ErrFacetOrderUnknown) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return internal(err)
+	return internal(ctx, err)
 }

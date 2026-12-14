@@ -89,14 +89,21 @@ func TestInitEndToEnd(t *testing.T) {
 	}
 
 	// ① resource 上必须有 service.name (平台侧的 ServiceName 列由它来)
-	var serviceName string
+	var serviceName, gotVersion string
 	for _, attr := range resourceLogs[0].GetResource().GetAttributes() {
-		if attr.GetKey() == "service.name" {
+		switch attr.GetKey() {
+		case "service.name":
 			serviceName = attr.GetValue().GetStringValue()
+		case "service.version":
+			gotVersion = attr.GetValue().GetStringValue()
 		}
 	}
 	if serviceName != "geass-test" {
 		t.Errorf("resource service.name = %q, 期望 geass-test", serviceName)
+	}
+	// 测试二进制没经 -ldflags -X 写入版本: 一眼看得出的 unknown, 不冒充版本
+	if gotVersion != "unknown" {
+		t.Errorf("resource service.version = %q, 期望 unknown", gotVersion)
 	}
 
 	// ② 日志本体与契约字段
@@ -131,6 +138,44 @@ func TestInitEndToEnd(t *testing.T) {
 	}
 }
 
+// ⭐ service.version 取构建时写入的版本号 (镜像标签), 与追踪、日志共用同一个 resource。
+func TestInitServiceVersionFromBuild(t *testing.T) {
+	collector, addr := startFakeCollector(t)
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://"+addr)
+	t.Setenv("OTEL_SERVICE_NAME", "geass-test")
+
+	prevVersion := serviceVersion
+	serviceVersion = "dev-abc1234" // 相当于 -ldflags "-X .../pkg/otel.serviceVersion=dev-abc1234"
+	t.Cleanup(func() { serviceVersion = prevVersion })
+	restore := slog.Default()
+	t.Cleanup(func() { slog.SetDefault(restore) })
+
+	shutdown, err := Init(context.Background())
+	if err != nil {
+		t.Fatalf("Init 失败: %v", err)
+	}
+	slog.Info("版本检查")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := shutdown(ctx); err != nil {
+		t.Fatalf("shutdown 失败: %v", err)
+	}
+
+	resourceLogs := collector.all()
+	if len(resourceLogs) == 0 {
+		t.Fatal("Collector 未收到日志")
+	}
+	var got string
+	for _, attr := range resourceLogs[0].GetResource().GetAttributes() {
+		if attr.GetKey() == "service.version" {
+			got = attr.GetValue().GetStringValue()
+		}
+	}
+	if got != "dev-abc1234" {
+		t.Errorf("resource service.version = %q, 期望 dev-abc1234", got)
+	}
+}
+
 // TestInitNoEndpointStillSetsDefault 验证 no-op 分支也接管 slog 默认 logger。
 //
 // 这一点容易漏: 若 no-op 分支直接 return 而不 SetDefault, 本地开发就会退回
@@ -138,6 +183,7 @@ func TestInitEndToEnd(t *testing.T) {
 // 不再自己设置了, 没人兜底。
 func TestInitNoEndpointStillSetsDefault(t *testing.T) {
 	os.Unsetenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+	buf := captureStdout(t)
 
 	restore := slog.Default()
 	t.Cleanup(func() { slog.SetDefault(restore) })
@@ -153,8 +199,11 @@ func TestInitNoEndpointStillSetsDefault(t *testing.T) {
 		t.Errorf("no-op shutdown 不应出错: %v", err)
 	}
 
-	// 默认 logger 必须是 JSON handler (而非 slog 内置 text)
-	if _, ok := slog.Default().Handler().(*slog.JSONHandler); !ok {
-		t.Errorf("no-op 分支未设置 JSON handler, 实际类型 %T", slog.Default().Handler())
+	// 默认 logger 必须输出 JSON (而非 slog 内置 text): 看输出, 不看类型
+	// (stdout handler 外面还套着位置与 trace 字段的两层)。
+	slog.Info("格式检查", "port", 9002)
+	lines := stdoutLines(t, buf) // 每行都必须是合法 JSON
+	if m := lines[len(lines)-1]; m["msg"] != "格式检查" || m["level"] != "INFO" {
+		t.Errorf("输出内容不对: %v", lines)
 	}
 }

@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"testing"
@@ -68,7 +69,7 @@ func Test最近更新的顺序与平局(t *testing.T) {
 	works := []FacetWork{
 		{ID: 1, Raw: "B", Latest: day(2026, 11, 27)},
 		{ID: 2, Raw: "A", Latest: day(2026, 11, 27)},
-		{ID: 3, Raw: "A", Latest: day(2020, 1, 1)}, // A 与 B 同日, A 两部排前
+		{ID: 3, Raw: "A", Latest: day(2020, 1, 1)},   // A 与 B 同日, A 两部排前
 		{ID: 4, Raw: "C", Latest: day(2026, 11, 27)}, // C 与 B 同日同数, 按名字
 		{ID: 5, Raw: "D", Latest: day(2026, 12, 1)},  // 最新
 		{ID: 6, Raw: "E", Latest: day(2001, 1, 1)},
@@ -123,7 +124,7 @@ func Test顺序的契约翻译(t *testing.T) {
 	if _, err := FacetOrderFromProto(facetv1.FacetOrder(99)); !errors.Is(err, ErrFacetOrderUnknown) {
 		t.Fatalf("不认识的顺序应报 ErrFacetOrderUnknown, 实际 %v", err)
 	}
-	if got := FacetRPCError(ErrFacetOrderUnknown, func(error) error { return nil }); got == nil {
+	if got := FacetRPCError(context.Background(), ErrFacetOrderUnknown, func(context.Context, error) error { return nil }); got == nil {
 		t.Fatal("不认识的顺序应映射成 InvalidArgument, 不是交给 internal")
 	}
 }
