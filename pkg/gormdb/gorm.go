@@ -10,14 +10,20 @@
 package gormdb
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"strconv"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	geassotel "github.com/bukahou/geass/pkg/otel"
 )
 
 // NewGormDB 初始化 GORM MySQL/TiDB 连接并配置连接池。
@@ -31,11 +37,31 @@ import (
 //   - ConnMaxIdleTime / ConnMaxLifetime: 见 connMaxIdleTime 的说明 (受 TiDB Cloud 入口的限制)
 //
 // Logger: 经 slog 记 slow query 与语句出错 (WARN), 忽略"找不到记录" (业务正常场景, 不是错误)。
+//
+// 遥测 (见 telemetry.go):
+//   - GEASS_OTEL_INSTRUMENT 含 db 时, 每条语句一段 client span (只留占位符, 不带参数值)
+//   - 连接池指标总是注册在全局 MeterProvider 上; 名单不含 metrics 时它是 no-op, 不上报
 func NewGormDB(dsn string) (*gorm.DB, error) {
+	cfg := openConfig{meterProvider: otel.GetMeterProvider()}
+	if geassotel.InstrumentationEnabled(geassotel.InstrumentDB) {
+		cfg.tracerProvider = otel.GetTracerProvider()
+	}
+	return openGormDB(mysql.Open(dsn), cfg)
+}
+
+// openConfig 是 NewGormDB 按环境决定的遥测设置 (测试直接构造, 换成内存导出器)。
+type openConfig struct {
+	// tracerProvider 非 nil 时给每条语句开一段 client span; nil = 不开
+	tracerProvider trace.TracerProvider
+	// meterProvider 连接池指标注册在这里; nil = 不注册
+	meterProvider metric.MeterProvider
+}
+
+func openGormDB(dialector gorm.Dialector, cfg openConfig) (*gorm.DB, error) {
 	// 日志接到 slog 默认 logger (进采集端、带 TraceId); 慢查询门槛 1 秒, 「没查到」不记。
 	gormLogger := newSlogLogger(logger.Warn, time.Second)
 
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+	db, err := gorm.Open(dialector, &gorm.Config{
 		Logger: gormLogger,
 		// TranslateError 把驱动特定的错误翻译成 GORM 的哨兵错误
 		// (1062 → gorm.ErrDuplicatedKey 等), 让业务层能用 errors.Is 判断。
@@ -50,17 +76,31 @@ func NewGormDB(dsn string) (*gorm.DB, error) {
 	if err != nil {
 		return nil, err
 	}
+	target := dbTargetOf(dialector)
+	if cfg.tracerProvider != nil {
+		if err := db.Use(newTracingPlugin(cfg.tracerProvider, target)); err != nil {
+			return nil, fmt.Errorf("装配数据库链路埋点失败: %w", err)
+		}
+	}
 	sqlDB, err := db.DB()
 	if err != nil {
 		return nil, err
 	}
 	maxOpen := maxOpenConns()
+	maxIdle := min(defaultMaxIdleConns, maxOpen)
 	sqlDB.SetMaxOpenConns(maxOpen)
 	// ⚠️ idle 不得超过 open —— database/sql 会静默把 idle 压到 open,
 	// 于是"配了 idle=10 实际生效 5"这件事没有任何症状。显式钳一下并说明。
-	sqlDB.SetMaxIdleConns(min(defaultMaxIdleConns, maxOpen))
+	sqlDB.SetMaxIdleConns(maxIdle)
 	sqlDB.SetConnMaxIdleTime(connMaxIdleTime)
 	sqlDB.SetConnMaxLifetime(connMaxLifetime)
+
+	if cfg.meterProvider != nil {
+		// 指标是可观测性, 注册失败只降级、不拦启动; 但要留痕 (否则「没有连接池曲线」无从查起)。
+		if err := registerPoolMetrics(cfg.meterProvider, sqlDB, target.poolName(), maxIdle); err != nil {
+			slog.Warn("连接池指标注册失败, 不上报连接池指标", "err", err)
+		}
+	}
 	return db, nil
 }
 

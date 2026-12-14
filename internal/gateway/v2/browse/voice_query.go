@@ -237,7 +237,7 @@ func (h *Handler) QueryVoice(ctx context.Context, req api.QueryVoiceRequestObjec
 }
 
 // voiceQueryItems 按 library 给的顺序拼每一行: 卡片向 media 一次取齐, 我的状态原样翻译。
-// 两次读之间被删掉的那集取不到卡片, 跳过 (与随机播放同一处理, ⛔ 不出没有卡片的行)。
+// 两次读之间被删掉的那集取不到卡片, 跳过 (⛔ 不出没有卡片的行)。
 func (h *Handler) voiceQueryItems(ctx context.Context, rows []*libraryv1.VoiceItem) ([]api.VoiceQueryItem, error) {
 	ids := make([]int64, 0, len(rows))
 	for _, it := range rows {

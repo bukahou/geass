@@ -2265,148 +2265,6 @@ func (x *ListUsedTagCountsResponse) GetItems() []*TagCount {
 	return nil
 }
 
-// Shuffle: 随机播放的一页 —— 这一类的全部作品随机排, 系列整部连放。
-//
-// ⭐ 作品 = 成系列的一整部 ((出品方, 系列名) 两集以上, 类型看第一集, 与 ListSeries 同一份归组) 或一篇单篇
-// (与 ListByOrderRequest.singles_only 同一口径); 系列内按集号正序、没有集号的排最后 (与 ListBySeries 相同)。
-// ⭐ 作品集合固定在第一页那一刻 (快照记在 cursor 里), 翻页途中新入库的不进入本轮。
-type ShuffleRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 必填: audio_drama / hanmai (音声与喊麦不混, 没有「全部」); 空串 = InvalidArgument。不存在的类型得到空页。
-	VoiceType string `protobuf:"bytes,1,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
-	// 可选随机种子 (1–64 字节)。不给: 有 cursor 用 cursor 里的, 没有则服务端生成。
-	// 给了空串 / 超长 / 与 cursor 里的不同 = InvalidArgument。
-	Seed *string `protobuf:"bytes,2,opt,name=seed,proto3,oneof" json:"seed,omitempty"`
-	// 上一页的 next_cursor, 第一页为空串。解不开 (被改过 / 版本换代) 按没给处理, 从头开始新的一轮;
-	// 是另一类的 = InvalidArgument。
-	Cursor string `protobuf:"bytes,3,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	// 这一页几集; <= 0 取 20, 超过 100 按 100。
-	Limit         int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ShuffleRequest) Reset() {
-	*x = ShuffleRequest{}
-	mi := &file_media_voice_v1_voice_proto_msgTypes[35]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ShuffleRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ShuffleRequest) ProtoMessage() {}
-
-func (x *ShuffleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_voice_v1_voice_proto_msgTypes[35]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ShuffleRequest.ProtoReflect.Descriptor instead.
-func (*ShuffleRequest) Descriptor() ([]byte, []int) {
-	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{35}
-}
-
-func (x *ShuffleRequest) GetVoiceType() string {
-	if x != nil {
-		return x.VoiceType
-	}
-	return ""
-}
-
-func (x *ShuffleRequest) GetSeed() string {
-	if x != nil && x.Seed != nil {
-		return *x.Seed
-	}
-	return ""
-}
-
-func (x *ShuffleRequest) GetCursor() string {
-	if x != nil {
-		return x.Cursor
-	}
-	return ""
-}
-
-func (x *ShuffleRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-type ShuffleResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 按播放顺序。
-	Items []*Voice `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	// 还有下一页时给; 这一轮放完为空串。
-	NextCursor string `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
-	// 这一轮的种子。
-	Seed          string `protobuf:"bytes,3,opt,name=seed,proto3" json:"seed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ShuffleResponse) Reset() {
-	*x = ShuffleResponse{}
-	mi := &file_media_voice_v1_voice_proto_msgTypes[36]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ShuffleResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ShuffleResponse) ProtoMessage() {}
-
-func (x *ShuffleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_voice_v1_voice_proto_msgTypes[36]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ShuffleResponse.ProtoReflect.Descriptor instead.
-func (*ShuffleResponse) Descriptor() ([]byte, []int) {
-	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{36}
-}
-
-func (x *ShuffleResponse) GetItems() []*Voice {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-func (x *ShuffleResponse) GetNextCursor() string {
-	if x != nil {
-		return x.NextCursor
-	}
-	return ""
-}
-
-func (x *ShuffleResponse) GetSeed() string {
-	if x != nil {
-		return x.Seed
-	}
-	return ""
-}
-
 // ListCatalog: 一类音声【全部各集】的筛选素材, 每集一条, 按 id 正序 (library 的组合筛选在内存里合并个人记录用)。
 //
 // ⭐ 匹配规则留在本服务, 只把结果交出去: 作者已按「、」拆开 (拆法同 ListByAuthor), 成系列已按 /series 的门槛判好
@@ -2422,7 +2280,7 @@ type ListCatalogRequest struct {
 
 func (x *ListCatalogRequest) Reset() {
 	*x = ListCatalogRequest{}
-	mi := &file_media_voice_v1_voice_proto_msgTypes[37]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2434,7 +2292,7 @@ func (x *ListCatalogRequest) String() string {
 func (*ListCatalogRequest) ProtoMessage() {}
 
 func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_voice_v1_voice_proto_msgTypes[37]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2447,7 +2305,7 @@ func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogRequest.ProtoReflect.Descriptor instead.
 func (*ListCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{37}
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListCatalogRequest) GetVoiceType() string {
@@ -2476,7 +2334,7 @@ type CatalogEntry struct {
 
 func (x *CatalogEntry) Reset() {
 	*x = CatalogEntry{}
-	mi := &file_media_voice_v1_voice_proto_msgTypes[38]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2488,7 +2346,7 @@ func (x *CatalogEntry) String() string {
 func (*CatalogEntry) ProtoMessage() {}
 
 func (x *CatalogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_media_voice_v1_voice_proto_msgTypes[38]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2501,7 +2359,7 @@ func (x *CatalogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogEntry.ProtoReflect.Descriptor instead.
 func (*CatalogEntry) Descriptor() ([]byte, []int) {
-	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{38}
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CatalogEntry) GetId() int64 {
@@ -2562,7 +2420,7 @@ type CatalogSeries struct {
 
 func (x *CatalogSeries) Reset() {
 	*x = CatalogSeries{}
-	mi := &file_media_voice_v1_voice_proto_msgTypes[39]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2574,7 +2432,7 @@ func (x *CatalogSeries) String() string {
 func (*CatalogSeries) ProtoMessage() {}
 
 func (x *CatalogSeries) ProtoReflect() protoreflect.Message {
-	mi := &file_media_voice_v1_voice_proto_msgTypes[39]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2587,7 +2445,7 @@ func (x *CatalogSeries) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogSeries.ProtoReflect.Descriptor instead.
 func (*CatalogSeries) Descriptor() ([]byte, []int) {
-	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{39}
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CatalogSeries) GetName() string {
@@ -2629,7 +2487,7 @@ type ListCatalogResponse struct {
 
 func (x *ListCatalogResponse) Reset() {
 	*x = ListCatalogResponse{}
-	mi := &file_media_voice_v1_voice_proto_msgTypes[40]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2641,7 +2499,7 @@ func (x *ListCatalogResponse) String() string {
 func (*ListCatalogResponse) ProtoMessage() {}
 
 func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_voice_v1_voice_proto_msgTypes[40]
+	mi := &file_media_voice_v1_voice_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2654,7 +2512,7 @@ func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogResponse.ProtoReflect.Descriptor instead.
 func (*ListCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{40}
+	return file_media_voice_v1_voice_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListCatalogResponse) GetItems() []*CatalogEntry {
@@ -2837,19 +2695,7 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x06tag_id\x18\x01 \x01(\x03R\x05tagId\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"K\n" +
 	"\x19ListUsedTagCountsResponse\x12.\n" +
-	"\x05items\x18\x01 \x03(\v2\x18.media.voice.v1.TagCountR\x05items\"\x7f\n" +
-	"\x0eShuffleRequest\x12\x1d\n" +
-	"\n" +
-	"voice_type\x18\x01 \x01(\tR\tvoiceType\x12\x17\n" +
-	"\x04seed\x18\x02 \x01(\tH\x00R\x04seed\x88\x01\x01\x12\x16\n" +
-	"\x06cursor\x18\x03 \x01(\tR\x06cursor\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limitB\a\n" +
-	"\x05_seed\"s\n" +
-	"\x0fShuffleResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.media.voice.v1.VoiceR\x05items\x12\x1f\n" +
-	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\x12\x12\n" +
-	"\x04seed\x18\x03 \x01(\tR\x04seed\"3\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.media.voice.v1.TagCountR\x05items\"3\n" +
 	"\x12ListCatalogRequest\x12\x1d\n" +
 	"\n" +
 	"voice_type\x18\x01 \x01(\tR\tvoiceType\"\xcc\x01\n" +
@@ -2873,7 +2719,7 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\n" +
 	"OrderField\x12\x1b\n" +
 	"\x17ORDER_FIELD_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x012\xda\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x012\x8e\n" +
 	"\n" +
 	"\fVoiceService\x12J\n" +
 	"\aGetByID\x12\x1e.media.voice.v1.GetByIDRequest\x1a\x1f.media.voice.v1.GetByIDResponse\x12P\n" +
@@ -2890,8 +2736,7 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x0fSearchByKeyword\x12&.media.voice.v1.SearchByKeywordRequest\x1a'.media.voice.v1.SearchByKeywordResponse\x12S\n" +
 	"\n" +
 	"ListByTags\x12!.media.voice.v1.ListByTagsRequest\x1a\".media.voice.v1.ListByTagsResponse\x12h\n" +
-	"\x11ListUsedTagCounts\x12(.media.voice.v1.ListUsedTagCountsRequest\x1a).media.voice.v1.ListUsedTagCountsResponse\x12J\n" +
-	"\aShuffle\x12\x1e.media.voice.v1.ShuffleRequest\x1a\x1f.media.voice.v1.ShuffleResponse\x12V\n" +
+	"\x11ListUsedTagCounts\x12(.media.voice.v1.ListUsedTagCountsRequest\x1a).media.voice.v1.ListUsedTagCountsResponse\x12V\n" +
 	"\vListCatalog\x12\".media.voice.v1.ListCatalogRequest\x1a#.media.voice.v1.ListCatalogResponseB\xaf\x01\n" +
 	"\x12com.media.voice.v1B\n" +
 	"VoiceProtoP\x01Z3github.com/bukahou/geass/gen/media/voice/v1;voicev1\xa2\x02\x03MVX\xaa\x02\x0eMedia.Voice.V1\xca\x02\x0eMedia\\Voice\\V1\xe2\x02\x1aMedia\\Voice\\V1\\GPBMetadata\xea\x02\x10Media::Voice::V1b\x06proto3"
@@ -2909,7 +2754,7 @@ func file_media_voice_v1_voice_proto_rawDescGZIP() []byte {
 }
 
 var file_media_voice_v1_voice_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_voice_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_media_voice_v1_voice_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_media_voice_v1_voice_proto_goTypes = []any{
 	(OrderField)(0),                   // 0: media.voice.v1.OrderField
 	(*Voice)(nil),                     // 1: media.voice.v1.Voice
@@ -2947,20 +2792,18 @@ var file_media_voice_v1_voice_proto_goTypes = []any{
 	(*ListUsedTagCountsRequest)(nil),  // 33: media.voice.v1.ListUsedTagCountsRequest
 	(*TagCount)(nil),                  // 34: media.voice.v1.TagCount
 	(*ListUsedTagCountsResponse)(nil), // 35: media.voice.v1.ListUsedTagCountsResponse
-	(*ShuffleRequest)(nil),            // 36: media.voice.v1.ShuffleRequest
-	(*ShuffleResponse)(nil),           // 37: media.voice.v1.ShuffleResponse
-	(*ListCatalogRequest)(nil),        // 38: media.voice.v1.ListCatalogRequest
-	(*CatalogEntry)(nil),              // 39: media.voice.v1.CatalogEntry
-	(*CatalogSeries)(nil),             // 40: media.voice.v1.CatalogSeries
-	(*ListCatalogResponse)(nil),       // 41: media.voice.v1.ListCatalogResponse
-	(*timestamppb.Timestamp)(nil),     // 42: google.protobuf.Timestamp
-	(v1.Dim)(0),                       // 43: media.facet.v1.Dim
-	(v1.FacetOrder)(0),                // 44: media.facet.v1.FacetOrder
-	(*v1.FacetStat)(nil),              // 45: media.facet.v1.FacetStat
-	(*v1.FacetSummary)(nil),           // 46: media.facet.v1.FacetSummary
+	(*ListCatalogRequest)(nil),        // 36: media.voice.v1.ListCatalogRequest
+	(*CatalogEntry)(nil),              // 37: media.voice.v1.CatalogEntry
+	(*CatalogSeries)(nil),             // 38: media.voice.v1.CatalogSeries
+	(*ListCatalogResponse)(nil),       // 39: media.voice.v1.ListCatalogResponse
+	(*timestamppb.Timestamp)(nil),     // 40: google.protobuf.Timestamp
+	(v1.Dim)(0),                       // 41: media.facet.v1.Dim
+	(v1.FacetOrder)(0),                // 42: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),              // 43: media.facet.v1.FacetStat
+	(*v1.FacetSummary)(nil),           // 44: media.facet.v1.FacetSummary
 }
 var file_media_voice_v1_voice_proto_depIdxs = []int32{
-	42, // 0: media.voice.v1.Voice.created_at:type_name -> google.protobuf.Timestamp
+	40, // 0: media.voice.v1.Voice.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: media.voice.v1.VoiceDetail.voice:type_name -> media.voice.v1.Voice
 	1,  // 2: media.voice.v1.Page.items:type_name -> media.voice.v1.Voice
 	2,  // 3: media.voice.v1.GetByIDResponse.detail:type_name -> media.voice.v1.VoiceDetail
@@ -2979,53 +2822,50 @@ var file_media_voice_v1_voice_proto_depIdxs = []int32{
 	24, // 16: media.voice.v1.StudioStat.work_counts:type_name -> media.voice.v1.VoiceTypeCount
 	22, // 17: media.voice.v1.ListStudiosResponse.items:type_name -> media.voice.v1.StudioStat
 	24, // 18: media.voice.v1.ListStudiosResponse.no_studio_work_counts:type_name -> media.voice.v1.VoiceTypeCount
-	43, // 19: media.voice.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	44, // 20: media.voice.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
-	45, // 21: media.voice.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	43, // 22: media.voice.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
-	46, // 23: media.voice.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
+	41, // 19: media.voice.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
+	42, // 20: media.voice.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	43, // 21: media.voice.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	41, // 22: media.voice.v1.GetFacetSummaryRequest.dim:type_name -> media.facet.v1.Dim
+	44, // 23: media.voice.v1.GetFacetSummaryResponse.summary:type_name -> media.facet.v1.FacetSummary
 	3,  // 24: media.voice.v1.SearchByKeywordResponse.page:type_name -> media.voice.v1.Page
 	3,  // 25: media.voice.v1.ListByTagsResponse.page:type_name -> media.voice.v1.Page
 	34, // 26: media.voice.v1.ListUsedTagCountsResponse.items:type_name -> media.voice.v1.TagCount
-	1,  // 27: media.voice.v1.ShuffleResponse.items:type_name -> media.voice.v1.Voice
-	42, // 28: media.voice.v1.CatalogEntry.created_at:type_name -> google.protobuf.Timestamp
-	39, // 29: media.voice.v1.ListCatalogResponse.items:type_name -> media.voice.v1.CatalogEntry
-	40, // 30: media.voice.v1.ListCatalogResponse.series:type_name -> media.voice.v1.CatalogSeries
-	4,  // 31: media.voice.v1.VoiceService.GetByID:input_type -> media.voice.v1.GetByIDRequest
-	6,  // 32: media.voice.v1.VoiceService.ListByIDs:input_type -> media.voice.v1.ListByIDsRequest
-	8,  // 33: media.voice.v1.VoiceService.ListByOrder:input_type -> media.voice.v1.ListByOrderRequest
-	10, // 34: media.voice.v1.VoiceService.ListBySeries:input_type -> media.voice.v1.ListBySeriesRequest
-	12, // 35: media.voice.v1.VoiceService.ListByAuthor:input_type -> media.voice.v1.ListByAuthorRequest
-	14, // 36: media.voice.v1.VoiceService.ListAuthorOthers:input_type -> media.voice.v1.ListAuthorOthersRequest
-	16, // 37: media.voice.v1.VoiceService.ListSeries:input_type -> media.voice.v1.ListSeriesRequest
-	20, // 38: media.voice.v1.VoiceService.ListStudios:input_type -> media.voice.v1.ListStudiosRequest
-	25, // 39: media.voice.v1.VoiceService.ListFacetStats:input_type -> media.voice.v1.ListFacetStatsRequest
-	27, // 40: media.voice.v1.VoiceService.GetFacetSummary:input_type -> media.voice.v1.GetFacetSummaryRequest
-	29, // 41: media.voice.v1.VoiceService.SearchByKeyword:input_type -> media.voice.v1.SearchByKeywordRequest
-	31, // 42: media.voice.v1.VoiceService.ListByTags:input_type -> media.voice.v1.ListByTagsRequest
-	33, // 43: media.voice.v1.VoiceService.ListUsedTagCounts:input_type -> media.voice.v1.ListUsedTagCountsRequest
-	36, // 44: media.voice.v1.VoiceService.Shuffle:input_type -> media.voice.v1.ShuffleRequest
-	38, // 45: media.voice.v1.VoiceService.ListCatalog:input_type -> media.voice.v1.ListCatalogRequest
-	5,  // 46: media.voice.v1.VoiceService.GetByID:output_type -> media.voice.v1.GetByIDResponse
-	7,  // 47: media.voice.v1.VoiceService.ListByIDs:output_type -> media.voice.v1.ListByIDsResponse
-	9,  // 48: media.voice.v1.VoiceService.ListByOrder:output_type -> media.voice.v1.ListByOrderResponse
-	11, // 49: media.voice.v1.VoiceService.ListBySeries:output_type -> media.voice.v1.ListBySeriesResponse
-	13, // 50: media.voice.v1.VoiceService.ListByAuthor:output_type -> media.voice.v1.ListByAuthorResponse
-	15, // 51: media.voice.v1.VoiceService.ListAuthorOthers:output_type -> media.voice.v1.ListAuthorOthersResponse
-	19, // 52: media.voice.v1.VoiceService.ListSeries:output_type -> media.voice.v1.ListSeriesResponse
-	23, // 53: media.voice.v1.VoiceService.ListStudios:output_type -> media.voice.v1.ListStudiosResponse
-	26, // 54: media.voice.v1.VoiceService.ListFacetStats:output_type -> media.voice.v1.ListFacetStatsResponse
-	28, // 55: media.voice.v1.VoiceService.GetFacetSummary:output_type -> media.voice.v1.GetFacetSummaryResponse
-	30, // 56: media.voice.v1.VoiceService.SearchByKeyword:output_type -> media.voice.v1.SearchByKeywordResponse
-	32, // 57: media.voice.v1.VoiceService.ListByTags:output_type -> media.voice.v1.ListByTagsResponse
-	35, // 58: media.voice.v1.VoiceService.ListUsedTagCounts:output_type -> media.voice.v1.ListUsedTagCountsResponse
-	37, // 59: media.voice.v1.VoiceService.Shuffle:output_type -> media.voice.v1.ShuffleResponse
-	41, // 60: media.voice.v1.VoiceService.ListCatalog:output_type -> media.voice.v1.ListCatalogResponse
-	46, // [46:61] is the sub-list for method output_type
-	31, // [31:46] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	40, // 27: media.voice.v1.CatalogEntry.created_at:type_name -> google.protobuf.Timestamp
+	37, // 28: media.voice.v1.ListCatalogResponse.items:type_name -> media.voice.v1.CatalogEntry
+	38, // 29: media.voice.v1.ListCatalogResponse.series:type_name -> media.voice.v1.CatalogSeries
+	4,  // 30: media.voice.v1.VoiceService.GetByID:input_type -> media.voice.v1.GetByIDRequest
+	6,  // 31: media.voice.v1.VoiceService.ListByIDs:input_type -> media.voice.v1.ListByIDsRequest
+	8,  // 32: media.voice.v1.VoiceService.ListByOrder:input_type -> media.voice.v1.ListByOrderRequest
+	10, // 33: media.voice.v1.VoiceService.ListBySeries:input_type -> media.voice.v1.ListBySeriesRequest
+	12, // 34: media.voice.v1.VoiceService.ListByAuthor:input_type -> media.voice.v1.ListByAuthorRequest
+	14, // 35: media.voice.v1.VoiceService.ListAuthorOthers:input_type -> media.voice.v1.ListAuthorOthersRequest
+	16, // 36: media.voice.v1.VoiceService.ListSeries:input_type -> media.voice.v1.ListSeriesRequest
+	20, // 37: media.voice.v1.VoiceService.ListStudios:input_type -> media.voice.v1.ListStudiosRequest
+	25, // 38: media.voice.v1.VoiceService.ListFacetStats:input_type -> media.voice.v1.ListFacetStatsRequest
+	27, // 39: media.voice.v1.VoiceService.GetFacetSummary:input_type -> media.voice.v1.GetFacetSummaryRequest
+	29, // 40: media.voice.v1.VoiceService.SearchByKeyword:input_type -> media.voice.v1.SearchByKeywordRequest
+	31, // 41: media.voice.v1.VoiceService.ListByTags:input_type -> media.voice.v1.ListByTagsRequest
+	33, // 42: media.voice.v1.VoiceService.ListUsedTagCounts:input_type -> media.voice.v1.ListUsedTagCountsRequest
+	36, // 43: media.voice.v1.VoiceService.ListCatalog:input_type -> media.voice.v1.ListCatalogRequest
+	5,  // 44: media.voice.v1.VoiceService.GetByID:output_type -> media.voice.v1.GetByIDResponse
+	7,  // 45: media.voice.v1.VoiceService.ListByIDs:output_type -> media.voice.v1.ListByIDsResponse
+	9,  // 46: media.voice.v1.VoiceService.ListByOrder:output_type -> media.voice.v1.ListByOrderResponse
+	11, // 47: media.voice.v1.VoiceService.ListBySeries:output_type -> media.voice.v1.ListBySeriesResponse
+	13, // 48: media.voice.v1.VoiceService.ListByAuthor:output_type -> media.voice.v1.ListByAuthorResponse
+	15, // 49: media.voice.v1.VoiceService.ListAuthorOthers:output_type -> media.voice.v1.ListAuthorOthersResponse
+	19, // 50: media.voice.v1.VoiceService.ListSeries:output_type -> media.voice.v1.ListSeriesResponse
+	23, // 51: media.voice.v1.VoiceService.ListStudios:output_type -> media.voice.v1.ListStudiosResponse
+	26, // 52: media.voice.v1.VoiceService.ListFacetStats:output_type -> media.voice.v1.ListFacetStatsResponse
+	28, // 53: media.voice.v1.VoiceService.GetFacetSummary:output_type -> media.voice.v1.GetFacetSummaryResponse
+	30, // 54: media.voice.v1.VoiceService.SearchByKeyword:output_type -> media.voice.v1.SearchByKeywordResponse
+	32, // 55: media.voice.v1.VoiceService.ListByTags:output_type -> media.voice.v1.ListByTagsResponse
+	35, // 56: media.voice.v1.VoiceService.ListUsedTagCounts:output_type -> media.voice.v1.ListUsedTagCountsResponse
+	39, // 57: media.voice.v1.VoiceService.ListCatalog:output_type -> media.voice.v1.ListCatalogResponse
+	44, // [44:58] is the sub-list for method output_type
+	30, // [30:44] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_media_voice_v1_voice_proto_init() }
@@ -3034,14 +2874,13 @@ func file_media_voice_v1_voice_proto_init() {
 		return
 	}
 	file_media_voice_v1_voice_proto_msgTypes[9].OneofWrappers = []any{}
-	file_media_voice_v1_voice_proto_msgTypes[35].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_voice_v1_voice_proto_rawDesc), len(file_media_voice_v1_voice_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   41,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
