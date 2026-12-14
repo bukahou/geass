@@ -123,6 +123,11 @@ export interface MediaCard {
   /** voice。系列内集号 (上=1 下=2); 单作省略 */
   episodeNo?: number;
   /**
+     * voice。episodeNo 的量词, 按这一集的库: 音声「集」、喊麦「首」(拼「第 3 首」= 第 + episodeNo + episodeMeasureWord)。
+     * 与 episodeNo 同给同省略 (2026-12-14 加)。
+     */
+  episodeMeasureWord?: string;
+  /**
      * voice。出品方内的季号; 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
      * ⚠️ 与 FacetField 的 season (动漫的放送季度) 不是一回事。
      */

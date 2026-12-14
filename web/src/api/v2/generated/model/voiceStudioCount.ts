@@ -9,11 +9,14 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { VoiceCountPart } from './voiceCountPart';
 
 /**
  * 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
  */
 export interface VoiceStudioCount {
   workCount: number;
+  /** workCount 按库拆开的段 (见 VoiceCountPart); workCount 为 0 时为空数组。 */
+  workCountParts: VoiceCountPart[];
   seriesCount: number;
 }

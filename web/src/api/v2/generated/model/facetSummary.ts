@@ -11,6 +11,7 @@
  */
 import type { NameCount } from './nameCount';
 import type { TagCount } from './tagCount';
+import type { VoiceCountPart } from './voiceCountPart';
 
 /**
  * 维度页的说明 (见 /browse/facet-summary)。没有的项省略。
@@ -22,6 +23,8 @@ export interface FacetSummary {
   firstYear?: number;
   /** 最晚的发行年 */
   lastYear?: number;
+  /** ⛔ 【仅 voice】count 按库拆开的段 (见 VoiceCountPart), 各段之和 = count; 只有一个库时只有一段。其余类型省略。 */
+  countParts?: VoiceCountPart[];
   /** 作品最多的厂牌 / 制作 / 工作室 (最多 2 个, count DESC, name ASC) */
   topMakers?: NameCount[];
   /** 一起出演过的人 (最多 8 位, 不含自己, count DESC, name ASC) */

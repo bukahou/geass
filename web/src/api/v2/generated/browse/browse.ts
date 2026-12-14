@@ -165,6 +165,8 @@ export const listVoiceSeries = (
   /**
  * ⚠️ 需登录 + content:adult
  * ⭐ 计数与排序都在服务端: 作品数 = 音声的件数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按系列第一集。
+ * ⭐ 作品数可能跨两个库 (音声与喊麦): 各级的 workCountParts 是 workCount 按库拆开的段, 每段带量词,
+ *   客户端照段拼「9 集 · 127 首」(⛔ 不用 workCount 自己配量词)。
  * 选了某个出品方 / 季之后取数: /browse/voice 与 /browse/voice/series 带 studio / seasonNo;
  * 没有出品方的那一档 (「其他」) 带 noStudio=true。
  * @summary 音声的出品方 → 季清单与计数 (分类页的出品方 / 季胶囊)
@@ -608,6 +610,7 @@ export const getUraanimeRelated = (
  * ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets 同一拆法), 与其中【任一位】相同即算;
  * 不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 /browse/voice (系列聚合 + 组内集号正序)。
  * total = 符合的总集数。这一集没有作者时 items 为空、total = 0。
+ * ⭐ 作者的作品可能跨两个库: totalParts 是 total 按库拆开的段 (音声「集」、喊麦「首」), 照段拼「9 集 · 127 首」。
  * @summary 这一集的作者们的其它音声 (作品页「这位作者的其它音声」)
  */
 export const listVoiceAuthorWorks = (
@@ -884,6 +887,8 @@ export const browseByFacet = (
  * tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
  * 各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
  * topMakers: 维度本身是厂牌 / 工作室时不给 (tag 维度照给); coStars: 只有人名维度 actress / actor / author 给)。
+ * ⭐ voice (2026-12-14 加): countParts 是 count 按库拆开的段 (音声「集」、喊麦「首」), 各段之和 = count;
+ *   作者的作品可能跨两个库, 部数照段拼「9 集 · 127 首」。不按库筛 (by-facet 也不分库)。
  * @summary 维度页的说明 —— 一位主演 / 一家厂牌 / 一个系列 / 一个题材的部数、年份跨度、常在的厂牌、一起出演过的人、题材
  */
 export const getFacetSummary = (
