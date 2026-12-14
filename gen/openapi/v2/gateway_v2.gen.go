@@ -1809,6 +1809,9 @@ type FacetSummary struct {
 	// Count 作品数 (等于 by-facet 的总数)
 	Count int `json:"count"`
 
+	// CountParts ⛔ 【仅 voice】count 按库拆开的段 (见 VoiceCountPart), 各段之和 = count; 只有一个库时只有一段。其余类型省略。
+	CountParts *[]VoiceCountPart `json:"countParts,omitempty"`
+
 	// FirstYear 最早的发行年
 	FirstYear *int `json:"firstYear,omitempty"`
 
@@ -2068,6 +2071,10 @@ type MediaCard struct {
 	// DurationSeconds movie / track / av
 	DurationSeconds *int `json:"durationSeconds,omitempty"`
 
+	// EpisodeMeasureWord voice。episodeNo 的量词, 按这一集的库: 音声「集」、喊麦「首」(拼「第 3 首」= 第 + episodeNo + episodeMeasureWord)。
+	// 与 episodeNo 同给同省略 (2026-12-14 加)。
+	EpisodeMeasureWord *string `json:"episodeMeasureWord,omitempty"`
+
 	// EpisodeNo voice。系列内集号 (上=1 下=2); 单作省略
 	EpisodeNo *int `json:"episodeNo,omitempty"`
 
@@ -2189,6 +2196,9 @@ type MediaCardPage struct {
 	// /browse/anime/query、/browse/{mediaType}/query), 其余省略。
 	// ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
 	Total *int `json:"total,omitempty"`
+
+	// TotalParts total 按库拆开的段 (见 VoiceCountPart), 各段之和 = total。⚠️ 只有 /browse/voice/{id}/author-works 给 (2026-12-14 加), 其余省略。
+	TotalParts *[]VoiceCountPart `json:"totalParts,omitempty"`
 }
 
 // MediaDetail defines model for MediaDetail.
@@ -2820,6 +2830,10 @@ type SpotlightCard struct {
 	// DurationSeconds movie / track / av
 	DurationSeconds *int `json:"durationSeconds,omitempty"`
 
+	// EpisodeMeasureWord voice。episodeNo 的量词, 按这一集的库: 音声「集」、喊麦「首」(拼「第 3 首」= 第 + episodeNo + episodeMeasureWord)。
+	// 与 episodeNo 同给同省略 (2026-12-14 加)。
+	EpisodeMeasureWord *string `json:"episodeMeasureWord,omitempty"`
+
 	// EpisodeNo voice。系列内集号 (上=1 下=2); 单作省略
 	EpisodeNo *int `json:"episodeNo,omitempty"`
 
@@ -3151,6 +3165,20 @@ type VoiceContinueListening struct {
 	Total int `json:"total"`
 }
 
+// VoiceCountPart 音声件数按库拆开的一段 (2026-12-14 加)。一个出品方 / 季 / 作者的作品可能跨两个库 (音声与喊麦), 量词不同,
+// 所以计数拆成段: 拼「9 集 · 127 首」= 各段的 count + measureWord, 段之间用「 · 」连。
+// ⭐ 段的先后由服务端定 (音声在前, 喊麦在后), 件数为 0 的库不出段; 只有一个库时只有一段。各段之和 = 对应的总数。
+type VoiceCountPart struct {
+	Count int `json:"count"`
+
+	// MeasureWord 这一库的量词: 音声「集」、喊麦「首」
+	MeasureWord string `json:"measureWord"`
+
+	// VoiceType MediaCard.voiceType —— ⛔ 【仅 voice】作品类型: audio_drama = 有声剧 (剧情演绎) / hanmai = 喊麦。
+	// 取值与 /browse/voice 的 voiceType 参数相同。
+	VoiceType VoiceType `json:"voiceType"`
+}
+
 // VoiceDurationChoices 时长档 (单选; 由短到长, count 0 也给)。
 type VoiceDurationChoices struct {
 	Items []VoiceDurationRangeOption `json:"items"`
@@ -3473,6 +3501,9 @@ type VoiceSeasonCount struct {
 	// SeriesCount 第一集在这一季的系列个数
 	SeriesCount int `json:"seriesCount"`
 	WorkCount   int `json:"workCount"`
+
+	// WorkCountParts workCount 按库拆开的段 (见 VoiceCountPart)。
+	WorkCountParts []VoiceCountPart `json:"workCountParts"`
 }
 
 // VoiceSeries 音声的一个系列 (两集以上)。⭐ 系列 = (出品方, 系列名): 不同出品方可能有同名系列, 客户端区分两个系列时两者都要看。
@@ -3579,12 +3610,18 @@ type VoiceStudio struct {
 
 	// WorkCount 作品数 (成系列与单篇都算)
 	WorkCount int `json:"workCount"`
+
+	// WorkCountParts workCount 按库拆开的段 (见 VoiceCountPart)。
+	WorkCountParts []VoiceCountPart `json:"workCountParts"`
 }
 
 // VoiceStudioCount 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
 type VoiceStudioCount struct {
 	SeriesCount int `json:"seriesCount"`
 	WorkCount   int `json:"workCount"`
+
+	// WorkCountParts workCount 按库拆开的段 (见 VoiceCountPart); workCount 为 0 时为空数组。
+	WorkCountParts []VoiceCountPart `json:"workCountParts"`
 }
 
 // VoiceStudioList 音声的出品方清单 (分类页的出品方 / 季胶囊)。

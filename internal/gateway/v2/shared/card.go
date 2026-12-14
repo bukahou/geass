@@ -148,6 +148,11 @@ func applyMeta(c *api.MediaCard, m cardmeta.Meta) {
 		vt := api.VoiceType(m.VoiceType)
 		c.VoiceType = &vt
 	}
+	// 集号的量词按这一集的库 (「第 3 首」), 与 episodeNo 同给同省略。
+	if c.EpisodeNo != nil {
+		w := VoiceMeasureWord(api.VoiceType(m.VoiceType))
+		c.EpisodeMeasureWord = &w
+	}
 }
 
 // ===== 各资源 → MediaCard =====

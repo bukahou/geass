@@ -2,6 +2,7 @@ package browse
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -46,8 +47,11 @@ func (f *fakeVoiceStudio) ListStudios(context.Context, *connect.Request[voicev1.
 	f.calls++
 	return connect.NewResponse(&voicev1.ListStudiosResponse{
 		Items: []*voicev1.StudioStat{{Studio: "步非烟", WorkCount: 78, SeriesCount: 13, Seasons: []*voicev1.SeasonStat{
-			{Season: 2, WorkCount: 46, SeriesCount: 6}, {Season: 3, WorkCount: 21, SeriesCount: 4}}}},
+			{Season: 2, WorkCount: 46, SeriesCount: 6, WorkCounts: []*voicev1.VoiceTypeCount{{VoiceType: "audio_drama", Count: 45}, {VoiceType: "hanmai", Count: 1}}},
+			{Season: 3, WorkCount: 21, SeriesCount: 4, WorkCounts: []*voicev1.VoiceTypeCount{{VoiceType: "audio_drama", Count: 21}}}},
+			WorkCounts: []*voicev1.VoiceTypeCount{{VoiceType: "audio_drama", Count: 76}, {VoiceType: "hanmai", Count: 2}}}},
 		NoStudioWorkCount: 32, NoStudioSeriesCount: 2,
+		NoStudioWorkCounts: []*voicev1.VoiceTypeCount{{VoiceType: "hanmai", Count: 30}, {VoiceType: "audio_drama", Count: 2}},
 	}), nil
 }
 
@@ -152,6 +156,22 @@ func Test音声出品方清单_门禁与计数(t *testing.T) {
 	}
 	if out.NoStudio.WorkCount != 32 || out.NoStudio.SeriesCount != 2 {
 		t.Fatalf("没有出品方的计数应为 32 / 2, 实际 %+v", out.NoStudio)
+	}
+	// 各级按库拆开的段: 音声在前喊麦在后 (与下游的顺序无关), 每段配这一库的量词
+	ad, hm := api.VoiceTypeAudioDrama, api.VoiceTypeHanmai
+	for _, c := range []struct {
+		name string
+		got  []api.VoiceCountPart
+		want []api.VoiceCountPart
+	}{
+		{"出品方", out.Items[0].WorkCountParts, []api.VoiceCountPart{{VoiceType: ad, Count: 76, MeasureWord: "集"}, {VoiceType: hm, Count: 2, MeasureWord: "首"}}},
+		{"第 2 季", out.Items[0].Seasons[0].WorkCountParts, []api.VoiceCountPart{{VoiceType: ad, Count: 45, MeasureWord: "集"}, {VoiceType: hm, Count: 1, MeasureWord: "首"}}},
+		{"第 3 季 (单库)", out.Items[0].Seasons[1].WorkCountParts, []api.VoiceCountPart{{VoiceType: ad, Count: 21, MeasureWord: "集"}}},
+		{"没有出品方", out.NoStudio.WorkCountParts, []api.VoiceCountPart{{VoiceType: ad, Count: 2, MeasureWord: "集"}, {VoiceType: hm, Count: 30, MeasureWord: "首"}}},
+	} {
+		if !reflect.DeepEqual(c.got, c.want) {
+			t.Errorf("%s 的计数段应 %+v, 实际 %+v", c.name, c.want, c.got)
+		}
 	}
 }
 

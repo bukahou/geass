@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { listVoice, listVoiceSeries, listVoiceStudios } from "@/api/v2/generated/browse/browse";
 import type { ListVoiceVoiceType, VoiceSeriesGroup, VoiceStudioList } from "@/api/v2/generated/model";
+import { countPartsText } from "@/components/voice/countParts";
 import { ChipRow, ScopeChip, SectionFailure, ShelfRow, useMediaTypeLabel, useSection } from "@/components/desk";
 import { patchHref, type HrefPatch } from "@/components/browse/Filters";
 import { InfiniteRows } from "@/components/browse/VoiceRows";
@@ -106,6 +107,8 @@ function StudioChips({ list, scope, href }: { list: VoiceStudioList; scope: Voic
   const t = useTranslations("private.voice");
   const tb = useTranslations("browse");
   const tw = useTranslations("work");
+  // 出品方 / 季的作品数可能跨两个库: 后端按库拆开给段, 胶囊上照段写「9 集 · 127 首」(旧版网关没给段时只写数)
+  const tv = useTranslations("voice");
   if (list.items.length === 0) return null;
   const picked = scope.studio ? list.items.find((x) => x.studio === scope.studio) : undefined;
   const go = (sc: VoiceScope) => href(voiceScopePatch(sc));
@@ -118,12 +121,12 @@ function StudioChips({ list, scope, href }: { list: VoiceStudioList; scope: Voic
             {tb("sub.all")}
           </ScopeChip>
           {list.items.map((x) => (
-            <ScopeChip key={x.studio} selected={scope.studio === x.studio} keepScroll href={go({ studio: x.studio })} count={x.workCount}>
+            <ScopeChip key={x.studio} selected={scope.studio === x.studio} keepScroll href={go({ studio: x.studio })} count={countPartsText(tv, x.workCountParts) ?? x.workCount}>
               {x.studio}
             </ScopeChip>
           ))}
           {list.noStudio.workCount > 0 && (
-            <ScopeChip selected={!!scope.noStudio} keepScroll href={go({ noStudio: true })} count={list.noStudio.workCount}>
+            <ScopeChip selected={!!scope.noStudio} keepScroll href={go({ noStudio: true })} count={countPartsText(tv, list.noStudio.workCountParts) ?? list.noStudio.workCount}>
               {t("otherStudio")}
             </ScopeChip>
           )}
@@ -137,7 +140,13 @@ function StudioChips({ list, scope, href }: { list: VoiceStudioList; scope: Voic
               {tb("sub.all")}
             </ScopeChip>
             {picked.seasons.map((x) => (
-              <ScopeChip key={x.seasonNo} selected={scope.seasonNo === x.seasonNo} keepScroll href={go({ studio: picked.studio, seasonNo: x.seasonNo })} count={x.workCount}>
+              <ScopeChip
+                key={x.seasonNo}
+                selected={scope.seasonNo === x.seasonNo}
+                keepScroll
+                href={go({ studio: picked.studio, seasonNo: x.seasonNo })}
+                count={countPartsText(tv, x.workCountParts) ?? x.workCount}
+              >
                 {tw("count.seasonNumber", { n: x.seasonNo })}
               </ScopeChip>
             ))}

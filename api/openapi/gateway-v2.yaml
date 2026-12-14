@@ -570,6 +570,8 @@ paths:
       description: |
         ⚠️ 需登录 + content:adult
         ⭐ 计数与排序都在服务端: 作品数 = 音声的件数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按系列第一集。
+        ⭐ 作品数可能跨两个库 (音声与喊麦): 各级的 workCountParts 是 workCount 按库拆开的段, 每段带量词,
+          客户端照段拼「9 集 · 127 首」(⛔ 不用 workCount 自己配量词)。
         选了某个出品方 / 季之后取数: /browse/voice 与 /browse/voice/series 带 studio / seasonNo;
         没有出品方的那一档 (「其他」) 带 noStudio=true。
       responses:
@@ -1207,6 +1209,7 @@ paths:
         ⭐ 作者串按「、」拆开 (与 by-facet 的 field=author、top-facets 同一拆法), 与其中【任一位】相同即算;
         不含这一集, 也不含它所在系列的各集 (那些在作品页的「同一系列」里)。排序同 /browse/voice (系列聚合 + 组内集号正序)。
         total = 符合的总集数。这一集没有作者时 items 为空、total = 0。
+        ⭐ 作者的作品可能跨两个库: totalParts 是 total 按库拆开的段 (音声「集」、喊麦「首」), 照段拼「9 集 · 127 首」。
       parameters:
         - { $ref: '#/components/parameters/MediaId' }
         - { $ref: '#/components/parameters/Cursor' }
@@ -1694,6 +1697,8 @@ paths:
         tags 是这些作品里的【其它】题材 (不含 value 里的那几个), 点一个 = by-facet 同一 field/value 再带 tag=<id>。
         各项: 没有就省略 (年份跨度: clip 发行日不可靠、voice 没有发行日, 不给;
         topMakers: 维度本身是厂牌 / 工作室时不给 (tag 维度照给); coStars: 只有人名维度 actress / actor / author 给)。
+        ⭐ voice (2026-12-14 加): countParts 是 count 按库拆开的段 (音声「集」、喊麦「首」), 各段之和 = count;
+          作者的作品可能跨两个库, 部数照段拼「9 集 · 127 首」。不按库筛 (by-facet 也不分库)。
       parameters:
         - { name: mediaType, in: query, required: true, schema: { $ref: '#/components/schemas/MediaType' } }
         - { name: field,     in: query, required: true, schema: { $ref: '#/components/schemas/FacetField' } }
@@ -3138,6 +3143,11 @@ components:
         count: { type: integer, description: 作品数 (等于 by-facet 的总数) }
         firstYear: { type: integer, description: 最早的发行年 }
         lastYear:  { type: integer, description: 最晚的发行年 }
+        countParts:
+          type: array
+          description: |
+            ⛔ 【仅 voice】count 按库拆开的段 (见 VoiceCountPart), 各段之和 = count; 只有一个库时只有一段。其余类型省略。
+          items: { $ref: '#/components/schemas/VoiceCountPart' }
         topMakers:
           type: array
           description: 作品最多的厂牌 / 制作 / 工作室 (最多 2 个, count DESC, name ASC)
@@ -3203,17 +3213,25 @@ components:
     VoiceStudioCount:
       type: object
       description: 没有出品方的音声的计数 (分类页的「其他」; 取数带 noStudio=true)。workCount 为 0 时客户端可不显示「其他」。
-      required: [workCount, seriesCount]
+      required: [workCount, workCountParts, seriesCount]
       properties:
         workCount: { type: integer }
+        workCountParts:
+          type: array
+          description: workCount 按库拆开的段 (见 VoiceCountPart); workCount 为 0 时为空数组。
+          items: { $ref: '#/components/schemas/VoiceCountPart' }
         seriesCount: { type: integer }
 
     VoiceStudio:
       type: object
-      required: [studio, workCount, seriesCount, seasons]
+      required: [studio, workCount, workCountParts, seriesCount, seasons]
       properties:
         studio: { type: string, description: '出品方名, 原样作为 /browse/voice 与 /browse/voice/series 的 studio 参数' }
         workCount: { type: integer, description: '作品数 (成系列与单篇都算)' }
+        workCountParts:
+          type: array
+          description: workCount 按库拆开的段 (见 VoiceCountPart)。
+          items: { $ref: '#/components/schemas/VoiceCountPart' }
         seriesCount: { type: integer, description: '成系列 (两集以上) 的个数' }
         seasons:
           type: array
@@ -3222,11 +3240,27 @@ components:
 
     VoiceSeasonCount:
       type: object
-      required: [seasonNo, workCount, seriesCount]
+      required: [seasonNo, workCount, workCountParts, seriesCount]
       properties:
         seasonNo: { type: integer, description: '季号 (出品方内), 原样作为 seasonNo 参数' }
         workCount: { type: integer }
+        workCountParts:
+          type: array
+          description: workCount 按库拆开的段 (见 VoiceCountPart)。
+          items: { $ref: '#/components/schemas/VoiceCountPart' }
         seriesCount: { type: integer, description: '第一集在这一季的系列个数' }
+
+    VoiceCountPart:
+      type: object
+      description: |
+        音声件数按库拆开的一段 (2026-12-14 加)。一个出品方 / 季 / 作者的作品可能跨两个库 (音声与喊麦), 量词不同,
+        所以计数拆成段: 拼「9 集 · 127 首」= 各段的 count + measureWord, 段之间用「 · 」连。
+        ⭐ 段的先后由服务端定 (音声在前, 喊麦在后), 件数为 0 的库不出段; 只有一个库时只有一段。各段之和 = 对应的总数。
+      required: [voiceType, count, measureWord]
+      properties:
+        voiceType: { $ref: '#/components/schemas/VoiceType' }
+        count: { type: integer, minimum: 1 }
+        measureWord: { type: string, description: '这一库的量词: 音声「集」、喊麦「首」' }
 
     TagRef:
       type: object
@@ -3790,6 +3824,11 @@ components:
             uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
             ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
         episodeNo:       { type: integer, description: voice。系列内集号 (上=1 下=2); 单作省略 }
+        episodeMeasureWord:
+          type: string
+          description: |
+            voice。episodeNo 的量词, 按这一集的库: 音声「集」、喊麦「首」(拼「第 3 首」= 第 + episodeNo + episodeMeasureWord)。
+            与 episodeNo 同给同省略 (2026-12-14 加)。
         seasonNo:
           type: integer
           description: |
@@ -3875,6 +3914,11 @@ components:
             符合条件的总数 (不只是本页)。⚠️ 只有部分端点给 (目前: /me/favorites、/me/follows、/browse/voice/{id}/author-works、
             /browse/anime/query、/browse/{mediaType}/query), 其余省略。
             ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
+        totalParts:
+          type: array
+          description: |
+            total 按库拆开的段 (见 VoiceCountPart), 各段之和 = total。⚠️ 只有 /browse/voice/{id}/author-works 给 (2026-12-14 加), 其余省略。
+          items: { $ref: '#/components/schemas/VoiceCountPart' }
 
     VoiceShufflePage:
       type: object

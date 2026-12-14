@@ -26,6 +26,7 @@ import { PosterGrid } from "@/components/video/PosterGrid";
 import { CardModeContext, type CardMode } from "../cards/cardMode";
 import { yearSpan } from "../cards/Tiles";
 import { PrivateHead } from "../heads/PrivateHead";
+import { countPartsText } from "@/components/voice/countParts";
 
 const PAGE = 40;
 /** 头部右边排几张封面 (竖版海报一排 7 张, 横版 3 张) */
@@ -55,6 +56,8 @@ function FacetBody({ src, field, value, params }: { src: TypeSource; field: Face
   const t = useTranslations("private.facet");
   const tp = useTranslations("private");
   const tb = useTranslations("browse");
+  // 音声的部数可能跨两个库: 后端按库拆开给段 (countParts), 照段写「9 集 · 127 首」; 其余类型不给段
+  const tv = useTranslations("voice");
   const typeLabel = useMediaTypeLabel();
   const facetName = useFacetName();
   const type: MediaType = src.mediaType;
@@ -86,7 +89,7 @@ function FacetBody({ src, field, value, params }: { src: TypeSource; field: Face
         small
         eyebrow={`${facetName(type, field)} · ${typeLabel(type)}`}
         title={title}
-        count={sm ? (rows ? t("episodesN", { n: sm.count }) : tb("worksN", { n: sm.count })) : undefined}
+        count={sm ? (countPartsText(tv, sm.countParts) ?? (rows ? t("episodesN", { n: sm.count }) : tb("worksN", { n: sm.count }))) : undefined}
         sub={sub || undefined}
         wave={rows ? value.length * 13 : undefined}
         posters={rows || src.card === "wide" ? undefined : strip}

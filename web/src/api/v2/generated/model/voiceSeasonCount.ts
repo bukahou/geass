@@ -9,11 +9,14 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { VoiceCountPart } from './voiceCountPart';
 
 export interface VoiceSeasonCount {
   /** 季号 (出品方内), 原样作为 seasonNo 参数 */
   seasonNo: number;
   workCount: number;
+  /** workCount 按库拆开的段 (见 VoiceCountPart)。 */
+  workCountParts: VoiceCountPart[];
   /** 第一集在这一季的系列个数 */
   seriesCount: number;
 }

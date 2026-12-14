@@ -789,6 +789,8 @@
     "noIntro": "この作品にはまだ紹介がありません。",
     "episodeNo": "第 {n} 話",
     "episodeOf": "第 {n} 話 / 全 {total} 話",
+    "episodeNoOf": "{word, select, 集 {第 {n} 話} 首 {第 {n} 曲} other {第 {n} {word}}}",
+    "episodeOfWord": "{word, select, 集 {第 {n} 話 / 全 {total} 話} 首 {第 {n} 曲 / 全 {total} 曲} other {第 {n} {word} / 全 {total} {word}}}",
     "playSeries": "再生（シリーズ順）",
     "resumeFrom": "{time} から続きを聴く",
     "enqueue": "再生リストに追加",

@@ -31,6 +31,7 @@ import { useTranslations } from "next-intl";
 import { getVoiceRelated, listVoiceAuthorWorks } from "@/api/v2/generated/browse/browse";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaCard, MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
+import { countPartsText, episodeText } from "./countParts";
 import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { RowList } from "@/components/browse/VoiceRows";
@@ -123,8 +124,8 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
   const others = related?.groups.filter((g) => g.items.length) ?? [];
   const authors = card.cast ?? [];
   const meta = [
-    // 「第 2 集 / 共 3 集」: 集号是后端给的 episodeNo (⛔ 不拿排序位置冒充集号), 总数是同一系列的件数
-    card.episodeNo && series.length > 1 ? t("episodeOf", { n: card.episodeNo, total: series.length }) : card.episodeNo ? t("episodeNo", { n: card.episodeNo }) : null,
+    // 「第 2 集 / 共 3 集」: 集号是后端给的 episodeNo (⛔ 不拿排序位置冒充集号), 总数是同一系列的件数; 量词按库由后端给 (喊麦「首」)
+    episodeText(t, card.episodeNo, card.episodeMeasureWord, series.length > 1 ? series.length : undefined),
     formatDuration(card.durationSeconds, tw),
     card.voiceType ? tb(`sub.${card.voiceType}`) : null,
   ].filter(Boolean) as string[];
@@ -222,7 +223,7 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
                     </span>
                     <span className={s.rowT}>
                       <b className={cn(playing && s.hl)}>{c.title}</b>
-                      <small>{[c.author, c.episodeNo ? t("episodeNo", { n: c.episodeNo }) : null, here ? t("thisOne") : null].filter(Boolean).join(" · ")}</small>
+                      <small>{[c.author, episodeText(t, c.episodeNo, c.episodeMeasureWord), here ? t("thisOne") : null].filter(Boolean).join(" · ")}</small>
                     </span>
                     <span className={s.du}>{c.durationSeconds ? clockText(c.durationSeconds) : ""}</span>
                   </>
@@ -308,7 +309,8 @@ function AuthorWorks({ author, id }: { author: string; id: number }) {
     <section>
       <div className={s.blkH}>
         <h2>{t("authorMore", { author })}</h2>
-        {state.data.total !== undefined && <span>{t("episodes", { n: state.data.total })}</span>}
+        {/* 作者的作品可能跨两个库: 按后端拆开的段写「9 集 · 127 首」; 旧版网关没给段时沿用「N 集」 */}
+        {state.data.total !== undefined && <span>{countPartsText(t, state.data.totalParts) ?? t("episodes", { n: state.data.total })}</span>}
       </div>
       <RowList items={state.data.items} two />
     </section>

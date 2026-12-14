@@ -79,3 +79,27 @@ func Test音声卡片_类型与拆开的作者(t *testing.T) {
 		t.Fatalf("没有类型 / 作者时省略, 实际 %+v", bare)
 	}
 }
+
+// 音声卡片的集号量词按这一集的库, 与 episodeNo 同给同省略。
+func Test音声卡片_集号量词按库(t *testing.T) {
+	for _, c := range []struct {
+		v    *voicev1.Voice
+		want *string
+	}{
+		{&voicev1.Voice{Id: 1, EpisodeNo: 3, VoiceType: "hanmai"}, strPtr("首")},
+		{&voicev1.Voice{Id: 2, EpisodeNo: 2, VoiceType: "audio_drama"}, strPtr("集")},
+		{&voicev1.Voice{Id: 3, VoiceType: "hanmai"}, nil}, // 单篇没有集号
+	} {
+		got := CardFromVoice(c.v).EpisodeMeasureWord
+		if (got == nil) != (c.want == nil) || (got != nil && *got != *c.want) {
+			t.Errorf("id=%d: episodeMeasureWord 应 %v, 实际 %v", c.v.GetId(), omitted(c.want), omitted(got))
+		}
+	}
+}
+
+func omitted(p *string) string {
+	if p == nil {
+		return "<省略>"
+	}
+	return *p
+}

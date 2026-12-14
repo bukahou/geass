@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -64,7 +65,8 @@ type fakeVoiceAuthor struct {
 
 func (f *fakeVoiceAuthor) ListAuthorOthers(_ context.Context, r *connect.Request[voicev1.ListAuthorOthersRequest]) (*connect.Response[voicev1.ListAuthorOthersResponse], error) {
 	f.got = r.Msg
-	return connect.NewResponse(&voicev1.ListAuthorOthersResponse{Page: &voicev1.Page{Items: []*voicev1.Voice{{Id: 3, Title: "x"}}, Total: 9}}), nil
+	return connect.NewResponse(&voicev1.ListAuthorOthersResponse{Page: &voicev1.Page{Items: []*voicev1.Voice{{Id: 3, Title: "x"}}, Total: 9},
+		TotalCounts: []*voicev1.VoiceTypeCount{{VoiceType: "hanmai", Count: 8}, {VoiceType: "audio_drama", Count: 1}}}), nil
 }
 
 // 「其它音声」: 无权者 403 且不打下游; 有权者按 id 与分页送下去, total 原样给。
@@ -81,5 +83,10 @@ func Test其它音声_门禁与总数(t *testing.T) {
 	out := resp.(api.ListVoiceAuthorWorks200JSONResponse)
 	if v.got.GetId() != 12 || v.got.GetPageSize() != 8 || out.Total == nil || *out.Total != 9 || len(out.Items) != 1 {
 		t.Fatalf("应按 id=12 每页 8 取, total=9, 实际 req=%+v resp=%+v", v.got, out)
+	}
+	// 总数按库拆开: 音声在前喊麦在后, 段之和 = total
+	want := []api.VoiceCountPart{{VoiceType: api.VoiceTypeAudioDrama, Count: 1, MeasureWord: "集"}, {VoiceType: api.VoiceTypeHanmai, Count: 8, MeasureWord: "首"}}
+	if out.TotalParts == nil || !reflect.DeepEqual(*out.TotalParts, want) {
+		t.Fatalf("totalParts 应 %+v, 实际 %+v", want, out.TotalParts)
 	}
 }

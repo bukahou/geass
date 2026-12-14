@@ -2,6 +2,7 @@ package shared
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"gorm.io/driver/mysql"
@@ -86,6 +87,28 @@ func TestSummarize(t *testing.T) {
 	got = Summarize(works, DimColumn{Column: "maker"}, namelist.Comma, "S1", false)
 	if len(got.TopMakers) != 0 || len(got.CoStars) != 0 {
 		t.Fatalf("厂牌维度不该带 topMakers / coStars: %+v", got)
+	}
+}
+
+// 分子库的类型 (voice): 件数按子库拆开, 按子库名升序, 各项之和 = Count; 不分子库 (Kind 恒空) 时不给。
+func TestSummarize_按子库拆开(t *testing.T) {
+	works := []SummaryWork{{ID: 1, Kind: "hanmai"}, {ID: 2, Kind: "audio_drama"}, {ID: 3, Kind: "hanmai"}, {ID: 4, Kind: "hanmai"}}
+	got := Summarize(works, DimColumn{Column: "author", Person: true}, "、", "x", false)
+	if want := []NameCount{{"audio_drama", 1}, {"hanmai", 3}}; !reflect.DeepEqual(got.KindCounts, want) || got.Count != 4 {
+		t.Fatalf("按子库拆开应 %v (count 4), 实际 %v (count %d)", want, got.KindCounts, got.Count)
+	}
+	if got := Summarize([]SummaryWork{{ID: 1}, {ID: 2}}, actressCol, namelist.Comma, "A", true); got.KindCounts != nil {
+		t.Fatalf("不分子库时不该有 KindCounts: %v", got.KindCounts)
+	}
+	if p := FacetSummaryToProto(got); len(p.GetKindCounts()) != 2 || p.GetKindCounts()[1].GetName() != "hanmai" || p.GetKindCounts()[1].GetCount() != 3 {
+		t.Fatalf("映射不符: %v", p.GetKindCounts())
+	}
+	// 子库列: 不分子库的类型恒为空串 (⛔ 拼出 COALESCE(, '') 这种坏 SQL), 分子库的取那一列
+	if sel := (SummarySource{IDColumn: "av.id", YearExpr: "0", MakerExpr: "''", CastExpr: "''"}).summarySelect(); !strings.HasSuffix(sel, "'' AS kind") {
+		t.Fatalf("不分子库时子库列应为空串: %s", sel)
+	}
+	if sel := (SummarySource{IDColumn: "voice.id", YearExpr: "0", MakerExpr: "''", CastExpr: "voice.author", KindExpr: "voice.voice_type"}).summarySelect(); !strings.HasSuffix(sel, "COALESCE(voice.voice_type, '') AS kind") {
+		t.Fatalf("子库列应取 KindExpr: %s", sel)
 	}
 }
 
