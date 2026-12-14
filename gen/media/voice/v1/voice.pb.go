@@ -1131,7 +1131,9 @@ type SeriesSummary struct {
 	// 出品方; 没有为空串。
 	Studio string `protobuf:"bytes,6,opt,name=studio,proto3" json:"studio,omitempty"`
 	// 第一集的季号; 没有为 0。
-	Season        int32 `protobuf:"varint,7,opt,name=season,proto3" json:"season,omitempty"`
+	Season int32 `protobuf:"varint,7,opt,name=season,proto3" json:"season,omitempty"`
+	// 系列的类型 (audio_drama / hanmai), 看第一集 (与 ListSeriesRequest.voice_type 的过滤同一口径)。
+	VoiceType     string `protobuf:"bytes,8,opt,name=voice_type,json=voiceType,proto3" json:"voice_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1213,6 +1215,13 @@ func (x *SeriesSummary) GetSeason() int32 {
 		return x.Season
 	}
 	return 0
+}
+
+func (x *SeriesSummary) GetVoiceType() string {
+	if x != nil {
+		return x.VoiceType
+	}
+	return ""
 }
 
 // SeriesGroup 按「出品方 · 季」分的一组。
@@ -2658,7 +2667,7 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x06season\x18\x04 \x01(\x05R\x06season\x12\x1b\n" +
 	"\tno_studio\x18\x05 \x01(\bR\bnoStudio\x12\x1f\n" +
 	"\vauthor_name\x18\x06 \x01(\tR\n" +
-	"authorNameJ\x04\b\x02\x10\x03R\x06author\"\xec\x01\n" +
+	"authorNameJ\x04\b\x02\x10\x03R\x06author\"\x8b\x02\n" +
 	"\rSeriesSummary\x12\x16\n" +
 	"\x06series\x18\x01 \x01(\tR\x06series\x12\x16\n" +
 	"\x06author\x18\x02 \x01(\tR\x06author\x12#\n" +
@@ -2666,7 +2675,9 @@ const file_media_voice_v1_voice_proto_rawDesc = "" +
 	"\x12total_duration_sec\x18\x04 \x01(\x05R\x10totalDurationSec\x12(\n" +
 	"\x10first_episode_id\x18\x05 \x01(\x03R\x0efirstEpisodeId\x12\x16\n" +
 	"\x06studio\x18\x06 \x01(\tR\x06studio\x12\x16\n" +
-	"\x06season\x18\a \x01(\x05R\x06season\"r\n" +
+	"\x06season\x18\a \x01(\x05R\x06season\x12\x1d\n" +
+	"\n" +
+	"voice_type\x18\b \x01(\tR\tvoiceType\"r\n" +
 	"\vSeriesGroup\x12\x16\n" +
 	"\x06studio\x18\x01 \x01(\tR\x06studio\x12\x16\n" +
 	"\x06season\x18\x02 \x01(\x05R\x06season\x123\n" +

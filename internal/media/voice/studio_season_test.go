@@ -29,8 +29,8 @@ func Test系列清单_出品方加系列名才是一个系列(t *testing.T) {
 	}
 	got := summarizeSeries(eps, SeriesFilter{})
 	want := []SeriesSummary{
-		{Series: "教师妈妈", Author: "千媚", EpisodeCount: 2, TotalDurationSec: 600, FirstEpisodeID: 60},
-		{Series: "教师妈妈", Studio: "步非烟", Season: 2, Author: "小烟", EpisodeCount: 2, TotalDurationSec: 2000, FirstEpisodeID: 521},
+		{Series: "教师妈妈", Author: "千媚", VoiceType: "hanmai", EpisodeCount: 2, TotalDurationSec: 600, FirstEpisodeID: 60},
+		{Series: "教师妈妈", Studio: "步非烟", Season: 2, Author: "小烟", VoiceType: "audio_drama", EpisodeCount: 2, TotalDurationSec: 2000, FirstEpisodeID: 521},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("同名不同出品方应是两个系列, 各自一集的不成系列\ngot  %+v\nwant %+v", got, want)

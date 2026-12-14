@@ -31,8 +31,8 @@ func (f *fakeVoiceStudio) ListByOrder(_ context.Context, r *connect.Request[voic
 func (f *fakeVoiceStudio) ListSeries(_ context.Context, r *connect.Request[voicev1.ListSeriesRequest]) (*connect.Response[voicev1.ListSeriesResponse], error) {
 	f.calls++
 	f.series = r.Msg
-	a := &voicev1.SeriesSummary{Series: "舅妈的诱惑", Studio: "步非烟", Season: 2, EpisodeCount: 4, FirstEpisodeId: 34}
-	q := &voicev1.SeriesSummary{Series: "性感妈妈", EpisodeCount: 12, FirstEpisodeId: 93}
+	a := &voicev1.SeriesSummary{Series: "舅妈的诱惑", Studio: "步非烟", Season: 2, EpisodeCount: 4, FirstEpisodeId: 34, VoiceType: "audio_drama"}
+	q := &voicev1.SeriesSummary{Series: "性感妈妈", EpisodeCount: 12, FirstEpisodeId: 93, VoiceType: "hanmai"}
 	return connect.NewResponse(&voicev1.ListSeriesResponse{
 		Items: []*voicev1.SeriesSummary{q, a},
 		Groups: []*voicev1.SeriesGroup{
@@ -179,5 +179,32 @@ func Test音声相关_不出同一系列而byfacet照旧(t *testing.T) {
 	}
 	if v.bySeries == nil || v.bySeries.Studio != nil {
 		t.Fatalf("by-facet 的 series 维度不应带出品方, 实际 %+v", v.bySeries)
+	}
+}
+
+// 系列清单的量词按系列的类型 (下游给, 看第一集): 音声「集」、喊麦「首」; 平铺与分组两处一致。
+// 不带 voiceType 的请求里两个库的系列混在一起, 量词只能逐项给。
+func Test音声系列清单_量词按系列的类型(t *testing.T) {
+	h := &Handler{media: &client.MediaClients{Voice: &fakeVoiceStudio{}}}
+	resp, err := h.ListVoiceSeries(adultCtx(), api.ListVoiceSeriesRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := resp.(api.ListVoiceSeries200JSONResponse)
+	want := map[string]string{"性感妈妈": "首", "舅妈的诱惑": "集"}
+	if len(out.Items) != len(want) {
+		t.Fatalf("应 %d 个系列, 实际 %+v", len(want), out.Items)
+	}
+	for _, it := range out.Items {
+		if it.MeasureWord != want[it.Series] {
+			t.Errorf("平铺 %s 的量词应是 %q, 实际 %q", it.Series, want[it.Series], it.MeasureWord)
+		}
+	}
+	for _, g := range *out.Groups {
+		for _, it := range g.Items {
+			if it.MeasureWord != want[it.Series] {
+				t.Errorf("分组 %s 的量词应是 %q, 实际 %q", it.Series, want[it.Series], it.MeasureWord)
+			}
+		}
 	}
 }

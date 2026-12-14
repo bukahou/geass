@@ -3,6 +3,7 @@
 /**
  * 音声的系列卡 —— 声纹 + 系列名 + 作者 · 几集 · 总时长 + 播放钮, 点了去第一集。
  * ⭐ 系列清单 (成系列 = 两集以上, 按集数多到少) 来自 /browse/voice/series, ⛔ 前端不拿列表自己按系列分组。
+ * ⭐ 集数的量词 (音声「集」、喊麦「首」) 是后端按系列的类型给的 measureWord, ⛔ 前端不按库挑量词。
  */
 import Link from "next/link";
 import { Play } from "lucide-react";
@@ -22,7 +23,7 @@ export function VoiceSeriesCard({ item }: { item: VoiceSeries }) {
       <VoiceArt id={item.firstEpisodeId} bars={30} className={s.vart} />
       <span className={s.vt}>
         <b>{item.series}</b>
-        <small>{[item.author, t("episodes", { n: item.episodeCount }), formatDuration(item.totalDurationSeconds, w)].filter(Boolean).join(" · ")}</small>
+        <small>{[item.author, t("countOf", { n: item.episodeCount, word: item.measureWord }), formatDuration(item.totalDurationSeconds, w)].filter(Boolean).join(" · ")}</small>
       </span>
       <span className={s.vplay} aria-hidden>
         <Play fill="currentColor" strokeWidth={0} />

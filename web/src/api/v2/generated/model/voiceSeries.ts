@@ -23,6 +23,8 @@ export interface VoiceSeries {
   author: string;
   /** @minimum 2 */
   episodeCount: number;
+  /** 集数的量词, 按这个系列的类型 (看第一集): 音声「集」、喊麦「首」(拼「12 首」= episodeCount + measureWord)。 */
+  measureWord: string;
   /** 各集时长之和 (秒) */
   totalDurationSeconds: number;
   /** 第一集 (集号最小) 的 id, 可直接打开 */

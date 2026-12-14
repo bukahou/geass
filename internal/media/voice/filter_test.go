@@ -169,6 +169,32 @@ func Test系列清单_RPC的作者交给归组(t *testing.T) {
 	}
 }
 
+// RPC 的系列清单 (平铺与分组两处) 带上系列的类型, 看第一集: 网关按它给量词 (音声「集」、喊麦「首」)。
+func Test系列清单_RPC带系列的类型(t *testing.T) {
+	repo := &fakeFilterRepo{eps: []SeriesEpisode{
+		{ID: 1, Series: "A", EpisodeNo: 1, VoiceType: "audio_drama"}, {ID: 2, Series: "A", EpisodeNo: 2, VoiceType: "hanmai"},
+		{ID: 3, Series: "性感妈妈", EpisodeNo: 1, VoiceType: "hanmai"}, {ID: 4, Series: "性感妈妈", EpisodeNo: 2, VoiceType: "hanmai"},
+	}}
+	resp, err := NewAPI(&service{repo: repo}).ListSeries(context.Background(), connect.NewRequest(&voicev1.ListSeriesRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, it := range resp.Msg.GetItems() {
+		got[it.GetSeries()] = it.GetVoiceType()
+	}
+	for _, g := range resp.Msg.GetGroups() {
+		for _, it := range g.GetItems() {
+			if it.GetVoiceType() != got[it.GetSeries()] {
+				t.Errorf("分组里 %s 的类型 %q 应与平铺清单相同 %q", it.GetSeries(), it.GetVoiceType(), got[it.GetSeries()])
+			}
+		}
+	}
+	if got["A"] != "audio_drama" || got["性感妈妈"] != "hanmai" {
+		t.Fatalf("系列的类型应看第一集: A audio_drama / 性感妈妈 hanmai, 实际 %v", got)
+	}
+}
+
 // ===== 维度统计: 作者计数按类型 =====
 
 // RPC 的 voice_type 交给仓储取素材 (类型过滤落在取素材的 SQL 上), 不传 = 空串。

@@ -67,7 +67,7 @@ func seriesToProto(items []SeriesSummary) []*voicev1.SeriesSummary {
 	out := make([]*voicev1.SeriesSummary, 0, len(items))
 	for _, x := range items {
 		out = append(out, &voicev1.SeriesSummary{
-			Series: x.Series, Studio: x.Studio, Season: x.Season, Author: x.Author, EpisodeCount: int32(x.EpisodeCount),
+			Series: x.Series, Studio: x.Studio, Season: x.Season, Author: x.Author, VoiceType: x.VoiceType, EpisodeCount: int32(x.EpisodeCount),
 			TotalDurationSec: int32(x.TotalDurationSec), FirstEpisodeId: x.FirstEpisodeID,
 		})
 	}

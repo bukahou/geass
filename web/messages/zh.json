@@ -795,6 +795,7 @@
     "queued": "已加入播放列表",
     "sameSeries": "同一系列",
     "episodes": "{n} 集",
+    "countOf": "{n} {word}",
     "thisOne": "本集",
     "introInPrivate": "在私密区里打开播放器可查看简介。",
     "thisEpisode": "这一集",

@@ -3157,7 +3157,7 @@ components:
       type: object
       description: |
         音声的一个系列 (两集以上)。⭐ 系列 = (出品方, 系列名): 不同出品方可能有同名系列, 客户端区分两个系列时两者都要看。
-      required: [series, author, episodeCount, totalDurationSeconds, firstEpisodeId]
+      required: [series, author, episodeCount, measureWord, totalDurationSeconds, firstEpisodeId]
       properties:
         series:
           type: string
@@ -3168,6 +3168,9 @@ components:
           type: string
           description: 第一集的作者串 (多人时原样拼接, 如「小烟、小琳」; ⛔ 客户端不要切分)。可能是空串。
         episodeCount: { type: integer, minimum: 2 }
+        measureWord:
+          type: string
+          description: '集数的量词, 按这个系列的类型 (看第一集): 音声「集」、喊麦「首」(拼「12 首」= episodeCount + measureWord)。'
         totalDurationSeconds: { type: integer, description: 各集时长之和 (秒) }
         firstEpisodeId: { type: integer, format: int64, description: '第一集 (集号最小) 的 id, 可直接打开' }
         studio: { type: string, description: '出品方; 没有就省略。' }
@@ -3432,6 +3435,11 @@ components:
             ⭐ voice (2026-12-05 加) 是同系列各集, 集号正序、没有集号的排最后 —— 客户端按这个顺序列与成播放队列, ⛔ 不要自己重排。
             ⭐ uraanime 的每一卷带 myProgress (我看这一卷的观看状态, 形状同 episodes[].myProgress): 只在登录且这一卷有观看记录时带;
               访客、取不到观看记录时每一卷都不带 (⛔ 不是「进度 0」)。threed / voice 的各卷不带。
+        volumesMeasureWord:
+          type: string
+          description: |
+            「同一系列 · N 集」的量词 (N = volumes 的个数), 按这一集的库: 音声「集」、喊麦「首」。
+            只有 voice 且给了 volumes 时给, 其余省略。
         myState: { $ref: '#/components/schemas/MyMediaState' }
 
     # ===== 日记 (自动聚合) =====
