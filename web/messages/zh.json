@@ -789,6 +789,8 @@
     "noIntro": "这部作品还没有简介。",
     "episodeNo": "第 {n} 集",
     "episodeOf": "第 {n} 集 / 共 {total} 集",
+    "episodeNoOf": "第 {n} {word}",
+    "episodeOfWord": "第 {n} {word} / 共 {total} {word}",
     "playSeries": "播放（按系列顺序）",
     "resumeFrom": "从 {time} 接着听",
     "enqueue": "加入播放列表",

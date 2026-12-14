@@ -134,8 +134,66 @@ func Test出品方清单_计数与顺序(t *testing.T) {
 		},
 		NoStudioWorks: 32, NoStudioSeries: 2,
 	}
+	// 按类型拆开的件数另有测试 (Test出品方清单_按类型拆开); 这里只看总数、系列数与顺序
+	clearTypeCounts(&got)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("出品方清单不符\ngot  %+v\nwant %+v", got, want)
+	}
+}
+
+func clearTypeCounts(l *StudioList) {
+	l.NoStudioWorkCounts = nil
+	for i := range l.Items {
+		l.Items[i].WorkCounts = nil
+		for j := range l.Items[i].Seasons {
+			l.Items[i].Seasons[j].WorkCounts = nil
+		}
+	}
+}
+
+// 同一 (出品方, 季) 跨两个类型时仓储给两行: 合成一季 (⛔ 不出两个同号的季), 各级的件数按类型拆开, 拆开的各项之和 = 总数。
+func Test出品方清单_按类型拆开(t *testing.T) {
+	counts := []StudioSeasonCount{
+		{Studio: "", VoiceType: "audio_drama", Works: 1}, {Studio: "", VoiceType: "hanmai", Works: 2},
+		{Studio: "步非烟", Season: 2, VoiceType: "audio_drama", Works: 2}, {Studio: "步非烟", Season: 3, VoiceType: "hanmai", Works: 1},
+		{Studio: "步非烟", Season: 2, VoiceType: "hanmai", Works: 1}, {Studio: "步非烟", VoiceType: "audio_drama", Works: 1},
+		{Studio: "小苮儿", VoiceType: "hanmai", Works: 2},
+	}
+	got := buildStudioList(counts, nil)
+	want := StudioList{
+		Items: []StudioStat{
+			{Studio: "步非烟", WorkCount: 5, WorkCounts: TypeCounts{"audio_drama": 3, "hanmai": 2}, Seasons: []SeasonStat{
+				{Season: 2, WorkCount: 3, WorkCounts: TypeCounts{"audio_drama": 2, "hanmai": 1}},
+				{Season: 3, WorkCount: 1, WorkCounts: TypeCounts{"hanmai": 1}},
+			}},
+			{Studio: "小苮儿", WorkCount: 2, WorkCounts: TypeCounts{"hanmai": 2}},
+		},
+		NoStudioWorks: 3, NoStudioWorkCounts: TypeCounts{"audio_drama": 1, "hanmai": 2},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("按类型拆开不符\ngot  %+v\nwant %+v", got, want)
+	}
+	// 契约: 段之和 = 总数 (每一级)
+	if got.NoStudioWorkCounts.total() != got.NoStudioWorks {
+		t.Fatal("没有出品方: 拆开之和应等于总数")
+	}
+	for _, st := range got.Items {
+		if st.WorkCounts.total() != st.WorkCount {
+			t.Fatalf("%s: 拆开之和 %d ≠ 总数 %d", st.Studio, st.WorkCounts.total(), st.WorkCount)
+		}
+		for _, se := range st.Seasons {
+			if se.WorkCounts.total() != se.WorkCount {
+				t.Fatalf("%s 第 %d 季: 拆开之和 %d ≠ 总数 %d", st.Studio, se.Season, se.WorkCounts.total(), se.WorkCount)
+			}
+		}
+	}
+	// 映射: 按类型名升序, 0 不出
+	p := studioListToProto(got)
+	if s := p.GetItems()[0].GetSeasons()[0].GetWorkCounts(); len(s) != 2 || s[0].GetVoiceType() != "audio_drama" || s[0].GetCount() != 2 || s[1].GetVoiceType() != "hanmai" || s[1].GetCount() != 1 {
+		t.Fatalf("季的按类型件数映射不符: %v", s)
+	}
+	if s := p.GetNoStudioWorkCounts(); len(s) != 2 || s[1].GetCount() != 2 {
+		t.Fatalf("没有出品方的按类型件数映射不符: %v", s)
 	}
 }
 

@@ -9,6 +9,7 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { VoiceCountPart } from './voiceCountPart';
 import type { VoiceSeasonCount } from './voiceSeasonCount';
 
 export interface VoiceStudio {
@@ -16,6 +17,8 @@ export interface VoiceStudio {
   studio: string;
   /** 作品数 (成系列与单篇都算) */
   workCount: number;
+  /** workCount 按库拆开的段 (见 VoiceCountPart)。 */
+  workCountParts: VoiceCountPart[];
   /** 成系列 (两集以上) 的个数 */
   seriesCount: number;
   /** 季从小到大, 只列有季号的; 这个出品方没有分季时为空数组。 */

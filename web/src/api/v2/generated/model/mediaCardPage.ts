@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { MediaCard } from './mediaCard';
+import type { VoiceCountPart } from './voiceCountPart';
 
 export interface MediaCardPage {
   items: MediaCard[];
@@ -21,4 +22,6 @@ export interface MediaCardPage {
      * ⭐ 客户端要显示「一共几部」时用它, ⛔ 不要把各页 / 各类的张数加起来。
      */
   total?: number;
+  /** total 按库拆开的段 (见 VoiceCountPart), 各段之和 = total。⚠️ 只有 /browse/voice/{id}/author-works 给 (2026-12-14 加), 其余省略。 */
+  totalParts?: VoiceCountPart[];
 }

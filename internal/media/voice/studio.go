@@ -39,10 +39,29 @@ func (sc Scope) matches(studio string, season int32) bool {
 	return sc.Season == 0 || season == sc.Season
 }
 
+// TypeCounts 件数按类型 (voice_type) 拆开: 类型 → 件数, 各项之和 = 对应的总件数。
+// 一个出品方 / 季 / 作者的作品可能跨两个类型, 客户端按类型配量词 (音声「集」、喊麦「首」) 拆开显示。
+type TypeCounts map[string]int
+
+func (c TypeCounts) add(voiceType string, n int) {
+	if n > 0 {
+		c[voiceType] += n
+	}
+}
+
+func (c TypeCounts) total() int {
+	n := 0
+	for _, x := range c {
+		n += x
+	}
+	return n
+}
+
 // SeasonStat 出品方内一季的计数。
 type SeasonStat struct {
 	Season      int32
 	WorkCount   int
+	WorkCounts  TypeCounts // WorkCount 按类型拆开
 	SeriesCount int
 }
 
@@ -50,15 +69,17 @@ type SeasonStat struct {
 type StudioStat struct {
 	Studio      string
 	WorkCount   int
+	WorkCounts  TypeCounts // WorkCount 按类型拆开
 	SeriesCount int
 	Seasons     []SeasonStat // 季从小到大, 只列有季号的
 }
 
 // StudioList 分类页的出品方 / 季清单。
 type StudioList struct {
-	Items          []StudioStat // 有出品方的, 作品数从多到少 (同数按名字)
-	NoStudioWorks  int          // 没有出品方的作品数
-	NoStudioSeries int          // 没有出品方的系列数
+	Items              []StudioStat // 有出品方的, 作品数从多到少 (同数按名字)
+	NoStudioWorks      int          // 没有出品方的作品数
+	NoStudioWorkCounts TypeCounts   // NoStudioWorks 按类型拆开
+	NoStudioSeries     int          // 没有出品方的系列数
 }
 
 // buildStudioList 由每个 (出品方, 季) 的作品数与系列清单拼出出品方清单 (纯函数)。
@@ -74,23 +95,34 @@ func buildStudioList(works []StudioSeasonCount, series []SeriesSummary) StudioLi
 		seriesN[key{x.Studio, x.Season}]++
 		studioSeriesN[x.Studio]++
 	}
-	var out StudioList
+	out := StudioList{NoStudioWorkCounts: TypeCounts{}}
 	index := map[string]int{}
+	seasonIndex := map[key]int{} // (出品方, 季) → 在该出品方 Seasons 里的位置: 同一季按类型分成多行, 合成一项
 	for _, w := range works {
 		if w.Studio == "" {
 			out.NoStudioWorks += w.Works
+			out.NoStudioWorkCounts.add(w.VoiceType, w.Works)
 			continue
 		}
 		i, ok := index[w.Studio]
 		if !ok {
 			i = len(out.Items)
 			index[w.Studio] = i
-			out.Items = append(out.Items, StudioStat{Studio: w.Studio, SeriesCount: studioSeriesN[w.Studio]})
+			out.Items = append(out.Items, StudioStat{Studio: w.Studio, WorkCounts: TypeCounts{}, SeriesCount: studioSeriesN[w.Studio]})
 		}
 		st := &out.Items[i]
 		st.WorkCount += w.Works
+		st.WorkCounts.add(w.VoiceType, w.Works)
 		if w.Season != 0 {
-			st.Seasons = append(st.Seasons, SeasonStat{Season: w.Season, WorkCount: w.Works, SeriesCount: seriesN[key{w.Studio, w.Season}]})
+			k := key{w.Studio, w.Season}
+			j, ok := seasonIndex[k]
+			if !ok {
+				j = len(st.Seasons)
+				seasonIndex[k] = j
+				st.Seasons = append(st.Seasons, SeasonStat{Season: w.Season, WorkCounts: TypeCounts{}, SeriesCount: seriesN[k]})
+			}
+			st.Seasons[j].WorkCount += w.Works
+			st.Seasons[j].WorkCounts.add(w.VoiceType, w.Works)
 		}
 	}
 	out.NoStudioSeries = studioSeriesN[""]

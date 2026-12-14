@@ -23,13 +23,13 @@ type Repository interface {
 	// ListBySeries 的 studio: 非 nil (含空串 = 没有出品方) 时按 (出品方, 系列名) 认; nil = 只按系列名。
 	ListBySeries(ctx context.Context, series string, studio *string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
 	ListByAuthor(ctx context.Context, author string, tagIDs []int64, offset, limit int) ([]*Voice, int64, error)
-	// ListByAnyAuthor 作者串里含 names 任一位的, 去掉 excludeID 与系列 exclude 的各集 (作品页「其它音声」)。
-	ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, int64, error)
+	// ListByAnyAuthor 作者串里含 names 任一位的, 去掉 excludeID 与系列 exclude 的各集 (作品页「其它音声」); 总数按类型拆开给。
+	ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, TypeCounts, error)
 	// ListSeriesEpisodes 有系列名的全部音声的窄行 (系列清单的素材), 按 (出品方, 系列名, 集号, id) 排。
 	ListSeriesEpisodes(ctx context.Context) ([]SeriesEpisode, error)
 	// ListEpisodes 全部音声 (含单篇) 的窄行 (随机播放的素材), 顺序同 ListSeriesEpisodes; 单篇的系列名为空串。
 	ListEpisodes(ctx context.Context) ([]SeriesEpisode, error)
-	// ListStudioSeasonCounts 每个 (出品方, 季) 的作品数 (出品方清单与系列分组的素材)。
+	// ListStudioSeasonCounts 每个 (出品方, 季, 类型) 的作品数 (出品方清单与系列分组的素材)。
 	ListStudioSeasonCounts(ctx context.Context) ([]StudioSeasonCount, error)
 	// ListFacetWorks / ListSummaryWorks / TagCountsOfIDs: 维度统计与维度页说明的素材 (见 av 同名方法)。
 	// ListFacetWorks 的 voiceType 非空时只取这一类的 (每集按自己的类型); 空串 = 不过滤。
@@ -209,6 +209,8 @@ var summarySource = shared.SummarySource{
 	Table: "voice", IDColumn: "voice.id", YearExpr: "0",
 	MakerExpr: "''", CastExpr: "voice.author", CastSep: namelist.IdeographicComma,
 	TagTable: "voice_tags", TagFK: "voice_id",
+	// 说明的件数按类型拆开 (音声「集」、喊麦「首」各自配量词)。
+	KindExpr: "voice.voice_type",
 }
 
 // ListBySeries 精确匹配 series, 按集号升序 —— 系列内是有先后的, ⛔ 不按入库时间。
@@ -234,12 +236,40 @@ func (r *repository) ListByAuthor(ctx context.Context, author string, tagIDs []i
 
 // ListByAnyAuthor 作者串里含 names 任一位的音声, 不含 excludeID 与系列 exclude (出品方, 系列名) 的各集 (系列名空 = 只排除 excludeID);
 // 排序同全部音声。匹配每个名字的方式与 ListByAuthor 同一个 (dimColumns 的作者列)。
-func (r *repository) ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, int64, error) {
+// 总数按类型拆开给 (作者可能两个类型都有作品; 各项之和就是总数, 不另数一遍)。
+func (r *repository) ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, TypeCounts, error) {
 	base := dimColumns[shared.DimAuthor].WhereAny(r.selectVoice(ctx), names).Where("voice.id <> ?", excludeID)
 	if exclude.Series != "" {
 		base = base.Where("(voice.series IS NULL OR voice.series <> ? OR "+studioKey+" <> ?)", exclude.Series, exclude.Studio)
 	}
-	return r.listAndCountGrouped(base, offset, limit)
+	counts, err := countByType(base)
+	if err != nil {
+		return nil, nil, err
+	}
+	items, err := listGrouped(base, offset, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	return items, counts, nil
+}
+
+// countByType base 的件数按类型拆开 (一条 GROUP BY; 各项之和 = base 的 COUNT(*))。
+func countByType(base *gorm.DB) (TypeCounts, error) {
+	var rows []struct {
+		VoiceType string `gorm:"column:voice_type"`
+		N         int    `gorm:"column:n"`
+	}
+	if err := base.Session(&gorm.Session{}).
+		Select("voice.voice_type AS voice_type, COUNT(*) AS n").
+		Group("voice.voice_type").
+		Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := TypeCounts{}
+	for _, x := range rows {
+		out.add(x.VoiceType, x.N)
+	}
+	return out, nil
 }
 
 // SeriesEpisode 系列清单 / 随机播放用的一集 (窄行)。出品方 / 系列名 NULL 读成空串、季 / 集号 NULL 读成 0。
@@ -292,11 +322,13 @@ func (r *repository) listEpisodeRows(ctx context.Context, seriesOnly bool) ([]Se
 	return out, nil
 }
 
-// StudioSeasonCount 一个 (出品方, 季) 的作品数。出品方空串 = 没有出品方, 季 0 = 没有季。
+// StudioSeasonCount 一个 (出品方, 季, 类型) 的作品数。出品方空串 = 没有出品方, 季 0 = 没有季。
+// 同一 (出品方, 季) 跨类型时有多行 (计数要按类型拆开), 合并在 buildStudioList。
 type StudioSeasonCount struct {
-	Studio string `gorm:"column:studio"`
-	Season int32  `gorm:"column:season"`
-	Works  int    `gorm:"column:works"`
+	Studio    string `gorm:"column:studio"`
+	Season    int32  `gorm:"column:season"`
+	VoiceType string `gorm:"column:voice_type"`
+	Works     int    `gorm:"column:works"`
 }
 
 // ListStudioSeasonCounts 见接口注释。全表一次聚合 (几百行), 排序在 service 里做。
@@ -304,8 +336,8 @@ func (r *repository) ListStudioSeasonCounts(ctx context.Context) ([]StudioSeason
 	var out []StudioSeasonCount
 	err := r.db.WithContext(ctx).
 		Table("voice").
-		Select(studioKey + " AS studio, COALESCE(voice.season, 0) AS season, COUNT(*) AS works").
-		Group(studioKey + ", COALESCE(voice.season, 0)").
+		Select(studioKey + " AS studio, COALESCE(voice.season, 0) AS season, voice.voice_type AS voice_type, COUNT(*) AS works").
+		Group(studioKey + ", COALESCE(voice.season, 0), voice.voice_type").
 		Scan(&out).Error
 	return out, err
 }
@@ -407,6 +439,15 @@ func (r *repository) listAndCountGrouped(base *gorm.DB, offset, limit int) ([]*V
 	if err := base.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
+	items, err := listGrouped(base, offset, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
+// listGrouped 一页 (系列聚合的顺序, 见 listAndCountGrouped)。
+func listGrouped(base *gorm.DB, offset, limit int) ([]*Voice, error) {
 	var items []*Voice
 	err := base.Session(&gorm.Session{}).
 		Joins(seriesGroupJoin).
@@ -414,10 +455,7 @@ func (r *repository) listAndCountGrouped(base *gorm.DB, offset, limit int) ([]*V
 		Offset(offset).
 		Limit(limit).
 		Find(&items).Error
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
+	return items, err
 }
 
 // listAndCount 分页模板。order 必须来自本包常量 (拼进 SQL, 不转义)。

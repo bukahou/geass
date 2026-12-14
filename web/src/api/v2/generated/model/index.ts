@@ -174,6 +174,7 @@ export * from './voiceAuthorChoices';
 export * from './voiceAuthorFilterParameter';
 export * from './voiceAuthorOption';
 export * from './voiceContinueListening';
+export * from './voiceCountPart';
 export * from './voiceDurationChoices';
 export * from './voiceDurationRange';
 export * from './voiceDurationRangeOption';

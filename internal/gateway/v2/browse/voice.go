@@ -121,7 +121,7 @@ func voiceSeriesOf(xs []*voicev1.SeriesSummary) []api.VoiceSeries {
 
 // ListVoiceStudios GET /api/v2/browse/voice/studios —— 出品方 → 季的清单与计数 (分类页的出品方 / 季胶囊)。
 //
-// ⭐ 计数与排序都在下游 (voice.ListStudios); 网关只做门禁与形状翻译。⛔ 门禁在取数之前。
+// ⭐ 计数与排序都在下游 (voice.ListStudios), 按库拆开的件数也是下游数的; 网关只做门禁、形状翻译与配量词。⛔ 门禁在取数之前。
 func (h *Handler) ListVoiceStudios(ctx context.Context, _ api.ListVoiceStudiosRequestObject) (api.ListVoiceStudiosResponseObject, error) {
 	if err := shared.RequireAdult(ctx, api.MediaTypeVoice); err != nil {
 		return nil, err
@@ -134,12 +134,24 @@ func (h *Handler) ListVoiceStudios(ctx context.Context, _ api.ListVoiceStudiosRe
 	for _, st := range r.Msg.GetItems() {
 		seasons := make([]api.VoiceSeasonCount, 0, len(st.GetSeasons()))
 		for _, se := range st.GetSeasons() {
-			seasons = append(seasons, api.VoiceSeasonCount{SeasonNo: int(se.GetSeason()), WorkCount: int(se.GetWorkCount()), SeriesCount: int(se.GetSeriesCount())})
+			seasons = append(seasons, api.VoiceSeasonCount{SeasonNo: int(se.GetSeason()), WorkCount: int(se.GetWorkCount()),
+				WorkCountParts: voiceCountPartsOf(se.GetWorkCounts()), SeriesCount: int(se.GetSeriesCount())})
 		}
-		items = append(items, api.VoiceStudio{Studio: st.GetStudio(), WorkCount: int(st.GetWorkCount()), SeriesCount: int(st.GetSeriesCount()), Seasons: seasons})
+		items = append(items, api.VoiceStudio{Studio: st.GetStudio(), WorkCount: int(st.GetWorkCount()),
+			WorkCountParts: voiceCountPartsOf(st.GetWorkCounts()), SeriesCount: int(st.GetSeriesCount()), Seasons: seasons})
 	}
 	return api.ListVoiceStudios200JSONResponse{Items: items, NoStudio: api.VoiceStudioCount{
-		WorkCount: int(r.Msg.GetNoStudioWorkCount()), SeriesCount: int(r.Msg.GetNoStudioSeriesCount())}}, nil
+		WorkCount: int(r.Msg.GetNoStudioWorkCount()), WorkCountParts: voiceCountPartsOf(r.Msg.GetNoStudioWorkCounts()),
+		SeriesCount: int(r.Msg.GetNoStudioSeriesCount())}}, nil
+}
+
+// voiceCountPartsOf 下游按类型拆开的件数 → 契约的计数段 (先后与量词见 shared.VoiceCountParts)。
+func voiceCountPartsOf(items []*voicev1.VoiceTypeCount) []api.VoiceCountPart {
+	counts := make(map[string]int, len(items))
+	for _, x := range items {
+		counts[x.GetVoiceType()] += int(x.GetCount())
+	}
+	return shared.VoiceCountParts(counts)
 }
 
 // ShuffleVoice GET /api/v2/browse/voice/shuffle —— 随机播放的播放队列 (一页)。
@@ -224,10 +236,12 @@ func (h *Handler) ListVoiceAuthorWorks(ctx context.Context, req api.ListVoiceAut
 	pg := r.Msg.GetPage()
 	cards := shared.CardsFromVoice(pg.GetItems())
 	total := int(pg.GetTotal())
+	parts := voiceCountPartsOf(r.Msg.GetTotalCounts())
 	return api.ListVoiceAuthorWorks200JSONResponse(api.MediaCardPage{
 		Items:      cards,
 		NextCursor: shared.OptStr(shared.NextCursor(p.Limit, p.Cursor, len(cards))),
 		Total:      &total,
+		TotalParts: &parts,
 	}), nil
 }
 

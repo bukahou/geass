@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { MediaCard } from "@/api/v2/generated/model";
+import { episodeText } from "@/components/voice/countParts";
 import { BlockSkeleton, SectionEmpty, SectionFailure, useInfiniteCards, type LoadPage } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
@@ -41,7 +42,7 @@ export function RowList({ items, current, two, groups, studio }: { items: MediaC
                   <p>
                     {[
                       v.author,
-                      v.episodeNo ? t("episodeNo", { n: v.episodeNo }) : null,
+                      episodeText(t, v.episodeNo, v.episodeMeasureWord),
                       studio ? v.maker : null,
                       studio && v.seasonNo ? tw("count.seasonNumber", { n: v.seasonNo }) : null,
                     ]

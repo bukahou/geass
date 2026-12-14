@@ -1,6 +1,8 @@
 package voice
 
 import (
+	"sort"
+
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
@@ -79,11 +81,28 @@ func studioListToProto(l StudioList) *voicev1.ListStudiosResponse {
 	for _, st := range l.Items {
 		seasons := make([]*voicev1.SeasonStat, 0, len(st.Seasons))
 		for _, se := range st.Seasons {
-			seasons = append(seasons, &voicev1.SeasonStat{Season: se.Season, WorkCount: int32(se.WorkCount), SeriesCount: int32(se.SeriesCount)})
+			seasons = append(seasons, &voicev1.SeasonStat{Season: se.Season, WorkCount: int32(se.WorkCount), SeriesCount: int32(se.SeriesCount),
+				WorkCounts: typeCountsToProto(se.WorkCounts)})
 		}
-		items = append(items, &voicev1.StudioStat{Studio: st.Studio, WorkCount: int32(st.WorkCount), SeriesCount: int32(st.SeriesCount), Seasons: seasons})
+		items = append(items, &voicev1.StudioStat{Studio: st.Studio, WorkCount: int32(st.WorkCount), SeriesCount: int32(st.SeriesCount), Seasons: seasons,
+			WorkCounts: typeCountsToProto(st.WorkCounts)})
 	}
-	return &voicev1.ListStudiosResponse{Items: items, NoStudioWorkCount: int32(l.NoStudioWorks), NoStudioSeriesCount: int32(l.NoStudioSeries)}
+	return &voicev1.ListStudiosResponse{Items: items, NoStudioWorkCount: int32(l.NoStudioWorks), NoStudioSeriesCount: int32(l.NoStudioSeries),
+		NoStudioWorkCounts: typeCountsToProto(l.NoStudioWorkCounts)}
+}
+
+// typeCountsToProto 按类型名升序 (顺序固定; 给人看的先后由网关定)。
+func typeCountsToProto(c TypeCounts) []*voicev1.VoiceTypeCount {
+	types := make([]string, 0, len(c))
+	for vt := range c {
+		types = append(types, vt)
+	}
+	sort.Strings(types)
+	out := make([]*voicev1.VoiceTypeCount, 0, len(types))
+	for _, vt := range types {
+		out = append(out, &voicev1.VoiceTypeCount{VoiceType: vt, Count: int32(c[vt])})
+	}
+	return out
 }
 
 // orderFieldFromProto 目前只有一种排序; 未指定也按最新入库。

@@ -86,7 +86,7 @@ func (a *API) ListAuthorOthers(ctx context.Context, req *connect.Request[voicev1
 	if err != nil {
 		return nil, internalErr(ctx, err)
 	}
-	return connect.NewResponse(&voicev1.ListAuthorOthersResponse{Page: pageToProto(p)}), nil
+	return connect.NewResponse(&voicev1.ListAuthorOthersResponse{Page: pageToProto(p), TotalCounts: typeCountsToProto(p.TotalCounts)}), nil
 }
 
 func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListSeriesRequest]) (*connect.Response[voicev1.ListSeriesResponse], error) {
