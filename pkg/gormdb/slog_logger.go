@@ -36,6 +36,15 @@ func (l slogLogger) LogMode(level logger.LogLevel) logger.Interface {
 	return l
 }
 
+// ParamsFilter 实现 gorm.ParamsFilter: 交给 Trace 的语句只留占位符, 不代入参数值。
+//
+// 参数里有用户输入 (邮箱、搜索词……), 而这里的日志进采集端, 看日志的人与 AI 都读得到。
+// GORM 拼日志语句前会先问 logger 有没有这个方法 (官方 logger 的 ParameterizedQueries 同此做法);
+// 返回空参数后, 语句里的 ? 原样保留。三条日志 (出错 / 慢查询 / DEBUG 语句) 都经这里。
+func (slogLogger) ParamsFilter(_ context.Context, sql string, _ ...any) (string, []any) {
+	return sql, nil
+}
+
 func (l slogLogger) Info(ctx context.Context, msg string, args ...any) {
 	if l.level >= logger.Info {
 		slog.InfoContext(ctx, "数据库: "+fmt.Sprintf(msg, args...))
