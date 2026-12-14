@@ -9,9 +9,11 @@
 //	   processor / provider / propagator / slog handler) 全部隐藏。
 //	   跟 pkg/server.Run() 同风格。
 //
-//	② 配置走 OTel 标准环境变量 (OTEL_SERVICE_NAME / OTEL_EXPORTER_OTLP_ENDPOINT),
-//	   本包不定义任何 GEASS_* 变量。理由: 这些变量由 OTel 规范定义、SDK 自动解析,
+//	② 配置优先走 OTel 标准环境变量 (OTEL_SERVICE_NAME / OTEL_EXPORTER_OTLP_ENDPOINT /
+//	   OTEL_METRIC_EXPORT_INTERVAL …)。理由: 这些变量由 OTel 规范定义、SDK 自动解析,
 //	   零解析代码; 且保持厂商中立 —— 以后换 Jaeger / Tempo / Datadog 只改 endpoint。
+//	   标准里没有的才用 GEASS_*: 日志级别 (GEASS_LOG_LEVEL, 见 logging.go) 与
+//	   额外埋点的允许名单 (GEASS_OTEL_INSTRUMENT, 见 instrument.go)。
 //
 //	③ 未配置 endpoint 时返回 no-op 而非报错。可观测性缺失是"降级", 不该让业务起不来;
 //	   本地 go run 和 devstack 因此无需依赖 Collector。
@@ -90,6 +92,8 @@ func resolvedServiceVersion() string {
 //	                              scheme 为 http:// 时 SDK 自动用非 TLS 连接
 //	OTEL_SERVICE_NAME             服务名, 决定 APM 节点名 / 日志 ServiceName / scope 名
 //	OTEL_RESOURCE_ATTRIBUTES      追加资源属性 (可选), 如 service.namespace=geass-v3
+//	GEASS_OTEL_INSTRUMENT         额外埋点的允许名单 (可选), 如 db,redis,metrics; 默认空 = 不开;
+//	                              含未知项时返回错误; 未配端点时一律不开 (见 instrument.go)
 //
 // service.version 不走环境变量, 由构建时写入 (见 serviceVersion)。
 //
@@ -99,10 +103,17 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	endpoint := os.Getenv(endpointEnv)
 	serviceName := os.Getenv(serviceNameEnv)
 
+	// 额外埋点名单写错 = 部署事故, 有没有配端点都拒绝启动 (见 parseInstrumentations)。
+	instrumentations, err := parseInstrumentations(os.Getenv(instrumentEnv))
+	if err != nil {
+		return nil, err
+	}
+
 	// ---- 未配置 endpoint: 纯 stdout, 不上报 ----
 	version := resolvedServiceVersion()
 
 	if endpoint == "" {
+		setInstrumentations(instrumentationSet{}) // 没处送, 额外埋点一律不开
 		slog.SetDefault(slog.New(newLogHandler(logLevel, nil)))
 		slog.Info("OTel 未启用 (追踪与日志上报均关闭)", "reason", endpointEnv+" 未设置", "service_version", version)
 		return func(context.Context) error { return nil }, nil
@@ -144,10 +155,13 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 		newOTLPHandler(scopeName(serviceName), loggerProvider),
 	)))
 
+	setInstrumentations(instrumentations)
+
 	slog.Info("OTel 已启用 (追踪 + 日志)",
 		"endpoint", endpoint,
 		"service_name", serviceName,
 		"service_version", version,
+		"instrument", instrumentations.names(),
 	)
 
 	return func(ctx context.Context) error {
