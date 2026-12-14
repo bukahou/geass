@@ -38,6 +38,7 @@ import (
 	"os"
 	"strings"
 
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
@@ -119,16 +120,20 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 		return func(context.Context) error { return nil }, nil
 	}
 
-	// resource 描述"谁在产生这些信号"。service.version 来自构建时写入的版本号;
-	// WithFromEnv 读取 OTEL_SERVICE_NAME 与 OTEL_RESOURCE_ATTRIBUTES (排在后面,
-	// 运维在环境变量里显式写的值优先); WithTelemetrySDK 补上 SDK 名称与版本。
+	// resource 描述"谁在产生这些信号"。WithService 生成本进程的 service.instance.id
+	// (随机 UUID, 语义约定里服务实例的身份: 同一服务的各个副本靠它区分);
+	// service.version 来自构建时写入的版本号; WithFromEnv 读取 OTEL_SERVICE_NAME 与
+	// OTEL_RESOURCE_ATTRIBUTES (排在后面, 运维在环境变量里显式写的值优先);
+	// WithTelemetrySDK 补上 SDK 名称与版本。
 	//
-	// ⚠️ 只构造一次, 追踪与日志共用 —— service.name 不一致会让平台侧把同一个
+	// ⚠️ 只构造一次, 追踪、日志、指标共用 —— service.name 不一致会让平台侧把同一个
 	// 服务认成两个实体, trace ↔ log 关联直接失效。
 	//
-	// 注: pod / namespace / node 等 K8s 属性由 Collector 的 k8sattributes
-	// processor 按 Pod IP 统一补齐, 应用侧不必也不应自己写。
+	// 注: 追踪与日志的 pod / namespace / node 等 K8s 属性由 Collector 的 k8sattributes
+	// processor 按 Pod IP 补齐; 指标那条管道不补, 部署清单可经 OTEL_RESOURCE_ATTRIBUTES
+	// 写入 (如 k8s.pod.name)。
 	res, err := resource.New(ctx,
+		resource.WithService(),
 		resource.WithAttributes(semconv.ServiceVersion(version)),
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
@@ -149,6 +154,17 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 		return nil, err
 	}
 
+	// 指标只在名单含 metrics 时装配; 不装时全局 MeterProvider 保持 no-op,
+	// 连接池指标等的回调不会被调用, 零开销。
+	var meterProvider *sdkmetric.MeterProvider
+	if instrumentations[InstrumentMetrics] {
+		meterProvider, err = newMeterProvider(ctx, res)
+		if err != nil {
+			_ = errors.Join(loggerProvider.Shutdown(ctx), tracerProvider.Shutdown(ctx))
+			return nil, err
+		}
+	}
+
 	// scope 名用服务名: 平台侧按 ScopeName 做 facet, 一个服务一个 scope 最干净。
 	slog.SetDefault(slog.New(newLogHandler(
 		logLevel,
@@ -165,12 +181,14 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	)
 
 	return func(ctx context.Context) error {
-		// 日志先关: 关停过程本身可能产生日志, 先 flush 掉它们再停追踪。
+		// 日志先关: 关停过程本身可能产生日志, 先 flush 掉它们; 再导出最后一轮指标, 最后停追踪。
 		// errors.Join 保证一个失败不掩盖另一个。
-		return errors.Join(
-			loggerProvider.Shutdown(ctx),
-			tracerProvider.Shutdown(ctx),
-		)
+		logErr := loggerProvider.Shutdown(ctx)
+		var meterErr error
+		if meterProvider != nil {
+			meterErr = meterProvider.Shutdown(ctx)
+		}
+		return errors.Join(logErr, meterErr, tracerProvider.Shutdown(ctx))
 	}, nil
 }
 
