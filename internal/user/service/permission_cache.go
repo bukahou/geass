@@ -40,6 +40,7 @@ import (
 // 所以每个用户有一个代次号 (permGenKeyPrefix, Redis INCR), 数据 key 带上代次:
 //   - 读: 先读代次 g, 再读库, 写回 geass:perm:<uid>:<g>
 //   - 撤 / 授: 改库之后 INCR 代次 (再顺手删掉旧代次的数据)
+//
 // 读者在撤权之前读的库, 就一定在 INCR 之前读的代次 ⇒ 它写回的是旧代次的 key, 之后没人再读它。
 // (业界同一个做法的其它名字: generation key / versioned cache key。)
 //

@@ -22,7 +22,9 @@ import (
 // 于是卡片 id 直接暴露了用的是哪个种子。
 const animeTotal = 50
 
-type fakeAnimeOrder struct{ animev1connect.AnimeServiceClient }
+type fakeAnimeOrder struct {
+	animev1connect.AnimeServiceClient
+}
 
 func (fakeAnimeOrder) ListByOrder(_ context.Context, r *connect.Request[animev1.ListByOrderRequest]) (*connect.Response[animev1.ListByOrderResponse], error) {
 	return connect.NewResponse(&animev1.ListByOrderResponse{Page: &animev1.Page{
@@ -31,13 +33,17 @@ func (fakeAnimeOrder) ListByOrder(_ context.Context, r *connect.Request[animev1.
 }
 
 // 电影 / 剧集为空库: 挑选会跳过它们落到动漫, 让期望值只取决于种子。
-type emptyMovie struct{ moviev1connect.MovieServiceClient }
+type emptyMovie struct {
+	moviev1connect.MovieServiceClient
+}
 
 func (emptyMovie) ListByOrder(context.Context, *connect.Request[moviev1.ListByOrderRequest]) (*connect.Response[moviev1.ListByOrderResponse], error) {
 	return connect.NewResponse(&moviev1.ListByOrderResponse{Page: &moviev1.Page{}}), nil
 }
 
-type emptyDrama struct{ dramav1connect.DramaServiceClient }
+type emptyDrama struct {
+	dramav1connect.DramaServiceClient
+}
 
 func (emptyDrama) ListByOrder(context.Context, *connect.Request[dramav1.ListByOrderRequest]) (*connect.Response[dramav1.ListByOrderResponse], error) {
 	return connect.NewResponse(&dramav1.ListByOrderResponse{Page: &dramav1.Page{}}), nil

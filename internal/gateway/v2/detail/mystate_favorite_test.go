@@ -114,7 +114,6 @@ func Test评分态_取不到时省略这一块(t *testing.T) {
 	}
 }
 
-
 // favoriteLevels favorite 现行档位的替身: 1–2 星不再推荐。
 func favoriteLevels() []*favoritev1.RatingLevel {
 	return []*favoritev1.RatingLevel{{Stars: 1, NotRecommended: true}, {Stars: 2, NotRecommended: true}, {Stars: 3}, {Stars: 4}, {Stars: 5}}

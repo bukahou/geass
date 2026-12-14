@@ -62,8 +62,8 @@ func Test落库_作品页各集进度与库里逐集一致(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	report("me", 1, 1380, 1440) // 95.8% ⇒ 看完, 剩 60 秒
-	report("me", 2, 600, 1440)  // 没看完, 剩 840 秒
+	report("me", 1, 1380, 1440)                                                   // 95.8% ⇒ 看完, 剩 60 秒
+	report("me", 2, 600, 1440)                                                    // 没看完, 剩 840 秒
 	if err := svc.RecordPlay(ctx, user, MediaTypeAnime, animeID, 3); err != nil { // 只开始播放: 时长未知
 		t.Fatal(err)
 	}
