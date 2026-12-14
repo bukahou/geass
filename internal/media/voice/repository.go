@@ -27,7 +27,7 @@ type Repository interface {
 	ListByAnyAuthor(ctx context.Context, names []string, excludeID int64, exclude SeriesKey, offset, limit int) ([]*Voice, TypeCounts, error)
 	// ListSeriesEpisodes 有系列名的全部音声的窄行 (系列清单的素材), 按 (出品方, 系列名, 集号, id) 排。
 	ListSeriesEpisodes(ctx context.Context) ([]SeriesEpisode, error)
-	// ListEpisodes 全部音声 (含单篇) 的窄行 (随机播放的素材), 顺序同 ListSeriesEpisodes; 单篇的系列名为空串。
+	// ListEpisodes 全部音声 (含单篇) 的窄行 (组合筛选的素材), 顺序同 ListSeriesEpisodes; 单篇的系列名为空串。
 	ListEpisodes(ctx context.Context) ([]SeriesEpisode, error)
 	// ListStudioSeasonCounts 每个 (出品方, 季, 类型) 的作品数 (出品方清单与系列分组的素材)。
 	ListStudioSeasonCounts(ctx context.Context) ([]StudioSeasonCount, error)
@@ -272,7 +272,7 @@ func countByType(base *gorm.DB) (TypeCounts, error) {
 	return out, nil
 }
 
-// SeriesEpisode 系列清单 / 随机播放用的一集 (窄行)。出品方 / 系列名 NULL 读成空串、季 / 集号 NULL 读成 0。
+// SeriesEpisode 系列清单 / 组合筛选素材用的一集 (窄行)。出品方 / 系列名 NULL 读成空串、季 / 集号 NULL 读成 0。
 type SeriesEpisode struct {
 	ID          int64  `gorm:"column:id"`
 	Studio      string `gorm:"column:studio"`
@@ -284,7 +284,7 @@ type SeriesEpisode struct {
 	VoiceType   string `gorm:"column:voice_type"`
 	// CreatedAt created_at 原值 (datetime, UTC 墙上时间); NULL = nil。只在仓储层读, 换算成 CreatedUnix。
 	CreatedAt *time.Time `gorm:"column:created_at"`
-	// CreatedUnix 入库时刻 (Unix 秒, 按 gormdb.DatetimeUTC 解读 created_at); NULL 读成 0。随机播放的快照、目录的入库时刻用。
+	// CreatedUnix 入库时刻 (Unix 秒, 按 gormdb.DatetimeUTC 解读 created_at); NULL 读成 0。目录的入库时刻用。
 	CreatedUnix int64 `gorm:"-"`
 }
 

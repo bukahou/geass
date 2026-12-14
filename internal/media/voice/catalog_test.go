@@ -74,7 +74,8 @@ func TestBuildCatalogSeries_类型看第一集_含别的类型的集_与系列�
 }
 
 func TestListCatalog_没给类型报参数错误(t *testing.T) {
-	svc := NewService(&fakeShuffleRepo{}, shared.NewURLBuilder("https://cdn.example.invalid"))
+	// 仓储是空壳 (一调用就 panic): 没给类型必须在取数之前就报错。
+	svc := NewService(struct{ Repository }{}, shared.NewURLBuilder("https://cdn.example.invalid"))
 	if _, err := svc.ListCatalog(context.Background(), ""); !errors.Is(err, ErrCatalogVoiceType) {
 		t.Fatalf("应报 ErrCatalogVoiceType, 实际 %v", err)
 	}
