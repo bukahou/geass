@@ -9,9 +9,11 @@
 //	   processor / provider / propagator / slog handler) 全部隐藏。
 //	   跟 pkg/server.Run() 同风格。
 //
-//	② 配置走 OTel 标准环境变量 (OTEL_SERVICE_NAME / OTEL_EXPORTER_OTLP_ENDPOINT),
-//	   本包不定义任何 GEASS_* 变量。理由: 这些变量由 OTel 规范定义、SDK 自动解析,
+//	② 配置优先走 OTel 标准环境变量 (OTEL_SERVICE_NAME / OTEL_EXPORTER_OTLP_ENDPOINT /
+//	   OTEL_METRIC_EXPORT_INTERVAL …)。理由: 这些变量由 OTel 规范定义、SDK 自动解析,
 //	   零解析代码; 且保持厂商中立 —— 以后换 Jaeger / Tempo / Datadog 只改 endpoint。
+//	   标准里没有的才用 GEASS_*: 日志级别 (GEASS_LOG_LEVEL, 见 logging.go) 与
+//	   额外埋点的允许名单 (GEASS_OTEL_INSTRUMENT, 见 instrument.go)。
 //
 //	③ 未配置 endpoint 时返回 no-op 而非报错。可观测性缺失是"降级", 不该让业务起不来;
 //	   本地 go run 和 devstack 因此无需依赖 Collector。
@@ -36,6 +38,7 @@ import (
 	"os"
 	"strings"
 
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
@@ -90,6 +93,8 @@ func resolvedServiceVersion() string {
 //	                              scheme 为 http:// 时 SDK 自动用非 TLS 连接
 //	OTEL_SERVICE_NAME             服务名, 决定 APM 节点名 / 日志 ServiceName / scope 名
 //	OTEL_RESOURCE_ATTRIBUTES      追加资源属性 (可选), 如 service.namespace=geass-v3
+//	GEASS_OTEL_INSTRUMENT         额外埋点的允许名单 (可选), 如 db,redis,metrics; 默认空 = 不开;
+//	                              含未知项时返回错误; 未配端点时一律不开 (见 instrument.go)
 //
 // service.version 不走环境变量, 由构建时写入 (见 serviceVersion)。
 //
@@ -99,25 +104,36 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	endpoint := os.Getenv(endpointEnv)
 	serviceName := os.Getenv(serviceNameEnv)
 
+	// 额外埋点名单写错 = 部署事故, 有没有配端点都拒绝启动 (见 parseInstrumentations)。
+	instrumentations, err := parseInstrumentations(os.Getenv(instrumentEnv))
+	if err != nil {
+		return nil, err
+	}
+
 	// ---- 未配置 endpoint: 纯 stdout, 不上报 ----
 	version := resolvedServiceVersion()
 
 	if endpoint == "" {
+		setInstrumentations(instrumentationSet{}) // 没处送, 额外埋点一律不开
 		slog.SetDefault(slog.New(newLogHandler(logLevel, nil)))
 		slog.Info("OTel 未启用 (追踪与日志上报均关闭)", "reason", endpointEnv+" 未设置", "service_version", version)
 		return func(context.Context) error { return nil }, nil
 	}
 
-	// resource 描述"谁在产生这些信号"。service.version 来自构建时写入的版本号;
-	// WithFromEnv 读取 OTEL_SERVICE_NAME 与 OTEL_RESOURCE_ATTRIBUTES (排在后面,
-	// 运维在环境变量里显式写的值优先); WithTelemetrySDK 补上 SDK 名称与版本。
+	// resource 描述"谁在产生这些信号"。WithService 生成本进程的 service.instance.id
+	// (随机 UUID, 语义约定里服务实例的身份: 同一服务的各个副本靠它区分);
+	// service.version 来自构建时写入的版本号; WithFromEnv 读取 OTEL_SERVICE_NAME 与
+	// OTEL_RESOURCE_ATTRIBUTES (排在后面, 运维在环境变量里显式写的值优先);
+	// WithTelemetrySDK 补上 SDK 名称与版本。
 	//
-	// ⚠️ 只构造一次, 追踪与日志共用 —— service.name 不一致会让平台侧把同一个
+	// ⚠️ 只构造一次, 追踪、日志、指标共用 —— service.name 不一致会让平台侧把同一个
 	// 服务认成两个实体, trace ↔ log 关联直接失效。
 	//
-	// 注: pod / namespace / node 等 K8s 属性由 Collector 的 k8sattributes
-	// processor 按 Pod IP 统一补齐, 应用侧不必也不应自己写。
+	// 注: 追踪与日志的 pod / namespace / node 等 K8s 属性由 Collector 的 k8sattributes
+	// processor 按 Pod IP 补齐; 指标那条管道不补, 部署清单可经 OTEL_RESOURCE_ATTRIBUTES
+	// 写入 (如 k8s.pod.name)。
 	res, err := resource.New(ctx,
+		resource.WithService(),
 		resource.WithAttributes(semconv.ServiceVersion(version)),
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
@@ -138,25 +154,41 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 		return nil, err
 	}
 
+	// 指标只在名单含 metrics 时装配; 不装时全局 MeterProvider 保持 no-op,
+	// 连接池指标等的回调不会被调用, 零开销。
+	var meterProvider *sdkmetric.MeterProvider
+	if instrumentations[InstrumentMetrics] {
+		meterProvider, err = newMeterProvider(ctx, res)
+		if err != nil {
+			_ = errors.Join(loggerProvider.Shutdown(ctx), tracerProvider.Shutdown(ctx))
+			return nil, err
+		}
+	}
+
 	// scope 名用服务名: 平台侧按 ScopeName 做 facet, 一个服务一个 scope 最干净。
 	slog.SetDefault(slog.New(newLogHandler(
 		logLevel,
 		newOTLPHandler(scopeName(serviceName), loggerProvider),
 	)))
 
+	setInstrumentations(instrumentations)
+
 	slog.Info("OTel 已启用 (追踪 + 日志)",
 		"endpoint", endpoint,
 		"service_name", serviceName,
 		"service_version", version,
+		"instrument", instrumentations.names(),
 	)
 
 	return func(ctx context.Context) error {
-		// 日志先关: 关停过程本身可能产生日志, 先 flush 掉它们再停追踪。
+		// 日志先关: 关停过程本身可能产生日志, 先 flush 掉它们; 再导出最后一轮指标, 最后停追踪。
 		// errors.Join 保证一个失败不掩盖另一个。
-		return errors.Join(
-			loggerProvider.Shutdown(ctx),
-			tracerProvider.Shutdown(ctx),
-		)
+		logErr := loggerProvider.Shutdown(ctx)
+		var meterErr error
+		if meterProvider != nil {
+			meterErr = meterProvider.Shutdown(ctx)
+		}
+		return errors.Join(logErr, meterErr, tracerProvider.Shutdown(ctx))
 	}, nil
 }
 
