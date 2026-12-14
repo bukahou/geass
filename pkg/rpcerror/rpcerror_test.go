@@ -328,8 +328,8 @@ func TestEndToEnd_真错误的栈里有处理函数(t *testing.T) {
 		t.Fatal("没有 exception 事件")
 	}
 	stack := ex["exception.stacktrace"].AsString()
-	if !strings.Contains(stack, "(*favoriteStub).BatchCheck") {
-		t.Errorf("栈里没有处理函数:\n%s", stack)
+	if fn, _ := topFrame(t, stack); !strings.HasPrefix(fn, "github.com/bukahou/geass/pkg/rpcerror.(*favoriteStub).BatchCheck(") {
+		t.Errorf("栈顶应是处理函数 (*favoriteStub).BatchCheck, 实际 %q:\n%s", fn, stack)
 	}
-	t.Logf("栈长度 %d 字节", len(stack))
+	t.Logf("栈长度 %d 字节:\n%s", len(stack), stack)
 }

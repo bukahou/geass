@@ -292,6 +292,7 @@ func mapErr(ctx context.Context, err error) error {
 	// 难查, 正是因为这里把真实错误吞掉了 —— 客户端只看到"内部错误",
 	// 而日志里也没有。不透出给调用者 ≠ 不记录。
 	// 真实错误与调用栈记在 span 上 (rpcerror); 调用方已断开时不算错误, 只留 DEBUG。
+	rpcerror.Helper() // 调用栈从调用 mapErr 的处理函数开始
 	rpcErr := rpcerror.InternalMasked(ctx, err, "library 服务内部错误")
 	if connect.CodeOf(rpcErr) == connect.CodeCanceled {
 		slog.DebugContext(ctx, "library 请求已被调用方取消", "err", err)
