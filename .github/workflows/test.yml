@@ -79,6 +79,11 @@ jobs:
       - name: Download modules
         run: go mod download
 
+      # ⭐ 发布的构建计划 (.github/scripts/plan_release.py) 的路径规则与各服务的 go list -deps 对账:
+      #    服务依赖到的包不在规则里 = 那个包改了服务不重建, 线上静默跑旧代码。
+      - name: Check release plan rules
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
       - name: Build all
         run: go build ./...
 
