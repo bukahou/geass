@@ -31,12 +31,16 @@ type mediaTable struct {
 	// ⚠️ 与 Type 不一定相同: 里番的 Type 是 ura_anime, 缓存里是 uraanime。
 	// 空 = 这一类没有查询缓存 (音乐由 music 包直查 DB): 按类型清时拒绝, 不报「清了 0 个」。
 	CacheResource string
+	// CreatedAtIsTimestamp: created_at 是 timestamp 列 (存的是时刻本身, 会话时区换算后读出即正确)。
+	// false = datetime 列, 存的是 UTC 墙上时间 (入库脚本的会话不设时区), 读出后要经 gormdb.DatetimeUTC 重新解读,
+	// 否则按连接串的 loc=Asia/Tokyo 解释会早 9 小时。只有 drama 是 timestamp (information_schema.columns.data_type 核实)。
+	CreatedAtIsTimestamp bool
 }
 
 // mediaTables 的顺序即 Dashboard 展示顺序。
 var mediaTables = []mediaTable{
 	{Type: "anime", Table: "anime", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "anime_tags", TagFK: "anime_id", CacheResource: cache.ResourceAnime},
-	{Type: "drama", Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama},
+	{Type: "drama", Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama, CreatedAtIsTimestamp: true},
 	{Type: "av", Table: "av", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "av_tags", TagFK: "av_id", CacheResource: cache.ResourceAV},
 	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", InHistory: true, CoverCol: "cover_url", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", CacheResource: cache.ResourceUraAnime},
 	{Type: "movie", Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},

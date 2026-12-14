@@ -2253,6 +2253,10 @@ type MediaDetail struct {
 	// ⭐ uraanime 的每一卷带 myProgress (我看这一卷的观看状态, 形状同 episodes[].myProgress): 只在登录且这一卷有观看记录时带;
 	//   访客、取不到观看记录时每一卷都不带 (⛔ 不是「进度 0」)。threed / voice 的各卷不带。
 	Volumes *[]MediaCard `json:"volumes,omitempty"`
+
+	// VolumesMeasureWord 「同一系列 · N 集」的量词 (N = volumes 的个数), 按这一集的库: 音声「集」、喊麦「首」。
+	// 只有 voice 且给了 volumes 时给, 其余省略。
+	VolumesMeasureWord *string `json:"volumesMeasureWord,omitempty"`
 }
 
 // MediaRef 指向一个作品。⭐ 全站唯一的"作品坐标", ⛔ 不要再发明第二种写法。
@@ -3479,6 +3483,9 @@ type VoiceSeries struct {
 
 	// FirstEpisodeId 第一集 (集号最小) 的 id, 可直接打开
 	FirstEpisodeId int64 `json:"firstEpisodeId"`
+
+	// MeasureWord 集数的量词, 按这个系列的类型 (看第一集): 音声「集」、喊麦「首」(拼「12 首」= episodeCount + measureWord)。
+	MeasureWord string `json:"measureWord"`
 
 	// SeasonNo 第一集的季号 (出品方内); 没有就省略。显示名 (「第 N 季」) 由客户端本地化。
 	SeasonNo *int `json:"seasonNo,omitempty"`

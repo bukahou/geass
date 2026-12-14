@@ -2,10 +2,13 @@
 package api
 
 import (
+	"context"
+
 	"connectrpc.com/connect"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // MetadataKeyUserID 是 gateway 注入的 user_id metadata 字段名 (跟 history/favorite 一致)。
@@ -16,8 +19,11 @@ func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 	return identity.UserIDFromHeader(req.Header())
 }
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
+	return rpcerror.Internal(ctx, err)
 }
 
 func invalidArg(err error) error {

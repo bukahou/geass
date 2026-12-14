@@ -4,7 +4,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
-	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/gormdb"
 )
 
 // mapper.go: GORM model → proto message。
@@ -25,9 +25,9 @@ func voiceToProto(v *Voice) *voicev1.Voice {
 		DurationSec: v.DurationSec,
 		VoiceType:   v.VoiceType,
 	}
-	// created_at 是 datetime, 存的是 UTC 墙上时间 (与视频各表同一约定, 见 shared.DatetimeUTC); 按 JST 直接转会早 9 小时。
+	// created_at 是 datetime, 存的是 UTC 墙上时间 (与视频各表同一约定, 见 gormdb.DatetimeUTC); 按 JST 直接转会早 9 小时。
 	if !v.CreatedAt.IsZero() {
-		out.CreatedAt = timestamppb.New(shared.DatetimeUTC(v.CreatedAt))
+		out.CreatedAt = timestamppb.New(gormdb.DatetimeUTC(v.CreatedAt))
 	}
 	return out
 }
@@ -67,7 +67,7 @@ func seriesToProto(items []SeriesSummary) []*voicev1.SeriesSummary {
 	out := make([]*voicev1.SeriesSummary, 0, len(items))
 	for _, x := range items {
 		out = append(out, &voicev1.SeriesSummary{
-			Series: x.Series, Studio: x.Studio, Season: x.Season, Author: x.Author, EpisodeCount: int32(x.EpisodeCount),
+			Series: x.Series, Studio: x.Studio, Season: x.Season, Author: x.Author, VoiceType: x.VoiceType, EpisodeCount: int32(x.EpisodeCount),
 			TotalDurationSec: int32(x.TotalDurationSec), FirstEpisodeId: x.FirstEpisodeID,
 		})
 	}

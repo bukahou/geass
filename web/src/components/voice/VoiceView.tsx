@@ -204,7 +204,12 @@ function VoiceBody({ detail, related }: { detail: MediaDetail; related?: Related
           <section>
             <div className={s.blkH}>
               <h2>{series.length > 1 ? t("sameSeries") : t("thisEpisode")}</h2>
-              {series.length > 1 && <span>{t("episodes", { n: series.length })}</span>}
+              {series.length > 1 && (
+                <span>
+                  {/* 量词按库 (音声「集」、喊麦「首」) 由后端给; 旧版网关没给时沿用「集」 */}
+                  {detail.volumesMeasureWord ? t("countOf", { n: series.length, word: detail.volumesMeasureWord }) : t("episodes", { n: series.length })}
+                </span>
+              )}
             </div>
             <ol className={s.rows}>
               {(series.length > 1 ? series : [card]).map((c, i) => {

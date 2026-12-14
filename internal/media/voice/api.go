@@ -11,6 +11,7 @@ import (
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // API 是 VoiceService 的 handler 层。
@@ -27,7 +28,7 @@ var _ voicev1connect.VoiceServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[voicev1.GetByIDRequest]) (*connect.Response[voicev1.GetByIDResponse], error) {
 	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if d == nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("voice 未找到"))
@@ -38,7 +39,7 @@ func (a *API) GetByID(ctx context.Context, req *connect.Request[voicev1.GetByIDR
 func (a *API) ListByIDs(ctx context.Context, req *connect.Request[voicev1.ListByIDsRequest]) (*connect.Response[voicev1.ListByIDsResponse], error) {
 	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ListByIDsResponse{Items: voicesToProto(items)}), nil
 }
@@ -50,7 +51,7 @@ func (a *API) ListByOrder(ctx context.Context, req *connect.Request[voicev1.List
 		Author: m.GetAuthorName(), TagIDs: m.GetTagIds()}
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(m.GetOrderBy()), f, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, scopeErr(err)
+		return nil, scopeErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ListByOrderResponse{Page: pageToProto(p)}), nil
 }
@@ -65,7 +66,7 @@ func (a *API) ListBySeries(ctx context.Context, req *connect.Request[voicev1.Lis
 	}
 	p, err := a.svc.ListBySeries(ctx, m.GetSeries(), studio, m.GetTagIds(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ListBySeriesResponse{Page: pageToProto(p)}), nil
 }
@@ -74,7 +75,7 @@ func (a *API) ListByAuthor(ctx context.Context, req *connect.Request[voicev1.Lis
 	m := req.Msg
 	p, err := a.svc.ListByAuthor(ctx, m.GetAuthor(), m.GetTagIds(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ListByAuthorResponse{Page: pageToProto(p)}), nil
 }
@@ -83,7 +84,7 @@ func (a *API) ListAuthorOthers(ctx context.Context, req *connect.Request[voicev1
 	m := req.Msg
 	p, err := a.svc.ListAuthorOthers(ctx, m.GetId(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ListAuthorOthersResponse{Page: pageToProto(p)}), nil
 }
@@ -93,7 +94,7 @@ func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListS
 	list, err := a.svc.ListSeries(ctx, SeriesFilter{VoiceType: m.GetVoiceType(),
 		Scope: Scope{Studio: m.GetStudio(), NoStudio: m.GetNoStudio(), Season: m.GetSeason()}, Author: m.GetAuthorName()})
 	if err != nil {
-		return nil, scopeErr(err)
+		return nil, scopeErr(ctx, err)
 	}
 	groups := make([]*voicev1.SeriesGroup, 0, len(list.Groups))
 	for _, g := range list.Groups {
@@ -105,7 +106,7 @@ func (a *API) ListSeries(ctx context.Context, req *connect.Request[voicev1.ListS
 func (a *API) ListStudios(ctx context.Context, _ *connect.Request[voicev1.ListStudiosRequest]) (*connect.Response[voicev1.ListStudiosResponse], error) {
 	list, err := a.svc.ListStudios(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(studioListToProto(list)), nil
 }
@@ -114,7 +115,7 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[voicev1.
 	m := req.Msg
 	p, err := a.svc.SearchByKeyword(ctx, m.GetKeyword(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
 }
@@ -123,7 +124,7 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[voicev1.ListB
 	m := req.Msg
 	p, err := a.svc.ListByTags(ctx, m.GetTagIds(), m.GetVoiceType(), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
@@ -131,7 +132,7 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[voicev1.ListB
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[voicev1.ListUsedTagCountsRequest]) (*connect.Response[voicev1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, req.Msg.GetVoiceType(), int(req.Msg.GetLimit()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	items := make([]*voicev1.TagCount, 0, len(rows))
 	for _, r := range rows {
@@ -147,7 +148,7 @@ func (a *API) Shuffle(ctx context.Context, req *connect.Request[voicev1.ShuffleR
 		if errors.Is(err, ErrInvalidShuffle) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&voicev1.ShuffleResponse{Items: voicesToProto(p.Items), NextCursor: p.NextCursor, Seed: p.Seed}), nil
 }
@@ -159,7 +160,7 @@ func (a *API) ListCatalog(ctx context.Context, req *connect.Request[voicev1.List
 		if errors.Is(err, ErrCatalogVoiceType) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	items := make([]*voicev1.CatalogEntry, 0, len(cat.Entries))
 	for _, e := range cat.Entries {
@@ -176,16 +177,19 @@ func (a *API) ListCatalog(ctx context.Context, req *connect.Request[voicev1.List
 	return connect.NewResponse(&voicev1.ListCatalogResponse{Items: items, Series: series}), nil
 }
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
+	return rpcerror.Internal(ctx, err)
 }
 
 // scopeErr 筛选不合法 → InvalidArgument, 其余 → Internal。
-func scopeErr(err error) error {
+func scopeErr(ctx context.Context, err error) error {
 	if errors.Is(err, ErrInvalidScope) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return internalErr(err)
+	return internalErr(ctx, err)
 }
 
 // ============ 维度统计 ============
@@ -194,11 +198,11 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[voicev1.L
 	m := req.Msg
 	order, err := shared.FacetOrderFromProto(m.GetOrder())
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), m.GetVoiceType(), order)
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&voicev1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
 }
@@ -206,7 +210,7 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[voicev1.L
 func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[voicev1.GetFacetSummaryRequest]) (*connect.Response[voicev1.GetFacetSummaryResponse], error) {
 	sum, err := a.svc.GetFacetSummary(ctx, shared.SummaryQuery{Dim: shared.DimFromProto(req.Msg.GetDim()), Value: req.Msg.GetValue(), TagIDs: req.Msg.GetTagIds()})
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&voicev1.GetFacetSummaryResponse{Summary: shared.FacetSummaryToProto(sum)}), nil
 }

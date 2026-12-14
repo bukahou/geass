@@ -6,7 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
-	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/gormdb"
 )
 
 // mapper.go: GORM model ↔ proto message 转换。
@@ -29,7 +29,7 @@ func threedToProto(t *Threed) *threedv1.Threed {
 		ReleaseDate:   timestampOrNil(t.ReleaseDate),
 		ViewCount:     t.ViewCount,
 		FavoriteCount: t.FavoriteCount,
-		CreatedAt:     timestampOrNil(shared.DatetimeUTC(t.CreatedAt)),
+		CreatedAt:     timestampOrNil(gormdb.DatetimeUTC(t.CreatedAt)),
 		UpdatedAt:     timestampOrNil(t.UpdatedAt),
 		// 派生: source = manual 即网友作品。⚠️ 2026-10-05 前按 "studio 空" 判, 数据整理后网友作品也填了作者名,
 		// 按旧判据会全部变成 false。

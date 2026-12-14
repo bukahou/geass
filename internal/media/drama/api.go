@@ -9,6 +9,7 @@ import (
 	dramav1 "github.com/bukahou/geass/gen/media/drama/v1"
 	"github.com/bukahou/geass/gen/media/drama/v1/dramav1connect"
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // API 是 DramaService 的 gRPC handler 层 (实现 dramav1connect.DramaServiceHandler)。
@@ -16,7 +17,7 @@ import (
 // 职责: 解 request → 调 service → mapper 转 proto → 包 Response。
 // 错误处理统一约定 (跟 anime/api.go 一致):
 //   - service 返回 nil (找不到记录)        → connect.CodeNotFound
-//   - service 返回 error (DB / 其他失败)   → connect.CodeInternal (包原 err 透出)
+//   - service 返回 error (DB / 其他失败)   → connect.CodeInternal (包原 err 透出; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc Service
 }
@@ -34,7 +35,7 @@ var _ dramav1connect.DramaServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[dramav1.GetByIDRequest]) (*connect.Response[dramav1.GetByIDResponse], error) {
 	detail, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if detail == nil {
 		return nil, notFound("drama")
@@ -45,7 +46,7 @@ func (a *API) GetByID(ctx context.Context, req *connect.Request[dramav1.GetByIDR
 func (a *API) ListByIDs(ctx context.Context, req *connect.Request[dramav1.ListByIDsRequest]) (*connect.Response[dramav1.ListByIDsResponse], error) {
 	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByIDsResponse{Items: dramasToProto(items)}), nil
 }
@@ -55,7 +56,7 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[dramav1.ListBy
 func (a *API) ListAll(ctx context.Context, req *connect.Request[dramav1.ListAllRequest]) (*connect.Response[dramav1.ListAllResponse], error) {
 	page, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListAllResponse{Page: pageToProto(page)}), nil
 }
@@ -63,7 +64,7 @@ func (a *API) ListAll(ctx context.Context, req *connect.Request[dramav1.ListAllR
 func (a *API) ListByType(ctx context.Context, req *connect.Request[dramav1.ListByTypeRequest]) (*connect.Response[dramav1.ListByTypeResponse], error) {
 	page, err := a.svc.ListByType(ctx, req.Msg.GetDramaType(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByTypeResponse{Page: pageToProto(page)}), nil
 }
@@ -71,7 +72,7 @@ func (a *API) ListByType(ctx context.Context, req *connect.Request[dramav1.ListB
 func (a *API) ListByCountry(ctx context.Context, req *connect.Request[dramav1.ListByCountryRequest]) (*connect.Response[dramav1.ListByCountryResponse], error) {
 	page, err := a.svc.ListByCountry(ctx, req.Msg.GetCountry(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByCountryResponse{Page: pageToProto(page)}), nil
 }
@@ -79,7 +80,7 @@ func (a *API) ListByCountry(ctx context.Context, req *connect.Request[dramav1.Li
 func (a *API) ListByYear(ctx context.Context, req *connect.Request[dramav1.ListByYearRequest]) (*connect.Response[dramav1.ListByYearResponse], error) {
 	page, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByYearResponse{Page: pageToProto(page)}), nil
 }
@@ -89,7 +90,7 @@ func (a *API) ListByYear(ctx context.Context, req *connect.Request[dramav1.ListB
 func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[dramav1.SearchByKeywordRequest]) (*connect.Response[dramav1.SearchByKeywordResponse], error) {
 	page, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.SearchByKeywordResponse{Page: pageToProto(page)}), nil
 }
@@ -97,7 +98,7 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[dramav1.
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[dramav1.ListByOrderRequest]) (*connect.Response[dramav1.ListByOrderResponse], error) {
 	page, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByOrderResponse{Page: pageToProto(page)}), nil
 }
@@ -107,7 +108,7 @@ func (a *API) ListByOrder(ctx context.Context, req *connect.Request[dramav1.List
 func (a *API) ListByTags(ctx context.Context, req *connect.Request[dramav1.ListByTagsRequest]) (*connect.Response[dramav1.ListByTagsResponse], error) {
 	page, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByTagsResponse{Page: pageToProto(page)}), nil
 }
@@ -127,7 +128,7 @@ func (a *API) Query(ctx context.Context, req *connect.Request[dramav1.QueryReque
 	}
 	page, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.QueryResponse{Page: pageToProto(page)}), nil
 }
@@ -137,7 +138,7 @@ func (a *API) Query(ctx context.Context, req *connect.Request[dramav1.QueryReque
 func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.ListEpisodeURLsRequest]) (*connect.Response[dramav1.ListEpisodeURLsResponse], error) {
 	urls, err := a.svc.ListEpisodeURLs(ctx, req.Msg.GetDramaId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if urls == nil {
 		return nil, notFound("drama")
@@ -148,7 +149,7 @@ func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.
 func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.GetEpisodeURLRequest]) (*connect.Response[dramav1.GetEpisodeURLResponse], error) {
 	url, err := a.svc.GetEpisodeURL(ctx, req.Msg.GetDramaId(), req.Msg.GetEpisodeNum())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if url == nil {
 		return nil, notFound("episode")
@@ -160,7 +161,7 @@ func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.Ge
 func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[dramav1.ListUsedTagIDsRequest]) (*connect.Response[dramav1.ListUsedTagIDsResponse], error) {
 	ids, err := a.svc.ListUsedTagIDs(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListUsedTagIDsResponse{TagIds: ids}), nil
 }
@@ -169,7 +170,7 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[dramav1.L
 func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[dramav1.ListUsedCountriesRequest]) (*connect.Response[dramav1.ListUsedCountriesResponse], error) {
 	countries, err := a.svc.ListUsedCountries(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListUsedCountriesResponse{Countries: countries}), nil
 }
@@ -179,7 +180,7 @@ func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[dramav
 func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[dramav1.ListUsedYearsRequest]) (*connect.Response[dramav1.ListUsedYearsResponse], error) {
 	out, err := a.svc.ListUsedYears(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListUsedYearsResponse{Years: out}), nil
 }
@@ -188,29 +189,32 @@ func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[dramav1.Li
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[dramav1.IncrementViewCountRequest]) (*connect.Response[dramav1.IncrementViewCountResponse], error) {
 	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.IncrementViewCountResponse{}), nil
 }
 
 func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[dramav1.IncrementFavoriteCountRequest]) (*connect.Response[dramav1.IncrementFavoriteCountResponse], error) {
 	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.IncrementFavoriteCountResponse{}), nil
 }
 
 func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[dramav1.DecrementFavoriteCountRequest]) (*connect.Response[dramav1.DecrementFavoriteCountResponse], error) {
 	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ 错误辅助 ============
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
+	return rpcerror.Internal(ctx, err)
 }
 
 func notFound(resource string) error {
@@ -223,7 +227,7 @@ func notFound(resource string) error {
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[dramav1.ListUsedTagCountsRequest]) (*connect.Response[dramav1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	items := make([]*dramav1.TagCount, 0, len(rows))
 	for _, r := range rows {
@@ -237,11 +241,11 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[dramav1.L
 	m := req.Msg
 	order, err := shared.FacetOrderFromProto(m.GetOrder())
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&dramav1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
 }
@@ -250,7 +254,7 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[dramav1.L
 func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[dramav1.ListReleaseYearCountsRequest]) (*connect.Response[dramav1.ListReleaseYearCountsResponse], error) {
 	rows, err := a.svc.ListReleaseYearCounts(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	items := make([]*dramav1.YearCount, 0, len(rows))
 	for _, r := range rows {
@@ -266,7 +270,7 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[dramav1.Lis
 	m := req.Msg
 	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, shared.FilterRPCError(err, internalErr)
+		return nil, shared.FilterRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&dramav1.ListByFilterResponse{Page: pageToProto(p)}), nil
 }
@@ -275,7 +279,7 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[dramav1.Lis
 func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[dramav1.GetFilterCountsRequest]) (*connect.Response[dramav1.GetFilterCountsResponse], error) {
 	c, err := a.svc.GetFilterCounts(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

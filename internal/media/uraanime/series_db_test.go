@@ -326,8 +326,8 @@ func TestDB_系列合并_与其它端点一致(t *testing.T) {
 func TestDB_系列合并_条件不合法(t *testing.T) {
 	_, _, svc := openSeriesFixture(t)
 	for name, f := range map[string]shared.Filter{
-		"评分排序":     {Sort: shared.SortRating},
-		"缺排序":      {},
+		"评分排序":    {Sort: shared.SortRating},
+		"缺排序":     {},
 		"题材与没有题材": {Sort: shared.SortAdded, TagIDs: []int64{1}, NoTags: true},
 	} {
 		if _, err := svc.ListSeriesByFilter(context.Background(), f, 1, 20); !errors.Is(err, shared.ErrFilterInvalid) {

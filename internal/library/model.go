@@ -30,13 +30,13 @@ func (Follow) TableName() string { return "follows" }
 
 // Collection 对应 DB 表 collections。
 type Collection struct {
-	ID          int64      `gorm:"column:id;primaryKey"`
-	UserID      binuuid.ID `gorm:"column:user_id"`
-	Name        string     `gorm:"column:name"`
-	Kind        string     `gorm:"column:kind"`
-	AutoKey     *string    `gorm:"column:auto_key"`
-	CreatedAt   time.Time  `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt   time.Time  `gorm:"column:updated_at;autoUpdateTime"`
+	ID        int64      `gorm:"column:id;primaryKey"`
+	UserID    binuuid.ID `gorm:"column:user_id"`
+	Name      string     `gorm:"column:name"`
+	Kind      string     `gorm:"column:kind"`
+	AutoKey   *string    `gorm:"column:auto_key"`
+	CreatedAt time.Time  `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt time.Time  `gorm:"column:updated_at;autoUpdateTime"`
 }
 
 // TableName 显式指定表名。

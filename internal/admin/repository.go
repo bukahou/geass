@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"github.com/bukahou/geass/pkg/gormdb"
 )
 
 // Repository 是 admin 的数据访问层: 直连 TiDB 的跨域聚合查询。
@@ -85,8 +87,13 @@ type RecentRow struct {
 // 8 个小查询 + Go 侧归并, 而不是一个巨型 UNION: 每个子查询都能吃到
 // created_at 的索引 LIMIT, 且不用为各表标题列名差异写 CASE。
 func (r *Repository) ListRecent(ctx context.Context, limit int) ([]RecentRow, error) {
+	return r.listRecentIn(ctx, mediaTables, limit)
+}
+
+// listRecentIn ListRecent 的本体, 表清单由调用方给 (落库测试只建了部分媒体表)。
+func (r *Repository) listRecentIn(ctx context.Context, tables []mediaTable, limit int) ([]RecentRow, error) {
 	all := make([]RecentRow, 0, limit*2)
-	for _, t := range mediaTables {
+	for _, t := range tables {
 		var rows []RecentRow
 		q := fmt.Sprintf(
 			"SELECT '%s' AS media_type, id, COALESCE(`%s`,'') AS title, created_at FROM `%s` ORDER BY created_at DESC LIMIT ?",
@@ -94,6 +101,12 @@ func (r *Repository) ListRecent(ctx context.Context, limit int) ([]RecentRow, er
 		)
 		if err := r.db.WithContext(ctx).Raw(q, limit).Scan(&rows).Error; err != nil {
 			return nil, fmt.Errorf("查询 %s 最近入库失败: %w", t.Type, err)
+		}
+		// 先换成真实时刻再合并排序: 各表列类型不同 (见 mediaTable.CreatedAtIsTimestamp), 不换算的 datetime 早 9 小时, 跨类型的先后也会错。
+		if !t.CreatedAtIsTimestamp {
+			for i := range rows {
+				rows[i].CreatedAt = gormdb.DatetimeUTC(rows[i].CreatedAt)
+			}
 		}
 		all = append(all, rows...)
 	}

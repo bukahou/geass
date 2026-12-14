@@ -6,6 +6,7 @@
 #   docker buildx build \
 #     --platform linux/amd64,linux/arm64 \
 #     --build-arg SERVICE=auth \
+#     --build-arg VERSION=v1.0.0-<sha7> \
 #     -t bukahou/geass-v3-auth:v1.0.0-<sha7> \
 #     -f deploy/docker/Dockerfile . --push
 # ============================================================
@@ -42,11 +43,18 @@ RUN go mod download
 # 再拷源码
 COPY . .
 
+# 版本号 = 镜像标签 (release.yml 传入, 如 dev-1a2b3c4), 写进二进制作 OTel 的 service.version。
+# ⚠️ 必须显式声明: 没声明的 --build-arg 会被 Docker 静默忽略, 二进制里就没有版本号
+#    (上报 unknown), 而构建本身照样成功。
+# 放在 go build 前一行: 它每次构建都变, 声明得更早会让 go mod download 那几层的缓存失效。
+ARG VERSION
+
 # 静态编译, 兼容 distroless/static (无 libc)
-# -trimpath: 去 build path 信息
-# -ldflags="-s -w": 去符号表 + DWARF debug info, 镜像更小
+# -trimpath: 去 build path 信息 (调用栈里的路径成为「模块路径/包内文件」, 能直接对到仓库里的文件)
+# -ldflags="-s -w": 去符号表 + DWARF debug info, 镜像更小 (不影响调用栈的文件与行号)
+# -X: 写入版本号 (没传时为空, pkg/otel 上报 unknown)
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -trimpath -ldflags="-s -w" \
+    go build -trimpath -ldflags="-s -w -X github.com/bukahou/geass/pkg/otel.serviceVersion=${VERSION}" \
     -o /out/app \
     ./cmd/${SERVICE}
 

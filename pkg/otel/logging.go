@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 
 	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc"
@@ -46,22 +48,46 @@ func resolveLogLevel(raw string) slog.Level {
 	}
 }
 
+// stdoutWriter 是 stdout 通路的输出 (测试时换成内存缓冲)。
+var stdoutWriter io.Writer = os.Stdout
+
 // newStdoutHandler 构造写 stdout 的 JSON handler (保留 kubectl logs 能力)。
 //
-// 不自定义 ReplaceAttr: time 保持 slog 默认的 RFC3339Nano, level 保持大写
-// INFO/WARN/ERROR/DEBUG —— 后者正是平台侧契约要求的 SeverityText 取值,
-// 改写会被平台自检当作格式漂移报 ERROR。
+// time 保持 slog 默认的 RFC3339Nano, level 保持大写 INFO/WARN/ERROR/DEBUG ——
+// 后者正是平台侧契约要求的 SeverityText 取值, 改写会被平台自检当作格式漂移报 ERROR。
+// ReplaceAttr 只改 source 一项 (换成 code.* 三个字段, 见 sourceAsCodeAttrs)。
+//
+// 外面两层: WARN 及以上带源码位置 (splitBySourceLevel, 与 OTLP 通路同一门槛);
+// 有 span 时补 trace_id / span_id (withTraceContext)。
 func newStdoutHandler(level slog.Level) slog.Handler {
-	return slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})
+	w := &syncWriter{w: stdoutWriter} // 两个 JSON handler 共用一个输出, 一行一次写完
+	return withTraceContext(splitBySourceLevel(
+		slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level}),
+		slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level, AddSource: true, ReplaceAttr: sourceAsCodeAttrs}),
+	))
+}
+
+// syncWriter 让共用一个输出的多个 handler 每次整段写入, 行与行不交错。
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
 }
 
 // newOTLPHandler 构造把日志送往 OTLP 的 slog handler。
 //
 // scope 决定 ClickHouse 的 ScopeName 列 (平台侧按它做 facet)。
+// WARN 及以上带源码位置 (code.file.path / code.line.number / code.function.name),
+// 与 stdout 通路同一门槛 (splitBySourceLevel)。TraceId / SpanId 由 otelslog 从 ctx 取。
 func newOTLPHandler(scope string, provider *sdklog.LoggerProvider) slog.Handler {
-	return otelslog.NewHandler(scope,
-		otelslog.WithLoggerProvider(provider),
-		otelslog.WithSource(false), // 源码位置对本项目诊断价值低, 且会显著增大日志体积
+	return splitBySourceLevel(
+		otelslog.NewHandler(scope, otelslog.WithLoggerProvider(provider), otelslog.WithSource(false)),
+		otelslog.NewHandler(scope, otelslog.WithLoggerProvider(provider), otelslog.WithSource(true)),
 	)
 }
 

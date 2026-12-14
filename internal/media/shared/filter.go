@@ -290,9 +290,9 @@ func FilterCountsToProto(c FilterCounts) *facetv1.FilterCounts {
 }
 
 // FilterRPCError 组合筛选 RPC 的错误映射: 条件不合法 / 不支持的维度 → InvalidArgument, 其余交给 internal。
-func FilterRPCError(err error, internal func(error) error) error {
+func FilterRPCError(ctx context.Context, err error, internal func(context.Context, error) error) error {
 	if errors.Is(err, ErrFilterInvalid) || errors.Is(err, ErrDimUnsupported) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return internal(err)
+	return internal(ctx, err)
 }

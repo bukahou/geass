@@ -9,6 +9,7 @@ import (
 	clipv1 "github.com/bukahou/geass/gen/media/clip/v1"
 	"github.com/bukahou/geass/gen/media/clip/v1/clipv1connect"
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // API 是 ClipService 的 gRPC handler 层。
@@ -28,7 +29,7 @@ var _ clipv1connect.ClipServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[clipv1.GetByIDRequest]) (*connect.Response[clipv1.GetByIDResponse], error) {
 	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if d == nil {
 		return nil, notFound("clip")
@@ -39,7 +40,7 @@ func (a *API) GetByID(ctx context.Context, req *connect.Request[clipv1.GetByIDRe
 func (a *API) ListByIDs(ctx context.Context, req *connect.Request[clipv1.ListByIDsRequest]) (*connect.Response[clipv1.ListByIDsResponse], error) {
 	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListByIDsResponse{Items: clipsToProto(items)}), nil
 }
@@ -49,7 +50,7 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[clipv1.ListByI
 func (a *API) ListAll(ctx context.Context, req *connect.Request[clipv1.ListAllRequest]) (*connect.Response[clipv1.ListAllResponse], error) {
 	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListAllResponse{Page: pageToProto(p)}), nil
 }
@@ -57,7 +58,7 @@ func (a *API) ListAll(ctx context.Context, req *connect.Request[clipv1.ListAllRe
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[clipv1.ListByOrderRequest]) (*connect.Response[clipv1.ListByOrderResponse], error) {
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListByOrderResponse{Page: pageToProto(p)}), nil
 }
@@ -67,7 +68,7 @@ func (a *API) ListByOrder(ctx context.Context, req *connect.Request[clipv1.ListB
 func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[clipv1.SearchByKeywordRequest]) (*connect.Response[clipv1.SearchByKeywordResponse], error) {
 	p, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
 }
@@ -77,7 +78,7 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[clipv1.S
 func (a *API) ListByTags(ctx context.Context, req *connect.Request[clipv1.ListByTagsRequest]) (*connect.Response[clipv1.ListByTagsResponse], error) {
 	p, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
@@ -85,7 +86,7 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[clipv1.ListBy
 func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[clipv1.ListUsedTagIDsRequest]) (*connect.Response[clipv1.ListUsedTagIDsResponse], error) {
 	ids, err := a.svc.ListUsedTagIDs(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListUsedTagIDsResponse{TagIds: ids}), nil
 }
@@ -95,7 +96,7 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[clipv1.Li
 func (a *API) ListByActor(ctx context.Context, req *connect.Request[clipv1.ListByActorRequest]) (*connect.Response[clipv1.ListByActorResponse], error) {
 	p, err := a.svc.ListByActor(ctx, req.Msg.GetActor(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListByActorResponse{Page: pageToProto(p)}), nil
 }
@@ -103,7 +104,7 @@ func (a *API) ListByActor(ctx context.Context, req *connect.Request[clipv1.ListB
 func (a *API) ListUsedActors(ctx context.Context, req *connect.Request[clipv1.ListUsedActorsRequest]) (*connect.Response[clipv1.ListUsedActorsResponse], error) {
 	actors, err := a.svc.ListUsedActors(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListUsedActorsResponse{Actors: actors}), nil
 }
@@ -114,29 +115,32 @@ func (a *API) ListUsedActors(ctx context.Context, req *connect.Request[clipv1.Li
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[clipv1.IncrementViewCountRequest]) (*connect.Response[clipv1.IncrementViewCountResponse], error) {
 	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.IncrementViewCountResponse{}), nil
 }
 
 func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[clipv1.IncrementFavoriteCountRequest]) (*connect.Response[clipv1.IncrementFavoriteCountResponse], error) {
 	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.IncrementFavoriteCountResponse{}), nil
 }
 
 func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[clipv1.DecrementFavoriteCountRequest]) (*connect.Response[clipv1.DecrementFavoriteCountResponse], error) {
 	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ helpers ============
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
+	return rpcerror.Internal(ctx, err)
 }
 
 func notFound(resource string) error {
@@ -149,7 +153,7 @@ func notFound(resource string) error {
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[clipv1.ListUsedTagCountsRequest]) (*connect.Response[clipv1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	items := make([]*clipv1.TagCount, 0, len(rows))
 	for _, r := range rows {
@@ -164,11 +168,11 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[clipv1.Li
 	m := req.Msg
 	order, err := shared.FacetOrderFromProto(m.GetOrder())
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&clipv1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
 }
@@ -176,7 +180,7 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[clipv1.Li
 func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[clipv1.GetFacetSummaryRequest]) (*connect.Response[clipv1.GetFacetSummaryResponse], error) {
 	sum, err := a.svc.GetFacetSummary(ctx, shared.SummaryQuery{Dim: shared.DimFromProto(req.Msg.GetDim()), Value: req.Msg.GetValue(), TagIDs: req.Msg.GetTagIds()})
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&clipv1.GetFacetSummaryResponse{Summary: shared.FacetSummaryToProto(sum)}), nil
 }
@@ -188,7 +192,7 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[clipv1.List
 	m := req.Msg
 	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, shared.FilterRPCError(err, internalErr)
+		return nil, shared.FilterRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&clipv1.ListByFilterResponse{Page: pageToProto(p)}), nil
 }
@@ -197,7 +201,7 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[clipv1.List
 func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[clipv1.GetFilterCountsRequest]) (*connect.Response[clipv1.GetFilterCountsResponse], error) {
 	c, err := a.svc.GetFilterCounts(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

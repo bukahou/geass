@@ -9,6 +9,7 @@ import (
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	"github.com/bukahou/geass/internal/media/shared"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // API 是 UraAnimeService 的 gRPC handler 层。
@@ -28,7 +29,7 @@ var _ uraanimev1connect.UraAnimeServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[uraanimev1.GetByIDRequest]) (*connect.Response[uraanimev1.GetByIDResponse], error) {
 	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if d == nil {
 		return nil, notFound("uraanime")
@@ -39,7 +40,7 @@ func (a *API) GetByID(ctx context.Context, req *connect.Request[uraanimev1.GetBy
 func (a *API) ListByIDs(ctx context.Context, req *connect.Request[uraanimev1.ListByIDsRequest]) (*connect.Response[uraanimev1.ListByIDsResponse], error) {
 	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByIDsResponse{Items: uraAnimesToProto(items)}), nil
 }
@@ -49,7 +50,7 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[uraanimev1.Lis
 func (a *API) ListAll(ctx context.Context, req *connect.Request[uraanimev1.ListAllRequest]) (*connect.Response[uraanimev1.ListAllResponse], error) {
 	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListAllResponse{Page: pageToProto(p)}), nil
 }
@@ -57,7 +58,7 @@ func (a *API) ListAll(ctx context.Context, req *connect.Request[uraanimev1.ListA
 func (a *API) ListBySeries(ctx context.Context, req *connect.Request[uraanimev1.ListBySeriesRequest]) (*connect.Response[uraanimev1.ListBySeriesResponse], error) {
 	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListBySeriesResponse{Page: pageToProto(p)}), nil
 }
@@ -65,7 +66,7 @@ func (a *API) ListBySeries(ctx context.Context, req *connect.Request[uraanimev1.
 func (a *API) ListByMaker(ctx context.Context, req *connect.Request[uraanimev1.ListByMakerRequest]) (*connect.Response[uraanimev1.ListByMakerResponse], error) {
 	p, err := a.svc.ListByMaker(ctx, req.Msg.GetMaker(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByMakerResponse{Page: pageToProto(p)}), nil
 }
@@ -73,7 +74,7 @@ func (a *API) ListByMaker(ctx context.Context, req *connect.Request[uraanimev1.L
 func (a *API) ListByLabel(ctx context.Context, req *connect.Request[uraanimev1.ListByLabelRequest]) (*connect.Response[uraanimev1.ListByLabelResponse], error) {
 	p, err := a.svc.ListByLabel(ctx, req.Msg.GetLabel(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByLabelResponse{Page: pageToProto(p)}), nil
 }
@@ -81,7 +82,7 @@ func (a *API) ListByLabel(ctx context.Context, req *connect.Request[uraanimev1.L
 func (a *API) ListByYear(ctx context.Context, req *connect.Request[uraanimev1.ListByYearRequest]) (*connect.Response[uraanimev1.ListByYearResponse], error) {
 	p, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByYearResponse{Page: pageToProto(p)}), nil
 }
@@ -91,7 +92,7 @@ func (a *API) ListByYear(ctx context.Context, req *connect.Request[uraanimev1.Li
 func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[uraanimev1.SearchByKeywordRequest]) (*connect.Response[uraanimev1.SearchByKeywordResponse], error) {
 	p, err := a.svc.SearchByKeyword(ctx, req.Msg.GetKeyword(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.SearchByKeywordResponse{Page: pageToProto(p)}), nil
 }
@@ -99,7 +100,7 @@ func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[uraanime
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[uraanimev1.ListByOrderRequest]) (*connect.Response[uraanimev1.ListByOrderResponse], error) {
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByOrderResponse{Page: pageToProto(p)}), nil
 }
@@ -109,7 +110,7 @@ func (a *API) ListByOrder(ctx context.Context, req *connect.Request[uraanimev1.L
 func (a *API) ListByTags(ctx context.Context, req *connect.Request[uraanimev1.ListByTagsRequest]) (*connect.Response[uraanimev1.ListByTagsResponse], error) {
 	p, err := a.svc.ListByTags(ctx, req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
@@ -129,7 +130,7 @@ func (a *API) Query(ctx context.Context, req *connect.Request[uraanimev1.QueryRe
 	}
 	p, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.QueryResponse{Page: pageToProto(p)}), nil
 }
@@ -139,7 +140,7 @@ func (a *API) Query(ctx context.Context, req *connect.Request[uraanimev1.QueryRe
 func (a *API) GetURL(ctx context.Context, req *connect.Request[uraanimev1.GetURLRequest]) (*connect.Response[uraanimev1.GetURLResponse], error) {
 	url, err := a.svc.GetURL(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	if url == "" {
 		return nil, notFound("uraanime")
@@ -151,7 +152,7 @@ func (a *API) GetURL(ctx context.Context, req *connect.Request[uraanimev1.GetURL
 func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[uraanimev1.ListUsedTagIDsRequest]) (*connect.Response[uraanimev1.ListUsedTagIDsResponse], error) {
 	ids, err := a.svc.ListUsedTagIDs(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListUsedTagIDsResponse{TagIds: ids}), nil
 }
@@ -161,7 +162,7 @@ func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[uraanimev
 func (a *API) ListUsedSeries(ctx context.Context, req *connect.Request[uraanimev1.ListUsedSeriesRequest]) (*connect.Response[uraanimev1.ListUsedSeriesResponse], error) {
 	out, err := a.svc.ListUsedSeries(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListUsedSeriesResponse{Series: out}), nil
 }
@@ -169,7 +170,7 @@ func (a *API) ListUsedSeries(ctx context.Context, req *connect.Request[uraanimev
 func (a *API) ListUsedMakers(ctx context.Context, req *connect.Request[uraanimev1.ListUsedMakersRequest]) (*connect.Response[uraanimev1.ListUsedMakersResponse], error) {
 	out, err := a.svc.ListUsedMakers(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListUsedMakersResponse{Makers: out}), nil
 }
@@ -177,7 +178,7 @@ func (a *API) ListUsedMakers(ctx context.Context, req *connect.Request[uraanimev
 func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[uraanimev1.ListUsedYearsRequest]) (*connect.Response[uraanimev1.ListUsedYearsResponse], error) {
 	out, err := a.svc.ListUsedYears(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListUsedYearsResponse{Years: out}), nil
 }
@@ -186,29 +187,32 @@ func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[uraanimev1
 
 func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[uraanimev1.IncrementViewCountRequest]) (*connect.Response[uraanimev1.IncrementViewCountResponse], error) {
 	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.IncrementViewCountResponse{}), nil
 }
 
 func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[uraanimev1.IncrementFavoriteCountRequest]) (*connect.Response[uraanimev1.IncrementFavoriteCountResponse], error) {
 	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.IncrementFavoriteCountResponse{}), nil
 }
 
 func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[uraanimev1.DecrementFavoriteCountRequest]) (*connect.Response[uraanimev1.DecrementFavoriteCountResponse], error) {
 	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ 错误辅助 ============
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
+	return rpcerror.Internal(ctx, err)
 }
 
 func notFound(resource string) error {
@@ -221,7 +225,7 @@ func notFound(resource string) error {
 func (a *API) ListUsedTagCounts(ctx context.Context, req *connect.Request[uraanimev1.ListUsedTagCountsRequest]) (*connect.Response[uraanimev1.ListUsedTagCountsResponse], error) {
 	rows, err := a.svc.ListUsedTagCounts(ctx, int(req.Msg.GetLimit()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	items := make([]*uraanimev1.TagCount, 0, len(rows))
 	for _, r := range rows {
@@ -236,11 +240,11 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[uraanimev
 	m := req.Msg
 	order, err := shared.FacetOrderFromProto(m.GetOrder())
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	stats, err := a.svc.ListFacetStats(ctx, shared.DimFromProto(m.GetDim()), m.GetKeyword(), int(m.GetLimit()), order)
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&uraanimev1.ListFacetStatsResponse{Items: shared.FacetStatsToProto(stats)}), nil
 }
@@ -248,7 +252,7 @@ func (a *API) ListFacetStats(ctx context.Context, req *connect.Request[uraanimev
 func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[uraanimev1.GetFacetSummaryRequest]) (*connect.Response[uraanimev1.GetFacetSummaryResponse], error) {
 	sum, err := a.svc.GetFacetSummary(ctx, shared.SummaryQuery{Dim: shared.DimFromProto(req.Msg.GetDim()), Value: req.Msg.GetValue(), TagIDs: req.Msg.GetTagIds()})
 	if err != nil {
-		return nil, shared.FacetRPCError(err, internalErr)
+		return nil, shared.FacetRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&uraanimev1.GetFacetSummaryResponse{Summary: shared.FacetSummaryToProto(sum)}), nil
 }
@@ -256,7 +260,7 @@ func (a *API) GetFacetSummary(ctx context.Context, req *connect.Request[uraanime
 func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[uraanimev1.ListReleaseYearCountsRequest]) (*connect.Response[uraanimev1.ListReleaseYearCountsResponse], error) {
 	items, err := a.svc.ListReleaseYearCounts(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListReleaseYearCountsResponse{Items: shared.YearCountsToProto(items)}), nil
 }
@@ -268,7 +272,7 @@ func (a *API) ListByFilter(ctx context.Context, req *connect.Request[uraanimev1.
 	m := req.Msg
 	p, err := a.svc.ListByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, shared.FilterRPCError(err, internalErr)
+		return nil, shared.FilterRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(&uraanimev1.ListByFilterResponse{Page: pageToProto(p)}), nil
 }
@@ -278,7 +282,7 @@ func (a *API) ListSeriesByFilter(ctx context.Context, req *connect.Request[uraan
 	m := req.Msg
 	p, err := a.svc.ListSeriesByFilter(ctx, shared.FilterFromProto(m.GetFilter()), int(m.GetPage()), int(m.GetPageSize()))
 	if err != nil {
-		return nil, shared.FilterRPCError(err, internalErr)
+		return nil, shared.FilterRPCError(ctx, err, internalErr)
 	}
 	return connect.NewResponse(seriesPageToProto(p)), nil
 }
@@ -287,7 +291,7 @@ func (a *API) ListSeriesByFilter(ctx context.Context, req *connect.Request[uraan
 func (a *API) GetFilterCounts(ctx context.Context, _ *connect.Request[uraanimev1.GetFilterCountsRequest]) (*connect.Response[uraanimev1.GetFilterCountsResponse], error) {
 	c, err := a.svc.GetFilterCounts(ctx)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.GetFilterCountsResponse{Counts: shared.FilterCountsToProto(c)}), nil
 }

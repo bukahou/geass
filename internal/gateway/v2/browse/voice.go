@@ -104,11 +104,14 @@ func (h *Handler) ListVoiceSeries(ctx context.Context, req api.ListVoiceSeriesRe
 	return api.ListVoiceSeries200JSONResponse{Items: voiceSeriesOf(r.Msg.GetItems()), Groups: &groups}, nil
 }
 
+// voiceSeriesOf 下游的系列 → 契约。集数的量词按系列的类型 (下游给, 看第一集) 从 shared.VoiceMeasureWord 取:
+// 不带 voiceType 的请求里两个库的系列混在一起, 只能逐项给; 下游没给类型 (旧版 media) 时是音声不分库的「集」。
 func voiceSeriesOf(xs []*voicev1.SeriesSummary) []api.VoiceSeries {
 	out := make([]api.VoiceSeries, 0, len(xs))
 	for _, x := range xs {
 		out = append(out, api.VoiceSeries{
 			Series: x.GetSeries(), Author: x.GetAuthor(), EpisodeCount: int(x.GetEpisodeCount()),
+			MeasureWord:          shared.VoiceMeasureWord(api.VoiceType(x.GetVoiceType())),
 			TotalDurationSeconds: int(x.GetTotalDurationSec()), FirstEpisodeId: x.GetFirstEpisodeId(),
 			Studio: shared.OptStr(x.GetStudio()), SeasonNo: shared.OptInt(x.GetSeason()),
 		})

@@ -68,8 +68,23 @@ func withAccessLog(handler http.Handler) http.Handler {
 		}
 
 		msg := messageForStatus(status) + " " + operationName(r.URL.Path)
-		slog.Log(r.Context(), levelForStatus(status), msg, attrs...)
+		logAccess(r.Context(), levelForStatus(status), msg, attrs)
 	})
+}
+
+// logAccess 写一条访问日志, 记录的 PC 为 0 (不取调用位置)。
+//
+// 经 slog.Log 写的话位置永远是上面那一行, 5xx 的 ERROR 每条都带同一个没有信息量的 code.*;
+// pkg/otel 对 PC 为 0 的记录两路 (stdout 与 OTLP) 都不写位置, 业务代码的 WARN 及以上照常带。
+// Handle 的错误与 slog.Logger.Log 一样不处理: 日志本身写不出去时没有更好的去处。
+func logAccess(ctx context.Context, level slog.Level, msg string, attrs []any) {
+	logger := slog.Default()
+	if !logger.Enabled(ctx, level) {
+		return
+	}
+	rec := slog.NewRecord(time.Now(), level, msg, 0)
+	rec.Add(attrs...)
+	_ = logger.Handler().Handle(ctx, rec)
 }
 
 // StatusClientClosedRequest 是「调用方在拿到响应之前就断开了」的状态码。

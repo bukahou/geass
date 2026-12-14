@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/rpcerror"
 	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
@@ -26,7 +27,7 @@ const MetadataKeyUserID = identity.HeaderUserID
 // 错误映射约定:
 //   - mediaType 不在白名单 → CodeInvalidArgument (HTTP 400)
 //   - metadata 缺 user_id → CodeUnauthenticated (HTTP 401)
-//   - DB 错误 → CodeInternal (HTTP 500)
+//   - DB 错误 → CodeInternal (HTTP 500; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc     Service
 	ratings RatingService
@@ -60,7 +61,7 @@ func (a *API) List(ctx context.Context, req *connect.Request[favoritev1.ListRequ
 
 	page, err := a.svc.List(ctx, userID, filter.Types, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&favoritev1.ListResponse{Page: pageToProto(page)})
@@ -83,7 +84,7 @@ func (a *API) Add(ctx context.Context, req *connect.Request[favoritev1.AddReques
 
 	result, err := a.svc.Add(ctx, userID, mediaType, req.Msg.GetMediaId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&favoritev1.AddResponse{Status: statusToProto(result), AlreadyFavorited: result.Unchanged})
@@ -103,7 +104,7 @@ func (a *API) Remove(ctx context.Context, req *connect.Request[favoritev1.Remove
 
 	result, err := a.svc.Remove(ctx, userID, mediaType, req.Msg.GetMediaId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&favoritev1.RemoveResponse{Status: statusToProto(result), NotFavorited: result.Unchanged})
@@ -126,7 +127,7 @@ func (a *API) Toggle(ctx context.Context, req *connect.Request[favoritev1.Toggle
 
 	result, err := a.svc.Toggle(ctx, userID, mediaType, req.Msg.GetMediaId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&favoritev1.ToggleResponse{Status: statusToProto(result)})
@@ -161,7 +162,7 @@ func (a *API) Check(ctx context.Context, req *connect.Request[favoritev1.CheckRe
 
 	result, err := a.svc.Check(ctx, userID, mediaType, req.Msg.GetMediaId())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&favoritev1.CheckResponse{Status: statusToProto(result), Favoritable: true})
@@ -181,7 +182,7 @@ func (a *API) BatchCheck(ctx context.Context, req *connect.Request[favoritev1.Ba
 
 	favoritedIDs, err := a.svc.BatchCheck(ctx, userID, mediaType, req.Msg.GetMediaIds())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&favoritev1.BatchCheckResponse{FavoritedIds: favoritedIDs})
@@ -197,8 +198,11 @@ func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 
 // ============ 错误辅助 ============
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
+	return rpcerror.Internal(ctx, err)
 }
 
 // errMediaIDRequired 写入口的作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。

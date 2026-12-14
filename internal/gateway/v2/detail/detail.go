@@ -110,6 +110,11 @@ func (h *Handler) GetMediaDetail(ctx context.Context, req api.GetMediaDetailRequ
 	setProfile(&out, c.profile)
 	if len(c.volumes) > 0 {
 		out.Volumes = &c.volumes
+		// 「同一系列 · N 集」的量词按这一集的库 (音声「集」、喊麦「首」); 只有音声给 (里番 / 3D 的各卷不给)。
+		if c.card.VoiceType != nil {
+			w := shared.WorkMeasureWord(req.MediaType, *c.card.VoiceType)
+			out.VolumesMeasureWord = &w
+		}
 	}
 	return api.GetMediaDetail200JSONResponse(out), nil
 }

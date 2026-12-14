@@ -13,7 +13,7 @@ import (
 // 评分的三个 handler。规则 (可打分类型 / 星数范围) 在 RatingService, 这里只做身份提取与错误映射:
 //   - 参数错误 (ErrNotRateable / ErrStarsOutOfRange / errMediaIDRequired / ErrTooManyRatingIDs) → CodeInvalidArgument (400)
 //   - metadata 缺 user_id → CodeUnauthenticated (401)
-//   - DB 错误 → CodeInternal (500)
+//   - DB 错误 → CodeInternal (500; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 
 func (a *API) SetRating(ctx context.Context, req *connect.Request[favoritev1.SetRatingRequest]) (*connect.Response[favoritev1.SetRatingResponse], error) {
 	userID, err := extractUserID(req)
@@ -22,7 +22,7 @@ func (a *API) SetRating(ctx context.Context, req *connect.Request[favoritev1.Set
 	}
 	res, err := a.ratings.SetRating(ctx, userID, req.Msg.GetMediaType(), req.Msg.GetMediaId(), req.Msg.GetStars())
 	if err != nil {
-		return nil, ratingErr(err)
+		return nil, ratingErr(ctx, err)
 	}
 	return connect.NewResponse(&favoritev1.SetRatingResponse{Stars: res.Stars, Unchanged: res.Unchanged}), nil
 }
@@ -34,7 +34,7 @@ func (a *API) ClearRating(ctx context.Context, req *connect.Request[favoritev1.C
 	}
 	notRated, err := a.ratings.ClearRating(ctx, userID, req.Msg.GetMediaType(), req.Msg.GetMediaId())
 	if err != nil {
-		return nil, ratingErr(err)
+		return nil, ratingErr(ctx, err)
 	}
 	return connect.NewResponse(&favoritev1.ClearRatingResponse{NotRated: notRated}), nil
 }
@@ -52,7 +52,7 @@ func (a *API) CheckRatings(ctx context.Context, req *connect.Request[favoritev1.
 	}
 	rows, err := a.ratings.CheckRatings(ctx, userID, mt, req.Msg.GetMediaIds())
 	if err != nil {
-		return nil, ratingErr(err)
+		return nil, ratingErr(ctx, err)
 	}
 	out := make([]*favoritev1.MediaRating, 0, len(rows))
 	for _, r := range rows {
@@ -75,11 +75,11 @@ func ratingLevelsOf(mt string) []*favoritev1.RatingLevel {
 }
 
 // ratingErr 业务层的参数错误 → invalid_argument (按 sentinel 判断, ⛔ 不比对文案); 其余按内部错误。
-func ratingErr(err error) error {
+func ratingErr(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, ErrNotRateable), errors.Is(err, ErrStarsOutOfRange),
 		errors.Is(err, errMediaIDRequired), errors.Is(err, ErrTooManyRatingIDs):
 		return invalidArg(err)
 	}
-	return internalErr(err)
+	return internalErr(ctx, err)
 }

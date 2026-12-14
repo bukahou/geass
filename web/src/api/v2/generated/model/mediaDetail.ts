@@ -68,5 +68,10 @@ export interface MediaDetail {
      *   访客、取不到观看记录时每一卷都不带 (⛔ 不是「进度 0」)。threed / voice 的各卷不带。
      */
   volumes?: MediaCard[];
+  /**
+     * 「同一系列 · N 集」的量词 (N = volumes 的个数), 按这一集的库: 音声「集」、喊麦「首」。
+     * 只有 voice 且给了 volumes 时给, 其余省略。
+     */
+  volumesMeasureWord?: string;
   myState?: MyMediaState;
 }
