@@ -560,3 +560,46 @@ func TestOperationNameKnownResidual(t *testing.T) {
 		t.Errorf("形状正确的未知路由: 得到 %q, 当前设计预期 %q (若已改为路由白名单, 请同步更新 operationName 的文档)", got, "aaa.bbb")
 	}
 }
+
+// recordingHandler 记下收到的每条记录 (看 PC 用)。
+type recordingHandler struct{ records *[]slog.Record }
+
+func (h recordingHandler) Enabled(context.Context, slog.Level) bool { return true }
+func (h recordingHandler) Handle(_ context.Context, r slog.Record) error {
+	*h.records = append(*h.records, r)
+	return nil
+}
+func (h recordingHandler) WithAttrs([]slog.Attr) slog.Handler { return h }
+func (h recordingHandler) WithGroup(string) slog.Handler      { return h }
+
+// ⭐ 访问日志不带调用位置: 记录的 PC 为 0 (位置只会是本中间件那一行, 没有信息量)。
+// pkg/otel 对 PC 为 0 的记录两路 (stdout 与 OTLP) 都不写 code.* (见 pkg/otel 的 TestSourceLocation_PC为0时两路都不写);
+// 5xx 的 ERROR 也一样。阳性对照: 处理函数里的业务 WARN 照常带位置 (PC 不为 0)。
+func TestAccessLog不带调用位置_业务WARN照常带(t *testing.T) {
+	var records []slog.Record
+	restore := slog.Default()
+	slog.SetDefault(slog.New(recordingHandler{records: &records}))
+	t.Cleanup(func() { slog.SetDefault(restore) })
+
+	srv := httptest.NewServer(withAccessLog(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		slog.WarnContext(r.Context(), "业务告警")
+		w.WriteHeader(http.StatusInternalServerError)
+	})))
+	defer srv.Close()
+	resp, err := srv.Client().Get(srv.URL + "/api/x")
+	if err != nil {
+		t.Fatalf("请求失败: %v", err)
+	}
+	_ = resp.Body.Close()
+
+	if len(records) != 2 {
+		t.Fatalf("应有 2 条记录 (业务 WARN + 访问日志), 实际 %d", len(records))
+	}
+	warn, access := records[0], records[1]
+	if warn.Level != slog.LevelWarn || warn.PC == 0 {
+		t.Errorf("对照: 业务 WARN 应带调用位置 (PC 不为 0), 实际 level=%v pc=%d", warn.Level, warn.PC)
+	}
+	if access.Level != slog.LevelError || access.PC != 0 {
+		t.Errorf("5xx 访问日志应是 ERROR 且不带调用位置 (PC 为 0), 实际 level=%v pc=%d", access.Level, access.PC)
+	}
+}

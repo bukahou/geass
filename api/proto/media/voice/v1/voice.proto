@@ -165,6 +165,8 @@ message SeriesSummary {
   string studio = 6;
   // 第一集的季号; 没有为 0。
   int32 season = 7;
+  // 系列的类型 (audio_drama / hanmai), 看第一集 (与 ListSeriesRequest.voice_type 的过滤同一口径)。
+  string voice_type = 8;
 }
 // SeriesGroup 按「出品方 · 季」分的一组。
 message SeriesGroup {

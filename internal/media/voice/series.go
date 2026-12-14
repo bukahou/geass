@@ -26,6 +26,7 @@ type SeriesSummary struct {
 	Studio           string // 出品方; 没有为空串
 	Season           int32  // 第一集的季号; 没有为 0
 	Author           string // 第一集的作者串
+	VoiceType        string // 系列的类型, 看第一集 (与 SeriesFilter.VoiceType 同一口径)
 	EpisodeCount     int
 	TotalDurationSec int
 	FirstEpisodeID   int64
@@ -93,7 +94,7 @@ func summarizeSeries(eps []SeriesEpisode, f SeriesFilter) []SeriesSummary {
 	for _, g := range groups {
 		first := g.first()
 		sum := SeriesSummary{Series: first.Series, Studio: first.Studio, Season: first.Season, Author: first.Author,
-			EpisodeCount: len(g.eps), FirstEpisodeID: first.ID}
+			VoiceType: first.VoiceType, EpisodeCount: len(g.eps), FirstEpisodeID: first.ID}
 		for _, e := range g.eps {
 			sum.TotalDurationSec += int(e.DurationSec)
 		}

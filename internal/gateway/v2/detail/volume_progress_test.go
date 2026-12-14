@@ -11,6 +11,7 @@ import (
 	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	threedv1 "github.com/bukahou/geass/gen/media/threed/v1"
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
+	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
@@ -142,5 +143,31 @@ func Test选卷_3D各集不带观看状态(t *testing.T) {
 	}
 	if hist.asked != nil {
 		t.Errorf("3D 不该查各卷的观看状态, 实际问了 %+v", hist.asked)
+	}
+}
+
+// 作品页「同一系列 · N 集」的量词按这一集的库: 音声「集」、喊麦「首」(shared.WorkMeasureWord);
+// 没有同一系列 (单篇) 时与 volumes 一起省略; 里番 / 3D 的各卷不给。
+func Test选卷_音声同一系列的量词按库(t *testing.T) {
+	adult := shared.WithPermissionSet(context.Background(), "content:adult")
+	for vt, want := range map[string]string{"audio_drama": "集", "hanmai": "首"} {
+		h := &Handler{media: &client.MediaClients{Voice: fakeVoiceClient{detail: &voicev1.VoiceDetail{
+			Voice: &voicev1.Voice{Id: 6, Title: "（上）", Series: "性感妈妈", Studio: "小苮儿", EpisodeNo: 1, VoiceType: vt}}}}}
+		d := detailOf(t, h, adult, api.MediaTypeVoice, 6)
+		if d.Volumes == nil || len(*d.Volumes) != 2 {
+			t.Fatalf("%s: 对照: 应有同一系列两集, 实际 %+v", vt, d.Volumes)
+		}
+		if d.VolumesMeasureWord == nil || *d.VolumesMeasureWord != want {
+			t.Errorf("%s: 同一系列的量词应是 %q, 实际 %v", vt, want, d.VolumesMeasureWord)
+		}
+	}
+
+	single := &Handler{media: &client.MediaClients{Voice: fakeVoiceClient{detail: &voicev1.VoiceDetail{
+		Voice: &voicev1.Voice{Id: 9, Title: "单篇", VoiceType: "hanmai"}}}}}
+	if d := detailOf(t, single, adult, api.MediaTypeVoice, 9); d.Volumes != nil || d.VolumesMeasureWord != nil {
+		t.Errorf("单篇不该有 volumes 与量词, 实际 %+v / %v", d.Volumes, d.VolumesMeasureWord)
+	}
+	if d := detailOf(t, uraVolumeHandler(&volumeHistory{}), adult, api.MediaTypeUraanime, 21); d.Volumes == nil || d.VolumesMeasureWord != nil {
+		t.Errorf("里番: 对照 volumes 应有, 量词不给; 实际 volumes=%v 量词=%v", d.Volumes != nil, d.VolumesMeasureWord)
 	}
 }

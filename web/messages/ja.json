@@ -795,6 +795,7 @@
     "queued": "再生リストに追加しました",
     "sameSeries": "同じシリーズ",
     "episodes": "{n} 話",
+    "countOf": "{word, select, 集 {{n} 話} 首 {{n} 曲} other {{n} {word}}}",
     "thisOne": "この回",
     "introInPrivate": "紹介はプライベートエリアでプレイヤーを開くと表示されます。",
     "thisEpisode": "この回",

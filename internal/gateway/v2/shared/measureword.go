@@ -5,7 +5,7 @@ import api "github.com/bukahou/geass/gen/openapi/v2"
 // 作品按什么量词数: 拼「6 部」「8 首 · 52 分钟」「全部 584 集」, 以及 top-facets 默认顺序的叫法「部数最多」。
 //
 // ⭐ 唯一一份: top-facets 的量词与默认顺序叫法、音声页的今天的一批与入口条 (按集数的格)、
-// 音声筛选项的 countMeasureWord 都从这里取。⛔ 别处不写「部 / 集 / 首」—— 两份必然有一天不一致,
+// 音声筛选项的 countMeasureWord、音声系列清单每项的 measureWord、作品页的 volumesMeasureWord 都从这里取。⛔ 别处不写「部 / 集 / 首」—— 两份必然有一天不一致,
 // 同一个库在音声页和筛选条上会用两个量词。
 //
 // 维度取值的量词 (「位」主演、「个」系列) 不在这里, 在 facetlabel。

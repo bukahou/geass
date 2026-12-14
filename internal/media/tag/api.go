@@ -52,5 +52,6 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[tagv1.ListByID
 // internalErr 把内部错误转成 Connect 错误并记到当前 span
 // (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
 func internalErr(ctx context.Context, err error) error {
+	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
 	return rpcerror.Internal(ctx, err)
 }
