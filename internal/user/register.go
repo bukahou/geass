@@ -250,13 +250,15 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	switch e.Kind {
 	case localauth.EventIPBlocked:
 		// ⭐ INFO 而非 DEBUG: 这条是爆破告警的信号源, 生产必须看得见。
-		// (对比 EventDenied 走 DEBUG —— 单次密码错是业务正常流程,
-		//  打成 INFO 的话爆破时日志自己就成了放大器。)
 		slog.InfoContext(ctx, "登录被 IP 退避拦截", attrs...)
 	case localauth.EventLocked:
 		slog.InfoContext(ctx, "登录被账号退避拦截", attrs...)
 	case localauth.EventDenied:
-		slog.DebugContext(ctx, "登录凭据失败", attrs...)
+		// ⭐ INFO: 这条是枚举 / 撞库告警的信号源 (单个 IP 试很多用户名), 按 INFO 门槛也要看得见。
+		// 量有上限: 同一个 IP 的失败有效计数到阈值后转为 IP 退避, 之后记的是 ip_blocked、不再记这条
+		// (守卫用 gokit localauth 的 DefaultPolicy: 阈值 10、封顶 20、每 5 分钟衰减 1)。
+		// ⚠️ 取不到客户端 IP 时 IP 维度不计数, 这道上限不在 (那时另记降级 WARN「登录防护已降级」)。
+		slog.InfoContext(ctx, "登录凭据失败", attrs...)
 	case localauth.EventAllowed:
 		slog.DebugContext(ctx, "登录成功", attrs...)
 
@@ -266,9 +268,8 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 		// 按本仓的级别语义: 可自愈(重登一次)但值得关注, 聚合超阈值即告警。
 		slog.WarnContext(ctx, "检测到 refresh token 重放, 已吊销该用户全部会话", attrs...)
 	case localauth.EventSessionRefreshRejected:
-		// ⭐ DEBUG —— 与 EventDenied 同理: 正常登出/会话过期后的一次后台刷新
-		// 在生产中【大量发生】, 打成 INFO 的话它自己就成了日志放大器,
-		// 并且会把 replay_detected 淹掉。
+		// ⭐ DEBUG —— 正常登出/会话过期后的一次后台刷新在生产中【大量发生】, 且没有退避之类的上限,
+		// 打成 INFO 的话它自己就成了日志放大器, 并且会把 replay_detected 淹掉。
 		slog.DebugContext(ctx, "刷新被拒 (非重放)", attrs...)
 	case localauth.EventSessionAccountInactive:
 		slog.InfoContext(ctx, "刷新时发现账号状态不允许登录, 会话已吊销", attrs...)
