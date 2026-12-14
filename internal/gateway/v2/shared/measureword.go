@@ -10,7 +10,7 @@ import (
 //
 // ⭐ 唯一一份: top-facets 的量词与默认顺序叫法、音声页的今天的一批与入口条 (按集数的格)、
 // 音声筛选项的 countMeasureWord、音声系列清单每项的 measureWord、作品页的 volumesMeasureWord、
-// 跨库计数的各段 (VoiceCountParts) 都从这里取。⛔ 别处不写「部 / 集 / 首」—— 两份必然有一天不一致,
+// 音声卡片的 episodeMeasureWord、跨库计数的各段 (VoiceCountParts) 都从这里取。⛔ 别处不写「部 / 集 / 首」—— 两份必然有一天不一致,
 // 同一个库在音声页和筛选条上会用两个量词。
 //
 // 维度取值的量词 (「位」主演、「个」系列) 不在这里, 在 facetlabel。

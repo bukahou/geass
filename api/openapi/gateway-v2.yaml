@@ -3824,6 +3824,11 @@ components:
             uraanime / threed 的卷号 (第几卷 / 第几集)。没有就省略。
             ⛔ 它是序号不是总数, 与 totalEpisodes 不可互相顶替。
         episodeNo:       { type: integer, description: voice。系列内集号 (上=1 下=2); 单作省略 }
+        episodeMeasureWord:
+          type: string
+          description: |
+            voice。episodeNo 的量词, 按这一集的库: 音声「集」、喊麦「首」(拼「第 3 首」= 第 + episodeNo + episodeMeasureWord)。
+            与 episodeNo 同给同省略 (2026-12-14 加)。
         seasonNo:
           type: integer
           description: |
