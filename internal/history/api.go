@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/rpcerror"
 	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
@@ -26,7 +27,7 @@ const MetadataKeyUserID = identity.HeaderUserID
 //   - user_id 从 metadata (HTTP header `x-user-id`) 取, 不在请求体
 //   - 写入口的 mediaType 必须在白名单 (见 model.go 的 validMediaTypes), 否则 InvalidArgument
 //   - 查进度: 白名单外的类型回 trackable=false、没有记录回 item 缺失 —— 都是成功, ⛔ 不报错
-//   - DB 错误 → connect.CodeInternal
+//   - DB 错误 → connect.CodeInternal (请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc Service
 }
@@ -59,7 +60,7 @@ func (a *API) List(ctx context.Context, req *connect.Request[historyv1.ListReque
 	page, err := a.svc.List(ctx, userID, ListFilter{MediaTypes: filter.Types, UnfinishedOnly: req.Msg.GetUnfinishedOnly()},
 		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&historyv1.ListResponse{Page: pageToProto(page)})
@@ -93,7 +94,7 @@ func (a *API) GetProgress(ctx context.Context, req *connect.Request[historyv1.Ge
 		return connect.NewResponse(&historyv1.GetProgressResponse{Trackable: true}), nil
 	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&historyv1.GetProgressResponse{
@@ -127,7 +128,7 @@ func (a *API) ListProgressByMedia(ctx context.Context, req *connect.Request[hist
 	}
 	rows, err := a.svc.ListLatestByMedias(ctx, userID, mediaType, ids)
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&historyv1.ListProgressByMediaResponse{Items: mediaProgressToProto(rows), Trackable: true}), nil
 }
@@ -148,7 +149,7 @@ func (a *API) ListProgressByType(ctx context.Context, req *connect.Request[histo
 		if errors.Is(err, ErrTooManyProgress) {
 			return nil, connect.NewError(connect.CodeResourceExhausted, err)
 		}
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&historyv1.ListProgressByTypeResponse{Items: mediaProgressToProto(rows), Trackable: true}), nil
 }
@@ -165,7 +166,7 @@ func (a *API) GetAnimeEpisodeProgress(ctx context.Context, req *connect.Request[
 		return connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{}), nil
 	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&historyv1.GetAnimeEpisodeProgressResponse{Item: historyViewToProto(view)})
@@ -187,7 +188,7 @@ func (a *API) RecordPlay(ctx context.Context, req *connect.Request[historyv1.Rec
 	}
 
 	if err := a.svc.RecordPlay(ctx, userID, mediaType, req.Msg.GetMediaId(), req.Msg.GetEpisode()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&historyv1.RecordPlayResponse{}), nil
 }
@@ -209,7 +210,7 @@ func (a *API) UpdateProgress(ctx context.Context, req *connect.Request[historyv1
 	result, err := a.svc.UpdateProgress(ctx, userID, mediaType, req.Msg.GetMediaId(), req.Msg.GetEpisode(),
 		req.Msg.GetWatchDuration(), req.Msg.GetTotalDuration())
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&historyv1.UpdateProgressResponse{
@@ -233,8 +234,10 @@ func extractUserID(req connect.AnyRequest) (binuuid.ID, error) {
 // errMediaIDRequired 写入口的作品 id 缺失 (落成 0) 或为负 —— ⛔ 不按零值写进库。
 var errMediaIDRequired = errors.New("mediaId 必须为正整数")
 
-func internalErr(err error) error {
-	return connect.NewError(connect.CodeInternal, err)
+// internalErr 把内部错误转成 Connect 错误并记到当前 span
+// (请求取消 → canceled、超时 → deadline_exceeded、其余 → internal; 见 pkg/rpcerror)。
+func internalErr(ctx context.Context, err error) error {
+	return rpcerror.Internal(ctx, err)
 }
 
 func invalidArg(err error) error {
@@ -263,7 +266,7 @@ func (a *API) DiaryByMonth(ctx context.Context, req *connect.Request[historyv1.D
 		if errors.Is(err, ErrBadMonth) {
 			return nil, invalidArg(err)
 		}
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	out := make([]*historyv1.DiaryDay, 0, len(days))
 	for _, d := range days {
@@ -303,7 +306,7 @@ func (a *API) DiarySummary(ctx context.Context, req *connect.Request[historyv1.D
 		if errors.Is(err, ErrBadMonth) {
 			return nil, invalidArg(err)
 		}
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	days := make([]*historyv1.DayCount, 0, len(v.Days))
 	for _, d := range v.Days {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/rpcerror"
 	"github.com/bukahou/geass/pkg/typefilter"
 
 	"connectrpc.com/connect"
@@ -40,7 +41,7 @@ func (a *API) Follow(ctx context.Context, req *connect.Request[libraryv1.FollowR
 	}
 	m := req.Msg.GetMedia()
 	if err := a.svc.Follow(ctx, uid, m.GetMediaType(), m.GetMediaId()); err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.FollowResponse{}), nil
 }
@@ -52,7 +53,7 @@ func (a *API) Unfollow(ctx context.Context, req *connect.Request[libraryv1.Unfol
 	}
 	m := req.Msg.GetMedia()
 	if err := a.svc.Unfollow(ctx, uid, m.GetMediaType(), m.GetMediaId()); err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.UnfollowResponse{}), nil
 }
@@ -65,7 +66,7 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 	// ⭐ 单个类型或类型集合 (网关按领域传), 归一规则见 pkg/typefilter
 	filter, err := typefilter.Resolve(req.Msg.GetMediaType(), req.Msg.GetMediaTypes(), IsValidMediaType)
 	if err != nil {
-		return nil, mapErr(ErrBadMediaType)
+		return nil, mapErr(ctx, ErrBadMediaType)
 	}
 	if filter.Empty {
 		return connect.NewResponse(&libraryv1.ListFollowsResponse{Items: []*libraryv1.Follow{}}), nil
@@ -73,7 +74,7 @@ func (a *API) ListFollows(ctx context.Context, req *connect.Request[libraryv1.Li
 	rows, total, err := a.svc.ListFollows(ctx, uid, filter.Types,
 		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	items := make([]*libraryv1.Follow, 0, len(rows))
 	for _, f := range rows {
@@ -98,7 +99,7 @@ func (a *API) CheckFollows(ctx context.Context, req *connect.Request[libraryv1.C
 	}
 	ids, err := a.svc.CheckFollows(ctx, uid, mt, req.Msg.GetMediaIds())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	if ids == nil {
 		ids = []int64{}
@@ -113,14 +114,14 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 	}
 	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
 	if err != nil {
-		return nil, mapErr(ErrBadMediaType)
+		return nil, mapErr(ctx, ErrBadMediaType)
 	}
 	if filter.Empty {
 		return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: []*libraryv1.FollowUpdate{}}), nil
 	}
 	rows, err := a.svc.ListFollowUpdates(ctx, uid, filter.Types, int(req.Msg.GetLimit()))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	items := make([]*libraryv1.FollowUpdate, 0, len(rows))
 	for _, u := range rows {
@@ -142,7 +143,7 @@ func (a *API) ListCollections(ctx context.Context, req *connect.Request[libraryv
 	}
 	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
 	if err != nil {
-		return nil, mapErr(ErrBadMediaType)
+		return nil, mapErr(ctx, ErrBadMediaType)
 	}
 	if filter.Empty {
 		return connect.NewResponse(&libraryv1.ListCollectionsResponse{Items: []*libraryv1.Collection{}}), nil
@@ -153,7 +154,7 @@ func (a *API) ListCollections(ctx context.Context, req *connect.Request[libraryv
 	}
 	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain(), filter.Types, contains)
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	items := make([]*libraryv1.Collection, 0, len(rows))
 	for i := range rows {
@@ -169,7 +170,7 @@ func (a *API) CreateCollection(ctx context.Context, req *connect.Request[library
 	}
 	v, err := a.svc.CreateCollection(ctx, uid, req.Msg.GetName())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.CreateCollectionResponse{Collection: collectionToProto(v)}), nil
 }
@@ -181,7 +182,7 @@ func (a *API) GetCollection(ctx context.Context, req *connect.Request[libraryv1.
 	}
 	filter, err := typefilter.Resolve("", req.Msg.GetMediaTypes(), IsValidMediaType)
 	if err != nil {
-		return nil, mapErr(ErrBadMediaType)
+		return nil, mapErr(ctx, ErrBadMediaType)
 	}
 	types := filter.Types
 	if filter.Empty {
@@ -191,7 +192,7 @@ func (a *API) GetCollection(ctx context.Context, req *connect.Request[libraryv1.
 	v, items, total, err := a.svc.GetCollection(ctx, uid, req.Msg.GetId(), types,
 		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.GetCollectionResponse{
 		Collection: collectionToProto(v), Items: refsToProto(items), Total: total,
@@ -205,7 +206,7 @@ func (a *API) UpdateCollection(ctx context.Context, req *connect.Request[library
 	}
 	v, err := a.svc.UpdateCollection(ctx, uid, req.Msg.GetId(), req.Msg.GetName())
 	if err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.UpdateCollectionResponse{Collection: collectionToProto(v)}), nil
 }
@@ -216,7 +217,7 @@ func (a *API) DeleteCollection(ctx context.Context, req *connect.Request[library
 		return nil, err
 	}
 	if err := a.svc.DeleteCollection(ctx, uid, req.Msg.GetId()); err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.DeleteCollectionResponse{}), nil
 }
@@ -228,7 +229,7 @@ func (a *API) AddItem(ctx context.Context, req *connect.Request[libraryv1.AddIte
 	}
 	m := req.Msg.GetMedia()
 	if err := a.svc.AddItem(ctx, uid, req.Msg.GetCollectionId(), m.GetMediaType(), m.GetMediaId()); err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.AddItemResponse{}), nil
 }
@@ -240,7 +241,7 @@ func (a *API) RemoveItem(ctx context.Context, req *connect.Request[libraryv1.Rem
 	}
 	m := req.Msg.GetMedia()
 	if err := a.svc.RemoveItem(ctx, uid, req.Msg.GetCollectionId(), m.GetMediaType(), m.GetMediaId()); err != nil {
-		return nil, mapErr(err)
+		return nil, mapErr(ctx, err)
 	}
 	return connect.NewResponse(&libraryv1.RemoveItemResponse{}), nil
 }
@@ -275,7 +276,7 @@ func refsToProto(refs []MediaRef) []*libraryv1.MediaRef {
 	return out
 }
 
-func mapErr(err error) error {
+func mapErr(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
@@ -290,8 +291,14 @@ func mapErr(err error) error {
 	// ⛔ 但必须【留痕】: 2026-09-10 的那个 500 (GET /me/collections/-1) 之所以
 	// 难查, 正是因为这里把真实错误吞掉了 —— 客户端只看到"内部错误",
 	// 而日志里也没有。不透出给调用者 ≠ 不记录。
-	slog.Warn("library 未知错误 (已按内部错误返回)", "err", err)
-	return connect.NewError(connect.CodeInternal, errors.New("library 服务内部错误"))
+	// 真实错误与调用栈记在 span 上 (rpcerror); 调用方已断开时不算错误, 只留 DEBUG。
+	rpcErr := rpcerror.InternalMasked(ctx, err, "library 服务内部错误")
+	if connect.CodeOf(rpcErr) == connect.CodeCanceled {
+		slog.DebugContext(ctx, "library 请求已被调用方取消", "err", err)
+		return rpcErr
+	}
+	slog.WarnContext(ctx, "library 未知错误 (已按内部错误返回)", "err", err)
+	return rpcErr
 }
 
 // extractUserID 取网关注入的调用者 id (解析规则见 pkg/identity)。

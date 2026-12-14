@@ -40,7 +40,7 @@ func (a *AuthAPI) Login(ctx context.Context, req *connect.Request[userv1.LoginRe
 		return nil, permissionDenied(err)
 	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&userv1.LoginResponse{
@@ -83,7 +83,7 @@ func (a *AuthAPI) LoginWithIdentity(ctx context.Context, req *connect.Request[us
 		return nil, permissionDenied(err)
 	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	// 与密码登录返回同一个 LoginResponse —— 出口只有一个, 上层不必分辨来路
@@ -103,7 +103,7 @@ func (a *AuthAPI) SendRegisterCode(ctx context.Context, req *connect.Request[use
 		ClientIP: req.Msg.GetClientIp(),
 	})
 	if err != nil {
-		return nil, mapVerificationError(err)
+		return nil, mapVerificationError(ctx, err)
 	}
 	return connect.NewResponse(&userv1.SendRegisterCodeResponse{}), nil
 }
@@ -119,7 +119,7 @@ func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.Regi
 		Code:     req.Msg.GetCode(),
 	})
 	if err != nil {
-		return nil, mapVerificationError(err)
+		return nil, mapVerificationError(ctx, err)
 	}
 	return connect.NewResponse(&userv1.RegisterResponse{
 		User: userToProto(user, nil), // ⭐ 新注册用户权限集为空, 这是正确的
@@ -134,7 +134,7 @@ func (a *AuthAPI) Register(ctx context.Context, req *connect.Request[userv1.Regi
 
 func (a *AuthAPI) Logout(ctx context.Context, req *connect.Request[userv1.LogoutRequest]) (*connect.Response[userv1.LogoutResponse], error) {
 	if err := a.svc.Logout(ctx, req.Msg.GetRefreshToken()); err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&userv1.LogoutResponse{}), nil
 }
@@ -149,7 +149,7 @@ func (a *AuthAPI) Refresh(ctx context.Context, req *connect.Request[userv1.Refre
 		return nil, unauthenticated(err)
 	}
 	if err != nil {
-		return nil, internalErr(err)
+		return nil, internalErr(ctx, err)
 	}
 
 	resp := connect.NewResponse(&userv1.RefreshResponse{

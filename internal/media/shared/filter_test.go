@@ -1,6 +1,7 @@
 package shared
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -44,8 +45,8 @@ func TestFilterValidate(t *testing.T) {
 		if !errors.Is(err, c.want) {
 			t.Errorf("%s: 应报 %v, 实际 %v", c.name, c.want, err)
 		}
-		if ce := new(connect.Error); !errors.As(FilterRPCError(err, func(e error) error { return e }), &ce) || ce.Code() != connect.CodeInvalidArgument {
-			t.Errorf("%s: 应映射成 InvalidArgument, 实际 %v", c.name, FilterRPCError(err, func(e error) error { return e }))
+		if ce := new(connect.Error); !errors.As(FilterRPCError(context.Background(), err, func(_ context.Context, e error) error { return e }), &ce) || ce.Code() != connect.CodeInvalidArgument {
+			t.Errorf("%s: 应映射成 InvalidArgument, 实际 %v", c.name, FilterRPCError(context.Background(), err, func(_ context.Context, e error) error { return e }))
 		}
 	}
 	good := []struct {

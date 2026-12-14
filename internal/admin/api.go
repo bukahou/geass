@@ -11,6 +11,7 @@ import (
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
 // MetadataKeyPermissions 与 gateway 注入的 header 对齐。
@@ -56,7 +57,7 @@ func (a *API) GetDashboard(ctx context.Context, req *connect.Request[adminv1.Get
 	}
 	d, err := a.svc.Dashboard(ctx, int(req.Msg.RecentLimit))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, rpcerror.Internal(ctx, err)
 	}
 	resp := &adminv1.GetDashboardResponse{
 		UserTotal:     d.Totals.Users,
@@ -173,7 +174,7 @@ func (a *API) ListUserActivity(ctx context.Context, req *connect.Request[adminv1
 	}
 	rows, err := a.svc.UserActivity(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, rpcerror.Internal(ctx, err)
 	}
 	resp := &adminv1.ListUserActivityResponse{}
 	for _, r := range rows {
@@ -203,7 +204,7 @@ func (a *API) GetCacheStatus(ctx context.Context, req *connect.Request[adminv1.G
 	}
 	st, err := a.svc.CacheStatus(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, rpcerror.Internal(ctx, err)
 	}
 	return connect.NewResponse(&adminv1.GetCacheStatusResponse{
 		Available: st.Available, MediaKeyCount: st.MediaKeyCount,

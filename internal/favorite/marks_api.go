@@ -30,11 +30,11 @@ func (a *API) ListMarks(ctx context.Context, req *connect.Request[favoritev1.Lis
 	}
 	ids, err := a.svc.ListIDsOfType(ctx, userID, mt)
 	if err != nil {
-		return nil, marksErr(err)
+		return nil, marksErr(ctx, err)
 	}
 	rows, err := a.ratings.ListRatingsOfType(ctx, userID, mt)
 	if err != nil {
-		return nil, marksErr(err)
+		return nil, marksErr(ctx, err)
 	}
 	ratings := make([]*favoritev1.MediaRating, 0, len(rows))
 	for _, r := range rows {
@@ -43,9 +43,9 @@ func (a *API) ListMarks(ctx context.Context, req *connect.Request[favoritev1.Lis
 	return connect.NewResponse(&favoritev1.ListMarksResponse{FavoritedIds: ids, Ratings: ratings, Rateable: IsRateable(mt), Levels: ratingLevelsOf(mt)}), nil
 }
 
-func marksErr(err error) error {
+func marksErr(ctx context.Context, err error) error {
 	if errors.Is(err, ErrTooManyMarks) {
 		return connect.NewError(connect.CodeResourceExhausted, err)
 	}
-	return internalErr(err)
+	return internalErr(ctx, err)
 }
