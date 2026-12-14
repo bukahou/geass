@@ -498,7 +498,10 @@ type FacetSummary struct {
 	// 一起出演过的人 (count DESC, name ASC), 最多 8 个, 不含自己; 只有人名维度给。
 	CoStars []*NameCount `protobuf:"bytes,5,rep,name=co_stars,json=coStars,proto3" json:"co_stars,omitempty"`
 	// 这些作品里的标签 (count DESC, tag_id ASC), 最多 12 个; 题材维度不含维度本身那几个。
-	Tags          []*TagIdCount `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	Tags []*TagIdCount `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	// count 按子库拆开 (name = 子库, count = 件数; 只列有的, 按 name 升序), 各项之和 = count。
+	// 只有分子库的类型给 (目前只有 voice: name 是 voice_type), 其余为空。
+	KindCounts    []*NameCount `protobuf:"bytes,7,rep,name=kind_counts,json=kindCounts,proto3" json:"kind_counts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -571,6 +574,13 @@ func (x *FacetSummary) GetCoStars() []*NameCount {
 func (x *FacetSummary) GetTags() []*TagIdCount {
 	if x != nil {
 		return x.Tags
+	}
+	return nil
+}
+
+func (x *FacetSummary) GetKindCounts() []*NameCount {
+	if x != nil {
+		return x.KindCounts
 	}
 	return nil
 }
@@ -855,7 +865,7 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\"5\n" +
 	"\tYearCount\x12\x12\n" +
 	"\x04year\x18\x01 \x01(\x05R\x04year\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\x80\x02\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xbc\x02\n" +
 	"\fFacetSummary\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x1d\n" +
 	"\n" +
@@ -864,7 +874,9 @@ const file_media_facet_v1_facet_proto_rawDesc = "" +
 	"\n" +
 	"top_makers\x18\x04 \x03(\v2\x19.media.facet.v1.NameCountR\ttopMakers\x124\n" +
 	"\bco_stars\x18\x05 \x03(\v2\x19.media.facet.v1.NameCountR\acoStars\x12.\n" +
-	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\"\xa6\x02\n" +
+	"\x04tags\x18\x06 \x03(\v2\x1a.media.facet.v1.TagIdCountR\x04tags\x12:\n" +
+	"\vkind_counts\x18\a \x03(\v2\x19.media.facet.v1.NameCountR\n" +
+	"kindCounts\"\xa6\x02\n" +
 	"\x06Filter\x12(\n" +
 	"\x04sort\x18\x01 \x01(\x0e2\x14.media.facet.v1.SortR\x04sort\x12\x17\n" +
 	"\atag_ids\x18\x02 \x03(\x03R\x06tagIds\x12\x17\n" +
@@ -948,16 +960,17 @@ var file_media_facet_v1_facet_proto_depIdxs = []int32{
 	4,  // 1: media.facet.v1.FacetSummary.top_makers:type_name -> media.facet.v1.NameCount
 	4,  // 2: media.facet.v1.FacetSummary.co_stars:type_name -> media.facet.v1.NameCount
 	5,  // 3: media.facet.v1.FacetSummary.tags:type_name -> media.facet.v1.TagIdCount
-	2,  // 4: media.facet.v1.Filter.sort:type_name -> media.facet.v1.Sort
-	9,  // 5: media.facet.v1.Filter.facets:type_name -> media.facet.v1.FacetCondition
-	0,  // 6: media.facet.v1.FacetCondition.dim:type_name -> media.facet.v1.Dim
-	5,  // 7: media.facet.v1.FilterCounts.tags:type_name -> media.facet.v1.TagIdCount
-	6,  // 8: media.facet.v1.FilterCounts.years:type_name -> media.facet.v1.YearCount
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	4,  // 4: media.facet.v1.FacetSummary.kind_counts:type_name -> media.facet.v1.NameCount
+	2,  // 5: media.facet.v1.Filter.sort:type_name -> media.facet.v1.Sort
+	9,  // 6: media.facet.v1.Filter.facets:type_name -> media.facet.v1.FacetCondition
+	0,  // 7: media.facet.v1.FacetCondition.dim:type_name -> media.facet.v1.Dim
+	5,  // 8: media.facet.v1.FilterCounts.tags:type_name -> media.facet.v1.TagIdCount
+	6,  // 9: media.facet.v1.FilterCounts.years:type_name -> media.facet.v1.YearCount
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_media_facet_v1_facet_proto_init() }

@@ -2,6 +2,7 @@ package voice
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -71,9 +72,9 @@ type fakeAuthorRepo struct {
 
 func (f *fakeAuthorRepo) GetByID(context.Context, int64) (*Voice, error) { return f.self, nil }
 
-func (f *fakeAuthorRepo) ListByAnyAuthor(_ context.Context, names []string, id int64, series SeriesKey, _, _ int) ([]*Voice, int64, error) {
+func (f *fakeAuthorRepo) ListByAnyAuthor(_ context.Context, names []string, id int64, series SeriesKey, _, _ int) ([]*Voice, TypeCounts, error) {
 	f.anyAuthors, f.gotNames, f.gotID, f.gotSeries = true, names, id, series
-	return []*Voice{{ID: 99}}, 7, nil
+	return []*Voice{{ID: 99}}, TypeCounts{"audio_drama": 2, "hanmai": 5}, nil
 }
 
 // 作者串按「、」拆开 (与维度统计同一拆法) 后交给仓储; 没有作者 / 没有这一集 → 空页且不查库。
@@ -85,6 +86,10 @@ func Test其它音声_服务按作者拆名(t *testing.T) {
 	}
 	if strings.Join(repo.gotNames, "|") != "点心|沙拉|小瑶" || repo.gotID != 51 || repo.gotSeries != (SeriesKey{Studio: "步非烟", Series: "放浪的岳母"}) || p.Total != 7 {
 		t.Fatalf("应按拆开的三个名字、排除本集与系列 (出品方, 系列名) 查, 实际 names=%v id=%d series=%+v total=%d", repo.gotNames, repo.gotID, repo.gotSeries, p.Total)
+	}
+	// 总数 = 按类型拆开的各项之和, 拆开的件数原样带出 (契约: 段之和 = total)
+	if !reflect.DeepEqual(p.TotalCounts, TypeCounts{"audio_drama": 2, "hanmai": 5}) {
+		t.Fatalf("按类型拆开的总数应原样带出, 实际 %v", p.TotalCounts)
 	}
 	for _, self := range []*Voice{nil, {ID: 3}} {
 		repo := &fakeAuthorRepo{self: self}

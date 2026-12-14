@@ -360,6 +360,23 @@ type SummarySource struct {
 	// TagTable / TagFK 标签关联表与它指向主表的外键列 (题材维度的作品集合与「这些作品里的题材」都用它)。
 	TagTable string
 	TagFK    string
+	// KindExpr 子库 (分子库的类型才写, 如 voice 的 voice_type; 空 = 不分子库, 说明里不给 KindCounts)。
+	KindExpr string
+}
+
+// kindSelect 子库列的取法; 不分子库时恒为空串。
+func (src SummarySource) kindSelect() string {
+	if src.KindExpr == "" {
+		return "''"
+	}
+	return "COALESCE(" + src.KindExpr + ", '')"
+}
+
+// summarySelect 说明窄行的列 (两种作品集合共用一份)。
+func (src SummarySource) summarySelect() string {
+	return src.IDColumn + " AS id, COALESCE(" + src.YearExpr + ", 0) AS y, " +
+		"COALESCE(" + src.MakerExpr + ", '') AS mk, COALESCE(" + src.CastExpr + ", '') AS cast, " +
+		src.kindSelect() + " AS kind"
 }
 
 // SummaryWork 说明用的一部作品 (窄行)。
@@ -368,14 +385,12 @@ type SummaryWork struct {
 	Year  int    `gorm:"column:y"`
 	Maker string `gorm:"column:mk"`
 	Cast  string `gorm:"column:cast"`
+	Kind  string `gorm:"column:kind"`
 }
 
 // ListSummaryWorks 取匹配 value 的全部作品的窄行 —— 匹配条件就是 ListBy<维度> 的那一个 (DimColumn.Where)。
 func ListSummaryWorks(ctx context.Context, db *gorm.DB, src SummarySource, col DimColumn, value string) ([]SummaryWork, error) {
-	q := db.WithContext(ctx).
-		Table(src.Table).
-		Select(src.IDColumn + " AS id, COALESCE(" + src.YearExpr + ", 0) AS y, " +
-			"COALESCE(" + src.MakerExpr + ", '') AS mk, COALESCE(" + src.CastExpr + ", '') AS cast")
+	q := db.WithContext(ctx).Table(src.Table).Select(src.summarySelect())
 	var out []SummaryWork
 	if err := col.Where(q, value).Find(&out).Error; err != nil {
 		return nil, err
@@ -385,10 +400,7 @@ func ListSummaryWorks(ctx context.Context, db *gorm.DB, src SummarySource, col D
 
 // ListSummaryWorksByTags 题材维度的作品集合: 同时含全部 tagIDs 的作品的窄行 —— 条件就是 ListByTags 的那一个 (WhereHasAllTags)。
 func ListSummaryWorksByTags(ctx context.Context, db *gorm.DB, src SummarySource, tagIDs []int64) ([]SummaryWork, error) {
-	q := db.WithContext(ctx).
-		Table(src.Table).
-		Select(src.IDColumn + " AS id, COALESCE(" + src.YearExpr + ", 0) AS y, " +
-			"COALESCE(" + src.MakerExpr + ", '') AS mk, COALESCE(" + src.CastExpr + ", '') AS cast")
+	q := db.WithContext(ctx).Table(src.Table).Select(src.summarySelect())
 	var out []SummaryWork
 	if err := WhereHasAllTags(q, db, src.TagTable, src.TagFK, src.IDColumn, tagIDs).Find(&out).Error; err != nil {
 		return nil, err
@@ -410,6 +422,8 @@ type FacetSummary struct {
 	TopMakers []NameCount
 	CoStars   []NameCount
 	Tags      []TagCount
+	// KindCounts Count 按子库拆开 (Name = 子库; 只列有的, 按 Name 升序), 各项之和 = Count。不分子库时为空。
+	KindCounts []NameCount
 }
 
 // 说明里各列表的上限。
@@ -429,7 +443,11 @@ func Summarize(works []SummaryWork, col DimColumn, castSep, self string, withMak
 	s := FacetSummary{Count: len(works)}
 	makers := map[string]int{}
 	cast := map[string]int{}
+	kinds := map[string]int{}
 	for _, w := range works {
+		if w.Kind != "" {
+			kinds[w.Kind]++
+		}
 		if w.Year > 0 {
 			if s.FirstYear == 0 || w.Year < s.FirstYear {
 				s.FirstYear = w.Year
@@ -451,7 +469,21 @@ func Summarize(works []SummaryWork, col DimColumn, castSep, self string, withMak
 	}
 	s.TopMakers = topNames(makers, summaryMakerMax)
 	s.CoStars = topNames(cast, summaryCoStarMax)
+	s.KindCounts = kindCountsOf(kinds)
 	return s
+}
+
+// kindCountsOf 各子库的件数, 按子库名升序 (顺序固定, 怎么排给人看由网关定); 没有时 nil。
+func kindCountsOf(counts map[string]int) []NameCount {
+	if len(counts) == 0 {
+		return nil
+	}
+	out := make([]NameCount, 0, len(counts))
+	for name, c := range counts {
+		out = append(out, NameCount{Name: name, Count: c})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 func topNames(counts map[string]int, n int) []NameCount {

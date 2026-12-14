@@ -81,12 +81,13 @@ func FacetStatsToProto(stats []FacetStat) []*facetv1.FacetStat {
 // FacetSummaryToProto 说明 → 契约。
 func FacetSummaryToProto(s FacetSummary) *facetv1.FacetSummary {
 	return &facetv1.FacetSummary{
-		Count:     int32(s.Count),
-		FirstYear: int32(s.FirstYear),
-		LastYear:  int32(s.LastYear),
-		TopMakers: nameCountsToProto(s.TopMakers),
-		CoStars:   nameCountsToProto(s.CoStars),
-		Tags:      tagIDCountsToProto(s.Tags),
+		Count:      int32(s.Count),
+		FirstYear:  int32(s.FirstYear),
+		LastYear:   int32(s.LastYear),
+		TopMakers:  nameCountsToProto(s.TopMakers),
+		CoStars:    nameCountsToProto(s.CoStars),
+		Tags:       tagIDCountsToProto(s.Tags),
+		KindCounts: nameCountsToProto(s.KindCounts),
 	}
 }
 

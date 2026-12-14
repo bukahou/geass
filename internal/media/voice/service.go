@@ -20,6 +20,8 @@ type Page struct {
 	Total    int64
 	Page     int
 	PageSize int
+	// TotalCounts Total 按类型拆开; 只有 ListAuthorOthers 给 (其余为 nil)。
+	TotalCounts TypeCounts
 }
 
 // Service 是 voice 资源的业务层接口。
@@ -110,9 +112,17 @@ func (s *service) ListAuthorOthers(ctx context.Context, id int64, page, pageSize
 	if len(names) == 0 {
 		return paginate(ctx, page, pageSize, func(context.Context, int, int) ([]*Voice, int64, error) { return nil, 0, nil })
 	}
-	return paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
-		return s.repo.ListByAnyAuthor(ctx, names, v.ID, SeriesKey{Studio: v.Studio, Series: v.Series}, offset, limit)
+	var counts TypeCounts
+	p, err := paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {
+		items, c, err := s.repo.ListByAnyAuthor(ctx, names, v.ID, SeriesKey{Studio: v.Studio, Series: v.Series}, offset, limit)
+		counts = c
+		return items, int64(c.total()), err
 	})
+	if err != nil {
+		return nil, err
+	}
+	p.TotalCounts = counts
+	return p, nil
 }
 
 func (s *service) ListByAuthor(ctx context.Context, author string, tagIDs []int64, page, pageSize int) (*Page, error) {

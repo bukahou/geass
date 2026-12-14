@@ -203,7 +203,7 @@ func (h *Handler) GetFacetSummary(ctx context.Context, req api.GetFacetSummaryRe
 	if err != nil {
 		return nil, err
 	}
-	return api.GetFacetSummary200JSONResponse(h.facetSummaryOf(ctx, s)), nil
+	return api.GetFacetSummary200JSONResponse(h.facetSummaryOf(ctx, p.MediaType, s)), nil
 }
 
 // summaryDim (类型, 维度) → 下游的说明维度。
@@ -227,13 +227,22 @@ func summaryDim(mt api.MediaType, f api.FacetField, value string) (facetv1.Dim, 
 }
 
 // facetSummaryOf 下游的说明 → 契约; 标签名取不到时是空串 (契约写明客户端跳过), ⛔ 不丢这一项。
-func (h *Handler) facetSummaryOf(ctx context.Context, s *facetv1.FacetSummary) api.FacetSummary {
+// voice 另给 countParts: 下游按库拆开的件数 (kind_counts) 配上量词。
+func (h *Handler) facetSummaryOf(ctx context.Context, mt api.MediaType, s *facetv1.FacetSummary) api.FacetSummary {
 	out := api.FacetSummary{
 		Count:     int(s.GetCount()),
 		FirstYear: shared.OptInt(s.GetFirstYear()),
 		LastYear:  shared.OptInt(s.GetLastYear()),
 		TopMakers: nameCountsOf(s.GetTopMakers()),
 		CoStars:   nameCountsOf(s.GetCoStars()),
+	}
+	if mt == api.MediaTypeVoice {
+		counts := make(map[string]int, len(s.GetKindCounts()))
+		for _, k := range s.GetKindCounts() {
+			counts[k.GetName()] += int(k.GetCount())
+		}
+		parts := shared.VoiceCountParts(counts)
+		out.CountParts = &parts
 	}
 	if tags := s.GetTags(); len(tags) > 0 {
 		ids := make([]int64, 0, len(tags))

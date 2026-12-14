@@ -93,6 +93,9 @@ message FacetSummary {
   repeated NameCount co_stars = 5;
   // 这些作品里的标签 (count DESC, tag_id ASC), 最多 12 个; 题材维度不含维度本身那几个。
   repeated TagIdCount tags = 6;
+  // count 按子库拆开 (name = 子库, count = 件数; 只列有的, 按 name 升序), 各项之和 = count。
+  // 只有分子库的类型给 (目前只有 voice: name 是 voice_type), 其余为空。
+  repeated NameCount kind_counts = 7;
 }
 
 // ===== 组合筛选 (ListByFilter / GetFilterCounts) =====

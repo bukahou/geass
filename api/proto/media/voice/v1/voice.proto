@@ -135,7 +135,11 @@ message ListAuthorOthersRequest {
   int32 page = 2;
   int32 page_size = 3;
 }
-message ListAuthorOthersResponse { Page page = 1; }
+message ListAuthorOthersResponse {
+  Page page = 1;
+  // 符合的总集数按类型拆开 (只列有的类型, 按 voice_type 升序); 各项之和 = page.total。
+  repeated VoiceTypeCount total_counts = 2;
+}
 
 // ListSeries: 成系列 (两集以上) 的系列清单。
 // ⭐ 系列 = (出品方, 系列名); 系列的季与类型都看它【第一集】(集号最小, 同集号 id 最小)。
@@ -187,11 +191,13 @@ message ListSeriesResponse {
 
 // ListStudios: 出品方 → 季的清单与计数 (分类页的出品方 / 季胶囊)。
 // 作品数 = 音声的行数 (成系列与单篇都算); 系列数 = 成系列 (两集以上) 的个数, 季按第一集判。
+// 各级的 work_counts 是同一级 work_count 按类型拆开 (只列有的类型, 按 voice_type 升序), 各项之和 = work_count。
 message ListStudiosRequest {}
 message SeasonStat {
   int32 season = 1;
   int32 work_count = 2;
   int32 series_count = 3;
+  repeated VoiceTypeCount work_counts = 4;
 }
 message StudioStat {
   string studio = 1;
@@ -199,6 +205,7 @@ message StudioStat {
   int32 series_count = 3;
   // 季从小到大; 只列有季号的 (这个出品方没有分季时为空)。
   repeated SeasonStat seasons = 4;
+  repeated VoiceTypeCount work_counts = 5;
 }
 message ListStudiosResponse {
   // 有出品方的, 作品数从多到少 (同数按名字升序)。
@@ -206,6 +213,13 @@ message ListStudiosResponse {
   // 没有出品方的作品数与系列数 (分类页的「其他」)。
   int32 no_studio_work_count = 2;
   int32 no_studio_series_count = 3;
+  repeated VoiceTypeCount no_studio_work_counts = 4;
+}
+
+// VoiceTypeCount 一个类型 (audio_drama / hanmai) 的件数: 跨类型的计数按类型拆开 (客户端按类型配量词)。
+message VoiceTypeCount {
+  string voice_type = 1;
+  int32 count = 2;
 }
 
 // ListFacetStats: 维度取值 + 作品数, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_AUTHOR / DIM_SERIES。
