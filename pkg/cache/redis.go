@@ -8,8 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 
+	geassotel "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/redistarget"
 )
 
@@ -76,22 +80,63 @@ func OpenOptional(t redistarget.Target, purpose string) (c Cache, enabled bool, 
 }
 
 // newRedisCacheFor 先校验配置 (错了返回非 ErrUnavailable 的错误), 再建客户端并 ping 一次。
+//
+// GEASS_OTEL_INSTRUMENT 含 redis 时, 每条命令一段 client span (见 instrumentRedisTracing)。
 func newRedisCacheFor(t redistarget.Target) (Cache, error) {
+	var tp trace.TracerProvider
+	if geassotel.InstrumentationEnabled(geassotel.InstrumentRedis) {
+		tp = otel.GetTracerProvider()
+	}
+	return newRedisCacheWith(t, tp)
+}
+
+// newRedisCacheWith 同 newRedisCacheFor; tp 非 nil 时接上命令段 (测试直接传内存导出器)。
+func newRedisCacheWith(t redistarget.Target, tp trace.TracerProvider) (Cache, error) {
 	if err := t.Validate(); err != nil {
 		return nil, err
 	}
+	var client *redis.Client
 	if t.IsSentinel() {
-		return newPingedCache(redis.NewFailoverClient(&redis.FailoverOptions{
+		client = redis.NewFailoverClient(&redis.FailoverOptions{
 			MasterName:    t.Master(),
 			SentinelAddrs: t.Addrs(),
 			DB:            t.DB,
-		}))
+		})
+	} else {
+		opt, err := redis.ParseURL(t.URL)
+		if err != nil {
+			return nil, fmt.Errorf("解析 Redis URL 失败: %w", err)
+		}
+		client = redis.NewClient(opt)
 	}
-	opt, err := redis.ParseURL(t.URL)
-	if err != nil {
-		return nil, fmt.Errorf("解析 Redis URL 失败: %w", err)
+	c, err := newPingedCache(client)
+	// 埋点接在启动 ping 之后: ping 不在任何请求里, 记下来只是一条孤立的链路。
+	// 连不上 (ErrUnavailable) 时照样接 —— client 会在后台重连, 连上后的命令要有段。
+	if tp != nil {
+		if ierr := instrumentRedisTracing(client, tp); ierr != nil {
+			_ = client.Close()
+			return nil, ierr
+		}
 	}
-	return newPingedCache(redis.NewClient(opt))
+	return c, err
+}
+
+// instrumentRedisTracing 接上 go-redis 官方的 OpenTelemetry hook。
+//
+//   - WithDBStatement(false): ⚠️ 默认把整条命令连同参数写进段 —— 缓存的 SET 会把整个缓存值写进去
+//   - WithCallerEnabled(false): 默认记调用方位置, 但命令都经本包封装, 永远指向本文件, 没有信息量,
+//     还要每条命令走一次 runtime.Callers
+//
+// 段名是命令名 (get / set / scan …), 不含 key 与值。
+func instrumentRedisTracing(client *redis.Client, tp trace.TracerProvider) error {
+	if err := redisotel.InstrumentTracing(client,
+		redisotel.WithTracerProvider(tp),
+		redisotel.WithDBStatement(false),
+		redisotel.WithCallerEnabled(false),
+	); err != nil {
+		return fmt.Errorf("装配 Redis 链路埋点失败: %w", err)
+	}
+	return nil
 }
 
 // newPingedCache 启动期 ping 一次, 只为区分「连上了」与「暂时连不上」并让调用方留痕。
