@@ -291,3 +291,30 @@ func TestOpen_连接池指标(t *testing.T) {
 		t.Errorf("空闲上限 = %d, 期望 %d", idleMax.Value, defaultMaxIdleConns)
 	}
 }
+
+// ⭐ 地址与端口分开 (语义约定里 server.address 只是主机名, 端口在 server.port);
+// 池名按约定推荐的「地址:端口/库名」。
+func TestDBTargetOf(t *testing.T) {
+	cases := []struct {
+		name      string
+		dialector gorm.Dialector
+		want      dbTarget
+		wantPool  string
+	}{
+		{"主机名:端口", mysql.Open("u:p@tcp(db.example:4000)/geass"), dbTarget{host: "db.example", port: 4000, name: "geass"}, "db.example:4000/geass"},
+		{"IPv6", mysql.Open("u:p@tcp([2001:db8::1]:3306)/geass"), dbTarget{host: "2001:db8::1", port: 3306, name: "geass"}, "[2001:db8::1]:3306/geass"},
+		{"unix socket 没有端口", mysql.Open("u:p@unix(/tmp/mysql.sock)/geass"), dbTarget{host: "/tmp/mysql.sock", name: "geass"}, "/tmp/mysql.sock/geass"},
+		{"取不到 DSN", mysql.New(mysql.Config{}), dbTarget{}, "unknown"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := dbTargetOf(c.dialector)
+			if got != c.want {
+				t.Errorf("dbTargetOf = %+v, 期望 %+v", got, c.want)
+			}
+			if p := got.poolName(); p != c.wantPool {
+				t.Errorf("poolName = %q, 期望 %q", p, c.wantPool)
+			}
+		})
+	}
+}

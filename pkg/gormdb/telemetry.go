@@ -71,14 +71,13 @@ func (t dbTarget) attributes() []attribute.KeyValue {
 //
 //   - WithoutQueryVariables: ⚠️ 插件默认把参数值代入 db.query.text, 参数里有用户输入, 必须关
 //   - WithoutMetrics: 插件自带的连接池指标名是 go.sql.* (不是语义约定), 连接池由 registerPoolMetrics 按约定报
-//   - WithoutServerAddress: 插件写的 server.address 是「地址:端口」整串, 约定里地址与端口是两个属性,
-//     改由 dbTarget 分开写
+//   - 地址: 插件只在给了 WithServerAddressProvider 时写 server.address (一个整串);
+//     约定里地址与端口是两个属性, 所以不给 provider, 由 dbTarget 经 WithAttributes 分开写
 func newTracingPlugin(tp trace.TracerProvider, target dbTarget) gorm.Plugin {
 	return tracing.NewPlugin(
 		tracing.WithTracerProvider(tp),
 		tracing.WithoutQueryVariables(),
 		tracing.WithoutMetrics(),
-		tracing.WithoutServerAddress(),
 		tracing.WithAttributes(target.attributes()...),
 	)
 }
