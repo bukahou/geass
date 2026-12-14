@@ -65,7 +65,7 @@ func (g *seriesGroup) hasAuthor(name string) bool {
 
 // groupBySeries 把按 (出品方, 系列名, 集号, id) 排好的各集按 SeriesKey 归组 (纯函数)。
 // 组的先后是首次出现的顺序, 组内保持输入顺序; 没有系列名的不归组 (单篇)。
-// ⭐ 系列清单与随机播放都用这一份归组, 「几集算系列、第一集是哪集」只在这里与 isSeries / first 定。
+// ⭐ 系列清单与组合筛选素材都用这一份归组, 「几集算系列、第一集是哪集」只在这里与 isSeries / first 定。
 func groupBySeries(eps []SeriesEpisode) []*seriesGroup {
 	var groups []*seriesGroup
 	index := map[SeriesKey]*seriesGroup{}

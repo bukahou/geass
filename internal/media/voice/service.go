@@ -48,8 +48,6 @@ type Service interface {
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByTags(ctx context.Context, tagIDs []int64, voiceType string, page, pageSize int) (*Page, error)
 	ListUsedTagCounts(ctx context.Context, voiceType string, limit int) ([]shared.TagCount, error)
-	// Shuffle 随机播放的一页, 见 shuffle.go。参数不合法 → ErrInvalidShuffle。
-	Shuffle(ctx context.Context, q ShuffleQuery) (*ShufflePage, error)
 	// ListCatalog 一类的全部各集的筛选素材与这一类的系列清单, 见 catalog.go。voiceType 空 → ErrCatalogVoiceType。
 	ListCatalog(ctx context.Context, voiceType string) (*Catalog, error)
 }
