@@ -34,8 +34,10 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strings"
 
 	"go.opentelemetry.io/otel/sdk/resource"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
 
 // endpointEnv 是 OTLP 上报地址的标准环境变量名。
@@ -45,6 +47,26 @@ const endpointEnv = "OTEL_EXPORTER_OTLP_ENDPOINT"
 // serviceNameEnv 是服务名的标准环境变量名。
 // 它同时决定: APM 拓扑图节点名 / 日志的 ServiceName 列 / 日志 scope 名。
 const serviceNameEnv = "OTEL_SERVICE_NAME"
+
+// serviceVersion 是镜像标签 (如 dev-1a2b3c4 / v1.0.0-1a2b3c4), 构建时写入:
+//
+//	go build -ldflags "-X github.com/bukahou/geass/pkg/otel.serviceVersion=<标签>"
+//
+// (deploy/docker/Dockerfile 的 ARG VERSION, 由 release.yml 传入, 与镜像标签同一个字符串)。
+// 编译进二进制, 而不是走部署清单的环境变量: 清单与实际镜像可能不一致, 二进制自己不会。
+var serviceVersion string
+
+// unknownVersion 是没写入版本号 (本地 go run / go test) 时上报的值 ——
+// 一眼看得出不是某次构建, 不冒充版本。
+const unknownVersion = "unknown"
+
+// resolvedServiceVersion 返回要上报的 service.version。
+func resolvedServiceVersion() string {
+	if v := strings.TrimSpace(serviceVersion); v != "" {
+		return v
+	}
+	return unknownVersion
+}
 
 // Init 初始化 OTel 追踪与日志, 并把 slog 默认 logger 换成 fan-out 版本, 返回关停函数。
 //
@@ -69,6 +91,8 @@ const serviceNameEnv = "OTEL_SERVICE_NAME"
 //	OTEL_SERVICE_NAME             服务名, 决定 APM 节点名 / 日志 ServiceName / scope 名
 //	OTEL_RESOURCE_ATTRIBUTES      追加资源属性 (可选), 如 service.namespace=geass-v3
 //
+// service.version 不走环境变量, 由构建时写入 (见 serviceVersion)。
+//
 // 采样: 全采样 (SDK 默认 ParentBased(AlwaysSample))。当前流量规模下成本可忽略,
 // 而验证链路完整性需要每条 trace 都在。
 func Init(ctx context.Context) (func(context.Context) error, error) {
@@ -76,14 +100,17 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	serviceName := os.Getenv(serviceNameEnv)
 
 	// ---- 未配置 endpoint: 纯 stdout, 不上报 ----
+	version := resolvedServiceVersion()
+
 	if endpoint == "" {
 		slog.SetDefault(slog.New(newLogHandler(logLevel, nil)))
-		slog.Info("OTel 未启用 (追踪与日志上报均关闭)", "reason", endpointEnv+" 未设置")
+		slog.Info("OTel 未启用 (追踪与日志上报均关闭)", "reason", endpointEnv+" 未设置", "service_version", version)
 		return func(context.Context) error { return nil }, nil
 	}
 
-	// resource 描述"谁在产生这些信号"。WithFromEnv 读取 OTEL_SERVICE_NAME 与
-	// OTEL_RESOURCE_ATTRIBUTES; WithTelemetrySDK 补上 SDK 名称与版本。
+	// resource 描述"谁在产生这些信号"。service.version 来自构建时写入的版本号;
+	// WithFromEnv 读取 OTEL_SERVICE_NAME 与 OTEL_RESOURCE_ATTRIBUTES (排在后面,
+	// 运维在环境变量里显式写的值优先); WithTelemetrySDK 补上 SDK 名称与版本。
 	//
 	// ⚠️ 只构造一次, 追踪与日志共用 —— service.name 不一致会让平台侧把同一个
 	// 服务认成两个实体, trace ↔ log 关联直接失效。
@@ -91,6 +118,7 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	// 注: pod / namespace / node 等 K8s 属性由 Collector 的 k8sattributes
 	// processor 按 Pod IP 统一补齐, 应用侧不必也不应自己写。
 	res, err := resource.New(ctx,
+		resource.WithAttributes(semconv.ServiceVersion(version)),
 		resource.WithFromEnv(),
 		resource.WithTelemetrySDK(),
 	)
@@ -119,6 +147,7 @@ func Init(ctx context.Context) (func(context.Context) error, error) {
 	slog.Info("OTel 已启用 (追踪 + 日志)",
 		"endpoint", endpoint,
 		"service_name", serviceName,
+		"service_version", version,
 	)
 
 	return func(ctx context.Context) error {
