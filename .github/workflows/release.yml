@@ -95,6 +95,18 @@ jobs:
           fi
           echo "本次发布 → 环境目录 $(grep '^dir=' "$GITHUB_OUTPUT" | cut -d= -f2)"
 
+      # 访问 config 仓的令牌由 GitHub App 每次运行现换: 只能访问 config 仓, 1 小时后失效。
+      # 令牌不能跨 job 传, 所以每个要访问 config 仓的 job 各换一次; 这里只读 source-*.json。
+      - name: 换取 config 仓的临时令牌（GitHub App）
+        id: config-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CONFIG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CONFIG_APP_PRIVATE_KEY }}
+          owner: bukahou
+          repositories: config
+          permission-contents: read
+
       # ⭐ 每个服务以 config 仓 source-<服务>.json 记的【已部署 commit】为基准比较改动,
       #    而不是只看本次推送: 本 workflow 每分支一个在跑、一个排队, 排队的那次会被后来者取消,
       #    只看本次推送就会把被取消那次改到的服务静默漏建。构建失败的服务同理, 下次自动补上。
@@ -105,7 +117,7 @@ jobs:
       - name: Plan services
         id: plan
         env:
-          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          GH_TOKEN: ${{ steps.config-token.outputs.token }}
           ENV_DIR: ${{ steps.env.outputs.dir }}
           HEAD_SHA: ${{ github.sha }}
           FORCE: ${{ github.event.inputs.services }}
@@ -190,9 +202,20 @@ jobs:
           sudo mv /tmp/kustomize /usr/local/bin/kustomize
           kustomize version
 
+      # 回写 config 仓要推送, 令牌给写权限 (换令牌的说明见 plan job)。
+      - name: 换取 config 仓的临时令牌（GitHub App）
+        id: config-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CONFIG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CONFIG_APP_PRIVATE_KEY }}
+          owner: bukahou
+          repositories: config
+          permission-contents: write
+
       - name: Update Config repo (kustomize edit + source.json)
         env:
-          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          GH_TOKEN: ${{ steps.config-token.outputs.token }}
           SHA7: ${{ steps.sha.outputs.sha7 }}
           SVC: ${{ matrix.service }}
           VERSION: ${{ needs.plan.outputs.tag_prefix }}
@@ -216,8 +239,8 @@ jobs:
 
           # 3) Commit + push 回 Config 仓
           cd /tmp/config
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name  "bukahou-gitops-config[bot]"
+          git config user.email "370581412+bukahou-gitops-config[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/${ENV_DIR}/${SVC}): ${VERSION}-${SHA7}"
@@ -300,9 +323,20 @@ jobs:
             | tar xz -C /tmp
           sudo mv /tmp/kustomize /usr/local/bin/kustomize
 
+      # 回写 config 仓要推送, 令牌给写权限 (换令牌的说明见 plan job)。
+      - name: 换取 config 仓的临时令牌（GitHub App）
+        id: config-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CONFIG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CONFIG_APP_PRIVATE_KEY }}
+          owner: bukahou
+          repositories: config
+          permission-contents: write
+
       - name: Update Config repo
         env:
-          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          GH_TOKEN: ${{ steps.config-token.outputs.token }}
           SHA7: ${{ steps.sha.outputs.sha7 }}
           VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
@@ -316,8 +350,8 @@ jobs:
           {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF
           cd /tmp/config
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name  "bukahou-gitops-config[bot]"
+          git config user.email "370581412+bukahou-gitops-config[bot]@users.noreply.github.com"
           git add -A
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/${ENV_DIR}/web): ${VERSION}-${SHA7}"
@@ -383,9 +417,20 @@ jobs:
             | tar xz -C /tmp
           sudo mv /tmp/kustomize /usr/local/bin/kustomize
 
+      # 回写 config 仓要推送, 令牌给写权限 (换令牌的说明见 plan job)。
+      - name: 换取 config 仓的临时令牌（GitHub App）
+        id: config-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.CONFIG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CONFIG_APP_PRIVATE_KEY }}
+          owner: bukahou
+          repositories: config
+          permission-contents: write
+
       - name: Update Config repo
         env:
-          GH_TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+          GH_TOKEN: ${{ steps.config-token.outputs.token }}
           SHA7: ${{ steps.sha.outputs.sha7 }}
           VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
@@ -399,8 +444,8 @@ jobs:
           {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF2
           cd /tmp/config
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name  "bukahou-gitops-config[bot]"
+          git config user.email "370581412+bukahou-gitops-config[bot]@users.noreply.github.com"
           git add -A "clusters/requiem/apps/geass/${ENV_DIR}"
           git diff --cached --quiet && { echo "(no change, skip)"; exit 0; }
           git commit -m "deploy(geass-v3/${ENV_DIR}/web-admin): ${VERSION}-${SHA7}"
