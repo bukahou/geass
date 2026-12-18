@@ -23,6 +23,17 @@
 ##   ⭐ 也正因为不经 QEMU, setup-qemu 那一步被删掉了 (装了从不使用, 每 job 白花 ~9.5s)。
 ##
 ## cmd/devstack 不在 matrix (本地开发用, 不上 DockerHub)
+##
+## 镜像仓库: 每个镜像同时推到 Docker Hub (bukahou/geass-v3-*) 与 GHCR (ghcr.io/bukahou/geass-v3-*),
+##   同一次构建推两边, 索引摘要相同 (推完由 .github/scripts/verify-images.sh 核对摘要与架构)。
+##   GHCR 用本次运行自带的 GITHUB_TOKEN 推: 仓库默认令牌只读, 所以推镜像的 job 显式声明 packages: write,
+##   不另存密钥。
+##   Pod 从哪边拉, 由按环境的仓库变量决定 (.github/scripts/deploy-prefix.sh):
+##     DEPLOY_REGISTRY_DEV / DEPLOY_REGISTRY_PROD = ghcr.io | docker.io | 不设 (= docker.io); 其他取值让回写失败。
+##
+## 需要的 secret / variable:
+##   secret   DOCKERHUB_USERNAME · DOCKERHUB_TOKEN · CONFIG_APP_PRIVATE_KEY
+##   variable CONFIG_APP_CLIENT_ID; 可选 DEPLOY_REGISTRY_DEV · DEPLOY_REGISTRY_PROD
 ## ============================================================
 
 name: release
@@ -56,6 +67,7 @@ concurrency:
 env:
   VERSION: v1.0.0
   REGISTRY: docker.io
+  GHCR_REGISTRY: ghcr.io
   IMAGE_NAMESPACE: bukahou
 
 jobs:
@@ -141,6 +153,9 @@ jobs:
     if: needs.plan.outputs.services != '[]' && needs.plan.outputs.services != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10 # 近 10 次实测 2-4 分钟; 超时多半是 QEMU 挂死, 早失败早重跑
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -169,9 +184,17 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       # VERSION: ⚠️ Dockerfile 里有对应的 ARG VERSION, 少了那行这里会被静默忽略。
       # labels: OCI 标注 (镜像 → 源码仓库与 commit), 平台按镜像摘要读。
       - name: Build & push
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -182,13 +205,26 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+          # 多平台镜像的索引 (index) 层也带上源码仓库, GHCR 据此把包关联到本仓
+          annotations: |
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ steps.sha.outputs.tag }}
             ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-{2}:latest', env.REGISTRY, env.IMAGE_NAMESPACE, matrix.service) || '' }}
+            ${{ env.GHCR_REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ steps.sha.outputs.tag }}
+            ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-{2}:latest', env.GHCR_REGISTRY, env.IMAGE_NAMESPACE, matrix.service) || '' }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+      - name: Verify pushed images
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          REF: ${{ env.IMAGE_NAMESPACE }}/geass-v3-${{ matrix.service }}:${{ steps.sha.outputs.tag }}
+        run: |
+          "${GITHUB_WORKSPACE}/.github/scripts/verify-images.sh" "${DIGEST}" \
+            "${{ env.REGISTRY }}/${REF}" "${{ env.GHCR_REGISTRY }}/${REF}"
 
       # ============================================================
       # GitOps: 同步 Config 仓库 (atlhyper Deployer 监听用)
@@ -221,14 +257,20 @@ jobs:
           VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
+          DEPLOY_REGISTRY_DEV: ${{ vars.DEPLOY_REGISTRY_DEV }}
+          DEPLOY_REGISTRY_PROD: ${{ vars.DEPLOY_REGISTRY_PROD }}
         run: |
+          # 镜像名前缀 = 该环境的 Pod 从哪个仓库拉 (空 = Docker Hub, 产出与只推 Docker Hub 时相同)
+          PREFIX=$("${GITHUB_WORKSPACE}/.github/scripts/deploy-prefix.sh")
           # Clone config 仓库 (仓库名小写; 不依赖 GitHub rename redirect)
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd "/tmp/config/clusters/requiem/apps/geass/${ENV_DIR}"
 
           # 1) 改本 service 的 image tag (matrix 6 并行, 各自只改自己一条)
+          #    ⚠️ 只改等号右边: 左边是 kustomize 按名字精确匹配清单的键, 改了会新增一条匹配不到的条目,
+          #    新版本就悄悄不上线。web / web-admin 两处同理。
           kustomize edit set image \
-            ${IMAGE_NAMESPACE}/geass-v3-${SVC}=${IMAGE_NAMESPACE}/geass-v3-${SVC}:${VERSION}-${SHA7}
+            ${IMAGE_NAMESPACE}/geass-v3-${SVC}=${PREFIX}${IMAGE_NAMESPACE}/geass-v3-${SVC}:${VERSION}-${SHA7}
 
           # 2) 写 source-<svc>.json (Deployer 用来串源码 commit/PR/作者 审计信息)
           #    V3 monorepo: 6 个 service 的 repo+sha 字面值相同 (跟 V2 multi-repo 不同),
@@ -274,6 +316,9 @@ jobs:
     if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 实测冷构建 11 分钟 / 缓存命中 1-6 分钟; QEMU 下 arm64 曾挂 53 分钟 (2026-09-05)
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -294,9 +339,17 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       # NEXT_PUBLIC_* 是 build-time 烙进 bundle 的, 必须在 build-arg 传,
       # 运行时改 env 无效 (见 web/src/api/core/config.ts 的注释)。
       - name: Build & push
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: web
@@ -309,13 +362,26 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+          # 多平台镜像的索引 (index) 层也带上源码仓库, GHCR 据此把包关联到本仓
+          annotations: |
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
             ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-web:latest', env.REGISTRY, env.IMAGE_NAMESPACE) || '' }}
+            ${{ env.GHCR_REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-web:latest', env.GHCR_REGISTRY, env.IMAGE_NAMESPACE) || '' }}
           cache-from: type=gha,scope=web
           cache-to: type=gha,scope=web,mode=max
+
+      - name: Verify pushed images
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          REF: ${{ env.IMAGE_NAMESPACE }}/geass-v3-web:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+        run: |
+          "${GITHUB_WORKSPACE}/.github/scripts/verify-images.sh" "${DIGEST}" \
+            "${{ env.REGISTRY }}/${REF}" "${{ env.GHCR_REGISTRY }}/${REF}"
 
       - name: Setup kustomize CLI
         run: |
@@ -341,11 +407,15 @@ jobs:
           VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
+          DEPLOY_REGISTRY_DEV: ${{ vars.DEPLOY_REGISTRY_DEV }}
+          DEPLOY_REGISTRY_PROD: ${{ vars.DEPLOY_REGISTRY_PROD }}
         run: |
+          # 镜像名前缀 = 该环境的 Pod 从哪个仓库拉 (空 = Docker Hub, 产出与只推 Docker Hub 时相同)
+          PREFIX=$("${GITHUB_WORKSPACE}/.github/scripts/deploy-prefix.sh")
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd "/tmp/config/clusters/requiem/apps/geass/${ENV_DIR}"
           kustomize edit set image \
-            ${IMAGE_NAMESPACE}/geass-v3-web=${IMAGE_NAMESPACE}/geass-v3-web:${VERSION}-${SHA7}
+            ${IMAGE_NAMESPACE}/geass-v3-web=${PREFIX}${IMAGE_NAMESPACE}/geass-v3-web:${VERSION}-${SHA7}
           cat > "source-web.json" <<EOF
           {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF
@@ -372,6 +442,9 @@ jobs:
     if: needs.plan.outputs.web-admin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # 同 web job
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -392,7 +465,15 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.GHCR_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build & push
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: web-admin
@@ -403,13 +484,26 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+          # 多平台镜像的索引 (index) 层也带上源码仓库, GHCR 据此把包关联到本仓
+          annotations: |
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
             ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-web-admin:latest', env.REGISTRY, env.IMAGE_NAMESPACE) || '' }}
+            ${{ env.GHCR_REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            ${{ github.ref_name == 'main' && format('{0}/{1}/geass-v3-web-admin:latest', env.GHCR_REGISTRY, env.IMAGE_NAMESPACE) || '' }}
           cache-from: type=gha,scope=web-admin
           cache-to: type=gha,scope=web-admin,mode=max
+
+      - name: Verify pushed images
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          REF: ${{ env.IMAGE_NAMESPACE }}/geass-v3-web-admin:${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+        run: |
+          "${GITHUB_WORKSPACE}/.github/scripts/verify-images.sh" "${DIGEST}" \
+            "${{ env.REGISTRY }}/${REF}" "${{ env.GHCR_REGISTRY }}/${REF}"
 
       - name: Setup kustomize CLI
         run: |
@@ -435,11 +529,15 @@ jobs:
           VERSION: ${{ needs.plan.outputs.tag_prefix }}
           IMAGE_NAMESPACE: ${{ env.IMAGE_NAMESPACE }}
           ENV_DIR: ${{ needs.plan.outputs.env_dir }}
+          DEPLOY_REGISTRY_DEV: ${{ vars.DEPLOY_REGISTRY_DEV }}
+          DEPLOY_REGISTRY_PROD: ${{ vars.DEPLOY_REGISTRY_PROD }}
         run: |
+          # 镜像名前缀 = 该环境的 Pod 从哪个仓库拉 (空 = Docker Hub, 产出与只推 Docker Hub 时相同)
+          PREFIX=$("${GITHUB_WORKSPACE}/.github/scripts/deploy-prefix.sh")
           git clone https://x-access-token:${GH_TOKEN}@github.com/bukahou/config.git /tmp/config
           cd "/tmp/config/clusters/requiem/apps/geass/${ENV_DIR}"
           kustomize edit set image \
-            ${IMAGE_NAMESPACE}/geass-v3-web-admin=${IMAGE_NAMESPACE}/geass-v3-web-admin:${VERSION}-${SHA7}
+            ${IMAGE_NAMESPACE}/geass-v3-web-admin=${PREFIX}${IMAGE_NAMESPACE}/geass-v3-web-admin:${VERSION}-${SHA7}
           cat > "source-web-admin.json" <<EOF2
           {"repo":"${{ github.repository }}","sha":"${{ github.sha }}","branch":"${{ github.ref_name }}"}
           EOF2
