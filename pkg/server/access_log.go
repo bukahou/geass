@@ -276,18 +276,26 @@ func messageForStatus(status int) string {
 // 两条兜底都做:
 //   - Unwrap(): Go 1.20+ 的 http.ResponseController 靠它找到底层实现
 //   - 显式实现三个接口: 兼容仍在做直接类型断言的旧代码
+//
+// headerWritten 记响应头是否已经发出 (之后状态码就改不了了), 给 panic 兜底判断还能不能回错误 (见 withRecover)。
 type responseRecorder struct {
 	http.ResponseWriter
-	status  int
-	written int64
+	status        int
+	written       int64
+	headerWritten bool
 }
 
 func (w *responseRecorder) WriteHeader(status int) {
 	w.status = status
+	// 1xx (101 除外) 是中间响应, 发完仍可再写最终状态码
+	if status >= http.StatusOK || status == http.StatusSwitchingProtocols {
+		w.headerWritten = true
+	}
 	w.ResponseWriter.WriteHeader(status)
 }
 
 func (w *responseRecorder) Write(b []byte) (int, error) {
+	w.headerWritten = true
 	n, err := w.ResponseWriter.Write(b)
 	w.written += int64(n)
 	return n, err
@@ -296,16 +304,18 @@ func (w *responseRecorder) Write(b []byte) (int, error) {
 // Unwrap 让 http.ResponseController 能拿到底层 ResponseWriter。
 func (w *responseRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// Flush 透传流式刷新 (SSE / 流式 RPC 依赖)。
+// Flush 透传流式刷新 (SSE / 流式 RPC 依赖)。刷新会把还没发的响应头一起发出。
 func (w *responseRecorder) Flush() {
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+		w.headerWritten = true
 		f.Flush()
 	}
 }
 
-// Hijack 透传连接接管 (WebSocket 等依赖)。
+// Hijack 透传连接接管 (WebSocket 等依赖)。接管之后连接不归 net/http 管, 也就回不了错误响应 (按已发出算)。
 func (w *responseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	if h, ok := w.ResponseWriter.(http.Hijacker); ok {
+		w.headerWritten = true
 		return h.Hijack()
 	}
 	return nil, nil, errors.New("server: 底层 ResponseWriter 不支持 Hijack")
@@ -317,6 +327,7 @@ func (w *responseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 // Write, 导致 written 计数丢失。退化路径用 io.Copy(w, src) 走自己的 Write。
 func (w *responseRecorder) ReadFrom(src io.Reader) (int64, error) {
 	if rf, ok := w.ResponseWriter.(io.ReaderFrom); ok {
+		w.headerWritten = true
 		n, err := rf.ReadFrom(src)
 		w.written += n
 		return n, err

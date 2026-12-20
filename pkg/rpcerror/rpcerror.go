@@ -21,6 +21,11 @@
 // 链路平台把栈里本仓的第一帧当作出错位置, 所以栈从「决定这是内部错误」的处理函数开始:
 // 本包自己的帧 (Internal → recordOnSpan → callStack) 不进栈; 各服务的包装 (internalErr 之类)
 // 在函数里调一次 Helper, 它的帧也不进栈 —— 与 testing.T.Helper 同一个做法, 按函数认, 不按层数数。
+//
+// # panic
+//
+// 请求处理中的 panic 由 pkg/server 的恢复中间件接住, 经 RecordPanic 记成同样的 exception 事件
+// (事件的组法与调用栈的写法只在本包一处)。那里的栈从出 panic 的那一帧开始, 见 RecordPanic。
 package rpcerror
 
 import (
@@ -60,7 +65,7 @@ var helpers sync.Map
 var ownFrames map[string]bool
 
 func init() {
-	ownFrames = funcNames(Internal, InternalMasked, recordOnSpan, callStack)
+	ownFrames = funcNames(Internal, InternalMasked, recordOnSpan, callStack, currentFrames, RecordPanic, panicStack)
 }
 
 func funcNames(fns ...any) map[string]bool {
@@ -126,41 +131,72 @@ func recordOnSpan(ctx context.Context, err error) connect.Code {
 	if !span.IsRecording() {
 		return code
 	}
-	msg := truncateRunes(err.Error(), maxMessageRunes)
-	// ⚠️ 不用 span.RecordError: 它把 exception.message 原样追加在我们给的属性之后
-	// (截不了), 调用栈也只留 2048 字节。这里按同样的事件名与 semconv 属性自己组。
-	span.AddEvent(semconv.ExceptionEventName, trace.WithAttributes(
-		// exception.type 取 semconv 的错误类型推导: 去掉 fmt.Errorf 的包装后的具体类型
-		// (如 *mysql.MySQLError、*connect.Error), 与 error.type 的取法一致。
-		semconv.ExceptionType(semconv.ErrorType(err).Value.AsString()),
-		semconv.ExceptionMessage(msg),
-		semconv.ExceptionStacktrace(callStack()),
-	))
-	span.SetStatus(codes.Error, msg)
+	recordException(span, errorType(err), err.Error(), callStack())
 	return code
 }
 
-// callStack 取当前 goroutine 的调用栈, 写法同 Go 运行时 (panic 输出): goroutine 行, 每帧「函数(...)」与
-// 「\t文件:行 +0x偏移」两行 (内联的帧没有偏移)。栈顶连续的本包帧与包装帧跳过 (见包注释); 之后的帧原样保留。
-// ⚠️ 实参不写出来 (一律 "(...)", 运行时对内联帧也这么写): 实参是寄存器与指针的原始值, 对定位没有用。
+// errorType 是 exception.type 的取法: semconv 的错误类型推导, 去掉 fmt.Errorf 的包装后的具体类型
+// (如 *mysql.MySQLError、*connect.Error), 与 error.type 的取法一致。
+func errorType(err error) string {
+	return semconv.ErrorType(err).Value.AsString()
+}
+
+// recordException 在 span 上记一个 exception 事件 (type / message / stacktrace 三个 semconv 属性) 并标 Error。
+// message 截到 maxMessageRunes, 状态描述用截过的同一句。
+//
+// ⚠️ 不用 span.RecordError: 它把 exception.message 原样追加在我们给的属性之后
+// (截不了), 调用栈也只留 2048 字节。这里按同样的事件名与 semconv 属性自己组。
+func recordException(span trace.Span, excType, message, stack string) {
+	msg := truncateRunes(message, maxMessageRunes)
+	span.AddEvent(semconv.ExceptionEventName, trace.WithAttributes(
+		semconv.ExceptionType(excType),
+		semconv.ExceptionMessage(msg),
+		semconv.ExceptionStacktrace(stack),
+	))
+	span.SetStatus(codes.Error, msg)
+}
+
+// callStack 取当前 goroutine 的调用栈: 栈顶连续的本包帧与包装帧跳过 (见包注释); 之后的帧原样保留。
 func callStack() string {
+	frames := currentFrames()
+	return formatStack(frames[firstOutsideOwn(frames):])
+}
+
+// firstOutsideOwn 栈顶第一个既不是本包、也不是包装 (见 Helper) 的帧的下标。
+func firstOutsideOwn(frames []runtime.Frame) int {
+	start := 0
+	for start < len(frames) && skippedAtTop(frames[start].Function) {
+		start++
+	}
+	return start
+}
+
+// currentFrames 取当前 goroutine 的调用栈帧 (内联的帧已展开), 到 runtime.goexit 之前为止。
+// 栈顶是本函数与调用它的本包函数, 由调用方决定从哪一帧开始。
+func currentFrames() []runtime.Frame {
 	pcs := make([]uintptr, maxStackFrames)
-	frames := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs)])
-	var b strings.Builder
-	b.WriteString(goroutineLine())
-	top := true
+	iter := runtime.CallersFrames(pcs[:runtime.Callers(1, pcs)])
+	frames := make([]runtime.Frame, 0, maxStackFrames)
 	for {
-		f, more := frames.Next()
+		f, more := iter.Next()
 		if f.Function == "runtime.goexit" {
 			break
 		}
-		if top && skippedAtTop(f.Function) {
-			if !more {
-				break
-			}
-			continue
+		frames = append(frames, f)
+		if !more {
+			break
 		}
-		top = false
+	}
+	return frames
+}
+
+// formatStack 把帧写成 Go 运行时 (panic 输出) 的格式: goroutine 行, 每帧「函数(...)」与
+// 「\t文件:行 +0x偏移」两行 (内联的帧没有偏移)。超出 stackBufBytes 时从尾部按整帧截断。
+// ⚠️ 实参不写出来 (一律 "(...)", 运行时对内联帧也这么写): 实参是寄存器与指针的原始值, 对定位没有用。
+func formatStack(frames []runtime.Frame) string {
+	var b strings.Builder
+	b.WriteString(goroutineLine())
+	for _, f := range frames {
 		entry := fmt.Sprintf("%s(...)\n\t%s:%d", f.Function, f.File, f.Line)
 		if f.Func != nil && f.Entry != 0 {
 			entry += fmt.Sprintf(" +0x%x", f.PC-f.Entry)
@@ -170,9 +206,6 @@ func callStack() string {
 		}
 		b.WriteString(entry)
 		b.WriteByte('\n')
-		if !more {
-			break
-		}
 	}
 	return b.String()
 }

@@ -205,7 +205,14 @@ func Run(ctx context.Context, cfg Config, handler http.Handler, opts ...Option) 
 	// 注入 span 的旧 ctx, TraceId 恒为空。
 	// 这个错误上线过一次: 日志正常上报但 ClickHouse 里 with_trace 全是 0。
 	// 健康检查在最外层 (见 withHealth): 探针请求不进追踪与访问日志。
-	return srv.Run(ctx, cfg, withHealth(withTracing(withAccessLog(handler), chosen.routeNames)))
+	// panic 兜底在最内层 (见 withRecover): 拿得到服务端 span, 访问日志也照常记下这次 5xx。
+	return srv.Run(ctx, cfg, buildHandlerChain(handler, chosen.routeNames))
+}
+
+// buildHandlerChain 是 Run 交给 server 实现的 handler, 由外到内: 健康检查 → 追踪 → 访问日志 → panic 兜底 → handler。
+// 顺序的理由见 Run; 测试经这里拿到与生产相同的组合。
+func buildHandlerChain(handler http.Handler, routeNames bool) http.Handler {
+	return withHealth(withTracing(withAccessLog(withRecover(handler)), routeNames))
 }
 
 // Option 是 Facade 的扩展点 (Option Pattern, Go 经典写法)。
