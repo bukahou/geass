@@ -22,6 +22,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
+	"github.com/bukahou/geass/internal/gateway/panicprobe"
 	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/redistarget"
@@ -179,6 +180,8 @@ func run() int {
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
 	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(bffV2))))) // v2 BFF
 	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                 // v1 BFF (冻结)
+
+	panicprobe.Register(mux) // 临时: 测试 panic 兜底的调试路由, 删除前不得合进 main
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
