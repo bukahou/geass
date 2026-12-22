@@ -232,12 +232,15 @@ func TestStalledLink_发出语句时被掐断(t *testing.T) {
 }
 
 // ⭐ 保温: 闲置一段时间后同时来 3 条查询, 不再新建连接; 期间连接全被掐断也自己补回来。
+//
+// 查询要避开探活的那一刻 (探活时连接被占着, 查询会另建一条), 所以都在两次探活的正中间发。
 func TestStalledLink_闲置后第一波不建连(t *testing.T) {
-	const interval = 50 * time.Millisecond
+	const interval = 400 * time.Millisecond
 	db, l := openLinked(t, interval)
+	warmStart := time.Now() // 之后每隔 interval 探一次
 	waitAccepted := func(n int64) {
 		t.Helper()
-		for deadline := time.Now().Add(5 * time.Second); l.accepted.Load() < n; time.Sleep(interval / 5) {
+		for deadline := time.Now().Add(10 * time.Second); l.accepted.Load() < n; time.Sleep(interval / 20) {
 			if time.Now().After(deadline) {
 				t.Fatalf("只建了 %d 条连接, 期望 %d", l.accepted.Load(), n)
 			}
@@ -245,7 +248,9 @@ func TestStalledLink_闲置后第一波不建连(t *testing.T) {
 	}
 	firstWave := func(want int64) {
 		t.Helper()
-		time.Sleep(6 * interval) // 闲置
+		// 闲置至少两次探活, 停在两次探活的正中间
+		rounds := time.Since(warmStart)/interval + 3
+		time.Sleep(time.Until(warmStart.Add(rounds*interval - interval/2)))
 		before := l.accepted.Load()
 		if before != want {
 			t.Fatalf("闲置期间共建过 %d 条, 期望 %d (探活不该新建)", before, want)
