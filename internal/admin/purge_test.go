@@ -78,7 +78,7 @@ func Test清缓存_没有缓存的类型拒绝且不删(t *testing.T) {
 		t.Fatalf("阳性对照: 清 anime 应删 1 个, 得到 n=%d err=%v", n, err)
 	}
 
-	api := NewAPI(s, nil)
+	api := NewAPI(s, nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "album"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")
@@ -109,7 +109,7 @@ func Test清缓存_留审计事件(t *testing.T) {
 	slog.SetDefault(slog.New(rec))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	api := NewAPI(NewService(nil, &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true), nil)
+	api := NewAPI(NewService(nil, &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true), nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "01a0ffff-0000-7000-8000-00000000f001")
@@ -131,7 +131,7 @@ func (c *downCache) DeleteByPrefix(context.Context, string) (int, error) {
 // 配了 Redis 但此刻连不上: 清缓存回 Unavailable (与没配同属「清不了」), 不是参数错误。
 // 阳性对照: 类型名写错仍是参数错误。
 func Test清缓存_Redis连不上回Unavailable(t *testing.T) {
-	api := NewAPI(NewService(nil, &downCache{}, true), nil)
+	api := NewAPI(NewService(nil, &downCache{}, true), nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")

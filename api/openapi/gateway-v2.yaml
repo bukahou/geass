@@ -2429,6 +2429,130 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/admin/shell:
+    get:
+      operationId: getAdminShell
+      tags: [admin]
+      summary: 后台外壳要的数 (左边栏的数量、搜索框的长度上限)
+      description: ⇒ admin.GetConsoleShell。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminShell' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/works:
+    get:
+      operationId: listAdminWorks
+      tags: [admin]
+      summary: 后台作品页
+      description: |
+        ⇒ admin.ListWorks。九类作品放在一起筛选、排序、分页, 每页条数由后端定。
+        各条件同时满足才列出。认不出的取值一律 400, 不当成没给。
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          description: 公开片库 / 私密空间 / 全部。不给时, 给了 type 就是它所在的那一边, 否则是公开片库。
+          schema: { $ref: '#/components/schemas/AdminWorkScope' }
+        - name: type
+          in: query
+          required: false
+          description: 只看这一类。不在 scope 里 400。
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: missing
+          in: query
+          required: false
+          description: 缺哪一项资料的。没有这一项可填的类型不会列出 (规则与总览的 gaps 相同, 数也相同)。
+          schema: { $ref: '#/components/schemas/AdminWorkGap' }
+        - name: watched
+          in: query
+          required: false
+          description: true = 有人看过的, false = 没人看过的。不记播放历史的类型 (音乐) 两边都不列, 见 unrecordedTypes。
+          schema: { type: boolean }
+        - name: tag
+          in: query
+          required: false
+          description: 带这个标签的 (标签 id)。要同时给 type, 且标签在那一类的标签库里, 否则 400。
+          schema: { type: integer, format: int64 }
+        - name: q
+          in: query
+          required: false
+          description: |
+            搜标题、原名、别名、作者 / 导演 / 演员 / 制作公司这类名字、系列、番号: 包含就算, 不分大小写, % 和 _ 按字面。
+            纯数字 (前面可以带 #) 时也认作品编号。最长见 AdminShell.keywordMaxLength, 超长 400。
+          schema: { type: string }
+        - name: sort
+          in: query
+          required: false
+          description: 一律从大到小 / 从新到旧, 默认 addedAt。同值时次序固定, 翻页不重不漏。
+          schema: { $ref: '#/components/schemas/AdminWorkSort' }
+        - name: page
+          in: query
+          required: false
+          description: 第几页, 从 1 开始, 默认 1。小于 1 是 400; 超过 pageCount 时 items 为空。
+          schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWorkPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/works/{mediaType}/{mediaId}:
+    get:
+      operationId: getAdminWork
+      tags: [admin]
+      summary: 后台作品详情 (侧板)
+      description: ⇒ admin.GetWork。
+      parameters:
+        - name: mediaType
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: mediaId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWorkDetail' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/tags:
+    get:
+      operationId: getAdminTagLibrary
+      tags: [admin]
+      summary: 后台标签页 (一类作品的标签库)
+      description: ⇒ admin.GetTagLibrary。
+      parameters:
+        - name: type
+          in: query
+          required: false
+          description: 哪一类的标签库, 默认 anime。没有标签库的类型 (音乐) 400。
+          schema: { $ref: '#/components/schemas/MediaType' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTagLibrary' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/admin/users:
     get:
       operationId: listAdminUsers
@@ -4983,6 +5107,131 @@ components:
       properties:
         count: { type: integer, format: int64, description: 有人看过的作品数 }
         ratio: { type: number, format: double, description: count / total (0–1)。一部都没有时是 0 }
+    AdminShell:
+      type: object
+      required: [worksTotal, keywordMaxLength]
+      properties:
+        worksTotal: { type: integer, format: int64, description: 全部作品数 (公开与私密) }
+        keywordMaxLength: { type: integer, format: int32, description: 作品搜索词最多几个字 }
+    AdminWorkScope:
+      type: string
+      enum: [public, private, all]
+    AdminWorkGap:
+      type: string
+      enum: [any, tags, description, releaseDate, cover]
+      description: any = 缺任意一项; 其余同 AdminMetadataField。
+    AdminWorkSort:
+      type: string
+      enum: [addedAt, viewers, favorites, watchedSeconds, lastWatchedAt]
+    AdminWorkPage:
+      type: object
+      required: [generatedAt, scope, sort, total, page, pageSize, pageCount, typeCounts, unrecordedTypes, items]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        scope: { $ref: '#/components/schemas/AdminWorkScope' }
+        sort: { $ref: '#/components/schemas/AdminWorkSort' }
+        total: { type: integer, format: int64, description: 符合条件的作品数 }
+        page: { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+        pageCount: { type: integer, format: int32, description: 至少是 1 }
+        typeCounts:
+          type: array
+          description: scope 里每一类一共有多少 (不看其他条件), 一部都没有的也在。顺序固定。
+          items: { $ref: '#/components/schemas/AdminTypeCount' }
+        tag: { $ref: '#/components/schemas/AdminTag' }
+        unrecordedTypes:
+          type: array
+          description: 按 watched 筛时没有参与的类型 (不记播放历史, 说不出有没有人看过)。没按 watched 筛时为空。
+          items: { $ref: '#/components/schemas/MediaType' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminWork' }
+    AdminTag:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    AdminWork:
+      type: object
+      required: [mediaType, mediaId, private, title, subtitle, coverUrl, missing, favorites, watchedSeconds]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId: { type: integer, format: int64 }
+        private: { type: boolean, description: 是不是私密作品 }
+        title: { type: string }
+        subtitle: { type: string, description: '番号 / 人或公司 / 年份 / 集数, 有哪项写哪项。可能是空串' }
+        coverUrl: { type: string, description: 完整地址。空串 = 没有封面 }
+        missing:
+          type: array
+          description: 缺哪些资料。空 = 都填了
+          items: { $ref: '#/components/schemas/AdminMetadataField' }
+        viewers: { type: integer, format: int64, description: 看过的人数。不记播放历史的类型 (音乐) 没有这个字段 }
+        favorites: { type: integer, format: int64 }
+        watchedSeconds: { type: integer, format: int64, description: '全部观看记录加起来, 不限天数' }
+        lastWatchedAt: { type: string, format: date-time, description: 没人看过时没有这个字段 }
+        addedAt: { type: string, format: date-time, description: 库里没有入库时刻时没有这个字段 }
+    AdminWorkDetail:
+      type: object
+      required: [generatedAt, work, facts, recentWatches]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        work: { $ref: '#/components/schemas/AdminWork' }
+        description: { type: string, description: 没填、或这一类没有简介时没有这个字段 }
+        tags:
+          type: array
+          description: 空数组 = 一个标签都没有; 这一类没有标签库 (音乐) 时没有这个字段
+          items: { $ref: '#/components/schemas/AdminTag' }
+        facts:
+          type: array
+          description: 资料, 只列填了的。每类的叫法不同, 值已经是可以直接显示的文字。
+          items: { $ref: '#/components/schemas/AdminWorkFact' }
+        lastProgressPercent: { type: integer, format: int32, description: 最近一次观看看到百分之几 (看完是 100)。没人看过时没有这个字段 }
+        recentWatches:
+          type: array
+          description: 谁看过, 最近几条, 新的在前。逐次的记录开始得比播放历史晚, 所以可能有人看过却没有记录。
+          items: { $ref: '#/components/schemas/AdminWorkWatch' }
+    AdminWorkFact:
+      type: object
+      required: [label, value]
+      properties:
+        label: { type: string }
+        value: { type: string }
+    AdminWorkWatch:
+      type: object
+      required: [userName, seconds, sessions, watchedAt]
+      description: 同一天、同一个人合成一条。
+      properties:
+        userName: { type: string, description: 显示名。没设过就是用户名 }
+        seconds: { type: integer, format: int64, description: 当天一共看了多久 }
+        sessions: { type: integer, format: int32, description: 当天分几次看的 }
+        watchedAt: { type: string, format: date-time, description: 当天最后一段的开始时刻 }
+    AdminTagLibrary:
+      type: object
+      required: [type, private, types, total, inUse, unwatched, items]
+      properties:
+        type: { $ref: '#/components/schemas/MediaType' }
+        private: { type: boolean, description: 是不是私密空间的一类 }
+        types:
+          type: array
+          description: 有标签库的类型, 顺序固定
+          items: { $ref: '#/components/schemas/MediaType' }
+        total: { type: integer, format: int32, description: 库里几个标签 }
+        inUse: { type: integer, format: int32, description: 有作品在用的 }
+        unwatched: { type: integer, format: int32, description: '在用的标签里, 下面的作品都还没人看过的' }
+        items:
+          type: array
+          description: 作品多的在前; 没有作品在用的也在, 排在最后。
+          items: { $ref: '#/components/schemas/AdminTagUsage' }
+    AdminTagUsage:
+      type: object
+      required: [id, name, works, watchedWorks, watchRecords]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        works: { type: integer, format: int64, description: 带这个标签的作品数 }
+        watchedWorks: { type: integer, format: int64, description: 其中有人看过的 }
+        watchRecords: { type: integer, format: int64, description: 这些作品一共有多少条播放历史 }
     AdminWatchReport:
       type: object
       required: [generatedAt, days, dayOptions, totalSeconds, trend, hours, completion, recentWatches, libraryTypes]

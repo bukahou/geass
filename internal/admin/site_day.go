@@ -1,6 +1,9 @@
 package admin
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // siteZone 站点时区: 「今天」「每天」「几点」「本月」都按它切。
 //
@@ -8,11 +11,14 @@ import "time"
 // (都是 datetime, 由各服务写入, 连接串 loc=Asia/Tokyo 让 driver 按东京时间落库) ——
 // 所以对这三列切天只要取日期部分, ⛔ 不要再换算一次时区。
 // ⚠️ 媒体表的 created_at 不是这个约定, 见 mediaTable.CreatedAtIsTimestamp。
-var siteZone = time.FixedZone("Asia/Tokyo", 9*60*60)
+var siteZone = time.FixedZone("Asia/Tokyo", siteOffsetHours*60*60)
 
 const (
+	siteOffsetHours = 9
+
 	dateLayout     = "2006-01-02"
 	wallTimeLayout = "2006-01-02 15:04:05"
+	minuteLayout   = "2006-01-02 15:04"
 )
 
 // dayWindow 连续若干天, 半开区间 [From, To), 两端都是站点时区的零点。
@@ -55,4 +61,13 @@ func (t mediaTable) createdAtWallTime(at time.Time) string {
 		return siteWallTime(at)
 	}
 	return at.UTC().Format(wallTimeLayout)
+}
+
+// createdAtSiteExpr created_at 换成站点时区墙上时间的 SQL 表达式 (媒体表别名 m)。跨类型排序前必须先换算:
+// 各表列类型不同 (见 mediaTable.CreatedAtIsTimestamp), 直接比会差 9 小时。读出来经连接串的 loc 解析就是真实时刻。
+func (t mediaTable) createdAtSiteExpr() string {
+	if t.CreatedAtIsTimestamp {
+		return "CAST(m.created_at AS DATETIME)"
+	}
+	return fmt.Sprintf("DATE_ADD(m.created_at, INTERVAL %d HOUR)", siteOffsetHours)
 }

@@ -11,10 +11,17 @@
  */
 import type {
   AdminOverview,
+  AdminShell,
+  AdminTagLibrary,
   AdminUserPage,
   AdminWatchReport,
+  AdminWorkDetail,
+  AdminWorkPage,
+  GetAdminTagLibraryParams,
   GetAdminWatchReportParams,
   ListAdminUsersParams,
+  ListAdminWorksParams,
+  MediaType,
   UpdateUserStatusBody
 } from '../model';
 
@@ -45,6 +52,58 @@ export const getAdminWatchReport = (
  options?: SecondParameter<typeof orvalMutator<AdminWatchReport>>,) => {
       return orvalMutator<AdminWatchReport>(
       {url: `/api/v2/admin/watch-report`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetConsoleShell。
+ * @summary 后台外壳要的数 (左边栏的数量、搜索框的长度上限)
+ */
+export const getAdminShell = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminShell>>,) => {
+      return orvalMutator<AdminShell>(
+      {url: `/api/v2/admin/shell`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListWorks。九类作品放在一起筛选、排序、分页, 每页条数由后端定。
+ * 各条件同时满足才列出。认不出的取值一律 400, 不当成没给。
+ * @summary 后台作品页
+ */
+export const listAdminWorks = (
+    params?: ListAdminWorksParams,
+ options?: SecondParameter<typeof orvalMutator<AdminWorkPage>>,) => {
+      return orvalMutator<AdminWorkPage>(
+      {url: `/api/v2/admin/works`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetWork。
+ * @summary 后台作品详情 (侧板)
+ */
+export const getAdminWork = (
+    mediaType: MediaType,
+    mediaId: number,
+ options?: SecondParameter<typeof orvalMutator<AdminWorkDetail>>,) => {
+      return orvalMutator<AdminWorkDetail>(
+      {url: `/api/v2/admin/works/${mediaType}/${mediaId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetTagLibrary。
+ * @summary 后台标签页 (一类作品的标签库)
+ */
+export const getAdminTagLibrary = (
+    params?: GetAdminTagLibraryParams,
+ options?: SecondParameter<typeof orvalMutator<AdminTagLibrary>>,) => {
+      return orvalMutator<AdminTagLibrary>(
+      {url: `/api/v2/admin/tags`, method: 'GET',
         params
     },
       options);
@@ -109,6 +168,10 @@ export const updateUserStatus = (
     }
   export type GetAdminOverviewResult = NonNullable<Awaited<ReturnType<typeof getAdminOverview>>>
 export type GetAdminWatchReportResult = NonNullable<Awaited<ReturnType<typeof getAdminWatchReport>>>
+export type GetAdminShellResult = NonNullable<Awaited<ReturnType<typeof getAdminShell>>>
+export type ListAdminWorksResult = NonNullable<Awaited<ReturnType<typeof listAdminWorks>>>
+export type GetAdminWorkResult = NonNullable<Awaited<ReturnType<typeof getAdminWork>>>
+export type GetAdminTagLibraryResult = NonNullable<Awaited<ReturnType<typeof getAdminTagLibrary>>>
 export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
 export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>
 export type RevokeUserPermissionResult = NonNullable<Awaited<ReturnType<typeof revokeUserPermission>>>
