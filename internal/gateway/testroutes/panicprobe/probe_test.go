@@ -14,7 +14,7 @@ import (
 	_ "github.com/bukahou/geass/pkg/server/nethttp"
 )
 
-// startGatewayLike 按网关的方式起服务: 顶层 mux 上 Register, 经 server.Run (nethttp, WithRouteNames) 监听本机空闲端口。
+// startGatewayLike 按网关的方式起服务: 顶层 mux 上挂 Handler, 经 server.Run (nethttp, WithRouteNames) 监听本机空闲端口。
 func startGatewayLike(t *testing.T) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -25,7 +25,7 @@ func startGatewayLike(t *testing.T) string {
 	_ = ln.Close()
 
 	mux := http.NewServeMux()
-	Register(mux)
+	mux.Handle(Path, Handler())
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- server.Run(ctx, server.Config{Addr: addr}, mux, server.WithRouteNames()) }()
@@ -90,7 +90,7 @@ func TestProbe_经服务端处理链返回5xx(t *testing.T) {
 // 对照: 不经 pkg/server 的处理链直接调路由, 同一请求是 panic —— 上面的 5xx 来自兜底中间件, 不是处理函数自己写的。
 func TestProbe_对照_不经处理链时直接panic(t *testing.T) {
 	mux := http.NewServeMux()
-	Register(mux)
+	mux.Handle(Path, Handler())
 	defer func() {
 		if recover() == nil {
 			t.Error("对照失效: 不经处理链时 n=3 应当 panic")

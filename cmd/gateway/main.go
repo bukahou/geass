@@ -22,7 +22,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
-	"github.com/bukahou/geass/internal/gateway/panicprobe"
+	"github.com/bukahou/geass/internal/gateway/testroutes"
 	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/redistarget"
@@ -181,7 +181,10 @@ func run() int {
 	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(bffV2))))) // v2 BFF
 	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                 // v1 BFF (冻结)
 
-	panicprobe.Register(mux) // 临时: 测试 panic 兜底的调试路由, 删除前不得合进 main
+	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
+	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {
+		slog.Warn("测试接口已开放, 只应出现在测试环境", "paths", paths)
+	}
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
