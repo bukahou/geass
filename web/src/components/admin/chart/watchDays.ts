@@ -2,7 +2,7 @@
 import type { AdminWatchDay } from "@/api/v2/generated/model";
 import { monthDayText } from "../format";
 import type { ColumnRow } from "./columnLayout";
-import type { Series } from "./MinuteColumns";
+import type { Series } from "./DurationColumns";
 
 export const DOMAIN_SERIES: Series[] = [
   { name: "公开片库", color: "var(--c-pub)" },
@@ -10,4 +10,4 @@ export const DOMAIN_SERIES: Series[] = [
 ];
 
 export const dayRows = (days: AdminWatchDay[]): ColumnRow[] =>
-  days.map((d) => ({ tick: monthDayText(d.date), title: d.date, values: [d.publicSeconds / 60, d.privateSeconds / 60] }));
+  days.map((d) => ({ tick: monthDayText(d.date), title: d.date, seconds: [d.publicSeconds, d.privateSeconds] }));

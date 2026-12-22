@@ -35,7 +35,7 @@ export function OverviewPage() {
           <ChartPanel
             className={grid.c8}
             title="观看时长"
-            sub={`近 ${data.watch.days.length} 天，单位分钟`}
+            sub={`近 ${data.watch.days.length} 天`}
             rows={dayRows(data.watch.days)}
             series={DOMAIN_SERIES}
             height={width > 900 ? 308 : 220}

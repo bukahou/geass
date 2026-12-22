@@ -81,8 +81,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated || !needsLogin || isAuthenticated) return;
-    // ⭐ 带上原路径, 登录后回到这里而不是首页
-    router.replace(loginHref(pathname));
+    // ⭐ 带上原路径与查询参数, 登录后回到这里而不是首页 (收藏的后台地址里带着筛选条件)
+    router.replace(loginHref(pathname + window.location.search));
   }, [hydrated, needsLogin, isAuthenticated, pathname, router]);
 
   if (bare) return <>{children}</>;

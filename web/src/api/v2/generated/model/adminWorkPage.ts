@@ -26,6 +26,8 @@ export interface AdminWorkPage {
   pageSize: number;
   /** 至少是 1 */
   pageCount: number;
+  /** scope 里一共有多少作品 (不看其他条件), 等于 typeCounts 加起来 */
+  scopeTotal: number;
   /** scope 里每一类一共有多少 (不看其他条件), 一部都没有的也在。顺序固定。 */
   typeCounts: AdminTypeCount[];
   tag?: AdminTag;

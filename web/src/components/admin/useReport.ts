@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useSection } from "@/components/desk";
 
-export function useReport<T>(load: () => Promise<T>, key = 0): { data: T | null; loading: boolean; failed: boolean; reload: () => void } {
+export function useReport<T>(load: () => Promise<T>, key: number | string = 0): { data: T | null; loading: boolean; failed: boolean; reload: () => void } {
   const { state, reload } = useSection(load, key);
   const [kept, setKept] = useState<T | null>(null);
   if (state.status === "loaded" && state.data !== kept) setKept(state.data);

@@ -20,6 +20,7 @@ func toWorkPage(m *adminv1.ListWorksResponse, view workView) (api.AdminWorkPage,
 	for _, c := range m.GetTypeCounts() {
 		if mt := shared.ContractMediaType(c.GetMediaType()); mt != "" {
 			out.TypeCounts = append(out.TypeCounts, api.AdminTypeCount{MediaType: mt, Count: c.GetCount()})
+			out.ScopeTotal += c.GetCount()
 		}
 	}
 	slices.SortStableFunc(out.TypeCounts, func(a, b api.AdminTypeCount) int { return typeRank(a.MediaType) - typeRank(b.MediaType) })

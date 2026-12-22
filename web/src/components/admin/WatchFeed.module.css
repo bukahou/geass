@@ -1,6 +1,7 @@
 .feed { display: grid; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
 .feed li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
 .feed li:first-child { padding-top: 0; border-top: 0; }
+.feed .openable { cursor: pointer; }
 .feed li > div { min-width: 0; }
 .feed b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .feed a:hover b { text-decoration: underline; text-underline-offset: 3px; }

@@ -1,19 +1,24 @@
 "use client";
 
-/** 片库: 每一类有多少、看过多少。窄屏变成一类一块。 */
+/** 片库: 每一类有多少、看过多少, 点一行去作品页只看这一类。窄屏变成一类一块。 */
+import Link from "next/link";
 import type { AdminLibraryTypes } from "@/api/v2/generated/model";
 import { useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
-import { adminTypeName, durationText, formatCount, momentText, percentText, whenText } from "./format";
+import { worksHref } from "./adminPath";
+import { adminTypeName, durationText, formatCount, percentText } from "./format";
+import { useRowLink } from "./OpenWorkLink";
+import { When } from "./When";
 import table from "./Table.module.css";
 import s from "./LibraryTable.module.css";
 
 export function LibraryTable({ types, now }: { types: AdminLibraryTypes; now: string }) {
   const typeLabel = useMediaTypeLabel();
-  const none = <span className={s.dim}>—</span>;
+  const rowLink = useRowLink();
+  const none = <span className={table.dim}>—</span>;
   return (
-    <div className={s.scroll}>
-      <table className={cn(table.table, s.library)}>
+    <div className={table.scroll}>
+      <table className={cn(table.table, table.flush, table.stack)}>
         <thead>
           <tr>
             <th>类型</th>
@@ -27,14 +32,16 @@ export function LibraryTable({ types, now }: { types: AdminLibraryTypes; now: st
         </thead>
         <tbody>
           {types.items.map((t) => (
-            <tr key={t.mediaType}>
+            <tr key={t.mediaType} className={table.linked} onClick={rowLink(worksHref({ type: t.mediaType }))}>
               <td>
-                <b>{adminTypeName(t.mediaType, typeLabel)}</b>
+                <Link href={worksHref({ type: t.mediaType })}>
+                  <b>{adminTypeName(t.mediaType, typeLabel)}</b>
+                </Link>
               </td>
               <td className={table.num} data-label="数量">
                 {formatCount(t.total)}
               </td>
-              <td className={t.watched ? undefined : s.wideOnly}>
+              <td className={t.watched ? undefined : table.wideOnly}>
                 {t.watched ? (
                   <div className={s.ratio}>
                     <span>
@@ -44,7 +51,7 @@ export function LibraryTable({ types, now }: { types: AdminLibraryTypes; now: st
                     <small>{percentText(t.watched.ratio)}</small>
                   </div>
                 ) : (
-                  <span className={s.dim}>音乐不记观看</span>
+                  <span className={table.dim}>音乐不记观看</span>
                 )}
               </td>
               <td className={table.num} data-label="看过">
@@ -53,12 +60,10 @@ export function LibraryTable({ types, now }: { types: AdminLibraryTypes; now: st
               <td className={table.num} data-label="收藏">
                 {formatCount(t.favorites)}
               </td>
-              <td className={cn(table.num, s.wideOnly)}>{t.watchedSeconds > 0 ? durationText(t.watchedSeconds) : none}</td>
-              <td className={cn(table.num, s.wideOnly)}>
+              <td className={cn(table.num, table.wideOnly)}>{t.watchedSeconds > 0 ? durationText(t.watchedSeconds) : none}</td>
+              <td className={cn(table.num, table.wideOnly)}>
                 {t.latestAddedAt ? (
-                  <time dateTime={t.latestAddedAt} title={momentText(t.latestAddedAt)}>
-                    {whenText(t.latestAddedAt, now)}
-                  </time>
+                  <When at={t.latestAddedAt} now={now} />
                 ) : (
                   none
                 )}

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 分钟的柱图 (SVG, 按实际宽度画) —— 每天 / 每个时段看了多久。
+ * 时长的柱图 (SVG, 按实际宽度画) —— 每天 / 每个时段看了多久。单位由 ChartPanel 定好传进来。
  * ⭐ 鼠标: 整条格子都能悬停; 触屏: 点一下; 键盘: 图是一个焦点, 左右键逐根看, Esc 收起; 读屏念当前那一根。
  * ⭐ 「看表格」由 ChartPanel 切换, 表里有全部数字。
  */
@@ -9,6 +9,7 @@ import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { durationText } from "../format";
 import { ChartTip, type TipContent } from "./ChartTip";
 import { columnAt, layoutColumns, type ColumnRow, type Segment } from "./columnLayout";
+import { MINUTES, type DurationUnit } from "./durationUnit";
 import { useElementWidth } from "./useElementWidth";
 import s from "./Chart.module.css";
 
@@ -26,21 +27,25 @@ function roundedTop({ x, y, width, height }: Segment): string {
   return `M${x},${y + height}V${y + r}Q${x},${y} ${x + r},${y}H${x + width - r}Q${x + width},${y} ${x + width},${y + r}V${y + height}Z`;
 }
 
-function minuteText(minutes: number): string {
-  if (minutes === 0) return "0 分钟";
-  return minutes < 1 ? "不到 1 分钟" : `${Math.round(minutes).toLocaleString("zh-CN")} 分钟`;
+interface Props {
+  label: string;
+  rows: ColumnRow[];
+  series: Series[];
+  unit: DurationUnit;
+  height: number;
+  tickEvery?: number;
 }
 
-export function MinuteColumns({ label, rows, series, height, tickEvery }: { label: string; rows: ColumnRow[]; series: Series[]; height: number; tickEvery?: number }) {
+export function DurationColumns({ label, rows, series, unit, height, tickEvery }: Props) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<{ index: number; x: number; y: number } | null>(null);
-  const layout = width > 0 ? layoutColumns(rows, width, height, tickEvery) : null;
+  const layout = width > 0 ? layoutColumns(rows, width, height, unit, tickEvery) : null;
 
   const tipOf = (index: number): TipContent => {
     const row = rows[index];
     return {
       title: row.title,
-      rows: row.values.some((v) => v > 0) ? series.map((one, i) => ({ color: one.color, label: one.name, value: minuteText(row.values[i]) })) : [{ label: "没有观看" }],
+      rows: row.seconds.some((v) => v > 0) ? series.map((one, i) => ({ color: one.color, label: one.name, value: unit.text(row.seconds[i]) })) : [{ label: "没有观看" }],
     };
   };
 
@@ -72,7 +77,7 @@ export function MinuteColumns({ label, rows, series, height, tickEvery }: { labe
       style={{ height }}
       role="group"
       tabIndex={0}
-      aria-label={`${label}，柱图，单位分钟。左右键逐项查看`}
+      aria-label={`${label}，柱图，单位${unit.name}。左右键逐项查看`}
       onPointerMove={showAtPointer}
       onPointerDown={showAtPointer}
       // 手指抬起也算离开: 触屏上留着提示, 点别处 (失去焦点) 再收
@@ -111,7 +116,8 @@ export function MinuteColumns({ label, rows, series, height, tickEvery }: { labe
           ))}
           {layout.peak && (
             <text className={s.peak} x={layout.peak.x} y={layout.peak.y} textAnchor="middle">
-              {durationText(Math.round(layout.columns[layout.peak.index].total * 60))}
+              {/* 用分钟画时最高值写成「8 小时 5 分」更好读; 用小时画时与纵轴同一种写法 */}
+              {(unit === MINUTES ? durationText : unit.text)(layout.columns[layout.peak.index].total)}
             </text>
           )}
         </svg>
