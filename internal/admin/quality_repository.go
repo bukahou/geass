@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
 	"github.com/bukahou/geass/pkg/gormdb"
 )
 
@@ -43,26 +41,19 @@ func refsCondition(refs []workRef) sqlCondition {
 }
 
 // loadQualities 作品的画质与标记 (注册表顺序, 同类按编号)。refs 为空 = 全部看画质的作品; 点名的里面不在片库的不会出现在结果里。
+//
+// 三条查询一条接一条, 不并行: 总览与左边栏同时要这份数, 各占三条连接会把连接池占满, 还要多建几条冷连接, 省不下时间。
 func (r *Repository) loadQualities(ctx context.Context, refs []workRef) ([]workQuality, error) {
-	var (
-		works    []workQuality
-		episodes map[workRef][]episodeMeasure
-		marks    []qualityIssueRow
-	)
-	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() (err error) {
-		works, err = r.listQualityWorks(gctx, refs)
-		return err
-	})
-	g.Go(func() (err error) {
-		episodes, err = r.listEpisodeMeasures(gctx, refs)
-		return err
-	})
-	g.Go(func() (err error) {
-		marks, err = r.listQualityIssues(gctx, refs, false)
-		return err
-	})
-	if err := g.Wait(); err != nil {
+	works, err := r.listQualityWorks(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	episodes, err := r.listEpisodeMeasures(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	marks, err := r.listQualityIssues(ctx, refs, false)
+	if err != nil {
 		return nil, err
 	}
 	latest := latestMarks(marks)
