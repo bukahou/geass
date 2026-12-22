@@ -71,11 +71,12 @@ func run() int {
 	)
 
 	// ---- 基础设施 ----
-	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
+	gormDB, closeDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
 		return 1
 	}
+	defer closeDB()
 	urlBuilder := shared.NewURLBuilder(cfg.CDNBaseURL)
 
 	// ---- 查询缓存 (可选: 没配不用, 配了连不上带重连继续, 配置写错拒绝启动) ----

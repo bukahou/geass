@@ -2,10 +2,10 @@ package gormdb
 
 import (
 	"context"
-	"database/sql"
 	"strings"
 	"testing"
 
+	mysqldriver "github.com/go-sql-driver/mysql"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
@@ -13,25 +13,9 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
-	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/plugin/opentelemetry/tracing"
 )
-
-// fakeDSN 只用来让方言解析出地址与库名 (连接走假驱动, 不会连它)。
-const fakeDSN = "user:password@tcp(db.example:4000)/geass?parseTime=true"
-
-// fakeDialector 用假驱动的连接, 但带一个 DSN —— 与生产 mysql.Open(dsn) 同样解析出 DSNConfig。
-func fakeDialector(t *testing.T) (gorm.Dialector, *sql.DB) {
-	t.Helper()
-	registerFakeDriver.Do(func() { sql.Register("gormdb-fake", fakeDriver{}) })
-	sqlDB, err := sql.Open("gormdb-fake", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	return mysql.New(mysql.Config{DSN: fakeDSN, Conn: sqlDB, SkipInitializeWithVersion: true}), sqlDB
-}
 
 func spanRecorder(t *testing.T) (*tracetest.SpanRecorder, *sdktrace.TracerProvider) {
 	t.Helper()
@@ -76,11 +60,7 @@ func assertNoSentinel(t *testing.T, s sdktrace.ReadOnlySpan) {
 // 带上库、地址、端口 (语义约定的 db.namespace / server.address / server.port)。
 func TestOpen_数据库段不带参数值(t *testing.T) {
 	rec, tp := spanRecorder(t)
-	dialector, _ := fakeDialector(t)
-	db, err := openGormDB(dialector, openConfig{tracerProvider: tp})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openFake(t, &fakeServer{}, openConfig{tracerProvider: tp})
 
 	ctx, parent := tp.Tracer("test").Start(context.Background(), "请求")
 	if err := findOKByName(ctx, db); err != nil {
@@ -124,11 +104,7 @@ func TestOpen_数据库段不带参数值(t *testing.T) {
 // 语句出错: 段标 Error 并记异常事件 (定位用), 同样不带参数值。
 func TestOpen_语句出错的段标Error(t *testing.T) {
 	rec, tp := spanRecorder(t)
-	dialector, _ := fakeDialector(t)
-	db, err := openGormDB(dialector, openConfig{tracerProvider: tp})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openFake(t, &fakeServer{}, openConfig{tracerProvider: tp})
 	if err := findMissingByName(context.Background(), db); err == nil {
 		t.Fatal("假驱动应报错")
 	}
@@ -172,11 +148,7 @@ func TestOpen_阳性对照_插件默认带参数值(t *testing.T) {
 // 没开数据库段: 一段都不出 (即使全局有 TracerProvider)。
 func TestOpen_没开时不出数据库段(t *testing.T) {
 	rec, tp := spanRecorder(t)
-	dialector, _ := fakeDialector(t)
-	db, err := openGormDB(dialector, openConfig{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openFake(t, &fakeServer{}, openConfig{})
 	ctx, parent := tp.Tracer("test").Start(context.Background(), "请求")
 	if err := findOKByName(ctx, db); err != nil {
 		t.Fatal(err)
@@ -191,11 +163,7 @@ func TestOpen_没开时不出数据库段(t *testing.T) {
 func TestOpen_开了数据库段日志位置不变(t *testing.T) {
 	_, tp := spanRecorder(t)
 	logs := captureSlog(t)
-	dialector, _ := fakeDialector(t)
-	db, err := openGormDB(dialector, openConfig{tracerProvider: tp})
-	if err != nil {
-		t.Fatal(err)
-	}
+	db := openFake(t, &fakeServer{}, openConfig{tracerProvider: tp})
 	line, err := findFromMissingTable(context.Background(), db)
 	if err == nil {
 		t.Fatal("假驱动应报错")
@@ -252,8 +220,8 @@ func TestOpen_连接池指标(t *testing.T) {
 	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
 	t.Cleanup(func() { _ = mp.Shutdown(context.Background()) })
 
-	dialector, sqlDB := fakeDialector(t)
-	if _, err := openGormDB(dialector, openConfig{meterProvider: mp}); err != nil {
+	sqlDB, err := openFake(t, &fakeServer{}, openConfig{meterProvider: mp}).DB()
+	if err != nil {
 		t.Fatal(err)
 	}
 	conn, err := sqlDB.Conn(context.Background()) // 占住一条连接: 在用 = 1
@@ -287,8 +255,8 @@ func TestOpen_连接池指标(t *testing.T) {
 	if _, maxPoint := poolPoint(t, rm, "db.client.connection.max", isPool); maxPoint.Value != defaultMaxOpenConns {
 		t.Errorf("上限 = %d, 期望 %d", maxPoint.Value, defaultMaxOpenConns)
 	}
-	if _, idleMax := poolPoint(t, rm, "db.client.connection.idle.max", isPool); idleMax.Value != defaultMaxIdleConns {
-		t.Errorf("空闲上限 = %d, 期望 %d", idleMax.Value, defaultMaxIdleConns)
+	if _, idleMax := poolPoint(t, rm, "db.client.connection.idle.max", isPool); idleMax.Value != min(defaultMaxIdleConns, defaultMaxOpenConns) {
+		t.Errorf("空闲上限 = %d, 期望 %d", idleMax.Value, min(defaultMaxIdleConns, defaultMaxOpenConns))
 	}
 }
 
@@ -296,19 +264,22 @@ func TestOpen_连接池指标(t *testing.T) {
 // 池名按约定推荐的「地址:端口/库名」。
 func TestDBTargetOf(t *testing.T) {
 	cases := []struct {
-		name      string
-		dialector gorm.Dialector
-		want      dbTarget
-		wantPool  string
+		name     string
+		dsn      string
+		want     dbTarget
+		wantPool string
 	}{
-		{"主机名:端口", mysql.Open("u:p@tcp(db.example:4000)/geass"), dbTarget{host: "db.example", port: 4000, name: "geass"}, "db.example:4000/geass"},
-		{"IPv6", mysql.Open("u:p@tcp([2001:db8::1]:3306)/geass"), dbTarget{host: "2001:db8::1", port: 3306, name: "geass"}, "[2001:db8::1]:3306/geass"},
-		{"unix socket 没有端口", mysql.Open("u:p@unix(/tmp/mysql.sock)/geass"), dbTarget{host: "/tmp/mysql.sock", name: "geass"}, "/tmp/mysql.sock/geass"},
-		{"取不到 DSN", mysql.New(mysql.Config{}), dbTarget{}, "unknown"},
+		{"主机名:端口", "u:p@tcp(db.example:4000)/geass", dbTarget{host: "db.example", port: 4000, name: "geass"}, "db.example:4000/geass"},
+		{"IPv6", "u:p@tcp([2001:db8::1]:3306)/geass", dbTarget{host: "2001:db8::1", port: 3306, name: "geass"}, "[2001:db8::1]:3306/geass"},
+		{"unix socket 没有端口", "u:p@unix(/tmp/mysql.sock)/geass", dbTarget{host: "/tmp/mysql.sock", name: "geass"}, "/tmp/mysql.sock/geass"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := dbTargetOf(c.dialector)
+			cfg, err := mysqldriver.ParseDSN(c.dsn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := dbTargetOf(cfg)
 			if got != c.want {
 				t.Errorf("dbTargetOf = %+v, 期望 %+v", got, c.want)
 			}
@@ -316,5 +287,8 @@ func TestDBTargetOf(t *testing.T) {
 				t.Errorf("poolName = %q, 期望 %q", p, c.wantPool)
 			}
 		})
+	}
+	if p := dbTargetOf(nil).poolName(); p != "unknown" {
+		t.Errorf("取不到配置时 poolName = %q, 期望 unknown", p)
 	}
 }
