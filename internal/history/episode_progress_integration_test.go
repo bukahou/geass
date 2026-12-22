@@ -44,7 +44,7 @@ func getProgressAPI(t *testing.T, api *API, user binuuid.ID, mediaType string, m
 }
 
 func Test落库_作品页各集进度与库里逐集一致(t *testing.T) {
-	db := openHistoryTestDB(t)
+	db := openHistoryWithoutUniqueKey(t) // 下面要造重复行
 	ctx := context.Background()
 	user := newHistoryTestUser(t, db)
 	other := newHistoryTestUser(t, db)
@@ -70,7 +70,7 @@ func Test落库_作品页各集进度与库里逐集一致(t *testing.T) {
 	report("me", 5, 1500, 1440) // 位置越过时长: 剩 0 秒
 	report("me", 6, 100, 0)     // 时长未知: 不给剩余
 	report("other", 4, 10, 1440)
-	// 第 2 集多一行更早的重复行 (并发写出过重复行的情形): 应取最近播放的那行
+	// 第 2 集多一行更早的重复行 (库里还没有唯一键时, 并发写出过重复行的情形): 应取最近播放的那行
 	if err := db.Exec(`INSERT INTO history (user_id, media_type, media_id, episode, watch_duration, total_duration,
 		progress_percent, is_completed, played_at) VALUES (?, ?, ?, 2, 1440, 1440, 100, 1, NOW() - INTERVAL 1 DAY)`,
 		user, MediaTypeAnime, animeID).Error; err != nil {
@@ -183,7 +183,7 @@ func ptr32(v int32) *int32 { return &v }
 // 落库测试: 作品页「这一系列」各卷的观看状态 (ListProgressByMedia)。
 // 期望值从库里另算 (每部取 played_at 最近的那一行), 与接口逐卷比对; 别人的行、没请求的卷、没看过的卷都不出现。
 func Test落库_各卷观看状态与库里每部最近一行一致(t *testing.T) {
-	db := openHistoryTestDB(t)
+	db := openHistoryWithoutUniqueKey(t) // 下面要造重复行
 	ctx := context.Background()
 	user := newHistoryTestUser(t, db)
 	other := newHistoryTestUser(t, db)
@@ -197,7 +197,7 @@ func Test落库_各卷观看状态与库里每部最近一行一致(t *testing.T
 	if _, err := svc.UpdateProgress(ctx, user, MediaTypeUraAnime, v2, 1, 300, 1600); err != nil {
 		t.Fatal(err)
 	}
-	// v2 多一行更早的重复行 (并发写出过重复行的情形): 应取最近播放的那行
+	// v2 多一行更早的重复行 (库里还没有唯一键时, 并发写出过重复行的情形): 应取最近播放的那行
 	if err := db.Exec(`INSERT INTO history (user_id, media_type, media_id, episode, watch_duration, total_duration,
 		progress_percent, is_completed, played_at) VALUES (?, ?, ?, 1, 1600, 1600, 100, 1, NOW() - INTERVAL 1 DAY)`,
 		user, MediaTypeUraAnime, v2).Error; err != nil {

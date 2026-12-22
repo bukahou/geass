@@ -254,7 +254,7 @@ func (s *service) RecordPlay(ctx context.Context, userID binuuid.ID, mediaType s
 		// 读到之后行又没了 → 按新的一集插入
 	}
 
-	return s.repo.Insert(ctx, &History{
+	return s.repo.InsertPlay(ctx, &History{
 		UserID:    userID,
 		MediaType: mediaType,
 		MediaID:   mediaID,
@@ -308,7 +308,7 @@ func (s *service) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaTy
 		ProgressPercent: progressPercent,
 		IsCompleted:     isCompleted,
 	}
-	if err := s.repo.Insert(ctx, h); err != nil {
+	if err := s.repo.InsertProgress(ctx, h); err != nil {
 		return nil, err
 	}
 	return result, nil

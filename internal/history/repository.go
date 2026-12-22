@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 )
@@ -33,8 +34,11 @@ type Repository interface {
 	// GetByUserMediaEpisode 取某作品某一集。
 	GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error)
 
-	// Insert 新增一集的历史记录。
-	Insert(ctx context.Context, h *History) error
+	// InsertPlay 新增一集的记录 (开始播放, 没有进度)。这一集已经有记录时只刷新 played_at, 不动进度。
+	InsertPlay(ctx context.Context, h *History) error
+
+	// InsertProgress 新增一集的记录并带上进度。这一集已经有记录时用这次的进度覆盖并刷新 played_at。
+	InsertProgress(ctx context.Context, h *History) error
 
 	// UpdateProgressByID 按主键更新进度并刷新 played_at; 行不存在返回 gorm.ErrRecordNotFound。
 	UpdateProgressByID(ctx context.Context, id int64, watchDuration, totalDuration int32, progressPercent float64, isCompleted bool) error
@@ -130,7 +134,7 @@ func (r *repository) ListByUserAndMedias(ctx context.Context, userID binuuid.ID,
 
 func (r *repository) GetByUserMediaEpisode(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64, episode int32) (*History, error) {
 	var h History
-	// 没有唯一键时同一集可能有并发写出的重复行, 取最近的那行保证结果确定
+	// 库里还没有唯一键时, 同一集可能有并发写出的重复行, 取最近的那行保证结果确定
 	err := r.db.WithContext(ctx).
 		Where("user_id = ? AND media_type = ? AND media_id = ? AND episode = ?", userID, mediaType, mediaID, episode).
 		Order(latestFirst).
@@ -143,11 +147,30 @@ func (r *repository) GetByUserMediaEpisode(ctx context.Context, userID binuuid.I
 
 // ============ 新增 / 更新 ============
 
-func (r *repository) Insert(ctx context.Context, h *History) error {
-	if h.PlayedAt.IsZero() {
-		h.PlayedAt = time.Now()
-	}
-	return r.db.WithContext(ctx).Create(h).Error
+// 两个新增都是一条「撞键就更新」的语句: 调用方查过没有这一集才来新增, 但查与写之间
+// 另一个请求可能已经写了这一集。撞的是唯一键 uk_history_user_media_episode;
+// 库里没有这个键时语句照常工作, 只是不会撞, 等同普通新增。
+//
+// 撞键时更新的列与按主键更新的两个方法 (TouchPlayedAtByID / UpdateProgressByID) 一致:
+// 先到的请求走哪条路, 不影响这一集最后的样子。
+var (
+	playColumns     = []string{"played_at"}
+	progressColumns = []string{"watch_duration", "total_duration", "progress_percent", "is_completed", "played_at"}
+)
+
+func (r *repository) InsertPlay(ctx context.Context, h *History) error {
+	return r.insertOrUpdate(ctx, h, playColumns)
+}
+
+func (r *repository) InsertProgress(ctx context.Context, h *History) error {
+	return r.insertOrUpdate(ctx, h, progressColumns)
+}
+
+func (r *repository) insertOrUpdate(ctx context.Context, h *History, updated []string) error {
+	h.PlayedAt = time.Now()
+	return r.db.WithContext(ctx).
+		Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns(updated)}).
+		Create(h).Error
 }
 
 func (r *repository) UpdateProgressByID(ctx context.Context, id int64,
