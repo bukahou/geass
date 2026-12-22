@@ -2,10 +2,7 @@ package gormdb
 
 import (
 	"context"
-	"database/sql"
-	"database/sql/driver"
 	"errors"
-	"io"
 	"log/slog"
 	"runtime"
 	"strings"
@@ -13,51 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
-// ============ 假驱动: 不连库也能让 GORM 走完整条执行路径 ============
-
-// fakeDriver 的查询: SQL 里含 missing_table 的报错, 其余返回空结果。
-type fakeDriver struct{}
-type fakeConn struct{}
-type emptyRows struct{}
-
-func (fakeDriver) Open(string) (driver.Conn, error) { return fakeConn{}, nil }
-
-func (fakeConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("不支持 Prepare") }
-func (fakeConn) Close() error                        { return nil }
-func (fakeConn) Begin() (driver.Tx, error)           { return nil, errors.New("不支持事务") }
-func (fakeConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
-	if strings.Contains(query, "missing_table") {
-		return nil, errors.New("Error 1146: Table 'geass.missing_table' doesn't exist")
-	}
-	return emptyRows{}, nil
-}
-
-func (emptyRows) Columns() []string         { return []string{"id"} }
-func (emptyRows) Close() error              { return nil }
-func (emptyRows) Next([]driver.Value) error { return io.EOF }
-
-var registerFakeDriver sync.Once
-
-// openFakeDB 用假驱动开一个 GORM 连接, 日志走本包的 slogLogger (与生产同一个)。
+// openFakeDB 开一个连假库的 GORM 连接, 日志走本包的 slogLogger (与生产同一个), 慢查询门槛由测试定。
 func openFakeDB(t *testing.T, slow time.Duration) *gorm.DB {
 	t.Helper()
-	registerFakeDriver.Do(func() { sql.Register("gormdb-fake", fakeDriver{}) })
-	sqlDB, err := sql.Open("gormdb-fake", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	db, err := gorm.Open(mysql.New(mysql.Config{Conn: sqlDB, SkipInitializeWithVersion: true}),
-		&gorm.Config{Logger: newSlogLogger(logger.Warn, slow)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return db
+	db := openFake(t, &fakeServer{}, openConfig{})
+	return db.Session(&gorm.Session{Logger: newSlogLogger(logger.Warn, slow)})
 }
 
 // recordCapture 留下每条 slog 记录, 供断言级别与位置。

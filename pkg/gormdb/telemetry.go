@@ -4,10 +4,10 @@ import (
 	"net"
 	"strconv"
 
+	mysqldriver "github.com/go-sql-driver/mysql"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
-	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/plugin/opentelemetry/tracing"
 )
@@ -19,18 +19,17 @@ type dbTarget struct {
 	name string
 }
 
-// dbTargetOf 从 MySQL 方言解析好的 DSNConfig 取地址与库名 (⛔ 不自己切 DSN 字符串)。
+// dbTargetOf 从驱动解析好的配置取地址与库名 (⛔ 不自己切 DSN 字符串)。
 // 取不到的项留空: 段上就不带那个属性, 池名里写 unknown, 不编。
-func dbTargetOf(d gorm.Dialector) dbTarget {
-	md, ok := d.(*mysql.Dialector)
-	if !ok || md.Config == nil || md.DSNConfig == nil {
+func dbTargetOf(cfg *mysqldriver.Config) dbTarget {
+	if cfg == nil {
 		return dbTarget{}
 	}
-	t := dbTarget{name: md.DSNConfig.DBName}
-	host, port, err := net.SplitHostPort(md.DSNConfig.Addr)
+	t := dbTarget{name: cfg.DBName}
+	host, port, err := net.SplitHostPort(cfg.Addr)
 	if err != nil {
 		// 不带端口的地址 (unix socket 等): 整个当地址
-		t.host = md.DSNConfig.Addr
+		t.host = cfg.Addr
 		return t
 	}
 	t.host = host

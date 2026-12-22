@@ -59,11 +59,12 @@ func run() int {
 	)
 
 	// ---- 基础设施 ----
-	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
+	gormDB, closeDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
 		return 1
 	}
+	defer closeDB()
 
 	// ⭐ 三个只读下游: 最新集数 / 已看集数 / 收藏 (auto 片单用)。
 	episodes := libclient.NewEpisodeClient(cfg.MediaGRPCURL)

@@ -11,6 +11,7 @@ package testdb
 import (
 	"os"
 	"testing"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -20,10 +21,13 @@ import (
 const (
 	dsnEnv      = "GEASS_TEST_DB_DSN"
 	requiredEnv = "GEASS_TEST_DB_REQUIRED"
+
+	// statementLimit 单条语句的时限: 比服务里的宽, 测试要建库建表, 流水线的机器也慢。
+	statementLimit = time.Minute
 )
 
-// Open 连测试库。没有 DSN 时: 本地跳过, CI (GEASS_TEST_DB_REQUIRED=1) 失败。
-func Open(t testing.TB) *gorm.DB {
+// DSN 返回测试库的连接串, 给要自己开连接池的测试 (pkg/gormdb) 用。没设时: 本地跳过, CI 失败。
+func DSN(t testing.TB) string {
 	t.Helper()
 	dsn := os.Getenv(dsnEnv)
 	if dsn == "" {
@@ -32,9 +36,17 @@ func Open(t testing.TB) *gorm.DB {
 		}
 		t.Skipf("未设置 %s, 跳过落库测试", dsnEnv)
 	}
-	db, err := gormdb.NewGormDB(dsn)
+	return dsn
+}
+
+// Open 连测试库 (没有 DSN 时见 DSN)。
+func Open(t testing.TB) *gorm.DB {
+	t.Helper()
+	dsn := DSN(t)
+	db, closeDB, err := gormdb.NewGormDB(dsn, gormdb.ForTests(statementLimit))
 	if err != nil {
 		t.Fatalf("连接测试库失败: %v", err)
 	}
+	t.Cleanup(closeDB)
 	return db
 }

@@ -52,11 +52,12 @@ func run() int {
 	)
 
 	// ---- 基础设施 ----
-	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
+	gormDB, closeDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
 		return 1
 	}
+	defer closeDB()
 
 	// 缓存运维是附属能力: 没配 / 连不上只影响「清缓存 / 状态页」, 分析照常。
 	// 配了连不上时带重连继续, Redis 恢复后无需重启即可清缓存; 配置写错拒绝启动。

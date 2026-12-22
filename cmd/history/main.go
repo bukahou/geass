@@ -58,11 +58,12 @@ func run() int {
 	)
 
 	// ---- 基础设施 ----
-	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
+	gormDB, closeDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
 		return 1
 	}
+	defer closeDB()
 
 	// 跨服务 client (调 media 4 个 subservice)
 	mediaClient := client.NewMediaClient(cfg.MediaGRPCURL)
