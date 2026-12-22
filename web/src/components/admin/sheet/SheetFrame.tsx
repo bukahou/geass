@@ -30,7 +30,11 @@ export function SheetFrame({ label, opener, onClose, children }: { label: string
     const onKey = (e: KeyboardEvent) => {
       // 上面还压着一个对话框 (「有没保存的改动」): 按键归它
       if (document.querySelector("dialog[open]")) return;
-      if (e.key === "Escape") return onClose();
+      if (e.key === "Escape") {
+        // 不拦的话, 浏览器会接着用这一下 Esc 关掉 onClose 刚打开的对话框
+        e.preventDefault();
+        return onClose();
+      }
       if (e.key !== "Tab" || !panel.current) return;
       const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
       const edge = e.shiftKey ? items[0] : items.at(-1);

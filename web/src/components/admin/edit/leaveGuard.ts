@@ -2,6 +2,8 @@
 
 /**
  * 有没保存的改动时先问再走 —— 关侧板、点遮罩、Esc、取消、换一部都经过 leave(); 浏览器的后退在这里拦; 刷新与关标签页只能用浏览器自带的提示。
+ * ⚠️ 拦后退用 Navigation API: 历史还没动就能取消。不能用 popstate —— 它触发时路由的监听已经先跑了 (window 上的事件按注册先后, 捕获阶段也不提前)。
+ *   很旧的浏览器没有它, 那里后退会直接离开。
  * ⭐ 问的框是页面里的 (LeaveDialog)。同一时间只有一个编辑表单开着, 所以全局一份就够。
  */
 import { useEffect } from "react";
@@ -37,8 +39,12 @@ export function discard() {
 /** 已经存上了: 接下来换页不用再问 */
 export const settled = () => setState({ dirty: false, pending: null });
 
-/** 浏览器历史里现在是第几条; 不支持 Navigation API 的浏览器给 undefined */
-const historyIndex = () => (window as { navigation?: { currentEntry?: { index: number } | null } }).navigation?.currentEntry?.index;
+/** Navigation API 里用到的几样 (TypeScript 自带的类型里还没有) */
+interface TraverseEvent extends Event {
+  navigationType: string;
+  destination: { key: string; sameDocument: boolean };
+}
+const navigationApi = () => (window as { navigation?: EventTarget & { traverseTo: (key: string) => void } }).navigation;
 
 export function useUnsaved(dirty: boolean) {
   useEffect(() => setState({ dirty }), [dirty]);
@@ -48,28 +54,18 @@ export function useUnsaved(dirty: boolean) {
     const warn = (e: BeforeUnloadEvent) => {
       if (getState().dirty) e.preventDefault();
     };
-    // 后退时地址已经变了: 先原样退回来 (路由还没来得及处理), 问过再走。捕获阶段才赶在路由之前
-    const here = historyIndex();
-    let returning = false;
-    const onPop = (e: PopStateEvent) => {
-      if (returning) {
-        returning = false;
-        e.stopImmediatePropagation();
-        return;
-      }
-      if (!getState().dirty) return;
-      e.stopImmediatePropagation();
-      const now = historyIndex();
-      const back = here !== undefined && now !== undefined && now !== here ? here - now : 1;
-      returning = true;
-      history.go(back);
-      setState({ pending: () => history.go(-back) });
+    const navigation = navigationApi();
+    const onNavigate = (event: Event) => {
+      const { navigationType, destination } = event as TraverseEvent;
+      if (navigationType !== "traverse" || !destination.sameDocument || !event.cancelable || !getState().dirty) return;
+      event.preventDefault();
+      setState({ pending: () => navigation?.traverseTo(destination.key) });
     };
     window.addEventListener("beforeunload", warn);
-    window.addEventListener("popstate", onPop, true);
+    navigation?.addEventListener("navigate", onNavigate);
     return () => {
       window.removeEventListener("beforeunload", warn);
-      window.removeEventListener("popstate", onPop, true);
+      navigation?.removeEventListener("navigate", onNavigate);
     };
   }, [dirty]);
 }

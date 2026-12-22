@@ -60,6 +60,7 @@ function Editor({ mediaType, mediaId, inQueue, onBack, onNext, form }: Props & {
   const place = inQueue ? queuePlace(items, workKey(mediaType, mediaId)) : null;
   const sub = useWorkSub();
   const root = useRef<HTMLFormElement>(null);
+  const sending = useRef(false); // saving 要等下一次渲染才变, 挡不住同一刻的连点
   useStartAtTop(root);
 
   const changed = changedLabels(form, draft);
@@ -71,11 +72,13 @@ function Editor({ mediaType, mediaId, inQueue, onBack, onNext, form }: Props & {
   };
 
   const save = async () => {
-    if (saving || changed.length === 0 || waiting > 0) return;
+    if (sending.current || changed.length === 0 || waiting > 0) return;
     const half = focusIncompleteInput(root.current);
     if (half) return setProblem(`${half}没有写完整`);
+    sending.current = true;
     setSaving(true);
     const outcome = await saveOutcome(saveAdminWork(mediaType, mediaId, toEdit(form, draft)));
+    sending.current = false;
     setSaving(false);
     if (outcome.kind === "conflict") {
       setDraft(takeConflicts(draft, outcome.conflicts));

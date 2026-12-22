@@ -61,6 +61,7 @@ function Editor({ form, works, reloading, onReload, onClose, onSaved }: Props & 
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const root = useRef<HTMLFormElement>(null);
+  const sending = useRef(false); // saving 要等下一次渲染才变, 挡不住同一刻的连点
   const todo = bulkSummary(form, draft);
   useUnsaved(todo.length > 0);
 
@@ -69,11 +70,13 @@ function Editor({ form, works, reloading, onReload, onClose, onSaved }: Props & 
     setProblem(null);
   };
   const apply = async () => {
-    if (saving || reloading || todo.length === 0) return;
+    if (sending.current || reloading || todo.length === 0) return;
     const half = focusIncompleteInput(root.current);
     if (half) return setProblem(`${half}没有写完整`);
+    sending.current = true;
     setSaving(true);
     const outcome = await saveOutcome(saveAdminWorks(toBulkEdit(form, works.map((w) => w.mediaId), draft)));
+    sending.current = false;
     setSaving(false);
     if (outcome.kind !== "saved") {
       setProblem(outcome.kind === "conflict" ? `没有保存：${outcome.message}` : outcome.message);
