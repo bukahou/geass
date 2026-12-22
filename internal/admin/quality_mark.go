@@ -49,7 +49,7 @@ func (s *QualityService) SetMarks(ctx context.Context, actor binuuid.ID, mark qu
 	if len(refs) > qualityMarkLimit {
 		return MarkResult{}, invalidQueryError(fmt.Sprintf("一次最多标 %d 部, 这次是 %d 部", qualityMarkLimit, len(refs)))
 	}
-	works, err := s.markable(ctx, refs)
+	works, err := s.markable(ctx, refs, mark)
 	if err != nil {
 		return MarkResult{}, err
 	}
@@ -78,8 +78,8 @@ func (s *QualityService) SetMarks(ctx context.Context, actor binuuid.ID, mark qu
 	return MarkResult{Changed: int32(changed), Unchanged: int32(len(refs) - changed)}, nil
 }
 
-// markable 取这些作品的画质; 有标不了的 (类型不对 / 不在片库 / 还没量) 就报错并点名。
-func (s *QualityService) markable(ctx context.Context, refs []workRef) (map[workRef]workQuality, error) {
+// markable 取这些作品的画质; 有标不了的 (类型不对 / 不在片库 / 还没量) 就报错并点名。撤销不要求量过。
+func (s *QualityService) markable(ctx context.Context, refs []workRef, mark qualityMark) (map[workRef]workQuality, error) {
 	var refused []string
 	for _, ref := range refs {
 		if t, err := lookupMediaTable(ref.MediaType); err != nil {
@@ -100,7 +100,7 @@ func (s *QualityService) markable(ctx context.Context, refs []workRef) (map[work
 		for _, ref := range refs {
 			if w, ok := works[ref]; !ok {
 				refused = append(refused, ref.String()+" 不在片库里")
-			} else if !w.Measured {
+			} else if !w.Measured && mark != markNone {
 				refused = append(refused, ref.String()+" 还没量过")
 			}
 		}

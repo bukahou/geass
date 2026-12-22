@@ -4862,7 +4862,7 @@ func (x *WorkRef) GetMediaId() int64 {
 	return 0
 }
 
-// 给一批作品标同一个标记, 在一个事务里: 有一部不在片库、还没量过、或者不看画质 → InvalidArgument, 一部都不标。
+// 给一批作品标同一个标记, 在一个事务里: 有一部不在片库、还没量过 (撤销除外)、或者不看画质 → InvalidArgument, 一部都不标。
 // 已经是这个标记的不动、不记操作记录。同一部写了两遍当一遍。
 type SetQualityMarksRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

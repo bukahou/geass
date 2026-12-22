@@ -2630,7 +2630,7 @@ paths:
       tags: [admin]
       summary: 标记一批作品的画质 (要换源 / 就这样 / 撤销, 幂等)
       description: |
-        ⇒ admin.SetQualityMarks。整批在一个事务里: 有一部不在片库、还没量过或不看画质就 400, 一部都不标, message 里写明是哪几部。
+        ⇒ admin.SetQualityMarks。整批在一个事务里: 有一部不在片库、还没量过 (撤销除外) 或不看画质就 400, 一部都不标, message 里写明是哪几部。
         已经是这个标记的不动。只影响后台, 主站照常显示这些作品。
         412 = 后台连数据库的账号没有写权限, 一部都没标。
       requestBody:

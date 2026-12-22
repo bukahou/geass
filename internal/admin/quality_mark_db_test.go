@@ -215,6 +215,19 @@ func TestDB_标记_有一部不成立就整体不生效(t *testing.T) {
 	}
 }
 
+// 标过之后量到的数没了 (重新入库还没量完): 不能再标, 但要能撤销。
+func TestDB_标记_没有数了也能撤销(t *testing.T) {
+	db, svc := openQualityDB(t)
+	insertQualityLibrary(t, db)
+	mustExec(t, db, "DELETE FROM media_quality WHERE media_type = 'av' AND media_id = 2") // av:2 标着要换源
+	if _, err := svc.SetMarks(context.Background(), markActor, markAccepted, []workRef{{"av", 2}}); err == nil {
+		t.Error("还没量的不能标")
+	}
+	if got := setMarks(t, svc, markNone, workRef{"av", 2}); got != (MarkResult{1, 0}) {
+		t.Errorf("应能撤销, 实际 %+v", got)
+	}
+}
+
 // 操作记录写不进去时, 标记也要一起回滚。
 func TestDB_标记_与操作记录同一个事务(t *testing.T) {
 	db, svc := openQualityDB(t)
@@ -344,7 +357,7 @@ func TestDB_标记_后一个等前一个(t *testing.T) {
 	ref := workRef{"av", 1}
 	first, second := sameServiceOn(openSameDB(t, db, "", "")), sameServiceOn(openSameDB(t, db, "", ""))
 
-	works, err := first.markable(context.Background(), []workRef{ref})
+	works, err := first.markable(context.Background(), []workRef{ref}, markAccepted)
 	if err != nil {
 		t.Fatal(err)
 	}
