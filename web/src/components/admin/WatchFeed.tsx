@@ -1,34 +1,40 @@
 "use client";
 
-/** 最近观看: 封面 · 作品名 / 类型 · 谁 · 看了多久 / 什么时候。私密作品按顶栏的开关隐藏标题与封面。 */
-import Link from "next/link";
+/** 最近观看: 封面 · 作品名 / 类型 · 谁 · 看了多久 / 什么时候。点一条打开那部作品的侧板。私密作品按顶栏的开关隐藏标题与封面。 */
 import type { AdminWatchedWork } from "@/api/v2/generated/model";
 import { useMediaTypeLabel } from "@/components/desk";
-import { workHref } from "@/components/shell/routes";
-import { durationText, momentText, whenText } from "./format";
-import { usePrivateDisplay } from "./shell/privateDisplay";
+import { durationText } from "./format";
+import { OpenWorkLink, useOpenHref, useRowLink } from "./OpenWorkLink";
+import { hiddenName, useHidden } from "./workName";
+import { When } from "./When";
 import { WorkThumb } from "./WorkThumb";
 import s from "./WatchFeed.module.css";
 
 export function WatchFeed({ works, now }: { works: AdminWatchedWork[]; now: string }) {
   const typeLabel = useMediaTypeLabel();
-  const shown = usePrivateDisplay((st) => st.shown);
+  const isHidden = useHidden();
+  const open = useOpenHref();
+  const rowLink = useRowLink();
   if (works.length === 0) return <p className={s.empty}>最近没有人看</p>;
   return (
     <ul className={s.feed}>
       {works.map((w) => {
-        const hidden = w.private && !shown;
-        const name = hidden ? `已隐藏 · #${w.mediaId}` : w.title;
+        const hidden = isHidden(w.private);
+        const gone = w.title === undefined;
         return (
-          <li key={`${w.mediaType}:${w.mediaId}:${w.userName}:${w.watchedAt}`}>
+          <li
+            key={`${w.mediaType}:${w.mediaId}:${w.userName}:${w.watchedAt}`}
+            className={gone ? undefined : s.openable}
+            onClick={gone ? undefined : rowLink(open(w.mediaType, w.mediaId), { scroll: false })}
+          >
             <WorkThumb mediaType={w.mediaType} coverUrl={w.coverUrl} hidden={hidden} />
             <div>
-              {name === undefined ? (
+              {gone ? (
                 <b className={s.gone}>已不在片库 · #{w.mediaId}</b>
               ) : (
-                <Link href={workHref(w.mediaType, w.mediaId)}>
-                  <b>{name}</b>
-                </Link>
+                <OpenWorkLink mediaType={w.mediaType} mediaId={w.mediaId}>
+                  <b>{hidden ? hiddenName(w.mediaId) : w.title}</b>
+                </OpenWorkLink>
               )}
               <small>
                 {typeLabel(w.mediaType)}
@@ -38,9 +44,7 @@ export function WatchFeed({ works, now }: { works: AdminWatchedWork[]; now: stri
             <div className={s.end}>
               <b>{durationText(w.seconds)}</b>
               <small>
-                <time dateTime={w.watchedAt} title={momentText(w.watchedAt)}>
-                  {whenText(w.watchedAt, now)}
-                </time>
+                <When at={w.watchedAt} now={now} />
               </small>
             </div>
           </li>

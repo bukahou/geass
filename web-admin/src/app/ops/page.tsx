@@ -8,6 +8,9 @@ import { fetchCacheStatus, purgeCache, type CacheStatus } from "@/api/admin";
 import { toErrorMessage } from "@/api/client";
 import { fmtNum, mediaTypeNames } from "@/lib/format";
 
+/** 没有查询缓存的类型 (音乐、音声): 后端按类型清会拒绝, 所以不出按钮 */
+const UNCACHED_TYPES = ["album", "voice"];
+
 export default function OpsPage() {
   const [status, setStatus] = useState<CacheStatus | null>(null);
   const [error, setError] = useState("");
@@ -65,8 +68,7 @@ export default function OpsPage() {
                 style={{ background: "var(--accent)", color: "#fff" }}>
                 {busy === "__all__" ? "清除中…" : "清除全部"}
               </button>
-              {/* 音乐专辑没有查询缓存, 后端按类型清会拒绝, 所以不出按钮 */}
-              {Object.entries(mediaTypeNames).filter(([k]) => k !== "album").map(([k, name]) => (
+              {Object.entries(mediaTypeNames).filter(([k]) => !UNCACHED_TYPES.includes(k)).map(([k, name]) => (
                 <button key={k} onClick={() => doPurge(k)} disabled={!!busy || !status.available}
                   className="px-3 py-1.5 rounded-lg text-xs border disabled:opacity-50"
                   style={{ borderColor: "var(--border)", color: "var(--text-dim)" }}>

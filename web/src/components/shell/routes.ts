@@ -98,7 +98,7 @@ export function requiresLogin(pathname: string): boolean {
   return isAdminPath(pathname) || ["/me", "/private"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** 登录页地址, 带上原路径 —— 登录完回到这里而不是首页 */
-export function loginHref(pathname: string): string {
-  return pathname && pathname !== "/" ? `/login?next=${encodeURIComponent(pathname)}` : "/login";
+/** 登录页地址, 带上原路径 (可以带查询参数) —— 登录完回到这里而不是首页 */
+export function loginHref(path: string): string {
+  return path && path !== "/" ? `/login?next=${encodeURIComponent(path)}` : "/login";
 }

@@ -1,23 +1,8 @@
-.scroll { overflow-x: auto; }
-.library th:first-child, .library td:first-child { padding-left: 20px; }
-.library th:last-child, .library td:last-child { padding-right: 20px; }
-.library b { font-weight: 600; }
 .share { width: 34%; }
-.dim { color: var(--tx3); }
 .ratio { display: grid; grid-template-columns: minmax(60px, 1fr) 44px; gap: 12px; align-items: center; }
 .ratio > span { display: block; height: 6px; overflow: hidden; border-radius: 999px; background: var(--s3); }
 .ratio i { display: block; height: 100%; border-radius: 999px; }
 .ratio small { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--tx3); }
-
-/* 窄屏: 一类一块 —— 名字占整行, 其余横排带小标题 */
 @media (max-width: 820px) {
-  .library thead { display: none; }
-  .library, .library tbody { display: block; }
-  .library tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 16px; border-top: 1px solid var(--line); }
-  .library tr:first-child { border-top: 0; padding-top: 0; }
-  .library td, .library td:first-child, .library td:last-child { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; font-size: 13px; }
-  .library td:first-child { flex: 1 0 100%; font-size: 14px; }
-  .library td[data-label]::before { content: attr(data-label); font-size: 12px; color: var(--tx3); }
-  .library td.wideOnly { display: none; }
   .ratio { grid-template-columns: 90px auto; }
 }

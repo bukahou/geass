@@ -191,7 +191,7 @@ func TestListAdminWorks_响应(t *testing.T) {
 	}
 	zero := int64(0)
 	want := api.AdminWorkPage{
-		GeneratedAt: at, Scope: api.AdminWorkScopeAll, Sort: api.AdminWorkSortAddedAt, Total: 2, Page: 1, PageSize: 20, PageCount: 1,
+		GeneratedAt: at, Scope: api.AdminWorkScopeAll, Sort: api.AdminWorkSortAddedAt, Total: 2, Page: 1, PageSize: 20, PageCount: 1, ScopeTotal: 4,
 		TypeCounts:      []api.AdminTypeCount{{MediaType: api.MediaTypeAnime}, {MediaType: api.MediaTypeAlbum, Count: 3}, {MediaType: api.MediaTypeVoice, Count: 1}},
 		Tag:             &api.AdminTag{Id: 3, Name: "签"},
 		UnrecordedTypes: []api.MediaType{api.MediaTypeAlbum},

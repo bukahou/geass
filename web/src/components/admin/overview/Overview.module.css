@@ -6,7 +6,10 @@
 .hero b { font-size: 50px; font-weight: 800; letter-spacing: -0.03em; }
 
 .todo { flex: 1; display: grid; grid-auto-rows: 1fr; margin: 0 0 14px; padding: 0; list-style: none; font-size: 14px; line-height: 1.55; }
-.todo li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 0; border-top: 1px solid var(--line); }
+.todo li { display: grid; min-width: 0; border-top: 1px solid var(--line); }
+.todo a { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 11px 0; }
+.todo a svg { width: 16px; height: 16px; flex: none; color: var(--tx3); }
+.todo a:hover span { text-decoration: underline; text-underline-offset: 3px; }
 .todo li:first-child { border-top: 0; }
 .todo b { min-width: 46px; font: 700 19px/1.1 var(--f-head); font-variant-numeric: tabular-nums; }
 .todo span { flex: 1; min-width: 0; font-weight: 600; }

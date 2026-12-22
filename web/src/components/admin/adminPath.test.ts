@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { closeHref, openHref, parseOpen, workKey, worksHref, worksQuery } from "./adminPath";
+
+const at = (path: string) => new URLSearchParams(path.split("?")[1] ?? "");
+
+describe("后台的地址", () => {
+  it("作品页: 只写给了的条件, 特殊字符要编码", () => {
+    expect(worksHref({})).toBe("/admin/works");
+    expect(worksHref({ scope: "all", missing: "tags" })).toBe("/admin/works?scope=all&missing=tags");
+    expect(worksHref({ type: "av", tag: 7, q: "", page: undefined })).toBe("/admin/works?type=av&tag=7");
+    expect(at(worksHref({ scope: "all", q: "50% _ ' & #1" })).get("q")).toBe("50% _ ' & #1");
+  });
+
+  it("读地址: 原样取出已知的条件交给后端判断, 空的当没写, 不认识的键忽略", () => {
+    const q = worksQuery(at("/admin/works?scope=nope&page=abc&q=&tag=7&open=av:1&utm=x"));
+    expect(q).toEqual({ scope: "nope", page: "abc", tag: "7" });
+  });
+
+  it("打开侧板: 留在当前页, 其他条件不动; 换一部只换 open; 关上回到原样", () => {
+    const here = at("/admin/works?scope=all&q=a%26b&page=3");
+    const opened = openHref("/admin/works", here, "uraanime", 12);
+    expect(at(opened).get("open")).toBe("uraanime:12");
+    expect(at(opened).get("q")).toBe("a&b");
+    expect(at(opened).get("page")).toBe("3");
+    expect(at(openHref("/admin/works", at(opened), "av", 5)).getAll("open")).toEqual(["av:5"]);
+    expect(closeHref("/admin/works", at(opened))).toBe("/admin/works?scope=all&q=a%26b&page=3");
+    expect(closeHref("/admin", at("/admin?open=av:1"))).toBe("/admin");
+  });
+
+  it("认 open: 类型:编号; 写法不对要能认出来, 不当成没写", () => {
+    expect(parseOpen(null)).toBeNull();
+    expect(parseOpen("uraanime:12")).toEqual({ mediaType: "uraanime", mediaId: 12 });
+    for (const bad of ["", "av", "av:", ":1", "av:x", "av:0", "av:-1", "av:1.5", "av:1:2", "av:99999999999999999999", "AV 1"]) {
+      expect(parseOpen(bad), bad).toBe("invalid");
+    }
+    expect(parseOpen(workKey("threed", 3))).toEqual({ mediaType: "threed", mediaId: 3 });
+  });
+});

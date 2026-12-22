@@ -1,16 +1,18 @@
 "use client";
 
-/** 带「看图 / 看表格」切换的一块图。表格是同一份数据的全部数字, 新的在前。 */
+/** 带「看图 / 看表格」切换的一块图。表格是同一份数据的全部数字, 新的在前。单位在这里定一次, 副标题、图、表格都用它。 */
 import { useState, type ReactNode } from "react";
 import { ChartNoAxesColumn, Table2 } from "lucide-react";
 import { Panel } from "../Panel";
 import table from "../Table.module.css";
 import type { ColumnRow } from "./columnLayout";
-import { MinuteColumns, type Series } from "./MinuteColumns";
+import { DurationColumns, type Series } from "./DurationColumns";
+import { durationUnit } from "./durationUnit";
 import s from "./Chart.module.css";
 
 interface Props {
   title: string;
+  /** 副标题里单位前面的那半句 */
   sub?: string;
   className?: string;
   /** 图上方的内容 (总览的几个大数) */
@@ -25,11 +27,12 @@ interface Props {
 
 export function ChartPanel({ title, sub, className, children, rows, series, height, tickEvery, rowName }: Props) {
   const [asTable, setAsTable] = useState(false);
+  const unit = durationUnit(rows);
   const action = asTable ? "看图" : "看表格";
   return (
     <Panel
       title={title}
-      sub={sub}
+      sub={`${sub ? `${sub}，` : ""}单位${unit.name}`}
       className={className}
       right={
         <button type="button" className={s.swap} onClick={() => setAsTable(!asTable)} aria-pressed={asTable} title={action} aria-label={`${title}：${action}`}>
@@ -47,7 +50,7 @@ export function ChartPanel({ title, sub, className, children, rows, series, heig
                 <th>{rowName}</th>
                 {series.map((one) => (
                   <th key={one.name} className={table.num}>
-                    {one.name}（分钟）
+                    {one.name}（{unit.name}）
                   </th>
                 ))}
               </tr>
@@ -56,9 +59,9 @@ export function ChartPanel({ title, sub, className, children, rows, series, heig
               {[...rows].reverse().map((r) => (
                 <tr key={r.title}>
                   <td>{r.title}</td>
-                  {r.values.map((v, i) => (
+                  {r.seconds.map((v, i) => (
                     <td key={series[i].name} className={table.num}>
-                      {Math.round(v).toLocaleString("zh-CN")}
+                      {unit.number(v)}
                     </td>
                   ))}
                 </tr>
@@ -67,7 +70,7 @@ export function ChartPanel({ title, sub, className, children, rows, series, heig
           </table>
         </div>
       ) : (
-        <MinuteColumns label={title} rows={rows} series={series} height={height} tickEvery={tickEvery} />
+        <DurationColumns label={title} rows={rows} series={series} unit={unit} height={height} tickEvery={tickEvery} />
       )}
     </Panel>
   );

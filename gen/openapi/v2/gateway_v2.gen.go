@@ -1691,8 +1691,11 @@ type AdminWorkPage struct {
 	PageCount int32          `json:"pageCount"`
 	PageSize  int32          `json:"pageSize"`
 	Scope     AdminWorkScope `json:"scope"`
-	Sort      AdminWorkSort  `json:"sort"`
-	Tag       *AdminTag      `json:"tag,omitempty"`
+
+	// ScopeTotal scope 里一共有多少作品 (不看其他条件), 等于 typeCounts 加起来
+	ScopeTotal int64         `json:"scopeTotal"`
+	Sort       AdminWorkSort `json:"sort"`
+	Tag        *AdminTag     `json:"tag,omitempty"`
 
 	// Total 符合条件的作品数
 	Total int64 `json:"total"`

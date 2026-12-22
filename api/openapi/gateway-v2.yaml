@@ -5125,7 +5125,7 @@ components:
       enum: [addedAt, viewers, favorites, watchedSeconds, lastWatchedAt]
     AdminWorkPage:
       type: object
-      required: [generatedAt, scope, sort, total, page, pageSize, pageCount, typeCounts, unrecordedTypes, items]
+      required: [generatedAt, scope, sort, total, page, pageSize, pageCount, scopeTotal, typeCounts, unrecordedTypes, items]
       properties:
         generatedAt: { type: string, format: date-time }
         scope: { $ref: '#/components/schemas/AdminWorkScope' }
@@ -5134,6 +5134,7 @@ components:
         page: { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
         pageCount: { type: integer, format: int32, description: 至少是 1 }
+        scopeTotal: { type: integer, format: int64, description: 'scope 里一共有多少作品 (不看其他条件), 等于 typeCounts 加起来' }
         typeCounts:
           type: array
           description: scope 里每一类一共有多少 (不看其他条件), 一部都没有的也在。顺序固定。

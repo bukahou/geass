@@ -1,0 +1,4 @@
+.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--s2); font-size: 12px; font-weight: 600; color: var(--tx2); white-space: nowrap; }
+.private { background: var(--priv-soft); color: var(--priv); }
+.warn { background: var(--warn-soft); color: var(--warn); }
+.fine { font-size: 13px; color: var(--tx2); }

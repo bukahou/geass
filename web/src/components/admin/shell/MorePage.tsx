@@ -1,10 +1,11 @@
 "use client";
 
-/** 更多 (窄屏底栏进来): 宽屏左边栏里那些没地方放的 —— 外观、回主站、环境 */
+/** 更多 (窄屏底栏进来): 底栏放不下的几页, 以及宽屏左边栏里的外观、回主站、环境 */
 import Link from "next/link";
 import { ChevronLeft, Contrast, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/shell/theme";
 import { PageHead, Panel } from "../Panel";
+import { MORE_NAV } from "./adminNav";
 import { EnvBox } from "./EnvBox";
 import s from "./AdminShell.module.css";
 
@@ -18,6 +19,12 @@ export function MorePage() {
       <PageHead title="更多" />
       <Panel>
         <div className={s.menu}>
+          {MORE_NAV.map(({ href, label: name, icon: NavIcon }) => (
+            <Link key={href} href={href}>
+              <NavIcon aria-hidden />
+              {name}
+            </Link>
+          ))}
           <button type="button" onClick={cycle}>
             <Icon aria-hidden />
             外观

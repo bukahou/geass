@@ -46,15 +46,15 @@ export function WatchPage() {
       {!failed && !data && <PageSkeleton />}
       {!failed && data && (
         <div className={cn(grid.grid, loading && grid.busy)} aria-busy={loading}>
-          <ChartPanel className={grid.c12} title="每天看了多久" sub="单位分钟" rows={dayRows(data.trend)} series={DOMAIN_SERIES} height={250} rowName="日期" />
+          <ChartPanel className={grid.c12} title="每天看了多久" rows={dayRows(data.trend)} series={DOMAIN_SERIES} height={250} rowName="日期" />
           <Panel className={grid.c7} title="最近观看" sub="同一天看同一部合成一条">
             <WatchFeed works={data.recentWatches} now={data.generatedAt} />
           </Panel>
           <div className={cn(grid.c5, grid.stack)}>
             <ChartPanel
               title="几点在看"
-              sub={`近 ${data.hours.windowDays} 天累计，单位分钟`}
-              rows={data.hours.items.map((h) => ({ tick: String(h.hour), title: `${h.hour}:00 到 ${h.hour + 1}:00`, values: [h.seconds / 60] }))}
+              sub={`近 ${data.hours.windowDays} 天累计`}
+              rows={data.hours.items.map((h) => ({ tick: String(h.hour), title: `${h.hour}:00 到 ${h.hour + 1}:00`, seconds: [h.seconds] }))}
               series={HOUR_SERIES}
               height={170}
               tickEvery={4}

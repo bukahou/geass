@@ -14,12 +14,12 @@ export type SectionState<T> =
   | { status: "failed" };
 
 /**
- * @param refreshKey 页头"刷新"的计数 —— 它一变, 所有区块各自重取一次。
+ * @param refreshKey 页头"刷新"的计数, 或者能认出"取的是哪一份"的字串 —— 它一变, 所有区块各自重取一次。
  *   ⭐ 用一个数字而不是回调注册: 区块不需要知道谁在刷新它, 页面也不需要持有每块的 reload。
  */
 export function useSection<T>(
   load: () => Promise<T>,
-  refreshKey = 0,
+  refreshKey: number | string = 0,
 ): { state: SectionState<T>; reload: () => void } {
   const [state, setState] = useState<SectionState<T>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
