@@ -76,7 +76,7 @@ func descriptionField() workField {
 }
 
 func namesField(key, label string, maxLength int) workField {
-	return workField{Key: key, Label: label, Kind: kindNames, MaxLength: maxLength, Wide: true, Hint: "几个人用逗号隔开"}
+	return workField{Key: key, Label: label, Kind: kindNames, MaxLength: maxLength, Hint: "几个人用逗号隔开"}
 }
 
 func dateField(key, label string) workField {
@@ -92,6 +92,7 @@ func optionField(key, label string, options []fieldOption) workField {
 }
 
 func (f workField) required() workField { f.Required = true; return f }
+func (f workField) wide() workField     { f.Wide = true; return f }
 func (f workField) suggest() workField  { f.Suggest = true; return f }
 
 func (f workField) unique(taken string) workField { f.Taken = taken; return f }
@@ -133,8 +134,8 @@ var workEditRules = map[string]workEditRule{
 		Locked: lockedBy("TMDb 编号"),
 		Fields: []workField{
 			titleField("title_cn", "中文名", 255).unique("已经有同名的电影"), otherTitleField("title_original", "原名", 255), descriptionField(),
-			{Key: "tagline", Label: "宣传语", Kind: kindText, MaxLength: 255, Wide: true},
-			namesField("director", "导演", 255), namesField("writers", "编剧", 255), namesField("actors", "演员", 500),
+			textField("tagline", "宣传语", 255).wide(),
+			namesField("director", "导演", 255), namesField("writers", "编剧", 255), namesField("actors", "演员", 500).wide(),
 			{Key: "country", Label: "国家 / 地区", Kind: kindOptionList, MaxLength: 64, Options: regionOptions, Wide: true},
 			optionField("language", "语言", languageOptions), dateField("release_date", "上映"),
 		},
@@ -143,7 +144,7 @@ var workEditRules = map[string]workEditRule{
 		Locked: lockedBy("TMDb 编号"),
 		Fields: []workField{
 			titleField("title_cn", "中文名", 255), otherTitleField("title_original", "原名", 255), descriptionField(),
-			optionField("drama_type", "分类", dramaTypeOptions), namesField("director", "导演", 255), namesField("actors", "演员", 500),
+			optionField("drama_type", "分类", dramaTypeOptions), namesField("director", "导演", 255), namesField("actors", "演员", 500).wide(),
 			optionField("country", "国家 / 地区", regionOptions), dateField("release_date", "首播"), dateField("end_date", "完结"),
 		},
 	},
@@ -158,7 +159,7 @@ var workEditRules = map[string]workEditRule{
 	"av": {
 		Locked: lockedBy("番号"),
 		Fields: []workField{
-			titleField("title", "标题", 500), otherTitleField("title_en", "英文标题", 500), namesField("actress", "演员", 500).required(),
+			titleField("title", "标题", 500), otherTitleField("title_en", "英文标题", 500), namesField("actress", "演员", 500).required().wide(),
 			textField("maker", "片商", 100).suggest(), textField("label", "厂牌", 100).suggest(), textField("series", "系列", 255).suggest(),
 			textField("director", "导演", 255).suggest(), dateField("release_date", "发行"),
 		},
@@ -180,7 +181,7 @@ var workEditRules = map[string]workEditRule{
 	"clip": {
 		Locked: lockedBy("存放位置"),
 		Fields: []workField{
-			titleField("title", "标题", 500), descriptionField(), textField("maker", "出品", 255).suggest(), namesField("actors", "演员", 500),
+			titleField("title", "标题", 500), descriptionField(), textField("maker", "出品", 255).suggest(), namesField("actors", "演员", 500).wide(),
 			dateField("release_date", "发行"),
 		},
 	},
