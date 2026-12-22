@@ -36,10 +36,6 @@ section.types { --q-low: color-mix(in srgb, var(--warn) 42%, var(--s3)); padding
 .work > div { min-width: 0; }
 .work b, .work small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .work small { min-height: 19px; font-size: 12.5px; color: var(--tx3); }
-.check { display: inline-grid; place-items: center; width: 26px; height: 32px; margin-left: -6px; flex: none; cursor: pointer; }
-.check input { width: 17px; height: 17px; margin: 0; accent-color: var(--ac); cursor: pointer; }
-.check input:disabled { opacity: 0.35; cursor: default; }
-.selected td { background: var(--line); }
 .clarity { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
 .clarity small, .source { font-size: 12px; color: var(--tx3); }
 .source { display: block; }
@@ -49,14 +45,6 @@ span.unmeasured { background: none; box-shadow: inset 0 0 0 1px var(--line2); co
 .shortText { max-width: 460px; line-height: 1.5; }
 .marks { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .note { max-width: 900px; margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--tx3); }
-
-/* ── 批量条: 在播放条 (z 40) 上面, 侧板 (z 61) 下面 ── */
-.bulk { position: fixed; z-index: 50; left: calc(var(--side) + var(--pad)); right: var(--pad); bottom: calc(18px + var(--tabbar, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: 940px; margin-inline: auto; padding: 10px 12px 10px 18px; border: 1px solid var(--line2); border-radius: 15px; background: var(--s2); box-shadow: var(--shadow); }
-.bulk b { font-size: 14px; white-space: nowrap; }
-.bulk > [role="status"] { flex: 1; min-width: 0; font-size: 13px; color: var(--tx2); }
-.aboveDock { bottom: calc(98px + var(--tabbar, 0px)); }
-/* 浮着的批量条不盖住最后几行 */
-.page:has(.bulk) { padding-bottom: 72px; }
 
 /* ── 侧板里的一段 ── */
 dl.sheetStats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
@@ -85,13 +73,6 @@ dl.sheetStats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
   .works .shortText { flex: 1 0 100%; max-width: none; }
   .works .source { display: inline; }
   .works td:last-child { flex: 1 0 100%; }
-  .check { width: 36px; height: 44px; margin-left: -9px; }
   .marks button { height: 40px; }
-  .bulk { left: 8px; right: 8px; padding: 10px 12px; }
-  .bulk b { flex: 1 0 100%; }
-  .bulk > [role="status"]:empty { display: none; }
-  .bulk > [role="status"] { flex: 1 0 100%; order: -1; }
-  .aboveDock { bottom: calc(84px + var(--tabbar, 0px)); }
-  .page:has(.bulk) { padding-bottom: 130px; }
   dl.sheetStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

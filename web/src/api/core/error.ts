@@ -33,12 +33,15 @@ export interface ApiErrorBody {
 export class ApiError extends Error {
   readonly code: string;
   readonly traceId?: string;
+  /** 整个响应体: 个别错误码另带明细 (如「被别人改过」的是哪几项), 由认得它的调用方取 */
+  readonly body: ApiErrorBody;
 
   constructor(body: ApiErrorBody) {
     super(body.message);
     this.name = "ApiError";
     this.code = body.code;
     this.traceId = body.traceId;
+    this.body = body;
   }
 }
 

@@ -2,12 +2,14 @@
 
 /** 画质列表: 点一行打开侧板, 每行直接标; 勾选用来批量标。「少了一截」一栏把清晰度换成哪几集短了多少。窄屏一部一块。 */
 import { useEffect, useRef } from "react";
-import type { AdminQualityItem, AdminQualityPage } from "@/api/v2/generated/model";
+import type { AdminQualityItem, AdminQualityPage, AdminWorkRef } from "@/api/v2/generated/model";
 import { useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workKey } from "../adminPath";
 import { adminTypeName, durationText } from "../format";
 import { OpenWorkLink, useOpenHref, useRowLink } from "../OpenWorkLink";
+import selection from "../selection/Selection.module.css";
+import { SelectCheck } from "../selection/SelectCheck";
 import table from "../Table.module.css";
 import { TypeTag } from "../TypeTag";
 import { hiddenName, useHidden } from "../workName";
@@ -18,7 +20,7 @@ import s from "./Quality.module.css";
 
 interface Props {
   page: AdminQualityPage;
-  isSelected: (key: string) => boolean;
+  isSelected: (work: AdminWorkRef) => boolean;
   /** 勾上或去掉这几行 */
   onSelect: (items: AdminQualityItem[], on: boolean) => void;
 }
@@ -37,7 +39,7 @@ export function QualityTable({ page, isSelected, onSelect }: Props) {
 
   const short = page.state === "short";
   const selectableRows = page.items.filter((it) => selectionOf(it) !== null);
-  const allOn = selectableRows.length > 0 && selectableRows.every((it) => isSelected(workKey(it.work.mediaType, it.work.mediaId)));
+  const allOn = selectableRows.length > 0 && selectableRows.every((it) => isSelected(it.work));
   return (
     <div className={table.scroll}>
       <table className={cn(table.table, table.flush, table.stack, s.works)}>
@@ -45,7 +47,7 @@ export function QualityTable({ page, isSelected, onSelect }: Props) {
           <tr>
             <th>
               <span className={s.work}>
-                <Check label="选中这一页" checked={allOn} disabled={selectableRows.length === 0} onChange={(on) => onSelect(selectableRows, on)} />
+                <SelectCheck label="选中这一页" checked={allOn} disabled={selectableRows.length === 0} onChange={(on) => onSelect(selectableRows, on)} />
                 作品
               </span>
             </th>
@@ -65,7 +67,7 @@ export function QualityTable({ page, isSelected, onSelect }: Props) {
                 key={key}
                 item={item}
                 short={short}
-                selected={isSelected(key)}
+                selected={isSelected(item.work)}
                 onSelect={(on) => onSelect([item], on)}
                 onMarked={() => {
                   markedRow.current = i;
@@ -98,10 +100,10 @@ function Row({ item, short, selected, onSelect, onMarked }: RowProps) {
   const name = hidden ? hiddenName(work.mediaId) : work.title;
   const seconds = short ? q.normalSeconds : q.seconds;
   return (
-    <tr className={cn(table.linked, selected && s.selected)} onClick={rowLink(open(work.mediaType, work.mediaId), { scroll: false })}>
+    <tr className={cn(table.linked, selected && selection.selected)} onClick={rowLink(open(work.mediaType, work.mediaId), { scroll: false })}>
       <td>
         <div className={s.work}>
-          <Check label={`选中 ${name}`} checked={selected} disabled={!q.measured} onChange={onSelect} />
+          <SelectCheck label={`选中 ${name}`} checked={selected} disabled={!q.measured} onChange={onSelect} />
           <WorkThumb mediaType={work.mediaType} coverUrl={work.coverUrl} hidden={hidden} />
           <div>
             <OpenWorkLink mediaType={work.mediaType} mediaId={work.mediaId}>
@@ -138,13 +140,5 @@ function Row({ item, short, selected, onSelect, onMarked }: RowProps) {
         <MarkButtons work={work} quality={q} onMarked={onMarked} />
       </td>
     </tr>
-  );
-}
-
-function Check({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <label className={s.check}>
-      <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-    </label>
   );
 }

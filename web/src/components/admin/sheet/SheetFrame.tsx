@@ -14,6 +14,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export function SheetFrame({ label, opener, onClose, children }: { label: string; /** 打开它的链接的 data-work */ opener: string; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLElement>(null);
   const close = useRef<HTMLButtonElement>(null);
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
     close.current?.focus({ preventScroll: true });
@@ -27,6 +28,8 @@ export function SheetFrame({ label, opener, onClose, children }: { label: string
   // 挂在 document 上: 侧板里的按钮点完可能就消失了 (如「显示私密作品」), 焦点落到页面上时 Esc 与 Tab 也要管用
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 上面还压着一个对话框 (「有没保存的改动」): 按键归它
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") return onClose();
       if (e.key !== "Tab" || !panel.current) return;
       const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -41,7 +44,8 @@ export function SheetFrame({ label, opener, onClose, children }: { label: string
   }, [onClose]);
 
   return (
-    <div className={s.scrim} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    // 按下与松开都在外面才算点外面: 在输入框里拖着选字、松手时出了侧板的不算
+    <div className={s.scrim} onPointerDown={(e) => (pressedOutside.current = e.target === e.currentTarget)} onClick={(e) => e.target === e.currentTarget && pressedOutside.current && onClose()}>
       {/* tabIndex -1: 点在侧板的空白处, 焦点仍留在里面 */}
       <section ref={panel} className={s.sheet} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
         <button ref={close} type="button" className={s.close} onClick={onClose} aria-label="关闭">
