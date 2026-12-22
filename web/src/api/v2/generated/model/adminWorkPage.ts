@@ -33,5 +33,7 @@ export interface AdminWorkPage {
   tag?: AdminTag;
   /** 按 watched 筛时没有参与的类型 (不记播放历史, 说不出有没有人看过)。没按 watched 筛时为空。 */
   unrecordedTypes: MediaType[];
+  /** saveAdminWorks 一次最多几部 */
+  editLimit: number;
   items: AdminWork[];
 }

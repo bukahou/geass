@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
+
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // Config 是 media 服务的运行时配置。
@@ -40,9 +42,10 @@ type Config struct {
 	Cache string `env:"GEASS_MEDIA_CACHE" envDefault:"noop"`
 	// CacheTTL: 缓存条目存活时长。
 	// ⚠️ 这是【兜底】而非保鲜手段 —— 入库脚本直连 TiDB 写库、不经过本服务,
-	// 所以没有主动失效通路; 新内容即时可见靠管理端点手动刷新。正因如此 TTL 可以设长,
+	// 所以没有主动失效通路; 新内容即时可见靠管理端点手动刷新 (在后台改资料时由 admin 服务顺手清)。正因如此 TTL 可以设长,
 	// 把绝大多数请求挡在 TiDB 之外。
-	CacheTTL time.Duration `env:"GEASS_MEDIA_CACHE_TTL" envDefault:"12h"`
+	// 没设时用 cache.DefaultTTL。
+	CacheTTL time.Duration `env:"GEASS_MEDIA_CACHE_TTL"`
 
 	// 仅 Cache=redis 时用
 	RedisURL string `env:"GEASS_MEDIA_REDIS_URL" envDefault:"redis://localhost:6379/0"`
@@ -58,7 +61,7 @@ type Config struct {
 // 失败场景: required 字段缺失 / 字段类型不匹配 (如 int 字段传非数字)。
 // 返回 error 让 main.go 在启动期立刻失败 (fail fast), 不要让无效配置进入运行时。
 func LoadConfig() (Config, error) {
-	cfg := Config{}
+	cfg := Config{CacheTTL: cache.DefaultTTL}
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, fmt.Errorf("解析 media 配置失败: %w", err)
 	}

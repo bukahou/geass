@@ -370,9 +370,8 @@ func TestDB_标记_后一个等前一个(t *testing.T) {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	err = first.repo.inTransaction(context.Background(), func(tx *Repository) error {
-		batch := operationBatch{ID: binuuid.MustNew(), Actor: markActor, Action: qualityMarkAction}
-		if err := tx.applyQualityMark(context.Background(), &batch, markAccepted, []workRef{ref}, works, first.now); err != nil {
+	_, err = first.repo.runOperation(context.Background(), markActor, qualityMarkAction, func(tx *Repository, batch *operationBatch) error {
+		if err := tx.applyQualityMark(context.Background(), batch, markAccepted, []workRef{ref}, works, first.now); err != nil {
 			return err
 		}
 		go func() {
@@ -423,7 +422,7 @@ func TestDB_标记_账号没有写权限(t *testing.T) {
 	if _, page := listQuality(t, reader, QualityQuery{}); page.Total == 0 {
 		t.Fatal("对照失效: 只读账号应看得到画质页")
 	}
-	api := NewAPI(nil, nil, nil, reader)
+	api := NewAPI(nil, nil, nil, reader, nil)
 	req := markRequest(adminv1.QualityMark_QUALITY_MARK_REPLACE, "av", 1)
 	if _, err := api.SetQualityMarks(context.Background(), req); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "没有写权限") {
 		t.Errorf("应回 FailedPrecondition 并说清没有写权限, 实际 %v", err)
@@ -443,7 +442,7 @@ func markRequest(mark adminv1.QualityMark, mediaType string, id int64) *connect.
 func TestQualityAPI_拒绝(t *testing.T) {
 	ctx := context.Background()
 	for _, perms := range []string{"", "content:adult", "content:manage"} {
-		api := NewAPI(nil, nil, nil, nil)
+		api := NewAPI(nil, nil, nil, nil, nil)
 		calls := map[string]error{}
 		_, calls["列表"] = api.ListQuality(ctx, withPerms(&adminv1.ListQualityRequest{}, perms))
 		_, calls["选中全部"] = api.ListQualitySelection(ctx, withPerms(&adminv1.ListQualitySelectionRequest{}, perms))
@@ -454,7 +453,7 @@ func TestQualityAPI_拒绝(t *testing.T) {
 			}
 		}
 	}
-	api := NewAPI(nil, nil, nil, NewQualityService(nil, nil))
+	api := NewAPI(nil, nil, nil, NewQualityService(nil, nil), nil)
 	noUser := markRequest(adminv1.QualityMark_QUALITY_MARK_REPLACE, "av", 1)
 	noUser.Header().Del(identity.HeaderUserID)
 	if _, err := api.SetQualityMarks(ctx, noUser); connect.CodeOf(err) != connect.CodeUnauthenticated {

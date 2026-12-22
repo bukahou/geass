@@ -3,7 +3,6 @@ package admin
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -11,19 +10,13 @@ import (
 	"time"
 
 	"github.com/bukahou/geass/pkg/binuuid"
-	"github.com/bukahou/geass/pkg/gormdb"
 )
 
 const (
-	qualityMarkLimit    = 500             // 一次最多标多少部; 随画质页下发
-	qualityMarkedBy     = "admin_console" // media_issues.detected_by; 具体是谁在 admin_operations 里
-	qualityMarkAction   = "quality.mark"
-	qualityMarkAttempts = 3 // 与别的事务撞上时, 一共试几次
-	refusedWorksListed  = 5 // 标不了的作品最多点名几部
+	qualityMarkLimit  = 500             // 一次最多标多少部; 随画质页下发
+	qualityMarkedBy   = "admin_console" // media_issues.detected_by; 具体是谁在 admin_operations 里
+	qualityMarkAction = "quality.mark"
 )
-
-// ErrWriteDenied 后台连数据库的账号不能写。
-var ErrWriteDenied = errors.New("没有保存: 后台连数据库的账号没有写权限")
 
 // MarkResult 标了多少部。
 type MarkResult struct{ Changed, Unchanged int32 }
@@ -53,28 +46,14 @@ func (s *QualityService) SetMarks(ctx context.Context, actor binuuid.ID, mark qu
 	if err != nil {
 		return MarkResult{}, err
 	}
-	operationID, err := binuuid.New()
-	if err != nil {
-		return MarkResult{}, fmt.Errorf("生成操作编号失败: %w", err)
-	}
-	batch := operationBatch{ID: operationID, Actor: actor, Action: qualityMarkAction}
-
-	for attempt := 1; ; attempt++ {
-		batch.Targets = nil
-		err = s.repo.inTransaction(ctx, func(tx *Repository) error { return tx.applyQualityMark(ctx, &batch, mark, refs, works, s.now) })
-		if err == nil || attempt == qualityMarkAttempts || !gormdb.IsTransactionConflict(err) {
-			break
-		}
-	}
-	if gormdb.IsWriteDenied(err) {
-		slog.ErrorContext(ctx, "画质标记没有保存: 连库账号没有写权限", "err", err)
-		return MarkResult{}, ErrWriteDenied
-	}
+	batch, err := s.repo.runOperation(ctx, actor, qualityMarkAction, func(tx *Repository, batch *operationBatch) error {
+		return tx.applyQualityMark(ctx, batch, mark, refs, works, s.now)
+	})
 	if err != nil {
 		return MarkResult{}, err
 	}
 	changed := len(batch.Targets)
-	slog.InfoContext(ctx, "画质标记已保存", "operation_id", operationID, "mark", mark, "changed", changed, "unchanged", len(refs)-changed)
+	slog.InfoContext(ctx, "画质标记已保存", "operation_id", batch.ID, "mark", mark, "changed", changed, "unchanged", len(refs)-changed)
 	return MarkResult{Changed: int32(changed), Unchanged: int32(len(refs) - changed)}, nil
 }
 
@@ -108,11 +87,7 @@ func (s *QualityService) markable(ctx context.Context, refs []workRef, mark qual
 	if len(refused) == 0 {
 		return works, nil
 	}
-	text := strings.Join(refused[:min(len(refused), refusedWorksListed)], "；")
-	if more := len(refused) - refusedWorksListed; more > 0 {
-		text += fmt.Sprintf("；还有 %d 部", more)
-	}
-	return nil, invalidQueryError("一部都没有标：" + text)
+	return nil, invalidQueryError("一部都没有标：" + nameRefused(refused))
 }
 
 // applyQualityMark 在事务里把 refs 都改成 mark, 改到的作品记进 batch。
@@ -122,8 +97,7 @@ func (r *Repository) applyQualityMark(ctx context.Context, batch *operationBatch
 	if err := r.holdQualityMarks(ctx, refs, holder, now()); err != nil {
 		return err
 	}
-	// 占住之后才取时间: 等过别人的话, 记下的时间要在那个人之后, 操作记录按时间排才接得上
-	batch.At = now()
+	batch.At = now()                           // 占住之后才取 (见 runOperation)
 	markedAt := batch.At.Truncate(time.Second) // 列只存到秒; 不先截掉, 库会四舍五入到下一秒
 	rows, err := r.listQualityIssues(ctx, refs, true)
 	if err != nil {
@@ -165,8 +139,5 @@ func (r *Repository) applyQualityMark(ctx context.Context, batch *operationBatch
 			drop = append(drop, row.ID)
 		}
 	}
-	if err := r.replaceQualityIssues(ctx, drop, add, markedAt); err != nil {
-		return err
-	}
-	return recordOperation(ctx, r.db, *batch)
+	return r.replaceQualityIssues(ctx, drop, add, markedAt)
 }

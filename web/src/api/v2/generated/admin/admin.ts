@@ -10,22 +10,30 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AdminBulkEdit,
+  AdminBulkForm,
+  AdminBulkFormRequest,
   AdminOverview,
   AdminQualityMarkRequest,
   AdminQualityMarkResult,
   AdminQualityPage,
   AdminQualitySelection,
+  AdminSaveResult,
   AdminShell,
   AdminTagLibrary,
   AdminUserPage,
   AdminWatchReport,
   AdminWorkDetail,
+  AdminWorkEdit,
+  AdminWorkForm,
   AdminWorkPage,
+  AdminWorkSelection,
   GetAdminTagLibraryParams,
   GetAdminWatchReportParams,
   ListAdminQualityParams,
   ListAdminQualitySelectionParams,
   ListAdminUsersParams,
+  ListAdminWorkSelectionParams,
   ListAdminWorksParams,
   MediaType,
   UpdateUserStatusBody
@@ -89,6 +97,49 @@ export const listAdminWorks = (
       options);
     }
   /**
+ * ⇒ admin.SaveWorks。整批在一个事务里: 有一部不在片库、标签不在这一类的标签库、字段不能批量填就 400, 一部都不改, message 里写明是哪几部。
+ * 已经是那样的不算改。409 = 要盖掉已有内容时, 现在已经填了的部数与 fill.filled 不同 (这期间有人改过), 一部都不改。
+ * 412 = 后台连数据库的账号没有写权限, 一部都没改。
+ * @summary 给同一类的一批作品加标签、去标签、填一个字段
+ */
+export const saveAdminWorks = (
+    adminBulkEdit: AdminBulkEdit,
+ options?: SecondParameter<typeof orvalMutator<AdminSaveResult>>,) => {
+      return orvalMutator<AdminSaveResult>(
+      {url: `/api/v2/admin/works`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: adminBulkEdit
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListWorkSelection。条件同 listAdminWorks, 不分页, 次序与一页页翻过去相同。只有类型和编号, 没有标题。
+ * @summary 作品页符合条件的全部作品 (选中全部 / 逐个补资料)
+ */
+export const listAdminWorkSelection = (
+    params?: ListAdminWorkSelectionParams,
+ options?: SecondParameter<typeof orvalMutator<AdminWorkSelection>>,) => {
+      return orvalMutator<AdminWorkSelection>(
+      {url: `/api/v2/admin/works/selection`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetBulkForm。有不在片库的作品就 400, message 里写明是哪几部。
+ * @summary 批量改的表单 (只读; 编号多, 所以用 POST)
+ */
+export const getAdminBulkForm = (
+    adminBulkFormRequest: AdminBulkFormRequest,
+ options?: SecondParameter<typeof orvalMutator<AdminBulkForm>>,) => {
+      return orvalMutator<AdminBulkForm>(
+      {url: `/api/v2/admin/works/bulk-form`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adminBulkFormRequest
+    },
+      options);
+    }
+  /**
  * ⇒ admin.GetWork。
  * @summary 后台作品详情 (侧板)
  */
@@ -98,6 +149,37 @@ export const getAdminWork = (
  options?: SecondParameter<typeof orvalMutator<AdminWorkDetail>>,) => {
       return orvalMutator<AdminWorkDetail>(
       {url: `/api/v2/admin/works/${mediaType}/${mediaId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.SaveWork。只带改了的字段, 每个带改的人看到的原值。在一个事务里, 有一项不成立就一项都不改:
+ * 400 = 写错了 (message 点名是哪一项), 或带了不能在这里改的字段; 409 = 有字段被别人改过 (见 conflicts), 或撞上不许重复的名字;
+ * 412 = 后台连数据库的账号没有写权限。改成与现在相同的不算改。
+ * @summary 改一部作品的资料与标签
+ */
+export const saveAdminWork = (
+    mediaType: MediaType,
+    mediaId: number,
+    adminWorkEdit: AdminWorkEdit,
+ options?: SecondParameter<typeof orvalMutator<AdminSaveResult>>,) => {
+      return orvalMutator<AdminSaveResult>(
+      {url: `/api/v2/admin/works/${mediaType}/${mediaId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: adminWorkEdit
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetWorkForm。能改哪些字段、什么形式、多长、能不能空都由后端给。
+ * @summary 改一部作品的表单
+ */
+export const getAdminWorkForm = (
+    mediaType: MediaType,
+    mediaId: number,
+ options?: SecondParameter<typeof orvalMutator<AdminWorkForm>>,) => {
+      return orvalMutator<AdminWorkForm>(
+      {url: `/api/v2/admin/works/${mediaType}/${mediaId}/form`, method: 'GET'
     },
       options);
     }
@@ -220,7 +302,12 @@ export const updateUserStatus = (
 export type GetAdminWatchReportResult = NonNullable<Awaited<ReturnType<typeof getAdminWatchReport>>>
 export type GetAdminShellResult = NonNullable<Awaited<ReturnType<typeof getAdminShell>>>
 export type ListAdminWorksResult = NonNullable<Awaited<ReturnType<typeof listAdminWorks>>>
+export type SaveAdminWorksResult = NonNullable<Awaited<ReturnType<typeof saveAdminWorks>>>
+export type ListAdminWorkSelectionResult = NonNullable<Awaited<ReturnType<typeof listAdminWorkSelection>>>
+export type GetAdminBulkFormResult = NonNullable<Awaited<ReturnType<typeof getAdminBulkForm>>>
 export type GetAdminWorkResult = NonNullable<Awaited<ReturnType<typeof getAdminWork>>>
+export type SaveAdminWorkResult = NonNullable<Awaited<ReturnType<typeof saveAdminWork>>>
+export type GetAdminWorkFormResult = NonNullable<Awaited<ReturnType<typeof getAdminWorkForm>>>
 export type ListAdminQualityResult = NonNullable<Awaited<ReturnType<typeof listAdminQuality>>>
 export type ListAdminQualitySelectionResult = NonNullable<Awaited<ReturnType<typeof listAdminQualitySelection>>>
 export type SetAdminQualityMarksResult = NonNullable<Awaited<ReturnType<typeof setAdminQualityMarks>>>

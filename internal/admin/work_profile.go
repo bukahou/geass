@@ -16,7 +16,7 @@ type workProfile struct {
 	Search []string
 	// SearchExtra: 不在媒体表上的搜索条件, 恰好一个占位符。
 	SearchExtra string
-	// Facts: 侧板「资料」的各行, 按显示顺序。
+	// Facts: 侧板「资料」的各行, 按显示顺序。能在后台改的用 fieldFact (叫法、选项的中文都来自字段清单), 其余在这里写。
 	Facts []workFact
 }
 
@@ -27,8 +27,8 @@ type workFact struct {
 	Expr string
 	// Unit: 跟在值后面的单位。
 	Unit string
-	// Names: 库里的枚举值 → 叫法; 不在表里的原样显示。
-	Names map[string]string
+	// Display: 库里的值怎么显示; nil = 原样。
+	Display func(value string) string
 }
 
 func textFact(label, col string) workFact {
@@ -40,52 +40,32 @@ func numberFact(label, col, unit string) workFact {
 	return workFact{Label: label, Expr: fmt.Sprintf("CAST(NULLIF(m.`%s`,0) AS CHAR)", col), Unit: unit}
 }
 
-func dateFact(label, col string) workFact {
-	return workFact{Label: label, Expr: fmt.Sprintf("DATE_FORMAT(m.`%s`,'%%Y-%%m-%%d')", col)}
-}
-
-func enumFact(label, col string, names map[string]string) workFact {
-	f := textFact(label, col)
-	f.Names = names
-	return f
-}
-
-var (
-	animeTypeNames = map[string]string{"TV": "TV", "Movie": "剧场版", "OVA": "OVA", "ONA": "ONA", "Special": "特别篇"}
-	albumTypeNames = map[string]string{"album": "专辑", "ep": "EP", "single": "单曲", "compilation": "合辑", "soundtrack": "原声", "other": "其他"}
-	voiceTypeNames = map[string]string{"audio_drama": "音声剧", "hanmai": "喊麦"}
-)
-
-// albumDateExpr 专辑的发行日期可能只知道到年或到月 (date_precision), 不补成 1 月 1 日。
-const albumDateExpr = "CASE m.date_precision WHEN 'year' THEN DATE_FORMAT(m.release_date,'%Y')" +
-	" WHEN 'month' THEN DATE_FORMAT(m.release_date,'%Y-%m') ELSE DATE_FORMAT(m.release_date,'%Y-%m-%d') END"
-
 var workProfiles = map[string]workProfile{
 	"anime": {
 		Byline: "studio", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"title_jp", "title_en", "studio", "director"},
 		Facts: []workFact{
-			textFact("日文名", "title_jp"), textFact("英文名", "title_en"), enumFact("形式", "anime_type", animeTypeNames),
-			textFact("制作公司", "studio"), textFact("导演", "director"), numberFact("集数", "total_episodes", "集"),
-			dateFact("首播", "release_date"), textFact("季度", "season"), numberFact("站外评分", "rating", ""),
+			fieldFact("anime", "title_jp"), fieldFact("anime", "title_en"), fieldFact("anime", "anime_type"),
+			fieldFact("anime", "studio"), fieldFact("anime", "director"), numberFact("集数", "total_episodes", "集"),
+			fieldFact("anime", "release_date"), fieldFact("anime", "season"), numberFact("站外评分", "rating", ""),
 		},
 	},
 	"movie": {
 		Byline: "director",
 		Search: []string{"title_original", "director", "writers", "actors"},
 		Facts: []workFact{
-			textFact("原名", "title_original"), textFact("宣传语", "tagline"), textFact("导演", "director"),
-			textFact("编剧", "writers"), textFact("演员", "actors"), textFact("国家", "country"), textFact("语言", "language"),
-			numberFact("片长", "runtime", "分钟"), dateFact("上映", "release_date"), numberFact("站外评分", "rating", ""),
+			fieldFact("movie", "title_original"), fieldFact("movie", "tagline"), fieldFact("movie", "director"),
+			fieldFact("movie", "writers"), fieldFact("movie", "actors"), fieldFact("movie", "country"), fieldFact("movie", "language"),
+			numberFact("片长", "runtime", "分钟"), fieldFact("movie", "release_date"), numberFact("站外评分", "rating", ""),
 		},
 	},
 	"drama": {
 		Byline: "director", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"title_original", "director", "actors"},
 		Facts: []workFact{
-			textFact("原名", "title_original"), textFact("分类", "drama_type"), textFact("导演", "director"),
-			textFact("演员", "actors"), textFact("国家", "country"), numberFact("集数", "total_episodes", "集"),
-			dateFact("首播", "release_date"), dateFact("完结", "end_date"), numberFact("站外评分", "rating", ""),
+			fieldFact("drama", "title_original"), fieldFact("drama", "drama_type"), fieldFact("drama", "director"),
+			fieldFact("drama", "actors"), fieldFact("drama", "country"), numberFact("集数", "total_episodes", "集"),
+			fieldFact("drama", "release_date"), fieldFact("drama", "end_date"), numberFact("站外评分", "rating", ""),
 		},
 	},
 	"album": {
@@ -93,47 +73,47 @@ var workProfiles = map[string]workProfile{
 		Search:      []string{"artist_display"},
 		SearchExtra: "EXISTS (SELECT 1 FROM music_artist artist WHERE artist.id = m.primary_artist_id AND " + ciText("artist.aliases") + " LIKE ?)",
 		Facts: []workFact{
-			textFact("歌手", "artist_display"), enumFact("形式", "album_type", albumTypeNames), textFact("分类", "category"),
-			numberFact("曲目", "track_count", "首"), {Label: "发行", Expr: albumDateExpr},
+			textFact("歌手", "artist_display"), fieldFact("album", "album_type"), fieldFact("album", "category"),
+			numberFact("曲目", "track_count", "首"), fieldFact("album", "release_date"),
 		},
 	},
 	"av": {
 		Byline: "actress", Code: "code",
 		Search: []string{"code", "dmm_cid", "title_en", "actress", "maker", "label", "series", "director"},
 		Facts: []workFact{
-			textFact("番号", "code"), textFact("英文标题", "title_en"), textFact("演员", "actress"), textFact("片商", "maker"),
-			textFact("厂牌", "label"), textFact("系列", "series"), textFact("导演", "director"), dateFact("发行", "release_date"),
+			textFact("番号", "code"), fieldFact("av", "title_en"), fieldFact("av", "actress"), fieldFact("av", "maker"),
+			fieldFact("av", "label"), fieldFact("av", "series"), fieldFact("av", "director"), fieldFact("av", "release_date"),
 		},
 	},
 	"ura_anime": {
 		Byline: "maker",
 		Search: []string{"dmm_cid", "maker", "label", "series"},
 		Facts: []workFact{
-			textFact("制作", "maker"), textFact("厂牌", "label"), textFact("系列", "series"), textFact("第几卷", "volume"),
-			dateFact("发行", "release_date"), textFact("FANZA 编号", "dmm_cid"),
+			fieldFact("ura_anime", "maker"), fieldFact("ura_anime", "label"), fieldFact("ura_anime", "series"), fieldFact("ura_anime", "volume"),
+			fieldFact("ura_anime", "release_date"), textFact("FANZA 编号", "dmm_cid"),
 		},
 	},
 	"threed": {
 		Byline: "studio", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"dmm_cid", "studio", "series"},
 		Facts: []workFact{
-			textFact("社团", "studio"), textFact("系列", "series"), textFact("第几卷", "volume"), numberFact("集数", "total_episodes", "集"),
-			dateFact("发行", "release_date"), textFact("FANZA 编号", "dmm_cid"),
+			fieldFact("threed", "studio"), fieldFact("threed", "series"), fieldFact("threed", "volume"), numberFact("集数", "total_episodes", "集"),
+			fieldFact("threed", "release_date"), textFact("FANZA 编号", "dmm_cid"),
 		},
 	},
 	"clip": {
 		Byline: "maker", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"maker", "actors"},
 		Facts: []workFact{
-			textFact("出品", "maker"), textFact("演员", "actors"), numberFact("集数", "total_episodes", "集"), dateFact("发行", "release_date"),
+			fieldFact("clip", "maker"), fieldFact("clip", "actors"), numberFact("集数", "total_episodes", "集"), fieldFact("clip", "release_date"),
 		},
 	},
 	"voice": {
 		Byline: "author",
 		Search: []string{"studio", "series", "author", "source_code"},
 		Facts: []workFact{
-			textFact("出品方", "studio"), textFact("第几季", "season"), textFact("系列", "series"), textFact("第几集", "episode_no"),
-			textFact("作者", "author"), enumFact("形式", "voice_type", voiceTypeNames),
+			fieldFact("voice", "studio"), fieldFact("voice", "season"), fieldFact("voice", "series"), fieldFact("voice", "episode_no"),
+			fieldFact("voice", "author"), fieldFact("voice", "voice_type"),
 		},
 	},
 }

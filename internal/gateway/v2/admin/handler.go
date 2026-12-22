@@ -1,5 +1,5 @@
 // Package admin 实现 API v2 的管理端点: 人员管理 (handler.go, 下游 user 服务)
-// 与主站后台的各页 (report_handler.go 总览 / 观看, works_handler.go 作品 / 标签, quality_handler.go 画质; 下游 admin 服务)。
+// 与主站后台的各页 (report_handler.go 总览 / 观看, works_handler.go 作品 / 标签, work_edit_handler.go 改资料, quality_handler.go 画质; 下游 admin 服务)。
 //
 // ⭐ 人员管理做 v2 原生端点, ⛔ 不把 v1 的 /api/admin/users* 镜像进 v2 契约
 // (v1 已冻结、预定下线; 镜像等于让 v2 认领一批要删的端点)。
