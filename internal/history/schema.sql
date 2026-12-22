@@ -1,9 +1,11 @@
 -- history 表: 用户播放历史
 --
 -- 关键约束:
---   - 一集一行: (user_id, media_type, media_id, episode) 业务上唯一, 所有类型都一样
+--   - 一集一行: (user_id, media_type, media_id, episode) 唯一, 所有类型都一样,
+--     由唯一键 uk_history_user_media_episode 保证 (并发写同一集时, 后到的变成更新)
 --   - 单集资源与未带集号的请求 episode = 1
---   - 没有 UNIQUE 约束, 业务层做 dedup ("先按集 SELECT 再 INSERT/UPDATE")
+--   - ⚠️ episode 允许 NULL, 而唯一键不管 NULL: 写 NULL 就绕过了这条约束 (服务不会写 NULL)
+--   - 写入语句在没有这个键的库上也能工作, 只是不防并发 (先加键还是先上代码都不会出错)
 --   - 作品级视图 (列表、作品进度) 取该作品 played_at 最近的那一行
 --
 -- 字段说明:
@@ -36,6 +38,7 @@ CREATE TABLE IF NOT EXISTS `history` (
   `duration` int DEFAULT '0' COMMENT '总时长(秒)',
   `played_at` datetime DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_history_user_media_episode` (`user_id`,`media_type`,`media_id`,`episode`),
   KEY `idx_user` (`user_id`),
   KEY `idx_type` (`media_type`),
   KEY `idx_time` (`played_at`)

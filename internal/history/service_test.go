@@ -129,7 +129,31 @@ func (m *memRepo) GetByUserMediaEpisode(_ context.Context, userID binuuid.ID, me
 	return nil, gorm.ErrRecordNotFound
 }
 
-func (m *memRepo) Insert(_ context.Context, h *History) error {
+// find 按唯一键找行 (假实现等同「有唯一键」的库)。
+func (m *memRepo) find(h *History) *History {
+	for _, r := range m.rows {
+		if r.UserID == h.UserID && r.MediaType == h.MediaType && r.MediaID == h.MediaID && r.Episode == h.Episode {
+			return r
+		}
+	}
+	return nil
+}
+
+func (m *memRepo) InsertPlay(ctx context.Context, h *History) error {
+	if r := m.find(h); r != nil {
+		return m.TouchPlayedAtByID(ctx, r.ID)
+	}
+	return m.insert(h)
+}
+
+func (m *memRepo) InsertProgress(ctx context.Context, h *History) error {
+	if r := m.find(h); r != nil {
+		return m.UpdateProgressByID(ctx, r.ID, h.WatchDuration, h.TotalDuration, h.ProgressPercent, h.IsCompleted)
+	}
+	return m.insert(h)
+}
+
+func (m *memRepo) insert(h *History) error {
 	m.nextID++
 	c := *h
 	c.ID = m.nextID
@@ -137,7 +161,6 @@ func (m *memRepo) Insert(_ context.Context, h *History) error {
 		c.PlayedAt = m.tick()
 	}
 	m.rows = append(m.rows, &c)
-	h.ID = c.ID
 	return nil
 }
 
