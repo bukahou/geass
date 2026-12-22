@@ -11,9 +11,12 @@ type Config struct {
 	// 监听地址, 含端口前缀 ":"
 	GRPCPort string `env:"GEASS_ADMIN_GRPC_PORT" envDefault:":9006"`
 
-	// ⚠️ 必须配【只读】用户的 DSN (2cY2sL4hfhPQ2KV.geass_admin_ro, 仅 SELECT)。
-	// Phase 1 的 admin 物理上不该写得了 DB —— 这是比代码纪律更硬的保险。
+	// 本服务只发 SELECT。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底。
 	DBDSN string `env:"GEASS_ADMIN_DB_DSN,required"`
+
+	// 媒体 CDN 的地址, 用来把库里存的相对封面路径拼成完整地址。
+	// 与 media 服务是同一个变量: 两个服务给出的封面地址必须一致。没有默认值, 缺了启动失败。
+	MediaCDNBaseURL string `env:"GEASS_MEDIA_CDN_BASE_URL,required,notEmpty"`
 
 	// ServerKind 选择 HTTP server 实现。
 	ServerKind string `env:"GEASS_ADMIN_SERVER_KIND" envDefault:"nethttp"`

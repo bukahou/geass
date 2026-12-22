@@ -2388,6 +2388,47 @@ paths:
   #   不是这里的业务规则; 后端只保证调用者有 user:manage、权限值在白名单内。
   # ⛔ 没有「整体覆盖权限列表」: 授予与撤销各是一次可审计的写 (granted_at / granted_by)。
   # ==========================================================================
+  # ---- 主站后台: 一页一个接口, 返回可直接显示的最终形态 ----
+  # 只看 user:manage (或 *), ⛔ 不另看 content:adult: 能进后台的人看得到全部作品, 私密作品带 private 标记,
+  #   标题与封面照常给 —— 遮不遮是客户端的显示开关。
+  # 「天」按 +09:00 切。观看时长来自实际观看的秒数, 不是播放历史的条数。
+  /api/v2/admin/overview:
+    get:
+      operationId: getAdminOverview
+      tags: [admin]
+      summary: 后台总览页
+      description: ⇒ admin.GetOverview。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOverview' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/watch-report:
+    get:
+      operationId: getAdminWatchReport
+      tags: [admin]
+      summary: 后台观看页
+      description: ⇒ admin.GetWatchReport。
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: 看近几天。取值来自响应的 dayOptions, 其余 400; 不传用默认 (dayOptions 的第一个)。
+          schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWatchReport' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/admin/users:
     get:
       operationId: listAdminUsers
@@ -4820,6 +4861,186 @@ components:
           items: { $ref: '#/components/schemas/AdminUser' }
         total: { type: integer, format: int64, description: 符合过滤条件的总数 }
         nextCursor: { type: string, description: 没有下一页时省略 }
+
+    # ---- 主站后台 ----
+    AdminOverview:
+      type: object
+      required: [generatedAt, watch, library, gaps, failedLogins, recentWatches, recentAdditions, libraryTypes]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        watch: { $ref: '#/components/schemas/AdminWatchSummary' }
+        library: { $ref: '#/components/schemas/AdminLibrarySummary' }
+        gaps:
+          type: array
+          description: 资料缺口。固定四项 (标签 / 简介 / 发行日期 / 封面), 没有缺口的那项 total = 0。
+          items: { $ref: '#/components/schemas/AdminMetadataGap' }
+        failedLogins: { $ref: '#/components/schemas/AdminFailedLogins' }
+        recentWatches:
+          type: array
+          items: { $ref: '#/components/schemas/AdminWatchedWork' }
+        recentAdditions:
+          type: array
+          description: 最近入库, 新的在前。只列公开片库的作品。
+          items: { $ref: '#/components/schemas/AdminAddedWork' }
+        libraryTypes: { $ref: '#/components/schemas/AdminLibraryTypes' }
+    AdminWatchSummary:
+      type: object
+      required: [todaySeconds, last7DaysSeconds, previous7DaysSeconds, last30DaysSeconds, watchedDays, days]
+      properties:
+        todaySeconds: { type: integer, format: int64 }
+        last7DaysSeconds: { type: integer, format: int64, description: 含今天 }
+        previous7DaysSeconds: { type: integer, format: int64, description: 再往前的 7 天 }
+        last30DaysSeconds: { type: integer, format: int64, description: 含今天 }
+        watchedDays: { type: integer, format: int32, description: 近 30 天里有人看的天数 }
+        days:
+          type: array
+          description: 近 30 天, 从旧到新。没人看的日子也在。
+          items: { $ref: '#/components/schemas/AdminWatchDay' }
+    AdminWatchDay:
+      type: object
+      required: [date, publicSeconds, privateSeconds]
+      properties:
+        date: { type: string, format: date }
+        publicSeconds: { type: integer, format: int64, description: 公开片库 }
+        privateSeconds: { type: integer, format: int64, description: 私密空间 }
+    AdminLibrarySummary:
+      type: object
+      required: [total, addedThisMonth]
+      properties:
+        total: { type: integer, format: int64, description: 全部作品数 (公开与私密) }
+        addedThisMonth: { type: integer, format: int64 }
+    AdminMetadataField:
+      type: string
+      enum: [tags, description, releaseDate, cover]
+    AdminMetadataGap:
+      type: object
+      required: [field, total, byType]
+      properties:
+        field: { $ref: '#/components/schemas/AdminMetadataField' }
+        total: { type: integer, format: int64, description: 缺这一项的作品数。没有这一项可填的类型不算 }
+        byType:
+          type: array
+          description: 只列有缺口的类型, 从多到少
+          items: { $ref: '#/components/schemas/AdminTypeCount' }
+    AdminTypeCount:
+      type: object
+      required: [mediaType, count]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        count: { type: integer, format: int64 }
+    AdminFailedLogins:
+      type: object
+      required: [windowDays, count]
+      properties:
+        windowDays: { type: integer, format: int32 }
+        count: { type: integer, format: int64, description: 已有账号的登录失败次数。用户名不存在的尝试不在内 }
+    AdminWatchedWork:
+      type: object
+      required: [mediaType, mediaId, private, coverUrl, userName, seconds, watchedAt]
+      description: 一条观看。同一天、同一个人、同一部作品合成一条。
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId: { type: integer, format: int64 }
+        private: { type: boolean, description: 是不是私密作品 }
+        title: { type: string, description: 作品已不在片库时没有这个字段 }
+        coverUrl: { type: string, description: 完整地址。空串 = 没有封面 }
+        userName: { type: string, description: 显示名。没设过就是用户名 }
+        seconds: { type: integer, format: int64, description: 当天一共看了多久 }
+        watchedAt: { type: string, format: date-time, description: 当天最后一段的开始时刻 }
+    AdminAddedWork:
+      type: object
+      required: [mediaType, mediaId, title, coverUrl, addedAt]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId: { type: integer, format: int64 }
+        title: { type: string }
+        coverUrl: { type: string, description: 完整地址。空串 = 没有封面 }
+        addedAt: { type: string, format: date-time }
+    AdminLibraryTypes:
+      type: object
+      required: [windowDays, items]
+      properties:
+        windowDays: { type: integer, format: int32, description: watchedSeconds 统计近几天 }
+        items:
+          type: array
+          description: 每类一行, 一部都没有的类型也在。公开的在前。
+          items: { $ref: '#/components/schemas/AdminLibraryType' }
+    AdminLibraryType:
+      type: object
+      required: [mediaType, private, total, favorites, watchedSeconds]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        private: { type: boolean }
+        total: { type: integer, format: int64 }
+        watched: { $ref: '#/components/schemas/AdminWatchedShare' }
+        favorites: { type: integer, format: int64 }
+        watchedSeconds: { type: integer, format: int64 }
+        latestAddedAt: { type: string, format: date-time, description: 一部都没有时没有这个字段 }
+    AdminWatchedShare:
+      type: object
+      description: 这一类里看过多少。不记播放历史的类型 (音乐) 没有这个字段。
+      required: [count, ratio]
+      properties:
+        count: { type: integer, format: int64, description: 有人看过的作品数 }
+        ratio: { type: number, format: double, description: count / total (0–1)。一部都没有时是 0 }
+    AdminWatchReport:
+      type: object
+      required: [generatedAt, days, dayOptions, totalSeconds, trend, hours, completion, recentWatches, libraryTypes]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        days: { type: integer, format: int32, description: 这份数据是近几天的 }
+        dayOptions:
+          type: array
+          description: 可选的天数, 从小到大
+          items: { type: integer, format: int32 }
+        totalSeconds: { type: integer, format: int64 }
+        trend:
+          type: array
+          description: 每天一项, 从旧到新。没人看的日子也在。
+          items: { $ref: '#/components/schemas/AdminWatchDay' }
+        hours:
+          type: object
+          required: [windowDays, items]
+          properties:
+            windowDays: { type: integer, format: int32, description: 累计近几天 (与 days 无关) }
+            items:
+              type: array
+              description: 固定 24 项, 从 0 点到 23 点
+              items: { $ref: '#/components/schemas/AdminWatchHour' }
+        completion:
+          type: object
+          required: [total, byType]
+          description: 看完了多少。每条播放历史算一条。
+          properties:
+            total: { $ref: '#/components/schemas/AdminCompletion' }
+            byType:
+              type: array
+              description: 只列有播放历史的类型, 从多到少
+              items: { $ref: '#/components/schemas/AdminTypeCompletion' }
+        recentWatches:
+          type: array
+          items: { $ref: '#/components/schemas/AdminWatchedWork' }
+        libraryTypes: { $ref: '#/components/schemas/AdminLibraryTypes' }
+    AdminWatchHour:
+      type: object
+      required: [hour, seconds]
+      properties:
+        hour: { type: integer, format: int32 }
+        seconds: { type: integer, format: int64 }
+    AdminCompletion:
+      type: object
+      required: [records, completed, aboveHalf, belowHalf]
+      properties:
+        records: { type: integer, format: int64, description: 三档之和 }
+        completed: { type: integer, format: int64, description: 看完 }
+        aboveHalf: { type: integer, format: int64, description: 没看完但过半 }
+        belowHalf: { type: integer, format: int64, description: 没过半 }
+    AdminTypeCompletion:
+      type: object
+      required: [mediaType, completion]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        completion: { $ref: '#/components/schemas/AdminCompletion' }
 
     ContentDomain:
       type: string

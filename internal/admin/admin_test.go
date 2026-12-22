@@ -21,7 +21,7 @@ func TestLookupMediaTableRejectsUnknown(t *testing.T) {
 			t.Errorf("lookupMediaTable(%q) 应拒绝, 却通过了", bad)
 		}
 	}
-	// 正向: 8 个注册类型全部可查
+	// 正向: 注册类型全部可查
 	for _, mt := range mediaTables {
 		if _, err := lookupMediaTable(mt.Type); err != nil {
 			t.Errorf("注册类型 %q 反而查不到: %v", mt.Type, err)
@@ -34,9 +34,9 @@ func TestLookupMediaTableRejectsUnknown(t *testing.T) {
 // 这是最阴的一类漂移: enum 是 'album' (单数) 而表叫 'albums' —— 若有人"顺手统一"
 // 把 Type 改成 albums, 所有 JOIN history 的查询会静默返回 0 行, 不报任何错。
 func TestRegistryMatchesHistoryEnum(t *testing.T) {
-	// 2026-08-30 从 information_schema 实取的 enum 定义
+	// 从 information_schema 实取的 enum 定义 (与 internal/history/schema.sql 一致)
 	enum := map[string]bool{"anime": true, "av": true, "ura_anime": true, "threed": true,
-		"clip": true, "album": true, "drama": true, "movie": true}
+		"clip": true, "album": true, "drama": true, "movie": true, "voice": true}
 	for _, mt := range mediaTables {
 		if !enum[mt.Type] {
 			t.Errorf("registry 类型 %q 不在 history.media_type 枚举里 —— JOIN history 会静默 0 行", mt.Type)

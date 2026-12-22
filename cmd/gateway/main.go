@@ -172,7 +172,7 @@ func run() int {
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
-		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
+		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), slog.Default())
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
 	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
