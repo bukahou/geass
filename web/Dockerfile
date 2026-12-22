@@ -33,10 +33,13 @@ COPY . .
 # ⛔ 不给默认值 —— 任何默认值都是某个真实环境的地址, 传参失败时与成功症状相同;
 #    没传时 next.config.ts 让 next build 直接失败。
 ARG NEXT_PUBLIC_API_URL
+# 给哪个环境构建的 (prod / dev), 同样没有默认值、没传就构建失败
+ARG NEXT_PUBLIC_DEPLOY_ENV
 # 构建的源码 commit（短 sha），CI 传入；layout.tsx 渲染成 <meta name="build">，线上「跑的是哪个 commit」看页面源码即可核对
 # （2026-10-25 为验证 VM 的 CD 链而加；本地 build 不传时为 "dev"）
 ARG NEXT_PUBLIC_BUILD_SHA=dev
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV NEXT_PUBLIC_DEPLOY_ENV=${NEXT_PUBLIC_DEPLOY_ENV}
 ENV NEXT_PUBLIC_BUILD_SHA=${NEXT_PUBLIC_BUILD_SHA}
 
 ENV NEXT_SKIP_ESLINT=1

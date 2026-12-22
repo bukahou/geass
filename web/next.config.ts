@@ -7,6 +7,12 @@ if (!process.env.NEXT_PUBLIC_API_URL) {
   throw new Error("NEXT_PUBLIC_API_URL 未设置: 本地开发见 .env.development, 构建镜像需传 --build-arg NEXT_PUBLIC_API_URL");
 }
 
+// 这份网页是给哪个环境构建的, 后台左下角的环境标识用它。同样没有默认值: 猜错 = 在生产上显示成 dev。
+const DEPLOY_ENVS = ["prod", "dev", "local"];
+if (!DEPLOY_ENVS.includes(process.env.NEXT_PUBLIC_DEPLOY_ENV ?? "")) {
+  throw new Error(`NEXT_PUBLIC_DEPLOY_ENV 未设置或不认识 (应为 ${DEPLOY_ENVS.join(" / ")}): 本地开发见 .env.development, 构建镜像需传 --build-arg NEXT_PUBLIC_DEPLOY_ENV`);
+}
+
 /**
  * 唯一的构建目标: standalone (SSR) → Docker 镜像 → K8s。
  *
