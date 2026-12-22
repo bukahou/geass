@@ -18,6 +18,7 @@ export function fmtTime(iso: string | undefined | null): string {
 export const mediaTypeNames: Record<string, string> = {
   anime: "动漫", drama: "剧集", av: "AV", ura_anime: "里番",
   movie: "电影", threed: "3D", clip: "短剧", album: "音乐专辑",
+  voice: "音声",
 };
 
 export function mediaTypeName(t: string): string {

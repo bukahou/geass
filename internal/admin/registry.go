@@ -22,8 +22,13 @@ type mediaTable struct {
 	// InHistory: 这一类的播放会记进 history。音乐不记, 没有「观看人数」可言,
 	// 观看 / 转化率两种排行对它回落到收藏排行。
 	InHistory bool
-	// CoverCol: 封面列 (各表存的都是相对路径, 音乐专辑的列名不同)。
+	// CoverCol: 封面列 (各表存的都是相对路径, 音乐专辑的列名不同)。空 = 这一类没有封面 (音声)。
 	CoverCol string
+	// DescCol / DateCol: 简介列与发行日期列。空 = 表里没有这一列 (AV 没有简介, 音声没有发行日期), 统计资料缺口时不算缺。
+	DescCol string
+	DateCol string
+	// GapExempt: 满足这个条件的作品不参与资料缺口统计 (SQL 条件, 媒体表别名 m)。空 = 这一类全部参与。
+	GapExempt string
 	// TagTable / TagFK: 标签关联表与其外键列; albums 无标签表, 两者为空。
 	TagTable string
 	TagFK    string
@@ -39,15 +44,26 @@ type mediaTable struct {
 
 // mediaTables 的顺序即 Dashboard 展示顺序。
 var mediaTables = []mediaTable{
-	{Type: "anime", Table: "anime", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "anime_tags", TagFK: "anime_id", CacheResource: cache.ResourceAnime},
-	{Type: "drama", Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama, CreatedAtIsTimestamp: true},
-	{Type: "av", Table: "av", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "av_tags", TagFK: "av_id", CacheResource: cache.ResourceAV},
-	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", InHistory: true, CoverCol: "cover_url", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", CacheResource: cache.ResourceUraAnime},
-	{Type: "movie", Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},
-	{Type: "threed", Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "threed_tags", TagFK: "threed_id", CacheResource: cache.ResourceThreed},
-	{Type: "clip", Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", TagTable: "clip_tags", TagFK: "clip_id", CacheResource: cache.ResourceClip},
+	{Type: "anime", Table: "anime", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "anime_tags", TagFK: "anime_id", CacheResource: cache.ResourceAnime},
+	{Type: "drama", Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "drama_tags", TagFK: "drama_id", CacheResource: cache.ResourceDrama, CreatedAtIsTimestamp: true},
+	{Type: "av", Table: "av", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DateCol: "release_date", TagTable: "av_tags", TagFK: "av_id", CacheResource: cache.ResourceAV},
+	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", CacheResource: cache.ResourceUraAnime},
+	{Type: "movie", Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "movie_tags", TagFK: "movie_id", CacheResource: cache.ResourceMovie},
+	{Type: "threed", Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "threed_tags", TagFK: "threed_id", CacheResource: cache.ResourceThreed},
+	{Type: "clip", Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "clip_tags", TagFK: "clip_id", CacheResource: cache.ResourceClip},
 	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败); 没有查询缓存, CacheResource 留空
-	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path"},
+	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", DescCol: "description", DateCol: "release_date"},
+	// 音声没有封面、没有发行日期, media 也不缓存它的查询 (CacheResource 留空, 按类型清时拒绝)。
+	// 喊麦不补标签与简介, 不算缺
+	{Type: "voice", Table: "voice", TitleCol: "title", InHistory: true, DescCol: "description", GapExempt: "m.voice_type = 'hanmai'", TagTable: "voice_tags", TagFK: "voice_id"},
+}
+
+// coverExpr 取封面路径的 SQL 表达式 (媒体表别名 m); 没有封面的类型恒为空串。
+func (t mediaTable) coverExpr() string {
+	if t.CoverCol == "" {
+		return "''"
+	}
+	return fmt.Sprintf("COALESCE(m.`%s`,'')", t.CoverCol)
 }
 
 // lookupMediaTable 按类型名取注册项。

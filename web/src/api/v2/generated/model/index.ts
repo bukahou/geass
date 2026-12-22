@@ -11,8 +11,27 @@
  */
 
 export * from './actressCount';
+export * from './adminAddedWork';
+export * from './adminCompletion';
+export * from './adminFailedLogins';
+export * from './adminLibrarySummary';
+export * from './adminLibraryType';
+export * from './adminLibraryTypes';
+export * from './adminMetadataField';
+export * from './adminMetadataGap';
+export * from './adminOverview';
+export * from './adminTypeCompletion';
+export * from './adminTypeCount';
 export * from './adminUser';
 export * from './adminUserPage';
+export * from './adminWatchDay';
+export * from './adminWatchedShare';
+export * from './adminWatchedWork';
+export * from './adminWatchHour';
+export * from './adminWatchReport';
+export * from './adminWatchReportCompletion';
+export * from './adminWatchReportHours';
+export * from './adminWatchSummary';
 export * from './albumRef';
 export * from './albumType';
 export * from './animeQueryV2Input';
@@ -73,6 +92,7 @@ export * from './featuredItem';
 export * from './featuredKind';
 export * from './featuredList';
 export * from './forgotPasswordInput';
+export * from './getAdminWatchReportParams';
 export * from './getCollectionParams';
 export * from './getDiary200';
 export * from './getDiaryParams';

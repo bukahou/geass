@@ -50,7 +50,7 @@ func users(n int) []*userv1.User {
 
 func list(t *testing.T, f *fakeUser, p api.ListAdminUsersParams) api.AdminUserPage {
 	t.Helper()
-	resp, err := NewHandler(f).ListAdminUsers(context.Background(), api.ListAdminUsersRequestObject{Params: p})
+	resp, err := NewHandler(f, nil).ListAdminUsers(context.Background(), api.ListAdminUsersRequestObject{Params: p})
 	if err != nil {
 		t.Fatalf("不该出错: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestList_零权限是空数组且authType空值当作password(t *testing.T)
 
 func TestWrite_目标用户与取值原样下传(t *testing.T) {
 	f := &fakeUser{}
-	h := NewHandler(f)
+	h := NewHandler(f, nil)
 	id := uuid.MustParse(uid)
 	if _, err := h.UpdateUserStatus(context.Background(), api.UpdateUserStatusRequestObject{UserId: id, Body: &api.UpdateUserStatusJSONRequestBody{Status: api.UserStatusBanned}}); err != nil {
 		t.Fatal(err)

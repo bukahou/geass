@@ -67,7 +67,7 @@ func TestDB_最近入库_datetime按UTC墙上时间_timestamp原样(t *testing.T
 
 // 注册表的 CreatedAtIsTimestamp 与库里 created_at 的实际列类型一致 (测试库按各服务的 schema.sql 建表)。
 // 新加一类时标错了, 它的「最近入库」就会差 9 小时 —— 这里比对的是列类型本身, 不靠记得改注册表。
-// 测试库没有的表 (音乐不在 ci_test_schema.sh 里) 跳过; 阳性对照: drama 必须查得到且是 timestamp。
+// 阳性对照: drama 必须查得到且是 timestamp。
 func TestDB_注册表的created_at类型与库一致(t *testing.T) {
 	db := testdb.Open(t)
 	checked := map[string]bool{}
@@ -78,6 +78,7 @@ func TestDB_注册表的created_at类型与库一致(t *testing.T) {
 			t.Fatal(err)
 		}
 		if dataType == "" {
+			t.Errorf("测试库里没有 %s.created_at (scripts/ci_test_schema.sh 没建这张表?)", mt.Table)
 			continue
 		}
 		checked[mt.Type] = true
@@ -87,5 +88,50 @@ func TestDB_注册表的created_at类型与库一致(t *testing.T) {
 	}
 	if !checked["drama"] || !checked["anime"] {
 		t.Fatalf("对照失效: drama / anime 应在测试库里, 实际查到 %v", checked)
+	}
+}
+
+// 注册表写的列都在库里; 留空的列在库里也确实没有 —— 漏填了的话, 那一类的资料缺口会静默不统计。
+func TestDB_注册表的列与库一致(t *testing.T) {
+	db := testdb.Open(t)
+	has := func(table, column string) bool {
+		var n int64
+		if err := db.Raw("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", table, column).
+			Scan(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		return n > 0
+	}
+	for _, mt := range mediaTables {
+		if !has(mt.Table, mt.TitleCol) {
+			t.Errorf("%s 没有标题列 %s", mt.Table, mt.TitleCol)
+		}
+		if mt.TagTable != "" && !has(mt.TagTable, mt.TagFK) {
+			t.Errorf("%s 没有外键列 %s", mt.TagTable, mt.TagFK)
+		}
+		for _, c := range []struct{ registered, usual string }{
+			{mt.DescCol, "description"}, {mt.DateCol, "release_date"}, {mt.CoverCol, "cover_url"},
+		} {
+			if c.registered != "" && !has(mt.Table, c.registered) {
+				t.Errorf("%s 没有注册表写的列 %s", mt.Table, c.registered)
+			}
+			if c.registered == "" && has(mt.Table, c.usual) {
+				t.Errorf("%s 有 %s 列, 注册表却留空了", mt.Table, c.usual)
+			}
+		}
+	}
+}
+
+// 没有封面列的类型 (音声) 也能出排行, 封面给空串。
+func TestDB_排行_没有封面列的类型(t *testing.T) {
+	db := testdb.OpenIsolated(t, "voice", "history", "favorites")
+	mustExec(t, db, "INSERT INTO voice (id, title, source_md5, audio_fingerprint, media_folder) VALUES (1, 't', '1', '', '/v/1/')",
+		"INSERT INTO history (user_id, media_type, media_id) VALUES ("+userOne+", 'voice', 1)")
+	rows, err := NewRepository(db).ContentRanking(context.Background(), "voice", "view", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].ViewCount != 1 || rows[0].CoverURL != "" {
+		t.Errorf("音声排行应有一行、看过 1 人、没有封面, 实际 %+v", rows)
 	}
 }

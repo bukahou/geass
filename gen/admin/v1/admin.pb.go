@@ -8,9 +8,9 @@
 //     schema 早已是跨消费者的共享契约。admin 是第三个消费者
 //
 // 安全边界:
-//   - Phase 1 使用【只读】TiDB 用户 (geass_admin_ro, 仅 SELECT) —— 物理上写不了 DB
+//   - 本服务对 DB 只发 SELECT。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
 //   - 唯一的"写"是 PurgeMediaCache, 写的是 Redis 而非 DB (复用 pkg/cache 的 key 约定)
-//   - gateway 层: /api/admin/* 前缀已在门禁 (需 user:manage 或 *)
+//   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
 //   - 本服务 api 层再验一次 x-user-permissions 含 user:manage (纵深防御)
 //
 // 跨服务依赖: 无 (刻意)。user_id/permissions 来自 gateway metadata。
@@ -92,10 +92,66 @@ func (RankOrder) EnumDescriptor() ([]byte, []int) {
 	return file_admin_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
+// MetadataField 会统计缺口的资料字段。
+type MetadataField int32
+
+const (
+	MetadataField_METADATA_FIELD_UNSPECIFIED  MetadataField = 0
+	MetadataField_METADATA_FIELD_TAGS         MetadataField = 1
+	MetadataField_METADATA_FIELD_DESCRIPTION  MetadataField = 2
+	MetadataField_METADATA_FIELD_RELEASE_DATE MetadataField = 3
+	MetadataField_METADATA_FIELD_COVER        MetadataField = 4
+)
+
+// Enum value maps for MetadataField.
+var (
+	MetadataField_name = map[int32]string{
+		0: "METADATA_FIELD_UNSPECIFIED",
+		1: "METADATA_FIELD_TAGS",
+		2: "METADATA_FIELD_DESCRIPTION",
+		3: "METADATA_FIELD_RELEASE_DATE",
+		4: "METADATA_FIELD_COVER",
+	}
+	MetadataField_value = map[string]int32{
+		"METADATA_FIELD_UNSPECIFIED":  0,
+		"METADATA_FIELD_TAGS":         1,
+		"METADATA_FIELD_DESCRIPTION":  2,
+		"METADATA_FIELD_RELEASE_DATE": 3,
+		"METADATA_FIELD_COVER":        4,
+	}
+)
+
+func (x MetadataField) Enum() *MetadataField {
+	p := new(MetadataField)
+	*p = x
+	return p
+}
+
+func (x MetadataField) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MetadataField) Descriptor() protoreflect.EnumDescriptor {
+	return file_admin_v1_admin_proto_enumTypes[1].Descriptor()
+}
+
+func (MetadataField) Type() protoreflect.EnumType {
+	return &file_admin_v1_admin_proto_enumTypes[1]
+}
+
+func (x MetadataField) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MetadataField.Descriptor instead.
+func (MetadataField) EnumDescriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{1}
+}
+
 // MediaTypeStat 是单个媒体类型的库存与消费汇总。
 type MediaTypeStat struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
-	MediaType  string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`     // anime / drama / av / ura_anime / movie / threed / clip / album
+	MediaType  string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`     // anime / drama / av / ura_anime / movie / threed / clip / album / voice
 	TotalItems int64                  `protobuf:"varint,2,opt,name=total_items,json=totalItems,proto3" json:"total_items,omitempty"` // 库存条数
 	// 观看人次合计 = 该类型下 (用户, 作品) 去重后的数目, 取自 history; 音乐不记 history, 恒为 0
 	ViewCountSum int64 `protobuf:"varint,3,opt,name=view_count_sum,json=viewCountSum,proto3" json:"view_count_sum,omitempty"`
@@ -1524,6 +1580,995 @@ func (x *PurgeMediaCacheResponse) GetDeletedKeys() int64 {
 	return 0
 }
 
+// TypeSeconds 某一类的观看时长。
+type TypeSeconds struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Seconds       int64                  `protobuf:"varint,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TypeSeconds) Reset() {
+	*x = TypeSeconds{}
+	mi := &file_admin_v1_admin_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TypeSeconds) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TypeSeconds) ProtoMessage() {}
+
+func (x *TypeSeconds) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TypeSeconds.ProtoReflect.Descriptor instead.
+func (*TypeSeconds) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *TypeSeconds) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *TypeSeconds) GetSeconds() int64 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+// TypeCount 某一类的数量。
+type TypeCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Count         int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TypeCount) Reset() {
+	*x = TypeCount{}
+	mi := &file_admin_v1_admin_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TypeCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TypeCount) ProtoMessage() {}
+
+func (x *TypeCount) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TypeCount.ProtoReflect.Descriptor instead.
+func (*TypeCount) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *TypeCount) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *TypeCount) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// WatchDay 一天的观看时长, 按类型分开 (哪些类型算公开 / 私密由网关决定)。没人看的日子也在, by_type 为空。
+type WatchDay struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"` // "2026-01-31"
+	ByType        []*TypeSeconds         `protobuf:"bytes,2,rep,name=by_type,json=byType,proto3" json:"by_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchDay) Reset() {
+	*x = WatchDay{}
+	mi := &file_admin_v1_admin_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchDay) ProtoMessage() {}
+
+func (x *WatchDay) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchDay.ProtoReflect.Descriptor instead.
+func (*WatchDay) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *WatchDay) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *WatchDay) GetByType() []*TypeSeconds {
+	if x != nil {
+		return x.ByType
+	}
+	return nil
+}
+
+// WatchedWork 最近观看的一条: 同一天、同一个人、同一部作品合成一条。
+type WatchedWork struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MediaType string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	MediaId   int64                  `protobuf:"varint,2,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
+	// 作品已不在片库时不给
+	Title *string `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	// 完整地址; 空 = 没有封面
+	CoverUrl string `protobuf:"bytes,4,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	// 显示名; 没设过就是用户名
+	UserName string `protobuf:"bytes,5,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
+	Seconds  int64  `protobuf:"varint,6,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	// 当天最后一段的开始时刻
+	LastStartedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_started_at,json=lastStartedAt,proto3" json:"last_started_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchedWork) Reset() {
+	*x = WatchedWork{}
+	mi := &file_admin_v1_admin_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchedWork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchedWork) ProtoMessage() {}
+
+func (x *WatchedWork) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchedWork.ProtoReflect.Descriptor instead.
+func (*WatchedWork) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *WatchedWork) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *WatchedWork) GetMediaId() int64 {
+	if x != nil {
+		return x.MediaId
+	}
+	return 0
+}
+
+func (x *WatchedWork) GetTitle() string {
+	if x != nil && x.Title != nil {
+		return *x.Title
+	}
+	return ""
+}
+
+func (x *WatchedWork) GetCoverUrl() string {
+	if x != nil {
+		return x.CoverUrl
+	}
+	return ""
+}
+
+func (x *WatchedWork) GetUserName() string {
+	if x != nil {
+		return x.UserName
+	}
+	return ""
+}
+
+func (x *WatchedWork) GetSeconds() int64 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+func (x *WatchedWork) GetLastStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastStartedAt
+	}
+	return nil
+}
+
+// AddedWork 最近入库的一部。
+type AddedWork struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MediaType string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	MediaId   int64                  `protobuf:"varint,2,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
+	Title     string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// 完整地址; 空 = 没有封面
+	CoverUrl      string                 `protobuf:"bytes,4,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
+	AddedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddedWork) Reset() {
+	*x = AddedWork{}
+	mi := &file_admin_v1_admin_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddedWork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddedWork) ProtoMessage() {}
+
+func (x *AddedWork) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddedWork.ProtoReflect.Descriptor instead.
+func (*AddedWork) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *AddedWork) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *AddedWork) GetMediaId() int64 {
+	if x != nil {
+		return x.MediaId
+	}
+	return 0
+}
+
+func (x *AddedWork) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *AddedWork) GetCoverUrl() string {
+	if x != nil {
+		return x.CoverUrl
+	}
+	return ""
+}
+
+func (x *AddedWork) GetAddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AddedAt
+	}
+	return nil
+}
+
+// LibraryType 片库里的一类: 有多少、看过多少。
+type LibraryType struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MediaType string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Total     int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 有人看过的作品数; 不记播放历史的类型 (音乐) 不给
+	Watched   *int64 `protobuf:"varint,3,opt,name=watched,proto3,oneof" json:"watched,omitempty"`
+	Favorites int64  `protobuf:"varint,4,opt,name=favorites,proto3" json:"favorites,omitempty"`
+	// 近 library_window_days 天的观看时长
+	WatchedSeconds int64 `protobuf:"varint,5,opt,name=watched_seconds,json=watchedSeconds,proto3" json:"watched_seconds,omitempty"`
+	// 一部都没有时不给
+	LatestAddedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=latest_added_at,json=latestAddedAt,proto3" json:"latest_added_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryType) Reset() {
+	*x = LibraryType{}
+	mi := &file_admin_v1_admin_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryType) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryType) ProtoMessage() {}
+
+func (x *LibraryType) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryType.ProtoReflect.Descriptor instead.
+func (*LibraryType) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *LibraryType) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *LibraryType) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *LibraryType) GetWatched() int64 {
+	if x != nil && x.Watched != nil {
+		return *x.Watched
+	}
+	return 0
+}
+
+func (x *LibraryType) GetFavorites() int64 {
+	if x != nil {
+		return x.Favorites
+	}
+	return 0
+}
+
+func (x *LibraryType) GetWatchedSeconds() int64 {
+	if x != nil {
+		return x.WatchedSeconds
+	}
+	return 0
+}
+
+func (x *LibraryType) GetLatestAddedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LatestAddedAt
+	}
+	return nil
+}
+
+// MetadataGap 缺某项资料的作品数。哪些作品不算缺, 规则见 internal/admin/metadata_gap.go。
+type MetadataGap struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Field MetadataField          `protobuf:"varint,1,opt,name=field,proto3,enum=admin.v1.MetadataField" json:"field,omitempty"`
+	Total int64                  `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// 只列有缺口的类型, 从多到少
+	ByType        []*TypeCount `protobuf:"bytes,3,rep,name=by_type,json=byType,proto3" json:"by_type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetadataGap) Reset() {
+	*x = MetadataGap{}
+	mi := &file_admin_v1_admin_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetadataGap) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetadataGap) ProtoMessage() {}
+
+func (x *MetadataGap) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetadataGap.ProtoReflect.Descriptor instead.
+func (*MetadataGap) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *MetadataGap) GetField() MetadataField {
+	if x != nil {
+		return x.Field
+	}
+	return MetadataField_METADATA_FIELD_UNSPECIFIED
+}
+
+func (x *MetadataGap) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *MetadataGap) GetByType() []*TypeCount {
+	if x != nil {
+		return x.ByType
+	}
+	return nil
+}
+
+type GetOverviewRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 「最近入库」只列这些类型。不认识的忽略; 一个认识的都没有 → InvalidArgument
+	// (⛔ 不当成「全部类型」: 那会把调用方没点名的类型也列出来)
+	RecentAdditionTypes []string `protobuf:"bytes,1,rep,name=recent_addition_types,json=recentAdditionTypes,proto3" json:"recent_addition_types,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *GetOverviewRequest) Reset() {
+	*x = GetOverviewRequest{}
+	mi := &file_admin_v1_admin_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOverviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOverviewRequest) ProtoMessage() {}
+
+func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOverviewRequest.ProtoReflect.Descriptor instead.
+func (*GetOverviewRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetOverviewRequest) GetRecentAdditionTypes() []string {
+	if x != nil {
+		return x.RecentAdditionTypes
+	}
+	return nil
+}
+
+type GetOverviewResponse struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	GeneratedAt           *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	TodaySeconds          int64                  `protobuf:"varint,2,opt,name=today_seconds,json=todaySeconds,proto3" json:"today_seconds,omitempty"`
+	Last_7DaysSeconds     int64                  `protobuf:"varint,3,opt,name=last_7_days_seconds,json=last7DaysSeconds,proto3" json:"last_7_days_seconds,omitempty"`             // 含今天
+	Previous_7DaysSeconds int64                  `protobuf:"varint,4,opt,name=previous_7_days_seconds,json=previous7DaysSeconds,proto3" json:"previous_7_days_seconds,omitempty"` // 再往前的 7 天
+	Last_30DaysSeconds    int64                  `protobuf:"varint,5,opt,name=last_30_days_seconds,json=last30DaysSeconds,proto3" json:"last_30_days_seconds,omitempty"`          // 含今天
+	WatchedDays           int32                  `protobuf:"varint,6,opt,name=watched_days,json=watchedDays,proto3" json:"watched_days,omitempty"`                                // 近 30 天里有人看的天数
+	Days                  []*WatchDay            `protobuf:"bytes,7,rep,name=days,proto3" json:"days,omitempty"`                                                                  // 近 30 天, 从旧到新
+	LibraryTotal          int64                  `protobuf:"varint,8,opt,name=library_total,json=libraryTotal,proto3" json:"library_total,omitempty"`
+	AddedThisMonth        int64                  `protobuf:"varint,9,opt,name=added_this_month,json=addedThisMonth,proto3" json:"added_this_month,omitempty"`
+	// 固定四项, 顺序: 标签 / 简介 / 发行日期 / 封面 (没有缺口的那项 total = 0)
+	Gaps                  []*MetadataGap `protobuf:"bytes,10,rep,name=gaps,proto3" json:"gaps,omitempty"`
+	FailedLoginWindowDays int32          `protobuf:"varint,11,opt,name=failed_login_window_days,json=failedLoginWindowDays,proto3" json:"failed_login_window_days,omitempty"`
+	// ⚠️ 只含已有账号的登录失败: 用户名不存在的尝试不写登录记录
+	FailedLogins      int64          `protobuf:"varint,12,opt,name=failed_logins,json=failedLogins,proto3" json:"failed_logins,omitempty"`
+	RecentWatches     []*WatchedWork `protobuf:"bytes,13,rep,name=recent_watches,json=recentWatches,proto3" json:"recent_watches,omitempty"`
+	RecentAdditions   []*AddedWork   `protobuf:"bytes,14,rep,name=recent_additions,json=recentAdditions,proto3" json:"recent_additions,omitempty"`
+	LibraryWindowDays int32          `protobuf:"varint,15,opt,name=library_window_days,json=libraryWindowDays,proto3" json:"library_window_days,omitempty"`
+	Library           []*LibraryType `protobuf:"bytes,16,rep,name=library,proto3" json:"library,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GetOverviewResponse) Reset() {
+	*x = GetOverviewResponse{}
+	mi := &file_admin_v1_admin_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOverviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOverviewResponse) ProtoMessage() {}
+
+func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOverviewResponse.ProtoReflect.Descriptor instead.
+func (*GetOverviewResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetOverviewResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
+func (x *GetOverviewResponse) GetTodaySeconds() int64 {
+	if x != nil {
+		return x.TodaySeconds
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetLast_7DaysSeconds() int64 {
+	if x != nil {
+		return x.Last_7DaysSeconds
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetPrevious_7DaysSeconds() int64 {
+	if x != nil {
+		return x.Previous_7DaysSeconds
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetLast_30DaysSeconds() int64 {
+	if x != nil {
+		return x.Last_30DaysSeconds
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetWatchedDays() int32 {
+	if x != nil {
+		return x.WatchedDays
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetDays() []*WatchDay {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
+func (x *GetOverviewResponse) GetLibraryTotal() int64 {
+	if x != nil {
+		return x.LibraryTotal
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetAddedThisMonth() int64 {
+	if x != nil {
+		return x.AddedThisMonth
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetGaps() []*MetadataGap {
+	if x != nil {
+		return x.Gaps
+	}
+	return nil
+}
+
+func (x *GetOverviewResponse) GetFailedLoginWindowDays() int32 {
+	if x != nil {
+		return x.FailedLoginWindowDays
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetFailedLogins() int64 {
+	if x != nil {
+		return x.FailedLogins
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetRecentWatches() []*WatchedWork {
+	if x != nil {
+		return x.RecentWatches
+	}
+	return nil
+}
+
+func (x *GetOverviewResponse) GetRecentAdditions() []*AddedWork {
+	if x != nil {
+		return x.RecentAdditions
+	}
+	return nil
+}
+
+func (x *GetOverviewResponse) GetLibraryWindowDays() int32 {
+	if x != nil {
+		return x.LibraryWindowDays
+	}
+	return 0
+}
+
+func (x *GetOverviewResponse) GetLibrary() []*LibraryType {
+	if x != nil {
+		return x.Library
+	}
+	return nil
+}
+
+// WatchHour 一个时段的观看时长。
+type WatchHour struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hour          int32                  `protobuf:"varint,1,opt,name=hour,proto3" json:"hour,omitempty"` // 0–23
+	Seconds       int64                  `protobuf:"varint,2,opt,name=seconds,proto3" json:"seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchHour) Reset() {
+	*x = WatchHour{}
+	mi := &file_admin_v1_admin_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchHour) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchHour) ProtoMessage() {}
+
+func (x *WatchHour) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchHour.ProtoReflect.Descriptor instead.
+func (*WatchHour) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *WatchHour) GetHour() int32 {
+	if x != nil {
+		return x.Hour
+	}
+	return 0
+}
+
+func (x *WatchHour) GetSeconds() int64 {
+	if x != nil {
+		return x.Seconds
+	}
+	return 0
+}
+
+// CompletionByType 某一类的观看进度分布, 每条播放历史算一条。
+type CompletionByType struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	Completed     int64                  `protobuf:"varint,2,opt,name=completed,proto3" json:"completed,omitempty"`
+	AboveHalf     int64                  `protobuf:"varint,3,opt,name=above_half,json=aboveHalf,proto3" json:"above_half,omitempty"` // 没看完, 进度 >= 50%
+	BelowHalf     int64                  `protobuf:"varint,4,opt,name=below_half,json=belowHalf,proto3" json:"below_half,omitempty"` // 没看完, 进度 < 50% 或没有进度
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompletionByType) Reset() {
+	*x = CompletionByType{}
+	mi := &file_admin_v1_admin_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompletionByType) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompletionByType) ProtoMessage() {}
+
+func (x *CompletionByType) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompletionByType.ProtoReflect.Descriptor instead.
+func (*CompletionByType) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *CompletionByType) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *CompletionByType) GetCompleted() int64 {
+	if x != nil {
+		return x.Completed
+	}
+	return 0
+}
+
+func (x *CompletionByType) GetAboveHalf() int64 {
+	if x != nil {
+		return x.AboveHalf
+	}
+	return 0
+}
+
+func (x *CompletionByType) GetBelowHalf() int64 {
+	if x != nil {
+		return x.BelowHalf
+	}
+	return 0
+}
+
+type GetWatchReportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 看近几天。0 = 默认; 只接受 day_options 里的值, 其余 → InvalidArgument
+	Days          int32 `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWatchReportRequest) Reset() {
+	*x = GetWatchReportRequest{}
+	mi := &file_admin_v1_admin_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWatchReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWatchReportRequest) ProtoMessage() {}
+
+func (x *GetWatchReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWatchReportRequest.ProtoReflect.Descriptor instead.
+func (*GetWatchReportRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetWatchReportRequest) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+type GetWatchReportResponse struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	GeneratedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	Days        int32                  `protobuf:"varint,2,opt,name=days,proto3" json:"days,omitempty"`
+	// 可选的天数, 从小到大; 第一个是默认
+	DayOptions      []int32      `protobuf:"varint,3,rep,packed,name=day_options,json=dayOptions,proto3" json:"day_options,omitempty"`
+	TotalSeconds    int64        `protobuf:"varint,4,opt,name=total_seconds,json=totalSeconds,proto3" json:"total_seconds,omitempty"`
+	Trend           []*WatchDay  `protobuf:"bytes,5,rep,name=trend,proto3" json:"trend,omitempty"` // 从旧到新
+	HoursWindowDays int32        `protobuf:"varint,6,opt,name=hours_window_days,json=hoursWindowDays,proto3" json:"hours_window_days,omitempty"`
+	Hours           []*WatchHour `protobuf:"bytes,7,rep,name=hours,proto3" json:"hours,omitempty"` // 固定 24 项
+	// 只列有播放历史的类型, 从多到少
+	Completion        []*CompletionByType `protobuf:"bytes,8,rep,name=completion,proto3" json:"completion,omitempty"`
+	RecentWatches     []*WatchedWork      `protobuf:"bytes,9,rep,name=recent_watches,json=recentWatches,proto3" json:"recent_watches,omitempty"`
+	LibraryWindowDays int32               `protobuf:"varint,10,opt,name=library_window_days,json=libraryWindowDays,proto3" json:"library_window_days,omitempty"`
+	Library           []*LibraryType      `protobuf:"bytes,11,rep,name=library,proto3" json:"library,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GetWatchReportResponse) Reset() {
+	*x = GetWatchReportResponse{}
+	mi := &file_admin_v1_admin_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWatchReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWatchReportResponse) ProtoMessage() {}
+
+func (x *GetWatchReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_admin_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWatchReportResponse.ProtoReflect.Descriptor instead.
+func (*GetWatchReportResponse) Descriptor() ([]byte, []int) {
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetWatchReportResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
+func (x *GetWatchReportResponse) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+func (x *GetWatchReportResponse) GetDayOptions() []int32 {
+	if x != nil {
+		return x.DayOptions
+	}
+	return nil
+}
+
+func (x *GetWatchReportResponse) GetTotalSeconds() int64 {
+	if x != nil {
+		return x.TotalSeconds
+	}
+	return 0
+}
+
+func (x *GetWatchReportResponse) GetTrend() []*WatchDay {
+	if x != nil {
+		return x.Trend
+	}
+	return nil
+}
+
+func (x *GetWatchReportResponse) GetHoursWindowDays() int32 {
+	if x != nil {
+		return x.HoursWindowDays
+	}
+	return 0
+}
+
+func (x *GetWatchReportResponse) GetHours() []*WatchHour {
+	if x != nil {
+		return x.Hours
+	}
+	return nil
+}
+
+func (x *GetWatchReportResponse) GetCompletion() []*CompletionByType {
+	if x != nil {
+		return x.Completion
+	}
+	return nil
+}
+
+func (x *GetWatchReportResponse) GetRecentWatches() []*WatchedWork {
+	if x != nil {
+		return x.RecentWatches
+	}
+	return nil
+}
+
+func (x *GetWatchReportResponse) GetLibraryWindowDays() int32 {
+	if x != nil {
+		return x.LibraryWindowDays
+	}
+	return 0
+}
+
+func (x *GetWatchReportResponse) GetLibrary() []*LibraryType {
+	if x != nil {
+		return x.Library
+	}
+	return nil
+}
+
 var File_admin_v1_admin_proto protoreflect.FileDescriptor
 
 const file_admin_v1_admin_proto_rawDesc = "" +
@@ -1645,12 +2690,109 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\x16PurgeMediaCacheRequest\x12\x1a\n" +
 	"\bresource\x18\x01 \x01(\tR\bresource\"<\n" +
 	"\x17PurgeMediaCacheResponse\x12!\n" +
-	"\fdeleted_keys\x18\x01 \x01(\x03R\vdeletedKeys*p\n" +
+	"\fdeleted_keys\x18\x01 \x01(\x03R\vdeletedKeys\"F\n" +
+	"\vTypeSeconds\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x18\n" +
+	"\aseconds\x18\x02 \x01(\x03R\aseconds\"@\n" +
+	"\tTypeCount\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\"N\n" +
+	"\bWatchDay\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12.\n" +
+	"\aby_type\x18\x02 \x03(\v2\x15.admin.v1.TypeSecondsR\x06byType\"\x84\x02\n" +
+	"\vWatchedWork\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\x12\x19\n" +
+	"\x05title\x18\x03 \x01(\tH\x00R\x05title\x88\x01\x01\x12\x1b\n" +
+	"\tcover_url\x18\x04 \x01(\tR\bcoverUrl\x12\x1b\n" +
+	"\tuser_name\x18\x05 \x01(\tR\buserName\x12\x18\n" +
+	"\aseconds\x18\x06 \x01(\x03R\aseconds\x12B\n" +
+	"\x0flast_started_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\rlastStartedAtB\b\n" +
+	"\x06_title\"\xaf\x01\n" +
+	"\tAddedWork\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
+	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1b\n" +
+	"\tcover_url\x18\x04 \x01(\tR\bcoverUrl\x125\n" +
+	"\badded_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\"\xf8\x01\n" +
+	"\vLibraryType\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x1d\n" +
+	"\awatched\x18\x03 \x01(\x03H\x00R\awatched\x88\x01\x01\x12\x1c\n" +
+	"\tfavorites\x18\x04 \x01(\x03R\tfavorites\x12'\n" +
+	"\x0fwatched_seconds\x18\x05 \x01(\x03R\x0ewatchedSeconds\x12B\n" +
+	"\x0flatest_added_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\rlatestAddedAtB\n" +
+	"\n" +
+	"\b_watched\"\x80\x01\n" +
+	"\vMetadataGap\x12-\n" +
+	"\x05field\x18\x01 \x01(\x0e2\x17.admin.v1.MetadataFieldR\x05field\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x12,\n" +
+	"\aby_type\x18\x03 \x03(\v2\x13.admin.v1.TypeCountR\x06byType\"H\n" +
+	"\x12GetOverviewRequest\x122\n" +
+	"\x15recent_addition_types\x18\x01 \x03(\tR\x13recentAdditionTypes\"\x92\x06\n" +
+	"\x13GetOverviewResponse\x12=\n" +
+	"\fgenerated_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\x12#\n" +
+	"\rtoday_seconds\x18\x02 \x01(\x03R\ftodaySeconds\x12-\n" +
+	"\x13last_7_days_seconds\x18\x03 \x01(\x03R\x10last7DaysSeconds\x125\n" +
+	"\x17previous_7_days_seconds\x18\x04 \x01(\x03R\x14previous7DaysSeconds\x12/\n" +
+	"\x14last_30_days_seconds\x18\x05 \x01(\x03R\x11last30DaysSeconds\x12!\n" +
+	"\fwatched_days\x18\x06 \x01(\x05R\vwatchedDays\x12&\n" +
+	"\x04days\x18\a \x03(\v2\x12.admin.v1.WatchDayR\x04days\x12#\n" +
+	"\rlibrary_total\x18\b \x01(\x03R\flibraryTotal\x12(\n" +
+	"\x10added_this_month\x18\t \x01(\x03R\x0eaddedThisMonth\x12)\n" +
+	"\x04gaps\x18\n" +
+	" \x03(\v2\x15.admin.v1.MetadataGapR\x04gaps\x127\n" +
+	"\x18failed_login_window_days\x18\v \x01(\x05R\x15failedLoginWindowDays\x12#\n" +
+	"\rfailed_logins\x18\f \x01(\x03R\ffailedLogins\x12<\n" +
+	"\x0erecent_watches\x18\r \x03(\v2\x15.admin.v1.WatchedWorkR\rrecentWatches\x12>\n" +
+	"\x10recent_additions\x18\x0e \x03(\v2\x13.admin.v1.AddedWorkR\x0frecentAdditions\x12.\n" +
+	"\x13library_window_days\x18\x0f \x01(\x05R\x11libraryWindowDays\x12/\n" +
+	"\alibrary\x18\x10 \x03(\v2\x15.admin.v1.LibraryTypeR\alibrary\"9\n" +
+	"\tWatchHour\x12\x12\n" +
+	"\x04hour\x18\x01 \x01(\x05R\x04hour\x12\x18\n" +
+	"\aseconds\x18\x02 \x01(\x03R\aseconds\"\x8d\x01\n" +
+	"\x10CompletionByType\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1c\n" +
+	"\tcompleted\x18\x02 \x01(\x03R\tcompleted\x12\x1d\n" +
+	"\n" +
+	"above_half\x18\x03 \x01(\x03R\taboveHalf\x12\x1d\n" +
+	"\n" +
+	"below_half\x18\x04 \x01(\x03R\tbelowHalf\"+\n" +
+	"\x15GetWatchReportRequest\x12\x12\n" +
+	"\x04days\x18\x01 \x01(\x05R\x04days\"\x8d\x04\n" +
+	"\x16GetWatchReportResponse\x12=\n" +
+	"\fgenerated_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\x12\x12\n" +
+	"\x04days\x18\x02 \x01(\x05R\x04days\x12\x1f\n" +
+	"\vday_options\x18\x03 \x03(\x05R\n" +
+	"dayOptions\x12#\n" +
+	"\rtotal_seconds\x18\x04 \x01(\x03R\ftotalSeconds\x12(\n" +
+	"\x05trend\x18\x05 \x03(\v2\x12.admin.v1.WatchDayR\x05trend\x12*\n" +
+	"\x11hours_window_days\x18\x06 \x01(\x05R\x0fhoursWindowDays\x12)\n" +
+	"\x05hours\x18\a \x03(\v2\x13.admin.v1.WatchHourR\x05hours\x12:\n" +
+	"\n" +
+	"completion\x18\b \x03(\v2\x1a.admin.v1.CompletionByTypeR\n" +
+	"completion\x12<\n" +
+	"\x0erecent_watches\x18\t \x03(\v2\x15.admin.v1.WatchedWorkR\rrecentWatches\x12.\n" +
+	"\x13library_window_days\x18\n" +
+	" \x01(\x05R\x11libraryWindowDays\x12/\n" +
+	"\alibrary\x18\v \x03(\v2\x15.admin.v1.LibraryTypeR\alibrary*p\n" +
 	"\tRankOrder\x12\x1a\n" +
 	"\x16RANK_ORDER_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fRANK_ORDER_VIEW\x10\x01\x12\x17\n" +
 	"\x13RANK_ORDER_FAVORITE\x10\x02\x12\x19\n" +
-	"\x15RANK_ORDER_CONVERSION\x10\x032\xb6\x05\n" +
+	"\x15RANK_ORDER_CONVERSION\x10\x03*\xa3\x01\n" +
+	"\rMetadataField\x12\x1e\n" +
+	"\x1aMETADATA_FIELD_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13METADATA_FIELD_TAGS\x10\x01\x12\x1e\n" +
+	"\x1aMETADATA_FIELD_DESCRIPTION\x10\x02\x12\x1f\n" +
+	"\x1bMETADATA_FIELD_RELEASE_DATE\x10\x03\x12\x18\n" +
+	"\x14METADATA_FIELD_COVER\x10\x042\xd7\x06\n" +
 	"\fAdminService\x12M\n" +
 	"\fGetDashboard\x12\x1d.admin.v1.GetDashboardRequest\x1a\x1e.admin.v1.GetDashboardResponse\x12P\n" +
 	"\rGetWatchTrend\x12\x1e.admin.v1.GetWatchTrendRequest\x1a\x1f.admin.v1.GetWatchTrendResponse\x12_\n" +
@@ -1659,7 +2801,9 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\rGetWatchDepth\x12\x1e.admin.v1.GetWatchDepthRequest\x1a\x1f.admin.v1.GetWatchDepthResponse\x12Y\n" +
 	"\x10ListUserActivity\x12!.admin.v1.ListUserActivityRequest\x1a\".admin.v1.ListUserActivityResponse\x12S\n" +
 	"\x0eGetCacheStatus\x12\x1f.admin.v1.GetCacheStatusRequest\x1a .admin.v1.GetCacheStatusResponse\x12V\n" +
-	"\x0fPurgeMediaCache\x12 .admin.v1.PurgeMediaCacheRequest\x1a!.admin.v1.PurgeMediaCacheResponseB\x8a\x01\n" +
+	"\x0fPurgeMediaCache\x12 .admin.v1.PurgeMediaCacheRequest\x1a!.admin.v1.PurgeMediaCacheResponse\x12J\n" +
+	"\vGetOverview\x12\x1c.admin.v1.GetOverviewRequest\x1a\x1d.admin.v1.GetOverviewResponse\x12S\n" +
+	"\x0eGetWatchReport\x12\x1f.admin.v1.GetWatchReportRequest\x1a .admin.v1.GetWatchReportResponseB\x8a\x01\n" +
 	"\fcom.admin.v1B\n" +
 	"AdminProtoP\x01Z-github.com/bukahou/geass/gen/admin/v1;adminv1\xa2\x02\x03AXX\xaa\x02\bAdmin.V1\xca\x02\bAdmin\\V1\xe2\x02\x14Admin\\V1\\GPBMetadata\xea\x02\tAdmin::V1b\x06proto3"
 
@@ -1675,72 +2819,108 @@ func file_admin_v1_admin_proto_rawDescGZIP() []byte {
 	return file_admin_v1_admin_proto_rawDescData
 }
 
-var file_admin_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_admin_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_admin_v1_admin_proto_goTypes = []any{
 	(RankOrder)(0),                     // 0: admin.v1.RankOrder
-	(*MediaTypeStat)(nil),              // 1: admin.v1.MediaTypeStat
-	(*GetDashboardRequest)(nil),        // 2: admin.v1.GetDashboardRequest
-	(*GetDashboardResponse)(nil),       // 3: admin.v1.GetDashboardResponse
-	(*RecentItem)(nil),                 // 4: admin.v1.RecentItem
-	(*GetWatchTrendRequest)(nil),       // 5: admin.v1.GetWatchTrendRequest
-	(*GetWatchTrendResponse)(nil),      // 6: admin.v1.GetWatchTrendResponse
-	(*TrendPoint)(nil),                 // 7: admin.v1.TrendPoint
-	(*ListContentRankingRequest)(nil),  // 8: admin.v1.ListContentRankingRequest
-	(*ListContentRankingResponse)(nil), // 9: admin.v1.ListContentRankingResponse
-	(*RankedItem)(nil),                 // 10: admin.v1.RankedItem
-	(*ListTagHeatRequest)(nil),         // 11: admin.v1.ListTagHeatRequest
-	(*ListTagHeatResponse)(nil),        // 12: admin.v1.ListTagHeatResponse
-	(*TagHeat)(nil),                    // 13: admin.v1.TagHeat
-	(*GetWatchDepthRequest)(nil),       // 14: admin.v1.GetWatchDepthRequest
-	(*GetWatchDepthResponse)(nil),      // 15: admin.v1.GetWatchDepthResponse
-	(*CoverageStat)(nil),               // 16: admin.v1.CoverageStat
-	(*CompletionStat)(nil),             // 17: admin.v1.CompletionStat
-	(*EpisodeDropPoint)(nil),           // 18: admin.v1.EpisodeDropPoint
-	(*ListUserActivityRequest)(nil),    // 19: admin.v1.ListUserActivityRequest
-	(*ListUserActivityResponse)(nil),   // 20: admin.v1.ListUserActivityResponse
-	(*UserActivity)(nil),               // 21: admin.v1.UserActivity
-	(*GetCacheStatusRequest)(nil),      // 22: admin.v1.GetCacheStatusRequest
-	(*GetCacheStatusResponse)(nil),     // 23: admin.v1.GetCacheStatusResponse
-	(*PurgeMediaCacheRequest)(nil),     // 24: admin.v1.PurgeMediaCacheRequest
-	(*PurgeMediaCacheResponse)(nil),    // 25: admin.v1.PurgeMediaCacheResponse
-	(*timestamppb.Timestamp)(nil),      // 26: google.protobuf.Timestamp
+	(MetadataField)(0),                 // 1: admin.v1.MetadataField
+	(*MediaTypeStat)(nil),              // 2: admin.v1.MediaTypeStat
+	(*GetDashboardRequest)(nil),        // 3: admin.v1.GetDashboardRequest
+	(*GetDashboardResponse)(nil),       // 4: admin.v1.GetDashboardResponse
+	(*RecentItem)(nil),                 // 5: admin.v1.RecentItem
+	(*GetWatchTrendRequest)(nil),       // 6: admin.v1.GetWatchTrendRequest
+	(*GetWatchTrendResponse)(nil),      // 7: admin.v1.GetWatchTrendResponse
+	(*TrendPoint)(nil),                 // 8: admin.v1.TrendPoint
+	(*ListContentRankingRequest)(nil),  // 9: admin.v1.ListContentRankingRequest
+	(*ListContentRankingResponse)(nil), // 10: admin.v1.ListContentRankingResponse
+	(*RankedItem)(nil),                 // 11: admin.v1.RankedItem
+	(*ListTagHeatRequest)(nil),         // 12: admin.v1.ListTagHeatRequest
+	(*ListTagHeatResponse)(nil),        // 13: admin.v1.ListTagHeatResponse
+	(*TagHeat)(nil),                    // 14: admin.v1.TagHeat
+	(*GetWatchDepthRequest)(nil),       // 15: admin.v1.GetWatchDepthRequest
+	(*GetWatchDepthResponse)(nil),      // 16: admin.v1.GetWatchDepthResponse
+	(*CoverageStat)(nil),               // 17: admin.v1.CoverageStat
+	(*CompletionStat)(nil),             // 18: admin.v1.CompletionStat
+	(*EpisodeDropPoint)(nil),           // 19: admin.v1.EpisodeDropPoint
+	(*ListUserActivityRequest)(nil),    // 20: admin.v1.ListUserActivityRequest
+	(*ListUserActivityResponse)(nil),   // 21: admin.v1.ListUserActivityResponse
+	(*UserActivity)(nil),               // 22: admin.v1.UserActivity
+	(*GetCacheStatusRequest)(nil),      // 23: admin.v1.GetCacheStatusRequest
+	(*GetCacheStatusResponse)(nil),     // 24: admin.v1.GetCacheStatusResponse
+	(*PurgeMediaCacheRequest)(nil),     // 25: admin.v1.PurgeMediaCacheRequest
+	(*PurgeMediaCacheResponse)(nil),    // 26: admin.v1.PurgeMediaCacheResponse
+	(*TypeSeconds)(nil),                // 27: admin.v1.TypeSeconds
+	(*TypeCount)(nil),                  // 28: admin.v1.TypeCount
+	(*WatchDay)(nil),                   // 29: admin.v1.WatchDay
+	(*WatchedWork)(nil),                // 30: admin.v1.WatchedWork
+	(*AddedWork)(nil),                  // 31: admin.v1.AddedWork
+	(*LibraryType)(nil),                // 32: admin.v1.LibraryType
+	(*MetadataGap)(nil),                // 33: admin.v1.MetadataGap
+	(*GetOverviewRequest)(nil),         // 34: admin.v1.GetOverviewRequest
+	(*GetOverviewResponse)(nil),        // 35: admin.v1.GetOverviewResponse
+	(*WatchHour)(nil),                  // 36: admin.v1.WatchHour
+	(*CompletionByType)(nil),           // 37: admin.v1.CompletionByType
+	(*GetWatchReportRequest)(nil),      // 38: admin.v1.GetWatchReportRequest
+	(*GetWatchReportResponse)(nil),     // 39: admin.v1.GetWatchReportResponse
+	(*timestamppb.Timestamp)(nil),      // 40: google.protobuf.Timestamp
 }
 var file_admin_v1_admin_proto_depIdxs = []int32{
-	1,  // 0: admin.v1.GetDashboardResponse.media_stats:type_name -> admin.v1.MediaTypeStat
-	4,  // 1: admin.v1.GetDashboardResponse.recent_items:type_name -> admin.v1.RecentItem
-	26, // 2: admin.v1.RecentItem.created_at:type_name -> google.protobuf.Timestamp
-	7,  // 3: admin.v1.GetWatchTrendResponse.points:type_name -> admin.v1.TrendPoint
+	2,  // 0: admin.v1.GetDashboardResponse.media_stats:type_name -> admin.v1.MediaTypeStat
+	5,  // 1: admin.v1.GetDashboardResponse.recent_items:type_name -> admin.v1.RecentItem
+	40, // 2: admin.v1.RecentItem.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 3: admin.v1.GetWatchTrendResponse.points:type_name -> admin.v1.TrendPoint
 	0,  // 4: admin.v1.ListContentRankingRequest.order:type_name -> admin.v1.RankOrder
-	10, // 5: admin.v1.ListContentRankingResponse.items:type_name -> admin.v1.RankedItem
-	13, // 6: admin.v1.ListTagHeatResponse.tags:type_name -> admin.v1.TagHeat
-	16, // 7: admin.v1.GetWatchDepthResponse.coverage:type_name -> admin.v1.CoverageStat
-	17, // 8: admin.v1.GetWatchDepthResponse.completion:type_name -> admin.v1.CompletionStat
-	18, // 9: admin.v1.GetWatchDepthResponse.episode_drop:type_name -> admin.v1.EpisodeDropPoint
-	21, // 10: admin.v1.ListUserActivityResponse.users:type_name -> admin.v1.UserActivity
-	26, // 11: admin.v1.UserActivity.last_login_at:type_name -> google.protobuf.Timestamp
-	26, // 12: admin.v1.UserActivity.last_played_at:type_name -> google.protobuf.Timestamp
-	2,  // 13: admin.v1.AdminService.GetDashboard:input_type -> admin.v1.GetDashboardRequest
-	5,  // 14: admin.v1.AdminService.GetWatchTrend:input_type -> admin.v1.GetWatchTrendRequest
-	8,  // 15: admin.v1.AdminService.ListContentRanking:input_type -> admin.v1.ListContentRankingRequest
-	11, // 16: admin.v1.AdminService.ListTagHeat:input_type -> admin.v1.ListTagHeatRequest
-	14, // 17: admin.v1.AdminService.GetWatchDepth:input_type -> admin.v1.GetWatchDepthRequest
-	19, // 18: admin.v1.AdminService.ListUserActivity:input_type -> admin.v1.ListUserActivityRequest
-	22, // 19: admin.v1.AdminService.GetCacheStatus:input_type -> admin.v1.GetCacheStatusRequest
-	24, // 20: admin.v1.AdminService.PurgeMediaCache:input_type -> admin.v1.PurgeMediaCacheRequest
-	3,  // 21: admin.v1.AdminService.GetDashboard:output_type -> admin.v1.GetDashboardResponse
-	6,  // 22: admin.v1.AdminService.GetWatchTrend:output_type -> admin.v1.GetWatchTrendResponse
-	9,  // 23: admin.v1.AdminService.ListContentRanking:output_type -> admin.v1.ListContentRankingResponse
-	12, // 24: admin.v1.AdminService.ListTagHeat:output_type -> admin.v1.ListTagHeatResponse
-	15, // 25: admin.v1.AdminService.GetWatchDepth:output_type -> admin.v1.GetWatchDepthResponse
-	20, // 26: admin.v1.AdminService.ListUserActivity:output_type -> admin.v1.ListUserActivityResponse
-	23, // 27: admin.v1.AdminService.GetCacheStatus:output_type -> admin.v1.GetCacheStatusResponse
-	25, // 28: admin.v1.AdminService.PurgeMediaCache:output_type -> admin.v1.PurgeMediaCacheResponse
-	21, // [21:29] is the sub-list for method output_type
-	13, // [13:21] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	11, // 5: admin.v1.ListContentRankingResponse.items:type_name -> admin.v1.RankedItem
+	14, // 6: admin.v1.ListTagHeatResponse.tags:type_name -> admin.v1.TagHeat
+	17, // 7: admin.v1.GetWatchDepthResponse.coverage:type_name -> admin.v1.CoverageStat
+	18, // 8: admin.v1.GetWatchDepthResponse.completion:type_name -> admin.v1.CompletionStat
+	19, // 9: admin.v1.GetWatchDepthResponse.episode_drop:type_name -> admin.v1.EpisodeDropPoint
+	22, // 10: admin.v1.ListUserActivityResponse.users:type_name -> admin.v1.UserActivity
+	40, // 11: admin.v1.UserActivity.last_login_at:type_name -> google.protobuf.Timestamp
+	40, // 12: admin.v1.UserActivity.last_played_at:type_name -> google.protobuf.Timestamp
+	27, // 13: admin.v1.WatchDay.by_type:type_name -> admin.v1.TypeSeconds
+	40, // 14: admin.v1.WatchedWork.last_started_at:type_name -> google.protobuf.Timestamp
+	40, // 15: admin.v1.AddedWork.added_at:type_name -> google.protobuf.Timestamp
+	40, // 16: admin.v1.LibraryType.latest_added_at:type_name -> google.protobuf.Timestamp
+	1,  // 17: admin.v1.MetadataGap.field:type_name -> admin.v1.MetadataField
+	28, // 18: admin.v1.MetadataGap.by_type:type_name -> admin.v1.TypeCount
+	40, // 19: admin.v1.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
+	29, // 20: admin.v1.GetOverviewResponse.days:type_name -> admin.v1.WatchDay
+	33, // 21: admin.v1.GetOverviewResponse.gaps:type_name -> admin.v1.MetadataGap
+	30, // 22: admin.v1.GetOverviewResponse.recent_watches:type_name -> admin.v1.WatchedWork
+	31, // 23: admin.v1.GetOverviewResponse.recent_additions:type_name -> admin.v1.AddedWork
+	32, // 24: admin.v1.GetOverviewResponse.library:type_name -> admin.v1.LibraryType
+	40, // 25: admin.v1.GetWatchReportResponse.generated_at:type_name -> google.protobuf.Timestamp
+	29, // 26: admin.v1.GetWatchReportResponse.trend:type_name -> admin.v1.WatchDay
+	36, // 27: admin.v1.GetWatchReportResponse.hours:type_name -> admin.v1.WatchHour
+	37, // 28: admin.v1.GetWatchReportResponse.completion:type_name -> admin.v1.CompletionByType
+	30, // 29: admin.v1.GetWatchReportResponse.recent_watches:type_name -> admin.v1.WatchedWork
+	32, // 30: admin.v1.GetWatchReportResponse.library:type_name -> admin.v1.LibraryType
+	3,  // 31: admin.v1.AdminService.GetDashboard:input_type -> admin.v1.GetDashboardRequest
+	6,  // 32: admin.v1.AdminService.GetWatchTrend:input_type -> admin.v1.GetWatchTrendRequest
+	9,  // 33: admin.v1.AdminService.ListContentRanking:input_type -> admin.v1.ListContentRankingRequest
+	12, // 34: admin.v1.AdminService.ListTagHeat:input_type -> admin.v1.ListTagHeatRequest
+	15, // 35: admin.v1.AdminService.GetWatchDepth:input_type -> admin.v1.GetWatchDepthRequest
+	20, // 36: admin.v1.AdminService.ListUserActivity:input_type -> admin.v1.ListUserActivityRequest
+	23, // 37: admin.v1.AdminService.GetCacheStatus:input_type -> admin.v1.GetCacheStatusRequest
+	25, // 38: admin.v1.AdminService.PurgeMediaCache:input_type -> admin.v1.PurgeMediaCacheRequest
+	34, // 39: admin.v1.AdminService.GetOverview:input_type -> admin.v1.GetOverviewRequest
+	38, // 40: admin.v1.AdminService.GetWatchReport:input_type -> admin.v1.GetWatchReportRequest
+	4,  // 41: admin.v1.AdminService.GetDashboard:output_type -> admin.v1.GetDashboardResponse
+	7,  // 42: admin.v1.AdminService.GetWatchTrend:output_type -> admin.v1.GetWatchTrendResponse
+	10, // 43: admin.v1.AdminService.ListContentRanking:output_type -> admin.v1.ListContentRankingResponse
+	13, // 44: admin.v1.AdminService.ListTagHeat:output_type -> admin.v1.ListTagHeatResponse
+	16, // 45: admin.v1.AdminService.GetWatchDepth:output_type -> admin.v1.GetWatchDepthResponse
+	21, // 46: admin.v1.AdminService.ListUserActivity:output_type -> admin.v1.ListUserActivityResponse
+	24, // 47: admin.v1.AdminService.GetCacheStatus:output_type -> admin.v1.GetCacheStatusResponse
+	26, // 48: admin.v1.AdminService.PurgeMediaCache:output_type -> admin.v1.PurgeMediaCacheResponse
+	35, // 49: admin.v1.AdminService.GetOverview:output_type -> admin.v1.GetOverviewResponse
+	39, // 50: admin.v1.AdminService.GetWatchReport:output_type -> admin.v1.GetWatchReportResponse
+	41, // [41:51] is the sub-list for method output_type
+	31, // [31:41] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_admin_proto_init() }
@@ -1748,13 +2928,15 @@ func file_admin_v1_admin_proto_init() {
 	if File_admin_v1_admin_proto != nil {
 		return
 	}
+	file_admin_v1_admin_proto_msgTypes[28].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[30].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_admin_proto_rawDesc), len(file_admin_v1_admin_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   25,
+			NumEnums:      2,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

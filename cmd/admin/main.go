@@ -2,7 +2,7 @@
 //
 // 跟其余六个服务的差异:
 //   - 端口 9006
-//   - 直连 TiDB【只读用户】(geass_admin_ro), 不调任何领域服务
+//   - 直连 TiDB (只发 SELECT), 不调任何领域服务
 //   - 额外连 media 的 Redis (清缓存/看状态), 连不上则降级 —— 分析功能不受影响
 package main
 
@@ -72,7 +72,7 @@ func run() int {
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	admin.Register(mux, gormDB, mediaCache, cacheEnabled)
+	admin.Register(mux, gormDB, mediaCache, cacheEnabled, cfg.MediaCDNBaseURL)
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

@@ -10,7 +10,10 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AdminOverview,
   AdminUserPage,
+  AdminWatchReport,
+  GetAdminWatchReportParams,
   ListAdminUsersParams,
   UpdateUserStatusBody
 } from '../model';
@@ -21,6 +24,31 @@ import { orvalMutator } from '../../../core/request';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+  /**
+ * ⇒ admin.GetOverview。
+ * @summary 后台总览页
+ */
+export const getAdminOverview = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminOverview>>,) => {
+      return orvalMutator<AdminOverview>(
+      {url: `/api/v2/admin/overview`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetWatchReport。
+ * @summary 后台观看页
+ */
+export const getAdminWatchReport = (
+    params?: GetAdminWatchReportParams,
+ options?: SecondParameter<typeof orvalMutator<AdminWatchReport>>,) => {
+      return orvalMutator<AdminWatchReport>(
+      {url: `/api/v2/admin/watch-report`, method: 'GET',
+        params
+    },
+      options);
+    }
   /**
  * ⇒ user.ListUsers。status 是过滤器, 缺省 = 全部。
  * ⭐ total 是【符合过滤条件的总数】, 客户端据此显示「N 个账号」, ⛔ 不必翻完全部页再数。
@@ -79,7 +107,9 @@ export const updateUserStatus = (
     },
       options);
     }
-  export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
+  export type GetAdminOverviewResult = NonNullable<Awaited<ReturnType<typeof getAdminOverview>>>
+export type GetAdminWatchReportResult = NonNullable<Awaited<ReturnType<typeof getAdminWatchReport>>>
+export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
 export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>
 export type RevokeUserPermissionResult = NonNullable<Awaited<ReturnType<typeof revokeUserPermission>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>
