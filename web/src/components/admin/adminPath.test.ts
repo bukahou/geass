@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeHref, openHref, parseOpen, workKey, worksHref, worksQuery } from "./adminPath";
+import { closeHref, openHref, parseOpen, qualityHref, qualityQuery, workKey, worksHref, worksQuery } from "./adminPath";
 
 const at = (path: string) => new URLSearchParams(path.split("?")[1] ?? "");
 
@@ -14,6 +14,12 @@ describe("后台的地址", () => {
   it("读地址: 原样取出已知的条件交给后端判断, 空的当没写, 不认识的键忽略", () => {
     const q = worksQuery(at("/admin/works?scope=nope&page=abc&q=&tag=7&open=av:1&utm=x"));
     expect(q).toEqual({ scope: "nope", page: "abc", tag: "7" });
+  });
+
+  it("画质页: 同样只写给了的; 认不出的取值原样交给后端", () => {
+    expect(qualityHref({})).toBe("/admin/quality");
+    expect(qualityHref({ type: "uraanime", state: "short", line: 3000, page: undefined })).toBe("/admin/quality?type=uraanime&state=short&line=3000");
+    expect(qualityQuery(at("/admin/quality?state=todo&line=abc&low=&page=2&open=av:1&scope=all"))).toEqual({ state: "todo", line: "abc", page: "2" });
   });
 
   it("打开侧板: 留在当前页, 其他条件不动; 换一部只换 open; 关上回到原样", () => {

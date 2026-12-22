@@ -1,11 +1,11 @@
 "use client";
 
 /** 作品页的筛选: 范围 · 资料 · 看没看过 · 正在用的标签与搜索词 · 类型 (带数量)。每次改动都换地址, 并回到第 1 页。 */
-import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import type { AdminWorkGap, AdminWorkPage, AdminWorkScope } from "@/api/v2/generated/model";
 import { ChipRow, ScopeChip, Seg, useMediaTypeLabel } from "@/components/desk";
 import { worksHref, type WorksQuery } from "../adminPath";
+import { Choice } from "../Choice";
 import { adminTypeName, formatCount } from "../format";
 import { FIELD_NAME } from "../metadataFields";
 import { hiddenName, useHidden } from "../workName";
@@ -71,18 +71,5 @@ export function WorksFilters({ page, query }: { page: AdminWorkPage; query: Work
         ))}
       </ChipRow>
     </div>
-  );
-}
-
-function Choice({ label, value, options, hrefOf }: { label: string; value: string; options: { value: string; label: string }[]; hrefOf: (value: string) => string }) {
-  const router = useRouter();
-  return (
-    <select className={s.select} aria-label={label} value={value} onChange={(e) => router.push(hrefOf(e.target.value), { scroll: false })}>
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
   );
 }

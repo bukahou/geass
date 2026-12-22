@@ -1,5 +1,5 @@
 /**
- * 后端明确拒绝的请求 (条件不成立 / 没有这部作品) 当成一种结果交给页面, 与「没取到」分开:
+ * 后端明确拒绝的请求 (条件不成立 / 没有这部作品 / 数据库不让写) 当成一种结果交给页面, 与「没取到」分开:
  * 前者重试也没用, 要把后端说的原因显示出来; 后者仍按失败抛出, 由页面给「重试」。
  */
 import { ApiError } from "@/api/core/error";
@@ -10,7 +10,7 @@ export interface Refusal {
 }
 
 /** 后端错误码 → 属于哪一种拒绝 */
-const REFUSALS: Record<string, Refusal["refused"]> = { invalid_argument: "invalid", not_found: "notFound" };
+const REFUSALS: Record<string, Refusal["refused"]> = { invalid_argument: "invalid", not_found: "notFound", failed_precondition: "invalid" };
 
 export const isRefusal = <T extends object>(result: T | Refusal): result is Refusal => "refused" in result;
 

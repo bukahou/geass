@@ -1,0 +1,96 @@
+.page { max-width: var(--maxw); margin-inline: auto; }
+.skeleton { max-width: var(--maxw); margin-inline: auto; border-radius: 16px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dim { color: var(--tx3); }
+
+.copy { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.copy small { font-size: 12.5px; color: var(--tx3); }
+
+/* ── 每一类有多少部偏低 ── */
+.types { --q-low: color-mix(in srgb, var(--warn) 42%, var(--s3)); padding-top: 0; margin-bottom: 16px; overflow: hidden; }
+/* 格子之间的线 = 底色从 1px 的缝里透出来 */
+.typeGrid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--line); background: linear-gradient(var(--line), var(--line)), var(--s1); }
+.typeGrid a { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; min-width: 0; padding: 14px 16px 15px; background: var(--s1); }
+.typeGrid a:hover, .typeGrid a[aria-current="true"] { background: var(--s2); }
+.typeGrid a[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--tx); }
+.typeGrid a:focus-visible { outline-offset: -2px; }
+.typeGrid a > span:first-child { font-size: 13px; font-weight: 600; color: var(--tx2); }
+.typeGrid a[aria-current="true"] > span:first-child { color: var(--tx); }
+.typeGrid small { font-size: 12px; white-space: nowrap; color: var(--tx3); }
+.typeGrid b { grid-column: 1 / -1; font: 700 24px/1.3 var(--f-head); font-variant-numeric: tabular-nums; }
+.typeGrid .split { grid-column: 1 / -1; display: flex; gap: 2px; height: 6px; margin-top: 7px; border-radius: 999px; overflow: hidden; }
+.split i { min-width: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 12px 20px 8px; font-size: 12.5px; color: var(--tx2); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; }
+
+/* ── 筛选 ── */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.line { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--tx2); }
+.line input { width: 84px; height: 40px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 10px; background: var(--s1); font: inherit; font-weight: 600; text-align: right; color: var(--tx); }
+
+/* ── 列表 ── */
+.works td:first-child { width: 34%; max-width: 0; }
+.work { display: flex; align-items: center; gap: 12px; min-width: 0; width: 100%; }
+.work > div { min-width: 0; }
+.work b, .work small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work small { min-height: 19px; font-size: 12.5px; color: var(--tx3); }
+.check { display: inline-grid; place-items: center; width: 26px; height: 32px; margin-left: -6px; flex: none; cursor: pointer; }
+.check input { width: 17px; height: 17px; margin: 0; accent-color: var(--ac); cursor: pointer; }
+.check input:disabled { opacity: 0.35; cursor: default; }
+.selected td { background: var(--line); }
+.clarity { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.clarity small, .source { font-size: 12px; color: var(--tx3); }
+.source { display: block; }
+.bad { background: var(--danger-soft); color: var(--danger); }
+.unmeasured { background: none; box-shadow: inset 0 0 0 1px var(--line2); color: var(--tx3); }
+.lowNumber { font-weight: 600; color: var(--warn); }
+.shortText { max-width: 460px; line-height: 1.5; }
+.marks { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.note { max-width: 900px; margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--tx3); }
+
+/* ── 批量条: 在播放条 (z 40) 上面, 侧板 (z 61) 下面 ── */
+.bulk { position: fixed; z-index: 50; left: calc(var(--side) + var(--pad)); right: var(--pad); bottom: calc(18px + var(--tabbar, 0px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; max-width: 940px; margin-inline: auto; padding: 10px 12px 10px 18px; border: 1px solid var(--line2); border-radius: 15px; background: var(--s2); box-shadow: var(--shadow); }
+.bulk b { font-size: 14px; white-space: nowrap; }
+.bulk > [role="status"] { flex: 1; min-width: 0; font-size: 13px; color: var(--tx2); }
+.aboveDock { bottom: calc(98px + var(--tabbar, 0px)); }
+/* 浮着的批量条不盖住最后几行 */
+.page:has(.bulk) { padding-bottom: 72px; }
+
+/* ── 侧板里的一段 ── */
+.sheetStats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.sheetStats dd { font-size: 15.5px; }
+.warning { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--warn); }
+.sheetMarks { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.sheetMarks:empty { display: none; }
+
+@media (max-width: 1280px) and (min-width: 821px) {
+  .typeGrid a { padding-inline: 11px; }
+  .typeGrid b { font-size: 20px; }
+}
+@media (max-width: 1100px) and (min-width: 821px) {
+  .typeGrid small { display: none; }
+}
+@media (max-width: 820px) {
+  .typeGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .typeGrid a { padding: 11px 12px 12px; }
+  .typeGrid b { font-size: 20px; }
+  .legend { padding-inline: 16px; }
+  .bar > nav { max-width: 100%; }
+  /* 两个下拉平分一行 (见 Choice), 码率线排到下一行 */
+  .line { order: 1; }
+  .line input { font-size: 16px; }
+  .works td:first-child { width: auto; max-width: 100%; }
+  .works .shortText { flex: 1 0 100%; max-width: none; }
+  .works .source { display: inline; }
+  .works td:last-child { flex: 1 0 100%; }
+  .check { width: 36px; height: 44px; margin-left: -9px; }
+  .marks button { height: 40px; }
+  .bulk { left: 8px; right: 8px; padding: 10px 12px; }
+  .bulk b { flex: 1 0 100%; }
+  .bulk > [role="status"]:empty { display: none; }
+  .bulk > [role="status"] { flex: 1 0 100%; order: -1; }
+  .aboveDock { bottom: calc(84px + var(--tabbar, 0px)); }
+  .page:has(.bulk) { padding-bottom: 130px; }
+  .sheetStats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

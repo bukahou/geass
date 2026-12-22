@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 侧板的内容: 头部 (封面、类型、缺什么、标题) · 四个数 · 标签 / 简介 / 资料 · 谁看过 · 在主站打开。
- * ⭐ 私密作品隐藏着时, 能认出它是哪一部的都不显示: 标题、封面、标签、简介、资料。数字与谁看过照常。
+ * 侧板的内容: 头部 (封面、类型、缺什么、标题) · 四个数 · 画质 · 标签 / 简介 / 资料 · 谁看过 · 在主站打开。
+ * ⭐ 私密作品隐藏着时, 能认出它是哪一部的都不显示: 标题、封面、标签、简介、资料。数字、画质与谁看过照常。
  */
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
@@ -11,6 +11,7 @@ import { Button, buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { worksHref } from "../adminPath";
 import { adminTypeName, durationText, formatCount } from "../format";
+import { QualitySection } from "../quality/QualitySection";
 import { usePrivateDisplay } from "../shell/privateDisplay";
 import { MissingTag, TypeTag } from "../TypeTag";
 import tag from "../TypeTag.module.css";
@@ -46,6 +47,8 @@ export function WorkDetails({ detail }: { detail: AdminWorkDetail }) {
         <Stat label="观看时长" value={work.watchedSeconds > 0 ? durationText(work.watchedSeconds) : "—"} />
         <Stat label="最近进度" value={detail.lastProgressPercent === undefined ? "—" : `${detail.lastProgressPercent}%`} />
       </dl>
+
+      {detail.quality && <QualitySection work={work} quality={detail.quality} />}
 
       <h3>资料</h3>
       {hidden ? <HiddenNote /> : <Metadata detail={detail} />}

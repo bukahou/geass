@@ -12,19 +12,21 @@
 import { Suspense, type ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getAdminShell } from "@/api/v2/generated/admin/admin";
-import { useSection } from "@/components/desk";
 import zh from "../../../../messages/zh.json";
+import { useQualityMarks } from "../quality/qualityMarks";
 import { WorkSheet } from "../sheet/WorkSheet";
+import { useReport } from "../useReport";
 import { AdminSideNav } from "./AdminSideNav";
 import { AdminTabBar } from "./AdminTabBar";
 import { AdminTopBar } from "./AdminTopBar";
 import { ConsoleShellContext } from "./consoleShell";
 
 export function AdminRoom({ children }: { children: ReactNode }) {
-  const { state } = useSection(() => getAdminShell());
+  // 标过画质之后重取: 左边栏的待处理数要跟着变
+  const { data } = useReport(() => getAdminShell(), useQualityMarks((st) => st.version));
   return (
     <NextIntlClientProvider locale="zh" messages={zh} timeZone="Asia/Tokyo">
-      <ConsoleShellContext value={state.status === "loaded" ? state.data : null}>
+      <ConsoleShellContext value={data}>
         <div lang="zh-CN">
           <AdminSideNav />
           <Suspense>

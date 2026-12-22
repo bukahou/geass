@@ -1,0 +1,5 @@
+.select { height: 40px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 10px; background: var(--s1); font: inherit; font-size: 13px; font-weight: 600; color: var(--tx); cursor: pointer; }
+@media (max-width: 820px) {
+  /* 两个平分一行; 字不小于 16px: 再小 iOS 会在聚焦时把整页放大 */
+  .select { flex: 1 1 40%; min-width: 0; font-size: 16px; }
+}
