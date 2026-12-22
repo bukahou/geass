@@ -19,7 +19,7 @@ export function AdminTopBar() {
         </Link>
         <EnvTag />
       </div>
-      <AdminSearch hotkey className={s.wideOnly} />
+      <AdminSearch inTopBar />
       <button type="button" className={s.toggle} onClick={toggle} aria-pressed={shown} title="私密作品的标题和封面" aria-label={`${label}（标题和封面）`}>
         {shown ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
         <span>{label}</span>

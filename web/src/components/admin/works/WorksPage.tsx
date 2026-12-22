@@ -33,7 +33,7 @@ export function WorksPage() {
   return (
     <>
       <PageHead title="作品" sub={page ? `符合条件的 ${formatCount(page.total)} 部${leftOut ? `，${leftOut}不记观看，不在内` : ""}` : undefined} />
-      <AdminSearch className={s.phoneSearch} />
+      <AdminSearch />
       {failed && <SectionFailure onRetry={reload} />}
       {!failed && !data && <BlockSkeleton height={640} className={s.skeleton} />}
       {!failed && refused && (

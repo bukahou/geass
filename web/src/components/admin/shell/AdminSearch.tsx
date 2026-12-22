@@ -2,7 +2,7 @@
 
 /**
  * 搜作品: 回车去作品页, 范围是全部, 其他筛选不带过去; 清空再回车回到没有筛选的作品页。
- * ⭐ 宽屏在顶栏, 按 "/" 聚焦 (hotkey); 窄屏顶栏放不下, 由作品页自己放一个。
+ * ⭐ 两处各放一个, 按屏宽只显示一个: 顶栏里的 (inTopBar, 按 "/" 聚焦) 给宽屏, 作品页里的给窄屏 (那时顶栏放不下)。
  */
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, type FormEvent } from "react";
@@ -12,7 +12,7 @@ import { worksHref } from "../adminPath";
 import { useConsoleShell } from "./consoleShell";
 import s from "./AdminShell.module.css";
 
-export function AdminSearch({ hotkey = false, className }: { hotkey?: boolean; className?: string }) {
+export function AdminSearch({ inTopBar = false }: { inTopBar?: boolean }) {
   const router = useRouter();
   const keyword = useSearchParams().get("q") ?? "";
   const maxLength = useConsoleShell()?.keywordMaxLength;
@@ -25,7 +25,7 @@ export function AdminSearch({ hotkey = false, className }: { hotkey?: boolean; c
 
   // 正在输入、或有对话框开着 (焦点关在里面) 时不抢
   useEffect(() => {
-    if (!hotkey) return;
+    if (!inTopBar) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -37,7 +37,7 @@ export function AdminSearch({ hotkey = false, className }: { hotkey?: boolean; c
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [hotkey]);
+  }, [inTopBar]);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -46,10 +46,10 @@ export function AdminSearch({ hotkey = false, className }: { hotkey?: boolean; c
   };
 
   return (
-    <form role="search" className={cn(s.search, className)} onSubmit={submit}>
+    <form role="search" className={cn(s.search, inTopBar ? s.wideOnly : s.narrowOnly)} onSubmit={submit}>
       <Search aria-hidden />
       <input ref={ref} type="search" enterKeyHint="search" defaultValue={keyword} maxLength={maxLength} placeholder="搜作品" aria-label="搜作品" autoComplete="off" />
-      {hotkey && <kbd aria-hidden>/</kbd>}
+      {inTopBar && <kbd aria-hidden>/</kbd>}
     </form>
   );
 }
