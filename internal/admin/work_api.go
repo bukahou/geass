@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
@@ -16,11 +17,25 @@ func (a *API) GetConsoleShell(ctx context.Context, req *connect.Request[adminv1.
 	if err := requireAdmin(req); err != nil {
 		return nil, err
 	}
-	total, err := a.works.WorksTotal(ctx)
-	if err != nil {
+	var (
+		total int64
+		todo  QualityTodo
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() (err error) {
+		total, err = a.works.WorksTotal(gctx)
+		return err
+	})
+	g.Go(func() (err error) {
+		todo, err = a.quality.Todo(gctx)
+		return err
+	})
+	if err := g.Wait(); err != nil {
 		return nil, workError(ctx, err)
 	}
-	return connect.NewResponse(&adminv1.GetConsoleShellResponse{WorksTotal: total, KeywordMaxLength: keywordMaxLength}), nil
+	return connect.NewResponse(&adminv1.GetConsoleShellResponse{
+		WorksTotal: total, KeywordMaxLength: keywordMaxLength, QualityPending: todo.Low.Total,
+	}), nil
 }
 
 var workSortsByEnum = map[adminv1.WorkSort]WorkSort{
@@ -89,9 +104,16 @@ func (a *API) GetWork(ctx context.Context, req *connect.Request[adminv1.GetWorkR
 	if err != nil {
 		return nil, workError(ctx, err)
 	}
+	quality, err := a.quality.WorkQuality(ctx, workRef{MediaType: d.Work.MediaType, ID: d.Work.ID})
+	if err != nil {
+		return nil, workError(ctx, err)
+	}
 	resp := &adminv1.GetWorkResponse{
 		GeneratedAt: timestamppb.New(d.GeneratedAt), Work: workToProto(d.Work), Description: d.Description,
 		Taggable: d.Taggable, LastProgressPercent: d.LastProgress,
+	}
+	if quality != nil {
+		resp.Quality = qualityToProto(*quality, defaultBitrateLineK)
 	}
 	for _, t := range d.Tags {
 		resp.Tags = append(resp.Tags, &adminv1.Tag{Id: t.ID, Name: t.Name})
@@ -125,7 +147,7 @@ func (a *API) GetTagLibrary(ctx context.Context, req *connect.Request[adminv1.Ge
 	return connect.NewResponse(resp), nil
 }
 
-// workError 条件不成立 → InvalidArgument, 作品不在片库 → NotFound, 其余都是内部错误。
+// workError 条件不成立 → InvalidArgument, 作品不在片库 → NotFound, 库不让写 → FailedPrecondition, 其余都是内部错误。
 func workError(ctx context.Context, err error) error {
 	var invalid invalidQueryError
 	switch {
@@ -133,6 +155,8 @@ func workError(ctx context.Context, err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	case errors.Is(err, ErrWorkNotFound):
 		return connect.NewError(connect.CodeNotFound, ErrWorkNotFound)
+	case errors.Is(err, ErrWriteDenied):
+		return connect.NewError(connect.CodeFailedPrecondition, ErrWriteDenied)
 	default:
 		return rpcerror.Internal(ctx, err)
 	}

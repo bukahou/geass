@@ -68,6 +68,13 @@ func toWorkDetail(m *adminv1.GetWorkResponse) (api.AdminWorkDetail, error) {
 		Facts: make([]api.AdminWorkFact, 0, len(m.GetFacts())), LastProgressPercent: m.LastProgressPercent,
 		RecentWatches: make([]api.AdminWorkWatch, 0, len(m.GetRecentWatches())),
 	}
+	if q := m.GetQuality(); q != nil {
+		quality, err := toWorkQuality(q)
+		if err != nil {
+			return api.AdminWorkDetail{}, err
+		}
+		out.Quality = &quality
+	}
 	if m.GetTaggable() {
 		tags := make([]api.AdminTag, 0, len(m.GetTags()))
 		for _, t := range m.GetTags() {

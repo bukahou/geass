@@ -187,6 +187,22 @@ func (s *WorkService) findTag(ctx context.Context, mediaType string, id int64) (
 	return tag, nil
 }
 
+// worksByRef 点名的作品在列表里的那一行; 不在片库的没有。
+func (s *WorkService) worksByRef(ctx context.Context, works []workQuality) (map[workRef]Work, error) {
+	if len(works) == 0 {
+		return nil, nil
+	}
+	rows, err := s.repo.ListWorks(ctx, mediaTables, WorkFilter{Only: idsByType(qualityRefs(works))}, sortAddedAt, len(works), 0)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[workRef]Work, len(rows))
+	for _, row := range rows {
+		out[workRef{MediaType: row.MediaType, ID: row.ID}] = s.toWork(row)
+	}
+	return out, nil
+}
+
 func (s *WorkService) toWork(row WorkRow) Work {
 	out := Work{WorkRow: row, Subtitle: row.subtitle(), CoverURL: mediaurl.BuildCoverURL(s.cdnBaseURL, row.CoverPath), Missing: row.missing()}
 	if t, err := lookupMediaTable(row.MediaType); err == nil && t.InHistory {

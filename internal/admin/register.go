@@ -15,7 +15,9 @@ import (
 // mediaCDNBaseURL 用来拼封面的完整地址。
 func Register(mux *http.ServeMux, db *gorm.DB, c cache.Cache, cacheEnabled bool, mediaCDNBaseURL string) {
 	repo := NewRepository(db)
-	api := NewAPI(NewService(repo, c, cacheEnabled), NewReportService(repo, mediaCDNBaseURL), NewWorkService(repo, mediaCDNBaseURL))
+	works := NewWorkService(repo, mediaCDNBaseURL)
+	quality := NewQualityService(repo, works)
+	api := NewAPI(NewService(repo, c, cacheEnabled), NewReportService(repo, quality, mediaCDNBaseURL), works, quality)
 
 	path, handler := adminv1connect.NewAdminServiceHandler(api)
 	mux.Handle(path, handler)

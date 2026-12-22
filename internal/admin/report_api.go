@@ -32,6 +32,7 @@ func (a *API) GetOverview(ctx context.Context, req *connect.Request[adminv1.GetO
 		FailedLoginWindowDays: overviewDays, FailedLogins: o.FailedLogins,
 		RecentWatches:     watchedWorksToProto(o.RecentWatches),
 		LibraryWindowDays: libraryWindowDays, Library: libraryToProto(o.Library),
+		ShortWorks: tallyToProto(o.Quality.Short), LowQualityWorks: tallyToProto(o.Quality.Low),
 	}
 	for _, g := range o.Gaps {
 		gap := &adminv1.MetadataGap{Field: metadataFieldEnums[g.Field], Total: g.Total}
@@ -121,6 +122,14 @@ func libraryToProto(library []LibraryType) []*adminv1.LibraryType {
 			MediaType: l.MediaType, Total: l.Total, Watched: l.Watched, Favorites: l.Favorites,
 			WatchedSeconds: l.WatchedSeconds, LatestAddedAt: optTimestamp(l.LatestAddedAt),
 		})
+	}
+	return out
+}
+
+func tallyToProto(t WorkTally) *adminv1.WorkTally {
+	out := &adminv1.WorkTally{Total: t.Total}
+	for _, c := range t.ByType {
+		out.ByType = append(out.ByType, &adminv1.TypeCount{MediaType: c.MediaType, Count: c.Count})
 	}
 	return out
 }

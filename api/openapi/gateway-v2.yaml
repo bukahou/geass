@@ -2531,6 +2531,124 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
+  /api/v2/admin/quality:
+    get:
+      operationId: listAdminQuality
+      tags: [admin]
+      summary: 后台画质页
+      description: |
+        ⇒ admin.ListQuality。数字来自播放文件的实测; 多集的作品按第一集的画面与码率算。
+        什么算偏低、算少了一截由后端定, 这里给的都是结论。认不出的取值一律 400, 不当成没给。
+      parameters:
+        - name: type
+          in: query
+          required: false
+          description: 只看这一类。不看画质的类型 (音乐) 400。
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: state
+          in: query
+          required: false
+          description: 哪一栏, 默认 pending。
+          schema: { $ref: '#/components/schemas/AdminQualityState' }
+        - name: low
+          in: query
+          required: false
+          description: 只看这一种原因的偏低。不给 = 不限。
+          schema: { $ref: '#/components/schemas/AdminLowReason' }
+        - name: line
+          in: query
+          required: false
+          description: 1080p 低于多少 kbps 算偏低。默认值与可调范围见 AdminQualityPage.bitrateLine, 超出范围 400。
+          schema: { type: integer, format: int32 }
+        - name: sort
+          in: query
+          required: false
+          description: 默认 worst。同值时次序固定, 翻页不重不漏。
+          schema: { $ref: '#/components/schemas/AdminQualitySort' }
+        - name: page
+          in: query
+          required: false
+          description: 第几页, 从 1 开始, 默认 1。小于 1 是 400; 超过 pageCount 时 items 为空。
+          schema: { type: integer, format: int32 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminQualityPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/quality/selection:
+    get:
+      operationId: listAdminQualitySelection
+      tags: [admin]
+      summary: 画质页符合条件的全部作品 (选中全部 / 换源清单)
+      description: |
+        ⇒ admin.ListQualitySelection。条件同 listAdminQuality, 不分页; 还没量的不在内 (不能标)。
+        ⚠️ 私密作品也给真实标题: 清单是给管理员自己拿去换源用的。
+      parameters:
+        - name: type
+          in: query
+          required: false
+          description: 只看这一类。不看画质的类型 (音乐) 400。
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: state
+          in: query
+          required: false
+          description: 哪一栏, 默认 pending。
+          schema: { $ref: '#/components/schemas/AdminQualityState' }
+        - name: low
+          in: query
+          required: false
+          description: 只看这一种原因的偏低。不给 = 不限。
+          schema: { $ref: '#/components/schemas/AdminLowReason' }
+        - name: line
+          in: query
+          required: false
+          description: 1080p 低于多少 kbps 算偏低。默认值与可调范围见 AdminQualityPage.bitrateLine, 超出范围 400。
+          schema: { type: integer, format: int32 }
+        - name: sort
+          in: query
+          required: false
+          description: 默认 worst。同值时次序固定, 翻页不重不漏。
+          schema: { $ref: '#/components/schemas/AdminQualitySort' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminQualitySelection' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/quality/marks:
+    put:
+      operationId: setAdminQualityMarks
+      tags: [admin]
+      summary: 标记一批作品的画质 (要换源 / 就这样 / 撤销, 幂等)
+      description: |
+        ⇒ admin.SetQualityMarks。整批在一个事务里: 有一部不在片库、还没量过或不看画质就 400, 一部都不标, message 里写明是哪几部。
+        已经是这个标记的不动。只影响后台, 主站照常显示这些作品。
+        412 = 后台连数据库的账号没有写权限, 一部都没标。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminQualityMarkRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminQualityMarkResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
   /api/v2/admin/tags:
     get:
       operationId: getAdminTagLibrary
@@ -4989,11 +5107,12 @@ components:
     # ---- 主站后台 ----
     AdminOverview:
       type: object
-      required: [generatedAt, watch, library, gaps, failedLogins, recentWatches, recentAdditions, libraryTypes]
+      required: [generatedAt, watch, library, quality, gaps, failedLogins, recentWatches, recentAdditions, libraryTypes]
       properties:
         generatedAt: { type: string, format: date-time }
         watch: { $ref: '#/components/schemas/AdminWatchSummary' }
         library: { $ref: '#/components/schemas/AdminLibrarySummary' }
+        quality: { $ref: '#/components/schemas/AdminQualityTodo' }
         gaps:
           type: array
           description: 资料缺口。固定四项 (标签 / 简介 / 发行日期 / 封面), 没有缺口的那项 total = 0。
@@ -5109,9 +5228,10 @@ components:
         ratio: { type: number, format: double, description: count / total (0–1)。一部都没有时是 0 }
     AdminShell:
       type: object
-      required: [worksTotal, keywordMaxLength]
+      required: [worksTotal, qualityPending, keywordMaxLength]
       properties:
         worksTotal: { type: integer, format: int64, description: 全部作品数 (公开与私密) }
+        qualityPending: { type: integer, format: int64, description: '画质偏低、还没标的作品数 (同画质页 pending 一栏, 码率线用默认值)' }
         keywordMaxLength: { type: integer, format: int32, description: 作品搜索词最多几个字 }
     AdminWorkScope:
       type: string
@@ -5188,6 +5308,9 @@ components:
           description: 资料, 只列填了的。每类的叫法不同, 值已经是可以直接显示的文字。
           items: { $ref: '#/components/schemas/AdminWorkFact' }
         lastProgressPercent: { type: integer, format: int32, description: 最近一次观看看到百分之几 (看完是 100)。没人看过时没有这个字段 }
+        quality:
+          description: 画质。不看画质的类型 (音乐) 没有这个字段
+          allOf: [{ $ref: '#/components/schemas/AdminWorkQuality' }]
         recentWatches:
           type: array
           description: 谁看过, 最近几条, 新的在前。逐次的记录开始得比播放历史晚, 所以可能有人看过却没有记录。
@@ -5207,6 +5330,174 @@ components:
         seconds: { type: integer, format: int64, description: 当天一共看了多久 }
         sessions: { type: integer, format: int32, description: 当天分几次看的 }
         watchedAt: { type: string, format: date-time, description: 当天最后一段的开始时刻 }
+    # ---- 画质 ----
+    AdminQualityTodo:
+      type: object
+      description: 画质上还没处理的 (码率线用默认值)。
+      required: [short, low]
+      properties:
+        short: { $ref: '#/components/schemas/AdminWorkTally' }
+        low: { $ref: '#/components/schemas/AdminWorkTally' }
+    AdminWorkTally:
+      type: object
+      required: [total, byType]
+      properties:
+        total: { type: integer, format: int64 }
+        byType:
+          type: array
+          description: 只列有的类型, 从多到少
+          items: { $ref: '#/components/schemas/AdminTypeCount' }
+    AdminQualityState:
+      type: string
+      enum: [pending, replace, accepted, short, unmeasured, all]
+      description: |
+        pending = 偏低、还没标的; replace = 要换源; accepted = 就这样; short = 有几集比正常的短一截、还没标的; unmeasured = 还没量。
+    AdminLowReason:
+      type: string
+      enum: [sd, hd, bitrate, audio]
+      description: |
+        为什么算偏低: sd = 480p 及以下; hd = 720p; bitrate = 1080p 但码率低于线; audio = 音频码率低于线。
+    AdminQualitySort:
+      type: string
+      enum: [worst, watchedSeconds, addedAt]
+      description: worst = 最差的在前 (short 一栏里是短得多的在前); 其余从大到小 / 从新到旧。还没量的总在最后。
+    AdminQualityMark:
+      type: string
+      enum: [none, replace, accepted]
+      description: |
+        none = 没标 (写接口里 = 撤销); replace = 要换源; accepted = 就这样。
+        标记跟着当时那个文件: 标过之后文件换了并重新量过, accepted 会变回 none; replace 在量出来不再偏低也不再短之后变回 none。
+    AdminWorkQuality:
+      type: object
+      description: 一部作品的画质。还没量过时只有 measured 与 mark。
+      required: [measured, mark, notes]
+      properties:
+        measured: { type: boolean }
+        mark: { $ref: '#/components/schemas/AdminQualityMark' }
+        clarity: { type: string, description: '直接显示: 4K / 1080p / 720p / 480p / 音频' }
+        lowReason: { $ref: '#/components/schemas/AdminLowReason' }
+        width: { type: integer, format: int32, description: 音频没有这个字段 }
+        height: { type: integer, format: int32, description: 音频没有这个字段 }
+        bitrateK: { type: integer, format: int32, description: 播放文件的码率 (kbps)。音频是片源的码率 }
+        sourceBitrateK: { type: integer, format: int32, description: 片源的码率。只在明显低于播放文件时给 (转码会把太低的码率垫高) }
+        seconds: { type: integer, format: int64, description: 一集多长 (多集取中位数) }
+        normalSeconds: { type: integer, format: int64, description: '本来应该多长。少了一截的电影是登记的片长, 其余同 seconds' }
+        episodes: { type: integer, format: int32, description: 量过几集 }
+        shortText: { type: string, description: 直接显示哪几集短了多少。没有少一截时没有这个字段 }
+        notes:
+          type: array
+          description: 要留意的几句, 直接显示
+          items: { type: string }
+    AdminQualityPage:
+      type: object
+      required: [generatedAt, state, sort, total, selectable, page, pageSize, pageCount, overall, types, counts, replaceTotal, bitrateLine, audioLineK, markLimit, items]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        measuredAt: { type: string, format: date-time, description: 最近一次量是什么时候。一部都没量过时没有这个字段 }
+        state: { $ref: '#/components/schemas/AdminQualityState' }
+        sort: { $ref: '#/components/schemas/AdminQualitySort' }
+        total: { type: integer, format: int64, description: 符合条件的作品数 }
+        selectable: { type: integer, format: int64, description: 其中能标的 (还没量的不能标) }
+        page: { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+        pageCount: { type: integer, format: int32, description: 至少是 1 }
+        overall: { $ref: '#/components/schemas/AdminQualityStat' }
+        types:
+          type: array
+          description: 每类一行, 一部都没有的类型也在。顺序固定。
+          items: { $ref: '#/components/schemas/AdminQualityTypeStat' }
+        counts: { $ref: '#/components/schemas/AdminQualityStateCounts' }
+        replaceTotal: { type: integer, format: int64, description: 全部类型里「要换源」的 }
+        bitrateLine: { $ref: '#/components/schemas/AdminBitrateLine' }
+        audioLineK: { type: integer, format: int32, description: 音频低于多少 kbps 算偏低 }
+        markLimit: { type: integer, format: int32, description: 一次最多标多少部 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminQualityItem' }
+    AdminQualityStat:
+      type: object
+      description: 各有多少部。标没标都算, 不看 state 与 low; 码率线跟着请求走。
+      required: [total, low, sd, hd, lowBitrate, good, unmeasured]
+      properties:
+        total: { type: integer, format: int64 }
+        low: { type: integer, format: int64, description: 偏低的合计 = sd + hd + lowBitrate }
+        sd: { type: integer, format: int64, description: 480p 及以下 }
+        hd: { type: integer, format: int64, description: 720p }
+        lowBitrate: { type: integer, format: int64, description: 码率低于线 (1080p 与音频) }
+        good: { type: integer, format: int64, description: 量过、不偏低的 }
+        unmeasured: { type: integer, format: int64, description: 还没量的 }
+    AdminQualityTypeStat:
+      type: object
+      required: [mediaType, private, stat]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        private: { type: boolean }
+        stat: { $ref: '#/components/schemas/AdminQualityStat' }
+    AdminQualityStateCounts:
+      type: object
+      description: 所选类型里每一栏有多少部, 不看 low。
+      required: [pending, replace, accepted, short, unmeasured, all]
+      properties:
+        pending: { type: integer, format: int64 }
+        replace: { type: integer, format: int64 }
+        accepted: { type: integer, format: int64 }
+        short: { type: integer, format: int64 }
+        unmeasured: { type: integer, format: int64 }
+        all: { type: integer, format: int64 }
+    AdminBitrateLine:
+      type: object
+      description: 「1080p 低于多少算偏低」这条线, 单位 kbps。
+      required: [value, default, min, max, step]
+      properties:
+        value: { type: integer, format: int32, description: 这次用的 }
+        default: { type: integer, format: int32 }
+        min: { type: integer, format: int32 }
+        max: { type: integer, format: int32 }
+        step: { type: integer, format: int32, description: 输入框每按一下加减多少。不要求是它的倍数 }
+    AdminQualityItem:
+      type: object
+      required: [work, quality]
+      properties:
+        work: { $ref: '#/components/schemas/AdminWork' }
+        quality: { $ref: '#/components/schemas/AdminWorkQuality' }
+    AdminQualitySelection:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminQualitySelectionItem' }
+    AdminQualitySelectionItem:
+      type: object
+      required: [mediaType, mediaId, title, bitrateK]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId: { type: integer, format: int64 }
+        title: { type: string }
+        width: { type: integer, format: int32, description: 音频没有这个字段 }
+        height: { type: integer, format: int32, description: 音频没有这个字段 }
+        bitrateK: { type: integer, format: int32 }
+    AdminQualityMarkRequest:
+      type: object
+      required: [mark, works]
+      properties:
+        mark: { $ref: '#/components/schemas/AdminQualityMark' }
+        works:
+          type: array
+          description: 1 到 AdminQualityPage.markLimit 部。同一部写了两遍当一遍。
+          items: { $ref: '#/components/schemas/AdminWorkRef' }
+    AdminWorkRef:
+      type: object
+      required: [mediaType, mediaId]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId: { type: integer, format: int64 }
+    AdminQualityMarkResult:
+      type: object
+      required: [changed, unchanged]
+      properties:
+        changed: { type: integer, format: int32 }
+        unchanged: { type: integer, format: int32, description: 原来就是这个标记的 }
     AdminTagLibrary:
       type: object
       required: [type, private, types, total, inUse, unwatched, items]

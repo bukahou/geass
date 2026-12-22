@@ -34,10 +34,11 @@ type API struct {
 	svc     *Service
 	reports *ReportService
 	works   *WorkService
+	quality *QualityService
 }
 
-func NewAPI(svc *Service, reports *ReportService, works *WorkService) *API {
-	return &API{svc: svc, reports: reports, works: works}
+func NewAPI(svc *Service, reports *ReportService, works *WorkService, quality *QualityService) *API {
+	return &API{svc: svc, reports: reports, works: works, quality: quality}
 }
 
 // requireAdmin 是纵深防御: gateway 的 RESTAdminPrefixes 已按前缀门禁,

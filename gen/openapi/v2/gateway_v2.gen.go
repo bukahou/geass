@@ -22,6 +22,30 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
 )
 
+// Defines values for AdminLowReason.
+const (
+	AdminLowReasonAudio   AdminLowReason = "audio"
+	AdminLowReasonBitrate AdminLowReason = "bitrate"
+	AdminLowReasonHd      AdminLowReason = "hd"
+	AdminLowReasonSd      AdminLowReason = "sd"
+)
+
+// Valid indicates whether the value is a known member of the AdminLowReason enum.
+func (e AdminLowReason) Valid() bool {
+	switch e {
+	case AdminLowReasonAudio:
+		return true
+	case AdminLowReasonBitrate:
+		return true
+	case AdminLowReasonHd:
+		return true
+	case AdminLowReasonSd:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminMetadataField.
 const (
 	AdminMetadataFieldCover       AdminMetadataField = "cover"
@@ -40,6 +64,78 @@ func (e AdminMetadataField) Valid() bool {
 	case AdminMetadataFieldReleaseDate:
 		return true
 	case AdminMetadataFieldTags:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminQualityMark.
+const (
+	AdminQualityMarkAccepted AdminQualityMark = "accepted"
+	AdminQualityMarkNone     AdminQualityMark = "none"
+	AdminQualityMarkReplace  AdminQualityMark = "replace"
+)
+
+// Valid indicates whether the value is a known member of the AdminQualityMark enum.
+func (e AdminQualityMark) Valid() bool {
+	switch e {
+	case AdminQualityMarkAccepted:
+		return true
+	case AdminQualityMarkNone:
+		return true
+	case AdminQualityMarkReplace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminQualitySort.
+const (
+	AdminQualitySortAddedAt        AdminQualitySort = "addedAt"
+	AdminQualitySortWatchedSeconds AdminQualitySort = "watchedSeconds"
+	AdminQualitySortWorst          AdminQualitySort = "worst"
+)
+
+// Valid indicates whether the value is a known member of the AdminQualitySort enum.
+func (e AdminQualitySort) Valid() bool {
+	switch e {
+	case AdminQualitySortAddedAt:
+		return true
+	case AdminQualitySortWatchedSeconds:
+		return true
+	case AdminQualitySortWorst:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminQualityState.
+const (
+	AdminQualityStateAccepted   AdminQualityState = "accepted"
+	AdminQualityStateAll        AdminQualityState = "all"
+	AdminQualityStatePending    AdminQualityState = "pending"
+	AdminQualityStateReplace    AdminQualityState = "replace"
+	AdminQualityStateShort      AdminQualityState = "short"
+	AdminQualityStateUnmeasured AdminQualityState = "unmeasured"
+)
+
+// Valid indicates whether the value is a known member of the AdminQualityState enum.
+func (e AdminQualityState) Valid() bool {
+	switch e {
+	case AdminQualityStateAccepted:
+		return true
+	case AdminQualityStateAll:
+		return true
+	case AdminQualityStatePending:
+		return true
+	case AdminQualityStateReplace:
+		return true
+	case AdminQualityStateShort:
+		return true
+	case AdminQualityStateUnmeasured:
 		return true
 	default:
 		return false
@@ -1068,6 +1164,19 @@ type AdminAddedWork struct {
 	Title     string    `json:"title"`
 }
 
+// AdminBitrateLine 「1080p 低于多少算偏低」这条线, 单位 kbps。
+type AdminBitrateLine struct {
+	Default int32 `json:"default"`
+	Max     int32 `json:"max"`
+	Min     int32 `json:"min"`
+
+	// Step 输入框每按一下加减多少。不要求是它的倍数
+	Step int32 `json:"step"`
+
+	// Value 这次用的
+	Value int32 `json:"value"`
+}
+
 // AdminCompletion defines model for AdminCompletion.
 type AdminCompletion struct {
 	// AboveHalf 没看完但过半
@@ -1168,6 +1277,9 @@ type AdminLibraryTypes struct {
 	WindowDays int32 `json:"windowDays"`
 }
 
+// AdminLowReason 为什么算偏低: sd = 480p 及以下; hd = 720p; bitrate = 1080p 但码率低于线; audio = 音频码率低于线。
+type AdminLowReason string
+
 // AdminMetadataField defines model for AdminMetadataField.
 type AdminMetadataField string
 
@@ -1191,16 +1303,260 @@ type AdminOverview struct {
 	Library      AdminLibrarySummary `json:"library"`
 	LibraryTypes AdminLibraryTypes   `json:"libraryTypes"`
 
+	// Quality 画质上还没处理的 (码率线用默认值)。
+	Quality AdminQualityTodo `json:"quality"`
+
 	// RecentAdditions 最近入库, 新的在前。只列公开片库的作品。
 	RecentAdditions []AdminAddedWork   `json:"recentAdditions"`
 	RecentWatches   []AdminWatchedWork `json:"recentWatches"`
 	Watch           AdminWatchSummary  `json:"watch"`
 }
 
+// AdminQualityItem defines model for AdminQualityItem.
+type AdminQualityItem struct {
+	// Quality 一部作品的画质。还没量过时只有 measured 与 mark。
+	Quality AdminWorkQuality `json:"quality"`
+	Work    AdminWork        `json:"work"`
+}
+
+// AdminQualityMark none = 没标 (写接口里 = 撤销); replace = 要换源; accepted = 就这样。
+// 标记跟着当时那个文件: 标过之后文件换了并重新量过, accepted 会变回 none; replace 在量出来不再偏低也不再短之后变回 none。
+type AdminQualityMark string
+
+// AdminQualityMarkRequest defines model for AdminQualityMarkRequest.
+type AdminQualityMarkRequest struct {
+	// Mark none = 没标 (写接口里 = 撤销); replace = 要换源; accepted = 就这样。
+	// 标记跟着当时那个文件: 标过之后文件换了并重新量过, accepted 会变回 none; replace 在量出来不再偏低也不再短之后变回 none。
+	Mark AdminQualityMark `json:"mark"`
+
+	// Works 1 到 AdminQualityPage.markLimit 部。同一部写了两遍当一遍。
+	Works []AdminWorkRef `json:"works"`
+}
+
+// AdminQualityMarkResult defines model for AdminQualityMarkResult.
+type AdminQualityMarkResult struct {
+	Changed int32 `json:"changed"`
+
+	// Unchanged 原来就是这个标记的
+	Unchanged int32 `json:"unchanged"`
+}
+
+// AdminQualityPage defines model for AdminQualityPage.
+type AdminQualityPage struct {
+	// AudioLineK 音频低于多少 kbps 算偏低
+	AudioLineK int32 `json:"audioLineK"`
+
+	// BitrateLine 「1080p 低于多少算偏低」这条线, 单位 kbps。
+	BitrateLine AdminBitrateLine `json:"bitrateLine"`
+
+	// Counts 所选类型里每一栏有多少部, 不看 low。
+	Counts      AdminQualityStateCounts `json:"counts"`
+	GeneratedAt time.Time               `json:"generatedAt"`
+	Items       []AdminQualityItem      `json:"items"`
+
+	// MarkLimit 一次最多标多少部
+	MarkLimit int32 `json:"markLimit"`
+
+	// MeasuredAt 最近一次量是什么时候。一部都没量过时没有这个字段
+	MeasuredAt *time.Time `json:"measuredAt,omitempty"`
+
+	// Overall 各有多少部。标没标都算, 不看 state 与 low; 码率线跟着请求走。
+	Overall AdminQualityStat `json:"overall"`
+	Page    int32            `json:"page"`
+
+	// PageCount 至少是 1
+	PageCount int32 `json:"pageCount"`
+	PageSize  int32 `json:"pageSize"`
+
+	// ReplaceTotal 全部类型里「要换源」的
+	ReplaceTotal int64 `json:"replaceTotal"`
+
+	// Selectable 其中能标的 (还没量的不能标)
+	Selectable int64 `json:"selectable"`
+
+	// Sort worst = 最差的在前 (short 一栏里是短得多的在前); 其余从大到小 / 从新到旧。还没量的总在最后。
+	Sort AdminQualitySort `json:"sort"`
+
+	// State pending = 偏低、还没标的; replace = 要换源; accepted = 就这样; short = 有几集比正常的短一截、还没标的; unmeasured = 还没量。
+	State AdminQualityState `json:"state"`
+
+	// Total 符合条件的作品数
+	Total int64 `json:"total"`
+
+	// Types 每类一行, 一部都没有的类型也在。顺序固定。
+	Types []AdminQualityTypeStat `json:"types"`
+}
+
+// AdminQualitySelection defines model for AdminQualitySelection.
+type AdminQualitySelection struct {
+	Items []AdminQualitySelectionItem `json:"items"`
+}
+
+// AdminQualitySelectionItem defines model for AdminQualitySelectionItem.
+type AdminQualitySelectionItem struct {
+	BitrateK int32 `json:"bitrateK"`
+
+	// Height 音频没有这个字段
+	Height  *int32 `json:"height,omitempty"`
+	MediaId int64  `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+	Title     string    `json:"title"`
+
+	// Width 音频没有这个字段
+	Width *int32 `json:"width,omitempty"`
+}
+
+// AdminQualitySort worst = 最差的在前 (short 一栏里是短得多的在前); 其余从大到小 / 从新到旧。还没量的总在最后。
+type AdminQualitySort string
+
+// AdminQualityStat 各有多少部。标没标都算, 不看 state 与 low; 码率线跟着请求走。
+type AdminQualityStat struct {
+	// Good 量过、不偏低的
+	Good int64 `json:"good"`
+
+	// Hd 720p
+	Hd int64 `json:"hd"`
+
+	// Low 偏低的合计 = sd + hd + lowBitrate
+	Low int64 `json:"low"`
+
+	// LowBitrate 码率低于线 (1080p 与音频)
+	LowBitrate int64 `json:"lowBitrate"`
+
+	// Sd 480p 及以下
+	Sd    int64 `json:"sd"`
+	Total int64 `json:"total"`
+
+	// Unmeasured 还没量的
+	Unmeasured int64 `json:"unmeasured"`
+}
+
+// AdminQualityState pending = 偏低、还没标的; replace = 要换源; accepted = 就这样; short = 有几集比正常的短一截、还没标的; unmeasured = 还没量。
+type AdminQualityState string
+
+// AdminQualityStateCounts 所选类型里每一栏有多少部, 不看 low。
+type AdminQualityStateCounts struct {
+	Accepted   int64 `json:"accepted"`
+	All        int64 `json:"all"`
+	Pending    int64 `json:"pending"`
+	Replace    int64 `json:"replace"`
+	Short      int64 `json:"short"`
+	Unmeasured int64 `json:"unmeasured"`
+}
+
+// AdminQualityTodo 画质上还没处理的 (码率线用默认值)。
+type AdminQualityTodo struct {
+	Low   AdminWorkTally `json:"low"`
+	Short AdminWorkTally `json:"short"`
+}
+
+// AdminQualityTypeStat defines model for AdminQualityTypeStat.
+type AdminQualityTypeStat struct {
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+	Private   bool      `json:"private"`
+
+	// Stat 各有多少部。标没标都算, 不看 state 与 low; 码率线跟着请求走。
+	Stat AdminQualityStat `json:"stat"`
+}
+
 // AdminShell defines model for AdminShell.
 type AdminShell struct {
 	// KeywordMaxLength 作品搜索词最多几个字
 	KeywordMaxLength int32 `json:"keywordMaxLength"`
+
+	// QualityPending 画质偏低、还没标的作品数 (同画质页 pending 一栏, 码率线用默认值)
+	QualityPending int64 `json:"qualityPending"`
 
 	// WorksTotal 全部作品数 (公开与私密)
 	WorksTotal int64 `json:"worksTotal"`
@@ -1664,6 +2020,9 @@ type AdminWorkDetail struct {
 	// LastProgressPercent 最近一次观看看到百分之几 (看完是 100)。没人看过时没有这个字段
 	LastProgressPercent *int32 `json:"lastProgressPercent,omitempty"`
 
+	// Quality 画质。不看画质的类型 (音乐) 没有这个字段
+	Quality *AdminWorkQuality `json:"quality,omitempty"`
+
 	// RecentWatches 谁看过, 最近几条, 新的在前。逐次的记录开始得比播放历史晚, 所以可能有人看过却没有记录。
 	RecentWatches []AdminWorkWatch `json:"recentWatches"`
 
@@ -1707,11 +2066,111 @@ type AdminWorkPage struct {
 	UnrecordedTypes []MediaType `json:"unrecordedTypes"`
 }
 
+// AdminWorkQuality 一部作品的画质。还没量过时只有 measured 与 mark。
+type AdminWorkQuality struct {
+	// BitrateK 播放文件的码率 (kbps)。音频是片源的码率
+	BitrateK *int32 `json:"bitrateK,omitempty"`
+
+	// Clarity 直接显示: 4K / 1080p / 720p / 480p / 音频
+	Clarity *string `json:"clarity,omitempty"`
+
+	// Episodes 量过几集
+	Episodes *int32 `json:"episodes,omitempty"`
+
+	// Height 音频没有这个字段
+	Height *int32 `json:"height,omitempty"`
+
+	// LowReason 为什么算偏低: sd = 480p 及以下; hd = 720p; bitrate = 1080p 但码率低于线; audio = 音频码率低于线。
+	LowReason *AdminLowReason `json:"lowReason,omitempty"`
+
+	// Mark none = 没标 (写接口里 = 撤销); replace = 要换源; accepted = 就这样。
+	// 标记跟着当时那个文件: 标过之后文件换了并重新量过, accepted 会变回 none; replace 在量出来不再偏低也不再短之后变回 none。
+	Mark     AdminQualityMark `json:"mark"`
+	Measured bool             `json:"measured"`
+
+	// NormalSeconds 本来应该多长。少了一截的电影是登记的片长, 其余同 seconds
+	NormalSeconds *int64 `json:"normalSeconds,omitempty"`
+
+	// Notes 要留意的几句, 直接显示
+	Notes []string `json:"notes"`
+
+	// Seconds 一集多长 (多集取中位数)
+	Seconds *int64 `json:"seconds,omitempty"`
+
+	// ShortText 直接显示哪几集短了多少。没有少一截时没有这个字段
+	ShortText *string `json:"shortText,omitempty"`
+
+	// SourceBitrateK 片源的码率。只在明显低于播放文件时给 (转码会把太低的码率垫高)
+	SourceBitrateK *int32 `json:"sourceBitrateK,omitempty"`
+
+	// Width 音频没有这个字段
+	Width *int32 `json:"width,omitempty"`
+}
+
+// AdminWorkRef defines model for AdminWorkRef.
+type AdminWorkRef struct {
+	MediaId int64 `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+}
+
 // AdminWorkScope defines model for AdminWorkScope.
 type AdminWorkScope string
 
 // AdminWorkSort defines model for AdminWorkSort.
 type AdminWorkSort string
+
+// AdminWorkTally defines model for AdminWorkTally.
+type AdminWorkTally struct {
+	// ByType 只列有的类型, 从多到少
+	ByType []AdminTypeCount `json:"byType"`
+	Total  int64            `json:"total"`
+}
 
 // AdminWorkWatch 同一天、同一个人合成一条。
 type AdminWorkWatch struct {
@@ -4565,6 +5024,45 @@ type Unauthorized = Error
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
+// ListAdminQualityParams defines parameters for ListAdminQuality.
+type ListAdminQualityParams struct {
+	// Type 只看这一类。不看画质的类型 (音乐) 400。
+	Type *MediaType `form:"type,omitempty" json:"type,omitempty"`
+
+	// State 哪一栏, 默认 pending。
+	State *AdminQualityState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Low 只看这一种原因的偏低。不给 = 不限。
+	Low *AdminLowReason `form:"low,omitempty" json:"low,omitempty"`
+
+	// Line 1080p 低于多少 kbps 算偏低。默认值与可调范围见 AdminQualityPage.bitrateLine, 超出范围 400。
+	Line *int32 `form:"line,omitempty" json:"line,omitempty"`
+
+	// Sort 默认 worst。同值时次序固定, 翻页不重不漏。
+	Sort *AdminQualitySort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Page 第几页, 从 1 开始, 默认 1。小于 1 是 400; 超过 pageCount 时 items 为空。
+	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListAdminQualitySelectionParams defines parameters for ListAdminQualitySelection.
+type ListAdminQualitySelectionParams struct {
+	// Type 只看这一类。不看画质的类型 (音乐) 400。
+	Type *MediaType `form:"type,omitempty" json:"type,omitempty"`
+
+	// State 哪一栏, 默认 pending。
+	State *AdminQualityState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Low 只看这一种原因的偏低。不给 = 不限。
+	Low *AdminLowReason `form:"low,omitempty" json:"low,omitempty"`
+
+	// Line 1080p 低于多少 kbps 算偏低。默认值与可调范围见 AdminQualityPage.bitrateLine, 超出范围 400。
+	Line *int32 `form:"line,omitempty" json:"line,omitempty"`
+
+	// Sort 默认 worst。同值时次序固定, 翻页不重不漏。
+	Sort *AdminQualitySort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
 // GetAdminTagLibraryParams defines parameters for GetAdminTagLibrary.
 type GetAdminTagLibraryParams struct {
 	// Type 哪一类的标签库, 默认 anime。没有标签库的类型 (音乐) 400。
@@ -5111,6 +5609,9 @@ type SearchAllParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// SetAdminQualityMarksJSONRequestBody defines body for SetAdminQualityMarks for application/json ContentType.
+type SetAdminQualityMarksJSONRequestBody = AdminQualityMarkRequest
+
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
 
@@ -5149,6 +5650,15 @@ type ServerInterface interface {
 	// 后台总览页
 	// (GET /api/v2/admin/overview)
 	GetAdminOverview(w http.ResponseWriter, r *http.Request)
+	// 后台画质页
+	// (GET /api/v2/admin/quality)
+	ListAdminQuality(w http.ResponseWriter, r *http.Request, params ListAdminQualityParams)
+	// 标记一批作品的画质 (要换源 / 就这样 / 撤销, 幂等)
+	// (PUT /api/v2/admin/quality/marks)
+	SetAdminQualityMarks(w http.ResponseWriter, r *http.Request)
+	// 画质页符合条件的全部作品 (选中全部 / 换源清单)
+	// (GET /api/v2/admin/quality/selection)
+	ListAdminQualitySelection(w http.ResponseWriter, r *http.Request, params ListAdminQualitySelectionParams)
 	// 后台外壳要的数 (左边栏的数量、搜索框的长度上限)
 	// (GET /api/v2/admin/shell)
 	GetAdminShell(w http.ResponseWriter, r *http.Request)
@@ -5402,6 +5912,221 @@ func (siw *ServerInterfaceWrapper) GetAdminOverview(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminQuality operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminQuality(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminQualityParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "low" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "low", r.URL.Query(), &params.Low, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "low"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "low", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "line" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "line", r.URL.Query(), &params.Line, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "line"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "line", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminQuality(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAdminQualityMarks operation middleware
+func (siw *ServerInterfaceWrapper) SetAdminQualityMarks(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAdminQualityMarks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminQualitySelection operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminQualitySelection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminQualitySelectionParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "low" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "low", r.URL.Query(), &params.Low, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "low"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "low", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "line" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "line", r.URL.Query(), &params.Line, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "line"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "line", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminQualitySelection(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9233,6 +9958,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/overview", wrapper.GetAdminOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/quality", wrapper.ListAdminQuality)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/quality/marks", wrapper.SetAdminQualityMarks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/quality/selection", wrapper.ListAdminQualitySelection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/shell", wrapper.GetAdminShell)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/tags", wrapper.GetAdminTagLibrary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/users", wrapper.ListAdminUsers)
@@ -9361,6 +10089,221 @@ type GetAdminOverviewdefaultJSONResponse struct {
 }
 
 func (response GetAdminOverviewdefaultJSONResponse) VisitGetAdminOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQualityRequestObject struct {
+	Params ListAdminQualityParams
+}
+
+type ListAdminQualityResponseObject interface {
+	VisitListAdminQualityResponse(w http.ResponseWriter) error
+}
+
+type ListAdminQuality200JSONResponse AdminQualityPage
+
+func (response ListAdminQuality200JSONResponse) VisitListAdminQualityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQuality400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminQuality400JSONResponse) VisitListAdminQualityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQuality403JSONResponse Error
+
+func (response ListAdminQuality403JSONResponse) VisitListAdminQualityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQualitydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminQualitydefaultJSONResponse) VisitListAdminQualityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminQualityMarksRequestObject struct {
+	Body *SetAdminQualityMarksJSONRequestBody
+}
+
+type SetAdminQualityMarksResponseObject interface {
+	VisitSetAdminQualityMarksResponse(w http.ResponseWriter) error
+}
+
+type SetAdminQualityMarks200JSONResponse AdminQualityMarkResult
+
+func (response SetAdminQualityMarks200JSONResponse) VisitSetAdminQualityMarksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminQualityMarks400JSONResponse struct{ ErrorJSONResponse }
+
+func (response SetAdminQualityMarks400JSONResponse) VisitSetAdminQualityMarksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminQualityMarks403JSONResponse Error
+
+func (response SetAdminQualityMarks403JSONResponse) VisitSetAdminQualityMarksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminQualityMarks412JSONResponse Error
+
+func (response SetAdminQualityMarks412JSONResponse) VisitSetAdminQualityMarksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAdminQualityMarksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetAdminQualityMarksdefaultJSONResponse) VisitSetAdminQualityMarksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQualitySelectionRequestObject struct {
+	Params ListAdminQualitySelectionParams
+}
+
+type ListAdminQualitySelectionResponseObject interface {
+	VisitListAdminQualitySelectionResponse(w http.ResponseWriter) error
+}
+
+type ListAdminQualitySelection200JSONResponse AdminQualitySelection
+
+func (response ListAdminQualitySelection200JSONResponse) VisitListAdminQualitySelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQualitySelection400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminQualitySelection400JSONResponse) VisitListAdminQualitySelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQualitySelection403JSONResponse Error
+
+func (response ListAdminQualitySelection403JSONResponse) VisitListAdminQualitySelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminQualitySelectiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminQualitySelectiondefaultJSONResponse) VisitListAdminQualitySelectionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -13059,6 +14002,15 @@ type StrictServerInterface interface {
 	// 后台总览页
 	// (GET /api/v2/admin/overview)
 	GetAdminOverview(ctx context.Context, request GetAdminOverviewRequestObject) (GetAdminOverviewResponseObject, error)
+	// 后台画质页
+	// (GET /api/v2/admin/quality)
+	ListAdminQuality(ctx context.Context, request ListAdminQualityRequestObject) (ListAdminQualityResponseObject, error)
+	// 标记一批作品的画质 (要换源 / 就这样 / 撤销, 幂等)
+	// (PUT /api/v2/admin/quality/marks)
+	SetAdminQualityMarks(ctx context.Context, request SetAdminQualityMarksRequestObject) (SetAdminQualityMarksResponseObject, error)
+	// 画质页符合条件的全部作品 (选中全部 / 换源清单)
+	// (GET /api/v2/admin/quality/selection)
+	ListAdminQualitySelection(ctx context.Context, request ListAdminQualitySelectionRequestObject) (ListAdminQualitySelectionResponseObject, error)
 	// 后台外壳要的数 (左边栏的数量、搜索框的长度上限)
 	// (GET /api/v2/admin/shell)
 	GetAdminShell(ctx context.Context, request GetAdminShellRequestObject) (GetAdminShellResponseObject, error)
@@ -13338,6 +14290,89 @@ func (sh *strictHandler) GetAdminOverview(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminOverviewResponseObject); ok {
 		if err := validResponse.VisitGetAdminOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminQuality operation middleware
+func (sh *strictHandler) ListAdminQuality(w http.ResponseWriter, r *http.Request, params ListAdminQualityParams) {
+	var request ListAdminQualityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminQuality(ctx, request.(ListAdminQualityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminQuality")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminQualityResponseObject); ok {
+		if err := validResponse.VisitListAdminQualityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAdminQualityMarks operation middleware
+func (sh *strictHandler) SetAdminQualityMarks(w http.ResponseWriter, r *http.Request) {
+	var request SetAdminQualityMarksRequestObject
+
+	var body SetAdminQualityMarksJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetAdminQualityMarks(ctx, request.(SetAdminQualityMarksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAdminQualityMarks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAdminQualityMarksResponseObject); ok {
+		if err := validResponse.VisitSetAdminQualityMarksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminQualitySelection operation middleware
+func (sh *strictHandler) ListAdminQualitySelection(w http.ResponseWriter, r *http.Request, params ListAdminQualitySelectionParams) {
+	var request ListAdminQualitySelectionRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminQualitySelection(ctx, request.(ListAdminQualitySelectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminQualitySelection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminQualitySelectionResponseObject); ok {
+		if err := validResponse.VisitListAdminQualitySelectionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

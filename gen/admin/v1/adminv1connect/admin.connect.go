@@ -1,4 +1,4 @@
-// AdminService 是管理后台的专属后端 (报表 / 运维), 架构上是【CQRS 读侧】。
+// AdminService 是管理后台的专属后端 (报表 / 画质标记 / 运维)。
 //
 // 业务定位:
 //   - 分析天然是跨域 JOIN (tags × anime_tags × history), 用 RPC 边界切分析查询
@@ -8,8 +8,10 @@
 //     schema 早已是跨消费者的共享契约。admin 是第三个消费者
 //
 // 安全边界:
-//   - 本服务对 DB 只发 SELECT。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
-//   - 唯一的"写"是 PurgeMediaCache, 写的是 Redis 而非 DB (复用 pkg/cache 的 key 约定)
+//   - 别的服务的表只读; 写的只有 media_issues (画质标记) 与 admin_operations (操作记录)。
+//     这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
+//   - 每次写库都在同一个事务里记一条 admin_operations; 操作人取自网关注入的身份, 不看请求体
+//   - PurgeMediaCache 写的是 Redis (复用 pkg/cache 的 key 约定)
 //   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
 //   - 本服务 api 层再验一次 x-user-permissions 含 user:manage (纵深防御)
 //
@@ -90,6 +92,15 @@ const (
 	// AdminServiceGetTagLibraryProcedure is the fully-qualified name of the AdminService's
 	// GetTagLibrary RPC.
 	AdminServiceGetTagLibraryProcedure = "/admin.v1.AdminService/GetTagLibrary"
+	// AdminServiceListQualityProcedure is the fully-qualified name of the AdminService's ListQuality
+	// RPC.
+	AdminServiceListQualityProcedure = "/admin.v1.AdminService/ListQuality"
+	// AdminServiceListQualitySelectionProcedure is the fully-qualified name of the AdminService's
+	// ListQualitySelection RPC.
+	AdminServiceListQualitySelectionProcedure = "/admin.v1.AdminService/ListQualitySelection"
+	// AdminServiceSetQualityMarksProcedure is the fully-qualified name of the AdminService's
+	// SetQualityMarks RPC.
+	AdminServiceSetQualityMarksProcedure = "/admin.v1.AdminService/SetQualityMarks"
 )
 
 // AdminServiceClient is a client for the admin.v1.AdminService service.
@@ -109,6 +120,9 @@ type AdminServiceClient interface {
 	ListWorks(context.Context, *connect.Request[v1.ListWorksRequest]) (*connect.Response[v1.ListWorksResponse], error)
 	GetWork(context.Context, *connect.Request[v1.GetWorkRequest]) (*connect.Response[v1.GetWorkResponse], error)
 	GetTagLibrary(context.Context, *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error)
+	ListQuality(context.Context, *connect.Request[v1.ListQualityRequest]) (*connect.Response[v1.ListQualityResponse], error)
+	ListQualitySelection(context.Context, *connect.Request[v1.ListQualitySelectionRequest]) (*connect.Response[v1.ListQualitySelectionResponse], error)
+	SetQualityMarks(context.Context, *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the admin.v1.AdminService service. By default, it
@@ -206,25 +220,46 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("GetTagLibrary")),
 			connect.WithClientOptions(opts...),
 		),
+		listQuality: connect.NewClient[v1.ListQualityRequest, v1.ListQualityResponse](
+			httpClient,
+			baseURL+AdminServiceListQualityProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListQuality")),
+			connect.WithClientOptions(opts...),
+		),
+		listQualitySelection: connect.NewClient[v1.ListQualitySelectionRequest, v1.ListQualitySelectionResponse](
+			httpClient,
+			baseURL+AdminServiceListQualitySelectionProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListQualitySelection")),
+			connect.WithClientOptions(opts...),
+		),
+		setQualityMarks: connect.NewClient[v1.SetQualityMarksRequest, v1.SetQualityMarksResponse](
+			httpClient,
+			baseURL+AdminServiceSetQualityMarksProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SetQualityMarks")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	getDashboard       *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
-	getWatchTrend      *connect.Client[v1.GetWatchTrendRequest, v1.GetWatchTrendResponse]
-	listContentRanking *connect.Client[v1.ListContentRankingRequest, v1.ListContentRankingResponse]
-	listTagHeat        *connect.Client[v1.ListTagHeatRequest, v1.ListTagHeatResponse]
-	getWatchDepth      *connect.Client[v1.GetWatchDepthRequest, v1.GetWatchDepthResponse]
-	listUserActivity   *connect.Client[v1.ListUserActivityRequest, v1.ListUserActivityResponse]
-	getCacheStatus     *connect.Client[v1.GetCacheStatusRequest, v1.GetCacheStatusResponse]
-	purgeMediaCache    *connect.Client[v1.PurgeMediaCacheRequest, v1.PurgeMediaCacheResponse]
-	getOverview        *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
-	getWatchReport     *connect.Client[v1.GetWatchReportRequest, v1.GetWatchReportResponse]
-	getConsoleShell    *connect.Client[v1.GetConsoleShellRequest, v1.GetConsoleShellResponse]
-	listWorks          *connect.Client[v1.ListWorksRequest, v1.ListWorksResponse]
-	getWork            *connect.Client[v1.GetWorkRequest, v1.GetWorkResponse]
-	getTagLibrary      *connect.Client[v1.GetTagLibraryRequest, v1.GetTagLibraryResponse]
+	getDashboard         *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
+	getWatchTrend        *connect.Client[v1.GetWatchTrendRequest, v1.GetWatchTrendResponse]
+	listContentRanking   *connect.Client[v1.ListContentRankingRequest, v1.ListContentRankingResponse]
+	listTagHeat          *connect.Client[v1.ListTagHeatRequest, v1.ListTagHeatResponse]
+	getWatchDepth        *connect.Client[v1.GetWatchDepthRequest, v1.GetWatchDepthResponse]
+	listUserActivity     *connect.Client[v1.ListUserActivityRequest, v1.ListUserActivityResponse]
+	getCacheStatus       *connect.Client[v1.GetCacheStatusRequest, v1.GetCacheStatusResponse]
+	purgeMediaCache      *connect.Client[v1.PurgeMediaCacheRequest, v1.PurgeMediaCacheResponse]
+	getOverview          *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
+	getWatchReport       *connect.Client[v1.GetWatchReportRequest, v1.GetWatchReportResponse]
+	getConsoleShell      *connect.Client[v1.GetConsoleShellRequest, v1.GetConsoleShellResponse]
+	listWorks            *connect.Client[v1.ListWorksRequest, v1.ListWorksResponse]
+	getWork              *connect.Client[v1.GetWorkRequest, v1.GetWorkResponse]
+	getTagLibrary        *connect.Client[v1.GetTagLibraryRequest, v1.GetTagLibraryResponse]
+	listQuality          *connect.Client[v1.ListQualityRequest, v1.ListQualityResponse]
+	listQualitySelection *connect.Client[v1.ListQualitySelectionRequest, v1.ListQualitySelectionResponse]
+	setQualityMarks      *connect.Client[v1.SetQualityMarksRequest, v1.SetQualityMarksResponse]
 }
 
 // GetDashboard calls admin.v1.AdminService.GetDashboard.
@@ -297,6 +332,21 @@ func (c *adminServiceClient) GetTagLibrary(ctx context.Context, req *connect.Req
 	return c.getTagLibrary.CallUnary(ctx, req)
 }
 
+// ListQuality calls admin.v1.AdminService.ListQuality.
+func (c *adminServiceClient) ListQuality(ctx context.Context, req *connect.Request[v1.ListQualityRequest]) (*connect.Response[v1.ListQualityResponse], error) {
+	return c.listQuality.CallUnary(ctx, req)
+}
+
+// ListQualitySelection calls admin.v1.AdminService.ListQualitySelection.
+func (c *adminServiceClient) ListQualitySelection(ctx context.Context, req *connect.Request[v1.ListQualitySelectionRequest]) (*connect.Response[v1.ListQualitySelectionResponse], error) {
+	return c.listQualitySelection.CallUnary(ctx, req)
+}
+
+// SetQualityMarks calls admin.v1.AdminService.SetQualityMarks.
+func (c *adminServiceClient) SetQualityMarks(ctx context.Context, req *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error) {
+	return c.setQualityMarks.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the admin.v1.AdminService service.
 type AdminServiceHandler interface {
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
@@ -314,6 +364,9 @@ type AdminServiceHandler interface {
 	ListWorks(context.Context, *connect.Request[v1.ListWorksRequest]) (*connect.Response[v1.ListWorksResponse], error)
 	GetWork(context.Context, *connect.Request[v1.GetWorkRequest]) (*connect.Response[v1.GetWorkResponse], error)
 	GetTagLibrary(context.Context, *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error)
+	ListQuality(context.Context, *connect.Request[v1.ListQualityRequest]) (*connect.Response[v1.ListQualityResponse], error)
+	ListQualitySelection(context.Context, *connect.Request[v1.ListQualitySelectionRequest]) (*connect.Response[v1.ListQualitySelectionResponse], error)
+	SetQualityMarks(context.Context, *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -407,6 +460,24 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("GetTagLibrary")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceListQualityHandler := connect.NewUnaryHandler(
+		AdminServiceListQualityProcedure,
+		svc.ListQuality,
+		connect.WithSchema(adminServiceMethods.ByName("ListQuality")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListQualitySelectionHandler := connect.NewUnaryHandler(
+		AdminServiceListQualitySelectionProcedure,
+		svc.ListQualitySelection,
+		connect.WithSchema(adminServiceMethods.ByName("ListQualitySelection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSetQualityMarksHandler := connect.NewUnaryHandler(
+		AdminServiceSetQualityMarksProcedure,
+		svc.SetQualityMarks,
+		connect.WithSchema(adminServiceMethods.ByName("SetQualityMarks")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/admin.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceGetDashboardProcedure:
@@ -437,6 +508,12 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceGetWorkHandler.ServeHTTP(w, r)
 		case AdminServiceGetTagLibraryProcedure:
 			adminServiceGetTagLibraryHandler.ServeHTTP(w, r)
+		case AdminServiceListQualityProcedure:
+			adminServiceListQualityHandler.ServeHTTP(w, r)
+		case AdminServiceListQualitySelectionProcedure:
+			adminServiceListQualitySelectionHandler.ServeHTTP(w, r)
+		case AdminServiceSetQualityMarksProcedure:
+			adminServiceSetQualityMarksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -500,4 +577,16 @@ func (UnimplementedAdminServiceHandler) GetWork(context.Context, *connect.Reques
 
 func (UnimplementedAdminServiceHandler) GetTagLibrary(context.Context, *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetTagLibrary is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListQuality(context.Context, *connect.Request[v1.ListQualityRequest]) (*connect.Response[v1.ListQualityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListQuality is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListQualitySelection(context.Context, *connect.Request[v1.ListQualitySelectionRequest]) (*connect.Response[v1.ListQualitySelectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListQualitySelection is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SetQualityMarks(context.Context, *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.SetQualityMarks is not implemented"))
 }
