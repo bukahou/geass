@@ -23,9 +23,9 @@ const (
 	userTwo = "0x00000000000000000000000000000002"
 )
 
-func openReportDB(t *testing.T) (*gorm.DB, *ReportService) {
+func openReportDB(t *testing.T, extraTables ...string) (*gorm.DB, *ReportService) {
 	t.Helper()
-	tables := []string{"watch_log", "history", "favorites", "users", "user_logins"}
+	tables := append([]string{"watch_log", "history", "favorites", "users", "user_logins"}, extraTables...)
 	for _, mt := range mediaTables {
 		tables = append(tables, mt.Table)
 		if mt.TagTable != "" {

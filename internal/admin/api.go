@@ -33,9 +33,12 @@ const (
 type API struct {
 	svc     *Service
 	reports *ReportService
+	works   *WorkService
 }
 
-func NewAPI(svc *Service, reports *ReportService) *API { return &API{svc: svc, reports: reports} }
+func NewAPI(svc *Service, reports *ReportService, works *WorkService) *API {
+	return &API{svc: svc, reports: reports, works: works}
+}
 
 // requireAdmin 是纵深防御: gateway 的 RESTAdminPrefixes 已按前缀门禁,
 // 但 admin 服务读的是全站数据, 多验一层的成本远低于门禁配置失误的代价。

@@ -340,6 +340,148 @@ message GetWatchReportResponse {
   repeated LibraryType library = 11;
 }
 
+// ============ 主站后台: 作品 / 标签 (GetConsoleShell / ListWorks / GetWork / GetTagLibrary) ============
+//
+// 观看人数与最近观看来自播放历史, 观看时长 = watch_log.seconds 的全部记录 (不限天数);
+// 列表与详情用同一条查询取这些数。缺哪些资料的规则与总览的 MetadataGap 是同一处。
+
+message GetConsoleShellRequest {}
+
+// 后台外壳要的数: 左边栏的数量与搜索框的长度上限。
+message GetConsoleShellResponse {
+  int64 works_total = 1;
+  int32 keyword_max_length = 2; // 按字数 (Unicode 码点)
+}
+
+// Work 作品列表的一行, 也是详情侧板的头部。
+message Work {
+  string media_type = 1;
+  int64 media_id = 2;
+  string title = 3;
+  // 副标题: 番号 · 人或公司 · 年份 · 集数, 有哪项写哪项; 可能为空
+  string subtitle = 4;
+  // 完整地址; 空 = 没有封面
+  string cover_url = 5;
+  // 缺哪些资料, 顺序同 MetadataField
+  repeated MetadataField missing = 6;
+  // 看过的人数; 不记播放历史的类型 (音乐) 不给
+  optional int64 viewers = 7;
+  int64 favorites = 8;
+  int64 watched_seconds = 9;
+  // 没人看过时不给
+  google.protobuf.Timestamp last_watched_at = 10;
+  // 库里没有入库时刻时不给
+  google.protobuf.Timestamp added_at = 11;
+}
+
+// Tag 标签库里的一个标签。
+message Tag {
+  int64 id = 1;
+  string name = 2;
+}
+
+// WorkSort 作品列表的排序, 一律从大到小 / 从新到旧; 同值再按入库新旧、类型、编号, 次序固定。
+enum WorkSort {
+  WORK_SORT_UNSPECIFIED = 0; // 同 ADDED_AT
+  WORK_SORT_ADDED_AT = 1;
+  WORK_SORT_VIEWERS = 2;
+  WORK_SORT_FAVORITES = 3;
+  WORK_SORT_WATCHED_SECONDS = 4;
+  WORK_SORT_LAST_WATCHED_AT = 5;
+}
+
+message ListWorksRequest {
+  // 在这些类型里找 (公开 / 私密怎么分由网关决定)。不认识的或一个都没给 → InvalidArgument
+  repeated string scope_types = 1;
+  // 只看这一类, 必须在 scope_types 里; 空 = 不限
+  string media_type = 2;
+  // 缺这一项资料的; missing_any = 缺任意一项。两个都给 → InvalidArgument
+  MetadataField missing = 3;
+  bool missing_any = 4;
+  // 有没有人看过; 不给 = 不限。给了时, 不记播放历史的类型不参与 (见 unrecorded_types)
+  optional bool watched = 5;
+  // 带这个标签的; 0 = 不限。要同时给 media_type, 标签须在那一类的标签库里, 否则 InvalidArgument
+  int64 tag_id = 6;
+  // 搜标题、原名、别名、人名、公司名、系列、番号 (包含, 不分大小写), 纯数字时也认编号。超长 → InvalidArgument
+  string keyword = 7;
+  WorkSort sort = 8;
+  // 从 1 开始; 小于 1 → InvalidArgument, 超过最后一页 → works 为空
+  int32 page = 9;
+}
+
+message ListWorksResponse {
+  google.protobuf.Timestamp generated_at = 1;
+  repeated Work works = 2;
+  int64 total = 3; // 符合条件的作品数
+  int32 page_size = 4;
+  int32 page_count = 5; // 至少是 1
+  // scope_types 里每一类一共有多少 (不看其他条件), 一部都没有的也在
+  repeated TypeCount type_counts = 6;
+  // 按 tag_id 筛时, 那个标签
+  Tag tag = 7;
+  // 按「有没有人看过」筛时, 没有参与的类型 (不记播放历史, 说不出有没有人看过)
+  repeated string unrecorded_types = 8;
+}
+
+// WorkFact 详情里「资料」的一行, 值已经是可以直接显示的文字。
+message WorkFact {
+  string label = 1;
+  string value = 2;
+}
+
+// WorkWatch 谁看过: 同一天、同一个人合成一条。
+message WorkWatch {
+  string user_name = 1;
+  int64 seconds = 2;
+  // 当天分几次看的
+  int32 sessions = 3;
+  google.protobuf.Timestamp last_started_at = 4;
+}
+
+message GetWorkRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+}
+
+// 作品不在片库 → NotFound
+message GetWorkResponse {
+  google.protobuf.Timestamp generated_at = 1;
+  Work work = 2;
+  string description = 3;
+  // 这一类有没有标签库 (音乐没有)
+  bool taggable = 4;
+  repeated Tag tags = 5;
+  // 只列填了的
+  repeated WorkFact facts = 6;
+  // 最近一次观看看到百分之几 (看完是 100); 没人看过时不给
+  optional int32 last_progress_percent = 7;
+  // 最近几条, 新的在前。逐次的观看记录开始得比播放历史晚, 所以可能有人看过却没有记录
+  repeated WorkWatch recent_watches = 8;
+}
+
+message GetTagLibraryRequest {
+  // 没有标签库的类型 → InvalidArgument
+  string media_type = 1;
+}
+
+// TagUsage 一个标签用在多少作品上、那些作品有没有人看。
+message TagUsage {
+  int64 id = 1;
+  string name = 2;
+  int64 works = 3;
+  int64 watched_works = 4; // 其中有人看过的
+  int64 watch_records = 5; // 这些作品一共有多少条播放历史
+}
+
+message GetTagLibraryResponse {
+  // 有标签库的类型, 固定顺序
+  repeated string taggable_types = 1;
+  // 这一类标签库里的全部标签, 作品多的在前; 没有作品在用的也在, 排在最后
+  repeated TagUsage tags = 2;
+  int32 in_use = 3;    // 有作品在用的标签数
+  int32 unwatched = 4; // 在用的标签里, 下面的作品全都没人看过的
+}
+
 // ============ Service ============
 
 service AdminService {
@@ -355,4 +497,8 @@ service AdminService {
   // 主站后台
   rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
   rpc GetWatchReport(GetWatchReportRequest) returns (GetWatchReportResponse);
+  rpc GetConsoleShell(GetConsoleShellRequest) returns (GetConsoleShellResponse);
+  rpc ListWorks(ListWorksRequest) returns (ListWorksResponse);
+  rpc GetWork(GetWorkRequest) returns (GetWorkResponse);
+  rpc GetTagLibrary(GetTagLibraryRequest) returns (GetTagLibraryResponse);
 }
