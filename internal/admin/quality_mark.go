@@ -57,11 +57,11 @@ func (s *QualityService) SetMarks(ctx context.Context, actor binuuid.ID, mark qu
 	if err != nil {
 		return MarkResult{}, fmt.Errorf("生成操作编号失败: %w", err)
 	}
-	batch := operationBatch{ID: operationID, Actor: actor, Action: qualityMarkAction, At: s.now()}
+	batch := operationBatch{ID: operationID, Actor: actor, Action: qualityMarkAction}
 
 	for attempt := 1; ; attempt++ {
 		batch.Targets = nil
-		err = s.repo.inTransaction(ctx, func(tx *Repository) error { return tx.applyQualityMark(ctx, &batch, mark, refs, works) })
+		err = s.repo.inTransaction(ctx, func(tx *Repository) error { return tx.applyQualityMark(ctx, &batch, mark, refs, works, s.now) })
 		if err == nil || attempt == qualityMarkAttempts || !gormdb.IsTransactionConflict(err) {
 			break
 		}
@@ -117,12 +117,14 @@ func (s *QualityService) markable(ctx context.Context, refs []workRef, mark qual
 
 // applyQualityMark 在事务里把 refs 都改成 mark, 改到的作品记进 batch。
 // 先占住再读: 两个人同时标同一部时, 后一个看到的是前一个标完的样子。
-func (r *Repository) applyQualityMark(ctx context.Context, batch *operationBatch, mark qualityMark, refs []workRef, works map[workRef]workQuality) error {
+func (r *Repository) applyQualityMark(ctx context.Context, batch *operationBatch, mark qualityMark, refs []workRef, works map[workRef]workQuality, now func() time.Time) error {
 	holder := "hold:" + batch.ID.String()[24:]
-	markedAt := batch.At.Truncate(time.Second) // 列只存到秒; 不先截掉, 库会四舍五入到下一秒
-	if err := r.holdQualityMarks(ctx, refs, holder, markedAt); err != nil {
+	if err := r.holdQualityMarks(ctx, refs, holder, now()); err != nil {
 		return err
 	}
+	// 占住之后才取时间: 等过别人的话, 记下的时间要在那个人之后, 操作记录按时间排才接得上
+	batch.At = now()
+	markedAt := batch.At.Truncate(time.Second) // 列只存到秒; 不先截掉, 库会四舍五入到下一秒
 	rows, err := r.listQualityIssues(ctx, refs, true)
 	if err != nil {
 		return err

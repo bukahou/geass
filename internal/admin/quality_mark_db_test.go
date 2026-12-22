@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -356,6 +357,13 @@ func TestDB_标记_后一个等前一个(t *testing.T) {
 	mustExec(t, db, measureRow("av", 1, 1, 1280, 720, 1000, 1400))
 	ref := workRef{"av", 1}
 	first, second := sameServiceOn(openSameDB(t, db, "", "")), sameServiceOn(openSameDB(t, db, "", ""))
+	var waited atomic.Bool
+	second.now = func() time.Time {
+		if waited.Load() {
+			return reportNow.Add(10 * time.Second)
+		}
+		return reportNow.Add(-10 * time.Second)
+	}
 
 	works, err := first.markable(context.Background(), []workRef{ref}, markAccepted)
 	if err != nil {
@@ -363,8 +371,8 @@ func TestDB_标记_后一个等前一个(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	err = first.repo.inTransaction(context.Background(), func(tx *Repository) error {
-		batch := operationBatch{ID: binuuid.MustNew(), Actor: markActor, Action: qualityMarkAction, At: reportNow}
-		if err := tx.applyQualityMark(context.Background(), &batch, markAccepted, []workRef{ref}, works); err != nil {
+		batch := operationBatch{ID: binuuid.MustNew(), Actor: markActor, Action: qualityMarkAction}
+		if err := tx.applyQualityMark(context.Background(), &batch, markAccepted, []workRef{ref}, works, first.now); err != nil {
 			return err
 		}
 		go func() {
@@ -377,6 +385,7 @@ func TestDB_标记_后一个等前一个(t *testing.T) {
 			done <- err
 		case <-time.After(400 * time.Millisecond):
 		}
+		waited.Store(true)
 		return nil
 	})
 	if err != nil {
@@ -388,6 +397,9 @@ func TestDB_标记_后一个等前一个(t *testing.T) {
 	ops := operations(t, db)
 	if len(ops) != 2 || ops[1].Before != "accepted" || ops[1].After != "replace" {
 		t.Errorf("后一个应接在前一个后面: %+v", ops)
+	}
+	if len(ops) == 2 && ops[1].At <= ops[0].At {
+		t.Errorf("后一个记的时间要晚于前一个 (等到了才算), 实际 %s 与 %s", ops[0].At, ops[1].At)
 	}
 	if got := issueLines(t, db); strings.Count(got, "low_quality") != 1 || !strings.Contains(got, "未解决") {
 		t.Errorf("最后只剩「要换源」一行, 实际\n%s", got)
