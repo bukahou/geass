@@ -3,7 +3,7 @@
 /**
  * 顶栏右上角的头像菜单。
  *
- *   宽屏 (有左边栏):  个人信息 · 登录设备 · 人员管理 (有权限才有) · 退出登录
+ *   宽屏 (有左边栏):  个人信息 · 登录设备 · 人员管理 · 管理后台 (后两项有权限才有) · 退出登录
  *   ≤820 (没有左边栏): 最上面再多「我的」作品一组 (观看历史 / 在追 / 收藏 / 片单 / 日记) 与私密
  *
  * ⭐ 条目取自 routes.ts 的 ME_LINKS (与「我的」页签同一份); 作品一组在宽屏由样式藏起 —— 左边栏已经有了。
@@ -16,7 +16,7 @@ import { useTranslations } from "next-intl";
 import { revokeSession } from "@/api/auth";
 import { useAuthStore } from "@/store/authStore";
 import { useMeLinks } from "@/components/me/useMeLinks";
-import { PERM_ADULT } from "./routes";
+import { PERM_ADULT, PERM_USER_MANAGE } from "./routes";
 import { usePermissions } from "./usePermissions";
 import s from "./AccountMenu.module.css";
 
@@ -93,6 +93,7 @@ export function AccountMenu() {
             <hr className={s.sep} />
           </div>
           {links.filter((l) => l.group === "account").map((l) => item(l.href, t(`links.${l.key}`)))}
+          {can(PERM_USER_MANAGE) && item("/admin", nav("admin"), s.admin)}
           <hr className={s.sep} />
           <button type="button" role="menuitem" className={`${s.item} ${s.out}`} onClick={onLogout}>
             {t("logout")}

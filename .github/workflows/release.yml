@@ -358,6 +358,7 @@ jobs:
           #    所以 dev 与 prod 必须是【两个镜像】, 这里按环境切 API 域名。
           build-args: |
             NEXT_PUBLIC_API_URL=${{ needs.plan.outputs.api_url }}
+            NEXT_PUBLIC_DEPLOY_ENV=${{ needs.plan.outputs.env_dir }}
             NEXT_PUBLIC_BUILD_SHA=${{ steps.sha.outputs.sha7 }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

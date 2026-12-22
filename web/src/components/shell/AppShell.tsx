@@ -8,6 +8,7 @@
  * ⭐ 播放条挂在外壳上: 切换页面它不卸载, 音乐不中断。
  * ⭐ 私密区 (/private/*) 把 <html data-domain> 写成 private —— 强调色换成紫, 一眼知道在哪一边;
  *   有私密权限时左边栏与页脚换成私密的 (private/shell), 像单独一间屋子。没有权限的人看到的仍是公开的外壳 + 权限页。
+ * ⭐ 后台 (/admin/*) 有自己的左边栏与顶栏, 随后台的页面下载 (app/admin/layout) —— 这里只把主站的那几件收起来。
  * ⚠️ 登录门是【渲染上的】门, 不是安全边界 —— 真正的门禁在网关。
  */
 import { usePathname, useRouter } from "next/navigation";
@@ -28,7 +29,7 @@ import { useChrome } from "./chrome";
 import { Footer } from "./Footer";
 import { SideBar } from "./SideBar";
 import { TopBar } from "./TopBar";
-import { PERM_ADULT, loginHref, requiresLogin } from "./routes";
+import { PERM_ADULT, PERM_USER_MANAGE, isAdminPath, loginHref, requiresLogin } from "./routes";
 import { useSearchUi } from "./searchUi";
 import { usePermissions } from "./usePermissions";
 import { useProfileSync } from "./useProfileSync";
@@ -51,16 +52,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const barePage = useChrome((st) => st.bare);
   const can = usePermissions();
   const privateRoom = pathname.startsWith("/private") && isAuthenticated && can(PERM_ADULT);
+  const adminPath = isAdminPath(pathname);
+  const adminRoom = adminPath && isAuthenticated && can(PERM_USER_MANAGE);
+  // 读回登录态之前不知道该用哪一套外壳: 后台先都不画, 免得主站的左边栏闪一下
+  const ownChrome = adminRoom || (adminPath && !hydrated);
 
-  // 私密区换强调色
+  // 私密区换强调色; 后台多几个自己的变量 (styles/admin.css)
   useEffect(() => {
     const root = document.documentElement;
     if (pathname.startsWith("/private")) root.dataset.domain = "private";
+    else if (adminRoom) root.dataset.domain = "admin";
     else delete root.dataset.domain;
-  }, [pathname]);
+  }, [pathname, adminRoom]);
 
-  // 任何页面按 "/" 打开搜索面板; 正在输入时不触发
+  // 按 "/" 打开搜索面板; 正在输入时不触发。后台里不开: 那是主站的搜索
   useEffect(() => {
+    if (adminRoom) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -70,7 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [openSearch]);
+  }, [openSearch, adminRoom]);
 
   useEffect(() => {
     if (!hydrated || !needsLogin || isAuthenticated) return;
@@ -87,12 +94,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     //   公开的领域用不到这两种样子, 注入了也不影响。
     <CardShapesProvider value={privateCardShapes}>
       <Suspense>
-        {privateRoom ? <PrivateSideNav /> : <SideBar />}
-        <TopBar />
+        {!ownChrome && (privateRoom ? <PrivateSideNav /> : <SideBar />)}
+        {!ownChrome && <TopBar />}
       </Suspense>
       <main className={cn(s.page, playerOn && s.withDock)}>
         {holding ? <div className={s.blank} /> : <div className={s.content}>{children}</div>}
-        {!holding && !barePage && (privateRoom ? <PrivateFooter /> : <Footer />)}
+        {!holding && !barePage && !ownChrome && (privateRoom ? <PrivateFooter /> : <Footer />)}
       </main>
       <PlayerBar />
       <SearchPalette />

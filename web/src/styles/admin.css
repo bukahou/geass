@@ -1,0 +1,48 @@
+/*
+ * 后台 (/admin) 独有的变量 —— 由 app/admin/layout 引入, 只在 <html data-domain="admin"> 时生效 (外壳按路径与权限写)。
+ * 其余颜色、字体、骨架尺寸都用 globals.css 的。与那边一样写三遍: 浅 → 跟随系统的深 → 手动深。
+ *
+ * --c-pub / --c-priv: 图表两色 (公开片库 / 私密空间), 在两种底上都通过了色盲区分与对比度校验, 改色要重新校验。
+ */
+:root[data-domain="admin"] {
+  --ok-soft: rgba(26, 138, 82, 0.12);
+  --warn: #a15c00;
+  --warn-soft: rgba(214, 137, 16, 0.16);
+  --danger-soft: rgba(217, 63, 69, 0.1);
+  --priv-soft: rgba(124, 58, 237, 0.1);
+  --c-pub: #0e8ea0;
+  --c-priv: #7c3aed;
+  --c-mute: #c3c8d2;
+  --grid: rgba(16, 18, 27, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-domain="admin"]:not([data-theme="light"]) {
+    --ok-soft: rgba(61, 220, 142, 0.13);
+    --warn: #ffb950;
+    --warn-soft: rgba(255, 185, 80, 0.14);
+    --danger-soft: rgba(255, 99, 105, 0.13);
+    --priv-soft: rgba(139, 92, 246, 0.18);
+    --c-pub: #2f9e8f;
+    --c-priv: #8b5cf6;
+    --c-mute: #3b404c;
+    --grid: rgba(255, 255, 255, 0.07);
+  }
+}
+:root[data-theme="dark"][data-domain="admin"] {
+  --ok-soft: rgba(61, 220, 142, 0.13);
+  --warn: #ffb950;
+  --warn-soft: rgba(255, 185, 80, 0.14);
+  --danger-soft: rgba(255, 99, 105, 0.13);
+  --priv-soft: rgba(139, 92, 246, 0.18);
+  --c-pub: #2f9e8f;
+  --c-priv: #8b5cf6;
+  --c-mute: #3b404c;
+  --grid: rgba(255, 255, 255, 0.07);
+}
+/* 窄屏: 顶栏只有一行; 底部多一条底栏, 播放条与提示按 --tabbar 抬高 */
+@media (max-width: 820px) {
+  :root[data-domain="admin"] {
+    --top: 56px;
+    --tabbar: 63px;
+  }
+}

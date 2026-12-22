@@ -66,6 +66,7 @@
 .dock:hover .seek::-webkit-slider-thumb, .seek:focus-visible::-webkit-slider-thumb { opacity: 1; }
 .dock:hover .seek::-moz-range-thumb { opacity: 1; }
 @media (max-width: 820px) {
-  .dock { bottom: 12px; gap: 8px; padding-right: 8px; }
+  /* 后台窄屏有底栏: 播放条抬到它上面 (--tabbar 见 styles/admin.css) */
+  .dock { bottom: calc(12px + var(--tabbar, 0px)); gap: 8px; padding-right: 8px; }
   .time, .lyr, .prev { display: none; }
 }
