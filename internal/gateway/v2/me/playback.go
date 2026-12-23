@@ -135,6 +135,9 @@ func (h *Handler) RecordPlaybackStarted(ctx context.Context, req api.RecordPlayb
 	return api.RecordPlaybackStarted204Response{}, nil
 }
 
+// maxPlaybackSeconds 一集最长算一天 (与契约的 maximum 一致)。下游用 int32 收, 更大的数转过去会绕回成不相干的值写进库。
+const maxPlaybackSeconds = 24 * 60 * 60
+
 // UpdatePlaybackProgress PUT /api/v2/me/playback/progress —— 上报进度。
 //
 // ⇒ history.UpdateProgress。⭐ 百分比与 is_completed 由【下游】算, 原样透出:
@@ -156,6 +159,9 @@ func (h *Handler) UpdatePlaybackProgress(ctx context.Context, req api.UpdatePlay
 	}
 	if req.Body.WatchedSeconds < 0 {
 		return nil, badRequest("watchedSeconds 不能为负")
+	}
+	if req.Body.WatchedSeconds > maxPlaybackSeconds || req.Body.TotalSeconds > maxPlaybackSeconds {
+		return nil, badRequest("watchedSeconds / totalSeconds 不能超过一天 (86400 秒)")
 	}
 	resp, err := h.history.UpdateProgress(ctx, client.NewMediaRequest(ctx, &historyv1.UpdateProgressRequest{
 		MediaType:     mt,

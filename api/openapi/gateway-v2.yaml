@@ -4368,8 +4368,8 @@ components:
         - type: object
           required: [watchedSeconds, totalSeconds]
           properties:
-            watchedSeconds: { type: integer, minimum: 0, description: 已播放秒数 }
-            totalSeconds:   { type: integer, minimum: 1, description: 总时长秒数 }
+            watchedSeconds: { type: integer, minimum: 0, maximum: 86400, description: 已播放秒数 (最多一天) }
+            totalSeconds:   { type: integer, minimum: 1, maximum: 86400, description: 总时长秒数 (最多一天) }
 
     ProgressResult:
       type: object

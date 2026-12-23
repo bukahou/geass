@@ -13,13 +13,15 @@ import type { PlaybackRef } from './playbackRef';
 
 export type ProgressInput = PlaybackRef & {
   /**
-     * 已播放秒数
+     * 已播放秒数 (最多一天)
      * @minimum 0
+     * @maximum 86400
      */
   watchedSeconds: number;
   /**
-     * 总时长秒数
+     * 总时长秒数 (最多一天)
      * @minimum 1
+     * @maximum 86400
      */
   totalSeconds: number;
 };

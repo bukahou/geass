@@ -270,7 +270,7 @@ func (s *service) UpdateProgress(ctx context.Context, userID binuuid.ID, mediaTy
 	progressPercent := 0.0
 	isCompleted := false
 	if totalDuration > 0 {
-		progressPercent = float64(watchDuration) / float64(totalDuration) * 100
+		progressPercent = min(float64(watchDuration)/float64(totalDuration)*100, maxProgressPercent)
 		isCompleted = progressPercent >= IsCompletedThreshold
 	}
 	result := &ProgressResult{
