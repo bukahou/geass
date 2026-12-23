@@ -1,6 +1,6 @@
 // Package keywordguard 是带关键词的请求在调下游之前要过的一关: 关键词的长度, 与同一来源的搜索频率。
 //
-// v1 与 v2 的 BFF 各在 strict 中间件里调一次 Check。哪些请求带关键词只在 keywordOf 一处认定;
+// v2 的 BFF 在 strict 中间件里调 Check。哪些请求带关键词只在 keywordOf 一处认定;
 // 没带关键词的请求 (普通浏览) 直接放行, 不计次。
 package keywordguard
 
@@ -21,10 +21,10 @@ import (
 // KeywordMaxLength 搜索关键词最多几个字 (按字符数, 与 OpenAPI 的 maxLength 同一算法)。
 //
 // 取 200: 比片库里最长的标题宽, 整条标题粘贴进来仍搜得到。
-// ⚠️ 两份契约 (api/openapi) 里写的是同一个数, 有测试对着。
+// ⚠️ 契约 (api/openapi/gateway-v2.yaml) 里写的是同一个数, 有测试对着。
 const KeywordMaxLength = 200
 
-// Guard 由 NewGuard 构造, 整个网关共用一个 (v1 与 v2 的次数算在一起)。
+// Guard 由 NewGuard 构造, 整个网关共用一个 (各入口的次数算在一起)。
 type Guard struct {
 	limiter *sourceLimiter
 }

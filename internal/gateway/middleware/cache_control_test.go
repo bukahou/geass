@@ -25,7 +25,7 @@ func TestNoStore_可选登录前缀一律不缓存(t *testing.T) {
 		"/api/v2/search":           "private, no-store",
 		"/api/v2/me/profile":       "",
 		"/api/v2/browsex":          "",
-		"/api/anime/query":         "",
+		"/api/auth/login":          "",
 	} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

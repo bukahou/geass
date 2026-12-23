@@ -1,5 +1,5 @@
 // service.go: account BFF 编排层 (调 user 服务 AuthService)。
-// 公开端点, 无需 metadata 透传, 直接 connect.NewRequest。
+// 公开端点无需 metadata 透传, 直接 connect.NewRequest; 登录设备那三个用 client.NewMediaRequest 带上 x-user-id。
 //
 // 注: client_ip 与 user_agent 从网关的请求上下文注入 (见 shared.WithClientIP / WithUserAgent),
 // 只进登录历史与登录设备展示, 不参与安全判断。
@@ -73,26 +73,6 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	return err
 }
 
-// RequestEmailChange 给新地址发码 (批次四 ⑩)。⚠️ user_id / sid 来自 gateway 注入的 metadata。
-func (s *Service) RequestEmailChange(ctx context.Context, newEmail string) error {
-	_, err := s.user.User.RequestEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.RequestEmailChangeRequest{
-		NewEmail: newEmail,
-		ClientIp: shared.ClientIPFrom(ctx),
-	}))
-	return err
-}
-
-// ConfirmEmailChange 用码确认。返回整个响应 —— 重签的新 token 必须带到前端。
-func (s *Service) ConfirmEmailChange(ctx context.Context, code string) (*userv1.ConfirmEmailChangeResponse, error) {
-	resp, err := s.user.User.ConfirmEmailChange(ctx, client.NewMediaRequest(ctx, &userv1.ConfirmEmailChangeRequest{
-		Code: code, UserAgent: shared.UserAgentFrom(ctx), ClientIp: shared.ClientIPFrom(ctx),
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg, nil
-}
-
 func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword string) error {
 	_, err := s.user.User.ResetPassword(ctx, connect.NewRequest(&userv1.ResetPasswordRequest{
 		Email:       email,
@@ -117,47 +97,6 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (*userv1.Ref
 func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 	_, err := s.user.Auth.Logout(ctx, connect.NewRequest(&userv1.LogoutRequest{RefreshToken: refreshToken}))
 	return err
-}
-
-// ===== 当前用户资料 (需登录, user_id 从 x-user-id metadata) =====
-// 用 client.NewMediaRequest 透传 ctx 里的 x-user-id 给下游 UserService。
-
-func (s *Service) GetCurrentUser(ctx context.Context) (*userv1.User, error) {
-	resp, err := s.user.User.GetInfo(ctx, client.NewMediaRequest(ctx, &userv1.GetInfoRequest{}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.User, nil
-}
-
-func (s *Service) UpdateCurrentUser(ctx context.Context, name, email string) (*userv1.User, error) {
-	resp, err := s.user.User.Update(ctx, client.NewMediaRequest(ctx, &userv1.UpdateRequest{Name: name, Email: email}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg.User, nil
-}
-
-// UpdatePassword 改口令 / 首次设密。
-//
-// ⚠️ 返回整个响应而不是只返回 error —— 下游带回来的两样东西
-// 【都必须转发给前端】, 在 BFF 这一层丢掉任何一样都会造成一个安静的故障:
-//
-//	① 泄露警告 → 丢了等于 §14 这个检查根本不存在
-//	② 重签的新 token → 丢了用户下一次请求就掉线(改密吊销了全部会话)
-func (s *Service) UpdatePassword(
-	ctx context.Context, oldPassword, newPassword string,
-) (*userv1.UpdatePasswordResponse, error) {
-	resp, err := s.user.User.UpdatePassword(ctx, client.NewMediaRequest(ctx, &userv1.UpdatePasswordRequest{
-		OldPassword: oldPassword,
-		NewPassword: newPassword,
-		ClientIp:    shared.ClientIPFrom(ctx),
-		UserAgent:   shared.UserAgentFrom(ctx),
-	}))
-	if err != nil {
-		return nil, err
-	}
-	return resp.Msg, nil
 }
 
 // ListSessions 列出当前用户的活跃会话。

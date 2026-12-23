@@ -145,10 +145,10 @@ func TestServerErrorMessageIsUseless(t *testing.T) {
 	}
 }
 
-// 查询 / 路径参数的绑定失败: 参数名取自生成代码的错误类型 (v1 与 v2 各一组)。
+// 查询 / 路径参数的绑定失败: 参数名取自生成代码的错误类型 (两份契约各一组)。
 func TestBindErrorMessageParamName(t *testing.T) {
 	for _, err := range []error{
-		&gatewayapi.InvalidParamFormatError{ParamName: "page", Err: errors.New("strconv: bad")},
+		&gatewayapi.InvalidParamFormatError{ParamName: "id", Err: errors.New("strconv: bad")},
 		&apiv2.InvalidParamFormatError{ParamName: "limit", Err: errors.New("strconv: bad")},
 		&apiv2.RequiredParamError{ParamName: "mediaType"},
 	} {

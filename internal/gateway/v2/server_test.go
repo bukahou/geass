@@ -12,7 +12,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
 )
 
-// stubErrWriter 记下 handler 抛出的错误 —— 生产里这两个函数是 v1 的错误分层。
+// stubErrWriter 记下 handler 抛出的错误 —— 生产里这两个函数是 internal/gateway 的错误分层。
 type stubErrWriter struct{ last error }
 
 func (s *stubErrWriter) WriteError(w http.ResponseWriter, _ *http.Request, err error) {

@@ -14,7 +14,7 @@ import (
 // RESTAuthMiddleware 是 /api/* (对外 REST BFF) 的验签 + 角色中间件。
 //
 // 网关唯一的验签中间件 (旧的 Connect 验签中间件已随透传路由于 2026-09-30 删除), 按 REST 路径前缀分类:
-//   - 公开前缀 (publicPrefixes): 直接放行 (media 浏览 / auth 登录注册)
+//   - 公开路径与前缀 (publicPaths / publicPrefixes): 直接放行 (登录注册、第三方登录)
 //   - 成人内容前缀 (adultPrefixes): 登录 + 具备 content:adult
 //   - admin 前缀 (adminPrefixes): 登录 + 具备 user:manage
 //   - 其余: 默认需登录 (安全默认; profile / history / favorite 等)
@@ -33,7 +33,7 @@ type RESTAuthMiddleware struct {
 	authClient     client.AuthClient
 	permClient     client.PermissionClient
 	publicPaths    map[string]struct{} // ⭐ 精确匹配, 绝大多数端点在这里
-	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外 (资源族)
+	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外
 	adultPrefixes  []string
 	adminPrefixes  []string
 	// optionalPrefixes 可选登录: 没带 token 当访客放行 (见 WithOptionalAuthPrefixes)
@@ -108,7 +108,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		// `X-User-Permissions: *` 就会原样透传到下游, 而下游【信它】。
 		//
 		// ⚠️ 必须在【公开前缀判断之前】做, 理由有两条:
-		//   ① 公开路径也会走到下游 (media 浏览要透传 metadata)
+		//   ① 公开路径也会走到下游
 		//   ② 未命中受限前缀的已登录路径【不会】注入权限头, 于是
 		//      "不注入" 就等于 "原样保留客户端发来的值"
 		//
@@ -201,7 +201,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		//
 		// ⭐ 它覆盖【全部已登录请求】, 而不只是受限前缀。这正是不采用
 		// "扩展 GetPermissions 顺路带回"那个方案的原因: 后者只在受限前缀
-		// 被调用, /api/history 这类端点覆盖不到 —— 又是一个
+		// 被调用, /api/v2/me/history 这类端点覆盖不到 —— 又是一个
 		// "看起来做了其实有洞"的形状 (同 #49)。
 		if m.revocation.IsRevoked(r.Context(), userID, result.IssuedAt) {
 			// ⚠️ 与"token 过期"用同一个提示 —— ⛔ 不告诉客户端
@@ -315,7 +315,7 @@ func (m *RESTAuthMiddleware) isPublic(path string) bool {
 
 // hasAnyPrefix 判断 path 是否命中任一前缀。
 //
-// ⚠️ 它【只】该用于显式声明的前缀例外 (资源族, 见 config 的 RESTPublicPrefixes 注释)
+// ⚠️ 它【只】该用于显式声明的前缀例外 (见 config 的 RESTPublicPrefixes 注释)
 // 与权限门禁 (命中只会多查一次权限, 方向安全)。
 // ⛔ 不要再拿它做公开豁免的主判定 —— 那正是 2026-09-06 修掉的形状, 见 isPublic。
 func hasAnyPrefix(path string, prefixes []string) bool {

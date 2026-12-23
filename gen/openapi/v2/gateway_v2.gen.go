@@ -3963,7 +3963,7 @@ type EpisodeProgress struct {
 
 // Error defines model for Error.
 type Error struct {
-	// Code 稳定机器标识, 与 v1 同一套
+	// Code 稳定机器标识, 与 gateway.yaml 同一套
 	Code string `json:"code"`
 
 	// Message 中文文案, 可直接展示

@@ -1,5 +1,5 @@
-// server.go 装配 gateway 的 v1 BFF (对外 REST, 冻结) handler:
-// /api/* → Connect client 调下游 → mapper 转 DTO。
+// server.go 装配不带版本号的 BFF: 登录 (/api/auth/*) 与旧管理后台 (/api/admin/*)。
+// REST 请求 → Connect client 调下游 → mapper 转 DTO。业务接口都在 v2 (internal/gateway/v2)。
 //
 // 装配机制 (Go struct embedding):
 //
@@ -19,90 +19,42 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
-	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
-	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/admin"
-	"github.com/bukahou/geass/internal/gateway/anime"
-	"github.com/bukahou/geass/internal/gateway/av"
 	"github.com/bukahou/geass/internal/gateway/client"
-	"github.com/bukahou/geass/internal/gateway/clip"
-	"github.com/bukahou/geass/internal/gateway/drama"
-	"github.com/bukahou/geass/internal/gateway/favorite"
-	"github.com/bukahou/geass/internal/gateway/history"
-	"github.com/bukahou/geass/internal/gateway/keywordguard"
-	"github.com/bukahou/geass/internal/gateway/movie"
 	"github.com/bukahou/geass/internal/gateway/shared"
-	"github.com/bukahou/geass/internal/gateway/tag"
-	"github.com/bukahou/geass/internal/gateway/threed"
-	"github.com/bukahou/geass/internal/gateway/uraanime"
-	v2shared "github.com/bukahou/geass/internal/gateway/v2/shared"
 	"github.com/bukahou/geass/pkg/server"
 )
 
 // 各 feature 的 handler 类型都叫 Handler, 直接嵌入会因字段同名冲突。
 // 用类型别名给每个起不同的嵌入字段名 (别名嵌入时字段名取别名, 方法集照常提升)。
 type (
-	animeAPI    = anime.Handler
-	dramaAPI    = drama.Handler
-	tagAPI      = tag.Handler
-	avAPI       = av.Handler
-	uraanimeAPI = uraanime.Handler
-	threedAPI   = threed.Handler
-	clipAPI     = clip.Handler
-	movieAPI    = movie.Handler
-	accountAPI  = account.Handler
-	adminAPI    = admin.Handler
-	favoriteAPI = favorite.Handler
-	historyAPI  = history.Handler
+	accountAPI = account.Handler
+	adminAPI   = admin.Handler
 )
 
 // bffServer 组合各 feature handler 成完整的 StrictServerInterface。
 // 各 feature 的 Handler 实现各自那组方法 (方法名不冲突), 嵌入即补齐。
 type bffServer struct {
-	*animeAPI
-	*dramaAPI
-	*tagAPI
-	*avAPI
-	*uraanimeAPI
-	*threedAPI
-	*clipAPI
-	*movieAPI
 	*accountAPI
 	*adminAPI
-	*favoriteAPI
-	*historyAPI
 }
 
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
 // oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
 // 与"配置错了但端点还在"相比, 这个失败更直白。
 //
-// perms 用来在 ctx 里装权限解析器: v1 收藏 / 历史按调用者有没有 content:adult 决定门禁与列表范围。
-//
-// guard 是搜索的长度与频率守门, 与 v2 共用同一个 (次数算在一起)。
-//
-// 返回按完整路径模板注册了全部 v1 路由 (含手挂的第三方登录两条) 的 ServeMux ——
+// 返回按完整路径模板注册了全部路由 (含手挂的第三方登录两条) 的 ServeMux ——
 // 上层还拿它查请求落在哪条模板上, 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
-func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, perms v2shared.PermissionSource, oidc *account.OIDCHandler, guard *keywordguard.Guard, logger *slog.Logger) *http.ServeMux {
+func NewBFFHandler(user *client.UserClients, adminCli adminv1connect.AdminServiceClient, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
 	}
 
 	srv := &bffServer{
-		animeAPI:    anime.NewHandler(media),
-		dramaAPI:    drama.NewHandler(media),
-		tagAPI:      tag.NewHandler(media),
-		avAPI:       av.NewHandler(media),
-		uraanimeAPI: uraanime.NewHandler(media),
-		threedAPI:   threed.NewHandler(media),
-		clipAPI:     clip.NewHandler(media),
-		movieAPI:    movie.NewHandler(media),
-		accountAPI:  account.NewHandler(user),
-		adminAPI:    admin.NewHandler(user, adminCli),
-		favoriteAPI: favorite.NewHandler(fav),
-		historyAPI:  history.NewHandler(hist),
+		accountAPI: account.NewHandler(user),
+		adminAPI:   admin.NewHandler(user, adminCli),
 	}
 
 	// handler 返回的错误 (主要是下游 connect error): 按 code 映射 HTTP status。
@@ -127,7 +79,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 	//
 	// ⚠️ 不能写 err.Error() —— 那是 Go 运行时文本, 实测会泄漏内部 struct 名与字段类型:
 	//   "can't decode JSON body: json: cannot unmarshal string into
-	//    Go struct field AnimeDetailInput.id of type int64"
+	//    Go struct field XxxInput.id of type int64"
 	// 而前端是 setError(e.message) 原样显示给用户的。
 	bindErr := func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.DebugContext(r.Context(), "请求参数绑定失败", "path", r.URL.Path, "err", err)
@@ -140,7 +92,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 
 	strictSI := gatewayapi.NewStrictHandlerWithOptions(
 		srv,
-		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata(perms), guardKeyword(guard)},
+		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata},
 		gatewayapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  bindErr,
 			ResponseErrorHandlerFunc: respErr,
@@ -165,31 +117,16 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 
 // forwardMetadata 是 strict 中间件: 把 gateway 验签注入的 X-User-Id 等 header
 // 从 *http.Request 取出, 存进 ctx, 供 handler 经 client.NewMediaRequest 透传给下游。
-// 同时解析客户端真实来源 IP (见 shared.WithClientIP), 并装上权限解析器 (惰性, 只有问权限的 handler 才查)。
-func forwardMetadata(perms v2shared.PermissionSource) gatewayapi.StrictMiddlewareFunc {
-	return func(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
-		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-			ctx = client.WithForwardedMetadata(ctx, r.Header)
-			ctx = v2shared.WithPermissions(ctx, r.Header, perms)
-			// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
-			// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
-			ctx = shared.WithClientIP(ctx, r)
-			// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
-			ctx = shared.WithUserAgent(ctx, r)
-			return f(ctx, w, r, request)
-		}
-	}
-}
-
-// guardKeyword 是 strict 中间件: 带关键词的请求先过 keywordguard, 被拒的不走到处理函数。
-func guardKeyword(guard *keywordguard.Guard) gatewayapi.StrictMiddlewareFunc {
-	return func(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
-		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-			if err := guard.Check(ctx, w, r, request); err != nil {
-				return nil, err
-			}
-			return f(ctx, w, r, request)
-		}
+// 同时解析客户端真实来源 IP (见 shared.WithClientIP)。
+func forwardMetadata(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		ctx = client.WithForwardedMetadata(ctx, r.Header)
+		// 真实来源 IP 也在这里解析一次 —— 只有这一跳手里有原始 HTTP 头,
+		// 而跑登录守卫的 user 服务隔着一次 RPC。解析失败存空串, 下游降级。
+		ctx = shared.WithClientIP(ctx, r)
+		// User-Agent 同理: 建会话时解析成"Chrome · macOS"给登录设备页展示 (只展示, 不做安全判断)
+		ctx = shared.WithUserAgent(ctx, r)
+		return f(ctx, w, r, request)
 	}
 }
 
@@ -241,11 +178,10 @@ func writeErrorJSON(w http.ResponseWriter, status int, code, message, traceID st
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// errWriters 把 v1 的错误分层暴露给 v2 (见 internal/gateway/v2.ErrorWriter)。
+// errWriters 把这里的错误分层暴露给 v2 (见 internal/gateway/v2.ErrorWriter)。
 //
-// ⚠️ 用包级变量而不是参数传递, 是因为 NewBFFHandler 与 NewV2Handler 由
+// ⚠️ 用包级变量而不是参数传递, 是因为 NewBFFHandler 与 v2 的 NewHandler 由
 // cmd/gateway/main.go 分别构造, 而错误处理器诞生在前者内部。
-// ⛔ 若将来 v1 下线, 这段要跟着搬到独立的 errors 包, 而不是留一个悬空的全局。
 type errWriters struct {
 	resp func(http.ResponseWriter, *http.Request, error)
 	bind func(http.ResponseWriter, *http.Request, error)
@@ -262,7 +198,7 @@ func (e *errWriters) WriteBindError(w http.ResponseWriter, r *http.Request, err 
 // sharedErrs 在 NewBFFHandler 里被赋值。
 var sharedErrs *errWriters
 
-// ErrorWriters 返回 v1 的错误处理器供 v2 使用。
+// ErrorWriters 返回错误处理器供 v2 使用。
 // ⚠️ 必须在 NewBFFHandler 之后调用, 否则返回 nil —— cmd/gateway/main.go
-// 的构造顺序保证了这一点 (v1 在前)。
+// 的构造顺序保证了这一点。
 func ErrorWriters() *errWriters { return sharedErrs }

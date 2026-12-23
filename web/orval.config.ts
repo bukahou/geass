@@ -7,9 +7,8 @@
  *   api/openapi/gateway-v2.yaml  ──┬──→ oapi-codegen → 后端 Go (gen/openapi/v2)
  *                                  └──→ orval        → 前端 TS (本配置)
  *
- * ⭐ Web 只吃 v2 (2026-09-30 改版裁定: 不留 v1 残留)。
- *   v1 契约已冻结, 仍在为 web-admin 等其他调用方服务, 与本站无关。
- *   /api/auth/* 由 scripts/sync_auth_paths.py 从 v1 机械同步进 v2 契约, 所以登录也在这里。
+ * ⭐ Web 只吃 v2。gateway.yaml 只为登录与旧管理后台 (web-admin) 存在, 与本站无关。
+ *   /api/auth/* 由 scripts/sync_auth_paths.py 从它机械同步进 v2 契约, 所以登录也在这里。
  *
  * 生成内容:
  *   - 每个 OpenAPI tag 一个函数文件, 纯 axios 函数 (非 hooks)
