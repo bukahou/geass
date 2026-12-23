@@ -152,10 +152,10 @@
       "heroSub": "{y}年{m}月は {titles} 作品・{episodes} 話を視聴"
     },
     "perm": {
-      "all": "スーパー管理者（全権限）",
-      "content:adult": "成人向け",
+      "all": "全権限",
+      "content:adult": "プライベートコンテンツ",
       "content:manage": "コンテンツ管理",
-      "user:manage": "ユーザー管理"
+      "user:manage": "管理者"
     },
     "status": {
       "active": "正常",
