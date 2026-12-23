@@ -123,15 +123,11 @@ type userService struct {
 	// passwordGuard 编排改密/首次设密 (§18 ⑤⑥)。
 	// ⚠️ 必填 —— 缺了它 UpdatePassword 直接报错, ⛔ 不退回旧实现。
 	passwordGuard *localauth.PasswordGuard
-	// revocation 让封禁/强制登出对【已签发的 access token】立即生效。
-	// ⚠️ nil 表示不启用 —— 退化成等 access TTL 到期。
-	revocation *localauth.RevocationChecker
 	// recovery / emailChange 批次四的两条编排 (进模块)。
 	recovery    *localauth.RecoveryGuard
 	emailChange *localauth.EmailChangeGuard
 	*permissionCache
 	userRepo    repository.UserRepository
-	sessionRepo repository.SessionRepository
 	settingRepo repository.SettingRepository
 	statsRepo   repository.StatsRepository
 	loginRepo   repository.LoginRepository
@@ -140,7 +136,6 @@ type userService struct {
 // NewUserService 工厂构造。
 func NewUserService(
 	userRepo repository.UserRepository,
-	sessionRepo repository.SessionRepository,
 	settingRepo repository.SettingRepository,
 	statsRepo repository.StatsRepository,
 	loginRepo repository.LoginRepository,
@@ -148,7 +143,6 @@ func NewUserService(
 	permCache cache.Cache,
 	sessions *localauth.SessionGuard,
 	passwordGuard *localauth.PasswordGuard,
-	revocation *localauth.RevocationChecker,
 	recovery *localauth.RecoveryGuard,
 	emailChange *localauth.EmailChangeGuard,
 ) UserService {
@@ -156,13 +150,11 @@ func NewUserService(
 		permissionCache: &permissionCache{repo: permRepo, cache: permCache},
 
 		userRepo:      userRepo,
-		sessionRepo:   sessionRepo,
 		settingRepo:   settingRepo,
 		statsRepo:     statsRepo,
 		loginRepo:     loginRepo,
 		sessions:      sessions,
 		passwordGuard: passwordGuard,
-		revocation:    revocation,
 		recovery:      recovery,
 		emailChange:   emailChange,
 	}

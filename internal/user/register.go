@@ -179,8 +179,8 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
-		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
-		passwordGuard, d.Revocation, recovery, emailChange,
+		userRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
+		passwordGuard, recovery, emailChange,
 	)
 
 	accountAdmin, err := service.NewAccountAdminService(service.AccountAdminConfig{
