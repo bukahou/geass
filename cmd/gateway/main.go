@@ -184,14 +184,14 @@ func run() int {
 	panicprobe.Register(mux) // 临时: 测试 panic 兜底的调试路由, 删除前不得合进 main
 
 	// ---- 启动 + 优雅关停 ----
-	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
+	// 最外层先设安全响应头 (下面任何一层回的响应都带), 再限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
 	limits := middleware.NewRequestLimits(cfg.MaxRequestBody, cfg.RequestTimeout)
 	slog.Info("请求限量已装配", "max_request_body", cfg.MaxRequestBody, "request_timeout", cfg.RequestTimeout.String())
 
 	if err := server.Run(
 		context.Background(),
 		server.Config{Addr: cfg.HTTPPort},
-		limits(mux),
+		middleware.SecurityHeaders(limits(mux)),
 		server.WithKind(server.Kind(cfg.ServerKind)),
 		server.WithRouteNames(),
 	); err != nil {

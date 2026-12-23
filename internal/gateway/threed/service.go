@@ -50,6 +50,9 @@ func (s *Service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 }
 
 func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*threedv1.Page, error) {
+	if err := shared.CheckKeywordLength(keyword); err != nil {
+		return nil, err
+	}
 	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Threed.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &threedv1.SearchByKeywordRequest{
 		Keyword: keyword, Page: p, PageSize: ps,

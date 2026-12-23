@@ -5093,6 +5093,7 @@ type ListUpdatesParams struct {
 
 // SearchAllParams defines parameters for SearchAll.
 type SearchAllParams struct {
+	// Q 关键词; 去掉首尾空白后超过 maxLength ⇒ 400
 	Q string `form:"q" json:"q"`
 
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。

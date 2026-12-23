@@ -1933,7 +1933,7 @@ components:
         studio:   { type: string, description: 制作公司 模糊 }
         season:   { type: string, description: "季度 精确 (如 2025秋)" }
         year:     { type: string, description: "年份 (season 前缀, 如 2025)" }
-        keyword:  { type: string, description: title 多列模糊 }
+        keyword:  { type: string, maxLength: 200, description: title 多列模糊 }
         order:    { type: string, enum: [view, favorite, release, rating], description: 排序维度 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
@@ -2013,7 +2013,7 @@ components:
         actress:  { type: string, description: 演员 模糊 }
         maker:    { type: string, description: 厂牌 模糊 }
         year:     { type: string, description: 年份 精确 }
-        keyword:  { type: string, description: code/title/actress 多列模糊 }
+        keyword:  { type: string, maxLength: 200, description: code/title/actress 多列模糊 }
         order:    { type: string, enum: [view, favorite, release] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
@@ -2504,7 +2504,7 @@ components:
         series:   { type: string, description: 系列 模糊 }
         studio:   { type: string, description: 制作方 模糊 }
         year:     { type: string, description: 年份 精确 }
-        keyword:  { type: string, description: title_jp 模糊 }
+        keyword:  { type: string, maxLength: 200, description: title_jp 模糊 }
         order:    { type: string, enum: [view, favorite, release] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
@@ -2602,7 +2602,7 @@ components:
       type: object
       required: [keyword]
       properties:
-        keyword:  { type: string }
+        keyword:  { type: string, maxLength: 200 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 
@@ -2708,7 +2708,7 @@ components:
       type: object
       required: [keyword]
       properties:
-        keyword:  { type: string }
+        keyword:  { type: string, maxLength: 200 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 
@@ -2840,7 +2840,7 @@ components:
       type: object
       required: [keyword]
       properties:
-        keyword:  { type: string }
+        keyword:  { type: string, maxLength: 200 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 
@@ -2943,7 +2943,7 @@ components:
         type:     { type: string, description: 类型 精确 }
         country:  { type: string, description: 国家代码 精确 }
         year:     { type: string, description: 年份 精确 }
-        keyword:  { type: string, description: title 多列模糊 }
+        keyword:  { type: string, maxLength: 200, description: title 多列模糊 }
         order:    { type: string, enum: [view, favorite, release, rating] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }

@@ -1702,7 +1702,7 @@ paths:
         ⛔ 不要"统一"掉这个差异: 音声没有封面、标题短、标签是 AI 生成的不准 ⇒
         简介是它唯一可靠的检索面。
       parameters:
-        - { name: q,     in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: q,     in: query, required: true, description: 关键词; 去掉首尾空白后超过 maxLength ⇒ 400, schema: { type: string, minLength: 1, maxLength: 200 } }
         - $ref: '#/components/parameters/Domain'
         - name: types
           in: query
