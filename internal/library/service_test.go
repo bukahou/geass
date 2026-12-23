@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -22,6 +24,7 @@ type fakeRepo struct {
 	updated   map[string]any
 	inserted  *Collection
 	delCalls  int
+	getErr    error // GetCollection 对查得到的片单也报这个错 (模拟没查成)
 }
 
 func newRepo() *fakeRepo {
@@ -63,7 +66,11 @@ func (f *fakeRepo) ListCollections(context.Context, binuuid.ID) ([]*Collection, 
 	return out, nil
 }
 func (f *fakeRepo) GetCollection(_ context.Context, _ binuuid.ID, id int64) (*Collection, error) {
-	return f.colls[id], nil
+	c, ok := f.colls[id]
+	if !ok {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return c, f.getErr
 }
 func (f *fakeRepo) InsertCollection(_ context.Context, c *Collection) error {
 	c.ID = 1
@@ -310,18 +317,34 @@ func Test更新_已看集数未知的排在后面(t *testing.T) {
 	}
 }
 
-// ⚠️ media 挂了则该类型没有更新可报, 但其余类型照常。
-func Test更新_media失败时该类型省略(t *testing.T) {
-	repo := newRepo()
-	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
-	s := NewLibraryService(repo, fakeEpisodes{err: errors.New("media 挂了")}, fakeWatched{}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
-	if err != nil {
-		t.Fatalf("单类型失败不该让整个请求失败: %v", err)
+// ⭐ 某一类取不到最新集数: 其余类照报, 该类省略 (⛔ 不编造更新);
+// 一条都报不出时是「不知道」, 要返回那次失败 —— ⛔ 不答成「没有更新」。
+func Test更新_media失败时该类型省略_一条都没有就报错(t *testing.T) {
+	down := errors.New("media 挂了")
+	list := func(follows []*Follow, eps EpisodeSource) ([]FollowUpdate, error) {
+		repo := newRepo()
+		repo.follows = follows
+		return NewLibraryService(repo, eps, fakeWatched{}, nil).ListFollowUpdates(context.Background(), uid(t), nil, 0)
 	}
-	if len(got) != 0 {
-		t.Fatalf("拿不到最新集数时不该编造更新, 实际 %+v", got)
+	anime, drama := &Follow{MediaType: "anime", MediaID: 1}, &Follow{MediaType: "drama", MediaID: 2}
+
+	partial := perTypeEpisodes{"anime": {err: down}, "drama": {m: map[string]map[int64]int32{"drama": {2: 5}}}}
+	if got, err := list([]*Follow{anime, drama}, partial); err != nil || len(got) != 1 || got[0].Media.MediaType != "drama" {
+		t.Errorf("一类失败时其余照报, 实际 %+v err=%v", got, err)
 	}
+	if got, err := list([]*Follow{anime}, fakeEpisodes{err: down}); !errors.Is(err, down) {
+		t.Errorf("一条都报不出时应返回那次失败, 实际 %+v err=%v", got, err)
+	}
+	if got, err := list([]*Follow{anime}, fakeEpisodes{}); err != nil || len(got) != 0 {
+		t.Errorf("对照: 都查成了、真的没有更新照旧是空, 实际 %+v err=%v", got, err)
+	}
+}
+
+// perTypeEpisodes 各类型各自的假集数来源。
+type perTypeEpisodes map[string]fakeEpisodes
+
+func (p perTypeEpisodes) LatestEpisodes(ctx context.Context, mt string, ids []int64) (map[int64]MediaMeta, error) {
+	return p[mt].LatestEpisodes(ctx, mt, ids)
 }
 
 // ===== 片单 =====
@@ -681,5 +704,32 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 	}
 	if len(repo.follows) != 5 {
 		t.Fatalf("列表过滤不该删数据, 实际剩 %d 行", len(repo.follows))
+	}
+}
+
+// ⭐ 片单取不到: 「没有 (或不是你的)」→ ErrNotFound; 「没查成」原样返回, ⛔ 不说成「片单不存在」。
+// 打开 / 改名 / 删除 / 加一部 / 移出一部 五条路都要分得开。
+func Test片单_没有与没查成分得开(t *testing.T) {
+	down := errors.New("假故障")
+	for _, c := range []struct {
+		name string
+		id   int64
+		want error
+	}{{"没有这个片单", 404, ErrNotFound}, {"没查成", 5, down}} {
+		r := newRepo()
+		r.colls[5] = &Collection{ID: 5, Kind: KindManual}
+		r.getErr = down
+		s := NewLibraryService(r, nil, nil, nil)
+		ctx, u := context.Background(), uid(t)
+		_, _, _, open := s.GetCollection(ctx, u, c.id, nil, 1, 10)
+		_, rename := s.UpdateCollection(ctx, u, c.id, "新名字")
+		for op, err := range map[string]error{
+			"打开": open, "改名": rename,
+			"加一部": s.AddItem(ctx, u, c.id, "anime", 1), "移出一部": s.RemoveItem(ctx, u, c.id, "anime", 1),
+		} {
+			if !errors.Is(err, c.want) {
+				t.Errorf("%s · %s: 应为 %v, 实际 %v", c.name, op, c.want, err)
+			}
+		}
 	}
 }

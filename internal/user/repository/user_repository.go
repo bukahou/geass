@@ -11,7 +11,19 @@ import (
 	"github.com/bukahou/geass/internal/user/model"
 )
 
-// UserRepository 封装 users 表的数据访问。
+// ErrUserNotFound 没有这个用户。它就是一种 gorm.ErrRecordNotFound (两个都能用 errors.Is 认出),
+// 只是带上了可以直接给调用方看的说法 —— service 透传, api 层据它回 NotFound。
+//
+// ⚠️ 用户【本该存在】而没有 (身份关联、会话指向的用户) 是数据坏了, 不是「没有这个用户」:
+// 那种地方另起一个错误, ⛔ 不用 %w 带着它往上传, 否则对外会变成 404。
+var ErrUserNotFound error = userNotFound{}
+
+type userNotFound struct{}
+
+func (userNotFound) Error() string { return "用户不存在" }
+func (userNotFound) Unwrap() error { return gorm.ErrRecordNotFound }
+
+// UserRepository 封装 users 表的数据访问。GetBy* 没有这个用户时返回 ErrUserNotFound。
 type UserRepository interface {
 	GetByID(ctx context.Context, id binuuid.ID) (*model.User, error)
 	GetByUsername(ctx context.Context, username string) (*model.User, error)
@@ -41,7 +53,7 @@ func (r *userRepository) GetByID(ctx context.Context, id binuuid.ID) (*model.Use
 	var u model.User
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&u).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+		return nil, ErrUserNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -53,7 +65,7 @@ func (r *userRepository) GetByUsername(ctx context.Context, username string) (*m
 	var u model.User
 	err := r.db.WithContext(ctx).Where("username = ?", username).Take(&u).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+		return nil, ErrUserNotFound
 	}
 	if err != nil {
 		return nil, err

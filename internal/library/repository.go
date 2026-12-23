@@ -27,6 +27,7 @@ type Repository interface {
 
 	// ---- collections ----
 	ListCollections(ctx context.Context, userID binuuid.ID) ([]*Collection, error)
+	// GetCollection 取这个用户的一个片单; 没有 (或不属于他) 返回 gorm.ErrRecordNotFound。
 	GetCollection(ctx context.Context, userID binuuid.ID, id int64) (*Collection, error)
 	InsertCollection(ctx context.Context, c *Collection) error
 	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, fields map[string]any) (int64, error)
@@ -113,9 +114,6 @@ func (r *repository) GetCollection(ctx context.Context, userID binuuid.ID, id in
 	var c Collection
 	err := r.db.WithContext(ctx).Where("id = ? AND user_id = ?", id, userID).First(&c).Error
 	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
 		return nil, err
 	}
 	return &c, nil

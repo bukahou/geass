@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 
 	"gorm.io/gorm"
 
@@ -11,7 +10,7 @@ import (
 
 // IdentityRepository 封装 identities 表的数据访问。
 type IdentityRepository interface {
-	// GetByProviderSubject 按上游身份查关联; 查不到返回 (nil, nil)。
+	// GetByProviderSubject 按上游身份查关联; 没有返回 gorm.ErrRecordNotFound (新面孔的正常情况)。
 	GetByProviderSubject(ctx context.Context, provider, subject string) (*model.Identity, error)
 
 	// CreateFederatedUser 在【一个事务里】建号并建立身份关联。
@@ -35,9 +34,6 @@ func (r *identityRepository) GetByProviderSubject(ctx context.Context, provider,
 	err := r.db.WithContext(ctx).
 		Where("provider = ? AND subject = ?", provider, subject).
 		First(&id).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

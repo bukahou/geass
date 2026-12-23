@@ -28,10 +28,7 @@ var _ voicev1connect.VoiceServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[voicev1.GetByIDRequest]) (*connect.Response[voicev1.GetByIDResponse], error) {
 	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if d == nil {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("voice 未找到"))
+		return nil, shared.LookupRPCError(ctx, err, "voice", internalErr)
 	}
 	return connect.NewResponse(&voicev1.GetByIDResponse{Detail: voiceDetailToProto(d)}), nil
 }

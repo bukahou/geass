@@ -2,7 +2,6 @@ package av
 
 import (
 	"context"
-	"errors"
 
 	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/internal/namelist"
@@ -130,9 +129,6 @@ func (r *repository) GetByID(ctx context.Context, id int64) (*AV, error) {
 	query := r.db.WithContext(ctx).Where("id = ?", id)
 	err := query.Take(&a).Error
 
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -146,9 +142,6 @@ func (r *repository) GetByCode(ctx context.Context, code string) (*AV, error) {
 	query := r.db.WithContext(ctx).Where("code = ?", code)
 	err := query.Take(&a).Error
 
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

@@ -2,7 +2,6 @@ package music
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -145,9 +144,6 @@ func (r *repository) selectSongsForList(ctx context.Context) *gorm.DB {
 func (r *repository) GetAlbumByID(ctx context.Context, id int64) (*MusicAlbum, error) {
 	var a MusicAlbum
 	err := r.selectAlbums(ctx).Where("music_album.id = ?", id).Take(&a).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -214,9 +210,6 @@ func (r *repository) RandomAlbums(ctx context.Context, category string, limit in
 func (r *repository) GetSongByID(ctx context.Context, id int64) (*MusicSong, error) {
 	var s MusicSong
 	err := r.selectSongs(ctx).Where("music_song.id = ?", id).Take(&s).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

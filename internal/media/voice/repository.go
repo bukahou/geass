@@ -2,7 +2,6 @@ package voice
 
 import (
 	"context"
-	"errors"
 	"strconv"
 	"time"
 
@@ -121,9 +120,6 @@ func (r *repository) selectVoice(ctx context.Context) *gorm.DB {
 func (r *repository) GetByID(ctx context.Context, id int64) (*Voice, error) {
 	var v Voice
 	err := r.selectVoice(ctx).Where("id = ?", id).Take(&v).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

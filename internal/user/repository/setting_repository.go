@@ -14,8 +14,8 @@ import (
 // SettingRepository 封装 user_settings 表的数据访问。
 // user_id 是 UNIQUE, 每用户一行 (一对一)。
 type SettingRepository interface {
-	// GetByUserID 找不到返 nil (service 层用 DefaultSetting 兜底)。
-	GetByUserID(ctx context.Context, userID binuuid.ID) (*model.Setting, error)
+	// FindByUserID 第二个值 = 有没有存过; 没存过是正常情况 (service 层用 DefaultSetting 兜底), 不是错误。
+	FindByUserID(ctx context.Context, userID binuuid.ID) (*model.Setting, bool, error)
 
 	// Upsert 插入或更新 (一对一关系下 UPSERT 是最自然的 update settings 语义)。
 	Upsert(ctx context.Context, s *model.Setting) error
@@ -29,16 +29,16 @@ func NewSettingRepository(db *gorm.DB) SettingRepository {
 	return &settingRepository{db: db}
 }
 
-func (r *settingRepository) GetByUserID(ctx context.Context, userID binuuid.ID) (*model.Setting, error) {
+func (r *settingRepository) FindByUserID(ctx context.Context, userID binuuid.ID) (*model.Setting, bool, error) {
 	var s model.Setting
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Take(&s).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return &s, nil
+	return &s, true, nil
 }
 
 // Upsert 利用 MySQL `ON DUPLICATE KEY UPDATE` 一次完成 insert-or-update。

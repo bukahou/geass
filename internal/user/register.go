@@ -3,6 +3,7 @@ package user
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -394,11 +395,11 @@ func makeAccessTokenIssuer(
 			return "", time.Time{}, fmt.Errorf("user_id 不是合法 UUID: %w", err)
 		}
 		u, err := userRepo.GetByID(ctx, uid)
+		if errors.Is(err, repository.ErrUserNotFound) {
+			return "", time.Time{}, fmt.Errorf("用户 %s 不存在", userID) // 刚建好 / 刚校验过的用户, 没有 = 数据坏了
+		}
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("读取用户失败: %w", err)
-		}
-		if u == nil {
-			return "", time.Time{}, fmt.Errorf("用户 %s 不存在", userID)
 		}
 		res, err := authClient.Sign(ctx, map[string]any{
 			"userId":   u.ID.String(),

@@ -14,8 +14,8 @@ import (
 // racingRepo 模拟并发收藏: 查的时候还没有, 写的时候撞上另一个请求刚写进的行 (唯一键冲突)。
 type racingRepo struct{ Repository }
 
-func (racingRepo) GetByUserAndMedia(context.Context, binuuid.ID, string, int64) (*Favorite, error) {
-	return nil, nil
+func (racingRepo) ExistsByUserAndMedia(context.Context, binuuid.ID, string, int64) (bool, error) {
+	return false, nil
 }
 func (racingRepo) Insert(context.Context, *Favorite) error { return gorm.ErrDuplicatedKey }
 

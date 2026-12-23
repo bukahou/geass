@@ -16,7 +16,7 @@ import (
 // 业务错误。
 var (
 	// ErrUserNotFound user 不存在。
-	ErrUserNotFound = errors.New("用户不存在")
+	ErrUserNotFound = repository.ErrUserNotFound
 	// ErrInvalidStatus admin 改 status 时值不在白名单。
 	ErrInvalidStatus = errors.New("status 必须是 active / inactive / banned")
 	// ErrInvalidPermission 授予的权限值不在本应用的白名单里。
@@ -175,23 +175,13 @@ func NewUserService(
 // ============ 基础信息 ============
 
 func (s *userService) GetInfo(ctx context.Context, userID binuuid.ID) (*model.User, error) {
-	user, err := s.userRepo.GetByID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil {
-		return nil, ErrUserNotFound
-	}
-	return user, nil
+	return s.userRepo.GetByID(ctx, userID)
 }
 
 func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email string) (*model.User, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
-	}
-	if user == nil {
-		return nil, ErrUserNotFound
 	}
 
 	// ⛔ email 不能从这里改 —— 见 ErrEmailChangeRequiresVerification。
@@ -352,11 +342,11 @@ func (s *userService) RevokeOtherSessions(ctx context.Context, userID binuuid.ID
 // ============ 偏好 ============
 
 func (s *userService) GetSettings(ctx context.Context, userID binuuid.ID) (*model.Setting, error) {
-	setting, err := s.settingRepo.GetByUserID(ctx, userID)
+	setting, saved, err := s.settingRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	if setting == nil {
+	if !saved {
 		// lazy: 返默认值, 不强制 insert
 		return model.DefaultSetting(userID), nil
 	}
@@ -368,17 +358,24 @@ func (s *userService) UpdateSettings(ctx context.Context, userID binuuid.ID, in 
 	if err := s.settingRepo.Upsert(ctx, in); err != nil {
 		return nil, err
 	}
-	return s.settingRepo.GetByUserID(ctx, userID)
+	setting, saved, err := s.settingRepo.FindByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !saved {
+		return nil, errors.New("偏好写入后读不到")
+	}
+	return setting, nil
 }
 
 // ============ 统计 & 审计 ============
 
 func (s *userService) GetStats(ctx context.Context, userID binuuid.ID) (*model.Stats, error) {
-	stats, err := s.statsRepo.GetByUserID(ctx, userID)
+	stats, found, err := s.statsRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	if stats == nil {
+	if !found {
 		return model.DefaultStats(userID), nil
 	}
 	return stats, nil
@@ -458,11 +455,11 @@ func (s *userService) AuthContext(ctx context.Context, userID binuuid.ID) ([]str
 		return nil, false, err
 	}
 	u, err := s.userRepo.GetByID(ctx, userID)
+	if errors.Is(err, ErrUserNotFound) {
+		return perms, false, nil
+	}
 	if err != nil {
 		return nil, false, err
-	}
-	if u == nil {
-		return perms, false, nil
 	}
 	return perms, u.Status.CanLogin(), nil
 }

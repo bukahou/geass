@@ -2,7 +2,6 @@ package movie
 
 import (
 	"context"
-	"errors"
 	"sort"
 
 	"github.com/bukahou/geass/internal/media/shared"
@@ -96,9 +95,6 @@ var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
 func (r *repository) GetByID(ctx context.Context, id int64) (*Movie, error) {
 	var m Movie
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&m).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

@@ -2,7 +2,6 @@ package drama
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
@@ -35,10 +34,7 @@ var _ dramav1connect.DramaServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[dramav1.GetByIDRequest]) (*connect.Response[dramav1.GetByIDResponse], error) {
 	detail, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if detail == nil {
-		return nil, notFound("drama")
+		return nil, shared.LookupRPCError(ctx, err, "drama", internalErr)
 	}
 	return connect.NewResponse(&dramav1.GetByIDResponse{Detail: dramaDetailToProto(detail)}), nil
 }
@@ -138,10 +134,7 @@ func (a *API) Query(ctx context.Context, req *connect.Request[dramav1.QueryReque
 func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.ListEpisodeURLsRequest]) (*connect.Response[dramav1.ListEpisodeURLsResponse], error) {
 	urls, err := a.svc.ListEpisodeURLs(ctx, req.Msg.GetDramaId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if urls == nil {
-		return nil, notFound("drama")
+		return nil, shared.LookupRPCError(ctx, err, "drama", internalErr)
 	}
 	return connect.NewResponse(&dramav1.ListEpisodeURLsResponse{Episodes: episodeViewsToProto(urls)}), nil
 }
@@ -149,10 +142,7 @@ func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.
 func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.GetEpisodeURLRequest]) (*connect.Response[dramav1.GetEpisodeURLResponse], error) {
 	url, err := a.svc.GetEpisodeURL(ctx, req.Msg.GetDramaId(), req.Msg.GetEpisodeNum())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if url == nil {
-		return nil, notFound("episode")
+		return nil, shared.LookupRPCError(ctx, err, "episode", internalErr)
 	}
 	return connect.NewResponse(&dramav1.GetEpisodeURLResponse{Episode: episodeViewToProto(url)}), nil
 }
@@ -215,10 +205,6 @@ func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[d
 func internalErr(ctx context.Context, err error) error {
 	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
 	return rpcerror.Internal(ctx, err)
-}
-
-func notFound(resource string) error {
-	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
 }
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。

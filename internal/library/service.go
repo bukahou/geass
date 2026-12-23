@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 
+	"gorm.io/gorm"
+
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -195,11 +197,13 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	}
 
 	out := []FollowUpdate{}
+	var failed error // 某一类没取成的原因 (有几类时是其中一个)
 	for mt, ids := range byType {
 		latest, err := s.episodes.LatestEpisodes(ctx, mt, ids)
 		if err != nil {
 			// ⚠️ 单类型失败 → 该类型没有更新可报, 其余照常 (⛔ 不让整个案头的"更新了"消失), 但要留痕。
 			slog.WarnContext(ctx, "「更新了」取最新集数失败, 该类型不报更新", "media_type", mt, "count", len(ids), "err", err)
+			failed = err
 			continue
 		}
 		seen := map[int64]int32{}
@@ -225,6 +229,10 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 				})
 			}
 		}
+	}
+	// 一条更新都没有、而其中有类没取成: 不知道有没有, ⛔ 不答成「没有更新」
+	if len(out) == 0 && failed != nil {
+		return nil, fmt.Errorf("取最新集数失败: %w", failed)
 	}
 	// ⚠️ 顺序固定: 已看集数已知的在前 (新集数多的在前), 未知的在后 (最新集号大的在前), 再按类型+id ——
 	// ⛔ 未知的那批新集数是按 0 算的, 不能让它决定排序; map 迭代顺序随机, 不排的话每次刷新顺序都不同。
@@ -307,8 +315,13 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 	// ⭐ 内置片单排最前 —— 它们是"我在追 / 我收藏的", 使用频率远高于手建的。
 	for _, spec := range autoSpecs {
 		v, err := s.autoView(ctx, userID, spec.id, spec.key, spec.name, types)
-		if err != nil || v == nil {
-			continue // 算不出来就不显示这一条, ⛔ 不让整页失败
+		if errors.Is(err, ErrNotFound) {
+			continue // 这里没有这个内置片单 (收藏来源未装配)
+		}
+		if err != nil {
+			// 算不出来就不显示这一条, ⛔ 不让整页失败
+			slog.WarnContext(ctx, "算内置片单失败, 列表里缺这一条", "auto_key", spec.key, "err", err)
+			continue
 		}
 		if domain == "" || domain == DomainVideo {
 			out = append(out, *v)
@@ -349,7 +362,7 @@ func validateContains(m *MediaRef, types []string) error {
 	return nil
 }
 
-// autoView 合成一个内置片单 (不入库)。types 非空时只留这些类型的成员 (内容领域)。
+// autoView 合成一个内置片单 (不入库); 没有这个内置片单 → ErrNotFound。types 非空时只留这些类型的成员 (内容领域)。
 func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key, name string, types []string) (*CollectionView, error) {
 	var refs []MediaRef
 	switch key {
@@ -366,7 +379,7 @@ func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key
 		}
 	case AutoFavorites:
 		if s.favs == nil {
-			return nil, nil
+			return nil, ErrNotFound
 		}
 		r, err := s.favs.ListFavorites(ctx, 200)
 		if err != nil {
@@ -374,7 +387,7 @@ func (s *service) autoView(ctx context.Context, userID binuuid.ID, id int64, key
 		}
 		refs = r
 	default:
-		return nil, nil
+		return nil, ErrNotFound
 	}
 	// ⭐ 领域过滤在内存里做: 成员是算出来的 (追番几十 / 收藏取前 200), 不是表 —— 没有分页不准的问题
 	if len(types) > 0 {
@@ -429,10 +442,7 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
-		return nil, nil, 0, err
-	}
-	if c == nil {
-		return nil, nil, 0, ErrNotFound
+		return nil, nil, 0, asCollectionNotFound(err)
 	}
 	off, lim := paging(page, size)
 	items, total, err := s.repo.ListItems(ctx, id, types, off, lim)
@@ -451,10 +461,7 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
-		return nil, err
-	}
-	if c == nil {
-		return nil, ErrNotFound
+		return nil, asCollectionNotFound(err)
 	}
 	if c.Kind == KindAuto {
 		return nil, ErrAutoImmutable
@@ -542,10 +549,7 @@ func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) 
 	}
 	c, err := s.repo.GetCollection(ctx, userID, id)
 	if err != nil {
-		return nil, err
-	}
-	if c == nil {
-		return nil, ErrNotFound
+		return nil, asCollectionNotFound(err)
 	}
 	if c.Kind == KindAuto {
 		return nil, ErrAutoImmutable
@@ -568,9 +572,6 @@ func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key 
 	if err != nil {
 		return nil, nil, 0, err
 	}
-	if v == nil {
-		return nil, nil, 0, ErrNotFound
-	}
 	refs := v.allRefs
 	total := int64(len(refs))
 	off, lim := paging(page, size)
@@ -585,6 +586,14 @@ func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key 
 }
 
 // ---- helper ----
+
+// asCollectionNotFound 把存储层的「没查到」换成本服务的哨兵错误, 其它错误原样返回。
+func asCollectionNotFound(err error) error {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrNotFound
+	}
+	return err
+}
 
 func toRefs(items []*CollectionItem) []MediaRef {
 	out := make([]MediaRef, 0, len(items))

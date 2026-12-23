@@ -3,11 +3,14 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
 	"regexp"
 	"strings"
+
+	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 
@@ -64,10 +67,10 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 
 	// ① 老门客: 身份已关联
 	identity, err := s.identityRepo.GetByProviderSubject(ctx, input.Provider, input.Subject)
-	if err != nil {
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, fmt.Errorf("查询身份关联失败: %w", err)
 	}
-	if identity != nil {
+	if err == nil {
 		user, err := s.loadActiveUser(ctx, identity.UserID)
 		if err != nil {
 			return nil, err
@@ -134,7 +137,7 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 		// 不去匹配驱动特定的错误码 (那随 MySQL/TiDB 版本漂移), 而是直接重查:
 		// 撞唯一索引的一方会被数据库阻塞到先来者提交为止, 所以拿到错误的那一刻,
 		// 赢家的事务 (含 identities 行) 已经提交完毕, 重查必然命中。
-		if existing, qerr := s.identityRepo.GetByProviderSubject(ctx, input.Provider, input.Subject); qerr == nil && existing != nil {
+		if existing, qerr := s.identityRepo.GetByProviderSubject(ctx, input.Provider, input.Subject); qerr == nil {
 			slog.InfoContext(ctx, "并发首登, 复用另一请求建好的账号", "provider", input.Provider, "user_id", existing.UserID)
 			u, lerr := s.loadActiveUser(ctx, existing.UserID)
 			if lerr != nil {
@@ -154,13 +157,13 @@ func (s *authService) LoginWithIdentity(ctx context.Context, input FederatedLogi
 // loadActiveUser 取用户并校验可用性。
 func (s *authService) loadActiveUser(ctx context.Context, userID binuuid.ID) (*model.User, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
+	if errors.Is(err, ErrUserNotFound) {
+		// 身份关联指向一个不存在的用户 —— 数据坏了, 不能当"新用户"处理
+		// (那会给同一个上游身份建出第二个账号), 也不能往上传成「用户不存在」(404)。
+		return nil, fmt.Errorf("身份关联指向的用户不存在: user_id=%s", userID)
+	}
 	if err != nil {
 		return nil, err
-	}
-	if user == nil {
-		// 身份关联指向一个不存在的用户 —— 数据坏了, 不能当"新用户"处理
-		// (那会给同一个上游身份建出第二个账号)
-		return nil, fmt.Errorf("身份关联指向的用户不存在: user_id=%d", userID)
 	}
 	// ⭐ 白名单 —— ⛔ 不要写回 `== StatusBanned`, 见 auth_service 的同名检查。
 	// ⚠️ 两条登录路径必须用【同一个判据】: 只堵一条等于没堵,

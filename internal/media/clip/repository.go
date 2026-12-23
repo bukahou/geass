@@ -2,7 +2,6 @@ package clip
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strings"
 
@@ -69,9 +68,6 @@ var defaultOrder = shared.StableOrder(string(OrderByCreatedAt))
 func (r *repository) GetByID(ctx context.Context, id int64) (*Clip, error) {
 	var c Clip
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&c).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

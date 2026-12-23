@@ -103,9 +103,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*UraAnimeDetail, error
 	if err != nil {
 		return nil, err
 	}
-	if u == nil {
-		return nil, nil
-	}
 	s.enrichCoverURL(u)
 
 	tagIDs, err := s.repo.ListTagIDsByUraAnimeID(ctx, id)
@@ -251,9 +248,6 @@ func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
 	u, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return "", err
-	}
-	if u == nil {
-		return "", nil
 	}
 
 	url := s.buildURL(u)

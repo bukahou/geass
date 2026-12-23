@@ -2,7 +2,10 @@ package voice
 
 import (
 	"context"
+	"errors"
 	"strings"
+
+	"gorm.io/gorm"
 
 	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/internal/namelist"
@@ -69,7 +72,7 @@ func NewService(repo Repository, urlBuilder *shared.URLBuilder) Service {
 
 func (s *service) GetByID(ctx context.Context, id int64) (*VoiceDetail, error) {
 	v, err := s.repo.GetByID(ctx, id)
-	if err != nil || v == nil {
+	if err != nil {
 		return nil, err
 	}
 	tagIDs, err := s.repo.ListTagIDsByVoiceID(ctx, id)
@@ -99,16 +102,17 @@ func (s *service) ListBySeries(ctx context.Context, series string, studio *strin
 }
 
 func (s *service) ListAuthorOthers(ctx context.Context, id int64, page, pageSize int) (*Page, error) {
+	nothing := func(context.Context, int, int) ([]*Voice, int64, error) { return []*Voice{}, 0, nil }
 	v, err := s.repo.GetByID(ctx, id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return paginate(ctx, page, pageSize, nothing) // 没有这一部 = 没有「这位作者的其它作品」, 空页而不是 404
+	}
 	if err != nil {
 		return nil, err
 	}
-	var names []string
-	if v != nil {
-		names = namelist.Split(v.Author, dimColumns[shared.DimAuthor].Sep)
-	}
+	names := namelist.Split(v.Author, dimColumns[shared.DimAuthor].Sep)
 	if len(names) == 0 {
-		return paginate(ctx, page, pageSize, func(context.Context, int, int) ([]*Voice, int64, error) { return nil, 0, nil })
+		return paginate(ctx, page, pageSize, nothing)
 	}
 	var counts TypeCounts
 	p, err := paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Voice, int64, error) {

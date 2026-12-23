@@ -2,7 +2,6 @@ package threed
 
 import (
 	"context"
-	"errors"
 
 	"github.com/bukahou/geass/internal/media/shared"
 
@@ -65,9 +64,6 @@ var defaultOrder = shared.StableOrder(string(OrderByCreatedAt))
 func (r *repository) GetByID(ctx context.Context, id int64) (*Threed, error) {
 	var t Threed
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&t).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

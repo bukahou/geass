@@ -42,8 +42,5 @@ func (s *authService) Register(ctx context.Context, input RegisterInput) (*model
 	if err != nil {
 		return nil, localauth.PasswordAdvice{}, err
 	}
-	if user == nil {
-		return nil, localauth.PasswordAdvice{}, ErrUserNotFound
-	}
 	return user, out.Advice, nil
 }
