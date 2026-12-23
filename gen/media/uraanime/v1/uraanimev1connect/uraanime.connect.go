@@ -43,8 +43,6 @@ const (
 	// UraAnimeServiceListByIDsProcedure is the fully-qualified name of the UraAnimeService's ListByIDs
 	// RPC.
 	UraAnimeServiceListByIDsProcedure = "/media.uraanime.v1.UraAnimeService/ListByIDs"
-	// UraAnimeServiceListAllProcedure is the fully-qualified name of the UraAnimeService's ListAll RPC.
-	UraAnimeServiceListAllProcedure = "/media.uraanime.v1.UraAnimeService/ListAll"
 	// UraAnimeServiceListBySeriesProcedure is the fully-qualified name of the UraAnimeService's
 	// ListBySeries RPC.
 	UraAnimeServiceListBySeriesProcedure = "/media.uraanime.v1.UraAnimeService/ListBySeries"
@@ -54,9 +52,6 @@ const (
 	// UraAnimeServiceListByLabelProcedure is the fully-qualified name of the UraAnimeService's
 	// ListByLabel RPC.
 	UraAnimeServiceListByLabelProcedure = "/media.uraanime.v1.UraAnimeService/ListByLabel"
-	// UraAnimeServiceListByYearProcedure is the fully-qualified name of the UraAnimeService's
-	// ListByYear RPC.
-	UraAnimeServiceListByYearProcedure = "/media.uraanime.v1.UraAnimeService/ListByYear"
 	// UraAnimeServiceSearchByKeywordProcedure is the fully-qualified name of the UraAnimeService's
 	// SearchByKeyword RPC.
 	UraAnimeServiceSearchByKeywordProcedure = "/media.uraanime.v1.UraAnimeService/SearchByKeyword"
@@ -66,23 +61,9 @@ const (
 	// UraAnimeServiceListByTagsProcedure is the fully-qualified name of the UraAnimeService's
 	// ListByTags RPC.
 	UraAnimeServiceListByTagsProcedure = "/media.uraanime.v1.UraAnimeService/ListByTags"
-	// UraAnimeServiceQueryProcedure is the fully-qualified name of the UraAnimeService's Query RPC.
-	UraAnimeServiceQueryProcedure = "/media.uraanime.v1.UraAnimeService/Query"
-	// UraAnimeServiceListUsedTagIDsProcedure is the fully-qualified name of the UraAnimeService's
-	// ListUsedTagIDs RPC.
-	UraAnimeServiceListUsedTagIDsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedTagIDs"
 	// UraAnimeServiceListUsedTagCountsProcedure is the fully-qualified name of the UraAnimeService's
 	// ListUsedTagCounts RPC.
 	UraAnimeServiceListUsedTagCountsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedTagCounts"
-	// UraAnimeServiceListUsedSeriesProcedure is the fully-qualified name of the UraAnimeService's
-	// ListUsedSeries RPC.
-	UraAnimeServiceListUsedSeriesProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedSeries"
-	// UraAnimeServiceListUsedMakersProcedure is the fully-qualified name of the UraAnimeService's
-	// ListUsedMakers RPC.
-	UraAnimeServiceListUsedMakersProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedMakers"
-	// UraAnimeServiceListUsedYearsProcedure is the fully-qualified name of the UraAnimeService's
-	// ListUsedYears RPC.
-	UraAnimeServiceListUsedYearsProcedure = "/media.uraanime.v1.UraAnimeService/ListUsedYears"
 	// UraAnimeServiceListFacetStatsProcedure is the fully-qualified name of the UraAnimeService's
 	// ListFacetStats RPC.
 	UraAnimeServiceListFacetStatsProcedure = "/media.uraanime.v1.UraAnimeService/ListFacetStats"
@@ -101,17 +82,6 @@ const (
 	// UraAnimeServiceListReleaseYearCountsProcedure is the fully-qualified name of the
 	// UraAnimeService's ListReleaseYearCounts RPC.
 	UraAnimeServiceListReleaseYearCountsProcedure = "/media.uraanime.v1.UraAnimeService/ListReleaseYearCounts"
-	// UraAnimeServiceGetURLProcedure is the fully-qualified name of the UraAnimeService's GetURL RPC.
-	UraAnimeServiceGetURLProcedure = "/media.uraanime.v1.UraAnimeService/GetURL"
-	// UraAnimeServiceIncrementViewCountProcedure is the fully-qualified name of the UraAnimeService's
-	// IncrementViewCount RPC.
-	UraAnimeServiceIncrementViewCountProcedure = "/media.uraanime.v1.UraAnimeService/IncrementViewCount"
-	// UraAnimeServiceIncrementFavoriteCountProcedure is the fully-qualified name of the
-	// UraAnimeService's IncrementFavoriteCount RPC.
-	UraAnimeServiceIncrementFavoriteCountProcedure = "/media.uraanime.v1.UraAnimeService/IncrementFavoriteCount"
-	// UraAnimeServiceDecrementFavoriteCountProcedure is the fully-qualified name of the
-	// UraAnimeService's DecrementFavoriteCount RPC.
-	UraAnimeServiceDecrementFavoriteCountProcedure = "/media.uraanime.v1.UraAnimeService/DecrementFavoriteCount"
 )
 
 // UraAnimeServiceClient is a client for the media.uraanime.v1.UraAnimeService service.
@@ -119,23 +89,15 @@ type UraAnimeServiceClient interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
 	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
-	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
-	ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error)
-	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
-	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
@@ -143,12 +105,6 @@ type UraAnimeServiceClient interface {
 	ListSeriesByFilter(context.Context, *connect.Request[v1.ListSeriesByFilterRequest]) (*connect.Response[v1.ListSeriesByFilterResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
-	// 单集 URL
-	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewUraAnimeServiceClient constructs a client for the media.uraanime.v1.UraAnimeService service.
@@ -174,12 +130,6 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByIDs")),
 			connect.WithClientOptions(opts...),
 		),
-		listAll: connect.NewClient[v1.ListAllRequest, v1.ListAllResponse](
-			httpClient,
-			baseURL+UraAnimeServiceListAllProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("ListAll")),
-			connect.WithClientOptions(opts...),
-		),
 		listBySeries: connect.NewClient[v1.ListBySeriesRequest, v1.ListBySeriesResponse](
 			httpClient,
 			baseURL+UraAnimeServiceListBySeriesProcedure,
@@ -196,12 +146,6 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+UraAnimeServiceListByLabelProcedure,
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByLabel")),
-			connect.WithClientOptions(opts...),
-		),
-		listByYear: connect.NewClient[v1.ListByYearRequest, v1.ListByYearResponse](
-			httpClient,
-			baseURL+UraAnimeServiceListByYearProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByYear")),
 			connect.WithClientOptions(opts...),
 		),
 		searchByKeyword: connect.NewClient[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse](
@@ -222,40 +166,10 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListByTags")),
 			connect.WithClientOptions(opts...),
 		),
-		query: connect.NewClient[v1.QueryRequest, v1.QueryResponse](
-			httpClient,
-			baseURL+UraAnimeServiceQueryProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("Query")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
-			httpClient,
-			baseURL+UraAnimeServiceListUsedTagIDsProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
 			httpClient,
 			baseURL+UraAnimeServiceListUsedTagCountsProcedure,
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagCounts")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedSeries: connect.NewClient[v1.ListUsedSeriesRequest, v1.ListUsedSeriesResponse](
-			httpClient,
-			baseURL+UraAnimeServiceListUsedSeriesProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedSeries")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedMakers: connect.NewClient[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse](
-			httpClient,
-			baseURL+UraAnimeServiceListUsedMakersProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedMakers")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedYears: connect.NewClient[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse](
-			httpClient,
-			baseURL+UraAnimeServiceListUsedYearsProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
 		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
@@ -294,61 +208,26 @@ func NewUraAnimeServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(uraAnimeServiceMethods.ByName("ListReleaseYearCounts")),
 			connect.WithClientOptions(opts...),
 		),
-		getURL: connect.NewClient[v1.GetURLRequest, v1.GetURLResponse](
-			httpClient,
-			baseURL+UraAnimeServiceGetURLProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("GetURL")),
-			connect.WithClientOptions(opts...),
-		),
-		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
-			httpClient,
-			baseURL+UraAnimeServiceIncrementViewCountProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("IncrementViewCount")),
-			connect.WithClientOptions(opts...),
-		),
-		incrementFavoriteCount: connect.NewClient[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse](
-			httpClient,
-			baseURL+UraAnimeServiceIncrementFavoriteCountProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("IncrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
-		decrementFavoriteCount: connect.NewClient[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse](
-			httpClient,
-			baseURL+UraAnimeServiceDecrementFavoriteCountProcedure,
-			connect.WithSchema(uraAnimeServiceMethods.ByName("DecrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // uraAnimeServiceClient implements UraAnimeServiceClient.
 type uraAnimeServiceClient struct {
-	getByID                *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
-	listByIDs              *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
-	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
-	listBySeries           *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
-	listByMaker            *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
-	listByLabel            *connect.Client[v1.ListByLabelRequest, v1.ListByLabelResponse]
-	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
-	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
-	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
-	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
-	query                  *connect.Client[v1.QueryRequest, v1.QueryResponse]
-	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
-	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
-	listUsedSeries         *connect.Client[v1.ListUsedSeriesRequest, v1.ListUsedSeriesResponse]
-	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
-	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
-	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
-	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
-	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
-	listSeriesByFilter     *connect.Client[v1.ListSeriesByFilterRequest, v1.ListSeriesByFilterResponse]
-	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
-	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
-	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
-	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
-	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
-	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
+	getByID               *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
+	listByIDs             *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
+	listBySeries          *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
+	listByMaker           *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
+	listByLabel           *connect.Client[v1.ListByLabelRequest, v1.ListByLabelResponse]
+	searchByKeyword       *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
+	listByOrder           *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
+	listByTags            *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
+	listUsedTagCounts     *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
+	listFacetStats        *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter          *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts       *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
+	listSeriesByFilter    *connect.Client[v1.ListSeriesByFilterRequest, v1.ListSeriesByFilterResponse]
+	getFacetSummary       *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
+	listReleaseYearCounts *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 }
 
 // GetByID calls media.uraanime.v1.UraAnimeService.GetByID.
@@ -359,11 +238,6 @@ func (c *uraAnimeServiceClient) GetByID(ctx context.Context, req *connect.Reques
 // ListByIDs calls media.uraanime.v1.UraAnimeService.ListByIDs.
 func (c *uraAnimeServiceClient) ListByIDs(ctx context.Context, req *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error) {
 	return c.listByIDs.CallUnary(ctx, req)
-}
-
-// ListAll calls media.uraanime.v1.UraAnimeService.ListAll.
-func (c *uraAnimeServiceClient) ListAll(ctx context.Context, req *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return c.listAll.CallUnary(ctx, req)
 }
 
 // ListBySeries calls media.uraanime.v1.UraAnimeService.ListBySeries.
@@ -381,11 +255,6 @@ func (c *uraAnimeServiceClient) ListByLabel(ctx context.Context, req *connect.Re
 	return c.listByLabel.CallUnary(ctx, req)
 }
 
-// ListByYear calls media.uraanime.v1.UraAnimeService.ListByYear.
-func (c *uraAnimeServiceClient) ListByYear(ctx context.Context, req *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
-	return c.listByYear.CallUnary(ctx, req)
-}
-
 // SearchByKeyword calls media.uraanime.v1.UraAnimeService.SearchByKeyword.
 func (c *uraAnimeServiceClient) SearchByKeyword(ctx context.Context, req *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
 	return c.searchByKeyword.CallUnary(ctx, req)
@@ -401,34 +270,9 @@ func (c *uraAnimeServiceClient) ListByTags(ctx context.Context, req *connect.Req
 	return c.listByTags.CallUnary(ctx, req)
 }
 
-// Query calls media.uraanime.v1.UraAnimeService.Query.
-func (c *uraAnimeServiceClient) Query(ctx context.Context, req *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
-	return c.query.CallUnary(ctx, req)
-}
-
-// ListUsedTagIDs calls media.uraanime.v1.UraAnimeService.ListUsedTagIDs.
-func (c *uraAnimeServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return c.listUsedTagIDs.CallUnary(ctx, req)
-}
-
 // ListUsedTagCounts calls media.uraanime.v1.UraAnimeService.ListUsedTagCounts.
 func (c *uraAnimeServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return c.listUsedTagCounts.CallUnary(ctx, req)
-}
-
-// ListUsedSeries calls media.uraanime.v1.UraAnimeService.ListUsedSeries.
-func (c *uraAnimeServiceClient) ListUsedSeries(ctx context.Context, req *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error) {
-	return c.listUsedSeries.CallUnary(ctx, req)
-}
-
-// ListUsedMakers calls media.uraanime.v1.UraAnimeService.ListUsedMakers.
-func (c *uraAnimeServiceClient) ListUsedMakers(ctx context.Context, req *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
-	return c.listUsedMakers.CallUnary(ctx, req)
-}
-
-// ListUsedYears calls media.uraanime.v1.UraAnimeService.ListUsedYears.
-func (c *uraAnimeServiceClient) ListUsedYears(ctx context.Context, req *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
-	return c.listUsedYears.CallUnary(ctx, req)
 }
 
 // ListFacetStats calls media.uraanime.v1.UraAnimeService.ListFacetStats.
@@ -461,48 +305,20 @@ func (c *uraAnimeServiceClient) ListReleaseYearCounts(ctx context.Context, req *
 	return c.listReleaseYearCounts.CallUnary(ctx, req)
 }
 
-// GetURL calls media.uraanime.v1.UraAnimeService.GetURL.
-func (c *uraAnimeServiceClient) GetURL(ctx context.Context, req *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
-	return c.getURL.CallUnary(ctx, req)
-}
-
-// IncrementViewCount calls media.uraanime.v1.UraAnimeService.IncrementViewCount.
-func (c *uraAnimeServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return c.incrementViewCount.CallUnary(ctx, req)
-}
-
-// IncrementFavoriteCount calls media.uraanime.v1.UraAnimeService.IncrementFavoriteCount.
-func (c *uraAnimeServiceClient) IncrementFavoriteCount(ctx context.Context, req *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return c.incrementFavoriteCount.CallUnary(ctx, req)
-}
-
-// DecrementFavoriteCount calls media.uraanime.v1.UraAnimeService.DecrementFavoriteCount.
-func (c *uraAnimeServiceClient) DecrementFavoriteCount(ctx context.Context, req *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return c.decrementFavoriteCount.CallUnary(ctx, req)
-}
-
 // UraAnimeServiceHandler is an implementation of the media.uraanime.v1.UraAnimeService service.
 type UraAnimeServiceHandler interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
 	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
-	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
-	ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error)
-	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
-	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
@@ -510,12 +326,6 @@ type UraAnimeServiceHandler interface {
 	ListSeriesByFilter(context.Context, *connect.Request[v1.ListSeriesByFilterRequest]) (*connect.Response[v1.ListSeriesByFilterResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
-	// 单集 URL
-	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewUraAnimeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -537,12 +347,6 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
-	uraAnimeServiceListAllHandler := connect.NewUnaryHandler(
-		UraAnimeServiceListAllProcedure,
-		svc.ListAll,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("ListAll")),
-		connect.WithHandlerOptions(opts...),
-	)
 	uraAnimeServiceListBySeriesHandler := connect.NewUnaryHandler(
 		UraAnimeServiceListBySeriesProcedure,
 		svc.ListBySeries,
@@ -559,12 +363,6 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		UraAnimeServiceListByLabelProcedure,
 		svc.ListByLabel,
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByLabel")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceListByYearHandler := connect.NewUnaryHandler(
-		UraAnimeServiceListByYearProcedure,
-		svc.ListByYear,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByYear")),
 		connect.WithHandlerOptions(opts...),
 	)
 	uraAnimeServiceSearchByKeywordHandler := connect.NewUnaryHandler(
@@ -585,40 +383,10 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListByTags")),
 		connect.WithHandlerOptions(opts...),
 	)
-	uraAnimeServiceQueryHandler := connect.NewUnaryHandler(
-		UraAnimeServiceQueryProcedure,
-		svc.Query,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("Query")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
-		UraAnimeServiceListUsedTagIDsProcedure,
-		svc.ListUsedTagIDs,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	uraAnimeServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
 		UraAnimeServiceListUsedTagCountsProcedure,
 		svc.ListUsedTagCounts,
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedTagCounts")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceListUsedSeriesHandler := connect.NewUnaryHandler(
-		UraAnimeServiceListUsedSeriesProcedure,
-		svc.ListUsedSeries,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedSeries")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceListUsedMakersHandler := connect.NewUnaryHandler(
-		UraAnimeServiceListUsedMakersProcedure,
-		svc.ListUsedMakers,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedMakers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceListUsedYearsHandler := connect.NewUnaryHandler(
-		UraAnimeServiceListUsedYearsProcedure,
-		svc.ListUsedYears,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
 	uraAnimeServiceListFacetStatsHandler := connect.NewUnaryHandler(
@@ -657,64 +425,26 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 		connect.WithSchema(uraAnimeServiceMethods.ByName("ListReleaseYearCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
-	uraAnimeServiceGetURLHandler := connect.NewUnaryHandler(
-		UraAnimeServiceGetURLProcedure,
-		svc.GetURL,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("GetURL")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceIncrementViewCountHandler := connect.NewUnaryHandler(
-		UraAnimeServiceIncrementViewCountProcedure,
-		svc.IncrementViewCount,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("IncrementViewCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceIncrementFavoriteCountHandler := connect.NewUnaryHandler(
-		UraAnimeServiceIncrementFavoriteCountProcedure,
-		svc.IncrementFavoriteCount,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("IncrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	uraAnimeServiceDecrementFavoriteCountHandler := connect.NewUnaryHandler(
-		UraAnimeServiceDecrementFavoriteCountProcedure,
-		svc.DecrementFavoriteCount,
-		connect.WithSchema(uraAnimeServiceMethods.ByName("DecrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/media.uraanime.v1.UraAnimeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UraAnimeServiceGetByIDProcedure:
 			uraAnimeServiceGetByIDHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByIDsProcedure:
 			uraAnimeServiceListByIDsHandler.ServeHTTP(w, r)
-		case UraAnimeServiceListAllProcedure:
-			uraAnimeServiceListAllHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListBySeriesProcedure:
 			uraAnimeServiceListBySeriesHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByMakerProcedure:
 			uraAnimeServiceListByMakerHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByLabelProcedure:
 			uraAnimeServiceListByLabelHandler.ServeHTTP(w, r)
-		case UraAnimeServiceListByYearProcedure:
-			uraAnimeServiceListByYearHandler.ServeHTTP(w, r)
 		case UraAnimeServiceSearchByKeywordProcedure:
 			uraAnimeServiceSearchByKeywordHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByOrderProcedure:
 			uraAnimeServiceListByOrderHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByTagsProcedure:
 			uraAnimeServiceListByTagsHandler.ServeHTTP(w, r)
-		case UraAnimeServiceQueryProcedure:
-			uraAnimeServiceQueryHandler.ServeHTTP(w, r)
-		case UraAnimeServiceListUsedTagIDsProcedure:
-			uraAnimeServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListUsedTagCountsProcedure:
 			uraAnimeServiceListUsedTagCountsHandler.ServeHTTP(w, r)
-		case UraAnimeServiceListUsedSeriesProcedure:
-			uraAnimeServiceListUsedSeriesHandler.ServeHTTP(w, r)
-		case UraAnimeServiceListUsedMakersProcedure:
-			uraAnimeServiceListUsedMakersHandler.ServeHTTP(w, r)
-		case UraAnimeServiceListUsedYearsProcedure:
-			uraAnimeServiceListUsedYearsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListFacetStatsProcedure:
 			uraAnimeServiceListFacetStatsHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListByFilterProcedure:
@@ -727,14 +457,6 @@ func NewUraAnimeServiceHandler(svc UraAnimeServiceHandler, opts ...connect.Handl
 			uraAnimeServiceGetFacetSummaryHandler.ServeHTTP(w, r)
 		case UraAnimeServiceListReleaseYearCountsProcedure:
 			uraAnimeServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
-		case UraAnimeServiceGetURLProcedure:
-			uraAnimeServiceGetURLHandler.ServeHTTP(w, r)
-		case UraAnimeServiceIncrementViewCountProcedure:
-			uraAnimeServiceIncrementViewCountHandler.ServeHTTP(w, r)
-		case UraAnimeServiceIncrementFavoriteCountProcedure:
-			uraAnimeServiceIncrementFavoriteCountHandler.ServeHTTP(w, r)
-		case UraAnimeServiceDecrementFavoriteCountProcedure:
-			uraAnimeServiceDecrementFavoriteCountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -752,10 +474,6 @@ func (UnimplementedUraAnimeServiceHandler) ListByIDs(context.Context, *connect.R
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByIDs is not implemented"))
 }
 
-func (UnimplementedUraAnimeServiceHandler) ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListAll is not implemented"))
-}
-
 func (UnimplementedUraAnimeServiceHandler) ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListBySeries is not implemented"))
 }
@@ -766,10 +484,6 @@ func (UnimplementedUraAnimeServiceHandler) ListByMaker(context.Context, *connect
 
 func (UnimplementedUraAnimeServiceHandler) ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByLabel is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByYear is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
@@ -784,28 +498,8 @@ func (UnimplementedUraAnimeServiceHandler) ListByTags(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListByTags is not implemented"))
 }
 
-func (UnimplementedUraAnimeServiceHandler) Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.Query is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedTagIDs is not implemented"))
-}
-
 func (UnimplementedUraAnimeServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedTagCounts is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) ListUsedSeries(context.Context, *connect.Request[v1.ListUsedSeriesRequest]) (*connect.Response[v1.ListUsedSeriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedSeries is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedMakers is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListUsedYears is not implemented"))
 }
 
 func (UnimplementedUraAnimeServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
@@ -830,20 +524,4 @@ func (UnimplementedUraAnimeServiceHandler) GetFacetSummary(context.Context, *con
 
 func (UnimplementedUraAnimeServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.ListReleaseYearCounts is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.GetURL is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.IncrementViewCount is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.IncrementFavoriteCount is not implemented"))
-}
-
-func (UnimplementedUraAnimeServiceHandler) DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.uraanime.v1.UraAnimeService.DecrementFavoriteCount is not implemented"))
 }

@@ -111,175 +111,6 @@ func (x *Tag) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type ListAllRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAllRequest) Reset() {
-	*x = ListAllRequest{}
-	mi := &file_media_tag_v1_tag_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAllRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAllRequest) ProtoMessage() {}
-
-func (x *ListAllRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_tag_v1_tag_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAllRequest.ProtoReflect.Descriptor instead.
-func (*ListAllRequest) Descriptor() ([]byte, []int) {
-	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{1}
-}
-
-type ListAllResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*Tag                 `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAllResponse) Reset() {
-	*x = ListAllResponse{}
-	mi := &file_media_tag_v1_tag_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAllResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAllResponse) ProtoMessage() {}
-
-func (x *ListAllResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_tag_v1_tag_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAllResponse.ProtoReflect.Descriptor instead.
-func (*ListAllResponse) Descriptor() ([]byte, []int) {
-	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ListAllResponse) GetItems() []*Tag {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-type ListByTypeRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// tag_type 取值: "anime" / "drama" / "av" / "lifan"
-	TagType       string `protobuf:"bytes,1,opt,name=tag_type,json=tagType,proto3" json:"tag_type,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListByTypeRequest) Reset() {
-	*x = ListByTypeRequest{}
-	mi := &file_media_tag_v1_tag_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListByTypeRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListByTypeRequest) ProtoMessage() {}
-
-func (x *ListByTypeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_tag_v1_tag_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListByTypeRequest.ProtoReflect.Descriptor instead.
-func (*ListByTypeRequest) Descriptor() ([]byte, []int) {
-	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *ListByTypeRequest) GetTagType() string {
-	if x != nil {
-		return x.TagType
-	}
-	return ""
-}
-
-type ListByTypeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*Tag                 `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListByTypeResponse) Reset() {
-	*x = ListByTypeResponse{}
-	mi := &file_media_tag_v1_tag_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListByTypeResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListByTypeResponse) ProtoMessage() {}
-
-func (x *ListByTypeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_tag_v1_tag_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListByTypeResponse.ProtoReflect.Descriptor instead.
-func (*ListByTypeResponse) Descriptor() ([]byte, []int) {
-	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ListByTypeResponse) GetItems() []*Tag {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
 type ListByIDsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Ids           []int64                `protobuf:"varint,1,rep,packed,name=ids,proto3" json:"ids,omitempty"`
@@ -289,7 +120,7 @@ type ListByIDsRequest struct {
 
 func (x *ListByIDsRequest) Reset() {
 	*x = ListByIDsRequest{}
-	mi := &file_media_tag_v1_tag_proto_msgTypes[5]
+	mi := &file_media_tag_v1_tag_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -301,7 +132,7 @@ func (x *ListByIDsRequest) String() string {
 func (*ListByIDsRequest) ProtoMessage() {}
 
 func (x *ListByIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_tag_v1_tag_proto_msgTypes[5]
+	mi := &file_media_tag_v1_tag_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -314,7 +145,7 @@ func (x *ListByIDsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByIDsRequest.ProtoReflect.Descriptor instead.
 func (*ListByIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{5}
+	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListByIDsRequest) GetIds() []int64 {
@@ -333,7 +164,7 @@ type ListByIDsResponse struct {
 
 func (x *ListByIDsResponse) Reset() {
 	*x = ListByIDsResponse{}
-	mi := &file_media_tag_v1_tag_proto_msgTypes[6]
+	mi := &file_media_tag_v1_tag_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -345,7 +176,7 @@ func (x *ListByIDsResponse) String() string {
 func (*ListByIDsResponse) ProtoMessage() {}
 
 func (x *ListByIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_tag_v1_tag_proto_msgTypes[6]
+	mi := &file_media_tag_v1_tag_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -358,7 +189,7 @@ func (x *ListByIDsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByIDsResponse.ProtoReflect.Descriptor instead.
 func (*ListByIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{6}
+	return file_media_tag_v1_tag_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListByIDsResponse) GetItems() []*Tag {
@@ -378,23 +209,13 @@ const file_media_tag_v1_tag_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +
 	"\btag_type\x18\x03 \x01(\tR\atagType\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x10\n" +
-	"\x0eListAllRequest\":\n" +
-	"\x0fListAllResponse\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.media.tag.v1.TagR\x05items\".\n" +
-	"\x11ListByTypeRequest\x12\x19\n" +
-	"\btag_type\x18\x01 \x01(\tR\atagType\"=\n" +
-	"\x12ListByTypeResponse\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.media.tag.v1.TagR\x05items\"$\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"$\n" +
 	"\x10ListByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"<\n" +
 	"\x11ListByIDsResponse\x12'\n" +
-	"\x05items\x18\x01 \x03(\v2\x11.media.tag.v1.TagR\x05items2\xf3\x01\n" +
+	"\x05items\x18\x01 \x03(\v2\x11.media.tag.v1.TagR\x05items2Z\n" +
 	"\n" +
-	"TagService\x12F\n" +
-	"\aListAll\x12\x1c.media.tag.v1.ListAllRequest\x1a\x1d.media.tag.v1.ListAllResponse\x12O\n" +
-	"\n" +
-	"ListByType\x12\x1f.media.tag.v1.ListByTypeRequest\x1a .media.tag.v1.ListByTypeResponse\x12L\n" +
+	"TagService\x12L\n" +
 	"\tListByIDs\x12\x1e.media.tag.v1.ListByIDsRequest\x1a\x1f.media.tag.v1.ListByIDsResponseB\x9f\x01\n" +
 	"\x10com.media.tag.v1B\bTagProtoP\x01Z/github.com/bukahou/geass/gen/media/tag/v1;tagv1\xa2\x02\x03MTX\xaa\x02\fMedia.Tag.V1\xca\x02\fMedia\\Tag\\V1\xe2\x02\x18Media\\Tag\\V1\\GPBMetadata\xea\x02\x0eMedia::Tag::V1b\x06proto3"
 
@@ -410,33 +231,23 @@ func file_media_tag_v1_tag_proto_rawDescGZIP() []byte {
 	return file_media_tag_v1_tag_proto_rawDescData
 }
 
-var file_media_tag_v1_tag_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_media_tag_v1_tag_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_media_tag_v1_tag_proto_goTypes = []any{
 	(*Tag)(nil),                   // 0: media.tag.v1.Tag
-	(*ListAllRequest)(nil),        // 1: media.tag.v1.ListAllRequest
-	(*ListAllResponse)(nil),       // 2: media.tag.v1.ListAllResponse
-	(*ListByTypeRequest)(nil),     // 3: media.tag.v1.ListByTypeRequest
-	(*ListByTypeResponse)(nil),    // 4: media.tag.v1.ListByTypeResponse
-	(*ListByIDsRequest)(nil),      // 5: media.tag.v1.ListByIDsRequest
-	(*ListByIDsResponse)(nil),     // 6: media.tag.v1.ListByIDsResponse
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*ListByIDsRequest)(nil),      // 1: media.tag.v1.ListByIDsRequest
+	(*ListByIDsResponse)(nil),     // 2: media.tag.v1.ListByIDsResponse
+	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
 }
 var file_media_tag_v1_tag_proto_depIdxs = []int32{
-	7, // 0: media.tag.v1.Tag.created_at:type_name -> google.protobuf.Timestamp
-	0, // 1: media.tag.v1.ListAllResponse.items:type_name -> media.tag.v1.Tag
-	0, // 2: media.tag.v1.ListByTypeResponse.items:type_name -> media.tag.v1.Tag
-	0, // 3: media.tag.v1.ListByIDsResponse.items:type_name -> media.tag.v1.Tag
-	1, // 4: media.tag.v1.TagService.ListAll:input_type -> media.tag.v1.ListAllRequest
-	3, // 5: media.tag.v1.TagService.ListByType:input_type -> media.tag.v1.ListByTypeRequest
-	5, // 6: media.tag.v1.TagService.ListByIDs:input_type -> media.tag.v1.ListByIDsRequest
-	2, // 7: media.tag.v1.TagService.ListAll:output_type -> media.tag.v1.ListAllResponse
-	4, // 8: media.tag.v1.TagService.ListByType:output_type -> media.tag.v1.ListByTypeResponse
-	6, // 9: media.tag.v1.TagService.ListByIDs:output_type -> media.tag.v1.ListByIDsResponse
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	3, // 0: media.tag.v1.Tag.created_at:type_name -> google.protobuf.Timestamp
+	0, // 1: media.tag.v1.ListByIDsResponse.items:type_name -> media.tag.v1.Tag
+	1, // 2: media.tag.v1.TagService.ListByIDs:input_type -> media.tag.v1.ListByIDsRequest
+	2, // 3: media.tag.v1.TagService.ListByIDs:output_type -> media.tag.v1.ListByIDsResponse
+	3, // [3:4] is the sub-list for method output_type
+	2, // [2:3] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_media_tag_v1_tag_proto_init() }
@@ -450,7 +261,7 @@ func file_media_tag_v1_tag_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_tag_v1_tag_proto_rawDesc), len(file_media_tag_v1_tag_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -40,12 +40,8 @@ const (
 const (
 	// AVServiceGetByIDProcedure is the fully-qualified name of the AVService's GetByID RPC.
 	AVServiceGetByIDProcedure = "/media.av.v1.AVService/GetByID"
-	// AVServiceGetByCodeProcedure is the fully-qualified name of the AVService's GetByCode RPC.
-	AVServiceGetByCodeProcedure = "/media.av.v1.AVService/GetByCode"
 	// AVServiceListByIDsProcedure is the fully-qualified name of the AVService's ListByIDs RPC.
 	AVServiceListByIDsProcedure = "/media.av.v1.AVService/ListByIDs"
-	// AVServiceListAllProcedure is the fully-qualified name of the AVService's ListAll RPC.
-	AVServiceListAllProcedure = "/media.av.v1.AVService/ListAll"
 	// AVServiceListByActressProcedure is the fully-qualified name of the AVService's ListByActress RPC.
 	AVServiceListByActressProcedure = "/media.av.v1.AVService/ListByActress"
 	// AVServiceListByMakerProcedure is the fully-qualified name of the AVService's ListByMaker RPC.
@@ -54,8 +50,6 @@ const (
 	AVServiceListBySeriesProcedure = "/media.av.v1.AVService/ListBySeries"
 	// AVServiceListByLabelProcedure is the fully-qualified name of the AVService's ListByLabel RPC.
 	AVServiceListByLabelProcedure = "/media.av.v1.AVService/ListByLabel"
-	// AVServiceListByYearProcedure is the fully-qualified name of the AVService's ListByYear RPC.
-	AVServiceListByYearProcedure = "/media.av.v1.AVService/ListByYear"
 	// AVServiceSearchByKeywordProcedure is the fully-qualified name of the AVService's SearchByKeyword
 	// RPC.
 	AVServiceSearchByKeywordProcedure = "/media.av.v1.AVService/SearchByKeyword"
@@ -63,24 +57,12 @@ const (
 	AVServiceListByOrderProcedure = "/media.av.v1.AVService/ListByOrder"
 	// AVServiceListByTagsProcedure is the fully-qualified name of the AVService's ListByTags RPC.
 	AVServiceListByTagsProcedure = "/media.av.v1.AVService/ListByTags"
-	// AVServiceQueryProcedure is the fully-qualified name of the AVService's Query RPC.
-	AVServiceQueryProcedure = "/media.av.v1.AVService/Query"
-	// AVServiceListUsedTagIDsProcedure is the fully-qualified name of the AVService's ListUsedTagIDs
-	// RPC.
-	AVServiceListUsedTagIDsProcedure = "/media.av.v1.AVService/ListUsedTagIDs"
 	// AVServiceListUsedTagCountsProcedure is the fully-qualified name of the AVService's
 	// ListUsedTagCounts RPC.
 	AVServiceListUsedTagCountsProcedure = "/media.av.v1.AVService/ListUsedTagCounts"
-	// AVServiceListActressesProcedure is the fully-qualified name of the AVService's ListActresses RPC.
-	AVServiceListActressesProcedure = "/media.av.v1.AVService/ListActresses"
 	// AVServiceListActressCountsProcedure is the fully-qualified name of the AVService's
 	// ListActressCounts RPC.
 	AVServiceListActressCountsProcedure = "/media.av.v1.AVService/ListActressCounts"
-	// AVServiceListUsedMakersProcedure is the fully-qualified name of the AVService's ListUsedMakers
-	// RPC.
-	AVServiceListUsedMakersProcedure = "/media.av.v1.AVService/ListUsedMakers"
-	// AVServiceListUsedYearsProcedure is the fully-qualified name of the AVService's ListUsedYears RPC.
-	AVServiceListUsedYearsProcedure = "/media.av.v1.AVService/ListUsedYears"
 	// AVServiceListFacetStatsProcedure is the fully-qualified name of the AVService's ListFacetStats
 	// RPC.
 	AVServiceListFacetStatsProcedure = "/media.av.v1.AVService/ListFacetStats"
@@ -95,57 +77,30 @@ const (
 	// AVServiceListReleaseYearCountsProcedure is the fully-qualified name of the AVService's
 	// ListReleaseYearCounts RPC.
 	AVServiceListReleaseYearCountsProcedure = "/media.av.v1.AVService/ListReleaseYearCounts"
-	// AVServiceGetURLProcedure is the fully-qualified name of the AVService's GetURL RPC.
-	AVServiceGetURLProcedure = "/media.av.v1.AVService/GetURL"
-	// AVServiceIncrementViewCountProcedure is the fully-qualified name of the AVService's
-	// IncrementViewCount RPC.
-	AVServiceIncrementViewCountProcedure = "/media.av.v1.AVService/IncrementViewCount"
-	// AVServiceIncrementFavoriteCountProcedure is the fully-qualified name of the AVService's
-	// IncrementFavoriteCount RPC.
-	AVServiceIncrementFavoriteCountProcedure = "/media.av.v1.AVService/IncrementFavoriteCount"
-	// AVServiceDecrementFavoriteCountProcedure is the fully-qualified name of the AVService's
-	// DecrementFavoriteCount RPC.
-	AVServiceDecrementFavoriteCountProcedure = "/media.av.v1.AVService/DecrementFavoriteCount"
 )
 
 // AVServiceClient is a client for the media.av.v1.AVService service.
 type AVServiceClient interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
-	GetByCode(context.Context, *connect.Request[v1.GetByCodeRequest]) (*connect.Response[v1.GetByCodeResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
-	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
-	// 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
-	ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error)
 	ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error)
-	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
-	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
-	// 单集 URL (单集型, 无 episode_num)
-	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewAVServiceClient constructs a client for the media.av.v1.AVService service. By default, it uses
@@ -165,22 +120,10 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("GetByID")),
 			connect.WithClientOptions(opts...),
 		),
-		getByCode: connect.NewClient[v1.GetByCodeRequest, v1.GetByCodeResponse](
-			httpClient,
-			baseURL+AVServiceGetByCodeProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("GetByCode")),
-			connect.WithClientOptions(opts...),
-		),
 		listByIDs: connect.NewClient[v1.ListByIDsRequest, v1.ListByIDsResponse](
 			httpClient,
 			baseURL+AVServiceListByIDsProcedure,
 			connect.WithSchema(aVServiceMethods.ByName("ListByIDs")),
-			connect.WithClientOptions(opts...),
-		),
-		listAll: connect.NewClient[v1.ListAllRequest, v1.ListAllResponse](
-			httpClient,
-			baseURL+AVServiceListAllProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("ListAll")),
 			connect.WithClientOptions(opts...),
 		),
 		listByActress: connect.NewClient[v1.ListByActressRequest, v1.ListByActressResponse](
@@ -207,12 +150,6 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("ListByLabel")),
 			connect.WithClientOptions(opts...),
 		),
-		listByYear: connect.NewClient[v1.ListByYearRequest, v1.ListByYearResponse](
-			httpClient,
-			baseURL+AVServiceListByYearProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("ListByYear")),
-			connect.WithClientOptions(opts...),
-		),
 		searchByKeyword: connect.NewClient[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse](
 			httpClient,
 			baseURL+AVServiceSearchByKeywordProcedure,
@@ -231,46 +168,16 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("ListByTags")),
 			connect.WithClientOptions(opts...),
 		),
-		query: connect.NewClient[v1.QueryRequest, v1.QueryResponse](
-			httpClient,
-			baseURL+AVServiceQueryProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("Query")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
-			httpClient,
-			baseURL+AVServiceListUsedTagIDsProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("ListUsedTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
 			httpClient,
 			baseURL+AVServiceListUsedTagCountsProcedure,
 			connect.WithSchema(aVServiceMethods.ByName("ListUsedTagCounts")),
 			connect.WithClientOptions(opts...),
 		),
-		listActresses: connect.NewClient[v1.ListActressesRequest, v1.ListActressesResponse](
-			httpClient,
-			baseURL+AVServiceListActressesProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("ListActresses")),
-			connect.WithClientOptions(opts...),
-		),
 		listActressCounts: connect.NewClient[v1.ListActressCountsRequest, v1.ListActressCountsResponse](
 			httpClient,
 			baseURL+AVServiceListActressCountsProcedure,
 			connect.WithSchema(aVServiceMethods.ByName("ListActressCounts")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedMakers: connect.NewClient[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse](
-			httpClient,
-			baseURL+AVServiceListUsedMakersProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("ListUsedMakers")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedYears: connect.NewClient[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse](
-			httpClient,
-			baseURL+AVServiceListUsedYearsProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
 		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
@@ -303,63 +210,27 @@ func NewAVServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(aVServiceMethods.ByName("ListReleaseYearCounts")),
 			connect.WithClientOptions(opts...),
 		),
-		getURL: connect.NewClient[v1.GetURLRequest, v1.GetURLResponse](
-			httpClient,
-			baseURL+AVServiceGetURLProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("GetURL")),
-			connect.WithClientOptions(opts...),
-		),
-		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
-			httpClient,
-			baseURL+AVServiceIncrementViewCountProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("IncrementViewCount")),
-			connect.WithClientOptions(opts...),
-		),
-		incrementFavoriteCount: connect.NewClient[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse](
-			httpClient,
-			baseURL+AVServiceIncrementFavoriteCountProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("IncrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
-		decrementFavoriteCount: connect.NewClient[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse](
-			httpClient,
-			baseURL+AVServiceDecrementFavoriteCountProcedure,
-			connect.WithSchema(aVServiceMethods.ByName("DecrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // aVServiceClient implements AVServiceClient.
 type aVServiceClient struct {
-	getByID                *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
-	getByCode              *connect.Client[v1.GetByCodeRequest, v1.GetByCodeResponse]
-	listByIDs              *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
-	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
-	listByActress          *connect.Client[v1.ListByActressRequest, v1.ListByActressResponse]
-	listByMaker            *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
-	listBySeries           *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
-	listByLabel            *connect.Client[v1.ListByLabelRequest, v1.ListByLabelResponse]
-	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
-	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
-	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
-	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
-	query                  *connect.Client[v1.QueryRequest, v1.QueryResponse]
-	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
-	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
-	listActresses          *connect.Client[v1.ListActressesRequest, v1.ListActressesResponse]
-	listActressCounts      *connect.Client[v1.ListActressCountsRequest, v1.ListActressCountsResponse]
-	listUsedMakers         *connect.Client[v1.ListUsedMakersRequest, v1.ListUsedMakersResponse]
-	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
-	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
-	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
-	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
-	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
-	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
-	getURL                 *connect.Client[v1.GetURLRequest, v1.GetURLResponse]
-	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
-	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
-	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
+	getByID               *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
+	listByIDs             *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
+	listByActress         *connect.Client[v1.ListByActressRequest, v1.ListByActressResponse]
+	listByMaker           *connect.Client[v1.ListByMakerRequest, v1.ListByMakerResponse]
+	listBySeries          *connect.Client[v1.ListBySeriesRequest, v1.ListBySeriesResponse]
+	listByLabel           *connect.Client[v1.ListByLabelRequest, v1.ListByLabelResponse]
+	searchByKeyword       *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
+	listByOrder           *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
+	listByTags            *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
+	listUsedTagCounts     *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
+	listActressCounts     *connect.Client[v1.ListActressCountsRequest, v1.ListActressCountsResponse]
+	listFacetStats        *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter          *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts       *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
+	getFacetSummary       *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
+	listReleaseYearCounts *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
 }
 
 // GetByID calls media.av.v1.AVService.GetByID.
@@ -367,19 +238,9 @@ func (c *aVServiceClient) GetByID(ctx context.Context, req *connect.Request[v1.G
 	return c.getByID.CallUnary(ctx, req)
 }
 
-// GetByCode calls media.av.v1.AVService.GetByCode.
-func (c *aVServiceClient) GetByCode(ctx context.Context, req *connect.Request[v1.GetByCodeRequest]) (*connect.Response[v1.GetByCodeResponse], error) {
-	return c.getByCode.CallUnary(ctx, req)
-}
-
 // ListByIDs calls media.av.v1.AVService.ListByIDs.
 func (c *aVServiceClient) ListByIDs(ctx context.Context, req *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error) {
 	return c.listByIDs.CallUnary(ctx, req)
-}
-
-// ListAll calls media.av.v1.AVService.ListAll.
-func (c *aVServiceClient) ListAll(ctx context.Context, req *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return c.listAll.CallUnary(ctx, req)
 }
 
 // ListByActress calls media.av.v1.AVService.ListByActress.
@@ -402,11 +263,6 @@ func (c *aVServiceClient) ListByLabel(ctx context.Context, req *connect.Request[
 	return c.listByLabel.CallUnary(ctx, req)
 }
 
-// ListByYear calls media.av.v1.AVService.ListByYear.
-func (c *aVServiceClient) ListByYear(ctx context.Context, req *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
-	return c.listByYear.CallUnary(ctx, req)
-}
-
 // SearchByKeyword calls media.av.v1.AVService.SearchByKeyword.
 func (c *aVServiceClient) SearchByKeyword(ctx context.Context, req *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
 	return c.searchByKeyword.CallUnary(ctx, req)
@@ -422,39 +278,14 @@ func (c *aVServiceClient) ListByTags(ctx context.Context, req *connect.Request[v
 	return c.listByTags.CallUnary(ctx, req)
 }
 
-// Query calls media.av.v1.AVService.Query.
-func (c *aVServiceClient) Query(ctx context.Context, req *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
-	return c.query.CallUnary(ctx, req)
-}
-
-// ListUsedTagIDs calls media.av.v1.AVService.ListUsedTagIDs.
-func (c *aVServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return c.listUsedTagIDs.CallUnary(ctx, req)
-}
-
 // ListUsedTagCounts calls media.av.v1.AVService.ListUsedTagCounts.
 func (c *aVServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return c.listUsedTagCounts.CallUnary(ctx, req)
 }
 
-// ListActresses calls media.av.v1.AVService.ListActresses.
-func (c *aVServiceClient) ListActresses(ctx context.Context, req *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error) {
-	return c.listActresses.CallUnary(ctx, req)
-}
-
 // ListActressCounts calls media.av.v1.AVService.ListActressCounts.
 func (c *aVServiceClient) ListActressCounts(ctx context.Context, req *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error) {
 	return c.listActressCounts.CallUnary(ctx, req)
-}
-
-// ListUsedMakers calls media.av.v1.AVService.ListUsedMakers.
-func (c *aVServiceClient) ListUsedMakers(ctx context.Context, req *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
-	return c.listUsedMakers.CallUnary(ctx, req)
-}
-
-// ListUsedYears calls media.av.v1.AVService.ListUsedYears.
-func (c *aVServiceClient) ListUsedYears(ctx context.Context, req *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
-	return c.listUsedYears.CallUnary(ctx, req)
 }
 
 // ListFacetStats calls media.av.v1.AVService.ListFacetStats.
@@ -482,64 +313,28 @@ func (c *aVServiceClient) ListReleaseYearCounts(ctx context.Context, req *connec
 	return c.listReleaseYearCounts.CallUnary(ctx, req)
 }
 
-// GetURL calls media.av.v1.AVService.GetURL.
-func (c *aVServiceClient) GetURL(ctx context.Context, req *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
-	return c.getURL.CallUnary(ctx, req)
-}
-
-// IncrementViewCount calls media.av.v1.AVService.IncrementViewCount.
-func (c *aVServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return c.incrementViewCount.CallUnary(ctx, req)
-}
-
-// IncrementFavoriteCount calls media.av.v1.AVService.IncrementFavoriteCount.
-func (c *aVServiceClient) IncrementFavoriteCount(ctx context.Context, req *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return c.incrementFavoriteCount.CallUnary(ctx, req)
-}
-
-// DecrementFavoriteCount calls media.av.v1.AVService.DecrementFavoriteCount.
-func (c *aVServiceClient) DecrementFavoriteCount(ctx context.Context, req *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return c.decrementFavoriteCount.CallUnary(ctx, req)
-}
-
 // AVServiceHandler is an implementation of the media.av.v1.AVService service.
 type AVServiceHandler interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
-	GetByCode(context.Context, *connect.Request[v1.GetByCodeRequest]) (*connect.Response[v1.GetByCodeResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error)
 	ListByMaker(context.Context, *connect.Request[v1.ListByMakerRequest]) (*connect.Response[v1.ListByMakerResponse], error)
 	ListBySeries(context.Context, *connect.Request[v1.ListBySeriesRequest]) (*connect.Response[v1.ListBySeriesResponse], error)
 	ListByLabel(context.Context, *connect.Request[v1.ListByLabelRequest]) (*connect.Response[v1.ListByLabelResponse], error)
-	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
 	// 搜索 & 排序
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error)
-	// 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
-	ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error)
 	ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error)
-	ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error)
-	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
-	// 单集 URL (单集型, 无 episode_num)
-	GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewAVServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -555,22 +350,10 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("GetByID")),
 		connect.WithHandlerOptions(opts...),
 	)
-	aVServiceGetByCodeHandler := connect.NewUnaryHandler(
-		AVServiceGetByCodeProcedure,
-		svc.GetByCode,
-		connect.WithSchema(aVServiceMethods.ByName("GetByCode")),
-		connect.WithHandlerOptions(opts...),
-	)
 	aVServiceListByIDsHandler := connect.NewUnaryHandler(
 		AVServiceListByIDsProcedure,
 		svc.ListByIDs,
 		connect.WithSchema(aVServiceMethods.ByName("ListByIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceListAllHandler := connect.NewUnaryHandler(
-		AVServiceListAllProcedure,
-		svc.ListAll,
-		connect.WithSchema(aVServiceMethods.ByName("ListAll")),
 		connect.WithHandlerOptions(opts...),
 	)
 	aVServiceListByActressHandler := connect.NewUnaryHandler(
@@ -597,12 +380,6 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("ListByLabel")),
 		connect.WithHandlerOptions(opts...),
 	)
-	aVServiceListByYearHandler := connect.NewUnaryHandler(
-		AVServiceListByYearProcedure,
-		svc.ListByYear,
-		connect.WithSchema(aVServiceMethods.ByName("ListByYear")),
-		connect.WithHandlerOptions(opts...),
-	)
 	aVServiceSearchByKeywordHandler := connect.NewUnaryHandler(
 		AVServiceSearchByKeywordProcedure,
 		svc.SearchByKeyword,
@@ -621,46 +398,16 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("ListByTags")),
 		connect.WithHandlerOptions(opts...),
 	)
-	aVServiceQueryHandler := connect.NewUnaryHandler(
-		AVServiceQueryProcedure,
-		svc.Query,
-		connect.WithSchema(aVServiceMethods.ByName("Query")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
-		AVServiceListUsedTagIDsProcedure,
-		svc.ListUsedTagIDs,
-		connect.WithSchema(aVServiceMethods.ByName("ListUsedTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	aVServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
 		AVServiceListUsedTagCountsProcedure,
 		svc.ListUsedTagCounts,
 		connect.WithSchema(aVServiceMethods.ByName("ListUsedTagCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
-	aVServiceListActressesHandler := connect.NewUnaryHandler(
-		AVServiceListActressesProcedure,
-		svc.ListActresses,
-		connect.WithSchema(aVServiceMethods.ByName("ListActresses")),
-		connect.WithHandlerOptions(opts...),
-	)
 	aVServiceListActressCountsHandler := connect.NewUnaryHandler(
 		AVServiceListActressCountsProcedure,
 		svc.ListActressCounts,
 		connect.WithSchema(aVServiceMethods.ByName("ListActressCounts")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceListUsedMakersHandler := connect.NewUnaryHandler(
-		AVServiceListUsedMakersProcedure,
-		svc.ListUsedMakers,
-		connect.WithSchema(aVServiceMethods.ByName("ListUsedMakers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceListUsedYearsHandler := connect.NewUnaryHandler(
-		AVServiceListUsedYearsProcedure,
-		svc.ListUsedYears,
-		connect.WithSchema(aVServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
 	aVServiceListFacetStatsHandler := connect.NewUnaryHandler(
@@ -693,40 +440,12 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(aVServiceMethods.ByName("ListReleaseYearCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
-	aVServiceGetURLHandler := connect.NewUnaryHandler(
-		AVServiceGetURLProcedure,
-		svc.GetURL,
-		connect.WithSchema(aVServiceMethods.ByName("GetURL")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceIncrementViewCountHandler := connect.NewUnaryHandler(
-		AVServiceIncrementViewCountProcedure,
-		svc.IncrementViewCount,
-		connect.WithSchema(aVServiceMethods.ByName("IncrementViewCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceIncrementFavoriteCountHandler := connect.NewUnaryHandler(
-		AVServiceIncrementFavoriteCountProcedure,
-		svc.IncrementFavoriteCount,
-		connect.WithSchema(aVServiceMethods.ByName("IncrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	aVServiceDecrementFavoriteCountHandler := connect.NewUnaryHandler(
-		AVServiceDecrementFavoriteCountProcedure,
-		svc.DecrementFavoriteCount,
-		connect.WithSchema(aVServiceMethods.ByName("DecrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/media.av.v1.AVService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AVServiceGetByIDProcedure:
 			aVServiceGetByIDHandler.ServeHTTP(w, r)
-		case AVServiceGetByCodeProcedure:
-			aVServiceGetByCodeHandler.ServeHTTP(w, r)
 		case AVServiceListByIDsProcedure:
 			aVServiceListByIDsHandler.ServeHTTP(w, r)
-		case AVServiceListAllProcedure:
-			aVServiceListAllHandler.ServeHTTP(w, r)
 		case AVServiceListByActressProcedure:
 			aVServiceListByActressHandler.ServeHTTP(w, r)
 		case AVServiceListByMakerProcedure:
@@ -735,28 +454,16 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceListBySeriesHandler.ServeHTTP(w, r)
 		case AVServiceListByLabelProcedure:
 			aVServiceListByLabelHandler.ServeHTTP(w, r)
-		case AVServiceListByYearProcedure:
-			aVServiceListByYearHandler.ServeHTTP(w, r)
 		case AVServiceSearchByKeywordProcedure:
 			aVServiceSearchByKeywordHandler.ServeHTTP(w, r)
 		case AVServiceListByOrderProcedure:
 			aVServiceListByOrderHandler.ServeHTTP(w, r)
 		case AVServiceListByTagsProcedure:
 			aVServiceListByTagsHandler.ServeHTTP(w, r)
-		case AVServiceQueryProcedure:
-			aVServiceQueryHandler.ServeHTTP(w, r)
-		case AVServiceListUsedTagIDsProcedure:
-			aVServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case AVServiceListUsedTagCountsProcedure:
 			aVServiceListUsedTagCountsHandler.ServeHTTP(w, r)
-		case AVServiceListActressesProcedure:
-			aVServiceListActressesHandler.ServeHTTP(w, r)
 		case AVServiceListActressCountsProcedure:
 			aVServiceListActressCountsHandler.ServeHTTP(w, r)
-		case AVServiceListUsedMakersProcedure:
-			aVServiceListUsedMakersHandler.ServeHTTP(w, r)
-		case AVServiceListUsedYearsProcedure:
-			aVServiceListUsedYearsHandler.ServeHTTP(w, r)
 		case AVServiceListFacetStatsProcedure:
 			aVServiceListFacetStatsHandler.ServeHTTP(w, r)
 		case AVServiceListByFilterProcedure:
@@ -767,14 +474,6 @@ func NewAVServiceHandler(svc AVServiceHandler, opts ...connect.HandlerOption) (s
 			aVServiceGetFacetSummaryHandler.ServeHTTP(w, r)
 		case AVServiceListReleaseYearCountsProcedure:
 			aVServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
-		case AVServiceGetURLProcedure:
-			aVServiceGetURLHandler.ServeHTTP(w, r)
-		case AVServiceIncrementViewCountProcedure:
-			aVServiceIncrementViewCountHandler.ServeHTTP(w, r)
-		case AVServiceIncrementFavoriteCountProcedure:
-			aVServiceIncrementFavoriteCountHandler.ServeHTTP(w, r)
-		case AVServiceDecrementFavoriteCountProcedure:
-			aVServiceDecrementFavoriteCountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -788,16 +487,8 @@ func (UnimplementedAVServiceHandler) GetByID(context.Context, *connect.Request[v
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.GetByID is not implemented"))
 }
 
-func (UnimplementedAVServiceHandler) GetByCode(context.Context, *connect.Request[v1.GetByCodeRequest]) (*connect.Response[v1.GetByCodeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.GetByCode is not implemented"))
-}
-
 func (UnimplementedAVServiceHandler) ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByIDs is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListAll is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) ListByActress(context.Context, *connect.Request[v1.ListByActressRequest]) (*connect.Response[v1.ListByActressResponse], error) {
@@ -816,10 +507,6 @@ func (UnimplementedAVServiceHandler) ListByLabel(context.Context, *connect.Reque
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByLabel is not implemented"))
 }
 
-func (UnimplementedAVServiceHandler) ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByYear is not implemented"))
-}
-
 func (UnimplementedAVServiceHandler) SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.SearchByKeyword is not implemented"))
 }
@@ -832,32 +519,12 @@ func (UnimplementedAVServiceHandler) ListByTags(context.Context, *connect.Reques
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListByTags is not implemented"))
 }
 
-func (UnimplementedAVServiceHandler) Query(context.Context, *connect.Request[v1.QueryRequest]) (*connect.Response[v1.QueryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.Query is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedTagIDs is not implemented"))
-}
-
 func (UnimplementedAVServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedTagCounts is not implemented"))
 }
 
-func (UnimplementedAVServiceHandler) ListActresses(context.Context, *connect.Request[v1.ListActressesRequest]) (*connect.Response[v1.ListActressesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListActresses is not implemented"))
-}
-
 func (UnimplementedAVServiceHandler) ListActressCounts(context.Context, *connect.Request[v1.ListActressCountsRequest]) (*connect.Response[v1.ListActressCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListActressCounts is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) ListUsedMakers(context.Context, *connect.Request[v1.ListUsedMakersRequest]) (*connect.Response[v1.ListUsedMakersResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedMakers is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListUsedYears is not implemented"))
 }
 
 func (UnimplementedAVServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
@@ -878,20 +545,4 @@ func (UnimplementedAVServiceHandler) GetFacetSummary(context.Context, *connect.R
 
 func (UnimplementedAVServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.ListReleaseYearCounts is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) GetURL(context.Context, *connect.Request[v1.GetURLRequest]) (*connect.Response[v1.GetURLResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.GetURL is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.IncrementViewCount is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.IncrementFavoriteCount is not implemented"))
-}
-
-func (UnimplementedAVServiceHandler) DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.av.v1.AVService.DecrementFavoriteCount is not implemented"))
 }

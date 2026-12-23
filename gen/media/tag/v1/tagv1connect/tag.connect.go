@@ -50,20 +50,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// TagServiceListAllProcedure is the fully-qualified name of the TagService's ListAll RPC.
-	TagServiceListAllProcedure = "/media.tag.v1.TagService/ListAll"
-	// TagServiceListByTypeProcedure is the fully-qualified name of the TagService's ListByType RPC.
-	TagServiceListByTypeProcedure = "/media.tag.v1.TagService/ListByType"
 	// TagServiceListByIDsProcedure is the fully-qualified name of the TagService's ListByIDs RPC.
 	TagServiceListByIDsProcedure = "/media.tag.v1.TagService/ListByIDs"
 )
 
 // TagServiceClient is a client for the media.tag.v1.TagService service.
 type TagServiceClient interface {
-	// ListAll 全量取标签字典 (~99 条), 前端启动时缓存用。
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
-	// ListByType 按 tag_type 筛选 (anime / drama / av / lifan)。
-	ListByType(context.Context, *connect.Request[v1.ListByTypeRequest]) (*connect.Response[v1.ListByTypeResponse], error)
 	// ListByIDs 批量取, 跨服务调用 (gateway 拼装资源 detail 时一次翻译多个 tag)。
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
 }
@@ -79,18 +71,6 @@ func NewTagServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 	baseURL = strings.TrimRight(baseURL, "/")
 	tagServiceMethods := v1.File_media_tag_v1_tag_proto.Services().ByName("TagService").Methods()
 	return &tagServiceClient{
-		listAll: connect.NewClient[v1.ListAllRequest, v1.ListAllResponse](
-			httpClient,
-			baseURL+TagServiceListAllProcedure,
-			connect.WithSchema(tagServiceMethods.ByName("ListAll")),
-			connect.WithClientOptions(opts...),
-		),
-		listByType: connect.NewClient[v1.ListByTypeRequest, v1.ListByTypeResponse](
-			httpClient,
-			baseURL+TagServiceListByTypeProcedure,
-			connect.WithSchema(tagServiceMethods.ByName("ListByType")),
-			connect.WithClientOptions(opts...),
-		),
 		listByIDs: connect.NewClient[v1.ListByIDsRequest, v1.ListByIDsResponse](
 			httpClient,
 			baseURL+TagServiceListByIDsProcedure,
@@ -102,19 +82,7 @@ func NewTagServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 
 // tagServiceClient implements TagServiceClient.
 type tagServiceClient struct {
-	listAll    *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
-	listByType *connect.Client[v1.ListByTypeRequest, v1.ListByTypeResponse]
-	listByIDs  *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
-}
-
-// ListAll calls media.tag.v1.TagService.ListAll.
-func (c *tagServiceClient) ListAll(ctx context.Context, req *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return c.listAll.CallUnary(ctx, req)
-}
-
-// ListByType calls media.tag.v1.TagService.ListByType.
-func (c *tagServiceClient) ListByType(ctx context.Context, req *connect.Request[v1.ListByTypeRequest]) (*connect.Response[v1.ListByTypeResponse], error) {
-	return c.listByType.CallUnary(ctx, req)
+	listByIDs *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
 }
 
 // ListByIDs calls media.tag.v1.TagService.ListByIDs.
@@ -124,10 +92,6 @@ func (c *tagServiceClient) ListByIDs(ctx context.Context, req *connect.Request[v
 
 // TagServiceHandler is an implementation of the media.tag.v1.TagService service.
 type TagServiceHandler interface {
-	// ListAll 全量取标签字典 (~99 条), 前端启动时缓存用。
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
-	// ListByType 按 tag_type 筛选 (anime / drama / av / lifan)。
-	ListByType(context.Context, *connect.Request[v1.ListByTypeRequest]) (*connect.Response[v1.ListByTypeResponse], error)
 	// ListByIDs 批量取, 跨服务调用 (gateway 拼装资源 detail 时一次翻译多个 tag)。
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
 }
@@ -139,18 +103,6 @@ type TagServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewTagServiceHandler(svc TagServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	tagServiceMethods := v1.File_media_tag_v1_tag_proto.Services().ByName("TagService").Methods()
-	tagServiceListAllHandler := connect.NewUnaryHandler(
-		TagServiceListAllProcedure,
-		svc.ListAll,
-		connect.WithSchema(tagServiceMethods.ByName("ListAll")),
-		connect.WithHandlerOptions(opts...),
-	)
-	tagServiceListByTypeHandler := connect.NewUnaryHandler(
-		TagServiceListByTypeProcedure,
-		svc.ListByType,
-		connect.WithSchema(tagServiceMethods.ByName("ListByType")),
-		connect.WithHandlerOptions(opts...),
-	)
 	tagServiceListByIDsHandler := connect.NewUnaryHandler(
 		TagServiceListByIDsProcedure,
 		svc.ListByIDs,
@@ -159,10 +111,6 @@ func NewTagServiceHandler(svc TagServiceHandler, opts ...connect.HandlerOption) 
 	)
 	return "/media.tag.v1.TagService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case TagServiceListAllProcedure:
-			tagServiceListAllHandler.ServeHTTP(w, r)
-		case TagServiceListByTypeProcedure:
-			tagServiceListByTypeHandler.ServeHTTP(w, r)
 		case TagServiceListByIDsProcedure:
 			tagServiceListByIDsHandler.ServeHTTP(w, r)
 		default:
@@ -173,14 +121,6 @@ func NewTagServiceHandler(svc TagServiceHandler, opts ...connect.HandlerOption) 
 
 // UnimplementedTagServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedTagServiceHandler struct{}
-
-func (UnimplementedTagServiceHandler) ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.tag.v1.TagService.ListAll is not implemented"))
-}
-
-func (UnimplementedTagServiceHandler) ListByType(context.Context, *connect.Request[v1.ListByTypeRequest]) (*connect.Response[v1.ListByTypeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.tag.v1.TagService.ListByType is not implemented"))
-}
 
 func (UnimplementedTagServiceHandler) ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.tag.v1.TagService.ListByIDs is not implemented"))

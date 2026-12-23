@@ -2,7 +2,6 @@
 -- 音乐 (music_*) 四张表 —— 2026-09-15 由数据侧以 MusicBrainz 为蓝本重建
 -- ============================================================
 -- ⚠️ 只存在于 raspidb (dev)。TiDB 尚无这四张表 —— 开发完成后整体迁移 (用户 2026-09-16)。
--- ⚠️ 旧表 albums / tracks 仍在, 由 v1 (web) 读; 以后 web 重构完再删。
 -- ⭐ 真理源是数据侧的 ~/work/Media/Music/design/ddl_v0.2.sql, 本文件是它的副本, 供
 --    TestSchemaMatchesModel 比对 model。改表要两边一起改。
 --

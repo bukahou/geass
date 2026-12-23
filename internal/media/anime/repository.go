@@ -28,18 +28,12 @@ type Repository interface {
 	// ListAll 全量分页, 默认按 release_date DESC 排序。
 	ListAll(ctx context.Context, offset, limit int) ([]*Anime, int64, error)
 
-	// ListByType 按动漫类型 (TV / Movie / OVA / ONA / Special) 精确匹配。
-	ListByType(ctx context.Context, animeType string, offset, limit int) ([]*Anime, int64, error)
-
 	// ListByStudio 按制作公司**模糊**匹配 (LIKE %studio%), 因为 studio 字段可能含
 	// 复合名称 (如 "京都动画 / Kyoto Animation") 不便要求精确。
 	ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*Anime, int64, error)
 
 	// ListBySeason 按季度精确匹配, season 格式如 "2024冬"。
 	ListBySeason(ctx context.Context, season string, offset, limit int) ([]*Anime, int64, error)
-
-	// ListByYear 按年份前缀匹配 season ("2024%" 命中 2024 全四季)。
-	ListByYear(ctx context.Context, year string, offset, limit int) ([]*Anime, int64, error)
 
 	// SearchByKeyword 跨 title_cn / title_jp / title_en 三列 OR 模糊匹配。
 	SearchByKeyword(ctx context.Context, keyword string, offset, limit int) ([]*Anime, int64, error)
@@ -61,10 +55,6 @@ type Repository interface {
 	// ListTagIDsByAnimeID 取关联的 tag ID 列表 (不含 Tag struct 详情)。
 	ListTagIDsByAnimeID(ctx context.Context, animeID int64) ([]int64, error)
 
-	// ListUsedTagIDs 取所有被【至少一部 anime 关联】过的 tag_id (去重)。
-	// 只扫 anime_tags 关联表, 不碰 anime 主表 / tags 字典表 (守模块边界)。
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
-
 	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC), 每个标签带配图
 	// (评分最高那部的封面相对路径)。
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
@@ -83,16 +73,6 @@ type Repository interface {
 
 	// ListUsedSeasons 在用季度与每季作品数, 季度新到旧 (按字符串降序, 网关再按真实时间排)。
 	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
-	ListUsedYears(ctx context.Context) ([]string, error)
-
-	// IncrementViewCount 原子自增 view_count。播放事件触发 (每次点开 +1)。
-	IncrementViewCount(ctx context.Context, id int64) error
-
-	// IncrementFavoriteCount 原子自增 favorite_count。用户收藏时触发。
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-
-	// DecrementFavoriteCount 原子自减, 保底 0 (用 GREATEST 防止负数)。
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type repository struct {
@@ -152,18 +132,6 @@ func (r *repository) ListAll(ctx context.Context, offset, limit int) ([]*Anime, 
 	return items, total, nil
 }
 
-func (r *repository) ListByType(ctx context.Context, animeType string, offset, limit int) ([]*Anime, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("anime_type = ?", animeType)
-
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
 func (r *repository) ListByStudio(ctx context.Context, studio string, offset, limit int) ([]*Anime, int64, error) {
 	base := dimColumns[shared.DimStudio].Where(r.db.WithContext(ctx).Model(&Anime{}), studio)
 
@@ -178,18 +146,6 @@ func (r *repository) ListBySeason(ctx context.Context, season string, offset, li
 	base := r.db.WithContext(ctx).
 		Model(&Anime{}).
 		Where("season = ?", season)
-
-	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
-	if err != nil {
-		return nil, 0, err
-	}
-	return items, total, nil
-}
-
-func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*Anime, int64, error) {
-	base := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("season LIKE ?", shared.LikePrefix(year))
 
 	items, total, err := r.listAndCount(base, offset, limit, defaultOrder)
 	if err != nil {
@@ -324,21 +280,6 @@ func (r *repository) ListTagIDsByAnimeID(ctx context.Context, animeID int64) ([]
 	return ids, nil
 }
 
-// ListUsedTagIDs 返回所有【至少被一部 anime 关联】的 tag_id (去重)。
-// 只扫 anime_tags 关联表 (tag_id 在联合主键内, 覆盖索引扫描), 不碰 anime 主表 /
-// tags 字典表 —— 守模块边界: tag 名字交由 tag 模块 ListByIDs 解析。
-func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	var ids []int64
-	err := r.db.WithContext(ctx).
-		Table("anime_tags").
-		Distinct("tag_id").
-		Pluck("tag_id", &ids).Error
-	if err != nil {
-		return nil, err
-	}
-	return ids, nil
-}
-
 // SeasonCount 一个在用季度与它的作品数。
 type SeasonCount struct {
 	Season string `gorm:"column:season"`
@@ -359,44 +300,6 @@ func (r *repository) ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
 		Order("season DESC").
 		Scan(&out).Error
 	return out, err
-}
-
-// ListUsedYears 从 season 前 4 位派生年份 ("2025秋" → "2025"), 去重降序。
-func (r *repository) ListUsedYears(ctx context.Context) ([]string, error) {
-	var out []string
-	err := r.db.WithContext(ctx).Model(&Anime{}).
-		Where("season IS NOT NULL AND season <> ''").
-		Distinct("LEFT(season, 4)").
-		Order("LEFT(season, 4) DESC").
-		Pluck("LEFT(season, 4)", &out).Error
-	return out, err
-}
-
-// ============ 统计变更 (原子自增/自减) ============
-
-func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
-	query := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("id = ?", id)
-
-	return query.UpdateColumns(shared.CounterStep("view_count", 1)).Error
-}
-
-func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	query := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("id = ?", id)
-
-	return query.UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
-}
-
-func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	// GREATEST(... - 1, 0) 防止已经为 0 时减到负数 (业务约束: 收藏数永远 >= 0)。
-	query := r.db.WithContext(ctx).
-		Model(&Anime{}).
-		Where("id = ?", id)
-
-	return query.UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 (跨方法复用的分页模板) ============

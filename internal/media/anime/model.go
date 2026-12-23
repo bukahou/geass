@@ -45,11 +45,9 @@ type Anime struct {
 	ReleaseDate time.Time `gorm:"column:release_date"`
 
 	// Season 格式为 "{年}{季度}", 如 "2024冬" / "2025春" / "2025夏" / "2025秋"。
-	// ListByYear 用 LIKE "{year}%" 前缀匹配以命中该年所有季度。
 	Season string `gorm:"column:season"`
 
-	// 统计字段通过 IncrementXxx / DecrementXxx 专用方法变更,
-	// 走 SQL "col = col + 1" 原子表达式而非 "SELECT 后 UPDATE", 避免并发竞争。
+	// 统计字段: 本服务只读不写 (观看看 history, 收藏看 favorites 表)。
 	ViewCount     int64   `gorm:"column:view_count"`
 	FavoriteCount int64   `gorm:"column:favorite_count"`
 	Rating        float64 `gorm:"column:rating"`

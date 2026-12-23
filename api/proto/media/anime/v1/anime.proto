@@ -109,19 +109,6 @@ message GetByIDResponse { AnimeDetail detail = 1; }
 message ListByIDsRequest { repeated int64 ids = 1; }
 message ListByIDsResponse { repeated Anime items = 1; }
 
-message ListAllRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-}
-message ListAllResponse { Page page = 1; }
-
-message ListByTypeRequest {
-  string anime_type = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message ListByTypeResponse { Page page = 1; }
-
 message ListByStudioRequest {
   string studio = 1;
   int32 page = 2;
@@ -135,13 +122,6 @@ message ListBySeasonRequest {
   int32 page_size = 3;
 }
 message ListBySeasonResponse { Page page = 1; }
-
-message ListByYearRequest {
-  string year = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message ListByYearResponse { Page page = 1; }
 
 message SearchByKeywordRequest {
   string keyword = 1;
@@ -183,15 +163,9 @@ message QueryRequest {
 }
 message QueryResponse { Page page = 1; }
 
-// ListUsedTagIDs: 取所有被【至少一部 anime 关联】过的 tag_id (去重)。
-// 用途: "在用标签" — 区别于 tag 服务按 tag_type 取的全量字典 (全量含未被任何 anime 使用的预留标签)。
-// 无入参 (anime_tags 全表聚合); 出参仅 tag_id, 名字由网关经 tag 服务 ListByIDs 解析 (守模块边界)。
-message ListUsedTagIDsRequest {}
-message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
-
 // ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
 //
-// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// ⭐ 为什么不是让调用方自己数: 数一个标签下有几部作品需要
 // 聚合 anime_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
 // 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
 //
@@ -265,20 +239,6 @@ message SeasonCount {
   int32 count = 2;
 }
 
-// 年份: 从 season 前 4 位派生 (season 格式 "2025秋" → "2025")。
-message ListUsedYearsRequest {}
-message ListUsedYearsResponse { repeated string years = 1; }
-
-// 自增/自减统计字段的 RPC: request 仅 id, response 为空 (无业务返回)。
-message IncrementViewCountRequest { int64 id = 1; }
-message IncrementViewCountResponse {}
-
-message IncrementFavoriteCountRequest { int64 id = 1; }
-message IncrementFavoriteCountResponse {}
-
-message DecrementFavoriteCountRequest { int64 id = 1; }
-message DecrementFavoriteCountResponse {}
-
 // ============ Service ============
 
 // AnimeService 是 anime 资源的 gRPC 服务定义, 跟 Go internal/media/anime.Service 1:1 映射。
@@ -287,12 +247,8 @@ service AnimeService {
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
 
-  // 分页列表
-  rpc ListAll(ListAllRequest) returns (ListAllResponse);
-  rpc ListByType(ListByTypeRequest) returns (ListByTypeResponse);
   rpc ListByStudio(ListByStudioRequest) returns (ListByStudioResponse);
   rpc ListBySeason(ListBySeasonRequest) returns (ListBySeasonResponse);
-  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
@@ -301,19 +257,12 @@ service AnimeService {
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
   rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
-  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重 tag_id)
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
   rpc ListUsedSeasons(ListUsedSeasonsRequest) returns (ListUsedSeasonsResponse); // 在用季度 (去重)
-  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (season 前4位去重)
 
   // 统计
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各发行年份的作品数
   rpc ListTopStudios(ListTopStudiosRequest) returns (ListTopStudiosResponse);                      // 作品最多的工作室 (带配图)
   rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
   rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
-
-  // 统计字段变更 (原子自增/自减)
-  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
-  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
-  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
 }

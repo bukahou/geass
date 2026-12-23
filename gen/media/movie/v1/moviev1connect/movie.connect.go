@@ -50,8 +50,6 @@ const (
 	MovieServiceGetByIDProcedure = "/media.movie.v1.MovieService/GetByID"
 	// MovieServiceListByIDsProcedure is the fully-qualified name of the MovieService's ListByIDs RPC.
 	MovieServiceListByIDsProcedure = "/media.movie.v1.MovieService/ListByIDs"
-	// MovieServiceListAllProcedure is the fully-qualified name of the MovieService's ListAll RPC.
-	MovieServiceListAllProcedure = "/media.movie.v1.MovieService/ListAll"
 	// MovieServiceListByOrderProcedure is the fully-qualified name of the MovieService's ListByOrder
 	// RPC.
 	MovieServiceListByOrderProcedure = "/media.movie.v1.MovieService/ListByOrder"
@@ -60,35 +58,18 @@ const (
 	MovieServiceSearchByKeywordProcedure = "/media.movie.v1.MovieService/SearchByKeyword"
 	// MovieServiceListByTagsProcedure is the fully-qualified name of the MovieService's ListByTags RPC.
 	MovieServiceListByTagsProcedure = "/media.movie.v1.MovieService/ListByTags"
-	// MovieServiceListUsedTagIDsProcedure is the fully-qualified name of the MovieService's
-	// ListUsedTagIDs RPC.
-	MovieServiceListUsedTagIDsProcedure = "/media.movie.v1.MovieService/ListUsedTagIDs"
 	// MovieServiceListUsedTagCountsProcedure is the fully-qualified name of the MovieService's
 	// ListUsedTagCounts RPC.
 	MovieServiceListUsedTagCountsProcedure = "/media.movie.v1.MovieService/ListUsedTagCounts"
 	// MovieServiceListByDirectorProcedure is the fully-qualified name of the MovieService's
 	// ListByDirector RPC.
 	MovieServiceListByDirectorProcedure = "/media.movie.v1.MovieService/ListByDirector"
-	// MovieServiceListUsedDirectorsProcedure is the fully-qualified name of the MovieService's
-	// ListUsedDirectors RPC.
-	MovieServiceListUsedDirectorsProcedure = "/media.movie.v1.MovieService/ListUsedDirectors"
 	// MovieServiceListByActorProcedure is the fully-qualified name of the MovieService's ListByActor
 	// RPC.
 	MovieServiceListByActorProcedure = "/media.movie.v1.MovieService/ListByActor"
-	// MovieServiceListUsedActorsProcedure is the fully-qualified name of the MovieService's
-	// ListUsedActors RPC.
-	MovieServiceListUsedActorsProcedure = "/media.movie.v1.MovieService/ListUsedActors"
 	// MovieServiceListByCountryProcedure is the fully-qualified name of the MovieService's
 	// ListByCountry RPC.
 	MovieServiceListByCountryProcedure = "/media.movie.v1.MovieService/ListByCountry"
-	// MovieServiceListUsedCountriesProcedure is the fully-qualified name of the MovieService's
-	// ListUsedCountries RPC.
-	MovieServiceListUsedCountriesProcedure = "/media.movie.v1.MovieService/ListUsedCountries"
-	// MovieServiceListByYearProcedure is the fully-qualified name of the MovieService's ListByYear RPC.
-	MovieServiceListByYearProcedure = "/media.movie.v1.MovieService/ListByYear"
-	// MovieServiceListUsedYearsProcedure is the fully-qualified name of the MovieService's
-	// ListUsedYears RPC.
-	MovieServiceListUsedYearsProcedure = "/media.movie.v1.MovieService/ListUsedYears"
 	// MovieServiceListReleaseYearCountsProcedure is the fully-qualified name of the MovieService's
 	// ListReleaseYearCounts RPC.
 	MovieServiceListReleaseYearCountsProcedure = "/media.movie.v1.MovieService/ListReleaseYearCounts"
@@ -101,15 +82,6 @@ const (
 	// MovieServiceGetFilterCountsProcedure is the fully-qualified name of the MovieService's
 	// GetFilterCounts RPC.
 	MovieServiceGetFilterCountsProcedure = "/media.movie.v1.MovieService/GetFilterCounts"
-	// MovieServiceIncrementViewCountProcedure is the fully-qualified name of the MovieService's
-	// IncrementViewCount RPC.
-	MovieServiceIncrementViewCountProcedure = "/media.movie.v1.MovieService/IncrementViewCount"
-	// MovieServiceIncrementFavoriteCountProcedure is the fully-qualified name of the MovieService's
-	// IncrementFavoriteCount RPC.
-	MovieServiceIncrementFavoriteCountProcedure = "/media.movie.v1.MovieService/IncrementFavoriteCount"
-	// MovieServiceDecrementFavoriteCountProcedure is the fully-qualified name of the MovieService's
-	// DecrementFavoriteCount RPC.
-	MovieServiceDecrementFavoriteCountProcedure = "/media.movie.v1.MovieService/DecrementFavoriteCount"
 )
 
 // MovieServiceClient is a client for the media.movie.v1.MovieService service.
@@ -117,34 +89,22 @@ type MovieServiceClient interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 搜索
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 主创筛选
 	ListByDirector(context.Context, *connect.Request[v1.ListByDirectorRequest]) (*connect.Response[v1.ListByDirectorResponse], error)
-	ListUsedDirectors(context.Context, *connect.Request[v1.ListUsedDirectorsRequest]) (*connect.Response[v1.ListUsedDirectorsResponse], error)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
-	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
 	// 地区 / 年份筛选
 	ListByCountry(context.Context, *connect.Request[v1.ListByCountryRequest]) (*connect.Response[v1.ListByCountryResponse], error)
-	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
-	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
-	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewMovieServiceClient constructs a client for the media.movie.v1.MovieService service. By
@@ -170,12 +130,6 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(movieServiceMethods.ByName("ListByIDs")),
 			connect.WithClientOptions(opts...),
 		),
-		listAll: connect.NewClient[v1.ListAllRequest, v1.ListAllResponse](
-			httpClient,
-			baseURL+MovieServiceListAllProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListAll")),
-			connect.WithClientOptions(opts...),
-		),
 		listByOrder: connect.NewClient[v1.ListByOrderRequest, v1.ListByOrderResponse](
 			httpClient,
 			baseURL+MovieServiceListByOrderProcedure,
@@ -194,12 +148,6 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(movieServiceMethods.ByName("ListByTags")),
 			connect.WithClientOptions(opts...),
 		),
-		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
-			httpClient,
-			baseURL+MovieServiceListUsedTagIDsProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListUsedTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
 			httpClient,
 			baseURL+MovieServiceListUsedTagCountsProcedure,
@@ -212,46 +160,16 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(movieServiceMethods.ByName("ListByDirector")),
 			connect.WithClientOptions(opts...),
 		),
-		listUsedDirectors: connect.NewClient[v1.ListUsedDirectorsRequest, v1.ListUsedDirectorsResponse](
-			httpClient,
-			baseURL+MovieServiceListUsedDirectorsProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListUsedDirectors")),
-			connect.WithClientOptions(opts...),
-		),
 		listByActor: connect.NewClient[v1.ListByActorRequest, v1.ListByActorResponse](
 			httpClient,
 			baseURL+MovieServiceListByActorProcedure,
 			connect.WithSchema(movieServiceMethods.ByName("ListByActor")),
 			connect.WithClientOptions(opts...),
 		),
-		listUsedActors: connect.NewClient[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse](
-			httpClient,
-			baseURL+MovieServiceListUsedActorsProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListUsedActors")),
-			connect.WithClientOptions(opts...),
-		),
 		listByCountry: connect.NewClient[v1.ListByCountryRequest, v1.ListByCountryResponse](
 			httpClient,
 			baseURL+MovieServiceListByCountryProcedure,
 			connect.WithSchema(movieServiceMethods.ByName("ListByCountry")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedCountries: connect.NewClient[v1.ListUsedCountriesRequest, v1.ListUsedCountriesResponse](
-			httpClient,
-			baseURL+MovieServiceListUsedCountriesProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListUsedCountries")),
-			connect.WithClientOptions(opts...),
-		),
-		listByYear: connect.NewClient[v1.ListByYearRequest, v1.ListByYearResponse](
-			httpClient,
-			baseURL+MovieServiceListByYearProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListByYear")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedYears: connect.NewClient[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse](
-			httpClient,
-			baseURL+MovieServiceListUsedYearsProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("ListUsedYears")),
 			connect.WithClientOptions(opts...),
 		),
 		listReleaseYearCounts: connect.NewClient[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse](
@@ -278,52 +196,24 @@ func NewMovieServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(movieServiceMethods.ByName("GetFilterCounts")),
 			connect.WithClientOptions(opts...),
 		),
-		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
-			httpClient,
-			baseURL+MovieServiceIncrementViewCountProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("IncrementViewCount")),
-			connect.WithClientOptions(opts...),
-		),
-		incrementFavoriteCount: connect.NewClient[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse](
-			httpClient,
-			baseURL+MovieServiceIncrementFavoriteCountProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("IncrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
-		decrementFavoriteCount: connect.NewClient[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse](
-			httpClient,
-			baseURL+MovieServiceDecrementFavoriteCountProcedure,
-			connect.WithSchema(movieServiceMethods.ByName("DecrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // movieServiceClient implements MovieServiceClient.
 type movieServiceClient struct {
-	getByID                *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
-	listByIDs              *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
-	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
-	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
-	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
-	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
-	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
-	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
-	listByDirector         *connect.Client[v1.ListByDirectorRequest, v1.ListByDirectorResponse]
-	listUsedDirectors      *connect.Client[v1.ListUsedDirectorsRequest, v1.ListUsedDirectorsResponse]
-	listByActor            *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
-	listUsedActors         *connect.Client[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse]
-	listByCountry          *connect.Client[v1.ListByCountryRequest, v1.ListByCountryResponse]
-	listUsedCountries      *connect.Client[v1.ListUsedCountriesRequest, v1.ListUsedCountriesResponse]
-	listByYear             *connect.Client[v1.ListByYearRequest, v1.ListByYearResponse]
-	listUsedYears          *connect.Client[v1.ListUsedYearsRequest, v1.ListUsedYearsResponse]
-	listReleaseYearCounts  *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
-	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
-	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
-	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
-	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
-	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
-	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
+	getByID               *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
+	listByIDs             *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
+	listByOrder           *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
+	searchByKeyword       *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
+	listByTags            *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
+	listUsedTagCounts     *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
+	listByDirector        *connect.Client[v1.ListByDirectorRequest, v1.ListByDirectorResponse]
+	listByActor           *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
+	listByCountry         *connect.Client[v1.ListByCountryRequest, v1.ListByCountryResponse]
+	listReleaseYearCounts *connect.Client[v1.ListReleaseYearCountsRequest, v1.ListReleaseYearCountsResponse]
+	listFacetStats        *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter          *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts       *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
 }
 
 // GetByID calls media.movie.v1.MovieService.GetByID.
@@ -334,11 +224,6 @@ func (c *movieServiceClient) GetByID(ctx context.Context, req *connect.Request[v
 // ListByIDs calls media.movie.v1.MovieService.ListByIDs.
 func (c *movieServiceClient) ListByIDs(ctx context.Context, req *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error) {
 	return c.listByIDs.CallUnary(ctx, req)
-}
-
-// ListAll calls media.movie.v1.MovieService.ListAll.
-func (c *movieServiceClient) ListAll(ctx context.Context, req *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return c.listAll.CallUnary(ctx, req)
 }
 
 // ListByOrder calls media.movie.v1.MovieService.ListByOrder.
@@ -356,11 +241,6 @@ func (c *movieServiceClient) ListByTags(ctx context.Context, req *connect.Reques
 	return c.listByTags.CallUnary(ctx, req)
 }
 
-// ListUsedTagIDs calls media.movie.v1.MovieService.ListUsedTagIDs.
-func (c *movieServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return c.listUsedTagIDs.CallUnary(ctx, req)
-}
-
 // ListUsedTagCounts calls media.movie.v1.MovieService.ListUsedTagCounts.
 func (c *movieServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return c.listUsedTagCounts.CallUnary(ctx, req)
@@ -371,39 +251,14 @@ func (c *movieServiceClient) ListByDirector(ctx context.Context, req *connect.Re
 	return c.listByDirector.CallUnary(ctx, req)
 }
 
-// ListUsedDirectors calls media.movie.v1.MovieService.ListUsedDirectors.
-func (c *movieServiceClient) ListUsedDirectors(ctx context.Context, req *connect.Request[v1.ListUsedDirectorsRequest]) (*connect.Response[v1.ListUsedDirectorsResponse], error) {
-	return c.listUsedDirectors.CallUnary(ctx, req)
-}
-
 // ListByActor calls media.movie.v1.MovieService.ListByActor.
 func (c *movieServiceClient) ListByActor(ctx context.Context, req *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error) {
 	return c.listByActor.CallUnary(ctx, req)
 }
 
-// ListUsedActors calls media.movie.v1.MovieService.ListUsedActors.
-func (c *movieServiceClient) ListUsedActors(ctx context.Context, req *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error) {
-	return c.listUsedActors.CallUnary(ctx, req)
-}
-
 // ListByCountry calls media.movie.v1.MovieService.ListByCountry.
 func (c *movieServiceClient) ListByCountry(ctx context.Context, req *connect.Request[v1.ListByCountryRequest]) (*connect.Response[v1.ListByCountryResponse], error) {
 	return c.listByCountry.CallUnary(ctx, req)
-}
-
-// ListUsedCountries calls media.movie.v1.MovieService.ListUsedCountries.
-func (c *movieServiceClient) ListUsedCountries(ctx context.Context, req *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error) {
-	return c.listUsedCountries.CallUnary(ctx, req)
-}
-
-// ListByYear calls media.movie.v1.MovieService.ListByYear.
-func (c *movieServiceClient) ListByYear(ctx context.Context, req *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
-	return c.listByYear.CallUnary(ctx, req)
-}
-
-// ListUsedYears calls media.movie.v1.MovieService.ListUsedYears.
-func (c *movieServiceClient) ListUsedYears(ctx context.Context, req *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
-	return c.listUsedYears.CallUnary(ctx, req)
 }
 
 // ListReleaseYearCounts calls media.movie.v1.MovieService.ListReleaseYearCounts.
@@ -426,54 +281,27 @@ func (c *movieServiceClient) GetFilterCounts(ctx context.Context, req *connect.R
 	return c.getFilterCounts.CallUnary(ctx, req)
 }
 
-// IncrementViewCount calls media.movie.v1.MovieService.IncrementViewCount.
-func (c *movieServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return c.incrementViewCount.CallUnary(ctx, req)
-}
-
-// IncrementFavoriteCount calls media.movie.v1.MovieService.IncrementFavoriteCount.
-func (c *movieServiceClient) IncrementFavoriteCount(ctx context.Context, req *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return c.incrementFavoriteCount.CallUnary(ctx, req)
-}
-
-// DecrementFavoriteCount calls media.movie.v1.MovieService.DecrementFavoriteCount.
-func (c *movieServiceClient) DecrementFavoriteCount(ctx context.Context, req *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return c.decrementFavoriteCount.CallUnary(ctx, req)
-}
-
 // MovieServiceHandler is an implementation of the media.movie.v1.MovieService service.
 type MovieServiceHandler interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 搜索
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 主创筛选
 	ListByDirector(context.Context, *connect.Request[v1.ListByDirectorRequest]) (*connect.Response[v1.ListByDirectorResponse], error)
-	ListUsedDirectors(context.Context, *connect.Request[v1.ListUsedDirectorsRequest]) (*connect.Response[v1.ListUsedDirectorsResponse], error)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
-	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
 	// 地区 / 年份筛选
 	ListByCountry(context.Context, *connect.Request[v1.ListByCountryRequest]) (*connect.Response[v1.ListByCountryResponse], error)
-	ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error)
-	ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error)
-	ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error)
 	// 统计
 	ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error)
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewMovieServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -495,12 +323,6 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(movieServiceMethods.ByName("ListByIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
-	movieServiceListAllHandler := connect.NewUnaryHandler(
-		MovieServiceListAllProcedure,
-		svc.ListAll,
-		connect.WithSchema(movieServiceMethods.ByName("ListAll")),
-		connect.WithHandlerOptions(opts...),
-	)
 	movieServiceListByOrderHandler := connect.NewUnaryHandler(
 		MovieServiceListByOrderProcedure,
 		svc.ListByOrder,
@@ -519,12 +341,6 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(movieServiceMethods.ByName("ListByTags")),
 		connect.WithHandlerOptions(opts...),
 	)
-	movieServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
-		MovieServiceListUsedTagIDsProcedure,
-		svc.ListUsedTagIDs,
-		connect.WithSchema(movieServiceMethods.ByName("ListUsedTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	movieServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
 		MovieServiceListUsedTagCountsProcedure,
 		svc.ListUsedTagCounts,
@@ -537,46 +353,16 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(movieServiceMethods.ByName("ListByDirector")),
 		connect.WithHandlerOptions(opts...),
 	)
-	movieServiceListUsedDirectorsHandler := connect.NewUnaryHandler(
-		MovieServiceListUsedDirectorsProcedure,
-		svc.ListUsedDirectors,
-		connect.WithSchema(movieServiceMethods.ByName("ListUsedDirectors")),
-		connect.WithHandlerOptions(opts...),
-	)
 	movieServiceListByActorHandler := connect.NewUnaryHandler(
 		MovieServiceListByActorProcedure,
 		svc.ListByActor,
 		connect.WithSchema(movieServiceMethods.ByName("ListByActor")),
 		connect.WithHandlerOptions(opts...),
 	)
-	movieServiceListUsedActorsHandler := connect.NewUnaryHandler(
-		MovieServiceListUsedActorsProcedure,
-		svc.ListUsedActors,
-		connect.WithSchema(movieServiceMethods.ByName("ListUsedActors")),
-		connect.WithHandlerOptions(opts...),
-	)
 	movieServiceListByCountryHandler := connect.NewUnaryHandler(
 		MovieServiceListByCountryProcedure,
 		svc.ListByCountry,
 		connect.WithSchema(movieServiceMethods.ByName("ListByCountry")),
-		connect.WithHandlerOptions(opts...),
-	)
-	movieServiceListUsedCountriesHandler := connect.NewUnaryHandler(
-		MovieServiceListUsedCountriesProcedure,
-		svc.ListUsedCountries,
-		connect.WithSchema(movieServiceMethods.ByName("ListUsedCountries")),
-		connect.WithHandlerOptions(opts...),
-	)
-	movieServiceListByYearHandler := connect.NewUnaryHandler(
-		MovieServiceListByYearProcedure,
-		svc.ListByYear,
-		connect.WithSchema(movieServiceMethods.ByName("ListByYear")),
-		connect.WithHandlerOptions(opts...),
-	)
-	movieServiceListUsedYearsHandler := connect.NewUnaryHandler(
-		MovieServiceListUsedYearsProcedure,
-		svc.ListUsedYears,
-		connect.WithSchema(movieServiceMethods.ByName("ListUsedYears")),
 		connect.WithHandlerOptions(opts...),
 	)
 	movieServiceListReleaseYearCountsHandler := connect.NewUnaryHandler(
@@ -603,58 +389,26 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(movieServiceMethods.ByName("GetFilterCounts")),
 		connect.WithHandlerOptions(opts...),
 	)
-	movieServiceIncrementViewCountHandler := connect.NewUnaryHandler(
-		MovieServiceIncrementViewCountProcedure,
-		svc.IncrementViewCount,
-		connect.WithSchema(movieServiceMethods.ByName("IncrementViewCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	movieServiceIncrementFavoriteCountHandler := connect.NewUnaryHandler(
-		MovieServiceIncrementFavoriteCountProcedure,
-		svc.IncrementFavoriteCount,
-		connect.WithSchema(movieServiceMethods.ByName("IncrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	movieServiceDecrementFavoriteCountHandler := connect.NewUnaryHandler(
-		MovieServiceDecrementFavoriteCountProcedure,
-		svc.DecrementFavoriteCount,
-		connect.WithSchema(movieServiceMethods.ByName("DecrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/media.movie.v1.MovieService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MovieServiceGetByIDProcedure:
 			movieServiceGetByIDHandler.ServeHTTP(w, r)
 		case MovieServiceListByIDsProcedure:
 			movieServiceListByIDsHandler.ServeHTTP(w, r)
-		case MovieServiceListAllProcedure:
-			movieServiceListAllHandler.ServeHTTP(w, r)
 		case MovieServiceListByOrderProcedure:
 			movieServiceListByOrderHandler.ServeHTTP(w, r)
 		case MovieServiceSearchByKeywordProcedure:
 			movieServiceSearchByKeywordHandler.ServeHTTP(w, r)
 		case MovieServiceListByTagsProcedure:
 			movieServiceListByTagsHandler.ServeHTTP(w, r)
-		case MovieServiceListUsedTagIDsProcedure:
-			movieServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case MovieServiceListUsedTagCountsProcedure:
 			movieServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case MovieServiceListByDirectorProcedure:
 			movieServiceListByDirectorHandler.ServeHTTP(w, r)
-		case MovieServiceListUsedDirectorsProcedure:
-			movieServiceListUsedDirectorsHandler.ServeHTTP(w, r)
 		case MovieServiceListByActorProcedure:
 			movieServiceListByActorHandler.ServeHTTP(w, r)
-		case MovieServiceListUsedActorsProcedure:
-			movieServiceListUsedActorsHandler.ServeHTTP(w, r)
 		case MovieServiceListByCountryProcedure:
 			movieServiceListByCountryHandler.ServeHTTP(w, r)
-		case MovieServiceListUsedCountriesProcedure:
-			movieServiceListUsedCountriesHandler.ServeHTTP(w, r)
-		case MovieServiceListByYearProcedure:
-			movieServiceListByYearHandler.ServeHTTP(w, r)
-		case MovieServiceListUsedYearsProcedure:
-			movieServiceListUsedYearsHandler.ServeHTTP(w, r)
 		case MovieServiceListReleaseYearCountsProcedure:
 			movieServiceListReleaseYearCountsHandler.ServeHTTP(w, r)
 		case MovieServiceListFacetStatsProcedure:
@@ -663,12 +417,6 @@ func NewMovieServiceHandler(svc MovieServiceHandler, opts ...connect.HandlerOpti
 			movieServiceListByFilterHandler.ServeHTTP(w, r)
 		case MovieServiceGetFilterCountsProcedure:
 			movieServiceGetFilterCountsHandler.ServeHTTP(w, r)
-		case MovieServiceIncrementViewCountProcedure:
-			movieServiceIncrementViewCountHandler.ServeHTTP(w, r)
-		case MovieServiceIncrementFavoriteCountProcedure:
-			movieServiceIncrementFavoriteCountHandler.ServeHTTP(w, r)
-		case MovieServiceDecrementFavoriteCountProcedure:
-			movieServiceDecrementFavoriteCountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -686,10 +434,6 @@ func (UnimplementedMovieServiceHandler) ListByIDs(context.Context, *connect.Requ
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByIDs is not implemented"))
 }
 
-func (UnimplementedMovieServiceHandler) ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListAll is not implemented"))
-}
-
 func (UnimplementedMovieServiceHandler) ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByOrder is not implemented"))
 }
@@ -702,10 +446,6 @@ func (UnimplementedMovieServiceHandler) ListByTags(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByTags is not implemented"))
 }
 
-func (UnimplementedMovieServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedTagIDs is not implemented"))
-}
-
 func (UnimplementedMovieServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedTagCounts is not implemented"))
 }
@@ -714,32 +454,12 @@ func (UnimplementedMovieServiceHandler) ListByDirector(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByDirector is not implemented"))
 }
 
-func (UnimplementedMovieServiceHandler) ListUsedDirectors(context.Context, *connect.Request[v1.ListUsedDirectorsRequest]) (*connect.Response[v1.ListUsedDirectorsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedDirectors is not implemented"))
-}
-
 func (UnimplementedMovieServiceHandler) ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByActor is not implemented"))
 }
 
-func (UnimplementedMovieServiceHandler) ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedActors is not implemented"))
-}
-
 func (UnimplementedMovieServiceHandler) ListByCountry(context.Context, *connect.Request[v1.ListByCountryRequest]) (*connect.Response[v1.ListByCountryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByCountry is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) ListUsedCountries(context.Context, *connect.Request[v1.ListUsedCountriesRequest]) (*connect.Response[v1.ListUsedCountriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedCountries is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) ListByYear(context.Context, *connect.Request[v1.ListByYearRequest]) (*connect.Response[v1.ListByYearResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListByYear is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) ListUsedYears(context.Context, *connect.Request[v1.ListUsedYearsRequest]) (*connect.Response[v1.ListUsedYearsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.ListUsedYears is not implemented"))
 }
 
 func (UnimplementedMovieServiceHandler) ListReleaseYearCounts(context.Context, *connect.Request[v1.ListReleaseYearCountsRequest]) (*connect.Response[v1.ListReleaseYearCountsResponse], error) {
@@ -756,16 +476,4 @@ func (UnimplementedMovieServiceHandler) ListByFilter(context.Context, *connect.R
 
 func (UnimplementedMovieServiceHandler) GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.GetFilterCounts is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.IncrementViewCount is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.IncrementFavoriteCount is not implemented"))
-}
-
-func (UnimplementedMovieServiceHandler) DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.movie.v1.MovieService.DecrementFavoriteCount is not implemented"))
 }

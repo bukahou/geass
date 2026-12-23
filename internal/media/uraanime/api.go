@@ -43,14 +43,6 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[uraanimev1.Lis
 
 // ============ 分页列表 ============
 
-func (a *API) ListAll(ctx context.Context, req *connect.Request[uraanimev1.ListAllRequest]) (*connect.Response[uraanimev1.ListAllResponse], error) {
-	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.ListAllResponse{Page: pageToProto(p)}), nil
-}
-
 func (a *API) ListBySeries(ctx context.Context, req *connect.Request[uraanimev1.ListBySeriesRequest]) (*connect.Response[uraanimev1.ListBySeriesResponse], error) {
 	p, err := a.svc.ListBySeries(ctx, req.Msg.GetSeries(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -73,14 +65,6 @@ func (a *API) ListByLabel(ctx context.Context, req *connect.Request[uraanimev1.L
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByLabelResponse{Page: pageToProto(p)}), nil
-}
-
-func (a *API) ListByYear(ctx context.Context, req *connect.Request[uraanimev1.ListByYearRequest]) (*connect.Response[uraanimev1.ListByYearResponse], error) {
-	p, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.ListByYearResponse{Page: pageToProto(p)}), nil
 }
 
 // ============ 搜索 / 排序 ============
@@ -109,94 +93,6 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[uraanimev1.Li
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&uraanimev1.ListByTagsResponse{Page: pageToProto(p)}), nil
-}
-
-// Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
-func (a *API) Query(ctx context.Context, req *connect.Request[uraanimev1.QueryRequest]) (*connect.Response[uraanimev1.QueryResponse], error) {
-	m := req.Msg
-	f := QueryFilter{
-		TagIDs:  m.GetTagIds(),
-		Series:  m.GetSeries(),
-		Maker:   m.GetMaker(),
-		Year:    m.GetYear(),
-		Keyword: m.GetKeyword(),
-	}
-	if m.GetOrderBy() != uraanimev1.OrderField_ORDER_FIELD_UNSPECIFIED {
-		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
-	}
-	p, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.QueryResponse{Page: pageToProto(p)}), nil
-}
-
-// ============ URL / TagID ============
-
-func (a *API) GetURL(ctx context.Context, req *connect.Request[uraanimev1.GetURLRequest]) (*connect.Response[uraanimev1.GetURLResponse], error) {
-	url, err := a.svc.GetURL(ctx, req.Msg.GetId())
-	if err != nil {
-		return nil, shared.LookupRPCError(ctx, err, "uraanime", internalErr)
-	}
-	return connect.NewResponse(&uraanimev1.GetURLResponse{Url: url}), nil
-}
-
-// ListUsedTagIDs 取 uraanime 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
-func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[uraanimev1.ListUsedTagIDsRequest]) (*connect.Response[uraanimev1.ListUsedTagIDsResponse], error) {
-	ids, err := a.svc.ListUsedTagIDs(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.ListUsedTagIDsResponse{TagIds: ids}), nil
-}
-
-// ListUsedSeries / Makers / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
-
-func (a *API) ListUsedSeries(ctx context.Context, req *connect.Request[uraanimev1.ListUsedSeriesRequest]) (*connect.Response[uraanimev1.ListUsedSeriesResponse], error) {
-	out, err := a.svc.ListUsedSeries(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.ListUsedSeriesResponse{Series: out}), nil
-}
-
-func (a *API) ListUsedMakers(ctx context.Context, req *connect.Request[uraanimev1.ListUsedMakersRequest]) (*connect.Response[uraanimev1.ListUsedMakersResponse], error) {
-	out, err := a.svc.ListUsedMakers(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.ListUsedMakersResponse{Makers: out}), nil
-}
-
-func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[uraanimev1.ListUsedYearsRequest]) (*connect.Response[uraanimev1.ListUsedYearsResponse], error) {
-	out, err := a.svc.ListUsedYears(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.ListUsedYearsResponse{Years: out}), nil
-}
-
-// ============ 统计 ============
-
-func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[uraanimev1.IncrementViewCountRequest]) (*connect.Response[uraanimev1.IncrementViewCountResponse], error) {
-	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.IncrementViewCountResponse{}), nil
-}
-
-func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[uraanimev1.IncrementFavoriteCountRequest]) (*connect.Response[uraanimev1.IncrementFavoriteCountResponse], error) {
-	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.IncrementFavoriteCountResponse{}), nil
-}
-
-func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[uraanimev1.DecrementFavoriteCountRequest]) (*connect.Response[uraanimev1.DecrementFavoriteCountResponse], error) {
-	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&uraanimev1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ 错误辅助 ============

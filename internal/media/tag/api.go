@@ -12,7 +12,7 @@ import (
 
 // API 是 TagService 的 gRPC handler 层 (实现 tagv1connect.TagServiceHandler)。
 //
-// 3 RPC: ListAll / ListByType / ListByIDs。
+// 只有 ListByIDs 一个 RPC。
 // 错误处理: 全走 internalErr (pkg/rpcerror; tag 不存在不算错误, 返回空 slice)。
 type API struct {
 	svc Service
@@ -24,22 +24,6 @@ func NewAPI(svc Service) *API {
 
 // 编译期断言: API 必须实现完整 TagServiceHandler 契约。
 var _ tagv1connect.TagServiceHandler = (*API)(nil)
-
-func (a *API) ListAll(ctx context.Context, req *connect.Request[tagv1.ListAllRequest]) (*connect.Response[tagv1.ListAllResponse], error) {
-	items, err := a.svc.ListAll(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&tagv1.ListAllResponse{Items: tagsToProto(items)}), nil
-}
-
-func (a *API) ListByType(ctx context.Context, req *connect.Request[tagv1.ListByTypeRequest]) (*connect.Response[tagv1.ListByTypeResponse], error) {
-	items, err := a.svc.ListByType(ctx, req.Msg.GetTagType())
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&tagv1.ListByTypeResponse{Items: tagsToProto(items)}), nil
-}
 
 func (a *API) ListByIDs(ctx context.Context, req *connect.Request[tagv1.ListByIDsRequest]) (*connect.Response[tagv1.ListByIDsResponse], error) {
 	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())

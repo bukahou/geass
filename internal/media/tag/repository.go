@@ -13,11 +13,6 @@ import (
 //   - 找不到记录返回空 slice, 不返 nil (前端遍历友好)
 //   - 不暴露 create / update / delete (字典由运营在 Java admin 后台维护)
 type Repository interface {
-	// ListAll 全量取标签字典 (~99 条), 按 id ASC。
-	ListAll(ctx context.Context) ([]*Tag, error)
-
-	// ListByType 按 tag_type 筛选。
-	ListByType(ctx context.Context, tagType string) ([]*Tag, error)
 
 	// ListByIDs 批量取, 跨服务调用 (gateway 拼装) 用。
 	// 输入 ids 为空时返回空 slice。
@@ -34,30 +29,6 @@ func NewRepository(db *gorm.DB) Repository {
 }
 
 // ============ 查询 ============
-
-func (r *repository) ListAll(ctx context.Context) ([]*Tag, error) {
-	var items []*Tag
-
-	query := r.db.WithContext(ctx).Order("id ASC")
-	err := query.Find(&items).Error
-	if err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-func (r *repository) ListByType(ctx context.Context, tagType string) ([]*Tag, error) {
-	var items []*Tag
-
-	query := r.db.WithContext(ctx).
-		Where("tag_type = ?", tagType).
-		Order("id ASC")
-	err := query.Find(&items).Error
-	if err != nil {
-		return nil, err
-	}
-	return items, nil
-}
 
 func (r *repository) ListByIDs(ctx context.Context, ids []int64) ([]*Tag, error) {
 	if len(ids) == 0 {

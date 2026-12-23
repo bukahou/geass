@@ -78,18 +78,8 @@ enum OrderField {
 message GetByIDRequest { int64 id = 1; }
 message GetByIDResponse { AVDetail detail = 1; }
 
-// GetByCode: av 独有, 按番号查询 (业务最高频)。
-message GetByCodeRequest { string code = 1; }
-message GetByCodeResponse { AVDetail detail = 1; }
-
 message ListByIDsRequest { repeated int64 ids = 1; }
 message ListByIDsResponse { repeated AV items = 1; }
-
-message ListAllRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-}
-message ListAllResponse { Page page = 1; }
 
 // ListByActress: av 独有, 模糊匹配 (多演员场景)。
 message ListByActressRequest {
@@ -137,13 +127,6 @@ message ListByLabelRequest {
 }
 message ListByLabelResponse { Page page = 1; }
 
-message ListByYearRequest {
-  string year = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message ListByYearResponse { Page page = 1; }
-
 // SearchByKeyword: 跨 code / title / actress / series / maker 五列 OR 模糊。
 message SearchByKeywordRequest {
   string keyword = 1;
@@ -166,31 +149,9 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
-// QueryRequest: 全维度可组合筛选 (重构统一入口, AND 语义, 全字段可选)。
-message QueryRequest {
-  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
-  string actress = 2;           // actress 模糊
-  string maker = 3;             // maker 模糊
-  string year = 4;              // YEAR(release_date) 精确
-  string keyword = 5;           // 与 SearchByKeyword 同一组列模糊
-  OrderField order_by = 6;      // 排序 (默认 release_date)
-  int32 page = 7;
-  int32 page_size = 8;
-}
-message QueryResponse { Page page = 1; }
-
-// GetURL: 单集型, 只需 id (无 episode_num)。
-message GetURLRequest { int64 id = 1; }
-message GetURLResponse { string url = 1; }
-
-// ListUsedTagIDs: 取所有被【至少一部 av 关联】过的 tag_id (去重)。
-// 用途: av 题材筛选器 — 区别于按 tag_type 取的全量字典 (含死标签)。
-message ListUsedTagIDsRequest {}
-message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
-
 // ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
 //
-// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// ⭐ 为什么不是让调用方自己数: 数一个标签下有几部作品需要
 // 聚合 av_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
 // 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
 //
@@ -208,11 +169,6 @@ message TagCount {
   string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
-
-// ListActresses: 取所有 av 的演员名 (去重)。av 独有。
-// 用途: 演员筛选器下拉 — 从 av 主表 actress 列聚合 (走索引)。
-message ListActressesRequest {}
-message ListActressesResponse { repeated string actresses = 1; }
 
 // ListActressCounts: 主演 + 作品数 (作品数倒序, 同数按名字升序)。av 独有。
 // 用途: 浏览页的「主演」筛选按钮 —— 名字 + 作品数。
@@ -232,14 +188,6 @@ message ActressCount {
   string image_url = 3;
 }
 message ListActressCountsResponse { repeated ActressCount items = 1; }
-
-// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
-message ListUsedMakersRequest {}
-message ListUsedMakersResponse { repeated string makers = 1; }
-
-// 年份: 从 release_date 取 YEAR() (去重降序)。
-message ListUsedYearsRequest {}
-message ListUsedYearsResponse { repeated string years = 1; }
 
 // ListFacetStats: 某个维度每个取值的作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。
 // 支持 DIM_ACTRESS / DIM_MAKER / DIM_SERIES / DIM_LABEL, 其余 InvalidArgument。
@@ -268,18 +216,9 @@ message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 message ListReleaseYearCountsRequest {}
 message ListReleaseYearCountsResponse { repeated media.facet.v1.YearCount items = 1; }
 
-message IncrementViewCountRequest { int64 id = 1; }
-message IncrementViewCountResponse {}
-
-message IncrementFavoriteCountRequest { int64 id = 1; }
-message IncrementFavoriteCountResponse {}
-
-message DecrementFavoriteCountRequest { int64 id = 1; }
-message DecrementFavoriteCountResponse {}
-
 // ============ Service ============
 
-// AVService 17 个 RPC (跟 Go internal/media/av.Service 1:1 映射)。
+// AVService 跟 Go internal/media/av.Service 1:1 映射。
 // ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
 // 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
 message ListByFilterRequest {
@@ -296,16 +235,12 @@ message GetFilterCountsResponse { media.facet.v1.FilterCounts counts = 1; }
 service AVService {
   // 单条
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
-  rpc GetByCode(GetByCodeRequest) returns (GetByCodeResponse);  // av 独有
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
 
-  // 分页列表
-  rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListByActress(ListByActressRequest) returns (ListByActressResponse);  // av 独有
   rpc ListByMaker(ListByMakerRequest) returns (ListByMakerResponse);        // av 独有
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);     // 精确匹配, 发行日正序
   rpc ListByLabel(ListByLabelRequest) returns (ListByLabelResponse);        // 品牌, 按字节精确匹配
-  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
@@ -313,15 +248,9 @@ service AVService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
-  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
 
-  // 筛选器选项 (供前端侧栏: 在用题材 / 演员列表, 数据驱动)
-  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
-  rpc ListActresses(ListActressesRequest) returns (ListActressesResponse);  // av 独有
   rpc ListActressCounts(ListActressCountsRequest) returns (ListActressCountsResponse); // av 独有: 主演 + 作品数 (合演已拆分)
-  rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用厂牌 (去重)
-  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);    // 在用年份 (去重)
 
   // 维度统计
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);                      // 维度取值 + 作品数 + 配图
@@ -330,13 +259,5 @@ service AVService {
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);                   // 维度取值的说明
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各发行年份的作品数
 
-  // 单集 URL (单集型, 无 episode_num)
-  rpc GetURL(GetURLRequest) returns (GetURLResponse);
-
   // Tag ID
-
-  // 统计变更
-  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
-  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
-  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
 }

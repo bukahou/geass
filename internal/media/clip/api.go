@@ -43,14 +43,6 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[clipv1.ListByI
 
 // ============ 分页列表 ============
 
-func (a *API) ListAll(ctx context.Context, req *connect.Request[clipv1.ListAllRequest]) (*connect.Response[clipv1.ListAllResponse], error) {
-	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&clipv1.ListAllResponse{Page: pageToProto(p)}), nil
-}
-
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[clipv1.ListByOrderRequest]) (*connect.Response[clipv1.ListByOrderResponse], error) {
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -79,14 +71,6 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[clipv1.ListBy
 	return connect.NewResponse(&clipv1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
 
-func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[clipv1.ListUsedTagIDsRequest]) (*connect.Response[clipv1.ListUsedTagIDsResponse], error) {
-	ids, err := a.svc.ListUsedTagIDs(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&clipv1.ListUsedTagIDsResponse{TagIds: ids}), nil
-}
-
 // ============ 演员筛选 (clip 独有) ============
 
 func (a *API) ListByActor(ctx context.Context, req *connect.Request[clipv1.ListByActorRequest]) (*connect.Response[clipv1.ListByActorResponse], error) {
@@ -95,39 +79,6 @@ func (a *API) ListByActor(ctx context.Context, req *connect.Request[clipv1.ListB
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&clipv1.ListByActorResponse{Page: pageToProto(p)}), nil
-}
-
-func (a *API) ListUsedActors(ctx context.Context, req *connect.Request[clipv1.ListUsedActorsRequest]) (*connect.Response[clipv1.ListUsedActorsResponse], error) {
-	actors, err := a.svc.ListUsedActors(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&clipv1.ListUsedActorsResponse{Actors: actors}), nil
-}
-
-// ============ Tag ID ============
-
-// ============ 统计变更 ============
-
-func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[clipv1.IncrementViewCountRequest]) (*connect.Response[clipv1.IncrementViewCountResponse], error) {
-	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&clipv1.IncrementViewCountResponse{}), nil
-}
-
-func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[clipv1.IncrementFavoriteCountRequest]) (*connect.Response[clipv1.IncrementFavoriteCountResponse], error) {
-	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&clipv1.IncrementFavoriteCountResponse{}), nil
-}
-
-func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[clipv1.DecrementFavoriteCountRequest]) (*connect.Response[clipv1.DecrementFavoriteCountResponse], error) {
-	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&clipv1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ helpers ============
