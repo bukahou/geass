@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/caarlos0/env/v11"
 
 	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
@@ -92,9 +93,12 @@ func request(stack http.Handler, method, target, body, token string) int {
 // gatewayStack 默认配置的验签 + 权限中间件, 后面是完整的 v2 处理函数。下游全部连不上: 过了门禁的请求得到 5xx。
 func gatewayStack(t *testing.T) http.Handler {
 	t.Helper()
-	t.Setenv("GEASS_GATEWAY_REVOCATION_STORE", "none")
-	c, err := config.LoadConfig()
-	if err != nil {
+	// 只取代码里的默认值: 必填项给占位, 不读运行测试的机器上设了什么
+	var c config.Config
+	required := map[string]string{
+		"GEASS_GATEWAY_REVOCATION_STORE": "none", "GEASS_AKASHA_COOKIE_SECURE": "true", "GEASS_GATEWAY_CORS_ORIGINS": "https://example.com",
+	}
+	if err := env.ParseWithOptions(&c, env.Options{Environment: required}); err != nil {
 		t.Fatal(err)
 	}
 	const nowhere = "http://127.0.0.1:1"
