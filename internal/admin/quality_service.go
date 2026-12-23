@@ -51,7 +51,7 @@ func (s *QualityService) ListQuality(ctx context.Context, q QualityQuery, page i
 	out.PageCount = int32(max(1, (len(matched)+qualityPageSize-1)/qualityPageSize))
 	from := min(int64(page-1)*qualityPageSize, out.Total)
 	shown := matched[from:min(from+qualityPageSize, out.Total)]
-	works, err := s.works.worksByRef(ctx, shown)
+	works, err := s.works.worksByRef(ctx, qualityRefs(shown))
 	if err != nil {
 		return QualityPage{}, err
 	}

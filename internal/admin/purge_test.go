@@ -50,7 +50,7 @@ func Test清缓存_按类型清到真实的key(t *testing.T) {
 		want      int64
 	}{{"ura_anime", 2}, {"anime", 1}} {
 		c := &prefixCache{keys: keys}
-		s := NewService(nil, c, true)
+		s := NewService(nil, c, true, time.Hour)
 		n, err := s.PurgeMediaCache(context.Background(), tc.adminType)
 		if err != nil {
 			t.Fatal(err)
@@ -66,7 +66,7 @@ func Test清缓存_按类型清到真实的key(t *testing.T) {
 // 阳性对照: 同一个缓存上清 anime 照常删到。
 func Test清缓存_没有缓存的类型拒绝且不删(t *testing.T) {
 	c := &prefixCache{keys: []string{cache.OptsKey("anime", "used_seasons")}}
-	s := NewService(nil, c, true)
+	s := NewService(nil, c, true, time.Hour)
 	n, err := s.PurgeMediaCache(context.Background(), "album")
 	if !errors.Is(err, ErrNoMediaCache) {
 		t.Fatalf("清 album 期望 ErrNoMediaCache, 得到 %v", err)
@@ -78,7 +78,7 @@ func Test清缓存_没有缓存的类型拒绝且不删(t *testing.T) {
 		t.Fatalf("阳性对照: 清 anime 应删 1 个, 得到 n=%d err=%v", n, err)
 	}
 
-	api := NewAPI(s, nil, nil, nil)
+	api := NewAPI(s, nil, nil, nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "album"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")
@@ -109,7 +109,7 @@ func Test清缓存_留审计事件(t *testing.T) {
 	slog.SetDefault(slog.New(rec))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	api := NewAPI(NewService(nil, &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true), nil, nil, nil)
+	api := NewAPI(NewService(nil, &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true, time.Hour), nil, nil, nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "01a0ffff-0000-7000-8000-00000000f001")
@@ -131,7 +131,7 @@ func (c *downCache) DeleteByPrefix(context.Context, string) (int, error) {
 // 配了 Redis 但此刻连不上: 清缓存回 Unavailable (与没配同属「清不了」), 不是参数错误。
 // 阳性对照: 类型名写错仍是参数错误。
 func Test清缓存_Redis连不上回Unavailable(t *testing.T) {
-	api := NewAPI(NewService(nil, &downCache{}, true), nil, nil, nil)
+	api := NewAPI(NewService(nil, &downCache{}, true, time.Hour), nil, nil, nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "00000000-0000-0000-0000-000000000001")

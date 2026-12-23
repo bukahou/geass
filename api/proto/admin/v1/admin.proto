@@ -1,4 +1,4 @@
-// AdminService 是管理后台的专属后端 (报表 / 画质标记 / 运维)。
+// AdminService 是管理后台的专属后端 (报表 / 改资料 / 画质标记 / 运维)。
 //
 // 业务定位:
 //   - 分析天然是跨域 JOIN (tags × anime_tags × history), 用 RPC 边界切分析查询
@@ -8,8 +8,8 @@
 //     schema 早已是跨消费者的共享契约。admin 是第三个消费者
 //
 // 安全边界:
-//   - 别的服务的表只读; 写的只有 media_issues (画质标记) 与 admin_operations (操作记录)。
-//     这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
+//   - 写的只有: 九张媒体表里可以改的资料列与它们的标签关联表 (改资料), media_issues (画质标记), admin_operations (操作记录);
+//     其余的表只读。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
 //   - 每次写库都在同一个事务里记一条 admin_operations; 操作人取自网关注入的身份, 不看请求体
 //   - PurgeMediaCache 写的是 Redis (复用 pkg/cache 的 key 约定)
 //   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
@@ -435,6 +435,16 @@ message ListWorksResponse {
   Tag tag = 7;
   // 按「有没有人看过」筛时, 没有参与的类型 (不记播放历史, 说不出有没有人看过)
   repeated string unrecorded_types = 8;
+  int32 edit_limit = 9; // SaveWorks 一次最多多少部
+}
+
+message ListWorkSelectionRequest {
+  ListWorksRequest filter = 1; // page 不看
+}
+
+// 符合条件的全部作品, 按列表的次序, 不分页。
+message ListWorkSelectionResponse {
+  repeated WorkRef items = 1;
 }
 
 // WorkFact 详情里「资料」的一行, 值已经是可以直接显示的文字。
@@ -668,6 +678,154 @@ message SetQualityMarksResponse {
   int32 unchanged = 2;
 }
 
+// ============ 主站后台: 改资料与标签 (GetWorkForm / SaveWork / GetBulkForm / SaveWorks) ============
+//
+// 每一类能改哪些字段、什么形式、多长、能不能空, 只在 internal/admin/work_field.go 一处; 表单、校验、读写都用它。
+// 入库时用来认作品的列 (番号、存放位置、外部编号) 与封面不在里面, 带了就拒绝。
+// 字段的值一律是文字, 空串 = 没填: 日期写 2024-05-01, 数字写十进制, 选项写它的 value, 多个用英文逗号隔开。
+
+enum FieldKind {
+  FIELD_KIND_UNSPECIFIED = 0;
+  FIELD_KIND_TEXT = 1;         // 单行文字
+  FIELD_KIND_LONG_TEXT = 2;    // 可以换行
+  FIELD_KIND_NAMES = 3;        // 几个名字, 英文逗号隔开 (中文逗号、顿号也收, 存成英文逗号)
+  FIELD_KIND_DATE = 4;         // 2024-05-01
+  FIELD_KIND_PARTIAL_DATE = 5; // 可以只到年或月: 2024 / 2024-05 / 2024-05-01
+  FIELD_KIND_NUMBER = 6;       // 整数, 1 到 max_number
+  FIELD_KIND_OPTION = 7;       // options 里选一个
+  FIELD_KIND_OPTION_LIST = 8;  // options 里选几个, 次序有意义
+}
+
+message FieldOption {
+  string value = 1;
+  string label = 2;
+}
+
+// EditField 一个可以改的字段。
+message EditField {
+  string key = 1; // 保存时原样带回
+  string label = 2;
+  FieldKind kind = 3;
+  bool required = 4; // 不能清空
+  int32 max_length = 5; // 文字最多几个字 (Unicode 码点); 0 = 不是文字
+  int32 max_number = 6; // NUMBER 的上限
+  repeated FieldOption options = 7;
+  // 片库里已经在用的值, 用得多的在前; 可以不从里面选
+  repeated string suggestions = 8;
+  string hint = 9; // 怎么填, 可能为空
+  bool wide = 10;  // 值通常较长, 适合占一整行
+}
+
+message WorkFormField {
+  EditField field = 1;
+  string value = 2;
+  bool missing = 3; // 算资料缺口 (规则同 MetadataGap)
+}
+
+// EditTag 标签库里可以选的一个标签。
+message EditTag {
+  int64 id = 1;
+  string name = 2;
+  int64 works = 3;          // 用在多少作品上
+  int64 selected_works = 4; // 其中这次要改的有几部
+}
+
+message GetWorkFormRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+}
+
+// 作品不在片库 → NotFound
+message GetWorkFormResponse {
+  Work work = 1;
+  repeated WorkFormField fields = 2;
+  bool taggable = 3;
+  repeated EditTag tags = 4; // 这一类的整个标签库, 用得多的在前; 没有作品在用的也在
+  repeated int64 tag_ids = 5; // 这部作品现在的标签
+  string note = 6;            // 直接显示: 哪些不能在这里改, 为什么
+}
+
+// FieldChange 改一个字段。from 是改的人看到的原值, 与库里现在的不同 → Aborted。
+message FieldChange {
+  string key = 1;
+  string from = 2;
+  string to = 3;
+}
+
+// 改一部作品, 在一个事务里。字段写错、标签不在这一类的标签库 → InvalidArgument; 有字段被别人改过 → Aborted, 带 EditConflict;
+// 撞上唯一的名字 → AlreadyExists。都一项也不改。改成与现在相同的不算改。
+message SaveWorkRequest {
+  string media_type = 1;
+  int64 media_id = 2;
+  repeated FieldChange changes = 3;
+  repeated int64 add_tag_ids = 4;    // 已经有的不算改
+  repeated int64 remove_tag_ids = 5; // 本来没有的不算改
+}
+
+// EditConflict 作为错误明细随 Aborted 返回: 哪几项被别人改过、现在是什么。
+message EditConflict {
+  message Item {
+    string key = 1;
+    string label = 2;
+    string current = 3;      // 库里现在的值, 接着改时当作 from
+    string current_text = 4; // 直接显示的写法; 空 = 没填
+  }
+  repeated Item items = 1;
+}
+
+// SaveOutcome 保存的结果。
+message SaveOutcome {
+  int32 changed = 1; // 改了几部
+  int32 unchanged = 2;
+  // 0 = 主站马上看得到。大于 0 = 已经保存, 但主站的查询缓存没清掉, 筛选项要过这么久才更新
+  int32 stale_seconds = 3;
+}
+
+message SaveWorkResponse {
+  SaveOutcome outcome = 1;
+}
+
+message GetBulkFormRequest {
+  string media_type = 1;
+  repeated int64 media_ids = 2; // 1 到 edit_limit 部; 有不在片库的 → InvalidArgument 并点名
+}
+
+message BulkFormField {
+  EditField field = 1;
+  int32 filled = 2; // 这些作品里已经填了的有几部
+}
+
+message GetBulkFormResponse {
+  int32 count = 1;
+  repeated Work samples = 2; // 前几部, 给表单的头部用
+  repeated BulkFormField fields = 3; // 不含标题与长文
+  int32 fill_limit = 4;              // 一次最多给多少部填字段; 比 count 小就不能填, 标签不受它限制
+  bool taggable = 5;
+  repeated EditTag tags = 6;
+}
+
+message FillField {
+  string key = 1;
+  string value = 2; // 不能为空
+  // false = 只填空着的
+  bool overwrite = 3;
+  // overwrite 时必填: 表单上写的「已经填了几部」。与库里现在的不同 → Aborted
+  int32 filled = 4;
+}
+
+// 给同一类的一批作品加标签、去标签、填一个字段, 在一个事务里: 有一部不成立就整批不改, 并点名。
+message SaveWorksRequest {
+  string media_type = 1;
+  repeated int64 media_ids = 2;
+  repeated int64 add_tag_ids = 3;
+  repeated int64 remove_tag_ids = 4;
+  FillField fill = 5; // 可以不给
+}
+
+message SaveWorksResponse {
+  SaveOutcome outcome = 1;
+}
+
 // ============ Service ============
 
 service AdminService {
@@ -690,4 +848,9 @@ service AdminService {
   rpc ListQuality(ListQualityRequest) returns (ListQualityResponse);
   rpc ListQualitySelection(ListQualitySelectionRequest) returns (ListQualitySelectionResponse);
   rpc SetQualityMarks(SetQualityMarksRequest) returns (SetQualityMarksResponse);
+  rpc ListWorkSelection(ListWorkSelectionRequest) returns (ListWorkSelectionResponse);
+  rpc GetWorkForm(GetWorkFormRequest) returns (GetWorkFormResponse);
+  rpc SaveWork(SaveWorkRequest) returns (SaveWorkResponse);
+  rpc GetBulkForm(GetBulkFormRequest) returns (GetBulkFormResponse);
+  rpc SaveWorks(SaveWorksRequest) returns (SaveWorksResponse);
 }

@@ -2506,6 +2506,109 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: saveAdminWorks
+      tags: [admin]
+      summary: 给同一类的一批作品加标签、去标签、填一个字段
+      description: |
+        ⇒ admin.SaveWorks。整批在一个事务里: 有一部不在片库、标签不在这一类的标签库、字段不能批量填就 400, 一部都不改, message 里写明是哪几部。
+        已经是那样的不算改。409 = 要盖掉已有内容时, 现在已经填了的部数与 fill.filled 不同 (这期间有人改过), 一部都不改。
+        412 = 后台连数据库的账号没有写权限, 一部都没改。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminBulkEdit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSaveResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409':
+          description: 看到的与库里现在的不同
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminEditConflict' }
+        '412': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/works/selection:
+    get:
+      operationId: listAdminWorkSelection
+      tags: [admin]
+      summary: 作品页符合条件的全部作品 (选中全部 / 逐个补资料)
+      description: ⇒ admin.ListWorkSelection。条件同 listAdminWorks, 不分页, 次序与一页页翻过去相同。只有类型和编号, 没有标题。
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          description: 公开片库 / 私密空间 / 全部。不给时, 给了 type 就是它所在的那一边, 否则是公开片库。
+          schema: { $ref: '#/components/schemas/AdminWorkScope' }
+        - name: type
+          in: query
+          required: false
+          description: 只看这一类。不在 scope 里 400。
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: missing
+          in: query
+          required: false
+          description: 缺哪一项资料的。没有这一项可填的类型不会列出 (规则与总览的 gaps 相同, 数也相同)。
+          schema: { $ref: '#/components/schemas/AdminWorkGap' }
+        - name: watched
+          in: query
+          required: false
+          description: true = 有人看过的, false = 没人看过的。不记播放历史的类型 (音乐) 两边都不列, 见 unrecordedTypes。
+          schema: { type: boolean }
+        - name: tag
+          in: query
+          required: false
+          description: 带这个标签的 (标签 id)。要同时给 type, 且标签在那一类的标签库里, 否则 400。
+          schema: { type: integer, format: int64 }
+        - name: q
+          in: query
+          required: false
+          description: |
+            搜标题、原名、别名、作者 / 导演 / 演员 / 制作公司这类名字、系列、番号: 包含就算, 不分大小写, % 和 _ 按字面。
+            纯数字 (前面可以带 #) 时也认作品编号。最长见 AdminShell.keywordMaxLength, 超长 400。
+          schema: { type: string }
+        - name: sort
+          in: query
+          required: false
+          description: 一律从大到小 / 从新到旧, 默认 addedAt。同值时次序固定, 翻页不重不漏。
+          schema: { $ref: '#/components/schemas/AdminWorkSort' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWorkSelection' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/works/bulk-form:
+    post:
+      operationId: getAdminBulkForm
+      tags: [admin]
+      summary: 批量改的表单 (只读; 编号多, 所以用 POST)
+      description: ⇒ admin.GetBulkForm。有不在片库的作品就 400, message 里写明是哪几部。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminBulkFormRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminBulkForm' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
 
   /api/v2/admin/works/{mediaType}/{mediaId}:
     get:
@@ -2528,6 +2631,70 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AdminWorkDetail' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: saveAdminWork
+      tags: [admin]
+      summary: 改一部作品的资料与标签
+      description: |
+        ⇒ admin.SaveWork。只带改了的字段, 每个带改的人看到的原值。在一个事务里, 有一项不成立就一项都不改:
+        400 = 写错了 (message 点名是哪一项), 或带了不能在这里改的字段; 409 = 有字段被别人改过 (见 conflicts), 或撞上不许重复的名字;
+        412 = 后台连数据库的账号没有写权限。改成与现在相同的不算改。
+      parameters:
+        - name: mediaType
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: mediaId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminWorkEdit' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSaveResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: 有字段被别人改过, 或撞上不许重复的名字
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminEditConflict' }
+        '412': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/works/{mediaType}/{mediaId}/form:
+    get:
+      operationId: getAdminWorkForm
+      tags: [admin]
+      summary: 改一部作品的表单
+      description: ⇒ admin.GetWorkForm。能改哪些字段、什么形式、多长、能不能空都由后端给。
+      parameters:
+        - name: mediaType
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/MediaType' }
+        - name: mediaId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminWorkForm' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -5259,7 +5426,7 @@ components:
       enum: [addedAt, viewers, favorites, watchedSeconds, lastWatchedAt]
     AdminWorkPage:
       type: object
-      required: [generatedAt, scope, sort, total, page, pageSize, pageCount, scopeTotal, typeCounts, unrecordedTypes, items]
+      required: [generatedAt, scope, sort, total, page, pageSize, pageCount, scopeTotal, typeCounts, unrecordedTypes, editLimit, items]
       properties:
         generatedAt: { type: string, format: date-time }
         scope: { $ref: '#/components/schemas/AdminWorkScope' }
@@ -5278,6 +5445,7 @@ components:
           type: array
           description: 按 watched 筛时没有参与的类型 (不记播放历史, 说不出有没有人看过)。没按 watched 筛时为空。
           items: { $ref: '#/components/schemas/MediaType' }
+        editLimit: { type: integer, format: int32, description: saveAdminWorks 一次最多几部 }
         items:
           type: array
           items: { $ref: '#/components/schemas/AdminWork' }
@@ -5344,6 +5512,186 @@ components:
         seconds: { type: integer, format: int64, description: 当天一共看了多久 }
         sessions: { type: integer, format: int32, description: 当天分几次看的 }
         watchedAt: { type: string, format: date-time, description: 当天最后一段的开始时刻 }
+    # ---- 改资料 ----
+    # 字段的值一律是文字, 空串 = 没填: 日期写 2024-05-01, 数字写十进制, 选项写它的 value, 几个的用英文逗号隔开。
+    AdminWorkSelection:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminWorkRef' }
+    AdminFieldKind:
+      type: string
+      enum: [text, longText, names, date, partialDate, number, option, optionList]
+      description: |
+        text 单行文字 / longText 可以换行 / names 几个名字, 逗号隔开 / date 2024-05-01 / partialDate 可以只到年或月 (2024、2024-05) /
+        number 整数, 从 1 起 / option 从 options 里选一个 / optionList 选几个, 次序有意义
+    AdminFieldOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string }
+        label: { type: string }
+    AdminEditField:
+      type: object
+      required: [key, label, kind, required, wide]
+      description: 一个可以改的字段。
+      properties:
+        key: { type: string, description: 保存时原样带回 }
+        label: { type: string }
+        kind: { $ref: '#/components/schemas/AdminFieldKind' }
+        required: { type: boolean, description: 不能清空 }
+        maxLength: { type: integer, format: int32, description: 文字最多几个字 (Unicode 码点)。不是文字的没有这个字段 }
+        maxNumber: { type: integer, format: int32, description: 仅 number }
+        options:
+          type: array
+          description: 仅 option / optionList, 常用的在前
+          items: { $ref: '#/components/schemas/AdminFieldOption' }
+        suggestions:
+          type: array
+          description: 片库里已经在用的值, 用得多的在前。可以不从里面选
+          items: { type: string }
+        hint: { type: string, description: 怎么填 }
+        wide: { type: boolean, description: '值通常较长, 适合占一整行' }
+    AdminEditTag:
+      type: object
+      required: [id, name, works, selectedWorks]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        works: { type: integer, format: int64, description: 用在多少作品上 }
+        selectedWorks: { type: integer, format: int64, description: 其中这次要改的有几部 }
+    AdminWorkForm:
+      type: object
+      required: [work, fields, tagIds, note]
+      properties:
+        work: { $ref: '#/components/schemas/AdminWork' }
+        fields:
+          type: array
+          items: { $ref: '#/components/schemas/AdminWorkFormField' }
+        tags:
+          type: array
+          description: 这一类的整个标签库, 用得多的在前, 没有作品在用的也在。没有标签库的类型 (音乐) 没有这个字段
+          items: { $ref: '#/components/schemas/AdminEditTag' }
+        tagIds:
+          type: array
+          description: 这部作品现在的标签
+          items: { type: integer, format: int64 }
+        note: { type: string, description: '直接显示: 哪些不能在这里改, 为什么' }
+    AdminWorkFormField:
+      type: object
+      required: [field, value, missing]
+      properties:
+        field: { $ref: '#/components/schemas/AdminEditField' }
+        value: { type: string }
+        missing: { type: boolean, description: 算资料缺口 (同 AdminWork.missing) }
+    AdminFieldChange:
+      type: object
+      required: [key, from]
+      properties:
+        key: { type: string }
+        from: { type: string, description: 改的人看到的原值 }
+        to: { type: string, description: 必填。空串 = 清空; 没有这个字段是 400 }
+    AdminWorkEdit:
+      type: object
+      required: [changes, addTagIds, removeTagIds]
+      properties:
+        changes:
+          type: array
+          description: 只带改了的字段
+          items: { $ref: '#/components/schemas/AdminFieldChange' }
+        addTagIds:
+          type: array
+          items: { type: integer, format: int64 }
+        removeTagIds:
+          type: array
+          items: { type: integer, format: int64 }
+    AdminSaveResult:
+      type: object
+      required: [changed, unchanged]
+      properties:
+        changed: { type: integer, format: int32, description: 改了几部 }
+        unchanged: { type: integer, format: int32, description: 本来就是那样的 }
+        staleSeconds: { type: integer, format: int32, description: '已经保存, 但主站的查询缓存没清掉: 筛选项最多过这么久才更新。没有这个字段 = 主站马上看得到' }
+    AdminEditConflict:
+      type: object
+      required: [code, message]
+      description: |
+        code = edit_conflict: 看到的与库里现在的不同, conflicts 是哪几项 (批量时没有);
+        code = already_exists: 撞上不许重复的名字
+      properties:
+        code: { type: string }
+        message: { type: string, description: 可以直接显示 }
+        conflicts:
+          type: array
+          items: { $ref: '#/components/schemas/AdminFieldConflict' }
+    AdminFieldConflict:
+      type: object
+      required: [key, label, current, currentText]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        current: { type: string, description: 库里现在的值。接着改时当作 from }
+        currentText: { type: string, description: 现在的值直接显示的写法。空串 = 没填 }
+    AdminBulkFormRequest:
+      type: object
+      required: [mediaType, mediaIds]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaIds:
+          type: array
+          description: 1 到 AdminWorkPage.editLimit 部
+          items: { type: integer, format: int64 }
+    AdminBulkForm:
+      type: object
+      required: [mediaType, private, count, samples, fields, fillLimit]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        private: { type: boolean, description: 是不是私密空间的一类 }
+        count: { type: integer, format: int32 }
+        samples:
+          type: array
+          description: 前几部
+          items: { $ref: '#/components/schemas/AdminWork' }
+        fields:
+          type: array
+          description: 可以批量填的字段。标题与简介每部都不一样, 不在里面
+          items: { $ref: '#/components/schemas/AdminBulkFormField' }
+        fillLimit: { type: integer, format: int32, description: 一次最多给多少部填字段。比 count 小就填不了; 加去标签不受它限制 }
+        tags:
+          type: array
+          description: 同 AdminWorkForm.tags
+          items: { $ref: '#/components/schemas/AdminEditTag' }
+    AdminBulkFormField:
+      type: object
+      required: [field, filled]
+      properties:
+        field: { $ref: '#/components/schemas/AdminEditField' }
+        filled: { type: integer, format: int32, description: 这些作品里已经填了的有几部 }
+    AdminBulkEdit:
+      type: object
+      required: [mediaType, mediaIds, addTagIds, removeTagIds]
+      properties:
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaIds:
+          type: array
+          items: { type: integer, format: int64 }
+        addTagIds:
+          type: array
+          items: { type: integer, format: int64 }
+        removeTagIds:
+          type: array
+          items: { type: integer, format: int64 }
+        fill: { $ref: '#/components/schemas/AdminBulkFill' }
+    AdminBulkFill:
+      type: object
+      required: [key, value, overwrite]
+      properties:
+        key: { type: string }
+        value: { type: string, description: 不能是空的 }
+        overwrite: { type: boolean, description: false = 只填空着的 }
+        filled: { type: integer, format: int32, description: 'overwrite 时必填: 表单上写的「已经填了几部」。与库里现在的不同就 409' }
     # ---- 画质 ----
     AdminQualityTodo:
       type: object

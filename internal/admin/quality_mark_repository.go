@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"gorm.io/gorm"
 )
 
 // 画质标记的读写 (media_issues 里 issue_type = 'low_quality' 的行)。
@@ -79,11 +77,6 @@ func latestMarks(rows []qualityIssueRow) map[workRef]*qualityMarkRow {
 		}
 	}
 	return out
-}
-
-// inTransaction 在一个事务里跑 fn; fn 报错就整个回滚。
-func (r *Repository) inTransaction(ctx context.Context, fn func(tx *Repository) error) error {
-	return r.db.WithContext(ctx).Transaction(func(db *gorm.DB) error { return fn(&Repository{db: db}) })
 }
 
 // holdQualityMarks 占住这些作品的标记, 直到事务结束: 别人同时标同一部要等这个事务完了才能继续。

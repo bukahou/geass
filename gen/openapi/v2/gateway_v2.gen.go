@@ -22,6 +22,42 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
 )
 
+// Defines values for AdminFieldKind.
+const (
+	AdminFieldKindDate        AdminFieldKind = "date"
+	AdminFieldKindLongText    AdminFieldKind = "longText"
+	AdminFieldKindNames       AdminFieldKind = "names"
+	AdminFieldKindNumber      AdminFieldKind = "number"
+	AdminFieldKindOption      AdminFieldKind = "option"
+	AdminFieldKindOptionList  AdminFieldKind = "optionList"
+	AdminFieldKindPartialDate AdminFieldKind = "partialDate"
+	AdminFieldKindText        AdminFieldKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the AdminFieldKind enum.
+func (e AdminFieldKind) Valid() bool {
+	switch e {
+	case AdminFieldKindDate:
+		return true
+	case AdminFieldKindLongText:
+		return true
+	case AdminFieldKindNames:
+		return true
+	case AdminFieldKindNumber:
+		return true
+	case AdminFieldKindOption:
+		return true
+	case AdminFieldKindOptionList:
+		return true
+	case AdminFieldKindPartialDate:
+		return true
+	case AdminFieldKindText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminLowReason.
 const (
 	AdminLowReasonAudio   AdminLowReason = "audio"
@@ -1177,6 +1213,203 @@ type AdminBitrateLine struct {
 	Value int32 `json:"value"`
 }
 
+// AdminBulkEdit defines model for AdminBulkEdit.
+type AdminBulkEdit struct {
+	AddTagIds []int64        `json:"addTagIds"`
+	Fill      *AdminBulkFill `json:"fill,omitempty"`
+	MediaIds  []int64        `json:"mediaIds"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType    MediaType `json:"mediaType"`
+	RemoveTagIds []int64   `json:"removeTagIds"`
+}
+
+// AdminBulkFill defines model for AdminBulkFill.
+type AdminBulkFill struct {
+	// Filled overwrite 时必填: 表单上写的「已经填了几部」。与库里现在的不同就 409
+	Filled *int32 `json:"filled,omitempty"`
+	Key    string `json:"key"`
+
+	// Overwrite false = 只填空着的
+	Overwrite bool `json:"overwrite"`
+
+	// Value 不能是空的
+	Value string `json:"value"`
+}
+
+// AdminBulkForm defines model for AdminBulkForm.
+type AdminBulkForm struct {
+	Count int32 `json:"count"`
+
+	// Fields 可以批量填的字段。标题与简介每部都不一样, 不在里面
+	Fields []AdminBulkFormField `json:"fields"`
+
+	// FillLimit 一次最多给多少部填字段。比 count 小就填不了; 加去标签不受它限制
+	FillLimit int32 `json:"fillLimit"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+
+	// Private 是不是私密空间的一类
+	Private bool `json:"private"`
+
+	// Samples 前几部
+	Samples []AdminWork `json:"samples"`
+
+	// Tags 同 AdminWorkForm.tags
+	Tags *[]AdminEditTag `json:"tags,omitempty"`
+}
+
+// AdminBulkFormField defines model for AdminBulkFormField.
+type AdminBulkFormField struct {
+	// Field 一个可以改的字段。
+	Field AdminEditField `json:"field"`
+
+	// Filled 这些作品里已经填了的有几部
+	Filled int32 `json:"filled"`
+}
+
+// AdminBulkFormRequest defines model for AdminBulkFormRequest.
+type AdminBulkFormRequest struct {
+	// MediaIds 1 到 AdminWorkPage.editLimit 部
+	MediaIds []int64 `json:"mediaIds"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+}
+
 // AdminCompletion defines model for AdminCompletion.
 type AdminCompletion struct {
 	// AboveHalf 没看完但过半
@@ -1192,11 +1425,96 @@ type AdminCompletion struct {
 	Records int64 `json:"records"`
 }
 
+// AdminEditConflict code = edit_conflict: 看到的与库里现在的不同, conflicts 是哪几项 (批量时没有);
+// code = already_exists: 撞上不许重复的名字
+type AdminEditConflict struct {
+	Code      string                `json:"code"`
+	Conflicts *[]AdminFieldConflict `json:"conflicts,omitempty"`
+
+	// Message 可以直接显示
+	Message string `json:"message"`
+}
+
+// AdminEditField 一个可以改的字段。
+type AdminEditField struct {
+	// Hint 怎么填
+	Hint *string `json:"hint,omitempty"`
+
+	// Key 保存时原样带回
+	Key string `json:"key"`
+
+	// Kind text 单行文字 / longText 可以换行 / names 几个名字, 逗号隔开 / date 2024-05-01 / partialDate 可以只到年或月 (2024、2024-05) /
+	// number 整数, 从 1 起 / option 从 options 里选一个 / optionList 选几个, 次序有意义
+	Kind  AdminFieldKind `json:"kind"`
+	Label string         `json:"label"`
+
+	// MaxLength 文字最多几个字 (Unicode 码点)。不是文字的没有这个字段
+	MaxLength *int32 `json:"maxLength,omitempty"`
+
+	// MaxNumber 仅 number
+	MaxNumber *int32 `json:"maxNumber,omitempty"`
+
+	// Options 仅 option / optionList, 常用的在前
+	Options *[]AdminFieldOption `json:"options,omitempty"`
+
+	// Required 不能清空
+	Required bool `json:"required"`
+
+	// Suggestions 片库里已经在用的值, 用得多的在前。可以不从里面选
+	Suggestions *[]string `json:"suggestions,omitempty"`
+
+	// Wide 值通常较长, 适合占一整行
+	Wide bool `json:"wide"`
+}
+
+// AdminEditTag defines model for AdminEditTag.
+type AdminEditTag struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+
+	// SelectedWorks 其中这次要改的有几部
+	SelectedWorks int64 `json:"selectedWorks"`
+
+	// Works 用在多少作品上
+	Works int64 `json:"works"`
+}
+
 // AdminFailedLogins defines model for AdminFailedLogins.
 type AdminFailedLogins struct {
 	// Count 已有账号的登录失败次数。用户名不存在的尝试不在内
 	Count      int64 `json:"count"`
 	WindowDays int32 `json:"windowDays"`
+}
+
+// AdminFieldChange defines model for AdminFieldChange.
+type AdminFieldChange struct {
+	// From 改的人看到的原值
+	From string `json:"from"`
+	Key  string `json:"key"`
+
+	// To 必填。空串 = 清空; 没有这个字段是 400
+	To *string `json:"to,omitempty"`
+}
+
+// AdminFieldConflict defines model for AdminFieldConflict.
+type AdminFieldConflict struct {
+	// Current 库里现在的值。接着改时当作 from
+	Current string `json:"current"`
+
+	// CurrentText 现在的值直接显示的写法。空串 = 没填
+	CurrentText string `json:"currentText"`
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+}
+
+// AdminFieldKind text 单行文字 / longText 可以换行 / names 几个名字, 逗号隔开 / date 2024-05-01 / partialDate 可以只到年或月 (2024、2024-05) /
+// number 整数, 从 1 起 / option 从 options 里选一个 / optionList 选几个, 次序有意义
+type AdminFieldKind string
+
+// AdminFieldOption defines model for AdminFieldOption.
+type AdminFieldOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
 }
 
 // AdminLibrarySummary defines model for AdminLibrarySummary.
@@ -1548,6 +1866,18 @@ type AdminQualityTypeStat struct {
 
 	// Stat 各有多少部。标没标都算, 不看 state 与 low; 码率线跟着请求走。
 	Stat AdminQualityStat `json:"stat"`
+}
+
+// AdminSaveResult defines model for AdminSaveResult.
+type AdminSaveResult struct {
+	// Changed 改了几部
+	Changed int32 `json:"changed"`
+
+	// StaleSeconds 已经保存, 但主站的查询缓存没清掉: 筛选项最多过这么久才更新。没有这个字段 = 主站马上看得到
+	StaleSeconds *int32 `json:"staleSeconds,omitempty"`
+
+	// Unchanged 本来就是那样的
+	Unchanged int32 `json:"unchanged"`
 }
 
 // AdminShell defines model for AdminShell.
@@ -2031,10 +2361,44 @@ type AdminWorkDetail struct {
 	Work AdminWork   `json:"work"`
 }
 
+// AdminWorkEdit defines model for AdminWorkEdit.
+type AdminWorkEdit struct {
+	AddTagIds []int64 `json:"addTagIds"`
+
+	// Changes 只带改了的字段
+	Changes      []AdminFieldChange `json:"changes"`
+	RemoveTagIds []int64            `json:"removeTagIds"`
+}
+
 // AdminWorkFact defines model for AdminWorkFact.
 type AdminWorkFact struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
+}
+
+// AdminWorkForm defines model for AdminWorkForm.
+type AdminWorkForm struct {
+	Fields []AdminWorkFormField `json:"fields"`
+
+	// Note 直接显示: 哪些不能在这里改, 为什么
+	Note string `json:"note"`
+
+	// TagIds 这部作品现在的标签
+	TagIds []int64 `json:"tagIds"`
+
+	// Tags 这一类的整个标签库, 用得多的在前, 没有作品在用的也在。没有标签库的类型 (音乐) 没有这个字段
+	Tags *[]AdminEditTag `json:"tags,omitempty"`
+	Work AdminWork       `json:"work"`
+}
+
+// AdminWorkFormField defines model for AdminWorkFormField.
+type AdminWorkFormField struct {
+	// Field 一个可以改的字段。
+	Field AdminEditField `json:"field"`
+
+	// Missing 算资料缺口 (同 AdminWork.missing)
+	Missing bool   `json:"missing"`
+	Value   string `json:"value"`
 }
 
 // AdminWorkGap any = 缺任意一项; 其余同 AdminMetadataField。
@@ -2042,6 +2406,8 @@ type AdminWorkGap string
 
 // AdminWorkPage defines model for AdminWorkPage.
 type AdminWorkPage struct {
+	// EditLimit saveAdminWorks 一次最多几部
+	EditLimit   int32       `json:"editLimit"`
 	GeneratedAt time.Time   `json:"generatedAt"`
 	Items       []AdminWork `json:"items"`
 	Page        int32       `json:"page"`
@@ -2161,6 +2527,11 @@ type AdminWorkRef struct {
 
 // AdminWorkScope defines model for AdminWorkScope.
 type AdminWorkScope string
+
+// AdminWorkSelection defines model for AdminWorkSelection.
+type AdminWorkSelection struct {
+	Items []AdminWorkRef `json:"items"`
+}
 
 // AdminWorkSort defines model for AdminWorkSort.
 type AdminWorkSort string
@@ -5124,6 +5495,31 @@ type ListAdminWorksParams struct {
 	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// ListAdminWorkSelectionParams defines parameters for ListAdminWorkSelection.
+type ListAdminWorkSelectionParams struct {
+	// Scope 公开片库 / 私密空间 / 全部。不给时, 给了 type 就是它所在的那一边, 否则是公开片库。
+	Scope *AdminWorkScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// Type 只看这一类。不在 scope 里 400。
+	Type *MediaType `form:"type,omitempty" json:"type,omitempty"`
+
+	// Missing 缺哪一项资料的。没有这一项可填的类型不会列出 (规则与总览的 gaps 相同, 数也相同)。
+	Missing *AdminWorkGap `form:"missing,omitempty" json:"missing,omitempty"`
+
+	// Watched true = 有人看过的, false = 没人看过的。不记播放历史的类型 (音乐) 两边都不列, 见 unrecordedTypes。
+	Watched *bool `form:"watched,omitempty" json:"watched,omitempty"`
+
+	// Tag 带这个标签的 (标签 id)。要同时给 type, 且标签在那一类的标签库里, 否则 400。
+	Tag *int64 `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// Q 搜标题、原名、别名、作者 / 导演 / 演员 / 制作公司这类名字、系列、番号: 包含就算, 不分大小写, % 和 _ 按字面。
+	// 纯数字 (前面可以带 #) 时也认作品编号。最长见 AdminShell.keywordMaxLength, 超长 400。
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Sort 一律从大到小 / 从新到旧, 默认 addedAt。同值时次序固定, 翻页不重不漏。
+	Sort *AdminWorkSort `form:"sort,omitempty" json:"sort,omitempty"`
+}
+
 // ListAlbumArtistsParams defines parameters for ListAlbumArtists.
 type ListAlbumArtistsParams struct {
 	// Limit 缺省 50, 最大 200
@@ -5619,6 +6015,15 @@ type SetAdminQualityMarksJSONRequestBody = AdminQualityMarkRequest
 // UpdateUserStatusJSONRequestBody defines body for UpdateUserStatus for application/json ContentType.
 type UpdateUserStatusJSONRequestBody UpdateUserStatusJSONBody
 
+// SaveAdminWorksJSONRequestBody defines body for SaveAdminWorks for application/json ContentType.
+type SaveAdminWorksJSONRequestBody = AdminBulkEdit
+
+// GetAdminBulkFormJSONRequestBody defines body for GetAdminBulkForm for application/json ContentType.
+type GetAdminBulkFormJSONRequestBody = AdminBulkFormRequest
+
+// SaveAdminWorkJSONRequestBody defines body for SaveAdminWork for application/json ContentType.
+type SaveAdminWorkJSONRequestBody = AdminWorkEdit
+
 // QueryAnimeV2JSONRequestBody defines body for QueryAnimeV2 for application/json ContentType.
 type QueryAnimeV2JSONRequestBody = AnimeQueryV2Input
 
@@ -5687,9 +6092,24 @@ type ServerInterface interface {
 	// 后台作品页
 	// (GET /api/v2/admin/works)
 	ListAdminWorks(w http.ResponseWriter, r *http.Request, params ListAdminWorksParams)
+	// 给同一类的一批作品加标签、去标签、填一个字段
+	// (PATCH /api/v2/admin/works)
+	SaveAdminWorks(w http.ResponseWriter, r *http.Request)
+	// 批量改的表单 (只读; 编号多, 所以用 POST)
+	// (POST /api/v2/admin/works/bulk-form)
+	GetAdminBulkForm(w http.ResponseWriter, r *http.Request)
+	// 作品页符合条件的全部作品 (选中全部 / 逐个补资料)
+	// (GET /api/v2/admin/works/selection)
+	ListAdminWorkSelection(w http.ResponseWriter, r *http.Request, params ListAdminWorkSelectionParams)
 	// 后台作品详情 (侧板)
 	// (GET /api/v2/admin/works/{mediaType}/{mediaId})
 	GetAdminWork(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64)
+	// 改一部作品的资料与标签
+	// (PATCH /api/v2/admin/works/{mediaType}/{mediaId})
+	SaveAdminWork(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64)
+	// 改一部作品的表单
+	// (GET /api/v2/admin/works/{mediaType}/{mediaId}/form)
+	GetAdminWorkForm(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64)
 	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
 	// (GET /api/v2/browse/album/artists)
 	ListAlbumArtists(w http.ResponseWriter, r *http.Request, params ListAlbumArtistsParams)
@@ -6547,6 +6967,163 @@ func (siw *ServerInterfaceWrapper) ListAdminWorks(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// SaveAdminWorks operation middleware
+func (siw *ServerInterfaceWrapper) SaveAdminWorks(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveAdminWorks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminBulkForm operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminBulkForm(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminBulkForm(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminWorkSelection operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminWorkSelection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminWorkSelectionParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "missing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "missing", r.URL.Query(), &params.Missing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "missing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "missing", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "watched" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "watched", r.URL.Query(), &params.Watched, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "watched"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "watched", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminWorkSelection(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAdminWork operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminWork(w http.ResponseWriter, r *http.Request) {
 
@@ -6579,6 +7156,88 @@ func (siw *ServerInterfaceWrapper) GetAdminWork(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminWork(w, r, mediaType, mediaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveAdminWork operation middleware
+func (siw *ServerInterfaceWrapper) SaveAdminWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", r.PathValue("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveAdminWork(w, r, mediaType, mediaId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminWorkForm operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminWorkForm(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", r.PathValue("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminWorkForm(w, r, mediaType, mediaId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9973,7 +10632,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/users/{userId}/status", wrapper.UpdateUserStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/watch-report", wrapper.GetAdminWatchReport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/works", wrapper.ListAdminWorks)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v2/admin/works", wrapper.SaveAdminWorks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v2/admin/works/bulk-form", wrapper.GetAdminBulkForm)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/works/selection", wrapper.ListAdminWorkSelection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/works/{mediaType}/{mediaId}", wrapper.GetAdminWork)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v2/admin/works/{mediaType}/{mediaId}", wrapper.SaveAdminWork)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/works/{mediaType}/{mediaId}/form", wrapper.GetAdminWorkForm)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/artists", wrapper.ListAlbumArtists)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/{id}/related", wrapper.GetAlbumRelated)
@@ -10851,6 +11515,235 @@ func (response ListAdminWorksdefaultJSONResponse) VisitListAdminWorksResponse(w 
 	return err
 }
 
+type SaveAdminWorksRequestObject struct {
+	Body *SaveAdminWorksJSONRequestBody
+}
+
+type SaveAdminWorksResponseObject interface {
+	VisitSaveAdminWorksResponse(w http.ResponseWriter) error
+}
+
+type SaveAdminWorks200JSONResponse AdminSaveResult
+
+func (response SaveAdminWorks200JSONResponse) VisitSaveAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorks400JSONResponse struct{ ErrorJSONResponse }
+
+func (response SaveAdminWorks400JSONResponse) VisitSaveAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorks403JSONResponse Error
+
+func (response SaveAdminWorks403JSONResponse) VisitSaveAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorks409JSONResponse AdminEditConflict
+
+func (response SaveAdminWorks409JSONResponse) VisitSaveAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorks412JSONResponse Error
+
+func (response SaveAdminWorks412JSONResponse) VisitSaveAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SaveAdminWorksdefaultJSONResponse) VisitSaveAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminBulkFormRequestObject struct {
+	Body *GetAdminBulkFormJSONRequestBody
+}
+
+type GetAdminBulkFormResponseObject interface {
+	VisitGetAdminBulkFormResponse(w http.ResponseWriter) error
+}
+
+type GetAdminBulkForm200JSONResponse AdminBulkForm
+
+func (response GetAdminBulkForm200JSONResponse) VisitGetAdminBulkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminBulkForm400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminBulkForm400JSONResponse) VisitGetAdminBulkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminBulkForm403JSONResponse Error
+
+func (response GetAdminBulkForm403JSONResponse) VisitGetAdminBulkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminBulkFormdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminBulkFormdefaultJSONResponse) VisitGetAdminBulkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorkSelectionRequestObject struct {
+	Params ListAdminWorkSelectionParams
+}
+
+type ListAdminWorkSelectionResponseObject interface {
+	VisitListAdminWorkSelectionResponse(w http.ResponseWriter) error
+}
+
+type ListAdminWorkSelection200JSONResponse AdminWorkSelection
+
+func (response ListAdminWorkSelection200JSONResponse) VisitListAdminWorkSelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorkSelection400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminWorkSelection400JSONResponse) VisitListAdminWorkSelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorkSelection403JSONResponse Error
+
+func (response ListAdminWorkSelection403JSONResponse) VisitListAdminWorkSelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorkSelectiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminWorkSelectiondefaultJSONResponse) VisitListAdminWorkSelectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAdminWorkRequestObject struct {
 	MediaType MediaType `json:"mediaType"`
 	MediaId   int64     `json:"mediaId"`
@@ -10922,6 +11815,199 @@ type GetAdminWorkdefaultJSONResponse struct {
 }
 
 func (response GetAdminWorkdefaultJSONResponse) VisitGetAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorkRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	MediaId   int64     `json:"mediaId"`
+	Body      *SaveAdminWorkJSONRequestBody
+}
+
+type SaveAdminWorkResponseObject interface {
+	VisitSaveAdminWorkResponse(w http.ResponseWriter) error
+}
+
+type SaveAdminWork200JSONResponse AdminSaveResult
+
+func (response SaveAdminWork200JSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWork400JSONResponse struct{ ErrorJSONResponse }
+
+func (response SaveAdminWork400JSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWork403JSONResponse Error
+
+func (response SaveAdminWork403JSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWork404JSONResponse Error
+
+func (response SaveAdminWork404JSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWork409JSONResponse AdminEditConflict
+
+func (response SaveAdminWork409JSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWork412JSONResponse Error
+
+func (response SaveAdminWork412JSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveAdminWorkdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SaveAdminWorkdefaultJSONResponse) VisitSaveAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkFormRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	MediaId   int64     `json:"mediaId"`
+}
+
+type GetAdminWorkFormResponseObject interface {
+	VisitGetAdminWorkFormResponse(w http.ResponseWriter) error
+}
+
+type GetAdminWorkForm200JSONResponse AdminWorkForm
+
+func (response GetAdminWorkForm200JSONResponse) VisitGetAdminWorkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkForm400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminWorkForm400JSONResponse) VisitGetAdminWorkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkForm403JSONResponse Error
+
+func (response GetAdminWorkForm403JSONResponse) VisitGetAdminWorkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkForm404JSONResponse Error
+
+func (response GetAdminWorkForm404JSONResponse) VisitGetAdminWorkFormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkFormdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminWorkFormdefaultJSONResponse) VisitGetAdminWorkFormResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14082,9 +15168,24 @@ type StrictServerInterface interface {
 	// 后台作品页
 	// (GET /api/v2/admin/works)
 	ListAdminWorks(ctx context.Context, request ListAdminWorksRequestObject) (ListAdminWorksResponseObject, error)
+	// 给同一类的一批作品加标签、去标签、填一个字段
+	// (PATCH /api/v2/admin/works)
+	SaveAdminWorks(ctx context.Context, request SaveAdminWorksRequestObject) (SaveAdminWorksResponseObject, error)
+	// 批量改的表单 (只读; 编号多, 所以用 POST)
+	// (POST /api/v2/admin/works/bulk-form)
+	GetAdminBulkForm(ctx context.Context, request GetAdminBulkFormRequestObject) (GetAdminBulkFormResponseObject, error)
+	// 作品页符合条件的全部作品 (选中全部 / 逐个补资料)
+	// (GET /api/v2/admin/works/selection)
+	ListAdminWorkSelection(ctx context.Context, request ListAdminWorkSelectionRequestObject) (ListAdminWorkSelectionResponseObject, error)
 	// 后台作品详情 (侧板)
 	// (GET /api/v2/admin/works/{mediaType}/{mediaId})
 	GetAdminWork(ctx context.Context, request GetAdminWorkRequestObject) (GetAdminWorkResponseObject, error)
+	// 改一部作品的资料与标签
+	// (PATCH /api/v2/admin/works/{mediaType}/{mediaId})
+	SaveAdminWork(ctx context.Context, request SaveAdminWorkRequestObject) (SaveAdminWorkResponseObject, error)
+	// 改一部作品的表单
+	// (GET /api/v2/admin/works/{mediaType}/{mediaId}/form)
+	GetAdminWorkForm(ctx context.Context, request GetAdminWorkFormRequestObject) (GetAdminWorkFormResponseObject, error)
 	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
 	// (GET /api/v2/browse/album/artists)
 	ListAlbumArtists(ctx context.Context, request ListAlbumArtistsRequestObject) (ListAlbumArtistsResponseObject, error)
@@ -14642,6 +15743,94 @@ func (sh *strictHandler) ListAdminWorks(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// SaveAdminWorks operation middleware
+func (sh *strictHandler) SaveAdminWorks(w http.ResponseWriter, r *http.Request) {
+	var request SaveAdminWorksRequestObject
+
+	var body SaveAdminWorksJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveAdminWorks(ctx, request.(SaveAdminWorksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveAdminWorks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveAdminWorksResponseObject); ok {
+		if err := validResponse.VisitSaveAdminWorksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminBulkForm operation middleware
+func (sh *strictHandler) GetAdminBulkForm(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminBulkFormRequestObject
+
+	var body GetAdminBulkFormJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminBulkForm(ctx, request.(GetAdminBulkFormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminBulkForm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminBulkFormResponseObject); ok {
+		if err := validResponse.VisitGetAdminBulkFormResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminWorkSelection operation middleware
+func (sh *strictHandler) ListAdminWorkSelection(w http.ResponseWriter, r *http.Request, params ListAdminWorkSelectionParams) {
+	var request ListAdminWorkSelectionRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminWorkSelection(ctx, request.(ListAdminWorkSelectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminWorkSelection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminWorkSelectionResponseObject); ok {
+		if err := validResponse.VisitListAdminWorkSelectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAdminWork operation middleware
 func (sh *strictHandler) GetAdminWork(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64) {
 	var request GetAdminWorkRequestObject
@@ -14662,6 +15851,67 @@ func (sh *strictHandler) GetAdminWork(w http.ResponseWriter, r *http.Request, me
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminWorkResponseObject); ok {
 		if err := validResponse.VisitGetAdminWorkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveAdminWork operation middleware
+func (sh *strictHandler) SaveAdminWork(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64) {
+	var request SaveAdminWorkRequestObject
+
+	request.MediaType = mediaType
+	request.MediaId = mediaId
+
+	var body SaveAdminWorkJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveAdminWork(ctx, request.(SaveAdminWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveAdminWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveAdminWorkResponseObject); ok {
+		if err := validResponse.VisitSaveAdminWorkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminWorkForm operation middleware
+func (sh *strictHandler) GetAdminWorkForm(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64) {
+	var request GetAdminWorkFormRequestObject
+
+	request.MediaType = mediaType
+	request.MediaId = mediaId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminWorkForm(ctx, request.(GetAdminWorkFormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminWorkForm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminWorkFormResponseObject); ok {
+		if err := validResponse.VisitGetAdminWorkFormResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

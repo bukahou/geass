@@ -2,8 +2,8 @@
 //
 // 跟其余六个服务的差异:
 //   - 端口 9006
-//   - 直连 TiDB, 不调任何领域服务; 别人的表只读, 写的只有画质标记与操作记录
-//   - 额外连 media 的 Redis (清缓存/看状态), 连不上则降级 —— 分析功能不受影响
+//   - 直连 TiDB, 不调任何领域服务; 写的只有作品资料与标签、画质标记、操作记录, 其余的表只读
+//   - 额外连 media 的 Redis (改完资料后清缓存 / 看状态), 连不上则降级 —— 其余功能不受影响
 package main
 
 import (
@@ -73,7 +73,7 @@ func run() int {
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	admin.Register(mux, gormDB, mediaCache, cacheEnabled, cfg.MediaCDNBaseURL)
+	admin.Register(mux, gormDB, mediaCache, cacheEnabled, cfg.CacheTTL, cfg.MediaCDNBaseURL)
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

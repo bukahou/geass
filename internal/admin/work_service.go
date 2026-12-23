@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -84,40 +85,72 @@ func (s *WorkService) WorksTotal(ctx context.Context) (int64, error) {
 	return total, nil
 }
 
+// resolvedQuery 核对过的条件: scope = 范围里的全部类型, selected = 真正要列的类型, tag = 按哪个标签筛。
+type resolvedQuery struct {
+	scope, selected []mediaTable
+	filter          WorkFilter
+	tag             *TagRow
+}
+
+func (s *WorkService) resolveQuery(ctx context.Context, q WorkQuery) (resolvedQuery, error) {
+	out := resolvedQuery{filter: q.Filter}
+	var err error
+	if out.scope, out.selected, err = resolveWorkTypes(q.ScopeTypes, q.MediaType); err != nil {
+		return resolvedQuery{}, err
+	}
+	if q.Filter.Missing != "" && q.Filter.MissingAny {
+		return resolvedQuery{}, invalidQueryError("「缺某一项」与「缺任意一项」只能选一个")
+	}
+	out.filter.Keyword = strings.TrimSpace(q.Filter.Keyword)
+	if utf8.RuneCountInString(out.filter.Keyword) > keywordMaxLength {
+		return resolvedQuery{}, invalidQueryError(fmt.Sprintf("搜索词太长, 最多 %d 个字", keywordMaxLength))
+	}
+	if q.Filter.TagID != 0 {
+		if out.tag, err = s.findTag(ctx, q.MediaType, q.Filter.TagID); err != nil {
+			return resolvedQuery{}, err
+		}
+	}
+	return out, nil
+}
+
+// Selection 符合条件的全部作品, 与作品页一页页翻过去的次序相同 (Page 不看)。
+func (s *WorkService) Selection(ctx context.Context, q WorkQuery) ([]workRef, error) {
+	r, err := s.resolveQuery(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.repo.ListWorks(ctx, r.selected, r.filter, q.Sort, math.MaxInt32, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]workRef, len(rows))
+	for i, row := range rows {
+		out[i] = workRef{MediaType: row.MediaType, ID: row.ID}
+	}
+	return out, nil
+}
+
 // ListWorks 作品页。条件不成立报 invalidQueryError; 页码超过最后一页时 Works 为空。
 func (s *WorkService) ListWorks(ctx context.Context, q WorkQuery) (WorkPage, error) {
-	scope, selected, err := resolveWorkTypes(q.ScopeTypes, q.MediaType)
+	r, err := s.resolveQuery(ctx, q)
 	if err != nil {
 		return WorkPage{}, err
 	}
 	if q.Page < 1 {
 		return WorkPage{}, invalidQueryError("页码从 1 开始")
 	}
-	if q.Filter.Missing != "" && q.Filter.MissingAny {
-		return WorkPage{}, invalidQueryError("「缺某一项」与「缺任意一项」只能选一个")
-	}
-	q.Filter.Keyword = strings.TrimSpace(q.Filter.Keyword)
-	if utf8.RuneCountInString(q.Filter.Keyword) > keywordMaxLength {
-		return WorkPage{}, invalidQueryError(fmt.Sprintf("搜索词太长, 最多 %d 个字", keywordMaxLength))
-	}
-
-	out := WorkPage{GeneratedAt: s.now()}
-	if q.Filter.TagID != 0 {
-		if out.Tag, err = s.findTag(ctx, q.MediaType, q.Filter.TagID); err != nil {
-			return WorkPage{}, err
-		}
-	}
+	out := WorkPage{GeneratedAt: s.now(), Tag: r.tag}
 	var (
 		rows   []WorkRow
 		counts []WorkTypeCount
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) {
-		rows, err = s.repo.ListWorks(gctx, selected, q.Filter, q.Sort, workPageSize, (int(q.Page)-1)*workPageSize)
+		rows, err = s.repo.ListWorks(gctx, r.selected, r.filter, q.Sort, workPageSize, (int(q.Page)-1)*workPageSize)
 		return err
 	})
 	g.Go(func() (err error) {
-		counts, err = s.repo.CountWorks(gctx, scope, q.MediaType, q.Filter)
+		counts, err = s.repo.CountWorks(gctx, r.scope, q.MediaType, r.filter)
 		return err
 	})
 	if err := g.Wait(); err != nil {
@@ -132,7 +165,7 @@ func (s *WorkService) ListWorks(ctx context.Context, q WorkQuery) (WorkPage, err
 		out.Works = append(out.Works, s.toWork(row))
 	}
 	if q.Filter.Watched != nil {
-		for _, t := range selected {
+		for _, t := range r.selected {
 			if !t.InHistory {
 				out.Unrecorded = append(out.Unrecorded, t.Type)
 			}
@@ -188,11 +221,11 @@ func (s *WorkService) findTag(ctx context.Context, mediaType string, id int64) (
 }
 
 // worksByRef 点名的作品在列表里的那一行; 不在片库的没有。
-func (s *WorkService) worksByRef(ctx context.Context, works []workQuality) (map[workRef]Work, error) {
-	if len(works) == 0 {
+func (s *WorkService) worksByRef(ctx context.Context, refs []workRef) (map[workRef]Work, error) {
+	if len(refs) == 0 {
 		return nil, nil
 	}
-	rows, err := s.repo.ListWorks(ctx, mediaTables, WorkFilter{Only: idsByType(qualityRefs(works))}, sortAddedAt, len(works), 0)
+	rows, err := s.repo.ListWorks(ctx, mediaTables, WorkFilter{Only: idsByType(refs)}, sortAddedAt, len(refs), 0)
 	if err != nil {
 		return nil, err
 	}
@@ -274,8 +307,8 @@ func workFacts(t mediaTable, rows WorkDetailRows) []WorkFact {
 		if value == "" {
 			continue
 		}
-		if name, ok := f.Names[value]; ok {
-			value = name
+		if f.Display != nil {
+			value = f.Display(value)
 		}
 		if f.Unit != "" {
 			value += " " + f.Unit

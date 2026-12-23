@@ -15,6 +15,7 @@ func toWorkPage(m *adminv1.ListWorksResponse, view workView) (api.AdminWorkPage,
 		Total: m.GetTotal(), Page: view.page, PageSize: m.GetPageSize(), PageCount: m.GetPageCount(),
 		TypeCounts:      make([]api.AdminTypeCount, 0, len(m.GetTypeCounts())),
 		UnrecordedTypes: contractTypes(m.GetUnrecordedTypes()),
+		EditLimit:       m.GetEditLimit(),
 		Items:           make([]api.AdminWork, 0, len(m.GetWorks())),
 	}
 	for _, c := range m.GetTypeCounts() {

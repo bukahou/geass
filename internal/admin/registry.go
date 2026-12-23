@@ -42,6 +42,8 @@ type mediaTable struct {
 	// false = datetime 列, 存的是 UTC 墙上时间 (入库脚本的会话不设时区), 读出后要经 gormdb.DatetimeUTC 重新解读,
 	// 否则按连接串的 loc=Asia/Tokyo 解释会早 9 小时。只有 drama 是 timestamp (information_schema.columns.data_type 核实)。
 	CreatedAtIsTimestamp bool
+	// BulkFillLimit: 一次最多给多少部填字段; 0 = 与 workEditLimit 相同。
+	BulkFillLimit int
 	// Quality: 画质的数字从哪里取; 零值 = 这一类不看画质 (音乐)。
 	Quality qualitySource
 }
@@ -84,8 +86,9 @@ var mediaTables = []mediaTable{
 	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败); 没有查询缓存, CacheResource 留空
 	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", DescCol: "description", DateCol: "release_date"},
 	// 音声没有封面、没有发行日期, media 也不缓存它的查询 (CacheResource 留空, 按类型清时拒绝)。
-	// 喊麦不补标签与简介, 不算缺
-	{Type: "voice", Table: "voice", TitleCol: "title", InHistory: true, DescCol: "description", GapExempt: "m.voice_type = 'hanmai'", TagTable: "voice_tags", TagFK: "voice_id", TagType: "voice",
+	// 喊麦不补标签与简介, 不算缺。
+	// 一行里存着几十 KB 的音频指纹, 改任何一列都要把整行重写: 一次改太多会超过单条语句的时限
+	{Type: "voice", Table: "voice", TitleCol: "title", InHistory: true, DescCol: "description", GapExempt: "m.voice_type = 'hanmai'", TagTable: "voice_tags", TagFK: "voice_id", TagType: "voice", BulkFillLimit: 200,
 		Quality: qualitySource{Kind: qualityAudio, BitrateCol: "source_bitrate_k", DurationCol: "duration_sec"}},
 }
 

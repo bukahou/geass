@@ -1,4 +1,4 @@
-// AdminService 是管理后台的专属后端 (报表 / 画质标记 / 运维)。
+// AdminService 是管理后台的专属后端 (报表 / 改资料 / 画质标记 / 运维)。
 //
 // 业务定位:
 //   - 分析天然是跨域 JOIN (tags × anime_tags × history), 用 RPC 边界切分析查询
@@ -8,8 +8,8 @@
 //     schema 早已是跨消费者的共享契约。admin 是第三个消费者
 //
 // 安全边界:
-//   - 别的服务的表只读; 写的只有 media_issues (画质标记) 与 admin_operations (操作记录)。
-//     这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
+//   - 写的只有: 九张媒体表里可以改的资料列与它们的标签关联表 (改资料), media_issues (画质标记), admin_operations (操作记录);
+//     其余的表只读。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
 //   - 每次写库都在同一个事务里记一条 admin_operations; 操作人取自网关注入的身份, 不看请求体
 //   - PurgeMediaCache 写的是 Redis (复用 pkg/cache 的 key 约定)
 //   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
@@ -101,6 +101,19 @@ const (
 	// AdminServiceSetQualityMarksProcedure is the fully-qualified name of the AdminService's
 	// SetQualityMarks RPC.
 	AdminServiceSetQualityMarksProcedure = "/admin.v1.AdminService/SetQualityMarks"
+	// AdminServiceListWorkSelectionProcedure is the fully-qualified name of the AdminService's
+	// ListWorkSelection RPC.
+	AdminServiceListWorkSelectionProcedure = "/admin.v1.AdminService/ListWorkSelection"
+	// AdminServiceGetWorkFormProcedure is the fully-qualified name of the AdminService's GetWorkForm
+	// RPC.
+	AdminServiceGetWorkFormProcedure = "/admin.v1.AdminService/GetWorkForm"
+	// AdminServiceSaveWorkProcedure is the fully-qualified name of the AdminService's SaveWork RPC.
+	AdminServiceSaveWorkProcedure = "/admin.v1.AdminService/SaveWork"
+	// AdminServiceGetBulkFormProcedure is the fully-qualified name of the AdminService's GetBulkForm
+	// RPC.
+	AdminServiceGetBulkFormProcedure = "/admin.v1.AdminService/GetBulkForm"
+	// AdminServiceSaveWorksProcedure is the fully-qualified name of the AdminService's SaveWorks RPC.
+	AdminServiceSaveWorksProcedure = "/admin.v1.AdminService/SaveWorks"
 )
 
 // AdminServiceClient is a client for the admin.v1.AdminService service.
@@ -123,6 +136,11 @@ type AdminServiceClient interface {
 	ListQuality(context.Context, *connect.Request[v1.ListQualityRequest]) (*connect.Response[v1.ListQualityResponse], error)
 	ListQualitySelection(context.Context, *connect.Request[v1.ListQualitySelectionRequest]) (*connect.Response[v1.ListQualitySelectionResponse], error)
 	SetQualityMarks(context.Context, *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error)
+	ListWorkSelection(context.Context, *connect.Request[v1.ListWorkSelectionRequest]) (*connect.Response[v1.ListWorkSelectionResponse], error)
+	GetWorkForm(context.Context, *connect.Request[v1.GetWorkFormRequest]) (*connect.Response[v1.GetWorkFormResponse], error)
+	SaveWork(context.Context, *connect.Request[v1.SaveWorkRequest]) (*connect.Response[v1.SaveWorkResponse], error)
+	GetBulkForm(context.Context, *connect.Request[v1.GetBulkFormRequest]) (*connect.Response[v1.GetBulkFormResponse], error)
+	SaveWorks(context.Context, *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the admin.v1.AdminService service. By default, it
@@ -238,6 +256,36 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("SetQualityMarks")),
 			connect.WithClientOptions(opts...),
 		),
+		listWorkSelection: connect.NewClient[v1.ListWorkSelectionRequest, v1.ListWorkSelectionResponse](
+			httpClient,
+			baseURL+AdminServiceListWorkSelectionProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListWorkSelection")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorkForm: connect.NewClient[v1.GetWorkFormRequest, v1.GetWorkFormResponse](
+			httpClient,
+			baseURL+AdminServiceGetWorkFormProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetWorkForm")),
+			connect.WithClientOptions(opts...),
+		),
+		saveWork: connect.NewClient[v1.SaveWorkRequest, v1.SaveWorkResponse](
+			httpClient,
+			baseURL+AdminServiceSaveWorkProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SaveWork")),
+			connect.WithClientOptions(opts...),
+		),
+		getBulkForm: connect.NewClient[v1.GetBulkFormRequest, v1.GetBulkFormResponse](
+			httpClient,
+			baseURL+AdminServiceGetBulkFormProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetBulkForm")),
+			connect.WithClientOptions(opts...),
+		),
+		saveWorks: connect.NewClient[v1.SaveWorksRequest, v1.SaveWorksResponse](
+			httpClient,
+			baseURL+AdminServiceSaveWorksProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SaveWorks")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -260,6 +308,11 @@ type adminServiceClient struct {
 	listQuality          *connect.Client[v1.ListQualityRequest, v1.ListQualityResponse]
 	listQualitySelection *connect.Client[v1.ListQualitySelectionRequest, v1.ListQualitySelectionResponse]
 	setQualityMarks      *connect.Client[v1.SetQualityMarksRequest, v1.SetQualityMarksResponse]
+	listWorkSelection    *connect.Client[v1.ListWorkSelectionRequest, v1.ListWorkSelectionResponse]
+	getWorkForm          *connect.Client[v1.GetWorkFormRequest, v1.GetWorkFormResponse]
+	saveWork             *connect.Client[v1.SaveWorkRequest, v1.SaveWorkResponse]
+	getBulkForm          *connect.Client[v1.GetBulkFormRequest, v1.GetBulkFormResponse]
+	saveWorks            *connect.Client[v1.SaveWorksRequest, v1.SaveWorksResponse]
 }
 
 // GetDashboard calls admin.v1.AdminService.GetDashboard.
@@ -347,6 +400,31 @@ func (c *adminServiceClient) SetQualityMarks(ctx context.Context, req *connect.R
 	return c.setQualityMarks.CallUnary(ctx, req)
 }
 
+// ListWorkSelection calls admin.v1.AdminService.ListWorkSelection.
+func (c *adminServiceClient) ListWorkSelection(ctx context.Context, req *connect.Request[v1.ListWorkSelectionRequest]) (*connect.Response[v1.ListWorkSelectionResponse], error) {
+	return c.listWorkSelection.CallUnary(ctx, req)
+}
+
+// GetWorkForm calls admin.v1.AdminService.GetWorkForm.
+func (c *adminServiceClient) GetWorkForm(ctx context.Context, req *connect.Request[v1.GetWorkFormRequest]) (*connect.Response[v1.GetWorkFormResponse], error) {
+	return c.getWorkForm.CallUnary(ctx, req)
+}
+
+// SaveWork calls admin.v1.AdminService.SaveWork.
+func (c *adminServiceClient) SaveWork(ctx context.Context, req *connect.Request[v1.SaveWorkRequest]) (*connect.Response[v1.SaveWorkResponse], error) {
+	return c.saveWork.CallUnary(ctx, req)
+}
+
+// GetBulkForm calls admin.v1.AdminService.GetBulkForm.
+func (c *adminServiceClient) GetBulkForm(ctx context.Context, req *connect.Request[v1.GetBulkFormRequest]) (*connect.Response[v1.GetBulkFormResponse], error) {
+	return c.getBulkForm.CallUnary(ctx, req)
+}
+
+// SaveWorks calls admin.v1.AdminService.SaveWorks.
+func (c *adminServiceClient) SaveWorks(ctx context.Context, req *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error) {
+	return c.saveWorks.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the admin.v1.AdminService service.
 type AdminServiceHandler interface {
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
@@ -367,6 +445,11 @@ type AdminServiceHandler interface {
 	ListQuality(context.Context, *connect.Request[v1.ListQualityRequest]) (*connect.Response[v1.ListQualityResponse], error)
 	ListQualitySelection(context.Context, *connect.Request[v1.ListQualitySelectionRequest]) (*connect.Response[v1.ListQualitySelectionResponse], error)
 	SetQualityMarks(context.Context, *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error)
+	ListWorkSelection(context.Context, *connect.Request[v1.ListWorkSelectionRequest]) (*connect.Response[v1.ListWorkSelectionResponse], error)
+	GetWorkForm(context.Context, *connect.Request[v1.GetWorkFormRequest]) (*connect.Response[v1.GetWorkFormResponse], error)
+	SaveWork(context.Context, *connect.Request[v1.SaveWorkRequest]) (*connect.Response[v1.SaveWorkResponse], error)
+	GetBulkForm(context.Context, *connect.Request[v1.GetBulkFormRequest]) (*connect.Response[v1.GetBulkFormResponse], error)
+	SaveWorks(context.Context, *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -478,6 +561,36 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("SetQualityMarks")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceListWorkSelectionHandler := connect.NewUnaryHandler(
+		AdminServiceListWorkSelectionProcedure,
+		svc.ListWorkSelection,
+		connect.WithSchema(adminServiceMethods.ByName("ListWorkSelection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetWorkFormHandler := connect.NewUnaryHandler(
+		AdminServiceGetWorkFormProcedure,
+		svc.GetWorkForm,
+		connect.WithSchema(adminServiceMethods.ByName("GetWorkForm")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSaveWorkHandler := connect.NewUnaryHandler(
+		AdminServiceSaveWorkProcedure,
+		svc.SaveWork,
+		connect.WithSchema(adminServiceMethods.ByName("SaveWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetBulkFormHandler := connect.NewUnaryHandler(
+		AdminServiceGetBulkFormProcedure,
+		svc.GetBulkForm,
+		connect.WithSchema(adminServiceMethods.ByName("GetBulkForm")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSaveWorksHandler := connect.NewUnaryHandler(
+		AdminServiceSaveWorksProcedure,
+		svc.SaveWorks,
+		connect.WithSchema(adminServiceMethods.ByName("SaveWorks")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/admin.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceGetDashboardProcedure:
@@ -514,6 +627,16 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceListQualitySelectionHandler.ServeHTTP(w, r)
 		case AdminServiceSetQualityMarksProcedure:
 			adminServiceSetQualityMarksHandler.ServeHTTP(w, r)
+		case AdminServiceListWorkSelectionProcedure:
+			adminServiceListWorkSelectionHandler.ServeHTTP(w, r)
+		case AdminServiceGetWorkFormProcedure:
+			adminServiceGetWorkFormHandler.ServeHTTP(w, r)
+		case AdminServiceSaveWorkProcedure:
+			adminServiceSaveWorkHandler.ServeHTTP(w, r)
+		case AdminServiceGetBulkFormProcedure:
+			adminServiceGetBulkFormHandler.ServeHTTP(w, r)
+		case AdminServiceSaveWorksProcedure:
+			adminServiceSaveWorksHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -589,4 +712,24 @@ func (UnimplementedAdminServiceHandler) ListQualitySelection(context.Context, *c
 
 func (UnimplementedAdminServiceHandler) SetQualityMarks(context.Context, *connect.Request[v1.SetQualityMarksRequest]) (*connect.Response[v1.SetQualityMarksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.SetQualityMarks is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListWorkSelection(context.Context, *connect.Request[v1.ListWorkSelectionRequest]) (*connect.Response[v1.ListWorkSelectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListWorkSelection is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetWorkForm(context.Context, *connect.Request[v1.GetWorkFormRequest]) (*connect.Response[v1.GetWorkFormResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetWorkForm is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SaveWork(context.Context, *connect.Request[v1.SaveWorkRequest]) (*connect.Response[v1.SaveWorkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.SaveWork is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetBulkForm(context.Context, *connect.Request[v1.GetBulkFormRequest]) (*connect.Response[v1.GetBulkFormResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetBulkForm is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SaveWorks(context.Context, *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.SaveWorks is not implemented"))
 }

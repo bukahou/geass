@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/bukahou/geass/pkg/cache"
@@ -35,10 +36,12 @@ type Service struct {
 	// 配了但此刻连不上由每次操作的错误体现 (客户端在后台重连, 恢复后无需重启)。
 	cache        cache.Cache
 	cacheEnabled bool
+	// cacheTTL: media 服务的查询缓存存多久
+	cacheTTL time.Duration
 }
 
-func NewService(repo *Repository, c cache.Cache, cacheEnabled bool) *Service {
-	return &Service{repo: repo, cache: c, cacheEnabled: cacheEnabled}
+func NewService(repo *Repository, c cache.Cache, cacheEnabled bool, cacheTTL time.Duration) *Service {
+	return &Service{repo: repo, cache: c, cacheEnabled: cacheEnabled, cacheTTL: cacheTTL}
 }
 
 // ---- 总览 ----
@@ -202,6 +205,25 @@ func (s *Service) PurgeMediaCache(ctx context.Context, resource string) (int64, 
 		total += int64(n)
 	}
 	return total, nil
+}
+
+// cachePurgeLimit 改完资料后清缓存最多等多久: 资料已经存上了, 不能让人一直等着 Redis。
+const cachePurgeLimit = 3 * time.Second
+
+// RefreshMediaCache 实现 mediaCacheRefresher。
+// 没配 Redis 时 media 也没有缓存 (两个服务看同一个变量), 没有要清的; 没有查询缓存的类型 (音乐、音声) 同理。
+func (s *Service) RefreshMediaCache(ctx context.Context, t mediaTable) time.Duration {
+	if !s.cacheEnabled || t.CacheResource == "" {
+		return 0
+	}
+	// 资料已经提交: 就算这时浏览器走了, 也要把缓存清完
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cachePurgeLimit)
+	defer cancel()
+	if _, err := s.PurgeMediaCache(ctx, t.Type); err != nil {
+		slog.WarnContext(ctx, "资料已保存, 但主站的查询缓存没清掉, 要等它自己过期", "media_type", t.Type, "stale_for", s.cacheTTL, "err", err)
+		return s.cacheTTL
+	}
+	return 0
 }
 
 // clamp: <=0 取默认, 超上限截断。
