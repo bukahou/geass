@@ -102,6 +102,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnimePage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/anime/used-years:
     post:
@@ -197,6 +198,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DramaPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/drama/used-years:
     post:
@@ -291,6 +293,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AvPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/av/detail:
     post:
@@ -361,6 +364,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UraAnimePage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/uraanime/used-years:
     post:
@@ -462,6 +466,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ThreedPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/threed/used-tags:
     post:
@@ -584,6 +589,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClipPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/clip/used-tags:
     post:
@@ -775,6 +781,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MoviePage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/movie/used-tags:
     post:
@@ -1649,6 +1656,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: |
+        搜得太频繁: 同一个人 (没登录的按来源 IP) 在短时间里搜得太多。只算带关键词的请求, 普通浏览不受影响。
+        code 固定为 too_many_requests, message 可以直接显示给用户。
+        客户端: 保留已经显示的结果, 过 Retry-After 秒再让用户重试; ⛔ 不自动连着重试。
+      headers:
+        Retry-After:
+          description: 过几秒可以再试
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
     # ---- admin console (管理后台, 下游 = admin 服务) ----
@@ -1933,7 +1952,7 @@ components:
         studio:   { type: string, description: 制作公司 模糊 }
         season:   { type: string, description: "季度 精确 (如 2025秋)" }
         year:     { type: string, description: "年份 (season 前缀, 如 2025)" }
-        keyword:  { type: string, description: title 多列模糊 }
+        keyword:  { type: string, maxLength: 200, description: title 多列模糊 }
         order:    { type: string, enum: [view, favorite, release, rating], description: 排序维度 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
@@ -2013,7 +2032,7 @@ components:
         actress:  { type: string, description: 演员 模糊 }
         maker:    { type: string, description: 厂牌 模糊 }
         year:     { type: string, description: 年份 精确 }
-        keyword:  { type: string, description: code/title/actress 多列模糊 }
+        keyword:  { type: string, maxLength: 200, description: code/title/actress 多列模糊 }
         order:    { type: string, enum: [view, favorite, release] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
@@ -2504,7 +2523,7 @@ components:
         series:   { type: string, description: 系列 模糊 }
         studio:   { type: string, description: 制作方 模糊 }
         year:     { type: string, description: 年份 精确 }
-        keyword:  { type: string, description: title_jp 模糊 }
+        keyword:  { type: string, maxLength: 200, description: title_jp 模糊 }
         order:    { type: string, enum: [view, favorite, release] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
@@ -2602,7 +2621,7 @@ components:
       type: object
       required: [keyword]
       properties:
-        keyword:  { type: string }
+        keyword:  { type: string, maxLength: 200 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 
@@ -2708,7 +2727,7 @@ components:
       type: object
       required: [keyword]
       properties:
-        keyword:  { type: string }
+        keyword:  { type: string, maxLength: 200 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 
@@ -2840,7 +2859,7 @@ components:
       type: object
       required: [keyword]
       properties:
-        keyword:  { type: string }
+        keyword:  { type: string, maxLength: 200 }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }
 
@@ -2943,7 +2962,7 @@ components:
         type:     { type: string, description: 类型 精确 }
         country:  { type: string, description: 国家代码 精确 }
         year:     { type: string, description: 年份 精确 }
-        keyword:  { type: string, description: title 多列模糊 }
+        keyword:  { type: string, maxLength: 200, description: title 多列模糊 }
         order:    { type: string, enum: [view, favorite, release, rating] }
         page:     { type: integer, format: int32 }
         pageSize: { type: integer, format: int32 }

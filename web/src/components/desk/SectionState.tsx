@@ -49,12 +49,12 @@ export function SectionEmpty({ children, title }: { children?: React.ReactNode; 
   );
 }
 
-export function SectionFailure({ onRetry }: { onRetry: () => void }) {
+export function SectionFailure({ onRetry, title, hint }: { onRetry: () => void; title?: string; hint?: string }) {
   const t = useTranslations("state");
   return (
     <div className={s.state} role="alert">
-      <b>{t("failed")}</b>
-      <span>{t("failedHint")}</span>
+      <b>{title ?? t("failed")}</b>
+      <span>{hint ?? t("failedHint")}</span>
       <Button size="sm" onClick={onRetry}>
         {t("retry")}
       </Button>

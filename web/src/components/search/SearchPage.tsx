@@ -14,7 +14,8 @@
  * ⭐ 权限、分组、组序都是后端给的; 前端不判断权限、不排序、不合并。
  * ⭐ 关键词与类型都在网址里: 可分享、可收藏、后退回到上一次搜索。
  * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应由 useSection 兜住, 不覆盖新状态。
- * ⚠️ 契约: q 长度 1–100, 超出的截断而不是让后端 400。
+ * ⚠️ 只收前 100 个字 (契约上限 200, 再长后端回 400), 超出的截断。
+ * ⚠️ 搜得太快被后端拦下 (429): 说清楚、留着已显示的结果, 不自动重试 (SearchTooFast)。
  */
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -22,16 +23,19 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
-import type { MediaType, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
+import { isTooManyRequests } from "@/api/core/error";
+import type { ActressCount, MediaType, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
 import { SectionEmpty, SectionFailure, ShelfRow, buttonClass, useInfiniteCards, useMediaTypeLabel, useSection } from "@/components/desk";
 import { PageHero } from "@/components/shell/PageHero";
 import { useCrumbs } from "@/components/shell/chrome";
 import { SongRows } from "@/components/music/SongRows";
 import { ActressHits } from "./ActressHits";
 import { ResultCards, ResultSkeleton } from "./ResultCards";
+import { SearchTooFast } from "./SearchTooFast";
 import s from "./Search.module.css";
 
 const MAX_Q = 100;
+type Found = { q: string; groups: SearchGroup[]; actresses?: ActressCount[] };
 /** 分组总览每组几条 (更多走「全部 ›」) */
 const PER_GROUP = 12;
 /** 单类型视图每页几条 (契约上限 20) */
@@ -57,6 +61,8 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
   const type = (params.get("type") || null) as MediaType | null;
   const [draft, setDraft] = useState(q);
   const [total, setTotal] = useState<number | null>(null);
+  // 最近一次搜到的 (总览按关键词重建, 所以记在外面): 换了词却被拦时接着显示它
+  const [latest, setLatest] = useState<Found | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // 本页自己上一次写进网址的词 —— 用来分辨网址的变化是"自己写的"还是"外部改的"
   const pushed = useRef(q);
@@ -118,32 +124,59 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
         {!q ? null : type ? (
           <TypeResults key={`${q}-${type}`} q={q} domain={domain} type={type} onTotal={setTotal} />
         ) : (
-          <Results key={q} q={q} domain={domain} onTotal={setTotal} />
+          <Results key={q} q={q} domain={domain} onTotal={setTotal} latest={latest} onFound={setLatest} />
         )}
       </div>
     </>
   );
 }
 
+interface ResultsProps {
+  q: string;
+  domain: ContentDomain;
+  onTotal: (n: number | null) => void;
+  latest: Found | null;
+  onFound: (found: Found | null) => void;
+}
+
 /** 分组总览: 每组前 PER_GROUP 条 + 该组命中总数 */
-function Results({ q, domain, onTotal }: { q: string; domain: ContentDomain; onTotal: (n: number | null) => void }) {
+function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
   const t = useTranslations("search");
-  const { state, reload } = useSection(async () => {
-    const r = await searchAll({ q, domain, limit: PER_GROUP });
-    return { groups: r?.groups ?? [], actresses: r?.actresses };
+  const { state, reload } = useSection(async (): Promise<Found | "tooFast"> => {
+    try {
+      const r = await searchAll({ q, domain, limit: PER_GROUP });
+      return { q, groups: (r?.groups ?? []).filter((g) => g.items.length > 0), actresses: r?.actresses };
+    } catch (e) {
+      if (isTooManyRequests(e)) return "tooFast";
+      throw e;
+    }
   });
-  const total = state.status === "loaded" ? state.data.groups.reduce((n, g) => n + g.total, 0) : null;
+  const found = state.status === "loaded" && state.data !== "tooFast" ? state.data : null;
+  const total = found ? found.groups.reduce((n, g) => n + g.total, 0) : null;
   useEffect(() => onTotal(total), [total, onTotal]);
+  useEffect(() => {
+    if (found) onFound(found.groups.length > 0 || found.actresses?.length ? found : null);
+  }, [found, onFound]);
   if (state.status === "loading")
     return (
-      <ShelfRow first title={" "} noArrows>
+      <ShelfRow first title={" "} noArrows>
         <ResultSkeleton mediaType="anime" />
       </ShelfRow>
     );
   if (state.status === "failed") return <SectionFailure onRetry={reload} />;
-  const groups = state.data.groups.filter((g) => g.items.length > 0);
-  const actresses = state.data.actresses;
-  if (groups.length === 0 && !actresses?.length) return <SectionEmpty title={t(domain === "private" ? "emptyPrivate" : "empty", { q })} />;
+  if (!found)
+    return (
+      <>
+        <SearchTooFast onRetry={reload} keptQ={latest?.q} />
+        {latest && <FoundGroups found={latest} />}
+      </>
+    );
+  if (found.groups.length === 0 && !found.actresses?.length) return <SectionEmpty title={t(domain === "private" ? "emptyPrivate" : "empty", { q })} />;
+  return <FoundGroups found={found} />;
+}
+
+function FoundGroups({ found: { q, groups, actresses } }: { found: Found }) {
+  const t = useTranslations("search");
   return (
     <>
       {actresses?.length ? (
@@ -179,8 +212,13 @@ function GroupSection({ q, group, first }: { q: string; group: SearchGroup; firs
 function TypeResults({ q, domain, type, onTotal }: { q: string; domain: ContentDomain; type: MediaType; onTotal: (n: number | null) => void }) {
   const t = useTranslations("search");
   const totalRef = useRef<number | null>(null);
+  const [tooFast, setTooFast] = useState(false);
   const { items, status, fetchNext } = useInfiniteCards(async (cursor?: string) => {
-    const g = (await searchAll({ q, domain, types: type, limit: PER_PAGE, cursor }))?.groups?.[0];
+    const result = await searchAll({ q, domain, types: type, limit: PER_PAGE, cursor }).catch((e) => {
+      setTooFast(isTooManyRequests(e));
+      throw e;
+    });
+    const g = result?.groups?.[0];
     if (totalRef.current === null) onTotal((totalRef.current = g?.total ?? 0));
     return { items: g?.items ?? [], nextCursor: g?.nextCursor };
   });
@@ -194,16 +232,18 @@ function TypeResults({ q, domain, type, onTotal }: { q: string; domain: ContentD
     return () => io.disconnect();
   }, [status, fetchNext]);
 
+  // 失败后列表停在原处, 点重试才接着取 (上面的滚动监听只在 idle 时开)
+  const failure = tooFast ? <SearchTooFast onRetry={fetchNext} /> : <SectionFailure onRetry={fetchNext} />;
   let body;
   if (status === "loading" && items.length === 0) body = type === "song" ? null : <ResultSkeleton mediaType={type} />;
-  else if (status === "failed" && items.length === 0) body = <SectionFailure onRetry={fetchNext} />;
+  else if (status === "failed" && items.length === 0) body = failure;
   else if (status === "done" && items.length === 0) body = <SectionEmpty title={t("empty", { q })} />;
   else body = type === "song" ? <SongRows songs={items} /> : <ResultCards cards={items} mediaType={type} />;
   return (
     <div className={s.typeBody}>
       {body}
       <div ref={sentinel} aria-hidden style={{ height: 1 }} />
-      {status === "failed" && items.length > 0 && <SectionFailure onRetry={fetchNext} />}
+      {status === "failed" && items.length > 0 && failure}
       {status === "loading" && items.length > 0 && <p className={s.note}>{t("searching")}</p>}
     </div>
   );

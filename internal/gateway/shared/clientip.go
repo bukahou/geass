@@ -47,7 +47,7 @@ func WithClientIP(ctx context.Context, r *http.Request) context.Context {
 //
 // 给不经过 strict 中间件的入口用 (第三方登录的回调挂在基础路由上, ctx 里没有解析结果)。
 func ClientIPOfRequest(ctx context.Context, r *http.Request) string {
-	ip, err := resolver.ClientIP(r)
+	ip, err := LookupClientIP(r)
 	if err != nil {
 		// ⚠️ WARN 而非 ERROR: 服务仍然可用, 但防护已降级。
 		// ⛔ 也不能只用 Debug —— 那样这次损失在生产上就是完全不可见的。
@@ -57,6 +57,9 @@ func ClientIPOfRequest(ctx context.Context, r *http.Request) string {
 	}
 	return ip
 }
+
+// LookupClientIP 按同一个策略解析来源 IP, 不记日志; 给解析失败时有自己处置的调用方用。
+func LookupClientIP(r *http.Request) (string, error) { return resolver.ClientIP(r) }
 
 // ClientIPFrom 取出 ctx 里的来源 IP。取不到返回空串。
 //

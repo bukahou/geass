@@ -31,6 +31,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/drama"
 	"github.com/bukahou/geass/internal/gateway/favorite"
 	"github.com/bukahou/geass/internal/gateway/history"
+	"github.com/bukahou/geass/internal/gateway/keywordguard"
 	"github.com/bukahou/geass/internal/gateway/movie"
 	"github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/internal/gateway/tag"
@@ -80,9 +81,11 @@ type bffServer struct {
 //
 // perms 用来在 ctx 里装权限解析器: v1 收藏 / 历史按调用者有没有 content:adult 决定门禁与列表范围。
 //
+// guard 是搜索的长度与频率守门, 与 v2 共用同一个 (次数算在一起)。
+//
 // 返回按完整路径模板注册了全部 v1 路由 (含手挂的第三方登录两条) 的 ServeMux ——
 // 上层还拿它查请求落在哪条模板上, 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
-func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, perms v2shared.PermissionSource, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
+func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav favoritev1connect.FavoriteServiceClient, hist historyv1connect.HistoryServiceClient, adminCli adminv1connect.AdminServiceClient, perms v2shared.PermissionSource, oidc *account.OIDCHandler, guard *keywordguard.Guard, logger *slog.Logger) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -137,7 +140,7 @@ func NewBFFHandler(media *client.MediaClients, user *client.UserClients, fav fav
 
 	strictSI := gatewayapi.NewStrictHandlerWithOptions(
 		srv,
-		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata(perms)},
+		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata(perms), guardKeyword(guard)},
 		gatewayapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  bindErr,
 			ResponseErrorHandlerFunc: respErr,
@@ -178,6 +181,18 @@ func forwardMetadata(perms v2shared.PermissionSource) gatewayapi.StrictMiddlewar
 	}
 }
 
+// guardKeyword 是 strict 中间件: 带关键词的请求先过 keywordguard, 被拒的不走到处理函数。
+func guardKeyword(guard *keywordguard.Guard) gatewayapi.StrictMiddlewareFunc {
+	return func(f gatewayapi.StrictHandlerFunc, _ string) gatewayapi.StrictHandlerFunc {
+		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+			if err := guard.Check(ctx, w, r, request); err != nil {
+				return nil, err
+			}
+			return f(ctx, w, r, request)
+		}
+	}
+}
+
 // mapConnectCode 把下游 connect.Code 映射成 (HTTP status, 对外错误码字符串)。
 func mapConnectCode(code connect.Code) (int, string) {
 	switch code {
@@ -196,7 +211,7 @@ func mapConnectCode(code connect.Code) (int, string) {
 	case connect.CodeAlreadyExists:
 		return http.StatusConflict, "already_exists"
 	case connect.CodeResourceExhausted:
-		// 429: 发码限流 (地址 3/10min + 60s 冷却, IP 20/h)。前端据此提示"稍后再试"。
+		// 429: 发码限流 (地址 3/10min + 60s 冷却, IP 20/h) 与搜索太频繁 (见 keywordguard)。前端据此提示"稍后再试"。
 		return http.StatusTooManyRequests, "too_many_requests"
 	case connect.CodeUnavailable:
 		return http.StatusServiceUnavailable, "unavailable"

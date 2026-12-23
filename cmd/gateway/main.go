@@ -21,6 +21,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
+	"github.com/bukahou/geass/internal/gateway/keywordguard"
 	"github.com/bukahou/geass/internal/gateway/middleware"
 	"github.com/bukahou/geass/internal/gateway/testroutes"
 	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
@@ -108,8 +109,12 @@ func run() int {
 	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件、v1 与 v2 BFF 共用一个
 	permissionClient := client.NewPermissionClient(userClients)
 
+	// 搜索的长度与频率守门: v1 与 v2 共用一个, 次数算在一起
+	keywordGuard := keywordguard.NewGuard(cfg.SearchPerMinute, cfg.SearchBurst)
+	slog.Info("搜索限流已装配", "per_minute", cfg.SearchPerMinute, "burst", cfg.SearchBurst)
+
 	// ---- 新路: 对外 REST BFF ----
-	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, permissionClient, oidcHandler, slog.Default())
+	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, permissionClient, oidcHandler, keywordGuard, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -172,7 +177,7 @@ func run() int {
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
-		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), slog.Default())
+		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), keywordGuard, slog.Default())
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
 	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
@@ -187,14 +192,14 @@ func run() int {
 	}
 
 	// ---- 启动 + 优雅关停 ----
-	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
+	// 最外层先设安全响应头 (下面任何一层回的响应都带), 再限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
 	limits := middleware.NewRequestLimits(cfg.MaxRequestBody, cfg.RequestTimeout)
 	slog.Info("请求限量已装配", "max_request_body", cfg.MaxRequestBody, "request_timeout", cfg.RequestTimeout.String())
 
 	if err := server.Run(
 		context.Background(),
 		server.Config{Addr: cfg.HTTPPort},
-		limits(mux),
+		middleware.SecurityHeaders(limits(mux)),
 		server.WithKind(server.Kind(cfg.ServerKind)),
 		server.WithRouteNames(),
 	); err != nil {

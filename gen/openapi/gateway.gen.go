@@ -1494,6 +1494,9 @@ type QueryPermission = string
 // NotFound 统一错误响应 (非 2xx 时)
 type NotFound = Error
 
+// TooManyRequests 统一错误响应 (非 2xx 时)
+type TooManyRequests = Error
+
 // RevokeUserPermissionParams defines parameters for RevokeUserPermission.
 type RevokeUserPermissionParams struct {
 	// Permission 权限值 (精确匹配, 如 content:adult)
@@ -3514,6 +3517,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 type NotFoundJSONResponse Error
 
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter *int
+}
+type TooManyRequestsJSONResponse struct {
+	Body Error
+
+	Headers TooManyRequestsResponseHeaders
+}
+
 type PurgeMediaCacheRequestObject struct {
 	Body *PurgeMediaCacheJSONRequestBody
 }
@@ -3815,6 +3827,23 @@ func (response QueryAnime200JSONResponse) VisitQueryAnimeResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryAnime429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response QueryAnime429JSONResponse) VisitQueryAnimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4189,6 +4218,23 @@ func (response QueryAv200JSONResponse) VisitQueryAvResponse(w http.ResponseWrite
 	return err
 }
 
+type QueryAv429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response QueryAv429JSONResponse) VisitQueryAvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type QueryAvUsedTagsRequestObject struct {
 }
 
@@ -4350,6 +4396,23 @@ func (response SearchClip200JSONResponse) VisitSearchClipResponse(w http.Respons
 	return err
 }
 
+type SearchClip429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SearchClip429JSONResponse) VisitSearchClipResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListClipUsedActorsRequestObject struct {
 }
 
@@ -4462,6 +4525,23 @@ func (response QueryDrama200JSONResponse) VisitQueryDramaResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryDrama429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response QueryDrama429JSONResponse) VisitQueryDramaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4979,6 +5059,23 @@ func (response SearchMovie200JSONResponse) VisitSearchMovieResponse(w http.Respo
 	return err
 }
 
+type SearchMovie429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SearchMovie429JSONResponse) VisitSearchMovieResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMovieUsedActorsRequestObject struct {
 }
 
@@ -5202,6 +5299,23 @@ func (response SearchThreed200JSONResponse) VisitSearchThreedResponse(w http.Res
 	return err
 }
 
+type SearchThreed429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SearchThreed429JSONResponse) VisitSearchThreedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListThreedUsedTagsRequestObject struct {
 }
 
@@ -5293,6 +5407,23 @@ func (response QueryUraAnime200JSONResponse) VisitQueryUraAnimeResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueryUraAnime429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response QueryUraAnime429JSONResponse) VisitQueryUraAnimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

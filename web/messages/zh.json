@@ -744,6 +744,9 @@
     "public": "公开片库",
     "private": "私密空间",
     "failed": "搜索没有成功，请再试一次。",
+    "tooFast": "搜得太快了",
+    "tooFastHint": "过几秒再试。",
+    "tooFastKept": "过几秒再试。下面还是「{q}」的结果。",
     "actresses": "主演",
     "emptyPrivate": "私密空间里没有找到「{q}」。换个词，或者按主演、系列去翻。"
   },
