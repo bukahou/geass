@@ -9,9 +9,10 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { PermissionKey } from './permissionKey';
 
 export interface AdminHeldPermission {
-  key: string;
+  key: PermissionKey;
   /** 叫法, 可以直接显示 */
   label: string;
 }

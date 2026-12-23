@@ -164,36 +164,6 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
-// ========== Selectors ==========
-
-/**
- * 获取当前用户的权限集。未登录返回空数组。
- *
- * ⭐ 空数组既表示"未登录"也表示"已登录但无权限" —— 这两者在【渲染】
- * 这个用途上没有区别, 都是"不显示需要权限的入口"。
- * ⚠️ 需要区分时请用 user 本身是否为 null。
- */
-export const useUserPermissions = (): string[] => {
-  const user = useAuthStore((state) => state.user);
-  return user?.permissions ?? [];
-};
-
-/**
- * 检查是否具备某权限。
- *
- * ⛔ 只精确匹配与单个 `*`, 不做 `content:*` 这类部分通配 ——
- * 与后端同一规则。前端若比后端宽松, 表现是"按钮能点但 403";
- * 若比后端严格, 表现是"有权限却看不到入口"。两种都是 bug,
- * 而唯一能保证一致的做法是【用同一条最简单的规则】。
- *
- * ⚠️ 这是【渲染判断】不是门禁 —— 真正的门禁在网关。
- * 绕过它不会多拿到任何数据。
- */
-export const useHasPermission = (perm: string): boolean => {
-  const permissions = useUserPermissions();
-  return permissions.includes("*") || permissions.includes(perm);
-};
-
 // ========== Exports ==========
 
 export default useAuthStore;

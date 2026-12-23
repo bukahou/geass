@@ -16,7 +16,7 @@ import { revokeSession } from "@/api/auth";
 import { listSessions } from "@/api/v2/generated/auth/auth";
 import { getMyProfile } from "@/api/v2/generated/me/me";
 import { Badge, BlockSkeleton, Button, Seg, SectionFailure, useSection } from "@/components/desk";
-import { PERMISSIONS, grants } from "@/components/me/permissions";
+import { permissionLabelKeys } from "@/components/me/permissions";
 import { useSetLocale } from "@/i18n/LocaleClientProvider";
 import { locales, localeNames, type Locale } from "@/i18n/config";
 import { useAuthStore } from "@/store/authStore";
@@ -60,7 +60,7 @@ export default function ProfilePage() {
     );
   const { profile: p, sessionCount } = state.data;
   const name = p.name || p.username;
-  const permLabels = p.permissions.includes("*") ? [t("perm.all")] : PERMISSIONS.filter((k) => grants(p.permissions, k)).map((k) => t(`perm.${k}`));
+  const permLabels = permissionLabelKeys(p.permissions).map((key) => t(key));
 
   return (
     <div className={s.body}>

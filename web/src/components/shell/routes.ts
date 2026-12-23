@@ -10,11 +10,12 @@
  * ⭐ 网址本身就说明了它属于哪个领域; 私密内容全部落在 /private/* 下, 整棵 /private 要求认证与权限。
  */
 import type { ContentDomain, MediaType } from "@/api/v2/generated/model";
+import { PermissionKey } from "@/api/v2/generated/model/permissionKey";
 import { privateDomain } from "@/components/browse/domains";
 
-export const PERM_ADULT = "content:adult";
+export const PERM_ADULT = PermissionKey.ContentAdult;
 /** 后台 (含授权与封禁) */
-export const PERM_USER_MANAGE = "user:manage";
+export const PERM_USER_MANAGE = PermissionKey.UserManage;
 
 /** 后台 (/admin/*) */
 export const isAdminPath = (pathname: string): boolean => pathname === "/admin" || pathname.startsWith("/admin/");
@@ -44,8 +45,8 @@ export const ME_LINKS: MeLink[] = [
 
 /**
  * 某类作品属于哪个领域 —— ⭐ 直接取自领域配置 (browse/domains.ts), 前端只此一份类型清单。
- * ⚠️ 后端的成人类型表 (网关 adult.go / ConfigMap) 仍是另外两份: 规范检查已记录, 用户决定暂不处理。
- *   根治是让后端在卡片上下发"属于哪个领域", 前端只读字段。
+ * ⚠️ 后端另有一份登记 (internal/mediatype), 那一份决定门禁; 这里只决定地址与放在哪个空间。
+ *   契约加了新类型时, browse/domains.test.ts 会失败, 直到这里也定下它的去处。
  */
 const PRIVATE_TYPES: MediaType[] = privateDomain.types.map((t) => t.mediaType);
 
@@ -67,7 +68,7 @@ export function workHref(mediaType: MediaType, mediaId: number, opts?: { play?: 
  * ⭐ name = 值的显示名: 题材组合的 value 是 id 串 ("1,5"), 页面标题要写题材名。
  */
 export function facetHref(mediaType: MediaType, field: string, value: string, label?: string, name?: string): string {
-  const base = privateDomain.types.some((s) => s.mediaType === mediaType) ? "/private/by" : "/video/by";
+  const base = PRIVATE_TYPES.includes(mediaType) ? "/private/by" : "/video/by";
   const q = new URLSearchParams({ type: mediaType, field, value });
   if (label) q.set("label", label);
   if (name) q.set("name", name);
