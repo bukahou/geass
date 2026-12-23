@@ -5,24 +5,21 @@
  * ⭐ 「哪一季算最新」「这一季有哪些」都由后端回答, ⛔ 前端不从混合列表里自己筛。首页与动画「推荐」共用。
  */
 import { useTranslations } from "next-intl";
-import { listAnimeBySeason } from "@/api/v2/generated/browse/browse";
+import type { Seed } from "@/components/desk";
 import { LoadedShelf } from "./LoadedShelf";
 import { loadSeasons } from "./catalog";
+import { fetchNewestSeason, type NewestSeason } from "./homeBlocks";
 import { SEASON_COLOR, useSeasonName } from "./season";
 
-export function SeasonShelf({ more, first }: { more: { label: string; href: string }; first?: boolean }) {
+export function SeasonShelf({ more, first, seed }: { more: { label: string; href: string }; first?: boolean; seed?: Seed<NewestSeason | null> }) {
   const t = useTranslations("home");
   const seasonName = useSeasonName();
   return (
     <LoadedShelf
       first={first}
       mediaType="anime"
-      load={async () => {
-        const latest = (await loadSeasons())[0];
-        if (!latest) return null;
-        const page = await listAnimeBySeason(latest.year, latest.season, { limit: 24 });
-        return { ...latest, cards: page?.items ?? [] };
-      }}
+      load={() => fetchNewestSeason(undefined, loadSeasons)}
+      seed={seed}
       cardsOf={(d) => d?.cards ?? []}
       loadingHead={{ title: t("seasonNewLoading"), more }}
       head={(d) => ({

@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from "react";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
-import { SectionFailure, ShelfRow, useSection } from "@/components/desk";
+import { SectionFailure, ShelfRow, useSection, type Seed } from "@/components/desk";
 import type { CardShape } from "@/components/browse/domain";
 import { CardRail, RailSkeleton } from "./CardRail";
 
@@ -19,6 +19,8 @@ interface LoadedShelfProps<T> {
   head: RowHead | ((data: T) => RowHead);
   loadingHead?: RowHead;
   load: () => Promise<T>;
+  /** 网页里已经带着的这一段 */
+  seed?: Seed<T>;
   /** 取回来的东西里有几张卡 (判断空不空) */
   cardsOf: (data: T) => MediaCard[];
   mediaType: MediaType;
@@ -29,8 +31,8 @@ interface LoadedShelfProps<T> {
   noArrows?: boolean;
 }
 
-export function LoadedShelf<T>({ head, loadingHead, load, cardsOf, mediaType, shape = "poster", first, render, noArrows }: LoadedShelfProps<T>) {
-  const { state, reload } = useSection(load);
+export function LoadedShelf<T>({ head, loadingHead, load, seed, cardsOf, mediaType, shape = "poster", first, render, noArrows }: LoadedShelfProps<T>) {
+  const { state, reload } = useSection(load, 0, seed);
   const data = state.status === "loaded" ? state.data : null;
   const cards = data ? cardsOf(data) : [];
   if (data && cards.length === 0) return null;

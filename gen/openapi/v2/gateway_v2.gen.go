@@ -5001,10 +5001,10 @@ type ProgressInput struct {
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
 
-	// TotalSeconds 总时长秒数
+	// TotalSeconds 总时长秒数 (最多一天)
 	TotalSeconds int `json:"totalSeconds"`
 
-	// WatchedSeconds 已播放秒数
+	// WatchedSeconds 已播放秒数 (最多一天)
 	WatchedSeconds int `json:"watchedSeconds"`
 }
 

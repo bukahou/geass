@@ -3,6 +3,7 @@ package me
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -297,6 +298,28 @@ func Test进度_总时长为零被挡住(t *testing.T) {
 	})
 	if err == nil || connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("totalSeconds=0 应 400, 实际 %v", err)
+	}
+}
+
+// 秒数转成下游的 int32 时会绕回 (变成负数或不相干的数) 并写进库 —— 超过上限的在转换之前就挡住。
+func Test进度_秒数超过一天被挡住(t *testing.T) {
+	const day = 24 * 60 * 60
+	put := func(watched, total int) error {
+		h := &Handler{history: &fakeHistory{}}
+		_, err := h.UpdatePlaybackProgress(context.Background(), api.UpdatePlaybackProgressRequestObject{
+			Body: &api.ProgressInput{MediaType: api.MediaTypeMovie, MediaId: 1, WatchedSeconds: watched, TotalSeconds: total},
+		})
+		return err
+	}
+	for _, ok := range [][2]int{{0, 1}, {17558, 17558}, {day, day}} {
+		if err := put(ok[0], ok[1]); err != nil {
+			t.Errorf("%v 应放行, 实际 %v", ok, err)
+		}
+	}
+	for _, bad := range [][2]int{{day + 1, day}, {600, day + 1}, {math.MaxInt32, 1400}, {600, math.MaxInt32 + 1}, {1<<32 + 600, 1<<32 + 1400}} {
+		if err := put(bad[0], bad[1]); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%v 应 invalid_argument, 实际 %v", bad, err)
+		}
 	}
 }
 

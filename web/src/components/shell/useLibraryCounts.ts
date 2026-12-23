@@ -7,11 +7,13 @@
  *   身份一变 (登录 / 退出 / 换账号) 就重取 —— 有没有私密权限, 返回的分段不同。
  * ⭐ 取不到就是 null: 调用方不显示数字, ⛔ 不显示 0。有几类没取到时, 首页 / 私密首页的「片库一条」说一句并给重试
  *   (useLibraryMissing); 补上之后全站用到这些数的地方一起更新。
+ * ⭐ 首页的网页里已经带着访客那一份 (seed): 首帧就有数; 访客整站都用它、不再取, 登录的人先用它、随后换成自己的。
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getLibraryOverview } from "@/api/v2/generated/browse/browse";
-import type { ContentDomain, LibrarySection, MediaType, MissingPart, YearChart } from "@/api/v2/generated/model";
-import type { Refilled } from "@/components/desk";
+import type { ContentDomain, LibraryOverview, LibrarySection, MediaType, MissingPart, YearChart } from "@/api/v2/generated/model";
+import type { Refilled, Seed } from "@/components/desk";
+import { isFresh } from "@/components/desk/seed";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
 
@@ -32,8 +34,9 @@ interface Overview {
 
 let cache: { who: string; promise: Promise<Overview | null> } | null = null;
 
-async function fetchOverview(): Promise<Overview> {
-  const o = await getLibraryOverview();
+const fetchOverview = async (): Promise<Overview> => readOverview(await getLibraryOverview());
+
+function readOverview(o: LibraryOverview): Overview {
   const sections = o?.sections ?? [];
   return {
     counts: new Map(sections.map((x) => [x.mediaType, x.count])),
@@ -72,12 +75,19 @@ async function refill(who: string): Promise<Refilled> {
   }
 }
 
-const useWho = () => useAuthStore((s) => (s.isAuthenticated ? (s.user?.id ?? "?") : ""));
+/** 没登录的人 */
+const VISITOR = "";
+const useWho = () => useAuthStore((s) => (s.isAuthenticated ? (s.user?.id ?? "?") : VISITOR));
 
-function useOverview(): Overview | null {
+function useOverview(seed?: Seed<LibraryOverview>): Overview | null {
   const hydrated = useAuthHydrated();
   const who = useWho();
   const [overview, setOverview] = useState<Overview | null>(null);
+  const seeded = useMemo(() => (seed ? readOverview(seed.data) : null), [seed]);
+  // ⚠️ 放在取数的 effect 之前: 登录态读回之后左边栏就要取数, 这时访客那一份已经在缓存里
+  useEffect(() => {
+    if (seed && seeded && !cache && isFresh(seed)) cache = { who: VISITOR, promise: Promise.resolve(seeded) };
+  }, [seed, seeded]);
   useEffect(() => {
     // ⚠️ 登录态读回之前不取: 否则已登录的人会先按访客取一次、读回后再取一次
     if (!hydrated) return;
@@ -90,11 +100,12 @@ function useOverview(): Overview | null {
       listeners.delete(onRefilled);
     };
   }, [who, hydrated]);
-  return overview;
+  return overview ?? seeded;
 }
 
-export function useLibraryCounts(): Counts | null {
-  return useOverview()?.counts ?? null;
+/** @param seed 网页里已经带着的片库目录 (访客那一份) */
+export function useLibraryCounts(seed?: Seed<LibraryOverview>): Counts | null {
+  return useOverview(seed)?.counts ?? null;
 }
 
 /**
@@ -113,8 +124,8 @@ export function useLibrarySection(type: MediaType): LibrarySection | null {
 }
 
 /** 公开 / 私密首页「片库一条」的年份柱图 (同一次 /browse/library; 分柱、补空年份、叠的顺序都由后端定)。取不到 / 没给时 null。 */
-export function useYearChart(domain: ContentDomain): YearChart | null {
-  return useOverview()?.years[domain] ?? null;
+export function useYearChart(domain: ContentDomain, seed?: Seed<LibraryOverview>): YearChart | null {
+  return useOverview(seed)?.years[domain] ?? null;
 }
 
 /**

@@ -33,6 +33,28 @@ func setPlayedAt(t *testing.T, db *gorm.DB, user binuuid.ID, mediaID int64, at t
 	}
 }
 
+// 百分比那一列只放得下 999.99: 报上来的位置远远越过时长时 (时长报小了), 按放得下的最大值记, 不让整次上报失败。
+func Test落库_位置远超时长也存得下(t *testing.T) {
+	db := openHistoryTestDB(t)
+	svc := NewService(NewRepository(db), emptyMediaClient{}, nil)
+	ctx := context.Background()
+	user := newHistoryTestUser(t, db)
+	for i, r := range []struct {
+		watched, total int32
+		want           float64
+	}{{990, 100, 990}, {1000, 100, 999.99}, {86400, 1, 999.99}} {
+		for _, when := range []string{"新的一集", "再报一次"} {
+			got, err := svc.UpdateProgress(ctx, user, mediatype.Movie, 990201+int64(i), 1, r.watched, r.total)
+			if err != nil {
+				t.Fatalf("%d/%d %s: %v", r.watched, r.total, when, err)
+			}
+			if got.ProgressPercent != r.want || !got.IsCompleted {
+				t.Errorf("%d/%d %s: 百分比 %v 看完 %v, 应为 %v / true", r.watched, r.total, when, got.ProgressPercent, got.IsCompleted, r.want)
+			}
+		}
+	}
+}
+
 // ⭐ 撞键更新与按主键更新的结果逐列一致: 走哪条路, 这一集最后都是同一个样子。
 // 包括「已看完的重新从头看」: 完成标记跟着这次的进度变回没看完 (按主键更新本来就是这样)。
 func Test落库_撞键更新与按主键更新逐列一致(t *testing.T) {

@@ -64,6 +64,10 @@ type ListFilter struct {
 // IsCompletedThreshold 进度阈值 (>=90% 视为完成播放)。
 const IsCompletedThreshold = 90.0
 
+// maxProgressPercent history.progress_percent (decimal(5,2)) 放得下的最大值。
+// 位置越过时长时百分比会大于 100; 时长报小了能大到这一列放不下, 整条写入就会失败。
+const maxProgressPercent = 999.99
+
 // RemainingSeconds 这一集还剩几秒 = 时长 − 看到的位置 (不小于 0)。
 // 时长未知 (≤ 0) 时 ok = false: 剩余时长算不出来, 调用方省略这一项, ⛔ 不按 0 填。
 func (h *History) RemainingSeconds() (seconds int32, ok bool) {

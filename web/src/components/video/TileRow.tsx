@@ -2,10 +2,11 @@
 
 /**
  * 一段图块 (题材 / 工作室 / 导演): 段头 + 一网格压暗的图块。图由后端给 (这一项里评分最高的那部), 没有就是纯色底。
+ * ⭐ 取回来的原样留着, 图块上的字在画的时候才拼 (tilesOf): 首帧之后换界面语言时跟着换。
  * ⭐ 加载时出同形的占位; 失败只在这一段说、只重试这一段; 一块都没有就整段不出现。
  */
 import type { ReactNode } from "react";
-import { BlockSkeleton, ImageTile, ImageTileGrid, SectionFailure, ShelfRow, useSection } from "@/components/desk";
+import { BlockSkeleton, ImageTile, ImageTileGrid, SectionFailure, ShelfRow, useSection, type Seed } from "@/components/desk";
 
 export interface Tile {
   key: string;
@@ -15,21 +16,26 @@ export interface Tile {
   imageUrl?: string;
 }
 
-interface TileRowProps {
+interface TileRowProps<T> {
   title: string;
   /** 段头的说明; 给函数时按块数写 (如「10 个」) */
   sub?: ReactNode | ((n: number) => ReactNode);
-  load: () => Promise<Tile[]>;
+  load: () => Promise<T[]>;
+  /** 取回来的东西 → 图块 */
+  tilesOf: (items: T[]) => Tile[];
+  /** 网页里已经带着的这一段 */
+  seed?: Seed<T[]>;
   /** 一行四块 (矮一点); 缺省一行五块 */
   four?: boolean;
   /** 占位块数 */
   skeleton?: number;
 }
 
-export function TileRow({ title, sub, load, four, skeleton = 10 }: TileRowProps) {
-  const { state, reload } = useSection(load);
-  if (state.status === "loaded" && state.data.length === 0) return null;
-  const n = state.status === "loaded" ? state.data.length : undefined;
+export function TileRow<T>({ title, sub, load, tilesOf, seed, four, skeleton = 10 }: TileRowProps<T>) {
+  const { state, reload } = useSection(load, 0, seed);
+  const tiles = state.status === "loaded" ? tilesOf(state.data) : null;
+  if (tiles?.length === 0) return null;
+  const n = tiles?.length;
   const subText = typeof sub === "function" ? (n !== undefined ? sub(n) : undefined) : sub;
   return (
     <ShelfRow title={title} sub={subText} noArrows>
@@ -43,7 +49,7 @@ export function TileRow({ title, sub, load, four, skeleton = 10 }: TileRowProps)
               <BlockSkeleton height="100%" />
             </div>
           ))}
-        {state.status === "loaded" && state.data.map((x) => <ImageTile key={x.key} href={x.href} title={x.title} sub={x.sub} imageUrl={x.imageUrl} />)}
+        {tiles?.map((x) => <ImageTile key={x.key} href={x.href} title={x.title} sub={x.sub} imageUrl={x.imageUrl} />)}
       </ImageTileGrid>
       )}
     </ShelfRow>
