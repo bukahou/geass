@@ -42,6 +42,7 @@
 .watches i { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--s3); font-size: 13px; font-style: normal; font-weight: 800; }
 .watches div { flex: 1; min-width: 0; }
 .watches b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.watches a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .watches small { font-size: 12.5px; color: var(--tx3); }
 .watches span { font-variant-numeric: tabular-nums; }
 .note { margin: 0; font-size: 13px; color: var(--tx3); }

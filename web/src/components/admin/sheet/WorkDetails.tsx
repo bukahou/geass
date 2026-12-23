@@ -11,6 +11,7 @@ import { Button, buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { worksHref } from "../adminPath";
 import { adminTypeName, durationText, formatCount } from "../format";
+import { OpenUserLink } from "../OpenWorkLink";
 import { QualitySection } from "../quality/QualitySection";
 import { usePrivateDisplay } from "../shell/privateDisplay";
 import { MissingTag, TypeTag } from "../TypeTag";
@@ -128,10 +129,12 @@ function Watches({ detail: { work, recentWatches, generatedAt }, type }: { detai
   return (
     <ul className={s.watches}>
       {recentWatches.map((w) => (
-        <li key={`${w.userName}:${w.watchedAt}`}>
+        <li key={`${w.userId ?? w.userName}:${w.watchedAt}`}>
           <i aria-hidden>{[...w.userName][0]?.toUpperCase()}</i>
           <div>
-            <b>{w.userName || "已注销的账号"}</b>
+            <b>
+              <OpenUserLink userId={w.userId}>{w.userName || "已注销的账号"}</OpenUserLink>
+            </b>
             <small>
               <When at={w.watchedAt} now={generatedAt} />
               {w.sessions > 1 && `，分 ${formatCount(w.sessions)} 次`}
