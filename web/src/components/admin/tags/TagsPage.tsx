@@ -11,6 +11,7 @@ import { getAdminTagLibrary } from "@/api/v2/generated/admin/admin";
 import type { AdminTagLibrary, MediaType } from "@/api/v2/generated/model";
 import { BlockSkeleton, ChipRow, ScopeChip, SectionFailure, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { useAdminVersion } from "../adminVersion";
 import { worksHref } from "../adminPath";
 import { adminTypeName, formatCount } from "../format";
 import { useRowLink } from "../OpenWorkLink";
@@ -27,7 +28,7 @@ const TAGS_PATH = "/admin/tags";
 export function TagsPage() {
   // 地址里的类型原样发出去, 认不认得由后端判断
   const asked = useSearchParams().get("type") || undefined;
-  const { data, loading, failed, reload } = useReport(() => orRefusal(getAdminTagLibrary({ type: asked as MediaType | undefined })), asked ?? "");
+  const { data, loading, failed, reload } = useReport(() => orRefusal(getAdminTagLibrary({ type: asked as MediaType | undefined })), `${asked ?? ""}#${useAdminVersion()}`);
   const typeLabel = useMediaTypeLabel();
   const library = data && !isRefusal(data) ? data : null;
   return (

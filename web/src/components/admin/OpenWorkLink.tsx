@@ -13,7 +13,7 @@ import { openHref, workKey } from "./adminPath";
 export function useOpenHref(): (mediaType: MediaType, mediaId: number) => string {
   const pathname = usePathname();
   const params = useSearchParams();
-  return (mediaType, mediaId) => openHref(pathname, new URLSearchParams(params), mediaType, mediaId);
+  return (mediaType, mediaId) => openHref(pathname, new URLSearchParams(params), workKey(mediaType, mediaId));
 }
 
 export function OpenWorkLink({ mediaType, mediaId, title, children }: { mediaType: MediaType; mediaId: number; title?: string; children: ReactNode }) {

@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { getAdminWatchReport } from "@/api/v2/generated/admin/admin";
 import { SectionFailure, Seg } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { useAdminVersion } from "../adminVersion";
 import { durationText } from "../format";
 import { ChartPanel } from "../chart/ChartPanel";
 import { DOMAIN_SERIES, dayRows } from "../chart/watchDays";
@@ -25,7 +26,7 @@ export function WatchPage() {
   // 网址里的值原样交给后端判断合不合法; 不是数字的当没写
   const param = Number(useSearchParams().get("days"));
   const asked = Number.isInteger(param) && param !== 0 ? param : undefined;
-  const { data, loading, failed, reload } = useReport(() => getAdminWatchReport({ days: asked }), asked ?? 0);
+  const { data, loading, failed, reload } = useReport(() => getAdminWatchReport({ days: asked }), `${asked ?? 0}#${useAdminVersion()}`);
   const options = data?.dayOptions ?? [];
   return (
     <>

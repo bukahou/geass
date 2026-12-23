@@ -14,7 +14,7 @@ import { useElementWidth } from "../chart/useElementWidth";
 import { LibraryTable } from "../LibraryTable";
 import { PageHead, Panel } from "../Panel";
 import { PageSkeleton } from "../PageSkeleton";
-import { useQualityMarks } from "../quality/qualityMarks";
+import { useAdminVersion } from "../adminVersion";
 import { useReport } from "../useReport";
 import { WatchFeed } from "../WatchFeed";
 import grid from "../PageGrid.module.css";
@@ -23,7 +23,7 @@ import { TodoPanel } from "./TodoPanel";
 import s from "./Overview.module.css";
 
 export function OverviewPage() {
-  const { data, failed, reload } = useReport(() => getAdminOverview(), useQualityMarks((st) => st.version));
+  const { data, failed, reload } = useReport(() => getAdminOverview(), useAdminVersion());
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [day, time] = data ? momentText(data.generatedAt).split(" ") : [];
   return (

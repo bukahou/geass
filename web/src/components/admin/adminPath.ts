@@ -49,17 +49,38 @@ export const qualityQuery = (params: URLSearchParams): QualityQuery => queryIn(Q
 /** 「类型:编号」—— 地址里的 open、以及列表里那个链接的记号 (关上侧板后焦点回到它) */
 export const workKey = (mediaType: MediaType, mediaId: number) => `${mediaType}:${mediaId}`;
 
-/** 在当前页上打开一部作品的侧板, 其他条件不动 */
-export function openHref(pathname: string, params: URLSearchParams, mediaType: MediaType, mediaId: number): string {
+/** 侧板里在做什么: one = 改这一部, queue = 逐个补这一批; 没有 = 只看 */
+export type EditMode = "one" | "queue";
+
+/** 在当前页上打开一部作品的侧板 (key = workKey), 其他条件不动; 给了 edit 就直接进编辑 */
+export function openHref(pathname: string, params: URLSearchParams, key: string, edit?: EditMode): string {
   const next = new URLSearchParams(params);
-  next.set("open", workKey(mediaType, mediaId));
+  next.set("open", key);
+  if (edit) next.set("edit", edit);
+  else next.delete("edit");
   return withQuery(pathname, next);
 }
 
 export function closeHref(pathname: string, params: URLSearchParams): string {
   const next = new URLSearchParams(params);
   next.delete("open");
+  next.delete("edit");
   return withQuery(pathname, next);
+}
+
+/** 地址里的 edit; 不认识的当成只看 */
+export function parseEdit(value: string | null): EditMode | null {
+  return value === "one" || value === "queue" ? value : null;
+}
+
+/** 作品页上开着批量改的侧板 (选了哪些不在地址里: 刷新就没了) */
+export const BULK_PARAM = "bulk";
+
+export function bulkHref(params: URLSearchParams, open: boolean): string {
+  const next = new URLSearchParams(params);
+  if (open) next.set(BULK_PARAM, "1");
+  else next.delete(BULK_PARAM);
+  return withQuery(WORKS_PATH, next);
 }
 
 /** 地址里的 open: 没写 → null; 写法不对 → "invalid" (要告诉人, 不当成没写)。类型认不认得由后端判断。 */

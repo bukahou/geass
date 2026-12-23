@@ -13,7 +13,7 @@ import { Suspense, type ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getAdminShell } from "@/api/v2/generated/admin/admin";
 import zh from "../../../../messages/zh.json";
-import { useQualityMarks } from "../quality/qualityMarks";
+import { useAdminVersion } from "../adminVersion";
 import { WorkSheet } from "../sheet/WorkSheet";
 import { useReport } from "../useReport";
 import { AdminSideNav } from "./AdminSideNav";
@@ -22,8 +22,8 @@ import { AdminTopBar } from "./AdminTopBar";
 import { ConsoleShellContext } from "./consoleShell";
 
 export function AdminRoom({ children }: { children: ReactNode }) {
-  // 标过画质之后重取: 左边栏的待处理数要跟着变
-  const { data } = useReport(() => getAdminShell(), useQualityMarks((st) => st.version));
+  // 改过资料、标过画质之后重取: 左边栏的数要跟着变
+  const { data } = useReport(() => getAdminShell(), useAdminVersion());
   return (
     <NextIntlClientProvider locale="zh" messages={zh} timeZone="Asia/Tokyo">
       <ConsoleShellContext value={data}>

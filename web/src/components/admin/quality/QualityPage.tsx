@@ -3,43 +3,43 @@
 /**
  * 画质 —— 哪些作品清晰度低、码率低、少了一截; 标成「要换源」收进清单, 或「就这样」不再列出来。
  * ⭐ 什么算偏低、算少一截、标记什么时候失效都是后端的结论, 这里只排版。条件全在地址里, 取值原样交给后端。
- * ⭐ 勾选跨页保留, 换了条件就清掉: 看不见的那一批不该还挂在批量条上。
  */
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
 import { listAdminQuality, listAdminQualitySelection } from "@/api/v2/generated/admin/admin";
 import type { AdminQualityPage, AdminQualitySelectionItem, ListAdminQualityParams, MediaType } from "@/api/v2/generated/model";
 import { BlockSkeleton, Button, SectionFailure, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { toast } from "@/store/toastStore";
-import { qualityHref, qualityQuery, workKey, type QualityQuery } from "../adminPath";
+import { qualityHref, qualityQuery, type QualityQuery } from "../adminPath";
+import { useAdminVersion } from "../adminVersion";
 import { adminTypeName, formatCount, monthDayText } from "../format";
 import { ClearFilters, Empty, Pager, PastLastPage } from "../ListParts";
 import grid from "../PageGrid.module.css";
 import { PageHead, Panel } from "../Panel";
 import { isRefusal, orRefusal } from "../refusal";
+import selectionStyles from "../selection/Selection.module.css";
+import { useSelection } from "../selection/useSelection";
 import { useReport } from "../useReport";
 import { BulkBar } from "./BulkBar";
 import { QualityFilters } from "./QualityFilters";
 import { QualityTable } from "./QualityTable";
 import { QualityTypes } from "./QualityTypes";
-import { useQualityMarks } from "./qualityMarks";
 import { copyText, replacementText, selectionOf } from "./replacementList";
 import s from "./Quality.module.css";
 
 export function QualityPage() {
   const query = qualityQuery(new URLSearchParams(useSearchParams()));
-  const version = useQualityMarks((st) => st.version);
+  const version = useAdminVersion();
   // 地址里的字串原样当参数发出去: 合不合法由后端判断
   const { data, loading, failed, reload } = useReport(() => orRefusal(listAdminQuality(query as unknown as ListAdminQualityParams)), `${JSON.stringify(query)}#${version}`);
   const page = data && !isRefusal(data) ? data : null;
   const refused = data && isRefusal(data) ? data : null;
   const filter = JSON.stringify({ ...query, page: undefined });
-  const { selected, select, clear } = useSelection(filter);
+  const selection = useSelection<AdminQualitySelectionItem>(filter);
 
   const selectAll = async () => {
     const all = await listAdminQualitySelection({ ...query, page: undefined } as unknown as ListAdminQualityParams);
-    select(all.items.slice(0, page?.markLimit), true);
+    selection.select(all.items.slice(0, page?.markLimit), true);
   };
   return (
     <>
@@ -54,19 +54,19 @@ export function QualityPage() {
         </Panel>
       )}
       {!failed && page && (
-        <div className={cn(s.page, loading && grid.busy)} aria-busy={loading}>
+        <div className={cn(s.page, selectionStyles.host, loading && grid.busy)} aria-busy={loading}>
           <QualityTypes page={page} query={query} />
           <QualityFilters page={page} query={query} />
           <Panel flush>
             {page.items.length > 0 ? (
-              <QualityTable page={page} isSelected={(key) => selected.has(key)} onSelect={(items, on) => select(items.flatMap((it) => selectionOf(it) ?? []), on)} />
+              <QualityTable page={page} isSelected={selection.has} onSelect={(items, on) => selection.select(items.flatMap((it) => selectionOf(it) ?? []), on)} />
             ) : (
               <NoWorks page={page} query={query} />
             )}
             {page.items.length > 0 && <Pager page={page} hrefOf={(n) => qualityHref({ ...query, page: n })} />}
           </Panel>
           <p className={s.note}>{page.state === "short" ? SHORT_NOTE : BITRATE_NOTE}</p>
-          {selected.size > 0 && <BulkBar page={page} selected={[...selected.values()]} onSelectAll={selectAll} onClear={clear} />}
+          {selection.items.length > 0 && <BulkBar page={page} selection={selection} onSelectAll={selectAll} />}
         </div>
       )}
     </>
@@ -76,22 +76,6 @@ export function QualityPage() {
 const SHORT_NOTE = "同一部里其他集几乎一样长，只有这几集短，多半是下载或转码时缺了结尾；第一集和最后一集也可能本来就短，点开看结尾再定。";
 const BITRATE_NOTE =
   "码率量的是现在播放的文件。转码会把太低的码率垫高，所以片源码率低得多的也一起写出来，看那个更准。数字看不出「低清放大」的片子，这种要点开看过再标。标记只影响后台，主站照常显示。";
-
-/** 勾选: 跨页保留, 条件 (filter) 变了就清空 */
-function useSelection(filter: string) {
-  const [state, setState] = useState({ filter, selected: new Map<string, AdminQualitySelectionItem>() });
-  const selected = state.filter === filter ? state.selected : new Map<string, AdminQualitySelectionItem>();
-  const select = (items: AdminQualitySelectionItem[], on: boolean) => {
-    const next = new Map(selected);
-    for (const it of items) {
-      const key = workKey(it.mediaType, it.mediaId);
-      if (on) next.set(key, it);
-      else next.delete(key);
-    }
-    setState({ filter, selected: next });
-  };
-  return { selected, select, clear: () => setState({ filter, selected: new Map() }) };
-}
 
 function measuredText({ overall, measuredAt }: AdminQualityPage): string {
   const measured = formatCount(overall.total - overall.unmeasured);
