@@ -11,6 +11,12 @@
   color: #f3f4f6;
 }
 .sk { background: linear-gradient(180deg, #0d0f14, #07080b 70%, var(--bbfade)); }
+/* 本机登录过的人 (bootMarks 在首帧前写的标记): 网页里带的访客那一份不画, 与 .sk 同样的占位 —— 直到脚本接手换成自己的 */
+:global(html[data-member]) .bb[data-visitor] { background: linear-gradient(180deg, #0d0f14, #07080b 70%, var(--bbfade)); }
+:global(html[data-member]) .bb[data-visitor]::after { content: none; }
+:global(html[data-member]) .bb[data-visitor] > * { display: none; }
+/* 脚本接手之前只下载大图那一张, 氛围色与缩略图随后 (藏着的懒加载图不下载) */
+:global(html[data-booting]) :is(.amb, .pg img) { display: none; }
 .failed { align-items: center; justify-content: center; }
 .failBox { width: min(420px, calc(100% - 32px)); }
 

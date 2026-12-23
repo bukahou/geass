@@ -9,7 +9,9 @@ async function headersOf(deployEnv: string): Promise<Map<string, string>> {
   const { default: config } = await import("./next.config");
   const rules = (await config.headers?.()) ?? [];
   // 一条规则盖住全站: 分成几条就会有地址漏掉或同一个头发两遍
-  expect(rules.map((rule) => rule.source)).toEqual(["/:path*"]);
+  expect(rules[0].source).toBe("/:path*");
+  const siteWide = new Set(rules[0].headers.map(({ key }) => key));
+  for (const rule of rules.slice(1)) for (const { key } of rule.headers) expect(siteWide.has(key), `${rule.source} 又给了一遍 ${key}`).toBe(false);
   const pairs = rules[0].headers.map(({ key, value }) => [key, value] as const);
   expect(new Set(pairs.map(([key]) => key)).size).toBe(pairs.length);
   return new Map(pairs);
@@ -45,5 +47,13 @@ describe("全站响应头", () => {
     });
     expect(closed).toEqual(expect.arrayContaining(["camera", "microphone", "geolocation"]));
     for (const used of ["fullscreen", "picture-in-picture", "autoplay", "screen-wake-lock", "encrypted-media", "accelerometer", "gyroscope"]) expect(closed).not.toContain(used);
+  });
+
+  it("首页每次都要来问有没有新的, 浏览器不许直接拿存着的旧网页用", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.example.com");
+    vi.stubEnv("NEXT_PUBLIC_DEPLOY_ENV", "prod");
+    const { default: config } = await import("./next.config");
+    const home = ((await config.headers?.()) ?? []).find((rule) => rule.source === "/");
+    expect(home?.headers).toEqual([{ key: "Cache-Control", value: "private, no-cache" }]);
   });
 });

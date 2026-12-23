@@ -25,6 +25,7 @@ import { PrivateSideNav } from "@/components/private/shell/PrivateSideNav";
 import { MediaMutex } from "./MediaMutex";
 import { SearchPalette } from "./SearchPalette";
 import { Toaster } from "./Toaster";
+import { clearBootMarks } from "./bootMarks";
 import { useChrome } from "./chrome";
 import { Footer } from "./Footer";
 import { SideBar } from "./SideBar";
@@ -56,6 +57,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const adminRoom = adminPath && isAuthenticated && can(PERM_USER_MANAGE);
   // 读回登录态之前不知道该用哪一套外壳: 后台先都不画, 免得主站的左边栏闪一下
   const ownChrome = adminRoom || (adminPath && !hydrated);
+
+  // 首帧标记只管到这里, 之后各处都看 authStore
+  useEffect(() => {
+    if (hydrated) clearBootMarks();
+  }, [hydrated]);
 
   // 私密区换强调色; 后台多几个自己的变量 (styles/admin.css)
   useEffect(() => {

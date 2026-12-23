@@ -17,6 +17,7 @@ export { MissingNote, type Refilled } from "./MissingNote";
 export { countWithMissing } from "./missing";
 export { useMediaTypeLabel } from "./useMediaTypeLabel";
 export { useSection, type SectionState } from "./useSection";
+export { mapSeed, type Seed, type Snapshot } from "./seed";
 export { useInfiniteCards, useInfinitePages, type CursorPage, type LoadPage } from "./useInfiniteCards";
 export { ASPECT, coverAspect } from "./mediaType";
 export { prefersReducedMotion, smoothOrInstant, useReducedMotion } from "./reducedMotion";
