@@ -70,7 +70,7 @@ func NewService(repo Repository, urlBuilder *shared.URLBuilder) Service {
 
 func (s *service) GetAlbum(ctx context.Context, id int64) (*AlbumView, []*SongView, error) {
 	a, err := s.repo.GetAlbumByID(ctx, id)
-	if err != nil || a == nil {
+	if err != nil {
 		return nil, nil, err
 	}
 	songs, err := s.repo.ListSongsByAlbumID(ctx, id)
@@ -190,11 +190,11 @@ func (s *service) ListArtists(ctx context.Context, limit int) ([]*ArtistView, er
 
 func (s *service) GetSong(ctx context.Context, id int64) (*SongView, error) {
 	song, err := s.repo.GetSongByID(ctx, id)
-	if err != nil || song == nil {
+	if err != nil {
 		return nil, err
 	}
-	views, err := s.songViews(ctx, []*MusicSong{song})
-	if err != nil || len(views) == 0 {
+	views, err := s.songViews(ctx, []*MusicSong{song}) // 一首进、一首出
+	if err != nil {
 		return nil, err
 	}
 	return views[0], nil

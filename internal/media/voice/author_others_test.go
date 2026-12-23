@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"github.com/bukahou/geass/internal/media/mediatest"
 )
 
@@ -70,7 +72,12 @@ type fakeAuthorRepo struct {
 	anyAuthors bool
 }
 
-func (f *fakeAuthorRepo) GetByID(context.Context, int64) (*Voice, error) { return f.self, nil }
+func (f *fakeAuthorRepo) GetByID(context.Context, int64) (*Voice, error) {
+	if f.self == nil {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return f.self, nil
+}
 
 func (f *fakeAuthorRepo) ListByAnyAuthor(_ context.Context, names []string, id int64, series SeriesKey, _, _ int) ([]*Voice, TypeCounts, error) {
 	f.anyAuthors, f.gotNames, f.gotID, f.gotSeries = true, names, id, series

@@ -57,6 +57,7 @@ type permKey struct{}
 type permResolver struct {
 	once   sync.Once
 	set    map[string]struct{}
+	err    error            // 查权限【调用失败】(⛔ 与「查到了, 没有权限」是两件事)
 	header string           // 网关已注入的权限头 (受限前缀上非空)
 	userID string           // 登录用户; 空 = 匿名
 	src    PermissionSource // 可为 nil (单元测试 / 未装配)
@@ -72,11 +73,14 @@ func (r *permResolver) resolve(ctx context.Context) map[string]struct{} {
 			return
 		}
 		perms, active, err := r.src.GetPermissions(ctx, r.userID)
-		if err != nil || !active {
-			// ⛔ 查不到 / 账号不可用 → 当作【没有】权限。
-			// 这里的判定只决定"多显示一部分内容", fail-closed 的代价是
-			// 少显示, 而 fail-open 的代价是越权 —— 不对称, 所以偏向前者。
+		if err != nil {
+			// ⛔ 查不成 → 不放行 (fail-closed), 但留住错误: 门禁据此答「现在确认不了」而不是「你没有权限」。
+			LogDegraded(ctx, "permission", err)
+			r.err = err
 			return
+		}
+		if !active {
+			return // 账号不可用 → 没有任何权限
 		}
 		r.set = parsePermList(strings.Join(perms, ","))
 	})
@@ -123,23 +127,30 @@ func IsAuthenticated(ctx context.Context) bool {
 	return ok && r.userID != ""
 }
 
-// HasPermission 报告当前调用者是否具备某权限。
+// HasPermission 报告当前调用者是否具备某权限。查不成时为 false (已留痕) ——
+// 只用于「多显示一部分内容」; 要对外答「没有权限」的地方用 CheckPermission。
+func HasPermission(ctx context.Context, perm string) bool {
+	has, _ := CheckPermission(ctx, perm)
+	return has
+}
+
+// CheckPermission 当前调用者是否具备某权限; err != nil = 没查成, 不知道有没有 (此时 has 恒为 false)。
 //
 // ⛔ 只支持【精确匹配】与单个 "*", 不做 "content:*" 这类部分通配 ——
 // 与 user/model.Set.Has 同一条规则。理由:
 // 匹配器是安全 bug 的产地, 而精确匹配的正确性不依赖任何解析。
-func HasPermission(ctx context.Context, perm string) bool {
+func CheckPermission(ctx context.Context, perm string) (has bool, err error) {
 	r, ok := ctx.Value(permKey{}).(*permResolver)
 	if !ok {
-		return false
+		return false, nil
 	}
 	set := r.resolve(ctx)
-	if set == nil {
-		return false
+	if r.err != nil {
+		return false, r.err
 	}
 	if _, ok := set[PermAll]; ok {
-		return true
+		return true, nil
 	}
 	_, ok = set[perm]
-	return ok
+	return ok, nil
 }

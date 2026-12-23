@@ -36,7 +36,7 @@ func (r *refreshUsers) GetByID(_ context.Context, id binuuid.ID) (*model.User, e
 		return nil, errors.New("注入的读库故障")
 	}
 	if id != r.user.ID {
-		return nil, nil
+		return nil, repository.ErrUserNotFound
 	}
 	u := r.user
 	return &u, nil

@@ -236,9 +236,10 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 			if err != nil {
 				// ⛔ 查不到权限时【拒绝】而不是放行。
 				// 一次下游故障变成一次越权, 代价远大于一次 503。
+				// 回 503 而不是 403: 与上面验签调用失败同一口径 —— 是现在确认不了, 不是「你没有权限」。
 				m.logger.WarnContext(r.Context(), "查询用户权限失败, 已按拒绝处理",
 					"err", err, "path", path)
-				m.deny(w, http.StatusForbidden, "permission_denied", "无法确认权限", false)
+				m.deny(w, http.StatusServiceUnavailable, "unavailable", "暂时无法确认权限, 请稍后重试", false)
 				return
 			}
 			// ⭐ 封禁在受限前缀上【立即生效】—— status 随权限查询顺路回来, 零额外查询。

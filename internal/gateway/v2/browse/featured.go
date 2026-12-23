@@ -39,12 +39,22 @@ func (h *Handler) GetFeatured(ctx context.Context, req api.GetFeaturedRequestObj
 		if err := shared.RequirePrivate(ctx, true); err != nil {
 			return nil, err
 		}
-		return api.GetFeatured200JSONResponse(api.FeaturedList{Items: h.featuredPrivate(ctx)}), nil
+		items, err := h.featuredPrivate(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return api.GetFeatured200JSONResponse(api.FeaturedList{Items: items}), nil
 	}
-	return api.GetFeatured200JSONResponse(api.FeaturedList{Items: h.featured(ctx, time.Now())}), nil
+	items, err := h.featured(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return api.GetFeatured200JSONResponse(api.FeaturedList{Items: items}), nil
 }
 
-func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem {
+// featured 公开主打位的阵容。一张都凑不出、且有类是取失败的 → 返回那次失败, ⛔ 不答成空阵容。
+func (h *Handler) featured(ctx context.Context, at time.Time) ([]api.FeaturedItem, error) {
+	var fails shared.Failures
 	items := make([]api.FeaturedItem, 0, 1+len(featuredTypes)*featuredPerType)
 	seen := map[string]bool{}
 	add := func(kind api.FeaturedKind, c api.MediaCard) {
@@ -56,10 +66,10 @@ func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem
 		items = append(items, api.FeaturedItem{Kind: kind, Card: c})
 	}
 
-	if card, _, ok := h.todayVideo(ctx, at); ok {
+	if card, _, ok := h.todayVideo(ctx, at, &fails); ok {
 		add(api.FeaturedKindToday, card)
 	}
-	recent := h.featuredRecent(ctx)
+	recent := h.featuredRecent(ctx, &fails)
 	for i := 0; i < featuredPerType; i++ {
 		for _, cards := range recent {
 			if i < len(cards) {
@@ -67,12 +77,15 @@ func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem
 			}
 		}
 	}
+	if err := fails.ErrIfEmpty(len(items)); err != nil {
+		return nil, err
+	}
 	h.fillSynopses(ctx, items)
-	return items
+	return items, nil
 }
 
 // featuredRecent 并发取各类最新入库; 某一类失败 = 该类缺席 (记降级日志)。
-func (h *Handler) featuredRecent(ctx context.Context) [][]api.MediaCard {
+func (h *Handler) featuredRecent(ctx context.Context, fails *shared.Failures) [][]api.MediaCard {
 	out := make([][]api.MediaCard, len(featuredTypes))
 	var wg sync.WaitGroup
 	for i, mt := range featuredTypes {
@@ -81,7 +94,7 @@ func (h *Handler) featuredRecent(ctx context.Context) [][]api.MediaCard {
 			defer wg.Done()
 			cards, err := h.newestOf(ctx, mt)
 			if err != nil {
-				shared.LogDegraded(ctx, "browse.featured.recent", err, "media_type", string(mt))
+				fails.Add(ctx, "browse.featured.recent", err, "media_type", string(mt))
 				return
 			}
 			out[i] = cards
@@ -190,8 +203,9 @@ const privateFeaturedPool = 8
 const featuredStillMax = 3
 
 // featuredPrivate 私密主打位: 各类并发取候选, 有剧照的优先, 交错排列; 再给每张补简介与剧照。
-// 某一类取不到 = 该类缺席 (记降级日志), ⛔ 不让整段失败。
-func (h *Handler) featuredPrivate(ctx context.Context) []api.FeaturedItem {
+// 某一类取不到 = 该类缺席 (记降级日志), ⛔ 不让整段失败; 一张都凑不出时同 featured。
+func (h *Handler) featuredPrivate(ctx context.Context) ([]api.FeaturedItem, error) {
+	var fails shared.Failures
 	picks := make([][]api.MediaCard, len(privateFeaturedLineup))
 	var wg sync.WaitGroup
 	for i, slot := range privateFeaturedLineup {
@@ -200,7 +214,7 @@ func (h *Handler) featuredPrivate(ctx context.Context) []api.FeaturedItem {
 			defer wg.Done()
 			cards, err := h.fetchList(ctx, slot.mt, slot.order, noAlbumGroup, 1, privateFeaturedPool)
 			if err != nil {
-				shared.LogDegraded(ctx, "browse.featured.private", err, "media_type", string(slot.mt))
+				fails.Add(ctx, "browse.featured.private", err, "media_type", string(slot.mt))
 				return
 			}
 			picks[i] = preferBackdrop(cards, slot.n)
@@ -221,8 +235,11 @@ func (h *Handler) featuredPrivate(ctx context.Context) []api.FeaturedItem {
 			break
 		}
 	}
+	if err := fails.ErrIfEmpty(len(items)); err != nil {
+		return nil, err
+	}
 	h.fillPrivateDetails(ctx, items)
-	return items
+	return items, nil
 }
 
 // preferBackdrop 取前 n 张: 有横版图 (剧照) 的在前, 各自保持原顺序 (下游给的是全序, 结果稳定)。

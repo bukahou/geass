@@ -95,9 +95,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*AVDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a == nil {
-		return nil, nil
-	}
 
 	detail, err := s.toDetail(ctx, a)
 	if err != nil {
@@ -111,9 +108,6 @@ func (s *service) GetByCode(ctx context.Context, code string) (*AVDetail, error)
 	a, err := s.repo.GetByCode(ctx, code)
 	if err != nil {
 		return nil, err
-	}
-	if a == nil {
-		return nil, nil
 	}
 
 	detail, err := s.toDetail(ctx, a)
@@ -253,9 +247,6 @@ func (s *service) GetURL(ctx context.Context, id int64) (string, error) {
 	a, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return "", err
-	}
-	if a == nil {
-		return "", nil
 	}
 
 	url := s.buildURL(a)

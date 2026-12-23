@@ -3,6 +3,8 @@ package drama
 import (
 	"context"
 
+	"gorm.io/gorm"
+
 	"github.com/bukahou/geass/internal/media/shared"
 )
 
@@ -98,9 +100,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*DramaDetail, error) {
 	d, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
-	}
-	if d == nil {
-		return nil, nil
 	}
 	s.enrichImageURLs(d)
 
@@ -242,15 +241,12 @@ func (s *service) ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*Episod
 	if err != nil {
 		return nil, err
 	}
-	if d == nil {
-		return nil, nil
-	}
 	return s.buildEpisodeViews(ctx, d)
 }
 
 func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeView, error) {
 	views, err := s.ListEpisodeURLs(ctx, dramaID)
-	if err != nil || views == nil {
+	if err != nil {
 		return nil, err
 	}
 	for _, v := range views {
@@ -258,7 +254,7 @@ func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum i
 			return v, nil
 		}
 	}
-	return nil, nil // 集数越界, 按"找不到"处理
+	return nil, gorm.ErrRecordNotFound // 这部剧没有这一集
 }
 
 // ============ 关联查询 (Tag ID) ============
@@ -334,10 +330,6 @@ func (s *service) paginate(ctx context.Context, page, pageSize int, fn listFn) (
 // 2026-08-23 之前入库时没有子表数据, 新剧也可能先入主表后补分集,
 // 这两种情况下播放能力不该受影响, 只是选集处少了标题。
 func (s *service) buildEpisodeViews(ctx context.Context, d *Drama) ([]*EpisodeView, error) {
-	if d == nil {
-		return nil, nil
-	}
-
 	episodes, err := s.repo.ListEpisodesByDramaID(ctx, d.ID)
 	if err != nil {
 		return nil, err
@@ -355,10 +347,8 @@ func (s *service) buildEpisodeViews(ctx context.Context, d *Drama) ([]*EpisodeVi
 		return views, nil
 	}
 
-	if d.TotalEpisodes < 1 {
-		return nil, nil
-	}
-	views := make([]*EpisodeView, d.TotalEpisodes)
+	// 集数未知 (0) → 空列表
+	views := make([]*EpisodeView, max(d.TotalEpisodes, 0))
 	for i := int32(1); i <= d.TotalEpisodes; i++ {
 		views[i-1] = &EpisodeView{
 			EpisodeNum: i,

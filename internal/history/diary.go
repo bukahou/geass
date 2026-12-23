@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sort"
 	"time"
 
@@ -200,8 +201,12 @@ func (s *service) realStreak(ctx context.Context, userID binuuid.ID, days []DayS
 		}
 	}
 	all, err := s.watchLog.DistinctDaysUpTo(ctx, userID, last, zone, maxStreakLookback, types)
-	if err != nil || len(all) == 0 {
-		// ⚠️ 查不到就退回"只按本月数" —— 少算好过不显示。
+	if err != nil {
+		// 查失败就退回"只按本月数" —— 少算好过不显示, 但要留痕 (这个数可能偏小)。
+		slog.WarnContext(ctx, "取连续天数失败, 只按本月的记录数", "err", err)
+		return streak(days)
+	}
+	if len(all) == 0 {
 		return streak(days)
 	}
 	stats := make([]DayStat, 0, len(all))
@@ -277,6 +282,7 @@ func (s *service) enrichRefs(ctx context.Context, byType map[string][]int64) map
 	for mt, ids := range byType {
 		infos, err := s.mediaClient.BatchGetByType(ctx, mt, ids)
 		if err != nil {
+			slog.WarnContext(ctx, "日记拼作品信息失败, 该类型的条目不带作品信息", "media_type", mt, "count", len(ids), "err", err)
 			continue
 		}
 		out[mt] = infos

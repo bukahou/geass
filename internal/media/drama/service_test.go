@@ -71,11 +71,11 @@ func TestBuildEpisodeViews(t *testing.T) {
 		}
 	})
 
-	t.Run("子表为空且 total_episodes 为 0 时返回 nil", func(t *testing.T) {
+	t.Run("子表为空且 total_episodes 为 0 时返回空列表", func(t *testing.T) {
 		svc := newSvc(stubRepo{episodes: nil})
 		got, err := svc.buildEpisodeViews(ctx, &Drama{ID: 9, TotalEpisodes: 0})
-		if err != nil || got != nil {
-			t.Fatalf("got %v, err %v; want nil, nil", got, err)
+		if err != nil || got == nil || len(got) != 0 {
+			t.Fatalf("集数未知是「没有分集」, 不是「没有这部剧」: got %v, err %v; want 空列表", got, err)
 		}
 	})
 }

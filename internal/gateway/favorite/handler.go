@@ -139,5 +139,5 @@ func visibleTypes(ctx context.Context, mediaType string) ([]string, error) {
 	if mediaType != "" {
 		return nil, v2shared.RequireAdultDownstream(ctx, mediaType)
 	}
-	return v2shared.VisibleDownstreamTypes(ctx), nil
+	return v2shared.VisibleDownstreamTypes(ctx)
 }

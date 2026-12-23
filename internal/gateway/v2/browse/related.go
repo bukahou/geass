@@ -47,7 +47,8 @@ type group struct {
 	value string // WHITE FOX
 	field api.FacetField
 	typ   api.MediaType
-	// fetch 拉这一组的卡片。返回空切片 = 该维度无结果 ⇒ 整组不出现。
+	// fetch 拉这一组的卡片。返回空切片 (含 nil, nil) = 该维度无结果, 或这部作品没有这个维度 ⇒ 整组不出现;
+	// ⛔ 取失败必须返回 error (记降级日志), 不能也回 nil, nil。
 	fetch func(ctx context.Context) ([]api.MediaCard, error)
 	// values 多值维度 (tags) 的原始值, 供 Facet 带出
 	values []string

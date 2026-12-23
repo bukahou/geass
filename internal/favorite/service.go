@@ -104,11 +104,11 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 // ============ Add / Remove / Toggle / Check ============
 
 func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
 	}
-	if existing != nil {
+	if favorited {
 		return &StatusResult{Status: "added", IsFavorited: true, Unchanged: true}, nil
 	}
 
@@ -149,12 +149,12 @@ func (s *service) Remove(ctx context.Context, userID binuuid.ID, mediaType strin
 }
 
 func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
 	}
 
-	if existing != nil {
+	if favorited {
 		// 已存在 → 删
 		if _, err := s.repo.Delete(ctx, userID, mediaType, mediaID); err != nil {
 			return nil, err
@@ -176,13 +176,13 @@ func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType strin
 }
 
 func (s *service) Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
 	}
 
 	result := &StatusResult{
-		IsFavorited: existing != nil,
+		IsFavorited: favorited,
 	}
 	return result, nil
 }

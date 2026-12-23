@@ -2,7 +2,6 @@ package uraanime
 
 import (
 	"context"
-	"errors"
 
 	"github.com/bukahou/geass/internal/media/shared"
 
@@ -85,9 +84,6 @@ func (r *repository) GetByID(ctx context.Context, id int64) (*UraAnime, error) {
 	query := r.db.WithContext(ctx).Where("id = ?", id)
 	err := query.Take(&u).Error
 
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

@@ -88,3 +88,26 @@ func Test落库_音声收藏取消与列表(t *testing.T) {
 		t.Fatalf("对照: 动漫收藏不受影响, 实际 %+v err=%v", page, err)
 	}
 }
+
+// ⭐ 「没收藏」必须是真的查过: 没查成时返回错误, ⛔ 不答「没收藏」(那会让收藏按钮显示成未收藏)。
+func Test收藏态_没查成不答没收藏(t *testing.T) {
+	db := testdb.Open(t)
+	repo := NewRepository(db)
+	user := newFavoriteTestUser(t, db)
+	ctx := context.Background()
+
+	if ok, err := repo.ExistsByUserAndMedia(ctx, user, "anime", 1); err != nil || ok {
+		t.Fatalf("没收藏过: 应为 false 且无错误, 实际 %v %v", ok, err)
+	}
+	if err := repo.Insert(ctx, &Favorite{UserID: user, MediaType: "anime", MediaID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := repo.ExistsByUserAndMedia(ctx, user, "anime", 1); err != nil || !ok {
+		t.Fatalf("收藏了: 应为 true, 实际 %v %v", ok, err)
+	}
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if ok, err := repo.ExistsByUserAndMedia(gone, user, "anime", 1); err == nil || ok {
+		t.Fatalf("没查成: 应返回错误, 实际 %v %v", ok, err)
+	}
+}

@@ -347,6 +347,7 @@ func (h *Handler) tagRefs(ctx context.Context, ids []int64) []api.TagRef {
 	out := make([]api.TagRef, 0, len(ids))
 	resp, err := h.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
 	if err != nil {
+		shared.LogDegraded(ctx, "detail.tagNames", err, "count", len(ids))
 		for _, id := range ids {
 			out = append(out, api.TagRef{Id: id})
 		}

@@ -2,7 +2,6 @@ package anime
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
@@ -16,7 +15,7 @@ import (
 //
 // 职责: 解 request → 调 service → mapper 转 proto → 包 Response。
 // 错误处理统一约定:
-//   - service 返回 nil (找不到记录)        → connect.CodeNotFound
+//   - 没有这一部 (gorm.ErrRecordNotFound) → connect.CodeNotFound (见 shared.LookupRPCError)
 //   - service 返回 error (DB / 其他失败)   → connect.CodeInternal (包原 err 透出; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc Service
@@ -36,10 +35,7 @@ var _ animev1connect.AnimeServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[animev1.GetByIDRequest]) (*connect.Response[animev1.GetByIDResponse], error) {
 	detail, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if detail == nil {
-		return nil, notFound("anime")
+		return nil, shared.LookupRPCError(ctx, err, "anime", internalErr)
 	}
 	return connect.NewResponse(&animev1.GetByIDResponse{Detail: animeDetailToProto(detail)}), nil
 }
@@ -209,11 +205,6 @@ func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[a
 func internalErr(ctx context.Context, err error) error {
 	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
 	return rpcerror.Internal(ctx, err)
-}
-
-// notFound 返回 CodeNotFound, resource 描述哪种资源没找到 ("anime" / "episode" 等)。
-func notFound(resource string) error {
-	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
 }
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。

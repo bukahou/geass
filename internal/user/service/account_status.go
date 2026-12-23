@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/bukahou/geass/internal/user/repository"
@@ -24,11 +25,11 @@ func NewAccountStatusFunc(users repository.UserRepository) localauth.AccountStat
 			return localauth.AccountStatus{}, err
 		}
 		u, err := users.GetByID(ctx, uid)
+		if errors.Is(err, ErrUserNotFound) {
+			return localauth.AccountStatus{Active: false}, nil
+		}
 		if err != nil {
 			return localauth.AccountStatus{}, err
-		}
-		if u == nil {
-			return localauth.AccountStatus{Active: false}, nil
 		}
 		var changedAt time.Time
 		if u.PasswordChangedAt != nil {
