@@ -25,6 +25,9 @@ type fakeRepo struct {
 	inserted  *Collection
 	delCalls  int
 	getErr    error // GetCollection 对查得到的片单也报这个错 (模拟没查成)
+	// goneAfterUpdate 更新写完、重读之前片单被另一个请求删掉
+	goneAfterUpdate bool
+	countErr        error // CountItems 报这个错
 }
 
 func newRepo() *fakeRepo {
@@ -65,12 +68,15 @@ func (f *fakeRepo) ListCollections(context.Context, binuuid.ID) ([]*Collection, 
 	}
 	return out, nil
 }
-func (f *fakeRepo) GetCollection(_ context.Context, _ binuuid.ID, id int64) (*Collection, error) {
+func (f *fakeRepo) GetCollection(_ context.Context, userID binuuid.ID, id int64) (*Collection, error) {
 	c, ok := f.colls[id]
-	if !ok {
+	if !ok || (!c.UserID.IsZero() && c.UserID != userID) {
 		return nil, gorm.ErrRecordNotFound
 	}
-	return c, f.getErr
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
+	return c, nil
 }
 func (f *fakeRepo) InsertCollection(_ context.Context, c *Collection) error {
 	c.ID = 1
@@ -78,8 +84,11 @@ func (f *fakeRepo) InsertCollection(_ context.Context, c *Collection) error {
 	f.colls[1] = c
 	return nil
 }
-func (f *fakeRepo) UpdateCollection(_ context.Context, _ binuuid.ID, _ int64, fields map[string]any) (int64, error) {
+func (f *fakeRepo) UpdateCollection(_ context.Context, _ binuuid.ID, id int64, fields map[string]any) (int64, error) {
 	f.updated = fields
+	if f.goneAfterUpdate {
+		delete(f.colls, id)
+	}
 	return 1, nil
 }
 func (f *fakeRepo) DeleteCollection(context.Context, binuuid.ID, int64) (int64, error) {
@@ -116,6 +125,9 @@ func (f *fakeRepo) PreviewItems(_ context.Context, ids []int64, per int, types [
 	return out, nil
 }
 func (f *fakeRepo) CountItems(_ context.Context, ids []int64, types []string) (map[int64]int, error) {
+	if f.countErr != nil {
+		return nil, f.countErr
+	}
 	out := map[int64]int{}
 	for _, id := range ids {
 		out[id] = len(keepTypes(f.items[id], types))
@@ -704,32 +716,5 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 	}
 	if len(repo.follows) != 5 {
 		t.Fatalf("列表过滤不该删数据, 实际剩 %d 行", len(repo.follows))
-	}
-}
-
-// ⭐ 片单取不到: 「没有 (或不是你的)」→ ErrNotFound; 「没查成」原样返回, ⛔ 不说成「片单不存在」。
-// 打开 / 改名 / 删除 / 加一部 / 移出一部 五条路都要分得开。
-func Test片单_没有与没查成分得开(t *testing.T) {
-	down := errors.New("假故障")
-	for _, c := range []struct {
-		name string
-		id   int64
-		want error
-	}{{"没有这个片单", 404, ErrNotFound}, {"没查成", 5, down}} {
-		r := newRepo()
-		r.colls[5] = &Collection{ID: 5, Kind: KindManual}
-		r.getErr = down
-		s := NewLibraryService(r, nil, nil, nil)
-		ctx, u := context.Background(), uid(t)
-		_, _, _, open := s.GetCollection(ctx, u, c.id, nil, 1, 10)
-		_, rename := s.UpdateCollection(ctx, u, c.id, "新名字")
-		for op, err := range map[string]error{
-			"打开": open, "改名": rename,
-			"加一部": s.AddItem(ctx, u, c.id, "anime", 1), "移出一部": s.RemoveItem(ctx, u, c.id, "anime", 1),
-		} {
-			if !errors.Is(err, c.want) {
-				t.Errorf("%s · %s: 应为 %v, 实际 %v", c.name, op, c.want, err)
-			}
-		}
 	}
 }

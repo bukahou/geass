@@ -440,9 +440,9 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 	if key := AutoKeyByID(id); key != "" {
 		return s.getAuto(ctx, userID, id, key, types, page, size)
 	}
-	c, err := s.repo.GetCollection(ctx, userID, id)
+	c, err := s.findCollection(ctx, userID, id)
 	if err != nil {
-		return nil, nil, 0, asCollectionNotFound(err)
+		return nil, nil, 0, err
 	}
 	off, lim := paging(page, size)
 	items, total, err := s.repo.ListItems(ctx, id, types, off, lim)
@@ -454,17 +454,9 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 }
 
 func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error) {
-	// ⛔ 内置片单不可改 —— 在查库【之前】挡住, 否则负 id 查不到会退化成
-	// "片单不存在", 而那个错误信息说不清真正的原因。
-	if AutoKeyByID(id) != "" {
-		return nil, ErrAutoImmutable
-	}
-	c, err := s.repo.GetCollection(ctx, userID, id)
+	c, err := s.ownedManual(ctx, userID, id)
 	if err != nil {
-		return nil, asCollectionNotFound(err)
-	}
-	if c.Kind == KindAuto {
-		return nil, ErrAutoImmutable
+		return nil, err
 	}
 	fields := map[string]any{}
 	if name = strings.TrimSpace(name); name != "" {
@@ -476,6 +468,11 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 	if len(fields) == 0 {
 		return &CollectionView{Collection: c}, nil
 	}
+	// 部数在改名【之前】取: 取不到时什么都还没改, 直接报错; ⛔ 不在改完之后把取不到说成 0 部
+	counts, err := s.repo.CountItems(ctx, []int64{id}, nil)
+	if err != nil {
+		return nil, err
+	}
 	n, err := s.repo.UpdateCollection(ctx, userID, id, fields)
 	if err != nil {
 		return nil, err
@@ -483,27 +480,16 @@ func (s *service) UpdateCollection(ctx context.Context, userID binuuid.ID, id in
 	if n == 0 {
 		return nil, ErrNotFound
 	}
-	c2, err := s.repo.GetCollection(ctx, userID, id)
+	renamed, err := s.findCollection(ctx, userID, id)
 	if err != nil {
 		return nil, err
 	}
-	counts, _ := s.repo.CountItems(ctx, []int64{id}, nil)
-	return &CollectionView{Collection: c2, ItemCount: counts[id]}, nil
+	return &CollectionView{Collection: renamed, ItemCount: counts[id]}, nil
 }
 
 func (s *service) DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error {
-	if AutoKeyByID(id) != "" {
-		return ErrAutoImmutable
-	}
-	c, err := s.repo.GetCollection(ctx, userID, id)
-	if err != nil {
+	if _, err := s.ownedManual(ctx, userID, id); err != nil {
 		return err
-	}
-	if c == nil {
-		return ErrNotFound
-	}
-	if c.Kind == KindAuto {
-		return ErrAutoImmutable
 	}
 	n, err := s.repo.DeleteCollection(ctx, userID, id)
 	if err != nil {
@@ -544,12 +530,14 @@ func (s *service) RemoveItem(ctx context.Context, userID binuuid.ID, id int64, m
 //
 // ⛔ 两个断言必须在同一处 —— 分开写的话下一个人只调其中一个就是一个越权入口。
 func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) (*Collection, error) {
+	// ⛔ 内置片单在查库【之前】挡住, 否则负 id 查不到会退化成
+	// "片单不存在", 而那个错误信息说不清真正的原因。
 	if AutoKeyByID(id) != "" {
 		return nil, ErrAutoImmutable
 	}
-	c, err := s.repo.GetCollection(ctx, userID, id)
+	c, err := s.findCollection(ctx, userID, id)
 	if err != nil {
-		return nil, asCollectionNotFound(err)
+		return nil, err
 	}
 	if c.Kind == KindAuto {
 		return nil, ErrAutoImmutable
@@ -587,12 +575,17 @@ func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key 
 
 // ---- helper ----
 
-// asCollectionNotFound 把存储层的「没查到」换成本服务的哨兵错误, 其它错误原样返回。
-func asCollectionNotFound(err error) error {
+// findCollection 取这个用户的一个片单; 没有 (或不是他的) → ErrNotFound, 没查成原样返回。
+// ⛔ 本层取片单只走这里, 不直接调 repo.GetCollection: 漏掉这层翻译, 「没有」对外就成了 500。
+func (s *service) findCollection(ctx context.Context, userID binuuid.ID, id int64) (*Collection, error) {
+	c, err := s.repo.GetCollection(ctx, userID, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return ErrNotFound
+		return nil, ErrNotFound
 	}
-	return err
+	if err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func toRefs(items []*CollectionItem) []MediaRef {
