@@ -25,11 +25,6 @@ const (
 	contractImport = "github.com/bukahou/geass/gen/openapi/v2"
 )
 
-// 还写着类型名字符串的文件: 改成常量时把它从这里删掉。
-var literalsAllowed = map[string]string{
-	"internal/gateway/v2/library/handler.go": "fetchCards 的 case",
-}
-
 // usage 一处按类型分派的代码。
 type usage struct {
 	path         string
@@ -61,21 +56,12 @@ func TestEveryDispatchHandlesEveryType(t *testing.T) {
 	for _, k := range All() {
 		types = append(types, k.Name)
 	}
-	literalsSeen := map[string]bool{}
 	for _, src := range parseSources(t, names, "../../internal", "../../cmd") {
 		for _, use := range src.usages() {
 			seen++
-			if len(use.literals) > 0 {
-				literalsSeen[use.path] = true
-			}
 			for _, problem := range src.check(use, types) {
 				t.Errorf("%s:%d %s: %s", use.path, use.line, use.function, problem)
 			}
-		}
-	}
-	for path := range literalsAllowed {
-		if !literalsSeen[path] {
-			t.Errorf("%s 里已经没有写成字符串的类型名, 从 literalsAllowed 里删掉", path)
 		}
 	}
 	// 对照: 扫不到东西时上面一条都不会报
@@ -89,7 +75,7 @@ func (s *sourceFile) check(use usage, types []string) []string {
 	var problems []string
 	except, overrides, bad := s.directivesAbove(use.line, types)
 	problems = append(problems, bad...)
-	if len(use.literals) > 0 && literalsAllowed[s.path] == "" {
+	if len(use.literals) > 0 {
 		problems = append(problems, "类型名写成了字符串 "+strings.Join(use.literals, " ")+", 改用 mediatype 的常量")
 	}
 	if use.isComparison {
