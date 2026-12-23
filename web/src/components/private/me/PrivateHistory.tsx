@@ -11,6 +11,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { PlayState } from "@/api/v2/generated/model";
 import { ShelfRow, useSection } from "@/components/desk";
 import { HistoryList } from "@/components/me/HistoryList";
+import { unfinishedTotal } from "@/components/me/Unfinished";
 import { MeTypeChips, useMeTypes } from "@/components/me/MeTypeChips";
 import { HISTORY_TYPES } from "@/components/me/meTypes";
 import { useMeHero } from "@/components/me/meHero";
@@ -36,13 +37,13 @@ function HistoryContent() {
   const cont = useSection(loadPrivateContinue);
   const [latest, setLatest] = useState<PlayState | null>(null);
   const items = cont.state.status === "loaded" ? cont.state.data.items : [];
-  const exact = cont.state.status === "loaded" && !cont.state.data.more;
-  const sub = [exact && items.length > 0 ? t("unfinishedN", { n: items.length }) : null, latest?.playedAt ? t("lastPlayed", { when: whenLabel(latest.playedAt, locale, t) }) : null].filter(Boolean);
+  const total = cont.state.status === "loaded" ? unfinishedTotal(cont.state.data) : undefined;
+  const sub = [total ? t("unfinishedN", { n: total }) : null, latest?.playedAt ? t("lastPlayed", { when: whenLabel(latest.playedAt, locale, t) }) : null].filter(Boolean);
   useMeHero({ sub: sub.join(" · ") || undefined, feature: items[0]?.card ?? latest?.card ?? null });
   const contShown = !(cont.state.status === "loaded" && items.length === 0);
   return (
     <>
-      <ContinueShelf first title={t("unfinished")} state={cont.state} onRetry={cont.reload} />
+      <ContinueShelf first title={t("unfinished")} state={cont.state} onRetry={cont.reload} onRefill={cont.refill} />
       <ShelfRow first={!contShown} title={t("allHistory")} sub={t("byDay")} noArrows>
         <MeTypeChips types={allowed} current={type} />
         {/* key 随筛选变: 条件一变整张列表重建, 游标一并清空 */}

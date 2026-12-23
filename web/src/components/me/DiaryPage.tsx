@@ -20,7 +20,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { getDiary, getDiarySummary } from "@/api/v2/generated/diary/diary";
 import type { DiaryDay, DiarySummary } from "@/api/v2/generated/model";
-import { ASPECT, BlockSkeleton, DeskCover, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
+import { ASPECT, BlockSkeleton, DeskCover, MissingNote, SectionEmpty, SectionFailure, coverAspect, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { formatDuration } from "@/components/work/format";
@@ -84,9 +84,12 @@ function DiaryContent() {
 function MonthView({ month }: { month: string }) {
   const t = useTranslations("me");
   const summary = useSection(() => getDiarySummary({ month }));
-  const days = useSection(async () => (await getDiary({ month }))?.days ?? []);
+  const days = useSection(async () => {
+    const r = await getDiary({ month });
+    return { items: r?.days ?? [], missing: r?.missing };
+  });
   const [picked, setPicked] = useState<string | null>(null);
-  const loadedDays = days.state.status === "loaded" ? days.state.data : [];
+  const loadedDays = days.state.status === "loaded" ? days.state.data.items : [];
   const latest = [...loadedDays].sort((a, b) => (a.date < b.date ? 1 : -1))[0]?.date ?? null;
   const pick = picked ?? latest;
   const day = loadedDays.find((d) => d.date === pick);
@@ -103,6 +106,7 @@ function MonthView({ month }: { month: string }) {
       {summary.state.status === "loaded" && <Tiles s={summary.state.data} />}
       {days.state.status === "loading" && <BlockSkeleton height={360} />}
       {days.state.status === "failed" && <SectionFailure onRetry={days.reload} />}
+      {days.state.status === "loaded" && <MissingNote parts={days.state.data.missing} onRetry={days.refill} />}
       {days.state.status === "loaded" && (
           <div className={s.wrap}>
             <div>

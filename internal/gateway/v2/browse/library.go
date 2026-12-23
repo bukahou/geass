@@ -177,7 +177,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	// 两个字段一直声明着却没人填 (上一版的注释写着"第二批 library 上线后填"),
 	// 而 library 现在有了。
 	// ⚠️ 一次拉全量再按类型分组, ⛔ 不为每个类型各打一次 (那是 8 次往返)。
-	following, updates := h.followCounts(ctx)
+	following, updates, updatesUnknown := h.followCounts(ctx)
 
 	sections := make([]api.LibrarySection, 0, len(jobs))
 	for i, j := range jobs {
@@ -196,7 +196,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			n := following[j.typ]
 			sec.Following = &n
 		}
-		if updates != nil {
+		if updates != nil && !updatesUnknown[j.typ] {
 			n := updates[j.typ]
 			sec.Updates = &n
 		}
@@ -219,17 +219,15 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 
 // followCounts 取"每个类型我在追几部 / 几部有更新"。
 //
-// ⚠️ 两次调用都失败时返回 (nil, nil) —— 调用方据此【省略】这两个字段,
+// ⚠️ 取不到的那一个返回 nil —— 调用方据此【省略】这个字段,
 // ⛔ 而不是填 0。未登录与"一部都没追"在 UI 上是两回事。
-func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[api.MediaType]int) {
+// updatesUnknown = 更新数里这次没取到的那几类 (同样要省略)。
+func (h *Handler) followCounts(ctx context.Context) (follows, updates map[api.MediaType]int, updatesUnknown map[api.MediaType]bool) {
 	// ⭐ 访客 (免登录浏览) 没有追番数据: 省略字段, ⛔ 不去打注定失败的下游
 	if h.lib == nil || client.ForwardedUserID(ctx) == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
-	var (
-		wg              sync.WaitGroup
-		follows, update map[api.MediaType]int
-	)
+	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
@@ -263,8 +261,12 @@ func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[
 				m[mt]++
 			}
 		}
-		update = m
+		unknown := map[api.MediaType]bool{}
+		for _, mt := range r.Msg.GetFailedMediaTypes() {
+			unknown[shared.ContractMediaType(mt)] = true
+		}
+		updates, updatesUnknown = m, unknown
 	}()
 	wg.Wait()
-	return follows, update
+	return follows, updates, updatesUnknown
 }

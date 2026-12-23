@@ -5,15 +5,14 @@
  *
  * ⭐ 分组只是排版: 后端已按播放时间倒序给出, 前端按 JST 日期切段, ⛔ 不重排。
  * ⭐ 进度与"是否看完"由后端 (history) 算, 前端只画。
- * ⚠️ 历史的一页是 PlayState 而不是 MediaCard, 所以不走 useInfiniteCards (那个只吃 MediaCardPage);
- *   翻页规则相同: 以服务端的 nextCursor 为准, 同一时刻只有一次在飞的请求。
+ * ⭐ 翻页规则与卡片网格同一份 (useInfinitePages): 以服务端的 nextCursor 为准, 失败不清空已有的行, 缺了几部的那一页可以只重取那一页。
  */
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { listHistory } from "@/api/v2/generated/me/me";
 import type { ContentDomain, MediaCard, PlayState } from "@/api/v2/generated/model";
-import { ASPECT, SectionEmpty, SectionFailure, coverAspect, imageAttrs, SIZES, useMediaTypeLabel } from "@/components/desk";
+import { ASPECT, MissingNote, SectionEmpty, SectionFailure, coverAspect, imageAttrs, SIZES, useInfinitePages, useMediaTypeLabel } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { VoiceArt } from "@/components/voice/VoiceArt";
@@ -24,40 +23,12 @@ import s from "./History.module.css";
 export function HistoryList({ type, domain, onFirst, titleOf }: { type: string | null; domain: ContentDomain; onFirst?: (first: PlayState | null) => void; titleOf?: (card: MediaCard) => string }) {
   const t = useTranslations("me");
   const groupByDay = useDayGroups();
-  const [items, setItems] = useState<PlayState[]>([]);
-  const [status, setStatus] = useState<"loading" | "idle" | "failed" | "done">("loading");
-  const cursor = useRef<string | undefined>(undefined);
-  const inFlight = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
-  // ⚠️ 用 ref 持有最新的回调: 翻页函数是闭包, 不随渲染重建
-  const first = useRef(onFirst);
-  useEffect(() => {
-    first.current = onFirst;
+  const { items, status, gaps, fetchNext } = useInfinitePages<PlayState>(async (cursor) => {
+    const page = await listHistory({ domain, mediaType: (type ?? undefined) as PlayState["mediaType"] | undefined, limit: 40, cursor });
+    if (!cursor) onFirst?.(page?.items.find((x) => x.card) ?? null);
+    return page;
   });
-
-  const fetchNext = async () => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setStatus("loading");
-    try {
-      const page = await listHistory({ domain, mediaType: (type ?? undefined) as PlayState["mediaType"] | undefined, limit: 40, cursor: cursor.current });
-      const isFirst = cursor.current === undefined;
-      cursor.current = page?.nextCursor ?? undefined;
-      const got = page?.items ?? [];
-      setItems((prev) => [...prev, ...got]);
-      if (isFirst) first.current?.(got.find((x) => x.card) ?? null);
-      setStatus(cursor.current ? "idle" : "done");
-    } catch {
-      setStatus("failed"); // 失败不清空已有的行
-    } finally {
-      inFlight.current = false;
-    }
-  };
-
-  useEffect(() => {
-    fetchNext();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     const el = sentinel.current;
@@ -65,23 +36,30 @@ export function HistoryList({ type, domain, onFirst, titleOf }: { type: string |
     const io = new IntersectionObserver((e) => e[0]?.isIntersecting && fetchNext(), { rootMargin: "600px 0px" });
     io.observe(el);
     return () => io.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status]);
+  }, [status, fetchNext]);
 
   if (status === "loading" && items.length === 0) return <RowsSkeleton />;
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
   if (status === "done" && items.length === 0) return <SectionEmpty title={t("historyEmpty")} />;
+  // 有没取到的那一页另起一段, 提示放在它前面; 都取到时只有一段
+  const cuts = gaps.filter((g) => g.at > 0);
+  const parts = [{ from: 0, gap: gaps.find((g) => g.at === 0) }, ...cuts.map((g) => ({ from: g.at, gap: g }))].map((p, i) => ({ ...p, to: cuts[i]?.at ?? items.length }));
   return (
     <>
-      {groupByDay(items.filter((x) => x.card)).map((g) => (
-        <section key={g.day}>
-          <h3 className={s.day}>{g.label}</h3>
-          <ol className={s.rows}>
-            {g.items.map((x) => (
-              <HistoryRow key={`${x.mediaType}-${x.mediaId}`} state={x} titleOf={titleOf} />
-            ))}
-          </ol>
-        </section>
+      {parts.map((part) => (
+        <Fragment key={part.from}>
+          {part.gap && <MissingNote parts={part.gap.missing} onRetry={part.gap.refill} className={s.missing} />}
+          {groupByDay(items.slice(part.from, part.to).filter((x) => x.card)).map((g) => (
+            <section key={g.day}>
+              <h3 className={s.day}>{g.label}</h3>
+              <ol className={s.rows}>
+                {g.items.map((x) => (
+                  <HistoryRow key={`${x.mediaType}-${x.mediaId}`} state={x} titleOf={titleOf} />
+                ))}
+              </ol>
+            </section>
+          ))}
+        </Fragment>
       ))}
       <div ref={sentinel} aria-hidden style={{ height: 1 }} />
       {status === "loading" && <p className={s.note}>{t("loading")}</p>}

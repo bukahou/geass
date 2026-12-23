@@ -24,18 +24,18 @@ import { ChevronLeft, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
 import { isTooManyRequests } from "@/api/core/error";
-import type { ActressCount, MediaType, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
-import { SectionEmpty, SectionFailure, ShelfRow, buttonClass, useInfiniteCards, useMediaTypeLabel, useSection } from "@/components/desk";
+import type { MediaType, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
+import { MissingNote, SectionEmpty, SectionFailure, ShelfRow, buttonClass, useInfiniteCards, useMediaTypeLabel, useSection } from "@/components/desk";
 import { PageHero } from "@/components/shell/PageHero";
 import { useCrumbs } from "@/components/shell/chrome";
 import { SongRows } from "@/components/music/SongRows";
 import { ActressHits } from "./ActressHits";
 import { ResultCards, ResultSkeleton } from "./ResultCards";
 import { SearchTooFast } from "./SearchTooFast";
+import { foundOf, mergeFound, typesToRetry, type Found } from "./foundGroups";
 import s from "./Search.module.css";
 
 const MAX_Q = 100;
-type Found = { q: string; groups: SearchGroup[]; actresses?: ActressCount[] };
 /** 分组总览每组几条 (更多走「全部 ›」) */
 const PER_GROUP = 12;
 /** 单类型视图每页几条 (契约上限 20) */
@@ -142,17 +142,17 @@ interface ResultsProps {
 /** 分组总览: 每组前 PER_GROUP 条 + 该组命中总数 */
 function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
   const t = useTranslations("search");
-  const { state, reload } = useSection(async (): Promise<Found | "tooFast"> => {
+  const { state, reload, refill } = useSection(async (): Promise<Found | "tooFast"> => {
     try {
-      const r = await searchAll({ q, domain, limit: PER_GROUP });
-      return { q, groups: (r?.groups ?? []).filter((g) => g.items.length > 0), actresses: r?.actresses };
+      return foundOf(q, await searchAll({ q, domain, limit: PER_GROUP }));
     } catch (e) {
       if (isTooManyRequests(e)) return "tooFast";
       throw e;
     }
   });
   const found = state.status === "loaded" && state.data !== "tooFast" ? state.data : null;
-  const total = found ? found.groups.reduce((n, g) => n + g.total, 0) : null;
+  // 有没搜成的类时不报总数 (说不准)
+  const total = found && !found.missing?.length ? found.groups.reduce((n, g) => n + g.total, 0) : null;
   useEffect(() => onTotal(total), [total, onTotal]);
   useEffect(() => {
     if (found) onFound(found.groups.length > 0 || found.actresses?.length ? found : null);
@@ -172,7 +172,17 @@ function Results({ q, domain, onTotal, latest, onFound }: ResultsProps) {
       </>
     );
   if (found.groups.length === 0 && !found.actresses?.length) return <SectionEmpty title={t(domain === "private" ? "emptyPrivate" : "empty", { q })} />;
-  return <FoundGroups found={found} />;
+  // 只重搜没搜成的那几类, 已经列出来的不动
+  const retryMissing = async () => {
+    const next = await refill(async () => mergeFound(found, foundOf(q, await searchAll({ q, domain, types: typesToRetry(found.missing ?? []), limit: PER_GROUP }))));
+    return next === "tooFast" ? null : next;
+  };
+  return (
+    <>
+      <MissingNote parts={found.missing} onRetry={retryMissing} className={s.missing} />
+      <FoundGroups found={found} />
+    </>
+  );
 }
 
 function FoundGroups({ found: { q, groups, actresses } }: { found: Found }) {

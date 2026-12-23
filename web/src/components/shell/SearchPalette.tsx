@@ -22,13 +22,14 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
-import type { ActressCount, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
-import { Seg, useMediaTypeLabel } from "@/components/desk";
+import type { ContentDomain } from "@/api/v2/generated/model";
+import { MissingNote, Seg, useMediaTypeLabel } from "@/components/desk";
 import { PRIVATE_TYPE_NAV } from "@/components/private/shell/privateNav";
 import { isTooManyRequests } from "@/api/core/error";
 import { ActressHits } from "@/components/search/ActressHits";
 import { PER_ROW, ResultCards, perRowOf } from "@/components/search/ResultCards";
 import { SearchTooFast } from "@/components/search/SearchTooFast";
+import { foundOf, mergeFound, typesToRetry, type Found } from "@/components/search/foundGroups";
 import { useAuthStore } from "@/store/authStore";
 import { CONTENT_NAV } from "./nav";
 import { PERM_ADULT, searchPageHref } from "./routes";
@@ -39,7 +40,7 @@ import s from "./SearchPalette.module.css";
 
 const MAX_Q = 100;
 
-type Loaded = { status: "loaded"; q: string; domain: ContentDomain; groups: SearchGroup[]; actresses?: ActressCount[] };
+type Loaded = Found & { status: "loaded"; domain: ContentDomain };
 type Result = { status: "idle" } | { status: "loading" } | Loaded | { status: "failed" } | { status: "tooFast" };
 
 export function SearchPalette() {
@@ -104,7 +105,7 @@ function Panel() {
     searchAll({ q, domain, limit: PER_ROW.poster }).then(
       (r) => {
         if (stale) return;
-        const loaded: Loaded = { status: "loaded", q, domain, groups: (r?.groups ?? []).filter((g) => g.items.length > 0), actresses: r?.actresses };
+        const loaded: Loaded = { status: "loaded", domain, ...foundOf(q, r) };
         setLatest(loaded.groups.length > 0 || loaded.actresses?.length ? loaded : null);
         setAnswer({ key: askKey, result: loaded });
       },
@@ -114,6 +115,19 @@ function Panel() {
       stale = true;
     };
   }, [q, domain, askKey]);
+
+  // 只重搜没搜成的那几类, 已经列出来的不动
+  const retryMissing = async (now: Loaded) => {
+    try {
+      const r = await searchAll({ q: now.q, domain: now.domain, types: typesToRetry(now.missing ?? []), limit: PER_ROW.poster });
+      const next: Loaded = { ...now, ...mergeFound(now, foundOf(now.q, r)) };
+      setLatest(next);
+      setAnswer((cur) => (cur?.result === now ? { ...cur, result: next } : cur));
+      return next;
+    } catch {
+      return null;
+    }
+  };
 
   const submit = () => {
     const v = draft.trim().slice(0, MAX_Q);
@@ -165,6 +179,7 @@ function Panel() {
           {result.status === "failed" && <p className={s.empty}>{t("failed")}</p>}
           {result.status === "tooFast" && <SearchTooFast onRetry={() => setAttempt((n) => n + 1)} keptQ={shown?.q} />}
           {result.status === "loaded" && result.groups.length === 0 && !result.actresses?.length && <p className={s.empty}>{t(domain === "private" ? "emptyPrivate" : "empty", { q })}</p>}
+          {result.status === "loaded" && <MissingNote parts={result.missing} onRetry={() => retryMissing(result)} />}
           {shown && <ActressHits items={shown.actresses} onPick={close} className={s.group} headClass={s.gh} />}
           {shown &&
             shown.groups.map((g) => {

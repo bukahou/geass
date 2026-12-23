@@ -15,7 +15,7 @@ import { ShelfRow, useSection } from "@/components/desk";
 import { MeTypeChips, useMeTypes } from "./MeTypeChips";
 import { HISTORY_TYPES } from "./meTypes";
 import { HistoryList } from "./HistoryList";
-import { Unfinished, type ContinueData, type ContinueItem } from "./Unfinished";
+import { Unfinished, unfinishedTotal, type ContinueData, type ContinueItem } from "./Unfinished";
 import { useMeHero } from "./meHero";
 import { whenLabel } from "./format";
 
@@ -35,14 +35,14 @@ function HistoryContent() {
   const type = allowed.find((mt) => mt === raw) ?? null;
   const cont = useSection<ContinueData>(async () => {
     const page = await listContinueWatching({ limit: 20 });
-    return { items: (page?.items ?? []).filter((x): x is ContinueItem => !!x.card), more: !!page?.nextCursor };
+    return { items: (page?.items ?? []).filter((x): x is ContinueItem => !!x.card), more: !!page?.nextCursor, missing: page?.missing };
   });
   const [latest, setLatest] = useState<PlayState | null>(null);
 
   const contItems = cont.state.status === "loaded" ? cont.state.data.items : [];
-  const contExact = cont.state.status === "loaded" && !cont.state.data.more;
+  const contTotal = cont.state.status === "loaded" ? unfinishedTotal(cont.state.data) : undefined;
   const sub = [
-    contExact && contItems.length > 0 ? t("unfinishedN", { n: contItems.length }) : null,
+    contTotal ? t("unfinishedN", { n: contTotal }) : null,
     latest?.playedAt ? t("lastPlayed", { when: whenLabel(latest.playedAt, locale, t) }) : null,
   ].filter(Boolean);
   useMeHero({ sub: sub.join(" · ") || undefined, feature: contItems[0]?.card ?? latest?.card ?? null });
@@ -50,7 +50,7 @@ function HistoryContent() {
   const continueShown = !(cont.state.status === "loaded" && contItems.length === 0);
   return (
     <>
-      <Unfinished state={cont.state} onRetry={cont.reload} />
+      <Unfinished state={cont.state} onRetry={cont.reload} onRefill={cont.refill} />
       <ShelfRow first={!continueShown} title={t("allHistory")} sub={t("byDay")} noArrows>
         <MeTypeChips types={allowed} current={type} />
         {/* key 随筛选变: 条件一变整张列表重建, 游标一并清空 */}

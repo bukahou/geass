@@ -11,11 +11,14 @@ import (
 
 	"connectrpc.com/connect"
 
+	libraryv1 "github.com/bukahou/geass/gen/library/v1"
+	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
 	animev1 "github.com/bukahou/geass/gen/media/anime/v1"
 	"github.com/bukahou/geass/gen/media/anime/v1/animev1connect"
 	avv1 "github.com/bukahou/geass/gen/media/av/v1"
 	"github.com/bukahou/geass/gen/media/av/v1/avv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 	"github.com/bukahou/geass/pkg/identity"
 )
@@ -158,6 +161,43 @@ func Test片库目录_缺的段与没查成的权限(t *testing.T) {
 			if strings.Contains(body, `"`+word) {
 				t.Errorf("%s: 响应里出现了 %q: %s", c.name, word, body)
 			}
+		}
+	}
+}
+
+// updatesPartly 在追: 动画有一部更新, 剧集的最新集数这次没取到。
+type updatesPartly struct {
+	libraryv1connect.LibraryServiceClient
+}
+
+func (updatesPartly) ListFollows(context.Context, *connect.Request[libraryv1.ListFollowsRequest]) (*connect.Response[libraryv1.ListFollowsResponse], error) {
+	return connect.NewResponse(&libraryv1.ListFollowsResponse{}), nil
+}
+
+func (updatesPartly) ListFollowUpdates(context.Context, *connect.Request[libraryv1.ListFollowUpdatesRequest]) (*connect.Response[libraryv1.ListFollowUpdatesResponse], error) {
+	return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{
+		Items:            []*libraryv1.FollowUpdate{{Media: &libraryv1.MediaRef{MediaType: "anime", MediaId: 1}}},
+		FailedMediaTypes: []string{"drama"},
+	}), nil
+}
+
+// 目录各段的「更新几部」: 这次没取到的那一类省略, ⛔ 不报 0; 真的没有更新的类型照报 0。
+func Test片库目录_没取到的更新数不报零(t *testing.T) {
+	h := http.Header{}
+	h.Set(identity.HeaderUserID, "u1")
+	ctx := client.WithForwardedMetadata(shared.WithPermissions(context.Background(), h, permAnswer{}), h)
+	r, err := (&Handler{media: mediaServer(t, func(string) bool { return false }), lib: updatesPartly{}}).GetLibraryOverview(ctx, api.GetLibraryOverviewRequestObject{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[api.MediaType]any{api.MediaTypeAnime: 1, api.MediaTypeDrama: nil, api.MediaTypeMovie: 0, api.MediaTypeAlbum: 0}
+	for _, s := range r.(api.GetLibraryOverview200JSONResponse).Body.Sections {
+		var got any
+		if s.Updates != nil {
+			got = *s.Updates
+		}
+		if got != want[s.MediaType] {
+			t.Errorf("%s: 更新数应为 %v, 实际 %v", s.MediaType, want[s.MediaType], got)
 		}
 	}
 }

@@ -56,7 +56,15 @@
     "retry": "重试",
     "failedHint": "检查网络后再试一次。",
     "prev": "往前",
-    "next": "往后"
+    "next": "往后",
+    "missing": {
+      "types": "{types}没取到",
+      "items": "有 {n} 部没取到",
+      "actresses": "主演没取到",
+      "collections": "有 {n} 个片单没取到",
+      "unspecified": "有一部分内容暂时没取到",
+      "still": "还是没取到，稍后再试。"
+    }
   },
   "auth": {
     "akasha": "第三方账号登录",

@@ -30,6 +30,7 @@
 
 /* 片库一条 */
 .lib { margin-top: 64px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(28px, 4vw, 80px); align-items: end; padding: 26px 32px 22px; border-radius: 22px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); }
+.libMissing { grid-column: 1 / -1; margin: 0; }
 .libN { display: flex; gap: clamp(18px, 2.2vw, 40px); padding-bottom: 6px; }
 .libN a { display: grid; gap: 6px; }
 .libN b { font: 800 clamp(30px, 2.8vw, 50px)/1 var(--f-disp); letter-spacing: -0.04em; }

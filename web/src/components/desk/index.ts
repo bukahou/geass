@@ -13,6 +13,8 @@ export { Seg, type SegItem } from "./Seg";
 export { Shelf, ShelfRow } from "./Shelf";
 export { ScopeChip, ChipRow } from "./ScopeChip";
 export { BlockSkeleton, CardSkeleton, SectionSkeleton, SectionEmpty, SectionFailure } from "./SectionState";
+export { MissingNote, type Refilled } from "./MissingNote";
+export { countWithMissing } from "./missing";
 export { useMediaTypeLabel } from "./useMediaTypeLabel";
 export { useSection, type SectionState } from "./useSection";
 export { useInfiniteCards, useInfinitePages, type CursorPage, type LoadPage } from "./useInfiniteCards";

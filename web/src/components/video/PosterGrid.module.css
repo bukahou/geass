@@ -23,6 +23,8 @@
   color: var(--tx2);
 }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line2); }
+.full { grid-column: 1 / -1; }
+.missing { margin-bottom: 0; }
 .note { padding: 24px 0; text-align: center; font-size: 13px; color: var(--tx3); }
 @media (max-width: 1180px) {
   .land.big { grid-template-columns: repeat(2, minmax(0, 1fr)); }
