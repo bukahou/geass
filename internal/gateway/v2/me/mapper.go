@@ -103,8 +103,8 @@ func cardFromFavorite(it *favoritev1.FavoriteItem) (api.MediaCard, bool) {
 	}
 	info := it.GetMediaInfo()
 	if info == nil {
-		// 作品已经不在库里: 只给类型与 id (这次没取到的在 ListFavorites 里就跳过了, 走不到这里)。
-		return api.MediaCard{MediaType: mt, MediaId: it.GetMediaId()}, true
+		// 作品已经不在库里, 或者这次没取到 (后者由 missing 说缺几部): 都不出一张没有标题的空卡。
+		return api.MediaCard{}, false
 	}
 	// ⚠️ mediaId 取【关系表里的 media_id】而不是 MediaInfo.id: enrich 失败或
 	// 下游换实现时前者一定是对的, 后者可能是零值。

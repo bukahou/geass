@@ -57,12 +57,12 @@ func Test收藏_没取到与已删分开说(t *testing.T) {
 		failed  bool
 	}{
 		{"都取到", []*favoritev1.FavoriteItem{fetchedFav(1, "anime"), fetchedFav(2, "drama")}, []int64{1, 2}, nil, false},
-		{"有一部已删", []*favoritev1.FavoriteItem{fetchedFav(1, "anime"), deletedFav(3, "anime")}, []int64{1, 3}, nil, false},
+		{"有一部已删", []*favoritev1.FavoriteItem{fetchedFav(1, "anime"), deletedFav(3, "anime")}, []int64{1}, nil, false},
 		{"有几部没取到", []*favoritev1.FavoriteItem{unfetchedFav(7, "ura_anime"), fetchedFav(1, "anime"), unfetchedFav(2, "drama"), unfetchedFav(4, "drama")},
 			[]int64{1}, []api.MissingPart{missingItems(api.MediaTypeDrama, 2), missingItems(api.MediaTypeUraanime, 1)}, false},
 		{"整页都没取到", []*favoritev1.FavoriteItem{unfetchedFav(1, "anime"), unfetchedFav(2, "drama")}, nil, nil, true},
 		{"一部已删, 其余没取到", []*favoritev1.FavoriteItem{deletedFav(3, "anime"), unfetchedFav(2, "drama")}, nil, nil, true},
-		{"整页都已删", []*favoritev1.FavoriteItem{deletedFav(3, "anime")}, []int64{3}, nil, false},
+		{"整页都已删", []*favoritev1.FavoriteItem{deletedFav(3, "anime")}, nil, nil, false},
 		{"一部都没有", nil, nil, nil, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
