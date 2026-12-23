@@ -33,31 +33,6 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 
 const resourceName = cache.ResourceMovie
 
-func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_tag_ids"), r.ttl,
-		func() ([]int64, error) { return r.Repository.ListUsedTagIDs(ctx) })
-}
-
-func (r *cachedRepository) ListUsedDirectors(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_directors"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedDirectors(ctx) })
-}
-
-func (r *cachedRepository) ListUsedActors(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_actors"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedActors(ctx) })
-}
-
-func (r *cachedRepository) ListUsedCountries(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_countries"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedCountries(ctx) })
-}
-
-func (r *cachedRepository) ListUsedYears(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_years"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedYears(ctx) })
-}
-
 // ListFacetWorks 维度统计的素材 (全表按维度取窄行): 只随入库变化, 与筛选器选项同一档。
 func (r *cachedRepository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([]shared.FacetWork, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKeyArg(resourceName, shared.FacetWorksCacheMethod, strconv.Itoa(int(dim))), r.ttl,

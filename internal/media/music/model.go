@@ -1,8 +1,5 @@
 // Package music 实现音乐 (专辑 / 歌曲) 的三层架构, 读 music_* 四张新表。
 //
-// ⚠️ 与 internal/media/album 并存且【互不相干】: 那个读旧表 albums / tracks 只给 v1 (web),
-// 本包读新表只给 v2。旧表以后要删, 那时 album 包一并退役。
-//
 // 数据模型以 MusicBrainz 为蓝本 (2026-09-15 由数据侧重建):
 // 一首歌只存一份, 通过 music_album_song 挂到多张专辑; 署名用 JSON 表达多位歌手。
 package music

@@ -26,7 +26,7 @@ type Page struct {
 	PageSize int
 }
 
-// StatusResult 是 Add/Remove/Toggle/Check 的统一返回结构。
+// StatusResult 是 Add/Remove/Check 的统一返回结构。
 type StatusResult struct {
 	// Status 取值: "added" / "removed" / "" (Check 不返 status)
 	Status      string
@@ -42,7 +42,6 @@ type Service interface {
 	List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error)
 	Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	Remove(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
-	Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	BatchCheck(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]int64, error)
 	// ListIDsOfType 某类型里收藏了的全部作品 id; 超过 maxMarksOfType 个 → ErrTooManyMarks (⛔ 不截断)。
@@ -103,7 +102,7 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 	return result, nil
 }
 
-// ============ Add / Remove / Toggle / Check ============
+// ============ Add / Remove / Check ============
 
 func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
 	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
@@ -148,33 +147,6 @@ func (s *service) Remove(ctx context.Context, userID binuuid.ID, mediaType strin
 		IsFavorited: false,
 	}
 	return result, nil
-}
-
-func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
-	if err != nil {
-		return nil, err
-	}
-
-	if favorited {
-		// 已存在 → 删
-		if _, err := s.repo.Delete(ctx, userID, mediaType, mediaID); err != nil {
-			return nil, err
-		}
-		return &StatusResult{Status: "removed", IsFavorited: false}, nil
-	}
-
-	// 不存在 → 加
-	f := &Favorite{
-		UserID:    userID,
-		MediaType: mediaType,
-		MediaID:   mediaID,
-	}
-	// 唯一键冲突 = 并发的另一个请求刚收藏了它, 结果同样是「已收藏」
-	if err := s.repo.Insert(ctx, f); err != nil && !errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, err
-	}
-	return &StatusResult{Status: "added", IsFavorited: true}, nil
 }
 
 func (s *service) Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {

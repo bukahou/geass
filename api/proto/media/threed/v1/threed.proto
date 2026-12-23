@@ -85,12 +85,6 @@ message GetByIDResponse { ThreedDetail detail = 1; }
 message ListByIDsRequest { repeated int64 ids = 1; }
 message ListByIDsResponse { repeated Threed items = 1; }
 
-message ListAllRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-}
-message ListAllResponse { Page page = 1; }
-
 message ListByOrderRequest {
   OrderField order_by = 1;
   int32 page = 2;
@@ -107,13 +101,9 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
-// ListUsedTagIDs: 取所有被【至少一部 threed 关联】过的 tag_id (去重, 去死标签)。
-message ListUsedTagIDsRequest {}
-message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
-
 // ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
 //
-// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// ⭐ 为什么不是让调用方自己数: 数一个标签下有几部作品需要
 // 聚合 threed_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
 // 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
 //
@@ -186,18 +176,9 @@ message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 message ListReleaseYearCountsRequest {}
 message ListReleaseYearCountsResponse { repeated media.facet.v1.YearCount items = 1; }
 
-message IncrementViewCountRequest { int64 id = 1; }
-message IncrementViewCountResponse {}
-
-message IncrementFavoriteCountRequest { int64 id = 1; }
-message IncrementFavoriteCountResponse {}
-
-message DecrementFavoriteCountRequest { int64 id = 1; }
-message DecrementFavoriteCountResponse {}
-
 // ============ Service ============
 
-// ThreedService 11 个 RPC (跟 Go internal/media/threed.Service 1:1)。
+// ThreedService 跟 Go internal/media/threed.Service 1:1。
 // ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
 // 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
 message ListByFilterRequest {
@@ -216,8 +197,6 @@ service ThreedService {
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
 
-  // 分页列表
-  rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListByOrder(ListByOrderRequest) returns (ListByOrderResponse);
 
   // 搜索
@@ -229,7 +208,6 @@ service ThreedService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);            // AND 语义
-  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用标签 (去重)
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
 
   // 维度统计
@@ -240,9 +218,4 @@ service ThreedService {
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 
   // Tag ID
-
-  // 统计变更
-  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
-  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
-  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
 }

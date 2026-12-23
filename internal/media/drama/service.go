@@ -3,8 +3,6 @@ package drama
 import (
 	"context"
 
-	"gorm.io/gorm"
-
 	"github.com/bukahou/geass/internal/media/shared"
 )
 
@@ -38,29 +36,17 @@ type Page struct {
 // Service 是 drama 资源的业务层接口。
 //
 // 关键差异 (跟 anime.Service):
-//   - 集数方法名为 ListEpisodeURLs / GetEpisodeURL, 读 drama_episodes 子表, 返回含标题的完整视图
 //   - 没有 ListByStudio / ListBySeason; 有 ListByCountry
 type Service interface {
 	GetByID(ctx context.Context, id int64) (*DramaDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Drama, error)
 
-	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
-	ListByType(ctx context.Context, dramaType string, page, pageSize int) (*Page, error)
 	ListByCountry(ctx context.Context, country string, page, pageSize int) (*Page, error)
-	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
-	// Query 全维度可组合筛选 (重构统一入口)。
-	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
-
-	ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeView, error)
-	GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeView, error)
-
-	// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id)。
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图完整 URL。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
@@ -72,13 +58,6 @@ type Service interface {
 	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
 	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
 	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
-	// ListUsedCountries 取 drama 在用地区 (去重 country code)。
-	ListUsedCountries(ctx context.Context) ([]string, error)
-	ListUsedYears(ctx context.Context) ([]string, error)
-
-	IncrementViewCount(ctx context.Context, id int64) error
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type service struct {
@@ -148,33 +127,9 @@ func (s *service) ListAll(ctx context.Context, page, pageSize int) (*Page, error
 	return result, nil
 }
 
-func (s *service) ListByType(ctx context.Context, dramaType string, page, pageSize int) (*Page, error) {
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
-		return s.repo.ListByType(ctx, dramaType, offset, limit)
-	}
-
-	result, err := s.paginate(ctx, page, pageSize, fetchFn)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
 func (s *service) ListByCountry(ctx context.Context, country string, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
 		return s.repo.ListByCountry(ctx, country, offset, limit)
-	}
-
-	result, err := s.paginate(ctx, page, pageSize, fetchFn)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-func (s *service) ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error) {
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
-		return s.repo.ListByYear(ctx, year, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -224,67 +179,6 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 		return nil, err
 	}
 	return result, nil
-}
-
-// Query 全维度可组合筛选: 透传 filter 给 repo 动态拼 WHERE, 走统一分页。
-func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error) {
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Drama, int64, error) {
-		return s.repo.Query(ctx, f, offset, limit)
-	}
-	return s.paginate(ctx, page, pageSize, fetchFn)
-}
-
-// ============ 集数 URL ============
-
-func (s *service) ListEpisodeURLs(ctx context.Context, dramaID int64) ([]*EpisodeView, error) {
-	d, err := s.repo.GetByID(ctx, dramaID)
-	if err != nil {
-		return nil, err
-	}
-	return s.buildEpisodeViews(ctx, d)
-}
-
-func (s *service) GetEpisodeURL(ctx context.Context, dramaID int64, episodeNum int32) (*EpisodeView, error) {
-	views, err := s.ListEpisodeURLs(ctx, dramaID)
-	if err != nil {
-		return nil, err
-	}
-	for _, v := range views {
-		if v.EpisodeNum == episodeNum {
-			return v, nil
-		}
-	}
-	return nil, gorm.ErrRecordNotFound // 这部剧没有这一集
-}
-
-// ============ 关联查询 (Tag ID) ============
-
-// ListUsedTagIDs 取 drama 在用题材标签 (去重)。透传 repo。
-func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	return s.repo.ListUsedTagIDs(ctx)
-}
-
-// ListUsedCountries 取 drama 在用地区 (去重 country code)。透传 repo。
-func (s *service) ListUsedCountries(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedCountries(ctx)
-}
-
-func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedYears(ctx)
-}
-
-// ============ 统计变更 (直接透传 repo) ============
-
-func (s *service) IncrementViewCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementViewCount(ctx, id)
-}
-
-func (s *service) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementFavoriteCount(ctx, id)
-}
-
-func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.DecrementFavoriteCount(ctx, id)
 }
 
 // ============ 内部辅助 ============

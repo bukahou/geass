@@ -45,8 +45,6 @@ const (
 	ClipServiceGetByIDProcedure = "/media.clip.v1.ClipService/GetByID"
 	// ClipServiceListByIDsProcedure is the fully-qualified name of the ClipService's ListByIDs RPC.
 	ClipServiceListByIDsProcedure = "/media.clip.v1.ClipService/ListByIDs"
-	// ClipServiceListAllProcedure is the fully-qualified name of the ClipService's ListAll RPC.
-	ClipServiceListAllProcedure = "/media.clip.v1.ClipService/ListAll"
 	// ClipServiceListByOrderProcedure is the fully-qualified name of the ClipService's ListByOrder RPC.
 	ClipServiceListByOrderProcedure = "/media.clip.v1.ClipService/ListByOrder"
 	// ClipServiceSearchByKeywordProcedure is the fully-qualified name of the ClipService's
@@ -54,17 +52,11 @@ const (
 	ClipServiceSearchByKeywordProcedure = "/media.clip.v1.ClipService/SearchByKeyword"
 	// ClipServiceListByTagsProcedure is the fully-qualified name of the ClipService's ListByTags RPC.
 	ClipServiceListByTagsProcedure = "/media.clip.v1.ClipService/ListByTags"
-	// ClipServiceListUsedTagIDsProcedure is the fully-qualified name of the ClipService's
-	// ListUsedTagIDs RPC.
-	ClipServiceListUsedTagIDsProcedure = "/media.clip.v1.ClipService/ListUsedTagIDs"
 	// ClipServiceListUsedTagCountsProcedure is the fully-qualified name of the ClipService's
 	// ListUsedTagCounts RPC.
 	ClipServiceListUsedTagCountsProcedure = "/media.clip.v1.ClipService/ListUsedTagCounts"
 	// ClipServiceListByActorProcedure is the fully-qualified name of the ClipService's ListByActor RPC.
 	ClipServiceListByActorProcedure = "/media.clip.v1.ClipService/ListByActor"
-	// ClipServiceListUsedActorsProcedure is the fully-qualified name of the ClipService's
-	// ListUsedActors RPC.
-	ClipServiceListUsedActorsProcedure = "/media.clip.v1.ClipService/ListUsedActors"
 	// ClipServiceListFacetStatsProcedure is the fully-qualified name of the ClipService's
 	// ListFacetStats RPC.
 	ClipServiceListFacetStatsProcedure = "/media.clip.v1.ClipService/ListFacetStats"
@@ -77,15 +69,6 @@ const (
 	// ClipServiceGetFacetSummaryProcedure is the fully-qualified name of the ClipService's
 	// GetFacetSummary RPC.
 	ClipServiceGetFacetSummaryProcedure = "/media.clip.v1.ClipService/GetFacetSummary"
-	// ClipServiceIncrementViewCountProcedure is the fully-qualified name of the ClipService's
-	// IncrementViewCount RPC.
-	ClipServiceIncrementViewCountProcedure = "/media.clip.v1.ClipService/IncrementViewCount"
-	// ClipServiceIncrementFavoriteCountProcedure is the fully-qualified name of the ClipService's
-	// IncrementFavoriteCount RPC.
-	ClipServiceIncrementFavoriteCountProcedure = "/media.clip.v1.ClipService/IncrementFavoriteCount"
-	// ClipServiceDecrementFavoriteCountProcedure is the fully-qualified name of the ClipService's
-	// DecrementFavoriteCount RPC.
-	ClipServiceDecrementFavoriteCountProcedure = "/media.clip.v1.ClipService/DecrementFavoriteCount"
 )
 
 // ClipServiceClient is a client for the media.clip.v1.ClipService service.
@@ -93,27 +76,19 @@ type ClipServiceClient interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 搜索
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 演员筛选 (clip 独有)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
-	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewClipServiceClient constructs a client for the media.clip.v1.ClipService service. By default,
@@ -139,12 +114,6 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("ListByIDs")),
 			connect.WithClientOptions(opts...),
 		),
-		listAll: connect.NewClient[v1.ListAllRequest, v1.ListAllResponse](
-			httpClient,
-			baseURL+ClipServiceListAllProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("ListAll")),
-			connect.WithClientOptions(opts...),
-		),
 		listByOrder: connect.NewClient[v1.ListByOrderRequest, v1.ListByOrderResponse](
 			httpClient,
 			baseURL+ClipServiceListByOrderProcedure,
@@ -163,12 +132,6 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("ListByTags")),
 			connect.WithClientOptions(opts...),
 		),
-		listUsedTagIDs: connect.NewClient[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse](
-			httpClient,
-			baseURL+ClipServiceListUsedTagIDsProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("ListUsedTagIDs")),
-			connect.WithClientOptions(opts...),
-		),
 		listUsedTagCounts: connect.NewClient[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse](
 			httpClient,
 			baseURL+ClipServiceListUsedTagCountsProcedure,
@@ -179,12 +142,6 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+ClipServiceListByActorProcedure,
 			connect.WithSchema(clipServiceMethods.ByName("ListByActor")),
-			connect.WithClientOptions(opts...),
-		),
-		listUsedActors: connect.NewClient[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse](
-			httpClient,
-			baseURL+ClipServiceListUsedActorsProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("ListUsedActors")),
 			connect.WithClientOptions(opts...),
 		),
 		listFacetStats: connect.NewClient[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse](
@@ -211,46 +168,22 @@ func NewClipServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(clipServiceMethods.ByName("GetFacetSummary")),
 			connect.WithClientOptions(opts...),
 		),
-		incrementViewCount: connect.NewClient[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse](
-			httpClient,
-			baseURL+ClipServiceIncrementViewCountProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("IncrementViewCount")),
-			connect.WithClientOptions(opts...),
-		),
-		incrementFavoriteCount: connect.NewClient[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse](
-			httpClient,
-			baseURL+ClipServiceIncrementFavoriteCountProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("IncrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
-		decrementFavoriteCount: connect.NewClient[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse](
-			httpClient,
-			baseURL+ClipServiceDecrementFavoriteCountProcedure,
-			connect.WithSchema(clipServiceMethods.ByName("DecrementFavoriteCount")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // clipServiceClient implements ClipServiceClient.
 type clipServiceClient struct {
-	getByID                *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
-	listByIDs              *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
-	listAll                *connect.Client[v1.ListAllRequest, v1.ListAllResponse]
-	listByOrder            *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
-	searchByKeyword        *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
-	listByTags             *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
-	listUsedTagIDs         *connect.Client[v1.ListUsedTagIDsRequest, v1.ListUsedTagIDsResponse]
-	listUsedTagCounts      *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
-	listByActor            *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
-	listUsedActors         *connect.Client[v1.ListUsedActorsRequest, v1.ListUsedActorsResponse]
-	listFacetStats         *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
-	listByFilter           *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
-	getFilterCounts        *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
-	getFacetSummary        *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
-	incrementViewCount     *connect.Client[v1.IncrementViewCountRequest, v1.IncrementViewCountResponse]
-	incrementFavoriteCount *connect.Client[v1.IncrementFavoriteCountRequest, v1.IncrementFavoriteCountResponse]
-	decrementFavoriteCount *connect.Client[v1.DecrementFavoriteCountRequest, v1.DecrementFavoriteCountResponse]
+	getByID           *connect.Client[v1.GetByIDRequest, v1.GetByIDResponse]
+	listByIDs         *connect.Client[v1.ListByIDsRequest, v1.ListByIDsResponse]
+	listByOrder       *connect.Client[v1.ListByOrderRequest, v1.ListByOrderResponse]
+	searchByKeyword   *connect.Client[v1.SearchByKeywordRequest, v1.SearchByKeywordResponse]
+	listByTags        *connect.Client[v1.ListByTagsRequest, v1.ListByTagsResponse]
+	listUsedTagCounts *connect.Client[v1.ListUsedTagCountsRequest, v1.ListUsedTagCountsResponse]
+	listByActor       *connect.Client[v1.ListByActorRequest, v1.ListByActorResponse]
+	listFacetStats    *connect.Client[v1.ListFacetStatsRequest, v1.ListFacetStatsResponse]
+	listByFilter      *connect.Client[v1.ListByFilterRequest, v1.ListByFilterResponse]
+	getFilterCounts   *connect.Client[v1.GetFilterCountsRequest, v1.GetFilterCountsResponse]
+	getFacetSummary   *connect.Client[v1.GetFacetSummaryRequest, v1.GetFacetSummaryResponse]
 }
 
 // GetByID calls media.clip.v1.ClipService.GetByID.
@@ -261,11 +194,6 @@ func (c *clipServiceClient) GetByID(ctx context.Context, req *connect.Request[v1
 // ListByIDs calls media.clip.v1.ClipService.ListByIDs.
 func (c *clipServiceClient) ListByIDs(ctx context.Context, req *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error) {
 	return c.listByIDs.CallUnary(ctx, req)
-}
-
-// ListAll calls media.clip.v1.ClipService.ListAll.
-func (c *clipServiceClient) ListAll(ctx context.Context, req *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return c.listAll.CallUnary(ctx, req)
 }
 
 // ListByOrder calls media.clip.v1.ClipService.ListByOrder.
@@ -283,11 +211,6 @@ func (c *clipServiceClient) ListByTags(ctx context.Context, req *connect.Request
 	return c.listByTags.CallUnary(ctx, req)
 }
 
-// ListUsedTagIDs calls media.clip.v1.ClipService.ListUsedTagIDs.
-func (c *clipServiceClient) ListUsedTagIDs(ctx context.Context, req *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return c.listUsedTagIDs.CallUnary(ctx, req)
-}
-
 // ListUsedTagCounts calls media.clip.v1.ClipService.ListUsedTagCounts.
 func (c *clipServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return c.listUsedTagCounts.CallUnary(ctx, req)
@@ -296,11 +219,6 @@ func (c *clipServiceClient) ListUsedTagCounts(ctx context.Context, req *connect.
 // ListByActor calls media.clip.v1.ClipService.ListByActor.
 func (c *clipServiceClient) ListByActor(ctx context.Context, req *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error) {
 	return c.listByActor.CallUnary(ctx, req)
-}
-
-// ListUsedActors calls media.clip.v1.ClipService.ListUsedActors.
-func (c *clipServiceClient) ListUsedActors(ctx context.Context, req *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error) {
-	return c.listUsedActors.CallUnary(ctx, req)
 }
 
 // ListFacetStats calls media.clip.v1.ClipService.ListFacetStats.
@@ -323,47 +241,24 @@ func (c *clipServiceClient) GetFacetSummary(ctx context.Context, req *connect.Re
 	return c.getFacetSummary.CallUnary(ctx, req)
 }
 
-// IncrementViewCount calls media.clip.v1.ClipService.IncrementViewCount.
-func (c *clipServiceClient) IncrementViewCount(ctx context.Context, req *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return c.incrementViewCount.CallUnary(ctx, req)
-}
-
-// IncrementFavoriteCount calls media.clip.v1.ClipService.IncrementFavoriteCount.
-func (c *clipServiceClient) IncrementFavoriteCount(ctx context.Context, req *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return c.incrementFavoriteCount.CallUnary(ctx, req)
-}
-
-// DecrementFavoriteCount calls media.clip.v1.ClipService.DecrementFavoriteCount.
-func (c *clipServiceClient) DecrementFavoriteCount(ctx context.Context, req *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return c.decrementFavoriteCount.CallUnary(ctx, req)
-}
-
 // ClipServiceHandler is an implementation of the media.clip.v1.ClipService service.
 type ClipServiceHandler interface {
 	// 单条
 	GetByID(context.Context, *connect.Request[v1.GetByIDRequest]) (*connect.Response[v1.GetByIDResponse], error)
 	ListByIDs(context.Context, *connect.Request[v1.ListByIDsRequest]) (*connect.Response[v1.ListByIDsResponse], error)
-	// 分页列表
-	ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error)
 	ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error)
 	// 搜索
 	SearchByKeyword(context.Context, *connect.Request[v1.SearchByKeywordRequest]) (*connect.Response[v1.SearchByKeywordResponse], error)
 	// 标签筛选
 	ListByTags(context.Context, *connect.Request[v1.ListByTagsRequest]) (*connect.Response[v1.ListByTagsResponse], error)
-	ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error)
 	ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error)
 	// 演员筛选 (clip 独有)
 	ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error)
-	ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error)
 	// 维度统计
 	ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error)
 	ListByFilter(context.Context, *connect.Request[v1.ListByFilterRequest]) (*connect.Response[v1.ListByFilterResponse], error)
 	GetFilterCounts(context.Context, *connect.Request[v1.GetFilterCountsRequest]) (*connect.Response[v1.GetFilterCountsResponse], error)
 	GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error)
-	// 统计变更
-	IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error)
-	IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error)
-	DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error)
 }
 
 // NewClipServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -385,12 +280,6 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("ListByIDs")),
 		connect.WithHandlerOptions(opts...),
 	)
-	clipServiceListAllHandler := connect.NewUnaryHandler(
-		ClipServiceListAllProcedure,
-		svc.ListAll,
-		connect.WithSchema(clipServiceMethods.ByName("ListAll")),
-		connect.WithHandlerOptions(opts...),
-	)
 	clipServiceListByOrderHandler := connect.NewUnaryHandler(
 		ClipServiceListByOrderProcedure,
 		svc.ListByOrder,
@@ -409,12 +298,6 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("ListByTags")),
 		connect.WithHandlerOptions(opts...),
 	)
-	clipServiceListUsedTagIDsHandler := connect.NewUnaryHandler(
-		ClipServiceListUsedTagIDsProcedure,
-		svc.ListUsedTagIDs,
-		connect.WithSchema(clipServiceMethods.ByName("ListUsedTagIDs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	clipServiceListUsedTagCountsHandler := connect.NewUnaryHandler(
 		ClipServiceListUsedTagCountsProcedure,
 		svc.ListUsedTagCounts,
@@ -425,12 +308,6 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		ClipServiceListByActorProcedure,
 		svc.ListByActor,
 		connect.WithSchema(clipServiceMethods.ByName("ListByActor")),
-		connect.WithHandlerOptions(opts...),
-	)
-	clipServiceListUsedActorsHandler := connect.NewUnaryHandler(
-		ClipServiceListUsedActorsProcedure,
-		svc.ListUsedActors,
-		connect.WithSchema(clipServiceMethods.ByName("ListUsedActors")),
 		connect.WithHandlerOptions(opts...),
 	)
 	clipServiceListFacetStatsHandler := connect.NewUnaryHandler(
@@ -457,46 +334,22 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(clipServiceMethods.ByName("GetFacetSummary")),
 		connect.WithHandlerOptions(opts...),
 	)
-	clipServiceIncrementViewCountHandler := connect.NewUnaryHandler(
-		ClipServiceIncrementViewCountProcedure,
-		svc.IncrementViewCount,
-		connect.WithSchema(clipServiceMethods.ByName("IncrementViewCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	clipServiceIncrementFavoriteCountHandler := connect.NewUnaryHandler(
-		ClipServiceIncrementFavoriteCountProcedure,
-		svc.IncrementFavoriteCount,
-		connect.WithSchema(clipServiceMethods.ByName("IncrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
-	clipServiceDecrementFavoriteCountHandler := connect.NewUnaryHandler(
-		ClipServiceDecrementFavoriteCountProcedure,
-		svc.DecrementFavoriteCount,
-		connect.WithSchema(clipServiceMethods.ByName("DecrementFavoriteCount")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/media.clip.v1.ClipService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ClipServiceGetByIDProcedure:
 			clipServiceGetByIDHandler.ServeHTTP(w, r)
 		case ClipServiceListByIDsProcedure:
 			clipServiceListByIDsHandler.ServeHTTP(w, r)
-		case ClipServiceListAllProcedure:
-			clipServiceListAllHandler.ServeHTTP(w, r)
 		case ClipServiceListByOrderProcedure:
 			clipServiceListByOrderHandler.ServeHTTP(w, r)
 		case ClipServiceSearchByKeywordProcedure:
 			clipServiceSearchByKeywordHandler.ServeHTTP(w, r)
 		case ClipServiceListByTagsProcedure:
 			clipServiceListByTagsHandler.ServeHTTP(w, r)
-		case ClipServiceListUsedTagIDsProcedure:
-			clipServiceListUsedTagIDsHandler.ServeHTTP(w, r)
 		case ClipServiceListUsedTagCountsProcedure:
 			clipServiceListUsedTagCountsHandler.ServeHTTP(w, r)
 		case ClipServiceListByActorProcedure:
 			clipServiceListByActorHandler.ServeHTTP(w, r)
-		case ClipServiceListUsedActorsProcedure:
-			clipServiceListUsedActorsHandler.ServeHTTP(w, r)
 		case ClipServiceListFacetStatsProcedure:
 			clipServiceListFacetStatsHandler.ServeHTTP(w, r)
 		case ClipServiceListByFilterProcedure:
@@ -505,12 +358,6 @@ func NewClipServiceHandler(svc ClipServiceHandler, opts ...connect.HandlerOption
 			clipServiceGetFilterCountsHandler.ServeHTTP(w, r)
 		case ClipServiceGetFacetSummaryProcedure:
 			clipServiceGetFacetSummaryHandler.ServeHTTP(w, r)
-		case ClipServiceIncrementViewCountProcedure:
-			clipServiceIncrementViewCountHandler.ServeHTTP(w, r)
-		case ClipServiceIncrementFavoriteCountProcedure:
-			clipServiceIncrementFavoriteCountHandler.ServeHTTP(w, r)
-		case ClipServiceDecrementFavoriteCountProcedure:
-			clipServiceDecrementFavoriteCountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -528,10 +375,6 @@ func (UnimplementedClipServiceHandler) ListByIDs(context.Context, *connect.Reque
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListByIDs is not implemented"))
 }
 
-func (UnimplementedClipServiceHandler) ListAll(context.Context, *connect.Request[v1.ListAllRequest]) (*connect.Response[v1.ListAllResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListAll is not implemented"))
-}
-
 func (UnimplementedClipServiceHandler) ListByOrder(context.Context, *connect.Request[v1.ListByOrderRequest]) (*connect.Response[v1.ListByOrderResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListByOrder is not implemented"))
 }
@@ -544,20 +387,12 @@ func (UnimplementedClipServiceHandler) ListByTags(context.Context, *connect.Requ
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListByTags is not implemented"))
 }
 
-func (UnimplementedClipServiceHandler) ListUsedTagIDs(context.Context, *connect.Request[v1.ListUsedTagIDsRequest]) (*connect.Response[v1.ListUsedTagIDsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListUsedTagIDs is not implemented"))
-}
-
 func (UnimplementedClipServiceHandler) ListUsedTagCounts(context.Context, *connect.Request[v1.ListUsedTagCountsRequest]) (*connect.Response[v1.ListUsedTagCountsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListUsedTagCounts is not implemented"))
 }
 
 func (UnimplementedClipServiceHandler) ListByActor(context.Context, *connect.Request[v1.ListByActorRequest]) (*connect.Response[v1.ListByActorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListByActor is not implemented"))
-}
-
-func (UnimplementedClipServiceHandler) ListUsedActors(context.Context, *connect.Request[v1.ListUsedActorsRequest]) (*connect.Response[v1.ListUsedActorsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.ListUsedActors is not implemented"))
 }
 
 func (UnimplementedClipServiceHandler) ListFacetStats(context.Context, *connect.Request[v1.ListFacetStatsRequest]) (*connect.Response[v1.ListFacetStatsResponse], error) {
@@ -574,16 +409,4 @@ func (UnimplementedClipServiceHandler) GetFilterCounts(context.Context, *connect
 
 func (UnimplementedClipServiceHandler) GetFacetSummary(context.Context, *connect.Request[v1.GetFacetSummaryRequest]) (*connect.Response[v1.GetFacetSummaryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.GetFacetSummary is not implemented"))
-}
-
-func (UnimplementedClipServiceHandler) IncrementViewCount(context.Context, *connect.Request[v1.IncrementViewCountRequest]) (*connect.Response[v1.IncrementViewCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.IncrementViewCount is not implemented"))
-}
-
-func (UnimplementedClipServiceHandler) IncrementFavoriteCount(context.Context, *connect.Request[v1.IncrementFavoriteCountRequest]) (*connect.Response[v1.IncrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.IncrementFavoriteCount is not implemented"))
-}
-
-func (UnimplementedClipServiceHandler) DecrementFavoriteCount(context.Context, *connect.Request[v1.DecrementFavoriteCountRequest]) (*connect.Response[v1.DecrementFavoriteCountResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("media.clip.v1.ClipService.DecrementFavoriteCount is not implemented"))
 }

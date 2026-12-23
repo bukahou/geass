@@ -2,7 +2,6 @@ package movie
 
 import (
 	"context"
-	"sort"
 
 	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/internal/namelist"
@@ -23,7 +22,6 @@ type Repository interface {
 	// ListByTagIDs: AND 语义 — 同时含全部 tagIDs。
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Movie, int64, error)
 	ListTagIDsByMovieID(ctx context.Context, movieID int64) ([]int64, error)
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数, 按 (count DESC, tag_id ASC)。
 	// ⚠️ 第二排序键是稳定性用的 —— 否则同数标签的顺序会抖, 调用方"取前 N"跟着抖。
@@ -43,18 +41,8 @@ type Repository interface {
 
 	// 主创 / 地区筛选: 三者都是逗号分隔多值列, 有一项相等即算 (匹配规则见 dimColumns)。
 	ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error)
-	ListUsedDirectors(ctx context.Context) ([]string, error)
 	ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Movie, int64, error)
-	ListUsedActors(ctx context.Context) ([]string, error)
 	ListByCountry(ctx context.Context, country string, offset, limit int) ([]*Movie, int64, error)
-	ListUsedCountries(ctx context.Context) ([]string, error)
-
-	ListByYear(ctx context.Context, year string, offset, limit int) ([]*Movie, int64, error)
-	ListUsedYears(ctx context.Context) ([]string, error)
-
-	IncrementViewCount(ctx context.Context, id int64) error
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type repository struct {
@@ -155,41 +143,20 @@ func (r *repository) ListTagIDsByMovieID(ctx context.Context, movieID int64) ([]
 	return ids, err
 }
 
-// ListUsedTagIDs 只扫 movie_tags 关联表 (覆盖索引), 不碰主表 / tags 字典表 (守模块边界)。
-func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	var ids []int64
-	err := r.db.WithContext(ctx).Table("movie_tags").
-		Distinct("tag_id").
-		Pluck("tag_id", &ids).Error
-	return ids, err
-}
-
 // ============ 主创 / 地区筛选 (三列同构: 逗号分隔多值) ============
 
 func (r *repository) ListByDirector(ctx context.Context, director string, offset, limit int) ([]*Movie, int64, error) {
 	return r.listByDim(ctx, shared.DimDirector, director, offset, limit)
 }
 
-func (r *repository) ListUsedDirectors(ctx context.Context) ([]string, error) {
-	return r.listUsedTokens(ctx, shared.DimDirector)
-}
-
 func (r *repository) ListByActor(ctx context.Context, actor string, offset, limit int) ([]*Movie, int64, error) {
 	return r.listByDim(ctx, shared.DimActor, actor, offset, limit)
-}
-
-func (r *repository) ListUsedActors(ctx context.Context) ([]string, error) {
-	return r.listUsedTokens(ctx, shared.DimActor)
 }
 
 // 地区同样按 token 处理 —— 合拍片的 country 是 "US,GB" 这种多值,
 // 选 "GB" 必须也能命中, LIKE 又会让 "US" 误命中 "USSR"。
 func (r *repository) ListByCountry(ctx context.Context, country string, offset, limit int) ([]*Movie, int64, error) {
 	return r.listByDim(ctx, shared.DimCountry, country, offset, limit)
-}
-
-func (r *repository) ListUsedCountries(ctx context.Context) ([]string, error) {
-	return r.listUsedTokens(ctx, shared.DimCountry)
 }
 
 // ListFacetWorks 见接口注释。不支持的维度返回 shared.ErrDimUnsupported。
@@ -199,40 +166,6 @@ func (r *repository) ListFacetWorks(ctx context.Context, dim shared.FacetDim) ([
 		return nil, err
 	}
 	return shared.ListFacetWorks(ctx, r.db, facetSource, col)
-}
-
-// ============ 年份筛选 ============
-
-func (r *repository) ListByYear(ctx context.Context, year string, offset, limit int) ([]*Movie, int64, error) {
-	base := r.base(ctx).Where("YEAR(release_date) = ?", year)
-	return r.listAndCount(base, offset, limit, defaultOrder)
-}
-
-func (r *repository) ListUsedYears(ctx context.Context) ([]string, error) {
-	var years []string
-	err := r.db.WithContext(ctx).Model(&Movie{}).
-		Where("release_date IS NOT NULL").
-		Distinct("YEAR(release_date)").
-		Order("YEAR(release_date) DESC").
-		Pluck("YEAR(release_date)", &years).Error
-	return years, err
-}
-
-// ============ 统计变更 (原子自增/自减) ============
-
-func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
-	return r.db.WithContext(ctx).Model(&Movie{}).Where("id = ?", id).
-		UpdateColumns(shared.CounterStep("view_count", 1)).Error
-}
-
-func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	return r.db.WithContext(ctx).Model(&Movie{}).Where("id = ?", id).
-		UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
-}
-
-func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	return r.db.WithContext(ctx).Model(&Movie{}).Where("id = ?", id).
-		UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 ============
@@ -247,37 +180,6 @@ func (r *repository) base(ctx context.Context) *gorm.DB {
 // 前端的候选项来自对应的 used-* 接口或维度统计, 传来的必然是完整的一项。
 func (r *repository) listByDim(ctx context.Context, dim shared.FacetDim, value string, offset, limit int) ([]*Movie, int64, error) {
 	return r.listAndCount(dimColumns[dim].Where(r.base(ctx), value), offset, limit, defaultOrder)
-}
-
-// listUsedTokens 取某个逗号分隔列的全部在用单值 (去重排序)。
-//
-// DB 存的是 "克里斯托弗·诺兰,乔纳森·诺兰" 这样的串, 这里 SELECT DISTINCT 拿到原始串后
-// 在 Go 里拆开 + 去重 + 排序, 返回干净的单值列表 —— 大后端小前端, 前端直接渲染下拉。
-// ⭐ 拆法是 dimColumns 的 Values (与维度统计的计数同一个), 清单里点进去的人与排名里的人对得上。
-func (r *repository) listUsedTokens(ctx context.Context, dim shared.FacetDim) ([]string, error) {
-	col := dimColumns[dim]
-	var raw []string
-	err := r.db.WithContext(ctx).Model(&Movie{}).
-		Where(col.Column+" IS NOT NULL AND "+col.Column+" <> ''").
-		Distinct(col.Column).
-		Pluck(col.Column, &raw).Error
-	if err != nil {
-		return nil, err
-	}
-
-	seen := make(map[string]struct{})
-	tokens := make([]string, 0, len(raw))
-	for _, line := range raw {
-		for _, t := range col.Values(line) {
-			if _, ok := seen[t]; ok {
-				continue
-			}
-			seen[t] = struct{}{}
-			tokens = append(tokens, t)
-		}
-	}
-	sort.Strings(tokens)
-	return tokens, nil
 }
 
 // listAndCount 分页模板, 复用 base 的 WHERE。

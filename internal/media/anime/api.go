@@ -50,22 +50,6 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[animev1.ListBy
 
 // ============ 分页列表 ============
 
-func (a *API) ListAll(ctx context.Context, req *connect.Request[animev1.ListAllRequest]) (*connect.Response[animev1.ListAllResponse], error) {
-	page, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.ListAllResponse{Page: pageToProto(page)}), nil
-}
-
-func (a *API) ListByType(ctx context.Context, req *connect.Request[animev1.ListByTypeRequest]) (*connect.Response[animev1.ListByTypeResponse], error) {
-	page, err := a.svc.ListByType(ctx, req.Msg.GetAnimeType(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.ListByTypeResponse{Page: pageToProto(page)}), nil
-}
-
 func (a *API) ListByStudio(ctx context.Context, req *connect.Request[animev1.ListByStudioRequest]) (*connect.Response[animev1.ListByStudioResponse], error) {
 	page, err := a.svc.ListByStudio(ctx, req.Msg.GetStudio(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -80,14 +64,6 @@ func (a *API) ListBySeason(ctx context.Context, req *connect.Request[animev1.Lis
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&animev1.ListBySeasonResponse{Page: pageToProto(page)}), nil
-}
-
-func (a *API) ListByYear(ctx context.Context, req *connect.Request[animev1.ListByYearRequest]) (*connect.Response[animev1.ListByYearResponse], error) {
-	page, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.ListByYearResponse{Page: pageToProto(page)}), nil
 }
 
 // ============ 搜索 & 排序 ============
@@ -142,17 +118,6 @@ func (a *API) Query(ctx context.Context, req *connect.Request[animev1.QueryReque
 	return connect.NewResponse(&animev1.QueryResponse{Page: pageToProto(page)}), nil
 }
 
-// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 给"在用标签"筛选器用 (无入参)。
-func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[animev1.ListUsedTagIDsRequest]) (*connect.Response[animev1.ListUsedTagIDsResponse], error) {
-	ids, err := a.svc.ListUsedTagIDs(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.ListUsedTagIDsResponse{TagIds: ids}), nil
-}
-
-// ListUsedSeasons / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
-
 func (a *API) ListUsedSeasons(ctx context.Context, req *connect.Request[animev1.ListUsedSeasonsRequest]) (*connect.Response[animev1.ListUsedSeasonsResponse], error) {
 	out, err := a.svc.ListUsedSeasons(ctx)
 	if err != nil {
@@ -163,39 +128,6 @@ func (a *API) ListUsedSeasons(ctx context.Context, req *connect.Request[animev1.
 		items = append(items, &animev1.SeasonCount{Season: s.Season, Count: s.Count})
 	}
 	return connect.NewResponse(&animev1.ListUsedSeasonsResponse{Items: items}), nil
-}
-
-func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[animev1.ListUsedYearsRequest]) (*connect.Response[animev1.ListUsedYearsResponse], error) {
-	out, err := a.svc.ListUsedYears(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.ListUsedYearsResponse{Years: out}), nil
-}
-
-// ============ 子表查询 ============
-
-// ============ 统计变更 ============
-
-func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[animev1.IncrementViewCountRequest]) (*connect.Response[animev1.IncrementViewCountResponse], error) {
-	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.IncrementViewCountResponse{}), nil
-}
-
-func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[animev1.IncrementFavoriteCountRequest]) (*connect.Response[animev1.IncrementFavoriteCountResponse], error) {
-	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.IncrementFavoriteCountResponse{}), nil
-}
-
-func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[animev1.DecrementFavoriteCountRequest]) (*connect.Response[animev1.DecrementFavoriteCountResponse], error) {
-	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&animev1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ 错误辅助 ============

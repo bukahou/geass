@@ -82,8 +82,7 @@ type Drama struct {
 	// EndDate 是完结日期。填充率低 (TMDb 未必给), **不可据此判断是否完结** —— 用 IsCompleted。
 	EndDate time.Time `gorm:"column:end_date"`
 
-	// 统计字段通过 IncrementXxx / DecrementXxx 专用方法变更,
-	// 走 SQL "col = col + 1" 原子表达式而非 "SELECT 后 UPDATE", 避免并发竞争。
+	// 统计字段: 本服务只读不写 (观看看 history, 收藏看 favorites 表)。
 	//
 	// 注意: DB 里这两个字段是 INT (4 字节), 跟 anime 的 BIGINT 不同。
 	// Go 端统一用 int64 (跟 proto + anime 一致, GORM 自动扩展 DB INT → Go int64, 不丢精度)。

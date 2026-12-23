@@ -102,9 +102,6 @@ func (f *fakeFavorite) Remove(context.Context, *connect.Request[favoritev1.Remov
 	}
 	return connect.NewResponse(&favoritev1.RemoveResponse{NotFavorited: f.noop}), nil
 }
-func (f *fakeFavorite) Toggle(context.Context, *connect.Request[favoritev1.ToggleRequest]) (*connect.Response[favoritev1.ToggleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试不该走到 Toggle"))
-}
 func (f *fakeFavorite) Check(context.Context, *connect.Request[favoritev1.CheckRequest]) (*connect.Response[favoritev1.CheckResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("测试不该走到 Check —— 批量端点必须走 BatchCheck"))
 }

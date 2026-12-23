@@ -96,12 +96,6 @@ message GetByIDResponse { UraAnimeDetail detail = 1; }
 message ListByIDsRequest { repeated int64 ids = 1; }
 message ListByIDsResponse { repeated UraAnime items = 1; }
 
-message ListAllRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-}
-message ListAllResponse { Page page = 1; }
-
 // ListBySeries: series 模糊匹配, 按卷内顺序: 卷号正序 → 发行日正序 → id 正序 (无卷号 / 无发行日的排在同级最后)。
 message ListBySeriesRequest {
   string series = 1;
@@ -134,13 +128,6 @@ message ListByLabelRequest {
 }
 message ListByLabelResponse { Page page = 1; }
 
-message ListByYearRequest {
-  string year = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message ListByYearResponse { Page page = 1; }
-
 // SearchByKeyword: 仅 title_jp 单列 LIKE (跟 anime/av 多列搜索不同)。
 message SearchByKeywordRequest {
   string keyword = 1;
@@ -163,30 +150,9 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
-// QueryRequest: 全维度可组合筛选 (重构统一入口, AND 语义, 全字段可选)。
-message QueryRequest {
-  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
-  string series = 2;            // series 模糊
-  string maker = 3;             // maker 模糊
-  string year = 4;              // YEAR(release_date) 精确
-  string keyword = 5;           // title_jp 模糊
-  OrderField order_by = 6;      // 排序 (默认 release_date)
-  int32 page = 7;
-  int32 page_size = 8;
-}
-message QueryResponse { Page page = 1; }
-
-message GetURLRequest { int64 id = 1; }
-message GetURLResponse { string url = 1; }
-
-// ListUsedTagIDs: 取所有被【至少一部 uraanime 关联】过的 tag_id (去重)。
-// 用途: lifan 题材筛选器 — 区别于按 tag_type 取的全量字典 (含死标签)。
-message ListUsedTagIDsRequest {}
-message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
-
 // ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
 //
-// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// ⭐ 为什么不是让调用方自己数: 数一个标签下有几部作品需要
 // 聚合 ura_anime_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
 // 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
 //
@@ -204,17 +170,6 @@ message TagCount {
   string image_url = 3;
 }
 message ListUsedTagCountsResponse { repeated TagCount items = 1; }
-
-// ListUsedX: 取主表筛选维度在用值 (去重, 喂前端筛选下拉)。
-message ListUsedSeriesRequest {}
-message ListUsedSeriesResponse { repeated string series = 1; }
-
-message ListUsedMakersRequest {}
-message ListUsedMakersResponse { repeated string makers = 1; }
-
-// 年份: 从 release_date 取 YEAR() (去重降序)。
-message ListUsedYearsRequest {}
-message ListUsedYearsResponse { repeated string years = 1; }
 
 // ListFacetStats: 维度取值 + 作品数 + 配图, 顺序按 order (默认 count DESC, value ASC)。支持 DIM_SERIES / DIM_MAKER / DIM_LABEL。
 message ListFacetStatsRequest {
@@ -240,18 +195,9 @@ message GetFacetSummaryResponse { media.facet.v1.FacetSummary summary = 1; }
 message ListReleaseYearCountsRequest {}
 message ListReleaseYearCountsResponse { repeated media.facet.v1.YearCount items = 1; }
 
-message IncrementViewCountRequest { int64 id = 1; }
-message IncrementViewCountResponse {}
-
-message IncrementFavoriteCountRequest { int64 id = 1; }
-message IncrementFavoriteCountResponse {}
-
-message DecrementFavoriteCountRequest { int64 id = 1; }
-message DecrementFavoriteCountResponse {}
-
 // ============ Service ============
 
-// UraAnimeService 15 个 RPC (跟 Go internal/media/uraanime.Service 1:1 映射)。
+// UraAnimeService 跟 Go internal/media/uraanime.Service 1:1 映射。
 // ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
 // 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
 message ListByFilterRequest {
@@ -319,12 +265,9 @@ service UraAnimeService {
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
 
-  // 分页列表
-  rpc ListAll(ListAllRequest) returns (ListAllResponse);
   rpc ListBySeries(ListBySeriesRequest) returns (ListBySeriesResponse);
   rpc ListByMaker(ListByMakerRequest) returns (ListByMakerResponse);
   rpc ListByLabel(ListByLabelRequest) returns (ListByLabelResponse); // 品牌, 按字节精确匹配
-  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
@@ -332,12 +275,7 @@ service UraAnimeService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
-  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
-  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse); // 在用题材 (去重 tag_id)
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
-  rpc ListUsedSeries(ListUsedSeriesRequest) returns (ListUsedSeriesResponse);   // 在用系列 (去重)
-  rpc ListUsedMakers(ListUsedMakersRequest) returns (ListUsedMakersResponse); // 在用发行商 (去重)
-  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);     // 在用年份 (去重)
 
   // 维度统计
   rpc ListFacetStats(ListFacetStatsRequest) returns (ListFacetStatsResponse);
@@ -347,13 +285,5 @@ service UraAnimeService {
   rpc GetFacetSummary(GetFacetSummaryRequest) returns (GetFacetSummaryResponse);
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse);
 
-  // 单集 URL
-  rpc GetURL(GetURLRequest) returns (GetURLResponse);
-
   // Tag ID
-
-  // 统计变更
-  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
-  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
-  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
 }

@@ -43,14 +43,6 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[threedv1.ListB
 
 // ============ 分页列表 ============
 
-func (a *API) ListAll(ctx context.Context, req *connect.Request[threedv1.ListAllRequest]) (*connect.Response[threedv1.ListAllResponse], error) {
-	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&threedv1.ListAllResponse{Page: pageToProto(p)}), nil
-}
-
 func (a *API) ListByOrder(ctx context.Context, req *connect.Request[threedv1.ListByOrderRequest]) (*connect.Response[threedv1.ListByOrderResponse], error) {
 	p, err := a.svc.ListByOrder(ctx, orderFieldFromProto(req.Msg.GetOrderBy()), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
@@ -95,39 +87,6 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[threedv1.List
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&threedv1.ListByTagsResponse{Page: pageToProto(p)}), nil
-}
-
-func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[threedv1.ListUsedTagIDsRequest]) (*connect.Response[threedv1.ListUsedTagIDsResponse], error) {
-	ids, err := a.svc.ListUsedTagIDs(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&threedv1.ListUsedTagIDsResponse{TagIds: ids}), nil
-}
-
-// ============ Tag ID ============
-
-// ============ 统计变更 ============
-
-func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[threedv1.IncrementViewCountRequest]) (*connect.Response[threedv1.IncrementViewCountResponse], error) {
-	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&threedv1.IncrementViewCountResponse{}), nil
-}
-
-func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[threedv1.IncrementFavoriteCountRequest]) (*connect.Response[threedv1.IncrementFavoriteCountResponse], error) {
-	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&threedv1.IncrementFavoriteCountResponse{}), nil
-}
-
-func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[threedv1.DecrementFavoriteCountRequest]) (*connect.Response[threedv1.DecrementFavoriteCountResponse], error) {
-	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&threedv1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ helpers ============

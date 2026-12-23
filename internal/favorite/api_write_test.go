@@ -10,17 +10,13 @@ import (
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
-// writeOnlyService 只实现 Add / Toggle, 记下被调次数。
+// writeOnlyService 只实现 Add, 记下被调次数。
 type writeOnlyService struct {
 	Service
 	calls *int
 }
 
 func (s writeOnlyService) Add(context.Context, binuuid.ID, string, int64) (*StatusResult, error) {
-	*s.calls++
-	return &StatusResult{IsFavorited: true}, nil
-}
-func (s writeOnlyService) Toggle(context.Context, binuuid.ID, string, int64) (*StatusResult, error) {
 	*s.calls++
 	return &StatusResult{IsFavorited: true}, nil
 }
@@ -35,18 +31,9 @@ func Test收藏写入_缺作品id被拒(t *testing.T) {
 		_, err := api.Add(context.Background(), r)
 		return err
 	}
-	toggle := func(id int64) error {
-		r := connect.NewRequest(&favoritev1.ToggleRequest{MediaType: "anime", MediaId: id})
-		r.Header().Set(MetadataKeyUserID, "00000000-0000-0000-0000-000000000001")
-		_, err := api.Toggle(context.Background(), r)
-		return err
-	}
 	for _, id := range []int64{0, -1} {
 		if err := add(id); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("Add media_id=%d 应 400, 实际 %v", id, err)
-		}
-		if err := toggle(id); connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("Toggle media_id=%d 应 400, 实际 %v", id, err)
 		}
 	}
 	if calls != 0 {

@@ -29,16 +29,6 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 
 const resourceName = cache.ResourceTag
 
-func (r *cachedRepository) ListAll(ctx context.Context) ([]*Tag, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "all"), r.ttl,
-		func() ([]*Tag, error) { return r.Repository.ListAll(ctx) })
-}
-
-func (r *cachedRepository) ListByType(ctx context.Context, tagType string) ([]*Tag, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKeyArg(resourceName, "by_type", tagType), r.ttl,
-		func() ([]*Tag, error) { return r.Repository.ListByType(ctx, tagType) })
-}
-
 func (r *cachedRepository) ListByIDs(ctx context.Context, ids []int64) ([]*Tag, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKeyIDs(resourceName, "by_ids", ids), r.ttl,
 		func() ([]*Tag, error) { return r.Repository.ListByIDs(ctx, ids) })

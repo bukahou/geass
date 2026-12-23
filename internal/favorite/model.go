@@ -3,7 +3,7 @@
 // 跟 history 服务的核心差异:
 //   - 表无进度字段 (只存收藏关系)
 //   - DB 有 UNIQUE (user_id, media_type, media_id) 兜底防重复
-//   - 业务焦点是 Toggle / BatchCheck (心形按钮 + 列表卡片)
+//   - 业务焦点是 Add / Remove / BatchCheck (心形按钮 + 列表卡片)
 //
 // 跟 history 共享:
 //   - user_id 走 metadata

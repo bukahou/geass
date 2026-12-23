@@ -37,7 +37,6 @@ type Service interface {
 	GetByID(ctx context.Context, id int64) (*ThreedDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Threed, error)
 
-	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	// tagIDs 非空时再按标签 AND 筛。
@@ -45,8 +44,6 @@ type Service interface {
 	ListBySeries(ctx context.Context, series string, tagIDs []int64, page, pageSize int) (*Page, error)
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
-
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图 (最新发布那部的第一张剧照, 没有取封面)。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
@@ -59,10 +56,6 @@ type Service interface {
 	GetFacetSummary(ctx context.Context, q shared.SummaryQuery) (shared.FacetSummary, error)
 	// ListReleaseYearCounts 各发行年份的作品数 (年份升序)。
 	ListReleaseYearCounts(ctx context.Context) ([]shared.YearCount, error)
-
-	IncrementViewCount(ctx context.Context, id int64) error
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type service struct {
@@ -153,26 +146,6 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Threed, int64, error) {
 		return s.repo.ListByTagIDs(ctx, tagIDs, offset, limit)
 	})
-}
-
-// ============ Tag ID ============
-
-func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	return s.repo.ListUsedTagIDs(ctx)
-}
-
-// ============ 统计变更 (透传) ============
-
-func (s *service) IncrementViewCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementViewCount(ctx, id)
-}
-
-func (s *service) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementFavoriteCount(ctx, id)
-}
-
-func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.DecrementFavoriteCount(ctx, id)
 }
 
 // ============ 内部辅助 ============

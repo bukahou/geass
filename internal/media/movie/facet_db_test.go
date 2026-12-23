@@ -116,16 +116,6 @@ func TestDB_排名部数等于点进去的总数(t *testing.T) {
 			t.Errorf("%q 配图应为 %q 且不给年份, 实际 %+v", v, img, got[v])
 		}
 	}
-	// used-* 清单与排名同一个拆法: 清单里的每个人都在排名里。
-	actors, err := svc.ListUsedActors(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range actors {
-		if _, ok := got[a]; !ok {
-			t.Errorf("清单里的 %q 不在排名里", a)
-		}
-	}
 	if _, err := svc.ListFacetStats(ctx, shared.DimMaker, "", 0, shared.FacetOrderCount); err == nil {
 		t.Fatal("movie 没有厂牌维度, 应报不支持")
 	}

@@ -19,7 +19,7 @@ func (racingRepo) ExistsByUserAndMedia(context.Context, binuuid.ID, string, int6
 }
 func (racingRepo) Insert(context.Context, *Favorite) error { return gorm.ErrDuplicatedKey }
 
-// 并发重复收藏撞唯一键: 与「已经收藏」同一结果 (成功且说明没有改动 / 切换后是已收藏), ⛔ 不是 500。
+// 并发重复收藏撞唯一键: 与「已经收藏」同一结果 (成功且说明没有改动), ⛔ 不是 500。
 func Test收藏_并发撞唯一键按已收藏处理(t *testing.T) {
 	svc := NewService(racingRepo{}, nil)
 	ctx := context.Background()
@@ -27,10 +27,6 @@ func Test收藏_并发撞唯一键按已收藏处理(t *testing.T) {
 
 	if st, err := svc.Add(ctx, user, "anime", 1); err != nil || st == nil || !st.IsFavorited || !st.Unchanged {
 		t.Fatalf("Add 撞唯一键应视为已收藏且没有改动, 实际 %+v err=%v", st, err)
-	}
-	st, err := svc.Toggle(ctx, user, "anime", 1)
-	if err != nil || st == nil || !st.IsFavorited {
-		t.Fatalf("Toggle 撞唯一键应视为已收藏, 实际 %+v err=%v", st, err)
 	}
 
 	api := NewAPI(svc, nil)

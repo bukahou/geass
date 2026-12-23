@@ -3,7 +3,7 @@
 // 业务定位:
 //   - 每个用户对每个 media 最多一条收藏记录 (DB UNIQUE 约束兜底)
 //   - 收藏是状态 (有/无), 不带进度信息 (区别于 history)
-//   - 高频心形按钮: Toggle / Check / BatchCheck 是核心场景
+//   - 高频心形按钮: Add / Remove / BatchCheck 是核心场景
 //
 // 跨服务依赖 (跟 history 一致):
 //   - 调 media 服务 (按类型到各 subservice 的 ListByIDs, 见 internal/mediaclient) 批量取 mediaInfo
@@ -61,8 +61,6 @@ const (
 	FavoriteServiceAddProcedure = "/favorite.v1.FavoriteService/Add"
 	// FavoriteServiceRemoveProcedure is the fully-qualified name of the FavoriteService's Remove RPC.
 	FavoriteServiceRemoveProcedure = "/favorite.v1.FavoriteService/Remove"
-	// FavoriteServiceToggleProcedure is the fully-qualified name of the FavoriteService's Toggle RPC.
-	FavoriteServiceToggleProcedure = "/favorite.v1.FavoriteService/Toggle"
 	// FavoriteServiceCheckProcedure is the fully-qualified name of the FavoriteService's Check RPC.
 	FavoriteServiceCheckProcedure = "/favorite.v1.FavoriteService/Check"
 	// FavoriteServiceBatchCheckProcedure is the fully-qualified name of the FavoriteService's
@@ -90,8 +88,6 @@ type FavoriteServiceClient interface {
 	Add(context.Context, *connect.Request[v1.AddRequest]) (*connect.Response[v1.AddResponse], error)
 	// Remove 移除收藏。幂等: 本来就没收藏时同样成功, 由 RemoveResponse.not_favorited 说明这次没有改动。
 	Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error)
-	// Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
-	Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error)
 	// Check 单条检查。
 	// 不带调用者 (访客) 时只回答 favoritable, status 缺失 —— 作品页给访客也显示「收藏」(点了去登录)。
 	Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error)
@@ -143,12 +139,6 @@ func NewFavoriteServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(favoriteServiceMethods.ByName("Remove")),
 			connect.WithClientOptions(opts...),
 		),
-		toggle: connect.NewClient[v1.ToggleRequest, v1.ToggleResponse](
-			httpClient,
-			baseURL+FavoriteServiceToggleProcedure,
-			connect.WithSchema(favoriteServiceMethods.ByName("Toggle")),
-			connect.WithClientOptions(opts...),
-		),
 		check: connect.NewClient[v1.CheckRequest, v1.CheckResponse](
 			httpClient,
 			baseURL+FavoriteServiceCheckProcedure,
@@ -193,7 +183,6 @@ type favoriteServiceClient struct {
 	list         *connect.Client[v1.ListRequest, v1.ListResponse]
 	add          *connect.Client[v1.AddRequest, v1.AddResponse]
 	remove       *connect.Client[v1.RemoveRequest, v1.RemoveResponse]
-	toggle       *connect.Client[v1.ToggleRequest, v1.ToggleResponse]
 	check        *connect.Client[v1.CheckRequest, v1.CheckResponse]
 	batchCheck   *connect.Client[v1.BatchCheckRequest, v1.BatchCheckResponse]
 	setRating    *connect.Client[v1.SetRatingRequest, v1.SetRatingResponse]
@@ -215,11 +204,6 @@ func (c *favoriteServiceClient) Add(ctx context.Context, req *connect.Request[v1
 // Remove calls favorite.v1.FavoriteService.Remove.
 func (c *favoriteServiceClient) Remove(ctx context.Context, req *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error) {
 	return c.remove.CallUnary(ctx, req)
-}
-
-// Toggle calls favorite.v1.FavoriteService.Toggle.
-func (c *favoriteServiceClient) Toggle(ctx context.Context, req *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error) {
-	return c.toggle.CallUnary(ctx, req)
 }
 
 // Check calls favorite.v1.FavoriteService.Check.
@@ -260,8 +244,6 @@ type FavoriteServiceHandler interface {
 	Add(context.Context, *connect.Request[v1.AddRequest]) (*connect.Response[v1.AddResponse], error)
 	// Remove 移除收藏。幂等: 本来就没收藏时同样成功, 由 RemoveResponse.not_favorited 说明这次没有改动。
 	Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error)
-	// Toggle 切换收藏状态 (已存在 → 删; 不存在 → 加)
-	Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error)
 	// Check 单条检查。
 	// 不带调用者 (访客) 时只回答 favoritable, status 缺失 —— 作品页给访客也显示「收藏」(点了去登录)。
 	Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error)
@@ -309,12 +291,6 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 		connect.WithSchema(favoriteServiceMethods.ByName("Remove")),
 		connect.WithHandlerOptions(opts...),
 	)
-	favoriteServiceToggleHandler := connect.NewUnaryHandler(
-		FavoriteServiceToggleProcedure,
-		svc.Toggle,
-		connect.WithSchema(favoriteServiceMethods.ByName("Toggle")),
-		connect.WithHandlerOptions(opts...),
-	)
 	favoriteServiceCheckHandler := connect.NewUnaryHandler(
 		FavoriteServiceCheckProcedure,
 		svc.Check,
@@ -359,8 +335,6 @@ func NewFavoriteServiceHandler(svc FavoriteServiceHandler, opts ...connect.Handl
 			favoriteServiceAddHandler.ServeHTTP(w, r)
 		case FavoriteServiceRemoveProcedure:
 			favoriteServiceRemoveHandler.ServeHTTP(w, r)
-		case FavoriteServiceToggleProcedure:
-			favoriteServiceToggleHandler.ServeHTTP(w, r)
 		case FavoriteServiceCheckProcedure:
 			favoriteServiceCheckHandler.ServeHTTP(w, r)
 		case FavoriteServiceBatchCheckProcedure:
@@ -392,10 +366,6 @@ func (UnimplementedFavoriteServiceHandler) Add(context.Context, *connect.Request
 
 func (UnimplementedFavoriteServiceHandler) Remove(context.Context, *connect.Request[v1.RemoveRequest]) (*connect.Response[v1.RemoveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("favorite.v1.FavoriteService.Remove is not implemented"))
-}
-
-func (UnimplementedFavoriteServiceHandler) Toggle(context.Context, *connect.Request[v1.ToggleRequest]) (*connect.Response[v1.ToggleResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("favorite.v1.FavoriteService.Toggle is not implemented"))
 }
 
 func (UnimplementedFavoriteServiceHandler) Check(context.Context, *connect.Request[v1.CheckRequest]) (*connect.Response[v1.CheckResponse], error) {

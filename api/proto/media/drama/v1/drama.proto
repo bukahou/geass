@@ -121,19 +121,6 @@ message GetByIDResponse { DramaDetail detail = 1; }
 message ListByIDsRequest { repeated int64 ids = 1; }
 message ListByIDsResponse { repeated Drama items = 1; }
 
-message ListAllRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-}
-message ListAllResponse { Page page = 1; }
-
-message ListByTypeRequest {
-  string drama_type = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message ListByTypeResponse { Page page = 1; }
-
 // drama 独有 (anime 无对应 RPC)。
 message ListByCountryRequest {
   string country = 1;
@@ -141,14 +128,6 @@ message ListByCountryRequest {
   int32 page_size = 3;
 }
 message ListByCountryResponse { Page page = 1; }
-
-// 按发行年份 (drama 用 YEAR(release_date), anime 用 season LIKE 前缀)。
-message ListByYearRequest {
-  string year = 1;
-  int32 page = 2;
-  int32 page_size = 3;
-}
-message ListByYearResponse { Page page = 1; }
 
 // SearchByKeyword 跨 title_cn / title_original **两列** OR 模糊 (anime 是三列)。
 message SearchByKeywordRequest {
@@ -173,40 +152,9 @@ message ListByTagsRequest {
 }
 message ListByTagsResponse { Page page = 1; }
 
-// QueryRequest: 全维度可组合筛选 (重构统一入口, AND 语义, 全字段可选)。
-message QueryRequest {
-  repeated int64 tag_ids = 1;   // AND: 同时含全部 tag
-  string type = 2;              // drama_type 精确
-  string country = 3;           // country 精确
-  string year = 4;              // YEAR(release_date) 精确
-  string keyword = 5;           // title_cn/title_original 多列模糊
-  OrderField order_by = 6;      // 排序 (默认 release_date)
-  int32 page = 7;
-  int32 page_size = 8;
-}
-message QueryResponse { Page page = 1; }
-
-// ListEpisodeURLs 取全部集 (子表标题 + 拼好的 URL)。
-// RPC 名保留 URLs 后缀是历史沿用, 现在返回的是含标题的完整视图。
-message ListEpisodeURLsRequest { int64 drama_id = 1; }
-message ListEpisodeURLsResponse { repeated EpisodeView episodes = 1; }
-
-// GetEpisodeURL 拼指定集的播放 URL (单集)。
-message GetEpisodeURLRequest {
-  int64 drama_id = 1;
-  int32 episode_num = 2;
-}
-message GetEpisodeURLResponse { EpisodeView episode = 1; }
-
-// ListUsedTagIDs: 取所有被【至少一部 drama 关联】过的 tag_id (去重)。
-// 用途: drama 题材筛选器 — 区别于 tag 服务按 tag_type 取的全量字典 (含死标签)。
-// 无入参; 出参仅 tag_id, 名字由网关经 tag 服务 ListByIDs 解析 (守模块边界)。
-message ListUsedTagIDsRequest {}
-message ListUsedTagIDsResponse { repeated int64 tag_ids = 1; }
-
 // ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
 //
-// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// ⭐ 为什么不是让调用方自己数: 数一个标签下有几部作品需要
 // 聚合 drama_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
 // 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
 //
@@ -247,31 +195,9 @@ message ListFacetStatsRequest {
 }
 message ListFacetStatsResponse { repeated media.facet.v1.FacetStat items = 1; }
 
-// ListUsedCountries: 取所有【至少有一部 drama】的 country (去重)。
-// 用途: drama 地区筛选器 — 替代前端硬编码国家列表 (数据驱动)。
-// 返回 country code (CN/JP/KR/US...), 显示名由前端 i18n 映射。
-message ListUsedCountriesRequest {}
-message ListUsedCountriesResponse { repeated string countries = 1; }
-
-// 年份: 从 release_date 取 YEAR() (去重降序)。
-message ListUsedYearsRequest {}
-message ListUsedYearsResponse { repeated string years = 1; }
-
-// 统计变更 (3 个, 同 anime)
-message IncrementViewCountRequest { int64 id = 1; }
-message IncrementViewCountResponse {}
-
-message IncrementFavoriteCountRequest { int64 id = 1; }
-message IncrementFavoriteCountResponse {}
-
-message DecrementFavoriteCountRequest { int64 id = 1; }
-message DecrementFavoriteCountResponse {}
-
 // ============ Service ============
 
 // DramaService 是 drama 资源的 gRPC 服务定义, 跟 Go internal/media/drama.Service 1:1 映射。
-//
-// 16 个 RPC (anime 的 17 减 ListByStudio/ListBySeason, 加 ListByCountry):
 // ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
 // 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
 message ListByFilterRequest {
@@ -290,11 +216,7 @@ service DramaService {
   rpc GetByID(GetByIDRequest) returns (GetByIDResponse);
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
 
-  // 分页列表
-  rpc ListAll(ListAllRequest) returns (ListAllResponse);
-  rpc ListByType(ListByTypeRequest) returns (ListByTypeResponse);
   rpc ListByCountry(ListByCountryRequest) returns (ListByCountryResponse);
-  rpc ListByYear(ListByYearRequest) returns (ListByYearResponse);
 
   // 搜索 & 排序
   rpc SearchByKeyword(SearchByKeywordRequest) returns (SearchByKeywordResponse);
@@ -302,13 +224,8 @@ service DramaService {
 
   // 标签筛选
   rpc ListByTags(ListByTagsRequest) returns (ListByTagsResponse);
-  rpc Query(QueryRequest) returns (QueryResponse);                            // 全维度可组合筛选 (重构统一入口)
 
-  // 筛选器选项 (供前端侧栏: 在用题材 / 在用地区, 数据驱动去硬编码)
-  rpc ListUsedTagIDs(ListUsedTagIDsRequest) returns (ListUsedTagIDsResponse);
   rpc ListUsedTagCounts(ListUsedTagCountsRequest) returns (ListUsedTagCountsResponse); // 在用标签 + 作品数 (count 倒序)
-  rpc ListUsedCountries(ListUsedCountriesRequest) returns (ListUsedCountriesResponse);
-  rpc ListUsedYears(ListUsedYearsRequest) returns (ListUsedYearsResponse);   // 在用年份 (去重)
 
   // 统计
   rpc ListReleaseYearCounts(ListReleaseYearCountsRequest) returns (ListReleaseYearCountsResponse); // 各首播年份的作品数
@@ -316,14 +233,5 @@ service DramaService {
   rpc ListByFilter(ListByFilterRequest) returns (ListByFilterResponse);                            // 组合筛选 (带总数)
   rpc GetFilterCounts(GetFilterCountsRequest) returns (GetFilterCountsResponse);                   // 组合筛选各选项的作品数
 
-  // 集数 URL (drama 无 episode 详情子表, 按 total_episodes 动态拼)
-  rpc ListEpisodeURLs(ListEpisodeURLsRequest) returns (ListEpisodeURLsResponse);
-  rpc GetEpisodeURL(GetEpisodeURLRequest) returns (GetEpisodeURLResponse);
-
   // 标签 ID
-
-  // 统计字段变更
-  rpc IncrementViewCount(IncrementViewCountRequest) returns (IncrementViewCountResponse);
-  rpc IncrementFavoriteCount(IncrementFavoriteCountRequest) returns (IncrementFavoriteCountResponse);
-  rpc DecrementFavoriteCount(DecrementFavoriteCountRequest) returns (DecrementFavoriteCountResponse);
 }

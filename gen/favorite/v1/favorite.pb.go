@@ -3,7 +3,7 @@
 // 业务定位:
 //   - 每个用户对每个 media 最多一条收藏记录 (DB UNIQUE 约束兜底)
 //   - 收藏是状态 (有/无), 不带进度信息 (区别于 history)
-//   - 高频心形按钮: Toggle / Check / BatchCheck 是核心场景
+//   - 高频心形按钮: Add / Remove / BatchCheck 是核心场景
 //
 // 跨服务依赖 (跟 history 一致):
 //   - 调 media 服务 (按类型到各 subservice 的 ListByIDs, 见 internal/mediaclient) 批量取 mediaInfo
@@ -450,7 +450,7 @@ func (x *Page) GetPageSize() int32 {
 	return 0
 }
 
-// FavoriteStatus 是 Add/Remove/Toggle/Check 的统一返回结构。
+// FavoriteStatus 是 Add/Remove/Check 的统一返回结构。
 type FavoriteStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// status 取值: "added" / "removed" / "" (Check 不返 status)
@@ -832,102 +832,6 @@ func (x *RemoveResponse) GetNotFavorited() bool {
 	return false
 }
 
-type ToggleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	MediaId       int64                  `protobuf:"varint,2,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ToggleRequest) Reset() {
-	*x = ToggleRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ToggleRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ToggleRequest) ProtoMessage() {}
-
-func (x *ToggleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ToggleRequest.ProtoReflect.Descriptor instead.
-func (*ToggleRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *ToggleRequest) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-func (x *ToggleRequest) GetMediaId() int64 {
-	if x != nil {
-		return x.MediaId
-	}
-	return 0
-}
-
-type ToggleResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *FavoriteStatus        `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ToggleResponse) Reset() {
-	*x = ToggleResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ToggleResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ToggleResponse) ProtoMessage() {}
-
-func (x *ToggleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ToggleResponse.ProtoReflect.Descriptor instead.
-func (*ToggleResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *ToggleResponse) GetStatus() *FavoriteStatus {
-	if x != nil {
-		return x.Status
-	}
-	return nil
-}
-
 type CheckRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
@@ -938,7 +842,7 @@ type CheckRequest struct {
 
 func (x *CheckRequest) Reset() {
 	*x = CheckRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[12]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +854,7 @@ func (x *CheckRequest) String() string {
 func (*CheckRequest) ProtoMessage() {}
 
 func (x *CheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[12]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +867,7 @@ func (x *CheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRequest.ProtoReflect.Descriptor instead.
 func (*CheckRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{12}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CheckRequest) GetMediaType() string {
@@ -999,7 +903,7 @@ type CheckResponse struct {
 
 func (x *CheckResponse) Reset() {
 	*x = CheckResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[13]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +915,7 @@ func (x *CheckResponse) String() string {
 func (*CheckResponse) ProtoMessage() {}
 
 func (x *CheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[13]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +928,7 @@ func (x *CheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckResponse.ProtoReflect.Descriptor instead.
 func (*CheckResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{13}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CheckResponse) GetStatus() *FavoriteStatus {
@@ -1051,7 +955,7 @@ type BatchCheckRequest struct {
 
 func (x *BatchCheckRequest) Reset() {
 	*x = BatchCheckRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[14]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1063,7 +967,7 @@ func (x *BatchCheckRequest) String() string {
 func (*BatchCheckRequest) ProtoMessage() {}
 
 func (x *BatchCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[14]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1076,7 +980,7 @@ func (x *BatchCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCheckRequest.ProtoReflect.Descriptor instead.
 func (*BatchCheckRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{14}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *BatchCheckRequest) GetMediaType() string {
@@ -1103,7 +1007,7 @@ type BatchCheckResponse struct {
 
 func (x *BatchCheckResponse) Reset() {
 	*x = BatchCheckResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[15]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1115,7 +1019,7 @@ func (x *BatchCheckResponse) String() string {
 func (*BatchCheckResponse) ProtoMessage() {}
 
 func (x *BatchCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[15]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1128,7 +1032,7 @@ func (x *BatchCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BatchCheckResponse.ProtoReflect.Descriptor instead.
 func (*BatchCheckResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{15}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BatchCheckResponse) GetFavoritedIds() []int64 {
@@ -1150,7 +1054,7 @@ type SetRatingRequest struct {
 
 func (x *SetRatingRequest) Reset() {
 	*x = SetRatingRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[16]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +1066,7 @@ func (x *SetRatingRequest) String() string {
 func (*SetRatingRequest) ProtoMessage() {}
 
 func (x *SetRatingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[16]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1079,7 @@ func (x *SetRatingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRatingRequest.ProtoReflect.Descriptor instead.
 func (*SetRatingRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{16}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetRatingRequest) GetMediaType() string {
@@ -1211,7 +1115,7 @@ type SetRatingResponse struct {
 
 func (x *SetRatingResponse) Reset() {
 	*x = SetRatingResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[17]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1223,7 +1127,7 @@ func (x *SetRatingResponse) String() string {
 func (*SetRatingResponse) ProtoMessage() {}
 
 func (x *SetRatingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[17]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1236,7 +1140,7 @@ func (x *SetRatingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRatingResponse.ProtoReflect.Descriptor instead.
 func (*SetRatingResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{17}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetRatingResponse) GetStars() int32 {
@@ -1263,7 +1167,7 @@ type ClearRatingRequest struct {
 
 func (x *ClearRatingRequest) Reset() {
 	*x = ClearRatingRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[18]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1275,7 +1179,7 @@ func (x *ClearRatingRequest) String() string {
 func (*ClearRatingRequest) ProtoMessage() {}
 
 func (x *ClearRatingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[18]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1288,7 +1192,7 @@ func (x *ClearRatingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearRatingRequest.ProtoReflect.Descriptor instead.
 func (*ClearRatingRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{18}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ClearRatingRequest) GetMediaType() string {
@@ -1315,7 +1219,7 @@ type ClearRatingResponse struct {
 
 func (x *ClearRatingResponse) Reset() {
 	*x = ClearRatingResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[19]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +1231,7 @@ func (x *ClearRatingResponse) String() string {
 func (*ClearRatingResponse) ProtoMessage() {}
 
 func (x *ClearRatingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[19]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +1244,7 @@ func (x *ClearRatingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearRatingResponse.ProtoReflect.Descriptor instead.
 func (*ClearRatingResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{19}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ClearRatingResponse) GetNotRated() bool {
@@ -1360,7 +1264,7 @@ type CheckRatingsRequest struct {
 
 func (x *CheckRatingsRequest) Reset() {
 	*x = CheckRatingsRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[20]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1372,7 +1276,7 @@ func (x *CheckRatingsRequest) String() string {
 func (*CheckRatingsRequest) ProtoMessage() {}
 
 func (x *CheckRatingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[20]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1385,7 +1289,7 @@ func (x *CheckRatingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRatingsRequest.ProtoReflect.Descriptor instead.
 func (*CheckRatingsRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{20}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CheckRatingsRequest) GetMediaType() string {
@@ -1420,7 +1324,7 @@ type RatingLevel struct {
 
 func (x *RatingLevel) Reset() {
 	*x = RatingLevel{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[21]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1432,7 +1336,7 @@ func (x *RatingLevel) String() string {
 func (*RatingLevel) ProtoMessage() {}
 
 func (x *RatingLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[21]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1445,7 +1349,7 @@ func (x *RatingLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RatingLevel.ProtoReflect.Descriptor instead.
 func (*RatingLevel) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{21}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RatingLevel) GetStars() int32 {
@@ -1474,7 +1378,7 @@ type MediaRating struct {
 
 func (x *MediaRating) Reset() {
 	*x = MediaRating{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[22]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1486,7 +1390,7 @@ func (x *MediaRating) String() string {
 func (*MediaRating) ProtoMessage() {}
 
 func (x *MediaRating) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[22]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1499,7 +1403,7 @@ func (x *MediaRating) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaRating.ProtoReflect.Descriptor instead.
 func (*MediaRating) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{22}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MediaRating) GetMediaId() int64 {
@@ -1532,7 +1436,7 @@ type CheckRatingsResponse struct {
 
 func (x *CheckRatingsResponse) Reset() {
 	*x = CheckRatingsResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[23]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1544,7 +1448,7 @@ func (x *CheckRatingsResponse) String() string {
 func (*CheckRatingsResponse) ProtoMessage() {}
 
 func (x *CheckRatingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[23]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1557,7 +1461,7 @@ func (x *CheckRatingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRatingsResponse.ProtoReflect.Descriptor instead.
 func (*CheckRatingsResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{23}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CheckRatingsResponse) GetRateable() bool {
@@ -1590,7 +1494,7 @@ type ListMarksRequest struct {
 
 func (x *ListMarksRequest) Reset() {
 	*x = ListMarksRequest{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[24]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1506,7 @@ func (x *ListMarksRequest) String() string {
 func (*ListMarksRequest) ProtoMessage() {}
 
 func (x *ListMarksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[24]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +1519,7 @@ func (x *ListMarksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMarksRequest.ProtoReflect.Descriptor instead.
 func (*ListMarksRequest) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{24}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListMarksRequest) GetMediaType() string {
@@ -1641,7 +1545,7 @@ type ListMarksResponse struct {
 
 func (x *ListMarksResponse) Reset() {
 	*x = ListMarksResponse{}
-	mi := &file_favorite_v1_favorite_proto_msgTypes[25]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1653,7 +1557,7 @@ func (x *ListMarksResponse) String() string {
 func (*ListMarksResponse) ProtoMessage() {}
 
 func (x *ListMarksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_favorite_v1_favorite_proto_msgTypes[25]
+	mi := &file_favorite_v1_favorite_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1666,7 +1570,7 @@ func (x *ListMarksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMarksResponse.ProtoReflect.Descriptor instead.
 func (*ListMarksResponse) Descriptor() ([]byte, []int) {
-	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{25}
+	return file_favorite_v1_favorite_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListMarksResponse) GetFavoritedIds() []int64 {
@@ -1775,13 +1679,7 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"j\n" +
 	"\x0eRemoveResponse\x123\n" +
 	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\x12#\n" +
-	"\rnot_favorited\x18\x02 \x01(\bR\fnotFavorited\"I\n" +
-	"\rToggleRequest\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
-	"\bmedia_id\x18\x02 \x01(\x03R\amediaId\"E\n" +
-	"\x0eToggleResponse\x123\n" +
-	"\x06status\x18\x01 \x01(\v2\x1b.favorite.v1.FavoriteStatusR\x06status\"H\n" +
+	"\rnot_favorited\x18\x02 \x01(\bR\fnotFavorited\"H\n" +
 	"\fCheckRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x19\n" +
@@ -1830,12 +1728,11 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\rfavorited_ids\x18\x01 \x03(\x03R\ffavoritedIds\x122\n" +
 	"\aratings\x18\x02 \x03(\v2\x18.favorite.v1.MediaRatingR\aratings\x12\x1a\n" +
 	"\brateable\x18\x03 \x01(\bR\brateable\x120\n" +
-	"\x06levels\x18\x04 \x03(\v2\x18.favorite.v1.RatingLevelR\x06levels2\xdc\x05\n" +
+	"\x06levels\x18\x04 \x03(\v2\x18.favorite.v1.RatingLevelR\x06levels2\x99\x05\n" +
 	"\x0fFavoriteService\x12;\n" +
 	"\x04List\x12\x18.favorite.v1.ListRequest\x1a\x19.favorite.v1.ListResponse\x128\n" +
 	"\x03Add\x12\x17.favorite.v1.AddRequest\x1a\x18.favorite.v1.AddResponse\x12A\n" +
-	"\x06Remove\x12\x1a.favorite.v1.RemoveRequest\x1a\x1b.favorite.v1.RemoveResponse\x12A\n" +
-	"\x06Toggle\x12\x1a.favorite.v1.ToggleRequest\x1a\x1b.favorite.v1.ToggleResponse\x12>\n" +
+	"\x06Remove\x12\x1a.favorite.v1.RemoveRequest\x1a\x1b.favorite.v1.RemoveResponse\x12>\n" +
 	"\x05Check\x12\x19.favorite.v1.CheckRequest\x1a\x1a.favorite.v1.CheckResponse\x12M\n" +
 	"\n" +
 	"BatchCheck\x12\x1e.favorite.v1.BatchCheckRequest\x1a\x1f.favorite.v1.BatchCheckResponse\x12J\n" +
@@ -1857,7 +1754,7 @@ func file_favorite_v1_favorite_proto_rawDescGZIP() []byte {
 	return file_favorite_v1_favorite_proto_rawDescData
 }
 
-var file_favorite_v1_favorite_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_favorite_v1_favorite_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_favorite_v1_favorite_proto_goTypes = []any{
 	(*FavoriteItem)(nil),          // 0: favorite.v1.FavoriteItem
 	(*MediaInfo)(nil),             // 1: favorite.v1.MediaInfo
@@ -1869,64 +1766,59 @@ var file_favorite_v1_favorite_proto_goTypes = []any{
 	(*AddResponse)(nil),           // 7: favorite.v1.AddResponse
 	(*RemoveRequest)(nil),         // 8: favorite.v1.RemoveRequest
 	(*RemoveResponse)(nil),        // 9: favorite.v1.RemoveResponse
-	(*ToggleRequest)(nil),         // 10: favorite.v1.ToggleRequest
-	(*ToggleResponse)(nil),        // 11: favorite.v1.ToggleResponse
-	(*CheckRequest)(nil),          // 12: favorite.v1.CheckRequest
-	(*CheckResponse)(nil),         // 13: favorite.v1.CheckResponse
-	(*BatchCheckRequest)(nil),     // 14: favorite.v1.BatchCheckRequest
-	(*BatchCheckResponse)(nil),    // 15: favorite.v1.BatchCheckResponse
-	(*SetRatingRequest)(nil),      // 16: favorite.v1.SetRatingRequest
-	(*SetRatingResponse)(nil),     // 17: favorite.v1.SetRatingResponse
-	(*ClearRatingRequest)(nil),    // 18: favorite.v1.ClearRatingRequest
-	(*ClearRatingResponse)(nil),   // 19: favorite.v1.ClearRatingResponse
-	(*CheckRatingsRequest)(nil),   // 20: favorite.v1.CheckRatingsRequest
-	(*RatingLevel)(nil),           // 21: favorite.v1.RatingLevel
-	(*MediaRating)(nil),           // 22: favorite.v1.MediaRating
-	(*CheckRatingsResponse)(nil),  // 23: favorite.v1.CheckRatingsResponse
-	(*ListMarksRequest)(nil),      // 24: favorite.v1.ListMarksRequest
-	(*ListMarksResponse)(nil),     // 25: favorite.v1.ListMarksResponse
-	(*timestamppb.Timestamp)(nil), // 26: google.protobuf.Timestamp
+	(*CheckRequest)(nil),          // 10: favorite.v1.CheckRequest
+	(*CheckResponse)(nil),         // 11: favorite.v1.CheckResponse
+	(*BatchCheckRequest)(nil),     // 12: favorite.v1.BatchCheckRequest
+	(*BatchCheckResponse)(nil),    // 13: favorite.v1.BatchCheckResponse
+	(*SetRatingRequest)(nil),      // 14: favorite.v1.SetRatingRequest
+	(*SetRatingResponse)(nil),     // 15: favorite.v1.SetRatingResponse
+	(*ClearRatingRequest)(nil),    // 16: favorite.v1.ClearRatingRequest
+	(*ClearRatingResponse)(nil),   // 17: favorite.v1.ClearRatingResponse
+	(*CheckRatingsRequest)(nil),   // 18: favorite.v1.CheckRatingsRequest
+	(*RatingLevel)(nil),           // 19: favorite.v1.RatingLevel
+	(*MediaRating)(nil),           // 20: favorite.v1.MediaRating
+	(*CheckRatingsResponse)(nil),  // 21: favorite.v1.CheckRatingsResponse
+	(*ListMarksRequest)(nil),      // 22: favorite.v1.ListMarksRequest
+	(*ListMarksResponse)(nil),     // 23: favorite.v1.ListMarksResponse
+	(*timestamppb.Timestamp)(nil), // 24: google.protobuf.Timestamp
 }
 var file_favorite_v1_favorite_proto_depIdxs = []int32{
-	26, // 0: favorite.v1.FavoriteItem.created_at:type_name -> google.protobuf.Timestamp
+	24, // 0: favorite.v1.FavoriteItem.created_at:type_name -> google.protobuf.Timestamp
 	1,  // 1: favorite.v1.FavoriteItem.media_info:type_name -> favorite.v1.MediaInfo
-	26, // 2: favorite.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
-	26, // 3: favorite.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
+	24, // 2: favorite.v1.MediaInfo.release_date:type_name -> google.protobuf.Timestamp
+	24, // 3: favorite.v1.MediaInfo.added_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: favorite.v1.Page.items:type_name -> favorite.v1.FavoriteItem
 	2,  // 5: favorite.v1.ListResponse.page:type_name -> favorite.v1.Page
 	3,  // 6: favorite.v1.AddResponse.status:type_name -> favorite.v1.FavoriteStatus
 	3,  // 7: favorite.v1.RemoveResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 8: favorite.v1.ToggleResponse.status:type_name -> favorite.v1.FavoriteStatus
-	3,  // 9: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
-	22, // 10: favorite.v1.CheckRatingsResponse.ratings:type_name -> favorite.v1.MediaRating
-	21, // 11: favorite.v1.CheckRatingsResponse.levels:type_name -> favorite.v1.RatingLevel
-	22, // 12: favorite.v1.ListMarksResponse.ratings:type_name -> favorite.v1.MediaRating
-	21, // 13: favorite.v1.ListMarksResponse.levels:type_name -> favorite.v1.RatingLevel
-	4,  // 14: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
-	6,  // 15: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
-	8,  // 16: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
-	10, // 17: favorite.v1.FavoriteService.Toggle:input_type -> favorite.v1.ToggleRequest
-	12, // 18: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
-	14, // 19: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
-	16, // 20: favorite.v1.FavoriteService.SetRating:input_type -> favorite.v1.SetRatingRequest
-	18, // 21: favorite.v1.FavoriteService.ClearRating:input_type -> favorite.v1.ClearRatingRequest
-	20, // 22: favorite.v1.FavoriteService.CheckRatings:input_type -> favorite.v1.CheckRatingsRequest
-	24, // 23: favorite.v1.FavoriteService.ListMarks:input_type -> favorite.v1.ListMarksRequest
-	5,  // 24: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
-	7,  // 25: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
-	9,  // 26: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
-	11, // 27: favorite.v1.FavoriteService.Toggle:output_type -> favorite.v1.ToggleResponse
-	13, // 28: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
-	15, // 29: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
-	17, // 30: favorite.v1.FavoriteService.SetRating:output_type -> favorite.v1.SetRatingResponse
-	19, // 31: favorite.v1.FavoriteService.ClearRating:output_type -> favorite.v1.ClearRatingResponse
-	23, // 32: favorite.v1.FavoriteService.CheckRatings:output_type -> favorite.v1.CheckRatingsResponse
-	25, // 33: favorite.v1.FavoriteService.ListMarks:output_type -> favorite.v1.ListMarksResponse
-	24, // [24:34] is the sub-list for method output_type
-	14, // [14:24] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	3,  // 8: favorite.v1.CheckResponse.status:type_name -> favorite.v1.FavoriteStatus
+	20, // 9: favorite.v1.CheckRatingsResponse.ratings:type_name -> favorite.v1.MediaRating
+	19, // 10: favorite.v1.CheckRatingsResponse.levels:type_name -> favorite.v1.RatingLevel
+	20, // 11: favorite.v1.ListMarksResponse.ratings:type_name -> favorite.v1.MediaRating
+	19, // 12: favorite.v1.ListMarksResponse.levels:type_name -> favorite.v1.RatingLevel
+	4,  // 13: favorite.v1.FavoriteService.List:input_type -> favorite.v1.ListRequest
+	6,  // 14: favorite.v1.FavoriteService.Add:input_type -> favorite.v1.AddRequest
+	8,  // 15: favorite.v1.FavoriteService.Remove:input_type -> favorite.v1.RemoveRequest
+	10, // 16: favorite.v1.FavoriteService.Check:input_type -> favorite.v1.CheckRequest
+	12, // 17: favorite.v1.FavoriteService.BatchCheck:input_type -> favorite.v1.BatchCheckRequest
+	14, // 18: favorite.v1.FavoriteService.SetRating:input_type -> favorite.v1.SetRatingRequest
+	16, // 19: favorite.v1.FavoriteService.ClearRating:input_type -> favorite.v1.ClearRatingRequest
+	18, // 20: favorite.v1.FavoriteService.CheckRatings:input_type -> favorite.v1.CheckRatingsRequest
+	22, // 21: favorite.v1.FavoriteService.ListMarks:input_type -> favorite.v1.ListMarksRequest
+	5,  // 22: favorite.v1.FavoriteService.List:output_type -> favorite.v1.ListResponse
+	7,  // 23: favorite.v1.FavoriteService.Add:output_type -> favorite.v1.AddResponse
+	9,  // 24: favorite.v1.FavoriteService.Remove:output_type -> favorite.v1.RemoveResponse
+	11, // 25: favorite.v1.FavoriteService.Check:output_type -> favorite.v1.CheckResponse
+	13, // 26: favorite.v1.FavoriteService.BatchCheck:output_type -> favorite.v1.BatchCheckResponse
+	15, // 27: favorite.v1.FavoriteService.SetRating:output_type -> favorite.v1.SetRatingResponse
+	17, // 28: favorite.v1.FavoriteService.ClearRating:output_type -> favorite.v1.ClearRatingResponse
+	21, // 29: favorite.v1.FavoriteService.CheckRatings:output_type -> favorite.v1.CheckRatingsResponse
+	23, // 30: favorite.v1.FavoriteService.ListMarks:output_type -> favorite.v1.ListMarksResponse
+	22, // [22:31] is the sub-list for method output_type
+	13, // [13:22] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_favorite_v1_favorite_proto_init() }
@@ -1941,7 +1833,7 @@ func file_favorite_v1_favorite_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_favorite_v1_favorite_proto_rawDesc), len(file_favorite_v1_favorite_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

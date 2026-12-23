@@ -679,102 +679,6 @@ func (x *ListByIDsResponse) GetItems() []*Movie {
 	return nil
 }
 
-type ListAllRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          int32                  `protobuf:"varint,1,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAllRequest) Reset() {
-	*x = ListAllRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAllRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAllRequest) ProtoMessage() {}
-
-func (x *ListAllRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAllRequest.ProtoReflect.Descriptor instead.
-func (*ListAllRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *ListAllRequest) GetPage() int32 {
-	if x != nil {
-		return x.Page
-	}
-	return 0
-}
-
-func (x *ListAllRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-type ListAllResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAllResponse) Reset() {
-	*x = ListAllResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAllResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAllResponse) ProtoMessage() {}
-
-func (x *ListAllResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAllResponse.ProtoReflect.Descriptor instead.
-func (*ListAllResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *ListAllResponse) GetPage() *Page {
-	if x != nil {
-		return x.Page
-	}
-	return nil
-}
-
 type ListByOrderRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderBy       OrderField             `protobuf:"varint,1,opt,name=order_by,json=orderBy,proto3,enum=media.movie.v1.OrderField" json:"order_by,omitempty"`
@@ -786,7 +690,7 @@ type ListByOrderRequest struct {
 
 func (x *ListByOrderRequest) Reset() {
 	*x = ListByOrderRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[10]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +702,7 @@ func (x *ListByOrderRequest) String() string {
 func (*ListByOrderRequest) ProtoMessage() {}
 
 func (x *ListByOrderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[10]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +715,7 @@ func (x *ListByOrderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByOrderRequest.ProtoReflect.Descriptor instead.
 func (*ListByOrderRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{10}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListByOrderRequest) GetOrderBy() OrderField {
@@ -844,7 +748,7 @@ type ListByOrderResponse struct {
 
 func (x *ListByOrderResponse) Reset() {
 	*x = ListByOrderResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[11]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -856,7 +760,7 @@ func (x *ListByOrderResponse) String() string {
 func (*ListByOrderResponse) ProtoMessage() {}
 
 func (x *ListByOrderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[11]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -869,7 +773,7 @@ func (x *ListByOrderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByOrderResponse.ProtoReflect.Descriptor instead.
 func (*ListByOrderResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{11}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListByOrderResponse) GetPage() *Page {
@@ -891,7 +795,7 @@ type SearchByKeywordRequest struct {
 
 func (x *SearchByKeywordRequest) Reset() {
 	*x = SearchByKeywordRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[12]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -903,7 +807,7 @@ func (x *SearchByKeywordRequest) String() string {
 func (*SearchByKeywordRequest) ProtoMessage() {}
 
 func (x *SearchByKeywordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[12]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -916,7 +820,7 @@ func (x *SearchByKeywordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchByKeywordRequest.ProtoReflect.Descriptor instead.
 func (*SearchByKeywordRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{12}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SearchByKeywordRequest) GetKeyword() string {
@@ -949,7 +853,7 @@ type SearchByKeywordResponse struct {
 
 func (x *SearchByKeywordResponse) Reset() {
 	*x = SearchByKeywordResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[13]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +865,7 @@ func (x *SearchByKeywordResponse) String() string {
 func (*SearchByKeywordResponse) ProtoMessage() {}
 
 func (x *SearchByKeywordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[13]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +878,7 @@ func (x *SearchByKeywordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchByKeywordResponse.ProtoReflect.Descriptor instead.
 func (*SearchByKeywordResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{13}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SearchByKeywordResponse) GetPage() *Page {
@@ -996,7 +900,7 @@ type ListByTagsRequest struct {
 
 func (x *ListByTagsRequest) Reset() {
 	*x = ListByTagsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[14]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1008,7 +912,7 @@ func (x *ListByTagsRequest) String() string {
 func (*ListByTagsRequest) ProtoMessage() {}
 
 func (x *ListByTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[14]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1021,7 +925,7 @@ func (x *ListByTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByTagsRequest.ProtoReflect.Descriptor instead.
 func (*ListByTagsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{14}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListByTagsRequest) GetTagIds() []int64 {
@@ -1054,7 +958,7 @@ type ListByTagsResponse struct {
 
 func (x *ListByTagsResponse) Reset() {
 	*x = ListByTagsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[15]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +970,7 @@ func (x *ListByTagsResponse) String() string {
 func (*ListByTagsResponse) ProtoMessage() {}
 
 func (x *ListByTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[15]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +983,7 @@ func (x *ListByTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByTagsResponse.ProtoReflect.Descriptor instead.
 func (*ListByTagsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{15}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListByTagsResponse) GetPage() *Page {
@@ -1089,90 +993,9 @@ func (x *ListByTagsResponse) GetPage() *Page {
 	return nil
 }
 
-// ListUsedTagIDs: 取所有被【至少一部电影关联】过的 tag_id (去重, 去死标签)。
-type ListUsedTagIDsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedTagIDsRequest) Reset() {
-	*x = ListUsedTagIDsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedTagIDsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedTagIDsRequest) ProtoMessage() {}
-
-func (x *ListUsedTagIDsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedTagIDsRequest.ProtoReflect.Descriptor instead.
-func (*ListUsedTagIDsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{16}
-}
-
-type ListUsedTagIDsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TagIds        []int64                `protobuf:"varint,1,rep,packed,name=tag_ids,json=tagIds,proto3" json:"tag_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedTagIDsResponse) Reset() {
-	*x = ListUsedTagIDsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedTagIDsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedTagIDsResponse) ProtoMessage() {}
-
-func (x *ListUsedTagIDsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedTagIDsResponse.ProtoReflect.Descriptor instead.
-func (*ListUsedTagIDsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *ListUsedTagIDsResponse) GetTagIds() []int64 {
-	if x != nil {
-		return x.TagIds
-	}
-	return nil
-}
-
 // ListUsedTagCounts: 在用标签【带作品数】, 按作品数倒序。
 //
-// ⭐ 为什么不是让调用方拿 ListUsedTagIDs 自己数: 数一个标签下有几部作品需要
+// ⭐ 为什么不是让调用方自己数: 数一个标签下有几部作品需要
 // 聚合 movie_tags, 那是本模块的表。调用方要么为每个标签打一次查询 (几十次往返),
 // 要么根本算不出来。⇒ 聚合留在这里, 一次给全。
 //
@@ -1189,7 +1012,7 @@ type ListUsedTagCountsRequest struct {
 
 func (x *ListUsedTagCountsRequest) Reset() {
 	*x = ListUsedTagCountsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[18]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1201,7 +1024,7 @@ func (x *ListUsedTagCountsRequest) String() string {
 func (*ListUsedTagCountsRequest) ProtoMessage() {}
 
 func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[18]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1214,7 +1037,7 @@ func (x *ListUsedTagCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsRequest.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{18}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListUsedTagCountsRequest) GetLimit() int32 {
@@ -1236,7 +1059,7 @@ type TagCount struct {
 
 func (x *TagCount) Reset() {
 	*x = TagCount{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[19]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1071,7 @@ func (x *TagCount) String() string {
 func (*TagCount) ProtoMessage() {}
 
 func (x *TagCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[19]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1084,7 @@ func (x *TagCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagCount.ProtoReflect.Descriptor instead.
 func (*TagCount) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{19}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *TagCount) GetTagId() int64 {
@@ -1294,7 +1117,7 @@ type ListUsedTagCountsResponse struct {
 
 func (x *ListUsedTagCountsResponse) Reset() {
 	*x = ListUsedTagCountsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[20]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1306,7 +1129,7 @@ func (x *ListUsedTagCountsResponse) String() string {
 func (*ListUsedTagCountsResponse) ProtoMessage() {}
 
 func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[20]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1319,7 +1142,7 @@ func (x *ListUsedTagCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUsedTagCountsResponse.ProtoReflect.Descriptor instead.
 func (*ListUsedTagCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{20}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListUsedTagCountsResponse) GetItems() []*TagCount {
@@ -1338,7 +1161,7 @@ type ListReleaseYearCountsRequest struct {
 
 func (x *ListReleaseYearCountsRequest) Reset() {
 	*x = ListReleaseYearCountsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[21]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1173,7 @@ func (x *ListReleaseYearCountsRequest) String() string {
 func (*ListReleaseYearCountsRequest) ProtoMessage() {}
 
 func (x *ListReleaseYearCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[21]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1186,7 @@ func (x *ListReleaseYearCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReleaseYearCountsRequest.ProtoReflect.Descriptor instead.
 func (*ListReleaseYearCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{21}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{17}
 }
 
 type YearCount struct {
@@ -1376,7 +1199,7 @@ type YearCount struct {
 
 func (x *YearCount) Reset() {
 	*x = YearCount{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[22]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1388,7 +1211,7 @@ func (x *YearCount) String() string {
 func (*YearCount) ProtoMessage() {}
 
 func (x *YearCount) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[22]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1401,7 +1224,7 @@ func (x *YearCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use YearCount.ProtoReflect.Descriptor instead.
 func (*YearCount) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{22}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *YearCount) GetYear() int32 {
@@ -1427,7 +1250,7 @@ type ListReleaseYearCountsResponse struct {
 
 func (x *ListReleaseYearCountsResponse) Reset() {
 	*x = ListReleaseYearCountsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[23]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1439,7 +1262,7 @@ func (x *ListReleaseYearCountsResponse) String() string {
 func (*ListReleaseYearCountsResponse) ProtoMessage() {}
 
 func (x *ListReleaseYearCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[23]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1452,7 +1275,7 @@ func (x *ListReleaseYearCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReleaseYearCountsResponse.ProtoReflect.Descriptor instead.
 func (*ListReleaseYearCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{23}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListReleaseYearCountsResponse) GetItems() []*YearCount {
@@ -1483,7 +1306,7 @@ type ListFacetStatsRequest struct {
 
 func (x *ListFacetStatsRequest) Reset() {
 	*x = ListFacetStatsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[24]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1495,7 +1318,7 @@ func (x *ListFacetStatsRequest) String() string {
 func (*ListFacetStatsRequest) ProtoMessage() {}
 
 func (x *ListFacetStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[24]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1508,7 +1331,7 @@ func (x *ListFacetStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFacetStatsRequest.ProtoReflect.Descriptor instead.
 func (*ListFacetStatsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{24}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListFacetStatsRequest) GetDim() v1.Dim {
@@ -1548,7 +1371,7 @@ type ListFacetStatsResponse struct {
 
 func (x *ListFacetStatsResponse) Reset() {
 	*x = ListFacetStatsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[25]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +1383,7 @@ func (x *ListFacetStatsResponse) String() string {
 func (*ListFacetStatsResponse) ProtoMessage() {}
 
 func (x *ListFacetStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[25]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +1396,7 @@ func (x *ListFacetStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFacetStatsResponse.ProtoReflect.Descriptor instead.
 func (*ListFacetStatsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{25}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListFacetStatsResponse) GetItems() []*v1.FacetStat {
@@ -1595,7 +1418,7 @@ type ListByDirectorRequest struct {
 
 func (x *ListByDirectorRequest) Reset() {
 	*x = ListByDirectorRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[26]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1607,7 +1430,7 @@ func (x *ListByDirectorRequest) String() string {
 func (*ListByDirectorRequest) ProtoMessage() {}
 
 func (x *ListByDirectorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[26]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1620,7 +1443,7 @@ func (x *ListByDirectorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByDirectorRequest.ProtoReflect.Descriptor instead.
 func (*ListByDirectorRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{26}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListByDirectorRequest) GetDirector() string {
@@ -1653,7 +1476,7 @@ type ListByDirectorResponse struct {
 
 func (x *ListByDirectorResponse) Reset() {
 	*x = ListByDirectorResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[27]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1665,7 +1488,7 @@ func (x *ListByDirectorResponse) String() string {
 func (*ListByDirectorResponse) ProtoMessage() {}
 
 func (x *ListByDirectorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[27]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1678,92 +1501,12 @@ func (x *ListByDirectorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByDirectorResponse.ProtoReflect.Descriptor instead.
 func (*ListByDirectorResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{27}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListByDirectorResponse) GetPage() *Page {
 	if x != nil {
 		return x.Page
-	}
-	return nil
-}
-
-type ListUsedDirectorsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedDirectorsRequest) Reset() {
-	*x = ListUsedDirectorsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedDirectorsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedDirectorsRequest) ProtoMessage() {}
-
-func (x *ListUsedDirectorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedDirectorsRequest.ProtoReflect.Descriptor instead.
-func (*ListUsedDirectorsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{28}
-}
-
-type ListUsedDirectorsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Directors     []string               `protobuf:"bytes,1,rep,name=directors,proto3" json:"directors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedDirectorsResponse) Reset() {
-	*x = ListUsedDirectorsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedDirectorsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedDirectorsResponse) ProtoMessage() {}
-
-func (x *ListUsedDirectorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedDirectorsResponse.ProtoReflect.Descriptor instead.
-func (*ListUsedDirectorsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *ListUsedDirectorsResponse) GetDirectors() []string {
-	if x != nil {
-		return x.Directors
 	}
 	return nil
 }
@@ -1779,7 +1522,7 @@ type ListByActorRequest struct {
 
 func (x *ListByActorRequest) Reset() {
 	*x = ListByActorRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[30]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1791,7 +1534,7 @@ func (x *ListByActorRequest) String() string {
 func (*ListByActorRequest) ProtoMessage() {}
 
 func (x *ListByActorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[30]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1804,7 +1547,7 @@ func (x *ListByActorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByActorRequest.ProtoReflect.Descriptor instead.
 func (*ListByActorRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{30}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListByActorRequest) GetActor() string {
@@ -1837,7 +1580,7 @@ type ListByActorResponse struct {
 
 func (x *ListByActorResponse) Reset() {
 	*x = ListByActorResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[31]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1849,7 +1592,7 @@ func (x *ListByActorResponse) String() string {
 func (*ListByActorResponse) ProtoMessage() {}
 
 func (x *ListByActorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[31]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1862,92 +1605,12 @@ func (x *ListByActorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByActorResponse.ProtoReflect.Descriptor instead.
 func (*ListByActorResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{31}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListByActorResponse) GetPage() *Page {
 	if x != nil {
 		return x.Page
-	}
-	return nil
-}
-
-type ListUsedActorsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedActorsRequest) Reset() {
-	*x = ListUsedActorsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedActorsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedActorsRequest) ProtoMessage() {}
-
-func (x *ListUsedActorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedActorsRequest.ProtoReflect.Descriptor instead.
-func (*ListUsedActorsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{32}
-}
-
-type ListUsedActorsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Actors        []string               `protobuf:"bytes,1,rep,name=actors,proto3" json:"actors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedActorsResponse) Reset() {
-	*x = ListUsedActorsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[33]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedActorsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedActorsResponse) ProtoMessage() {}
-
-func (x *ListUsedActorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[33]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedActorsResponse.ProtoReflect.Descriptor instead.
-func (*ListUsedActorsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{33}
-}
-
-func (x *ListUsedActorsResponse) GetActors() []string {
-	if x != nil {
-		return x.Actors
 	}
 	return nil
 }
@@ -1964,7 +1627,7 @@ type ListByCountryRequest struct {
 
 func (x *ListByCountryRequest) Reset() {
 	*x = ListByCountryRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[34]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1976,7 +1639,7 @@ func (x *ListByCountryRequest) String() string {
 func (*ListByCountryRequest) ProtoMessage() {}
 
 func (x *ListByCountryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[34]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1989,7 +1652,7 @@ func (x *ListByCountryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByCountryRequest.ProtoReflect.Descriptor instead.
 func (*ListByCountryRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{34}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListByCountryRequest) GetCountry() string {
@@ -2022,7 +1685,7 @@ type ListByCountryResponse struct {
 
 func (x *ListByCountryResponse) Reset() {
 	*x = ListByCountryResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[35]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2034,7 +1697,7 @@ func (x *ListByCountryResponse) String() string {
 func (*ListByCountryResponse) ProtoMessage() {}
 
 func (x *ListByCountryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[35]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2047,7 +1710,7 @@ func (x *ListByCountryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByCountryResponse.ProtoReflect.Descriptor instead.
 func (*ListByCountryResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{35}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListByCountryResponse) GetPage() *Page {
@@ -2057,512 +1720,7 @@ func (x *ListByCountryResponse) GetPage() *Page {
 	return nil
 }
 
-type ListUsedCountriesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedCountriesRequest) Reset() {
-	*x = ListUsedCountriesRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[36]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedCountriesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedCountriesRequest) ProtoMessage() {}
-
-func (x *ListUsedCountriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[36]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedCountriesRequest.ProtoReflect.Descriptor instead.
-func (*ListUsedCountriesRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{36}
-}
-
-type ListUsedCountriesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Countries     []string               `protobuf:"bytes,1,rep,name=countries,proto3" json:"countries,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedCountriesResponse) Reset() {
-	*x = ListUsedCountriesResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[37]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedCountriesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedCountriesResponse) ProtoMessage() {}
-
-func (x *ListUsedCountriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[37]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedCountriesResponse.ProtoReflect.Descriptor instead.
-func (*ListUsedCountriesResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{37}
-}
-
-func (x *ListUsedCountriesResponse) GetCountries() []string {
-	if x != nil {
-		return x.Countries
-	}
-	return nil
-}
-
-type ListByYearRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Year          string                 `protobuf:"bytes,1,opt,name=year,proto3" json:"year,omitempty"` // "2014"
-	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
-	PageSize      int32                  `protobuf:"varint,3,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListByYearRequest) Reset() {
-	*x = ListByYearRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[38]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListByYearRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListByYearRequest) ProtoMessage() {}
-
-func (x *ListByYearRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[38]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListByYearRequest.ProtoReflect.Descriptor instead.
-func (*ListByYearRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *ListByYearRequest) GetYear() string {
-	if x != nil {
-		return x.Year
-	}
-	return ""
-}
-
-func (x *ListByYearRequest) GetPage() int32 {
-	if x != nil {
-		return x.Page
-	}
-	return 0
-}
-
-func (x *ListByYearRequest) GetPageSize() int32 {
-	if x != nil {
-		return x.PageSize
-	}
-	return 0
-}
-
-type ListByYearResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Page          *Page                  `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListByYearResponse) Reset() {
-	*x = ListByYearResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListByYearResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListByYearResponse) ProtoMessage() {}
-
-func (x *ListByYearResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListByYearResponse.ProtoReflect.Descriptor instead.
-func (*ListByYearResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{39}
-}
-
-func (x *ListByYearResponse) GetPage() *Page {
-	if x != nil {
-		return x.Page
-	}
-	return nil
-}
-
-type ListUsedYearsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedYearsRequest) Reset() {
-	*x = ListUsedYearsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedYearsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedYearsRequest) ProtoMessage() {}
-
-func (x *ListUsedYearsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedYearsRequest.ProtoReflect.Descriptor instead.
-func (*ListUsedYearsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{40}
-}
-
-type ListUsedYearsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Years         []string               `protobuf:"bytes,1,rep,name=years,proto3" json:"years,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUsedYearsResponse) Reset() {
-	*x = ListUsedYearsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUsedYearsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUsedYearsResponse) ProtoMessage() {}
-
-func (x *ListUsedYearsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUsedYearsResponse.ProtoReflect.Descriptor instead.
-func (*ListUsedYearsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{41}
-}
-
-func (x *ListUsedYearsResponse) GetYears() []string {
-	if x != nil {
-		return x.Years
-	}
-	return nil
-}
-
-type IncrementViewCountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *IncrementViewCountRequest) Reset() {
-	*x = IncrementViewCountRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IncrementViewCountRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncrementViewCountRequest) ProtoMessage() {}
-
-func (x *IncrementViewCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncrementViewCountRequest.ProtoReflect.Descriptor instead.
-func (*IncrementViewCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *IncrementViewCountRequest) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-type IncrementViewCountResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *IncrementViewCountResponse) Reset() {
-	*x = IncrementViewCountResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IncrementViewCountResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncrementViewCountResponse) ProtoMessage() {}
-
-func (x *IncrementViewCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncrementViewCountResponse.ProtoReflect.Descriptor instead.
-func (*IncrementViewCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{43}
-}
-
-type IncrementFavoriteCountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *IncrementFavoriteCountRequest) Reset() {
-	*x = IncrementFavoriteCountRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[44]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IncrementFavoriteCountRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncrementFavoriteCountRequest) ProtoMessage() {}
-
-func (x *IncrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[44]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
-func (*IncrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{44}
-}
-
-func (x *IncrementFavoriteCountRequest) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-type IncrementFavoriteCountResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *IncrementFavoriteCountResponse) Reset() {
-	*x = IncrementFavoriteCountResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[45]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IncrementFavoriteCountResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IncrementFavoriteCountResponse) ProtoMessage() {}
-
-func (x *IncrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[45]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IncrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
-func (*IncrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{45}
-}
-
-type DecrementFavoriteCountRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecrementFavoriteCountRequest) Reset() {
-	*x = DecrementFavoriteCountRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecrementFavoriteCountRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecrementFavoriteCountRequest) ProtoMessage() {}
-
-func (x *DecrementFavoriteCountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecrementFavoriteCountRequest.ProtoReflect.Descriptor instead.
-func (*DecrementFavoriteCountRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *DecrementFavoriteCountRequest) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-type DecrementFavoriteCountResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DecrementFavoriteCountResponse) Reset() {
-	*x = DecrementFavoriteCountResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[47]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DecrementFavoriteCountResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DecrementFavoriteCountResponse) ProtoMessage() {}
-
-func (x *DecrementFavoriteCountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[47]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DecrementFavoriteCountResponse.ProtoReflect.Descriptor instead.
-func (*DecrementFavoriteCountResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{47}
-}
-
-// MovieService 19 个 RPC (跟 Go internal/media/movie.Service 1:1)。
-// = clip 13 个 + 导演/地区/年份三组筛选维度。
+// MovieService 跟 Go internal/media/movie.Service 1:1。
 // ListByFilter: 组合筛选 (排序 / 题材 / 年份 / 一个维度值, 全部 AND), page.total 是符合条件的总数。
 // 条件语义见 media.facet.v1.Filter; 本类没有的维度 / 排序、矛盾的条件 → InvalidArgument。
 type ListByFilterRequest struct {
@@ -2576,7 +1734,7 @@ type ListByFilterRequest struct {
 
 func (x *ListByFilterRequest) Reset() {
 	*x = ListByFilterRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[48]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2588,7 +1746,7 @@ func (x *ListByFilterRequest) String() string {
 func (*ListByFilterRequest) ProtoMessage() {}
 
 func (x *ListByFilterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[48]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2601,7 +1759,7 @@ func (x *ListByFilterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByFilterRequest.ProtoReflect.Descriptor instead.
 func (*ListByFilterRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{48}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListByFilterRequest) GetFilter() *v1.Filter {
@@ -2634,7 +1792,7 @@ type ListByFilterResponse struct {
 
 func (x *ListByFilterResponse) Reset() {
 	*x = ListByFilterResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[49]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2646,7 +1804,7 @@ func (x *ListByFilterResponse) String() string {
 func (*ListByFilterResponse) ProtoMessage() {}
 
 func (x *ListByFilterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[49]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2659,7 +1817,7 @@ func (x *ListByFilterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByFilterResponse.ProtoReflect.Descriptor instead.
 func (*ListByFilterResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{49}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListByFilterResponse) GetPage() *Page {
@@ -2678,7 +1836,7 @@ type GetFilterCountsRequest struct {
 
 func (x *GetFilterCountsRequest) Reset() {
 	*x = GetFilterCountsRequest{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[50]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2690,7 +1848,7 @@ func (x *GetFilterCountsRequest) String() string {
 func (*GetFilterCountsRequest) ProtoMessage() {}
 
 func (x *GetFilterCountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[50]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2703,7 +1861,7 @@ func (x *GetFilterCountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFilterCountsRequest.ProtoReflect.Descriptor instead.
 func (*GetFilterCountsRequest) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{50}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{30}
 }
 
 type GetFilterCountsResponse struct {
@@ -2715,7 +1873,7 @@ type GetFilterCountsResponse struct {
 
 func (x *GetFilterCountsResponse) Reset() {
 	*x = GetFilterCountsResponse{}
-	mi := &file_media_movie_v1_movie_proto_msgTypes[51]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2727,7 +1885,7 @@ func (x *GetFilterCountsResponse) String() string {
 func (*GetFilterCountsResponse) ProtoMessage() {}
 
 func (x *GetFilterCountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_media_movie_v1_movie_proto_msgTypes[51]
+	mi := &file_media_movie_v1_movie_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2740,7 +1898,7 @@ func (x *GetFilterCountsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFilterCountsResponse.ProtoReflect.Descriptor instead.
 func (*GetFilterCountsResponse) Descriptor() ([]byte, []int) {
-	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{51}
+	return file_media_movie_v1_movie_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetFilterCountsResponse) GetCounts() *v1.FilterCounts {
@@ -2803,12 +1961,7 @@ const file_media_movie_v1_movie_proto_rawDesc = "" +
 	"\x10ListByIDsRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\x03R\x03ids\"@\n" +
 	"\x11ListByIDsResponse\x12+\n" +
-	"\x05items\x18\x01 \x03(\v2\x15.media.movie.v1.MovieR\x05items\"A\n" +
-	"\x0eListAllRequest\x12\x12\n" +
-	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\";\n" +
-	"\x0fListAllResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"|\n" +
+	"\x05items\x18\x01 \x03(\v2\x15.media.movie.v1.MovieR\x05items\"|\n" +
 	"\x12ListByOrderRequest\x125\n" +
 	"\border_by\x18\x01 \x01(\x0e2\x1a.media.movie.v1.OrderFieldR\aorderBy\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
@@ -2826,10 +1979,7 @@ const file_media_movie_v1_movie_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\">\n" +
 	"\x12ListByTagsResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"\x17\n" +
-	"\x15ListUsedTagIDsRequest\"1\n" +
-	"\x16ListUsedTagIDsResponse\x12\x17\n" +
-	"\atag_ids\x18\x01 \x03(\x03R\x06tagIds\"0\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"0\n" +
 	"\x18ListUsedTagCountsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\"T\n" +
 	"\bTagCount\x12\x15\n" +
@@ -2856,46 +2006,19 @@ const file_media_movie_v1_movie_proto_rawDesc = "" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"B\n" +
 	"\x16ListByDirectorResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"\x1a\n" +
-	"\x18ListUsedDirectorsRequest\"9\n" +
-	"\x19ListUsedDirectorsResponse\x12\x1c\n" +
-	"\tdirectors\x18\x01 \x03(\tR\tdirectors\"[\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"[\n" +
 	"\x12ListByActorRequest\x12\x14\n" +
 	"\x05actor\x18\x01 \x01(\tR\x05actor\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"?\n" +
 	"\x13ListByActorResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"\x17\n" +
-	"\x15ListUsedActorsRequest\"0\n" +
-	"\x16ListUsedActorsResponse\x12\x16\n" +
-	"\x06actors\x18\x01 \x03(\tR\x06actors\"a\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"a\n" +
 	"\x14ListByCountryRequest\x12\x18\n" +
 	"\acountry\x18\x01 \x01(\tR\acountry\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"A\n" +
 	"\x15ListByCountryResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"\x1a\n" +
-	"\x18ListUsedCountriesRequest\"9\n" +
-	"\x19ListUsedCountriesResponse\x12\x1c\n" +
-	"\tcountries\x18\x01 \x03(\tR\tcountries\"X\n" +
-	"\x11ListByYearRequest\x12\x12\n" +
-	"\x04year\x18\x01 \x01(\tR\x04year\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\">\n" +
-	"\x12ListByYearResponse\x12(\n" +
-	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"\x16\n" +
-	"\x14ListUsedYearsRequest\"-\n" +
-	"\x15ListUsedYearsResponse\x12\x14\n" +
-	"\x05years\x18\x01 \x03(\tR\x05years\"+\n" +
-	"\x19IncrementViewCountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\x1c\n" +
-	"\x1aIncrementViewCountResponse\"/\n" +
-	"\x1dIncrementFavoriteCountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\" \n" +
-	"\x1eIncrementFavoriteCountResponse\"/\n" +
-	"\x1dDecrementFavoriteCountRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\" \n" +
-	"\x1eDecrementFavoriteCountResponse\"v\n" +
+	"\x04page\x18\x01 \x01(\v2\x14.media.movie.v1.PageR\x04page\"v\n" +
 	"\x13ListByFilterRequest\x12.\n" +
 	"\x06filter\x18\x01 \x01(\v2\x16.media.facet.v1.FilterR\x06filter\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
@@ -2912,33 +2035,22 @@ const file_media_movie_v1_movie_proto_rawDesc = "" +
 	"\x16ORDER_FIELD_VIEW_COUNT\x10\x02\x12\x1c\n" +
 	"\x18ORDER_FIELD_RELEASE_DATE\x10\x03\x12\x16\n" +
 	"\x12ORDER_FIELD_RATING\x10\x04\x12\x1a\n" +
-	"\x16ORDER_FIELD_CREATED_AT\x10\x052\xc8\x11\n" +
+	"\x16ORDER_FIELD_CREATED_AT\x10\x052\xd4\t\n" +
 	"\fMovieService\x12J\n" +
 	"\aGetByID\x12\x1e.media.movie.v1.GetByIDRequest\x1a\x1f.media.movie.v1.GetByIDResponse\x12P\n" +
-	"\tListByIDs\x12 .media.movie.v1.ListByIDsRequest\x1a!.media.movie.v1.ListByIDsResponse\x12J\n" +
-	"\aListAll\x12\x1e.media.movie.v1.ListAllRequest\x1a\x1f.media.movie.v1.ListAllResponse\x12V\n" +
+	"\tListByIDs\x12 .media.movie.v1.ListByIDsRequest\x1a!.media.movie.v1.ListByIDsResponse\x12V\n" +
 	"\vListByOrder\x12\".media.movie.v1.ListByOrderRequest\x1a#.media.movie.v1.ListByOrderResponse\x12b\n" +
 	"\x0fSearchByKeyword\x12&.media.movie.v1.SearchByKeywordRequest\x1a'.media.movie.v1.SearchByKeywordResponse\x12S\n" +
 	"\n" +
-	"ListByTags\x12!.media.movie.v1.ListByTagsRequest\x1a\".media.movie.v1.ListByTagsResponse\x12_\n" +
-	"\x0eListUsedTagIDs\x12%.media.movie.v1.ListUsedTagIDsRequest\x1a&.media.movie.v1.ListUsedTagIDsResponse\x12h\n" +
+	"ListByTags\x12!.media.movie.v1.ListByTagsRequest\x1a\".media.movie.v1.ListByTagsResponse\x12h\n" +
 	"\x11ListUsedTagCounts\x12(.media.movie.v1.ListUsedTagCountsRequest\x1a).media.movie.v1.ListUsedTagCountsResponse\x12_\n" +
-	"\x0eListByDirector\x12%.media.movie.v1.ListByDirectorRequest\x1a&.media.movie.v1.ListByDirectorResponse\x12h\n" +
-	"\x11ListUsedDirectors\x12(.media.movie.v1.ListUsedDirectorsRequest\x1a).media.movie.v1.ListUsedDirectorsResponse\x12V\n" +
-	"\vListByActor\x12\".media.movie.v1.ListByActorRequest\x1a#.media.movie.v1.ListByActorResponse\x12_\n" +
-	"\x0eListUsedActors\x12%.media.movie.v1.ListUsedActorsRequest\x1a&.media.movie.v1.ListUsedActorsResponse\x12\\\n" +
-	"\rListByCountry\x12$.media.movie.v1.ListByCountryRequest\x1a%.media.movie.v1.ListByCountryResponse\x12h\n" +
-	"\x11ListUsedCountries\x12(.media.movie.v1.ListUsedCountriesRequest\x1a).media.movie.v1.ListUsedCountriesResponse\x12S\n" +
-	"\n" +
-	"ListByYear\x12!.media.movie.v1.ListByYearRequest\x1a\".media.movie.v1.ListByYearResponse\x12\\\n" +
-	"\rListUsedYears\x12$.media.movie.v1.ListUsedYearsRequest\x1a%.media.movie.v1.ListUsedYearsResponse\x12t\n" +
+	"\x0eListByDirector\x12%.media.movie.v1.ListByDirectorRequest\x1a&.media.movie.v1.ListByDirectorResponse\x12V\n" +
+	"\vListByActor\x12\".media.movie.v1.ListByActorRequest\x1a#.media.movie.v1.ListByActorResponse\x12\\\n" +
+	"\rListByCountry\x12$.media.movie.v1.ListByCountryRequest\x1a%.media.movie.v1.ListByCountryResponse\x12t\n" +
 	"\x15ListReleaseYearCounts\x12,.media.movie.v1.ListReleaseYearCountsRequest\x1a-.media.movie.v1.ListReleaseYearCountsResponse\x12_\n" +
 	"\x0eListFacetStats\x12%.media.movie.v1.ListFacetStatsRequest\x1a&.media.movie.v1.ListFacetStatsResponse\x12Y\n" +
 	"\fListByFilter\x12#.media.movie.v1.ListByFilterRequest\x1a$.media.movie.v1.ListByFilterResponse\x12b\n" +
-	"\x0fGetFilterCounts\x12&.media.movie.v1.GetFilterCountsRequest\x1a'.media.movie.v1.GetFilterCountsResponse\x12k\n" +
-	"\x12IncrementViewCount\x12).media.movie.v1.IncrementViewCountRequest\x1a*.media.movie.v1.IncrementViewCountResponse\x12w\n" +
-	"\x16IncrementFavoriteCount\x12-.media.movie.v1.IncrementFavoriteCountRequest\x1a..media.movie.v1.IncrementFavoriteCountResponse\x12w\n" +
-	"\x16DecrementFavoriteCount\x12-.media.movie.v1.DecrementFavoriteCountRequest\x1a..media.movie.v1.DecrementFavoriteCountResponseB\xaf\x01\n" +
+	"\x0fGetFilterCounts\x12&.media.movie.v1.GetFilterCountsRequest\x1a'.media.movie.v1.GetFilterCountsResponseB\xaf\x01\n" +
 	"\x12com.media.movie.v1B\n" +
 	"MovieProtoP\x01Z3github.com/bukahou/geass/gen/media/movie/v1;moviev1\xa2\x02\x03MMX\xaa\x02\x0eMedia.Movie.V1\xca\x02\x0eMedia\\Movie\\V1\xe2\x02\x1aMedia\\Movie\\V1\\GPBMetadata\xea\x02\x10Media::Movie::V1b\x06proto3"
 
@@ -2955,145 +2067,103 @@ func file_media_movie_v1_movie_proto_rawDescGZIP() []byte {
 }
 
 var file_media_movie_v1_movie_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_media_movie_v1_movie_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_media_movie_v1_movie_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_media_movie_v1_movie_proto_goTypes = []any{
-	(OrderField)(0),                        // 0: media.movie.v1.OrderField
-	(*Movie)(nil),                          // 1: media.movie.v1.Movie
-	(*Episode)(nil),                        // 2: media.movie.v1.Episode
-	(*MovieDetail)(nil),                    // 3: media.movie.v1.MovieDetail
-	(*Page)(nil),                           // 4: media.movie.v1.Page
-	(*GetByIDRequest)(nil),                 // 5: media.movie.v1.GetByIDRequest
-	(*GetByIDResponse)(nil),                // 6: media.movie.v1.GetByIDResponse
-	(*ListByIDsRequest)(nil),               // 7: media.movie.v1.ListByIDsRequest
-	(*ListByIDsResponse)(nil),              // 8: media.movie.v1.ListByIDsResponse
-	(*ListAllRequest)(nil),                 // 9: media.movie.v1.ListAllRequest
-	(*ListAllResponse)(nil),                // 10: media.movie.v1.ListAllResponse
-	(*ListByOrderRequest)(nil),             // 11: media.movie.v1.ListByOrderRequest
-	(*ListByOrderResponse)(nil),            // 12: media.movie.v1.ListByOrderResponse
-	(*SearchByKeywordRequest)(nil),         // 13: media.movie.v1.SearchByKeywordRequest
-	(*SearchByKeywordResponse)(nil),        // 14: media.movie.v1.SearchByKeywordResponse
-	(*ListByTagsRequest)(nil),              // 15: media.movie.v1.ListByTagsRequest
-	(*ListByTagsResponse)(nil),             // 16: media.movie.v1.ListByTagsResponse
-	(*ListUsedTagIDsRequest)(nil),          // 17: media.movie.v1.ListUsedTagIDsRequest
-	(*ListUsedTagIDsResponse)(nil),         // 18: media.movie.v1.ListUsedTagIDsResponse
-	(*ListUsedTagCountsRequest)(nil),       // 19: media.movie.v1.ListUsedTagCountsRequest
-	(*TagCount)(nil),                       // 20: media.movie.v1.TagCount
-	(*ListUsedTagCountsResponse)(nil),      // 21: media.movie.v1.ListUsedTagCountsResponse
-	(*ListReleaseYearCountsRequest)(nil),   // 22: media.movie.v1.ListReleaseYearCountsRequest
-	(*YearCount)(nil),                      // 23: media.movie.v1.YearCount
-	(*ListReleaseYearCountsResponse)(nil),  // 24: media.movie.v1.ListReleaseYearCountsResponse
-	(*ListFacetStatsRequest)(nil),          // 25: media.movie.v1.ListFacetStatsRequest
-	(*ListFacetStatsResponse)(nil),         // 26: media.movie.v1.ListFacetStatsResponse
-	(*ListByDirectorRequest)(nil),          // 27: media.movie.v1.ListByDirectorRequest
-	(*ListByDirectorResponse)(nil),         // 28: media.movie.v1.ListByDirectorResponse
-	(*ListUsedDirectorsRequest)(nil),       // 29: media.movie.v1.ListUsedDirectorsRequest
-	(*ListUsedDirectorsResponse)(nil),      // 30: media.movie.v1.ListUsedDirectorsResponse
-	(*ListByActorRequest)(nil),             // 31: media.movie.v1.ListByActorRequest
-	(*ListByActorResponse)(nil),            // 32: media.movie.v1.ListByActorResponse
-	(*ListUsedActorsRequest)(nil),          // 33: media.movie.v1.ListUsedActorsRequest
-	(*ListUsedActorsResponse)(nil),         // 34: media.movie.v1.ListUsedActorsResponse
-	(*ListByCountryRequest)(nil),           // 35: media.movie.v1.ListByCountryRequest
-	(*ListByCountryResponse)(nil),          // 36: media.movie.v1.ListByCountryResponse
-	(*ListUsedCountriesRequest)(nil),       // 37: media.movie.v1.ListUsedCountriesRequest
-	(*ListUsedCountriesResponse)(nil),      // 38: media.movie.v1.ListUsedCountriesResponse
-	(*ListByYearRequest)(nil),              // 39: media.movie.v1.ListByYearRequest
-	(*ListByYearResponse)(nil),             // 40: media.movie.v1.ListByYearResponse
-	(*ListUsedYearsRequest)(nil),           // 41: media.movie.v1.ListUsedYearsRequest
-	(*ListUsedYearsResponse)(nil),          // 42: media.movie.v1.ListUsedYearsResponse
-	(*IncrementViewCountRequest)(nil),      // 43: media.movie.v1.IncrementViewCountRequest
-	(*IncrementViewCountResponse)(nil),     // 44: media.movie.v1.IncrementViewCountResponse
-	(*IncrementFavoriteCountRequest)(nil),  // 45: media.movie.v1.IncrementFavoriteCountRequest
-	(*IncrementFavoriteCountResponse)(nil), // 46: media.movie.v1.IncrementFavoriteCountResponse
-	(*DecrementFavoriteCountRequest)(nil),  // 47: media.movie.v1.DecrementFavoriteCountRequest
-	(*DecrementFavoriteCountResponse)(nil), // 48: media.movie.v1.DecrementFavoriteCountResponse
-	(*ListByFilterRequest)(nil),            // 49: media.movie.v1.ListByFilterRequest
-	(*ListByFilterResponse)(nil),           // 50: media.movie.v1.ListByFilterResponse
-	(*GetFilterCountsRequest)(nil),         // 51: media.movie.v1.GetFilterCountsRequest
-	(*GetFilterCountsResponse)(nil),        // 52: media.movie.v1.GetFilterCountsResponse
-	(*timestamppb.Timestamp)(nil),          // 53: google.protobuf.Timestamp
-	(v1.Dim)(0),                            // 54: media.facet.v1.Dim
-	(v1.FacetOrder)(0),                     // 55: media.facet.v1.FacetOrder
-	(*v1.FacetStat)(nil),                   // 56: media.facet.v1.FacetStat
-	(*v1.Filter)(nil),                      // 57: media.facet.v1.Filter
-	(*v1.FilterCounts)(nil),                // 58: media.facet.v1.FilterCounts
+	(OrderField)(0),                       // 0: media.movie.v1.OrderField
+	(*Movie)(nil),                         // 1: media.movie.v1.Movie
+	(*Episode)(nil),                       // 2: media.movie.v1.Episode
+	(*MovieDetail)(nil),                   // 3: media.movie.v1.MovieDetail
+	(*Page)(nil),                          // 4: media.movie.v1.Page
+	(*GetByIDRequest)(nil),                // 5: media.movie.v1.GetByIDRequest
+	(*GetByIDResponse)(nil),               // 6: media.movie.v1.GetByIDResponse
+	(*ListByIDsRequest)(nil),              // 7: media.movie.v1.ListByIDsRequest
+	(*ListByIDsResponse)(nil),             // 8: media.movie.v1.ListByIDsResponse
+	(*ListByOrderRequest)(nil),            // 9: media.movie.v1.ListByOrderRequest
+	(*ListByOrderResponse)(nil),           // 10: media.movie.v1.ListByOrderResponse
+	(*SearchByKeywordRequest)(nil),        // 11: media.movie.v1.SearchByKeywordRequest
+	(*SearchByKeywordResponse)(nil),       // 12: media.movie.v1.SearchByKeywordResponse
+	(*ListByTagsRequest)(nil),             // 13: media.movie.v1.ListByTagsRequest
+	(*ListByTagsResponse)(nil),            // 14: media.movie.v1.ListByTagsResponse
+	(*ListUsedTagCountsRequest)(nil),      // 15: media.movie.v1.ListUsedTagCountsRequest
+	(*TagCount)(nil),                      // 16: media.movie.v1.TagCount
+	(*ListUsedTagCountsResponse)(nil),     // 17: media.movie.v1.ListUsedTagCountsResponse
+	(*ListReleaseYearCountsRequest)(nil),  // 18: media.movie.v1.ListReleaseYearCountsRequest
+	(*YearCount)(nil),                     // 19: media.movie.v1.YearCount
+	(*ListReleaseYearCountsResponse)(nil), // 20: media.movie.v1.ListReleaseYearCountsResponse
+	(*ListFacetStatsRequest)(nil),         // 21: media.movie.v1.ListFacetStatsRequest
+	(*ListFacetStatsResponse)(nil),        // 22: media.movie.v1.ListFacetStatsResponse
+	(*ListByDirectorRequest)(nil),         // 23: media.movie.v1.ListByDirectorRequest
+	(*ListByDirectorResponse)(nil),        // 24: media.movie.v1.ListByDirectorResponse
+	(*ListByActorRequest)(nil),            // 25: media.movie.v1.ListByActorRequest
+	(*ListByActorResponse)(nil),           // 26: media.movie.v1.ListByActorResponse
+	(*ListByCountryRequest)(nil),          // 27: media.movie.v1.ListByCountryRequest
+	(*ListByCountryResponse)(nil),         // 28: media.movie.v1.ListByCountryResponse
+	(*ListByFilterRequest)(nil),           // 29: media.movie.v1.ListByFilterRequest
+	(*ListByFilterResponse)(nil),          // 30: media.movie.v1.ListByFilterResponse
+	(*GetFilterCountsRequest)(nil),        // 31: media.movie.v1.GetFilterCountsRequest
+	(*GetFilterCountsResponse)(nil),       // 32: media.movie.v1.GetFilterCountsResponse
+	(*timestamppb.Timestamp)(nil),         // 33: google.protobuf.Timestamp
+	(v1.Dim)(0),                           // 34: media.facet.v1.Dim
+	(v1.FacetOrder)(0),                    // 35: media.facet.v1.FacetOrder
+	(*v1.FacetStat)(nil),                  // 36: media.facet.v1.FacetStat
+	(*v1.Filter)(nil),                     // 37: media.facet.v1.Filter
+	(*v1.FilterCounts)(nil),               // 38: media.facet.v1.FilterCounts
 }
 var file_media_movie_v1_movie_proto_depIdxs = []int32{
-	53, // 0: media.movie.v1.Movie.release_date:type_name -> google.protobuf.Timestamp
-	53, // 1: media.movie.v1.Movie.created_at:type_name -> google.protobuf.Timestamp
-	53, // 2: media.movie.v1.Movie.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 0: media.movie.v1.Movie.release_date:type_name -> google.protobuf.Timestamp
+	33, // 1: media.movie.v1.Movie.created_at:type_name -> google.protobuf.Timestamp
+	33, // 2: media.movie.v1.Movie.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: media.movie.v1.MovieDetail.movie:type_name -> media.movie.v1.Movie
 	2,  // 4: media.movie.v1.MovieDetail.episodes:type_name -> media.movie.v1.Episode
 	1,  // 5: media.movie.v1.Page.items:type_name -> media.movie.v1.Movie
 	3,  // 6: media.movie.v1.GetByIDResponse.detail:type_name -> media.movie.v1.MovieDetail
 	1,  // 7: media.movie.v1.ListByIDsResponse.items:type_name -> media.movie.v1.Movie
-	4,  // 8: media.movie.v1.ListAllResponse.page:type_name -> media.movie.v1.Page
-	0,  // 9: media.movie.v1.ListByOrderRequest.order_by:type_name -> media.movie.v1.OrderField
-	4,  // 10: media.movie.v1.ListByOrderResponse.page:type_name -> media.movie.v1.Page
-	4,  // 11: media.movie.v1.SearchByKeywordResponse.page:type_name -> media.movie.v1.Page
-	4,  // 12: media.movie.v1.ListByTagsResponse.page:type_name -> media.movie.v1.Page
-	20, // 13: media.movie.v1.ListUsedTagCountsResponse.items:type_name -> media.movie.v1.TagCount
-	23, // 14: media.movie.v1.ListReleaseYearCountsResponse.items:type_name -> media.movie.v1.YearCount
-	54, // 15: media.movie.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
-	55, // 16: media.movie.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
-	56, // 17: media.movie.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
-	4,  // 18: media.movie.v1.ListByDirectorResponse.page:type_name -> media.movie.v1.Page
-	4,  // 19: media.movie.v1.ListByActorResponse.page:type_name -> media.movie.v1.Page
-	4,  // 20: media.movie.v1.ListByCountryResponse.page:type_name -> media.movie.v1.Page
-	4,  // 21: media.movie.v1.ListByYearResponse.page:type_name -> media.movie.v1.Page
-	57, // 22: media.movie.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
-	4,  // 23: media.movie.v1.ListByFilterResponse.page:type_name -> media.movie.v1.Page
-	58, // 24: media.movie.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
-	5,  // 25: media.movie.v1.MovieService.GetByID:input_type -> media.movie.v1.GetByIDRequest
-	7,  // 26: media.movie.v1.MovieService.ListByIDs:input_type -> media.movie.v1.ListByIDsRequest
-	9,  // 27: media.movie.v1.MovieService.ListAll:input_type -> media.movie.v1.ListAllRequest
-	11, // 28: media.movie.v1.MovieService.ListByOrder:input_type -> media.movie.v1.ListByOrderRequest
-	13, // 29: media.movie.v1.MovieService.SearchByKeyword:input_type -> media.movie.v1.SearchByKeywordRequest
-	15, // 30: media.movie.v1.MovieService.ListByTags:input_type -> media.movie.v1.ListByTagsRequest
-	17, // 31: media.movie.v1.MovieService.ListUsedTagIDs:input_type -> media.movie.v1.ListUsedTagIDsRequest
-	19, // 32: media.movie.v1.MovieService.ListUsedTagCounts:input_type -> media.movie.v1.ListUsedTagCountsRequest
-	27, // 33: media.movie.v1.MovieService.ListByDirector:input_type -> media.movie.v1.ListByDirectorRequest
-	29, // 34: media.movie.v1.MovieService.ListUsedDirectors:input_type -> media.movie.v1.ListUsedDirectorsRequest
-	31, // 35: media.movie.v1.MovieService.ListByActor:input_type -> media.movie.v1.ListByActorRequest
-	33, // 36: media.movie.v1.MovieService.ListUsedActors:input_type -> media.movie.v1.ListUsedActorsRequest
-	35, // 37: media.movie.v1.MovieService.ListByCountry:input_type -> media.movie.v1.ListByCountryRequest
-	37, // 38: media.movie.v1.MovieService.ListUsedCountries:input_type -> media.movie.v1.ListUsedCountriesRequest
-	39, // 39: media.movie.v1.MovieService.ListByYear:input_type -> media.movie.v1.ListByYearRequest
-	41, // 40: media.movie.v1.MovieService.ListUsedYears:input_type -> media.movie.v1.ListUsedYearsRequest
-	22, // 41: media.movie.v1.MovieService.ListReleaseYearCounts:input_type -> media.movie.v1.ListReleaseYearCountsRequest
-	25, // 42: media.movie.v1.MovieService.ListFacetStats:input_type -> media.movie.v1.ListFacetStatsRequest
-	49, // 43: media.movie.v1.MovieService.ListByFilter:input_type -> media.movie.v1.ListByFilterRequest
-	51, // 44: media.movie.v1.MovieService.GetFilterCounts:input_type -> media.movie.v1.GetFilterCountsRequest
-	43, // 45: media.movie.v1.MovieService.IncrementViewCount:input_type -> media.movie.v1.IncrementViewCountRequest
-	45, // 46: media.movie.v1.MovieService.IncrementFavoriteCount:input_type -> media.movie.v1.IncrementFavoriteCountRequest
-	47, // 47: media.movie.v1.MovieService.DecrementFavoriteCount:input_type -> media.movie.v1.DecrementFavoriteCountRequest
-	6,  // 48: media.movie.v1.MovieService.GetByID:output_type -> media.movie.v1.GetByIDResponse
-	8,  // 49: media.movie.v1.MovieService.ListByIDs:output_type -> media.movie.v1.ListByIDsResponse
-	10, // 50: media.movie.v1.MovieService.ListAll:output_type -> media.movie.v1.ListAllResponse
-	12, // 51: media.movie.v1.MovieService.ListByOrder:output_type -> media.movie.v1.ListByOrderResponse
-	14, // 52: media.movie.v1.MovieService.SearchByKeyword:output_type -> media.movie.v1.SearchByKeywordResponse
-	16, // 53: media.movie.v1.MovieService.ListByTags:output_type -> media.movie.v1.ListByTagsResponse
-	18, // 54: media.movie.v1.MovieService.ListUsedTagIDs:output_type -> media.movie.v1.ListUsedTagIDsResponse
-	21, // 55: media.movie.v1.MovieService.ListUsedTagCounts:output_type -> media.movie.v1.ListUsedTagCountsResponse
-	28, // 56: media.movie.v1.MovieService.ListByDirector:output_type -> media.movie.v1.ListByDirectorResponse
-	30, // 57: media.movie.v1.MovieService.ListUsedDirectors:output_type -> media.movie.v1.ListUsedDirectorsResponse
-	32, // 58: media.movie.v1.MovieService.ListByActor:output_type -> media.movie.v1.ListByActorResponse
-	34, // 59: media.movie.v1.MovieService.ListUsedActors:output_type -> media.movie.v1.ListUsedActorsResponse
-	36, // 60: media.movie.v1.MovieService.ListByCountry:output_type -> media.movie.v1.ListByCountryResponse
-	38, // 61: media.movie.v1.MovieService.ListUsedCountries:output_type -> media.movie.v1.ListUsedCountriesResponse
-	40, // 62: media.movie.v1.MovieService.ListByYear:output_type -> media.movie.v1.ListByYearResponse
-	42, // 63: media.movie.v1.MovieService.ListUsedYears:output_type -> media.movie.v1.ListUsedYearsResponse
-	24, // 64: media.movie.v1.MovieService.ListReleaseYearCounts:output_type -> media.movie.v1.ListReleaseYearCountsResponse
-	26, // 65: media.movie.v1.MovieService.ListFacetStats:output_type -> media.movie.v1.ListFacetStatsResponse
-	50, // 66: media.movie.v1.MovieService.ListByFilter:output_type -> media.movie.v1.ListByFilterResponse
-	52, // 67: media.movie.v1.MovieService.GetFilterCounts:output_type -> media.movie.v1.GetFilterCountsResponse
-	44, // 68: media.movie.v1.MovieService.IncrementViewCount:output_type -> media.movie.v1.IncrementViewCountResponse
-	46, // 69: media.movie.v1.MovieService.IncrementFavoriteCount:output_type -> media.movie.v1.IncrementFavoriteCountResponse
-	48, // 70: media.movie.v1.MovieService.DecrementFavoriteCount:output_type -> media.movie.v1.DecrementFavoriteCountResponse
-	48, // [48:71] is the sub-list for method output_type
-	25, // [25:48] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	0,  // 8: media.movie.v1.ListByOrderRequest.order_by:type_name -> media.movie.v1.OrderField
+	4,  // 9: media.movie.v1.ListByOrderResponse.page:type_name -> media.movie.v1.Page
+	4,  // 10: media.movie.v1.SearchByKeywordResponse.page:type_name -> media.movie.v1.Page
+	4,  // 11: media.movie.v1.ListByTagsResponse.page:type_name -> media.movie.v1.Page
+	16, // 12: media.movie.v1.ListUsedTagCountsResponse.items:type_name -> media.movie.v1.TagCount
+	19, // 13: media.movie.v1.ListReleaseYearCountsResponse.items:type_name -> media.movie.v1.YearCount
+	34, // 14: media.movie.v1.ListFacetStatsRequest.dim:type_name -> media.facet.v1.Dim
+	35, // 15: media.movie.v1.ListFacetStatsRequest.order:type_name -> media.facet.v1.FacetOrder
+	36, // 16: media.movie.v1.ListFacetStatsResponse.items:type_name -> media.facet.v1.FacetStat
+	4,  // 17: media.movie.v1.ListByDirectorResponse.page:type_name -> media.movie.v1.Page
+	4,  // 18: media.movie.v1.ListByActorResponse.page:type_name -> media.movie.v1.Page
+	4,  // 19: media.movie.v1.ListByCountryResponse.page:type_name -> media.movie.v1.Page
+	37, // 20: media.movie.v1.ListByFilterRequest.filter:type_name -> media.facet.v1.Filter
+	4,  // 21: media.movie.v1.ListByFilterResponse.page:type_name -> media.movie.v1.Page
+	38, // 22: media.movie.v1.GetFilterCountsResponse.counts:type_name -> media.facet.v1.FilterCounts
+	5,  // 23: media.movie.v1.MovieService.GetByID:input_type -> media.movie.v1.GetByIDRequest
+	7,  // 24: media.movie.v1.MovieService.ListByIDs:input_type -> media.movie.v1.ListByIDsRequest
+	9,  // 25: media.movie.v1.MovieService.ListByOrder:input_type -> media.movie.v1.ListByOrderRequest
+	11, // 26: media.movie.v1.MovieService.SearchByKeyword:input_type -> media.movie.v1.SearchByKeywordRequest
+	13, // 27: media.movie.v1.MovieService.ListByTags:input_type -> media.movie.v1.ListByTagsRequest
+	15, // 28: media.movie.v1.MovieService.ListUsedTagCounts:input_type -> media.movie.v1.ListUsedTagCountsRequest
+	23, // 29: media.movie.v1.MovieService.ListByDirector:input_type -> media.movie.v1.ListByDirectorRequest
+	25, // 30: media.movie.v1.MovieService.ListByActor:input_type -> media.movie.v1.ListByActorRequest
+	27, // 31: media.movie.v1.MovieService.ListByCountry:input_type -> media.movie.v1.ListByCountryRequest
+	18, // 32: media.movie.v1.MovieService.ListReleaseYearCounts:input_type -> media.movie.v1.ListReleaseYearCountsRequest
+	21, // 33: media.movie.v1.MovieService.ListFacetStats:input_type -> media.movie.v1.ListFacetStatsRequest
+	29, // 34: media.movie.v1.MovieService.ListByFilter:input_type -> media.movie.v1.ListByFilterRequest
+	31, // 35: media.movie.v1.MovieService.GetFilterCounts:input_type -> media.movie.v1.GetFilterCountsRequest
+	6,  // 36: media.movie.v1.MovieService.GetByID:output_type -> media.movie.v1.GetByIDResponse
+	8,  // 37: media.movie.v1.MovieService.ListByIDs:output_type -> media.movie.v1.ListByIDsResponse
+	10, // 38: media.movie.v1.MovieService.ListByOrder:output_type -> media.movie.v1.ListByOrderResponse
+	12, // 39: media.movie.v1.MovieService.SearchByKeyword:output_type -> media.movie.v1.SearchByKeywordResponse
+	14, // 40: media.movie.v1.MovieService.ListByTags:output_type -> media.movie.v1.ListByTagsResponse
+	17, // 41: media.movie.v1.MovieService.ListUsedTagCounts:output_type -> media.movie.v1.ListUsedTagCountsResponse
+	24, // 42: media.movie.v1.MovieService.ListByDirector:output_type -> media.movie.v1.ListByDirectorResponse
+	26, // 43: media.movie.v1.MovieService.ListByActor:output_type -> media.movie.v1.ListByActorResponse
+	28, // 44: media.movie.v1.MovieService.ListByCountry:output_type -> media.movie.v1.ListByCountryResponse
+	20, // 45: media.movie.v1.MovieService.ListReleaseYearCounts:output_type -> media.movie.v1.ListReleaseYearCountsResponse
+	22, // 46: media.movie.v1.MovieService.ListFacetStats:output_type -> media.movie.v1.ListFacetStatsResponse
+	30, // 47: media.movie.v1.MovieService.ListByFilter:output_type -> media.movie.v1.ListByFilterResponse
+	32, // 48: media.movie.v1.MovieService.GetFilterCounts:output_type -> media.movie.v1.GetFilterCountsResponse
+	36, // [36:49] is the sub-list for method output_type
+	23, // [23:36] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_media_movie_v1_movie_proto_init() }
@@ -3107,7 +2177,7 @@ func file_media_movie_v1_movie_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_media_movie_v1_movie_proto_rawDesc), len(file_media_movie_v1_movie_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   52,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
