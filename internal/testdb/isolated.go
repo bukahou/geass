@@ -2,13 +2,15 @@ package testdb
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"gorm.io/gorm"
 )
 
-// OpenIsolated 建一个只属于这个测试的库, 表结构从测试库逐张照搬 (CREATE TABLE … LIKE), 结束时整库删除。
+// OpenIsolated 建一个只属于这个测试的库, 表结构从测试库逐张照搬 (CREATE TABLE … LIKE; 视图按定义重建), 结束时整库删除。
+// 视图要写在它读的表后面。
 //
 // 给「整张表数一遍」的查询用: go test 并行跑多个包, 它们共用同一个测试库、各自往媒体表里插数据,
 // 全表计数会数进别的包的行。没有 DSN 时与 Open 相同 (本地跳过, CI 失败)。
@@ -31,6 +33,16 @@ func OpenIsolated(t testing.TB, tables ...string) *gorm.DB {
 		}
 	})
 	for _, table := range tables {
+		var view string
+		if err := admin.Raw("SELECT view_definition FROM information_schema.views WHERE table_schema = ? AND table_name = ?", source, table).Scan(&view).Error; err != nil {
+			t.Fatal(err)
+		}
+		if view != "" {
+			if err := admin.Exec(fmt.Sprintf("CREATE VIEW `%s`.`%s` AS %s", name, table, strings.ReplaceAll(view, "`"+source+"`.", "`"+name+"`."))).Error; err != nil {
+				t.Fatalf("照搬视图 %s 失败: %v", table, err)
+			}
+			continue
+		}
 		if err := admin.Exec(fmt.Sprintf("CREATE TABLE `%s`.`%s` LIKE `%s`.`%s`", name, table, source, table)).Error; err != nil {
 			t.Fatalf("照搬表 %s 失败 (scripts/ci_test_schema.sh 没建它?): %v", table, err)
 		}

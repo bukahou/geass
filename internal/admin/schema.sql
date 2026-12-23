@@ -1,5 +1,5 @@
--- 后台 (internal/admin) 自己的三张表。另外还改九张媒体表里的资料列与它们的标签关联表 (work_field.go), 其余的表都只读。
--- 改表走 migrations/ (004_media_quality.sql), 本文件是表的现状, 两边的定义必须一致; 落库测试用它建表。
+-- 后台 (internal/admin) 自己的三张表与一个视图。另外还改九张媒体表里的资料列与它们的标签关联表 (work_field.go), 其余的表都只读。
+-- 改表走 migrations/ (004_media_quality.sql、005_admin_accounts_view.sql), 本文件是表的现状, 两边的定义必须一致; 落库测试用它建表。
 
 -- ============================================================================
 -- media_quality: 播放文件实测的画质, 每集一行
@@ -64,3 +64,15 @@ CREATE TABLE IF NOT EXISTS `admin_operations` (
   KEY `idx_operation` (`operation_id`),
   KEY `idx_target` (`target_type`,`target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='后台操作记录 (append-only), 与它记的那次写在同一个事务里';
+
+-- ============================================================================
+-- admin_accounts: 后台看得到的账号资料 (users 的只读视图)
+--
+-- 后台连库的账号只授权这个视图, 不授权 users: 那张表里有口令哈希, 而按列授权在 TiDB 上不起作用。
+-- 视图以建它的账号的身份读 users (SQL SECURITY DEFINER), 所以用视图的账号不需要 users 的权限。
+-- 只有后台在用的几列; 登录方式、注册时间、设备这些由 user 服务给。
+-- ⚠️ 依赖 users: 建表顺序在 internal/user/schema.sql 之后; users 改这几列的名字时要一起改。
+-- ============================================================================
+CREATE OR REPLACE SQL SECURITY DEFINER VIEW `admin_accounts` AS
+SELECT `id`, `username`, `display_name`, `avatar_url`, `status`, `last_login_at`
+FROM `users`;

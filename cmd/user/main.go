@@ -168,6 +168,7 @@ func run() int {
 		BreachChecker: breachChecker,
 		Revocation:    revocation,
 		PermCache:     permCache,
+		LoginsKeptFor: cfg.RetentionLogins,
 	}); err != nil {
 		slog.Error("业务装配失败", "err", err)
 		return 1

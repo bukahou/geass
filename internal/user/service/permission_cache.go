@@ -6,7 +6,10 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/bukahou/geass/internal/user/model"
+	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/cache"
 )
 
 // 权限缓存。
@@ -58,6 +61,34 @@ const (
 	permCacheTTL = 5 * time.Minute
 )
 
+// permissionCache 读权限 (优先走缓存) 与改权限后让缓存失效。cache 为 nil 时每次查库。
+type permissionCache struct {
+	repo  repository.PermissionRepository
+	cache cache.Cache
+}
+
+// requireAdmin 检查 caller 是否具备人员管理权限。
+//
+// ⚠️ 这是【纵深防御的第二道】—— gateway 已经按权限门禁过一次。
+// 保留它的理由: 门禁是按 URL 前缀配置的, 而配置会漏; 这一道按实际权限判,
+// 漏不掉。
+//
+// ⛔ 读权限失败时【返回错误而不是拒绝也不是放行】:
+//   - 当成"没有权限"会让一次 DB 故障看起来像一次越权尝试, 掩盖真实故障
+//   - 当成"有权限"就是灾难
+//
+// 让错误如实冒泡, 由调用方决定怎么呈现。
+func (s *permissionCache) requireAdmin(ctx context.Context, callerUserID binuuid.ID) error {
+	perms, err := s.cachedPermissions(ctx, callerUserID)
+	if err != nil {
+		return err
+	}
+	if !model.NewSet(perms).Has(model.PermUserManage) {
+		return ErrNotAdmin
+	}
+	return nil
+}
+
 // permCacheKey 某个代次下的权限数据 key。
 func permCacheKey(userID binuuid.ID, gen string) string {
 	return permCacheKeyPrefix + userID.String() + ":" + gen
@@ -68,7 +99,7 @@ func permGenKey(userID binuuid.ID) string {
 }
 
 // permGeneration 读该用户当前的代次; 没有 (从没变更过权限, 或读失败) 时为 "0"。
-func (s *userService) permGeneration(ctx context.Context, userID binuuid.ID) string {
+func (s *permissionCache) permGeneration(ctx context.Context, userID binuuid.ID) string {
 	if raw, hit := s.cache.Get(ctx, permGenKey(userID)); hit && len(raw) > 0 {
 		return string(raw)
 	}
@@ -79,9 +110,9 @@ func (s *userService) permGeneration(ctx context.Context, userID binuuid.ID) str
 //
 // ⚠️ 缓存不可用时【回源而不是报错】—— pkg/cache 的契约就是「任何内部错误
 // 自行吞掉并降级」。缓存挂了应该变慢，不该变成不可用。
-func (s *userService) cachedPermissions(ctx context.Context, userID binuuid.ID) ([]string, error) {
+func (s *permissionCache) cachedPermissions(ctx context.Context, userID binuuid.ID) ([]string, error) {
 	if s.cache == nil {
-		return s.permRepo.ListByUserID(ctx, userID)
+		return s.repo.ListByUserID(ctx, userID)
 	}
 
 	// ⚠️ 代次必须在读库【之前】读 —— 竞态安全全靠这个先后 (见文件头)
@@ -99,7 +130,7 @@ func (s *userService) cachedPermissions(ctx context.Context, userID binuuid.ID) 
 		slog.WarnContext(ctx, "权限缓存反序列化失败, 已回源", "user_id", userID.String())
 	}
 
-	perms, err := s.permRepo.ListByUserID(ctx, userID)
+	perms, err := s.repo.ListByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +145,7 @@ func (s *userService) cachedPermissions(ctx context.Context, userID binuuid.ID) 
 // ⚠️ 失败必须留下 WARN —— 那意味着一次权限变更可能要等 TTL 才生效，
 // 而「撤销的权限还生效着」是一个安全事件，不是一次可以忽略的缓存抖动。
 // ⛔ 不要把这个错误吞掉。
-func (s *userService) invalidatePermissions(ctx context.Context, userID binuuid.ID) {
+func (s *permissionCache) invalidatePermissions(ctx context.Context, userID binuuid.ID) {
 	if s.cache == nil {
 		return
 	}
@@ -129,5 +160,3 @@ func (s *userService) invalidatePermissions(ctx context.Context, userID binuuid.
 			"err", err, "user_id", userID.String())
 	}
 }
-
-// 编译期确认 cache 字段类型 —— 换实现时这行会提示。

@@ -88,7 +88,7 @@ func toWorkDetail(m *adminv1.GetWorkResponse) (api.AdminWorkDetail, error) {
 	}
 	for _, w := range m.GetRecentWatches() {
 		out.RecentWatches = append(out.RecentWatches, api.AdminWorkWatch{
-			UserName: w.GetUserName(), Seconds: w.GetSeconds(), Sessions: w.GetSessions(), WatchedAt: w.GetLastStartedAt().AsTime(),
+			UserId: optUUID(w.GetUserId()), UserName: w.GetUserName(), Seconds: w.GetSeconds(), Sessions: w.GetSessions(), WatchedAt: w.GetLastStartedAt().AsTime(),
 		})
 	}
 	return out, nil

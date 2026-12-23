@@ -67,7 +67,7 @@ type TotalsRow struct {
 func (r *Repository) CountTotals(ctx context.Context) (TotalsRow, error) {
 	var row TotalsRow
 	err := r.db.WithContext(ctx).Raw(
-		"SELECT (SELECT COUNT(*) FROM users), (SELECT COUNT(*) FROM favorites), (SELECT COUNT(*) FROM history)",
+		"SELECT (SELECT COUNT(*) FROM admin_accounts), (SELECT COUNT(*) FROM favorites), (SELECT COUNT(*) FROM history)",
 	).Row().Scan(&row.Users, &row.Favorites, &row.History)
 	if err != nil {
 		return row, fmt.Errorf("统计总量失败: %w", err)
@@ -345,7 +345,7 @@ SELECT BIN_TO_UUID(u.id) AS user_id, u.username,
        (SELECT COUNT(*) FROM history h  WHERE h.user_id = u.id) AS history_count,
        (SELECT COUNT(*) FROM favorites f WHERE f.user_id = u.id) AS favorite_count,
        (SELECT MAX(h.played_at) FROM history h WHERE h.user_id = u.id) AS last_played_at
-FROM users u ORDER BY u.id`).Scan(&rows).Error; err != nil {
+FROM admin_accounts u ORDER BY u.id`).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("查询用户活跃失败: %w", err)
 	}
 	return rows, nil

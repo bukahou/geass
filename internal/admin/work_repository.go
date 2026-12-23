@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
+
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // 作品列表与详情的查询。九类作品合成一张表再排序分页; 观看、收藏的数在外层按 (类型, 编号) 接上, 列表与详情共用。
@@ -230,6 +232,7 @@ func (r *Repository) listWorkTags(ctx context.Context, t mediaTable, id int64) (
 
 // WorkWatchRow 谁看过: 同一天、同一个人合成一条。
 type WorkWatchRow struct {
+	UserID        *binuuid.ID // nil = 账号已经不在了
 	UserName      string
 	Seconds       int64
 	Sessions      int32
@@ -239,13 +242,13 @@ type WorkWatchRow struct {
 func (r *Repository) listWorkWatches(ctx context.Context, mediaType string, id int64, limit int) ([]WorkWatchRow, error) {
 	var rows []WorkWatchRow
 	err := r.db.WithContext(ctx).Raw(`
-SELECT COALESCE(NULLIF(u.display_name,''), u.username, '') AS user_name, g.seconds, g.sessions, g.last_started_at
+SELECT u.id AS user_id, COALESCE(NULLIF(u.display_name,''), u.username, '') AS user_name, g.seconds, g.sessions, g.last_started_at
 FROM (
   SELECT DATE_FORMAT(started_at,'%Y-%m-%d') AS day, user_id, SUM(seconds) AS seconds, COUNT(*) AS sessions, MAX(started_at) AS last_started_at
   FROM watch_log WHERE media_type = ? AND media_id = ?
   GROUP BY 1, 2
   ORDER BY last_started_at DESC, user_id LIMIT ?
-) g LEFT JOIN users u ON u.id = g.user_id
+) g LEFT JOIN admin_accounts u ON u.id = g.user_id
 ORDER BY g.last_started_at DESC, g.user_id`, mediaType, id, limit).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("查询谁看过失败: %w", err)

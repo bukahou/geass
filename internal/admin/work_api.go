@@ -18,12 +18,16 @@ func (a *API) GetConsoleShell(ctx context.Context, req *connect.Request[adminv1.
 		return nil, err
 	}
 	var (
-		total int64
-		todo  QualityTodo
+		total, accounts int64
+		todo            QualityTodo
 	)
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) {
 		total, err = a.works.WorksTotal(gctx)
+		return err
+	})
+	g.Go(func() (err error) {
+		accounts, err = a.svc.repo.CountAccounts(gctx)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -34,7 +38,7 @@ func (a *API) GetConsoleShell(ctx context.Context, req *connect.Request[adminv1.
 		return nil, workError(ctx, err)
 	}
 	return connect.NewResponse(&adminv1.GetConsoleShellResponse{
-		WorksTotal: total, KeywordMaxLength: keywordMaxLength, QualityPending: todo.Low.Total,
+		WorksTotal: total, KeywordMaxLength: keywordMaxLength, QualityPending: todo.Low.Total, AccountsTotal: accounts,
 	}), nil
 }
 
@@ -134,7 +138,7 @@ func (a *API) GetWork(ctx context.Context, req *connect.Request[adminv1.GetWorkR
 	}
 	for _, w := range d.Watches {
 		resp.RecentWatches = append(resp.RecentWatches, &adminv1.WorkWatch{
-			UserName: w.UserName, Seconds: w.Seconds, Sessions: w.Sessions, LastStartedAt: timestamppb.New(w.LastStartedAt),
+			UserId: optID(w.UserID), UserName: w.UserName, Seconds: w.Seconds, Sessions: w.Sessions, LastStartedAt: timestamppb.New(w.LastStartedAt),
 		})
 	}
 	return connect.NewResponse(resp), nil

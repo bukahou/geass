@@ -34,6 +34,9 @@ type Deps struct {
 	VerificationPepper []byte
 	AuthSvcCfg         service.AuthServiceConfig
 
+	// LoginsKeptFor 登录记录保留多久 (定期清理用的同一个值), 后台登录记录页据此说明能看多久以前的。
+	LoginsKeptFor time.Duration
+
 	// PermCache 是权限缓存。⛔ 只有 Redis 一层, 不得在进程内再加 LRU ——
 	// 见 service/permission_cache.go 的注释。nil 表示不缓存 (每次查库)。
 	PermCache cache.Cache
@@ -72,11 +75,15 @@ func Register(mux *http.ServeMux, d Deps) error {
 
 	// 登录守卫 —— 两个【独立】的失败计数器 (⛔ 不得共用一个实例:
 	// 共用等价于合成复合键, 而复合键被两个维度的轮换分别绕开)。
+	//
+	// 后台列「谁被锁着」时用的是同一份 lockPolicy, 两边对「算不算锁着」不会有两种答案。
+	lockPolicy := localauth.DefaultPolicy()
 	guard, err := localauth.New(
 		localauth.TrustCloudflare(), // 实际解析在 gateway 边缘, 这里只是占位契约
 		d.Admission,
 		repository.NewFailureStore(d.DB, repository.TableFailureIP),
 		repository.NewFailureStore(d.DB, repository.TableFailureAccount),
+		localauth.WithPolicy(lockPolicy),
 		localauth.WithAuditHook(auditToSlog),
 	)
 	if err != nil {
@@ -172,13 +179,22 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
-		userRepo, sessionRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
-		passwordGuard, d.Revocation, recovery, emailChange,
+		userRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
+		passwordGuard, recovery, emailChange,
 	)
+
+	accountAdmin, err := service.NewAccountAdminService(service.AccountAdminConfig{
+		Repo: repository.NewAccountAdminRepository(d.DB), Users: userRepo, Sessions: sessionGuard,
+		Permissions: permRepo, PermCache: d.PermCache, Revocation: d.Revocation, LockPolicy: lockPolicy,
+		AccessTTL: accessTTLOrDefault(d.AuthSvcCfg.AccessTokenTTL), LoginsKeptFor: d.LoginsKeptFor,
+	})
+	if err != nil {
+		return fmt.Errorf("装配账号管理失败: %w", err)
+	}
 
 	// API handler
 	authAPI := api.NewAuthAPI(authSvc)
-	userAPI := api.NewUserAPI(userSvc)
+	userAPI := api.NewUserAPI(userSvc, accountAdmin)
 
 	authPath, authHandler := userv1connect.NewAuthServiceHandler(authAPI)
 	userPath, userHandler := userv1connect.NewUserServiceHandler(userAPI)

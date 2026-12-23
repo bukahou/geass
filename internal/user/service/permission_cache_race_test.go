@@ -108,7 +108,7 @@ func Test权限缓存_撤权期间回写的旧值不会被读到(t *testing.T) {
 
 	repo := &pausingPermRepo{perms: []string{"content:adult"}, readOut: make(chan struct{}), resume: make(chan struct{})}
 	c := newMemPermCache()
-	s := &userService{cache: c, permRepo: repo}
+	s := &permissionCache{cache: c, repo: repo}
 
 	done := make(chan []string)
 	go func() {

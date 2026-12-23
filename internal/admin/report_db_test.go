@@ -25,7 +25,7 @@ const (
 
 func openReportDB(t *testing.T, extraTables ...string) (*gorm.DB, *ReportService) {
 	t.Helper()
-	tables := append([]string{"watch_log", "history", "favorites", "users", "user_logins", "media_quality", "media_issues", "admin_operations"}, extraTables...)
+	tables := append([]string{"watch_log", "history", "favorites", "users", "admin_accounts", "user_logins", "media_quality", "media_issues", "admin_operations"}, extraTables...)
 	for _, mt := range mediaTables {
 		tables = append(tables, mt.Table)
 		if mt.TagTable != "" {

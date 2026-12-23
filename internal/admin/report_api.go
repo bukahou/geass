@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
@@ -109,7 +110,7 @@ func watchedWorksToProto(works []WatchedWork) []*adminv1.WatchedWork {
 	for _, w := range works {
 		out = append(out, &adminv1.WatchedWork{
 			MediaType: w.MediaType, MediaId: w.MediaID, Title: w.Title, CoverUrl: w.CoverURL,
-			UserName: w.UserName, Seconds: w.Seconds, LastStartedAt: timestamppb.New(w.LastStartedAt),
+			UserId: optID(w.UserID), UserName: w.UserName, Seconds: w.Seconds, LastStartedAt: timestamppb.New(w.LastStartedAt),
 		})
 	}
 	return out
@@ -139,4 +140,12 @@ func optTimestamp(t *time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(*t)
+}
+
+// optID 没有 (账号已经不在了) 给空串。
+func optID(id *binuuid.ID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
 }

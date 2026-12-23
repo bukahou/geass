@@ -114,6 +114,21 @@ const (
 	AdminServiceGetBulkFormProcedure = "/admin.v1.AdminService/GetBulkForm"
 	// AdminServiceSaveWorksProcedure is the fully-qualified name of the AdminService's SaveWorks RPC.
 	AdminServiceSaveWorksProcedure = "/admin.v1.AdminService/SaveWorks"
+	// AdminServiceListAccountWatchingProcedure is the fully-qualified name of the AdminService's
+	// ListAccountWatching RPC.
+	AdminServiceListAccountWatchingProcedure = "/admin.v1.AdminService/ListAccountWatching"
+	// AdminServiceGetAccountActivityProcedure is the fully-qualified name of the AdminService's
+	// GetAccountActivity RPC.
+	AdminServiceGetAccountActivityProcedure = "/admin.v1.AdminService/GetAccountActivity"
+	// AdminServiceGetCacheReportProcedure is the fully-qualified name of the AdminService's
+	// GetCacheReport RPC.
+	AdminServiceGetCacheReportProcedure = "/admin.v1.AdminService/GetCacheReport"
+	// AdminServiceListOperationsProcedure is the fully-qualified name of the AdminService's
+	// ListOperations RPC.
+	AdminServiceListOperationsProcedure = "/admin.v1.AdminService/ListOperations"
+	// AdminServiceGetOperationProcedure is the fully-qualified name of the AdminService's GetOperation
+	// RPC.
+	AdminServiceGetOperationProcedure = "/admin.v1.AdminService/GetOperation"
 )
 
 // AdminServiceClient is a client for the admin.v1.AdminService service.
@@ -141,6 +156,11 @@ type AdminServiceClient interface {
 	SaveWork(context.Context, *connect.Request[v1.SaveWorkRequest]) (*connect.Response[v1.SaveWorkResponse], error)
 	GetBulkForm(context.Context, *connect.Request[v1.GetBulkFormRequest]) (*connect.Response[v1.GetBulkFormResponse], error)
 	SaveWorks(context.Context, *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error)
+	ListAccountWatching(context.Context, *connect.Request[v1.ListAccountWatchingRequest]) (*connect.Response[v1.ListAccountWatchingResponse], error)
+	GetAccountActivity(context.Context, *connect.Request[v1.GetAccountActivityRequest]) (*connect.Response[v1.GetAccountActivityResponse], error)
+	GetCacheReport(context.Context, *connect.Request[v1.GetCacheReportRequest]) (*connect.Response[v1.GetCacheReportResponse], error)
+	ListOperations(context.Context, *connect.Request[v1.ListOperationsRequest]) (*connect.Response[v1.ListOperationsResponse], error)
+	GetOperation(context.Context, *connect.Request[v1.GetOperationRequest]) (*connect.Response[v1.GetOperationResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the admin.v1.AdminService service. By default, it
@@ -286,6 +306,36 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("SaveWorks")),
 			connect.WithClientOptions(opts...),
 		),
+		listAccountWatching: connect.NewClient[v1.ListAccountWatchingRequest, v1.ListAccountWatchingResponse](
+			httpClient,
+			baseURL+AdminServiceListAccountWatchingProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListAccountWatching")),
+			connect.WithClientOptions(opts...),
+		),
+		getAccountActivity: connect.NewClient[v1.GetAccountActivityRequest, v1.GetAccountActivityResponse](
+			httpClient,
+			baseURL+AdminServiceGetAccountActivityProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetAccountActivity")),
+			connect.WithClientOptions(opts...),
+		),
+		getCacheReport: connect.NewClient[v1.GetCacheReportRequest, v1.GetCacheReportResponse](
+			httpClient,
+			baseURL+AdminServiceGetCacheReportProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetCacheReport")),
+			connect.WithClientOptions(opts...),
+		),
+		listOperations: connect.NewClient[v1.ListOperationsRequest, v1.ListOperationsResponse](
+			httpClient,
+			baseURL+AdminServiceListOperationsProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListOperations")),
+			connect.WithClientOptions(opts...),
+		),
+		getOperation: connect.NewClient[v1.GetOperationRequest, v1.GetOperationResponse](
+			httpClient,
+			baseURL+AdminServiceGetOperationProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetOperation")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -313,6 +363,11 @@ type adminServiceClient struct {
 	saveWork             *connect.Client[v1.SaveWorkRequest, v1.SaveWorkResponse]
 	getBulkForm          *connect.Client[v1.GetBulkFormRequest, v1.GetBulkFormResponse]
 	saveWorks            *connect.Client[v1.SaveWorksRequest, v1.SaveWorksResponse]
+	listAccountWatching  *connect.Client[v1.ListAccountWatchingRequest, v1.ListAccountWatchingResponse]
+	getAccountActivity   *connect.Client[v1.GetAccountActivityRequest, v1.GetAccountActivityResponse]
+	getCacheReport       *connect.Client[v1.GetCacheReportRequest, v1.GetCacheReportResponse]
+	listOperations       *connect.Client[v1.ListOperationsRequest, v1.ListOperationsResponse]
+	getOperation         *connect.Client[v1.GetOperationRequest, v1.GetOperationResponse]
 }
 
 // GetDashboard calls admin.v1.AdminService.GetDashboard.
@@ -425,6 +480,31 @@ func (c *adminServiceClient) SaveWorks(ctx context.Context, req *connect.Request
 	return c.saveWorks.CallUnary(ctx, req)
 }
 
+// ListAccountWatching calls admin.v1.AdminService.ListAccountWatching.
+func (c *adminServiceClient) ListAccountWatching(ctx context.Context, req *connect.Request[v1.ListAccountWatchingRequest]) (*connect.Response[v1.ListAccountWatchingResponse], error) {
+	return c.listAccountWatching.CallUnary(ctx, req)
+}
+
+// GetAccountActivity calls admin.v1.AdminService.GetAccountActivity.
+func (c *adminServiceClient) GetAccountActivity(ctx context.Context, req *connect.Request[v1.GetAccountActivityRequest]) (*connect.Response[v1.GetAccountActivityResponse], error) {
+	return c.getAccountActivity.CallUnary(ctx, req)
+}
+
+// GetCacheReport calls admin.v1.AdminService.GetCacheReport.
+func (c *adminServiceClient) GetCacheReport(ctx context.Context, req *connect.Request[v1.GetCacheReportRequest]) (*connect.Response[v1.GetCacheReportResponse], error) {
+	return c.getCacheReport.CallUnary(ctx, req)
+}
+
+// ListOperations calls admin.v1.AdminService.ListOperations.
+func (c *adminServiceClient) ListOperations(ctx context.Context, req *connect.Request[v1.ListOperationsRequest]) (*connect.Response[v1.ListOperationsResponse], error) {
+	return c.listOperations.CallUnary(ctx, req)
+}
+
+// GetOperation calls admin.v1.AdminService.GetOperation.
+func (c *adminServiceClient) GetOperation(ctx context.Context, req *connect.Request[v1.GetOperationRequest]) (*connect.Response[v1.GetOperationResponse], error) {
+	return c.getOperation.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the admin.v1.AdminService service.
 type AdminServiceHandler interface {
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
@@ -450,6 +530,11 @@ type AdminServiceHandler interface {
 	SaveWork(context.Context, *connect.Request[v1.SaveWorkRequest]) (*connect.Response[v1.SaveWorkResponse], error)
 	GetBulkForm(context.Context, *connect.Request[v1.GetBulkFormRequest]) (*connect.Response[v1.GetBulkFormResponse], error)
 	SaveWorks(context.Context, *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error)
+	ListAccountWatching(context.Context, *connect.Request[v1.ListAccountWatchingRequest]) (*connect.Response[v1.ListAccountWatchingResponse], error)
+	GetAccountActivity(context.Context, *connect.Request[v1.GetAccountActivityRequest]) (*connect.Response[v1.GetAccountActivityResponse], error)
+	GetCacheReport(context.Context, *connect.Request[v1.GetCacheReportRequest]) (*connect.Response[v1.GetCacheReportResponse], error)
+	ListOperations(context.Context, *connect.Request[v1.ListOperationsRequest]) (*connect.Response[v1.ListOperationsResponse], error)
+	GetOperation(context.Context, *connect.Request[v1.GetOperationRequest]) (*connect.Response[v1.GetOperationResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -591,6 +676,36 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("SaveWorks")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceListAccountWatchingHandler := connect.NewUnaryHandler(
+		AdminServiceListAccountWatchingProcedure,
+		svc.ListAccountWatching,
+		connect.WithSchema(adminServiceMethods.ByName("ListAccountWatching")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetAccountActivityHandler := connect.NewUnaryHandler(
+		AdminServiceGetAccountActivityProcedure,
+		svc.GetAccountActivity,
+		connect.WithSchema(adminServiceMethods.ByName("GetAccountActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetCacheReportHandler := connect.NewUnaryHandler(
+		AdminServiceGetCacheReportProcedure,
+		svc.GetCacheReport,
+		connect.WithSchema(adminServiceMethods.ByName("GetCacheReport")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListOperationsHandler := connect.NewUnaryHandler(
+		AdminServiceListOperationsProcedure,
+		svc.ListOperations,
+		connect.WithSchema(adminServiceMethods.ByName("ListOperations")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetOperationHandler := connect.NewUnaryHandler(
+		AdminServiceGetOperationProcedure,
+		svc.GetOperation,
+		connect.WithSchema(adminServiceMethods.ByName("GetOperation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/admin.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceGetDashboardProcedure:
@@ -637,6 +752,16 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceGetBulkFormHandler.ServeHTTP(w, r)
 		case AdminServiceSaveWorksProcedure:
 			adminServiceSaveWorksHandler.ServeHTTP(w, r)
+		case AdminServiceListAccountWatchingProcedure:
+			adminServiceListAccountWatchingHandler.ServeHTTP(w, r)
+		case AdminServiceGetAccountActivityProcedure:
+			adminServiceGetAccountActivityHandler.ServeHTTP(w, r)
+		case AdminServiceGetCacheReportProcedure:
+			adminServiceGetCacheReportHandler.ServeHTTP(w, r)
+		case AdminServiceListOperationsProcedure:
+			adminServiceListOperationsHandler.ServeHTTP(w, r)
+		case AdminServiceGetOperationProcedure:
+			adminServiceGetOperationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -732,4 +857,24 @@ func (UnimplementedAdminServiceHandler) GetBulkForm(context.Context, *connect.Re
 
 func (UnimplementedAdminServiceHandler) SaveWorks(context.Context, *connect.Request[v1.SaveWorksRequest]) (*connect.Response[v1.SaveWorksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.SaveWorks is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListAccountWatching(context.Context, *connect.Request[v1.ListAccountWatchingRequest]) (*connect.Response[v1.ListAccountWatchingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListAccountWatching is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetAccountActivity(context.Context, *connect.Request[v1.GetAccountActivityRequest]) (*connect.Response[v1.GetAccountActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetAccountActivity is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetCacheReport(context.Context, *connect.Request[v1.GetCacheReportRequest]) (*connect.Response[v1.GetCacheReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetCacheReport is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListOperations(context.Context, *connect.Request[v1.ListOperationsRequest]) (*connect.Response[v1.ListOperationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListOperations is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetOperation(context.Context, *connect.Request[v1.GetOperationRequest]) (*connect.Response[v1.GetOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetOperation is not implemented"))
 }
