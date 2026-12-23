@@ -11,10 +11,10 @@ import (
 	otelx "github.com/bukahou/geass/pkg/otel"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
+	"github.com/bukahou/geass/pkg/accessclaims"
 )
 
 // SignResult auth.Sign 的封装返回 (隐藏 proto 类型, service 层友好)。
@@ -28,10 +28,8 @@ type SignResult struct {
 //
 // v1 仅一个方法 Sign (user 不需要 Verify, 因为 gateway 帮 user 做了)。
 type AuthClient interface {
-	// Sign 调 auth.Sign 签发 JWT。
-	// claims: 业务 claims (如 userId/role), 不要含 iss/iat/exp (auth 自动注入)
-	// ttl: 0 = auth 服务用默认 TTL (3600s)
-	Sign(ctx context.Context, claims map[string]any, ttl time.Duration) (*SignResult, error)
+	// Sign 调 auth.Sign 签发 JWT。claims 缺必填项时不发请求、直接报错; ttl 必须大于 0。
+	Sign(ctx context.Context, claims *authv1.AccessClaims, ttl time.Duration) (*SignResult, error)
 }
 
 type authClient struct {
@@ -46,14 +44,15 @@ func NewAuthClient(baseURL string) AuthClient {
 	}
 }
 
-func (c *authClient) Sign(ctx context.Context, claims map[string]any, ttl time.Duration) (*SignResult, error) {
-	claimsStruct, err := structpb.NewStruct(claims)
-	if err != nil {
-		return nil, fmt.Errorf("序列化 claims 失败: %w", err)
+func (c *authClient) Sign(ctx context.Context, claims *authv1.AccessClaims, ttl time.Duration) (*SignResult, error) {
+	if err := accessclaims.Validate(claims); err != nil {
+		return nil, err
 	}
 
 	req := connect.NewRequest(&authv1.SignRequest{
-		Claims:     claimsStruct,
+		AccessClaims: claims,
+		// ⚠️ 旧格式必须同时带: 还没换新的 auth 只认它, 收到不带的请求会签出一张没有内容的令牌, 而且不报错
+		Claims:     accessclaims.ToLegacy(claims),
 		TtlSeconds: int64(ttl.Seconds()),
 	})
 

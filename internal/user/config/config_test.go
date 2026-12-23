@@ -155,3 +155,25 @@ func TestRetentionMustBeAtLeastADay(t *testing.T) {
 		})
 	}
 }
+
+// 有效期写成 0 或负数时启动失败, ⛔ 不静默换成默认值; 阳性对照: 不设时用默认值。
+func TestTokenTTLMustBePositive(t *testing.T) {
+	setRequiredEnv(t)
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("不设有效期应能启动: %v", err)
+	}
+	if cfg.AccessTokenTTLSeconds <= 0 || cfg.RefreshTokenTTLSeconds <= 0 {
+		t.Errorf("默认值应大于 0: access %d, refresh %d", cfg.AccessTokenTTLSeconds, cfg.RefreshTokenTTLSeconds)
+	}
+	for _, name := range []string{"GEASS_USER_ACCESS_TTL", "GEASS_USER_REFRESH_TTL"} {
+		for _, value := range []string{"0", "-1"} {
+			t.Run(name+"="+value, func(t *testing.T) {
+				t.Setenv(name, value)
+				if _, err := LoadConfig(); err == nil {
+					t.Error("应启动失败")
+				}
+			})
+		}
+	}
+}

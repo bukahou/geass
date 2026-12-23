@@ -36,7 +36,7 @@ func reasonOf(t *testing.T, err error) authv1.VerifyFailure_Reason {
 // 调用方据 detail 判断, 不读文案。
 func TestVerify_失败附带结构化原因(t *testing.T) {
 	const secret = "test-secret-at-least-32-bytes-long!!"
-	codec, err := jwt.NewCodec(secret, "geass-auth", time.Hour)
+	codec, err := jwt.NewCodec(secret, "geass-auth")
 	if err != nil {
 		t.Fatal(err)
 	}

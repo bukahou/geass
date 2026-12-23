@@ -20,34 +20,28 @@ import (
 
 // Codec 是 JWT 编解码工厂, 持有签发参数。
 //
-// 一个 Codec 实例对应一组 (secret, issuer, defaultTTL):
+// 一个 Codec 实例对应一组 (secret, issuer):
 //   - 密钥泄漏时只换 Codec 实例即可
 //   - 测试时可 mock 不同 issuer 的 Codec
 type Codec struct {
-	secret     []byte
-	issuer     string
-	defaultTTL time.Duration
+	secret []byte
+	issuer string
 }
 
 // NewCodec 构造 Codec。
 //
 // secret 至少 minSecretLen 字节 (HS256 的密钥不该短于摘要长度; 配置库的 required 只判断变量存在)。
 // issuer 通常是服务名 "geass-auth"。
-// defaultTTL <= 0 时取兜底值 1h。
-func NewCodec(secret, issuer string, defaultTTL time.Duration) (*Codec, error) {
+func NewCodec(secret, issuer string) (*Codec, error) {
 	if len(secret) < minSecretLen {
 		return nil, fmt.Errorf("JWT secret 至少 %d 字节", minSecretLen)
 	}
 	if issuer == "" {
 		issuer = "geass-auth"
 	}
-	if defaultTTL <= 0 {
-		defaultTTL = time.Hour
-	}
 	return &Codec{
-		secret:     []byte(secret),
-		issuer:     issuer,
-		defaultTTL: defaultTTL,
+		secret: []byte(secret),
+		issuer: issuer,
 	}, nil
 }
 
@@ -67,12 +61,12 @@ type Issued struct {
 // 行为:
 //   - 删除 caller 传入的 iss / iat / exp / nbf (保留 claims 由本包接管)
 //   - 自动注入 iss = c.issuer / iat = now / exp = now + ttl
-//   - ttl <= 0 时用 defaultTTL
+//   - ttl <= 0 报错 (有效期由签发方决定, 这里不兜底)
 //
 // 返回的 Issued.Claims 含完整签发后的 claim set (调用方可直接返回给前端)。
 func (c *Codec) Encode(claims map[string]any, ttl time.Duration) (*Issued, error) {
 	if ttl <= 0 {
-		ttl = c.defaultTTL
+		return nil, errors.New("签发 JWT 必须给出大于 0 的有效期")
 	}
 
 	now := time.Now()

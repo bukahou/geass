@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -106,8 +107,8 @@ type SessionLookup interface {
 
 // AuthServiceConfig 是 AuthService 的运行时参数。
 type AuthServiceConfig struct {
-	AccessTokenTTL  time.Duration // 短 token, 默认 1h
-	RefreshTokenTTL time.Duration // 长 token, 默认 30d
+	// AccessTokenTTL access token 的有效期, 必须大于 0; 默认值只在 user 的配置里。
+	AccessTokenTTL time.Duration
 }
 
 type authService struct {
@@ -152,13 +153,8 @@ func NewAuthService(
 	sessionLookup SessionLookup,
 ) (AuthService, error) {
 	if cfg.AccessTokenTTL <= 0 {
-		cfg.AccessTokenTTL = time.Hour
+		return nil, errors.New("必须给出大于 0 的 AccessTokenTTL")
 	}
-	if cfg.RefreshTokenTTL <= 0 {
-		// ⚠️ 改这个默认值必须同时改 internal/user/register.go 的 refreshTTLOrDefault
-		cfg.RefreshTokenTTL = 30 * 24 * time.Hour
-	}
-
 	// ⛔ 准入【没有安全的隐含默认值】, 所以缺它就不予构造。
 	//
 	// 两个候选默认都是错的: 默认 AdmitAll 是把不安全悄悄变成常态;
@@ -303,23 +299,7 @@ func (s *authService) issueSession(ctx context.Context, user *model.User, input 
 	}
 	refreshExpiresAt := sessionRec.ExpiresAt
 
-	claims := map[string]any{
-		// ⚠️ 字符串而不是数字。数字 claim 经 JSON 反序列化会变成 float64,
-		// 只能精确表示到 2^53 —— UUID 改字符串之后这个隐患结构性消失。
-		"userId":   user.ID.String(),
-		"username": user.Username,
-		// ⭐ sid = 这张 access token 所属的会话 id。
-		//
-		// 它让「当前会话是哪条」可以从 token 本身判定, ⛔ 而不必让客户端
-		// 把 refresh 明文传上来 —— 后者是把长期凭证塞进一个只需要读的请求。
-		// (OIDC 也用这个 claim 名。)
-		"sid": sessionRec.ID,
-		// ⛔ 【没有】权限字段, 这是刻意的 (cross-exam §22.4 决定④):
-		// 权限进 token 就必然要求"权限变更时吊销全部会话", 否则撤权要等到
-		// token 过期才生效。不放进来, 那整条要求就不存在, 改权限即时生效。
-		// ⚠️ 谁要把权限塞回 JWT, 必须同时把吊销链路加回来 —— 这两件事绑定。
-	}
-	signResult, err := s.authClient.Sign(ctx, claims, s.cfg.AccessTokenTTL)
+	signResult, err := s.authClient.Sign(ctx, AccessClaimsFor(user, sessionRec.ID), s.cfg.AccessTokenTTL)
 	if err != nil {
 		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
@@ -482,13 +462,8 @@ func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (
 		return preparedRefresh{}, false, nil
 	}
 
-	claims := map[string]any{
-		"userId":   user.ID.String(),
-		"username": user.Username,
-		// ⭐ 轮换后 sid 不变 —— 会话是同一条, 变的只是凭证。
-		"sid": rec.ID,
-	}
-	access, err := s.signWithRetry(ctx, claims)
+	// ⭐ 轮换后会话 id 不变 —— 会话是同一条, 变的只是凭证。
+	access, err := s.signWithRetry(ctx, AccessClaimsFor(user, rec.ID))
 	if err != nil {
 		return preparedRefresh{}, false, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
@@ -520,7 +495,7 @@ var signRetryDelays = []time.Duration{100 * time.Millisecond, 300 * time.Millise
 const signAttemptTimeout = 1500 * time.Millisecond
 
 // signWithRetry 签发 access token, 对短暂故障做有界重试 (最坏约 5 秒)。调用方取消则立即停止。
-func (s *authService) signWithRetry(ctx context.Context, claims map[string]any) (*client.SignResult, error) {
+func (s *authService) signWithRetry(ctx context.Context, claims *authv1.AccessClaims) (*client.SignResult, error) {
 	for attempt := 0; ; attempt++ {
 		attemptCtx, cancel := context.WithTimeout(ctx, signAttemptTimeout)
 		res, err := s.authClient.Sign(attemptCtx, claims, s.cfg.AccessTokenTTL)

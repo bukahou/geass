@@ -11,6 +11,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/gokit/localauth"
@@ -26,11 +27,9 @@ type stubAuth struct{}
 func (stubAuth) Verify(_ context.Context, token string) (*client.VerifyResult, error) {
 	switch token {
 	case "role1", "role2", "role3":
-		return &client.VerifyResult{Claims: map[string]any{
-			// ⭐ userId 现在是 UUID 字符串。用数字 claim 的旧写法会让
-			// extractUserID 拿到 float64 —— 那是本次改动顺手消掉的 2^53 隐患。
-			"userId":   "01a06f96-1dd6-7209-baa8-7b608578bba" + string(token[len(token)-1]),
-			"username": "tester",
+		return &client.VerifyResult{Claims: &authv1.AccessClaims{
+			UserId:   "01a06f96-1dd6-7209-baa8-7b608578bba" + string(token[len(token)-1]),
+			Username: "tester",
 			// ⛔ 这里【没有】权限字段, 这是刻意的。
 		}}, nil
 	default:
@@ -663,12 +662,10 @@ func (s stubAuthWithIAT) Verify(_ context.Context, token string) (*client.Verify
 	if token != "role1" {
 		return nil, client.ErrTokenInvalid
 	}
-	return &client.VerifyResult{Claims: map[string]any{
-		"userId":   "01a06f96-1dd6-7702-80d3-b4df65d278bc",
-		"username": "u1",
-		// ⚠️ JSON 数字解出来是 float64 —— 与生产一致。
-		"iat": float64(s.iat.Unix()),
-	}}, nil
+	return &client.VerifyResult{
+		Claims:   &authv1.AccessClaims{UserId: "01a06f96-1dd6-7702-80d3-b4df65d278bc", Username: "u1"},
+		IssuedAt: s.iat,
+	}, nil
 }
 
 func TestRESTAuth_吊销纪元(t *testing.T) {

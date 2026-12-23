@@ -3,7 +3,7 @@
 // 业务定位 (L0 横切 capability):
 //   - 纯 JWT Factory, 无状态, 无 DB, 不调任何下游
 //   - 持有的唯一状态: JWT_SECRET (env 加载到内存)
-//   - "不知道用户是谁" — 调用方传什么 claims 就签什么
+//   - "不知道用户是谁" — 只认 AccessClaims 的字段、核对必填, 不查用户与会话是否存在
 //
 // v1 范围严格限定 2 RPC:
 //   - Sign: 签发 token
@@ -60,13 +60,14 @@ const (
 
 // AuthServiceClient is a client for the auth.v1.AuthService service.
 type AuthServiceClient interface {
-	// Sign 签发 JWT。claims 由调用方提供 (通常含 userId / username / role 等)。
-	// ttl_seconds = 0 时使用 service 默认 TTL (config.DefaultTTL)。
+	// Sign 签发 JWT。
+	//   - access_claims 缺 user_id / session_id, 或 ttl_seconds <= 0 → connect.CodeInvalidArgument
 	Sign(context.Context, *connect.Request[v1.SignRequest]) (*connect.Response[v1.SignResponse], error)
 	// Verify 验证 JWT。
 	//   - 签名错误 / 格式错误 → connect.CodeUnauthenticated (401)
 	//   - 过期 → connect.CodeUnauthenticated (401, message="token expired")
-	//   - 通过 → 返回 claims + iat/exp
+	//   - 通过 → 返回 access_claims + iat/exp。⚠️ 内容缺 user_id 也算通过 (签名是对的),
+	//     由验签方拒绝: 它对外的提示与「token 无效」不同, 在这里并成 invalid 就分不出来了
 	//
 	// 注: 过期 token 不返 claims (跟 Mode B 设计一致, refresh 走 user.AuthService.Refresh
 	// 用 refresh_token + user_sessions, 不依赖过期 access token 解 claims)。
@@ -117,13 +118,14 @@ func (c *authServiceClient) Verify(ctx context.Context, req *connect.Request[v1.
 
 // AuthServiceHandler is an implementation of the auth.v1.AuthService service.
 type AuthServiceHandler interface {
-	// Sign 签发 JWT。claims 由调用方提供 (通常含 userId / username / role 等)。
-	// ttl_seconds = 0 时使用 service 默认 TTL (config.DefaultTTL)。
+	// Sign 签发 JWT。
+	//   - access_claims 缺 user_id / session_id, 或 ttl_seconds <= 0 → connect.CodeInvalidArgument
 	Sign(context.Context, *connect.Request[v1.SignRequest]) (*connect.Response[v1.SignResponse], error)
 	// Verify 验证 JWT。
 	//   - 签名错误 / 格式错误 → connect.CodeUnauthenticated (401)
 	//   - 过期 → connect.CodeUnauthenticated (401, message="token expired")
-	//   - 通过 → 返回 claims + iat/exp
+	//   - 通过 → 返回 access_claims + iat/exp。⚠️ 内容缺 user_id 也算通过 (签名是对的),
+	//     由验签方拒绝: 它对外的提示与「token 无效」不同, 在这里并成 invalid 就分不出来了
 	//
 	// 注: 过期 token 不返 claims (跟 Mode B 设计一致, refresh 走 user.AuthService.Refresh
 	// 用 refresh_token + user_sessions, 不依赖过期 access token 解 claims)。

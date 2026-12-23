@@ -13,6 +13,7 @@ import (
 
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/gen/auth/v1/authv1connect"
+	"github.com/bukahou/geass/pkg/accessclaims"
 )
 
 // 业务错误。
@@ -23,9 +24,13 @@ var (
 	ErrTokenExpired = errors.New("token 已过期")
 )
 
-// VerifyResult 是 Verify 成功后的 claims (用 map 解耦 proto)。
+// VerifyResult 是一张通过验签的 access token。
 type VerifyResult struct {
-	Claims map[string]any
+	// Claims 令牌的内容。⚠️ 只说明签名是对的, 各项仍可能是空的 (见 auth.v1.AccessClaims)。
+	Claims *authv1.AccessClaims
+	// IssuedAt 签发时间, 整秒。令牌里没有时是零值 —— 早于任何吊销时间, 所以算作已吊销;
+	// ⛔ 不当成刚签发, 否则没有签发时间的令牌就绕过了吊销。
+	IssuedAt time.Time
 }
 
 // AuthClient 是 gateway middleware 调 auth.Verify 的 Facade。
@@ -62,9 +67,11 @@ func (c *authClient) Verify(ctx context.Context, token string) (*VerifyResult, e
 		return nil, err
 	}
 
-	return &VerifyResult{
-		Claims: resp.Msg.GetClaims().AsMap(),
-	}, nil
+	result := &VerifyResult{Claims: accessclaims.Pick(resp.Msg.GetAccessClaims(), resp.Msg.GetClaims())}
+	if issuedAt := resp.Msg.GetIssuedAt(); issuedAt != nil {
+		result.IssuedAt = issuedAt.AsTime()
+	}
+	return result, nil
 }
 
 // verifyFailureReason 取 auth.Verify 错误上附带的结构化原因; 没有时返回 UNSPECIFIED (按无效处理)。
