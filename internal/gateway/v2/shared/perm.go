@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // 权限判定。
@@ -34,13 +35,10 @@ import (
 // ⭐ 惰性: 只有真正调用 HasPermission 的请求才会触发那次查询。
 // 八个 related 端点、动漫季度端点都不问权限, 因此不付成本。
 
-// 权限字符串 —— 与 internal/user/model/permission.go 保持一致。
-// ⚠️ 这里重复声明是因为 gateway 不得 import user 的 internal 包 (依赖方向单向);
-// ⛔ 值改了两处都要改, 而漏改的症状是"门禁静默失效"。
+// 权限值取自 pkg/permission。
 const (
-	PermContentAdult = "content:adult"
-	PermUserManage   = "user:manage"
-	PermAll          = "*"
+	PermContentAdult = permission.ContentAdult
+	PermAll          = permission.All
 )
 
 // PermissionSource 查用户权限。由 internal/gateway/client.PermissionClient 满足。
@@ -87,18 +85,7 @@ func (r *permResolver) resolve(ctx context.Context) map[string]struct{} {
 	return r.set
 }
 
-func parsePermList(raw string) map[string]struct{} {
-	set := map[string]struct{}{}
-	for _, p := range strings.Split(raw, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			set[p] = struct{}{}
-		}
-	}
-	if len(set) == 0 {
-		return nil
-	}
-	return set
-}
+func parsePermList(raw string) map[string]struct{} { return permission.ParseList(raw) }
 
 // WithPermissions 把权限解析器装进 ctx。由 v2 的 forwardMetadata 中间件调用。
 //
@@ -137,7 +124,7 @@ func HasPermission(ctx context.Context, perm string) bool {
 // CheckPermission 当前调用者是否具备某权限; err != nil = 没查成, 不知道有没有 (此时 has 恒为 false)。
 //
 // ⛔ 只支持【精确匹配】与单个 "*", 不做 "content:*" 这类部分通配 ——
-// 与 user/model.Set.Has 同一条规则。理由:
+// 与 permission.Set.Has 同一条规则 (测试逐个核对)。理由:
 // 匹配器是安全 bug 的产地, 而精确匹配的正确性不依赖任何解析。
 func CheckPermission(ctx context.Context, perm string) (has bool, err error) {
 	r, ok := ctx.Value(permKey{}).(*permResolver)

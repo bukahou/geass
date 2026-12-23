@@ -188,7 +188,7 @@ func (s *accountAdmin) describe(ctx context.Context, caller binuuid.ID, rows []r
 	}
 	out := make([]Account, len(rows))
 	for i, row := range rows {
-		held := model.NewSet(perms[row.ID.String()])
+		held := permission.NewSet(perms[row.ID.String()])
 		var shown []string
 		for _, p := range shownPermissions() {
 			if _, ok := held[p]; ok {
@@ -220,7 +220,7 @@ func (s *accountAdmin) GetAccount(ctx context.Context, caller, target binuuid.ID
 		return AccountDetail{}, err
 	}
 	out := AccountDetail{Account: accounts[0], DeviceList: devices, CanRevokeAll: target != caller, RevokesAtOnce: s.revocationEnabled()}
-	held := model.NewSet(out.Permissions)
+	held := permission.NewSet(out.Permissions)
 	locked := protectPermissions(out.Self, held)
 	for _, p := range listedPermissions {
 		out.Switches = append(out.Switches, PermissionSwitch{

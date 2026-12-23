@@ -29,7 +29,7 @@ func toAccount(a *userv1.Account, w *adminv1.AccountWatching) api.AdminAccount {
 		WatchedSeconds: w.GetSeconds(), LastWatchedAt: timePtr(w.GetLastWatchedAt()),
 	}
 	for _, p := range a.GetPermissions() {
-		out.Permissions = append(out.Permissions, api.AdminHeldPermission{Key: p, Label: permission.Label(p)})
+		out.Permissions = append(out.Permissions, api.AdminHeldPermission{Key: api.PermissionKey(p), Label: permission.Label(p)})
 	}
 	return out
 }
@@ -70,7 +70,7 @@ func toAccountDetail(m *userv1.GetAccountResponse, w *adminv1.GetAccountActivity
 	}
 	for _, p := range m.GetSwitches() {
 		out.Permissions = append(out.Permissions, api.AdminPermissionSwitch{
-			Key: p.GetPermission(), Label: p.GetLabel(), Description: p.GetDescription(), Granted: p.GetGranted(), Editable: p.GetEditable(),
+			Key: api.PermissionKey(p.GetPermission()), Label: p.GetLabel(), Description: p.GetDescription(), Granted: p.GetGranted(), Editable: p.GetEditable(),
 		})
 	}
 	for _, d := range m.GetDevices() {

@@ -14,6 +14,7 @@ import (
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/permission"
 	"github.com/bukahou/gokit/localauth"
 )
 
@@ -107,13 +108,13 @@ func (f *accountFixture) device(id binuuid.ID, name string) (token, sessionID st
 	return token, rec.ID
 }
 
-func (f *accountFixture) perms(id binuuid.ID) model.Set {
+func (f *accountFixture) perms(id binuuid.ID) permission.Set {
 	f.t.Helper()
 	perms, err := repository.NewPermissionRepository(f.db).ListByUserID(context.Background(), id)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return model.NewSet(perms)
+	return permission.NewSet(perms)
 }
 
 type loggedOperation struct {
@@ -172,7 +173,7 @@ func TestAccountAdmin_给与收权限(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 立刻生效: 缓存里刚放进去的旧值不能再被读到
-	if perms, _ := f.svc.cachedPermissions(ctx, user); !model.NewSet(perms).Has(adultPerm) {
+	if perms, _ := f.svc.cachedPermissions(ctx, user); !permission.NewSet(perms).Has(adultPerm) {
 		t.Fatalf("给完应立刻有, 实际 %v", perms)
 	}
 	f.lastOperation(1, "user.permission_grant", user, map[string]any{"permission": adultPerm, "granted": true})

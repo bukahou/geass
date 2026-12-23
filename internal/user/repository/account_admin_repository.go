@@ -12,6 +12,7 @@ import (
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/operationlog"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // AccountAdminRepository 后台管理账号要的读写。写一律在 RunOperation 的事务里, 与操作记录同生共死。
@@ -141,7 +142,7 @@ type LockedAccount struct {
 	ID          binuuid.ID
 	Username    string
 	Status      model.Status
-	Permissions model.Set `gorm:"-"`
+	Permissions permission.Set `gorm:"-"`
 }
 
 // LockAccounts 锁住这些账号并读出现在的状态与权限; 不存在的不在结果里。
@@ -161,7 +162,7 @@ func (t *AccountTx) LockAccounts(ctx context.Context, ids ...binuuid.ID) (map[bi
 	}
 	out := make(map[binuuid.ID]LockedAccount, len(rows))
 	for _, row := range rows {
-		row.Permissions = model.Set{}
+		row.Permissions = permission.Set{}
 		for _, p := range perms {
 			if p.UserID == row.ID {
 				row.Permissions[p.Permission] = struct{}{}

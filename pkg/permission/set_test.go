@@ -1,6 +1,9 @@
-package model
+package permission
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // ⭐ TestSet_只精确匹配与单个星号
 //
@@ -43,7 +46,7 @@ func TestSet_只精确匹配与单个星号(t *testing.T) {
 
 // TestSet_超管
 func TestSet_超管(t *testing.T) {
-	s := NewSet([]string{PermAll})
+	s := NewSet([]string{All})
 	for _, p := range []string{"content:adult", "user:manage", "node:drain", "任何没见过的权限"} {
 		if !s.Has(p) {
 			t.Errorf("超管应当命中 %q", p)
@@ -58,10 +61,10 @@ func TestSet_超管(t *testing.T) {
 // 变成静默降权, 或者更糟: 变成静默放行。
 func TestSet_空集是正常状态(t *testing.T) {
 	s := NewSet(nil)
-	if !s.IsEmpty() {
+	if len(s) != 0 {
 		t.Error("nil 应当构造出空集")
 	}
-	for _, p := range []string{"content:adult", "user:manage", PermAll} {
+	for _, p := range []string{"content:adult", "user:manage", All} {
 		if s.Has(p) {
 			t.Errorf("空集不应命中任何权限, 却命中了 %q", p)
 		}
@@ -70,65 +73,52 @@ func TestSet_空集是正常状态(t *testing.T) {
 	// 空集与「有权限」必须可区分, 且 Has 对空集恒假 —— ⛔ 不得因为
 	// "没有任何限制" 而放行 (那是把空集读成了通配)。
 	s2 := NewSet([]string{})
-	if s2.Has(PermAll) {
+	if s2.Has(All) {
 		t.Error("空集命中了 * —— 空集被当成了通配, 这是越权")
 	}
 }
 
-func TestSet_HasAny(t *testing.T) {
-	s := NewSet([]string{"content:adult"})
-	if !s.HasAny("user:manage", "content:adult") {
-		t.Error("任一命中即应为真")
+// 权限头是逗号分隔的一串: 空白与空项忽略, 头不在 = 没有任何权限。
+func TestParseList(t *testing.T) {
+	cases := map[string][]string{
+		"":                               nil,
+		" , ,":                           nil,
+		"content:adult":                  {ContentAdult},
+		" user:manage , content:adult ,": {ContentAdult, UserManage},
+		"user:manage:extra":              nil,
+		"*":                              Values(),
 	}
-	if s.HasAny("user:manage", "content:manage") {
-		t.Error("全不命中应为假")
-	}
-	if NewSet(nil).HasAny("a", "b") {
-		t.Error("空集的 HasAny 应恒假")
-	}
-}
-
-// ⭐ TestStatus_零值不得可登录
-//
-// 与 binuuid 拒绝零值 UUID、与批次一那个认证绕过是【同一个失效形状】:
-// 「默认值恰好等于放行」。
-func TestStatus_零值不得可登录(t *testing.T) {
-	var zero Status // Go 零值
-	if zero.CanLogin() {
-		t.Fatal("Status 零值可登录 —— 一个漏赋值的 User{} 就是个能登进来的账号")
-	}
-	if zero != StatusInactive {
-		t.Errorf("零值应当是 StatusInactive, 得到 %v", zero)
-	}
-
-	if !StatusActive.CanLogin() {
-		t.Error("active 应当可登录")
-	}
-	if StatusBanned.CanLogin() {
-		t.Error("banned 不应可登录")
-	}
-
-	// ⭐ 白名单而非黑名单: 一个未来新增的状态必须默认【不可】登录。
-	future := Status(99)
-	if future.CanLogin() {
-		t.Fatal("未知状态可登录 —— CanLogin 写成了黑名单 (s != banned), " +
-			"那样将来新增任何状态都会默认放行")
-	}
-}
-
-func TestParseStatus(t *testing.T) {
-	for in, want := range map[string]Status{"active": StatusActive, "inactive": StatusInactive, "banned": StatusBanned} {
-		got, ok := ParseStatus(in)
-		if !ok || got != want {
-			t.Errorf("ParseStatus(%q) = (%v,%v), 期望 (%v,true)", in, got, ok, want)
+	for raw, want := range cases {
+		held := ParseList(raw)
+		for _, v := range Values() {
+			if held.Has(v) != slices.Contains(want, v) {
+				t.Errorf("ParseList(%q).Has(%q) = %v", raw, v, held.Has(v))
+			}
 		}
 	}
-	// ⚠️ 无法识别时返回 inactive 而不是 active —— 同一条理由。
-	got, ok := ParseStatus("不认识的状态")
-	if ok {
-		t.Error("无法识别的状态应当返回 ok=false")
+}
+
+// 每项权限都有叫法, 值不重复; 词表外的值不认。
+func TestVocabulary(t *testing.T) {
+	seen := map[string]bool{}
+	for _, v := range Values() {
+		if v == "" || seen[v] {
+			t.Errorf("权限值 %q 为空或重复", v)
+		}
+		seen[v] = true
+		if !Known(v) {
+			t.Errorf("%q 在词表里却不认", v)
+		}
+		if label := Label(v); label == "" || label == v {
+			t.Errorf("%q 没有叫法", v)
+		}
 	}
-	if got.CanLogin() {
-		t.Error("解析失败的兜底值可登录 —— 又一次「默认值等于放行」")
+	for _, unknown := range []string{"", "content:*", "content:adult ", "node:drain"} {
+		if Known(unknown) {
+			t.Errorf("%q 不是登记过的权限, 却认了", unknown)
+		}
+	}
+	if Label("node:drain") != "node:drain" {
+		t.Error("不认识的值应原样返回")
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/bukahou/geass/internal/cardmeta"
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/internal/testdb"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
@@ -37,7 +38,7 @@ func (c voiceInfoClient) BatchGetByType(_ context.Context, mt string, ids []int6
 	out := map[int64]*client.MediaInfo{}
 	for _, id := range ids {
 		info := &client.MediaInfo{ID: id, Title: mt + " 标题", MediaType: mt}
-		if mt == MediaTypeVoice {
+		if mt == mediatype.Voice {
 			info.Meta = cardmeta.Meta{Author: "小烟", DurationSeconds: 1834}
 		}
 		out[id] = info
@@ -54,37 +55,37 @@ func Test落库_音声收藏取消与列表(t *testing.T) {
 	mc := voiceInfoClient{asked: map[string]bool{}}
 	svc := NewService(NewRepository(db), mc)
 
-	if r, err := svc.Add(ctx, user, MediaTypeVoice, 990604); err != nil || !r.IsFavorited || r.Unchanged {
+	if r, err := svc.Add(ctx, user, mediatype.Voice, 990604); err != nil || !r.IsFavorited || r.Unchanged {
 		t.Fatalf("收藏音声应写入成功, 实际 %+v err=%v", r, err)
 	}
-	if r, err := svc.Add(ctx, user, MediaTypeAnime, 990001); err != nil || !r.IsFavorited {
+	if r, err := svc.Add(ctx, user, mediatype.Anime, 990001); err != nil || !r.IsFavorited {
 		t.Fatalf("对照: 收藏动漫应照常成功, 实际 %+v err=%v", r, err)
 	}
-	if r, err := svc.Check(ctx, user, MediaTypeVoice, 990604); err != nil || !r.IsFavorited {
+	if r, err := svc.Check(ctx, user, mediatype.Voice, 990604); err != nil || !r.IsFavorited {
 		t.Fatalf("收藏后查状态应是已收藏, 实际 %+v err=%v", r, err)
 	}
 
-	page, err := svc.List(ctx, user, []string{MediaTypeVoice}, 1, 20)
+	page, err := svc.List(ctx, user, []string{mediatype.Voice}, 1, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].MediaID != 990604 {
 		t.Fatalf("只看音声应有这 1 条, 实际 total=%d items=%d", page.Total, len(page.Items))
 	}
-	if info := page.Items[0].MediaInfo; info == nil || info.MediaType != MediaTypeVoice || info.Meta.Author != "小烟" || info.Meta.DurationSeconds != 1834 {
+	if info := page.Items[0].MediaInfo; info == nil || info.MediaType != mediatype.Voice || info.Meta.Author != "小烟" || info.Meta.DurationSeconds != 1834 {
 		t.Fatalf("音声收藏应补全卡片字段, 实际 %+v", page.Items[0].MediaInfo)
 	}
 	if all, err := svc.List(ctx, user, nil, 1, 20); err != nil || all.Total != 2 {
 		t.Fatalf("对照: 不过滤时应有 2 条 (音声 + 动漫), 实际 %+v err=%v", all, err)
 	}
 
-	if r, err := svc.Remove(ctx, user, MediaTypeVoice, 990604); err != nil || r.IsFavorited || r.Unchanged {
+	if r, err := svc.Remove(ctx, user, mediatype.Voice, 990604); err != nil || r.IsFavorited || r.Unchanged {
 		t.Fatalf("取消收藏应删掉这一行, 实际 %+v err=%v", r, err)
 	}
-	if page, err := svc.List(ctx, user, []string{MediaTypeVoice}, 1, 20); err != nil || page.Total != 0 {
+	if page, err := svc.List(ctx, user, []string{mediatype.Voice}, 1, 20); err != nil || page.Total != 0 {
 		t.Fatalf("取消后音声收藏应为空, 实际 %+v err=%v", page, err)
 	}
-	if page, err := svc.List(ctx, user, []string{MediaTypeAnime}, 1, 20); err != nil || page.Total != 1 {
+	if page, err := svc.List(ctx, user, []string{mediatype.Anime}, 1, 20); err != nil || page.Total != 1 {
 		t.Fatalf("对照: 动漫收藏不受影响, 实际 %+v err=%v", page, err)
 	}
 }

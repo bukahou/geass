@@ -41,6 +41,8 @@ type filterCaps struct {
 //
 // ⭐ 不在表里的类型 /query 与 /filter-options 都 400。
 // ⭐ 发行日靠不住的类型 (shared.ReleaseDateReliable) 不给年份筛选、不给发布排序。
+//
+//mediatype:except album song voice -- 音乐没有组合筛选, 音声走 /browse/voice/query
 var browseFilterCaps = map[api.MediaType]filterCaps{
 	api.MediaTypeAnime: {
 		orders:     []api.BrowseOrder{api.BrowseOrderAddedDesc, api.BrowseOrderReleaseDesc, api.BrowseOrderRatingDesc},

@@ -47,6 +47,7 @@ const spotlightStillMax = 5
 // spotlightStills 私密类型 (av / uraanime / threed) 代表作的前几张剧照; 其余类型与取不到时 nil (省略, 记降级日志)。
 // ⭐ 剧照只在详情里有, 一次 GetByID (与私密主打位 fillPrivateDetails 同一个取法)。
 func (h *Handler) spotlightStills(ctx context.Context, c api.MediaCard) *[]string {
+	//mediatype:except anime drama movie album song clip voice -- 代表作不带剧照
 	switch c.MediaType {
 	case api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed:
 	default:
@@ -95,6 +96,7 @@ func (r spotlightResponse) VisitGetSpotlightResponse(w http.ResponseWriter) erro
 //   - clip: 最新入库 —— 短剧的发行日不可靠。
 //   - 其余: 评分最高 (fetchRated 只认 anime / movie / drama, 其余类型 400)。
 func (h *Handler) spotlightCandidates(ctx context.Context, mt api.MediaType) ([]api.MediaCard, error) {
+	//mediatype:except anime drama movie album song voice -- 走 fetchRated, 没有评分的由它回 400
 	switch mt {
 	case api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed:
 		return h.fetchList(ctx, mt, orderReleased, noAlbumGroup, 1, spotlightPool)
@@ -124,6 +126,7 @@ func pickSpotlight(mt api.MediaType, cards []api.MediaCard, at time.Time) (api.M
 // av / uraanime / threed 要有剧照 (backdropUrl 是第一张剧照; 封套是背面 + 书脊 + 正面的拼图, 不适合铺满),
 // anime / clip 有封面即可。
 func hasSpotlightImage(c api.MediaCard) bool {
+	//mediatype:except anime album song clip voice -- 有封面就能当头图
 	switch c.MediaType {
 	case api.MediaTypeMovie, api.MediaTypeDrama, api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed:
 		return c.BackdropUrl != nil && *c.BackdropUrl != ""

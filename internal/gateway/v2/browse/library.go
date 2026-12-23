@@ -49,6 +49,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		typ   api.MediaType
 		fetch func(context.Context) ([]api.MediaCard, int, error)
 	}
+	//mediatype:except song -- 音乐以专辑计, 歌曲不另成一段
 	jobs := []job{
 		{api.MediaTypeAnime, func(ctx context.Context) ([]api.MediaCard, int, error) {
 			r, err := h.media.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{

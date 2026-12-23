@@ -11,6 +11,7 @@ import (
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/operationlog"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // lockPair 锁住动手的人与要改的账号, 并再确认一次动手的人此刻还是能登录的管理员。
@@ -22,7 +23,7 @@ func (s *accountAdmin) lockPair(ctx context.Context, tx *repository.AccountTx, c
 		return account, false, err
 	}
 	me, ok := locked[caller]
-	if !ok || !me.Status.CanLogin() || !me.Permissions.Has(model.PermUserManage) {
+	if !ok || !me.Status.CanLogin() || !me.Permissions.Has(permission.UserManage) {
 		return account, false, ErrNotAdmin
 	}
 	account, found = locked[target]
@@ -33,7 +34,7 @@ func (s *accountAdmin) lockPair(ctx context.Context, tx *repository.AccountTx, c
 //
 // ⛔ 权限值必须是认识的那几个: 收下打错的值, 它永远不命中任何门禁, 而管理员以为自己给过了。
 func (s *accountAdmin) GrantPermission(ctx context.Context, caller, target binuuid.ID, perm string) error {
-	if !isKnownPermission(perm) {
+	if !permission.Known(perm) {
 		if err := s.requireAdmin(ctx, caller); err != nil {
 			return err
 		}
@@ -45,15 +46,6 @@ func (s *accountAdmin) GrantPermission(ctx context.Context, caller, target binuu
 // RevokePermission 收回一项权限; 本来就没有 (或账号不存在) 时成功, 不记。
 func (s *accountAdmin) RevokePermission(ctx context.Context, caller, target binuuid.ID, perm string) error {
 	return s.changePermission(ctx, caller, target, perm, false)
-}
-
-func isKnownPermission(p string) bool {
-	switch p {
-	case model.PermContentAdult, model.PermContentManage, model.PermUserManage, model.PermAll:
-		return true
-	default:
-		return false
-	}
 }
 
 func (s *accountAdmin) changePermission(ctx context.Context, caller, target binuuid.ID, perm string, grant bool) error {

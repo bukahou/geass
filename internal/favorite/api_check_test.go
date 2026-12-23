@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -55,7 +56,7 @@ func TestCheck_白名单内照常查询(t *testing.T) {
 	called := false
 	api := NewAPI(checkOnlyService{called: &called, favorited: true}, nil)
 
-	resp, err := api.Check(context.Background(), checkReq(MediaTypeAnime))
+	resp, err := api.Check(context.Background(), checkReq(mediatype.Anime))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +71,7 @@ func TestCheck_访客只回答能不能收藏(t *testing.T) {
 	called := false
 	api := NewAPI(checkOnlyService{called: &called, favorited: true}, nil)
 
-	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: MediaTypeAnime, MediaId: 7})
+	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: mediatype.Anime, MediaId: 7})
 	resp, err := api.Check(context.Background(), req)
 	if err != nil {
 		t.Fatalf("访客问能不能收藏不该报错: %v", err)
@@ -106,7 +107,7 @@ func TestCheck_音声可收藏(t *testing.T) {
 func TestCheck_坏用户头仍拒绝(t *testing.T) {
 	called := false
 	api := NewAPI(checkOnlyService{called: &called}, nil)
-	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: MediaTypeAnime, MediaId: 7})
+	req := connect.NewRequest(&favoritev1.CheckRequest{MediaType: mediatype.Anime, MediaId: 7})
 	req.Header().Set(MetadataKeyUserID, "not-a-uuid")
 	if _, err := api.Check(context.Background(), req); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("坏用户头应是 unauthenticated, 实际 %v", err)

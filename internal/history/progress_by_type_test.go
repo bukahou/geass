@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -33,23 +34,23 @@ func Test一类全部进度_每部最近一行_最近播放在前_只算自己�
 	api := NewAPI(svc)
 	me, other := mustUser(t), mustUser(t)
 
-	if _, err := svc.UpdateProgress(ctx, me, MediaTypeVoice, 21, 1, 1000, 1000); err != nil { // 听完
+	if _, err := svc.UpdateProgress(ctx, me, mediatype.Voice, 21, 1, 1000, 1000); err != nil { // 听完
 		t.Fatal(err)
 	}
-	if err := svc.RecordPlay(ctx, me, MediaTypeVoice, 22, 1); err != nil { // 只开始播放
+	if err := svc.RecordPlay(ctx, me, mediatype.Voice, 22, 1); err != nil { // 只开始播放
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, me, MediaTypeVoice, 21, 1, 300, 1000); err != nil { // 21 后来又听了一段
+	if _, err := svc.UpdateProgress(ctx, me, mediatype.Voice, 21, 1, 300, 1000); err != nil { // 21 后来又听了一段
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, other, MediaTypeVoice, 23, 1, 10, 1000); err != nil { // 别人的
+	if _, err := svc.UpdateProgress(ctx, other, mediatype.Voice, 23, 1, 10, 1000); err != nil { // 别人的
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, me, MediaTypeAnime, 24, 1, 10, 1000); err != nil { // 别的类型
+	if _, err := svc.UpdateProgress(ctx, me, mediatype.Anime, 24, 1, 10, 1000); err != nil { // 别的类型
 		t.Fatal(err)
 	}
 
-	got, err := listByTypeAPI(t, api, &me, MediaTypeVoice)
+	got, err := listByTypeAPI(t, api, &me, mediatype.Voice)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func Test一类全部进度_每部最近一行_最近播放在前_只算自己�
 	if err != nil || none.GetTrackable() || len(none.GetItems()) != 0 {
 		t.Fatalf("没有进度的类型应 trackable=false 且空, 实际 %+v %v", none, err)
 	}
-	if _, err := listByTypeAPI(t, api, nil, MediaTypeVoice); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := listByTypeAPI(t, api, nil, mediatype.Voice); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("缺调用者应 unauthenticated, 实际 %v", err)
 	}
 }
@@ -85,7 +86,7 @@ type capRepo struct {
 func (c capRepo) ListLatestPerMedia(_ context.Context, _ binuuid.ID, _ ListFilter, _, limit int) ([]*History, int64, error) {
 	rows := make([]*History, 0, min(c.n, limit))
 	for i := 0; i < c.n && i < limit; i++ {
-		rows = append(rows, &History{MediaID: int64(i + 1), MediaType: MediaTypeVoice})
+		rows = append(rows, &History{MediaID: int64(i + 1), MediaType: mediatype.Voice})
 	}
 	return rows, int64(c.n), nil
 }
@@ -93,16 +94,16 @@ func (c capRepo) ListLatestPerMedia(_ context.Context, _ binuuid.ID, _ ListFilte
 func Test一类全部进度_超过上限报错不截断(t *testing.T) {
 	ctx := context.Background()
 	me := mustUser(t)
-	ok, err := NewService(capRepo{n: maxLatestOfType}, emptyMediaClient{}, nil).ListLatestOfType(ctx, me, MediaTypeVoice)
+	ok, err := NewService(capRepo{n: maxLatestOfType}, emptyMediaClient{}, nil).ListLatestOfType(ctx, me, mediatype.Voice)
 	if err != nil || len(ok) != maxLatestOfType {
 		t.Fatalf("恰好上限应全部给出, 实际 %d 条 %v", len(ok), err)
 	}
-	_, err = NewService(capRepo{n: maxLatestOfType + 1}, emptyMediaClient{}, nil).ListLatestOfType(ctx, me, MediaTypeVoice)
+	_, err = NewService(capRepo{n: maxLatestOfType + 1}, emptyMediaClient{}, nil).ListLatestOfType(ctx, me, mediatype.Voice)
 	if !errors.Is(err, ErrTooManyProgress) {
 		t.Fatalf("超过上限应报 ErrTooManyProgress, 实际 %v", err)
 	}
 	api := NewAPI(NewService(capRepo{n: maxLatestOfType + 1}, emptyMediaClient{}, nil))
-	if _, err := listByTypeAPI(t, api, &me, MediaTypeVoice); connect.CodeOf(err) != connect.CodeResourceExhausted {
+	if _, err := listByTypeAPI(t, api, &me, mediatype.Voice); connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("超过上限应 resource_exhausted, 实际 %v", err)
 	}
 }
@@ -117,28 +118,28 @@ func Test落库_一类全部进度与库里每部最近一行一致(t *testing.T
 	api := NewAPI(svc)
 	const v1, v2, v3 = 990401, 990402, 990403
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeVoice, v1, 1, 2000, 2000); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Voice, v1, 1, 2000, 2000); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeVoice, v2, 1, 100, 2000); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Voice, v2, 1, 100, 2000); err != nil {
 		t.Fatal(err)
 	}
 	// v2 多一行更早的「听完」重复行: 应取最近播放的那行 (没听完)
 	if err := db.Exec(`INSERT INTO history (user_id, media_type, media_id, episode, watch_duration, total_duration,
 		progress_percent, is_completed, played_at) VALUES (?, ?, ?, 1, 2000, 2000, 100, 1, NOW() - INTERVAL 1 DAY)`,
-		user, MediaTypeVoice, v2).Error; err != nil {
+		user, mediatype.Voice, v2).Error; err != nil {
 		t.Fatal(err)
 	}
 	// v1 改成更早播放, 让顺序与写入顺序相反 (v2 在前)
 	if err := db.Exec(`UPDATE history SET played_at = NOW() - INTERVAL 1 HOUR WHERE user_id = ? AND media_type = ? AND media_id = ?`,
-		user, MediaTypeVoice, v1).Error; err != nil {
+		user, mediatype.Voice, v1).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, other, MediaTypeVoice, v3, 1, 10, 2000); err != nil {
+	if _, err := svc.UpdateProgress(ctx, other, mediatype.Voice, v3, 1, 10, 2000); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := listByTypeAPI(t, api, &user, MediaTypeVoice)
+	got, err := listByTypeAPI(t, api, &user, mediatype.Voice)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func Test落库_一类全部进度与库里每部最近一行一致(t *testing.T
 	for _, it := range items {
 		var latest History
 		if err := db.Raw(`SELECT * FROM history WHERE user_id = ? AND media_type = ? AND media_id = ?
-			ORDER BY played_at DESC, id DESC LIMIT 1`, user, MediaTypeVoice, it.GetMediaId()).Scan(&latest).Error; err != nil {
+			ORDER BY played_at DESC, id DESC LIMIT 1`, user, mediatype.Voice, it.GetMediaId()).Scan(&latest).Error; err != nil {
 			t.Fatal(err)
 		}
 		p := it.GetProgress()

@@ -19,6 +19,8 @@ import (
 const workMeasureWordDefault = "部"
 
 // workMeasureWordsOf 个别类型另有量词: 音声一集一集地数。
+//
+//mediatype:overrides -- 其余都按「部」数
 var workMeasureWordsOf = map[api.MediaType]string{
 	api.MediaTypeVoice: "集",
 }

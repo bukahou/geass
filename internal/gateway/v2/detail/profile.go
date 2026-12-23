@@ -332,6 +332,8 @@ var roleFacet = map[api.CreditRole]api.FacetField{
 
 // roleFacetByType 个别类型的身份落在另一个维度上: av 的主演按 actress 跳 (那是 av 的人名维度)。
 // ⭐ 身份仍是 actor —— CreditRole 里没有 actress, 加值要先发认识它的客户端 (见契约 CreditRole)。
+//
+//mediatype:overrides -- 没写的类型用 roleFacet
 var roleFacetByType = map[api.MediaType]map[api.CreditRole]api.FacetField{
 	api.MediaTypeAv: {api.CreditRoleActor: api.FacetFieldActress},
 }

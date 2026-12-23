@@ -23,6 +23,7 @@ import (
 // 不支持的类型 400。片库目录的两张年份柱图 (library_years.go) 用它。⛔ 不在这里判门禁 (调用方先判)。
 func (h *Handler) fetchYearCounts(ctx context.Context, mt api.MediaType) ([]releaseYearCount, error) {
 	m := h.media
+	//mediatype:except album song clip voice -- 音乐与音声没有年份统计, clip 的发行日不可靠
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListReleaseYearCounts(ctx, client.NewMediaRequest(ctx, &animev1.ListReleaseYearCountsRequest{}))

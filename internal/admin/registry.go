@@ -3,6 +3,7 @@ package admin
 import (
 	"fmt"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/cache"
 )
 
@@ -75,20 +76,22 @@ type qualitySource struct {
 var video = qualitySource{Kind: qualityVideo}
 
 // mediaTables 的顺序即 Dashboard 展示顺序。
+//
+//mediatype:except song -- 歌曲是专辑里的一首, 后台不单独列
 var mediaTables = []mediaTable{
-	{Type: "anime", Table: "anime", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "anime_tags", TagFK: "anime_id", TagType: "anime", CacheResource: cache.ResourceAnime, Quality: video},
-	{Type: "drama", Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "drama_tags", TagFK: "drama_id", TagType: "drama", CacheResource: cache.ResourceDrama, CreatedAtIsTimestamp: true, Quality: video},
-	{Type: "av", Table: "av", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DateCol: "release_date", TagTable: "av_tags", TagFK: "av_id", TagType: "av", CacheResource: cache.ResourceAV, Quality: video},
-	{Type: "ura_anime", Table: "ura_anime", TitleCol: "title_jp", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", TagType: "lifan", CacheResource: cache.ResourceUraAnime, Quality: qualitySource{Kind: qualityVideo, SourceBitrateCol: "source_bitrate_k"}},
-	{Type: "movie", Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "movie_tags", TagFK: "movie_id", TagType: "movie", CacheResource: cache.ResourceMovie, Quality: qualitySource{Kind: qualityVideo, RuntimeCol: "runtime", ResolutionCol: "resolution"}},
-	{Type: "threed", Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "threed_tags", TagFK: "threed_id", TagType: "threed", CacheResource: cache.ResourceThreed, Quality: video},
-	{Type: "clip", Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "clip_tags", TagFK: "clip_id", TagType: "clip", CacheResource: cache.ResourceClip, Quality: video},
+	{Type: mediatype.Anime, Table: "anime", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "anime_tags", TagFK: "anime_id", TagType: "anime", CacheResource: cache.ResourceAnime, Quality: video},
+	{Type: mediatype.Drama, Table: "drama", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "drama_tags", TagFK: "drama_id", TagType: "drama", CacheResource: cache.ResourceDrama, CreatedAtIsTimestamp: true, Quality: video},
+	{Type: mediatype.AV, Table: "av", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DateCol: "release_date", TagTable: "av_tags", TagFK: "av_id", TagType: "av", CacheResource: cache.ResourceAV, Quality: video},
+	{Type: mediatype.UraAnime, Table: "ura_anime", TitleCol: "title_jp", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "ura_anime_tags", TagFK: "ura_anime_id", TagType: "lifan", CacheResource: cache.ResourceUraAnime, Quality: qualitySource{Kind: qualityVideo, SourceBitrateCol: "source_bitrate_k"}},
+	{Type: mediatype.Movie, Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "movie_tags", TagFK: "movie_id", TagType: "movie", CacheResource: cache.ResourceMovie, Quality: qualitySource{Kind: qualityVideo, RuntimeCol: "runtime", ResolutionCol: "resolution"}},
+	{Type: mediatype.Threed, Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "threed_tags", TagFK: "threed_id", TagType: "threed", CacheResource: cache.ResourceThreed, Quality: video},
+	{Type: mediatype.Clip, Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "clip_tags", TagFK: "clip_id", TagType: "clip", CacheResource: cache.ResourceClip, Quality: video},
 	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败); 没有查询缓存, CacheResource 留空
-	{Type: "album", Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", DescCol: "description", DateCol: "release_date"},
+	{Type: mediatype.Album, Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", DescCol: "description", DateCol: "release_date"},
 	// 音声没有封面、没有发行日期, media 也不缓存它的查询 (CacheResource 留空, 按类型清时拒绝)。
 	// 喊麦不补标签与简介, 不算缺。
 	// 一行里存着几十 KB 的音频指纹, 改任何一列都要把整行重写: 一次改太多会超过单条语句的时限
-	{Type: "voice", Table: "voice", TitleCol: "title", InHistory: true, DescCol: "description", GapExempt: "m.voice_type = 'hanmai'", TagTable: "voice_tags", TagFK: "voice_id", TagType: "voice", BulkFillLimit: 200,
+	{Type: mediatype.Voice, Table: "voice", TitleCol: "title", InHistory: true, DescCol: "description", GapExempt: "m.voice_type = 'hanmai'", TagTable: "voice_tags", TagFK: "voice_id", TagType: "voice", BulkFillLimit: 200,
 		Quality: qualitySource{Kind: qualityAudio, BitrateCol: "source_bitrate_k", DurationCol: "duration_sec"}},
 }
 

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/bukahou/geass/internal/mediatype"
 )
 
 // 每一类作品能在后台改的字段 —— 只在这里定: 表单、校验、读写、侧板「资料」里的叫法都从这里取。
@@ -120,8 +122,9 @@ var (
 	voiceTypeOptions = []fieldOption{{"audio_drama", "音声剧"}, {"hanmai", "喊麦"}}
 )
 
+//mediatype:except song -- 歌曲是专辑里的一首, 后台不单独列
 var workEditRules = map[string]workEditRule{
-	"anime": {
+	mediatype.Anime: {
 		Locked: lockedBy("存放位置"),
 		Fields: []workField{
 			titleField("title_cn", "中文名", 255), otherTitleField("title_jp", "日文名", 255), otherTitleField("title_en", "英文名", 255),
@@ -130,7 +133,7 @@ var workEditRules = map[string]workEditRule{
 			{Key: "season", Label: "季度", Kind: kindText, MaxLength: 20, Suggest: true, Hint: "写成 2026春", Check: checkSeason},
 		},
 	},
-	"movie": {
+	mediatype.Movie: {
 		Locked: lockedBy("TMDb 编号"),
 		Fields: []workField{
 			titleField("title_cn", "中文名", 255).unique("已经有同名的电影"), otherTitleField("title_original", "原名", 255), descriptionField(),
@@ -140,7 +143,7 @@ var workEditRules = map[string]workEditRule{
 			optionField("language", "语言", languageOptions), dateField("release_date", "上映"),
 		},
 	},
-	"drama": {
+	mediatype.Drama: {
 		Locked: lockedBy("TMDb 编号"),
 		Fields: []workField{
 			titleField("title_cn", "中文名", 255), otherTitleField("title_original", "原名", 255), descriptionField(),
@@ -148,7 +151,7 @@ var workEditRules = map[string]workEditRule{
 			optionField("country", "国家 / 地区", regionOptions), dateField("release_date", "首播"), dateField("end_date", "完结"),
 		},
 	},
-	"album": {
+	mediatype.Album: {
 		Locked: "歌手和曲目不能在这里改，它们连着歌曲表。",
 		Fields: []workField{
 			titleField("title", "专辑名", 255), descriptionField(), optionField("album_type", "形式", albumTypeOptions).required(),
@@ -156,7 +159,7 @@ var workEditRules = map[string]workEditRule{
 			{Key: "release_date", Label: "发行", Kind: kindPartialDate, Hint: "只知道年或月时写 2019 或 2019-05", Written: datePrecisionColumn},
 		},
 	},
-	"av": {
+	mediatype.AV: {
 		Locked: lockedBy("番号"),
 		Fields: []workField{
 			titleField("title", "标题", 500), otherTitleField("title_en", "英文标题", 500), namesField("actress", "演员", 500).required().wide(),
@@ -164,28 +167,28 @@ var workEditRules = map[string]workEditRule{
 			textField("director", "导演", 255).suggest(), dateField("release_date", "发行"),
 		},
 	},
-	"ura_anime": {
+	mediatype.UraAnime: {
 		Locked: lockedBy("FANZA 编号"),
 		Fields: []workField{
 			titleField("title_jp", "标题", 255), descriptionField(), textField("maker", "制作", 100).suggest(), textField("label", "厂牌", 100).suggest(),
 			textField("series", "系列", 255).suggest(), numberField("volume", "第几卷", 9999), dateField("release_date", "发行"),
 		},
 	},
-	"threed": {
+	mediatype.Threed: {
 		Locked: lockedBy("存放位置"),
 		Fields: []workField{
 			titleField("title", "标题", 500), descriptionField(), textField("studio", "社团", 255).suggest(), textField("series", "系列", 255).suggest(),
 			numberField("volume", "第几卷", 9999), dateField("release_date", "发行"),
 		},
 	},
-	"clip": {
+	mediatype.Clip: {
 		Locked: lockedBy("存放位置"),
 		Fields: []workField{
 			titleField("title", "标题", 500), descriptionField(), textField("maker", "出品", 255).suggest(), namesField("actors", "演员", 500).wide(),
 			dateField("release_date", "发行"),
 		},
 	},
-	"voice": {
+	mediatype.Voice: {
 		Locked: lockedBy("存放位置"),
 		Fields: []workField{
 			titleField("title", "标题", 255), descriptionField().alsoWrites(descriptionSourceColumn), textField("studio", "出品方", 64).suggest(),

@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	otelx "github.com/bukahou/geass/pkg/otel"
 
 	"connectrpc.com/connect"
@@ -105,22 +106,23 @@ func (c *mediaClient) BatchGetByType(ctx context.Context, mediaType string, ids 
 		return map[int64]*MediaInfo{}, nil
 	}
 
+	//mediatype:except album song -- 历史与收藏不收音乐
 	switch mediaType {
-	case "anime":
+	case mediatype.Anime:
 		return c.batchGetAnime(ctx, ids)
-	case "drama":
+	case mediatype.Drama:
 		return c.batchGetDrama(ctx, ids)
-	case "av":
+	case mediatype.AV:
 		return c.batchGetAV(ctx, ids)
-	case "ura_anime":
+	case mediatype.UraAnime:
 		return c.batchGetUraAnime(ctx, ids)
-	case "threed":
+	case mediatype.Threed:
 		return c.batchGetThreed(ctx, ids)
-	case "movie":
+	case mediatype.Movie:
 		return c.batchGetMovie(ctx, ids)
-	case "clip":
+	case mediatype.Clip:
 		return c.batchGetClip(ctx, ids)
-	case "voice":
+	case mediatype.Voice:
 		return c.batchGetVoice(ctx, ids)
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedMediaType, mediaType)
@@ -235,7 +237,7 @@ func animeToInfo(a *animev1.Anime) *MediaInfo {
 		ID:        a.GetId(),
 		Title:     mediatitle.Anime(a),
 		CoverURL:  a.GetCoverUrl(),
-		MediaType: "anime",
+		MediaType: mediatype.Anime,
 		Meta:      cardmeta.Anime(a),
 	}
 }
@@ -248,7 +250,7 @@ func dramaToInfo(d *dramav1.Drama) *MediaInfo {
 		ID:          d.GetId(),
 		Title:       mediatitle.Drama(d),
 		CoverURL:    d.GetCoverUrl(),
-		MediaType:   "drama",
+		MediaType:   mediatype.Drama,
 		BackdropURL: d.GetBackdropUrl(),
 		Meta:        cardmeta.Drama(d),
 	}
@@ -262,7 +264,7 @@ func avToInfo(a *avv1.AV) *MediaInfo {
 		ID:          a.GetId(),
 		Title:       mediatitle.AV(a),
 		CoverURL:    a.GetCoverUrl(),
-		MediaType:   "av",
+		MediaType:   mediatype.AV,
 		BackdropURL: a.GetBackdropUrl(),
 		Meta:        cardmeta.AV(a),
 	}
@@ -276,7 +278,7 @@ func uraAnimeToInfo(u *uraanimev1.UraAnime) *MediaInfo {
 		ID:          u.GetId(),
 		Title:       u.GetTitleJp(),
 		CoverURL:    u.GetCoverUrl(),
-		MediaType:   "ura_anime",
+		MediaType:   mediatype.UraAnime,
 		BackdropURL: u.GetBackdropUrl(),
 		Meta:        cardmeta.UraAnime(u),
 	}
@@ -290,7 +292,7 @@ func threedToInfo(t *threedv1.Threed) *MediaInfo {
 		ID:          t.GetId(),
 		Title:       t.GetTitle(),
 		CoverURL:    t.GetCoverUrl(),
-		MediaType:   "threed",
+		MediaType:   mediatype.Threed,
 		BackdropURL: t.GetBackdropUrl(),
 		Meta:        cardmeta.Threed(t),
 	}
@@ -304,7 +306,7 @@ func clipToInfo(c *clipv1.Clip) *MediaInfo {
 		ID:        c.GetId(),
 		Title:     c.GetTitle(),
 		CoverURL:  c.GetCoverUrl(),
-		MediaType: "clip",
+		MediaType: mediatype.Clip,
 		Meta:      cardmeta.Clip(c),
 	}
 }
@@ -333,7 +335,7 @@ func movieToInfo(m *moviev1.Movie) *MediaInfo {
 		ID:          m.GetId(),
 		Title:       mediatitle.Movie(m),
 		CoverURL:    m.GetCoverUrl(),
-		MediaType:   "movie",
+		MediaType:   mediatype.Movie,
 		BackdropURL: m.GetBackdropUrl(),
 		Meta:        cardmeta.Movie(m),
 	}
@@ -363,7 +365,7 @@ func voiceToInfo(v *voicev1.Voice) *MediaInfo {
 	return &MediaInfo{
 		ID:        v.GetId(),
 		Title:     v.GetTitle(),
-		MediaType: "voice",
+		MediaType: mediatype.Voice,
 		Meta:      cardmeta.Voice(v),
 	}
 }

@@ -34,18 +34,18 @@ func (e *ProtectedError) Error() string {
 }
 
 // protectPermissions 能不能改 (给或收) 这个账号的权限; nil = 能。
-func protectPermissions(self bool, perms model.Set) *ProtectedError {
-	switch _, wildcard := perms[permission.All]; {
+func protectPermissions(self bool, perms permission.Set) *ProtectedError {
+	switch {
 	case self:
 		return &ProtectedError{ProtectedSelf}
-	case wildcard:
+	case perms.Has(permission.All):
 		return &ProtectedError{ProtectedWildcard}
 	}
 	return nil
 }
 
 // protectStatus 能不能把这个账号改成 to 状态; nil = 能。解封管理员不拦: 那不会让他少进后台。
-func protectStatus(self bool, perms model.Set, to model.Status) *ProtectedError {
+func protectStatus(self bool, perms permission.Set, to model.Status) *ProtectedError {
 	if err := protectPermissions(self, perms); err != nil {
 		return err
 	}

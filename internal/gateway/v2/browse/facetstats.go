@@ -22,6 +22,8 @@ import (
 // ⭐ 排名带配图 (top-facets) 与维度页说明 (facet-summary) 都查这一张表; 表里每个组合也必须是
 // by-facet 支持的 (图块 / 说明点进去要能跳) —— facetstats_test 逐个核对 shared.FacetSupported。
 // 下游各类型的服务各自再判一次 (不支持的维度回 InvalidArgument), 这里先挡掉, 少一次往返。
+//
+//mediatype:except anime drama movie album song -- 公开类型在 publicFacetDims
 var privateFacetDims = map[api.MediaType]map[api.FacetField]facetv1.Dim{
 	api.MediaTypeAv: {
 		api.FacetFieldActress: facetv1.Dim_DIM_ACTRESS,
@@ -57,6 +59,8 @@ func privateFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 //
 // ⭐ 只给排名 (top-facets) 用, 维度页说明 (facet-summary) 不查它 —— 说明只有私密类型有。
 // 表里每个组合也必须是 by-facet 支持的 (facet_support_test 逐个核对)。
+//
+//mediatype:except anime album song av ura_anime threed clip voice -- anime 的工作室走 ListTopStudios, 音乐没有维度统计, 私密类型在 privateFacetDims
 var publicFacetDims = map[api.MediaType]map[api.FacetField]facetv1.Dim{
 	api.MediaTypeMovie: {
 		api.FacetFieldDirector: facetv1.Dim_DIM_DIRECTOR,
@@ -82,6 +86,7 @@ func topFacetDim(mt api.MediaType, f api.FacetField) (facetv1.Dim, bool) {
 // voiceType 只有 voice 用 (只数这一类的作品), 其余类型的调用方传空串。order 是下游的顺序 (定义在 facet.v1.FacetOrder)。
 func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim facetv1.Dim, keyword string, limit int32, voiceType string, order facetv1.FacetOrder) ([]*facetv1.FacetStat, error) {
 	m := h.media
+	//mediatype:except anime album song -- anime 的工作室走 ListTopStudios, 音乐没有维度统计
 	switch mt {
 	case api.MediaTypeMovie:
 		r, err := m.Movie.ListFacetStats(ctx, client.NewMediaRequest(ctx, &moviev1.ListFacetStatsRequest{Dim: dim, Limit: limit, Keyword: keyword, Order: order}))
@@ -133,6 +138,7 @@ func (h *Handler) listFacetStats(ctx context.Context, mt api.MediaType, dim face
 // tagIDs 只有题材维度 (DIM_TAG) 用, 其余维度为空。
 func (h *Handler) fetchFacetSummary(ctx context.Context, mt api.MediaType, dim facetv1.Dim, value string, tagIDs []int64) (*facetv1.FacetSummary, error) {
 	m := h.media
+	//mediatype:except anime drama movie album song -- 维度页说明只有私密类型有
 	switch mt {
 	case api.MediaTypeAv:
 		r, err := m.Av.GetFacetSummary(ctx, client.NewMediaRequest(ctx, &avv1.GetFacetSummaryRequest{Dim: dim, Value: value, TagIds: tagIDs}))

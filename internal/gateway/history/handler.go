@@ -13,7 +13,7 @@ import (
 	v2shared "github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// 成人内容门禁复用 v2 的判据表 (v2shared.adultTypes): 写入与按作品查进度对成人类型要求 content:adult,
+// 成人内容门禁复用 v2 的判据表 (v2shared.IsAdultType): 写入与按作品查进度对成人类型要求 content:adult,
 // 列表不带类型时只查调用者能看到的类型。冻结的 v1 入口门禁与 v2 同级。
 
 type Handler struct {

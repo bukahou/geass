@@ -38,6 +38,9 @@ SHARED = ["pkg/*", "go.mod", "go.sum", "deploy/docker/*", ".github/workflows/rel
 # 卡片字段规则: 网关的浏览卡片与 history / favorite 补全的「我的」卡片都经这几个包 (改了要一起重建, 否则两处卡片不一致)。
 CARD_RULES = ["internal/cardmeta/*", "internal/mediatitle/*", "internal/namelist/*"]
 
+# 作品类型的登记 (有哪几类、哪些私密): 各服务的白名单与网关的门禁都引用它, 加一类时要一起重建。
+MEDIA_TYPES = "internal/mediatype/*"
+
 # 服务 → (是否吃 SHARED, 自己的路径)。fnmatch 的 * 跨目录匹配, 所以 "cmd/auth/*" 覆盖整棵子树。
 # ⭐ 以 `go list -deps ./cmd/<服务>` 为准: test_plan_release.py 逐个服务核对 (依赖到的包都在规则里、
 #    自己的规则都对应实际依赖), 新增 import 后规则没跟上, 测试会红。
@@ -49,17 +52,17 @@ FILTERS: dict[str, tuple[bool, list[str]]] = {
     # mediaclient 是 history / favorite 共用的拼作品信息门面 (经它依赖 gen/media), 改它两个服务都要重建;
     # 漏了的后果是只有一个服务拿到新版本, 两者行为不一致时很难想到是这里。
     # cardmeta / mediatitle / namelist 是 mediaclient 与网关卡片共用的卡片字段规则 (go list -deps 可查), 同理。
-    "history": (True, ["cmd/history/*", "internal/history/*", "gen/history/*", "gen/media/*", "internal/mediaclient/*", *CARD_RULES]),
-    "favorite": (True, ["cmd/favorite/*", "internal/favorite/*", "gen/favorite/*", "gen/media/*", "internal/mediaclient/*", *CARD_RULES]),
+    "history": (True, ["cmd/history/*", "internal/history/*", "gen/history/*", "gen/media/*", "internal/mediaclient/*", MEDIA_TYPES, *CARD_RULES]),
+    "favorite": (True, ["cmd/favorite/*", "internal/favorite/*", "gen/favorite/*", "gen/media/*", "internal/mediaclient/*", MEDIA_TYPES, *CARD_RULES]),
     # library 自己的 client 直接调 media / history / favorite (不经 mediaclient)
-    "library": (True, ["cmd/library/*", "internal/library/*", "gen/library/*", "gen/media/*", "gen/history/*", "gen/favorite/*"]),
+    "library": (True, ["cmd/library/*", "internal/library/*", "gen/library/*", "gen/media/*", "gen/history/*", "gen/favorite/*", MEDIA_TYPES]),
     # mediaurl 是 media 与 admin 共用的封面地址规则, 改它两个服务都要重建
-    "admin": (True, ["cmd/admin/*", "internal/admin/*", "gen/admin/*", "internal/mediaurl/*"]),
+    "admin": (True, ["cmd/admin/*", "internal/admin/*", "gen/admin/*", "internal/mediaurl/*", MEDIA_TYPES]),
     # gateway 是 BFF, 编译期依赖全部下游的 gen 包与自己的 gen/openapi;
     # gen/openapi 只有它消费, 所以不放进 SHARED (否则改 OpenAPI 会重建全部 Go 服务)。
     "gateway": (True, [
         "cmd/gateway/*", "internal/gateway/*", "gen/openapi/*", "gen/admin/*", "gen/auth/*",
-        "gen/user/*", "gen/media/*", "gen/history/*", "gen/favorite/*", "gen/library/*", *CARD_RULES,
+        "gen/user/*", "gen/media/*", "gen/history/*", "gen/favorite/*", "gen/library/*", MEDIA_TYPES, *CARD_RULES,
     ]),
     # 前端 SSR 镜像走各自的 job, 不吃 Go 侧的 SHARED。
     "web": (False, ["web/*"]),

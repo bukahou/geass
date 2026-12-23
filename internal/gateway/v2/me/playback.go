@@ -10,6 +10,7 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
+	"github.com/bukahou/geass/internal/mediatype"
 )
 
 // hidePrivateFromFeed 报告某类型是否应当【被排除在案头与日记之外】。
@@ -188,7 +189,7 @@ func (h *Handler) GetPlaybackProgress(ctx context.Context, req api.GetPlaybackPr
 
 	var item *historyv1.HistoryItem
 	if req.Params.Episode != nil {
-		if mt != "anime" {
+		if mt != mediatype.Anime {
 			// ⛔ 下游那条 RPC 只认 anime。让别的类型带 episode 进去会拿到
 			// 一个空结果, 而空结果与"真的没看过"无法区分 —— 在这里说清楚。
 			return nil, badRequest("episode 仅对 anime 有意义")

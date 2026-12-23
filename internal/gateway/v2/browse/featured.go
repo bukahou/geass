@@ -24,6 +24,8 @@ const featuredPerType = 2
 
 // featuredTypes 新入库的取数顺序, 也是交错顺序 (动画, 电影, 剧集, 动画, …)。
 // ⭐ 只有公开的影视三类 —— 主打位在首页, 私密内容不进首页 (与今日一影同一条规则)。
+//
+//mediatype:except album song av ura_anime threed clip voice -- 首页主打位只有公开的影视三类
 var featuredTypes = []api.MediaType{api.MediaTypeAnime, api.MediaTypeMovie, api.MediaTypeDrama}
 
 // GetFeatured GET /api/v2/browse/featured —— 首页主打位 (可选登录)。
@@ -107,6 +109,7 @@ func (h *Handler) featuredRecent(ctx context.Context, fails *shared.Failures) []
 
 func (h *Handler) newestOf(ctx context.Context, mt api.MediaType) ([]api.MediaCard, error) {
 	m := h.media
+	//mediatype:except album song av ura_anime threed clip voice -- 只取 featuredTypes 里的
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
@@ -153,6 +156,7 @@ func (h *Handler) fillSynopses(ctx context.Context, items []api.FeaturedItem) {
 
 func (h *Handler) synopsisOf(ctx context.Context, mt api.MediaType, id int64) (string, error) {
 	m := h.media
+	//mediatype:except album song av ura_anime threed clip voice -- 只取 featuredTypes 里的
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.GetByID(ctx, client.NewMediaRequest(ctx, &animev1.GetByIDRequest{Id: id}))
@@ -190,6 +194,8 @@ type privateFeaturedSlot struct {
 //
 // ⭐ AV / 里番 / 3D 取最新发布 (私密内容没有评分, 主打位要新); 短剧取最新入库 (发行日不可靠)。
 // 音声没有图, 不进主打位。⛔ 不按天轮换: 主打位不自动换 (私密内容不该自己动), 同一批数据同一个阵容。
+//
+//mediatype:except anime drama movie album song voice -- 只有私密类型; 音声没有图
 var privateFeaturedLineup = []privateFeaturedSlot{
 	{api.MediaTypeAv, 2, orderReleased, api.FeaturedKindReleased},
 	{api.MediaTypeUraanime, 2, orderReleased, api.FeaturedKindReleased},
@@ -289,6 +295,7 @@ func (h *Handler) fillPrivateDetails(ctx context.Context, items []api.FeaturedIt
 // privateDetailOf 一部私密作品的简介与剧照 (av 没有简介; 短剧没有剧照)。
 func (h *Handler) privateDetailOf(ctx context.Context, mt api.MediaType, id int64) (string, []string, error) {
 	m := h.media
+	//mediatype:except anime drama movie album song voice -- 只给私密主打位与代表作取简介和剧照; 音声没有图
 	switch mt {
 	case api.MediaTypeAv:
 		r, err := m.Av.GetByID(ctx, client.NewMediaRequest(ctx, &avv1.GetByIDRequest{Id: id}))

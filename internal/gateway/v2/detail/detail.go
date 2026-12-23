@@ -472,6 +472,8 @@ const volumesMax = 50
 
 // volumeProgressTypes 「这一系列」各卷的卡带我的观看状态 (MediaCard.myProgress) 的类型 ——
 // 作品页按卷选集的类型 (里番一卷一部, 作品页的「选卷」要标出看过哪几卷)。
+//
+//mediatype:overrides -- 没写的类型, 各卷的卡不带观看状态
 var volumeProgressTypes = map[api.MediaType]bool{api.MediaTypeUraanime: true}
 
 // attachVolumeProgress 把我看各卷的观看状态挂到 volumes 的卡上: 一次批量调用 history.ListProgressByMedia,
@@ -517,6 +519,7 @@ func (h *Handler) seriesVolumes(ctx context.Context, mt api.MediaType, series, v
 		err   error
 	)
 	m := h.media
+	//mediatype:except anime drama movie album song av clip -- 作品页不列「这一系列」
 	switch mt {
 	case api.MediaTypeUraanime:
 		var r *connect.Response[uraanimev1.ListBySeriesResponse]

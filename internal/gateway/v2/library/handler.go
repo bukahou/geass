@@ -120,6 +120,7 @@ func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) 
 		}
 		return out
 	}
+	//mediatype:except song -- 片单不收歌曲
 	switch downType {
 	case "anime":
 		r, err := m.Anime.ListByIDs(ctx, client.NewMediaRequest(ctx, &animev1.ListByIDsRequest{Ids: ids}))

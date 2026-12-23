@@ -87,6 +87,7 @@ type tagCount struct {
 // 契约承诺"其余类型忽略本参数且不报错"。
 func (h *Handler) fetchTagCounts(ctx context.Context, mt api.MediaType, limit int32, voiceType string) ([]tagCount, error) {
 	m := h.media
+	//mediatype:except album song -- 音乐没有标签
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListUsedTagCounts(ctx, client.NewMediaRequest(ctx, &animev1.ListUsedTagCountsRequest{Limit: limit}))

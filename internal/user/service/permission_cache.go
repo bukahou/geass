@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
 	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/cache"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // 权限缓存。
@@ -83,7 +83,7 @@ func (s *permissionCache) requireAdmin(ctx context.Context, callerUserID binuuid
 	if err != nil {
 		return err
 	}
-	if !model.NewSet(perms).Has(model.PermUserManage) {
+	if !permission.NewSet(perms).Has(permission.UserManage) {
 		return ErrNotAdmin
 	}
 	return nil

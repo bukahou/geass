@@ -5635,11 +5635,19 @@ components:
         username: { type: string }
         name: { type: string, description: 显示名。没设过就是用户名 }
         avatarUrl: { type: string }
+    PermissionKey:
+      type: string
+      enum: ['content:adult', 'content:manage', 'user:manage', '*']
+      x-enum-varnames: [ContentAdult, ContentManage, UserManage, All]
+      description: |
+        全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。
+        有没有某项权限: 恰好有这个值, 或有 *; 没有 content:* 这样的写法。
+        登录信息与用户资料里的 permissions、授权与撤权接口的 permission 仍是字符串: 以后加了新值, 旧客户端照样能解析。
     AdminHeldPermission:
       type: object
       required: [key, label]
       properties:
-        key: { type: string }
+        key: { $ref: '#/components/schemas/PermissionKey' }
         label: { type: string, description: '叫法, 可以直接显示' }
     AdminAccount:
       type: object
@@ -5692,7 +5700,7 @@ components:
       type: object
       required: [key, label, description, granted, editable]
       properties:
-        key: { type: string, description: 授权与撤权接口里的 permission }
+        key: { $ref: '#/components/schemas/PermissionKey' }
         label: { type: string }
         description: { type: string }
         granted: { type: boolean }

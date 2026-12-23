@@ -7,6 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/internal/testdb"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
@@ -31,7 +32,7 @@ func newRatingTestUser(t *testing.T, db *gorm.DB) binuuid.ID {
 func loadRating(t *testing.T, db *gorm.DB, user binuuid.ID, mediaID int64) *Rating {
 	t.Helper()
 	var rows []*Rating
-	if err := db.Where("user_id = ? AND media_type = ? AND media_id = ?", user, MediaTypeVoice, mediaID).Find(&rows).Error; err != nil {
+	if err := db.Where("user_id = ? AND media_type = ? AND media_id = ?", user, mediatype.Voice, mediaID).Find(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
 	if len(rows) == 0 {
@@ -49,7 +50,7 @@ func Test落库_评分打分改分清掉(t *testing.T) {
 	svc := NewRatingService(NewRatingRepository(db))
 	const mediaID = 990701
 
-	r, err := svc.SetRating(ctx, user, MediaTypeVoice, mediaID, 3)
+	r, err := svc.SetRating(ctx, user, mediatype.Voice, mediaID, 3)
 	if err != nil || r.Unchanged {
 		t.Fatalf("首次打分应写入, 实际 %+v err=%v", r, err)
 	}
@@ -63,7 +64,7 @@ func Test落库_评分打分改分清掉(t *testing.T) {
 	first := row.UpdatedAt
 
 	time.Sleep(1100 * time.Millisecond) // datetime 精度是秒: 隔开一秒, 改了的话 updated_at 才看得出来
-	r, err = svc.SetRating(ctx, user, MediaTypeVoice, mediaID, 3)
+	r, err = svc.SetRating(ctx, user, mediatype.Voice, mediaID, 3)
 	if err != nil || !r.Unchanged {
 		t.Fatalf("重复设同一分数应回 unchanged, 实际 %+v err=%v", r, err)
 	}
@@ -71,7 +72,7 @@ func Test落库_评分打分改分清掉(t *testing.T) {
 		t.Fatalf("同分重复设不该改 updated_at: %v → %v", first, row.UpdatedAt)
 	}
 
-	r, err = svc.SetRating(ctx, user, MediaTypeVoice, mediaID, 5)
+	r, err = svc.SetRating(ctx, user, mediatype.Voice, mediaID, 5)
 	if err != nil || r.Unchanged {
 		t.Fatalf("改分应是改动, 实际 %+v err=%v", r, err)
 	}
@@ -80,19 +81,19 @@ func Test落库_评分打分改分清掉(t *testing.T) {
 		t.Fatalf("改分后应 5 星、updated_at 前进、created_at 不变, 实际 %+v (first=%v)", row, first)
 	}
 
-	got, err := svc.CheckRatings(ctx, user, MediaTypeVoice, []int64{mediaID, mediaID + 1})
+	got, err := svc.CheckRatings(ctx, user, mediatype.Voice, []int64{mediaID, mediaID + 1})
 	if err != nil || len(got) != 1 || got[0].MediaID != mediaID || got[0].Stars != 5 {
 		t.Fatalf("批量查应只回这一部 5 星, 实际 %+v err=%v", got, err)
 	}
 
-	notRated, err := svc.ClearRating(ctx, user, MediaTypeVoice, mediaID)
+	notRated, err := svc.ClearRating(ctx, user, mediatype.Voice, mediaID)
 	if err != nil || notRated {
 		t.Fatalf("清掉已有评分应是改动, 实际 notRated=%v err=%v", notRated, err)
 	}
 	if row = loadRating(t, db, user, mediaID); row != nil {
 		t.Fatalf("清掉后库里不该还有, 实际 %+v", row)
 	}
-	notRated, err = svc.ClearRating(ctx, user, MediaTypeVoice, mediaID)
+	notRated, err = svc.ClearRating(ctx, user, mediatype.Voice, mediaID)
 	if err != nil || !notRated {
 		t.Fatalf("再清一次应回 not_rated, 实际 notRated=%v err=%v", notRated, err)
 	}
@@ -107,16 +108,16 @@ func Test落库_评分按用户隔离(t *testing.T) {
 	svc := NewRatingService(NewRatingRepository(db))
 	const mediaID = 990702
 
-	if _, err := svc.SetRating(ctx, alice, MediaTypeVoice, mediaID, 4); err != nil {
+	if _, err := svc.SetRating(ctx, alice, mediatype.Voice, mediaID, 4); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := svc.CheckRatings(ctx, bob, MediaTypeVoice, []int64{mediaID}); err != nil || len(got) != 0 {
+	if got, err := svc.CheckRatings(ctx, bob, mediatype.Voice, []int64{mediaID}); err != nil || len(got) != 0 {
 		t.Fatalf("bob 不该看到 alice 的评分, 实际 %+v err=%v", got, err)
 	}
-	if r, err := svc.SetRating(ctx, bob, MediaTypeVoice, mediaID, 1); err != nil || r.Unchanged {
+	if r, err := svc.SetRating(ctx, bob, mediatype.Voice, mediaID, 1); err != nil || r.Unchanged {
 		t.Fatalf("bob 打自己的分应写入新行, 实际 %+v err=%v", r, err)
 	}
-	if notRated, err := svc.ClearRating(ctx, bob, MediaTypeVoice, mediaID); err != nil || notRated {
+	if notRated, err := svc.ClearRating(ctx, bob, mediatype.Voice, mediaID); err != nil || notRated {
 		t.Fatalf("bob 清自己的分, 实际 notRated=%v err=%v", notRated, err)
 	}
 	if row := loadRating(t, db, alice, mediaID); row == nil || row.Stars != 4 {

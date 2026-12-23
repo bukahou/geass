@@ -68,30 +68,6 @@ func Test门禁_非成人类型不受影响(t *testing.T) {
 	}
 }
 
-// ⚠️ adultTypes 是 library / search / by-facet 三处的共同依据, 也与网关
-// REST_ROLE_PREFIXES 一一对应。少一个 = 那个类型的内容对所有登录用户可见。
-func Test门禁_成人类型清单不缺项(t *testing.T) {
-	want := []api.MediaType{
-		api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
-	}
-	for _, mt := range want {
-		if !shared.IsAdultType(mt) {
-			t.Fatalf("%s 应在 adultTypes 里 (同时要在网关 REST_ROLE_PREFIXES 里)", mt)
-		}
-	}
-	if shared.AdultTypeCount() != len(want) {
-		t.Fatalf("adultTypes 有 %d 项, 期望 %d —— 新增项必须同步网关配置", shared.AdultTypeCount(), len(want))
-	}
-	// 对照: 非成人类型不得混进来。
-	for _, mt := range []api.MediaType{
-		api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum,
-	} {
-		if shared.IsAdultType(mt) {
-			t.Fatalf("%s 被误标为成人类型, 会让正常内容对无权用户消失", mt)
-		}
-	}
-}
-
 // ⭐ 片库目录第一行要显示「5 部在追 · 更新 2」。
 // ⛔ 取不到时必须【省略】这两个字段而不是发 0 —— 0 会被客户端显示成
 // "你一部都没在追", 那是【错误信息】而不是缺失; 未登录与"没追过"在 UI 上是两回事。

@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/internal/testdb"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
@@ -51,24 +52,24 @@ func listMarksReq(user string, mt string) *connect.Request[favoritev1.ListMarksR
 func TestListMarks_缺调用者_类型不合法_超过上限(t *testing.T) {
 	ctx := context.Background()
 	api := NewAPI(capService{n: 1}, NewRatingService(capRatingRepo{n: 1}))
-	if _, err := api.ListMarks(ctx, listMarksReq("", MediaTypeVoice)); connect.CodeOf(err) != connect.CodeUnauthenticated {
+	if _, err := api.ListMarks(ctx, listMarksReq("", mediatype.Voice)); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("缺调用者应 unauthenticated, 实际 %v", err)
 	}
 	if _, err := api.ListMarks(ctx, listMarksReq(testRatingUser, "nope")); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("类型不在白名单应 invalid_argument, 实际 %v", err)
 	}
 	// 不可打分但可收藏的类型: 收藏照给, 评分为空、rateable=false, ⛔ 不查评分表
-	got, err := NewAPI(capService{n: 2}, NewRatingService(capRatingRepo{})).ListMarks(ctx, listMarksReq(testRatingUser, MediaTypeAnime))
+	got, err := NewAPI(capService{n: 2}, NewRatingService(capRatingRepo{})).ListMarks(ctx, listMarksReq(testRatingUser, mediatype.Anime))
 	if err != nil || len(got.Msg.GetFavoritedIds()) != 2 || got.Msg.GetRateable() || len(got.Msg.GetRatings()) != 0 {
 		t.Fatalf("anime: 应 2 条收藏、不可打分, 实际 %+v %v", got, err)
 	}
-	if _, err := NewAPI(capService{n: maxMarksOfType + 1}, NewRatingService(capRatingRepo{})).ListMarks(ctx, listMarksReq(testRatingUser, MediaTypeVoice)); connect.CodeOf(err) != connect.CodeResourceExhausted {
+	if _, err := NewAPI(capService{n: maxMarksOfType + 1}, NewRatingService(capRatingRepo{})).ListMarks(ctx, listMarksReq(testRatingUser, mediatype.Voice)); connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("收藏超过上限应 resource_exhausted, 实际 %v", err)
 	}
-	if _, err := NewAPI(capService{}, NewRatingService(capRatingRepo{n: maxMarksOfType + 1})).ListMarks(ctx, listMarksReq(testRatingUser, MediaTypeVoice)); connect.CodeOf(err) != connect.CodeResourceExhausted {
+	if _, err := NewAPI(capService{}, NewRatingService(capRatingRepo{n: maxMarksOfType + 1})).ListMarks(ctx, listMarksReq(testRatingUser, mediatype.Voice)); connect.CodeOf(err) != connect.CodeResourceExhausted {
 		t.Fatalf("评分超过上限应 resource_exhausted, 实际 %v", err)
 	}
-	ok, err := NewAPI(capService{}, NewRatingService(capRatingRepo{n: maxMarksOfType})).ListMarks(ctx, listMarksReq(testRatingUser, MediaTypeVoice))
+	ok, err := NewAPI(capService{}, NewRatingService(capRatingRepo{n: maxMarksOfType})).ListMarks(ctx, listMarksReq(testRatingUser, mediatype.Voice))
 	if err != nil || len(ok.Msg.GetRatings()) != maxMarksOfType {
 		t.Fatalf("恰好上限应全部给出, 实际 %d 条 %v", len(ok.Msg.GetRatings()), err)
 	}
@@ -88,26 +89,26 @@ func Test落库_一类全部收藏与评分(t *testing.T) {
 	api := NewAPI(favs, ratings)
 
 	for _, id := range []int64{990801, 990802} {
-		if _, err := favs.Add(ctx, me, MediaTypeVoice, id); err != nil {
+		if _, err := favs.Add(ctx, me, mediatype.Voice, id); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := favs.Add(ctx, other, MediaTypeVoice, 990803); err != nil {
+	if _, err := favs.Add(ctx, other, mediatype.Voice, 990803); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := favs.Add(ctx, me, MediaTypeAnime, 990804); err != nil {
+	if _, err := favs.Add(ctx, me, mediatype.Anime, 990804); err != nil {
 		t.Fatal(err)
 	}
 	for id, stars := range map[int64]int32{990802: 2, 990805: 5} {
-		if _, err := ratings.SetRating(ctx, me, MediaTypeVoice, id, stars); err != nil {
+		if _, err := ratings.SetRating(ctx, me, mediatype.Voice, id, stars); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := ratings.SetRating(ctx, other, MediaTypeVoice, 990801, 4); err != nil {
+	if _, err := ratings.SetRating(ctx, other, mediatype.Voice, 990801, 4); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := api.ListMarks(ctx, listMarksReq(me.String(), MediaTypeVoice))
+	got, err := api.ListMarks(ctx, listMarksReq(me.String(), mediatype.Voice))
 	if err != nil {
 		t.Fatal(err)
 	}
