@@ -169,6 +169,10 @@ type Config struct {
 	// 默认 1h 覆盖 900s 的 access TTL 还有 3 倍余量。
 	RevocationTTL time.Duration `env:"GEASS_REVOCATION_TTL" envDefault:"1h"`
 
+	// TestRoutesEnabled 开放验证可观测性用的测试接口 (internal/gateway/testroutes, 全部在 /debug/ 下)。
+	// 默认关: 没设的部署里这些路径都是 404。只有测试环境才设 true。
+	TestRoutesEnabled bool `env:"GEASS_GATEWAY_TEST_ROUTES_ENABLED" envDefault:"false"`
+
 	// MaxRequestBody 网关接受的请求体上限 (字节)。契约里没有上传类接口, 1 MiB 远大于任何 JSON 请求。
 	MaxRequestBody int64 `env:"GEASS_GATEWAY_MAX_REQUEST_BODY" envDefault:"1048576"`
 

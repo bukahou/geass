@@ -1,8 +1,5 @@
-// Package panicprobe 是测试 panic 兜底 (pkg/server 的恢复中间件) 用的临时调试路由。
-//
-// ⛔ 删除前不得合进 main。删除 = 删掉本目录 + cmd/gateway/main.go 里挂载它的那一行 (及 import)。
-//
-// 与健康检查一样不进 OpenAPI 契约; 挂在 /api/ 之外, 不经 CORS 与验签。
+// Package panicprobe 是测试 panic 兜底 (pkg/server 的恢复中间件) 用的接口: 按序号取条目, 取最后一个时必定越界。
+// 越界是故意留的, ⛔ 不要修。
 package panicprobe
 
 import (
@@ -19,12 +16,12 @@ const Path = "/debug/panic-probe"
 // sampleItems 是探针按序号返回的条目。
 var sampleItems = []string{"alpha", "beta", "gamma"}
 
-// Register 把探针路由挂到网关的顶层 mux 上。
+// Handler 处理 Path 上的请求。
 // 前面套 server.RecordRoute: 服务端 span 按路由模板命名 (GET /debug/panic-probe), 与 /api/ 下的路由一致。
-func Register(mux *http.ServeMux) {
+func Handler() http.Handler {
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET "+Path, serveSampleItem)
-	mux.Handle(Path, server.RecordRoute(routes)(routes))
+	return server.RecordRoute(routes)(routes)
 }
 
 // serveSampleItem GET /debug/panic-probe?n=<序号, 从 1 开始> → {"n":序号,"item":条目}。
