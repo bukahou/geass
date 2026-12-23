@@ -887,6 +887,7 @@ message GetCacheReportResponse {
   optional int64 total_keys = 4;         // 主站的缓存一共几条; 没有 = 不知道
   optional int32 hit_percent = 5;        // 整个缓存服务的命中率; 没有 = 不知道或还没有人读过
   int32 ttl_hours = 6;                   // 不清的话最多多久自动过期
+  google.protobuf.Timestamp generated_at = 7;
 }
 
 enum OperationKind {

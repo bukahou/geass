@@ -1741,7 +1741,8 @@ type AdminCachePurged struct {
 
 // AdminCacheReport defines model for AdminCacheReport.
 type AdminCacheReport struct {
-	Groups []AdminCacheGroup `json:"groups"`
+	GeneratedAt time.Time         `json:"generatedAt"`
+	Groups      []AdminCacheGroup `json:"groups"`
 
 	// HitPercent 整个缓存服务的命中率 (登录与权限也在用它)。没有这个字段 = 不知道
 	HitPercent *int32 `json:"hitPercent,omitempty"`

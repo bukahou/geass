@@ -43,7 +43,7 @@ func (h *Handler) GetAdminCache(ctx context.Context, _ api.GetAdminCacheRequestO
 		return nil, fmt.Errorf("不认识的缓存状态: %v", m.GetState())
 	}
 	out := api.AdminCacheReport{
-		State: state, Groups: make([]api.AdminCacheGroup, 0, len(m.GetGroups())), UncachedTypes: contractTypes(m.GetUncachedTypes()),
+		GeneratedAt: m.GetGeneratedAt().AsTime(), State: state, Groups: make([]api.AdminCacheGroup, 0, len(m.GetGroups())), UncachedTypes: contractTypes(m.GetUncachedTypes()),
 		TotalEntries: m.TotalKeys, HitPercent: m.HitPercent, TtlHours: m.GetTtlHours(),
 	}
 	for _, g := range m.GetGroups() {

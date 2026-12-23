@@ -107,7 +107,7 @@ func (a *API) GetCacheReport(ctx context.Context, req *connect.Request[adminv1.G
 	}
 	resp := &adminv1.GetCacheReportResponse{
 		State: cacheStates[r.State], UncachedTypes: r.Uncached, TotalKeys: r.TotalKeys, HitPercent: r.HitPercent,
-		TtlHours: int32((r.TTL + time.Hour - 1) / time.Hour),
+		TtlHours: int32((r.TTL + time.Hour - 1) / time.Hour), GeneratedAt: timestamppb.Now(),
 	}
 	for _, g := range r.Groups {
 		resp.Groups = append(resp.Groups, &adminv1.CacheGroup{Resource: g.Resource, Keys: g.Keys, LatestAddedAt: optTimestamp(g.LatestAddedAt)})

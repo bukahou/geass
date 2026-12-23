@@ -5794,8 +5794,9 @@ components:
         latestAddedAt: { type: string, format: date-time, description: 这一类最近入库。标签库没有 }
     AdminCacheReport:
       type: object
-      required: [state, groups, uncachedTypes, ttlHours]
+      required: [generatedAt, state, groups, uncachedTypes, ttlHours]
       properties:
+        generatedAt: { type: string, format: date-time }
         state: { $ref: '#/components/schemas/AdminCacheState' }
         groups:
           type: array

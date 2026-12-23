@@ -10,9 +10,21 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AdminAccountDetail,
+  AdminAccountMatch,
+  AdminAccountPage,
   AdminBulkEdit,
   AdminBulkForm,
   AdminBulkFormRequest,
+  AdminCacheKey,
+  AdminCachePurged,
+  AdminCacheReport,
+  AdminDeviceRevoked,
+  AdminDevicesRevoked,
+  AdminLockoutReleased,
+  AdminLoginPage,
+  AdminOperationDetail,
+  AdminOperationPage,
   AdminOverview,
   AdminQualityMarkRequest,
   AdminQualityMarkResult,
@@ -28,8 +40,12 @@ import type {
   AdminWorkForm,
   AdminWorkPage,
   AdminWorkSelection,
+  FindAdminAccountParams,
   GetAdminTagLibraryParams,
   GetAdminWatchReportParams,
+  ListAdminAccountsParams,
+  ListAdminLoginsParams,
+  ListAdminOperationsParams,
   ListAdminQualityParams,
   ListAdminQualitySelectionParams,
   ListAdminUsersParams,
@@ -298,6 +314,167 @@ export const updateUserStatus = (
     },
       options);
     }
+  /**
+ * ⇒ user.ListAccounts + admin.ListAccountWatching。最近登录的在前。
+ * @summary 后台用户页
+ */
+export const listAdminAccounts = (
+    params?: ListAdminAccountsParams,
+ options?: SecondParameter<typeof orvalMutator<AdminAccountPage>>,) => {
+      return orvalMutator<AdminAccountPage>(
+      {url: `/api/v2/admin/accounts`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ user.FindAccount。用户名或显示名与 name 完全相同 (不分大小写) 的那个; 没有, 或显示名有几个人重复时, 没有 userId。
+ * @summary 按名字找一个账号
+ */
+export const findAdminAccount = (
+    params: FindAdminAccountParams,
+ options?: SecondParameter<typeof orvalMutator<AdminAccountMatch>>,) => {
+      return orvalMutator<AdminAccountMatch>(
+      {url: `/api/v2/admin/accounts/lookup`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ user.GetAccount + admin.GetAccountActivity。
+ * @summary 一个账号的侧板
+ */
+export const getAdminAccount = (
+    userId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminAccountDetail>>,) => {
+      return orvalMutator<AdminAccountDetail>(
+      {url: `/api/v2/admin/accounts/${userId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.RevokeAccountDevices。自己的不能在这里全部退出 (412, account_protected_self)。
+ * @summary 让一个账号的全部设备退出
+ */
+export const revokeAdminAccountSessions = (
+    userId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminDevicesRevoked>>,) => {
+      return orvalMutator<AdminDevicesRevoked>(
+      {url: `/api/v2/admin/accounts/${userId}/sessions`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.RevokeAccountDevice。不是这个账号登录中的设备 (编号不对、别人的、已经退出的) 404; 正在用的这一台 412。
+ * @summary 让一台设备退出
+ */
+export const revokeAdminAccountSession = (
+    userId: string,
+    sessionId: number,
+ options?: SecondParameter<typeof orvalMutator<AdminDeviceRevoked>>,) => {
+      return orvalMutator<AdminDeviceRevoked>(
+      {url: `/api/v2/admin/accounts/${userId}/sessions/${sessionId}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ListLoginAttempts + user.ListLockouts。只有账号存在的登录 (用户名写错的不入库), 只留最近 retentionDays 天。
+ * @summary 后台登录记录页
+ */
+export const listAdminLogins = (
+    params?: ListAdminLoginsParams,
+ options?: SecondParameter<typeof orvalMutator<AdminLoginPage>>,) => {
+      return orvalMutator<AdminLoginPage>(
+      {url: `/api/v2/admin/logins`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ReleaseLockout。
+ * @summary 提前解开一个账号的登录锁定
+ */
+export const releaseAdminAccountLockout = (
+    userId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminLockoutReleased>>,) => {
+      return orvalMutator<AdminLockoutReleased>(
+      {url: `/api/v2/admin/lockouts/accounts/${userId}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ReleaseLockout。
+ * @summary 提前解开一个 IP 的登录锁定
+ */
+export const releaseAdminAddressLockout = (
+    ip: string,
+ options?: SecondParameter<typeof orvalMutator<AdminLockoutReleased>>,) => {
+      return orvalMutator<AdminLockoutReleased>(
+      {url: `/api/v2/admin/lockouts/addresses/${ip}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetCacheReport。缓存服务连不上时照样 200, 条数留空。
+ * @summary 后台运维页的缓存
+ */
+export const getAdminCache = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminCacheReport>>,) => {
+      return orvalMutator<AdminCacheReport>(
+      {url: `/api/v2/admin/cache`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.PurgeMediaCache。缓存服务连不上 503。
+ * @summary 清掉主站的全部缓存
+ */
+export const purgeAdminCache = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminCachePurged>>,) => {
+      return orvalMutator<AdminCachePurged>(
+      {url: `/api/v2/admin/cache`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.PurgeMediaCache。缓存服务连不上 503。
+ * @summary 清掉一份缓存
+ */
+export const purgeAdminCacheGroup = (
+    cacheKey: AdminCacheKey,
+ options?: SecondParameter<typeof orvalMutator<AdminCachePurged>>,) => {
+      return orvalMutator<AdminCachePurged>(
+      {url: `/api/v2/admin/cache/${cacheKey}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListOperations。一次批量操作合成一条; 新的在前。
+ * @summary 后台的操作记录
+ */
+export const listAdminOperations = (
+    params?: ListAdminOperationsParams,
+ options?: SecondParameter<typeof orvalMutator<AdminOperationPage>>,) => {
+      return orvalMutator<AdminOperationPage>(
+      {url: `/api/v2/admin/operations`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetOperation。每个对象改前改后。
+ * @summary 展开一次操作
+ */
+export const getAdminOperation = (
+    operationId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminOperationDetail>>,) => {
+      return orvalMutator<AdminOperationDetail>(
+      {url: `/api/v2/admin/operations/${operationId}`, method: 'GET'
+    },
+      options);
+    }
   export type GetAdminOverviewResult = NonNullable<Awaited<ReturnType<typeof getAdminOverview>>>
 export type GetAdminWatchReportResult = NonNullable<Awaited<ReturnType<typeof getAdminWatchReport>>>
 export type GetAdminShellResult = NonNullable<Awaited<ReturnType<typeof getAdminShell>>>
@@ -316,3 +493,16 @@ export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdm
 export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>
 export type RevokeUserPermissionResult = NonNullable<Awaited<ReturnType<typeof revokeUserPermission>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>
+export type ListAdminAccountsResult = NonNullable<Awaited<ReturnType<typeof listAdminAccounts>>>
+export type FindAdminAccountResult = NonNullable<Awaited<ReturnType<typeof findAdminAccount>>>
+export type GetAdminAccountResult = NonNullable<Awaited<ReturnType<typeof getAdminAccount>>>
+export type RevokeAdminAccountSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeAdminAccountSessions>>>
+export type RevokeAdminAccountSessionResult = NonNullable<Awaited<ReturnType<typeof revokeAdminAccountSession>>>
+export type ListAdminLoginsResult = NonNullable<Awaited<ReturnType<typeof listAdminLogins>>>
+export type ReleaseAdminAccountLockoutResult = NonNullable<Awaited<ReturnType<typeof releaseAdminAccountLockout>>>
+export type ReleaseAdminAddressLockoutResult = NonNullable<Awaited<ReturnType<typeof releaseAdminAddressLockout>>>
+export type GetAdminCacheResult = NonNullable<Awaited<ReturnType<typeof getAdminCache>>>
+export type PurgeAdminCacheResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCache>>>
+export type PurgeAdminCacheGroupResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCacheGroup>>>
+export type ListAdminOperationsResult = NonNullable<Awaited<ReturnType<typeof listAdminOperations>>>
+export type GetAdminOperationResult = NonNullable<Awaited<ReturnType<typeof getAdminOperation>>>

@@ -6824,6 +6824,7 @@ type GetCacheReportResponse struct {
 	TotalKeys     *int64                 `protobuf:"varint,4,opt,name=total_keys,json=totalKeys,proto3,oneof" json:"total_keys,omitempty"`      // 主站的缓存一共几条; 没有 = 不知道
 	HitPercent    *int32                 `protobuf:"varint,5,opt,name=hit_percent,json=hitPercent,proto3,oneof" json:"hit_percent,omitempty"`   // 整个缓存服务的命中率; 没有 = 不知道或还没有人读过
 	TtlHours      int32                  `protobuf:"varint,6,opt,name=ttl_hours,json=ttlHours,proto3" json:"ttl_hours,omitempty"`               // 不清的话最多多久自动过期
+	GeneratedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6898,6 +6899,13 @@ func (x *GetCacheReportResponse) GetTtlHours() int32 {
 		return x.TtlHours
 	}
 	return 0
+}
+
+func (x *GetCacheReportResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
 }
 
 // OperationSubject 一次操作里的一个对象。
@@ -8075,7 +8083,7 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\x04keys\x18\x02 \x01(\x03H\x00R\x04keys\x88\x01\x01\x12B\n" +
 	"\x0flatest_added_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\rlatestAddedAtB\a\n" +
 	"\x05_keys\"\x17\n" +
-	"\x15GetCacheReportRequest\"\x9f\x02\n" +
+	"\x15GetCacheReportRequest\"\xde\x02\n" +
 	"\x16GetCacheReportResponse\x12*\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x14.admin.v1.CacheStateR\x05state\x12,\n" +
 	"\x06groups\x18\x02 \x03(\v2\x14.admin.v1.CacheGroupR\x06groups\x12%\n" +
@@ -8084,7 +8092,8 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"total_keys\x18\x04 \x01(\x03H\x00R\ttotalKeys\x88\x01\x01\x12$\n" +
 	"\vhit_percent\x18\x05 \x01(\x05H\x01R\n" +
 	"hitPercent\x88\x01\x01\x12\x1b\n" +
-	"\tttl_hours\x18\x06 \x01(\x05R\bttlHoursB\r\n" +
+	"\tttl_hours\x18\x06 \x01(\x05R\bttlHours\x12=\n" +
+	"\fgenerated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAtB\r\n" +
 	"\v_total_keysB\x0e\n" +
 	"\f_hit_percent\"\xc1\x01\n" +
 	"\x10OperationSubject\x122\n" +
@@ -8458,75 +8467,76 @@ var file_admin_v1_admin_proto_depIdxs = []int32{
 	114, // 91: admin.v1.CacheGroup.latest_added_at:type_name -> google.protobuf.Timestamp
 	8,   // 92: admin.v1.GetCacheReportResponse.state:type_name -> admin.v1.CacheState
 	101, // 93: admin.v1.GetCacheReportResponse.groups:type_name -> admin.v1.CacheGroup
-	10,  // 94: admin.v1.OperationSubject.kind:type_name -> admin.v1.OperationSubjectKind
-	9,   // 95: admin.v1.Operation.kind:type_name -> admin.v1.OperationKind
-	105, // 96: admin.v1.Operation.actor:type_name -> admin.v1.OperationActor
-	114, // 97: admin.v1.Operation.at:type_name -> google.protobuf.Timestamp
-	104, // 98: admin.v1.Operation.subjects:type_name -> admin.v1.OperationSubject
-	9,   // 99: admin.v1.ListOperationsRequest.kind:type_name -> admin.v1.OperationKind
-	106, // 100: admin.v1.ListOperationsResponse.operations:type_name -> admin.v1.Operation
-	104, // 101: admin.v1.OperationDetail.subject:type_name -> admin.v1.OperationSubject
-	110, // 102: admin.v1.OperationDetail.changes:type_name -> admin.v1.OperationChange
-	111, // 103: admin.v1.GetOperationResponse.details:type_name -> admin.v1.OperationDetail
-	12,  // 104: admin.v1.AdminService.GetDashboard:input_type -> admin.v1.GetDashboardRequest
-	15,  // 105: admin.v1.AdminService.GetWatchTrend:input_type -> admin.v1.GetWatchTrendRequest
-	18,  // 106: admin.v1.AdminService.ListContentRanking:input_type -> admin.v1.ListContentRankingRequest
-	21,  // 107: admin.v1.AdminService.ListTagHeat:input_type -> admin.v1.ListTagHeatRequest
-	24,  // 108: admin.v1.AdminService.GetWatchDepth:input_type -> admin.v1.GetWatchDepthRequest
-	29,  // 109: admin.v1.AdminService.ListUserActivity:input_type -> admin.v1.ListUserActivityRequest
-	32,  // 110: admin.v1.AdminService.GetCacheStatus:input_type -> admin.v1.GetCacheStatusRequest
-	34,  // 111: admin.v1.AdminService.PurgeMediaCache:input_type -> admin.v1.PurgeMediaCacheRequest
-	44,  // 112: admin.v1.AdminService.GetOverview:input_type -> admin.v1.GetOverviewRequest
-	48,  // 113: admin.v1.AdminService.GetWatchReport:input_type -> admin.v1.GetWatchReportRequest
-	50,  // 114: admin.v1.AdminService.GetConsoleShell:input_type -> admin.v1.GetConsoleShellRequest
-	54,  // 115: admin.v1.AdminService.ListWorks:input_type -> admin.v1.ListWorksRequest
-	60,  // 116: admin.v1.AdminService.GetWork:input_type -> admin.v1.GetWorkRequest
-	62,  // 117: admin.v1.AdminService.GetTagLibrary:input_type -> admin.v1.GetTagLibraryRequest
-	67,  // 118: admin.v1.AdminService.ListQuality:input_type -> admin.v1.ListQualityRequest
-	73,  // 119: admin.v1.AdminService.ListQualitySelection:input_type -> admin.v1.ListQualitySelectionRequest
-	77,  // 120: admin.v1.AdminService.SetQualityMarks:input_type -> admin.v1.SetQualityMarksRequest
-	56,  // 121: admin.v1.AdminService.ListWorkSelection:input_type -> admin.v1.ListWorkSelectionRequest
-	83,  // 122: admin.v1.AdminService.GetWorkForm:input_type -> admin.v1.GetWorkFormRequest
-	86,  // 123: admin.v1.AdminService.SaveWork:input_type -> admin.v1.SaveWorkRequest
-	90,  // 124: admin.v1.AdminService.GetBulkForm:input_type -> admin.v1.GetBulkFormRequest
-	94,  // 125: admin.v1.AdminService.SaveWorks:input_type -> admin.v1.SaveWorksRequest
-	97,  // 126: admin.v1.AdminService.ListAccountWatching:input_type -> admin.v1.ListAccountWatchingRequest
-	99,  // 127: admin.v1.AdminService.GetAccountActivity:input_type -> admin.v1.GetAccountActivityRequest
-	102, // 128: admin.v1.AdminService.GetCacheReport:input_type -> admin.v1.GetCacheReportRequest
-	107, // 129: admin.v1.AdminService.ListOperations:input_type -> admin.v1.ListOperationsRequest
-	109, // 130: admin.v1.AdminService.GetOperation:input_type -> admin.v1.GetOperationRequest
-	13,  // 131: admin.v1.AdminService.GetDashboard:output_type -> admin.v1.GetDashboardResponse
-	16,  // 132: admin.v1.AdminService.GetWatchTrend:output_type -> admin.v1.GetWatchTrendResponse
-	19,  // 133: admin.v1.AdminService.ListContentRanking:output_type -> admin.v1.ListContentRankingResponse
-	22,  // 134: admin.v1.AdminService.ListTagHeat:output_type -> admin.v1.ListTagHeatResponse
-	25,  // 135: admin.v1.AdminService.GetWatchDepth:output_type -> admin.v1.GetWatchDepthResponse
-	30,  // 136: admin.v1.AdminService.ListUserActivity:output_type -> admin.v1.ListUserActivityResponse
-	33,  // 137: admin.v1.AdminService.GetCacheStatus:output_type -> admin.v1.GetCacheStatusResponse
-	35,  // 138: admin.v1.AdminService.PurgeMediaCache:output_type -> admin.v1.PurgeMediaCacheResponse
-	45,  // 139: admin.v1.AdminService.GetOverview:output_type -> admin.v1.GetOverviewResponse
-	49,  // 140: admin.v1.AdminService.GetWatchReport:output_type -> admin.v1.GetWatchReportResponse
-	51,  // 141: admin.v1.AdminService.GetConsoleShell:output_type -> admin.v1.GetConsoleShellResponse
-	55,  // 142: admin.v1.AdminService.ListWorks:output_type -> admin.v1.ListWorksResponse
-	61,  // 143: admin.v1.AdminService.GetWork:output_type -> admin.v1.GetWorkResponse
-	64,  // 144: admin.v1.AdminService.GetTagLibrary:output_type -> admin.v1.GetTagLibraryResponse
-	72,  // 145: admin.v1.AdminService.ListQuality:output_type -> admin.v1.ListQualityResponse
-	75,  // 146: admin.v1.AdminService.ListQualitySelection:output_type -> admin.v1.ListQualitySelectionResponse
-	78,  // 147: admin.v1.AdminService.SetQualityMarks:output_type -> admin.v1.SetQualityMarksResponse
-	57,  // 148: admin.v1.AdminService.ListWorkSelection:output_type -> admin.v1.ListWorkSelectionResponse
-	84,  // 149: admin.v1.AdminService.GetWorkForm:output_type -> admin.v1.GetWorkFormResponse
-	89,  // 150: admin.v1.AdminService.SaveWork:output_type -> admin.v1.SaveWorkResponse
-	92,  // 151: admin.v1.AdminService.GetBulkForm:output_type -> admin.v1.GetBulkFormResponse
-	95,  // 152: admin.v1.AdminService.SaveWorks:output_type -> admin.v1.SaveWorksResponse
-	98,  // 153: admin.v1.AdminService.ListAccountWatching:output_type -> admin.v1.ListAccountWatchingResponse
-	100, // 154: admin.v1.AdminService.GetAccountActivity:output_type -> admin.v1.GetAccountActivityResponse
-	103, // 155: admin.v1.AdminService.GetCacheReport:output_type -> admin.v1.GetCacheReportResponse
-	108, // 156: admin.v1.AdminService.ListOperations:output_type -> admin.v1.ListOperationsResponse
-	112, // 157: admin.v1.AdminService.GetOperation:output_type -> admin.v1.GetOperationResponse
-	131, // [131:158] is the sub-list for method output_type
-	104, // [104:131] is the sub-list for method input_type
-	104, // [104:104] is the sub-list for extension type_name
-	104, // [104:104] is the sub-list for extension extendee
-	0,   // [0:104] is the sub-list for field type_name
+	114, // 94: admin.v1.GetCacheReportResponse.generated_at:type_name -> google.protobuf.Timestamp
+	10,  // 95: admin.v1.OperationSubject.kind:type_name -> admin.v1.OperationSubjectKind
+	9,   // 96: admin.v1.Operation.kind:type_name -> admin.v1.OperationKind
+	105, // 97: admin.v1.Operation.actor:type_name -> admin.v1.OperationActor
+	114, // 98: admin.v1.Operation.at:type_name -> google.protobuf.Timestamp
+	104, // 99: admin.v1.Operation.subjects:type_name -> admin.v1.OperationSubject
+	9,   // 100: admin.v1.ListOperationsRequest.kind:type_name -> admin.v1.OperationKind
+	106, // 101: admin.v1.ListOperationsResponse.operations:type_name -> admin.v1.Operation
+	104, // 102: admin.v1.OperationDetail.subject:type_name -> admin.v1.OperationSubject
+	110, // 103: admin.v1.OperationDetail.changes:type_name -> admin.v1.OperationChange
+	111, // 104: admin.v1.GetOperationResponse.details:type_name -> admin.v1.OperationDetail
+	12,  // 105: admin.v1.AdminService.GetDashboard:input_type -> admin.v1.GetDashboardRequest
+	15,  // 106: admin.v1.AdminService.GetWatchTrend:input_type -> admin.v1.GetWatchTrendRequest
+	18,  // 107: admin.v1.AdminService.ListContentRanking:input_type -> admin.v1.ListContentRankingRequest
+	21,  // 108: admin.v1.AdminService.ListTagHeat:input_type -> admin.v1.ListTagHeatRequest
+	24,  // 109: admin.v1.AdminService.GetWatchDepth:input_type -> admin.v1.GetWatchDepthRequest
+	29,  // 110: admin.v1.AdminService.ListUserActivity:input_type -> admin.v1.ListUserActivityRequest
+	32,  // 111: admin.v1.AdminService.GetCacheStatus:input_type -> admin.v1.GetCacheStatusRequest
+	34,  // 112: admin.v1.AdminService.PurgeMediaCache:input_type -> admin.v1.PurgeMediaCacheRequest
+	44,  // 113: admin.v1.AdminService.GetOverview:input_type -> admin.v1.GetOverviewRequest
+	48,  // 114: admin.v1.AdminService.GetWatchReport:input_type -> admin.v1.GetWatchReportRequest
+	50,  // 115: admin.v1.AdminService.GetConsoleShell:input_type -> admin.v1.GetConsoleShellRequest
+	54,  // 116: admin.v1.AdminService.ListWorks:input_type -> admin.v1.ListWorksRequest
+	60,  // 117: admin.v1.AdminService.GetWork:input_type -> admin.v1.GetWorkRequest
+	62,  // 118: admin.v1.AdminService.GetTagLibrary:input_type -> admin.v1.GetTagLibraryRequest
+	67,  // 119: admin.v1.AdminService.ListQuality:input_type -> admin.v1.ListQualityRequest
+	73,  // 120: admin.v1.AdminService.ListQualitySelection:input_type -> admin.v1.ListQualitySelectionRequest
+	77,  // 121: admin.v1.AdminService.SetQualityMarks:input_type -> admin.v1.SetQualityMarksRequest
+	56,  // 122: admin.v1.AdminService.ListWorkSelection:input_type -> admin.v1.ListWorkSelectionRequest
+	83,  // 123: admin.v1.AdminService.GetWorkForm:input_type -> admin.v1.GetWorkFormRequest
+	86,  // 124: admin.v1.AdminService.SaveWork:input_type -> admin.v1.SaveWorkRequest
+	90,  // 125: admin.v1.AdminService.GetBulkForm:input_type -> admin.v1.GetBulkFormRequest
+	94,  // 126: admin.v1.AdminService.SaveWorks:input_type -> admin.v1.SaveWorksRequest
+	97,  // 127: admin.v1.AdminService.ListAccountWatching:input_type -> admin.v1.ListAccountWatchingRequest
+	99,  // 128: admin.v1.AdminService.GetAccountActivity:input_type -> admin.v1.GetAccountActivityRequest
+	102, // 129: admin.v1.AdminService.GetCacheReport:input_type -> admin.v1.GetCacheReportRequest
+	107, // 130: admin.v1.AdminService.ListOperations:input_type -> admin.v1.ListOperationsRequest
+	109, // 131: admin.v1.AdminService.GetOperation:input_type -> admin.v1.GetOperationRequest
+	13,  // 132: admin.v1.AdminService.GetDashboard:output_type -> admin.v1.GetDashboardResponse
+	16,  // 133: admin.v1.AdminService.GetWatchTrend:output_type -> admin.v1.GetWatchTrendResponse
+	19,  // 134: admin.v1.AdminService.ListContentRanking:output_type -> admin.v1.ListContentRankingResponse
+	22,  // 135: admin.v1.AdminService.ListTagHeat:output_type -> admin.v1.ListTagHeatResponse
+	25,  // 136: admin.v1.AdminService.GetWatchDepth:output_type -> admin.v1.GetWatchDepthResponse
+	30,  // 137: admin.v1.AdminService.ListUserActivity:output_type -> admin.v1.ListUserActivityResponse
+	33,  // 138: admin.v1.AdminService.GetCacheStatus:output_type -> admin.v1.GetCacheStatusResponse
+	35,  // 139: admin.v1.AdminService.PurgeMediaCache:output_type -> admin.v1.PurgeMediaCacheResponse
+	45,  // 140: admin.v1.AdminService.GetOverview:output_type -> admin.v1.GetOverviewResponse
+	49,  // 141: admin.v1.AdminService.GetWatchReport:output_type -> admin.v1.GetWatchReportResponse
+	51,  // 142: admin.v1.AdminService.GetConsoleShell:output_type -> admin.v1.GetConsoleShellResponse
+	55,  // 143: admin.v1.AdminService.ListWorks:output_type -> admin.v1.ListWorksResponse
+	61,  // 144: admin.v1.AdminService.GetWork:output_type -> admin.v1.GetWorkResponse
+	64,  // 145: admin.v1.AdminService.GetTagLibrary:output_type -> admin.v1.GetTagLibraryResponse
+	72,  // 146: admin.v1.AdminService.ListQuality:output_type -> admin.v1.ListQualityResponse
+	75,  // 147: admin.v1.AdminService.ListQualitySelection:output_type -> admin.v1.ListQualitySelectionResponse
+	78,  // 148: admin.v1.AdminService.SetQualityMarks:output_type -> admin.v1.SetQualityMarksResponse
+	57,  // 149: admin.v1.AdminService.ListWorkSelection:output_type -> admin.v1.ListWorkSelectionResponse
+	84,  // 150: admin.v1.AdminService.GetWorkForm:output_type -> admin.v1.GetWorkFormResponse
+	89,  // 151: admin.v1.AdminService.SaveWork:output_type -> admin.v1.SaveWorkResponse
+	92,  // 152: admin.v1.AdminService.GetBulkForm:output_type -> admin.v1.GetBulkFormResponse
+	95,  // 153: admin.v1.AdminService.SaveWorks:output_type -> admin.v1.SaveWorksResponse
+	98,  // 154: admin.v1.AdminService.ListAccountWatching:output_type -> admin.v1.ListAccountWatchingResponse
+	100, // 155: admin.v1.AdminService.GetAccountActivity:output_type -> admin.v1.GetAccountActivityResponse
+	103, // 156: admin.v1.AdminService.GetCacheReport:output_type -> admin.v1.GetCacheReportResponse
+	108, // 157: admin.v1.AdminService.ListOperations:output_type -> admin.v1.ListOperationsResponse
+	112, // 158: admin.v1.AdminService.GetOperation:output_type -> admin.v1.GetOperationResponse
+	132, // [132:159] is the sub-list for method output_type
+	105, // [105:132] is the sub-list for method input_type
+	105, // [105:105] is the sub-list for extension type_name
+	105, // [105:105] is the sub-list for extension extendee
+	0,   // [0:105] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_admin_proto_init() }
