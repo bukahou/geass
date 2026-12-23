@@ -192,7 +192,7 @@ func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email
 		return nil, ErrEmailChangeRequiresVerification
 	}
 
-	if err := s.userRepo.UpdateInfo(ctx, userID, name, email); err != nil {
+	if err := s.userRepo.UpdateInfo(ctx, userID, name); err != nil {
 		return nil, err
 	}
 

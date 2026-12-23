@@ -30,7 +30,8 @@ type UserRepository interface {
 	ExistsByUsername(ctx context.Context, username string) (bool, error)
 
 	Insert(ctx context.Context, u *model.User) error
-	UpdateInfo(ctx context.Context, id binuuid.ID, name, email string) error
+	// UpdateInfo 改显示名。⛔ 不碰 email: 改邮箱只走验证流程; 而且没有邮箱的账号是 NULL, 写成空串会撞唯一键。
+	UpdateInfo(ctx context.Context, id binuuid.ID, name string) error
 	UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error
 	UpdateStatus(ctx context.Context, id binuuid.ID, status model.Status) error
 	UpdateLastLogin(ctx context.Context, id binuuid.ID) error // 同时 login_count +1
@@ -88,17 +89,14 @@ func (r *userRepository) Insert(ctx context.Context, u *model.User) error {
 	return r.db.WithContext(ctx).Create(u).Error
 }
 
-func (r *userRepository) UpdateInfo(ctx context.Context, id binuuid.ID, name, email string) error {
+func (r *userRepository) UpdateInfo(ctx context.Context, id binuuid.ID, name string) error {
 	return r.db.WithContext(ctx).
 		Model(&model.User{}).
 		Where("id = ?", id).
-		Updates(map[string]any{
-			// ⚠️ 是 display_name 不是 name —— 对外 API 的 name 字段映射的
-			// 就是 DisplayName (见 internal/user/api/mapper.go)。
-			// ⛔ 这里曾经硬写 "name", 而表里没有那一列 → PUT /api/user 生产 500。
-			model.ColUserDisplayName: name,
-			model.ColUserEmail:       email,
-		}).Error
+		// ⚠️ 是 display_name 不是 name —— 对外 API 的 name 字段映射的
+		// 就是 DisplayName (见 internal/user/api/mapper.go)。
+		// ⛔ 这里曾经硬写 "name", 而表里没有那一列 → PUT /api/user 生产 500。
+		Update(model.ColUserDisplayName, name).Error
 }
 
 func (r *userRepository) UpdatePassword(ctx context.Context, id binuuid.ID, hashedPassword string) error {
