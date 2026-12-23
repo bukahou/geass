@@ -9,9 +9,12 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { MissingPart } from './missingPart';
 import type { PlayState } from './playState';
 
 export interface PlayStatePage {
   items: PlayState[];
   nextCursor?: string;
+  /** 这一页没取到作品信息的条目 (它们仍在 items 里, 只是没有 card); 都取到时省略 */
+  missing?: MissingPart[];
 }

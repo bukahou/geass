@@ -36,8 +36,12 @@ message FavoriteItem {
   int64 media_id = 4;
   google.protobuf.Timestamp created_at = 5;
 
-  // mediaInfo 由 service 层 enrich, 调 media 服务失败时为 null (降级)
+  // mediaInfo 由 service 层 enrich。缺失有两种原因, 由 media_info_failed 区分:
+  // 调 media 失败 (true, 这次没取到) / 作品已经不在库里 (false)。
   MediaInfo media_info = 6;
+
+  // media_info 缺失是因为调 media 失败 (这次没取到), 而不是作品已经不在库里。
+  bool media_info_failed = 7;
 }
 
 // MediaInfo 是 media 资源的轻量视图 (跟 history.MediaInfo 同结构)。

@@ -62,7 +62,7 @@ func pageHit(err error, cards func() []api.MediaCard, total func() int64) (searc
 // types 是领域内的【过滤器】(少调几个下游), ⛔ 不是开关。
 // ⭐ 分页: cursor 只在恰好一个类型时有效 (看某一组的更多); 多类型时每组都从第一页取。
 //
-// ⚠️ 单组失败不拖累整体: 该组省略。搜索少一类好过整个搜索框报错。
+// ⚠️ 单组失败不拖累整体: 该组省略, 并在 missing 里说明是哪一类。搜索少一类好过整个搜索框报错。
 // ⛔ 但一组都没有、而其中有组是取失败的, 就不能答成「没有结果」⇒ 返回那次失败 (见 shared.Failures)。
 func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject) (api.SearchAllResponseObject, error) {
 	q := strings.TrimSpace(req.Params.Q)
@@ -159,7 +159,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 			defer wg.Done()
 			hit, err := f(ctx)
 			if err != nil {
-				fails.Add(ctx, "search.group", err, "media_type", string(types[i]))
+				fails.AddType(ctx, "search.group", types[i], err)
 				return // 单组失败 = 该组省略
 			}
 			results[i] = hit
@@ -183,7 +183,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 	if err := fails.ErrIfEmpty(len(groups) + len(actresses)); err != nil {
 		return nil, err
 	}
-	out := api.SearchResult{Groups: groups}
+	out := api.SearchResult{Groups: groups, Missing: fails.Missing()}
 	if len(actresses) > 0 {
 		out.Actresses = &actresses
 	}
@@ -200,7 +200,7 @@ const searchActressMax = 20
 func (h *Handler) searchActresses(ctx context.Context, q string, fails *shared.Failures) []api.ActressCount {
 	stats, err := h.listFacetStats(ctx, api.MediaTypeAv, facetv1.Dim_DIM_ACTRESS, q, searchActressMax, "", facetv1.FacetOrder_FACET_ORDER_COUNT)
 	if err != nil {
-		fails.Add(ctx, "search.actresses", err)
+		fails.AddKind(ctx, "search.actresses", api.MissingKindActresses, err)
 		return nil
 	}
 	out := make([]api.ActressCount, 0, len(stats))

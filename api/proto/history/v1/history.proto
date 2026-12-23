@@ -38,12 +38,16 @@ message HistoryItem {
   bool is_completed = 9;
   google.protobuf.Timestamp played_at = 10;
 
-  // mediaInfo 由 service 层 enrich, 调 media 服务失败时为 null (降级)
+  // mediaInfo 由 service 层 enrich。缺失有两种原因, 由 media_info_failed 区分:
+  // 调 media 失败 (true, 这次没取到) / 作品已经不在库里 (false)。
   MediaInfo media_info = 11;
 
   // 这一集还剩几秒 = total_duration − watch_duration (不小于 0), 由本服务算。
   // total_duration 未知 (≤ 0) 时不设 —— ⛔ 不按 0 或别的值填。
   optional int32 remaining_seconds = 12;
+
+  // media_info 缺失是因为调 media 失败 (这次没取到), 而不是作品已经不在库里。
+  bool media_info_failed = 13;
 }
 
 // EpisodeProgress 某部作品某一集的进度 (作品页按集渲染「看完 / 看到哪 / 还剩多少」用)。
@@ -282,11 +286,13 @@ message DiaryEntry {
   int32 episode_from = 3;
   int32 episode_to = 4;
   int32 seconds = 5;
-  // media_info 由 service 层 enrich; 调 media 失败时为 null (降级)
+  // media_info 由 service 层 enrich; 缺失的两种原因见 media_info_failed
   MediaInfo media_info = 6;
   // started_at 该天【第一次】打开这部作品的时刻 (同一天多段取最早那段)。
   // ⭐ entries 按它倒序 —— 契约承诺的顺序。
   string started_at = 7;
+  // 语义同 HistoryItem.media_info_failed
+  bool media_info_failed = 8;
 }
 
 // DiaryDay 某一天。

@@ -37,7 +37,13 @@ const libraryPreview = 6
 // ⚠️ sections 按调用者权限过滤: 无 content:adult 时成人类型【整段不返回】,
 // ⛔ 不能只把 recentCards 清空却留下 count —— 那等于告诉未登录者库里有多少 av。
 func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOverviewRequestObject) (api.GetLibraryOverviewResponseObject, error) {
-	canAdult := shared.HasPermission(ctx, shared.PermContentAdult)
+	var fails shared.Failures
+	canAdult, permErr := shared.CheckPermission(ctx, shared.PermContentAdult)
+	if permErr != nil {
+		// 登录了但权限没查成: 只给公开部分, 并说有一部分没取到。⛔ 不说缺的是哪一类 ——
+		// 这时不知道这个人有没有权限, 有与没有的人拿到的必须一样
+		fails.AddKind(ctx, "browse.library.permission", api.MissingKindUnspecified, permErr)
+	}
 
 	type job struct {
 		typ   api.MediaType
@@ -134,7 +140,6 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		wg          sync.WaitGroup
 		extras      privateExtras
 		publicYears map[api.MediaType][]releaseYearCount
-		fails       shared.Failures
 	)
 	// ⭐ 公开年份柱图对谁都给, 与各段并行 (见 library_years.go)
 	wg.Add(1)
@@ -159,8 +164,8 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			defer wg.Done()
 			cards, n, err := j.fetch(ctx)
 			if err != nil {
-				// ⚠️ 单类型失败 = 该段省略。目录页少一行好过整页 500 (全都取不到时见 ErrIfEmpty)。
-				fails.Add(ctx, "browse.library.section", err, "media_type", string(j.typ))
+				// ⚠️ 单类型失败 = 该段省略并在 missing 里说明。目录页少一行好过整页 500 (全都取不到时见 ErrIfEmpty)。
+				fails.AddType(ctx, "browse.library.section", j.typ, err)
 				return
 			}
 			out[i] = res{cards: cards, count: n, ok: true}
@@ -201,7 +206,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	if err := fails.ErrIfEmpty(len(sections)); err != nil {
 		return nil, err
 	}
-	body := api.LibraryOverview{Sections: sections}
+	body := api.LibraryOverview{Sections: sections, Missing: fails.Missing()}
 	body.PublicYears, body.PrivateYears = libraryYearCharts(canAdult, publicYears, extras.years)
 	return api.GetLibraryOverview200JSONResponse{
 		Body: body,

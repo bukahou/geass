@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { LibrarySection } from './librarySection';
+import type { MissingPart } from './missingPart';
 import type { YearChart } from './yearChart';
 
 export interface LibraryOverview {
@@ -25,4 +26,6 @@ export interface LibraryOverview {
      * 无 content:adult 时省略 (与私密的 section 同一规矩); 某一类取不到时整张省略。
      */
   privateYears?: YearChart;
+  /** 没取到的段 (不是「这一类没有作品」); 都取到时省略 */
+  missing?: MissingPart[];
 }

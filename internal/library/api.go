@@ -119,19 +119,19 @@ func (a *API) ListFollowUpdates(ctx context.Context, req *connect.Request[librar
 	if filter.Empty {
 		return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: []*libraryv1.FollowUpdate{}}), nil
 	}
-	rows, err := a.svc.ListFollowUpdates(ctx, uid, filter.Types, int(req.Msg.GetLimit()))
+	updates, err := a.svc.ListFollowUpdates(ctx, uid, filter.Types, int(req.Msg.GetLimit()))
 	if err != nil {
 		return nil, mapErr(ctx, err)
 	}
-	items := make([]*libraryv1.FollowUpdate, 0, len(rows))
-	for _, u := range rows {
+	items := make([]*libraryv1.FollowUpdate, 0, len(updates.Items))
+	for _, u := range updates.Items {
 		items = append(items, &libraryv1.FollowUpdate{
 			Media:          &libraryv1.MediaRef{MediaType: u.Media.MediaType, MediaId: u.Media.MediaID},
 			WatchedEpisode: u.Watched, LatestEpisode: u.Latest, NewEpisodes: u.NewCount,
 			LatestAt: tsOrNil(u.LatestAt), WatchedUnknown: u.WatchedUnknown,
 		})
 	}
-	return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: items}), nil
+	return connect.NewResponse(&libraryv1.ListFollowUpdatesResponse{Items: items, FailedMediaTypes: updates.FailedTypes}), nil
 }
 
 // ---- 片单 ----
@@ -152,15 +152,15 @@ func (a *API) ListCollections(ctx context.Context, req *connect.Request[libraryv
 	if m := req.Msg.GetContainsMedia(); m != nil {
 		contains = &MediaRef{MediaType: m.GetMediaType(), MediaID: m.GetMediaId()}
 	}
-	rows, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain(), filter.Types, contains)
+	list, err := a.svc.ListCollections(ctx, uid, req.Msg.GetDomain(), filter.Types, contains)
 	if err != nil {
 		return nil, mapErr(ctx, err)
 	}
-	items := make([]*libraryv1.Collection, 0, len(rows))
-	for i := range rows {
-		items = append(items, collectionToProto(&rows[i]))
+	items := make([]*libraryv1.Collection, 0, len(list.Items))
+	for i := range list.Items {
+		items = append(items, collectionToProto(&list.Items[i]))
 	}
-	return connect.NewResponse(&libraryv1.ListCollectionsResponse{Items: items}), nil
+	return connect.NewResponse(&libraryv1.ListCollectionsResponse{Items: items, FailedAutoKeys: list.FailedAutoKeys}), nil
 }
 
 func (a *API) CreateCollection(ctx context.Context, req *connect.Request[libraryv1.CreateCollectionRequest]) (*connect.Response[libraryv1.CreateCollectionResponse], error) {

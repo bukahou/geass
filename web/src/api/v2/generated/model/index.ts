@@ -197,6 +197,8 @@ export * from './mediaCardPage';
 export * from './mediaDetail';
 export * from './mediaRef';
 export * from './mediaType';
+export * from './missingKind';
+export * from './missingPart';
 export * from './myMediaState';
 export * from './nameCount';
 export * from './playbackRef';

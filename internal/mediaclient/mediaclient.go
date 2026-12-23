@@ -21,6 +21,7 @@ package mediaclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -61,6 +62,9 @@ type MediaInfo struct {
 	// 哪类型给哪几项由 cardmeta 决定, 与网关浏览卡片同一出处 —— ⛔ 不在这里挑字段。
 	Meta cardmeta.Meta
 }
+
+// ErrUnsupportedMediaType 这个类型没有对应的 media 服务 —— 没有东西可取, 重试也不会有 (不是「这次没取到」)。
+var ErrUnsupportedMediaType = errors.New("不支持的 mediaType")
 
 // MediaClient 是按 mediaType 路由到各 media subservice 的统一门面。
 type MediaClient interface {
@@ -119,7 +123,7 @@ func (c *mediaClient) BatchGetByType(ctx context.Context, mediaType string, ids 
 	case "voice":
 		return c.batchGetVoice(ctx, ids)
 	default:
-		return nil, fmt.Errorf("不支持的 mediaType: %s", mediaType)
+		return nil, fmt.Errorf("%w: %s", ErrUnsupportedMediaType, mediaType)
 	}
 }
 

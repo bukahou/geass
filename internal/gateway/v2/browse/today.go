@@ -111,7 +111,7 @@ func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64, fails *sh
 		c := pool[(seed+i)%n]
 		total, err := c.count(ctx)
 		if err != nil {
-			fails.Add(ctx, "browse.today.count", err, "media_type", string(c.typ))
+			fails.AddSilent(ctx, "browse.today.count", err, "media_type", string(c.typ))
 			continue
 		}
 		if total <= 0 {
@@ -120,7 +120,7 @@ func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64, fails *sh
 		idx := int64(seed % uint64(total))
 		card, ok, err := c.pick(ctx, idx)
 		if err != nil {
-			fails.Add(ctx, "browse.today.pick", err, "media_type", string(c.typ))
+			fails.AddSilent(ctx, "browse.today.pick", err, "media_type", string(c.typ))
 			continue
 		}
 		if !ok {

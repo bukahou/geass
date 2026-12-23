@@ -129,7 +129,11 @@ message ListFollowUpdatesRequest {
   // 类型集合过滤, 语义同 ListFollowsRequest.media_types (空 = 全部)
   repeated string media_types = 2;
 }
-message ListFollowUpdatesResponse { repeated FollowUpdate items = 1; }
+message ListFollowUpdatesResponse {
+  repeated FollowUpdate items = 1;
+  // 这次没取到最新集数的类型: items 里没有它们, 但不等于它们没有更新。都取到时为空。
+  repeated string failed_media_types = 2;
+}
 
 // ---- 片单 ----
 
@@ -172,7 +176,11 @@ message ListCollectionsRequest {
   // ⚠️ 它的类型必须落在 media_types 之内 (media_types 非空时): 列表不算的类型, 归属也不回答 ⇒ invalid_argument。
   MediaRef contains_media = 3;
 }
-message ListCollectionsResponse { repeated Collection items = 1; }
+message ListCollectionsResponse {
+  repeated Collection items = 1;
+  // 这次没算出来的内置片单 (auto_key): items 里没有它们, 但它们存在。都算出来时为空。
+  repeated string failed_auto_keys = 2;
+}
 
 message CreateCollectionRequest { string name = 1; }
 message CreateCollectionResponse { Collection collection = 1; }

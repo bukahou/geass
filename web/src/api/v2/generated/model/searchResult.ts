@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { ActressCount } from './actressCount';
+import type { MissingPart } from './missingPart';
 import type { SearchGroup } from './searchGroup';
 
 export interface SearchResult {
@@ -20,4 +21,6 @@ export interface SearchResult {
      * (最多 20 位, count DESC, name ASC)。点一个: by-facet (mediaType=av&field=actress&value=<name>)。没有命中省略。
      */
   actresses?: ActressCount[];
+  /** 没搜成的组 (不是「没有结果」); 都搜成时省略 */
+  missing?: MissingPart[];
 }

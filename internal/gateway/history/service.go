@@ -7,6 +7,7 @@ import (
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	"github.com/bukahou/geass/internal/gateway/client"
+	v2shared "github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
 type Service struct {
@@ -20,6 +21,18 @@ func NewService(hist historyv1connect.HistoryServiceClient) *Service {
 func (s *Service) List(ctx context.Context, mediaType string, mediaTypes []string, page, pageSize int32) (*historyv1.Page, error) {
 	resp, err := s.hist.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{MediaType: mediaType, MediaTypes: mediaTypes, Page: page, PageSize: pageSize}))
 	if err != nil {
+		return nil, err
+	}
+	// 整页一部的作品信息都没取到 → 报错, ⛔ 不给一页没有标题的条目; 只缺一部分时照旧返回
+	items, fetched := resp.Msg.GetPage().GetItems(), 0
+	for _, it := range items {
+		if it.GetMediaInfo() != nil {
+			fetched++
+		}
+	}
+	var fails v2shared.Failures
+	v2shared.AddUnfetched(ctx, &fails, "v1.history.list", items)
+	if err := fails.ErrIfEmpty(fetched); err != nil {
 		return nil, err
 	}
 	return resp.Msg.Page, nil

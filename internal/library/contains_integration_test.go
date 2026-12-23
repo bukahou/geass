@@ -86,7 +86,7 @@ func Test落库_片单归属与collection_items一致(t *testing.T) {
 	add(other, othersColl, "anime", target)
 
 	public := []string{"anime", "drama", "movie", "album"}
-	got, err := svc.ListCollections(ctx, me, "", public, &MediaRef{MediaType: "anime", MediaID: target})
+	got, err := collectionsIn(svc.ListCollections(ctx, me, "", public, &MediaRef{MediaType: "anime", MediaID: target}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func Test落库_片单归属与collection_items一致(t *testing.T) {
 	}
 
 	// 不带归属查询: 一个都不带 containsMedia
-	plain, err := svc.ListCollections(ctx, me, "", public, nil)
+	plain, err := collectionsIn(svc.ListCollections(ctx, me, "", public, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

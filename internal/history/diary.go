@@ -45,6 +45,8 @@ type DiaryEntryView struct {
 	Seconds     int
 	StartedAt   string
 	Info        *client.MediaInfo
+	// InfoFailed Info 缺失是因为这次没取到 (⛔ 不是作品已经不在库里)。
+	InfoFailed bool
 }
 
 // DiarySummaryView 月度小结。
@@ -114,25 +116,24 @@ func (s *service) DiaryByMonth(ctx context.Context, userID binuuid.ID, month, tz
 	}
 
 	byDate := map[string][]DiaryEntryView{}
-	byType := map[string][]int64{}
+	refs := make([]client.MediaRef, 0, len(entries))
 	for _, e := range entries {
 		byDate[e.Date] = append(byDate[e.Date], DiaryEntryView{
 			MediaType: e.MediaType, MediaID: e.MediaID,
 			EpisodeFrom: e.EpisodeFrom, EpisodeTo: e.EpisodeTo,
 			Seconds: e.Seconds, StartedAt: e.StartedAt,
 		})
-		byType[e.MediaType] = append(byType[e.MediaType], e.MediaID)
+		refs = append(refs, client.MediaRef{MediaType: e.MediaType, MediaID: e.MediaID})
 	}
 
-	// ⚠️ enrich 失败【整体降级】为不带 media_info, ⛔ 不让日记读不出来。
-	info := s.enrichRefs(ctx, byType)
+	// ⚠️ 某一类取失败时这一类的条目不带作品信息, ⛔ 不让日记读不出来:
+	// 日记的正文 (哪天看了什么、多久) 来自 watch_log, 不该因为 media 服务不可用而看不见。
+	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "history.diary")
 	out := make([]DiaryDayView, 0, len(days))
 	for _, d := range days {
 		es := byDate[d.Date]
 		for i := range es {
-			if m, ok := info[es[i].MediaType]; ok {
-				es[i].Info = m[es[i].MediaID]
-			}
+			es[i].Info, es[i].InfoFailed = infos.Find(es[i].MediaType, es[i].MediaID)
 		}
 		out = append(out, DiaryDayView{
 			Date: d.Date, Episodes: d.Episodes, Seconds: d.Seconds, Entries: es,
@@ -268,26 +269,6 @@ func itoa(v int64) string {
 		return "-" + string(b)
 	}
 	return string(b)
-}
-
-// enrichRefs 按类型批量取标题与封面。
-//
-// ⚠️ 单类型失败【跳过该类型】而不是整体失败 —— 日记的正文 (你看了什么)
-// 来自 watch_log, 它不该因为 media 服务不可用而看不见。
-func (s *service) enrichRefs(ctx context.Context, byType map[string][]int64) map[string]map[int64]*client.MediaInfo {
-	out := map[string]map[int64]*client.MediaInfo{}
-	if s.mediaClient == nil {
-		return out
-	}
-	for mt, ids := range byType {
-		infos, err := s.mediaClient.BatchGetByType(ctx, mt, ids)
-		if err != nil {
-			slog.WarnContext(ctx, "日记拼作品信息失败, 该类型的条目不带作品信息", "media_type", mt, "count", len(ids), "err", err)
-			continue
-		}
-		out[mt] = infos
-	}
-	return out
 }
 
 var _ = context.Background

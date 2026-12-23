@@ -721,6 +721,33 @@ func (e MediaType) Valid() bool {
 	}
 }
 
+// Defines values for MissingKind.
+const (
+	MissingKindActresses   MissingKind = "actresses"
+	MissingKindCollections MissingKind = "collections"
+	MissingKindItems       MissingKind = "items"
+	MissingKindMediaType   MissingKind = "mediaType"
+	MissingKindUnspecified MissingKind = "unspecified"
+)
+
+// Valid indicates whether the value is a known member of the MissingKind enum.
+func (e MissingKind) Valid() bool {
+	switch e {
+	case MissingKindActresses:
+		return true
+	case MissingKindCollections:
+		return true
+	case MissingKindItems:
+		return true
+	case MissingKindMediaType:
+		return true
+	case MissingKindUnspecified:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Season.
 const (
 	SeasonAutumn Season = "autumn"
@@ -2954,7 +2981,10 @@ type CollectionAutoKey string
 type CollectionDetail struct {
 	Collection Collection  `json:"collection"`
 	Items      []MediaCard `json:"items"`
-	NextCursor *string     `json:"nextCursor,omitempty"`
+
+	// Missing 这一页没取到的作品; 都取到时省略。没取到的不在 items 里
+	Missing    *[]MissingPart `json:"missing,omitempty"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // CollectionKind Collection.kind: manual = 用户自建片单; auto = 内置片单 (见 CollectionAutoKey)
@@ -3528,6 +3558,9 @@ type FeaturedList struct {
 
 // LibraryOverview defines model for LibraryOverview.
 type LibraryOverview struct {
+	// Missing 没取到的段 (不是「这一类没有作品」); 都取到时省略
+	Missing *[]MissingPart `json:"missing,omitempty"`
+
 	// PrivateYears 私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av → uraanime → threed) 各年份的作品数, 没有 since (从最早有作品的年份逐年画)。
 	// clip 发布日不可靠、voice 没有发布日, 不进来。
 	// 无 content:adult 时省略 (与私密的 section 同一规矩); 某一类取不到时整张省略。
@@ -3803,6 +3836,9 @@ type MediaCard struct {
 type MediaCardPage struct {
 	Items []MediaCard `json:"items"`
 
+	// Missing 这一页没取到的作品 (目前 /me/favorites、/me/follows 会给); 都取到时省略。没取到的不在 items 里
+	Missing *[]MissingPart `json:"missing,omitempty"`
+
 	// NextCursor 没有下一页时【省略】本字段
 	NextCursor *string `json:"nextCursor,omitempty"`
 
@@ -3984,6 +4020,79 @@ type MediaRef struct {
 // 要不要给音乐加进度语义是一个未决的产品问题。
 type MediaType string
 
+// MissingKind 没取到的是哪一种块:
+//   - mediaType: 一整类没取到 (带 mediaType)
+//   - items: 这一页里有几部作品没取到 (带 mediaType 与 count)
+//   - actresses: 搜索的「主演」那一组
+//   - collections: 有几个内置片单没算出来 (带 count)
+//   - unspecified: 有一部分内容没取到, 说不出是哪一块
+type MissingKind string
+
+// MissingPart 这次响应里【没取到】的一块。⭐ 出现 missing 的响应都用这一个结构。
+// ⭐ 没取到 ≠ 没有: 作品已从片库删掉、这一类本来就没有内容, 都不在这里。
+// ⭐ 都取到时 missing 整个字段省略; 一块内容都没取到时回错误, 不回空列表。
+// 客户端: 照常显示取到的内容, 在这一块里提示一句并给重试 (同一个请求再发一次);
+// 不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数。
+type MissingPart struct {
+	// Count kind = items: 几部; kind = collections: 几个
+	Count *int `json:"count,omitempty"`
+
+	// Kind 没取到的是哪一种块:
+	//   - mediaType: 一整类没取到 (带 mediaType)
+	//   - items: 这一页里有几部作品没取到 (带 mediaType 与 count)
+	//   - actresses: 搜索的「主演」那一组
+	//   - collections: 有几个内置片单没算出来 (带 count)
+	//   - unspecified: 有一部分内容没取到, 说不出是哪一块
+	Kind MissingKind `json:"kind"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType *MediaType `json:"mediaType,omitempty"`
+}
+
 // MyMediaState 我与这部作品的关系。⚠️ 整个字段【可能缺失】—— 各块下游调用失败就省略那一块,
 // 全都取不到时整个省略, 详情照常返回。⛔ 不要发一个"进度 0 / 未收藏"的默认值:
 // 那会把"查不到"显示成"没看过", 而两者对用户是不同的事实。
@@ -4052,8 +4161,8 @@ type NameCount struct {
 }
 
 // PlayState 一条"我看过什么、看到哪"的记录。
-// ⚠️ card 可能缺失 —— 下游 enrich 时调 media 失败会降级成 null,
-// 此时客户端应跳过这一条而不是渲染一张空卡。
+// ⚠️ card 可能缺失 —— 作品已从片库删掉, 或者这次没取到作品信息 (后一种列在这一页的 missing 里)。
+// 两种都应跳过这一条而不是渲染一张空卡。
 type PlayState struct {
 	// Card ⭐ 一张卡走天下 —— v2 里所有"列表里的一项"都是它, 不分类型。
 	// 类型特有的信息作为可选字段, 没有就省略 (⛔ 不发 null)。
@@ -4118,8 +4227,11 @@ type PlayState struct {
 
 // PlayStatePage defines model for PlayStatePage.
 type PlayStatePage struct {
-	Items      []PlayState `json:"items"`
-	NextCursor *string     `json:"nextCursor,omitempty"`
+	Items []PlayState `json:"items"`
+
+	// Missing 这一页没取到作品信息的条目 (它们仍在 items 里, 只是没有 card); 都取到时省略
+	Missing    *[]MissingPart `json:"missing,omitempty"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // PlaybackRef defines model for PlaybackRef.
@@ -4362,6 +4474,9 @@ type SearchResult struct {
 
 	// Groups 无结果的类型【整组不出现】
 	Groups []SearchGroup `json:"groups"`
+
+	// Missing 没搜成的组 (不是「没有结果」); 都搜成时省略
+	Missing *[]MissingPart `json:"missing,omitempty"`
 }
 
 // Season defines model for Season.
@@ -13717,6 +13832,9 @@ type ListCollectionsResponseObject interface {
 
 type ListCollections200JSONResponse struct {
 	Items []Collection `json:"items"`
+
+	// Missing 没算出来的内置片单; 都算出来时省略
+	Missing *[]MissingPart `json:"missing,omitempty"`
 }
 
 func (response ListCollections200JSONResponse) VisitListCollectionsResponse(w http.ResponseWriter) error {
@@ -14159,6 +14277,9 @@ type GetDiaryResponseObject interface {
 
 type GetDiary200JSONResponse struct {
 	Days []DiaryDay `json:"days"`
+
+	// Missing 这个月没取到作品信息的作品 (条目仍在, 只是没有 card); 都取到时省略
+	Missing *[]MissingPart `json:"missing,omitempty"`
 }
 
 func (response GetDiary200JSONResponse) VisitGetDiaryResponse(w http.ResponseWriter) error {
@@ -15001,6 +15122,9 @@ type ListUpdatesResponseObject interface {
 
 type ListUpdates200JSONResponse struct {
 	Items []UpdateItem `json:"items"`
+
+	// Missing 没取到的 (不是「没有更新」); 都取到时省略
+	Missing *[]MissingPart `json:"missing,omitempty"`
 }
 
 func (response ListUpdates200JSONResponse) VisitListUpdatesResponse(w http.ResponseWriter) error {

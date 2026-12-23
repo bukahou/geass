@@ -14,8 +14,8 @@ import type { MediaType } from './mediaType';
 
 /**
  * 一条"我看过什么、看到哪"的记录。
- * ⚠️ card 可能缺失 —— 下游 enrich 时调 media 失败会降级成 null,
- * 此时客户端应跳过这一条而不是渲染一张空卡。
+ * ⚠️ card 可能缺失 —— 作品已从片库删掉, 或者这次没取到作品信息 (后一种列在这一页的 missing 里)。
+ * 两种都应跳过这一条而不是渲染一张空卡。
  */
 export interface PlayState {
   mediaType: MediaType;

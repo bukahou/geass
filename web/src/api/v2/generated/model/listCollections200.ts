@@ -10,7 +10,10 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { Collection } from './collection';
+import type { MissingPart } from './missingPart';
 
 export type ListCollections200 = {
   items: Collection[];
+  /** 没算出来的内置片单; 都算出来时省略 */
+  missing?: MissingPart[];
 };
