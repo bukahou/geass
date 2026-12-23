@@ -197,8 +197,10 @@ func run() int {
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先设安全响应头 (下面任何一层回的响应都带), 再限量 (请求体上限 + 每请求时限), 再进 CORS 与验签
-	limits := middleware.NewRequestLimits(cfg.MaxRequestBody, cfg.RequestTimeout)
-	slog.Info("请求限量已装配", "max_request_body", cfg.MaxRequestBody, "request_timeout", cfg.RequestTimeout.String())
+	limits := middleware.NewRequestLimits(middleware.BodyLimits{
+		Ordinary: cfg.MaxRequestBody, Admin: cfg.MaxAdminRequestBody, AdminPrefixes: cfg.RESTAdminPrefixList(),
+	}, cfg.RequestTimeout)
+	slog.Info("请求限量已装配", "max_request_body", cfg.MaxRequestBody, "max_admin_request_body", cfg.MaxAdminRequestBody, "request_timeout", cfg.RequestTimeout.String())
 
 	if err := server.Run(
 		context.Background(),

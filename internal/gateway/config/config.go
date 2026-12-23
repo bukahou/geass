@@ -173,8 +173,10 @@ type Config struct {
 	// 默认关: 没设的部署里这些路径都是 404。只有测试环境才设 true。
 	TestRoutesEnabled bool `env:"GEASS_GATEWAY_TEST_ROUTES_ENABLED" envDefault:"false"`
 
-	// MaxRequestBody 网关接受的请求体上限 (字节)。契约里没有上传类接口, 1 MiB 远大于任何 JSON 请求。
-	MaxRequestBody int64 `env:"GEASS_GATEWAY_MAX_REQUEST_BODY" envDefault:"1048576"`
+	// 请求体上限 (字节), 契约里没有上传类接口。普通接口按填满的组合筛选定 (见 body_limits_test.go);
+	// 后台接口 (RESTAdminPrefixes 之下) 改简介时一次带着原文与新文, 另给一档。
+	MaxRequestBody      int64 `env:"GEASS_GATEWAY_MAX_REQUEST_BODY" envDefault:"16384"`
+	MaxAdminRequestBody int64 `env:"GEASS_GATEWAY_MAX_ADMIN_REQUEST_BODY" envDefault:"1048576"`
 
 	// RequestTimeout 每个请求的处理时限: 到点取消下游 RPC 与数据库调用。
 	RequestTimeout time.Duration `env:"GEASS_GATEWAY_REQUEST_TIMEOUT" envDefault:"30s"`
@@ -193,8 +195,8 @@ func LoadConfig() (Config, error) {
 		return cfg, fmt.Errorf("解析 gateway 配置失败: %w", err)
 	}
 	// 限量配成 0 或负数等于关掉保护, ⛔ 不静默接受
-	if cfg.MaxRequestBody <= 0 || cfg.RequestTimeout <= 0 {
-		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
+	if cfg.MaxRequestBody <= 0 || cfg.MaxAdminRequestBody <= 0 || cfg.RequestTimeout <= 0 {
+		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_MAX_ADMIN_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
 	}
 	if cfg.SearchPerMinute <= 0 || cfg.SearchBurst <= 0 {
 		return cfg, fmt.Errorf("GEASS_GATEWAY_SEARCH_PER_MINUTE / GEASS_GATEWAY_SEARCH_BURST 必须为正数")

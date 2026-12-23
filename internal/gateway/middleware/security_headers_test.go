@@ -23,7 +23,7 @@ func Test安全响应头_每种响应都带(t *testing.T) {
 	auth := NewRESTAuth(stubAuth{}, stubPerms{}, nil, []string{"/api/open"}, nil, []string{"/api/admin"}, nil)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", NewCORS([]string{allowedOrigin})(auth.Handler(api)))
-	gateway := SecurityHeaders(NewRequestLimits(10, time.Second)(mux))
+	gateway := SecurityHeaders(NewRequestLimits(BodyLimits{Ordinary: 10, Admin: 10}, time.Second)(mux))
 
 	want := map[string]string{
 		"X-Content-Type-Options": "nosniff",
