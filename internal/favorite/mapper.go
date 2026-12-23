@@ -17,12 +17,13 @@ func favoriteViewToProto(v *FavoriteView) *favoritev1.FavoriteItem {
 	}
 
 	return &favoritev1.FavoriteItem{
-		Id:        v.ID,
-		UserId:    v.UserID.String(),
-		MediaType: v.MediaType,
-		MediaId:   v.MediaID,
-		CreatedAt: timestampOrNil(v.CreatedAt),
-		MediaInfo: mediaInfoToProto(v.MediaInfo),
+		Id:              v.ID,
+		UserId:          v.UserID.String(),
+		MediaType:       v.MediaType,
+		MediaId:         v.MediaID,
+		CreatedAt:       timestampOrNil(v.CreatedAt),
+		MediaInfo:       mediaInfoToProto(v.MediaInfo),
+		MediaInfoFailed: v.MediaInfoFailed,
 	}
 }
 

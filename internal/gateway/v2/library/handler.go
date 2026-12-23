@@ -45,10 +45,10 @@ func NewHandler(lib libraryv1connect.LibraryServiceClient, media *client.MediaCl
 // 一个片单几十项就是几十次往返。
 // ⚠️ 取不到的坐标【跳过】: 作品被删了而片单里还留着引用是正常的,
 // ⛔ 不能让整个片单打不开。但一张都补不出、且有类是取失败的 → 返回那次失败:
-// 「里面有东西, 只是没取到」⛔ 不答成空列表 (见 shared.Failures)。
-func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) ([]api.MediaCard, error) {
+// 「里面有东西, 只是没取到」⛔ 不答成空列表 (见 shared.Failures); 只补不出一部分时 missing 说明缺几部。
+func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) (cards []api.MediaCard, missing *[]api.MissingPart, err error) {
 	if len(refs) == 0 {
-		return []api.MediaCard{}, nil
+		return []api.MediaCard{}, nil, nil
 	}
 	var fails shared.Failures
 	idx := h.indexCards(ctx, refs, &fails)
@@ -59,9 +59,9 @@ func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) ([
 		}
 	}
 	if err := fails.ErrIfEmpty(len(out)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return out, nil
+	return out, fails.Missing(), nil
 }
 
 // cardIndex 按【类型 + 编号】索引补好的卡片 —— 给"每个坐标要配回自己那张卡"的调用方用。
@@ -92,7 +92,7 @@ func (h *Handler) indexCards(ctx context.Context, refs []*libraryv1.MediaRef, fa
 			defer wg.Done()
 			cards, err := h.fetchCards(ctx, mt, ids)
 			if err != nil {
-				fails.Add(ctx, "library.cards", err, "media_type", mt, "count", len(ids))
+				fails.AddItems(ctx, "library.cards", shared.ContractMediaType(mt), len(ids), err)
 				return
 			}
 			if len(cards) == 0 {

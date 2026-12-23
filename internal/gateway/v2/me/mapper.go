@@ -79,7 +79,7 @@ func playStateOf(it *historyv1.HistoryItem) (api.PlayState, bool) {
 		t := ts.AsTime()
 		s.PlayedAt = &t
 	}
-	// ⚠️ card 可能缺失: 下游 enrich 调 media 失败时 media_info 为 null (刻意降级)。
+	// ⚠️ card 可能缺失: 作品已经不在库里, 或下游这次没取到作品信息 (后一种由这一页的 missing 说明)。
 	// ⛔ 此时不要伪造一张标题为空的卡 —— 契约里 card 是可选的, 客户端跳过该条。
 	if info := it.GetMediaInfo(); info != nil {
 		c := shared.CardFromHistoryInfo(mt, info.GetId(), info)
@@ -103,7 +103,7 @@ func cardFromFavorite(it *favoritev1.FavoriteItem) (api.MediaCard, bool) {
 	}
 	info := it.GetMediaInfo()
 	if info == nil {
-		// 降级: 至少把类型与 id 给出去, 客户端仍能跳详情。
+		// 作品已经不在库里: 只给类型与 id (这次没取到的在 ListFavorites 里就跳过了, 走不到这里)。
 		return api.MediaCard{MediaType: mt, MediaId: it.GetMediaId()}, true
 	}
 	// ⚠️ mediaId 取【关系表里的 media_id】而不是 MediaInfo.id: enrich 失败或

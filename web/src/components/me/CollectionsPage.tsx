@@ -12,34 +12,45 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useTranslations } from "next-intl";
 import { listCollections } from "@/api/v2/generated/me/me";
-import type { Collection } from "@/api/v2/generated/model";
-import { Badge, SectionEmpty, SectionFailure, SIZES, hueOf, imageAttrs, useSection, type SectionState } from "@/components/desk";
+import type { Collection, MissingPart } from "@/api/v2/generated/model";
+import { Badge, MissingNote, SectionEmpty, SectionFailure, SIZES, countWithMissing, hueOf, imageAttrs, useSection, type Refilled, type SectionState } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { useMeHero } from "./meHero";
 import { jstDay } from "./format";
 import s from "./Collections.module.css";
 
 type Domain = "video" | "music";
+type CollectionsData = { items: Collection[]; missing?: MissingPart[] };
+
+async function loadCollections(domain: Domain): Promise<CollectionsData> {
+  const r = await listCollections({ domain });
+  return { items: r?.items ?? [], missing: r?.missing };
+}
 
 export function CollectionsPage() {
   const t = useTranslations("me");
-  const video = useSection(async () => (await listCollections({ domain: "video" }))?.items ?? []);
-  const music = useSection(async () => (await listCollections({ domain: "music" }))?.items ?? []);
-  const both = video.state.status === "loaded" && music.state.status === "loaded" ? [...video.state.data, ...music.state.data] : null;
+  const video = useSection(() => loadCollections("video"));
+  const music = useSection(() => loadCollections("music"));
+  const both = video.state.status === "loaded" && music.state.status === "loaded" ? [...video.state.data.items, ...music.state.data.items] : null;
   // 底图: 视频片单里第一张有预览的 (优先手建的: 内置的「在追 / 收藏」与别的页重复)
-  const videos = video.state.status === "loaded" ? video.state.data : [];
+  const videos = video.state.status === "loaded" ? video.state.data.items : [];
   const lead = videos.find((c) => c.kind === "manual" && c.previewCards?.length) ?? videos.find((c) => c.previewCards?.length);
-  useMeHero({ count: both ? t("nLists", { n: both.length }) : undefined, feature: lead?.previewCards?.[0] ?? null });
   // ⭐ 视频片单与音乐歌单排在同一个网格里 (视频在前), 不分段; 哪一边取失败只在下面说那一边、只重试那一边
-  const parts: { domain: Domain; state: SectionState<Collection[]>; reload: () => void }[] = [
-    { domain: "video", state: video.state, reload: video.reload },
-    { domain: "music", state: music.state, reload: music.reload },
+  const parts: { domain: Domain; state: SectionState<CollectionsData>; reload: () => void; refill: () => Promise<Refilled> }[] = [
+    { domain: "video", ...video },
+    { domain: "music", ...music },
   ];
-  const items = parts.flatMap((x) => (x.state.status === "loaded" ? x.state.data.map((c) => ({ c, domain: x.domain })) : []));
+  const missing = parts.flatMap((x) => (x.state.status === "loaded" ? (x.state.data.missing ?? []) : []));
+  const total = both ? countWithMissing(both.length, missing) : undefined;
+  useMeHero({ count: total !== undefined ? t("nLists", { n: total }) : undefined, feature: lead?.previewCards?.[0] ?? null });
+  const items = parts.flatMap((x) => (x.state.status === "loaded" ? x.state.data.items.map((c) => ({ c, domain: x.domain })) : []));
   const loading = parts.some((x) => x.state.status === "loading");
   const failed = parts.filter((x) => x.state.status === "failed");
   return (
     <div className={s.list}>
+      {parts.map((x) => (
+        <MissingNote key={x.domain} parts={x.state.status === "loaded" ? x.state.data.missing : undefined} onRetry={x.refill} />
+      ))}
       {items.length > 0 && (
         <ul className={s.grid}>
           {items.map(({ c, domain }) => (

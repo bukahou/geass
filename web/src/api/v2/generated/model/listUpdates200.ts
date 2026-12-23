@@ -9,8 +9,11 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { MissingPart } from './missingPart';
 import type { UpdateItem } from './updateItem';
 
 export type ListUpdates200 = {
   items: UpdateItem[];
+  /** 没取到的 (不是「没有更新」); 都取到时省略 */
+  missing?: MissingPart[];
 };

@@ -89,6 +89,20 @@ type FollowUpdate struct {
 	WatchedUnknown bool
 }
 
+// FollowUpdates 「更新了」的一次回答。
+type FollowUpdates struct {
+	Items []FollowUpdate
+	// FailedTypes 这次没取到最新集数的类型: Items 里没有它们, ⛔ 不等于它们没有更新。
+	FailedTypes []string
+}
+
+// CollectionList 片单列表的一次回答。
+type CollectionList struct {
+	Items []CollectionView
+	// FailedAutoKeys 这次没算出来的内置片单: Items 里没有它们, 但它们存在。
+	FailedAutoKeys []string
+}
+
 // Service 是 library 的业务层。
 type Service interface {
 	Follow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
@@ -96,11 +110,11 @@ type Service interface {
 	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error)
 	CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error)
 	// ListFollowUpdates mediaTypes 为空 = 全部类型
-	ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error)
+	ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) (FollowUpdates, error)
 
 	// ListCollections domain = video / music (哪个页面); types = 内容领域的类型集合 (公开 / 私密, 空 = 不过滤);
 	// contains 非 nil 时同时回答各手建片单有没有收这部作品 (CollectionView.ContainsMedia)
-	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) ([]CollectionView, error)
+	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) (CollectionList, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
 	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, page, size int) (*CollectionView, []MediaRef, int64, error)
 	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error)
@@ -177,10 +191,10 @@ func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string
 //
 // ⚠️ 按类型分组批量查, ⛔ 不为每部作品各打一次 —— 一个人追几十部,
 // 那就是几十次往返。
-func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) ([]FollowUpdate, error) {
+func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) (FollowUpdates, error) {
 	all, err := s.repo.AllFollows(ctx, userID)
 	if err != nil {
-		return nil, err
+		return FollowUpdates{}, err
 	}
 	// ⭐ 领域过滤 (公开 / 私密): 追的番是几十量级, 全取后在内存里滤 —— 这里不分页, 不存在翻页不准的问题
 	allow := map[string]bool{}
@@ -197,13 +211,17 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	}
 
 	out := []FollowUpdate{}
-	var failed error // 某一类没取成的原因 (有几类时是其中一个)
+	var (
+		failed      error // 某一类没取成的原因 (有几类时是其中一个)
+		failedTypes []string
+	)
 	for mt, ids := range byType {
 		latest, err := s.episodes.LatestEpisodes(ctx, mt, ids)
 		if err != nil {
 			// ⚠️ 单类型失败 → 该类型没有更新可报, 其余照常 (⛔ 不让整个案头的"更新了"消失), 但要留痕。
 			slog.WarnContext(ctx, "「更新了」取最新集数失败, 该类型不报更新", "media_type", mt, "count", len(ids), "err", err)
 			failed = err
+			failedTypes = append(failedTypes, mt)
 			continue
 		}
 		seen := map[int64]int32{}
@@ -232,7 +250,7 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	}
 	// 一条更新都没有、而其中有类没取成: 不知道有没有, ⛔ 不答成「没有更新」
 	if len(out) == 0 && failed != nil {
-		return nil, fmt.Errorf("取最新集数失败: %w", failed)
+		return FollowUpdates{}, fmt.Errorf("取最新集数失败: %w", failed)
 	}
 	// ⚠️ 顺序固定: 已看集数已知的在前 (新集数多的在前), 未知的在后 (最新集号大的在前), 再按类型+id ——
 	// ⛔ 未知的那批新集数是按 0 算的, 不能让它决定排序; map 迭代顺序随机, 不排的话每次刷新顺序都不同。
@@ -254,7 +272,7 @@ func (s *service) ListFollowUpdates(ctx context.Context, userID binuuid.ID, medi
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}
-	return out, nil
+	return FollowUpdates{Items: out, FailedTypes: failedTypes}, nil
 }
 
 // ---- 片单 ----
@@ -272,16 +290,16 @@ var autoSpecs = []struct {
 	{AutoIDFavorites, AutoFavorites, "我的收藏"},
 }
 
-func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) ([]CollectionView, error) {
+func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) (CollectionList, error) {
 	if domain != "" && domain != DomainVideo && domain != DomainMusic {
 		domain = "" // ⚠️ 不认识的 domain 当"不过滤", ⛔ 不报错 —— 客户端版本不同步时不该整页失败
 	}
 	if err := validateContains(contains, types); err != nil {
-		return nil, err
+		return CollectionList{}, err
 	}
 	rows, err := s.repo.ListCollections(ctx, userID)
 	if err != nil {
-		return nil, err
+		return CollectionList{}, err
 	}
 	ids := make([]int64, 0, len(rows))
 	for _, c := range rows {
@@ -290,28 +308,30 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 	// ⭐ 计数与预览只算领域内的类型 (公开页上不出现私密封面, 数量也不把私密的算进去)
 	counts, err := s.repo.CountItems(ctx, ids, types)
 	if err != nil {
-		return nil, err
+		return CollectionList{}, err
 	}
 	previews, err := s.repo.PreviewItems(ctx, ids, 3, types)
 	if err != nil {
-		return nil, err
+		return CollectionList{}, err
 	}
 	// 有成员但一个都不在领域内的手建片单 = 这个领域里的"别人的片单", 整条不出现 (⛔ 不显示成「0 部」)
 	allCounts := counts
 	if len(types) > 0 {
 		if allCounts, err = s.repo.CountItems(ctx, ids, nil); err != nil {
-			return nil, err
+			return CollectionList{}, err
 		}
 	}
 	// ids 全部来自上面按 user_id 取出的片单 ⇒ 只在调用者自己的片单里查归属
 	var containing map[int64]bool
 	if contains != nil {
 		if containing, err = s.repo.CollectionsContaining(ctx, ids, contains.MediaType, contains.MediaID); err != nil {
-			return nil, err
+			return CollectionList{}, err
 		}
 	}
 
 	out := []CollectionView{}
+	var failedAutoKeys []string
+	listed := domain == "" || domain == DomainVideo // 内置片单属于视频, 只看音乐歌单时不列
 	// ⭐ 内置片单排最前 —— 它们是"我在追 / 我收藏的", 使用频率远高于手建的。
 	for _, spec := range autoSpecs {
 		v, err := s.autoView(ctx, userID, spec.id, spec.key, spec.name, types)
@@ -319,11 +339,14 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 			continue // 这里没有这个内置片单 (收藏来源未装配)
 		}
 		if err != nil {
-			// 算不出来就不显示这一条, ⛔ 不让整页失败
+			// 算不出来就缺这一条 (告诉调用方是哪个), ⛔ 不让整页失败
 			slog.WarnContext(ctx, "算内置片单失败, 列表里缺这一条", "auto_key", spec.key, "err", err)
+			if listed {
+				failedAutoKeys = append(failedAutoKeys, spec.key)
+			}
 			continue
 		}
-		if domain == "" || domain == DomainVideo {
+		if listed {
 			out = append(out, *v)
 		}
 	}
@@ -342,7 +365,7 @@ func (s *service) ListCollections(ctx context.Context, userID binuuid.ID, domain
 		}
 		out = append(out, v)
 	}
-	return out, nil
+	return CollectionList{Items: out, FailedAutoKeys: failedAutoKeys}, nil
 }
 
 // validateContains 查归属的作品: 类型在白名单、id 为正, 且类型落在这次的类型集合里 (集合非空时)。

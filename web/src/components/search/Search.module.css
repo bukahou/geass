@@ -32,3 +32,4 @@
 /* 私密搜索的「主演」: 段头已在 ShelfRow 里, 这里不再出小标题 */
 .hits { margin: 0; }
 .hitsHead { display: none; }
+.missing { margin: 24px 0 0; }

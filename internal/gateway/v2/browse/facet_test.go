@@ -97,7 +97,7 @@ func Test门禁_成人类型清单不缺项(t *testing.T) {
 // "你一部都没在追", 那是【错误信息】而不是缺失; 未登录与"没追过"在 UI 上是两回事。
 func Test片库目录_追番数取不到时省略而非零(t *testing.T) {
 	h := &Handler{} // lib 为 nil ⇒ 问不出来
-	follows, updates := h.followCounts(context.Background())
+	follows, updates, _ := h.followCounts(context.Background())
 	if follows != nil || updates != nil {
 		t.Fatalf("问不出来时应返回 nil (调用方据此省略字段), 实际 %v / %v", follows, updates)
 	}

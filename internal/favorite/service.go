@@ -14,6 +14,8 @@ import (
 type FavoriteView struct {
 	*Favorite
 	MediaInfo *client.MediaInfo
+	// MediaInfoFailed MediaInfo 缺失是因为这次没取到 (⛔ 不是作品已经不在库里)。
+	MediaInfoFailed bool
 }
 
 // Page 是分页列表的统一返回结构。
@@ -215,7 +217,8 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*Favorite) ([
 	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "favorite.list")
 	views := make([]*FavoriteView, len(items))
 	for i, f := range items {
-		views[i] = &FavoriteView{Favorite: f, MediaInfo: infos[f.MediaType][f.MediaID]}
+		info, failed := infos.Find(f.MediaType, f.MediaID)
+		views[i] = &FavoriteView{Favorite: f, MediaInfo: info, MediaInfoFailed: failed}
 	}
 	return views, nil
 }

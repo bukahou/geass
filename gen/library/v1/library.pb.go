@@ -1331,10 +1331,12 @@ func (x *ListFollowUpdatesRequest) GetMediaTypes() []string {
 }
 
 type ListFollowUpdatesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*FollowUpdate        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*FollowUpdate        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 这次没取到最新集数的类型: items 里没有它们, 但不等于它们没有更新。都取到时为空。
+	FailedMediaTypes []string `protobuf:"bytes,2,rep,name=failed_media_types,json=failedMediaTypes,proto3" json:"failed_media_types,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListFollowUpdatesResponse) Reset() {
@@ -1370,6 +1372,13 @@ func (*ListFollowUpdatesResponse) Descriptor() ([]byte, []int) {
 func (x *ListFollowUpdatesResponse) GetItems() []*FollowUpdate {
 	if x != nil {
 		return x.Items
+	}
+	return nil
+}
+
+func (x *ListFollowUpdatesResponse) GetFailedMediaTypes() []string {
+	if x != nil {
+		return x.FailedMediaTypes
 	}
 	return nil
 }
@@ -1546,10 +1555,12 @@ func (x *ListCollectionsRequest) GetContainsMedia() *MediaRef {
 }
 
 type ListCollectionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*Collection          `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*Collection          `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// 这次没算出来的内置片单 (auto_key): items 里没有它们, 但它们存在。都算出来时为空。
+	FailedAutoKeys []string `protobuf:"bytes,2,rep,name=failed_auto_keys,json=failedAutoKeys,proto3" json:"failed_auto_keys,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ListCollectionsResponse) Reset() {
@@ -1585,6 +1596,13 @@ func (*ListCollectionsResponse) Descriptor() ([]byte, []int) {
 func (x *ListCollectionsResponse) GetItems() []*Collection {
 	if x != nil {
 		return x.Items
+	}
+	return nil
+}
+
+func (x *ListCollectionsResponse) GetFailedAutoKeys() []string {
+	if x != nil {
+		return x.FailedAutoKeys
 	}
 	return nil
 }
@@ -3810,9 +3828,10 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x18ListFollowUpdatesRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +
-	"mediaTypes\"K\n" +
+	"mediaTypes\"y\n" +
 	"\x19ListFollowUpdatesResponse\x12.\n" +
-	"\x05items\x18\x01 \x03(\v2\x18.library.v1.FollowUpdateR\x05items\"\xeb\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x18.library.v1.FollowUpdateR\x05items\x12,\n" +
+	"\x12failed_media_types\x18\x02 \x03(\tR\x10failedMediaTypes\"\xeb\x02\n" +
 	"\n" +
 	"Collection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
@@ -3831,9 +3850,10 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x06domain\x18\x01 \x01(\tR\x06domain\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +
 	"mediaTypes\x12;\n" +
-	"\x0econtains_media\x18\x03 \x01(\v2\x14.library.v1.MediaRefR\rcontainsMedia\"G\n" +
+	"\x0econtains_media\x18\x03 \x01(\v2\x14.library.v1.MediaRefR\rcontainsMedia\"q\n" +
 	"\x17ListCollectionsResponse\x12,\n" +
-	"\x05items\x18\x01 \x03(\v2\x16.library.v1.CollectionR\x05items\"-\n" +
+	"\x05items\x18\x01 \x03(\v2\x16.library.v1.CollectionR\x05items\x12(\n" +
+	"\x10failed_auto_keys\x18\x02 \x03(\tR\x0efailedAutoKeys\"-\n" +
 	"\x17CreateCollectionRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"R\n" +
 	"\x18CreateCollectionResponse\x126\n" +

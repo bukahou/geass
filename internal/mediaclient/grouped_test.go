@@ -52,10 +52,15 @@ func TestBatchGetGrouped(t *testing.T) {
 	if len(c.calls) != 3 || len(ids) != 2 || ids[0] != 1 || ids[1] != 2 {
 		t.Fatalf("应每类一次调用且同类去重, 实际 %v", c.calls)
 	}
-	if got["anime"][2] == nil || got["drama"][7] == nil {
-		t.Fatalf("成功的类型应拼上作品信息, 实际 %v", got)
+	for _, w := range []struct {
+		ref          MediaRef
+		info, failed bool
+	}{{MediaRef{"anime", 2}, true, false}, {MediaRef{"drama", 7}, true, false}, {MediaRef{"anime", 99}, false, false}, {MediaRef{"av", 9}, false, true}} {
+		if info, failed := got.Find(w.ref.MediaType, w.ref.MediaID); (info != nil) != w.info || failed != w.failed {
+			t.Errorf("%v: 应为 有信息=%v 没取到=%v, 实际 %v / %v", w.ref, w.info, w.failed, info != nil, failed)
+		}
 	}
-	if _, ok := got["av"]; ok || rec.n != 1 {
-		t.Fatalf("失败的类型应缺省并记一条 WARN, 实际 av=%v warn=%d", got["av"], rec.n)
+	if rec.n != 1 {
+		t.Fatalf("失败的那一类应记一条 WARN, 实际 %d", rec.n)
 	}
 }

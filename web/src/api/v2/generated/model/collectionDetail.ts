@@ -11,9 +11,12 @@
  */
 import type { Collection } from './collection';
 import type { MediaCard } from './mediaCard';
+import type { MissingPart } from './missingPart';
 
 export interface CollectionDetail {
   collection: Collection;
   items: MediaCard[];
   nextCursor?: string;
+  /** 这一页没取到的作品; 都取到时省略。没取到的不在 items 里 */
+  missing?: MissingPart[];
 }

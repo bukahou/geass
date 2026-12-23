@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { MediaCard, MediaType } from "@/api/v2/generated/model";
-import { ASPECT, BlockSkeleton, SectionEmpty, SectionFailure, coverAspect, useInfiniteCards, type LoadPage } from "@/components/desk";
+import { ASPECT, BlockSkeleton, MissingNote, SectionEmpty, SectionFailure, countWithMissing, coverAspect, useInfiniteCards, type LoadPage } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
 import { workHref } from "@/components/shell/routes";
 import { useCardMarks } from "@/components/me/useCardMarks";
@@ -35,7 +35,7 @@ function gridClass(mediaType: MediaType, shape: CardShape = "poster", big?: bool
  * @param badgeFor 卡片左上角的中性角标 (来源 / 在追); 不给则无
  * @param highlightFor 卡片左上角的强调色角标 —— ⭐ 只给"正在进行"的事 (在追的「新 3 集」)
  * @param action 卡片上的操作 (如片单的「移出」); 拿到 hide() —— 成功后把这张卡从网格里拿掉, ⛔ 不整页重载
- * @param onTotal 全部翻完时报一次总张数 —— 给没有 total 字段的列表 (维度页); 没翻完不报, ⛔ 不报一个不准的数
+ * @param onTotal 全部翻完时报一次总张数 (没取到的也算在内) —— 给没有 total 字段的列表 (维度页); 没翻完不报, ⛔ 不报一个不准的数
  * @param subtitleFor 换一种副文案 (如「最新发布」把日期放第一段)
  * @param dividerBefore 在某张卡前插一行通栏分隔 (如「以下发布日期未知」)
  * @param shape 卡的样子 (缺省竖版卡)
@@ -73,7 +73,7 @@ export function PosterGrid({
   onFirst?: (card: MediaCard) => void;
 }) {
   const t = useTranslations("browse");
-  const { items: loaded, status, fetchNext } = useInfiniteCards(loadPage);
+  const { items: loaded, status, gaps, fetchNext } = useInfiniteCards(loadPage);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const keyOf = (c: MediaCard) => `${c.mediaType}-${c.mediaId}`;
   const items = hidden.size ? loaded.filter((c) => !hidden.has(keyOf(c))) : loaded;
@@ -90,8 +90,10 @@ export function PosterGrid({
   }, [status, fetchNext]);
 
   useEffect(() => {
-    if (status === "done") onTotal?.(items.length);
-  }, [status, items.length, onTotal]);
+    if (status !== "done") return;
+    const n = countWithMissing(items.length, gaps.flatMap((g) => g.missing));
+    if (n !== undefined) onTotal?.(n);
+  }, [status, items.length, gaps, onTotal]);
 
   const first = items[0];
   useEffect(() => {
@@ -122,6 +124,19 @@ export function PosterGrid({
   if (status === "done" && items.length === 0) return <SectionEmpty title={emptyText ?? t("grid.empty")} />;
 
   const skip = lead ? Math.min(lead.count, items.length) : 0;
+  // 没取到的提示放在那一页的第一张之前 (移出片单的卡不在 items 里, 位置按留下的数)
+  const notes = gaps.map((g) => {
+    const at = hidden.size ? loaded.slice(0, g.at).filter((c) => !hidden.has(keyOf(c))).length : g.at;
+    return { key: g.page, at: Math.max(at, skip), node: <MissingNote parts={g.missing} onRetry={g.refill} className={s.missing} /> };
+  });
+  const notesAt = (i: number) =>
+    notes
+      .filter((x) => x.at === i)
+      .map((x) => (
+        <li key={`missing-${x.key}`} className={s.full}>
+          {x.node}
+        </li>
+      ));
   return (
     <>
       {lead && skip > 0 && lead.render(items.slice(0, skip))}
@@ -131,6 +146,7 @@ export function PosterGrid({
           const divider = dividerBefore?.(items[i - 1], card);
           return (
             <Fragment key={keyOf(card)}>
+              {notesAt(i)}
               {divider && (
                 <li role="separator" className={s.divider}>
                   {divider}
@@ -153,6 +169,7 @@ export function PosterGrid({
             </Fragment>
           );
         })}
+        {notesAt(items.length)}
       </ul>
       <div ref={sentinel} aria-hidden style={{ height: 1 }} />
       {status === "loading" && <p className={s.note}>{t("grid.loadingMore")}</p>}

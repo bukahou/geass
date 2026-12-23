@@ -37,7 +37,13 @@ const libraryPreview = 6
 // ⚠️ sections 按调用者权限过滤: 无 content:adult 时成人类型【整段不返回】,
 // ⛔ 不能只把 recentCards 清空却留下 count —— 那等于告诉未登录者库里有多少 av。
 func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOverviewRequestObject) (api.GetLibraryOverviewResponseObject, error) {
-	canAdult := shared.HasPermission(ctx, shared.PermContentAdult)
+	var fails shared.Failures
+	canAdult, permErr := shared.CheckPermission(ctx, shared.PermContentAdult)
+	if permErr != nil {
+		// 登录了但权限没查成: 只给公开部分, 并说有一部分没取到。⛔ 不说缺的是哪一类 ——
+		// 这时不知道这个人有没有权限, 有与没有的人拿到的必须一样
+		fails.AddKind(ctx, "browse.library.permission", api.MissingKindUnspecified, permErr)
+	}
 
 	type job struct {
 		typ   api.MediaType
@@ -134,7 +140,6 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		wg          sync.WaitGroup
 		extras      privateExtras
 		publicYears map[api.MediaType][]releaseYearCount
-		fails       shared.Failures
 	)
 	// ⭐ 公开年份柱图对谁都给, 与各段并行 (见 library_years.go)
 	wg.Add(1)
@@ -159,8 +164,8 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			defer wg.Done()
 			cards, n, err := j.fetch(ctx)
 			if err != nil {
-				// ⚠️ 单类型失败 = 该段省略。目录页少一行好过整页 500 (全都取不到时见 ErrIfEmpty)。
-				fails.Add(ctx, "browse.library.section", err, "media_type", string(j.typ))
+				// ⚠️ 单类型失败 = 该段省略并在 missing 里说明。目录页少一行好过整页 500 (全都取不到时见 ErrIfEmpty)。
+				fails.AddType(ctx, "browse.library.section", j.typ, err)
 				return
 			}
 			out[i] = res{cards: cards, count: n, ok: true}
@@ -172,7 +177,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	// 两个字段一直声明着却没人填 (上一版的注释写着"第二批 library 上线后填"),
 	// 而 library 现在有了。
 	// ⚠️ 一次拉全量再按类型分组, ⛔ 不为每个类型各打一次 (那是 8 次往返)。
-	following, updates := h.followCounts(ctx)
+	following, updates, updatesUnknown := h.followCounts(ctx)
 
 	sections := make([]api.LibrarySection, 0, len(jobs))
 	for i, j := range jobs {
@@ -191,7 +196,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			n := following[j.typ]
 			sec.Following = &n
 		}
-		if updates != nil {
+		if updates != nil && !updatesUnknown[j.typ] {
 			n := updates[j.typ]
 			sec.Updates = &n
 		}
@@ -201,7 +206,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 	if err := fails.ErrIfEmpty(len(sections)); err != nil {
 		return nil, err
 	}
-	body := api.LibraryOverview{Sections: sections}
+	body := api.LibraryOverview{Sections: sections, Missing: fails.Missing()}
 	body.PublicYears, body.PrivateYears = libraryYearCharts(canAdult, publicYears, extras.years)
 	return api.GetLibraryOverview200JSONResponse{
 		Body: body,
@@ -214,17 +219,15 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 
 // followCounts 取"每个类型我在追几部 / 几部有更新"。
 //
-// ⚠️ 两次调用都失败时返回 (nil, nil) —— 调用方据此【省略】这两个字段,
+// ⚠️ 取不到的那一个返回 nil —— 调用方据此【省略】这个字段,
 // ⛔ 而不是填 0。未登录与"一部都没追"在 UI 上是两回事。
-func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[api.MediaType]int) {
+// updatesUnknown = 更新数里这次没取到的那几类 (同样要省略)。
+func (h *Handler) followCounts(ctx context.Context) (follows, updates map[api.MediaType]int, updatesUnknown map[api.MediaType]bool) {
 	// ⭐ 访客 (免登录浏览) 没有追番数据: 省略字段, ⛔ 不去打注定失败的下游
 	if h.lib == nil || client.ForwardedUserID(ctx) == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
-	var (
-		wg              sync.WaitGroup
-		follows, update map[api.MediaType]int
-	)
+	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
@@ -258,8 +261,12 @@ func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[
 				m[mt]++
 			}
 		}
-		update = m
+		unknown := map[api.MediaType]bool{}
+		for _, mt := range r.Msg.GetFailedMediaTypes() {
+			unknown[shared.ContractMediaType(mt)] = true
+		}
+		updates, updatesUnknown = m, unknown
 	}()
 	wg.Wait()
-	return follows, update
+	return follows, updates, updatesUnknown
 }

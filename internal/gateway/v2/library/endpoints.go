@@ -2,15 +2,21 @@ package library
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
+
+	"connectrpc.com/connect"
 
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
+
+// errPartNotComputed library 说有一块没算出来 (具体原因在它的日志里)。
+var errPartNotComputed = connect.NewError(connect.CodeUnavailable, errors.New("片库的一部分暂时没取到, 请稍后重试"))
 
 // checkMax 批量查追番态一次最多几个 —— 与收藏那边同一个上限。
 const checkMax = 100
@@ -42,6 +48,9 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 	// ⭐ 按【类型 + 编号】配卡 —— 编号只在同类型内唯一 (见 cardIndex)
 	var fails shared.Failures
 	cards := h.indexCards(ctx, refs, &fails)
+	for _, mt := range resp.Msg.GetFailedMediaTypes() {
+		fails.AddType(ctx, "library.updates", shared.ContractMediaType(mt), errPartNotComputed)
+	}
 
 	items := make([]api.UpdateItem, 0, len(raw))
 	for _, u := range raw {
@@ -73,7 +82,7 @@ func (h *Handler) ListUpdates(ctx context.Context, req api.ListUpdatesRequestObj
 	if err := fails.ErrIfEmpty(len(items)); err != nil {
 		return nil, err
 	}
-	return api.ListUpdates200JSONResponse{Items: items}, nil
+	return api.ListUpdates200JSONResponse{Items: items, Missing: fails.Missing()}, nil
 }
 
 // FollowMedia PUT /api/v2/me/follows/{mediaType}/{id}。
@@ -156,7 +165,14 @@ func (h *Handler) ListCollections(ctx context.Context, req api.ListCollectionsRe
 	for _, c := range raw {
 		items = append(items, h.collectionOf(ctx, c))
 	}
-	return api.ListCollections200JSONResponse{Items: items}, nil
+	var fails shared.Failures
+	if n := len(resp.Msg.GetFailedAutoKeys()); n > 0 {
+		fails.AddCollections(ctx, "library.collections", n, errPartNotComputed)
+	}
+	if err := fails.ErrIfEmpty(len(items)); err != nil {
+		return nil, err
+	}
+	return api.ListCollections200JSONResponse{Items: items, Missing: fails.Missing()}, nil
 }
 
 // CreateCollection POST /api/v2/me/collections。
@@ -184,13 +200,14 @@ func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionReques
 	if err != nil {
 		return nil, err
 	}
-	cards, err := h.cardsByRef(ctx, resp.Msg.GetItems())
+	cards, missing, err := h.cardsByRef(ctx, resp.Msg.GetItems())
 	if err != nil {
 		return nil, err
 	}
 	out := api.CollectionDetail{
 		Collection: h.collectionOf(ctx, resp.Msg.GetCollection()),
 		Items:      cards,
+		Missing:    missing,
 	}
 	if next := shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(resp.Msg.GetItems())); next != "" {
 		out.NextCursor = &next
@@ -303,7 +320,7 @@ func (h *Handler) collectionOf(ctx context.Context, c *libraryv1.Collection) api
 	}
 	if pv := c.GetPreview(); len(pv) > 0 {
 		// 封面堆只是点缀: 取不到就没有封面 (已留痕), 片单的名字与部数照出
-		cards, err := h.cardsByRef(ctx, pv)
+		cards, _, err := h.cardsByRef(ctx, pv)
 		if err != nil {
 			cards = []api.MediaCard{}
 		}
@@ -371,7 +388,7 @@ func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObj
 	for _, f := range raw {
 		refs = append(refs, f.GetMedia())
 	}
-	cards, err := h.cardsByRef(ctx, refs)
+	cards, missing, err := h.cardsByRef(ctx, refs)
 	if err != nil {
 		return nil, err
 	}
@@ -381,5 +398,6 @@ func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObj
 		Items:      cards,
 		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
 		Total:      &total,
+		Missing:    missing,
 	}), nil
 }

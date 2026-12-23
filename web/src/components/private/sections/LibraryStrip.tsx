@@ -6,10 +6,10 @@
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useMediaTypeLabel } from "@/components/desk";
+import { MissingNote, useMediaTypeLabel } from "@/components/desk";
 import { privateDomain } from "@/components/browse/domains";
 import { YearBars } from "@/components/browse/YearBars";
-import { useLibraryCounts, useYearChart } from "@/components/shell/useLibraryCounts";
+import { useLibraryCounts, useLibraryMissing, useYearChart } from "@/components/shell/useLibraryCounts";
 import s from "./Sections.module.css";
 
 /** 柱子从下往上的颜色 (按每年 counts 的位置, 后端的顺序固定) */
@@ -20,8 +20,10 @@ export function LibraryStrip() {
   const typeLabel = useMediaTypeLabel();
   const counts = useLibraryCounts();
   const years = useYearChart("private");
+  const { missing, refill } = useLibraryMissing(privateDomain.types.map((x) => x.mediaType));
   return (
     <section className={s.lib}>
+      <MissingNote parts={missing} onRetry={refill} className={s.libMissing} />
       <div className={s.libN}>
         {privateDomain.types.map((x) => {
           const n = counts?.get(x.mediaType);

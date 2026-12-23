@@ -30,7 +30,7 @@ func (fakeVoiceByIDs) ListByIDs(_ context.Context, r *connect.Request[voicev1.Li
 // 阳性对照: 同一批里的动漫照常补卡 (不是整批失败)。
 func Test片单卡片_音声补成音声卡(t *testing.T) {
 	h := NewHandler(nil, &client.MediaClients{Anime: fakeAnimeByIDs{}, Voice: fakeVoiceByIDs{}})
-	cards, err := h.cardsByRef(context.Background(), []*libraryv1.MediaRef{
+	cards, _, err := h.cardsByRef(context.Background(), []*libraryv1.MediaRef{
 		{MediaType: "voice", MediaId: 604},
 		{MediaType: "anime", MediaId: 3},
 	})

@@ -39,3 +39,4 @@
   .ht small { font-size: 12px; }
   .skRow { grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
 }
+.missing { margin-top: 14px; }

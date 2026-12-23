@@ -27,30 +27,40 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 	if err != nil {
 		return nil, err
 	}
-	cards, next, total, err := h.listFavorites(ctx, f, req.Params.Limit, req.Params.Cursor)
-	if err != nil {
-		return nil, err
-	}
-	return api.ListFavorites200JSONResponse(api.MediaCardPage{Items: cards, NextCursor: shared.OptStr(next), Total: &total}), nil
-}
-
-// listFavorites 取收藏列表; total = 下游按同一组类型过滤数出的总数 (「我的私密」收藏页头部的数, ⛔ 不让客户端累加各页)。
-func (h *Handler) listFavorites(ctx context.Context, f shared.MeTypeFilter, limit *int, cursor *string) ([]api.MediaCard, string, int, error) {
-	page, size := shared.PageParams(limit, cursor)
+	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.favorite.List(ctx, client.NewMediaRequest(ctx, &favoritev1.ListRequest{
 		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
 	}))
 	if err != nil {
-		return nil, "", 0, err
+		return nil, err
 	}
 	raw := resp.Msg.GetPage().GetItems()
+	var fails shared.Failures
+	shared.AddUnfetched(ctx, &fails, "me.favorites", raw)
+	fetched := 0
 	cards := make([]api.MediaCard, 0, len(raw))
 	for _, it := range raw {
+		if it.GetMediaInfoFailed() {
+			continue // 没取到的不出一张没有标题的空卡, 由 missing 说缺几部
+		}
+		if it.GetMediaInfo() != nil {
+			fetched++
+		}
 		if c, ok := cardFromFavorite(it); ok {
 			cards = append(cards, c)
 		}
 	}
-	return cards, shared.NextCursor(limit, cursor, len(raw)), int(resp.Msg.GetPage().GetTotal()), nil
+	if err := fails.ErrIfEmpty(fetched); err != nil {
+		return nil, err
+	}
+	// total = 下游按同一组类型过滤数出的总数 (没取到的也算在内), ⛔ 不让客户端累加各页
+	total := int(resp.Msg.GetPage().GetTotal())
+	return api.ListFavorites200JSONResponse(api.MediaCardPage{
+		Items:      cards,
+		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
+		Total:      &total,
+		Missing:    fails.Missing(),
+	}), nil
 }
 
 // AddFavorite POST /api/v2/me/favorites。

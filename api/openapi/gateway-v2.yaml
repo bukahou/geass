@@ -2023,6 +2023,10 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/UpdateItem' }
+                  missing:
+                    type: array
+                    items: { $ref: '#/components/schemas/MissingPart' }
+                    description: 没取到的 (不是「没有更新」); 都取到时省略
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -2144,6 +2148,10 @@ paths:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/Collection' }
+                  missing:
+                    type: array
+                    items: { $ref: '#/components/schemas/MissingPart' }
+                    description: 没算出来的内置片单; 都算出来时省略
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
     post:
@@ -2354,6 +2362,10 @@ paths:
                   days:
                     type: array
                     items: { $ref: '#/components/schemas/DiaryDay' }
+                  missing:
+                    type: array
+                    items: { $ref: '#/components/schemas/MissingPart' }
+                    description: 这个月没取到作品信息的作品 (条目仍在, 只是没有 card); 都取到时省略
         '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
@@ -4301,6 +4313,10 @@ components:
           type: array
           items: { $ref: '#/components/schemas/MediaCard' }
         nextCursor: { type: string }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingPart' }
+          description: 这一页没取到的作品; 都取到时省略。没取到的不在 items 里
 
     RatingStars:
       type: integer
@@ -4371,8 +4387,8 @@ components:
       type: object
       description: |
         一条"我看过什么、看到哪"的记录。
-        ⚠️ card 可能缺失 —— 下游 enrich 时调 media 失败会降级成 null,
-        此时客户端应跳过这一条而不是渲染一张空卡。
+        ⚠️ card 可能缺失 —— 作品已从片库删掉, 或者这次没取到作品信息 (后一种列在这一页的 missing 里)。
+        两种都应跳过这一条而不是渲染一张空卡。
       required: [mediaType, mediaId, progressPercent, isCompleted]
       properties:
         mediaType:       { $ref: '#/components/schemas/MediaType' }
@@ -4393,6 +4409,10 @@ components:
           type: array
           items: { $ref: '#/components/schemas/PlayState' }
         nextCursor: { type: string }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingPart' }
+          description: 这一页没取到作品信息的条目 (它们仍在 items 里, 只是没有 card); 都取到时省略
 
     TodayPick:
       type: object
@@ -4597,6 +4617,31 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/ArtistSummary' }
+    MissingKind:
+      type: string
+      enum: [mediaType, items, actresses, collections, unspecified]
+      description: |
+        没取到的是哪一种块:
+          - mediaType: 一整类没取到 (带 mediaType)
+          - items: 这一页里有几部作品没取到 (带 mediaType 与 count)
+          - actresses: 搜索的「主演」那一组
+          - collections: 有几个内置片单没算出来 (带 count)
+          - unspecified: 有一部分内容没取到, 说不出是哪一块
+
+    MissingPart:
+      type: object
+      required: [kind]
+      description: |
+        这次响应里【没取到】的一块。⭐ 出现 missing 的响应都用这一个结构。
+        ⭐ 没取到 ≠ 没有: 作品已从片库删掉、这一类本来就没有内容, 都不在这里。
+        ⭐ 都取到时 missing 整个字段省略; 一块内容都没取到时回错误, 不回空列表。
+        客户端: 照常显示取到的内容, 在这一块里提示一句并给重试 (同一个请求再发一次);
+        不认识的 kind 按 unspecified 处理。total / itemCount 等总数不受影响, 仍是真实总数。
+      properties:
+        kind:      { $ref: '#/components/schemas/MissingKind' }
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        count:     { type: integer, minimum: 1, description: 'kind = items: 几部; kind = collections: 几个' }
+
     MediaCardPage:
       type: object
       required: [items]
@@ -4618,6 +4663,10 @@ components:
           description: |
             total 按库拆开的段 (见 VoiceCountPart), 各段之和 = total。⚠️ 只有 /browse/voice/{id}/author-works 给 (2026-12-14 加), 其余省略。
           items: { $ref: '#/components/schemas/VoiceCountPart' }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingPart' }
+          description: 这一页没取到的作品 (目前 /me/favorites、/me/follows 会给); 都取到时省略。没取到的不在 items 里
 
     VoiceQueryOrder:
       type: string
@@ -5453,6 +5502,10 @@ components:
             私密首页「片库一条」的柱图: 发布日靠得住的私密类型 (av → uraanime → threed) 各年份的作品数, 没有 since (从最早有作品的年份逐年画)。
             clip 发布日不可靠、voice 没有发布日, 不进来。
             无 content:adult 时省略 (与私密的 section 同一规矩); 某一类取不到时整张省略。
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingPart' }
+          description: 没取到的段 (不是「这一类没有作品」); 都取到时省略
 
     YearChart:
       type: object
@@ -5528,6 +5581,10 @@ components:
             只有 domain=private、types 含 av (或缺省)、且是第一页时给: 名字包含关键词的 AV 主演 + 部数 + 配图
             (最多 20 位, count DESC, name ASC)。点一个: by-facet (mediaType=av&field=actress&value=<name>)。没有命中省略。
           items: { $ref: '#/components/schemas/ActressCount' }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingPart' }
+          description: 没搜成的组 (不是「没有结果」); 都搜成时省略
 
     # ===== admin —— 人员管理 =====
     UserStatus:

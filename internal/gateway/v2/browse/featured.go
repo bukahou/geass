@@ -53,6 +53,7 @@ func (h *Handler) GetFeatured(ctx context.Context, req api.GetFeaturedRequestObj
 }
 
 // featured 公开主打位的阵容。一张都凑不出、且有类是取失败的 → 返回那次失败, ⛔ 不答成空阵容。
+// 只少了某一类时不说: 阵容是挑出来的几张, 不代表「就这么多」。
 func (h *Handler) featured(ctx context.Context, at time.Time) ([]api.FeaturedItem, error) {
 	var fails shared.Failures
 	items := make([]api.FeaturedItem, 0, 1+len(featuredTypes)*featuredPerType)
@@ -94,7 +95,7 @@ func (h *Handler) featuredRecent(ctx context.Context, fails *shared.Failures) []
 			defer wg.Done()
 			cards, err := h.newestOf(ctx, mt)
 			if err != nil {
-				fails.Add(ctx, "browse.featured.recent", err, "media_type", string(mt))
+				fails.AddSilent(ctx, "browse.featured.recent", err, "media_type", string(mt))
 				return
 			}
 			out[i] = cards
@@ -214,7 +215,7 @@ func (h *Handler) featuredPrivate(ctx context.Context) ([]api.FeaturedItem, erro
 			defer wg.Done()
 			cards, err := h.fetchList(ctx, slot.mt, slot.order, noAlbumGroup, 1, privateFeaturedPool)
 			if err != nil {
-				fails.Add(ctx, "browse.featured.private", err, "media_type", string(slot.mt))
+				fails.AddSilent(ctx, "browse.featured.private", err, "media_type", string(slot.mt))
 				return
 			}
 			picks[i] = preferBackdrop(cards, slot.n)

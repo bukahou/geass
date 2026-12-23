@@ -48,28 +48,20 @@ func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinue
 		}
 		types = f.Set
 	}
-	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
+	pageNo, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.history.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{
-		Page: page, PageSize: size,
+		Page: pageNo, PageSize: size,
 		MediaTypes:     types,
 		UnfinishedOnly: true,
 	}))
 	if err != nil {
 		return nil, err
 	}
-	raw := resp.Msg.GetPage().GetItems()
-	items := make([]api.PlayState, 0, len(raw))
-	for _, it := range raw {
-		s, ok := playStateOf(it)
-		if !ok {
-			continue
-		}
-		items = append(items, s)
+	page, err := playStatePageOf(ctx, "me.continue", resp.Msg.GetPage().GetItems(), req.Params.Limit, req.Params.Cursor)
+	if err != nil {
+		return nil, err
 	}
-	return api.ListContinueWatching200JSONResponse{
-		Items:      items,
-		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
-	}, nil
+	return api.ListContinueWatching200JSONResponse(page), nil
 }
 
 // ListHistory GET /api/v2/me/history —— 全量观看历史。
@@ -81,26 +73,43 @@ func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObj
 	if err != nil {
 		return nil, err
 	}
-	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
+	pageNo, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.history.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{
-		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
+		MediaType: f.Single, MediaTypes: f.Set, Page: pageNo, PageSize: size,
 	}))
 	if err != nil {
 		return nil, err
 	}
-	raw := resp.Msg.GetPage().GetItems()
+	page, err := playStatePageOf(ctx, "me.history", resp.Msg.GetPage().GetItems(), req.Params.Limit, req.Params.Cursor)
+	if err != nil {
+		return nil, err
+	}
+	return api.ListHistory200JSONResponse(page), nil
+}
+
+// playStatePageOf 把下游的一页观看记录换成契约的一页 (历史与「接着看」共用)。
+//
+// 没有作品信息的条目照样在 items 里 (没有 card), 客户端跳过它们。其中这次没取到的由 missing 说缺几部;
+// 整页一部都没取到 → 返回失败, ⛔ 不给一页什么都画不出来的记录。
+func playStatePageOf(ctx context.Context, where string, raw []*historyv1.HistoryItem, limit *int, cursor *string) (api.PlayStatePage, error) {
+	var fails shared.Failures
+	shared.AddUnfetched(ctx, &fails, where, raw)
+	fetched := 0
 	items := make([]api.PlayState, 0, len(raw))
 	for _, it := range raw {
 		s, ok := playStateOf(it)
 		if !ok {
 			continue
 		}
+		if s.Card != nil {
+			fetched++
+		}
 		items = append(items, s)
 	}
-	return api.ListHistory200JSONResponse{
-		Items:      items,
-		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
-	}, nil
+	if err := fails.ErrIfEmpty(fetched); err != nil {
+		return api.PlayStatePage{}, err
+	}
+	return api.PlayStatePage{Items: items, NextCursor: shared.OptStr(shared.NextCursor(limit, cursor, len(raw))), Missing: fails.Missing()}, nil
 }
 
 // RecordPlaybackStarted POST /api/v2/me/playback/started —— 只更新"最近播放时间"。
