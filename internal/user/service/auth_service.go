@@ -268,7 +268,7 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 	// ⭐ CanLogin 是白名单, 将来新增任何状态都默认【不能】登录,
 	// 要放行必须显式去改它 —— 这正是 model.Status 那段注释的意思。
 	if !user.Status.CanLogin() {
-		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "账号状态不允许登录: "+user.Status.String())
+		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, loginRefusedReason(user.Status))
 		return nil, ErrUserBanned
 	}
 

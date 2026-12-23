@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/gormdb"
 )
 
@@ -28,6 +29,7 @@ type HourSeconds struct {
 type WatchedWorkRow struct {
 	MediaType     string
 	MediaID       int64
+	UserID        *binuuid.ID // nil = 账号已经不在了
 	UserName      string
 	Seconds       int64
 	LastStartedAt time.Time
@@ -87,20 +89,24 @@ func (r *Repository) WatchSecondsByHour(ctx context.Context, w dayWindow) ([]Hou
 	return rows, nil
 }
 
-// RecentWatchedWorks 最近观看: 同一天、同一个人、同一部作品合成一条, 按当天最后一段的时刻倒序。
-func (r *Repository) RecentWatchedWorks(ctx context.Context, w dayWindow, limit int) ([]WatchedWorkRow, error) {
+// RecentWatchedWorks 最近观看: 同一天、同一个人、同一部作品合成一条, 按当天最后一段的时刻倒序。user 为零值 = 所有人。
+func (r *Repository) RecentWatchedWorks(ctx context.Context, w dayWindow, user binuuid.ID, limit int) ([]WatchedWorkRow, error) {
 	var rows []WatchedWorkRow
+	who, args := "", w.args()
+	if !user.IsZero() {
+		who, args = " AND user_id = ?", append(args, user)
+	}
 	err := r.db.WithContext(ctx).Raw(`
-SELECT g.media_type, g.media_id, g.seconds, g.last_started_at,
+SELECT g.media_type, g.media_id, g.seconds, g.last_started_at, u.id AS user_id,
        COALESCE(NULLIF(u.display_name,''), u.username, '') AS user_name
 FROM (
   SELECT DATE_FORMAT(started_at,'%Y-%m-%d') AS day, user_id, media_type, media_id,
          SUM(seconds) AS seconds, MAX(started_at) AS last_started_at
-  FROM watch_log WHERE `+watchLogWindow+`
+  FROM watch_log WHERE `+watchLogWindow+who+`
   GROUP BY 1, 2, 3, 4
   ORDER BY last_started_at DESC, media_type, media_id LIMIT ?
-) g LEFT JOIN users u ON u.id = g.user_id
-ORDER BY g.last_started_at DESC, g.media_type, g.media_id`, append(w.args(), limit)...).Scan(&rows).Error
+) g LEFT JOIN admin_accounts u ON u.id = g.user_id
+ORDER BY g.last_started_at DESC, g.media_type, g.media_id`, append(args, limit)...).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("查询最近观看失败: %w", err)
 	}
@@ -274,6 +280,37 @@ func (r *Repository) LibraryTypes(ctx context.Context, monthStart time.Time) ([]
 			row.LatestAddedAt = &at
 		}
 		out = append(out, row)
+	}
+	return out, nil
+}
+
+// LatestAddedAt 每一类最近一部的入库时刻; 一部都没有的类型不在结果里。
+func (r *Repository) LatestAddedAt(ctx context.Context) (map[string]*time.Time, error) {
+	parts := make([]string, len(mediaTables))
+	for i, t := range mediaTables {
+		parts[i] = fmt.Sprintf("SELECT '%s' AS media_type, MAX(m.created_at) AS added_at FROM `%s` m", t.Type, t.Table)
+	}
+	var rows []struct {
+		MediaType string
+		AddedAt   *time.Time
+	}
+	if err := r.db.WithContext(ctx).Raw(strings.Join(parts, " UNION ALL ")).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询最近入库的时刻失败: %w", err)
+	}
+	out := map[string]*time.Time{}
+	for _, row := range rows {
+		t, err := lookupMediaTable(row.MediaType)
+		if err != nil {
+			return nil, err
+		}
+		if row.AddedAt == nil {
+			continue
+		}
+		at := *row.AddedAt
+		if !t.CreatedAtIsTimestamp {
+			at = gormdb.DatetimeUTC(at)
+		}
+		out[row.MediaType] = &at
 	}
 	return out, nil
 }

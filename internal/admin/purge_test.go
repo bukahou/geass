@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
+	"github.com/bukahou/geass/internal/testdb"
 
 	"github.com/bukahou/geass/pkg/cache"
 	"github.com/bukahou/geass/pkg/identity"
@@ -109,7 +110,7 @@ func Test清缓存_留审计事件(t *testing.T) {
 	slog.SetDefault(slog.New(rec))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	api := NewAPI(NewService(nil, &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true, time.Hour), nil, nil, nil, nil)
+	api := NewAPI(NewService(NewRepository(testdb.OpenIsolated(t, "admin_operations")), &prefixCache{keys: []string{cache.OptsKey("anime", "x")}}, true, time.Hour), nil, nil, nil, nil)
 	req := connect.NewRequest(&adminv1.PurgeMediaCacheRequest{Resource: "anime"})
 	req.Header().Set(MetadataKeyPermissions, "user:manage")
 	req.Header().Set(identity.HeaderUserID, "01a0ffff-0000-7000-8000-00000000f001")

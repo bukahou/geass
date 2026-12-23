@@ -16,13 +16,14 @@ import (
 	"github.com/bukahou/geass/internal/user/service"
 )
 
-// UserAPI 实现 user.v1.UserServiceHandler (17 RPC)。
+// UserAPI 实现 user.v1.UserServiceHandler。用户自己的事走 svc; 管理员对别人做的事走 accounts (account_api.go)。
 type UserAPI struct {
-	svc service.UserService
+	svc      service.UserService
+	accounts service.AccountAdminService
 }
 
-func NewUserAPI(svc service.UserService) *UserAPI {
-	return &UserAPI{svc: svc}
+func NewUserAPI(svc service.UserService, accounts service.AccountAdminService) *UserAPI {
+	return &UserAPI{svc: svc, accounts: accounts}
 }
 
 var _ userv1connect.UserServiceHandler = (*UserAPI)(nil)
@@ -173,50 +174,6 @@ func (a *UserAPI) GetPermissions(ctx context.Context, req *connect.Request[userv
 		// ⭐ 顺路带回账号状态 —— 让封禁在受限前缀上【立即生效】, 零额外查询。
 		Active: active,
 	}), nil
-}
-
-func (a *UserAPI) GrantPermission(ctx context.Context, req *connect.Request[userv1.GrantPermissionRequest]) (*connect.Response[userv1.GrantPermissionResponse], error) {
-	callerID, err := extractUserID(req)
-	if err != nil {
-		return nil, err
-	}
-	targetID, err := binuuid.Parse(req.Msg.GetTargetUserId())
-	if err != nil {
-		return nil, invalidArg(fmt.Errorf("target_user_id 不是合法 UUID"))
-	}
-
-	err = a.svc.GrantPermission(ctx, callerID, targetID, req.Msg.GetPermission())
-	switch {
-	case errors.Is(err, service.ErrNotAdmin):
-		return nil, permissionDenied(err)
-	case errors.Is(err, service.ErrInvalidPermission):
-		return nil, invalidArg(err)
-	case errors.Is(err, service.ErrUserNotFound):
-		return nil, notFound(err)
-	case err != nil:
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&userv1.GrantPermissionResponse{}), nil
-}
-
-func (a *UserAPI) RevokePermission(ctx context.Context, req *connect.Request[userv1.RevokePermissionRequest]) (*connect.Response[userv1.RevokePermissionResponse], error) {
-	callerID, err := extractUserID(req)
-	if err != nil {
-		return nil, err
-	}
-	targetID, err := binuuid.Parse(req.Msg.GetTargetUserId())
-	if err != nil {
-		return nil, invalidArg(fmt.Errorf("target_user_id 不是合法 UUID"))
-	}
-
-	err = a.svc.RevokePermission(ctx, callerID, targetID, req.Msg.GetPermission())
-	switch {
-	case errors.Is(err, service.ErrNotAdmin):
-		return nil, permissionDenied(err)
-	case err != nil:
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&userv1.RevokePermissionResponse{}), nil
 }
 
 // ============ Session ============
@@ -445,34 +402,6 @@ func (a *UserAPI) ListUsers(ctx context.Context, req *connect.Request[userv1.Lis
 		},
 	})
 	return resp, nil
-}
-
-func (a *UserAPI) BanUser(ctx context.Context, req *connect.Request[userv1.BanUserRequest]) (*connect.Response[userv1.BanUserResponse], error) {
-	callerID, err := extractUserID(req)
-	if err != nil {
-		return nil, err
-	}
-
-	targetID, err := binuuid.Parse(req.Msg.GetTargetUserId())
-	if err != nil {
-		return nil, invalidArg(fmt.Errorf("target_user_id 不是合法 UUID"))
-	}
-
-	err = a.svc.BanUser(ctx, callerID, targetID, req.Msg.GetStatus())
-	if errors.Is(err, service.ErrNotAdmin) {
-		return nil, permissionDenied(err)
-	}
-	if errors.Is(err, service.ErrInvalidStatus) {
-		return nil, invalidArg(err)
-	}
-	if errors.Is(err, service.ErrUserNotFound) {
-		return nil, notFound(err)
-	}
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-
-	return connect.NewResponse(&userv1.BanUserResponse{}), nil
 }
 
 // mapVerificationError 把批次四模块的错误码映射成 connect 码。

@@ -70,6 +70,10 @@ type failureRow struct {
 	LastFailAt  time.Time `gorm:"column:last_fail_at"`
 }
 
+func (r failureRow) state() localauth.FailureState {
+	return localauth.FailureState{Count: r.Count, FirstFailAt: r.FirstFailAt, LastFailAt: r.LastFailAt}
+}
+
 func (s *failureStore) Peek(ctx context.Context, key string) (localauth.FailureState, error) {
 	var row failureRow
 	err := s.db.WithContext(ctx).

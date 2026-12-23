@@ -123,7 +123,7 @@ func (s *WorkEditService) SaveAll(ctx context.Context, actor binuuid.ID, mediaTy
 			return err
 		}
 		for _, id := range ids {
-			batch.addWork(workRef{MediaType: t.Type, ID: id}, diffs[id])
+			addWork(batch, workRef{MediaType: t.Type, ID: id}, diffs[id])
 		}
 		return nil
 	})

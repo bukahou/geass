@@ -22,6 +22,84 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
 )
 
+// Defines values for AdminAccountFilter.
+const (
+	AdminAccountFilterAll        AdminAccountFilter = "all"
+	AdminAccountFilterBlocked    AdminAccountFilter = "blocked"
+	AdminAccountFilterPrivileged AdminAccountFilter = "privileged"
+)
+
+// Valid indicates whether the value is a known member of the AdminAccountFilter enum.
+func (e AdminAccountFilter) Valid() bool {
+	switch e {
+	case AdminAccountFilterAll:
+		return true
+	case AdminAccountFilterBlocked:
+		return true
+	case AdminAccountFilterPrivileged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminCacheKey.
+const (
+	AdminCacheKeyAnime    AdminCacheKey = "anime"
+	AdminCacheKeyAv       AdminCacheKey = "av"
+	AdminCacheKeyClip     AdminCacheKey = "clip"
+	AdminCacheKeyDrama    AdminCacheKey = "drama"
+	AdminCacheKeyMovie    AdminCacheKey = "movie"
+	AdminCacheKeyTag      AdminCacheKey = "tag"
+	AdminCacheKeyThreed   AdminCacheKey = "threed"
+	AdminCacheKeyUraanime AdminCacheKey = "uraanime"
+)
+
+// Valid indicates whether the value is a known member of the AdminCacheKey enum.
+func (e AdminCacheKey) Valid() bool {
+	switch e {
+	case AdminCacheKeyAnime:
+		return true
+	case AdminCacheKeyAv:
+		return true
+	case AdminCacheKeyClip:
+		return true
+	case AdminCacheKeyDrama:
+		return true
+	case AdminCacheKeyMovie:
+		return true
+	case AdminCacheKeyTag:
+		return true
+	case AdminCacheKeyThreed:
+		return true
+	case AdminCacheKeyUraanime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminCacheState.
+const (
+	AdminCacheStateDisabled    AdminCacheState = "disabled"
+	AdminCacheStateOk          AdminCacheState = "ok"
+	AdminCacheStateUnreachable AdminCacheState = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the AdminCacheState enum.
+func (e AdminCacheState) Valid() bool {
+	switch e {
+	case AdminCacheStateDisabled:
+		return true
+	case AdminCacheStateOk:
+		return true
+	case AdminCacheStateUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminFieldKind.
 const (
 	AdminFieldKindDate        AdminFieldKind = "date"
@@ -52,6 +130,24 @@ func (e AdminFieldKind) Valid() bool {
 	case AdminFieldKindPartialDate:
 		return true
 	case AdminFieldKindText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminLoginResult.
+const (
+	AdminLoginResultFailed    AdminLoginResult = "failed"
+	AdminLoginResultSucceeded AdminLoginResult = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the AdminLoginResult enum.
+func (e AdminLoginResult) Valid() bool {
+	switch e {
+	case AdminLoginResultFailed:
+		return true
+	case AdminLoginResultSucceeded:
 		return true
 	default:
 		return false
@@ -100,6 +196,57 @@ func (e AdminMetadataField) Valid() bool {
 	case AdminMetadataFieldReleaseDate:
 		return true
 	case AdminMetadataFieldTags:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOperationKind.
+const (
+	AdminOperationKindAccount AdminOperationKind = "account"
+	AdminOperationKindCache   AdminOperationKind = "cache"
+	AdminOperationKindQuality AdminOperationKind = "quality"
+	AdminOperationKindWork    AdminOperationKind = "work"
+)
+
+// Valid indicates whether the value is a known member of the AdminOperationKind enum.
+func (e AdminOperationKind) Valid() bool {
+	switch e {
+	case AdminOperationKindAccount:
+		return true
+	case AdminOperationKindCache:
+		return true
+	case AdminOperationKindQuality:
+		return true
+	case AdminOperationKindWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOperationSubjectKind.
+const (
+	AdminOperationSubjectKindAccount AdminOperationSubjectKind = "account"
+	AdminOperationSubjectKindAddress AdminOperationSubjectKind = "address"
+	AdminOperationSubjectKindCache   AdminOperationSubjectKind = "cache"
+	AdminOperationSubjectKindOther   AdminOperationSubjectKind = "other"
+	AdminOperationSubjectKindWork    AdminOperationSubjectKind = "work"
+)
+
+// Valid indicates whether the value is a known member of the AdminOperationSubjectKind enum.
+func (e AdminOperationSubjectKind) Valid() bool {
+	switch e {
+	case AdminOperationSubjectKindAccount:
+		return true
+	case AdminOperationSubjectKindAddress:
+		return true
+	case AdminOperationSubjectKindCache:
+		return true
+	case AdminOperationSubjectKindOther:
+		return true
+	case AdminOperationSubjectKindWork:
 		return true
 	default:
 		return false
@@ -172,6 +319,27 @@ func (e AdminQualityState) Valid() bool {
 	case AdminQualityStateShort:
 		return true
 	case AdminQualityStateUnmeasured:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminStatusAction.
+const (
+	AdminStatusActionBan   AdminStatusAction = "ban"
+	AdminStatusActionNone  AdminStatusAction = "none"
+	AdminStatusActionUnban AdminStatusAction = "unban"
+)
+
+// Valid indicates whether the value is a known member of the AdminStatusAction enum.
+func (e AdminStatusAction) Valid() bool {
+	switch e {
+	case AdminStatusActionBan:
+		return true
+	case AdminStatusActionNone:
+		return true
+	case AdminStatusActionUnban:
 		return true
 	default:
 		return false
@@ -1143,6 +1311,135 @@ type ActressCount struct {
 	Name string `json:"name"`
 }
 
+// AdminAccount defines model for AdminAccount.
+type AdminAccount struct {
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
+
+	// Devices 登录中的设备数
+	Devices int32 `json:"devices"`
+
+	// HasPassword 能用密码登录
+	HasPassword bool `json:"hasPassword"`
+
+	// HasThirdParty 能用第三方账号登录
+	HasThirdParty bool               `json:"hasThirdParty"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// LastLoginAt 没登录过时没有这个字段
+	LastLoginAt *time.Time `json:"lastLoginAt,omitempty"`
+
+	// LastWatchedAt 没看过时没有这个字段
+	LastWatchedAt *time.Time `json:"lastWatchedAt,omitempty"`
+
+	// Name 显示名。没设过就是用户名
+	Name string `json:"name"`
+
+	// Permissions 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。
+	Permissions []AdminHeldPermission `json:"permissions"`
+
+	// Self 就是正在看的人自己
+	Self bool `json:"self"`
+
+	// Status 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
+	Status   UserStatus `json:"status"`
+	Username string     `json:"username"`
+
+	// WatchedSeconds 一共看了多久 (口径同作品列表, 不限天数)
+	WatchedSeconds int64 `json:"watchedSeconds"`
+}
+
+// AdminAccountBrief defines model for AdminAccountBrief.
+type AdminAccountBrief struct {
+	AvatarUrl *string            `json:"avatarUrl,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Name 显示名。没设过就是用户名
+	Name     string `json:"name"`
+	Username string `json:"username"`
+}
+
+// AdminAccountCounts defines model for AdminAccountCounts.
+type AdminAccountCounts struct {
+	All        int64 `json:"all"`
+	Blocked    int64 `json:"blocked"`
+	Privileged int64 `json:"privileged"`
+}
+
+// AdminAccountDetail defines model for AdminAccountDetail.
+type AdminAccountDetail struct {
+	// AccessMinutes 退出单台设备后, 那台最多还能用几分钟
+	AccessMinutes int32        `json:"accessMinutes"`
+	Account       AdminAccount `json:"account"`
+
+	// CanRevokeAll 能不能一次全部退出 (自己的不能)
+	CanRevokeAll bool `json:"canRevokeAll"`
+
+	// CreatedAt 注册时间
+	CreatedAt   time.Time               `json:"createdAt"`
+	Devices     []AdminDevice           `json:"devices"`
+	Favorites   int64                   `json:"favorites"`
+	GeneratedAt time.Time               `json:"generatedAt"`
+	Permissions []AdminPermissionSwitch `json:"permissions"`
+
+	// ProtectedNote 有哪一项不能改时, 为什么。没有这个字段 = 都能改
+	ProtectedNote *string `json:"protectedNote,omitempty"`
+
+	// RecentDays recentWatches 最多往回找几天
+	RecentDays    int32              `json:"recentDays"`
+	RecentWatches []AdminWatchedWork `json:"recentWatches"`
+
+	// RevokesAtOnce 封禁与全部退出是不是立刻生效。false = 也要等 accessMinutes 分钟
+	RevokesAtOnce bool `json:"revokesAtOnce"`
+
+	// StatusAction none = 现在不能改状态 (原因见 protectedNote)
+	StatusAction AdminStatusAction `json:"statusAction"`
+
+	// WatchedWorks 看过几部
+	WatchedWorks int64 `json:"watchedWorks"`
+}
+
+// AdminAccountFilter all = 全部; privileged = 有后台列出来的任意一项权限; blocked = 不能登录的 (已封禁或已停用)
+type AdminAccountFilter string
+
+// AdminAccountLockout defines model for AdminAccountLockout.
+type AdminAccountLockout struct {
+	Account AdminAccountBrief `json:"account"`
+
+	// Failures 连续输错几次
+	Failures     int32     `json:"failures"`
+	LastFailedAt time.Time `json:"lastFailedAt"`
+
+	// ReleasedAt 没有新的失败的话, 大约这时自动解开。没有这个字段 = 不会自己解开
+	ReleasedAt *time.Time `json:"releasedAt,omitempty"`
+}
+
+// AdminAccountMatch defines model for AdminAccountMatch.
+type AdminAccountMatch struct {
+	UserId *openapi_types.UUID `json:"userId,omitempty"`
+}
+
+// AdminAccountPage defines model for AdminAccountPage.
+type AdminAccountPage struct {
+	Counts AdminAccountCounts `json:"counts"`
+
+	// Filter all = 全部; privileged = 有后台列出来的任意一项权限; blocked = 不能登录的 (已封禁或已停用)
+	Filter      AdminAccountFilter `json:"filter"`
+	GeneratedAt time.Time          `json:"generatedAt"`
+	Items       []AdminAccount     `json:"items"`
+	Page        int32              `json:"page"`
+
+	// PageCount 至少 1
+	PageCount  int32 `json:"pageCount"`
+	PageSize   int32 `json:"pageSize"`
+	RecentDays int32 `json:"recentDays"`
+
+	// RecentViewers 近 recentDays 天有几个账号看过东西
+	RecentViewers int64 `json:"recentViewers"`
+
+	// Total 符合 filter 的
+	Total int64 `json:"total"`
+}
+
 // AdminAddedWork defines model for AdminAddedWork.
 type AdminAddedWork struct {
 	AddedAt time.Time `json:"addedAt"`
@@ -1198,6 +1495,14 @@ type AdminAddedWork struct {
 	// 要不要给音乐加进度语义是一个未决的产品问题。
 	MediaType MediaType `json:"mediaType"`
 	Title     string    `json:"title"`
+}
+
+// AdminAddressLockout defines model for AdminAddressLockout.
+type AdminAddressLockout struct {
+	Failures     int32      `json:"failures"`
+	Ip           string     `json:"ip"`
+	LastFailedAt time.Time  `json:"lastFailedAt"`
+	ReleasedAt   *time.Time `json:"releasedAt,omitempty"`
 }
 
 // AdminBitrateLine 「1080p 低于多少算偏低」这条线, 单位 kbps。
@@ -1410,6 +1715,53 @@ type AdminBulkFormRequest struct {
 	MediaType MediaType `json:"mediaType"`
 }
 
+// AdminCacheGroup defines model for AdminCacheGroup.
+type AdminCacheGroup struct {
+	// Entries 几条。没有这个字段 = 不知道
+	Entries *int64 `json:"entries,omitempty"`
+
+	// Key tag = 标签库 (各类共用), 其余是媒体类型
+	Key AdminCacheKey `json:"key"`
+
+	// LatestAddedAt 这一类最近入库。标签库没有
+	LatestAddedAt *time.Time `json:"latestAddedAt,omitempty"`
+}
+
+// AdminCacheKey tag = 标签库 (各类共用), 其余是媒体类型
+type AdminCacheKey string
+
+// AdminCachePurged defines model for AdminCachePurged.
+type AdminCachePurged struct {
+	// Deleted 清掉几条
+	Deleted int64 `json:"deleted"`
+
+	// Recorded 记进操作记录了没有。false = 缓存清了, 但没记上
+	Recorded bool `json:"recorded"`
+}
+
+// AdminCacheReport defines model for AdminCacheReport.
+type AdminCacheReport struct {
+	Groups []AdminCacheGroup `json:"groups"`
+
+	// HitPercent 整个缓存服务的命中率 (登录与权限也在用它)。没有这个字段 = 不知道
+	HitPercent *int32 `json:"hitPercent,omitempty"`
+
+	// State unreachable = 现在连不上, 条数与命中率都不知道; disabled = 这个部署没有缓存
+	State AdminCacheState `json:"state"`
+
+	// TotalEntries 主站的缓存一共几条。没有这个字段 = 不知道
+	TotalEntries *int64 `json:"totalEntries,omitempty"`
+
+	// TtlHours 不清的话最多多久自动过期
+	TtlHours int32 `json:"ttlHours"`
+
+	// UncachedTypes 没有缓存的类型, 入库后直接看得到。
+	UncachedTypes []MediaType `json:"uncachedTypes"`
+}
+
+// AdminCacheState unreachable = 现在连不上, 条数与命中率都不知道; disabled = 这个部署没有缓存
+type AdminCacheState string
+
 // AdminCompletion defines model for AdminCompletion.
 type AdminCompletion struct {
 	// AboveHalf 没看完但过半
@@ -1423,6 +1775,36 @@ type AdminCompletion struct {
 
 	// Records 三档之和
 	Records int64 `json:"records"`
+}
+
+// AdminDevice defines model for AdminDevice.
+type AdminDevice struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Current 就是正在用的这一台, 不能在这里退
+	Current      bool      `json:"current"`
+	LastActiveAt time.Time `json:"lastActiveAt"`
+
+	// Name 空串 = 认不出
+	Name      string `json:"name"`
+	SessionId int64  `json:"sessionId"`
+}
+
+// AdminDeviceRevoked defines model for AdminDeviceRevoked.
+type AdminDeviceRevoked struct {
+	// AccessMinutes 那台设备最多还能用几分钟
+	AccessMinutes int32 `json:"accessMinutes"`
+}
+
+// AdminDevicesRevoked defines model for AdminDevicesRevoked.
+type AdminDevicesRevoked struct {
+	AccessMinutes int32 `json:"accessMinutes"`
+
+	// AtOnce 是不是已经用不了了。false = 最多还能用 accessMinutes 分钟
+	AtOnce bool `json:"atOnce"`
+
+	// Revoked 退出了几台
+	Revoked int32 `json:"revoked"`
 }
 
 // AdminEditConflict code = edit_conflict: 看到的与库里现在的不同, conflicts 是哪几项 (批量时没有);
@@ -1482,8 +1864,14 @@ type AdminEditTag struct {
 // AdminFailedLogins defines model for AdminFailedLogins.
 type AdminFailedLogins struct {
 	// Count 已有账号的登录失败次数。用户名不存在的尝试不在内
-	Count      int64 `json:"count"`
-	WindowDays int32 `json:"windowDays"`
+	Count int64 `json:"count"`
+
+	// LockedAccounts 现在因为输错太多次锁着的账号数
+	LockedAccounts int32 `json:"lockedAccounts"`
+
+	// LockedAddresses 现在锁着的 IP 数
+	LockedAddresses int32 `json:"lockedAddresses"`
+	WindowDays      int32 `json:"windowDays"`
 }
 
 // AdminFieldChange defines model for AdminFieldChange.
@@ -1515,6 +1903,14 @@ type AdminFieldKind string
 type AdminFieldOption struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
+}
+
+// AdminHeldPermission defines model for AdminHeldPermission.
+type AdminHeldPermission struct {
+	Key string `json:"key"`
+
+	// Label 叫法, 可以直接显示
+	Label string `json:"label"`
 }
 
 // AdminLibrarySummary defines model for AdminLibrarySummary.
@@ -1595,6 +1991,81 @@ type AdminLibraryTypes struct {
 	WindowDays int32 `json:"windowDays"`
 }
 
+// AdminLockoutReleased defines model for AdminLockoutReleased.
+type AdminLockoutReleased struct {
+	// Released false = 本来就没锁着 (或刚刚自动解开了)
+	Released bool `json:"released"`
+}
+
+// AdminLockouts 现在锁着的。账号锁着时密码输对仍然能登录 (只挡猜密码的); IP 锁着时从那里谁都登不上。
+type AdminLockouts struct {
+	Accounts  []AdminAccountLockout `json:"accounts"`
+	Addresses []AdminAddressLockout `json:"addresses"`
+
+	// UnknownNames 锁着、但对不上任何账号的用户名有几个。不给原文
+	UnknownNames int64 `json:"unknownNames"`
+}
+
+// AdminLoginAttempt defines model for AdminLoginAttempt.
+type AdminLoginAttempt struct {
+	Account *AdminAccountBrief `json:"account,omitempty"`
+	At      time.Time          `json:"at"`
+
+	// Device 空串 = 认不出
+	Device string `json:"device"`
+	Id     int64  `json:"id"`
+	Ip     string `json:"ip"`
+
+	// Reason 失败的原因, 可以直接显示。空串 = 成功, 或没记下原因
+	Reason    string `json:"reason"`
+	Succeeded bool   `json:"succeeded"`
+}
+
+// AdminLoginCounts defines model for AdminLoginCounts.
+type AdminLoginCounts struct {
+	All       int64 `json:"all"`
+	Failed    int64 `json:"failed"`
+	Succeeded int64 `json:"succeeded"`
+}
+
+// AdminLoginDevice defines model for AdminLoginDevice.
+type AdminLoginDevice struct {
+	Count int64 `json:"count"`
+
+	// Name 空串 = 认不出
+	Name string `json:"name"`
+}
+
+// AdminLoginPage defines model for AdminLoginPage.
+type AdminLoginPage struct {
+	// Accounts 有登录记录的账号, 供筛选。
+	Accounts   []AdminAccountBrief `json:"accounts"`
+	Counts     AdminLoginCounts    `json:"counts"`
+	DeviceDays int32               `json:"deviceDays"`
+
+	// Devices 近 deviceDays 天登录成功的设备, 从多到少。不随筛选变。
+	Devices     []AdminLoginDevice  `json:"devices"`
+	GeneratedAt time.Time           `json:"generatedAt"`
+	Items       []AdminLoginAttempt `json:"items"`
+
+	// Lockouts 现在锁着的。账号锁着时密码输对仍然能登录 (只挡猜密码的); IP 锁着时从那里谁都登不上。
+	Lockouts AdminLockouts `json:"lockouts"`
+	Page     int32         `json:"page"`
+
+	// PageCount 至少 1
+	PageCount int32 `json:"pageCount"`
+	PageSize  int32 `json:"pageSize"`
+
+	// RetentionDays 登录记录留多少天
+	RetentionDays int32 `json:"retentionDays"`
+
+	// Total 符合全部条件的
+	Total int64 `json:"total"`
+}
+
+// AdminLoginResult defines model for AdminLoginResult.
+type AdminLoginResult string
+
 // AdminLowReason 为什么算偏低: sd = 480p 及以下; hd = 720p; bitrate = 1080p 但码率低于线; audio = 音频码率低于线。
 type AdminLowReason string
 
@@ -1610,6 +2081,137 @@ type AdminMetadataGap struct {
 	// Total 缺这一项的作品数。没有这一项可填的类型不算
 	Total int64 `json:"total"`
 }
+
+// AdminOperation 一次操作, 批量的合成一条。读作「lead + 对象 + tail」, 如「改了」《某某》「的标题、简介」。lead 与 tail 里只有叫法, 没有标题和简介这些内容。
+type AdminOperation struct {
+	Actor AdminOperationActor `json:"actor"`
+	At    time.Time           `json:"at"`
+	Id    openapi_types.UUID  `json:"id"`
+
+	// Kind quality = 画质标记; work = 资料与标签; account = 账号与登录; cache = 运维
+	Kind         *AdminOperationKind `json:"kind,omitempty"`
+	Lead         string              `json:"lead"`
+	SubjectCount int64               `json:"subjectCount"`
+
+	// Subjects 只给前几个。
+	Subjects []AdminOperationSubject `json:"subjects"`
+	Tail     string                  `json:"tail"`
+}
+
+// AdminOperationActor defines model for AdminOperationActor.
+type AdminOperationActor struct {
+	AvatarUrl *string `json:"avatarUrl,omitempty"`
+
+	// Name 没有这个字段 = 账号已经不在了
+	Name   *string            `json:"name,omitempty"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+// AdminOperationChange defines model for AdminOperationChange.
+type AdminOperationChange struct {
+	After string `json:"after"`
+
+	// Before 空串 = 没填。太长的截短
+	Before string `json:"before"`
+	Label  string `json:"label"`
+}
+
+// AdminOperationDetail defines model for AdminOperationDetail.
+type AdminOperationDetail struct {
+	Items []AdminOperationItem `json:"items"`
+}
+
+// AdminOperationItem defines model for AdminOperationItem.
+type AdminOperationItem struct {
+	Changes []AdminOperationChange `json:"changes"`
+	Subject AdminOperationSubject  `json:"subject"`
+}
+
+// AdminOperationKind quality = 画质标记; work = 资料与标签; account = 账号与登录; cache = 运维
+type AdminOperationKind string
+
+// AdminOperationPage defines model for AdminOperationPage.
+type AdminOperationPage struct {
+	Items []AdminOperation `json:"items"`
+	Page  int32            `json:"page"`
+
+	// PageCount 至少 1
+	PageCount int32 `json:"pageCount"`
+	PageSize  int32 `json:"pageSize"`
+	Total     int64 `json:"total"`
+}
+
+// AdminOperationSubject defines model for AdminOperationSubject.
+type AdminOperationSubject struct {
+	// CacheKey tag = 标签库 (各类共用), 其余是媒体类型
+	CacheKey *AdminCacheKey `json:"cacheKey,omitempty"`
+
+	// Gone 作品或账号已经不在了
+	Gone bool                      `json:"gone"`
+	Kind AdminOperationSubjectKind `json:"kind"`
+
+	// MediaId 作品才有
+	MediaId *int64 `json:"mediaId,omitempty"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType *MediaType `json:"mediaType,omitempty"`
+
+	// Name 作品的标题、账号的显示名、IP; 已经不在了的是编号。缓存的看 cacheKey (没有 = 全部)
+	Name string `json:"name"`
+
+	// Private 是私密作品
+	Private bool `json:"private"`
+
+	// UserId 账号才有
+	UserId *openapi_types.UUID `json:"userId,omitempty"`
+}
+
+// AdminOperationSubjectKind defines model for AdminOperationSubjectKind.
+type AdminOperationSubjectKind string
 
 // AdminOverview defines model for AdminOverview.
 type AdminOverview struct {
@@ -1628,6 +2230,17 @@ type AdminOverview struct {
 	RecentAdditions []AdminAddedWork   `json:"recentAdditions"`
 	RecentWatches   []AdminWatchedWork `json:"recentWatches"`
 	Watch           AdminWatchSummary  `json:"watch"`
+}
+
+// AdminPermissionSwitch defines model for AdminPermissionSwitch.
+type AdminPermissionSwitch struct {
+	Description string `json:"description"`
+	Editable    bool   `json:"editable"`
+	Granted     bool   `json:"granted"`
+
+	// Key 授权与撤权接口里的 permission
+	Key   string `json:"key"`
+	Label string `json:"label"`
 }
 
 // AdminQualityItem defines model for AdminQualityItem.
@@ -1882,6 +2495,9 @@ type AdminSaveResult struct {
 
 // AdminShell defines model for AdminShell.
 type AdminShell struct {
+	// AccountsTotal 账号数
+	AccountsTotal int64 `json:"accountsTotal"`
+
 	// KeywordMaxLength 作品搜索词最多几个字
 	KeywordMaxLength int32 `json:"keywordMaxLength"`
 
@@ -1891,6 +2507,9 @@ type AdminShell struct {
 	// WorksTotal 全部作品数 (公开与私密)
 	WorksTotal int64 `json:"worksTotal"`
 }
+
+// AdminStatusAction none = 现在不能改状态 (原因见 protectedNote)
+type AdminStatusAction string
 
 // AdminTag defines model for AdminTag.
 type AdminTag struct {
@@ -2254,6 +2873,9 @@ type AdminWatchedWork struct {
 	// Title 作品已不在片库时没有这个字段
 	Title *string `json:"title,omitempty"`
 
+	// UserId 账号已经不在了时没有这个字段
+	UserId *openapi_types.UUID `json:"userId,omitempty"`
+
 	// UserName 显示名。没设过就是用户名
 	UserName string `json:"userName"`
 
@@ -2550,6 +3172,9 @@ type AdminWorkWatch struct {
 
 	// Sessions 当天分几次看的
 	Sessions int32 `json:"sessions"`
+
+	// UserId 账号已经不在了时没有这个字段
+	UserId *openapi_types.UUID `json:"userId,omitempty"`
 
 	// UserName 显示名。没设过就是用户名
 	UserName string `json:"userName"`
@@ -5398,6 +6023,42 @@ type Unauthorized = Error
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
+// ListAdminAccountsParams defines parameters for ListAdminAccounts.
+type ListAdminAccountsParams struct {
+	// Filter 缺省 all。
+	Filter *AdminAccountFilter `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// Page 从 1 起, 缺省 1。超过最后一页给空列表。
+	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// FindAdminAccountParams defines parameters for FindAdminAccount.
+type FindAdminAccountParams struct {
+	// Name 用户名或显示名
+	Name string `form:"name" json:"name"`
+}
+
+// ListAdminLoginsParams defines parameters for ListAdminLogins.
+type ListAdminLoginsParams struct {
+	// Result 缺省不限。
+	Result *AdminLoginResult `form:"result,omitempty" json:"result,omitempty"`
+
+	// User 只看这个账号的。
+	User *openapi_types.UUID `form:"user,omitempty" json:"user,omitempty"`
+
+	// Page 从 1 起, 缺省 1。超过最后一页给空列表。
+	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListAdminOperationsParams defines parameters for ListAdminOperations.
+type ListAdminOperationsParams struct {
+	// Kind 缺省不限。
+	Kind *AdminOperationKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Page 从 1 起, 缺省 1。超过最后一页给空列表。
+	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListAdminQualityParams defines parameters for ListAdminQuality.
 type ListAdminQualityParams struct {
 	// Type 只看这一类。不看画质的类型 (音乐) 400。
@@ -6056,6 +6717,45 @@ type SetRatingJSONRequestBody = RatingInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 后台用户页
+	// (GET /api/v2/admin/accounts)
+	ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams)
+	// 按名字找一个账号
+	// (GET /api/v2/admin/accounts/lookup)
+	FindAdminAccount(w http.ResponseWriter, r *http.Request, params FindAdminAccountParams)
+	// 一个账号的侧板
+	// (GET /api/v2/admin/accounts/{userId})
+	GetAdminAccount(w http.ResponseWriter, r *http.Request, userId UserId)
+	// 让一个账号的全部设备退出
+	// (DELETE /api/v2/admin/accounts/{userId}/sessions)
+	RevokeAdminAccountSessions(w http.ResponseWriter, r *http.Request, userId UserId)
+	// 让一台设备退出
+	// (DELETE /api/v2/admin/accounts/{userId}/sessions/{sessionId})
+	RevokeAdminAccountSession(w http.ResponseWriter, r *http.Request, userId UserId, sessionId int64)
+	// 清掉主站的全部缓存
+	// (DELETE /api/v2/admin/cache)
+	PurgeAdminCache(w http.ResponseWriter, r *http.Request)
+	// 后台运维页的缓存
+	// (GET /api/v2/admin/cache)
+	GetAdminCache(w http.ResponseWriter, r *http.Request)
+	// 清掉一份缓存
+	// (DELETE /api/v2/admin/cache/{cacheKey})
+	PurgeAdminCacheGroup(w http.ResponseWriter, r *http.Request, cacheKey AdminCacheKey)
+	// 提前解开一个账号的登录锁定
+	// (DELETE /api/v2/admin/lockouts/accounts/{userId})
+	ReleaseAdminAccountLockout(w http.ResponseWriter, r *http.Request, userId UserId)
+	// 提前解开一个 IP 的登录锁定
+	// (DELETE /api/v2/admin/lockouts/addresses/{ip})
+	ReleaseAdminAddressLockout(w http.ResponseWriter, r *http.Request, ip string)
+	// 后台登录记录页
+	// (GET /api/v2/admin/logins)
+	ListAdminLogins(w http.ResponseWriter, r *http.Request, params ListAdminLoginsParams)
+	// 后台的操作记录
+	// (GET /api/v2/admin/operations)
+	ListAdminOperations(w http.ResponseWriter, r *http.Request, params ListAdminOperationsParams)
+	// 展开一次操作
+	// (GET /api/v2/admin/operations/{operationId})
+	GetAdminOperation(w http.ResponseWriter, r *http.Request, operationId openapi_types.UUID)
 	// 后台总览页
 	// (GET /api/v2/admin/overview)
 	GetAdminOverview(w http.ResponseWriter, r *http.Request)
@@ -6324,6 +7024,487 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAdminAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminAccountsParams
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAccounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FindAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) FindAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FindAdminAccountParams
+
+	// ------------- Required query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FindAdminAccount(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminAccount(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAdminAccountSessions operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAdminAccountSessions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAdminAccountSessions(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAdminAccountSession operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAdminAccountSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", r.PathValue("sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAdminAccountSession(w, r, userId, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeAdminCache operation middleware
+func (siw *ServerInterfaceWrapper) PurgeAdminCache(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeAdminCache(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminCache operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminCache(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminCache(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeAdminCacheGroup operation middleware
+func (siw *ServerInterfaceWrapper) PurgeAdminCacheGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cacheKey" -------------
+	var cacheKey AdminCacheKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cacheKey", r.PathValue("cacheKey"), &cacheKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cacheKey", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeAdminCacheGroup(w, r, cacheKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReleaseAdminAccountLockout operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseAdminAccountLockout(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseAdminAccountLockout(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReleaseAdminAddressLockout operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseAdminAddressLockout(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ip" -------------
+	var ip string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ip", r.PathValue("ip"), &ip, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ip", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseAdminAddressLockout(w, r, ip)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminLogins operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminLogins(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminLoginsParams
+
+	// ------------- Optional query parameter "result" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "result", r.URL.Query(), &params.Result, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "result"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "result", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "user" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "user", r.URL.Query(), &params.User, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "user"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminLogins(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminOperations operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminOperationsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminOperations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminOperation operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "operationId" -------------
+	var operationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "operationId", r.PathValue("operationId"), &operationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "operationId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminOperation(w, r, operationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAdminOverview operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
@@ -10620,6 +11801,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts", wrapper.ListAdminAccounts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts/lookup", wrapper.FindAdminAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}", wrapper.GetAdminAccount)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/sessions", wrapper.RevokeAdminAccountSessions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/accounts/{userId}/sessions/{sessionId}", wrapper.RevokeAdminAccountSession)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/cache", wrapper.PurgeAdminCache)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/cache", wrapper.GetAdminCache)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/cache/{cacheKey}", wrapper.PurgeAdminCacheGroup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/lockouts/accounts/{userId}", wrapper.ReleaseAdminAccountLockout)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/lockouts/addresses/{ip}", wrapper.ReleaseAdminAddressLockout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/logins", wrapper.ListAdminLogins)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/operations", wrapper.ListAdminOperations)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/operations/{operationId}", wrapper.GetAdminOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/overview", wrapper.GetAdminOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/quality", wrapper.ListAdminQuality)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/quality/marks", wrapper.SetAdminQualityMarks)
@@ -10724,6 +11918,820 @@ type TooManyRequestsJSONResponse struct {
 }
 
 type UnauthorizedJSONResponse Error
+
+type ListAdminAccountsRequestObject struct {
+	Params ListAdminAccountsParams
+}
+
+type ListAdminAccountsResponseObject interface {
+	VisitListAdminAccountsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminAccounts200JSONResponse AdminAccountPage
+
+func (response ListAdminAccounts200JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAccounts400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminAccounts400JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAccounts403JSONResponse Error
+
+func (response ListAdminAccounts403JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAccountsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminAccountsdefaultJSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindAdminAccountRequestObject struct {
+	Params FindAdminAccountParams
+}
+
+type FindAdminAccountResponseObject interface {
+	VisitFindAdminAccountResponse(w http.ResponseWriter) error
+}
+
+type FindAdminAccount200JSONResponse AdminAccountMatch
+
+func (response FindAdminAccount200JSONResponse) VisitFindAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindAdminAccount403JSONResponse struct{ ErrorJSONResponse }
+
+func (response FindAdminAccount403JSONResponse) VisitFindAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FindAdminAccountdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FindAdminAccountdefaultJSONResponse) VisitFindAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAccountRequestObject struct {
+	UserId UserId `json:"userId"`
+}
+
+type GetAdminAccountResponseObject interface {
+	VisitGetAdminAccountResponse(w http.ResponseWriter) error
+}
+
+type GetAdminAccount200JSONResponse AdminAccountDetail
+
+func (response GetAdminAccount200JSONResponse) VisitGetAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAccount403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminAccount403JSONResponse) VisitGetAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAccount404JSONResponse Error
+
+func (response GetAdminAccount404JSONResponse) VisitGetAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAccountdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminAccountdefaultJSONResponse) VisitGetAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSessionsRequestObject struct {
+	UserId UserId `json:"userId"`
+}
+
+type RevokeAdminAccountSessionsResponseObject interface {
+	VisitRevokeAdminAccountSessionsResponse(w http.ResponseWriter) error
+}
+
+type RevokeAdminAccountSessions200JSONResponse AdminDevicesRevoked
+
+func (response RevokeAdminAccountSessions200JSONResponse) VisitRevokeAdminAccountSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSessions403JSONResponse struct{ ErrorJSONResponse }
+
+func (response RevokeAdminAccountSessions403JSONResponse) VisitRevokeAdminAccountSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSessionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RevokeAdminAccountSessionsdefaultJSONResponse) VisitRevokeAdminAccountSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSessionRequestObject struct {
+	UserId    UserId `json:"userId"`
+	SessionId int64  `json:"sessionId"`
+}
+
+type RevokeAdminAccountSessionResponseObject interface {
+	VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error
+}
+
+type RevokeAdminAccountSession200JSONResponse AdminDeviceRevoked
+
+func (response RevokeAdminAccountSession200JSONResponse) VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSession403JSONResponse struct{ ErrorJSONResponse }
+
+func (response RevokeAdminAccountSession403JSONResponse) VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSession404JSONResponse Error
+
+func (response RevokeAdminAccountSession404JSONResponse) VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeAdminAccountSessiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RevokeAdminAccountSessiondefaultJSONResponse) VisitRevokeAdminAccountSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCacheRequestObject struct {
+}
+
+type PurgeAdminCacheResponseObject interface {
+	VisitPurgeAdminCacheResponse(w http.ResponseWriter) error
+}
+
+type PurgeAdminCache200JSONResponse AdminCachePurged
+
+func (response PurgeAdminCache200JSONResponse) VisitPurgeAdminCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCache403JSONResponse struct{ ErrorJSONResponse }
+
+func (response PurgeAdminCache403JSONResponse) VisitPurgeAdminCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCachedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response PurgeAdminCachedefaultJSONResponse) VisitPurgeAdminCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminCacheRequestObject struct {
+}
+
+type GetAdminCacheResponseObject interface {
+	VisitGetAdminCacheResponse(w http.ResponseWriter) error
+}
+
+type GetAdminCache200JSONResponse AdminCacheReport
+
+func (response GetAdminCache200JSONResponse) VisitGetAdminCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminCache403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminCache403JSONResponse) VisitGetAdminCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminCachedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminCachedefaultJSONResponse) VisitGetAdminCacheResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCacheGroupRequestObject struct {
+	CacheKey AdminCacheKey `json:"cacheKey"`
+}
+
+type PurgeAdminCacheGroupResponseObject interface {
+	VisitPurgeAdminCacheGroupResponse(w http.ResponseWriter) error
+}
+
+type PurgeAdminCacheGroup200JSONResponse AdminCachePurged
+
+func (response PurgeAdminCacheGroup200JSONResponse) VisitPurgeAdminCacheGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCacheGroup400JSONResponse struct{ ErrorJSONResponse }
+
+func (response PurgeAdminCacheGroup400JSONResponse) VisitPurgeAdminCacheGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCacheGroup403JSONResponse Error
+
+func (response PurgeAdminCacheGroup403JSONResponse) VisitPurgeAdminCacheGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeAdminCacheGroupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response PurgeAdminCacheGroupdefaultJSONResponse) VisitPurgeAdminCacheGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAccountLockoutRequestObject struct {
+	UserId UserId `json:"userId"`
+}
+
+type ReleaseAdminAccountLockoutResponseObject interface {
+	VisitReleaseAdminAccountLockoutResponse(w http.ResponseWriter) error
+}
+
+type ReleaseAdminAccountLockout200JSONResponse AdminLockoutReleased
+
+func (response ReleaseAdminAccountLockout200JSONResponse) VisitReleaseAdminAccountLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAccountLockout403JSONResponse struct{ ErrorJSONResponse }
+
+func (response ReleaseAdminAccountLockout403JSONResponse) VisitReleaseAdminAccountLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAccountLockout404JSONResponse Error
+
+func (response ReleaseAdminAccountLockout404JSONResponse) VisitReleaseAdminAccountLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAccountLockoutdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReleaseAdminAccountLockoutdefaultJSONResponse) VisitReleaseAdminAccountLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAddressLockoutRequestObject struct {
+	Ip string `json:"ip"`
+}
+
+type ReleaseAdminAddressLockoutResponseObject interface {
+	VisitReleaseAdminAddressLockoutResponse(w http.ResponseWriter) error
+}
+
+type ReleaseAdminAddressLockout200JSONResponse AdminLockoutReleased
+
+func (response ReleaseAdminAddressLockout200JSONResponse) VisitReleaseAdminAddressLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAddressLockout400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ReleaseAdminAddressLockout400JSONResponse) VisitReleaseAdminAddressLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAddressLockout403JSONResponse Error
+
+func (response ReleaseAdminAddressLockout403JSONResponse) VisitReleaseAdminAddressLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseAdminAddressLockoutdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReleaseAdminAddressLockoutdefaultJSONResponse) VisitReleaseAdminAddressLockoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLoginsRequestObject struct {
+	Params ListAdminLoginsParams
+}
+
+type ListAdminLoginsResponseObject interface {
+	VisitListAdminLoginsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminLogins200JSONResponse AdminLoginPage
+
+func (response ListAdminLogins200JSONResponse) VisitListAdminLoginsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLogins400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminLogins400JSONResponse) VisitListAdminLoginsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLogins403JSONResponse Error
+
+func (response ListAdminLogins403JSONResponse) VisitListAdminLoginsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLoginsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminLoginsdefaultJSONResponse) VisitListAdminLoginsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminOperationsRequestObject struct {
+	Params ListAdminOperationsParams
+}
+
+type ListAdminOperationsResponseObject interface {
+	VisitListAdminOperationsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminOperations200JSONResponse AdminOperationPage
+
+func (response ListAdminOperations200JSONResponse) VisitListAdminOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminOperations400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminOperations400JSONResponse) VisitListAdminOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminOperations403JSONResponse Error
+
+func (response ListAdminOperations403JSONResponse) VisitListAdminOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminOperationsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminOperationsdefaultJSONResponse) VisitListAdminOperationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOperationRequestObject struct {
+	OperationId openapi_types.UUID `json:"operationId"`
+}
+
+type GetAdminOperationResponseObject interface {
+	VisitGetAdminOperationResponse(w http.ResponseWriter) error
+}
+
+type GetAdminOperation200JSONResponse AdminOperationDetail
+
+func (response GetAdminOperation200JSONResponse) VisitGetAdminOperationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOperation403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminOperation403JSONResponse) VisitGetAdminOperationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOperation404JSONResponse Error
+
+func (response GetAdminOperation404JSONResponse) VisitGetAdminOperationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOperationdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminOperationdefaultJSONResponse) VisitGetAdminOperationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type GetAdminOverviewRequestObject struct {
 }
@@ -15132,6 +17140,45 @@ func (response SearchAlldefaultJSONResponse) VisitSearchAllResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 后台用户页
+	// (GET /api/v2/admin/accounts)
+	ListAdminAccounts(ctx context.Context, request ListAdminAccountsRequestObject) (ListAdminAccountsResponseObject, error)
+	// 按名字找一个账号
+	// (GET /api/v2/admin/accounts/lookup)
+	FindAdminAccount(ctx context.Context, request FindAdminAccountRequestObject) (FindAdminAccountResponseObject, error)
+	// 一个账号的侧板
+	// (GET /api/v2/admin/accounts/{userId})
+	GetAdminAccount(ctx context.Context, request GetAdminAccountRequestObject) (GetAdminAccountResponseObject, error)
+	// 让一个账号的全部设备退出
+	// (DELETE /api/v2/admin/accounts/{userId}/sessions)
+	RevokeAdminAccountSessions(ctx context.Context, request RevokeAdminAccountSessionsRequestObject) (RevokeAdminAccountSessionsResponseObject, error)
+	// 让一台设备退出
+	// (DELETE /api/v2/admin/accounts/{userId}/sessions/{sessionId})
+	RevokeAdminAccountSession(ctx context.Context, request RevokeAdminAccountSessionRequestObject) (RevokeAdminAccountSessionResponseObject, error)
+	// 清掉主站的全部缓存
+	// (DELETE /api/v2/admin/cache)
+	PurgeAdminCache(ctx context.Context, request PurgeAdminCacheRequestObject) (PurgeAdminCacheResponseObject, error)
+	// 后台运维页的缓存
+	// (GET /api/v2/admin/cache)
+	GetAdminCache(ctx context.Context, request GetAdminCacheRequestObject) (GetAdminCacheResponseObject, error)
+	// 清掉一份缓存
+	// (DELETE /api/v2/admin/cache/{cacheKey})
+	PurgeAdminCacheGroup(ctx context.Context, request PurgeAdminCacheGroupRequestObject) (PurgeAdminCacheGroupResponseObject, error)
+	// 提前解开一个账号的登录锁定
+	// (DELETE /api/v2/admin/lockouts/accounts/{userId})
+	ReleaseAdminAccountLockout(ctx context.Context, request ReleaseAdminAccountLockoutRequestObject) (ReleaseAdminAccountLockoutResponseObject, error)
+	// 提前解开一个 IP 的登录锁定
+	// (DELETE /api/v2/admin/lockouts/addresses/{ip})
+	ReleaseAdminAddressLockout(ctx context.Context, request ReleaseAdminAddressLockoutRequestObject) (ReleaseAdminAddressLockoutResponseObject, error)
+	// 后台登录记录页
+	// (GET /api/v2/admin/logins)
+	ListAdminLogins(ctx context.Context, request ListAdminLoginsRequestObject) (ListAdminLoginsResponseObject, error)
+	// 后台的操作记录
+	// (GET /api/v2/admin/operations)
+	ListAdminOperations(ctx context.Context, request ListAdminOperationsRequestObject) (ListAdminOperationsResponseObject, error)
+	// 展开一次操作
+	// (GET /api/v2/admin/operations/{operationId})
+	GetAdminOperation(ctx context.Context, request GetAdminOperationRequestObject) (GetAdminOperationResponseObject, error)
 	// 后台总览页
 	// (GET /api/v2/admin/overview)
 	GetAdminOverview(ctx context.Context, request GetAdminOverviewRequestObject) (GetAdminOverviewResponseObject, error)
@@ -15419,6 +17466,341 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAdminAccounts operation middleware
+func (sh *strictHandler) ListAdminAccounts(w http.ResponseWriter, r *http.Request, params ListAdminAccountsParams) {
+	var request ListAdminAccountsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminAccounts(ctx, request.(ListAdminAccountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminAccounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminAccountsResponseObject); ok {
+		if err := validResponse.VisitListAdminAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FindAdminAccount operation middleware
+func (sh *strictHandler) FindAdminAccount(w http.ResponseWriter, r *http.Request, params FindAdminAccountParams) {
+	var request FindAdminAccountRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.FindAdminAccount(ctx, request.(FindAdminAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FindAdminAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FindAdminAccountResponseObject); ok {
+		if err := validResponse.VisitFindAdminAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminAccount operation middleware
+func (sh *strictHandler) GetAdminAccount(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request GetAdminAccountRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminAccount(ctx, request.(GetAdminAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminAccountResponseObject); ok {
+		if err := validResponse.VisitGetAdminAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeAdminAccountSessions operation middleware
+func (sh *strictHandler) RevokeAdminAccountSessions(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request RevokeAdminAccountSessionsRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeAdminAccountSessions(ctx, request.(RevokeAdminAccountSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeAdminAccountSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeAdminAccountSessionsResponseObject); ok {
+		if err := validResponse.VisitRevokeAdminAccountSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeAdminAccountSession operation middleware
+func (sh *strictHandler) RevokeAdminAccountSession(w http.ResponseWriter, r *http.Request, userId UserId, sessionId int64) {
+	var request RevokeAdminAccountSessionRequestObject
+
+	request.UserId = userId
+	request.SessionId = sessionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeAdminAccountSession(ctx, request.(RevokeAdminAccountSessionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeAdminAccountSession")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeAdminAccountSessionResponseObject); ok {
+		if err := validResponse.VisitRevokeAdminAccountSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurgeAdminCache operation middleware
+func (sh *strictHandler) PurgeAdminCache(w http.ResponseWriter, r *http.Request) {
+	var request PurgeAdminCacheRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PurgeAdminCache(ctx, request.(PurgeAdminCacheRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurgeAdminCache")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurgeAdminCacheResponseObject); ok {
+		if err := validResponse.VisitPurgeAdminCacheResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminCache operation middleware
+func (sh *strictHandler) GetAdminCache(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminCacheRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminCache(ctx, request.(GetAdminCacheRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminCache")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminCacheResponseObject); ok {
+		if err := validResponse.VisitGetAdminCacheResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurgeAdminCacheGroup operation middleware
+func (sh *strictHandler) PurgeAdminCacheGroup(w http.ResponseWriter, r *http.Request, cacheKey AdminCacheKey) {
+	var request PurgeAdminCacheGroupRequestObject
+
+	request.CacheKey = cacheKey
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PurgeAdminCacheGroup(ctx, request.(PurgeAdminCacheGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurgeAdminCacheGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurgeAdminCacheGroupResponseObject); ok {
+		if err := validResponse.VisitPurgeAdminCacheGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReleaseAdminAccountLockout operation middleware
+func (sh *strictHandler) ReleaseAdminAccountLockout(w http.ResponseWriter, r *http.Request, userId UserId) {
+	var request ReleaseAdminAccountLockoutRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReleaseAdminAccountLockout(ctx, request.(ReleaseAdminAccountLockoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReleaseAdminAccountLockout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReleaseAdminAccountLockoutResponseObject); ok {
+		if err := validResponse.VisitReleaseAdminAccountLockoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReleaseAdminAddressLockout operation middleware
+func (sh *strictHandler) ReleaseAdminAddressLockout(w http.ResponseWriter, r *http.Request, ip string) {
+	var request ReleaseAdminAddressLockoutRequestObject
+
+	request.Ip = ip
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReleaseAdminAddressLockout(ctx, request.(ReleaseAdminAddressLockoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReleaseAdminAddressLockout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReleaseAdminAddressLockoutResponseObject); ok {
+		if err := validResponse.VisitReleaseAdminAddressLockoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminLogins operation middleware
+func (sh *strictHandler) ListAdminLogins(w http.ResponseWriter, r *http.Request, params ListAdminLoginsParams) {
+	var request ListAdminLoginsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminLogins(ctx, request.(ListAdminLoginsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminLogins")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminLoginsResponseObject); ok {
+		if err := validResponse.VisitListAdminLoginsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminOperations operation middleware
+func (sh *strictHandler) ListAdminOperations(w http.ResponseWriter, r *http.Request, params ListAdminOperationsParams) {
+	var request ListAdminOperationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminOperations(ctx, request.(ListAdminOperationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminOperations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminOperationsResponseObject); ok {
+		if err := validResponse.VisitListAdminOperationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminOperation operation middleware
+func (sh *strictHandler) GetAdminOperation(w http.ResponseWriter, r *http.Request, operationId openapi_types.UUID) {
+	var request GetAdminOperationRequestObject
+
+	request.OperationId = operationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminOperation(ctx, request.(GetAdminOperationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminOperation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminOperationResponseObject); ok {
+		if err := validResponse.VisitGetAdminOperationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAdminOverview operation middleware

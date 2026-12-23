@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/bukahou/geass/internal/mediaurl"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // 总览 / 观看两页的口径。天数、条数这些数随响应下发, 前端不另写一份。
@@ -138,7 +139,7 @@ func (s *ReportService) Overview(ctx context.Context, recentTypes []string) (Ove
 		return err
 	})
 	g.Go(func() (err error) {
-		out.RecentWatches, err = s.recentWatches(gctx, now, overviewWatchLimit)
+		out.RecentWatches, err = s.recentWatches(gctx, now, binuuid.Nil, overviewWatchLimit)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -215,7 +216,7 @@ func (s *ReportService) WatchReport(ctx context.Context, days int32) (WatchRepor
 		return err
 	})
 	g.Go(func() (err error) {
-		out.RecentWatches, err = s.recentWatches(gctx, now, reportWatchLimit)
+		out.RecentWatches, err = s.recentWatches(gctx, now, binuuid.Nil, reportWatchLimit)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -235,8 +236,8 @@ func (s *ReportService) WatchReport(ctx context.Context, days int32) (WatchRepor
 	return out, nil
 }
 
-func (s *ReportService) recentWatches(ctx context.Context, now time.Time, limit int) ([]WatchedWork, error) {
-	rows, err := s.repo.RecentWatchedWorks(ctx, lastDays(now, recentWatchDays), limit)
+func (s *ReportService) recentWatches(ctx context.Context, now time.Time, user binuuid.ID, limit int) ([]WatchedWork, error) {
+	rows, err := s.repo.RecentWatchedWorks(ctx, lastDays(now, recentWatchDays), user, limit)
 	if err != nil {
 		return nil, err
 	}

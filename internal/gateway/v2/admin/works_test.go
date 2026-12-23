@@ -31,7 +31,7 @@ type fakeWorks struct {
 }
 
 func (f *fakeWorks) GetConsoleShell(context.Context, *connect.Request[adminv1.GetConsoleShellRequest]) (*connect.Response[adminv1.GetConsoleShellResponse], error) {
-	return connect.NewResponse(&adminv1.GetConsoleShellResponse{WorksTotal: 12, QualityPending: 3, KeywordMaxLength: 100}), f.err
+	return connect.NewResponse(&adminv1.GetConsoleShellResponse{WorksTotal: 12, AccountsTotal: 5, QualityPending: 3, KeywordMaxLength: 100}), f.err
 }
 
 func (f *fakeWorks) ListWorks(_ context.Context, r *connect.Request[adminv1.ListWorksRequest]) (*connect.Response[adminv1.ListWorksResponse], error) {
@@ -296,7 +296,7 @@ func TestGetAdminTagLibrary(t *testing.T) {
 
 func TestGetAdminShell(t *testing.T) {
 	resp, err := NewHandler(nil, &fakeWorks{}).GetAdminShell(context.Background(), api.GetAdminShellRequestObject{})
-	if want := (api.GetAdminShell200JSONResponse{WorksTotal: 12, QualityPending: 3, KeywordMaxLength: 100}); err != nil || resp != api.GetAdminShellResponseObject(want) {
+	if want := (api.GetAdminShell200JSONResponse{WorksTotal: 12, AccountsTotal: 5, QualityPending: 3, KeywordMaxLength: 100}); err != nil || resp != api.GetAdminShellResponseObject(want) {
 		t.Errorf("得到 %+v (%v)", resp, err)
 	}
 }

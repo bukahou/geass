@@ -168,7 +168,7 @@ func (s *WorkEditService) Save(ctx context.Context, actor binuuid.ID, ref workRe
 		if err := tx.applyTagEdit(ctx, t, tags, []int64{ref.ID}, map[int64]*workDiff{ref.ID: diff}); err != nil {
 			return err
 		}
-		batch.addWork(ref, diff)
+		addWork(batch, ref, diff)
 		return nil
 	})
 	if err != nil {
@@ -232,7 +232,7 @@ func newWorkDiff() *workDiff { return &workDiff{before: map[string]any{}, after:
 func (d *workDiff) set(key string, before, after any) { d.before[key], d.after[key] = before, after }
 
 // addWork 改到了才记。
-func (b *operationBatch) addWork(ref workRef, d *workDiff) {
+func addWork(b *operationBatch, ref workRef, d *workDiff) {
 	if len(d.after) > 0 {
 		b.Targets = append(b.Targets, operationTarget{Type: ref.MediaType, ID: fmt.Sprint(ref.ID), Before: d.before, After: d.after})
 	}

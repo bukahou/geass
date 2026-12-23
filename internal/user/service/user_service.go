@@ -81,8 +81,6 @@ type UserService interface {
 	//   ① 泄露警告 (geass 采用警告放行, 丢了等于这个检查不存在)
 	//   ② 重签的新 token (改密吊销全部会话含当前, 丢了用户下一次请求就掉线)
 	UpdatePassword(ctx context.Context, req PasswordChangeInput) (localauth.ChangeOutcome, error)
-	GrantPermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error
-	RevokePermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error
 	// ListPermissions 供 gateway 门禁调用。⭐ 空集是正常返回。
 	ListPermissions(ctx context.Context, userID binuuid.ID) ([]string, error)
 	// ListPermissionsBatch 批量版, 供列表接口避免 N+1。
@@ -116,9 +114,8 @@ type UserService interface {
 	ForgotPassword(ctx context.Context, email, clientIP string) error
 	ResetPassword(ctx context.Context, email, code, newPwd string) (localauth.PasswordAdvice, error)
 
-	// admin
+	// 管理端的用户列表; 其余管理操作见 AccountAdminService
 	ListUsers(ctx context.Context, callerUserID binuuid.ID, page, pageSize int, statusFilter string) (*UserPage, error)
-	BanUser(ctx context.Context, callerUserID, targetUserID binuuid.ID, status string) error
 }
 
 type userService struct {
@@ -132,8 +129,7 @@ type userService struct {
 	// recovery / emailChange 批次四的两条编排 (进模块)。
 	recovery    *localauth.RecoveryGuard
 	emailChange *localauth.EmailChangeGuard
-	cache       cache.Cache
-	permRepo    repository.PermissionRepository
+	*permissionCache
 	userRepo    repository.UserRepository
 	sessionRepo repository.SessionRepository
 	settingRepo repository.SettingRepository
@@ -157,13 +153,13 @@ func NewUserService(
 	emailChange *localauth.EmailChangeGuard,
 ) UserService {
 	return &userService{
+		permissionCache: &permissionCache{repo: permRepo, cache: permCache},
+
 		userRepo:      userRepo,
 		sessionRepo:   sessionRepo,
 		settingRepo:   settingRepo,
 		statsRepo:     statsRepo,
 		loginRepo:     loginRepo,
-		permRepo:      permRepo,
-		cache:         permCache,
 		sessions:      sessions,
 		passwordGuard: passwordGuard,
 		revocation:    revocation,
@@ -244,61 +240,6 @@ func (s *userService) UpdatePassword(
 		DeviceInfo:       sessionDeviceInfo(req.UserAgent, ""),
 		ClientIP:         req.ClientIP,
 	})
-}
-
-// GrantPermission 授予目标用户一条权限。需要 user:manage。
-//
-// ⛔ 权限值必须是【已知常量之一】—— 不接受任意字符串。
-// 允许任意字符串意味着一个打错的权限会安静地存进去、永远不命中任何门禁,
-// 而管理员会以为自己授过了。⚠️ 这与"不做部分通配"同源: 都是把
-// "看起来生效了但其实没有"这个状态消掉。
-func (s *userService) GrantPermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error {
-	if err := s.requireAdmin(ctx, callerUserID); err != nil {
-		return err
-	}
-	if !isKnownPermission(permission) {
-		return ErrInvalidPermission
-	}
-	target, err := s.userRepo.GetByID(ctx, targetUserID)
-	if err != nil {
-		return err
-	}
-	if target == nil {
-		return ErrUserNotFound
-	}
-	if err := s.permRepo.Grant(ctx, targetUserID, permission, &callerUserID); err != nil {
-		return err
-	}
-	s.invalidatePermissions(ctx, targetUserID)
-	return nil
-}
-
-// RevokePermission 撤销一条权限。
-//
-// ⭐ 立即生效 —— 权限不在 token 里, 所以不需要吊销会话 (§22.4 决定④)。
-// ⚠️ 但缓存必须同步失效, 否则"立即"就退化成"缓存 TTL 之内"。
-func (s *userService) RevokePermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error {
-	if err := s.requireAdmin(ctx, callerUserID); err != nil {
-		return err
-	}
-	if err := s.permRepo.Revoke(ctx, targetUserID, permission); err != nil {
-		return err
-	}
-	// ⭐ 撤销后立刻失效 —— 这一步是"改权限即时生效"的全部依据。
-	s.invalidatePermissions(ctx, targetUserID)
-	return nil
-}
-
-// isKnownPermission 报告是不是本应用认识的权限值。
-//
-// ⚠️ 白名单而非"非空即可" —— 见 GrantPermission 的注释。
-func isKnownPermission(p string) bool {
-	switch p {
-	case model.PermContentAdult, model.PermContentManage, model.PermUserManage, model.PermAll:
-		return true
-	default:
-		return false
-	}
 }
 
 // ============ Session ============
@@ -409,28 +350,6 @@ func (s *userService) ListLoginHistory(ctx context.Context, userID binuuid.ID, p
 
 // ============ 内部辅助 ============
 
-// requireAdmin 检查 caller 是否具备人员管理权限。
-//
-// ⚠️ 这是【纵深防御的第二道】—— gateway 已经按权限门禁过一次。
-// 保留它的理由: 门禁是按 URL 前缀配置的, 而配置会漏; 这一道按实际权限判,
-// 漏不掉。
-//
-// ⛔ 读权限失败时【返回错误而不是拒绝也不是放行】:
-//   - 当成"没有权限"会让一次 DB 故障看起来像一次越权尝试, 掩盖真实故障
-//   - 当成"有权限"就是灾难
-//
-// 让错误如实冒泡, 由调用方决定怎么呈现。
-func (s *userService) requireAdmin(ctx context.Context, callerUserID binuuid.ID) error {
-	perms, err := s.cachedPermissions(ctx, callerUserID)
-	if err != nil {
-		return err
-	}
-	if !model.NewSet(perms).Has(model.PermUserManage) {
-		return ErrNotAdmin
-	}
-	return nil
-}
-
 // ListPermissions 返回用户的权限集。供 gateway 门禁与 User 视图使用。
 //
 // ⭐ 空集是【正常返回】而不是错误 —— 普通注册用户就没有任何权限 (§22.4)。
@@ -441,7 +360,7 @@ func (s *userService) ListPermissions(ctx context.Context, userID binuuid.ID) ([
 
 // ListPermissionsBatch 批量取权限。⭐ 结果里没有的用户即空集。
 func (s *userService) ListPermissionsBatch(ctx context.Context, userIDs []binuuid.ID) (map[string][]string, error) {
-	return s.permRepo.ListByUserIDs(ctx, userIDs)
+	return s.repo.ListByUserIDs(ctx, userIDs)
 }
 
 // AuthContext 见接口注释。

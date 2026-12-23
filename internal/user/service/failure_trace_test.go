@@ -7,10 +7,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
-	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/gokit/localauth"
 )
 
 type warnRecorder struct {
@@ -37,50 +38,35 @@ func recordWarnings(t *testing.T) *warnRecorder {
 	return rec
 }
 
-type adminPerms struct {
-	repository.PermissionRepository
+// failingRevoke 会话吊销一律失败的存储。
+type failingRevoke struct{ localauth.SessionStore }
+
+func (failingRevoke) RevokeAllByUser(context.Context, string) (int, error) {
+	return 0, errors.New("db 挂了")
 }
 
-func (adminPerms) ListByUserID(context.Context, binuuid.ID) ([]string, error) {
-	return []string{model.PermUserManage}, nil
-}
-
-type activeUsers struct{ repository.UserRepository }
-
-func (activeUsers) GetByID(_ context.Context, id binuuid.ID) (*model.User, error) {
-	return &model.User{ID: id, Status: model.StatusActive}, nil
-}
-func (activeUsers) UpdateStatus(context.Context, binuuid.ID, model.Status) error { return nil }
-
-type failingRevoke struct {
-	repository.SessionRepository
-	err error
-}
-
-func (f failingRevoke) RevokeAllByUserID(context.Context, binuuid.ID) error { return f.err }
-
-// 封禁时吊销已有会话失败: 封禁本身照常成功 (状态已改, refresh 时也会拦), 但必须留下 WARN。
+// 封禁时吊销已有会话失败: 封禁本身照常成功 (状态已改, 续期时也会拦), 但必须留下 WARN。
 // 阳性对照: 吊销成功时不记 WARN。
 func Test封禁_吊销会话失败要留痕(t *testing.T) {
+	f, ctx := newAccountFixture(t, nil), context.Background()
+	admin, one, two := f.user("boss", model.StatusActive, managePerm), f.user("one", model.StatusActive), f.user("two", model.StatusActive)
 	rec := recordWarnings(t)
-	caller, _ := binuuid.New()
-	target, _ := binuuid.New()
-
-	s := &userService{permRepo: adminPerms{}, userRepo: activeUsers{}, sessionRepo: failingRevoke{err: errors.New("db 挂了")}}
-	if err := s.BanUser(context.Background(), caller, target, "banned"); err != nil {
-		t.Fatalf("吊销失败不该让封禁失败: %v", err)
-	}
-	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0], "吊销") {
-		t.Fatalf("应记一条吊销失败的 WARN, 实际 %v", rec.msgs)
-	}
-
-	rec.msgs = nil
-	s.sessionRepo = failingRevoke{}
-	if err := s.BanUser(context.Background(), caller, target, "banned"); err != nil {
+	if err := f.svc.SetStatus(ctx, admin, one, "banned"); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.msgs) != 0 {
 		t.Fatalf("吊销成功时不该记 WARN, 实际 %v", rec.msgs)
+	}
+	broken, err := localauth.NewSessionGuard(failingRevoke{repository.NewSessionStore(f.db)}, NewAccountStatusFunc(f.svc.cfg.Users), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.cfg.Sessions = broken
+	if err := f.svc.SetStatus(ctx, admin, two, "banned"); err != nil {
+		t.Fatalf("吊销失败不该让封禁失败: %v", err)
+	}
+	if len(rec.msgs) != 1 || !strings.Contains(rec.msgs[0], "吊销") {
+		t.Fatalf("应记一条吊销失败的 WARN, 实际 %v", rec.msgs)
 	}
 }
 
@@ -106,14 +92,13 @@ func (r *eventRecorder) WithGroup(string) slog.Handler      { return r }
 
 // 修改用户状态要留审计事件 (谁把谁从什么状态改成什么)。
 func Test封禁_留审计事件(t *testing.T) {
+	f := newAccountFixture(t, nil)
+	admin, user := f.user("boss", model.StatusActive, managePerm), f.user("one", model.StatusActive)
 	rec := &eventRecorder{}
 	prev := slog.Default()
 	slog.SetDefault(slog.New(rec))
 	t.Cleanup(func() { slog.SetDefault(prev) })
-	caller, _ := binuuid.New()
-	target, _ := binuuid.New()
-	s := &userService{permRepo: adminPerms{}, userRepo: activeUsers{}, sessionRepo: failingRevoke{}}
-	if err := s.BanUser(context.Background(), caller, target, "banned"); err != nil {
+	if err := f.svc.SetStatus(context.Background(), admin, user, "banned"); err != nil {
 		t.Fatal(err)
 	}
 	found := false

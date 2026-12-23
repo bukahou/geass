@@ -2385,8 +2385,9 @@ paths:
   # ⭐ 与 iOS「用户管理」看齐的基础能力: 列表 / 授予与撤销权限 / 改状态。
   # ⛔ 门禁两道: 网关 RESTAdminPrefixes 含 /api/v2/admin (登录 + user:manage),
   #   下游 user 服务每个 RPC 再 requireAdmin —— 网关只是第一道, ⛔ 不是唯一一道。
-  # ⚠️ 界面规则 (自己那行无开关 / 持 * 只显示「全部」/ 持人员管理的不在这里封) 是【客户端呈现】,
-  #   不是这里的业务规则; 后端只保证调用者有 user:manage、权限值在白名单内。
+  # ⭐ 哪个账号的哪一项不能改由 user 服务判断并拦住 (412): 自己的要由另一位管理员来改 (code account_protected_self),
+  #   持 * 的不在这里改 (account_protected_wildcard), 管理员要先撤掉 user:manage 才能停用或封禁 (account_protected_manager)。
+  #   网页的 /admin/accounts 接口会随数据说明能不能改、为什么; message 可以直接显示。
   # ⛔ 没有「整体覆盖权限列表」: 授予与撤销各是一次可审计的写 (granted_at / granted_by)。
   # ==========================================================================
   # ---- 主站后台: 一页一个接口, 返回可直接显示的最终形态 ----
@@ -2877,7 +2878,7 @@ paths:
         - $ref: '#/components/parameters/UserId'
         - $ref: '#/components/parameters/Permission'
       responses:
-        '204': { description: 已授予 (已有时也是 204) }
+        '204': { description: '已授予 (已有时也是 204, 不再记一次)' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -2919,6 +2920,285 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  # ---- 后台的用户、登录记录、运维 ----
+  # 授权、撤权、封禁用上面的 /admin/users/{userId}/*; 这里是看, 与设备、锁定、缓存的操作。每一次写都记进操作记录。
+  /api/v2/admin/accounts:
+    get:
+      operationId: listAdminAccounts
+      tags: [admin]
+      summary: 后台用户页
+      description: ⇒ user.ListAccounts + admin.ListAccountWatching。最近登录的在前。
+      parameters:
+        - name: filter
+          in: query
+          required: false
+          description: 缺省 all。
+          schema: { $ref: '#/components/schemas/AdminAccountFilter' }
+        - name: page
+          in: query
+          required: false
+          description: 从 1 起, 缺省 1。超过最后一页给空列表。
+          schema: { type: integer, format: int32, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/accounts/lookup:
+    get:
+      operationId: findAdminAccount
+      tags: [admin]
+      summary: 按名字找一个账号
+      description: ⇒ user.FindAccount。用户名或显示名与 name 完全相同 (不分大小写) 的那个; 没有, 或显示名有几个人重复时, 没有 userId。
+      parameters:
+        - name: name
+          in: query
+          required: true
+          description: 用户名或显示名
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountMatch' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/accounts/{userId}:
+    get:
+      operationId: getAdminAccount
+      tags: [admin]
+      summary: 一个账号的侧板
+      description: ⇒ user.GetAccount + admin.GetAccountActivity。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminAccountDetail' }
+        '404': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/accounts/{userId}/sessions:
+    delete:
+      operationId: revokeAdminAccountSessions
+      tags: [admin]
+      summary: 让一个账号的全部设备退出
+      description: ⇒ user.RevokeAccountDevices。自己的不能在这里全部退出 (412, account_protected_self)。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDevicesRevoked' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/accounts/{userId}/sessions/{sessionId}:
+    delete:
+      operationId: revokeAdminAccountSession
+      tags: [admin]
+      summary: 让一台设备退出
+      description: ⇒ user.RevokeAccountDevice。不是这个账号登录中的设备 (编号不对、别人的、已经退出的) 404; 正在用的这一台 412。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: sessionId
+          in: path
+          required: true
+          description: 设备的会话编号
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminDeviceRevoked' }
+        '404': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/logins:
+    get:
+      operationId: listAdminLogins
+      tags: [admin]
+      summary: 后台登录记录页
+      description: ⇒ user.ListLoginAttempts + user.ListLockouts。只有账号存在的登录 (用户名写错的不入库), 只留最近 retentionDays 天。
+      parameters:
+        - name: result
+          in: query
+          required: false
+          description: 缺省不限。
+          schema: { $ref: '#/components/schemas/AdminLoginResult' }
+        - name: user
+          in: query
+          required: false
+          description: 只看这个账号的。
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          required: false
+          description: 从 1 起, 缺省 1。超过最后一页给空列表。
+          schema: { type: integer, format: int32, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLoginPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/lockouts/accounts/{userId}:
+    delete:
+      operationId: releaseAdminAccountLockout
+      tags: [admin]
+      summary: 提前解开一个账号的登录锁定
+      description: ⇒ user.ReleaseLockout。
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLockoutReleased' }
+        '404': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/lockouts/addresses/{ip}:
+    delete:
+      operationId: releaseAdminAddressLockout
+      tags: [admin]
+      summary: 提前解开一个 IP 的登录锁定
+      description: ⇒ user.ReleaseLockout。
+      parameters:
+        - name: ip
+          in: path
+          required: true
+          description: IP 地址
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminLockoutReleased' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/cache:
+    get:
+      operationId: getAdminCache
+      tags: [admin]
+      summary: 后台运维页的缓存
+      description: ⇒ admin.GetCacheReport。缓存服务连不上时照样 200, 条数留空。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCacheReport' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: purgeAdminCache
+      tags: [admin]
+      summary: 清掉主站的全部缓存
+      description: ⇒ admin.PurgeMediaCache。缓存服务连不上 503。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCachePurged' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/cache/{cacheKey}:
+    delete:
+      operationId: purgeAdminCacheGroup
+      tags: [admin]
+      summary: 清掉一份缓存
+      description: ⇒ admin.PurgeMediaCache。缓存服务连不上 503。
+      parameters:
+        - name: cacheKey
+          in: path
+          required: true
+          description: 哪一份
+          schema: { $ref: '#/components/schemas/AdminCacheKey' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCachePurged' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/operations:
+    get:
+      operationId: listAdminOperations
+      tags: [admin]
+      summary: 后台的操作记录
+      description: ⇒ admin.ListOperations。一次批量操作合成一条; 新的在前。
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          description: 缺省不限。
+          schema: { $ref: '#/components/schemas/AdminOperationKind' }
+        - name: page
+          in: query
+          required: false
+          description: 从 1 起, 缺省 1。超过最后一页给空列表。
+          schema: { type: integer, format: int32, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOperationPage' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /api/v2/admin/operations/{operationId}:
+    get:
+      operationId: getAdminOperation
+      tags: [admin]
+      summary: 展开一次操作
+      description: ⇒ admin.GetOperation。每个对象改前改后。
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          description: 操作编号
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminOperationDetail' }
+        '404': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
 # ============================================================================
@@ -5285,6 +5565,330 @@ components:
         total: { type: integer, format: int64, description: 符合过滤条件的总数 }
         nextCursor: { type: string, description: 没有下一页时省略 }
 
+    # ---- 后台: 用户 ----
+    AdminAccountFilter:
+      type: string
+      enum: [all, privileged, blocked]
+      description: 'all = 全部; privileged = 有后台列出来的任意一项权限; blocked = 不能登录的 (已封禁或已停用)'
+    AdminAccountBrief:
+      type: object
+      required: [id, username, name]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        name: { type: string, description: 显示名。没设过就是用户名 }
+        avatarUrl: { type: string }
+    AdminHeldPermission:
+      type: object
+      required: [key, label]
+      properties:
+        key: { type: string }
+        label: { type: string, description: '叫法, 可以直接显示' }
+    AdminAccount:
+      type: object
+      required: [id, username, name, self, permissions, hasPassword, hasThirdParty, devices, status, watchedSeconds]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        name: { type: string, description: 显示名。没设过就是用户名 }
+        avatarUrl: { type: string }
+        self: { type: boolean, description: 就是正在看的人自己 }
+        permissions:
+          type: array
+          description: 后台列出来的几项 (私密内容 / 管理员 / 全部权限), 没有的话是空数组。
+          items: { $ref: '#/components/schemas/AdminHeldPermission' }
+        hasPassword: { type: boolean, description: 能用密码登录 }
+        hasThirdParty: { type: boolean, description: 能用第三方账号登录 }
+        devices: { type: integer, format: int32, description: 登录中的设备数 }
+        status: { $ref: '#/components/schemas/UserStatus' }
+        lastLoginAt: { type: string, format: date-time, description: 没登录过时没有这个字段 }
+        watchedSeconds: { type: integer, format: int64, description: '一共看了多久 (口径同作品列表, 不限天数)' }
+        lastWatchedAt: { type: string, format: date-time, description: 没看过时没有这个字段 }
+    AdminAccountCounts:
+      type: object
+      required: [all, privileged, blocked]
+      properties:
+        all: { type: integer, format: int64 }
+        privileged: { type: integer, format: int64 }
+        blocked: { type: integer, format: int64 }
+    AdminAccountPage:
+      type: object
+      required: [generatedAt, filter, counts, recentViewers, recentDays, total, page, pageSize, pageCount, items]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        filter: { $ref: '#/components/schemas/AdminAccountFilter' }
+        counts: { $ref: '#/components/schemas/AdminAccountCounts' }
+        recentViewers: { type: integer, format: int64, description: 近 recentDays 天有几个账号看过东西 }
+        recentDays: { type: integer, format: int32 }
+        total: { type: integer, format: int64, description: 符合 filter 的 }
+        page: { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+        pageCount: { type: integer, format: int32, description: 至少 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminAccount' }
+    AdminAccountMatch:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+    AdminPermissionSwitch:
+      type: object
+      required: [key, label, description, granted, editable]
+      properties:
+        key: { type: string, description: 授权与撤权接口里的 permission }
+        label: { type: string }
+        description: { type: string }
+        granted: { type: boolean }
+        editable: { type: boolean }
+    AdminStatusAction:
+      type: string
+      enum: [none, ban, unban]
+      description: 'none = 现在不能改状态 (原因见 protectedNote)'
+    AdminDevice:
+      type: object
+      required: [sessionId, name, lastActiveAt, createdAt, current]
+      properties:
+        sessionId: { type: integer, format: int64 }
+        name: { type: string, description: 空串 = 认不出 }
+        lastActiveAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        current: { type: boolean, description: '就是正在用的这一台, 不能在这里退' }
+    AdminAccountDetail:
+      type: object
+      required: [generatedAt, account, createdAt, watchedWorks, favorites, permissions, statusAction, devices, canRevokeAll, accessMinutes, revokesAtOnce, recentWatches, recentDays]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        account: { $ref: '#/components/schemas/AdminAccount' }
+        createdAt: { type: string, format: date-time, description: 注册时间 }
+        watchedWorks: { type: integer, format: int64, description: 看过几部 }
+        favorites: { type: integer, format: int64 }
+        permissions:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPermissionSwitch' }
+        protectedNote: { type: string, description: '有哪一项不能改时, 为什么。没有这个字段 = 都能改' }
+        statusAction: { $ref: '#/components/schemas/AdminStatusAction' }
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/AdminDevice' }
+        canRevokeAll: { type: boolean, description: 能不能一次全部退出 (自己的不能) }
+        accessMinutes: { type: integer, format: int32, description: '退出单台设备后, 那台最多还能用几分钟' }
+        revokesAtOnce: { type: boolean, description: 封禁与全部退出是不是立刻生效。false = 也要等 accessMinutes 分钟 }
+        recentWatches:
+          type: array
+          items: { $ref: '#/components/schemas/AdminWatchedWork' }
+        recentDays: { type: integer, format: int32, description: recentWatches 最多往回找几天 }
+    AdminDeviceRevoked:
+      type: object
+      required: [accessMinutes]
+      properties:
+        accessMinutes: { type: integer, format: int32, description: 那台设备最多还能用几分钟 }
+    AdminDevicesRevoked:
+      type: object
+      required: [revoked, atOnce, accessMinutes]
+      properties:
+        revoked: { type: integer, format: int32, description: 退出了几台 }
+        atOnce: { type: boolean, description: 是不是已经用不了了。false = 最多还能用 accessMinutes 分钟 }
+        accessMinutes: { type: integer, format: int32 }
+
+    # ---- 后台: 登录记录 ----
+    AdminLoginResult:
+      type: string
+      enum: [succeeded, failed]
+    AdminLoginAttempt:
+      type: object
+      required: [id, succeeded, reason, device, ip, at]
+      properties:
+        id: { type: integer, format: int64 }
+        account: { $ref: '#/components/schemas/AdminAccountBrief' }
+        succeeded: { type: boolean }
+        reason: { type: string, description: '失败的原因, 可以直接显示。空串 = 成功, 或没记下原因' }
+        device: { type: string, description: 空串 = 认不出 }
+        ip: { type: string }
+        at: { type: string, format: date-time }
+    AdminLoginCounts:
+      type: object
+      required: [all, succeeded, failed]
+      properties:
+        all: { type: integer, format: int64 }
+        succeeded: { type: integer, format: int64 }
+        failed: { type: integer, format: int64 }
+    AdminLoginDevice:
+      type: object
+      required: [name, count]
+      properties:
+        name: { type: string, description: 空串 = 认不出 }
+        count: { type: integer, format: int64 }
+    AdminAccountLockout:
+      type: object
+      required: [account, failures, lastFailedAt]
+      properties:
+        account: { $ref: '#/components/schemas/AdminAccountBrief' }
+        failures: { type: integer, format: int32, description: 连续输错几次 }
+        lastFailedAt: { type: string, format: date-time }
+        releasedAt: { type: string, format: date-time, description: '没有新的失败的话, 大约这时自动解开。没有这个字段 = 不会自己解开' }
+    AdminAddressLockout:
+      type: object
+      required: [ip, failures, lastFailedAt]
+      properties:
+        ip: { type: string }
+        failures: { type: integer, format: int32 }
+        lastFailedAt: { type: string, format: date-time }
+        releasedAt: { type: string, format: date-time }
+    AdminLockouts:
+      type: object
+      required: [accounts, addresses, unknownNames]
+      description: 现在锁着的。账号锁着时密码输对仍然能登录 (只挡猜密码的); IP 锁着时从那里谁都登不上。
+      properties:
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/AdminAccountLockout' }
+        addresses:
+          type: array
+          items: { $ref: '#/components/schemas/AdminAddressLockout' }
+        unknownNames: { type: integer, format: int64, description: 锁着、但对不上任何账号的用户名有几个。不给原文 }
+    AdminLoginPage:
+      type: object
+      required: [generatedAt, counts, total, page, pageSize, pageCount, items, devices, deviceDays, retentionDays, accounts, lockouts]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        counts: { $ref: '#/components/schemas/AdminLoginCounts' }
+        total: { type: integer, format: int64, description: 符合全部条件的 }
+        page: { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+        pageCount: { type: integer, format: int32, description: 至少 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminLoginAttempt' }
+        devices:
+          type: array
+          description: 近 deviceDays 天登录成功的设备, 从多到少。不随筛选变。
+          items: { $ref: '#/components/schemas/AdminLoginDevice' }
+        deviceDays: { type: integer, format: int32 }
+        retentionDays: { type: integer, format: int32, description: 登录记录留多少天 }
+        accounts:
+          type: array
+          description: 有登录记录的账号, 供筛选。
+          items: { $ref: '#/components/schemas/AdminAccountBrief' }
+        lockouts: { $ref: '#/components/schemas/AdminLockouts' }
+    AdminLockoutReleased:
+      type: object
+      required: [released]
+      properties:
+        released: { type: boolean, description: false = 本来就没锁着 (或刚刚自动解开了) }
+
+    # ---- 后台: 运维 ----
+    AdminCacheKey:
+      type: string
+      enum: [anime, movie, drama, av, uraanime, threed, clip, tag]
+      description: 'tag = 标签库 (各类共用), 其余是媒体类型'
+    AdminCacheState:
+      type: string
+      enum: [ok, unreachable, disabled]
+      description: 'unreachable = 现在连不上, 条数与命中率都不知道; disabled = 这个部署没有缓存'
+    AdminCacheGroup:
+      type: object
+      required: [key]
+      properties:
+        key: { $ref: '#/components/schemas/AdminCacheKey' }
+        entries: { type: integer, format: int64, description: 几条。没有这个字段 = 不知道 }
+        latestAddedAt: { type: string, format: date-time, description: 这一类最近入库。标签库没有 }
+    AdminCacheReport:
+      type: object
+      required: [state, groups, uncachedTypes, ttlHours]
+      properties:
+        state: { $ref: '#/components/schemas/AdminCacheState' }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/AdminCacheGroup' }
+        uncachedTypes:
+          type: array
+          description: 没有缓存的类型, 入库后直接看得到。
+          items: { $ref: '#/components/schemas/MediaType' }
+        totalEntries: { type: integer, format: int64, description: 主站的缓存一共几条。没有这个字段 = 不知道 }
+        hitPercent: { type: integer, format: int32, description: 整个缓存服务的命中率 (登录与权限也在用它)。没有这个字段 = 不知道 }
+        ttlHours: { type: integer, format: int32, description: 不清的话最多多久自动过期 }
+    AdminCachePurged:
+      type: object
+      required: [deleted, recorded]
+      properties:
+        deleted: { type: integer, format: int64, description: 清掉几条 }
+        recorded: { type: boolean, description: '记进操作记录了没有。false = 缓存清了, 但没记上' }
+    AdminOperationKind:
+      type: string
+      enum: [quality, work, account, cache]
+      description: 'quality = 画质标记; work = 资料与标签; account = 账号与登录; cache = 运维'
+    AdminOperationSubjectKind:
+      type: string
+      enum: [work, account, address, cache, other]
+    AdminOperationSubject:
+      type: object
+      required: [kind, name, gone, private]
+      properties:
+        kind: { $ref: '#/components/schemas/AdminOperationSubjectKind' }
+        mediaType: { $ref: '#/components/schemas/MediaType' }
+        mediaId: { type: integer, format: int64, description: 作品才有 }
+        userId: { type: string, format: uuid, description: 账号才有 }
+        cacheKey: { $ref: '#/components/schemas/AdminCacheKey' }
+        name: { type: string, description: '作品的标题、账号的显示名、IP; 已经不在了的是编号。缓存的看 cacheKey (没有 = 全部)' }
+        gone: { type: boolean, description: 作品或账号已经不在了 }
+        private: { type: boolean, description: 是私密作品 }
+    AdminOperationActor:
+      type: object
+      required: [userId]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string, description: 没有这个字段 = 账号已经不在了 }
+        avatarUrl: { type: string }
+    AdminOperation:
+      type: object
+      required: [id, lead, tail, actor, at, subjectCount, subjects]
+      description: 一次操作, 批量的合成一条。读作「lead + 对象 + tail」, 如「改了」《某某》「的标题、简介」。lead 与 tail 里只有叫法, 没有标题和简介这些内容。
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/AdminOperationKind' }
+        lead: { type: string }
+        tail: { type: string }
+        actor: { $ref: '#/components/schemas/AdminOperationActor' }
+        at: { type: string, format: date-time }
+        subjectCount: { type: integer, format: int64 }
+        subjects:
+          type: array
+          description: 只给前几个。
+          items: { $ref: '#/components/schemas/AdminOperationSubject' }
+    AdminOperationPage:
+      type: object
+      required: [total, page, pageSize, pageCount, items]
+      properties:
+        total: { type: integer, format: int64 }
+        page: { type: integer, format: int32 }
+        pageSize: { type: integer, format: int32 }
+        pageCount: { type: integer, format: int32, description: 至少 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminOperation' }
+    AdminOperationChange:
+      type: object
+      required: [label, before, after]
+      properties:
+        label: { type: string }
+        before: { type: string, description: 空串 = 没填。太长的截短 }
+        after: { type: string }
+    AdminOperationItem:
+      type: object
+      required: [subject, changes]
+      properties:
+        subject: { $ref: '#/components/schemas/AdminOperationSubject' }
+        changes:
+          type: array
+          items: { $ref: '#/components/schemas/AdminOperationChange' }
+    AdminOperationDetail:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminOperationItem' }
+
     # ---- 主站后台 ----
     AdminOverview:
       type: object
@@ -5354,10 +5958,12 @@ components:
         count: { type: integer, format: int64 }
     AdminFailedLogins:
       type: object
-      required: [windowDays, count]
+      required: [windowDays, count, lockedAccounts, lockedAddresses]
       properties:
         windowDays: { type: integer, format: int32 }
         count: { type: integer, format: int64, description: 已有账号的登录失败次数。用户名不存在的尝试不在内 }
+        lockedAccounts: { type: integer, format: int32, description: 现在因为输错太多次锁着的账号数 }
+        lockedAddresses: { type: integer, format: int32, description: 现在锁着的 IP 数 }
     AdminWatchedWork:
       type: object
       required: [mediaType, mediaId, private, coverUrl, userName, seconds, watchedAt]
@@ -5369,6 +5975,7 @@ components:
         title: { type: string, description: 作品已不在片库时没有这个字段 }
         coverUrl: { type: string, description: 完整地址。空串 = 没有封面 }
         userName: { type: string, description: 显示名。没设过就是用户名 }
+        userId: { type: string, format: uuid, description: 账号已经不在了时没有这个字段 }
         seconds: { type: integer, format: int64, description: 当天一共看了多久 }
         watchedAt: { type: string, format: date-time, description: 当天最后一段的开始时刻 }
     AdminAddedWork:
@@ -5409,9 +6016,10 @@ components:
         ratio: { type: number, format: double, description: count / total (0–1)。一部都没有时是 0 }
     AdminShell:
       type: object
-      required: [worksTotal, qualityPending, keywordMaxLength]
+      required: [worksTotal, accountsTotal, qualityPending, keywordMaxLength]
       properties:
         worksTotal: { type: integer, format: int64, description: 全部作品数 (公开与私密) }
+        accountsTotal: { type: integer, format: int64, description: 账号数 }
         qualityPending: { type: integer, format: int64, description: '画质偏低、还没标的作品数 (同画质页 pending 一栏, 码率线用默认值)' }
         keywordMaxLength: { type: integer, format: int32, description: 作品搜索词最多几个字 }
     AdminWorkScope:
@@ -5509,6 +6117,7 @@ components:
       description: 同一天、同一个人合成一条。
       properties:
         userName: { type: string, description: 显示名。没设过就是用户名 }
+        userId: { type: string, format: uuid, description: 账号已经不在了时没有这个字段 }
         seconds: { type: integer, format: int64, description: 当天一共看了多久 }
         sessions: { type: integer, format: int32, description: 当天分几次看的 }
         watchedAt: { type: string, format: date-time, description: 当天最后一段的开始时刻 }

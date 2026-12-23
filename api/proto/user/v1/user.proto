@@ -317,6 +317,16 @@ service UserService {
   // ====== 管理后台 (2, admin only) ======
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
   rpc BanUser(BanUserRequest) returns (BanUserResponse);
+
+  // 后台的「用户」「登录记录」两页 (需 user:manage)。账号、设备、登录、锁定的判断都在这里做完, 下游只显示。
+  rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
+  rpc GetAccount(GetAccountRequest) returns (GetAccountResponse);
+  rpc FindAccount(FindAccountRequest) returns (FindAccountResponse);
+  rpc RevokeAccountDevice(RevokeAccountDeviceRequest) returns (RevokeAccountDeviceResponse);
+  rpc RevokeAccountDevices(RevokeAccountDevicesRequest) returns (RevokeAccountDevicesResponse);
+  rpc ListLoginAttempts(ListLoginAttemptsRequest) returns (ListLoginAttemptsResponse);
+  rpc ListLockouts(ListLockoutsRequest) returns (ListLockoutsResponse);
+  rpc ReleaseLockout(ReleaseLockoutRequest) returns (ReleaseLockoutResponse);
 }
 
 // ============ UserService Messages ============
@@ -505,3 +515,210 @@ message BanUserRequest {
   string status = 2;               // active / inactive / banned
 }
 message BanUserResponse {}
+
+// ============ 后台: 账号 ============
+
+// AccountProtected 是「这个账号的这一项不能改」的错误详情 (错误码 failed_precondition), 授权、撤权、改状态都会给。
+message AccountProtected {
+  ProtectionReason reason = 1;
+}
+
+enum ProtectionReason {
+  PROTECTION_REASON_UNSPECIFIED = 0;
+  PROTECTION_REASON_SELF = 1;        // 自己的权限与状态要由另一位管理员来改
+  PROTECTION_REASON_WILDCARD = 2;    // 有全部权限 (*) 的账号不在这里改
+  PROTECTION_REASON_MANAGER = 3;     // 管理员要先撤掉 user:manage 才能停用或封禁
+}
+
+// AccountBrief 认得出是谁的最少几项。
+message AccountBrief {
+  string id = 1;
+  string username = 2;
+  string name = 3;         // 显示名; 没设的给用户名
+  string avatar_url = 4;
+}
+
+message Account {
+  AccountBrief profile = 1;
+  bool self = 2;                    // 是调用者自己
+  repeated string permissions = 3;  // 只含后台列出来的几项 (content:adult / user:manage / *)
+  bool has_password = 4;
+  bool has_third_party = 5;
+  int32 devices = 6;                // 登录中的设备数
+  string status = 7;                // active / inactive / banned
+  google.protobuf.Timestamp last_login_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+enum AccountFilter {
+  ACCOUNT_FILTER_UNSPECIFIED = 0;  // 不接受
+  ACCOUNT_FILTER_ALL = 1;
+  ACCOUNT_FILTER_PRIVILEGED = 2;   // 有后台列出来的任意一项权限
+  ACCOUNT_FILTER_BLOCKED = 3;      // 不能登录的 (已封禁或已停用)
+}
+
+message AccountCounts {
+  int64 all = 1;
+  int64 privileged = 2;
+  int64 blocked = 3;
+}
+
+message ListAccountsRequest {
+  AccountFilter filter = 1;
+  int32 page = 2;  // 从 1 起; 小于 1 按 1, 超过最后一页给空列表
+}
+
+// 最近登录的在前, 没登录过的在最后。
+message ListAccountsResponse {
+  repeated Account accounts = 1;
+  AccountCounts counts = 2;
+  int64 total = 3;       // 符合 filter 的
+  int32 page_size = 4;
+  int32 page_count = 5;  // 至少 1
+  google.protobuf.Timestamp generated_at = 6;
+}
+
+message GetAccountRequest { string user_id = 1; }
+
+// PermissionSwitch 一项可以给、可以收的权限。
+message PermissionSwitch {
+  string permission = 1;
+  string label = 2;
+  string description = 3;
+  bool granted = 4;
+  bool editable = 5;
+}
+
+enum StatusAction {
+  STATUS_ACTION_UNSPECIFIED = 0;  // 现在不能改状态
+  STATUS_ACTION_BAN = 1;
+  STATUS_ACTION_UNBAN = 2;
+}
+
+// AccountDevice 一台登录中的设备。⛔ 不带任何凭证或它的哈希。
+message AccountDevice {
+  int64 session_id = 1;
+  string name = 2;  // 空 = 认不出
+  google.protobuf.Timestamp last_active_at = 3;
+  google.protobuf.Timestamp created_at = 4;
+  bool current = 5;  // 就是正在用的这一台 (只有看自己时会有)
+}
+
+message GetAccountResponse {
+  Account account = 1;
+  repeated PermissionSwitch switches = 2;
+  string protected_note = 3;  // 有哪一项不能改时, 为什么; 空 = 都能改
+  StatusAction status_action = 4;
+  repeated AccountDevice devices = 5;
+  bool can_revoke_all = 6;    // 能不能一次全部退出 (自己的不能)
+  int32 access_minutes = 7;   // 退出单台设备后, 那台手里的访问令牌最多还能用几分钟
+  bool revokes_at_once = 8;   // 封禁与全部退出时, 已经发出去的访问令牌是不是立刻失效; false = 也要等 access_minutes
+  google.protobuf.Timestamp generated_at = 9;
+}
+
+message FindAccountRequest { string name = 1; }
+
+// 用户名或显示名与 name 完全相同 (不分大小写) 的那个账号; 没有, 或显示名有几个人重复时, user_id 为空。
+message FindAccountResponse { string user_id = 1; }
+
+message RevokeAccountDeviceRequest {
+  string user_id = 1;
+  int64 session_id = 2;
+}
+
+// 不是这个账号登录中的设备 (编号不对、别人的、已经退出的) 报 not_found。
+message RevokeAccountDeviceResponse {
+  int32 access_minutes = 1;  // 同 GetAccountResponse.access_minutes
+}
+
+message RevokeAccountDevicesRequest { string user_id = 1; }
+
+message RevokeAccountDevicesResponse {
+  int32 revoked = 1;        // 退出了几台
+  bool at_once = 2;         // 已经发出去的访问令牌是不是已经失效; false = 最多还能用 access_minutes 分钟
+  int32 access_minutes = 3;
+}
+
+// ============ 后台: 登录记录与锁定 ============
+
+enum LoginResult {
+  LOGIN_RESULT_UNSPECIFIED = 0;  // 不限
+  LOGIN_RESULT_SUCCEEDED = 1;
+  LOGIN_RESULT_FAILED = 2;
+}
+
+message ListLoginAttemptsRequest {
+  LoginResult result = 1;
+  string user_id = 2;  // 空 = 所有账号
+  int32 page = 3;
+}
+
+message LoginAttempt {
+  int64 id = 1;
+  AccountBrief account = 2;  // 没有 = 账号已经不在了
+  bool succeeded = 3;
+  string reason = 4;         // 失败的原因, 可直接显示; 成功或没记下时为空
+  string device = 5;         // 空 = 认不出
+  string ip = 6;
+  google.protobuf.Timestamp at = 7;
+}
+
+message LoginCounts {
+  int64 all = 1;
+  int64 succeeded = 2;
+  int64 failed = 3;
+}
+
+message DeviceCount {
+  string name = 1;  // 空 = 认不出
+  int64 count = 2;
+}
+
+// 只有「这个账号存在」的登录: 用户名写错的不入库。只留最近 retention_days 天。
+message ListLoginAttemptsResponse {
+  repeated LoginAttempt attempts = 1;
+  LoginCounts counts = 2;             // 按 user_id 筛过, 没按 result 筛
+  int64 total = 3;                    // 两样都筛过
+  int32 page_size = 4;
+  int32 page_count = 5;               // 至少 1
+  repeated DeviceCount devices = 6;   // 近 device_days 天登录成功的, 从多到少; 不随筛选变
+  int32 device_days = 7;
+  int32 retention_days = 8;
+  repeated AccountBrief accounts = 9; // 有登录记录的账号, 供筛选
+  google.protobuf.Timestamp generated_at = 10;
+}
+
+message ListLockoutsRequest {}
+
+message AccountLockout {
+  AccountBrief account = 1;
+  int32 failures = 2;
+  google.protobuf.Timestamp last_failed_at = 3;
+  google.protobuf.Timestamp released_at = 4;  // 没有新的失败的话, 大约这时自动解开; 没有 = 不会自己解开
+}
+
+message AddressLockout {
+  string ip = 1;
+  int32 failures = 2;
+  google.protobuf.Timestamp last_failed_at = 3;
+  google.protobuf.Timestamp released_at = 4;
+}
+
+// 现在被锁着的。账号锁着时密码输对仍然能登录 (只挡猜密码的); 地址锁着时从那里谁都登不上。
+message ListLockoutsResponse {
+  repeated AccountLockout accounts = 1;
+  repeated AddressLockout addresses = 2;
+  // 被锁着、但对不上任何账号的用户名有几个。⛔ 不给原文: 那里面常有人误填的密码
+  int64 unknown_names = 3;
+}
+
+message ReleaseLockoutRequest {
+  oneof target {
+    string user_id = 1;
+    string ip = 2;
+  }
+}
+
+message ReleaseLockoutResponse {
+  bool released = 1;  // false = 本来就没锁着 (或刚刚自动解开了)
+}

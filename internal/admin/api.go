@@ -3,14 +3,13 @@ package admin
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
-	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/permission"
 	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
@@ -19,15 +18,6 @@ import (
 // ⚠️ 值是【逗号分隔】的权限串。gateway 在门禁时已经查过一次权限,
 // 顺手注入下来, 免得每个下游各查一次。
 const MetadataKeyPermissions = "X-User-Permissions"
-
-// 本服务要求的权限。⛔ 不 import user 包 —— L1 服务互不 import 是本仓铁律,
-// 两个字符串常量不值得破例。⚠️ 值必须与 user/model 的常量一致,
-// 对不上的后果是【门禁静默失效】(永远不命中 = 永远拒绝, 会被立刻发现;
-// 但若拼成了某个恰好存在的权限, 就是越权)。
-const (
-	permUserManage = "user:manage"
-	permAll        = "*"
-)
 
 // API 实现 AdminService 的 Connect handler。
 type API struct {
@@ -50,7 +40,7 @@ func requireAdmin[T any](req *connect.Request[T]) error {
 	// 那会让一个忘了注入的 gateway 配置变成全站越权。
 	for _, p := range strings.Split(raw, ",") {
 		p = strings.TrimSpace(p)
-		if p == permUserManage || p == permAll {
+		if p == permission.UserManage || p == permission.All {
 			return nil
 		}
 	}
@@ -216,24 +206,6 @@ func (a *API) GetCacheStatus(ctx context.Context, req *connect.Request[adminv1.G
 		Available: st.Available, MediaKeyCount: st.MediaKeyCount,
 		KeyspaceHits: st.Hits, KeyspaceMisses: st.Misses,
 	}), nil
-}
-
-func (a *API) PurgeMediaCache(ctx context.Context, req *connect.Request[adminv1.PurgeMediaCacheRequest]) (*connect.Response[adminv1.PurgeMediaCacheResponse], error) {
-	if err := requireAdmin(req); err != nil {
-		return nil, err
-	}
-	n, err := a.svc.PurgeMediaCache(ctx, req.Msg.Resource)
-	if err != nil {
-		if errors.Is(err, ErrCacheUnavailable) {
-			return nil, connect.NewError(connect.CodeUnavailable, err)
-		}
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	// 审计: 谁清了哪类缓存、删了多少 (resource 为空 = 整个 media 缓存)
-	slog.InfoContext(ctx, "审计: 清除媒体缓存",
-		"event", "media_cache.purged", "operator_id", req.Header().Get(identity.HeaderUserID),
-		"resource", req.Msg.Resource, "deleted_keys", n)
-	return connect.NewResponse(&adminv1.PurgeMediaCacheResponse{DeletedKeys: n}), nil
 }
 
 // splitPerms 把 GROUP_CONCAT 的逗号串切成权限数组。

@@ -189,11 +189,13 @@ message GetCacheStatusResponse {
 message PurgeMediaCacheRequest {
   // 资源前缀 (anime / drama / ...), 空 = 清全部 media 缓存。
   // key 格式契约在 pkg/cache —— admin 与 media 共用同一套构键代码, 不各写一份。
+  // 除了媒体类型, 还收 tag (标签库, 各类共用)。
   string resource = 1;
 }
 
 message PurgeMediaCacheResponse {
   int64 deleted_keys = 1;
+  bool recorded = 2;  // 记进操作记录了没有; false = 缓存清了, 但没记上
 }
 
 // ============ 主站后台: 总览 / 观看 (一页一个 RPC) ============
@@ -233,6 +235,8 @@ message WatchedWork {
   int64 seconds = 6;
   // 当天最后一段的开始时刻
   google.protobuf.Timestamp last_started_at = 7;
+  // 空 = 账号已经不在了
+  string user_id = 8;
 }
 
 // AddedWork 最近入库的一部。
@@ -365,6 +369,7 @@ message GetConsoleShellResponse {
   int64 works_total = 1;
   int32 keyword_max_length = 2; // 按字数 (Unicode 码点)
   int64 quality_pending = 3;    // 画质偏低、还没标的作品数 (画质页 PENDING 一栏, 码率线用默认值)
+  int64 accounts_total = 4;     // 账号数
 }
 
 // Work 作品列表的一行, 也是详情侧板的头部。
@@ -460,6 +465,8 @@ message WorkWatch {
   // 当天分几次看的
   int32 sessions = 3;
   google.protobuf.Timestamp last_started_at = 4;
+  // 空 = 账号已经不在了
+  string user_id = 5;
 }
 
 message GetWorkRequest {
@@ -828,6 +835,137 @@ message SaveWorksResponse {
 
 // ============ Service ============
 
+// ============ 主站后台: 用户的观看、缓存、操作记录 ============
+
+// AccountWatching 一个账号的观看合计 (watch_log, 不限天数, 口径同作品列表)。
+message AccountWatching {
+  string user_id = 1;
+  int64 seconds = 2;
+  google.protobuf.Timestamp last_watched_at = 3;  // 没有 = 没看过
+}
+
+message ListAccountWatchingRequest {
+  repeated string user_ids = 1;  // 最多 100 个
+}
+
+message ListAccountWatchingResponse {
+  repeated AccountWatching accounts = 1;  // 没看过的不在里面
+  int64 recent_viewers = 2;               // 近 recent_days 天看过东西的账号数 (全部账号里)
+  int32 recent_days = 3;
+}
+
+message GetAccountActivityRequest { string user_id = 1; }
+
+message GetAccountActivityResponse {
+  AccountWatching watching = 1;
+  int64 watched_works = 2;                 // 看过几部 (播放历史)
+  int64 favorites = 3;
+  repeated WatchedWork recent_watches = 4;  // 同一天同一部合成一条
+  int32 recent_days = 5;                    // recent_watches 最多往回找几天
+}
+
+enum CacheState {
+  CACHE_STATE_UNSPECIFIED = 0;
+  CACHE_STATE_OK = 1;
+  CACHE_STATE_UNREACHABLE = 2;  // 配了, 但现在连不上: 条数与命中率都不知道
+  CACHE_STATE_OFF = 3;          // 这个部署没有缓存
+}
+
+// CacheGroup 可以单独清的一份缓存。
+message CacheGroup {
+  string resource = 1;  // 媒体类型, 或 tag (标签库, 各类共用)
+  optional int64 keys = 2;  // 没有 = 不知道 (连不上)
+  google.protobuf.Timestamp latest_added_at = 3;  // 这一类最近入库; tag 没有
+}
+
+message GetCacheReportRequest {}
+
+message GetCacheReportResponse {
+  CacheState state = 1;
+  repeated CacheGroup groups = 2;
+  repeated string uncached_types = 3;    // 没有缓存的类型, 入库后直接看得到
+  optional int64 total_keys = 4;         // 主站的缓存一共几条; 没有 = 不知道
+  optional int32 hit_percent = 5;        // 整个缓存服务的命中率; 没有 = 不知道或还没有人读过
+  int32 ttl_hours = 6;                   // 不清的话最多多久自动过期
+}
+
+enum OperationKind {
+  OPERATION_KIND_UNSPECIFIED = 0;  // 不限
+  OPERATION_KIND_QUALITY = 1;      // 画质标记
+  OPERATION_KIND_WORK = 2;         // 资料与标签
+  OPERATION_KIND_ACCOUNT = 3;      // 账号与登录
+  OPERATION_KIND_CACHE = 4;        // 运维
+}
+
+enum OperationSubjectKind {
+  OPERATION_SUBJECT_KIND_UNSPECIFIED = 0;  // 认不出的种类, 照样给 name
+  OPERATION_SUBJECT_KIND_WORK = 1;
+  OPERATION_SUBJECT_KIND_ACCOUNT = 2;
+  OPERATION_SUBJECT_KIND_ADDRESS = 3;      // IP 地址
+  OPERATION_SUBJECT_KIND_CACHE = 4;
+}
+
+// OperationSubject 一次操作里的一个对象。
+message OperationSubject {
+  OperationSubjectKind kind = 1;
+  string media_type = 2;  // 作品才有
+  int64 media_id = 3;     // 作品才有
+  string user_id = 4;     // 账号才有
+  // 作品的标题、账号的显示名、IP、哪一份缓存 (空 = 全部); 已经不在了就是编号
+  string name = 5;
+  bool gone = 6;          // 作品 / 账号已经不在了
+}
+
+// OperationActor 谁做的。
+message OperationActor {
+  string user_id = 1;
+  string name = 2;       // 空 = 账号已经不在了
+  string avatar_url = 3;
+}
+
+// Operation 一次操作 (批量的合成一条)。读作「lead + 对象 + tail」, 如「改了」+《某某》+「的标题、简介」。
+// ⚠️ lead 与 tail 里没有标题、简介这些内容, 只有叫法。
+message Operation {
+  string id = 1;
+  OperationKind kind = 2;
+  string lead = 3;
+  string tail = 4;
+  OperationActor actor = 5;
+  google.protobuf.Timestamp at = 6;
+  int64 subject_count = 7;
+  repeated OperationSubject subjects = 8;  // 只给前几个
+}
+
+message ListOperationsRequest {
+  OperationKind kind = 1;
+  int32 page = 2;
+}
+
+message ListOperationsResponse {
+  repeated Operation operations = 1;  // 新的在前
+  int64 total = 2;
+  int32 page_size = 3;
+  int32 page_count = 4;  // 至少 1
+}
+
+message GetOperationRequest { string id = 1; }
+
+// OperationChange 改了哪一项, 改前改后 (可直接显示; 空 = 没填)。太长的截短。
+message OperationChange {
+  string label = 1;
+  string before = 2;
+  string after = 3;
+}
+
+message OperationDetail {
+  OperationSubject subject = 1;
+  repeated OperationChange changes = 2;
+}
+
+message GetOperationResponse {
+  repeated OperationDetail details = 1;
+}
+
 service AdminService {
   rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse);
   rpc GetWatchTrend(GetWatchTrendRequest) returns (GetWatchTrendResponse);
@@ -853,4 +991,9 @@ service AdminService {
   rpc SaveWork(SaveWorkRequest) returns (SaveWorkResponse);
   rpc GetBulkForm(GetBulkFormRequest) returns (GetBulkFormResponse);
   rpc SaveWorks(SaveWorksRequest) returns (SaveWorksResponse);
+  rpc ListAccountWatching(ListAccountWatchingRequest) returns (ListAccountWatchingResponse);
+  rpc GetAccountActivity(GetAccountActivityRequest) returns (GetAccountActivityResponse);
+  rpc GetCacheReport(GetCacheReportRequest) returns (GetCacheReportResponse);
+  rpc ListOperations(ListOperationsRequest) returns (ListOperationsResponse);
+  rpc GetOperation(GetOperationRequest) returns (GetOperationResponse);
 }

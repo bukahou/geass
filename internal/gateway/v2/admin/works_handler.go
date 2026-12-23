@@ -20,7 +20,7 @@ func (h *Handler) GetAdminShell(ctx context.Context, _ api.GetAdminShellRequestO
 		return nil, err
 	}
 	return api.GetAdminShell200JSONResponse{
-		WorksTotal: resp.Msg.GetWorksTotal(), QualityPending: resp.Msg.GetQualityPending(), KeywordMaxLength: resp.Msg.GetKeywordMaxLength(),
+		WorksTotal: resp.Msg.GetWorksTotal(), AccountsTotal: resp.Msg.GetAccountsTotal(), QualityPending: resp.Msg.GetQualityPending(), KeywordMaxLength: resp.Msg.GetKeywordMaxLength(),
 	}, nil
 }
 

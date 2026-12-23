@@ -44,6 +44,208 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ProtectionReason int32
+
+const (
+	ProtectionReason_PROTECTION_REASON_UNSPECIFIED ProtectionReason = 0
+	ProtectionReason_PROTECTION_REASON_SELF        ProtectionReason = 1 // 自己的权限与状态要由另一位管理员来改
+	ProtectionReason_PROTECTION_REASON_WILDCARD    ProtectionReason = 2 // 有全部权限 (*) 的账号不在这里改
+	ProtectionReason_PROTECTION_REASON_MANAGER     ProtectionReason = 3 // 管理员要先撤掉 user:manage 才能停用或封禁
+)
+
+// Enum value maps for ProtectionReason.
+var (
+	ProtectionReason_name = map[int32]string{
+		0: "PROTECTION_REASON_UNSPECIFIED",
+		1: "PROTECTION_REASON_SELF",
+		2: "PROTECTION_REASON_WILDCARD",
+		3: "PROTECTION_REASON_MANAGER",
+	}
+	ProtectionReason_value = map[string]int32{
+		"PROTECTION_REASON_UNSPECIFIED": 0,
+		"PROTECTION_REASON_SELF":        1,
+		"PROTECTION_REASON_WILDCARD":    2,
+		"PROTECTION_REASON_MANAGER":     3,
+	}
+)
+
+func (x ProtectionReason) Enum() *ProtectionReason {
+	p := new(ProtectionReason)
+	*p = x
+	return p
+}
+
+func (x ProtectionReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProtectionReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_user_v1_user_proto_enumTypes[0].Descriptor()
+}
+
+func (ProtectionReason) Type() protoreflect.EnumType {
+	return &file_user_v1_user_proto_enumTypes[0]
+}
+
+func (x ProtectionReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProtectionReason.Descriptor instead.
+func (ProtectionReason) EnumDescriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{0}
+}
+
+type AccountFilter int32
+
+const (
+	AccountFilter_ACCOUNT_FILTER_UNSPECIFIED AccountFilter = 0 // 不接受
+	AccountFilter_ACCOUNT_FILTER_ALL         AccountFilter = 1
+	AccountFilter_ACCOUNT_FILTER_PRIVILEGED  AccountFilter = 2 // 有后台列出来的任意一项权限
+	AccountFilter_ACCOUNT_FILTER_BLOCKED     AccountFilter = 3 // 不能登录的 (已封禁或已停用)
+)
+
+// Enum value maps for AccountFilter.
+var (
+	AccountFilter_name = map[int32]string{
+		0: "ACCOUNT_FILTER_UNSPECIFIED",
+		1: "ACCOUNT_FILTER_ALL",
+		2: "ACCOUNT_FILTER_PRIVILEGED",
+		3: "ACCOUNT_FILTER_BLOCKED",
+	}
+	AccountFilter_value = map[string]int32{
+		"ACCOUNT_FILTER_UNSPECIFIED": 0,
+		"ACCOUNT_FILTER_ALL":         1,
+		"ACCOUNT_FILTER_PRIVILEGED":  2,
+		"ACCOUNT_FILTER_BLOCKED":     3,
+	}
+)
+
+func (x AccountFilter) Enum() *AccountFilter {
+	p := new(AccountFilter)
+	*p = x
+	return p
+}
+
+func (x AccountFilter) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AccountFilter) Descriptor() protoreflect.EnumDescriptor {
+	return file_user_v1_user_proto_enumTypes[1].Descriptor()
+}
+
+func (AccountFilter) Type() protoreflect.EnumType {
+	return &file_user_v1_user_proto_enumTypes[1]
+}
+
+func (x AccountFilter) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AccountFilter.Descriptor instead.
+func (AccountFilter) EnumDescriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{1}
+}
+
+type StatusAction int32
+
+const (
+	StatusAction_STATUS_ACTION_UNSPECIFIED StatusAction = 0 // 现在不能改状态
+	StatusAction_STATUS_ACTION_BAN         StatusAction = 1
+	StatusAction_STATUS_ACTION_UNBAN       StatusAction = 2
+)
+
+// Enum value maps for StatusAction.
+var (
+	StatusAction_name = map[int32]string{
+		0: "STATUS_ACTION_UNSPECIFIED",
+		1: "STATUS_ACTION_BAN",
+		2: "STATUS_ACTION_UNBAN",
+	}
+	StatusAction_value = map[string]int32{
+		"STATUS_ACTION_UNSPECIFIED": 0,
+		"STATUS_ACTION_BAN":         1,
+		"STATUS_ACTION_UNBAN":       2,
+	}
+)
+
+func (x StatusAction) Enum() *StatusAction {
+	p := new(StatusAction)
+	*p = x
+	return p
+}
+
+func (x StatusAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StatusAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_user_v1_user_proto_enumTypes[2].Descriptor()
+}
+
+func (StatusAction) Type() protoreflect.EnumType {
+	return &file_user_v1_user_proto_enumTypes[2]
+}
+
+func (x StatusAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StatusAction.Descriptor instead.
+func (StatusAction) EnumDescriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{2}
+}
+
+type LoginResult int32
+
+const (
+	LoginResult_LOGIN_RESULT_UNSPECIFIED LoginResult = 0 // 不限
+	LoginResult_LOGIN_RESULT_SUCCEEDED   LoginResult = 1
+	LoginResult_LOGIN_RESULT_FAILED      LoginResult = 2
+)
+
+// Enum value maps for LoginResult.
+var (
+	LoginResult_name = map[int32]string{
+		0: "LOGIN_RESULT_UNSPECIFIED",
+		1: "LOGIN_RESULT_SUCCEEDED",
+		2: "LOGIN_RESULT_FAILED",
+	}
+	LoginResult_value = map[string]int32{
+		"LOGIN_RESULT_UNSPECIFIED": 0,
+		"LOGIN_RESULT_SUCCEEDED":   1,
+		"LOGIN_RESULT_FAILED":      2,
+	}
+)
+
+func (x LoginResult) Enum() *LoginResult {
+	p := new(LoginResult)
+	*p = x
+	return p
+}
+
+func (x LoginResult) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LoginResult) Descriptor() protoreflect.EnumDescriptor {
+	return file_user_v1_user_proto_enumTypes[3].Descriptor()
+}
+
+func (LoginResult) Type() protoreflect.EnumType {
+	return &file_user_v1_user_proto_enumTypes[3]
+}
+
+func (x LoginResult) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LoginResult.Descriptor instead.
+func (LoginResult) EnumDescriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{3}
+}
+
 // User 是用户主体的对外视图 (不含口令哈希)。
 //
 // ⚠️ id 是 UUID 的【字符串形式】(36 字符标准形式)。
@@ -3429,6 +3631,1762 @@ func (*BanUserResponse) Descriptor() ([]byte, []int) {
 	return file_user_v1_user_proto_rawDescGZIP(), []int{55}
 }
 
+// AccountProtected 是「这个账号的这一项不能改」的错误详情 (错误码 failed_precondition), 授权、撤权、改状态都会给。
+type AccountProtected struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        ProtectionReason       `protobuf:"varint,1,opt,name=reason,proto3,enum=user.v1.ProtectionReason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountProtected) Reset() {
+	*x = AccountProtected{}
+	mi := &file_user_v1_user_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountProtected) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountProtected) ProtoMessage() {}
+
+func (x *AccountProtected) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountProtected.ProtoReflect.Descriptor instead.
+func (*AccountProtected) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *AccountProtected) GetReason() ProtectionReason {
+	if x != nil {
+		return x.Reason
+	}
+	return ProtectionReason_PROTECTION_REASON_UNSPECIFIED
+}
+
+// AccountBrief 认得出是谁的最少几项。
+type AccountBrief struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"` // 显示名; 没设的给用户名
+	AvatarUrl     string                 `protobuf:"bytes,4,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountBrief) Reset() {
+	*x = AccountBrief{}
+	mi := &file_user_v1_user_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountBrief) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountBrief) ProtoMessage() {}
+
+func (x *AccountBrief) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountBrief.ProtoReflect.Descriptor instead.
+func (*AccountBrief) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *AccountBrief) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AccountBrief) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *AccountBrief) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AccountBrief) GetAvatarUrl() string {
+	if x != nil {
+		return x.AvatarUrl
+	}
+	return ""
+}
+
+type Account struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Profile       *AccountBrief          `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Self          bool                   `protobuf:"varint,2,opt,name=self,proto3" json:"self,omitempty"`              // 是调用者自己
+	Permissions   []string               `protobuf:"bytes,3,rep,name=permissions,proto3" json:"permissions,omitempty"` // 只含后台列出来的几项 (content:adult / user:manage / *)
+	HasPassword   bool                   `protobuf:"varint,4,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"`
+	HasThirdParty bool                   `protobuf:"varint,5,opt,name=has_third_party,json=hasThirdParty,proto3" json:"has_third_party,omitempty"`
+	Devices       int32                  `protobuf:"varint,6,opt,name=devices,proto3" json:"devices,omitempty"` // 登录中的设备数
+	Status        string                 `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`    // active / inactive / banned
+	LastLoginAt   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_login_at,json=lastLoginAt,proto3" json:"last_login_at,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Account) Reset() {
+	*x = Account{}
+	mi := &file_user_v1_user_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Account) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Account) ProtoMessage() {}
+
+func (x *Account) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Account.ProtoReflect.Descriptor instead.
+func (*Account) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *Account) GetProfile() *AccountBrief {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
+func (x *Account) GetSelf() bool {
+	if x != nil {
+		return x.Self
+	}
+	return false
+}
+
+func (x *Account) GetPermissions() []string {
+	if x != nil {
+		return x.Permissions
+	}
+	return nil
+}
+
+func (x *Account) GetHasPassword() bool {
+	if x != nil {
+		return x.HasPassword
+	}
+	return false
+}
+
+func (x *Account) GetHasThirdParty() bool {
+	if x != nil {
+		return x.HasThirdParty
+	}
+	return false
+}
+
+func (x *Account) GetDevices() int32 {
+	if x != nil {
+		return x.Devices
+	}
+	return 0
+}
+
+func (x *Account) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *Account) GetLastLoginAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastLoginAt
+	}
+	return nil
+}
+
+func (x *Account) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type AccountCounts struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	All           int64                  `protobuf:"varint,1,opt,name=all,proto3" json:"all,omitempty"`
+	Privileged    int64                  `protobuf:"varint,2,opt,name=privileged,proto3" json:"privileged,omitempty"`
+	Blocked       int64                  `protobuf:"varint,3,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountCounts) Reset() {
+	*x = AccountCounts{}
+	mi := &file_user_v1_user_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountCounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountCounts) ProtoMessage() {}
+
+func (x *AccountCounts) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountCounts.ProtoReflect.Descriptor instead.
+func (*AccountCounts) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *AccountCounts) GetAll() int64 {
+	if x != nil {
+		return x.All
+	}
+	return 0
+}
+
+func (x *AccountCounts) GetPrivileged() int64 {
+	if x != nil {
+		return x.Privileged
+	}
+	return 0
+}
+
+func (x *AccountCounts) GetBlocked() int64 {
+	if x != nil {
+		return x.Blocked
+	}
+	return 0
+}
+
+type ListAccountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Filter        AccountFilter          `protobuf:"varint,1,opt,name=filter,proto3,enum=user.v1.AccountFilter" json:"filter,omitempty"`
+	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"` // 从 1 起; 小于 1 按 1, 超过最后一页给空列表
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccountsRequest) Reset() {
+	*x = ListAccountsRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccountsRequest) ProtoMessage() {}
+
+func (x *ListAccountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccountsRequest.ProtoReflect.Descriptor instead.
+func (*ListAccountsRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ListAccountsRequest) GetFilter() AccountFilter {
+	if x != nil {
+		return x.Filter
+	}
+	return AccountFilter_ACCOUNT_FILTER_UNSPECIFIED
+}
+
+func (x *ListAccountsRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+// 最近登录的在前, 没登录过的在最后。
+type ListAccountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accounts      []*Account             `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
+	Counts        *AccountCounts         `protobuf:"bytes,2,opt,name=counts,proto3" json:"counts,omitempty"`
+	Total         int64                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"` // 符合 filter 的
+	PageSize      int32                  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageCount     int32                  `protobuf:"varint,5,opt,name=page_count,json=pageCount,proto3" json:"page_count,omitempty"` // 至少 1
+	GeneratedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAccountsResponse) Reset() {
+	*x = ListAccountsResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAccountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAccountsResponse) ProtoMessage() {}
+
+func (x *ListAccountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAccountsResponse.ProtoReflect.Descriptor instead.
+func (*ListAccountsResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ListAccountsResponse) GetAccounts() []*Account {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+func (x *ListAccountsResponse) GetCounts() *AccountCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *ListAccountsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListAccountsResponse) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListAccountsResponse) GetPageCount() int32 {
+	if x != nil {
+		return x.PageCount
+	}
+	return 0
+}
+
+func (x *ListAccountsResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
+type GetAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAccountRequest) Reset() {
+	*x = GetAccountRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAccountRequest) ProtoMessage() {}
+
+func (x *GetAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAccountRequest.ProtoReflect.Descriptor instead.
+func (*GetAccountRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *GetAccountRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+// PermissionSwitch 一项可以给、可以收的权限。
+type PermissionSwitch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Permission    string                 `protobuf:"bytes,1,opt,name=permission,proto3" json:"permission,omitempty"`
+	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Granted       bool                   `protobuf:"varint,4,opt,name=granted,proto3" json:"granted,omitempty"`
+	Editable      bool                   `protobuf:"varint,5,opt,name=editable,proto3" json:"editable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PermissionSwitch) Reset() {
+	*x = PermissionSwitch{}
+	mi := &file_user_v1_user_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PermissionSwitch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PermissionSwitch) ProtoMessage() {}
+
+func (x *PermissionSwitch) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PermissionSwitch.ProtoReflect.Descriptor instead.
+func (*PermissionSwitch) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *PermissionSwitch) GetPermission() string {
+	if x != nil {
+		return x.Permission
+	}
+	return ""
+}
+
+func (x *PermissionSwitch) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *PermissionSwitch) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PermissionSwitch) GetGranted() bool {
+	if x != nil {
+		return x.Granted
+	}
+	return false
+}
+
+func (x *PermissionSwitch) GetEditable() bool {
+	if x != nil {
+		return x.Editable
+	}
+	return false
+}
+
+// AccountDevice 一台登录中的设备。⛔ 不带任何凭证或它的哈希。
+type AccountDevice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     int64                  `protobuf:"varint,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"` // 空 = 认不出
+	LastActiveAt  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Current       bool                   `protobuf:"varint,5,opt,name=current,proto3" json:"current,omitempty"` // 就是正在用的这一台 (只有看自己时会有)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountDevice) Reset() {
+	*x = AccountDevice{}
+	mi := &file_user_v1_user_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountDevice) ProtoMessage() {}
+
+func (x *AccountDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountDevice.ProtoReflect.Descriptor instead.
+func (*AccountDevice) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *AccountDevice) GetSessionId() int64 {
+	if x != nil {
+		return x.SessionId
+	}
+	return 0
+}
+
+func (x *AccountDevice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AccountDevice) GetLastActiveAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastActiveAt
+	}
+	return nil
+}
+
+func (x *AccountDevice) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *AccountDevice) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
+}
+
+type GetAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       *Account               `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Switches      []*PermissionSwitch    `protobuf:"bytes,2,rep,name=switches,proto3" json:"switches,omitempty"`
+	ProtectedNote string                 `protobuf:"bytes,3,opt,name=protected_note,json=protectedNote,proto3" json:"protected_note,omitempty"` // 有哪一项不能改时, 为什么; 空 = 都能改
+	StatusAction  StatusAction           `protobuf:"varint,4,opt,name=status_action,json=statusAction,proto3,enum=user.v1.StatusAction" json:"status_action,omitempty"`
+	Devices       []*AccountDevice       `protobuf:"bytes,5,rep,name=devices,proto3" json:"devices,omitempty"`
+	CanRevokeAll  bool                   `protobuf:"varint,6,opt,name=can_revoke_all,json=canRevokeAll,proto3" json:"can_revoke_all,omitempty"`    // 能不能一次全部退出 (自己的不能)
+	AccessMinutes int32                  `protobuf:"varint,7,opt,name=access_minutes,json=accessMinutes,proto3" json:"access_minutes,omitempty"`   // 退出单台设备后, 那台手里的访问令牌最多还能用几分钟
+	RevokesAtOnce bool                   `protobuf:"varint,8,opt,name=revokes_at_once,json=revokesAtOnce,proto3" json:"revokes_at_once,omitempty"` // 封禁与全部退出时, 已经发出去的访问令牌是不是立刻失效; false = 也要等 access_minutes
+	GeneratedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAccountResponse) Reset() {
+	*x = GetAccountResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAccountResponse) ProtoMessage() {}
+
+func (x *GetAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAccountResponse.ProtoReflect.Descriptor instead.
+func (*GetAccountResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *GetAccountResponse) GetAccount() *Account {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *GetAccountResponse) GetSwitches() []*PermissionSwitch {
+	if x != nil {
+		return x.Switches
+	}
+	return nil
+}
+
+func (x *GetAccountResponse) GetProtectedNote() string {
+	if x != nil {
+		return x.ProtectedNote
+	}
+	return ""
+}
+
+func (x *GetAccountResponse) GetStatusAction() StatusAction {
+	if x != nil {
+		return x.StatusAction
+	}
+	return StatusAction_STATUS_ACTION_UNSPECIFIED
+}
+
+func (x *GetAccountResponse) GetDevices() []*AccountDevice {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+func (x *GetAccountResponse) GetCanRevokeAll() bool {
+	if x != nil {
+		return x.CanRevokeAll
+	}
+	return false
+}
+
+func (x *GetAccountResponse) GetAccessMinutes() int32 {
+	if x != nil {
+		return x.AccessMinutes
+	}
+	return 0
+}
+
+func (x *GetAccountResponse) GetRevokesAtOnce() bool {
+	if x != nil {
+		return x.RevokesAtOnce
+	}
+	return false
+}
+
+func (x *GetAccountResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
+type FindAccountRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindAccountRequest) Reset() {
+	*x = FindAccountRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindAccountRequest) ProtoMessage() {}
+
+func (x *FindAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindAccountRequest.ProtoReflect.Descriptor instead.
+func (*FindAccountRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{66}
+}
+
+func (x *FindAccountRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+// 用户名或显示名与 name 完全相同 (不分大小写) 的那个账号; 没有, 或显示名有几个人重复时, user_id 为空。
+type FindAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindAccountResponse) Reset() {
+	*x = FindAccountResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindAccountResponse) ProtoMessage() {}
+
+func (x *FindAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindAccountResponse.ProtoReflect.Descriptor instead.
+func (*FindAccountResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *FindAccountResponse) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RevokeAccountDeviceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	SessionId     int64                  `protobuf:"varint,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccountDeviceRequest) Reset() {
+	*x = RevokeAccountDeviceRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccountDeviceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccountDeviceRequest) ProtoMessage() {}
+
+func (x *RevokeAccountDeviceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccountDeviceRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAccountDeviceRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *RevokeAccountDeviceRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *RevokeAccountDeviceRequest) GetSessionId() int64 {
+	if x != nil {
+		return x.SessionId
+	}
+	return 0
+}
+
+// 不是这个账号登录中的设备 (编号不对、别人的、已经退出的) 报 not_found。
+type RevokeAccountDeviceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessMinutes int32                  `protobuf:"varint,1,opt,name=access_minutes,json=accessMinutes,proto3" json:"access_minutes,omitempty"` // 同 GetAccountResponse.access_minutes
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccountDeviceResponse) Reset() {
+	*x = RevokeAccountDeviceResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccountDeviceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccountDeviceResponse) ProtoMessage() {}
+
+func (x *RevokeAccountDeviceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccountDeviceResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAccountDeviceResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *RevokeAccountDeviceResponse) GetAccessMinutes() int32 {
+	if x != nil {
+		return x.AccessMinutes
+	}
+	return 0
+}
+
+type RevokeAccountDevicesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccountDevicesRequest) Reset() {
+	*x = RevokeAccountDevicesRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccountDevicesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccountDevicesRequest) ProtoMessage() {}
+
+func (x *RevokeAccountDevicesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccountDevicesRequest.ProtoReflect.Descriptor instead.
+func (*RevokeAccountDevicesRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *RevokeAccountDevicesRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+type RevokeAccountDevicesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revoked       int32                  `protobuf:"varint,1,opt,name=revoked,proto3" json:"revoked,omitempty"`             // 退出了几台
+	AtOnce        bool                   `protobuf:"varint,2,opt,name=at_once,json=atOnce,proto3" json:"at_once,omitempty"` // 已经发出去的访问令牌是不是已经失效; false = 最多还能用 access_minutes 分钟
+	AccessMinutes int32                  `protobuf:"varint,3,opt,name=access_minutes,json=accessMinutes,proto3" json:"access_minutes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RevokeAccountDevicesResponse) Reset() {
+	*x = RevokeAccountDevicesResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeAccountDevicesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeAccountDevicesResponse) ProtoMessage() {}
+
+func (x *RevokeAccountDevicesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeAccountDevicesResponse.ProtoReflect.Descriptor instead.
+func (*RevokeAccountDevicesResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *RevokeAccountDevicesResponse) GetRevoked() int32 {
+	if x != nil {
+		return x.Revoked
+	}
+	return 0
+}
+
+func (x *RevokeAccountDevicesResponse) GetAtOnce() bool {
+	if x != nil {
+		return x.AtOnce
+	}
+	return false
+}
+
+func (x *RevokeAccountDevicesResponse) GetAccessMinutes() int32 {
+	if x != nil {
+		return x.AccessMinutes
+	}
+	return 0
+}
+
+type ListLoginAttemptsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Result        LoginResult            `protobuf:"varint,1,opt,name=result,proto3,enum=user.v1.LoginResult" json:"result,omitempty"`
+	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // 空 = 所有账号
+	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLoginAttemptsRequest) Reset() {
+	*x = ListLoginAttemptsRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLoginAttemptsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLoginAttemptsRequest) ProtoMessage() {}
+
+func (x *ListLoginAttemptsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLoginAttemptsRequest.ProtoReflect.Descriptor instead.
+func (*ListLoginAttemptsRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *ListLoginAttemptsRequest) GetResult() LoginResult {
+	if x != nil {
+		return x.Result
+	}
+	return LoginResult_LOGIN_RESULT_UNSPECIFIED
+}
+
+func (x *ListLoginAttemptsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ListLoginAttemptsRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+type LoginAttempt struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Account       *AccountBrief          `protobuf:"bytes,2,opt,name=account,proto3" json:"account,omitempty"` // 没有 = 账号已经不在了
+	Succeeded     bool                   `protobuf:"varint,3,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"` // 失败的原因, 可直接显示; 成功或没记下时为空
+	Device        string                 `protobuf:"bytes,5,opt,name=device,proto3" json:"device,omitempty"` // 空 = 认不出
+	Ip            string                 `protobuf:"bytes,6,opt,name=ip,proto3" json:"ip,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LoginAttempt) Reset() {
+	*x = LoginAttempt{}
+	mi := &file_user_v1_user_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LoginAttempt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LoginAttempt) ProtoMessage() {}
+
+func (x *LoginAttempt) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LoginAttempt.ProtoReflect.Descriptor instead.
+func (*LoginAttempt) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *LoginAttempt) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *LoginAttempt) GetAccount() *AccountBrief {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *LoginAttempt) GetSucceeded() bool {
+	if x != nil {
+		return x.Succeeded
+	}
+	return false
+}
+
+func (x *LoginAttempt) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *LoginAttempt) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *LoginAttempt) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *LoginAttempt) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+type LoginCounts struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	All           int64                  `protobuf:"varint,1,opt,name=all,proto3" json:"all,omitempty"`
+	Succeeded     int64                  `protobuf:"varint,2,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
+	Failed        int64                  `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LoginCounts) Reset() {
+	*x = LoginCounts{}
+	mi := &file_user_v1_user_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LoginCounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LoginCounts) ProtoMessage() {}
+
+func (x *LoginCounts) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LoginCounts.ProtoReflect.Descriptor instead.
+func (*LoginCounts) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *LoginCounts) GetAll() int64 {
+	if x != nil {
+		return x.All
+	}
+	return 0
+}
+
+func (x *LoginCounts) GetSucceeded() int64 {
+	if x != nil {
+		return x.Succeeded
+	}
+	return 0
+}
+
+func (x *LoginCounts) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+type DeviceCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // 空 = 认不出
+	Count         int64                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceCount) Reset() {
+	*x = DeviceCount{}
+	mi := &file_user_v1_user_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceCount) ProtoMessage() {}
+
+func (x *DeviceCount) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceCount.ProtoReflect.Descriptor instead.
+func (*DeviceCount) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *DeviceCount) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeviceCount) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// 只有「这个账号存在」的登录: 用户名写错的不入库。只留最近 retention_days 天。
+type ListLoginAttemptsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Attempts      []*LoginAttempt        `protobuf:"bytes,1,rep,name=attempts,proto3" json:"attempts,omitempty"`
+	Counts        *LoginCounts           `protobuf:"bytes,2,opt,name=counts,proto3" json:"counts,omitempty"` // 按 user_id 筛过, 没按 result 筛
+	Total         int64                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`  // 两样都筛过
+	PageSize      int32                  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageCount     int32                  `protobuf:"varint,5,opt,name=page_count,json=pageCount,proto3" json:"page_count,omitempty"` // 至少 1
+	Devices       []*DeviceCount         `protobuf:"bytes,6,rep,name=devices,proto3" json:"devices,omitempty"`                       // 近 device_days 天登录成功的, 从多到少; 不随筛选变
+	DeviceDays    int32                  `protobuf:"varint,7,opt,name=device_days,json=deviceDays,proto3" json:"device_days,omitempty"`
+	RetentionDays int32                  `protobuf:"varint,8,opt,name=retention_days,json=retentionDays,proto3" json:"retention_days,omitempty"`
+	Accounts      []*AccountBrief        `protobuf:"bytes,9,rep,name=accounts,proto3" json:"accounts,omitempty"` // 有登录记录的账号, 供筛选
+	GeneratedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=generated_at,json=generatedAt,proto3" json:"generated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLoginAttemptsResponse) Reset() {
+	*x = ListLoginAttemptsResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLoginAttemptsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLoginAttemptsResponse) ProtoMessage() {}
+
+func (x *ListLoginAttemptsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLoginAttemptsResponse.ProtoReflect.Descriptor instead.
+func (*ListLoginAttemptsResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *ListLoginAttemptsResponse) GetAttempts() []*LoginAttempt {
+	if x != nil {
+		return x.Attempts
+	}
+	return nil
+}
+
+func (x *ListLoginAttemptsResponse) GetCounts() *LoginCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *ListLoginAttemptsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListLoginAttemptsResponse) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListLoginAttemptsResponse) GetPageCount() int32 {
+	if x != nil {
+		return x.PageCount
+	}
+	return 0
+}
+
+func (x *ListLoginAttemptsResponse) GetDevices() []*DeviceCount {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+func (x *ListLoginAttemptsResponse) GetDeviceDays() int32 {
+	if x != nil {
+		return x.DeviceDays
+	}
+	return 0
+}
+
+func (x *ListLoginAttemptsResponse) GetRetentionDays() int32 {
+	if x != nil {
+		return x.RetentionDays
+	}
+	return 0
+}
+
+func (x *ListLoginAttemptsResponse) GetAccounts() []*AccountBrief {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+func (x *ListLoginAttemptsResponse) GetGeneratedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GeneratedAt
+	}
+	return nil
+}
+
+type ListLockoutsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLockoutsRequest) Reset() {
+	*x = ListLockoutsRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLockoutsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLockoutsRequest) ProtoMessage() {}
+
+func (x *ListLockoutsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLockoutsRequest.ProtoReflect.Descriptor instead.
+func (*ListLockoutsRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{77}
+}
+
+type AccountLockout struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Account       *AccountBrief          `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	Failures      int32                  `protobuf:"varint,2,opt,name=failures,proto3" json:"failures,omitempty"`
+	LastFailedAt  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_failed_at,json=lastFailedAt,proto3" json:"last_failed_at,omitempty"`
+	ReleasedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=released_at,json=releasedAt,proto3" json:"released_at,omitempty"` // 没有新的失败的话, 大约这时自动解开; 没有 = 不会自己解开
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountLockout) Reset() {
+	*x = AccountLockout{}
+	mi := &file_user_v1_user_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountLockout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountLockout) ProtoMessage() {}
+
+func (x *AccountLockout) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountLockout.ProtoReflect.Descriptor instead.
+func (*AccountLockout) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *AccountLockout) GetAccount() *AccountBrief {
+	if x != nil {
+		return x.Account
+	}
+	return nil
+}
+
+func (x *AccountLockout) GetFailures() int32 {
+	if x != nil {
+		return x.Failures
+	}
+	return 0
+}
+
+func (x *AccountLockout) GetLastFailedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastFailedAt
+	}
+	return nil
+}
+
+func (x *AccountLockout) GetReleasedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReleasedAt
+	}
+	return nil
+}
+
+type AddressLockout struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ip            string                 `protobuf:"bytes,1,opt,name=ip,proto3" json:"ip,omitempty"`
+	Failures      int32                  `protobuf:"varint,2,opt,name=failures,proto3" json:"failures,omitempty"`
+	LastFailedAt  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_failed_at,json=lastFailedAt,proto3" json:"last_failed_at,omitempty"`
+	ReleasedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=released_at,json=releasedAt,proto3" json:"released_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddressLockout) Reset() {
+	*x = AddressLockout{}
+	mi := &file_user_v1_user_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddressLockout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddressLockout) ProtoMessage() {}
+
+func (x *AddressLockout) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddressLockout.ProtoReflect.Descriptor instead.
+func (*AddressLockout) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *AddressLockout) GetIp() string {
+	if x != nil {
+		return x.Ip
+	}
+	return ""
+}
+
+func (x *AddressLockout) GetFailures() int32 {
+	if x != nil {
+		return x.Failures
+	}
+	return 0
+}
+
+func (x *AddressLockout) GetLastFailedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastFailedAt
+	}
+	return nil
+}
+
+func (x *AddressLockout) GetReleasedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReleasedAt
+	}
+	return nil
+}
+
+// 现在被锁着的。账号锁着时密码输对仍然能登录 (只挡猜密码的); 地址锁着时从那里谁都登不上。
+type ListLockoutsResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Accounts  []*AccountLockout      `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
+	Addresses []*AddressLockout      `protobuf:"bytes,2,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// 被锁着、但对不上任何账号的用户名有几个。⛔ 不给原文: 那里面常有人误填的密码
+	UnknownNames  int64 `protobuf:"varint,3,opt,name=unknown_names,json=unknownNames,proto3" json:"unknown_names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLockoutsResponse) Reset() {
+	*x = ListLockoutsResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLockoutsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLockoutsResponse) ProtoMessage() {}
+
+func (x *ListLockoutsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLockoutsResponse.ProtoReflect.Descriptor instead.
+func (*ListLockoutsResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *ListLockoutsResponse) GetAccounts() []*AccountLockout {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+func (x *ListLockoutsResponse) GetAddresses() []*AddressLockout {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+func (x *ListLockoutsResponse) GetUnknownNames() int64 {
+	if x != nil {
+		return x.UnknownNames
+	}
+	return 0
+}
+
+type ReleaseLockoutRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Target:
+	//
+	//	*ReleaseLockoutRequest_UserId
+	//	*ReleaseLockoutRequest_Ip
+	Target        isReleaseLockoutRequest_Target `protobuf_oneof:"target"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseLockoutRequest) Reset() {
+	*x = ReleaseLockoutRequest{}
+	mi := &file_user_v1_user_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseLockoutRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseLockoutRequest) ProtoMessage() {}
+
+func (x *ReleaseLockoutRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseLockoutRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseLockoutRequest) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *ReleaseLockoutRequest) GetTarget() isReleaseLockoutRequest_Target {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *ReleaseLockoutRequest) GetUserId() string {
+	if x != nil {
+		if x, ok := x.Target.(*ReleaseLockoutRequest_UserId); ok {
+			return x.UserId
+		}
+	}
+	return ""
+}
+
+func (x *ReleaseLockoutRequest) GetIp() string {
+	if x != nil {
+		if x, ok := x.Target.(*ReleaseLockoutRequest_Ip); ok {
+			return x.Ip
+		}
+	}
+	return ""
+}
+
+type isReleaseLockoutRequest_Target interface {
+	isReleaseLockoutRequest_Target()
+}
+
+type ReleaseLockoutRequest_UserId struct {
+	UserId string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3,oneof"`
+}
+
+type ReleaseLockoutRequest_Ip struct {
+	Ip string `protobuf:"bytes,2,opt,name=ip,proto3,oneof"`
+}
+
+func (*ReleaseLockoutRequest_UserId) isReleaseLockoutRequest_Target() {}
+
+func (*ReleaseLockoutRequest_Ip) isReleaseLockoutRequest_Target() {}
+
+type ReleaseLockoutResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Released      bool                   `protobuf:"varint,1,opt,name=released,proto3" json:"released,omitempty"` // false = 本来就没锁着 (或刚刚自动解开了)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseLockoutResponse) Reset() {
+	*x = ReleaseLockoutResponse{}
+	mi := &file_user_v1_user_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseLockoutResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseLockoutResponse) ProtoMessage() {}
+
+func (x *ReleaseLockoutResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_user_v1_user_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseLockoutResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseLockoutResponse) Descriptor() ([]byte, []int) {
+	return file_user_v1_user_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *ReleaseLockoutResponse) GetReleased() bool {
+	if x != nil {
+		return x.Released
+	}
+	return false
+}
+
 var File_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_user_v1_user_proto_rawDesc = "" +
@@ -3682,14 +5640,168 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x0eBanUserRequest\x12$\n" +
 	"\x0etarget_user_id\x18\x01 \x01(\tR\ftargetUserId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\"\x11\n" +
-	"\x0fBanUserResponse2\xa8\x03\n" +
+	"\x0fBanUserResponse\"E\n" +
+	"\x10AccountProtected\x121\n" +
+	"\x06reason\x18\x01 \x01(\x0e2\x19.user.v1.ProtectionReasonR\x06reason\"m\n" +
+	"\fAccountBrief\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1d\n" +
+	"\n" +
+	"avatar_url\x18\x04 \x01(\tR\tavatarUrl\"\xe8\x02\n" +
+	"\aAccount\x12/\n" +
+	"\aprofile\x18\x01 \x01(\v2\x15.user.v1.AccountBriefR\aprofile\x12\x12\n" +
+	"\x04self\x18\x02 \x01(\bR\x04self\x12 \n" +
+	"\vpermissions\x18\x03 \x03(\tR\vpermissions\x12!\n" +
+	"\fhas_password\x18\x04 \x01(\bR\vhasPassword\x12&\n" +
+	"\x0fhas_third_party\x18\x05 \x01(\bR\rhasThirdParty\x12\x18\n" +
+	"\adevices\x18\x06 \x01(\x05R\adevices\x12\x16\n" +
+	"\x06status\x18\a \x01(\tR\x06status\x12>\n" +
+	"\rlast_login_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vlastLoginAt\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"[\n" +
+	"\rAccountCounts\x12\x10\n" +
+	"\x03all\x18\x01 \x01(\x03R\x03all\x12\x1e\n" +
+	"\n" +
+	"privileged\x18\x02 \x01(\x03R\n" +
+	"privileged\x12\x18\n" +
+	"\ablocked\x18\x03 \x01(\x03R\ablocked\"Y\n" +
+	"\x13ListAccountsRequest\x12.\n" +
+	"\x06filter\x18\x01 \x01(\x0e2\x16.user.v1.AccountFilterR\x06filter\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\"\x85\x02\n" +
+	"\x14ListAccountsResponse\x12,\n" +
+	"\baccounts\x18\x01 \x03(\v2\x10.user.v1.AccountR\baccounts\x12.\n" +
+	"\x06counts\x18\x02 \x01(\v2\x16.user.v1.AccountCountsR\x06counts\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x03R\x05total\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_count\x18\x05 \x01(\x05R\tpageCount\x12=\n" +
+	"\fgenerated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\",\n" +
+	"\x11GetAccountRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"\xa0\x01\n" +
+	"\x10PermissionSwitch\x12\x1e\n" +
+	"\n" +
+	"permission\x18\x01 \x01(\tR\n" +
+	"permission\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x18\n" +
+	"\agranted\x18\x04 \x01(\bR\agranted\x12\x1a\n" +
+	"\beditable\x18\x05 \x01(\bR\beditable\"\xd9\x01\n" +
+	"\rAccountDevice\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\x03R\tsessionId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12@\n" +
+	"\x0elast_active_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\flastActiveAt\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x18\n" +
+	"\acurrent\x18\x05 \x01(\bR\acurrent\"\xc0\x03\n" +
+	"\x12GetAccountResponse\x12*\n" +
+	"\aaccount\x18\x01 \x01(\v2\x10.user.v1.AccountR\aaccount\x125\n" +
+	"\bswitches\x18\x02 \x03(\v2\x19.user.v1.PermissionSwitchR\bswitches\x12%\n" +
+	"\x0eprotected_note\x18\x03 \x01(\tR\rprotectedNote\x12:\n" +
+	"\rstatus_action\x18\x04 \x01(\x0e2\x15.user.v1.StatusActionR\fstatusAction\x120\n" +
+	"\adevices\x18\x05 \x03(\v2\x16.user.v1.AccountDeviceR\adevices\x12$\n" +
+	"\x0ecan_revoke_all\x18\x06 \x01(\bR\fcanRevokeAll\x12%\n" +
+	"\x0eaccess_minutes\x18\a \x01(\x05R\raccessMinutes\x12&\n" +
+	"\x0frevokes_at_once\x18\b \x01(\bR\rrevokesAtOnce\x12=\n" +
+	"\fgenerated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\"(\n" +
+	"\x12FindAccountRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\".\n" +
+	"\x13FindAccountResponse\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"T\n" +
+	"\x1aRevokeAccountDeviceRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\x03R\tsessionId\"D\n" +
+	"\x1bRevokeAccountDeviceResponse\x12%\n" +
+	"\x0eaccess_minutes\x18\x01 \x01(\x05R\raccessMinutes\"6\n" +
+	"\x1bRevokeAccountDevicesRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"x\n" +
+	"\x1cRevokeAccountDevicesResponse\x12\x18\n" +
+	"\arevoked\x18\x01 \x01(\x05R\arevoked\x12\x17\n" +
+	"\aat_once\x18\x02 \x01(\bR\x06atOnce\x12%\n" +
+	"\x0eaccess_minutes\x18\x03 \x01(\x05R\raccessMinutes\"u\n" +
+	"\x18ListLoginAttemptsRequest\x12,\n" +
+	"\x06result\x18\x01 \x01(\x0e2\x14.user.v1.LoginResultR\x06result\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\x05R\x04page\"\xd9\x01\n" +
+	"\fLoginAttempt\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12/\n" +
+	"\aaccount\x18\x02 \x01(\v2\x15.user.v1.AccountBriefR\aaccount\x12\x1c\n" +
+	"\tsucceeded\x18\x03 \x01(\bR\tsucceeded\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06device\x18\x05 \x01(\tR\x06device\x12\x0e\n" +
+	"\x02ip\x18\x06 \x01(\tR\x02ip\x12*\n" +
+	"\x02at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"U\n" +
+	"\vLoginCounts\x12\x10\n" +
+	"\x03all\x18\x01 \x01(\x03R\x03all\x12\x1c\n" +
+	"\tsucceeded\x18\x02 \x01(\x03R\tsucceeded\x12\x16\n" +
+	"\x06failed\x18\x03 \x01(\x03R\x06failed\"7\n" +
+	"\vDeviceCount\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x03R\x05count\"\xb8\x03\n" +
+	"\x19ListLoginAttemptsResponse\x121\n" +
+	"\battempts\x18\x01 \x03(\v2\x15.user.v1.LoginAttemptR\battempts\x12,\n" +
+	"\x06counts\x18\x02 \x01(\v2\x14.user.v1.LoginCountsR\x06counts\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x03R\x05total\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_count\x18\x05 \x01(\x05R\tpageCount\x12.\n" +
+	"\adevices\x18\x06 \x03(\v2\x14.user.v1.DeviceCountR\adevices\x12\x1f\n" +
+	"\vdevice_days\x18\a \x01(\x05R\n" +
+	"deviceDays\x12%\n" +
+	"\x0eretention_days\x18\b \x01(\x05R\rretentionDays\x121\n" +
+	"\baccounts\x18\t \x03(\v2\x15.user.v1.AccountBriefR\baccounts\x12=\n" +
+	"\fgenerated_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\"\x15\n" +
+	"\x13ListLockoutsRequest\"\xdc\x01\n" +
+	"\x0eAccountLockout\x12/\n" +
+	"\aaccount\x18\x01 \x01(\v2\x15.user.v1.AccountBriefR\aaccount\x12\x1a\n" +
+	"\bfailures\x18\x02 \x01(\x05R\bfailures\x12@\n" +
+	"\x0elast_failed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\flastFailedAt\x12;\n" +
+	"\vreleased_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"releasedAt\"\xbb\x01\n" +
+	"\x0eAddressLockout\x12\x0e\n" +
+	"\x02ip\x18\x01 \x01(\tR\x02ip\x12\x1a\n" +
+	"\bfailures\x18\x02 \x01(\x05R\bfailures\x12@\n" +
+	"\x0elast_failed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\flastFailedAt\x12;\n" +
+	"\vreleased_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"releasedAt\"\xa7\x01\n" +
+	"\x14ListLockoutsResponse\x123\n" +
+	"\baccounts\x18\x01 \x03(\v2\x17.user.v1.AccountLockoutR\baccounts\x125\n" +
+	"\taddresses\x18\x02 \x03(\v2\x17.user.v1.AddressLockoutR\taddresses\x12#\n" +
+	"\runknown_names\x18\x03 \x01(\x03R\funknownNames\"N\n" +
+	"\x15ReleaseLockoutRequest\x12\x19\n" +
+	"\auser_id\x18\x01 \x01(\tH\x00R\x06userId\x12\x10\n" +
+	"\x02ip\x18\x02 \x01(\tH\x00R\x02ipB\b\n" +
+	"\x06target\"4\n" +
+	"\x16ReleaseLockoutResponse\x12\x1a\n" +
+	"\breleased\x18\x01 \x01(\bR\breleased*\x90\x01\n" +
+	"\x10ProtectionReason\x12!\n" +
+	"\x1dPROTECTION_REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16PROTECTION_REASON_SELF\x10\x01\x12\x1e\n" +
+	"\x1aPROTECTION_REASON_WILDCARD\x10\x02\x12\x1d\n" +
+	"\x19PROTECTION_REASON_MANAGER\x10\x03*\x82\x01\n" +
+	"\rAccountFilter\x12\x1e\n" +
+	"\x1aACCOUNT_FILTER_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12ACCOUNT_FILTER_ALL\x10\x01\x12\x1d\n" +
+	"\x19ACCOUNT_FILTER_PRIVILEGED\x10\x02\x12\x1a\n" +
+	"\x16ACCOUNT_FILTER_BLOCKED\x10\x03*]\n" +
+	"\fStatusAction\x12\x1d\n" +
+	"\x19STATUS_ACTION_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11STATUS_ACTION_BAN\x10\x01\x12\x17\n" +
+	"\x13STATUS_ACTION_UNBAN\x10\x02*`\n" +
+	"\vLoginResult\x12\x1c\n" +
+	"\x18LOGIN_RESULT_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16LOGIN_RESULT_SUCCEEDED\x10\x01\x12\x17\n" +
+	"\x13LOGIN_RESULT_FAILED\x10\x022\xa8\x03\n" +
 	"\vAuthService\x126\n" +
 	"\x05Login\x12\x15.user.v1.LoginRequest\x1a\x16.user.v1.LoginResponse\x12N\n" +
 	"\x11LoginWithIdentity\x12!.user.v1.LoginWithIdentityRequest\x1a\x16.user.v1.LoginResponse\x12W\n" +
 	"\x10SendRegisterCode\x12 .user.v1.SendRegisterCodeRequest\x1a!.user.v1.SendRegisterCodeResponse\x12?\n" +
 	"\bRegister\x12\x18.user.v1.RegisterRequest\x1a\x19.user.v1.RegisterResponse\x129\n" +
 	"\x06Logout\x12\x16.user.v1.LogoutRequest\x1a\x17.user.v1.LogoutResponse\x12<\n" +
-	"\aRefresh\x12\x17.user.v1.RefreshRequest\x1a\x18.user.v1.RefreshResponse2\xee\v\n" +
+	"\aRefresh\x12\x17.user.v1.RefreshRequest\x1a\x18.user.v1.RefreshResponse2\x8f\x11\n" +
 	"\vUserService\x12<\n" +
 	"\aGetInfo\x12\x17.user.v1.GetInfoRequest\x1a\x18.user.v1.GetInfoResponse\x129\n" +
 	"\x06Update\x12\x16.user.v1.UpdateRequest\x1a\x17.user.v1.UpdateResponse\x12Q\n" +
@@ -3709,7 +5821,16 @@ const file_user_v1_user_proto_rawDesc = "" +
 	"\x0eForgotPassword\x12\x1e.user.v1.ForgotPasswordRequest\x1a\x1f.user.v1.ForgotPasswordResponse\x12N\n" +
 	"\rResetPassword\x12\x1d.user.v1.ResetPasswordRequest\x1a\x1e.user.v1.ResetPasswordResponse\x12B\n" +
 	"\tListUsers\x12\x19.user.v1.ListUsersRequest\x1a\x1a.user.v1.ListUsersResponse\x12<\n" +
-	"\aBanUser\x12\x17.user.v1.BanUserRequest\x1a\x18.user.v1.BanUserResponseB\x82\x01\n" +
+	"\aBanUser\x12\x17.user.v1.BanUserRequest\x1a\x18.user.v1.BanUserResponse\x12K\n" +
+	"\fListAccounts\x12\x1c.user.v1.ListAccountsRequest\x1a\x1d.user.v1.ListAccountsResponse\x12E\n" +
+	"\n" +
+	"GetAccount\x12\x1a.user.v1.GetAccountRequest\x1a\x1b.user.v1.GetAccountResponse\x12H\n" +
+	"\vFindAccount\x12\x1b.user.v1.FindAccountRequest\x1a\x1c.user.v1.FindAccountResponse\x12`\n" +
+	"\x13RevokeAccountDevice\x12#.user.v1.RevokeAccountDeviceRequest\x1a$.user.v1.RevokeAccountDeviceResponse\x12c\n" +
+	"\x14RevokeAccountDevices\x12$.user.v1.RevokeAccountDevicesRequest\x1a%.user.v1.RevokeAccountDevicesResponse\x12Z\n" +
+	"\x11ListLoginAttempts\x12!.user.v1.ListLoginAttemptsRequest\x1a\".user.v1.ListLoginAttemptsResponse\x12K\n" +
+	"\fListLockouts\x12\x1c.user.v1.ListLockoutsRequest\x1a\x1d.user.v1.ListLockoutsResponse\x12Q\n" +
+	"\x0eReleaseLockout\x12\x1e.user.v1.ReleaseLockoutRequest\x1a\x1f.user.v1.ReleaseLockoutResponseB\x82\x01\n" +
 	"\vcom.user.v1B\tUserProtoP\x01Z+github.com/bukahou/geass/gen/user/v1;userv1\xa2\x02\x03UXX\xaa\x02\aUser.V1\xca\x02\aUser\\V1\xe2\x02\x13User\\V1\\GPBMetadata\xea\x02\bUser::V1b\x06proto3"
 
 var (
@@ -3724,151 +5845,229 @@ func file_user_v1_user_proto_rawDescGZIP() []byte {
 	return file_user_v1_user_proto_rawDescData
 }
 
-var file_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_user_v1_user_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_user_v1_user_proto_msgTypes = make([]protoimpl.MessageInfo, 83)
 var file_user_v1_user_proto_goTypes = []any{
-	(*User)(nil),                       // 0: user.v1.User
-	(*Session)(nil),                    // 1: user.v1.Session
-	(*Settings)(nil),                   // 2: user.v1.Settings
-	(*Stats)(nil),                      // 3: user.v1.Stats
-	(*LoginRecord)(nil),                // 4: user.v1.LoginRecord
-	(*LoginPage)(nil),                  // 5: user.v1.LoginPage
-	(*UserPage)(nil),                   // 6: user.v1.UserPage
-	(*LoginRequest)(nil),               // 7: user.v1.LoginRequest
-	(*LoginResponse)(nil),              // 8: user.v1.LoginResponse
-	(*LoginWithIdentityRequest)(nil),   // 9: user.v1.LoginWithIdentityRequest
-	(*SendRegisterCodeRequest)(nil),    // 10: user.v1.SendRegisterCodeRequest
-	(*SendRegisterCodeResponse)(nil),   // 11: user.v1.SendRegisterCodeResponse
-	(*RegisterRequest)(nil),            // 12: user.v1.RegisterRequest
-	(*RegisterResponse)(nil),           // 13: user.v1.RegisterResponse
-	(*LogoutRequest)(nil),              // 14: user.v1.LogoutRequest
-	(*LogoutResponse)(nil),             // 15: user.v1.LogoutResponse
-	(*RefreshRequest)(nil),             // 16: user.v1.RefreshRequest
-	(*RefreshResponse)(nil),            // 17: user.v1.RefreshResponse
-	(*GetInfoRequest)(nil),             // 18: user.v1.GetInfoRequest
-	(*GetInfoResponse)(nil),            // 19: user.v1.GetInfoResponse
-	(*UpdateRequest)(nil),              // 20: user.v1.UpdateRequest
-	(*UpdateResponse)(nil),             // 21: user.v1.UpdateResponse
-	(*UpdatePasswordRequest)(nil),      // 22: user.v1.UpdatePasswordRequest
-	(*UpdatePasswordResponse)(nil),     // 23: user.v1.UpdatePasswordResponse
-	(*GetPermissionsRequest)(nil),      // 24: user.v1.GetPermissionsRequest
-	(*GetPermissionsResponse)(nil),     // 25: user.v1.GetPermissionsResponse
-	(*GrantPermissionRequest)(nil),     // 26: user.v1.GrantPermissionRequest
-	(*GrantPermissionResponse)(nil),    // 27: user.v1.GrantPermissionResponse
-	(*RevokePermissionRequest)(nil),    // 28: user.v1.RevokePermissionRequest
-	(*RevokePermissionResponse)(nil),   // 29: user.v1.RevokePermissionResponse
-	(*ListSessionsRequest)(nil),        // 30: user.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),       // 31: user.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),       // 32: user.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),      // 33: user.v1.RevokeSessionResponse
-	(*RevokeAllSessionsRequest)(nil),   // 34: user.v1.RevokeAllSessionsRequest
-	(*RevokeAllSessionsResponse)(nil),  // 35: user.v1.RevokeAllSessionsResponse
-	(*GetSettingsRequest)(nil),         // 36: user.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),        // 37: user.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),      // 38: user.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),     // 39: user.v1.UpdateSettingsResponse
-	(*GetStatsRequest)(nil),            // 40: user.v1.GetStatsRequest
-	(*GetStatsResponse)(nil),           // 41: user.v1.GetStatsResponse
-	(*ListLoginHistoryRequest)(nil),    // 42: user.v1.ListLoginHistoryRequest
-	(*ListLoginHistoryResponse)(nil),   // 43: user.v1.ListLoginHistoryResponse
-	(*RequestEmailChangeRequest)(nil),  // 44: user.v1.RequestEmailChangeRequest
-	(*RequestEmailChangeResponse)(nil), // 45: user.v1.RequestEmailChangeResponse
-	(*ConfirmEmailChangeRequest)(nil),  // 46: user.v1.ConfirmEmailChangeRequest
-	(*ConfirmEmailChangeResponse)(nil), // 47: user.v1.ConfirmEmailChangeResponse
-	(*ForgotPasswordRequest)(nil),      // 48: user.v1.ForgotPasswordRequest
-	(*ForgotPasswordResponse)(nil),     // 49: user.v1.ForgotPasswordResponse
-	(*ResetPasswordRequest)(nil),       // 50: user.v1.ResetPasswordRequest
-	(*ResetPasswordResponse)(nil),      // 51: user.v1.ResetPasswordResponse
-	(*ListUsersRequest)(nil),           // 52: user.v1.ListUsersRequest
-	(*ListUsersResponse)(nil),          // 53: user.v1.ListUsersResponse
-	(*BanUserRequest)(nil),             // 54: user.v1.BanUserRequest
-	(*BanUserResponse)(nil),            // 55: user.v1.BanUserResponse
-	(*timestamppb.Timestamp)(nil),      // 56: google.protobuf.Timestamp
+	(ProtectionReason)(0),                // 0: user.v1.ProtectionReason
+	(AccountFilter)(0),                   // 1: user.v1.AccountFilter
+	(StatusAction)(0),                    // 2: user.v1.StatusAction
+	(LoginResult)(0),                     // 3: user.v1.LoginResult
+	(*User)(nil),                         // 4: user.v1.User
+	(*Session)(nil),                      // 5: user.v1.Session
+	(*Settings)(nil),                     // 6: user.v1.Settings
+	(*Stats)(nil),                        // 7: user.v1.Stats
+	(*LoginRecord)(nil),                  // 8: user.v1.LoginRecord
+	(*LoginPage)(nil),                    // 9: user.v1.LoginPage
+	(*UserPage)(nil),                     // 10: user.v1.UserPage
+	(*LoginRequest)(nil),                 // 11: user.v1.LoginRequest
+	(*LoginResponse)(nil),                // 12: user.v1.LoginResponse
+	(*LoginWithIdentityRequest)(nil),     // 13: user.v1.LoginWithIdentityRequest
+	(*SendRegisterCodeRequest)(nil),      // 14: user.v1.SendRegisterCodeRequest
+	(*SendRegisterCodeResponse)(nil),     // 15: user.v1.SendRegisterCodeResponse
+	(*RegisterRequest)(nil),              // 16: user.v1.RegisterRequest
+	(*RegisterResponse)(nil),             // 17: user.v1.RegisterResponse
+	(*LogoutRequest)(nil),                // 18: user.v1.LogoutRequest
+	(*LogoutResponse)(nil),               // 19: user.v1.LogoutResponse
+	(*RefreshRequest)(nil),               // 20: user.v1.RefreshRequest
+	(*RefreshResponse)(nil),              // 21: user.v1.RefreshResponse
+	(*GetInfoRequest)(nil),               // 22: user.v1.GetInfoRequest
+	(*GetInfoResponse)(nil),              // 23: user.v1.GetInfoResponse
+	(*UpdateRequest)(nil),                // 24: user.v1.UpdateRequest
+	(*UpdateResponse)(nil),               // 25: user.v1.UpdateResponse
+	(*UpdatePasswordRequest)(nil),        // 26: user.v1.UpdatePasswordRequest
+	(*UpdatePasswordResponse)(nil),       // 27: user.v1.UpdatePasswordResponse
+	(*GetPermissionsRequest)(nil),        // 28: user.v1.GetPermissionsRequest
+	(*GetPermissionsResponse)(nil),       // 29: user.v1.GetPermissionsResponse
+	(*GrantPermissionRequest)(nil),       // 30: user.v1.GrantPermissionRequest
+	(*GrantPermissionResponse)(nil),      // 31: user.v1.GrantPermissionResponse
+	(*RevokePermissionRequest)(nil),      // 32: user.v1.RevokePermissionRequest
+	(*RevokePermissionResponse)(nil),     // 33: user.v1.RevokePermissionResponse
+	(*ListSessionsRequest)(nil),          // 34: user.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),         // 35: user.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),         // 36: user.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),        // 37: user.v1.RevokeSessionResponse
+	(*RevokeAllSessionsRequest)(nil),     // 38: user.v1.RevokeAllSessionsRequest
+	(*RevokeAllSessionsResponse)(nil),    // 39: user.v1.RevokeAllSessionsResponse
+	(*GetSettingsRequest)(nil),           // 40: user.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),          // 41: user.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),        // 42: user.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),       // 43: user.v1.UpdateSettingsResponse
+	(*GetStatsRequest)(nil),              // 44: user.v1.GetStatsRequest
+	(*GetStatsResponse)(nil),             // 45: user.v1.GetStatsResponse
+	(*ListLoginHistoryRequest)(nil),      // 46: user.v1.ListLoginHistoryRequest
+	(*ListLoginHistoryResponse)(nil),     // 47: user.v1.ListLoginHistoryResponse
+	(*RequestEmailChangeRequest)(nil),    // 48: user.v1.RequestEmailChangeRequest
+	(*RequestEmailChangeResponse)(nil),   // 49: user.v1.RequestEmailChangeResponse
+	(*ConfirmEmailChangeRequest)(nil),    // 50: user.v1.ConfirmEmailChangeRequest
+	(*ConfirmEmailChangeResponse)(nil),   // 51: user.v1.ConfirmEmailChangeResponse
+	(*ForgotPasswordRequest)(nil),        // 52: user.v1.ForgotPasswordRequest
+	(*ForgotPasswordResponse)(nil),       // 53: user.v1.ForgotPasswordResponse
+	(*ResetPasswordRequest)(nil),         // 54: user.v1.ResetPasswordRequest
+	(*ResetPasswordResponse)(nil),        // 55: user.v1.ResetPasswordResponse
+	(*ListUsersRequest)(nil),             // 56: user.v1.ListUsersRequest
+	(*ListUsersResponse)(nil),            // 57: user.v1.ListUsersResponse
+	(*BanUserRequest)(nil),               // 58: user.v1.BanUserRequest
+	(*BanUserResponse)(nil),              // 59: user.v1.BanUserResponse
+	(*AccountProtected)(nil),             // 60: user.v1.AccountProtected
+	(*AccountBrief)(nil),                 // 61: user.v1.AccountBrief
+	(*Account)(nil),                      // 62: user.v1.Account
+	(*AccountCounts)(nil),                // 63: user.v1.AccountCounts
+	(*ListAccountsRequest)(nil),          // 64: user.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),         // 65: user.v1.ListAccountsResponse
+	(*GetAccountRequest)(nil),            // 66: user.v1.GetAccountRequest
+	(*PermissionSwitch)(nil),             // 67: user.v1.PermissionSwitch
+	(*AccountDevice)(nil),                // 68: user.v1.AccountDevice
+	(*GetAccountResponse)(nil),           // 69: user.v1.GetAccountResponse
+	(*FindAccountRequest)(nil),           // 70: user.v1.FindAccountRequest
+	(*FindAccountResponse)(nil),          // 71: user.v1.FindAccountResponse
+	(*RevokeAccountDeviceRequest)(nil),   // 72: user.v1.RevokeAccountDeviceRequest
+	(*RevokeAccountDeviceResponse)(nil),  // 73: user.v1.RevokeAccountDeviceResponse
+	(*RevokeAccountDevicesRequest)(nil),  // 74: user.v1.RevokeAccountDevicesRequest
+	(*RevokeAccountDevicesResponse)(nil), // 75: user.v1.RevokeAccountDevicesResponse
+	(*ListLoginAttemptsRequest)(nil),     // 76: user.v1.ListLoginAttemptsRequest
+	(*LoginAttempt)(nil),                 // 77: user.v1.LoginAttempt
+	(*LoginCounts)(nil),                  // 78: user.v1.LoginCounts
+	(*DeviceCount)(nil),                  // 79: user.v1.DeviceCount
+	(*ListLoginAttemptsResponse)(nil),    // 80: user.v1.ListLoginAttemptsResponse
+	(*ListLockoutsRequest)(nil),          // 81: user.v1.ListLockoutsRequest
+	(*AccountLockout)(nil),               // 82: user.v1.AccountLockout
+	(*AddressLockout)(nil),               // 83: user.v1.AddressLockout
+	(*ListLockoutsResponse)(nil),         // 84: user.v1.ListLockoutsResponse
+	(*ReleaseLockoutRequest)(nil),        // 85: user.v1.ReleaseLockoutRequest
+	(*ReleaseLockoutResponse)(nil),       // 86: user.v1.ReleaseLockoutResponse
+	(*timestamppb.Timestamp)(nil),        // 87: google.protobuf.Timestamp
 }
 var file_user_v1_user_proto_depIdxs = []int32{
-	56, // 0: user.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
-	56, // 1: user.v1.User.created_at:type_name -> google.protobuf.Timestamp
-	56, // 2: user.v1.User.updated_at:type_name -> google.protobuf.Timestamp
-	56, // 3: user.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
-	56, // 4: user.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	56, // 5: user.v1.Session.last_active_at:type_name -> google.protobuf.Timestamp
-	56, // 6: user.v1.LoginRecord.login_time:type_name -> google.protobuf.Timestamp
-	56, // 7: user.v1.LoginRecord.logout_time:type_name -> google.protobuf.Timestamp
-	4,  // 8: user.v1.LoginPage.items:type_name -> user.v1.LoginRecord
-	0,  // 9: user.v1.UserPage.items:type_name -> user.v1.User
-	56, // 10: user.v1.LoginResponse.access_expires_at:type_name -> google.protobuf.Timestamp
-	56, // 11: user.v1.LoginResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 12: user.v1.LoginResponse.user:type_name -> user.v1.User
-	0,  // 13: user.v1.RegisterResponse.user:type_name -> user.v1.User
-	56, // 14: user.v1.RefreshResponse.access_expires_at:type_name -> google.protobuf.Timestamp
-	56, // 15: user.v1.RefreshResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 16: user.v1.GetInfoResponse.user:type_name -> user.v1.User
-	0,  // 17: user.v1.UpdateResponse.user:type_name -> user.v1.User
-	56, // 18: user.v1.UpdatePasswordResponse.access_expires_at:type_name -> google.protobuf.Timestamp
-	56, // 19: user.v1.UpdatePasswordResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 20: user.v1.ListSessionsResponse.items:type_name -> user.v1.Session
-	2,  // 21: user.v1.GetSettingsResponse.settings:type_name -> user.v1.Settings
-	2,  // 22: user.v1.UpdateSettingsRequest.settings:type_name -> user.v1.Settings
-	2,  // 23: user.v1.UpdateSettingsResponse.settings:type_name -> user.v1.Settings
-	3,  // 24: user.v1.GetStatsResponse.stats:type_name -> user.v1.Stats
-	5,  // 25: user.v1.ListLoginHistoryResponse.page:type_name -> user.v1.LoginPage
-	56, // 26: user.v1.ConfirmEmailChangeResponse.access_expires_at:type_name -> google.protobuf.Timestamp
-	56, // 27: user.v1.ConfirmEmailChangeResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
-	6,  // 28: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
-	7,  // 29: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
-	9,  // 30: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
-	10, // 31: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
-	12, // 32: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
-	14, // 33: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
-	16, // 34: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
-	18, // 35: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
-	20, // 36: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
-	22, // 37: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
-	24, // 38: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
-	26, // 39: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
-	28, // 40: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
-	30, // 41: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
-	32, // 42: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
-	34, // 43: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
-	36, // 44: user.v1.UserService.GetSettings:input_type -> user.v1.GetSettingsRequest
-	38, // 45: user.v1.UserService.UpdateSettings:input_type -> user.v1.UpdateSettingsRequest
-	40, // 46: user.v1.UserService.GetStats:input_type -> user.v1.GetStatsRequest
-	42, // 47: user.v1.UserService.ListLoginHistory:input_type -> user.v1.ListLoginHistoryRequest
-	44, // 48: user.v1.UserService.RequestEmailChange:input_type -> user.v1.RequestEmailChangeRequest
-	46, // 49: user.v1.UserService.ConfirmEmailChange:input_type -> user.v1.ConfirmEmailChangeRequest
-	48, // 50: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
-	50, // 51: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
-	52, // 52: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
-	54, // 53: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
-	8,  // 54: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
-	8,  // 55: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
-	11, // 56: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
-	13, // 57: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
-	15, // 58: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
-	17, // 59: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
-	19, // 60: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
-	21, // 61: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
-	23, // 62: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
-	25, // 63: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
-	27, // 64: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
-	29, // 65: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
-	31, // 66: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
-	33, // 67: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
-	35, // 68: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
-	37, // 69: user.v1.UserService.GetSettings:output_type -> user.v1.GetSettingsResponse
-	39, // 70: user.v1.UserService.UpdateSettings:output_type -> user.v1.UpdateSettingsResponse
-	41, // 71: user.v1.UserService.GetStats:output_type -> user.v1.GetStatsResponse
-	43, // 72: user.v1.UserService.ListLoginHistory:output_type -> user.v1.ListLoginHistoryResponse
-	45, // 73: user.v1.UserService.RequestEmailChange:output_type -> user.v1.RequestEmailChangeResponse
-	47, // 74: user.v1.UserService.ConfirmEmailChange:output_type -> user.v1.ConfirmEmailChangeResponse
-	49, // 75: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
-	51, // 76: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
-	53, // 77: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
-	55, // 78: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
-	54, // [54:79] is the sub-list for method output_type
-	29, // [29:54] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	87, // 0: user.v1.User.last_login_at:type_name -> google.protobuf.Timestamp
+	87, // 1: user.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	87, // 2: user.v1.User.updated_at:type_name -> google.protobuf.Timestamp
+	87, // 3: user.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	87, // 4: user.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	87, // 5: user.v1.Session.last_active_at:type_name -> google.protobuf.Timestamp
+	87, // 6: user.v1.LoginRecord.login_time:type_name -> google.protobuf.Timestamp
+	87, // 7: user.v1.LoginRecord.logout_time:type_name -> google.protobuf.Timestamp
+	8,  // 8: user.v1.LoginPage.items:type_name -> user.v1.LoginRecord
+	4,  // 9: user.v1.UserPage.items:type_name -> user.v1.User
+	87, // 10: user.v1.LoginResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	87, // 11: user.v1.LoginResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 12: user.v1.LoginResponse.user:type_name -> user.v1.User
+	4,  // 13: user.v1.RegisterResponse.user:type_name -> user.v1.User
+	87, // 14: user.v1.RefreshResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	87, // 15: user.v1.RefreshResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 16: user.v1.GetInfoResponse.user:type_name -> user.v1.User
+	4,  // 17: user.v1.UpdateResponse.user:type_name -> user.v1.User
+	87, // 18: user.v1.UpdatePasswordResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	87, // 19: user.v1.UpdatePasswordResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 20: user.v1.ListSessionsResponse.items:type_name -> user.v1.Session
+	6,  // 21: user.v1.GetSettingsResponse.settings:type_name -> user.v1.Settings
+	6,  // 22: user.v1.UpdateSettingsRequest.settings:type_name -> user.v1.Settings
+	6,  // 23: user.v1.UpdateSettingsResponse.settings:type_name -> user.v1.Settings
+	7,  // 24: user.v1.GetStatsResponse.stats:type_name -> user.v1.Stats
+	9,  // 25: user.v1.ListLoginHistoryResponse.page:type_name -> user.v1.LoginPage
+	87, // 26: user.v1.ConfirmEmailChangeResponse.access_expires_at:type_name -> google.protobuf.Timestamp
+	87, // 27: user.v1.ConfirmEmailChangeResponse.refresh_expires_at:type_name -> google.protobuf.Timestamp
+	10, // 28: user.v1.ListUsersResponse.page:type_name -> user.v1.UserPage
+	0,  // 29: user.v1.AccountProtected.reason:type_name -> user.v1.ProtectionReason
+	61, // 30: user.v1.Account.profile:type_name -> user.v1.AccountBrief
+	87, // 31: user.v1.Account.last_login_at:type_name -> google.protobuf.Timestamp
+	87, // 32: user.v1.Account.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 33: user.v1.ListAccountsRequest.filter:type_name -> user.v1.AccountFilter
+	62, // 34: user.v1.ListAccountsResponse.accounts:type_name -> user.v1.Account
+	63, // 35: user.v1.ListAccountsResponse.counts:type_name -> user.v1.AccountCounts
+	87, // 36: user.v1.ListAccountsResponse.generated_at:type_name -> google.protobuf.Timestamp
+	87, // 37: user.v1.AccountDevice.last_active_at:type_name -> google.protobuf.Timestamp
+	87, // 38: user.v1.AccountDevice.created_at:type_name -> google.protobuf.Timestamp
+	62, // 39: user.v1.GetAccountResponse.account:type_name -> user.v1.Account
+	67, // 40: user.v1.GetAccountResponse.switches:type_name -> user.v1.PermissionSwitch
+	2,  // 41: user.v1.GetAccountResponse.status_action:type_name -> user.v1.StatusAction
+	68, // 42: user.v1.GetAccountResponse.devices:type_name -> user.v1.AccountDevice
+	87, // 43: user.v1.GetAccountResponse.generated_at:type_name -> google.protobuf.Timestamp
+	3,  // 44: user.v1.ListLoginAttemptsRequest.result:type_name -> user.v1.LoginResult
+	61, // 45: user.v1.LoginAttempt.account:type_name -> user.v1.AccountBrief
+	87, // 46: user.v1.LoginAttempt.at:type_name -> google.protobuf.Timestamp
+	77, // 47: user.v1.ListLoginAttemptsResponse.attempts:type_name -> user.v1.LoginAttempt
+	78, // 48: user.v1.ListLoginAttemptsResponse.counts:type_name -> user.v1.LoginCounts
+	79, // 49: user.v1.ListLoginAttemptsResponse.devices:type_name -> user.v1.DeviceCount
+	61, // 50: user.v1.ListLoginAttemptsResponse.accounts:type_name -> user.v1.AccountBrief
+	87, // 51: user.v1.ListLoginAttemptsResponse.generated_at:type_name -> google.protobuf.Timestamp
+	61, // 52: user.v1.AccountLockout.account:type_name -> user.v1.AccountBrief
+	87, // 53: user.v1.AccountLockout.last_failed_at:type_name -> google.protobuf.Timestamp
+	87, // 54: user.v1.AccountLockout.released_at:type_name -> google.protobuf.Timestamp
+	87, // 55: user.v1.AddressLockout.last_failed_at:type_name -> google.protobuf.Timestamp
+	87, // 56: user.v1.AddressLockout.released_at:type_name -> google.protobuf.Timestamp
+	82, // 57: user.v1.ListLockoutsResponse.accounts:type_name -> user.v1.AccountLockout
+	83, // 58: user.v1.ListLockoutsResponse.addresses:type_name -> user.v1.AddressLockout
+	11, // 59: user.v1.AuthService.Login:input_type -> user.v1.LoginRequest
+	13, // 60: user.v1.AuthService.LoginWithIdentity:input_type -> user.v1.LoginWithIdentityRequest
+	14, // 61: user.v1.AuthService.SendRegisterCode:input_type -> user.v1.SendRegisterCodeRequest
+	16, // 62: user.v1.AuthService.Register:input_type -> user.v1.RegisterRequest
+	18, // 63: user.v1.AuthService.Logout:input_type -> user.v1.LogoutRequest
+	20, // 64: user.v1.AuthService.Refresh:input_type -> user.v1.RefreshRequest
+	22, // 65: user.v1.UserService.GetInfo:input_type -> user.v1.GetInfoRequest
+	24, // 66: user.v1.UserService.Update:input_type -> user.v1.UpdateRequest
+	26, // 67: user.v1.UserService.UpdatePassword:input_type -> user.v1.UpdatePasswordRequest
+	28, // 68: user.v1.UserService.GetPermissions:input_type -> user.v1.GetPermissionsRequest
+	30, // 69: user.v1.UserService.GrantPermission:input_type -> user.v1.GrantPermissionRequest
+	32, // 70: user.v1.UserService.RevokePermission:input_type -> user.v1.RevokePermissionRequest
+	34, // 71: user.v1.UserService.ListSessions:input_type -> user.v1.ListSessionsRequest
+	36, // 72: user.v1.UserService.RevokeSession:input_type -> user.v1.RevokeSessionRequest
+	38, // 73: user.v1.UserService.RevokeAllSessions:input_type -> user.v1.RevokeAllSessionsRequest
+	40, // 74: user.v1.UserService.GetSettings:input_type -> user.v1.GetSettingsRequest
+	42, // 75: user.v1.UserService.UpdateSettings:input_type -> user.v1.UpdateSettingsRequest
+	44, // 76: user.v1.UserService.GetStats:input_type -> user.v1.GetStatsRequest
+	46, // 77: user.v1.UserService.ListLoginHistory:input_type -> user.v1.ListLoginHistoryRequest
+	48, // 78: user.v1.UserService.RequestEmailChange:input_type -> user.v1.RequestEmailChangeRequest
+	50, // 79: user.v1.UserService.ConfirmEmailChange:input_type -> user.v1.ConfirmEmailChangeRequest
+	52, // 80: user.v1.UserService.ForgotPassword:input_type -> user.v1.ForgotPasswordRequest
+	54, // 81: user.v1.UserService.ResetPassword:input_type -> user.v1.ResetPasswordRequest
+	56, // 82: user.v1.UserService.ListUsers:input_type -> user.v1.ListUsersRequest
+	58, // 83: user.v1.UserService.BanUser:input_type -> user.v1.BanUserRequest
+	64, // 84: user.v1.UserService.ListAccounts:input_type -> user.v1.ListAccountsRequest
+	66, // 85: user.v1.UserService.GetAccount:input_type -> user.v1.GetAccountRequest
+	70, // 86: user.v1.UserService.FindAccount:input_type -> user.v1.FindAccountRequest
+	72, // 87: user.v1.UserService.RevokeAccountDevice:input_type -> user.v1.RevokeAccountDeviceRequest
+	74, // 88: user.v1.UserService.RevokeAccountDevices:input_type -> user.v1.RevokeAccountDevicesRequest
+	76, // 89: user.v1.UserService.ListLoginAttempts:input_type -> user.v1.ListLoginAttemptsRequest
+	81, // 90: user.v1.UserService.ListLockouts:input_type -> user.v1.ListLockoutsRequest
+	85, // 91: user.v1.UserService.ReleaseLockout:input_type -> user.v1.ReleaseLockoutRequest
+	12, // 92: user.v1.AuthService.Login:output_type -> user.v1.LoginResponse
+	12, // 93: user.v1.AuthService.LoginWithIdentity:output_type -> user.v1.LoginResponse
+	15, // 94: user.v1.AuthService.SendRegisterCode:output_type -> user.v1.SendRegisterCodeResponse
+	17, // 95: user.v1.AuthService.Register:output_type -> user.v1.RegisterResponse
+	19, // 96: user.v1.AuthService.Logout:output_type -> user.v1.LogoutResponse
+	21, // 97: user.v1.AuthService.Refresh:output_type -> user.v1.RefreshResponse
+	23, // 98: user.v1.UserService.GetInfo:output_type -> user.v1.GetInfoResponse
+	25, // 99: user.v1.UserService.Update:output_type -> user.v1.UpdateResponse
+	27, // 100: user.v1.UserService.UpdatePassword:output_type -> user.v1.UpdatePasswordResponse
+	29, // 101: user.v1.UserService.GetPermissions:output_type -> user.v1.GetPermissionsResponse
+	31, // 102: user.v1.UserService.GrantPermission:output_type -> user.v1.GrantPermissionResponse
+	33, // 103: user.v1.UserService.RevokePermission:output_type -> user.v1.RevokePermissionResponse
+	35, // 104: user.v1.UserService.ListSessions:output_type -> user.v1.ListSessionsResponse
+	37, // 105: user.v1.UserService.RevokeSession:output_type -> user.v1.RevokeSessionResponse
+	39, // 106: user.v1.UserService.RevokeAllSessions:output_type -> user.v1.RevokeAllSessionsResponse
+	41, // 107: user.v1.UserService.GetSettings:output_type -> user.v1.GetSettingsResponse
+	43, // 108: user.v1.UserService.UpdateSettings:output_type -> user.v1.UpdateSettingsResponse
+	45, // 109: user.v1.UserService.GetStats:output_type -> user.v1.GetStatsResponse
+	47, // 110: user.v1.UserService.ListLoginHistory:output_type -> user.v1.ListLoginHistoryResponse
+	49, // 111: user.v1.UserService.RequestEmailChange:output_type -> user.v1.RequestEmailChangeResponse
+	51, // 112: user.v1.UserService.ConfirmEmailChange:output_type -> user.v1.ConfirmEmailChangeResponse
+	53, // 113: user.v1.UserService.ForgotPassword:output_type -> user.v1.ForgotPasswordResponse
+	55, // 114: user.v1.UserService.ResetPassword:output_type -> user.v1.ResetPasswordResponse
+	57, // 115: user.v1.UserService.ListUsers:output_type -> user.v1.ListUsersResponse
+	59, // 116: user.v1.UserService.BanUser:output_type -> user.v1.BanUserResponse
+	65, // 117: user.v1.UserService.ListAccounts:output_type -> user.v1.ListAccountsResponse
+	69, // 118: user.v1.UserService.GetAccount:output_type -> user.v1.GetAccountResponse
+	71, // 119: user.v1.UserService.FindAccount:output_type -> user.v1.FindAccountResponse
+	73, // 120: user.v1.UserService.RevokeAccountDevice:output_type -> user.v1.RevokeAccountDeviceResponse
+	75, // 121: user.v1.UserService.RevokeAccountDevices:output_type -> user.v1.RevokeAccountDevicesResponse
+	80, // 122: user.v1.UserService.ListLoginAttempts:output_type -> user.v1.ListLoginAttemptsResponse
+	84, // 123: user.v1.UserService.ListLockouts:output_type -> user.v1.ListLockoutsResponse
+	86, // 124: user.v1.UserService.ReleaseLockout:output_type -> user.v1.ReleaseLockoutResponse
+	92, // [92:125] is the sub-list for method output_type
+	59, // [59:92] is the sub-list for method input_type
+	59, // [59:59] is the sub-list for extension type_name
+	59, // [59:59] is the sub-list for extension extendee
+	0,  // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_user_v1_user_proto_init() }
@@ -3876,18 +6075,23 @@ func file_user_v1_user_proto_init() {
 	if File_user_v1_user_proto != nil {
 		return
 	}
+	file_user_v1_user_proto_msgTypes[81].OneofWrappers = []any{
+		(*ReleaseLockoutRequest_UserId)(nil),
+		(*ReleaseLockoutRequest_Ip)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_v1_user_proto_rawDesc), len(file_user_v1_user_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   56,
+			NumEnums:      4,
+			NumMessages:   83,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
 		GoTypes:           file_user_v1_user_proto_goTypes,
 		DependencyIndexes: file_user_v1_user_proto_depIdxs,
+		EnumInfos:         file_user_v1_user_proto_enumTypes,
 		MessageInfos:      file_user_v1_user_proto_msgTypes,
 	}.Build()
 	File_user_v1_user_proto = out.File

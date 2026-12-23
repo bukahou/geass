@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // Permission 对应 geass.user_permissions（见 cross-exam §22.4）。
@@ -41,13 +42,13 @@ func (Permission) TableName() string { return "user_permissions" }
 // 它就绑死了那一家的业务。
 const (
 	// PermContentAdult 成人内容（av / 里番）—— 替代旧的 role >= 2。
-	PermContentAdult = "content:adult"
+	PermContentAdult = permission.ContentAdult
 	// PermContentManage 媒体资源管理（预留，当前无门禁点使用）。
-	PermContentManage = "content:manage"
+	PermContentManage = permission.ContentManage
 	// PermUserManage 人员管理 —— 替代旧的 role >= 3。
-	PermUserManage = "user:manage"
+	PermUserManage = permission.UserManage
 	// PermAll 超级管理员。
-	PermAll = "*"
+	PermAll = permission.All
 )
 
 // Set 是一个用户的权限集合。

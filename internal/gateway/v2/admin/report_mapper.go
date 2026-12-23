@@ -147,7 +147,7 @@ func toWatchedWorks(works []*adminv1.WatchedWork) []api.AdminWatchedWork {
 		}
 		out = append(out, api.AdminWatchedWork{
 			MediaType: mt, MediaId: w.GetMediaId(), Private: shared.IsAdultType(mt), Title: w.Title, CoverUrl: w.GetCoverUrl(),
-			UserName: w.GetUserName(), Seconds: w.GetSeconds(), WatchedAt: w.GetLastStartedAt().AsTime(),
+			UserId: optUUID(w.GetUserId()), UserName: w.GetUserName(), Seconds: w.GetSeconds(), WatchedAt: w.GetLastStartedAt().AsTime(),
 		})
 	}
 	return out
