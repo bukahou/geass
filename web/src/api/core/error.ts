@@ -42,6 +42,11 @@ export class ApiError extends Error {
   }
 }
 
+/** 后端说「太频繁, 过会儿再试」(429)。⛔ 收到它不要自动重试, 那只会一直被拦。 */
+export function isTooManyRequests(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "too_many_requests";
+}
+
 /** 判断一个值是否是后端返回的错误体 —— 拦截器据此把错误响应包成 ApiError 抛出。 */
 export function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return (

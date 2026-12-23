@@ -14,7 +14,7 @@ import type { DomainParameter } from './domainParameter';
 
 export type SearchAllParams = {
   /**
-   * 关键词; 去掉首尾空白后超过 maxLength ⇒ 400
+   * 关键词; 超过 maxLength ⇒ 400
    * @minLength 1
    * @maxLength 200
    */

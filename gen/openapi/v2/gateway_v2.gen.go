@@ -4559,6 +4559,9 @@ type VoiceStudioFilter = string
 // Related defines model for Related.
 type Related = RelatedResult
 
+// TooManyRequests defines model for TooManyRequests.
+type TooManyRequests = Error
+
 // Unauthorized defines model for Unauthorized.
 type Unauthorized = Error
 
@@ -5093,7 +5096,7 @@ type ListUpdatesParams struct {
 
 // SearchAllParams defines parameters for SearchAll.
 type SearchAllParams struct {
-	// Q 关键词; 去掉首尾空白后超过 maxLength ⇒ 400
+	// Q 关键词; 超过 maxLength ⇒ 400
 	Q string `form:"q" json:"q"`
 
 	// Domain 内容领域 (2026-10-11 用户裁定: 公开与私密分开)。⭐ 不传 = 只有公开。
@@ -9319,6 +9322,15 @@ type ErrorJSONResponse Error
 
 type RelatedJSONResponse RelatedResult
 
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter *int
+}
+type TooManyRequestsJSONResponse struct {
+	Body Error
+
+	Headers TooManyRequestsResponseHeaders
+}
+
 type UnauthorizedJSONResponse Error
 
 type GetAdminOverviewRequestObject struct {
@@ -9858,6 +9870,23 @@ func (response ListAdminWorks403JSONResponse) VisitListAdminWorksResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorks429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response ListAdminWorks429JSONResponse) VisitListAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -13034,6 +13063,23 @@ func (response SearchAll403JSONResponse) VisitSearchAllResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchAll429JSONResponse struct{ TooManyRequestsJSONResponse }
+
+func (response SearchAll429JSONResponse) VisitSearchAllResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

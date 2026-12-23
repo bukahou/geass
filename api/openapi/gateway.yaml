@@ -102,6 +102,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnimePage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/anime/used-years:
     post:
@@ -197,6 +198,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DramaPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/drama/used-years:
     post:
@@ -291,6 +293,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AvPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/av/detail:
     post:
@@ -361,6 +364,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UraAnimePage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/uraanime/used-years:
     post:
@@ -462,6 +466,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ThreedPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/threed/used-tags:
     post:
@@ -584,6 +589,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClipPage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/clip/used-tags:
     post:
@@ -775,6 +781,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MoviePage' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /api/movie/used-tags:
     post:
@@ -1649,6 +1656,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    TooManyRequests:
+      description: |
+        搜得太频繁: 同一个人 (没登录的按来源 IP) 在短时间里搜得太多。只算带关键词的请求, 普通浏览不受影响。
+        code 固定为 too_many_requests, message 可以直接显示给用户。
+        客户端: 保留已经显示的结果, 过 Retry-After 秒再让用户重试; ⛔ 不自动连着重试。
+      headers:
+        Retry-After:
+          description: 过几秒可以再试
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
     # ---- admin console (管理后台, 下游 = admin 服务) ----

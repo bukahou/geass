@@ -21,7 +21,6 @@ import (
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
-	gatewayshared "github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
@@ -69,9 +68,6 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 	private := req.Params.Domain != nil && *req.Params.Domain == api.ContentDomainPrivate
 	// ⚠️ 门禁先于空查询判断: 无权者对私密域的任何请求都被拒 (访客 401 / 登录无权 403), ⛔ 不因 q 为空而放过
 	if err := shared.RequirePrivate(ctx, private); err != nil {
-		return nil, err
-	}
-	if err := gatewayshared.CheckKeywordLength(q); err != nil {
 		return nil, err
 	}
 	if q == "" {

@@ -86,9 +86,6 @@ func (s *Service) ListByYear(ctx context.Context, year string, page, pageSize *i
 }
 
 func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*moviev1.Page, error) {
-	if err := shared.CheckKeywordLength(keyword); err != nil {
-		return nil, err
-	}
 	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Movie.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &moviev1.SearchByKeywordRequest{
 		Keyword: keyword, Page: p, PageSize: ps,

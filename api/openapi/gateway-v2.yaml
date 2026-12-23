@@ -1702,7 +1702,7 @@ paths:
         ⛔ 不要"统一"掉这个差异: 音声没有封面、标题短、标签是 AI 生成的不准 ⇒
         简介是它唯一可靠的检索面。
       parameters:
-        - { name: q,     in: query, required: true, description: 关键词; 去掉首尾空白后超过 maxLength ⇒ 400, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: q,     in: query, required: true, description: 关键词; 超过 maxLength ⇒ 400, schema: { type: string, minLength: 1, maxLength: 200 } }
         - $ref: '#/components/parameters/Domain'
         - name: types
           in: query
@@ -1723,6 +1723,7 @@ paths:
               schema: { $ref: '#/components/schemas/SearchResult' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
@@ -2503,6 +2504,7 @@ paths:
               schema: { $ref: '#/components/schemas/AdminWorkPage' }
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Error' }
 
   /api/v2/admin/works/{mediaType}/{mediaId}:
@@ -2735,6 +2737,18 @@ components:
   responses:
     Error:
       description: 错误 —— 与 v1 同形状, 客户端一套处理走两版
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: |
+        搜得太频繁: 同一个人 (没登录的按来源 IP) 在短时间里搜得太多。只算带关键词的请求, 普通浏览不受影响。
+        code 固定为 too_many_requests, message 可以直接显示给用户。
+        客户端: 保留已经显示的结果, 过 Retry-After 秒再让用户重试; ⛔ 不自动连着重试。
+      headers:
+        Retry-After:
+          description: 过几秒可以再试
+          schema: { type: integer, minimum: 1 }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

@@ -174,6 +174,12 @@ type Config struct {
 
 	// RequestTimeout 每个请求的处理时限: 到点取消下游 RPC 与数据库调用。
 	RequestTimeout time.Duration `env:"GEASS_GATEWAY_REQUEST_TIMEOUT" envDefault:"30s"`
+
+	// SearchPerMinute / SearchBurst 同一个人 (没登录的按来源 IP) 平均每分钟最多搜几次、一口气最多连着搜几次。
+	// 默认值按边打字边搜定: 客户端停约 0.3 秒就搜一次, 一直慢慢打字约每秒 2 至 3 次, 不能碰到上限。
+	// 每个网关副本各数各的 (见 keywordguard.NewGuard)。
+	SearchPerMinute int `env:"GEASS_GATEWAY_SEARCH_PER_MINUTE" envDefault:"180"`
+	SearchBurst     int `env:"GEASS_GATEWAY_SEARCH_BURST" envDefault:"60"`
 }
 
 // LoadConfig 从环境变量解析 Config。
@@ -185,6 +191,9 @@ func LoadConfig() (Config, error) {
 	// 限量配成 0 或负数等于关掉保护, ⛔ 不静默接受
 	if cfg.MaxRequestBody <= 0 || cfg.RequestTimeout <= 0 {
 		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
+	}
+	if cfg.SearchPerMinute <= 0 || cfg.SearchBurst <= 0 {
+		return cfg, fmt.Errorf("GEASS_GATEWAY_SEARCH_PER_MINUTE / GEASS_GATEWAY_SEARCH_BURST 必须为正数")
 	}
 	if err := validateOrigins(cfg.CORSOrigins()); err != nil {
 		return cfg, fmt.Errorf("GEASS_GATEWAY_CORS_ORIGINS: %w", err)

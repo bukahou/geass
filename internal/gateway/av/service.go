@@ -83,9 +83,6 @@ func (s *Service) Query(ctx context.Context, in *api.AvQueryInput) (*avv1.Page, 
 		req.Year = *in.Year
 	}
 	if in.Keyword != nil {
-		if err := shared.CheckKeywordLength(*in.Keyword); err != nil {
-			return nil, err
-		}
 		req.Keyword = *in.Keyword
 	}
 	if in.Order != nil {

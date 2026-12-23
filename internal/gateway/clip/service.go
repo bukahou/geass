@@ -62,9 +62,6 @@ func (s *Service) ListByActor(ctx context.Context, actor string, page, pageSize 
 }
 
 func (s *Service) Search(ctx context.Context, keyword string, page, pageSize *int32) (*clipv1.Page, error) {
-	if err := shared.CheckKeywordLength(keyword); err != nil {
-		return nil, err
-	}
 	p, ps := shared.ResolvePage(page, pageSize)
 	resp, err := s.media.Clip.SearchByKeyword(ctx, client.NewMediaRequest(ctx, &clipv1.SearchByKeywordRequest{
 		Keyword: keyword, Page: p, PageSize: ps,

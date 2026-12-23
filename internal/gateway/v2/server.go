@@ -25,6 +25,7 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/keywordguard"
 	"github.com/bukahou/geass/internal/gateway/v2/admin"
 	"github.com/bukahou/geass/internal/gateway/v2/browse"
 	"github.com/bukahou/geass/internal/gateway/v2/detail"
@@ -91,6 +92,7 @@ func NewHandler(
 	adminClient adminv1connect.AdminServiceClient,
 	perms shared.PermissionSource,
 	ew ErrorWriter,
+	guard *keywordguard.Guard,
 	logger *slog.Logger,
 ) *http.ServeMux {
 	if logger == nil {
@@ -108,7 +110,7 @@ func NewHandler(
 
 	strictSI := api.NewStrictHandlerWithOptions(
 		srv,
-		[]api.StrictMiddlewareFunc{forwardMetadata(perms)},
+		[]api.StrictMiddlewareFunc{forwardMetadata(perms), guardKeyword(guard)},
 		api.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  ew.WriteBindError,
 			ResponseErrorHandlerFunc: ew.WriteError,
@@ -134,6 +136,18 @@ func forwardMetadata(perms shared.PermissionSource) api.StrictMiddlewareFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 			ctx = client.WithForwardedMetadata(ctx, r.Header)
 			ctx = shared.WithPermissions(ctx, r.Header, perms)
+			return f(ctx, w, r, request)
+		}
+	}
+}
+
+// guardKeyword 是 strict 中间件: 带关键词的请求先过 keywordguard (与 v1 同一个), 被拒的不走到处理函数。
+func guardKeyword(guard *keywordguard.Guard) api.StrictMiddlewareFunc {
+	return func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
+		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+			if err := guard.Check(ctx, w, r, request); err != nil {
+				return nil, err
+			}
 			return f(ctx, w, r, request)
 		}
 	}
