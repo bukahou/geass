@@ -40,9 +40,6 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 	fetched := 0
 	cards := make([]api.MediaCard, 0, len(raw))
 	for _, it := range raw {
-		if it.GetMediaInfoFailed() {
-			continue // 没取到的不出一张没有标题的空卡, 由 missing 说缺几部
-		}
 		if it.GetMediaInfo() != nil {
 			fetched++
 		}
@@ -53,7 +50,7 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 	if err := fails.ErrIfEmpty(fetched); err != nil {
 		return nil, err
 	}
-	// total = 下游按同一组类型过滤数出的总数 (没取到的也算在内), ⛔ 不让客户端累加各页
+	// total = 下游按同一组类型过滤数出的总数 (没取到的、作品已删的也算在内), ⛔ 不让客户端累加各页
 	total := int(resp.Msg.GetPage().GetTotal())
 	return api.ListFavorites200JSONResponse(api.MediaCardPage{
 		Items:      cards,
