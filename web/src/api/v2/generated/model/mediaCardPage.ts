@@ -10,6 +10,7 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { MediaCard } from './mediaCard';
+import type { MissingPart } from './missingPart';
 import type { VoiceCountPart } from './voiceCountPart';
 
 export interface MediaCardPage {
@@ -24,4 +25,6 @@ export interface MediaCardPage {
   total?: number;
   /** total 按库拆开的段 (见 VoiceCountPart), 各段之和 = total。⚠️ 只有 /browse/voice/{id}/author-works 给 (2026-12-14 加), 其余省略。 */
   totalParts?: VoiceCountPart[];
+  /** 这一页没取到的作品 (目前 /me/favorites、/me/follows 会给); 都取到时省略。没取到的不在 items 里 */
+  missing?: MissingPart[];
 }

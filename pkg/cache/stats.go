@@ -10,6 +10,8 @@ import (
 type CacheStats struct {
 	// KeyCount 是指定前缀下的 key 数。
 	KeyCount int64
+	// ByResource 筛选器选项档 (PrefixOpts) 的 key 按资源名分开数; 没有 key 的资源不在里面。
+	ByResource map[string]int64
 	// Hits / Misses 来自 Redis INFO stats, 是【实例级】计数 (含非本前缀的 key)。
 	// 当前 Redis 只服务 media 缓存与验证码, 所以数值仍有参考意义; 若将来共享给
 	// 更多用途, 这两个字段的解读要跟着变。
@@ -29,14 +31,22 @@ type StatsProvider interface {
 //
 // SCAN 而非 KEYS: 与 DeleteByPrefix 同理, KEYS 在大 keyspace 上会阻塞 Redis。
 func (c *redisCache) Stats(ctx context.Context, prefix string) (CacheStats, error) {
-	var out CacheStats
+	out := CacheStats{ByResource: map[string]int64{}}
 
+	// SCAN 期间字典扩缩时, 同一个 key 可能给出不止一次
+	seen := map[string]struct{}{}
 	iter := c.client.Scan(ctx, 0, prefix+"*", 200).Iterator()
 	for iter.Next(ctx) {
-		out.KeyCount++
+		seen[iter.Val()] = struct{}{}
 	}
 	if err := iter.Err(); err != nil {
 		return out, err
+	}
+	for key := range seen {
+		out.KeyCount++
+		if resource := resourceOf(key); resource != "" {
+			out.ByResource[resource]++
+		}
 	}
 
 	info, err := c.client.Info(ctx, "stats").Result()

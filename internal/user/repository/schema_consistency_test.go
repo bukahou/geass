@@ -176,11 +176,10 @@ func TestWritePathsActuallyWrite(t *testing.T) {
 		}
 	})
 
-	t.Run("⭐ UpdateInfo 真的改了 display_name 与 email", func(t *testing.T) {
+	t.Run("⭐ UpdateInfo 真的改了 display_name, 不动 email", func(t *testing.T) {
 		u := mk(t)
 		wantName := "新昵称"
-		wantMail := "changed_" + strconv.FormatInt(time.Now().UnixNano(), 36) + "@example.invalid"
-		if err := repo.UpdateInfo(ctx, u.ID, wantName, wantMail); err != nil {
+		if err := repo.UpdateInfo(ctx, u.ID, wantName); err != nil {
 			t.Fatalf("⛔ UpdateInfo 报错 —— PUT /api/user 会 500: %v", err)
 		}
 		got, err := repo.GetByID(ctx, u.ID)
@@ -191,8 +190,8 @@ func TestWritePathsActuallyWrite(t *testing.T) {
 			t.Errorf("display_name 没变: got %q want %q "+
 				"(对外 API 的 name 字段映射的就是 DisplayName)", got.DisplayName, wantName)
 		}
-		if got.Email == nil || *got.Email != wantMail {
-			t.Errorf("email 没变: got %v want %q", got.Email, wantMail)
+		if got.Email == nil || *got.Email != *u.Email {
+			t.Errorf("email 不该变: got %v want %q", got.Email, *u.Email)
 		}
 	})
 

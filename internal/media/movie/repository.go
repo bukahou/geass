@@ -2,7 +2,6 @@ package movie
 
 import (
 	"context"
-	"errors"
 	"sort"
 
 	"github.com/bukahou/geass/internal/media/shared"
@@ -96,9 +95,6 @@ var defaultOrder = shared.StableOrder(string(OrderByReleaseDate))
 func (r *repository) GetByID(ctx context.Context, id int64) (*Movie, error) {
 	var m Movie
 	err := r.db.WithContext(ctx).Where("id = ?", id).Take(&m).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -226,17 +222,17 @@ func (r *repository) ListUsedYears(ctx context.Context) ([]string, error) {
 
 func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
 	return r.db.WithContext(ctx).Model(&Movie{}).Where("id = ?", id).
-		UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+		UpdateColumns(shared.CounterStep("view_count", 1)).Error
 }
 
 func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
 	return r.db.WithContext(ctx).Model(&Movie{}).Where("id = ?", id).
-		UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+		UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
 }
 
 func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
 	return r.db.WithContext(ctx).Model(&Movie{}).Where("id = ?", id).
-		UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+		UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 ============

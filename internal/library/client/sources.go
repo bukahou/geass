@@ -26,6 +26,7 @@ import (
 	uraanimev1 "github.com/bukahou/geass/gen/media/uraanime/v1"
 	"github.com/bukahou/geass/gen/media/uraanime/v1/uraanimev1connect"
 	"github.com/bukahou/geass/internal/library"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/identity"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -67,8 +68,9 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 		return map[int64]library.MediaMeta{}, nil
 	}
 	out := map[int64]library.MediaMeta{}
+	//mediatype:except movie album song av voice -- 没有「下一集」, 不问最新集数
 	switch mediaType {
-	case "anime":
+	case mediatype.Anime:
 		r, err := c.anime.ListByIDs(ctx, connect.NewRequest(&animev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
@@ -76,7 +78,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 		for _, x := range r.Msg.GetItems() {
 			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
-	case "drama":
+	case mediatype.Drama:
 		r, err := c.drama.ListByIDs(ctx, connect.NewRequest(&dramav1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
@@ -84,7 +86,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 		for _, x := range r.Msg.GetItems() {
 			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
-	case "ura_anime":
+	case mediatype.UraAnime:
 		r, err := c.uraAnime.ListByIDs(ctx, connect.NewRequest(&uraanimev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
@@ -97,7 +99,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 			//   2. 下游记录【没有 updated_at】⇒ latestAt 在这个类型上必然缺失。
 			out[x.GetId()] = library.MediaMeta{}
 		}
-	case "threed":
+	case mediatype.Threed:
 		r, err := c.threed.ListByIDs(ctx, connect.NewRequest(&threedv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
@@ -105,7 +107,7 @@ func (c *EpisodeClient) LatestEpisodes(ctx context.Context, mediaType string, id
 		for _, x := range r.Msg.GetItems() {
 			out[x.GetId()] = library.MediaMeta{LatestEpisode: x.GetTotalEpisodes(), UpdatedAt: rfc3339(x.GetUpdatedAt())}
 		}
-	case "clip":
+	case mediatype.Clip:
 		r, err := c.clip.ListByIDs(ctx, connect.NewRequest(&clipv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err

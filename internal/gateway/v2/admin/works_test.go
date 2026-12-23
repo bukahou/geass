@@ -31,7 +31,7 @@ type fakeWorks struct {
 }
 
 func (f *fakeWorks) GetConsoleShell(context.Context, *connect.Request[adminv1.GetConsoleShellRequest]) (*connect.Response[adminv1.GetConsoleShellResponse], error) {
-	return connect.NewResponse(&adminv1.GetConsoleShellResponse{WorksTotal: 12, KeywordMaxLength: 100}), f.err
+	return connect.NewResponse(&adminv1.GetConsoleShellResponse{WorksTotal: 12, AccountsTotal: 5, QualityPending: 3, KeywordMaxLength: 100}), f.err
 }
 
 func (f *fakeWorks) ListWorks(_ context.Context, r *connect.Request[adminv1.ListWorksRequest]) (*connect.Response[adminv1.ListWorksResponse], error) {
@@ -221,6 +221,7 @@ func TestGetAdminWork(t *testing.T) {
 		GeneratedAt: timestamppb.New(at), Work: &adminv1.Work{MediaType: "ura_anime", MediaId: 5, Title: "t"}, Description: "简介", Taggable: true,
 		Tags: []*adminv1.Tag{{Id: 1, Name: "签"}}, Facts: []*adminv1.WorkFact{{Label: "制作", Value: "社"}}, LastProgressPercent: proto.Int32(0),
 		RecentWatches: []*adminv1.WorkWatch{{UserName: "甲", Seconds: 60, Sessions: 2, LastStartedAt: timestamppb.New(at)}},
+		Quality:       &adminv1.WorkQuality{Measured: true, Clarity: "480p", LowReason: adminv1.LowReason_LOW_REASON_SD, Mark: adminv1.QualityMark_QUALITY_MARK_ACCEPTED},
 	}}
 	got, err := getWork(f, api.MediaTypeUraanime, 5)
 	if err != nil || f.gotWork.GetMediaType() != "ura_anime" || f.gotWork.GetMediaId() != 5 {
@@ -232,8 +233,12 @@ func TestGetAdminWork(t *testing.T) {
 		t.Errorf("详情不符: %+v", got)
 	}
 
+	if q := got.Quality; q == nil || *q.LowReason != api.AdminLowReasonSd || q.Mark != api.AdminQualityMarkAccepted {
+		t.Errorf("画质不符: %+v", got.Quality)
+	}
+
 	f.work = &adminv1.GetWorkResponse{Work: &adminv1.Work{MediaType: "anime"}, Taggable: true}
-	if got, _ = getWork(f, api.MediaTypeAnime, 1); got.Tags == nil || len(*got.Tags) != 0 || got.Description != nil || got.LastProgressPercent != nil {
+	if got, _ = getWork(f, api.MediaTypeAnime, 1); got.Tags == nil || len(*got.Tags) != 0 || got.Description != nil || got.LastProgressPercent != nil || got.Quality != nil {
 		t.Errorf("一个标签都没有应给空数组, 没填的不给: %+v", got)
 	}
 	if b, _ := json.Marshal(got); strings.Contains(string(b), "null") {
@@ -291,7 +296,7 @@ func TestGetAdminTagLibrary(t *testing.T) {
 
 func TestGetAdminShell(t *testing.T) {
 	resp, err := NewHandler(nil, &fakeWorks{}).GetAdminShell(context.Background(), api.GetAdminShellRequestObject{})
-	if want := (api.GetAdminShell200JSONResponse{WorksTotal: 12, KeywordMaxLength: 100}); err != nil || resp != api.GetAdminShellResponseObject(want) {
+	if want := (api.GetAdminShell200JSONResponse{WorksTotal: 12, AccountsTotal: 5, QualityPending: 3, KeywordMaxLength: 100}); err != nil || resp != api.GetAdminShellResponseObject(want) {
 		t.Errorf("得到 %+v (%v)", resp, err)
 	}
 }

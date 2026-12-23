@@ -19,7 +19,9 @@ func (h *Handler) GetAdminShell(ctx context.Context, _ api.GetAdminShellRequestO
 	if err != nil {
 		return nil, err
 	}
-	return api.GetAdminShell200JSONResponse{WorksTotal: resp.Msg.GetWorksTotal(), KeywordMaxLength: resp.Msg.GetKeywordMaxLength()}, nil
+	return api.GetAdminShell200JSONResponse{
+		WorksTotal: resp.Msg.GetWorksTotal(), AccountsTotal: resp.Msg.GetAccountsTotal(), QualityPending: resp.Msg.GetQualityPending(), KeywordMaxLength: resp.Msg.GetKeywordMaxLength(),
+	}, nil
 }
 
 // ListAdminWorks GET /api/v2/admin/works —— 后台作品页。

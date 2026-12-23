@@ -12,6 +12,7 @@
 import type { AdminTag } from './adminTag';
 import type { AdminWork } from './adminWork';
 import type { AdminWorkFact } from './adminWorkFact';
+import type { AdminWorkQuality } from './adminWorkQuality';
 import type { AdminWorkWatch } from './adminWorkWatch';
 
 export interface AdminWorkDetail {
@@ -25,6 +26,8 @@ export interface AdminWorkDetail {
   facts: AdminWorkFact[];
   /** 最近一次观看看到百分之几 (看完是 100)。没人看过时没有这个字段 */
   lastProgressPercent?: number;
+  /** 画质。不看画质的类型 (音乐) 没有这个字段 */
+  quality?: AdminWorkQuality;
   /** 谁看过, 最近几条, 新的在前。逐次的记录开始得比播放历史晚, 所以可能有人看过却没有记录。 */
   recentWatches: AdminWorkWatch[];
 }

@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
@@ -32,6 +33,7 @@ func (a *API) GetOverview(ctx context.Context, req *connect.Request[adminv1.GetO
 		FailedLoginWindowDays: overviewDays, FailedLogins: o.FailedLogins,
 		RecentWatches:     watchedWorksToProto(o.RecentWatches),
 		LibraryWindowDays: libraryWindowDays, Library: libraryToProto(o.Library),
+		ShortWorks: tallyToProto(o.Quality.Short), LowQualityWorks: tallyToProto(o.Quality.Low),
 	}
 	for _, g := range o.Gaps {
 		gap := &adminv1.MetadataGap{Field: metadataFieldEnums[g.Field], Total: g.Total}
@@ -108,7 +110,7 @@ func watchedWorksToProto(works []WatchedWork) []*adminv1.WatchedWork {
 	for _, w := range works {
 		out = append(out, &adminv1.WatchedWork{
 			MediaType: w.MediaType, MediaId: w.MediaID, Title: w.Title, CoverUrl: w.CoverURL,
-			UserName: w.UserName, Seconds: w.Seconds, LastStartedAt: timestamppb.New(w.LastStartedAt),
+			UserId: optID(w.UserID), UserName: w.UserName, Seconds: w.Seconds, LastStartedAt: timestamppb.New(w.LastStartedAt),
 		})
 	}
 	return out
@@ -125,9 +127,25 @@ func libraryToProto(library []LibraryType) []*adminv1.LibraryType {
 	return out
 }
 
+func tallyToProto(t WorkTally) *adminv1.WorkTally {
+	out := &adminv1.WorkTally{Total: t.Total}
+	for _, c := range t.ByType {
+		out.ByType = append(out.ByType, &adminv1.TypeCount{MediaType: c.MediaType, Count: c.Count})
+	}
+	return out
+}
+
 func optTimestamp(t *time.Time) *timestamppb.Timestamp {
 	if t == nil {
 		return nil
 	}
 	return timestamppb.New(*t)
+}
+
+// optID 没有 (账号已经不在了) 给空串。
+func optID(id *binuuid.ID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
 }

@@ -2,34 +2,83 @@ package shared
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"log/slog"
 	"testing"
 
 	"connectrpc.com/connect"
+
+	api "github.com/bukahou/geass/gen/openapi/v2"
 )
 
-type countWarn struct{ n int }
-
-func (c *countWarn) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelWarn }
-func (c *countWarn) Handle(context.Context, slog.Record) error    { c.n++; return nil }
-func (c *countWarn) WithAttrs([]slog.Attr) slog.Handler           { return c }
-func (c *countWarn) WithGroup(string) slog.Handler                { return c }
-
-// 下游故障要留 WARN; NotFound 是「没有」的正常结果, 不记 (对照)。
-func TestLogDegraded(t *testing.T) {
-	rec := &countWarn{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(rec))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-
-	LogDegraded(context.Background(), "x", connect.NewError(connect.CodeUnavailable, errors.New("down")))
-	LogDegraded(context.Background(), "x", errors.New("裸错误也算故障"))
-	if rec.n != 2 {
-		t.Fatalf("故障应各记一条 WARN, 实际 %d", rec.n)
+// ⭐ 一块内容都没有时: 有块取失败 → 返回那次失败; 只是「没有」(NotFound) 或都查成了 → 照旧答空。
+// 有内容时永远不报错 (缺的那块省略)。
+func Test取失败的块_只在一无所有时才算失败(t *testing.T) {
+	ctx := context.Background()
+	down := connect.NewError(connect.CodeUnavailable, errors.New("假故障"))
+	missing := connect.NewError(connect.CodeNotFound, errors.New("作品 未找到"))
+	for _, c := range []struct {
+		name  string
+		errs  []error
+		items int
+		want  error
+	}{
+		{"都查成了", nil, 0, nil},
+		{"只有 NotFound", []error{missing}, 0, nil},
+		{"有一块取失败", []error{missing, down}, 0, down},
+		{"有一块取失败, 但有内容", []error{down}, 1, nil},
+	} {
+		var f Failures
+		for _, err := range c.errs {
+			f.AddSilent(ctx, "test", err)
+		}
+		if got := f.ErrIfEmpty(c.items); !errors.Is(got, c.want) || (got == nil) != (c.want == nil) {
+			t.Errorf("%s: 应为 %v, 实际 %v", c.name, c.want, got)
+		}
 	}
-	LogDegraded(context.Background(), "x", connect.NewError(connect.CodeNotFound, errors.New("没有")))
-	if rec.n != 2 {
-		t.Fatalf("NotFound 不该记 WARN, 实际共 %d", rec.n)
+}
+
+// missing 的内容与顺序只由「缺了什么」决定, 与谁先失败无关; 同一类的合成一条、数量相加;
+// 不说的 (AddSilent) 与「没有」(NotFound) 不在里面; 没有要说的整个字段省略 (nil)。
+func Test没取到的块_合并与顺序(t *testing.T) {
+	ctx := context.Background()
+	down := connect.NewError(connect.CodeUnavailable, errors.New("假故障"))
+	steps := []func(*Failures){
+		func(f *Failures) { f.AddKind(ctx, "t", api.MissingKindUnspecified, down) },
+		func(f *Failures) { f.AddItems(ctx, "t", api.MediaTypeDrama, 2, down) },
+		func(f *Failures) { f.AddCollections(ctx, "t", 1, down) },
+		func(f *Failures) { f.AddType(ctx, "t", api.MediaTypeSong, down) },
+		func(f *Failures) { f.AddItems(ctx, "t", api.MediaTypeAnime, 1, down) },
+		func(f *Failures) { f.AddKind(ctx, "t", api.MissingKindActresses, down) },
+		func(f *Failures) { f.AddItems(ctx, "t", api.MediaTypeDrama, 3, down) },
+		func(f *Failures) { f.AddType(ctx, "t", api.MediaTypeAnime, down) },
+		func(f *Failures) { f.AddType(ctx, "t", api.MediaTypeAnime, down) },
+		func(f *Failures) { f.AddSilent(ctx, "t", down) },
+		func(f *Failures) {
+			f.AddType(ctx, "t", api.MediaTypeMovie, connect.NewError(connect.CodeNotFound, errors.New("没有")))
+		},
+	}
+	const want = `[{"kind":"mediaType","mediaType":"anime"},{"kind":"mediaType","mediaType":"song"},` +
+		`{"count":1,"kind":"items","mediaType":"anime"},{"count":5,"kind":"items","mediaType":"drama"},` +
+		`{"kind":"actresses"},{"count":1,"kind":"collections"},{"kind":"unspecified"}]`
+	for start := range steps {
+		var f Failures
+		for i := range steps {
+			steps[(start+i)%len(steps)](&f)
+		}
+		for range 2 { // 取两次得到同一份 (不改动已经记下的)
+			if b, _ := json.Marshal(f.Missing()); string(b) != want {
+				t.Fatalf("从第 %d 步开始: 应为\n%s\n实际\n%s", start, want, b)
+			}
+		}
+	}
+
+	var quiet Failures
+	quiet.AddSilent(ctx, "t", down)
+	if got := quiet.Missing(); got != nil {
+		t.Errorf("不说的块不该出现在 missing 里: %+v", *got)
+	}
+	if quiet.ErrIfEmpty(0) == nil {
+		t.Error("不说的块在一块内容都没有时仍算失败")
 	}
 }

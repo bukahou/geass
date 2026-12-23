@@ -31,9 +31,9 @@ func TestDB_详情_每一类的副标题与资料(t *testing.T) {
 		{"anime", "INSERT INTO anime (id, title_cn, title_jp, title_en, anime_type, studio, director, total_episodes, release_date, season, rating, cover_url, media_folder, created_at) VALUES (1, 't', '日', 'EN', 'Movie', '社', '导', 12, '2014-07-03', '2014夏', 6.8, '', '/a/', '2031-03-01 14:30:00')",
 			"社 · 2014 · 12 集", "日文名=日 | 英文名=EN | 形式=剧场版 | 制作公司=社 | 导演=导 | 集数=12 集 | 首播=2014-07-03 | 季度=2014夏 | 站外评分=6.8 | 编号=1 | 入库=2031-03-01 23:30"},
 		{"movie", "INSERT INTO movie (id, title_cn, title_original, tagline, director, writers, actors, country, language, runtime, release_date, rating, media_folder, created_at) VALUES (1, 't', 'O', '语', '导', '编', '甲,乙', 'JP', 'ja', 95, '2014-07-03', 7.0, '/m/', '2031-03-01 14:30:00')",
-			"导 · 2014", "原名=O | 宣传语=语 | 导演=导 | 编剧=编 | 演员=甲,乙 | 国家=JP | 语言=ja | 片长=95 分钟 | 上映=2014-07-03 | 站外评分=7.0 | 编号=1 | 入库=2031-03-01 23:30"},
+			"导 · 2014", "原名=O | 宣传语=语 | 导演=导 | 编剧=编 | 演员=甲,乙 | 国家 / 地区=日本 | 语言=日语 | 片长=95 分钟 | 上映=2014-07-03 | 站外评分=7.0 | 编号=1 | 入库=2031-03-01 23:30"},
 		{"drama", "INSERT INTO drama (id, title_cn, title_original, drama_type, director, actors, country, total_episodes, release_date, end_date, rating, cover_url, media_folder, created_at) VALUES (1, 't', 'O', 'TV', '导', '甲', 'CN', 30, '2014-07-03', '2014-08-01', 8.7, '', '/d/', '2031-03-01 23:30:00')",
-			"导 · 2014 · 30 集", "原名=O | 分类=TV | 导演=导 | 演员=甲 | 国家=CN | 集数=30 集 | 首播=2014-07-03 | 完结=2014-08-01 | 站外评分=8.7 | 编号=1 | 入库=2031-03-01 23:30"},
+			"导 · 2014 · 30 集", "原名=O | 分类=电视剧 | 导演=导 | 演员=甲 | 国家 / 地区=中国 | 集数=30 集 | 首播=2014-07-03 | 完结=2014-08-01 | 站外评分=8.7 | 编号=1 | 入库=2031-03-01 23:30"},
 		{"album", "INSERT INTO music_album (id, title, primary_artist_id, artist_credit, artist_display, album_type, category, track_count, release_date, date_precision, created_at) VALUES (1, 't', 1, '[]', '歌手', 'ep', '流行', 5, '2008-05-01', 'month', '2031-03-01 14:30:00')",
 			"歌手 · 2008 · 5 首", "歌手=歌手 | 形式=EP | 分类=流行 | 曲目=5 首 | 发行=2008-05 | 编号=1 | 入库=2031-03-01 23:30"},
 		{"av", "INSERT INTO av (id, title, code, title_en, actress, maker, label, series, director, release_date, cover_url, media_folder, created_at) VALUES (1, 't', 'X-1', 'EN', '甲', '商', '牌', '系', '导', '2014-07-03', '', '/v/', '2031-03-01 14:30:00')",
@@ -219,7 +219,7 @@ func TestDB_作品总数与总览一致(t *testing.T) {
 
 // 四个 RPC 都先验权限再碰数据库 (works 为 nil 也不崩)。
 func TestWorkAPI_没有权限拒绝(t *testing.T) {
-	api := NewAPI(nil, nil, nil)
+	api := NewAPI(nil, nil, nil, nil, nil)
 	ctx := context.Background()
 	for _, perms := range []string{"", "content:adult", "content:manage"} {
 		calls := map[string]error{}
@@ -243,7 +243,7 @@ func withPerms[T any](msg *T, perms string) *connect.Request[T] {
 
 // 条件写错回 InvalidArgument, 且不碰数据库 (repo 为 nil)。
 func TestWorkAPI_条件写错(t *testing.T) {
-	api := NewAPI(nil, nil, NewWorkService(nil, testCDN))
+	api := NewAPI(nil, nil, NewWorkService(nil, testCDN), nil, nil)
 	scope := []string{"anime", "movie"}
 	for name, in := range map[string]*adminv1.ListWorksRequest{
 		"没给范围":     {Page: 1},

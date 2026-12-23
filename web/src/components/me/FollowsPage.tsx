@@ -12,8 +12,8 @@
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { listFollows, listUpdates } from "@/api/v2/generated/me/me";
-import type { UpdateItem } from "@/api/v2/generated/model";
-import { BlockSkeleton, LandscapeCard, SectionFailure, Shelf, ShelfRow, useSection, type SectionState } from "@/components/desk";
+import type { MissingPart, UpdateItem } from "@/api/v2/generated/model";
+import { BlockSkeleton, LandscapeCard, MissingNote, SectionFailure, Shelf, ShelfRow, countWithMissing, useSection, type Refilled, type SectionState } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { cardStat } from "@/components/video/cardSubtitle";
 import { CardListPage } from "./CardListPage";
@@ -23,10 +23,19 @@ import s from "./Me.module.css";
 
 const UPDATES_MAX = 50;
 
+type UpdatesData = { items: UpdateItem[]; missing?: MissingPart[] };
+
+/** 一共几部出了新集 (没取到卡片的也算在内); 有一整类没取到时说不准 */
+const updatesTotal = (d: UpdatesData) => countWithMissing(d.items.length, d.missing);
+
 export function FollowsPage() {
   const t = useTranslations("me");
-  const updates = useSection(async () => (await listUpdates({ limit: UPDATES_MAX }))?.items ?? []);
-  const list = updates.state.status === "loaded" ? updates.state.data : [];
+  const updates = useSection<UpdatesData>(async () => {
+    const r = await listUpdates({ limit: UPDATES_MAX });
+    return { items: r?.items ?? [], missing: r?.missing };
+  });
+  const list = updates.state.status === "loaded" ? updates.state.data.items : [];
+  const total = updates.state.status === "loaded" ? updatesTotal(updates.state.data) : undefined;
   const hasRow = updates.state.status !== "loaded" || list.length > 0;
   return (
     <CardListPage
@@ -34,21 +43,22 @@ export function FollowsPage() {
       emptyText={t("followsEmpty")}
       gridTitle={t("followingAll")}
       load={(p) => listFollows(p)}
-      heroSub={updates.state.status === "loaded" && list.length > 0 && list.length < UPDATES_MAX ? t("updatesN", { n: list.length }) : undefined}
+      heroSub={total && total < UPDATES_MAX ? t("updatesN", { n: total }) : undefined}
       heroFeature={list[0]?.card}
-      top={hasRow ? <Updates state={updates.state} onRetry={updates.reload} /> : undefined}
+      top={hasRow ? <Updates state={updates.state} onRetry={updates.reload} onRefill={updates.refill} /> : undefined}
     />
   );
 }
 
-function Updates({ state, onRetry }: { state: SectionState<UpdateItem[]>; onRetry: () => void }) {
+function Updates({ state, onRetry, onRefill }: { state: SectionState<UpdatesData>; onRetry: () => void; onRefill: () => Promise<Refilled> }) {
   const t = useTranslations("me");
   const tb = useTranslations("browse");
   const locale = useLocale();
   const day = new Intl.DateTimeFormat(locale, { timeZone: TZ, month: "numeric", day: "numeric" });
-  const items = state.status === "loaded" ? state.data : [];
+  const items = state.status === "loaded" ? state.data.items : [];
+  const total = state.status === "loaded" ? updatesTotal(state.data) : undefined;
   return (
-    <ShelfRow first title={t("updates")} sub={items.length ? t("updatesSub", { n: items.length }) : undefined} noArrows={state.status !== "loaded"}>
+    <ShelfRow first title={t("updates")} sub={total ? t("updatesSub", { n: total }) : undefined} noArrows={state.status !== "loaded"}>
       {state.status === "loading" && (
         <Shelf landscape items={[0, 1, 2, 3, 4]} itemKey={(i) => i} renderItem={() => <BlockSkeleton height="auto" className={s.skWide} />} />
       )}
@@ -57,6 +67,7 @@ function Updates({ state, onRetry }: { state: SectionState<UpdateItem[]>; onRetr
           <SectionFailure onRetry={onRetry} />
         </div>
       )}
+      {state.status === "loaded" && <MissingNote parts={state.data.missing} onRetry={onRefill} />}
       {state.status === "loaded" && (
         <Shelf
           landscape

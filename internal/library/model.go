@@ -14,6 +14,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -59,14 +60,19 @@ const (
 	KindAuto   = "auto"
 )
 
-// MediaType 白名单 —— 与 favorite / history / diary 同一套取值。
+// validMediaTypes 能进片单的类型。比收藏与历史多一个专辑: 专辑的单子是歌单 (见 DomainOf)。
 //
-// ⚠️ 本仓第四处同样的清单。⛔ 不一致的症状是"某个类型在收藏里能加、在片单里不能",
-// 且没有任何报错。这也是本服务的 DB 列用 varchar 而不是 ENUM 的原因:
-// 再复制三份 ENUM 就意味着加一个媒体类型要改五处 DDL, 而白名单只有一处。
+//mediatype:except song -- 片单收专辑, 不收单曲
 var validMediaTypes = map[string]bool{
-	"anime": true, "av": true, "ura_anime": true, "drama": true,
-	"threed": true, "clip": true, "movie": true, "album": true, "voice": true,
+	mediatype.Anime:    true,
+	mediatype.Drama:    true,
+	mediatype.Movie:    true,
+	mediatype.Album:    true,
+	mediatype.AV:       true,
+	mediatype.UraAnime: true,
+	mediatype.Threed:   true,
+	mediatype.Clip:     true,
+	mediatype.Voice:    true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单。
@@ -80,8 +86,11 @@ func IsValidMediaType(mt string) bool { return validMediaTypes[mt] }
 // 为它出现任何东西 —— 那是一个静默失效的按钮, 比报错难查得多。
 // ⭐ 列表 (在追 / 更新了 / 内置「在追」片单) 也按这一条过滤: 规则收紧前写进去的记录不再出现,
 // 否则作品页不给「在追」按钮 (canFollow=false), 它们会一直挂在清单里、在作品页上取消不掉。
+//
+//mediatype:except movie album song av ura_anime threed clip voice -- 没有可提醒的「新一集」
 var followableTypes = map[string]bool{
-	"anime": true, "drama": true,
+	mediatype.Anime: true,
+	mediatype.Drama: true,
 }
 
 // IsFollowable 报告某类型能否被"追"。
@@ -114,7 +123,7 @@ const (
 
 // DomainOf 判断某媒体类型属于哪个域。
 func DomainOf(mt string) string {
-	if mt == "album" {
+	if mt == mediatype.Album {
 		return DomainMusic
 	}
 	return DomainVideo

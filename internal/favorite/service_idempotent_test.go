@@ -24,11 +24,8 @@ func favKey(mediaType string, mediaID int64) string {
 	return mediaType + ":" + strconv.FormatInt(mediaID, 10)
 }
 
-func (m *memRepo) GetByUserAndMedia(_ context.Context, _ binuuid.ID, mediaType string, mediaID int64) (*Favorite, error) {
-	if m.rows[favKey(mediaType, mediaID)] {
-		return &Favorite{MediaType: mediaType, MediaID: mediaID}, nil
-	}
-	return nil, nil
+func (m *memRepo) ExistsByUserAndMedia(_ context.Context, _ binuuid.ID, mediaType string, mediaID int64) (bool, error) {
+	return m.rows[favKey(mediaType, mediaID)], nil
 }
 
 func (m *memRepo) Insert(_ context.Context, f *Favorite) error {

@@ -1,5 +1,6 @@
-// Package admin 实现 API v2 的管理端点: 人员管理 (handler.go, 下游 user 服务)
-// 与主站后台的各页 (report_handler.go 总览 / 观看, works_handler.go 作品 / 标签; 下游 admin 服务)。
+// Package admin 实现 API v2 的管理端点: 用户列表与授权、封禁 (handler.go, 下游 user 服务; iOS 也在用),
+// 与主站后台的各页 (report_handler.go 总览 / 观看, works_handler.go 作品 / 标签, work_edit_handler.go 改资料, quality_handler.go 画质,
+// ops_handler.go 运维, 下游 admin 服务; account_handler.go 用户 / 登录记录, 下游 user 与 admin 服务)。
 //
 // ⭐ 人员管理做 v2 原生端点, ⛔ 不把 v1 的 /api/admin/users* 镜像进 v2 契约
 // (v1 已冻结、预定下线; 镜像等于让 v2 认领一批要删的端点)。
@@ -8,8 +9,7 @@
 // 下游 user / admin 服务每个 RPC 再 requireAdmin 兜底。调用者身份经 client.NewMediaRequest
 // 透传的 metadata 交给下游。⛔ 这里再判一次只会多出一个可能与下游不一致的地方。
 //
-// ⚠️ 界面规则 (自己那行无开关 / 持 * 只显示「全部」/ 持人员管理的不在这里封)
-// 是客户端呈现, 不在这里 —— 后端只保证"调用者有 user:manage、权限值在白名单内"。
+// ⭐ 哪个账号的哪一项不能改 (自己的 / 持 * 的 / 管理员不能直接封) 由 user 服务判断并拦住, 这里只把原因翻成错误码 (toProtected)。
 package admin
 
 import (
@@ -73,6 +73,9 @@ func (h *Handler) GrantUserPermission(ctx context.Context, req api.GrantUserPerm
 	_, err := h.user.GrantPermission(ctx, client.NewMediaRequest(ctx, &userv1.GrantPermissionRequest{
 		TargetUserId: req.UserId.String(), Permission: req.Permission,
 	}))
+	if protected := toProtected(err); protected != nil {
+		return api.GrantUserPermissiondefaultJSONResponse{Body: *protected, StatusCode: protectedStatusCode}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -84,6 +87,9 @@ func (h *Handler) RevokeUserPermission(ctx context.Context, req api.RevokeUserPe
 	_, err := h.user.RevokePermission(ctx, client.NewMediaRequest(ctx, &userv1.RevokePermissionRequest{
 		TargetUserId: req.UserId.String(), Permission: req.Permission,
 	}))
+	if protected := toProtected(err); protected != nil {
+		return api.RevokeUserPermissiondefaultJSONResponse{Body: *protected, StatusCode: protectedStatusCode}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +102,9 @@ func (h *Handler) UpdateUserStatus(ctx context.Context, req api.UpdateUserStatus
 	_, err := h.user.BanUser(ctx, client.NewMediaRequest(ctx, &userv1.BanUserRequest{
 		TargetUserId: req.UserId.String(), Status: string(req.Body.Status),
 	}))
+	if protected := toProtected(err); protected != nil {
+		return api.UpdateUserStatusdefaultJSONResponse{Body: *protected, StatusCode: protectedStatusCode}, nil
+	}
 	if err != nil {
 		return nil, err
 	}

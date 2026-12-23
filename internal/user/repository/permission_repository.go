@@ -13,7 +13,7 @@ import (
 
 // PermissionRepository 封装 user_permissions 表。
 //
-// ⚠️ 它【只读写事实】，不做任何判定 —— 判定在 model.Set 里，那是个纯值类型。
+// ⚠️ 它【只读写事实】，不做任何判定 —— 判定在 permission.Set 里，那是个纯值类型。
 // 分开的理由：判定可以被穷举单测，而存储要连库；混在一起会让
 // 「`content:adult` 该不该命中」这种问题变成一个需要数据库才能回答的问题。
 type PermissionRepository interface {
@@ -72,8 +72,9 @@ func (r *permissionRepository) Grant(
 ) error {
 	// ⚠️ 幂等靠数据库的主键冲突处理，⛔ 不是「先查有没有再决定插不插」——
 	// 后者是 TOCTOU：两个并发授予会各插一次，其中一次报错。
+	// 已有的那一行可能是过期的: 要一并清掉期限, 否则授予成功却不生效。
 	sql := "INSERT INTO `user_permissions` (user_id, permission, granted_at, granted_by) " +
-		"VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE granted_at = VALUES(granted_at)"
+		"VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE granted_at = VALUES(granted_at), granted_by = VALUES(granted_by), expires_at = NULL"
 	if err := r.db.WithContext(ctx).Exec(sql, userID, permission, time.Now(), grantedBy).Error; err != nil {
 		return fmt.Errorf("授予权限失败: %w", err)
 	}

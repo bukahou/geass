@@ -56,7 +56,15 @@
     "retry": "再試行",
     "failedHint": "通信状況を確認して、もう一度お試しください。",
     "prev": "前へ",
-    "next": "次へ"
+    "next": "次へ",
+    "missing": {
+      "types": "{types}を読み込めませんでした",
+      "items": "{n} 作品を読み込めませんでした",
+      "actresses": "出演を読み込めませんでした",
+      "collections": "{n} 件のリストを読み込めませんでした",
+      "unspecified": "一部の内容を読み込めませんでした",
+      "still": "まだ読み込めません。少し待ってからもう一度お試しください。"
+    }
   },
   "auth": {
     "akasha": "外部アカウントでログイン",
@@ -104,8 +112,7 @@
       "collections": "リスト",
       "diary": "日記",
       "profile": "プロフィール",
-      "sessions": "ログイン中の端末",
-      "users": "ユーザー管理"
+      "sessions": "ログイン中の端末"
     },
     "filterAll": "すべて",
     "loading": "読み込み中…",
@@ -145,10 +152,10 @@
       "heroSub": "{y}年{m}月は {titles} 作品・{episodes} 話を視聴"
     },
     "perm": {
-      "all": "スーパー管理者（全権限）",
-      "content:adult": "成人向け",
+      "all": "全権限",
+      "content:adult": "プライベートコンテンツ",
       "content:manage": "コンテンツ管理",
-      "user:manage": "ユーザー管理"
+      "user:manage": "管理者"
     },
     "status": {
       "active": "正常",
@@ -190,42 +197,6 @@
     "remove": "外す",
     "removedFromCollection": "「{title}」をリストから外しました",
     "removeFailed": "外せませんでした。もう一度お試しください。",
-    "users": {
-      "title": "ユーザー管理",
-      "forbidden": "「ユーザー管理」権限が必要です。",
-      "count": "{n} アカウント",
-      "bannedCount": "{n} 件停止中",
-      "allActive": "すべて正常",
-      "account": "アカウント",
-      "status": "状態",
-      "perm": {
-        "content:adult": "成人向け",
-        "content:manage": "コンテンツ管理",
-        "user:manage": "ユーザー管理"
-      },
-      "granted": "「{perm}」を付与しました",
-      "revoked": "「{perm}」を取り消しました",
-      "failed": "失敗しました。もう一度お試しください。",
-      "banned": "停止しました —— すぐにログインできなくなります",
-      "unbanned": "停止を解除しました",
-      "you": "自分",
-      "all": "全権限",
-      "unnamed": "（名前なし）",
-      "federated": "akasha ログイン",
-      "password": "パスワード",
-      "lastLogin": "最終ログイン {when}",
-      "neverLoggedIn": "未ログイン",
-      "on": "あり",
-      "off": "なし",
-      "confirmBan": "本当に停止しますか？",
-      "confirmGrant": "本当に付与しますか？",
-      "unban": "解除",
-      "noteSelf": "自分の行には操作がありません —— 権限と状態は別の管理者が変更します。",
-      "noteManager": "「ユーザー管理」を持つアカウントの状態はここでは変更しません —— 先に権限を外してください。",
-      "noteStar": "「全権限」のアカウントは画面から権限を変更できません。",
-      "ban": "停止",
-      "countShort": "{n} 人"
-    },
     "unknownDay": "日付不明",
     "collectionsReadonly": "リストの作成・名前の変更・追加はアプリで行えます。Web では閲覧と、自分で作ったリストからの削除ができます。",
     "auto": "自動",
@@ -744,6 +715,9 @@
     "public": "公開ライブラリ",
     "private": "プライベート",
     "failed": "検索できませんでした。もう一度お試しください。",
+    "tooFast": "検索の間隔が短すぎます",
+    "tooFastHint": "数秒おいてからもう一度お試しください。",
+    "tooFastKept": "数秒おいてからもう一度お試しください。下に表示しているのは「{q}」の結果です。",
     "actresses": "出演",
     "emptyPrivate": "プライベート内に「{q}」は見つかりませんでした。別の言葉で探すか、出演者・シリーズからたどってみてください。"
   },

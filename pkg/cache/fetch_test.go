@@ -141,3 +141,18 @@ func TestOptsKey(t *testing.T) {
 		t.Errorf("key 必须以 PrefixOpts 开头, 否则手动刷新按前缀清不掉它")
 	}
 }
+
+// 一个 key 属于哪个资源, 与拼 key 的函数互为逆: 状态页按它把条数分到各类。
+func TestResourceOf(t *testing.T) {
+	for key, want := range map[string]string{
+		OptsKey(ResourceUraAnime, "ListUsedMakers"):         "uraanime",
+		OptsKeyArg(ResourceTag, "ListByType", "anime"):      "tag",
+		OptsKeyIDs(ResourceAV, "ListByIDs", []int64{1, 2}):  "av",
+		"geass:media:list:anime:abc":                        "",
+		"geass:perm:00000000-0000-0000-0000-000000000001:0": "",
+	} {
+		if got := resourceOf(key); got != want {
+			t.Errorf("%s 应属于 %q, 实际 %q", key, want, got)
+		}
+	}
+}

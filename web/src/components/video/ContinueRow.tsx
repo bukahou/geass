@@ -12,7 +12,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { listContinueWatching } from "@/api/v2/generated/me/me";
 import type { PlayState } from "@/api/v2/generated/model";
-import { LandscapeCard, SectionFailure, Shelf, ShelfRow, useSection } from "@/components/desk";
+import { LandscapeCard, MissingNote, SectionFailure, Shelf, ShelfRow, useSection } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
 import { LandscapeSkeleton } from "./LandscapeSkeleton";
@@ -28,16 +28,20 @@ function Row() {
   const t = useTranslations("home");
   const vt = useTranslations("video");
   const locale = useLocale();
-  const { state, reload } = useSection(async () => ((await listContinueWatching())?.items ?? []).filter((p): p is PlayState & { card: NonNullable<PlayState["card"]> } => !!p.card));
-  if (state.status === "loaded" && state.data.length === 0) return null;
+  const { state, reload, refill } = useSection(async () => {
+    const page = await listContinueWatching();
+    return { items: (page?.items ?? []).filter((p): p is PlayState & { card: NonNullable<PlayState["card"]> } => !!p.card), missing: page?.missing };
+  });
+  if (state.status === "loaded" && state.data.items.length === 0) return null;
   const now = new Date();
   return (
     <ShelfRow title={t("continue")} more={{ label: t("history"), href: "/me/history" }} noArrows={state.status !== "loaded"}>
       {state.status === "loading" && <LandscapeSkeleton count={5} />}
       {state.status === "failed" && <SectionFailure onRetry={reload} />}
+      {state.status === "loaded" && <MissingNote parts={state.data.missing} onRetry={refill} />}
       {state.status === "loaded" && (
         <Shelf
-          items={state.data}
+          items={state.data.items}
           landscape
           label={t("continue")}
           itemKey={(p) => `${p.mediaType}-${p.mediaId}`}

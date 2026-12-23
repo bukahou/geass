@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/internal/testdb"
 
 	"gorm.io/gorm"
@@ -88,14 +89,14 @@ func Test落库_换集后每一集的进度各自保存(t *testing.T) {
 	const animeID = 990001
 
 	steps := []func() error{
-		func() error { return svc.RecordPlay(ctx, user, MediaTypeAnime, animeID, 1) },
+		func() error { return svc.RecordPlay(ctx, user, mediatype.Anime, animeID, 1) },
 		func() error {
-			_, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, animeID, 1, 600, 1440)
+			_, err := svc.UpdateProgress(ctx, user, mediatype.Anime, animeID, 1, 600, 1440)
 			return err
 		},
-		func() error { return svc.RecordPlay(ctx, user, MediaTypeAnime, animeID, 2) },
+		func() error { return svc.RecordPlay(ctx, user, mediatype.Anime, animeID, 2) },
 		func() error {
-			_, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, animeID, 2, 30, 1440)
+			_, err := svc.UpdateProgress(ctx, user, mediatype.Anime, animeID, 2, 30, 1440)
 			return err
 		},
 	}
@@ -105,7 +106,7 @@ func Test落库_换集后每一集的进度各自保存(t *testing.T) {
 		}
 	}
 
-	rows := historyRowsOf(t, db, user, MediaTypeAnime, animeID)
+	rows := historyRowsOf(t, db, user, mediatype.Anime, animeID)
 	if len(rows) != 2 {
 		t.Fatalf("看了第 1、2 集应有 2 行, 实际 %d 行: %+v", len(rows), rows)
 	}
@@ -117,7 +118,7 @@ func Test落库_换集后每一集的进度各自保存(t *testing.T) {
 	}
 
 	// 作品级进度 = 最近播放的那一集
-	latest, err := svc.GetProgress(ctx, user, MediaTypeAnime, animeID)
+	latest, err := svc.GetProgress(ctx, user, mediatype.Anime, animeID)
 	if err != nil || latest == nil {
 		t.Fatalf("GetProgress: view=%v err=%v", latest, err)
 	}
@@ -142,7 +143,7 @@ func Test落库_开始播放只刷新这一集的播放时间(t *testing.T) {
 	svc := NewService(NewRepository(db), emptyMediaClient{}, nil)
 	const dramaID = 990002
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeDrama, dramaID, 1, 100, 2400); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Drama, dramaID, 1, 100, 2400); err != nil {
 		t.Fatal(err)
 	}
 	// 把第 1 集的播放时间拨回过去, 之后看它有没有被别的集牵动
@@ -150,12 +151,12 @@ func Test落库_开始播放只刷新这一集的播放时间(t *testing.T) {
 		Update("played_at", gorm.Expr("played_at - INTERVAL 1 DAY")).Error; err != nil {
 		t.Fatal(err)
 	}
-	before := historyRowsOf(t, db, user, MediaTypeDrama, dramaID)[1].PlayedAt
+	before := historyRowsOf(t, db, user, mediatype.Drama, dramaID)[1].PlayedAt
 
-	if err := svc.RecordPlay(ctx, user, MediaTypeDrama, dramaID, 3); err != nil {
+	if err := svc.RecordPlay(ctx, user, mediatype.Drama, dramaID, 3); err != nil {
 		t.Fatal(err)
 	}
-	rows := historyRowsOf(t, db, user, MediaTypeDrama, dramaID)
+	rows := historyRowsOf(t, db, user, mediatype.Drama, dramaID)
 	if _, ok := rows[3]; !ok {
 		t.Fatalf("开始播放第 3 集应新建这一集的行, 实际 %+v", rows)
 	}
@@ -177,12 +178,12 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	report(MediaTypeAnime, animeID, 1, 1400)
-	report(MediaTypeAnime, animeID, 2, 1400)
-	report(MediaTypeAnime, animeID, 3, 50)
-	report(MediaTypeDrama, dramaID, 1, 10)
+	report(mediatype.Anime, animeID, 1, 1400)
+	report(mediatype.Anime, animeID, 2, 1400)
+	report(mediatype.Anime, animeID, 3, 50)
+	report(mediatype.Drama, dramaID, 1, 10)
 	// 让 drama 明确早于 anime 的最后一集
-	if err := db.Model(&History{}).Where("user_id = ? AND media_type = ?", user, MediaTypeDrama).
+	if err := db.Model(&History{}).Where("user_id = ? AND media_type = ?", user, mediatype.Drama).
 		Update("played_at", gorm.Expr("played_at - INTERVAL 1 HOUR")).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -195,13 +196,13 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 		t.Fatalf("两部作品应列 2 条 (total=2), 实际 total=%d items=%d", page.Total, len(page.Items))
 	}
 	first := page.Items[0]
-	if first.MediaType != MediaTypeAnime || first.Episode != 3 || first.WatchDuration != 50 {
+	if first.MediaType != mediatype.Anime || first.Episode != 3 || first.WatchDuration != 50 {
 		t.Errorf("第一条应是 anime 最近看的第 3 集 50 秒, 实际 %s 第 %d 集 %d 秒",
 			first.MediaType, first.Episode, first.WatchDuration)
 	}
 
 	// 按类型过滤时同样折叠
-	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeAnime}}, 1, 20)
+	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Anime}}, 1, 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +215,7 @@ func Test落库_历史列表每部作品只出现一次(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(second.Items) != 1 || second.Items[0].MediaType != MediaTypeDrama {
+	if len(second.Items) != 1 || second.Items[0].MediaType != mediatype.Drama {
 		t.Errorf("每页 1 条时第 2 页应是 drama, 实际 %+v", second.Items)
 	}
 }
@@ -226,10 +227,10 @@ func Test落库_换集后观看时长按这一集的位置算(t *testing.T) {
 	svc := NewService(NewRepository(db), emptyMediaClient{}, NewWatchLogStore(db))
 	const animeID = 990005
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, animeID, 1, 1200, 1440); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, animeID, 1, 1200, 1440); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordPlay(ctx, user, MediaTypeAnime, animeID, 2); err != nil {
+	if err := svc.RecordPlay(ctx, user, mediatype.Anime, animeID, 2); err != nil {
 		t.Fatal(err)
 	}
 	// 第 2 集开始播放是 20 秒前
@@ -237,7 +238,7 @@ func Test落库_换集后观看时长按这一集的位置算(t *testing.T) {
 		Update("played_at", gorm.Expr("played_at - INTERVAL 20 SECOND")).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, animeID, 2, 15, 1440); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, animeID, 2, 15, 1440); err != nil {
 		t.Fatal(err)
 	}
 
@@ -263,11 +264,11 @@ func Test落库_只要没看完的按每部作品最近那一集判(t *testing.T
 			t.Fatal(err)
 		}
 	}
-	report(MediaTypeAnime, animeA, 1, 1400) // A: 第 1 集看完
-	report(MediaTypeAnime, animeA, 2, 100)  //    最近的第 2 集没看完 → 留
-	report(MediaTypeAnime, animeB, 1, 100)  // B: 第 1 集没看完
-	report(MediaTypeAnime, animeB, 2, 1400) //    最近的第 2 集看完 → 整部不出现, 不退回第 1 集
-	report(MediaTypeDrama, dramaC, 1, 100)  // C: 没看完 → 留
+	report(mediatype.Anime, animeA, 1, 1400) // A: 第 1 集看完
+	report(mediatype.Anime, animeA, 2, 100)  //    最近的第 2 集没看完 → 留
+	report(mediatype.Anime, animeB, 1, 100)  // B: 第 1 集没看完
+	report(mediatype.Anime, animeB, 2, 1400) //    最近的第 2 集看完 → 整部不出现, 不退回第 1 集
+	report(mediatype.Drama, dramaC, 1, 100)  // C: 没看完 → 留
 	// 让写入顺序成为播放先后 (同一秒内的写入靠 id 排, 这里显式拉开)
 	for i, w := range []struct {
 		id int64
@@ -296,7 +297,7 @@ func Test落库_只要没看完的按每部作品最近那一集判(t *testing.T
 		t.Fatalf("没看完的应是 A 第 2 集与 C (total=2), 实际 total=%d %v", unfinished.Total, got)
 	}
 
-	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeAnime}, UnfinishedOnly: true}, 1, 20)
+	animeOnly, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Anime}, UnfinishedOnly: true}, 1, 20)
 	if err != nil || animeOnly.Total != 1 || animeOnly.Items[0].MediaID != animeA {
 		t.Fatalf("anime 里没看完的只有 A, 实际 %+v err=%v", animeOnly, err)
 	}
@@ -312,17 +313,17 @@ func Test落库_音声每集一条且续播位置读得回来(t *testing.T) {
 	svc := NewService(NewRepository(db), emptyMediaClient{}, nil)
 	const voiceID, movieID = 990604, 990001
 
-	if err := svc.RecordPlay(ctx, user, MediaTypeVoice, voiceID, 0); err != nil {
+	if err := svc.RecordPlay(ctx, user, mediatype.Voice, voiceID, 0); err != nil {
 		t.Fatalf("音声开始播放应写入成功: %v", err)
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeVoice, voiceID, 0, 900, 2400); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Voice, voiceID, 0, 900, 2400); err != nil {
 		t.Fatalf("音声上报进度应写入成功: %v", err)
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeMovie, movieID, 0, 60, 6000); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Movie, movieID, 0, 60, 6000); err != nil {
 		t.Fatalf("对照: 电影上报进度应成功: %v", err)
 	}
 
-	rows := historyRowsOf(t, db, user, MediaTypeVoice, voiceID)
+	rows := historyRowsOf(t, db, user, mediatype.Voice, voiceID)
 	if len(rows) != 1 {
 		t.Fatalf("音声应只有一行 (每集一条), 实际 %d 行", len(rows))
 	}
@@ -330,24 +331,24 @@ func Test落库_音声每集一条且续播位置读得回来(t *testing.T) {
 		t.Fatalf("音声应记在第 1 集、900/2400 秒、没听完, 实际 %+v", rows)
 	}
 
-	view, err := svc.GetProgress(ctx, user, MediaTypeVoice, voiceID)
+	view, err := svc.GetProgress(ctx, user, mediatype.Voice, voiceID)
 	if err != nil || view.WatchDuration != 900 || view.Episode != 1 {
 		t.Fatalf("续播位置应读回 900 秒, 实际 %+v err=%v", view, err)
 	}
 
-	page, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeVoice}}, 1, 20)
+	page, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Voice}}, 1, 20)
 	if err != nil || page.Total != 1 || len(page.Items) != 1 || page.Items[0].MediaID != voiceID {
 		t.Fatalf("只看音声的历史应有这 1 条, 实际 %+v err=%v", page, err)
 	}
-	unfinished, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{MediaTypeVoice, MediaTypeMovie}, UnfinishedOnly: true}, 1, 20)
+	unfinished, err := svc.List(ctx, user, ListFilter{MediaTypes: []string{mediatype.Voice, mediatype.Movie}, UnfinishedOnly: true}, 1, 20)
 	if err != nil || unfinished.Total != 2 {
 		t.Fatalf("「没看完」应有音声与电影 2 部, 实际 %+v err=%v", unfinished, err)
 	}
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeVoice, voiceID, 0, 2390, 2400); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Voice, voiceID, 0, 2390, 2400); err != nil {
 		t.Fatal(err)
 	}
-	if rows := historyRowsOf(t, db, user, MediaTypeVoice, voiceID); len(rows) != 1 || !rows[1].IsCompleted {
+	if rows := historyRowsOf(t, db, user, mediatype.Voice, voiceID); len(rows) != 1 || !rows[1].IsCompleted {
 		t.Fatalf("听到 99%% 应标为听完且仍是一行, 实际 %+v", rows)
 	}
 }

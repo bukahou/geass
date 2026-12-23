@@ -2,7 +2,6 @@ package av
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
@@ -29,10 +28,7 @@ var _ avv1connect.AVServiceHandler = (*API)(nil)
 func (a *API) GetByID(ctx context.Context, req *connect.Request[avv1.GetByIDRequest]) (*connect.Response[avv1.GetByIDResponse], error) {
 	d, err := a.svc.GetByID(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if d == nil {
-		return nil, notFound("av")
+		return nil, shared.LookupRPCError(ctx, err, "av", internalErr)
 	}
 	return connect.NewResponse(&avv1.GetByIDResponse{Detail: avDetailToProto(d)}), nil
 }
@@ -40,10 +36,7 @@ func (a *API) GetByID(ctx context.Context, req *connect.Request[avv1.GetByIDRequ
 func (a *API) GetByCode(ctx context.Context, req *connect.Request[avv1.GetByCodeRequest]) (*connect.Response[avv1.GetByCodeResponse], error) {
 	d, err := a.svc.GetByCode(ctx, req.Msg.GetCode())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if d == nil {
-		return nil, notFound("av")
+		return nil, shared.LookupRPCError(ctx, err, "av", internalErr)
 	}
 	return connect.NewResponse(&avv1.GetByCodeResponse{Detail: avDetailToProto(d)}), nil
 }
@@ -190,10 +183,7 @@ func (a *API) Query(ctx context.Context, req *connect.Request[avv1.QueryRequest]
 func (a *API) GetURL(ctx context.Context, req *connect.Request[avv1.GetURLRequest]) (*connect.Response[avv1.GetURLResponse], error) {
 	url, err := a.svc.GetURL(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if url == "" {
-		return nil, notFound("av")
+		return nil, shared.LookupRPCError(ctx, err, "av", internalErr)
 	}
 	return connect.NewResponse(&avv1.GetURLResponse{Url: url}), nil
 }
@@ -277,10 +267,6 @@ func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[a
 func internalErr(ctx context.Context, err error) error {
 	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
 	return rpcerror.Internal(ctx, err)
-}
-
-func notFound(resource string) error {
-	return connect.NewError(connect.CodeNotFound, errors.New(resource+" 未找到"))
 }
 
 // ListUsedTagCounts 在用标签 + 作品数, 按 count 倒序 —— 片库按标签分段用。

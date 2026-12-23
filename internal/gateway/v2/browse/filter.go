@@ -158,6 +158,7 @@ func (h *Handler) tagNamesByIDs(ctx context.Context, ids []int64) (map[int64]str
 // fetchFiltered 静态路由表: 每类一条固定的 ListByFilter。返回本页卡片与符合条件的总数。
 func (h *Handler) fetchFiltered(ctx context.Context, mt api.MediaType, f *facetv1.Filter, page, size int32) ([]api.MediaCard, int, error) {
 	m := h.media
+	//mediatype:except album song voice -- 同 browseFilterCaps
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListByFilter(ctx, client.NewMediaRequest(ctx, &animev1.ListByFilterRequest{Filter: f, Page: page, PageSize: size}))
@@ -209,6 +210,7 @@ func (h *Handler) fetchFiltered(ctx context.Context, mt api.MediaType, f *facetv
 // fetchFilterCounts 静态路由表: 每类一条固定的 GetFilterCounts。
 func (h *Handler) fetchFilterCounts(ctx context.Context, mt api.MediaType) (*facetv1.FilterCounts, error) {
 	m := h.media
+	//mediatype:except album song voice -- 同 browseFilterCaps
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.GetFilterCounts(ctx, client.NewMediaRequest(ctx, &animev1.GetFilterCountsRequest{}))

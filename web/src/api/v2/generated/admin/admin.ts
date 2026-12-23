@@ -10,16 +10,46 @@
  * OpenAPI spec version: 2.0.0
  */
 import type {
+  AdminAccountDetail,
+  AdminAccountMatch,
+  AdminAccountPage,
+  AdminBulkEdit,
+  AdminBulkForm,
+  AdminBulkFormRequest,
+  AdminCacheKey,
+  AdminCachePurged,
+  AdminCacheReport,
+  AdminDeviceRevoked,
+  AdminDevicesRevoked,
+  AdminLockoutReleased,
+  AdminLoginPage,
+  AdminOperationDetail,
+  AdminOperationPage,
   AdminOverview,
+  AdminQualityMarkRequest,
+  AdminQualityMarkResult,
+  AdminQualityPage,
+  AdminQualitySelection,
+  AdminSaveResult,
   AdminShell,
   AdminTagLibrary,
   AdminUserPage,
   AdminWatchReport,
   AdminWorkDetail,
+  AdminWorkEdit,
+  AdminWorkForm,
   AdminWorkPage,
+  AdminWorkSelection,
+  FindAdminAccountParams,
   GetAdminTagLibraryParams,
   GetAdminWatchReportParams,
+  ListAdminAccountsParams,
+  ListAdminLoginsParams,
+  ListAdminOperationsParams,
+  ListAdminQualityParams,
+  ListAdminQualitySelectionParams,
   ListAdminUsersParams,
+  ListAdminWorkSelectionParams,
   ListAdminWorksParams,
   MediaType,
   UpdateUserStatusBody
@@ -83,6 +113,49 @@ export const listAdminWorks = (
       options);
     }
   /**
+ * ⇒ admin.SaveWorks。整批在一个事务里: 有一部不在片库、标签不在这一类的标签库、字段不能批量填就 400, 一部都不改, message 里写明是哪几部。
+ * 已经是那样的不算改。409 = 要盖掉已有内容时, 现在已经填了的部数与 fill.filled 不同 (这期间有人改过), 一部都不改。
+ * 412 = 后台连数据库的账号没有写权限, 一部都没改。
+ * @summary 给同一类的一批作品加标签、去标签、填一个字段
+ */
+export const saveAdminWorks = (
+    adminBulkEdit: AdminBulkEdit,
+ options?: SecondParameter<typeof orvalMutator<AdminSaveResult>>,) => {
+      return orvalMutator<AdminSaveResult>(
+      {url: `/api/v2/admin/works`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: adminBulkEdit
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListWorkSelection。条件同 listAdminWorks, 不分页, 次序与一页页翻过去相同。只有类型和编号, 没有标题。
+ * @summary 作品页符合条件的全部作品 (选中全部 / 逐个补资料)
+ */
+export const listAdminWorkSelection = (
+    params?: ListAdminWorkSelectionParams,
+ options?: SecondParameter<typeof orvalMutator<AdminWorkSelection>>,) => {
+      return orvalMutator<AdminWorkSelection>(
+      {url: `/api/v2/admin/works/selection`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetBulkForm。有不在片库的作品就 400, message 里写明是哪几部。
+ * @summary 批量改的表单 (只读; 编号多, 所以用 POST)
+ */
+export const getAdminBulkForm = (
+    adminBulkFormRequest: AdminBulkFormRequest,
+ options?: SecondParameter<typeof orvalMutator<AdminBulkForm>>,) => {
+      return orvalMutator<AdminBulkForm>(
+      {url: `/api/v2/admin/works/bulk-form`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adminBulkFormRequest
+    },
+      options);
+    }
+  /**
  * ⇒ admin.GetWork。
  * @summary 后台作品详情 (侧板)
  */
@@ -92,6 +165,81 @@ export const getAdminWork = (
  options?: SecondParameter<typeof orvalMutator<AdminWorkDetail>>,) => {
       return orvalMutator<AdminWorkDetail>(
       {url: `/api/v2/admin/works/${mediaType}/${mediaId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.SaveWork。只带改了的字段, 每个带改的人看到的原值。在一个事务里, 有一项不成立就一项都不改:
+ * 400 = 写错了 (message 点名是哪一项), 或带了不能在这里改的字段; 409 = 有字段被别人改过 (见 conflicts), 或撞上不许重复的名字;
+ * 412 = 后台连数据库的账号没有写权限。改成与现在相同的不算改。
+ * @summary 改一部作品的资料与标签
+ */
+export const saveAdminWork = (
+    mediaType: MediaType,
+    mediaId: number,
+    adminWorkEdit: AdminWorkEdit,
+ options?: SecondParameter<typeof orvalMutator<AdminSaveResult>>,) => {
+      return orvalMutator<AdminSaveResult>(
+      {url: `/api/v2/admin/works/${mediaType}/${mediaId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: adminWorkEdit
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetWorkForm。能改哪些字段、什么形式、多长、能不能空都由后端给。
+ * @summary 改一部作品的表单
+ */
+export const getAdminWorkForm = (
+    mediaType: MediaType,
+    mediaId: number,
+ options?: SecondParameter<typeof orvalMutator<AdminWorkForm>>,) => {
+      return orvalMutator<AdminWorkForm>(
+      {url: `/api/v2/admin/works/${mediaType}/${mediaId}/form`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListQuality。数字来自播放文件的实测; 多集的作品按第一集的画面与码率算。
+ * 什么算偏低、算少了一截由后端定, 这里给的都是结论。认不出的取值一律 400, 不当成没给。
+ * @summary 后台画质页
+ */
+export const listAdminQuality = (
+    params?: ListAdminQualityParams,
+ options?: SecondParameter<typeof orvalMutator<AdminQualityPage>>,) => {
+      return orvalMutator<AdminQualityPage>(
+      {url: `/api/v2/admin/quality`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListQualitySelection。条件同 listAdminQuality, 不分页; 还没量的不在内 (不能标)。
+ * ⚠️ 私密作品也给真实标题: 清单是给管理员自己拿去换源用的。
+ * @summary 画质页符合条件的全部作品 (选中全部 / 换源清单)
+ */
+export const listAdminQualitySelection = (
+    params?: ListAdminQualitySelectionParams,
+ options?: SecondParameter<typeof orvalMutator<AdminQualitySelection>>,) => {
+      return orvalMutator<AdminQualitySelection>(
+      {url: `/api/v2/admin/quality/selection`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.SetQualityMarks。整批在一个事务里: 有一部不在片库、还没量过 (撤销除外) 或不看画质就 400, 一部都不标, message 里写明是哪几部。
+ * 已经是这个标记的不动。只影响后台, 主站照常显示这些作品。
+ * 412 = 后台连数据库的账号没有写权限, 一部都没标。
+ * @summary 标记一批作品的画质 (要换源 / 就这样 / 撤销, 幂等)
+ */
+export const setAdminQualityMarks = (
+    adminQualityMarkRequest: AdminQualityMarkRequest,
+ options?: SecondParameter<typeof orvalMutator<AdminQualityMarkResult>>,) => {
+      return orvalMutator<AdminQualityMarkResult>(
+      {url: `/api/v2/admin/quality/marks`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: adminQualityMarkRequest
     },
       options);
     }
@@ -166,13 +314,195 @@ export const updateUserStatus = (
     },
       options);
     }
+  /**
+ * ⇒ user.ListAccounts + admin.ListAccountWatching。最近登录的在前。
+ * @summary 后台用户页
+ */
+export const listAdminAccounts = (
+    params?: ListAdminAccountsParams,
+ options?: SecondParameter<typeof orvalMutator<AdminAccountPage>>,) => {
+      return orvalMutator<AdminAccountPage>(
+      {url: `/api/v2/admin/accounts`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ user.FindAccount。用户名或显示名与 name 完全相同 (不分大小写) 的那个; 没有, 或显示名有几个人重复时, 没有 userId。
+ * @summary 按名字找一个账号
+ */
+export const findAdminAccount = (
+    params: FindAdminAccountParams,
+ options?: SecondParameter<typeof orvalMutator<AdminAccountMatch>>,) => {
+      return orvalMutator<AdminAccountMatch>(
+      {url: `/api/v2/admin/accounts/lookup`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ user.GetAccount + admin.GetAccountActivity。
+ * @summary 一个账号的侧板
+ */
+export const getAdminAccount = (
+    userId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminAccountDetail>>,) => {
+      return orvalMutator<AdminAccountDetail>(
+      {url: `/api/v2/admin/accounts/${userId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.RevokeAccountDevices。自己的不能在这里全部退出 (412, account_protected_self)。
+ * @summary 让一个账号的全部设备退出
+ */
+export const revokeAdminAccountSessions = (
+    userId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminDevicesRevoked>>,) => {
+      return orvalMutator<AdminDevicesRevoked>(
+      {url: `/api/v2/admin/accounts/${userId}/sessions`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.RevokeAccountDevice。不是这个账号登录中的设备 (编号不对、别人的、已经退出的) 404; 正在用的这一台 412。
+ * @summary 让一台设备退出
+ */
+export const revokeAdminAccountSession = (
+    userId: string,
+    sessionId: number,
+ options?: SecondParameter<typeof orvalMutator<AdminDeviceRevoked>>,) => {
+      return orvalMutator<AdminDeviceRevoked>(
+      {url: `/api/v2/admin/accounts/${userId}/sessions/${sessionId}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ListLoginAttempts + user.ListLockouts。只有账号存在的登录 (用户名写错的不入库), 只留最近 retentionDays 天。
+ * @summary 后台登录记录页
+ */
+export const listAdminLogins = (
+    params?: ListAdminLoginsParams,
+ options?: SecondParameter<typeof orvalMutator<AdminLoginPage>>,) => {
+      return orvalMutator<AdminLoginPage>(
+      {url: `/api/v2/admin/logins`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ReleaseLockout。
+ * @summary 提前解开一个账号的登录锁定
+ */
+export const releaseAdminAccountLockout = (
+    userId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminLockoutReleased>>,) => {
+      return orvalMutator<AdminLockoutReleased>(
+      {url: `/api/v2/admin/lockouts/accounts/${userId}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ user.ReleaseLockout。
+ * @summary 提前解开一个 IP 的登录锁定
+ */
+export const releaseAdminAddressLockout = (
+    ip: string,
+ options?: SecondParameter<typeof orvalMutator<AdminLockoutReleased>>,) => {
+      return orvalMutator<AdminLockoutReleased>(
+      {url: `/api/v2/admin/lockouts/addresses/${ip}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetCacheReport。缓存服务连不上时照样 200, 条数留空。
+ * @summary 后台运维页的缓存
+ */
+export const getAdminCache = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminCacheReport>>,) => {
+      return orvalMutator<AdminCacheReport>(
+      {url: `/api/v2/admin/cache`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.PurgeMediaCache。缓存服务连不上 503。
+ * @summary 清掉主站的全部缓存
+ */
+export const purgeAdminCache = (
+
+ options?: SecondParameter<typeof orvalMutator<AdminCachePurged>>,) => {
+      return orvalMutator<AdminCachePurged>(
+      {url: `/api/v2/admin/cache`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.PurgeMediaCache。缓存服务连不上 503。
+ * @summary 清掉一份缓存
+ */
+export const purgeAdminCacheGroup = (
+    cacheKey: AdminCacheKey,
+ options?: SecondParameter<typeof orvalMutator<AdminCachePurged>>,) => {
+      return orvalMutator<AdminCachePurged>(
+      {url: `/api/v2/admin/cache/${cacheKey}`, method: 'DELETE'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListOperations。一次批量操作合成一条; 新的在前。
+ * @summary 后台的操作记录
+ */
+export const listAdminOperations = (
+    params?: ListAdminOperationsParams,
+ options?: SecondParameter<typeof orvalMutator<AdminOperationPage>>,) => {
+      return orvalMutator<AdminOperationPage>(
+      {url: `/api/v2/admin/operations`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.GetOperation。每个对象改前改后。
+ * @summary 展开一次操作
+ */
+export const getAdminOperation = (
+    operationId: string,
+ options?: SecondParameter<typeof orvalMutator<AdminOperationDetail>>,) => {
+      return orvalMutator<AdminOperationDetail>(
+      {url: `/api/v2/admin/operations/${operationId}`, method: 'GET'
+    },
+      options);
+    }
   export type GetAdminOverviewResult = NonNullable<Awaited<ReturnType<typeof getAdminOverview>>>
 export type GetAdminWatchReportResult = NonNullable<Awaited<ReturnType<typeof getAdminWatchReport>>>
 export type GetAdminShellResult = NonNullable<Awaited<ReturnType<typeof getAdminShell>>>
 export type ListAdminWorksResult = NonNullable<Awaited<ReturnType<typeof listAdminWorks>>>
+export type SaveAdminWorksResult = NonNullable<Awaited<ReturnType<typeof saveAdminWorks>>>
+export type ListAdminWorkSelectionResult = NonNullable<Awaited<ReturnType<typeof listAdminWorkSelection>>>
+export type GetAdminBulkFormResult = NonNullable<Awaited<ReturnType<typeof getAdminBulkForm>>>
 export type GetAdminWorkResult = NonNullable<Awaited<ReturnType<typeof getAdminWork>>>
+export type SaveAdminWorkResult = NonNullable<Awaited<ReturnType<typeof saveAdminWork>>>
+export type GetAdminWorkFormResult = NonNullable<Awaited<ReturnType<typeof getAdminWorkForm>>>
+export type ListAdminQualityResult = NonNullable<Awaited<ReturnType<typeof listAdminQuality>>>
+export type ListAdminQualitySelectionResult = NonNullable<Awaited<ReturnType<typeof listAdminQualitySelection>>>
+export type SetAdminQualityMarksResult = NonNullable<Awaited<ReturnType<typeof setAdminQualityMarks>>>
 export type GetAdminTagLibraryResult = NonNullable<Awaited<ReturnType<typeof getAdminTagLibrary>>>
 export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
 export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>
 export type RevokeUserPermissionResult = NonNullable<Awaited<ReturnType<typeof revokeUserPermission>>>
 export type UpdateUserStatusResult = NonNullable<Awaited<ReturnType<typeof updateUserStatus>>>
+export type ListAdminAccountsResult = NonNullable<Awaited<ReturnType<typeof listAdminAccounts>>>
+export type FindAdminAccountResult = NonNullable<Awaited<ReturnType<typeof findAdminAccount>>>
+export type GetAdminAccountResult = NonNullable<Awaited<ReturnType<typeof getAdminAccount>>>
+export type RevokeAdminAccountSessionsResult = NonNullable<Awaited<ReturnType<typeof revokeAdminAccountSessions>>>
+export type RevokeAdminAccountSessionResult = NonNullable<Awaited<ReturnType<typeof revokeAdminAccountSession>>>
+export type ListAdminLoginsResult = NonNullable<Awaited<ReturnType<typeof listAdminLogins>>>
+export type ReleaseAdminAccountLockoutResult = NonNullable<Awaited<ReturnType<typeof releaseAdminAccountLockout>>>
+export type ReleaseAdminAddressLockoutResult = NonNullable<Awaited<ReturnType<typeof releaseAdminAddressLockout>>>
+export type GetAdminCacheResult = NonNullable<Awaited<ReturnType<typeof getAdminCache>>>
+export type PurgeAdminCacheResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCache>>>
+export type PurgeAdminCacheGroupResult = NonNullable<Awaited<ReturnType<typeof purgeAdminCacheGroup>>>
+export type ListAdminOperationsResult = NonNullable<Awaited<ReturnType<typeof listAdminOperations>>>
+export type GetAdminOperationResult = NonNullable<Awaited<ReturnType<typeof getAdminOperation>>>

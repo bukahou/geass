@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -22,6 +24,10 @@ type fakeRepo struct {
 	updated   map[string]any
 	inserted  *Collection
 	delCalls  int
+	getErr    error // GetCollection 对查得到的片单也报这个错 (模拟没查成)
+	// goneAfterUpdate 更新写完、重读之前片单被另一个请求删掉
+	goneAfterUpdate bool
+	countErr        error // CountItems 报这个错
 }
 
 func newRepo() *fakeRepo {
@@ -62,8 +68,15 @@ func (f *fakeRepo) ListCollections(context.Context, binuuid.ID) ([]*Collection, 
 	}
 	return out, nil
 }
-func (f *fakeRepo) GetCollection(_ context.Context, _ binuuid.ID, id int64) (*Collection, error) {
-	return f.colls[id], nil
+func (f *fakeRepo) GetCollection(_ context.Context, userID binuuid.ID, id int64) (*Collection, error) {
+	c, ok := f.colls[id]
+	if !ok || (!c.UserID.IsZero() && c.UserID != userID) {
+		return nil, gorm.ErrRecordNotFound
+	}
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
+	return c, nil
 }
 func (f *fakeRepo) InsertCollection(_ context.Context, c *Collection) error {
 	c.ID = 1
@@ -71,8 +84,11 @@ func (f *fakeRepo) InsertCollection(_ context.Context, c *Collection) error {
 	f.colls[1] = c
 	return nil
 }
-func (f *fakeRepo) UpdateCollection(_ context.Context, _ binuuid.ID, _ int64, fields map[string]any) (int64, error) {
+func (f *fakeRepo) UpdateCollection(_ context.Context, _ binuuid.ID, id int64, fields map[string]any) (int64, error) {
 	f.updated = fields
+	if f.goneAfterUpdate {
+		delete(f.colls, id)
+	}
 	return 1, nil
 }
 func (f *fakeRepo) DeleteCollection(context.Context, binuuid.ID, int64) (int64, error) {
@@ -109,6 +125,9 @@ func (f *fakeRepo) PreviewItems(_ context.Context, ids []int64, per int, types [
 	return out, nil
 }
 func (f *fakeRepo) CountItems(_ context.Context, ids []int64, types []string) (map[int64]int, error) {
+	if f.countErr != nil {
+		return nil, f.countErr
+	}
 	out := map[int64]int{}
 	for _, id := range ids {
 		out[id] = len(keepTypes(f.items[id], types))
@@ -220,7 +239,7 @@ func Test更新_只报出了新集的(t *testing.T) {
 			"anime": {1: 7, 2: 12}, "drama": {9: 5},
 		}}, nil)
 
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	got, err := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), nil, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +262,7 @@ func Test更新_没看过的也报(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}}},
 		fakeWatched{m: map[string]map[int64]int32{"anime": {}}}, nil)
-	got, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	got, _ := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), nil, 0))
 	if len(got) != 1 || got[0].NewCount != 5 {
 		t.Fatalf("追了没看过应报 5 集全新, 实际 %+v", got)
 	}
@@ -257,7 +276,7 @@ func Test更新_history失败时降级而非消失(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8}}},
 		fakeWatched{err: errors.New("history 挂了")}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	got, err := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), nil, 0))
 	if err != nil {
 		t.Fatalf("history 失败不该让整个请求失败: %v", err)
 	}
@@ -292,7 +311,7 @@ func Test更新_已看集数未知的排在后面(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 8, 2: 20}, "drama": {9: 3}}},
 		typeFailWatched{fakeWatched: fakeWatched{m: map[string]map[int64]int32{"drama": {9: 1}}}, failType: "anime"}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	got, err := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), nil, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,18 +329,34 @@ func Test更新_已看集数未知的排在后面(t *testing.T) {
 	}
 }
 
-// ⚠️ media 挂了则该类型没有更新可报, 但其余类型照常。
-func Test更新_media失败时该类型省略(t *testing.T) {
-	repo := newRepo()
-	repo.follows = []*Follow{{MediaType: "anime", MediaID: 1}}
-	s := NewLibraryService(repo, fakeEpisodes{err: errors.New("media 挂了")}, fakeWatched{}, nil)
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
-	if err != nil {
-		t.Fatalf("单类型失败不该让整个请求失败: %v", err)
+// ⭐ 某一类取不到最新集数: 其余类照报, 该类省略 (⛔ 不编造更新);
+// 一条都报不出时是「不知道」, 要返回那次失败 —— ⛔ 不答成「没有更新」。
+func Test更新_media失败时该类型省略_一条都没有就报错(t *testing.T) {
+	down := errors.New("media 挂了")
+	list := func(follows []*Follow, eps EpisodeSource) ([]FollowUpdate, error) {
+		repo := newRepo()
+		repo.follows = follows
+		return updatesIn(NewLibraryService(repo, eps, fakeWatched{}, nil).ListFollowUpdates(context.Background(), uid(t), nil, 0))
 	}
-	if len(got) != 0 {
-		t.Fatalf("拿不到最新集数时不该编造更新, 实际 %+v", got)
+	anime, drama := &Follow{MediaType: "anime", MediaID: 1}, &Follow{MediaType: "drama", MediaID: 2}
+
+	partial := perTypeEpisodes{"anime": {err: down}, "drama": {m: map[string]map[int64]int32{"drama": {2: 5}}}}
+	if got, err := list([]*Follow{anime, drama}, partial); err != nil || len(got) != 1 || got[0].Media.MediaType != "drama" {
+		t.Errorf("一类失败时其余照报, 实际 %+v err=%v", got, err)
 	}
+	if got, err := list([]*Follow{anime}, fakeEpisodes{err: down}); !errors.Is(err, down) {
+		t.Errorf("一条都报不出时应返回那次失败, 实际 %+v err=%v", got, err)
+	}
+	if got, err := list([]*Follow{anime}, fakeEpisodes{}); err != nil || len(got) != 0 {
+		t.Errorf("对照: 都查成了、真的没有更新照旧是空, 实际 %+v err=%v", got, err)
+	}
+}
+
+// perTypeEpisodes 各类型各自的假集数来源。
+type perTypeEpisodes map[string]fakeEpisodes
+
+func (p perTypeEpisodes) LatestEpisodes(ctx context.Context, mt string, ids []int64) (map[int64]MediaMeta, error) {
+	return p[mt].LatestEpisodes(ctx, mt, ids)
 }
 
 // ===== 片单 =====
@@ -396,7 +431,7 @@ func Test片单_内置片单排在最前且不入库(t *testing.T) {
 	repo.colls[5] = &Collection{ID: 5, Kind: KindManual, Name: "手建的"}
 	s := NewLibraryService(repo, nil, nil, nil)
 
-	got, err := s.ListCollections(context.Background(), uid(t), "", nil, nil)
+	got, err := collectionsIn(s.ListCollections(context.Background(), uid(t), "", nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +477,7 @@ func Test更新_带出更新时间且缺失时为空(t *testing.T) {
 		},
 		fakeWatched{}, nil)
 
-	got, err := s.ListFollowUpdates(context.Background(), uid(t), nil, 0)
+	got, err := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), nil, 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,12 +500,12 @@ func Test更新_按类型集合过滤(t *testing.T) {
 	s := NewLibraryService(repo,
 		fakeEpisodes{m: map[string]map[int64]int32{"anime": {1: 5}, "drama": {2: 3}}},
 		fakeWatched{m: map[string]map[int64]int32{}}, nil)
-	got, _ := s.ListFollowUpdates(context.Background(), uid(t), []string{"anime", "movie"}, 0)
+	got, _ := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), []string{"anime", "movie"}, 0))
 	if len(got) != 1 || got[0].Media.MediaType != "anime" {
 		t.Fatalf("只要 anime/movie 时应只报 anime, 实际 %+v", got)
 	}
 	// 阳性对照: 不过滤时两部都报 (否则上面可能是 drama 本来就没被算出更新)
-	if all, _ := s.ListFollowUpdates(context.Background(), uid(t), nil, 0); len(all) != 2 {
+	if all, _ := updatesIn(s.ListFollowUpdates(context.Background(), uid(t), nil, 0)); len(all) != 2 {
 		t.Fatalf("不过滤时应报 2 部, 实际 %+v", all)
 	}
 }
@@ -499,7 +534,7 @@ func Test片单_按领域过滤成员(t *testing.T) {
 		return m
 	}
 
-	pub, err := s.ListCollections(context.Background(), uid(t), "", public, nil)
+	pub, err := collectionsIn(s.ListCollections(context.Background(), uid(t), "", public, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +552,7 @@ func Test片单_按领域过滤成员(t *testing.T) {
 		t.Fatalf("公开: 内置「我的收藏」应只算 anime 1 部, 实际 %d", v.ItemCount)
 	}
 
-	priv, _ := s.ListCollections(context.Background(), uid(t), "", private, nil)
+	priv, _ := collectionsIn(s.ListCollections(context.Background(), uid(t), "", private, nil))
 	m = byName(priv)
 	if v, ok := m["全私密"]; !ok || v.ItemCount != 1 {
 		t.Fatalf("私密: 全私密片单应出现且 1 部, 实际 %+v ok=%v", v, ok)
@@ -652,7 +687,7 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 		t.Fatalf("在追 (anime + ura_anime): 应只查 anime, 实际 %v total=%d 查的类型 %v", typesOf(rows), total, repo.listTypes)
 	}
 
-	ups, err := s.ListFollowUpdates(ctx, user, nil, 0)
+	ups, err := updatesIn(s.ListFollowUpdates(ctx, user, nil, 0))
 	if err != nil || len(ups) != 2 {
 		t.Fatalf("更新了: 应只有 anime / drama 两部, 实际 %+v err=%v", ups, err)
 	}
@@ -662,7 +697,7 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 		}
 	}
 
-	views, err := s.ListCollections(ctx, user, "", nil, nil)
+	views, err := collectionsIn(s.ListCollections(ctx, user, "", nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -122,6 +122,28 @@ const (
 	UserServiceListUsersProcedure = "/user.v1.UserService/ListUsers"
 	// UserServiceBanUserProcedure is the fully-qualified name of the UserService's BanUser RPC.
 	UserServiceBanUserProcedure = "/user.v1.UserService/BanUser"
+	// UserServiceListAccountsProcedure is the fully-qualified name of the UserService's ListAccounts
+	// RPC.
+	UserServiceListAccountsProcedure = "/user.v1.UserService/ListAccounts"
+	// UserServiceGetAccountProcedure is the fully-qualified name of the UserService's GetAccount RPC.
+	UserServiceGetAccountProcedure = "/user.v1.UserService/GetAccount"
+	// UserServiceFindAccountProcedure is the fully-qualified name of the UserService's FindAccount RPC.
+	UserServiceFindAccountProcedure = "/user.v1.UserService/FindAccount"
+	// UserServiceRevokeAccountDeviceProcedure is the fully-qualified name of the UserService's
+	// RevokeAccountDevice RPC.
+	UserServiceRevokeAccountDeviceProcedure = "/user.v1.UserService/RevokeAccountDevice"
+	// UserServiceRevokeAccountDevicesProcedure is the fully-qualified name of the UserService's
+	// RevokeAccountDevices RPC.
+	UserServiceRevokeAccountDevicesProcedure = "/user.v1.UserService/RevokeAccountDevices"
+	// UserServiceListLoginAttemptsProcedure is the fully-qualified name of the UserService's
+	// ListLoginAttempts RPC.
+	UserServiceListLoginAttemptsProcedure = "/user.v1.UserService/ListLoginAttempts"
+	// UserServiceListLockoutsProcedure is the fully-qualified name of the UserService's ListLockouts
+	// RPC.
+	UserServiceListLockoutsProcedure = "/user.v1.UserService/ListLockouts"
+	// UserServiceReleaseLockoutProcedure is the fully-qualified name of the UserService's
+	// ReleaseLockout RPC.
+	UserServiceReleaseLockoutProcedure = "/user.v1.UserService/ReleaseLockout"
 )
 
 // AuthServiceClient is a client for the user.v1.AuthService service.
@@ -390,6 +412,15 @@ type UserServiceClient interface {
 	// ====== 管理后台 (2, admin only) ======
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
 	BanUser(context.Context, *connect.Request[v1.BanUserRequest]) (*connect.Response[v1.BanUserResponse], error)
+	// 后台的「用户」「登录记录」两页 (需 user:manage)。账号、设备、登录、锁定的判断都在这里做完, 下游只显示。
+	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
+	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
+	FindAccount(context.Context, *connect.Request[v1.FindAccountRequest]) (*connect.Response[v1.FindAccountResponse], error)
+	RevokeAccountDevice(context.Context, *connect.Request[v1.RevokeAccountDeviceRequest]) (*connect.Response[v1.RevokeAccountDeviceResponse], error)
+	RevokeAccountDevices(context.Context, *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error)
+	ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error)
+	ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error)
+	ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error)
 }
 
 // NewUserServiceClient constructs a client for the user.v1.UserService service. By default, it uses
@@ -517,30 +548,86 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(userServiceMethods.ByName("BanUser")),
 			connect.WithClientOptions(opts...),
 		),
+		listAccounts: connect.NewClient[v1.ListAccountsRequest, v1.ListAccountsResponse](
+			httpClient,
+			baseURL+UserServiceListAccountsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListAccounts")),
+			connect.WithClientOptions(opts...),
+		),
+		getAccount: connect.NewClient[v1.GetAccountRequest, v1.GetAccountResponse](
+			httpClient,
+			baseURL+UserServiceGetAccountProcedure,
+			connect.WithSchema(userServiceMethods.ByName("GetAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		findAccount: connect.NewClient[v1.FindAccountRequest, v1.FindAccountResponse](
+			httpClient,
+			baseURL+UserServiceFindAccountProcedure,
+			connect.WithSchema(userServiceMethods.ByName("FindAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeAccountDevice: connect.NewClient[v1.RevokeAccountDeviceRequest, v1.RevokeAccountDeviceResponse](
+			httpClient,
+			baseURL+UserServiceRevokeAccountDeviceProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RevokeAccountDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeAccountDevices: connect.NewClient[v1.RevokeAccountDevicesRequest, v1.RevokeAccountDevicesResponse](
+			httpClient,
+			baseURL+UserServiceRevokeAccountDevicesProcedure,
+			connect.WithSchema(userServiceMethods.ByName("RevokeAccountDevices")),
+			connect.WithClientOptions(opts...),
+		),
+		listLoginAttempts: connect.NewClient[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse](
+			httpClient,
+			baseURL+UserServiceListLoginAttemptsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListLoginAttempts")),
+			connect.WithClientOptions(opts...),
+		),
+		listLockouts: connect.NewClient[v1.ListLockoutsRequest, v1.ListLockoutsResponse](
+			httpClient,
+			baseURL+UserServiceListLockoutsProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ListLockouts")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseLockout: connect.NewClient[v1.ReleaseLockoutRequest, v1.ReleaseLockoutResponse](
+			httpClient,
+			baseURL+UserServiceReleaseLockoutProcedure,
+			connect.WithSchema(userServiceMethods.ByName("ReleaseLockout")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // userServiceClient implements UserServiceClient.
 type userServiceClient struct {
-	getInfo            *connect.Client[v1.GetInfoRequest, v1.GetInfoResponse]
-	update             *connect.Client[v1.UpdateRequest, v1.UpdateResponse]
-	updatePassword     *connect.Client[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse]
-	getPermissions     *connect.Client[v1.GetPermissionsRequest, v1.GetPermissionsResponse]
-	grantPermission    *connect.Client[v1.GrantPermissionRequest, v1.GrantPermissionResponse]
-	revokePermission   *connect.Client[v1.RevokePermissionRequest, v1.RevokePermissionResponse]
-	listSessions       *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
-	revokeSession      *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
-	revokeAllSessions  *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
-	getSettings        *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
-	updateSettings     *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
-	getStats           *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
-	listLoginHistory   *connect.Client[v1.ListLoginHistoryRequest, v1.ListLoginHistoryResponse]
-	requestEmailChange *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
-	confirmEmailChange *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
-	forgotPassword     *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
-	resetPassword      *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
-	listUsers          *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
-	banUser            *connect.Client[v1.BanUserRequest, v1.BanUserResponse]
+	getInfo              *connect.Client[v1.GetInfoRequest, v1.GetInfoResponse]
+	update               *connect.Client[v1.UpdateRequest, v1.UpdateResponse]
+	updatePassword       *connect.Client[v1.UpdatePasswordRequest, v1.UpdatePasswordResponse]
+	getPermissions       *connect.Client[v1.GetPermissionsRequest, v1.GetPermissionsResponse]
+	grantPermission      *connect.Client[v1.GrantPermissionRequest, v1.GrantPermissionResponse]
+	revokePermission     *connect.Client[v1.RevokePermissionRequest, v1.RevokePermissionResponse]
+	listSessions         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
+	revokeSession        *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
+	revokeAllSessions    *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
+	getSettings          *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
+	updateSettings       *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
+	getStats             *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
+	listLoginHistory     *connect.Client[v1.ListLoginHistoryRequest, v1.ListLoginHistoryResponse]
+	requestEmailChange   *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
+	confirmEmailChange   *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
+	forgotPassword       *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
+	resetPassword        *connect.Client[v1.ResetPasswordRequest, v1.ResetPasswordResponse]
+	listUsers            *connect.Client[v1.ListUsersRequest, v1.ListUsersResponse]
+	banUser              *connect.Client[v1.BanUserRequest, v1.BanUserResponse]
+	listAccounts         *connect.Client[v1.ListAccountsRequest, v1.ListAccountsResponse]
+	getAccount           *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
+	findAccount          *connect.Client[v1.FindAccountRequest, v1.FindAccountResponse]
+	revokeAccountDevice  *connect.Client[v1.RevokeAccountDeviceRequest, v1.RevokeAccountDeviceResponse]
+	revokeAccountDevices *connect.Client[v1.RevokeAccountDevicesRequest, v1.RevokeAccountDevicesResponse]
+	listLoginAttempts    *connect.Client[v1.ListLoginAttemptsRequest, v1.ListLoginAttemptsResponse]
+	listLockouts         *connect.Client[v1.ListLockoutsRequest, v1.ListLockoutsResponse]
+	releaseLockout       *connect.Client[v1.ReleaseLockoutRequest, v1.ReleaseLockoutResponse]
 }
 
 // GetInfo calls user.v1.UserService.GetInfo.
@@ -638,6 +725,46 @@ func (c *userServiceClient) BanUser(ctx context.Context, req *connect.Request[v1
 	return c.banUser.CallUnary(ctx, req)
 }
 
+// ListAccounts calls user.v1.UserService.ListAccounts.
+func (c *userServiceClient) ListAccounts(ctx context.Context, req *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error) {
+	return c.listAccounts.CallUnary(ctx, req)
+}
+
+// GetAccount calls user.v1.UserService.GetAccount.
+func (c *userServiceClient) GetAccount(ctx context.Context, req *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error) {
+	return c.getAccount.CallUnary(ctx, req)
+}
+
+// FindAccount calls user.v1.UserService.FindAccount.
+func (c *userServiceClient) FindAccount(ctx context.Context, req *connect.Request[v1.FindAccountRequest]) (*connect.Response[v1.FindAccountResponse], error) {
+	return c.findAccount.CallUnary(ctx, req)
+}
+
+// RevokeAccountDevice calls user.v1.UserService.RevokeAccountDevice.
+func (c *userServiceClient) RevokeAccountDevice(ctx context.Context, req *connect.Request[v1.RevokeAccountDeviceRequest]) (*connect.Response[v1.RevokeAccountDeviceResponse], error) {
+	return c.revokeAccountDevice.CallUnary(ctx, req)
+}
+
+// RevokeAccountDevices calls user.v1.UserService.RevokeAccountDevices.
+func (c *userServiceClient) RevokeAccountDevices(ctx context.Context, req *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error) {
+	return c.revokeAccountDevices.CallUnary(ctx, req)
+}
+
+// ListLoginAttempts calls user.v1.UserService.ListLoginAttempts.
+func (c *userServiceClient) ListLoginAttempts(ctx context.Context, req *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error) {
+	return c.listLoginAttempts.CallUnary(ctx, req)
+}
+
+// ListLockouts calls user.v1.UserService.ListLockouts.
+func (c *userServiceClient) ListLockouts(ctx context.Context, req *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error) {
+	return c.listLockouts.CallUnary(ctx, req)
+}
+
+// ReleaseLockout calls user.v1.UserService.ReleaseLockout.
+func (c *userServiceClient) ReleaseLockout(ctx context.Context, req *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error) {
+	return c.releaseLockout.CallUnary(ctx, req)
+}
+
 // UserServiceHandler is an implementation of the user.v1.UserService service.
 type UserServiceHandler interface {
 	// ====== 基础信息 (4) ======
@@ -674,6 +801,15 @@ type UserServiceHandler interface {
 	// ====== 管理后台 (2, admin only) ======
 	ListUsers(context.Context, *connect.Request[v1.ListUsersRequest]) (*connect.Response[v1.ListUsersResponse], error)
 	BanUser(context.Context, *connect.Request[v1.BanUserRequest]) (*connect.Response[v1.BanUserResponse], error)
+	// 后台的「用户」「登录记录」两页 (需 user:manage)。账号、设备、登录、锁定的判断都在这里做完, 下游只显示。
+	ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error)
+	GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error)
+	FindAccount(context.Context, *connect.Request[v1.FindAccountRequest]) (*connect.Response[v1.FindAccountResponse], error)
+	RevokeAccountDevice(context.Context, *connect.Request[v1.RevokeAccountDeviceRequest]) (*connect.Response[v1.RevokeAccountDeviceResponse], error)
+	RevokeAccountDevices(context.Context, *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error)
+	ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error)
+	ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error)
+	ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error)
 }
 
 // NewUserServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -797,6 +933,54 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(userServiceMethods.ByName("BanUser")),
 		connect.WithHandlerOptions(opts...),
 	)
+	userServiceListAccountsHandler := connect.NewUnaryHandler(
+		UserServiceListAccountsProcedure,
+		svc.ListAccounts,
+		connect.WithSchema(userServiceMethods.ByName("ListAccounts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceGetAccountHandler := connect.NewUnaryHandler(
+		UserServiceGetAccountProcedure,
+		svc.GetAccount,
+		connect.WithSchema(userServiceMethods.ByName("GetAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceFindAccountHandler := connect.NewUnaryHandler(
+		UserServiceFindAccountProcedure,
+		svc.FindAccount,
+		connect.WithSchema(userServiceMethods.ByName("FindAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRevokeAccountDeviceHandler := connect.NewUnaryHandler(
+		UserServiceRevokeAccountDeviceProcedure,
+		svc.RevokeAccountDevice,
+		connect.WithSchema(userServiceMethods.ByName("RevokeAccountDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceRevokeAccountDevicesHandler := connect.NewUnaryHandler(
+		UserServiceRevokeAccountDevicesProcedure,
+		svc.RevokeAccountDevices,
+		connect.WithSchema(userServiceMethods.ByName("RevokeAccountDevices")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceListLoginAttemptsHandler := connect.NewUnaryHandler(
+		UserServiceListLoginAttemptsProcedure,
+		svc.ListLoginAttempts,
+		connect.WithSchema(userServiceMethods.ByName("ListLoginAttempts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceListLockoutsHandler := connect.NewUnaryHandler(
+		UserServiceListLockoutsProcedure,
+		svc.ListLockouts,
+		connect.WithSchema(userServiceMethods.ByName("ListLockouts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	userServiceReleaseLockoutHandler := connect.NewUnaryHandler(
+		UserServiceReleaseLockoutProcedure,
+		svc.ReleaseLockout,
+		connect.WithSchema(userServiceMethods.ByName("ReleaseLockout")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/user.v1.UserService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UserServiceGetInfoProcedure:
@@ -837,6 +1021,22 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceListUsersHandler.ServeHTTP(w, r)
 		case UserServiceBanUserProcedure:
 			userServiceBanUserHandler.ServeHTTP(w, r)
+		case UserServiceListAccountsProcedure:
+			userServiceListAccountsHandler.ServeHTTP(w, r)
+		case UserServiceGetAccountProcedure:
+			userServiceGetAccountHandler.ServeHTTP(w, r)
+		case UserServiceFindAccountProcedure:
+			userServiceFindAccountHandler.ServeHTTP(w, r)
+		case UserServiceRevokeAccountDeviceProcedure:
+			userServiceRevokeAccountDeviceHandler.ServeHTTP(w, r)
+		case UserServiceRevokeAccountDevicesProcedure:
+			userServiceRevokeAccountDevicesHandler.ServeHTTP(w, r)
+		case UserServiceListLoginAttemptsProcedure:
+			userServiceListLoginAttemptsHandler.ServeHTTP(w, r)
+		case UserServiceListLockoutsProcedure:
+			userServiceListLockoutsHandler.ServeHTTP(w, r)
+		case UserServiceReleaseLockoutProcedure:
+			userServiceReleaseLockoutHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -920,4 +1120,36 @@ func (UnimplementedUserServiceHandler) ListUsers(context.Context, *connect.Reque
 
 func (UnimplementedUserServiceHandler) BanUser(context.Context, *connect.Request[v1.BanUserRequest]) (*connect.Response[v1.BanUserResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.BanUser is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListAccounts(context.Context, *connect.Request[v1.ListAccountsRequest]) (*connect.Response[v1.ListAccountsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ListAccounts is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) GetAccount(context.Context, *connect.Request[v1.GetAccountRequest]) (*connect.Response[v1.GetAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.GetAccount is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) FindAccount(context.Context, *connect.Request[v1.FindAccountRequest]) (*connect.Response[v1.FindAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.FindAccount is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RevokeAccountDevice(context.Context, *connect.Request[v1.RevokeAccountDeviceRequest]) (*connect.Response[v1.RevokeAccountDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.RevokeAccountDevice is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) RevokeAccountDevices(context.Context, *connect.Request[v1.RevokeAccountDevicesRequest]) (*connect.Response[v1.RevokeAccountDevicesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.RevokeAccountDevices is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListLoginAttempts(context.Context, *connect.Request[v1.ListLoginAttemptsRequest]) (*connect.Response[v1.ListLoginAttemptsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ListLoginAttempts is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ListLockouts(context.Context, *connect.Request[v1.ListLockoutsRequest]) (*connect.Response[v1.ListLockoutsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ListLockouts is not implemented"))
+}
+
+func (UnimplementedUserServiceHandler) ReleaseLockout(context.Context, *connect.Request[v1.ReleaseLockoutRequest]) (*connect.Response[v1.ReleaseLockoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ReleaseLockout is not implemented"))
 }

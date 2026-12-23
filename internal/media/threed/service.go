@@ -81,9 +81,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*ThreedDetail, error) 
 	if err != nil {
 		return nil, err
 	}
-	if t == nil {
-		return nil, nil
-	}
 	s.enrichCoverURL(t)
 
 	tagIDs, err := s.repo.ListTagIDsByThreedID(ctx, id)

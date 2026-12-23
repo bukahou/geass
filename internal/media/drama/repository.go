@@ -2,7 +2,6 @@ package drama
 
 import (
 	"context"
-	"errors"
 
 	"github.com/bukahou/geass/internal/media/shared"
 
@@ -18,7 +17,7 @@ import (
 //   - SearchByKeyword 跨 title_cn / title_original 两列 (anime 是三列)
 //
 // 设计约定 (跟 anime 一致):
-//   - 找不到记录返回 (nil, nil), 不算错误
+//   - 取一行时没有就返回 gorm.ErrRecordNotFound
 //   - 列表方法返回 (items, total, err), 一次查询拿到分页 + 总数
 //   - Tag 关联只返回 ID 列表
 type Repository interface {
@@ -97,9 +96,6 @@ func (r *repository) GetByID(ctx context.Context, id int64) (*Drama, error) {
 	query := r.db.WithContext(ctx).Where("id = ?", id)
 	err := query.Take(&d).Error
 
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -360,7 +356,7 @@ func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
 		Model(&Drama{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+	return query.UpdateColumns(shared.CounterStep("view_count", 1)).Error
 }
 
 func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
@@ -368,7 +364,7 @@ func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error
 		Model(&Drama{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+	return query.UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
 }
 
 func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
@@ -377,7 +373,7 @@ func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error
 		Model(&Drama{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+	return query.UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 (跨方法复用的分页模板) ============

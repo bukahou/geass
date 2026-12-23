@@ -33,13 +33,21 @@ export interface ApiErrorBody {
 export class ApiError extends Error {
   readonly code: string;
   readonly traceId?: string;
+  /** 整个响应体: 个别错误码另带明细 (如「被别人改过」的是哪几项), 由认得它的调用方取 */
+  readonly body: ApiErrorBody;
 
   constructor(body: ApiErrorBody) {
     super(body.message);
     this.name = "ApiError";
     this.code = body.code;
     this.traceId = body.traceId;
+    this.body = body;
   }
+}
+
+/** 后端说「太频繁, 过会儿再试」(429)。⛔ 收到它不要自动重试, 那只会一直被拦。 */
+export function isTooManyRequests(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "too_many_requests";
 }
 
 /** 判断一个值是否是后端返回的错误体 —— 拦截器据此把错误响应包成 ApiError 抛出。 */

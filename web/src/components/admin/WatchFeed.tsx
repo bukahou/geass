@@ -1,16 +1,16 @@
 "use client";
 
-/** 最近观看: 封面 · 作品名 / 类型 · 谁 · 看了多久 / 什么时候。点一条打开那部作品的侧板。私密作品按顶栏的开关隐藏标题与封面。 */
+/** 最近观看: 封面 · 作品名 / 类型 · 谁 · 看了多久 / 什么时候。点一条打开那部作品的侧板, 点人名打开那个人的。私密作品按顶栏的开关隐藏标题与封面。 */
 import type { AdminWatchedWork } from "@/api/v2/generated/model";
 import { useMediaTypeLabel } from "@/components/desk";
 import { durationText } from "./format";
-import { OpenWorkLink, useOpenHref, useRowLink } from "./OpenWorkLink";
+import { OpenUserLink, OpenWorkLink, useOpenHref, useRowLink } from "./OpenWorkLink";
 import { hiddenName, useHidden } from "./workName";
 import { When } from "./When";
 import { WorkThumb } from "./WorkThumb";
 import s from "./WatchFeed.module.css";
 
-export function WatchFeed({ works, now }: { works: AdminWatchedWork[]; now: string }) {
+export function WatchFeed({ works, now, withUser = true }: { works: AdminWatchedWork[]; now: string; /** 只列一个人的时不写人名 */ withUser?: boolean }) {
   const typeLabel = useMediaTypeLabel();
   const isHidden = useHidden();
   const open = useOpenHref();
@@ -23,7 +23,7 @@ export function WatchFeed({ works, now }: { works: AdminWatchedWork[]; now: stri
         const gone = w.title === undefined;
         return (
           <li
-            key={`${w.mediaType}:${w.mediaId}:${w.userName}:${w.watchedAt}`}
+            key={`${w.mediaType}:${w.mediaId}:${w.userId ?? w.userName}:${w.watchedAt}`}
             className={gone ? undefined : s.openable}
             onClick={gone ? undefined : rowLink(open(w.mediaType, w.mediaId), { scroll: false })}
           >
@@ -38,7 +38,12 @@ export function WatchFeed({ works, now }: { works: AdminWatchedWork[]; now: stri
               )}
               <small>
                 {typeLabel(w.mediaType)}
-                {w.userName && ` · ${w.userName}`}
+                {withUser && w.userName && (
+                  <>
+                    {" · "}
+                    <OpenUserLink userId={w.userId}>{w.userName}</OpenUserLink>
+                  </>
+                )}
               </small>
             </div>
             <div className={s.end}>

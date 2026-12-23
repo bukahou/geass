@@ -50,7 +50,14 @@ func (h *Handler) GetDiary(ctx context.Context, req api.GetDiaryRequestObject) (
 	for _, d := range raw {
 		days = append(days, dayOf(d))
 	}
-	return api.GetDiary200JSONResponse{Days: days}, nil
+	// 日记的正文 (哪天看了什么、多久) 不依赖作品信息: 全都没取到也照出, 只在 missing 里说缺几部
+	var fails shared.Failures
+	var entries []*historyv1.DiaryEntry
+	for _, d := range raw {
+		entries = append(entries, d.GetEntries()...)
+	}
+	shared.AddUnfetched(ctx, &fails, "me.diary", entries)
+	return api.GetDiary200JSONResponse{Days: days, Missing: fails.Missing()}, nil
 }
 
 // GetDiarySummary GET /api/v2/me/diary/summary?month=YYYY-MM。
@@ -114,7 +121,7 @@ func dayOf(d *historyv1.DiaryDay) api.DiaryDay {
 		if t, err := time.ParseInLocation("2006-01-02T15:04:05", e.GetStartedAt(), shared.SiteZone); err == nil {
 			en.StartedAt = &t
 		}
-		// ⚠️ card 可缺失: 下游 enrich 调 media 失败时 media_info 为 null。
+		// ⚠️ card 可缺失: 作品已经不在库里, 或下游这次没取到作品信息 (后一种由 missing 说明)。
 		// ⛔ 此时不伪造一张空卡 —— 日记正文 (你看了什么) 仍然有意义。
 		if info := e.GetMediaInfo(); info != nil {
 			c := shared.CardFromHistoryInfo(mt, e.GetMediaId(), info)

@@ -414,8 +414,8 @@ func TestRESTAuth_查权限失败必须拒绝(t *testing.T) {
 		if rec.Code == http.StatusOK {
 			t.Fatalf("%s: 查权限失败时放行了 —— 一次下游故障变成一次越权", path)
 		}
-		if rec.Code != http.StatusForbidden {
-			t.Errorf("%s: 期望 403, 得到 %d", path, rec.Code)
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s: 期望 503 (现在确认不了, 不是没有权限), 得到 %d", path, rec.Code)
 		}
 	}
 }

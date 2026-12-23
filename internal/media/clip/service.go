@@ -78,9 +78,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*ClipDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c == nil {
-		return nil, nil
-	}
 	s.enrichCoverURL(c)
 
 	tagIDs, err := s.repo.ListTagIDsByClipID(ctx, id)

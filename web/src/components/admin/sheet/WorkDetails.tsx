@@ -1,16 +1,18 @@
 "use client";
 
 /**
- * 侧板的内容: 头部 (封面、类型、缺什么、标题) · 四个数 · 标签 / 简介 / 资料 · 谁看过 · 在主站打开。
- * ⭐ 私密作品隐藏着时, 能认出它是哪一部的都不显示: 标题、封面、标签、简介、资料。数字与谁看过照常。
+ * 侧板的内容: 头部 (封面、类型、缺什么、标题) · 四个数 · 画质 · 标签 / 简介 / 资料 · 谁看过 · 在主站打开。
+ * ⭐ 私密作品隐藏着时, 能认出它是哪一部的都不显示: 标题、封面、标签、简介、资料。数字、画质与谁看过照常。
  */
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Pencil } from "lucide-react";
 import type { AdminWork, AdminWorkDetail } from "@/api/v2/generated/model";
 import { Button, buttonClass, useMediaTypeLabel } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { worksHref } from "../adminPath";
 import { adminTypeName, durationText, formatCount } from "../format";
+import { OpenUserLink } from "../OpenWorkLink";
+import { QualitySection } from "../quality/QualitySection";
 import { usePrivateDisplay } from "../shell/privateDisplay";
 import { MissingTag, TypeTag } from "../TypeTag";
 import tag from "../TypeTag.module.css";
@@ -21,7 +23,7 @@ import s from "./Sheet.module.css";
 
 const COVER_BOX = { width: 150, height: 177 };
 
-export function WorkDetails({ detail }: { detail: AdminWorkDetail }) {
+export function WorkDetails({ detail, onEdit }: { detail: AdminWorkDetail; onEdit: () => void }) {
   const { work } = detail;
   const typeLabel = useMediaTypeLabel();
   const hidden = useHidden()(work.private);
@@ -47,7 +49,15 @@ export function WorkDetails({ detail }: { detail: AdminWorkDetail }) {
         <Stat label="最近进度" value={detail.lastProgressPercent === undefined ? "—" : `${detail.lastProgressPercent}%`} />
       </dl>
 
-      <h3>资料</h3>
+      {detail.quality && <QualitySection work={work} quality={detail.quality} />}
+
+      <div className={s.heading}>
+        <h3>资料</h3>
+        <Button size="sm" onClick={onEdit}>
+          <Pencil aria-hidden />
+          改资料
+        </Button>
+      </div>
       {hidden ? <HiddenNote /> : <Metadata detail={detail} />}
 
       <h3>谁看过</h3>
@@ -119,10 +129,12 @@ function Watches({ detail: { work, recentWatches, generatedAt }, type }: { detai
   return (
     <ul className={s.watches}>
       {recentWatches.map((w) => (
-        <li key={`${w.userName}:${w.watchedAt}`}>
+        <li key={`${w.userId ?? w.userName}:${w.watchedAt}`}>
           <i aria-hidden>{[...w.userName][0]?.toUpperCase()}</i>
           <div>
-            <b>{w.userName || "已注销的账号"}</b>
+            <b>
+              <OpenUserLink userId={w.userId}>{w.userName || "已注销的账号"}</OpenUserLink>
+            </b>
             <small>
               <When at={w.watchedAt} now={generatedAt} />
               {w.sessions > 1 && `，分 ${formatCount(w.sessions)} 次`}

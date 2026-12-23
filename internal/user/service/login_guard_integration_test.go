@@ -52,7 +52,7 @@ func (f *fakeUserRepo) GetByUsername(_ context.Context, name string) (*model.Use
 	if f.user != nil && f.user.Username == name {
 		return f.user, nil
 	}
-	return nil, nil
+	return nil, repository.ErrUserNotFound
 }
 
 // UpdateLastLogin 在登录成功那条路径上被调到。

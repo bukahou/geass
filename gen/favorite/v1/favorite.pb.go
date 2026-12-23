@@ -53,10 +53,13 @@ type FavoriteItem struct {
 	MediaType string                 `protobuf:"bytes,3,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
 	MediaId   int64                  `protobuf:"varint,4,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	// mediaInfo 由 service 层 enrich, 调 media 服务失败时为 null (降级)
-	MediaInfo     *MediaInfo `protobuf:"bytes,6,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// mediaInfo 由 service 层 enrich。缺失有两种原因, 由 media_info_failed 区分:
+	// 调 media 失败 (true, 这次没取到) / 作品已经不在库里 (false)。
+	MediaInfo *MediaInfo `protobuf:"bytes,6,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
+	// media_info 缺失是因为调 media 失败 (这次没取到), 而不是作品已经不在库里。
+	MediaInfoFailed bool `protobuf:"varint,7,opt,name=media_info_failed,json=mediaInfoFailed,proto3" json:"media_info_failed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FavoriteItem) Reset() {
@@ -129,6 +132,13 @@ func (x *FavoriteItem) GetMediaInfo() *MediaInfo {
 		return x.MediaInfo
 	}
 	return nil
+}
+
+func (x *FavoriteItem) GetMediaInfoFailed() bool {
+	if x != nil {
+		return x.MediaInfoFailed
+	}
+	return false
 }
 
 // MediaInfo 是 media 资源的轻量视图 (跟 history.MediaInfo 同结构)。
@@ -1691,7 +1701,7 @@ var File_favorite_v1_favorite_proto protoreflect.FileDescriptor
 
 const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\n" +
-	"\x1afavorite/v1/favorite.proto\x12\vfavorite.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe3\x01\n" +
+	"\x1afavorite/v1/favorite.proto\x12\vfavorite.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x02\n" +
 	"\fFavoriteItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1d\n" +
@@ -1701,7 +1711,8 @@ const file_favorite_v1_favorite_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
 	"\n" +
-	"media_info\x18\x06 \x01(\v2\x16.favorite.v1.MediaInfoR\tmediaInfo\"\xea\x05\n" +
+	"media_info\x18\x06 \x01(\v2\x16.favorite.v1.MediaInfoR\tmediaInfo\x12*\n" +
+	"\x11media_info_failed\x18\a \x01(\bR\x0fmediaInfoFailed\"\xea\x05\n" +
 	"\tMediaInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +

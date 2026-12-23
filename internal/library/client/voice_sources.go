@@ -14,6 +14,7 @@ import (
 	voicev1 "github.com/bukahou/geass/gen/media/voice/v1"
 	"github.com/bukahou/geass/gen/media/voice/v1/voicev1connect"
 	"github.com/bukahou/geass/internal/library"
+	"github.com/bukahou/geass/internal/mediatype"
 	otelx "github.com/bukahou/geass/pkg/otel"
 )
 
@@ -68,7 +69,7 @@ var _ library.VoiceProgressSource = (*VoiceProgressClient)(nil)
 var errVoiceNotTrackable = errors.New("history 不记音声的播放进度, 无法按播放记录筛选")
 
 func (c *VoiceProgressClient) ListVoiceProgress(ctx context.Context) ([]library.VoiceProgress, error) {
-	r, err := c.history.ListProgressByType(ctx, withCaller(ctx, &historyv1.ListProgressByTypeRequest{MediaType: library.MediaTypeVoice}))
+	r, err := c.history.ListProgressByType(ctx, withCaller(ctx, &historyv1.ListProgressByTypeRequest{MediaType: mediatype.Voice}))
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +99,7 @@ var _ library.VoiceMarkSource = (*VoiceMarkClient)(nil)
 var errVoiceNoRatingLevels = errors.New("favorite 没给评分档位, 无法判断哪些评分不再推荐")
 
 func (c *VoiceMarkClient) ListVoiceMarks(ctx context.Context) (library.VoiceMarks, error) {
-	r, err := c.favorite.ListMarks(ctx, withCaller(ctx, &favoritev1.ListMarksRequest{MediaType: library.MediaTypeVoice}))
+	r, err := c.favorite.ListMarks(ctx, withCaller(ctx, &favoritev1.ListMarksRequest{MediaType: mediatype.Voice}))
 	if err != nil {
 		return library.VoiceMarks{}, err
 	}

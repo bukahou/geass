@@ -24,6 +24,8 @@ const featuredPerType = 2
 
 // featuredTypes 新入库的取数顺序, 也是交错顺序 (动画, 电影, 剧集, 动画, …)。
 // ⭐ 只有公开的影视三类 —— 主打位在首页, 私密内容不进首页 (与今日一影同一条规则)。
+//
+//mediatype:except album song av ura_anime threed clip voice -- 首页主打位只有公开的影视三类
 var featuredTypes = []api.MediaType{api.MediaTypeAnime, api.MediaTypeMovie, api.MediaTypeDrama}
 
 // GetFeatured GET /api/v2/browse/featured —— 首页主打位 (可选登录)。
@@ -39,12 +41,23 @@ func (h *Handler) GetFeatured(ctx context.Context, req api.GetFeaturedRequestObj
 		if err := shared.RequirePrivate(ctx, true); err != nil {
 			return nil, err
 		}
-		return api.GetFeatured200JSONResponse(api.FeaturedList{Items: h.featuredPrivate(ctx)}), nil
+		items, err := h.featuredPrivate(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return api.GetFeatured200JSONResponse(api.FeaturedList{Items: items}), nil
 	}
-	return api.GetFeatured200JSONResponse(api.FeaturedList{Items: h.featured(ctx, time.Now())}), nil
+	items, err := h.featured(ctx, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	return api.GetFeatured200JSONResponse(api.FeaturedList{Items: items}), nil
 }
 
-func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem {
+// featured 公开主打位的阵容。一张都凑不出、且有类是取失败的 → 返回那次失败, ⛔ 不答成空阵容。
+// 只少了某一类时不说: 阵容是挑出来的几张, 不代表「就这么多」。
+func (h *Handler) featured(ctx context.Context, at time.Time) ([]api.FeaturedItem, error) {
+	var fails shared.Failures
 	items := make([]api.FeaturedItem, 0, 1+len(featuredTypes)*featuredPerType)
 	seen := map[string]bool{}
 	add := func(kind api.FeaturedKind, c api.MediaCard) {
@@ -56,10 +69,10 @@ func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem
 		items = append(items, api.FeaturedItem{Kind: kind, Card: c})
 	}
 
-	if card, _, ok := h.todayVideo(ctx, at); ok {
+	if card, _, ok := h.todayVideo(ctx, at, &fails); ok {
 		add(api.FeaturedKindToday, card)
 	}
-	recent := h.featuredRecent(ctx)
+	recent := h.featuredRecent(ctx, &fails)
 	for i := 0; i < featuredPerType; i++ {
 		for _, cards := range recent {
 			if i < len(cards) {
@@ -67,12 +80,15 @@ func (h *Handler) featured(ctx context.Context, at time.Time) []api.FeaturedItem
 			}
 		}
 	}
+	if err := fails.ErrIfEmpty(len(items)); err != nil {
+		return nil, err
+	}
 	h.fillSynopses(ctx, items)
-	return items
+	return items, nil
 }
 
 // featuredRecent 并发取各类最新入库; 某一类失败 = 该类缺席 (记降级日志)。
-func (h *Handler) featuredRecent(ctx context.Context) [][]api.MediaCard {
+func (h *Handler) featuredRecent(ctx context.Context, fails *shared.Failures) [][]api.MediaCard {
 	out := make([][]api.MediaCard, len(featuredTypes))
 	var wg sync.WaitGroup
 	for i, mt := range featuredTypes {
@@ -81,7 +97,7 @@ func (h *Handler) featuredRecent(ctx context.Context) [][]api.MediaCard {
 			defer wg.Done()
 			cards, err := h.newestOf(ctx, mt)
 			if err != nil {
-				shared.LogDegraded(ctx, "browse.featured.recent", err, "media_type", string(mt))
+				fails.AddSilent(ctx, "browse.featured.recent", err, "media_type", string(mt))
 				return
 			}
 			out[i] = cards
@@ -93,6 +109,7 @@ func (h *Handler) featuredRecent(ctx context.Context) [][]api.MediaCard {
 
 func (h *Handler) newestOf(ctx context.Context, mt api.MediaType) ([]api.MediaCard, error) {
 	m := h.media
+	//mediatype:except album song av ura_anime threed clip voice -- 只取 featuredTypes 里的
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
@@ -139,6 +156,7 @@ func (h *Handler) fillSynopses(ctx context.Context, items []api.FeaturedItem) {
 
 func (h *Handler) synopsisOf(ctx context.Context, mt api.MediaType, id int64) (string, error) {
 	m := h.media
+	//mediatype:except album song av ura_anime threed clip voice -- 只取 featuredTypes 里的
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.GetByID(ctx, client.NewMediaRequest(ctx, &animev1.GetByIDRequest{Id: id}))
@@ -176,6 +194,8 @@ type privateFeaturedSlot struct {
 //
 // ⭐ AV / 里番 / 3D 取最新发布 (私密内容没有评分, 主打位要新); 短剧取最新入库 (发行日不可靠)。
 // 音声没有图, 不进主打位。⛔ 不按天轮换: 主打位不自动换 (私密内容不该自己动), 同一批数据同一个阵容。
+//
+//mediatype:except anime drama movie album song voice -- 只有私密类型; 音声没有图
 var privateFeaturedLineup = []privateFeaturedSlot{
 	{api.MediaTypeAv, 2, orderReleased, api.FeaturedKindReleased},
 	{api.MediaTypeUraanime, 2, orderReleased, api.FeaturedKindReleased},
@@ -190,8 +210,9 @@ const privateFeaturedPool = 8
 const featuredStillMax = 3
 
 // featuredPrivate 私密主打位: 各类并发取候选, 有剧照的优先, 交错排列; 再给每张补简介与剧照。
-// 某一类取不到 = 该类缺席 (记降级日志), ⛔ 不让整段失败。
-func (h *Handler) featuredPrivate(ctx context.Context) []api.FeaturedItem {
+// 某一类取不到 = 该类缺席 (记降级日志), ⛔ 不让整段失败; 一张都凑不出时同 featured。
+func (h *Handler) featuredPrivate(ctx context.Context) ([]api.FeaturedItem, error) {
+	var fails shared.Failures
 	picks := make([][]api.MediaCard, len(privateFeaturedLineup))
 	var wg sync.WaitGroup
 	for i, slot := range privateFeaturedLineup {
@@ -200,7 +221,7 @@ func (h *Handler) featuredPrivate(ctx context.Context) []api.FeaturedItem {
 			defer wg.Done()
 			cards, err := h.fetchList(ctx, slot.mt, slot.order, noAlbumGroup, 1, privateFeaturedPool)
 			if err != nil {
-				shared.LogDegraded(ctx, "browse.featured.private", err, "media_type", string(slot.mt))
+				fails.AddSilent(ctx, "browse.featured.private", err, "media_type", string(slot.mt))
 				return
 			}
 			picks[i] = preferBackdrop(cards, slot.n)
@@ -221,8 +242,11 @@ func (h *Handler) featuredPrivate(ctx context.Context) []api.FeaturedItem {
 			break
 		}
 	}
+	if err := fails.ErrIfEmpty(len(items)); err != nil {
+		return nil, err
+	}
 	h.fillPrivateDetails(ctx, items)
-	return items
+	return items, nil
 }
 
 // preferBackdrop 取前 n 张: 有横版图 (剧照) 的在前, 各自保持原顺序 (下游给的是全序, 结果稳定)。
@@ -271,6 +295,7 @@ func (h *Handler) fillPrivateDetails(ctx context.Context, items []api.FeaturedIt
 // privateDetailOf 一部私密作品的简介与剧照 (av 没有简介; 短剧没有剧照)。
 func (h *Handler) privateDetailOf(ctx context.Context, mt api.MediaType, id int64) (string, []string, error) {
 	m := h.media
+	//mediatype:except anime drama movie album song voice -- 只给私密主打位与代表作取简介和剧照; 音声没有图
 	switch mt {
 	case api.MediaTypeAv:
 		r, err := m.Av.GetByID(ctx, client.NewMediaRequest(ctx, &avv1.GetByIDRequest{Id: id}))

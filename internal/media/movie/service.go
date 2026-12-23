@@ -85,9 +85,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*MovieDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m == nil {
-		return nil, nil
-	}
 	s.enrichImageURLs(m)
 
 	tagIDs, err := s.repo.ListTagIDsByMovieID(ctx, id)

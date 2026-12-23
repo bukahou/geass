@@ -3,6 +3,7 @@ package favorite
 import (
 	"time"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -56,8 +57,10 @@ func RatingLevels() []RatingLevel {
 //
 // 只开放 voice: 电影 / 剧集 / 动画在卡片与「评分最高」里用的是外部评分 (TMDb 等),
 // 同一页再出一个「我的评分」容易与它混淆。
+//
+//mediatype:overrides -- 没写的类型不能打分
 var rateableTypes = map[string]bool{
-	MediaTypeVoice: true,
+	mediatype.Voice: true,
 }
 
 // IsRateable 报告某类型能否打分。白名单外的类型 (含 album / song 等本服务不存的) 一律不能。

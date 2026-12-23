@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/geass/pkg/gormdb"
 )
 
@@ -28,6 +29,7 @@ type HourSeconds struct {
 type WatchedWorkRow struct {
 	MediaType     string
 	MediaID       int64
+	UserID        *binuuid.ID // nil = 账号已经不在了
 	UserName      string
 	Seconds       int64
 	LastStartedAt time.Time
@@ -87,20 +89,24 @@ func (r *Repository) WatchSecondsByHour(ctx context.Context, w dayWindow) ([]Hou
 	return rows, nil
 }
 
-// RecentWatchedWorks 最近观看: 同一天、同一个人、同一部作品合成一条, 按当天最后一段的时刻倒序。
-func (r *Repository) RecentWatchedWorks(ctx context.Context, w dayWindow, limit int) ([]WatchedWorkRow, error) {
+// RecentWatchedWorks 最近观看: 同一天、同一个人、同一部作品合成一条, 按当天最后一段的时刻倒序。user 为零值 = 所有人。
+func (r *Repository) RecentWatchedWorks(ctx context.Context, w dayWindow, user binuuid.ID, limit int) ([]WatchedWorkRow, error) {
 	var rows []WatchedWorkRow
+	who, args := "", w.args()
+	if !user.IsZero() {
+		who, args = " AND user_id = ?", append(args, user)
+	}
 	err := r.db.WithContext(ctx).Raw(`
-SELECT g.media_type, g.media_id, g.seconds, g.last_started_at,
+SELECT g.media_type, g.media_id, g.seconds, g.last_started_at, u.id AS user_id,
        COALESCE(NULLIF(u.display_name,''), u.username, '') AS user_name
 FROM (
   SELECT DATE_FORMAT(started_at,'%Y-%m-%d') AS day, user_id, media_type, media_id,
          SUM(seconds) AS seconds, MAX(started_at) AS last_started_at
-  FROM watch_log WHERE `+watchLogWindow+`
+  FROM watch_log WHERE `+watchLogWindow+who+`
   GROUP BY 1, 2, 3, 4
   ORDER BY last_started_at DESC, media_type, media_id LIMIT ?
-) g LEFT JOIN users u ON u.id = g.user_id
-ORDER BY g.last_started_at DESC, g.media_type, g.media_id`, append(w.args(), limit)...).Scan(&rows).Error
+) g LEFT JOIN admin_accounts u ON u.id = g.user_id
+ORDER BY g.last_started_at DESC, g.media_type, g.media_id`, append(args, limit)...).Scan(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("查询最近观看失败: %w", err)
 	}
@@ -110,37 +116,49 @@ ORDER BY g.last_started_at DESC, g.media_type, g.media_id`, append(w.args(), lim
 	return rows, nil
 }
 
-// fillWorks 按类型批量补标题与封面; 作品已不在片库的那条 Title 保持 nil。
+// fillWorks 补标题与封面; 作品已不在片库的那条 Title 保持 nil。
 func (r *Repository) fillWorks(ctx context.Context, rows []WatchedWorkRow) error {
-	ids := map[string][]int64{}
+	refs := make([]workRef, 0, len(rows))
 	for _, row := range rows {
-		ids[row.MediaType] = append(ids[row.MediaType], row.MediaID)
+		refs = append(refs, workRef{MediaType: row.MediaType, ID: row.MediaID})
 	}
-	type work struct {
-		ID        int64
-		Title     string
-		CoverPath string
+	names, err := r.listWorkNames(ctx, refs)
+	if err != nil {
+		return err
 	}
+	for i := range rows {
+		if name, ok := names[refs[i]]; ok {
+			rows[i].Title, rows[i].CoverPath = &name.Title, name.CoverPath
+		}
+	}
+	return nil
+}
+
+// workName 一部作品的标题与封面。
+type workName struct {
+	ID        int64
+	Title     string
+	CoverPath string
+}
+
+// listWorkNames 按类型批量取标题与封面; 不在片库的没有。
+func (r *Repository) listWorkNames(ctx context.Context, refs []workRef) (map[workRef]workName, error) {
+	ids := idsByType(refs)
+	out := make(map[workRef]workName, len(refs))
 	for _, t := range mediaTables {
 		if len(ids[t.Type]) == 0 {
 			continue
 		}
-		var works []work
+		var names []workName
 		q := fmt.Sprintf("SELECT m.id, COALESCE(m.`%s`,'') AS title, %s AS cover_path FROM `%s` m WHERE m.id IN ?", t.TitleCol, t.coverExpr(), t.Table)
-		if err := r.db.WithContext(ctx).Raw(q, ids[t.Type]).Scan(&works).Error; err != nil {
-			return fmt.Errorf("查询 %s 的标题与封面失败: %w", t.Type, err)
+		if err := r.db.WithContext(ctx).Raw(q, ids[t.Type]).Scan(&names).Error; err != nil {
+			return nil, fmt.Errorf("查询 %s 的标题与封面失败: %w", t.Type, err)
 		}
-		byID := make(map[int64]work, len(works))
-		for _, wk := range works {
-			byID[wk.ID] = wk
-		}
-		for i := range rows {
-			if wk, ok := byID[rows[i].MediaID]; ok && rows[i].MediaType == t.Type {
-				rows[i].Title, rows[i].CoverPath = &wk.Title, wk.CoverPath
-			}
+		for _, name := range names {
+			out[workRef{MediaType: t.Type, ID: name.ID}] = name
 		}
 	}
-	return nil
+	return out, nil
 }
 
 // CompletionByType 每类的观看进度分布, 从多到少; 没有播放历史的类型没有行。
@@ -156,6 +174,33 @@ FROM history GROUP BY media_type ORDER BY COUNT(*) DESC, media_type`).Scan(&rows
 		return nil, fmt.Errorf("查询看完程度失败: %w", err)
 	}
 	return rows, nil
+}
+
+// WatchTotal 一部作品一共看了多久、多少人看过。
+type WatchTotal struct{ Seconds, Viewers int64 }
+
+// WatchTotals 有人看过的每部作品的合计 (不限天数, 口径同作品列表)。
+func (r *Repository) WatchTotals(ctx context.Context) (map[workRef]WatchTotal, error) {
+	var rows []struct {
+		MediaType string
+		MediaID   int64
+		WatchTotal
+	}
+	// 看过的人数按播放历史算, 它比逐次的观看记录开始得早; 两张表合着列, 不互相接
+	err := r.db.WithContext(ctx).Raw(`
+SELECT media_type, media_id, SUM(seconds) AS seconds, SUM(viewers) AS viewers FROM (
+  SELECT ` + ciText("media_type") + ` AS media_type, media_id, SUM(seconds) AS seconds, 0 AS viewers FROM watch_log GROUP BY 1, 2
+  UNION ALL
+  SELECT ` + ciText("media_type") + `, media_id, 0, COUNT(DISTINCT user_id) FROM history GROUP BY 1, 2
+) t GROUP BY media_type, media_id`).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("查询每部作品的观看合计失败: %w", err)
+	}
+	out := make(map[workRef]WatchTotal, len(rows))
+	for _, row := range rows {
+		out[workRef{MediaType: row.MediaType, ID: row.MediaID}] = row.WatchTotal
+	}
+	return out, nil
 }
 
 // loginStatusFailed 是 user_logins.login_status 里「登录失败」的取值, 由 user 服务写入 (internal/user/model)。
@@ -235,6 +280,37 @@ func (r *Repository) LibraryTypes(ctx context.Context, monthStart time.Time) ([]
 			row.LatestAddedAt = &at
 		}
 		out = append(out, row)
+	}
+	return out, nil
+}
+
+// LatestAddedAt 每一类最近一部的入库时刻; 一部都没有的类型不在结果里。
+func (r *Repository) LatestAddedAt(ctx context.Context) (map[string]*time.Time, error) {
+	parts := make([]string, len(mediaTables))
+	for i, t := range mediaTables {
+		parts[i] = fmt.Sprintf("SELECT '%s' AS media_type, MAX(m.created_at) AS added_at FROM `%s` m", t.Type, t.Table)
+	}
+	var rows []struct {
+		MediaType string
+		AddedAt   *time.Time
+	}
+	if err := r.db.WithContext(ctx).Raw(strings.Join(parts, " UNION ALL ")).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("查询最近入库的时刻失败: %w", err)
+	}
+	out := map[string]*time.Time{}
+	for _, row := range rows {
+		t, err := lookupMediaTable(row.MediaType)
+		if err != nil {
+			return nil, err
+		}
+		if row.AddedAt == nil {
+			continue
+		}
+		at := *row.AddedAt
+		if !t.CreatedAtIsTimestamp {
+			at = gormdb.DatetimeUTC(at)
+		}
+		out[row.MediaType] = &at
 	}
 	return out, nil
 }

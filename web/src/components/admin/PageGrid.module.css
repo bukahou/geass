@@ -1,16 +1,18 @@
 /* 后台页面的 12 栏网格; 窄于 1100 时每块占整行 */
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; max-width: var(--maxw); margin-inline: auto; }
 .c12 { grid-column: span 12; }
+.c9 { grid-column: span 9; }
 .c8 { grid-column: span 8; }
 .c7 { grid-column: span 7; }
 .c5 { grid-column: span 5; }
 .c4 { grid-column: span 4; }
+.c3 { grid-column: span 3; }
 .stack { display: grid; align-content: start; gap: 16px; }
 .busy { opacity: 0.6; transition: opacity 0.2s 0.15s; }
 .more { font-size: 13px; font-weight: 600; color: var(--tx2); }
 .more:hover { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1100px) {
-  .c8, .c7, .c5, .c4 { grid-column: span 12; }
+  .c9, .c8, .c7, .c5, .c4, .c3 { grid-column: span 12; }
 }
 @media (max-width: 820px) {
   .grid, .stack { gap: 12px; }

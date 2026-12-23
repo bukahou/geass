@@ -32,9 +32,6 @@ type SessionRepository interface {
 	// Revoke 标记单个 session 失效 (is_valid=0)。
 	Revoke(ctx context.Context, sessionID int64) (rowsAffected int64, err error)
 
-	// RevokeAllByUserID 失效用户全部 session ("全部登出")。
-	RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error
-
 	// FillDeviceInfoIfEmpty 仅当 device_info 为空时写入 (老会话补设备名; 已有的不覆盖)。
 	FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error
 }
@@ -73,13 +70,6 @@ func (r *sessionRepository) Revoke(ctx context.Context, sessionID int64) (int64,
 		return 0, res.Error
 	}
 	return res.RowsAffected, nil
-}
-
-func (r *sessionRepository) RevokeAllByUserID(ctx context.Context, userID binuuid.ID) error {
-	return r.db.WithContext(ctx).
-		Model(&model.Session{}).
-		Where("user_id = ? AND is_valid = ?", userID, true).
-		Update("is_valid", false).Error
 }
 
 func (r *sessionRepository) FillDeviceInfoIfEmpty(ctx context.Context, sessionID int64, deviceInfo string) error {

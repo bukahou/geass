@@ -2,12 +2,12 @@ package music
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
 	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	"github.com/bukahou/geass/gen/media/music/v1/musicv1connect"
+	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/pkg/rpcerror"
 )
 
@@ -27,10 +27,7 @@ var _ musicv1connect.MusicServiceHandler = (*API)(nil)
 func (a *API) GetAlbum(ctx context.Context, req *connect.Request[musicv1.GetAlbumRequest]) (*connect.Response[musicv1.GetAlbumResponse], error) {
 	album, songs, err := a.svc.GetAlbum(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if album == nil {
-		return nil, notFound("专辑")
+		return nil, shared.LookupRPCError(ctx, err, "专辑", internalErr)
 	}
 	return connect.NewResponse(&musicv1.GetAlbumResponse{
 		Album: albumToProto(album),
@@ -121,10 +118,7 @@ func (a *API) ListArtists(ctx context.Context, req *connect.Request[musicv1.List
 func (a *API) GetSong(ctx context.Context, req *connect.Request[musicv1.GetSongRequest]) (*connect.Response[musicv1.GetSongResponse], error) {
 	s, err := a.svc.GetSong(ctx, req.Msg.GetId())
 	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	if s == nil {
-		return nil, notFound("歌曲")
+		return nil, shared.LookupRPCError(ctx, err, "歌曲", internalErr)
 	}
 	return connect.NewResponse(&musicv1.GetSongResponse{Song: songToProto(s)}), nil
 }
@@ -175,8 +169,4 @@ func (a *API) RandomSongs(ctx context.Context, req *connect.Request[musicv1.Rand
 func internalErr(ctx context.Context, err error) error {
 	rpcerror.Helper() // 调用栈从调用 internalErr 的处理函数开始
 	return rpcerror.Internal(ctx, err)
-}
-
-func notFound(what string) error {
-	return connect.NewError(connect.CodeNotFound, errors.New(what+" 未找到"))
 }

@@ -14,6 +14,8 @@ import (
 type FavoriteView struct {
 	*Favorite
 	MediaInfo *client.MediaInfo
+	// MediaInfoFailed MediaInfo 缺失是因为这次没取到 (⛔ 不是作品已经不在库里)。
+	MediaInfoFailed bool
 }
 
 // Page 是分页列表的统一返回结构。
@@ -104,11 +106,11 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 // ============ Add / Remove / Toggle / Check ============
 
 func (s *service) Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
 	}
-	if existing != nil {
+	if favorited {
 		return &StatusResult{Status: "added", IsFavorited: true, Unchanged: true}, nil
 	}
 
@@ -149,12 +151,12 @@ func (s *service) Remove(ctx context.Context, userID binuuid.ID, mediaType strin
 }
 
 func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
 	}
 
-	if existing != nil {
+	if favorited {
 		// 已存在 → 删
 		if _, err := s.repo.Delete(ctx, userID, mediaType, mediaID); err != nil {
 			return nil, err
@@ -176,13 +178,13 @@ func (s *service) Toggle(ctx context.Context, userID binuuid.ID, mediaType strin
 }
 
 func (s *service) Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error) {
-	existing, err := s.repo.GetByUserAndMedia(ctx, userID, mediaType, mediaID)
+	favorited, err := s.repo.ExistsByUserAndMedia(ctx, userID, mediaType, mediaID)
 	if err != nil {
 		return nil, err
 	}
 
 	result := &StatusResult{
-		IsFavorited: existing != nil,
+		IsFavorited: favorited,
 	}
 	return result, nil
 }
@@ -215,7 +217,8 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*Favorite) ([
 	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "favorite.list")
 	views := make([]*FavoriteView, len(items))
 	for i, f := range items {
-		views[i] = &FavoriteView{Favorite: f, MediaInfo: infos[f.MediaType][f.MediaID]}
+		info, failed := infos.Find(f.MediaType, f.MediaID)
+		views[i] = &FavoriteView{Favorite: f, MediaInfo: info, MediaInfoFailed: failed}
 	}
 	return views, nil
 }

@@ -25,7 +25,7 @@ const (
 
 func openReportDB(t *testing.T, extraTables ...string) (*gorm.DB, *ReportService) {
 	t.Helper()
-	tables := append([]string{"watch_log", "history", "favorites", "users", "user_logins"}, extraTables...)
+	tables := append([]string{"watch_log", "history", "favorites", "users", "admin_accounts", "user_logins", "media_quality", "media_issues", "admin_operations"}, extraTables...)
 	for _, mt := range mediaTables {
 		tables = append(tables, mt.Table)
 		if mt.TagTable != "" {
@@ -33,7 +33,8 @@ func openReportDB(t *testing.T, extraTables ...string) (*gorm.DB, *ReportService
 		}
 	}
 	db := testdb.OpenIsolated(t, tables...)
-	svc := NewReportService(NewRepository(db), testCDN)
+	repo := NewRepository(db)
+	svc := NewReportService(repo, NewQualityService(repo, NewWorkService(repo, testCDN)), testCDN)
 	svc.now = func() time.Time { return reportNow }
 	return db, svc
 }

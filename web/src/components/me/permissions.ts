@@ -1,9 +1,14 @@
 /**
- * 界面上出现的权限 (个人信息 / 人员管理共用)。
- * ⚠️ 与 iOS UserManagementPage 同一份三项; 后端还有别的权限值时这里不显示, ⛔ 不在前端编造新档位。
+ * 个人信息页上列出的权限: 契约里的每一项 (顺序同契约), 有「全部权限」的只写那一条。
+ * ⚠️ 契约之外的值不显示, ⛔ 不在前端编造新档位。
  */
-export const PERMISSIONS = ["content:adult", "content:manage", "user:manage"] as const;
-export type Permission = (typeof PERMISSIONS)[number];
+import { PermissionKey } from "@/api/v2/generated/model/permissionKey";
+import { hasPermission } from "@/components/shell/usePermissions";
 
-/** 与 useHasPermission 同一规则: 精确匹配或单个 * */
-export const grants = (perms: string[] | undefined, perm: string) => !!perms && (perms.includes("*") || perms.includes(perm));
+/** 单项权限的文案键是 me.perm.<值>, 全部权限是 me.perm.all */
+export const SINGLE_PERMISSIONS = Object.values(PermissionKey).filter((key) => key !== PermissionKey.All);
+
+export function permissionLabelKeys(held: string[]): string[] {
+  if (hasPermission(held, PermissionKey.All)) return ["perm.all"];
+  return SINGLE_PERMISSIONS.filter((key) => hasPermission(held, key)).map((key) => `perm.${key}`);
+}

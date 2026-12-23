@@ -66,7 +66,7 @@ func TestSiteDay_按站点时区(t *testing.T) {
 
 // 两个新 RPC 都要过 requireAdmin (网关门禁配错时的第二道), 且在碰数据库之前就拒绝 (reports 为 nil 也不崩)。
 func TestReportAPI_没有权限拒绝(t *testing.T) {
-	api := NewAPI(nil, nil, nil)
+	api := NewAPI(nil, nil, nil, nil, nil)
 	for _, perms := range []string{"", "content:adult"} {
 		o := connect.NewRequest(&adminv1.GetOverviewRequest{RecentAdditionTypes: []string{"anime"}})
 		o.Header().Set(MetadataKeyPermissions, perms)
@@ -83,7 +83,7 @@ func TestReportAPI_没有权限拒绝(t *testing.T) {
 
 // 参数错误回 InvalidArgument, 不是 500。
 func TestReportAPI_参数错误(t *testing.T) {
-	api := NewAPI(nil, NewReportService(nil, testCDN), nil)
+	api := NewAPI(nil, NewReportService(nil, nil, testCDN), nil, nil, nil)
 	o := connect.NewRequest(&adminv1.GetOverviewRequest{})
 	o.Header().Set(MetadataKeyPermissions, "*")
 	if _, err := api.GetOverview(context.Background(), o); connect.CodeOf(err) != connect.CodeInvalidArgument {

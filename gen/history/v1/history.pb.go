@@ -55,13 +55,16 @@ type HistoryItem struct {
 	ProgressPercent float64                `protobuf:"fixed64,8,opt,name=progress_percent,json=progressPercent,proto3" json:"progress_percent,omitempty"`
 	IsCompleted     bool                   `protobuf:"varint,9,opt,name=is_completed,json=isCompleted,proto3" json:"is_completed,omitempty"`
 	PlayedAt        *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=played_at,json=playedAt,proto3" json:"played_at,omitempty"`
-	// mediaInfo 由 service 层 enrich, 调 media 服务失败时为 null (降级)
+	// mediaInfo 由 service 层 enrich。缺失有两种原因, 由 media_info_failed 区分:
+	// 调 media 失败 (true, 这次没取到) / 作品已经不在库里 (false)。
 	MediaInfo *MediaInfo `protobuf:"bytes,11,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
 	// 这一集还剩几秒 = total_duration − watch_duration (不小于 0), 由本服务算。
 	// total_duration 未知 (≤ 0) 时不设 —— ⛔ 不按 0 或别的值填。
 	RemainingSeconds *int32 `protobuf:"varint,12,opt,name=remaining_seconds,json=remainingSeconds,proto3,oneof" json:"remaining_seconds,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// media_info 缺失是因为调 media 失败 (这次没取到), 而不是作品已经不在库里。
+	MediaInfoFailed bool `protobuf:"varint,13,opt,name=media_info_failed,json=mediaInfoFailed,proto3" json:"media_info_failed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *HistoryItem) Reset() {
@@ -176,6 +179,13 @@ func (x *HistoryItem) GetRemainingSeconds() int32 {
 		return *x.RemainingSeconds
 	}
 	return 0
+}
+
+func (x *HistoryItem) GetMediaInfoFailed() bool {
+	if x != nil {
+		return x.MediaInfoFailed
+	}
+	return false
 }
 
 // EpisodeProgress 某部作品某一集的进度 (作品页按集渲染「看完 / 看到哪 / 还剩多少」用)。
@@ -1431,13 +1441,15 @@ type DiaryEntry struct {
 	EpisodeFrom int32 `protobuf:"varint,3,opt,name=episode_from,json=episodeFrom,proto3" json:"episode_from,omitempty"`
 	EpisodeTo   int32 `protobuf:"varint,4,opt,name=episode_to,json=episodeTo,proto3" json:"episode_to,omitempty"`
 	Seconds     int32 `protobuf:"varint,5,opt,name=seconds,proto3" json:"seconds,omitempty"`
-	// media_info 由 service 层 enrich; 调 media 失败时为 null (降级)
+	// media_info 由 service 层 enrich; 缺失的两种原因见 media_info_failed
 	MediaInfo *MediaInfo `protobuf:"bytes,6,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
 	// started_at 该天【第一次】打开这部作品的时刻 (同一天多段取最早那段)。
 	// ⭐ entries 按它倒序 —— 契约承诺的顺序。
-	StartedAt     string `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	StartedAt string `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// 语义同 HistoryItem.media_info_failed
+	MediaInfoFailed bool `protobuf:"varint,8,opt,name=media_info_failed,json=mediaInfoFailed,proto3" json:"media_info_failed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DiaryEntry) Reset() {
@@ -1517,6 +1529,13 @@ func (x *DiaryEntry) GetStartedAt() string {
 		return x.StartedAt
 	}
 	return ""
+}
+
+func (x *DiaryEntry) GetMediaInfoFailed() bool {
+	if x != nil {
+		return x.MediaInfoFailed
+	}
+	return false
 }
 
 // DiaryDay 某一天。
@@ -1920,7 +1939,7 @@ var File_history_v1_history_proto protoreflect.FileDescriptor
 const file_history_v1_history_proto_rawDesc = "" +
 	"\n" +
 	"\x18history/v1/history.proto\x12\n" +
-	"history.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\x03\n" +
+	"history.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x89\x04\n" +
 	"\vHistoryItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1d\n" +
@@ -1936,7 +1955,8 @@ const file_history_v1_history_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\bplayedAt\x124\n" +
 	"\n" +
 	"media_info\x18\v \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\x120\n" +
-	"\x11remaining_seconds\x18\f \x01(\x05H\x00R\x10remainingSeconds\x88\x01\x01B\x14\n" +
+	"\x11remaining_seconds\x18\f \x01(\x05H\x00R\x10remainingSeconds\x88\x01\x01\x12*\n" +
+	"\x11media_info_failed\x18\r \x01(\bR\x0fmediaInfoFailedB\x14\n" +
 	"\x12_remaining_seconds\"\x8f\x02\n" +
 	"\x0fEpisodeProgress\x12\x18\n" +
 	"\aepisode\x18\x01 \x01(\x05R\aepisode\x12%\n" +
@@ -2038,7 +2058,7 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\x0etotal_duration\x18\x05 \x01(\x05R\rtotalDuration\"f\n" +
 	"\x16UpdateProgressResponse\x12)\n" +
 	"\x10progress_percent\x18\x01 \x01(\x01R\x0fprogressPercent\x12!\n" +
-	"\fis_completed\x18\x02 \x01(\bR\visCompleted\"\xf7\x01\n" +
+	"\fis_completed\x18\x02 \x01(\bR\visCompleted\"\xa3\x02\n" +
 	"\n" +
 	"DiaryEntry\x12\x1d\n" +
 	"\n" +
@@ -2051,7 +2071,8 @@ const file_history_v1_history_proto_rawDesc = "" +
 	"\n" +
 	"media_info\x18\x06 \x01(\v2\x15.history.v1.MediaInfoR\tmediaInfo\x12\x1d\n" +
 	"\n" +
-	"started_at\x18\a \x01(\tR\tstartedAt\"\x86\x01\n" +
+	"started_at\x18\a \x01(\tR\tstartedAt\x12*\n" +
+	"\x11media_info_failed\x18\b \x01(\bR\x0fmediaInfoFailed\"\x86\x01\n" +
 	"\bDiaryDay\x12\x12\n" +
 	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1a\n" +
 	"\bepisodes\x18\x02 \x01(\x05R\bepisodes\x12\x18\n" +

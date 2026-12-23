@@ -15,6 +15,7 @@ func toWorkPage(m *adminv1.ListWorksResponse, view workView) (api.AdminWorkPage,
 		Total: m.GetTotal(), Page: view.page, PageSize: m.GetPageSize(), PageCount: m.GetPageCount(),
 		TypeCounts:      make([]api.AdminTypeCount, 0, len(m.GetTypeCounts())),
 		UnrecordedTypes: contractTypes(m.GetUnrecordedTypes()),
+		EditLimit:       m.GetEditLimit(),
 		Items:           make([]api.AdminWork, 0, len(m.GetWorks())),
 	}
 	for _, c := range m.GetTypeCounts() {
@@ -68,6 +69,13 @@ func toWorkDetail(m *adminv1.GetWorkResponse) (api.AdminWorkDetail, error) {
 		Facts: make([]api.AdminWorkFact, 0, len(m.GetFacts())), LastProgressPercent: m.LastProgressPercent,
 		RecentWatches: make([]api.AdminWorkWatch, 0, len(m.GetRecentWatches())),
 	}
+	if q := m.GetQuality(); q != nil {
+		quality, err := toWorkQuality(q)
+		if err != nil {
+			return api.AdminWorkDetail{}, err
+		}
+		out.Quality = &quality
+	}
 	if m.GetTaggable() {
 		tags := make([]api.AdminTag, 0, len(m.GetTags()))
 		for _, t := range m.GetTags() {
@@ -80,7 +88,7 @@ func toWorkDetail(m *adminv1.GetWorkResponse) (api.AdminWorkDetail, error) {
 	}
 	for _, w := range m.GetRecentWatches() {
 		out.RecentWatches = append(out.RecentWatches, api.AdminWorkWatch{
-			UserName: w.GetUserName(), Seconds: w.GetSeconds(), Sessions: w.GetSessions(), WatchedAt: w.GetLastStartedAt().AsTime(),
+			UserId: optUUID(w.GetUserId()), UserName: w.GetUserName(), Seconds: w.GetSeconds(), Sessions: w.GetSessions(), WatchedAt: w.GetLastStartedAt().AsTime(),
 		})
 	}
 	return out, nil

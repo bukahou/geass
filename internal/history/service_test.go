@@ -14,6 +14,7 @@ import (
 
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -217,18 +218,18 @@ func Test进度_换集不覆盖也不丢上一集(t *testing.T) {
 	svc := NewService(repo, emptyMediaClient{}, nil)
 	ctx, user := context.Background(), uid(t)
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeDrama, 7, 1, 600, 2400); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Drama, 7, 1, 600, 2400); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeDrama, 7, 2, 30, 2400); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Drama, 7, 2, 30, 2400); err != nil {
 		t.Fatal(err)
 	}
 
-	eps := repo.episodes(user, MediaTypeDrama, 7)
+	eps := repo.episodes(user, mediatype.Drama, 7)
 	if len(eps) != 2 || eps[1].WatchDuration != 600 || eps[2].WatchDuration != 30 {
 		t.Fatalf("应有第 1 集 600 秒、第 2 集 30 秒两行, 实际 %+v", eps)
 	}
-	latest, err := svc.GetProgress(ctx, user, MediaTypeDrama, 7)
+	latest, err := svc.GetProgress(ctx, user, mediatype.Drama, 7)
 	if err != nil || latest == nil || latest.Episode != 2 {
 		t.Fatalf("作品级进度应是第 2 集, 实际 %+v err=%v", latest, err)
 	}
@@ -239,13 +240,13 @@ func Test进度_未带集号记在第1集(t *testing.T) {
 	svc := NewService(repo, emptyMediaClient{}, nil)
 	ctx, user := context.Background(), uid(t)
 
-	if err := svc.RecordPlay(ctx, user, MediaTypeMovie, 3, 0); err != nil {
+	if err := svc.RecordPlay(ctx, user, mediatype.Movie, 3, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeMovie, 3, 0, 100, 6000); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Movie, 3, 0, 100, 6000); err != nil {
 		t.Fatal(err)
 	}
-	eps := repo.episodes(user, MediaTypeMovie, 3)
+	eps := repo.episodes(user, mediatype.Movie, 3)
 	if len(eps) != 1 || eps[1] == nil || eps[1].WatchDuration != 100 {
 		t.Fatalf("单集资源应只有第 1 集一行且进度 100 秒, 实际 %+v", eps)
 	}
@@ -256,14 +257,14 @@ func Test进度_读到之后行被删就插入新行(t *testing.T) {
 	svc := NewService(repo, emptyMediaClient{}, nil)
 	ctx, user := context.Background(), uid(t)
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 5, 1, 10, 1440); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 5, 1, 10, 1440); err != nil {
 		t.Fatal(err)
 	}
 	repo.dropOnUpdate = true
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 5, 1, 20, 1440); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 5, 1, 20, 1440); err != nil {
 		t.Fatal(err)
 	}
-	eps := repo.episodes(user, MediaTypeAnime, 5)
+	eps := repo.episodes(user, mediatype.Anime, 5)
 	if eps[1] == nil || eps[1].WatchDuration != 20 {
 		t.Fatalf("行被删后这次进度应作为新行写入, 实际 %+v", eps)
 	}
@@ -275,16 +276,16 @@ func Test观看日志_换集后按这一集的上次位置算(t *testing.T) {
 	svc := NewService(repo, emptyMediaClient{}, log)
 	ctx, user := context.Background(), uid(t)
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 9, 1, 1200, 1440); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 9, 1, 1200, 1440); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RecordPlay(ctx, user, MediaTypeAnime, 9, 2); err != nil {
+	if err := svc.RecordPlay(ctx, user, mediatype.Anime, 9, 2); err != nil {
 		t.Fatal(err)
 	}
 	// 第 2 集是 20 秒前开始播放的 (内存时钟比真实时间早, 这里按真实时间回拨)
-	repo.episodes(user, MediaTypeAnime, 9)[2].PlayedAt = time.Now().Add(-20 * time.Second)
+	repo.episodes(user, mediatype.Anime, 9)[2].PlayedAt = time.Now().Add(-20 * time.Second)
 	log.rows = nil
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 9, 2, 15, 1440); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 9, 2, 15, 1440); err != nil {
 		t.Fatal(err)
 	}
 	if len(log.rows) != 1 || log.rows[0].Episode != 2 || log.rows[0].Seconds != 15 {
@@ -298,11 +299,11 @@ func Test列表_每部作品一条且按作品分页(t *testing.T) {
 	ctx, user := context.Background(), uid(t)
 
 	for _, ep := range []int32{1, 2, 3} {
-		if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 1, ep, 100, 1440); err != nil {
+		if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 1, ep, 100, 1440); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeDrama, 2, 1, 100, 2400); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Drama, 2, 1, 100, 2400); err != nil {
 		t.Fatal(err)
 	}
 
@@ -313,7 +314,7 @@ func Test列表_每部作品一条且按作品分页(t *testing.T) {
 	if page.Total != 2 || len(page.Items) != 2 {
 		t.Fatalf("两部作品应 2 条, 实际 total=%d items=%d", page.Total, len(page.Items))
 	}
-	if page.Items[0].MediaType != MediaTypeDrama || page.Items[1].Episode != 3 {
+	if page.Items[0].MediaType != mediatype.Drama || page.Items[1].Episode != 3 {
 		t.Errorf("应 drama 在前 (最近), anime 显示最近的第 3 集; 实际 %s / 第 %d 集",
 			page.Items[0].MediaType, page.Items[1].Episode)
 	}
@@ -327,7 +328,7 @@ func Test接口_没有记录回空而不是报错(t *testing.T) {
 	api := NewAPI(NewService(repo, emptyMediaClient{}, nil))
 	ctx, user := context.Background(), uid(t)
 
-	progressReq := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: MediaTypeAnime, MediaId: 11})
+	progressReq := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: mediatype.Anime, MediaId: 11})
 	progressReq.Header().Set(MetadataKeyUserID, user.String())
 	episodeReq := connect.NewRequest(&historyv1.GetAnimeEpisodeProgressRequest{AnimeId: 11, Episode: 2})
 	episodeReq.Header().Set(MetadataKeyUserID, user.String())
@@ -344,7 +345,7 @@ func Test接口_没有记录回空而不是报错(t *testing.T) {
 		t.Fatalf("没看过的那一集应成功且 item 缺失, 实际 %+v err=%v", ep, err)
 	}
 
-	if _, err := NewService(repo, emptyMediaClient{}, nil).UpdateProgress(ctx, user, MediaTypeAnime, 11, 2, 60, 1440); err != nil {
+	if _, err := NewService(repo, emptyMediaClient{}, nil).UpdateProgress(ctx, user, mediatype.Anime, 11, 2, 60, 1440); err != nil {
 		t.Fatal(err)
 	}
 	got, err = api.GetProgress(ctx, progressReq)
@@ -381,7 +382,7 @@ func Test接口_没有进度的类型回答不可记录(t *testing.T) {
 // 「查失败」仍然是错误 (Internal), ⛔ 不能落成「没看过」—— 三种结果 (有 / 没有 / 查失败) 要分得开。
 func Test接口_查进度失败仍报错(t *testing.T) {
 	api := NewAPI(progressFailSvc{err: errors.New("连接断开")})
-	req := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: MediaTypeAnime, MediaId: 1})
+	req := connect.NewRequest(&historyv1.GetProgressRequest{MediaType: mediatype.Anime, MediaId: 1})
 	req.Header().Set(MetadataKeyUserID, uid(t).String())
 	if _, err := api.GetProgress(context.Background(), req); connect.CodeOf(err) != connect.CodeInternal {
 		t.Fatalf("查库失败应回 Internal, 实际 %v", err)
@@ -415,13 +416,13 @@ func Test接口_写入缺作品id被拒(t *testing.T) {
 	ctx, user := context.Background(), uid(t)
 
 	play := func(id int64) error {
-		r := connect.NewRequest(&historyv1.RecordPlayRequest{MediaType: MediaTypeAnime, MediaId: id, Episode: 1})
+		r := connect.NewRequest(&historyv1.RecordPlayRequest{MediaType: mediatype.Anime, MediaId: id, Episode: 1})
 		r.Header().Set(MetadataKeyUserID, user.String())
 		_, err := api.RecordPlay(ctx, r)
 		return err
 	}
 	progress := func(id int64) error {
-		r := connect.NewRequest(&historyv1.UpdateProgressRequest{MediaType: MediaTypeAnime, MediaId: id, Episode: 1, WatchDuration: 10, TotalDuration: 100})
+		r := connect.NewRequest(&historyv1.UpdateProgressRequest{MediaType: mediatype.Anime, MediaId: id, Episode: 1, WatchDuration: 10, TotalDuration: 100})
 		r.Header().Set(MetadataKeyUserID, user.String())
 		_, err := api.UpdateProgress(ctx, r)
 		return err
@@ -468,14 +469,14 @@ func Test降级_拼作品信息失败要留痕(t *testing.T) {
 	repo := newMemRepo()
 	svc := NewService(repo, failingMediaClient{}, nil)
 	ctx, user := context.Background(), uid(t)
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, 1, 1, 10, 100); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, 1, 1, 10, 100); err != nil {
 		t.Fatal(err)
 	}
 	page, err := svc.List(ctx, user, ListFilter{}, 1, 20)
 	if err != nil || len(page.Items) != 1 || page.Items[0].MediaInfo != nil {
 		t.Fatalf("列表应照常返回 1 条且不带作品信息, 实际 %+v err=%v", page, err)
 	}
-	if _, err := svc.GetProgress(ctx, user, MediaTypeAnime, 1); err != nil {
+	if _, err := svc.GetProgress(ctx, user, mediatype.Anime, 1); err != nil {
 		t.Fatal(err)
 	}
 	if rec.n != 2 {

@@ -15,6 +15,7 @@ import (
 	adminv1 "github.com/bukahou/geass/gen/admin/v1"
 	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
@@ -46,7 +47,7 @@ func (f *fakeReport) GetWatchReport(_ context.Context, r *connect.Request[adminv
 
 func getOverview(t *testing.T, f *fakeReport) api.AdminOverview {
 	t.Helper()
-	resp, err := NewHandler(nil, f).GetAdminOverview(context.Background(), api.GetAdminOverviewRequestObject{})
+	resp, err := NewHandler(&fakeAccounts{locked: &userv1.ListLockoutsResponse{Accounts: make([]*userv1.AccountLockout, 2), Addresses: make([]*userv1.AddressLockout, 1)}}, f).GetAdminOverview(context.Background(), api.GetAdminOverviewRequestObject{})
 	if err != nil {
 		t.Fatalf("不该出错: %v", err)
 	}
@@ -91,6 +92,14 @@ func TestOverview_每天按公开与私密合成两份(t *testing.T) {
 }
 
 // 最近观看: 私密作品照常给标题与封面, 并带 private = true; 作品已不在片库时没有 title 字段。
+// 总览上的「锁着的」来自 user 服务, 与登录失败次数放在一起。
+func TestOverview_锁着的账号与IP(t *testing.T) {
+	o := getOverview(t, &fakeReport{overview: &adminv1.GetOverviewResponse{FailedLogins: 4, FailedLoginWindowDays: 30}})
+	if want := (api.AdminFailedLogins{WindowDays: 30, Count: 4, LockedAccounts: 2, LockedAddresses: 1}); o.FailedLogins != want {
+		t.Errorf("得到 %+v", o.FailedLogins)
+	}
+}
+
 func TestOverview_私密作品给真实标题并带标记(t *testing.T) {
 	at := time.Date(2031, 3, 10, 2, 0, 0, 0, time.UTC)
 	got := getOverview(t, &fakeReport{overview: &adminv1.GetOverviewResponse{RecentWatches: []*adminv1.WatchedWork{

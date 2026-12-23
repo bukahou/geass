@@ -20,9 +20,6 @@ import (
 // ErrBadVoiceQuery 组合筛选的参数不合法 (api 层映射成 InvalidArgument)。
 var ErrBadVoiceQuery = errors.New("音声筛选参数不合法")
 
-// MediaTypeVoice 音声在 history / favorite 里的类型名。
-const MediaTypeVoice = "voice"
-
 // VoiceEntry 一集的目录素材 (media 给的)。
 type VoiceEntry struct {
 	ID          int64

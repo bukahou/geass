@@ -16,6 +16,7 @@ import (
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 	musicv1 "github.com/bukahou/geass/gen/media/music/v1"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
 // 假 anime 下游: 共 animeTotal 部, 第 page 页 (pageSize=1) 的那一部 id = page ——
@@ -70,14 +71,14 @@ func wantAnimeID(seed uint64) int64 { return int64(seed%animeTotal) + 1 }
 // 全站访客同一天同一部。
 func Test今天_访客按日期挑选(t *testing.T) {
 	h := todayHandler()
-	got, ok := h.todayPick(context.Background(), todayAt)
+	got, ok := h.todayPick(context.Background(), todayAt, new(shared.Failures))
 	if !ok || got.Video == nil || got.Album == nil {
 		t.Fatalf("访客也应拿到两格, 实际 ok=%v %+v", ok, got)
 	}
 	if want := wantAnimeID(todaySeed("", todayAt)); got.Video.MediaId != want {
 		t.Fatalf("访客应按日期种子挑到 #%d, 实际 #%d", want, got.Video.MediaId)
 	}
-	again, _ := h.todayPick(context.Background(), todayAt.Add(5*time.Hour))
+	again, _ := h.todayPick(context.Background(), todayAt.Add(5*time.Hour), new(shared.Failures))
 	if again.Video.MediaId != got.Video.MediaId {
 		t.Fatal("同一天 (JST) 的访客应永远是同一部")
 	}
@@ -90,7 +91,7 @@ func Test今天_登录用户仍按人打散(t *testing.T) {
 	if wantAnimeID(todaySeed(uid, todayAt)) == wantAnimeID(todaySeed("", todayAt)) {
 		t.Fatal("对照失败: 该用户与访客恰好落在同一部, 换一个用户 id 再测")
 	}
-	got, ok := todayHandler().todayPick(withUser(uid), todayAt)
+	got, ok := todayHandler().todayPick(withUser(uid), todayAt, new(shared.Failures))
 	if !ok || got.Video == nil {
 		t.Fatalf("登录用户应拿到影视格, 实际 %+v", got)
 	}

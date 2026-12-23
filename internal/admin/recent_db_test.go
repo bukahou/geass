@@ -17,20 +17,7 @@ import (
 // anime 一行 2026-12-08 20:47:12 (UTC 墙上时间) ⇒ 20:47:12Z; drama 一行时刻 15:00:00Z ⇒ 15:00:00Z;
 // 合并后 anime 在前 (不换算的话 anime 成了 11:47:12Z, 排到 drama 后面)。
 func TestDB_最近入库_datetime按UTC墙上时间_timestamp原样(t *testing.T) {
-	db := testdb.Open(t)
-	var name string
-	if err := db.Raw("SELECT DATABASE()").Scan(&name).Error; err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(name, "test") {
-		t.Fatalf("库名 %q 不像测试库, 拒绝清表", name)
-	}
-	clean := func() {
-		db.Exec("DELETE FROM anime")
-		db.Exec("DELETE FROM drama")
-	}
-	clean()
-	t.Cleanup(clean)
+	db := testdb.OpenIsolated(t, "anime", "drama")
 
 	// 写入走与入库脚本相同的口径: datetime 直接写 UTC 墙上时间; timestamp 按会话时区 (+09:00) 写 JST 墙上时间 = 15:00:00Z。
 	if err := db.Exec("INSERT INTO anime (id, title_cn, cover_url, media_folder, created_at) VALUES (901, '晚上入库', 'anime/901/cover.jpg', 'anime/901', '2026-12-08 20:47:12')").Error; err != nil {

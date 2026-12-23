@@ -10,8 +10,8 @@
  */
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { PlayState } from "@/api/v2/generated/model";
-import { BlockSkeleton, LandscapeCard, SectionFailure, Shelf, ShelfRow, type SectionState } from "@/components/desk";
+import type { MissingPart, PlayState } from "@/api/v2/generated/model";
+import { BlockSkeleton, LandscapeCard, MissingNote, SectionFailure, Shelf, ShelfRow, countWithMissing, type Refilled, type SectionState } from "@/components/desk";
 import { workHref } from "@/components/shell/routes";
 import { cardStat } from "@/components/video/cardSubtitle";
 import { useCardMarks } from "./useCardMarks";
@@ -19,15 +19,19 @@ import { minutesLabel, remainingSeconds } from "./format";
 import s from "./Me.module.css";
 
 export type ContinueItem = PlayState & { card: NonNullable<PlayState["card"]> };
-export type ContinueData = { items: ContinueItem[]; more: boolean };
+export type ContinueData = { items: ContinueItem[]; more: boolean; missing?: MissingPart[] };
 
-export function Unfinished({ state, onRetry }: { state: SectionState<ContinueData>; onRetry: () => void }) {
+/** 一共几部没看完 (没取到的也算在内); 还有下一页时说不准 */
+export const unfinishedTotal = (d: ContinueData) => (d.more ? undefined : countWithMissing(d.items.length, d.missing));
+
+export function Unfinished({ state, onRetry, onRefill }: { state: SectionState<ContinueData>; onRetry: () => void; onRefill: () => Promise<Refilled> }) {
   const t = useTranslations("me");
   const tb = useTranslations("browse");
   const items = state.status === "loaded" ? state.data.items : [];
   const mark = useCardMarks(items.map((x) => x.card));
   if (state.status === "loaded" && items.length === 0) return null;
-  const sub = state.status === "loaded" && !state.data.more ? t("nTitles", { n: items.length }) : undefined;
+  const total = state.status === "loaded" ? unfinishedTotal(state.data) : undefined;
+  const sub = total !== undefined ? t("nTitles", { n: total }) : undefined;
   return (
     <ShelfRow first title={t("unfinished")} sub={sub} noArrows={state.status !== "loaded"}>
       {state.status === "loading" && (
@@ -38,6 +42,7 @@ export function Unfinished({ state, onRetry }: { state: SectionState<ContinueDat
           <SectionFailure onRetry={onRetry} />
         </div>
       )}
+      {state.status === "loaded" && <MissingNote parts={state.data.missing} onRetry={onRefill} />}
       {state.status === "loaded" && (
         <Shelf
           landscape

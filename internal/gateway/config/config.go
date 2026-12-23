@@ -105,8 +105,8 @@ type Config struct {
 	// 而那是一次可以单独做的事。⛔ 不要在一次已经很大的改动里顺手加一个
 	// "配置改了但忘了同步"的失败点。
 	//
-	// ⭐ v2 (/api/v2/...) 的成人前缀也在这里 —— 与 internal/gateway/v2/browse
-	// 的 adultTypes 表【必须一致】。⛔ 改一处必须改两处。
+	// ⭐ v2 (/api/v2/...) 的成人前缀也在这里 —— 哪几类是私密登记在 internal/mediatype,
+	// 每一类的路径都要在这里; 少了哪条, 启动时记 ERROR (见 middleware.OpenPrivatePaths)。
 	//
 	// ⚠️⚠️ 前缀门禁【覆盖不到】v2 的 /api/v2/browse/by-facet:
 	// 它把 mediaType 写在查询参数里, 路径与非成人请求完全相同。
@@ -173,11 +173,19 @@ type Config struct {
 	// 默认关: 没设的部署里这些路径都是 404。只有测试环境才设 true。
 	TestRoutesEnabled bool `env:"GEASS_GATEWAY_TEST_ROUTES_ENABLED" envDefault:"false"`
 
-	// MaxRequestBody 网关接受的请求体上限 (字节)。契约里没有上传类接口, 1 MiB 远大于任何 JSON 请求。
-	MaxRequestBody int64 `env:"GEASS_GATEWAY_MAX_REQUEST_BODY" envDefault:"1048576"`
+	// 请求体上限 (字节), 契约里没有上传类接口。普通接口按填满的组合筛选定 (见 body_limits_test.go);
+	// 后台接口 (RESTAdminPrefixes 之下) 改简介时一次带着原文与新文, 另给一档。
+	MaxRequestBody      int64 `env:"GEASS_GATEWAY_MAX_REQUEST_BODY" envDefault:"16384"`
+	MaxAdminRequestBody int64 `env:"GEASS_GATEWAY_MAX_ADMIN_REQUEST_BODY" envDefault:"1048576"`
 
 	// RequestTimeout 每个请求的处理时限: 到点取消下游 RPC 与数据库调用。
 	RequestTimeout time.Duration `env:"GEASS_GATEWAY_REQUEST_TIMEOUT" envDefault:"30s"`
+
+	// SearchPerMinute / SearchBurst 同一个人 (没登录的按来源 IP) 平均每分钟最多搜几次、一口气最多连着搜几次。
+	// 默认值按边打字边搜定: 客户端停约 0.3 秒就搜一次, 一直慢慢打字约每秒 2 至 3 次, 不能碰到上限。
+	// 每个网关副本各数各的 (见 keywordguard.NewGuard)。
+	SearchPerMinute int `env:"GEASS_GATEWAY_SEARCH_PER_MINUTE" envDefault:"180"`
+	SearchBurst     int `env:"GEASS_GATEWAY_SEARCH_BURST" envDefault:"60"`
 }
 
 // LoadConfig 从环境变量解析 Config。
@@ -187,8 +195,11 @@ func LoadConfig() (Config, error) {
 		return cfg, fmt.Errorf("解析 gateway 配置失败: %w", err)
 	}
 	// 限量配成 0 或负数等于关掉保护, ⛔ 不静默接受
-	if cfg.MaxRequestBody <= 0 || cfg.RequestTimeout <= 0 {
-		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
+	if cfg.MaxRequestBody <= 0 || cfg.MaxAdminRequestBody <= 0 || cfg.RequestTimeout <= 0 {
+		return cfg, fmt.Errorf("GEASS_GATEWAY_MAX_REQUEST_BODY / GEASS_GATEWAY_MAX_ADMIN_REQUEST_BODY / GEASS_GATEWAY_REQUEST_TIMEOUT 必须为正数")
+	}
+	if cfg.SearchPerMinute <= 0 || cfg.SearchBurst <= 0 {
+		return cfg, fmt.Errorf("GEASS_GATEWAY_SEARCH_PER_MINUTE / GEASS_GATEWAY_SEARCH_BURST 必须为正数")
 	}
 	if err := validateOrigins(cfg.CORSOrigins()); err != nil {
 		return cfg, fmt.Errorf("GEASS_GATEWAY_CORS_ORIGINS: %w", err)

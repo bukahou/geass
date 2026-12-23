@@ -14,4 +14,8 @@ export interface AdminFailedLogins {
   windowDays: number;
   /** 已有账号的登录失败次数。用户名不存在的尝试不在内 */
   count: number;
+  /** 现在因为输错太多次锁着的账号数 */
+  lockedAccounts: number;
+  /** 现在锁着的 IP 数 */
+  lockedAddresses: number;
 }

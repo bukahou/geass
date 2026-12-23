@@ -10,7 +10,10 @@
  * OpenAPI spec version: 2.0.0
  */
 import type { DiaryDay } from './diaryDay';
+import type { MissingPart } from './missingPart';
 
 export type GetDiary200 = {
   days: DiaryDay[];
+  /** 这个月没取到作品信息的作品 (条目仍在, 只是没有 card); 都取到时省略 */
+  missing?: MissingPart[];
 };

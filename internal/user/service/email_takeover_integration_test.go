@@ -52,8 +52,8 @@ func newTakeoverService(t *testing.T) (UserService, localauth.VerificationStore,
 		t.Fatal(err)
 	}
 	svc := NewUserService(
-		userRepo, repository.NewSessionRepository(db), nil, nil, nil, nil, nil,
-		sessions, pg, nil, recovery, nil)
+		userRepo, nil, nil, nil, nil, nil,
+		sessions, pg, recovery, nil)
 	return svc, verifStore, userRepo
 }
 

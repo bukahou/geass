@@ -32,6 +32,8 @@ var facetNames = map[api.FacetField]facetNaming{
 }
 
 // facetNamesOf 个别类型下叫法不同的维度 (整条覆盖 facetNames: 名字换了, 量词跟着名字走)。
+//
+//mediatype:overrides -- 没写的叫法用 facetNames
 var facetNamesOf = map[api.MediaType]map[api.FacetField]facetNaming{
 	// uraanime 的 maker 列装的是发行商 (FANZA メーカー), 与 av 的「厂牌」不同名。
 	api.MediaTypeUraanime: {api.FacetFieldMaker: {"制作", "家"}},

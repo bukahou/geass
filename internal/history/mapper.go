@@ -28,6 +28,7 @@ func historyViewToProto(v *HistoryView) *historyv1.HistoryItem {
 		IsCompleted:     v.IsCompleted,
 		PlayedAt:        timestampOrNil(v.PlayedAt),
 		MediaInfo:       mediaInfoToProto(v.MediaInfo),
+		MediaInfoFailed: v.MediaInfoFailed,
 	}
 	if r, ok := v.RemainingSeconds(); ok {
 		item.RemainingSeconds = &r

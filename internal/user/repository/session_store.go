@@ -26,6 +26,29 @@ type sessionStore struct {
 	db *gorm.DB
 }
 
+// liveSession 「登录中」的条件 (一个参数: 现在)。列设备、按令牌查、数设备数都用它。
+const liveSession = "is_valid = 1 AND expires_at > ?"
+
+// countLiveSessions 每个用户登录中的会话数; 一条都没有的不在结果里。
+func countLiveSessions(ctx context.Context, db *gorm.DB, userIDs []binuuid.ID) (map[string]int32, error) {
+	out := make(map[string]int32, len(userIDs))
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		UserID binuuid.ID
+		N      int32
+	}
+	err := db.WithContext(ctx).Raw("SELECT user_id, COUNT(*) AS n FROM user_sessions WHERE user_id IN ? AND "+liveSession+" GROUP BY user_id", userIDs, time.Now()).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("统计登录中的设备失败: %w", err)
+	}
+	for _, row := range rows {
+		out[row.UserID.String()] = row.N
+	}
+	return out, nil
+}
+
 func (s *sessionStore) Create(ctx context.Context, rec localauth.SessionRecord, hash []byte) (localauth.SessionRecord, error) {
 	uid, err := binuuid.Parse(rec.UserID)
 	if err != nil {
@@ -149,7 +172,7 @@ func (s *sessionStore) Rotate(
 func (s *sessionStore) FindByHash(ctx context.Context, hash []byte) (localauth.SessionRecord, bool, error) {
 	var row model.Session
 	err := s.db.WithContext(ctx).
-		Where("refresh_hash = ? AND is_valid = 1 AND expires_at > ?", hash, time.Now()).
+		Where("refresh_hash = ? AND "+liveSession, hash, time.Now()).
 		Take(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return localauth.SessionRecord{}, false, nil
@@ -232,7 +255,7 @@ func (s *sessionStore) ListByUser(ctx context.Context, userID string) ([]localau
 	}
 	var rows []model.Session
 	err = s.db.WithContext(ctx).
-		Where("user_id = ? AND is_valid = 1 AND expires_at > ?", uid, time.Now()).
+		Where("user_id = ? AND "+liveSession, uid, time.Now()).
 		Order("last_active_at DESC").
 		Find(&rows).Error
 	if err != nil {

@@ -11,7 +11,6 @@ import (
 // Repository 封装 favorites 表的数据访问。
 //
 // 设计约定:
-//   - 找不到返回 (nil, nil), 不算错误
 //   - Insert 重复时 GORM 返回 MySQL Duplicate Entry 错误, service 层判断
 //   - 列表按 created_at DESC (最近收藏优先)
 type Repository interface {
@@ -21,8 +20,8 @@ type Repository interface {
 	// ListByUserIDAndTypes 按类型集合筛选 (IN) —— 单个类型就是只有一个元素的集合
 	ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Favorite, int64, error)
 
-	// GetByUserAndMedia 检查某 user 是否收藏某 media (找不到返回 nil)
-	GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*Favorite, error)
+	// ExistsByUserAndMedia 某 user 是否收藏了某 media。
+	ExistsByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (bool, error)
 
 	// SelectByUserAndMediaIDs 批量取已收藏的 media_id 子集 (BatchCheck 用)
 	SelectByUserAndMediaIDs(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*Favorite, error)
@@ -71,20 +70,15 @@ func (r *repository) ListByUserIDAndTypes(ctx context.Context, userID binuuid.ID
 	return items, total, nil
 }
 
-func (r *repository) GetByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*Favorite, error) {
+func (r *repository) ExistsByUserAndMedia(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (bool, error) {
 	var f Favorite
-
-	query := r.db.WithContext(ctx).
-		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID)
-	err := query.Take(&f).Error
-
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND media_type = ? AND media_id = ?", userID, mediaType, mediaID).
+		Take(&f).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
+		return false, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	return &f, nil
+	return err == nil, err
 }
 
 func (r *repository) SelectByUserAndMediaIDs(ctx context.Context, userID binuuid.ID, mediaType string, mediaIDs []int64) ([]*Favorite, error) {

@@ -9,11 +9,12 @@
  */
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import type { PermissionKey } from "@/api/v2/generated/model";
 import { Button } from "@/components/desk";
 import { usePermissions } from "./usePermissions";
 import s from "./Shell.module.css";
 
-export function RequirePermission({ perm, children }: { perm: string; children: ReactNode }) {
+export function RequirePermission({ perm, children }: { perm: PermissionKey; children: ReactNode }) {
   const t = useTranslations("permission");
   const can = usePermissions();
   if (can(perm)) return <>{children}</>;

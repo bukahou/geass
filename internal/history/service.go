@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sort"
 	"time"
 
 	"gorm.io/gorm"
 
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -18,6 +18,8 @@ import (
 type HistoryView struct {
 	*History
 	MediaInfo *client.MediaInfo
+	// MediaInfoFailed MediaInfo 缺失是因为这次没取到 (⛔ 不是作品已经不在库里)。
+	MediaInfoFailed bool
 }
 
 // Page 是分页列表的统一返回结构。
@@ -201,7 +203,7 @@ func latestPerEpisode(rows []*History) []*History {
 }
 
 func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error) {
-	h, err := s.repo.GetByUserMediaEpisode(ctx, userID, MediaTypeAnime, animeID, normalizeEpisode(episode))
+	h, err := s.repo.GetByUserMediaEpisode(ctx, userID, mediatype.Anime, animeID, normalizeEpisode(episode))
 	if err != nil {
 		return nil, asHistoryNotFound(err)
 	}
@@ -325,22 +327,15 @@ func (s *service) enrichWithMediaInfo(ctx context.Context, items []*History) ([]
 	infos := client.BatchGetGrouped(ctx, s.mediaClient, refs, "history.list")
 	views := make([]*HistoryView, len(items))
 	for i, h := range items {
-		views[i] = &HistoryView{History: h, MediaInfo: infos[h.MediaType][h.MediaID]}
+		info, failed := infos.Find(h.MediaType, h.MediaID)
+		views[i] = &HistoryView{History: h, MediaInfo: info, MediaInfoFailed: failed}
 	}
 	return views, nil
 }
 
-// enrichSingle 给单条 history 拼 mediaInfo (GetProgress 等场景用)。
+// enrichSingle 给单条 history 拼 mediaInfo (GetProgress 等场景用); 取不到时仍返回进度, 只是没有 mediaInfo。
 func (s *service) enrichSingle(ctx context.Context, h *History) (*HistoryView, error) {
-	infos, err := s.mediaClient.BatchGetByType(ctx, h.MediaType, []int64{h.MediaID})
-	if err != nil {
-		slog.WarnContext(ctx, "进度拼作品信息失败, 按不带作品信息返回",
-			"media_type", h.MediaType, "media_id", h.MediaID, "err", err)
-		// 降级: enrich 失败仍返回历史记录, 仅 mediaInfo 为 nil
-		return &HistoryView{History: h, MediaInfo: nil}, nil
-	}
-	return &HistoryView{
-		History:   h,
-		MediaInfo: infos[h.MediaID],
-	}, nil
+	ref := client.MediaRef{MediaType: h.MediaType, MediaID: h.MediaID}
+	info, failed := client.BatchGetGrouped(ctx, s.mediaClient, []client.MediaRef{ref}, "history.progress").Find(ref.MediaType, ref.MediaID)
+	return &HistoryView{History: h, MediaInfo: info, MediaInfoFailed: failed}, nil
 }

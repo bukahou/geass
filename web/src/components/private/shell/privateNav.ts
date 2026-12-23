@@ -12,9 +12,7 @@ import { privateDomain } from "@/components/browse/domains";
 
 const ICONS: Partial<Record<MediaType, LucideIcon>> = { av: Video, uraanime: Tv, threed: Box, clip: Film, voice: Mic };
 
-export const PRIVATE_TYPES: MediaType[] = privateDomain.types.map((x) => x.mediaType);
-
-export const PRIVATE_TYPE_NAV = PRIVATE_TYPES.map((mt) => ({ mediaType: mt, href: privateDomain.browseHref(mt), icon: ICONS[mt] ?? Film }));
+export const PRIVATE_TYPE_NAV = privateDomain.types.map(({ mediaType }) => ({ mediaType, href: privateDomain.browseHref(mediaType), icon: ICONS[mediaType] ?? Film }));
 
 /** 「我的私密」两页 (历史 / 收藏)。私密类型都不可追 (library 的可追类型只有 anime / drama), 所以没有在追。 */
 export const PRIVATE_ME = [

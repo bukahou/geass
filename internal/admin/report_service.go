@@ -10,6 +10,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/bukahou/geass/internal/mediaurl"
+	"github.com/bukahou/geass/pkg/binuuid"
 )
 
 // 总览 / 观看两页的口径。天数、条数这些数随响应下发, 前端不另写一份。
@@ -36,13 +37,14 @@ var (
 // ReportService 总览与观看两页的取数与口径。
 type ReportService struct {
 	repo       *Repository
+	quality    *QualityService
 	cdnBaseURL string
 	now        func() time.Time
 }
 
 // NewReportService 构造; mediaCDNBaseURL 用来把相对封面路径拼成完整地址。
-func NewReportService(repo *Repository, mediaCDNBaseURL string) *ReportService {
-	return &ReportService{repo: repo, cdnBaseURL: mediaCDNBaseURL, now: time.Now}
+func NewReportService(repo *Repository, quality *QualityService, mediaCDNBaseURL string) *ReportService {
+	return &ReportService{repo: repo, quality: quality, cdnBaseURL: mediaCDNBaseURL, now: time.Now}
 }
 
 // WatchDay 一天的观看时长, 按类型分开。
@@ -94,6 +96,7 @@ type Overview struct {
 	LibraryTotal         int64
 	AddedThisMonth       int64
 	Gaps                 []MetadataGap
+	Quality              QualityTodo
 	FailedLogins         int64
 	RecentWatches        []WatchedWork
 	RecentAdditions      []AddedWork
@@ -136,7 +139,7 @@ func (s *ReportService) Overview(ctx context.Context, recentTypes []string) (Ove
 		return err
 	})
 	g.Go(func() (err error) {
-		out.RecentWatches, err = s.recentWatches(gctx, now, overviewWatchLimit)
+		out.RecentWatches, err = s.recentWatches(gctx, now, binuuid.Nil, overviewWatchLimit)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -145,6 +148,10 @@ func (s *ReportService) Overview(ctx context.Context, recentTypes []string) (Ove
 	})
 	g.Go(func() (err error) {
 		out.FailedLogins, err = s.repo.CountFailedLogins(gctx, lastDays(now, overviewDays))
+		return err
+	})
+	g.Go(func() (err error) {
+		out.Quality, err = s.quality.Todo(gctx)
 		return err
 	})
 	if err := g.Wait(); err != nil {
@@ -209,7 +216,7 @@ func (s *ReportService) WatchReport(ctx context.Context, days int32) (WatchRepor
 		return err
 	})
 	g.Go(func() (err error) {
-		out.RecentWatches, err = s.recentWatches(gctx, now, reportWatchLimit)
+		out.RecentWatches, err = s.recentWatches(gctx, now, binuuid.Nil, reportWatchLimit)
 		return err
 	})
 	g.Go(func() (err error) {
@@ -229,8 +236,8 @@ func (s *ReportService) WatchReport(ctx context.Context, days int32) (WatchRepor
 	return out, nil
 }
 
-func (s *ReportService) recentWatches(ctx context.Context, now time.Time, limit int) ([]WatchedWork, error) {
-	rows, err := s.repo.RecentWatchedWorks(ctx, lastDays(now, recentWatchDays), limit)
+func (s *ReportService) recentWatches(ctx context.Context, now time.Time, user binuuid.ID, limit int) ([]WatchedWork, error) {
+	rows, err := s.repo.RecentWatchedWorks(ctx, lastDays(now, recentWatchDays), user, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
+	"github.com/bukahou/geass/internal/mediatype"
 )
 
 // 评分档位: MinStars–MaxStars 每星一档、从低到高; 「不再推荐」恰好是 1–2 星 (低于 recommendMinStars)。
@@ -43,29 +44,29 @@ func TestRatingLevels_两个出口同一份(t *testing.T) {
 	api := NewAPI(capService{}, NewRatingService(capRatingRepo{}))
 	ctx := context.Background()
 
-	guest, err := api.CheckRatings(ctx, connect.NewRequest(&favoritev1.CheckRatingsRequest{MediaType: MediaTypeVoice, MediaIds: []int64{1}}))
+	guest, err := api.CheckRatings(ctx, connect.NewRequest(&favoritev1.CheckRatingsRequest{MediaType: mediatype.Voice, MediaIds: []int64{1}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	same("访客 CheckRatings", guest.Msg.GetLevels())
 
-	authed, err := NewAPI(nil, NewRatingService(newMemRatingRepo())).CheckRatings(ctx, withUser(&favoritev1.CheckRatingsRequest{MediaType: MediaTypeVoice, MediaIds: []int64{1}}))
+	authed, err := NewAPI(nil, NewRatingService(newMemRatingRepo())).CheckRatings(ctx, withUser(&favoritev1.CheckRatingsRequest{MediaType: mediatype.Voice, MediaIds: []int64{1}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	same("登录 CheckRatings", authed.Msg.GetLevels())
 
-	marks, err := api.ListMarks(ctx, listMarksReq(testRatingUser, MediaTypeVoice))
+	marks, err := api.ListMarks(ctx, listMarksReq(testRatingUser, mediatype.Voice))
 	if err != nil {
 		t.Fatal(err)
 	}
 	same("ListMarks", marks.Msg.GetLevels())
 
-	anime, err := api.CheckRatings(ctx, withUser(&favoritev1.CheckRatingsRequest{MediaType: MediaTypeAnime, MediaIds: []int64{1}}))
+	anime, err := api.CheckRatings(ctx, withUser(&favoritev1.CheckRatingsRequest{MediaType: mediatype.Anime, MediaIds: []int64{1}}))
 	if err != nil || anime.Msg.GetRateable() || len(anime.Msg.GetLevels()) != 0 {
 		t.Fatalf("不可打分的类型不给档位, 实际 %+v err=%v", anime, err)
 	}
-	animeMarks, err := api.ListMarks(ctx, listMarksReq(testRatingUser, MediaTypeAnime))
+	animeMarks, err := api.ListMarks(ctx, listMarksReq(testRatingUser, mediatype.Anime))
 	if err != nil || len(animeMarks.Msg.GetLevels()) != 0 {
 		t.Fatalf("不可打分的类型 ListMarks 不给档位, 实际 %+v err=%v", animeMarks, err)
 	}

@@ -26,6 +26,7 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
+	"github.com/bukahou/geass/internal/mediatype"
 )
 
 // Handler 实现 v2 StrictServerInterface 的追番/片单子集。
@@ -44,19 +45,24 @@ func NewHandler(lib libraryv1connect.LibraryServiceClient, media *client.MediaCl
 // ⚠️ 按类型分组后并发批量取, ⛔ 不为每个坐标各打一次 ——
 // 一个片单几十项就是几十次往返。
 // ⚠️ 取不到的坐标【跳过】: 作品被删了而片单里还留着引用是正常的,
-// ⛔ 不能让整个片单打不开。
-func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) []api.MediaCard {
+// ⛔ 不能让整个片单打不开。但一张都补不出、且有类是取失败的 → 返回那次失败:
+// 「里面有东西, 只是没取到」⛔ 不答成空列表 (见 shared.Failures); 只补不出一部分时 missing 说明缺几部。
+func (h *Handler) cardsByRef(ctx context.Context, refs []*libraryv1.MediaRef) (cards []api.MediaCard, missing *[]api.MissingPart, err error) {
 	if len(refs) == 0 {
-		return []api.MediaCard{}
+		return []api.MediaCard{}, nil, nil
 	}
-	idx := h.indexCards(ctx, refs)
+	var fails shared.Failures
+	idx := h.indexCards(ctx, refs, &fails)
 	out := make([]api.MediaCard, 0, len(refs))
 	for _, r := range refs {
 		if c, ok := idx.find(r); ok {
 			out = append(out, c)
 		}
 	}
-	return out
+	if err := fails.ErrIfEmpty(len(out)); err != nil {
+		return nil, nil, err
+	}
+	return out, fails.Missing(), nil
 }
 
 // cardIndex 按【类型 + 编号】索引补好的卡片 —— 给"每个坐标要配回自己那张卡"的调用方用。
@@ -71,8 +77,8 @@ func (idx cardIndex) find(r *libraryv1.MediaRef) (api.MediaCard, bool) {
 	return c, ok
 }
 
-// indexCards 按类型分组并发批量取卡片, 建成 cardIndex。
-func (h *Handler) indexCards(ctx context.Context, refs []*libraryv1.MediaRef) cardIndex {
+// indexCards 按类型分组并发批量取卡片, 建成 cardIndex。某一类取失败 = 这一类没有卡片, 记进 fails。
+func (h *Handler) indexCards(ctx context.Context, refs []*libraryv1.MediaRef, fails *shared.Failures) cardIndex {
 	byType := map[string][]int64{}
 	for _, r := range refs {
 		byType[r.GetMediaType()] = append(byType[r.GetMediaType()], r.GetMediaId())
@@ -85,7 +91,11 @@ func (h *Handler) indexCards(ctx context.Context, refs []*libraryv1.MediaRef) ca
 		wg.Add(1)
 		go func(mt string, ids []int64) {
 			defer wg.Done()
-			cards := h.fetchCards(ctx, mt, ids)
+			cards, err := h.fetchCards(ctx, mt, ids)
+			if err != nil {
+				fails.AddItems(ctx, "library.cards", shared.ContractMediaType(mt), len(ids), err)
+				return
+			}
 			if len(cards) == 0 {
 				return
 			}
@@ -102,7 +112,7 @@ func (h *Handler) indexCards(ctx context.Context, refs []*libraryv1.MediaRef) ca
 //
 // ⚠️ 与 by-facet / detail 同一个判据: mediaType 决定的是"查哪张表",
 // 每个值对应一条固定的 RPC, 表里没有 if。
-func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) map[int64]api.MediaCard {
+func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) (map[int64]api.MediaCard, error) {
 	m := h.media
 	out := map[int64]api.MediaCard{}
 	put := func(cards []api.MediaCard) map[int64]api.MediaCard {
@@ -111,64 +121,65 @@ func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) 
 		}
 		return out
 	}
+	//mediatype:except song -- 片单不收歌曲
 	switch downType {
-	case "anime":
+	case mediatype.Anime:
 		r, err := m.Anime.ListByIDs(ctx, client.NewMediaRequest(ctx, &animev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromAnime(r.Msg.GetItems()))
-	case "drama":
+		return put(shared.CardsFromAnime(r.Msg.GetItems())), nil
+	case mediatype.Drama:
 		r, err := m.Drama.ListByIDs(ctx, client.NewMediaRequest(ctx, &dramav1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromDrama(r.Msg.GetItems()))
-	case "movie":
+		return put(shared.CardsFromDrama(r.Msg.GetItems())), nil
+	case mediatype.Movie:
 		r, err := m.Movie.ListByIDs(ctx, client.NewMediaRequest(ctx, &moviev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromMovie(r.Msg.GetItems()))
-	case "av":
+		return put(shared.CardsFromMovie(r.Msg.GetItems())), nil
+	case mediatype.AV:
 		r, err := m.Av.ListByIDs(ctx, client.NewMediaRequest(ctx, &avv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromAV(r.Msg.GetItems()))
-	case "ura_anime":
+		return put(shared.CardsFromAV(r.Msg.GetItems())), nil
+	case mediatype.UraAnime:
 		r, err := m.UraAnime.ListByIDs(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromUraAnime(r.Msg.GetItems()))
-	case "threed":
+		return put(shared.CardsFromUraAnime(r.Msg.GetItems())), nil
+	case mediatype.Threed:
 		r, err := m.Threed.ListByIDs(ctx, client.NewMediaRequest(ctx, &threedv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromThreed(r.Msg.GetItems()))
-	case "clip":
+		return put(shared.CardsFromThreed(r.Msg.GetItems())), nil
+	case mediatype.Clip:
 		r, err := m.Clip.ListByIDs(ctx, client.NewMediaRequest(ctx, &clipv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromClip(r.Msg.GetItems()))
-	case "voice":
+		return put(shared.CardsFromClip(r.Msg.GetItems())), nil
+	case mediatype.Voice:
 		r, err := m.Voice.ListByIDs(ctx, client.NewMediaRequest(ctx, &voicev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromVoice(r.Msg.GetItems()))
-	case "album":
+		return put(shared.CardsFromVoice(r.Msg.GetItems())), nil
+	case mediatype.Album:
 		// ⭐ 2026-09-16 补上: 新表有 ListAlbumsByIDs 了, 片单里的专辑不再是空缺。
 		r, err := m.Music.ListAlbumsByIDs(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByIDsRequest{Ids: ids}))
 		if err != nil {
-			return nil
+			return nil, err
 		}
-		return put(shared.CardsFromMusicAlbum(r.Msg.GetItems()))
+		return put(shared.CardsFromMusicAlbum(r.Msg.GetItems())), nil
 	}
 	// ⚠️ song 不进片单: 下游 collection_items 的 media_type 白名单里没有它。
 	// ⛔ 不编一张空卡 —— 客户端点进去会拿到 404。
-	return nil
+	return nil, nil
 }

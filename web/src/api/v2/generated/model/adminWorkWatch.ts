@@ -16,6 +16,8 @@
 export interface AdminWorkWatch {
   /** 显示名。没设过就是用户名 */
   userName: string;
+  /** 账号已经不在了时没有这个字段 */
+  userId?: string;
   /** 当天一共看了多久 */
   seconds: number;
   /** 当天分几次看的 */

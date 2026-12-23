@@ -16,7 +16,7 @@ import (
 // 业务错误。
 var (
 	// ErrUserNotFound user 不存在。
-	ErrUserNotFound = errors.New("用户不存在")
+	ErrUserNotFound = repository.ErrUserNotFound
 	// ErrInvalidStatus admin 改 status 时值不在白名单。
 	ErrInvalidStatus = errors.New("status 必须是 active / inactive / banned")
 	// ErrInvalidPermission 授予的权限值不在本应用的白名单里。
@@ -81,8 +81,6 @@ type UserService interface {
 	//   ① 泄露警告 (geass 采用警告放行, 丢了等于这个检查不存在)
 	//   ② 重签的新 token (改密吊销全部会话含当前, 丢了用户下一次请求就掉线)
 	UpdatePassword(ctx context.Context, req PasswordChangeInput) (localauth.ChangeOutcome, error)
-	GrantPermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error
-	RevokePermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error
 	// ListPermissions 供 gateway 门禁调用。⭐ 空集是正常返回。
 	ListPermissions(ctx context.Context, userID binuuid.ID) ([]string, error)
 	// ListPermissionsBatch 批量版, 供列表接口避免 N+1。
@@ -116,9 +114,8 @@ type UserService interface {
 	ForgotPassword(ctx context.Context, email, clientIP string) error
 	ResetPassword(ctx context.Context, email, code, newPwd string) (localauth.PasswordAdvice, error)
 
-	// admin
+	// 管理端的用户列表; 其余管理操作见 AccountAdminService
 	ListUsers(ctx context.Context, callerUserID binuuid.ID, page, pageSize int, statusFilter string) (*UserPage, error)
-	BanUser(ctx context.Context, callerUserID, targetUserID binuuid.ID, status string) error
 }
 
 type userService struct {
@@ -126,16 +123,11 @@ type userService struct {
 	// passwordGuard 编排改密/首次设密 (§18 ⑤⑥)。
 	// ⚠️ 必填 —— 缺了它 UpdatePassword 直接报错, ⛔ 不退回旧实现。
 	passwordGuard *localauth.PasswordGuard
-	// revocation 让封禁/强制登出对【已签发的 access token】立即生效。
-	// ⚠️ nil 表示不启用 —— 退化成等 access TTL 到期。
-	revocation *localauth.RevocationChecker
 	// recovery / emailChange 批次四的两条编排 (进模块)。
 	recovery    *localauth.RecoveryGuard
 	emailChange *localauth.EmailChangeGuard
-	cache       cache.Cache
-	permRepo    repository.PermissionRepository
+	*permissionCache
 	userRepo    repository.UserRepository
-	sessionRepo repository.SessionRepository
 	settingRepo repository.SettingRepository
 	statsRepo   repository.StatsRepository
 	loginRepo   repository.LoginRepository
@@ -144,7 +136,6 @@ type userService struct {
 // NewUserService 工厂构造。
 func NewUserService(
 	userRepo repository.UserRepository,
-	sessionRepo repository.SessionRepository,
 	settingRepo repository.SettingRepository,
 	statsRepo repository.StatsRepository,
 	loginRepo repository.LoginRepository,
@@ -152,21 +143,18 @@ func NewUserService(
 	permCache cache.Cache,
 	sessions *localauth.SessionGuard,
 	passwordGuard *localauth.PasswordGuard,
-	revocation *localauth.RevocationChecker,
 	recovery *localauth.RecoveryGuard,
 	emailChange *localauth.EmailChangeGuard,
 ) UserService {
 	return &userService{
+		permissionCache: &permissionCache{repo: permRepo, cache: permCache},
+
 		userRepo:      userRepo,
-		sessionRepo:   sessionRepo,
 		settingRepo:   settingRepo,
 		statsRepo:     statsRepo,
 		loginRepo:     loginRepo,
-		permRepo:      permRepo,
-		cache:         permCache,
 		sessions:      sessions,
 		passwordGuard: passwordGuard,
-		revocation:    revocation,
 		recovery:      recovery,
 		emailChange:   emailChange,
 	}
@@ -175,23 +163,13 @@ func NewUserService(
 // ============ 基础信息 ============
 
 func (s *userService) GetInfo(ctx context.Context, userID binuuid.ID) (*model.User, error) {
-	user, err := s.userRepo.GetByID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if user == nil {
-		return nil, ErrUserNotFound
-	}
-	return user, nil
+	return s.userRepo.GetByID(ctx, userID)
 }
 
 func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email string) (*model.User, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
-	}
-	if user == nil {
-		return nil, ErrUserNotFound
 	}
 
 	// ⛔ email 不能从这里改 —— 见 ErrEmailChangeRequiresVerification。
@@ -202,7 +180,7 @@ func (s *userService) Update(ctx context.Context, userID binuuid.ID, name, email
 		return nil, ErrEmailChangeRequiresVerification
 	}
 
-	if err := s.userRepo.UpdateInfo(ctx, userID, name, email); err != nil {
+	if err := s.userRepo.UpdateInfo(ctx, userID, name); err != nil {
 		return nil, err
 	}
 
@@ -256,61 +234,6 @@ func (s *userService) UpdatePassword(
 	})
 }
 
-// GrantPermission 授予目标用户一条权限。需要 user:manage。
-//
-// ⛔ 权限值必须是【已知常量之一】—— 不接受任意字符串。
-// 允许任意字符串意味着一个打错的权限会安静地存进去、永远不命中任何门禁,
-// 而管理员会以为自己授过了。⚠️ 这与"不做部分通配"同源: 都是把
-// "看起来生效了但其实没有"这个状态消掉。
-func (s *userService) GrantPermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error {
-	if err := s.requireAdmin(ctx, callerUserID); err != nil {
-		return err
-	}
-	if !isKnownPermission(permission) {
-		return ErrInvalidPermission
-	}
-	target, err := s.userRepo.GetByID(ctx, targetUserID)
-	if err != nil {
-		return err
-	}
-	if target == nil {
-		return ErrUserNotFound
-	}
-	if err := s.permRepo.Grant(ctx, targetUserID, permission, &callerUserID); err != nil {
-		return err
-	}
-	s.invalidatePermissions(ctx, targetUserID)
-	return nil
-}
-
-// RevokePermission 撤销一条权限。
-//
-// ⭐ 立即生效 —— 权限不在 token 里, 所以不需要吊销会话 (§22.4 决定④)。
-// ⚠️ 但缓存必须同步失效, 否则"立即"就退化成"缓存 TTL 之内"。
-func (s *userService) RevokePermission(ctx context.Context, callerUserID, targetUserID binuuid.ID, permission string) error {
-	if err := s.requireAdmin(ctx, callerUserID); err != nil {
-		return err
-	}
-	if err := s.permRepo.Revoke(ctx, targetUserID, permission); err != nil {
-		return err
-	}
-	// ⭐ 撤销后立刻失效 —— 这一步是"改权限即时生效"的全部依据。
-	s.invalidatePermissions(ctx, targetUserID)
-	return nil
-}
-
-// isKnownPermission 报告是不是本应用认识的权限值。
-//
-// ⚠️ 白名单而非"非空即可" —— 见 GrantPermission 的注释。
-func isKnownPermission(p string) bool {
-	switch p {
-	case model.PermContentAdult, model.PermContentManage, model.PermUserManage, model.PermAll:
-		return true
-	default:
-		return false
-	}
-}
-
 // ============ Session ============
 
 // ListSessions 列出该用户的有效会话。
@@ -352,11 +275,11 @@ func (s *userService) RevokeOtherSessions(ctx context.Context, userID binuuid.ID
 // ============ 偏好 ============
 
 func (s *userService) GetSettings(ctx context.Context, userID binuuid.ID) (*model.Setting, error) {
-	setting, err := s.settingRepo.GetByUserID(ctx, userID)
+	setting, saved, err := s.settingRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	if setting == nil {
+	if !saved {
 		// lazy: 返默认值, 不强制 insert
 		return model.DefaultSetting(userID), nil
 	}
@@ -368,17 +291,24 @@ func (s *userService) UpdateSettings(ctx context.Context, userID binuuid.ID, in 
 	if err := s.settingRepo.Upsert(ctx, in); err != nil {
 		return nil, err
 	}
-	return s.settingRepo.GetByUserID(ctx, userID)
+	setting, saved, err := s.settingRepo.FindByUserID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !saved {
+		return nil, errors.New("偏好写入后读不到")
+	}
+	return setting, nil
 }
 
 // ============ 统计 & 审计 ============
 
 func (s *userService) GetStats(ctx context.Context, userID binuuid.ID) (*model.Stats, error) {
-	stats, err := s.statsRepo.GetByUserID(ctx, userID)
+	stats, found, err := s.statsRepo.FindByUserID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
-	if stats == nil {
+	if !found {
 		return model.DefaultStats(userID), nil
 	}
 	return stats, nil
@@ -412,28 +342,6 @@ func (s *userService) ListLoginHistory(ctx context.Context, userID binuuid.ID, p
 
 // ============ 内部辅助 ============
 
-// requireAdmin 检查 caller 是否具备人员管理权限。
-//
-// ⚠️ 这是【纵深防御的第二道】—— gateway 已经按权限门禁过一次。
-// 保留它的理由: 门禁是按 URL 前缀配置的, 而配置会漏; 这一道按实际权限判,
-// 漏不掉。
-//
-// ⛔ 读权限失败时【返回错误而不是拒绝也不是放行】:
-//   - 当成"没有权限"会让一次 DB 故障看起来像一次越权尝试, 掩盖真实故障
-//   - 当成"有权限"就是灾难
-//
-// 让错误如实冒泡, 由调用方决定怎么呈现。
-func (s *userService) requireAdmin(ctx context.Context, callerUserID binuuid.ID) error {
-	perms, err := s.cachedPermissions(ctx, callerUserID)
-	if err != nil {
-		return err
-	}
-	if !model.NewSet(perms).Has(model.PermUserManage) {
-		return ErrNotAdmin
-	}
-	return nil
-}
-
 // ListPermissions 返回用户的权限集。供 gateway 门禁与 User 视图使用。
 //
 // ⭐ 空集是【正常返回】而不是错误 —— 普通注册用户就没有任何权限 (§22.4)。
@@ -444,7 +352,7 @@ func (s *userService) ListPermissions(ctx context.Context, userID binuuid.ID) ([
 
 // ListPermissionsBatch 批量取权限。⭐ 结果里没有的用户即空集。
 func (s *userService) ListPermissionsBatch(ctx context.Context, userIDs []binuuid.ID) (map[string][]string, error) {
-	return s.permRepo.ListByUserIDs(ctx, userIDs)
+	return s.repo.ListByUserIDs(ctx, userIDs)
 }
 
 // AuthContext 见接口注释。
@@ -458,11 +366,11 @@ func (s *userService) AuthContext(ctx context.Context, userID binuuid.ID) ([]str
 		return nil, false, err
 	}
 	u, err := s.userRepo.GetByID(ctx, userID)
+	if errors.Is(err, ErrUserNotFound) {
+		return perms, false, nil
+	}
 	if err != nil {
 		return nil, false, err
-	}
-	if u == nil {
-		return perms, false, nil
 	}
 	return perms, u.Status.CanLogin(), nil
 }

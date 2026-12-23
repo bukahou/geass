@@ -56,7 +56,15 @@
     "retry": "重试",
     "failedHint": "检查网络后再试一次。",
     "prev": "往前",
-    "next": "往后"
+    "next": "往后",
+    "missing": {
+      "types": "{types}没取到",
+      "items": "有 {n} 部没取到",
+      "actresses": "主演没取到",
+      "collections": "有 {n} 个片单没取到",
+      "unspecified": "有一部分内容暂时没取到",
+      "still": "还是没取到，稍后再试。"
+    }
   },
   "auth": {
     "akasha": "第三方账号登录",
@@ -104,8 +112,7 @@
       "collections": "片单",
       "diary": "日记",
       "profile": "个人信息",
-      "sessions": "登录设备",
-      "users": "人员管理"
+      "sessions": "登录设备"
     },
     "filterAll": "全部",
     "loading": "加载中…",
@@ -145,10 +152,10 @@
       "heroSub": "{y} 年 {m} 月看了 {titles} 部、{episodes} 集"
     },
     "perm": {
-      "all": "超级管理员（全部权限）",
-      "content:adult": "成人内容",
+      "all": "全部权限",
+      "content:adult": "私密内容",
       "content:manage": "内容管理",
-      "user:manage": "人员管理"
+      "user:manage": "管理员"
     },
     "status": {
       "active": "正常",
@@ -190,42 +197,6 @@
     "remove": "移出",
     "removedFromCollection": "已从片单移出「{title}」",
     "removeFailed": "没有移出成功，请再试一次。",
-    "users": {
-      "title": "人员管理",
-      "forbidden": "需要「人员管理」权限。",
-      "count": "{n} 个账号",
-      "bannedCount": "{n} 个封禁",
-      "allActive": "全部正常",
-      "account": "账号",
-      "status": "状态",
-      "perm": {
-        "content:adult": "成人内容",
-        "content:manage": "内容管理",
-        "user:manage": "人员管理"
-      },
-      "granted": "已授予「{perm}」",
-      "revoked": "已撤销「{perm}」",
-      "failed": "没有成功，请再试一次。",
-      "banned": "已封禁 —— 对方会立刻无法登录",
-      "unbanned": "已解封",
-      "you": "你",
-      "all": "全部",
-      "unnamed": "（未命名）",
-      "federated": "akasha 登录",
-      "password": "密码登录",
-      "lastLogin": "最近登录 {when}",
-      "neverLoggedIn": "从未登录",
-      "on": "有",
-      "off": "无",
-      "confirmBan": "确认封禁？",
-      "confirmGrant": "确认授予？",
-      "unban": "解封",
-      "noteSelf": "你自己那一行没有开关 —— 权限与状态要另一个管理员来改。",
-      "noteManager": "持「人员管理」的账号不在这里改状态 —— 要停用对方，先撤掉对方的「人员管理」再封号。",
-      "noteStar": "标着「全部」的账号持有全部权限，权限不在界面上授予或撤销。",
-      "ban": "封禁",
-      "countShort": "{n} 人"
-    },
     "unknownDay": "日期未知",
     "collectionsReadonly": "片单的新建、改名和加入在 App 里做；网页上可以查看，也可以把作品移出手建的片单。",
     "auto": "自动",
@@ -744,6 +715,9 @@
     "public": "公开片库",
     "private": "私密空间",
     "failed": "搜索没有成功，请再试一次。",
+    "tooFast": "搜得太快了",
+    "tooFastHint": "过几秒再试。",
+    "tooFastKept": "过几秒再试。下面还是「{q}」的结果。",
     "actresses": "主演",
     "emptyPrivate": "私密空间里没有找到「{q}」。换个词，或者按主演、系列去翻。"
   },

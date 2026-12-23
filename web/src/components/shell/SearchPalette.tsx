@@ -12,7 +12,8 @@
  * ⭐ 没输入时给几个去处 (公开: 动画 / 电影 / 剧集 / 音乐; 私密: 私密各类, 带数量); 没结果一句话。
  * ⭐ 私密域的结果最上面多一组「主演」(后端给的命中, 见 search/ActressHits)。
  * ⭐ 每组只放一行, 「全部 N 个 ›」去完整的搜索页 (单类无限滚动)。回车也去那里。
- * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应不覆盖新结果。契约: q 长度 1–100, 超出的截断。
+ * ⚠️ 输入停 300ms 才搜 (防抖); 迟到的旧响应不覆盖新结果。只收前 100 个字 (契约上限 200), 超出的截断。
+ * ⚠️ 搜得太快被后端拦下 (429): 说清楚、留着上一次的结果, 不自动重试 (search/SearchTooFast)。
  * ⚠️ 关闭: Esc / 点空白处 / 跳转之后。打开时页面不滚动。
  */
 import Link from "next/link";
@@ -21,11 +22,14 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { searchAll } from "@/api/v2/generated/search/search";
-import type { ActressCount, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
-import { Seg, useMediaTypeLabel } from "@/components/desk";
+import type { ContentDomain } from "@/api/v2/generated/model";
+import { MissingNote, Seg, useMediaTypeLabel } from "@/components/desk";
 import { PRIVATE_TYPE_NAV } from "@/components/private/shell/privateNav";
+import { isTooManyRequests } from "@/api/core/error";
 import { ActressHits } from "@/components/search/ActressHits";
 import { PER_ROW, ResultCards, perRowOf } from "@/components/search/ResultCards";
+import { SearchTooFast } from "@/components/search/SearchTooFast";
+import { foundOf, mergeFound, typesToRetry, type Found } from "@/components/search/foundGroups";
 import { useAuthStore } from "@/store/authStore";
 import { CONTENT_NAV } from "./nav";
 import { PERM_ADULT, searchPageHref } from "./routes";
@@ -36,7 +40,8 @@ import s from "./SearchPalette.module.css";
 
 const MAX_Q = 100;
 
-type Result = { status: "idle" } | { status: "loading" } | { status: "loaded"; groups: SearchGroup[]; actresses?: ActressCount[] } | { status: "failed" };
+type Loaded = Found & { status: "loaded"; domain: ContentDomain };
+type Result = { status: "idle" } | { status: "loading" } | Loaded | { status: "failed" } | { status: "tooFast" };
 
 export function SearchPalette() {
   const open = useSearchUi((st) => st.open);
@@ -58,8 +63,13 @@ function Panel() {
   const [q, setQ] = useState("");
   // 结果记着是哪个领域、哪个词的: 换了而新结果还没到 = 正在搜 (不必在 effect 里同步改状态)
   const [answer, setAnswer] = useState<{ key: string; result: Result } | null>(null);
-  const askKey = `${domain}\u0000${q}`;
+  // 搜得太快被拦时点「重试」= 同一个词再问一次
+  const [attempt, setAttempt] = useState(0);
+  const askKey = `${domain}\u0000${q}\u0000${attempt}`;
   const result: Result = !q ? { status: "idle" } : answer?.key === askKey ? answer.result : { status: "loading" };
+  // 最近一次搜到的: 下一次被拦时接着显示它, 不清空
+  const [latest, setLatest] = useState<Loaded | null>(null);
+  const shown = result.status === "loaded" ? result : result.status === "tooFast" && latest?.domain === domain ? latest : null;
   const input = useRef<HTMLInputElement>(null);
   const opened = useRef(pathname);
 
@@ -92,15 +102,32 @@ function Panel() {
   useEffect(() => {
     if (!q) return;
     let stale = false;
-    const key = `${domain}\u0000${q}`;
     searchAll({ q, domain, limit: PER_ROW.poster }).then(
-      (r) => !stale && setAnswer({ key, result: { status: "loaded", groups: (r?.groups ?? []).filter((g) => g.items.length > 0), actresses: r?.actresses } }),
-      () => !stale && setAnswer({ key, result: { status: "failed" } }),
+      (r) => {
+        if (stale) return;
+        const loaded: Loaded = { status: "loaded", domain, ...foundOf(q, r) };
+        setLatest(loaded.groups.length > 0 || loaded.actresses?.length ? loaded : null);
+        setAnswer({ key: askKey, result: loaded });
+      },
+      (e) => !stale && setAnswer({ key: askKey, result: { status: isTooManyRequests(e) ? "tooFast" : "failed" } }),
     );
     return () => {
       stale = true;
     };
-  }, [q, domain]);
+  }, [q, domain, askKey]);
+
+  // 只重搜没搜成的那几类, 已经列出来的不动
+  const retryMissing = async (now: Loaded) => {
+    try {
+      const r = await searchAll({ q: now.q, domain: now.domain, types: typesToRetry(now.missing ?? []), limit: PER_ROW.poster });
+      const next: Loaded = { ...now, ...mergeFound(now, foundOf(now.q, r)) };
+      setLatest(next);
+      setAnswer((cur) => (cur?.result === now ? { ...cur, result: next } : cur));
+      return next;
+    } catch {
+      return null;
+    }
+  };
 
   const submit = () => {
     const v = draft.trim().slice(0, MAX_Q);
@@ -150,24 +177,26 @@ function Panel() {
           {result.status === "idle" && <Shortcuts domain={domain} onPick={close} />}
           {result.status === "loading" && <p className={s.empty}>{t("searching")}</p>}
           {result.status === "failed" && <p className={s.empty}>{t("failed")}</p>}
+          {result.status === "tooFast" && <SearchTooFast onRetry={() => setAttempt((n) => n + 1)} keptQ={shown?.q} />}
           {result.status === "loaded" && result.groups.length === 0 && !result.actresses?.length && <p className={s.empty}>{t(domain === "private" ? "emptyPrivate" : "empty", { q })}</p>}
-          {result.status === "loaded" && <ActressHits items={result.actresses} onPick={close} className={s.group} headClass={s.gh} />}
-          {result.status === "loaded" &&
-            result.groups.map((g) => {
-              const shown = g.mediaType === "song" ? g.items : g.items.slice(0, perRowOf(g.mediaType));
+          {result.status === "loaded" && <MissingNote parts={result.missing} onRetry={() => retryMissing(result)} />}
+          {shown && <ActressHits items={shown.actresses} onPick={close} className={s.group} headClass={s.gh} />}
+          {shown &&
+            shown.groups.map((g) => {
+              const cards = g.mediaType === "song" ? g.items : g.items.slice(0, perRowOf(g.mediaType));
               return (
                 <section key={g.mediaType} className={s.group}>
                   <div className={s.gh}>
                     {typeLabel(g.mediaType)}
                     <span>{g.total}</span>
-                    {g.total > shown.length && (
-                      <Link href={searchPageHref(domain, q, g.mediaType)} onClick={close}>
+                    {g.total > cards.length && (
+                      <Link href={searchPageHref(domain, shown.q, g.mediaType)} onClick={close}>
                         {t("allN", { n: g.total })}
                         <ChevronRight aria-hidden />
                       </Link>
                     )}
                   </div>
-                  <ResultCards cards={shown} mediaType={g.mediaType} dense onPick={close} />
+                  <ResultCards cards={cards} mediaType={g.mediaType} dense onPick={close} />
                 </section>
               );
             })}

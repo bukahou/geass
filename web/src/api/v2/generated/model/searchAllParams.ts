@@ -14,8 +14,9 @@ import type { DomainParameter } from './domainParameter';
 
 export type SearchAllParams = {
   /**
+   * 关键词; 超过 maxLength ⇒ 400
    * @minLength 1
-   * @maxLength 100
+   * @maxLength 200
    */
   q: string;
   /** public = 视频与音乐; private = 成人类型 */

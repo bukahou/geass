@@ -21,6 +21,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Geass",
   description: "Geass —— 我的片库",
+  // 不让搜索引擎收录: 与响应头 X-Robots-Tag (next.config.ts) 同一个意思, 给只读页面源码的爬虫
+  robots: { index: false, follow: false },
   // 标签页 / 主屏幕图标走 Next.js 文件约定: app/icon1.svg + icon2.png + apple-icon.png (⚠️ 同名 icon.svg + icon.png 会撞: /icon.svg 返回 PNG, 所以用数字后缀)
   // (由 config 仓 branding/generate.py 生成), ⛔ 不在这里另指一份
   // 构建 commit → <meta name="build" content="<sha7>">: 线上核对「跑的是哪个版本」用 (CI 经 Dockerfile ARG 传入; 本地 build 为 "dev")

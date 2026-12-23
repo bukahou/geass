@@ -16,6 +16,8 @@ import (
 
 // typeOrder 片库表的行序, 与主站导航一致。⛔ 不表达哪一类是私密 —— 那只看 shared.IsAdultType。
 // 不在表里的类型排在最后。
+//
+//mediatype:except song -- 歌曲是专辑里的一首, 后台不单独列
 var typeOrder = []api.MediaType{
 	api.MediaTypeAnime, api.MediaTypeMovie, api.MediaTypeDrama, api.MediaTypeAlbum,
 	api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
@@ -48,6 +50,7 @@ func toOverview(m *adminv1.GetOverviewResponse) (api.AdminOverview, error) {
 			WatchedDays: m.GetWatchedDays(), Days: days,
 		},
 		Library:         api.AdminLibrarySummary{Total: m.GetLibraryTotal(), AddedThisMonth: m.GetAddedThisMonth()},
+		Quality:         api.AdminQualityTodo{Short: toWorkTally(m.GetShortWorks()), Low: toWorkTally(m.GetLowQualityWorks())},
 		Gaps:            make([]api.AdminMetadataGap, 0, len(m.GetGaps())),
 		FailedLogins:    api.AdminFailedLogins{WindowDays: m.GetFailedLoginWindowDays(), Count: m.GetFailedLogins()},
 		RecentWatches:   toWatchedWorks(m.GetRecentWatches()),
@@ -146,7 +149,7 @@ func toWatchedWorks(works []*adminv1.WatchedWork) []api.AdminWatchedWork {
 		}
 		out = append(out, api.AdminWatchedWork{
 			MediaType: mt, MediaId: w.GetMediaId(), Private: shared.IsAdultType(mt), Title: w.Title, CoverUrl: w.GetCoverUrl(),
-			UserName: w.GetUserName(), Seconds: w.GetSeconds(), WatchedAt: w.GetLastStartedAt().AsTime(),
+			UserId: optUUID(w.GetUserId()), UserName: w.GetUserName(), Seconds: w.GetSeconds(), WatchedAt: w.GetLastStartedAt().AsTime(),
 		})
 	}
 	return out

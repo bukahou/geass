@@ -20,6 +20,9 @@ import (
 	"time"
 )
 
+// DefaultTTL 媒体查询缓存默认存多久 (GEASS_MEDIA_CACHE_TTL 没设时)。写缓存的 media 与说明「多久以后才更新」的 admin 共用。
+const DefaultTTL = 12 * time.Hour
+
 // Cache 是缓存读写契约。实现必须满足: 任何内部错误都自行吞掉并降级, 不向上抛。
 type Cache interface {
 	// Get 取值。未命中或出错均返回 hit=false —— 调用方一律回源。

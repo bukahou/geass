@@ -13,6 +13,10 @@
 export interface AdminShell {
   /** 全部作品数 (公开与私密) */
   worksTotal: number;
+  /** 账号数 */
+  accountsTotal: number;
+  /** 画质偏低、还没标的作品数 (同画质页 pending 一栏, 码率线用默认值) */
+  qualityPending: number;
   /** 作品搜索词最多几个字 */
   keywordMaxLength: number;
 }

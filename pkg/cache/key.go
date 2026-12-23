@@ -44,6 +44,16 @@ func OptsKey(resource, method string) string {
 	return PrefixOpts + strings.ToLower(resource) + ":" + strings.ToLower(method)
 }
 
+// resourceOf 一个选项 key 属于哪个资源 (OptsKey 的逆); 不是选项档的给空串。
+func resourceOf(key string) string {
+	rest, ok := strings.CutPrefix(key, PrefixOpts)
+	if !ok {
+		return ""
+	}
+	resource, _, _ := strings.Cut(rest, ":")
+	return resource
+}
+
 // OptsKeyArg 拼带一个字符串参数的选项 key (如 tag.ListByType 的 tagType)。
 func OptsKeyArg(resource, method, arg string) string {
 	return OptsKey(resource, method) + ":" + strings.ToLower(strings.TrimSpace(arg))

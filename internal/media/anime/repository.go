@@ -2,7 +2,6 @@ package anime
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/bukahou/geass/internal/media/shared"
@@ -13,13 +12,13 @@ import (
 // Repository 封装 anime 资源的所有数据访问 (主表 + 子表 + 关联表)。
 //
 // 设计约定:
-//   - 找不到记录时返回 (nil, nil), 不算错误 (Go 习惯, 由 service 层用 == nil 判断)。
+//   - 取一行时没有就返回 gorm.ErrRecordNotFound (由 api 层翻成 NotFound, 见 shared.LookupRPCError)。
 //   - 所有方法首参 ctx 用于 trace propagation 和取消传播。
 //   - 列表方法都同时返回 (items, total, err), 一次查询拿到分页 + 总数。
 //   - Tag 关联只返回 ID 列表 (ListTagIDsByAnimeID), 不返回 Tag struct,
 //     避免 anime 包跨子包持有 tag 概念 (跟 tag 包通过 ID 解耦)。
 type Repository interface {
-	// GetByID 取单条 anime。找不到返回 (nil, nil)。
+	// GetByID 取单条 anime。
 	GetByID(ctx context.Context, id int64) (*Anime, error)
 
 	// ListByIDs 批量取, 用于 gateway / history / favorite 拼装详情场景。
@@ -120,9 +119,6 @@ func (r *repository) GetByID(ctx context.Context, id int64) (*Anime, error) {
 	query := r.db.WithContext(ctx).Where("id = ?", id)
 	err := query.Take(&a).Error
 
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +379,7 @@ func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
 		Model(&Anime{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+	return query.UpdateColumns(shared.CounterStep("view_count", 1)).Error
 }
 
 func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
@@ -391,7 +387,7 @@ func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error
 		Model(&Anime{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+	return query.UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
 }
 
 func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
@@ -400,7 +396,7 @@ func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error
 		Model(&Anime{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+	return query.UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 (跨方法复用的分页模板) ============

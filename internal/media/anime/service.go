@@ -113,9 +113,6 @@ func (s *service) GetByID(ctx context.Context, id int64) (*AnimeDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	if a == nil {
-		return nil, nil
-	}
 	s.enrichCoverURL(a)
 
 	episodes, err := s.repo.ListEpisodesByAnimeID(ctx, id)
@@ -271,9 +268,6 @@ func (s *service) GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeVie
 	a, err := s.repo.GetByID(ctx, animeID)
 	if err != nil {
 		return nil, err
-	}
-	if a == nil {
-		return nil, nil
 	}
 
 	episodes, err := s.repo.ListEpisodesByAnimeID(ctx, animeID)

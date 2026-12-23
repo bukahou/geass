@@ -219,13 +219,13 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 	var user *model.User
 	lookup := func(ctx context.Context, username string) (string, bool, error) {
 		u, err := s.userRepo.GetByUsername(ctx, username)
-		if err != nil {
-			return "", false, err
-		}
-		if u == nil {
+		if errors.Is(err, ErrUserNotFound) {
 			// ⚠️ 查不到返回 found=false 而【不是】错误 —— 那是正常业务路径。
 			// 并入错误会让一次数据库故障在监控里长得跟"所有人都输错密码"一样。
 			return "", false, nil
+		}
+		if err != nil {
+			return "", false, err
 		}
 		user = u
 		// ⚠️ OIDC 账号 (password_hash 为 NULL) 返回空串是【刻意的】:
@@ -268,7 +268,7 @@ func (s *authService) Login(ctx context.Context, input LoginInput) (*LoginResult
 	// ⭐ CanLogin 是白名单, 将来新增任何状态都默认【不能】登录,
 	// 要放行必须显式去改它 —— 这正是 model.Status 那段注释的意思。
 	if !user.Status.CanLogin() {
-		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, "账号状态不允许登录: "+user.Status.String())
+		s.recordLoginAttempt(ctx, user.ID, input, model.LoginStatusFailed, loginRefusedReason(user.Status))
 		return nil, ErrUserBanned
 	}
 
@@ -412,7 +412,7 @@ func (s *authService) Logout(ctx context.Context, refreshToken string) error {
 // 预查【不做判定】: 查不到会话、账号不可用时照样交给轮换, 由它给出与以前相同的结果 (401 / 吊销)。
 // 剩下的提交后窗口在 localauth 内部 (轮换之后才复查账号状态), 以及「已提交但驱动报错」与回包丢失。
 func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent string) (*RefreshResult, error) {
-	prep, err := s.prepareRefresh(ctx, refreshToken)
+	prep, ready, err := s.prepareRefresh(ctx, refreshToken)
 	if err != nil {
 		return nil, err
 	}
@@ -423,7 +423,7 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 		return nil, refreshFailure(err)
 	}
 
-	if prep == nil || out.Session.ID != prep.sessionID || out.Session.UserID != prep.userID {
+	if !ready || out.Session.ID != prep.sessionID || out.Session.UserID != prep.userID {
 		// 契约上不会发生 (预查与轮换用同一组条件查同一张表); 发生了就是存储或编排出错。
 		// ⛔ 不交出预先签好的 access —— 它的 sid / userId 对不上这条会话。
 		// 轮换出的会话没人持有, 吊销它 (⭐ 脱离取消的 ctx: 调用方走了, 清理也得做完)。
@@ -433,7 +433,7 @@ func (s *authService) Refresh(ctx context.Context, refreshToken, userAgent strin
 			slog.WarnContext(ctx, "吊销对不上的会话失败", "session_id", out.Session.ID, "err", lerr)
 		}
 		slog.ErrorContext(ctx, "续期预查与轮换结果不一致",
-			"session_id", out.Session.ID, "prepared", prep != nil)
+			"session_id", out.Session.ID, "prepared", ready)
 		return nil, errors.New("续期预查与轮换结果不一致")
 	}
 
@@ -457,29 +457,29 @@ type preparedRefresh struct {
 
 // prepareRefresh 在轮换之前做完续期里会失败的读库与签发 (只读, 不写库)。
 //
-// 返回 (nil, nil) = 预查到的会话或账号不能续期 —— ⛔ 不在这里拒绝, 交给轮换判定:
+// ready = false: 预查到的会话或账号不能续期 (没有 access 可交) —— ⛔ 不在这里拒绝, 交给轮换判定:
 // 重放 / 已登出 / 过期的区分、被封账号吊销这条会话, 都只在 localauth 里有。
 // 返回 error = 基础设施故障 (对外 500), 此时没写过库。
-func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (*preparedRefresh, error) {
+func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (prep preparedRefresh, ready bool, err error) {
 	rec, found, err := s.sessionLookup.FindByHash(ctx, localauth.HashRefreshToken(refreshToken))
 	if err != nil {
-		return nil, fmt.Errorf("预查会话失败: %w", err)
+		return preparedRefresh{}, false, fmt.Errorf("预查会话失败: %w", err)
 	}
 	if !found {
-		return nil, nil
+		return preparedRefresh{}, false, nil
 	}
 	uid, err := binuuid.Parse(rec.UserID)
 	if err != nil {
-		return nil, fmt.Errorf("会话里的 user_id 非法: %w", err)
+		return preparedRefresh{}, false, fmt.Errorf("会话里的 user_id 非法: %w", err)
 	}
 	user, err := s.userRepo.GetByID(ctx, uid)
-	if err != nil {
-		return nil, fmt.Errorf("查询用户失败: %w", err)
+	if err != nil && !errors.Is(err, ErrUserNotFound) {
+		return preparedRefresh{}, false, fmt.Errorf("查询用户失败: %w", err)
 	}
-	if user == nil || !user.Status.CanLogin() {
+	if err != nil || !user.Status.CanLogin() {
 		// ⭐ 不签: 这次轮换必被拒 (同一个 CanLogin 判据), 签了也交不出去;
 		// 而 auth 不可用时去签只会把本该的 401 变成 500。
-		return nil, nil
+		return preparedRefresh{}, false, nil
 	}
 
 	claims := map[string]any{
@@ -490,9 +490,9 @@ func (s *authService) prepareRefresh(ctx context.Context, refreshToken string) (
 	}
 	access, err := s.signWithRetry(ctx, claims)
 	if err != nil {
-		return nil, fmt.Errorf("签发 access_token 失败: %w", err)
+		return preparedRefresh{}, false, fmt.Errorf("签发 access_token 失败: %w", err)
 	}
-	return &preparedRefresh{sessionID: rec.ID, userID: rec.UserID, access: access}, nil
+	return preparedRefresh{sessionID: rec.ID, userID: rec.UserID, access: access}, true, nil
 }
 
 // refreshFailure 把会话轮换的失败分成「令牌问题」(→ ErrInvalidRefreshToken, 对外 401) 与其它 (内部错误)。
