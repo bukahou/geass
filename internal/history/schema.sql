@@ -4,7 +4,7 @@
 --   - 一集一行: (user_id, media_type, media_id, episode) 唯一, 所有类型都一样,
 --     由唯一键 uk_history_user_media_episode 保证 (并发写同一集时, 后到的变成更新)
 --   - 单集资源与未带集号的请求 episode = 1
---   - ⚠️ episode 允许 NULL, 而唯一键不管 NULL: 写 NULL 就绕过了这条约束 (服务不会写 NULL)
+--   - episode 必须 NOT NULL: 唯一键不管 NULL, 允许 NULL 就能绕过「一集一行」
 --   - 写入语句在没有这个键的库上也能工作, 只是不防并发 (先加键还是先上代码都不会出错)
 --   - 作品级视图 (列表、作品进度) 取该作品 played_at 最近的那一行
 --
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `history` (
   `user_id` binary(16) NOT NULL,
   `media_type` enum('anime','av','ura_anime','threed','clip','album','drama','movie','voice') COLLATE utf8mb4_general_ci NOT NULL,
   `media_id` bigint NOT NULL,
-  `episode` int DEFAULT '1' COMMENT '集数/曲目',
+  `episode` int NOT NULL DEFAULT '1' COMMENT '集数/曲目',
   `watch_duration` int DEFAULT '0',
   `total_duration` int DEFAULT '0',
   `progress_percent` decimal(5,2) DEFAULT '0.00',
