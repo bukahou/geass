@@ -1,6 +1,10 @@
 package admin
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/bukahou/geass/internal/mediatype"
+)
 
 // workProfile 作品页与详情侧板要用的列: 副标题写什么、搜哪些列、资料里列哪些。
 // 每个注册类型一份 (workProfiles); 列名逐表照 information_schema 写, 落库测试会把每一列都查到。
@@ -40,80 +44,81 @@ func numberFact(label, col, unit string) workFact {
 	return workFact{Label: label, Expr: fmt.Sprintf("CAST(NULLIF(m.`%s`,0) AS CHAR)", col), Unit: unit}
 }
 
+//mediatype:except song -- 歌曲是专辑里的一首, 后台不单独列
 var workProfiles = map[string]workProfile{
-	"anime": {
+	mediatype.Anime: {
 		Byline: "studio", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"title_jp", "title_en", "studio", "director"},
 		Facts: []workFact{
-			fieldFact("anime", "title_jp"), fieldFact("anime", "title_en"), fieldFact("anime", "anime_type"),
-			fieldFact("anime", "studio"), fieldFact("anime", "director"), numberFact("集数", "total_episodes", "集"),
-			fieldFact("anime", "release_date"), fieldFact("anime", "season"), numberFact("站外评分", "rating", ""),
+			fieldFact(mediatype.Anime, "title_jp"), fieldFact(mediatype.Anime, "title_en"), fieldFact(mediatype.Anime, "anime_type"),
+			fieldFact(mediatype.Anime, "studio"), fieldFact(mediatype.Anime, "director"), numberFact("集数", "total_episodes", "集"),
+			fieldFact(mediatype.Anime, "release_date"), fieldFact(mediatype.Anime, "season"), numberFact("站外评分", "rating", ""),
 		},
 	},
-	"movie": {
+	mediatype.Movie: {
 		Byline: "director",
 		Search: []string{"title_original", "director", "writers", "actors"},
 		Facts: []workFact{
-			fieldFact("movie", "title_original"), fieldFact("movie", "tagline"), fieldFact("movie", "director"),
-			fieldFact("movie", "writers"), fieldFact("movie", "actors"), fieldFact("movie", "country"), fieldFact("movie", "language"),
-			numberFact("片长", "runtime", "分钟"), fieldFact("movie", "release_date"), numberFact("站外评分", "rating", ""),
+			fieldFact(mediatype.Movie, "title_original"), fieldFact(mediatype.Movie, "tagline"), fieldFact(mediatype.Movie, "director"),
+			fieldFact(mediatype.Movie, "writers"), fieldFact(mediatype.Movie, "actors"), fieldFact(mediatype.Movie, "country"), fieldFact(mediatype.Movie, "language"),
+			numberFact("片长", "runtime", "分钟"), fieldFact(mediatype.Movie, "release_date"), numberFact("站外评分", "rating", ""),
 		},
 	},
-	"drama": {
+	mediatype.Drama: {
 		Byline: "director", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"title_original", "director", "actors"},
 		Facts: []workFact{
-			fieldFact("drama", "title_original"), fieldFact("drama", "drama_type"), fieldFact("drama", "director"),
-			fieldFact("drama", "actors"), fieldFact("drama", "country"), numberFact("集数", "total_episodes", "集"),
-			fieldFact("drama", "release_date"), fieldFact("drama", "end_date"), numberFact("站外评分", "rating", ""),
+			fieldFact(mediatype.Drama, "title_original"), fieldFact(mediatype.Drama, "drama_type"), fieldFact(mediatype.Drama, "director"),
+			fieldFact(mediatype.Drama, "actors"), fieldFact(mediatype.Drama, "country"), numberFact("集数", "total_episodes", "集"),
+			fieldFact(mediatype.Drama, "release_date"), fieldFact(mediatype.Drama, "end_date"), numberFact("站外评分", "rating", ""),
 		},
 	},
-	"album": {
+	mediatype.Album: {
 		Byline: "artist_display", Count: "track_count", CountUnit: "首",
 		Search:      []string{"artist_display"},
 		SearchExtra: "EXISTS (SELECT 1 FROM music_artist artist WHERE artist.id = m.primary_artist_id AND " + ciText("artist.aliases") + " LIKE ?)",
 		Facts: []workFact{
-			textFact("歌手", "artist_display"), fieldFact("album", "album_type"), fieldFact("album", "category"),
-			numberFact("曲目", "track_count", "首"), fieldFact("album", "release_date"),
+			textFact("歌手", "artist_display"), fieldFact(mediatype.Album, "album_type"), fieldFact(mediatype.Album, "category"),
+			numberFact("曲目", "track_count", "首"), fieldFact(mediatype.Album, "release_date"),
 		},
 	},
-	"av": {
+	mediatype.AV: {
 		Byline: "actress", Code: "code",
 		Search: []string{"code", "dmm_cid", "title_en", "actress", "maker", "label", "series", "director"},
 		Facts: []workFact{
-			textFact("番号", "code"), fieldFact("av", "title_en"), fieldFact("av", "actress"), fieldFact("av", "maker"),
-			fieldFact("av", "label"), fieldFact("av", "series"), fieldFact("av", "director"), fieldFact("av", "release_date"),
+			textFact("番号", "code"), fieldFact(mediatype.AV, "title_en"), fieldFact(mediatype.AV, "actress"), fieldFact(mediatype.AV, "maker"),
+			fieldFact(mediatype.AV, "label"), fieldFact(mediatype.AV, "series"), fieldFact(mediatype.AV, "director"), fieldFact(mediatype.AV, "release_date"),
 		},
 	},
-	"ura_anime": {
+	mediatype.UraAnime: {
 		Byline: "maker",
 		Search: []string{"dmm_cid", "maker", "label", "series"},
 		Facts: []workFact{
-			fieldFact("ura_anime", "maker"), fieldFact("ura_anime", "label"), fieldFact("ura_anime", "series"), fieldFact("ura_anime", "volume"),
-			fieldFact("ura_anime", "release_date"), textFact("FANZA 编号", "dmm_cid"),
+			fieldFact(mediatype.UraAnime, "maker"), fieldFact(mediatype.UraAnime, "label"), fieldFact(mediatype.UraAnime, "series"), fieldFact(mediatype.UraAnime, "volume"),
+			fieldFact(mediatype.UraAnime, "release_date"), textFact("FANZA 编号", "dmm_cid"),
 		},
 	},
-	"threed": {
+	mediatype.Threed: {
 		Byline: "studio", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"dmm_cid", "studio", "series"},
 		Facts: []workFact{
-			fieldFact("threed", "studio"), fieldFact("threed", "series"), fieldFact("threed", "volume"), numberFact("集数", "total_episodes", "集"),
-			fieldFact("threed", "release_date"), textFact("FANZA 编号", "dmm_cid"),
+			fieldFact(mediatype.Threed, "studio"), fieldFact(mediatype.Threed, "series"), fieldFact(mediatype.Threed, "volume"), numberFact("集数", "total_episodes", "集"),
+			fieldFact(mediatype.Threed, "release_date"), textFact("FANZA 编号", "dmm_cid"),
 		},
 	},
-	"clip": {
+	mediatype.Clip: {
 		Byline: "maker", Count: "total_episodes", CountUnit: "集",
 		Search: []string{"maker", "actors"},
 		Facts: []workFact{
-			fieldFact("clip", "maker"), fieldFact("clip", "actors"), numberFact("集数", "total_episodes", "集"), fieldFact("clip", "release_date"),
+			fieldFact(mediatype.Clip, "maker"), fieldFact(mediatype.Clip, "actors"), numberFact("集数", "total_episodes", "集"), fieldFact(mediatype.Clip, "release_date"),
 		},
 	},
-	"voice": {
+	mediatype.Voice: {
 		Byline: "author",
 		Search: []string{"studio", "series", "author", "source_code"},
 		Facts: []workFact{
-			fieldFact("voice", "studio"), fieldFact("voice", "season"), fieldFact("voice", "series"), fieldFact("voice", "episode_no"),
-			fieldFact("voice", "author"), fieldFact("voice", "voice_type"),
+			fieldFact(mediatype.Voice, "studio"), fieldFact(mediatype.Voice, "season"), fieldFact(mediatype.Voice, "series"), fieldFact(mediatype.Voice, "episode_no"),
+			fieldFact(mediatype.Voice, "author"), fieldFact(mediatype.Voice, "voice_type"),
 		},
 	},
 }

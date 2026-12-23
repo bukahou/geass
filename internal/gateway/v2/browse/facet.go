@@ -89,6 +89,7 @@ func (h *Handler) fetchFacet(ctx context.Context, mt api.MediaType, f api.FacetF
 		return nil, errFacetUnsupported(mt, f)
 	}
 	m := h.media
+	//mediatype:except song -- 歌曲没有可跳的维度
 	switch {
 	// ---- anime ----
 	case mt == api.MediaTypeAnime && f == api.FacetFieldStudio:

@@ -11,6 +11,8 @@ import api "github.com/bukahou/geass/gen/openapi/v2"
 //
 // ⭐ 表与路由表的对应由 browse 包的测试守着: 表里每个组合 fetchFacet 都要真的去取数,
 // 表外的组合一律 400。加组合 = 改这里 + 在 fetchFacet 里加分支, 少一边测试就失败。
+//
+//mediatype:except song -- 歌曲没有可跳的维度
 var facetSupport = map[api.MediaType][]api.FacetField{
 	api.MediaTypeAnime:    {api.FacetFieldStudio, api.FacetFieldSeason, api.FacetFieldTag},
 	api.MediaTypeMovie:    {api.FacetFieldActor, api.FacetFieldDirector, api.FacetFieldCountry, api.FacetFieldTag},

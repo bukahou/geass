@@ -163,6 +163,10 @@ func run() int {
 		middleware.WithRevocationChecker(revocationChecker),
 		middleware.WithOptionalAuthPrefixes(cfg.RESTOptionalAuthPrefixList()),
 	)
+	if open := restAuthMW.OpenPrivatePaths(); len(open) > 0 {
+		slog.Error("私密内容的路径没有被权限前缀拦住, 没有权限也能看: 把它们补进 GEASS_GATEWAY_REST_ROLE_PREFIXES",
+			"event", "gateway.private_path_open", "paths", open)
+	}
 
 	// ---- 顶层 mux: 只有 /api/* (REST BFF) ----
 	//

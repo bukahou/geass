@@ -11,6 +11,8 @@ import (
 // privateFacetTotals 私密分类页头部那一句数的维度, 按显示顺序 (「111 位主演 · 72 家厂牌」)。
 //
 // ⭐ 每个组合都必须在 privateFacetDims 里; 个数经 facetValueCount (与 top-facets、筛选项的取值个数同一处) —— 测试逐个核对。
+//
+//mediatype:except anime drama movie album song voice -- 只有私密分类页头部有这句数; 音声页的头部由它自己的接口给
 var privateFacetTotals = map[api.MediaType][]api.FacetField{
 	api.MediaTypeAv:       {api.FacetFieldActress, api.FacetFieldMaker},
 	api.MediaTypeUraanime: {api.FacetFieldSeries, api.FacetFieldMaker},

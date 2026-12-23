@@ -13,7 +13,7 @@ import (
 
 // PermissionRepository 封装 user_permissions 表。
 //
-// ⚠️ 它【只读写事实】，不做任何判定 —— 判定在 model.Set 里，那是个纯值类型。
+// ⚠️ 它【只读写事实】，不做任何判定 —— 判定在 permission.Set 里，那是个纯值类型。
 // 分开的理由：判定可以被穷举单测，而存储要连库；混在一起会让
 // 「`content:adult` 该不该命中」这种问题变成一个需要数据库才能回答的问题。
 type PermissionRepository interface {

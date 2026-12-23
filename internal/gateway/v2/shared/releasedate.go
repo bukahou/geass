@@ -6,6 +6,8 @@ import api "github.com/bukahou/geass/gen/openapi/v2"
 // 各处以 ReleaseDateReliable 为准 (测试逐个核对)。
 //
 // clip: 入库时多数记成同一天 (实测一批 44 部同一个发行日), 按它排或按年筛等于按入库批次。
+//
+//mediatype:overrides -- 没写的类型发行日可靠
 var releaseDateUnreliable = map[api.MediaType]bool{
 	api.MediaTypeClip: true,
 }

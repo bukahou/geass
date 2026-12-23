@@ -34,6 +34,7 @@ func (h *Handler) ListRatedByType(ctx context.Context, req api.ListRatedByTypeRe
 // (空列表会让客户端以为"这一类没有作品")。/spotlight 的候选也从这里取。
 func (h *Handler) fetchRated(ctx context.Context, mt api.MediaType, page, size int32) ([]api.MediaCard, error) {
 	m := h.media
+	//mediatype:except album song av ura_anime threed clip voice -- 只有 anime / movie / drama 有评分
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{

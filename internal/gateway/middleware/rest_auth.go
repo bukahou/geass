@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/pkg/permission"
 	"github.com/bukahou/gokit/localauth"
 )
 
@@ -255,12 +256,12 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 
 			r.Header.Set(MetadataKeyPermissions, strings.Join(perms, ","))
 
-			set := permSet(perms)
-			if needAdult && !set(permContentAdult) {
+			held := permission.NewSet(perms)
+			if needAdult && !held.Has(permission.ContentAdult) {
 				m.deny(w, http.StatusForbidden, "permission_denied", "权限不足", false)
 				return
 			}
-			if needAdmin && !set(permUserManage) {
+			if needAdmin && !held.Has(permission.UserManage) {
 				m.deny(w, http.StatusForbidden, "permission_denied", "需要管理员权限", false)
 				return
 			}
@@ -337,37 +338,6 @@ func hasAnyPrefix(path string, prefixes []string) bool {
 		}
 	}
 	return false
-}
-
-// 本网关认识的权限值。
-//
-// ⛔ 不 import user 包 —— gateway 与 L1 服务互不 import 是本仓铁律。
-// ⚠️ 值必须与 user/model 的常量一致。对不上的后果分两种:
-// 拼成一个不存在的权限 = 永远拒绝(会被立刻发现); 拼成另一个恰好存在的
-// 权限 = 越权(不会被发现)。所以⛔不要"顺手"改这两个字符串。
-const (
-	permContentAdult = "content:adult"
-	permUserManage   = "user:manage"
-	permAll          = "*"
-)
-
-// permSet 返回一个判定函数。
-//
-// ⛔ 只支持精确匹配与单个 `*` —— 与 user/model.Set.Has 同一规则。
-// 部分通配匹配器是安全 bug 的产地: 它要正确处理分隔符边界、空段、转义,
-// 而每一个疏漏都是一次越权。
-func permSet(perms []string) func(string) bool {
-	m := make(map[string]struct{}, len(perms))
-	for _, p := range perms {
-		m[p] = struct{}{}
-	}
-	return func(want string) bool {
-		if _, ok := m[permAll]; ok {
-			return true
-		}
-		_, ok := m[want]
-		return ok
-	}
 }
 
 // legacyMetadataKeyRole 是已废弃的角色头。

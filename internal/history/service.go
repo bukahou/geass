@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -202,7 +203,7 @@ func latestPerEpisode(rows []*History) []*History {
 }
 
 func (s *service) GetAnimeEpisodeProgress(ctx context.Context, userID binuuid.ID, animeID int64, episode int32) (*HistoryView, error) {
-	h, err := s.repo.GetByUserMediaEpisode(ctx, userID, MediaTypeAnime, animeID, normalizeEpisode(episode))
+	h, err := s.repo.GetByUserMediaEpisode(ctx, userID, mediatype.Anime, animeID, normalizeEpisode(episode))
 	if err != nil {
 		return nil, asHistoryNotFound(err)
 	}

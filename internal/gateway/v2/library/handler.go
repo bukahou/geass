@@ -26,6 +26,7 @@ import (
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
+	"github.com/bukahou/geass/internal/mediatype"
 )
 
 // Handler 实现 v2 StrictServerInterface 的追番/片单子集。
@@ -120,56 +121,57 @@ func (h *Handler) fetchCards(ctx context.Context, downType string, ids []int64) 
 		}
 		return out
 	}
+	//mediatype:except song -- 片单不收歌曲
 	switch downType {
-	case "anime":
+	case mediatype.Anime:
 		r, err := m.Anime.ListByIDs(ctx, client.NewMediaRequest(ctx, &animev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromAnime(r.Msg.GetItems())), nil
-	case "drama":
+	case mediatype.Drama:
 		r, err := m.Drama.ListByIDs(ctx, client.NewMediaRequest(ctx, &dramav1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromDrama(r.Msg.GetItems())), nil
-	case "movie":
+	case mediatype.Movie:
 		r, err := m.Movie.ListByIDs(ctx, client.NewMediaRequest(ctx, &moviev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromMovie(r.Msg.GetItems())), nil
-	case "av":
+	case mediatype.AV:
 		r, err := m.Av.ListByIDs(ctx, client.NewMediaRequest(ctx, &avv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromAV(r.Msg.GetItems())), nil
-	case "ura_anime":
+	case mediatype.UraAnime:
 		r, err := m.UraAnime.ListByIDs(ctx, client.NewMediaRequest(ctx, &uraanimev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromUraAnime(r.Msg.GetItems())), nil
-	case "threed":
+	case mediatype.Threed:
 		r, err := m.Threed.ListByIDs(ctx, client.NewMediaRequest(ctx, &threedv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromThreed(r.Msg.GetItems())), nil
-	case "clip":
+	case mediatype.Clip:
 		r, err := m.Clip.ListByIDs(ctx, client.NewMediaRequest(ctx, &clipv1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromClip(r.Msg.GetItems())), nil
-	case "voice":
+	case mediatype.Voice:
 		r, err := m.Voice.ListByIDs(ctx, client.NewMediaRequest(ctx, &voicev1.ListByIDsRequest{Ids: ids}))
 		if err != nil {
 			return nil, err
 		}
 		return put(shared.CardsFromVoice(r.Msg.GetItems())), nil
-	case "album":
+	case mediatype.Album:
 		// ⭐ 2026-09-16 补上: 新表有 ListAlbumsByIDs 了, 片单里的专辑不再是空缺。
 		r, err := m.Music.ListAlbumsByIDs(ctx, client.NewMediaRequest(ctx, &musicv1.ListAlbumsByIDsRequest{Ids: ids}))
 		if err != nil {

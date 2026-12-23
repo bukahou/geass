@@ -9,6 +9,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -17,7 +18,7 @@ import (
 func progressRow(user binuuid.ID, mediaID int64, episode, watched, total int32) *History {
 	percent := float64(watched) / float64(total) * 100
 	return &History{
-		UserID: user, MediaType: MediaTypeAnime, MediaID: mediaID, Episode: episode,
+		UserID: user, MediaType: mediatype.Anime, MediaID: mediaID, Episode: episode,
 		WatchDuration: watched, TotalDuration: total,
 		ProgressPercent: percent, IsCompleted: percent >= IsCompletedThreshold,
 	}
@@ -60,14 +61,14 @@ func Test落库_撞键更新与按主键更新逐列一致(t *testing.T) {
 		setPlayedAt(t, db, user, byID, past)
 		setPlayedAt(t, db, user, byKey, past)
 		h := progressRow(user, byKey, 1, r.watched, r.total)
-		existing := historyRowsOf(t, db, user, MediaTypeAnime, byID)[1]
+		existing := historyRowsOf(t, db, user, mediatype.Anime, byID)[1]
 		if err := repo.UpdateProgressByID(ctx, existing.ID, r.watched, r.total, h.ProgressPercent, h.IsCompleted); err != nil {
 			t.Fatal(err)
 		}
 		if err := repo.InsertProgress(ctx, h); err != nil {
 			t.Fatal(err)
 		}
-		a, b := historyRowsOf(t, db, user, MediaTypeAnime, byID)[1], historyRowsOf(t, db, user, MediaTypeAnime, byKey)[1]
+		a, b := historyRowsOf(t, db, user, mediatype.Anime, byID)[1], historyRowsOf(t, db, user, mediatype.Anime, byKey)[1]
 		if a.WatchDuration != b.WatchDuration || a.TotalDuration != b.TotalDuration ||
 			a.ProgressPercent != b.ProgressPercent || a.IsCompleted != b.IsCompleted {
 			t.Errorf("%s: 按主键更新 %+v, 撞键更新 %+v", r.name, a, b)
@@ -93,10 +94,10 @@ func Test落库_开始播放撞键不动进度(t *testing.T) {
 	}
 	setPlayedAt(t, db, user, mediaID, time.Now().Add(-48*time.Hour))
 
-	if err := repo.InsertPlay(ctx, &History{UserID: user, MediaType: MediaTypeAnime, MediaID: mediaID, Episode: 1}); err != nil {
+	if err := repo.InsertPlay(ctx, &History{UserID: user, MediaType: mediatype.Anime, MediaID: mediaID, Episode: 1}); err != nil {
 		t.Fatal(err)
 	}
-	rows := historyRowsOf(t, db, user, MediaTypeAnime, mediaID)
+	rows := historyRowsOf(t, db, user, mediatype.Anime, mediaID)
 	got := rows[1]
 	if len(rows) != 1 || got.WatchDuration != 1390 || got.TotalDuration != 1400 || !got.IsCompleted || got.ProgressPercent < 99 {
 		t.Errorf("进度被动了: %+v", rows)
@@ -121,12 +122,12 @@ func Test落库_并发首次上报只有一行(t *testing.T) {
 		wg.Go(func() {
 			<-start
 			if i%4 == 0 {
-				if err := svc.RecordPlay(ctx, user, MediaTypeAnime, mediaID, 3); err != nil {
+				if err := svc.RecordPlay(ctx, user, mediatype.Anime, mediaID, 3); err != nil {
 					t.Errorf("开始播放: %v", err)
 				}
 				return
 			}
-			if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, mediaID, 3, int32(100+i), total); err != nil {
+			if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, mediaID, 3, int32(100+i), total); err != nil {
 				t.Errorf("上报: %v", err)
 			}
 		})
@@ -146,10 +147,10 @@ func Test落库_并发首次上报只有一行(t *testing.T) {
 		t.Errorf("这一行应是某一次上报的完整内容, 实际 %+v", got)
 	}
 
-	if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, mediaID, 3, 555, total); err != nil {
+	if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, mediaID, 3, 555, total); err != nil {
 		t.Fatal(err)
 	}
-	if got := historyRowsOf(t, db, user, MediaTypeAnime, mediaID)[3]; got.WatchDuration != 555 {
+	if got := historyRowsOf(t, db, user, mediatype.Anime, mediaID)[3]; got.WatchDuration != 555 {
 		t.Errorf("进度应是最后一次的 555, 实际 %d", got.WatchDuration)
 	}
 }
@@ -164,13 +165,13 @@ func Test落库_撞键只认同一集(t *testing.T) {
 	base := progressRow(one, mediaID, 1, 100, 1000)
 	otherEpisode, otherMedia := progressRow(one, mediaID, 2, 200, 1000), progressRow(one, mediaID+1, 1, 300, 1000)
 	otherType, otherUser := progressRow(one, mediaID, 1, 400, 1000), progressRow(two, mediaID, 1, 500, 1000)
-	otherType.MediaType = MediaTypeMovie
+	otherType.MediaType = mediatype.Movie
 	for _, h := range []*History{base, otherEpisode, otherMedia, otherType, otherUser} {
 		if err := repo.InsertProgress(ctx, h); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := historyRowsOf(t, db, one, MediaTypeAnime, mediaID); len(got) != 2 || got[1].WatchDuration != 100 || got[2].WatchDuration != 200 {
+	if got := historyRowsOf(t, db, one, mediatype.Anime, mediaID); len(got) != 2 || got[1].WatchDuration != 100 || got[2].WatchDuration != 200 {
 		t.Errorf("同一部的两集应各自保存, 实际 %+v", got)
 	}
 	for _, c := range []struct {
@@ -178,7 +179,7 @@ func Test落库_撞键只认同一集(t *testing.T) {
 		media   string
 		mediaID int64
 		want    int32
-	}{{one, MediaTypeAnime, mediaID + 1, 300}, {one, MediaTypeMovie, mediaID, 400}, {two, MediaTypeAnime, mediaID, 500}} {
+	}{{one, mediatype.Anime, mediaID + 1, 300}, {one, mediatype.Movie, mediaID, 400}, {two, mediatype.Anime, mediaID, 500}} {
 		if got := historyRowsOf(t, db, c.user, c.media, c.mediaID)[1].WatchDuration; got != c.want {
 			t.Errorf("%s/%d 的进度 = %d, 期望 %d", c.media, c.mediaID, got, c.want)
 		}
@@ -193,14 +194,14 @@ func Test落库_没有唯一键时照常工作(t *testing.T) {
 	user := newHistoryTestUser(t, db)
 	const mediaID = 990141
 	for _, report := range [][2]int32{{1, 100}, {1, 110}, {2, 20}, {1, 120}} {
-		if err := svc.RecordPlay(ctx, user, MediaTypeAnime, mediaID, report[0]); err != nil {
+		if err := svc.RecordPlay(ctx, user, mediatype.Anime, mediaID, report[0]); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := svc.UpdateProgress(ctx, user, MediaTypeAnime, mediaID, report[0], report[1], 1000); err != nil {
+		if _, err := svc.UpdateProgress(ctx, user, mediatype.Anime, mediaID, report[0], report[1], 1000); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rows := historyRowsOf(t, db, user, MediaTypeAnime, mediaID)
+	rows := historyRowsOf(t, db, user, mediatype.Anime, mediaID)
 	if len(rows) != 2 || rows[1].WatchDuration != 120 || rows[2].WatchDuration != 20 {
 		t.Errorf("应是第 1 集 120 秒、第 2 集 20 秒共 2 行, 实际 %+v", rows)
 	}

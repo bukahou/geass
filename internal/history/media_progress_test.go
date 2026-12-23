@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -31,20 +32,20 @@ func Test各卷进度_每部取最近一行且只给有记录的(t *testing.T) {
 	api := NewAPI(svc)
 	me, other := mustUser(t), mustUser(t)
 
-	if _, err := svc.UpdateProgress(ctx, me, MediaTypeUraAnime, 11, 1, 1500, 1600); err != nil { // 看完
+	if _, err := svc.UpdateProgress(ctx, me, mediatype.UraAnime, 11, 1, 1500, 1600); err != nil { // 看完
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, me, MediaTypeUraAnime, 12, 1, 100, 1600); err != nil {
+	if _, err := svc.UpdateProgress(ctx, me, mediatype.UraAnime, 12, 1, 100, 1600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, me, MediaTypeUraAnime, 12, 1, 700, 1600); err != nil { // 同一卷后来的进度
+	if _, err := svc.UpdateProgress(ctx, me, mediatype.UraAnime, 12, 1, 700, 1600); err != nil { // 同一卷后来的进度
 		t.Fatal(err)
 	}
-	if _, err := svc.UpdateProgress(ctx, other, MediaTypeUraAnime, 13, 1, 50, 1600); err != nil { // 别人看的
+	if _, err := svc.UpdateProgress(ctx, other, mediatype.UraAnime, 13, 1, 50, 1600); err != nil { // 别人看的
 		t.Fatal(err)
 	}
 
-	got, err := listProgressAPI(t, api, me, MediaTypeUraAnime, 13, 12, 11, 12, 14)
+	got, err := listProgressAPI(t, api, me, mediatype.UraAnime, 13, 12, 11, 12, 14)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func Test各卷进度_边界(t *testing.T) {
 	if err != nil || got.GetTrackable() || len(got.GetItems()) != 0 {
 		t.Errorf("专辑没有进度: 应 trackable=false 且不报错, 实际 %+v %v", got, err)
 	}
-	got, err = listProgressAPI(t, api, me, MediaTypeUraAnime)
+	got, err = listProgressAPI(t, api, me, mediatype.UraAnime)
 	if err != nil || !got.GetTrackable() || len(got.GetItems()) != 0 {
 		t.Errorf("不给 id: 应是空结果, 实际 %+v %v", got, err)
 	}
@@ -80,10 +81,10 @@ func Test各卷进度_边界(t *testing.T) {
 	for i := range many {
 		many[i] = int64(i + 1)
 	}
-	if _, err := listProgressAPI(t, api, me, MediaTypeUraAnime, many...); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := listProgressAPI(t, api, me, mediatype.UraAnime, many...); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("超过 %d 个应 invalid_argument, 实际 %v", listProgressMax, err)
 	}
-	if _, err := listProgressAPI(t, api, me, MediaTypeUraAnime, 1, 0); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := listProgressAPI(t, api, me, mediatype.UraAnime, 1, 0); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("id 为 0 应 invalid_argument, 实际 %v", err)
 	}
 }

@@ -4,18 +4,23 @@ import (
 	"context"
 
 	api "github.com/bukahou/geass/gen/openapi/v2"
+	"github.com/bukahou/geass/internal/mediatype"
 )
 
 // ===== 内容领域 (公开 / 私密) =====
 //
 // ⭐ 2026-10-11 用户裁定: 公开与私密分开; 哪个类型属于哪个领域【只由服务端决定】,
-// 判据就是 adultTypes 这一张表 (与 browse / detail / search 同一处)。⭐ 不传 domain = 只有公开。
+// 判据是 IsAdultType (与 browse / detail / search 同一处)。⭐ 不传 domain = 只有公开。
 
 // allMediaTypes 全部类型 (固定顺序) —— 领域 = 其中 IsAdultType 为真 / 为假的那一半。
-var allMediaTypes = []api.MediaType{
-	api.MediaTypeAnime, api.MediaTypeDrama, api.MediaTypeMovie, api.MediaTypeAlbum, api.MediaTypeSong,
-	api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
-}
+var allMediaTypes = func() []api.MediaType {
+	kinds := mediatype.All()
+	out := make([]api.MediaType, len(kinds))
+	for i, k := range kinds {
+		out[i] = api.MediaType(k.PublicName)
+	}
+	return out
+}()
 
 // MeTypeFilter 「我的」系列列表 (历史 / 收藏 / 在追 / 更新) 传给下游的类型过滤:
 // 二者只有一个非空 —— Single = 点名查一类; Set = 整个领域 (下游会忽略它不存的类型)。

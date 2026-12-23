@@ -916,6 +916,30 @@ func (e MissingKind) Valid() bool {
 	}
 }
 
+// Defines values for PermissionKey.
+const (
+	PermissionKeyAll           PermissionKey = "*"
+	PermissionKeyContentAdult  PermissionKey = "content:adult"
+	PermissionKeyContentManage PermissionKey = "content:manage"
+	PermissionKeyUserManage    PermissionKey = "user:manage"
+)
+
+// Valid indicates whether the value is a known member of the PermissionKey enum.
+func (e PermissionKey) Valid() bool {
+	switch e {
+	case PermissionKeyAll:
+		return true
+	case PermissionKeyContentAdult:
+		return true
+	case PermissionKeyContentManage:
+		return true
+	case PermissionKeyUserManage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Season.
 const (
 	SeasonAutumn Season = "autumn"
@@ -1935,7 +1959,10 @@ type AdminFieldOption struct {
 
 // AdminHeldPermission defines model for AdminHeldPermission.
 type AdminHeldPermission struct {
-	Key string `json:"key"`
+	// Key 全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。
+	// 有没有某项权限: 恰好有这个值, 或有 *; 没有 content:* 这样的写法。
+	// 登录信息与用户资料里的 permissions、授权与撤权接口的 permission 仍是字符串: 以后加了新值, 旧客户端照样能解析。
+	Key PermissionKey `json:"key"`
 
 	// Label 叫法, 可以直接显示
 	Label string `json:"label"`
@@ -2266,9 +2293,11 @@ type AdminPermissionSwitch struct {
 	Editable    bool   `json:"editable"`
 	Granted     bool   `json:"granted"`
 
-	// Key 授权与撤权接口里的 permission
-	Key   string `json:"key"`
-	Label string `json:"label"`
+	// Key 全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。
+	// 有没有某项权限: 恰好有这个值, 或有 *; 没有 content:* 这样的写法。
+	// 登录信息与用户资料里的 permissions、授权与撤权接口的 permission 仍是字符串: 以后加了新值, 旧客户端照样能解析。
+	Key   PermissionKey `json:"key"`
+	Label string        `json:"label"`
 }
 
 // AdminQualityItem defines model for AdminQualityItem.
@@ -4785,6 +4814,11 @@ type NameCount struct {
 	// Name 原样作为 by-facet 的 value (厂牌 → field=maker 等; 人 → 该类型的人名维度)
 	Name string `json:"name"`
 }
+
+// PermissionKey 全部权限值。content:adult = 能看私密内容; content:manage = 预留, 没有接口用它; user:manage = 管理员; * = 全部权限。
+// 有没有某项权限: 恰好有这个值, 或有 *; 没有 content:* 这样的写法。
+// 登录信息与用户资料里的 permissions、授权与撤权接口的 permission 仍是字符串: 以后加了新值, 旧客户端照样能解析。
+type PermissionKey string
 
 // PlayState 一条"我看过什么、看到哪"的记录。
 // ⚠️ card 可能缺失 —— 作品已从片库删掉, 或者这次没取到作品信息 (后一种列在这一页的 missing 里)。

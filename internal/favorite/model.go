@@ -15,6 +15,7 @@ package favorite
 import (
 	"time"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/binuuid"
 )
 
@@ -30,28 +31,19 @@ type Favorite struct {
 // TableName 显式指定 DB 表名 (复数 favorites)。
 func (Favorite) TableName() string { return "favorites" }
 
-// MediaType 白名单 (跟 history 一致, 业务约定剔除音乐 album / song)。
+// validMediaTypes 能收藏的类型 (与 history 相同)。
 // 音声 (voice) 收藏的单位是单集 (一个 voice id); ⛔ 不做系列收藏, 也不拿第一集冒充系列。
-const (
-	MediaTypeAnime    = "anime"
-	MediaTypeAV       = "av"
-	MediaTypeUraAnime = "ura_anime"
-	MediaTypeDrama    = "drama"
-	MediaTypeThreed   = "threed"
-	MediaTypeClip     = "clip"
-	MediaTypeMovie    = "movie"
-	MediaTypeVoice    = "voice"
-)
-
+//
+//mediatype:except album song -- 音乐不收藏
 var validMediaTypes = map[string]bool{
-	MediaTypeAnime:    true,
-	MediaTypeAV:       true,
-	MediaTypeUraAnime: true,
-	MediaTypeDrama:    true,
-	MediaTypeThreed:   true,
-	MediaTypeClip:     true,
-	MediaTypeMovie:    true,
-	MediaTypeVoice:    true,
+	mediatype.Anime:    true,
+	mediatype.AV:       true,
+	mediatype.UraAnime: true,
+	mediatype.Drama:    true,
+	mediatype.Threed:   true,
+	mediatype.Clip:     true,
+	mediatype.Movie:    true,
+	mediatype.Voice:    true,
 }
 
 // IsValidMediaType 检查 mediaType 是否在白名单。

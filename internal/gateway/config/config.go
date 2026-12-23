@@ -105,8 +105,8 @@ type Config struct {
 	// 而那是一次可以单独做的事。⛔ 不要在一次已经很大的改动里顺手加一个
 	// "配置改了但忘了同步"的失败点。
 	//
-	// ⭐ v2 (/api/v2/...) 的成人前缀也在这里 —— 与 internal/gateway/v2/browse
-	// 的 adultTypes 表【必须一致】。⛔ 改一处必须改两处。
+	// ⭐ v2 (/api/v2/...) 的成人前缀也在这里 —— 哪几类是私密登记在 internal/mediatype,
+	// 每一类的路径都要在这里; 少了哪条, 启动时记 ERROR (见 middleware.OpenPrivatePaths)。
 	//
 	// ⚠️⚠️ 前缀门禁【覆盖不到】v2 的 /api/v2/browse/by-facet:
 	// 它把 mediaType 写在查询参数里, 路径与非成人请求完全相同。

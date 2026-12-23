@@ -13,7 +13,7 @@ import (
 	v2shared "github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// 成人内容门禁复用 v2 的判据表 (v2shared.adultTypes): 收藏 / 切换收藏对成人类型要求 content:adult,
+// 成人内容门禁复用 v2 的判据表 (v2shared.IsAdultType): 收藏 / 切换收藏对成人类型要求 content:adult,
 // 列表不带类型时只查调用者能看到的类型; 取消收藏与是否已收藏的查询不设门 (不暴露作品内容)。
 // 冻结的 v1 入口门禁与 v2 同级。
 

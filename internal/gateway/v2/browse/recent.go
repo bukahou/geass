@@ -115,6 +115,7 @@ func (h *Handler) listPage(ctx context.Context, mt api.MediaType, limit *int, cu
 // group 只有 album 分支用到 (按 album_type 分组), 其余分支不看它。
 func (h *Handler) fetchList(ctx context.Context, mt api.MediaType, order listOrder, group musicv1.AlbumGroup, page, size int32) ([]api.MediaCard, error) {
 	m := h.media
+	//mediatype:except voice -- 走 /browse/voice
 	switch mt {
 	case api.MediaTypeAnime:
 		r, err := m.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
@@ -184,6 +185,7 @@ func (h *Handler) fetchList(ctx context.Context, mt api.MediaType, order listOrd
 // ⚠️ 返回 400 而不是空列表 —— 空列表会让客户端以为"这一类确实没有作品",
 // 而实际是它根本不该走这里。
 func errListUnsupported(mt api.MediaType, order listOrder) error {
+	//mediatype:except anime drama movie album av ura_anime threed clip -- 没有要特别说明的, 用最后那句
 	switch {
 	case mt == api.MediaTypeVoice && order == orderReleased:
 		// ⛔ voice 没有发布日这一列 (用户 2026-11-09 裁定 D4a)。

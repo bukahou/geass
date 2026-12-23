@@ -152,10 +152,10 @@
       "heroSub": "{y} 年 {m} 月看了 {titles} 部、{episodes} 集"
     },
     "perm": {
-      "all": "超级管理员（全部权限）",
-      "content:adult": "成人内容",
+      "all": "全部权限",
+      "content:adult": "私密内容",
       "content:manage": "内容管理",
-      "user:manage": "人员管理"
+      "user:manage": "管理员"
     },
     "status": {
       "active": "正常",

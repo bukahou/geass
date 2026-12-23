@@ -38,11 +38,8 @@ func requireAdmin[T any](req *connect.Request[T]) error {
 	raw := req.Header().Get(MetadataKeyPermissions)
 	// ⚠️ 空串 = 没有任何权限 = 拒绝。⛔ 不得把"header 缺失"当成"跳过检查" ——
 	// 那会让一个忘了注入的 gateway 配置变成全站越权。
-	for _, p := range strings.Split(raw, ",") {
-		p = strings.TrimSpace(p)
-		if p == permission.UserManage || p == permission.All {
-			return nil
-		}
+	if permission.ParseList(raw).Has(permission.UserManage) {
+		return nil
 	}
 	return connect.NewError(connect.CodePermissionDenied, errors.New("需要 user:manage 权限"))
 }

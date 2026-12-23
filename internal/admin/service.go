@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/bukahou/geass/internal/mediatype"
 	"github.com/bukahou/geass/pkg/cache"
 )
 
@@ -139,7 +140,7 @@ func (s *Service) WatchDepth(ctx context.Context, mediaType string) (WatchDepth,
 	}
 	var drop []EpisodeDropRow
 	// 分集流失只对 anime 有意义 (其余资源 episode 恒 1)
-	if mediaType == "" || mediaType == "anime" {
+	if mediaType == "" || mediaType == mediatype.Anime {
 		if drop, err = s.repo.EpisodeDrop(ctx); err != nil {
 			return WatchDepth{}, err
 		}

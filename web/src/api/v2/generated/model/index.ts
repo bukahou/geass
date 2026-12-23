@@ -241,6 +241,7 @@ export * from './missingKind';
 export * from './missingPart';
 export * from './myMediaState';
 export * from './nameCount';
+export * from './permissionKey';
 export * from './playbackRef';
 export * from './playState';
 export * from './playStatePage';

@@ -165,6 +165,7 @@ func (h *Handler) albumCandidates() []todayCandidate {
 // ⚠️ 顺序固定 —— 它参与取模, 变了会让所有人的"今天一部"跳一次。
 // ⛔ 加新类型请追加在末尾, 不要插在中间。
 func (h *Handler) candidates() []todayCandidate {
+	//mediatype:except album song av ura_anime threed clip voice -- 私密内容不进首页; 专辑在 albumCandidates
 	all := []todayCandidate{
 		{typ: api.MediaTypeAnime, count: func(ctx context.Context) (int64, error) {
 			r, err := h.media.Anime.ListByOrder(ctx, client.NewMediaRequest(ctx, &animev1.ListByOrderRequest{
@@ -217,6 +218,7 @@ func (h *Handler) candidates() []todayCandidate {
 
 // reasonFor 给用户看的一句话。⛔ 不是算法解释 —— 这里本来就没有算法。
 func reasonFor(mt api.MediaType) string {
+	//mediatype:except album song av ura_anime threed clip voice -- 用缺省那句
 	switch mt {
 	case api.MediaTypeAnime:
 		return "今天的动漫"

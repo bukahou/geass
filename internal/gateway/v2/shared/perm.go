@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/bukahou/geass/pkg/identity"
+	"github.com/bukahou/geass/pkg/permission"
 )
 
 // 权限判定。
@@ -34,14 +35,8 @@ import (
 // ⭐ 惰性: 只有真正调用 HasPermission 的请求才会触发那次查询。
 // 八个 related 端点、动漫季度端点都不问权限, 因此不付成本。
 
-// 权限字符串 —— 与 internal/user/model/permission.go 保持一致。
-// ⚠️ 这里重复声明是因为 gateway 不得 import user 的 internal 包 (依赖方向单向);
-// ⛔ 值改了两处都要改, 而漏改的症状是"门禁静默失效"。
-const (
-	PermContentAdult = "content:adult"
-	PermUserManage   = "user:manage"
-	PermAll          = "*"
-)
+// 权限值取自 pkg/permission。
+const PermContentAdult = permission.ContentAdult
 
 // PermissionSource 查用户权限。由 internal/gateway/client.PermissionClient 满足。
 //
@@ -56,17 +51,17 @@ type permKey struct{}
 // permResolver 惰性求值一次, 结果在本请求内复用。
 type permResolver struct {
 	once   sync.Once
-	set    map[string]struct{}
+	set    permission.Set
 	err    error            // 查权限【调用失败】(⛔ 与「查到了, 没有权限」是两件事)
 	header string           // 网关已注入的权限头 (受限前缀上非空)
 	userID string           // 登录用户; 空 = 匿名
 	src    PermissionSource // 可为 nil (单元测试 / 未装配)
 }
 
-func (r *permResolver) resolve(ctx context.Context) map[string]struct{} {
+func (r *permResolver) resolve(ctx context.Context) permission.Set {
 	r.once.Do(func() {
 		if r.header != "" {
-			r.set = parsePermList(r.header)
+			r.set = permission.ParseList(r.header)
 			return
 		}
 		if r.userID == "" || r.src == nil {
@@ -82,22 +77,9 @@ func (r *permResolver) resolve(ctx context.Context) map[string]struct{} {
 		if !active {
 			return // 账号不可用 → 没有任何权限
 		}
-		r.set = parsePermList(strings.Join(perms, ","))
+		r.set = permission.ParseList(strings.Join(perms, ","))
 	})
 	return r.set
-}
-
-func parsePermList(raw string) map[string]struct{} {
-	set := map[string]struct{}{}
-	for _, p := range strings.Split(raw, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			set[p] = struct{}{}
-		}
-	}
-	if len(set) == 0 {
-		return nil
-	}
-	return set
 }
 
 // WithPermissions 把权限解析器装进 ctx。由 v2 的 forwardMetadata 中间件调用。
@@ -136,9 +118,7 @@ func HasPermission(ctx context.Context, perm string) bool {
 
 // CheckPermission 当前调用者是否具备某权限; err != nil = 没查成, 不知道有没有 (此时 has 恒为 false)。
 //
-// ⛔ 只支持【精确匹配】与单个 "*", 不做 "content:*" 这类部分通配 ——
-// 与 user/model.Set.Has 同一条规则。理由:
-// 匹配器是安全 bug 的产地, 而精确匹配的正确性不依赖任何解析。
+// 判断只在 permission.Set.Has: 精确匹配与单个 "*", ⛔ 没有 "content:*" 这类部分通配。
 func CheckPermission(ctx context.Context, perm string) (has bool, err error) {
 	r, ok := ctx.Value(permKey{}).(*permResolver)
 	if !ok {
@@ -148,9 +128,5 @@ func CheckPermission(ctx context.Context, perm string) (has bool, err error) {
 	if r.err != nil {
 		return false, r.err
 	}
-	if _, ok := set[PermAll]; ok {
-		return true, nil
-	}
-	_, ok = set[perm]
-	return ok, nil
+	return set.Has(perm), nil
 }

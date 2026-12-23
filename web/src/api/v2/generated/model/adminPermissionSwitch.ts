@@ -9,10 +9,10 @@
  *
  * OpenAPI spec version: 2.0.0
  */
+import type { PermissionKey } from './permissionKey';
 
 export interface AdminPermissionSwitch {
-  /** 授权与撤权接口里的 permission */
-  key: string;
+  key: PermissionKey;
   label: string;
   description: string;
   granted: boolean;

@@ -21,8 +21,10 @@ type yearChartSpec struct {
 var (
 	// publicYearChart 公开首页: 动画与电影 (剧集不进这张图)。
 	// ⭐ since 2000: 早年作品零星, 逐年排会把图拉成一长条空白 —— 这是分柱的取舍, 不改变任何一个数。
+	//mediatype:except drama album song av ura_anime threed clip voice -- 公开首页只画动画与电影
 	publicYearChart = yearChartSpec{types: []api.MediaType{api.MediaTypeAnime, api.MediaTypeMovie}, since: 2000}
 	// privateYearChart 私密首页: clip 的发布日不可靠 (shared.ReleaseDateReliable, 测试核对)、voice 没有发布日。
+	//mediatype:except anime drama movie album song clip voice -- 只有私密类型; clip 与 voice 的原因见上
 	privateYearChart = yearChartSpec{types: []api.MediaType{api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed}}
 )
 

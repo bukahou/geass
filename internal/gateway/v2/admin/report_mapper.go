@@ -16,6 +16,8 @@ import (
 
 // typeOrder 片库表的行序, 与主站导航一致。⛔ 不表达哪一类是私密 —— 那只看 shared.IsAdultType。
 // 不在表里的类型排在最后。
+//
+//mediatype:except song -- 歌曲是专辑里的一首, 后台不单独列
 var typeOrder = []api.MediaType{
 	api.MediaTypeAnime, api.MediaTypeMovie, api.MediaTypeDrama, api.MediaTypeAlbum,
 	api.MediaTypeAv, api.MediaTypeUraanime, api.MediaTypeThreed, api.MediaTypeClip, api.MediaTypeVoice,
