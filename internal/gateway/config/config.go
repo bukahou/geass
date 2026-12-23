@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
+
+	"github.com/bukahou/geass/internal/gateway/contractcheck"
 )
 
 type Config struct {
@@ -178,6 +180,10 @@ type Config struct {
 
 	// RequestTimeout 每个请求的处理时限: 到点取消下游 RPC 与数据库调用。
 	RequestTimeout time.Duration `env:"GEASS_GATEWAY_REQUEST_TIMEOUT" envDefault:"30s"`
+
+	// ContractCheck 按 OpenAPI 契约校验 v2 请求: off 不校验 / log 照常处理、只留日志 (event=gateway.contract_violation) /
+	// enforce 留日志并回 400。别的写法启动失败。
+	ContractCheck contractcheck.Mode `env:"GEASS_GATEWAY_CONTRACT_CHECK" envDefault:"log"`
 
 	// SearchPerMinute / SearchBurst 同一个人 (没登录的按来源 IP) 平均每分钟最多搜几次、一口气最多连着搜几次。
 	// 默认值按边打字边搜定: 客户端停约 0.3 秒就搜一次, 一直慢慢打字约每秒 2 至 3 次, 不能碰到上限。

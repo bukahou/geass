@@ -3,7 +3,7 @@
 // 路由:
 //
 //	HTTP 请求
-//	    ├─ /api/v2/*  →  CORS → REST 验签 → v2 BFF (Connect client 调下游 → 映射成契约 DTO)
+//	    ├─ /api/v2/*  →  CORS → REST 验签 → 契约校验 → v2 BFF (Connect client 调下游 → 映射成契约 DTO)
 //	    ├─ /api/*     →  CORS → REST 验签 → v1 BFF (冻结)
 //	    ├─ /health 与 /grpc.health.v1.Health/*  →  pkg/server 统一的健康检查
 //	    └─ 其余       →  404
@@ -17,10 +17,12 @@ import (
 	"net/http"
 	"os"
 
+	contract "github.com/bukahou/geass/api/openapi"
 	"github.com/bukahou/geass/internal/gateway"
 	"github.com/bukahou/geass/internal/gateway/account"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
+	"github.com/bukahou/geass/internal/gateway/contractcheck"
 	"github.com/bukahou/geass/internal/gateway/keywordguard"
 	"github.com/bukahou/geass/internal/gateway/middleware"
 	"github.com/bukahou/geass/internal/gateway/testroutes"
@@ -182,13 +184,24 @@ func run() int {
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
 		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), keywordGuard, slog.Default())
+	// 按契约校验请求: 在鉴权之后、路由之前。只管 v2 —— /api/auth/* 虽也写在 v2 契约里, 但由 v1 处理,
+	// 字段规则由登录模块自己把关 (而且请求体是密码与令牌, 少一处经手)。
+	contractCheck, err := contractcheck.New(contract.GatewayV2, cfg.ContractCheck, gateway.ErrorWriters().WriteError, slog.Default())
+	if err != nil {
+		slog.Error("按契约校验请求无法启用, 拒绝启动", "err", err)
+		return 1
+	}
+	slog.Info("按契约校验请求已装配", "mode", cfg.ContractCheck, "enabled", contractCheck.Enabled())
+	go contractCheck.Run(backgroundCtx)
+	defer contractCheck.Flush() // 晚于 otelShutdown 登记 ⇒ 先于它执行, 最后一批计数能送出去
+
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
 	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
 	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
-	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(bffV2))))) // v2 BFF
-	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                 // v1 BFF (冻结)
+	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(contractCheck.Handler(bffV2)))))) // v2 BFF
+	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // v1 BFF (冻结)
 
 	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
 	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {
