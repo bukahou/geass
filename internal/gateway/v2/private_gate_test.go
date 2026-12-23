@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/caarlos0/env/v11"
 
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	"github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	"github.com/bukahou/geass/gen/library/v1/libraryv1connect"
@@ -148,7 +149,7 @@ func (statusWriter) WriteBindError(w http.ResponseWriter, _ *http.Request, _ err
 type tokenAuth struct{}
 
 func (tokenAuth) Verify(_ context.Context, token string) (*client.VerifyResult, error) {
-	return &client.VerifyResult{Claims: map[string]any{"userId": token}}, nil
+	return &client.VerifyResult{Claims: &authv1.AccessClaims{UserId: token}}, nil
 }
 
 type tokenPermissions struct{}

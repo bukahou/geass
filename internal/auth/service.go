@@ -3,7 +3,7 @@
 // 跟其他服务的核心差异:
 //   - 无 DB / 无 client / 无下游调用 (纯 JWT 工厂)
 //   - 业务层 = JWT codec 的薄包装
-//   - 持有的状态: 一个 Codec 实例 (内含 secret + issuer + defaultTTL)
+//   - 持有的状态: 一个 Codec 实例 (内含 secret + issuer)
 package auth
 
 import (
@@ -32,8 +32,7 @@ type VerifyResult struct {
 //
 // 没有内部存储, 所有方法纯函数 (输入相同 → 输出相同, 受 time.Now() 影响除外)。
 type Service interface {
-	// Sign 签发 token。
-	// ttl <= 0 时用 Codec 的 defaultTTL。
+	// Sign 签发 token。ttl 必须大于 0。
 	Sign(ctx context.Context, claims map[string]any, ttl time.Duration) (*SignResult, error)
 
 	// Verify 验证 token。

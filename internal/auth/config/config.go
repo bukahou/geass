@@ -20,9 +20,6 @@ type Config struct {
 	// JWT issuer (iss claim), 默认 "geass-auth"。
 	Issuer string `env:"GEASS_JWT_ISSUER" envDefault:"geass-auth"`
 
-	// 默认 TTL (秒), Sign 请求 ttl_seconds=0 时使用。
-	DefaultTTLSeconds int64 `env:"GEASS_AUTH_DEFAULT_TTL" envDefault:"3600"`
-
 	// ServerKind 选择 HTTP server 实现 (跟 database/sql driver name 风格一致)。
 	ServerKind string `env:"GEASS_AUTH_SERVER_KIND" envDefault:"nethttp"`
 }

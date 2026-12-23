@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/bukahou/geass/pkg/binuuid"
 
@@ -44,7 +45,7 @@ func Test计数表不存在时登录仍可用(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewAuthService(AuthServiceConfig{},
+	svc, err := NewAuthService(AuthServiceConfig{AccessTokenTTL: time.Hour},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
 		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db), repository.NewSessionStore(db))
 	if err != nil {

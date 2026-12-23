@@ -3,7 +3,7 @@
 // 业务定位 (L0 横切 capability):
 //   - 纯 JWT Factory, 无状态, 无 DB, 不调任何下游
 //   - 持有的唯一状态: JWT_SECRET (env 加载到内存)
-//   - "不知道用户是谁" — 调用方传什么 claims 就签什么
+//   - "不知道用户是谁" — 只认 AccessClaims 的字段、核对必填, 不查用户与会话是否存在
 //
 // v1 范围严格限定 2 RPC:
 //   - Sign: 签发 token
@@ -26,37 +26,56 @@ import "google/protobuf/timestamp.proto";
 // ============ Service ============
 
 service AuthService {
-  // Sign 签发 JWT。claims 由调用方提供 (通常含 userId / username / role 等)。
-  // ttl_seconds = 0 时使用 service 默认 TTL (config.DefaultTTL)。
+  // Sign 签发 JWT。
+  //   - access_claims 缺 user_id / session_id, 或 ttl_seconds <= 0 → connect.CodeInvalidArgument
   rpc Sign(SignRequest) returns (SignResponse);
 
   // Verify 验证 JWT。
   //   - 签名错误 / 格式错误 → connect.CodeUnauthenticated (401)
   //   - 过期 → connect.CodeUnauthenticated (401, message="token expired")
-  //   - 通过 → 返回 claims + iat/exp
+  //   - 通过 → 返回 access_claims + iat/exp。⚠️ 内容缺 user_id 也算通过 (签名是对的),
+  //     由验签方拒绝: 它对外的提示与「token 无效」不同, 在这里并成 invalid 就分不出来了
   //
   // 注: 过期 token 不返 claims (跟 Mode B 设计一致, refresh 走 user.AuthService.Refresh
   // 用 refresh_token + user_sessions, 不依赖过期 access token 解 claims)。
   rpc Verify(VerifyRequest) returns (VerifyResponse);
 }
 
+// ============ 令牌内容 ============
+
+// AccessClaims 是 access token 里放的全部业务内容 (签发者与时间另由 auth 写入)。
+// 与 JWT 键名的对应只在 pkg/accessclaims 一处。
+//
+// ⛔ 不放权限: 权限进了令牌, 撤权就要等令牌过期才生效。
+message AccessClaims {
+  // 用户 id (UUID 字符串)。必填。
+  string user_id = 1;
+  // 登录名, 只用于展示与日志。
+  string username = 2;
+  // 这张令牌所属的会话 id。签发时必填; 验签得到空值 = 令牌里没有,
+  // 依赖「当前会话」的操作由下游拒绝, 其余照常。
+  string session_id = 3;
+}
+
 // ============ Sign ============
 
 message SignRequest {
-  // 用户自定义 claims (跟 JWT 标准 claims 合并签发)。
-  // 注: iss / iat / exp / nbf 是保留 claim, 由 service 自动设置, 即使传了也会被覆盖。
-  google.protobuf.Struct claims = 1;
+  // 旧格式 (键名 userId / username / sid)。调用方与 auth 先后换新时两份都写;
+  // auth 只在没有 access_claims 时读它。
+  google.protobuf.Struct claims = 1 [deprecated = true];
 
-  // TTL (秒)。0 = 用 service 默认 TTL (env GEASS_AUTH_DEFAULT_TTL, 默认 3600s)。
+  // TTL (秒), 必须大于 0。有效期由签发方决定, auth 没有默认值。
   int64 ttl_seconds = 2;
+
+  AccessClaims access_claims = 3;
 }
 
 message SignResponse {
   string token = 1;
   google.protobuf.Timestamp issued_at = 2;
   google.protobuf.Timestamp expires_at = 3;
-  // 返回最终签发的 claims (含 iss/iat/exp, 给调用方完整视图)。
-  google.protobuf.Struct claims = 4;
+  // 旧格式: 最终签发的全部 claims (含 iss/iat/exp)。
+  google.protobuf.Struct claims = 4 [deprecated = true];
 }
 
 // ============ Verify ============
@@ -66,9 +85,12 @@ message VerifyRequest {
 }
 
 message VerifyResponse {
-  google.protobuf.Struct claims = 1;
+  // 旧格式: 令牌里的全部 claims (键名同 JWT, 含 iss/iat/exp)。验签方只在没有 access_claims 时读它。
+  google.protobuf.Struct claims = 1 [deprecated = true];
+  // 秒精度 (JWT 的 iat / exp 就是整秒); 令牌里没有时不带。
   google.protobuf.Timestamp issued_at = 2;
   google.protobuf.Timestamp expires_at = 3;
+  AccessClaims access_claims = 4;
 }
 
 // VerifyFailure 是 Verify 失败时附在错误上的结构化原因 (Connect error detail);
