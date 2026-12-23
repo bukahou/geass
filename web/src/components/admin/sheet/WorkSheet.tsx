@@ -8,9 +8,11 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { getAdminWork } from "@/api/v2/generated/admin/admin";
 import type { MediaType } from "@/api/v2/generated/model";
-import { BlockSkeleton, SectionFailure, useSection } from "@/components/desk";
+import { BlockSkeleton, SectionFailure } from "@/components/desk";
 import { closeHref, parseOpen } from "../adminPath";
+import { useQualityMarks } from "../quality/qualityMarks";
 import { isRefusal, orRefusal } from "../refusal";
+import { useReport } from "../useReport";
 import { SheetFrame } from "./SheetFrame";
 import { WorkDetails } from "./WorkDetails";
 import s from "./Sheet.module.css";
@@ -36,20 +38,21 @@ export function WorkSheet() {
 }
 
 function LoadedWork({ mediaType, mediaId }: { mediaType: MediaType; mediaId: number }) {
-  const { state, reload } = useSection(() => orRefusal(getAdminWork(mediaType, mediaId)));
-  if (state.status === "loading") return <BlockSkeleton height={420} className={s.skeleton} />;
-  if (state.status === "failed") {
+  // 标过画质之后重取, 新的到之前留着原来的
+  const { data, failed, reload } = useReport(() => orRefusal(getAdminWork(mediaType, mediaId)), useQualityMarks((st) => st.version));
+  if (failed) {
     return (
       <div className={s.failure}>
         <SectionFailure onRetry={reload} />
       </div>
     );
   }
-  if (isRefusal(state.data)) {
-    if (state.data.refused === "notFound") return <Message title="片库里没有这部作品">编号 {mediaId}。可能已经删掉了，或者编号写错了。</Message>;
-    return <Message title="打不开这部作品">{state.data.message}。</Message>;
+  if (!data) return <BlockSkeleton height={420} className={s.skeleton} />;
+  if (isRefusal(data)) {
+    if (data.refused === "notFound") return <Message title="片库里没有这部作品">编号 {mediaId}。可能已经删掉了，或者编号写错了。</Message>;
+    return <Message title="打不开这部作品">{data.message}。</Message>;
   }
-  return <WorkDetails detail={state.data} />;
+  return <WorkDetails detail={data} />;
 }
 
 const Message = ({ title, children }: { title: string; children: ReactNode }) => (

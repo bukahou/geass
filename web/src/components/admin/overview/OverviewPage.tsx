@@ -14,6 +14,7 @@ import { useElementWidth } from "../chart/useElementWidth";
 import { LibraryTable } from "../LibraryTable";
 import { PageHead, Panel } from "../Panel";
 import { PageSkeleton } from "../PageSkeleton";
+import { useQualityMarks } from "../quality/qualityMarks";
 import { useReport } from "../useReport";
 import { WatchFeed } from "../WatchFeed";
 import grid from "../PageGrid.module.css";
@@ -22,7 +23,7 @@ import { TodoPanel } from "./TodoPanel";
 import s from "./Overview.module.css";
 
 export function OverviewPage() {
-  const { data, failed, reload } = useReport(() => getAdminOverview());
+  const { data, failed, reload } = useReport(() => getAdminOverview(), useQualityMarks((st) => st.version));
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const [day, time] = data ? momentText(data.generatedAt).split(" ") : [];
   return (
@@ -52,7 +53,7 @@ export function OverviewPage() {
               </div>
             </div>
           </ChartPanel>
-          <TodoPanel className={grid.c4} gaps={data.gaps} failedLogins={data.failedLogins} />
+          <TodoPanel className={grid.c4} quality={data.quality} gaps={data.gaps} failedLogins={data.failedLogins} />
           <Panel
             className={grid.c5}
             title="最近观看"
