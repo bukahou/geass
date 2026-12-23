@@ -219,7 +219,7 @@ func TestDB_作品总数与总览一致(t *testing.T) {
 
 // 四个 RPC 都先验权限再碰数据库 (works 为 nil 也不崩)。
 func TestWorkAPI_没有权限拒绝(t *testing.T) {
-	api := NewAPI(nil, nil, nil)
+	api := NewAPI(nil, nil, nil, nil)
 	ctx := context.Background()
 	for _, perms := range []string{"", "content:adult", "content:manage"} {
 		calls := map[string]error{}
@@ -243,7 +243,7 @@ func withPerms[T any](msg *T, perms string) *connect.Request[T] {
 
 // 条件写错回 InvalidArgument, 且不碰数据库 (repo 为 nil)。
 func TestWorkAPI_条件写错(t *testing.T) {
-	api := NewAPI(nil, nil, NewWorkService(nil, testCDN))
+	api := NewAPI(nil, nil, NewWorkService(nil, testCDN), nil)
 	scope := []string{"anime", "movie"}
 	for name, in := range map[string]*adminv1.ListWorksRequest{
 		"没给范围":     {Page: 1},

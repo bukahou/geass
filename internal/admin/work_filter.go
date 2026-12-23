@@ -15,8 +15,8 @@ type WorkFilter struct {
 	Watched *bool
 	TagID   int64
 	Keyword string
-	// ID 只取这一部 (详情用)
-	ID int64
+	// Only 只取这几部 (类型 → 编号); 没点到的类型一部都不列。nil = 不限
+	Only map[string][]int64
 }
 
 // sqlCondition 一段条件与它的参数。用户输入只会出现在 args 里。
@@ -40,8 +40,12 @@ func (f WorkFilter) condition(t mediaTable) (cond sqlCondition, ok bool) {
 		parts = append(parts, sql)
 		cond.args = append(cond.args, args...)
 	}
-	if f.ID != 0 {
-		add("m.id = ?", f.ID)
+	if f.Only != nil {
+		ids := f.Only[t.Type]
+		if len(ids) == 0 {
+			return sqlCondition{}, false
+		}
+		add("m.id IN ?", ids)
 	}
 	if f.Missing != "" {
 		missing, ok := missingCondition(t, f.Missing)

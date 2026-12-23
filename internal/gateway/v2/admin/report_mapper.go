@@ -48,6 +48,7 @@ func toOverview(m *adminv1.GetOverviewResponse) (api.AdminOverview, error) {
 			WatchedDays: m.GetWatchedDays(), Days: days,
 		},
 		Library:         api.AdminLibrarySummary{Total: m.GetLibraryTotal(), AddedThisMonth: m.GetAddedThisMonth()},
+		Quality:         api.AdminQualityTodo{Short: toWorkTally(m.GetShortWorks()), Low: toWorkTally(m.GetLowQualityWorks())},
 		Gaps:            make([]api.AdminMetadataGap, 0, len(m.GetGaps())),
 		FailedLogins:    api.AdminFailedLogins{WindowDays: m.GetFailedLoginWindowDays(), Count: m.GetFailedLogins()},
 		RecentWatches:   toWatchedWorks(m.GetRecentWatches()),

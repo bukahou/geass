@@ -285,7 +285,7 @@ func TestDB_作品_缺资料的总数与总览一致(t *testing.T) {
 	for _, w := range sampleLibrary() {
 		insertSample(t, db, w)
 	}
-	reports := NewReportService(svc.repo, testCDN)
+	reports := NewReportService(svc.repo, NewQualityService(svc.repo, svc), testCDN)
 	reports.now = svc.now
 	for _, gap := range overview(t, reports).Gaps {
 		_, page := listAll(t, svc, WorkQuery{ScopeTypes: allTypes, Filter: WorkFilter{Missing: gap.Field}})

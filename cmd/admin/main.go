@@ -1,8 +1,8 @@
-// Command admin 启动 admin 服务进程 (管理后台后端, CQRS 读侧)。
+// Command admin 启动 admin 服务进程 (管理后台后端)。
 //
 // 跟其余六个服务的差异:
 //   - 端口 9006
-//   - 直连 TiDB (只发 SELECT), 不调任何领域服务
+//   - 直连 TiDB, 不调任何领域服务; 别人的表只读, 写的只有画质标记与操作记录
 //   - 额外连 media 的 Redis (清缓存/看状态), 连不上则降级 —— 分析功能不受影响
 package main
 

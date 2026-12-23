@@ -279,7 +279,7 @@ type WorkDetailRows struct {
 
 // LoadWork 取一部作品; found = false 表示不在片库。
 func (r *Repository) LoadWork(ctx context.Context, t mediaTable, id int64, watchLimit int) (out WorkDetailRows, found bool, err error) {
-	rows, err := r.ListWorks(ctx, []mediaTable{t}, WorkFilter{ID: id}, sortAddedAt, 1, 0)
+	rows, err := r.ListWorks(ctx, []mediaTable{t}, WorkFilter{Only: map[string][]int64{t.Type: {id}}}, sortAddedAt, 1, 0)
 	if err != nil || len(rows) == 0 {
 		return WorkDetailRows{}, false, err
 	}

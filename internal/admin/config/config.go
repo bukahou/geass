@@ -11,7 +11,8 @@ type Config struct {
 	// 监听地址, 含端口前缀 ":"
 	GRPCPort string `env:"GEASS_ADMIN_GRPC_PORT" envDefault:":9006"`
 
-	// 本服务只发 SELECT。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底。
+	// 写的只有画质标记 (media_issues) 与操作记录 (admin_operations), 其余的表只读。
+	// 这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底。
 	DBDSN string `env:"GEASS_ADMIN_DB_DSN,required"`
 
 	// 媒体 CDN 的地址, 用来把库里存的相对封面路径拼成完整地址。

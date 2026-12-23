@@ -11,6 +11,10 @@
  */
 import type {
   AdminOverview,
+  AdminQualityMarkRequest,
+  AdminQualityMarkResult,
+  AdminQualityPage,
+  AdminQualitySelection,
   AdminShell,
   AdminTagLibrary,
   AdminUserPage,
@@ -19,6 +23,8 @@ import type {
   AdminWorkPage,
   GetAdminTagLibraryParams,
   GetAdminWatchReportParams,
+  ListAdminQualityParams,
+  ListAdminQualitySelectionParams,
   ListAdminUsersParams,
   ListAdminWorksParams,
   MediaType,
@@ -92,6 +98,50 @@ export const getAdminWork = (
  options?: SecondParameter<typeof orvalMutator<AdminWorkDetail>>,) => {
       return orvalMutator<AdminWorkDetail>(
       {url: `/api/v2/admin/works/${mediaType}/${mediaId}`, method: 'GET'
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListQuality。数字来自播放文件的实测; 多集的作品按第一集的画面与码率算。
+ * 什么算偏低、算少了一截由后端定, 这里给的都是结论。认不出的取值一律 400, 不当成没给。
+ * @summary 后台画质页
+ */
+export const listAdminQuality = (
+    params?: ListAdminQualityParams,
+ options?: SecondParameter<typeof orvalMutator<AdminQualityPage>>,) => {
+      return orvalMutator<AdminQualityPage>(
+      {url: `/api/v2/admin/quality`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.ListQualitySelection。条件同 listAdminQuality, 不分页; 还没量的不在内 (不能标)。
+ * ⚠️ 私密作品也给真实标题: 清单是给管理员自己拿去换源用的。
+ * @summary 画质页符合条件的全部作品 (选中全部 / 换源清单)
+ */
+export const listAdminQualitySelection = (
+    params?: ListAdminQualitySelectionParams,
+ options?: SecondParameter<typeof orvalMutator<AdminQualitySelection>>,) => {
+      return orvalMutator<AdminQualitySelection>(
+      {url: `/api/v2/admin/quality/selection`, method: 'GET',
+        params
+    },
+      options);
+    }
+  /**
+ * ⇒ admin.SetQualityMarks。整批在一个事务里: 有一部不在片库、还没量过 (撤销除外) 或不看画质就 400, 一部都不标, message 里写明是哪几部。
+ * 已经是这个标记的不动。只影响后台, 主站照常显示这些作品。
+ * 412 = 后台连数据库的账号没有写权限, 一部都没标。
+ * @summary 标记一批作品的画质 (要换源 / 就这样 / 撤销, 幂等)
+ */
+export const setAdminQualityMarks = (
+    adminQualityMarkRequest: AdminQualityMarkRequest,
+ options?: SecondParameter<typeof orvalMutator<AdminQualityMarkResult>>,) => {
+      return orvalMutator<AdminQualityMarkResult>(
+      {url: `/api/v2/admin/quality/marks`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: adminQualityMarkRequest
     },
       options);
     }
@@ -171,6 +221,9 @@ export type GetAdminWatchReportResult = NonNullable<Awaited<ReturnType<typeof ge
 export type GetAdminShellResult = NonNullable<Awaited<ReturnType<typeof getAdminShell>>>
 export type ListAdminWorksResult = NonNullable<Awaited<ReturnType<typeof listAdminWorks>>>
 export type GetAdminWorkResult = NonNullable<Awaited<ReturnType<typeof getAdminWork>>>
+export type ListAdminQualityResult = NonNullable<Awaited<ReturnType<typeof listAdminQuality>>>
+export type ListAdminQualitySelectionResult = NonNullable<Awaited<ReturnType<typeof listAdminQualitySelection>>>
+export type SetAdminQualityMarksResult = NonNullable<Awaited<ReturnType<typeof setAdminQualityMarks>>>
 export type GetAdminTagLibraryResult = NonNullable<Awaited<ReturnType<typeof getAdminTagLibrary>>>
 export type ListAdminUsersResult = NonNullable<Awaited<ReturnType<typeof listAdminUsers>>>
 export type GrantUserPermissionResult = NonNullable<Awaited<ReturnType<typeof grantUserPermission>>>

@@ -14,6 +14,7 @@ import type { AdminFailedLogins } from './adminFailedLogins';
 import type { AdminLibrarySummary } from './adminLibrarySummary';
 import type { AdminLibraryTypes } from './adminLibraryTypes';
 import type { AdminMetadataGap } from './adminMetadataGap';
+import type { AdminQualityTodo } from './adminQualityTodo';
 import type { AdminWatchedWork } from './adminWatchedWork';
 import type { AdminWatchSummary } from './adminWatchSummary';
 
@@ -21,6 +22,7 @@ export interface AdminOverview {
   generatedAt: string;
   watch: AdminWatchSummary;
   library: AdminLibrarySummary;
+  quality: AdminQualityTodo;
   /** 资料缺口。固定四项 (标签 / 简介 / 发行日期 / 封面), 没有缺口的那项 total = 0。 */
   gaps: AdminMetadataGap[];
   failedLogins: AdminFailedLogins;
