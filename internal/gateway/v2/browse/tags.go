@@ -183,6 +183,7 @@ func (h *Handler) tagNamesByID(ctx context.Context, ids []int64) map[int64]strin
 	out := map[int64]string{}
 	resp, err := h.media.Tag.ListByIDs(ctx, client.NewMediaRequest(ctx, &tagv1.ListByIDsRequest{Ids: ids}))
 	if err != nil {
+		shared.LogDegraded(ctx, "browse.tags.names", err, "count", len(ids))
 		return out
 	}
 	for _, t := range resp.Msg.GetItems() {

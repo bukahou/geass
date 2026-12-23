@@ -30,8 +30,13 @@ type todayCandidate struct {
 // 只含公开内容, 用户 id 只用来打散种子 —— 放在 /me 下访客就拿不到,
 // 而 ⛔ 不在 /me 下开例外 (网关按前缀判断登录, 「/me 下全是个人数据」这条规则要守住)。
 func (h *Handler) GetToday(ctx context.Context, _ api.GetTodayRequestObject) (api.GetTodayResponseObject, error) {
-	out, ok := h.todayPick(ctx, time.Now())
+	var fails shared.Failures
+	out, ok := h.todayPick(ctx, time.Now(), &fails)
 	if !ok {
+		// 204 = 库里真的没有可推的; 是取失败的就返回那次失败
+		if err := fails.ErrIfEmpty(0); err != nil {
+			return nil, err
+		}
 		return api.GetToday204Response{}, nil
 	}
 	return api.GetToday200JSONResponse(out), nil
@@ -49,7 +54,7 @@ func (h *Handler) GetToday(ctx context.Context, _ api.GetTodayRequestObject) (ap
 // 没人能解释结果的黑盒, 而它本来的价值就是可解释 (今天就是这一部)。
 //
 // ⚠️ 候选池【不含】私密内容, 且与权限无关 —— 见 candidates 的说明。
-func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, bool) {
+func (h *Handler) todayPick(ctx context.Context, at time.Time, fails *shared.Failures) (api.TodayPick, bool) {
 	now := at.In(shared.SiteZone)
 
 	seed := todaySeed(userIDOf(ctx), now)
@@ -57,14 +62,14 @@ func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, b
 	// ⭐ 设计稿是【两格】: 左一部影视, 右一张专辑。
 	// ⚠️ 两格各自可缺 —— 库里没有专辑时右格省略, ⛔ 不能因此让整段消失。
 	out := api.TodayPick{Date: openapi_types.Date{Time: now}}
-	if card, typ, ok := h.todayVideo(ctx, now); ok {
+	if card, typ, ok := h.todayVideo(ctx, now, fails); ok {
 		out.Video = &card
 		r := reasonFor(typ)
 		out.Reason = &r
 	}
 	// ⚠️ 专辑用【不同的种子】(加一个常量偏移) —— 同一个种子会让两格在
 	// 候选池大小相近时长期同步变化, ⛔ 看起来像"两格是联动的"。
-	if card, _, ok := pickFrom(ctx, h.albumCandidates(), seed+0x9e3779b9); ok {
+	if card, _, ok := pickFrom(ctx, h.albumCandidates(), seed+0x9e3779b9, fails); ok {
 		out.Album = &card
 	}
 	return out, out.Video != nil || out.Album != nil
@@ -76,8 +81,8 @@ func (h *Handler) todayPick(ctx context.Context, at time.Time) (api.TodayPick, b
 // ⭐ 候选池【永远】不含私密内容 —— "今天一部"也在案头上, 与"正在看"同一条规则
 // (用户 2026-09-08 裁定)。⚠️ 与权限无关: 有 content:adult 的人也不该在首页
 // 被推一部 av。⛔ 不要把 HasPermission 加回来。
-func (h *Handler) todayVideo(ctx context.Context, at time.Time) (api.MediaCard, api.MediaType, bool) {
-	return pickFrom(ctx, h.candidates(), todaySeed(userIDOf(ctx), at))
+func (h *Handler) todayVideo(ctx context.Context, at time.Time, fails *shared.Failures) (api.MediaCard, api.MediaType, bool) {
+	return pickFrom(ctx, h.candidates(), todaySeed(userIDOf(ctx), at), fails)
 }
 
 // todaySeed 是挑选的种子。
@@ -96,7 +101,8 @@ func todaySeed(userID string, now time.Time) uint64 {
 //
 // ⭐ 顺序试每一类而不是只试一类: 某一类可能一部作品都没有 (新站 / 权限收窄),
 // 只试一次会让这一格空掉, 而库里其实有内容。
-func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64) (api.MediaCard, api.MediaType, bool) {
+// 单类取失败 → 记进 fails、换下一类, ⛔ 不让整个首页 500。
+func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64, fails *shared.Failures) (api.MediaCard, api.MediaType, bool) {
 	n := uint64(len(pool))
 	if n == 0 {
 		return api.MediaCard{}, "", false
@@ -104,12 +110,20 @@ func pickFrom(ctx context.Context, pool []todayCandidate, seed uint64) (api.Medi
 	for i := uint64(0); i < n; i++ {
 		c := pool[(seed+i)%n]
 		total, err := c.count(ctx)
-		if err != nil || total <= 0 {
-			continue // 单类失败/为空 → 换下一类, ⛔ 不让整个首页 500
+		if err != nil {
+			fails.Add(ctx, "browse.today.count", err, "media_type", string(c.typ))
+			continue
+		}
+		if total <= 0 {
+			continue // 这一类没有作品 → 换下一类
 		}
 		idx := int64(seed % uint64(total))
 		card, ok, err := c.pick(ctx, idx)
-		if err != nil || !ok {
+		if err != nil {
+			fails.Add(ctx, "browse.today.pick", err, "media_type", string(c.typ))
+			continue
+		}
+		if !ok {
 			continue
 		}
 		return card, c.typ, true

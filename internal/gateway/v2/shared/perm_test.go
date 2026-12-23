@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+
+	"connectrpc.com/connect"
 )
 
 // fakePermSource 记录调用次数, 用来证明"惰性 + 只查一次"。
@@ -121,5 +123,37 @@ func Test权限_匿名与通配(t *testing.T) {
 func Test权限_未装配时判无权(t *testing.T) {
 	if HasPermission(context.Background(), PermContentAdult) {
 		t.Fatal("未装配解析器应判为无权")
+	}
+}
+
+// ⭐ 查权限【没查成】与【没有权限】是两种答案: 前者 unavailable (重试就好), 后者 permission_denied。
+// 两种都不放行。
+func Test权限_没查成不答成没有权限(t *testing.T) {
+	ctxOf := func(src *fakePermSource) context.Context {
+		return WithPermissions(context.Background(), hdr("X-User-Id", "u1"), src)
+	}
+	down := &fakePermSource{err: errors.New("假故障")}
+	for name, c := range map[string]struct {
+		src  *fakePermSource
+		want connect.Code
+	}{
+		"没查成":        {down, connect.CodeUnavailable},
+		"查到了, 没有权限":  {&fakePermSource{active: true}, connect.CodePermissionDenied},
+		"查到了, 账号不可用": {&fakePermSource{perms: []string{PermContentAdult}}, connect.CodePermissionDenied},
+	} {
+		if err := RequirePrivate(ctxOf(c.src), true); connect.CodeOf(err) != c.want {
+			t.Errorf("%s: 应为 %v, 实际 %v", name, c.want, err)
+		}
+	}
+	ctx := ctxOf(down)
+	if HasPermission(ctx, PermContentAdult) {
+		t.Error("没查成时不得当作有权限")
+	}
+	if err := RequirePrivate(ctx, false); err != nil {
+		t.Errorf("公开内容不问权限, 实际 %v", err)
+	}
+	// v1 的收藏 / 历史按「看得见的类型」过滤: 没查成就报错, ⛔ 不悄悄只给公开的一部分
+	if types, err := VisibleDownstreamTypes(ctx); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("没查成时不能给出一份看得见的类型, 实际 %v err=%v", types, err)
 	}
 }

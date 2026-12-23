@@ -63,6 +63,7 @@ func pageHit(err error, cards func() []api.MediaCard, total func() int64) (searc
 // ⭐ 分页: cursor 只在恰好一个类型时有效 (看某一组的更多); 多类型时每组都从第一页取。
 //
 // ⚠️ 单组失败不拖累整体: 该组省略。搜索少一类好过整个搜索框报错。
+// ⛔ 但一组都没有、而其中有组是取失败的, 就不能答成「没有结果」⇒ 返回那次失败 (见 shared.Failures)。
 func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject) (api.SearchAllResponseObject, error) {
 	q := strings.TrimSpace(req.Params.Q)
 	private := req.Params.Domain != nil && *req.Params.Domain == api.ContentDomainPrivate
@@ -139,12 +140,13 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 
 	results := make([]searchHit, len(types))
 	var wg sync.WaitGroup
+	var fails shared.Failures
 	var actresses []api.ActressCount
 	if offset == 0 && slices.Contains(types, api.MediaTypeAv) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			actresses = h.searchActresses(ctx, q)
+			actresses = h.searchActresses(ctx, q, &fails)
 		}()
 	}
 	for i, mt := range types {
@@ -157,7 +159,7 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 			defer wg.Done()
 			hit, err := f(ctx)
 			if err != nil {
-				shared.LogDegraded(ctx, "search.group", err, "media_type", string(types[i]))
+				fails.Add(ctx, "search.group", err, "media_type", string(types[i]))
 				return // 单组失败 = 该组省略
 			}
 			results[i] = hit
@@ -178,6 +180,9 @@ func (h *Handler) SearchAll(ctx context.Context, req api.SearchAllRequestObject)
 		}
 		groups = append(groups, g)
 	}
+	if err := fails.ErrIfEmpty(len(groups) + len(actresses)); err != nil {
+		return nil, err
+	}
 	out := api.SearchResult{Groups: groups}
 	if len(actresses) > 0 {
 		out.Actresses = &actresses
@@ -192,10 +197,10 @@ const searchActressMax = 20
 //
 // ⭐ 匹配、计数、排序都在下游 (av.ListFacetStats 带 keyword, 拆合演的规则与主演目录同一份);
 // 失败 = 这一组省略 (记降级日志), ⛔ 不让整个搜索失败 —— 与各类型分组的降级同一条规矩。
-func (h *Handler) searchActresses(ctx context.Context, q string) []api.ActressCount {
+func (h *Handler) searchActresses(ctx context.Context, q string, fails *shared.Failures) []api.ActressCount {
 	stats, err := h.listFacetStats(ctx, api.MediaTypeAv, facetv1.Dim_DIM_ACTRESS, q, searchActressMax, "", facetv1.FacetOrder_FACET_ORDER_COUNT)
 	if err != nil {
-		shared.LogDegraded(ctx, "search.actresses", err)
+		fails.Add(ctx, "search.actresses", err)
 		return nil
 	}
 	out := make([]api.ActressCount, 0, len(stats))

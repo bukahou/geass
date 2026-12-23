@@ -15,6 +15,7 @@ import (
 	"github.com/bukahou/geass/gen/media/movie/v1/moviev1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/client"
+	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
 // 假动画下游: 按入库排序给 #11 #12; 按发布日排序 (今日一影的挑选) 只有一部 #11 ——
@@ -84,7 +85,11 @@ func keysOf(items []api.FeaturedItem) []string {
 // ⭐ 阵容: 今日一影在最前; 新入库按类型交错 (动画, 电影, 动画, 电影 …); 同一部只出现一次;
 // 剧集取不到时缺席, 其余照出。
 func Test主打位_今日在前_交错_去重_一类失败不拖累整段(t *testing.T) {
-	got := keysOf(featuredHandler().featured(context.Background(), todayAt))
+	items, err := featuredHandler().featured(context.Background(), todayAt)
+	if err != nil {
+		t.Fatalf("一类失败不该让整段失败: %v", err)
+	}
+	got := keysOf(items)
 	want := []string{"today/anime/11", "recent/movie/21", "recent/anime/12", "recent/movie/22"}
 	if len(got) != len(want) {
 		t.Fatalf("阵容应为 %v, 实际 %v", want, got)
@@ -99,7 +104,7 @@ func Test主打位_今日在前_交错_去重_一类失败不拖累整段(t *tes
 // ⭐ 卡片带简介 (列表查询不带, 这里逐张取详情补上); 某一张取不到 → 照出, 只是没有简介。
 // 阳性对照: 同一批里其它卡确实带上了 —— 否则"没有简介"可能只是整条补简介的路径没跑。
 func Test主打位_卡片带简介_取不到的照出(t *testing.T) {
-	items := featuredHandler().featured(context.Background(), todayAt)
+	items, _ := featuredHandler().featured(context.Background(), todayAt)
 	byKey := map[string]api.MediaCard{}
 	for _, it := range items {
 		byKey[string(it.Card.MediaType)+"/"+itoa64(it.Card.MediaId)] = it.Card
@@ -119,8 +124,8 @@ func Test主打位_卡片带简介_取不到的照出(t *testing.T) {
 // 首页与"今天"就会说着不同的"今天一部"。
 func Test主打位_第一张与今天的左格一致(t *testing.T) {
 	h := featuredHandler()
-	pick, _, ok := h.todayVideo(context.Background(), todayAt)
-	items := h.featured(context.Background(), todayAt)
+	pick, _, ok := h.todayVideo(context.Background(), todayAt, new(shared.Failures))
+	items, _ := h.featured(context.Background(), todayAt)
 	if !ok || len(items) == 0 || items[0].Kind != api.FeaturedKindToday {
 		t.Fatalf("应有今日一影且排第一, 实际 ok=%v %v", ok, keysOf(items))
 	}

@@ -134,6 +134,7 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		wg          sync.WaitGroup
 		extras      privateExtras
 		publicYears map[api.MediaType][]releaseYearCount
+		fails       shared.Failures
 	)
 	// ⭐ 公开年份柱图对谁都给, 与各段并行 (见 library_years.go)
 	wg.Add(1)
@@ -158,8 +159,8 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 			defer wg.Done()
 			cards, n, err := j.fetch(ctx)
 			if err != nil {
-				// ⚠️ 单类型失败 = 该段省略。目录页少一行好过整页 500。
-				shared.LogDegraded(ctx, "browse.library.section", err, "media_type", string(j.typ))
+				// ⚠️ 单类型失败 = 该段省略。目录页少一行好过整页 500 (全都取不到时见 ErrIfEmpty)。
+				fails.Add(ctx, "browse.library.section", err, "media_type", string(j.typ))
 				return
 			}
 			out[i] = res{cards: cards, count: n, ok: true}
@@ -197,6 +198,9 @@ func (h *Handler) GetLibraryOverview(ctx context.Context, _ api.GetLibraryOvervi
 		extras.applyTo(&sec)
 		sections = append(sections, sec)
 	}
+	if err := fails.ErrIfEmpty(len(sections)); err != nil {
+		return nil, err
+	}
 	body := api.LibraryOverview{Sections: sections}
 	body.PublicYears, body.PrivateYears = libraryYearCharts(canAdult, publicYears, extras.years)
 	return api.GetLibraryOverview200JSONResponse{
@@ -229,6 +233,7 @@ func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[
 		r, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx,
 			&libraryv1.ListFollowsRequest{Page: 1, PageSize: 100}))
 		if err != nil {
+			shared.LogDegraded(ctx, "browse.library.following", err)
 			return
 		}
 		m := map[api.MediaType]int{}
@@ -244,6 +249,7 @@ func (h *Handler) followCounts(ctx context.Context) (map[api.MediaType]int, map[
 		r, err := h.lib.ListFollowUpdates(ctx, client.NewMediaRequest(ctx,
 			&libraryv1.ListFollowUpdatesRequest{Limit: 200}))
 		if err != nil {
+			shared.LogDegraded(ctx, "browse.library.updates", err)
 			return
 		}
 		m := map[api.MediaType]int{}
