@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
 	favoritev1connect "github.com/bukahou/geass/gen/favorite/v1/favoritev1connect"
 	historyv1connect "github.com/bukahou/geass/gen/history/v1/historyv1connect"
 	libraryv1connect "github.com/bukahou/geass/gen/library/v1/libraryv1connect"
@@ -87,6 +88,7 @@ func NewHandler(
 	favorite favoritev1connect.FavoriteServiceClient,
 	libClient libraryv1connect.LibraryServiceClient,
 	user userv1connect.UserServiceClient,
+	adminClient adminv1connect.AdminServiceClient,
 	perms shared.PermissionSource,
 	ew ErrorWriter,
 	logger *slog.Logger,
@@ -101,7 +103,7 @@ func NewHandler(
 		diaryHandler:   diary.NewHandler(history),
 		libraryHandler: library.NewHandler(libClient, media),
 		profileHandler: profile.NewHandler(user),
-		adminHandler:   admin.NewHandler(user),
+		adminHandler:   admin.NewHandler(user, adminClient),
 	}
 
 	strictSI := api.NewStrictHandlerWithOptions(

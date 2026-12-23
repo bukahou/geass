@@ -1,10 +1,11 @@
-// Package admin 实现 API v2 的人员管理 —— 与 iOS「用户管理」看齐的基础能力。
+// Package admin 实现 API v2 的管理端点: 人员管理 (handler.go, 下游 user 服务)
+// 与主站后台的各页 (report_handler.go 总览 / 观看, works_handler.go 作品 / 标签; 下游 admin 服务)。
 //
-// ⭐ 2026-10-10 用户裁定: 做 v2 原生端点, ⛔ 不把 v1 的 /api/admin/users* 镜像进 v2 契约
+// ⭐ 人员管理做 v2 原生端点, ⛔ 不把 v1 的 /api/admin/users* 镜像进 v2 契约
 // (v1 已冻结、预定下线; 镜像等于让 v2 认领一批要删的端点)。
 //
 // ⚠️ 本包【不做】权限判断: 网关门禁 (RESTAdminPrefixes 含 /api/v2/admin) 先拦,
-// 下游 user 服务每个 RPC 再 requireAdmin 兜底。调用者身份经 client.NewMediaRequest
+// 下游 user / admin 服务每个 RPC 再 requireAdmin 兜底。调用者身份经 client.NewMediaRequest
 // 透传的 metadata 交给下游。⛔ 这里再判一次只会多出一个可能与下游不一致的地方。
 //
 // ⚠️ 界面规则 (自己那行无开关 / 持 * 只显示「全部」/ 持人员管理的不在这里封)
@@ -19,6 +20,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
 	api "github.com/bukahou/geass/gen/openapi/v2"
 	userv1 "github.com/bukahou/geass/gen/user/v1"
 	"github.com/bukahou/geass/gen/user/v1/userv1connect"
@@ -26,15 +28,16 @@ import (
 	"github.com/bukahou/geass/internal/gateway/v2/shared"
 )
 
-// Handler 实现 v2 StrictServerInterface 的人员管理子集。
-// ⭐ 依赖 Connect 生成的【接口】, 单测塞假实现, ⛔ 不必起 user 服务。
+// Handler 实现 v2 StrictServerInterface 的管理端点。
+// ⭐ 依赖 Connect 生成的【接口】, 单测塞假实现, ⛔ 不必起下游服务。
 type Handler struct {
-	user userv1connect.UserServiceClient
+	user   userv1connect.UserServiceClient
+	report adminv1connect.AdminServiceClient
 }
 
-// NewHandler 构造人员管理 handler。
-func NewHandler(user userv1connect.UserServiceClient) *Handler {
-	return &Handler{user: user}
+// NewHandler 构造管理端点 handler。user = 人员管理的下游, report = 后台各页的下游。
+func NewHandler(user userv1connect.UserServiceClient, report adminv1connect.AdminServiceClient) *Handler {
+	return &Handler{user: user, report: report}
 }
 
 // ListAdminUsers GET /api/v2/admin/users —— 用户列表。

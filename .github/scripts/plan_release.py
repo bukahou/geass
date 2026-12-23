@@ -45,7 +45,7 @@ FILTERS: dict[str, tuple[bool, list[str]]] = {
     "auth": (True, ["cmd/auth/*", "internal/auth/*", "gen/auth/*"]),
     # user 登录时调 auth 签 token, 编译期依赖 gen/auth
     "user": (True, ["cmd/user/*", "internal/user/*", "gen/user/*", "gen/auth/*"]),
-    "media": (True, ["cmd/media/*", "internal/media/*", "gen/media/*", "internal/namelist/*"]),
+    "media": (True, ["cmd/media/*", "internal/media/*", "gen/media/*", "internal/namelist/*", "internal/mediaurl/*"]),
     # mediaclient 是 history / favorite 共用的拼作品信息门面 (经它依赖 gen/media), 改它两个服务都要重建;
     # 漏了的后果是只有一个服务拿到新版本, 两者行为不一致时很难想到是这里。
     # cardmeta / mediatitle / namelist 是 mediaclient 与网关卡片共用的卡片字段规则 (go list -deps 可查), 同理。
@@ -53,7 +53,8 @@ FILTERS: dict[str, tuple[bool, list[str]]] = {
     "favorite": (True, ["cmd/favorite/*", "internal/favorite/*", "gen/favorite/*", "gen/media/*", "internal/mediaclient/*", *CARD_RULES]),
     # library 自己的 client 直接调 media / history / favorite (不经 mediaclient)
     "library": (True, ["cmd/library/*", "internal/library/*", "gen/library/*", "gen/media/*", "gen/history/*", "gen/favorite/*"]),
-    "admin": (True, ["cmd/admin/*", "internal/admin/*", "gen/admin/*"]),
+    # mediaurl 是 media 与 admin 共用的封面地址规则, 改它两个服务都要重建
+    "admin": (True, ["cmd/admin/*", "internal/admin/*", "gen/admin/*", "internal/mediaurl/*"]),
     # gateway 是 BFF, 编译期依赖全部下游的 gen 包与自己的 gen/openapi;
     # gen/openapi 只有它消费, 所以不放进 SHARED (否则改 OpenAPI 会重建全部 Go 服务)。
     "gateway": (True, [

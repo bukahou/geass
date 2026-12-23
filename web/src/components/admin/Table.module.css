@@ -1,0 +1,29 @@
+.table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.55; }
+.table th { padding: 0 12px 10px; font-size: 12px; font-weight: 600; color: var(--tx3); text-align: left; white-space: nowrap; }
+.table td { padding: 9px 12px; border-top: 1px solid var(--line); }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table b { font-weight: 600; }
+.dim { color: var(--tx3); }
+
+/* 贴着面板左右边的表格: 首尾两列自己留边 */
+.scroll { overflow-x: auto; }
+.flush th:first-child, .flush td:first-child { padding-left: 20px; }
+.flush th:last-child, .flush td:last-child { padding-right: 20px; }
+
+/* 整行可点 */
+.linked { cursor: pointer; }
+.linked:hover td { background: var(--line); }
+.linked a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+
+/* 窄屏: 一行一块 —— 第一格占整行, 其余横排带小标题 (data-label) */
+@media (max-width: 820px) {
+  .stack thead { display: none; }
+  .stack, .stack tbody { display: block; }
+  .stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .stack tr:first-child { border-top: 0; padding-top: 0; }
+  .stack td, .stack td:first-child, .stack td:last-child { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; font-size: 13px; text-align: left; }
+  .stack td:first-child { flex: 1 0 100%; min-width: 0; max-width: 100%; font-size: 14px; }
+  .stack td[data-label]::before { content: attr(data-label); font-size: 12px; color: var(--tx3); }
+  .stack td.wideOnly { display: none; }
+  .linked:hover td { background: none; }
+}

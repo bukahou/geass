@@ -1,0 +1,10 @@
+.list { display: grid; gap: 1px; margin: 9px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.list li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 52px; align-items: center; gap: 12px; }
+.list small { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; color: var(--tx3); }
+/* 条本身 10px, 上下留白也能悬停 */
+.split { display: flex; gap: 2px; padding-block: 10px; border-radius: 6px; }
+.split i { flex: 0 1 0; min-width: 3px; height: 10px; }
+.split i:first-child { border-radius: 999px 3px 3px 999px; }
+.split i:last-child { border-radius: 3px 999px 999px 3px; }
+.split i:only-child { border-radius: 999px; }
+.none { margin: 0; padding: 20px 0; text-align: center; font-size: 14px; color: var(--tx3); }

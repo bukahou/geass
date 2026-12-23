@@ -79,12 +79,14 @@ type RecentRow struct {
 	MediaType string
 	ID        int64
 	Title     string
+	// CoverPath 库里存的相对路径; 空 = 没有封面
+	CoverPath string
 	CreatedAt time.Time
 }
 
 // ListRecent 取各类型最近入库, 合并后按时间倒序截断。
 //
-// 8 个小查询 + Go 侧归并, 而不是一个巨型 UNION: 每个子查询都能吃到
+// 每类一个小查询 + Go 侧归并, 而不是一个巨型 UNION: 每个子查询都能吃到
 // created_at 的索引 LIMIT, 且不用为各表标题列名差异写 CASE。
 func (r *Repository) ListRecent(ctx context.Context, limit int) ([]RecentRow, error) {
 	return r.listRecentIn(ctx, mediaTables, limit)
@@ -96,8 +98,8 @@ func (r *Repository) listRecentIn(ctx context.Context, tables []mediaTable, limi
 	for _, t := range tables {
 		var rows []RecentRow
 		q := fmt.Sprintf(
-			"SELECT '%s' AS media_type, id, COALESCE(`%s`,'') AS title, created_at FROM `%s` ORDER BY created_at DESC LIMIT ?",
-			t.Type, t.TitleCol, t.Table,
+			"SELECT '%s' AS media_type, m.id, COALESCE(m.`%s`,'') AS title, %s AS cover_path, m.created_at FROM `%s` m ORDER BY m.created_at DESC, m.id DESC LIMIT ?",
+			t.Type, t.TitleCol, t.coverExpr(), t.Table,
 		)
 		if err := r.db.WithContext(ctx).Raw(q, limit).Scan(&rows).Error; err != nil {
 			return nil, fmt.Errorf("查询 %s 最近入库失败: %w", t.Type, err)
@@ -110,7 +112,7 @@ func (r *Repository) listRecentIn(ctx context.Context, tables []mediaTable, limi
 		}
 		all = append(all, rows...)
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].CreatedAt.After(all[j].CreatedAt) })
+	sort.SliceStable(all, func(i, j int) bool { return all[i].CreatedAt.After(all[j].CreatedAt) })
 	if len(all) > limit {
 		all = all[:limit]
 	}
@@ -181,14 +183,13 @@ func (r *Repository) ContentRanking(ctx context.Context, mediaType, order string
 		args = []any{t.Type, limit}
 		expr = orderExprs["favorite"]
 	}
-	coverExpr := fmt.Sprintf("COALESCE(m.`%s`,'')", t.CoverCol)
 	q := fmt.Sprintf(
 		"SELECT m.id, COALESCE(m.`%s`,'') AS title, %s AS cover_url, "+
 			"%s AS view_count, %s AS favorite_count FROM `%s` m "+
 			"%s "+
 			"LEFT JOIN (SELECT media_id, COUNT(*) AS n FROM favorites WHERE media_type = ? GROUP BY media_id) f ON f.media_id = m.id "+
 			"ORDER BY %s, m.id DESC LIMIT ?",
-		t.TitleCol, coverExpr, rankViewExpr, rankFavoriteExpr, t.Table, viewJoin, expr,
+		t.TitleCol, t.coverExpr(), rankViewExpr, rankFavoriteExpr, t.Table, viewJoin, expr,
 	)
 	var rows []RankRow
 	if err := r.db.WithContext(ctx).Raw(q, args...).Scan(&rows).Error; err != nil {

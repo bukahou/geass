@@ -8,6 +8,8 @@ package shared
 import (
 	"fmt"
 	"strings"
+
+	"github.com/bukahou/geass/internal/mediaurl"
 )
 
 // URLBuilder 负责把 DB 中存储的相对路径拼接成完整可访问 URL。
@@ -29,19 +31,9 @@ func NewURLBuilder(cdnBaseURL string) *URLBuilder {
 }
 
 // BuildCoverURL 拼接封面图的完整 URL。所有 media 资源通用。
-//
-// 三种 coverPath 输入:
-//   - 空字符串            → 返回 ""
-//   - 已是 http(s):// 开头 → 原样返回 (允许外部 CDN 接入)
-//   - 相对路径            → 前缀拼 cdnBaseURL, 末尾自动加 "/"
+// 规则在 internal/mediaurl (admin 直读库, 也要拼封面, 两边共用一条)。
 func (b *URLBuilder) BuildCoverURL(coverPath string) string {
-	if coverPath == "" {
-		return ""
-	}
-	if strings.HasPrefix(coverPath, "http://") || strings.HasPrefix(coverPath, "https://") {
-		return coverPath
-	}
-	return b.cdnBaseURL + ensureLeadingSlash(coverPath)
+	return mediaurl.BuildCoverURL(b.cdnBaseURL, coverPath)
 }
 
 // BuildMultiEpisodeURL 拼接"多集"型资源 (anime / drama) 的某集播放 URL。
@@ -155,12 +147,4 @@ func normalizePath(p string) string {
 		p = p + "/"
 	}
 	return p
-}
-
-// ensureLeadingSlash 仅保证前导 "/", 不动后缀 (用于 cover 路径, 后缀是 .jpg 不该加 /)。
-func ensureLeadingSlash(p string) string {
-	if strings.HasPrefix(p, "/") {
-		return p
-	}
-	return "/" + p
 }

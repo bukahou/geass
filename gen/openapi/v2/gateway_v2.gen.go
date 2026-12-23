@@ -22,6 +22,105 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "bearerAuth.Scopes"
 )
 
+// Defines values for AdminMetadataField.
+const (
+	AdminMetadataFieldCover       AdminMetadataField = "cover"
+	AdminMetadataFieldDescription AdminMetadataField = "description"
+	AdminMetadataFieldReleaseDate AdminMetadataField = "releaseDate"
+	AdminMetadataFieldTags        AdminMetadataField = "tags"
+)
+
+// Valid indicates whether the value is a known member of the AdminMetadataField enum.
+func (e AdminMetadataField) Valid() bool {
+	switch e {
+	case AdminMetadataFieldCover:
+		return true
+	case AdminMetadataFieldDescription:
+		return true
+	case AdminMetadataFieldReleaseDate:
+		return true
+	case AdminMetadataFieldTags:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWorkGap.
+const (
+	AdminWorkGapAny         AdminWorkGap = "any"
+	AdminWorkGapCover       AdminWorkGap = "cover"
+	AdminWorkGapDescription AdminWorkGap = "description"
+	AdminWorkGapReleaseDate AdminWorkGap = "releaseDate"
+	AdminWorkGapTags        AdminWorkGap = "tags"
+)
+
+// Valid indicates whether the value is a known member of the AdminWorkGap enum.
+func (e AdminWorkGap) Valid() bool {
+	switch e {
+	case AdminWorkGapAny:
+		return true
+	case AdminWorkGapCover:
+		return true
+	case AdminWorkGapDescription:
+		return true
+	case AdminWorkGapReleaseDate:
+		return true
+	case AdminWorkGapTags:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWorkScope.
+const (
+	AdminWorkScopeAll     AdminWorkScope = "all"
+	AdminWorkScopePrivate AdminWorkScope = "private"
+	AdminWorkScopePublic  AdminWorkScope = "public"
+)
+
+// Valid indicates whether the value is a known member of the AdminWorkScope enum.
+func (e AdminWorkScope) Valid() bool {
+	switch e {
+	case AdminWorkScopeAll:
+		return true
+	case AdminWorkScopePrivate:
+		return true
+	case AdminWorkScopePublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWorkSort.
+const (
+	AdminWorkSortAddedAt        AdminWorkSort = "addedAt"
+	AdminWorkSortFavorites      AdminWorkSort = "favorites"
+	AdminWorkSortLastWatchedAt  AdminWorkSort = "lastWatchedAt"
+	AdminWorkSortViewers        AdminWorkSort = "viewers"
+	AdminWorkSortWatchedSeconds AdminWorkSort = "watchedSeconds"
+)
+
+// Valid indicates whether the value is a known member of the AdminWorkSort enum.
+func (e AdminWorkSort) Valid() bool {
+	switch e {
+	case AdminWorkSortAddedAt:
+		return true
+	case AdminWorkSortFavorites:
+		return true
+	case AdminWorkSortLastWatchedAt:
+		return true
+	case AdminWorkSortViewers:
+		return true
+	case AdminWorkSortWatchedSeconds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AlbumType.
 const (
 	AlbumTypeAlbum       AlbumType = "album"
@@ -912,6 +1011,394 @@ type ActressCount struct {
 	Name string `json:"name"`
 }
 
+// AdminAddedWork defines model for AdminAddedWork.
+type AdminAddedWork struct {
+	AddedAt time.Time `json:"addedAt"`
+
+	// CoverUrl 完整地址。空串 = 没有封面
+	CoverUrl string `json:"coverUrl"`
+	MediaId  int64  `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+	Title     string    `json:"title"`
+}
+
+// AdminCompletion defines model for AdminCompletion.
+type AdminCompletion struct {
+	// AboveHalf 没看完但过半
+	AboveHalf int64 `json:"aboveHalf"`
+
+	// BelowHalf 没过半
+	BelowHalf int64 `json:"belowHalf"`
+
+	// Completed 看完
+	Completed int64 `json:"completed"`
+
+	// Records 三档之和
+	Records int64 `json:"records"`
+}
+
+// AdminFailedLogins defines model for AdminFailedLogins.
+type AdminFailedLogins struct {
+	// Count 已有账号的登录失败次数。用户名不存在的尝试不在内
+	Count      int64 `json:"count"`
+	WindowDays int32 `json:"windowDays"`
+}
+
+// AdminLibrarySummary defines model for AdminLibrarySummary.
+type AdminLibrarySummary struct {
+	AddedThisMonth int64 `json:"addedThisMonth"`
+
+	// Total 全部作品数 (公开与私密)
+	Total int64 `json:"total"`
+}
+
+// AdminLibraryType defines model for AdminLibraryType.
+type AdminLibraryType struct {
+	Favorites int64 `json:"favorites"`
+
+	// LatestAddedAt 一部都没有时没有这个字段
+	LatestAddedAt *time.Time `json:"latestAddedAt,omitempty"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+	Private   bool      `json:"private"`
+	Total     int64     `json:"total"`
+
+	// Watched 这一类里看过多少。不记播放历史的类型 (音乐) 没有这个字段。
+	Watched        *AdminWatchedShare `json:"watched,omitempty"`
+	WatchedSeconds int64              `json:"watchedSeconds"`
+}
+
+// AdminLibraryTypes defines model for AdminLibraryTypes.
+type AdminLibraryTypes struct {
+	// Items 每类一行, 一部都没有的类型也在。公开的在前。
+	Items []AdminLibraryType `json:"items"`
+
+	// WindowDays watchedSeconds 统计近几天
+	WindowDays int32 `json:"windowDays"`
+}
+
+// AdminMetadataField defines model for AdminMetadataField.
+type AdminMetadataField string
+
+// AdminMetadataGap defines model for AdminMetadataGap.
+type AdminMetadataGap struct {
+	// ByType 只列有缺口的类型, 从多到少
+	ByType []AdminTypeCount   `json:"byType"`
+	Field  AdminMetadataField `json:"field"`
+
+	// Total 缺这一项的作品数。没有这一项可填的类型不算
+	Total int64 `json:"total"`
+}
+
+// AdminOverview defines model for AdminOverview.
+type AdminOverview struct {
+	FailedLogins AdminFailedLogins `json:"failedLogins"`
+
+	// Gaps 资料缺口。固定四项 (标签 / 简介 / 发行日期 / 封面), 没有缺口的那项 total = 0。
+	Gaps         []AdminMetadataGap  `json:"gaps"`
+	GeneratedAt  time.Time           `json:"generatedAt"`
+	Library      AdminLibrarySummary `json:"library"`
+	LibraryTypes AdminLibraryTypes   `json:"libraryTypes"`
+
+	// RecentAdditions 最近入库, 新的在前。只列公开片库的作品。
+	RecentAdditions []AdminAddedWork   `json:"recentAdditions"`
+	RecentWatches   []AdminWatchedWork `json:"recentWatches"`
+	Watch           AdminWatchSummary  `json:"watch"`
+}
+
+// AdminShell defines model for AdminShell.
+type AdminShell struct {
+	// KeywordMaxLength 作品搜索词最多几个字
+	KeywordMaxLength int32 `json:"keywordMaxLength"`
+
+	// WorksTotal 全部作品数 (公开与私密)
+	WorksTotal int64 `json:"worksTotal"`
+}
+
+// AdminTag defines model for AdminTag.
+type AdminTag struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// AdminTagLibrary defines model for AdminTagLibrary.
+type AdminTagLibrary struct {
+	// InUse 有作品在用的
+	InUse int32 `json:"inUse"`
+
+	// Items 作品多的在前; 没有作品在用的也在, 排在最后。
+	Items []AdminTagUsage `json:"items"`
+
+	// Private 是不是私密空间的一类
+	Private bool `json:"private"`
+
+	// Total 库里几个标签
+	Total int32 `json:"total"`
+
+	// Type ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	Type MediaType `json:"type"`
+
+	// Types 有标签库的类型, 顺序固定
+	Types []MediaType `json:"types"`
+
+	// Unwatched 在用的标签里, 下面的作品都还没人看过的
+	Unwatched int32 `json:"unwatched"`
+}
+
+// AdminTagUsage defines model for AdminTagUsage.
+type AdminTagUsage struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+
+	// WatchRecords 这些作品一共有多少条播放历史
+	WatchRecords int64 `json:"watchRecords"`
+
+	// WatchedWorks 其中有人看过的
+	WatchedWorks int64 `json:"watchedWorks"`
+
+	// Works 带这个标签的作品数
+	Works int64 `json:"works"`
+}
+
+// AdminTypeCompletion defines model for AdminTypeCompletion.
+type AdminTypeCompletion struct {
+	Completion AdminCompletion `json:"completion"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+}
+
+// AdminTypeCount defines model for AdminTypeCount.
+type AdminTypeCount struct {
+	Count int64 `json:"count"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+}
+
 // AdminUser 人员管理视图里的一个账号 (⛔ 不含任何凭证)
 type AdminUser struct {
 	// AuthType AdminUser.authType: password = 本地密码账号; federated = 第三方 (akasha) 账号, 没有密码
@@ -942,6 +1429,303 @@ type AdminUserPage struct {
 
 	// Total 符合过滤条件的总数
 	Total int64 `json:"total"`
+}
+
+// AdminWatchDay defines model for AdminWatchDay.
+type AdminWatchDay struct {
+	Date openapi_types.Date `json:"date"`
+
+	// PrivateSeconds 私密空间
+	PrivateSeconds int64 `json:"privateSeconds"`
+
+	// PublicSeconds 公开片库
+	PublicSeconds int64 `json:"publicSeconds"`
+}
+
+// AdminWatchHour defines model for AdminWatchHour.
+type AdminWatchHour struct {
+	Hour    int32 `json:"hour"`
+	Seconds int64 `json:"seconds"`
+}
+
+// AdminWatchReport defines model for AdminWatchReport.
+type AdminWatchReport struct {
+	// Completion 看完了多少。每条播放历史算一条。
+	Completion struct {
+		// ByType 只列有播放历史的类型, 从多到少
+		ByType []AdminTypeCompletion `json:"byType"`
+		Total  AdminCompletion       `json:"total"`
+	} `json:"completion"`
+
+	// DayOptions 可选的天数, 从小到大
+	DayOptions []int32 `json:"dayOptions"`
+
+	// Days 这份数据是近几天的
+	Days        int32     `json:"days"`
+	GeneratedAt time.Time `json:"generatedAt"`
+	Hours       struct {
+		// Items 固定 24 项, 从 0 点到 23 点
+		Items []AdminWatchHour `json:"items"`
+
+		// WindowDays 累计近几天 (与 days 无关)
+		WindowDays int32 `json:"windowDays"`
+	} `json:"hours"`
+	LibraryTypes  AdminLibraryTypes  `json:"libraryTypes"`
+	RecentWatches []AdminWatchedWork `json:"recentWatches"`
+	TotalSeconds  int64              `json:"totalSeconds"`
+
+	// Trend 每天一项, 从旧到新。没人看的日子也在。
+	Trend []AdminWatchDay `json:"trend"`
+}
+
+// AdminWatchSummary defines model for AdminWatchSummary.
+type AdminWatchSummary struct {
+	// Days 近 30 天, 从旧到新。没人看的日子也在。
+	Days []AdminWatchDay `json:"days"`
+
+	// Last30DaysSeconds 含今天
+	Last30DaysSeconds int64 `json:"last30DaysSeconds"`
+
+	// Last7DaysSeconds 含今天
+	Last7DaysSeconds int64 `json:"last7DaysSeconds"`
+
+	// Previous7DaysSeconds 再往前的 7 天
+	Previous7DaysSeconds int64 `json:"previous7DaysSeconds"`
+	TodaySeconds         int64 `json:"todaySeconds"`
+
+	// WatchedDays 近 30 天里有人看的天数
+	WatchedDays int32 `json:"watchedDays"`
+}
+
+// AdminWatchedShare 这一类里看过多少。不记播放历史的类型 (音乐) 没有这个字段。
+type AdminWatchedShare struct {
+	// Count 有人看过的作品数
+	Count int64 `json:"count"`
+
+	// Ratio count / total (0–1)。一部都没有时是 0
+	Ratio float64 `json:"ratio"`
+}
+
+// AdminWatchedWork 一条观看。同一天、同一个人、同一部作品合成一条。
+type AdminWatchedWork struct {
+	// CoverUrl 完整地址。空串 = 没有封面
+	CoverUrl string `json:"coverUrl"`
+	MediaId  int64  `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+
+	// Private 是不是私密作品
+	Private bool `json:"private"`
+
+	// Seconds 当天一共看了多久
+	Seconds int64 `json:"seconds"`
+
+	// Title 作品已不在片库时没有这个字段
+	Title *string `json:"title,omitempty"`
+
+	// UserName 显示名。没设过就是用户名
+	UserName string `json:"userName"`
+
+	// WatchedAt 当天最后一段的开始时刻
+	WatchedAt time.Time `json:"watchedAt"`
+}
+
+// AdminWork defines model for AdminWork.
+type AdminWork struct {
+	// AddedAt 库里没有入库时刻时没有这个字段
+	AddedAt *time.Time `json:"addedAt,omitempty"`
+
+	// CoverUrl 完整地址。空串 = 没有封面
+	CoverUrl  string `json:"coverUrl"`
+	Favorites int64  `json:"favorites"`
+
+	// LastWatchedAt 没人看过时没有这个字段
+	LastWatchedAt *time.Time `json:"lastWatchedAt,omitempty"`
+	MediaId       int64      `json:"mediaId"`
+
+	// MediaType ⭐ v1 的 proto 里是自由字符串, v2 钉成枚举。
+	//
+	// ⭐ 【voice 音声】(2026-09-14 加入): 纯音频、成人内容 (需 content:adult)、【没有封面】
+	// (MediaCard.coverUrl 恒为空串, 客户端画占位徽记)。
+	//   ✅ 接受 voice: /detail · /browse/by-facet (series / tag) · /browse/{mediaType}/tags ·
+	//                 /browse/voice · /browse/voice/{id}/related · /search · /browse/library ·
+	//                 /me/favorites · /me/history · /me/continue · /me/playback/* ·
+	//                 /me/collections/{id}/items/{mediaType}/{mediaId}
+	//     · 收藏的单位是【单集】(一个 voice id); ⛔ 没有系列收藏。
+	//     · 播放记录每集一条 (一个 voice id 就是一部作品): 上报不带 episode (单集资源记第 1 集);
+	//       续播位置看详情的 myState.watchedSeconds, 与其它单集资源 (电影) 相同。
+	//     · ⚠️ 片单: 能加入, 但片单的列表与详情只算公开作品 (见 /me/collections) ——
+	//       音声成员在那里不出现, 与 av 等私密类型相同。
+	//     · 「我的」里的音声卡与 /browse/voice 的卡片字段相同 (author / cast / series / episodeNo /
+	//       maker / seasonNo / voiceType / description / durationSeconds)。
+	//   ⛔ 不可追: /me/follows/* —— 每集是独立的一部, 没有"下一集"
+	//                 (checkFollows / myState 回 canFollow=false, 追它返回 400)。
+	//
+	// ⛔ 【已移除 track】(2026-09-10): 它在 v2 里【没有任何落点】——
+	// 网关既没有处理它的 handler, 类型翻译表里也没有它 ⇒ 任何端点传 track 都是 400。
+	// 一个永远失败的枚举值比没有它更糟: 客户端只能靠 400 才发现。
+	// ⚠️ 曲目不是独立可寻址的资源, 它作为专辑详情里的 episodes 出现
+	// (GET /api/v2/detail/album/{id} 的 episodes, 带 durationSeconds 与 lyrics)。
+	//
+	// ⚠️⚠️ 【album 只被一部分端点接受】—— 这不是缺陷, 是业务约定
+	// ("历史与收藏不含音乐", 见 internal/history/model.go 与 internal/favorite/model.go):
+	//
+	//   ✅ 接受 album: /detail/{mediaType}/{id} · /browse/by-facet ·
+	//                 /browse/{mediaType}/tags · /me/collections/{id}/items/...
+	//   ⛔ 拒绝 album (400 invalid_argument): /me/history · /me/favorites ·
+	//                 /me/playback/started · /me/playback/progress
+	//
+	// ⭐ 【song 歌曲】(2026-09-16 加入): 音乐重建后一首歌是独立可寻址的资源
+	// (music_song), ⛔ 不再只是专辑详情里的一段 —— 那是 track 当年被移除的理由, 现在它有落点了。
+	//   ✅ 接受 song: /detail/{mediaType}/{id} · /browse/song · /browse/song/random · /search
+	//   ⛔ 拒绝 song: /me/* 全部 (与 album 同一条业务约定: 音乐没有历史与收藏) ·
+	//               /browse/by-facet · /browse/{mediaType}/tags (音乐没有标签维度)
+	//
+	// ⚠️ 【album 的数据源 2026-09-16 起换成了重建后的新表】—— 对客户端不是破坏性改动,
+	// 但要知道: 专辑总数由 74 变 122 (伪合集拆散成单曲与 EP)、曲名有更正、
+	// 发行日期改为原始发行日、⭐ 同一首歌可能同时属于多张专辑。
+	//
+	// ⇒ 音乐【目前没有播放历史】, 所以"最近在听"这类区块现在做不出来
+	// (⛔ 不是端点坏了, 是系统里从来没有过一条专辑播放记录)。
+	// 要不要给音乐加进度语义是一个未决的产品问题。
+	MediaType MediaType `json:"mediaType"`
+
+	// Missing 缺哪些资料。空 = 都填了
+	Missing []AdminMetadataField `json:"missing"`
+
+	// Private 是不是私密作品
+	Private bool `json:"private"`
+
+	// Subtitle 番号 / 人或公司 / 年份 / 集数, 有哪项写哪项。可能是空串
+	Subtitle string `json:"subtitle"`
+	Title    string `json:"title"`
+
+	// Viewers 看过的人数。不记播放历史的类型 (音乐) 没有这个字段
+	Viewers *int64 `json:"viewers,omitempty"`
+
+	// WatchedSeconds 全部观看记录加起来, 不限天数
+	WatchedSeconds int64 `json:"watchedSeconds"`
+}
+
+// AdminWorkDetail defines model for AdminWorkDetail.
+type AdminWorkDetail struct {
+	// Description 没填、或这一类没有简介时没有这个字段
+	Description *string `json:"description,omitempty"`
+
+	// Facts 资料, 只列填了的。每类的叫法不同, 值已经是可以直接显示的文字。
+	Facts       []AdminWorkFact `json:"facts"`
+	GeneratedAt time.Time       `json:"generatedAt"`
+
+	// LastProgressPercent 最近一次观看看到百分之几 (看完是 100)。没人看过时没有这个字段
+	LastProgressPercent *int32 `json:"lastProgressPercent,omitempty"`
+
+	// RecentWatches 谁看过, 最近几条, 新的在前。逐次的记录开始得比播放历史晚, 所以可能有人看过却没有记录。
+	RecentWatches []AdminWorkWatch `json:"recentWatches"`
+
+	// Tags 空数组 = 一个标签都没有; 这一类没有标签库 (音乐) 时没有这个字段
+	Tags *[]AdminTag `json:"tags,omitempty"`
+	Work AdminWork   `json:"work"`
+}
+
+// AdminWorkFact defines model for AdminWorkFact.
+type AdminWorkFact struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// AdminWorkGap any = 缺任意一项; 其余同 AdminMetadataField。
+type AdminWorkGap string
+
+// AdminWorkPage defines model for AdminWorkPage.
+type AdminWorkPage struct {
+	GeneratedAt time.Time   `json:"generatedAt"`
+	Items       []AdminWork `json:"items"`
+	Page        int32       `json:"page"`
+
+	// PageCount 至少是 1
+	PageCount int32          `json:"pageCount"`
+	PageSize  int32          `json:"pageSize"`
+	Scope     AdminWorkScope `json:"scope"`
+
+	// ScopeTotal scope 里一共有多少作品 (不看其他条件), 等于 typeCounts 加起来
+	ScopeTotal int64         `json:"scopeTotal"`
+	Sort       AdminWorkSort `json:"sort"`
+	Tag        *AdminTag     `json:"tag,omitempty"`
+
+	// Total 符合条件的作品数
+	Total int64 `json:"total"`
+
+	// TypeCounts scope 里每一类一共有多少 (不看其他条件), 一部都没有的也在。顺序固定。
+	TypeCounts []AdminTypeCount `json:"typeCounts"`
+
+	// UnrecordedTypes 按 watched 筛时没有参与的类型 (不记播放历史, 说不出有没有人看过)。没按 watched 筛时为空。
+	UnrecordedTypes []MediaType `json:"unrecordedTypes"`
+}
+
+// AdminWorkScope defines model for AdminWorkScope.
+type AdminWorkScope string
+
+// AdminWorkSort defines model for AdminWorkSort.
+type AdminWorkSort string
+
+// AdminWorkWatch 同一天、同一个人合成一条。
+type AdminWorkWatch struct {
+	// Seconds 当天一共看了多久
+	Seconds int64 `json:"seconds"`
+
+	// Sessions 当天分几次看的
+	Sessions int32 `json:"sessions"`
+
+	// UserName 显示名。没设过就是用户名
+	UserName string `json:"userName"`
+
+	// WatchedAt 当天最后一段的开始时刻
+	WatchedAt time.Time `json:"watchedAt"`
 }
 
 // AlbumRef defines model for AlbumRef.
@@ -3781,6 +4565,12 @@ type Unauthorized = Error
 // bearerAuthContextKey is the context key for bearerAuth security scheme
 type bearerAuthContextKey string
 
+// GetAdminTagLibraryParams defines parameters for GetAdminTagLibrary.
+type GetAdminTagLibraryParams struct {
+	// Type 哪一类的标签库, 默认 anime。没有标签库的类型 (音乐) 400。
+	Type *MediaType `form:"type,omitempty" json:"type,omitempty"`
+}
+
 // ListAdminUsersParams defines parameters for ListAdminUsers.
 type ListAdminUsersParams struct {
 	Status *UserStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -3797,6 +4587,40 @@ type ListAdminUsersParams struct {
 type UpdateUserStatusJSONBody struct {
 	// Status 账号状态。⭐ 界面上是二元的 (正常 / 封禁); inactive 是存量的「停用」, 与 banned 一样不能登录。
 	Status UserStatus `json:"status"`
+}
+
+// GetAdminWatchReportParams defines parameters for GetAdminWatchReport.
+type GetAdminWatchReportParams struct {
+	// Days 看近几天。取值来自响应的 dayOptions, 其余 400; 不传用默认 (dayOptions 的第一个)。
+	Days *int32 `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// ListAdminWorksParams defines parameters for ListAdminWorks.
+type ListAdminWorksParams struct {
+	// Scope 公开片库 / 私密空间 / 全部。不给时, 给了 type 就是它所在的那一边, 否则是公开片库。
+	Scope *AdminWorkScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// Type 只看这一类。不在 scope 里 400。
+	Type *MediaType `form:"type,omitempty" json:"type,omitempty"`
+
+	// Missing 缺哪一项资料的。没有这一项可填的类型不会列出 (规则与总览的 gaps 相同, 数也相同)。
+	Missing *AdminWorkGap `form:"missing,omitempty" json:"missing,omitempty"`
+
+	// Watched true = 有人看过的, false = 没人看过的。不记播放历史的类型 (音乐) 两边都不列, 见 unrecordedTypes。
+	Watched *bool `form:"watched,omitempty" json:"watched,omitempty"`
+
+	// Tag 带这个标签的 (标签 id)。要同时给 type, 且标签在那一类的标签库里, 否则 400。
+	Tag *int64 `form:"tag,omitempty" json:"tag,omitempty"`
+
+	// Q 搜标题、原名、别名、作者 / 导演 / 演员 / 制作公司这类名字、系列、番号: 包含就算, 不分大小写, % 和 _ 按字面。
+	// 纯数字 (前面可以带 #) 时也认作品编号。最长见 AdminShell.keywordMaxLength, 超长 400。
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Sort 一律从大到小 / 从新到旧, 默认 addedAt。同值时次序固定, 翻页不重不漏。
+	Sort *AdminWorkSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Page 第几页, 从 1 开始, 默认 1。小于 1 是 400; 超过 pageCount 时 items 为空。
+	Page *int32 `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // ListAlbumArtistsParams defines parameters for ListAlbumArtists.
@@ -4322,6 +5146,15 @@ type SetRatingJSONRequestBody = RatingInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// 后台总览页
+	// (GET /api/v2/admin/overview)
+	GetAdminOverview(w http.ResponseWriter, r *http.Request)
+	// 后台外壳要的数 (左边栏的数量、搜索框的长度上限)
+	// (GET /api/v2/admin/shell)
+	GetAdminShell(w http.ResponseWriter, r *http.Request)
+	// 后台标签页 (一类作品的标签库)
+	// (GET /api/v2/admin/tags)
+	GetAdminTagLibrary(w http.ResponseWriter, r *http.Request, params GetAdminTagLibraryParams)
 	// 用户列表 —— 按注册时间
 	// (GET /api/v2/admin/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -4334,6 +5167,15 @@ type ServerInterface interface {
 	// 改账号状态 (封禁 / 解封)
 	// (PUT /api/v2/admin/users/{userId}/status)
 	UpdateUserStatus(w http.ResponseWriter, r *http.Request, userId UserId)
+	// 后台观看页
+	// (GET /api/v2/admin/watch-report)
+	GetAdminWatchReport(w http.ResponseWriter, r *http.Request, params GetAdminWatchReportParams)
+	// 后台作品页
+	// (GET /api/v2/admin/works)
+	ListAdminWorks(w http.ResponseWriter, r *http.Request, params ListAdminWorksParams)
+	// 后台作品详情 (侧板)
+	// (GET /api/v2/admin/works/{mediaType}/{mediaId})
+	GetAdminWork(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64)
 	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
 	// (GET /api/v2/browse/album/artists)
 	ListAlbumArtists(w http.ResponseWriter, r *http.Request, params ListAlbumArtistsParams)
@@ -4549,6 +5391,85 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// GetAdminOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminShell operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminShell(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminShell(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminTagLibrary operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminTagLibrary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminTagLibraryParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminTagLibrary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -4719,6 +5640,216 @@ func (siw *ServerInterfaceWrapper) UpdateUserStatus(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateUserStatus(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminWatchReport operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminWatchReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminWatchReportParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminWatchReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminWorks operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminWorks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminWorksParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "missing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "missing", r.URL.Query(), &params.Missing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "missing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "missing", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "watched" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "watched", r.URL.Query(), &params.Watched, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "watched"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "watched", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tag" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tag", r.URL.Query(), &params.Tag, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tag"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tag", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminWorks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminWork operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminWork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "mediaType" -------------
+	var mediaType MediaType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaType", r.PathValue("mediaType"), &mediaType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mediaId" -------------
+	var mediaId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mediaId", r.PathValue("mediaId"), &mediaId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64"})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mediaId", Err: err})
+		return
+	}
+
+	ctx := r.Context()
+
+	ctx = context.WithValue(ctx, BearerAuthScopes, []string{})
+
+	r = r.WithContext(ctx)
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminWork(w, r, mediaType, mediaId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8101,10 +9232,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/overview", wrapper.GetAdminOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/shell", wrapper.GetAdminShell)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/tags", wrapper.GetAdminTagLibrary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v2/admin/users/{userId}/permissions/{permission}", wrapper.RevokeUserPermission)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/users/{userId}/permissions/{permission}", wrapper.GrantUserPermission)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v2/admin/users/{userId}/status", wrapper.UpdateUserStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/watch-report", wrapper.GetAdminWatchReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/works", wrapper.ListAdminWorks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/admin/works/{mediaType}/{mediaId}", wrapper.GetAdminWork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/artists", wrapper.ListAlbumArtists)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/random", wrapper.RandomAlbums)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v2/browse/album/{id}/related", wrapper.GetAlbumRelated)
@@ -8182,6 +9319,177 @@ type ErrorJSONResponse Error
 type RelatedJSONResponse RelatedResult
 
 type UnauthorizedJSONResponse Error
+
+type GetAdminOverviewRequestObject struct {
+}
+
+type GetAdminOverviewResponseObject interface {
+	VisitGetAdminOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetAdminOverview200JSONResponse AdminOverview
+
+func (response GetAdminOverview200JSONResponse) VisitGetAdminOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOverview403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminOverview403JSONResponse) VisitGetAdminOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOverviewdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminOverviewdefaultJSONResponse) VisitGetAdminOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminShellRequestObject struct {
+}
+
+type GetAdminShellResponseObject interface {
+	VisitGetAdminShellResponse(w http.ResponseWriter) error
+}
+
+type GetAdminShell200JSONResponse AdminShell
+
+func (response GetAdminShell200JSONResponse) VisitGetAdminShellResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminShell403JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminShell403JSONResponse) VisitGetAdminShellResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminShelldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminShelldefaultJSONResponse) VisitGetAdminShellResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTagLibraryRequestObject struct {
+	Params GetAdminTagLibraryParams
+}
+
+type GetAdminTagLibraryResponseObject interface {
+	VisitGetAdminTagLibraryResponse(w http.ResponseWriter) error
+}
+
+type GetAdminTagLibrary200JSONResponse AdminTagLibrary
+
+func (response GetAdminTagLibrary200JSONResponse) VisitGetAdminTagLibraryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTagLibrary400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminTagLibrary400JSONResponse) VisitGetAdminTagLibraryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTagLibrary403JSONResponse Error
+
+func (response GetAdminTagLibrary403JSONResponse) VisitGetAdminTagLibraryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminTagLibrarydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminTagLibrarydefaultJSONResponse) VisitGetAdminTagLibraryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListAdminUsersRequestObject struct {
 	Params ListAdminUsersParams
@@ -8425,6 +9733,222 @@ type UpdateUserStatusdefaultJSONResponse struct {
 }
 
 func (response UpdateUserStatusdefaultJSONResponse) VisitUpdateUserStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWatchReportRequestObject struct {
+	Params GetAdminWatchReportParams
+}
+
+type GetAdminWatchReportResponseObject interface {
+	VisitGetAdminWatchReportResponse(w http.ResponseWriter) error
+}
+
+type GetAdminWatchReport200JSONResponse AdminWatchReport
+
+func (response GetAdminWatchReport200JSONResponse) VisitGetAdminWatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWatchReport400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminWatchReport400JSONResponse) VisitGetAdminWatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWatchReport403JSONResponse Error
+
+func (response GetAdminWatchReport403JSONResponse) VisitGetAdminWatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWatchReportdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminWatchReportdefaultJSONResponse) VisitGetAdminWatchReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorksRequestObject struct {
+	Params ListAdminWorksParams
+}
+
+type ListAdminWorksResponseObject interface {
+	VisitListAdminWorksResponse(w http.ResponseWriter) error
+}
+
+type ListAdminWorks200JSONResponse AdminWorkPage
+
+func (response ListAdminWorks200JSONResponse) VisitListAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorks400JSONResponse struct{ ErrorJSONResponse }
+
+func (response ListAdminWorks400JSONResponse) VisitListAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorks403JSONResponse Error
+
+func (response ListAdminWorks403JSONResponse) VisitListAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminWorksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAdminWorksdefaultJSONResponse) VisitListAdminWorksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkRequestObject struct {
+	MediaType MediaType `json:"mediaType"`
+	MediaId   int64     `json:"mediaId"`
+}
+
+type GetAdminWorkResponseObject interface {
+	VisitGetAdminWorkResponse(w http.ResponseWriter) error
+}
+
+type GetAdminWork200JSONResponse AdminWorkDetail
+
+func (response GetAdminWork200JSONResponse) VisitGetAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWork400JSONResponse struct{ ErrorJSONResponse }
+
+func (response GetAdminWork400JSONResponse) VisitGetAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWork403JSONResponse Error
+
+func (response GetAdminWork403JSONResponse) VisitGetAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWork404JSONResponse Error
+
+func (response GetAdminWork404JSONResponse) VisitGetAdminWorkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWorkdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAdminWorkdefaultJSONResponse) VisitGetAdminWorkResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -11532,6 +13056,15 @@ func (response SearchAlldefaultJSONResponse) VisitSearchAllResponse(w http.Respo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// 后台总览页
+	// (GET /api/v2/admin/overview)
+	GetAdminOverview(ctx context.Context, request GetAdminOverviewRequestObject) (GetAdminOverviewResponseObject, error)
+	// 后台外壳要的数 (左边栏的数量、搜索框的长度上限)
+	// (GET /api/v2/admin/shell)
+	GetAdminShell(ctx context.Context, request GetAdminShellRequestObject) (GetAdminShellResponseObject, error)
+	// 后台标签页 (一类作品的标签库)
+	// (GET /api/v2/admin/tags)
+	GetAdminTagLibrary(ctx context.Context, request GetAdminTagLibraryRequestObject) (GetAdminTagLibraryResponseObject, error)
 	// 用户列表 —— 按注册时间
 	// (GET /api/v2/admin/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -11544,6 +13077,15 @@ type StrictServerInterface interface {
 	// 改账号状态 (封禁 / 解封)
 	// (PUT /api/v2/admin/users/{userId}/status)
 	UpdateUserStatus(ctx context.Context, request UpdateUserStatusRequestObject) (UpdateUserStatusResponseObject, error)
+	// 后台观看页
+	// (GET /api/v2/admin/watch-report)
+	GetAdminWatchReport(ctx context.Context, request GetAdminWatchReportRequestObject) (GetAdminWatchReportResponseObject, error)
+	// 后台作品页
+	// (GET /api/v2/admin/works)
+	ListAdminWorks(ctx context.Context, request ListAdminWorksRequestObject) (ListAdminWorksResponseObject, error)
+	// 后台作品详情 (侧板)
+	// (GET /api/v2/admin/works/{mediaType}/{mediaId})
+	GetAdminWork(ctx context.Context, request GetAdminWorkRequestObject) (GetAdminWorkResponseObject, error)
 	// 歌手目录 —— 有专辑的歌手 + 专辑数 + 代表封面
 	// (GET /api/v2/browse/album/artists)
 	ListAlbumArtists(ctx context.Context, request ListAlbumArtistsRequestObject) (ListAlbumArtistsResponseObject, error)
@@ -11779,6 +13321,80 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// GetAdminOverview operation middleware
+func (sh *strictHandler) GetAdminOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminOverviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminOverview(ctx, request.(GetAdminOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminOverviewResponseObject); ok {
+		if err := validResponse.VisitGetAdminOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminShell operation middleware
+func (sh *strictHandler) GetAdminShell(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminShellRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminShell(ctx, request.(GetAdminShellRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminShell")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminShellResponseObject); ok {
+		if err := validResponse.VisitGetAdminShellResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminTagLibrary operation middleware
+func (sh *strictHandler) GetAdminTagLibrary(w http.ResponseWriter, r *http.Request, params GetAdminTagLibraryParams) {
+	var request GetAdminTagLibraryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminTagLibrary(ctx, request.(GetAdminTagLibraryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminTagLibrary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminTagLibraryResponseObject); ok {
+		if err := validResponse.VisitGetAdminTagLibraryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminUsers operation middleware
 func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
 	var request ListAdminUsersRequestObject
@@ -11885,6 +13501,85 @@ func (sh *strictHandler) UpdateUserStatus(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateUserStatusResponseObject); ok {
 		if err := validResponse.VisitUpdateUserStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminWatchReport operation middleware
+func (sh *strictHandler) GetAdminWatchReport(w http.ResponseWriter, r *http.Request, params GetAdminWatchReportParams) {
+	var request GetAdminWatchReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminWatchReport(ctx, request.(GetAdminWatchReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminWatchReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminWatchReportResponseObject); ok {
+		if err := validResponse.VisitGetAdminWatchReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminWorks operation middleware
+func (sh *strictHandler) ListAdminWorks(w http.ResponseWriter, r *http.Request, params ListAdminWorksParams) {
+	var request ListAdminWorksRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminWorks(ctx, request.(ListAdminWorksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminWorks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminWorksResponseObject); ok {
+		if err := validResponse.VisitListAdminWorksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminWork operation middleware
+func (sh *strictHandler) GetAdminWork(w http.ResponseWriter, r *http.Request, mediaType MediaType, mediaId int64) {
+	var request GetAdminWorkRequestObject
+
+	request.MediaType = mediaType
+	request.MediaId = mediaId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminWork(ctx, request.(GetAdminWorkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminWork")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminWorkResponseObject); ok {
+		if err := validResponse.VisitGetAdminWorkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -53,6 +53,9 @@
 .sep { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .out { color: var(--danger); }
 .priv { color: var(--priv); }
+/* 管理后台: 去的是另一套界面, 底色与右箭头和其他条目分开 */
+.admin { margin-top: 2px; background: var(--s2); font-weight: 700; }
+.admin::after { content: ""; width: 7px; height: 7px; margin-left: auto; margin-right: 3px; border: solid var(--tx3); border-width: 1.5px 1.5px 0 0; rotate: 45deg; }
 /* 宽屏有左边栏 (「我的」作品一组在那里), 菜单里只留账号一组 */
 @media (min-width: 821px) {
   .works { display: none; }

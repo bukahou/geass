@@ -109,7 +109,7 @@ func Test一类全部进度_超过上限报错不截断(t *testing.T) {
 
 // 落库: 窗口函数取「每部最近一行」与库里逐部 ORDER BY played_at DESC, id DESC LIMIT 1 一致; 重复行取最近的; 顺序最近播放在前。
 func Test落库_一类全部进度与库里每部最近一行一致(t *testing.T) {
-	db := openHistoryTestDB(t)
+	db := openHistoryWithoutUniqueKey(t) // 下面要造重复行
 	ctx := context.Background()
 	user := newHistoryTestUser(t, db)
 	other := newHistoryTestUser(t, db)

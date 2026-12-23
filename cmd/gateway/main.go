@@ -22,6 +22,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
+	"github.com/bukahou/geass/internal/gateway/testroutes"
 	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 	otelx "github.com/bukahou/geass/pkg/otel"
 	"github.com/bukahou/geass/pkg/redistarget"
@@ -171,7 +172,7 @@ func run() int {
 	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
-		userClients.User, permissionClient, gateway.ErrorWriters(), slog.Default())
+		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), slog.Default())
 	// 可选登录的前缀响应随身份不同 ⇒ 一律 private, no-store (包在验签外面, 401 / 403 也带上)
 	noStore := middleware.NewNoStoreForPrefixes(cfg.RESTOptionalAuthPrefixList())
 	// server.RecordRoute 在最前面向各自最内层的路由查出本请求的路由模板, 给服务端 span 命名
@@ -179,6 +180,11 @@ func run() int {
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
 	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(bffV2))))) // v2 BFF
 	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                 // v1 BFF (冻结)
+
+	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
+	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {
+		slog.Warn("测试接口已开放, 只应出现在测试环境", "paths", paths)
+	}
 
 	// ---- 启动 + 优雅关停 ----
 	// 最外层先限量 (请求体上限 + 每请求时限), 再进 CORS 与验签

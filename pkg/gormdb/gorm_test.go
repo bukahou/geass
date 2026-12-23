@@ -5,17 +5,13 @@ import (
 	"time"
 )
 
-// TestMaxOpenConns
-//
-// ⚠️ 默认值那条不是形式主义: 引入这个开关时若把默认改成别的,
-// 一次纯粹的重构就会顺手改变生产行为。这条钉住"不设 env = 维持原状"。
 func TestMaxOpenConns(t *testing.T) {
 	cases := []struct {
 		name string
 		env  string
 		want int
 	}{
-		{"未设置 = 维持当前行为", "", defaultMaxOpenConns},
+		{"未设置用默认值", "", defaultMaxOpenConns},
 		{"合法值生效", "10", 10},
 		{"合法值生效(大)", "250", 250},
 
@@ -58,59 +54,50 @@ func TestIdleNotExceedingOpen(t *testing.T) {
 	}
 }
 
-// ⭐ TestPoolMathForRaspi 把"连库 Pod 峰值 × 每进程上限 < raspi 的 151"这笔账
-// 写成测试。
+// ⭐ TestConnectionBudget 把「所有连库的进程同时到上限, 仍在后端配额之内」这笔账写成测试。
 //
 // ⚠️ 它算的是【部署假设】而不是代码行为 —— 放这里是因为这笔账一旦算错,
 // 症状是生产上随机的 "Too many connections", 而不是任何测试变红。
 //
-// ⚠️ 副本数取 HPA 的 maxReplicas 而【不是】当前副本数 (2026-09-04 实测):
-// 按当前副本数算等于假设永远不扩容, 而扩容恰恰发生在负载最高、
-// 最不能容忍连接被拒的时刻。我第一版就是漏了这条, 被这个测试抓住的。
+// ⚠️ 副本数取自动扩容的上限而【不是】平时的副本数: 按平时的算等于假设永远不扩容,
+// 而扩容恰恰发生在负载最高、最不能容忍连接被拒的时刻。
 //
-// 数字变了 (改 HPA / 加服务 / 换后端库) 请连同这里一起改。
-func TestPoolMathForRaspi(t *testing.T) {
-	// HPA maxReplicas, kubectl 实测 2026-09-04。admin 无 HPA, 固定 1。
-	prodPods := map[string]int{
-		"media": 16, "history": 8, "favorite": 8, "user": 4, "admin": 1,
+// 数字变了 (改扩容上限 / 加服务 / 换后端库) 请连同这里一起改。
+func TestConnectionBudget(t *testing.T) {
+	const backendMaxConnections = 400 // TiDB Cloud Serverless 每个集群的连接上限
+	// 没有自动扩容的服务取固定副本数。
+	maxReplicas := map[string]int{
+		"media": 16, "history": 8, "favorite": 8, "user": 4, "library": 2, "admin": 1,
 	}
-	// ⭐ 2026-09-06 起 dev 环境 (ns=geass-dev) 与 prod 【共用同一个 raspidb】(用户裁决),
-	// 所以连接数是共享资源, 这笔账必须把 dev 也算进来 ——
-	// ⛔ 只算 prod 会让这个测试变成一个假的保证: 它绿着, 而真实峰值已经逼近上限。
-	// dev 固定 1 副本, 无 HPA。
-	devPods := map[string]int{
-		"media": 1, "history": 1, "favorite": 1, "user": 1, "admin": 1,
+	processes := 0
+	for _, n := range maxReplicas {
+		processes += n
 	}
-	const (
-		raspiMaxConnections = 151
-		reservedForOps      = 20 // 留给人工排查 / 备份 / 其它应用
-		perProcessProd      = 3  // prod 的 GEASS_DB_MAX_OPEN_CONNS
-		perProcessDev       = 2  // dev 的 —— 刻意比 prod 小, 余量不够
-	)
+	peak := processes * defaultMaxOpenConns
+	if peak > backendMaxConnections {
+		t.Fatalf("峰值 %d (= %d 个进程 × %d) 超过后端上限 %d —— 下调 defaultMaxOpenConns 或扩容上限",
+			peak, processes, defaultMaxOpenConns, backendMaxConnections)
+	}
+	t.Logf("%d 个进程 × %d = %d ≤ %d (余量 %d)",
+		processes, defaultMaxOpenConns, peak, backendMaxConnections, backendMaxConnections-peak)
+	if defaultMaxOpenConns <= keepWarmConns {
+		t.Errorf("默认上限 %d 应大于常备数 %d, 否则探活时没有余下的连接给请求用", defaultMaxOpenConns, keepWarmConns)
+	}
+}
 
-	sum := func(m map[string]int) int {
-		n := 0
-		for _, v := range m {
-			n += v
-		}
-		return n
+// TestKeepWarmFitsPoolLimits 保温的几个时间必须和连接池的回收规则对得上, 对不上时没有任何报错,
+// 只是热连接悄悄被回收、闲置后又从建连开始。
+func TestKeepWarmFitsPoolLimits(t *testing.T) {
+	if keepWarmInterval >= connMaxIdleTime {
+		t.Errorf("探活间隔 %v 不小于空闲上限 %v: 常备连接会在两次探活之间被当成闲置回收", keepWarmInterval, connMaxIdleTime)
 	}
-	prodTotal, devTotal := sum(prodPods), sum(devPods)
-	peak := prodTotal*perProcessProd + devTotal*perProcessDev
-
-	if peak+reservedForOps > raspiMaxConnections {
-		t.Fatalf("峰值 %d (= prod %d Pod × %d + dev %d Pod × %d) + 预留 %d 超过 raspi 上限 %d —— "+
-			"下调 GEASS_DB_MAX_OPEN_CONNS, 或上调 raspi 的 max_connections",
-			peak, prodTotal, perProcessProd, devTotal, perProcessDev, reservedForOps, raspiMaxConnections)
+	if keepWarmRetireAge <= 0 || keepWarmRetireAge+keepWarmInterval >= connMaxLifetime {
+		t.Errorf("换新年龄 %v + 间隔 %v 不小于寿命 %v: 常备连接会在两次探活之间到期",
+			keepWarmRetireAge, keepWarmInterval, connMaxLifetime)
 	}
-	t.Logf("prod %d Pod × %d + dev %d Pod × %d = %d, + 预留 %d ≤ %d ✅ (余量 %d)",
-		prodTotal, perProcessProd, devTotal, perProcessDev, peak, reservedForOps,
-		raspiMaxConnections, raspiMaxConnections-peak-reservedForOps)
-
-	// ⚠️ 反向: 也不该过度保守到没法用。每进程 1 条会让同一进程内的查询完全串行。
-	for env, n := range map[string]int{"prod": perProcessProd, "dev": perProcessDev} {
-		if n < 2 {
-			t.Errorf("%s 每进程 %d 条会让进程内查询串行化, 过低", env, n)
+	for _, maxOpen := range []int{1, 2, 3, 8} {
+		if got := keepWarmConfigFor(maxOpen).conns; got > maxOpen || got > keepWarmConns || got < 1 {
+			t.Errorf("连接上限 %d 时常备 %d 条, 应在 1 到 min(%d, 上限) 之间", maxOpen, got, keepWarmConns)
 		}
 	}
 }

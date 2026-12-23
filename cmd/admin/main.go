@@ -2,7 +2,7 @@
 //
 // 跟其余六个服务的差异:
 //   - 端口 9006
-//   - 直连 TiDB【只读用户】(geass_admin_ro), 不调任何领域服务
+//   - 直连 TiDB (只发 SELECT), 不调任何领域服务
 //   - 额外连 media 的 Redis (清缓存/看状态), 连不上则降级 —— 分析功能不受影响
 package main
 
@@ -52,11 +52,12 @@ func run() int {
 	)
 
 	// ---- 基础设施 ----
-	gormDB, err := gormdb.NewGormDB(cfg.DBDSN)
+	gormDB, closeDB, err := gormdb.NewGormDB(cfg.DBDSN)
 	if err != nil {
 		slog.Error("连接数据库失败", "err", err)
 		return 1
 	}
+	defer closeDB()
 
 	// 缓存运维是附属能力: 没配 / 连不上只影响「清缓存 / 状态页」, 分析照常。
 	// 配了连不上时带重连继续, Redis 恢复后无需重启即可清缓存; 配置写错拒绝启动。
@@ -72,7 +73,7 @@ func run() int {
 
 	// ---- 业务装配 ----
 	mux := http.NewServeMux()
-	admin.Register(mux, gormDB, mediaCache, cacheEnabled)
+	admin.Register(mux, gormDB, mediaCache, cacheEnabled, cfg.MediaCDNBaseURL)
 
 	// ---- 启动 + 优雅关停 ----
 	if err := server.Run(

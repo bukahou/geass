@@ -8,9 +8,9 @@
 //     schema 早已是跨消费者的共享契约。admin 是第三个消费者
 //
 // 安全边界:
-//   - Phase 1 使用【只读】TiDB 用户 (geass_admin_ro, 仅 SELECT) —— 物理上写不了 DB
+//   - 本服务对 DB 只发 SELECT。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
 //   - 唯一的"写"是 PurgeMediaCache, 写的是 Redis 而非 DB (复用 pkg/cache 的 key 约定)
-//   - gateway 层: /api/admin/* 前缀已在门禁 (需 user:manage 或 *)
+//   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
 //   - 本服务 api 层再验一次 x-user-permissions 含 user:manage (纵深防御)
 //
 // 跨服务依赖: 无 (刻意)。user_id/permissions 来自 gateway metadata。
@@ -74,6 +74,22 @@ const (
 	// AdminServicePurgeMediaCacheProcedure is the fully-qualified name of the AdminService's
 	// PurgeMediaCache RPC.
 	AdminServicePurgeMediaCacheProcedure = "/admin.v1.AdminService/PurgeMediaCache"
+	// AdminServiceGetOverviewProcedure is the fully-qualified name of the AdminService's GetOverview
+	// RPC.
+	AdminServiceGetOverviewProcedure = "/admin.v1.AdminService/GetOverview"
+	// AdminServiceGetWatchReportProcedure is the fully-qualified name of the AdminService's
+	// GetWatchReport RPC.
+	AdminServiceGetWatchReportProcedure = "/admin.v1.AdminService/GetWatchReport"
+	// AdminServiceGetConsoleShellProcedure is the fully-qualified name of the AdminService's
+	// GetConsoleShell RPC.
+	AdminServiceGetConsoleShellProcedure = "/admin.v1.AdminService/GetConsoleShell"
+	// AdminServiceListWorksProcedure is the fully-qualified name of the AdminService's ListWorks RPC.
+	AdminServiceListWorksProcedure = "/admin.v1.AdminService/ListWorks"
+	// AdminServiceGetWorkProcedure is the fully-qualified name of the AdminService's GetWork RPC.
+	AdminServiceGetWorkProcedure = "/admin.v1.AdminService/GetWork"
+	// AdminServiceGetTagLibraryProcedure is the fully-qualified name of the AdminService's
+	// GetTagLibrary RPC.
+	AdminServiceGetTagLibraryProcedure = "/admin.v1.AdminService/GetTagLibrary"
 )
 
 // AdminServiceClient is a client for the admin.v1.AdminService service.
@@ -86,6 +102,13 @@ type AdminServiceClient interface {
 	ListUserActivity(context.Context, *connect.Request[v1.ListUserActivityRequest]) (*connect.Response[v1.ListUserActivityResponse], error)
 	GetCacheStatus(context.Context, *connect.Request[v1.GetCacheStatusRequest]) (*connect.Response[v1.GetCacheStatusResponse], error)
 	PurgeMediaCache(context.Context, *connect.Request[v1.PurgeMediaCacheRequest]) (*connect.Response[v1.PurgeMediaCacheResponse], error)
+	// 主站后台
+	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
+	GetWatchReport(context.Context, *connect.Request[v1.GetWatchReportRequest]) (*connect.Response[v1.GetWatchReportResponse], error)
+	GetConsoleShell(context.Context, *connect.Request[v1.GetConsoleShellRequest]) (*connect.Response[v1.GetConsoleShellResponse], error)
+	ListWorks(context.Context, *connect.Request[v1.ListWorksRequest]) (*connect.Response[v1.ListWorksResponse], error)
+	GetWork(context.Context, *connect.Request[v1.GetWorkRequest]) (*connect.Response[v1.GetWorkResponse], error)
+	GetTagLibrary(context.Context, *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the admin.v1.AdminService service. By default, it
@@ -147,6 +170,42 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("PurgeMediaCache")),
 			connect.WithClientOptions(opts...),
 		),
+		getOverview: connect.NewClient[v1.GetOverviewRequest, v1.GetOverviewResponse](
+			httpClient,
+			baseURL+AdminServiceGetOverviewProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetOverview")),
+			connect.WithClientOptions(opts...),
+		),
+		getWatchReport: connect.NewClient[v1.GetWatchReportRequest, v1.GetWatchReportResponse](
+			httpClient,
+			baseURL+AdminServiceGetWatchReportProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetWatchReport")),
+			connect.WithClientOptions(opts...),
+		),
+		getConsoleShell: connect.NewClient[v1.GetConsoleShellRequest, v1.GetConsoleShellResponse](
+			httpClient,
+			baseURL+AdminServiceGetConsoleShellProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetConsoleShell")),
+			connect.WithClientOptions(opts...),
+		),
+		listWorks: connect.NewClient[v1.ListWorksRequest, v1.ListWorksResponse](
+			httpClient,
+			baseURL+AdminServiceListWorksProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListWorks")),
+			connect.WithClientOptions(opts...),
+		),
+		getWork: connect.NewClient[v1.GetWorkRequest, v1.GetWorkResponse](
+			httpClient,
+			baseURL+AdminServiceGetWorkProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetWork")),
+			connect.WithClientOptions(opts...),
+		),
+		getTagLibrary: connect.NewClient[v1.GetTagLibraryRequest, v1.GetTagLibraryResponse](
+			httpClient,
+			baseURL+AdminServiceGetTagLibraryProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetTagLibrary")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -160,6 +219,12 @@ type adminServiceClient struct {
 	listUserActivity   *connect.Client[v1.ListUserActivityRequest, v1.ListUserActivityResponse]
 	getCacheStatus     *connect.Client[v1.GetCacheStatusRequest, v1.GetCacheStatusResponse]
 	purgeMediaCache    *connect.Client[v1.PurgeMediaCacheRequest, v1.PurgeMediaCacheResponse]
+	getOverview        *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
+	getWatchReport     *connect.Client[v1.GetWatchReportRequest, v1.GetWatchReportResponse]
+	getConsoleShell    *connect.Client[v1.GetConsoleShellRequest, v1.GetConsoleShellResponse]
+	listWorks          *connect.Client[v1.ListWorksRequest, v1.ListWorksResponse]
+	getWork            *connect.Client[v1.GetWorkRequest, v1.GetWorkResponse]
+	getTagLibrary      *connect.Client[v1.GetTagLibraryRequest, v1.GetTagLibraryResponse]
 }
 
 // GetDashboard calls admin.v1.AdminService.GetDashboard.
@@ -202,6 +267,36 @@ func (c *adminServiceClient) PurgeMediaCache(ctx context.Context, req *connect.R
 	return c.purgeMediaCache.CallUnary(ctx, req)
 }
 
+// GetOverview calls admin.v1.AdminService.GetOverview.
+func (c *adminServiceClient) GetOverview(ctx context.Context, req *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error) {
+	return c.getOverview.CallUnary(ctx, req)
+}
+
+// GetWatchReport calls admin.v1.AdminService.GetWatchReport.
+func (c *adminServiceClient) GetWatchReport(ctx context.Context, req *connect.Request[v1.GetWatchReportRequest]) (*connect.Response[v1.GetWatchReportResponse], error) {
+	return c.getWatchReport.CallUnary(ctx, req)
+}
+
+// GetConsoleShell calls admin.v1.AdminService.GetConsoleShell.
+func (c *adminServiceClient) GetConsoleShell(ctx context.Context, req *connect.Request[v1.GetConsoleShellRequest]) (*connect.Response[v1.GetConsoleShellResponse], error) {
+	return c.getConsoleShell.CallUnary(ctx, req)
+}
+
+// ListWorks calls admin.v1.AdminService.ListWorks.
+func (c *adminServiceClient) ListWorks(ctx context.Context, req *connect.Request[v1.ListWorksRequest]) (*connect.Response[v1.ListWorksResponse], error) {
+	return c.listWorks.CallUnary(ctx, req)
+}
+
+// GetWork calls admin.v1.AdminService.GetWork.
+func (c *adminServiceClient) GetWork(ctx context.Context, req *connect.Request[v1.GetWorkRequest]) (*connect.Response[v1.GetWorkResponse], error) {
+	return c.getWork.CallUnary(ctx, req)
+}
+
+// GetTagLibrary calls admin.v1.AdminService.GetTagLibrary.
+func (c *adminServiceClient) GetTagLibrary(ctx context.Context, req *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error) {
+	return c.getTagLibrary.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the admin.v1.AdminService service.
 type AdminServiceHandler interface {
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
@@ -212,6 +307,13 @@ type AdminServiceHandler interface {
 	ListUserActivity(context.Context, *connect.Request[v1.ListUserActivityRequest]) (*connect.Response[v1.ListUserActivityResponse], error)
 	GetCacheStatus(context.Context, *connect.Request[v1.GetCacheStatusRequest]) (*connect.Response[v1.GetCacheStatusResponse], error)
 	PurgeMediaCache(context.Context, *connect.Request[v1.PurgeMediaCacheRequest]) (*connect.Response[v1.PurgeMediaCacheResponse], error)
+	// 主站后台
+	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
+	GetWatchReport(context.Context, *connect.Request[v1.GetWatchReportRequest]) (*connect.Response[v1.GetWatchReportResponse], error)
+	GetConsoleShell(context.Context, *connect.Request[v1.GetConsoleShellRequest]) (*connect.Response[v1.GetConsoleShellResponse], error)
+	ListWorks(context.Context, *connect.Request[v1.ListWorksRequest]) (*connect.Response[v1.ListWorksResponse], error)
+	GetWork(context.Context, *connect.Request[v1.GetWorkRequest]) (*connect.Response[v1.GetWorkResponse], error)
+	GetTagLibrary(context.Context, *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -269,6 +371,42 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("PurgeMediaCache")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceGetOverviewHandler := connect.NewUnaryHandler(
+		AdminServiceGetOverviewProcedure,
+		svc.GetOverview,
+		connect.WithSchema(adminServiceMethods.ByName("GetOverview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetWatchReportHandler := connect.NewUnaryHandler(
+		AdminServiceGetWatchReportProcedure,
+		svc.GetWatchReport,
+		connect.WithSchema(adminServiceMethods.ByName("GetWatchReport")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetConsoleShellHandler := connect.NewUnaryHandler(
+		AdminServiceGetConsoleShellProcedure,
+		svc.GetConsoleShell,
+		connect.WithSchema(adminServiceMethods.ByName("GetConsoleShell")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListWorksHandler := connect.NewUnaryHandler(
+		AdminServiceListWorksProcedure,
+		svc.ListWorks,
+		connect.WithSchema(adminServiceMethods.ByName("ListWorks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetWorkHandler := connect.NewUnaryHandler(
+		AdminServiceGetWorkProcedure,
+		svc.GetWork,
+		connect.WithSchema(adminServiceMethods.ByName("GetWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetTagLibraryHandler := connect.NewUnaryHandler(
+		AdminServiceGetTagLibraryProcedure,
+		svc.GetTagLibrary,
+		connect.WithSchema(adminServiceMethods.ByName("GetTagLibrary")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/admin.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceGetDashboardProcedure:
@@ -287,6 +425,18 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 			adminServiceGetCacheStatusHandler.ServeHTTP(w, r)
 		case AdminServicePurgeMediaCacheProcedure:
 			adminServicePurgeMediaCacheHandler.ServeHTTP(w, r)
+		case AdminServiceGetOverviewProcedure:
+			adminServiceGetOverviewHandler.ServeHTTP(w, r)
+		case AdminServiceGetWatchReportProcedure:
+			adminServiceGetWatchReportHandler.ServeHTTP(w, r)
+		case AdminServiceGetConsoleShellProcedure:
+			adminServiceGetConsoleShellHandler.ServeHTTP(w, r)
+		case AdminServiceListWorksProcedure:
+			adminServiceListWorksHandler.ServeHTTP(w, r)
+		case AdminServiceGetWorkProcedure:
+			adminServiceGetWorkHandler.ServeHTTP(w, r)
+		case AdminServiceGetTagLibraryProcedure:
+			adminServiceGetTagLibraryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -326,4 +476,28 @@ func (UnimplementedAdminServiceHandler) GetCacheStatus(context.Context, *connect
 
 func (UnimplementedAdminServiceHandler) PurgeMediaCache(context.Context, *connect.Request[v1.PurgeMediaCacheRequest]) (*connect.Response[v1.PurgeMediaCacheResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.PurgeMediaCache is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetOverview is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetWatchReport(context.Context, *connect.Request[v1.GetWatchReportRequest]) (*connect.Response[v1.GetWatchReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetWatchReport is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetConsoleShell(context.Context, *connect.Request[v1.GetConsoleShellRequest]) (*connect.Response[v1.GetConsoleShellResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetConsoleShell is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListWorks(context.Context, *connect.Request[v1.ListWorksRequest]) (*connect.Response[v1.ListWorksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListWorks is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetWork(context.Context, *connect.Request[v1.GetWorkRequest]) (*connect.Response[v1.GetWorkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetWork is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetTagLibrary(context.Context, *connect.Request[v1.GetTagLibraryRequest]) (*connect.Response[v1.GetTagLibraryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetTagLibrary is not implemented"))
 }

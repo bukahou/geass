@@ -26,6 +26,19 @@ func openHistoryTestDB(t *testing.T) *gorm.DB {
 	return db
 }
 
+// uniqueKeyName 一集一行的唯一键 (见 schema.sql)。
+const uniqueKeyName = "uk_history_user_media_episode"
+
+// openHistoryWithoutUniqueKey 开一个还没有唯一键的库 (只属于这个测试), 能造出同一集的重复行。
+func openHistoryWithoutUniqueKey(t *testing.T) *gorm.DB {
+	t.Helper()
+	db := testdb.OpenIsolated(t, "history", "watch_log")
+	if err := db.Exec("ALTER TABLE history DROP INDEX " + uniqueKeyName).Error; err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
 // newHistoryTestUser 生成一个新用户 id, 并在测试结束时删掉它的全部历史行。
 func newHistoryTestUser(t *testing.T, db *gorm.DB) binuuid.ID {
 	t.Helper()

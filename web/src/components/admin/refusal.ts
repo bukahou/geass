@@ -1,0 +1,25 @@
+/**
+ * 后端明确拒绝的请求 (条件不成立 / 没有这部作品) 当成一种结果交给页面, 与「没取到」分开:
+ * 前者重试也没用, 要把后端说的原因显示出来; 后者仍按失败抛出, 由页面给「重试」。
+ */
+import { ApiError } from "@/api/core/error";
+
+export interface Refusal {
+  refused: "invalid" | "notFound";
+  message: string;
+}
+
+/** 后端错误码 → 属于哪一种拒绝 */
+const REFUSALS: Record<string, Refusal["refused"]> = { invalid_argument: "invalid", not_found: "notFound" };
+
+export const isRefusal = <T extends object>(result: T | Refusal): result is Refusal => "refused" in result;
+
+export async function orRefusal<T extends object>(request: Promise<T>): Promise<T | Refusal> {
+  try {
+    return await request;
+  } catch (e) {
+    const refused = e instanceof ApiError ? REFUSALS[e.code] : undefined;
+    if (!refused) throw e;
+    return { refused, message: (e as ApiError).message };
+  }
+}

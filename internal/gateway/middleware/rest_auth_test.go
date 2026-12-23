@@ -320,10 +320,11 @@ func TestRESTAuth_AdminPrefixes(t *testing.T) {
 		{"role2", http.StatusForbidden}, // VIP 仍不够
 		{"role3", http.StatusOK},
 	}
-	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): v2 人员管理 (/api/v2/admin) 必须与 v1
+	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): v2 的管理端点 (/api/v2/admin) 必须与 v1
 	//   同一道门 —— 漏了它, v2 只剩下游 requireAdmin 一道。⛔ 不用 serve(): 那是手写的前缀表, 验不出默认值漏项。
 	mw := newTestMiddlewareCfg(t, stubPerms{})
-	for _, path := range []string{"/api/admin/users", "/api/v2/admin/users"} {
+	for _, path := range []string{"/api/admin/users", "/api/v2/admin/users", "/api/v2/admin/overview", "/api/v2/admin/watch-report",
+		"/api/v2/admin/shell", "/api/v2/admin/works", "/api/v2/admin/works/av/1", "/api/v2/admin/tags"} {
 		for _, c := range cases {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
 			if c.token != "" {

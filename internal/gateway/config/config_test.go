@@ -57,3 +57,24 @@ func TestCORSOrigins_格式校验(t *testing.T) {
 		}
 	}
 }
+
+// 测试接口默认关; 写错的值启动失败, 不静默当成关或开。
+func TestTestRoutesEnabled_默认关(t *testing.T) {
+	const key = "GEASS_GATEWAY_TEST_ROUTES_ENABLED"
+	setSwitches(t)
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TestRoutesEnabled {
+		t.Error("没设时应为关")
+	}
+	t.Setenv(key, "true")
+	if cfg, err = LoadConfig(); err != nil || !cfg.TestRoutesEnabled {
+		t.Errorf("设 true 应打开, 实际 %v, 错误 %v", cfg.TestRoutesEnabled, err)
+	}
+	t.Setenv(key, "开")
+	if _, err = LoadConfig(); err == nil {
+		t.Error("不认识的值应启动失败")
+	}
+}
