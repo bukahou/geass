@@ -23,8 +23,7 @@ func gateCallers() (guest, noPerm, adult context.Context) {
 func Test私密门禁_没登录401_无权限403_有权限放行(t *testing.T) {
 	guest, noPerm, adult := gateCallers()
 	gates := map[string]func(context.Context) error{
-		"RequireAdult(av)":            func(ctx context.Context) error { return RequireAdult(ctx, api.MediaTypeAv) },
-		"RequireAdultDownstream(ura)": func(ctx context.Context) error { return RequireAdultDownstream(ctx, "ura_anime") },
+		"RequireAdult(av)": func(ctx context.Context) error { return RequireAdult(ctx, api.MediaTypeAv) },
 		"ResolveMeDomain(domain=private)": func(ctx context.Context) error {
 			_, err := ResolveMeDomain(ctx, ptrTo(api.ContentDomainPrivate), nil)
 			return err

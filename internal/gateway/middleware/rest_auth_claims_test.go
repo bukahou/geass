@@ -27,7 +27,7 @@ func serveWithClaims(t *testing.T, result client.VerifyResult) (rec *httptest.Re
 	epochs := stubRevocationStore{epochs: map[string]time.Time{claimsTestUser: time.Unix(1_700_000_000, 0)}}
 	mw := NewRESTAuth(fixedAuth(result), stubPerms{}, nil, nil, nil, nil, nil,
 		WithRevocationChecker(localauth.NewRevocationChecker(epochs)))
-	req := httptest.NewRequest(http.MethodGet, "/api/history/list", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/me/history", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"any")
 	rec = httptest.NewRecorder()
 	mw.Handler(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { downstream = r.Header.Clone() })).ServeHTTP(rec, req)

@@ -4,7 +4,7 @@
 //
 //	HTTP 请求
 //	    ├─ /api/v2/*  →  CORS → REST 验签 → 契约校验 → v2 BFF (Connect client 调下游 → 映射成契约 DTO)
-//	    ├─ /api/*     →  CORS → REST 验签 → v1 BFF (冻结)
+//	    ├─ /api/*     →  CORS → REST 验签 → 登录与旧管理后台 (/api/auth/*、/api/admin/*)
 //	    ├─ /health 与 /grpc.health.v1.Health/*  →  pkg/server 统一的健康检查
 //	    └─ 其余       →  404
 //
@@ -108,15 +108,15 @@ func run() int {
 		slog.Info("akasha 第三方登录未配置, 相关端点不注册")
 	}
 
-	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件、v1 与 v2 BFF 共用一个
+	// 权限查询 (经 user 服务, 下游有缓存): REST 门禁中间件与 v2 BFF 共用一个
 	permissionClient := client.NewPermissionClient(userClients)
 
-	// 搜索的长度与频率守门: v1 与 v2 共用一个, 次数算在一起
+	// 搜索的长度与频率守门 (带关键词的接口都在 v2)
 	keywordGuard := keywordguard.NewGuard(cfg.SearchPerMinute, cfg.SearchBurst)
 	slog.Info("搜索限流已装配", "per_minute", cfg.SearchPerMinute, "burst", cfg.SearchBurst)
 
-	// ---- 新路: 对外 REST BFF ----
-	bff := gateway.NewBFFHandler(mediaClients, userClients, favoriteClient, historyClient, adminClient, permissionClient, oidcHandler, keywordGuard, slog.Default())
+	// ---- 登录与旧管理后台 ----
+	bff := gateway.NewBFFHandler(userClients, adminClient, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -179,12 +179,12 @@ func run() int {
 	// ⚠️ 不要再加回"兜底转发"路由: 对外只暴露契约里声明过的 REST 端点, 下游 RPC 只在集群内可达。
 	// 健康检查 (gRPC 健康协议与 GET /health) 由 pkg/server 统一挂在最外层, 这里不再单写。
 	mux := http.NewServeMux()
-	// ⭐ v2 与 v1 并行。Go 1.22+ ServeMux 按【最长前缀】匹配,
-	// 所以 /api/v2/... 落到 v2, 其余落到 v1 —— ⛔ 无需任何路径判断。
+	// ⭐ Go 1.22+ ServeMux 按【最长前缀】匹配, 所以 /api/v2/... 落到 v2,
+	// 其余 /api/... 落到登录与旧管理后台 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
 		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), keywordGuard, slog.Default())
-	// 按契约校验请求: 在鉴权之后、路由之前。只管 v2 —— /api/auth/* 虽也写在 v2 契约里, 但由 v1 处理,
+	// 按契约校验请求: 在鉴权之后、路由之前。只管 v2 —— /api/auth/* 虽也写在 v2 契约里, 但不在 v2 的路由里,
 	// 字段规则由登录模块自己把关 (而且请求体是密码与令牌, 少一处经手)。
 	contractCheck, err := contractcheck.New(contract.GatewayV2, cfg.ContractCheck, gateway.ErrorWriters().WriteError, slog.Default())
 	if err != nil {
@@ -201,7 +201,7 @@ func run() int {
 	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
 	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(contractCheck.Handler(bffV2)))))) // v2 BFF
-	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // v1 BFF (冻结)
+	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // 登录与旧管理后台
 
 	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
 	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {

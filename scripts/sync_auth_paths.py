@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""把 v1 契约里的 /api/auth/* 机械复制进 v2 契约。
+"""把 gateway.yaml 里的 /api/auth/* 机械复制进 v2 契约。
 
 # ⭐ 为什么 v2 契约里要有 auth
 
 登录端点【没有 v2 版本】—— 它是横切层, 由共享模块 gokit/localauth 支撑,
-不带版本号、不随 v1 下线 (见 gateway.yaml)。真理源【永远是】
-gateway.yaml。
+不带版本号。真理源【永远是】gateway.yaml。
 
 但 iOS 用 swift-openapi-generator, 而它【一份文档生成一套顶层符号】
 (Client / Components / Operations 都是 top-level): 两份文档放进同一个 Swift
@@ -14,7 +13,7 @@ module 就是符号冲突, 只能把其中一份拆成独立 Swift Package —�
 成本, 与业务无关。
 
 ⇒ 让 v2 契约成为【调用方看到的完整门面清单】: 它描述"打 gateway 能用哪些端点",
-auth 本来就在其中。⛔ 这不是所有权声明, 也不解冻 v1。
+auth 本来就在其中。⛔ 这不是所有权声明。
 
 # ⛔ 为什么用脚本而不是手抄
 

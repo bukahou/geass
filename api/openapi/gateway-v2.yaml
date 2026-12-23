@@ -3,8 +3,8 @@ openapi: 3.0.3
 # ============================================================================
 # Geass Gateway API v2 —— 契约源头 (Spec-first)
 #
-# ⭐ 与 v1 (gateway.yaml) 【完全独立】: 独立文件 / 独立 package / 独立代码包。
-#    v1 冻结不改, web 与旧版 iOS 继续跑; 新客户端逐页迁到 v2。
+# ⭐ 与 gateway.yaml 【完全独立】: 独立文件 / 独立 package / 独立代码包。
+#    那一份只有登录 (/api/auth/*) 与旧管理后台 (/api/admin/*), 业务接口都在本文件。
 #
 # # 三个域
 #   me      个人层 —— 我和内容的关系 (全部需要登录)
@@ -28,8 +28,7 @@ openapi: 3.0.3
 #   /me/*      全部需要 Bearer JWT
 #   /browse/*  公开; 成人类型 (av/uraanime/threed/clip) 需登录 + content:adult
 #   ⭐ 登录 / 注册 / 刷新 / 找回 / 登出 / 设备列表 【不在 v2】——
-#     它们是 /api/auth/* (由共享模块 gokit/localauth 支撑), 不带版本号、
-#     不随 v1 下线、v2 客户端同样用它。
+#     它们是 /api/auth/* (由共享模块 gokit/localauth 支撑), 不带版本号, v2 客户端同样用它。
 #   ⛔ 本契约的实施不得在 geass 里新写任何登录/会话/口令/验证码/吊销/准入逻辑。
 #
 # # 本文件当前范围: 第一批 (骨架) —— browse + search, 零下游改动。
@@ -40,10 +39,8 @@ info:
   title: Geass Gateway API v2
   version: 2.0.0
   description: |
-    v2 是一层新的门面, v1 一个字节不动。
-
     列表一律 `{ items, nextCursor? }`; 单体裸对象不包 data;
-    写操作 204 无 body, 创建 201 + 对象; 错误沿用 v1 的 `{ code, message, traceId? }`。
+    写操作 204 无 body, 创建 201 + 对象; 错误是 `{ code, message, traceId? }`。
 
 servers:
   # ⚠️⚠️ 顺序即默认值 —— 按契约生成代码的客户端会拿【第一个】当默认 baseURL。
@@ -95,16 +92,16 @@ paths:
   # 由 scripts/sync_auth_paths.py 生成, CI 用 --check 守住两边一致 (不一致 = 构建失败)。
   #
   # 为什么 v2 契约里会有它: 登录端点【没有 v2 版本】—— 它是横切层, 由共享模块
-  # gokit/localauth 支撑, 不带版本号、不随 v1 下线, v2 客户端同样用它。
+  # gokit/localauth 支撑, 不带版本号, v2 客户端同样用它。
   # 但 swift-openapi-generator【一份文档生成一套顶层符号】(Client/Components/Operations),
   # 两份文档进同一个 Swift module 就是符号冲突, 只能拆成独立 Package ——
   # 两个 Client 实例、AuthMiddleware 挂两次、同名类型互不相干。那是纯为绕开
   # 符号冲突付的结构成本, 与业务无关。
   # ⇒ 让本文件成为【调用方看到的完整门面清单】: 它描述"打 gateway 能用哪些端点"。
-  # ⛔ 这不是所有权声明, 也不解冻 v1 —— 要改 auth 契约请改 gateway.yaml。
+  # ⛔ 这不是所有权声明 —— 要改 auth 契约请改 gateway.yaml。
   #
   # ⚠️ 这些路径【不带 /api/v2 前缀】, 也不走 v2 的 Go 代码 —— 网关按最长前缀
-  # 把它们交给 v1 handler。Go 侧靠 oapi-codegen 的 exclude-tags 完全跳过本段,
+  # 把它们交给 internal/gateway/account。Go 侧靠 oapi-codegen 的 exclude-tags 完全跳过本段,
   # 所以它【不产生任何 Go 代码】, v2 的 StrictServerInterface 不受影响。
   # ==========================================================================
   # <<< AUTH-PATHS (generated) —— 由 scripts/sync_auth_paths.py 生成, ⛔ 勿手改 >>>
@@ -2265,10 +2262,6 @@ paths:
       tags: [me]
       summary: 我是谁 —— 当前登录用户的资料
       description: |
-        ⭐ v2 第一个【账号】端点 (2026-09-30 Web 改版补入)。此前"当前用户"只在 v1
-        (POST /api/user/info), 于是 Web 与 iOS 都得为这一个接口带着两份契约 ——
-        Web 改版裁定"不留 v1 残留", 所以在这里补齐。
-
         ⭐ 谁用它: 第三方登录 (akasha) 的回调页。回调从 URL fragment 拿到 token,
         【响应里没有用户】, 只能再问一次"我是谁"。
         ⚠️ 密码登录【用不着】它 —— /api/auth/login 的 AuthResult 已经带着 user。
@@ -2392,7 +2385,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
-  # admin —— 人员管理 (2026-10-10 用户裁定: v2 原生端点, 不镜像 v1 的 /api/admin/users*)
+  # admin —— 人员管理 (v2 自己的端点, 不镜像旧管理后台的 /api/admin/users*)
   #
   # ⭐ 与 iOS「用户管理」看齐的基础能力: 列表 / 授予与撤销权限 / 改状态。
   # ⛔ 门禁两道: 网关 RESTAdminPrefixes 含 /api/v2/admin (登录 + user:manage),
@@ -3221,7 +3214,7 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: |
-        access token, 由 /api/auth/login 或 /api/auth/refresh 签发 (v1 路径, 不带版本号)。
+        access token, 由 /api/auth/login 或 /api/auth/refresh 签发 (不带版本号)。
         网关中间件验签后注入 x-user-id / x-user-permissions 给下游。
 
   parameters:
@@ -3313,7 +3306,7 @@ components:
 
   responses:
     Error:
-      description: 错误 —— 与 v1 同形状, 客户端一套处理走两版
+      description: 错误 —— 与 gateway.yaml 同形状, 客户端一套处理走全部接口
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -3559,7 +3552,7 @@ components:
       type: object
       required: [code, message]
       properties:
-        code:    { type: string, description: '稳定机器标识, 与 v1 同一套' }
+        code:    { type: string, description: '稳定机器标识, 与 gateway.yaml 同一套' }
         message: { type: string, description: '中文文案, 可直接展示' }
         traceId: { type: string, description: 仅 5xx 带; 用户报障时给运维 }
 

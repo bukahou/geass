@@ -13,7 +13,7 @@ import (
 // IsAdultType 报告某类型是不是私密内容 (需要 content:adult 才可见)。登记在 internal/mediatype。
 //
 // ⭐⭐ 网关全部成人门禁的判据都从这里来 —— browse/library 的分段、search 的分组、by-facet 与 detail 的拒绝、
-// /me 与片单 / 追番的写入, 以及 v1 收藏 / 历史 (经 RequireAdultDownstream / VisibleDownstreamTypes)。
+// /me 与片单 / 追番的写入。
 //
 // 路径里带着类型的端点 (/api/v2/browse/<类型>/…) 另由网关配置 GEASS_GATEWAY_REST_ROLE_PREFIXES 按前缀拦,
 // 有没有拦全在启动时核对 (见 middleware.OpenPrivatePaths)。
@@ -56,23 +56,6 @@ func RequirePrivate(ctx context.Context, private bool) error {
 
 // errPermissionUnknown 权限没查成 (原因已由 CheckPermission 留痕)。
 var errPermissionUnknown = connect.NewError(connect.CodeUnavailable, errors.New("暂时无法确认权限, 请稍后重试"))
-
-// RequireAdultDownstream 同 RequireAdult, 入参是下游类型名 (v1 接口直接收这种写法, 如 "ura_anime")。
-// 下游名先翻回契约枚举再查; 认不出的类型不算成人, 由下游白名单拒绝。
-func RequireAdultDownstream(ctx context.Context, downstream string) error {
-	return RequireAdult(ctx, ContractMediaType(downstream))
-}
-
-// VisibleDownstreamTypes 调用者能看到的全部下游类型: 有 content:adult 为两个领域的全部类型, 否则只有公开领域。
-// 给不按领域区分的旧列表 (v1 收藏 / 历史) 当类型过滤用, 下游会忽略它不存的类型。
-// 权限没查成 → 返回错误, ⛔ 不当作没有权限: 那样列表与总数会悄悄少掉一部分。
-func VisibleDownstreamTypes(ctx context.Context) ([]string, error) {
-	canAdult, err := CheckPermission(ctx, PermContentAdult)
-	if err != nil {
-		return nil, errPermissionUnknown
-	}
-	return DownstreamTypesWhere(func(t api.MediaType) bool { return canAdult || !IsAdultType(t) }), nil
-}
 
 // DownstreamTypesWhere 全部类型中满足 keep 的那些, 翻成下游类型名 (固定顺序; 下游不支持的类型跳过)。
 func DownstreamTypesWhere(keep func(api.MediaType) bool) []string {

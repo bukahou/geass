@@ -2,11 +2,10 @@
 //
 // # 为什么需要分层
 //
-// 修复前 gateway 把下游的错误原文直接写进响应体, 实测后果:
+// 把错误原文直接写进响应体的后果 (以请求体 {"id":"不是数字"} 为例):
 //
-//	POST /api/anime/detail {"id":"不是数字"}
 //	→ {"message":"can't decode JSON body: json: cannot unmarshal string into
-//	   Go struct field AnimeDetailInput.id of type int64"}
+//	   Go struct field XxxInput.id of type int64"}
 //
 // 泄漏了后端语言、内部 struct 名与字段类型; 而前端是 setError(e.message) 原样显示,
 // 所以这段话会直接出现在用户的注册框里。
@@ -74,19 +73,19 @@ func bindErrorMessage(err error) string {
 }
 
 // badParamName 取出错的参数名: JSON 请求体取字段路径的最后一段 (UnmarshalTypeError.Field 用的是
-// JSON 键名), 查询 / 路径参数取生成代码给出的参数名 (v1 与 v2 两份生成物各有一组同名类型)。
+// JSON 键名), 查询 / 路径参数取生成代码给出的参数名 (两份契约的生成物各有一组同名类型)。
 func badParamName(err error) string {
 	var typeErr *json.UnmarshalTypeError
 	if errors.As(err, &typeErr) && typeErr.Field != "" {
 		return typeErr.Field[strings.LastIndex(typeErr.Field, ".")+1:]
 	}
-	var v1Format *gatewayapi.InvalidParamFormatError
-	if errors.As(err, &v1Format) {
-		return v1Format.ParamName
+	var format *gatewayapi.InvalidParamFormatError
+	if errors.As(err, &format) {
+		return format.ParamName
 	}
-	var v1Required *gatewayapi.RequiredParamError
-	if errors.As(err, &v1Required) {
-		return v1Required.ParamName
+	var required *gatewayapi.RequiredParamError
+	if errors.As(err, &required) {
+		return required.ParamName
 	}
 	var v2Format *apiv2.InvalidParamFormatError
 	if errors.As(err, &v2Format) {

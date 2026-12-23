@@ -49,9 +49,8 @@ func (h *Handler) GetMyProfile(ctx context.Context, _ api.GetMyProfileRequestObj
 
 // toAuthUser 下游 User → v2 AuthUser。
 //
-// ⚠️ 与 v1 account 包的 toAuthUserDTO 同一套规则, 但【目标类型不同】(两份契约各生成一份
-// AuthUser), 所以是两个函数。⛔ 不要为了去重让 v2 import v1 的包: v1 已冻结,
-// 让 v2 依赖它等于把冻结的东西重新拖回活跃路径。
+// ⚠️ 与登录 (internal/gateway/account) 的 toAuthUserDTO 同一套规则, 但【目标类型不同】(两份契约各生成一份
+// AuthUser), 所以是两个函数。
 func toAuthUser(u *userv1.User) api.AuthUser {
 	if u == nil {
 		return api.AuthUser{Permissions: []string{}}

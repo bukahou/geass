@@ -152,8 +152,4 @@ func Test权限_没查成不答成没有权限(t *testing.T) {
 	if err := RequirePrivate(ctx, false); err != nil {
 		t.Errorf("公开内容不问权限, 实际 %v", err)
 	}
-	// v1 的收藏 / 历史按「看得见的类型」过滤: 没查成就报错, ⛔ 不悄悄只给公开的一部分
-	if types, err := VisibleDownstreamTypes(ctx); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Errorf("没查成时不能给出一份看得见的类型, 实际 %v err=%v", types, err)
-	}
 }

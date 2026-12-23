@@ -105,8 +105,8 @@ func newTestMiddlewareWith(pc client.PermissionClient) *RESTAuthMiddleware {
 func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMiddleware {
 	paths := []string{"/api/auth/login", "/api/auth/register", "/api/auth/register/send-code",
 		"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout"}
-	pub := []string{"/api/anime", "/api/drama", "/api/movie", "/api/auth/oidc"}
-	role := []string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}
+	pub := []string{"/api/auth/oidc"}
+	role := []string{"/api/v2/browse/av", "/api/v2/browse/uraanime", "/api/v2/browse/threed", "/api/v2/browse/clip"}
 	admin := []string{"/api/admin"}
 	if t != nil {
 		c := prodPrefixes(t)
@@ -175,15 +175,6 @@ func TestRESTAuth_豁免表与生产默认值一致(t *testing.T) {
 		}
 	}
 
-	// ⭐ 资源族前缀是【正当用法】, 必须保留: 它们下面整族只读查询都该公开。
-	for _, p := range []string{
-		"/api/anime/query", "/api/anime/used-tags", "/api/movie/ranking",
-		"/api/drama/detail",
-	} {
-		if !mw.isPublic(p) {
-			t.Errorf("%s 应当公开 (资源族前缀), 却被拒 —— 前端首页会全线 401", p)
-		}
-	}
 }
 
 // TestRESTAuth_会话端点需登录 走真实中间件, 断言的是【行为】而非配置。
@@ -236,17 +227,8 @@ func serve(t *testing.T, path, token string) int {
 }
 
 func TestRESTAuth_PublicPrefixes(t *testing.T) {
-	// 媒体浏览与登录注册无需 token。
-	//
-	// ⚠️ 这里的每个路径都必须是 api/openapi/gateway.yaml 里【真实存在】的端点。
-	// 2026-09-06 移除了 "/api/tags": 契约里 0 处、生产实测 404 —— 它从来不存在,
-	// 那条断言测的是一个虚构端点, 只能证明"某个不存在的路径会被放行"。
-	// 真正的 tag 端点是 /api/anime/used-tags、/api/movie/by-tags 等, 由资源族前缀覆盖。
-	for _, p := range []string{
-		"/api/anime/query", "/api/drama/detail", "/api/movie/ranking",
-		"/api/anime/used-tags", // 真实的 tag 端点长这样
-		"/api/auth/login",
-	} {
+	// 登录与第三方登录无需 token。⚠️ 这里的每个路径都必须是真实存在的端点。
+	for _, p := range []string{"/api/auth/login", "/api/auth/oidc/start", "/api/auth/oidc/callback"} {
 		if got := serve(t, p, ""); got != http.StatusOK {
 			t.Errorf("%s 无 token 应放行, got %d", p, got)
 		}
@@ -259,19 +241,19 @@ func TestRESTAuth_PublicPrefixes(t *testing.T) {
 // 前缀会悄悄覆盖 /api/xyz 整棵子树。
 func TestRESTAuth_前缀命中必须落在路径段边界(t *testing.T) {
 	mw := NewRESTAuth(stubAuth{}, stubPerms{},
-		nil, []string{"/api/anime"}, nil, nil, nil)
+		nil, []string{"/api/auth/oidc"}, nil, nil, nil)
 
 	for _, c := range []struct {
 		path string
 		want bool
 		why  string
 	}{
-		{"/api/anime", true, "前缀自身"},
-		{"/api/anime/query", true, "下一段"},
-		{"/api/anime/x/y", true, "更深的段"},
-		{"/api/animesomething", false, "⛔ 只是文本相同, 不是同一个路径段"},
-		{"/api/anime-admin", false, "⛔ 同上, 连字符接续"},
-		{"/api/anim", false, "更短"},
+		{"/api/auth/oidc", true, "前缀自身"},
+		{"/api/auth/oidc/start", true, "下一段"},
+		{"/api/auth/oidc/x/y", true, "更深的段"},
+		{"/api/auth/oidcsomething", false, "⛔ 只是文本相同, 不是同一个路径段"},
+		{"/api/auth/oidc-admin", false, "⛔ 同上, 连字符接续"},
+		{"/api/auth/oid", false, "更短"},
 	} {
 		if got := mw.isPublic(c.path); got != c.want {
 			t.Errorf("isPublic(%q) = %v, want %v —— %s", c.path, got, c.want, c.why)
@@ -284,10 +266,10 @@ func TestRESTAuth_RolePrefixes_AdultGate(t *testing.T) {
 		path, token string
 		want        int
 	}{
-		{"/api/av/query", "", http.StatusUnauthorized},    // 未登录
-		{"/api/av/query", "bad", http.StatusUnauthorized}, // 验签失败
-		{"/api/av/query", "role1", http.StatusForbidden},  // 无权限
-		{"/api/av/query", "role2", http.StatusOK},         // 有 content:adult
+		{"/api/v2/browse/av/recent", "", http.StatusUnauthorized},    // 未登录
+		{"/api/v2/browse/av/recent", "bad", http.StatusUnauthorized}, // 验签失败
+		{"/api/v2/browse/av/recent", "role1", http.StatusForbidden},  // 无权限
+		{"/api/v2/browse/av/recent", "role2", http.StatusOK},         // 有 content:adult
 		// ⭐⭐ 语义变化 (2026-09-05): 只有 user:manage 的管理员【不再自动】
 		// 获得成人内容权限。
 		//
@@ -297,10 +279,10 @@ func TestRESTAuth_RolePrefixes_AdultGate(t *testing.T) {
 		//
 		// ⚠️ 这是【收紧】而不是回归: 最小权限原则。需要两者的账号显式授两条,
 		// 或者授 `*`。本仓的 Wuxiafeng / claude 就是 `*`。
-		{"/api/av/query", "role3", http.StatusForbidden},
-		{"/api/uraanime/query", "role1", http.StatusForbidden},
-		{"/api/threed/rank", "role1", http.StatusForbidden},
-		{"/api/clip/rank", "role1", http.StatusForbidden},
+		{"/api/v2/browse/av/recent", "role3", http.StatusForbidden},
+		{"/api/v2/browse/uraanime/recent", "role1", http.StatusForbidden},
+		{"/api/v2/browse/threed/recent", "role1", http.StatusForbidden},
+		{"/api/v2/browse/clip/recent", "role1", http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if got := serve(t, c.path, c.token); got != c.want {
@@ -319,7 +301,7 @@ func TestRESTAuth_AdminPrefixes(t *testing.T) {
 		{"role2", http.StatusForbidden}, // VIP 仍不够
 		{"role3", http.StatusOK},
 	}
-	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): v2 的管理端点 (/api/v2/admin) 必须与 v1
+	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): v2 的管理端点 (/api/v2/admin) 必须与旧后台 (/api/admin)
 	//   同一道门 —— 漏了它, v2 只剩下游 requireAdmin 一道。⛔ 不用 serve(): 那是手写的前缀表, 验不出默认值漏项。
 	mw := newTestMiddlewareCfg(t, stubPerms{})
 	for _, path := range []string{"/api/admin/users", "/api/v2/admin/users", "/api/v2/admin/overview", "/api/v2/admin/watch-report",
@@ -341,7 +323,7 @@ func TestRESTAuth_AdminPrefixes(t *testing.T) {
 // 未归入任何前缀的路径必须落到"默认需登录", 而不是默认放行 ——
 // 新端点上线时忘了分类, 应当是拒绝而非裸奔。
 func TestRESTAuth_UnclassifiedDefaultsToDeny(t *testing.T) {
-	for _, p := range []string{"/api/history/list", "/api/favorite/list", "/api/profile", "/api/some-brand-new-endpoint"} {
+	for _, p := range []string{"/api/v2/me/history", "/api/v2/me/favorites", "/api/profile", "/api/some-brand-new-endpoint"} {
 		if got := serve(t, p, ""); got != http.StatusUnauthorized {
 			t.Errorf("%s 未分类路径无 token 应 401 (默认拒绝), got %d", p, got)
 		}
@@ -353,7 +335,7 @@ func TestRESTAuth_UnclassifiedDefaultsToDeny(t *testing.T) {
 
 // 验签通过后必须把身份注入 header, 下游 service 靠它做 ownership 检查。
 func TestRESTAuth_InjectsIdentityHeaders(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/history/list", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/me/history", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"role2")
 	rec := httptest.NewRecorder()
 
@@ -368,7 +350,7 @@ func TestRESTAuth_InjectsIdentityHeaders(t *testing.T) {
 	if gotUserID != "01a06f96-1dd6-7209-baa8-7b608578bba2" || gotName != "tester" {
 		t.Fatalf("注入的身份 header 不符: userID=%q name=%q", gotUserID, gotName)
 	}
-	// ⭐ /api/history 不是受限前缀 → 【不查权限】→ 不注入 X-User-Permissions。
+	// ⭐ /api/v2/me/history 不是受限前缀 → 【不查权限】→ 不注入 X-User-Permissions。
 	// 这是刻意的: 热路径不该为一次它用不到的调用付钱。
 	if gotPerms != "" {
 		t.Errorf("未命中受限前缀却注入了权限 header (%q) —— "+
@@ -402,7 +384,7 @@ func TestRESTAuth_受限前缀才查权限并注入(t *testing.T) {
 // 一次 503 的代价远小于一次越权, 而"查不到就放行"是这类门禁最常见的写法。
 func TestRESTAuth_查权限失败必须拒绝(t *testing.T) {
 	mw := newTestMiddlewareWith(stubPerms{fail: true})
-	for _, path := range []string{"/api/admin/users", "/api/av/query"} {
+	for _, path := range []string{"/api/admin/users", "/api/v2/browse/av/recent"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
 		req.Header.Set(AuthHeaderName, BearerPrefix+"role3")
 		rec := httptest.NewRecorder()
@@ -453,12 +435,12 @@ func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
 		path  string
 		token string
 	}{
-		{"公开路径(无 token)", "/api/anime/query", ""},
-		{"公开路径(带 token)", "/api/anime/query", "role1"},
-		{"⭐ 已登录但不受限", "/api/history/list", "role1"}, // ← 缺口所在
-		{"受限-成人", "/api/av/query", "role2"},
+		{"公开路径(无 token)", "/api/auth/oidc/start", ""},
+		{"公开路径(带 token)", "/api/auth/oidc/start", "role1"},
+		{"⭐ 已登录但不受限", "/api/v2/me/history", "role1"}, // ← 缺口所在
+		{"受限-成人", "/api/v2/browse/av/recent", "role2"},
 		{"受限-admin", "/api/admin/users", "role3"},
-		{"未登录被拒的路径", "/api/history/list", ""},
+		{"未登录被拒的路径", "/api/v2/me/history", ""},
 	}
 
 	for _, c := range cases {
@@ -516,10 +498,10 @@ func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
 
 // ⭐ TestRESTAuth_剥离发生在公开前缀判断之前
 //
-// 公开路径【也会走到下游】(media 浏览要透传 metadata)。
+// 公开路径【也会走到下游】。
 // 若剥离写在公开前缀判断之后, 公开路径就成了伪造头的直通车。
 func TestRESTAuth_剥离发生在公开前缀判断之前(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/anime/query", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/oidc/start", nil)
 	req.Header.Set(MetadataKeyPermissions, "*")
 	req.Header.Set(MetadataKeyUserID, "01a06f96-1dd6-7209-baa8-7b608578bbaf")
 
@@ -543,7 +525,7 @@ func TestRESTAuth_剥离发生在公开前缀判断之前(t *testing.T) {
 // ⭐ TestRESTAuth_封禁在受限前缀上立即生效
 func TestRESTAuth_封禁在受限前缀上立即生效(t *testing.T) {
 	mw := newTestMiddlewareWith(stubPerms{banned: true})
-	for _, path := range []string{"/api/admin/users", "/api/av/query"} {
+	for _, path := range []string{"/api/admin/users", "/api/v2/browse/av/recent"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
 		req.Header.Set(AuthHeaderName, BearerPrefix+"role3") // 有 user:manage
 		rec := httptest.NewRecorder()
@@ -587,8 +569,8 @@ func TestRESTAuth_封禁在受限前缀上立即生效(t *testing.T) {
 func TestRESTAuth_封禁的残留窗口是已知限制(t *testing.T) {
 	mw := newTestMiddlewareWith(stubPerms{banned: true})
 
-	// /api/history 不是受限前缀 → 不查权限 → 拿不到 status → 放行
-	req := httptest.NewRequest(http.MethodPost, "/api/history/list", nil)
+	// /api/v2/me/history 不是受限前缀 → 不查权限 → 拿不到 status → 放行
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/me/history", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"role1")
 	rec := httptest.NewRecorder()
 	mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -635,7 +617,7 @@ func serveWithRevocation(
 		nil,
 		WithRevocationChecker(localauth.NewRevocationChecker(store)))
 
-	req := httptest.NewRequest(http.MethodPost, "/api/history/list", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/me/history", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"role1")
 	rec := httptest.NewRecorder()
 	mw.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

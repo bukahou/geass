@@ -16,7 +16,7 @@ import (
 //   - 没有记录 (item 缺失) → NotFound (HTTP 404): 「从没看过」⛔ 不是一个进度为 0 的对象
 //
 // history 把后两者当成功返回 (作品页的个人状态靠它区分「没看过」与「查失败」);
-// 对外的 v1 /api/history/get-progress 与 v2 /api/v2/me/playback/progress 仍按上面的状态码与文案回答。
+// 对外的 /api/v2/me/playback/progress 仍按上面的状态码与文案回答。
 //
 // ⚠️ 先看 item 再看 trackable: 旧版 history 不带 trackable (恒为 false), 但它对没有记录 / 没有进度的类型直接回错误,
 // 成功响应里一定带着 item —— 这样滚动发布期间新网关遇到旧 history 也不会把有记录的作品判成 400。
