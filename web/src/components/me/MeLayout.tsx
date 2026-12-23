@@ -12,8 +12,8 @@ import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { PageHero } from "@/components/shell/PageHero";
 import { useCrumbs } from "@/components/shell/chrome";
+import { ME_LINKS } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
-import { useMeLinks } from "./useMeLinks";
 import { useMeHeroStore } from "./meHero";
 import s from "./Me.module.css";
 
@@ -21,9 +21,8 @@ export function MeLayout({ children }: { children: ReactNode }) {
   const t = useTranslations("me");
   const pathname = usePathname();
   const user = useAuthStore((st) => st.user);
-  const links = useMeLinks();
   const info = useMeHeroStore((st) => st.info);
-  const current = links.find((l) => pathname === l.href || pathname.startsWith(`${l.href}/`));
+  const current = ME_LINKS.find((l) => pathname === l.href || pathname.startsWith(`${l.href}/`));
   const page = current ? t(`links.${current.key}`) : "";
   // 整屏的 404 (片单不存在): 不画头部与容器宽度。
   // ⚠️ 内容外面那一层 div 始终在同一个位置: 换掉它会让页面重新挂载、重新取数, 又切回有头部 —— 来回打转
@@ -39,7 +38,7 @@ export function MeLayout({ children }: { children: ReactNode }) {
           count={info.count}
           sub={info.sub}
           feature={info.feature}
-          tabs={links.map((l) => ({ key: l.key, label: t(`links.${l.key}`), href: l.href }))}
+          tabs={ME_LINKS.map((l) => ({ key: l.key, label: t(`links.${l.key}`), href: l.href }))}
           tab={current?.key}
         />
       )}

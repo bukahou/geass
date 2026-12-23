@@ -1,0 +1,3 @@
+.avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: none; overflow: hidden; border-radius: 50%; background: var(--s3); font-size: 13px; font-style: normal; font-weight: 800; color: var(--tx2); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.large { width: 56px; height: 56px; font-size: 21px; }

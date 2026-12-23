@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bulkHref, closeHref, openHref, parseEdit, parseOpen, qualityHref, qualityQuery, workKey, worksHref, worksQuery } from "./adminPath";
+import { bulkHref, closeHref, loginsHref, loginsQuery, openHref, opsHref, parseEdit, parseOpen, parseOpenUser, userHref, userKey, usersHref, qualityHref, qualityQuery, workKey, worksHref, worksQuery } from "./adminPath";
 
 const at = (path: string) => new URLSearchParams(path.split("?")[1] ?? "");
 
@@ -53,5 +53,21 @@ describe("后台的地址", () => {
       expect(parseOpen(bad), bad).toBe("invalid");
     }
     expect(parseOpen(workKey("threed", 3))).toEqual({ mediaType: "threed", mediaId: 3 });
+  });
+
+  it("打开一个人: 编号要是 UUID, 作品的写法不会被当成人", () => {
+    const id = "01a0ffff-0000-7000-8000-00000000f001";
+    expect(userHref(id)).toBe(`/admin/users?open=user%3A${id}`);
+    expect(parseOpenUser(userKey(id))).toBe(id);
+    for (const bad of [null, "", "user:", "user:12", `user:${id}x`, "anime:12", id]) expect(parseOpenUser(bad), String(bad)).toBeNull();
+    expect(parseOpen("user:12")).toEqual({ mediaType: "user", mediaId: 12 });
+  });
+
+  it("用户、登录记录、运维的条件写进地址, 空的不写", () => {
+    expect(usersHref({ filter: undefined, page: undefined })).toBe("/admin/users");
+    expect(usersHref({ filter: "blocked", page: 2 })).toBe("/admin/users?filter=blocked&page=2");
+    expect(loginsHref({ result: "failed", user: "" })).toBe("/admin/logins?result=failed");
+    expect(loginsQuery(new URLSearchParams("result=failed&open=user%3Ax&user=u"))).toEqual({ result: "failed", user: "u" });
+    expect(opsHref({ kind: "cache" })).toBe("/admin/ops?kind=cache");
   });
 });
