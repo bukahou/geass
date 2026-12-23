@@ -201,17 +201,17 @@ func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
 
 func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
 	return r.db.WithContext(ctx).Model(&Threed{}).Where("id = ?", id).
-		UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+		UpdateColumns(shared.CounterStep("view_count", 1)).Error
 }
 
 func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
 	return r.db.WithContext(ctx).Model(&Threed{}).Where("id = ?", id).
-		UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+		UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
 }
 
 func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
 	return r.db.WithContext(ctx).Model(&Threed{}).Where("id = ?", id).
-		UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+		UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 (分页模板, 复用 base 的 WHERE) ============

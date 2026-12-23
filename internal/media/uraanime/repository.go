@@ -346,7 +346,7 @@ func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
 		Model(&UraAnime{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("view_count", gorm.Expr("view_count + 1")).Error
+	return query.UpdateColumns(shared.CounterStep("view_count", 1)).Error
 }
 
 func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
@@ -354,7 +354,7 @@ func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error
 		Model(&UraAnime{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("favorite_count", gorm.Expr("favorite_count + 1")).Error
+	return query.UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
 }
 
 func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
@@ -362,7 +362,7 @@ func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error
 		Model(&UraAnime{}).
 		Where("id = ?", id)
 
-	return query.UpdateColumn("favorite_count", gorm.Expr("GREATEST(favorite_count - 1, 0)")).Error
+	return query.UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 (跨方法复用的分页模板) ============
