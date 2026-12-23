@@ -14,6 +14,33 @@ if (!DEPLOY_ENVS.includes(process.env.NEXT_PUBLIC_DEPLOY_ENV ?? "")) {
 }
 
 /**
+ * 全站每个响应都带的头 (页面、静态文件、404 一样), 只在这里定。
+ *
+ * ⛔ 不加 script-src: 页面是预先渲染的静态页, 首帧前有内联脚本 (明暗主题), Next 自己也往页面里写内联脚本,
+ *    放行它们要么 'unsafe-inline' (等于没拦), 要么每次请求发一个新的 nonce (所有页面都变成每次请求现渲染)。
+ *    这里只放与脚本无关的几条。
+ * ⛔ 不要另加 robots.txt / robots.ts 去挡爬虫: 挡在门外就读不到 noindex, 已经收录的反而删不掉。
+ */
+const RESPONSE_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // 不许别的网页用框架嵌本站; X-Frame-Options 给不认识 frame-ancestors 的旧浏览器
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+  // 只关本站用不到的。⛔ 不关全屏、画中画、自动播放、屏幕常亮、加密媒体 (播放器在用或播放器可能要用),
+  //   也不关动作传感器 (手机浏览器自带的播放控件靠它判断横竖屏)。
+  // ⚠️ 只写浏览器认识的名字: 不认识的每打开一页就在控制台报一次错。
+  { key: "Permissions-Policy", value: ["camera", "microphone", "geolocation", "display-capture", "payment", "usb", "serial", "hid", "midi"].map((name) => `${name}=()`).join(", ") },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
+
+/**
+ * 强制 https, 只在部署用的构建里带 (本地是 http)。
+ * ⛔ 不带 includeSubDomains / preload: 同一主域名下还有别的服务, 不能替它们决定。
+ */
+const STRICT_TRANSPORT_SECURITY = { key: "Strict-Transport-Security", value: "max-age=31536000" };
+
+/**
  * 唯一的构建目标: standalone (SSR) → Docker 镜像 → K8s。
  *
  * ⚠️ 2026-09-30 起【不再有静态导出】: CF Pages 的静态副本已下线 (用户裁定)。
@@ -22,6 +49,14 @@ if (!DEPLOY_ENVS.includes(process.env.NEXT_PUBLIC_DEPLOY_ENV ?? "")) {
  */
 const nextConfig: NextConfig = {
   output: "standalone",
+  // 不在响应头里说自己是什么框架
+  poweredByHeader: false,
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: process.env.NEXT_PUBLIC_DEPLOY_ENV === "local" ? RESPONSE_HEADERS : [...RESPONSE_HEADERS, STRICT_TRANSPORT_SECURITY],
+    },
+  ],
   /**
    * 图片一律直接用媒体 CDN 的原图 (浏览器 → CDN), 不经过网页容器。
    * ⭐ 出图地址只在 components/desk/image.ts 一处生成; 以后做缩放 (CDN 边缘缩放或预生成小图) 只改那里与这里。
