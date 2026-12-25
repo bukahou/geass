@@ -35,10 +35,11 @@ import (
 type cursorPayload struct {
 	// Offset 已跳过的条数。browse 用。
 	Offset int `json:"o,omitempty"`
-	// Key 排序键的值 (第二批起 /me/* 用真游标时填)。
+	// Key 上一页最后一项的排序键 (按位置翻页的列表填, 见 position_cursor.go)。
 	Key string `json:"k,omitempty"`
-	// ID 主键, 与 Key 组成稳定的定位对 (同值行的 tiebreaker)。
-	ID int64 `json:"i,omitempty"`
+	// Type、ID 上一页最后一项是哪部作品, 与 Key 组成稳定的定位 (排序键相同的几项靠它分先后)。
+	Type string `json:"t,omitempty"`
+	ID   int64  `json:"i,omitempty"`
 	// Query 严格分页的查询摘要 (见 StrictPageParams): 只用来比对「是不是同一查询的下一页」, ⛔ 不从这里读条件。
 	Query string `json:"q,omitempty"`
 }
@@ -236,15 +237,20 @@ func decodeCursorStrict(cursor string) (cursorPayload, bool) {
 // ⚠️ 判据是 got == limit 而不是 got > 0 —— 后者会在最后一页也给出游标,
 // 客户端多打一次空请求才知道到底了。
 func NextCursor(limit *int, cursor *string, got int) string {
+	return EncodeOffsetCursor(nextOffset(limit, cursor, got))
+}
+
+// nextOffset 下一页从第几项起; 本页没拿满 (没有下一页) 时为 0。
+func nextOffset(limit *int, cursor *string, got int) int {
 	size := ResolveLimit(limit)
 	if got < size {
-		return ""
+		return 0
 	}
 	off := 0
 	if cursor != nil {
 		off = DecodeOffsetCursor(*cursor)
 	}
-	return EncodeOffsetCursor(off + size)
+	return off + size
 }
 
 // OptStr 把空串折成 nil (契约: 没有值就省略字段, ⛔ 不发 null)。

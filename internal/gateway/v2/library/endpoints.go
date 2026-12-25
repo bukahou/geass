@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	libraryv1 "github.com/bukahou/geass/gen/library/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
@@ -186,11 +187,17 @@ func (h *Handler) CreateCollection(ctx context.Context, req api.CreateCollection
 }
 
 // GetCollection GET /api/v2/me/collections/{id}。
+//
+// 手建片单按「上一页最后一部」翻页: 作品就在这一页上移出, 按 offset 取下一页会漏掉同样多的几部。
+// 内置片单的成员是算出来的, 没有位置, 照旧按 offset (下游不给 last, 游标里也就没有)。
 func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionRequestObject) (api.GetCollectionResponseObject, error) {
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	types := shared.CollectionTypes()
 	resp, err := h.lib.GetCollection(ctx, client.NewMediaRequest(ctx,
-		&libraryv1.GetCollectionRequest{Id: req.Id, Page: page, PageSize: size, MediaTypes: types}))
+		&libraryv1.GetCollectionRequest{
+			Id: req.Id, Page: page, PageSize: size, MediaTypes: types,
+			After: itemPositionRequest(shared.DecodePositionCursor(req.Params.Cursor)),
+		}))
 	if err != nil {
 		return nil, err
 	}
@@ -203,10 +210,26 @@ func (h *Handler) GetCollection(ctx context.Context, req api.GetCollectionReques
 		Items:      cards,
 		Missing:    missing,
 	}
-	if next := shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(resp.Msg.GetItems())); next != "" {
-		out.NextCursor = &next
-	}
+	out.NextCursor = shared.OptStr(shared.NextPositionCursor(req.Params.Limit, req.Params.Cursor, len(resp.Msg.GetItems()), itemPositionOf(resp.Msg.GetLast())))
 	return api.GetCollection200JSONResponse(out), nil
+}
+
+// itemPositionRequest 游标里的位置 → 下游的 after; 没有位置为 nil (下游按 page 取)。
+func itemPositionRequest(p *shared.ListPosition) *libraryv1.CollectionItemPosition {
+	if p == nil {
+		return nil
+	}
+	return &libraryv1.CollectionItemPosition{
+		AddedAt: timestamppb.New(p.SortedAt), Media: &libraryv1.MediaRef{MediaType: p.MediaType, MediaId: p.MediaID},
+	}
+}
+
+// itemPositionOf 下游给的这一页最后一部 → 游标里的位置; 没给为 nil。
+func itemPositionOf(p *libraryv1.CollectionItemPosition) *shared.ListPosition {
+	if p == nil {
+		return nil
+	}
+	return &shared.ListPosition{SortedAt: p.GetAddedAt().AsTime(), MediaType: p.GetMedia().GetMediaType(), MediaID: p.GetMedia().GetMediaId()}
 }
 
 // UpdateCollection PATCH /api/v2/me/collections/{id}。
