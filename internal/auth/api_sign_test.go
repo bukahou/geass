@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/auth/jwt"
@@ -40,40 +39,22 @@ func handSignedToken(payload string) string {
 	return signing + "." + b64(mac.Sum(nil))
 }
 
-func legacyClaims(t *testing.T, claims map[string]any) *structpb.Struct {
-	t.Helper()
-	s, err := structpb.NewStruct(claims)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
-// 三种请求 (新格式 / 旧格式 / 两份都有) 签出的令牌逐字节相同, 都等于照定义手拼的那一张。
+// 签出的令牌逐字节等于照定义手拼的那一张。
 func TestSign_令牌逐字节不变(t *testing.T) {
-	api := newSignTestAPI(t)
-	typed := &authv1.AccessClaims{UserId: signTestUser, Username: "te<st>er", SessionId: "42"}
-	legacy := legacyClaims(t, map[string]any{"userId": signTestUser, "username": "te<st>er", "sid": "42"})
-
-	for name, req := range map[string]*authv1.SignRequest{
-		"新格式":  {TtlSeconds: 900, AccessClaims: typed},
-		"旧格式":  {TtlSeconds: 900, Claims: legacy},
-		"两份都有": {TtlSeconds: 900, AccessClaims: typed, Claims: legacy},
-	} {
-		resp, err := api.Sign(context.Background(), connect.NewRequest(req))
-		if err != nil {
-			t.Errorf("%s: 应签发成功: %v", name, err)
-			continue
-		}
-		iat, exp := resp.Msg.GetIssuedAt().GetSeconds(), resp.Msg.GetExpiresAt().GetSeconds()
-		if exp-iat != 900 {
-			t.Errorf("%s: 有效期应是 900 秒, 实际 %d", name, exp-iat)
-		}
-		want := handSignedToken(fmt.Sprintf(
-			`{"exp":%d,"iat":%d,"iss":"geass-auth","sid":"42","userId":"%s","username":"te\u003cst\u003eer"}`, exp, iat, signTestUser))
-		if resp.Msg.GetToken() != want {
-			t.Errorf("%s: 令牌与手拼的不同\n实际 %s\n期望 %s", name, resp.Msg.GetToken(), want)
-		}
+	resp, err := newSignTestAPI(t).Sign(context.Background(), connect.NewRequest(&authv1.SignRequest{
+		TtlSeconds: 900, AccessClaims: &authv1.AccessClaims{UserId: signTestUser, Username: "te<st>er", SessionId: "42"},
+	}))
+	if err != nil {
+		t.Fatalf("应签发成功: %v", err)
+	}
+	iat, exp := resp.Msg.GetIssuedAt().GetSeconds(), resp.Msg.GetExpiresAt().GetSeconds()
+	if exp-iat != 900 {
+		t.Errorf("有效期应是 900 秒, 实际 %d", exp-iat)
+	}
+	want := handSignedToken(fmt.Sprintf(
+		`{"exp":%d,"iat":%d,"iss":"geass-auth","sid":"42","userId":"%s","username":"te\u003cst\u003eer"}`, exp, iat, signTestUser))
+	if resp.Msg.GetToken() != want {
+		t.Errorf("令牌与手拼的不同\n实际 %s\n期望 %s", resp.Msg.GetToken(), want)
 	}
 }
 
@@ -87,8 +68,6 @@ func TestSign_缺必填的不签(t *testing.T) {
 		"什么都没有": {&authv1.SignRequest{TtlSeconds: 900}, connect.CodeInvalidArgument},
 		"没有用户":  {&authv1.SignRequest{TtlSeconds: 900, AccessClaims: &authv1.AccessClaims{SessionId: "42"}}, connect.CodeInvalidArgument},
 		"没有会话":  {&authv1.SignRequest{TtlSeconds: 900, AccessClaims: &authv1.AccessClaims{UserId: signTestUser}}, connect.CodeInvalidArgument},
-		"旧格式没有用户": {&authv1.SignRequest{TtlSeconds: 900,
-			Claims: legacyClaims(t, map[string]any{"sid": "42"})}, connect.CodeInvalidArgument},
 		"没有有效期": {&authv1.SignRequest{AccessClaims: &authv1.AccessClaims{UserId: signTestUser, SessionId: "42"}}, connect.CodeInvalidArgument},
 		"负的有效期": {&authv1.SignRequest{TtlSeconds: -1, AccessClaims: &authv1.AccessClaims{UserId: signTestUser, SessionId: "42"}}, connect.CodeInvalidArgument},
 		"登录名为空": {&authv1.SignRequest{TtlSeconds: 900, AccessClaims: &authv1.AccessClaims{UserId: signTestUser, SessionId: "42"}}, 0},
@@ -106,8 +85,8 @@ func TestSign_缺必填的不签(t *testing.T) {
 	}
 }
 
-// 验签把同一份内容按新旧两种格式都交出去: 还没换新的验签方读旧的那份, 其中 iat / exp 仍是数字。
-func TestVerify_新旧两种格式都带(t *testing.T) {
+// 已经发出去的那种令牌验得过, 内容与时间 (整秒) 原样交出。
+func TestVerify_内容与时间(t *testing.T) {
 	api := newSignTestAPI(t)
 	iat := time.Now().Add(-time.Minute).Unix()
 	exp := iat + 900
@@ -126,15 +105,6 @@ func TestVerify_新旧两种格式都带(t *testing.T) {
 	}
 	if got := resp.Msg.GetExpiresAt(); got.GetSeconds() != exp || got.GetNanos() != 0 {
 		t.Errorf("expires_at 应是整秒 %d, 实际 %v", exp, got)
-	}
-	old := resp.Msg.GetClaims().AsMap()
-	for key, want := range map[string]any{
-		"userId": signTestUser, "username": "tester", "sid": "42", "iss": "geass-auth",
-		"iat": float64(iat), "exp": float64(exp),
-	} {
-		if old[key] != want {
-			t.Errorf("旧格式的 %s 应是 %v, 实际 %v", key, want, old[key])
-		}
 	}
 }
 

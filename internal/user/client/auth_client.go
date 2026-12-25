@@ -51,9 +51,7 @@ func (c *authClient) Sign(ctx context.Context, claims *authv1.AccessClaims, ttl 
 
 	req := connect.NewRequest(&authv1.SignRequest{
 		AccessClaims: claims,
-		// ⚠️ 旧格式必须同时带: 还没换新的 auth 只认它, 收到不带的请求会签出一张没有内容的令牌, 而且不报错
-		Claims:     accessclaims.ToLegacy(claims),
-		TtlSeconds: int64(ttl.Seconds()),
+		TtlSeconds:   int64(ttl.Seconds()),
 	})
 
 	resp, err := c.client.Sign(ctx, req)

@@ -18,7 +18,6 @@ type SignResult struct {
 	Token     string
 	IssuedAt  time.Time
 	ExpiresAt time.Time
-	Claims    map[string]any
 }
 
 // VerifyResult Verify 业务层返回结构。
@@ -59,7 +58,6 @@ func (s *service) Sign(ctx context.Context, claims map[string]any, ttl time.Dura
 		Token:     issued.Token,
 		IssuedAt:  issued.IssuedAt,
 		ExpiresAt: issued.ExpiresAt,
-		Claims:    issued.Claims,
 	}
 	return result, nil
 }

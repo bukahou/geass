@@ -20,7 +20,7 @@ import (
 // 错误映射:
 //   - jwt.ErrInvalidToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_INVALID}
 //   - jwt.ErrExpiredToken → CodeUnauthenticated (401) + detail VerifyFailure{REASON_EXPIRED}
-//   - 签发内容缺必填项 / 没给有效期 / claims 转 proto.Struct 失败 → CodeInvalidArgument (400)
+//   - 签发内容缺必填项 / 没给有效期 → CodeInvalidArgument (400)
 //   - 其他 → CodeInternal (500; 请求已取消 / 超时另分, 见 pkg/rpcerror)
 type API struct {
 	svc Service
@@ -34,7 +34,7 @@ func NewAPI(svc Service) *API {
 var _ authv1connect.AuthServiceHandler = (*API)(nil)
 
 func (a *API) Sign(ctx context.Context, req *connect.Request[authv1.SignRequest]) (*connect.Response[authv1.SignResponse], error) {
-	claims := accessclaims.Pick(req.Msg.GetAccessClaims(), req.Msg.GetClaims())
+	claims := req.Msg.GetAccessClaims()
 	if err := accessclaims.Validate(claims); err != nil {
 		return nil, invalidArg(err)
 	}
@@ -48,16 +48,10 @@ func (a *API) Sign(ctx context.Context, req *connect.Request[authv1.SignRequest]
 		return nil, internalErr(ctx, err)
 	}
 
-	claimsProto, err := claimsToProto(result.Claims)
-	if err != nil {
-		return nil, invalidArg(err)
-	}
-
 	resp := connect.NewResponse(&authv1.SignResponse{
 		Token:     result.Token,
 		IssuedAt:  timestamppb.New(result.IssuedAt),
 		ExpiresAt: timestamppb.New(result.ExpiresAt),
-		Claims:    claimsProto,
 	})
 	return resp, nil
 }
@@ -74,13 +68,7 @@ func (a *API) Verify(ctx context.Context, req *connect.Request[authv1.VerifyRequ
 		return nil, internalErr(ctx, err)
 	}
 
-	claimsProto, err := claimsToProto(result.Claims)
-	if err != nil {
-		return nil, invalidArg(err)
-	}
-
 	resp := connect.NewResponse(&authv1.VerifyResponse{
-		Claims:       claimsProto,
 		IssuedAt:     timestampOrNil(result.IssuedAt),
 		ExpiresAt:    timestampOrNil(result.ExpiresAt),
 		AccessClaims: accessclaims.FromJWT(result.Claims),
