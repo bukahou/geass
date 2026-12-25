@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	favoritev1 "github.com/bukahou/geass/gen/favorite/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
@@ -22,6 +23,7 @@ const batchCheckMax = 100
 
 // ListFavorites GET /api/v2/me/favorites。⇒ favorite.List 一条固定 RPC。
 // ⭐ 领域 (公开 / 私密, 缺省公开) 由下游在数据库里过滤, 见 shared.ResolveMeDomain。
+// ⭐ 按「上一页最后一条」翻页: 从这份列表点进作品取消收藏再回来接着翻, 按 offset 取下一页会漏掉同样多的几部。
 func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesRequestObject) (api.ListFavoritesResponseObject, error) {
 	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, req.Params.MediaType)
 	if err != nil {
@@ -30,6 +32,7 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.favorite.List(ctx, client.NewMediaRequest(ctx, &favoritev1.ListRequest{
 		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
+		After: favoritePositionRequest(shared.DecodeRowCursor(req.Params.Cursor)),
 	}))
 	if err != nil {
 		return nil, err
@@ -54,10 +57,26 @@ func (h *Handler) ListFavorites(ctx context.Context, req api.ListFavoritesReques
 	total := int(resp.Msg.GetPage().GetTotal())
 	return api.ListFavorites200JSONResponse(api.MediaCardPage{
 		Items:      cards,
-		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
+		NextCursor: shared.OptStr(shared.NextRowCursor(req.Params.Limit, req.Params.Cursor, len(raw), favoritePositionOf(resp.Msg.GetLast()))),
 		Total:      &total,
 		Missing:    fails.Missing(),
 	}), nil
+}
+
+// favoritePositionRequest 游标里的位置 → 下游的 after; 没有位置为 nil (下游按 page 取)。
+func favoritePositionRequest(p *shared.RowPosition) *favoritev1.ListPosition {
+	if p == nil {
+		return nil
+	}
+	return &favoritev1.ListPosition{CreatedAt: timestamppb.New(p.SortedAt), Id: p.RowID}
+}
+
+// favoritePositionOf 下游给的这一页最后一条 → 游标里的位置; 没给为 nil。
+func favoritePositionOf(p *favoritev1.ListPosition) *shared.RowPosition {
+	if p == nil {
+		return nil
+	}
+	return &shared.RowPosition{SortedAt: p.GetCreatedAt().AsTime(), RowID: p.GetId()}
 }
 
 // AddFavorite POST /api/v2/me/favorites。

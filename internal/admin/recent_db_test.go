@@ -108,17 +108,3 @@ func TestDB_注册表的列与库一致(t *testing.T) {
 		}
 	}
 }
-
-// 没有封面列的类型 (音声) 也能出排行, 封面给空串。
-func TestDB_排行_没有封面列的类型(t *testing.T) {
-	db := testdb.OpenIsolated(t, "voice", "history", "favorites")
-	mustExec(t, db, "INSERT INTO voice (id, title, source_md5, audio_fingerprint, media_folder) VALUES (1, 't', '1', '', '/v/1/')",
-		"INSERT INTO history (user_id, media_type, media_id) VALUES ("+userOne+", 'voice', 1)")
-	rows, err := NewRepository(db).ContentRanking(context.Background(), "voice", "view", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rows) != 1 || rows[0].ViewCount != 1 || rows[0].CoverURL != "" {
-		t.Errorf("音声排行应有一行、看过 1 人、没有封面, 实际 %+v", rows)
-	}
-}

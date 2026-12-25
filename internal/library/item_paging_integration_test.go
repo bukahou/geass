@@ -58,7 +58,7 @@ func Test落库_片单按上一部翻页(t *testing.T) {
 			p := newPagingFixture(t, db, c.seeds)
 			want := p.sorted(c.seeds)
 			var got []MediaRef
-			pg := ItemPage{Page: 1, Size: c.size}
+			pg := ListPage{Page: 1, Size: c.size}
 			for page := 1; ; page++ {
 				if page > len(c.seeds)+2 {
 					t.Fatalf("翻不完: 已经翻了 %d 页", page)
@@ -77,8 +77,8 @@ func Test落库_片单按上一部翻页(t *testing.T) {
 				if c.between != nil {
 					c.between(p, page, d.Items)
 				}
-				// Page 故意给一个不相干的: 有位置时不该看它
-				pg = ItemPage{Page: 1, Size: c.size, After: d.Last}
+				// 网关把页码与位置一起给; 有位置时不该看页码 (给一个翻过头的, 看了它就取不到东西)
+				pg = ListPage{Page: 99, Size: c.size, After: d.Last}
 			}
 			if !slices.Equal(got, want) {
 				t.Fatalf("翻到的与应有的不同\n翻到 %d 部: %v\n应有 %d 部: %v", len(got), got, len(want), want)
@@ -93,26 +93,26 @@ func Test落库_片单位置无效(t *testing.T) {
 	p := newPagingFixture(t, db, []CollectionItem{{MediaType: "movie", MediaID: 1, AddedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)}})
 	at := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 	movie := MediaRef{MediaType: "movie", MediaID: 9}
-	get := func(after ItemPosition) (*CollectionDetail, error) {
-		return p.svc.GetCollection(context.Background(), p.user, p.id, nil, ItemPage{Page: 1, Size: 5, After: &after})
+	get := func(after ListPosition) (*CollectionDetail, error) {
+		return p.svc.GetCollection(context.Background(), p.user, p.id, nil, ListPage{Page: 1, Size: 5, After: &after})
 	}
-	for name, after := range map[string]ItemPosition{
+	for name, after := range map[string]ListPosition{
 		"没有时间":      {MediaRef: movie},
-		"时间太早":      {AddedAt: time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC), MediaRef: movie},
-		"时间到了库外":    {AddedAt: time.Date(9999, 12, 31, 23, 0, 0, 0, time.UTC), MediaRef: movie},
-		"类型不认识":     {AddedAt: at, MediaRef: MediaRef{MediaType: "x' OR 1=1 -- ", MediaID: 9}},
-		"没有类型":      {AddedAt: at, MediaRef: MediaRef{MediaID: 9}},
-		"作品 id 是负数": {AddedAt: at, MediaRef: MediaRef{MediaType: "movie", MediaID: -1}},
+		"时间太早":      {SortedAt: time.Date(1, 1, 1, 0, 0, 0, 0, time.UTC), MediaRef: movie},
+		"时间到了库外":    {SortedAt: time.Date(9999, 12, 31, 23, 0, 0, 0, time.UTC), MediaRef: movie},
+		"类型不认识":     {SortedAt: at, MediaRef: MediaRef{MediaType: "x' OR 1=1 -- ", MediaID: 9}},
+		"没有类型":      {SortedAt: at, MediaRef: MediaRef{MediaID: 9}},
+		"作品 id 是负数": {SortedAt: at, MediaRef: MediaRef{MediaType: "movie", MediaID: -1}},
 	} {
 		if _, err := get(after); err != ErrBadItemPosition {
 			t.Errorf("%s: 应报 %v, 实际 %v", name, ErrBadItemPosition, err)
 		}
 	}
 	// 对照: 合法的位置照常取, 不要求那一部真的在片单里
-	if d, err := get(ItemPosition{AddedAt: at, MediaRef: movie}); err != nil || len(d.Items) != 1 {
+	if d, err := get(ListPosition{SortedAt: at, MediaRef: movie}); err != nil || len(d.Items) != 1 {
 		t.Fatalf("合法的位置应取到 1 部, 实际 %+v err=%v", d, err)
 	}
-	if d, err := get(ItemPosition{AddedAt: time.Date(9998, 12, 31, 23, 59, 59, 0, time.UTC), MediaRef: movie}); err != nil || len(d.Items) != 1 {
+	if d, err := get(ListPosition{SortedAt: time.Date(9998, 12, 31, 23, 59, 59, 0, time.UTC), MediaRef: movie}); err != nil || len(d.Items) != 1 {
 		t.Fatalf("范围内最晚的时间也要能查, 实际 %+v err=%v", d, err)
 	}
 }

@@ -4,7 +4,7 @@ openapi: 3.0.3
 # Geass Gateway API v2 —— 契约源头 (Spec-first)
 #
 # ⭐ 与 gateway.yaml 【完全独立】: 独立文件 / 独立 package / 独立代码包。
-#    那一份只有登录 (/api/auth/*) 与旧管理后台 (/api/admin/*), 业务接口都在本文件。
+#    那一份只有登录 (/api/auth/*), 其余接口都在本文件。
 #
 # # 三个域
 #   me      个人层 —— 我和内容的关系 (全部需要登录)
@@ -2385,7 +2385,7 @@ paths:
         default: { $ref: '#/components/responses/Error' }
 
   # ==========================================================================
-  # admin —— 人员管理 (v2 自己的端点, 不镜像旧管理后台的 /api/admin/users*)
+  # admin —— 人员管理
   #
   # ⭐ 与 iOS「用户管理」看齐的基础能力: 列表 / 授予与撤销权限 / 改状态。
   # ⛔ 门禁两道: 网关 RESTAdminPrefixes 含 /api/v2/admin (登录 + user:manage),

@@ -10,7 +10,7 @@ import (
 	"github.com/bukahou/geass/internal/gateway/shared"
 )
 
-// 登录与旧后台的处理函数从 ctx 里取三样: 验签注入的用户、来源 IP (登录防护)、User-Agent (登录设备的名字)。
+// 登录的处理函数从 ctx 里取三样: 验签注入的用户、来源 IP (登录防护)、User-Agent (登录设备的名字)。
 func TestForwardMetadata_身份与来源都放进ctx(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/auth/sessions", nil)
 	r.Header.Set("X-User-Id", "01a0ffff-0000-7000-8000-00000000f001")

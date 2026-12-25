@@ -7,6 +7,7 @@ import (
 
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	client "github.com/bukahou/geass/internal/mediaclient"
+	"github.com/bukahou/geass/pkg/listposition"
 )
 
 // ============ History / View → Proto ============
@@ -91,6 +92,25 @@ func pageToProto(p *Page) *historyv1.Page {
 		Page:     int32(p.Page),
 		PageSize: int32(p.PageSize),
 	}
+}
+
+// positionFromProto 没给为 nil。给了但缺时间的留成零值时间, 由 Valid 挡下 (⛔ 不当成没给)。
+func positionFromProto(p *historyv1.ListPosition) *listposition.Row {
+	if p == nil {
+		return nil
+	}
+	out := &listposition.Row{ID: p.GetId()}
+	if at := p.GetPlayedAt(); at != nil {
+		out.At = at.AsTime()
+	}
+	return out
+}
+
+func positionToProto(p *listposition.Row) *historyv1.ListPosition {
+	if p == nil {
+		return nil
+	}
+	return &historyv1.ListPosition{PlayedAt: timestamppb.New(p.At), Id: p.ID}
 }
 
 func mediaInfoToProto(info *client.MediaInfo) *historyv1.MediaInfo {

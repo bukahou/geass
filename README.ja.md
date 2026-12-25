@@ -32,7 +32,6 @@ k6 のスクリプト、実験計画、結果は、クラスタの設定と一�
 flowchart LR
     web["Web（Next.js SSR）"] --> gw
     ios["iOS アプリ<br/>（別リポジトリ）"] --> gw
-    admin_ui["管理画面（Next.js）"] --> gw
     gw["gateway<br/>REST / JSON（OpenAPI）"]
     gw --> auth["auth<br/>JWT の発行・検証"]
     gw --> user["user<br/>アカウント・セッション"]
@@ -40,7 +39,7 @@ flowchart LR
     gw --> history["history<br/>視聴進捗"]
     gw --> favorite["favorite<br/>お気に入り・評価"]
     gw --> library["library<br/>追いかけ・リスト・更新"]
-    gw --> adm["admin<br/>読み取り専用の集計"]
+    gw --> adm["admin<br/>レポート・資料編集・運用"]
     history --> media
     favorite --> media
     library --> media
@@ -52,7 +51,7 @@ flowchart LR
   - `user` と `media` が中心となるエンティティです。
   - `history`・`favorite`・`library` は「ユーザー × メディア」の関係を扱います。
   - `gateway` が唯一の公開入口です。
-  - `admin` は管理画面向けの読み取り専用サービスです。
+  - `admin` は Web 内の管理画面のバックエンドです（レポート・資料編集・運用）。
 - **スキーマファースト。** サービス間は protobuf（`api/proto`、Buf で管理）で定義し、HTTP/2 上の [Connect](https://connectrpc.com/) で呼び出します。公開 API は OpenAPI 3（`api/openapi/gateway-v2.yaml`）で、Go のサーバーコード（oapi-codegen）と TypeScript クライアント（orval）をこの 1 つの定義から生成します。
 - **ゲートウェイは BFF で、業務ルールは持たない。** ルーティング、トークン検証の一元化、リクエストサイズと時間の制限、ファンアウト、DTO への変換だけを行います。ドメインのルールは各サービスにあり、下流の各サービスが自分でリソースの所有者を確認します。
 - **バックエンドがそのまま描画できるデータを返す。** URL、件数、表示文言、業務パラメータはすべてサーバー側で計算します。Web と iOS はデータを結び付けて描画するだけで、ルールを再実装しません。
@@ -109,8 +108,7 @@ cmd/<svc>/      各サービスのエントリポイント。cmd/devstack でロ
 internal/<svc>/ 各サービスのコード（Go の internal パッケージでサービス同士の import を防止）
 pkg/            横断的なパッケージ：otel、server、gormdb、cache、rpcerror など
 migrations/     SQL マイグレーション
-web/            公開サイト（Next.js）
-web-admin/      管理画面（Next.js）
+web/            Web アプリ（管理画面を含む、Next.js）
 deploy/docker/  全 Go サービス共通のパラメータ化された Dockerfile
 ```
 

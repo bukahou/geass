@@ -8,7 +8,7 @@
 ## 行为:
 ##   - Go: 契约检查 + go build / vet / test (整 module 一次, 不分服务; 落库测试连 TiDB 服务容器)
 ##   - 生成代码: buf lint + 重新生成 gen/ 与提交的比对
-##   - 前端: web / web-admin 的类型检查, web 的文案对称检查与生成物比对
+##   - 前端: 类型检查、lint、单元测试、文案对称检查与生成物比对
 ##   - 不推镜像, 不发包
 ##
 ## ⚠️ 本仓是 GitHub Free 私有仓, 没有服务端的 required check: 合并前由操作者确认这里是绿的;
@@ -164,9 +164,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: |
-            web/package-lock.json
-            web-admin/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       - name: web — install
         working-directory: web
@@ -196,27 +194,3 @@ jobs:
         run: |
           npm run gen:api
           git diff --exit-code -- src/api/v2/generated || { echo "::error::web/src/api/v2/generated 与契约不一致, 请运行 npm run gen:api 并提交"; exit 1; }
-
-      - name: web-admin — install
-        working-directory: web-admin
-        run: npm ci
-
-      # 后台的 API 类型同样从契约生成 (gateway.yaml 的 admin-console / auth 两个标签)
-      - name: web-admin — generated client matches contract
-        working-directory: web-admin
-        run: |
-          npm run gen:api
-          git diff --exit-code -- src/api/generated || { echo "::error::web-admin/src/api/generated 与契约不一致, 请运行 npm run gen:api 并提交"; exit 1; }
-          test -z "$(git status --porcelain -- src/api/generated)" || { git status --short -- src/api/generated; echo "::error::生成了未提交的文件"; exit 1; }
-
-      - name: web-admin — typecheck
-        working-directory: web-admin
-        run: npx tsc --noEmit
-
-      - name: web-admin — lint
-        working-directory: web-admin
-        run: npm run lint
-
-      - name: web-admin — unit tests
-        working-directory: web-admin
-        run: npm test

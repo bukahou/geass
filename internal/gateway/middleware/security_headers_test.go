@@ -20,7 +20,7 @@ func Test安全响应头_每种响应都带(t *testing.T) {
 		http.SetCookie(w, &http.Cookie{Name: "state", Value: "abc", HttpOnly: true})
 		http.Redirect(w, r, "https://login.example.com/authorize?state=abc", http.StatusFound)
 	})
-	auth := NewRESTAuth(stubAuth{}, stubPerms{}, nil, []string{"/api/open"}, nil, []string{"/api/admin"}, nil)
+	auth := NewRESTAuth(stubAuth{}, stubPerms{}, nil, []string{"/api/open"}, nil, []string{"/api/v2/admin"}, nil)
 	mux := http.NewServeMux()
 	mux.Handle("/api/", NewCORS([]string{allowedOrigin})(auth.Handler(api)))
 	gateway := SecurityHeaders(NewRequestLimits(BodyLimits{Ordinary: 10, Admin: 10}, time.Second)(mux))
@@ -38,7 +38,7 @@ func Test安全响应头_每种响应都带(t *testing.T) {
 	}{
 		{name: "成功", method: http.MethodGet, path: "/api/open", wantCode: http.StatusOK},
 		{name: "没登录", method: http.MethodGet, path: "/api/me", wantCode: http.StatusUnauthorized},
-		{name: "没权限", method: http.MethodGet, path: "/api/admin", header: map[string]string{"Authorization": "Bearer role1"}, wantCode: http.StatusForbidden},
+		{name: "没权限", method: http.MethodGet, path: "/api/v2/admin", header: map[string]string{"Authorization": "Bearer role1"}, wantCode: http.StatusForbidden},
 		{name: "接口里没有的地址", method: http.MethodGet, path: "/api/open/nope", wantCode: http.StatusNotFound},
 		{name: "接口以外的地址", method: http.MethodGet, path: "/nope", wantCode: http.StatusNotFound},
 		{name: "请求体过大", method: http.MethodPost, path: "/api/open", body: strings.Repeat("a", 11), wantCode: http.StatusRequestEntityTooLarge},

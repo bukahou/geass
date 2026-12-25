@@ -157,6 +157,13 @@ service FavoriteService {
 
 // ============ Request / Response ============
 
+// ListPosition 一条收藏在列表里的位置, 与列表同一个排序键: 收藏时间倒序, 同一时刻按记录 id 倒序。
+message ListPosition {
+  google.protobuf.Timestamp created_at = 1;
+  // FavoriteItem.id (收藏记录的 id, ⛔ 不是作品 id)
+  int64 id = 2;
+}
+
 message ListRequest {
   // mediaType 留空 = 全部类型; 否则必须在白名单里 (internal/favorite/model.go)
   string media_type = 1;
@@ -166,10 +173,16 @@ message ListRequest {
   // ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
   // ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
   repeated string media_types = 4;
+  // 可选: 从这个位置的下一条起取 page_size 条 (给上一页响应里的 last), 这时不看 page。
+  // ⭐ 翻页途中取消、新加收藏都不影响后面的页; 按 page 取的会漏掉或重复同样多的几条。
+  // ⚠️ 那一条自己可以已经取消了。page.total 照旧是全部条数, 不是剩下的条数。
+  ListPosition after = 5;
 }
 
 message ListResponse {
   Page page = 1;
+  // 这一页最后一条的位置, 取下一页时放进 after。空页没有。
+  ListPosition last = 2;
 }
 
 message AddRequest {

@@ -232,6 +232,24 @@ func itemPositionOf(p *libraryv1.CollectionItemPosition) *shared.ListPosition {
 	return &shared.ListPosition{SortedAt: p.GetAddedAt().AsTime(), MediaType: p.GetMedia().GetMediaType(), MediaID: p.GetMedia().GetMediaId()}
 }
 
+// followPositionRequest 同 itemPositionRequest, 在追列表用。
+func followPositionRequest(p *shared.ListPosition) *libraryv1.FollowPosition {
+	if p == nil {
+		return nil
+	}
+	return &libraryv1.FollowPosition{
+		Since: timestamppb.New(p.SortedAt), Media: &libraryv1.MediaRef{MediaType: p.MediaType, MediaId: p.MediaID},
+	}
+}
+
+// followPositionOf 同 itemPositionOf, 在追列表用。
+func followPositionOf(p *libraryv1.FollowPosition) *shared.ListPosition {
+	if p == nil {
+		return nil
+	}
+	return &shared.ListPosition{SortedAt: p.GetSince().AsTime(), MediaType: p.GetMedia().GetMediaType(), MediaID: p.GetMedia().GetMediaId()}
+}
+
 // UpdateCollection PATCH /api/v2/me/collections/{id}。
 func (h *Handler) UpdateCollection(ctx context.Context, req api.UpdateCollectionRequestObject) (api.UpdateCollectionResponseObject, error) {
 	if req.Body == nil {
@@ -377,6 +395,7 @@ func parseIDs(raw string) []int64 {
 // ⇒ library.ListFollows ⟶ 网关补卡片。
 // ⚠️ 与 /me/favorites 是【两件事】: 追番在 follows 表, 收藏在 favorites 表。
 // ⛔ 2026-09-08 之前追番是收藏的别名, 现在不是了。
+// ⭐ 按「上一页最后一部」翻页, 理由同片单: 翻页途中不追了几部, 按 offset 取下一页会漏掉同样多的几部。
 func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObject) (api.ListFollowsResponseObject, error) {
 	// ⭐ 领域 (公开 / 私密, 缺省公开) 由下游在数据库里过滤, 见 shared.ResolveMeDomain
 	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, req.Params.MediaType)
@@ -386,6 +405,7 @@ func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObj
 	page, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.lib.ListFollows(ctx, client.NewMediaRequest(ctx, &libraryv1.ListFollowsRequest{
 		MediaType: f.Single, MediaTypes: f.Set, Page: page, PageSize: size,
+		After: followPositionRequest(shared.DecodePositionCursor(req.Params.Cursor)),
 	}))
 	if err != nil {
 		return nil, err
@@ -403,7 +423,7 @@ func (h *Handler) ListFollows(ctx context.Context, req api.ListFollowsRequestObj
 	total := int(resp.Msg.GetTotal())
 	return api.ListFollows200JSONResponse(api.MediaCardPage{
 		Items:      cards,
-		NextCursor: shared.OptStr(shared.NextCursor(req.Params.Limit, req.Params.Cursor, len(raw))),
+		NextCursor: shared.OptStr(shared.NextPositionCursor(req.Params.Limit, req.Params.Cursor, len(raw), followPositionOf(resp.Msg.GetLast()))),
 		Total:      &total,
 		Missing:    missing,
 	}), nil

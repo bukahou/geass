@@ -32,6 +32,8 @@ var (
 	ErrNameTooLong     = fmt.Errorf("片单名超过 %d 字", MaxNameLen)
 	// ErrBadItemPosition 翻页位置不是列表给出来的那种 (类型不认识、作品 id 不是正整数、没有或离谱的加入时间)。
 	ErrBadItemPosition = errors.New("片单的翻页位置无效")
+	// ErrBadFollowPosition 同 ErrBadItemPosition, 在追列表用。
+	ErrBadFollowPosition = errors.New("在追列表的翻页位置无效")
 )
 
 // MediaMeta 一部作品的轻量元信息。
@@ -109,7 +111,7 @@ type CollectionList struct {
 type Service interface {
 	Follow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
 	Unfollow(ctx context.Context, userID binuuid.ID, mt string, id int64) error
-	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error)
+	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, pg ListPage) (*FollowList, error)
 	CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error)
 	// ListFollowUpdates mediaTypes 为空 = 全部类型
 	ListFollowUpdates(ctx context.Context, userID binuuid.ID, mediaTypes []string, limit int) (FollowUpdates, error)
@@ -118,7 +120,7 @@ type Service interface {
 	// contains 非 nil 时同时回答各手建片单有没有收这部作品 (CollectionView.ContainsMedia)
 	ListCollections(ctx context.Context, userID binuuid.ID, domain string, types []string, contains *MediaRef) (CollectionList, error)
 	CreateCollection(ctx context.Context, userID binuuid.ID, name string) (*CollectionView, error)
-	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, pg ItemPage) (*CollectionDetail, error)
+	GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, pg ListPage) (*CollectionDetail, error)
 	UpdateCollection(ctx context.Context, userID binuuid.ID, id int64, name string) (*CollectionView, error)
 	DeleteCollection(ctx context.Context, userID binuuid.ID, id int64) error
 	AddItem(ctx context.Context, userID binuuid.ID, id int64, mt string, mediaID int64) error
@@ -165,13 +167,20 @@ func (s *service) Unfollow(ctx context.Context, userID binuuid.ID, mt string, id
 
 // ListFollows mediaTypes 已由 API 层按白名单归一 (pkg/typefilter); 再收窄到可追的类型 (见 followableTypes),
 // 在数据库里过滤 —— 分页与 total 只算可追的。一个可追的都不剩时直接回空页。
-func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, size int) ([]*Follow, int64, error) {
+func (s *service) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, pg ListPage) (*FollowList, error) {
+	if pg.After != nil && !pg.After.valid() {
+		return nil, ErrBadFollowPosition
+	}
 	types := followableOf(mediaTypes)
 	if len(types) == 0 {
-		return []*Follow{}, 0, nil
+		return &FollowList{}, nil
 	}
-	off, lim := paging(page, size)
-	return s.repo.ListFollows(ctx, userID, types, off, lim)
+	off, lim := paging(pg.Page, pg.Size)
+	rows, total, err := s.repo.ListFollows(ctx, userID, types, pg.After, off, lim)
+	if err != nil {
+		return nil, err
+	}
+	return &FollowList{Items: rows, Total: total, Last: lastFollow(rows)}, nil
 }
 
 func (s *service) CheckFollows(ctx context.Context, userID binuuid.ID, mt string, ids []int64) ([]int64, error) {
@@ -458,7 +467,7 @@ func (s *service) CreateCollection(ctx context.Context, userID binuuid.ID, name 
 	return &CollectionView{Collection: c, ItemCount: 0}, nil
 }
 
-func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, pg ItemPage) (*CollectionDetail, error) {
+func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64, types []string, pg ListPage) (*CollectionDetail, error) {
 	// ⭐ 内置片单: 成员是算出来的, 不在 collection_items 里。
 	// ⚠️ 这【不是】"看输入选路"的分发 —— id 是【标识符】, 负号只是标明这一条
 	// 不落在自增主键空间里。同一个操作 (取某个片单及其成员), 两种存储来源。
@@ -479,7 +488,7 @@ func (s *service) GetCollection(ctx context.Context, userID binuuid.ID, id int64
 	}
 	// ⭐ 数量与成员同一口径 (领域内), ⛔ 不出现「3 部」却只列出 1 部
 	return &CollectionDetail{
-		View: &CollectionView{Collection: c, ItemCount: int(total)}, Items: toRefs(items), Total: total, Last: lastPosition(items),
+		View: &CollectionView{Collection: c, ItemCount: int(total)}, Items: toRefs(items), Total: total, Last: lastItem(items),
 	}, nil
 }
 
@@ -579,7 +588,7 @@ func (s *service) ownedManual(ctx context.Context, userID binuuid.ID, id int64) 
 //
 // ⚠️ 分页在内存里做 —— 成员是算出来的, 没有可分页的表。
 // ⛔ 不要因此把上限去掉: autoView 里取收藏时已经封了 200 条。
-func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, types []string, pg ItemPage) (*CollectionDetail, error) {
+func (s *service) getAuto(ctx context.Context, userID binuuid.ID, id int64, key string, types []string, pg ListPage) (*CollectionDetail, error) {
 	name := key
 	for _, spec := range autoSpecs {
 		if spec.key == key {

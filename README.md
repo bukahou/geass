@@ -32,7 +32,6 @@ The k6 scripts, experiment plans and results are kept in a private operations re
 flowchart LR
     web["Web (Next.js SSR)"] --> gw
     ios["iOS app<br/>(separate repository)"] --> gw
-    admin_ui["Admin console (Next.js)"] --> gw
     gw["gateway<br/>REST / JSON (OpenAPI)"]
     gw --> auth["auth<br/>JWT issue / verify"]
     gw --> user["user<br/>accounts, sessions"]
@@ -40,7 +39,7 @@ flowchart LR
     gw --> history["history<br/>watch progress"]
     gw --> favorite["favorite<br/>favorites, ratings"]
     gw --> library["library<br/>following, collections, updates"]
-    gw --> adm["admin<br/>read-only aggregates"]
+    gw --> adm["admin<br/>reports, metadata editing, operations"]
     history --> media
     favorite --> media
     library --> media
@@ -52,7 +51,7 @@ flowchart LR
   - `user` and `media` are the core entities;
   - `history`, `favorite` and `library` model user × media relations;
   - `gateway` is the only public entry point;
-  - `admin` is a read-side service for the admin console.
+  - `admin` backs the admin pages of the web app: reports, metadata editing, operations.
 - **Spec-first contracts.** Service-to-service APIs are protobuf (`api/proto`, managed with Buf) served over [Connect](https://connectrpc.com/) on HTTP/2. The public API is OpenAPI 3 (`api/openapi/gateway-v2.yaml`). The Go server stubs (oapi-codegen) and the TypeScript client (orval) are both generated from that one file.
 - **The gateway is a BFF, not a business layer.** It does routing, centralized token verification, request size and time limits, fan-out and DTO mapping. Domain rules live in the owning service, and every downstream service checks resource ownership itself.
 - **The backend sends render-ready data.** URLs, counts, labels and business parameters are computed on the server. The web and iOS clients bind data and render it; they do not re-implement rules.
@@ -109,8 +108,7 @@ cmd/<svc>/      service entry points; cmd/devstack runs all services locally
 internal/<svc>/ service code (Go internal packages keep services from importing each other)
 pkg/            cross-cutting packages: otel, server, gormdb, cache, rpcerror, ...
 migrations/     SQL migrations
-web/            public web app (Next.js)
-web-admin/      admin console (Next.js)
+web/            web app, including the admin pages (Next.js)
 deploy/docker/  one parameterized Dockerfile for all Go services
 ```
 

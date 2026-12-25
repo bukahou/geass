@@ -1,7 +1,6 @@
 package admin
 
 import (
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -47,29 +46,6 @@ func TestRegistryMatchesHistoryEnum(t *testing.T) {
 	}
 }
 
-// TestOrderExprsClosed 排序表达式必须是闭集 —— repository 直接把它拼进 SQL。
-func TestOrderExprsClosed(t *testing.T) {
-	for k, v := range orderExprs {
-		if strings.ContainsAny(v, ";'\"") {
-			t.Errorf("orderExprs[%q] 含可疑字符: %s", k, v)
-		}
-	}
-	if _, err := (&Repository{}).ContentRanking(nil, "anime", "view; DROP--", 1); err == nil { //nolint:staticcheck
-		t.Error("未知排序维度应报错")
-	}
-}
-
-func TestClamp(t *testing.T) {
-	cases := []struct{ v, def, max, want int }{
-		{0, 10, 50, 10}, {-5, 10, 50, 10}, {30, 10, 50, 30}, {999, 10, 50, 50}, {50, 10, 50, 50},
-	}
-	for _, c := range cases {
-		if got := clamp(c.v, c.def, c.max); got != c.want {
-			t.Errorf("clamp(%d,%d,%d) = %d, 期望 %d", c.v, c.def, c.max, got, c.want)
-		}
-	}
-}
-
 // TestRequireAdmin 覆盖纵深防御。
 //
 // ⚠️ 2026-09-05 从 role 数字换成权限字符串。判据的形状变了但性质没变:
@@ -78,8 +54,8 @@ func TestClamp(t *testing.T) {
 // 尤其 header 缺失那条: 把"没注入"当成"跳过检查"会让一个配错的 gateway
 // 变成全站越权 —— 那正是纵深防御这一层存在的理由。
 func TestRequireAdmin(t *testing.T) {
-	mk := func(perms string) *connect.Request[adminv1.GetDashboardRequest] {
-		req := connect.NewRequest(&adminv1.GetDashboardRequest{})
+	mk := func(perms string) *connect.Request[adminv1.GetOverviewRequest] {
+		req := connect.NewRequest(&adminv1.GetOverviewRequest{})
 		if perms != "" {
 			req.Header().Set(MetadataKeyPermissions, perms)
 		}

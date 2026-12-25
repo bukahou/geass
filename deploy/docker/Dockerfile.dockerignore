@@ -25,9 +25,8 @@ tmp/
 *.out
 *.prof
 
-# === 前端 (各有自己的 Dockerfile 与构建上下文, 不进 Go 镜像) ===
+# === 前端 (有自己的 Dockerfile 与构建上下文, 不进 Go 镜像) ===
 web/
-web-admin/
 
 # === 环境变量 / 密钥 ===
 .env

@@ -57,13 +57,17 @@ func (a *API) List(ctx context.Context, req *connect.Request[historyv1.ListReque
 		return connect.NewResponse(&historyv1.ListResponse{Page: pageToProto(&Page{Items: nil, Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize())})}), nil
 	}
 
-	page, err := a.svc.List(ctx, userID, ListFilter{MediaTypes: filter.Types, UnfinishedOnly: req.Msg.GetUnfinishedOnly()},
-		int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
+	page, err := a.svc.List(ctx, userID, ListFilter{MediaTypes: filter.Types, UnfinishedOnly: req.Msg.GetUnfinishedOnly()}, PageRequest{
+		Page: int(req.Msg.GetPage()), PageSize: int(req.Msg.GetPageSize()), After: positionFromProto(req.Msg.GetAfter()),
+	})
+	if errors.Is(err, ErrBadListPosition) {
+		return nil, invalidArg(err)
+	}
 	if err != nil {
 		return nil, internalErr(ctx, err)
 	}
 
-	resp := connect.NewResponse(&historyv1.ListResponse{Page: pageToProto(page)})
+	resp := connect.NewResponse(&historyv1.ListResponse{Page: pageToProto(page), Last: positionToProto(page.Last)})
 	return resp, nil
 }
 

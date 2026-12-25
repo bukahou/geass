@@ -96,6 +96,12 @@ message UnfollowRequest { MediaRef media = 1; }
 // ⚠️ 同样幂等: 没追过也返回成功。
 message UnfollowResponse {}
 
+// FollowPosition 一条追番在列表里的位置, 与列表同一个排序键: 追的时间倒序、类型、作品 id。
+message FollowPosition {
+  google.protobuf.Timestamp since = 1;
+  MediaRef media = 2;
+}
+
 message ListFollowsRequest {
   // media_type 留空 = 全部类型 (过滤器)
   string media_type = 1;
@@ -105,10 +111,16 @@ message ListFollowsRequest {
   // ⭐ 本服务不存的类型【忽略】(不报错): 网关传整个领域的类型, 不必知道各服务各存哪些。
   // ⚠️ 与 media_type 同时给 ⇒ invalid_argument。非空但过滤后为空 ⇒ 空页。
   repeated string media_types = 4;
+  // 可选: 从这个位置的下一部起取 page_size 部 (给上一页响应里的 last), 这时不看 page。
+  // ⭐ 翻页途中不追了、新追了都不影响后面的页; 按 page 取的会漏掉或重复同样多的几部。
+  // ⚠️ 那一部自己可以已经不追了。total 照旧是全部部数, 不是剩下的部数。
+  FollowPosition after = 5;
 }
 message ListFollowsResponse {
   repeated Follow items = 1;
   int64 total = 2;
+  // 这一页最后一部的位置, 取下一页时放进 after。空页没有。
+  FollowPosition last = 3;
 }
 
 message CheckFollowsRequest {

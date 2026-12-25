@@ -65,7 +65,7 @@ func Test落库_音声收藏取消与列表(t *testing.T) {
 		t.Fatalf("收藏后查状态应是已收藏, 实际 %+v err=%v", r, err)
 	}
 
-	page, err := svc.List(ctx, user, []string{mediatype.Voice}, 1, 20)
+	page, err := svc.List(ctx, user, []string{mediatype.Voice}, PageRequest{Page: 1, PageSize: 20})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,17 +75,17 @@ func Test落库_音声收藏取消与列表(t *testing.T) {
 	if info := page.Items[0].MediaInfo; info == nil || info.MediaType != mediatype.Voice || info.Meta.Author != "小烟" || info.Meta.DurationSeconds != 1834 {
 		t.Fatalf("音声收藏应补全卡片字段, 实际 %+v", page.Items[0].MediaInfo)
 	}
-	if all, err := svc.List(ctx, user, nil, 1, 20); err != nil || all.Total != 2 {
+	if all, err := svc.List(ctx, user, nil, PageRequest{Page: 1, PageSize: 20}); err != nil || all.Total != 2 {
 		t.Fatalf("对照: 不过滤时应有 2 条 (音声 + 动漫), 实际 %+v err=%v", all, err)
 	}
 
 	if r, err := svc.Remove(ctx, user, mediatype.Voice, 990604); err != nil || r.IsFavorited || r.Unchanged {
 		t.Fatalf("取消收藏应删掉这一行, 实际 %+v err=%v", r, err)
 	}
-	if page, err := svc.List(ctx, user, []string{mediatype.Voice}, 1, 20); err != nil || page.Total != 0 {
+	if page, err := svc.List(ctx, user, []string{mediatype.Voice}, PageRequest{Page: 1, PageSize: 20}); err != nil || page.Total != 0 {
 		t.Fatalf("取消后音声收藏应为空, 实际 %+v err=%v", page, err)
 	}
-	if page, err := svc.List(ctx, user, []string{mediatype.Anime}, 1, 20); err != nil || page.Total != 1 {
+	if page, err := svc.List(ctx, user, []string{mediatype.Anime}, PageRequest{Page: 1, PageSize: 20}); err != nil || page.Total != 1 {
 		t.Fatalf("对照: 动漫收藏不受影响, 实际 %+v err=%v", page, err)
 	}
 }

@@ -2,8 +2,6 @@
 // 与主站后台的各页 (report_handler.go 总览 / 观看, works_handler.go 作品 / 标签, work_edit_handler.go 改资料, quality_handler.go 画质,
 // ops_handler.go 运维, 下游 admin 服务; account_handler.go 用户 / 登录记录, 下游 user 与 admin 服务)。
 //
-// ⭐ 人员管理是 v2 自己的端点, ⛔ 不把旧管理后台的 /api/admin/users* 镜像进 v2 契约。
-//
 // ⚠️ 本包【不做】权限判断: 网关门禁 (RESTAdminPrefixes 含 /api/v2/admin) 先拦,
 // 下游 user / admin 服务每个 RPC 再 requireAdmin 兜底。调用者身份经 client.NewMediaRequest
 // 透传的 metadata 交给下游。⛔ 这里再判一次只会多出一个可能与下游不一致的地方。
@@ -111,9 +109,6 @@ func (h *Handler) UpdateUserStatus(ctx context.Context, req api.UpdateUserStatus
 }
 
 // toAdminUser 下游 User → v2 AdminUser。
-//
-// ⚠️ 与旧管理后台 (internal/gateway/admin) 的 toAdminUserDTO 同规则, 但目标类型不同 (两份契约各生成一份),
-// ⛔ 不让 v2 import 那个包: 它只为旧管理后台存在。
 func toAdminUser(u *userv1.User) api.AdminUser {
 	return api.AdminUser{
 		Id:       parseUUID(u.GetId()),
