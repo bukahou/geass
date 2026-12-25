@@ -3,7 +3,7 @@
 /**
  * 视频作品页 / 播放页 —— 详情与播放同一页 (私密作品页另有排法, 见 private/work; 两边共用这里的播放、进度、追 / 收藏几块)。
  *
- *   头图 (封面 · 类别 · 标题 · 别名 · 宣传语 · 评分等 · 播放 / 追番 / 收藏)   ← 点了播放换成播放器 (PlayStage)
+ *   头图 (封面 · 类别 · 标题 · 别名 · 宣传语 · 评分等 · 播放 / 追番 / 收藏 / 加入片单)   ← 点了播放换成播放器 (PlayStage)
  *   页内导航 (吸顶): 选集 · 简介 · 演职员 · 剧照 · 相关作品
  *   ┌ 左列 ────────────────────────────────┐ ┌ 右列 ┐
  *   │ 选集 (播放时不重复)                    │ │ 资料 │ (吸附)
@@ -23,9 +23,10 @@ import { useTranslations } from "next-intl";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaDetail, MediaType, RelatedResponse } from "@/api/v2/generated/model";
 import type { CardShape } from "@/components/browse/domain";
-import { ApiError } from "@/api/core/error";
+import { isNotFound } from "@/api/core/error";
 import { BlockSkeleton, ChipRow, ScopeChip, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
 import { cn } from "@/components/desk/cn";
+import { useWorkCollections } from "@/components/collections/useWorkCollections";
 import { useCrumbs } from "@/components/shell/chrome";
 import { Credits, creditsTitleKey } from "./Credits";
 import { EpisodeGrid } from "./EpisodeGrid";
@@ -52,9 +53,6 @@ interface WorkViewProps {
   /** 这一类的浏览页 */
   backHref: string;
 }
-
-/** not_found 是接口的稳定错误码 (⛔ 不比对报错文案) */
-const isNotFound = (e: unknown) => e instanceof ApiError && e.code === "not_found";
 
 export function WorkView(props: WorkViewProps) {
   // ⚠️ useSearchParams 必须包在 Suspense 里, 否则静态预渲染整页报错
@@ -100,6 +98,7 @@ function WorkBody({ detail, cardShape, loadRelated, tagHref, backHref }: WorkBod
   const { card, episodes, myState } = detail;
   const pb = usePlayback(detail);
   const toggles = useWorkToggles(card.mediaType, card.mediaId, myState);
+  const collect = useWorkCollections(card.mediaType, card.mediaId, myState?.canCollect);
   const related = useSection<RelatedResponse | undefined>(() => (loadRelated ? loadRelated(card.mediaId) : Promise.resolve(undefined)), card.mediaId);
   const facts = useFactRows(detail);
   const [descOpen, setDescOpen] = useState(false);
@@ -125,7 +124,7 @@ function WorkBody({ detail, cardShape, loadRelated, tagHref, backHref }: WorkBod
 
   return (
     <>
-      {pb.playing ? <PlayStage detail={detail} pb={pb} toggles={toggles} seen={seen} /> : <WorkHero detail={detail} pb={pb} toggles={toggles} backHref={backHref} />}
+      {pb.playing ? <PlayStage detail={detail} pb={pb} toggles={toggles} collect={collect} seen={seen} /> : <WorkHero detail={detail} pb={pb} toggles={toggles} collect={collect} backHref={backHref} />}
       <SubNav items={nav} />
       <div className={cn(s.body, facts.length === 0 && s.noSide)}>
         <div className={s.left}>

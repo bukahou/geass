@@ -9,7 +9,7 @@
  * 给 href 渲染成链接, 否则是 <button>。
  */
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "./cn";
 import s from "./Button.module.css";
 
@@ -29,13 +29,17 @@ interface Common {
 
 type ButtonProps = Common &
   (
-    | { href: string; onClick?: never; type?: never; disabled?: never; pressed?: never; autoFocus?: never; onBlur?: never }
+    | { href: string; onClick?: never; type?: never; disabled?: never; pressed?: never; popupOpen?: never; elementRef?: never; autoFocus?: never; onBlur?: never }
     | {
         href?: undefined;
         onClick?: () => void;
         type?: "button" | "submit";
         disabled?: boolean;
         pressed?: boolean;
+        /** 点开一层面板的按钮: 面板现在开着没有 */
+        popupOpen?: boolean;
+        /** 要拿到按钮本身时 (面板贴着它放、关上后焦点还给它) */
+        elementRef?: Ref<HTMLButtonElement>;
         /** 两步确认的第二步: 出现即取得焦点, 点别处 (onBlur) 就取消 */
         autoFocus?: boolean;
         onBlur?: () => void;
@@ -55,8 +59,10 @@ export function Button(props: ButtonProps) {
       </Link>
     );
   }
+  const { elementRef } = props;
   return (
     <button
+      ref={elementRef}
       type={props.type ?? "button"}
       className={cls}
       onClick={props.onClick}
@@ -64,6 +70,8 @@ export function Button(props: ButtonProps) {
       autoFocus={props.autoFocus}
       disabled={props.disabled}
       aria-pressed={props.pressed}
+      aria-haspopup={props.popupOpen === undefined ? undefined : "dialog"}
+      aria-expanded={props.popupOpen}
       aria-label={props.label}
     >
       {props.children}

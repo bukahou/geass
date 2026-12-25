@@ -1,0 +1,28 @@
+/* 始终压在深色底上 (音声页头部、全屏播放), 所以用白字; 星用强调色提亮 */
+.rating { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-height: 40px; --star: color-mix(in oklab, var(--ac) 58%, #fff); }
+.label { font-size: 13.5px; font-weight: 600; color: rgba(255, 255, 255, 0.76); }
+.stars { display: inline-flex; margin: 0 -5px; }
+.star { position: relative; display: grid; place-items: center; width: 36px; height: 40px; border-radius: 10px; color: rgba(255, 255, 255, 0.34); cursor: pointer; transition: color 0.12s, transform 0.15s; }
+.star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.star svg { width: 25px; height: 25px; stroke-width: 1.6; pointer-events: none; }
+.star:hover { transform: scale(1.12); }
+.star:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: -2px; }
+.on { color: var(--star); }
+.on svg { fill: currentColor; }
+.preview .on { color: color-mix(in oklab, var(--star) 72%, transparent); }
+.say { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-size: 13.5px; color: rgba(255, 255, 255, 0.82); }
+.say b { font-weight: 700; color: #fff; }
+.clear { padding: 6px 2px; border: 0; background: none; color: rgba(255, 255, 255, 0.62); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.clear:hover { color: #fff; }
+
+/* 播放键旁边 */
+.beside { flex-direction: column; align-items: flex-end; gap: 0; }
+.beside .say { justify-content: flex-end; min-height: 32px; font-size: 12.5px; }
+@media (max-width: 820px) {
+  .beside { align-items: center; }
+  .beside .say { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .star { transition: none; }
+  .star:hover { transform: none; }
+}

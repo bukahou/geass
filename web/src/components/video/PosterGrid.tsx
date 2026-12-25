@@ -34,6 +34,7 @@ function gridClass(mediaType: MediaType, shape: CardShape = "poster", big?: bool
  * @param skeletonType 加载骨架与列宽按哪一类的封面比例 —— 与真实卡片同形, 内容到来时不跳版
  * @param badgeFor 卡片左上角的中性角标 (来源 / 在追); 不给则无
  * @param highlightFor 卡片左上角的强调色角标 —— ⭐ 只给"正在进行"的事 (在追的「新 3 集」)
+ * @param empty 一张都没有时整块换成它 (要说的不止一句时); 不给就是 emptyText 一句
  * @param action 卡片上的操作 (如片单的「移出」); 拿到 hide() —— 成功后把这张卡从网格里拿掉, ⛔ 不整页重载
  * @param onTotal 全部翻完时报一次总张数 (没取到的也算在内) —— 给没有 total 字段的列表 (维度页); 没翻完不报, ⛔ 不报一个不准的数
  * @param subtitleFor 换一种副文案 (如「最新发布」把日期放第一段)
@@ -53,6 +54,7 @@ export function PosterGrid({
   subtitleFor,
   dividerBefore,
   emptyText,
+  empty,
   shape = "poster",
   big,
   lead,
@@ -67,6 +69,7 @@ export function PosterGrid({
   subtitleFor?: (card: MediaCard) => SubtitlePart[];
   dividerBefore?: (prev: MediaCard | undefined, card: MediaCard) => string | undefined;
   emptyText?: string;
+  empty?: ReactNode;
   shape?: CardShape;
   big?: boolean;
   lead?: { count: number; render: (cards: MediaCard[]) => ReactNode };
@@ -121,7 +124,7 @@ export function PosterGrid({
       </ul>
     );
   if (status === "failed" && items.length === 0) return <SectionFailure onRetry={fetchNext} />;
-  if (status === "done" && items.length === 0) return <SectionEmpty title={emptyText ?? t("grid.empty")} />;
+  if (status === "done" && items.length === 0) return empty ?? <SectionEmpty title={emptyText ?? t("grid.empty")} />;
 
   const skip = lead ? Math.min(lead.count, items.length) : 0;
   // 没取到的提示放在那一页的第一张之前 (移出片单的卡不在 items 里, 位置按留下的数)

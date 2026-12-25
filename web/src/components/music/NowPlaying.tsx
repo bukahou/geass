@@ -17,6 +17,7 @@
  * ⚠️ 用户手动滚歌词后 4 秒内不自动回中, 之后回到当前行; 点哪句跳到哪句。
  * ⚠️ 歌词来源: 曲目自带或按 songId 取 (见 useLyrics)。没有时间轴的整篇静态显示, ⛔ 不假装能滚。
  * ⭐ 音声 (B6): 页签「简介」代替「歌词」; 背景用主视觉同色渐变 (没有封面可模糊); 副标题「音声 · 作者 · 作品页」。
+ *   播放键右边是当前这一集的「我的评分」, 与作品页同一份; 私密区之外不显示 (见 voiceMask.ts)。
  */
 import { SIZES, imageAttrs, smoothOrInstant } from "@/components/desk";
 import Link from "next/link";
@@ -27,6 +28,7 @@ import { useTranslations } from "next-intl";
 import { currentTrack, getAudioElement, usePlayClock, usePlayerStore, type Track } from "@/store/playerStore";
 import { activeLine, parseLrc, type LyricLine } from "./lrc";
 import { useLyrics } from "./useLyrics";
+import { MyRating } from "@/components/rating/MyRating";
 import { isVoice, useVoiceMasked } from "./voiceMask";
 import { clock } from "./clock";
 import { VoiceArt, voiceHue } from "@/components/voice/VoiceArt";
@@ -128,16 +130,19 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
             />
             <span>{duration ? clock(duration) : "--:--"}</span>
           </div>
-          <div className={s.ctrl}>
-            <button type="button" onClick={prev} aria-label={t("prev")}>
-              <SkipBack fill="currentColor" />
-            </button>
-            <button type="button" className={s.play} onClick={toggle} aria-label={playing ? t("pause") : t("play")}>
-              {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" style={{ marginLeft: 3 }} />}
-            </button>
-            <button type="button" onClick={next} aria-label={t("next")}>
-              <SkipForward fill="currentColor" />
-            </button>
+          <div className={cn(s.ctrlRow, voice && !masked && s.withRating)}>
+            <div className={s.ctrl}>
+              <button type="button" onClick={prev} aria-label={t("prev")}>
+                <SkipBack fill="currentColor" />
+              </button>
+              <button type="button" className={s.play} onClick={toggle} aria-label={playing ? t("pause") : t("play")}>
+                {playing ? <Pause fill="currentColor" /> : <Play fill="currentColor" style={{ marginLeft: 3 }} />}
+              </button>
+              <button type="button" onClick={next} aria-label={t("next")}>
+                <SkipForward fill="currentColor" />
+              </button>
+            </div>
+            {voice && !masked && <MyRating key={voice} mediaType="voice" mediaId={voice} beside />}
           </div>
         </section>
 
