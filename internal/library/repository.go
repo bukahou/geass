@@ -236,15 +236,33 @@ func (r *repository) CollectionsContaining(ctx context.Context, ids []int64, med
 }
 
 func (r *repository) InsertItem(ctx context.Context, it *CollectionItem) error {
-	// ⭐ 幂等, 与 InsertFollow 同理。
-	return r.db.WithContext(ctx).
-		Exec(`INSERT IGNORE INTO collection_items (collection_id, media_type, media_id, added_at) VALUES (?, ?, ?, NOW())`,
-			it.CollectionID, it.MediaType, it.MediaID).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// ⭐ 幂等, 与 InsertFollow 同理。
+		res := tx.Exec(`INSERT IGNORE INTO collection_items (collection_id, media_type, media_id, added_at) VALUES (?, ?, ?, NOW())`,
+			it.CollectionID, it.MediaType, it.MediaID)
+		if res.Error != nil || res.RowsAffected == 0 {
+			return res.Error
+		}
+		return touchCollection(tx, it.CollectionID)
+	})
 }
 
 func (r *repository) DeleteItem(ctx context.Context, collectionID int64, mediaType string, mediaID int64) (int64, error) {
-	res := r.db.WithContext(ctx).
-		Where("collection_id = ? AND media_type = ? AND media_id = ?", collectionID, mediaType, mediaID).
-		Delete(&CollectionItem{})
-	return res.RowsAffected, res.Error
+	var affected int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Where("collection_id = ? AND media_type = ? AND media_id = ?", collectionID, mediaType, mediaID).
+			Delete(&CollectionItem{})
+		if res.Error != nil || res.RowsAffected == 0 {
+			return res.Error
+		}
+		affected = res.RowsAffected
+		return touchCollection(tx, collectionID)
+	})
+	return affected, err
+}
+
+// touchCollection 把片单的更新时间改成现在: 列表按它排, 刚加入 / 移出过作品的排前面。
+// ⭐ 只在成员真的变了时调 (重复加入、移出不在里面的都不算)。时间与改名、新建同一个来源 (gorm 的 NowFunc)。
+func touchCollection(tx *gorm.DB, id int64) error {
+	return tx.Model(&Collection{}).Where("id = ?", id).Update("updated_at", tx.NowFunc()).Error
 }
