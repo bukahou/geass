@@ -19,7 +19,8 @@ type Repository interface {
 	InsertFollow(ctx context.Context, f *Follow) error
 	DeleteFollow(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (int64, error)
 	// ListFollows mediaTypes 为空 = 全部类型; 否则 IN 过滤 (数据库里过滤, 分页准确)
-	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Follow, int64, error)
+	// after 给了就从那个位置的下一部起取, 不看 offset。
+	ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, after *ListPosition, offset, limit int) ([]*Follow, int64, error)
 	// SelectFollowedIDs 批量查"这一批里我追了哪些"
 	SelectFollowedIDs(ctx context.Context, userID binuuid.ID, mediaType string, ids []int64) ([]int64, error)
 	// AllFollows 取全部 (给"更新了"用; 一个人追的番是几十量级, 不分页)
@@ -35,7 +36,7 @@ type Repository interface {
 
 	// ---- collection_items ----
 	// ListItems 一页成员与总数。after 给了就从那个位置的下一部起取, 不看 offset。
-	ListItems(ctx context.Context, collectionID int64, types []string, after *ItemPosition, offset, limit int) ([]*CollectionItem, int64, error)
+	ListItems(ctx context.Context, collectionID int64, types []string, after *ListPosition, offset, limit int) ([]*CollectionItem, int64, error)
 	// PreviewItems 每个片单取前几条, 供列表页画封面堆
 	PreviewItems(ctx context.Context, collectionIDs []int64, perCollection int, types []string) (map[int64][]*CollectionItem, error)
 	CountItems(ctx context.Context, collectionIDs []int64, types []string) (map[int64]int, error)
@@ -68,7 +69,7 @@ func (r *repository) DeleteFollow(ctx context.Context, userID binuuid.ID, mediaT
 	return res.RowsAffected, res.Error
 }
 
-func (r *repository) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, offset, limit int) ([]*Follow, int64, error) {
+func (r *repository) ListFollows(ctx context.Context, userID binuuid.ID, mediaTypes []string, after *ListPosition, offset, limit int) ([]*Follow, int64, error) {
 	q := r.db.WithContext(ctx).Model(&Follow{}).Where("user_id = ?", userID)
 	if len(mediaTypes) > 0 {
 		q = q.Where("media_type IN ?", mediaTypes)
@@ -77,9 +78,11 @@ func (r *repository) ListFollows(ctx context.Context, userID binuuid.ID, mediaTy
 	if err := q.Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
+	if after != nil {
+		offset = 0
+	}
 	var items []*Follow
-	// ⚠️ 二级排序用 (media_type, media_id): since 可能同秒, 只按它排会让翻页跳行。
-	if err := q.Order("since DESC, media_type, media_id").Offset(offset).Limit(limit).Find(&items).Error; err != nil {
+	if err := after.rowsAfter(q, "since").Order(newestFirst("since")).Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil
@@ -154,7 +157,7 @@ func (r *repository) DeleteCollection(ctx context.Context, userID binuuid.ID, id
 
 // ---- collection_items ----
 
-func (r *repository) ListItems(ctx context.Context, collectionID int64, types []string, after *ItemPosition, offset, limit int) ([]*CollectionItem, int64, error) {
+func (r *repository) ListItems(ctx context.Context, collectionID int64, types []string, after *ListPosition, offset, limit int) ([]*CollectionItem, int64, error) {
 	q := r.db.WithContext(ctx).Model(&CollectionItem{}).Where("collection_id = ?", collectionID)
 	if len(types) > 0 {
 		q = q.Where("media_type IN ?", types)
@@ -164,13 +167,10 @@ func (r *repository) ListItems(ctx context.Context, collectionID int64, types []
 		return nil, 0, err
 	}
 	if after != nil {
-		// ⚠️ 与下面的 ORDER BY 是同一个排序键, 改一处必须两处一起改 (Test落库_片单按上一部翻页 会抓到)
-		q = q.Where("added_at <= ? AND (added_at < ? OR media_type > ? OR (media_type = ? AND media_id > ?))",
-			after.AddedAt, after.AddedAt, after.MediaType, after.MediaType, after.MediaID)
 		offset = 0
 	}
 	var items []*CollectionItem
-	if err := q.Order("added_at DESC, media_type, media_id").Offset(offset).Limit(limit).Find(&items).Error; err != nil {
+	if err := after.rowsAfter(q, "added_at").Order(newestFirst("added_at")).Offset(offset).Limit(limit).Find(&items).Error; err != nil {
 		return nil, 0, err
 	}
 	return items, total, nil

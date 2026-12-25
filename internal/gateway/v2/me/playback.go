@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	historyv1 "github.com/bukahou/geass/gen/history/v1"
 	api "github.com/bukahou/geass/gen/openapi/v2"
@@ -38,6 +39,8 @@ func hidePrivateFromFeed(mt api.MediaType) bool { return shared.IsAdultType(mt) 
 // 「没看完」= 该作品最近播放的那一集 is_completed = false, 门槛只在 history 一处 (IsCompletedThreshold)。
 // ⚠️ 刚点开播 (进度 0) 也算"正在看": /me/playback/started 产出的正是这种记录, 它们要立刻浮到最前。
 //
+// 按「上一页最后一条」翻页 (同 ListHistory): 翻页途中看完一部它就离开这一行, 又播一部它就排到最前。
+//
 // domain=private: 私密首页 / 「我的私密」那一行 (需 content:adult) —— 只有私密类型, 在私密空间里出, 不是案头。
 func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinueWatchingRequestObject) (api.ListContinueWatchingResponseObject, error) {
 	// ⭐ 缺省 (案头): 私密空间的观看不进案头 (见 hidePrivateFromFeed)
@@ -54,11 +57,12 @@ func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinue
 		Page: pageNo, PageSize: size,
 		MediaTypes:     types,
 		UnfinishedOnly: true,
+		After:          playPositionRequest(shared.DecodeRowCursor(req.Params.Cursor)),
 	}))
 	if err != nil {
 		return nil, err
 	}
-	page, err := playStatePageOf(ctx, "me.continue", resp.Msg.GetPage().GetItems(), req.Params.Limit, req.Params.Cursor)
+	page, err := playStatePageOf(ctx, "me.continue", resp.Msg, req.Params.Limit, req.Params.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -69,6 +73,7 @@ func (h *Handler) ListContinueWatching(ctx context.Context, req api.ListContinue
 //
 // ⇒ history.List。⭐ 领域 (公开 / 私密, 缺省公开) 与 mediaType 归一后交给下游【在数据库里】过滤,
 // 分页准确 (2026-10-11 起; 之前是取回一页再在网关滤掉私密, 一页可能整页为空)。
+// ⭐ 按「上一页最后一条」翻页: 列表开着时又播了一部, 它排到最前, 按 offset 取的下一页会重复一条。
 func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObject) (api.ListHistoryResponseObject, error) {
 	f, err := shared.ResolveMeDomain(ctx, req.Params.Domain, req.Params.MediaType)
 	if err != nil {
@@ -77,11 +82,12 @@ func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObj
 	pageNo, size := shared.PageParams(req.Params.Limit, req.Params.Cursor)
 	resp, err := h.history.List(ctx, client.NewMediaRequest(ctx, &historyv1.ListRequest{
 		MediaType: f.Single, MediaTypes: f.Set, Page: pageNo, PageSize: size,
+		After: playPositionRequest(shared.DecodeRowCursor(req.Params.Cursor)),
 	}))
 	if err != nil {
 		return nil, err
 	}
-	page, err := playStatePageOf(ctx, "me.history", resp.Msg.GetPage().GetItems(), req.Params.Limit, req.Params.Cursor)
+	page, err := playStatePageOf(ctx, "me.history", resp.Msg, req.Params.Limit, req.Params.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +98,8 @@ func (h *Handler) ListHistory(ctx context.Context, req api.ListHistoryRequestObj
 //
 // 没有作品信息的条目照样在 items 里 (没有 card), 客户端跳过它们。其中这次没取到的由 missing 说缺几部;
 // 整页一部都没取到 → 返回失败, ⛔ 不给一页什么都画不出来的记录。
-func playStatePageOf(ctx context.Context, where string, raw []*historyv1.HistoryItem, limit *int, cursor *string) (api.PlayStatePage, error) {
+func playStatePageOf(ctx context.Context, where string, resp *historyv1.ListResponse, limit *int, cursor *string) (api.PlayStatePage, error) {
+	raw := resp.GetPage().GetItems()
 	var fails shared.Failures
 	shared.AddUnfetched(ctx, &fails, where, raw)
 	fetched := 0
@@ -110,7 +117,24 @@ func playStatePageOf(ctx context.Context, where string, raw []*historyv1.History
 	if err := fails.ErrIfEmpty(fetched); err != nil {
 		return api.PlayStatePage{}, err
 	}
-	return api.PlayStatePage{Items: items, NextCursor: shared.OptStr(shared.NextCursor(limit, cursor, len(raw))), Missing: fails.Missing()}, nil
+	next := shared.OptStr(shared.NextRowCursor(limit, cursor, len(raw), playPositionOf(resp.GetLast())))
+	return api.PlayStatePage{Items: items, NextCursor: next, Missing: fails.Missing()}, nil
+}
+
+// playPositionRequest 游标里的位置 → 下游的 after; 没有位置为 nil (下游按 page 取)。
+func playPositionRequest(p *shared.RowPosition) *historyv1.ListPosition {
+	if p == nil {
+		return nil
+	}
+	return &historyv1.ListPosition{PlayedAt: timestamppb.New(p.SortedAt), Id: p.RowID}
+}
+
+// playPositionOf 下游给的这一页最后一条 → 游标里的位置; 没给为 nil。
+func playPositionOf(p *historyv1.ListPosition) *shared.RowPosition {
+	if p == nil {
+		return nil
+	}
+	return &shared.RowPosition{SortedAt: p.GetPlayedAt().AsTime(), RowID: p.GetId()}
 }
 
 // RecordPlaybackStarted POST /api/v2/me/playback/started —— 只更新"最近播放时间"。

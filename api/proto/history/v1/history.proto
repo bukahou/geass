@@ -171,6 +171,13 @@ service HistoryService {
 
 // ============ Request / Response ============
 
+// ListPosition 一条记录在列表里的位置, 与列表同一个排序键: 播放时间倒序, 同一时刻按记录 id 倒序。
+message ListPosition {
+  google.protobuf.Timestamp played_at = 1;
+  // HistoryItem.id (观看记录的 id, ⛔ 不是作品 id)
+  int64 id = 2;
+}
+
 message ListRequest {
   // mediaType 留空 = 全部类型; 否则必须在白名单里 (internal/history/model.go)
   string media_type = 1;
@@ -184,10 +191,17 @@ message ListRequest {
   // 在折叠成每部作品一条【之后】过滤 —— 最近一集已看完的作品整部不出现, 不会退回到更早没看完的那集;
   // 分页与 total 都只算没看完的。
   bool unfinished_only = 5;
+  // 可选: 从这个位置的下一条起取 page_size 条 (给上一页响应里的 last), 这时不看 page。
+  // ⭐ 翻页途中又播了哪一部 (它排到最前)、看完了哪一部 (unfinished_only 时它离开列表), 都不影响后面的页;
+  // 按 page 取的会漏掉或重复同样多的几条。
+  // ⚠️ 那一条自己可以已经不在这个位置上。page.total 照旧是全部条数, 不是剩下的条数。
+  ListPosition after = 6;
 }
 
 message ListResponse {
   Page page = 1;
+  // 这一页最后一条的位置, 取下一页时放进 after。空页没有。
+  ListPosition last = 2;
 }
 
 message GetProgressRequest {

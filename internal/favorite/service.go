@@ -8,7 +8,11 @@ import (
 
 	client "github.com/bukahou/geass/internal/mediaclient"
 	"github.com/bukahou/geass/pkg/binuuid"
+	"github.com/bukahou/geass/pkg/listposition"
 )
+
+// ErrBadListPosition 翻页位置不是列表给出来的那种 (记录 id 不是正整数、没有或离谱的收藏时间)。
+var ErrBadListPosition = errors.New("收藏列表的翻页位置无效")
 
 // FavoriteView 是带 enrich (mediaInfo) 的对外视图。
 type FavoriteView struct {
@@ -18,12 +22,20 @@ type FavoriteView struct {
 	MediaInfoFailed bool
 }
 
+// PageRequest 取哪一页。After 给了就从它的下一条起取 PageSize 条, 不看 Page。
+type PageRequest struct {
+	Page, PageSize int
+	After          *listposition.Row
+}
+
 // Page 是分页列表的统一返回结构。
 type Page struct {
 	Items    []*FavoriteView
 	Total    int64
 	Page     int
 	PageSize int
+	// Last 这一页最后一条的位置; 空页为 nil
+	Last *listposition.Row
 }
 
 // StatusResult 是 Add/Remove/Check 的统一返回结构。
@@ -39,7 +51,7 @@ type StatusResult struct {
 // Service 是 favorite 资源的业务层接口。
 type Service interface {
 	// List mediaTypes 为空 = 全部类型; 否则只查这几类 (数据库过滤, 分页准确)
-	List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error)
+	List(ctx context.Context, userID binuuid.ID, mediaTypes []string, req PageRequest) (*Page, error)
 	Add(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	Remove(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
 	Check(ctx context.Context, userID binuuid.ID, mediaType string, mediaID int64) (*StatusResult, error)
@@ -62,7 +74,11 @@ func NewService(repo Repository, mediaClient client.MediaClient) Service {
 
 // ============ List ============
 
-func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []string, page, pageSize int) (*Page, error) {
+func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []string, req PageRequest) (*Page, error) {
+	if req.After != nil && !req.After.Valid() {
+		return nil, ErrBadListPosition
+	}
+	page, pageSize := req.Page, req.PageSize
 	if page < 1 {
 		page = 1
 	}
@@ -75,15 +91,7 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 	}
 	offset := (page - 1) * pageSize
 
-	var items []*Favorite
-	var total int64
-	var err error
-
-	if len(mediaTypes) == 0 {
-		items, total, err = s.repo.ListByUserID(ctx, userID, offset, pageSize)
-	} else {
-		items, total, err = s.repo.ListByUserIDAndTypes(ctx, userID, mediaTypes, offset, pageSize)
-	}
+	items, total, err := s.repo.ListByUserID(ctx, userID, mediaTypes, req.After, offset, pageSize)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +106,9 @@ func (s *service) List(ctx context.Context, userID binuuid.ID, mediaTypes []stri
 		Total:    total,
 		Page:     page,
 		PageSize: pageSize,
+	}
+	if n := len(items); n > 0 {
+		result.Last = listposition.Of(items[n-1].CreatedAt, items[n-1].ID)
 	}
 	return result, nil
 }

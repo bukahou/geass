@@ -40,6 +40,8 @@ type cursorPayload struct {
 	// Type、ID 上一页最后一项是哪部作品, 与 Key 组成稳定的定位 (排序键相同的几项靠它分先后)。
 	Type string `json:"t,omitempty"`
 	ID   int64  `json:"i,omitempty"`
+	// Row 上一页最后一项是哪条记录, 与 Key 组成稳定的定位 (靠记录 id 分先后的列表填它, 不填 Type、ID)。
+	Row int64 `json:"r,omitempty"`
 	// Query 严格分页的查询摘要 (见 StrictPageParams): 只用来比对「是不是同一查询的下一页」, ⛔ 不从这里读条件。
 	Query string `json:"q,omitempty"`
 }
