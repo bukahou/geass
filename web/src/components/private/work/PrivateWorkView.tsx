@@ -23,12 +23,12 @@ import { useTranslations } from "next-intl";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaDetail, RelatedResponse } from "@/api/v2/generated/model";
 import { ApiError } from "@/api/core/error";
-import { BlockSkeleton, ChipRow, ScopeChip, SectionFailure, useMediaTypeLabel, useSection } from "@/components/desk";
+import { BlockSkeleton, ChipRow, ScopeChip, SectionFailure, useSection } from "@/components/desk";
 import { SIZES, imageAttrs } from "@/components/desk/image";
 import { cn } from "@/components/desk/cn";
 import type { TypeSource } from "@/components/browse/domain";
 import { privateDomain } from "@/components/browse/domains";
-import { useCrumbs } from "@/components/shell/chrome";
+import { usePrivateCrumbs } from "@/components/private/shell/usePrivateCrumbs";
 import { EpisodeGrid } from "@/components/work/EpisodeGrid";
 import { Facts, useFactRows } from "@/components/work/Facts";
 import { Gallery, Stills } from "@/components/work/Stills";
@@ -55,12 +55,10 @@ export function PrivateWorkView({ src, mediaId }: { src: TypeSource; mediaId: nu
 }
 
 function WorkContent({ src, mediaId }: { src: TypeSource; mediaId: number }) {
-  const tp = useTranslations("private");
-  const typeLabel = useMediaTypeLabel();
   const type = src.mediaType;
   const { state, reload } = useSection(() => getMediaDetail(type, mediaId).catch((e: unknown) => (isNotFound(e) ? null : Promise.reject(e))), mediaId);
   const card = state.status === "loaded" ? state.data?.card : undefined;
-  useCrumbs([{ label: tp("title"), href: privateDomain.homeHref }, { label: typeLabel(type), href: privateDomain.browseHref(type) }, ...(card ? [{ label: card.code ?? card.title }] : [])]);
+  usePrivateCrumbs(type, card && (card.code ?? card.title));
   if (state.status === "loading")
     return (
       <div aria-busy="true">

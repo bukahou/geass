@@ -11,7 +11,7 @@
  * ⭐ 后台 (/admin/*) 有自己的左边栏与顶栏, 随后台的页面下载 (app/admin/layout) —— 这里只把主站的那几件收起来。
  * ⚠️ 登录门是【渲染上的】门, 不是安全边界 —— 真正的门禁在网关。
  */
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { useAuthHydrated } from "@/store/useAuthHydrated";
@@ -39,6 +39,9 @@ import s from "./Shell.module.css";
 /** 外壳之外的路径 —— 第三方登录回调: 一闪而过的中转页, 不带导航 */
 const BARE_PATHS = ["/auth/callback"];
 
+/** Next 给「没有匹配到任何页面」用的那一段 (app/not-found.tsx) */
+const NOT_FOUND_SEGMENT = "/_not-found";
+
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -56,7 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const adminPath = isAdminPath(pathname);
   const adminRoom = adminPath && isAuthenticated && can(PERM_USER_MANAGE);
   // 读回登录态之前不知道该用哪一套外壳: 后台先都不画, 免得主站的左边栏闪一下
-  const ownChrome = adminRoom || (adminPath && !hydrated);
+  // ⚠️ 地址下没有页面时, 网页是预先做好的「找不到」(做的时候不知道地址): 首帧照它那样画, 否则与服务端的对不上。
+  //   没登录的照旧在读回登录态之后去登录
+  const noPage = useSelectedLayoutSegment() === NOT_FOUND_SEGMENT;
+  const ownChrome = adminRoom || (adminPath && !hydrated && !noPage);
 
   // 首帧标记只管到这里, 之后各处都看 authStore
   useEffect(() => {
@@ -94,7 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (bare) return <>{children}</>;
 
   // ⚠️ 要登录的页面: 读回完成前 / 正在跳登录页时内容区什么都不画 —— 画了就是一闪而过的空页面
-  const holding = needsLogin && (!hydrated || !isAuthenticated);
+  const holding = needsLogin && !noPage && (!hydrated || !isAuthenticated);
   return (
     // ⭐ 外壳是组装点: 私密的两种卡在这里注入给通用的 ShapedCard (搜索面板也在外壳里, 所以包在最外层);
     //   公开的领域用不到这两种样子, 注入了也不影响。

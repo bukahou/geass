@@ -36,10 +36,10 @@ import { BlockSkeleton, Button, ChipRow, ScopeChip, SectionFailure, useSection }
 import { cn } from "@/components/desk/cn";
 import { RowList } from "@/components/browse/VoiceRows";
 import { privateDomain } from "@/components/browse/domains";
+import { usePrivateCrumbs } from "@/components/private/shell/usePrivateCrumbs";
 import { Wave } from "@/components/private/heads/PrivateHead";
 import { MyRating } from "@/components/rating/MyRating";
 import { voiceScopeHref } from "@/components/private/voice/voiceScope";
-import { useCrumbs } from "@/components/shell/chrome";
 import { facetHref } from "@/components/shell/routes";
 import { WorkActions, useWorkToggles } from "@/components/work/WorkActions";
 import a from "@/components/work/WorkActions.module.css";
@@ -75,14 +75,12 @@ function voiceTrack(card: MediaCard, detail?: MediaDetail): Track {
 }
 
 export function VoiceView({ mediaId }: { mediaId: number }) {
-  const t = useTranslations("voice");
-  const tp = useTranslations("private");
   const { state, reload } = useSection(async () => {
     const [detail, related] = await Promise.all([loadVoiceDetail(mediaId), getVoiceRelated(mediaId).catch(() => undefined)]);
     return { detail, related };
   }, mediaId);
   const title = state.status === "loaded" ? state.data.detail.card.title : undefined;
-  useCrumbs([{ label: tp("title"), href: privateDomain.homeHref }, { label: t("label"), href: privateDomain.browseHref("voice") }, ...(title ? [{ label: title }] : [])]);
+  usePrivateCrumbs("voice", title);
 
   if (state.status === "loading")
     return (
