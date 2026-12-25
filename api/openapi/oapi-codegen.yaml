@@ -6,7 +6,7 @@
 # 生成命令: oapi-codegen -config api/openapi/oapi-codegen.yaml api/openapi/gateway.yaml
 #
 # 生成内容:
-#   - models:          DTO struct (LoginInput / AuthResult / AdminDashboard / Error …)
+#   - models:          DTO struct (LoginInput / AuthResult / Error …)
 #   - std-http-server: net/http ServeMux 注册 (Go 1.22+ 标准库, 不引入 chi/echo/gin)
 #   - strict-server:   强类型 handler interface (输入输出 typed, 自动绑 query/path + JSON 编解码)
 package: gatewayapi

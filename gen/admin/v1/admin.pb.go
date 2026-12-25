@@ -12,7 +12,7 @@
 //     其余的表只读。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
 //   - 每次写库都在同一个事务里记一条 admin_operations; 操作人取自网关注入的身份, 不看请求体
 //   - PurgeMediaCache 写的是 Redis (复用 pkg/cache 的 key 约定)
-//   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
+//   - gateway 层: /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
 //   - 本服务 api 层再验一次 x-user-permissions 含 user:manage (纵深防御)
 //
 // 跨服务依赖: 无 (刻意)。user_id/permissions 来自 gateway metadata。
@@ -40,59 +40,6 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
-
-// RankOrder 是排行的排序维度。
-type RankOrder int32
-
-const (
-	RankOrder_RANK_ORDER_UNSPECIFIED RankOrder = 0
-	RankOrder_RANK_ORDER_VIEW        RankOrder = 1 // 观看人数 (看过这部作品的不同用户数, 取自 history)
-	RankOrder_RANK_ORDER_FAVORITE    RankOrder = 2 // 收藏数 (取自 favorites 表)
-	RankOrder_RANK_ORDER_CONVERSION  RankOrder = 3 // 收藏转化率 = 收藏数 / 观看人数 (观看人数为 0 时排最后); 音乐回落到收藏数
-)
-
-// Enum value maps for RankOrder.
-var (
-	RankOrder_name = map[int32]string{
-		0: "RANK_ORDER_UNSPECIFIED",
-		1: "RANK_ORDER_VIEW",
-		2: "RANK_ORDER_FAVORITE",
-		3: "RANK_ORDER_CONVERSION",
-	}
-	RankOrder_value = map[string]int32{
-		"RANK_ORDER_UNSPECIFIED": 0,
-		"RANK_ORDER_VIEW":        1,
-		"RANK_ORDER_FAVORITE":    2,
-		"RANK_ORDER_CONVERSION":  3,
-	}
-)
-
-func (x RankOrder) Enum() *RankOrder {
-	p := new(RankOrder)
-	*p = x
-	return p
-}
-
-func (x RankOrder) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (RankOrder) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[0].Descriptor()
-}
-
-func (RankOrder) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[0]
-}
-
-func (x RankOrder) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use RankOrder.Descriptor instead.
-func (RankOrder) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{0}
-}
 
 // MetadataField 会统计缺口的资料字段。
 type MetadataField int32
@@ -134,11 +81,11 @@ func (x MetadataField) String() string {
 }
 
 func (MetadataField) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[1].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[0].Descriptor()
 }
 
 func (MetadataField) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[1]
+	return &file_admin_v1_admin_proto_enumTypes[0]
 }
 
 func (x MetadataField) Number() protoreflect.EnumNumber {
@@ -147,7 +94,7 @@ func (x MetadataField) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MetadataField.Descriptor instead.
 func (MetadataField) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{1}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
 // WorkSort 作品列表的排序, 一律从大到小 / 从新到旧; 同值再按入库新旧、类型、编号, 次序固定。
@@ -193,11 +140,11 @@ func (x WorkSort) String() string {
 }
 
 func (WorkSort) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[2].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[1].Descriptor()
 }
 
 func (WorkSort) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[2]
+	return &file_admin_v1_admin_proto_enumTypes[1]
 }
 
 func (x WorkSort) Number() protoreflect.EnumNumber {
@@ -206,7 +153,7 @@ func (x WorkSort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WorkSort.Descriptor instead.
 func (WorkSort) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{2}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{1}
 }
 
 // QualityMark 对一部作品画质的处理。
@@ -246,11 +193,11 @@ func (x QualityMark) String() string {
 }
 
 func (QualityMark) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[3].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[2].Descriptor()
 }
 
 func (QualityMark) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[3]
+	return &file_admin_v1_admin_proto_enumTypes[2]
 }
 
 func (x QualityMark) Number() protoreflect.EnumNumber {
@@ -259,7 +206,7 @@ func (x QualityMark) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QualityMark.Descriptor instead.
 func (QualityMark) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{3}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{2}
 }
 
 // LowReason 为什么算偏低。
@@ -302,11 +249,11 @@ func (x LowReason) String() string {
 }
 
 func (LowReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[4].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[3].Descriptor()
 }
 
 func (LowReason) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[4]
+	return &file_admin_v1_admin_proto_enumTypes[3]
 }
 
 func (x LowReason) Number() protoreflect.EnumNumber {
@@ -315,7 +262,7 @@ func (x LowReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LowReason.Descriptor instead.
 func (LowReason) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{4}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{3}
 }
 
 // QualityState 画质页的一栏。
@@ -364,11 +311,11 @@ func (x QualityState) String() string {
 }
 
 func (QualityState) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[5].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[4].Descriptor()
 }
 
 func (QualityState) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[5]
+	return &file_admin_v1_admin_proto_enumTypes[4]
 }
 
 func (x QualityState) Number() protoreflect.EnumNumber {
@@ -377,7 +324,7 @@ func (x QualityState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QualityState.Descriptor instead.
 func (QualityState) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{5}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{4}
 }
 
 // QualitySort 画质列表的排序; 同值再按最差的在前、类型、编号, 次序固定。还没量的总在最后。
@@ -418,11 +365,11 @@ func (x QualitySort) String() string {
 }
 
 func (QualitySort) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[6].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[5].Descriptor()
 }
 
 func (QualitySort) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[6]
+	return &file_admin_v1_admin_proto_enumTypes[5]
 }
 
 func (x QualitySort) Number() protoreflect.EnumNumber {
@@ -431,7 +378,7 @@ func (x QualitySort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QualitySort.Descriptor instead.
 func (QualitySort) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{6}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{5}
 }
 
 type FieldKind int32
@@ -485,11 +432,11 @@ func (x FieldKind) String() string {
 }
 
 func (FieldKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[7].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[6].Descriptor()
 }
 
 func (FieldKind) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[7]
+	return &file_admin_v1_admin_proto_enumTypes[6]
 }
 
 func (x FieldKind) Number() protoreflect.EnumNumber {
@@ -498,7 +445,7 @@ func (x FieldKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FieldKind.Descriptor instead.
 func (FieldKind) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{7}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{6}
 }
 
 type CacheState int32
@@ -537,11 +484,11 @@ func (x CacheState) String() string {
 }
 
 func (CacheState) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[8].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[7].Descriptor()
 }
 
 func (CacheState) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[8]
+	return &file_admin_v1_admin_proto_enumTypes[7]
 }
 
 func (x CacheState) Number() protoreflect.EnumNumber {
@@ -550,7 +497,7 @@ func (x CacheState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CacheState.Descriptor instead.
 func (CacheState) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{8}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{7}
 }
 
 type OperationKind int32
@@ -592,11 +539,11 @@ func (x OperationKind) String() string {
 }
 
 func (OperationKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[9].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[8].Descriptor()
 }
 
 func (OperationKind) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[9]
+	return &file_admin_v1_admin_proto_enumTypes[8]
 }
 
 func (x OperationKind) Number() protoreflect.EnumNumber {
@@ -605,7 +552,7 @@ func (x OperationKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OperationKind.Descriptor instead.
 func (OperationKind) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{9}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{8}
 }
 
 type OperationSubjectKind int32
@@ -647,11 +594,11 @@ func (x OperationSubjectKind) String() string {
 }
 
 func (OperationSubjectKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_admin_v1_admin_proto_enumTypes[10].Descriptor()
+	return file_admin_v1_admin_proto_enumTypes[9].Descriptor()
 }
 
 func (OperationSubjectKind) Type() protoreflect.EnumType {
-	return &file_admin_v1_admin_proto_enumTypes[10]
+	return &file_admin_v1_admin_proto_enumTypes[9]
 }
 
 func (x OperationSubjectKind) Number() protoreflect.EnumNumber {
@@ -660,1349 +607,7 @@ func (x OperationSubjectKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OperationSubjectKind.Descriptor instead.
 func (OperationSubjectKind) EnumDescriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{10}
-}
-
-// MediaTypeStat 是单个媒体类型的库存与消费汇总。
-type MediaTypeStat struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	MediaType  string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`     // anime / drama / av / ura_anime / movie / threed / clip / album / voice
-	TotalItems int64                  `protobuf:"varint,2,opt,name=total_items,json=totalItems,proto3" json:"total_items,omitempty"` // 库存条数
-	// 观看人次合计 = 该类型下 (用户, 作品) 去重后的数目, 取自 history; 音乐不记 history, 恒为 0
-	ViewCountSum int64 `protobuf:"varint,3,opt,name=view_count_sum,json=viewCountSum,proto3" json:"view_count_sum,omitempty"`
-	// 收藏合计, 取自 favorites 表 (⛔ 不是媒体表上无人维护的 favorite_count 列)
-	FavoriteCountSum int64 `protobuf:"varint,4,opt,name=favorite_count_sum,json=favoriteCountSum,proto3" json:"favorite_count_sum,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *MediaTypeStat) Reset() {
-	*x = MediaTypeStat{}
-	mi := &file_admin_v1_admin_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MediaTypeStat) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MediaTypeStat) ProtoMessage() {}
-
-func (x *MediaTypeStat) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MediaTypeStat.ProtoReflect.Descriptor instead.
-func (*MediaTypeStat) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *MediaTypeStat) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-func (x *MediaTypeStat) GetTotalItems() int64 {
-	if x != nil {
-		return x.TotalItems
-	}
-	return 0
-}
-
-func (x *MediaTypeStat) GetViewCountSum() int64 {
-	if x != nil {
-		return x.ViewCountSum
-	}
-	return 0
-}
-
-func (x *MediaTypeStat) GetFavoriteCountSum() int64 {
-	if x != nil {
-		return x.FavoriteCountSum
-	}
-	return 0
-}
-
-type GetDashboardRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RecentLimit   int32                  `protobuf:"varint,1,opt,name=recent_limit,json=recentLimit,proto3" json:"recent_limit,omitempty"` // 最近入库条数, 默认 10, 上限 50
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetDashboardRequest) Reset() {
-	*x = GetDashboardRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetDashboardRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetDashboardRequest) ProtoMessage() {}
-
-func (x *GetDashboardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetDashboardRequest.ProtoReflect.Descriptor instead.
-func (*GetDashboardRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *GetDashboardRequest) GetRecentLimit() int32 {
-	if x != nil {
-		return x.RecentLimit
-	}
-	return 0
-}
-
-type GetDashboardResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaStats    []*MediaTypeStat       `protobuf:"bytes,1,rep,name=media_stats,json=mediaStats,proto3" json:"media_stats,omitempty"`
-	UserTotal     int64                  `protobuf:"varint,2,opt,name=user_total,json=userTotal,proto3" json:"user_total,omitempty"`
-	FavoriteTotal int64                  `protobuf:"varint,3,opt,name=favorite_total,json=favoriteTotal,proto3" json:"favorite_total,omitempty"` // favorites 表行数
-	HistoryTotal  int64                  `protobuf:"varint,4,opt,name=history_total,json=historyTotal,proto3" json:"history_total,omitempty"`    // history 表行数 (观看事件数)
-	RecentItems   []*RecentItem          `protobuf:"bytes,5,rep,name=recent_items,json=recentItems,proto3" json:"recent_items,omitempty"`        // 各类型混排, 按 created_at 倒序
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetDashboardResponse) Reset() {
-	*x = GetDashboardResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetDashboardResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetDashboardResponse) ProtoMessage() {}
-
-func (x *GetDashboardResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetDashboardResponse.ProtoReflect.Descriptor instead.
-func (*GetDashboardResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *GetDashboardResponse) GetMediaStats() []*MediaTypeStat {
-	if x != nil {
-		return x.MediaStats
-	}
-	return nil
-}
-
-func (x *GetDashboardResponse) GetUserTotal() int64 {
-	if x != nil {
-		return x.UserTotal
-	}
-	return 0
-}
-
-func (x *GetDashboardResponse) GetFavoriteTotal() int64 {
-	if x != nil {
-		return x.FavoriteTotal
-	}
-	return 0
-}
-
-func (x *GetDashboardResponse) GetHistoryTotal() int64 {
-	if x != nil {
-		return x.HistoryTotal
-	}
-	return 0
-}
-
-func (x *GetDashboardResponse) GetRecentItems() []*RecentItem {
-	if x != nil {
-		return x.RecentItems
-	}
-	return nil
-}
-
-// RecentItem 是最近入库的一条内容 (跨类型统一视图)。
-type RecentItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	Id            int64                  `protobuf:"varint,2,opt,name=id,proto3" json:"id,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"` // 各表主标题列不同 (title_cn/title/…), repository 统一映射
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecentItem) Reset() {
-	*x = RecentItem{}
-	mi := &file_admin_v1_admin_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecentItem) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecentItem) ProtoMessage() {}
-
-func (x *RecentItem) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecentItem.ProtoReflect.Descriptor instead.
-func (*RecentItem) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *RecentItem) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-func (x *RecentItem) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-func (x *RecentItem) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *RecentItem) GetCreatedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.CreatedAt
-	}
-	return nil
-}
-
-type GetWatchTrendRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Days          int32                  `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"`                           // 回看天数, 默认 30, 上限 365
-	MediaType     string                 `protobuf:"bytes,2,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"` // 空 = 全部类型
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetWatchTrendRequest) Reset() {
-	*x = GetWatchTrendRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetWatchTrendRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetWatchTrendRequest) ProtoMessage() {}
-
-func (x *GetWatchTrendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetWatchTrendRequest.ProtoReflect.Descriptor instead.
-func (*GetWatchTrendRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *GetWatchTrendRequest) GetDays() int32 {
-	if x != nil {
-		return x.Days
-	}
-	return 0
-}
-
-func (x *GetWatchTrendRequest) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-type GetWatchTrendResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Points        []*TrendPoint          `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetWatchTrendResponse) Reset() {
-	*x = GetWatchTrendResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetWatchTrendResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetWatchTrendResponse) ProtoMessage() {}
-
-func (x *GetWatchTrendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetWatchTrendResponse.ProtoReflect.Descriptor instead.
-func (*GetWatchTrendResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *GetWatchTrendResponse) GetPoints() []*TrendPoint {
-	if x != nil {
-		return x.Points
-	}
-	return nil
-}
-
-// TrendPoint 是一天的观看聚合 (history.played_at 按日)。
-type TrendPoint struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`                                   // "2026-08-30" (JST)
-	PlayCount     int64                  `protobuf:"varint,2,opt,name=play_count,json=playCount,proto3" json:"play_count,omitempty"`       // 当日观看事件数
-	ActiveUsers   int64                  `protobuf:"varint,3,opt,name=active_users,json=activeUsers,proto3" json:"active_users,omitempty"` // 当日去重用户数
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *TrendPoint) Reset() {
-	*x = TrendPoint{}
-	mi := &file_admin_v1_admin_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TrendPoint) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TrendPoint) ProtoMessage() {}
-
-func (x *TrendPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TrendPoint.ProtoReflect.Descriptor instead.
-func (*TrendPoint) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *TrendPoint) GetDate() string {
-	if x != nil {
-		return x.Date
-	}
-	return ""
-}
-
-func (x *TrendPoint) GetPlayCount() int64 {
-	if x != nil {
-		return x.PlayCount
-	}
-	return 0
-}
-
-func (x *TrendPoint) GetActiveUsers() int64 {
-	if x != nil {
-		return x.ActiveUsers
-	}
-	return 0
-}
-
-type ListContentRankingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"` // 必填, 单一类型 (各表列结构不同, 不做跨类型混排)
-	Order         RankOrder              `protobuf:"varint,2,opt,name=order,proto3,enum=admin.v1.RankOrder" json:"order,omitempty"`
-	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"` // 默认 20, 上限 100
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListContentRankingRequest) Reset() {
-	*x = ListContentRankingRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListContentRankingRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListContentRankingRequest) ProtoMessage() {}
-
-func (x *ListContentRankingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListContentRankingRequest.ProtoReflect.Descriptor instead.
-func (*ListContentRankingRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ListContentRankingRequest) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-func (x *ListContentRankingRequest) GetOrder() RankOrder {
-	if x != nil {
-		return x.Order
-	}
-	return RankOrder_RANK_ORDER_UNSPECIFIED
-}
-
-func (x *ListContentRankingRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-type ListContentRankingResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*RankedItem          `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListContentRankingResponse) Reset() {
-	*x = ListContentRankingResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListContentRankingResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListContentRankingResponse) ProtoMessage() {}
-
-func (x *ListContentRankingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListContentRankingResponse.ProtoReflect.Descriptor instead.
-func (*ListContentRankingResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *ListContentRankingResponse) GetItems() []*RankedItem {
-	if x != nil {
-		return x.Items
-	}
-	return nil
-}
-
-type RankedItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	CoverUrl      string                 `protobuf:"bytes,3,opt,name=cover_url,json=coverUrl,proto3" json:"cover_url,omitempty"`
-	ViewCount     int64                  `protobuf:"varint,4,opt,name=view_count,json=viewCount,proto3" json:"view_count,omitempty"`             // 观看人数 (见 RankOrder)
-	FavoriteCount int64                  `protobuf:"varint,5,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"` // 收藏数 (见 RankOrder)
-	Conversion    float64                `protobuf:"fixed64,6,opt,name=conversion,proto3" json:"conversion,omitempty"`                           // 收藏数 / 观看人数, 观看人数为 0 时为 0
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RankedItem) Reset() {
-	*x = RankedItem{}
-	mi := &file_admin_v1_admin_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RankedItem) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RankedItem) ProtoMessage() {}
-
-func (x *RankedItem) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RankedItem.ProtoReflect.Descriptor instead.
-func (*RankedItem) Descriptor() ([]byte, []int) {
 	return file_admin_v1_admin_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *RankedItem) GetId() int64 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-func (x *RankedItem) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *RankedItem) GetCoverUrl() string {
-	if x != nil {
-		return x.CoverUrl
-	}
-	return ""
-}
-
-func (x *RankedItem) GetViewCount() int64 {
-	if x != nil {
-		return x.ViewCount
-	}
-	return 0
-}
-
-func (x *RankedItem) GetFavoriteCount() int64 {
-	if x != nil {
-		return x.FavoriteCount
-	}
-	return 0
-}
-
-func (x *RankedItem) GetConversion() float64 {
-	if x != nil {
-		return x.Conversion
-	}
-	return 0
-}
-
-type ListTagHeatRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"` // 必填 (tag 词表按类型隔离)
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListTagHeatRequest) Reset() {
-	*x = ListTagHeatRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListTagHeatRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListTagHeatRequest) ProtoMessage() {}
-
-func (x *ListTagHeatRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListTagHeatRequest.ProtoReflect.Descriptor instead.
-func (*ListTagHeatRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *ListTagHeatRequest) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-type ListTagHeatResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tags          []*TagHeat             `protobuf:"bytes,1,rep,name=tags,proto3" json:"tags,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListTagHeatResponse) Reset() {
-	*x = ListTagHeatResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListTagHeatResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListTagHeatResponse) ProtoMessage() {}
-
-func (x *ListTagHeatResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListTagHeatResponse.ProtoReflect.Descriptor instead.
-func (*ListTagHeatResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *ListTagHeatResponse) GetTags() []*TagHeat {
-	if x != nil {
-		return x.Tags
-	}
-	return nil
-}
-
-// TagHeat 回答"这个标签的作品【真的被看】了吗" —— 库存视角 vs 消费视角对照。
-type TagHeat struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	TagId            int64                  `protobuf:"varint,1,opt,name=tag_id,json=tagId,proto3" json:"tag_id,omitempty"`
-	TagName          string                 `protobuf:"bytes,2,opt,name=tag_name,json=tagName,proto3" json:"tag_name,omitempty"`
-	ItemCount        int64                  `protobuf:"varint,3,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`                        // 挂了此 tag 的作品数 (库存)
-	WatchedItemCount int64                  `protobuf:"varint,4,opt,name=watched_item_count,json=watchedItemCount,proto3" json:"watched_item_count,omitempty"` // 其中出现在 history 里的作品数 (消费覆盖)
-	PlayCount        int64                  `protobuf:"varint,5,opt,name=play_count,json=playCount,proto3" json:"play_count,omitempty"`                        // 这些作品的观看事件合计
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *TagHeat) Reset() {
-	*x = TagHeat{}
-	mi := &file_admin_v1_admin_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *TagHeat) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*TagHeat) ProtoMessage() {}
-
-func (x *TagHeat) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use TagHeat.ProtoReflect.Descriptor instead.
-func (*TagHeat) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{12}
-}
-
-func (x *TagHeat) GetTagId() int64 {
-	if x != nil {
-		return x.TagId
-	}
-	return 0
-}
-
-func (x *TagHeat) GetTagName() string {
-	if x != nil {
-		return x.TagName
-	}
-	return ""
-}
-
-func (x *TagHeat) GetItemCount() int64 {
-	if x != nil {
-		return x.ItemCount
-	}
-	return 0
-}
-
-func (x *TagHeat) GetWatchedItemCount() int64 {
-	if x != nil {
-		return x.WatchedItemCount
-	}
-	return 0
-}
-
-func (x *TagHeat) GetPlayCount() int64 {
-	if x != nil {
-		return x.PlayCount
-	}
-	return 0
-}
-
-type GetWatchDepthRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"` // 空 = 全部类型 (coverage 逐类型返回; episode 流失仅 anime 有意义)
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetWatchDepthRequest) Reset() {
-	*x = GetWatchDepthRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetWatchDepthRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetWatchDepthRequest) ProtoMessage() {}
-
-func (x *GetWatchDepthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetWatchDepthRequest.ProtoReflect.Descriptor instead.
-func (*GetWatchDepthRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *GetWatchDepthRequest) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-type GetWatchDepthResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// 覆盖率: 每类型 {库存, 被看过的作品数} —— "167 条 av 只有 54 条被看过"
-	Coverage []*CoverageStat `protobuf:"bytes,1,rep,name=coverage,proto3" json:"coverage,omitempty"`
-	// 完播分布: is_completed 与 progress_percent 的分档计数
-	Completion *CompletionStat `protobuf:"bytes,2,opt,name=completion,proto3" json:"completion,omitempty"`
-	// 分集流失 (仅请求 anime 或全部时返回): 第 N 集还有多少观看
-	EpisodeDrop   []*EpisodeDropPoint `protobuf:"bytes,3,rep,name=episode_drop,json=episodeDrop,proto3" json:"episode_drop,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetWatchDepthResponse) Reset() {
-	*x = GetWatchDepthResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetWatchDepthResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetWatchDepthResponse) ProtoMessage() {}
-
-func (x *GetWatchDepthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetWatchDepthResponse.ProtoReflect.Descriptor instead.
-func (*GetWatchDepthResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *GetWatchDepthResponse) GetCoverage() []*CoverageStat {
-	if x != nil {
-		return x.Coverage
-	}
-	return nil
-}
-
-func (x *GetWatchDepthResponse) GetCompletion() *CompletionStat {
-	if x != nil {
-		return x.Completion
-	}
-	return nil
-}
-
-func (x *GetWatchDepthResponse) GetEpisodeDrop() []*EpisodeDropPoint {
-	if x != nil {
-		return x.EpisodeDrop
-	}
-	return nil
-}
-
-type CoverageStat struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaType     string                 `protobuf:"bytes,1,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
-	TotalItems    int64                  `protobuf:"varint,2,opt,name=total_items,json=totalItems,proto3" json:"total_items,omitempty"`
-	WatchedItems  int64                  `protobuf:"varint,3,opt,name=watched_items,json=watchedItems,proto3" json:"watched_items,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CoverageStat) Reset() {
-	*x = CoverageStat{}
-	mi := &file_admin_v1_admin_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CoverageStat) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CoverageStat) ProtoMessage() {}
-
-func (x *CoverageStat) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CoverageStat.ProtoReflect.Descriptor instead.
-func (*CoverageStat) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *CoverageStat) GetMediaType() string {
-	if x != nil {
-		return x.MediaType
-	}
-	return ""
-}
-
-func (x *CoverageStat) GetTotalItems() int64 {
-	if x != nil {
-		return x.TotalItems
-	}
-	return 0
-}
-
-func (x *CoverageStat) GetWatchedItems() int64 {
-	if x != nil {
-		return x.WatchedItems
-	}
-	return 0
-}
-
-type CompletionStat struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Completed     int64                  `protobuf:"varint,1,opt,name=completed,proto3" json:"completed,omitempty"`                  // is_completed = 1
-	AboveHalf     int64                  `protobuf:"varint,2,opt,name=above_half,json=aboveHalf,proto3" json:"above_half,omitempty"` // 50% <= progress < 90%
-	BelowHalf     int64                  `protobuf:"varint,3,opt,name=below_half,json=belowHalf,proto3" json:"below_half,omitempty"` // progress < 50%
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CompletionStat) Reset() {
-	*x = CompletionStat{}
-	mi := &file_admin_v1_admin_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CompletionStat) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CompletionStat) ProtoMessage() {}
-
-func (x *CompletionStat) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CompletionStat.ProtoReflect.Descriptor instead.
-func (*CompletionStat) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{16}
-}
-
-func (x *CompletionStat) GetCompleted() int64 {
-	if x != nil {
-		return x.Completed
-	}
-	return 0
-}
-
-func (x *CompletionStat) GetAboveHalf() int64 {
-	if x != nil {
-		return x.AboveHalf
-	}
-	return 0
-}
-
-func (x *CompletionStat) GetBelowHalf() int64 {
-	if x != nil {
-		return x.BelowHalf
-	}
-	return 0
-}
-
-type EpisodeDropPoint struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Episode       int32                  `protobuf:"varint,1,opt,name=episode,proto3" json:"episode,omitempty"`
-	PlayCount     int64                  `protobuf:"varint,2,opt,name=play_count,json=playCount,proto3" json:"play_count,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EpisodeDropPoint) Reset() {
-	*x = EpisodeDropPoint{}
-	mi := &file_admin_v1_admin_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EpisodeDropPoint) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EpisodeDropPoint) ProtoMessage() {}
-
-func (x *EpisodeDropPoint) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EpisodeDropPoint.ProtoReflect.Descriptor instead.
-func (*EpisodeDropPoint) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *EpisodeDropPoint) GetEpisode() int32 {
-	if x != nil {
-		return x.Episode
-	}
-	return 0
-}
-
-func (x *EpisodeDropPoint) GetPlayCount() int64 {
-	if x != nil {
-		return x.PlayCount
-	}
-	return 0
-}
-
-type ListUserActivityRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUserActivityRequest) Reset() {
-	*x = ListUserActivityRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUserActivityRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUserActivityRequest) ProtoMessage() {}
-
-func (x *ListUserActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUserActivityRequest.ProtoReflect.Descriptor instead.
-func (*ListUserActivityRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{18}
-}
-
-type ListUserActivityResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Users         []*UserActivity        `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListUserActivityResponse) Reset() {
-	*x = ListUserActivityResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListUserActivityResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListUserActivityResponse) ProtoMessage() {}
-
-func (x *ListUserActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListUserActivityResponse.ProtoReflect.Descriptor instead.
-func (*ListUserActivityResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *ListUserActivityResponse) GetUsers() []*UserActivity {
-	if x != nil {
-		return x.Users
-	}
-	return nil
-}
-
-// UserActivity = users 一行 + 行为聚合。用户量级极小 (个位数), 不分页。
-type UserActivity struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // UUID 字符串形式
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
-	Permissions   []string               `protobuf:"bytes,3,rep,name=permissions,proto3" json:"permissions,omitempty"` // ⭐ 空数组是正常状态
-	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
-	LastLoginAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_login_at,json=lastLoginAt,proto3" json:"last_login_at,omitempty"` // 仅密码登录路径在记 (登录追踪 task 补齐前的已知局限)
-	LoginCount    int64                  `protobuf:"varint,6,opt,name=login_count,json=loginCount,proto3" json:"login_count,omitempty"`
-	HistoryCount  int64                  `protobuf:"varint,7,opt,name=history_count,json=historyCount,proto3" json:"history_count,omitempty"`
-	FavoriteCount int64                  `protobuf:"varint,8,opt,name=favorite_count,json=favoriteCount,proto3" json:"favorite_count,omitempty"`
-	LastPlayedAt  *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=last_played_at,json=lastPlayedAt,proto3" json:"last_played_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UserActivity) Reset() {
-	*x = UserActivity{}
-	mi := &file_admin_v1_admin_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UserActivity) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UserActivity) ProtoMessage() {}
-
-func (x *UserActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UserActivity.ProtoReflect.Descriptor instead.
-func (*UserActivity) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *UserActivity) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *UserActivity) GetUsername() string {
-	if x != nil {
-		return x.Username
-	}
-	return ""
-}
-
-func (x *UserActivity) GetPermissions() []string {
-	if x != nil {
-		return x.Permissions
-	}
-	return nil
-}
-
-func (x *UserActivity) GetStatus() string {
-	if x != nil {
-		return x.Status
-	}
-	return ""
-}
-
-func (x *UserActivity) GetLastLoginAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.LastLoginAt
-	}
-	return nil
-}
-
-func (x *UserActivity) GetLoginCount() int64 {
-	if x != nil {
-		return x.LoginCount
-	}
-	return 0
-}
-
-func (x *UserActivity) GetHistoryCount() int64 {
-	if x != nil {
-		return x.HistoryCount
-	}
-	return 0
-}
-
-func (x *UserActivity) GetFavoriteCount() int64 {
-	if x != nil {
-		return x.FavoriteCount
-	}
-	return 0
-}
-
-func (x *UserActivity) GetLastPlayedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.LastPlayedAt
-	}
-	return nil
-}
-
-type GetCacheStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetCacheStatusRequest) Reset() {
-	*x = GetCacheStatusRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[21]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetCacheStatusRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetCacheStatusRequest) ProtoMessage() {}
-
-func (x *GetCacheStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[21]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetCacheStatusRequest.ProtoReflect.Descriptor instead.
-func (*GetCacheStatusRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{21}
-}
-
-type GetCacheStatusResponse struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Available      bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`                                // Redis 可达性 (不可达时后面字段为零值)
-	MediaKeyCount  int64                  `protobuf:"varint,2,opt,name=media_key_count,json=mediaKeyCount,proto3" json:"media_key_count,omitempty"` // media 缓存前缀下的 key 数
-	KeyspaceHits   int64                  `protobuf:"varint,3,opt,name=keyspace_hits,json=keyspaceHits,proto3" json:"keyspace_hits,omitempty"`      // Redis INFO stats (实例级, 非仅 media)
-	KeyspaceMisses int64                  `protobuf:"varint,4,opt,name=keyspace_misses,json=keyspaceMisses,proto3" json:"keyspace_misses,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *GetCacheStatusResponse) Reset() {
-	*x = GetCacheStatusResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[22]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetCacheStatusResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetCacheStatusResponse) ProtoMessage() {}
-
-func (x *GetCacheStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[22]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetCacheStatusResponse.ProtoReflect.Descriptor instead.
-func (*GetCacheStatusResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{22}
-}
-
-func (x *GetCacheStatusResponse) GetAvailable() bool {
-	if x != nil {
-		return x.Available
-	}
-	return false
-}
-
-func (x *GetCacheStatusResponse) GetMediaKeyCount() int64 {
-	if x != nil {
-		return x.MediaKeyCount
-	}
-	return 0
-}
-
-func (x *GetCacheStatusResponse) GetKeyspaceHits() int64 {
-	if x != nil {
-		return x.KeyspaceHits
-	}
-	return 0
-}
-
-func (x *GetCacheStatusResponse) GetKeyspaceMisses() int64 {
-	if x != nil {
-		return x.KeyspaceMisses
-	}
-	return 0
 }
 
 type PurgeMediaCacheRequest struct {
@@ -2017,7 +622,7 @@ type PurgeMediaCacheRequest struct {
 
 func (x *PurgeMediaCacheRequest) Reset() {
 	*x = PurgeMediaCacheRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[23]
+	mi := &file_admin_v1_admin_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2029,7 +634,7 @@ func (x *PurgeMediaCacheRequest) String() string {
 func (*PurgeMediaCacheRequest) ProtoMessage() {}
 
 func (x *PurgeMediaCacheRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[23]
+	mi := &file_admin_v1_admin_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2042,7 +647,7 @@ func (x *PurgeMediaCacheRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeMediaCacheRequest.ProtoReflect.Descriptor instead.
 func (*PurgeMediaCacheRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{23}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *PurgeMediaCacheRequest) GetResource() string {
@@ -2062,7 +667,7 @@ type PurgeMediaCacheResponse struct {
 
 func (x *PurgeMediaCacheResponse) Reset() {
 	*x = PurgeMediaCacheResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[24]
+	mi := &file_admin_v1_admin_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2074,7 +679,7 @@ func (x *PurgeMediaCacheResponse) String() string {
 func (*PurgeMediaCacheResponse) ProtoMessage() {}
 
 func (x *PurgeMediaCacheResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[24]
+	mi := &file_admin_v1_admin_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2087,7 +692,7 @@ func (x *PurgeMediaCacheResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeMediaCacheResponse.ProtoReflect.Descriptor instead.
 func (*PurgeMediaCacheResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{24}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *PurgeMediaCacheResponse) GetDeletedKeys() int64 {
@@ -2115,7 +720,7 @@ type TypeSeconds struct {
 
 func (x *TypeSeconds) Reset() {
 	*x = TypeSeconds{}
-	mi := &file_admin_v1_admin_proto_msgTypes[25]
+	mi := &file_admin_v1_admin_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2127,7 +732,7 @@ func (x *TypeSeconds) String() string {
 func (*TypeSeconds) ProtoMessage() {}
 
 func (x *TypeSeconds) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[25]
+	mi := &file_admin_v1_admin_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2140,7 +745,7 @@ func (x *TypeSeconds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeSeconds.ProtoReflect.Descriptor instead.
 func (*TypeSeconds) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{25}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *TypeSeconds) GetMediaType() string {
@@ -2168,7 +773,7 @@ type TypeCount struct {
 
 func (x *TypeCount) Reset() {
 	*x = TypeCount{}
-	mi := &file_admin_v1_admin_proto_msgTypes[26]
+	mi := &file_admin_v1_admin_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +785,7 @@ func (x *TypeCount) String() string {
 func (*TypeCount) ProtoMessage() {}
 
 func (x *TypeCount) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[26]
+	mi := &file_admin_v1_admin_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +798,7 @@ func (x *TypeCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TypeCount.ProtoReflect.Descriptor instead.
 func (*TypeCount) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{26}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TypeCount) GetMediaType() string {
@@ -2221,7 +826,7 @@ type WatchDay struct {
 
 func (x *WatchDay) Reset() {
 	*x = WatchDay{}
-	mi := &file_admin_v1_admin_proto_msgTypes[27]
+	mi := &file_admin_v1_admin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2233,7 +838,7 @@ func (x *WatchDay) String() string {
 func (*WatchDay) ProtoMessage() {}
 
 func (x *WatchDay) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[27]
+	mi := &file_admin_v1_admin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2246,7 +851,7 @@ func (x *WatchDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDay.ProtoReflect.Descriptor instead.
 func (*WatchDay) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{27}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WatchDay) GetDate() string {
@@ -2285,7 +890,7 @@ type WatchedWork struct {
 
 func (x *WatchedWork) Reset() {
 	*x = WatchedWork{}
-	mi := &file_admin_v1_admin_proto_msgTypes[28]
+	mi := &file_admin_v1_admin_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2297,7 +902,7 @@ func (x *WatchedWork) String() string {
 func (*WatchedWork) ProtoMessage() {}
 
 func (x *WatchedWork) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[28]
+	mi := &file_admin_v1_admin_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2310,7 +915,7 @@ func (x *WatchedWork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchedWork.ProtoReflect.Descriptor instead.
 func (*WatchedWork) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{28}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WatchedWork) GetMediaType() string {
@@ -2384,7 +989,7 @@ type AddedWork struct {
 
 func (x *AddedWork) Reset() {
 	*x = AddedWork{}
-	mi := &file_admin_v1_admin_proto_msgTypes[29]
+	mi := &file_admin_v1_admin_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2396,7 +1001,7 @@ func (x *AddedWork) String() string {
 func (*AddedWork) ProtoMessage() {}
 
 func (x *AddedWork) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[29]
+	mi := &file_admin_v1_admin_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2409,7 +1014,7 @@ func (x *AddedWork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddedWork.ProtoReflect.Descriptor instead.
 func (*AddedWork) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{29}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *AddedWork) GetMediaType() string {
@@ -2465,7 +1070,7 @@ type LibraryType struct {
 
 func (x *LibraryType) Reset() {
 	*x = LibraryType{}
-	mi := &file_admin_v1_admin_proto_msgTypes[30]
+	mi := &file_admin_v1_admin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2477,7 +1082,7 @@ func (x *LibraryType) String() string {
 func (*LibraryType) ProtoMessage() {}
 
 func (x *LibraryType) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[30]
+	mi := &file_admin_v1_admin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2490,7 +1095,7 @@ func (x *LibraryType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryType.ProtoReflect.Descriptor instead.
 func (*LibraryType) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{30}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *LibraryType) GetMediaType() string {
@@ -2548,7 +1153,7 @@ type WorkTally struct {
 
 func (x *WorkTally) Reset() {
 	*x = WorkTally{}
-	mi := &file_admin_v1_admin_proto_msgTypes[31]
+	mi := &file_admin_v1_admin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2560,7 +1165,7 @@ func (x *WorkTally) String() string {
 func (*WorkTally) ProtoMessage() {}
 
 func (x *WorkTally) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[31]
+	mi := &file_admin_v1_admin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2573,7 +1178,7 @@ func (x *WorkTally) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkTally.ProtoReflect.Descriptor instead.
 func (*WorkTally) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{31}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WorkTally) GetTotal() int64 {
@@ -2602,7 +1207,7 @@ type MetadataGap struct {
 
 func (x *MetadataGap) Reset() {
 	*x = MetadataGap{}
-	mi := &file_admin_v1_admin_proto_msgTypes[32]
+	mi := &file_admin_v1_admin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2614,7 +1219,7 @@ func (x *MetadataGap) String() string {
 func (*MetadataGap) ProtoMessage() {}
 
 func (x *MetadataGap) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[32]
+	mi := &file_admin_v1_admin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2627,7 +1232,7 @@ func (x *MetadataGap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetadataGap.ProtoReflect.Descriptor instead.
 func (*MetadataGap) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{32}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MetadataGap) GetField() MetadataField {
@@ -2662,7 +1267,7 @@ type GetOverviewRequest struct {
 
 func (x *GetOverviewRequest) Reset() {
 	*x = GetOverviewRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[33]
+	mi := &file_admin_v1_admin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2674,7 +1279,7 @@ func (x *GetOverviewRequest) String() string {
 func (*GetOverviewRequest) ProtoMessage() {}
 
 func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[33]
+	mi := &file_admin_v1_admin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2687,7 +1292,7 @@ func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{33}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetOverviewRequest) GetRecentAdditionTypes() []string {
@@ -2726,7 +1331,7 @@ type GetOverviewResponse struct {
 
 func (x *GetOverviewResponse) Reset() {
 	*x = GetOverviewResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[34]
+	mi := &file_admin_v1_admin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2738,7 +1343,7 @@ func (x *GetOverviewResponse) String() string {
 func (*GetOverviewResponse) ProtoMessage() {}
 
 func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[34]
+	mi := &file_admin_v1_admin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2751,7 +1356,7 @@ func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewResponse.ProtoReflect.Descriptor instead.
 func (*GetOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{34}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetOverviewResponse) GetGeneratedAt() *timestamppb.Timestamp {
@@ -2891,7 +1496,7 @@ type WatchHour struct {
 
 func (x *WatchHour) Reset() {
 	*x = WatchHour{}
-	mi := &file_admin_v1_admin_proto_msgTypes[35]
+	mi := &file_admin_v1_admin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2903,7 +1508,7 @@ func (x *WatchHour) String() string {
 func (*WatchHour) ProtoMessage() {}
 
 func (x *WatchHour) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[35]
+	mi := &file_admin_v1_admin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2916,7 +1521,7 @@ func (x *WatchHour) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchHour.ProtoReflect.Descriptor instead.
 func (*WatchHour) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{35}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WatchHour) GetHour() int32 {
@@ -2946,7 +1551,7 @@ type CompletionByType struct {
 
 func (x *CompletionByType) Reset() {
 	*x = CompletionByType{}
-	mi := &file_admin_v1_admin_proto_msgTypes[36]
+	mi := &file_admin_v1_admin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2958,7 +1563,7 @@ func (x *CompletionByType) String() string {
 func (*CompletionByType) ProtoMessage() {}
 
 func (x *CompletionByType) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[36]
+	mi := &file_admin_v1_admin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2971,7 +1576,7 @@ func (x *CompletionByType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompletionByType.ProtoReflect.Descriptor instead.
 func (*CompletionByType) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{36}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CompletionByType) GetMediaType() string {
@@ -3012,7 +1617,7 @@ type GetWatchReportRequest struct {
 
 func (x *GetWatchReportRequest) Reset() {
 	*x = GetWatchReportRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[37]
+	mi := &file_admin_v1_admin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3024,7 +1629,7 @@ func (x *GetWatchReportRequest) String() string {
 func (*GetWatchReportRequest) ProtoMessage() {}
 
 func (x *GetWatchReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[37]
+	mi := &file_admin_v1_admin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3037,7 +1642,7 @@ func (x *GetWatchReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWatchReportRequest.ProtoReflect.Descriptor instead.
 func (*GetWatchReportRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{37}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetWatchReportRequest) GetDays() int32 {
@@ -3068,7 +1673,7 @@ type GetWatchReportResponse struct {
 
 func (x *GetWatchReportResponse) Reset() {
 	*x = GetWatchReportResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[38]
+	mi := &file_admin_v1_admin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3080,7 +1685,7 @@ func (x *GetWatchReportResponse) String() string {
 func (*GetWatchReportResponse) ProtoMessage() {}
 
 func (x *GetWatchReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[38]
+	mi := &file_admin_v1_admin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3093,7 +1698,7 @@ func (x *GetWatchReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWatchReportResponse.ProtoReflect.Descriptor instead.
 func (*GetWatchReportResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{38}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetWatchReportResponse) GetGeneratedAt() *timestamppb.Timestamp {
@@ -3181,7 +1786,7 @@ type GetConsoleShellRequest struct {
 
 func (x *GetConsoleShellRequest) Reset() {
 	*x = GetConsoleShellRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[39]
+	mi := &file_admin_v1_admin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3193,7 +1798,7 @@ func (x *GetConsoleShellRequest) String() string {
 func (*GetConsoleShellRequest) ProtoMessage() {}
 
 func (x *GetConsoleShellRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[39]
+	mi := &file_admin_v1_admin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3206,7 +1811,7 @@ func (x *GetConsoleShellRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConsoleShellRequest.ProtoReflect.Descriptor instead.
 func (*GetConsoleShellRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{39}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{16}
 }
 
 // 后台外壳要的数: 左边栏的数量与搜索框的长度上限。
@@ -3222,7 +1827,7 @@ type GetConsoleShellResponse struct {
 
 func (x *GetConsoleShellResponse) Reset() {
 	*x = GetConsoleShellResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[40]
+	mi := &file_admin_v1_admin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3234,7 +1839,7 @@ func (x *GetConsoleShellResponse) String() string {
 func (*GetConsoleShellResponse) ProtoMessage() {}
 
 func (x *GetConsoleShellResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[40]
+	mi := &file_admin_v1_admin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3247,7 +1852,7 @@ func (x *GetConsoleShellResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConsoleShellResponse.ProtoReflect.Descriptor instead.
 func (*GetConsoleShellResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{40}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetConsoleShellResponse) GetWorksTotal() int64 {
@@ -3304,7 +1909,7 @@ type Work struct {
 
 func (x *Work) Reset() {
 	*x = Work{}
-	mi := &file_admin_v1_admin_proto_msgTypes[41]
+	mi := &file_admin_v1_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3316,7 +1921,7 @@ func (x *Work) String() string {
 func (*Work) ProtoMessage() {}
 
 func (x *Work) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[41]
+	mi := &file_admin_v1_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3329,7 +1934,7 @@ func (x *Work) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Work.ProtoReflect.Descriptor instead.
 func (*Work) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{41}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Work) GetMediaType() string {
@@ -3420,7 +2025,7 @@ type Tag struct {
 
 func (x *Tag) Reset() {
 	*x = Tag{}
-	mi := &file_admin_v1_admin_proto_msgTypes[42]
+	mi := &file_admin_v1_admin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3432,7 +2037,7 @@ func (x *Tag) String() string {
 func (*Tag) ProtoMessage() {}
 
 func (x *Tag) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[42]
+	mi := &file_admin_v1_admin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3445,7 +2050,7 @@ func (x *Tag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Tag.ProtoReflect.Descriptor instead.
 func (*Tag) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{42}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Tag) GetId() int64 {
@@ -3486,7 +2091,7 @@ type ListWorksRequest struct {
 
 func (x *ListWorksRequest) Reset() {
 	*x = ListWorksRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[43]
+	mi := &file_admin_v1_admin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3498,7 +2103,7 @@ func (x *ListWorksRequest) String() string {
 func (*ListWorksRequest) ProtoMessage() {}
 
 func (x *ListWorksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[43]
+	mi := &file_admin_v1_admin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3511,7 +2116,7 @@ func (x *ListWorksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorksRequest.ProtoReflect.Descriptor instead.
 func (*ListWorksRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{43}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListWorksRequest) GetScopeTypes() []string {
@@ -3597,7 +2202,7 @@ type ListWorksResponse struct {
 
 func (x *ListWorksResponse) Reset() {
 	*x = ListWorksResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[44]
+	mi := &file_admin_v1_admin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3609,7 +2214,7 @@ func (x *ListWorksResponse) String() string {
 func (*ListWorksResponse) ProtoMessage() {}
 
 func (x *ListWorksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[44]
+	mi := &file_admin_v1_admin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3622,7 +2227,7 @@ func (x *ListWorksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorksResponse.ProtoReflect.Descriptor instead.
 func (*ListWorksResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{44}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListWorksResponse) GetGeneratedAt() *timestamppb.Timestamp {
@@ -3697,7 +2302,7 @@ type ListWorkSelectionRequest struct {
 
 func (x *ListWorkSelectionRequest) Reset() {
 	*x = ListWorkSelectionRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[45]
+	mi := &file_admin_v1_admin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3709,7 +2314,7 @@ func (x *ListWorkSelectionRequest) String() string {
 func (*ListWorkSelectionRequest) ProtoMessage() {}
 
 func (x *ListWorkSelectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[45]
+	mi := &file_admin_v1_admin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3722,7 +2327,7 @@ func (x *ListWorkSelectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkSelectionRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkSelectionRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{45}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListWorkSelectionRequest) GetFilter() *ListWorksRequest {
@@ -3742,7 +2347,7 @@ type ListWorkSelectionResponse struct {
 
 func (x *ListWorkSelectionResponse) Reset() {
 	*x = ListWorkSelectionResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[46]
+	mi := &file_admin_v1_admin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3754,7 +2359,7 @@ func (x *ListWorkSelectionResponse) String() string {
 func (*ListWorkSelectionResponse) ProtoMessage() {}
 
 func (x *ListWorkSelectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[46]
+	mi := &file_admin_v1_admin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3767,7 +2372,7 @@ func (x *ListWorkSelectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkSelectionResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkSelectionResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{46}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListWorkSelectionResponse) GetItems() []*WorkRef {
@@ -3788,7 +2393,7 @@ type WorkFact struct {
 
 func (x *WorkFact) Reset() {
 	*x = WorkFact{}
-	mi := &file_admin_v1_admin_proto_msgTypes[47]
+	mi := &file_admin_v1_admin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3800,7 +2405,7 @@ func (x *WorkFact) String() string {
 func (*WorkFact) ProtoMessage() {}
 
 func (x *WorkFact) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[47]
+	mi := &file_admin_v1_admin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3813,7 +2418,7 @@ func (x *WorkFact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkFact.ProtoReflect.Descriptor instead.
 func (*WorkFact) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{47}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *WorkFact) GetLabel() string {
@@ -3846,7 +2451,7 @@ type WorkWatch struct {
 
 func (x *WorkWatch) Reset() {
 	*x = WorkWatch{}
-	mi := &file_admin_v1_admin_proto_msgTypes[48]
+	mi := &file_admin_v1_admin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3858,7 +2463,7 @@ func (x *WorkWatch) String() string {
 func (*WorkWatch) ProtoMessage() {}
 
 func (x *WorkWatch) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[48]
+	mi := &file_admin_v1_admin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3871,7 +2476,7 @@ func (x *WorkWatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkWatch.ProtoReflect.Descriptor instead.
 func (*WorkWatch) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{48}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *WorkWatch) GetUserName() string {
@@ -3919,7 +2524,7 @@ type GetWorkRequest struct {
 
 func (x *GetWorkRequest) Reset() {
 	*x = GetWorkRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[49]
+	mi := &file_admin_v1_admin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3931,7 +2536,7 @@ func (x *GetWorkRequest) String() string {
 func (*GetWorkRequest) ProtoMessage() {}
 
 func (x *GetWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[49]
+	mi := &file_admin_v1_admin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3944,7 +2549,7 @@ func (x *GetWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{49}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetWorkRequest) GetMediaType() string {
@@ -3984,7 +2589,7 @@ type GetWorkResponse struct {
 
 func (x *GetWorkResponse) Reset() {
 	*x = GetWorkResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[50]
+	mi := &file_admin_v1_admin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3996,7 +2601,7 @@ func (x *GetWorkResponse) String() string {
 func (*GetWorkResponse) ProtoMessage() {}
 
 func (x *GetWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[50]
+	mi := &file_admin_v1_admin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4009,7 +2614,7 @@ func (x *GetWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{50}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetWorkResponse) GetGeneratedAt() *timestamppb.Timestamp {
@@ -4085,7 +2690,7 @@ type GetTagLibraryRequest struct {
 
 func (x *GetTagLibraryRequest) Reset() {
 	*x = GetTagLibraryRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[51]
+	mi := &file_admin_v1_admin_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4097,7 +2702,7 @@ func (x *GetTagLibraryRequest) String() string {
 func (*GetTagLibraryRequest) ProtoMessage() {}
 
 func (x *GetTagLibraryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[51]
+	mi := &file_admin_v1_admin_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4110,7 +2715,7 @@ func (x *GetTagLibraryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTagLibraryRequest.ProtoReflect.Descriptor instead.
 func (*GetTagLibraryRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{51}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetTagLibraryRequest) GetMediaType() string {
@@ -4134,7 +2739,7 @@ type TagUsage struct {
 
 func (x *TagUsage) Reset() {
 	*x = TagUsage{}
-	mi := &file_admin_v1_admin_proto_msgTypes[52]
+	mi := &file_admin_v1_admin_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4146,7 +2751,7 @@ func (x *TagUsage) String() string {
 func (*TagUsage) ProtoMessage() {}
 
 func (x *TagUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[52]
+	mi := &file_admin_v1_admin_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4159,7 +2764,7 @@ func (x *TagUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TagUsage.ProtoReflect.Descriptor instead.
 func (*TagUsage) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{52}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *TagUsage) GetId() int64 {
@@ -4211,7 +2816,7 @@ type GetTagLibraryResponse struct {
 
 func (x *GetTagLibraryResponse) Reset() {
 	*x = GetTagLibraryResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[53]
+	mi := &file_admin_v1_admin_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4223,7 +2828,7 @@ func (x *GetTagLibraryResponse) String() string {
 func (*GetTagLibraryResponse) ProtoMessage() {}
 
 func (x *GetTagLibraryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[53]
+	mi := &file_admin_v1_admin_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4236,7 +2841,7 @@ func (x *GetTagLibraryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTagLibraryResponse.ProtoReflect.Descriptor instead.
 func (*GetTagLibraryResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{53}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetTagLibraryResponse) GetTaggableTypes() []string {
@@ -4290,7 +2895,7 @@ type WorkQuality struct {
 
 func (x *WorkQuality) Reset() {
 	*x = WorkQuality{}
-	mi := &file_admin_v1_admin_proto_msgTypes[54]
+	mi := &file_admin_v1_admin_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4302,7 +2907,7 @@ func (x *WorkQuality) String() string {
 func (*WorkQuality) ProtoMessage() {}
 
 func (x *WorkQuality) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[54]
+	mi := &file_admin_v1_admin_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4315,7 +2920,7 @@ func (x *WorkQuality) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkQuality.ProtoReflect.Descriptor instead.
 func (*WorkQuality) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{54}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *WorkQuality) GetMeasured() bool {
@@ -4425,7 +3030,7 @@ type QualityFilter struct {
 
 func (x *QualityFilter) Reset() {
 	*x = QualityFilter{}
-	mi := &file_admin_v1_admin_proto_msgTypes[55]
+	mi := &file_admin_v1_admin_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4437,7 +3042,7 @@ func (x *QualityFilter) String() string {
 func (*QualityFilter) ProtoMessage() {}
 
 func (x *QualityFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[55]
+	mi := &file_admin_v1_admin_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4450,7 +3055,7 @@ func (x *QualityFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualityFilter.ProtoReflect.Descriptor instead.
 func (*QualityFilter) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{55}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *QualityFilter) GetMediaType() string {
@@ -4499,7 +3104,7 @@ type ListQualityRequest struct {
 
 func (x *ListQualityRequest) Reset() {
 	*x = ListQualityRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[56]
+	mi := &file_admin_v1_admin_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4511,7 +3116,7 @@ func (x *ListQualityRequest) String() string {
 func (*ListQualityRequest) ProtoMessage() {}
 
 func (x *ListQualityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[56]
+	mi := &file_admin_v1_admin_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4524,7 +3129,7 @@ func (x *ListQualityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQualityRequest.ProtoReflect.Descriptor instead.
 func (*ListQualityRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{56}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListQualityRequest) GetFilter() *QualityFilter {
@@ -4551,7 +3156,7 @@ type QualityListItem struct {
 
 func (x *QualityListItem) Reset() {
 	*x = QualityListItem{}
-	mi := &file_admin_v1_admin_proto_msgTypes[57]
+	mi := &file_admin_v1_admin_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4563,7 +3168,7 @@ func (x *QualityListItem) String() string {
 func (*QualityListItem) ProtoMessage() {}
 
 func (x *QualityListItem) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[57]
+	mi := &file_admin_v1_admin_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4576,7 +3181,7 @@ func (x *QualityListItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualityListItem.ProtoReflect.Descriptor instead.
 func (*QualityListItem) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{57}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *QualityListItem) GetWork() *Work {
@@ -4609,7 +3214,7 @@ type QualityTypeStat struct {
 
 func (x *QualityTypeStat) Reset() {
 	*x = QualityTypeStat{}
-	mi := &file_admin_v1_admin_proto_msgTypes[58]
+	mi := &file_admin_v1_admin_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4621,7 +3226,7 @@ func (x *QualityTypeStat) String() string {
 func (*QualityTypeStat) ProtoMessage() {}
 
 func (x *QualityTypeStat) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[58]
+	mi := &file_admin_v1_admin_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4634,7 +3239,7 @@ func (x *QualityTypeStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualityTypeStat.ProtoReflect.Descriptor instead.
 func (*QualityTypeStat) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{58}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *QualityTypeStat) GetMediaType() string {
@@ -4701,7 +3306,7 @@ type QualityStateCounts struct {
 
 func (x *QualityStateCounts) Reset() {
 	*x = QualityStateCounts{}
-	mi := &file_admin_v1_admin_proto_msgTypes[59]
+	mi := &file_admin_v1_admin_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4713,7 +3318,7 @@ func (x *QualityStateCounts) String() string {
 func (*QualityStateCounts) ProtoMessage() {}
 
 func (x *QualityStateCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[59]
+	mi := &file_admin_v1_admin_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4726,7 +3331,7 @@ func (x *QualityStateCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualityStateCounts.ProtoReflect.Descriptor instead.
 func (*QualityStateCounts) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{59}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *QualityStateCounts) GetPending() int64 {
@@ -4785,7 +3390,7 @@ type BitrateLine struct {
 
 func (x *BitrateLine) Reset() {
 	*x = BitrateLine{}
-	mi := &file_admin_v1_admin_proto_msgTypes[60]
+	mi := &file_admin_v1_admin_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4797,7 +3402,7 @@ func (x *BitrateLine) String() string {
 func (*BitrateLine) ProtoMessage() {}
 
 func (x *BitrateLine) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[60]
+	mi := &file_admin_v1_admin_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4810,7 +3415,7 @@ func (x *BitrateLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BitrateLine.ProtoReflect.Descriptor instead.
 func (*BitrateLine) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{60}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *BitrateLine) GetValueK() int32 {
@@ -4871,7 +3476,7 @@ type ListQualityResponse struct {
 
 func (x *ListQualityResponse) Reset() {
 	*x = ListQualityResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[61]
+	mi := &file_admin_v1_admin_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4883,7 +3488,7 @@ func (x *ListQualityResponse) String() string {
 func (*ListQualityResponse) ProtoMessage() {}
 
 func (x *ListQualityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[61]
+	mi := &file_admin_v1_admin_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4896,7 +3501,7 @@ func (x *ListQualityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQualityResponse.ProtoReflect.Descriptor instead.
 func (*ListQualityResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{61}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListQualityResponse) GetGeneratedAt() *timestamppb.Timestamp {
@@ -5006,7 +3611,7 @@ type ListQualitySelectionRequest struct {
 
 func (x *ListQualitySelectionRequest) Reset() {
 	*x = ListQualitySelectionRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[62]
+	mi := &file_admin_v1_admin_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5018,7 +3623,7 @@ func (x *ListQualitySelectionRequest) String() string {
 func (*ListQualitySelectionRequest) ProtoMessage() {}
 
 func (x *ListQualitySelectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[62]
+	mi := &file_admin_v1_admin_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5031,7 +3636,7 @@ func (x *ListQualitySelectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQualitySelectionRequest.ProtoReflect.Descriptor instead.
 func (*ListQualitySelectionRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{62}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListQualitySelectionRequest) GetFilter() *QualityFilter {
@@ -5056,7 +3661,7 @@ type QualitySelectionItem struct {
 
 func (x *QualitySelectionItem) Reset() {
 	*x = QualitySelectionItem{}
-	mi := &file_admin_v1_admin_proto_msgTypes[63]
+	mi := &file_admin_v1_admin_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5068,7 +3673,7 @@ func (x *QualitySelectionItem) String() string {
 func (*QualitySelectionItem) ProtoMessage() {}
 
 func (x *QualitySelectionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[63]
+	mi := &file_admin_v1_admin_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5081,7 +3686,7 @@ func (x *QualitySelectionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualitySelectionItem.ProtoReflect.Descriptor instead.
 func (*QualitySelectionItem) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{63}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *QualitySelectionItem) GetMediaType() string {
@@ -5136,7 +3741,7 @@ type ListQualitySelectionResponse struct {
 
 func (x *ListQualitySelectionResponse) Reset() {
 	*x = ListQualitySelectionResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[64]
+	mi := &file_admin_v1_admin_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5148,7 +3753,7 @@ func (x *ListQualitySelectionResponse) String() string {
 func (*ListQualitySelectionResponse) ProtoMessage() {}
 
 func (x *ListQualitySelectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[64]
+	mi := &file_admin_v1_admin_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5161,7 +3766,7 @@ func (x *ListQualitySelectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQualitySelectionResponse.ProtoReflect.Descriptor instead.
 func (*ListQualitySelectionResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{64}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListQualitySelectionResponse) GetItems() []*QualitySelectionItem {
@@ -5181,7 +3786,7 @@ type WorkRef struct {
 
 func (x *WorkRef) Reset() {
 	*x = WorkRef{}
-	mi := &file_admin_v1_admin_proto_msgTypes[65]
+	mi := &file_admin_v1_admin_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5193,7 +3798,7 @@ func (x *WorkRef) String() string {
 func (*WorkRef) ProtoMessage() {}
 
 func (x *WorkRef) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[65]
+	mi := &file_admin_v1_admin_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5206,7 +3811,7 @@ func (x *WorkRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkRef.ProtoReflect.Descriptor instead.
 func (*WorkRef) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{65}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *WorkRef) GetMediaType() string {
@@ -5235,7 +3840,7 @@ type SetQualityMarksRequest struct {
 
 func (x *SetQualityMarksRequest) Reset() {
 	*x = SetQualityMarksRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[66]
+	mi := &file_admin_v1_admin_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5247,7 +3852,7 @@ func (x *SetQualityMarksRequest) String() string {
 func (*SetQualityMarksRequest) ProtoMessage() {}
 
 func (x *SetQualityMarksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[66]
+	mi := &file_admin_v1_admin_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5260,7 +3865,7 @@ func (x *SetQualityMarksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetQualityMarksRequest.ProtoReflect.Descriptor instead.
 func (*SetQualityMarksRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{66}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SetQualityMarksRequest) GetMark() QualityMark {
@@ -5287,7 +3892,7 @@ type SetQualityMarksResponse struct {
 
 func (x *SetQualityMarksResponse) Reset() {
 	*x = SetQualityMarksResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[67]
+	mi := &file_admin_v1_admin_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5299,7 +3904,7 @@ func (x *SetQualityMarksResponse) String() string {
 func (*SetQualityMarksResponse) ProtoMessage() {}
 
 func (x *SetQualityMarksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[67]
+	mi := &file_admin_v1_admin_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5312,7 +3917,7 @@ func (x *SetQualityMarksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetQualityMarksResponse.ProtoReflect.Descriptor instead.
 func (*SetQualityMarksResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{67}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SetQualityMarksResponse) GetChanged() int32 {
@@ -5339,7 +3944,7 @@ type FieldOption struct {
 
 func (x *FieldOption) Reset() {
 	*x = FieldOption{}
-	mi := &file_admin_v1_admin_proto_msgTypes[68]
+	mi := &file_admin_v1_admin_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5351,7 +3956,7 @@ func (x *FieldOption) String() string {
 func (*FieldOption) ProtoMessage() {}
 
 func (x *FieldOption) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[68]
+	mi := &file_admin_v1_admin_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5364,7 +3969,7 @@ func (x *FieldOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FieldOption.ProtoReflect.Descriptor instead.
 func (*FieldOption) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{68}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *FieldOption) GetValue() string {
@@ -5401,7 +4006,7 @@ type EditField struct {
 
 func (x *EditField) Reset() {
 	*x = EditField{}
-	mi := &file_admin_v1_admin_proto_msgTypes[69]
+	mi := &file_admin_v1_admin_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5413,7 +4018,7 @@ func (x *EditField) String() string {
 func (*EditField) ProtoMessage() {}
 
 func (x *EditField) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[69]
+	mi := &file_admin_v1_admin_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5426,7 +4031,7 @@ func (x *EditField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditField.ProtoReflect.Descriptor instead.
 func (*EditField) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{69}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *EditField) GetKey() string {
@@ -5510,7 +4115,7 @@ type WorkFormField struct {
 
 func (x *WorkFormField) Reset() {
 	*x = WorkFormField{}
-	mi := &file_admin_v1_admin_proto_msgTypes[70]
+	mi := &file_admin_v1_admin_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5522,7 +4127,7 @@ func (x *WorkFormField) String() string {
 func (*WorkFormField) ProtoMessage() {}
 
 func (x *WorkFormField) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[70]
+	mi := &file_admin_v1_admin_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5535,7 +4140,7 @@ func (x *WorkFormField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkFormField.ProtoReflect.Descriptor instead.
 func (*WorkFormField) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{70}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *WorkFormField) GetField() *EditField {
@@ -5572,7 +4177,7 @@ type EditTag struct {
 
 func (x *EditTag) Reset() {
 	*x = EditTag{}
-	mi := &file_admin_v1_admin_proto_msgTypes[71]
+	mi := &file_admin_v1_admin_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5584,7 +4189,7 @@ func (x *EditTag) String() string {
 func (*EditTag) ProtoMessage() {}
 
 func (x *EditTag) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[71]
+	mi := &file_admin_v1_admin_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5597,7 +4202,7 @@ func (x *EditTag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditTag.ProtoReflect.Descriptor instead.
 func (*EditTag) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{71}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *EditTag) GetId() int64 {
@@ -5638,7 +4243,7 @@ type GetWorkFormRequest struct {
 
 func (x *GetWorkFormRequest) Reset() {
 	*x = GetWorkFormRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[72]
+	mi := &file_admin_v1_admin_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5650,7 +4255,7 @@ func (x *GetWorkFormRequest) String() string {
 func (*GetWorkFormRequest) ProtoMessage() {}
 
 func (x *GetWorkFormRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[72]
+	mi := &file_admin_v1_admin_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5663,7 +4268,7 @@ func (x *GetWorkFormRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkFormRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkFormRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{72}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetWorkFormRequest) GetMediaType() string {
@@ -5695,7 +4300,7 @@ type GetWorkFormResponse struct {
 
 func (x *GetWorkFormResponse) Reset() {
 	*x = GetWorkFormResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[73]
+	mi := &file_admin_v1_admin_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5707,7 +4312,7 @@ func (x *GetWorkFormResponse) String() string {
 func (*GetWorkFormResponse) ProtoMessage() {}
 
 func (x *GetWorkFormResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[73]
+	mi := &file_admin_v1_admin_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5720,7 +4325,7 @@ func (x *GetWorkFormResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkFormResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkFormResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{73}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetWorkFormResponse) GetWork() *Work {
@@ -5777,7 +4382,7 @@ type FieldChange struct {
 
 func (x *FieldChange) Reset() {
 	*x = FieldChange{}
-	mi := &file_admin_v1_admin_proto_msgTypes[74]
+	mi := &file_admin_v1_admin_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5789,7 +4394,7 @@ func (x *FieldChange) String() string {
 func (*FieldChange) ProtoMessage() {}
 
 func (x *FieldChange) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[74]
+	mi := &file_admin_v1_admin_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5802,7 +4407,7 @@ func (x *FieldChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FieldChange.ProtoReflect.Descriptor instead.
 func (*FieldChange) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{74}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *FieldChange) GetKey() string {
@@ -5841,7 +4446,7 @@ type SaveWorkRequest struct {
 
 func (x *SaveWorkRequest) Reset() {
 	*x = SaveWorkRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[75]
+	mi := &file_admin_v1_admin_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5853,7 +4458,7 @@ func (x *SaveWorkRequest) String() string {
 func (*SaveWorkRequest) ProtoMessage() {}
 
 func (x *SaveWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[75]
+	mi := &file_admin_v1_admin_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5866,7 +4471,7 @@ func (x *SaveWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkRequest.ProtoReflect.Descriptor instead.
 func (*SaveWorkRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{75}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SaveWorkRequest) GetMediaType() string {
@@ -5914,7 +4519,7 @@ type EditConflict struct {
 
 func (x *EditConflict) Reset() {
 	*x = EditConflict{}
-	mi := &file_admin_v1_admin_proto_msgTypes[76]
+	mi := &file_admin_v1_admin_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5926,7 +4531,7 @@ func (x *EditConflict) String() string {
 func (*EditConflict) ProtoMessage() {}
 
 func (x *EditConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[76]
+	mi := &file_admin_v1_admin_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5939,7 +4544,7 @@ func (x *EditConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditConflict.ProtoReflect.Descriptor instead.
 func (*EditConflict) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{76}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *EditConflict) GetItems() []*EditConflict_Item {
@@ -5962,7 +4567,7 @@ type SaveOutcome struct {
 
 func (x *SaveOutcome) Reset() {
 	*x = SaveOutcome{}
-	mi := &file_admin_v1_admin_proto_msgTypes[77]
+	mi := &file_admin_v1_admin_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5974,7 +4579,7 @@ func (x *SaveOutcome) String() string {
 func (*SaveOutcome) ProtoMessage() {}
 
 func (x *SaveOutcome) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[77]
+	mi := &file_admin_v1_admin_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5987,7 +4592,7 @@ func (x *SaveOutcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveOutcome.ProtoReflect.Descriptor instead.
 func (*SaveOutcome) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{77}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SaveOutcome) GetChanged() int32 {
@@ -6020,7 +4625,7 @@ type SaveWorkResponse struct {
 
 func (x *SaveWorkResponse) Reset() {
 	*x = SaveWorkResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[78]
+	mi := &file_admin_v1_admin_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6032,7 +4637,7 @@ func (x *SaveWorkResponse) String() string {
 func (*SaveWorkResponse) ProtoMessage() {}
 
 func (x *SaveWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[78]
+	mi := &file_admin_v1_admin_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6045,7 +4650,7 @@ func (x *SaveWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkResponse.ProtoReflect.Descriptor instead.
 func (*SaveWorkResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{78}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SaveWorkResponse) GetOutcome() *SaveOutcome {
@@ -6065,7 +4670,7 @@ type GetBulkFormRequest struct {
 
 func (x *GetBulkFormRequest) Reset() {
 	*x = GetBulkFormRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[79]
+	mi := &file_admin_v1_admin_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6077,7 +4682,7 @@ func (x *GetBulkFormRequest) String() string {
 func (*GetBulkFormRequest) ProtoMessage() {}
 
 func (x *GetBulkFormRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[79]
+	mi := &file_admin_v1_admin_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6090,7 +4695,7 @@ func (x *GetBulkFormRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBulkFormRequest.ProtoReflect.Descriptor instead.
 func (*GetBulkFormRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{79}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GetBulkFormRequest) GetMediaType() string {
@@ -6117,7 +4722,7 @@ type BulkFormField struct {
 
 func (x *BulkFormField) Reset() {
 	*x = BulkFormField{}
-	mi := &file_admin_v1_admin_proto_msgTypes[80]
+	mi := &file_admin_v1_admin_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6129,7 +4734,7 @@ func (x *BulkFormField) String() string {
 func (*BulkFormField) ProtoMessage() {}
 
 func (x *BulkFormField) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[80]
+	mi := &file_admin_v1_admin_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6142,7 +4747,7 @@ func (x *BulkFormField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkFormField.ProtoReflect.Descriptor instead.
 func (*BulkFormField) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{80}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *BulkFormField) GetField() *EditField {
@@ -6173,7 +4778,7 @@ type GetBulkFormResponse struct {
 
 func (x *GetBulkFormResponse) Reset() {
 	*x = GetBulkFormResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[81]
+	mi := &file_admin_v1_admin_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6185,7 +4790,7 @@ func (x *GetBulkFormResponse) String() string {
 func (*GetBulkFormResponse) ProtoMessage() {}
 
 func (x *GetBulkFormResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[81]
+	mi := &file_admin_v1_admin_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6198,7 +4803,7 @@ func (x *GetBulkFormResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBulkFormResponse.ProtoReflect.Descriptor instead.
 func (*GetBulkFormResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{81}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GetBulkFormResponse) GetCount() int32 {
@@ -6257,7 +4862,7 @@ type FillField struct {
 
 func (x *FillField) Reset() {
 	*x = FillField{}
-	mi := &file_admin_v1_admin_proto_msgTypes[82]
+	mi := &file_admin_v1_admin_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6269,7 +4874,7 @@ func (x *FillField) String() string {
 func (*FillField) ProtoMessage() {}
 
 func (x *FillField) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[82]
+	mi := &file_admin_v1_admin_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6282,7 +4887,7 @@ func (x *FillField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FillField.ProtoReflect.Descriptor instead.
 func (*FillField) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{82}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *FillField) GetKey() string {
@@ -6327,7 +4932,7 @@ type SaveWorksRequest struct {
 
 func (x *SaveWorksRequest) Reset() {
 	*x = SaveWorksRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[83]
+	mi := &file_admin_v1_admin_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6339,7 +4944,7 @@ func (x *SaveWorksRequest) String() string {
 func (*SaveWorksRequest) ProtoMessage() {}
 
 func (x *SaveWorksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[83]
+	mi := &file_admin_v1_admin_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6352,7 +4957,7 @@ func (x *SaveWorksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorksRequest.ProtoReflect.Descriptor instead.
 func (*SaveWorksRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{83}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SaveWorksRequest) GetMediaType() string {
@@ -6399,7 +5004,7 @@ type SaveWorksResponse struct {
 
 func (x *SaveWorksResponse) Reset() {
 	*x = SaveWorksResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[84]
+	mi := &file_admin_v1_admin_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6411,7 +5016,7 @@ func (x *SaveWorksResponse) String() string {
 func (*SaveWorksResponse) ProtoMessage() {}
 
 func (x *SaveWorksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[84]
+	mi := &file_admin_v1_admin_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6424,7 +5029,7 @@ func (x *SaveWorksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorksResponse.ProtoReflect.Descriptor instead.
 func (*SaveWorksResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{84}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SaveWorksResponse) GetOutcome() *SaveOutcome {
@@ -6446,7 +5051,7 @@ type AccountWatching struct {
 
 func (x *AccountWatching) Reset() {
 	*x = AccountWatching{}
-	mi := &file_admin_v1_admin_proto_msgTypes[85]
+	mi := &file_admin_v1_admin_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6458,7 +5063,7 @@ func (x *AccountWatching) String() string {
 func (*AccountWatching) ProtoMessage() {}
 
 func (x *AccountWatching) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[85]
+	mi := &file_admin_v1_admin_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6471,7 +5076,7 @@ func (x *AccountWatching) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountWatching.ProtoReflect.Descriptor instead.
 func (*AccountWatching) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{85}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *AccountWatching) GetUserId() string {
@@ -6504,7 +5109,7 @@ type ListAccountWatchingRequest struct {
 
 func (x *ListAccountWatchingRequest) Reset() {
 	*x = ListAccountWatchingRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[86]
+	mi := &file_admin_v1_admin_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6516,7 +5121,7 @@ func (x *ListAccountWatchingRequest) String() string {
 func (*ListAccountWatchingRequest) ProtoMessage() {}
 
 func (x *ListAccountWatchingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[86]
+	mi := &file_admin_v1_admin_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6529,7 +5134,7 @@ func (x *ListAccountWatchingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountWatchingRequest.ProtoReflect.Descriptor instead.
 func (*ListAccountWatchingRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{86}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListAccountWatchingRequest) GetUserIds() []string {
@@ -6550,7 +5155,7 @@ type ListAccountWatchingResponse struct {
 
 func (x *ListAccountWatchingResponse) Reset() {
 	*x = ListAccountWatchingResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[87]
+	mi := &file_admin_v1_admin_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6562,7 +5167,7 @@ func (x *ListAccountWatchingResponse) String() string {
 func (*ListAccountWatchingResponse) ProtoMessage() {}
 
 func (x *ListAccountWatchingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[87]
+	mi := &file_admin_v1_admin_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6575,7 +5180,7 @@ func (x *ListAccountWatchingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAccountWatchingResponse.ProtoReflect.Descriptor instead.
 func (*ListAccountWatchingResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{87}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListAccountWatchingResponse) GetAccounts() []*AccountWatching {
@@ -6608,7 +5213,7 @@ type GetAccountActivityRequest struct {
 
 func (x *GetAccountActivityRequest) Reset() {
 	*x = GetAccountActivityRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[88]
+	mi := &file_admin_v1_admin_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6620,7 +5225,7 @@ func (x *GetAccountActivityRequest) String() string {
 func (*GetAccountActivityRequest) ProtoMessage() {}
 
 func (x *GetAccountActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[88]
+	mi := &file_admin_v1_admin_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6633,7 +5238,7 @@ func (x *GetAccountActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountActivityRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountActivityRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{88}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *GetAccountActivityRequest) GetUserId() string {
@@ -6656,7 +5261,7 @@ type GetAccountActivityResponse struct {
 
 func (x *GetAccountActivityResponse) Reset() {
 	*x = GetAccountActivityResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[89]
+	mi := &file_admin_v1_admin_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6668,7 +5273,7 @@ func (x *GetAccountActivityResponse) String() string {
 func (*GetAccountActivityResponse) ProtoMessage() {}
 
 func (x *GetAccountActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[89]
+	mi := &file_admin_v1_admin_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6681,7 +5286,7 @@ func (x *GetAccountActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountActivityResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountActivityResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{89}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *GetAccountActivityResponse) GetWatching() *AccountWatching {
@@ -6731,7 +5336,7 @@ type CacheGroup struct {
 
 func (x *CacheGroup) Reset() {
 	*x = CacheGroup{}
-	mi := &file_admin_v1_admin_proto_msgTypes[90]
+	mi := &file_admin_v1_admin_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6743,7 +5348,7 @@ func (x *CacheGroup) String() string {
 func (*CacheGroup) ProtoMessage() {}
 
 func (x *CacheGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[90]
+	mi := &file_admin_v1_admin_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6756,7 +5361,7 @@ func (x *CacheGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CacheGroup.ProtoReflect.Descriptor instead.
 func (*CacheGroup) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{90}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *CacheGroup) GetResource() string {
@@ -6788,7 +5393,7 @@ type GetCacheReportRequest struct {
 
 func (x *GetCacheReportRequest) Reset() {
 	*x = GetCacheReportRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[91]
+	mi := &file_admin_v1_admin_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6800,7 +5405,7 @@ func (x *GetCacheReportRequest) String() string {
 func (*GetCacheReportRequest) ProtoMessage() {}
 
 func (x *GetCacheReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[91]
+	mi := &file_admin_v1_admin_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6813,7 +5418,7 @@ func (x *GetCacheReportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCacheReportRequest.ProtoReflect.Descriptor instead.
 func (*GetCacheReportRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{91}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{68}
 }
 
 type GetCacheReportResponse struct {
@@ -6831,7 +5436,7 @@ type GetCacheReportResponse struct {
 
 func (x *GetCacheReportResponse) Reset() {
 	*x = GetCacheReportResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[92]
+	mi := &file_admin_v1_admin_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6843,7 +5448,7 @@ func (x *GetCacheReportResponse) String() string {
 func (*GetCacheReportResponse) ProtoMessage() {}
 
 func (x *GetCacheReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[92]
+	mi := &file_admin_v1_admin_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6856,7 +5461,7 @@ func (x *GetCacheReportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCacheReportResponse.ProtoReflect.Descriptor instead.
 func (*GetCacheReportResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{92}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *GetCacheReportResponse) GetState() CacheState {
@@ -6924,7 +5529,7 @@ type OperationSubject struct {
 
 func (x *OperationSubject) Reset() {
 	*x = OperationSubject{}
-	mi := &file_admin_v1_admin_proto_msgTypes[93]
+	mi := &file_admin_v1_admin_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6936,7 +5541,7 @@ func (x *OperationSubject) String() string {
 func (*OperationSubject) ProtoMessage() {}
 
 func (x *OperationSubject) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[93]
+	mi := &file_admin_v1_admin_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6949,7 +5554,7 @@ func (x *OperationSubject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationSubject.ProtoReflect.Descriptor instead.
 func (*OperationSubject) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{93}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *OperationSubject) GetKind() OperationSubjectKind {
@@ -7006,7 +5611,7 @@ type OperationActor struct {
 
 func (x *OperationActor) Reset() {
 	*x = OperationActor{}
-	mi := &file_admin_v1_admin_proto_msgTypes[94]
+	mi := &file_admin_v1_admin_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7018,7 +5623,7 @@ func (x *OperationActor) String() string {
 func (*OperationActor) ProtoMessage() {}
 
 func (x *OperationActor) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[94]
+	mi := &file_admin_v1_admin_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7031,7 +5636,7 @@ func (x *OperationActor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationActor.ProtoReflect.Descriptor instead.
 func (*OperationActor) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{94}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *OperationActor) GetUserId() string {
@@ -7073,7 +5678,7 @@ type Operation struct {
 
 func (x *Operation) Reset() {
 	*x = Operation{}
-	mi := &file_admin_v1_admin_proto_msgTypes[95]
+	mi := &file_admin_v1_admin_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7085,7 +5690,7 @@ func (x *Operation) String() string {
 func (*Operation) ProtoMessage() {}
 
 func (x *Operation) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[95]
+	mi := &file_admin_v1_admin_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7098,7 +5703,7 @@ func (x *Operation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Operation.ProtoReflect.Descriptor instead.
 func (*Operation) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{95}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *Operation) GetId() string {
@@ -7167,7 +5772,7 @@ type ListOperationsRequest struct {
 
 func (x *ListOperationsRequest) Reset() {
 	*x = ListOperationsRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[96]
+	mi := &file_admin_v1_admin_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7179,7 +5784,7 @@ func (x *ListOperationsRequest) String() string {
 func (*ListOperationsRequest) ProtoMessage() {}
 
 func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[96]
+	mi := &file_admin_v1_admin_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7192,7 +5797,7 @@ func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsRequest.ProtoReflect.Descriptor instead.
 func (*ListOperationsRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{96}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListOperationsRequest) GetKind() OperationKind {
@@ -7221,7 +5826,7 @@ type ListOperationsResponse struct {
 
 func (x *ListOperationsResponse) Reset() {
 	*x = ListOperationsResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[97]
+	mi := &file_admin_v1_admin_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7233,7 +5838,7 @@ func (x *ListOperationsResponse) String() string {
 func (*ListOperationsResponse) ProtoMessage() {}
 
 func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[97]
+	mi := &file_admin_v1_admin_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7246,7 +5851,7 @@ func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsResponse.ProtoReflect.Descriptor instead.
 func (*ListOperationsResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{97}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListOperationsResponse) GetOperations() []*Operation {
@@ -7286,7 +5891,7 @@ type GetOperationRequest struct {
 
 func (x *GetOperationRequest) Reset() {
 	*x = GetOperationRequest{}
-	mi := &file_admin_v1_admin_proto_msgTypes[98]
+	mi := &file_admin_v1_admin_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7298,7 +5903,7 @@ func (x *GetOperationRequest) String() string {
 func (*GetOperationRequest) ProtoMessage() {}
 
 func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[98]
+	mi := &file_admin_v1_admin_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7311,7 +5916,7 @@ func (x *GetOperationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOperationRequest.ProtoReflect.Descriptor instead.
 func (*GetOperationRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{98}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *GetOperationRequest) GetId() string {
@@ -7333,7 +5938,7 @@ type OperationChange struct {
 
 func (x *OperationChange) Reset() {
 	*x = OperationChange{}
-	mi := &file_admin_v1_admin_proto_msgTypes[99]
+	mi := &file_admin_v1_admin_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7345,7 +5950,7 @@ func (x *OperationChange) String() string {
 func (*OperationChange) ProtoMessage() {}
 
 func (x *OperationChange) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[99]
+	mi := &file_admin_v1_admin_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7358,7 +5963,7 @@ func (x *OperationChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationChange.ProtoReflect.Descriptor instead.
 func (*OperationChange) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{99}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *OperationChange) GetLabel() string {
@@ -7392,7 +5997,7 @@ type OperationDetail struct {
 
 func (x *OperationDetail) Reset() {
 	*x = OperationDetail{}
-	mi := &file_admin_v1_admin_proto_msgTypes[100]
+	mi := &file_admin_v1_admin_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7404,7 +6009,7 @@ func (x *OperationDetail) String() string {
 func (*OperationDetail) ProtoMessage() {}
 
 func (x *OperationDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[100]
+	mi := &file_admin_v1_admin_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7417,7 +6022,7 @@ func (x *OperationDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperationDetail.ProtoReflect.Descriptor instead.
 func (*OperationDetail) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{100}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *OperationDetail) GetSubject() *OperationSubject {
@@ -7443,7 +6048,7 @@ type GetOperationResponse struct {
 
 func (x *GetOperationResponse) Reset() {
 	*x = GetOperationResponse{}
-	mi := &file_admin_v1_admin_proto_msgTypes[101]
+	mi := &file_admin_v1_admin_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7455,7 +6060,7 @@ func (x *GetOperationResponse) String() string {
 func (*GetOperationResponse) ProtoMessage() {}
 
 func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[101]
+	mi := &file_admin_v1_admin_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7468,7 +6073,7 @@ func (x *GetOperationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOperationResponse.ProtoReflect.Descriptor instead.
 func (*GetOperationResponse) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{101}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *GetOperationResponse) GetDetails() []*OperationDetail {
@@ -7490,7 +6095,7 @@ type EditConflict_Item struct {
 
 func (x *EditConflict_Item) Reset() {
 	*x = EditConflict_Item{}
-	mi := &file_admin_v1_admin_proto_msgTypes[102]
+	mi := &file_admin_v1_admin_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7502,7 +6107,7 @@ func (x *EditConflict_Item) String() string {
 func (*EditConflict_Item) ProtoMessage() {}
 
 func (x *EditConflict_Item) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_admin_proto_msgTypes[102]
+	mi := &file_admin_v1_admin_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7515,7 +6120,7 @@ func (x *EditConflict_Item) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditConflict_Item.ProtoReflect.Descriptor instead.
 func (*EditConflict_Item) Descriptor() ([]byte, []int) {
-	return file_admin_v1_admin_proto_rawDescGZIP(), []int{76, 0}
+	return file_admin_v1_admin_proto_rawDescGZIP(), []int{53, 0}
 }
 
 func (x *EditConflict_Item) GetKey() string {
@@ -7550,120 +6155,7 @@ var File_admin_v1_admin_proto protoreflect.FileDescriptor
 
 const file_admin_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x14admin/v1/admin.proto\x12\badmin.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa3\x01\n" +
-	"\rMediaTypeStat\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1f\n" +
-	"\vtotal_items\x18\x02 \x01(\x03R\n" +
-	"totalItems\x12$\n" +
-	"\x0eview_count_sum\x18\x03 \x01(\x03R\fviewCountSum\x12,\n" +
-	"\x12favorite_count_sum\x18\x04 \x01(\x03R\x10favoriteCountSum\"8\n" +
-	"\x13GetDashboardRequest\x12!\n" +
-	"\frecent_limit\x18\x01 \x01(\x05R\vrecentLimit\"\xf4\x01\n" +
-	"\x14GetDashboardResponse\x128\n" +
-	"\vmedia_stats\x18\x01 \x03(\v2\x17.admin.v1.MediaTypeStatR\n" +
-	"mediaStats\x12\x1d\n" +
-	"\n" +
-	"user_total\x18\x02 \x01(\x03R\tuserTotal\x12%\n" +
-	"\x0efavorite_total\x18\x03 \x01(\x03R\rfavoriteTotal\x12#\n" +
-	"\rhistory_total\x18\x04 \x01(\x03R\fhistoryTotal\x127\n" +
-	"\frecent_items\x18\x05 \x03(\v2\x14.admin.v1.RecentItemR\vrecentItems\"\x8c\x01\n" +
-	"\n" +
-	"RecentItem\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\x03R\x02id\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x129\n" +
-	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"I\n" +
-	"\x14GetWatchTrendRequest\x12\x12\n" +
-	"\x04days\x18\x01 \x01(\x05R\x04days\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x02 \x01(\tR\tmediaType\"E\n" +
-	"\x15GetWatchTrendResponse\x12,\n" +
-	"\x06points\x18\x01 \x03(\v2\x14.admin.v1.TrendPointR\x06points\"b\n" +
-	"\n" +
-	"TrendPoint\x12\x12\n" +
-	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1d\n" +
-	"\n" +
-	"play_count\x18\x02 \x01(\x03R\tplayCount\x12!\n" +
-	"\factive_users\x18\x03 \x01(\x03R\vactiveUsers\"{\n" +
-	"\x19ListContentRankingRequest\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\x12)\n" +
-	"\x05order\x18\x02 \x01(\x0e2\x13.admin.v1.RankOrderR\x05order\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"H\n" +
-	"\x1aListContentRankingResponse\x12*\n" +
-	"\x05items\x18\x01 \x03(\v2\x14.admin.v1.RankedItemR\x05items\"\xb5\x01\n" +
-	"\n" +
-	"RankedItem\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1b\n" +
-	"\tcover_url\x18\x03 \x01(\tR\bcoverUrl\x12\x1d\n" +
-	"\n" +
-	"view_count\x18\x04 \x01(\x03R\tviewCount\x12%\n" +
-	"\x0efavorite_count\x18\x05 \x01(\x03R\rfavoriteCount\x12\x1e\n" +
-	"\n" +
-	"conversion\x18\x06 \x01(\x01R\n" +
-	"conversion\"3\n" +
-	"\x12ListTagHeatRequest\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\"<\n" +
-	"\x13ListTagHeatResponse\x12%\n" +
-	"\x04tags\x18\x01 \x03(\v2\x11.admin.v1.TagHeatR\x04tags\"\xa7\x01\n" +
-	"\aTagHeat\x12\x15\n" +
-	"\x06tag_id\x18\x01 \x01(\x03R\x05tagId\x12\x19\n" +
-	"\btag_name\x18\x02 \x01(\tR\atagName\x12\x1d\n" +
-	"\n" +
-	"item_count\x18\x03 \x01(\x03R\titemCount\x12,\n" +
-	"\x12watched_item_count\x18\x04 \x01(\x03R\x10watchedItemCount\x12\x1d\n" +
-	"\n" +
-	"play_count\x18\x05 \x01(\x03R\tplayCount\"5\n" +
-	"\x14GetWatchDepthRequest\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\"\xc4\x01\n" +
-	"\x15GetWatchDepthResponse\x122\n" +
-	"\bcoverage\x18\x01 \x03(\v2\x16.admin.v1.CoverageStatR\bcoverage\x128\n" +
-	"\n" +
-	"completion\x18\x02 \x01(\v2\x18.admin.v1.CompletionStatR\n" +
-	"completion\x12=\n" +
-	"\fepisode_drop\x18\x03 \x03(\v2\x1a.admin.v1.EpisodeDropPointR\vepisodeDrop\"s\n" +
-	"\fCoverageStat\x12\x1d\n" +
-	"\n" +
-	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1f\n" +
-	"\vtotal_items\x18\x02 \x01(\x03R\n" +
-	"totalItems\x12#\n" +
-	"\rwatched_items\x18\x03 \x01(\x03R\fwatchedItems\"l\n" +
-	"\x0eCompletionStat\x12\x1c\n" +
-	"\tcompleted\x18\x01 \x01(\x03R\tcompleted\x12\x1d\n" +
-	"\n" +
-	"above_half\x18\x02 \x01(\x03R\taboveHalf\x12\x1d\n" +
-	"\n" +
-	"below_half\x18\x03 \x01(\x03R\tbelowHalf\"K\n" +
-	"\x10EpisodeDropPoint\x12\x18\n" +
-	"\aepisode\x18\x01 \x01(\x05R\aepisode\x12\x1d\n" +
-	"\n" +
-	"play_count\x18\x02 \x01(\x03R\tplayCount\"\x19\n" +
-	"\x17ListUserActivityRequest\"H\n" +
-	"\x18ListUserActivityResponse\x12,\n" +
-	"\x05users\x18\x01 \x03(\v2\x16.admin.v1.UserActivityR\x05users\"\xec\x02\n" +
-	"\fUserActivity\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
-	"\busername\x18\x02 \x01(\tR\busername\x12 \n" +
-	"\vpermissions\x18\x03 \x03(\tR\vpermissions\x12\x16\n" +
-	"\x06status\x18\x04 \x01(\tR\x06status\x12>\n" +
-	"\rlast_login_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vlastLoginAt\x12\x1f\n" +
-	"\vlogin_count\x18\x06 \x01(\x03R\n" +
-	"loginCount\x12#\n" +
-	"\rhistory_count\x18\a \x01(\x03R\fhistoryCount\x12%\n" +
-	"\x0efavorite_count\x18\b \x01(\x03R\rfavoriteCount\x12@\n" +
-	"\x0elast_played_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\flastPlayedAt\"\x17\n" +
-	"\x15GetCacheStatusRequest\"\xac\x01\n" +
-	"\x16GetCacheStatusResponse\x12\x1c\n" +
-	"\tavailable\x18\x01 \x01(\bR\tavailable\x12&\n" +
-	"\x0fmedia_key_count\x18\x02 \x01(\x03R\rmediaKeyCount\x12#\n" +
-	"\rkeyspace_hits\x18\x03 \x01(\x03R\fkeyspaceHits\x12'\n" +
-	"\x0fkeyspace_misses\x18\x04 \x01(\x03R\x0ekeyspaceMisses\"4\n" +
+	"\x14admin/v1/admin.proto\x12\badmin.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"4\n" +
 	"\x16PurgeMediaCacheRequest\x12\x1a\n" +
 	"\bresource\x18\x01 \x01(\tR\bresource\"X\n" +
 	"\x17PurgeMediaCacheResponse\x12!\n" +
@@ -8139,12 +6631,7 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\asubject\x18\x01 \x01(\v2\x1a.admin.v1.OperationSubjectR\asubject\x123\n" +
 	"\achanges\x18\x02 \x03(\v2\x19.admin.v1.OperationChangeR\achanges\"K\n" +
 	"\x14GetOperationResponse\x123\n" +
-	"\adetails\x18\x01 \x03(\v2\x19.admin.v1.OperationDetailR\adetails*p\n" +
-	"\tRankOrder\x12\x1a\n" +
-	"\x16RANK_ORDER_UNSPECIFIED\x10\x00\x12\x13\n" +
-	"\x0fRANK_ORDER_VIEW\x10\x01\x12\x17\n" +
-	"\x13RANK_ORDER_FAVORITE\x10\x02\x12\x19\n" +
-	"\x15RANK_ORDER_CONVERSION\x10\x03*\xa3\x01\n" +
+	"\adetails\x18\x01 \x03(\v2\x19.admin.v1.OperationDetailR\adetails*\xa3\x01\n" +
 	"\rMetadataField\x12\x1e\n" +
 	"\x1aMETADATA_FIELD_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13METADATA_FIELD_TAGS\x10\x01\x12\x1e\n" +
@@ -8209,15 +6696,8 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\x1bOPERATION_SUBJECT_KIND_WORK\x10\x01\x12\"\n" +
 	"\x1eOPERATION_SUBJECT_KIND_ACCOUNT\x10\x02\x12\"\n" +
 	"\x1eOPERATION_SUBJECT_KIND_ADDRESS\x10\x03\x12 \n" +
-	"\x1cOPERATION_SUBJECT_KIND_CACHE\x10\x042\xcf\x11\n" +
-	"\fAdminService\x12M\n" +
-	"\fGetDashboard\x12\x1d.admin.v1.GetDashboardRequest\x1a\x1e.admin.v1.GetDashboardResponse\x12P\n" +
-	"\rGetWatchTrend\x12\x1e.admin.v1.GetWatchTrendRequest\x1a\x1f.admin.v1.GetWatchTrendResponse\x12_\n" +
-	"\x12ListContentRanking\x12#.admin.v1.ListContentRankingRequest\x1a$.admin.v1.ListContentRankingResponse\x12J\n" +
-	"\vListTagHeat\x12\x1c.admin.v1.ListTagHeatRequest\x1a\x1d.admin.v1.ListTagHeatResponse\x12P\n" +
-	"\rGetWatchDepth\x12\x1e.admin.v1.GetWatchDepthRequest\x1a\x1f.admin.v1.GetWatchDepthResponse\x12Y\n" +
-	"\x10ListUserActivity\x12!.admin.v1.ListUserActivityRequest\x1a\".admin.v1.ListUserActivityResponse\x12S\n" +
-	"\x0eGetCacheStatus\x12\x1f.admin.v1.GetCacheStatusRequest\x1a .admin.v1.GetCacheStatusResponse\x12V\n" +
+	"\x1cOPERATION_SUBJECT_KIND_CACHE\x10\x042\xff\f\n" +
+	"\fAdminService\x12V\n" +
 	"\x0fPurgeMediaCache\x12 .admin.v1.PurgeMediaCacheRequest\x1a!.admin.v1.PurgeMediaCacheResponse\x12J\n" +
 	"\vGetOverview\x12\x1c.admin.v1.GetOverviewRequest\x1a\x1d.admin.v1.GetOverviewResponse\x12S\n" +
 	"\x0eGetWatchReport\x12\x1f.admin.v1.GetWatchReportRequest\x1a .admin.v1.GetWatchReportResponse\x12V\n" +
@@ -8253,290 +6733,239 @@ func file_admin_v1_admin_proto_rawDescGZIP() []byte {
 	return file_admin_v1_admin_proto_rawDescData
 }
 
-var file_admin_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 103)
+var file_admin_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_admin_v1_admin_proto_goTypes = []any{
-	(RankOrder)(0),                       // 0: admin.v1.RankOrder
-	(MetadataField)(0),                   // 1: admin.v1.MetadataField
-	(WorkSort)(0),                        // 2: admin.v1.WorkSort
-	(QualityMark)(0),                     // 3: admin.v1.QualityMark
-	(LowReason)(0),                       // 4: admin.v1.LowReason
-	(QualityState)(0),                    // 5: admin.v1.QualityState
-	(QualitySort)(0),                     // 6: admin.v1.QualitySort
-	(FieldKind)(0),                       // 7: admin.v1.FieldKind
-	(CacheState)(0),                      // 8: admin.v1.CacheState
-	(OperationKind)(0),                   // 9: admin.v1.OperationKind
-	(OperationSubjectKind)(0),            // 10: admin.v1.OperationSubjectKind
-	(*MediaTypeStat)(nil),                // 11: admin.v1.MediaTypeStat
-	(*GetDashboardRequest)(nil),          // 12: admin.v1.GetDashboardRequest
-	(*GetDashboardResponse)(nil),         // 13: admin.v1.GetDashboardResponse
-	(*RecentItem)(nil),                   // 14: admin.v1.RecentItem
-	(*GetWatchTrendRequest)(nil),         // 15: admin.v1.GetWatchTrendRequest
-	(*GetWatchTrendResponse)(nil),        // 16: admin.v1.GetWatchTrendResponse
-	(*TrendPoint)(nil),                   // 17: admin.v1.TrendPoint
-	(*ListContentRankingRequest)(nil),    // 18: admin.v1.ListContentRankingRequest
-	(*ListContentRankingResponse)(nil),   // 19: admin.v1.ListContentRankingResponse
-	(*RankedItem)(nil),                   // 20: admin.v1.RankedItem
-	(*ListTagHeatRequest)(nil),           // 21: admin.v1.ListTagHeatRequest
-	(*ListTagHeatResponse)(nil),          // 22: admin.v1.ListTagHeatResponse
-	(*TagHeat)(nil),                      // 23: admin.v1.TagHeat
-	(*GetWatchDepthRequest)(nil),         // 24: admin.v1.GetWatchDepthRequest
-	(*GetWatchDepthResponse)(nil),        // 25: admin.v1.GetWatchDepthResponse
-	(*CoverageStat)(nil),                 // 26: admin.v1.CoverageStat
-	(*CompletionStat)(nil),               // 27: admin.v1.CompletionStat
-	(*EpisodeDropPoint)(nil),             // 28: admin.v1.EpisodeDropPoint
-	(*ListUserActivityRequest)(nil),      // 29: admin.v1.ListUserActivityRequest
-	(*ListUserActivityResponse)(nil),     // 30: admin.v1.ListUserActivityResponse
-	(*UserActivity)(nil),                 // 31: admin.v1.UserActivity
-	(*GetCacheStatusRequest)(nil),        // 32: admin.v1.GetCacheStatusRequest
-	(*GetCacheStatusResponse)(nil),       // 33: admin.v1.GetCacheStatusResponse
-	(*PurgeMediaCacheRequest)(nil),       // 34: admin.v1.PurgeMediaCacheRequest
-	(*PurgeMediaCacheResponse)(nil),      // 35: admin.v1.PurgeMediaCacheResponse
-	(*TypeSeconds)(nil),                  // 36: admin.v1.TypeSeconds
-	(*TypeCount)(nil),                    // 37: admin.v1.TypeCount
-	(*WatchDay)(nil),                     // 38: admin.v1.WatchDay
-	(*WatchedWork)(nil),                  // 39: admin.v1.WatchedWork
-	(*AddedWork)(nil),                    // 40: admin.v1.AddedWork
-	(*LibraryType)(nil),                  // 41: admin.v1.LibraryType
-	(*WorkTally)(nil),                    // 42: admin.v1.WorkTally
-	(*MetadataGap)(nil),                  // 43: admin.v1.MetadataGap
-	(*GetOverviewRequest)(nil),           // 44: admin.v1.GetOverviewRequest
-	(*GetOverviewResponse)(nil),          // 45: admin.v1.GetOverviewResponse
-	(*WatchHour)(nil),                    // 46: admin.v1.WatchHour
-	(*CompletionByType)(nil),             // 47: admin.v1.CompletionByType
-	(*GetWatchReportRequest)(nil),        // 48: admin.v1.GetWatchReportRequest
-	(*GetWatchReportResponse)(nil),       // 49: admin.v1.GetWatchReportResponse
-	(*GetConsoleShellRequest)(nil),       // 50: admin.v1.GetConsoleShellRequest
-	(*GetConsoleShellResponse)(nil),      // 51: admin.v1.GetConsoleShellResponse
-	(*Work)(nil),                         // 52: admin.v1.Work
-	(*Tag)(nil),                          // 53: admin.v1.Tag
-	(*ListWorksRequest)(nil),             // 54: admin.v1.ListWorksRequest
-	(*ListWorksResponse)(nil),            // 55: admin.v1.ListWorksResponse
-	(*ListWorkSelectionRequest)(nil),     // 56: admin.v1.ListWorkSelectionRequest
-	(*ListWorkSelectionResponse)(nil),    // 57: admin.v1.ListWorkSelectionResponse
-	(*WorkFact)(nil),                     // 58: admin.v1.WorkFact
-	(*WorkWatch)(nil),                    // 59: admin.v1.WorkWatch
-	(*GetWorkRequest)(nil),               // 60: admin.v1.GetWorkRequest
-	(*GetWorkResponse)(nil),              // 61: admin.v1.GetWorkResponse
-	(*GetTagLibraryRequest)(nil),         // 62: admin.v1.GetTagLibraryRequest
-	(*TagUsage)(nil),                     // 63: admin.v1.TagUsage
-	(*GetTagLibraryResponse)(nil),        // 64: admin.v1.GetTagLibraryResponse
-	(*WorkQuality)(nil),                  // 65: admin.v1.WorkQuality
-	(*QualityFilter)(nil),                // 66: admin.v1.QualityFilter
-	(*ListQualityRequest)(nil),           // 67: admin.v1.ListQualityRequest
-	(*QualityListItem)(nil),              // 68: admin.v1.QualityListItem
-	(*QualityTypeStat)(nil),              // 69: admin.v1.QualityTypeStat
-	(*QualityStateCounts)(nil),           // 70: admin.v1.QualityStateCounts
-	(*BitrateLine)(nil),                  // 71: admin.v1.BitrateLine
-	(*ListQualityResponse)(nil),          // 72: admin.v1.ListQualityResponse
-	(*ListQualitySelectionRequest)(nil),  // 73: admin.v1.ListQualitySelectionRequest
-	(*QualitySelectionItem)(nil),         // 74: admin.v1.QualitySelectionItem
-	(*ListQualitySelectionResponse)(nil), // 75: admin.v1.ListQualitySelectionResponse
-	(*WorkRef)(nil),                      // 76: admin.v1.WorkRef
-	(*SetQualityMarksRequest)(nil),       // 77: admin.v1.SetQualityMarksRequest
-	(*SetQualityMarksResponse)(nil),      // 78: admin.v1.SetQualityMarksResponse
-	(*FieldOption)(nil),                  // 79: admin.v1.FieldOption
-	(*EditField)(nil),                    // 80: admin.v1.EditField
-	(*WorkFormField)(nil),                // 81: admin.v1.WorkFormField
-	(*EditTag)(nil),                      // 82: admin.v1.EditTag
-	(*GetWorkFormRequest)(nil),           // 83: admin.v1.GetWorkFormRequest
-	(*GetWorkFormResponse)(nil),          // 84: admin.v1.GetWorkFormResponse
-	(*FieldChange)(nil),                  // 85: admin.v1.FieldChange
-	(*SaveWorkRequest)(nil),              // 86: admin.v1.SaveWorkRequest
-	(*EditConflict)(nil),                 // 87: admin.v1.EditConflict
-	(*SaveOutcome)(nil),                  // 88: admin.v1.SaveOutcome
-	(*SaveWorkResponse)(nil),             // 89: admin.v1.SaveWorkResponse
-	(*GetBulkFormRequest)(nil),           // 90: admin.v1.GetBulkFormRequest
-	(*BulkFormField)(nil),                // 91: admin.v1.BulkFormField
-	(*GetBulkFormResponse)(nil),          // 92: admin.v1.GetBulkFormResponse
-	(*FillField)(nil),                    // 93: admin.v1.FillField
-	(*SaveWorksRequest)(nil),             // 94: admin.v1.SaveWorksRequest
-	(*SaveWorksResponse)(nil),            // 95: admin.v1.SaveWorksResponse
-	(*AccountWatching)(nil),              // 96: admin.v1.AccountWatching
-	(*ListAccountWatchingRequest)(nil),   // 97: admin.v1.ListAccountWatchingRequest
-	(*ListAccountWatchingResponse)(nil),  // 98: admin.v1.ListAccountWatchingResponse
-	(*GetAccountActivityRequest)(nil),    // 99: admin.v1.GetAccountActivityRequest
-	(*GetAccountActivityResponse)(nil),   // 100: admin.v1.GetAccountActivityResponse
-	(*CacheGroup)(nil),                   // 101: admin.v1.CacheGroup
-	(*GetCacheReportRequest)(nil),        // 102: admin.v1.GetCacheReportRequest
-	(*GetCacheReportResponse)(nil),       // 103: admin.v1.GetCacheReportResponse
-	(*OperationSubject)(nil),             // 104: admin.v1.OperationSubject
-	(*OperationActor)(nil),               // 105: admin.v1.OperationActor
-	(*Operation)(nil),                    // 106: admin.v1.Operation
-	(*ListOperationsRequest)(nil),        // 107: admin.v1.ListOperationsRequest
-	(*ListOperationsResponse)(nil),       // 108: admin.v1.ListOperationsResponse
-	(*GetOperationRequest)(nil),          // 109: admin.v1.GetOperationRequest
-	(*OperationChange)(nil),              // 110: admin.v1.OperationChange
-	(*OperationDetail)(nil),              // 111: admin.v1.OperationDetail
-	(*GetOperationResponse)(nil),         // 112: admin.v1.GetOperationResponse
-	(*EditConflict_Item)(nil),            // 113: admin.v1.EditConflict.Item
-	(*timestamppb.Timestamp)(nil),        // 114: google.protobuf.Timestamp
+	(MetadataField)(0),                   // 0: admin.v1.MetadataField
+	(WorkSort)(0),                        // 1: admin.v1.WorkSort
+	(QualityMark)(0),                     // 2: admin.v1.QualityMark
+	(LowReason)(0),                       // 3: admin.v1.LowReason
+	(QualityState)(0),                    // 4: admin.v1.QualityState
+	(QualitySort)(0),                     // 5: admin.v1.QualitySort
+	(FieldKind)(0),                       // 6: admin.v1.FieldKind
+	(CacheState)(0),                      // 7: admin.v1.CacheState
+	(OperationKind)(0),                   // 8: admin.v1.OperationKind
+	(OperationSubjectKind)(0),            // 9: admin.v1.OperationSubjectKind
+	(*PurgeMediaCacheRequest)(nil),       // 10: admin.v1.PurgeMediaCacheRequest
+	(*PurgeMediaCacheResponse)(nil),      // 11: admin.v1.PurgeMediaCacheResponse
+	(*TypeSeconds)(nil),                  // 12: admin.v1.TypeSeconds
+	(*TypeCount)(nil),                    // 13: admin.v1.TypeCount
+	(*WatchDay)(nil),                     // 14: admin.v1.WatchDay
+	(*WatchedWork)(nil),                  // 15: admin.v1.WatchedWork
+	(*AddedWork)(nil),                    // 16: admin.v1.AddedWork
+	(*LibraryType)(nil),                  // 17: admin.v1.LibraryType
+	(*WorkTally)(nil),                    // 18: admin.v1.WorkTally
+	(*MetadataGap)(nil),                  // 19: admin.v1.MetadataGap
+	(*GetOverviewRequest)(nil),           // 20: admin.v1.GetOverviewRequest
+	(*GetOverviewResponse)(nil),          // 21: admin.v1.GetOverviewResponse
+	(*WatchHour)(nil),                    // 22: admin.v1.WatchHour
+	(*CompletionByType)(nil),             // 23: admin.v1.CompletionByType
+	(*GetWatchReportRequest)(nil),        // 24: admin.v1.GetWatchReportRequest
+	(*GetWatchReportResponse)(nil),       // 25: admin.v1.GetWatchReportResponse
+	(*GetConsoleShellRequest)(nil),       // 26: admin.v1.GetConsoleShellRequest
+	(*GetConsoleShellResponse)(nil),      // 27: admin.v1.GetConsoleShellResponse
+	(*Work)(nil),                         // 28: admin.v1.Work
+	(*Tag)(nil),                          // 29: admin.v1.Tag
+	(*ListWorksRequest)(nil),             // 30: admin.v1.ListWorksRequest
+	(*ListWorksResponse)(nil),            // 31: admin.v1.ListWorksResponse
+	(*ListWorkSelectionRequest)(nil),     // 32: admin.v1.ListWorkSelectionRequest
+	(*ListWorkSelectionResponse)(nil),    // 33: admin.v1.ListWorkSelectionResponse
+	(*WorkFact)(nil),                     // 34: admin.v1.WorkFact
+	(*WorkWatch)(nil),                    // 35: admin.v1.WorkWatch
+	(*GetWorkRequest)(nil),               // 36: admin.v1.GetWorkRequest
+	(*GetWorkResponse)(nil),              // 37: admin.v1.GetWorkResponse
+	(*GetTagLibraryRequest)(nil),         // 38: admin.v1.GetTagLibraryRequest
+	(*TagUsage)(nil),                     // 39: admin.v1.TagUsage
+	(*GetTagLibraryResponse)(nil),        // 40: admin.v1.GetTagLibraryResponse
+	(*WorkQuality)(nil),                  // 41: admin.v1.WorkQuality
+	(*QualityFilter)(nil),                // 42: admin.v1.QualityFilter
+	(*ListQualityRequest)(nil),           // 43: admin.v1.ListQualityRequest
+	(*QualityListItem)(nil),              // 44: admin.v1.QualityListItem
+	(*QualityTypeStat)(nil),              // 45: admin.v1.QualityTypeStat
+	(*QualityStateCounts)(nil),           // 46: admin.v1.QualityStateCounts
+	(*BitrateLine)(nil),                  // 47: admin.v1.BitrateLine
+	(*ListQualityResponse)(nil),          // 48: admin.v1.ListQualityResponse
+	(*ListQualitySelectionRequest)(nil),  // 49: admin.v1.ListQualitySelectionRequest
+	(*QualitySelectionItem)(nil),         // 50: admin.v1.QualitySelectionItem
+	(*ListQualitySelectionResponse)(nil), // 51: admin.v1.ListQualitySelectionResponse
+	(*WorkRef)(nil),                      // 52: admin.v1.WorkRef
+	(*SetQualityMarksRequest)(nil),       // 53: admin.v1.SetQualityMarksRequest
+	(*SetQualityMarksResponse)(nil),      // 54: admin.v1.SetQualityMarksResponse
+	(*FieldOption)(nil),                  // 55: admin.v1.FieldOption
+	(*EditField)(nil),                    // 56: admin.v1.EditField
+	(*WorkFormField)(nil),                // 57: admin.v1.WorkFormField
+	(*EditTag)(nil),                      // 58: admin.v1.EditTag
+	(*GetWorkFormRequest)(nil),           // 59: admin.v1.GetWorkFormRequest
+	(*GetWorkFormResponse)(nil),          // 60: admin.v1.GetWorkFormResponse
+	(*FieldChange)(nil),                  // 61: admin.v1.FieldChange
+	(*SaveWorkRequest)(nil),              // 62: admin.v1.SaveWorkRequest
+	(*EditConflict)(nil),                 // 63: admin.v1.EditConflict
+	(*SaveOutcome)(nil),                  // 64: admin.v1.SaveOutcome
+	(*SaveWorkResponse)(nil),             // 65: admin.v1.SaveWorkResponse
+	(*GetBulkFormRequest)(nil),           // 66: admin.v1.GetBulkFormRequest
+	(*BulkFormField)(nil),                // 67: admin.v1.BulkFormField
+	(*GetBulkFormResponse)(nil),          // 68: admin.v1.GetBulkFormResponse
+	(*FillField)(nil),                    // 69: admin.v1.FillField
+	(*SaveWorksRequest)(nil),             // 70: admin.v1.SaveWorksRequest
+	(*SaveWorksResponse)(nil),            // 71: admin.v1.SaveWorksResponse
+	(*AccountWatching)(nil),              // 72: admin.v1.AccountWatching
+	(*ListAccountWatchingRequest)(nil),   // 73: admin.v1.ListAccountWatchingRequest
+	(*ListAccountWatchingResponse)(nil),  // 74: admin.v1.ListAccountWatchingResponse
+	(*GetAccountActivityRequest)(nil),    // 75: admin.v1.GetAccountActivityRequest
+	(*GetAccountActivityResponse)(nil),   // 76: admin.v1.GetAccountActivityResponse
+	(*CacheGroup)(nil),                   // 77: admin.v1.CacheGroup
+	(*GetCacheReportRequest)(nil),        // 78: admin.v1.GetCacheReportRequest
+	(*GetCacheReportResponse)(nil),       // 79: admin.v1.GetCacheReportResponse
+	(*OperationSubject)(nil),             // 80: admin.v1.OperationSubject
+	(*OperationActor)(nil),               // 81: admin.v1.OperationActor
+	(*Operation)(nil),                    // 82: admin.v1.Operation
+	(*ListOperationsRequest)(nil),        // 83: admin.v1.ListOperationsRequest
+	(*ListOperationsResponse)(nil),       // 84: admin.v1.ListOperationsResponse
+	(*GetOperationRequest)(nil),          // 85: admin.v1.GetOperationRequest
+	(*OperationChange)(nil),              // 86: admin.v1.OperationChange
+	(*OperationDetail)(nil),              // 87: admin.v1.OperationDetail
+	(*GetOperationResponse)(nil),         // 88: admin.v1.GetOperationResponse
+	(*EditConflict_Item)(nil),            // 89: admin.v1.EditConflict.Item
+	(*timestamppb.Timestamp)(nil),        // 90: google.protobuf.Timestamp
 }
 var file_admin_v1_admin_proto_depIdxs = []int32{
-	11,  // 0: admin.v1.GetDashboardResponse.media_stats:type_name -> admin.v1.MediaTypeStat
-	14,  // 1: admin.v1.GetDashboardResponse.recent_items:type_name -> admin.v1.RecentItem
-	114, // 2: admin.v1.RecentItem.created_at:type_name -> google.protobuf.Timestamp
-	17,  // 3: admin.v1.GetWatchTrendResponse.points:type_name -> admin.v1.TrendPoint
-	0,   // 4: admin.v1.ListContentRankingRequest.order:type_name -> admin.v1.RankOrder
-	20,  // 5: admin.v1.ListContentRankingResponse.items:type_name -> admin.v1.RankedItem
-	23,  // 6: admin.v1.ListTagHeatResponse.tags:type_name -> admin.v1.TagHeat
-	26,  // 7: admin.v1.GetWatchDepthResponse.coverage:type_name -> admin.v1.CoverageStat
-	27,  // 8: admin.v1.GetWatchDepthResponse.completion:type_name -> admin.v1.CompletionStat
-	28,  // 9: admin.v1.GetWatchDepthResponse.episode_drop:type_name -> admin.v1.EpisodeDropPoint
-	31,  // 10: admin.v1.ListUserActivityResponse.users:type_name -> admin.v1.UserActivity
-	114, // 11: admin.v1.UserActivity.last_login_at:type_name -> google.protobuf.Timestamp
-	114, // 12: admin.v1.UserActivity.last_played_at:type_name -> google.protobuf.Timestamp
-	36,  // 13: admin.v1.WatchDay.by_type:type_name -> admin.v1.TypeSeconds
-	114, // 14: admin.v1.WatchedWork.last_started_at:type_name -> google.protobuf.Timestamp
-	114, // 15: admin.v1.AddedWork.added_at:type_name -> google.protobuf.Timestamp
-	114, // 16: admin.v1.LibraryType.latest_added_at:type_name -> google.protobuf.Timestamp
-	37,  // 17: admin.v1.WorkTally.by_type:type_name -> admin.v1.TypeCount
-	1,   // 18: admin.v1.MetadataGap.field:type_name -> admin.v1.MetadataField
-	37,  // 19: admin.v1.MetadataGap.by_type:type_name -> admin.v1.TypeCount
-	114, // 20: admin.v1.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
-	38,  // 21: admin.v1.GetOverviewResponse.days:type_name -> admin.v1.WatchDay
-	43,  // 22: admin.v1.GetOverviewResponse.gaps:type_name -> admin.v1.MetadataGap
-	39,  // 23: admin.v1.GetOverviewResponse.recent_watches:type_name -> admin.v1.WatchedWork
-	40,  // 24: admin.v1.GetOverviewResponse.recent_additions:type_name -> admin.v1.AddedWork
-	41,  // 25: admin.v1.GetOverviewResponse.library:type_name -> admin.v1.LibraryType
-	42,  // 26: admin.v1.GetOverviewResponse.short_works:type_name -> admin.v1.WorkTally
-	42,  // 27: admin.v1.GetOverviewResponse.low_quality_works:type_name -> admin.v1.WorkTally
-	114, // 28: admin.v1.GetWatchReportResponse.generated_at:type_name -> google.protobuf.Timestamp
-	38,  // 29: admin.v1.GetWatchReportResponse.trend:type_name -> admin.v1.WatchDay
-	46,  // 30: admin.v1.GetWatchReportResponse.hours:type_name -> admin.v1.WatchHour
-	47,  // 31: admin.v1.GetWatchReportResponse.completion:type_name -> admin.v1.CompletionByType
-	39,  // 32: admin.v1.GetWatchReportResponse.recent_watches:type_name -> admin.v1.WatchedWork
-	41,  // 33: admin.v1.GetWatchReportResponse.library:type_name -> admin.v1.LibraryType
-	1,   // 34: admin.v1.Work.missing:type_name -> admin.v1.MetadataField
-	114, // 35: admin.v1.Work.last_watched_at:type_name -> google.protobuf.Timestamp
-	114, // 36: admin.v1.Work.added_at:type_name -> google.protobuf.Timestamp
-	1,   // 37: admin.v1.ListWorksRequest.missing:type_name -> admin.v1.MetadataField
-	2,   // 38: admin.v1.ListWorksRequest.sort:type_name -> admin.v1.WorkSort
-	114, // 39: admin.v1.ListWorksResponse.generated_at:type_name -> google.protobuf.Timestamp
-	52,  // 40: admin.v1.ListWorksResponse.works:type_name -> admin.v1.Work
-	37,  // 41: admin.v1.ListWorksResponse.type_counts:type_name -> admin.v1.TypeCount
-	53,  // 42: admin.v1.ListWorksResponse.tag:type_name -> admin.v1.Tag
-	54,  // 43: admin.v1.ListWorkSelectionRequest.filter:type_name -> admin.v1.ListWorksRequest
-	76,  // 44: admin.v1.ListWorkSelectionResponse.items:type_name -> admin.v1.WorkRef
-	114, // 45: admin.v1.WorkWatch.last_started_at:type_name -> google.protobuf.Timestamp
-	114, // 46: admin.v1.GetWorkResponse.generated_at:type_name -> google.protobuf.Timestamp
-	52,  // 47: admin.v1.GetWorkResponse.work:type_name -> admin.v1.Work
-	53,  // 48: admin.v1.GetWorkResponse.tags:type_name -> admin.v1.Tag
-	58,  // 49: admin.v1.GetWorkResponse.facts:type_name -> admin.v1.WorkFact
-	59,  // 50: admin.v1.GetWorkResponse.recent_watches:type_name -> admin.v1.WorkWatch
-	65,  // 51: admin.v1.GetWorkResponse.quality:type_name -> admin.v1.WorkQuality
-	63,  // 52: admin.v1.GetTagLibraryResponse.tags:type_name -> admin.v1.TagUsage
-	4,   // 53: admin.v1.WorkQuality.low_reason:type_name -> admin.v1.LowReason
-	3,   // 54: admin.v1.WorkQuality.mark:type_name -> admin.v1.QualityMark
-	5,   // 55: admin.v1.QualityFilter.state:type_name -> admin.v1.QualityState
-	4,   // 56: admin.v1.QualityFilter.low_reason:type_name -> admin.v1.LowReason
-	6,   // 57: admin.v1.QualityFilter.sort:type_name -> admin.v1.QualitySort
-	66,  // 58: admin.v1.ListQualityRequest.filter:type_name -> admin.v1.QualityFilter
-	52,  // 59: admin.v1.QualityListItem.work:type_name -> admin.v1.Work
-	65,  // 60: admin.v1.QualityListItem.quality:type_name -> admin.v1.WorkQuality
-	114, // 61: admin.v1.ListQualityResponse.generated_at:type_name -> google.protobuf.Timestamp
-	114, // 62: admin.v1.ListQualityResponse.measured_at:type_name -> google.protobuf.Timestamp
-	68,  // 63: admin.v1.ListQualityResponse.works:type_name -> admin.v1.QualityListItem
-	69,  // 64: admin.v1.ListQualityResponse.overall:type_name -> admin.v1.QualityTypeStat
-	69,  // 65: admin.v1.ListQualityResponse.types:type_name -> admin.v1.QualityTypeStat
-	70,  // 66: admin.v1.ListQualityResponse.counts:type_name -> admin.v1.QualityStateCounts
-	71,  // 67: admin.v1.ListQualityResponse.bitrate_line:type_name -> admin.v1.BitrateLine
-	66,  // 68: admin.v1.ListQualitySelectionRequest.filter:type_name -> admin.v1.QualityFilter
-	74,  // 69: admin.v1.ListQualitySelectionResponse.items:type_name -> admin.v1.QualitySelectionItem
-	3,   // 70: admin.v1.SetQualityMarksRequest.mark:type_name -> admin.v1.QualityMark
-	76,  // 71: admin.v1.SetQualityMarksRequest.works:type_name -> admin.v1.WorkRef
-	7,   // 72: admin.v1.EditField.kind:type_name -> admin.v1.FieldKind
-	79,  // 73: admin.v1.EditField.options:type_name -> admin.v1.FieldOption
-	80,  // 74: admin.v1.WorkFormField.field:type_name -> admin.v1.EditField
-	52,  // 75: admin.v1.GetWorkFormResponse.work:type_name -> admin.v1.Work
-	81,  // 76: admin.v1.GetWorkFormResponse.fields:type_name -> admin.v1.WorkFormField
-	82,  // 77: admin.v1.GetWorkFormResponse.tags:type_name -> admin.v1.EditTag
-	85,  // 78: admin.v1.SaveWorkRequest.changes:type_name -> admin.v1.FieldChange
-	113, // 79: admin.v1.EditConflict.items:type_name -> admin.v1.EditConflict.Item
-	88,  // 80: admin.v1.SaveWorkResponse.outcome:type_name -> admin.v1.SaveOutcome
-	80,  // 81: admin.v1.BulkFormField.field:type_name -> admin.v1.EditField
-	52,  // 82: admin.v1.GetBulkFormResponse.samples:type_name -> admin.v1.Work
-	91,  // 83: admin.v1.GetBulkFormResponse.fields:type_name -> admin.v1.BulkFormField
-	82,  // 84: admin.v1.GetBulkFormResponse.tags:type_name -> admin.v1.EditTag
-	93,  // 85: admin.v1.SaveWorksRequest.fill:type_name -> admin.v1.FillField
-	88,  // 86: admin.v1.SaveWorksResponse.outcome:type_name -> admin.v1.SaveOutcome
-	114, // 87: admin.v1.AccountWatching.last_watched_at:type_name -> google.protobuf.Timestamp
-	96,  // 88: admin.v1.ListAccountWatchingResponse.accounts:type_name -> admin.v1.AccountWatching
-	96,  // 89: admin.v1.GetAccountActivityResponse.watching:type_name -> admin.v1.AccountWatching
-	39,  // 90: admin.v1.GetAccountActivityResponse.recent_watches:type_name -> admin.v1.WatchedWork
-	114, // 91: admin.v1.CacheGroup.latest_added_at:type_name -> google.protobuf.Timestamp
-	8,   // 92: admin.v1.GetCacheReportResponse.state:type_name -> admin.v1.CacheState
-	101, // 93: admin.v1.GetCacheReportResponse.groups:type_name -> admin.v1.CacheGroup
-	114, // 94: admin.v1.GetCacheReportResponse.generated_at:type_name -> google.protobuf.Timestamp
-	10,  // 95: admin.v1.OperationSubject.kind:type_name -> admin.v1.OperationSubjectKind
-	9,   // 96: admin.v1.Operation.kind:type_name -> admin.v1.OperationKind
-	105, // 97: admin.v1.Operation.actor:type_name -> admin.v1.OperationActor
-	114, // 98: admin.v1.Operation.at:type_name -> google.protobuf.Timestamp
-	104, // 99: admin.v1.Operation.subjects:type_name -> admin.v1.OperationSubject
-	9,   // 100: admin.v1.ListOperationsRequest.kind:type_name -> admin.v1.OperationKind
-	106, // 101: admin.v1.ListOperationsResponse.operations:type_name -> admin.v1.Operation
-	104, // 102: admin.v1.OperationDetail.subject:type_name -> admin.v1.OperationSubject
-	110, // 103: admin.v1.OperationDetail.changes:type_name -> admin.v1.OperationChange
-	111, // 104: admin.v1.GetOperationResponse.details:type_name -> admin.v1.OperationDetail
-	12,  // 105: admin.v1.AdminService.GetDashboard:input_type -> admin.v1.GetDashboardRequest
-	15,  // 106: admin.v1.AdminService.GetWatchTrend:input_type -> admin.v1.GetWatchTrendRequest
-	18,  // 107: admin.v1.AdminService.ListContentRanking:input_type -> admin.v1.ListContentRankingRequest
-	21,  // 108: admin.v1.AdminService.ListTagHeat:input_type -> admin.v1.ListTagHeatRequest
-	24,  // 109: admin.v1.AdminService.GetWatchDepth:input_type -> admin.v1.GetWatchDepthRequest
-	29,  // 110: admin.v1.AdminService.ListUserActivity:input_type -> admin.v1.ListUserActivityRequest
-	32,  // 111: admin.v1.AdminService.GetCacheStatus:input_type -> admin.v1.GetCacheStatusRequest
-	34,  // 112: admin.v1.AdminService.PurgeMediaCache:input_type -> admin.v1.PurgeMediaCacheRequest
-	44,  // 113: admin.v1.AdminService.GetOverview:input_type -> admin.v1.GetOverviewRequest
-	48,  // 114: admin.v1.AdminService.GetWatchReport:input_type -> admin.v1.GetWatchReportRequest
-	50,  // 115: admin.v1.AdminService.GetConsoleShell:input_type -> admin.v1.GetConsoleShellRequest
-	54,  // 116: admin.v1.AdminService.ListWorks:input_type -> admin.v1.ListWorksRequest
-	60,  // 117: admin.v1.AdminService.GetWork:input_type -> admin.v1.GetWorkRequest
-	62,  // 118: admin.v1.AdminService.GetTagLibrary:input_type -> admin.v1.GetTagLibraryRequest
-	67,  // 119: admin.v1.AdminService.ListQuality:input_type -> admin.v1.ListQualityRequest
-	73,  // 120: admin.v1.AdminService.ListQualitySelection:input_type -> admin.v1.ListQualitySelectionRequest
-	77,  // 121: admin.v1.AdminService.SetQualityMarks:input_type -> admin.v1.SetQualityMarksRequest
-	56,  // 122: admin.v1.AdminService.ListWorkSelection:input_type -> admin.v1.ListWorkSelectionRequest
-	83,  // 123: admin.v1.AdminService.GetWorkForm:input_type -> admin.v1.GetWorkFormRequest
-	86,  // 124: admin.v1.AdminService.SaveWork:input_type -> admin.v1.SaveWorkRequest
-	90,  // 125: admin.v1.AdminService.GetBulkForm:input_type -> admin.v1.GetBulkFormRequest
-	94,  // 126: admin.v1.AdminService.SaveWorks:input_type -> admin.v1.SaveWorksRequest
-	97,  // 127: admin.v1.AdminService.ListAccountWatching:input_type -> admin.v1.ListAccountWatchingRequest
-	99,  // 128: admin.v1.AdminService.GetAccountActivity:input_type -> admin.v1.GetAccountActivityRequest
-	102, // 129: admin.v1.AdminService.GetCacheReport:input_type -> admin.v1.GetCacheReportRequest
-	107, // 130: admin.v1.AdminService.ListOperations:input_type -> admin.v1.ListOperationsRequest
-	109, // 131: admin.v1.AdminService.GetOperation:input_type -> admin.v1.GetOperationRequest
-	13,  // 132: admin.v1.AdminService.GetDashboard:output_type -> admin.v1.GetDashboardResponse
-	16,  // 133: admin.v1.AdminService.GetWatchTrend:output_type -> admin.v1.GetWatchTrendResponse
-	19,  // 134: admin.v1.AdminService.ListContentRanking:output_type -> admin.v1.ListContentRankingResponse
-	22,  // 135: admin.v1.AdminService.ListTagHeat:output_type -> admin.v1.ListTagHeatResponse
-	25,  // 136: admin.v1.AdminService.GetWatchDepth:output_type -> admin.v1.GetWatchDepthResponse
-	30,  // 137: admin.v1.AdminService.ListUserActivity:output_type -> admin.v1.ListUserActivityResponse
-	33,  // 138: admin.v1.AdminService.GetCacheStatus:output_type -> admin.v1.GetCacheStatusResponse
-	35,  // 139: admin.v1.AdminService.PurgeMediaCache:output_type -> admin.v1.PurgeMediaCacheResponse
-	45,  // 140: admin.v1.AdminService.GetOverview:output_type -> admin.v1.GetOverviewResponse
-	49,  // 141: admin.v1.AdminService.GetWatchReport:output_type -> admin.v1.GetWatchReportResponse
-	51,  // 142: admin.v1.AdminService.GetConsoleShell:output_type -> admin.v1.GetConsoleShellResponse
-	55,  // 143: admin.v1.AdminService.ListWorks:output_type -> admin.v1.ListWorksResponse
-	61,  // 144: admin.v1.AdminService.GetWork:output_type -> admin.v1.GetWorkResponse
-	64,  // 145: admin.v1.AdminService.GetTagLibrary:output_type -> admin.v1.GetTagLibraryResponse
-	72,  // 146: admin.v1.AdminService.ListQuality:output_type -> admin.v1.ListQualityResponse
-	75,  // 147: admin.v1.AdminService.ListQualitySelection:output_type -> admin.v1.ListQualitySelectionResponse
-	78,  // 148: admin.v1.AdminService.SetQualityMarks:output_type -> admin.v1.SetQualityMarksResponse
-	57,  // 149: admin.v1.AdminService.ListWorkSelection:output_type -> admin.v1.ListWorkSelectionResponse
-	84,  // 150: admin.v1.AdminService.GetWorkForm:output_type -> admin.v1.GetWorkFormResponse
-	89,  // 151: admin.v1.AdminService.SaveWork:output_type -> admin.v1.SaveWorkResponse
-	92,  // 152: admin.v1.AdminService.GetBulkForm:output_type -> admin.v1.GetBulkFormResponse
-	95,  // 153: admin.v1.AdminService.SaveWorks:output_type -> admin.v1.SaveWorksResponse
-	98,  // 154: admin.v1.AdminService.ListAccountWatching:output_type -> admin.v1.ListAccountWatchingResponse
-	100, // 155: admin.v1.AdminService.GetAccountActivity:output_type -> admin.v1.GetAccountActivityResponse
-	103, // 156: admin.v1.AdminService.GetCacheReport:output_type -> admin.v1.GetCacheReportResponse
-	108, // 157: admin.v1.AdminService.ListOperations:output_type -> admin.v1.ListOperationsResponse
-	112, // 158: admin.v1.AdminService.GetOperation:output_type -> admin.v1.GetOperationResponse
-	132, // [132:159] is the sub-list for method output_type
-	105, // [105:132] is the sub-list for method input_type
-	105, // [105:105] is the sub-list for extension type_name
-	105, // [105:105] is the sub-list for extension extendee
-	0,   // [0:105] is the sub-list for field type_name
+	12,  // 0: admin.v1.WatchDay.by_type:type_name -> admin.v1.TypeSeconds
+	90,  // 1: admin.v1.WatchedWork.last_started_at:type_name -> google.protobuf.Timestamp
+	90,  // 2: admin.v1.AddedWork.added_at:type_name -> google.protobuf.Timestamp
+	90,  // 3: admin.v1.LibraryType.latest_added_at:type_name -> google.protobuf.Timestamp
+	13,  // 4: admin.v1.WorkTally.by_type:type_name -> admin.v1.TypeCount
+	0,   // 5: admin.v1.MetadataGap.field:type_name -> admin.v1.MetadataField
+	13,  // 6: admin.v1.MetadataGap.by_type:type_name -> admin.v1.TypeCount
+	90,  // 7: admin.v1.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
+	14,  // 8: admin.v1.GetOverviewResponse.days:type_name -> admin.v1.WatchDay
+	19,  // 9: admin.v1.GetOverviewResponse.gaps:type_name -> admin.v1.MetadataGap
+	15,  // 10: admin.v1.GetOverviewResponse.recent_watches:type_name -> admin.v1.WatchedWork
+	16,  // 11: admin.v1.GetOverviewResponse.recent_additions:type_name -> admin.v1.AddedWork
+	17,  // 12: admin.v1.GetOverviewResponse.library:type_name -> admin.v1.LibraryType
+	18,  // 13: admin.v1.GetOverviewResponse.short_works:type_name -> admin.v1.WorkTally
+	18,  // 14: admin.v1.GetOverviewResponse.low_quality_works:type_name -> admin.v1.WorkTally
+	90,  // 15: admin.v1.GetWatchReportResponse.generated_at:type_name -> google.protobuf.Timestamp
+	14,  // 16: admin.v1.GetWatchReportResponse.trend:type_name -> admin.v1.WatchDay
+	22,  // 17: admin.v1.GetWatchReportResponse.hours:type_name -> admin.v1.WatchHour
+	23,  // 18: admin.v1.GetWatchReportResponse.completion:type_name -> admin.v1.CompletionByType
+	15,  // 19: admin.v1.GetWatchReportResponse.recent_watches:type_name -> admin.v1.WatchedWork
+	17,  // 20: admin.v1.GetWatchReportResponse.library:type_name -> admin.v1.LibraryType
+	0,   // 21: admin.v1.Work.missing:type_name -> admin.v1.MetadataField
+	90,  // 22: admin.v1.Work.last_watched_at:type_name -> google.protobuf.Timestamp
+	90,  // 23: admin.v1.Work.added_at:type_name -> google.protobuf.Timestamp
+	0,   // 24: admin.v1.ListWorksRequest.missing:type_name -> admin.v1.MetadataField
+	1,   // 25: admin.v1.ListWorksRequest.sort:type_name -> admin.v1.WorkSort
+	90,  // 26: admin.v1.ListWorksResponse.generated_at:type_name -> google.protobuf.Timestamp
+	28,  // 27: admin.v1.ListWorksResponse.works:type_name -> admin.v1.Work
+	13,  // 28: admin.v1.ListWorksResponse.type_counts:type_name -> admin.v1.TypeCount
+	29,  // 29: admin.v1.ListWorksResponse.tag:type_name -> admin.v1.Tag
+	30,  // 30: admin.v1.ListWorkSelectionRequest.filter:type_name -> admin.v1.ListWorksRequest
+	52,  // 31: admin.v1.ListWorkSelectionResponse.items:type_name -> admin.v1.WorkRef
+	90,  // 32: admin.v1.WorkWatch.last_started_at:type_name -> google.protobuf.Timestamp
+	90,  // 33: admin.v1.GetWorkResponse.generated_at:type_name -> google.protobuf.Timestamp
+	28,  // 34: admin.v1.GetWorkResponse.work:type_name -> admin.v1.Work
+	29,  // 35: admin.v1.GetWorkResponse.tags:type_name -> admin.v1.Tag
+	34,  // 36: admin.v1.GetWorkResponse.facts:type_name -> admin.v1.WorkFact
+	35,  // 37: admin.v1.GetWorkResponse.recent_watches:type_name -> admin.v1.WorkWatch
+	41,  // 38: admin.v1.GetWorkResponse.quality:type_name -> admin.v1.WorkQuality
+	39,  // 39: admin.v1.GetTagLibraryResponse.tags:type_name -> admin.v1.TagUsage
+	3,   // 40: admin.v1.WorkQuality.low_reason:type_name -> admin.v1.LowReason
+	2,   // 41: admin.v1.WorkQuality.mark:type_name -> admin.v1.QualityMark
+	4,   // 42: admin.v1.QualityFilter.state:type_name -> admin.v1.QualityState
+	3,   // 43: admin.v1.QualityFilter.low_reason:type_name -> admin.v1.LowReason
+	5,   // 44: admin.v1.QualityFilter.sort:type_name -> admin.v1.QualitySort
+	42,  // 45: admin.v1.ListQualityRequest.filter:type_name -> admin.v1.QualityFilter
+	28,  // 46: admin.v1.QualityListItem.work:type_name -> admin.v1.Work
+	41,  // 47: admin.v1.QualityListItem.quality:type_name -> admin.v1.WorkQuality
+	90,  // 48: admin.v1.ListQualityResponse.generated_at:type_name -> google.protobuf.Timestamp
+	90,  // 49: admin.v1.ListQualityResponse.measured_at:type_name -> google.protobuf.Timestamp
+	44,  // 50: admin.v1.ListQualityResponse.works:type_name -> admin.v1.QualityListItem
+	45,  // 51: admin.v1.ListQualityResponse.overall:type_name -> admin.v1.QualityTypeStat
+	45,  // 52: admin.v1.ListQualityResponse.types:type_name -> admin.v1.QualityTypeStat
+	46,  // 53: admin.v1.ListQualityResponse.counts:type_name -> admin.v1.QualityStateCounts
+	47,  // 54: admin.v1.ListQualityResponse.bitrate_line:type_name -> admin.v1.BitrateLine
+	42,  // 55: admin.v1.ListQualitySelectionRequest.filter:type_name -> admin.v1.QualityFilter
+	50,  // 56: admin.v1.ListQualitySelectionResponse.items:type_name -> admin.v1.QualitySelectionItem
+	2,   // 57: admin.v1.SetQualityMarksRequest.mark:type_name -> admin.v1.QualityMark
+	52,  // 58: admin.v1.SetQualityMarksRequest.works:type_name -> admin.v1.WorkRef
+	6,   // 59: admin.v1.EditField.kind:type_name -> admin.v1.FieldKind
+	55,  // 60: admin.v1.EditField.options:type_name -> admin.v1.FieldOption
+	56,  // 61: admin.v1.WorkFormField.field:type_name -> admin.v1.EditField
+	28,  // 62: admin.v1.GetWorkFormResponse.work:type_name -> admin.v1.Work
+	57,  // 63: admin.v1.GetWorkFormResponse.fields:type_name -> admin.v1.WorkFormField
+	58,  // 64: admin.v1.GetWorkFormResponse.tags:type_name -> admin.v1.EditTag
+	61,  // 65: admin.v1.SaveWorkRequest.changes:type_name -> admin.v1.FieldChange
+	89,  // 66: admin.v1.EditConflict.items:type_name -> admin.v1.EditConflict.Item
+	64,  // 67: admin.v1.SaveWorkResponse.outcome:type_name -> admin.v1.SaveOutcome
+	56,  // 68: admin.v1.BulkFormField.field:type_name -> admin.v1.EditField
+	28,  // 69: admin.v1.GetBulkFormResponse.samples:type_name -> admin.v1.Work
+	67,  // 70: admin.v1.GetBulkFormResponse.fields:type_name -> admin.v1.BulkFormField
+	58,  // 71: admin.v1.GetBulkFormResponse.tags:type_name -> admin.v1.EditTag
+	69,  // 72: admin.v1.SaveWorksRequest.fill:type_name -> admin.v1.FillField
+	64,  // 73: admin.v1.SaveWorksResponse.outcome:type_name -> admin.v1.SaveOutcome
+	90,  // 74: admin.v1.AccountWatching.last_watched_at:type_name -> google.protobuf.Timestamp
+	72,  // 75: admin.v1.ListAccountWatchingResponse.accounts:type_name -> admin.v1.AccountWatching
+	72,  // 76: admin.v1.GetAccountActivityResponse.watching:type_name -> admin.v1.AccountWatching
+	15,  // 77: admin.v1.GetAccountActivityResponse.recent_watches:type_name -> admin.v1.WatchedWork
+	90,  // 78: admin.v1.CacheGroup.latest_added_at:type_name -> google.protobuf.Timestamp
+	7,   // 79: admin.v1.GetCacheReportResponse.state:type_name -> admin.v1.CacheState
+	77,  // 80: admin.v1.GetCacheReportResponse.groups:type_name -> admin.v1.CacheGroup
+	90,  // 81: admin.v1.GetCacheReportResponse.generated_at:type_name -> google.protobuf.Timestamp
+	9,   // 82: admin.v1.OperationSubject.kind:type_name -> admin.v1.OperationSubjectKind
+	8,   // 83: admin.v1.Operation.kind:type_name -> admin.v1.OperationKind
+	81,  // 84: admin.v1.Operation.actor:type_name -> admin.v1.OperationActor
+	90,  // 85: admin.v1.Operation.at:type_name -> google.protobuf.Timestamp
+	80,  // 86: admin.v1.Operation.subjects:type_name -> admin.v1.OperationSubject
+	8,   // 87: admin.v1.ListOperationsRequest.kind:type_name -> admin.v1.OperationKind
+	82,  // 88: admin.v1.ListOperationsResponse.operations:type_name -> admin.v1.Operation
+	80,  // 89: admin.v1.OperationDetail.subject:type_name -> admin.v1.OperationSubject
+	86,  // 90: admin.v1.OperationDetail.changes:type_name -> admin.v1.OperationChange
+	87,  // 91: admin.v1.GetOperationResponse.details:type_name -> admin.v1.OperationDetail
+	10,  // 92: admin.v1.AdminService.PurgeMediaCache:input_type -> admin.v1.PurgeMediaCacheRequest
+	20,  // 93: admin.v1.AdminService.GetOverview:input_type -> admin.v1.GetOverviewRequest
+	24,  // 94: admin.v1.AdminService.GetWatchReport:input_type -> admin.v1.GetWatchReportRequest
+	26,  // 95: admin.v1.AdminService.GetConsoleShell:input_type -> admin.v1.GetConsoleShellRequest
+	30,  // 96: admin.v1.AdminService.ListWorks:input_type -> admin.v1.ListWorksRequest
+	36,  // 97: admin.v1.AdminService.GetWork:input_type -> admin.v1.GetWorkRequest
+	38,  // 98: admin.v1.AdminService.GetTagLibrary:input_type -> admin.v1.GetTagLibraryRequest
+	43,  // 99: admin.v1.AdminService.ListQuality:input_type -> admin.v1.ListQualityRequest
+	49,  // 100: admin.v1.AdminService.ListQualitySelection:input_type -> admin.v1.ListQualitySelectionRequest
+	53,  // 101: admin.v1.AdminService.SetQualityMarks:input_type -> admin.v1.SetQualityMarksRequest
+	32,  // 102: admin.v1.AdminService.ListWorkSelection:input_type -> admin.v1.ListWorkSelectionRequest
+	59,  // 103: admin.v1.AdminService.GetWorkForm:input_type -> admin.v1.GetWorkFormRequest
+	62,  // 104: admin.v1.AdminService.SaveWork:input_type -> admin.v1.SaveWorkRequest
+	66,  // 105: admin.v1.AdminService.GetBulkForm:input_type -> admin.v1.GetBulkFormRequest
+	70,  // 106: admin.v1.AdminService.SaveWorks:input_type -> admin.v1.SaveWorksRequest
+	73,  // 107: admin.v1.AdminService.ListAccountWatching:input_type -> admin.v1.ListAccountWatchingRequest
+	75,  // 108: admin.v1.AdminService.GetAccountActivity:input_type -> admin.v1.GetAccountActivityRequest
+	78,  // 109: admin.v1.AdminService.GetCacheReport:input_type -> admin.v1.GetCacheReportRequest
+	83,  // 110: admin.v1.AdminService.ListOperations:input_type -> admin.v1.ListOperationsRequest
+	85,  // 111: admin.v1.AdminService.GetOperation:input_type -> admin.v1.GetOperationRequest
+	11,  // 112: admin.v1.AdminService.PurgeMediaCache:output_type -> admin.v1.PurgeMediaCacheResponse
+	21,  // 113: admin.v1.AdminService.GetOverview:output_type -> admin.v1.GetOverviewResponse
+	25,  // 114: admin.v1.AdminService.GetWatchReport:output_type -> admin.v1.GetWatchReportResponse
+	27,  // 115: admin.v1.AdminService.GetConsoleShell:output_type -> admin.v1.GetConsoleShellResponse
+	31,  // 116: admin.v1.AdminService.ListWorks:output_type -> admin.v1.ListWorksResponse
+	37,  // 117: admin.v1.AdminService.GetWork:output_type -> admin.v1.GetWorkResponse
+	40,  // 118: admin.v1.AdminService.GetTagLibrary:output_type -> admin.v1.GetTagLibraryResponse
+	48,  // 119: admin.v1.AdminService.ListQuality:output_type -> admin.v1.ListQualityResponse
+	51,  // 120: admin.v1.AdminService.ListQualitySelection:output_type -> admin.v1.ListQualitySelectionResponse
+	54,  // 121: admin.v1.AdminService.SetQualityMarks:output_type -> admin.v1.SetQualityMarksResponse
+	33,  // 122: admin.v1.AdminService.ListWorkSelection:output_type -> admin.v1.ListWorkSelectionResponse
+	60,  // 123: admin.v1.AdminService.GetWorkForm:output_type -> admin.v1.GetWorkFormResponse
+	65,  // 124: admin.v1.AdminService.SaveWork:output_type -> admin.v1.SaveWorkResponse
+	68,  // 125: admin.v1.AdminService.GetBulkForm:output_type -> admin.v1.GetBulkFormResponse
+	71,  // 126: admin.v1.AdminService.SaveWorks:output_type -> admin.v1.SaveWorksResponse
+	74,  // 127: admin.v1.AdminService.ListAccountWatching:output_type -> admin.v1.ListAccountWatchingResponse
+	76,  // 128: admin.v1.AdminService.GetAccountActivity:output_type -> admin.v1.GetAccountActivityResponse
+	79,  // 129: admin.v1.AdminService.GetCacheReport:output_type -> admin.v1.GetCacheReportResponse
+	84,  // 130: admin.v1.AdminService.ListOperations:output_type -> admin.v1.ListOperationsResponse
+	88,  // 131: admin.v1.AdminService.GetOperation:output_type -> admin.v1.GetOperationResponse
+	112, // [112:132] is the sub-list for method output_type
+	92,  // [92:112] is the sub-list for method input_type
+	92,  // [92:92] is the sub-list for extension type_name
+	92,  // [92:92] is the sub-list for extension extendee
+	0,   // [0:92] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_admin_proto_init() }
@@ -8544,22 +6973,22 @@ func file_admin_v1_admin_proto_init() {
 	if File_admin_v1_admin_proto != nil {
 		return
 	}
-	file_admin_v1_admin_proto_msgTypes[28].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[30].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[41].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[43].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[50].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[54].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[55].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[90].OneofWrappers = []any{}
-	file_admin_v1_admin_proto_msgTypes[92].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[5].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[7].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[18].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[20].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[27].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[31].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[32].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[67].OneofWrappers = []any{}
+	file_admin_v1_admin_proto_msgTypes[69].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_admin_proto_rawDesc), len(file_admin_v1_admin_proto_rawDesc)),
-			NumEnums:      11,
-			NumMessages:   103,
+			NumEnums:      10,
+			NumMessages:   80,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

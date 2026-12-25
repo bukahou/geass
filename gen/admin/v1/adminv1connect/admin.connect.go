@@ -12,7 +12,7 @@
 //     其余的表只读。这由代码保证, ⛔ 不要假设连库账号的权限会替代码兜底
 //   - 每次写库都在同一个事务里记一条 admin_operations; 操作人取自网关注入的身份, 不看请求体
 //   - PurgeMediaCache 写的是 Redis (复用 pkg/cache 的 key 约定)
-//   - gateway 层: /api/admin/* 与 /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
+//   - gateway 层: /api/v2/admin/* 前缀已在门禁 (需 user:manage 或 *)
 //   - 本服务 api 层再验一次 x-user-permissions 含 user:manage (纵深防御)
 //
 // 跨服务依赖: 无 (刻意)。user_id/permissions 来自 gateway metadata。
@@ -52,27 +52,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdminServiceGetDashboardProcedure is the fully-qualified name of the AdminService's GetDashboard
-	// RPC.
-	AdminServiceGetDashboardProcedure = "/admin.v1.AdminService/GetDashboard"
-	// AdminServiceGetWatchTrendProcedure is the fully-qualified name of the AdminService's
-	// GetWatchTrend RPC.
-	AdminServiceGetWatchTrendProcedure = "/admin.v1.AdminService/GetWatchTrend"
-	// AdminServiceListContentRankingProcedure is the fully-qualified name of the AdminService's
-	// ListContentRanking RPC.
-	AdminServiceListContentRankingProcedure = "/admin.v1.AdminService/ListContentRanking"
-	// AdminServiceListTagHeatProcedure is the fully-qualified name of the AdminService's ListTagHeat
-	// RPC.
-	AdminServiceListTagHeatProcedure = "/admin.v1.AdminService/ListTagHeat"
-	// AdminServiceGetWatchDepthProcedure is the fully-qualified name of the AdminService's
-	// GetWatchDepth RPC.
-	AdminServiceGetWatchDepthProcedure = "/admin.v1.AdminService/GetWatchDepth"
-	// AdminServiceListUserActivityProcedure is the fully-qualified name of the AdminService's
-	// ListUserActivity RPC.
-	AdminServiceListUserActivityProcedure = "/admin.v1.AdminService/ListUserActivity"
-	// AdminServiceGetCacheStatusProcedure is the fully-qualified name of the AdminService's
-	// GetCacheStatus RPC.
-	AdminServiceGetCacheStatusProcedure = "/admin.v1.AdminService/GetCacheStatus"
 	// AdminServicePurgeMediaCacheProcedure is the fully-qualified name of the AdminService's
 	// PurgeMediaCache RPC.
 	AdminServicePurgeMediaCacheProcedure = "/admin.v1.AdminService/PurgeMediaCache"
@@ -133,13 +112,6 @@ const (
 
 // AdminServiceClient is a client for the admin.v1.AdminService service.
 type AdminServiceClient interface {
-	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
-	GetWatchTrend(context.Context, *connect.Request[v1.GetWatchTrendRequest]) (*connect.Response[v1.GetWatchTrendResponse], error)
-	ListContentRanking(context.Context, *connect.Request[v1.ListContentRankingRequest]) (*connect.Response[v1.ListContentRankingResponse], error)
-	ListTagHeat(context.Context, *connect.Request[v1.ListTagHeatRequest]) (*connect.Response[v1.ListTagHeatResponse], error)
-	GetWatchDepth(context.Context, *connect.Request[v1.GetWatchDepthRequest]) (*connect.Response[v1.GetWatchDepthResponse], error)
-	ListUserActivity(context.Context, *connect.Request[v1.ListUserActivityRequest]) (*connect.Response[v1.ListUserActivityResponse], error)
-	GetCacheStatus(context.Context, *connect.Request[v1.GetCacheStatusRequest]) (*connect.Response[v1.GetCacheStatusResponse], error)
 	PurgeMediaCache(context.Context, *connect.Request[v1.PurgeMediaCacheRequest]) (*connect.Response[v1.PurgeMediaCacheResponse], error)
 	// 主站后台
 	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
@@ -174,48 +146,6 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	adminServiceMethods := v1.File_admin_v1_admin_proto.Services().ByName("AdminService").Methods()
 	return &adminServiceClient{
-		getDashboard: connect.NewClient[v1.GetDashboardRequest, v1.GetDashboardResponse](
-			httpClient,
-			baseURL+AdminServiceGetDashboardProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetDashboard")),
-			connect.WithClientOptions(opts...),
-		),
-		getWatchTrend: connect.NewClient[v1.GetWatchTrendRequest, v1.GetWatchTrendResponse](
-			httpClient,
-			baseURL+AdminServiceGetWatchTrendProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetWatchTrend")),
-			connect.WithClientOptions(opts...),
-		),
-		listContentRanking: connect.NewClient[v1.ListContentRankingRequest, v1.ListContentRankingResponse](
-			httpClient,
-			baseURL+AdminServiceListContentRankingProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListContentRanking")),
-			connect.WithClientOptions(opts...),
-		),
-		listTagHeat: connect.NewClient[v1.ListTagHeatRequest, v1.ListTagHeatResponse](
-			httpClient,
-			baseURL+AdminServiceListTagHeatProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListTagHeat")),
-			connect.WithClientOptions(opts...),
-		),
-		getWatchDepth: connect.NewClient[v1.GetWatchDepthRequest, v1.GetWatchDepthResponse](
-			httpClient,
-			baseURL+AdminServiceGetWatchDepthProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetWatchDepth")),
-			connect.WithClientOptions(opts...),
-		),
-		listUserActivity: connect.NewClient[v1.ListUserActivityRequest, v1.ListUserActivityResponse](
-			httpClient,
-			baseURL+AdminServiceListUserActivityProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ListUserActivity")),
-			connect.WithClientOptions(opts...),
-		),
-		getCacheStatus: connect.NewClient[v1.GetCacheStatusRequest, v1.GetCacheStatusResponse](
-			httpClient,
-			baseURL+AdminServiceGetCacheStatusProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("GetCacheStatus")),
-			connect.WithClientOptions(opts...),
-		),
 		purgeMediaCache: connect.NewClient[v1.PurgeMediaCacheRequest, v1.PurgeMediaCacheResponse](
 			httpClient,
 			baseURL+AdminServicePurgeMediaCacheProcedure,
@@ -341,13 +271,6 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	getDashboard         *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
-	getWatchTrend        *connect.Client[v1.GetWatchTrendRequest, v1.GetWatchTrendResponse]
-	listContentRanking   *connect.Client[v1.ListContentRankingRequest, v1.ListContentRankingResponse]
-	listTagHeat          *connect.Client[v1.ListTagHeatRequest, v1.ListTagHeatResponse]
-	getWatchDepth        *connect.Client[v1.GetWatchDepthRequest, v1.GetWatchDepthResponse]
-	listUserActivity     *connect.Client[v1.ListUserActivityRequest, v1.ListUserActivityResponse]
-	getCacheStatus       *connect.Client[v1.GetCacheStatusRequest, v1.GetCacheStatusResponse]
 	purgeMediaCache      *connect.Client[v1.PurgeMediaCacheRequest, v1.PurgeMediaCacheResponse]
 	getOverview          *connect.Client[v1.GetOverviewRequest, v1.GetOverviewResponse]
 	getWatchReport       *connect.Client[v1.GetWatchReportRequest, v1.GetWatchReportResponse]
@@ -368,41 +291,6 @@ type adminServiceClient struct {
 	getCacheReport       *connect.Client[v1.GetCacheReportRequest, v1.GetCacheReportResponse]
 	listOperations       *connect.Client[v1.ListOperationsRequest, v1.ListOperationsResponse]
 	getOperation         *connect.Client[v1.GetOperationRequest, v1.GetOperationResponse]
-}
-
-// GetDashboard calls admin.v1.AdminService.GetDashboard.
-func (c *adminServiceClient) GetDashboard(ctx context.Context, req *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {
-	return c.getDashboard.CallUnary(ctx, req)
-}
-
-// GetWatchTrend calls admin.v1.AdminService.GetWatchTrend.
-func (c *adminServiceClient) GetWatchTrend(ctx context.Context, req *connect.Request[v1.GetWatchTrendRequest]) (*connect.Response[v1.GetWatchTrendResponse], error) {
-	return c.getWatchTrend.CallUnary(ctx, req)
-}
-
-// ListContentRanking calls admin.v1.AdminService.ListContentRanking.
-func (c *adminServiceClient) ListContentRanking(ctx context.Context, req *connect.Request[v1.ListContentRankingRequest]) (*connect.Response[v1.ListContentRankingResponse], error) {
-	return c.listContentRanking.CallUnary(ctx, req)
-}
-
-// ListTagHeat calls admin.v1.AdminService.ListTagHeat.
-func (c *adminServiceClient) ListTagHeat(ctx context.Context, req *connect.Request[v1.ListTagHeatRequest]) (*connect.Response[v1.ListTagHeatResponse], error) {
-	return c.listTagHeat.CallUnary(ctx, req)
-}
-
-// GetWatchDepth calls admin.v1.AdminService.GetWatchDepth.
-func (c *adminServiceClient) GetWatchDepth(ctx context.Context, req *connect.Request[v1.GetWatchDepthRequest]) (*connect.Response[v1.GetWatchDepthResponse], error) {
-	return c.getWatchDepth.CallUnary(ctx, req)
-}
-
-// ListUserActivity calls admin.v1.AdminService.ListUserActivity.
-func (c *adminServiceClient) ListUserActivity(ctx context.Context, req *connect.Request[v1.ListUserActivityRequest]) (*connect.Response[v1.ListUserActivityResponse], error) {
-	return c.listUserActivity.CallUnary(ctx, req)
-}
-
-// GetCacheStatus calls admin.v1.AdminService.GetCacheStatus.
-func (c *adminServiceClient) GetCacheStatus(ctx context.Context, req *connect.Request[v1.GetCacheStatusRequest]) (*connect.Response[v1.GetCacheStatusResponse], error) {
-	return c.getCacheStatus.CallUnary(ctx, req)
 }
 
 // PurgeMediaCache calls admin.v1.AdminService.PurgeMediaCache.
@@ -507,13 +395,6 @@ func (c *adminServiceClient) GetOperation(ctx context.Context, req *connect.Requ
 
 // AdminServiceHandler is an implementation of the admin.v1.AdminService service.
 type AdminServiceHandler interface {
-	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
-	GetWatchTrend(context.Context, *connect.Request[v1.GetWatchTrendRequest]) (*connect.Response[v1.GetWatchTrendResponse], error)
-	ListContentRanking(context.Context, *connect.Request[v1.ListContentRankingRequest]) (*connect.Response[v1.ListContentRankingResponse], error)
-	ListTagHeat(context.Context, *connect.Request[v1.ListTagHeatRequest]) (*connect.Response[v1.ListTagHeatResponse], error)
-	GetWatchDepth(context.Context, *connect.Request[v1.GetWatchDepthRequest]) (*connect.Response[v1.GetWatchDepthResponse], error)
-	ListUserActivity(context.Context, *connect.Request[v1.ListUserActivityRequest]) (*connect.Response[v1.ListUserActivityResponse], error)
-	GetCacheStatus(context.Context, *connect.Request[v1.GetCacheStatusRequest]) (*connect.Response[v1.GetCacheStatusResponse], error)
 	PurgeMediaCache(context.Context, *connect.Request[v1.PurgeMediaCacheRequest]) (*connect.Response[v1.PurgeMediaCacheResponse], error)
 	// 主站后台
 	GetOverview(context.Context, *connect.Request[v1.GetOverviewRequest]) (*connect.Response[v1.GetOverviewResponse], error)
@@ -544,48 +425,6 @@ type AdminServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	adminServiceMethods := v1.File_admin_v1_admin_proto.Services().ByName("AdminService").Methods()
-	adminServiceGetDashboardHandler := connect.NewUnaryHandler(
-		AdminServiceGetDashboardProcedure,
-		svc.GetDashboard,
-		connect.WithSchema(adminServiceMethods.ByName("GetDashboard")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetWatchTrendHandler := connect.NewUnaryHandler(
-		AdminServiceGetWatchTrendProcedure,
-		svc.GetWatchTrend,
-		connect.WithSchema(adminServiceMethods.ByName("GetWatchTrend")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListContentRankingHandler := connect.NewUnaryHandler(
-		AdminServiceListContentRankingProcedure,
-		svc.ListContentRanking,
-		connect.WithSchema(adminServiceMethods.ByName("ListContentRanking")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListTagHeatHandler := connect.NewUnaryHandler(
-		AdminServiceListTagHeatProcedure,
-		svc.ListTagHeat,
-		connect.WithSchema(adminServiceMethods.ByName("ListTagHeat")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetWatchDepthHandler := connect.NewUnaryHandler(
-		AdminServiceGetWatchDepthProcedure,
-		svc.GetWatchDepth,
-		connect.WithSchema(adminServiceMethods.ByName("GetWatchDepth")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceListUserActivityHandler := connect.NewUnaryHandler(
-		AdminServiceListUserActivityProcedure,
-		svc.ListUserActivity,
-		connect.WithSchema(adminServiceMethods.ByName("ListUserActivity")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceGetCacheStatusHandler := connect.NewUnaryHandler(
-		AdminServiceGetCacheStatusProcedure,
-		svc.GetCacheStatus,
-		connect.WithSchema(adminServiceMethods.ByName("GetCacheStatus")),
-		connect.WithHandlerOptions(opts...),
-	)
 	adminServicePurgeMediaCacheHandler := connect.NewUnaryHandler(
 		AdminServicePurgeMediaCacheProcedure,
 		svc.PurgeMediaCache,
@@ -708,20 +547,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/admin.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AdminServiceGetDashboardProcedure:
-			adminServiceGetDashboardHandler.ServeHTTP(w, r)
-		case AdminServiceGetWatchTrendProcedure:
-			adminServiceGetWatchTrendHandler.ServeHTTP(w, r)
-		case AdminServiceListContentRankingProcedure:
-			adminServiceListContentRankingHandler.ServeHTTP(w, r)
-		case AdminServiceListTagHeatProcedure:
-			adminServiceListTagHeatHandler.ServeHTTP(w, r)
-		case AdminServiceGetWatchDepthProcedure:
-			adminServiceGetWatchDepthHandler.ServeHTTP(w, r)
-		case AdminServiceListUserActivityProcedure:
-			adminServiceListUserActivityHandler.ServeHTTP(w, r)
-		case AdminServiceGetCacheStatusProcedure:
-			adminServiceGetCacheStatusHandler.ServeHTTP(w, r)
 		case AdminServicePurgeMediaCacheProcedure:
 			adminServicePurgeMediaCacheHandler.ServeHTTP(w, r)
 		case AdminServiceGetOverviewProcedure:
@@ -770,34 +595,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdminServiceHandler struct{}
-
-func (UnimplementedAdminServiceHandler) GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetDashboard is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) GetWatchTrend(context.Context, *connect.Request[v1.GetWatchTrendRequest]) (*connect.Response[v1.GetWatchTrendResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetWatchTrend is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) ListContentRanking(context.Context, *connect.Request[v1.ListContentRankingRequest]) (*connect.Response[v1.ListContentRankingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListContentRanking is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) ListTagHeat(context.Context, *connect.Request[v1.ListTagHeatRequest]) (*connect.Response[v1.ListTagHeatResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListTagHeat is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) GetWatchDepth(context.Context, *connect.Request[v1.GetWatchDepthRequest]) (*connect.Response[v1.GetWatchDepthResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetWatchDepth is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) ListUserActivity(context.Context, *connect.Request[v1.ListUserActivityRequest]) (*connect.Response[v1.ListUserActivityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.ListUserActivity is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) GetCacheStatus(context.Context, *connect.Request[v1.GetCacheStatusRequest]) (*connect.Response[v1.GetCacheStatusResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.GetCacheStatus is not implemented"))
-}
 
 func (UnimplementedAdminServiceHandler) PurgeMediaCache(context.Context, *connect.Request[v1.PurgeMediaCacheRequest]) (*connect.Response[v1.PurgeMediaCacheResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("admin.v1.AdminService.PurgeMediaCache is not implemented"))

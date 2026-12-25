@@ -1,4 +1,4 @@
-// admin_service.go: 管理端的用户列表 (iOS 与旧后台在用)。授权、封禁与新后台的各页见 account_admin.go。
+// admin_service.go: 管理端的用户列表 (iOS 在用)。授权、封禁与网页后台的各页见 account_admin.go。
 package service
 
 import (

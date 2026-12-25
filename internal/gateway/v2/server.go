@@ -1,6 +1,6 @@
 // Package v2 装配 API v2 的 BFF handler。
 //
-// # ⭐ 与不带版本号的那一份 (internal/gateway, 登录与旧管理后台) 的关系: 并行, 不相干
+// # ⭐ 与不带版本号的那一份 (internal/gateway, 登录) 的关系: 并行, 不相干
 //
 //	mux.Handle("/api/",    corsMW(restAuthMW.Handler(bff)))
 //	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2)))

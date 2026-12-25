@@ -16,8 +16,8 @@ import (
 	"github.com/bukahou/geass/internal/gateway/middleware"
 )
 
-// gateway.yaml 只有登录与旧管理后台两组接口; 新接口写进 gateway-v2.yaml。
-func TestV1契约_只有登录与旧后台(t *testing.T) {
+// gateway.yaml 只有登录这一组接口; 新接口写进 gateway-v2.yaml。
+func TestV1契约_只有登录(t *testing.T) {
 	byGroup := map[string]int{}
 	for _, op := range readOperations(t, "../../api/openapi/gateway.yaml") {
 		group := strings.Join(strings.SplitN(op.name, "/", 4)[:3], "/") // "post /api/auth/login" → "post /api/auth"
@@ -26,8 +26,8 @@ func TestV1契约_只有登录与旧后台(t *testing.T) {
 			t.Errorf("%s 能带关键词, 而 v1 没有接 keywordguard", op.name)
 		}
 	}
-	if len(byGroup) != 2 || byGroup["/api/auth"] != 11 || byGroup["/api/admin"] != 12 {
-		t.Errorf("应只有登录 11 个、旧后台 12 个, 实际 %v", byGroup)
+	if len(byGroup) != 1 || byGroup["/api/auth"] != 11 {
+		t.Errorf("应只有登录 11 个, 实际 %v", byGroup)
 	}
 }
 
@@ -91,10 +91,13 @@ var retiredV1 = map[string]string{
 	"favorite": "list toggle add remove GET:check check batch-check",
 	"history":  "list play get-progress progress anime-progress",
 	"user":     "info PUT: email/request email/confirm password",
+	"admin": "users users/01a0ffff-0000-7000-8000-00000000f001/permissions DELETE:users/01a0ffff-0000-7000-8000-00000000f001/permissions " +
+		"PUT:users/01a0ffff-0000-7000-8000-00000000f001/status " +
+		"dashboard watch-trend content/ranking content/tag-heat content/watch-depth user-activity cache/status cache/purge",
 }
 
 // 已下线的地址与任何不存在的地址一样: 没登录 401, 登录后 404 (有没有权限都一样); 不会落到别的处理程序, 也不调下游。
-// 配置里还留着旧前缀时 (公开的 / 要权限的) 也不会回出内容。
+// 配置里还留着旧前缀时 (公开的 / 要权限的 / 管理的) 也不会回出内容。
 func Test已下线的v1地址(t *testing.T) {
 	gw := newGatewayUnderTest(t, keywordguard.NewGuard(1000, 1000))
 	t.Setenv("GEASS_AKASHA_COOKIE_SECURE", "true")
@@ -104,14 +107,15 @@ func Test已下线的v1地址(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	withAuth := func(public, role []string) http.Handler {
+	withAuth := func(public, role, admin []string) http.Handler {
 		return middleware.NewRESTAuth(tokenIsUserID{}, permissionsOf{"adult": "content:adult", "admin": "*"},
-			cfg.RESTPublicPathList(), public, role, cfg.RESTAdminPrefixList(), nil,
+			cfg.RESTPublicPathList(), public, role, admin, nil,
 			middleware.WithOptionalAuthPrefixes(cfg.RESTOptionalAuthPrefixList())).Handler(gw)
 	}
-	current := withAuth(cfg.RESTPublicPrefixList(), cfg.RESTRolePrefixList())
+	current := withAuth(cfg.RESTPublicPrefixList(), cfg.RESTRolePrefixList(), cfg.RESTAdminPrefixList())
 	oldPrefixes := withAuth(append([]string{"/api/anime", "/api/drama", "/api/movie"}, cfg.RESTPublicPrefixList()...),
-		append([]string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}, cfg.RESTRolePrefixList()...))
+		append([]string{"/api/av", "/api/uraanime", "/api/threed", "/api/clip"}, cfg.RESTRolePrefixList()...),
+		append([]string{"/api/admin"}, cfg.RESTAdminPrefixList()...))
 
 	checked := 0
 	for group, operations := range retiredV1 {
@@ -132,15 +136,15 @@ func Test已下线的v1地址(t *testing.T) {
 			}
 		}
 	}
-	if checked != 66 {
-		t.Fatalf("应核对 66 个, 实际 %d 个", checked)
+	if checked != 78 {
+		t.Fatalf("应核对 78 个, 实际 %d 个", checked)
 	}
 	if n := gw.downstreamCalls.Load(); n != 0 {
 		t.Errorf("一次下游都不该调, 实际 %d 次", n)
 	}
 	// 对照: 同一套装配下, 还在的接口走得到下游
-	if request(current, http.MethodPost, "/api/admin/dashboard", "admin"); gw.downstreamCalls.Load() == 0 {
-		t.Error("对照: 旧后台的接口应走到下游")
+	if request(current, http.MethodPost, "/api/auth/login", ""); gw.downstreamCalls.Load() == 0 {
+		t.Error("对照: 登录接口应走到下游")
 	}
 }
 

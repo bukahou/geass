@@ -7,7 +7,7 @@
  *   api/openapi/gateway-v2.yaml  ──┬──→ oapi-codegen → 后端 Go (gen/openapi/v2)
  *                                  └──→ orval        → 前端 TS (本配置)
  *
- * ⭐ Web 只吃 v2。gateway.yaml 只为登录与旧管理后台 (web-admin) 存在, 与本站无关。
+ * ⭐ Web 只吃 v2。gateway.yaml 只有登录, 不直接用它。
  *   /api/auth/* 由 scripts/sync_auth_paths.py 从它机械同步进 v2 契约, 所以登录也在这里。
  *
  * 生成内容:

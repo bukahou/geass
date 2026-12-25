@@ -107,7 +107,7 @@ func newTestMiddlewareCfg(t *testing.T, pc client.PermissionClient) *RESTAuthMid
 		"/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh", "/api/auth/logout"}
 	pub := []string{"/api/auth/oidc"}
 	role := []string{"/api/v2/browse/av", "/api/v2/browse/uraanime", "/api/v2/browse/threed", "/api/v2/browse/clip"}
-	admin := []string{"/api/admin"}
+	admin := []string{"/api/v2/admin"}
 	if t != nil {
 		c := prodPrefixes(t)
 		paths, pub, role, admin = c.RESTPublicPathList(), c.RESTPublicPrefixList(), c.RESTRolePrefixList(), c.RESTAdminPrefixList()
@@ -301,10 +301,10 @@ func TestRESTAuth_AdminPrefixes(t *testing.T) {
 		{"role2", http.StatusForbidden}, // VIP 仍不够
 		{"role3", http.StatusOK},
 	}
-	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): v2 的管理端点 (/api/v2/admin) 必须与旧后台 (/api/admin)
-	//   同一道门 —— 漏了它, v2 只剩下游 requireAdmin 一道。⛔ 不用 serve(): 那是手写的前缀表, 验不出默认值漏项。
+	// ⭐ 用【生产 envDefault】装配 (newTestMiddlewareCfg(t, …)): 管理端点 (/api/v2/admin) 必须要 user:manage ——
+	//   漏了它就只剩下游 requireAdmin 一道。⛔ 不用 serve(): 那是手写的前缀表, 验不出默认值漏项。
 	mw := newTestMiddlewareCfg(t, stubPerms{})
-	for _, path := range []string{"/api/admin/users", "/api/v2/admin/users", "/api/v2/admin/overview", "/api/v2/admin/watch-report",
+	for _, path := range []string{"/api/v2/admin/users", "/api/v2/admin/overview", "/api/v2/admin/watch-report",
 		"/api/v2/admin/shell", "/api/v2/admin/works", "/api/v2/admin/works/av/1", "/api/v2/admin/tags"} {
 		for _, c := range cases {
 			req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -360,7 +360,7 @@ func TestRESTAuth_InjectsIdentityHeaders(t *testing.T) {
 
 // ⭐ TestRESTAuth_受限前缀才查权限并注入
 func TestRESTAuth_受限前缀才查权限并注入(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/admin/users", nil)
+	req := httptest.NewRequest(http.MethodPost, "/api/v2/admin/users", nil)
 	req.Header.Set(AuthHeaderName, BearerPrefix+"role3") // 尾号 3 → user:manage
 	rec := httptest.NewRecorder()
 
@@ -384,7 +384,7 @@ func TestRESTAuth_受限前缀才查权限并注入(t *testing.T) {
 // 一次 503 的代价远小于一次越权, 而"查不到就放行"是这类门禁最常见的写法。
 func TestRESTAuth_查权限失败必须拒绝(t *testing.T) {
 	mw := newTestMiddlewareWith(stubPerms{fail: true})
-	for _, path := range []string{"/api/admin/users", "/api/v2/browse/av/recent"} {
+	for _, path := range []string{"/api/v2/admin/users", "/api/v2/browse/av/recent"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
 		req.Header.Set(AuthHeaderName, BearerPrefix+"role3")
 		rec := httptest.NewRecorder()
@@ -439,7 +439,7 @@ func TestRESTAuth_伪造身份头必须被剥离(t *testing.T) {
 		{"公开路径(带 token)", "/api/auth/oidc/start", "role1"},
 		{"⭐ 已登录但不受限", "/api/v2/me/history", "role1"}, // ← 缺口所在
 		{"受限-成人", "/api/v2/browse/av/recent", "role2"},
-		{"受限-admin", "/api/admin/users", "role3"},
+		{"受限-admin", "/api/v2/admin/users", "role3"},
 		{"未登录被拒的路径", "/api/v2/me/history", ""},
 	}
 
@@ -525,7 +525,7 @@ func TestRESTAuth_剥离发生在公开前缀判断之前(t *testing.T) {
 // ⭐ TestRESTAuth_封禁在受限前缀上立即生效
 func TestRESTAuth_封禁在受限前缀上立即生效(t *testing.T) {
 	mw := newTestMiddlewareWith(stubPerms{banned: true})
-	for _, path := range []string{"/api/admin/users", "/api/v2/browse/av/recent"} {
+	for _, path := range []string{"/api/v2/admin/users", "/api/v2/browse/av/recent"} {
 		req := httptest.NewRequest(http.MethodPost, path, nil)
 		req.Header.Set(AuthHeaderName, BearerPrefix+"role3") // 有 user:manage
 		rec := httptest.NewRecorder()

@@ -16,7 +16,7 @@ import (
 
 // 「用户」「运维」两页要的: 账号的观看、缓存、操作记录。
 
-// PurgeMediaCache 清缓存 (旧后台与新后台都走这里), 并记进操作记录。
+// PurgeMediaCache 清缓存, 并记进操作记录。
 func (a *API) PurgeMediaCache(ctx context.Context, req *connect.Request[adminv1.PurgeMediaCacheRequest]) (*connect.Response[adminv1.PurgeMediaCacheResponse], error) {
 	if err := requireAdmin(req); err != nil {
 		return nil, err

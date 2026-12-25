@@ -13,7 +13,7 @@
   FORCE        workflow_dispatch 填的服务列表 (逗号分隔); 非空时只建这些
   GH_TOKEN     读 config 仓的令牌
   SOURCE_DIR   (本地调试) 从这个目录读 source-<服务>.json, 不走 GitHub API
-输出: GITHUB_OUTPUT 里的 services (Go 服务 JSON 数组) / web / web-admin, 以及 GITHUB_STEP_SUMMARY 的明细表。
+输出: GITHUB_OUTPUT 里的 services (Go 服务 JSON 数组) / web, 以及 GITHUB_STEP_SUMMARY 的明细表。
 """
 
 from __future__ import annotations
@@ -65,11 +65,10 @@ FILTERS: dict[str, tuple[bool, list[str]]] = {
         "cmd/gateway/*", "internal/gateway/*", "api/openapi/*", "gen/openapi/*", "gen/admin/*", "gen/auth/*",
         "gen/user/*", "gen/media/*", "gen/history/*", "gen/favorite/*", "gen/library/*", MEDIA_TYPES, *CARD_RULES,
     ]),
-    # 前端 SSR 镜像走各自的 job, 不吃 Go 侧的 SHARED。
+    # 前端 SSR 镜像走自己的 job, 不吃 Go 侧的 SHARED。
     "web": (False, ["web/*"]),
-    "web-admin": (False, ["web-admin/*"]),
 }
-FRONTENDS = ("web", "web-admin")
+FRONTENDS = ("web",)
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:

@@ -20,8 +20,7 @@ type mediaTable struct {
 	// TitleCol 是展示用主标题列 (逐表核实: anime/drama/movie=title_cn,
 	// ura_anime=title_jp, av/threed/clip/albums=title)。
 	TitleCol string
-	// InHistory: 这一类的播放会记进 history。音乐不记, 没有「观看人数」可言,
-	// 观看 / 转化率两种排行对它回落到收藏排行。
+	// InHistory: 这一类的播放会记进 history。音乐不记, 没有「观看」可言。
 	InHistory bool
 	// CoverCol: 封面列 (各表存的都是相对路径, 音乐专辑的列名不同)。空 = 这一类没有封面 (音声)。
 	CoverCol string
@@ -75,7 +74,7 @@ type qualitySource struct {
 // video 大多数视频类型的画质来源: 全在 media_quality。
 var video = qualitySource{Kind: qualityVideo}
 
-// mediaTables 的顺序即 Dashboard 展示顺序。
+// mediaTables 的顺序即后台各页里类型的排列顺序。
 //
 //mediatype:except song -- 歌曲是专辑里的一首, 后台不单独列
 var mediaTables = []mediaTable{
@@ -86,7 +85,7 @@ var mediaTables = []mediaTable{
 	{Type: mediatype.Movie, Table: "movie", TitleCol: "title_cn", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "movie_tags", TagFK: "movie_id", TagType: "movie", CacheResource: cache.ResourceMovie, Quality: qualitySource{Kind: qualityVideo, RuntimeCol: "runtime", ResolutionCol: "resolution"}},
 	{Type: mediatype.Threed, Table: "threed", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "threed_tags", TagFK: "threed_id", TagType: "threed", CacheResource: cache.ResourceThreed, Quality: video},
 	{Type: mediatype.Clip, Table: "clip", TitleCol: "title", InHistory: true, CoverCol: "cover_url", DescCol: "description", DateCol: "release_date", TagTable: "clip_tags", TagFK: "clip_id", TagType: "clip", CacheResource: cache.ResourceClip, Quality: video},
-	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览 / 最近入库整个失败); 没有查询缓存, CacheResource 留空
+	// 音乐专辑在 music_album (旧表 albums 已不存在, 查它会让总览整个失败); 没有查询缓存, CacheResource 留空
 	{Type: mediatype.Album, Table: "music_album", TitleCol: "title", InHistory: false, CoverCol: "cover_path", DescCol: "description", DateCol: "release_date"},
 	// 音声没有封面、没有发行日期, media 也不缓存它的查询 (CacheResource 留空, 按类型清时拒绝)。
 	// 喊麦不补标签与简介, 不算缺。

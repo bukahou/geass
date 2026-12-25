@@ -1,12 +1,10 @@
 openapi: 3.0.3
 
 # ============================================================================
-# Gateway 对外契约: 登录 (/api/auth/*) 与旧管理后台 (/api/admin/*)
+# Gateway 对外契约: 登录 (/api/auth/*)
 #
-# 作品、收藏、历史这些业务接口都在 gateway-v2.yaml (/api/v2/*), ⛔ 新接口不加在这里。
-#   - /api/auth/*   不带版本号, 网页、iOS、旧管理后台都在用; 本文件是源头,
-#                   由 scripts/sync_auth_paths.py 复制进 gateway-v2.yaml
-#   - /api/admin/*  只有旧管理后台 (web-admin) 在用
+# 作品、收藏、历史、管理后台这些接口都在 gateway-v2.yaml (/api/v2/*), ⛔ 新接口不加在这里。
+# /api/auth/* 不带版本号, 网页与 iOS 都在用; 本文件是源头, 由 scripts/sync_auth_paths.py 复制进 gateway-v2.yaml。
 #
 # Spec-first: oapi-codegen 从本文件生成 gen/openapi/gateway.gen.go
 # (DTO types + StrictServerInterface), 网关的 handler 实现该 interface。
@@ -31,7 +29,7 @@ info:
   title: Geass Gateway API
   version: 1.0.0
   description: |
-    登录与旧管理后台的接口。业务接口见 gateway-v2.yaml。
+    登录的接口。其余接口见 gateway-v2.yaml。
 
 servers:
   - url: http://localhost:8080
@@ -42,10 +40,6 @@ servers:
 tags:
   - name: auth
     description: 认证 (登录/注册/刷新/登出, 公开端点; 底层 user 服务)
-  - name: admin
-    description: 旧管理后台的人员管理 (需 user:manage; 底层 user 服务)
-  - name: admin-console
-    description: 旧管理后台的运营分析与缓存 (需 user:manage; 底层 admin 服务)
 
 paths:
   # ==========================================================================
@@ -268,212 +262,6 @@ paths:
             Location:
               schema: { type: string }
 
-  # ==========================================================================
-  # admin 人员管理: 需 user:manage。网关门禁 RESTAdminPrefixes,
-  # 下游 user.UserService 再做 requireAdmin 兜底 (防御纵深)。
-  # ==========================================================================
-
-  /api/admin/users:
-    post:
-      operationId: queryUsers
-      tags: [admin]
-      summary: 列出所有用户 (POST 版, body 传 status/分页) — admin only
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminUsersQueryInput' }
-      responses:
-        '200':
-          description: 用户分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminUserPage'
-
-  /api/admin/users/{id}/permissions:
-    post:
-      operationId: grantUserPermission
-      tags: [admin]
-      summary: 授予用户一条权限 — 需 user:manage
-      description: |
-        ⛔ 权限值必须是本应用白名单内的精确值, 不接受通配前缀。
-        ⭐ 立即生效 —— 权限不在 token 里, 无需吊销会话。
-      parameters:
-        - $ref: '#/components/parameters/PathUserID'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PermissionInput'
-      responses:
-        '204':
-          description: 已授予 (幂等)
-    delete:
-      operationId: revokeUserPermission
-      tags: [admin]
-      summary: 撤销用户一条权限 — 需 user:manage
-      parameters:
-        - $ref: '#/components/parameters/PathUserID'
-        - $ref: '#/components/parameters/QueryPermission'
-      responses:
-        '204':
-          description: 已撤销 (不存在时也返回 204)
-
-  /api/admin/users/{id}/status:
-    put:
-      operationId: updateUserStatus
-      tags: [admin]
-      summary: 封禁 / 开启用户 (active/inactive/banned) — admin only
-      parameters:
-        - $ref: '#/components/parameters/PathUserID'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateStatusInput'
-      responses:
-        '204':
-          description: 已更新 (无响应体)
-
-  # ==========================================================================
-  # admin console: 管理后台 (下游 = admin 服务, CQRS 读侧, 直连 TiDB)。
-  # 与上面的 /api/admin/users* (下游 = user 服务) 共存于同一前缀 ——
-  # RESTAdminPrefixes 门禁按前缀生效。全部 POST + JSON body。
-  # ==========================================================================
-
-  /api/admin/dashboard:
-    post:
-      operationId: adminDashboard
-      tags: [admin-console]
-      summary: 总览 — 各类型库存/消费汇总 + 用户/收藏/历史总量 + 最近入库 — admin only
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminDashboardInput' }
-      responses:
-        '200':
-          description: 总览数据
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminDashboard' }
-
-  /api/admin/watch-trend:
-    post:
-      operationId: adminWatchTrend
-      tags: [admin-console]
-      summary: 观看趋势 — history.played_at 按日聚合 — admin only
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminWatchTrendInput' }
-      responses:
-        '200':
-          description: 逐日观看/活跃用户
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminWatchTrend' }
-
-  /api/admin/content/ranking:
-    post:
-      operationId: adminContentRanking
-      tags: [admin-console]
-      summary: 内容排行 — view/favorite/收藏转化率 — admin only
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminRankingInput' }
-      responses:
-        '200':
-          description: 排行列表
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminRanking' }
-
-  /api/admin/content/tag-heat:
-    post:
-      operationId: adminTagHeat
-      tags: [admin-console]
-      summary: 标签热度 — 库存 vs 消费对照 — admin only
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminTagHeatInput' }
-      responses:
-        '200':
-          description: 各标签的作品数/被看作品数/观看次数
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminTagHeat' }
-
-  /api/admin/content/watch-depth:
-    post:
-      operationId: adminWatchDepth
-      tags: [admin-console]
-      summary: 观看深度 — 覆盖率/完播分布/分集流失 — admin only
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminWatchDepthInput' }
-      responses:
-        '200':
-          description: 深度分析
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminWatchDepth' }
-
-  /api/admin/user-activity:
-    post:
-      operationId: adminUserActivity
-      tags: [admin-console]
-      summary: 用户活跃 — users + 行为聚合 (只读) — admin only
-      responses:
-        '200':
-          description: 用户活跃列表
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminUserActivityList' }
-
-  /api/admin/cache/status:
-    post:
-      operationId: adminCacheStatus
-      tags: [admin-console]
-      summary: media 缓存状态 — admin only
-      responses:
-        '200':
-          description: Redis 可达性与 keyspace 统计
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminCacheStatus' }
-
-  /api/admin/cache/purge:
-    post:
-      # ⚠️ ⛔ 不要改回 adminCachePurge —— orval 会生成
-      # `type {OperationId}Result`, 而那恰好撞上 schema 名 AdminCachePurgeResult,
-      # 导致生成的 TS 里同一个标识符既被 import 又被本地声明, 编译不过。
-      # 改 operationId 比改 schema 便宜: 后者会牵动 Go 侧的类型名。
-      operationId: purgeMediaCache
-      tags: [admin-console]
-      summary: 清除 media 查询缓存 (Redis, 非 DB) — admin only
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/AdminCachePurgeInput' }
-      responses:
-        '200':
-          description: 已删除的 key 数
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AdminCachePurgeResult' }
-
 components:
   parameters:
     PathID:
@@ -482,18 +270,6 @@ components:
       required: true
       description: 资源 ID
       schema: { type: integer, format: int64 }
-    PathUserID:
-      name: id
-      in: path
-      required: true
-      description: 用户 ID (UUID 字符串形式)
-      schema: { type: string, format: uuid }
-    QueryPermission:
-      name: permission
-      in: query
-      required: true
-      description: 权限值 (精确匹配, 如 content:adult)
-      schema: { type: string }
   responses:
     NotFound:
       description: 资源不存在
@@ -502,190 +278,6 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
   schemas:
-    # ---- admin console (管理后台, 下游 = admin 服务) ----
-
-    AdminDashboardInput:
-      type: object
-      properties:
-        recentLimit: { type: integer, format: int32, default: 10, maximum: 50 }
-
-    AdminMediaTypeStat:
-      type: object
-      required: [mediaType, totalItems, viewCountSum, favoriteCountSum]
-      properties:
-        mediaType:        { type: string }
-        totalItems:       { type: integer, format: int64 }
-        viewCountSum:     { type: integer, format: int64, description: '观看人次 = (用户, 作品) 去重数, 取自观看历史; 音乐恒为 0' }
-        favoriteCountSum: { type: integer, format: int64, description: '收藏数, 取自收藏表' }
-
-    AdminRecentItem:
-      type: object
-      required: [mediaType, id, title]
-      properties:
-        mediaType: { type: string }
-        id:        { type: integer, format: int64 }
-        title:     { type: string }
-        createdAt: { type: string, format: date-time }
-
-    AdminDashboard:
-      type: object
-      required: [mediaStats, userTotal, favoriteTotal, historyTotal, recentItems]
-      properties:
-        mediaStats:    { type: array, items: { $ref: '#/components/schemas/AdminMediaTypeStat' } }
-        userTotal:     { type: integer, format: int64 }
-        favoriteTotal: { type: integer, format: int64 }
-        historyTotal:  { type: integer, format: int64 }
-        recentItems:   { type: array, items: { $ref: '#/components/schemas/AdminRecentItem' } }
-
-    AdminWatchTrendInput:
-      type: object
-      properties:
-        days:      { type: integer, format: int32, default: 30, maximum: 365 }
-        mediaType: { type: string, description: 空 = 全部类型 }
-
-    AdminTrendPoint:
-      type: object
-      required: [date, playCount, activeUsers]
-      properties:
-        date:        { type: string, example: "2026-08-30" }
-        playCount:   { type: integer, format: int64 }
-        activeUsers: { type: integer, format: int64 }
-
-    AdminWatchTrend:
-      type: object
-      required: [points]
-      properties:
-        points: { type: array, items: { $ref: '#/components/schemas/AdminTrendPoint' } }
-
-    AdminRankingInput:
-      type: object
-      required: [mediaType]
-      properties:
-        mediaType: { type: string }
-        order:     { type: string, enum: [view, favorite, conversion], default: view }
-        limit:     { type: integer, format: int32, default: 20, maximum: 100 }
-
-    AdminRankedItem:
-      type: object
-      required: [id, title, viewCount, favoriteCount, conversion]
-      properties:
-        id:            { type: integer, format: int64 }
-        title:         { type: string }
-        coverUrl:      { type: string }
-        viewCount:     { type: integer, format: int64, description: '观看人数 = 看过这部作品的不同用户数' }
-        favoriteCount: { type: integer, format: int64, description: 收藏数 }
-        conversion:    { type: number, format: double, description: '收藏数 / 观看人数 (观看人数为 0 时为 0)' }
-
-    AdminRanking:
-      type: object
-      required: [items]
-      properties:
-        items: { type: array, items: { $ref: '#/components/schemas/AdminRankedItem' } }
-
-    AdminTagHeatInput:
-      type: object
-      required: [mediaType]
-      properties:
-        mediaType: { type: string }
-
-    AdminTagHeatItem:
-      type: object
-      required: [tagId, tagName, itemCount, watchedItemCount, playCount]
-      properties:
-        tagId:            { type: integer, format: int64 }
-        tagName:          { type: string }
-        itemCount:        { type: integer, format: int64, description: 挂此 tag 的作品数 (库存) }
-        watchedItemCount: { type: integer, format: int64, description: 其中出现在 history 的作品数 }
-        playCount:        { type: integer, format: int64 }
-
-    AdminTagHeat:
-      type: object
-      required: [tags]
-      properties:
-        tags: { type: array, items: { $ref: '#/components/schemas/AdminTagHeatItem' } }
-
-    AdminWatchDepthInput:
-      type: object
-      properties:
-        mediaType: { type: string, description: 空 = 全部类型 }
-
-    AdminCoverageStat:
-      type: object
-      required: [mediaType, totalItems, watchedItems]
-      properties:
-        mediaType:    { type: string }
-        totalItems:   { type: integer, format: int64 }
-        watchedItems: { type: integer, format: int64 }
-
-    AdminCompletionStat:
-      type: object
-      required: [completed, aboveHalf, belowHalf]
-      properties:
-        completed: { type: integer, format: int64 }
-        aboveHalf: { type: integer, format: int64 }
-        belowHalf: { type: integer, format: int64 }
-
-    AdminEpisodeDropPoint:
-      type: object
-      required: [episode, playCount]
-      properties:
-        episode:   { type: integer, format: int32 }
-        playCount: { type: integer, format: int64 }
-
-    AdminWatchDepth:
-      type: object
-      required: [coverage, completion, episodeDrop]
-      properties:
-        coverage:    { type: array, items: { $ref: '#/components/schemas/AdminCoverageStat' } }
-        completion:  { $ref: '#/components/schemas/AdminCompletionStat' }
-        episodeDrop: { type: array, items: { $ref: '#/components/schemas/AdminEpisodeDropPoint' } }
-
-    AdminUserActivity:
-      type: object
-      required: [userId, username, permissions, status, loginCount, historyCount, favoriteCount]
-      properties:
-        userId:        { type: string, format: uuid, description: UUID 字符串形式 }
-        username:      { type: string }
-        permissions:   { type: array, items: { type: string }, description: '权限集; ⭐ 空数组是正常状态(普通注册用户), ⛔ 不得解释成未加载' }
-        status:        { type: string }
-        lastLoginAt:   { type: string, format: date-time, description: 仅密码登录路径在记 (登录追踪补齐前的已知局限) }
-        loginCount:    { type: integer, format: int64 }
-        historyCount:  { type: integer, format: int64 }
-        favoriteCount: { type: integer, format: int64 }
-        lastPlayedAt:  { type: string, format: date-time }
-
-    AdminUserActivityList:
-      type: object
-      required: [users]
-      properties:
-        users: { type: array, items: { $ref: '#/components/schemas/AdminUserActivity' } }
-
-    AdminCacheStatus:
-      type: object
-      required: [available, mediaKeyCount, keyspaceHits, keyspaceMisses]
-      properties:
-        available:      { type: boolean }
-        mediaKeyCount:  { type: integer, format: int64 }
-        keyspaceHits:   { type: integer, format: int64, description: "Redis 实例级统计, 非仅 media" }
-        keyspaceMisses: { type: integer, format: int64 }
-
-    AdminCachePurgeInput:
-      type: object
-      properties:
-        resource:
-          type: string
-          # ⚠️ 必须用块式而不是 flow 式 { } —— description 里含逗号时,
-          # YAML 会把逗号后面的部分解析成【另一个键】。
-          # oapi-codegen 宽容地接受了这种畸形结构 (Go 侧一直生成正常),
-          # 而 orval 的校验更严, 于是这个坑藏到 2026-09-05 才暴露。
-          description: "资源前缀 (anime/drama/...), 空 = 清全部 media 缓存"
-
-    AdminCachePurgeResult:
-      type: object
-      required: [deletedKeys]
-      properties:
-        deletedKeys: { type: integer, format: int64 }
-
     Error:
       type: object
       description: 统一错误响应 (非 2xx 时)
@@ -725,57 +317,6 @@ components:
         permissions:   { type: array, items: { type: string }, description: '权限集; 空数组=普通用户' }
         createdAt:     { type: string, format: date-time, nullable: true }
 
-    AdminUser:
-      type: object
-      description: 用户完整信息 (admin 后台视图, 不含 password)
-      required: [id, username, permissions, status]
-      properties:
-        id:            { type: string, format: uuid }
-        username:      { type: string }
-        name:          { type: string }
-        email:         { type: string }
-        avatarUrl:     { type: string }
-        status:        { type: string, description: active/inactive/banned }
-        lastLoginAt:   { type: string, format: date-time, nullable: true }
-        loginCount:    { type: integer, format: int32 }
-        emailVerified: { type: boolean }
-        permissions:   { type: array, items: { type: string } }
-        createdAt:     { type: string, format: date-time, nullable: true }
-        updatedAt:     { type: string, format: date-time, nullable: true }
-        authType:
-          type: string
-          enum: [password, federated]
-          description: >-
-            账号类型。password = 本地密码账号; federated = 第三方账号 (akasha 登录)。
-            第三方账号【没有密码】, 管理端不应对它提供任何密码相关操作
-            (重置密码 / 改邮箱) —— 那些对它无意义, 且会破坏"第三方账号只有一条入口"的前提。
-        upstreamEmail:
-          type: string
-          description: >-
-            上游 IdP 声称的邮箱, 仅第三方账号有值。
-            ⚠️ 与 email 是两回事: email 是用户向 geass 证明过的联系方式 (注册时验过码),
-            这个只是上游的说法。可以展示, 但不得用于任何认证或账号匹配。
-
-    AdminUserPage:
-      type: object
-      description: 用户分页列表 (admin 后台)
-      required: [list, total, page, pageSize, totalPages]
-      properties:
-        list:
-          type: array
-          items: { $ref: '#/components/schemas/AdminUser' }
-        total:      { type: integer, format: int64 }
-        page:       { type: integer, format: int32 }
-        pageSize:   { type: integer, format: int32 }
-        totalPages: { type: integer, format: int32 }
-
-    AdminUsersQueryInput:
-      type: object
-      properties:
-        status:   { type: string, description: 留空=全部; active/inactive/banned }
-        page:     { type: integer, format: int32 }
-        pageSize: { type: integer, format: int32 }
-
     RegistrationResult:
       type: object
       description: 注册成功。⭐ 带回注册口令的泄露评估 (警告放行, 前端据此提示)。
@@ -785,21 +326,6 @@ components:
         passwordBreached: { type: boolean }
         breachCount: { type: integer, format: int64 }
         breachChecked: { type: boolean }
-
-    PermissionInput:
-      type: object
-      required: [permission]
-      properties:
-        permission:
-          type: string
-          description: '权限值, 如 content:adult / user:manage / *。⛔ 精确值, 不接受通配前缀'
-          example: content:adult
-
-    UpdateStatusInput:
-      type: object
-      required: [status]
-      properties:
-        status: { type: string, description: active/inactive/banned }
 
     LoginInput:
       type: object
