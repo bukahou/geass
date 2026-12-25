@@ -3626,7 +3626,10 @@ type Collection struct {
 
 	// PreviewCards 前 3 张封面, 供列表页画封面堆
 	PreviewCards *[]MediaCard `json:"previewCards,omitempty"`
-	UpdatedAt    *time.Time   `json:"updatedAt,omitempty"`
+
+	// UpdatedAt 手建片单最近一次改动的时间: 新建、改名、加入或移出作品 (重复加入、移出本来就不在里面的不算)。
+	// GET /me/collections 的手建片单按它从新到旧排。
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
 }
 
 // CollectionAutoKey Collection.autoKey: 仅 kind=auto 时有; ⛔ auto 片单不能改名/删除/增删成员

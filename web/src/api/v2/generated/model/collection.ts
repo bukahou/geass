@@ -24,6 +24,10 @@ export interface Collection {
   itemCount: number;
   /** 前 3 张封面, 供列表页画封面堆 */
   previewCards?: MediaCard[];
+  /**
+     * 手建片单最近一次改动的时间: 新建、改名、加入或移出作品 (重复加入、移出本来就不在里面的不算)。
+     * GET /me/collections 的手建片单按它从新到旧排。
+     */
   updatedAt?: string;
   /**
      * 这个片单有没有收请求里 mediaType + mediaId 指的那部作品 (见 GET /me/collections)。
