@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -40,8 +39,8 @@ func newRecordingAuth(t *testing.T) (*recordingAuth, AuthClient) {
 	return auth, NewAuthClient(srv.URL)
 }
 
-// 新旧两种格式都带、内容一致: 还没换新的 auth 只认旧格式, 不带它签出来的是没有内容的令牌。
-func TestSign_新旧两种格式都带(t *testing.T) {
+// 内容与有效期原样交给 auth。
+func TestSign_内容与有效期(t *testing.T) {
 	auth, client := newRecordingAuth(t)
 	claims := &authv1.AccessClaims{UserId: "u1", Username: "tester", SessionId: "42"}
 	if _, err := client.Sign(context.Background(), claims, 15*time.Minute); err != nil {
@@ -54,16 +53,12 @@ func TestSign_新旧两种格式都带(t *testing.T) {
 	if !proto.Equal(req.GetAccessClaims(), claims) {
 		t.Errorf("access_claims 不对: %v", req.GetAccessClaims())
 	}
-	want := map[string]any{"userId": "u1", "username": "tester", "sid": "42"}
-	if got := req.GetClaims().AsMap(); !maps.Equal(got, want) {
-		t.Errorf("旧格式应是 %v, 实际 %v", want, got)
-	}
 	if req.GetTtlSeconds() != 900 {
 		t.Errorf("有效期应是 900 秒, 实际 %d", req.GetTtlSeconds())
 	}
 }
 
-// 缺用户或会话时在本端就报错, 不发请求 —— 还没换新的 auth 不做这个检查。
+// 缺用户或会话时在本端就报错, 不发请求。
 func TestSign_缺必填的不发请求(t *testing.T) {
 	auth, client := newRecordingAuth(t)
 	for name, claims := range map[string]*authv1.AccessClaims{

@@ -27,6 +27,7 @@ import { isTooManyRequests } from "@/api/core/error";
 import type { MediaType, ContentDomain, SearchGroup } from "@/api/v2/generated/model";
 import { MissingNote, SectionEmpty, SectionFailure, ShelfRow, buttonClass, useInfiniteCards, useMediaTypeLabel, useSection } from "@/components/desk";
 import { PageHero } from "@/components/shell/PageHero";
+import { useVeiled } from "@/components/private/veil";
 import { useCrumbs } from "@/components/shell/chrome";
 import { SongRows } from "@/components/music/SongRows";
 import { ActressHits } from "./ActressHits";
@@ -68,7 +69,9 @@ function SearchContent({ domain }: { domain: ContentDomain }) {
   const pushed = useRef(q);
 
   const name = t(domain === "private" ? "titlePrivate" : "title");
-  useCrumbs([...(domain === "private" ? [{ label: tp("title"), href: "/private" }] : []), { label: name, href: q ? pathname : undefined }, ...(q ? [{ label: `「${q}」` }] : [])]);
+  // 私密区遮着时, 搜的词 (番号、主演……) 也不写在顶栏上
+  const veiled = useVeiled();
+  useCrumbs([...(domain === "private" ? [{ label: tp("title"), href: "/private" }] : []), { label: name, href: q ? pathname : undefined }, ...(q && !veiled ? [{ label: `「${q}」` }] : [])]);
 
   useEffect(() => input.current?.focus(), []);
 

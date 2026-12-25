@@ -109,7 +109,7 @@ func keepTypes(items []*CollectionItem, types []string) []*CollectionItem {
 	}
 	return out
 }
-func (f *fakeRepo) ListItems(_ context.Context, id int64, types []string, _, _ int) ([]*CollectionItem, int64, error) {
+func (f *fakeRepo) ListItems(_ context.Context, id int64, types []string, _ *ItemPosition, _, _ int) ([]*CollectionItem, int64, error) {
 	v := keepTypes(f.items[id], types)
 	return v, int64(len(v)), nil
 }
@@ -386,12 +386,12 @@ func Test片单_内置片单不可改(t *testing.T) {
 		t.Fatal("被拒的删除不该打到 repository")
 	}
 	// ⭐ 内置片单【打得开】—— 这正是上一版做不到的事 (id=0 是非法请求)。
-	v, items, _, err := s.GetCollection(context.Background(), u, auto, nil, 1, 10)
+	d, err := s.GetCollection(context.Background(), u, auto, nil, ItemPage{Page: 1, Size: 10})
 	if err != nil {
 		t.Fatalf("内置片单应能打开, 实际 %v", err)
 	}
-	if v.Kind != KindAuto || items == nil {
-		t.Fatalf("内置片单应返回 auto 视图与成员列表, 实际 %+v", v)
+	if d.View.Kind != KindAuto || d.Items == nil {
+		t.Fatalf("内置片单应返回 auto 视图与成员列表, 实际 %+v", d.View)
 	}
 
 	// 对照: 手建片单这四件事都能做 —— 否则上面的拒绝可能只是"什么都不让做"。
@@ -562,12 +562,13 @@ func Test片单_按领域过滤成员(t *testing.T) {
 	}
 
 	// 详情: 成员与数量同一口径
-	v, items, total, err := s.GetCollection(context.Background(), uid(t), 5, public, 1, 10)
-	if err != nil || total != 1 || len(items) != 1 || items[0].MediaType != "anime" || v.ItemCount != 1 {
-		t.Fatalf("公开详情: 应只有 anime 1 部, 实际 total=%d items=%+v count=%d err=%v", total, items, v.ItemCount, err)
+	onePage := ItemPage{Page: 1, Size: 10}
+	d, err := s.GetCollection(context.Background(), uid(t), 5, public, onePage)
+	if err != nil || d.Total != 1 || len(d.Items) != 1 || d.Items[0].MediaType != "anime" || d.View.ItemCount != 1 {
+		t.Fatalf("公开详情: 应只有 anime 1 部, 实际 %+v err=%v", d, err)
 	}
-	if _, items, _, _ := s.GetCollection(context.Background(), uid(t), AutoIDFavorites, private, 1, 10); len(items) != 1 || items[0].MediaType != "av" {
-		t.Fatalf("私密: 内置「我的收藏」详情应只有 av, 实际 %+v", items)
+	if d, err := s.GetCollection(context.Background(), uid(t), AutoIDFavorites, private, onePage); err != nil || len(d.Items) != 1 || d.Items[0].MediaType != "av" {
+		t.Fatalf("私密: 内置「我的收藏」详情应只有 av, 实际 %+v err=%v", d, err)
 	}
 }
 
@@ -644,12 +645,12 @@ func Test片单_音声可加入但不可追(t *testing.T) {
 	if err := s.Follow(ctx, user, "voice", 604); !errors.Is(err, ErrNotFollowable) {
 		t.Fatalf("音声是单集资源, 追它应报 ErrNotFollowable, 实际 %v", err)
 	}
-	_, items, total, err := s.GetCollection(ctx, user, 1, []string{"av", "ura_anime", "threed", "clip", "voice"}, 1, 10)
-	if err != nil || total != 1 || len(items) != 1 || items[0].MediaType != "voice" || items[0].MediaID != 604 {
-		t.Fatalf("私密领域的片单详情应有这一集音声, 实际 total=%d items=%+v err=%v", total, items, err)
+	d, err := s.GetCollection(ctx, user, 1, []string{"av", "ura_anime", "threed", "clip", "voice"}, ItemPage{Page: 1, Size: 10})
+	if err != nil || d.Total != 1 || len(d.Items) != 1 || d.Items[0].MediaType != "voice" || d.Items[0].MediaID != 604 {
+		t.Fatalf("私密领域的片单详情应有这一集音声, 实际 %+v err=%v", d, err)
 	}
-	if _, items, _, _ := s.GetCollection(ctx, user, 1, []string{"anime", "drama", "movie", "album"}, 1, 10); len(items) != 0 {
-		t.Fatalf("公开领域不该出现音声, 实际 %+v", items)
+	if d, err := s.GetCollection(ctx, user, 1, []string{"anime", "drama", "movie", "album"}, ItemPage{Page: 1, Size: 10}); err != nil || len(d.Items) != 0 {
+		t.Fatalf("公开领域不该出现音声, 实际 %+v err=%v", d, err)
 	}
 }
 
@@ -706,9 +707,9 @@ func Test追番_不可追类型的遗留记录不列(t *testing.T) {
 			t.Errorf("内置「在追」片单应只算 2 部, 实际 %d (%+v)", v.ItemCount, v.Preview)
 		}
 	}
-	_, items, n, err := s.GetCollection(ctx, user, AutoIDFollowing, nil, 1, 10)
-	if err != nil || n != 2 || len(items) != 2 {
-		t.Fatalf("内置「在追」片单详情应只有 2 部, 实际 %+v n=%d err=%v", items, n, err)
+	d, err := s.GetCollection(ctx, user, AutoIDFollowing, nil, ItemPage{Page: 1, Size: 10})
+	if err != nil || d.Total != 2 || len(d.Items) != 2 {
+		t.Fatalf("内置「在追」片单详情应只有 2 部, 实际 %+v err=%v", d, err)
 	}
 
 	if err := s.Unfollow(ctx, user, "ura_anime", 2); err != nil {

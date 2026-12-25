@@ -32,6 +32,7 @@
 .gh a:hover { color: var(--tx); }
 .gh a svg { width: 14px; height: 14px; }
 .empty { padding: 28px 0 6px; color: var(--tx3); font-size: 14px; }
+.veiled { display: grid; gap: 10px; justify-items: start; }
 /* 没输入时的四个去处 */
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0 4px; }
 .go b { margin-right: 6px; font-size: 13px; font-weight: 600; color: var(--tx3); }
