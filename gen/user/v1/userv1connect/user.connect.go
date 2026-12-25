@@ -1,13 +1,12 @@
 // user.v1 包含 2 个 service:
 //   - AuthService: 登录 / 注册 / 登出 / 刷新 (token 生命周期)
-//   - UserService: 用户管理 / Session / 偏好 / 统计 / 邮件 / 管理后台
+//   - UserService: 用户管理 / 权限 / Session / 邮件 / 管理后台
 //
-// 总 21 RPC (4 + 17), 实现 Java 5 张表的完整功能 (Java 旧版只用了 2/5 表):
+// 读写的主要几张表:
 //   - users (主表)
 //   - user_sessions (refresh 哈希 + 登录会话; ⛔ access 不落库)
-//   - user_settings (偏好)
-//   - user_stats (统计)
 //   - user_logins (登录历史)
+//   - user_permissions (权限)
 //
 // 跨服务依赖: 调 auth.AuthService.Sign (Login + Refresh)
 // 不调用 media / history / favorite (反向依赖)
@@ -96,16 +95,6 @@ const (
 	// UserServiceRevokeAllSessionsProcedure is the fully-qualified name of the UserService's
 	// RevokeAllSessions RPC.
 	UserServiceRevokeAllSessionsProcedure = "/user.v1.UserService/RevokeAllSessions"
-	// UserServiceGetSettingsProcedure is the fully-qualified name of the UserService's GetSettings RPC.
-	UserServiceGetSettingsProcedure = "/user.v1.UserService/GetSettings"
-	// UserServiceUpdateSettingsProcedure is the fully-qualified name of the UserService's
-	// UpdateSettings RPC.
-	UserServiceUpdateSettingsProcedure = "/user.v1.UserService/UpdateSettings"
-	// UserServiceGetStatsProcedure is the fully-qualified name of the UserService's GetStats RPC.
-	UserServiceGetStatsProcedure = "/user.v1.UserService/GetStats"
-	// UserServiceListLoginHistoryProcedure is the fully-qualified name of the UserService's
-	// ListLoginHistory RPC.
-	UserServiceListLoginHistoryProcedure = "/user.v1.UserService/ListLoginHistory"
 	// UserServiceRequestEmailChangeProcedure is the fully-qualified name of the UserService's
 	// RequestEmailChange RPC.
 	UserServiceRequestEmailChangeProcedure = "/user.v1.UserService/RequestEmailChange"
@@ -392,12 +381,6 @@ type UserServiceClient interface {
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	RevokeAllSessions(context.Context, *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error)
-	// ====== 偏好 (2) ======
-	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
-	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
-	// ====== 统计 & 审计 (2) ======
-	GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error)
-	ListLoginHistory(context.Context, *connect.Request[v1.ListLoginHistoryRequest]) (*connect.Response[v1.ListLoginHistoryResponse], error)
 	// ====== 邮箱验证 (2) ======
 	// 流程: SendVerifyEmail → 邮件 (含 token) → 用户点链接 → 前端调 VerifyEmail(token)
 	// ⭐ 改邮箱 (批次四 ⑩, 18.5.1: 验证新邮箱 + 通知旧邮箱 + 触发吊销, 三件缺一不可)。
@@ -486,30 +469,6 @@ func NewUserServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+UserServiceRevokeAllSessionsProcedure,
 			connect.WithSchema(userServiceMethods.ByName("RevokeAllSessions")),
-			connect.WithClientOptions(opts...),
-		),
-		getSettings: connect.NewClient[v1.GetSettingsRequest, v1.GetSettingsResponse](
-			httpClient,
-			baseURL+UserServiceGetSettingsProcedure,
-			connect.WithSchema(userServiceMethods.ByName("GetSettings")),
-			connect.WithClientOptions(opts...),
-		),
-		updateSettings: connect.NewClient[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse](
-			httpClient,
-			baseURL+UserServiceUpdateSettingsProcedure,
-			connect.WithSchema(userServiceMethods.ByName("UpdateSettings")),
-			connect.WithClientOptions(opts...),
-		),
-		getStats: connect.NewClient[v1.GetStatsRequest, v1.GetStatsResponse](
-			httpClient,
-			baseURL+UserServiceGetStatsProcedure,
-			connect.WithSchema(userServiceMethods.ByName("GetStats")),
-			connect.WithClientOptions(opts...),
-		),
-		listLoginHistory: connect.NewClient[v1.ListLoginHistoryRequest, v1.ListLoginHistoryResponse](
-			httpClient,
-			baseURL+UserServiceListLoginHistoryProcedure,
-			connect.WithSchema(userServiceMethods.ByName("ListLoginHistory")),
 			connect.WithClientOptions(opts...),
 		),
 		requestEmailChange: connect.NewClient[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse](
@@ -610,10 +569,6 @@ type userServiceClient struct {
 	listSessions         *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	revokeSession        *connect.Client[v1.RevokeSessionRequest, v1.RevokeSessionResponse]
 	revokeAllSessions    *connect.Client[v1.RevokeAllSessionsRequest, v1.RevokeAllSessionsResponse]
-	getSettings          *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
-	updateSettings       *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
-	getStats             *connect.Client[v1.GetStatsRequest, v1.GetStatsResponse]
-	listLoginHistory     *connect.Client[v1.ListLoginHistoryRequest, v1.ListLoginHistoryResponse]
 	requestEmailChange   *connect.Client[v1.RequestEmailChangeRequest, v1.RequestEmailChangeResponse]
 	confirmEmailChange   *connect.Client[v1.ConfirmEmailChangeRequest, v1.ConfirmEmailChangeResponse]
 	forgotPassword       *connect.Client[v1.ForgotPasswordRequest, v1.ForgotPasswordResponse]
@@ -673,26 +628,6 @@ func (c *userServiceClient) RevokeSession(ctx context.Context, req *connect.Requ
 // RevokeAllSessions calls user.v1.UserService.RevokeAllSessions.
 func (c *userServiceClient) RevokeAllSessions(ctx context.Context, req *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error) {
 	return c.revokeAllSessions.CallUnary(ctx, req)
-}
-
-// GetSettings calls user.v1.UserService.GetSettings.
-func (c *userServiceClient) GetSettings(ctx context.Context, req *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return c.getSettings.CallUnary(ctx, req)
-}
-
-// UpdateSettings calls user.v1.UserService.UpdateSettings.
-func (c *userServiceClient) UpdateSettings(ctx context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	return c.updateSettings.CallUnary(ctx, req)
-}
-
-// GetStats calls user.v1.UserService.GetStats.
-func (c *userServiceClient) GetStats(ctx context.Context, req *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error) {
-	return c.getStats.CallUnary(ctx, req)
-}
-
-// ListLoginHistory calls user.v1.UserService.ListLoginHistory.
-func (c *userServiceClient) ListLoginHistory(ctx context.Context, req *connect.Request[v1.ListLoginHistoryRequest]) (*connect.Response[v1.ListLoginHistoryResponse], error) {
-	return c.listLoginHistory.CallUnary(ctx, req)
 }
 
 // RequestEmailChange calls user.v1.UserService.RequestEmailChange.
@@ -781,12 +716,6 @@ type UserServiceHandler interface {
 	ListSessions(context.Context, *connect.Request[v1.ListSessionsRequest]) (*connect.Response[v1.ListSessionsResponse], error)
 	RevokeSession(context.Context, *connect.Request[v1.RevokeSessionRequest]) (*connect.Response[v1.RevokeSessionResponse], error)
 	RevokeAllSessions(context.Context, *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error)
-	// ====== 偏好 (2) ======
-	GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
-	UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
-	// ====== 统计 & 审计 (2) ======
-	GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error)
-	ListLoginHistory(context.Context, *connect.Request[v1.ListLoginHistoryRequest]) (*connect.Response[v1.ListLoginHistoryResponse], error)
 	// ====== 邮箱验证 (2) ======
 	// 流程: SendVerifyEmail → 邮件 (含 token) → 用户点链接 → 前端调 VerifyEmail(token)
 	// ⭐ 改邮箱 (批次四 ⑩, 18.5.1: 验证新邮箱 + 通知旧邮箱 + 触发吊销, 三件缺一不可)。
@@ -871,30 +800,6 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 		UserServiceRevokeAllSessionsProcedure,
 		svc.RevokeAllSessions,
 		connect.WithSchema(userServiceMethods.ByName("RevokeAllSessions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	userServiceGetSettingsHandler := connect.NewUnaryHandler(
-		UserServiceGetSettingsProcedure,
-		svc.GetSettings,
-		connect.WithSchema(userServiceMethods.ByName("GetSettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	userServiceUpdateSettingsHandler := connect.NewUnaryHandler(
-		UserServiceUpdateSettingsProcedure,
-		svc.UpdateSettings,
-		connect.WithSchema(userServiceMethods.ByName("UpdateSettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	userServiceGetStatsHandler := connect.NewUnaryHandler(
-		UserServiceGetStatsProcedure,
-		svc.GetStats,
-		connect.WithSchema(userServiceMethods.ByName("GetStats")),
-		connect.WithHandlerOptions(opts...),
-	)
-	userServiceListLoginHistoryHandler := connect.NewUnaryHandler(
-		UserServiceListLoginHistoryProcedure,
-		svc.ListLoginHistory,
-		connect.WithSchema(userServiceMethods.ByName("ListLoginHistory")),
 		connect.WithHandlerOptions(opts...),
 	)
 	userServiceRequestEmailChangeHandler := connect.NewUnaryHandler(
@@ -1001,14 +906,6 @@ func NewUserServiceHandler(svc UserServiceHandler, opts ...connect.HandlerOption
 			userServiceRevokeSessionHandler.ServeHTTP(w, r)
 		case UserServiceRevokeAllSessionsProcedure:
 			userServiceRevokeAllSessionsHandler.ServeHTTP(w, r)
-		case UserServiceGetSettingsProcedure:
-			userServiceGetSettingsHandler.ServeHTTP(w, r)
-		case UserServiceUpdateSettingsProcedure:
-			userServiceUpdateSettingsHandler.ServeHTTP(w, r)
-		case UserServiceGetStatsProcedure:
-			userServiceGetStatsHandler.ServeHTTP(w, r)
-		case UserServiceListLoginHistoryProcedure:
-			userServiceListLoginHistoryHandler.ServeHTTP(w, r)
 		case UserServiceRequestEmailChangeProcedure:
 			userServiceRequestEmailChangeHandler.ServeHTTP(w, r)
 		case UserServiceConfirmEmailChangeProcedure:
@@ -1080,22 +977,6 @@ func (UnimplementedUserServiceHandler) RevokeSession(context.Context, *connect.R
 
 func (UnimplementedUserServiceHandler) RevokeAllSessions(context.Context, *connect.Request[v1.RevokeAllSessionsRequest]) (*connect.Response[v1.RevokeAllSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.RevokeAllSessions is not implemented"))
-}
-
-func (UnimplementedUserServiceHandler) GetSettings(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.GetSettings is not implemented"))
-}
-
-func (UnimplementedUserServiceHandler) UpdateSettings(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.UpdateSettings is not implemented"))
-}
-
-func (UnimplementedUserServiceHandler) GetStats(context.Context, *connect.Request[v1.GetStatsRequest]) (*connect.Response[v1.GetStatsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.GetStats is not implemented"))
-}
-
-func (UnimplementedUserServiceHandler) ListLoginHistory(context.Context, *connect.Request[v1.ListLoginHistoryRequest]) (*connect.Response[v1.ListLoginHistoryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("user.v1.UserService.ListLoginHistory is not implemented"))
 }
 
 func (UnimplementedUserServiceHandler) RequestEmailChange(context.Context, *connect.Request[v1.RequestEmailChangeRequest]) (*connect.Response[v1.RequestEmailChangeResponse], error) {

@@ -14,6 +14,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/geass/internal/user/model"
 	"github.com/bukahou/geass/internal/user/repository"
@@ -38,7 +39,7 @@ func openGuardTestDB(t *testing.T) *gorm.DB {
 // stubAuthClient 只在登录成功那一条路径上被调到。
 type stubAuthClient struct{}
 
-func (stubAuthClient) Sign(context.Context, map[string]any, time.Duration) (*client.SignResult, error) {
+func (stubAuthClient) Sign(context.Context, *authv1.AccessClaims, time.Duration) (*client.SignResult, error) {
 	return &client.SignResult{Token: "stub-token", ExpiresAt: time.Now().Add(time.Hour)}, nil
 }
 
@@ -93,7 +94,7 @@ func buildGuardedService(t *testing.T, db *gorm.DB, threshold int, user *model.U
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := NewAuthService(AuthServiceConfig{},
+	svc, err := NewAuthService(AuthServiceConfig{AccessTokenTTL: time.Hour},
 		&fakeUserRepo{user: user}, nil, nopSessionRepo{}, nopLoginRepo{},
 		stubAuthClient{}, nil, nopPermRepo{}, localauth.AdmitAll(), guard, testSessionGuardFor(t, db), repository.NewSessionStore(db))
 	if err != nil {

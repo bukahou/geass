@@ -60,8 +60,9 @@ FILTERS: dict[str, tuple[bool, list[str]]] = {
     "admin": (True, ["cmd/admin/*", "internal/admin/*", "gen/admin/*", "internal/mediaurl/*", MEDIA_TYPES]),
     # gateway 是 BFF, 编译期依赖全部下游的 gen 包与自己的 gen/openapi;
     # gen/openapi 只有它消费, 所以不放进 SHARED (否则改 OpenAPI 会重建全部 Go 服务)。
+    # 契约原文 (api/openapi) 编进网关, 运行时按它校验请求: 只改了约束、生成代码没变时也要重建。
     "gateway": (True, [
-        "cmd/gateway/*", "internal/gateway/*", "gen/openapi/*", "gen/admin/*", "gen/auth/*",
+        "cmd/gateway/*", "internal/gateway/*", "api/openapi/*", "gen/openapi/*", "gen/admin/*", "gen/auth/*",
         "gen/user/*", "gen/media/*", "gen/history/*", "gen/favorite/*", "gen/library/*", MEDIA_TYPES, *CARD_RULES,
     ]),
     # 前端 SSR 镜像走各自的 job, 不吃 Go 侧的 SHARED。

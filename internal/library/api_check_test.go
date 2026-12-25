@@ -55,6 +55,27 @@ func TestCheckFollows_登录用户问不可追类型回答false(t *testing.T) {
 	}
 }
 
+// ⭐ 「能不能放进片单」与 AddItem 用同一份白名单: 访客与登录的人答案相同, 不看能不能追, 不查库。
+// 阴性对照: 单曲不收 (片单收专辑), 不认识的类型也不收。
+func TestCheckFollows_带上收不收进片单(t *testing.T) {
+	want := map[string]bool{"anime": true, "drama": true, "movie": true, "album": true, "voice": true, "song": false, "nope": false}
+	for mt, collectable := range want {
+		if IsValidMediaType(mt) != collectable {
+			t.Fatalf("%s: 期望值与 AddItem 的白名单对不上", mt)
+		}
+		for _, uid := range []string{"", "00000000-0000-0000-0000-000000000001"} {
+			req := connect.NewRequest(&libraryv1.CheckFollowsRequest{MediaType: mt, MediaIds: []int64{1}})
+			if uid != "" {
+				req.Header().Set(MetadataKeyUserID, uid)
+			}
+			resp, err := NewLibraryAPI(followedSvc{}, nil).CheckFollows(context.Background(), req)
+			if err != nil || resp.Msg.GetCollectable() != collectable {
+				t.Errorf("%s (登录 %v): 应得 collectable=%v, 实际 %+v err=%v", mt, uid != "", collectable, resp, err)
+			}
+		}
+	}
+}
+
 // followedSvc 的 CheckFollows 固定返回给定 id。
 type followedSvc struct {
 	Service

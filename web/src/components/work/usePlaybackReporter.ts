@@ -12,21 +12,26 @@
  * # 什么时候报进度
  *   播放中每 10 秒一次 · 暂停时 · 看完时 · 页面被切走时 · 离开页面时
  * ⚠️ 只报 10 秒一次而不是每次 timeupdate (一秒四次): 那是每秒四个请求打到 history 服务。
- * ⚠️ 上报失败【不打断播放】—— 记录是附带的, 看片才是主业; 下一次上报会带着最新的位置补上。
+ * ⚠️ 上报失败【不打断播放】—— 记录是附带的, 看片才是主业; 下一次上报会带着最新的位置补上,
+ *   离开时的那一次没有下一次, 失败了隔一小会儿再发一次 (见 playbackReports)。
  */
 import { useEffect, useRef, type RefObject } from "react";
 import { recordPlaybackStarted, updatePlaybackProgress } from "@/api/v2/generated/me/me";
-import type { MediaType } from "@/api/v2/generated/model";
 import { useAuthStore } from "@/store/authStore";
+import { createPlaybackReports, type PlaybackTarget } from "./playbackReports";
+
+export type { PlaybackTarget };
 
 const INTERVAL_MS = 10_000;
 
-export interface PlaybackTarget {
-  mediaType: MediaType;
-  mediaId: number;
-  /** 多集作品才带; 单集 (电影) 省略 */
-  episode?: number;
-}
+/** 全站一份: 视频与音声、上一集与下一集的上报要排出先后 */
+const reports = createPlaybackReports({
+  started: (target) => recordPlaybackStarted(target),
+  // 走 fetch keepalive: 普通请求 (XHR) 在标签页关闭时会被浏览器取消, keepalive 请求在页面卸载后仍会发完
+  progress: (position, leaving) => updatePlaybackProgress(position, leaving ? { adapter: "fetch", fetchOptions: { keepalive: true } } : undefined),
+  account: () => useAuthStore.getState().user?.id,
+  now: Date.now,
+});
 
 export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, target: PlaybackTarget | null) {
   // ⚠️ target 每次渲染都是新对象; 用 ref 持有最新值, 事件监听只挂一次
@@ -44,28 +49,20 @@ export function usePlaybackReporter(video: RefObject<HTMLMediaElement | null>, t
     let started = false;
     let lastSent = 0;
 
-    // leaving = 页面被切走 / 离开时的最后一次上报: 走 fetch keepalive ——
-    //   普通请求 (XHR) 在标签页关闭时会被浏览器取消, keepalive 请求在页面卸载后仍会发完。
+    // leaving = 页面被切走 / 离开时的最后一次上报
     const report = (leaving = false) => {
       const total = el.duration;
       // ⚠️ 直播流 / 元数据还没到时 duration 是 NaN 或 Infinity —— 那时报上去就是脏数据
       if (!Number.isFinite(total) || total <= 0) return;
       lastSent = Date.now();
-      updatePlaybackProgress(
-        {
-          ...reportTo,
-          watchedSeconds: Math.floor(el.currentTime),
-          totalSeconds: Math.floor(total),
-        },
-        leaving ? { adapter: "fetch", fetchOptions: { keepalive: true } } : undefined,
-      ).catch(() => {});
+      reports.progress({ ...reportTo, watchedSeconds: Math.floor(el.currentTime), totalSeconds: Math.floor(total) }, leaving);
     };
     const reportNow = () => report();
 
     const onPlaying = () => {
       if (started) return;
       started = true;
-      recordPlaybackStarted(reportTo).catch(() => {});
+      reports.started(reportTo);
     };
     const onTime = () => {
       if (!el.paused && Date.now() - lastSent >= INTERVAL_MS) report();

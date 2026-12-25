@@ -47,17 +47,11 @@ type Service interface {
 	// 给 gateway/history/favorite 拼装列表项时用。
 	ListByIDs(ctx context.Context, ids []int64) ([]*Anime, error)
 
-	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
-	ListByType(ctx context.Context, animeType string, page, pageSize int) (*Page, error)
 	ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error)
 	ListBySeason(ctx context.Context, season string, page, pageSize int) (*Page, error)
-	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
 
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
-
-	// ListByTag 单 tag 查询, 内部复用 ListByTags 避免重复实现。
-	ListByTag(ctx context.Context, tagID int64, page, pageSize int) (*Page, error)
 
 	// ListByTags 多 tag AND 语义 (必须同时拥有所有指定 tag)。
 	// tagIDs 空时降级为 ListAll。
@@ -65,11 +59,6 @@ type Service interface {
 
 	// Query 全维度可组合筛选 (重构统一入口): 透传 QueryFilter 给 repo 动态拼 WHERE。
 	Query(ctx context.Context, f QueryFilter, page, pageSize int) (*Page, error)
-
-	GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeView, error)
-
-	// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重), 用于"在用标签"筛选器。
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图完整 URL。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
@@ -81,16 +70,11 @@ type Service interface {
 	ListTopStudios(ctx context.Context, limit int, order shared.FacetOrder) ([]StudioCount, error)
 
 	ListUsedSeasons(ctx context.Context) ([]SeasonCount, error)
-	ListUsedYears(ctx context.Context) ([]string, error)
 
 	// ListByFilter 组合筛选; 条件在本类做不到 (矛盾 / 没有的维度或排序) 返回 shared.ErrFilterInvalid / ErrDimUnsupported。
 	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
 	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
 	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
-
-	IncrementViewCount(ctx context.Context, id int64) error
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type service struct {
@@ -159,18 +143,6 @@ func (s *service) ListAll(ctx context.Context, page, pageSize int) (*Page, error
 	return result, nil
 }
 
-func (s *service) ListByType(ctx context.Context, animeType string, page, pageSize int) (*Page, error) {
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
-		return s.repo.ListByType(ctx, animeType, offset, limit)
-	}
-
-	result, err := s.paginate(ctx, page, pageSize, fetchFn)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
 func (s *service) ListByStudio(ctx context.Context, studio string, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
 		return s.repo.ListByStudio(ctx, studio, offset, limit)
@@ -186,18 +158,6 @@ func (s *service) ListByStudio(ctx context.Context, studio string, page, pageSiz
 func (s *service) ListBySeason(ctx context.Context, season string, page, pageSize int) (*Page, error) {
 	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
 		return s.repo.ListBySeason(ctx, season, offset, limit)
-	}
-
-	result, err := s.paginate(ctx, page, pageSize, fetchFn)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-func (s *service) ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error) {
-	fetchFn := func(ctx context.Context, offset, limit int) ([]*Anime, int64, error) {
-		return s.repo.ListByYear(ctx, year, offset, limit)
 	}
 
 	result, err := s.paginate(ctx, page, pageSize, fetchFn)
@@ -233,10 +193,6 @@ func (s *service) ListByOrder(ctx context.Context, orderBy OrderField, page, pag
 
 // ============ Tag 筛选 ============
 
-func (s *service) ListByTag(ctx context.Context, tagID int64, page, pageSize int) (*Page, error) {
-	return s.ListByTags(ctx, []int64{tagID}, page, pageSize)
-}
-
 func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error) {
 	if len(tagIDs) == 0 {
 		return s.ListAll(ctx, page, pageSize)
@@ -261,51 +217,10 @@ func (s *service) Query(ctx context.Context, f QueryFilter, page, pageSize int) 
 	return s.paginate(ctx, page, pageSize, fetchFn)
 }
 
-// ============ 子表查询 (Episode) ============
-
-func (s *service) GetEpisodes(ctx context.Context, animeID int64) ([]*EpisodeView, error) {
-	// 必须先查 anime 拿 MediaFolder / MediaFormat 才能为每集拼 URL。
-	a, err := s.repo.GetByID(ctx, animeID)
-	if err != nil {
-		return nil, err
-	}
-
-	episodes, err := s.repo.ListEpisodesByAnimeID(ctx, animeID)
-	if err != nil {
-		return nil, err
-	}
-
-	views := s.toEpisodeViews(a, episodes)
-	return views, nil
-}
-
 // ============ 关联查询 (Tag ID) ============
-
-// ListUsedTagIDs 取所有 anime 在用的 tag_id (去重)。无业务处理, 透传 repo。
-func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	return s.repo.ListUsedTagIDs(ctx)
-}
 
 func (s *service) ListUsedSeasons(ctx context.Context) ([]SeasonCount, error) {
 	return s.repo.ListUsedSeasons(ctx)
-}
-
-func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedYears(ctx)
-}
-
-// ============ 统计变更 (直接透传 repo) ============
-
-func (s *service) IncrementViewCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementViewCount(ctx, id)
-}
-
-func (s *service) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementFavoriteCount(ctx, id)
-}
-
-func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.DecrementFavoriteCount(ctx, id)
 }
 
 // ============ 内部辅助 ============

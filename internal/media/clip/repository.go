@@ -2,8 +2,6 @@ package clip
 
 import (
 	"context"
-	"sort"
-	"strings"
 
 	"github.com/bukahou/geass/internal/media/shared"
 	"github.com/bukahou/geass/internal/namelist"
@@ -24,8 +22,6 @@ type Repository interface {
 	// ListByTagIDs: AND 语义 — 同时含全部 tagIDs。
 	ListByTagIDs(ctx context.Context, tagIDs []int64, offset, limit int) ([]*Clip, int64, error)
 	ListTagIDsByClipID(ctx context.Context, clipID int64) ([]int64, error)
-	// ListUsedTagIDs 取所有被【至少一部 clip 关联】过的 tag_id (去重)。题材筛选去死标签。
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCountsWithPick 在用标签 + 作品数 (口径同 shared.ListUsedTagCounts), 每个标签再带最新入库 (同刻 id 最大)那部的 id (配图用)。
 	ListUsedTagCountsWithPick(ctx context.Context, limit int) ([]shared.TagCountPick, error)
@@ -43,12 +39,6 @@ type Repository interface {
 	// ListByActor: FIND_IN_SET 精确 token 匹配 (actors 逗号分隔, 不会子串误命中)。
 	// tagIDs 非空时再按标签 AND 筛。
 	ListByActor(ctx context.Context, actor string, tagIDs []int64, offset, limit int) ([]*Clip, int64, error)
-	// ListUsedActors 取所有在用演员名 (单个, 去重排序)。后端 split 逗号, 前端纯消费。
-	ListUsedActors(ctx context.Context) ([]string, error)
-
-	IncrementViewCount(ctx context.Context, id int64) error
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type repository struct {
@@ -138,19 +128,6 @@ func (r *repository) ListTagIDsByClipID(ctx context.Context, clipID int64) ([]in
 	return ids, nil
 }
 
-// ListUsedTagIDs 只扫 clip_tags 关联表 (覆盖索引), 不碰主表 / tags 字典表 (守模块边界)。
-func (r *repository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	var ids []int64
-	err := r.db.WithContext(ctx).
-		Table("clip_tags").
-		Distinct("tag_id").
-		Pluck("tag_id", &ids).Error
-	if err != nil {
-		return nil, err
-	}
-	return ids, nil
-}
-
 // ============ 演员筛选 (clip 独有) ============
 
 // ListByActor 用 FIND_IN_SET 做逗号 token 精确匹配 — actors='A,B,C' 选 'B' 命中,
@@ -180,56 +157,6 @@ var summarySource = shared.SummarySource{
 	Table: "clip", IDColumn: "id", YearExpr: "0",
 	MakerExpr: "maker", CastExpr: "actors", CastSep: namelist.Comma,
 	TagTable: "clip_tags", TagFK: "clip_id",
-}
-
-// ListUsedActors 取在用演员名 (单个, 去重排序)。
-// DB 存的是逗号串 (actors='Nana,Mika'), 这里 SELECT DISTINCT actors 拿到原始串,
-// 再在 Go 里按逗号 split + 去重 + 排序, 返回干净的单个演员名 (大后端小前端, 前端直接渲染)。
-func (r *repository) ListUsedActors(ctx context.Context) ([]string, error) {
-	var raw []string
-	err := r.db.WithContext(ctx).
-		Model(&Clip{}).
-		Where("actors IS NOT NULL AND actors <> ''").
-		Distinct("actors").
-		Pluck("actors", &raw).Error
-	if err != nil {
-		return nil, err
-	}
-
-	seen := make(map[string]struct{})
-	actors := make([]string, 0, len(raw))
-	for _, line := range raw {
-		for _, name := range strings.Split(line, ",") {
-			name = strings.TrimSpace(name)
-			if name == "" {
-				continue
-			}
-			if _, ok := seen[name]; ok {
-				continue
-			}
-			seen[name] = struct{}{}
-			actors = append(actors, name)
-		}
-	}
-	sort.Strings(actors)
-	return actors, nil
-}
-
-// ============ 统计变更 (原子自增/自减) ============
-
-func (r *repository) IncrementViewCount(ctx context.Context, id int64) error {
-	return r.db.WithContext(ctx).Model(&Clip{}).Where("id = ?", id).
-		UpdateColumns(shared.CounterStep("view_count", 1)).Error
-}
-
-func (r *repository) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	return r.db.WithContext(ctx).Model(&Clip{}).Where("id = ?", id).
-		UpdateColumns(shared.CounterStep("favorite_count", 1)).Error
-}
-
-func (r *repository) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	return r.db.WithContext(ctx).Model(&Clip{}).Where("id = ?", id).
-		UpdateColumns(shared.CounterStep("favorite_count", -1)).Error
 }
 
 // ============ 内部辅助 (分页模板, 复用 base 的 WHERE) ============

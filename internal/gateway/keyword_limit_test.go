@@ -1,7 +1,6 @@
 package gateway_test
 
 import (
-	"bufio"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,20 +19,14 @@ import (
 	gatewayv2 "github.com/bukahou/geass/internal/gateway/v2"
 )
 
-// keywordEntries 网关上带关键词的全部入口: v2 两个, v1 七个。
-var keywordEntries = []struct{ name, method, path string }{
-	{"v2 搜索", http.MethodGet, "/api/v2/search"},
-	{"v2 后台作品", http.MethodGet, "/api/v2/admin/works"},
-	{"v1 动漫", http.MethodPost, "/api/anime/query"},
-	{"v1 剧集", http.MethodPost, "/api/drama/query"},
-	{"v1 电影", http.MethodPost, "/api/movie/search"},
-	{"v1 av", http.MethodPost, "/api/av/query"},
-	{"v1 里番", http.MethodPost, "/api/uraanime/query"},
-	{"v1 3D", http.MethodPost, "/api/threed/search"},
-	{"v1 短剧", http.MethodPost, "/api/clip/search"},
+// keywordEntries 网关上带关键词的全部入口。
+// 都是 GET, 查询参数叫 q。
+var keywordEntries = []struct{ name, path string }{
+	{"搜索", "/api/v2/search"},
+	{"后台作品", "/api/v2/admin/works"},
 }
 
-// gatewayUnderTest 是接上假下游的 v1 + v2 路由, 外面套着与 cmd/gateway 相同的 CORS。
+// gatewayUnderTest 是接上假下游的全部 /api/ 路由, 外面套着与 cmd/gateway 相同的 CORS。
 type gatewayUnderTest struct {
 	http.Handler
 	downstreamCalls atomic.Int32
@@ -55,24 +48,16 @@ func newGatewayUnderTest(t *testing.T, guard *keywordguard.Guard) *gatewayUnderT
 
 	media := client.NewMediaClients(downstream.URL)
 	mux := http.NewServeMux()
-	mux.Handle("/api/", gateway.NewBFFHandler(media, &client.UserClients{}, nil, nil, nil, nil, nil, guard, nil))
+	mux.Handle("/api/", gateway.NewBFFHandler(client.NewUserClients(downstream.URL), client.NewAdminClient(downstream.URL), nil, nil))
 	mux.Handle("/api/v2/", gatewayv2.NewHandler(media, nil, nil, nil, nil, client.NewAdminClient(downstream.URL), nil, gateway.ErrorWriters(), guard, nil))
 	g.Handler = middleware.NewCORS([]string{allowedOrigin})(mux)
 	return g
 }
 
 // search 以某个用户向一个入口发一次带关键词的请求 (身份头由网关验签后注入, 这里直接给)。
-func (g *gatewayUnderTest) search(t *testing.T, method, path, keyword string) (*httptest.ResponseRecorder, errorBody) {
+func (g *gatewayUnderTest) search(t *testing.T, path, keyword string) (*httptest.ResponseRecorder, errorBody) {
 	t.Helper()
-	req := httptest.NewRequest(method, path+"?q="+url.QueryEscape(keyword), nil)
-	if method == http.MethodPost {
-		payload, err := json.Marshal(map[string]string{"keyword": keyword})
-		if err != nil {
-			t.Fatal(err)
-		}
-		req = httptest.NewRequest(method, path, strings.NewReader(string(payload)))
-		req.Header.Set("Content-Type", "application/json")
-	}
+	req := httptest.NewRequest(http.MethodGet, path+"?q="+url.QueryEscape(keyword), nil)
 	req.Header.Set(middleware.MetadataKeyUserID, "01a0ffff-0000-7000-8000-00000000f001")
 	req.Header.Set("Origin", allowedOrigin)
 	rec := httptest.NewRecorder()
@@ -93,7 +78,7 @@ func Test关键词上限_每个入口都拦(t *testing.T) {
 	for _, entry := range keywordEntries {
 		t.Run(entry.name, func(t *testing.T) {
 			gw.downstreamCalls.Store(0)
-			rec, body := gw.search(t, entry.method, entry.path, strings.Repeat("長", keywordguard.KeywordMaxLength+1))
+			rec, body := gw.search(t, entry.path, strings.Repeat("長", keywordguard.KeywordMaxLength+1))
 			if rec.Code != http.StatusBadRequest || body.Code != "invalid_argument" || !strings.Contains(body.Message, strconv.Itoa(keywordguard.KeywordMaxLength)) {
 				t.Errorf("超长应回 400 并说清最多 %d 个字, 实际 %d %+v", keywordguard.KeywordMaxLength, rec.Code, body)
 			}
@@ -101,7 +86,7 @@ func Test关键词上限_每个入口都拦(t *testing.T) {
 				t.Errorf("超长不应再调下游, 实际调了 %d 次", n)
 			}
 
-			gw.search(t, entry.method, entry.path, strings.Repeat("長", keywordguard.KeywordMaxLength))
+			gw.search(t, entry.path, strings.Repeat("長", keywordguard.KeywordMaxLength))
 			if gw.downstreamCalls.Load() == 0 {
 				t.Error("刚好到上限的应走到下游, 实际没有调")
 			}
@@ -116,12 +101,12 @@ func Test搜索限流_每个入口都拦(t *testing.T) {
 		t.Run(entry.name, func(t *testing.T) {
 			gw := newGatewayUnderTest(t, keywordguard.NewGuard(1, 1)) // 一分钟一次
 			other := keywordEntries[(i+1)%len(keywordEntries)]
-			gw.search(t, other.method, other.path, "a")
+			gw.search(t, other.path, "a")
 			if gw.downstreamCalls.Load() == 0 {
 				t.Fatal("对照: 第一次应走到下游")
 			}
 			gw.downstreamCalls.Store(0)
-			rec, body := gw.search(t, entry.method, entry.path, "b")
+			rec, body := gw.search(t, entry.path, "b")
 			if rec.Code != http.StatusTooManyRequests || body.Code != "too_many_requests" || body.Message != "搜得太快了, 过几秒再试" {
 				t.Errorf("应回 429 与固定的错误码, 实际 %d %+v", rec.Code, body)
 			}
@@ -150,14 +135,14 @@ func Test搜索限流_预检与普通浏览不计次(t *testing.T) {
 		if rec.Code != http.StatusNoContent {
 			t.Fatalf("预检应为 204, 实际 %d", rec.Code)
 		}
-		if rec, _ := gw.search(t, http.MethodPost, "/api/anime/query", ""); rec.Code == http.StatusTooManyRequests {
+		if rec, _ := gw.search(t, "/api/v2/admin/works", ""); rec.Code == http.StatusTooManyRequests {
 			t.Fatal("不带关键词的列表不该被拦")
 		}
 	}
-	if rec, _ := gw.search(t, http.MethodGet, "/api/v2/search", "a"); rec.Code == http.StatusTooManyRequests {
+	if rec, _ := gw.search(t, "/api/v2/search", "a"); rec.Code == http.StatusTooManyRequests {
 		t.Error("前面都不计次, 这一次应放行")
 	}
-	if rec, _ := gw.search(t, http.MethodGet, "/api/v2/search", "a"); rec.Code != http.StatusTooManyRequests {
+	if rec, _ := gw.search(t, "/api/v2/search", "a"); rec.Code != http.StatusTooManyRequests {
 		t.Errorf("对照: 只允许 1 次, 第 2 次应为 429, 实际 %d", rec.Code)
 	}
 }
@@ -166,18 +151,16 @@ func Test搜索限流_预检与普通浏览不计次(t *testing.T) {
 // 阳性对照: keywordEntries 里的每一个都要扫得到, 且单独写了 429。
 func Test搜索限流_契约写明429(t *testing.T) {
 	documented := map[string]contractOperation{}
-	for _, file := range []string{"../../api/openapi/gateway-v2.yaml", "../../api/openapi/gateway.yaml"} {
-		for _, op := range readOperations(t, file) {
-			if op.takesKeyword {
-				documented[op.name] = op
-				if !op.documents429 && !op.documentsDefault {
-					t.Errorf("%s 能带关键词, 契约要写 429", op.name)
-				}
+	for _, op := range readOperations(t, "../../api/openapi/gateway-v2.yaml") {
+		if op.takesKeyword {
+			documented[op.name] = op
+			if !op.documents429 && !op.documentsDefault {
+				t.Errorf("%s 能带关键词, 契约要写 429", op.name)
 			}
 		}
 	}
 	for _, entry := range keywordEntries {
-		name := strings.ToLower(entry.method) + " " + entry.path
+		name := "get " + entry.path
 		if op, found := documented[name]; !found || !op.documents429 {
 			t.Errorf("%s 在契约里应有关键词参数与 429, 实际 %+v (扫描规则坏了, 或接口改名了)", name, op)
 		}
@@ -248,37 +231,23 @@ func readOperations(t *testing.T, file string) []contractOperation {
 	return ops
 }
 
-// 契约里写的上限与网关真的执行的是同一个数: 两份契约里每个关键词参数都要写 maxLength 且相等。
+// 契约里写的上限与网关真的执行的是同一个数: 每个关键词参数都要写 maxLength 且相等。
 //
 // ⚠️ 行扫描 (理由同 middleware 的可选登录契约测试); 阳性对照 = 扫到的个数与入口个数相等。
 func Test关键词上限_契约与网关一致(t *testing.T) {
+	raw, err := os.ReadFile("../../api/openapi/gateway-v2.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := regexp.MustCompile(`(?m)^\s+- \{ name: q,.*type: string.*$`).FindAllString(string(raw), -1)
 	maxLength := regexp.MustCompile(`maxLength: (\d+)`)
-	found := 0
-	for file, param := range map[string]*regexp.Regexp{
-		"../../api/openapi/gateway-v2.yaml": regexp.MustCompile(`^\s+- \{ name: q,.*type: string`),
-		"../../api/openapi/gateway.yaml":    regexp.MustCompile(`^\s+keyword:\s+\{ type: string`),
-	} {
-		f, err := os.Open(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		lines := bufio.NewScanner(f)
-		for lines.Scan() {
-			if !param.MatchString(lines.Text()) {
-				continue
-			}
-			found++
-			if m := maxLength.FindStringSubmatch(lines.Text()); m == nil || m[1] != strconv.Itoa(keywordguard.KeywordMaxLength) {
-				t.Errorf("%s: 应写 maxLength: %d, 实际 %q", file, keywordguard.KeywordMaxLength, strings.TrimSpace(lines.Text()))
-			}
-		}
-		if err := lines.Err(); err != nil {
-			t.Fatal(err)
+	for _, line := range limits {
+		if m := maxLength.FindStringSubmatch(line); m == nil || m[1] != strconv.Itoa(keywordguard.KeywordMaxLength) {
+			t.Errorf("应写 maxLength: %d, 实际 %q", keywordguard.KeywordMaxLength, strings.TrimSpace(line))
 		}
 	}
 	// 后台作品的 q 不在内: 它的上限更短, 由后台服务给 (AdminShell.keywordMaxLength)
-	if want := len(keywordEntries) - 1; found != want {
-		t.Errorf("契约里应有 %d 个写了上限的关键词参数, 扫到 %d 个", want, found)
+	if want := len(keywordEntries) - 1; len(limits) != want {
+		t.Errorf("契约里应有 %d 个写了上限的关键词参数, 扫到 %d 个", want, len(limits))
 	}
 }

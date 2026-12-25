@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
+
+	"github.com/bukahou/geass/internal/gateway/contractcheck"
 )
 
 type Config struct {
@@ -76,7 +78,7 @@ type Config struct {
 	//
 	// ⚠️ 集群 ConfigMap (config 仓 clusters/requiem/apps/geass/prod/config.yaml)
 	// 【覆盖】这个默认值 —— 改这里必须同步改那里, 否则生产行为不变。
-	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/anime,/api/drama,/api/movie,/api/auth/oidc"`
+	RESTPublicPrefixes string `env:"GEASS_GATEWAY_REST_PUBLIC_PREFIXES" envDefault:"/api/auth/oidc"`
 
 	// RESTPublicPaths 免认证的【精确路径】—— 路径必须完全相等才放行。
 	//
@@ -105,8 +107,8 @@ type Config struct {
 	// 而那是一次可以单独做的事。⛔ 不要在一次已经很大的改动里顺手加一个
 	// "配置改了但忘了同步"的失败点。
 	//
-	// ⭐ v2 (/api/v2/...) 的成人前缀也在这里 —— 哪几类是私密登记在 internal/mediatype,
-	// 每一类的路径都要在这里; 少了哪条, 启动时记 ERROR (见 middleware.OpenPrivatePaths)。
+	// ⭐ 哪几类是私密登记在 internal/mediatype, 每一类的路径都要在这里;
+	// 少了哪条, 启动时记 ERROR (见 middleware.OpenPrivatePaths)。
 	//
 	// ⚠️⚠️ 前缀门禁【覆盖不到】v2 的 /api/v2/browse/by-facet:
 	// 它把 mediaType 写在查询参数里, 路径与非成人请求完全相同。
@@ -117,7 +119,7 @@ type Config struct {
 	// 都没有 /api/v2, 于是它落到"其余一律需登录"。这是有意的:
 	// v2 的每个端点都为登录后的客户端设计 (片库按权限出段、搜索按权限出组),
 	// 匿名访问拿到的会是一个【看起来内容很少】的库, 那比 401 更难排查。
-	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/av,/api/uraanime,/api/threed,/api/clip,/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip,/api/v2/browse/voice"`
+	RESTRolePrefixes string `env:"GEASS_GATEWAY_REST_ROLE_PREFIXES" envDefault:"/api/v2/browse/av,/api/v2/browse/uraanime,/api/v2/browse/threed,/api/v2/browse/clip,/api/v2/browse/voice"`
 	// 可选登录 (免登录浏览, 用户 2026-10-11 裁定): 【没带】Authorization 就当访客放行 (不注入身份);
 	// 带了就与其它路径一样验签 —— token 过期 / 无效照样 401, ⛔ 不降级成访客
 	// (降级的话, 登录用户在 token 过期那一刻会悄悄丢掉收藏态 / 私密内容, 且没有任何报错)。
@@ -180,6 +182,10 @@ type Config struct {
 
 	// RequestTimeout 每个请求的处理时限: 到点取消下游 RPC 与数据库调用。
 	RequestTimeout time.Duration `env:"GEASS_GATEWAY_REQUEST_TIMEOUT" envDefault:"30s"`
+
+	// ContractCheck 按 OpenAPI 契约校验 v2 请求: off 不校验 / log 照常处理、只留日志 (event=gateway.contract_violation) /
+	// enforce 留日志并回 400。别的写法启动失败。
+	ContractCheck contractcheck.Mode `env:"GEASS_GATEWAY_CONTRACT_CHECK" envDefault:"log"`
 
 	// SearchPerMinute / SearchBurst 同一个人 (没登录的按来源 IP) 平均每分钟最多搜几次、一口气最多连着搜几次。
 	// 默认值按边打字边搜定: 客户端停约 0.3 秒就搜一次, 一直慢慢打字约每秒 2 至 3 次, 不能碰到上限。

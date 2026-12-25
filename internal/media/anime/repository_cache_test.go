@@ -14,28 +14,22 @@ import (
 // 那正是我们想要的信号: 说明装饰器碰了它不该碰的方法。
 type fakeRepo struct {
 	Repository
-	usedTagIDs  int
-	usedYears   int
+	usedSeasons int
 	getByIDHits int
 	err         error
 }
 
-func (f *fakeRepo) ListUsedTagIDs(context.Context) ([]int64, error) {
-	f.usedTagIDs++
+func (f *fakeRepo) ListUsedSeasons(context.Context) ([]SeasonCount, error) {
+	f.usedSeasons++
 	if f.err != nil {
 		return nil, f.err
 	}
-	return []int64{1, 2, 3}, nil
+	return []SeasonCount{{Season: "2024冬"}, {Season: "2024春"}, {Season: "2024夏"}}, nil
 }
 
 func (f *fakeRepo) GetByID(_ context.Context, id int64) (*Anime, error) {
 	f.getByIDHits++
 	return &Anime{ID: id}, nil
-}
-
-func (f *fakeRepo) ListUsedYears(context.Context) ([]string, error) {
-	f.usedYears++
-	return []string{"2024", "2025"}, nil
 }
 
 // memCache 是测试用的最小内存实现。
@@ -56,36 +50,13 @@ func TestCachedRepositoryServesFromCache(t *testing.T) {
 	ctx := context.Background()
 
 	for i := 0; i < 3; i++ {
-		got, err := r.ListUsedTagIDs(ctx)
+		got, err := r.ListUsedSeasons(ctx)
 		if err != nil || len(got) != 3 {
 			t.Fatalf("第 %d 次取值失败: %v %v", i+1, got, err)
 		}
 	}
-	if inner.usedTagIDs != 1 {
-		t.Errorf("三次调用应只回源 1 次, 实际 %d 次", inner.usedTagIDs)
-	}
-}
-
-// 不同方法必须用不同的 key —— key 撞车会让 A 方法读到 B 方法的结果,
-// 而那是一种不会报错的静默错误 (类型恰好兼容时尤其危险)。
-func TestCachedRepositoryKeysDoNotCollide(t *testing.T) {
-	inner := &fakeRepo{}
-	c := newMemCache()
-	r := NewCachedRepository(inner, c, time.Hour)
-	ctx := context.Background()
-
-	if _, err := r.ListUsedTagIDs(ctx); err != nil {
-		t.Fatal(err)
-	}
-	years, err := r.ListUsedYears(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(years) != 2 || years[0] != "2024" {
-		t.Fatalf("ListUsedYears 拿到了错误的值 %v —— 可能与 ListUsedTagIDs 撞了 key", years)
-	}
-	if len(c.m) != 2 {
-		t.Errorf("两个方法应产生 2 个不同的 key, 实际 %d 个: %v", len(c.m), keysOf(c))
+	if inner.usedSeasons != 1 {
+		t.Errorf("三次调用应只回源 1 次, 实际 %d 次", inner.usedSeasons)
 	}
 }
 
@@ -96,7 +67,7 @@ func TestCachedRepositoryPropagatesError(t *testing.T) {
 	c := newMemCache()
 	r := NewCachedRepository(inner, c, time.Hour)
 
-	if _, err := r.ListUsedTagIDs(context.Background()); !errors.Is(err, wantErr) {
+	if _, err := r.ListUsedSeasons(context.Background()); !errors.Is(err, wantErr) {
 		t.Fatalf("应原样返回回源错误, 实际 %v", err)
 	}
 	if len(c.m) != 0 {
@@ -109,12 +80,12 @@ func TestCachedRepositoryWithNoopAlwaysLoads(t *testing.T) {
 	inner := &fakeRepo{}
 	r := NewCachedRepository(inner, cache.NewNoopCache(), time.Hour)
 	for i := 0; i < 3; i++ {
-		if _, err := r.ListUsedTagIDs(context.Background()); err != nil {
+		if _, err := r.ListUsedSeasons(context.Background()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if inner.usedTagIDs != 3 {
-		t.Errorf("noop 下三次调用应回源 3 次, 实际 %d 次", inner.usedTagIDs)
+	if inner.usedSeasons != 3 {
+		t.Errorf("noop 下三次调用应回源 3 次, 实际 %d 次", inner.usedSeasons)
 	}
 }
 

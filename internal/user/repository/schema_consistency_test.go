@@ -90,8 +90,6 @@ func TestModelTagsMatchSchema(t *testing.T) {
 		{"Permission", "user_permissions", reflect.TypeOf(model.Permission{})},
 		{"LoginRecord", "user_logins", reflect.TypeOf(model.LoginRecord{})},
 		{"Identity", "identities", reflect.TypeOf(model.Identity{})},
-		{"Setting", "user_settings", reflect.TypeOf(model.Setting{})},
-		{"Stats", "user_stats", reflect.TypeOf(model.Stats{})},
 		{"VerificationToken", "verification_tokens", reflect.TypeOf(model.VerificationToken{})},
 	}
 

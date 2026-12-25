@@ -49,6 +49,8 @@ const STRICT_TRANSPORT_SECURITY = { key: "Strict-Transport-Security", value: "ma
  */
 const nextConfig: NextConfig = {
   output: "standalone",
+  // 在后台重做的网页 (app/page.tsx 的 revalidate) 只留在内存里: 每个副本各一份, 不往容器里写文件
+  experimental: { isrFlushToDisk: false },
   // 不在响应头里说自己是什么框架
   poweredByHeader: false,
   headers: async () => [
@@ -56,6 +58,9 @@ const nextConfig: NextConfig = {
       source: "/:path*",
       headers: process.env.NEXT_PUBLIC_DEPLOY_ENV === "local" ? RESPONSE_HEADERS : [...RESPONSE_HEADERS, STRICT_TRANSPORT_SECURITY],
     },
+    // 首页在后台按时重做。Next 给这种页面的缺省值带 stale-while-revalidate (一年): 认它的浏览器可能先拿出很久以前的
+    //   网页来用 —— 那份引用的脚本早已随发版没了。所以写明每次都要来问 (没变就是 304)。
+    { source: "/", headers: [{ key: "Cache-Control", value: "private, no-cache" }] },
   ],
   /**
    * 图片一律直接用媒体 CDN 的原图 (浏览器 → CDN), 不经过网页容器。

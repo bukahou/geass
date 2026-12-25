@@ -443,8 +443,6 @@ func (h *Handler) GetThreedRelated(ctx context.Context, req api.GetThreedRelated
 // (全部 50 部是同一个人)。⇒ 这一组会返回【整个分类】——
 // 那与"平均 1.2 部所以点进去只有自己"是同一个病的两个极端:
 // 一个什么都不给, 一个什么都给, 都不构成"相关"。
-// ⚠️ 上一版实现了它 (v1 有 listClipByActor 这个端点, 我照着做了),
-// 是本次量分布才发现的 —— ⛔ 端点存在不等于维度可用。
 func (h *Handler) GetClipRelated(ctx context.Context, req api.GetClipRelatedRequestObject) (api.GetClipRelatedResponseObject, error) {
 	// ⛔ 门禁在取数之前, 不只靠网关的前缀门禁 (两道独立的防线, 与 voice related 同理)
 	if err := shared.RequireAdult(ctx, api.MediaTypeClip); err != nil {

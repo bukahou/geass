@@ -7,17 +7,20 @@ import (
 	"testing"
 	"time"
 
+	authv1 "github.com/bukahou/geass/gen/auth/v1"
 	"github.com/bukahou/geass/internal/user/client"
 	"github.com/bukahou/gokit/localauth"
 )
 
-// flakyAuth 前 failures 次签发失败, 之后成功; 记下调用次数。
+// flakyAuth 前 failures 次签发失败, 之后成功; 记下调用次数与最后一次要签的内容。
 type flakyAuth struct {
 	failures int32
 	calls    atomic.Int32
+	claims   atomic.Pointer[authv1.AccessClaims]
 }
 
-func (f *flakyAuth) Sign(context.Context, map[string]any, time.Duration) (*client.SignResult, error) {
+func (f *flakyAuth) Sign(_ context.Context, claims *authv1.AccessClaims, _ time.Duration) (*client.SignResult, error) {
+	f.claims.Store(claims)
 	if f.calls.Add(1) <= f.failures {
 		return nil, errors.New("unavailable: dial tcp: connection refused")
 	}

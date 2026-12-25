@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"time"
 
 	"github.com/bukahou/geass/internal/auth"
 	"github.com/bukahou/geass/internal/auth/config"
@@ -53,16 +52,11 @@ func run() int {
 	slog.Info("auth 服务启动中",
 		"grpc_port", cfg.GRPCPort,
 		"issuer", cfg.Issuer,
-		"default_ttl_seconds", cfg.DefaultTTLSeconds,
 		"server_kind", cfg.ServerKind,
 	)
 
 	// ---- JWT Codec 初始化 ----
-	codec, err := jwt.NewCodec(
-		cfg.JWTSecret,
-		cfg.Issuer,
-		time.Duration(cfg.DefaultTTLSeconds)*time.Second,
-	)
+	codec, err := jwt.NewCodec(cfg.JWTSecret, cfg.Issuer)
 	if err != nil {
 		slog.Error("初始化 JWT codec 失败", "err", err)
 		return 1

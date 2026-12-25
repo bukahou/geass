@@ -36,32 +36,11 @@ message Tag {
 // ============ Service ============
 
 service TagService {
-  // ListAll 全量取标签字典 (~99 条), 前端启动时缓存用。
-  rpc ListAll(ListAllRequest) returns (ListAllResponse);
-
-  // ListByType 按 tag_type 筛选 (anime / drama / av / lifan)。
-  rpc ListByType(ListByTypeRequest) returns (ListByTypeResponse);
-
   // ListByIDs 批量取, 跨服务调用 (gateway 拼装资源 detail 时一次翻译多个 tag)。
   rpc ListByIDs(ListByIDsRequest) returns (ListByIDsResponse);
 }
 
 // ============ Messages ============
-
-message ListAllRequest {}
-
-message ListAllResponse {
-  repeated Tag items = 1;
-}
-
-message ListByTypeRequest {
-  // tag_type 取值: "anime" / "drama" / "av" / "lifan"
-  string tag_type = 1;
-}
-
-message ListByTypeResponse {
-  repeated Tag items = 1;
-}
 
 message ListByIDsRequest {
   repeated int64 ids = 1;

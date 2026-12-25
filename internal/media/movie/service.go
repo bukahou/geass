@@ -34,22 +34,14 @@ type Service interface {
 	GetByID(ctx context.Context, id int64) (*MovieDetail, error)
 	ListByIDs(ctx context.Context, ids []int64) ([]*Movie, error)
 
-	ListAll(ctx context.Context, page, pageSize int) (*Page, error)
 	ListByOrder(ctx context.Context, orderBy OrderField, page, pageSize int) (*Page, error)
 	SearchByKeyword(ctx context.Context, keyword string, page, pageSize int) (*Page, error)
 
 	ListByTags(ctx context.Context, tagIDs []int64, page, pageSize int) (*Page, error)
 
 	ListByDirector(ctx context.Context, director string, page, pageSize int) (*Page, error)
-	ListUsedDirectors(ctx context.Context) ([]string, error)
 	ListByActor(ctx context.Context, actor string, page, pageSize int) (*Page, error)
-	ListUsedActors(ctx context.Context) ([]string, error)
 	ListByCountry(ctx context.Context, country string, page, pageSize int) (*Page, error)
-	ListUsedCountries(ctx context.Context) ([]string, error)
-	ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error)
-	ListUsedYears(ctx context.Context) ([]string, error)
-
-	ListUsedTagIDs(ctx context.Context) ([]int64, error)
 
 	// ListUsedTagCounts 在用标签 + 作品数 (count 倒序) + 配图完整 URL。
 	ListUsedTagCounts(ctx context.Context, limit int) ([]shared.TagCountImage, error)
@@ -63,10 +55,6 @@ type Service interface {
 	ListByFilter(ctx context.Context, f shared.Filter, page, pageSize int) (*Page, error)
 	// GetFilterCounts 组合筛选各选项的作品数 (按全部作品算)。
 	GetFilterCounts(ctx context.Context) (shared.FilterCounts, error)
-
-	IncrementViewCount(ctx context.Context, id int64) error
-	IncrementFavoriteCount(ctx context.Context, id int64) error
-	DecrementFavoriteCount(ctx context.Context, id int64) error
 }
 
 type service struct {
@@ -141,9 +129,9 @@ func (s *service) ListByTags(ctx context.Context, tagIDs []int64, page, pageSize
 	})
 }
 
-// ============ 主创 / 地区 / 年份筛选 ============
+// ============ 主创 / 地区筛选 ============
 //
-// 四个 ListByX 同构: 空值一律退化为"全部" —— 前端清空筛选时不必换端点。
+// 三个 ListByX 同构: 空值一律退化为"全部" —— 前端清空筛选时不必换端点。
 
 func (s *service) ListByDirector(ctx context.Context, director string, page, pageSize int) (*Page, error) {
 	if director == "" {
@@ -170,51 +158,6 @@ func (s *service) ListByCountry(ctx context.Context, country string, page, pageS
 	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Movie, int64, error) {
 		return s.repo.ListByCountry(ctx, country, offset, limit)
 	})
-}
-
-func (s *service) ListByYear(ctx context.Context, year string, page, pageSize int) (*Page, error) {
-	if year == "" {
-		return s.ListAll(ctx, page, pageSize)
-	}
-	return s.paginate(ctx, page, pageSize, func(ctx context.Context, offset, limit int) ([]*Movie, int64, error) {
-		return s.repo.ListByYear(ctx, year, offset, limit)
-	})
-}
-
-func (s *service) ListUsedDirectors(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedDirectors(ctx)
-}
-
-func (s *service) ListUsedActors(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedActors(ctx)
-}
-
-func (s *service) ListUsedCountries(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedCountries(ctx)
-}
-
-func (s *service) ListUsedYears(ctx context.Context) ([]string, error) {
-	return s.repo.ListUsedYears(ctx)
-}
-
-// ============ Tag ID ============
-
-func (s *service) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	return s.repo.ListUsedTagIDs(ctx)
-}
-
-// ============ 统计变更 (透传) ============
-
-func (s *service) IncrementViewCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementViewCount(ctx, id)
-}
-
-func (s *service) IncrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.IncrementFavoriteCount(ctx, id)
-}
-
-func (s *service) DecrementFavoriteCount(ctx context.Context, id int64) error {
-	return s.repo.DecrementFavoriteCount(ctx, id)
 }
 
 // ============ 内部辅助 ============

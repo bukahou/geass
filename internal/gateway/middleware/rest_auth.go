@@ -1,12 +1,10 @@
 package middleware
 
 import (
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/pkg/permission"
@@ -16,7 +14,7 @@ import (
 // RESTAuthMiddleware 是 /api/* (对外 REST BFF) 的验签 + 角色中间件。
 //
 // 网关唯一的验签中间件 (旧的 Connect 验签中间件已随透传路由于 2026-09-30 删除), 按 REST 路径前缀分类:
-//   - 公开前缀 (publicPrefixes): 直接放行 (media 浏览 / auth 登录注册)
+//   - 公开路径与前缀 (publicPaths / publicPrefixes): 直接放行 (登录注册、第三方登录)
 //   - 成人内容前缀 (adultPrefixes): 登录 + 具备 content:adult
 //   - admin 前缀 (adminPrefixes): 登录 + 具备 user:manage
 //   - 其余: 默认需登录 (安全默认; profile / history / favorite 等)
@@ -35,7 +33,7 @@ type RESTAuthMiddleware struct {
 	authClient     client.AuthClient
 	permClient     client.PermissionClient
 	publicPaths    map[string]struct{} // ⭐ 精确匹配, 绝大多数端点在这里
-	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外 (资源族)
+	publicPrefixes []string            // ⚠️ 显式声明的少数前缀例外
 	adultPrefixes  []string
 	adminPrefixes  []string
 	// optionalPrefixes 可选登录: 没带 token 当访客放行 (见 WithOptionalAuthPrefixes)
@@ -110,7 +108,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		// `X-User-Permissions: *` 就会原样透传到下游, 而下游【信它】。
 		//
 		// ⚠️ 必须在【公开前缀判断之前】做, 理由有两条:
-		//   ① 公开路径也会走到下游 (media 浏览要透传 metadata)
+		//   ① 公开路径也会走到下游
 		//   ② 未命中受限前缀的已登录路径【不会】注入权限头, 于是
 		//      "不注入" 就等于 "原样保留客户端发来的值"
 		//
@@ -186,7 +184,7 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		}
 
 		// 3. 注入下游 header (forwardMetadata 接力透传)
-		userID := extractUserID(result.Claims)
+		userID := result.Claims.GetUserId()
 		if userID == "" {
 			// ⛔ 验签通过却没有 userId claim —— 不该发生, 保守拒绝。
 			m.logger.WarnContext(r.Context(), "token 验签通过但缺少 userId claim")
@@ -203,9 +201,9 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		//
 		// ⭐ 它覆盖【全部已登录请求】, 而不只是受限前缀。这正是不采用
 		// "扩展 GetPermissions 顺路带回"那个方案的原因: 后者只在受限前缀
-		// 被调用, /api/history 这类端点覆盖不到 —— 又是一个
+		// 被调用, /api/v2/me/history 这类端点覆盖不到 —— 又是一个
 		// "看起来做了其实有洞"的形状 (同 #49)。
-		if m.revocation.IsRevoked(r.Context(), userID, extractIssuedAt(result.Claims)) {
+		if m.revocation.IsRevoked(r.Context(), userID, result.IssuedAt) {
 			// ⚠️ 与"token 过期"用同一个提示 —— ⛔ 不告诉客户端
 			// "你是被封禁的"还是"你改过密码", 那是不必要的信息泄漏。
 			// canRefresh=true: 让客户端去试一次刷新, 由 §7.7 给出最终结论。
@@ -214,13 +212,13 @@ func (m *RESTAuthMiddleware) Handler(next http.Handler) http.Handler {
 		}
 
 		r.Header.Set(MetadataKeyUserID, userID)
-		if username, ok := result.Claims["username"].(string); ok {
+		if username := result.Claims.GetUsername(); username != "" {
 			r.Header.Set(MetadataKeyUsername, username)
 		}
 		// ⭐ sid = 当前请求所属的会话。⚠️ 老 token 没有这个 claim,
 		// 此时不注入 —— 下游对"取不到"的处置是: 列表退化(不标当前),
-		// 而"登出其它设备"【拒绝】。⛔ 两处刻意不同, 见 extractSessionID。
-		if sid, ok := result.Claims["sid"].(string); ok && sid != "" {
+		// 而"登出其它设备"【拒绝】。⛔ 两处刻意不同。
+		if sid := result.Claims.GetSessionId(); sid != "" {
 			r.Header.Set(MetadataKeySessionID, sid)
 		}
 
@@ -317,7 +315,7 @@ func (m *RESTAuthMiddleware) isPublic(path string) bool {
 
 // hasAnyPrefix 判断 path 是否命中任一前缀。
 //
-// ⚠️ 它【只】该用于显式声明的前缀例外 (资源族, 见 config 的 RESTPublicPrefixes 注释)
+// ⚠️ 它【只】该用于显式声明的前缀例外 (见 config 的 RESTPublicPrefixes 注释)
 // 与权限门禁 (命中只会多查一次权限, 方向安全)。
 // ⛔ 不要再拿它做公开豁免的主判定 —— 那正是 2026-09-06 修掉的形状, 见 isPublic。
 func hasAnyPrefix(path string, prefixes []string) bool {
@@ -346,33 +344,3 @@ func hasAnyPrefix(path string, prefixes []string) bool {
 // 但下游若有尚未改完的代码仍可能读它, 而客户端可以伪造。
 // ⛔ 删掉这个常量之前, 先确认全仓 (含两个前端与 admin 服务) 都不再读它。
 const legacyMetadataKeyRole = "X-User-Role"
-
-// extractIssuedAt 从 claims 取 iat。
-//
-// ⚠️ 取不到时返回【零值时间】而不是"现在"。
-//
-// 零值必然早于任何吊销纪元 → 该 token 会被判为已吊销。
-// ⛔ 反过来(取不到就当成刚签发)意味着: 谁能构造一个没有 iat 的 token,
-// 谁就能绕过全部吊销 —— 而"默认值通向放行"正是本仓反复付代价的形状。
-//
-// ⚠️ 实践中 iat 一定存在(auth 服务签发时无条件写入), 所以这条分支
-// 只在"token 结构异常"时触发, 而那种 token 本来就不该被信任。
-func extractIssuedAt(claims map[string]any) time.Time {
-	v, ok := claims["iat"]
-	if !ok {
-		return time.Time{}
-	}
-	switch n := v.(type) {
-	case float64: // JSON 数字解出来是 float64
-		return time.Unix(int64(n), 0)
-	case int64:
-		return time.Unix(n, 0)
-	case int:
-		return time.Unix(int64(n), 0)
-	case json.Number:
-		if sec, err := n.Int64(); err == nil {
-			return time.Unix(sec, 0)
-		}
-	}
-	return time.Time{}
-}

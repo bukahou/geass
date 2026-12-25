@@ -111,29 +111,6 @@ func (a *API) Remove(ctx context.Context, req *connect.Request[favoritev1.Remove
 	return resp, nil
 }
 
-func (a *API) Toggle(ctx context.Context, req *connect.Request[favoritev1.ToggleRequest]) (*connect.Response[favoritev1.ToggleResponse], error) {
-	userID, err := extractUserID(req)
-	if err != nil {
-		return nil, err
-	}
-
-	mediaType := req.Msg.GetMediaType()
-	if !IsValidMediaType(mediaType) {
-		return nil, invalidArg(fmt.Errorf("mediaType '%s' 不在白名单", mediaType))
-	}
-	if req.Msg.GetMediaId() <= 0 {
-		return nil, invalidArg(errMediaIDRequired)
-	}
-
-	result, err := a.svc.Toggle(ctx, userID, mediaType, req.Msg.GetMediaId())
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-
-	resp := connect.NewResponse(&favoritev1.ToggleResponse{Status: statusToProto(result)})
-	return resp, nil
-}
-
 func (a *API) Check(ctx context.Context, req *connect.Request[favoritev1.CheckRequest]) (*connect.Response[favoritev1.CheckResponse], error) {
 	anonymous := !identity.HasUser(req.Header())
 	var userID binuuid.ID

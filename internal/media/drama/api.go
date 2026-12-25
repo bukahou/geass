@@ -49,36 +49,12 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[dramav1.ListBy
 
 // ============ 分页列表 ============
 
-func (a *API) ListAll(ctx context.Context, req *connect.Request[dramav1.ListAllRequest]) (*connect.Response[dramav1.ListAllResponse], error) {
-	page, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.ListAllResponse{Page: pageToProto(page)}), nil
-}
-
-func (a *API) ListByType(ctx context.Context, req *connect.Request[dramav1.ListByTypeRequest]) (*connect.Response[dramav1.ListByTypeResponse], error) {
-	page, err := a.svc.ListByType(ctx, req.Msg.GetDramaType(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.ListByTypeResponse{Page: pageToProto(page)}), nil
-}
-
 func (a *API) ListByCountry(ctx context.Context, req *connect.Request[dramav1.ListByCountryRequest]) (*connect.Response[dramav1.ListByCountryResponse], error) {
 	page, err := a.svc.ListByCountry(ctx, req.Msg.GetCountry(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
 	if err != nil {
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByCountryResponse{Page: pageToProto(page)}), nil
-}
-
-func (a *API) ListByYear(ctx context.Context, req *connect.Request[dramav1.ListByYearRequest]) (*connect.Response[dramav1.ListByYearResponse], error) {
-	page, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.ListByYearResponse{Page: pageToProto(page)}), nil
 }
 
 // ============ 搜索 & 排序 ============
@@ -107,95 +83,6 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[dramav1.ListB
 		return nil, internalErr(ctx, err)
 	}
 	return connect.NewResponse(&dramav1.ListByTagsResponse{Page: pageToProto(page)}), nil
-}
-
-// Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
-func (a *API) Query(ctx context.Context, req *connect.Request[dramav1.QueryRequest]) (*connect.Response[dramav1.QueryResponse], error) {
-	m := req.Msg
-	f := QueryFilter{
-		TagIDs:  m.GetTagIds(),
-		Type:    m.GetType(),
-		Country: m.GetCountry(),
-		Year:    m.GetYear(),
-		Keyword: m.GetKeyword(),
-	}
-	if m.GetOrderBy() != dramav1.OrderField_ORDER_FIELD_UNSPECIFIED {
-		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
-	}
-	page, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.QueryResponse{Page: pageToProto(page)}), nil
-}
-
-// ============ 集数 URL (动态生成, 无子表) ============
-
-func (a *API) ListEpisodeURLs(ctx context.Context, req *connect.Request[dramav1.ListEpisodeURLsRequest]) (*connect.Response[dramav1.ListEpisodeURLsResponse], error) {
-	urls, err := a.svc.ListEpisodeURLs(ctx, req.Msg.GetDramaId())
-	if err != nil {
-		return nil, shared.LookupRPCError(ctx, err, "drama", internalErr)
-	}
-	return connect.NewResponse(&dramav1.ListEpisodeURLsResponse{Episodes: episodeViewsToProto(urls)}), nil
-}
-
-func (a *API) GetEpisodeURL(ctx context.Context, req *connect.Request[dramav1.GetEpisodeURLRequest]) (*connect.Response[dramav1.GetEpisodeURLResponse], error) {
-	url, err := a.svc.GetEpisodeURL(ctx, req.Msg.GetDramaId(), req.Msg.GetEpisodeNum())
-	if err != nil {
-		return nil, shared.LookupRPCError(ctx, err, "episode", internalErr)
-	}
-	return connect.NewResponse(&dramav1.GetEpisodeURLResponse{Episode: episodeViewToProto(url)}), nil
-}
-
-// ListUsedTagIDs 取 drama 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
-func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[dramav1.ListUsedTagIDsRequest]) (*connect.Response[dramav1.ListUsedTagIDsResponse], error) {
-	ids, err := a.svc.ListUsedTagIDs(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.ListUsedTagIDsResponse{TagIds: ids}), nil
-}
-
-// ListUsedCountries 取 drama 在用地区 (去重 country code), 给地区筛选器用 (无入参)。
-func (a *API) ListUsedCountries(ctx context.Context, req *connect.Request[dramav1.ListUsedCountriesRequest]) (*connect.Response[dramav1.ListUsedCountriesResponse], error) {
-	countries, err := a.svc.ListUsedCountries(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.ListUsedCountriesResponse{Countries: countries}), nil
-}
-
-// ListUsedYears: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
-
-func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[dramav1.ListUsedYearsRequest]) (*connect.Response[dramav1.ListUsedYearsResponse], error) {
-	out, err := a.svc.ListUsedYears(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.ListUsedYearsResponse{Years: out}), nil
-}
-
-// ============ 统计变更 ============
-
-func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[dramav1.IncrementViewCountRequest]) (*connect.Response[dramav1.IncrementViewCountResponse], error) {
-	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.IncrementViewCountResponse{}), nil
-}
-
-func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[dramav1.IncrementFavoriteCountRequest]) (*connect.Response[dramav1.IncrementFavoriteCountResponse], error) {
-	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.IncrementFavoriteCountResponse{}), nil
-}
-
-func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[dramav1.DecrementFavoriteCountRequest]) (*connect.Response[dramav1.DecrementFavoriteCountResponse], error) {
-	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&dramav1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ 错误辅助 ============

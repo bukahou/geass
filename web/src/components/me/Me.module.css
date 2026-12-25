@@ -6,6 +6,12 @@
 .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
 .filters > b { font-size: 13px; font-weight: 600; color: var(--tx2); }
 .filters svg { width: 16px; height: 16px; }
+/* 片单详情: 右边的「改名」「删除片单」; 空片单的引导 */
+.manage { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.guide { display: grid; justify-items: start; gap: 8px; max-width: 520px; padding: 34px 0 60px; }
+.guide h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.guide p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.8; color: var(--tx2); }
+.guide > div { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 横版卡片架的占位与失败: 与真实的一排同高 */
 .skWide { aspect-ratio: 16 / 9; }
 .rowFail > div { min-height: 150px; align-content: center; }

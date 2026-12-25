@@ -16,7 +16,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	apiv1 "github.com/bukahou/geass/gen/openapi"
 	apiv2 "github.com/bukahou/geass/gen/openapi/v2"
 	"github.com/bukahou/geass/internal/gateway/config"
 	"github.com/bukahou/geass/internal/gateway/middleware"
@@ -158,12 +157,13 @@ func Test限流_取不到来源IP不挤在一起(t *testing.T) {
 
 func Test限流_没带关键词与超长的不计次(t *testing.T) {
 	g := newGuardAt(60, 1)
-	page, empty := int32(1), ""
+	type bodyWithKeyword struct{ Body *struct{ Keyword *string } } // 请求体里叫 keyword 的写法
+	empty := ""
 	for range 100 {
 		for _, browsing := range []any{
-			apiv1.QueryAnimeRequestObject{Body: &apiv1.QueryAnimeJSONRequestBody{Page: &page}},
-			apiv1.QueryAvRequestObject{Body: &apiv1.QueryAvJSONRequestBody{Keyword: &empty}},
-			apiv1.SearchMovieRequestObject{},
+			bodyWithKeyword{},
+			bodyWithKeyword{Body: &struct{ Keyword *string }{&empty}},
+			apiv2.QueryBrowseByTypeRequestObject{},
 			apiv2.SearchAllRequestObject{},
 			apiv2.ListAdminWorksRequestObject{},
 			apiv2.GetAdminShellRequestObject{},
@@ -180,8 +180,9 @@ func Test限流_没带关键词与超长的不计次(t *testing.T) {
 	if g.search(t, user("a")) > 0 {
 		t.Error("上面都不计次, 这一次应放行")
 	}
-	if g.search(t, user("a")) == 0 {
-		t.Error("对照: 只允许 1 次, 第 2 次应被拦")
+	word := "a"
+	if g.send(t, user("a"), bodyWithKeyword{Body: &struct{ Keyword *string }{&word}}) == 0 {
+		t.Error("对照: 只允许 1 次, 第 2 次应被拦 (关键词放在请求体里也算)")
 	}
 }
 

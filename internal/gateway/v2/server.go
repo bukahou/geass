@@ -1,12 +1,12 @@
 // Package v2 装配 API v2 的 BFF handler。
 //
-// # ⭐ 与 v1 的关系: 并行, 不相干
+// # ⭐ 与不带版本号的那一份 (internal/gateway, 登录与旧管理后台) 的关系: 并行, 不相干
 //
-//	v1  mux.Handle("/api/",    corsMW(restAuthMW.Handler(bffV1)))
-//	v2  mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2)))
+//	mux.Handle("/api/",    corsMW(restAuthMW.Handler(bff)))
+//	mux.Handle("/api/v2/", corsMW(restAuthMW.Handler(bffV2)))
 //
 // Go 1.22+ 的 ServeMux 按【最长前缀】匹配, 所以 /api/v2/... 天然落到 v2,
-// 其余落到 v1 —— ⛔ 不需要在任何地方写"这个路径归谁"的判断。
+// 其余落到那一份 —— ⛔ 不需要在任何地方写"这个路径归谁"的判断。
 //
 // ⭐ 两者共用【同一个】restAuthMW 实例: 验签、权限查询、成人门禁、
 // 伪造身份头剥离全部同一套。v2 不新增任何认证逻辑 (那些在共享模块
@@ -38,7 +38,7 @@ import (
 
 // bffServer 组合各 feature handler 成完整的 v2 StrictServerInterface。
 //
-// 与 v1 同一个模式: 各 feature 的 Handler 实现各自那组方法, 嵌入即补齐。
+// 与 internal/gateway 同一个模式: 各 feature 的 Handler 实现各自那组方法, 嵌入即补齐。
 // 第二批起 me / library 的 handler 也嵌进来。
 type bffServer struct {
 	*browse.Handler
@@ -72,7 +72,7 @@ type profileHandler = profile.Handler
 
 type adminHandler = admin.Handler
 
-// ErrorWriter 由 gateway 包注入 —— v2 复用 v1 的错误分层与 traceId,
+// ErrorWriter 由 gateway 包注入 —— v2 复用它的错误分层与 traceId,
 // ⛔ 不另写一套 (两套错误格式会让客户端要写两份处理)。
 type ErrorWriter interface {
 	WriteError(w http.ResponseWriter, r *http.Request, err error)
@@ -128,7 +128,7 @@ func NewHandler(
 
 // forwardMetadata 把网关验签注入的 header 存进 ctx。
 //
-// 比 v1 多一步: 除了透传给下游的 metadata, 还把【权限集】解析进 ctx ——
+// 除了透传给下游的 metadata, 还把【权限集】解析进 ctx ——
 // v2 的 /browse/library 与 /search 要按权限过滤 sections / groups,
 // 那是在网关层做的判断 (下游不知道调用者是谁)。
 func forwardMetadata(perms shared.PermissionSource) api.StrictMiddlewareFunc {
@@ -141,7 +141,7 @@ func forwardMetadata(perms shared.PermissionSource) api.StrictMiddlewareFunc {
 	}
 }
 
-// guardKeyword 是 strict 中间件: 带关键词的请求先过 keywordguard (与 v1 同一个), 被拒的不走到处理函数。
+// guardKeyword 是 strict 中间件: 带关键词的请求先过 keywordguard, 被拒的不走到处理函数。
 func guardKeyword(guard *keywordguard.Guard) api.StrictMiddlewareFunc {
 	return func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
 		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {

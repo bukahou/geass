@@ -1,3 +1,8 @@
+/* 网页里带着的各排: 脚本接手之前不下载封面与卡片标题的中文字体片 (按字切成很多片), 不和脚本抢带宽
+   (bootMarks 的标记; 藏着的懒加载图不下载; 标题先用系统字体) */
+:global(html[data-booting]) .rows img { display: none; }
+:global(html[data-booting]) .rows :is(li, a) { --f-head: var(--f); }
+
 /* ── 主打位下面一行题材胶囊 ── */
 .qchips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 20px; }
 /* 类名与分隔在 display: contents 的分组里, 所以不用子选择器 */
@@ -6,6 +11,10 @@
 .qc { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 8px 0 15px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--tx2); background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); transition: background-color 0.2s, color 0.2s; }
 .qc svg { width: 15px; height: 15px; opacity: 0.55; }
 .qc:hover { color: var(--tx); background: var(--s2); }
+
+/* ── 「接着看」在网页里的占位: 只给本机登录过、上次有得看的人留 (bootMarks 的首帧标记) ── */
+.memberSlot { display: none; }
+:global(html[data-member=""]) .memberSlot { display: contents; }
 
 /* ── 一行铺满的几张横版卡 (首页剧集) ── */
 .fit { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; list-style: none; margin: 0; padding: 0; }

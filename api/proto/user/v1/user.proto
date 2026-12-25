@@ -1,13 +1,12 @@
 // user.v1 包含 2 个 service:
 //   - AuthService: 登录 / 注册 / 登出 / 刷新 (token 生命周期)
-//   - UserService: 用户管理 / Session / 偏好 / 统计 / 邮件 / 管理后台
+//   - UserService: 用户管理 / 权限 / Session / 邮件 / 管理后台
 //
-// 总 21 RPC (4 + 17), 实现 Java 5 张表的完整功能 (Java 旧版只用了 2/5 表):
+// 读写的主要几张表:
 //   - users (主表)
 //   - user_sessions (refresh 哈希 + 登录会话; ⛔ access 不落库)
-//   - user_settings (偏好)
-//   - user_stats (统计)
 //   - user_logins (登录历史)
+//   - user_permissions (权限)
 //
 // 跨服务依赖: 调 auth.AuthService.Sign (Login + Refresh)
 // 不调用 media / history / favorite (反向依赖)
@@ -90,56 +89,6 @@ message Session {
   // ⛔ 不返回任何凭证: refresh 明文不存在(只存哈希), 哈希也不返回 ——
   // 它是存储层的内部事, 带出来只增加泄漏面而没有用途。
   // ⛔ 也没有 session_token —— access 不落库(§7.5), 该列已删。
-}
-
-// Settings 是用户偏好 (user_settings 表的对外视图)。
-message Settings {
-  string user_id = 1;
-  string language = 2;
-  string theme = 3;
-  bool autoplay = 4;
-  string default_quality = 5;
-  int32 volume_level = 6;
-  double playback_speed = 7;
-  bool show_subtitles = 8;
-  string subtitle_language = 9;
-  bool notifications_enabled = 10;
-}
-
-// Stats 是用户观影统计 (user_stats 表的对外视图)。
-message Stats {
-  string user_id = 1;
-  int32 total_watch_time = 2;      // 秒
-  int32 total_plays = 3;
-  int32 anime_count = 4;
-  int32 av_count = 5;
-  int32 ura_anime_count = 6;
-  int32 threed_count = 7;
-  int32 music_count = 8;
-  int32 favorite_count = 9;
-  string last_watch_date = 10;     // YYYY-MM-DD
-  string most_watched_genre = 11;
-  int32 streak_days = 12;
-  int32 longest_streak = 13;
-}
-
-// LoginRecord 是登录历史记录 (user_logins 表的对外视图)。
-message LoginRecord {
-  int64 id = 1;
-  string user_id = 2;
-  google.protobuf.Timestamp login_time = 3;
-  google.protobuf.Timestamp logout_time = 4;
-  string ip_address = 5;
-  string device_info = 6;
-  string login_status = 7;         // 成功 / 失败
-  string failure_reason = 8;
-}
-
-message LoginPage {
-  repeated LoginRecord items = 1;
-  int64 total = 2;
-  int32 page = 3;
-  int32 page_size = 4;
 }
 
 message UserPage {
@@ -293,14 +242,6 @@ service UserService {
   rpc RevokeSession(RevokeSessionRequest) returns (RevokeSessionResponse);
   rpc RevokeAllSessions(RevokeAllSessionsRequest) returns (RevokeAllSessionsResponse);
 
-  // ====== 偏好 (2) ======
-  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse);
-  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
-
-  // ====== 统计 & 审计 (2) ======
-  rpc GetStats(GetStatsRequest) returns (GetStatsResponse);
-  rpc ListLoginHistory(ListLoginHistoryRequest) returns (ListLoginHistoryResponse);
-
   // ====== 邮箱验证 (2) ======
   // 流程: SendVerifyEmail → 邮件 (含 token) → 用户点链接 → 前端调 VerifyEmail(token)
   // ⭐ 改邮箱 (批次四 ⑩, 18.5.1: 验证新邮箱 + 通知旧邮箱 + 触发吊销, 三件缺一不可)。
@@ -442,25 +383,6 @@ message RevokeAllSessionsRequest {}
 message RevokeAllSessionsResponse {
   int32 revoked = 1;   // 已吊销的会话数 (⭐ 不含当前会话)
 }
-
-// 偏好
-message GetSettingsRequest {}
-message GetSettingsResponse { Settings settings = 1; }
-
-message UpdateSettingsRequest {
-  Settings settings = 1;     // 整体替换 (PUT 语义, 不做 PATCH)
-}
-message UpdateSettingsResponse { Settings settings = 1; }
-
-// 统计 & 审计
-message GetStatsRequest {}
-message GetStatsResponse { Stats stats = 1; }
-
-message ListLoginHistoryRequest {
-  int32 page = 1;
-  int32 page_size = 2;
-}
-message ListLoginHistoryResponse { LoginPage page = 1; }
 
 // 邮箱验证
 message RequestEmailChangeRequest {

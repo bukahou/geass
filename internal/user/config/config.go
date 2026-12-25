@@ -24,8 +24,9 @@ type Config struct {
 	AuthGRPCURL string `env:"GEASS_AUTH_GRPC_URL" envDefault:"http://localhost:9000"`
 
 	// ========== Token TTL ==========
+	// 两种令牌的有效期 (秒), 必须大于 0。⭐ 默认值只在这里: auth 与本服务内部都不再兜底。
 	// AccessTokenTTL: 短 token, 默认 1h
-	// RefreshTokenTTL: 长 token, 默认 30d (2592000s)
+	// RefreshTokenTTL: 长 token, 默认 30d
 	AccessTokenTTLSeconds  int64 `env:"GEASS_USER_ACCESS_TTL"  envDefault:"3600"`
 	RefreshTokenTTLSeconds int64 `env:"GEASS_USER_REFRESH_TTL" envDefault:"2592000"`
 
@@ -137,6 +138,10 @@ func LoadConfig() (Config, error) {
 	cfg := Config{}
 	if err := env.Parse(&cfg); err != nil {
 		return cfg, fmt.Errorf("解析 user 配置失败: %w", err)
+	}
+	if cfg.AccessTokenTTLSeconds <= 0 || cfg.RefreshTokenTTLSeconds <= 0 {
+		return cfg, fmt.Errorf("GEASS_USER_ACCESS_TTL (%d) 与 GEASS_USER_REFRESH_TTL (%d) 必须大于 0",
+			cfg.AccessTokenTTLSeconds, cfg.RefreshTokenTTLSeconds)
 	}
 	// 吊销纪元的 TTL 必须覆盖 access token 的寿命: 纪元先过期的话, 被吊销的 token 在剩余寿命里会复活
 	if access := time.Duration(cfg.AccessTokenTTLSeconds) * time.Second; cfg.RevocationStore != "none" && cfg.RevocationTTL < access {

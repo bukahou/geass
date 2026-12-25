@@ -280,7 +280,6 @@ func (h *Handler) fetchCore(ctx context.Context, mt api.MediaType, id int64) (co
 
 	case api.MediaTypeAlbum:
 		// ⭐ 2026-09-16 起读【新表】music_album (数据侧以 MusicBrainz 为蓝本重建)。
-		// ⚠️ m.Album (旧表 albums/tracks) 仍在, 只给 v1/web —— ⛔ v2 里不要再用它。
 		r, err := m.Music.GetAlbum(ctx, client.NewMediaRequest(ctx, &musicv1.GetAlbumRequest{Id: id}))
 		if err != nil {
 			return core{}, err

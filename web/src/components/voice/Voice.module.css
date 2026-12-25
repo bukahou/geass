@@ -15,6 +15,7 @@
 .meta a:hover { text-decoration: underline; }
 .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .acts > :is(a, button) { height: 50px; padding: 0 24px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.rate { margin-top: 20px; }
 .skArt { display: block; aspect-ratio: 1 / 1; max-width: 300px; border-radius: 26px; background: rgba(255, 255, 255, 0.08); }
 
 /* 下面: 同一系列 / 作者的单篇 / 相关组 (左) | 简介 (右) */
@@ -49,4 +50,5 @@
   .in { grid-template-columns: 1fr; gap: 18px; }
   .in > div:first-child { max-width: 150px; }
   .acts > :is(a, button) { flex: 1; height: 44px; padding: 0 16px; font-size: 14px; }
+  .rate { margin-top: 14px; }
 }

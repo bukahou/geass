@@ -34,6 +34,9 @@ type Deps struct {
 	VerificationPepper []byte
 	AuthSvcCfg         service.AuthServiceConfig
 
+	// RefreshTokenTTL 会话 (refresh token) 的有效期, 必须大于 0 (会话守卫构造时核对)。
+	RefreshTokenTTL time.Duration
+
 	// LoginsKeptFor 登录记录保留多久 (定期清理用的同一个值), 后台登录记录页据此说明能看多久以前的。
 	LoginsKeptFor time.Duration
 
@@ -67,8 +70,6 @@ func Register(mux *http.ServeMux, d Deps) error {
 	// Repository 层
 	userRepo := repository.NewUserRepository(d.DB)
 	sessionRepo := repository.NewSessionRepository(d.DB)
-	settingRepo := repository.NewSettingRepository(d.DB)
-	statsRepo := repository.NewStatsRepository(d.DB)
 	loginRepo := repository.NewLoginRepository(d.DB)
 	identityRepo := repository.NewIdentityRepository(d.DB)
 	permRepo := repository.NewPermissionRepository(d.DB)
@@ -99,11 +100,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	sessionGuard, err := localauth.NewSessionGuard(
 		sessionStore,
 		service.NewAccountStatusFunc(userRepo),
-		// ⚠️ 这里【显式兜底】—— NewAuthService 内部也有一份默认值,
-		// 但它在本函数之后才跑。不兜的话配置缺失时会话守卫直接拒绝构造,
-		// 而 AuthService 却会静默用上默认值 —— 两个地方对同一个配置
-		// 给出不同答案, 那种不一致比缺省值本身更难查。
-		refreshTTLOrDefault(d.AuthSvcCfg.RefreshTokenTTL),
+		d.RefreshTokenTTL,
 		localauth.WithSessionAudit(auditToSlog),
 	)
 	if err != nil {
@@ -129,7 +126,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 		// ⭐ access token 由 auth 服务签 —— 模块不知道密钥与 claims 形状,
 		// ⛔ 也不该知道。这里只把"签一张"的能力交给它。
 		localauth.WithAccessTokenIssuer(makeAccessTokenIssuer(
-			d.AuthClient, userRepo, accessTTLOrDefault(d.AuthSvcCfg.AccessTokenTTL))),
+			d.AuthClient, userRepo, d.AuthSvcCfg.AccessTokenTTL)),
 	)
 	if err != nil {
 		return fmt.Errorf("装配改密守卫失败: %w", err)
@@ -164,7 +161,7 @@ func Register(mux *http.ServeMux, d Deps) error {
 	emailChange, err := localauth.NewEmailChangeGuard(verifGuard, accounts, sessionGuard,
 		localauth.WithEmailChangeRevoker(d.Revocation),
 		localauth.WithEmailChangeReissuer(localauth.NewDeviceReissuer(sessionGuard,
-			makeAccessTokenIssuer(d.AuthClient, userRepo, accessTTLOrDefault(d.AuthSvcCfg.AccessTokenTTL)))),
+			makeAccessTokenIssuer(d.AuthClient, userRepo, d.AuthSvcCfg.AccessTokenTTL))),
 		localauth.WithEmailChangeAudit(auditToSlog))
 	if err != nil {
 		return fmt.Errorf("装配改邮箱守卫失败: %w", err)
@@ -179,14 +176,14 @@ func Register(mux *http.ServeMux, d Deps) error {
 		return fmt.Errorf("装配 auth 服务失败: %w", err)
 	}
 	userSvc := service.NewUserService(
-		userRepo, settingRepo, statsRepo, loginRepo, permRepo, d.PermCache, sessionGuard,
+		userRepo, permRepo, d.PermCache, sessionGuard,
 		passwordGuard, recovery, emailChange,
 	)
 
 	accountAdmin, err := service.NewAccountAdminService(service.AccountAdminConfig{
 		Repo: repository.NewAccountAdminRepository(d.DB), Users: userRepo, Sessions: sessionGuard,
 		Permissions: permRepo, PermCache: d.PermCache, Revocation: d.Revocation, LockPolicy: lockPolicy,
-		AccessTTL: accessTTLOrDefault(d.AuthSvcCfg.AccessTokenTTL), LoginsKeptFor: d.LoginsKeptFor,
+		AccessTTL: d.AuthSvcCfg.AccessTokenTTL, LoginsKeptFor: d.LoginsKeptFor,
 	})
 	if err != nil {
 		return fmt.Errorf("装配账号管理失败: %w", err)
@@ -378,30 +375,8 @@ func auditToSlog(ctx context.Context, e localauth.AuditEvent) {
 	}
 }
 
-// refreshTTLOrDefault 与 service.NewAuthService 内的默认值保持一致。
-//
-// ⚠️ 两处写同一个默认值是重复, 但把它抽成常量要跨包导出一个只用两次的东西。
-// ⭐ 折中: 保留重复但在两边都注明"改一处必须改另一处"。
-// (30 天, 与 service.NewAuthService 一致)
-func refreshTTLOrDefault(d time.Duration) time.Duration {
-	if d <= 0 {
-		return 30 * 24 * time.Hour
-	}
-	return d
-}
-
-// makeAccessTokenIssuer 把"签一张 access token"这件事包成模块要的回调。
-//
-// # ⚠️ claims 必须与登录/刷新路径【完全一致】
-//
-// 三条路径(登录 / 刷新 / 改密重签)签出来的 token 会被同一个 gateway 中间件
-// 消费。少一个 claim 就是一个只在某条路径上出现的怪 bug ——
-// 比如漏了 sid, 用户改密之后"登出其它设备"就会拒绝执行,
-// ⛔ 而且只在"改完密码没重新登录过"这个窗口里复现。
-//
-// ⚠️ 所以这里【刻意重复】了 auth_service 里那份 claims 的形状。
-// 真正的收敛要等注册编排一起搬进模块(批次四), 在那之前
-// 改任何一处 claims 都必须同时改这里。
+// makeAccessTokenIssuer 把"签一张 access token"这件事包成模块要的回调 (改密 / 改邮箱后给当前设备重签)。
+// 令牌内容与登录、续期用同一个 service.AccessClaimsFor。
 func makeAccessTokenIssuer(
 	authClient client.AuthClient, userRepo repository.UserRepository, ttl time.Duration,
 ) localauth.AccessTokenIssuer {
@@ -417,24 +392,10 @@ func makeAccessTokenIssuer(
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("读取用户失败: %w", err)
 		}
-		res, err := authClient.Sign(ctx, map[string]any{
-			"userId":   u.ID.String(),
-			"username": u.Username,
-			"sid":      sessionID,
-		}, ttl)
+		res, err := authClient.Sign(ctx, service.AccessClaimsFor(u, sessionID), ttl)
 		if err != nil {
 			return "", time.Time{}, fmt.Errorf("签发 access_token 失败: %w", err)
 		}
 		return res.Token, res.ExpiresAt, nil
 	}
-}
-
-// accessTTLOrDefault ⚠️ 与 AuthService 内部的默认值必须一致 ——
-// 两处给同一个配置不同的默认值, 会让"改密重签出来的 token"
-// 与"登录签出来的"有效期不同, 而那种不一致极难察觉。
-func accessTTLOrDefault(d time.Duration) time.Duration {
-	if d <= 0 {
-		return time.Hour
-	}
-	return d
 }

@@ -33,14 +33,6 @@ func (a *API) GetByID(ctx context.Context, req *connect.Request[avv1.GetByIDRequ
 	return connect.NewResponse(&avv1.GetByIDResponse{Detail: avDetailToProto(d)}), nil
 }
 
-func (a *API) GetByCode(ctx context.Context, req *connect.Request[avv1.GetByCodeRequest]) (*connect.Response[avv1.GetByCodeResponse], error) {
-	d, err := a.svc.GetByCode(ctx, req.Msg.GetCode())
-	if err != nil {
-		return nil, shared.LookupRPCError(ctx, err, "av", internalErr)
-	}
-	return connect.NewResponse(&avv1.GetByCodeResponse{Detail: avDetailToProto(d)}), nil
-}
-
 func (a *API) ListByIDs(ctx context.Context, req *connect.Request[avv1.ListByIDsRequest]) (*connect.Response[avv1.ListByIDsResponse], error) {
 	items, err := a.svc.ListByIDs(ctx, req.Msg.GetIds())
 	if err != nil {
@@ -50,14 +42,6 @@ func (a *API) ListByIDs(ctx context.Context, req *connect.Request[avv1.ListByIDs
 }
 
 // ============ 分页列表 ============
-
-func (a *API) ListAll(ctx context.Context, req *connect.Request[avv1.ListAllRequest]) (*connect.Response[avv1.ListAllResponse], error) {
-	p, err := a.svc.ListAll(ctx, int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.ListAllResponse{Page: pageToProto(p)}), nil
-}
 
 func (a *API) ListByActress(ctx context.Context, req *connect.Request[avv1.ListByActressRequest]) (*connect.Response[avv1.ListByActressResponse], error) {
 	p, err := a.svc.ListByActress(ctx, req.Msg.GetActress(), req.Msg.GetTagIds(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
@@ -122,14 +106,6 @@ func (a *API) ListReleaseYearCounts(ctx context.Context, _ *connect.Request[avv1
 	return connect.NewResponse(&avv1.ListReleaseYearCountsResponse{Items: shared.YearCountsToProto(items)}), nil
 }
 
-func (a *API) ListByYear(ctx context.Context, req *connect.Request[avv1.ListByYearRequest]) (*connect.Response[avv1.ListByYearResponse], error) {
-	p, err := a.svc.ListByYear(ctx, req.Msg.GetYear(), int(req.Msg.GetPage()), int(req.Msg.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.ListByYearResponse{Page: pageToProto(p)}), nil
-}
-
 // ============ 搜索 / 排序 ============
 
 func (a *API) SearchByKeyword(ctx context.Context, req *connect.Request[avv1.SearchByKeywordRequest]) (*connect.Response[avv1.SearchByKeywordResponse], error) {
@@ -158,53 +134,7 @@ func (a *API) ListByTags(ctx context.Context, req *connect.Request[avv1.ListByTa
 	return connect.NewResponse(&avv1.ListByTagsResponse{Page: pageToProto(p)}), nil
 }
 
-// Query 全维度可组合筛选 (重构统一入口): proto → QueryFilter → service。
-func (a *API) Query(ctx context.Context, req *connect.Request[avv1.QueryRequest]) (*connect.Response[avv1.QueryResponse], error) {
-	m := req.Msg
-	f := QueryFilter{
-		TagIDs:  m.GetTagIds(),
-		Actress: m.GetActress(),
-		Maker:   m.GetMaker(),
-		Year:    m.GetYear(),
-		Keyword: m.GetKeyword(),
-	}
-	if m.GetOrderBy() != avv1.OrderField_ORDER_FIELD_UNSPECIFIED {
-		f.OrderBy = orderFieldFromProto(m.GetOrderBy())
-	}
-	p, err := a.svc.Query(ctx, f, int(m.GetPage()), int(m.GetPageSize()))
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.QueryResponse{Page: pageToProto(p)}), nil
-}
-
 // ============ URL / TagID ============
-
-func (a *API) GetURL(ctx context.Context, req *connect.Request[avv1.GetURLRequest]) (*connect.Response[avv1.GetURLResponse], error) {
-	url, err := a.svc.GetURL(ctx, req.Msg.GetId())
-	if err != nil {
-		return nil, shared.LookupRPCError(ctx, err, "av", internalErr)
-	}
-	return connect.NewResponse(&avv1.GetURLResponse{Url: url}), nil
-}
-
-// ListUsedTagIDs 取 av 在用题材标签 (去重 tag_id), 给题材筛选器用 (无入参)。
-func (a *API) ListUsedTagIDs(ctx context.Context, req *connect.Request[avv1.ListUsedTagIDsRequest]) (*connect.Response[avv1.ListUsedTagIDsResponse], error) {
-	ids, err := a.svc.ListUsedTagIDs(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.ListUsedTagIDsResponse{TagIds: ids}), nil
-}
-
-// ListActresses 取 av 演员列表 (去重), 给演员筛选器用 (无入参)。
-func (a *API) ListActresses(ctx context.Context, req *connect.Request[avv1.ListActressesRequest]) (*connect.Response[avv1.ListActressesResponse], error) {
-	actresses, err := a.svc.ListActresses(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.ListActressesResponse{Actresses: actresses}), nil
-}
 
 // ListActressCounts 主演 + 作品数 (合演已拆分), 给浏览页的主演筛选按钮用。
 func (a *API) ListActressCounts(ctx context.Context, req *connect.Request[avv1.ListActressCountsRequest]) (*connect.Response[avv1.ListActressCountsResponse], error) {
@@ -217,47 +147,6 @@ func (a *API) ListActressCounts(ctx context.Context, req *connect.Request[avv1.L
 		items = append(items, &avv1.ActressCount{Name: r.Name, Count: int32(r.Count), ImageUrl: r.ImageURL})
 	}
 	return connect.NewResponse(&avv1.ListActressCountsResponse{Items: items}), nil
-}
-
-// ListUsedMakers / Years: 取主表筛选维度在用值 (去重), 喂前端下拉 (无入参)。
-
-func (a *API) ListUsedMakers(ctx context.Context, req *connect.Request[avv1.ListUsedMakersRequest]) (*connect.Response[avv1.ListUsedMakersResponse], error) {
-	out, err := a.svc.ListUsedMakers(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.ListUsedMakersResponse{Makers: out}), nil
-}
-
-func (a *API) ListUsedYears(ctx context.Context, req *connect.Request[avv1.ListUsedYearsRequest]) (*connect.Response[avv1.ListUsedYearsResponse], error) {
-	out, err := a.svc.ListUsedYears(ctx)
-	if err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.ListUsedYearsResponse{Years: out}), nil
-}
-
-// ============ 统计 ============
-
-func (a *API) IncrementViewCount(ctx context.Context, req *connect.Request[avv1.IncrementViewCountRequest]) (*connect.Response[avv1.IncrementViewCountResponse], error) {
-	if err := a.svc.IncrementViewCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.IncrementViewCountResponse{}), nil
-}
-
-func (a *API) IncrementFavoriteCount(ctx context.Context, req *connect.Request[avv1.IncrementFavoriteCountRequest]) (*connect.Response[avv1.IncrementFavoriteCountResponse], error) {
-	if err := a.svc.IncrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.IncrementFavoriteCountResponse{}), nil
-}
-
-func (a *API) DecrementFavoriteCount(ctx context.Context, req *connect.Request[avv1.DecrementFavoriteCountRequest]) (*connect.Response[avv1.DecrementFavoriteCountResponse], error) {
-	if err := a.svc.DecrementFavoriteCount(ctx, req.Msg.GetId()); err != nil {
-		return nil, internalErr(ctx, err)
-	}
-	return connect.NewResponse(&avv1.DecrementFavoriteCountResponse{}), nil
 }
 
 // ============ 错误辅助 ============

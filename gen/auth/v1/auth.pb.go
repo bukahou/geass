@@ -3,7 +3,7 @@
 // 业务定位 (L0 横切 capability):
 //   - 纯 JWT Factory, 无状态, 无 DB, 不调任何下游
 //   - 持有的唯一状态: JWT_SECRET (env 加载到内存)
-//   - "不知道用户是谁" — 调用方传什么 claims 就签什么
+//   - "不知道用户是谁" — 只认 AccessClaims 的字段、核对必填, 不查用户与会话是否存在
 //
 // v1 范围严格限定 2 RPC:
 //   - Sign: 签发 token
@@ -88,23 +88,94 @@ func (x VerifyFailure_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VerifyFailure_Reason.Descriptor instead.
 func (VerifyFailure_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4, 0}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{5, 0}
+}
+
+// AccessClaims 是 access token 里放的全部业务内容 (签发者与时间另由 auth 写入)。
+// 与 JWT 键名的对应只在 pkg/accessclaims 一处。
+//
+// ⛔ 不放权限: 权限进了令牌, 撤权就要等令牌过期才生效。
+type AccessClaims struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 用户 id (UUID 字符串)。必填。
+	UserId string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// 登录名, 只用于展示与日志。
+	Username string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	// 这张令牌所属的会话 id。签发时必填; 验签得到空值 = 令牌里没有,
+	// 依赖「当前会话」的操作由下游拒绝, 其余照常。
+	SessionId     string `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccessClaims) Reset() {
+	*x = AccessClaims{}
+	mi := &file_auth_v1_auth_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccessClaims) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccessClaims) ProtoMessage() {}
+
+func (x *AccessClaims) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_auth_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccessClaims.ProtoReflect.Descriptor instead.
+func (*AccessClaims) Descriptor() ([]byte, []int) {
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *AccessClaims) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *AccessClaims) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+func (x *AccessClaims) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
 }
 
 type SignRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 用户自定义 claims (跟 JWT 标准 claims 合并签发)。
-	// 注: iss / iat / exp / nbf 是保留 claim, 由 service 自动设置, 即使传了也会被覆盖。
+	// 旧格式 (键名 userId / username / sid)。调用方与 auth 先后换新时两份都写;
+	// auth 只在没有 access_claims 时读它。
+	//
+	// Deprecated: Marked as deprecated in auth/v1/auth.proto.
 	Claims *structpb.Struct `protobuf:"bytes,1,opt,name=claims,proto3" json:"claims,omitempty"`
-	// TTL (秒)。0 = 用 service 默认 TTL (env GEASS_AUTH_DEFAULT_TTL, 默认 3600s)。
-	TtlSeconds    int64 `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	// TTL (秒), 必须大于 0。有效期由签发方决定, auth 没有默认值。
+	TtlSeconds    int64         `protobuf:"varint,2,opt,name=ttl_seconds,json=ttlSeconds,proto3" json:"ttl_seconds,omitempty"`
+	AccessClaims  *AccessClaims `protobuf:"bytes,3,opt,name=access_claims,json=accessClaims,proto3" json:"access_claims,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SignRequest) Reset() {
 	*x = SignRequest{}
-	mi := &file_auth_v1_auth_proto_msgTypes[0]
+	mi := &file_auth_v1_auth_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -116,7 +187,7 @@ func (x *SignRequest) String() string {
 func (*SignRequest) ProtoMessage() {}
 
 func (x *SignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[0]
+	mi := &file_auth_v1_auth_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -129,9 +200,10 @@ func (x *SignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignRequest.ProtoReflect.Descriptor instead.
 func (*SignRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{0}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{1}
 }
 
+// Deprecated: Marked as deprecated in auth/v1/auth.proto.
 func (x *SignRequest) GetClaims() *structpb.Struct {
 	if x != nil {
 		return x.Claims
@@ -146,12 +218,21 @@ func (x *SignRequest) GetTtlSeconds() int64 {
 	return 0
 }
 
+func (x *SignRequest) GetAccessClaims() *AccessClaims {
+	if x != nil {
+		return x.AccessClaims
+	}
+	return nil
+}
+
 type SignResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Token     string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
 	IssuedAt  *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	// 返回最终签发的 claims (含 iss/iat/exp, 给调用方完整视图)。
+	// 旧格式: 最终签发的全部 claims (含 iss/iat/exp)。
+	//
+	// Deprecated: Marked as deprecated in auth/v1/auth.proto.
 	Claims        *structpb.Struct `protobuf:"bytes,4,opt,name=claims,proto3" json:"claims,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -159,7 +240,7 @@ type SignResponse struct {
 
 func (x *SignResponse) Reset() {
 	*x = SignResponse{}
-	mi := &file_auth_v1_auth_proto_msgTypes[1]
+	mi := &file_auth_v1_auth_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -171,7 +252,7 @@ func (x *SignResponse) String() string {
 func (*SignResponse) ProtoMessage() {}
 
 func (x *SignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[1]
+	mi := &file_auth_v1_auth_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -184,7 +265,7 @@ func (x *SignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignResponse.ProtoReflect.Descriptor instead.
 func (*SignResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{1}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SignResponse) GetToken() string {
@@ -208,6 +289,7 @@ func (x *SignResponse) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// Deprecated: Marked as deprecated in auth/v1/auth.proto.
 func (x *SignResponse) GetClaims() *structpb.Struct {
 	if x != nil {
 		return x.Claims
@@ -224,7 +306,7 @@ type VerifyRequest struct {
 
 func (x *VerifyRequest) Reset() {
 	*x = VerifyRequest{}
-	mi := &file_auth_v1_auth_proto_msgTypes[2]
+	mi := &file_auth_v1_auth_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -236,7 +318,7 @@ func (x *VerifyRequest) String() string {
 func (*VerifyRequest) ProtoMessage() {}
 
 func (x *VerifyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[2]
+	mi := &file_auth_v1_auth_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -249,7 +331,7 @@ func (x *VerifyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyRequest.ProtoReflect.Descriptor instead.
 func (*VerifyRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{2}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *VerifyRequest) GetToken() string {
@@ -260,17 +342,22 @@ func (x *VerifyRequest) GetToken() string {
 }
 
 type VerifyResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Claims        *structpb.Struct       `protobuf:"bytes,1,opt,name=claims,proto3" json:"claims,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 旧格式: 令牌里的全部 claims (键名同 JWT, 含 iss/iat/exp)。验签方只在没有 access_claims 时读它。
+	//
+	// Deprecated: Marked as deprecated in auth/v1/auth.proto.
+	Claims *structpb.Struct `protobuf:"bytes,1,opt,name=claims,proto3" json:"claims,omitempty"`
+	// 秒精度 (JWT 的 iat / exp 就是整秒); 令牌里没有时不带。
 	IssuedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
 	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	AccessClaims  *AccessClaims          `protobuf:"bytes,4,opt,name=access_claims,json=accessClaims,proto3" json:"access_claims,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VerifyResponse) Reset() {
 	*x = VerifyResponse{}
-	mi := &file_auth_v1_auth_proto_msgTypes[3]
+	mi := &file_auth_v1_auth_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -282,7 +369,7 @@ func (x *VerifyResponse) String() string {
 func (*VerifyResponse) ProtoMessage() {}
 
 func (x *VerifyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[3]
+	mi := &file_auth_v1_auth_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -295,9 +382,10 @@ func (x *VerifyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyResponse.ProtoReflect.Descriptor instead.
 func (*VerifyResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{3}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4}
 }
 
+// Deprecated: Marked as deprecated in auth/v1/auth.proto.
 func (x *VerifyResponse) GetClaims() *structpb.Struct {
 	if x != nil {
 		return x.Claims
@@ -319,6 +407,13 @@ func (x *VerifyResponse) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *VerifyResponse) GetAccessClaims() *AccessClaims {
+	if x != nil {
+		return x.AccessClaims
+	}
+	return nil
+}
+
 // VerifyFailure 是 Verify 失败时附在错误上的结构化原因 (Connect error detail);
 // 错误码仍是 unauthenticated。
 // ⭐ 调用方据它区分「过期」(可以拿 refresh 续期) 与「无效」(要重新登录), ⛔ 不比较错误文案。
@@ -331,7 +426,7 @@ type VerifyFailure struct {
 
 func (x *VerifyFailure) Reset() {
 	*x = VerifyFailure{}
-	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	mi := &file_auth_v1_auth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -343,7 +438,7 @@ func (x *VerifyFailure) String() string {
 func (*VerifyFailure) ProtoMessage() {}
 
 func (x *VerifyFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	mi := &file_auth_v1_auth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -356,7 +451,7 @@ func (x *VerifyFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyFailure.ProtoReflect.Descriptor instead.
 func (*VerifyFailure) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *VerifyFailure) GetReason() VerifyFailure_Reason {
@@ -370,24 +465,31 @@ var File_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x12auth/v1/auth.proto\x12\aauth.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"_\n" +
-	"\vSignRequest\x12/\n" +
-	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06claims\x12\x1f\n" +
+	"\x12auth/v1/auth.proto\x12\aauth.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"b\n" +
+	"\fAccessClaims\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x03 \x01(\tR\tsessionId\"\x9f\x01\n" +
+	"\vSignRequest\x123\n" +
+	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructB\x02\x18\x01R\x06claims\x12\x1f\n" +
 	"\vttl_seconds\x18\x02 \x01(\x03R\n" +
-	"ttlSeconds\"\xc9\x01\n" +
+	"ttlSeconds\x12:\n" +
+	"\raccess_claims\x18\x03 \x01(\v2\x15.auth.v1.AccessClaimsR\faccessClaims\"\xcd\x01\n" +
 	"\fSignResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x127\n" +
 	"\tissued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12/\n" +
-	"\x06claims\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x06claims\"%\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x123\n" +
+	"\x06claims\x18\x04 \x01(\v2\x17.google.protobuf.StructB\x02\x18\x01R\x06claims\"%\n" +
 	"\rVerifyRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xb5\x01\n" +
-	"\x0eVerifyResponse\x12/\n" +
-	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06claims\x127\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xf5\x01\n" +
+	"\x0eVerifyResponse\x123\n" +
+	"\x06claims\x18\x01 \x01(\v2\x17.google.protobuf.StructB\x02\x18\x01R\x06claims\x127\n" +
 	"\tissued_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bissuedAt\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x90\x01\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12:\n" +
+	"\raccess_claims\x18\x04 \x01(\v2\x15.auth.v1.AccessClaimsR\faccessClaims\"\x90\x01\n" +
 	"\rVerifyFailure\x125\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1d.auth.v1.VerifyFailure.ReasonR\x06reason\"H\n" +
 	"\x06Reason\x12\x16\n" +
@@ -412,35 +514,38 @@ func file_auth_v1_auth_proto_rawDescGZIP() []byte {
 }
 
 var file_auth_v1_auth_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_auth_v1_auth_proto_goTypes = []any{
 	(VerifyFailure_Reason)(0),     // 0: auth.v1.VerifyFailure.Reason
-	(*SignRequest)(nil),           // 1: auth.v1.SignRequest
-	(*SignResponse)(nil),          // 2: auth.v1.SignResponse
-	(*VerifyRequest)(nil),         // 3: auth.v1.VerifyRequest
-	(*VerifyResponse)(nil),        // 4: auth.v1.VerifyResponse
-	(*VerifyFailure)(nil),         // 5: auth.v1.VerifyFailure
-	(*structpb.Struct)(nil),       // 6: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*AccessClaims)(nil),          // 1: auth.v1.AccessClaims
+	(*SignRequest)(nil),           // 2: auth.v1.SignRequest
+	(*SignResponse)(nil),          // 3: auth.v1.SignResponse
+	(*VerifyRequest)(nil),         // 4: auth.v1.VerifyRequest
+	(*VerifyResponse)(nil),        // 5: auth.v1.VerifyResponse
+	(*VerifyFailure)(nil),         // 6: auth.v1.VerifyFailure
+	(*structpb.Struct)(nil),       // 7: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_auth_v1_auth_proto_depIdxs = []int32{
-	6,  // 0: auth.v1.SignRequest.claims:type_name -> google.protobuf.Struct
-	7,  // 1: auth.v1.SignResponse.issued_at:type_name -> google.protobuf.Timestamp
-	7,  // 2: auth.v1.SignResponse.expires_at:type_name -> google.protobuf.Timestamp
-	6,  // 3: auth.v1.SignResponse.claims:type_name -> google.protobuf.Struct
-	6,  // 4: auth.v1.VerifyResponse.claims:type_name -> google.protobuf.Struct
-	7,  // 5: auth.v1.VerifyResponse.issued_at:type_name -> google.protobuf.Timestamp
-	7,  // 6: auth.v1.VerifyResponse.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 7: auth.v1.VerifyFailure.reason:type_name -> auth.v1.VerifyFailure.Reason
-	1,  // 8: auth.v1.AuthService.Sign:input_type -> auth.v1.SignRequest
-	3,  // 9: auth.v1.AuthService.Verify:input_type -> auth.v1.VerifyRequest
-	2,  // 10: auth.v1.AuthService.Sign:output_type -> auth.v1.SignResponse
-	4,  // 11: auth.v1.AuthService.Verify:output_type -> auth.v1.VerifyResponse
-	10, // [10:12] is the sub-list for method output_type
-	8,  // [8:10] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	7,  // 0: auth.v1.SignRequest.claims:type_name -> google.protobuf.Struct
+	1,  // 1: auth.v1.SignRequest.access_claims:type_name -> auth.v1.AccessClaims
+	8,  // 2: auth.v1.SignResponse.issued_at:type_name -> google.protobuf.Timestamp
+	8,  // 3: auth.v1.SignResponse.expires_at:type_name -> google.protobuf.Timestamp
+	7,  // 4: auth.v1.SignResponse.claims:type_name -> google.protobuf.Struct
+	7,  // 5: auth.v1.VerifyResponse.claims:type_name -> google.protobuf.Struct
+	8,  // 6: auth.v1.VerifyResponse.issued_at:type_name -> google.protobuf.Timestamp
+	8,  // 7: auth.v1.VerifyResponse.expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 8: auth.v1.VerifyResponse.access_claims:type_name -> auth.v1.AccessClaims
+	0,  // 9: auth.v1.VerifyFailure.reason:type_name -> auth.v1.VerifyFailure.Reason
+	2,  // 10: auth.v1.AuthService.Sign:input_type -> auth.v1.SignRequest
+	4,  // 11: auth.v1.AuthService.Verify:input_type -> auth.v1.VerifyRequest
+	3,  // 12: auth.v1.AuthService.Sign:output_type -> auth.v1.SignResponse
+	5,  // 13: auth.v1.AuthService.Verify:output_type -> auth.v1.VerifyResponse
+	12, // [12:14] is the sub-list for method output_type
+	10, // [10:12] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_auth_proto_init() }
@@ -454,7 +559,7 @@ func file_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_auth_proto_rawDesc), len(file_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   5,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

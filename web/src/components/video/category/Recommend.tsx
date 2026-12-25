@@ -17,7 +17,7 @@ import { SeasonShelf } from "../SeasonShelf";
 import { TileRow } from "../TileRow";
 import { TopTenShelf } from "../TopTenShelf";
 import { loadReleased, loadTags } from "../catalog";
-import { loadFacetTiles, tagTiles } from "../tiles";
+import { facetTiles, loadTopFacets, tagTiles } from "../tiles";
 import { TagShelves } from "./TagShelves";
 import { Timeline } from "./Timeline";
 import { viewHref } from "./views";
@@ -60,11 +60,11 @@ export function MovieRecommend() {
 function PeopleTiles({ mediaType, field }: { mediaType: MediaType; field: FacetField }) {
   const t = useTranslations("browse");
   const role = t(`role.${field}`);
-  return <TileRow title={role} sub={t(`peopleSub.${field}`)} four skeleton={8} load={() => loadFacetTiles(mediaType, field, role, t)} />;
+  return <TileRow title={role} sub={t(`peopleSub.${field}`)} four skeleton={8} load={() => loadTopFacets(mediaType, field)} tilesOf={(items) => facetTiles(mediaType, field, items, role, t)} />;
 }
 
 function AllTagTiles({ mediaType }: { mediaType: MediaType }) {
   const t = useTranslations("browse");
   const typeLabel = useMediaTypeLabel();
-  return <TileRow title={t("allTags")} sub={(n) => t("tagsN", { n })} load={async () => tagTiles(mediaType, await loadTags(mediaType), typeLabel(mediaType), t)} />;
+  return <TileRow title={t("allTags")} sub={(n) => t("tagsN", { n })} load={() => loadTags(mediaType)} tilesOf={(tags) => tagTiles(mediaType, tags, typeLabel(mediaType), t)} />;
 }

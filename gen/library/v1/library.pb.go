@@ -1228,7 +1228,10 @@ type CheckFollowsResponse struct {
 	// 这个类型能不能追 (业务规则在 library: 只有多集资源可追)。
 	// ⭐ 客户端据此决定显不显示「在追」按钮 —— 规则只在这一处, ⛔ 网关与前端都不再各抄一份类型清单。
 	// ⚠️ 不可追的类型 (电影 / 专辑 / 音声等单集资源, 以及本服务不存的单曲) 【不报错】: 返回 followable=false + 空的 followed_ids。
-	Followable    bool `protobuf:"varint,2,opt,name=followable,proto3" json:"followable,omitempty"`
+	Followable bool `protobuf:"varint,2,opt,name=followable,proto3" json:"followable,omitempty"`
+	// 这个类型能不能放进手建片单 (与 AddItem 同一份类型白名单)。同样不需要调用者, 类型不认识时为 false。
+	// ⚠️ 只回答「收不收」; 片单只展示公开作品是网关的规则, 作品页上的「加入片单」要两条都满足。
+	Collectable   bool `protobuf:"varint,3,opt,name=collectable,proto3" json:"collectable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1273,6 +1276,13 @@ func (x *CheckFollowsResponse) GetFollowedIds() []int64 {
 func (x *CheckFollowsResponse) GetFollowable() bool {
 	if x != nil {
 		return x.Followable
+	}
+	return false
+}
+
+func (x *CheckFollowsResponse) GetCollectable() bool {
+	if x != nil {
+		return x.Collectable
 	}
 	return false
 }
@@ -3819,12 +3829,13 @@ const file_library_v1_library_proto_rawDesc = "" +
 	"\x13CheckFollowsRequest\x12\x1d\n" +
 	"\n" +
 	"media_type\x18\x01 \x01(\tR\tmediaType\x12\x1b\n" +
-	"\tmedia_ids\x18\x02 \x03(\x03R\bmediaIds\"Y\n" +
+	"\tmedia_ids\x18\x02 \x03(\x03R\bmediaIds\"{\n" +
 	"\x14CheckFollowsResponse\x12!\n" +
 	"\ffollowed_ids\x18\x01 \x03(\x03R\vfollowedIds\x12\x1e\n" +
 	"\n" +
 	"followable\x18\x02 \x01(\bR\n" +
-	"followable\"Q\n" +
+	"followable\x12 \n" +
+	"\vcollectable\x18\x03 \x01(\bR\vcollectable\"Q\n" +
 	"\x18ListFollowUpdatesRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vmedia_types\x18\x02 \x03(\tR\n" +

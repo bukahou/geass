@@ -7,17 +7,19 @@
  *   署名可能是"许嵩 & 黄龄", 拿它去按歌手筛选会一张都查不到 (契约写明)。署名旁的小头像取自歌手目录, 取不到就不画。
  * ⭐ 数据: 专辑详情一个端点给全 (曲目 = episodes, 带时长与 LRC 歌词); 相关另起一次请求。
  * ⭐ 不存在的专辑 (后端 not_found) 显示站内统一的「找不到」(与地址不存在同一个样子)。
- * ⭐ 收藏不含音乐 (业务约定: 收藏接口不收 album), 所以这里没有收藏按钮。
+ * ⭐ 收藏不含音乐 (业务约定: 收藏接口不收 album), 所以这里没有收藏按钮; 能「加入片单」(整张专辑, 单曲不行)。
  */
 import Link from "next/link";
 import { useMemo } from "react";
 import { Play } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ApiError } from "@/api/core/error";
+import { isNotFound } from "@/api/core/error";
 import { NotFoundView } from "@/components/auth/NotFoundView";
 import { getMediaDetail } from "@/api/v2/generated/detail/detail";
 import type { MediaDetail } from "@/api/v2/generated/model";
 import { Button, DeskCover, SIZES, SectionFailure, useSection } from "@/components/desk";
+import { CollectButton } from "@/components/collections/CollectButton";
+import { useWorkCollections } from "@/components/collections/useWorkCollections";
 import { useCrumbs } from "@/components/shell/chrome";
 import { formatDuration, formatReleaseDate } from "@/components/work/format";
 import { usePlayerStore } from "@/store/playerStore";
@@ -36,7 +38,7 @@ export function AlbumView({ albumId }: { albumId: number }) {
       return await getMediaDetail("album", albumId);
     } catch (e) {
       // 不存在 = 正常的结果, 其余失败照常重试
-      if (e instanceof ApiError && e.code === "not_found") return null;
+      if (isNotFound(e)) return null;
       throw e;
     }
   });
@@ -68,6 +70,7 @@ function AlbumHead({ detail }: { detail: MediaDetail }) {
   const tw = useTranslations("work");
   const { card, episodes } = detail;
   const playQueue = usePlayerStore((st) => st.playQueue);
+  const collect = useWorkCollections(card.mediaType, card.mediaId, detail.myState?.canCollect);
   const primary = detail.facets.find((f) => f.field === "artist")?.value;
   const category = detail.facets.find((f) => f.field === "category")?.value;
   const { state } = useSection(async () => (primary ? (await findArtist(primary)).artist : undefined));
@@ -95,12 +98,15 @@ function AlbumHead({ detail }: { detail: MediaDetail }) {
       )}
       <HeadMeta parts={meta} />
       {detail.description && <p className={h.desc}>{detail.description}</p>}
-      {episodes.length > 0 && (
+      {(episodes.length > 0 || collect.can) && (
         <div className={h.acts}>
-          <Button variant="pri" className={h.btn} onClick={() => playQueue(albumTracks(detail), 0)}>
-            <Play fill="currentColor" strokeWidth={0} />
-            {t("playAll")}
-          </Button>
+          {episodes.length > 0 && (
+            <Button variant="pri" className={h.btn} onClick={() => playQueue(albumTracks(detail), 0)}>
+              <Play fill="currentColor" strokeWidth={0} />
+              {t("playAll")}
+            </Button>
+          )}
+          <CollectButton collect={collect} className={h.btn} />
         </div>
       )}
     </MusicHead>

@@ -153,7 +153,7 @@ export function PlayerBar() {
         hidden
       />
       {expanded && <NowPlaying onClose={collapse} />}
-      <div role="region" aria-label={t("label")} className={s.dock}>
+      <div role="region" aria-label={t("label")} className={s.dock} data-dock>
         <button type="button" className={s.left} onClick={open} aria-label={t("nowPlaying")}>
           <span className={s.thumb}>
             {track.kind === "voice" && !track.coverUrl && track.voiceId ? (

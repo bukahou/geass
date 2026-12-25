@@ -41,19 +41,9 @@ func NewCachedRepository(inner Repository, c cache.Cache, ttl shared.CacheTTL) R
 
 const resourceName = cache.ResourceAnime
 
-func (r *cachedRepository) ListUsedTagIDs(ctx context.Context) ([]int64, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_tag_ids"), r.ttl,
-		func() ([]int64, error) { return r.Repository.ListUsedTagIDs(ctx) })
-}
-
 // ⚠️ 键名与只存季度名的旧版不同 (used_seasons → used_season_counts): 值的形状变了,
 // 同键会让新旧两版在滚动升级期间互读对方的缓存。
 func (r *cachedRepository) ListUsedSeasons(ctx context.Context) ([]SeasonCount, error) {
 	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_season_counts"), r.ttl,
 		func() ([]SeasonCount, error) { return r.Repository.ListUsedSeasons(ctx) })
-}
-
-func (r *cachedRepository) ListUsedYears(ctx context.Context) ([]string, error) {
-	return cache.Fetch(ctx, r.cache, cache.OptsKey(resourceName, "used_years"), r.ttl,
-		func() ([]string, error) { return r.Repository.ListUsedYears(ctx) })
 }

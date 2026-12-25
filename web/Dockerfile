@@ -51,7 +51,7 @@ WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
 
-# 以官方镜像自带的 node 用户运行 (不用 root); 文件归它所有。运行时不往 .next 写东西 (无 ISR、图片不做服务端优化)
+# 以官方镜像自带的 node 用户运行 (不用 root); 文件归它所有。运行时不往 .next 写东西 (后台重做的网页只留在内存、图片不做服务端优化)
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public

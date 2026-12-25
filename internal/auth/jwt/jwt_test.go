@@ -21,7 +21,7 @@ func sign(t *testing.T, method gojwt.SigningMethod, claims gojwt.MapClaims) stri
 
 // 只接受本 Codec 签发的形态: HS256、签发者一致、带过期时间; 阳性对照: Encode 签的令牌照常通过。
 func TestDecode_只接受本服务签发的形态(t *testing.T) {
-	c, err := NewCodec(testSecret, "geass-auth", time.Hour)
+	c, err := NewCodec(testSecret, "geass-auth")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,10 +47,10 @@ func TestDecode_只接受本服务签发的形态(t *testing.T) {
 }
 
 func TestNewCodec_密钥太短拒绝(t *testing.T) {
-	if _, err := NewCodec("short", "geass-auth", time.Hour); err == nil {
+	if _, err := NewCodec("short", "geass-auth"); err == nil {
 		t.Fatal("短于 32 字节的密钥应拒绝")
 	}
-	if _, err := NewCodec(testSecret, "geass-auth", time.Hour); err != nil {
+	if _, err := NewCodec(testSecret, "geass-auth"); err != nil {
 		t.Fatalf("32 字节以上的密钥应接受: %v", err)
 	}
 }

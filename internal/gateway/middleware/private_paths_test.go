@@ -62,7 +62,7 @@ func TestContractPathsUnderPrivatePaths(t *testing.T) {
 			}
 		}
 	}
-	if checked < 30 {
+	if checked < 14 {
 		t.Fatalf("只核对了 %d 条路径, 读契约的方式可能失灵了", checked)
 	}
 }
