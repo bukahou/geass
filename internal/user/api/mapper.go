@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bukahou/geass/pkg/binuuid"
 	"github.com/bukahou/gokit/localauth"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -97,97 +96,6 @@ func sessionsToProto(items []localauth.SessionRecord, currentID string) []*userv
 	return result
 }
 
-// ============ Setting ↔ Proto ============
-
-func settingToProto(s *model.Setting) *userv1.Settings {
-	if s == nil {
-		return nil
-	}
-	return &userv1.Settings{
-		UserId:               s.UserID.String(),
-		Language:             s.Language,
-		Theme:                s.Theme,
-		Autoplay:             s.Autoplay,
-		DefaultQuality:       s.DefaultQuality,
-		VolumeLevel:          s.VolumeLevel,
-		PlaybackSpeed:        s.PlaybackSpeed,
-		ShowSubtitles:        s.ShowSubtitles,
-		SubtitleLanguage:     s.SubtitleLanguage,
-		NotificationsEnabled: s.NotificationsEnabled,
-	}
-}
-
-func settingFromProto(p *userv1.Settings) *model.Setting {
-	if p == nil {
-		return nil
-	}
-	return &model.Setting{
-		UserID:               mustParseUserID(p.GetUserId()),
-		Language:             p.GetLanguage(),
-		Theme:                p.GetTheme(),
-		Autoplay:             p.GetAutoplay(),
-		DefaultQuality:       p.GetDefaultQuality(),
-		VolumeLevel:          p.GetVolumeLevel(),
-		PlaybackSpeed:        p.GetPlaybackSpeed(),
-		ShowSubtitles:        p.GetShowSubtitles(),
-		SubtitleLanguage:     p.GetSubtitleLanguage(),
-		NotificationsEnabled: p.GetNotificationsEnabled(),
-	}
-}
-
-// ============ Stats → Proto ============
-
-func statsToProto(s *model.Stats) *userv1.Stats {
-	if s == nil {
-		return nil
-	}
-	lastWatch := ""
-	if s.LastWatchDate != nil && !s.LastWatchDate.IsZero() {
-		lastWatch = s.LastWatchDate.Format("2006-01-02")
-	}
-	return &userv1.Stats{
-		UserId:           s.UserID.String(),
-		TotalWatchTime:   s.TotalWatchTime,
-		TotalPlays:       s.TotalPlays,
-		AnimeCount:       s.AnimeCount,
-		AvCount:          s.AVCount,
-		UraAnimeCount:    s.UraAnimeCount,
-		ThreedCount:      s.ThreedCount,
-		MusicCount:       s.MusicCount,
-		FavoriteCount:    s.FavoriteCount,
-		LastWatchDate:    lastWatch,
-		MostWatchedGenre: s.MostWatchedGenre,
-		StreakDays:       s.StreakDays,
-		LongestStreak:    s.LongestStreak,
-	}
-}
-
-// ============ LoginRecord → Proto ============
-
-func loginRecordToProto(r *model.LoginRecord) *userv1.LoginRecord {
-	if r == nil {
-		return nil
-	}
-	return &userv1.LoginRecord{
-		Id:            r.ID,
-		UserId:        r.UserID.String(),
-		LoginTime:     timestampOrNil(r.LoginTime),
-		LogoutTime:    timestampPtrOrNil(r.LogoutTime),
-		IpAddress:     r.IPAddress,
-		DeviceInfo:    r.DeviceInfo,
-		LoginStatus:   r.LoginStatus,
-		FailureReason: r.FailureReason,
-	}
-}
-
-func loginRecordsToProto(items []*model.LoginRecord) []*userv1.LoginRecord {
-	result := make([]*userv1.LoginRecord, len(items))
-	for i, r := range items {
-		result[i] = loginRecordToProto(r)
-	}
-	return result
-}
-
 // ============ 工具 ============
 
 func timestampOrNil(t time.Time) *timestamppb.Timestamp {
@@ -203,17 +111,4 @@ func timestampPtrOrNil(t *time.Time) *timestamppb.Timestamp {
 		return nil
 	}
 	return timestamppb.New(*t)
-}
-
-// mustParseUserID 把 proto 的 UUID 字符串转回内部类型。
-//
-// ⚠️ 解析失败返回零值。这些映射的输入来自【本服务自己刚写出去的值】,
-// 失败意味着代码有 bug 而不是外部输入有问题; 而 binuuid 的 Value 会拒绝
-// 写入零值, 所以一个解析失败的 id 最终会在写库时炸掉, 而不是安静地存进去。
-func mustParseUserID(s string) binuuid.ID {
-	id, err := binuuid.Parse(s)
-	if err != nil {
-		return binuuid.Nil
-	}
-	return id
 }
