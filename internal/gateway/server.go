@@ -1,9 +1,5 @@
-// server.go 装配不带版本号的 BFF: 登录 (/api/auth/*) 与旧管理后台 (/api/admin/*)。
-// REST 请求 → Connect client 调下游 → mapper 转 DTO。业务接口都在 v2 (internal/gateway/v2)。
-//
-// 装配机制 (Go struct embedding):
-//
-//	生成的 StrictServerInterface 由各 feature 包的 Handler 嵌入 bffServer 共同满足 (方法名不冲突)。
+// server.go 装配不带版本号的 BFF: 登录 (/api/auth/*)。
+// REST 请求 → Connect client 调下游 → mapper 转 DTO。其余接口都在 v2 (internal/gateway/v2)。
 //
 // 错误映射 (两层钩子统一成 Error{code,message} JSON):
 //   - 参数绑定失败 (如 id 非数字)       → 400 invalid_argument
@@ -18,28 +14,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/bukahou/geass/gen/admin/v1/adminv1connect"
 	gatewayapi "github.com/bukahou/geass/gen/openapi"
 	"github.com/bukahou/geass/internal/gateway/account"
-	"github.com/bukahou/geass/internal/gateway/admin"
 	"github.com/bukahou/geass/internal/gateway/client"
 	"github.com/bukahou/geass/internal/gateway/shared"
 	"github.com/bukahou/geass/pkg/server"
 )
-
-// 各 feature 的 handler 类型都叫 Handler, 直接嵌入会因字段同名冲突。
-// 用类型别名给每个起不同的嵌入字段名 (别名嵌入时字段名取别名, 方法集照常提升)。
-type (
-	accountAPI = account.Handler
-	adminAPI   = admin.Handler
-)
-
-// bffServer 组合各 feature handler 成完整的 StrictServerInterface。
-// 各 feature 的 Handler 实现各自那组方法 (方法名不冲突), 嵌入即补齐。
-type bffServer struct {
-	*accountAPI
-	*adminAPI
-}
 
 // NewBFFHandler 构造对外 REST BFF handler (挂在外层 mux 的 /api/ 子树)。
 // oidc 可为 nil (未配置 akasha 时) —— 那两个端点就不注册, 前端点了会 404,
@@ -47,14 +27,9 @@ type bffServer struct {
 //
 // 返回按完整路径模板注册了全部路由 (含手挂的第三方登录两条) 的 ServeMux ——
 // 上层还拿它查请求落在哪条模板上, 用于给服务端 span 命名 (见 pkg/server.RecordRoute)。
-func NewBFFHandler(user *client.UserClients, adminCli adminv1connect.AdminServiceClient, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
+func NewBFFHandler(user *client.UserClients, oidc *account.OIDCHandler, logger *slog.Logger) *http.ServeMux {
 	if logger == nil {
 		logger = slog.Default()
-	}
-
-	srv := &bffServer{
-		accountAPI: account.NewHandler(user),
-		adminAPI:   admin.NewHandler(user, adminCli),
 	}
 
 	// handler 返回的错误 (主要是下游 connect error): 按 code 映射 HTTP status。
@@ -91,7 +66,7 @@ func NewBFFHandler(user *client.UserClients, adminCli adminv1connect.AdminServic
 	sharedErrs = &errWriters{resp: respErr, bind: bindErr}
 
 	strictSI := gatewayapi.NewStrictHandlerWithOptions(
-		srv,
+		account.NewHandler(user),
 		[]gatewayapi.StrictMiddlewareFunc{forwardMetadata},
 		gatewayapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  bindErr,

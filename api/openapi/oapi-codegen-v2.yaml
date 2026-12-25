@@ -1,6 +1,6 @@
 # oapi-codegen 配置: 从 gateway-v2.yaml 生成 v2 契约的 Go 代码。
 #
-# ⭐ 与登录、旧管理后台那一份 (oapi-codegen.yaml → gen/openapi/gateway.gen.go) 【完全独立】:
+# ⭐ 与登录那一份 (oapi-codegen.yaml → gen/openapi/gateway.gen.go) 【完全独立】:
 #   不同 package、不同输出文件、不同契约源, 互不影响。
 #
 # 生成命令:

@@ -4,7 +4,7 @@
 //
 //	HTTP 请求
 //	    ├─ /api/v2/*  →  CORS → REST 验签 → 契约校验 → v2 BFF (Connect client 调下游 → 映射成契约 DTO)
-//	    ├─ /api/*     →  CORS → REST 验签 → 登录与旧管理后台 (/api/auth/*、/api/admin/*)
+//	    ├─ /api/*     →  CORS → REST 验签 → 登录 (/api/auth/*)
 //	    ├─ /health 与 /grpc.health.v1.Health/*  →  pkg/server 统一的健康检查
 //	    └─ 其余       →  404
 //
@@ -75,7 +75,7 @@ func run() int {
 	authClient := client.NewAuthClient(cfg.AuthURL)             // 调 auth.Verify (验签中间件用)
 	mediaClients := client.NewMediaClients(cfg.MediaURL)        // 调 media 下游 (BFF 用)
 	userClients := client.NewUserClients(cfg.UserURL)           // 调 user 下游 (登录/注册等 BFF 用)
-	adminClient := client.NewAdminClient(cfg.AdminURL)          // 调 admin 下游 (管理后台分析/运维)
+	adminClient := client.NewAdminClient(cfg.AdminURL)          // 调 admin 下游 (管理后台)
 	favoriteClient := client.NewFavoriteClient(cfg.FavoriteURL) // 调 favorite 下游
 	libraryClient := client.NewLibraryClient(cfg.LibraryURL)    // 调 library 下游 (仅 v2)
 	historyClient := client.NewHistoryClient(cfg.HistoryURL)    // 调 history 下游
@@ -115,8 +115,8 @@ func run() int {
 	keywordGuard := keywordguard.NewGuard(cfg.SearchPerMinute, cfg.SearchBurst)
 	slog.Info("搜索限流已装配", "per_minute", cfg.SearchPerMinute, "burst", cfg.SearchBurst)
 
-	// ---- 登录与旧管理后台 ----
-	bff := gateway.NewBFFHandler(userClients, adminClient, oidcHandler, slog.Default())
+	// ---- 登录 ----
+	bff := gateway.NewBFFHandler(userClients, oidcHandler, slog.Default())
 
 	// ---- 中间件 ----
 	corsMW := middleware.NewCORS(cfg.CORSOrigins())
@@ -180,7 +180,7 @@ func run() int {
 	// 健康检查 (gRPC 健康协议与 GET /health) 由 pkg/server 统一挂在最外层, 这里不再单写。
 	mux := http.NewServeMux()
 	// ⭐ Go 1.22+ ServeMux 按【最长前缀】匹配, 所以 /api/v2/... 落到 v2,
-	// 其余 /api/... 落到登录与旧管理后台 —— ⛔ 无需任何路径判断。
+	// 其余 /api/... 落到登录 —— ⛔ 无需任何路径判断。
 	// 两者共用【同一个】restAuthMW 实例: 验签 / 权限 / 成人门禁 / 伪造头剥离同一套。
 	bffV2 := gatewayv2.NewHandler(mediaClients, historyClient, favoriteClient, libraryClient,
 		userClients.User, adminClient, permissionClient, gateway.ErrorWriters(), keywordGuard, slog.Default())
@@ -201,7 +201,7 @@ func run() int {
 	// (GET /api/v2/browse/movie/{id}/related 而不是带编号的具体路径); 放在验签前面,
 	// 被验签 / CORS 拒掉的请求也按模板归到对应接口。需配合下面 Run 的 WithRouteNames。
 	mux.Handle("/api/v2/", server.RecordRoute(bffV2)(corsMW(noStore(restAuthMW.Handler(contractCheck.Handler(bffV2)))))) // v2 BFF
-	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // 登录与旧管理后台
+	mux.Handle("/api/", server.RecordRoute(bff)(corsMW(restAuthMW.Handler(bff))))                                        // 登录
 
 	// 测试接口与业务接口分开: 都在 testroutes 里、都在 /debug/ 下, 默认不挂 (GEASS_GATEWAY_TEST_ROUTES_ENABLED)
 	if paths := testroutes.RegisterIfEnabled(mux, cfg.TestRoutesEnabled); len(paths) > 0 {

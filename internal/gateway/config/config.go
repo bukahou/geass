@@ -54,7 +54,7 @@ type Config struct {
 	FrontendBaseURL string `env:"GEASS_FRONTEND_BASE_URL" envDefault:"http://localhost:3000"`
 
 	// ========== CORS ==========
-	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,https://cc.bukahou.com"
+	// 允许的前端 origin (逗号分隔), e.g. "https://geass.bukahou.com,http://localhost:3000"
 	// ⛔ 无缺省值、不接受 "*": 原先缺省 "*" 等于对任何站点放行; 每个部署写清自己的前端 (LoadConfig 校验格式)。
 	CORSAllowedOrigins string `env:"GEASS_GATEWAY_CORS_ORIGINS,required,notEmpty"`
 
@@ -129,10 +129,9 @@ type Config struct {
 	//    由 handler 内的 RequireAdult 挡住, 片库 / 搜索按权限出段, 见 v2/shared/perm.go。
 	// ⚠️ 集群 ConfigMap 不覆盖此项 (用代码默认值); 将来覆盖时三项都要带上。
 	RESTOptionalAuthPrefixes string `env:"GEASS_GATEWAY_REST_OPTIONAL_AUTH_PREFIXES" envDefault:"/api/v2/browse,/api/v2/detail,/api/v2/search"`
-	// admin 后台 (人员管理): 需登录 + 具备 user:manage。下游 user 服务再 requireAdmin 兜底。
-	// ⭐ /api/v2/admin = v2 人员管理 (2026-10-10, Web 与 iOS 看齐)。⚠️ 集群 ConfigMap 目前不覆盖此项;
-	//   将来若覆盖, 必须带上 /api/v2/admin, 否则 v2 人员管理只剩下游一道门。
-	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/admin,/api/v2/admin"`
+	// 管理后台: 需登录 + 具备 user:manage。下游 user / admin 服务再 requireAdmin 兜底。
+	// ⚠️ 部署要覆盖此项时必须带上 /api/v2/admin, 否则管理接口只剩下游一道门。
+	RESTAdminPrefixes string `env:"GEASS_GATEWAY_REST_ADMIN_PREFIXES" envDefault:"/api/v2/admin"`
 
 	// ========== 吊销纪元 (批次三 D1) ==========
 	//

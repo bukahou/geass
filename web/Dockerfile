@@ -4,8 +4,7 @@
 # ============================================================
 # next build 的产物 (.next/standalone + .next/static) 是纯 JS, 与 CPU 架构无关。
 # 此前 buildx 对 linux/amd64,linux/arm64 各跑一遍完整构建阶段, arm64 那份在
-# QEMU 里模拟执行 —— 2026-09-05 web-admin 的 arm64 模拟构建在 npm install 阶段
-# 挂了 53 分钟, 正常时也要 ~10 分钟。
+# QEMU 里模拟执行 —— arm64 的模拟构建曾在 npm install 阶段挂了 53 分钟, 正常时也要 ~10 分钟。
 #
 # `--platform=$BUILDPLATFORM` 把构建阶段钉在 runner 的原生架构 (CI 上是 amd64),
 # 只有运行阶段按 TARGETPLATFORM 各出一份镜像 (仅 COPY 产物 + apk 装一个包)。

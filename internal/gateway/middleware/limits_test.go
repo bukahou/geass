@@ -44,7 +44,7 @@ func TestRequestLimits(t *testing.T) {
 
 // 两档上限按路径段分: 只有后台前缀之下的才用大的那一档, 名字相近的不算。
 func TestRequestLimits_后台与普通接口分两档(t *testing.T) {
-	h := NewRequestLimits(BodyLimits{Ordinary: 10, Admin: 100, AdminPrefixes: []string{"/api/admin", "/api/v2/admin"}}, time.Second)(
+	h := NewRequestLimits(BodyLimits{Ordinary: 10, Admin: 100, AdminPrefixes: []string{"/api/v2/admin"}}, time.Second)(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if _, err := io.ReadAll(r.Body); err != nil {
 				w.WriteHeader(http.StatusBadRequest)
@@ -60,7 +60,6 @@ func TestRequestLimits_后台与普通接口分两档(t *testing.T) {
 		{"/api/auth/login", 11, http.StatusRequestEntityTooLarge},
 		{"/api/v2/admin/works", 100, http.StatusOK},
 		{"/api/v2/admin/works", 101, http.StatusRequestEntityTooLarge},
-		{"/api/admin/users", 100, http.StatusOK},
 		{"/api/v2/administrator", 11, http.StatusRequestEntityTooLarge},
 	} {
 		for _, declared := range []bool{true, false} {

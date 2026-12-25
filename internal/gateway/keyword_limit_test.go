@@ -48,7 +48,7 @@ func newGatewayUnderTest(t *testing.T, guard *keywordguard.Guard) *gatewayUnderT
 
 	media := client.NewMediaClients(downstream.URL)
 	mux := http.NewServeMux()
-	mux.Handle("/api/", gateway.NewBFFHandler(client.NewUserClients(downstream.URL), client.NewAdminClient(downstream.URL), nil, nil))
+	mux.Handle("/api/", gateway.NewBFFHandler(client.NewUserClients(downstream.URL), nil, nil))
 	mux.Handle("/api/v2/", gatewayv2.NewHandler(media, nil, nil, nil, nil, client.NewAdminClient(downstream.URL), nil, gateway.ErrorWriters(), guard, nil))
 	g.Handler = middleware.NewCORS([]string{allowedOrigin})(mux)
 	return g

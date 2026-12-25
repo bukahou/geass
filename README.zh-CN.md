@@ -32,7 +32,6 @@ k6 脚本、实验方案和结果，和集群配置一起放在私有的运维�
 flowchart LR
     web["Web（Next.js SSR）"] --> gw
     ios["iOS App<br/>（独立仓库）"] --> gw
-    admin_ui["管理后台（Next.js）"] --> gw
     gw["gateway<br/>REST / JSON（OpenAPI）"]
     gw --> auth["auth<br/>签发 / 验证 JWT"]
     gw --> user["user<br/>账号、会话"]
@@ -40,7 +39,7 @@ flowchart LR
     gw --> history["history<br/>观看进度"]
     gw --> favorite["favorite<br/>收藏、评分"]
     gw --> library["library<br/>追更、片单、更新"]
-    gw --> adm["admin<br/>只读聚合"]
+    gw --> adm["admin<br/>报表、改资料、运维"]
     history --> media
     favorite --> media
     library --> media
@@ -52,7 +51,7 @@ flowchart LR
   - `user` 和 `media` 是核心实体；
   - `history`、`favorite`、`library` 表达「用户 × 媒体」的关系；
   - `gateway` 是唯一的公网入口；
-  - `admin` 是给管理后台用的读侧服务。
+  - `admin` 是网页里管理后台那几页的后端：报表、改资料、运维。
 - **契约先行。** 服务之间用 protobuf（`api/proto`，用 Buf 管理），经 HTTP/2 上的 [Connect](https://connectrpc.com/) 调用。对外 API 是 OpenAPI 3（`api/openapi/gateway-v2.yaml`），Go 服务端代码（oapi-codegen）和 TypeScript 客户端（orval）都从这一份契约生成。
 - **网关是 BFF，不放业务规则。** 网关只做路由、集中验签、请求体大小与超时限制、分发聚合和 DTO 映射。领域规则在各自的服务里，每个下游服务自己检查资源归属。
 - **后端直接给可渲染的数据。** URL、计数、文案和业务参数都在服务端算好，Web 和 iOS 只绑定数据、渲染，不重复实现业务规则。
@@ -109,8 +108,7 @@ cmd/<svc>/      各服务入口；cmd/devstack 在本地一次启动全部服务
 internal/<svc>/ 各服务代码（Go 的 internal 包保证服务之间不能互相 import）
 pkg/            横切的包：otel、server、gormdb、cache、rpcerror 等
 migrations/     SQL 迁移
-web/            公开站点（Next.js）
-web-admin/      管理后台（Next.js）
+web/            网页，含管理后台（Next.js）
 deploy/docker/  所有 Go 服务共用的一个参数化 Dockerfile
 ```
 
