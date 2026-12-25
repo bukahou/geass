@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { SIZES, imageAttrs } from "@/components/desk";
+import { useVeiled } from "@/components/private/veil";
 import w from "./WorkBody.module.css";
 import s from "./Stills.module.css";
 
@@ -63,6 +64,7 @@ export function Gallery({ urls, start, onClose }: { urls: string[]; start: numbe
   const t = useTranslations("work");
   const [i, setI] = useState(start);
   const strip = useRef<HTMLDivElement>(null);
+  const veiled = useVeiled();
   const go = useCallback((k: number) => setI((x) => (k >= 0 && k < urls.length ? k : x)), [urls.length]);
 
   useEffect(() => {
@@ -78,6 +80,10 @@ export function Gallery({ urls, start, onClose }: { urls: string[]; start: numbe
       document.body.style.overflow = "";
     };
   }, [i, go, onClose]);
+  // 大图画在遮罩外面: 离开太久回来重新遮上时一起收起
+  useEffect(() => {
+    if (veiled) onClose();
+  }, [veiled, onClose]);
   useEffect(() => {
     strip.current?.querySelector<HTMLElement>("[aria-current='true']")?.scrollIntoView({ inline: "center", block: "nearest" });
   }, [i]);

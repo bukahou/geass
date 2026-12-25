@@ -18,9 +18,9 @@ import { parseTag, patchHref } from "@/components/browse/Filters";
 import { InfiniteRows } from "@/components/browse/VoiceRows";
 import { sourceOf, type TypeSource } from "@/components/browse/domain";
 import { privateDomain } from "@/components/browse/domains";
+import { usePrivateCrumbs } from "@/components/private/shell/usePrivateCrumbs";
 import { useFacetName } from "@/components/browse/facetName";
 import b from "@/components/browse/Browse.module.css";
-import { useCrumbs } from "@/components/shell/chrome";
 import { facetHref } from "@/components/shell/routes";
 import { PosterGrid } from "@/components/video/PosterGrid";
 import { CardModeContext, type CardMode } from "../cards/cardMode";
@@ -68,7 +68,7 @@ function FacetBody({ src, field, value, params }: { src: TypeSource; field: Face
   const [lead, setLead] = useState<MediaCard[]>([]);
   const summary = useSection(() => getFacetSummary({ mediaType: type, field, value }));
   const sm = summary.state.status === "loaded" ? summary.state.data : null;
-  useCrumbs([{ label: tp("title"), href: privateDomain.homeHref }, { label: typeLabel(type), href: privateDomain.browseHref(type) }, { label: title }]);
+  usePrivateCrumbs(type, title);
 
   const rows = src.homeAs === "rows";
   const span = yearSpan(sm?.firstYear, sm?.lastYear);

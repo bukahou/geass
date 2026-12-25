@@ -4,7 +4,7 @@
  * 作品页的操作: 播放 · 追番 · 收藏。
  *
  * ⭐ 收藏与在追是【乐观更新】: 点下去立刻变, 失败再改回来并提示。
- *   等服务端返回再变的话, 按钮会有半秒"没反应", 用户会再点一次 —— 于是又切回去了。
+ *   等服务端返回再变的话, 按钮会有半秒"没反应", 用户会再点一次 —— 于是又切回去了。连点怎么发请求见 workToggle.ts。
  * ⭐ 状态在 useWorkToggles 里, 由作品页持有一份: 头图与播放器下面那一行是同一组按钮的两个位置,
  *   各自持有的话, 在头图上点了收藏再点播放, 播放器下面会显示成"没收藏"。
  * ⭐ 「在追」与「收藏」是两件事 (契约): 追 = "我打算看"(组织关系), 收藏 = "我留下了它"。
@@ -12,7 +12,7 @@
  *   取不到 (myState 缺失) 时不显示 —— 宁可少一个按钮, 也不放一个点了必报错的。
  * ⭐ 访客也有这两项 (后端只给能不能, 不给已追 / 已收藏): 按钮照常显示, 点了去登录。
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, Heart, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,6 +23,7 @@ import { cn } from "@/components/desk/cn";
 import { loginHref } from "@/components/shell/routes";
 import { useAuthStore } from "@/store/authStore";
 import { toast } from "@/store/toastStore";
+import { createWorkToggle, type ToggleRequests } from "./workToggle";
 import s from "./WorkActions.module.css";
 
 export interface WorkToggles {
@@ -36,33 +37,37 @@ export interface WorkToggles {
 
 export function useWorkToggles(mediaType: MediaType, mediaId: number, myState?: MyMediaState): WorkToggles {
   const t = useTranslations("work");
-  const [favorited, setFavorited] = useState(!!myState?.isFavorited);
-  const [following, setFollowing] = useState(!!myState?.isFollowing);
+  const favorite = useToggle(!!myState?.isFavorited, { turnOn: () => addFavorite({ mediaType, mediaId }), turnOff: () => removeFavorite(mediaType, mediaId) }, t("favoritedToast"));
+  const follow = useToggle(!!myState?.isFollowing, { turnOn: () => followMedia(mediaType, mediaId), turnOff: () => unfollowMedia(mediaType, mediaId) }, t("followed"));
   const authed = useAuthStore((st) => st.isAuthenticated);
   const router = useRouter();
   const pathname = usePathname();
-
-  async function toggle(on: boolean, set: (v: boolean) => void, doOn: () => Promise<unknown>, doOff: () => Promise<unknown>, done: string) {
-    // ⭐ 访客: 收藏 / 在追要登录 —— 去登录页, 登录完回到这部作品
-    if (!authed) return router.push(loginHref(pathname));
-    set(!on);
-    try {
-      await (on ? doOff() : doOn());
-      if (!on) toast(done);
-    } catch {
-      set(on); // 失败改回来
-      toast(t("actionFailed"));
-    }
-  }
+  // ⭐ 访客: 收藏 / 在追要登录 —— 去登录页, 登录完回到这部作品
+  const orLogin = (flip: () => void) => () => (authed ? flip() : router.push(loginHref(pathname)));
 
   return {
     canFollow: !!myState?.canFollow,
     canFavorite: !!myState?.canFavorite,
-    following,
-    favorited,
-    toggleFollow: () => toggle(following, setFollowing, () => followMedia(mediaType, mediaId), () => unfollowMedia(mediaType, mediaId), t("followed")),
-    toggleFavorite: () => toggle(favorited, setFavorited, () => addFavorite({ mediaType, mediaId }), () => removeFavorite(mediaType, mediaId), t("favoritedToast")),
+    following: follow.on,
+    favorited: favorite.on,
+    toggleFollow: orLogin(follow.flip),
+    toggleFavorite: orLogin(favorite.flip),
   };
+}
+
+/** 作品页持有的一个开关。换一部作品时整页重建, 所以请求只认第一次给的 */
+function useToggle(initial: boolean, requests: ToggleRequests, done: string) {
+  const t = useTranslations("work");
+  const [on, setOn] = useState(initial);
+  // 提示的文字跟着界面语言走, 说的时候再取
+  const say = useRef({ done, failed: "" });
+  useEffect(() => {
+    say.current = { done, failed: t("actionFailed") };
+  });
+  const [toggle] = useState(() => createWorkToggle(initial, requests, { show: setOn, turnedOn: () => toast(say.current.done), failed: () => toast(say.current.failed) }));
+  // ⚠️ 只在换了账号时停; 离开这一页不停 —— 刚点的最后一下还要写完
+  useEffect(() => useAuthStore.subscribe((now, before) => now.user?.id !== before.user?.id && toggle.stop()), [toggle]);
+  return { on, flip: toggle.flip };
 }
 
 /**

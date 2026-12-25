@@ -15,7 +15,8 @@
  * ⚠️ 首帧总是模糊的 (服务端渲染时读不到 localStorage), 10 分钟内回来的人会看到它一闪 —— 误差方向是安全的。
  *
  * # 遮哪些
- * 整页连头部一起模糊, 遮罩卡片固定在主区正中; 左边栏与顶栏不遮 (只有分区名和数量), 遮着也能换分区。
+ * 整页连头部一起模糊, 遮罩卡片固定在主区正中; 左边栏与顶栏不遮, 遮着也能换分区。
+ * 遮罩外面的东西各自看 useVeiled (veil.ts): 顶栏只写到分区名, 播放条与全屏播放只写「音声」, 搜索面板不出私密的结果, 大图收起。
  * 左边栏 / 顶栏的「遮住内容」立刻遮上并回到页顶 (veil.ts)。
  */
 import { useEffect, type ReactNode } from "react";
@@ -66,7 +67,11 @@ export function PrivacyVeil({ children }: { children: ReactNode }) {
     const beat = setInterval(() => document.visibilityState === "visible" && writeLastSeen(), HEARTBEAT_MS);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") writeLastSeen();
-      else if (Date.now() - readLastSeen() >= TTL_MS) setRevealed(false);
+      else if (Date.now() - readLastSeen() >= TTL_MS) {
+        setRevealed(false);
+        // 全屏的视频在最上层, 遮罩盖不住
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
