@@ -134,6 +134,18 @@ describe("当场新建并加入", () => {
     expect(view()[0]).toBe("想重温的 0");
   });
 
+  it("还没加完就去点那一行: 两边都有结果, 以最后点的为准", async () => {
+    const { model, gates, outcomes, done, view } = await loaded();
+    const made = model.create("新的");
+    await gates[1].ok(list(9, "新的", 0, false));
+    model.toggle(9, done); // 加入的请求还在路上, 又点成移出
+    await gates[2].ok();
+    await gates[3].ok();
+    expect(await Promise.race([made, new Promise((r) => setTimeout(() => r("一直没有结果"), 50))])).toBe("createdOnly");
+    expect(outcomes).toEqual(["removed"]);
+    expect(view()[0]).toBe("新的 0");
+  });
+
   it("没建成: 列表不变", async () => {
     const { model, sent, gates, view } = await loaded();
     const result = model.create("想重温的");

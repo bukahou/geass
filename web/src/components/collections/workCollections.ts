@@ -50,7 +50,10 @@ const COVERS = 2;
 interface Pending {
   write: LatestWrite<boolean>;
   changedAt: number;
+  /** 最近一次点这一行的人要的结果 */
   done?: (outcome: ToggleOutcome) => void;
+  /** 当场新建在等的结果。与 done 分开: 还没加完就被点了一下时, 两边都要有下文 */
+  created?: (outcome: ToggleOutcome) => void;
 }
 
 function rowOf(c: Collection): CollectionRow {
@@ -79,19 +82,24 @@ export function createWorkCollections(requests: CollectionRequests, now: () => n
   function pendingOf(id: number, has: boolean): Pending {
     const have = pending.get(id);
     if (have) return have;
+    const finish = (outcome: ToggleOutcome) => {
+      p.done?.(outcome);
+      p.created?.(outcome);
+      p.created = undefined;
+    };
     const p: Pending = {
       changedAt: 0,
       write: latestWrite(has, (on) => (on ? requests.add(id) : requests.remove(id)), {
         saved: (on) => {
           p.changedAt = ++clock;
-          p.done?.(on ? "added" : "removed");
+          finish(on ? "added" : "removed");
         },
         failed: (back, error) => {
           p.changedAt = ++clock;
           const gone = isNotFound(error);
           if (gone) drop(id);
           else patch(id, { has: back });
-          p.done?.(gone ? "gone" : "failed");
+          finish(gone ? "gone" : "failed");
         },
       }),
     };
@@ -166,8 +174,11 @@ export function createWorkCollections(requests: CollectionRequests, now: () => n
       }
       const p = pendingOf(made.id, false);
       p.changedAt = ++clock;
-      store.setState((st) => ({ status: "loaded", rows: [rowOf(made), ...st.rows.filter((r) => r.id !== made.id)] }));
-      return new Promise((resolve) => this.toggle(made.id, (outcome) => resolve(outcome === "added" ? "added" : "createdOnly")));
+      store.setState((st) => ({ status: "loaded", rows: [{ ...rowOf(made), has: true }, ...st.rows.filter((r) => r.id !== made.id)] }));
+      return new Promise((resolve) => {
+        p.created = (outcome) => resolve(outcome === "added" ? "added" : "createdOnly");
+        p.write.want(true);
+      });
     },
   };
 }
